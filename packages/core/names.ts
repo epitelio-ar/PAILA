@@ -158,8 +158,9 @@ export const gluedNumber = (v: string) => v.replace(/(\p{Ll}{2,})\d{1,5}$/u, '$1
 
 // Nombres estilizados que se respetan tal cual ("TINI, WOS, Ca7riel"; DJ, MC y siglas aparte). CA7RIEL va como
 // figura oficialmente y como está más veces en la biblioteca.
-const STYLIZED = new Map(['TINI', 'WOS', 'CA7RIEL', 'YSY A', 'LOUTA', 'KAROL G'].map((s) => [fold(s), s]))
-export const stylized = (name: string) => STYLIZED.get(fold(name)) ?? null
+// Se reconocen sin signos ni espacios: "KASST", "Kasst" y "Kas St" son KAS:ST (el autor, 05/12).
+const STYLIZED = new Map(['TINI', 'WOS', 'CA7RIEL', 'YSY A', 'LOUTA', 'KAROL G', 'KAS:ST'].map((s) => [loose(s), s]))
+export const stylized = (name: string) => STYLIZED.get(loose(name)) ?? null
 
 const VOWEL = /[aeiouáéíóúüàèìòùy]/i
 const UPPER_WORDS = new Set(['AM', 'PM', 'OK', 'TV', 'UK', 'USA', 'EP', 'LP', 'VIP', 'RMX', 'DJ', 'MC', 'XD', 'NYC', 'BPM', 'II', 'III', 'IV'])

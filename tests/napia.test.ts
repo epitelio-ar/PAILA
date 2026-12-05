@@ -7,7 +7,9 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterAll, describe, expect, it } from 'vitest'
 import { SOCKSEEK_EXE, configCandidates, findSockseek, readConfig, tieneFreno } from '@paila/core/sockseek/config'
-import { buildArgs, listCsv, listFileName, listRows } from '@paila/core/sockseek/args'
+import { RAPIDO, buildArgs, deEstudio, listCsv, listFileName, listRows } from '@paila/core/sockseek/args'
+import { discosDeLista } from '@paila/core/sockseek/disco-correr'
+import { otraVersion } from '@paila/core/sockseek/otraversion'
 import { Progress, isEstablishError, isPeerError, problemOf } from '@paila/core/sockseek/progress'
 import { indexSummary, parseIndex } from '@paila/core/sockseek/indexcsv'
 import { SockseekRun } from '@paila/core/sockseek/run'
@@ -74,18 +76,54 @@ describe('la lista y los argumentos', () => {
   })
   it('argumentos: CSV, destino (o el de la config), calidad y avance en JSON; nunca la cuenta', () => {
     const o = { calidad: 'buena' as const, sacarRemaster: true, primeros: null, saltearTenes: false }
-    expect(buildArgs({ csvPath: 'C:/l/80s Mood.csv', outputDir: 'F:/Bandeja', options: o })).toEqual(['C:/l/80s Mood.csv', '--input-type', 'csv', '-o', 'F:/Bandeja', '--min-bitrate', '320', '--pref-format', 'flac,wav,aiff,aif', '--progress-json'])
-    expect(buildArgs({ csvPath: 'x.csv', outputDir: null, options: { ...o, calidad: 'sinperdida' } })).toEqual(['x.csv', '--input-type', 'csv', '--format', 'flac,wav,aiff,aif', '--pref-format', 'flac', '--progress-json'])
+    expect(buildArgs({ csvPath: 'C:/l/80s Mood.csv', outputDir: 'F:/Bandeja', options: o })).toEqual(['C:/l/80s Mood.csv', '--input-type', 'csv', '-o', 'F:/Bandeja', '--min-bitrate', '320', '--pref-format', 'flac,wav,aiff,aif', ...RAPIDO, '--progress-json'])
+    expect(buildArgs({ csvPath: 'x.csv', outputDir: null, options: { ...o, calidad: 'sinperdida' } })).toEqual(['x.csv', '--input-type', 'csv', '--format', 'flac,wav,aiff,aif', '--pref-format', 'flac', ...RAPIDO, '--progress-json'])
     expect(buildArgs({ csvPath: 'x.csv', outputDir: null, options: { ...o, calidad: 'cualquiera' } }).join(' ')).not.toMatch(/--user|--pass/)
     // «La que haya»: nada obligatorio (no hay --format ni --min-bitrate), pero primero sin pérdida y después 320
     const cualquiera = buildArgs({ csvPath: 'x.csv', outputDir: null, options: { ...o, calidad: 'cualquiera' } })
-    expect(cualquiera).toEqual(['x.csv', '--input-type', 'csv', '--pref-format', 'flac,wav,aiff,aif', '--pref-min-bitrate', '320', '--progress-json'])
+    expect(cualquiera).toEqual(['x.csv', '--input-type', 'csv', '--pref-format', 'flac,wav,aiff,aif', '--pref-min-bitrate', '320', ...RAPIDO, '--progress-json'])
     expect(cualquiera).not.toContain('--format')
     expect(cualquiera).not.toContain('--min-bitrate')
     // el puerto que NAPIA abrió en el router, para que sockseek escuche justo en ese
-    expect(buildArgs({ csvPath: 'x.csv', outputDir: null, options: o, listenPort: 2416 })).toEqual(['x.csv', '--input-type', 'csv', '--min-bitrate', '320', '--pref-format', 'flac,wav,aiff,aif', '--listen-port', '2416', '--progress-json'])
+    expect(buildArgs({ csvPath: 'x.csv', outputDir: null, options: o, listenPort: 2416 })).toEqual(['x.csv', '--input-type', 'csv', '--min-bitrate', '320', '--pref-format', 'flac,wav,aiff,aif', '--listen-port', '2416', ...RAPIDO, '--progress-json'])
     // con freno, las respuestas llegan más espaciadas: búsquedas de 8 s
     expect(buildArgs({ csvPath: 'x.csv', outputDir: null, options: o, freno: true }).join(' ')).toContain('--search-timeout 8000')
+  })
+  it('más parejo: preferir la carpeta del disco y buscar sin el feat.', () => {
+    expect(RAPIDO).toEqual(['--pref-strict-album', '--remove-ft'])
+    expect(RAPIDO).not.toContain('--fast-search') // deja temas en "no se pudo" con sockseek 3.0.6 (prueba real 05/12)
+  })
+  it('preferir la versión de estudio: saca "en vivo", "acústico" o "demo" del título y no usa un disco en vivo para buscar', () => {
+    const t = (title: string, album: string | null = null) => ({ artist: 'Soda Stereo', title, album, duration: 200 })
+    // sin la duración de la copia en vivo: con ella, sockseek elegía la en vivo otra vez (prueba real 05/12)
+    expect(deEstudio(t('De Música Ligera (En Vivo)'))).toMatchObject({ title: 'De Música Ligera', duration: null, estudio: true })
+    // un disco en vivo trae los temas con el nombre de siempre: se mira la carpeta de donde vino
+    expect(otraVersion({ artist: 'Soda Stereo', title: 'De Música Ligera' }, 'T/De Música Ligera.flac', '@@abc\\Música\\Soda Stereo - El Último Concierto (1997)\\03 - De Música Ligera.flac')).toBe('en vivo')
+    expect(otraVersion({ artist: 'Daft Punk', title: 'One More Time' }, 'T/x.flac', 'u\\Daft Punk\\Alive 2007\\02 One More Time.flac')).toBe('en vivo')
+    expect(otraVersion({ artist: 'Daft Punk', title: 'One More Time' }, 'T/x.flac', 'u\\Daft Punk\\Discovery (2001)\\01 One More Time.flac')).toBeNull()
+    expect(otraVersion({ artist: 'Soda Stereo', title: 'De Música Ligera (En Vivo)' }, 'T/x.flac', 'u\\Soda\\El Último Concierto\\03.flac')).toBeNull()
+    expect(deEstudio(t('Persiana Americana - Live at River Plate 1997'))).toMatchObject({ title: 'Persiana Americana', estudio: true })
+    expect(deEstudio(t('Té para tres [MTV Unplugged]'))).toMatchObject({ title: 'Té para tres', estudio: true })
+    expect(deEstudio(t('Cuando pase el temblor', 'El Último Concierto'))).toMatchObject({ title: 'Cuando pase el temblor', album: null, estudio: true })
+    // lo que no dice nada, o lo dice como parte del nombre, queda igual
+    expect(deEstudio(t('Live Forever'))).toEqual(t('Live Forever'))
+    expect(deEstudio(t('Sobredosis de TV', 'Soda Stereo'))).toEqual(t('Sobredosis de TV', 'Soda Stereo'))
+    expect(deEstudio(t('Prófugos (Remix)'))).toEqual(t('Prófugos (Remix)'))
+    // en la lista: con la opción (sin el dato, sí) o sin ella
+    const lista = [t('Zoom (En Vivo)')]
+    expect(listRows(lista, { sacarRemaster: true, primeros: null })[0].title).toBe('Zoom')
+    expect(listRows(lista, { sacarRemaster: true, primeros: null, preferirEstudio: false })[0].title).toBe('Zoom (En Vivo)')
+  })
+  it('discos enteros en una lista común: desde 3 temas del mismo disco, una carpeta de una persona', () => {
+    const t = (artist: string, title: string, album: string | null) => ({ artist, title, album, duration: 200 })
+    const d = discosDeLista([
+      t('Ariana Grande', 'positions', 'Positions'), t('Ariana Grande feat. Doja Cat', 'motive', 'Positions'), t('Ariana Grande', 'pov', 'positions'),
+      t('Ariana Grande', '7 rings', 'thank u, next'), t('Ariana Grande', 'imagine', 'thank u, next'),
+      t('Varios', 'x', 'Compilado'), t('Varios', 'y', 'Compilado'), t('Varios', 'z', 'Compilado'), t('Soda Stereo', 'Zoom', null),
+    ], 3)
+    expect(d).toHaveLength(1)
+    expect(d[0]).toMatchObject({ artista: 'Ariana Grande', titulo: 'Positions', cantidad: '3+' })
+    expect(d[0].temas.map((x) => x.title)).toEqual(['positions', 'motive', 'pov'])
   })
   it('el nombre de la lista sirve de carpeta en Windows', () => {
     expect(listFileName('80s Mood')).toBe('80s Mood')
@@ -169,6 +207,18 @@ describe('leer el avance de sockseek', () => {
     expect(problemOf('Kicked from server.')?.kind).toBe('echado')
     expect(problemOf('[error] [cli] Soulseek login failed: INVALIDPASS')?.kind).toBe('claveMal')
     expect(problemOf('[008] SongJob: failed [No search results]: Los Redondos - Tema Inexistente')).toBeNull()
+    // Soulseek no contesta (el autor, 05/12): el servidor caído, no la cuenta
+    expect(problemOf('[error] Failed to connect to server.slsknet.org:2242: Connection refused')?.kind).toBe('caido')
+    expect(problemOf('Unable to connect to the Soulseek server: timed out')?.kind).toBe('caido')
+    expect(problemOf('[error] Connection to vps.slsknet.org timed out')?.kind).toBe('caido')
+    expect(problemOf('Kicked from server.')?.kind).toBe('echado')
+    expect(isPeerError('Failed to establish a direct or indirect transfer connection to ana')).toBe(true)
+    // con --remove-ft sockseek nombra el tema sin el feat.: es el mismo de la lista, no uno nuevo en espera
+    const pf = new Progress([{ artist: 'Ariana Grande feat. Missy Elliott', title: 'borderline' }, { artist: 'Bad Bunny', title: 'Callaita (feat. Tainy)' }])
+    pf.stdout(JSON.stringify({ type: 'track_state', data: { artist: 'Ariana Grande', title: 'borderline', terminalOutcome: 'Succeeded', downloadPath: 'x.mp3' } }))
+    pf.stdout(JSON.stringify({ type: 'search_start', data: { artist: 'Bad Bunny', title: 'Callaita' } }))
+    expect(pf.tracks).toHaveLength(2)
+    expect(pf.tracks.map((t) => t.state)).toEqual(['bajado', 'buscando'])
     expect(isPeerError('[warn] Failed to establish connection to peer pepito: Connection refused')).toBe(true)
     expect(isPeerError('[cli] Soulseek login failed: timed out')).toBe(false)
     const p = new Progress([])

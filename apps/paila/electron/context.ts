@@ -83,6 +83,11 @@ export interface Ctx {
    * algo está leyendo los archivos, avisa enseguida en vez de esperar (core/oplock.ts).
    */
   withPaused: <T>(fn: () => Promise<T> | T, wait?: WaitHandle) => Promise<T>
+  /**
+   * Con la salida bit perfect, mpv tiene abierto el tema que suena y Windows no deja renombrarlo ni escribirle los tags (EBUSY).
+   * Lo suelta antes de tocar archivos y devuelve con qué volver a ponerlo donde iba (lo llena bitperfect.ts; null si no sonaba nada).
+   */
+  soltarReproductor?: () => Promise<(() => Promise<void>) | null>
   /** Un valor guardado en la tabla `settings`. */
   setting: (key: string) => string | null
   setSetting: (key: string, value: string) => void

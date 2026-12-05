@@ -5,6 +5,21 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
 <!-- Para sumar una versión: una sección "## X.Y.Z · día/mes/año: título corto" arriba de todo, con puntos simples
      (sin jerga; si hace falta una palabra técnica, explicarla). Después: npm run version:subir -- X.Y.Z -->
 
+## 1.0.4 · 05/12/2026: NAPIA baja mejor, y PAILA más clara
+
+- **Duplicados:** el botón "Me quedo con esta" anda siempre (antes, en algunos grupos había que destildar una casilla primero). "Dejar como está" ahora se llama "No son repetidos" y ya no borra lo que elegiste en los otros grupos.
+- **Cambiar el nombre del tema que suena:** con el sonido sin retoques ("bit perfect") prendido, PAILA no podía escribir el tema que estaba sonando. Ahora lo suelta un segundo, lo cambia y sigue desde donde iba.
+- **"Bit perfect", en palabras simples:** ahora se llama "Sonido sin retoques" y explica para qué sirve.
+- **El aviso de "Buscando tapas" te lleva a su pantalla:** antes no llevaba a ningún lado.
+- **Ordenar todo avisa si todavía busca en internet:** dice cuántos cambios propone por ahora y que se suman más.
+- **KAS:ST se escribe así** aunque el archivo diga KASST o Kasst.
+- **NAPIA baja más parejo:** ya no se queda parada al final de cada tanda, y si alguien te pasa un tema muy lento lo corta a los 3 minutos y lo busca en otro lado.
+- **NAPIA baja discos enteros:** si tu lista trae 3 temas o más del mismo disco, primero busca el disco completo.
+- **NAPIA prefiere la versión de estudio:** una opción nueva, prendida de fábrica, que evita las versiones en vivo, acústicas o demos. También busca sin el "feat.", que en Soulseek casi nunca aparece.
+- **NAPIA arma tu cuenta de Soulseek sola:** la primera vez crea un usuario y una contraseña para vos. Si ya tenés cuenta, la ponés en dos casillas.
+- **Aviso claro si Soulseek no contesta:** NAPIA y PAILA te avisan en vez de quedarse esperando.
+- **Sin el botón Opinar:** era para las pruebas de PAILA y ya no aparece.
+
 ## 1.0.3 · 05/12/2026: PAILA ya no se traba mientras analiza
 
 - **No se traba mientras analiza:** con colecciones grandes, PAILA volvía a contar todo el estado de tu música con cada tema analizado y la ventana se trababa a cada rato. Ahora lo cuenta cada medio minuto mientras trabaja sola, y al toque cuando vos hacés algo.

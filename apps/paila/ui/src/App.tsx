@@ -50,7 +50,7 @@ import AvisoChequeo from './AvisoChequeo'
 import { Icon } from './icons'
 import { JobsChip } from './jobs'; import Pestanas from './Pestanas'
 import logo from './assets/logo.png'
-import { paginaAlRecargar, type PageKey } from './nav'
+import { PAGINA_DE_TRABAJO, paginaAlRecargar, type PageKey } from './nav'
 import { etaText, useEta } from './eta'
 import { PROBLEMS } from './problems'
 import { bytes, n } from './format'
@@ -205,7 +205,7 @@ export default function App() {
           <input type="search" placeholder={T.buscar} value={query}
             onChange={(e) => { setQuery(e.target.value); setPage('library') }} />
         </div>
-        <JobsChip onGo={(k) => { const to: Record<string, PageKey> = { mb: 'online', mbcovers: 'online', names: 'online', shrink: 'space', djconvert: 'rekordbox', grid: 'rekordbox', dups: 'dups', organize: 'organize', separar: 'separar', 'separar-modelo': 'separar' }; if (to[k]) setPage(to[k]) }} />
+        <JobsChip onGo={(k) => { if (PAGINA_DE_TRABAJO[k]) setPage(PAGINA_DE_TRABAJO[k]) }} />
         <Anotar page={page} />
         <div className="scanbox">
           {s.running ? (

@@ -152,7 +152,7 @@ describe('corrida supervisada de Arreglar nombres: errores que no tienen que vol
     const r = tidy(lib.db)
     expect(get(r, 'Track03 - Cada día.mp3', 'artist')).toBeUndefined()
     expect(get(r, 'Track03 - Cada día.mp3', 'title')).toBe('Cada día')
-    expect(get(r, 'AL046 - KASST - Hope Im Alone.mp3', 'artist')).toBe('KASST')
+    expect(get(r, 'AL046 - KASST - Hope Im Alone.mp3', 'artist')).toBe('KAS:ST') // se escribe así (el autor, 05/12)
     expect(get(r, 'AL046 - KASST - Hope Im Alone.mp3', 'title')).toBe('Hope Im Alone')
     expect(get(r, 'Girls Just Want To Have Fun.mp3', 'artist')).toBe('Cindy Lauper')
   })
@@ -277,14 +277,14 @@ describe('perfiles de nombres: Mínimo, Prolijo y Rajatabla', () => {
   it('cada cambio dice qué regla lo hizo; las marcas propias salen solo en Rajatabla', () => {
     const p = tidy(lib.db)
     expect(p.changes.find((c) => c.rel.endsWith('Dj Lauuh - Ñeri.mp3') && c.field === 'artist')).toBeTruthy()
-    expect(p.byRule.acentos?.count).toBe(1)
+    expect(p.byRule.acentos?.count).toBe(2) // Babasónicos y KAS:ST
     expect(get(p, 'Baba/c.mp3', 'artist')).toBe('Babasónicos')
     expect(get(p, 'MSTRD.mp3', 'title')).toBeUndefined()
     const r = tidy(lib.db, undefined, undefined, rulesOf('rajatabla'))
     expect(get(r, 'MSTRD.mp3', 'title')).toBe('New Dawn (Original Mix)')
     expect(r.changes.find((c) => c.rel.endsWith('MSTRD.mp3') && c.field === 'title')?.rules).toEqual(['marcas'])
     expect(r.byRule.mayusculas?.count).toBeGreaterThan(0)
-    expect(r.byRule.acentos?.count).toBe(1) // los acentos se cuentan como acentos también en Rajatabla
+    expect(r.byRule.acentos?.count).toBe(2) // los acentos se cuentan como acentos también en Rajatabla
   })
 })
 

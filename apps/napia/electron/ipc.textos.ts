@@ -3,6 +3,7 @@
 import { textos } from '@paila/shared/idioma'
 
 export const T = textos({
+  conElDisco: { es: 'Llegó con el disco entero.', en: 'Arrived with the whole album.' },
   sinFreno: {
     es: 'Este sockseek no es el que trae NAPIA: al buscar satura el router (por un rato no anda ni internet). Hace falta el sockseek de NAPIA.',
     en: 'This sockseek isn\'t the one that comes with NAPIA: when it searches, it overloads the router (for a while not even the internet works). You need NAPIA\'s sockseek.',

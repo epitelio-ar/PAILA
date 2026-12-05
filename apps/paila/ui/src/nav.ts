@@ -105,7 +105,6 @@ export const CONFIG_SECCIONES: { id: string; label: string; help: string; soloDj
   { id: 'cfg-mudanza', label: tr({ es: 'Pasar a otra compu', en: 'Move to another computer' }), help: tr({ es: 'Llevar PAILA entero a otra compu o de Windows a Mac', en: 'Take all of PAILA to another computer, or from Windows to Mac' }) },
   { id: 'cfg-actualizaciones', label: tr({ es: 'Actualizaciones', en: 'Updates' }), help: tr({ es: 'Qué versión tenés, qué hay de nuevo y buscar la próxima', en: "Which version you have, what's new and looking for the next one" }) },
   { id: 'cfg-chequeo', label: tr({ es: 'Chequeo', en: 'Health check' }), help: tr({ es: 'Revisar lo que le puede impedir andar a PAILA, con el arreglo de cada cosa', en: 'Check what can keep PAILA from working, with the fix for each thing' }) },
-  { id: 'cfg-notas', label: tr({ es: 'Notas de uso', en: 'Usage notes' }), help: tr({ es: 'Lo que escribiste con el botón Opinar, con la pantalla y una captura', en: 'What you wrote with the Feedback button, with the screen and a screenshot' }) },
   { id: 'cfg-diagnostico', label: tr({ es: 'Si algo anda mal', en: 'If something goes wrong' }), help: tr({ es: 'Exportar el diagnóstico para mandárselo a quien te ayuda', en: 'Export the diagnostics to send to whoever helps you' }) },
 ]
 
@@ -134,4 +133,14 @@ export function paginaAlRecargar(): PageKey | null {
     if (v.seccion) irASeccion(v.seccion, () => {})
     return v.page
   } catch { return null }
+}
+
+/** Adónde lleva el cartelito de arriba de cada trabajo en curso (jobs.run en electron/ipc): a la pantalla donde se ve su avance.
+ *  Faltaba 'covers' y el de «Buscando tapas» no llevaba a ningún lado (nota del autor, 05/12). */
+export const PAGINA_DE_TRABAJO: Record<string, PageKey> = {
+  mb: 'online', mbcovers: 'online', names: 'online', genres: 'online', isrc: 'online', 'isrc-deezer': 'online',
+  covers: 'albums', albums: 'albums', gain: 'volumen', recortar: 'silencios', shrink: 'space', dups: 'dups', organize: 'organize',
+  inbox: 'inbox', comprimidos: 'comprimidos', 'comprimidos-sacar': 'comprimidos', 'comprimidos-papelera': 'comprimidos',
+  djconvert: 'rekordbox', djtags: 'rekordbox', grid: 'rekordbox', 'traer-huella': 'rekordbox', separar: 'separar', 'separar-modelo': 'separar',
+  tracklist: 'tracklist', export: 'playlists', 'carry-phone': 'carry', 'carry-server': 'carry',
 }

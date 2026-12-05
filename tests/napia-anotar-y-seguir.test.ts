@@ -28,7 +28,9 @@ describe('Anotar en NAPIA', () => {
     expect(ui).toContain("e.shiftKey && e.key.toLowerCase() === 'n'")
     expect(ui).toContain('window.napia.notaCapturar()')
     expect(ui).toContain("pantalla: pantalla.current")
-    expect(leer('apps/napia/ui/src/App.tsx')).toContain('<Anotar vista={vista} />')
+    // solo para el autor (05/12): Anotar se ve solo si ya existe la carpeta de notas, y NAPIA no la crea
+    expect(leer('apps/napia/ui/src/App.tsx')).toContain('{anotar && <Anotar vista={vista} />}')
+    expect(leer('apps/napia/electron/notas.ts')).toContain("if (!fs.existsSync(c)) throw")
     expect(leer('apps/napia/electron/preload.ts')).toContain("notaGuardar: (n) => ipcRenderer.invoke('notas:guardar', n)")
     expect(leer('apps/napia/electron/notas.ts')).toContain('`NAPIA · ${n.pantalla}`') // se distingue en la lista de PAILA
     expect(listarNotas('no-existe')).toEqual([])

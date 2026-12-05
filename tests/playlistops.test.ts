@@ -146,7 +146,10 @@ describe('NAPIA: saltear lo que ya tenés en PAILA', () => {
   })
 
   it('los repetidos dentro de la lista cuentan aunque cambie "feat." o el remaster', () => {
-    const rows = listRows([t('Emilia', 'Cuatro Babys'), t('Emilia', 'Cuatro Babys (feat. Duki)'), t('Emilia', 'Cuatro Babys - 2020 Remaster'), t('Toto', 'Africa'), t('toto', 'africa'), t('Toto', 'Africa (Live)')], { sacarRemaster: true, primeros: null })
+    const lista = [t('Emilia', 'Cuatro Babys'), t('Emilia', 'Cuatro Babys (feat. Duki)'), t('Emilia', 'Cuatro Babys - 2020 Remaster'), t('Toto', 'Africa'), t('toto', 'africa'), t('Toto', 'Africa (Live)')]
+    const rows = listRows(lista, { sacarRemaster: true, primeros: null, preferirEstudio: false })
     expect(rows.map((r) => r.title)).toEqual(['Cuatro Babys', 'Africa', 'Africa (Live)'])
+    // con "Preferir la versión de estudio" (de fábrica) "Africa (Live)" se pide como "Africa": es el mismo pedido
+    expect(listRows(lista, { sacarRemaster: true, primeros: null }).map((r) => r.title)).toEqual(['Cuatro Babys', 'Africa'])
   })
 })

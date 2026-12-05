@@ -32,6 +32,8 @@ export interface SockseekInfo {
   listenPort: number | null
   /** SoulseekQt está abierto: con la misma cuenta, sockseek no puede entrar. */
   soulseekQtOpen: boolean
+  /** La cuenta de Soulseek la inventó NAPIA (nadie más la usa: SoulseekQt abierto no molesta). */
+  cuentaAuto: boolean
 }
 
 export type Calidad = 'cualquiera' | 'buena' | 'sinperdida'
@@ -46,6 +48,8 @@ export interface NapiaOptions {
   saltearTenes: boolean
   /** Que lo bajado llegue con el nombre del archivo y los tags (artista y título) como en la lista (core/sockseek/nombres.ts). Sin el dato: sí. */
   arreglarNombres?: boolean
+  /** Si en la lista dice "en vivo", "acústico", "demo"…, buscar la versión de estudio (core/sockseek/args.ts, deEstudio). Sin el dato: sí. */
+  preferirEstudio?: boolean
 }
 
 /**
@@ -123,7 +127,7 @@ export interface TrackProgress {
   calidad?: RevisionCalidad | null
 }
 
-export type ProblemKind = 'sinCuenta' | 'claveMal' | 'login' | 'echado' | 'pausaBusquedas' | 'noArranco' | 'noConecta' | 'routerTrabado'
+export type ProblemKind = 'sinCuenta' | 'claveMal' | 'caido' | 'login' | 'echado' | 'pausaBusquedas' | 'noArranco' | 'noConecta' | 'routerTrabado'
 
 import type { FirewallApi, FirewallDiag } from './firewall-tipos'
 export type { CasoFirewall, FirewallApi, FirewallDiag, PerfilRed, ResultadoArreglo } from './firewall-tipos'
@@ -276,9 +280,13 @@ export interface NapiaApi extends FirewallApi, DiscoNapiaApi {
   /** "Anotar": saca la captura de la ventana (antes de abrir la cajita) y guarda la nota en las notas de uso de PAILA. */
   notaCapturar: () => Promise<void>
   notaGuardar: (n: NotaNueva) => Promise<NotaDeUso>
+  /** Si en esta PC ya existe la carpeta de notas (solo entonces se ve Anotar). */
+  notaHay: () => Promise<boolean>
   info: (refresh?: boolean) => Promise<SockseekInfo>
   chooseExe: () => Promise<SockseekInfo>
   openConfig: () => Promise<string | null>
+  /** "Ya tengo cuenta": pone tu usuario y tu contraseña de Soulseek en la config de sockseek. */
+  ponerCuenta: (usuario: string, clave: string) => Promise<SockseekInfo>
   openSockseekPage: () => Promise<void>
   /** Elegir un archivo de lista (o leer el que se soltó en la ventana). */
   openList: (path?: string) => Promise<NapiaList | null>

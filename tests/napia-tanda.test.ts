@@ -194,7 +194,7 @@ describe('en inglés', () => {
 
   it('los avisos de sockseek se reconocen igual (sus patrones son en inglés) y se explican en inglés', () => {
     ponerIdioma('en')
-    expect(problemOf('Login failed: missing username')).toEqual({ kind: 'sinCuenta', text: 'Your Soulseek account is missing from sockseek\'s settings.' })
+    expect(problemOf('Login failed: missing username')).toEqual({ kind: 'sinCuenta', text: 'The Soulseek account is missing: enter it above, under “Your Soulseek account is missing”.' })
     const p = new Progress([{ artist: 'A', title: 'Uno' }])
     p.stdout(JSON.stringify({ type: 'track_state', data: { artist: 'A', title: 'Uno', terminalOutcome: 'Failed', failureReason: 'NoSearchResults' } }))
     expect(p.tracks[0]).toMatchObject({ state: 'noEncontrado', detail: 'Nobody is sharing it (or it has another name).' })

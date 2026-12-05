@@ -36,6 +36,9 @@ const T = textos({
 
 export default function App() {
   const [info, setInfo] = useState<SockseekInfo | null>(null)
+  // Anotar, solo donde ya existe la carpeta de notas (la PC del autor)
+  const [anotar, setAnotar] = useState(false)
+  useEffect(() => { void window.napia.notaHay().then(setAnotar, () => setAnotar(false)) }, [])
   const [tanda, setTanda] = useState<TandaEstado>({ items: [], frenada: null })
   const [destino, setDestino] = useState<Destino | null>(null)
   const [options, setOptions] = useState<NapiaOptions | null>(null)
@@ -122,7 +125,7 @@ export default function App() {
           {info?.exe && <Pildora tone="acento" title={info.exe}>sockseek {info.version ?? ''}{info.freno ? T.conFreno : ''}</Pildora>}
           {info?.freno && <Info tip={TIP.modificada} />}
           {paila && <span className="muted small">{paila}</span>}
-          <Anotar vista={vista} />
+          {anotar && <Anotar vista={vista} />}
           <Boton variant="ghost" onClick={openPaila} title={T.abrirPailaTip}>{T.abrirPaila}</Boton>
         </div>
       </header>

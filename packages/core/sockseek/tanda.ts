@@ -19,7 +19,7 @@ const T = textos({
 })
 
 /** Problemas que no dependen de la lista: si pasan con una, van a pasar con la siguiente. La pausa de búsquedas no frena. */
-const FRENAN: ProblemKind[] = ['sinCuenta', 'claveMal', 'login', 'echado', 'noArranco', 'noConecta', 'routerTrabado']
+const FRENAN: ProblemKind[] = ['sinCuenta', 'claveMal', 'caido', 'login', 'echado', 'noArranco', 'noConecta', 'routerTrabado']
 export const frenaLaTanda = (p: ProblemKind | null | undefined) => !!p && FRENAN.includes(p)
 
 /**

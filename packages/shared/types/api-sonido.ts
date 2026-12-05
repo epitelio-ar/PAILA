@@ -23,6 +23,8 @@ export interface EstadoNapia {
   ultimos: UltimoNapiaVista[]
   /** Cómo terminó la última lista. */
   fin: { lista: string; bajados: number; noConseguidos: number; hora: number; cortada: boolean } | null
+  /** Un problema que frena a NAPIA (Soulseek no contesta, la cuenta, el router), en palabras. */
+  problema?: string | null
 }
 
 export interface EjemploSonido { key: string; fileId: number | null; artist: string; title: string; grade: string | null; frase: string }

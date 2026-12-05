@@ -21,11 +21,15 @@ const T = textos({
   vezAnterior: { es: 'No se encontró la vez anterior.', en: 'Not found last time.' },
   noSePudo: { es: 'No se pudo bajar.', en: 'Couldn\'t download it.' },
   sockseekDice: { es: (r: string) => `No se pudo bajar (sockseek dice: ${r}).`, en: (r: string) => `Couldn't download it (sockseek says: ${r}).` },
-  sinCuenta: { es: 'Falta tu cuenta de Soulseek en la configuración de sockseek.', en: 'Your Soulseek account is missing from sockseek\'s settings.' },
-  claveMal: { es: 'Soulseek no aceptó la contraseña: revisala en la configuración de sockseek.', en: 'Soulseek didn\'t accept the password: check it in sockseek\'s settings.' },
+  sinCuenta: { es: 'Falta la cuenta de Soulseek: ponela arriba, en «Falta tu cuenta de Soulseek».', en: 'The Soulseek account is missing: enter it above, under “Your Soulseek account is missing”.' },
+  claveMal: { es: 'Soulseek no aceptó la contraseña. Si pusiste tu cuenta, revisala en «¿Ya tenés cuenta de Soulseek?».', en: "Soulseek didn't accept the password. If you entered your own account, check it under “Already have a Soulseek account?”." },
   echado: {
     es: 'Soulseek cortó la conexión: puede ser que la misma cuenta esté abierta en otro lado (SoulseekQt, Nicotine+ u otra compu).',
     en: 'Soulseek cut the connection: the same account may be open somewhere else (SoulseekQt, Nicotine+ or another computer).',
+  },
+  caido: {
+    es: 'Soulseek no contesta: su servidor está caído o no se llega a él (a veces pasa un rato). No es tu cuenta ni NAPIA: probá de nuevo más tarde.',
+    en: "Soulseek isn't answering: its server is down or can't be reached (it sometimes happens for a while). It's not your account or NAPIA: try again later.",
   },
   login: {
     es: 'No se pudo entrar a Soulseek. Revisá la conexión a internet y probá de nuevo en un rato.',
@@ -40,6 +44,9 @@ const T = textos({
 const STATES: TrackState[] = ['espera', 'buscando', 'bajando', 'bajado', 'yaEstaba', 'noEncontrado', 'fallo', 'cancelado']
 const keyOf = (artist: string, title: string) => `${artist}\u0000${title}`.toLowerCase().replace(/\s+/g, ' ').trim()
 const LOG_LINES = 300
+/** Sin "feat. Fulano" ni "(ft. Fulano)", en el artista o en el título. */
+const sacarFeat = (s: string) => s.replace(/\s*[([]\s*(?:feat\.?|ft\.?|featuring)\s[^)\]]*[)\]]/gi, '').replace(/\s+(?:feat\.?|ft\.?|featuring)\s.*$/i, '').trim()
+const keySinFeat = (artist: string, title: string) => keyOf(sacarFeat(artist), sacarFeat(title))
 
 /** Por qué no se pudo, como lo dice sockseek (failureReason) → en el idioma de la pantalla y si cuenta como "no se encontró". */
 const FAILURES: Record<string, [TrackState, () => string]> = {
@@ -73,14 +80,20 @@ export class Progress {
   /** `rows`: las filas de la lista; si ya son temas con su estado (los tramos de core/sockseek/tramos.ts), se usan esos mismos. */
   constructor(rows: (Row | TrackProgress)[]) {
     this.rows = rows.map((r) => ('state' in r ? r : { artist: r.artist, title: r.title, state: 'espera', percent: null, detail: null, path: null, format: null }))
-    for (const r of this.rows) if (!this.byKey.has(keyOf(r.artist, r.title))) this.byKey.set(keyOf(r.artist, r.title), r)
+    for (const r of this.rows) {
+      if (!this.byKey.has(keyOf(r.artist, r.title))) this.byKey.set(keyOf(r.artist, r.title), r)
+      if (!this.sinFeat.has(keySinFeat(r.artist, r.title))) this.sinFeat.set(keySinFeat(r.artist, r.title), r)
+    }
   }
+  /** Los mismos temas sin el "feat.": con --remove-ft (args.ts), sockseek los nombra así y no hay que sumarlos como otro tema. */
+  private sinFeat = new Map<string, TrackProgress>()
 
   /** El tema del evento; si sockseek nombra uno que no estaba en la lista (otra forma de escribirlo), se suma al final. */
   private track(d: { artist?: string; title?: string }): TrackProgress | null {
     if (!d.title) return null
     const k = keyOf(d.artist ?? '', d.title)
-    let t = this.byKey.get(k)
+    let t = this.byKey.get(k) ?? this.sinFeat.get(keySinFeat(d.artist ?? '', d.title))
+    if (t) this.byKey.set(k, t)
     if (!t) { t = { artist: d.artist ?? '', title: d.title, state: 'espera', percent: null, detail: null, path: null, format: null }; this.rows.push(t); this.byKey.set(k, t) }
     return t
   }
@@ -193,6 +206,8 @@ const PROBLEMS: [RegExp, ProblemKind & keyof typeof T][] = [
   [/login failed.*missing .*(username|password)/i, 'sinCuenta'],
   [/(invalid ?pass|wrong password|incorrect password|INVALIDPASS)/i, 'claveMal'],
   [/kicked from server/i, 'echado'],
+  // el servidor de Soulseek (server.slsknet.org) no contesta: caído, o algo en el camino lo bloquea
+  [/(?:slsknet\.org|soulseek server|to (?:the )?server).{0,80}(?:fail|refused|timed? ?out|unreachable|reset|no such host)|(?:fail(?:ed)?|unable|could not|couldn't) (?:to )?(?:connect|reach)(?: to)? (?:the )?(?:soulseek )?server/i, 'caido'],
   [/login failed|could not log ?in|failed to log ?in/i, 'login'],
   [/(too many searches|search(es)? (limit|banned)|banned for 30|waiting for search)/i, 'pausaBusquedas'],
 ]

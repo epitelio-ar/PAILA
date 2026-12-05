@@ -105,7 +105,7 @@ export default function Ordenar({ onApply, onStaged, onGo: _onGo, onPlay }: {
       {msg && <Aviso>{T.error} {msg}</Aviso>}
       <div className="ord-barra">
         <div className="ord-barra-texto">
-          {armando && !hay ? <span className="ord-armando">{T.preparando}</span> : hay ? <b><Rico texto={T.propone(rev.listos)} /></b> : <b>{T.todoAlDia}</b>}
+          {armando && !hay ? <span className="ord-armando">{T.preparando}</span> : hay ? <b><Rico texto={rev.internet.buscando ? T.proponePorAhora(rev.listos) : T.propone(rev.listos)} /></b> : <b>{T.todoAlDia}</b>}
           <span className="muted small">{armando && hay ? T.reArmando : <>{T.nadaSeToca} <Info tip={T.deshacerTip} /></>}</span>
         </div>
         {rev.grupos.mov.length > 0 && (

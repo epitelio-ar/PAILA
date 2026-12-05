@@ -11,6 +11,8 @@ export interface NotaDeUso {
   texto: string
   /** Nombre del PNG de la captura (en la misma carpeta), si se pudo sacar. */
   captura: string | null
+  /** La versión de PAILA o NAPIA con que se anotó (las notas viejas no la tienen). */
+  version?: string
 }
 
 export type NotaNueva = Pick<NotaDeUso, 'pantalla' | 'acciones' | 'texto'>
@@ -22,7 +24,7 @@ export interface NotasApi {
   notaGuardar(n: NotaNueva): Promise<NotaDeUso>
   /** Las notas guardadas, la más nueva primero. */
   notasLista(): Promise<NotaDeUso[]>
-  /** Abre un pedido ya escrito (nota, pantalla y versión; nada más) en GitHub. No manda nada solo. */
-  notaMandar(hora: string, via: 'github' | 'mail'): Promise<void>
   notasAbrirCarpeta(): Promise<void>
+  /** Si Opinar está prendido en esta PC: solo si ya existe la carpeta de notas (PAILA no la crea sola). */
+  notasHabilitado(): Promise<boolean>
 }

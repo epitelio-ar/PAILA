@@ -1,7 +1,7 @@
 // Cada caso salió de la corrida supervisada del 20/10/2026 sobre la biblioteca real (docs/archivo/pruebas/2026-10-20-arreglar-nombres.md).
 import { describe, expect, it } from 'vitest'
 import {
-  caseKind, cleanBase, gluedNumber, isCatalog, isSite, underscoreDoubt, smartCase, sameCase, stripCopy, stripMarks, tidySpaces, trailingYear, underscores,
+  caseKind, cleanBase, gluedNumber, isCatalog, isSite, underscoreDoubt, smartCase, sameCase, stripCopy, stripMarks, stylized, tidySpaces, trailingYear, underscores,
   versionParens,
 } from '@paila/core/names'
 import { ArtistSpelling, djMc, looksLikeLabel, mergeFeat, normalizeFeat, splitFeat, stripArtistFromTitle, stripChannel } from '@paila/core/artists'
@@ -270,5 +270,12 @@ describe('reglas nuevas de los perfiles (decididas el 20/10/2026)', () => {
     expect(setReason('Rock/Pink Floyd/echoes.mp3', 24 * 60, { artist: 'Pink Floyd', title: 'Echoes' })).toBeNull()
     expect(setReason('Rock/Pink Floyd - Echoes.mp3', 24 * 60, none)).toBeNull() // el nombre dice "Artista - Tema"
     expect(setReason('Rock/La Renga/04 Anaximandro.mp3', 15 * 60 + 1, { artist: 'La Renga', title: 'Anaximandro' })).toBeNull()
+  })
+})
+
+describe('nombres estilizados', () => {
+  it('KAS:ST se escribe así aunque venga como KASST, Kasst o kas st (el autor, 05/12)', () => {
+    for (const v of ['KASST', 'Kasst', 'kas st', 'KAS:ST']) expect(stylized(v)).toBe('KAS:ST')
+    expect(new ArtistSpelling().fix('Kasst')).toBe('KAS:ST')
   })
 })

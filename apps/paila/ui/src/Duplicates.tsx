@@ -3,7 +3,7 @@
 // al apretar Aplicar (se restaura); las versiones nunca. Lo encontrado queda en la base: salís y volvés, y sigue ahí (MASTERPLAN-5, etapa 2).
 import { Icon } from './icons'
 import QueVaAPasar from './QueVaAPasar'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DupGroup, DupItem, DupLevel, PendingChange } from '@paila/shared/types'
 import { bytes, duration, n } from './format'
 import { GRADE_HELP } from './problems'
@@ -61,14 +61,14 @@ const T = textos({
   deshacerNota: { es: 'Nada se toca hasta Aplicar. Después se puede deshacer desde Papelera. Las versiones no se tocan.', en: 'Nothing is touched until you Apply. Afterwards you can undo it from Trash. Versions are left alone.' },
   enRekordbox: { es: (k: number) => ` ${n(k)} de los que se van a la papelera están exportados a Rekordbox: allá van a quedar sin archivo.`, en: (k: number) => ` ${n(k)} of the files going to the Trash are exported to Rekordbox: there they will be left without a file.` },
   paraAplicar: { es: 'Para aplicar', en: 'To apply' },
-  dejar: { es: 'Dejar como está', en: 'Leave as is' },
+  dejar: { es: 'No son repetidos', en: "They aren't repeats" },
   dejarTip: { es: 'No son repetidos para vos: el grupo no vuelve a aparecer ni a contar (se puede deshacer desde el Inicio, «Ver cuáles»).', en: "They aren't repeats for you: the group won't show up or count again (you can undo it from Home, “See which”)." },
   masGrupos: { es: (a: number, b: number) => `Mostrar ${n(a)} grupos más (quedan ${n(b)})`, en: (a: number, b: number) => `Show ${n(a)} more groups (${n(b)} left)` },
   parecen: { es: (k: number) => ` · se parecen un ${k} %`, en: (k: number) => ` · they match ${k}%` },
   porQueTip: { es: 'Por qué PAILA los junta. «Byte a byte» = el archivo es exactamente el mismo, copiado. «Huella acústica» = un resumen de cómo suena: si coincide, es el mismo audio aunque cambie el nombre, el formato o la calidad. «Comparten N s de audio» = cuántos segundos suenan idénticos en los dos.', en: 'Why PAILA groups them. "Byte for byte" = the file is exactly the same, copied. "Acoustic fingerprint" = a summary of how it sounds: if it matches, it is the same audio even if the name, format or quality changes. "Share N s of audio" = how many seconds sound identical in both.' },
   parecenTip: { es: 'Qué parte de la huella acústica coincide en la parte que suenan juntos. Dos temas distintos dan alrededor de 50–65 %; el mismo audio en otra calidad, más de 80 %.', en: 'How much of the acoustic fingerprint matches in the part where they play together. Two different tracks give around 50–65%; the same audio in another quality, more than 80%.' },
   cerrarEscucha: { es: 'Cerrar la escucha', en: 'Close listening' },
-  noTocarGrupo: { es: ' No sumarlo por ahora', en: " Don't add it for now" },
+  noTocarGrupo: { es: ' Decidir después', en: ' Decide later' },
   hintVersiones: { es: 'Las versiones pueden no empezar igual: mové la barra para comparar la misma parte.', en: 'Versions may not start the same way: move the bar to compare the same part.' },
   hintCopias: { es: 'Cambiá entre las copias mientras suena para comparar en el mismo segundo.', en: 'Switch between the copies while it plays to compare at the same second.' },
   colArchivo: { es: 'Archivo · tags y carpeta', en: 'File · tags and folder' },
@@ -118,6 +118,8 @@ const TABS: { key: DupLevel | 'todo'; label: string; help: string }[] = [
 ]
 
 const HUELLA = T.huella
+/** Un grupo se reconoce por sus archivos (el orden de la lista cambia al sacar uno). */
+const claveGrupo = (g: DupGroup) => g.items.map((i) => i.id).sort((a, b) => a - b).join(',')
 
 /** Pantalla Duplicados: busca (o muestra lo último encontrado), propone cuál conservar y suma el resto a lo que vas a aplicar. */
 export function Duplicates({ total = 0, pending, onStaged }: { total?: number; pending: PendingChange[]; onStaged: () => void }) {
@@ -133,6 +135,8 @@ export function Duplicates({ total = 0, pending, onStaged }: { total?: number; p
   const [shown, setShown] = useState(PAGE)
   const [listening, setListening] = useState<number | null>(null)
   const [faltan, setFaltan] = useState(0)
+  const elegido = useRef({ grupos: groups, keep, skip })
+  elegido.current = { grupos: groups, keep, skip }
 
   useEffect(() => { window.paila.analysisInsights().then((x) => setFaltan(x.prints ?? 0)).catch(() => {}) }, [])
 
@@ -143,8 +147,20 @@ export function Duplicates({ total = 0, pending, onStaged }: { total?: number; p
     setUltima({ at: u.at, cambiaron: u.cambiaron })
     // la copia que se queda: la que ya está en la lista, o la que propone PAILA. Lo que se parece solo por el nombre arranca sin
     // tildar: lo decidís escuchándolos (riesgo 1, MASTERPLAN-5)
-    setGroups(u.grupos); setKeep(new Map(u.grupos.flatMap((x, i) => { const k = x.propuesto ?? x.keep; return k != null ? [[i, k] as [number, number]] : [] })))
-    setSkip(new Set(u.grupos.flatMap((x, i) => (x.decidir && x.propuesto == null ? [i] : []))))
+    // lo que ya elegiste en un grupo que sigue estando se respeta: antes, "Dejar como está" en un grupo recargaba la lista y
+    // borraba lo elegido en todos los demás (nota del autor, 05/12)
+    const antes = new Map((elegido.current.grupos ?? []).map((g, i) => [claveGrupo(g), i]))
+    const { keep: k0, skip: s0 } = elegido.current
+    setGroups(u.grupos)
+    setKeep(new Map(u.grupos.flatMap((x, i) => {
+      const j = antes.get(claveGrupo(x))
+      const k = j != null && k0.has(j) ? k0.get(j)! : x.propuesto ?? x.keep
+      return k != null ? [[i, k] as [number, number]] : []
+    })))
+    setSkip(new Set(u.grupos.flatMap((x, i) => {
+      const j = antes.get(claveGrupo(x))
+      return (j != null ? s0.has(j) : x.decidir && x.propuesto == null) ? [i] : []
+    })))
   }
   useEffect(() => { void cargar() }, [])
   useAlCambiarCambios(() => { void cargar() }) // después de aplicar, lo que se fue a la papelera sale solo
@@ -218,7 +234,7 @@ export function Duplicates({ total = 0, pending, onStaged }: { total?: number; p
           <div className="box-list">
             {visible.slice(0, shown).map(({ g, i }) => (
               <GroupCard key={i} g={g} skipped={skip.has(i)} keep={keep.get(i) ?? g.keep} onDejar={() => dejar(g)}
-                onKeep={(id) => setKeep((m) => new Map(m).set(i, id))}
+                onKeep={(id) => { setKeep((m) => new Map(m).set(i, id)); setSkip((s) => { const t = new Set(s); t.delete(i); return t }) }}
                 onSkip={(on) => setSkip((s) => { const t = new Set(s); on ? t.add(i) : t.delete(i); return t })}
                 listening={listening === i} onListen={(on) => setListening(on ? i : null)} />
             ))}
@@ -295,7 +311,7 @@ function GroupCard({ g, skipped, keep, onKeep, onSkip, onDejar, listening, onLis
                   <Boton variant="ghost" size="sm" onClick={() => escuchar(k)} title={T.escucharTip}><Icon name="play" size={12} className="ic-inline" /> {T.escuchar}</Boton>
                   {isVersion ? <span className="muted small">{T.version(k + 1)}</span>
                     : queda ? <span className="dup-queda" title={recomendada ? T.recomTip : T.eligioTip}><Icon name="check" size={12} className="ic-inline" />{T.seQueda}{recomendada ? T.recomendadaPunto : ''}</span>
-                    : <Boton size="sm" variant="ghost" disabled={skipped} onClick={() => onKeep(it.id)} title={recomendada ? T.recomendadaTipSolo : T.meQuedoTip}>{T.meQuedo}{recomendada ? T.recomendadaPar : ''}</Boton>}
+                    : <Boton size="sm" variant="ghost" onClick={() => onKeep(it.id)} title={recomendada ? T.recomendadaTipSolo : T.meQuedoTip}>{T.meQuedo}{recomendada ? T.recomendadaPar : ''}</Boton>}
                 </td>
               </tr>
             )

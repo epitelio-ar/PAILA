@@ -98,7 +98,7 @@ export const nombreDisco = (artista: string, titulo: string) => listFileName(`${
 
 /** El CSV para pedirle a sockseek la carpeta entera de una persona: una fila sin título es un disco, con la cantidad exacta de temas. */
 export const COLUMNA_CANTIDAD = 'TrackCount'
-export function filaCarpeta(artista: string, titulo: string, temas: number): string {
+export function filaCarpeta(artista: string, titulo: string, temas: number | string): string {
   const c = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
   return `Artist,Title,Album,${COLUMNA_CANTIDAD}\r\n${c(artista)},,${c(titulo)},${temas}\r\n`
 }
@@ -106,26 +106,39 @@ export function filaCarpeta(artista: string, titulo: string, temas: number): str
 /** Lo que se le suma a sockseek para la carpeta entera: la columna con la cantidad, y que todos los archivos cumplan la calidad pedida. */
 export const ARGS_CARPETA = ['--album-track-count-col', COLUMNA_CANTIDAD, '--strict-album-quality']
 
-/** "07 - Plan B - Si No Le Contesto (Remix).flac" → "sinolecontestoremix" (sin número, sin el artista, sin la extensión). */
-export function tituloDeArchivo(archivo: string, artista: string): string {
-  let s = path.basename(archivo, path.extname(archivo)).replace(/^\s*(?:\d{1,2}[-.]?)?\d{1,2}\s*[-._)]?\s*/, '')
-  const a = artista.toLowerCase()
-  if (s.toLowerCase().startsWith(a)) s = s.slice(a.length).replace(/^\s*[-–_]\s*/, '')
+/**
+ * "07 - Plan B - Si No Le Contesto (Remix).flac" → "sinolecontestoremix": sin número, sin el artista y sin el disco adelante, sin la
+ * extensión. También "Soda Stereo - Canción animal - 02 - Un millón de años luz.flac" (artista, disco y número, en cualquier orden):
+ * con eso adelante, todos los temas empezaban igual y se emparejaban mal (prueba real del 05/12).
+ */
+export function tituloDeArchivo(archivo: string, artista: string, disco?: string): string {
+  let s = path.basename(archivo, path.extname(archivo)).trim()
+  const prefijos = [artista, disco].filter((x): x is string => !!x?.trim()).map((x) => x.toLowerCase())
+  for (let antes = ''; antes !== s;) {
+    antes = s
+    s = s.replace(/^\s*(?:\d{1,2}[-.]?)?\d{1,2}\s*(?:[-._)]\s*|\s+(?=\D))/, '').replace(/^\s*[-–_.]\s*/, '')
+    // solo si después viene un separador y algo más: "Canción animal" (el tema que se llama como el disco) queda
+    for (const p of prefijos) if (s.toLowerCase().startsWith(p) && /^\s*[-–_]\s*\S/.test(s.slice(p.length))) s = s.slice(p.length).replace(/^\s*[-–_]\s*/, '')
+  }
   return loose(s)
 }
 
+/** Lo que puede sobrar al final de un título sin que sea otro tema: "(Remastered 2007)", "(Album Version)", "(Bonus Track)". */
+const SOBRA = /^(?:(?:19|20)\d\d|remaster(?:ed|izad[oa])?|version|album|mono|stereo|bonus|track|digital|deluxe)*$/
+
 /**
- * Qué archivo es cada tema de la lista oficial: el mismo título (o uno que lo contiene, por un "(Remastered)" de más). Cada archivo
+ * Qué archivo es cada tema de la lista oficial: el mismo título, o uno que lo contiene más un "(Remastered)" o parecido. Cada archivo
  * va a un solo tema y cada tema a un solo archivo; lo que no se parece a ninguno (un bonus, una tapa) queda afuera.
  */
-export function emparejar(oficial: TemaDisco[], archivos: string[], artista: string): Map<number, string> {
+export function emparejar(oficial: TemaDisco[], archivos: string[], artista: string, disco?: string): Map<number, string> {
   const out = new Map<number, string>(), usados = new Set<string>()
-  const t = archivos.map((f) => ({ f, k: tituloDeArchivo(f, artista) }))
+  const t = archivos.map((f) => ({ f, k: tituloDeArchivo(f, artista, disco) }))
+  const parecido = (a: string, b: string) => { const [c, l] = a.length <= b.length ? [a, b] : [b, a]; return c.length >= 4 && l.startsWith(c) && SOBRA.test(l.slice(c.length)) }
   for (const exacto of [true, false]) {
     for (const tema of oficial) {
       if (out.has(tema.n)) continue
       const k = loose(tema.title)
-      const hit = t.find((x) => !usados.has(x.f) && x.k && (exacto ? x.k === k : Math.min(x.k.length, k.length) >= 4 && (x.k.startsWith(k) || k.startsWith(x.k))))
+      const hit = t.find((x) => !usados.has(x.f) && x.k && (exacto ? x.k === k : parecido(x.k, k)))
       if (hit) { out.set(tema.n, hit.f); usados.add(hit.f) }
     }
   }

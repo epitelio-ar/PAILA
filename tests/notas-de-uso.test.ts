@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { CAMPO_OPINION, PLANTILLA_OPINION, armarPedido, guardarNota, listarNotas } from '@paila/core/notasdeuso'
+import { guardarNota, listarNotas } from '@paila/core/notasdeuso'
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'notas-'))
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
@@ -46,42 +46,5 @@ describe('notas de uso', () => {
     guardarNota(dir, { pantalla: 'x', acciones: [], texto: 'bien' }, null, new Date(2026, 9, 24, 8, 0, 0))
     fs.appendFileSync(path.join(dir, '2026-10-24.jsonl'), '{"hora":"2026-10-24T09\n')
     expect(listarNotas(dir).map((x) => x.texto)).toEqual(['bien'])
-  })
-})
-
-describe('mandar una nota a PAILA', () => {
-  const nota = { hora: '2026-10-24T20:35:08', pantalla: 'Configuración', acciones: ['Inicio', 'F:\Música\secreto'], texto: 'no tiene sentido ese botón\nsegunda línea', captura: 'x.png' }
-  it('arma el pedido con la nota, la pantalla y la versión, y nada más', () => {
-    const p = armarPedido(nota, '0.5.15')
-    expect(p.titulo).toBe('[Configuración] no tiene sentido ese botón')
-    expect(p.cuerpo).toContain('segunda línea')
-    expect(p.cuerpo).toContain('Versión de PAILA: 0.5.15')
-    expect(p.cuerpo).not.toContain('secreto')
-    const u = new URL(p.url)
-    expect(u.origin + u.pathname).toBe('https://github.com/epitelio-ar/PAILA/issues/new')
-    expect(u.searchParams.get('template')).toBe(PLANTILLA_OPINION)
-    expect(u.searchParams.get('title')).toBe(p.titulo)
-    expect(u.searchParams.get(CAMPO_OPINION)).toBe(p.cuerpo)
-    expect(u.searchParams.has('body')).toBe(false) // con plantilla, GitHub llena el campo por su id
-  })
-  it('la plantilla de GitHub existe y tiene el campo que llena el enlace', () => {
-    const yml = fs.readFileSync(path.join('.github/ISSUE_TEMPLATE', PLANTILLA_OPINION), 'utf8')
-    expect(yml).toContain(`id: ${CAMPO_OPINION}`)
-  })
-  it('una nota larguísima entra en el enlace, avisa el recorte y no rompe los emojis', () => {
-    for (const via of ['github', 'mail'] as const) {
-      const p = armarPedido({ ...nota, texto: 'ñ😀'.repeat(5000) }, '1', via)
-      expect(p.url.length).toBeLessThanOrEqual(via === 'github' ? 6000 : 1800)
-      expect(p.cuerpo).toContain('nota recortada')
-      expect(p.cuerpo).toContain('Versión de PAILA: 1')
-    }
-  })
-  it('por mail usa mailto y va codificado', () => {
-    const p = armarPedido(nota, '0.5.15', 'mail')
-    expect(p.url.startsWith('mailto:')).toBe(true)
-    expect(p.url).not.toContain(' ')
-  })
-  it('un título largo se corta', () => {
-    expect(armarPedido({ ...nota, texto: 'a'.repeat(200) }, '1').titulo.length).toBeLessThan(90)
   })
 })

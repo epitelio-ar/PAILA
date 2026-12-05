@@ -8,6 +8,7 @@ import path from 'node:path'
 import { AUDIO_EXT } from '../files'
 import { anotarBajados, DESCARTADOS, entregar, rutasTrabajo } from './carpetas'
 import { emparejar, filaCarpeta, nombreDisco } from './disco'
+import { loose } from '../names'
 import type { NapiaList, IntentoCarpeta, TemaDisco } from '@paila/shared/napia'
 
 export interface CorridaCarpeta { done: Promise<{ cancelled: boolean }>; cancel: () => Promise<unknown> }
@@ -34,41 +35,80 @@ const audios = (dir: string): string[] => {
 }
 const CABEZA = 'filepath,artist,album,title,length,tracktype,state,failurereason\n'
 
+/** Un pedido de carpeta entera: el disco, los temas que se quieren de él y cuántos archivos tiene que tener la carpeta ("12" o "5+"). */
+export interface PedidoCarpeta { artista: string; titulo: string; temas: TemaDisco[]; cantidad: number | string }
+
 /** El primer intento de un disco. Devuelve cuántos llegaron bien y cuántos truchos, de cuántos tiene la edición. */
 export async function bajarCarpetaEntera(list: NapiaList, d: CarpetaDeps): Promise<IntentoCarpeta> {
   const disco = list.disco!
   const oficial: TemaDisco[] = list.tracks.map((t, i) => ({ n: i + 1, artist: t.artist, title: t.title, duration: t.duration }))
-  const nombre = `${nombreDisco(disco.artista, disco.titulo)} - carpeta entera`
+  const intento: IntentoCarpeta = { llegaron: 0, truchos: 0, de: oficial.length }
+  d.onCambio?.(intento)
+  await unaCarpeta(list.name, { artista: disco.artista, titulo: disco.titulo, temas: oficial, cantidad: oficial.length }, d, intento)
+  return intento
+}
+
+/**
+ * Los discos de una lista común de los que se piden varios temas (el autor, 05/12: "los discos capaz se pueden descargar enteros"):
+ * desde `minimo` temas del mismo artista y el mismo disco. Para esos conviene primero la carpeta del disco de una sola persona: es una
+ * búsqueda en vez de una por tema, y todos salen de la misma edición (no se mezcla el original con un remaster o un vivo). Lo que no
+ * está en la carpeta, o llega trucho, se baja después tema por tema, como siempre.
+ */
+export function discosDeLista(tracks: { artist: string; title: string; album: string | null; duration: number | null }[], minimo = 4): PedidoCarpeta[] {
+  const grupos = new Map<string, PedidoCarpeta>()
+  for (const t of tracks) {
+    if (!t.album?.trim() || !t.artist.trim() || /^various|^varios/i.test(t.artist)) continue
+    // el artista principal: "Ariana Grande feat. Missy Elliott" es del disco de Ariana Grande
+    const artista = t.artist.split(/\s+(?:feat\.?|ft\.?|featuring|con|with|x|&)\s+|\s*,\s*/i)[0].trim() || t.artist
+    const k = `${loose(artista)}|${loose(t.album)}`
+    const g = grupos.get(k) ?? { artista, titulo: t.album, temas: [], cantidad: 0 }
+    g.temas.push({ n: g.temas.length + 1, artist: t.artist, title: t.title, duration: t.duration })
+    grupos.set(k, g)
+  }
+  // la carpeta tiene que tener por lo menos esos temas (no se sabe cuántos tiene el disco)
+  return [...grupos.values()].filter((g) => g.temas.length >= minimo).map((g) => ({ ...g, cantidad: `${g.temas.length}+` }))
+}
+
+/** El primer intento de una lista común: la carpeta entera de cada disco del que se piden varios temas (ver `discosDeLista`). */
+export async function bajarCarpetasDeLista(list: NapiaList, discos: PedidoCarpeta[], d: CarpetaDeps): Promise<IntentoCarpeta> {
+  const intento: IntentoCarpeta = { llegaron: 0, truchos: 0, de: discos.reduce((a, g) => a + g.temas.length, 0) }
+  d.onCambio?.(intento)
+  for (const g of discos) {
+    if (d.cortado?.()) break
+    await unaCarpeta(list.name, g, d, intento)
+  }
+  return intento
+}
+
+async function unaCarpeta(lista: string, g: PedidoCarpeta, d: CarpetaDeps, intento: IntentoCarpeta): Promise<void> {
+  const nombre = `${nombreDisco(g.artista, g.titulo)} - carpeta entera`
   const rt = rutasTrabajo(d.datos, nombre)
   fs.mkdirSync(rt.carpeta, { recursive: true }); fs.mkdirSync(path.dirname(rt.indice), { recursive: true })
   const csv = path.join(d.datos, 'listas', `${nombre}.csv`)
   fs.mkdirSync(path.dirname(csv), { recursive: true })
-  fs.writeFileSync(csv, filaCarpeta(disco.artista, disco.titulo, oficial.length))
-  const intento: IntentoCarpeta = { llegaron: 0, truchos: 0, de: oficial.length }
-  d.onCambio?.(intento)
+  fs.writeFileSync(csv, filaCarpeta(g.artista, g.titulo, g.cantidad))
   const r = d.correr(csv, rt.trabajo, rt.indice)
   const fin = await r.done
   try {
-    if (fin.cancelled || d.cortado?.()) return intento
-    const pares = emparejar(oficial, audios(rt.carpeta), disco.artista)
+    if (fin.cancelled || d.cortado?.()) return
+    const pares = emparejar(g.temas, audios(rt.carpeta), g.artista, g.titulo)
     const entregados: { artist: string; title: string; album: string; duration: number | null; path: string }[] = []
-    for (const tema of oficial) {
+    for (const tema of g.temas) {
       const f = pares.get(tema.n)
       if (!f || d.cortado?.()) continue
       const rev = d.revisar ? await d.revisar(f).catch(() => ({ motivo: null })) : { motivo: null }
-      if (rev.motivo) { entregar(f, path.join(d.carpeta, DESCARTADOS)); intento.truchos++; d.onCambio?.(intento); continue }
+      if (rev.motivo) { entregar(f, path.join(d.carpeta, DESCARTADOS)); intento.truchos++; d.onCambio?.({ ...intento }); continue }
       const como = d.arreglar ? await d.arreglar(tema, f).catch(() => null) : null
-      entregados.push({ artist: tema.artist, title: tema.title, album: disco.titulo, duration: tema.duration, path: entregar(f, d.carpeta, como) })
-      intento.llegaron++; d.onCambio?.(intento)
+      entregados.push({ artist: tema.artist, title: tema.title, album: g.titulo, duration: tema.duration, path: entregar(f, d.carpeta, como) })
+      intento.llegaron++; intento.temas = [...(intento.temas ?? []), `${tema.artist}|${tema.title}`.toLowerCase()]; d.onCambio?.({ ...intento })
     }
     // al índice de la lista: tema por tema, sockseek saltea lo que ya llegó
-    const indiceLista = rutasTrabajo(d.datos, list.name).indice
+    const indiceLista = rutasTrabajo(d.datos, lista).indice
     if (entregados.length) {
       fs.mkdirSync(path.dirname(indiceLista), { recursive: true })
       if (!fs.existsSync(indiceLista)) fs.writeFileSync(indiceLista, CABEZA)
       anotarBajados(indiceLista, entregados)
     }
-    return intento
   } finally {
     // lo que sobró de la carpeta (bonus, tapas, lo que no se pareció a ningún tema) y el pedido: fuera, era solo para este intento
     if (!fin.cancelled) for (const x of [rt.carpeta, rt.indice, csv]) fs.rmSync(x, { recursive: true, force: true })

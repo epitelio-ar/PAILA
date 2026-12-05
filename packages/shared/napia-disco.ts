@@ -32,7 +32,9 @@ export interface TemaDisco { n: number; artist: string; title: string; duration:
 export interface DiscoPedido { artista: string; titulo: string; edicion: EdicionDisco }
 
 /** Cómo salió el primer intento (la carpeta entera de una persona). */
-export interface IntentoCarpeta { llegaron: number; truchos: number; de: number }
+export interface IntentoCarpeta { llegaron: number; truchos: number; de: number
+  /** Los temas que llegaron con la carpeta entera ("artista|título" en minúscula): en la lista se ven como bajados, no "ya estaba". */
+  temas?: string[] }
 
 /** Lo que encontró la búsqueda. `sinMusicbrainz`: MusicBrainz no contestó, así que puede haber más ediciones (no se elige sola). */
 export interface BusquedaDisco { ediciones: EdicionDisco[]; sinMusicbrainz: boolean }

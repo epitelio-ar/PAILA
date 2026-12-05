@@ -70,6 +70,10 @@ export const TIP = textos({
     es: 'En Soulseek los archivos se llaman de cualquier forma y los tags vienen vacíos o rotos. Con esto, lo que llega se llama como en la lista y lleva ese artista y ese título en los tags (se revisa que el sonido quede idéntico). Si el archivo dice otra versión («Extended Mix»), se deja como vino. El resto (mayúsculas, disco, tapa) lo arregla PAILA desde la Bandeja.',
     en: "On Soulseek files are named any old way and their tags come empty or broken. With this, what arrives is named like in the list and carries that artist and title in its tags (the sound is checked to stay identical). If the file says it's another version (“Extended Mix”), it's left as it came. The rest (capitals, album, cover) PAILA fixes from the Inbox.",
   },
+  estudio: {
+    es: 'Si en la lista dice «En vivo», «Acústico», «Unplugged» o «Demo» (por ejemplo, porque tu copia es en vivo y la querés cambiar), NAPIA busca la de estudio y aparta lo que llegue en vivo. Solo mira lo que está entre paréntesis o después de un guion: «Live Forever» queda igual. Si querés justo la versión en vivo, sacá la marca.',
+    en: 'If the list says “Live”, “Acoustic”, “Unplugged” or “Demo” (for example, because your copy is live and you want to swap it), NAPIA looks for the studio one and sets aside anything that arrives live. It only looks at what is in brackets or after a dash: “Live Forever” stays as is. If you want the live version on purpose, untick this.',
+  },
   probar: {
     es: 'Baja solo los primeros 5 para ver que encuentra bien. Después bajá la lista entera: lo que ya bajó lo saltea.',
     en: "Downloads only the first 5 so you can check it finds them well. Then download the whole list: what's already downloaded is skipped.",

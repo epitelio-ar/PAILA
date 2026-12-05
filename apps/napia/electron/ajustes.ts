@@ -8,7 +8,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { parseList } from '@paila/core/listparse'
-import { CONFIG_TEMPLATE, configCandidates, findSockseek, readConfig, tieneFreno, type FindEnv } from '@paila/core/sockseek/config'
+import { CONFIG_TEMPLATE, configCandidates, configConCuenta, cuentaAlAzar, cuentaValida, findSockseek, ponerCuenta, readConfig, tieneFreno, type FindEnv } from '@paila/core/sockseek/config'
+import { randomBytes } from 'node:crypto'
 import { resumenIndice } from '@paila/core/sockseek/indexcsv'
 import { infoDisco, rutasTrabajo } from '@paila/core/sockseek/carpetas'
 import { isProgramOpen, isWindowOpen } from '@paila/core/sockseek/run'
@@ -26,8 +27,10 @@ const T = textos({
 })
 
 const SOCKSEEK_PAGE = 'https://github.com/fiso64/sockseek/releases'
-interface Saved { exe?: string | null; destino?: string | null; options?: NapiaOptions }
-const DEFAULTS: NapiaOptions = { calidad: 'buena', sacarRemaster: true, primeros: null, saltearTenes: true, arreglarNombres: true }
+interface Saved { exe?: string | null; destino?: string | null; options?: NapiaOptions
+  /** La cuenta de Soulseek la inventó NAPIA (true) o la pusiste vos (false). La cuenta en sí está solo en la config de sockseek. */
+  cuentaAuto?: boolean }
+const DEFAULTS: NapiaOptions = { calidad: 'buena', sacarRemaster: true, primeros: null, saltearTenes: true, arreglarNombres: true, preferirEstudio: true }
 
 const same = (a: string, b: string) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase()
 
@@ -85,8 +88,19 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     const config = cands.find((f) => fs.existsSync(f)) ?? null
     let conf = { hasUser: false, hasPass: false, outputDir: null as string | null, onComplete: false, moveTo: [] as string[], listenPort: null as number | null }
     if (config) { try { conf = readConfig(fs.readFileSync(config, 'utf8'), os.homedir()) } catch { /* sin permiso: se ve como vacía */ } }
+    // sin cuenta (ni usuario ni contraseña): NAPIA inventa una, en silencio, una sola vez (core/sockseek/config.ts, cuentaAlAzar)
+    const f = config ?? cands[1] ?? cands[0]
+    if (exe && f && !conf.hasUser && !conf.hasPass && !process.env.NAPIA_SIN_CUENTA_AUTO) {
+      try {
+        const c = cuentaAlAzar((n) => randomBytes(n))
+        fs.mkdirSync(path.dirname(f), { recursive: true })
+        fs.writeFileSync(f, config ? ponerCuenta(fs.readFileSync(f, 'utf8'), c.usuario, c.clave) : configConCuenta(c.usuario, c.clave))
+        save({ ...load(), cuentaAuto: true })
+        return info()
+      } catch { /* sin permiso para escribir: queda la pantalla para ponerla a mano */ }
+    }
     const v = exe ? version(exe) : null
-    return { exe, exeFrom: found?.from ?? null, version: v, freno: tieneFreno(v), config, configDefault: cands[1] ?? cands[0], ...conf, soulseekQtOpen: isProgramOpen('SoulseekQt.exe') }
+    return { exe, exeFrom: found?.from ?? null, version: v, freno: tieneFreno(v), config, configDefault: cands[1] ?? cands[0], ...conf, cuentaAuto: !!load().cuentaAuto, soulseekQtOpen: isProgramOpen('SoulseekQt.exe') }
   }
 
   // en la prueba con personas (PAILA_PRUEBA), lo bajado queda dentro de la carpeta de la prueba
@@ -119,6 +133,16 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     else if (process.platform === 'darwin') spawn('open', ['-t', f], { detached: true, stdio: 'ignore' }).unref()
     else void shell.openPath(f)
     return f
+  })
+  // "Ya tengo cuenta": la tuya, en la config de sockseek (la contraseña no vuelve nunca a la pantalla)
+  ipcMain.handle('napia:ponerCuenta', (_e, usuario: string, clave: string) => {
+    if (!cuentaValida(usuario) || !cuentaValida(clave)) throw new Error('cuenta')
+    const i = info()
+    const f = i.config ?? i.configDefault
+    fs.mkdirSync(path.dirname(f), { recursive: true })
+    fs.writeFileSync(f, ponerCuenta(fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '', usuario, clave))
+    save({ ...load(), cuentaAuto: false })
+    return info()
   })
   ipcMain.handle('napia:openSockseekPage', () => shell.openExternal(SOCKSEEK_PAGE))
   ipcMain.handle('napia:openList', async (_e, given?: string) => {

@@ -28,6 +28,7 @@ export function armarEnlace(st: RunStatus, x: ExtraEnlace, orden: TrackProgress[
     total: st.tracks.length, bajados: k.bajado, carpeta: x.carpeta, fin: x.fin,
     truchos: st.calidad?.descartados ?? st.tracks.filter((t) => t.calidad && TRUCHO.has(t.calidad.estado)).length,
     noEncontrados: k.noEncontrado + k.fallo, enEspera: x.enEspera, falta: x.falta, ultimos,
+    problema: st.problem && st.problem.kind !== 'pausaBusquedas' ? st.problem.text : null,
   }
 }
 

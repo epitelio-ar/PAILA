@@ -3,7 +3,8 @@
 // seguir. Pedido del autor (24/10): "como el primero está descargando lento, se para todo". sockseek no deja que otro
 // programa le pida "probá otro usuario" para un tema (sus atajos de teclado no andan si no hay teclado), así que NAPIA hace esto:
 // - mira cuánto avanza cada tema que baja (los bytes que dice sockseek, cada 2 segundos);
-// - es lenta si hace por lo menos un minuto que baja de ese usuario y, al ritmo del último minuto, le faltan más de 5 minutos;
+// - es lenta si hace por lo menos un minuto que baja de ese usuario y, al ritmo del último minuto, le faltan más de 3 minutos
+//   (eran 5: el autor, 05/12, "si se ralentiza el último de la tandita, que siga adelante");
 // - mientras haya algo más en marcha (buscando, esperando o bajando bien), la lenta sigue: no frena a nadie;
 // - cuando lo único que queda son fuentes lentas, corta ese sockseek. Cada tema lento cuenta como un intento y se busca en otro
 //   usuario (control.ts: lenta), sin el que iba lento.
@@ -22,7 +23,7 @@ export interface Lentitud {
   cada: number
 }
 
-export const LENTITUD: Lentitud = { observar: 60_000, ventana: 60_000, maxRestante: 5 * 60_000, cada: 2_000 }
+export const LENTITUD: Lentitud = { observar: 60_000, ventana: 60_000, maxRestante: 3 * 60_000, cada: 2_000 }
 
 /** Los mismos tiempos más cortos (para los tests y la prueba con el sockseek de mentira). */
 export const escalar = (l: Lentitud, f: number): Lentitud => ({ observar: l.observar * f, ventana: l.ventana * f, maxRestante: l.maxRestante * f, cada: Math.max(50, l.cada * f) })

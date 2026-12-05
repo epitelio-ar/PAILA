@@ -226,7 +226,7 @@ export default function Settings({ onGo }: { onGo: (p: PageKey) => void }) {
       <div id="cfg-chequeo" className="cfg-ancla" />
       <Chequeo onGo={onGo} />
       <div id="cfg-notas" className="cfg-ancla" />
-      {avanzado && <NotasDeUso />}
+      <NotasDeUso />
       <div id="cfg-diagnostico" className="cfg-ancla" />
       <DiagnosticSettings />
     </div>

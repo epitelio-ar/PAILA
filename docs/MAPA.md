@@ -181,7 +181,7 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - `prueba.ts` · `prueba-informe.ts`: **modo prueba** (pruebas con personas): `RegistroPrueba` (un .jsonl con pantallas y su tiempo, volver, clics, avisos, errores), `VigiaTareas`/`tareasHechas` (las tareas cumplidas, mirando la base) · `resumir` e `informeMarkdown` (tiempo por tarea, trabas). Nada sale de la PC.
 
 ## `packages/core/sockseek/` — NAPIA (sin interfaz; tests `napia*.test.ts`)
-- `config.ts` · `args.ts`: encontrar sockseek y leer su config (nunca devuelve la cuenta) · la lista y los argumentos que se le pasan.
+- `config.ts` · `args.ts`: encontrar sockseek y leer su config (nunca devuelve la cuenta); la cuenta al azar que NAPIA crea sola (`cuentaAlAzar`, `ponerCuenta`) · la lista y los argumentos que se le pasan (`RAPIDO`: fast-search, la carpeta del disco, sin feat.; `deEstudio`: preferir la versión de estudio).
 - `progress.ts` · `run.ts`: leer la salida de sockseek (`Progress`) · correrlo como proceso hijo (`SockseekRun`).
 - `firewall.ts` · `firewall-sistema.ts`: el firewall de Windows cruzado con el tipo de red (Privada, Pública, Dominio): casos y arreglo, puros ·
   leerlo (netsh y PowerShell, sin administrador), "Arreglarlo" con el permiso de Windows y `NAPIA_RED_FALSA` (firewall y router inventados, para pruebas).
@@ -191,9 +191,9 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - `otraversion.ts` · `nombres.ts`: lo bajado es otra versión que no pediste (acapella, remix, en vivo: no sirve) · que llegue con el nombre y los tags de la lista (verificado por la huella del sonido).
 - `tanda.ts` · `reintento.ts`: bajar en tanda y su historial (`historial.json`) · otra búsqueda para lo que no se encontró.
 - `calidad.ts` · `control.ts`: la calidad real de lo bajado (espectro y nota de PAILA; `juzgar`: inflado, sin pérdida falso, dañado o peor que lo pedido; `esMejor`: si viene a reemplazar una copia tuya) · revisar cada tema antes de pasarlo a la carpeta, apartar lo trucho a `<lista>/descartados` y buscar otra fuente sin esos usuarios (`buscarOtrasFuentes`, hasta 3).
-- `lentitud.ts`: una fuente muy lenta no frena la lista (`VigiaLentitud`: al ritmo del último minuto le faltan más de 5 minutos; `vigilar`: si es lo único que queda, corta ese sockseek y el tema va a otra fuente, como un intento).
+- `lentitud.ts`: una fuente muy lenta no frena la lista (`VigiaLentitud`: al ritmo del último minuto le faltan más de 3 minutos; `vigilar`: si es lo único que queda, corta ese sockseek y el tema va a otra fuente, como un intento).
 - `enlace.ts` · `enlace-armar.ts`: el archivo `para-paila.json` con que NAPIA le cuenta a PAILA en qué anda · armarlo del avance (truchos, no encontrados, lo último que pasó, qué le falta para bajar).
-- `disco.ts` · `disco-correr.ts`: Un disco (DECISIONES 07/11): ediciones y lista oficial de MusicBrainz y Deezer, emparejar la carpeta que llegó · el primer intento, la carpeta entera de una persona (lo bueno se anota en el índice: después, tema por tema solo lo que falta).
+- `disco.ts` · `disco-correr.ts`: Un disco (DECISIONES 07/11): ediciones y lista oficial de MusicBrainz y Deezer, emparejar la carpeta que llegó · el primer intento, la carpeta entera de una persona (lo bueno se anota en el índice: después, tema por tema solo lo que falta); en una lista común, lo mismo para cada disco del que se piden 3 temas o más (`discosDeLista`).
 - `tramos.ts` · `muestra.ts`: la lista baja de a 25 temas (`ListaEnTramos`; la otra fuente, al terminar cada tramo, no al final de la lista) · un pedazo de lo que baja, revisado mientras baja (`VigiaMuestras`: solo inflado o sin pérdida falso; si es lo único que queda, se corta como una fuente lenta).
 
 ## `packages/core/analysis/` — motor de calidad y DJ

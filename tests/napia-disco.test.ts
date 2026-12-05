@@ -56,6 +56,14 @@ describe('la lista oficial del disco', () => {
     expect(tituloDeArchivo('07 - Plan B - Si No Le Contesto.flac', 'Plan B')).toBe('sinolecontesto')
     expect(tituloDeArchivo('1-02. Candy.mp3', 'Plan B')).toBe('candy')
     const oficial = [{ n: 1, artist: 'Plan B', title: 'Love and Sex', duration: null }, { n: 2, artist: 'Plan B', title: 'Candy', duration: null }, { n: 3, artist: 'Plan B', title: 'Fanática Sensual', duration: null }]
+    // con artista y disco adelante (Soda Stereo, prueba real 05/12): antes todos se parecían a "Canción Animal"
+    const soda = [{ n: 1, artist: 'Soda Stereo', title: 'Canción Animal', duration: null }, { n: 2, artist: 'Soda Stereo', title: 'Un Millón de Años Luz', duration: null }, { n: 3, artist: 'Soda Stereo', title: 'Té para Tres', duration: null }]
+    const archivos = ['x/Soda Stereo - Canción animal - 02 - Un millón de años luz.flac', 'x/Soda Stereo - Canción animal - 01 - Canción animal.flac', 'x/Soda Stereo - Canción animal - 05 - Té para tres.flac']
+    expect(tituloDeArchivo(archivos[0], 'Soda Stereo', 'Canción animal')).toBe('unmillondeanosluz')
+    const ms = emparejar(soda, archivos, 'Soda Stereo', 'Canción Animal')
+    expect([ms.get(1), ms.get(2), ms.get(3)]).toEqual([archivos[1], archivos[0], archivos[2]])
+    // sin el disco tampoco empareja mal: "cancionanimal02…" no es "Canción Animal"
+    expect(emparejar(soda.slice(0, 1), archivos.slice(0, 1), 'Soda Stereo').size).toBe(0)
     const m = emparejar(oficial, ['x/01 Love and Sex.flac', 'x/02 - Candy (Remastered).flac', 'x/03 Uno.flac', 'x/99 Bonus Track.flac'], 'Plan B')
     expect([...m.entries()]).toEqual([[1, 'x/01 Love and Sex.flac'], [2, 'x/02 - Candy (Remastered).flac']])
   })
@@ -115,7 +123,7 @@ describe('bajar un disco entero con el sockseek de mentira', () => {
     const datos = path.join(base, 'datos'), destino = path.join(base, 'NAPIA', 'Plan B - Love and Sex'), src = path.join(base, 'de-ana')
     fs.mkdirSync(src, { recursive: true })
     // la carpeta de "ana": dos de los tres temas (uno trucho) y un bonus
-    for (const f of ['01 - Love and Sex.mp3', '02 - Candy (trucho).mp3', '99 - Bonus.mp3']) fs.writeFileSync(path.join(src, f), `audio de ${f}`)
+    for (const f of ['01 - Love and Sex.mp3', '02 - Candy.mp3', '99 - Bonus.mp3']) fs.writeFileSync(path.join(src, f), `audio de ${f}`)
     const temas = [{ n: 1, artist: 'Plan B', title: 'Love and Sex', duration: 200 }, { n: 2, artist: 'Plan B', title: 'Candy', duration: 216 }, { n: 3, artist: 'Plan B', title: 'Si No Le Contesto', duration: 230 }]
     const lista = listaDeDisco({ artista: 'Plan B', titulo: 'Love and Sex', edicion: { fuente: 'musicbrainz', id: 'mb-1', artista: 'Plan B', titulo: 'Love and Sex', anio: '2014', pais: 'US', formato: 'CD', temas: 3, tipo: 'Album' } }, temas)
     expect(lista.name).toBe('Plan B - Love and Sex')
@@ -124,14 +132,14 @@ describe('bajar un disco entero con el sockseek de mentira', () => {
     const intento = await bajarCarpetaEntera(lista, {
       datos, carpeta: destino,
       correr: (csv, trabajo, indice) => new SockseekRun({ command: process.execPath, args: [FALSO, ...buildArgs({ csvPath: csv, outputDir: trabajo, options: OPC, indexPath: indice }), ...ARGS_CARPETA], env }, [], () => {}),
-      revisar: async (f) => ({ motivo: /trucho/.test(f) ? 'inflado' : null }),
+      revisar: async (f) => ({ motivo: /Candy/.test(f) ? 'inflado' : null }),
       arreglar: async (p, f) => `${p.artist} - ${p.title}${path.extname(f)}`,
       onCambio: (i) => vistos.push(i.llegaron),
     })
-    expect(intento).toEqual({ llegaron: 1, truchos: 1, de: 3 })
+    expect(intento).toEqual({ llegaron: 1, truchos: 1, de: 3, temas: ['plan b|love and sex'] })
     expect(vistos.at(-1)).toBe(1)
     expect(fs.readdirSync(destino).sort()).toEqual(['Plan B - Love and Sex.mp3', 'descartados'])
-    expect(fs.readdirSync(path.join(destino, 'descartados'))).toEqual(['02 - Candy (trucho).mp3'])
+    expect(fs.readdirSync(path.join(destino, 'descartados'))).toEqual(['02 - Candy.mp3'])
     // el pedido y la carpeta de trabajo de este intento no quedan
     expect(fs.existsSync(rutasTrabajo(datos, 'Plan B - Love and Sex - carpeta entera').carpeta)).toBe(false)
     // tema por tema, con el índice de la lista: lo que ya llegó se saltea

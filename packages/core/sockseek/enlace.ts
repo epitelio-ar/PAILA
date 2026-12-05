@@ -38,6 +38,8 @@ export interface EnlaceNapia {
   falta?: FaltaNapia | null
   /** Lo último que pasó, del más nuevo al más viejo (hasta 8): lo que llegó, lo trucho y lo que no estaba. */
   ultimos?: UltimoNapia[]
+  /** Un problema que frena la bajada, en palabras ("Soulseek no contesta…"), para que PAILA también lo diga. */
+  problema?: string | null
 }
 
 export type FaltaNapia = 'sockseek' | 'cuenta' | 'carpeta'

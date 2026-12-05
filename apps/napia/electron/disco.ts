@@ -4,12 +4,12 @@
 import { app, ipcMain } from 'electron'
 import { buildArgs } from '@paila/core/sockseek/args'
 import { ARGS_CARPETA, buscarDisco, temasDe, type Pedir } from '@paila/core/sockseek/disco'
-import { bajarCarpetaEntera } from '@paila/core/sockseek/disco-correr'
+import { bajarCarpetaEntera, bajarCarpetasDeLista, discosDeLista, type CarpetaDeps } from '@paila/core/sockseek/disco-correr'
 import { carpetaLista } from '@paila/core/sockseek/carpetas'
 import { arreglarArchivo } from '@paila/core/sockseek/nombres'
 import { findFfmpeg } from '@paila/core/probe'
 import type { SockseekRun } from '@paila/core/sockseek/run'
-import type { Destino, EdicionDisco, NapiaOptions, SockseekInfo, TandaItem } from '@paila/shared/napia'
+import type { Destino, EdicionDisco, IntentoCarpeta, NapiaList, NapiaOptions, SockseekInfo, TandaItem } from '@paila/shared/napia'
 import type { Revisor } from './calidad'
 import { correr, extraArgs } from './correr'
 import path from 'node:path'
@@ -25,15 +25,24 @@ const pedir: Pedir = async (url) => {
   return r.json()
 }
 
-export interface DiscoDeps { info: () => SockseekInfo; destino: () => Destino; opciones: () => NapiaOptions; revisor: Revisor; onCambio: () => void }
+export interface DiscoDeps {
+  info: () => SockseekInfo; destino: () => Destino; opciones: () => NapiaOptions; revisor: Revisor; onCambio: () => void
+  /** Los temas de una lista que de verdad hay que bajar (sin lo que ya tenés, como van a sockseek): de ahí salen sus discos. */
+  filas: (list: NapiaList) => NapiaList['tracks']
+}
+
+/** Desde cuántos temas del mismo disco conviene bajar la carpeta entera en una lista común. */
+const MINIMO_DISCO = 3
 
 export function registerDisco(d: DiscoDeps) {
   ipcMain.handle('napia:buscarDisco', (_e, artista: string, titulo: string) => buscarDisco(artista.trim(), titulo.trim(), pedir))
   ipcMain.handle('napia:temasDisco', (_e, e: EdicionDisco) => temasDe(e, pedir))
   let run: SockseekRun | null = null, cortado = false
+  // los discos de una lista común de los que hay que bajar varios temas (core/sockseek/disco-correr.ts, discosDeLista)
+  const discos = (it: TandaItem) => { if (it.list.disco) return []; try { return discosDeLista(d.filas(it.list), MINIMO_DISCO) } catch { return [] } }
   return {
     /** ¿Es un disco al que todavía no se le probó la carpeta entera? */
-    pendiente: (it: TandaItem) => !!it.list.disco && !it.carpeta,
+    pendiente: (it: TandaItem) => !it.carpeta && !it.reintento && (!!it.list.disco || discos(it).length > 0),
     /** La carpeta entera de una persona; al terminar, la lista vuelve a esperar su turno para bajar tema por tema lo que falta. false: se cortó. */
     async correr(it: TandaItem, empezar: (folder: string) => void): Promise<boolean> {
       const i = d.info(), o = d.opciones()
@@ -41,14 +50,15 @@ export function registerDisco(d: DiscoDeps) {
       empezar(folder); cortado = false
       const ffmpeg = findFfmpeg()
       try {
-        it.carpeta = await bajarCarpetaEntera(it.list, {
+        const deps: CarpetaDeps = {
           datos: app.getPath('userData'), carpeta: folder,
           correr: (csv, trabajo, indice) => (run = correr(i.exe!, [...buildArgs({ csvPath: csv, outputDir: trabajo, options: o, freno: i.freno, indexPath: indice, sinAcciones: true }), ...ARGS_CARPETA, ...extraArgs()], [], () => {})),
           revisar: d.revisor.revisar ? (f) => d.revisor.revisar!(f, o.calidad) : null,
           arreglar: o.arreglarNombres !== false ? (p, f) => arreglarArchivo(ffmpeg, p, f) : undefined,
           cortado: () => cortado,
-          onCambio: (x) => { it.carpeta = { ...x }; d.onCambio() },
-        })
+          onCambio: (x: IntentoCarpeta) => { it.carpeta = { ...x }; d.onCambio() },
+        }
+        it.carpeta = it.list.disco ? await bajarCarpetaEntera(it.list, deps) : await bajarCarpetasDeLista(it.list, discos(it), deps)
       } catch { it.carpeta = { llegaron: 0, truchos: 0, de: it.list.tracks.length } } finally { run = null }
       if (cortado) it.carpeta = null // se retoma la próxima vez
       it.estado = 'espera'

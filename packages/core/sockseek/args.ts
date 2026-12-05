@@ -7,6 +7,7 @@
 // lo que se pasa por la línea de comandos pisa la config y sus perfiles automáticos.
 import { sockseekCsv, type ExportTrack } from '../listexport'
 import { requestTitle, sameSong, titleParts } from '../listmatch'
+import { versionRe } from '../versionwords'
 import type { Calidad, NapiaOptions } from '@paila/shared/napia'
 
 /** Un nombre que sirve de archivo y de carpeta en Windows ("80s Mood", no "80s: Mood?"). */
@@ -19,9 +20,9 @@ export function listFileName(name: string): string {
  * Los temas tal como van a sockseek: con `sacarRemaster`, sin " - 2011 Remaster" (casi nadie lo usa en Soulseek); sin
  * repetidos ni renglones sin título (repetido = el mismo tema aunque cambie "feat." o un remaster: sameSong); con `primeros`, solo esos. Son también las filas del avance (sockseek las nombra igual).
  */
-export function listRows<T extends ExportTrack>(tracks: T[], o: Pick<NapiaOptions, 'sacarRemaster' | 'primeros'> & Partial<NapiaOptions>): T[] {
+export function listRows<T extends ExportTrack>(tracks: T[], o: Pick<NapiaOptions, 'sacarRemaster' | 'primeros'> & Partial<NapiaOptions>): (T & { estudio?: boolean })[] {
   const seen = new Map<string, T[]>() // por título base: así no se compara cada tema con todos
-  const rows = tracks.map((t) => (o.sacarRemaster ? { ...t, title: requestTitle(t.title) } : t)).filter((t) => {
+  const rows = tracks.map((t) => (o.sacarRemaster ? { ...t, title: requestTitle(t.title) } : t)).map((t) => (o.preferirEstudio !== false ? deEstudio(t) : t)).filter((t) => {
     if (!t.title.trim()) return false
     const k = titleParts(t.title).base || t.title.toLowerCase()
     const same = seen.get(k) ?? []
@@ -29,6 +30,30 @@ export function listRows<T extends ExportTrack>(tracks: T[], o: Pick<NapiaOption
     seen.set(k, [...same, t]); return true
   })
   return o.primeros ? rows.slice(0, o.primeros) : rows
+}
+
+/**
+ * Lo que dice que una grabación no es la de estudio: en vivo, acústico, unplugged, demo, otra toma. No "remix" ni "acapella":
+ * esas se piden a propósito. Pedido del autor (05/12): "las versiones que quiero mejorar es justamente porque tengo una
+ * versión rara o en vivo y quiero la de estudio".
+ */
+const NO_ESTUDIO = versionRe(['vivo'], { extra: ['unplugged', 'acoustic', 'acustico', 'acustica', 'demo', 'alternate', 'outtake', 'concierto', 'concert', 'sinfonico', 'orchestral', 'session', 'sessions', 'bbc'] })
+/** Un paréntesis o corchete, o lo que va después de " - ", que dice una de esas. */
+const PARTE_NO_ESTUDIO = /\s*[([]([^)\]]*)[)\]]/g
+/**
+ * Con "Preferir la versión de estudio": "De Música Ligera (En Vivo)" se busca como "De Música Ligera", y un disco en vivo ("El Último
+ * Concierto", "MTV Unplugged") no se usa para buscar (sockseek prefiere las carpetas con el nombre del disco: llevaría al vivo otra vez).
+ * Solo se toca lo que está entre paréntesis o después de " - ": "Live Forever" (Oasis) queda igual. `estudio`: se le sacó algo.
+ */
+export function deEstudio<T extends ExportTrack>(t: T): T & { estudio?: boolean } {
+  const [head, ...tails] = t.title.split(/\s+[-–—]\s+/)
+  const cabeza = head.replace(PARTE_NO_ESTUDIO, (m, g: string) => (NO_ESTUDIO.test(g) ? '' : m)).trim() || head
+  const colas = tails.filter((x) => !NO_ESTUDIO.test(x))
+  const title = [cabeza, ...colas].join(' - ')
+  const albumVivo = !!t.album && NO_ESTUDIO.test(t.album)
+  if (title === t.title && !albumVivo) return t
+  // la duración era la de la copia en vivo: con ella, sockseek elegía justo la versión en vivo (prueba real 05/12)
+  return { ...t, title, duration: null, ...(albumVivo ? { album: null } : {}), estudio: true }
 }
 
 /** El CSV para sockseek (Artist,Title,Album,Length). */
@@ -86,9 +111,21 @@ export function buildArgs({ csvPath, outputDir, options, listenPort, freno, inde
     ...(indexPath ? ['--index-path', indexPath] : []),
     ...(sinAcciones ? ['--on-complete', ACCION_VACIA] : []),
     ...(vetados?.length ? ['--banned-users', vetados.join(',')] : []),
+    ...RAPIDO,
     '--progress-json',
   ]
 }
+
+/**
+ * Para que baje más rápido y más parejo (el autor, 05/12: "debería ser más proactivo"):
+ * - SIN `--fast-search`: se probó (05/12, prueba real) y en sockseek 3.0.6 deja temas en "no se pudo" ("Sequence contains no
+ *   elements") con el archivo ya bajado entero. No volver a ponerlo sin probarlo de verdad.
+ * - `--pref-strict-album`: entre los que sirven, primero los que están en una carpeta con el nombre del disco de la lista: el tema
+ *   del disco original, no el de un compilado ni el de un disco en vivo, y los temas de un mismo disco salen de la misma edición.
+ * - `--remove-ft`: busca sin el "feat. Fulano" (en el artista o en el título). Casi nadie lo escribe en Soulseek: "Ariana Grande feat.
+ *   Missy Elliott - borderline" no encontraba nada (notas del autor, 05/12). Al elegir, el título y el artista siguen contando.
+ */
+export const RAPIDO = ['--pref-strict-album', '--remove-ft']
 
 /** El comando como lo escribiría alguien en la consola (para "Ver detalle"): rutas con espacios entre comillas. */
 export const commandLine = (exe: string, args: string[]) => [exe, ...args].map((a) => (/[\s"]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a)).join(' ')

@@ -52,6 +52,10 @@ export default function NapiaBanda({ e }: { e: EstadoNapia | null }) {
   if (e?.abierta && e.falta) {
     return <Aviso tone="atencion" className="son-banda">{T.falta(QUE[e.falta])} <Boton size="sm" onClick={ver}>{T.abrir}</Boton></Aviso>
   }
+  // Soulseek no contesta, o algo frena a NAPIA: también se dice acá (el autor, 05/12: "si Soulseek no anda, hay que avisarlo")
+  if (e?.abierta && e.problema) {
+    return <Aviso tone="error" className="son-banda">{e.problema} <Boton size="sm" onClick={ver}>{T.abrir}</Boton></Aviso>
+  }
   if (e?.corriendo) {
     const pct = e.total ? Math.round((e.hechos / e.total) * 100) : null
     return (

@@ -57,6 +57,7 @@ export const T = textos({
   volver: { es: 'Volver', en: 'Back' },
   // la revisión
   propone: { es: (k: number) => `PAILA propone **${cant(k, 'cambio', 'cambios')}**`, en: (k: number) => `PAILA suggests **${cant(k, 'change', 'changes')}**` },
+  proponePorAhora: { es: (k: number) => `Por ahora PAILA propone **${cant(k, 'cambio', 'cambios')}**: cuando termine de buscar en internet se suman más`, en: (k: number) => `For now PAILA suggests **${cant(k, 'change', 'changes')}**: more will be added when the internet search finishes` },
   todoAlDia: { es: 'Tu música está ordenada: no hay nada para aplicar.', en: 'Your music is organized: there is nothing to apply.' },
   aplicar: { es: (k: number) => `Aplicar ${cant(k, 'cambio', 'cambios')}`, en: (k: number) => `Apply ${cant(k, 'change', 'changes')}` },
   aplicando: { es: 'Aplicando…', en: 'Applying…' },

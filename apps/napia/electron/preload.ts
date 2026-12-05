@@ -6,6 +6,7 @@ const api: NapiaApi = {
   info: () => ipcRenderer.invoke('napia:info'),
   chooseExe: () => ipcRenderer.invoke('napia:chooseExe'),
   openConfig: () => ipcRenderer.invoke('napia:openConfig'),
+  ponerCuenta: (usuario, clave) => ipcRenderer.invoke('napia:ponerCuenta', usuario, clave),
   openSockseekPage: () => ipcRenderer.invoke('napia:openSockseekPage'),
   openList: (p) => ipcRenderer.invoke('napia:openList', p),
   parseText: (text, name) => ipcRenderer.invoke('napia:parseText', text, name),
@@ -19,6 +20,7 @@ const api: NapiaApi = {
     return () => { ipcRenderer.removeListener('napia:estilo', fn) }
   },
   notaCapturar: () => ipcRenderer.invoke('notas:capturar'),
+  notaHay: () => ipcRenderer.invoke('notas:hay'),
   notaGuardar: (n) => ipcRenderer.invoke('notas:guardar', n),
   destino: () => ipcRenderer.invoke('napia:destino'),
   chooseDestino: (reset) => ipcRenderer.invoke('napia:chooseDestino', reset),

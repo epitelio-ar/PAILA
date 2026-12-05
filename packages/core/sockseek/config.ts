@@ -109,3 +109,49 @@ export const CONFIG_TEMPLATE = [
   'password = ',
   '',
 ].join('\r\n')
+
+// ---------- la cuenta automática (el autor, 05/12) ----------
+// Antes había que abrir sockseek.conf en el Bloc de notas y escribir usuario y contraseña. Ahora, si no hay cuenta, NAPIA inventa
+// una sola, en silencio, la primera vez (Soulseek crea la cuenta la primera vez que alguien entra con un usuario nuevo): nadie la
+// usa fuera de NAPIA, así que no hace falta un botón. Si ya tenés cuenta, se pone en dos casillas. La contraseña queda solo en la
+// config de sockseek, en tu compu; NAPIA nunca la muestra ni la manda a ningún lado.
+
+const LETRAS = 'abcdefghijkmnpqrstuvwxyz23456789'
+const LETRAS_CLAVE = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
+const elegir = (abc: string, bytes: Uint8Array) => [...bytes].map((b) => abc[b % abc.length]).join('')
+
+/** Una cuenta al azar: usuario de 12 caracteres ("napia" y 7 al azar) y contraseña de 24. `azar(n)`: n bytes al azar (crypto). */
+export function cuentaAlAzar(azar: (n: number) => Uint8Array): { usuario: string; clave: string } {
+  return { usuario: `napia${elegir(LETRAS, azar(7))}`, clave: elegir(LETRAS_CLAVE, azar(24)) }
+}
+
+/** Un usuario o una contraseña que se pueden escribir en sockseek.conf (una línea, sin comillas ni espacios en las puntas). */
+export const cuentaValida = (s: string) => !!s && s === s.trim() && s.length <= 64 && !/[\r\n"]/.test(s)
+
+/**
+ * El texto de la config con esa cuenta: cambia las líneas `username =` y `password =` de arriba (las de antes del primer
+ * [perfil]) o, si no están, las pone al principio. Lo demás queda igual.
+ */
+export function ponerCuenta(text: string, usuario: string, clave: string): string {
+  const lineas = text.replace(/^\uFEFF/, '').split(/\r?\n/)
+  const fin = lineas.findIndex((l) => /^\s*\[.+\]\s*$/.test(l))
+  const arriba = fin < 0 ? lineas.length : fin
+  const puestas = { username: false, password: false }
+  for (let i = 0; i < arriba; i++) {
+    const m = lineas[i].match(/^\s*(user|username|pass|password)\s*=/i)
+    if (!m) continue
+    const k = /^user/i.test(m[1]) ? 'username' : 'password'
+    lineas[i] = puestas[k] ? '' : `${k} = ${k === 'username' ? usuario : clave}`
+    puestas[k] = true
+  }
+  const faltan = [...(puestas.username ? [] : [`username = ${usuario}`]), ...(puestas.password ? [] : [`password = ${clave}`])]
+  const out = [...faltan, ...lineas].join('\r\n')
+  return out.endsWith('\r\n') ? out : `${out}\r\n`
+}
+
+/** La config que arma NAPIA con la cuenta al azar (si no había ninguna). */
+export const configConCuenta = (usuario: string, clave: string) => ponerCuenta([
+  '# Configuración de sockseek. La armó NAPIA con una cuenta de Soulseek propia, creada al azar.',
+  '# Si querés usar tu cuenta, ponela en NAPIA ("¿Ya tenés cuenta de Soulseek?").',
+  '',
+].join('\r\n'), usuario, clave)

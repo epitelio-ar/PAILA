@@ -143,7 +143,7 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
   return (
     <Paso n={3} titulo={T.titulo} apagado={!list} hecho={terminoBien && shown && conseguidos > 0}>
       {info?.exe && !info.freno && !running && <Aviso tone="atencion" style={{ marginBottom: 'var(--sp-3)' }}>{T.sinFreno}<Info tip={TIP.freno} />{T.sinFrenoResto}</Aviso>}
-      {info?.soulseekQtOpen && !running && <Aviso tone="atencion" style={{ marginBottom: 'var(--sp-3)' }}>{T.soulseekQt}</Aviso>}
+      {info?.soulseekQtOpen && !info.cuentaAuto && !running && <Aviso tone="atencion" style={{ marginBottom: 'var(--sp-3)' }}>{T.soulseekQt}</Aviso>}
       <div className="row">
         {running
           ? <>

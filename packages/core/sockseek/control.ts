@@ -68,6 +68,11 @@ export interface ControlOpciones {
   huellaTuya?: (id: number) => string | Uint32Array | null
   /** Para un tema que no tenés: ¿AcoustID dice que es ese tema? (null: no sabe; se deja pasar). */
   reconocer?: (huella: string, duracion: number, fila: { artist: string; title: string }) => Promise<boolean | null>
+  /**
+   * Se busca la versión de estudio de una copia tuya en vivo o rara (args.ts, deEstudio): que suene distinto a la tuya es lo
+   * esperado, no un motivo para apartarla. Que sea otro tema, sí.
+   */
+  buscaEstudio?: (fila: { artist: string; title: string }) => boolean
 }
 
 export class ControlCalidad {
@@ -127,7 +132,7 @@ export class ControlCalidad {
     // viene a reemplazar tu copia: si no es claramente mejor, no sirve (aunque sea buena)
     if (r && !r.motivo && c.tuya && !esMejor(r, c.tuya)) r = { ...r, motivo: 'noEsMejor' }
     // otra versión que no pediste (la acapella en vez del tema): no sirve, aunque la calidad esté bien
-    const otra = otraVersion(fila, file) ?? (r && !r.motivo ? await this.porSonido(fila, r, c) : null)
+    const otra = otraVersion(fila, file, archivo.archivo) ?? (r && !r.motivo ? await this.porSonido(fila, r, c) : null)
     const motivo = otra ? 'otraVersion' as const : r?.motivo ?? null
     const deOtraFuente = archivo !== fila
     if (!motivo) {
@@ -169,7 +174,7 @@ export class ControlCalidad {
     const tuya = c.tuya?.id != null ? this.o.huellaTuya?.(c.tuya.id) ?? null : null
     if (tuya) {
       const p = compararHuellas(r.huella, r.duracion, tuya, c.tuya!.duracion ?? null)
-      return p === 'version' ? T.suenaOtra : p === 'otro' ? T.esOtroTema : null
+      return p === 'version' && !this.o.buscaEstudio?.(fila) ? T.suenaOtra : p === 'otro' ? T.esOtroTema : null
     }
     if (c.tuya || !this.o.reconocer || !r.duracion) return null
     let ok: boolean | null = null
@@ -283,8 +288,11 @@ export interface CorridaOtraFuente { tracks: () => TrackProgress[]; done: Promis
  * Cuando terminó la corrida principal: espera la revisión de todo y, mientras quede algo trucho con intentos, corre sockseek
  * de nuevo con esos temas y sin los usuarios que dieron copias truchas. `lanzar` arma la corrida (null: no se puede).
  */
-export async function buscarOtrasFuentes(control: ControlCalidad, lanzar: (filas: TrackProgress[], vetados: string[], ronda: number) => CorridaOtraFuente | null, cortado: () => boolean) {
-  await control.vacio()
+export async function buscarOtrasFuentes(control: ControlCalidad, lanzar: (filas: TrackProgress[], vetados: string[], ronda: number) => CorridaOtraFuente | null, cortado: () => boolean, esperarRevision: true | number = true) {
+  // entre tramos (`esperarRevision`: cuántos ms como mucho) no se espera para siempre a que se revise todo lo que llegó: va a otra
+  // fuente lo que ya se sabe trucho, y lo que se sigue revisando se ve al terminar el tramo siguiente (la lista no se queda parada)
+  if (esperarRevision === true) await control.vacio()
+  else await Promise.race([control.vacio(), new Promise<void>((r) => { setTimeout(r, esperarRevision).unref?.() })])
   for (let ronda = 1; control.activa && !cortado(); ronda++) {
     const plan = control.paraOtraFuente()
     if (!plan.filas.length) break

@@ -29,7 +29,7 @@ export function estadoDe(e: EnlaceNapia | null, ahora = Date.now()): EstadoNapia
   if (!e) return null
   return {
     abierta: ahora - e.hora < ENLACE_VENCE_MS, corriendo: vigente(e, ahora), lista: e.lista, hechos: e.hechos, total: e.total, bajados: e.bajados,
-    truchos: e.truchos ?? 0, noEncontrados: e.noEncontrados ?? 0, enEspera: e.enEspera ?? 0, falta: e.falta ?? null,
+    truchos: e.truchos ?? 0, noEncontrados: e.noEncontrados ?? 0, enEspera: e.enEspera ?? 0, falta: e.falta ?? null, problema: e.problema ?? null,
     ultimos: (e.ultimos ?? []).map((u) => ({ artist: u.artist, title: u.title, estado: u.estado, frase: u.estado === 'trucho' ? fraseTrucho(u.es) : u.estado === 'noEsta' ? fraseNoEsta() : u.otraCopia ? fraseOtraCopia() : T.llego })),
     fin: e.fin ? { lista: e.fin.lista, bajados: e.fin.bajados, noConseguidos: e.fin.noConseguidos.length, hora: e.fin.hora, cortada: e.fin.cortada } : null,
   }

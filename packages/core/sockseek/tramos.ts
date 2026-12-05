@@ -24,6 +24,8 @@ const T = textos({
   },
 })
 
+/** Entre tramos, cuánto se espera como mucho a que se termine de revisar lo que llegó (ms). */
+export const ESPERA_REVISION = 20_000
 /** Cuántos temas por hacer lleva cada tramo. */
 export const TRAMO = 25
 const LOG = 300
@@ -129,7 +131,9 @@ export class ListaEnTramos<R extends Row = Row> {
       this.o.control.ver(this.tracks)
       if (end.cancelled) { frenada = true; break }
       // lo que llegó trucho en este tramo, a otra fuente ya (no si lo cortaste o hubo un problema que frena)
-      await buscarOtrasFuentes(this.o.control, this.o.otra, () => this.o.frenar(this.problem)).catch(() => this.o.control.terminar())
+      // entre tramos, la revisión de lo que llegó se espera como mucho 20 s (el autor, 05/12: "que siga adelante"); el último, entera
+      const ultimo = i === tramos.length - 1
+      await buscarOtrasFuentes(this.o.control, this.o.otra, () => this.o.frenar(this.problem), ultimo || ESPERA_REVISION).catch(() => this.o.control.terminar())
     }
     // lo que no llegó a arrancar (se cortó la lista, o un problema la frenó): cancelado, como lo que sockseek no terminó
     if (frenada) for (const t of this.base) if (t.state === 'espera' || t.state === 'buscando') { t.state = 'cancelado'; t.percent = null }

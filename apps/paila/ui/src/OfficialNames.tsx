@@ -41,7 +41,7 @@ const T = textos({
   listo: { es: 'listo', en: 'done' },
   faltanB: { es: (k: string) => `faltan ${k} búsquedas`, en: (k: string) => `${k} searches left` },
   paraRevisar: { es: (k: string) => `${k} para revisar en Arreglar nombres`, en: (k: string) => `${k} to review in Fix names` },
-  busquedas: { es: 'búsquedas de nombres', en: 'name searches' },
+  busquedas: { es: 'búsquedas', en: 'searches' },
   cancelar: { es: 'Cancelar', en: 'Cancel' },
   buscando: { es: 'Buscando…', en: 'Searching…' },
   seguir: { es: (k: string) => `Seguir buscando (${k})`, en: (k: string) => `Keep searching (${k})` },

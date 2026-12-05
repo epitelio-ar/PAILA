@@ -43,6 +43,8 @@ export function registerBitPerfect(c: Ctx): () => Promise<void> {
   let lastTime = 0
   let params: { in: AudioParams | null; out: AudioParams | null } = { in: null, out: null }
   let stopping = false
+  let sonando: number | null = null // el tema cargado en mpv (para soltarlo y retomarlo al aplicar cambios)
+  let pausado = false
   const send = (e: BitPerfectEvent) => c.win()?.webContents.send('bp:evento', e)
   const sendFormat = () => send({ type: 'format', in: params.in, out: params.out, same: sameOut(params.in, params.out) })
 
@@ -53,7 +55,7 @@ export function registerBitPerfect(c: Ctx): () => Promise<void> {
         // unas 5 veces por segundo alcanza para la barra
         if (Math.abs(d - lastTime) >= 0.2 || d < lastTime) { lastTime = d; send({ type: 'time', time: d }) }
       } else if (e.name === 'duration' && typeof d === 'number') send({ type: 'duration', duration: d })
-      else if (e.name === 'pause' && typeof d === 'boolean') send({ type: 'pause', paused: d })
+      else if (e.name === 'pause' && typeof d === 'boolean') { pausado = d; send({ type: 'pause', paused: d }) }
       else if (e.name === 'audio-params') { params = { ...params, in: d ?? null }; sendFormat() }
       else if (e.name === 'audio-out-params') { params = { ...params, out: d ?? null }; sendFormat() }
     } else if (e.event === 'playback-restart') send({ type: 'playing' })
@@ -87,12 +89,25 @@ export function registerBitPerfect(c: Ctx): () => Promise<void> {
     await ensure(dev)
     lastTime = 0
     params = { in: null, out: null }
+    sonando = fileId
     await (at ? mpv.command('loadfile', file, 'replace', -1, `start=${at}`) : mpv.command('loadfile', file, 'replace'))
     await mpv.command('set_property', 'pause', false)
   })
   ipcMain.handle('bp:pause', (_e, paused: boolean) => (mpv.running ? mpv.command('set_property', 'pause', paused) : null))
   ipcMain.handle('bp:seek', (_e, s: number) => (mpv.running ? mpv.command('seek', s, 'absolute') : null))
-  const stop = async () => { stopping = true; device = null; await mpv.stop(); stopping = false }
+  const stop = async () => { stopping = true; device = null; sonando = null; await mpv.stop(); stopping = false }
+  // soltar el archivo que suena para que se pueda renombrar o escribir, y volver a ponerlo (con su nombre nuevo) donde iba
+  c.soltarReproductor = async () => {
+    if (!mpv.running || sonando == null) return null
+    const id = sonando, at = lastTime, estabaPausado = pausado
+    await mpv.command('stop')
+    return async () => {
+      const file = c.lib.trackPath(id)
+      if (!mpv.running || sonando !== id || !file || !fs.existsSync(file)) return
+      await mpv.command('loadfile', file, 'replace', -1, `start=${at}`)
+      await mpv.command('set_property', 'pause', estabaPausado)
+    }
+  }
   ipcMain.handle('bp:stop', stop)
   return stop
 }

@@ -31,9 +31,16 @@ const palabras = (s: string) => new Set((s.replace(/[_.]/g, ' ').match(PALABRAS)
  * versión: "Tema (Acapella)" pide la acapella). Se mira solo el nombre del archivo, no la carpeta (un disco de remixes trae
  * también el original).
  */
-export function otraVersion(pedido: { artist: string; title: string }, archivo: string): string | null {
+export function otraVersion(pedido: { artist: string; title: string }, archivo: string, remoto?: string | null): string | null {
   const quiere = palabras(`${pedido.artist} ${pedido.title}`)
   const nombre = path.basename(archivo.replace(/\\/g, '/')).replace(/\.[^.]+$/, '')
   for (const w of palabras(nombre)) if (!quiere.has(w)) return w
+  // la carpeta de donde vino (la ruta en Soulseek): un disco en vivo trae los temas con el nombre de siempre ("El Último Concierto/
+  // 03 - De Música Ligera.flac", "Alive 2007/One More Time.flac"). Solo cuenta "en vivo" en la carpeta: un disco de remixes trae el original.
+  const carpeta = remoto ? remoto.replace(/\\/g, '/').split('/').slice(0, -1).slice(-2).join(' ') : ''
+  if (!quiere.has('en vivo') && carpeta && VIVO_CARPETA.test(fold(carpeta))) return 'en vivo'
   return null
 }
+
+/** Una carpeta de un disco en vivo. */
+const VIVO_CARPETA = /\b(?:live|en vivo|en directo|directo|concierto|concert|unplugged|alive \d{4}|in concert|en concierto)\b/i

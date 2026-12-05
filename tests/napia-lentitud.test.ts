@@ -75,7 +75,7 @@ describe('cuándo una fuente es lenta', () => {
   })
 
   it('los tiempos, en una escala más corta para las pruebas', () => {
-    expect(escalar(LENTITUD, 0.05)).toMatchObject({ observar: 3000, ventana: 3000, maxRestante: 15_000 })
+    expect(escalar(LENTITUD, 0.05)).toMatchObject({ observar: 3000, ventana: 3000, maxRestante: 9_000 })
   })
 })
 

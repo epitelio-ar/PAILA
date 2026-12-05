@@ -277,10 +277,10 @@ app.whenReady().then(() => {
     // un escaneo) y pausa el análisis mientras dura.
     recoveryCheck: () => recoveryWatch.check(),
     withPaused: (fn, wait) => lib.ops.run(T.cambiando, async () => {
-      // PAILA pausa el análisis sola y lo prende cuando terminaron todos los que lo pausaron (core/libraryjob.ts `hold`)
-      const release = lib.hold(T.cambiando)
+      const release = lib.hold(T.cambiando) // pausa el análisis hasta que terminen todos (libraryjob.ts `hold`)
       // los temas que ya se estaban leyendo terminan solos: se espera a que suelten los archivos
-      try { await lib.idle(); return await fn() } finally { release() }
+      const volver = await ctx.soltarReproductor?.().catch(() => null) // bit perfect: mpv suelta el tema que suena y lo retoma
+      try { await lib.idle(); return await fn() } finally { release(); await volver?.().catch(() => null) }
     }, { wait }),
     setting,
     setSetting,

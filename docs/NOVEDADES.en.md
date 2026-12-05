@@ -5,6 +5,21 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
 <!-- The English version of docs/NOVEDADES.md: every version needs its entry in both files, with the same "## X.Y.Z · day/month/year: title"
      header (the date stays day/month/year). Simple points, no jargon. npm run version:subir checks both. -->
 
+## 1.0.4 · 05/12/2026: NAPIA downloads better, and PAILA is clearer
+
+- **Duplicates:** the "Keep this one" button always works (before, in some groups you had to untick a box first). "Leave as is" is now "They aren't repeats" and no longer wipes what you chose in the other groups.
+- **Renaming the track that's playing:** with untouched sound ("bit perfect") on, PAILA couldn't write to the track that was playing. Now it lets go of it for a second, changes it and carries on where it was.
+- **"Bit perfect", in plain words:** it's now called "Untouched sound" and explains what it's for.
+- **The "Searching for covers" notice takes you to its screen:** before it went nowhere.
+- **Organize everything says when it's still searching the internet:** it tells you how many changes it suggests for now and that more will come.
+- **KAS:ST is written that way** even if the file says KASST or Kasst.
+- **NAPIA downloads more evenly:** it no longer stalls at the end of each batch, and if someone sends a track very slowly it cuts it at 3 minutes and looks elsewhere.
+- **NAPIA downloads whole albums:** if your list has 3 or more tracks from the same album, it looks for the complete album first.
+- **NAPIA prefers the studio version:** a new option, on by default, that avoids live, acoustic or demo versions. It also searches without the "feat.", which almost never shows up on Soulseek.
+- **NAPIA sets up your Soulseek account by itself:** the first time it creates a username and password for you. If you already have an account, you enter it in two boxes.
+- **A clear notice if Soulseek doesn't answer:** NAPIA and PAILA tell you instead of waiting forever.
+- **No more Feedback button:** it was for testing PAILA and no longer shows up.
+
 ## 1.0.3 · 05/12/2026: PAILA no longer freezes while it analyzes
 
 - **No freezing while it analyzes:** with big collections, PAILA recounted the whole state of your music with every analyzed track and the window kept freezing. Now it counts every half minute while it works on its own, and right away when you do something.
