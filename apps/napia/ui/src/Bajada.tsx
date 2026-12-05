@@ -200,9 +200,10 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
           {terminoBien && conseguidos > 0 && !tandaTermino && (
             <Festejo imagen={logo} titulo={T.festejo(bajados, c.yaEstaba)}
               acciones={<>
-                <Boton onClick={onOpenPaila}>{T.abrirPaila}</Boton>
+                {/* lo resaltado es ver lo bajado en PAILA, no abrirla sin más (el autor, 04/12) */}
+                {status.folder && <Boton onClick={() => onVerEnPaila(status.folder!)} title={T.verEnPailaTip}>{T.verEnPaila}</Boton>}
+                <Boton variant={status.folder ? 'ghost' : undefined} onClick={onOpenPaila}>{T.abrirPaila}</Boton>
                 {status.folder && <Boton variant="ghost" onClick={() => window.napia.openFolder(status.folder!)}>{T.abrirCarpeta}</Boton>}
-                {status.folder && <Boton variant="ghost" onClick={() => onVerEnPaila(status.folder!)} title={T.verEnPailaTip}>{T.verEnPaila}</Boton>}
                 {otraBusqueda}
                 {guardar}
               </>}>

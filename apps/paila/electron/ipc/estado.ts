@@ -10,6 +10,8 @@ export function registerEstado(c: Ctx): Estado {
     pathOf: (id) => c.lib.trackPath(id),
     organizer: c.organizer,
     onCambio: () => c.win()?.webContents.send('estado:cambio'),
+    // con el análisis corriendo, la ventana lo pide con cada tema: contar todo cada vez dejaba PAILA clavada (05/12)
+    respiro: 30_000,
   })
   ipcMain.handle('estado:leer', () => estado.leer())
   ipcMain.handle('estado:dejar', (_e, grupo: GrupoEstado, ids: number[] | 'todos', si?: boolean) => estado.dejar(grupo, ids, si ?? true))

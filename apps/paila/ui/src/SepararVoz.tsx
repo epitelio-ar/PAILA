@@ -3,6 +3,7 @@
 // plano. Lo de baja calidad avisa antes ("Buscar uno mejor" / "Separar igual"). Lo separado se escucha, se muestra en su
 // carpeta o se deshace (a la papelera de PAILA). Sin atajo desde el tema: no es una herramienta para todos los temas.
 import { useEffect, useRef, useState } from 'react'
+import { pausarReproductor } from './pausarReproductor'
 import type { StemsHecho, StemsInfo, StemsModo, StemsParte, StemsTema } from '@paila/shared/types'
 import { Aviso, Boton, Cabecera, Icon, Info, Nota, Rico } from '@paila/diseno'
 import { fecha } from '@paila/shared/idioma'
@@ -169,7 +170,7 @@ export default function SepararVoz({ onPlay }: { onPlay?: (id: number) => void }
 
       {/* lo separado */}
       <h3>{T.hechos}</h3>
-      <audio ref={audio} onEnded={() => setPlaying(null)} />
+      <audio ref={audio} onPlay={pausarReproductor} onEnded={() => setPlaying(null)} />
       {!info.hechos.length ? <p className="small muted">{T.ningunoHecho}</p> : (
         <div className="box">{info.hechos.map((h) => (
           <div key={h.batch} className="box-row" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', cursor: 'default' }}>

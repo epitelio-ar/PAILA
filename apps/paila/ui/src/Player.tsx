@@ -15,6 +15,7 @@ import { useProfile } from './profile'
 import { camelotColor } from './camelot'
 import { colorDe, iniciales } from './thumbs'
 import { BP_TIP, saveBp, useBitPerfect, useMpvMotor } from './bitperfect'
+import { alPedirPausa } from './pausarReproductor'
 import { toast } from './toast'
 import { num } from '@paila/shared/idioma'
 import { escribiendo } from '@paila/shared/teclas'
@@ -74,7 +75,6 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
   })
   /** Lo que suena ahora: mpv o el <audio> (los dos se manejan igual). */
   const motor = () => (bpRef.current.active ? mpv : audio.current)
-
   const track = q.current != null ? info.get(q.current) ?? null : null
 
   // los datos de los temas que se ven en el reproductor y en la cola (se piden de a tandas)
@@ -199,6 +199,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
     return () => clearTimeout(t)
   }, [state, goNext])
 
+  useEffect(() => alPedirPausa(() => { const a = motor(); if (a && !a.paused) a.pause() }), []) // eslint-disable-line react-hooks/exhaustive-deps -- otra pantalla empezó a sonar (A/B): este se pausa
   // teclas multimedia de la compu (siguiente, anterior, play/pausa) y el cartel del sistema
   useEffect(() => {
     const ms = navigator.mediaSession

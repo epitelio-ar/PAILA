@@ -10,7 +10,7 @@ import { Reparto, carpetaLista, corregirIndice, entregar, esExterno, infoDisco, 
 import { ACCION_VACIA, buildArgs, listCsv } from '@paila/core/sockseek/args'
 import { resumenIndice } from '@paila/core/sockseek/indexcsv'
 import { SockseekRun } from '@paila/core/sockseek/run'
-import { bandejaCubre, napiaFolder, napiaJsonCandidates, pailaDbCandidates } from '@paila/core/sockseek/paila'
+import { bandejaCubre, bandejaTapaRaiz, napiaFolder, napiaJsonCandidates, pailaDbCandidates } from '@paila/core/sockseek/paila'
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'napia-carpetas-'))
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
@@ -91,6 +91,17 @@ describe('PAILA ofrece la carpeta de NAPIA como Bandeja', () => {
     expect(bandejaCubre('D:\\Soulseek\\Completo', 'C:\\Users\\x\\Music\\NAPIA')).toBe(false)
     expect(bandejaCubre('C:\\Users\\x\\Music\\NAP', 'C:\\Users\\x\\Music\\NAPIA')).toBe(false)
     expect(bandejaCubre(null, 'C:\\x')).toBe(false)
+  })
+  it('la Bandeja no puede abarcar una carpeta entera de la música (04/12: vigilaba F:\\Música con 793 en cola)', () => {
+    const raices = ['F:\\Música', 'D:\\Otra']
+    expect(bandejaTapaRaiz('F:\\Música', raices)).toBe(true)
+    expect(bandejaTapaRaiz('f:/música/', raices)).toBe(true)
+    expect(bandejaTapaRaiz('F:\\', raices)).toBe(true) // la contiene
+    // dentro de la música sí (la subcarpeta de una lista de NAPIA), y afuera también
+    expect(bandejaTapaRaiz('F:\\Música\\PAILA - mejorar estos temas', raices)).toBe(false)
+    expect(bandejaTapaRaiz('C:\\Users\\x\\Music\\NAPIA', raices)).toBe(false)
+    expect(bandejaTapaRaiz('F:\\Músic', raices)).toBe(false)
+    expect(bandejaTapaRaiz(null, raices)).toBe(false)
   })
 })
 

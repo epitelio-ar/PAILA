@@ -9,7 +9,7 @@ import { InboxFlow, autoBatch } from '@paila/core/inboxflow'
 import { InboxWatcher } from '@paila/core/inboxwatch'
 import { DEFAULT_CRITERIA } from '@paila/core/wanted'
 import { TidyNamesRunner } from '@paila/core/tidyserver'
-import { bandejaCubre, napiaFolder, napiaJsonCandidates } from '@paila/core/sockseek/paila'
+import { bandejaCubre, bandejaTapaRaiz, napiaFolder, napiaJsonCandidates } from '@paila/core/sockseek/paila'
 import { saveOpts } from './requests'
 import { abrirNapia } from '../abrirnapia'
 import { listaParaMejorar } from '@paila/core/wanted-napia'
@@ -26,6 +26,14 @@ import { cant, idioma, textos } from '@paila/shared/idioma'
  */
 const T = textos({
   soloPrueba: { es: 'En la prueba, la Bandeja va dentro de la carpeta de la prueba: esa queda afuera.', en: 'In the test, the Inbox goes inside the test folder: that one stays out.' },
+  tapaMusica: {
+    es: 'La Bandeja no se vigila: su carpeta es la de tu música (o la contiene), y revisaría todos tus temas como si fueran nuevos. Elegí la carpeta donde bajás los temas nuevos (por ejemplo, la de NAPIA) con «Cambiar carpeta vigilada».',
+    en: "The Inbox isn't being watched: its folder is your music folder (or contains it), so it would check all your tracks as if they were new. Pick the folder where new tracks get downloaded (for example, NAPIA's) with \"Change watched folder\".",
+  },
+  eligeMusica: {
+    es: 'Esa carpeta es la de tu música (o la contiene): la Bandeja revisaría todos tus temas como nuevos. Elegí la carpeta donde bajás los temas nuevos.',
+    en: 'That folder is your music folder (or contains it): the Inbox would check all your tracks as new. Pick the folder where new tracks get downloaded.',
+  },
   reemplazadosSolos: {
     es: (n: number) => `${n} reemplazado${n > 1 ? 's' : ''} solo${n > 1 ? 's' : ''}`,
     en: (n: number) => `${n} replaced on ${n > 1 ? 'their' : 'its'} own`,
@@ -53,7 +61,10 @@ export function registerInbox(c: Ctx) {
   const { lib, inbox, wanted, replacer } = c
   const rules = (): TidyRule[] | undefined => { try { const v = c.setting('tidy.reglas'); return v ? JSON.parse(v) as TidyRule[] : undefined } catch { return undefined } }
   const criteria = (): WantedCriteria => { try { return { ...DEFAULT_CRITERIA, ...JSON.parse(c.setting(CRITERIA_SETTING) ?? '{}') } } catch { return DEFAULT_CRITERIA } }
-  const folder = () => { const d = c.setting('inbox_dir'); return d && fs.existsSync(d) ? d : null }
+  const raices = () => lib.roots().map((r) => r.path)
+  /** La Bandeja abarca una carpeta de la biblioteca: no se vigila (se recalcula en restart, al elegir otra carpeta o al abrir). */
+  let tapada = false
+  const folder = () => { const d = c.setting('inbox_dir'); return d && !tapada && fs.existsSync(d) ? d : null }
   const auto = () => c.setting(AUTO_SETTING) === '1'
 
   // un worker para analizar la calidad de lo que llega (se cierra solo cuando no hay nada que revisar)
@@ -72,7 +83,7 @@ export function registerInbox(c: Ctx) {
   /** Cuántos reemplazó solo el modo automático desde que se abrió PAILA. */
   let autoHechos = 0
   const state = (): InboxWatchState => ({
-    folder: c.setting('inbox_dir'), watching: watcher.watching, queue: watcher.pending, current: watcher.current, lastFullScan: watcher.lastFullScan, auto: auto(), error: watcher.error, processed, autoHechos,
+    folder: c.setting('inbox_dir'), watching: watcher.watching, queue: watcher.pending, current: watcher.current, lastFullScan: watcher.lastFullScan, auto: auto(), error: tapada ? T.tapaMusica : watcher.error, processed, autoHechos,
   })
   let pushTimer: ReturnType<typeof setTimeout> | null = null
   const push = () => { if (!pushTimer) pushTimer = setTimeout(() => { pushTimer = null; c.send('inbox:update', state()) }, 300) }
@@ -112,7 +123,10 @@ export function registerInbox(c: Ctx) {
     push()
   }
   const watcher = new InboxWatcher({ handle, list: (p) => inbox.expand(p), canWork: () => !lib.ops.busy, onState: push })
-  const restart = () => { const d = folder(); if (d) watcher.start(d); else watcher.stop(); push() }
+  const restart = () => {
+    try { tapada = bandejaTapaRaiz(c.setting('inbox_dir'), raices()) } catch { tapada = false }
+    const d = folder(); if (d) watcher.start(d); else watcher.stop(); push()
+  }
   restart()
 
   // ---- bandeja ----
@@ -120,16 +134,17 @@ export function registerInbox(c: Ctx) {
     const r = await dialog.showOpenDialog(c.win()!, { title: T.elegiCarpeta, properties: ['openDirectory'] })
     if (r.canceled || !r.filePaths[0]) return null
     if (fueraDeLaPrueba(process.env.PAILA_PRUEBA, r.filePaths[0])) throw new Error(T.soloPrueba)
+    if (bandejaTapaRaiz(r.filePaths[0], raices())) throw new Error(T.eligeMusica)
     c.setSetting('inbox_dir', r.filePaths[0])
     restart()
     return r.filePaths[0]
   })
   // la carpeta de NAPIA, para ofrecerla como Bandeja (solo si la Bandeja todavía no la cubre)
   const napia = () => napiaFolder(napiaJsonCandidates(app.getPath('appData'), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA))
-  ipcMain.handle('inbox:napia', () => { const n = napia(); return n && !bandejaCubre(c.setting('inbox_dir'), n) ? n : null })
+  ipcMain.handle('inbox:napia', () => { const n = napia(); return n && !bandejaTapaRaiz(n, raices()) && (tapada || !bandejaCubre(c.setting('inbox_dir'), n)) ? n : null })
   ipcMain.handle('inbox:useNapia', () => {
     const n = napia()
-    if (!n) return null
+    if (!n || bandejaTapaRaiz(n, raices())) return null
     fs.mkdirSync(n, { recursive: true })
     c.setSetting('inbox_dir', n); c.setSetting(SIGUE_NAPIA, '1')
     restart()
@@ -226,8 +241,9 @@ export function registerInbox(c: Ctx) {
     // si la Bandeja todavía no vigila ninguna carpeta, vigila la de NAPIA: si no, lo bajado se queda ahí y nunca llega a la
     // Música (prueba con personas, 31/10). Solo mira: lo que llega igual pasa por "Pasar a tu Música" o, si es mejor, por Sonido.
     let bandeja: string | null = null
-    if (!folder()) {
-      bandeja = napia() ?? (process.env.PAILA_PRUEBA ? path.join(process.env.PAILA_PRUEBA, 'Descargas NAPIA') : path.join(app.getPath('music'), 'NAPIA'))
+    const deNapia = napia()
+    if (!folder() && !(deNapia && bandejaTapaRaiz(deNapia, raices()))) {
+      bandeja = deNapia ?? (process.env.PAILA_PRUEBA ? path.join(process.env.PAILA_PRUEBA, 'Descargas NAPIA') : path.join(app.getPath('music'), 'NAPIA'))
       fs.mkdirSync(bandeja, { recursive: true })
       c.setSetting('inbox_dir', bandeja); c.setSetting(SIGUE_NAPIA, '1')
       restart()

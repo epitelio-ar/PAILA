@@ -2,13 +2,13 @@
 // Los pedidos de la interfaz (IPC) están en electron/ipc/, uno por área; los servicios en electron/context.ts.
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol } from 'electron'
 import { abrirNapiaLabel, macMenu } from '@paila/shared/menumac'
 import { abrirNapia } from './abrirnapia'
 import { Deezer } from '@paila/core/online/sources'
 import { OnlineCache } from '@paila/core/online/http'
 import { Library } from '@paila/core/library'
-import { escanearAlAbrir } from '@paila/core/escaneo-al-abrir'
+import { escanearAlAbrir, esperaCargador } from '@paila/core/escaneo-al-abrir'
 import { markSeen, pendingRoots, recover, report } from '@paila/core/recovery'
 import { RecoveryWatch } from '@paila/core/recoverywatch'
 import { RootsWatch } from '@paila/core/rootswatch'
@@ -98,7 +98,6 @@ ipcMain.once('ui:lista', (_e, deLaInterfaz: Record<string, number>) => {
 })
 /** Un aviso a la interfaz. Al cerrar, el análisis todavía avisa un rato y la ventana ya no existe: entonces no se manda. */
 const sendUi = (channel: string, payload: unknown) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload) }
-
 // Una sola PAILA por carpeta de datos (la misma base): si ya hay una abierta, la segunda la trae al frente y se cierra sin
 // tocar la base (21/10/2026 se pudieron abrir dos sobre la misma). Electron arma el candado con la carpeta de datos, así que
 // PAILA_USER_DATA (una copia de prueba) y NAPIA (la suya) pueden estar abiertas al mismo tiempo.
@@ -331,7 +330,8 @@ app.whenReady().then(() => {
   marca('servicios')
   createWindow()
   if (win) { askBeforeClose(win); restaurarVentana(win, userData) }
-  setTimeout(() => { void recovering.then(() => { if (escanearAlAbrir({ carpetas: lib.roots().length, ocupada: lib.status.running || !!lib.ops.busy, snapshot: !!snapshot })) void scanThenAnalyze(); else if (!lib.status.running && (lib.pendingAnalysis() || lib.pendingPrints() || lib.pendingQuality() || lib.pendingSilence() || lib.pendingStyle() || lib.pendingPrecise())) analyze() }) }, snapshot ? 600_000 : 3000) // al abrir: escanea solo (core/escaneo-al-abrir.ts) o sigue el análisis que quedó
+  let arrancado = false; const arrancar = () => { if (arrancado) return; let bat = false; try { bat = powerMonitor.isOnBatteryPower() } catch { /* sin dato */ } if (esperaCargador(bat)) { powerMonitor.once('on-ac', arrancar); return } arrancado = true; void recovering.then(() => { if (escanearAlAbrir({ carpetas: lib.roots().length, ocupada: lib.status.running || !!lib.ops.busy, snapshot: !!snapshot })) void scanThenAnalyze(); else if (!lib.status.running && (lib.pendingAnalysis() || lib.pendingPrints() || lib.pendingQuality() || lib.pendingSilence() || lib.pendingStyle() || lib.pendingPrecise())) analyze() }) }
+  if (snapshot) setTimeout(arrancar, 600_000); else { despuesDeAbrir.push(() => setTimeout(arrancar, 2000)); setTimeout(arrancar, 20_000) } // al abrir: escanea solo (core/escaneo-al-abrir.ts) o sigue el análisis pendiente, con la biblioteca ya a la vista; a batería espera al cargador (04/12)
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
 })
 

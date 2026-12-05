@@ -76,7 +76,7 @@ export const ATAJOS: { grupo: string; items: Atajo[] }[] = ([
       { teclas: 'Ctrl+K', hace: tr({ es: 'Ir a cualquier pantalla, playlist o ajuste', en: 'Go to any screen, playlist or setting' }) },
       { teclas: 'Ctrl+/  ·  ?', hace: tr({ es: 'Ver esta ayuda', en: 'Show this help' }) },
       { teclas: tr({ es: 'Ctrl+Mayús+C', en: 'Ctrl+Shift+C' }), hace: tr({ es: 'Modo cabina (letra grande y alto contraste)', en: 'Booth mode (big text and high contrast)' }) },
-      { teclas: tr({ es: 'Ctrl+Mayús+N', en: 'Ctrl+Shift+N' }), hace: tr({ es: 'Anotar qué te resultó raro o confuso (con captura)', en: 'Note what felt odd or confusing (with a screenshot)' }) },
+      { teclas: tr({ es: 'Ctrl+Mayús+N', en: 'Ctrl+Shift+N' }), hace: tr({ es: 'Opinar sobre lo que te resultó raro o confuso', en: 'Give feedback on what felt odd or confusing' }) },
       { teclas: 'Esc', hace: tr({ es: 'Cerrar la ventana o la ficha', en: 'Close the window or the track details' }) },
     ],
   },

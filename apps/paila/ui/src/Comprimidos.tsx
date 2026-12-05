@@ -3,6 +3,7 @@
 // vista previa, Historial y deshacer; y, si todo lo de adentro ya está afuera, "Mandar el comprimido a la papelera" (con vista
 // previa, Historial y restaurar). Los sample packs se ven, pero no se tocan.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { pausarReproductor } from './pausarReproductor'
 import type { ArchiveEntryRow, ArchiveExtractPlan, ArchiveSummary, ArchiveTrashPlan } from '@paila/shared/types'
 import { Aviso, Boton, Cabecera, Icon, Info, Nota, PantallaVacia, Pildora, Rico, Ventana } from '@paila/diseno'
 import { T } from './Comprimidos.textos'
@@ -131,7 +132,7 @@ export default function Comprimidos() {
         {res && <Resultado r={res} onCerrar={() => setRes(null)} />}
         {job && (job.running || job.finishedAt) && <JobPanel job={job} unit={T.unidadTemas} />}
         {sacando?.running && <JobPanel job={sacando} unit={T.unidadArchivos} />}
-        <audio ref={audio} onEnded={() => setPlaying(null)} />
+        <audio ref={audio} onPlay={pausarReproductor} onEnded={() => setPlaying(null)} />
         <div className="box">{music.map(row)}</div>
         {!!samples.length && <>
           <Boton variant="ghost" size="sm" onClick={() => setShowSamples(!showSamples)}>{T.verSamples(showSamples, samples.length)}</Boton> <Info tip={TIP.sample} />

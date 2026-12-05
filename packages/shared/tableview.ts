@@ -6,13 +6,19 @@ import { display, PROBLEM_TESTS, SORT_VALUES, type ProblemKey, type SortKey } fr
 /** Desde cuántos temas la tabla se filtra y pagina en el proceso principal en vez de mandar todo a la interfaz. */
 export const BIG_LIBRARY = 20_000
 
+/**
+ * Minúsculas y sin tildes ni diéresis: "sera" encuentra "Será" y "Sera" (el autor, 04/12: "si no ponés tilde el buscador no
+ * muestra las canciones"). La ñ queda como n, igual que en los buscadores de siempre.
+ */
+export const plano = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') // idioma-ok
+
 // El texto donde se busca, armado una vez por tema (los temas se vuelven a armar cada vez que se recarga la tabla).
 const haystacks = new WeakMap<Track, string>()
 const haystack = (t: Track) => {
   let h = haystacks.get(t)
   if (h == null) {
     const d = display(t)
-    h = `${d.artist} ${d.title} ${t.album || ''} ${t.genre || ''} ${t.rel}`.toLowerCase()
+    h = plano(`${d.artist} ${d.title} ${t.album || ''} ${t.genre || ''} ${t.rel}`)
     haystacks.set(t, h)
   }
   return h
@@ -92,7 +98,7 @@ const NOTA = /^(?:nota|grade):(a\+|[a-df])$/
 
 /** Los temas a la vista, en orden. `sort` = false: solo filtra (los temas ya vienen ordenados). */
 export function queryTracks(tracks: Track[], q: TableQuery, sort = true): Track[] {
-  const all = q.query.toLowerCase().split(/\s+/).filter(Boolean)
+  const all = plano(q.query).split(/\s+/).filter(Boolean)
   // "nota:F" (o "grade:F"): solo los temas con esa nota (tocar una nota en Análisis busca así)
   const notas = all.filter((w) => NOTA.test(w)).map((w) => w.replace(NOTA, '$1').toUpperCase())
   const words = all.filter((w) => !NOTA.test(w))

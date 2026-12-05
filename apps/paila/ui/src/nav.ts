@@ -105,7 +105,7 @@ export const CONFIG_SECCIONES: { id: string; label: string; help: string; soloDj
   { id: 'cfg-mudanza', label: tr({ es: 'Pasar a otra compu', en: 'Move to another computer' }), help: tr({ es: 'Llevar PAILA entero a otra compu o de Windows a Mac', en: 'Take all of PAILA to another computer, or from Windows to Mac' }) },
   { id: 'cfg-actualizaciones', label: tr({ es: 'Actualizaciones', en: 'Updates' }), help: tr({ es: 'Qué versión tenés, qué hay de nuevo y buscar la próxima', en: "Which version you have, what's new and looking for the next one" }) },
   { id: 'cfg-chequeo', label: tr({ es: 'Chequeo', en: 'Health check' }), help: tr({ es: 'Revisar lo que le puede impedir andar a PAILA, con el arreglo de cada cosa', en: 'Check what can keep PAILA from working, with the fix for each thing' }) },
-  { id: 'cfg-notas', label: tr({ es: 'Notas de uso', en: 'Usage notes' }), help: tr({ es: 'Lo que anotaste con el botón Anotar, con la pantalla y una captura', en: 'What you noted with the Note button, with the screen and a screenshot' }) },
+  { id: 'cfg-notas', label: tr({ es: 'Notas de uso', en: 'Usage notes' }), help: tr({ es: 'Lo que escribiste con el botón Opinar, con la pantalla y una captura', en: 'What you wrote with the Feedback button, with the screen and a screenshot' }) },
   { id: 'cfg-diagnostico', label: tr({ es: 'Si algo anda mal', en: 'If something goes wrong' }), help: tr({ es: 'Exportar el diagnóstico para mandárselo a quien te ayuda', en: 'Export the diagnostics to send to whoever helps you' }) },
 ]
 

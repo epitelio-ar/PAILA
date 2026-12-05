@@ -1,6 +1,6 @@
 // Notas de uso: lo que una persona anota mientras usa PAILA ("esto me resultó raro"). Una línea por nota en
 // notas-de-uso/AAAA-MM-DD.jsonl (hora, pantalla, últimas pantallas y texto) y, al lado, la captura de la ventana en PNG.
-// Todo queda en la carpeta de datos de esta PC; no se manda a ningún lado.
+// Todo queda en la carpeta de datos de esta PC. Solo sale si la persona la manda: se abre el mail o GitHub ya escrito y ella aprieta enviar.
 import fs from 'node:fs'
 import path from 'node:path'
 import type { NotaDeUso, NotaNueva } from '@paila/shared/types'
@@ -42,17 +42,37 @@ export function listarNotas(carpeta: string): NotaDeUso[] {
 
 export const REPO_PEDIDOS = 'https://github.com/epitelio-ar/PAILA'
 export const MAIL_PEDIDOS = 'epitelio.ar@gmail.com'
+/** La plantilla de GitHub (.github/ISSUE_TEMPLATE/opinion.yml) y el id de su campo: sin plantilla, GitHub puede perder el texto. */
+export const PLANTILLA_OPINION = 'opinion.yml'
+export const CAMPO_OPINION = 'opinion'
+/** Hasta dónde llega un enlace sin que el navegador o el programa de mail lo corten (Windows es el más justo con mailto). */
+const MAX_URL = { github: 6000, mail: 1800 }
+const AVISO_RECORTE = '… (nota recortada: era muy larga)'
 
 /**
  * El pedido ya escrito para mandar una nota a quien hace PAILA: título y cuerpo con la nota, la pantalla y la versión.
  * Nada más (ni rutas, ni nombres de tus temas, ni la captura). Se abre en GitHub o en el mail; mandarlo lo decide la persona.
  */
 export function armarPedido(n: NotaDeUso, version: string, via: 'github' | 'mail' = 'github'): { titulo: string; cuerpo: string; url: string } {
-  const primera = n.texto.split('\n')[0].trim()
-  const titulo = `[${n.pantalla}] ${primera.length > 70 ? primera.slice(0, 67) + '…' : primera}`
-  const cuerpo = `${n.texto}\n\n---\nPantalla: ${n.pantalla}\nVersión de PAILA: ${version}`
-  const url = via === 'github'
-    ? `${REPO_PEDIDOS}/issues/new?title=${encodeURIComponent(titulo)}&body=${encodeURIComponent(cuerpo)}`
-    : `mailto:${MAIL_PEDIDOS}?subject=${encodeURIComponent(`PAILA: ${titulo}`)}&body=${encodeURIComponent(cuerpo)}`
-  return { titulo, cuerpo, url }
+  // por letras enteras: cortar un emoji por la mitad hace fallar encodeURIComponent
+  const primera = [...n.texto.split('\n')[0].trim()]
+  const titulo = `[${n.pantalla}] ${primera.length > 70 ? primera.slice(0, 67).join('') + '…' : primera.join('')}`
+  const armar = (texto: string) => {
+    const cuerpo = `${texto}\n\n---\nPantalla: ${n.pantalla}\nVersión de PAILA: ${version}`
+    const url = via === 'github'
+      ? `${REPO_PEDIDOS}/issues/new?template=${PLANTILLA_OPINION}&title=${encodeURIComponent(titulo)}&${CAMPO_OPINION}=${encodeURIComponent(cuerpo)}`
+      : `mailto:${MAIL_PEDIDOS}?subject=${encodeURIComponent(`PAILA: ${titulo}`)}&body=${encodeURIComponent(cuerpo)}`
+    return { titulo, cuerpo, url }
+  }
+  const entera = armar(n.texto)
+  if (entera.url.length <= MAX_URL[via]) return entera
+  // muy larga: entra lo que se pueda y el borrador avisa (la nota completa sigue guardada en la PC)
+  const letras = [...n.texto]
+  let desde = 0, hasta = letras.length
+  while (desde < hasta) {
+    const medio = Math.ceil((desde + hasta) / 2)
+    if (armar(letras.slice(0, medio).join('') + AVISO_RECORTE).url.length <= MAX_URL[via]) desde = medio
+    else hasta = medio - 1
+  }
+  return armar(letras.slice(0, desde).join('') + AVISO_RECORTE)
 }

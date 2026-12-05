@@ -9,7 +9,7 @@ import { SECRETOS, claves } from '../scripts/claves-ci.mjs'
 // @ts-expect-error el script es .mjs sin tipos
 import { FFMPEG, SUMAS, leeme, lista } from '../scripts/fuentes-gpl.mjs'
 // @ts-expect-error el script es .mjs sin tipos
-import { MPV } from '../scripts/mpv-bajar.mjs'
+import { MPV, copiaPropia, lugares } from '../scripts/mpv-bajar.mjs'
 // @ts-expect-error el script es .mjs sin tipos
 import { MPV_MAC } from '../scripts/mpv-mac.mjs'
 
@@ -130,5 +130,18 @@ describe('código fuente GPL con cada versión', () => {
   it('AVISOS-DE-TERCEROS dice que va adjunto a cada versión', () => {
     const avisos = leer('apps/paila/build/AVISOS-DE-TERCEROS.txt')
     for (const a of ['ffmpeg-6.1.1-gyan-configuracion.txt', 'LEEME-codigo-fuente.txt', 'mpv-winbuild-cmake-', 'mpv-0.41.0.tar.gz', 'sockseek-napia-fuente.tar.gz']) expect(avisos).toContain(a)
+  })
+})
+
+describe('mpv de Windows: primero la copia propia', () => {
+  it('con versión fija, baja de la Release mpv-<tag> del público y, si falla, de shinchiro', () => {
+    expect(lugares(MPV)).toEqual([
+      `https://github.com/epitelio-ar/PAILA/releases/download/mpv-${MPV.tag}/${MPV.archivo}`,
+      `https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/${MPV.tag}/${MPV.archivo}`,
+    ])
+    expect(copiaPropia(MPV)).toBe(lugares(MPV)[0])
+  })
+  it('sin huella (--ultima) va directo a shinchiro', () => {
+    expect(lugares({ ...MPV, sha256: null })).toHaveLength(1)
   })
 })

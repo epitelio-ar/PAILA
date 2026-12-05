@@ -34,6 +34,12 @@ export function napiaFolder(files: string[]): string | null {
 const norm = (p: string) => path.resolve(p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
 /** ¿La Bandeja que vigila `bandeja` (con sus subcarpetas) recibe lo que llega a `carpeta`? */
 export const bandejaCubre = (bandeja: string | null, carpeta: string) => !!bandeja && (norm(carpeta) === norm(bandeja) || norm(carpeta).startsWith(norm(bandeja) + '/'))
+/**
+ * ¿La Bandeja abarca una carpeta entera de la biblioteca (es la misma o la contiene)? Entonces revisaría como "nuevos" todos los
+ * temas que ya tenés, y cada pocos minutos de nuevo: en la PC del autor vigilaba F:\Música con 793 en cola (04/12) y PAILA
+ * se trababa. Una Bandeja DENTRO de la biblioteca (la subcarpeta de una lista de NAPIA) sí se puede: es chica.
+ */
+export const bandejaTapaRaiz = (bandeja: string | null, raices: string[]) => !!bandeja && raices.some((r) => bandejaCubre(bandeja, r))
 
 export function bandejaFolder(dbFiles: string[]): string | null {
   for (const f of dbFiles) {

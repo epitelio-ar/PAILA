@@ -151,8 +151,10 @@ function Cabeza() {
 
 function ResultRow({ r, onReplace, onIgnore, onRecheck }: { r: InboxResult; onReplace: (id: number, file: string) => void; onIgnore: () => void; onRecheck: () => void }) {
   const m = r.match
+  // doble clic en la fila: abre la comparación, como el botón (el autor, 04/12: "los doble clic no anda")
+  const comparar = m && r.decision !== 'no-sirve' ? () => onReplace(m.fileId, r.path) : undefined
   return (
-    <div className="bj-fila" role="row">
+    <div className="bj-fila" role="row" onDoubleClick={comparar} style={comparar ? { cursor: 'pointer' } : undefined}>
       <span className="bj-col" title={r.path}>
         <b className="ellipsis">{r.name}</b>
         <span className="ellipsis muted small">{fmt(r)} · {bytes(r.size)}{r.artist ? ` · ${r.artist}` : ''}{r.title ? ` — ${r.title}` : ''}</span>
@@ -180,8 +182,9 @@ function ResultRow({ r, onReplace, onIgnore, onRecheck }: { r: InboxResult; onRe
 
 /** Lo arrastrado a la ventana: el vistazo rápido de siempre (sin verificar la calidad). */
 function DroppedRow({ it, onReplace, onIgnore }: { it: InboxItem; onReplace: (id: number, file: string) => void; onIgnore: () => void }) {
+  const comparar = it.match ? () => onReplace(it.match!.fileId, it.path) : undefined
   return (
-    <div className="bj-fila" role="row">
+    <div className="bj-fila" role="row" onDoubleClick={comparar} style={comparar ? { cursor: 'pointer' } : undefined}>
       <span className="bj-col" title={it.path}>
         <b className="ellipsis">{it.name}</b>
         <span className="ellipsis muted small">{fmt(it)} · {bytes(it.size)}{it.artist ? ` · ${it.artist}` : ''}{it.title ? ` — ${it.title}` : ''}</span>

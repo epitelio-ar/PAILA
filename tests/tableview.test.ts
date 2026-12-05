@@ -1,7 +1,7 @@
 // Filtrar y ordenar la tabla (shared/tableview.ts): el orden rápido tiene que dar lo mismo que el de antes (localeCompare).
 import { describe, expect, it } from 'vitest'
 import type { Track } from '@paila/shared/types'
-import { filterTracks, sortTracks } from '@paila/shared/tableview'
+import { filterTracks, queryTracks, sortTracks } from '@paila/shared/tableview'
 
 const t = (id: number, artist: string | null, title: string | null, extra: Partial<Track> = {}): Track => ({
   id, rootId: 1, rel: `Música/${artist ?? 'x'} - ${title ?? 'y'}.mp3`, kind: 'musica', ext: 'mp3', codec: 'mp3', sampleRate: 44100, bits: null, channels: 2,
@@ -24,6 +24,16 @@ describe('tabla', () => {
       }).map((x) => x.id)
       expect(sortTracks([...tracks], value, dir).map((x) => x.id)).toEqual(old)
     }
+  })
+
+  it('busca sin importar tildes ni diéresis, para los dos lados (el autor, 04/12)', () => {
+    const tracks = [t(1, 'Las Pelotas', 'Será'), t(2, 'Luis Miguel', 'Sera que no me amas'), t(3, 'Babasónicos', 'Irresponsables'), t(4, 'x', 'Pingüino')]
+    const ids = (query: string) => queryTracks(tracks, { query, kind: 'todo', problem: null, plIds: null, sort: { key: 'order', dir: 1 } }, false).map((x) => x.id)
+    expect(ids('sera')).toEqual([1, 2])
+    expect(ids('será')).toEqual([1, 2])
+    expect(ids('SERÁ pelotas')).toEqual([1])
+    expect(ids('babasonicos')).toEqual([3])
+    expect(ids('pinguino')).toEqual([4])
   })
 
   it('busca en artista, título, álbum, género y carpeta, y filtra por colección', () => {

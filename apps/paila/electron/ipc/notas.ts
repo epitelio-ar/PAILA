@@ -19,7 +19,8 @@ export function registerNotas(c: Ctx) {
   // abre el pedido ya escrito en el navegador: nada se manda solo, la persona lo revisa y aprieta enviar
   ipcMain.handle('notas:mandar', async (_e, hora: string, via: 'github' | 'mail') => {
     const nota = listarNotas(carpeta).find((x) => x.hora === hora)
-    if (nota) await shell.openExternal(armarPedido(nota, app.getVersion(), via).url)
+    if (!nota) throw new Error('nota no encontrada')
+    await shell.openExternal(armarPedido(nota, app.getVersion(), via).url)
   })
   ipcMain.handle('notas:carpeta', async () => { fs.mkdirSync(carpeta, { recursive: true }); await shell.openPath(carpeta) })
 }

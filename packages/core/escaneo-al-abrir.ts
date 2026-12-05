@@ -14,3 +14,10 @@ export interface AlAbrir {
 
 /** ¿Escanea al abrir? Si no, solo sigue con el análisis que haya quedado pendiente. */
 export const escanearAlAbrir = (o: AlAbrir) => o.carpetas > 0 && !o.ocupada && !o.snapshot && (o.env ?? process.env).PAILA_SIN_ESCANEO_AL_ABRIR !== '1'
+
+/**
+ * A batería no arranca nada pesado solo al abrir (el autor, 04/12: con la notebook desenchufada y poca batería PAILA se quedó
+ * en blanco porque empezó a trabajar antes de mostrarse). Espera al cargador, o a que toques Escanear o Seguir.
+ * `PAILA_ESCANEAR_A_BATERIA=1` lo desactiva.
+ */
+export const esperaCargador = (aBateria: boolean, env: Record<string, string | undefined> = process.env) => aBateria && env.PAILA_ESCANEAR_A_BATERIA !== '1'

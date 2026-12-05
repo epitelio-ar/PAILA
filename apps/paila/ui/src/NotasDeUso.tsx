@@ -1,4 +1,4 @@
-// Configuración → Notas de uso: la lista de lo que anotaste con el botón "Anotar" (hora, pantalla y texto) y un botón para abrir la carpeta.
+// Configuración → Notas de uso: la lista de lo que anotaste con el botón "Opinar" (hora, pantalla y texto) y un botón para abrir la carpeta.
 import { useEffect, useState } from 'react'
 import type { NotaDeUso } from '@paila/shared/types'
 import { Boton, Info } from '@paila/diseno'
@@ -6,7 +6,7 @@ import { cant, fechaHora, textos } from '@paila/shared/idioma'
 
 const T = textos({
   titulo: { es: 'Notas de uso', en: 'Usage notes' },
-  tip: { es: 'Lo que opinaste con el botón «Opinar» (Ctrl+Mayús+N) de la barra de arriba. Cada nota guarda la hora, la pantalla, por dónde venías y una captura de la ventana, en una carpeta de esta PC. No se manda a ningún lado: se la pasás vos a quien te ayuda.', en: 'What you wrote with the «Feedback» button (Ctrl+Shift+N) in the top bar. Each note keeps the time, the screen, where you came from and a screenshot of the window, in a folder on this PC. Nothing is sent anywhere: you hand it over to whoever helps you.' },
+  tip: { es: 'Lo que opinaste con el botón «Opinar» (Ctrl+Mayús+N) de la barra de arriba. Cada nota guarda la hora, la pantalla, por dónde venías y una captura de la ventana, en una carpeta de esta PC. Solo sale si la mandás vos, y la captura nunca.', en: 'What you wrote with the «Feedback» button (Ctrl+Shift+N) in the top bar. Each note keeps the time, the screen, where you came from and a screenshot of the window, in a folder on this PC. It only goes out if you send it, and the screenshot never does.' },
   intro: { es: 'Cuando algo te resulte raro, apretá Opinar y contalo. Acá queda la lista.', en: 'When something feels odd, press Feedback and say it. The list stays here.' },
   vacio: { es: 'Todavía no anotaste nada.', en: "You haven't noted anything yet." },
   abrir: { es: 'Abrir la carpeta', en: 'Open the folder' },
@@ -15,7 +15,7 @@ const T = textos({
   mandar: { es: 'Mandar a PAILA', en: 'Send to PAILA' },
   porGithub: { es: 'En GitHub', en: 'On GitHub' },
   porMail: { es: 'Por mail', en: 'By email' },
-  publico: { es: 'Lo que mandes va a ser público: no pongas datos privados.', en: "What you send will be public: don't include private details." },
+  publico: { es: 'Lo que mandes por GitHub va a ser público: no pongas datos privados.', en: "What you send via GitHub will be public: don't include private details." },
   mandarTip: { es: 'Abre un pedido ya escrito con tu nota, la pantalla y la versión (sin tus archivos ni la captura). Vos lo revisás y lo mandás: nada sale solo.', en: 'Opens a ready-written request with your note, the screen and the version (no files, no screenshot). You review it and send it: nothing goes out by itself.' },
   conCaptura: { es: 'con captura', en: 'with screenshot' },
 })

@@ -169,3 +169,46 @@ describe('estado de la colección: hacer, deshacer, rehacer', () => {
     expect(e.grupos.nombres.n).toBe(1)
   })
 })
+
+// Diagnóstico del autor (05/12): con el análisis corriendo, la ventana pedía el estado con cada tema y contarlo todo (el plan de
+// Organizar, las carpetas del disco) frenaba el proceso principal: con 5.000 temas PAILA quedaba clavada. Con respiro, lo que
+// PAILA hace sola se cuenta como mucho una vez por respiro; lo que hacés vos, siempre en el momento.
+describe('estado de la colección: respiro mientras PAILA analiza', () => {
+  it('lo que escucha PAILA espera el respiro (y avisa al terminarlo); lo que hacés vos se cuenta al toque', async () => {
+    let t = 1_000_000
+    let avisos = 0
+    const e = new Estado(lib.db, { pathOf: (i) => lib.trackPath(i), organizer: org, respiro: 30_000, ahora: () => t, onCambio: () => { avisos++ } })
+    await e.listo() // los repetidos de una ventana nueva se calculan aparte y avisan al terminar
+    avisos = 0
+    const f = idDe('dos.mp3')
+    lib.db.prepare("UPDATE analysis SET grade = 'A' WHERE file_id = ?").run(f)
+    e.dejar('sonido', [f], false)
+    const antes = e.leer().grupos.sonido.n!
+    // el análisis le pone una F: sin respiro, se contaría ya
+    lib.db.prepare("UPDATE analysis SET grade = 'F' WHERE file_id = ?").run(f)
+    lib.db.prepare("UPDATE files SET probed_at = 'z' WHERE id = ?").run(f) // cambia la firma, como cada tema analizado
+    t += 5_000
+    expect(e.leer().grupos.sonido.n).toBe(antes) // lo último, sin volver a contar
+    await new Promise((r) => setTimeout(r, 30))
+    expect(avisos).toBe(0) // el aviso va recién al terminar el respiro (falta ~25 s de verdad: no llega en el test)
+    t += 30_000
+    expect(e.leer().grupos.sonido.n).toBe(antes + 1) // pasado el respiro, cuenta
+    // "Dejar como está" (algo tuyo) cuenta en el momento, aunque no haya pasado el respiro
+    t += 1_000
+    expect(e.dejar('sonido', [f]).grupos.sonido.n).toBe(antes)
+    lib.db.prepare("UPDATE analysis SET grade = 'A' WHERE file_id = ?").run(f)
+    e.dejar('sonido', [f], false)
+  })
+
+  it('pasado el respiro avisa a la ventana para que pida de nuevo', async () => {
+    let avisos = 0
+    const e = new Estado(lib.db, { pathOf: (i) => lib.trackPath(i), organizer: org, respiro: 40, onCambio: () => { avisos++ } })
+    await e.listo()
+    avisos = 0
+    lib.db.prepare("UPDATE files SET probed_at = 'zz' WHERE id = ?").run(idDe('dos.mp3'))
+    e.leer() // dentro del respiro: queda programado el aviso
+    e.leer() // un solo aviso, aunque pida varias veces
+    await new Promise((r) => setTimeout(r, 150))
+    expect(avisos).toBe(1)
+  })
+})

@@ -2,6 +2,7 @@
 // (core/trim.ts), deja escuchar cada lado antes y después, y pasa lo elegido a Cambios pendientes. Se llega desde el Centro
 // de problemas. Aplicar y deshacer van por Cambios pendientes y el Historial.
 import { useEffect, useRef, useState } from 'react'
+import { pausarReproductor } from './pausarReproductor'
 import type { TrimPlan, TrimProposal } from '@paila/shared/types'
 import { Boton, Cabecera, Info, Rico } from '@paila/diseno'
 import { num, textos } from '@paila/shared/idioma'
@@ -73,7 +74,7 @@ function useSnippet() {
     if (playing === key) { a.pause(); setPlaying(null); return }
     a.ontimeupdate = () => { if (a.currentTime >= to) { a.pause(); setPlaying(null) } }
     a.onended = () => setPlaying(null)
-    const start = () => { a.currentTime = Math.max(0, from); a.play().then(() => setPlaying(key)).catch(() => setPlaying(null)) }
+    const start = () => { pausarReproductor(); a.currentTime = Math.max(0, from); a.play().then(() => setPlaying(key)).catch(() => setPlaying(null)) }
     if (a.src.endsWith(`/audio/${id}`)) start()
     else { a.src = `paila://audio/${id}`; a.onloadedmetadata = start }
   }

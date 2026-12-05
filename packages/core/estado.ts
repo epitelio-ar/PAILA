@@ -22,7 +22,19 @@ export interface EstadoDeps {
   organizer: Organizer
   /** Avisa que hay un estado nuevo que no se pidió (terminaron de calcularse los repetidos). */
   onCambio?: () => void
+  /**
+   * Respiro (ms) entre dos cuentas cuando lo único que cambió es lo que PAILA va escuchando o leyendo sola (análisis, escaneo,
+   * internet). Contar todo frena el proceso principal (arma el plan de Organizar, lee carpetas del disco) y, con el análisis
+   * corriendo, la ventana lo pedía con cada tema: con 5.000 temas PAILA quedaba clavada (diagnóstico del autor, 05/12).
+   * Lo que hacés vos (aplicar, deshacer, papelera, "Dejar como está", la regla) se cuenta siempre en el momento. 0: sin respiro.
+   */
+  respiro?: number
+  /** El reloj (para los tests). */
+  ahora?: () => number
 }
+
+/** Cuánto más que una cuenta dura el respiro: así contar nunca ocupa más de ~5 % del proceso principal, aunque la PC sea lenta. */
+const VECES_COSTO = 20
 
 const esperando = (espera: GrupoCuenta['espera']): GrupoCuenta => ({ n: null, filas: [], dejados: 0, espera })
 /** Una parte que no se pudo contar (una regla de carpetas rota, la base a medio migrar) no deja al Inicio sin las demás. */
@@ -33,6 +45,9 @@ export class Estado {
   private ultimo: { firma: string; estado: EstadoColeccion } | null = null
   private dups: { firma: string; grupos: DupGroup[] } | null = null
   private calculando: string | null = null
+  /** La última cuenta hecha (aunque los repetidos sigan calculándose), para el respiro: cuándo, cuánto tardó y lo que hiciste vos. */
+  private reciente: { tuyo: string; at: number; costo: number; estado: EstadoColeccion } | null = null
+  private despues: ReturnType<typeof setTimeout> | null = null
 
   constructor(private db: Db, private deps: EstadoDeps) {}
 
@@ -40,6 +55,27 @@ export class Estado {
   leer(): EstadoColeccion {
     const firma = this.firma()
     if (this.ultimo?.firma === firma) return this.ultimo.estado
+    const ahora = this.deps.ahora ?? Date.now
+    const tuyo = this.firmaTuya()
+    const r = this.reciente, respiro = this.deps.respiro ?? 0
+    if (r && respiro > 0 && r.tuyo === tuyo) {
+      const falta = r.at + Math.max(respiro, r.costo * VECES_COSTO) - ahora()
+      if (falta > 0) {
+        // cambió solo lo que PAILA hace sola: va lo último y, pasado el respiro, se avisa a la ventana para que pida de nuevo
+        if (!this.despues && this.deps.onCambio) {
+          this.despues = setTimeout(() => { this.despues = null; this.deps.onCambio?.() }, falta)
+          this.despues.unref?.()
+        }
+        return r.estado
+      }
+    }
+    const desde = ahora()
+    const estado = this.contar(firma)
+    this.reciente = { tuyo, at: ahora(), costo: ahora() - desde, estado }
+    return estado
+  }
+
+  private contar(firma: string): EstadoColeccion {
     const db = this.db
     const { total, escuchados } = db.prepare(
       `SELECT COUNT(*) AS total, COUNT(a.grade) AS escuchados FROM files f LEFT JOIN analysis a ON a.file_id = f.id
@@ -93,9 +129,18 @@ export class Estado {
         // si la base cambió mientras tanto, se vuelve a calcular en el próximo pedido
         this.dups = { firma, grupos }
         guardarRepetidos(this.db, grupos) // Duplicados los muestra sin buscar de nuevo (core/repetidos-guardados.ts)
-      }, () => { this.dups = { firma, grupos: [] } }).finally(() => { this.calculando = null; this.deps.onCambio?.() })
+      }, () => { this.dups = { firma, grupos: [] } }).finally(() => { this.calculando = null; this.reciente = null; this.deps.onCambio?.() }) // los repetidos se ven sin esperar el respiro
     }
     return esperando('calculando')
+  }
+
+  /** Lo que cambia por algo que hiciste vos: aplicar o deshacer cambios, mover, la papelera, "Dejar como está" y la regla. */
+  private firmaTuya(): string {
+    return JSON.stringify(this.db.prepare(
+      `SELECT (SELECT MAX(id) FROM journal) AS j, (SELECT COUNT(undone_at) FROM journal) AS ju, (SELECT MAX(id) FROM moves_log) AS mv,
+              (SELECT COUNT(undone_at) FROM moves_log) AS mu, (SELECT COUNT(*) FROM pending_changes) AS pc,
+              (SELECT COUNT(*) || '|' || MAX(at) FROM dejar_como_esta) AS d, (SELECT value FROM settings WHERE key = 'organizar.regla') AS r,
+              (SELECT COUNT(*) FROM trash_log WHERE restored_at IS NULL) AS t`).get())
   }
 
   /** Lo que cambia la cuenta de repetidos: qué temas hay a la vista y qué huellas tienen. */

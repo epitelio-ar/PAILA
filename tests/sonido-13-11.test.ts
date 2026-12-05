@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { NAV_GROUPS } from '../apps/paila/ui/src/nav'
 import { buscarEdiciones, claseEdicion, sugerida, type Pedir } from '@paila/core/sockseek/disco'
 import { peorPrimero } from '@paila/core/peor-primero'
-import { escanearAlAbrir } from '@paila/core/escaneo-al-abrir'
+import { escanearAlAbrir, esperaCargador } from '@paila/core/escaneo-al-abrir'
 import type { EdicionDisco } from '@paila/shared/napia'
 
 const ROOT = path.join(__dirname, '..')
@@ -116,6 +116,15 @@ describe('6. las carpetas se escanean solas al abrir', () => {
     expect(escanearAlAbrir({ ...base, ocupada: true })).toBe(false)
     expect(escanearAlAbrir({ ...base, snapshot: true })).toBe(false)
     expect(escanearAlAbrir({ ...base, env: { PAILA_SIN_ESCANEO_AL_ABRIR: '1' } })).toBe(false)
+  })
+  it('a batería no arranca solo: espera al cargador (04/12), salvo PAILA_ESCANEAR_A_BATERIA=1', () => {
+    expect(esperaCargador(true, {})).toBe(true)
+    expect(esperaCargador(false, {})).toBe(false)
+    expect(esperaCargador(true, { PAILA_ESCANEAR_A_BATERIA: '1' })).toBe(false)
+    const main = leer('apps/paila/electron/main.ts')
+    expect(main).toMatch(/if \(esperaCargador\(bat\)\) \{ powerMonitor\.once\('on-ac', arrancar\); return \}/)
+    // recién con la biblioteca a la vista (ui:lista), no a los 3 s de crear la ventana
+    expect(main).toMatch(/despuesDeAbrir\.push\(\(\) => setTimeout\(arrancar, 2000\)\)/)
   })
   it('PAILA lo hace al abrir, y arriba queda un botón chico con su ⓘ', () => {
     expect(leer('apps/paila/electron/main.ts')).toMatch(/if \(escanearAlAbrir\(\{ carpetas: lib\.roots\(\)\.length, ocupada: lib\.status\.running \|\| !!lib\.ops\.busy, snapshot: !!snapshot \}\)\) void scanThenAnalyze\(\)/)

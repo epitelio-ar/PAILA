@@ -5,6 +5,16 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
 <!-- Para sumar una versión: una sección "## X.Y.Z · día/mes/año: título corto" arriba de todo, con puntos simples
      (sin jerga; si hace falta una palabra técnica, explicarla). Después: npm run version:subir -- X.Y.Z -->
 
+## 1.0.3 · 05/12/2026: PAILA ya no se traba mientras analiza
+
+- **No se traba mientras analiza:** con colecciones grandes, PAILA volvía a contar todo el estado de tu música con cada tema analizado y la ventana se trababa a cada rato. Ahora lo cuenta cada medio minuto mientras trabaja sola, y al toque cuando vos hacés algo.
+- **La Bandeja no revisa toda tu música:** si la carpeta vigilada era la de tu música (o la contenía), PAILA revisaba todos tus temas como si fueran nuevos, una y otra vez. Ahora no la vigila y te avisa que elijas la carpeta donde bajás los temas nuevos.
+- **Abre más liviana:** PAILA empieza a escanear y analizar recién cuando ya ves tu música, y si la compu está a batería espera a que la enchufes (o a que toques Escanear).
+- **El buscador no pide tildes:** "sera" encuentra "Será", y "babasonicos" encuentra "Babasónicos".
+- **Comparar pausa lo que suena:** al escuchar una comparación (en la Bandeja, Reemplazar, Duplicados y otras pantallas) se pausa el tema que estaba sonando. Y en la Bandeja, doble clic en una fila abre la comparación.
+- **Opinar, siempre a mano:** el botón está siempre arriba y mandás tu opinión en un clic, por mail o por GitHub, sin perder el texto.
+- **NAPIA:** al terminar una lista, el botón resaltado es "Ver en PAILA".
+
 ## 1.0.2 · 20/11/2026: deshacer Ordenar sin sorpresas, y la Mac
 
 - **Deshacer Ordenar anda aunque hayas cerrado PAILA:** si una carpeta ya existía con otras mayúsculas ("La Esquina del Infinito" y "La esquina del infinito"), al volver a abrir PAILA algunos temas no volvían a su lugar. Ahora vuelven todos.

@@ -4,6 +4,7 @@ import { Icon } from './icons'
 import { useEffect, useRef, useState } from 'react'
 import { Boton } from '@paila/diseno'
 import { textos } from '@paila/shared/idioma'
+import { pausarReproductor } from './pausarReproductor'
 
 const T = textos({
   pausa: { es: 'Pausa', en: 'Pause' },
@@ -27,6 +28,7 @@ export function ABPlayer({ sources, hint, elegido }: { sources: ABSource[]; hint
     const xs = all(), lead = refs.current[0]
     if (!lead || !xs.length) return
     if (playing) { xs.forEach((x) => x.pause()); setPlaying(false); return }
+    pausarReproductor()
     xs.forEach((x) => { if (x !== lead) x.currentTime = lead.currentTime })
     Promise.all(xs.map((x) => x.play())).then(() => setPlaying(true)).catch(() => setPlaying(false))
   }

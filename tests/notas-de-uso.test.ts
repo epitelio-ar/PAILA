@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { armarPedido, guardarNota, listarNotas } from '@paila/core/notasdeuso'
+import { CAMPO_OPINION, PLANTILLA_OPINION, armarPedido, guardarNota, listarNotas } from '@paila/core/notasdeuso'
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'notas-'))
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
@@ -57,8 +57,24 @@ describe('mandar una nota a PAILA', () => {
     expect(p.cuerpo).toContain('segunda línea')
     expect(p.cuerpo).toContain('Versión de PAILA: 0.5.15')
     expect(p.cuerpo).not.toContain('secreto')
-    expect(p.url.startsWith('https://github.com/epitelio-ar/PAILA/issues/new?title=')).toBe(true)
-    expect(decodeURIComponent(p.url)).toContain('Pantalla: Configuración')
+    const u = new URL(p.url)
+    expect(u.origin + u.pathname).toBe('https://github.com/epitelio-ar/PAILA/issues/new')
+    expect(u.searchParams.get('template')).toBe(PLANTILLA_OPINION)
+    expect(u.searchParams.get('title')).toBe(p.titulo)
+    expect(u.searchParams.get(CAMPO_OPINION)).toBe(p.cuerpo)
+    expect(u.searchParams.has('body')).toBe(false) // con plantilla, GitHub llena el campo por su id
+  })
+  it('la plantilla de GitHub existe y tiene el campo que llena el enlace', () => {
+    const yml = fs.readFileSync(path.join('.github/ISSUE_TEMPLATE', PLANTILLA_OPINION), 'utf8')
+    expect(yml).toContain(`id: ${CAMPO_OPINION}`)
+  })
+  it('una nota larguísima entra en el enlace, avisa el recorte y no rompe los emojis', () => {
+    for (const via of ['github', 'mail'] as const) {
+      const p = armarPedido({ ...nota, texto: 'ñ😀'.repeat(5000) }, '1', via)
+      expect(p.url.length).toBeLessThanOrEqual(via === 'github' ? 6000 : 1800)
+      expect(p.cuerpo).toContain('nota recortada')
+      expect(p.cuerpo).toContain('Versión de PAILA: 1')
+    }
   })
   it('por mail usa mailto y va codificado', () => {
     const p = armarPedido(nota, '0.5.15', 'mail')

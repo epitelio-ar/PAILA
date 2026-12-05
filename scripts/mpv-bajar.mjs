@@ -1,7 +1,10 @@
 // Baja mpv para la salida "bit perfect" (MASTERPLAN-3, punto 4) y lo deja en apps/paila/recursos/mpv/mpv.exe (no va a git,
 // ~120 MB; en el instalador viaja comprimido, ~34 MB). Es el armado para Windows de shinchiro, el que recomienda mpv.io
-// (https://github.com/shinchiro/mpv-winbuild-cmake): versión fija y revisada con su huella. shinchiro guarda unos 30 días
-// de versiones; si esta ya no está, `npm run mpv:bajar -- --ultima` baja la última y muestra la huella para fijarla acá.
+// (https://github.com/shinchiro/mpv-winbuild-cmake): versión fija y revisada con su huella. shinchiro borra las versiones
+// viejas, así que hay una copia propia en las Releases del repo público (etiqueta `mpv-<tag>`, con el código fuente al lado,
+// por la GPL): se baja primero de ahí y, si falla, de shinchiro. Para pasar a otra versión: `npm run mpv:bajar -- --ultima`
+// baja la última de shinchiro y muestra la huella para fijarla acá; después, subir su copia a una Release `mpv-<tag>`
+// (pre-release, nunca "Latest": las actualizaciones de PAILA leen la última versión).
 // Licencia: GPL (mpv GPL-2.0 o posterior, con ffmpeg armado --enable-gpl --enable-version3, sin partes no libres): se puede
 // repartir con PAILA (AGPL-3.0) diciendo dónde está el código fuente (apps/paila/recursos/mpv/AVISO.txt).
 import { createHash } from 'node:crypto'
@@ -19,6 +22,10 @@ export const MPV = {
   commit: 'bcde6b93c',
 }
 const REPO = 'shinchiro/mpv-winbuild-cmake'
+/** Dónde está nuestra copia de una versión fija (Release pre-release del repo público). */
+export const copiaPropia = (m) => `https://github.com/epitelio-ar/PAILA/releases/download/mpv-${m.tag}/${m.archivo}`
+/** De dónde se intenta bajar, en orden: la copia propia (solo si la versión está fija) y la de shinchiro. */
+export const lugares = (m) => [...(m.sha256 ? [copiaPropia(m)] : []), `https://github.com/${REPO}/releases/download/${m.tag}/${m.archivo}`]
 
 /** ¿Es un mpv que anda? (contesta su versión) */
 export function esMpv(exe, run = (e) => spawnSync(e, ['--no-config', '--version'], { encoding: 'utf8', timeout: 30_000, windowsHide: true }).stdout ?? '') {
@@ -57,7 +64,11 @@ async function main() {
   try {
     const arch = path.join(tmp, quiere.archivo)
     console.log(`Bajando ${quiere.archivo} (~34 MB)…`)
-    await bajar(`https://github.com/${REPO}/releases/download/${quiere.tag}/${quiere.archivo}`, arch)
+    let error
+    for (const url of lugares(quiere)) {
+      try { await bajar(url, arch); error = undefined; break } catch (e) { error = e; console.log(`No se pudo de ${url}; pruebo el siguiente.`) }
+    }
+    if (error) throw error
     const h = sha(arch)
     if (quiere.sha256 && h !== quiere.sha256) throw new Error(`La huella no coincide (${h}): no se usa.`)
     const r = spawnSync(await sieteZip(), ['x', '-y', `-o${tmp}`, arch, 'mpv.exe'], { encoding: 'utf8', timeout: 300_000, windowsHide: true })

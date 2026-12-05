@@ -5,6 +5,16 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
 <!-- The English version of docs/NOVEDADES.md: every version needs its entry in both files, with the same "## X.Y.Z · day/month/year: title"
      header (the date stays day/month/year). Simple points, no jargon. npm run version:subir checks both. -->
 
+## 1.0.3 · 05/12/2026: PAILA no longer freezes while it analyzes
+
+- **No freezing while it analyzes:** with big collections, PAILA recounted the whole state of your music with every analyzed track and the window kept freezing. Now it counts every half minute while it works on its own, and right away when you do something.
+- **The Inbox doesn't check all your music:** if the watched folder was your music folder (or contained it), PAILA checked all your tracks as if they were new, over and over. Now it doesn't watch it and asks you to pick the folder where new tracks get downloaded.
+- **Lighter start:** PAILA starts scanning and analyzing only once you can see your music, and if the computer is on battery it waits until you plug it in (or tap Scan).
+- **Search doesn't need accents:** "sera" finds "Será", and "babasonicos" finds "Babasónicos".
+- **Comparing pauses what's playing:** when you listen to a comparison (in the Inbox, Replace, Duplicates and other screens), the track that was playing pauses. And in the Inbox, double-clicking a row opens the comparison.
+- **Give your opinion, always at hand:** the button is always at the top and you send your opinion in one click, by email or GitHub, without losing the text.
+- **NAPIA:** when a list finishes, the highlighted button is "See in PAILA".
+
 ## 1.0.2 · 20/11/2026: undoing Organize without surprises, and the Mac
 
 - **Undoing Organize works even if you closed PAILA:** if a folder already existed with different capital letters ("La Esquina del Infinito" and "La esquina del infinito"), some tracks didn't go back to their place after reopening PAILA. Now they all do.

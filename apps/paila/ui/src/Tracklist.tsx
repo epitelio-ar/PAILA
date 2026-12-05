@@ -2,6 +2,7 @@
 // temas suenan y desde qué minuto; corregir a mano (quitar, confirmar, escribir), escuchar cada entrada y sacarlo como
 // texto, .cue o CSV, al comentario del tag (por Cambios pendientes) o como cue points para Rekordbox.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { pausarReproductor } from './pausarReproductor'
 import type { SetCandidate, SetTracklist, TrackInSet, TracklistFormat } from '@paila/shared/types'
 import { Aviso, Boton, Cabecera, Casilla, Icon, Info, PantallaVacia, Pildora, Rico, type TonoPildora } from '@paila/diseno'
 import { textos, num, plural, fechaHora } from '@paila/shared/idioma'
@@ -195,7 +196,7 @@ export default function Tracklist({ onStaged }: { onStaged: () => void }) {
         <span className="muted small">{T.unaHora} <Info tip={T.carpeta} /></span>
       </div>
       {job && (job.running || !t) && <JobPanel job={job} unit="%" />}
-      <audio ref={audio} onEnded={() => setPlaying(null)} />
+      <audio ref={audio} onPlay={pausarReproductor} onEnded={() => setPlaying(null)} />
       {t && (
         <>
           <p className="small">
