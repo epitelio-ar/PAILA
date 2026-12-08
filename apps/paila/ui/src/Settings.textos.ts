@@ -102,8 +102,8 @@ export const T = textos({
   },
   avanzado: { es: 'Modo avanzado', en: 'Advanced mode' },
   avanzadoDetalle: {
-    es: 'Suma a la barra lateral el inspector de un tema (los datos crudos), la cola del análisis, el registro de operaciones y el muestrario de diseño. Para quien programa o usa agentes de código.',
-    en: 'Adds to the sidebar the track inspector (the raw data), the analysis queue, the operations log and the design showcase. For people who code or use coding agents.',
+    es: 'Suma a la barra lateral el inspector de un tema (los datos crudos), la cola del análisis y el registro de operaciones. Para quien programa o usa agentes de código.',
+    en: 'Adds to the sidebar the track inspector (the raw data), the analysis queue and the operations log. For people who code or use coding agents.',
   },
   avanzadoTip: {
     es: 'Solo muestra más cosas: no cambia cómo trabaja PAILA ni toca tus archivos. Viene apagado. También se prende y apaga con Ctrl+K.',
@@ -149,12 +149,12 @@ export const T = textos({
     en: 'Recognizes a track by its sound (its acoustic fingerprint), even if it has no name or tags. The application key is free at acoustid.org → Applications → Register.',
   },
   lastfmTip: {
-    es: "Las etiquetas que la gente le pone a cada tema y a cada artista en Last.fm. PAILA las usa para proponer el género, junto con los estilos de Discogs, y solo toma las que son géneros (nada de 'seen live' o 'favorites'). Sin esta clave, los géneros salen solo de Discogs. La clave (API key) se pide gratis en last.fm/api/account/create: con nombre y descripción alcanza; la 'Shared secret' no hace falta.",
-    en: "The tags people put on each track and each artist on Last.fm. PAILA uses them to suggest the genre, together with Discogs styles, and only takes the ones that are genres (no 'seen live' or 'favorites'). Without this key, genres come only from Discogs. The key (API key) is free at last.fm/api/account/create: a name and a description are enough; the 'Shared secret' isn't needed.",
+    es: "Las etiquetas que la gente le pone a cada tema y a cada artista en Last.fm. PAILA las usa para proponer el género, junto con los estilos de Discogs, y solo toma las que son géneros (nada de 'seen live' o 'favorites'). Desde diciembre de 2026 Last.fm solo atiende a cuentas Pro (pagas): si tenés Pro, pedí la clave (API key) en last.fm/api/account/create y pegala acá; la 'Shared secret' no hace falta. Sin esta clave, los géneros salen solo de Discogs.",
+    en: "The tags people put on each track and each artist on Last.fm. PAILA uses them to suggest the genre, together with Discogs styles, and only takes the ones that are genres (no 'seen live' or 'favorites'). Since December 2026 Last.fm only serves Pro (paid) accounts: if you have Pro, get the key (API key) at last.fm/api/account/create and paste it here; the 'Shared secret' isn't needed. Without this key, genres come only from Discogs.",
   },
   lastfmDetalle: {
-    es: 'Para proponer el género de los temas que no lo tienen (Completar desde internet → Género). Se manda solo el artista y el título.',
-    en: 'To suggest the genre of tracks that have none (Fill in from the internet → Genre). Only the artist and the title are sent.',
+    es: 'Para proponer el género de los temas que no lo tienen (Completar desde internet → Género). Se manda solo el artista y el título. Hace falta una cuenta Pro de Last.fm.',
+    en: 'To suggest the genre of tracks that have none (Fill in from the internet → Genre). Only the artist and the title are sent. It needs a Last.fm Pro account.',
   },
   dicTitulo: { es: 'Diccionario de artistas', en: 'Artist dictionary' },
   dicTip: { es: 'Tus correcciones de nombres de artistas, para que PAILA las aplique sola en los demás temas.', en: "Your corrections to artist names, so PAILA applies them by itself on your other tracks." },

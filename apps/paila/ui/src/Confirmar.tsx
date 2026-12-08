@@ -15,6 +15,7 @@ const T = textos({
   papelera: { es: 'Van a la papelera de PAILA: se pueden restaurar desde Papelera o el Historial.', en: "They go to PAILA's trash: they can be restored from Trash or the History." },
   copias: { es: 'Son copias: tu Música no se toca.', en: "They're copies: your Music isn't touched." },
   nunca: { es: 'Esto no se puede deshacer.', en: 'This cannot be undone.' },
+  borrado: { es: 'Lo borrado definitivo no vuelve. Lo demás se puede deshacer desde el Historial.', en: 'What is deleted for good does not come back. The rest can be undone from the History.' },
   respaldos: { es: 'Van a la papelera de PAILA: se recuperan desde Configuración → Respaldos hasta que la vacíes. El lugar se libera al vaciarla.', en: "They go to PAILA's trash: they can be recovered from Settings → Backups until you empty it. The space is freed when you empty it." },
   atras: { es: 'Cada archivo vuelve a como estaba antes de esa tanda.', en: 'Each file goes back to how it was before that batch.' },
   escribi: { es: (w: string) => `Para seguir, escribí ${w}`, en: (w: string) => `To go on, type ${w}` },
@@ -31,7 +32,7 @@ const T = textos({
  * Cómo se vuelve atrás lo que se va a hacer (lo dice la pregunta y el resultado). 'atras': es deshacer o restaurar (desde el
  * Historial mismo no tiene sentido decir «se deshace desde el Historial»).
  */
-export type ComoDeshacer = 'historial' | 'papelera' | 'copias' | 'nunca' | 'atras' | 'respaldos'
+export type ComoDeshacer = 'historial' | 'papelera' | 'copias' | 'nunca' | 'atras' | 'respaldos' | 'borrado'
 
 /** Lo que no se pudo, venga de donde venga (cada pantalla trae su forma: rel, name o nombre). */
 export interface Falla { rel?: string; name?: string; error: string }
@@ -58,7 +59,7 @@ export function ConfirmarBoton({ children, pregunta, deshacer, onSi, disabled, a
 }) {
   const [abierto, setAbierto] = useState(false)
   const [texto, setTexto] = useState('')
-  const peligro = deshacer === 'nunca'
+  const peligro = deshacer === 'nunca' || deshacer === 'borrado'
   if (!abierto) {
     return <Boton variant={peligro ? 'danger' : variant ?? 'primary'} size={size} disabled={disabled} onClick={() => { setTexto(''); setAbierto(true) }}>{children}</Boton>
   }

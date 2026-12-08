@@ -25,6 +25,10 @@ export interface NotasApi {
   /** Las notas guardadas, la más nueva primero. */
   notasLista(): Promise<NotaDeUso[]>
   notasAbrirCarpeta(): Promise<void>
-  /** Si Opinar está prendido en esta PC: solo si ya existe la carpeta de notas (PAILA no la crea sola). */
+  /** Si Opinar está prendido en esta PC: solo con el modo creador (core/creador.ts). */
   notasHabilitado(): Promise<boolean>
+  /** El modo creador (core/creador.ts): ¿está prendido?, prenderlo con la clave (false si no es) y apagarlo. */
+  creadorActivo(): Promise<boolean>
+  creadorPrender(clave: string): Promise<boolean>
+  creadorApagar(): Promise<boolean>
 }

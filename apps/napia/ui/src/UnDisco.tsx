@@ -32,6 +32,11 @@ const T = textos({
   yMas: { es: (k: string) => `y ${k} más`, en: (k: string) => `and ${k} more` },
   sumar: { es: 'Sumar el disco a la tanda', en: 'Add the album to the batch' },
   cargando: { es: 'Trayendo la lista de temas…', en: 'Fetching the track list…' },
+  aNombre: { es: (a: string) => `A nombre de ${a}`, en: (a: string) => `Credited to ${a}` },
+  aNombreTip: {
+    es: (escrito: string) => `Con "${escrito}" no apareció, pero sí un disco con este nombre a nombre de otro (puede ser un seudónimo o el nombre escrito de otra forma). NAPIA busca la carpeta con los dos nombres.`,
+    en: (escrito: string) => `Nothing showed up for "${escrito}", but there is an album with this name credited to someone else (it may be a pseudonym or another spelling). NAPIA looks for the folder under both names.`,
+  },
 })
 
 const VISTA = 8
@@ -55,7 +60,7 @@ export default function UnDisco({ onList }: { onList: (l: NapiaList) => void }) 
     setOcupado('buscando'); setError(null); setEds(null); setElegida(null); setTemas(null)
     // con una sola edición, como antes; pero si MusicBrainz no contestó puede haber más (Soda Stereo, Canción animal: quedaba solo la
     // remasterizada de Deezer, 13/11), así que no se elige sola
-    try { const r = await window.napia.buscarDisco(artista, titulo); setEds(r.ediciones); setIncompleta(r.sinMusicbrainz); if (r.ediciones.length === 1 && !r.sinMusicbrainz) void elegir(r.ediciones[0]) } catch (e) { setError(T.sinRed((e as Error).message)) } finally { setOcupado(null) }
+    try { const r = await window.napia.buscarDisco(artista, titulo); setEds(r.ediciones); setIncompleta(r.sinMusicbrainz); if (r.ediciones.length === 1 && !r.sinMusicbrainz && !r.ediciones[0].otroArtista) void elegir(r.ediciones[0]) } catch (e) { setError(T.sinRed((e as Error).message)) } finally { setOcupado(null) }
   }
   const elegir = async (e: EdicionDisco) => {
     setElegida(e); setTemas(null); setOcupado('cargando')
@@ -63,7 +68,7 @@ export default function UnDisco({ onList }: { onList: (l: NapiaList) => void }) 
   }
   const sumar = () => {
     if (!elegida || !temas?.length) return
-    onList({ name: `${elegida.artista} - ${elegida.titulo}`, source: elegida.fuente === 'musicbrainz' ? 'MusicBrainz' : 'Deezer', skipped: [], disco: { artista: elegida.artista, titulo: elegida.titulo, edicion: elegida },
+    onList({ name: `${elegida.artista} - ${elegida.titulo}`, source: elegida.fuente === 'musicbrainz' ? 'MusicBrainz' : 'Deezer', skipped: [], disco: { artista: elegida.artista, titulo: elegida.titulo, edicion: elegida, ...(elegida.artista.trim().toLowerCase() !== artista.trim().toLowerCase() ? { escrito: artista.trim() } : {}) },
       tracks: temas.map((t) => ({ artist: t.artist, title: t.title, album: elegida.titulo, duration: t.duration })) })
   }
 
@@ -77,7 +82,7 @@ export default function UnDisco({ onList }: { onList: (l: NapiaList) => void }) 
       {ocupado === 'buscando' && <p className="muted small">{T.buscando}</p>}
       {eds && !eds.length && <Aviso tone="atencion">{T.nada}</Aviso>}
       {eds && incompleta && <Aviso tone="atencion">{T.sinMb}<div className="row" style={{ marginTop: 'var(--sp-2)' }}><Boton size="sm" variant="ghost" disabled={!!ocupado} onClick={buscar}>{T.otraVez}</Boton></div></Aviso>}
-      {eds && (eds.length > 1 || (incompleta && eds.length === 1)) && (
+      {eds && (eds.length > 1 || (eds.length === 1 && (incompleta || !!eds[0].otroArtista))) && (
         <fieldset className="ediciones">
           <legend>{T.cual}<Info tip={T.cualTip} /></legend>
           {eds.map((e) => (
@@ -85,6 +90,7 @@ export default function UnDisco({ onList }: { onList: (l: NapiaList) => void }) 
               <input type="radio" name="edicion" checked={elegida?.id === e.id && elegida.fuente === e.fuente} onChange={() => void elegir(e)} />
               <b>{e.artista} — {e.titulo}</b> {e.clase && <Pildora>{CLASE[e.clase]}</Pildora>} <span className="muted small">{detalle(e)}</span> <Pildora>{e.fuente === 'musicbrainz' ? 'MusicBrainz' : 'Deezer'}</Pildora>
               {e.sugerida && <><Pildora tone="ok">{T.sugerida}</Pildora><Info tip={T.sugeridaTip} /></>}
+              {e.otroArtista && <><Pildora tone="atencion">{T.aNombre(e.artista)}</Pildora><Info tip={T.aNombreTip(artista.trim())} /></>}
             </label>
           ))}
         </fieldset>

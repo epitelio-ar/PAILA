@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react'
 import type { OrganizeOptions } from '@paila/shared/types'
 import { Boton, Casilla, Icon, Info } from '@paila/diseno'
 import { T } from './Ordenar.textos'
-import { aRegla, deRegla, DEST_DE_FABRICA, elegirEjemplos, esForma, FORMA_DE_FABRICA, FORMAS, NIVELES, type Forma, type FormaArmada, type Nivel } from './ordenarRegla'
+import { aRegla, conNumero, deRegla, DEST_DE_FABRICA, elegirEjemplos, esForma, FORMA_DE_FABRICA, FORMAS, NIVELES, ponerNumero, type Forma, type FormaArmada, type Nivel } from './ordenarRegla'
+import { PiezasNombre } from './PiezasNombre'
+import { useAvanzado } from './avanzado'
 
 const NOMBRE: Record<Nivel, () => string> = { artista: () => T.nArtista, disco: () => T.nDisco, anio: () => T.nAnio, genero: () => T.nGenero }
 const ARMADAS: { k: FormaArmada; nombre: () => string; dice: () => string }[] = [
@@ -33,8 +35,8 @@ function useEjemplos(o: OrganizeOptions, cuantos: number) {
   return rutas
 }
 
-function Opcion({ k, nombre, dice, tildes, hoy, onElegir }: { k: FormaArmada; nombre: string; dice: string; tildes: Pick<Forma, 'numero' | 'anio'>; hoy: boolean; onElegir: (o: OrganizeOptions) => void }) {
-  const o = aRegla({ ...FORMA_DE_FABRICA, ...FORMAS[k], ...tildes })
+function Opcion({ k, nombre, dice, tildes, hoy, onElegir }: { k: FormaArmada; nombre: string; dice: string; tildes: { numero: boolean; anio: boolean }; hoy: boolean; onElegir: (o: OrganizeOptions) => void }) {
+  const o = aRegla({ ...FORMA_DE_FABRICA, ...FORMAS[k], archivo: ponerNumero(FORMAS[k].archivo, tildes.numero), anio: tildes.anio })
   const rutas = useEjemplos(o, 2)
   return (
     <button className={`ord-opcion${hoy ? ' ord-hoy' : ''}`} onClick={() => onElegir(o)}>
@@ -47,7 +49,7 @@ function Opcion({ k, nombre, dice, tildes, hoy, onElegir }: { k: FormaArmada; no
 /** `hoy`: la forma que ya tienen tus carpetas (se propone como elegida, con sus tildes; corrida supervisada, 13/11). */
 export function PreguntaCarpetas({ regla, hoy, onElegir, onEditor }: { regla: OrganizeOptions; hoy: OrganizeOptions | null; onElegir: (o: OrganizeOptions | null) => void; onEditor: () => void }) {
   const actual = deRegla(regla)
-  const [tildes, setTildes] = useState({ numero: actual?.numero ?? true, anio: actual?.anio ?? true })
+  const [tildes, setTildes] = useState({ numero: actual ? conNumero(actual) : true, anio: actual?.anio ?? true })
   return (
     <div className="ord-ancho">
       <h2 className="ord-titulo">{T.comoCarpetas}</h2>
@@ -66,12 +68,33 @@ export function PreguntaCarpetas({ regla, hoy, onElegir, onEditor }: { regla: Or
   )
 }
 
+/** Los niveles de carpeta y las piezas del nombre del archivo (lo usan el editor de Ordenar y Organizar carpetas). */
+export function BloquesForma({ f, setF }: { f: Forma; setF: (f: Forma) => void }) {
+  const libres = NIVELES.filter((n) => !f.niveles.includes(n))
+  const mover = (i: number, d: -1 | 1) => { const n = [...f.niveles]; [n[i], n[i + d]] = [n[i + d], n[i]]; setF({ ...f, niveles: n }) }
+  return (<>
+    <h4>{T.niveles}</h4>
+    {f.niveles.length ? f.niveles.map((n, i) => (
+      <div key={n}>
+        <div className="ord-nivel"><b>{NOMBRE[n]()}</b>
+          <button className="link" disabled={i === 0} onClick={() => mover(i, -1)} aria-label={T.subir}><Icon name="up" size={14} /></button>
+          <button className="link" disabled={i === f.niveles.length - 1} onClick={() => mover(i, 1)} aria-label={T.bajar}><Icon name="down" size={14} /></button>
+          <button className="link" onClick={() => setF({ ...f, niveles: f.niveles.filter((x) => x !== n) })} aria-label={T.sacar}><Icon name="close" size={14} /></button>
+        </div>
+        {n === 'disco' && <Casilla checked={f.anio} onChange={(v) => setF({ ...f, anio: v })} label={T.conAnio} />}
+      </div>
+    )) : <p className="muted small">{T.sinNiveles}</p>}
+    {libres.length > 0 && <div className="row">{libres.map((n) => <Boton key={n} size="sm" variant="ghost" onClick={() => setF({ ...f, niveles: [...f.niveles, n] })}>+ {NOMBRE[n]()}</Boton>)}</div>}
+    <h4>{T.nombreArchivo}</h4>
+    {!f.soloCarpetas && <PiezasNombre valor={{ piezas: f.archivo, sep: f.sep }} onChange={(x) => setF({ ...f, archivo: x.piezas, sep: x.sep })} />}
+  </>)
+}
+
 export function EditorCarpetas({ regla, onUsar, onVolver }: { regla: OrganizeOptions; onUsar: (o: OrganizeOptions) => void; onVolver: () => void }) {
   const [f, setF] = useState<Forma>(() => deRegla(regla) ?? FORMA_DE_FABRICA)
   const o = aRegla(f)
   const rutas = useEjemplos(o, 3)
-  const libres = NIVELES.filter((n) => !f.niveles.includes(n))
-  const mover = (i: number, d: -1 | 1) => { const n = [...f.niveles]; [n[i], n[i + d]] = [n[i + d], n[i]]; setF({ ...f, niveles: n }) }
+  const [avanzado] = useAvanzado()
   return (
     <div className="ord-ancho">
       <h2 className="ord-titulo">{T.armaTitulo}</h2>
@@ -80,29 +103,14 @@ export function EditorCarpetas({ regla, onUsar, onVolver }: { regla: OrganizeOpt
         <div className="ord-panel">
           <h4>{T.carpetaPrincipal} <Info tip={T.carpetaPrincipalTip} /></h4>
           <input value={f.dest} onChange={(e) => setF({ ...f, dest: e.target.value })} placeholder={DEST_DE_FABRICA} />
-          <h4>{T.niveles}</h4>
-          {f.niveles.length ? f.niveles.map((n, i) => (
-            <div key={n}>
-              <div className="ord-nivel"><b>{NOMBRE[n]()}</b>
-                <button className="link" disabled={i === 0} onClick={() => mover(i, -1)} aria-label={T.subir}><Icon name="up" size={14} /></button>
-                <button className="link" disabled={i === f.niveles.length - 1} onClick={() => mover(i, 1)} aria-label={T.bajar}><Icon name="down" size={14} /></button>
-                <button className="link" onClick={() => setF({ ...f, niveles: f.niveles.filter((x) => x !== n) })} aria-label={T.sacar}><Icon name="close" size={14} /></button>
-              </div>
-              {n === 'disco' && <Casilla checked={f.anio} onChange={(v) => setF({ ...f, anio: v })} label={T.conAnio} />}
-            </div>
-          )) : <p className="muted small">{T.sinNiveles}</p>}
-          {libres.length > 0 && <div className="row">{libres.map((n) => <Boton key={n} size="sm" variant="ghost" onClick={() => setF({ ...f, niveles: [...f.niveles, n] })}>+ {NOMBRE[n]()}</Boton>)}</div>}
-          <h4>{T.nombreArchivo}</h4>
-          <Casilla tipo="radio" checked={f.archivo === 'titulo'} onChange={() => setF({ ...f, archivo: 'titulo' })} label={T.soloTitulo} />
-          <Casilla tipo="radio" checked={f.archivo === 'artistaTitulo'} onChange={() => setF({ ...f, archivo: 'artistaTitulo' })} label={T.artistaTitulo} />
-          <Casilla checked={f.numero} onChange={(v) => setF({ ...f, numero: v })} label={T.conNumero} />
+          <BloquesForma f={f} setF={setF} />
           <Casilla checked={f.soloCarpetas} onChange={(v) => setF({ ...f, soloCarpetas: v })} label={T.nombresComoEstan} />
         </div>
         <div className="ord-panel">
           <h4>{T.asiQuedan}</h4>
           {rutas?.length ? rutas.map((r) => <div key={r.de} className="ord-ejemplo"><span className="muted small">{r.de}</span><Escalera ruta={r.a} /></div>) : rutas && <p className="muted small">{T.sinEjemplos}</p>}
           <p className="muted small">{T.faltaDato}</p>
-          <details className="small"><summary>{T.avanzado}</summary><code>{o.rule}</code></details>
+          {avanzado && <details className="small"><summary>{T.avanzado}</summary><code>{o.rule}</code></details>}
         </div>
       </div>
       <div className="actionrow"><Boton size="lg" onClick={() => onUsar(o)}>{T.usarForma}</Boton><Boton variant="ghost" onClick={onVolver}>{T.volver}</Boton></div>

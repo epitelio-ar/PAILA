@@ -241,6 +241,27 @@ describe('reglas nuevas de los perfiles (decididas el 20/10/2026)', () => {
     expect(s.fix('DUKI')).toBe('Duki') // en Rajatabla sí
     expect(s.fix('Ysy A')).toBe('YSY A')
   })
+  it('el mismo artista con espacios o signos distintos se junta (biblioteca del autor, 08/12: "Alma Fuerte", "A. Paul")', () => {
+    const s = new ArtistSpelling()
+    for (const a of ['Almafuerte', 'Almafuerte', 'Almafuerte', 'Alma Fuerte', 'A.Paul, Temudo', 'A. Paul', 'A. Paul', 'Los Abuelos de la Nada', 'Los Abuelos de la Nada']) s.addTag(a)
+    expect(s.fix('Alma Fuerte')).toBe('Almafuerte')
+    expect(s.fix('A.Paul, Temudo')).toBe('A. Paul, Temudo')
+    expect(s.fix('Los Abuelos De La Nada')).toBe('Los Abuelos de la Nada')
+    // sin una forma que gane clara (el doble), no se cambia nada
+    const t = new ArtistSpelling()
+    for (const a of ['Alma Fuerte', 'Almafuerte']) t.addTag(a)
+    expect(t.fix('Alma Fuerte')).toBe('Alma Fuerte')
+    // el artículo del principio tampoco separa: "Pibes Chorros" y "Police" son los mismos (37 casos en su biblioteca)
+    const a = new ArtistSpelling()
+    for (const x of ['Los Pibes Chorros', 'Los Pibes Chorros', 'Pibes Chorros', 'The Police', 'The Police', 'Police', 'La Renga', 'La Renga']) a.addTag(x)
+    expect(a.fix('Pibes Chorros')).toBe('Los Pibes Chorros')
+    expect(a.fix('Police')).toBe('The Police')
+    expect(a.fix('La Renga')).toBe('La Renga')
+    // pero el artículo nunca se saca: la carpeta "Gardelitos" no le quita el "Los"
+    const g = new ArtistSpelling()
+    g.addFolder('Gardelitos'); g.addTag('Los Gardelitos')
+    expect(g.fix('Los Gardelitos')).toBe('Los Gardelitos')
+  })
   it('los acentos se agregan pero no se sacan, aunque la carpeta no los tenga (repaso de criterios del 24/10)', () => {
     // la carpeta "Rock/Manuel Rodriguez" y dos tags "Manuel Rodríguez": antes pasaban a "Rodriguez"
     const s = new ArtistSpelling()

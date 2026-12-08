@@ -77,7 +77,7 @@ label { cursor: pointer; }
 .confirmar-pregunta { font-weight: 600; }
 .confirmar-deshacer { color: var(--muted); font-size: var(--fs-sm); }
 .confirmar-deshacer.peligro { color: var(--danger); }
-.confirmar input { width: 110px; }
+.confirmar input:not([type="checkbox"]) { width: 110px; } /* la palabra a escribir; la casilla «Borrar definitivo» queda chica, al lado de su texto */
 .confirmar-aviso { flex-basis: 100%; order: 10; }
 .resultado ul { margin: 4px 0; padding-left: 18px; }
 .resultado-fallas { margin-top: 6px; max-height: 22vh; overflow: auto; }
@@ -123,10 +123,17 @@ kbd { background: var(--panel-3); border: 1px solid var(--line); border-radius: 
 .job { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); margin: var(--sp-3) 0; display: flex; flex-direction: column; gap: 8px; }
 .job.running { border-color: var(--accent-line); background: linear-gradient(180deg, var(--accent-soft), var(--panel) 70%); }
 .job.failed { border-color: var(--danger); }
+.job.compacto { flex-direction: row; align-items: center; gap: 10px; padding: 6px var(--sp-4); }
+.job.compacto .pill { margin-left: 0; flex: none; }
+.job.compacto > .link { align-self: center; flex: none; }
 .job-head { display: flex; align-items: center; gap: 8px; }
 .job-head .pill { margin-left: 0; }
 .job-stats { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: var(--fs-md); }
 .job-now { font-size: var(--fs-sm); font-family: Consolas, "Cascadia Mono", monospace; color: #c5cbd3; }
+/* el tema que tarda más que el resto: brilla suave y vuelve a lo normal, recién después de 1,2 s (lo que pasa al instante no se ve) */
+.job-tema { border-radius: 4px; animation: tema-lento 1.8s ease-in-out 1.2s infinite; }
+@keyframes tema-lento { 0%, 100% { color: inherit; text-shadow: none; background: transparent; } 50% { color: var(--acento); text-shadow: 0 0 8px var(--acento-linea); background: var(--acento-suave); } }
+@media (prefers-reduced-motion: reduce) { .job-tema { animation: none; } }
 .job-summary { font-size: var(--fs-md); padding-top: 2px; }
 .job-ok { color: var(--ok); } .job-bad { color: var(--warn); }
 .jobs-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 280px; background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: 16px; padding: 4px 12px; color: var(--text); cursor: pointer; font-size: var(--fs-sm); }

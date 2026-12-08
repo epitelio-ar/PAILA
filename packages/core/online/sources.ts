@@ -113,7 +113,7 @@ export class Discogs {
   async test(): Promise<void> { await this.http.json(`https://api.discogs.com/database/search?type=artist&q=Nirvana&per_page=1`, this.h) }
 }
 
-interface AcRecording { title?: string; duration?: number; artists?: { name: string; joinphrase?: string }[]; releasegroups?: { type?: string; secondarytypes?: string[] }[] }
+interface AcRecording { id?: string; title?: string; duration?: number; artists?: { name: string; joinphrase?: string }[]; releasegroups?: { type?: string; secondarytypes?: string[] }[] }
 /** Un resultado de AcoustID: qué tan parecida es la huella (0 a 1) y las grabaciones de MusicBrainz que tienen esa huella. */
 export interface AcoustHit { score: number; recordings: RecHit[] }
 export class AcoustId {
@@ -126,7 +126,7 @@ export class AcoustId {
     return (j.results ?? []).map((r) => ({
       score: r.score,
       recordings: (r.recordings ?? []).filter((x) => x.title && x.artists?.length).map((x) => ({
-        source: 'acoustid', title: plainPunct(x.title!), length: x.duration ?? null,
+        source: 'acoustid', ...(x.id ? { id: x.id } : {}), title: plainPunct(x.title!), length: x.duration ?? null,
         credit: x.artists!.map((a) => ({ name: plainPunct(a.name), join: a.joinphrase ?? '' })),
         odd: (x.releasegroups ?? []).length > 0 && (x.releasegroups ?? []).every((g) => (g.secondarytypes ?? []).some((s) => ['Live', 'Compilation', 'Karaoke'].includes(s))),
       })),

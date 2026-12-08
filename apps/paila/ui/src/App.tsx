@@ -163,7 +163,7 @@ export default function App() {
   const screens: Partial<Record<PageKey, () => ReactNode>> = {
     escuchando: () => <div className="page" />,
     muestrario: () => <Muestrario />,
-    inspector: () => <Inspector elegido={selected} />,
+    inspector: () => <Inspector elegido={selected} onPlay={(id) => setPlayReq({ kind: 'play', id, ids: [id], label: T.inspeccionado, at: Date.now() })} onOpen={(id) => { setSelected(id); setPage('ficha') }} />,
     cola: () => <ColaAnalisis onInspect={(id) => { setSelected(id); setPage('inspector') }} />,
     registro: () => <RegistroOps />,
     problemas: () => <ProblemCenter stats={stats} onGo={setPage} onProblem={(p) => { setKind('musica'); setProblem(p); setPage('library') }} />,
@@ -188,9 +188,9 @@ export default function App() {
       onDrop={addToPlaylist} onDelete={deletePlaylist} onImport={importPlaylist} onGo={setPage}
       onCreate={(name, k, parentId) => plAction(async () => { const t = await window.paila.createPlaylist(name, k, parentId); const mine = t.filter((x) => x.name === name).pop(); if (mine && parentId == null) openPlaylist(mine.id); return t })} />,
     folderpl: () => <FolderPlaylists onCreated={() => reloadPlaylists()} />,
-    ordenar: () => <Ordenar onApply={() => asResult(() => window.paila.applyChanges())} onStaged={() => { void loadChanges() }} onGo={setPage} onPlay={playId} />,
+    ordenar: () => <Ordenar onApply={(o) => asResult(() => window.paila.applyChanges(undefined, o))} onStaged={() => { void loadChanges() }} onGo={setPage} onPlay={playId} />,
     organize: () => <Organize stats={stats} onGo={setPage} pending={pending} onStaged={loadChanges} />,
-    dups: () => <Duplicates total={stats.music.total} pending={pending} onStaged={loadChanges} />,
+    dups: () => <Duplicates total={stats.music.total} pending={pending} onStaged={loadChanges} roots={state.roots} />,
     trash: () => <TrashPage onChanged={loadTracks} />,
     history: () => <History onChanged={() => { loadTracks(); loadChanges() }} />,
   }
@@ -241,7 +241,7 @@ export default function App() {
       <main className="main" tabIndex={-1}>
         <ChangesBar pending={pending} ultimo={ultimo} analyzing={s.running && s.job === 'analysis'}
           avisos={[...s.warnings.slice(0, 3), ...(s.warnings.length > 3 ? [T.avisosMas(s.warnings.length - 3)] : [])]}
-          onApply={(ids) => asResult(() => window.paila.applyChanges(ids))}
+          onApply={(ids, o) => asResult(() => window.paila.applyChanges(ids, o))}
           onDiscard={async (ids) => setPending(await window.paila.discardChanges(ids))}
           onUndo={(e) => asResult(() => window.paila.historyUndo(e.kind, e.id))} />
         {page === 'ficha' ? (

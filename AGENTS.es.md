@@ -13,7 +13,7 @@ Esta guía sirve para cualquier agente (Claude Code, Codex, Copilot, Cursor…) 
 - `docs/GLOSARIO.md`: las palabras de la interfaz (se dice igual en toda la app).
 
 ## Reglas del producto (no negociables)
-1. **PAILA no rompe nada.** Nada se borra de verdad: hay una papelera propia (`_PAILA`) y el único borrado real es "Vaciar papelera", a mano.
+1. **PAILA no rompe nada.** Lo que se saca va a una papelera propia (`_PAILA`); borrar de verdad es siempre a mano: "Vaciar papelera" o "Borrar definitivo" al aplicar.
 2. **Todo cambio en archivos pasa por "Cambios pendientes"**: vista previa, aplicar con resguardo y verificación, y deshacer desde el Historial.
    - **Todo lo que escribe archivos va por el motor único** (`packages/core/ops/`): los chequeos previos de la tanda (`checks.ts`), el diario, verificar y confirmar (`run.ts`), lo que va afuera de tu Música (`copy.ts`) y el respaldo de lo que cambia por dentro (`backup.ts`).
    - En pantalla, se confirma con `ConfirmarBoton` y se muestra el resultado con `Resultado` (`apps/paila/ui/src/Confirmar.tsx`).

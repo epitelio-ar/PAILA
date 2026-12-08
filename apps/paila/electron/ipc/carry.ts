@@ -96,7 +96,7 @@ export function registerCarry(c: Ctx) {
       // al celular: lo preparado en la carpeta temporal se pasa de a un archivo, verificando el tamaño
       if (o.device && !r.cancelled) {
         await sendToDevice(plan, r, mtp, o.device, {
-          onProgress: (p) => h.update({ done: k + p.done, total: k * pasos, current: p.current ? T.alCelular(p.current) : '', errors: p.errors }),
+          onProgress: (p) => h.update({ done: k + p.done, parcial: p.parcial ?? 0, total: k * pasos, current: p.current ? T.alCelular(p.current) : '', errors: p.errors }),
           isCancelled: h.cancelled,
           onSent: (rel, size) => {
             const it = plan.items.find((x) => x.outRel === rel)

@@ -149,3 +149,6 @@
 .changes-head .ultimo-hecho { display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
 .changes-head .ultimo-que { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 80ch; min-width: 0; }
 .changes-head .ultimo-cuando { white-space: nowrap; flex: none; }
+
+/* «Borrar definitivo» en la confirmación de Aplicar (ChangesBar) */
+.borrar-def { display: flex; gap: 6px; align-items: flex-start; margin-top: 6px; color: var(--error); text-align: left; cursor: pointer; }

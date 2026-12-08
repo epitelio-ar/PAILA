@@ -7,7 +7,7 @@ import { spaceTree } from '@paila/core/space'
 import { purgeTrash, trashSummary, trashUsage } from '@paila/core/purge'
 import type { Ctx } from '../context'
 import { registerEstado } from './estado'
-import { guardarRepetidos } from '@paila/core/repetidos-guardados'
+import { guardarRepetidos, repetidosAlDia } from '@paila/core/repetidos-guardados'
 import type { OrganizeOptions } from '@paila/shared/types'
 import { cant, textos } from '@paila/shared/idioma'
 
@@ -17,6 +17,10 @@ const T = textos({
   grupos: {
     es: (g: number, v: number) => `${g} grupos de duplicados${v ? ` y ${v} de versiones` : ''}`,
     en: (g: number, v: number) => `${cant(g, 'group', 'groups')} of duplicates${v ? ` and ${v} of versions` : ''}`,
+  },
+  ocultos: {
+    es: (k: number) => ` (${k} ${k === 1 ? 'no se muestra porque ya lo marcaste' : 'no se muestran porque ya los marcaste'} como "No son repetidos")`,
+    en: (k: number) => ` (${k} ${k === 1 ? "isn't shown because you already marked it" : "aren't shown because you already marked them"} as "They aren't repeats")`,
   },
   aFlac: { es: 'Pasando WAV y AIFF a FLAC', en: 'Turning WAV and AIFF into FLAC' },
   convertidos: {
@@ -30,15 +34,21 @@ export function registerCleanup(c: Ctx) {
   const estado = registerEstado(c) // el estado de la colección: Duplicados le pasa lo que encontró
 
   // Duplicados y papelera
-  ipcMain.handle('dup:find', () => c.jobs.run('dups', T.buscandoDup,
+  ipcMain.handle('dup:find', (_e, raiz?: number) => c.jobs.run('dups', T.buscandoDup,
     // lee los archivos un rato: lo que mueve archivos espera a que termine (un par movido en el medio se perdía: choques del 27/10, C7)
     (h) => lib.ops.read(T.buscandoDup, async () => {
-      const g = await findDuplicates(lib.db, (id) => lib.trackPath(id), (msg, done, total) => h.update({ current: msg, ...(done != null ? { done, total } : {}) }), h.cancelled)
+      const g = await findDuplicates(lib.db, (id) => lib.trackPath(id), (msg, done, total) => h.update({ current: msg, ...(done != null ? { done, total } : {}) }), h.cancelled, { raiz })
       h.update({ done: 0, total: 0, current: '' }) // que la barra no quede en "0 de N" al terminar
       estado.recordarRepetidos(g); guardarRepetidos(lib.db, g) // quedan en la base: salís y volvés, y siguen ahí
       return g
     }, h),
-    (g) => { const v = g.filter((x) => x.level === 'version').length; return T.grupos(g.length - v, v) }))
+    // lo mismo que muestra la pantalla (sin lo que marcaste "No son repetidos" ni lo que ya no está): antes decía "2 grupos y 209
+    // versiones" arriba y "0 grupos y 201" abajo (captura del autor, 05/12)
+    (g) => {
+      const vistos = repetidosAlDia(lib.db)?.grupos ?? g
+      const v = vistos.filter((x) => x.level === 'version').length, ocultos = g.length - vistos.length
+      return T.grupos(vistos.length - v, v) + (ocultos > 0 ? T.ocultos(ocultos) : '')
+    }))
   ipcMain.handle('trash:batches', () => trash.batches())
   ipcMain.handle('trash:items', () => trash.items())
   ipcMain.handle('trash:restore', (_e, id: number) => c.withPaused(() => trash.restore(id)))

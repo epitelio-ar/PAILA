@@ -2,9 +2,8 @@
 // (TraerRekordbox.tsx), traer lo de Rekordbox y Serato, grilla y cues (RekordboxPro.tsx) y exportar a Rekordbox, Traktor, Serato o
 // VirtualDJ (lo de los otros tres en ExportarDj.tsx).
 import { useEffect, useMemo, useState } from 'react'
-import type { CompatReport, DeviceProfile, DjExportResult, DjTarget, PlaylistNode, RekordboxResult, Unreadable } from '@paila/shared/types'
-import { bytes, n } from './format'
-import { JobPanel, useJob } from './jobs'
+import type { CompatReport, DeviceProfile, DjExportResult, PlaylistNode, RekordboxResult } from '@paila/shared/types'
+import { n } from './format'
 import { Aviso, Boton, Info, Cabecera, Pestanas, Rico } from '@paila/diseno'
 import { tr } from '@paila/shared/idioma'
 import { T } from './Rekordbox.textos'
@@ -12,7 +11,8 @@ import { GridSection, ImportSection, TIPS } from './RekordboxPro'
 import { TraerSection } from './TraerRekordbox'
 import type { PageKey } from './nav'
 import { APPS, DjGuide, DjPlace, DjResult, TIP_DENTRO, NOT_READ, type ExportApp } from './ExportarDj'
-import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
+import { ConfirmarBoton, Resultado } from './Confirmar'
+import { ConvertirFormatos } from './ConvertirFormatos'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
@@ -33,14 +33,8 @@ export default function Rekordbox({ playlists, onPlaylistsChanged, onGo, onStage
   const [moving, setMoving] = useState(true) // PAILA está segura de su grilla donde el tempo se mueve: se ofrece usarla, ya tildada
   const [msg, setMsg] = useState<string | null>(null)
 
-  const [unread, setUnread] = useState<Unreadable[] | null>(null)
-  const [target, setTarget] = useState<DjTarget>('mp3')
-  const [convRes, setConvRes] = useState<ResultadoTanda | null>(null)
-  const convJob = useJob('djconvert')
 
   useEffect(() => { window.paila.rekordboxDevices().then(setDevices) }, [])
-  // la lista se vuelve a pedir cuando termina una conversión
-  useEffect(() => { if (!convJob?.running) window.paila.djUnreadable().then(setUnread).catch(() => setUnread([])) }, [convJob?.running])
   useEffect(() => { setCompat(null); window.paila.rekordboxCompat(device).then(setCompat).catch((e) => setMsg(clean(e))) }, [device])
 
   const dev = devices.find((d) => d.id === device)
@@ -64,15 +58,6 @@ export default function Rekordbox({ playlists, onPlaylistsChanged, onGo, onStage
         if (r) { setDjRes(r); if (r.staged) onStaged?.() }
       }
     } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
-  }
-  const byFormat = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const u of unread ?? []) { const k = u.lossless ? T.wmaSinPerdida : u.ext === 'wma' || u.ext === 'asf' ? 'WMA' : u.codec === 'opus' ? 'Opus' : 'OGG'; m.set(k, (m.get(k) ?? 0) + 1) } // idioma-ok
-    return [...m.entries()].sort((a, b) => b[1] - a[1])
-  }, [unread])
-  const convert = async () => {
-    setMsg(null); setConvRes(null)
-    try { const r = await window.paila.djConvert(target); setConvRes({ hechos: T.convertidos(r.converted), fallados: r.failed, deshacer: 'historial' }); onPlaylistsChanged() } catch (e) { setMsg(clean(e)) }
   }
 
   const makePlaylist = async () => {
@@ -150,30 +135,7 @@ export default function Rekordbox({ playlists, onPlaylistsChanged, onGo, onStage
       )}
 
       <h4>{T.h2}</h4>
-      {!unread ? <div className="spinner" /> : !unread.length && !convJob ? <p className="muted small">{T.ninguno}</p> : (
-        <div className="box">
-          {unread.length > 0 && <div className="box-head"><b>{T.nTemas(unread.length)}</b><span className="muted small"> {byFormat.map(([k, c]) => `${n(c)} ${k}`).join(' · ')} · {bytes(unread.reduce((s, u) => s + u.size, 0))}</span></div>}
-          <div className="box-row" style={{ gridTemplateColumns: '1fr', cursor: 'default' }}>
-          {unread.length > 0 && (<>
-            <p className="muted small">
-              <Rico texto={T.convIntro} />
-              {unread.some((u) => u.lossless) && <Rico texto={T.convWma} />}
-            </p>
-            <div className="rep-opts">
-              <label><input type="radio" checked={target === 'mp3'} onChange={() => setTarget('mp3')} /> <Rico texto={T.mp3} /></label>
-              <label><input type="radio" checked={target === 'flac'} onChange={() => setTarget('flac')} /> <Rico texto={T.flac} /></label>
-            </div>
-            <p className="muted small">{T.convNota}</p>
-          </>)}
-          {convJob && <JobPanel job={convJob} unit={T.unidad} onDismiss={() => window.paila.dismissJob('djconvert')}>{convJob.running && <Boton variant="ghost" size="sm" disabled={convJob.cancelling} onClick={() => window.paila.cancelJob('djconvert')}>{T.cancelar}</Boton>}</JobPanel>}
-          {convJob?.running || !unread.length ? null : (
-            <div><ConfirmarBoton onSi={convert} deshacer="historial" pregunta={T.convertirPreg(unread.length, target === 'mp3' ? 'MP3 320' : 'FLAC')} aviso={<span className="small">{T.convertirAviso}</span>}>{T.convertir(unread.length)}</ConfirmarBoton></div>
-          )}
-          </div>
-        </div>
-      )}
-
-      {convRes && <Resultado r={convRes} onCerrar={() => setConvRes(null)} />}
+      <ConvertirFormatos dj onPlaylistsChanged={onPlaylistsChanged} />
 
       <h4>{T.h3}</h4>
       <TraerSection onPlaylistsChanged={onPlaylistsChanged} onGo={onGo} openXml={openXml} />

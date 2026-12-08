@@ -5,6 +5,24 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
 <!-- The English version of docs/NOVEDADES.md: every version needs its entry in both files, with the same "## X.Y.Z · day/month/year: title"
      header (the date stays day/month/year). Simple points, no jargon. npm run version:subir checks both. -->
 
+## 1.0.5 · 08/12/2026: names that match, a more persistent NAPIA, and real delete
+
+- **The same artist written differently is now one:** "Alma Fuerte" and "Almafuerte", "KAS:ST" and "KASST", "Pibes Chorros" and "Los Pibes Chorros" join under the spelling you use most. A leading "Los" or "The" can be added but is never removed.
+- **NAPIA tries again on its own:** what didn't show up is searched again, more thoroughly, without the artist and without what's in brackets. That finds artists Soulseek hides from searches, misspelled names and titles with extras like "(2019 Remaster)".
+- **NAPIA finds albums even when the name doesn't match:** it tries the name joined ("Alma fuerte" → "Almafuerte") and then the album alone, telling you whose name it's under (for example, a live album under a pseudonym).
+- **Artist and title swapped:** if a request says "Anabel - Los Gardelitos", NAPIA searches it the right way round.
+- **A dropped connection isn't "nobody has it":** what couldn't be searched is left for next time, and PAILA no longer marks it "Not on Soulseek".
+- **No stray recordings to NAPIA:** WhatsApp audios, separated stems or your own numbered takes without an artist are no longer sent to search.
+- **Real delete:** the Trash has "Clear" at the top with a single Yes, and when applying changes you can tick "Delete for good" (the button turns red to warn you).
+- **Album and year come from the sound:** Fill in from the internet recognizes the recording by how it sounds and picks the original album (not a live one). For a folder of one album, every track gets the same album and year.
+- **File names from pieces:** in Organize, Organize folders and Edit several, you build them from blocks in any order, without odd codes.
+- **Duplicates:** choose which folder to search, and among versions choose which one stays and mark which are the same. The final notice counts what you see.
+- **Inspect a track, redone:** the track on top (cover, grade, format, BPM, Listen) and the rest in collapsible blocks, with easy-to-read dates and numbers.
+- **Take along:** USB drive first, remembers your last tab, with shortcuts to DJ software and another computer. To the phone, the bar moves as each file arrives.
+- **Converting is faster:** several tracks at once. Formats almost nothing reads (WMA, OGG, Opus) convert from Space → Awkward formats.
+- **Tidier:** covers are searched in one place (Albums and covers), notices don't repeat and jobs that finish fine fold into one line.
+- **Fixes:** FLAC files without padding can be written now; Last.fm (now paid accounts only) is skipped without showing an error.
+
 ## 1.0.4 · 05/12/2026: NAPIA downloads better, and PAILA is clearer
 
 - **Duplicates:** the "Keep this one" button always works (before, in some groups you had to untick a box first). "Leave as is" is now "They aren't repeats" and no longer wipes what you chose in the other groups.

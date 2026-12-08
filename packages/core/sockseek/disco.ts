@@ -38,44 +38,68 @@ async function conReintento(pedir: Pedir, url: string, esperar: (ms: number) => 
 }
 const dormir = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
+/** "Alma fuerte" → "Almafuerte": el nombre todo junto (sin espacios, guiones ni puntos), si cambia algo. */
+export const artistaJunto = (a: string): string | null => {
+  const x = a.replace(/[\s.\-_]+/g, '')
+  return x.length >= 3 && x !== a.trim() ? x : null
+}
+
 /**
  * Las ediciones de "artista - disco", primero las de MusicBrainz (oficiales, de la más vieja a la más nueva), después las de Deezer.
  * `sinMusicbrainz`: MusicBrainz no contestó (ni reintentando): puede haber más ediciones que las de Deezer, y la pantalla no elige sola.
+ * Si con el artista escrito no aparece nada (el autor, 05/12):
+ * - prueba el nombre todo junto ("Alma fuerte" no encontraba nada: es "Almafuerte");
+ * - y después solo por el nombre del disco, marcando las que están a nombre de otro (`otroArtista`): "Estaba en llamas cuando me
+ *   acosté" es de Charly García pero salió a nombre de Casandra Lange.
  */
 export async function buscarDisco(artista: string, titulo: string, pedir: Pedir, esperar = dormir): Promise<BusquedaDisco> {
+  const primera = await buscarCon(artista, titulo, pedir, esperar)
+  if (primera.ediciones.length) return primera
+  const junto = artistaJunto(artista)
+  if (junto) { const r = await buscarCon(junto, titulo, pedir, esperar); if (r.ediciones.length) return r }
+  const solo = await buscarCon(null, titulo, pedir, esperar)
+  const a = loose(artista), aj = loose(junto ?? artista)
+  const ediciones = solo.ediciones.filter((e) => loose(sinRemaster(e.titulo)) === loose(sinRemaster(titulo)))
+    .map((e) => { const x = loose(e.artista); return x.includes(a) || a.includes(x) || x === aj ? e : { ...e, otroArtista: true } })
+  return { ediciones, sinMusicbrainz: primera.sinMusicbrainz || solo.sinMusicbrainz }
+}
+
+async function buscarCon(artista: string | null, titulo: string, pedir: Pedir, esperar: (ms: number) => Promise<void>): Promise<BusquedaDisco> {
   const out: EdicionDisco[] = []
   let sinMusicbrainz = false
+  const mbq = artista ? `artist:"${q(artista)}" AND release:"${q(titulo)}"` : `release:"${q(titulo)}"`
+  const dzq = artista ? `artist:"${q(artista)}" album:"${q(titulo)}"` : `album:"${q(titulo)}"`
   try {
-    const r = await conReintento(pedir, `${MB}/release/?query=${encodeURIComponent(`artist:"${q(artista)}" AND release:"${q(titulo)}"`)}&fmt=json&limit=15`, esperar) as { releases?: MbRelease[] }
+    const r = await conReintento(pedir, `${MB}/release/?query=${encodeURIComponent(mbq)}&fmt=json&limit=15`, esperar) as { releases?: MbRelease[] }
     // de la más vieja a la más nueva (la primera suele ser la original)
     for (const x of [...(r.releases ?? [])].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'))) {
       if (x.status && x.status !== 'Official') continue
       const temas = x['track-count'] ?? (x.media ?? []).reduce((a, m) => a + (m['track-count'] ?? 0), 0)
       if (!temas) continue
       const formatos = [...new Set((x.media ?? []).map((m) => m.format).filter((f): f is string => !!f))]
-      out.push({ fuente: 'musicbrainz', id: x.id, artista: x['artist-credit']?.map((a) => a.name).join(' & ') || artista, ...limpio(x.title), anio: x.date?.slice(0, 4) || null,
+      out.push({ fuente: 'musicbrainz', id: x.id, artista: x['artist-credit']?.map((a) => a.name).join(' & ') || artista || '', ...limpio(x.title), anio: x.date?.slice(0, 4) || null,
         pais: x.country ?? null, formato: formatos.join(' + ') || null, temas, tipo: x['release-group']?.['primary-type'] ?? null, nota: x.disambiguation || null })
     }
   } catch { sinMusicbrainz = true /* queda Deezer, y se avisa */ }
   try {
-    const r = await pedir(`${DZ}/search/album?q=${encodeURIComponent(`artist:"${q(artista)}" album:"${q(titulo)}"`)}`) as { data?: DzAlbum[] }
+    const r = await pedir(`${DZ}/search/album?q=${encodeURIComponent(dzq)}`) as { data?: DzAlbum[] }
     const dz = (r.data ?? []).slice(0, 8).filter((x) => x.nb_tracks)
     // la búsqueda de Deezer no trae el año: lo dice cada disco
     const anios = await Promise.all(dz.map((x) => (x.release_date ? x.release_date : pedir(`${DZ}/album/${x.id}`).then((d) => (d as DzAlbum).release_date ?? null, () => null))))
-    dz.forEach((x, i) => out.push({ fuente: 'deezer', id: String(x.id), artista: x.artist?.name ?? artista, ...limpio(x.title), anio: anios[i]?.slice(0, 4) || null, pais: null, formato: 'Digital', temas: x.nb_tracks!, tipo: x.record_type ?? null }))
+    dz.forEach((x, i) => out.push({ fuente: 'deezer', id: String(x.id), artista: x.artist?.name ?? artista ?? '', ...limpio(x.title), anio: anios[i]?.slice(0, 4) || null, pais: null, formato: 'Digital', temas: x.nb_tracks!, tipo: x.record_type ?? null }))
   } catch { /* sin Deezer */ }
   // solo las que se parecen a lo pedido (MusicBrainz trae también los que se llaman parecido), sin los "2 en 1" (dos discos juntos)
   // sin repetidas: Deezer suele tener la misma edición dos veces ("Love And Sex" y "Love and Sex")
   const pedido = loose(sinRemaster(titulo)), vistas = new Set<string>()
   const eds = out.filter((e) => {
-    const k = [e.fuente, loose(e.titulo), e.anio, e.pais, e.formato, e.temas, e.clase].join('|')
+    const k = [e.fuente, loose(e.artista), loose(e.titulo), e.anio, e.pais, e.formato, e.temas, e.clase].join('|')
     if (vistas.has(k)) return false
     vistas.add(k)
     if (e.titulo.includes('/') && !titulo.includes('/')) return false
     return loose(e.titulo).includes(pedido) || pedido.includes(loose(e.titulo))
   })
   // con varias, se dice cuál es cuál y cuál se parece más a lo escrito (sin elegirla)
-  const s = eds.length > 1 ? sugerida(eds, artista, titulo) : -1
+  const s = eds.length > 1 ? sugerida(eds, artista ?? '', titulo) : -1
   return { ediciones: eds.map((e, i) => ({ ...e, clase: e.clase ?? claseEdicion(e, eds), ...(i === s ? { sugerida: true } : {}) })), sinMusicbrainz }
 }
 

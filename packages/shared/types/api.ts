@@ -4,7 +4,7 @@ import type { TidyRule } from '../tidy-profiles'
 import type { AdvInspectResult, AnalysisQueueView, OpLogEntry } from './avanzado'
 import type { CollectionStats, RecentAlbum } from './stats'
 import type { AnalysisDetail, AnalysisInsights, AppState, CollectionKind, FolderAnalysis, Intensity, IntensityInfo, RootInfo, ScanStatus, TrackExtras, TrackField } from './library'
-import type { ApplyResult, EditableField, JournalBatch, MbProposal, MbStatus, PendingChange, SavedAction, TagAction, TidyProfileCount, TidyReport, TidyStep } from './tags'
+import type { ApplyOptions, ApplyResult, EditableField, JournalBatch, MbProposal, MbStatus, PendingChange, SavedAction, TagAction, TidyProfileCount, TidyReport, TidyStep } from './tags'
 import type { CleanPreview, MergePreview, ExportOptions, ExportPlan, ExportResult, FolderProposal, ImproveProposal, PlaylistKind, PlaylistNode, SmartRules } from './playlists'
 import type { DupGroup, JunkReport, OrganizeBatch, OrganizeOptions, OrganizePlan, OrganizeResult, PurgeResult, SavingsReport, ShrinkResult, SpaceNode, TrashBatch, TrashItem, TrashResult, TrashSummary, TrashUsage } from './cleanup'
 import type { InboxItem, ReplaceCompare, ReplaceOptions, ReplaceUndoResult, ReplacementEntry, WishGroup, WishStatus } from './quality'
@@ -89,7 +89,8 @@ export interface PailaApi extends DiscosApi, TablaApi, TraerApi, LlevarApi, Arch
   moveInPlaylist(id: number, trackId: number, to: number): Promise<void>
   exportPlaylist(id: number): Promise<string | null> // pide dónde guardar; devuelve un mensaje o null si se canceló
   importPlaylist(): Promise<string | null>
-  findDuplicates(): Promise<DupGroup[]>
+  /** `raiz`: solo en esa carpeta de música (sin nada, en todas). */
+  findDuplicates(raiz?: number): Promise<DupGroup[]>
   trashBatches(): Promise<TrashBatch[]>
   trashItems(): Promise<TrashItem[]>
   restoreTrash(batchId: number): Promise<TrashResult>
@@ -97,7 +98,7 @@ export interface PailaApi extends DiscosApi, TablaApi, TraerApi, LlevarApi, Arch
   trashUsage(): Promise<TrashUsage>
   /** Cuánto ocupa la papelera, de qué (respaldos, temas, lo demás) y si pasa del tope para avisar. Solo mira. */
   trashSummary(): Promise<TrashSummary>
-  /** Vaciar papelera: borra DE VERDAD las tandas elegidas. Lo único que borra en PAILA. */
+  /** Vaciar papelera: borra DE VERDAD las tandas elegidas (también lo hace «Borrar definitivo» al aplicar). */
   purgeTrash(keys: string[]): Promise<PurgeResult>
   organizePlan(opts: OrganizeOptions): Promise<OrganizePlan>
   organizeBatches(): Promise<OrganizeBatch[]>
@@ -251,7 +252,6 @@ export interface PailaApi extends DiscosApi, TablaApi, TraerApi, LlevarApi, Arch
   mbProposals(): Promise<MbProposal[]>
   /** held: los que quedaron "para mirar a mano" en Arreglar nombres (lo puso a mano la persona u otra herramienta antes). */
   mbStage(items: { fileId: number; fields: string[] }[]): Promise<{ staged: number; held: number }>
-  mbCovers(): Promise<{ releases: number; tracks: number; none: number }>
   /** Claves de los servicios de internet (Fase C). Las claves se guardan cifradas y nunca vuelven a la interfaz. */
   onlineKeys(): Promise<OnlineKeysStatus>
   onlineSetKey(service: KeyService, value: DiscogsKeyInput | string | null): Promise<OnlineKeysStatus>
@@ -302,7 +302,7 @@ export interface PailaApi extends DiscosApi, TablaApi, TraerApi, LlevarApi, Arch
   onIntensity(cb: (i: IntensityInfo) => void): () => void
   pendingChanges(): Promise<PendingChange[]>
   discardChanges(ids?: number[]): Promise<PendingChange[]>
-  applyChanges(ids?: number[]): Promise<ApplyResult>
+  applyChanges(ids?: number[], opts?: ApplyOptions): Promise<ApplyResult>
   changeBatches(): Promise<JournalBatch[]>
   undoBatch(batchId: number): Promise<ApplyResult>
   /** Historial único: todo lo que PAILA hizo sobre archivos, del más nuevo al más viejo. */

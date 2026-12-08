@@ -2,7 +2,7 @@
 // (la última tanda del Historial, de cualquier tipo), diciendo qué es y cuándo fue. Desde la etapa 2 del MASTERPLAN-5 es la lista única:
 // también lo que va a la papelera y lo que se mueve, con un solo Aplicar que lo hace en orden (core/aplicar.ts).
 import { useEffect, useState } from 'react'
-import type { ApplyResult, BackupPlan, HistoryEntry, HistoryUndoResult, PendingChange } from '@paila/shared/types'
+import type { ApplyOptions, ApplyResult, BackupPlan, HistoryEntry, HistoryUndoResult, PendingChange } from '@paila/shared/types'
 import { JobPanel, useJob } from './jobs'
 import { bytes, n } from './format'
 import { toast } from './toast'
@@ -55,6 +55,8 @@ const T = textos({
   motivo: { es: (k: string, por: string) => `${k} · ${por}`, en: (k: string, por: string) => `${k} · ${por}` },
   aplicarTip: { es: 'Hace todo lo de la lista en tus archivos, en orden (con verificación y deshacer)', en: 'Does everything on the list to your files, in order (with checking and undo)' },
   aplicar: { es: 'Aplicar', en: 'Apply' },
+  borrarDef: { es: (k: number) => `Borrar definitivo ${k === 1 ? 'el tema que iba' : `los ${n(k)} temas que iban`} a la papelera (libera el lugar ya, no se puede deshacer)`, en: (k: number) => `Delete for good the ${cant(k, 'track', 'tracks')} that were going to the trash (frees the space now, can't be undone)` },
+  borrados: { es: (k: number, b: string) => `${plural(k, 'Se borró', 'Se borraron')} para siempre ${cant(k, 'archivo', 'archivos')} (${b}).`, en: (k: number, b: string) => `${cant(k, 'file was', 'files were')} deleted for good (${b}).` },
   respaldo: {
     es: (k: number, b: string, d: string) => `Respaldo: de ${cant(k, 'archivo', 'archivos')}, PAILA guarda solo lo que cambia (unos ${b}) en ${d}. Con eso, deshacer deja cada archivo idéntico a como estaba.`,
     en: (k: number, b: string, d: string) => `Backup: for ${cant(k, 'file', 'files')}, PAILA saves only what changes (about ${b}) in ${d}. With that, undo puts every file back exactly as it was.`,
@@ -119,7 +121,7 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, avisos = [
   pending: PendingChange[]; ultimo: HistoryEntry | null; analyzing: boolean
   /** Los avisos del escaneo, ya cortados y con su "y N más": van en esta misma barra (una sola arriba, repaso del 27/10) */
   avisos?: string[]
-  onApply: (ids?: number[]) => Promise<ApplyResult | string>; onDiscard: (ids?: number[]) => void; onUndo: (e: HistoryEntry) => Promise<HistoryUndoResult | string>
+  onApply: (ids?: number[], opts?: ApplyOptions) => Promise<ApplyResult | string>; onDiscard: (ids?: number[]) => void; onUndo: (e: HistoryEntry) => Promise<HistoryUndoResult | string>
 }) {
   // lo que falló al aplicar queda aparte, con su motivo: "Aplicar" cuenta solo lo que sí se puede (choques del 27/10, C4)
   const malos = all.filter((p) => p.error)
@@ -141,6 +143,7 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, avisos = [
   const [hidden, setHidden] = useState<string | null>(() => { try { return localStorage.getItem(OCULTO) } catch { return null } })
   const hide = (k: string) => { setHidden(k); try { localStorage.setItem(OCULTO, k) } catch { /* sin almacenamiento: se oculta hasta cerrar */ } }
   const job = useJob('apply')
+  const [borrar, setBorrar] = useState(false) // «Borrar definitivo» lo que va a la papelera (el autor, 05/12)
   const working = !!job?.running
 
   // una sola cosa por vez en esta barra (el autor, 01/11: "hay que tocar 3-5 botoncitos para ir cerrando cosas"): sin fallas, no
@@ -158,8 +161,10 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, avisos = [
   const apply = async (ids?: number[]) => {
     const trims = (ids ? malos.filter((p) => ids.includes(p.id)) : pending).some((p) => p.field === 'trim')
     setRes(null)
-    const r = await onApply(ids)
+    const r = await onApply(ids, borrar && !ids ? { borrar: true } : undefined)
     report(T.seAplicaron, r, 'historial')
+    if (typeof r !== 'string' && r.borrado?.deleted) toast(T.borrados(r.borrado.deleted, bytes(r.borrado.bytes)), 'ok')
+    setBorrar(false)
     // los recortes cambian el audio: el original queda en la papelera y se deshacen como cualquier tanda del Historial
     if (trims && typeof r !== 'string') toast(T.recortesHistorial)
   }
@@ -175,7 +180,8 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, avisos = [
 
   const files = new Set(pending.map((p) => p.fileId)).size
   const cuantos = (f: (p: PendingChange) => boolean) => pending.filter(f).length
-  const partes = T.partes(cuantos((p) => p.field === 'papelera'), cuantos((p) => !['papelera', 'mover', 'cover', 'folderCover', 'reemplazo'].includes(p.field)), cuantos((p) => p.field === 'mover'), cuantos((p) => p.field === 'cover' || p.field === 'folderCover'), cuantos((p) => p.field === 'reemplazo'))
+  const aPapelera = cuantos((p) => p.field === 'papelera')
+  const partes = T.partes(aPapelera, cuantos((p) => !['papelera', 'mover', 'cover', 'folderCover', 'reemplazo'].includes(p.field)), cuantos((p) => p.field === 'mover'), cuantos((p) => p.field === 'cover' || p.field === 'folderCover'), cuantos((p) => p.field === 'reemplazo'))
   const clave = ultimo ? claveDe(ultimo) : null
   const recienVale = recien && !all.length && !!ultimo && !ultimo.undone && ultimo.canUndo
   const canUndo = !!como && (recienVale || puedeDeshacer(ultimo, hidden, all.length))
@@ -203,8 +209,8 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, avisos = [
                 <>
                   <Boton variant="ghost" disabled={working} onClick={() => (pending.length > 20 ? setConfirmDiscard(true) : onDiscard())} title={working ? T.descartarTipOcupado : T.descartarTip}>{T.descartar}</Boton>
                   <span title={T.aplicarTip}>
-                    <ConfirmarBoton variant="aplicar" disabled={working} onSi={() => apply()} deshacer="historial" pregunta={T.aplicarPreg(pending.length, files)}
-                      aviso={<span className="small"><b>{partes}</b>. {T.orden}{bk && (bk.problem || bk.files) ? <span className={bk.problem || bk.warning ? 'warn-inline' : 'muted'}> {bk.problem ?? <>{T.respaldo(bk.files, bytes(bk.bytes), bk.dirs.join(', '))}{bk.warning && <> {bk.warning}</>}</>}</span> : null}</span>}>{T.aplicar}</ConfirmarBoton>
+                    <ConfirmarBoton variant="aplicar" disabled={working} onSi={() => apply()} deshacer={borrar && aPapelera > 0 ? 'borrado' : 'historial'} pregunta={T.aplicarPreg(pending.length, files)}
+                      aviso={<span className="small"><b>{partes}</b>. {T.orden}{aPapelera > 0 && <label className="borrar-def"><input type="checkbox" checked={borrar} onChange={(e) => setBorrar(e.target.checked)} /> {T.borrarDef(aPapelera)}</label>}{bk && (bk.problem || bk.files) ? <span className={bk.problem || bk.warning ? 'warn-inline' : 'muted'}> {bk.problem ?? <>{T.respaldo(bk.files, bytes(bk.bytes), bk.dirs.join(', '))}{bk.warning && <> {bk.warning}</>}</>}</span> : null}</span>}>{T.aplicar}</ConfirmarBoton>
                   </span>
                 </>
               )}

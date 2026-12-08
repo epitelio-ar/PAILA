@@ -50,13 +50,15 @@ const fileStem = (rel: string) => (rel.split('/').pop() ?? rel).replace(/\.[^.]+
 
 export async function findDuplicates(
   db: Db, pathOf: (id: number) => string | null, onProgress: (msg: string, done?: number, total?: number) => void = () => {}, isCancelled: () => boolean = () => false,
+  /** `raiz`: solo los temas de esa carpeta de música (con varias, el usuario elige dónde buscar). */
+  opts: { raiz?: number } = {},
 ): Promise<DupGroup[]> {
   const rows = allRows<Row>(db,
     `SELECT f.id, f.rel_path AS rel, f.ext, f.size, f.kbps, f.duration, f.kind, f.artist, f.title, f.album, a.grade, a.clip_events AS clipEvents, a.lufs, a.flags, a.cutoff, a.encoder, f.sample_rate AS sampleRate,
             CASE WHEN a.audio_size = f.size AND ABS(a.audio_mtime - f.mtime) < 1 THEN a.audio_md5 END AS md5,
             a.chromaprint IS NOT NULL AND a.src_size = f.size AND a.src_mtime = f.mtime AS printed
      FROM files f LEFT JOIN analysis a ON a.file_id = f.id
-     WHERE ${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar')`)
+     WHERE ${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar')${opts.raiz != null ? ` AND f.root_id = ${Math.trunc(opts.raiz)}` : ''}`)
   const byId = new Map(rows.map((r) => [r.id, r]))
   const dup = new Groups() // duplicados: se propone quedarse con uno
   const edges = new Map<number, Set<Edge>>() // raíz del grupo → cómo se unió (se recalcula al final)

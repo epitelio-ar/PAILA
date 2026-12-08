@@ -5,8 +5,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { ARGS_CARPETA, buscarDisco, buscarEdiciones, emparejar, filaCarpeta, sinRemaster, temasDe, tituloDeArchivo, type Pedir } from '@paila/core/sockseek/disco'
-import { bajarCarpetaEntera, listaDeDisco } from '@paila/core/sockseek/disco-correr'
+import { ARGS_CARPETA, artistaJunto, buscarDisco, buscarEdiciones, emparejar, filaCarpeta, sinRemaster, temasDe, tituloDeArchivo, type Pedir } from '@paila/core/sockseek/disco'
+import { bajarCarpetaEntera, discosDeLista, listaDeDisco, otrosNombres } from '@paila/core/sockseek/disco-correr'
 import { buildArgs, listRows } from '@paila/core/sockseek/args'
 import { rutasTrabajo } from '@paila/core/sockseek/carpetas'
 import { listCsv } from '@paila/core/sockseek/args'
@@ -152,4 +152,65 @@ describe('bajar un disco entero con el sockseek de mentira', () => {
     expect(r.progress.counts()).toMatchObject({ yaEstaba: 1, bajado: 2 })
     fs.rmSync(base, { recursive: true, force: true })
   }, 30_000)
+})
+
+// El autor, 05/12: "alma fuerte almafuerte tiene un espacio que no va y ya no lo encuentra"; "Estaba en llamas cuando me acosté es de
+// Charly, pero es un disco que hizo en vivo bajo seudónimo" (Casandra Lange).
+describe('el artista escrito de otra forma o con seudónimo', () => {
+  const ALMA = { releases: [{ id: 'af-1', title: 'Mundo guanaco', date: '1995', country: 'AR', status: 'Official', 'track-count': 11, 'artist-credit': [{ name: 'Almafuerte' }] }] }
+  const CASANDRA = { releases: [{ id: 'cl-1', title: 'Estaba en llamas cuando me acosté', date: '1995', country: 'AR', status: 'Official', 'track-count': 12, 'artist-credit': [{ name: 'Casandra Lange' }] },
+    { id: 'otro', title: 'Estaba en llamas cuando me acosté (Tributo)', date: '2010', status: 'Official', 'track-count': 10, 'artist-credit': [{ name: 'Varios' }] }] }
+  const pedidos: string[] = []
+  const pedirMb: Pedir = async (url) => {
+    pedidos.push(decodeURIComponent(url))
+    const u = decodeURIComponent(url)
+    if (u.includes('deezer.com')) return { data: [] }
+    if (u.includes('artist:"Almafuerte"') && u.includes('Mundo guanaco')) return ALMA
+    if (!u.includes('artist:') && u.includes('release:"Estaba en llamas')) return CASANDRA
+    return { releases: [] }
+  }
+
+  it('"Alma fuerte" no aparece: prueba "Almafuerte" y lo encuentra a su nombre', async () => {
+    const r = await buscarDisco('Alma fuerte', 'Mundo guanaco', pedirMb, async () => {})
+    expect(r.ediciones.map((e) => `${e.artista}|${e.titulo}|${e.otroArtista ?? false}`)).toEqual(['Almafuerte|Mundo guanaco|false'])
+    expect(artistaJunto('Alma fuerte')).toBe('Almafuerte')
+    expect(artistaJunto('Almafuerte')).toBeNull()
+  })
+
+  it('con "Charly García" no aparece: lo busca por el disco y avisa que está a nombre de Casandra Lange (sin el tributo)', async () => {
+    const r = await buscarDisco('Charly García', 'Estaba en llamas cuando me acosté', pedirMb, async () => {})
+    expect(r.ediciones.map((e) => `${e.artista}|${e.otroArtista ?? false}`)).toEqual(['Casandra Lange|true'])
+  })
+
+  it('la carpeta entera se busca también con el nombre escrito y con el nombre todo junto (como mucho dos más)', () => {
+    expect(otrosNombres('Casandra Lange', 'Charly García')).toEqual(['Charly García', 'CasandraLange'])
+    expect(otrosNombres('Alma Fuerte')).toEqual(['AlmaFuerte'])
+    expect(otrosNombres('Almafuerte', 'almafuerte')).toEqual([])
+    const [g] = discosDeLista([1, 2, 3].map((n) => ({ artist: 'Alma Fuerte', title: `Tema ${n}`, album: 'Mundo guanaco', duration: null })), 3)
+    expect(g.otros).toEqual(['AlmaFuerte'])
+  })
+
+  it('si con el primer nombre no llega nada, prueba con el otro y ahí sí baja la carpeta', async () => {
+    const datos = fs.mkdtempSync(path.join(os.tmpdir(), 'napia-otro-'))
+    const carpeta = path.join(datos, 'salida')
+    const nombres: string[] = []
+    const list = { name: 'Casandra Lange - Estaba en llamas', source: 'MusicBrainz', skipped: [], tracks: [{ artist: 'Casandra Lange', title: 'Cerca de la revolución', album: 'Estaba en llamas', duration: null }],
+      disco: { artista: 'Casandra Lange', titulo: 'Estaba en llamas', escrito: 'Charly García', edicion: { fuente: 'musicbrainz' as const, id: 'cl-1', artista: 'Casandra Lange', titulo: 'Estaba en llamas', anio: '1995', pais: 'AR', formato: 'CD', temas: 1, tipo: 'Album' } } }
+    const r = await bajarCarpetaEntera(list, {
+      datos, carpeta,
+      correr: (csv, trabajo) => {
+        const fila = fs.readFileSync(csv, 'utf8').split(/\r?\n/)[1]
+        nombres.push(fila.split(',')[0])
+        // solo a nombre de Charly García hay alguien que lo tiene
+        if (fila.startsWith('Charly García')) {
+          const dir = path.join(trabajo, path.basename(csv, '.csv')); fs.mkdirSync(dir, { recursive: true })
+          fs.writeFileSync(path.join(dir, '01 - Cerca de la revolución.mp3'), 'x')
+        }
+        return { done: Promise.resolve({ cancelled: false }), cancel: async () => {} }
+      },
+    })
+    expect(nombres).toEqual(['Casandra Lange', 'Charly García'])
+    expect(r.llegaron).toBe(1)
+    fs.rmSync(datos, { recursive: true, force: true })
+  })
 })

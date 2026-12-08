@@ -17,6 +17,8 @@ import { idioma, type Idioma } from '@paila/shared/idioma'
 import type { CopiaTuya } from '@paila/shared/napia'
 import { Q, T } from './wanted.textos'
 import { peorPrimero } from './peor-primero'
+import { alDerecho, artistasDe, sePuedeBuscar } from './buscable'
+export { sePuedeBuscar }
 
 const STATUSES: WantedStatus[] = ['pendiente', 'pedido', 'llego', 'reemplazado', 'ignorar']
 const ORDER: Record<WantedStatus, number> = { llego: 0, pendiente: 1, pedido: 2, reemplazado: 3, ignorar: 4 }
@@ -280,10 +282,12 @@ export class Wanted {
     const line = (i: WantedItem) => (i.artist ? `${i.artist} - ${i.title}` : i.title)
     // a sockseek y a NAPIA no van los que no se pueden buscar ("AudioTrack 08" sin artista: en la prueba de la persona 1, 31/10)
     const paraBuscar = format === 'napia-csv' || format === 'sockseek-txt' || format === 'sockseek-csv' ? items.filter(sePuedeBuscar) : items
+    // y dados vuelta si vienen al revés ("Anabel - Los Gardelitos"): solo lo que se busca, la lista de PAILA queda igual
+    const spell = paraBuscar === items ? null : artistasDe(this.db), derecho = spell ? paraBuscar.map((i) => alDerecho(i, spell)) : paraBuscar
     let text: string
-    if (format === 'sockseek-txt') text = sockseekTxt(paraBuscar)
-    else if (format === 'sockseek-csv') text = sockseekCsv(paraBuscar)
-    else if (format === 'napia-csv') text = napiaCsv(paraBuscar.map((i) => ({ ...i, tuya: tuyaDe(i) })))
+    if (format === 'sockseek-txt') text = sockseekTxt(derecho)
+    else if (format === 'sockseek-csv') text = sockseekCsv(derecho)
+    else if (format === 'napia-csv') text = napiaCsv(derecho.map((i) => ({ ...i, tuya: tuyaDe(i) })))
     else if (format === 'txt') text = [...new Set(items.map(line))].join('\r\n') + (items.length ? '\r\n' : '')
     else {
       const head = T.csvHead.split(';')
@@ -336,10 +340,4 @@ export class Wanted {
  *  quería bajar primero lo que mejora lo que ya tiene, sin los temas que les faltan a los discos). */
 export const soloQue = (i: { fileId: number | null }, que: WantedQue = 'todo') => que === 'todo' || (que === 'calidad') === (i.fileId != null)
 
-/** ¿Se puede buscar en Soulseek? Sin artista y con un título de pista genérico ("Track 01", "AudioTrack 08", "Pista 3") o vacío,
- *  no: nadie lo comparte con ese nombre. Primero hay que arreglarle el nombre (Arreglar nombres o Completar desde internet). */
-export function sePuedeBuscar(i: { artist: string | null; title: string | null }): boolean {
-  const t = (i.title ?? '').trim()
-  if ((i.artist ?? '').trim()) return !!t
-  return !!t && !/^(audio\s*)?(track|pista|tema|title|t[ií]tulo)?\s*[-_#.]?\s*\d+$/i.test(t)
-}
+

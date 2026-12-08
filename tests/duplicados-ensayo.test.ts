@@ -43,6 +43,24 @@ describe('ensayo general del punto 1: Duplicados', () => {
     } finally { lib.close(); fs.rmSync(dir, { recursive: true, force: true }) }
   })
 
+  it('con dos carpetas de música, se puede buscar solo en una (nota del autor, 31/10)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-dupraiz-'))
+    const lib = new Library(path.join(dir, 'paila.db'), null)
+    try {
+      for (const d of ['M', 'Copia']) fs.mkdirSync(path.join(dir, d))
+      const m = await lib.addRoot(path.join(dir, 'M'), [{ rel: '', kind: 'musica' }])
+      const copia = await lib.addRoot(path.join(dir, 'Copia'), [{ rel: '', kind: 'musica' }])
+      const ins = lib.db.prepare("INSERT INTO files (root_id, rel_path, size, mtime, kind, ext, duration, artist, title, probed_at) VALUES (?, ?, ?, 1, 'musica', 'flac', 230, 'Almafuerte', ?, '2026-10-31')")
+      // el mismo tema en las dos carpetas (la copia de prueba) y, en la copia, otro repetido adentro
+      ins.run(m.id, 'Almafuerte/Toro y pampa.flac', 100, 'Toro y pampa'); ins.run(copia.id, 'Almafuerte/Toro y pampa.flac', 101, 'Toro y pampa')
+      ins.run(copia.id, 'A/Sirva y siga.flac', 200, 'Sirva y siga'); ins.run(copia.id, 'B/Sirva y siga.flac', 201, 'Sirva y siga')
+      expect(await findDuplicates(lib.db, () => null)).toHaveLength(2)
+      expect(await findDuplicates(lib.db, () => null, undefined, undefined, { raiz: m.id })).toHaveLength(0)
+      const solo = await findDuplicates(lib.db, () => null, undefined, undefined, { raiz: copia.id })
+      expect(solo.map((g) => g.items.map((i) => i.rel).sort())).toEqual([['A/Sirva y siga.flac', 'B/Sirva y siga.flac']])
+    } finally { lib.close(); fs.rmSync(dir, { recursive: true, force: true }) }
+  })
+
   it('a igual nota y formato gana la copia que no satura, aunque tenga menos bitrate (el autor, 24/10)', () => {
     // "Karma Chameleon": se quedaba la de "DISCOROCK 2" (picos de +1,6 dB) y se iba la de slider.kz (−1,1 dB), las dos B y MP3 320
     const satura = item(1, 'DISCO CUMPLE/DISCOROCK/DISCOROCK 2/Culture Club - 09 - Karma Chameleon.mp3', { ext: 'mp3', kbps: 320, grade: 'B', clipEvents: 35, lufs: -8.7 })

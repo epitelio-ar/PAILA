@@ -13,6 +13,9 @@ import { AvisoRekordbox } from './AvisoRekordbox'
 import { REGLA_DE_FABRICA, recordarOrden, ultimoOrden } from './ordenUltimo'
 import { toast } from './toast'
 import { useAlCambiarCambios } from './hooks/useChanges'
+import { BloquesForma } from './OrdenarCarpetas'
+import { aRegla, deRegla } from './ordenarRegla'
+import { useAvanzado } from './avanzado'
 
 const T = textos({
   r1: { es: 'Artista / Año - Álbum / N.º - Título', en: 'Artist / Year - Album / No. - Title' },
@@ -106,6 +109,9 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
   // lo que se aplicó arriba (nombres, tags) cambia adónde va cada tema: se vuelve a calcular
   useAlCambiarCambios(() => setVuelta((v) => v + 1))
   const opciones = { rule, dest: dest.trim(), soloCarpetas }
+  // la regla en bloques (sin códigos); con modo avanzado, o si tiene algo que los bloques no arman, también escrita
+  const forma = deRegla(opciones)
+  const [avanzado] = useAvanzado()
 
   // la vista previa se calcula sola (sin "Ver vista previa"): al entrar y un ratito después de cada cambio
   useEffect(() => {
@@ -176,7 +182,8 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
         <input type="checkbox" checked={!soloCarpetas} onChange={(e) => setSoloCarpetas(!e.target.checked)} /> {T.cambiarNombres}
       </label>
       <p className="small"><button className="link" onClick={() => setPersonalizar(!personalizar)}>{personalizar ? T.ocultarRegla : T.personalizar}</button></p>
-      {personalizar && (<>
+      {personalizar && forma && <div className="ord-panel"><BloquesForma f={forma} setF={(f) => setRule(aRegla(f).rule)} /></div>}
+      {personalizar && (avanzado || !forma) && (<>
         <label className="form-row">{T.oEscribila}
           <input value={rule} onChange={(e) => setRule(e.target.value)} />
         </label>

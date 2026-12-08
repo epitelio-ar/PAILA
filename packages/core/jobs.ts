@@ -18,6 +18,8 @@ export interface JobState {
   label: string
   running: boolean
   done: number
+  /** Cuánto va del que está en curso (0 a 1): para que la barra no avance a saltos con archivos lentos (celular). */
+  parcial?: number
   total: number // 0 = no se sabe cuántos son (barra sin porcentaje)
   current: string
   found: number // cosas encontradas o convertidas, según el proceso
@@ -39,7 +41,7 @@ export interface RunOpts {
 
 export interface JobHandle {
   /** Actualiza lo que muestra la interfaz (se envía como mucho unas 8 veces por segundo). */
-  update(patch: Partial<Pick<JobState, 'done' | 'total' | 'current' | 'found' | 'errors' | 'problems'>>): void
+  update(patch: Partial<Pick<JobState, 'done' | 'parcial' | 'total' | 'current' | 'found' | 'errors' | 'problems'>>): void
   /** El usuario apretó Cancelar. */
   cancelled(): boolean
 }

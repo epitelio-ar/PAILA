@@ -1,5 +1,5 @@
 // Pantalla Completar desde internet: nombres oficiales (MusicBrainz, Deezer, Discogs, AcoustID), el género (Discogs y Last.fm,
-// Genres.tsx) y, con MusicBrainz, los datos que faltan (álbum, año, género, tapas). Todo se propone como cambios pendientes.
+// Genres.tsx) y, con MusicBrainz, los datos que faltan (álbum, año, género; las tapas, en Discos y tapas). Todo se propone como cambios pendientes.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MbProposal, MbStatus } from '@paila/shared/types'
 import type { PageKey } from './nav'
@@ -39,8 +39,9 @@ const T = textos({
   i1: { es: 'PAILA consulta ', en: 'PAILA checks ' },
   i2: { es: ' (una base de datos musical abierta) para completar el ', en: ' (an open music database) to fill in the ' },
   i3: { es: 'álbum, el año y el género', en: 'album, the year and the genre' },
-  i4: { es: ' de los temas que ya tienen artista y título, y ', en: ' of tracks that already have an artist and a title, and ' },
-  i5: { es: ' para las tapas. ', en: ' for the covers. ' },
+  i4: { es: ' de los temas que ya tienen artista y título. ', en: ' of tracks that already have an artist and a title. ' },
+  tapasAca: { es: 'Las tapas se buscan en un solo lugar:', en: 'Covers are looked up in one place only:' },
+  irTapas: { es: 'Discos y tapas', en: 'Albums and covers' },
   i6: { es: 'Solo se envía el artista, el título y la duración de cada tema. ', en: 'Only the artist, the title and the length of each track are sent. ' },
   i7: { es: 'Solo completa lo que está vacío', en: 'It only fills in what is empty' },
   i8: { es: ': nunca pisa un tag. Todo pasa por Cambios pendientes.', en: ': it never overwrites a tag. Everything goes through Pending changes.' },
@@ -109,10 +110,9 @@ function Cell({ p, field, on, onToggle }: { p: MbProposal; field: Field; on: boo
   return have ? <span className="mb-have" title={T.yaTieneTip}><i>{T.yaTiene}</i>{have}</span> : <span className="muted">—</span>
 }
 
-/** Completar desde internet (MusicBrainz y Cover Art Archive): año, álbum, género y tapas. Solo completa lo que está vacío. */
+/** Completar desde internet (MusicBrainz): año, álbum y género. Solo completa lo que está vacío. Las tapas, en Discos y tapas. */
 export default function Online({ onStaged, onGo }: { onStaged: () => void; onGo: (p: PageKey) => void }) {
   const mb = useJob('mb')
-  const covers = useJob('mbcovers')
   const [st, setSt] = useState<MbStatus | null>(null)
   const [props, setProps] = useState<MbProposal[] | null>(null)
   const [picked, setPicked] = useState<Map<number, Set<Field>>>(new Map())
@@ -146,15 +146,15 @@ export default function Online({ onStaged, onGo }: { onStaged: () => void; onGo:
   useEffect(() => { if (!mb?.running) return; const t = setInterval(() => { refresh().catch(() => {}) }, 8000); return () => clearInterval(t) }, [mb?.running, refresh])
   const wasRunning = useRef(false)
   useEffect(() => {
-    const running = !!mb?.running || !!covers?.running
+    const running = !!mb?.running
     if (wasRunning.current && !running) refresh()
     wasRunning.current = running
-  }, [mb?.running, covers?.running, refresh])
+  }, [mb?.running, refresh])
 
   // lo propuesto, aplicado o descartado arriba sale de esta lista solo (useAlCambiarCambios)
   useAlCambiarCambios(() => { refresh().catch(() => {}) })
   const run = (retry = false) => { setMsg(null); window.paila.mbRun(retry).catch((e) => setMsg(clean(e))) }
-  const busy = !!mb?.running || !!covers?.running
+  const busy = !!mb?.running
 
   const list = useMemo(() => (props ?? []).filter((p) => showSuspicious || !p.suspicious), [props, showSuspicious])
   const toggle = (id: number, field: Field, on: boolean) => setPicked((m) => { const t = new Map(m); const s = new Set(t.get(id) ?? []); on ? s.add(field) : s.delete(field); t.set(id, s); return t })
@@ -189,9 +189,10 @@ export default function Online({ onStaged, onGo }: { onStaged: () => void; onGo:
       <Plegable n={3} titulo={T.h3} estado={estados[2]} abierto={abierta === 3} onToggle={alternar(3)}>
       <Cabecera nivel={3} titulo={null} ayuda={<>
         <p>
-          {T.subMb} {T.i1}<b>MusicBrainz</b>{T.i2}<b>{T.i3}</b>{T.i4}<b>Cover Art Archive</b>{/* idioma-ok */}{T.i5}
+          {T.subMb} {T.i1}<b>MusicBrainz</b>{T.i2}<b>{T.i3}</b>{T.i4}
           {T.i6}<b>{T.i7}</b>{T.i8}
         </p>
+        <p className="small">{T.tapasAca} <button className="link" onClick={() => onGo('albums')}>{T.irTapas} →</button></p>
         {st && st.pending > 0 && <p className="muted small">{T.mbPermite(mins)}</p>}
         <p className="muted small"><b>{T.c1}</b>{T.c2}<span className="mb-key new">{T.c3}</span>{T.c4}<b>{T.c5}</b>{T.c6}{T.c7}<span className="mb-key have">{T.c8}</span>{T.c9}<b>{T.c10}</b>{T.c11}</p>
       </>} />

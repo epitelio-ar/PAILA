@@ -35,6 +35,8 @@ const T = textos({
 const FEAT = /^(?:feat\.?|ft\.?|featuring|with|con)\s/
 /** Lo que se agrega a un título y no cambia el tema: remasters, años, "explicit", "Original Mix" (Beatport), "Album Version"… */
 const RUIDO = /^(?:(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?(?:stereo\s+)?re ?master(?:ed)?(?:\s+(?:version|edition))?(?:\s+\d{4})?|\d{4}(?:\s+version)?|explicit(?:\s+version)?|clean(?:\s+version)?|original(?:\s+mix|\s+version)?|album(?:\s+version|\s+edit)?|single(?:\s+version)?|lp\s+version|mono|stereo|mono\s+version|stereo\s+version|bonus(?:\s+track)?|deluxe(?:\s+edition|\s+version)?|(?:\d+(?:st|nd|rd|th)\s+)?anniversary(?:\s+edition)?|from\s.+|taken\s+from\s.+|del\s+film\s.+|de\s+la\s+pelicula\s.+|banda\s+sonora.*|soundtrack.*)$/
+/** Quién lo produjo: "Prod. by Halpe", "Produced by…" (nadie lo escribe en el nombre del archivo). */
+const PROD = /^(?:prod|produced|producido)(?:\s+(?:by|por))?\s.+$/
 /** Otra versión del tema: remix, edit, en vivo, acústico… ("la versión original" los saca; core/versionwords.ts). */
 const VERSION = versionRe(['mezcla', 'vivo', 'grabacion', 'tipo'], { except: ['radio'] })
 /** Desde la palabra de versión hasta el final: lo de adelante es quien la hizo ("Furz Reworx" → "Furz"). */
@@ -50,7 +52,8 @@ const plano = (s: string) => fold(s).replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/
 function clase(dentro: string): Clase {
   const f = plano(dentro)
   if (FEAT.test(fold(dentro) + ' ')) return 'feat'
-  if (!f || RUIDO.test(f)) return 'ruido'
+  // "(Single Version; 2019 Remaster)", "(Prod. by Halpe)": de a pedazos, y si todos son agregados, es agregado (historial real, 08/12)
+  if (!f || RUIDO.test(f) || PROD.test(f) || dentro.split(/[;,/]/).every((p) => { const q = plano(p); return !q || RUIDO.test(q) || PROD.test(q) })) return 'ruido'
   if (VERSION.test(f)) return 'version'
   return 'otro'
 }

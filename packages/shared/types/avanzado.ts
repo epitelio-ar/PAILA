@@ -5,7 +5,9 @@ export interface InspectRow { label: string; value: string }
 /** Un bloque del inspector. `items`: una lista de cosas sueltas (playlists, cambios…); `empty`: qué decir si no hay nada. */
 export interface InspectSection { key: string; title: string; help?: string; rows: InspectRow[]; items?: string[]; empty?: string }
 /** Todo lo que PAILA ve y decide de un tema. */
-export interface TrackInspection { id: number; rel: string; abs: string | null; title: string; sections: InspectSection[] }
+/** Lo de arriba de todo, para leerlo de un vistazo (la cabecera del inspector). */
+export interface InspectSummary { artist: string | null; title: string | null; album: string | null; year: string | null; format: string; grade: string | null; says: string | null; bpm: number | null; camelot: string | null; duration: number | null; kind: string }
+export interface TrackInspection { id: number; rel: string; abs: string | null; title: string; sections: InspectSection[]; resumen?: InspectSummary }
 /** Resultado de buscar un tema por lo que escribió la persona: uno solo, varios parecidos o ninguno. */
 export type TrackLookup = { found: number } | { choices: { id: number; rel: string }[] } | null
 

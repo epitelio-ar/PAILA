@@ -1,7 +1,10 @@
 // IPC de tags: cambios pendientes, acciones masivas, tapas, acciones guardadas, asistente de nombres y completar desde internet.
 import fs from 'node:fs'
 import path from 'node:path'
-import { dialog, ipcMain, nativeImage } from 'electron'
+import { app, dialog, ipcMain, nativeImage } from 'electron'
+import { sonidoDe } from '@paila/core/sonido-mb'
+import { OnlineCache } from '@paila/core/online/http'
+import { AcoustId } from '@paila/core/online/sources'
 import type { SavedAction, TagAction } from '@paila/shared/types'
 import { coverFromBytes, readCover, type TagField } from '@paila/core/tagio'
 import { caseAction, fileNameToTags, folderToTags, mojibakeAction, numberTracks, replaceText, tagsToFileName, youtubeClean } from '@paila/core/tagactions'
@@ -28,16 +31,10 @@ const T = textos({
     es: (looked: number, found: number, errors: number) => `Se buscaron ${looked} temas y se encontraron ${found}${errors ? `; ${errors} con error` : ''}`,
     en: (looked: number, found: number, errors: number) => `Looked up ${cant(looked, 'track', 'tracks')} and found ${num(found)}${errors ? `; ${num(errors)} with an error` : ''}`,
   },
-  buscandoTapas: { es: 'Buscando tapas', en: 'Searching for covers' },
   leyendoBpm: { es: 'Leyendo el BPM y el tono de los tags', en: 'Reading the BPM and key from the tags' },
   leidosBpm: {
     es: (read: number, found: number) => `Se leyeron ${cant(read, 'tema', 'temas')}: ${num(found)} con BPM o tono en el tag`,
     en: (read: number, found: number) => `Read ${cant(read, 'track', 'tracks')}: ${num(found)} with a BPM or key in the tag`,
-  },
-  album: { es: (i: number, n: number) => `álbum ${i} de ${n}`, en: (i: number, n: number) => `album ${num(i)} of ${num(n)}` },
-  tapas: {
-    es: (releases: number, tracks: number, none: number) => `Tapas para ${releases} álbumes (${tracks} temas); ${none} sin tapa en internet`,
-    en: (releases: number, tracks: number, none: number) => `Covers for ${cant(releases, 'album', 'albums')} (${cant(tracks, 'track', 'tracks')}); ${num(none)} with no cover on the internet`,
   },
 })
 
@@ -177,6 +174,8 @@ export function registerTags(c: Ctx) {
   })
 
   // ---- completar desde internet (MusicBrainz) ----
+  // el disco y el año, primero por el sonido: lo que AcoustID reconoce por la huella (si hay clave de AcoustID)
+  musicbrainz.sonidoDe = sonidoDe(lib.db, new OnlineCache(lib.db), () => { const k = c.onlineKeys?.()?.acoustid; return k ? new AcoustId(k, `PAILA/${app.getVersion()} (https://github.com/epitelio-ar/PAILA)`) : null })
   ipcMain.handle('mb:status', () => {
     const cands = musicbrainz.candidates()
     let found = 0, none = 0, errors = 0, pending = 0
@@ -196,30 +195,4 @@ export function registerTags(c: Ctx) {
     const r = changes.stageMany(out, 'internet')
     return { staged: r.staged, held: r.held }
   })
-  // Tapas: una por release (no sospechoso), para los temas que no tienen tapa embebida.
-  ipcMain.handle('mb:covers', () => c.jobs.run('mbcovers', T.buscandoTapas, async (h) => {
-    const byRelease = new Map<string, number[]>()
-    for (const r of lib.db.prepare("SELECT file_id AS id, result FROM mb_lookup WHERE status = 'ok'").all() as { id: number; result: string }[]) {
-      const res = JSON.parse(r.result) as { releaseId: string | null; suspicious: boolean }
-      const f = lib.trackPath(r.id)
-      if (!res.releaseId || res.suspicious || !f || NO_WRITE.includes(path.extname(f).slice(1).toLowerCase())) continue
-      try { if (readCover(f)) continue } catch { continue }
-      byRelease.set(res.releaseId, [...(byRelease.get(res.releaseId) ?? []), r.id])
-    }
-    let releases = 0, tracks = 0, none = 0, done = 0
-    h.update({ total: byRelease.size })
-    for (const [rel, ids] of byRelease) {
-      if (h.cancelled()) break
-      h.update({ done: done++, current: T.album(done, byRelease.size), found: releases, errors: none })
-      try {
-        const bytes = await musicbrainz.cover(rel)
-        if (!bytes) { none++; continue }
-        const cover = coverFromBytes(bytes)
-        changes.stageMany(ids.map((id) => ({ id, field: 'cover' as const, value: cover })))
-        releases++; tracks += ids.length
-      } catch { none++ }
-    }
-    h.update({ done, found: releases, errors: none })
-    return { releases, tracks, none }
-  }, (r) => T.tapas(r.releases, r.tracks, r.none)))
 }

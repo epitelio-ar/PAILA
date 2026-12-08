@@ -71,6 +71,8 @@ export interface HistoryUndoResult {
 /** Un proceso largo en segundo plano (ver core/jobs.ts). */
 export interface JobState {
   kind: string; label: string; running: boolean; done: number; total: number; current: string
+  /** Cuánto va del que está en curso (0 a 1): la barra avanza de a poco con archivos lentos (celular). */
+  parcial?: number
   found: number; errors: number; startedAt: number; finishedAt: number | null; summary: string | null; cancelling: boolean; failed: boolean
   /** Qué archivos tuvieron problemas y por qué. */
   problems: { name: string; error: string }[]

@@ -9,6 +9,7 @@ import { pcmHash } from './audiohash'
 import { sniff } from './extensions'
 import { writeSeratoTag } from './seratotag'
 import { writeDjTag } from './djtag'
+import { saveFile } from './flacfix'
 import { tr } from '@paila/shared/idioma'
 import { T } from './tagio.textos'
 
@@ -230,9 +231,10 @@ function writeTagsRaw(file: string, changes: Partial<Record<TagField | 'cover' |
     }
     // el año a la vieja (TYER en un ID3v2.4) se pasa al cuadro nuevo solo si PAILA escribe el año: si no, queda como estaba
     if ('year' in changes) oldYearToNew(f)
-    f.save()
+    saveFile(f)
   } finally { f.dispose() }
 }
+
 
 /**
  * Algunos MP3 traen ceros de relleno entre el tag ID3v2 y el audio, sin que el tag los cuente como suyos. ffmpeg los

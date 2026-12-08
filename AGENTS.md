@@ -13,7 +13,7 @@ This guide is for any agent (Claude Code, Codex, Copilot, Cursor…) or person w
 - `docs/GLOSARIO.md`: the interface words (the same across the whole app), with their English version.
 
 ## Product rules (non-negotiable)
-1. **PAILA doesn't break anything.** Nothing is really deleted: there's its own trash (`_PAILA`) and the only real deletion is "Empty trash", by hand.
+1. **PAILA doesn't break anything.** What is removed goes to its own trash (`_PAILA`); real deletion is always by hand: "Empty trash" or "Delete for good" when applying.
 2. **Every change to files goes through "Pending changes"**: preview, apply with a backup and a check, and undo from the History.
    - **Everything that writes files goes through the single engine** (`packages/core/ops/`): the batch's prechecks (`checks.ts`), the journal, checking and confirming (`run.ts`), what goes outside your Music (`copy.ts`) and the backup of what changes inside files (`backup.ts`).
    - On screen, confirm with `ConfirmarBoton` and show the result with `Resultado` (`apps/paila/ui/src/Confirmar.tsx`).

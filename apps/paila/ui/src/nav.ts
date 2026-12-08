@@ -11,7 +11,7 @@ export type PageKey =
   | 'silencios'  // recortar silencios (en Sonido y desde el Centro de problemas)
   | 'sonido'  // Sonido, una sola historia (MASTERPLAN-5, etapa 5): suena mal → NAPIA → llegó → aplicar
   | 'ficha'  // la ficha de un tema en grande (desde el panel o desde Escuchando)
-  | 'muestrario'  // pantalla oculta de desarrollo (Ctrl+Mayús+M)
+  | 'muestrario'  // pantalla oculta de desarrollo (solo con Ctrl+Mayús+M; no está en la barra ni en Ctrl+K, el autor 05/12)
   | 'inspector' | 'cola' | 'registro'  // el modo avanzado (avanzado.ts)
 
 export interface NavItem { page: PageKey; label: string; icon: IconName; help: string }
@@ -36,7 +36,7 @@ export const NAV_GROUPS: { id: string; title: string; items: NavItem[] }[] = [
     items: [
       { page: 'ordenar', label: tr({ es: 'Ordenar todo', en: 'Organize everything' }), icon: 'wand', help: tr({ es: 'Todo lo que PAILA propone para tu música (repetidos, nombres, internet, tapas y carpetas) en una sola lista, con lo dudoso aparte y un solo Aplicar', en: 'Everything PAILA suggests for your music (repeats, names, internet, covers and folders) in a single list, with the doubtful things apart and a single Apply' }) },
       { page: 'tidy', label: tr({ es: 'Arreglar nombres y tags', en: 'Fix names and tags' }), icon: 'wand', help: tr({ es: '1. Completa tags y limpia nombres de toda la Música, con vista previa', en: '1. Fills in tags and cleans up names across your whole Music, with a preview' }) },
-      { page: 'online', label: tr({ es: 'Completar desde internet', en: 'Fill in from the internet' }), icon: 'globe', help: tr({ es: '2. Nombres oficiales, álbum, año, género y tapas desde MusicBrainz, Deezer, Discogs, Last.fm y AcoustID (necesita internet)', en: '2. Official names, album, year, genre and covers from MusicBrainz, Deezer, Discogs, Last.fm and AcoustID (needs internet)' }) },
+      { page: 'online', label: tr({ es: 'Completar desde internet', en: 'Fill in from the internet' }), icon: 'globe', help: tr({ es: '2. Nombres oficiales, álbum, año y género desde MusicBrainz, Deezer, Discogs y AcoustID (necesita internet; las tapas, en Discos y tapas)', en: '2. Official names, album, year and genre from MusicBrainz, Deezer, Discogs and AcoustID (needs internet; covers are in Albums and covers)' }) },
       { page: 'dups', label: tr({ es: 'Duplicados', en: 'Duplicates' }), icon: 'copy', help: tr({ es: '3. El mismo archivo o el mismo tema repetido: te quedás con el mejor', en: '3. The same file or the same track more than once: you keep the best one' }) },
       { page: 'organize', label: tr({ es: 'Organizar carpetas', en: 'Organize folders' }), icon: 'tree', help: tr({ es: '4. Acomoda tu Música en carpetas según los tags, con vista previa y deshacer', en: '4. Arranges your Music into folders based on the tags, with a preview and undo' }) },
       { page: 'albums', label: tr({ es: 'Discos y tapas', en: 'Albums and covers' }), icon: 'disc', help: tr({ es: 'Qué temas le faltan a cada disco y tapas en buena resolución', en: 'Which tracks each album is missing, and covers in good resolution' }) },
@@ -60,7 +60,7 @@ export const NAV_GROUPS: { id: string; title: string; items: NavItem[] }[] = [
     items: [
       { page: 'requests', label: tr({ es: 'Traer una lista', en: 'Bring in a list' }), icon: 'import', help: tr({ es: 'Una playlist de otro programa o página (un .csv, un .m3u o una lista en texto): PAILA la arma con lo que tenés y lo que falta va a la lista «Faltan o suenan mal»', en: "A playlist from another program or website (a .csv, an .m3u or a plain-text list): PAILA builds it from what you have, and what's missing goes to the \"Missing or low quality\" list" }) },
       { page: 'folderpl', label: tr({ es: 'Carpetas → Playlists', en: 'Folders → Playlists' }), icon: 'layers', help: tr({ es: 'Convierte tus carpetas-playlist en playlists de verdad, sin mover ni copiar archivos', en: 'Turns your playlist folders into real playlists, without moving or copying files' }) },
-      { page: 'carry', label: tr({ es: 'Llevar la música', en: 'Take your music along' }), icon: 'send', help: tr({ es: 'Al celular (en AAC o MP3, ocupa menos), al auto o a un pendrive, a otros programas de la compu (.m3u8) o a tu servidor casero (Plex, Jellyfin, Navidrome)', en: 'To your phone (as AAC or MP3, takes less space), to the car or a USB drive, to other programs on your computer (.m3u8) or to your home server (Plex, Jellyfin, Navidrome)' }) },
+      { page: 'carry', label: tr({ es: 'Llevar la música', en: 'Take your music along' }), icon: 'send', help: tr({ es: 'Al pendrive o al auto, al celular (en AAC o MP3, ocupa menos), a otros programas de la compu (.m3u8), a tu servidor casero (Plex, Jellyfin, Navidrome) o a otra compu', en: 'To a USB drive or the car, to your phone (as AAC or MP3, takes less space), to other programs on your computer (.m3u8), to your home server (Plex, Jellyfin, Navidrome) or to another computer' }) },
     ],
   },
   {
@@ -88,7 +88,6 @@ export const NAV_AVANZADO: NavItem[] = [
   { page: 'inspector', label: tr({ es: 'Inspeccionar un tema', en: 'Inspect a track' }), icon: 'search', help: tr({ es: 'Todo lo que PAILA ve y decide de un tema, con los datos crudos (lo mismo que «npm run tema»)', en: 'Everything PAILA sees and decides about a track, with the raw data (same as «npm run tema»)' }) },
   { page: 'cola', label: tr({ es: 'Cola del análisis', en: 'Analysis queue' }), icon: 'queue', help: tr({ es: 'Qué espera el análisis, pasada por pasada, y qué temas no se pudieron leer', en: "What the analysis has waiting, pass by pass, and which tracks couldn't be read" }) },
   { page: 'registro', label: tr({ es: 'Registro de operaciones', en: 'Operations log' }), icon: 'history', help: tr({ es: 'El diario de lo que PAILA hizo (o dejó a medias) sobre tus archivos, y los últimos errores', en: 'The log of what PAILA did (or left half-done) to your files, and the latest errors' }) },
-  { page: 'muestrario', label: tr({ es: 'Muestrario de diseño', en: 'Design showcase' }), icon: 'sparkle', help: tr({ es: 'Todos los componentes de PAILA y NAPIA en todos sus estados, en los dos estilos y en cabina', en: 'Every PAILA and NAPIA component in all its states, in both styles and in booth mode' }) },
 ]
 
 /** Las secciones de Configuración: el índice de arriba de esa pantalla y Ctrl+K llevan directo a cada una (repaso del 24/10:
@@ -138,7 +137,7 @@ export function paginaAlRecargar(): PageKey | null {
 /** Adónde lleva el cartelito de arriba de cada trabajo en curso (jobs.run en electron/ipc): a la pantalla donde se ve su avance.
  *  Faltaba 'covers' y el de «Buscando tapas» no llevaba a ningún lado (nota del autor, 05/12). */
 export const PAGINA_DE_TRABAJO: Record<string, PageKey> = {
-  mb: 'online', mbcovers: 'online', names: 'online', genres: 'online', isrc: 'online', 'isrc-deezer': 'online',
+  mb: 'online', names: 'online', genres: 'online', isrc: 'online', 'isrc-deezer': 'online',
   covers: 'albums', albums: 'albums', gain: 'volumen', recortar: 'silencios', shrink: 'space', dups: 'dups', organize: 'organize',
   inbox: 'inbox', comprimidos: 'comprimidos', 'comprimidos-sacar': 'comprimidos', 'comprimidos-papelera': 'comprimidos',
   djconvert: 'rekordbox', djtags: 'rekordbox', grid: 'rekordbox', 'traer-huella': 'rekordbox', separar: 'separar', 'separar-modelo': 'separar',

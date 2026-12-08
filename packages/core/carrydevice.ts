@@ -11,6 +11,9 @@ const T = textos({
   seCorto: { es: 'Se cortó la conexión con el celular: lo que falta se pasa la próxima vez (sigue donde quedó)', en: 'The connection to the phone was lost: what is left goes over next time (it picks up where it stopped)' },
 })
 
+/** Bytes por milisegundo que se suponen hasta medir los primeros archivos (unos 4 MB/s, un celular lento por cable). */
+const VELOCIDAD_INICIAL = 4000
+
 /** Lo que hace falta del celular (en la app, el puente de core/mtp.ts; en los tests, uno de mentira). */
 export interface DeviceSink {
   copy(root: string, parts: string[], local: string, name: string, size: number): Promise<'sent' | 'already'>
@@ -23,7 +26,7 @@ export interface DeviceSink {
  * llegó, borra la carpeta temporal (es una copia: los originales y lo del celular no se tocan).
  */
 export async function sendToDevice(plan: PhonePlan, res: PhoneResult, sink: DeviceSink, t: PhoneTarget, opts: {
-  onProgress?: (p: { done: number; total: number; current: string; errors: number }) => void
+  onProgress?: (p: { done: number; total: number; current: string; errors: number; parcial?: number }) => void
   isCancelled?: () => boolean
   /** Llegó entero al celular (o ya estaba igual): para anotarlo en el Historial. */
   onSent?: (rel: string, size: number) => void
@@ -34,7 +37,11 @@ export async function sendToDevice(plan: PhonePlan, res: PhoneResult, sink: Devi
   const out = { sent: 0, already: 0, folder: plan.deviceFolder ?? base.join(' › ') }
   res.device = out
   let done = 0, errors = 0, inARow = 0
-  const report = (current: string) => opts.onProgress?.({ done, total: files.length, current, errors })
+  const report = (current: string, parcial = 0) => opts.onProgress?.({ done, total: files.length, current, errors, parcial })
+  // el puente al celular no dice cuánto lleva de cada archivo: con lo que tardaron los anteriores se estima, así la barra
+  // avanza de a poco y no a saltos de a un tema (nota del autor: "se siente frenada"); nunca pasa del 95 % del archivo
+  let bytes = 0, ms = 0
+  const ritmo = () => (ms > 2000 && bytes > 0 ? bytes / ms : VELOCIDAD_INICIAL)
   for (const rel of files) {
     if (opts.isCancelled?.()) { res.cancelled = true; break }
     report(rel)
@@ -42,9 +49,11 @@ export async function sendToDevice(plan: PhonePlan, res: PhoneResult, sink: Devi
     const segs = rel.split('/')
     try {
       const size = fs.statSync(local).size
-      const r = await sink.copy(t.id, [...base, ...segs.slice(0, -1)], local, segs[segs.length - 1], size)
+      const desde = Date.now()
+      const tic = setInterval(() => report(rel, Math.min(0.95, ((Date.now() - desde) * ritmo()) / Math.max(1, size))), 400)
+      const r = await sink.copy(t.id, [...base, ...segs.slice(0, -1)], local, segs[segs.length - 1], size).finally(() => clearInterval(tic))
       if (r === 'sent') out.sent++; else out.already++
-      if (r === 'sent') opts.onSent?.(rel, size)
+      if (r === 'sent') { bytes += size; ms += Date.now() - desde; opts.onSent?.(rel, size) }
       inARow = 0
     } catch (e) {
       errors++; inARow++

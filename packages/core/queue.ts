@@ -208,7 +208,7 @@ export async function analyzeLibrary(lib: Library, run: AnalysisRunner, ffmpeg: 
     // la energía de lo recién analizado, con lo calibrado a oído (si se calibró; si no, ya quedó la de siempre)
     if (analyzed && calibration(lib.db)) recomputeEnergy(lib.db)
     // la pasada precisa va última: es la que menos apuro tiene (confirma, no cambia)
-    const confirmed = lib.cancel ? 0 : await precisePass(lib, run, ffmpeg, bases, slots, lib.secondOpinion?.() ?? null)
+    const confirmed = lib.cancel || !lib.conPrecisa() ? 0 : await precisePass(lib, run, ffmpeg, bases, slots, lib.secondOpinion?.() ?? null)
 
     lib.status.phase = lib.cancel
       ? T.detenido(lib.status.probed, lib.status.toProbe)

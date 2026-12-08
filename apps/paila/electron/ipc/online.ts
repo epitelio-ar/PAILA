@@ -65,7 +65,7 @@ export function registerOnline(c: Ctx) {
     discogs: own.discogs() ?? (BUILT_IN.discogsKey && BUILT_IN.discogsSecret ? { key: BUILT_IN.discogsKey, secret: BUILT_IN.discogsSecret } : null),
     acoustid: own.acoustid() ?? BUILT_IN.acoustid ?? null,
     audd: useAudd() ? own.audd() : null, // AudD: solo con la clave de cada uno y si lo prendió
-    lastfm: own.lastfm() ?? BUILT_IN.lastfm ?? null,
+    lastfm: own.lastfm() ?? null, // la de PAILA no: desde el 01/12/2026 Last.fm solo atiende cuentas Pro (core/online/lastfm.ts)
   })
   const lastTest = (s: KeyService): KeyTest | null => { try { const v = c.setting(K.test(s)); return v ? JSON.parse(v) as KeyTest : null } catch { return null } }
   const useDeezer = () => c.setting(K.deezer) !== '0'
@@ -77,7 +77,7 @@ export function registerOnline(c: Ctx) {
     const discogs: KeyStatus = { own: !!d, ...(d ? { kind: 'token' in d ? 'token' as const : 'app' as const } : {}), builtIn: !!(BUILT_IN.discogsKey && BUILT_IN.discogsSecret), test: lastTest('discogs') }
     const acoustid: KeyStatus = { own: !!own.acoustid(), builtIn: !!BUILT_IN.acoustid, test: lastTest('acoustid') }
     const audd: KeyStatus = { own: !!own.audd(), builtIn: false, test: lastTest('audd') }
-    const lastfm: KeyStatus = { own: !!own.lastfm(), builtIn: !!BUILT_IN.lastfm, test: lastTest('lastfm') }
+    const lastfm: KeyStatus = { own: !!own.lastfm(), builtIn: false, test: lastTest('lastfm') }
     return { discogs, acoustid, audd, lastfm, deezer: useDeezer(), auddOn: useAudd(), secure: safeStorage.isEncryptionAvailable() }
   }
   const clearTest = (s: KeyService) => c.lib.db.prepare('DELETE FROM settings WHERE key = ?').run(K.test(s))

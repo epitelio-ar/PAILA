@@ -154,7 +154,7 @@ export class Progress {
     } else if (outcome === 'Failed') {
       const reason = String(d.failureReason ?? '')
       const known = FAILURES[reason]
-      t.state = known?.[0] ?? 'fallo'; t.percent = null
+      t.state = known?.[0] ?? 'fallo'; t.percent = null; t.motivo = reason || null
       t.detail = known ? known[1]() : reason && reason !== 'None' ? T.sockseekDice(reason) : T.noSePudo
     } else if (outcome === 'Cancelled') { t.state = 'cancelado'; t.percent = null }
     else if (/download/i.test(phase)) { t.state = 'bajando'; t.percent ??= 0 }

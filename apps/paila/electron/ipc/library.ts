@@ -86,6 +86,8 @@ export function registerLibrary(c: Ctx) {
   ipcMain.handle('insights', () => lib.insights())
   // "Herramientas para DJ y producción": apagadas de fábrica; quien había elegido DJ o producción las tiene prendidas (se pasa una vez)
   const djToolsNow = () => resolveDjTools(c.setting(DJ_TOOLS_SETTING), c.setting(LEGACY_USE_PROFILE), c.setting(USE_PROFILE_ASKED))
+  // la segunda pasada (confirmar BPM y tono) corre solo con las herramientas para DJ: a quien no pincha no le sirve (el autor, 05/12)
+  lib.conPrecisa = djToolsNow
   ipcMain.handle('profile:get', () => {
     const on = djToolsNow()
     if (c.setting(DJ_TOOLS_SETTING) == null) c.setSetting(DJ_TOOLS_SETTING, on ? '1' : '0')

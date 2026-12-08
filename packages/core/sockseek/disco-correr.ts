@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { AUDIO_EXT } from '../files'
 import { anotarBajados, DESCARTADOS, entregar, rutasTrabajo } from './carpetas'
-import { emparejar, filaCarpeta, nombreDisco } from './disco'
+import { artistaJunto, emparejar, filaCarpeta, nombreDisco } from './disco'
 import { loose } from '../names'
 import type { NapiaList, IntentoCarpeta, TemaDisco } from '@paila/shared/napia'
 
@@ -36,7 +36,20 @@ const audios = (dir: string): string[] => {
 const CABEZA = 'filepath,artist,album,title,length,tracktype,state,failurereason\n'
 
 /** Un pedido de carpeta entera: el disco, los temas que se quieren de él y cuántos archivos tiene que tener la carpeta ("12" o "5+"). */
-export interface PedidoCarpeta { artista: string; titulo: string; temas: TemaDisco[]; cantidad: number | string }
+export interface PedidoCarpeta { artista: string; titulo: string; temas: TemaDisco[]; cantidad: number | string
+  /** Otros nombres del artista para buscar la carpeta si con el primero no llega nada ("Alma fuerte" → "Almafuerte", un seudónimo). */
+  otros?: string[] }
+
+/** Los otros nombres con que vale la pena buscar la carpeta: el escrito (si era otro) y el nombre todo junto; sin repetir. */
+export function otrosNombres(artista: string, ...mas: (string | null | undefined)[]): string[] {
+  const out: string[] = []
+  for (const x of [...mas, artistaJunto(artista)]) {
+    const y = x?.trim()
+    if (y && y.toLowerCase() !== artista.trim().toLowerCase() && !out.some((o) => o.toLowerCase() === y.toLowerCase())) out.push(y)
+  }
+  // cada nombre es una búsqueda más en Soulseek (y cuentan para el límite): como mucho dos
+  return out.slice(0, 2)
+}
 
 /** El primer intento de un disco. Devuelve cuántos llegaron bien y cuántos truchos, de cuántos tiene la edición. */
 export async function bajarCarpetaEntera(list: NapiaList, d: CarpetaDeps): Promise<IntentoCarpeta> {
@@ -44,7 +57,7 @@ export async function bajarCarpetaEntera(list: NapiaList, d: CarpetaDeps): Promi
   const oficial: TemaDisco[] = list.tracks.map((t, i) => ({ n: i + 1, artist: t.artist, title: t.title, duration: t.duration }))
   const intento: IntentoCarpeta = { llegaron: 0, truchos: 0, de: oficial.length }
   d.onCambio?.(intento)
-  await unaCarpeta(list.name, { artista: disco.artista, titulo: disco.titulo, temas: oficial, cantidad: oficial.length }, d, intento)
+  await unaCarpeta(list.name, { artista: disco.artista, titulo: disco.titulo, temas: oficial, cantidad: oficial.length, otros: otrosNombres(disco.artista, disco.escrito) }, d, intento)
   return intento
 }
 
@@ -66,7 +79,7 @@ export function discosDeLista(tracks: { artist: string; title: string; album: st
     grupos.set(k, g)
   }
   // la carpeta tiene que tener por lo menos esos temas (no se sabe cuántos tiene el disco)
-  return [...grupos.values()].filter((g) => g.temas.length >= minimo).map((g) => ({ ...g, cantidad: `${g.temas.length}+` }))
+  return [...grupos.values()].filter((g) => g.temas.length >= minimo).map((g) => ({ ...g, cantidad: `${g.temas.length}+`, otros: otrosNombres(g.artista) }))
 }
 
 /** El primer intento de una lista común: la carpeta entera de cada disco del que se piden varios temas (ver `discosDeLista`). */
@@ -81,6 +94,14 @@ export async function bajarCarpetasDeLista(list: NapiaList, discos: PedidoCarpet
 }
 
 async function unaCarpeta(lista: string, g: PedidoCarpeta, d: CarpetaDeps, intento: IntentoCarpeta): Promise<void> {
+  // con el nombre oficial primero; si no llegó nada, con los otros ("Alma fuerte" → "Almafuerte"; el seudónimo o el nombre de siempre)
+  for (const artista of [g.artista, ...(g.otros ?? [])]) {
+    const r = await unNombre(lista, { ...g, artista }, d, intento)
+    if (r !== 'vacia' || d.cortado?.()) return
+  }
+}
+
+async function unNombre(lista: string, g: PedidoCarpeta, d: CarpetaDeps, intento: IntentoCarpeta): Promise<'cortada' | 'vacia' | 'llego'> {
   const nombre = `${nombreDisco(g.artista, g.titulo)} - carpeta entera`
   const rt = rutasTrabajo(d.datos, nombre)
   fs.mkdirSync(rt.carpeta, { recursive: true }); fs.mkdirSync(path.dirname(rt.indice), { recursive: true })
@@ -90,8 +111,10 @@ async function unaCarpeta(lista: string, g: PedidoCarpeta, d: CarpetaDeps, inten
   const r = d.correr(csv, rt.trabajo, rt.indice)
   const fin = await r.done
   try {
-    if (fin.cancelled || d.cortado?.()) return
-    const pares = emparejar(g.temas, audios(rt.carpeta), g.artista, g.titulo)
+    if (fin.cancelled || d.cortado?.()) return 'cortada'
+    const llegados = audios(rt.carpeta)
+    if (!llegados.length) return 'vacia'
+    const pares = emparejar(g.temas, llegados, g.artista, g.titulo)
     const entregados: { artist: string; title: string; album: string; duration: number | null; path: string }[] = []
     for (const tema of g.temas) {
       const f = pares.get(tema.n)
@@ -109,6 +132,7 @@ async function unaCarpeta(lista: string, g: PedidoCarpeta, d: CarpetaDeps, inten
       if (!fs.existsSync(indiceLista)) fs.writeFileSync(indiceLista, CABEZA)
       anotarBajados(indiceLista, entregados)
     }
+    return 'llego'
   } finally {
     // lo que sobró de la carpeta (bonus, tapas, lo que no se pareció a ningún tema) y el pedido: fuera, era solo para este intento
     if (!fin.cancelled) for (const x of [rt.carpeta, rt.indice, csv]) fs.rmSync(x, { recursive: true, force: true })

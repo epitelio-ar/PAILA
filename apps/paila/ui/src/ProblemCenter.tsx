@@ -6,6 +6,7 @@ import { Boton, Cabecera, Info, PantallaVacia, Rico } from '@paila/diseno'
 import { textos, plural, num } from '@paila/shared/idioma'
 import { Icon, type IconName } from './icons'
 import { PROBLEMS, type ProblemKey } from './problems'
+import { espacioEn } from './Space'
 import { bytes, n } from './format'
 import type { PageKey } from './nav'
 import { useProfile } from './profile'
@@ -44,6 +45,7 @@ const ARREGLO: Partial<Record<ProblemKey, Arreglo>> = {
   // son B: en la Lista entran solo con su casilla (destildada de fábrica), así que se tilda antes de ir
   mp3like: { page: 'wishlist', cta: T.original, prep: async () => window.paila.wanted({ ...(await window.paila.wantedCriteria()), mp3like: true }) },
   no_tags: { page: 'tidy', cta: T.arreglar },
+  // sin las herramientas para DJ, a Espacio → Formatos difíciles (convertir no es solo de DJ: el autor, 05/12)
   rekordbox: { page: 'rekordbox', cta: T.convertir },
   silence: { page: 'silencios', cta: T.recortar },
 }
@@ -54,7 +56,7 @@ const ESTILO: Record<ProblemKey, Estilo> = {
   bpm_doubtful: { icon: 'activity', tone: 'info' }, silence: { icon: 'info', tone: 'info' },
 }
 /** Los problemas que solo le importan a quien usa las herramientas para DJ: sin ellas no se ven (hallazgo 9). */
-export const PROBLEMAS_DJ: ReadonlySet<ProblemKey> = new Set<ProblemKey>(['rekordbox', 'bpm_doubtful'])
+export const PROBLEMAS_DJ: ReadonlySet<ProblemKey> = new Set<ProblemKey>(['bpm_doubtful'])
 const COLOR = { error: 'var(--error)', atencion: 'var(--atencion)', info: 'var(--info)' }
 const FONDO = { error: 'var(--error-suave)', atencion: 'var(--atencion-suave)', info: 'var(--info-suave)' }
 
@@ -74,7 +76,7 @@ export default function ProblemCenter({ stats, onProblem, onGo }: { stats: Libra
         <div className="grupos-problemas">
           {grupos.map((g) => {
             const e = ESTILO[g.key]
-            const fix = ARREGLO[g.key]
+            const fix: Arreglo | undefined = g.key === 'rekordbox' && !djTools ? { page: 'space', cta: T.convertir, prep: async () => espacioEn('formatos') } : ARREGLO[g.key]
             return (
               <div key={g.key} className="grupo-problema una-linea clicable" role="button" tabIndex={0} title={`${T.verTemas(g.label)}. ${g.help}`}
                 onClick={() => onProblem(g.key)} onKeyDown={(ev) => { if (ev.key === 'Enter' && ev.target === ev.currentTarget) onProblem(g.key) }}>

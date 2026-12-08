@@ -121,3 +121,5 @@
 .pie-menu-acciones { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin-top: 4px; }
 .pie-menu-acciones .btn { justify-content: flex-start; }
 .side-pie-btn[data-page="settings"] { flex-grow: 1.45; }
+/* en un grupo de dos versiones, «A la papelera» separado del botón Escuchar */
+.dup-a-papelera { margin-left: var(--sp-3); }

@@ -85,7 +85,7 @@ describe('4. Un disco con varias ediciones: no elige sola', () => {
     const ui = leer('apps/napia/ui/src/UnDisco.tsx')
     // con una sola edición sigue como antes (la trae sola); con varias, ninguna elegida hasta que se toca
     // (salvo que MusicBrainz no haya contestado: puede haber más, y no se elige sola)
-    expect(ui).toMatch(/if \(r\.ediciones\.length === 1 && !r\.sinMusicbrainz\) void elegir\(r\.ediciones\[0\]\)/)
+    expect(ui).toMatch(/if \(r\.ediciones\.length === 1 && !r\.sinMusicbrainz && !r\.ediciones\[0\]\.otroArtista\) void elegir\(r\.ediciones\[0\]\)/)
     expect(ui).toMatch(/e\.sugerida && <><Pildora tone="ok">\{T\.sugerida\}<\/Pildora><Info tip=\{T\.sugeridaTip\} \/><\/>/)
     expect(ui).not.toMatch(/elegir\(r\[sugerida|\.find\(\(e\) => e\.sugerida\)/)
   })

@@ -9,6 +9,7 @@ import NOVEDADES_ES from '../../../../docs/NOVEDADES.md?raw'
 import NOVEDADES_EN from '../../../../docs/NOVEDADES.en.md?raw'
 import { useUpdates } from './UpdateNotice'
 import { toast } from './toast'
+import ModoCreador from './ModoCreador'
 
 const T = textos({
   queHay: { es: (v: string) => `Qué hay de nuevo en ${v}`, en: (v: string) => `What's new in ${v}` },
@@ -95,6 +96,7 @@ export function DiagnosticSettings() {
     <h4>{T.algoMal} <Info tip={T.algoMalTip} /></h4>
     <p className="muted small">{T.algoMalTexto}</p>
     <div className="row"><Boton size="sm" variant="ghost" disabled={busy} onClick={show}>{T.exportarDiag}</Boton></div>
+    <ModoCreador />
     {files && (
       <Ventana onClose={() => setFiles(null)} busy={busy} className="diag-ventana">
         <Cabecera nivel={3} titulo={T.diagTitulo} sub={T.diagSub} />

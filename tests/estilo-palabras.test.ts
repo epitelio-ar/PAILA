@@ -14,12 +14,14 @@ describe('estilo: palabras con su ⓘ (MASTERPLAN-5, etapa 6)', () => {
     for (const p of PROBLEMS) expect(p.help.length, p.key).toBeGreaterThan(30)
     expect(leer('apps/paila/ui/src/ProblemCenter.tsx')).toContain('<Info tip={g.help} />')
   })
-  it('«Rekordbox no los lee» y «BPM dudoso» solo se ven con las herramientas para DJ prendidas', () => {
-    expect([...PROBLEMAS_DJ].sort()).toEqual(['bpm_doubtful', 'rekordbox'])
-    expect(leer('apps/paila/ui/src/ProblemCenter.tsx')).toMatch(/djTools \|\| !PROBLEMAS_DJ\.has/)
+  it('«BPM dudoso» solo se ve con las herramientas para DJ prendidas; los formatos difíciles, siempre (el autor, 05/12: convertir no es solo de DJ)', () => {
+    expect([...PROBLEMAS_DJ].sort()).toEqual(['bpm_doubtful'])
+    const src = leer('apps/paila/ui/src/ProblemCenter.tsx')
+    expect(src).toMatch(/djTools \|\| !PROBLEMAS_DJ\.has/)
+    expect(src).toContain("g.key === 'rekordbox' && !djTools ? { page: 'space'")
   })
   it('en Duplicados, «byte a byte», «huella acústica» y «comparten N s» se explican junto al motivo del grupo', () => {
-    const src = leer('apps/paila/ui/src/Duplicates.tsx')
+    const src = leer('apps/paila/ui/src/Duplicates.tsx') + leer('apps/paila/ui/src/Duplicates.textos.ts')
     expect(src).toContain('<Info tip={T.porQueTip} />')
     for (const palabra of ['Byte a byte', 'Huella acústica', 'Comparten N s']) expect(src).toContain(palabra)
   })

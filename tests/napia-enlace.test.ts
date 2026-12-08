@@ -42,6 +42,9 @@ describe('lo que NAPIA no consiguió vuelve a la lista', () => {
     expect(marcarNoConseguidos(db, [{ artist: 'la renga', title: 'Ruta 40' }], '2026-11-01')).toBe(1)
     const notas = db.prepare('SELECT note FROM wanted ORDER BY id').all() as { note: string }[]
     expect(notas.map((n) => n.note)).toEqual(['no_soulseek:2026-11-01', '', ''])
+    // lo que se buscó dado vuelta (core/buscable.ts, alDerecho) también se marca
+    db.exec("INSERT INTO wanted (artist, title, status) VALUES ('Anabel', 'Los Gardelitos', 'pedido')")
+    expect(marcarNoConseguidos(db, [{ artist: 'Los Gardelitos', title: 'Anabel' }], '2026-12-08')).toBe(1)
   })
 })
 

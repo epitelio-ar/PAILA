@@ -23,7 +23,8 @@
 .cols-menu label { font-size: var(--fs-sm); display: flex; align-items: center; }
 
 /* cambios pendientes */
-.changes-bar { max-height: 40vh; overflow: auto; background: var(--accent-soft); border-bottom: 1px solid var(--accent-line); padding: 8px var(--sp-4); }
+/* flex: none: dentro de la columna se achicaba y la confirmación de Aplicar quedaba cortada (la casilla «Borrar definitivo» no se veía, 05/12) */
+.changes-bar { flex: none; max-height: 40vh; overflow: auto; background: var(--accent-soft); border-bottom: 1px solid var(--accent-line); padding: 8px var(--sp-4); }
 .changes-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .changes-table { width: 100%; margin-top: 8px; font-size: var(--fs-sm); border-collapse: collapse; max-height: 240px; display: block; overflow: auto; }
 .changes-table th, .changes-table td { text-align: left; padding: 3px 12px 3px 0; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }

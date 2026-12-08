@@ -47,6 +47,8 @@ export interface NapiaOptions {
   /** No bajar los temas que ya están en la biblioteca de PAILA en buena calidad (lo que tenés en mala calidad se baja para reemplazarlo). */
   saltearTenes: boolean
   /** Que lo bajado llegue con el nombre del archivo y los tags (artista y título) como en la lista (core/sockseek/nombres.ts). Sin el dato: sí. */
+  /** Al terminar una lista, volver a buscar solo y a fondo lo que "nadie tenía" con ese nombre (core/sockseek/otra-vuelta.ts). Sin el dato: sí. */
+  otraVuelta?: boolean
   arreglarNombres?: boolean
   /** Si en la lista dice "en vivo", "acústico", "demo"…, buscar la versión de estudio (core/sockseek/args.ts, deEstudio). Sin el dato: sí. */
   preferirEstudio?: boolean
@@ -125,6 +127,8 @@ export interface TrackProgress {
   total?: number | null
   /** La calidad real, revisada apenas terminó de bajar (core/sockseek/calidad.ts). null: no se revisó (o no hacía falta). */
   calidad?: RevisionCalidad | null
+  /** Por qué no se pudo, como lo dice sockseek ("NoSearchResults"…): para la otra vuelta sola (core/sockseek/otra-vuelta.ts). */
+  motivo?: string | null
 }
 
 export type ProblemKind = 'sinCuenta' | 'claveMal' | 'caido' | 'login' | 'echado' | 'pausaBusquedas' | 'noArranco' | 'noConecta' | 'routerTrabado'

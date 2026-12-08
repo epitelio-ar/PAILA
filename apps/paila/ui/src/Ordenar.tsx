@@ -4,7 +4,7 @@
 // en internet (OrdenarInternet.tsx); con el sí, lo que encuentra se suma solo. Las pantallas de cada parte (Duplicados, Arreglar
 // nombres, Organizar…) siguen para ver el detalle o usar una sola.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { EleccionRevision, OrganizeOptions, RevisionOrdenar } from '@paila/shared/types'
+import type { ApplyOptions, EleccionRevision, OrganizeOptions, RevisionOrdenar } from '@paila/shared/types'
 import { Aviso, Boton, Cabecera, Info, Rico } from '@paila/diseno'
 import type { PageKey } from './nav'
 import { T } from './Ordenar.textos'
@@ -31,7 +31,7 @@ function conTildes(r: RevisionOrdenar, claves: string[], on: boolean): RevisionO
 
 export default function Ordenar({ onApply, onStaged, onGo: _onGo, onPlay }: {
   /** El Aplicar de siempre (la barra de arriba): aplica lo tildado, en orden, como una tanda. */
-  onApply: () => Promise<unknown>
+  onApply: (opts?: ApplyOptions) => Promise<unknown>
   /** Avisa que cambió lo que está para aplicar (la barra de arriba se pone al día). */
   onStaged: () => void
   onGo: (p: PageKey) => void
@@ -39,6 +39,7 @@ export default function Ordenar({ onApply, onStaged, onGo: _onGo, onPlay }: {
 }) {
   const [rev, setRev] = useState<RevisionOrdenar | null>(null)
   const [fase, setFase] = useState<'revision' | 'carpetas' | 'editor'>('revision')
+  const [borrar, setBorrar] = useState(false) // «Borrar definitivo» lo que va a la papelera (el autor, 05/12)
   const [armando, setArmando] = useState(true)
   const [aplicando, setAplicando] = useState(false)
   const [vista, setVista] = useState<'lista' | 'arbol'>('lista')
@@ -79,9 +80,10 @@ export default function Ordenar({ onApply, onStaged, onGo: _onGo, onPlay }: {
     setEligiendo(false)
   }
   const internet = (si: boolean) => correr(() => window.paila.internetRevision(si))
+  const aPapelera = rev ? Object.values(rev.grupos).flat().filter((f) => f.on && f.campo === 'papelera').length : 0
   const aplicar = async () => {
     ocupado.current = true; setAplicando(true)
-    try { await onApply() } finally { setAplicando(false); ocupado.current = false }
+    try { await onApply(borrar ? { borrar: true } : undefined) } finally { setAplicando(false); ocupado.current = false; setBorrar(false) }
     await armar()
   }
 
@@ -114,7 +116,8 @@ export default function Ordenar({ onApply, onStaged, onGo: _onGo, onPlay }: {
             <Boton size="sm" variant="ghost" selected={vista === 'arbol'} onClick={() => setVista('arbol')}>{T.comoQueda}</Boton>
           </span>
         )}
-        {rev.listos > 0 && <Boton variant="aplicar" size="lg" loading={aplicando} disabled={armando} onClick={aplicar}>{aplicando ? T.aplicando : T.aplicar(rev.listos)}</Boton>}
+        {rev.listos > 0 && aPapelera > 0 && <label className="small borrar-def" title={T.borrarDefTip}><input type="checkbox" checked={borrar} onChange={(e) => setBorrar(e.target.checked)} /> {T.borrarDef(aPapelera)}</label>}
+        {rev.listos > 0 && <Boton variant={borrar && aPapelera > 0 ? 'danger' : 'aplicar'} size="lg" loading={aplicando} disabled={armando} onClick={aplicar}>{aplicando ? T.aplicando : T.aplicar(rev.listos)}</Boton>}
       </div>
       <BarraInternet elegido={rev.internet.elegido} buscando={rev.internet.buscando} onPrender={() => void internet(true)} />
       {vista === 'arbol' && rev.grupos.mov.length > 0 ? <ComoQueda rev={rev} /> : (

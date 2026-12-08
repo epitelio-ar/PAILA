@@ -11,7 +11,7 @@ import { Playlists } from '@paila/core/playlists'
 import { Trash } from '@paila/core/trash'
 import { Space } from '@paila/core/space'
 import { findDuplicates, normalize } from '@paila/core/duplicates'
-import { purgeTrash, trashUsage } from '@paila/core/purge'
+import { purgeTandas, purgeTrash, trashUsage } from '@paila/core/purge'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 /** ¿Está `rel` dentro de alguna tanda de la papelera? (las carpetas de tanda llevan fecha, hora y un código al azar) */
@@ -189,6 +189,18 @@ describe('vaciar papelera', () => {
     expect(fs.existsSync(path.join(tanda, 'Rock/x.mp3'))).toBe(false)
     expect(fs.existsSync(path.join(M(), 'Rock/Tres.mp3'))).toBe(true) // la biblioteca, intacta
     expect(trashUsage(l.db, () => l.roots()).files).toBe(1) // queda solo el sample
+  })
+
+  // El autor, 05/12: «Borrar definitivo» al aplicar (lo que esa tanda manda a la papelera se borra enseguida)
+  it('borrar definitivo: solo las carpetas de esas tandas, nunca las de otra', async () => {
+    const r1 = await t.trash([id('Rock/Tres.mp3')], 'Duplicados')
+    const antes = trashUsage(l.db, () => l.roots()).folders.length
+    write(P(`2020-01-01_10-00-00_tanda-${r1.batchId}0_zzzz`, 'otro.mp3'), 'z'.repeat(10)) // tanda 10 veces más: no tiene que confundirla
+    const r = purgeTandas(l.db, () => l.roots(), [r1.batchId!])
+    expect(r).toMatchObject({ deleted: 1, folders: 1, failed: [] })
+    expect(fs.existsSync(path.join(M(), 'Rock/Tres.mp3'))).toBe(false)
+    expect(trashUsage(l.db, () => l.roots()).folders.length).toBe(antes) // se fue la de la tanda; la otra (agregada) sigue
+    expect(purgeTandas(l.db, () => l.roots(), [987654])).toMatchObject({ deleted: 0, folders: 0 })
   })
 })
 

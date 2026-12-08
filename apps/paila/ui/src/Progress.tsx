@@ -1,4 +1,5 @@
 // Pantalla Análisis (qué se está analizando): avance en vivo del escaneo y del análisis de calidad, tema por tema.
+import { useProfile } from './profile'
 import { Icon } from './icons'
 import { useEffect, useState } from 'react'
 import type { AnalysisInsights, ScanStatus } from '@paila/shared/types'
@@ -57,6 +58,7 @@ const T = textos({
 /** Pantalla Análisis: se abre desde la barra de progreso y se actualiza cada 4 segundos. */
 export default function Progress({ scan, eta, onClose, onOpenTrack }: { scan: ScanStatus; eta: Eta; onClose: () => void; onOpenTrack: (id: number) => void }) {
   const [d, setD] = useState<AnalysisInsights | null>(null)
+  const { djTools } = useProfile() // la segunda pasada corre solo con las herramientas para DJ
   useEffect(() => {
     let alive = true
     const load = () => window.paila.analysisInsights().then((x) => { if (alive) setD(x) })
@@ -96,7 +98,7 @@ export default function Progress({ scan, eta, onClose, onOpenTrack }: { scan: Sc
             : d.done >= d.total
             ? (d.prints ? <Rico texto={T.huellas(nf(d.prints), Math.max(1, Math.round(d.prints * 0.3 / 60)))} partes={{ info: <Info tip={T.huellasTip} /> }} />
               : d.quality ? <Rico texto={T.motor(nf(d.quality))} partes={{ info: <Info tip={T.motorTip} /> }} />
-                : d.precise ? <Rico texto={T.precisa(nf(d.precise))} partes={{ info: <Info tip={T.precisaTip} /> }} />
+                : d.precise && djTools ? <Rico texto={T.precisa(nf(d.precise))} partes={{ info: <Info tip={T.precisaTip} /> }} />
                   : T.todoAnalizado)
             : scan.running && scan.paused ? T.pausaCalculo
               : <Rico texto={T.tiempoEstimado(etaText(scan.running ? (eta.doubtful ? null : eta.minutes) : d.etaMinutes, scan.running && eta.doubtful))} />}</div>

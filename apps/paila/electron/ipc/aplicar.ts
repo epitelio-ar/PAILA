@@ -5,7 +5,8 @@ import { aplicarTodo, descartar, paraAplicar } from '@paila/core/aplicar'
 import { proponerMover, proponerPapelera, sacarPropuestas } from '@paila/core/propuestas'
 import { repetidosAlDia } from '@paila/core/repetidos-guardados'
 import { guardarRegla } from '@paila/core/estado-dejar'
-import type { OrganizeOptions } from '@paila/shared/types'
+import type { ApplyOptions, OrganizeOptions } from '@paila/shared/types'
+import { purgeTandas } from '@paila/core/purge'
 import type { Ctx } from '../context'
 import { cant, textos } from '@paila/shared/idioma'
 
@@ -23,9 +24,18 @@ export function registerAplicar(c: Ctx) {
   ipcMain.handle('changes:list', () => paraAplicar(db, changes))
   ipcMain.handle('changes:discard', (_e, ids?: number[]) => { descartar(db, changes, ids); return paraAplicar(db, changes) })
   // un solo Aplicar: papelera → nombres y tags → mover → tapas → reemplazos (Sonido), con el análisis en pausa y el candado de operaciones tomado
-  ipcMain.handle('changes:apply', (_e, ids?: number[]) => c.jobs.run('apply', T.aplicando,
+  // «Borrar definitivo» (opts.borrar, el autor 05/12): lo que fue a la papelera en este Aplicar se borra para siempre enseguida
+  ipcMain.handle('changes:apply', (_e, ids?: number[], opts?: ApplyOptions) => c.jobs.run('apply', T.aplicando,
     async (h) => {
-      const r = await c.withPaused(() => aplicarTodo({ db, changes, trash: c.trash, organizer: c.organizer, reemplazar: c.reemplazar }, { ids, onProgress: (p) => h.update(p), isCancelled: h.cancelled }), h)
+      const r = await c.withPaused(async () => {
+        const a = await aplicarTodo({ db, changes, trash: c.trash, organizer: c.organizer, reemplazar: c.reemplazar }, { ids, onProgress: (p) => h.update(p), isCancelled: h.cancelled })
+        if (opts?.borrar && a.papeleraTandas?.length) {
+          const p = purgeTandas(db, () => lib.roots(), a.papeleraTandas)
+          a.borrado = { deleted: p.deleted, bytes: p.bytes }
+          a.failed.push(...p.failed.map((f) => ({ fileId: 0, rel: f.rel, error: f.error })))
+        }
+        return a
+      }, h)
       h.update({ errors: r.failed.length, problems: r.failed.map((f) => ({ name: f.rel, error: f.error })) })
       return r
     },

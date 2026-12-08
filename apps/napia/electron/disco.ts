@@ -13,6 +13,7 @@ import type { Destino, EdicionDisco, IntentoCarpeta, NapiaList, NapiaOptions, So
 import type { Revisor } from './calidad'
 import { correr, extraArgs } from './correr'
 import path from 'node:path'
+import { tropiezoNapia } from './notas'
 
 /** MusicBrainz pide un nombre de programa y no más de un pedido por segundo. */
 let ultimo = 0
@@ -35,7 +36,12 @@ export interface DiscoDeps {
 const MINIMO_DISCO = 3
 
 export function registerDisco(d: DiscoDeps) {
-  ipcMain.handle('napia:buscarDisco', (_e, artista: string, titulo: string) => buscarDisco(artista.trim(), titulo.trim(), pedir))
+  ipcMain.handle('napia:buscarDisco', async (_e, artista: string, titulo: string) => {
+    const r = await buscarDisco(artista.trim(), titulo.trim(), pedir)
+    // para la revisión de tropiezos: un disco que no apareció, o solo a nombre de otro
+    if (!r.ediciones.length || r.ediciones.every((e) => e.otroArtista)) tropiezoNapia('disco', { artista, titulo, encontrado: r.ediciones.map((e) => `${e.artista} - ${e.titulo}`).slice(0, 5), sinMusicbrainz: r.sinMusicbrainz })
+    return r
+  })
   ipcMain.handle('napia:temasDisco', (_e, e: EdicionDisco) => temasDe(e, pedir))
   let run: SockseekRun | null = null, cortado = false
   // los discos de una lista común de los que hay que bajar varios temas (core/sockseek/disco-correr.ts, discosDeLista)
@@ -61,6 +67,7 @@ export function registerDisco(d: DiscoDeps) {
         it.carpeta = it.list.disco ? await bajarCarpetaEntera(it.list, deps) : await bajarCarpetasDeLista(it.list, discos(it), deps)
       } catch { it.carpeta = { llegaron: 0, truchos: 0, de: it.list.tracks.length } } finally { run = null }
       if (cortado) it.carpeta = null // se retoma la próxima vez
+      else if (it.carpeta && it.carpeta.llegaron === 0) tropiezoNapia('disco', { lista: it.list.name, carpetaEntera: 'no llegó nada', de: it.carpeta.de })
       it.estado = 'espera'
       d.onCambio()
       return !cortado

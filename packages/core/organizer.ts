@@ -110,8 +110,9 @@ export function targetFor(row: TagRow, opts: OrganizeOptions, alone = !row.album
         default: throw new Error(T.campo(k))
       }
     })
-    // si faltó un dato ("%año% - %album%" sin año) se limpian los separadores que quedaron colgando
-    return cleanName(carpetaSegura(filled.replace(/^[\s\-–._]+|[\s\-–._]+$/g, '').replace(/(\s[-–]\s){2,}/g, ' - '), last))
+    // si faltó un dato ("%año% - %album%" sin año) se limpian los separadores que quedaron colgando (también "_" y espacios,
+    // del nombre armado con piezas)
+    return cleanName(carpetaSegura(filled.replace(/^[\s\-–._]+|[\s\-–._]+$/g, '').replace(/(\s[-–]\s){2,}/g, ' - ').replace(/_{2,}/g, '_').replace(/\s{2,}/g, ' '), last))
   }).filter(Boolean)
   if (!out.length) return null
   const file = `${out[out.length - 1]}.${t.ext}`

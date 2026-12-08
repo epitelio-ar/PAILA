@@ -39,7 +39,7 @@ function useRecorrido(page: PageKey) {
 }
 
 export default function Anotar({ page }: { page: PageKey }) {
-  // solo para quien prueba PAILA: aparece si en esta PC existe la carpeta de notas (electron/ipc/notas.ts)
+  // solo para quien hace PAILA: aparece con el modo creador prendido (core/creador.ts, con la clave)
   const [habilitado, setHabilitado] = useState(false)
   useEffect(() => { window.paila.notasHabilitado().then(setHabilitado).catch(() => {}) }, [])
   const recorrido = useRecorrido(page)

@@ -12,6 +12,8 @@ export const T = textos({
   calculando: { es: 'Calculando adónde va cada tema con esa forma…', en: 'Working out where each track goes with that layout…' },
   reArmando: { es: 'Poniendo la lista al día…', en: 'Bringing the list up to date…' },
   nadaSeToca: { es: 'Nada se toca hasta que apretás Aplicar, y después se puede deshacer.', en: 'Nothing is touched until you press Apply, and it can be undone afterwards.' },
+  borrarDef: { es: (k: number) => `Borrar definitivo ${k === 1 ? 'el tema' : `los ${k} temas`} de la papelera`, en: (k: number) => `Delete ${k === 1 ? 'the track' : `the ${k} tracks`} going to the trash for good` },
+  borrarDefTip: { es: 'En vez de ir a la papelera de PAILA, se borran para siempre: libera el lugar enseguida y no se puede deshacer.', en: "Instead of going to PAILA's trash, they're deleted for good: the space is freed right away and it can't be undone." },
   deshacerTip: { es: 'Todo lo que hace Aplicar queda en el Historial como una tanda, y se deshace entera. Lo que va a la papelera de PAILA se puede restaurar.', en: 'Everything Apply does goes into the History as one batch, and it can be undone whole. What goes to PAILA’s trash can be restored.' },
   // la pregunta de las carpetas
   comoCarpetas: { es: '¿Cómo querés tus carpetas?', en: 'How do you want your folders?' },
@@ -47,8 +49,6 @@ export const T = textos({
   bajar: { es: 'Bajar', en: 'Move down' },
   sacar: { es: 'Sacar', en: 'Remove' },
   nombreArchivo: { es: 'El nombre del archivo', en: 'The file name' },
-  soloTitulo: { es: 'Solo el título', en: 'Just the title' },
-  artistaTitulo: { es: 'Artista y título', en: 'Artist and title' },
   nombresComoEstan: { es: 'Dejar los nombres de archivo como están', en: 'Keep the file names as they are' },
   asiQuedan: { es: 'Así quedan temas tuyos', en: 'This is how your tracks end up' },
   faltaDato: { es: 'Si a un tema le falta un dato (por ejemplo, no tiene disco), ese nivel no se arma y queda un nivel más arriba. Un disco con un solo tema va directo a la carpeta del artista.', en: "If a track is missing some info (no album, say), that level isn't made and it stays one level up. An album with a single track goes straight to the artist folder." },

@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Library } from '@paila/core/library'
 import { findFfprobe } from '@paila/core/probe'
 import { MusicBrainz, pickRelease } from '@paila/core/musicbrainz'
+import { idsDeSonido } from '@paila/core/sonido-mb'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 let dir: string
@@ -140,5 +141,56 @@ describe('releases sospechosos y reintentos', () => {
     const f = async () => ({ ok: true, status: 200, json: async () => ({ recordings: [rec('Hablando de la libertad', 'La Renga', 100, [{ id: 'l', title: 'En vivo en Obras', date: '2002-01-01', status: 'Official', 'release-group': { 'primary-type': 'Album' } }])] }), arrayBuffer: async () => new ArrayBuffer(0) })
     const r = await new MusicBrainz(lib.db, 'x', f as never, 0).lookup('La Renga', 'Hablando de la Libertad', 3)
     expect(r).toMatchObject({ album: 'En vivo en Obras', suspicious: true })
+  })
+  // El autor, 05/12: «Embrolos, Fatos Y Paquetes» proponía el vivo "Bailando en una pata" (1995) y es de Esquivando charcos (1991)
+  // El autor, 05/12: «la versión tiene que partir del sonido, no del nombre»
+  it('por el sonido: el disco sale de la grabación que AcoustID reconoce, aunque por el nombre gane el vivo', async () => {
+    const vivo = { id: 'vivo', title: 'Bailando en una pata', date: '1995-01-01', status: 'Official', 'release-group': { 'primary-type': 'Album', 'secondary-types': ['Live'] } }
+    const estudio = { id: 'estudio', title: 'Esquivando charcos', date: '1991-01-01', status: 'Official', 'release-group': { 'primary-type': 'Album' } }
+    const pedidos: string[] = []
+    const f = async (url: string) => {
+      pedidos.push(url)
+      const body = url.includes('/recording/grab-estudio?') ? rec('Embrolos, fatos y paquetes', 'La Renga', 0, [estudio], { id: 'grab-estudio', 'first-release-date': '1991-01-01' })
+        : { recordings: [rec('Embrolos, fatos y paquetes', 'La Renga', 100, [vivo], { id: 'grab-vivo' })] }
+      return { ok: true, status: 200, json: async () => body, arrayBuffer: async () => new ArrayBuffer(0) }
+    }
+    const mb = new MusicBrainz(lib.db, 'x', f as never, 0)
+    expect(await mb.porSonido(['grab-estudio'])).toMatchObject({ album: 'Esquivando charcos', year: '1991', suspicious: false, sonido: true, mbid: 'grab-estudio' })
+    expect(await mb.porSonido([])).toBeNull()
+    // solo cuenta lo que AcoustID da con la huella parecida de verdad
+    expect(idsDeSonido([{ score: 0.95, recordings: [{ source: 'acoustid', id: 'a', title: 't', credit: [], length: null }] }, { score: 0.4, recordings: [{ source: 'acoustid', id: 'b', title: 't', credit: [], length: null }] }])).toEqual(['a'])
+  })
+  it('elige el disco entre todas las grabaciones que coinciden, no solo la mejor puntuada', async () => {
+    const vivo = { id: 'vivo', title: 'Bailando en una pata', date: '1995-01-01', status: 'Official', 'release-group': { 'primary-type': 'Album', 'secondary-types': ['Live'] } }
+    const estudio = { id: 'estudio', title: 'Esquivando charcos', date: '1991-01-01', status: 'Official', 'release-group': { 'primary-type': 'Album' } }
+    const f = async () => ({ ok: true, status: 200, json: async () => ({ recordings: [
+      rec('Embrolos, fatos y paquetes', 'La Renga', 100, [vivo], { id: 'grab-vivo', 'first-release-date': '1995-01-01' }),
+      rec('Embrolos, fatos y paquetes', 'La Renga', 98, [estudio], { id: 'grab-estudio', 'first-release-date': '1991-01-01' }),
+    ] }), arrayBuffer: async () => new ArrayBuffer(0) })
+    const r = await new MusicBrainz(lib.db, 'x', f as never, 0).lookup('La Renga', 'Embrolos, Fatos Y Paquetes', 3)
+    expect(r).toMatchObject({ album: 'Esquivando charcos', year: '1991', suspicious: false, mbid: 'grab-estudio', releaseId: 'estudio' })
+  })
+})
+
+describe('el disco por carpeta en las propuestas', () => {
+  it('los temas de la misma carpeta reciben el mismo disco y año, aunque uno solo saliera en el vivo', () => {
+    const mb = new MusicBrainz(lib.db, 'x', fake as never, 0)
+    const ids = lib.db.prepare("SELECT id, rel_path AS rel, artist, title FROM files WHERE rel_path IN ('a.mp3', 'b.mp3', 'c.mp3')").all() as { id: number; rel: string; artist: string; title: string }[]
+    const estudio = { id: 'e1', titulo: 'Esquivando charcos', anio: '1991', grupo: 'g1', normal: true }
+    const vivo = { id: 'v1', titulo: 'Bailando en una pata', anio: '1995', grupo: 'g2', normal: false }
+    const put = lib.db.prepare('INSERT INTO mb_lookup (file_id, status, result, looked_at) VALUES (?, ?, ?, ?) ON CONFLICT (file_id) DO UPDATE SET status = excluded.status, result = excluded.result')
+    const antes = lib.db.prepare('SELECT * FROM mb_lookup').all() as { file_id: number; status: string; result: string; looked_at: string }[]
+    for (const [i, t] of ids.entries()) {
+      const suyo = i === 0 ? vivo : estudio
+      put.run(t.id, 'ok', JSON.stringify({ mbid: `m${i}`, score: 100, confidence: i === 0 ? 'media' : 'alta', artist: t.artist, title: t.title, album: suyo.titulo, year: suyo.anio, releaseId: suyo.id, track: null, genre: null, suspicious: i === 0, todas: true, discos: [vivo, estudio], q: `${t.artist.toLowerCase()}|${t.title.toLowerCase()}` }), 'x')
+    }
+    try {
+      const props = mb.proposals()
+      expect(props.length).toBe(3)
+      for (const p of props) expect(p).toMatchObject({ album: 'Esquivando charcos', year: '1991', suspicious: false, confidence: 'alta', carpeta: { temas: 3, de: 3 } })
+    } finally {
+      lib.db.prepare('DELETE FROM mb_lookup').run()
+      for (const a of antes) put.run(a.file_id, a.status, a.result, a.looked_at)
+    }
   })
 })

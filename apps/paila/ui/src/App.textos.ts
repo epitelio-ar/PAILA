@@ -35,6 +35,7 @@ export const T = textos({
   suenaLuego: { es: 'Suena a continuación', en: 'Plays next' },
   alFinal: { es: 'Sumado al final de la cola', en: 'Added to the end of the queue' },
   tuEnergia: { es: 'Tu energía', en: 'Your energy' },
+  inspeccionado: { es: 'El tema que inspeccionaste', en: 'The track you inspected' },
   busqueda: { es: 'Búsqueda', en: 'Search' },
   busquedaN: { es: (q: string, n: number) => `«${q}» · ${cant(n, 'tema', 'temas')}`, en: (q: string, n: number) => `"${q}" · ${cant(n, 'track', 'tracks')}` },
   temasPeso: { es: (n: number, peso: string) => `${cant(n, 'tema', 'temas')} · ${peso}`, en: (n: number, peso: string) => `${cant(n, 'track', 'tracks')} · ${peso}` },

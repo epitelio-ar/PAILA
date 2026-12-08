@@ -304,6 +304,20 @@ describe('buscar géneros', () => {
     expect(p.bySource.discogs).toMatchObject({ done: 2, total: 2 })
   })
 
+  // El autor, 05/12: desde el 01/12/2026 Last.fm solo atiende cuentas Pro; salía "Se cortó: Last.fm: Pro Required" como problema
+  it('Last.fm sin Pro: se deja de lado en silencio (no es un problema), Discogs sigue y la próxima no le pregunta', async () => {
+    add('a.mp3', 'Dj X', 'Algo'); add('b.mp3', 'Dj X', 'Otro')
+    const log: string[] = []
+    const clave = 'p'.repeat(32)
+    const sinPro = () => res(403, { error: 26, message: 'Pro Required - The owner of this API key must have an active Pro subscription to call this method' })
+    const s = new GenreSearch(db, { ua: 't', keys: () => ({ discogs: { token: 'abcdefgh' }, lastfm: clave }), fetchFn: fake(log, sinPro), gapMs: { discogs: 0, lastfm: 0 } })
+    const p = await s.run(rowsOf(), () => {}, () => false)
+    expect(p.bySource.lastfm).toBeUndefined()
+    expect(p.bySource.discogs).toMatchObject({ done: 2, total: 2 })
+    expect(p).toMatchObject({ done: 2, total: 2 })
+    expect(s.todo(rowsOf()).lastfm).toBe(0)
+  })
+
   // prueba de usabilidad del 27/10 (interrupciones): el wifi se corta en medio de una búsqueda larga
   it('si se corta internet en el medio, termina sin colgarse, guarda lo que trajo y la próxima no lo repite', async () => {
     for (let i = 0; i < 10; i++) add(`t${i}.mp3`, 'Dj X', `Tema ${i}`)

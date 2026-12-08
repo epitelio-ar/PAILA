@@ -21,7 +21,9 @@ export function ToastHost() {
   const [items, setItems] = useState<Toast[]>([])
   useEffect(() => {
     const on = (t: Toast) => {
-      setItems((x) => [...x.slice(-3), t])
+      // el mismo aviso dos veces no se apila (captura del autor, 24/10: dos "el aparato no está conectado" tapando la
+      // pantalla): se queda uno y vuelve a contar el tiempo; y como mucho tres a la vez
+      setItems((x) => x.some((y) => y.text === t.text && y.kind === t.kind) ? x.map((y) => (y.text === t.text && y.kind === t.kind ? t : y)) : [...x.slice(-2), t])
       setTimeout(() => setItems((x) => x.filter((y) => y.id !== t.id)), t.kind === 'error' ? 9000 : 5500)
     }
     listeners.add(on)

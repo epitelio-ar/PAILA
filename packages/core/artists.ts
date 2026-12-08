@@ -129,6 +129,15 @@ const accents = (s: string) => (s.normalize('NFD').match(/\p{M}/gu) ?? []).lengt
  * y, si no, la forma más usada, siempre que gane con claridad (el doble de veces). Nada todo en minúscula o todo en mayúscula
  * gana salvo los nombres estilizados de la lista. Si dos carpetas lo escriben distinto, deciden los tags.
  */
+/**
+ * La clave de un nombre para juntar sus formas: sin mayúsculas, acentos, espacios ni signos ("Alma Fuerte" = "Almafuerte",
+ * "KAS:ST" = "KASST", "A. Paul" = "A.Paul"), y sin el artículo del principio ("Pibes Chorros" = "Los Pibes Chorros",
+ * "Police" = "The Police"). Antes juntaba solo mayúsculas y acentos, y "Alma Fuerte" quedaba como otro
+ * artista (el autor, 05/12: arreglarlo en general, no solo en NAPIA).
+ */
+const ARTICULO = /^\s*(?:the|los|las|la|el)\s+(?=\S)/i
+const clave = (s: string) => { const k = loose(s.replace(ARTICULO, '')); return k.length >= 2 ? k : loose(s) || fold(s) }
+
 export class ArtistSpelling {
   private counts = new Map<string, Map<string, number>>()
   private folders = new Map<string, Map<string, number>>()
@@ -137,7 +146,7 @@ export class ArtistSpelling {
     if (!artist) return
     for (const p of artistParts(artist)) {
       if (isSeparator(p)) continue
-      const k = fold(p), m = this.counts.get(k) ?? new Map<string, number>()
+      const k = clave(p), m = this.counts.get(k) ?? new Map<string, number>()
       m.set(p.trim(), (m.get(p.trim()) ?? 0) + 1)
       this.counts.set(k, m)
     }
@@ -145,16 +154,22 @@ export class ArtistSpelling {
   /** Una carpeta con este nombre (se llama una vez por tema que está adentro). */
   addFolder(name: string) {
     if (!name.trim() || caseKind(name) !== 'mixed') return
-    const m = this.folders.get(fold(name)) ?? new Map<string, number>()
+    const m = this.folders.get(clave(name)) ?? new Map<string, number>()
     m.set(name.trim(), (m.get(name.trim()) ?? 0) + 1)
-    this.folders.set(fold(name), m)
+    this.folders.set(clave(name), m)
   }
 
-  count(name: string): number { let n = 0; for (const c of this.counts.get(fold(name))?.values() ?? []) n += c; return n }
-  known(name: string): boolean { return this.count(name) >= 2 || this.folders.has(fold(name)) }
+  count(name: string): number { let n = 0; for (const c of this.counts.get(clave(name))?.values() ?? []) n += c; return n }
+  known(name: string): boolean { return this.count(name) >= 2 || this.folders.has(clave(name)) }
 
+  /** El artículo se agrega pero nunca se saca: la carpeta "Gardelitos" no le quita el "Los" a "Los Gardelitos". */
   best(name: string): string | null {
-    const k = fold(name)
+    const b = this.mejor(name)
+    return b && ARTICULO.test(name) && !ARTICULO.test(b) ? null : b
+  }
+
+  private mejor(name: string): string | null {
+    const k = clave(name)
     const st = stylized(name)
     if (st) return st
     const f = this.folders.get(k)

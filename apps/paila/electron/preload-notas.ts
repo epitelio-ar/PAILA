@@ -8,4 +8,7 @@ export const notasPreload = (ipc: IpcRenderer): NotasApi => ({
   notasLista: () => ipc.invoke('notas:lista'),
   notasAbrirCarpeta: () => ipc.invoke('notas:carpeta'),
   notasHabilitado: () => ipc.invoke('notas:habilitado'),
+  creadorActivo: () => ipc.invoke('creador:activo'),
+  creadorPrender: (clave) => ipc.invoke('creador:prender', clave),
+  creadorApagar: () => ipc.invoke('creador:apagar'),
 })

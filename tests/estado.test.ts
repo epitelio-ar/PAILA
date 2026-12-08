@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Library } from '@paila/core/library'
 import { findFfprobe } from '@paila/core/probe'
 import { Organizer } from '@paila/core/organizer'
@@ -202,13 +202,17 @@ describe('estado de la colección: respiro mientras PAILA analiza', () => {
 
   it('pasado el respiro avisa a la ventana para que pida de nuevo', async () => {
     let avisos = 0
-    const e = new Estado(lib.db, { pathOf: (i) => lib.trackPath(i), organizer: org, respiro: 40, onCambio: () => { avisos++ } })
+    // reloj quieto: con la PC cargada, entre listo() y leer() pasaban más de 40 ms reales, el respiro ya había terminado,
+    // se contaba en el momento y no quedaba aviso programado (falló en el verificar del 05/12)
+    const t = 1_000_000
+    const e = new Estado(lib.db, { pathOf: (i) => lib.trackPath(i), organizer: org, respiro: 40, ahora: () => t, onCambio: () => { avisos++ } })
     await e.listo()
     avisos = 0
     lib.db.prepare("UPDATE files SET probed_at = 'zz' WHERE id = ?").run(idDe('dos.mp3'))
     e.leer() // dentro del respiro: queda programado el aviso
     e.leer() // un solo aviso, aunque pida varias veces
-    await new Promise((r) => setTimeout(r, 150))
+    await vi.waitFor(() => expect(avisos).toBe(1), { timeout: 5000 })
+    await new Promise((r) => setTimeout(r, 100))
     expect(avisos).toBe(1)
   })
 })

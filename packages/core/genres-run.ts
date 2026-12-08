@@ -5,7 +5,7 @@
 import { visible, type Db } from './db'
 import { ERR, KeyError, OnlineCache, sinConexion, type CacheArea, type FetchFn } from './online/http'
 import { Discogs, type DiscogsKey } from './online/sources'
-import { LastFm } from './online/lastfm'
+import { LastFm, SinPro, clavesSinPro } from './online/lastfm'
 import { mainArtist, recKey, type NameRow } from './official-findings'
 import { lastfmArtistKey, lastfmTrackKey } from './genres-find'
 import { isJunkGenre } from './genrewords'
@@ -44,7 +44,7 @@ export class GenreSearch {
       const dg = new Discogs(k.discogs, ua, fetchFn, gapMs.discogs)
       out.discogs = t.map((r) => ({ area: 'discogs', key: recKey(r.artist!, r.title!), item: recKey(r.artist!, r.title!), label: `${r.artist} - ${r.title}`, ask: () => dg.recordings(mainArtist(r.artist!), r.title!) }))
     }
-    if (k.lastfm) {
+    if (k.lastfm && !clavesSinPro.has(k.lastfm)) {
       const lf = new LastFm(k.lastfm, ua, fetchFn, gapMs.lastfm)
       const artists = new Map(t.map((r) => [lastfmArtistKey(r.artist!), mainArtist(r.artist!)]))
       out.lastfm = [
@@ -74,10 +74,10 @@ export class GenreSearch {
     await Promise.all((['discogs', 'lastfm'] as const).map(async (l) => {
       const jobs = lanes[l], st = p.bySource[l]
       if (!st) return
-      let i = 0, fails = 0
+      let i = 0, fails = 0, off = false
       const stop = (msg: string) => { if (st.stopped) return; st.stopped = msg; p.total -= st.total - st.done; report() }
       await Promise.all([0, 1].map(async () => {
-        while (i < jobs.length && !st.stopped && !isCancelled()) {
+        while (i < jobs.length && !st.stopped && !off && !isCancelled()) {
           const j = jobs[i++]
           p.current = j.label
           try {
@@ -87,9 +87,12 @@ export class GenreSearch {
             fails = 0
           } catch (e) {
             if (e instanceof KeyError) { st.clave = true; stop((e as Error).message); return }
+            // Last.fm sin Pro: se deja de lado en silencio (no es un problema del tema ni de la persona)
+            if (e instanceof SinPro) { if (!off) { off = true; p.total -= st.total; p.done -= st.done; delete p.bySource[l]; report() } return }
             if (!sinConexion(e)) this.cache.put(j.area, j.key, 'error', { error: (e as Error).message })
             if (++fails >= 5) stop(sinConexion(e) ? ERR.sinInternet : ERR.seCorto((e as Error).message))
           }
+          if (off) return
           st.done++; p.done++
           report()
         }

@@ -10,6 +10,12 @@ import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
 import { papeleraCambio } from './papelera'
 import { AvisoRekordbox } from './AvisoRekordbox'
 import { conTeclado } from './conTeclado'
+import { ConvertirFormatos } from './ConvertirFormatos'
+
+type Pestana = 'mapa' | 'limpieza' | 'ahorro' | 'formatos'
+let abrirEn: Pestana | null = null
+/** Que Espacio se abra en esa pestaña la próxima vez (el Centro de problemas lleva a Formatos difíciles). */
+export function espacioEn(p: Pestana) { abrirEn = p }
 
 const T = textos({
   sinNota: { es: 'sin nota', en: 'no grade' },
@@ -23,6 +29,8 @@ const T = textos({
   tMapa: { es: 'Mapa', en: 'Map' },
   tLimpieza: { es: 'Lo que no es música', en: "What isn't music" },
   tAhorro: { es: 'Cuánto puedo ahorrar', en: 'How much I can save' },
+  tFormatos: { es: 'Formatos difíciles', en: 'Awkward formats' },
+  formatosIntro: { es: 'WMA, OGG, Opus y WebM: casi ningún programa ni equipo los lee.', en: 'WMA, OGG, Opus and WebM: hardly any program or player can read them.' },
   mapaIntro: { es: 'Cada rectángulo es una carpeta o un archivo y su tamaño es lo que ocupa. Hacé clic en una carpeta para entrar y en un archivo para verlo en la biblioteca. El color muestra la **calidad**: las manchas rojas son donde está el espacio mal usado.', en: 'Each rectangle is a folder or a file, and its size is how much room it takes. Click a folder to go in, and a file to see it in the library. The color shows the **quality**: red patches are where space is poorly used.' },
   pintar: { es: 'Pintar por ', en: 'Paint by ' },
   pintarNota: { es: 'Nota de calidad', en: 'Quality grade' },
@@ -143,7 +151,7 @@ function Treemap({ root, mode, onOpenTrack }: { root: SpaceNode; mode: 'nota' | 
 
 /** Espacio: el "WinDirStat" de PAILA. Mapa por nota, archivos que no son música y calculadora de ahorro. */
 export default function Space({ onOpenTrack, onChanged }: { onOpenTrack: (id: number) => void; onChanged: () => void }) {
-  const [tab, setTab] = useState<'mapa' | 'limpieza' | 'ahorro'>('mapa')
+  const [tab, setTab] = useState<Pestana>(() => { const p = abrirEn ?? 'mapa'; abrirEn = null; return p })
   const [tree, setTree] = useState<SpaceNode | null>(null)
   const [mode, setMode] = useState<'nota' | 'formato'>('nota')
   const [junk, setJunk] = useState<JunkReport | null>(null)
@@ -200,7 +208,7 @@ export default function Space({ onOpenTrack, onChanged }: { onOpenTrack: (id: nu
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} />
       <div className="tabs">
-        {(['mapa', 'limpieza', 'ahorro'] as const).map((t) => <button key={t} className={`tab ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>{t === 'mapa' ? T.tMapa : t === 'limpieza' ? T.tLimpieza : T.tAhorro}</button>)}
+        {(['mapa', 'limpieza', 'ahorro', 'formatos'] as const).map((t) => <button key={t} className={`tab ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>{t === 'mapa' ? T.tMapa : t === 'limpieza' ? T.tLimpieza : t === 'ahorro' ? T.tAhorro : T.tFormatos}</button>)}
       </div>
       {msg && <Aviso>{msg}</Aviso>}
       {res && <Resultado r={res} />}
@@ -273,6 +281,11 @@ export default function Space({ onOpenTrack, onChanged }: { onOpenTrack: (id: nu
             </div>
           </div>
         </>)}
+      </>)}
+
+      {tab === 'formatos' && (<>
+        <p className="muted">{T.formatosIntro}</p>
+        <ConvertirFormatos onPlaylistsChanged={onChanged} />
       </>)}
     </div>
   )

@@ -20,7 +20,7 @@ const day = (iso: string) => fecha(iso)
 
 const T = textos({
   vaciar: { es: 'Vaciar papelera', en: 'Empty trash' },
-  vaciarAviso: { es: 'Esto {rojo} los archivos de la papelera: después ya no se pueden restaurar ni deshacer. Es lo único que borra en PAILA. Mirá bien la lista.', en: 'This {rojo} the files in the trash: afterwards they can no longer be restored or undone. It is the only thing in PAILA that deletes. Look at the list carefully.' },
+  vaciarAviso: { es: 'Esto {rojo} los archivos de la papelera: después ya no se pueden restaurar ni deshacer.', en: 'This {rojo} the files in the trash: afterwards they can no longer be restored or undone.' },
   borraDeVerdad: { es: 'borra de verdad', en: 'permanently deletes' },
   todo: { es: 'Todo', en: 'Everything' },
   soloViejo1: { es: 'Solo lo que está en la papelera hace más de ', en: 'Only what has been in the trash for more than ' },
@@ -31,7 +31,6 @@ const T = textos({
   cancelar: { es: 'Cancelar', en: 'Cancel' },
   borrarPreg: { es: (f: string, t: string) => `¿Borrar para siempre ${f} archivos (${t})?`, en: (f: string, t: string) => `Delete ${f} files (${t}) forever?` },
   tandasAviso: { es: 'Los reemplazos y conversiones cuyo original esté en esas tandas tampoco se van a poder deshacer.', en: 'Replacements and conversions whose original is in those batches can no longer be undone either.' },
-  palabra: { es: 'VACIAR', en: 'EMPTY' },
   borrando: { es: 'Borrando…', en: 'Deleting…' },
   borrar: { es: (t: string) => `Borrar ${t} para siempre`, en: (t: string) => `Delete ${t} forever` },
   archivos: { es: (k: number) => cant(k, 'archivo', 'archivos'), en: (k: number) => cant(k, 'file', 'files') },
@@ -42,10 +41,10 @@ const T = textos({
   vaciada: { es: (k: string, b: string) => `Papelera vaciada: se borraron ${k} archivos y se liberaron ${b}.`, en: (k: string, b: string) => `Trash emptied: ${k} files were deleted and ${b} freed up.` },
   seDejaron: { es: (k: string, why: string) => ` ${k} se dejaron (${why}).`, en: (k: string, why: string) => ` ${k} were left in place (${why}).` },
   titulo: { es: 'Papelera', en: 'Trash' },
-  sub: { es: 'Nada se borra de verdad: todo se puede restaurar.', en: 'Nothing is really deleted: everything can be restored.' },
+  sub: { es: 'Lo que sacaste de tu biblioteca: se puede restaurar hasta que la vacíes.', en: 'What you took out of your library: it can be restored until you empty it.' },
   ayuda: {
-    es: 'Acá queda todo lo que PAILA sacó de tu biblioteca: los temas que mandaste a la papelera, los **originales** de los reemplazos y las conversiones (WAV → FLAC, WMA → MP3…) y las limpiezas de Espacio. Nada de esto se borró: sigue en tu disco, en la carpeta {carpeta} de cada carpeta de música, y se puede restaurar. Por eso **el espacio recién se libera cuando vaciás la papelera**.',
-    en: 'Here is everything PAILA took out of your library: the tracks you sent to the trash, the **originals** of replacements and conversions (WAV → FLAC, WMA → MP3…) and the Space clean-ups. None of this was deleted: it is still on your disk, in the {carpeta} folder inside each music folder, and it can be restored. That is why **space is only freed once you empty the trash**.',
+    es: 'Acá queda todo lo que PAILA sacó de tu biblioteca: los temas que mandaste a la papelera, los **originales** de los reemplazos y las conversiones (WAV → FLAC, WMA → MP3…) y las limpiezas de Espacio. Sigue en tu disco, en la carpeta {carpeta} de cada carpeta de música, hasta que la vacíes: por eso **el lugar se libera al vaciarla**. Si no querés pasar por la papelera, al aplicar podés tildar «Borrar definitivo».',
+    en: 'Here is everything PAILA took out of your library: the tracks you sent to the trash, the **originals** of replacements and conversions (WAV → FLAC, WMA → MP3…) and the Space clean-ups. It stays on your disk, in the {carpeta} folder inside each music folder, until you empty it: that is why **space is freed when you empty it**. If you prefer to skip the trash, tick «Delete for good» when applying.',
   },
   midiendo: { es: 'Midiendo la papelera…', en: 'Measuring the trash…' },
   vacia: { es: 'La papelera no ocupa nada en tu disco.', en: 'The trash takes up nothing on your disk.' },
@@ -65,7 +64,7 @@ const T = textos({
   recuperar: { es: 'Recuperar', en: 'Recover' },
   recuperado: { es: 'El respaldo volvió a su lugar y vuelve a servir para deshacer.', en: 'The backup is back in its place and works for undoing again.' },
   sinContar: { es: (k: string, c: number) => ` · sin contar ${k} ${c === 1 ? 'carpeta' : 'carpetas'} de música con el disco desconectado`, en: (k: string, c: number) => ` · not counting ${k} music ${c === 1 ? 'folder' : 'folders'} on a disconnected drive` },
-  vaciarTip: { es: 'Borra de verdad lo que está en la papelera. Siempre pide confirmar dos veces.', en: 'Permanently deletes what is in the trash. It always asks you to confirm twice.' },
+  vaciarTip: { es: 'Borra para siempre lo que está en la papelera (antes te muestra qué y pide confirmar).', en: 'Permanently deletes what is in the trash (it shows you what first and asks you to confirm).' },
   vaciarBoton: { es: 'Vaciar papelera…', en: 'Empty trash…' },
   nadaRestaurar: { es: 'No hay temas en la papelera para restaurar.', en: 'There are no tracks in the trash to restore.' },
   reemplazos: { es: 'Reemplazos', en: 'Replacements' },
@@ -81,12 +80,12 @@ const T = textos({
 })
 
 /**
- * Vaciar papelera: lo ÚNICO que borra de verdad en PAILA. Doble confirmación: primero la lista de lo que se va
- * (con tamaños y cuánto se libera), después escribir VACIAR.
+ * Vaciar papelera: primero la lista de lo que se va (con tamaños y cuánto se libera), después un Sí. Sin escribir ninguna
+ * palabra (el autor, 20/11 y 05/12).
  */
 function PurgePanel({ usage, onClose, onDone }: { usage: TrashUsage; onClose: () => void; onDone: (r: PurgeResult) => void }) {
-  // de fábrica, solo lo que lleva más de 30 días: vaciar todo es lo que hay que elegir a propósito (hallazgo 7 de la revisión del 02/11)
-  const [mode, setMode] = useState<'todo' | 'viejo'>('viejo')
+  // de fábrica, todo (el autor, 05/12: con «solo lo de más de 30 días» casi nunca había nada para borrar)
+  const [mode, setMode] = useState<'todo' | 'viejo'>('todo')
   const [days, setDays] = useState(30)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -119,7 +118,7 @@ function PurgePanel({ usage, onClose, onDone }: { usage: TrashUsage; onClose: ()
       {err && <span className="warn-inline">{err}</span>}
       <div className="actionrow" style={{ padding: 0 }}>
         {chosen.length > 0 && (
-          <ConfirmarBoton disabled={busy} onSi={go} deshacer="nunca" palabra={T.palabra} pregunta={T.borrarPreg(n(files), bytes(total))} aviso={<span className="small">{T.tandasAviso}</span>}>
+          <ConfirmarBoton disabled={busy} onSi={go} deshacer="nunca" pregunta={T.borrarPreg(n(files), bytes(total))} aviso={<span className="small">{T.tandasAviso}</span>}>
             {busy ? T.borrando : T.borrar(bytes(total))}
           </ConfirmarBoton>
         )}
@@ -193,6 +192,8 @@ export function TrashPage({ onChanged }: { onChanged: () => void }) {
             {usage.offline > 0 && <span className="muted small">{T.sinContar(n(usage.offline), usage.offline)}</span>}
           </span>
         )}
+        {/* Vaciar a la vista, arriba (el autor, 05/12: era muy complicado de encontrar y de confirmar) */}
+        {usage && usage.files > 0 && !purging && <span className="push-right"><Boton size="sm" onClick={() => setPurging(true)} title={T.vaciarTip}>{T.vaciarBoton}</Boton></span>}
       </div>
       {purging && usage && <PurgePanel usage={usage} onClose={() => setPurging(false)} onDone={purged} />}
       {msg && <Aviso>{msg}</Aviso>}
@@ -244,8 +245,6 @@ export function TrashPage({ onChanged }: { onChanged: () => void }) {
           {items.filter((i) => i.batchId === b.batchId).length > 8 && <div className="muted small box-row" style={{ gridTemplateColumns: '1fr' }}>{T.yMas(items.filter((i) => i.batchId === b.batchId).length - 8)}</div>}
         </div>
       ))}
-      {/* lo único que borra de verdad: abajo de todo y chico, no arriba a la derecha donde estaba el botón más a mano */}
-      {usage && usage.files > 0 && !purging && <div className="papelera-pie"><Boton size="sm" variant="ghost" onClick={() => setPurging(true)} title={T.vaciarTip}>{T.vaciarBoton}</Boton></div>}
     </div>
   )
 }

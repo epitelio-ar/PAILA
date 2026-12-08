@@ -19,7 +19,8 @@ export function marcarNoConseguidos(db: DatabaseSync, pares: { artist: string; t
   const ahora = new Date().toISOString()
   let n = 0
   for (const f of filas) {
-    if (!buscados.has(`${normalize(f.artist ?? '')}|${normalize(f.title ?? '')}`)) continue
+    const a = normalize(f.artist ?? ''), t = normalize(f.title ?? '')
+    if (!buscados.has(`${a}|${t}`) && !buscados.has(`${t}|${a}`)) continue // dado vuelta si se buscó al revés (buscable.ts, alDerecho)
     marcar.run(NOTA_NO_SOULSEEK + dia, ahora, f.id); n++
   }
   return n

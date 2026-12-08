@@ -83,6 +83,7 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 ## `packages/core/` — tags y nombres
 - `tagio.ts`: leer/escribir tags y tapas (node-taglib-sharp), arreglos de archivos difíciles, verificación por huella, `transplantTags`.
 - `asftags.ts`: tags en WMA re-empaquetando con ffmpeg sin recodificar (solo textos y volumen; el audio queda idéntico).
+- `flacfix.ts`: guardar tags con el arreglo de la librería para FLAC sin relleno (tags 1 a 3 bytes más cortos fallaban).
 - `mp3fix.ts`: MP3 que la librería de tags no abre (tag mal cerrado, restos antes del audio): se agranda el tag hasta el audio; leer sobre una copia arreglada.
 - `id3keep.ts`: guardar nunca borra cuadros ID3v2 que PAILA no tocó (lo carga `tagio.ts`).
 - `changes.ts` · `changes-write.ts`: **Cambios pendientes** (`stage` → `apply` → `undo`) · escritura segura de cada archivo (temporal en `_PAILA/escribiendo`
@@ -100,7 +101,7 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - `sets.ts`: "Sets y en vivo" (temas largos que son un set).
 - `tracklist.ts` · `tracklist-build.ts`: tracklist automático de sets (MASTERPLAN-3, 5): huella en ventanas (`findHits`) · armar el tracklist. Puros.
 - `setlists.ts` · `setlists-scan.ts` · `setlists-out.ts`: tracklist con la base (`set_prints`) · escuchar (`scanSet`) · .cue, CSV, tag y cues.
-- `musicbrainz.ts`: MusicBrainz y Cover Art Archive (1 pedido/s, caché `mb_lookup`). Solo completa lo vacío.
+- `musicbrainz.ts`: MusicBrainz y Cover Art Archive (1 pedido/s, caché `mb_lookup`). Solo completa lo vacío. Disco y año primero por el sonido (`sonido-mb.ts`: lo que AcoustID reconoce por la huella). El disco entero por carpeta (`mb-carpeta.ts`: el disco que comparten 3 temas o más, el 60 % de la carpeta; el mismo nombre y año para todos).
 
 ## `packages/core/` — nombres oficiales (Fase C)
 - `online/http.ts` · `online/sources.ts`: pedidos con buenos modales (`Polite`, caché `online_cache`) · fuentes (MusicBrainz, Deezer, Discogs, AcoustID).
@@ -236,6 +237,7 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - `ipc/aplicar.ts` (+ `preload-aplicar.ts`, `types/api-aplicar.ts`): la lista única (`changes:list`, `changes:discard`, `changes:apply` con `aplicarTodo`), lo último de Duplicados (`dup:ultimo`) y sumar repetidos o lo de Organizar (`propuestas:*`). Lo registra `ipc/tags.ts`.
 - `ipc/ordenar.ts` · `ordenar-internet.ts` (+ `preload-ordenar.ts`, `types/revision.ts`): Ordenar (`ordenar:*`): armar en partes (los nombres en el hilo de `tidyworker.ts`), tildar, decidir y, con el OK, la vuelta de internet (nombres oficiales → MusicBrainz → tapas, con los trabajos de siempre que cada IPC pone en `c.internet`); avisa `ordenar:listo`. Lo registra `ipc/tags.ts`.
 - `ipc/notas.ts` (+ `preload-notas.ts`): Notas de uso (`notas:*`): saca la captura con `capturePage` al abrir la cajita, guarda y lista; abre la carpeta. `NotasApi` (`types/api-notas.ts`) la suma a `PailaApi`.
+- `creador.ts`: **modo creador** (`creador:*`): con la clave (hash en `core/creador.ts`, `userData/creador.json`) se prenden Opinar, Anotar de NAPIA y el registro de tropiezos (`core/tropiezos.ts`, `userData/tropiezos/AAAA-MM-DD.jsonl`: tareas con problemas, deshacer, "No son repetidos", NAPIA sin encontrar). Sin la clave no se anota nada. La pantalla: `ui/src/ModoCreador.tsx` (Configuración → Si algo anda mal → "Tengo una clave").
 - `prueba.ts`: **modo prueba** (`PAILA_PRUEBA=<carpeta>`): datos propios en `<carpeta>/datos`, pone `<carpeta>/Música` con la base vacía, anota los pedidos que fallan, mira la ventana (pantalla por el `data-pagina` de `Anotar.tsx`, clics, avisos) y las tareas; Ctrl+Mayús+F1…F5 marca el comienzo de cada tarea.
 - `ipc/online.ts` · `carry.ts` · `advanced.ts` · `estilo.ts` · `idioma.ts`: claves cifradas (también Last.fm; `probarClave` para el Chequeo) y nombres oficiales · Llevar la música · modo avanzado · estilo · idioma (`idioma.json`, la primera vez el de Windows; NAPIA lo lee).
 - Los "A pendrive" de `ipc/playlists.ts` y `ipc/carry.ts` también toman el candado; `PAILA_FAKE_PHONE=<carpeta>` simula un celular.
@@ -264,14 +266,15 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - `conTeclado.ts`: un renglón que se abre con clic también se abre con Tab y Enter. La regla `tests/estilo-botones.test.ts` exige que todo `<div>`/`<span>` con `onClick` lo use (o `role=button`).
 - `listaLink.ts`: cuándo lo pegado en «Traer una lista» es un link de Spotify (un CSV entero no lo es).
 - `avanzado.ts` · `Inspector.tsx` · `ColaAnalisis.tsx` · `RegistroOps.tsx`: modo avanzado, apagado de fábrica (`NAV_AVANZADO` en `nav.ts`).
+- `DondeBuscar.tsx`: "Buscar en" (todas las carpetas o una), para las herramientas que recorren la biblioteca; con una sola carpeta no se ve. Hoy en Duplicados.
 - `Player.tsx` · `PlayerQueue.tsx` · `audioout.tsx` · `Escuchando.tsx`: reproductor, su cola, salida de audio y la pantalla grande.
 - `bitperfect.tsx` · `playerprefs.ts`: salida "bit perfect" (`MpvMotor`, se maneja como el `<audio>`) · lo que el reproductor recuerda y sus atajos.
 - Inicio y análisis: `Home.tsx` · `Estado.tsx` (+ `Estado.lista.ts`: la tarjeta del estado de la colección con un solo botón, «Ver cuáles» y «Dejar como está»; reemplazó a Primeros pasos y sus marcas el 02/11) · `RecoveryNotice.tsx` · `Progress.tsx` · `Intensity.tsx` · `ProblemCenter.tsx` · `Stats.tsx` · `Silencios.tsx` (recortar silencios, desde el Centro de problemas).
 - Primera vez: `Wizard.tsx` (elegir carpeta) · `Recorrido.tsx` (el recorrido con la oreja).
 - Nombres y tags: `Tidy.tsx` · `AvisoRekordbox.tsx` (el aviso de temas de Rekordbox que cambian de lugar o de nombre, también en Organizar) · `LearnedWords.tsx` · `Online.tsx` · `OfficialNames.tsx` · `Genres.tsx` · `MultiEdit.tsx` · `ChangesBar.tsx`.
 - Confirmar y resultado, iguales en todas las pantallas que tocan archivos: `Confirmar.tsx` (`ConfirmarBoton`, `Resultado`).
-- Orden y limpieza: `Organize.tsx` · `Comprimidos.tsx` (ZIP y RAR) · `Duplicates.tsx` · `Cleanup.tsx` (Papelera, con el desglose de respaldos y temas) · `papelera.ts` (cuánto ocupa la papelera, para la barra lateral y la tarjeta de mantenimiento del Inicio; `warn` si pasa de 5 GB o el 5 % del disco) · `Space.tsx` · `treemap.ts` · `History.tsx` (+ `HistoryVolver.tsx`: "Volver a como estaba el día…"; `historialCadena.tsx`: el botón y la pregunta del deshacer en cadena) · `FolderPlaylists.tsx`.
-- Ordenar: `Ordenar.tsx` (la pantalla) · `OrdenarCarpetas.tsx` + `ordenarRegla.ts` (la pregunta de las carpetas, el editor en bloques y los ejemplos) · `OrdenarInternet.tsx` (la pregunta de internet y "Internet: X de Y") · `OrdenarDecidir.tsx` · `OrdenarGrupos.tsx` · `OrdenarArbol.tsx` + `arbolCarpetas.ts` ("Cómo va a quedar").
+- Orden y limpieza: `Organize.tsx` · `Comprimidos.tsx` (ZIP y RAR) · `Duplicates.tsx` · `Cleanup.tsx` (Papelera, con el desglose de respaldos y temas) · `papelera.ts` (cuánto ocupa la papelera, para la barra lateral y la tarjeta de mantenimiento del Inicio; `warn` si pasa de 5 GB o el 5 % del disco) · `Space.tsx` (+ `ConvertirFormatos.tsx`: WMA, OGG y Opus a MP3 o FLAC, también en Programas de DJ) · `treemap.ts` · `History.tsx` (+ `HistoryVolver.tsx`: "Volver a como estaba el día…"; `historialCadena.tsx`: el botón y la pregunta del deshacer en cadena) · `FolderPlaylists.tsx`.
+- Ordenar: `Ordenar.tsx` (la pantalla) · `OrdenarCarpetas.tsx` + `ordenarRegla.ts` (la pregunta de las carpetas, el editor en bloques y los ejemplos; `BloquesForma` también en Organizar) · `PiezasNombre.tsx` + `nombrePiezas.ts` (el nombre del archivo armado con piezas, sin códigos con %: Ordenar, Organizar y Editar varios) · `OrdenarInternet.tsx` (la pregunta de internet y "Internet: X de Y") · `OrdenarDecidir.tsx` · `OrdenarGrupos.tsx` · `OrdenarArbol.tsx` + `arbolCarpetas.ts` ("Cómo va a quedar").
 - Discos y volumen: `Albums.tsx` · `AlbumsComplete.tsx` · `AlbumsCovers.tsx` · `AlbumsGain.tsx` · `Volume.tsx`.
 - Sonido: `Sonido.tsx` (+ `Sonido.textos.ts`: suena mal → NAPIA → llegó → aplicar, en una pantalla) · `NapiaBanda.tsx` (el estado de NAPIA, arriba en Sonido, Faltan y Bandeja).
 - Conseguir y traer: `Requests.tsx` · `Inbox.tsx` · `InboxPlan.tsx` · `Wishlist.tsx` · `WantedList.tsx` · `Replace.tsx` · `ABPlayer.tsx`.

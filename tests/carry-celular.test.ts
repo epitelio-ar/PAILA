@@ -102,6 +102,20 @@ describe('al celular por cable', () => {
     expect(fs.existsSync(plan.folder)).toBe(true)
   })
 
+  it('mientras un archivo tarda en llegar, la barra avanza de a poco (sin pasar del 95 % de ese archivo)', async () => {
+    const plan = pc.plan('Despacio', ids, { ...DEFAULT_PHONE, dest: '', device: t('cel-d') })
+    const r = await pc.run(plan)
+    const rapido = fakePhone(path.join(dir, 'cel-d'))
+    const lento: DeviceSink = { copy: async (...a) => { await new Promise((ok) => setTimeout(ok, 1000)); return rapido.copy(...a) } }
+    const vistos: { done: number; parcial: number }[] = []
+    await sendToDevice(plan, r, lento, t('cel-d'), { onProgress: (p) => vistos.push({ done: p.done, parcial: p.parcial ?? 0 }) })
+    expect(r.failed).toEqual([])
+    const enCurso = vistos.filter((v) => v.parcial > 0)
+    expect(enCurso.length).toBeGreaterThan(2)
+    expect(Math.max(...enCurso.map((v) => v.parcial))).toBeLessThanOrEqual(0.95)
+    expect(vistos.at(-1)).toMatchObject({ done: plan.items.length + 1, parcial: 0 })
+  }, 30_000)
+
   it.runIf(process.platform === 'win32')('el puente de Windows: sin celulares da una lista; copia, crea carpetas y verifica el tamaño', async () => {
     const m = new MtpBridge()
     try {

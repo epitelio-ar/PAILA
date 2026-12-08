@@ -5,6 +5,24 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
 <!-- Para sumar una versión: una sección "## X.Y.Z · día/mes/año: título corto" arriba de todo, con puntos simples
      (sin jerga; si hace falta una palabra técnica, explicarla). Después: npm run version:subir -- X.Y.Z -->
 
+## 1.0.5 · 08/12/2026: nombres que se encuentran, NAPIA más insistente y borrar de verdad
+
+- **El mismo artista escrito distinto ya es uno solo:** "Alma Fuerte" y "Almafuerte", "KAS:ST" y "KASST", "Pibes Chorros" y "Los Pibes Chorros" se juntan en la forma que más usás. El "Los" o el "The" se agrega pero nunca se saca.
+- **NAPIA da otra vuelta sola:** lo que no apareció se busca de nuevo, a fondo, sin el artista y sin lo que va entre paréntesis. Así aparecen los artistas que Soulseek esconde en las búsquedas, los nombres mal escritos y los títulos con agregados como "(2019 Remaster)".
+- **NAPIA encuentra discos aunque el nombre no coincida:** prueba el nombre junto ("Alma fuerte" → "Almafuerte") y después solo el disco, avisando a nombre de quién está (por ejemplo, un disco en vivo bajo seudónimo).
+- **Artista y título al revés:** si un pedido dice "Anabel - Los Gardelitos", NAPIA lo busca dado vuelta.
+- **Si se cae la conexión, no dice "nadie lo tiene":** lo que no se pudo buscar queda para la próxima vez, y PAILA ya no lo marca "No está en Soulseek".
+- **A NAPIA no van audios sueltos:** audios de WhatsApp, pistas separadas o tomas propias sin artista ya no se mandan a buscar.
+- **Borrar de verdad:** la Papelera tiene "Vaciar" arriba, con un solo Sí, y al aplicar cambios podés tildar "Borrar definitivo" (el botón se pone rojo para avisarte).
+- **El disco y el año salen del sonido:** Completar desde internet reconoce la grabación por cómo suena y elige el disco original (no un en vivo). Con una carpeta de un mismo disco, le pone a todos los temas el mismo disco y año.
+- **El nombre del archivo, con piezas:** en Ordenar, Organizar y Editar varios lo armás con bloques en el orden que quieras, sin códigos raros.
+- **Duplicados:** elegís en qué carpeta buscar, y en las versiones elegís cuál se queda y marcás cuáles son la misma. El aviso del final cuenta lo mismo que ves.
+- **Inspeccionar un tema, rehecho:** el tema arriba (tapa, nota, formato, BPM, Escuchar) y el resto en bloques que se abren, con fechas y números fáciles de leer.
+- **Llevar:** primero el pendrive, recuerda la última pestaña y tiene accesos a los programas de DJ y a otra compu. Al celular, la barra avanza de a poco.
+- **Convertir es más rápido:** varios temas a la vez. Los formatos que casi nada lee (WMA, OGG, Opus) se convierten desde Espacio → Formatos difíciles.
+- **Más prolijo:** las tapas se buscan en un solo lugar (Discos y tapas), los avisos no se repiten y los procesos que terminan bien quedan en una línea.
+- **Arreglos:** los FLAC sin relleno ya se pueden escribir; Last.fm (ahora solo para cuentas pagas) se deja de lado sin avisar como error.
+
 ## 1.0.4 · 05/12/2026: NAPIA baja mejor, y PAILA más clara
 
 - **Duplicados:** el botón "Me quedo con esta" anda siempre (antes, en algunos grupos había que destildar una casilla primero). "Dejar como está" ahora se llama "No son repetidos" y ya no borra lo que elegiste en los otros grupos.

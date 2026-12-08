@@ -11,7 +11,13 @@ export interface PendingChange {
   /** Por qué falló la última vez que se aplicó: se muestra aparte, con "Sacarlos", y "Aplicar" ya no lo incluye (core/changes.ts). */
   error?: string
 }
-export interface ApplyResult { batchId: number | null; applied: number; failed: { fileId: number; rel: string; error: string }[] }
+export interface ApplyResult {
+  batchId: number | null; applied: number; failed: { fileId: number; rel: string; error: string }[]
+  /** Con «Borrar definitivo»: lo que iba a la papelera se borró para siempre (archivos y bytes). */
+  borrado?: { deleted: number; bytes: number }
+}
+/** Opciones de Aplicar. `borrar`: lo que va a la papelera se borra para siempre enseguida (no se puede deshacer). */
+export interface ApplyOptions { borrar?: boolean }
 export interface JournalBatch { batchId: number; appliedAt: string; files: number; changes: number; undone: boolean }
 
 /** Acciones de edición masiva (ver core/tagactions.ts). Todas arman cambios pendientes: no escriben nada. */

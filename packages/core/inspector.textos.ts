@@ -11,6 +11,10 @@ export const T = textos({
   desaparecido: { es: (d: S) => `desaparecido del disco desde ${d}`, en: (d: S) => `missing from the disk since ${d}` },
   excluida: { es: (d: S) => `en una carpeta sacada o excluida desde ${d}`, en: (d: S) => `in a removed or excluded folder since ${d}` },
   aLaVista: { es: 'a la vista', en: 'visible' },
+  nombreColeccion: {
+    es: (k: S) => ({ musica: 'Música', produccion: 'Producción', proyectos: 'Proyectos', sets: 'Sets y en vivo', revisar: 'Para revisar', excluir: 'Fuera de PAILA' } as Record<string, string>)[k] ?? k,
+    en: (k: S) => ({ musica: 'Music', produccion: 'Production', proyectos: 'Projects', sets: 'Sets and live', revisar: 'To review', excluir: 'Left out of PAILA' } as Record<string, string>)[k] ?? k,
+  },
   archivo: { es: 'El archivo', en: 'The file' },
   archivoAyuda: { es: 'Lo que PAILA guardó al escanear: dónde está, qué formato tiene y en qué estado.', en: 'What PAILA saved when it scanned: where it is, its format and its state.' },
   numBase: { es: 'Número en la base', en: 'Number in the database' },

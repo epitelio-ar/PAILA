@@ -52,7 +52,7 @@ const T = textos({
   busquedasTxt: { es: ' búsquedas', en: ' searches' },
   unos: { es: (m: number) => ` (unos ${m} min; podés cambiar de pantalla, cancelar y retomar)`, en: (m: number) => ` (about ${m} min; you can switch screens, cancel and pick it up again)` },
   tipDiscogs: { es: 'Los estilos de los discos donde está el tema. Necesita clave.', en: 'The styles of the albums the track is on. Needs a key.' },
-  tipLastfm: { es: 'Las etiquetas que la gente le pone al tema y al artista. Opcional: sin la clave anda solo con Discogs.', en: 'The tags people give the track and the artist. Optional: without the key it works with Discogs alone.' },
+  tipLastfm: { es: 'Las etiquetas que la gente le pone al tema y al artista. Opcional y solo con cuenta Pro de Last.fm (paga): sin la clave anda solo con Discogs.', en: 'The tags people give the track and the artist. Optional, and only with a (paid) Last.fm Pro account: without the key it works with Discogs alone.' },
   sinClave: { es: 'sin clave', en: 'no key' },
   sinClaveOpc: { es: 'sin clave (opcional)', en: 'no key (optional)' },
   faltan: { es: (k: string) => `faltan ${k}`, en: (k: string) => `${k} left` },

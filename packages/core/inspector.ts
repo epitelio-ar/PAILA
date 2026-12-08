@@ -14,11 +14,14 @@ import { dash, json, oneOf, row, rowsOf, show, type Rec } from './inspector-base
 import { historySections, assistantSections } from './inspector-historia'
 import { T } from './inspector.textos'
 import { notaEnIdioma } from './textosidioma'
+import { num } from '@paila/shared/idioma'
 
 /** Abre una base solo para mirar: aunque algo intente escribir, falla. */
 export const openReadOnly = (file: string): Db => new DatabaseSync(file, { readOnly: true })
 
-const bytes = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.round(n / 1e3)} KB`)
+const bytes = (n: number) => (n >= 1e9 ? `${num(n / 1e9, { maximumFractionDigits: 2 })} GB` : n >= 1e6 ? `${num(n / 1e6, { maximumFractionDigits: 1 })} MB` : `${num(Math.round(n / 1e3))} KB`)
+/** El formato como se dice: "MP3", y el códec solo si es otro ("M4A · ALAC"). */
+const formatoDe = (ext: unknown, codec: unknown) => { const e = String(ext ?? '').toUpperCase(), c = String(codec ?? '').toUpperCase(); return !c || c === e ? e : `${e} · ${c}` }
 const clock = (s: number | null) => (s == null ? dash : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`)
 const slash = (p: string) => p.replace(/\\/g, '/')
 
@@ -62,10 +65,10 @@ function temaSection(db: Db, f: Rec): InspectSection {
     key: 'tema', title: T.archivo, help: T.archivoAyuda,
     rows: [
       row(T.numBase, f.id), row(T.ruta, f.rel_path), row(T.carpeta, root ? T.carpetaValor(slash(path.join(String(root.mount), String(root.rel || ''))), show(root.label), show(root.serial)) : dash),
-      row(T.coleccion, f.kind), row(T.estado, estado(f)),
-      row(T.formato, [f.ext, f.codec].filter(Boolean).join(' / ')), row(T.tamano, bytes(Number(f.size))), row(T.duracion, clock(f.duration as number | null)),
-      row('Bitrate', f.kbps ? `${f.kbps} kbps` : null), row(T.frecuencia, f.sample_rate ? `${f.sample_rate} Hz` : null), row(T.bits, f.bits), row(T.canales, f.channels),
-      row(T.modificado, f.mtime ? new Date(Number(f.mtime)).toISOString() : null), row(T.errorLectura, f.error), row(T.ultimaLectura, f.probed_at),
+      row(T.coleccion, T.nombreColeccion(String(f.kind))), row(T.estado, estado(f)),
+      row(T.formato, formatoDe(f.ext, f.codec)), row(T.tamano, bytes(Number(f.size))), row(T.duracion, clock(f.duration as number | null)),
+      row('Bitrate', f.kbps ? `${num(Number(f.kbps))} kbps` : null), row(T.frecuencia, f.sample_rate ? `${num(Number(f.sample_rate) / 1000, { maximumFractionDigits: 1 })} kHz` : null), row(T.bits, f.bits), row(T.canales, f.channels),
+      row(T.modificado, f.mtime ? new Date(Number(f.mtime)).toISOString() : null) /* show() la pasa a fecha y hora de acá */, row(T.errorLectura, f.error), row(T.ultimaLectura, f.probed_at),
     ],
   }
 }
@@ -178,5 +181,8 @@ export function inspectTrack(db: Db, id: number, opts: { assistants?: boolean } 
     temaSection(db, f), tagsSection(db, f), ...calidadSection(a, f), djSection(a, f), grillaSection(db, id), huellasSection(a, f),
     playlistsSection(db, id), duplicadosSection(db, f, a), ...historySections(db, f), ...(opts.assistants === false ? [] : assistantSections(db, f, a)),
   ]
-  return { id, rel: String(f.rel_path), abs: absOf(db, id), title: [f.artist, f.title].filter(Boolean).join(' - ') || path.posix.basename(String(f.rel_path)), sections }
+  const txt = (v: unknown) => (v == null || v === '' ? null : String(v))
+  const resumen = { artist: txt(f.artist), title: txt(f.title), album: txt(f.album), year: txt(f.year), format: formatoDe(f.ext, f.codec), grade: txt(a?.grade), says: a ? txt(notaEnIdioma(a, typeof a.otro_textos === 'string' ? a.otro_textos : null).says) : null,
+    bpm: a?.bpm != null ? Number(a.bpm) : null, camelot: txt(a?.camelot), duration: f.duration != null ? Number(f.duration) : null, kind: T.nombreColeccion(String(f.kind)) }
+  return { id, rel: String(f.rel_path), abs: absOf(db, id), title: [f.artist, f.title].filter(Boolean).join(' - ') || path.posix.basename(String(f.rel_path)), sections, resumen }
 }

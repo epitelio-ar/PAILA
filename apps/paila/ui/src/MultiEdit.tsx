@@ -6,6 +6,9 @@ import type { EditableField, PendingChange, SavedAction, TagAction, Track } from
 import { Aviso, Boton } from '@paila/diseno'
 import { ClearField } from './Detail'
 import { textos, cant } from '@paila/shared/idioma'
+import { PiezasNombre } from './PiezasNombre'
+import { aPatron, type Muestra, type Nombre } from './nombrePiezas'
+import { useAvanzado } from './avanzado'
 
 const T = textos({
   mejorarNapia: { es: (n: number) => `Buscar mejor copia con NAPIA (${n})`, en: (n: number) => `Look for better copies with NAPIA (${n})` },
@@ -86,13 +89,19 @@ export default function MultiEdit({ tracks, pending, onStage, onAction, onClose 
   const [regex, setRegex] = useState(false)
   const [rfield, setRfield] = useState<EditableField>('title')
   const [cfield, setCfield] = useState<EditableField>('title')
-  const [pattern, setPattern] = useState('%n% - %artista% - %titulo%')
+  const [leido, setLeido] = useState<Nombre>({ piezas: ['n', 'artista', 'titulo'], sep: 'guion' })
   const [pad, setPad] = useState(true)
   const [saved, setSaved] = useState<SavedAction[]>([])
   const [last, setLast] = useState<TagAction | null>(null)
   const [saveName, setSaveName] = useState('')
   useEffect(() => { window.paila.savedActions().then(setSaved) }, [])
-  const [namePattern, setNamePattern] = useState('%n% - %artista% - %titulo%')
+  const [nombre, setNombre] = useState<Nombre>({ piezas: ['n', 'artista', 'titulo'], sep: 'guion' })
+  // con modo avanzado, los dos patrones también se pueden escribir con códigos (lo que no se arma con piezas)
+  const [avanzado] = useAvanzado()
+  const [pattern, setPattern] = useState<string | null>(null)
+  const [namePattern, setNamePattern] = useState<string | null>(null)
+  const t0 = tracks[0]
+  const muestra: Muestra | undefined = t0 && { n: t0.track?.split('/')[0].padStart(2, '0'), artista: t0.artist, titulo: t0.title, album: t0.album, anio: t0.year?.slice(0, 4), genero: t0.genre }
 
   const ids = tracks.map((t) => t.id)
   const editable = tracks.filter((t) => !WMA.includes(t.ext))
@@ -168,16 +177,17 @@ export default function MultiEdit({ tracks, pending, onStage, onAction, onClose 
 
         <div className="panel">
           <b>{T.nombreATags}</b>
-          <input value={pattern} onChange={(e) => setPattern(e.target.value)} />
-          <span className="muted small">{T.campos}</span>
-          <Boton variant="ghost" onClick={() => run({ type: 'filenameToTag', pattern })}>{T.proponerSolo}</Boton>
+          <PiezasNombre leer valor={leido} onChange={(x) => { setLeido(x); setPattern(null) }} />
+          {avanzado && <><input value={pattern ?? aPatron(leido)} onChange={(e) => setPattern(e.target.value)} /><span className="muted small">{T.campos}</span></>}
+          <Boton variant="ghost" disabled={!leido.piezas.length && !pattern} onClick={() => run({ type: 'filenameToTag', pattern: pattern ?? aPatron(leido) })}>{T.proponerSolo}</Boton>
         </div>
 
         <div className="panel">
           <b>{T.tagsANombre}</b>
-          <input value={namePattern} onChange={(e) => setNamePattern(e.target.value)} />
+          <PiezasNombre valor={nombre} muestra={muestra} ext={t0 ? `.${t0.ext}` : '.mp3'} onChange={(x) => { setNombre(x); setNamePattern(null) }} />
+          {avanzado && <><input value={namePattern ?? aPatron(nombre)} onChange={(e) => setNamePattern(e.target.value)} /><span className="muted small">{T.campos}</span></>}
           <span className="muted small">{T.tagsANombreNota}</span>
-          <Boton variant="ghost" onClick={() => run({ type: 'tagToFilename', pattern: namePattern })}>{T.proponerNombres}</Boton>
+          <Boton variant="ghost" onClick={() => run({ type: 'tagToFilename', pattern: namePattern ?? aPatron(nombre) })}>{T.proponerNombres}</Boton>
         </div>
 
         <div className="panel">

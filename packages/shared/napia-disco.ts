@@ -23,13 +23,17 @@ export interface EdicionDisco {
   sugerida?: boolean
   /** La original (la más vieja sin agregados), una remasterizada o una de lujo; null si no se sabe. */
   clase?: 'original' | 'remaster' | 'deLujo' | null
+  /** Con el artista escrito no apareció: está a nombre de otro (un seudónimo: "Casandra Lange" para un disco de Charly García). */
+  otroArtista?: boolean
 }
 
 /** Un tema de la lista oficial. */
 export interface TemaDisco { n: number; artist: string; title: string; duration: number | null }
 
 /** Lo que lleva una lista de NAPIA que es un disco entero. */
-export interface DiscoPedido { artista: string; titulo: string; edicion: EdicionDisco }
+export interface DiscoPedido { artista: string; titulo: string; edicion: EdicionDisco
+  /** Cómo lo escribió la persona, si es otro nombre (seudónimo o mal escrito): la carpeta entera se busca también así. */
+  escrito?: string }
 
 /** Cómo salió el primer intento (la carpeta entera de una persona). */
 export interface IntentoCarpeta { llegaron: number; truchos: number; de: number

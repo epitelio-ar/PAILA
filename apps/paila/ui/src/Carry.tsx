@@ -11,6 +11,8 @@ import CarryServer from './CarryServer'
 import { Aviso, Boton, Caja, Info, Cabecera, Rico } from '@paila/diseno'
 import { textos } from '@paila/shared/idioma'
 import { ConfirmarBoton, Resultado } from './Confirmar'
+import { irASeccion } from './nav'
+import { useProfile } from './profile'
 
 const T = textos({
   tCelular: { es: 'Celular', en: 'Phone' },
@@ -20,6 +22,10 @@ const T = textos({
   tPc: { es: 'Reproductores de PC', en: 'PC players' },
   tPcAyuda: { es: 'Tus playlists como archivos .m3u8 para foobar2000, MusicBee, Apple Music o VLC', en: 'Your playlists as .m3u8 files for foobar2000, MusicBee, Apple Music or VLC' },
   tServidor: { es: 'Servidor casero', en: 'Home server' },
+  tDj: { es: 'Programas de DJ', en: 'DJ software' },
+  tDjAyuda: { es: 'Rekordbox, Traktor, Serato, VirtualDJ o Engine DJ: tus playlists con la grilla y los cue points', en: 'Rekordbox, Traktor, Serato, VirtualDJ or Engine DJ: your playlists with the beat grid and cue points' },
+  tCompu: { es: 'Otra compu', en: 'Another computer' },
+  tCompuAyuda: { es: 'Pasar PAILA entero (tu música, playlists e historial) a otra compu, o de Windows a Mac', en: 'Move all of PAILA (your music, playlists and history) to another computer, or from Windows to Mac' },
   tServidorAyuda: { es: 'Qué le falta a tu Música para verse bien en Plex, Jellyfin o Navidrome', en: 'What your Music is missing to look good in Plex, Jellyfin or Navidrome' },
   m3u: {
     es: 'Un .m3u8 es una playlist en un archivo de texto: la lista de los temas con dónde está cada uno. Casi todos los reproductores la abren. No lleva la música adentro: los temas tienen que seguir donde están.',
@@ -89,23 +95,34 @@ const T = textos({
 })
 
 type Tab = 'celular' | 'auto' | 'pc' | 'servidor'
+// el pendrive primero: es lo que más se usa (nota del autor, 24/10: "no debería estar primero al celular por cable, no tiene tanto
+// uso"); después se abre en la última que usaste
 const TABS: { id: Tab; label: () => string; help: () => string }[] = [
-  { id: 'celular', label: () => T.tCelular, help: () => T.tCelularAyuda },
   { id: 'auto', label: () => T.tAuto, help: () => T.tAutoAyuda },
+  { id: 'celular', label: () => T.tCelular, help: () => T.tCelularAyuda },
   { id: 'pc', label: () => T.tPc, help: () => T.tPcAyuda },
   { id: 'servidor', label: () => T.tServidor, help: () => T.tServidorAyuda },
 ]
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
 /** La pantalla. `selection`: los temas elegidos en la Biblioteca (pueden ir al celular en vez de una playlist). */
+const ULTIMA = 'paila.llevar.ultima'
+const ultima = (): Tab => { const t = localStorage.getItem(ULTIMA); return TABS.some((x) => x.id === t) ? t as Tab : 'auto' }
+
 export default function Carry({ playlists, selection, onGo }: { playlists: PlaylistNode[]; selection: number[]; onGo: (p: PageKey) => void }) {
-  const [tab, setTab] = useState<Tab>('celular')
+  // con temas elegidos en Tu música, el celular (es lo único que lleva temas sueltos)
+  const [tab, setTabState] = useState<Tab>(() => (selection.length > 1 ? 'celular' : ultima()))
+  const setTab = (t: Tab) => { setTabState(t); localStorage.setItem(ULTIMA, t) }
+  const { djTools } = useProfile()
   const lists = playlists.filter((p) => p.kind !== 'folder')
   return (
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<Rico texto={T.ayuda} />} />
       <div className="tabs">
         {TABS.map((t) => <button key={t.id} className={`tab ${tab === t.id ? 'on' : ''}`} onClick={() => setTab(t.id)} title={t.help()}>{t.label()}</button>)}
+        {/* los otros lugares adonde se lleva la música viven en su pantalla: desde acá, un salto */}
+        {djTools && <button className="tab" onClick={() => onGo('rekordbox')} title={T.tDjAyuda}>{T.tDj} →</button>}
+        <button className="tab" onClick={() => irASeccion('cfg-mudanza', () => onGo('settings'))} title={T.tCompuAyuda}>{T.tCompu} →</button>
       </div>
       {tab === 'celular' && <CarryPhone lists={lists} selection={selection} />}
       {tab === 'auto' && <CarryCar lists={lists} />}

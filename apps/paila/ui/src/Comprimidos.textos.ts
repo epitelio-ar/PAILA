@@ -19,8 +19,8 @@ export const T = textos({
     en: 'Tracks inside that are already in your Music (same size and format). If they all are, you already opened it at some point: the compressed file takes up extra room.',
   },
   tipPapelera: {
-    es: 'Si todos los temas de adentro ya están afuera, el comprimido sobra. Esto lo manda a la papelera de PAILA: primero ves qué archivos van, no se borra nada y lo podés restaurar desde el Historial. Un rar partido va con todas sus partes.',
-    en: "If all the tracks inside are already outside, the compressed file is not needed. This sends it to PAILA's trash: first you see which files go, nothing is deleted and you can restore it from History. A split rar goes with all its parts.",
+    es: 'Si todos los temas de adentro ya están afuera, el comprimido sobra. Esto lo manda a la papelera de PAILA: primero ves qué archivos van y lo podés restaurar desde el Historial. Un rar partido va con todas sus partes.',
+    en: "If all the tracks inside are already outside, the compressed file is not needed. This sends it to PAILA's trash: first you see which files go and you can restore it from History. A split rar goes with all its parts.",
   },
   tipSolido: {
     es: 'Un RAR "sólido" comprime todo junto: para sacar un tema del final hay que leer todo lo de antes. Tarda un poco más.',
@@ -96,8 +96,8 @@ export const T = textos({
   // ventana de la papelera
   tTitulo: { es: (n: string) => `Mandar «${n}» a la papelera`, en: (n: string) => `Send «${n}» to the trash` },
   tTexto: {
-    es: (a: number, partes: number, b: string) => `Los **${a}** ${a === 1 ? 'tema' : 'temas'} de adentro ya ${a === 1 ? 'está' : 'están'} afuera, en tu Música. ${partes === 1 ? 'El comprimido pasa' : `Las ${partes} partes pasan`} a la papelera de PAILA y libera${partes === 1 ? '' : 'n'} **${b}**. No se borra nada: se restaura desde el Historial.`,
-    en: (a: number, partes: number, b: string) => `The **${a}** ${a === 1 ? 'track' : 'tracks'} inside ${a === 1 ? 'is' : 'are'} already outside, in your Music. ${partes === 1 ? 'The compressed file goes' : `The ${partes} parts go`} to PAILA's trash and ${partes === 1 ? 'frees' : 'free'} **${b}**. Nothing is deleted: it can be restored from History.`,
+    es: (a: number, partes: number, b: string) => `Los **${a}** ${a === 1 ? 'tema' : 'temas'} de adentro ya ${a === 1 ? 'está' : 'están'} afuera, en tu Música. ${partes === 1 ? 'El comprimido pasa' : `Las ${partes} partes pasan`} a la papelera de PAILA y libera${partes === 1 ? '' : 'n'} **${b}** al vaciarla. Se restaura desde el Historial.`,
+    en: (a: number, partes: number, b: string) => `The **${a}** ${a === 1 ? 'track' : 'tracks'} inside ${a === 1 ? 'is' : 'are'} already outside, in your Music. ${partes === 1 ? 'The compressed file goes' : `The ${partes} parts go`} to PAILA's trash and ${partes === 1 ? 'frees' : 'free'} **${b}** once you empty it. It can be restored from History.`,
   },
   cerrar: { es: 'Cerrar', en: 'Close' },
   mandarPapelera: { es: 'Mandar a la papelera', en: 'Send to the trash' },

@@ -2,6 +2,7 @@
 // el tema conserva tags, tapa, nombre y playlists (usa el Reemplazo), y el original va a la papelera (se puede deshacer).
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { lowPriority } from './lowpriority'
 import { visible, type Db } from './db'
@@ -54,6 +55,9 @@ function run(bin: string, args: string[]): Promise<void> {
 }
 
 
+/** Cuántos temas se convierten a la vez: la mitad de los núcleos, entre 1 y 4 (`PAILA_CONVERTIR_DE_A` para cambiarlo). */
+export const nucleosParaConvertir = () => Math.max(1, Math.min(4, Number(process.env.PAILA_CONVERTIR_DE_A) || Math.floor(os.cpus().length / 2)))
+
 export async function convertForDj(
   db: Db, ids: number[], target: DjTarget, pathOf: (id: number) => string | null, replacer: Replacer, ffmpeg: string, ffprobe: string, workDir: string,
   onProgress: (p: { done: number; total: number; current: string }) => void = () => {}, isCancelled: () => boolean = () => false,
@@ -61,12 +65,15 @@ export async function convertForDj(
   const res: ConvertResult = { converted: 0, trashedBytes: 0, failed: [] }
   const byId = new Map(djUnreadable(db).map((u) => [u.id, u]))
   fs.mkdirSync(workDir, { recursive: true })
-  let i = 0
-  for (const id of ids) {
-    if (isCancelled()) break
+  // varios temas a la vez (como dBpoweramp o foobar): cada ffmpeg usa un núcleo y van a la mitad de los núcleos, hasta 4 (la PC se
+  // comparte con otros programas). El reemplazo, que toca la base y los archivos, va de a uno y en el orden de la lista.
+  let i = 0, siguiente = 0
+  let turno: Promise<void> = Promise.resolve()
+  const deAUno = (f: () => Promise<void>) => { const t = turno.then(f); turno = t.catch(() => {}); return t }
+  const uno = async (id: number) => {
     const u = byId.get(id)
-    onProgress({ done: i++, total: ids.length, current: u?.rel ?? '' })
-    if (!u) continue // ya no está, ya se convirtió, o es de una colección que no se toca
+    onProgress({ done: i, total: ids.length, current: u?.rel ?? '' })
+    if (!u) { i++; return } // ya no está, ya se convirtió, o es de una colección que no se toca
     const src = pathOf(id)
     const ext = u.lossless || target === 'flac' ? 'flac' : 'mp3'
     const tmp = path.join(workDir, `dj-${id}.${ext}`)
@@ -90,12 +97,15 @@ export async function convertForDj(
           throw new Error(T.noDura(String(d0.duration ?? '?'), String(d1.duration ?? '?')))
         }
       }
-      await replacer.replace(id, tmp, { keepTags: true, keepCover: true, sameName: true, keepDj: true })
+      if (isCancelled()) return
+      await deAUno(() => replacer.replace(id, tmp, { keepTags: true, keepCover: true, sameName: true, keepDj: true }).then(() => {}))
       res.converted++; res.trashedBytes += u.size
     } catch (e) {
       res.failed.push({ rel: u.rel, error: (e as Error).message })
-    } finally { fs.rmSync(tmp, { force: true }) }
+    } finally { fs.rmSync(tmp, { force: true }); i++ }
   }
+  const obrero = async () => { while (!isCancelled() && siguiente < ids.length) await uno(ids[siguiente++]) }
+  await Promise.all(Array.from({ length: Math.min(ids.length, nucleosParaConvertir()) }, obrero))
   onProgress({ done: i, total: ids.length, current: '' })
   return res
 }

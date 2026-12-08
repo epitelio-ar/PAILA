@@ -33,7 +33,7 @@ type Avance = { done: number; total: number; current: string; errors: number }
 /** `reemplazar`: los reemplazos de Sonido (core/sonido-reemplazos.ts, aplicarReemplazos); sin él, no se aplican y quedan con el motivo. */
 export interface AplicarDeps { db: Db; changes: Changes; trash: Trash; organizer: Organizer; reemplazar?: (props: Propuesta[], avance: (p: Avance) => void, isCancelled?: () => boolean) => Promise<ResultadoReemplazos> }
 export type Parte = 'papelera' | 'tags' | 'mover' | 'tapas' | 'reemplazos'
-export interface ResultadoAplicar extends ApplyResult { tanda: number | null; partes: Record<Parte, number> }
+export interface ResultadoAplicar extends ApplyResult { tanda: number | null; partes: Record<Parte, number>; /** las tandas de la papelera (una por motivo), para «Borrar definitivo» */ papeleraTandas?: number[] }
 
 const TAPAS = new Set(['cover', 'folderCover'])
 /** En la lista única, lo de la papelera y lo que se mueve va con número negativo (el de la propuesta): no se confunde con un cambio. */
@@ -91,7 +91,7 @@ export async function aplicarTodo(d: AplicarDeps, opts: { ids?: number[]; onProg
     avance({ done: 0, total, current: motivo, errors: res.failed.length })
     const r = await d.trash.trash(ps.map((p) => p.fileId), motivo, new Map(ps.filter((p) => p.dato.kept != null).map((p) => [p.fileId, p.dato.kept!])), new Map(ps.map((p) => [p.fileId, p])))
     for (const f of r.failed) { const p = ps.find((x) => x.fileId === f.fileId); if (p) falla(p, f.error) }
-    res.partes.papelera += r.moved; if (r.batchId) lotes.papelera = r.batchId
+    res.partes.papelera += r.moved; if (r.batchId) { lotes.papelera = r.batchId; (res.papeleraTandas ??= []).push(r.batchId) }
   }
   hechos += pap.length
 

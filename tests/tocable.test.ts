@@ -132,7 +132,7 @@ describe('Organizar (repaso del 01/11)', () => {
     expect(s).toMatch(/window\.paila\.organizePlan\(\{ rule, dest: dest\.trim\(\), soloCarpetas \}\)/)
     expect(s).toMatch(/T\.resumen2\(n\(mudan\.length\), n\(renombran\.length\)/)
     expect(s).toMatch(/checked=\{!soloCarpetas\}/)
-    expect(s).toMatch(/\{personalizar && \(<>/) // la regla con códigos, solo al personalizar
+    expect(s).toMatch(/\{personalizar && \(avanzado \|\| !forma\) && \(<>/) // la regla con códigos, solo al personalizar (y en avanzado o sin piezas)
     expect(s).not.toMatch(/useJob\('organize'\)/) // ya no mueve sola: suma a la lista única y el avance es el de Aplicar (MASTERPLAN-5, etapa 2)
   })
 })

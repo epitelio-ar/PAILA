@@ -52,6 +52,8 @@ export class Library extends LibraryJob {
   readonly ops = new OpLock()
   /** La segunda opinión de Deezer para la pasada precisa (la pone la app si el usuario lo tiene prendido; en los tests, nada). */
   secondOpinion: (() => SecondOpinion | null) | null = null
+  /** ¿Corre la segunda pasada (confirmar BPM y tono)? Solo sirve para DJ: la app la ata a las herramientas para DJ (el autor, 05/12). */
+  conPrecisa: () => boolean = () => true
   /** Dónde está el modelo de estilos (la app, si se bajó; en los tests, nada: la pasada no corre). */
   styleModels: (() => StyleModels | null) | null = null
 
@@ -254,7 +256,7 @@ export class Library extends LibraryJob {
   /** Cuántos temas esperan que se les vuelva a medir la calidad con el motor nuevo (core/reanalysis.ts). */
   pendingQuality(): number { return pendingQuality(this.db) }
   /** Cuántos temas de Música esperan la pasada precisa (core/precise.ts). */
-  pendingPrecise(): number { return pendingPrecise(this.db) }
+  pendingPrecise(): number { return this.conPrecisa() ? pendingPrecise(this.db) : 0 }
   /** Cuántos temas esperan que se les midan los silencios del principio y el final (core/silencepass.ts). */
   pendingSilence(): number { return pendingSilence(this.db) }
   /** Cuántos temas espera escuchar el modelo de estilos (0 si no se bajó; core/stylepass.ts). */

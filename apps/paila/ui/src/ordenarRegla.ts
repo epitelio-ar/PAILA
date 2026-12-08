@@ -1,21 +1,23 @@
 // La forma de las carpetas en bloques, sin códigos con % (el autor, 02/11: "esa cosa de editar con los % no tiene goyete"): los
 // niveles elegidos de una lista, el nombre del archivo y dos tildes (el número del tema y el año del disco, adelante). Se pasa a
-// la regla con códigos que entiende Organizar (core/organizer.ts) y de vuelta, para abrir el editor como estaba.
+// la regla con códigos que entiende Organizar (core/organizer.ts) y de vuelta, para abrir el editor como estaba. El nombre del
+// archivo se arma con piezas en cualquier orden (nombrePiezas.ts, 05/12).
 import type { OrganizeOptions } from '@paila/shared/types'
+import { aPatron, dePatron, type Pieza, type Sep } from './nombrePiezas'
 
 export type Nivel = 'artista' | 'disco' | 'anio' | 'genero'
 export const NIVELES: readonly Nivel[] = ['artista', 'disco', 'anio', 'genero']
-export interface Forma { niveles: Nivel[]; archivo: 'titulo' | 'artistaTitulo'; numero: boolean; anio: boolean; dest: string; soloCarpetas: boolean }
+export interface Forma { niveles: Nivel[]; archivo: Pieza[]; sep: Sep; anio: boolean; dest: string; soloCarpetas: boolean }
 
 export type FormaArmada = 'discos' | 'artistas' | 'generos'
 export const FORMAS: Record<FormaArmada, Pick<Forma, 'niveles' | 'archivo'>> = {
-  discos: { niveles: ['artista', 'disco'], archivo: 'titulo' },
-  artistas: { niveles: ['artista'], archivo: 'titulo' },
-  generos: { niveles: ['genero', 'artista'], archivo: 'titulo' },
+  discos: { niveles: ['artista', 'disco'], archivo: ['titulo'] },
+  artistas: { niveles: ['artista'], archivo: ['titulo'] },
+  generos: { niveles: ['genero', 'artista'], archivo: ['titulo'] },
 }
 export const DEST_DE_FABRICA = 'Biblioteca' // idioma-ok: la carpeta que PAILA crea (no se traduce)
 // sin número en el nombre del archivo (el autor, 13/11): la tilde "El número del tema adelante" arranca apagada
-export const FORMA_DE_FABRICA: Forma = { ...FORMAS.discos, numero: false, anio: true, dest: DEST_DE_FABRICA, soloCarpetas: false }
+export const FORMA_DE_FABRICA: Forma = { ...FORMAS.discos, sep: 'guion', anio: true, dest: DEST_DE_FABRICA, soloCarpetas: false }
 
 const CODIGO: Record<Nivel, (f: Forma) => string> = {
   artista: () => '%artista%',
@@ -25,7 +27,7 @@ const CODIGO: Record<Nivel, (f: Forma) => string> = {
 }
 
 export function aRegla(f: Forma): OrganizeOptions {
-  const archivo = (f.numero ? '%n% - ' : '') + (f.archivo === 'artistaTitulo' ? '%artista% - %titulo%' : '%titulo%')
+  const archivo = aPatron({ piezas: f.archivo.length ? f.archivo : ['titulo'], sep: f.sep })
   return { rule: [...f.niveles.map((n) => CODIGO[n](f)), archivo].join('/'), dest: f.dest.trim(), ...(f.soloCarpetas ? { soloCarpetas: true } : {}) }
 }
 
@@ -33,8 +35,8 @@ export function aRegla(f: Forma): OrganizeOptions {
 export function deRegla(o: OrganizeOptions): Forma | null {
   const partes = o.rule.split('/')
   const ultimo = partes.pop() ?? ''
-  const m = ultimo.match(/^(%n% - )?(%artista% - )?%titulo%$/)
-  if (!m) return null
+  const nombre = dePatron(ultimo)
+  if (!nombre?.piezas.includes('titulo')) return null
   let anio = false
   const niveles: Nivel[] = []
   for (const p of partes) {
@@ -44,11 +46,16 @@ export function deRegla(o: OrganizeOptions): Forma | null {
     else if (p === '%genero%' || p === '%género%') niveles.push('genero')
     else return null
   }
-  return { niveles, archivo: m[2] ? 'artistaTitulo' : 'titulo', numero: !!m[1], anio: anio || !niveles.includes('disco'), dest: o.dest, soloCarpetas: !!o.soloCarpetas }
+  return { niveles, archivo: nombre.piezas, sep: nombre.sep, anio: anio || !niveles.includes('disco'), dest: o.dest, soloCarpetas: !!o.soloCarpetas }
 }
 
 /** ¿Esta forma armada es la regla de ahora (con cualquier tilde)? Para marcar la elegida. */
-export const esForma = (o: OrganizeOptions, k: FormaArmada) => { const f = deRegla(o); return !!f && f.niveles.join() === FORMAS[k].niveles.join() && f.archivo === FORMAS[k].archivo }
+export const esForma = (o: OrganizeOptions, k: FormaArmada) => { const f = deRegla(o); return !!f && f.niveles.join() === FORMAS[k].niveles.join() && sinN(f.archivo).join() === FORMAS[k].archivo.join() }
+
+/** La tilde "El número del tema adelante" de las formas armadas: el número es una pieza más, la primera. */
+export const conNumero = (f: Forma) => f.archivo[0] === 'n'
+export const ponerNumero = (archivo: Pieza[], si: boolean): Pieza[] => (si ? ['n', ...sinN(archivo)] : sinN(archivo))
+const sinN = (a: Pieza[]) => a.filter((p) => p !== 'n')
 
 /**
  * Los temas de ejemplo para mostrar una forma: los que la muestran entera (con todos sus niveles), con nombre de letras (no

@@ -76,3 +76,11 @@
 .ord-arbol-n { font-weight: 400; color: var(--texto-tenue); margin-left: 6px; }
 .ord-hoja { font-size: 12.5px; color: var(--texto-tenue); margin-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ord-por-tipo { gap: var(--sp-3); flex-wrap: wrap; }
+/* el nombre del archivo armado con piezas (PiezasNombre.tsx) */
+.piezas { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-2) 0; }
+.piezas-fila { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.pieza { display: inline-flex; align-items: center; gap: 2px; padding: 2px var(--sp-1); border: 1px solid var(--borde); border-radius: var(--r-md); background: var(--superficie); }
+.pieza b { padding: 0 var(--sp-1); }
+.pieza-izq { transform: rotate(180deg); }
+.pieza-fija { width: 12px; text-align: center; color: var(--texto-suave); }
+.pieza-ejemplo { word-break: break-all; }

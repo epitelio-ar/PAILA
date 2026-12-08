@@ -26,7 +26,7 @@ const T = textos({
   djOn: { es: 'Prender las herramientas para DJ y producción', en: 'Turn on the DJ and production tools' },
   avOff: { es: 'Apagar el modo avanzado', en: 'Turn off Advanced mode' },
   avOn: { es: 'Prender el modo avanzado', en: 'Turn on Advanced mode' },
-  avHint: { es: 'Muestra el inspector de un tema, la cola del análisis, el registro de operaciones y el muestrario de diseño. No cambia cómo trabaja PAILA', en: "Shows the track inspector, the analysis queue, the operations log and the design gallery. It doesn't change how PAILA works" },
+  avHint: { es: 'Muestra el inspector de un tema, la cola del análisis, y el registro de operaciones. No cambia cómo trabaja PAILA', en: "Shows the track inspector, the analysis queue, and the operations log. It doesn't change how PAILA works" },
   modoAv: { es: (h: string) => `Modo avanzado · ${h}`, en: (h: string) => `Advanced mode · ${h}` },
   reanalizar: { es: 'Reanalizar el tema elegido', en: 'Re-analyze the selected track' },
   reanalizarHint: { es: 'Modo avanzado · vuelve a analizar el tema que tenés elegido (calidad, BPM, tono y huellas); no toca el archivo', en: "Advanced mode · analyzes the track you've selected again (quality, BPM, key and fingerprints); the file isn't touched" },

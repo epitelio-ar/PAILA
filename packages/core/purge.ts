@@ -280,3 +280,14 @@ export function purgeEntries(db: Db): HistoryEntry[] {
     undone: false, canUndo: false, whyNot: T.noSeDeshace, note: null,
   }))
 }
+
+/**
+ * «Borrar definitivo» al aplicar: lo que esas tandas acaban de mandar a la papelera se borra para siempre enseguida, con el
+ * mismo cuidado que Vaciar papelera (solo dentro de _PAILA/papelera, con diario). Las carpetas de una tanda se llaman
+ * «…_tanda-<n>_…» (core/safefs.ts).
+ */
+export function purgeTandas(db: Db, roots: () => RootLike[], tandas: number[]): PurgeResult {
+  const marcas = tandas.map((t) => `_tanda-${t}_`)
+  const keys = trashUsage(db, roots).folders.filter((f) => marcas.some((m) => f.folder.includes(m))).map((f) => f.key)
+  return keys.length ? purgeTrash(db, roots, keys) : { deleted: 0, bytes: 0, folders: 0, kept: [], failed: [] }
+}

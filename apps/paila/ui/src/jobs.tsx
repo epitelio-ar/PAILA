@@ -62,7 +62,7 @@ export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDi
   const end = job.finishedAt ?? now
   const elapsed = end - job.startedAt
   const known = job.total > 0
-  const pct = known ? Math.min(100, Math.round((job.done * 100) / job.total)) : 0
+  const pct = known ? Math.min(100, Math.round(((job.done + (job.parcial ?? 0)) * 100) / job.total)) : 0
   // ritmo de lo último (promedio que se corre, @paila/shared/eta), no el promedio desde el arranque: en Completar desde
   // internet lo ya buscado sale volando y lo nuevo va a un pedido por segundo, y el promedio prometía 10 min de algo que
   // tardó 37 (prueba del autor del 28/10)
@@ -77,6 +77,18 @@ export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDi
   const est = known && job.running && !job.waiting ? meter.current.estimate(job.total - job.done) : null
   const perMin = est?.perMinute ?? null
   const left = est?.minutes ?? null
+
+  // terminado bien y sin problemas: una sola línea con lo que pasó (nota del autor, 24/10: "muy lleno de botones e
+  // info"); la barra llena, los números y el ritmo ya no dicen nada nuevo y la pantalla de abajo muestra el resultado
+  if (!job.running && !job.failed && !job.problems.length) return (
+    <div className="job finished compacto">
+      <Pildora tone="ok">{T.termino}</Pildora>
+      <span className="ellipsis">{job.summary ?? (known ? T.avance(n(job.done), n(job.total), pct, unit).replace(/\*\*/g, '') : '')}</span>
+      <span className="muted small push-right">{mmss(elapsed)}</span>
+      {children}
+      {onDismiss && <button className="link" onClick={onDismiss}>{T.cerrar}</button>}
+    </div>
+  )
 
   return (
     <div className={`job ${job.running ? 'running' : job.failed ? 'failed' : 'finished'}`}>
@@ -97,7 +109,9 @@ export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDi
         {job.errors > 0 && <button className="link job-bad" onClick={() => setVerProb(!(verProb ?? (!job.running && job.problems.length <= 3)))}>{T.conProblemas(n(job.errors))}</button>}
       </div>
       {job.running && job.waiting && <div className="job-now muted">{T.esperando(job.waiting.job, job.waiting.service)}</div>}
-      {job.running && job.current && <div className="job-now ellipsis" title={job.current}><span className="muted">{T.ahora}</span>{job.current}</div>}
+      {/* el tema de ahora, con su propia clave: si tarda más que el resto, después de un segundo empieza a brillar suave y
+          vuelve (el autor, 05/12); si pasa enseguida, ni se ve (styles/base.css, .job-tema) */}
+      {job.running && job.current && <div className="job-now ellipsis" title={job.current}><span className="muted">{T.ahora}</span><span key={job.current} className="job-tema">{job.current}</span></div>}
       {job.summary && <div className="job-summary">{job.summary}</div>}
       {job.problems.length > 0 && (
         <details className="job-problems" open={verProb ?? (!job.running && job.problems.length <= 3)} onToggle={(e) => setVerProb(e.currentTarget.open)}>
@@ -117,7 +131,7 @@ export function JobsChip({ onGo }: { onGo?: (kind: string) => void }) {
   const running = useJobs().filter((j) => j.running)
   if (!running.length) return null
   const j = running.find((x) => !x.waiting) ?? running[0] // primero el que trabaja, no el que espera en fila
-  const pct = j.total > 0 ? Math.round((j.done * 100) / j.total) : null
+  const pct = j.total > 0 ? Math.min(100, Math.round(((j.done + (j.parcial ?? 0)) * 100) / j.total)) : null
   return (
     <button className="jobs-chip" onClick={() => j.kind === 'napia' ? void window.paila.traerNapia() : onGo?.(j.kind)} title={`${j.label}${j.current ? ` · ${j.current}` : ''}`}>
       <span className="spinner mini" />

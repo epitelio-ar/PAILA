@@ -3,6 +3,7 @@
 import { visible, type Db } from './db'
 import { normalize } from './duplicates'
 import { ERR, fetchSinBrotli } from './online/http'
+import { discoPorCarpeta, type DiscoCandidato } from './mb-carpeta'
 
 export type Confidence = 'alta' | 'media'
 export interface MbResult {
@@ -14,6 +15,14 @@ export interface MbResult {
   suspicious: boolean
   /** El año en que salió el tema por primera vez ("first-release-date"): el de una recopilación no sirve (docs/pruebas/mp5-internet-dudoso.md). */
   anioOriginal?: string | null
+  /** El disco se eligió entre todas las grabaciones que coinciden (desde el 05/12; las de antes miraban solo la mejor puntuada). */
+  todas?: true
+  /** Salió de las grabaciones que AcoustID reconoce por el sonido del archivo (no por el nombre). */
+  sonido?: true
+  /** Los discos donde aparece (para elegir el mismo disco para toda la carpeta, mb-carpeta.ts; desde el 05/12). */
+  discos?: DiscoCandidato[]
+  /** El disco se eligió por la carpeta: cuántos de sus temas están en él (y cuántos tiene la carpeta). */
+  carpeta?: { temas: number; de: number }
 }
 export interface MbProposal extends MbResult { fileId: number; rel: string; /** lo que el tema ya tiene hoy */ current: { artist: string; title: string; album: string | null; year: string | null; genre: string | null }; fills: { field: 'album' | 'year' | 'genre' | 'track'; value: string; /** el año original del tema (de un disco sospechoso) */ original?: true }[] }
 export type MbStatus = 'ok' | 'sin_resultado' | 'error'
@@ -29,6 +38,8 @@ const consulta = (t: { artist: string; title: string }) => `${normalize(t.artist
 
 export class MusicBrainz {
   private last = 0
+  /** Las grabaciones de MusicBrainz que AcoustID reconoce por la huella de ese tema (la app lo conecta si hay clave; si no, nada). */
+  sonidoDe: ((fileId: number) => Promise<string[]>) | null = null
   constructor(private db: Db, private ua: string, private fetchFn: FetchFn = (u, i) => fetchSinBrotli(u, i) as unknown as ReturnType<FetchFn>, private gapMs = 1100) {}
 
   private async get(url: string): Promise<{ ok: boolean; status: number; json(): Promise<unknown>; arrayBuffer(): Promise<ArrayBuffer> }> {
@@ -47,7 +58,7 @@ export class MusicBrainz {
   async lookup(artist: string, title: string, durationSec: number | null): Promise<MbResult | null> {
     const esc = (s: string) => s.replace(/["\\]/g, ' ')
     const q = `recording:"${esc(title)}" AND artist:"${esc(artist)}"`
-    const res = await this.get(`https://musicbrainz.org/ws/2/recording/?query=${encodeURIComponent(q)}&fmt=json&limit=8`)
+    const res = await this.get(`https://musicbrainz.org/ws/2/recording/?query=${encodeURIComponent(q)}&fmt=json&limit=25`)
     if (!res.ok) throw new Error(res.status === 503 ? ERR.despacio('MusicBrainz') : ERR.respondio('MusicBrainz', res.status))
     const data = (await res.json()) as { recordings?: MbRecording[] }
     const wantA = normalize(artist), wantT = normalize(title)
@@ -58,22 +69,23 @@ export class MusicBrainz {
       const lenOk = durationSec == null || r.length == null || Math.abs(r.length / 1000 - durationSec) <= 6
       return sameT && sameA && lenOk && (r.score ?? 0) >= 80
     })
-    if (!good.length) return null
-    const best = good.sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0]
-    const rel = pickRelease(best.releases ?? [])
-    const year = (rel?.date ?? best['first-release-date'] ?? '').slice(0, 4)
-    // el más viejo entre todas las grabaciones que coinciden: cada remasterización es otra grabación con su fecha ("Personal Jesus"
-    // salía 2023 con la de la mejor puntuada; medición del 13/11)
-    const primero = good.map((r) => (r['first-release-date'] ?? '').slice(0, 4)).filter((y) => /^\d{4}$/.test(y)).sort()[0] ?? ''
-    const tags = (best.tags ?? []).filter((t) => !GENERIC_TAGS.has(t.name.toLowerCase())).sort((a, b) => b.count - a.count)
-    return {
-      mbid: best.id, score: best.score ?? 0, confidence: (best.score ?? 0) >= 95 && good.length >= 1 ? 'alta' : 'media',
-      artist: (best['artist-credit'] ?? []).map((c) => c.name ?? c.artist?.name).join(''), title: best.title,
-      album: rel?.title ?? null, year: /^\d{4}$/.test(year) ? year : null, releaseId: rel?.id ?? null, track: null,
-      genre: tags[0] && tags[0].count >= 1 ? titleCase(tags[0].name) : null,
-      anioOriginal: /^\d{4}$/.test(primero) ? primero : null,
-      suspicious: !rel || LIVEISH.test(rel.title) || (rel['release-group']?.['secondary-types'] ?? []).some((x) => ['Live', 'Compilation', 'Remix', 'DJ-mix', 'Bootleg'].includes(x)),
+    return good.length ? resultadoDe(good) : null
+  }
+
+  /**
+   * Por el sonido (el autor, 05/12: «la versión tiene que partir del sonido, no del nombre»): las grabaciones de MusicBrainz que
+   * AcoustID reconoce por la huella acústica del archivo. El disco y el año salen de esas, no de las que se llaman igual. null si
+   * ninguna se pudo leer.
+   */
+  async porSonido(ids: string[]): Promise<MbResult | null> {
+    const recs: MbRecording[] = []
+    for (const id of ids.slice(0, 3)) {
+      const res = await this.get(`https://musicbrainz.org/ws/2/recording/${encodeURIComponent(id)}?inc=releases+release-groups+artist-credits+tags&fmt=json`)
+      if (res.status === 404) continue
+      if (!res.ok) throw new Error(res.status === 503 ? ERR.despacio('MusicBrainz') : ERR.respondio('MusicBrainz', res.status))
+      recs.push({ ...(await res.json() as MbRecording), score: 100 })
     }
+    return recs.length ? { ...resultadoDe(recs), sonido: true } : null
   }
 
   /** Tapa frontal de un release (500 px). null si no hay. */
@@ -114,14 +126,23 @@ export class MusicBrainz {
     // un tema sin año cuya respuesta guardada es de un disco sospechoso y no trae el año original (se guardaba desde el 13/11): se
     // vuelve a preguntar una vez, para tener el año en que salió el tema y no el de la recopilación
     const sinOriginal = (c: { year: string | null }, k: { result: MbResult | null }) => !c.year && !!k.result?.suspicious && k.result.anioOriginal === undefined
-    const todo = this.candidates().filter((c) => { const k = this.cached(c.id, c); return !k || (opts.retryFailed && k.status === 'error') || sinOriginal(c, k) })
+    // una respuesta de un disco sospechoso guardada antes del 05/12 (el disco salía solo de la grabación mejor puntuada: el vivo
+    // de La Renga en vez de Esquivando charcos) se vuelve a preguntar una vez
+    const sospechosaVieja = (k: { result: MbResult | null }) => !!k.result?.suspicious && !k.result.todas
+    // y una guardada sin la lista de discos (antes del 05/12), en una carpeta de 3 temas o más donde no todos dicen el mismo
+    // disco: se vuelve a preguntar una vez para poder elegir el disco de toda la carpeta (mb-carpeta.ts)
+    const desparejas = carpetasDesparejas(this.candidates().map((c) => ({ c, k: this.cached(c.id, c) })))
+    const sinDiscos = (c: { rel: string }, k: { status: MbStatus; result: MbResult | null }) => k.status === 'ok' && !k.result?.discos && desparejas.has(carpetaDe(c.rel))
+    const todo = this.candidates().filter((c) => { const k = this.cached(c.id, c); return !k || (opts.retryFailed && k.status === 'error') || sinOriginal(c, k) || sospechosaVieja(k) || sinDiscos(c, k) })
     let done = 0, found = 0, errors = 0, consecutiveErrors = 0
     const put = this.db.prepare('INSERT INTO mb_lookup (file_id, status, result, looked_at) VALUES (?, ?, ?, ?) ON CONFLICT (file_id) DO UPDATE SET status = excluded.status, result = excluded.result, looked_at = excluded.looked_at')
     for (const c of todo) {
       if (isCancelled()) break
       onProgress({ done, total: todo.length, current: `${c.artist} - ${c.title}`, found })
       try {
-        const r = await this.lookup(c.artist, c.title, c.duration)
+        // primero por el sonido (la grabación que de verdad es tu archivo); si no lo reconoce, por el nombre
+        const ids = this.sonidoDe ? await this.sonidoDe(c.id).catch(() => []) : []
+        const r = (ids.length ? await this.porSonido(ids) : null) ?? await this.lookup(c.artist, c.title, c.duration)
         // con el nombre con que se preguntó (`q`): si después cambia, se vuelve a preguntar (cached)
         put.run(c.id, r ? 'ok' : 'sin_resultado', JSON.stringify({ ...r, q: consulta(c) }), new Date().toISOString())
         if (r) found++
@@ -143,10 +164,13 @@ export class MusicBrainz {
     // lo que ya está propuesto (en Cambios pendientes) no se vuelve a ofrecer: después de proponer seguía el mismo "Proponer 2
     // cambios" (el autor, 01/11)
     const yaPropuesto = new Set((this.db.prepare("SELECT file_id AS id, field FROM pending_changes WHERE field IN ('album', 'year', 'genre')").all() as { id: number; field: string }[]).map((r) => `${r.id}:${r.field}`))
-    for (const c of this.candidates()) {
-      const k = this.cached(c.id, c)
+    const cands = this.candidates().map((c) => ({ c, k: this.cached(c.id, c) }))
+    // el disco entero por carpeta: el que comparten más temas de la carpeta, el mismo nombre y año para todos (mb-carpeta.ts)
+    const elegidos = discoPorCarpeta(cands.filter(({ k }) => k?.status === 'ok' && k.result?.discos?.length).map(({ c, k }) => ({ fileId: c.id, carpeta: carpetaDe(c.rel), discos: k!.result!.discos!, albumHoy: c.album })))
+    for (const { c, k } of cands) {
       if (!k || k.status !== 'ok' || !k.result) continue
-      const r = k.result
+      const e = elegidos.get(c.id)
+      const r: MbResult = e ? { ...k.result, album: e.album, year: e.year, releaseId: e.releaseId, suspicious: !e.normal && k.result.suspicious, confidence: e.normal ? 'alta' : k.result.confidence, carpeta: { temas: e.temas, de: e.deCarpeta } } : k.result
       const fills: MbProposal['fills'] = []
       if (!c.album && r.album && !yaPropuesto.has(`${c.id}:album`)) fills.push({ field: 'album', value: r.album })
       // de un disco sospechoso, el año del disco es el de la recopilación: se ofrece el original, si lo hay
@@ -161,7 +185,7 @@ export class MusicBrainz {
   }
 }
 
-interface MbRelease { id: string; title: string; date?: string; status?: string; 'track-count'?: number; 'release-group'?: { 'primary-type'?: string; 'secondary-types'?: string[] } }
+interface MbRelease { id: string; title: string; date?: string; status?: string; 'track-count'?: number; 'release-group'?: { id?: string; 'primary-type'?: string; 'secondary-types'?: string[] } }
 interface MbRecording {
   id: string; title: string; score?: number; length?: number; 'first-release-date'?: string
   'artist-credit'?: { name?: string; artist?: { name?: string } }[]; releases?: MbRelease[]; tags?: { name: string; count: number }[]
@@ -188,4 +212,60 @@ export function pickRelease(rs: MbRelease[]): MbRelease | null {
     return s
   }
   return [...rs].sort((a, b) => score(b) - score(a) || (a.date ?? '9999').localeCompare(b.date ?? '9999'))[0]
+}
+
+/** De las grabaciones que coinciden (por el nombre o por el sonido): el disco más "normal" entre todas, el año más viejo y el género. */
+function resultadoDe(good: MbRecording[]): MbResult {
+  good.sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+  // el disco se elige entre los de TODAS las grabaciones que coinciden, no solo la mejor puntuada: de un tema de La Renga la
+  // mejor puntuada era la del vivo "Bailando en una pata" (1995) y el de estudio, Esquivando charcos (1991), estaba en otra
+  // (el autor, 05/12). Con puntajes parejos MusicBrainz no ordena por nada útil; las muy por debajo no cuentan.
+  const top = good[0].score ?? 0
+  const parejas = good.filter((r) => (r.score ?? 0) >= top - 5)
+  const rel = pickRelease(parejas.flatMap((r) => r.releases ?? []))
+  const best = (rel && parejas.find((r) => r.releases?.includes(rel))) || good[0]
+  const year = (rel?.date ?? best['first-release-date'] ?? '').slice(0, 4)
+  // el más viejo entre todas las grabaciones que coinciden: cada remasterización es otra grabación con su fecha ("Personal Jesus"
+  // salía 2023 con la de la mejor puntuada; medición del 13/11)
+  const primero = good.map((r) => (r['first-release-date'] ?? '').slice(0, 4)).filter((y) => /^\d{4}$/.test(y)).sort()[0] ?? ''
+  const tags = (best.tags ?? []).filter((t) => !GENERIC_TAGS.has(t.name.toLowerCase())).sort((a, b) => b.count - a.count)
+  return {
+    mbid: best.id, score: best.score ?? 0, confidence: (best.score ?? 0) >= 95 && good.length >= 1 ? 'alta' : 'media',
+    artist: (best['artist-credit'] ?? []).map((c) => c.name ?? c.artist?.name).join(''), title: best.title,
+    album: rel?.title ?? null, year: /^\d{4}$/.test(year) ? year : null, releaseId: rel?.id ?? null, track: null,
+    genre: tags[0] && tags[0].count >= 1 ? titleCase(tags[0].name) : null,
+    anioOriginal: /^\d{4}$/.test(primero) ? primero : null, todas: true, discos: discosDe(parejas),
+    suspicious: !rel || LIVEISH.test(rel.title) || (rel['release-group']?.['secondary-types'] ?? []).some((x) => ['Live', 'Compilation', 'Remix', 'DJ-mix', 'Bootleg'].includes(x)),
+  }
+}
+
+const esRaro = (r: MbRelease) => r.status === 'Bootleg' || LIVEISH.test(r.title) || (r['release-group']?.['secondary-types'] ?? []).some((x) => ['Live', 'Compilation', 'Remix', 'DJ-mix', 'Bootleg'].includes(x))
+/** Los discos de las grabaciones que coinciden, uno por disco (el grupo de ediciones de MusicBrainz), hasta 30. */
+function discosDe(recs: MbRecording[]): DiscoCandidato[] {
+  const vistos = new Map<string, DiscoCandidato>()
+  for (const r of recs.flatMap((x) => x.releases ?? [])) {
+    const grupo = r['release-group']?.id ?? null
+    const d: DiscoCandidato = { id: r.id, titulo: r.title, anio: /^\d{4}/.test(r.date ?? '') ? r.date!.slice(0, 4) : null, grupo, normal: r.status === 'Official' && !esRaro(r) }
+    const k = grupo ?? `${r.title}|${r.id}`
+    const antes = vistos.get(k)
+    // del mismo disco queda la edición oficial más vieja
+    if (!antes || (d.normal && !antes.normal) || (d.normal === antes.normal && (d.anio ?? '9999') < (antes.anio ?? '9999'))) vistos.set(k, d)
+    if (vistos.size >= 30) break
+  }
+  return [...vistos.values()]
+}
+
+/** La carpeta de un tema ("La Renga/Esquivando charcos/07 - x.mp3" → "La Renga/Esquivando charcos"). */
+const carpetaDe = (rel: string) => (rel.includes('/') ? rel.replace(/\/[^/]*$/, '') : '')
+
+/** Carpetas de 3 temas o más, con respuestas guardadas que no dicen todas el mismo disco. */
+function carpetasDesparejas(xs: { c: { rel: string }; k: { status: MbStatus; result: MbResult | null } | null }[]): Set<string> {
+  const discos = new Map<string, { n: number; albums: Set<string> }>()
+  for (const { c, k } of xs) {
+    const d = discos.get(carpetaDe(c.rel)) ?? { n: 0, albums: new Set() }
+    d.n++
+    if (k?.status === 'ok' && k.result?.album) d.albums.add(normalize(k.result.album))
+    discos.set(carpetaDe(c.rel), d)
+  }
+  return new Set([...discos].filter(([, d]) => d.n >= 3 && d.albums.size > 1).map(([k]) => k))
 }
