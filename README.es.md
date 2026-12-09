@@ -36,7 +36,7 @@ Además: duplicados por nombre y por cómo suenan, un mapa de qué ocupa tu disc
 ## Bajarla
 
 - **Windows 10 u 11** (64 bits): el instalador o la versión portable, en [Releases](https://github.com/epitelio-ar/PAILA/releases). La descarga pesa unos 320 MB y el programa instalado ocupa cerca de 1 GB (trae su propio ffmpeg, un reproductor y el modelo de la grilla). Anda sin internet; internet hace falta solo para lo que lo usa.
-- **Mac** (macOS 12 o más nuevo): el `.dmg` de [Releases](https://github.com/epitelio-ar/PAILA/releases/latest): `PAILA-mac-arm64-…` para Apple M1 a M4, `PAILA-mac-x64-…` para Intel. Abrilo y arrastrá PAILA a Aplicaciones. Todavía no se actualiza sola: PAILA avisa y abre la página para bajarla.
+- **Mac:** muy pronto.
 - El primer análisis (calidad, BPM y tono) corre de a poco mientras usás la app: con una biblioteca grande puede llevar horas, pero no frena nada.
 - PAILA avisa cuando hay una versión nueva y la instala solo si se lo pedís (se puede apagar en Configuración → Actualizaciones). La portable no se reemplaza sola: abre la página para bajarla.
 
