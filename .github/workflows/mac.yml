@@ -98,7 +98,7 @@ jobs:
       - name: Beat This! (guardado entre corridas)
         if: ${{ !cancelled() && env.ARMAR == 'true' }}
         id: modelos
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: apps/paila/recursos/modelos
           key: beat-this-25308706-ort-1.30.0
@@ -109,7 +109,7 @@ jobs:
 
       - name: Guardar Beat This! para la próxima
         if: ${{ !cancelled() && env.ARMAR == 'true' && steps.modelos.outputs.cache-hit != 'true' && hashFiles('apps/paila/recursos/modelos/beat-this/beat_this.onnx') != '' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: apps/paila/recursos/modelos
           key: beat-this-25308706-ort-1.30.0
@@ -117,14 +117,14 @@ jobs:
       - name: sockseek con freno para Mac (guardado entre corridas)
         if: ${{ !cancelled() && env.ARMAR == 'true' }}
         id: sockseek
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: apps/napia/recursos/sockseek-mac
           key: sockseek-mac-${{ hashFiles('apps/napia/sockseek-freno/freno.patch', 'apps/napia/sockseek-freno/armar.sh') }}
 
       - name: .NET 10 (para armar sockseek)
         if: ${{ !cancelled() && env.ARMAR == 'true' && steps.sockseek.outputs.cache-hit != 'true' }}
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
 
@@ -136,7 +136,7 @@ jobs:
 
       - name: Guardar sockseek para la próxima
         if: ${{ !cancelled() && env.ARMAR == 'true' && steps.sockseek.outputs.cache-hit != 'true' && hashFiles('apps/napia/recursos/sockseek-mac/arm64/sockseek') != '' && hashFiles('apps/napia/recursos/sockseek-mac/x64/sockseek') != '' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: apps/napia/recursos/sockseek-mac
           key: sockseek-mac-${{ hashFiles('apps/napia/sockseek-freno/freno.patch', 'apps/napia/sockseek-freno/armar.sh') }}
@@ -204,7 +204,7 @@ jobs:
 
       - name: Guardar los .dmg
         if: ${{ !cancelled() && env.ARMAR == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: PAILA-mac-sin-firmar
           path: apps/paila/dist/*.dmg
@@ -214,7 +214,7 @@ jobs:
 
       - name: Guardar las capturas
         if: ${{ !cancelled() && env.ARMAR == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: capturas-mac
           path: capturas-mac

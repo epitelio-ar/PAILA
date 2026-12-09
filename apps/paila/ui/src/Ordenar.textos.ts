@@ -5,10 +5,10 @@ export const T = textos({
   titulo: { es: 'Ordenar todo', en: 'Organize everything' },
   sub: { es: 'Todo lo que PAILA propone para tu música, en un solo lugar y con un solo Aplicar.', en: 'Everything PAILA suggests for your music, in one place and with a single Apply.' },
   ayuda: {
-    es: 'PAILA arma esta lista sola: los **repetidos** comprobados, los **nombres** que arreglan tus reglas, lo que trajo **internet**, las **tapas** y cada tema **a su carpeta**. Lo seguro ya viene tildado; lo dudoso queda arriba, en **Para decidir vos**. Destildá lo que no quieras: queda a la vista y no se aplica. Nada se toca hasta que apretás **Aplicar**, y todo se puede deshacer desde el Historial.',
-    en: 'PAILA builds this list on its own: confirmed **repeats**, the **names** your rules fix, what came from the **internet**, the **covers** and each track **into its folder**. The safe things come ticked; the doubtful ones stay on top, in **For you to decide**. Untick what you don’t want: it stays in view and isn’t applied. Nothing is touched until you press **Apply**, and everything can be undone from History.',
+    es: 'PAILA arma esta lista sola: los **duplicados** comprobados, los **nombres** que arreglan tus reglas, lo que trajo **internet**, las **tapas** y cada tema **a su carpeta**. Lo seguro ya viene tildado; lo dudoso queda arriba, en **Para decidir vos**. Destildá lo que no quieras: queda a la vista y no se aplica. Nada se toca hasta que apretás **Aplicar**, y todo se puede deshacer desde el Historial.',
+    en: 'PAILA builds this list on its own: confirmed **duplicates**, the **names** your rules fix, what came from the **internet**, the **covers** and each track **into its folder**. The safe things come ticked; the doubtful ones stay on top, in **For you to decide**. Untick what you don’t want: it stays in view and isn’t applied. Nothing is touched until you press **Apply**, and everything can be undone from History.',
   },
-  preparando: { es: 'Armando la lista: PAILA mira tus repetidos, tus nombres y adónde va cada tema…', en: 'Building the list: PAILA is checking your repeats, your names and where each track goes…' },
+  preparando: { es: 'Armando la lista: PAILA mira tus duplicados, tus nombres y adónde va cada tema…', en: 'Building the list: PAILA is checking your duplicates, your names and where each track goes…' },
   calculando: { es: 'Calculando adónde va cada tema con esa forma…', en: 'Working out where each track goes with that layout…' },
   reArmando: { es: 'Poniendo la lista al día…', en: 'Bringing the list up to date…' },
   nadaSeToca: { es: 'Nada se toca hasta que apretás Aplicar, y después se puede deshacer.', en: 'Nothing is touched until you press Apply, and it can be undone afterwards.' },
@@ -31,7 +31,7 @@ export const T = textos({
   asiHoyTip: { es: 'Es la forma que ya tienen tus carpetas, con las tildes de abajo como están: si la elegís, casi nada cambia de lugar ni de nombre.', en: 'It is the layout your folders already have, with the ticks below as they are: if you pick it, almost nothing changes place or name.' },
   armarLaMia: { es: 'Armar la mía', en: 'Make my own' },
   noTocar: { es: 'No tocar mis carpetas', en: "Don't touch my folders" },
-  noTocarTip: { es: 'PAILA arregla nombres, repetidos y tapas, pero cada tema se queda en la carpeta donde está.', en: 'PAILA fixes names, repeats and covers, but each track stays in the folder where it is.' },
+  noTocarTip: { es: 'PAILA arregla nombres, duplicados y tapas, pero cada tema se queda en la carpeta donde está.', en: 'PAILA fixes names, duplicates and covers, but each track stays in the folder where it is.' },
   armandoEjemplo: { es: 'Armando el ejemplo con tus temas…', en: 'Building the example with your tracks…' },
   sinEjemplos: { es: 'Con esta forma no se mueve ningún tema.', en: 'With this way no track moves.' },
   // el editor

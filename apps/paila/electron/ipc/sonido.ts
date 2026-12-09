@@ -42,7 +42,7 @@ export interface SonidoDeps {
   bandeja: () => InboxWatchState
   /** Lo que se le manda a NAPIA (la misma lista de "Bajar con NAPIA"): el archivo y cuántos temas. */
   lista: (que: QueMandar) => Promise<{ path: string; count: number; bandeja: string | null } | null>
-  /** «Faltan o suenan mal», con las casillas de siempre. */
+  /** «Mejorar calidad» (la lista entera, con los que faltan), con las casillas de siempre y desde qué nota es mala. */
   wanted: () => WantedItem[]
   /** Los resultados de la Bandeja, sin lo ignorado. */
   resultados: () => InboxResult[]

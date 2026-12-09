@@ -159,7 +159,13 @@ describe('elegir temas', () => {
 
 describe('el aviso de baja calidad', () => {
   it('avisa en D y F (desde un MP3 de 128, también inflado a 320) y no en A, B ni C (un MP3 de 192 separa igual que el FLAC)', () => {
-    expect(['A+', 'A', 'B', 'C', 'D', 'F', null].map(bajaCalidad)).toEqual([false, false, false, false, true, true, false])
+    expect(['A+', 'A', 'B', 'C', 'D', 'F', null].map((g) => bajaCalidad(g))).toEqual([false, false, false, false, true, true, false])
+  })
+  it('con "Cuenta como mala desde" en B o C igual avisa solo en D y F (separa igual); con "solo F", solo en F', () => {
+    const notas = ['A+', 'A', 'B', 'C', 'D', 'F']
+    expect(notas.filter((g) => bajaCalidad(g, 'B'))).toEqual(['D', 'F'])
+    expect(notas.filter((g) => bajaCalidad(g, 'C'))).toEqual(['D', 'F'])
+    expect(notas.filter((g) => bajaCalidad(g, 'F'))).toEqual(['F'])
   })
 })
 

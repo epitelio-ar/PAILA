@@ -22,6 +22,7 @@ import type { HistoryDetailRow, HistoryEntry, RequestCounts, RequestDecision, Re
 import { idioma } from '@paila/shared/idioma'
 import { T } from './requests.textos'
 import { syncArrived } from './requests-sync'
+import { notaDesde } from './nota-desde'
 import { addVersion, dropVersion, othersUse, sameName, updateItems, versionOf, versionPairs } from './requests-update'
 import { Q } from './wanted.textos'
 
@@ -94,7 +95,7 @@ export class Requests {
     const fmt = `${r.ext.toUpperCase()}${r.kbps && !LOSSLESS.has(r.ext.toLowerCase()) ? ` ${r.kbps} kbps` : ''}`
     const q = Q[idioma()]
     const quality = r.grade ? `${fmt} · ${q.nota} ${r.grade}${r.label && !r.label.startsWith(r.ext.toUpperCase()) ? ` (${r.label})` : ''}` : `${fmt} · ${q.sinAnalizar}`
-    return { id: r.id, rel: r.rel, artist: r.artist, title: r.title, duration: r.duration, ext: r.ext, grade: r.grade, quality, low: lowQuality(r) }
+    return { id: r.id, rel: r.rel, artist: r.artist, title: r.title, duration: r.duration, ext: r.ext, grade: r.grade, quality, low: lowQuality(r, notaDesde(this.db)) }
   }
 
   // ---------- vista previa ----------
@@ -162,8 +163,8 @@ export class Requests {
     if (!p.items.length) throw new Error(T.pedidoVacio)
     let id = 0
     transaction(this.db, () => {
-      const pl = p.parentId != null ? this.playlists.create(p.name.trim() || 'Playlist', 'list', p.parentId) : this.playlists.create(this.freeName(p.name.trim() || 'Pedido'))
-      id = Number(this.db.prepare('INSERT INTO requests (name, source, playlist_id, created_at) VALUES (?, ?, ?, ?)').run(p.name.trim() || 'Pedido', p.source, pl, new Date().toISOString()).lastInsertRowid)
+      const pl = p.parentId != null ? this.playlists.create(p.name.trim() || 'Playlist', 'list', p.parentId) : this.playlists.create(this.freeName(p.name.trim() || 'Lista'))
+      id = Number(this.db.prepare('INSERT INTO requests (name, source, playlist_id, created_at) VALUES (?, ?, ?, ?)').run(p.name.trim() || 'Lista', p.source, pl, new Date().toISOString()).lastInsertRowid)
       if (p.importId != null || p.lowToWanted === false) this.db.prepare('INSERT INTO request_import (request_id, import_id, low_to_wanted) VALUES (?, ?, ?)').run(id, p.importId ?? null, p.lowToWanted === false ? 0 : 1)
       for (const i of [...p.items].sort((a, b) => a.position - b.position)) this.insert(id, i)
       for (const s of this.saved(id)) this.settle(s)
@@ -216,15 +217,15 @@ export class Requests {
   private saved(requestId: number): Saved[] {
     return this.db.prepare(
       `SELECT id, request_id AS requestId, position, artist, title, album, duration, isrc, kind, file_id AS fileId, decision, why, wanted_id AS wantedId, wanted_created AS wantedCreated
-       FROM request_items WHERE request_id = ? ORDER BY position`,
+       FROM request_items WHERE request_id = ? ORDER BY position, EXISTS (SELECT 1 FROM request_versions v WHERE v.item_id = request_items.id), id`,
     ).all(requestId) as unknown as Saved[]
   }
 
-  /** Deja el tema donde corresponde según su estado: en la playlist o no, y en la lista «Faltan o suenan mal» o no. */
+  /** Deja el tema donde corresponde según su estado: en la playlist o no, y en la lista «Mejorar calidad» o no (la baja calidad sigue "Cuenta como mala desde"). */
   private settle(s: Saved) {
     const req = this.db.prepare('SELECT r.playlist_id AS pl, COALESCE(x.low_to_wanted, 1) AS low FROM requests r LEFT JOIN request_import x ON x.request_id = r.id WHERE r.id = ?').get(s.requestId) as { pl: number | null; low: number }
     const row = s.fileId != null ? this.rows([s.fileId])[0] : undefined
-    const state = stateOf(s.kind, s.decision, row ? { low: lowQuality(row) } : null)
+    const state = stateOf(s.kind, s.decision, row ? { low: lowQuality(row, notaDesde(this.db)) } : null)
     const inList = state === 'tenes' || state === 'baja'
     if (req.pl != null && s.fileId != null) {
       if (inList) this.place(req.pl, s)
@@ -297,7 +298,7 @@ export class Requests {
   private summaries(one?: number): (RequestSummary & { items: RequestItem[] })[] {
     const reqs = this.db.prepare(
       `SELECT r.id, r.name, r.source, r.created_at AS createdAt, r.undone_at IS NOT NULL AS undone, r.playlist_id AS playlistId, p.name AS playlistName FROM requests r LEFT JOIN playlists p ON p.id = r.playlist_id
-       WHERE ${one != null ? 'r.id = ?' : 'r.id NOT IN (SELECT request_id FROM request_import WHERE import_id IS NOT NULL)'} ORDER BY r.id DESC`,
+       WHERE ${one != null ? 'r.id = ?' : 'r.id NOT IN (SELECT request_id FROM request_import WHERE import_id IS NOT NULL) AND r.id NOT IN (SELECT request_id FROM request_merged)'} ORDER BY r.id DESC`,
     ).all(...(one != null ? [one] : [])) as unknown as (Omit<RequestSummary, 'counts' | 'total' | 'undone'> & { undone: number })[]
     return reqs.map((r) => { const items = this.items(r.id); return { ...r, undone: !!r.undone, counts: count(items), total: items.length, items } })
   }

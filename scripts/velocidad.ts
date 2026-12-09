@@ -1,7 +1,7 @@
 // Medición de velocidad del análisis y de escribir tags (08/12/2026, docs/pruebas/velocidad-2026-12-08.md). Sobre COPIAS de temas.
 //
 //   PAILA_MEDICION=1 node scripts/run-ts.mjs scripts/velocidad.ts --carpeta <muestra> [--partes etapas,analisis,tags]
-//       [--modos normal] [--tags 200] [--etapas-cada 3] [--etiqueta antes] [--salida resultado.json]
+//       [--modos normal,fondo,n5] [--tags 200] [--etapas-cada 3] [--etiqueta antes] [--salida resultado.json]
 //
 // - etapas: cada tema de a uno (nada más andando): cuánto tarda cada etapa del análisis (lectura con ffmpeg, calidad, huella,
 //   BPM y tono, la lectura nativa de los hi-res) y la pasada precisa; y ffmpeg solo decodificando, para comparar.
@@ -141,7 +141,7 @@ async function analisis(lib: Library) {
   try {
     for (const mode of MODES) {
       lib.db.exec('DELETE FROM analysis')
-      const n = threadsFor(mode, threads)
+      const n = /^n\d+$/.test(mode) ? Number(mode.slice(1)) : threadsFor(mode, threads) // "n5": 5 a la vez, para buscar el mejor número
       const suelta = await tomarMedicion(`velocidad: análisis ${mode} (${LABEL})`)
       try {
         const before = new Set(processes().filter((p) => p.name === 'ffmpeg.exe').map((p) => p.pid))

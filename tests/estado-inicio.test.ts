@@ -18,7 +18,7 @@ describe('el estado en el Inicio', () => {
   it('un renglón por parte, en orden, con los números de verdad', () => {
     const r = renglones(estado({ repetidos: g(20, { aparte: 2 }), carpetas: g(278, { aparte: 8 }), tapas: g(5, { aparte: 3 }) }))
     expect(r.map((x) => x.clave)).toEqual(['escuchar', 'repetidos', 'internet', 'nombres', 'tapas', 'carpetas', 'sonido'])
-    expect(r[1].texto).toBe('20 copias repetidas para la papelera · 2 grupos para decidir vos')
+    expect(r[1].texto).toBe('20 copias duplicadas para la papelera · 2 grupos para decidir vos')
     expect(r.find((x) => x.clave === 'carpetas')!.texto).toBe('270 temas fuera de su carpeta · 8 temas cambiarían de nombre')
     expect(r.find((x) => x.clave === 'tapas')!.texto).toBe('2 discos con tapa para poner · 3 discos sin revisar')
     expect(r.find((x) => x.clave === 'internet')).toMatchObject({ como: 'hecho', texto: 'todo buscado' })
@@ -54,7 +54,7 @@ describe('el estado en el Inicio', () => {
 
   it('Organizar avisa lo que conviene antes, sin bloquear', () => {
     expect(convieneAntes(renglones(estado({ repetidos: g(10), nombres: g(2), sonido: g(5) })))).toBe(
-      'Conviene antes: Repetidos (10 copias repetidas para la papelera), Nombres (2 temas sin artista o con el nombre roto)')
+      'Conviene antes: Duplicados (10 copias duplicadas para la papelera), Nombres (2 temas sin artista o con el nombre roto)')
     expect(convieneAntes(renglones(estado({ sonido: g(5) })))).toBe('')
   })
 })

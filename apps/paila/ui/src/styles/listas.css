@@ -97,13 +97,23 @@
 .tarjeta:hover .pls-fijar, .tarjeta:hover .pls-mas, .pls-fijar.on, .pls-fijar:focus-visible, .pls-mas:focus-visible { opacity: 1; }
 .pls-fijar.on { color: var(--accent); background: #fff; }
 .wl-incluir { margin: 0 0 var(--sp-3); }
-/* Faltan o suenan mal (27/10): acciones y filtros en dos filas juntas; "Qué incluir" se abre debajo, a todo el ancho */
+/* Mejorar calidad (antes Faltan o suenan mal; 27/10): acciones y filtros en dos filas juntas; "Qué incluir" y "Qué es cada nota"
+   se abren debajo, a todo el ancho */
 .wl-acciones { margin-bottom: var(--sp-2); }
 .wl-filtros { margin-top: 0; }
-.wl-filtros .wl-incluir { margin: 0; }
-.wl-filtros .wl-incluir summary { margin: 0; }
-.wl-filtros .wl-incluir[open] { flex-basis: 100%; order: 9; }
-.wl-filtros .wl-incluir[open] summary { margin-bottom: var(--sp-2); }
+.wl-filtros .wl-incluir, .wl-filtros .escala-notas { margin: 0; }
+.wl-filtros .wl-incluir summary, .wl-filtros .escala-notas summary { margin: 0; }
+.wl-filtros .wl-incluir[open], .wl-filtros .escala-notas[open] { flex-basis: 100%; order: 9; }
+.wl-filtros .wl-incluir[open] summary, .wl-filtros .escala-notas[open] summary { margin-bottom: var(--sp-2); }
+.nota-desde { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.nota-desde select { margin-left: var(--sp-1); }
+.escala-notas summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); }
+.escala-notas > p { margin: 0 0 var(--sp-2); max-width: 90ch; }
+.escala-notas dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--sp-2) var(--sp-4); margin: 0; }
+.escala-notas dl > div { padding: var(--sp-2); border-radius: var(--r-md); background: var(--superficie-2); }
+.escala-notas dl > div.mala { box-shadow: inset 3px 0 0 var(--acento); }
+.escala-notas dt { margin-bottom: var(--sp-1); }
+.escala-notas dd { margin: 0; line-height: var(--lh-normal); color: var(--texto-suave); }
 .wl-filtros .wl-incluir > .row { margin: var(--sp-1) 0; }
 .tabs-info { align-self: center; margin-left: var(--sp-2); }
 .wl-incluir summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); margin-bottom: var(--sp-2); }
@@ -129,3 +139,8 @@
 .side-pie-btn[data-page="settings"] { flex-grow: 1.45; }
 /* en un grupo de dos versiones, «A la papelera» separado del botón Escuchar */
 .dup-a-papelera { margin-left: var(--sp-3); }
+
+/* lo que falta, con su lista (ListaFaltan.tsx): cuántos, cuáles y su botón */
+.faltan-grupo { display: flex; flex-direction: column; gap: var(--sp-2); }
+.faltan-grupo > .row { margin: 0; }
+.faltan-temas { margin: 0; padding-left: 20px; columns: 2; column-gap: var(--sp-5); }

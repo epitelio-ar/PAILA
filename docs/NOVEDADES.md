@@ -5,6 +5,20 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
 <!-- Para sumar una versión: una sección "## X.Y.Z · día/mes/año: título corto" arriba de todo, con puntos simples
      (sin jerga; si hace falta una palabra técnica, explicarla). Después: npm run version:subir -- X.Y.Z -->
 
+## 1.0.7 · 09/12/2026: buscar y bajar desde una caja, discografías y Mejorar calidad
+
+- **Una caja para buscar, en PAILA y en NAPIA:** escribís un tema, un artista o un disco, aunque esté mal escrito. Primero aparece lo que ya tenés y después lo que se puede conseguir. Enter baja la mejor versión, sin pasos de más.
+- **Discografías:** buscás un artista, ves sus discos (los de estudio marcados, los en vivo aparte) y bajás los que te faltan, cada uno en su carpeta "Artista/Disco". De un disco que tenés a medias, solo lo que falta.
+- **NAPIA baja sin parar:** podés sumar pedidos mientras baja.
+- **Nota mínima en NAPIA:** elegís si lo bajado tiene que ser B, A o A+. Lo que no llega, no se queda.
+- **Listas importadas sin repetir:** si importaste la misma lista dos veces, se juntan en una. Al importarla de nuevo, PAILA ofrece actualizar la que ya tenés.
+- **"Los dos" con su lista:** la versión pedida aparece en su lista y entra en "Bajar con NAPIA".
+- **Mejorar calidad** (antes "Faltan o suenan mal"): muestra solo lo que suena mal. Vos elegís desde qué nota cuenta como mala, y se respeta en toda la app.
+- **Qué es cada nota, explicado:** de A+ ("Mejor que un CD") a F ("Pésima"), con qué le pasó a cada archivo y si conviene reemplazarlo.
+- **Alta fidelidad** (antes "bit perfect"): el nombre dice lo que hace. PAILA usa la placa de sonido para ella sola y le manda el archivo tal cual. La ⓘ explica qué cambia mientras está prendida.
+- **Textos más claros:** "Parar" en vez de "Cortar", la ficha sin términos técnicos sueltos, "Suena a" sin números y el recorrido guiado llega hasta Configuración.
+- **Por dentro:** las piezas que arman el instalador, al día con sus arreglos de seguridad.
+
 ## 1.0.6 · 08/12/2026: dónde quedó cada tema bajado, y NAPIA sin tandas
 
 - **Dónde quedó cada tema bajado:** en Sonido y en NAPIA ves adónde fue cada tema que llegó, a cuál de tus versiones reemplazó y cómo volver atrás. También las listas que quedaron sin terminar. Lo que llegó y ya no está vuelve a la lista de lo que falta.

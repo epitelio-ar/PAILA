@@ -11,9 +11,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { EntradaHistorial, EstadoTanda, NapiaList, ProblemKind, ResumenLista, TandaItem, TrackProgress } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
+import { anotarCarpeta } from './carpetas'
 
 const T = textos({
-  cortaste: { es: 'Cortaste la bajada.', en: 'You stopped the download.' },
+  cortaste: { es: 'Paraste la bajada.', en: 'You stopped the download.' },
   soloFalsa: { es: 'Solo se encontró en calidad falsa.', en: 'Only found in fake quality.' },
   sinMejor: { es: 'No se encontró una copia mejor que la tuya.', en: "Couldn't find a copy better than yours." },
 })
@@ -48,6 +49,7 @@ export class Tanda {
 
   /** Suma una lista al final. `aBajar`: cuántos temas se van a buscar (sin lo que ya tenés en PAILA), si se sabe. */
   sumar(list: NapiaList, extra: { aBajar?: number | null; reintento?: boolean } = {}): TandaItem {
+    anotarCarpeta(list)
     const it: TandaItem = { id: nuevoId(), list, estado: 'espera', aBajar: extra.aBajar ?? null, reintento: !!extra.reintento, resumen: null, folder: null, problema: null }
     this.items.push(it)
     return it
@@ -65,10 +67,10 @@ export class Tanda {
     return true
   }
 
-  /** Cambia el nombre (y con él la carpeta) de una lista que todavía no empezó. */
+  /** Cambia el nombre (y con él la carpeta: un disco de un artista entero deja "Artista/Disco" y va con el nombre nuevo) de una lista que todavía no empezó. */
   renombrar(id: string, name: string) {
     const it = this.get(id)
-    if (it && it.estado === 'espera') it.list = { ...it.list, name }
+    if (it && it.estado === 'espera') { const { carpeta: _, ...list } = it.list; it.list = { ...list, name } }
   }
 
   /** Sube o baja una lista en espera (delta -1 / +1), sin pasar adelante de lo que ya empezó. */

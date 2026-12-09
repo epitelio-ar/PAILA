@@ -20,6 +20,7 @@ import { copyDurable } from '../journal'
 import { backupStamp } from './copy'
 import { fileSha1, type DeltaHeader } from './delta'
 import { metaBytes } from './metasize'
+import { mountOf } from '../volumes'
 import { num, textos } from '@paila/shared/idioma'
 import type { BackupPlan } from '@paila/shared/types'
 
@@ -86,7 +87,7 @@ function freeAt(dir: string): number | null {
   while (!fs.existsSync(probe)) { const up = path.dirname(probe); if (up === probe) return null; probe = up }
   try { const st = fs.statfsSync(probe); return Number(st.bavail) * Number(st.bsize) } catch { return null }
 }
-const volume = (p: string) => path.parse(path.resolve(p)).root.toLowerCase()
+const volume = (p: string) => mountOf(p).toLowerCase() // en Mac, "/Volumes/SSD" (no "/")
 
 /** Lo que se calcula por disco: cuánto va a ocupar el respaldo, el archivo más grande (la copia de trabajo) y el lugar libre. */
 interface Group { rootId: number; root: string; dir: string; files: number; bytes: number; biggest: number; free: number | null; rootFree: number | null }

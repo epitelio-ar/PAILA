@@ -64,7 +64,7 @@ async function preparar() {
   fs.writeFileSync(path.join(dir, 'lista.txt'), txt.text); fs.writeFileSync(path.join(dir, 'lista.csv'), csv.text)
   log(`# Bandeja vigilada — corrida supervisada sobre ${base}`)
   log(); log(`## Faltan o suenan mal`); log()
-  log(`${list.length} temas con las casillas de fábrica (nota D/F, lossless falsos e inflados). Exportados: ${txt.count} (.txt) — quedaron "pedidos" ${csv.marked + txt.marked}.`)
+  log(`${list.length} temas con las casillas de fábrica (nota mala desde D, lossless falsos e inflados). Exportados: ${txt.count} (.txt) — quedaron "pedidos" ${csv.marked + txt.marked}.`)
   const by = (r: string) => list.filter((i) => i.reasons.includes(r as never)).length
   const revisar = list.filter((i) => i.fileId != null && (lib.db.prepare('SELECT kind FROM files WHERE id = ?').get(i.fileId) as { kind: string }).kind === 'revisar').length
   log(`Motivos: nota ${by('nota')}, lossless falso ${by('lossless_falso')}, inflado ${by('inflado')}. De Para revisar: ${revisar}.`)

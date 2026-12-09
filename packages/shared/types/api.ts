@@ -1,6 +1,7 @@
 // El contrato entre la interfaz y el proceso principal: AppState y la lista de funciones de window.paila (PailaApi).
 // Cada función nueva: tipo acá, `handle` en electron/ipc/<área>.ts y una línea en electron/preload.ts.
 import type { TidyRule } from '../tidy-profiles'
+import type { NotaDesde } from '../nota-mala'
 import type { AdvInspectResult, AnalysisQueueView, OpLogEntry } from './avanzado'
 import type { CollectionStats, RecentAlbum } from './stats'
 import type { AnalysisDetail, AnalysisInsights, AppState, CollectionKind, FolderAnalysis, Intensity, IntensityInfo, RootInfo, ScanStatus, TrackExtras, TrackField } from './library'
@@ -24,14 +25,17 @@ import type { RecortarApi } from './api-recortar'
 import type { SepararApi } from './api-separar'; import type { SonidoApi } from './api-sonido'
 import type { NotasApi } from './api-notas'; import type { EstadoApi } from './estado'; import type { AplicarApi } from './api-aplicar'; import type { HistorialApi } from './api-historial'; import type { OrdenarApi } from './revision'
 import type { RespaldosApi } from './api-respaldos'
+import type { BuscarPailaApi } from '../buscar'
+import type { ActualizacionesApi } from './api-actualizaciones'
+import type { FaltanApi } from '../faltan'
 import type { ChequeoApi } from './chequeo'
 import type { PantallaApi } from './api-pantalla'
 import type { MudanzaApi } from './mudanza'
 import type { LearnedReport, LearnedState } from './junk'
-import type { DiagnosticPreviewFile, UpdateState } from './share'
+import type { DiagnosticPreviewFile } from './share'
 import type { DictEntry, DictImport, DiscogsKeyInput, KeyService, KeyTest, NamesStatus, OnlineKeysStatus } from './online'
 import type { ListenOptions, SetCandidate, SetTracklist, TrackInSet, TracklistFormat } from './sets'
-export interface PailaApi extends DiscosApi, TablaApi, TraerApi, LlevarApi, ArchivosApi, GenerosApi, EnergiaApi, PantallaApi, MudanzaApi, RecortarApi, RespaldosApi, ChequeoApi, SepararApi, NotasApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi {
+export interface PailaApi extends DiscosApi, TablaApi, TraerApi, LlevarApi, ArchivosApi, GenerosApi, EnergiaApi, PantallaApi, MudanzaApi, RecortarApi, RespaldosApi, ChequeoApi, SepararApi, NotasApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi, BuscarPailaApi, FaltanApi, ActualizacionesApi {
   getState(): Promise<AppState>
   /** Avisa que la biblioteca ya se ve (cuánto tardó en abrir: Exportar diagnóstico y scripts/arranque.ts). */
   uiLista(marcas: Record<string, number>): void
@@ -209,14 +213,16 @@ export interface PailaApi extends DiscosApi, TablaApi, TraerApi, LlevarApi, Arch
   /** "Ver en PAILA" desde NAPIA (`--bandeja=<carpeta>`): la carpeta pedida al abrir (una sola vez) y las que llegan con PAILA abierta. */
   bandejaPedida(): Promise<string | null>
   onIrBandeja(cb: (folder: string) => void): () => void
-  /** Faltan o suenan mal por tema. Si se pasan las casillas, además se guardan. */
+  /** Mejorar calidad por tema (la lista entera, con los temas que faltan). Si se pasan las casillas, además se guardan. */
   /** `playlistId`: solo lo que pide esa playlist (lo que le falta y lo de mala calidad que tiene). */
   wanted(criteria?: WantedCriteria, playlistId?: number | null): Promise<WantedItem[]>
   wantedCriteria(): Promise<WantedCriteria>
+  notaDesde(): Promise<NotaDesde> // desde qué nota cuenta como mala (de fábrica, D): lista, Inicio, estado, Sonido y exportación
+  setNotaDesde(d: NotaDesde): Promise<void>
   setWantedStatus(key: string, status: WantedStatus, note?: string): Promise<void>
   addMissingWanted(artist: string, title: string, refFileId: number | null): Promise<string>
   exportWanted(format: WantedFormat, onlyNew: boolean, playlistId?: number | null, que?: WantedQue): Promise<{ path: string; count: number; marked: number } | null>
-  /** "Bajar con NAPIA": abre NAPIA con la lista cargada (null si no hay nada); `bandeja`: si la Bandeja pasó a vigilar la de NAPIA. */ wantedToNapia(onlyNew: boolean, playlistId?: number | null, que?: WantedQue): Promise<{ path: string; count: number; marked: number; bandeja: string | null } | null>; /** Trae NAPIA adelante (o la abre). */ traerNapia(): Promise<void>; /** NAPIA con esos temas, para buscar una copia mejor (cuántos fueron). */ mejorarConNapia(ids: number[]): Promise<number>
+  /** "Bajar con NAPIA": abre NAPIA con la lista cargada (null si no hay nada); `bandeja`: si la Bandeja pasó a vigilar la de NAPIA. */ wantedToNapia(onlyNew: boolean, playlistId?: number | null, que?: WantedQue, /** el nombre de la lista en NAPIA (lo que le falta a una lista traída) */ nombre?: string): Promise<{ path: string; count: number; marked: number; bandeja: string | null } | null>; /** Trae NAPIA adelante (o la abre). */ traerNapia(): Promise<void>; /** NAPIA con esos temas, para buscar una copia mejor (cuántos fueron). */ mejorarConNapia(ids: number[]): Promise<number>
   /** Los nombres de la lista se limpian en un hilo aparte: empieza (true) o termina (false; volver a pedir la lista). */ onWantedLimpios(cb: (limpiando: boolean) => void): () => void
   /** Traer una lista de otro lado: elegir el archivo (CSV, .m3u, .txt) o pegar el texto → vista previa (no guarda nada). */
   pickRequest(): Promise<RequestPreview | null>
@@ -329,14 +335,6 @@ export interface PailaApi extends DiscosApi, TablaApi, TraerApi, LlevarApi, Arch
   playerAlbum(id: number): Promise<number[]>
   /** Estadísticas de la colección Música (pantalla Estadísticas). */
   collectionStats(): Promise<CollectionStats>
-  /** Actualizaciones (Fase H): estado, buscar, bajar, instalar ahora o al cerrar, saltear una versión, buscar sola al abrir. */
-  updates(): Promise<UpdateState>
-  updatesCheck(): Promise<UpdateState>
-  updatesDownload(): Promise<UpdateState>
-  updatesInstall(when: 'ahora' | 'al-cerrar'): Promise<UpdateState>
-  updatesSkip(): Promise<UpdateState>
-  updatesSetAuto(on: boolean): Promise<UpdateState>
-  onUpdates(cb: (s: UpdateState) => void): () => void
   /** "Exportar diagnóstico": lo que va a ir en el zip (para mostrarlo antes) y guardarlo (null si se canceló). */
   diagnosticPreview(): Promise<DiagnosticPreviewFile[]>
   diagnosticSave(): Promise<string | null>

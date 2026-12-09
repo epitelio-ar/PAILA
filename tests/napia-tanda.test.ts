@@ -47,7 +47,7 @@ describe('bajar en tanda', () => {
     expect(t.siguiente()?.id).toBe(b.id)
   })
 
-  it('"Cortar todo" frena la tanda; "Saltear esta lista" corta la actual y sigue con la próxima', () => {
+  it('"Parar todo" frena la tanda; "Saltear esta lista" corta la actual y sigue con la próxima', () => {
     const t = new Tanda()
     const a = t.sumar(lista('Uno')), b = t.sumar(lista('Dos')), c = t.sumar(lista('Tres'))
     t.empezar(a.id, 'x'); t.terminar(a.id, { resumen: resumir([tema('T0', 'cancelado')]), cortada: true, saltear: true })
@@ -222,5 +222,19 @@ describe('en inglés', () => {
     const p = new Progress([{ artist: 'A', title: 'Uno' }])
     p.stdout(JSON.stringify({ type: 'track_state', data: { artist: 'A', title: 'Uno', terminalOutcome: 'Failed', failureReason: 'NoSearchResults' } }))
     expect(p.tracks[0]).toMatchObject({ state: 'noEncontrado', detail: 'Nobody is sharing it (or it has another name).' })
+  })
+})
+
+describe('NAPIA dice "Parar" (el autor, 09/12)', () => {
+  // "Cortar" queda solo para cuando internet o Soulseek cortan la conexión y para el "Cortar" del menú Edición
+  it('ningún texto de NAPIA dice "Cortar" / "Cut" para parar una bajada o una fuente', () => {
+    const root = path.resolve(__dirname, '..')
+    const carpetas = ['apps/napia/ui/src', 'apps/napia/electron', 'packages/core/sockseek']
+    const archivos = carpetas.flatMap((d) => fs.readdirSync(path.join(root, d)).filter((f) => /\.tsx?$/.test(f) && f !== 'menu.ts').map((f) => `${d}/${f}`))
+    const mal = /\b(Cortar|Cortaste|Cortó la bajada|cortar la bajada|cortar la lista)\b|\bCut\b/
+    const conTexto = archivos.filter((f) => fs.readFileSync(path.join(root, f), 'utf8').split('\n').some((l) => !/^\s*(\/\/|\*|\/\*\*)/.test(l) && /\b(es|en): /.test(l) && mal.test(l)))
+    expect(conTexto).toEqual([])
+    // y lo de PAILA que habla de NAPIA, también
+    expect(fs.readFileSync(path.join(root, 'apps/paila/ui/src/NapiaBanda.tsx'), 'utf8')).not.toMatch(/cortar la bajada/)
   })
 })

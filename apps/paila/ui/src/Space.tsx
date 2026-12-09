@@ -1,10 +1,11 @@
 // Pantalla Espacio: mapa de cuánto ocupa cada carpeta, formato y nota de calidad, para decidir qué liberar.
+import { porQueFalsoSinPerdida } from '@paila/shared/frases-calidad'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JunkReport, OrganizeBatch, SavingsReport, ShrinkResult, SpaceNode } from '@paila/shared/types'
 import { bytes, n } from './format'
 import { squarify } from './treemap'
 import { JobPanel, useJob } from './jobs'
-import { Aviso, Boton, SERIE, Cabecera, Rico } from '@paila/diseno'
+import { Aviso, Boton, SERIE, Cabecera, Rico, Info } from '@paila/diseno'
 import { textos, cant, fechaHora, fecha } from '@paila/shared/idioma'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
 import { papeleraCambio } from './papelera'
@@ -21,7 +22,7 @@ export function espacioEn(p: Pestana) { abrirEn = p }
 const T = textos({
   sinNota: { es: 'sin nota', en: 'no grade' },
   nota: { es: (g: string) => `nota ${g}`, en: (g: string) => `grade ${g}` },
-  toda: { es: 'Toda la biblioteca', en: 'Whole library' },
+  toda: { es: 'Toda tu música', en: 'All your music' },
   enchico: { es: (b: string, k: string) => ` · ${b} en ${k} ${k === '1' ? 'archivo' : 'archivos'}`, en: (b: string, k: string) => ` · ${b} in ${k} ${k === '1' ? 'file' : 'files'}` },
   archivos: { es: (k: number) => cant(k, 'archivo', 'archivos'), en: (k: number) => cant(k, 'file', 'files') },
   leyenda: { es: '· En carpetas el color es el promedio por tamaño: rojo = mucha mala calidad.', en: '· For folders the color is the average by size: red = a lot of poor quality.' },
@@ -32,7 +33,7 @@ const T = textos({
   tAhorro: { es: 'Cuánto puedo ahorrar', en: 'How much I can save' },
   tFormatos: { es: 'Formatos difíciles', en: 'Awkward formats' },
   formatosIntro: { es: 'WMA, OGG, Opus y WebM: casi ningún programa ni equipo los lee.', en: 'WMA, OGG, Opus and WebM: hardly any program or player can read them.' },
-  mapaIntro: { es: 'Cada rectángulo es una carpeta o un archivo y su tamaño es lo que ocupa. Hacé clic en una carpeta para entrar y en un archivo para verlo en la biblioteca. El color muestra la **calidad**: las manchas rojas son donde está el espacio mal usado.', en: 'Each rectangle is a folder or a file, and its size is how much room it takes. Click a folder to go in, and a file to see it in the library. The color shows the **quality**: red patches are where space is poorly used.' },
+  mapaIntro: { es: 'Cada rectángulo es una carpeta o un archivo y su tamaño es lo que ocupa. Hacé clic en una carpeta para entrar y en un archivo para verlo en «Tu música». El color muestra la **calidad**: las manchas rojas son donde está el espacio mal usado.', en: 'Each rectangle is a folder or a file, and its size is how much room it takes. Click a folder to go in, and a file to see it in “Your music”. The color shows the **quality**: red patches are where space is poorly used.' },
   pintar: { es: 'Pintar por ', en: 'Paint by ' },
   pintarNota: { es: 'Nota de calidad', en: 'Quality grade' },
   pintarFormato: { es: 'Formato', en: 'Format' },
@@ -70,14 +71,14 @@ const T = textos({
   originales: { es: 'Los originales quedaron en la Papelera: **liberás {b} cuando la vacíes**.', en: 'The originals were left in the Trash: **you free up {b} once you empty it**.' },
   dupIdent: { es: 'Duplicados idénticos', en: 'Identical duplicates' },
   dupIdentSub: { es: ' el mismo archivo copiado', en: ' the same file, copied' },
-  dupGrupos: { es: 'Grupos repetidos: {g} → sobran **{b}**. Resolvelo desde **Duplicados**.', en: 'Groups of duplicates: {g} → **{b}** is extra. Sort it out in **Duplicates**.' },
+  dupGrupos: { es: 'Grupos de duplicados: {g} → sobran **{b}**. Resolvelo desde **Duplicados**.', en: 'Groups of duplicates: {g} → **{b}** is extra. Sort it out in **Duplicates**.' },
   dupLeer: { es: 'Hay que leer los archivos para calcularlo (puede tardar un minuto).', en: 'The files have to be read to work this out (it can take a minute).' },
   calcDeNuevo: { es: 'Calcular de nuevo', en: 'Calculate again' },
   calcular: { es: 'Calcular', en: 'Calculate' },
-  falsos: { es: 'FLAC falsos', en: 'Fake FLACs' },
+  falsos: { es: 'Falsos sin pérdida', en: 'Fake lossless' },
   falsosSub: { es: ' dicen ser sin pérdida, pero adentro hay un audio comprimido', en: ' they claim to be lossless, but the audio inside is compressed' },
-  falsosLinea: { es: 'Archivos: {k} ({b}). Si los pasaras a MP3 320, que es lo que realmente tienen, se liberarían **{a}** sin perder nada audible.', en: 'Files: {k} ({b}). If you turned them into MP3 320, which is what they really are, you would free up **{a}** without losing anything you can hear.' },
-  falsosNota: { es: 'Esto es solo un cálculo: PAILA no los convierte sola. Mirá "Lossless falsos" en el Centro de problemas para decidir caso por caso.', en: 'This is only an estimate: PAILA does not convert them by itself. Look at "Fake lossless" in the Problem center to decide case by case.' },
+  falsosLinea: { es: 'Archivos: {k} ({b}). Si los pasaras a MP3 320, que alcanza de sobra para lo que tienen, se liberarían **{a}** sin perder nada audible.', en: 'Files: {k} ({b}). If you turned them into MP3 320, which is more than enough for what they have, you would free up **{a}** without losing anything you can hear.' },
+  falsosNota: { es: 'Esto es solo un cálculo: PAILA no los convierte sola. Mirá "Falsos sin pérdida" en el Centro de problemas para decidir caso por caso.', en: 'This is only an estimate: PAILA does not convert them by itself. Look at "Fake lossless" in the Problem center to decide case by case.' },
   kBasura: { es: 'Archivos auxiliares y temporales', en: 'Helper and temporary files' },
   kLista: { es: 'Playlists viejas (.m3u)', en: 'Old playlists (.m3u)' },
   kImagen: { es: 'Imágenes sueltas', en: 'Loose images' },
@@ -275,7 +276,7 @@ export default function Space({ onChanged }: { onChanged: () => void }) {
           </div>
 
           <div className="box">
-            <div className="box-head"><b>{T.falsos}</b><span className="muted small">{T.falsosSub}</span></div>
+            <div className="box-head"><b>{T.falsos}</b> <Info tip={porQueFalsoSinPerdida()} /><span className="muted small">{T.falsosSub}</span></div>
             <div className="box-row" style={{ gridTemplateColumns: '1fr', cursor: 'default' }}>
               <span><Rico texto={T.falsosLinea} partes={{ k: n(sav.fakeLossless.count), b: bytes(sav.fakeLossless.bytes), a: bytes(sav.fakeLossless.saving) }} /></span>
               <span className="muted small">{T.falsosNota}</span>

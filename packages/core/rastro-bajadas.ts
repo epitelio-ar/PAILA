@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Db } from './db'
 import { INBOX_DONE_DIRS } from './inbox'
+import { discoPresente } from './volumes'
 import { GRUPOS_RASTRO, type GrupoRastro, type PasoRastro, type RastroTema, type ResumenRastro, type TuVersion } from '@paila/shared/types'
 
 export interface RaizRastro { id: number; path: string; available?: boolean }
@@ -18,6 +19,8 @@ export interface OpcionesRastro {
   existe?: (abs: string) => boolean
   /** Cómo estaba la base a esa hora (ISO): lo de después no cuenta. Para comparar con un rastro hecho antes (la corrida supervisada). */
   hasta?: string | null
+  /** Para las pruebas: probar la Mac desde Windows (dónde está montado cada disco). */
+  plataforma?: NodeJS.Platform
 }
 /** Una ruta que entró y desde cuándo (la hora en que empezó a bajar la lista: un movimiento de antes es de otro archivo con el mismo nombre). */
 export interface Entrada { path: string; desde?: string | null; artist?: string | null; title?: string | null }
@@ -100,7 +103,7 @@ export class Rastreador {
   private raiz(id: number) { return this.o.raices.find((r) => r.id === id) ?? null }
   private abs(root: number, rel: string) { const r = this.raiz(root); return r ? path.join(r.path, ...rel.split('/')) : null }
   /** ¿Se puede mirar el disco? (si no, que un archivo no esté no dice nada) */
-  private hayDisco(p: string) { return this.existe(path.parse(path.resolve(p)).root) }
+  private hayDisco(p: string) { return discoPresente(p, this.existe, this.o.plataforma) }
   private raizConectada(root: number) { const r = this.raiz(root); return !!r && r.available !== false && this.existe(r.path) }
 
   /** El rastro de cada ruta. Las versiones "tuyas" son las que no entraron en esta misma tanda de rutas. */

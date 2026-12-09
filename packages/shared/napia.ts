@@ -10,6 +10,8 @@ export * from './napia-velocidad'
 import type { Destino } from './napia-destino'
 import type { Velocidad } from './napia-velocidad'
 import type { DiscoNapiaApi, DiscoPedido, IntentoCarpeta } from './napia-disco'
+import type { BuscarEnDeezerApi } from './buscar'
+import type { DiscografiaApi } from './discografia'
 import type { CuentaNapiaApi } from './napia-cuenta'
 
 /** Cómo está sockseek en esta compu. Nunca trae la cuenta: solo si está puesta. */
@@ -42,9 +44,19 @@ export interface SockseekInfo {
 }
 
 export type Calidad = 'cualquiera' | 'buena' | 'sinperdida'
+/**
+ * La nota mínima de PAILA que se exige a lo que baja (pedido del autor, 09/12: "exigir de buscar solo A o A+", y que también se
+ * pueda B: desde qué nota cuenta como buena lo elige cada uno). null: la que ya pide la calidad. Se pide a sockseek lo que puede dar
+ * esa nota (core/sockseek/args.ts, argsDeCalidad) y al llegar se exige la nota (core/sockseek/calidad.ts, notaExigida).
+ */
+export type NotaMinima = 'B' | 'A' | 'A+'
+/** Lo que se pidió: la calidad sola (como antes) o con la nota mínima (las opciones de NAPIA sirven tal cual). */
+export type Pedido = Calidad | { calidad: Calidad; notaMinima?: NotaMinima | null }
 
 export interface NapiaOptions {
   calidad: Calidad
+  /** La nota mínima que se exige (B, A o A+); sin el dato o null, la que ya pide la calidad. */
+  notaMinima?: NotaMinima | null
   /** Sacar "- 2011 Remaster" y parecidos de los títulos antes de buscar. */
   sacarRemaster: boolean
   /** Solo los primeros N (para probar). null = todos. */
@@ -81,6 +93,8 @@ export interface NapiaList {
   skipped: string[]
   /** Un disco entero ("Un disco"): primero se busca la carpeta entera de una persona. */
   disco?: DiscoPedido
+  /** Dónde queda, si no es la carpeta de siempre (con el nombre de la lista): un artista entero va en "Artista/Disco" (DECISIONES 09/12). */
+  carpeta?: string[]
 }
 
 export type TrackState = 'espera' | 'buscando' | 'bajando' | 'bajado' | 'yaEstaba' | 'noEncontrado' | 'fallo' | 'cancelado'
@@ -260,7 +274,7 @@ export interface Variante extends Busqueda {
   cambios: string[]
 }
 
-export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi {
+export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, BuscarEnDeezerApi, DiscografiaApi {
   /** "Anotar": saca la captura de la ventana (antes de abrir la cajita) y guarda la nota en las notas de uso de PAILA. */
   notaCapturar: () => Promise<void>
   notaGuardar: (n: NotaNueva) => Promise<NotaDeUso>

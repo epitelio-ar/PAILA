@@ -15,7 +15,7 @@ import { copiaDeLaBase } from './captura.mjs'
 const NAV_PALABRAS: [string, string][] = [
   ['Inicio', 'home'], ['Escuchando', 'escuchando'], ['Centro de problemas', 'problemas'], ['Análisis', 'progress'], ['Estadísticas', 'stats'], ['Espacio', 'space'],
   ['Arreglar nombres', 'tidy'], ['Completar desde internet', 'online'], ['Duplicados', 'dups'], ['Organizar', 'organize'], ['Discos y tapas', 'albums'],
-  ['ZIP', 'comprimidos'], ['Tracklist', 'tracklist'], ['Faltan o suenan mal', 'wishlist'], ['Bandeja', 'inbox'], ['Volumen', 'volumen'],
+  ['ZIP', 'comprimidos'], ['Tracklist', 'tracklist'], ['Mejorar calidad', 'wishlist'], ['Bandeja', 'inbox'], ['Volumen', 'volumen'],
   ['Recortar silencios', 'silencios'], ['Traer una lista', 'requests'], ['Carpetas', 'folderpl'], ['Llevar la música', 'carry'], ['Programas de DJ', 'rekordbox'],
   ['Armar un set', 'setbuilder'], ['Separar voz', 'separar'], ['Playlists', 'playlists'], ['Historial', 'history'], ['Papelera', 'trash'], ['Configuración', 'settings'],
   // lo que alguien nuevo escribiría con sus palabras

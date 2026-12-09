@@ -22,7 +22,7 @@ const T = textos({
   cambio: { es: 'cambió o su análisis es de un motor viejo', en: 'it changed, or its analysis is from an old engine' },
   huellas: { es: 'Huellas', en: 'Fingerprints' },
   huellasAyuda: {
-    es: 'Temas ya analizados a los que les falta la huella del sonido y la acústica (sirven para encontrar repetidos y reconocer temas).',
+    es: 'Temas ya analizados a los que les falta la huella del sonido y la acústica (sirven para encontrar duplicados y reconocer temas).',
     en: 'Tracks already analyzed that are missing the audio fingerprint and the acoustic fingerprint (they help find duplicates and recognize tracks).',
   },
   faltaHuella: { es: 'le falta la huella', en: 'missing the fingerprint' },

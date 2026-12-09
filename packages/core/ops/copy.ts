@@ -9,6 +9,7 @@ import path from 'node:path'
 import type { Db } from '../db'
 import { OpJournal, copyDurable } from '../journal'
 import { moveNoClobber } from '../safefs'
+import { discoPresente } from '../volumes'
 import type { Step } from './types'
 import { precheck } from './checks'
 import { textos } from '@paila/shared/idioma'
@@ -168,7 +169,7 @@ export function copyStep<D = null>(o: { rootId: number | null; fileId: number | 
 export function recoverCopy(db: Db, e: { fileId: number | null; src: string | null; dst: string; data: unknown; startedAt: string }, R: { aMedias: (n: string) => string; hecha: (n: string) => string; noHecha: (n: string) => string }):
   { result: 'completado' | 'no-hecho'; message: string; annotate?: () => void } | null {
   const d = e.data as CopyData
-  if (!fs.existsSync(path.parse(e.dst).root)) return null // el disco de destino no está: la próxima vez
+  if (!discoPresente(e.dst)) return null // el disco de destino no está: la próxima vez
   const name = path.basename(e.dst)
   if (d?.tmp && fs.existsSync(d.tmp)) { fs.rmSync(d.tmp, { force: true }); return { result: 'no-hecho', message: R.aMedias(name) } }
   let st: fs.Stats | null = null

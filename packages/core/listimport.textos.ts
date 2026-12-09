@@ -24,11 +24,11 @@ export const T = textos({
   resumen: {
     es: (xml: boolean, label: string, listas: number, enListas: number, total: number, toGet: number, grids: number, cues: number) => {
       const from = xml ? 'de Rekordbox (rekordbox.xml)' : `del ${label.replace(/^Pendrive/, 'pendrive')}`
-      return `Se ${listas === 1 ? 'trajo 1 playlist' : `trajeron ${listas} playlists`} ${from} — ${enListas} de ${total} temas en las playlists${toGet ? `; ${toGet} a la lista «Faltan o suenan mal»` : ''}${grids ? `; grilla de ${grids} temas` : ''}${cues ? `; cues de ${cues}` : ''}`
+      return `Se ${listas === 1 ? 'trajo 1 playlist' : `trajeron ${listas} playlists`} ${from} — ${enListas} de ${total} temas en las playlists${toGet ? `; ${toGet} para conseguir` : ''}${grids ? `; grilla de ${grids} temas` : ''}${cues ? `; cues de ${cues}` : ''}`
     },
     en: (xml: boolean, label: string, listas: number, enListas: number, total: number, toGet: number, grids: number, cues: number) => {
       const from = xml ? 'from Rekordbox (rekordbox.xml)' : `from the ${label.replace(/^Pendrive/, 'USB stick')}`
-      return `Brought in ${listas === 1 ? '1 playlist' : `${listas} playlists`} ${from} — ${enListas} of ${cant(total, 'track', 'tracks')} in the playlists${toGet ? `; ${toGet} to the "Missing or low quality" list` : ''}${grids ? `; beat grid for ${cant(grids, 'track', 'tracks')}` : ''}${cues ? `; cues for ${cues}` : ''}`
+      return `Brought in ${listas === 1 ? '1 playlist' : `${listas} playlists`} ${from} — ${enListas} of ${cant(total, 'track', 'tracks')} in the playlists${toGet ? `; ${toGet} to get` : ''}${grids ? `; beat grid for ${cant(grids, 'track', 'tracks')}` : ''}${cues ? `; cues for ${cues}` : ''}`
     },
   },
   deTemas: { es: (n: number, total: number) => `${n} de ${cant(total, 'tema', 'temas')}`, en: (n: number, total: number) => `${n} of ${cant(total, 'track', 'tracks')}` },

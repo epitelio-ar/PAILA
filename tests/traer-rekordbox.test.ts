@@ -173,7 +173,7 @@ describe('traer de a tanda, con la lista «Faltan o suenan mal» y deshacer', ()
     expect(req.list()).toEqual([])
     const h = new History(db, { improver: new Improver(db), requests: req, imports: imp, rootPath: () => null } as never)
     const e = h.list().find((x) => x.kind === 'traidas')!
-    expect(e.summary).toBe('Se trajeron 2 playlists de Rekordbox (rekordbox.xml) — 4 de 5 temas en las playlists; 1 a la lista «Faltan o suenan mal»')
+    expect(e.summary).toBe('Se trajeron 2 playlists de Rekordbox (rekordbox.xml) — 4 de 5 temas en las playlists; 1 para conseguir')
     expect(h.detail('traidas', e.id).rows.map((x) => [x.name, x.what])).toEqual([['Casamiento & más', '2 de 3 temas'], ['Por ruta', '2 de 2 temas']])
     // una playlist tuya guardada adentro de la carpeta no se borra al deshacer
     const mine = pl.create('Mía', 'list', top.id)

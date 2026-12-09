@@ -37,7 +37,10 @@
     "mpv:mac": "node scripts/mpv-mac.mjs"
   },
   "devDependencies": {
+    "@electron/asar": "^4.3.4",
     "@types/node": "24.19.1",
+    "minimatch": "^11.0.12",
+    "tar": "^8.1.5",
     "typescript": "7.0.2",
     "vitest": "4.1.12"
   },
@@ -47,6 +50,11 @@
     "esbuild@0.28.2": true
   },
   "overrides": {
-    "uuid": "^11.1.1"
+    "uuid": "^11.1.1",
+    "cross-spawn": "^7.1.2",
+    "tar": "$tar",
+    "minimatch@^10.0.0": "$minimatch",
+    "minimatch@^9.0.0": "$minimatch",
+    "@electron/asar": "$@electron/asar"
   }
 }

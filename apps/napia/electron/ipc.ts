@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { DEFAULT_LISTEN_PORT } from '@paila/core/sockseek/config'
-import { OTRO_FORMATO, buildArgs, commandLine, listFileName, listRows } from '@paila/core/sockseek/args'
+import { buildArgs, otroFormato, commandLine, listFileName, listRows } from '@paila/core/sockseek/args'
 import type { ExportTrack } from '@paila/core/listexport'
 import { escribirEntrada } from '@paila/core/sockseek/entrada'; import { Presupuesto } from '@paila/core/sockseek/presupuesto'; import { Reanudar } from '@paila/core/sockseek/reanudar'
 import { anotarBajados, carpetaLista, limpiarAMedias, rutasTrabajo } from '@paila/core/sockseek/carpetas'
@@ -18,7 +18,7 @@ import { huellaTuya, reconocer } from './huellas'; import { enlazarConPaila } fr
 import { SockseekRun, killTree } from '@paila/core/sockseek/run'
 import { PANTALLA_WINDOWS, arreglarFirewall, leerFirewall, routerFalso } from '@paila/core/sockseek/firewall-sistema'
 import { abrirPuerto, datosDeRed, hayConexion, probarDesdeAfuera, vigiaConexion, type Apertura } from '@paila/core/sockseek/router'
-import { saltearTenes } from '@paila/core/sockseek/yatenes'
+import { notaParaTener, saltearTenes } from '@paila/core/sockseek/yatenes'
 import type { FinLista } from '@paila/core/sockseek/enlace'; import { faltaNapia } from '@paila/core/sockseek/enlace-armar'
 import { registerDisco } from './disco'
 import { congelarTanda, guardarTanda, retomarTanda } from '@paila/core/sockseek/tanda-guardada'
@@ -110,7 +110,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
   /** Lo que ya tenés en PAILA, según las opciones. */
   const yaTenes = (list: NapiaList, lib?: ReturnType<typeof pailaLib>): YaTenes => {
     const options = opciones()
-    return options.saltearTenes ? saltearTenes(list.tracks, lib === undefined ? pailaLib() : lib) : { faltan: list.tracks, tenes: [], mejorar: [] }
+    return options.saltearTenes ? saltearTenes(list.tracks, lib === undefined ? pailaLib() : lib, notaParaTener(options.notaMinima)) : { faltan: list.tracks, tenes: [], mejorar: [] }
   }
   /** Cuántos temas de cada lista en espera se van a buscar (cambia con las opciones y con lo que entra a PAILA). */
   const contarTanda = () => {
@@ -176,7 +176,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     fs.mkdirSync(trabajo.trabajo, { recursive: true }); fs.mkdirSync(path.dirname(trabajo.indice), { recursive: true })
     const p = puertoBase(i), vel = velocidadDe(options.velocidad)
     // la entrada es una lista de sockseek (core/sockseek/entrada.ts); cada corrida recibe las búsquedas que quedan (presupuesto.ts)
-    const argsDe = (lista: string, busquedas: number, aFondo = false) => [...buildArgs({ csvPath: lista, outputDir: trabajo.trabajo, options, listenPort: p.port, freno: i.freno, indexPath: trabajo.indice, sinAcciones: true, lista: true, jobs: vel.descargas, juntas: vel.busquedas, busquedas }), ...extraArgs(), ...(item.reintento || aFondo ? A_FONDO : [])]
+    const argsDe = (lista: string, busquedas: number, aFondo = false) => [...buildArgs({ csvPath: lista, outputDir: trabajo.trabajo, options, listenPort: p.port, freno: i.freno, indexPath: trabajo.indice, sinAcciones: true, lista: true, jobs: vel.descargas, juntas: vel.busquedas, busquedas, v4: /^4./.test(i.version ?? '') }), ...extraArgs(), ...(item.reintento || aFondo ? A_FONDO : [])]
     // cada tema terminado se revisa (la calidad real) y pasa de la carpeta de trabajo a la de la lista, o a descartados
     // lo que viene a reemplazar una copia tuya (desde la lista «Faltan o suenan mal») tiene que ser claramente mejor que esa
     const tuyas = new Map(rows.filter((r) => r.reemplaza).map((r) => [`${r.artist}|${r.title}`.toLowerCase(), r.reemplaza!]))
@@ -185,13 +185,13 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     const conElDisco = (ts: TrackProgress[]) => { for (const t of ts) if (t.state === 'yaEstaba' && delDisco.has(`${t.artist}|${t.title}`.toLowerCase())) Object.assign(t, { state: 'bajado', percent: 100, detail: T.conElDisco }) }
     const estudio = new Set(rows.filter((r) => r.estudio).map((r) => `${r.artist}|${r.title}`.toLowerCase()))
     const ffmpeg = findFfmpeg()
-    const ctl = control = new ControlCalidad({ maxFuentes: VUELTAS.length, buscaEstudio: (f) => estudio.has(`${f.artist}|${f.title}`.toLowerCase()), trabajo: trabajo.trabajo, carpeta: folder, calidad: options.calidad, revisar: revisor.revisar, onCambio: push,
+    const ctl = control = new ControlCalidad({ maxFuentes: VUELTAS.length, buscaEstudio: (f) => estudio.has(`${f.artist}|${f.title}`.toLowerCase()), trabajo: trabajo.trabajo, carpeta: folder, calidad: options, revisar: revisor.revisar, onCambio: push,
       tuya: (f) => tuyas.get(`${f.artist}|${f.title}`.toLowerCase()) ?? null, huellaTuya, reconocer,
       arreglar: options.arreglarNombres !== false ? (f, file) => arreglarArchivo(ffmpeg, f, file) : undefined })
     const id = ++runId; puerto = p
     // una sola corrida; lo trucho o lento, en vueltas al final, cada una de otra forma; solo un atasco relanza antes (continua.ts)
-    const lista: ListaContinua<ExportTrack> = principal = new ListaContinua<ExportTrack>({ rows, indice: trabajo.indice, control: ctl, presupuesto, lugares: vel.descargas, otroFormato: OTRO_FORMATO[options.calidad], porBusqueda: item.reintento ? 4 : 1,
-      lentitud: lentitud(), atasco: atasco(vel.atascoMin), muestreo: () => (ctl.activa ? muestrasDe(trabajo.carpeta, ffmpeg, revisor, options.calidad) : null), frenar: () => current.cortado || frenaLaTanda(status().problem?.kind),
+    const lista: ListaContinua<ExportTrack> = principal = new ListaContinua<ExportTrack>({ rows, indice: trabajo.indice, control: ctl, presupuesto, lugares: vel.descargas, otroFormato: otroFormato(options.calidad, options.notaMinima), porBusqueda: item.reintento ? 4 : 1,
+      lentitud: lentitud(), atasco: atasco(vel.atascoMin), muestreo: () => (ctl.activa ? muestrasDe(trabajo.carpeta, ffmpeg, revisor, options) : null), frenar: () => current.cortado || frenaLaTanda(status().problem?.kind),
       correr: (c) => {
         const args = argsDe(escribirEntrada(path.dirname(csv), name, c.filas, c.reintentos), c.busquedas, c.aFondo)
         const r: SockseekRun = run = correr(i.exe!, args, c.tracks, () => { conElDisco(lista.tracks); ctl.ver(lista.tracks); push() })

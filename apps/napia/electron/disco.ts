@@ -6,6 +6,8 @@ import { buildArgs } from '@paila/core/sockseek/args'
 import { ARGS_CARPETA, buscarDisco, temasDe, type Pedir } from '@paila/core/sockseek/disco'
 import { bajarCarpetaEntera, bajarCarpetasDeLista, discosDeLista, type CarpetaDeps } from '@paila/core/sockseek/disco-correr'
 import { carpetaLista } from '@paila/core/sockseek/carpetas'
+import { discografia, temasDeDisco } from '@paila/core/sockseek/discografia'
+import type { DiscoDelArtista } from '@paila/shared/discografia'
 import { arreglarArchivo } from '@paila/core/sockseek/nombres'
 import { findFfmpeg } from '@paila/core/probe'
 import type { SockseekRun } from '@paila/core/sockseek/run'
@@ -43,6 +45,9 @@ export function registerDisco(d: DiscoDeps) {
     return r
   })
   ipcMain.handle('napia:temasDisco', (_e, e: EdicionDisco) => temasDe(e, pedir))
+  // artista entero, por discos (etapa 2 de la caja): sus discos y la edición original de cada uno, con el mismo pedido calmo
+  ipcMain.handle('napia:discografia', (_e, artista: string) => discografia(String(artista), pedir))
+  ipcMain.handle('napia:temasDeDisco', (_e, d: DiscoDelArtista, artista: string) => temasDeDisco(d, String(artista), pedir))
   let run: SockseekRun | null = null, cortado = false
   // los discos de una lista común de los que hay que bajar varios temas (core/sockseek/disco-correr.ts, discosDeLista)
   const discos = (it: TandaItem) => { if (it.list.disco) return []; try { return discosDeLista(d.filas(it.list), MINIMO_DISCO) } catch { return [] } }
@@ -52,14 +57,14 @@ export function registerDisco(d: DiscoDeps) {
     /** La carpeta entera de una persona; al terminar, la lista vuelve a esperar su turno para bajar tema por tema lo que falta. false: se cortó. */
     async correr(it: TandaItem, empezar: (folder: string) => void): Promise<boolean> {
       const i = d.info(), o = d.opciones()
-      const folder = path.join(d.destino().folder, carpetaLista(it.list.name))
+      const folder = path.join(d.destino().folder, carpetaLista(it.list.name, it.list.carpeta))
       empezar(folder); cortado = false
       const ffmpeg = findFfmpeg()
       try {
         const deps: CarpetaDeps = {
           datos: app.getPath('userData'), carpeta: folder,
           correr: (csv, trabajo, indice) => (run = correr(i.exe!, [...buildArgs({ csvPath: csv, outputDir: trabajo, options: o, freno: i.freno, indexPath: indice, sinAcciones: true }), ...ARGS_CARPETA, ...extraArgs()], [], () => {})),
-          revisar: d.revisor.revisar ? (f) => d.revisor.revisar!(f, o.calidad) : null,
+          revisar: d.revisor.revisar ? (f) => d.revisor.revisar!(f, o) : null,
           arreglar: o.arreglarNombres !== false ? (p, f) => arreglarArchivo(ffmpeg, p, f) : undefined,
           cortado: () => cortado,
           onCambio: (x: IntentoCarpeta) => { it.carpeta = { ...x }; d.onCambio() },

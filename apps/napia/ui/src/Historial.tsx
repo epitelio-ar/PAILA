@@ -18,7 +18,7 @@ const T = textos({
   vacio: { es: 'Cuando termine cada lista, acá vas a ver qué llegó, qué no se encontró y adónde fue.', en: "When each list finishes, you'll see here what arrived, what wasn't found and where it went." },
   intro: { es: 'Cada lista que bajaste, la más nueva arriba. Sacar una de acá no borra nada de lo que bajó.', en: "Every list you downloaded, newest on top. Removing one from here doesn't delete anything you downloaded." },
   otraBusqueda: { es: 'Otra búsqueda', en: 'Another search' },
-  cortada: { es: 'Cortada', en: 'Stopped' },
+  cortada: { es: 'Parada', en: 'Stopped' },
   seFreno: { es: 'Se frenó', en: 'Paused' },
   tardo: { es: (t: string) => `tardó ${t}`, en: (t: string) => `took ${t}` },
   menosMinuto: { es: 'menos de un minuto', en: 'less than a minute' },
@@ -35,7 +35,7 @@ const T = textos({
   noSePudo: { es: (c: number) => plural(c, 'no se pudo bajar', 'no se pudieron bajar'), en: () => "couldn't get" },
   sinTerminarN: { es: (c: number) => `quedó sin terminar: ${num(c)} ${plural(c, 'tema', 'temas')}`, en: (c: number) => `left unfinished: ${num(c)} ${plural(c, 'track', 'tracks')}` },
   sinTerminarTip: {
-    es: 'La lista no llegó al final: la cortaste vos o se frenó sola (se cortó internet, Soulseek no dejó entrar). Lo que llegó hasta ahí está; esos temas quedaron sin buscar.',
+    es: 'La lista no llegó al final: la paraste vos o se frenó sola (se cortó internet, Soulseek no dejó entrar). Lo que llegó hasta ahí está; esos temas quedaron sin buscar.',
     en: "The list didn't get to the end: you stopped it or it stopped on its own (the internet dropped, Soulseek didn't let it in). What arrived up to then is there; those tracks weren't searched.",
   },
   seguir: { es: 'Seguir', en: 'Continue' },

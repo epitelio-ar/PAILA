@@ -40,12 +40,12 @@ export const T = textos({
     en: (ronda: number, temas: number, vetados: number) => `[napia] Looking for another source (round ${ronda}) for ${temas === 1 ? '1 track' : `${temas} tracks`}${!vetados ? '' : vetados === 1 ? ', without the user who shared it bogus or slow' : `, without the ${vetados} users who shared them bogus or slow`}.`,
   },
   lentas: {
-    es: (temas: string[]) => `[napia] Solo quedaban fuentes muy lentas: se cortan y se busca otra para ${temas.join(', ')}.`,
-    en: (temas: string[]) => `[napia] Only very slow sources were left: they're cut and another source is tried for ${temas.join(', ')}.`,
+    es: (temas: string[]) => `[napia] Solo quedaban fuentes muy lentas: se paran y se busca otra para ${temas.join(', ')}.`,
+    en: (temas: string[]) => `[napia] Only very slow sources were left: they're stopped and another source is tried for ${temas.join(', ')}.`,
   },
   truchasMuestra: {
-    es: (temas: string[]) => `[napia] Mientras bajaba, un pedazo ya sonaba trucho: se corta y se busca otra fuente para ${temas.join(', ')}.`,
-    en: (temas: string[]) => `[napia] While downloading, a piece already sounded bogus: it's cut and another source is tried for ${temas.join(', ')}.`,
+    es: (temas: string[]) => `[napia] Mientras bajaba, un pedazo ya sonaba trucho: se para y se busca otra fuente para ${temas.join(', ')}.`,
+    en: (temas: string[]) => `[napia] While downloading, a piece already sounded bogus: it's stopped and another source is tried for ${temas.join(', ')}.`,
   },
 })
 

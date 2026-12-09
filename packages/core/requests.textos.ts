@@ -17,16 +17,16 @@ export const T = textos({
     es: 'La versión que pide la lista (elegiste «Los dos»: la tuya ya está en la playlist). Cuando llegue, entra al lado',
     en: 'The version the list asks for (you chose «Both»: yours is already in the playlist). When it arrives, it goes in next to it',
   },
-  pedidoVacio: { es: 'El pedido no tiene temas', en: 'The request has no tracks' },
-  temaNoEsta: { es: 'Ese tema ya no está en el pedido', en: "That track is no longer in the request" },
+  pedidoVacio: { es: 'La lista no tiene temas', en: 'The list has no tracks' },
+  temaNoEsta: { es: 'Ese tema ya no está en la lista', en: "That track is no longer in the list" },
   yaEnMusica: { es: (n: string) => `Ya está en tu Música y en la playlist «${n}»`, en: (n: string) => `It's already in your Music and in the playlist «${n}»` },
-  pedidoNoEsta: { es: 'Ese pedido ya no está', en: "That request is no longer there" },
-  pedidoDeshecho: { es: 'Ese pedido ya se deshizo', en: 'That request was already undone' },
+  pedidoNoEsta: { es: 'Esa lista ya no está', en: "That list is no longer there" },
+  pedidoDeshecho: { es: 'Esa lista ya se deshizo', en: 'That list was already undone' },
   resumen: {
     es: (n: string, src: string, inList: number, total: number, toGet: number, revisar: number) =>
-      `Se trajo la lista «${n}» (${src}): playlist con ${inList} de ${total} temas${toGet ? `; ${toGet} a la lista «Faltan o suenan mal»` : ''}${revisar ? `; ${revisar} sin confirmar` : ''}`,
+      `Se trajo la lista «${n}» (${src}): playlist con ${inList} de ${total} temas${toGet ? `; ${toGet} para conseguir` : ''}${revisar ? `; ${revisar} sin confirmar` : ''}`,
     en: (n: string, src: string, inList: number, total: number, toGet: number, revisar: number) =>
-      `Brought in the list «${n}» (${src}): playlist with ${inList} of ${cant(total, 'track', 'tracks')}${toGet ? `; ${toGet} to the "Missing or low quality" list` : ''}${revisar ? `; ${revisar} not confirmed` : ''}`,
+      `Brought in the list «${n}» (${src}): playlist with ${inList} of ${cant(total, 'track', 'tracks')}${toGet ? `; ${toGet} to get` : ''}${revisar ? `; ${revisar} not confirmed` : ''}`,
   },
   yaDeshecho: { es: 'Ya se deshizo', en: 'Already undone' },
   borradaAMano: { es: 'La playlist ya se borró a mano', en: 'The playlist was already deleted by hand' },

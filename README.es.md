@@ -64,7 +64,7 @@ La versión de Mac no está certificada por Apple (eso pide una cuenta de desarr
 
 ## NAPIA y Soulseek
 
-**NAPIA** es la hermana de PAILA: un panel aparte para usar [sockseek](https://github.com/fiso64/sockseek), un programa libre que busca y baja de la red **Soulseek**, sin escribir comandos. Le das una lista (por ejemplo, lo que PAILA anotó en la lista «Faltan o suenan mal»), elegís la calidad, y NAPIA le arma el pedido a sockseek y muestra cómo va. Viene en la misma descarga que PAILA, pero es **opcional**: es una casilla del instalador que podés destildar (o sumar después, reinstalando). PAILA no la necesita para nada.
+**NAPIA** es la hermana de PAILA: un panel aparte para usar [sockseek](https://github.com/fiso64/sockseek), un programa libre que busca y baja de la red **Soulseek**, sin escribir comandos. Le das una lista (por ejemplo, lo que PAILA anotó en la lista «Mejorar calidad»), elegís la calidad, y NAPIA le arma el pedido a sockseek y muestra cómo va. Viene en la misma descarga que PAILA, pero es **opcional**: es una casilla del instalador que podés destildar (o sumar después, reinstalando). PAILA no la necesita para nada.
 
 - **Para qué sirve:** conseguir una copia mejor de la música que ya tenés, o los temas que faltan de tus propias listas. Soulseek es una red entre personas que existe desde 2002, donde muchos comparten su propia música, ediciones agotadas y grabaciones que no están en ninguna tienda. NAPIA no trae música ni listas de nadie: solo busca lo que le pedís.
 - La cuenta de Soulseek es tuya y queda en la configuración de sockseek; NAPIA no la pide ni la guarda.

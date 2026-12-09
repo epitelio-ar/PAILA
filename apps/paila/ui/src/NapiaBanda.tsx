@@ -17,7 +17,7 @@ const T = textos({
   avance: { es: (h: string, t: string) => `${h} de ${t}`, en: (h: string, t: string) => `${h} of ${t}` },
   llegaron: { es: (k: number) => cant(k, 'llegó', 'llegaron'), en: (k: number) => `${n(k)} arrived` },
   truchos: { es: (k: number) => `${cant(k, 'trucho', 'truchos')} (busca otra copia)`, en: (k: number) => `${cant(k, 'fake', 'fakes')} (looking for another copy)` },
-  truchosTip: { es: 'Llegaron con una calidad que no es la que dicen (un MP3 inflado, un FLAC hecho de un MP3): NAPIA los aparta y busca otra copia, de otra persona.', en: "They arrived with a quality that isn't what they claim (an inflated MP3, a FLAC made from an MP3): NAPIA sets them aside and looks for another copy, from someone else." },
+  truchosTip: { es: 'Llegaron con una calidad que no es la que dicen (un MP3 inflado, un falso sin pérdida, como un FLAC hecho de un MP3): NAPIA los aparta y busca otra copia, de otra persona.', en: "They arrived with a quality that isn't what they claim (an inflated MP3, a fake lossless, like a FLAC made from an MP3): NAPIA sets them aside and looks for another copy, from someone else." },
   noEstan: { es: (k: number) => cant(k, 'no está', 'no están'), en: (k: number) => `${n(k)} not found` },
   faltan: { es: (k: number) => `faltan ${n(k)}`, en: (k: number) => `${n(k)} to go` },
   enEspera: { es: (k: number) => `y ${cant(k, 'lista espera', 'listas esperan')} después`, en: (k: number) => `and ${cant(k, 'list waits', 'lists wait')} after` },
@@ -25,7 +25,7 @@ const T = textos({
     es: (l: string, b: number, f: number) => `NAPIA terminó «${l}»: ${b ? cant(b, 'tema llegó', 'temas llegaron') : 'no llegó ninguno'}${f ? `, ${cant(f, 'no se consiguió', 'no se consiguieron')} (siguen en la lista)` : ''}.`,
     en: (l: string, b: number, f: number) => `NAPIA finished «${l}»: ${b ? `${n(b)} arrived` : 'nothing arrived'}${f ? `, ${n(f)} couldn't be found (still on the list)` : ''}.`,
   },
-  cortada: { es: (l: string) => `NAPIA cortó «${l}»: lo que falta sigue esperando.`, en: (l: string) => `NAPIA stopped «${l}»: what's left keeps waiting.` },
+  cortada: { es: (l: string) => `NAPIA paró «${l}»: lo que falta sigue esperando.`, en: (l: string) => `NAPIA stopped «${l}»: what's left keeps waiting.` },
   falta: {
     es: (q: string) => `Para bajar, NAPIA necesita ${q}. Se hace una sola vez, en NAPIA.`,
     en: (q: string) => `To download, NAPIA needs ${q}. It's done only once, in NAPIA.`,
@@ -35,7 +35,7 @@ const T = textos({
   fCarpeta: { es: 'que confirmes dónde guardar lo que baja', en: 'you to confirm where to save what it downloads' },
   abrir: { es: 'Abrir NAPIA', en: 'Open NAPIA' },
   ver: { es: 'Ver en NAPIA', en: 'See in NAPIA' },
-  verTip: { es: 'Trae NAPIA adelante, por si querés ver cada tema o cortar la bajada', en: 'Brings NAPIA to the front, in case you want to see each track or stop the download' },
+  verTip: { es: 'Trae NAPIA adelante, por si querés ver cada tema o parar la bajada', en: 'Brings NAPIA to the front, in case you want to see each track or stop the download' },
 })
 
 const QUE: Record<NonNullable<EstadoNapia['falta']>, string> = { get sockseek() { return T.fSockseek }, get cuenta() { return T.fCuenta }, get carpeta() { return T.fCarpeta } }
@@ -83,5 +83,5 @@ export default function NapiaBanda({ e }: { e: EstadoNapia | null }) {
   return <div className="son-banda son-quieta small muted" role="status"><span>{T.sinNada}<Info tip={T.napiaTip} /></span></div>
 }
 
-/** La banda sola, con su estado (para Faltan o suenan mal y la Bandeja, que también son de Sonido). */
+/** La banda sola, con su estado (para Mejorar calidad y la Bandeja, que también son de Sonido). */
 export function NapiaArriba() { return <NapiaBanda e={useEstadoNapia()} /> }

@@ -59,14 +59,14 @@ describe('P1. Faltan o suenan mal: los nombres se limpian en un hilo aparte', ()
     const w = new Wanted(lib.db)
     let soltar: (c: TidyChange[]) => void = () => {}
     w.limpios.enHilo(() => new Promise((res) => { soltar = res }), () => {})
-    const crit = { bad: false, fair: false, fakes: false, rekordbox: false, mp3like: false }
+    const crit = { desde: null, fakes: false, rekordbox: false, mp3like: false }
     lib.db.prepare("UPDATE analysis SET grade = 'F' WHERE file_id = 1").run()
     try {
-      expect(w.list({ ...crit, bad: true }).find((i) => i.fileId === 1)?.artist).toBe('BeyoncÃ©')
+      expect(w.list({ ...crit, desde: 'D' }).find((i) => i.fileId === 1)?.artist).toBe('BeyoncÃ©')
       const espera = w.limpios.limpiar()
       soltar(namesTidy(lib.db))
       await espera
-      expect(w.list({ ...crit, bad: true }).find((i) => i.fileId === 1)?.artist).toBe('Beyoncé')
+      expect(w.list({ ...crit, desde: 'D' }).find((i) => i.fileId === 1)?.artist).toBe('Beyoncé')
       w.setStatus('f1', 'ignorar')
       expect(lib.db.prepare('SELECT artist FROM wanted WHERE file_id = 1').get()).toEqual({ artist: 'Beyoncé' })
     } finally { lib.db.prepare("UPDATE analysis SET grade = 'A' WHERE file_id = 1").run(); lib.db.prepare('DELETE FROM wanted').run() }

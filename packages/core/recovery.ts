@@ -10,6 +10,7 @@ import { logMove, logMoveUndo, type MoveData } from './organizer'
 import { logRestore, logTrash, type TrashData } from './trash'
 import { logReplaceUndo, type ReplaceUndoData } from './replace'
 import { markPurged } from './purge'
+import { discoPresente } from './volumes'
 import { logAdded, type AddData } from './inboxadd'
 import { recoverExtract } from './archive/extract'
 import { recoverArchiveTrash } from './archive/papelera'
@@ -99,7 +100,7 @@ export async function recover(db: Db, deps: RecoveryDeps, opts: RecoverOpts = {}
  */
 export function pendingRoots(db: Db): { roots: number[]; outside: boolean } {
   const rows = db.prepare('SELECT op, root_id AS r, src_rel AS src, dst_rel AS dst FROM op_journal WHERE recovered_at IS NULL').all() as { op: string; r: number | null; src: string | null; dst: string | null }[]
-  const drive = (p: string | null) => !!p && fs.existsSync(path.parse(p).root)
+  const drive = (p: string | null) => !!p && discoPresente(p)
   // una copia hacia afuera se resuelve con solo mirar el destino (el tema de origen no se tocó)
   return { roots: [...new Set(rows.filter((x) => x.r != null).map((x) => x.r!))], outside: rows.some((x) => x.r == null && (x.op === 'copia' || drive(x.src)) && drive(x.dst)) }
 }
@@ -117,7 +118,7 @@ async function resolveOne(db: Db, deps: RecoveryDeps, playlists: Playlists, e: J
   // fuera de la biblioteca (la Bandeja): rutas completas; si su disco no está, se mira la próxima vez
   if (kind === 'sacar') {
     const src = e.src!, dst = e.dst!
-    if (!fs.existsSync(path.parse(src).root) || !fs.existsSync(path.parse(dst).root)) return null
+    if (!discoPresente(src) || !discoPresente(dst)) return null
     if (e.op === 'abrir' || e.op === 'deshacer-abrir') return recoverExtract(db, { op: e.op, src, dst, data: e.data }, existsExact)
     if (e.op === 'zip-papelera' || e.op === 'zip-restaurar') return recoverArchiveTrash(db, { op: e.op, src, dst, data: e.data }, existsExact)
     if (e.op === 'separar' || e.op === 'deshacer-separar') return recoverStems(db, { op: e.op, src, dst, data: e.data }, existsExact)

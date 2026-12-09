@@ -1,5 +1,8 @@
-// Tipos de la lista «Faltan o suenan mal» (por tema) y de la Bandeja vigilada con "Reemplazar todos".
+// Tipos de «Mejorar calidad» (por tema; hasta el 09/12, «Faltan o suenan mal») y de la Bandeja vigilada con "Reemplazar todos".
+// La tabla `wanted` guarda también los temas que faltan (de una lista traída o de completar un disco): siguen en la base y en la
+// exportación para NAPIA, pero la pantalla «Mejorar calidad» muestra solo lo que tenés (el autor, 09/12).
 import type { InboxMatch } from './quality'
+import type { NotaDesde } from '../nota-mala'
 
 /** pendiente → pedido (se exportó) → llegó (la Bandeja lo encontró) → reemplazado; o ignorar. */
 export type WantedStatus = 'pendiente' | 'pedido' | 'llego' | 'reemplazado' | 'ignorar'
@@ -12,10 +15,11 @@ export type WantedReason = 'nota' | 'lossless_falso' | 'inflado' | 'rekordbox' |
 
 /** Las casillas de qué entra en la lista. */
 export interface WantedCriteria {
-  /** Nota D o F. */
-  bad: boolean
-  /** Nota C también. */
-  fair: boolean
+  /**
+   * Desde qué nota entra por mala nota (@paila/shared/nota-mala): sin decir, la de fábrica (D); null, ninguna por nota. En la app
+   * la pone ipc/inbox.ts con el ajuste guardado (core/nota-desde.ts): el mismo para el Inicio, el estado, Sonido y la exportación.
+   */
+  desde?: NotaDesde | null
   /** Lossless falsos (un MP3 disfrazado de FLAC/WAV) e inflados (un MP3 de 128 re-codificado a 320). */
   fakes: boolean
   /** Formatos que Rekordbox no lee (WMA, OGG, Opus…). */

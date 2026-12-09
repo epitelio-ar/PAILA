@@ -1,8 +1,9 @@
-// La lista «Faltan o suenan mal» por tema: qué conviene conseguir en mejor calidad (o qué falta), con estados pendiente → pedido →
-// llegó → reemplazado / ignorar, y la exportación en .txt y .csv. PAILA no descarga música: la lista la usás vos donde quieras.
+// «Mejorar calidad» por tema (hasta el 09/12, «Faltan o suenan mal»): qué conviene conseguir en mejor calidad (y qué falta), con
+// estados pendiente → pedido → llegó → reemplazado / ignorar, y la exportación en .txt y .csv. PAILA no descarga música: la lista
+// la usás vos donde quieras. Los temas que faltan (de una lista traída o de completar un disco) siguen acá, en la base y en la
+// exportación para NAPIA (`soloQue`); la pantalla muestra solo lo que tenés (WantedList.tsx). Desde qué nota entra: `desde`.
 import path from 'node:path'
 import { visible, type Db } from './db'
-import { RB_UNSUPPORTED } from './rekordbox'
 import { setReason } from './sets'
 import { NombresLimpios } from './wanted-limpios'
 import { normalize } from './dupnames'
@@ -17,16 +18,14 @@ import { idioma, type Idioma } from '@paila/shared/idioma'
 import type { CopiaTuya } from '@paila/shared/napia'
 import { Q, T } from './wanted.textos'
 import { peorPrimero } from './peor-primero'
+import { DEFAULT_CRITERIA, razones } from './por-mejorar'
 import { alDerecho, artistasDe, sePuedeBuscar } from './buscable'
 export { sePuedeBuscar }
 
 const STATUSES: WantedStatus[] = ['pendiente', 'pedido', 'llego', 'reemplazado', 'ignorar']
 const ORDER: Record<WantedStatus, number> = { llego: 0, pendiente: 1, pedido: 2, reemplazado: 3, ignorar: 4 }
-const RANK: Record<string, number> = { 'A+': 0, A: 1, B: 2, C: 3, D: 4, F: 5 }
 const LOSSLESS = new Set(['flac', 'wav', 'aiff', 'aif', 'alac', 'ape', 'wv', 'tta'])
-const FAKE_FLAGS = ['fake_lossless', 'maybe_transcoded']
-const INFLATED_FLAGS = ['upscaled', 'reencoded']
-export const DEFAULT_CRITERIA: WantedCriteria = { bad: true, fair: false, fakes: true, rekordbox: false, mp3like: false }
+export { DEFAULT_CRITERIA }
 
 /** Nombre oficial de un tema (de la Fase C: MusicBrainz, Discogs…), si lo hay. */
 export type OfficialName = (fileId: number) => { artist: string; title: string } | null
@@ -39,7 +38,7 @@ interface Row {
 interface Saved {
   id: number; fileId: number | null; refFileId: number | null; artist: string; title: string; status: WantedStatus; reason: string
   note: string; album: string | null; arrived: string | null; repId: number | null; repUndone: number | null; refRel: string | null; /** la duración que traía la lista (lista traída) */ reqDuration: number | null
-  /** de una lista traída, dijiste "No es" a la copia que se parecía: es otra versión (NAPIA no la saltea) */ otraVersion: number
+  /** de una lista traída, dijiste "No es" a la copia que se parecía, o "Los dos" (la tuya y la pedida): es otra versión (NAPIA no la saltea) */ otraVersion: number
 }
 
 // las palabras de versión de Duplicados (core/versionwords.ts): "Salir a asustar - En vivo" es título y versión
@@ -81,18 +80,8 @@ export class Wanted {
   readonly limpios: NombresLimpios
   constructor(private db: Db, private official: OfficialName | null = null) { this.limpios = new NombresLimpios(db) }
 
-  /** Por qué conviene conseguir este tema (vacío = no entra con estas casillas). */
-  private reasons(r: Row, c: WantedCriteria): WantedReason[] {
-    const out: WantedReason[] = []
-    const flags = (r.flags ?? '').split(',')
-    const g = RANK[r.grade ?? ''] ?? -1
-    if ((c.bad && g >= 4) || (c.fair && g === 3)) out.push('nota')
-    if (c.fakes && flags.some((f) => FAKE_FLAGS.includes(f))) out.push('lossless_falso')
-    if (c.fakes && flags.some((f) => INFLATED_FLAGS.includes(f))) out.push('inflado')
-    if (c.rekordbox && RB_UNSUPPORTED.has(r.ext.toLowerCase())) out.push('rekordbox')
-    if (c.mp3like && flags.includes('cut20_mp3like')) out.push('puede_mp3')
-    return out
-  }
+  /** Por qué conviene conseguir este tema (core/por-mejorar.ts: lo mismo que cuenta el estado). */
+  private reasons(r: Row, c: WantedCriteria): WantedReason[] { return razones(r, c) }
 
   private rows(): Row[] {
     return (this.db.prepare(
@@ -106,7 +95,8 @@ export class Wanted {
       `SELECT w.id, w.file_id AS fileId, w.ref_file_id AS refFileId, w.artist, w.title, w.status, w.reason, w.note, w.album, w.arrived_path AS arrived,
               w.replacement_id AS repId, r.undone_at IS NOT NULL AS repUndone, rf.rel_path AS refRel,
               (SELECT MAX(i.duration) FROM request_items i WHERE i.wanted_id = w.id) AS reqDuration,
-              EXISTS (SELECT 1 FROM request_items i WHERE i.wanted_id = w.id AND i.decision = 'no' AND i.file_id IS NOT NULL) AS otraVersion
+              EXISTS (SELECT 1 FROM request_items i LEFT JOIN request_versions v ON v.item_id = i.id
+                      WHERE i.wanted_id = w.id AND ((i.decision = 'no' AND i.file_id IS NOT NULL) OR v.item_id IS NOT NULL)) AS otraVersion
        FROM wanted w LEFT JOIN replacements r ON r.id = w.replacement_id LEFT JOIN files rf ON rf.id = w.ref_file_id`,
     ).all() as unknown as Saved[]
   }
@@ -232,7 +222,7 @@ export class Wanted {
   }
 
   /** Crea la fila de los temas que todavía no la tienen (con el nombre limpio y el motivo de hoy). */
-  ensure(fileIds: number[], c: WantedCriteria = { bad: true, fair: true, fakes: true, rekordbox: true, mp3like: true }, rules?: Iterable<TidyRule>) {
+  ensure(fileIds: number[], c: WantedCriteria = { desde: 'C', fakes: true, rekordbox: true, mp3like: true }, rules?: Iterable<TidyRule>) {
     const have = new Set((this.db.prepare('SELECT file_id AS id FROM wanted WHERE file_id IS NOT NULL').all() as { id: number }[]).map((r) => r.id))
     const todo = fileIds.filter((id) => !have.has(id))
     if (!todo.length) return

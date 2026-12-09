@@ -6,8 +6,8 @@ import { GRUPOS_ESTADO, type EstadoColeccion, type GrupoEstado } from '@paila/sh
 import type { PageKey } from './nav'
 
 const T = textos({
-  escuchar: { es: 'Escuchando', en: 'Listening' },
-  repetidos: { es: 'Repetidos', en: 'Repeats' },
+  escuchar: { es: 'Análisis', en: 'Analysis' },
+  repetidos: { es: 'Duplicados', en: 'Duplicates' },
   internet: { es: 'Completar desde internet', en: 'Fill in from the internet' },
   nombres: { es: 'Nombres', en: 'Names' },
   tapas: { es: 'Tapas', en: 'Covers' },
@@ -18,9 +18,9 @@ const T = textos({
   esperaEscuchar: { es: 'cuando PAILA termine de escuchar', en: 'once PAILA is done listening' },
   calculando: { es: 'contando…', en: 'counting…' },
   noSePudo: { es: (x: string) => `no se pudo contar: ${x}`, en: (x: string) => `couldn't count it: ${x}` },
-  repN: { es: (k: number) => `${cant(k, 'copia repetida', 'copias repetidas')} para la papelera`, en: (k: number) => `${cant(k, 'repeated copy', 'repeated copies')} for the trash` },
+  repN: { es: (k: number) => `${cant(k, 'copia duplicada', 'copias duplicadas')} para la papelera`, en: (k: number) => `${cant(k, 'duplicate copy', 'duplicate copies')} for the trash` },
   repDecidir: { es: (k: number) => `${cant(k, 'grupo', 'grupos')} para decidir vos`, en: (k: number) => `${cant(k, 'group', 'groups')} for you to decide` },
-  repOk: { es: 'sin repetidos', en: 'no repeats' },
+  repOk: { es: 'sin duplicados', en: 'no duplicates' },
   intN: { es: (k: number) => cant(k, 'tema sin buscar', 'temas sin buscar'), en: (k: number) => cant(k, 'track not looked up', 'tracks not looked up') },
   intOk: { es: 'todo buscado', en: 'all looked up' },
   nomN: { es: (k: number) => cant(k, 'tema sin artista o con el nombre roto', 'temas sin artista o con el nombre roto'), en: (k: number) => cant(k, 'track missing the artist or with a broken name', 'tracks missing the artist or with a broken name') },
@@ -31,7 +31,7 @@ const T = textos({
   carN: { es: (k: number) => cant(k, 'tema fuera de su carpeta', 'temas fuera de su carpeta'), en: (k: number) => cant(k, 'track out of its folder', 'tracks out of their folder') },
   carNombre: { es: (k: number) => `${cant(k, 'tema cambiaría', 'temas cambiarían')} de nombre`, en: (k: number) => `${cant(k, 'track would', 'tracks would')} get a new name` },
   carOk: { es: 'todo en su lugar', en: 'everything in place' },
-  sonN: { es: (k: number) => `${cant(k, 'tema suena', 'temas suenan')} peor de lo que podría`, en: (k: number) => `${cant(k, 'track sounds', 'tracks sound')} worse than it could` },
+  sonN: { es: (k: number) => cant(k, 'tema suena peor de lo que podría', 'temas suenan peor de lo que podrían'), en: (k: number) => cant(k, 'track sounds worse than it could', 'tracks sound worse than they could') },
   sonOk: { es: 'nada suena mal', en: 'nothing sounds bad' },
   dejados: { es: (k: number) => (k === 1 ? '1 dejado como está' : `${num(k)} dejados como están`), en: (k: number) => `${num(k)} left as ${k === 1 ? 'it is' : 'they are'}` },
   antes: { es: (x: string) => `Conviene antes: ${x}`, en: (x: string) => `Better first: ${x}` },

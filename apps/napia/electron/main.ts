@@ -10,6 +10,7 @@ import { appDataDe, asegurarAppData } from '@paila/shared/appdata'
 import { menuNapia } from './menu'
 import { textos } from '@paila/shared/idioma'
 import { registerNapia } from './ipc'
+import { registerBuscar } from './buscar'
 import { readListFile } from './ajustes'
 import { RegistroPrueba } from '@paila/core/prueba'
 import { mirarVentana } from '@paila/core/prueba-espia'
@@ -17,7 +18,7 @@ import { mirarVentana } from '@paila/core/prueba-espia'
 // El aviso al cerrar mientras baja (el idioma lo pone ajustes.ts al arrancar).
 const T = textos({
   acercaDe: { es: 'Acerca de NAPIA', en: 'About NAPIA' },
-  cortarYCerrar: { es: 'Cortar y cerrar', en: 'Stop and close' },
+  cortarYCerrar: { es: 'Parar y cerrar', en: 'Stop and close' },
   seguirBajando: { es: 'Seguir bajando', en: 'Keep downloading' },
   todaviaBaja: { es: 'sockseek todavía está bajando.', en: 'sockseek is still downloading.' },
   panel: { es: 'Panel de control para sockseek', en: 'Control panel for sockseek' },
@@ -28,7 +29,7 @@ const T = textos({
   version: { es: (v: string) => `Versión ${v}`, en: (v: string) => `Version ${v}` },
   cerrar: { es: 'Cerrar', en: 'Close' },
   siCerras: {
-    es: 'Si cerrás, se corta. La próxima vez que abras NAPIA sigue sola donde quedó, con las listas que esperaban en la tanda.',
+    es: 'Si cerrás, la bajada se para. La próxima vez que abras NAPIA sigue sola donde quedó, con las listas que esperaban en la tanda.',
     en: 'If you close, it stops. The next time you open NAPIA it picks up on its own where it left off, with the lists that were waiting in the batch.',
   },
 })
@@ -59,6 +60,7 @@ const bajarSola = (argv: string[]) => argv.includes('--bajar')
 
 if (!snapshot && !app.requestSingleInstanceLock()) app.quit()
 else {
+  registerBuscar() // la caja de búsqueda (Deezer)
   const napia = registerNapia({ win: () => win, initialList: bajarSola(process.argv) ? null : listArg(process.argv) })
   /** Una lista de PAILA para bajar sola: true si NAPIA tiene que mostrarse (le falta algo para bajar). */
   const desdePaila = (f: string) => { try { return !!napia.desdePaila(readListFile(f)) } catch { return true } }

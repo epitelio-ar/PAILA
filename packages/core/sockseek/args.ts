@@ -8,7 +8,7 @@
 import { sockseekCsv, type ExportTrack } from '../listexport'
 import { requestTitle, sameSong, titleParts } from '../listmatch'
 import { versionRe } from '../versionwords'
-import type { Calidad, NapiaOptions } from '@paila/shared/napia'
+import type { Calidad, NapiaOptions, NotaMinima } from '@paila/shared/napia'
 
 /** Un nombre que sirve de archivo y de carpeta en Windows ("80s Mood", no "80s: Mood?"). */
 export function listFileName(name: string): string {
@@ -76,8 +76,26 @@ export const CALIDAD_ARGS: Record<Calidad, string[]> = {
   sinperdida: ['--format', SIN_PERDIDA, '--pref-format', 'flac'],
 }
 
+/** Lo que se le agrega a sockseek para la nota A+: más de 48 kHz (lo que no lo anuncia pasa igual y se revisa al llegar); sockseek
+ * trae «preferido hasta 48 kHz» y 16 bits: se da vuelta, primero 24 bits. */
+const HI_RES = ['--min-samplerate', '48001', '--pref-max-samplerate', '384000', '--pref-min-bitdepth', '24']
+
+/**
+ * Lo que se le pide a sockseek con la calidad y la nota mínima (NotaMinima). Las notas son las de PAILA (core/analysis/grade.ts):
+ * - A y A+ solo las saca un sin pérdida de verdad (un MP3, aunque sea de 320, es B como mucho): se pide solo sin pérdida, y para A+
+ *   además más de 48 kHz. Que llegue arriba de verdad (y no sea un CD pasado a 96 kHz) se ve al llegar (calidad.ts).
+ * - B: un MP3 de 320 real o un sin pérdida. Con «la que haya» se pide como «Buena calidad»; con las otras ya está.
+ */
+export function argsDeCalidad(calidad: Calidad, nota?: NotaMinima | null): string[] {
+  if (nota === 'A' || nota === 'A+') return [...CALIDAD_ARGS.sinperdida, ...(nota === 'A+' ? HI_RES : [])]
+  if (nota === 'B' && calidad === 'cualquiera') return CALIDAD_ARGS.buena
+  return CALIDAD_ARGS[calidad]
+}
+
 /** La vuelta «otro formato» de lo pendiente (relevo.ts): la preferencia al revés, como condición preferida del renglón (entrada.ts). */
 export const OTRO_FORMATO: Record<Calidad, string> = { cualquiera: 'format=mp3', buena: 'format=mp3', sinperdida: 'format=wav,aiff,aif' }
+/** Lo mismo con la nota mínima: con A o A+, la otra vuelta sigue siendo sin pérdida (WAV o AIFF en vez de FLAC). */
+export const otroFormato = (calidad: Calidad, nota?: NotaMinima | null) => (nota === 'A' || nota === 'A+' ? OTRO_FORMATO.sinperdida : OTRO_FORMATO[calidad])
 
 export interface ArgsInput {
   /** El CSV armado con listCsv. */
@@ -103,26 +121,30 @@ export interface ArgsInput {
   busquedas?: number
   /** Cuántas búsquedas a la vez (--concurrent-searches; sockseek trae 2). */
   juntas?: number
+  /** sockseek 4.0 (beta): no tiene --concurrent-jobs (baja lo que encuentra; lo frenan las búsquedas a la vez). */
+  v4?: boolean
 }
 
 /** Una acción al terminar que no hace nada: pisa las de la config (sockseek pide un comando después de "--"). */
 export const ACCION_VACIA = process.platform === 'win32' ? 'when=success scope=track hidden -- cmd /c rem' : 'when=success scope=track hidden -- true'
+/** Lo mismo para sockseek 4.0, que dice `scope=file` (con `scope=track` no arranca: probado el 08/12). */
+export const ACCION_VACIA_4 = ACCION_VACIA.replace('scope=track', 'scope=file')
 
 /**
  * Los argumentos de sockseek. `--progress-json` da el avance tema por tema en líneas JSON (lo lee core/sockseek/progress.ts).
  * La cuenta nunca va acá: la toma sockseek de su config.
  */
-export function buildArgs({ csvPath, outputDir, options, listenPort, freno, indexPath, sinAcciones, vetados, lista, jobs, busquedas, juntas }: ArgsInput): string[] {
+export function buildArgs({ csvPath, outputDir, options, listenPort, freno, indexPath, sinAcciones, vetados, lista, jobs, busquedas, juntas, v4 }: ArgsInput): string[] {
   return [
     csvPath, '--input-type', lista ? 'list' : 'csv',
     ...(outputDir ? ['-o', outputDir] : []),
-    ...CALIDAD_ARGS[options.calidad],
+    ...argsDeCalidad(options.calidad, options.notaMinima),
     ...(listenPort ? ['--listen-port', String(listenPort)] : []),
     ...(freno ? ['--search-timeout', '8000'] : []),
     ...(indexPath ? ['--index-path', indexPath] : []),
-    ...(sinAcciones ? ['--on-complete', ACCION_VACIA] : []),
+    ...(sinAcciones ? ['--on-complete', v4 ? ACCION_VACIA_4 : ACCION_VACIA] : []),
     ...(vetados?.length ? ['--banned-users', vetados.join(',')] : []),
-    ...(jobs ? ['--concurrent-jobs', String(jobs)] : []),
+    ...(jobs && !v4 ? ['--concurrent-jobs', String(jobs)] : []),
     ...(busquedas ? ['--searches-per-time', String(busquedas)] : []),
     ...(juntas ? ['--concurrent-searches', String(juntas)] : []),
     ...RAPIDO,

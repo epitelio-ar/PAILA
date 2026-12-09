@@ -1,10 +1,11 @@
 // Puente entre la interfaz y el proceso principal: expone `window.paila` con las funciones que la pantalla puede pedir.
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { BitPerfectEvent, Control, UpdateState, InboxWatchState, IntensityInfo, JobState, PailaApi, RecoveryReport, RootInfo, ScanStatus, StemsInfo, NotasApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi } from '@paila/shared/types'
+import type { BuscarPailaApi } from '@paila/shared/buscar'; import type { FaltanApi } from '@paila/shared/faltan'
 import { notasPreload } from './preload-notas'
-import { estadoPreload } from './preload-estado'; import { aplicarPreload } from './preload-aplicar'; import { ordenarPreload } from './preload-ordenar'; import { historialPreload } from './preload-historial'; import { sonidoPreload } from './preload-sonido'
+import { estadoPreload } from './preload-estado'; import { aplicarPreload } from './preload-aplicar'; import { ordenarPreload } from './preload-ordenar'; import { historialPreload } from './preload-historial'; import { sonidoPreload } from './preload-sonido'; import { buscarPreload } from './preload-buscar'
 
-const api: Omit<PailaApi, keyof NotasApi | keyof EstadoApi | keyof AplicarApi | keyof OrdenarApi | keyof HistorialApi | keyof SonidoApi> = {
+const api: Omit<PailaApi, keyof NotasApi | keyof EstadoApi | keyof AplicarApi | keyof OrdenarApi | keyof HistorialApi | keyof SonidoApi | keyof BuscarPailaApi | keyof FaltanApi> = {
   getState: () => ipcRenderer.invoke('state'),
   uiLista: (marcas) => ipcRenderer.send('ui:lista', marcas),
   pickFolder: () => ipcRenderer.invoke('pickFolder'),
@@ -199,10 +200,12 @@ const api: Omit<PailaApi, keyof NotasApi | keyof EstadoApi | keyof AplicarApi | 
   onIrBandeja: (cb) => { const l = (_e: unknown, f: string) => cb(f); ipcRenderer.on('inbox:ir', l); return () => { ipcRenderer.removeListener('inbox:ir', l) } },
   wanted: (c, pl) => ipcRenderer.invoke('want:list', c, pl),
   wantedCriteria: () => ipcRenderer.invoke('want:criteria'),
+  notaDesde: () => ipcRenderer.invoke('calidad:desde'),
+  setNotaDesde: (d) => ipcRenderer.invoke('calidad:setDesde', d),
   setWantedStatus: (k, s, n) => ipcRenderer.invoke('want:status', k, s, n),
   addMissingWanted: (a, t, id) => ipcRenderer.invoke('want:missing', a, t, id),
   exportWanted: (f, o, pl, q) => ipcRenderer.invoke('want:export', f, o, pl, q),
-  wantedToNapia: (o, pl, q) => ipcRenderer.invoke('want:napia', o, pl, q),
+  wantedToNapia: (o, pl, q, n) => ipcRenderer.invoke('want:napia', o, pl, q, n),
   traerNapia: () => ipcRenderer.invoke('napia:traer'),
   mejorarConNapia: (ids) => ipcRenderer.invoke('napia:mejorar', ids),
   onWantedLimpios: (cb) => { const l = (_e: unknown, x: boolean) => cb(x); ipcRenderer.on('want:limpios', l); return () => { ipcRenderer.removeListener('want:limpios', l) } },
@@ -338,7 +341,7 @@ const api: Omit<PailaApi, keyof NotasApi | keyof EstadoApi | keyof AplicarApi | 
   },
 }
 
-contextBridge.exposeInMainWorld('paila', { ...api, ...notasPreload(ipcRenderer), ...estadoPreload(ipcRenderer), ...aplicarPreload(ipcRenderer), ...ordenarPreload(ipcRenderer), ...historialPreload(ipcRenderer), ...sonidoPreload(ipcRenderer) })
+contextBridge.exposeInMainWorld('paila', { ...api, ...notasPreload(ipcRenderer), ...estadoPreload(ipcRenderer), ...aplicarPreload(ipcRenderer), ...ordenarPreload(ipcRenderer), ...historialPreload(ipcRenderer), ...sonidoPreload(ipcRenderer), ...buscarPreload(ipcRenderer) })
 // el idioma, antes de que corra la pantalla: @paila/shared/idioma lo lee de acá (cambiarlo es guardar y recargar)
 contextBridge.exposeInMainWorld('pailaIdioma', ipcRenderer.sendSync('idioma:get'))
 // los errores de la interfaz van al registro (Exportar diagnóstico); los eventos de la página llegan acá también

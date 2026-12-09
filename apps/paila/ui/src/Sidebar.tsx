@@ -20,7 +20,7 @@ import { idsDeLaBarra, EN_BARRA, type usePlaylistsUso } from './playlistsUso'
 import { useFlechasBarra } from './barraTeclado'
 
 const T = textos({
-  biblioteca: { es: 'Biblioteca', en: 'Library' },
+  biblioteca: { es: 'Tu música', en: 'Your music' },
   todosTip: { es: 'Todos los archivos de audio', en: 'All the audio files' },
   todo: { es: 'Todo', en: 'All' },
   vistas: { es: 'Vistas guardadas', en: 'Saved views' },

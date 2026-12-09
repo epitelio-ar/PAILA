@@ -1,7 +1,7 @@
 // Sonido, una sola historia (MASTERPLAN-5, 2.4 y etapa 5): suena mal → buscar mejor con NAPIA → llegó → aplicar, en una pantalla y sin
 // cambiar de ventana. Arriba, el estado de NAPIA (NapiaBanda.tsx). Tres partes: lo que suena mal (con una frase humana cada uno), lo que te
 // falta y lo que llegó (la Bandeja lo reconoce y lo verifica; lo que es mejor ya está en lo que vas a aplicar). Abajo, como arreglos de
-// sonido secundarios, Volumen parejo y Recortar silencios. Antes, «¿Dónde quedó cada tema?» (RastroBajadas.tsx). El detalle sigue en Faltan o suenan mal y en la Bandeja.
+// sonido secundarios, Volumen parejo y Recortar silencios. Antes, «¿Dónde quedó cada tema?» (RastroBajadas.tsx). El detalle sigue en Mejorar calidad y en la Bandeja.
 import { useCallback, useEffect, useState } from 'react'
 import type { ApplyResult, EjemploSonido, QueMandar, ResumenSonido } from '@paila/shared/types'
 import { Aviso, Boton, Cabecera, Info } from '@paila/diseno'
@@ -64,7 +64,7 @@ export default function Sonido({ rastro, onGo, onStaged, onApply }: { rastro?: {
       <section className="son-parte">
         <h3>{T.faltanTitulo(r?.faltan.n ?? 0)}<Info tip={T.faltanTip} /></h3>
         {r && !r.faltan.n && <p className="muted">{T.faltanNada}</p>}
-        <Ejemplos xs={r?.faltan.ejemplos ?? []} mas={(r?.faltan.n ?? 0) - (r?.faltan.ejemplos.length ?? 0)} onVer={() => onGo('wishlist')} />
+        <Ejemplos xs={r?.faltan.ejemplos ?? []} mas={(r?.faltan.n ?? 0) - (r?.faltan.ejemplos.length ?? 0)} onVer={() => onGo('requests')} />
         {!!r?.faltan.n && <div className="row">
           <Boton variant="ghost" disabled={!!mandando} onClick={() => mandar('faltan')} title={T.mandarTip}>{mandando === 'faltan' ? T.mandando : T.mandarFaltan(r.faltan.n)}</Boton>
         </div>}

@@ -16,7 +16,7 @@ describe('la calidad en una frase', () => {
   it('un MP3 inflado, uno de 128 y uno de 192', () => {
     expect(fraseCalidad({ ext: 'mp3', kbps: 320, effKbps: 128, grade: 'D', reasons: ['inflado'] })).toBe('Dice 320 kbps pero suena como un MP3 de 128 kbps: lo inflaron, pesa más y no suena mejor')
     expect(fraseCalidad({ ext: 'mp3', kbps: 128, effKbps: 128, grade: 'D', reasons: ['nota'] })).toBe('Es un MP3 de 128 kbps: en el auto suena bien, en un equipo bueno se nota')
-    expect(fraseCalidad({ ext: 'mp3', kbps: 192, effKbps: null, grade: 'C', reasons: ['nota'] })).toBe('Es un MP3 de 192 kbps: está bien, pero se puede conseguir mejor')
+    expect(fraseCalidad({ ext: 'mp3', kbps: 192, effKbps: null, grade: 'C', reasons: ['nota'] })).toBe('Es un MP3 de 192 kbps: calidad mala, aunque en el celular o en el auto casi no se nota')
     expect(fraseCalidad({ ext: 'm4a', kbps: 96, effKbps: 96, grade: 'F', reasons: ['nota'] })).toMatch(/^Es un M4A de 96 kbps: suena apagado/)
   })
   it('lo que no tenés dice de dónde viene', () => {

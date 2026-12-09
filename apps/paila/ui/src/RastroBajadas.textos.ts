@@ -14,10 +14,10 @@ export const T = textos({
   cargando: { es: 'Siguiendo el rastro…', en: 'Following the trail…' },
   sinTerminar: { es: (k: number) => `quedó sin terminar: ${cant(k, 'tema', 'temas')}`, en: (k: number) => `left unfinished: ${cant(k, 'track', 'tracks')}` },
   sinTerminarTip: {
-    es: 'La lista no llegó al final: la cortaste vos o se frenó sola (se cortó internet, Soulseek no dejó entrar). Lo que había llegado hasta ahí sí está, y abajo dice dónde quedó.',
+    es: 'La lista no llegó al final: la paraste vos o se frenó sola (se cortó internet, Soulseek no dejó entrar). Lo que había llegado hasta ahí sí está, y abajo dice dónde quedó.',
     en: "The list didn't get to the end: you stopped it or it stopped on its own (the internet dropped, Soulseek didn't let it in). What had arrived up to then is there, and below it says where it ended up.",
   },
-  cortada: { es: 'la cortaste', en: 'you stopped it' },
+  cortada: { es: 'la paraste', en: 'you stopped it' },
   frenada: { es: 'se frenó sola', en: 'it stopped on its own' },
   llegaron: { es: (k: number) => `${cant(k, 'tema llegó', 'temas llegaron')}`, en: (k: number) => `${cant(k, 'track arrived', 'tracks arrived')}` },
   opcion: { es: (lista: string, d: string, k: number) => `${lista} · ${d} · ${num(k)}`, en: (lista: string, d: string, k: number) => `${lista} · ${d} · ${num(k)}` },
@@ -50,8 +50,8 @@ export const T = textos({
   t_apartado: { es: 'La Bandeja lo puso en «usados» (ya se usó) o en «no-sirvió» (no era mejor que el tuyo, o estaba dañado). No se borró.', en: "The Inbox put it in «usados» (already used) or «no-sirvió» (it wasn't better than yours, or it was damaged). It wasn't deleted." },
   t_sinBase: { es: 'El archivo está, pero PAILA todavía no lo escaneó: aparece cuando vuelva a leer tu Música.', en: "The file is there, but PAILA hasn't scanned it yet: it shows up when it reads your Music again." },
   t_noEsta: {
-    es: 'El archivo ya no está en tu Música, ni en la papelera de PAILA, ni en la Bandeja, y PAILA no lo movió: lo sacó otro programa o se borró a mano. Si estaba en «Faltan o suenan mal», vuelve a faltar solo.',
-    en: "The file isn't in your Music, PAILA's trash or the Inbox anymore, and PAILA didn't move it: another program took it or it was deleted by hand. If it was in «Missing or low quality», it goes back to missing on its own.",
+    es: 'El archivo ya no está en tu Música, ni en la papelera de PAILA, ni en la Bandeja, y PAILA no lo movió: lo sacó otro programa o se borró a mano. Si lo tenías anotado para conseguir, vuelve a faltar solo.',
+    en: "The file isn't in your Music, PAILA's trash or the Inbox anymore, and PAILA didn't move it: another program took it or it was deleted by hand. If you had it noted down to get, it goes back to missing on its own.",
   },
   t_sinDisco: { es: 'Conectá el disco donde estaba y volvé a mirar.', en: 'Connect the drive it was on and look again.' },
   // cada tema
@@ -78,8 +78,8 @@ export const T = textos({
   hecho: { es: (k: number) => `Listo: ${cant(k, 'tema volvió', 'temas volvieron')}`, en: (k: number) => `Done: ${cant(k, 'track came back', 'tracks came back')}` },
   fallas: { es: (k: number) => ` (${cant(k, 'no se pudo', 'no se pudieron')})`, en: (k: number) => ` (${num(k)} couldn't be done)` },
   volvieron: {
-    es: (k: number) => `${cant(k, 'tema de «Faltan o suenan mal» figuraba', 'temas de «Faltan o suenan mal» figuraban')} como «llegó», pero el archivo ya no estaba en ningún lado: ${k === 1 ? 'volvió' : 'volvieron'} a faltar.`,
-    en: (k: number) => `${cant(k, 'track in «Missing or low quality» was', 'tracks in «Missing or low quality» were')} marked «arrived», but the file was nowhere to be found: ${k === 1 ? "it's" : "they're"} missing again.`,
+    es: (k: number) => `${cant(k, 'tema anotado para conseguir figuraba', 'temas anotados para conseguir figuraban')} como «llegó», pero el archivo ya no estaba en ningún lado: ${k === 1 ? 'volvió' : 'volvieron'} a faltar.`,
+    en: (k: number) => `${cant(k, 'track noted down to get was', 'tracks noted down to get were')} marked «arrived», but the file was nowhere to be found: ${k === 1 ? "it's" : "they're"} missing again.`,
   },
   volvieronTip: { es: 'PAILA lo revisa sola al abrir y cada vez que mirás esta parte. Quedan anotados con la fecha; el próximo «Buscar con NAPIA» los incluye.', en: 'PAILA checks this on its own when it opens and every time you look at this part. They are noted with the date; the next «Find with NAPIA» includes them.' },
 })

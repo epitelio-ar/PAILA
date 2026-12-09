@@ -13,6 +13,7 @@ import { pruneEmpty } from '../archive/extract'
 import { clean, readCover, readTags, safeName, writeTags } from '../tagio'
 import { T as R } from '../recovery.textos'
 import { textos } from '@paila/shared/idioma'
+import { esMala, notasMalas, NOTA_DESDE_FABRICA, type NotaDesde } from '@paila/shared/nota-mala'
 import type { CollectionKind, HistoryDetailRow, HistoryEntry, HistoryUndoResult, RootInfo, StemsDestino, StemsHecho, StemsTema } from '@paila/shared/types'
 
 /** Nombres que PAILA escribe en tu disco: no se traducen. */
@@ -95,11 +96,13 @@ export const publico = (t: StemsFuente): StemsTema => ({ id: t.id, name: t.name,
  * Las notas de calidad desde las que se avisa "conseguí uno mejor" antes de separar. Medido el 24/10 con 3 temas de un disco
  * contra sus partes oficiales (docs/pruebas/2026-10-24-4B6-stems-etapa2.md, parte 2): un MP3 de 320 (B) o de 192 (C) separa
  * igual que el FLAC; un MP3 o un AAC de 128 (D) pierde ~0,3 dB en la voz y ~0,8 dB en el instrumental, igual que un 128
- * inflado a 320 (F); un MP3 de 96 (F), 1 y 1,3 dB. En C no se avisa: un MP3 de 192 sería una falsa alarma.
+ * inflado a 320 (F); un MP3 de 96 (F), 1 y 1,3 dB. En B o C no se avisa nunca: separa igual y sería una falsa alarma (que los
+ * avisos sean verdaderos, el autor 08/12). Sigue "Cuenta como mala desde" solo si es más estricto: con "solo F", avisa solo en F.
  */
-export const STEMS_WARN = ['D', 'F'] as const
+export const desdeSeparar = (desde: NotaDesde): NotaDesde => (desde === 'B' || desde === 'C' ? 'D' : desde)
+export const STEMS_WARN = notasMalas(NOTA_DESDE_FABRICA)
 /** ¿Conviene conseguir una versión mejor antes de separar este tema? (sin nota todavía, no se avisa). */
-export const bajaCalidad = (grade: string | null | undefined) => !!grade && (STEMS_WARN as readonly string[]).includes(grade)
+export const bajaCalidad = (grade: string | null | undefined, desde: NotaDesde = NOTA_DESDE_FABRICA) => esMala(grade, desdeSeparar(desde))
 const under = (dir: string, p: string) => { const a = path.resolve(dir).toLowerCase(), b = path.resolve(p).toLowerCase(); return b === a || b.startsWith(a + path.sep) }
 
 export interface StemsDeps {

@@ -1,5 +1,9 @@
-// La lista «Faltan o suenan mal» por tema: qué conviene conseguir en mejor calidad (o qué te falta), con estados y exportación
-// en .txt o .csv para llevarla a donde compres o consigas la música. PAILA no descarga música.
+// «Mejorar calidad» por tema (hasta el 09/12, «Faltan o suenan mal»): lo que ya tenés y conviene conseguir en mejor calidad, con
+// estados y exportación en .txt o .csv para llevarla a donde compres o consigas la música. PAILA no descarga música. Los temas que
+// faltan (de una lista traída o de completar un disco) no se muestran acá (el autor, 09/12): siguen en la base y aparecen con su
+// lista. Desde qué nota cuenta como mala se regula acá mismo (NotaDesde.tsx), y vale para toda la app.
+import { porQueFalsoSinPerdida } from '@paila/shared/frases-calidad'
+import type { NotaDesde } from '@paila/shared/nota-mala'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { PlaylistNode, WantedCriteria, WantedFormat, WantedItem, WantedQue, WantedReason, WantedStatus } from '@paila/shared/types'
 import { duration, n } from './format'
@@ -7,9 +11,14 @@ import { toast } from './toast'
 import { Nota, Boton, Info } from '@paila/diseno'
 import { cant, textos } from '@paila/shared/idioma'
 import { TemaFicha } from './ficha'
+import { EscalaNotas, NotaDesdeAjuste } from './NotaDesde'
+import { refrescarEstado } from './hooks/useEstado'
 
-/** Lo mismo que core/wanted.ts soloQue: "calidad", un tema que ya tenés; "faltan", uno que no. */
-const enQue = (i: WantedItem, que: WantedQue) => que === 'todo' || (que === 'calidad') === (i.fileId != null)
+/** Lo que se muestra: solo lo que ya tenés (lo mismo que core/wanted.ts soloQue con "calidad"). */
+const QUE: WantedQue = 'calidad'
+const loTenes = (i: WantedItem) => i.fileId != null
+// los que anotaste que te faltan sin una lista traída (Duplicados, el Tracklist, un disco incompleto): los de una lista viven en «Traer una lista»
+const anotado = (i: WantedItem) => i.fileId == null && !i.requests.length
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const T = textos({
   discogs: { es: 'Discogs (vinilos y CDs)', en: 'Discogs (vinyl and CDs)' },
@@ -26,9 +35,8 @@ const T = textos({
   sIgnorar: { es: 'Ignorar', en: 'Ignore' },
   sIgnorarH: { es: 'No vale la pena (por ejemplo una grabación vieja que no existe mejor): nunca sale en la lista', en: "Not worth it (for example an old recording that doesn't exist in better quality): it never shows up in the list" },
   rNota: { es: 'mala nota', en: 'poor grade' },
-  rNotaH: { es: 'La nota de calidad (de A+ a F) es baja: con auriculares o un buen equipo se nota.', en: 'The quality grade (A+ to F) is low: you can hear it with headphones or good gear.' },
-  rFalso: { es: 'lossless falso', en: 'fake lossless' },
-  rFalsoH: { es: 'Dice ser sin pérdida (FLAC, WAV) pero es un MP3 convertido: ocupa como un CD y suena como el MP3.', en: "It claims to be lossless (FLAC, WAV) but it's a converted MP3: it takes up as much space as a CD and sounds like the MP3." },
+  rNotaH: { es: 'La nota de calidad (de A+ a F) está entre las que elegiste como malas: con auriculares o un buen equipo se nota.', en: 'The quality grade (A+ to F) is one of those you picked as poor: you can hear it with headphones or good gear.' },
+  rFalso: { es: 'falso sin pérdida', en: 'fake lossless' },
   rInflado: { es: 'inflado', en: 'inflated' },
   rInfladoH: { es: 'Un MP3 de pocos kbps re-codificado a más (por ejemplo 128 → 320): pesa más pero no suena mejor.', en: 'A low-kbps MP3 re-encoded to a higher rate (for example 128 → 320): it weighs more but sounds no better.' },
   rRekordbox: { es: 'Rekordbox no lo lee', en: "Rekordbox can't read it" },
@@ -40,27 +48,22 @@ const T = textos({
   rMp3: { es: 'puede venir de un MP3', en: 'may come from an MP3' },
   rMp3H: { es: 'Suena completo (B), pero se corta de golpe en 19,5 kHz, justo donde corta un MP3 de unos 256 kbps: puede que la grabación original sea así, o que sea un MP3 pasado a FLAC. Conviene buscar el original sin pérdida.', en: "It sounds complete (B), but it cuts off sharply at 19.5 kHz, right where a ~256 kbps MP3 cuts: the original recording may be like that, or it may be an MP3 converted to FLAC. It's worth looking for the lossless original." },
   cMp3: { es: 'Sin pérdida que pueden venir de un MP3 (buscar el original)', en: 'Lossless that may come from an MP3 (look for the original)' },
-  cBad: { es: 'Nota D o F', en: 'Grade D or F' },
-  cBadH: { es: 'Calidad baja de verdad: conviene conseguir otra.', en: 'Really poor quality: worth getting another one.' },
-  cFair: { es: 'También nota C', en: 'Also grade C' },
-  cFairH: { es: 'Calidad aceptable (por ejemplo un MP3 de 192): mejorable, pero no urgente.', en: 'Acceptable quality (for example a 192 MP3): could be better, but not urgent.' },
-  cFakes: { es: 'Lossless falsos e inflados', en: 'Fake and inflated lossless' },
+  cFakes: { es: 'Falsos sin pérdida e inflados', en: 'Fake lossless and inflated' },
   cRekordbox: { es: 'Formatos que Rekordbox no lee', en: "Formats Rekordbox can't read" },
   limpiando: { es: 'Limpiando los nombres…', en: 'Cleaning up the names…' },
   limpiandoTip: { es: 'Por ahora ves los nombres como están en los tags. PAILA los está limpiando como haría "Arreglar nombres y tags" (sin tocar tus archivos); en unos segundos se actualizan solos.', en: 'For now you see the names as they are in the tags. PAILA is cleaning them up the way "Fix names and tags" would (without touching your files); in a few seconds they update by themselves.' },
   queIncluir: { es: 'Qué incluir', en: 'What to include' },
   bajarNapia: { es: 'Bajar con NAPIA', en: 'Download with NAPIA' },
-  qCalidad: { es: (k: string) => `Mejorar lo que tengo (${k})`, en: (k: string) => `Improve what I have (${k})` },
-  qCalidadTip: { es: 'Temas que ya tenés pero suenan mal o son truchos: se busca una copia mejor', en: 'Tracks you already have that sound bad or are fake: a better copy is searched for' },
-  qFaltan: { es: (k: string) => `Lo que me falta (${k})`, en: (k: string) => `What I'm missing (${k})` },
-  qFaltanTip: { es: 'Temas que no tenés: los que les faltan a tus discos, los de listas traídas y los que sumaste a mano', en: "Tracks you don't have: the ones missing from your albums, from lists you brought in and the ones you added by hand" },
-  qTodo: { es: (k: string) => `Todo (${k})`, en: (k: string) => `Everything (${k})` },
   noSoulseek: { es: (d: string) => `No está en Soulseek (${d})`, en: (d: string) => `Not on Soulseek (${d})` },
   noSoulseekTip: { es: 'La última vez que NAPIA lo buscó no lo consiguió: probá «Buscar en…» o volvé a intentar más adelante', en: "The last time NAPIA searched for it, it didn't find it: try «Search on…», or try again later" },
-  qTodoTip: { es: 'Las dos cosas juntas', en: 'Both together' },
   bajarNapiaTip: { es: 'Abre NAPIA (el panel para sockseek que viene con PAILA) con esta lista ya cargada', en: 'Opens NAPIA (the sockseek panel that comes with PAILA) with this list already loaded' },
   soloPlaylist: { es: 'Solo de esta playlist', en: 'Only from this playlist' },
-  soloPlaylistTip: { es: 'Muestra, y exporta o manda a NAPIA, solo lo que pide esa playlist: lo que le falta (si la trajiste con "Traer una lista") y los temas suyos de mala calidad, según las casillas de arriba. Sin esto, entra todo lo malo de tu Música.', en: 'Shows, and exports or sends to NAPIA, only what that playlist asks for: what it is missing (if you brought it in with "Bring in a list") and its own poor-quality tracks, according to the boxes above. Without this, everything poor in your Music is included.' },
+  anotados: { es: (k: string) => `Anotados para conseguir (${k})`, en: (k: string) => `Noted down to get (${k})` },
+  anotadosTip: {
+    es: 'Los temas que anotaste como que te faltan desde Duplicados, el Tracklist o un disco incompleto. Los que faltan de una lista traída están con su lista, en «Traer una lista». Para mandarlos a NAPIA: Sonido de un vistazo → «Te faltan».',
+    en: 'The tracks you noted down as missing from Duplicates, the Tracklist or an incomplete album. The ones missing from a list you brought in are with their list, in "Bring in a list". To send them to NAPIA: Sound at a glance → "You\'re missing".',
+  },
+  soloPlaylistTip: { es: 'Muestra, y exporta o manda a NAPIA, solo los temas de esa playlist que están en mala calidad, según las casillas de arriba. Sin esto, entra todo lo malo de tu Música. Lo que le falta a una lista traída lo ves con esa lista, en "Traer una lista".', en: 'Shows, and exports or sends to NAPIA, only the tracks in that playlist that are in poor quality, according to the boxes above. Without this, everything poor in your Music is included. What a list you brought in is missing, you see with that list, in "Bring in a list".' },
   elegirPlaylist: { es: 'Elegí una playlist…', en: 'Pick a playlist…' },
   napiaInfo: { es: 'NAPIA es el programa hermano de PAILA: le pasa la lista a sockseek, que la busca y la baja de Soulseek (PAILA no baja nada). Lo que baja queda en Música\\NAPIA; si la Bandeja vigila esa carpeta, PAILA revisa si es mejor que lo que tenés.', en: "NAPIA is PAILA's sister program: it hands the list to sockseek, which looks for it and downloads it from Soulseek (PAILA downloads nothing). What it downloads ends up in Música\\NAPIA; if the Inbox watches that folder, PAILA checks whether it's better than what you have." },
   expTxt: { es: 'Exportar .txt', en: 'Export .txt' },
@@ -68,7 +71,7 @@ const T = textos({
   expCsv: { es: 'Exportar .csv', en: 'Export .csv' },
   expCsvTip: { es: 'Para abrir en una planilla (Excel, Google Sheets): artista, título, álbum, duración, calidad actual y la que conviene conseguir', en: 'To open in a spreadsheet (Excel, Google Sheets): artist, title, album, length, current quality and the quality worth getting' },
   paraSockseek: { es: 'Para sockseek ', en: 'For sockseek ' },
-  sockseekInfo: { es: 'sockseek baja música de Soulseek (PAILA no baja nada). Esta lista es lo que falta, en el formato que lee: el .txt con un s:"Artista - Tema" por línea y el .csv con artista, título, álbum y duración en segundos.', en: 'sockseek downloads music from Soulseek (PAILA downloads nothing). This list is what is missing, in the format it reads: the .txt with one s:"Artist - Track" per line and the .csv with artist, title, album and length in seconds.' },
+  sockseekInfo: { es: 'sockseek baja música de Soulseek (PAILA no baja nada). Esta lista es lo que conviene conseguir mejor, en el formato que lee: el .txt con un s:"Artista - Tema" por línea y el .csv con artista, título, álbum y duración en segundos.', en: 'sockseek downloads music from Soulseek (PAILA downloads nothing). This list is what is worth getting in better quality, in the format it reads: the .txt with one s:"Artist - Track" per line and the .csv with artist, title, album and length in seconds.' },
   soloNuevos: { es: ' Solo los que todavía no pediste', en: " Only the ones you haven't requested yet" },
   soloNuevosTip: { es: 'Entran los temas "pendientes" y los "pedidos" (o solo los pendientes). Los reemplazados y los ignorados nunca. Al exportar, los pendientes pasan a "pedido".', en: 'Tracks that are "pending" and "requested" are included (or only the pending ones). Replaced and ignored ones never are. When you export, the pending ones become "requested".' },
   paraExportar: { es: (c: string) => `${c} para exportar`, en: (c: string) => `${c} to export` },
@@ -117,16 +120,15 @@ const STATUS: { id: WantedStatus; label: string; help: string }[] = [
 ]
 const REASON: Record<WantedReason, { label: string; help: string }> = {
   nota: { label: T.rNota, help: T.rNotaH },
-  lossless_falso: { label: T.rFalso, help: T.rFalsoH },
+  lossless_falso: { label: T.rFalso, help: porQueFalsoSinPerdida() },
   inflado: { label: T.rInflado, help: T.rInfladoH },
   rekordbox: { label: T.rRekordbox, help: T.rRekordboxH },
   falta: { label: T.rFalta, help: T.rFaltaH },
   falta_disco: { label: T.rFaltaDisco, help: T.rFaltaDiscoH },
   puede_mp3: { label: T.rMp3, help: T.rMp3H },
 }
-const CRITERIA: { key: keyof WantedCriteria; label: string; help: string }[] = [
-  { key: 'bad', label: T.cBad, help: T.cBadH },
-  { key: 'fair', label: T.cFair, help: T.cFairH },
+// las casillas de qué más entra (la nota va aparte: desde qué nota es mala, NotaDesde.tsx)
+const CRITERIA: { key: Exclude<keyof WantedCriteria, 'desde'>; label: string; help: string }[] = [
   { key: 'fakes', label: T.cFakes, help: `${REASON.lossless_falso.help} ${REASON.inflado.help}` },
   { key: 'rekordbox', label: T.cRekordbox, help: REASON.rekordbox.help },
   { key: 'mp3like', label: T.cMp3, help: REASON.puede_mp3.help },
@@ -139,11 +141,10 @@ export function WantedList() {
   const [filter, setFilter] = useState<WantedStatus | 'todos'>('todos')
   const [q, setQ] = useState('')
   const [onlyNew, setOnlyNew] = useState(false)
-  // qué parte: mejorar lo que ya tenés, lo que te falta o todo (el autor, 1/11: quería bajar primero lo que mejora lo que tiene)
-  const [que, setQue] = useState<WantedQue>('calidad')
   // "Solo de esta playlist": con la casilla tildada y una playlist elegida, todo (la tabla, Bajar con NAPIA y Exportar) es solo de esa
   const [listas, setListas] = useState<PlaylistNode[]>([])
   const [soloLista, setSoloLista] = useState(false)
+  const [conAnotados, setConAnotados] = useState(false) // apagado de fábrica (09/12)
   const [lista, setLista] = useState<number | null>(null)
   const playlistId = soloLista ? lista : null
   useEffect(() => {
@@ -156,15 +157,23 @@ export function WantedList() {
   // la lista llega con los nombres de los tags; cuando el hilo termina de limpiarlos, se vuelve a pedir (P1, 27/10)
   const [limpiando, setLimpiando] = useState(false)
   useEffect(() => window.paila.onWantedLimpios((l) => { setLimpiando(l); if (!l && crit) void load(crit) }), [crit, load])
+  // desde qué nota es mala: uno solo para toda la app (se guarda en la base y la lista se vuelve a pedir)
+  const [desde, setDesde] = useState<NotaDesde | null>(null)
+  useEffect(() => { void window.paila.notaDesde().then(setDesde, () => null) }, [])
+  const cambiarDesde = async (d: NotaDesde) => { setDesde(d); try { await window.paila.setNotaDesde(d); refrescarEstado(); if (crit) await load(crit) } catch (e) { toast(clean(e), 'error') } }
 
-  const counts = useMemo(() => Object.fromEntries(STATUS.map((s) => [s.id, (items ?? []).filter((i) => i.status === s.id).length])) as Record<WantedStatus, number>, [items])
+  // solo lo que tenés: los que faltan llegan en la lista entera (Sonido y NAPIA los usan), pero no se muestran acá
+  const tuyos = useMemo(() => (items ?? []).filter(loTenes), [items])
+  const anotados = useMemo(() => (items ?? []).filter(anotado), [items])
+  const base = useMemo(() => (conAnotados ? [...tuyos, ...anotados] : tuyos), [tuyos, anotados, conAnotados])
+  const counts = useMemo(() => Object.fromEntries(STATUS.map((s) => [s.id, base.filter((i) => i.status === s.id).length])) as Record<WantedStatus, number>, [base])
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-    return (items ?? []).filter((i) => enQue(i, que) && (filter === 'todos' || i.status === filter) && words.every((w) => `${i.artist} ${i.title} ${i.album ?? ''}`.toLowerCase().includes(w)))
-  }, [items, filter, q, que])
+    return base.filter((i) => (filter === 'todos' || i.status === filter) && words.every((w) => `${i.artist} ${i.title} ${i.album ?? ''}`.toLowerCase().includes(w)))
+  }, [base, filter, q])
   const exportable = (i: WantedItem) => i.status === 'pendiente' || (!onlyNew && i.status === 'pedido')
-  const porQue = (x: WantedQue) => (items ?? []).filter((i) => exportable(i) && enQue(i, x)).length
-  const toExport = porQue(que)
+  const toExport = tuyos.filter(exportable).length
+  const que = QUE
 
   const setStatus = async (i: WantedItem, s: WantedStatus) => { await window.paila.setWantedStatus(i.key, s); if (crit) load(crit) }
   const exportAs = async (format: WantedFormat) => {
@@ -188,14 +197,8 @@ export function WantedList() {
   return (
     <>
       {/* lo principal primero: bajar con NAPIA o exportar; qué incluir queda plegado y la explicación va en el ⓘ de la
-          pestaña, para que los temas se vean sin bajar en una pantalla chica (usabilidad, 27/10/2026) */}
-      <div className="row wl-que" role="group">
-        {(['calidad', 'faltan', 'todo'] as const).map((x) => (
-          <Boton key={x} variant="ghost" selected={que === x} onClick={() => setQue(x)} title={T[x === 'calidad' ? 'qCalidadTip' : x === 'faltan' ? 'qFaltanTip' : 'qTodoTip']}>
-            {T[x === 'calidad' ? 'qCalidad' : x === 'faltan' ? 'qFaltan' : 'qTodo'](n(porQue(x)))}
-          </Boton>
-        ))}
-      </div>
+          pestaña, para que los temas se vean sin bajar en una pantalla chica (usabilidad, 27/10/2026). Ya no hay "Lo que me
+          falta" ni "Todo": la pantalla es solo lo que tenés (09/12) */}
       <div className="row wl-acciones">
         <Boton disabled={!toExport} onClick={toNapia} title={T.bajarNapiaTip}>{T.bajarNapia}</Boton>
         <Info tip={T.napiaInfo} />
@@ -210,10 +213,11 @@ export function WantedList() {
       </div>
       <div className="row wl-filtros">
         <select value={filter} onChange={(e) => setFilter(e.target.value as WantedStatus | 'todos')}>
-          <option value="todos">{T.todosEstados(n(items?.length ?? 0))}</option>
+          <option value="todos">{T.todosEstados(n(base.length))}</option>
           {STATUS.map((s) => <option key={s.id} value={s.id}>{s.label} ({counts[s.id] ?? 0})</option>)}
         </select>
         <input type="text" style={{ minWidth: 260 }} placeholder={T.buscarPh} value={q} onChange={(e) => setQ(e.target.value)} />
+        {desde && <NotaDesdeAjuste valor={desde} onCambio={cambiarDesde} />}
         <details className="wl-incluir">
           <summary>{T.queIncluir}</summary>
         {crit && (
@@ -233,7 +237,12 @@ export function WantedList() {
             {listas.map((p) => <option key={p.id} value={p.id}>{p.name} ({n(p.count)})</option>)}
           </select>}
         </div>
+        <div className="row">
+          <label className="small"><input type="checkbox" checked={conAnotados} onChange={(e) => setConAnotados(e.target.checked)} /> {T.anotados(n(anotados.length))}</label>
+          <Info tip={T.anotadosTip} />
+        </div>
         </details>
+        <EscalaNotas malas={desde ?? undefined} />
         {limpiando && <span className="muted small">{T.limpiando} <Info tip={T.limpiandoTip} /></span>}
       </div>
 

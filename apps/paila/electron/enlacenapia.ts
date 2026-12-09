@@ -1,6 +1,6 @@
 // PAILA mira en qué anda NAPIA (core/sockseek/enlace.ts), cada 3 s: la bajada se ve en la barra de trabajos (tocarla trae
 // NAPIA adelante), la Bandeja sigue la carpeta de NAPIA aunque la cambies, y cuando termina una lista avisa y anota en
-// «Faltan o suenan mal» lo que no se consiguió. Cada programa sigue en su ventana (el autor, 1/11).
+// «Mejorar calidad» lo que no se consiguió. Cada programa sigue en su ventana (el autor, 1/11).
 import path from 'node:path'
 import { BrowserWindow, Notification } from 'electron'
 import type { DatabaseSync } from 'node:sqlite'
@@ -15,8 +15,8 @@ const T = textos({
   bajados: { es: (n: number) => cant(n, 'bajado', 'bajados'), en: (n: number) => `${num(n)} downloaded` },
   termino: { es: (l: string) => `NAPIA terminó «${l}»`, en: (l: string) => `NAPIA finished «${l}»` },
   resumen: {
-    es: (b: number, f: number) => `${cant(b, 'bajado', 'bajados')}${f ? `, ${cant(f, 'no se consiguió (queda marcado', 'no se consiguieron (quedan marcados')} en «Faltan o suenan mal»)` : ''}. Lo bajado está en la Bandeja.`,
-    en: (b: number, f: number) => `${b} downloaded${f ? `, ${f} couldn't be found (marked in «Missing or low quality»)` : ''}. What was downloaded is in the Inbox.`,
+    es: (b: number, f: number) => `${cant(b, 'bajado', 'bajados')}${f ? `, ${cant(f, 'no se consiguió (queda marcado', 'no se consiguieron (quedan marcados')} como «No está en Soulseek»)` : ''}. Lo bajado está en la Bandeja.`,
+    en: (b: number, f: number) => `${b} downloaded${f ? `, ${f} couldn't be found (marked «Not on Soulseek»)` : ''}. What was downloaded is in the Inbox.`,
   },
 })
 
@@ -33,7 +33,7 @@ export interface EnlaceOpts {
   /** Las carpetas de música: si NAPIA guarda adentro de una, la Bandeja no la vigila (lo bajado ya está en tu Música). */
   raices: () => string[]
   cambiarBandeja: (dir: string) => void
-  /** Avisa a la pantalla que cambió la lista (para recargar «Faltan o suenan mal»). */
+  /** Avisa a la pantalla que cambió la lista (para recargar «Mejorar calidad»). */
   cambioLista: () => void
   /** Lo que dijo NAPIA cada vez que se mira (Sonido lo muestra arriba: ipc/sonido.ts). */
   alMirar?: (e: EnlaceNapia | null) => void

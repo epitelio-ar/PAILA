@@ -27,8 +27,8 @@ import { cant, num, textos } from '@paila/shared/idioma'
 const T = textos({
   analizando: { es: 'Analizando calidad, BPM y tono…', en: 'Analyzing quality, BPM and key…' },
   huellas: {
-    es: 'Pasada rápida: huella de cada tema (sirve para encontrar repetidos y guardar más rápido)…',
-    en: 'Quick pass: a fingerprint for each track (it helps find repeats and save faster)…',
+    es: 'Pasada rápida: huella de cada tema (sirve para encontrar duplicados y guardar más rápido)…',
+    en: 'Quick pass: a fingerprint for each track (it helps find duplicates and save faster)…',
   },
   detenido: {
     es: (n: number, de: number) => `Análisis detenido: ${num(n)} de ${num(de)} (lo hecho quedó guardado)`,

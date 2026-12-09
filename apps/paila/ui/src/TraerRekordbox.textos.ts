@@ -40,12 +40,12 @@ export const TRAER_TIPS = textos({
     en: 'Other version: the name matches, but the length is different or one is a remix, live or acoustic.',
   },
   none: {
-    es: 'No lo tenés en tu biblioteca: va a la lista «Faltan o suenan mal», marcado con el nombre de la playlist.',
-    en: 'You don\'t have it in your library: it goes to the "Missing or low quality" list, marked with the playlist name.',
+    es: 'No lo tenés en tu biblioteca: queda anotado para conseguir, marcado con el nombre de la playlist.',
+    en: 'You don\'t have it in your library: it\'s noted down to get, marked with the playlist name.',
   },
   baja: {
-    es: 'Mala calidad: nota D o F, un MP3 inflado (de pocos kbps re-codificado a más) o un FLAC falso. Si lo sumás, aparece en la lista «Faltan o suenan mal» para buscar una versión mejor.',
-    en: 'Poor quality: grade D or F, an inflated MP3 (a low-kbps file re-encoded to more) or a fake FLAC. If you add it, it shows up in the "Missing or low quality" list so you can look for a better version.',
+    es: 'Mala calidad: nota mala (desde la que elegiste en «Mejorar calidad»; de fábrica, D y F), un MP3 inflado (de pocos kbps re-codificado a más) o un falso sin pérdida (dice ser FLAC o WAV, pero viene de un MP3). Si lo sumás, aparece en «Mejorar calidad» para buscar una versión mejor.',
+    en: 'Poor quality: a poor grade (from the one you chose in "Improve quality"; by default, D and F), an inflated MP3 (a low-kbps file re-encoded to more) or a fake lossless (it says FLAC or WAV, but comes from an MP3). If you add it, it shows up in "Improve quality" so you can look for a better version.',
   },
   dj: {
     es: 'Lo que Rekordbox guardó de cada tema en el pendrive: la grilla, los cue points, las estrellas y el color. Así no se pierde si se te rompe la compu: PAILA lo pone en el rekordbox.xml que exporta. Si ya trajiste tu rekordbox.xml, gana lo de ahí.',
@@ -74,8 +74,8 @@ export const STATE_LABEL = textos({
 
 export const T = textos({
   intro: {
-    es: 'Tus playlists de Rekordbox pasan a ser **playlists de PAILA**, armadas con lo que tenés. Lo que no tenés va a la lista **Faltan o suenan mal**. PAILA **solo lee**: Rekordbox y el pendrive no se tocan.',
-    en: 'Your Rekordbox playlists become **PAILA playlists**, built with what you have. What you don\'t have goes to the **Missing or low quality** list. PAILA **only reads**: Rekordbox and the USB stick are not touched.',
+    es: 'Tus playlists de Rekordbox pasan a ser **playlists de PAILA**, armadas con lo que tenés. Lo que no tenés queda **anotado para conseguir**. PAILA **solo lee**: Rekordbox y el pendrive no se tocan.',
+    en: 'Your Rekordbox playlists become **PAILA playlists**, built with what you have. What you don\'t have is **noted down to get**. PAILA **only reads**: Rekordbox and the USB stick are not touched.',
   },
   verHistorial: { es: 'Ver el Historial', en: 'See History' },
   leyendo: { es: 'Leyendo…', en: 'Reading…' },
@@ -95,11 +95,11 @@ export const T = textos({
     en: (k: number, m: number) => `${num(k)} ${plural(k, 'track that didn\'t turn up is', 'tracks that didn\'t turn up are')} on this computer: PAILA can listen to ${k === 1 ? 'it' : 'them'} and look ${k === 1 ? 'it' : 'them'} up by how they sound {info} (about ${m} min).`,
   },
   buscarSuenan: { es: 'Buscar por cómo suenan', en: 'Search by how they sound' },
-  cortar: { es: 'Cortar', en: 'Stop' },
+  cortar: { es: 'Parar', en: 'Stop' },
   unidad: { es: 'temas', en: 'tracks' },
   afuera: {
-    es: (k: number, ej: string) => `${num(k)} ${k === 1 ? 'archivo está' : 'archivos están'} en tu compu pero no en tu biblioteca de PAILA (por ejemplo ${ej}): quedan afuera de las playlists y no van a la lista «Faltan o suenan mal» {info}`,
-    en: (k: number, ej: string) => `${num(k)} ${k === 1 ? 'file is' : 'files are'} on your computer but not in your PAILA library (for example ${ej}): ${k === 1 ? 'it is' : 'they are'} left out of the playlists and ${k === 1 ? 'doesn\'t' : 'don\'t'} go to the "Missing or low quality" list {info}`,
+    es: (k: number, ej: string) => `${num(k)} ${k === 1 ? 'archivo está' : 'archivos están'} en tu compu pero no en tu biblioteca de PAILA (por ejemplo ${ej}): quedan afuera de las playlists y no se anotan para conseguir {info}`,
+    en: (k: number, ej: string) => `${num(k)} ${k === 1 ? 'file is' : 'files are'} on your computer but not in your PAILA library (for example ${ej}): ${k === 1 ? 'it is' : 'they are'} left out of the playlists and ${k === 1 ? 'isn\'t' : 'aren\'t'} noted down to get {info}`,
   },
   afueraTip: {
     es: 'Suelen ser videos, proyectos o una carpeta que todavía no agregaste a PAILA. Si son música, agregá su carpeta (abajo a la izquierda, «Agregar otra carpeta») y volvé a traer la playlist.',
@@ -114,12 +114,12 @@ export const T = textos({
     en: (g: number, c: number, s: number, col: number) => `Beat grid {grilla}: ${num(g)} · cue points {cue}: ${num(c)} · stars: ${num(s)} · color: ${num(col)}`,
   },
   sumarBaja: {
-    es: (k: number) => `Sumar también ${k === 1 ? 'el que está en mala calidad' : `los ${num(k)} de mala calidad`} a la lista «Faltan o suenan mal»`,
-    en: (k: number) => `Also add the ${num(k)} poor-quality ${plural(k, 'one', 'ones')} to the "Missing or low quality" list`,
+    es: (k: number) => `Sumar también ${k === 1 ? 'el que está en mala calidad' : `los ${num(k)} de mala calidad`} a «Mejorar calidad»`,
+    en: (k: number) => `Also add the ${num(k)} poor-quality ${plural(k, 'one', 'ones')} to "Improve quality"`,
   },
   sumarBajaDetalle: {
-    es: 'Entran igual a las playlists. Si no lo marcás, a la lista «Faltan o suenan mal» va solo lo que no tenés.',
-    en: 'They still go into the playlists. If you don\'t tick this, only what you don\'t have goes to the "Missing or low quality" list.',
+    es: 'Entran igual a las playlists. Si no lo marcás, solo se anota para conseguir lo que no tenés.',
+    en: 'They still go into the playlists. If you don\'t tick this, only what you don\'t have is noted down to get.',
   },
   traerNombre: { es: (nombre: string) => `Traer ${nombre}`, en: (nombre: string) => `Import ${nombre}` },
   vacia: { es: 'vacía', en: 'empty' },
@@ -129,8 +129,8 @@ export const T = textos({
   cerrar: { es: 'Cerrar', en: 'Close' },
   verTemas: { es: 'Ver temas', en: 'See tracks' },
   traerTitle: {
-    es: 'Crea las playlists en una carpeta nueva y suma lo que falta a la lista «Faltan o suenan mal». Se deshace desde el Historial.',
-    en: 'Creates the playlists in a new folder and adds what is missing to the "Missing or low quality" list. You can undo it from History.',
+    es: 'Crea las playlists en una carpeta nueva y anota lo que falta para conseguirlo. Se deshace desde el Historial.',
+    en: 'Creates the playlists in a new folder and notes down what is missing so you can get it. You can undo it from History.',
   },
   trayendo: { es: 'Trayendo…', en: 'Importing…' },
   traer: {
@@ -144,12 +144,12 @@ export const T = textos({
   },
   cancelar: { es: 'Cancelar', en: 'Cancel' },
   totales: {
-    es: (have: number, total: number, get: number, check: number) => `${num(have)} de ${num(total)} temas a las playlists${get ? ` · ${num(get)} a la lista «Faltan o suenan mal»` : ''}${check ? ` · ${num(check)} sin confirmar (quedan afuera)` : ''}`,
-    en: (have: number, total: number, get: number, check: number) => `${num(have)} of ${num(total)} ${plural(total, 'track', 'tracks')} to the playlists${get ? ` · ${num(get)} to the "Missing or low quality" list` : ''}${check ? ` · ${num(check)} unconfirmed (left out)` : ''}`,
+    es: (have: number, total: number, get: number, check: number) => `${num(have)} de ${num(total)} temas a las playlists${get ? ` · ${num(get)} para conseguir` : ''}${check ? ` · ${num(check)} sin confirmar (quedan afuera)` : ''}`,
+    en: (have: number, total: number, get: number, check: number) => `${num(have)} of ${num(total)} ${plural(total, 'track', 'tracks')} to the playlists${get ? ` · ${num(get)} to get` : ''}${check ? ` · ${num(check)} unconfirmed (left out)` : ''}`,
   },
   listo: {
-    es: (carpeta: string, pl: number, tm: number, toGet: number, g: number, c: number) => `Listo: en la carpeta «${carpeta}» ${plural(pl, 'quedó', 'quedaron')} ${cant(pl, 'playlist', 'playlists')} con ${cant(tm, 'tema', 'temas')}.${toGet ? ` ${num(toGet)} fueron a la lista «Faltan o suenan mal».` : ''}${g || c ? ` Se recuperó la grilla de ${cant(g, 'tema', 'temas')} y los cues de ${num(c)}.` : ''} Se deshace desde el Historial.`,
-    en: (carpeta: string, pl: number, tm: number, toGet: number, g: number, c: number) => `Done: the folder "${carpeta}" now has ${num(pl)} ${plural(pl, 'playlist', 'playlists')} with ${num(tm)} ${plural(tm, 'track', 'tracks')}.${toGet ? ` ${num(toGet)} went to the "Missing or low quality" list.` : ''}${g || c ? ` Recovered the beat grid of ${num(g)} ${plural(g, 'track', 'tracks')} and the cues of ${num(c)}.` : ''} You can undo it from History.`,
+    es: (carpeta: string, pl: number, tm: number, toGet: number, g: number, c: number) => `Listo: en la carpeta «${carpeta}» ${plural(pl, 'quedó', 'quedaron')} ${cant(pl, 'playlist', 'playlists')} con ${cant(tm, 'tema', 'temas')}.${toGet ? ` ${num(toGet)} quedaron anotados para conseguir.` : ''}${g || c ? ` Se recuperó la grilla de ${cant(g, 'tema', 'temas')} y los cues de ${num(c)}.` : ''} Se deshace desde el Historial.`,
+    en: (carpeta: string, pl: number, tm: number, toGet: number, g: number, c: number) => `Done: the folder "${carpeta}" now has ${num(pl)} ${plural(pl, 'playlist', 'playlists')} with ${num(tm)} ${plural(tm, 'track', 'tracks')}.${toGet ? ` ${num(toGet)} were noted down to get.` : ''}${g || c ? ` Recovered the beat grid of ${num(g)} ${plural(g, 'track', 'tracks')} and the cues of ${num(c)}.` : ''} You can undo it from History.`,
   },
   toast: {
     es: (pl: number, carpeta: string) => `${cant(pl, 'playlist traída', 'playlists traídas')} a «${carpeta}»`,
@@ -158,12 +158,12 @@ export const T = textos({
   // la lista de temas de una playlist
   cargando: { es: 'Cargando…', en: 'Loading…' },
   enRekordbox: { es: 'En Rekordbox', en: 'In Rekordbox' },
-  enTuBiblioteca: { es: 'En tu biblioteca', en: 'In your library' },
+  enTuBiblioteca: { es: 'En tu música', en: 'In your music' },
   laNota: { es: 'La nota de calidad', en: 'The quality grade' },
   esEste: { es: 'Es este', en: 'This is it' },
   esEsteTitle: { es: 'Es el mismo tema: entra a la playlist', en: 'It is the same track: it goes into the playlist' },
   noEs: { es: 'No es', en: 'Not it' },
-  noEsTitle: { es: 'No es: va a la lista «Faltan o suenan mal»', en: 'It is not: it goes to the "Missing or low quality" list' },
+  noEsTitle: { es: 'No es: queda anotado para conseguir', en: 'It is not: it is noted down to get' },
   confirmado: { es: 'Confirmado', en: 'Confirmed' },
   descartado: { es: 'Descartado', en: 'Discarded' },
   cambiar: { es: 'cambiar', en: 'change' },

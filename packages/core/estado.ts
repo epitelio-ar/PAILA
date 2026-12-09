@@ -10,6 +10,7 @@ import type { Organizer } from './organizer'
 import { carpetas, internet, nombres, repetidos, sonido, tapas } from './estado-grupos'
 import { dejadosDe, dejarComoEsta, guardarRegla, hayRegla, reglaElegida } from './estado-dejar'
 import type { Pesadas } from './estado-hilo'
+import { notaDesde } from './nota-desde'
 import { GRUPOS_ESTADO, type DupGroup, type EstadoColeccion, type GrupoCuenta, type GrupoEstado, type OrganizeOptions } from '@paila/shared/types'
 
 /** Sin veredicto con pocos datos: hasta tener 50 temas escuchados o el 10 %, lo que suena mal no se cuenta. */
@@ -103,7 +104,7 @@ export class Estado {
       carpetas: this.deps.pesadas ? this.pesada('carpetas', firma) : seguro(() => carpetas(db, this.deps.organizer, regla)),
       sonido: veredicto ? seguro(() => sonido(db, d('sonido'))) : esperando('escuchando'),
     }
-    const estado: EstadoColeccion = { total, escuchados, hayVeredicto: veredicto, grupos, regla, reglaGuardada: hayRegla(db) }
+    const estado: EstadoColeccion = { total, escuchados, hayVeredicto: veredicto, grupos, regla, reglaGuardada: hayRegla(db), notaDesde: notaDesde(db) }
     // mientras se calculan los repetidos o las cuentas pesadas no se guarda: el próximo pedido los trae
     if (grupos.repetidos.espera !== 'calculando' && (!this.deps.pesadas || this.pes?.firma === firma)) this.ultimo = { firma, estado }
     return estado
@@ -158,13 +159,14 @@ export class Estado {
     return this.pes ? ajustar(this.pes.r[g], dejadosDe(this.db, g)) : esperando('calculando')
   }
 
-  /** Lo que cambia por algo que hiciste vos: aplicar o deshacer cambios, mover, la papelera, "Dejar como está" y la regla. */
+  /** Lo que cambia por algo que hiciste vos: aplicar o deshacer cambios, mover, la papelera, "Dejar como está", la regla y desde qué nota es mala. */
   private firmaTuya(): string {
     return JSON.stringify(this.db.prepare(
       `SELECT (SELECT MAX(id) FROM journal) AS j, (SELECT COUNT(undone_at) FROM journal) AS ju, (SELECT MAX(id) FROM moves_log) AS mv,
               (SELECT COUNT(undone_at) FROM moves_log) AS mu, (SELECT COUNT(*) FROM pending_changes) AS pc,
               (SELECT COUNT(*) || '|' || MAX(at) FROM dejar_como_esta) AS d, (SELECT value FROM settings WHERE key = 'organizar.regla') AS r,
-              (SELECT COUNT(*) FROM trash_log WHERE restored_at IS NULL) AS t`).get())
+              (SELECT COUNT(*) FROM trash_log WHERE restored_at IS NULL) AS t, (SELECT value FROM settings WHERE key = 'calidad.desde') AS nd,
+              (SELECT value FROM settings WHERE key = 'wanted.criterios') AS wc, (SELECT COUNT(*) || '|' || MAX(updated_at) FROM wanted) AS w`).get())
   }
 
   /** Lo que cambia la cuenta de repetidos: qué temas hay a la vista y qué huellas tienen. */
@@ -187,13 +189,15 @@ export class Estado {
     return v
   }
 
-  /** Lo que cambia alguna cuenta: temas, tags, análisis, cambios, movimientos, papelera, internet, lo dejado y la regla. */
+  /** Lo que cambia alguna cuenta: temas, tags, análisis, cambios, movimientos, papelera, internet, lo dejado, la regla y desde qué nota es mala. */
   private firma(): string {
     return JSON.stringify([this.firmaDups(), this.db.prepare(
       `SELECT (SELECT MAX(probed_at) FROM files) AS p, (SELECT COUNT(grade) FROM analysis) AS g, (SELECT MAX(id) FROM journal) AS j,
               (SELECT COUNT(undone_at) FROM journal) AS ju, (SELECT MAX(id) FROM moves_log) AS mv, (SELECT COUNT(undone_at) FROM moves_log) AS mu,
               (SELECT COUNT(*) FROM online_cache) AS c, (SELECT COUNT(*) FROM pending_changes) AS pc,
-              (SELECT COUNT(*) || '|' || MAX(at) FROM dejar_como_esta) AS d, (SELECT value FROM settings WHERE key = 'organizar.regla') AS r`).get(),
+              (SELECT COUNT(*) || '|' || MAX(at) FROM dejar_como_esta) AS d, (SELECT value FROM settings WHERE key = 'organizar.regla') AS r,
+              (SELECT value FROM settings WHERE key = 'calidad.desde') AS nd,
+              (SELECT value FROM settings WHERE key = 'wanted.criterios') AS wc, (SELECT COUNT(*) || '|' || MAX(updated_at) FROM wanted) AS w`).get(),
       this.ultimaBusqueda(), this.dups?.firma ?? null])
   }
 }

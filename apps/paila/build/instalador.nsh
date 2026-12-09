@@ -17,8 +17,8 @@
 !macro customHeader
   LangString napiaSub 3082 "El panel de control para sockseek, de la familia PAILA"
   LangString napiaSub 1033 "The control panel for sockseek, from the PAILA family"
-  LangString napiaTexto 3082 "NAPIA es el segundo programa de la familia: un panel para usar sockseek (el programa que baja de Soulseek) sin escribir comandos. Le das una lista de temas, por ejemplo la lista «Faltan o suenan mal» de PAILA, y te muestra cómo va.$\r$\n$\r$\nTrae sockseek adentro, ya listo para usar: no hay que instalar nada más. Ocupa casi nada: usa el mismo motor que PAILA."
-  LangString napiaTexto 1033 "NAPIA is the second program in the family: a panel for using sockseek (the program that downloads from Soulseek) without typing commands. You give it a list of tracks, for example PAILA's $\"Missing or low quality$\" list, and it shows you how it's going.$\r$\n$\r$\nIt comes with sockseek inside, ready to use: there is nothing else to install. It takes up almost no space: it uses the same engine as PAILA."
+  LangString napiaTexto 3082 "NAPIA es el segundo programa de la familia: un panel para usar sockseek (el programa que baja de Soulseek) sin escribir comandos. Le das una lista de temas, por ejemplo la lista «Mejorar calidad» de PAILA, y te muestra cómo va.$\r$\n$\r$\nTrae sockseek adentro, ya listo para usar: no hay que instalar nada más. Ocupa casi nada: usa el mismo motor que PAILA."
+  LangString napiaTexto 1033 "NAPIA is the second program in the family: a panel for using sockseek (the program that downloads from Soulseek) without typing commands. You give it a list of tracks, for example PAILA's $\"Improve quality$\" list, and it shows you how it's going.$\r$\n$\r$\nIt comes with sockseek inside, ready to use: there is nothing else to install. It takes up almost no space: it uses the same engine as PAILA."
   LangString napiaCasilla 3082 "Instalar también NAPIA (con su acceso directo en el escritorio y en el menú Inicio)"
   LangString napiaCasilla 1033 "Also install NAPIA (with its shortcut on the desktop and in the Start menu)"
   LangString napiaAcceso 3082 "Panel de control para sockseek"

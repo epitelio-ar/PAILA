@@ -2,6 +2,7 @@
 // la tabla y el valor de cada columna para ordenar. Lo usan la interfaz y el proceso principal (bibliotecas grandes).
 import type { Grade, Track } from './types'
 import { generoPrincipal } from './generos'
+import { esMala, type NotaDesde } from './nota-mala'
 
 export const fileName = (t: Track) => t.rel.slice(t.rel.lastIndexOf('/') + 1)
 export const folder = (t: Track) => (t.rel.includes('/') ? t.rel.slice(0, t.rel.lastIndexOf('/')) : '')
@@ -40,7 +41,7 @@ export const PROBLEM_TESTS: Record<ProblemKey, (t: Track) => boolean> = {
   mp3like: (t) => hasFlag(t, 'cut20_mp3like'),
   upscaled: (t) => hasFlag(t, 'upscaled', 'reencoded'),
   fake_hires: (t) => hasFlag(t, 'fake_hires', 'fake_24bit'),
-  low: (t) => t.grade === 'D' || t.grade === 'F',
+  low: (t) => esMala(t.grade), // de fábrica D y F; con el ajuste de cada uno, problemTest
   damaged: (t) => !!t.error || hasFlag(t, 'damaged'),
   no_tags: (t) => display(t).fromName,
   missing: (t) => !!t.missing,
@@ -48,6 +49,10 @@ export const PROBLEM_TESTS: Record<ProblemKey, (t: Track) => boolean> = {
   bpm_doubtful: (t) => hasFlag(t, 'bpm_doubtful'),
   silence: (t) => hasFlag(t, 'silence_start', 'silence_end'),
 }
+
+/** El filtro de un problema; el de mala calidad sigue el ajuste "Cuenta como mala desde" (shared/nota-mala.ts). */
+export const problemTest = (k: ProblemKey, desde?: NotaDesde): ((t: Track) => boolean) =>
+  k === 'low' && desde ? (t) => esMala(t.grade, desde) : PROBLEM_TESTS[k]
 
 export type SortKey = 'order' | 'artist' | 'title' | 'album' | 'year' | 'genre' | 'format' | 'kbps' | 'sampleRate' | 'duration' | 'size' | 'folder' | 'grade' | 'bpm' | 'camelot' | 'energy'
 

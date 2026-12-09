@@ -1,5 +1,5 @@
 // Pestaña "Discos completos": busca la lista de temas oficial de cada disco (MusicBrainz y, con clave, Discogs), muestra qué
-// falta y qué está repetido, deja elegir la edición cuando hay duda y manda lo que falta a la lista «Faltan o suenan mal».
+// falta y qué está repetido, deja elegir la edición cuando hay duda y anota lo que falta para conseguirlo.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AlbumReport, AlbumStatus, AlbumsSummary } from '@paila/shared/types'
 import type { PageKey } from './nav'
@@ -42,15 +42,15 @@ const T = textos({
   buscarListas: { es: 'Buscar las listas de temas', en: 'Look up the track lists' },
   buscarDeNuevo: { es: 'Buscar de nuevo', en: 'Search again' },
   buscarDeNuevoTip: { es: 'Vuelve a buscar todos los discos (por ejemplo, después de cargar la clave de Discogs, o si cambiaste los tags)', en: 'Searches all the albums again (for example after adding your Discogs key, or if you changed the tags)' },
-  mandarFaltan: { es: (c: string) => (c === '1' ? 'Mandar el que falta a la lista «Faltan o suenan mal»' : `Mandar los ${c} que faltan a la lista «Faltan o suenan mal»`), en: (c: string) => (c === '1' ? 'Send the missing track to the "Missing or low quality" list' : `Send the ${c} missing tracks to the "Missing or low quality" list`) },
-  mandarFaltanTip: { es: "Suma cada tema que falta a la lista «Faltan o suenan mal», con el motivo 'falta del disco'. Después lo exportás desde ahí.", en: "Adds each missing track to the \"Missing or low quality\" list, with the reason 'missing from the album'. You can export it from there." },
-  irLista: { es: 'Ir a la lista «Faltan o suenan mal»', en: 'Go to the "Missing or low quality" list' },
-  sumados: { es: (c: string) => `${c} ${c === '1' ? 'tema sumado' : 'temas sumados'} a la lista «Faltan o suenan mal» (motivo: falta del disco).`, en: (c: string) => `${c} ${c === '1' ? 'track' : 'tracks'} added to the "Missing or low quality" list (reason: missing from the album).` },
-  yaEstaban: { es: 'Esos temas ya estaban en la lista «Faltan o suenan mal».', en: 'Those tracks were already on the "Missing or low quality" list.' },
+  mandarFaltan: { es: (c: string) => (c === '1' ? 'Anotar el que falta para conseguirlo' : `Anotar los ${c} que faltan para conseguirlos`), en: (c: string) => (c === '1' ? 'Note down the missing track to get it' : `Note down the ${c} missing tracks to get them`) },
+  mandarFaltanTip: { es: "Anota cada tema que falta para conseguirlo, con el motivo 'falta del disco'. Aparece en Sonido de un vistazo, en «Te faltan», y desde ahí se lo mandás a NAPIA.", en: "Notes down each missing track so you can get it, with the reason 'missing from the album'. It shows up in Sound at a glance, under «You're missing», and from there you send it to NAPIA." },
+  irLista: { es: 'Ver lo que te falta', en: "See what you're missing" },
+  sumados: { es: (c: string) => `${c} ${c === '1' ? 'tema anotado' : 'temas anotados'} para conseguir (motivo: falta del disco).`, en: (c: string) => `${c} ${c === '1' ? 'track' : 'tracks'} noted down to get (reason: missing from the album).` },
+  yaEstaban: { es: 'Esos temas ya estaban anotados para conseguir.', en: 'Those tracks were already noted down to get.' },
   sinEstado: { es: 'No hay discos con ese estado.', en: 'No albums with that status.' },
   sinDiscos: { es: 'No se encontraron discos: hace falta que los temas tengan el álbum en el tag (podés completarlo en "Arreglar nombres y tags").', en: 'No albums found: the tracks need the album in their tag (you can fill it in under "Fix names and tags").' },
   repetidoTip: { es: 'El mismo tema del disco en dos archivos o más. Duplicados te ayuda a quedarte con el mejor.', en: 'The same album track in two or more files. Duplicates helps you keep the best one.' },
-  repetido: { es: (c: number) => cant(c, 'repetido', 'repetidos'), en: (c: number) => cant(c, 'repeat', 'repeats') },
+  repetido: { es: (c: number) => cant(c, 'duplicado', 'duplicados'), en: (c: number) => cant(c, 'duplicate', 'duplicates') },
   temasDir: { es: (c: string, d: string) => `${c} ${c === '1' ? 'tema' : 'temas'} · ${d}`, en: (c: string, d: string) => `${c} ${c === '1' ? 'track' : 'tracks'} · ${d}` },
   edicionDe: { es: 'Edición: ', en: 'Edition: ' },
   temasCoinciden: { es: (t: number, m: number) => ` · ${cant(t, 'tema', 'temas')}, ${m === 1 ? 'coincide' : 'coinciden'} ${m}`, en: (t: number, m: number) => ` · ${cant(t, 'track', 'tracks')}, ${m} ${m === 1 ? 'matches' : 'match'}` },
@@ -58,8 +58,8 @@ const T = textos({
   existe: { es: (m: number) => `Existe una edición con ${m} tema${m > 1 ? 's' : ''} más (`, en: (m: number) => `There is an edition with ${m} more track${m > 1 ? 's' : ''} (` },
   existeFin: { es: '): con la que tenés, el disco está completo.', en: '): with the one you have, the album is complete.' },
   teFaltan: { es: 'Te faltan:', en: "You're missing:" },
-  mandarlos: { es: 'Mandarlos a la lista «Faltan o suenan mal»', en: 'Send them to the "Missing or low quality" list' },
-  repetidos: { es: 'Repetidos:', en: 'Repeated:' },
+  mandarlos: { es: 'Anotarlos para conseguir', en: 'Note them down to get' },
+  repetidos: { es: 'Duplicados:', en: 'Duplicates:' },
   archivos: { es: (c: number) => `(${c} archivos)`, en: (c: number) => `(${c} files)` },
   extraTip: { es: 'Archivos de la carpeta del disco que no están en esa edición: un tema extra de otra edición, o algo que no es de este disco.', en: "Files in the album's folder that aren't in that edition: an extra track from another edition, or something that isn't from this album." },
   noEstan: { es: 'No están en esta edición: ', en: "Not in this edition: " },
@@ -138,7 +138,7 @@ export default function AlbumsComplete({ onGo }: { onGo: (p: PageKey) => void })
       {(job?.running || pending > 0) && <Boton disabled={!!job?.running || !sum} onClick={() => run(false)}>{job?.running ? T.buscando : pending < (sum?.reports.length ?? 0) ? T.seguir(n(pending)) : T.buscarListas}</Boton>}
       {sum && pending < sum.reports.length && <Boton variant="ghost" disabled={!!job?.running} onClick={() => run(true)} title={T.buscarDeNuevoTip}>{T.buscarDeNuevo}</Boton>}
       {missingCount > 0 && <Boton variant="ghost" onClick={() => toWanted(withMissing.map((r) => r.key))} title={T.mandarFaltanTip}>{T.mandarFaltan(n(missingCount))}</Boton>}
-      <button className="link small" onClick={() => onGo('wishlist')}>{T.irLista}</button>
+      <button className="link small" onClick={() => onGo('requests')}>{T.irLista}</button>
     </div>
     {sum && shown.length === 0 && <p className="muted">{sum.reports.length ? T.sinEstado : T.sinDiscos}</p>}
     {shown.length > 0 && <div className="lista-filas">{shown.map((r) => <AlbumBox key={`${r.key}|${r.dir}`} r={r} open={open === `${r.key}|${r.dir}`} onToggle={() => setOpen(open === `${r.key}|${r.dir}` ? null : `${r.key}|${r.dir}`)} onChoose={(c) => choose(r, c)} onWanted={() => toWanted([r.key])} />)}</div>}

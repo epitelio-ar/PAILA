@@ -1,6 +1,7 @@
-// Pantalla Programas de DJ (antes "Rekordbox y cabina"): compatibilidad con los equipos, convertir, traer tus playlists del rekordbox.xml o de un pendrive
-// (TraerRekordbox.tsx), traer lo de Rekordbox y Serato, grilla y cues (RekordboxPro.tsx) y exportar a Rekordbox, Traktor, Serato o
-// VirtualDJ (lo de los otros tres en ExportarDj.tsx).
+// Pantalla Programas de DJ (antes "Rekordbox y cabina"), en este orden: traer lo de Rekordbox y Serato (antes de exportar, para no
+// perder grilla y cues; RekordboxPro.tsx), exportar a Rekordbox, Traktor, Serato, VirtualDJ o Engine DJ (los otros en ExportarDj.tsx)
+// y cómo abrirlo, compatibilidad con los equipos, convertir, traer tus playlists del rekordbox.xml o de un pendrive (TraerRekordbox.tsx),
+// grilla y cues.
 import { useEffect, useMemo, useState } from 'react'
 import type { CompatReport, DeviceProfile, DjExportResult, PlaylistNode, RekordboxResult } from '@paila/shared/types'
 import { n } from './format'
@@ -74,6 +75,9 @@ export default function Rekordbox({ playlists, onPlaylistsChanged, onGo, onStage
 
       {msg && <Aviso>{msg}</Aviso>}
 
+      <h4>{T.h4}</h4>
+      <ImportSection />
+
       <h4>{T.h6}</h4>
       <Pestanas label={T.programa} items={APPS} value={app} onChange={(k) => { setApp(k); setRes(null); setDjRes(null) }} />
       {app !== 'rekordbox' && <DjPlace app={app} />}
@@ -139,9 +143,6 @@ export default function Rekordbox({ playlists, onPlaylistsChanged, onGo, onStage
 
       <h4>{T.h3}</h4>
       <TraerSection onPlaylistsChanged={onPlaylistsChanged} onGo={onGo} openXml={openXml} />
-
-      <h4>{T.h4}</h4>
-      <ImportSection />
 
       <h4>{T.h5} <Info tip={TIPS.grilla} /></h4>
       <GridSection playlists={playlists} />

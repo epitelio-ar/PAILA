@@ -20,7 +20,7 @@ const T = textos({
   guardada: { es: 'Nota guardada', en: 'Note saved' },
   noSePudo: { es: 'No se pudo guardar la nota', en: "The note couldn't be saved" },
   ficha: { es: 'Ficha de un tema', en: 'Track details' },
-  biblioteca: { es: 'Biblioteca', en: 'Library' },
+  biblioteca: { es: 'Tu música', en: 'Your music' },
 })
 
 const ITEMS = [...NAV_TOP, ...NAV_GROUPS.flatMap((g) => g.items), NAV_PLAYLISTS, NAV_TRASH, NAV_HISTORY, NAV_SETTINGS, ...NAV_AVANZADO]

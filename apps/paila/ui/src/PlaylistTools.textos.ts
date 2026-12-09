@@ -3,8 +3,8 @@ import { textos, cant, num, plural } from '@paila/shared/idioma'
 
 export const T = textos({
   repetidoTip: {
-    es: 'Repetido: el mismo tema (mismo artista y título, misma versión, duración parecida) guardado en otra calidad, por ejemplo un MP3 de 128 y un FLAC. Se queda el mejor; los demás se sacan de la lista, pero los archivos no se tocan.',
-    en: 'Repeated: the same track (same artist and title, same version, similar length) saved in another quality, for example a 128 MP3 and a FLAC. The best one stays; the others are removed from the list, but the files are not touched.',
+    es: 'Duplicado: el mismo tema (mismo artista y título, misma versión, duración parecida) guardado en otra calidad, por ejemplo un MP3 de 128 y un FLAC. Se queda el mejor; los demás se sacan de la lista, pero los archivos no se tocan.',
+    en: 'Duplicate: the same track (same artist and title, same version, similar length) saved in another quality, for example a 128 MP3 and a FLAC. The best one stays; the others are removed from the list, but the files are not touched.',
   },
   desaparecidoTip: {
     es: 'Desaparecido: un archivo que PAILA ya no encuentra en el disco (lo moviste o borraste por fuera, o el disco no está). Sigue en la lista por si vuelve; si hace más de 30 días que no está, podés sacarlo.',
@@ -67,12 +67,12 @@ export const T = textos({
   deshacerEstos: { es: 'Deshacer estos cambios', en: 'Undo these changes' },
   // Limpiar
   tituloLimpiar: { es: (nombre: string) => `Limpiar la playlist: ${nombre}`, en: (nombre: string) => `Clean up the playlist: ${nombre}` },
-  introLimpiar1: { es: 'Saca los temas repetidos', en: 'Removes repeated tracks' },
+  introLimpiar1: { es: 'Saca los temas duplicados', en: 'Removes duplicate tracks' },
   introLimpiar2: { es: ' (queda la mejor versión) y, si querés, los que desaparecieron hace rato', en: ' (the best version stays) and, if you want, the ones that went missing a while ago' },
   introLimpiar3: { es: '. No mueve ni borra archivos.', en: '. It does not move or delete files.' },
-  buscandoRepetidos: { es: 'Buscando repetidos…', en: 'Looking for repeats…' },
-  nadaLimpiar: { es: 'No hay nada para limpiar: ningún tema repetido ni desaparecido hace rato.', en: 'Nothing to clean up: no repeated tracks and none missing for a while.' },
-  repetidosTitulo: { es: (c: string) => `Repetidos en otra calidad (${c})`, en: (c: string) => `Repeated in another quality (${c})` },
+  buscandoRepetidos: { es: 'Buscando duplicados…', en: 'Looking for duplicates…' },
+  nadaLimpiar: { es: 'No hay nada para limpiar: ningún tema duplicado ni desaparecido hace rato.', en: 'Nothing to clean up: no duplicate tracks and none missing for a while.' },
+  repetidosTitulo: { es: (c: string) => `Duplicados en otra calidad (${c})`, en: (c: string) => `Duplicates in another quality (${c})` },
   queda: { es: 'Queda:', en: 'Stays:' },
   seSaca: { es: 'Se saca:', en: 'Removed:' },
   desaparecidosTitulo: { es: (c: string) => `Desaparecidos hace más de 30 días (${c})`, en: (c: string) => `Missing for over 30 days (${c})` },
@@ -86,7 +86,7 @@ export const T = textos({
   deshacer: { es: 'Deshacer', en: 'Undo' },
   // Fusionar
   tituloFusionar: { es: 'Fusionar playlists', en: 'Merge playlists' },
-  introFusionar1: { es: 'Arma una playlist nueva con los temas de las que elijas, sin repetidos', en: 'Makes a new playlist from the tracks of the ones you pick, with no repeats' },
+  introFusionar1: { es: 'Arma una playlist nueva con los temas de las que elijas, sin duplicados', en: 'Makes a new playlist from the tracks of the ones you pick, with no duplicates' },
   introFusionar2: {
     es: ': el mismo archivo no entra dos veces y, si un tema está en dos calidades, queda la mejor. No toca archivos.',
     en: ": the same file doesn't go in twice and, if a track is in two qualities, the best one stays. It doesn't touch files.",

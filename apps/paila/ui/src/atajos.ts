@@ -6,13 +6,13 @@ import { useEffect, useRef, useState } from 'react'
 import { teclas } from '@paila/shared/teclas'
 import type { PageKey } from './nav'
 
-export interface Atajo { teclas: string; hace: string }
+export interface Atajo { teclas: string; hace: string; /** Solo donde Opinar está prendido (modo creador). */ opinar?: boolean }
 
 /** G y después la letra: a qué pantalla va. Las letras son las mismas en castellano y en inglés (decisión del autor, 24/10:
  * se aprenden una vez y sirven igual con cualquier idioma); los nombres sí se traducen, y la ayuda de Ctrl+/ los muestra. */
 export const IR_A: { tecla: string; page: PageKey; nombre: string }[] = [
   { tecla: 'I', page: 'home', nombre: tr({ es: 'Inicio', en: 'Home' }) },
-  { tecla: 'B', page: 'library', nombre: tr({ es: 'Biblioteca', en: 'Library' }) },
+  { tecla: 'B', page: 'library', nombre: tr({ es: 'Tu música', en: 'Your music' }) },
   { tecla: 'E', page: 'escuchando', nombre: tr({ es: 'Escuchando', en: 'Now playing' }) },
   { tecla: 'P', page: 'problemas', nombre: tr({ es: 'Centro de problemas', en: 'Problem center' }) },
   { tecla: 'A', page: 'progress', nombre: tr({ es: 'Análisis', en: 'Analysis' }) },
@@ -20,7 +20,7 @@ export const IR_A: { tecla: string; page: PageKey; nombre: string }[] = [
   { tecla: 'N', page: 'tidy', nombre: tr({ es: 'Arreglar nombres y tags', en: 'Fix names and tags' }) },
   { tecla: 'D', page: 'dups', nombre: tr({ es: 'Duplicados', en: 'Duplicates' }) },
   { tecla: 'O', page: 'organize', nombre: tr({ es: 'Organizar carpetas', en: 'Organize folders' }) },
-  { tecla: 'L', page: 'wishlist', nombre: tr({ es: 'Faltan o suenan mal', en: 'Missing or low quality' }) },
+  { tecla: 'L', page: 'wishlist', nombre: tr({ es: 'Mejorar calidad', en: 'Improve quality' }) },
   { tecla: 'T', page: 'inbox', nombre: tr({ es: 'Bandeja', en: 'Inbox' }) },
   { tecla: 'R', page: 'rekordbox', nombre: tr({ es: 'Programas de DJ', en: 'DJ software' }) },
   { tecla: 'H', page: 'history', nombre: tr({ es: 'Historial', en: 'History' }) },
@@ -79,7 +79,7 @@ export const ATAJOS: { grupo: string; items: Atajo[] }[] = ([
       { teclas: 'Ctrl+K', hace: tr({ es: 'Ir a cualquier pantalla, playlist o ajuste', en: 'Go to any screen, playlist or setting' }) },
       { teclas: 'Ctrl+/  ·  ?', hace: tr({ es: 'Ver esta ayuda', en: 'Show this help' }) },
       { teclas: tr({ es: 'Ctrl+Mayús+C', en: 'Ctrl+Shift+C' }), hace: tr({ es: 'Modo cabina (letra grande y alto contraste)', en: 'Booth mode (big text and high contrast)' }) },
-      { teclas: tr({ es: 'Ctrl+Mayús+N', en: 'Ctrl+Shift+N' }), hace: tr({ es: 'Opinar sobre lo que te resultó raro o confuso', en: 'Give feedback on what felt odd or confusing' }) },
+      { teclas: tr({ es: 'Ctrl+Mayús+N', en: 'Ctrl+Shift+N' }), hace: tr({ es: 'Opinar sobre lo que te resultó raro o confuso', en: 'Give feedback on what felt odd or confusing' }), opinar: true },
       { teclas: 'Esc', hace: tr({ es: 'Cerrar la ventana o la ficha', en: 'Close the window or the track details' }) },
     ],
   },

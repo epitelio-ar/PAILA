@@ -18,15 +18,15 @@ const T = textos({
   carpetas: { es: 'Las carpetas no se fusionan: elegí playlists', en: "Folders can't be merged: choose playlists" },
   borrada: { es: '(playlist borrada)', en: '(deleted playlist)' },
   repetidos: {
-    es: (n: number) => (n === 1 ? '1 tema repetido en otra calidad' : `${n} temas repetidos en otra calidad`),
-    en: (n: number) => (n === 1 ? '1 track repeated in another quality' : `${n} tracks repeated in another quality`),
+    es: (n: number) => (n === 1 ? '1 tema duplicado en otra calidad' : `${n} temas duplicados en otra calidad`),
+    en: (n: number) => (n === 1 ? '1 duplicate track in another quality' : `${n} duplicate tracks in another quality`),
   },
   desaparecidos: { es: (n: number) => (n === 1 ? '1 desaparecido' : `${n} desaparecidos`), en: (n: number) => `${n} missing` },
   limpia: {
     es: (pl: string, n: number, partes: string[]) => `De la playlist ${pl} se ${n === 1 ? 'sacó' : 'sacaron'} ${partes.join(' y ')}`,
     en: (pl: string, _n: number, partes: string[]) => `Removed ${lista(partes)} from the playlist ${pl}`,
   },
-  sacados: { es: (n: number) => cant(n, 'repetido en otra calidad sacado', 'repetidos en otra calidad sacados'), en: (n: number) => `${n} repeated in another quality removed` },
+  sacados: { es: (n: number) => cant(n, 'duplicado en otra calidad sacado', 'duplicados en otra calidad sacados'), en: (n: number) => `${n} ${n === 1 ? 'duplicate' : 'duplicates'} in another quality removed` },
   originales: { es: 'las originales se sacaron', en: 'the originals were removed' },
   fusion: {
     es: (srcs: string[], pl: string, kept: number, extra: string) => `Se fusionaron ${srcs.join(', ')} en ${pl} (${cant(kept, 'tema', 'temas')}${extra ? `; ${extra}` : ''})`,
@@ -35,7 +35,7 @@ const T = textos({
   yaDeshecho: { es: 'Ya se deshizo', en: 'Already undone' },
   yaNoEsta: { es: '(tema que ya no está)', en: '(track no longer there)' },
   desaparecido: { es: 'Desaparecido', en: 'Missing' },
-  repetido: { es: 'Repetido', en: 'Repeated' },
+  repetido: { es: 'Duplicado', en: 'Duplicate' },
   queda: { es: (n: string) => `queda ${n}`, en: (n: string) => `keeps ${n}` },
   borro: {
     es: (pl: string, temas: number, carpeta: boolean) => `Se borró ${carpeta ? 'la carpeta' : 'la playlist'} ${pl} (${temas === 1 ? '1 tema' : `${temas} temas`}; los archivos no se tocan)`,

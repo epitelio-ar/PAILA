@@ -8,6 +8,9 @@
 // - El patrón "no se conecta con nadie": encuentra los temas pero ninguna conexión sale ("Failed to establish a direct or
 //   indirect transfer/message connection to …") y no baja ninguno. Ahí no sirve "probá más tarde": casi siempre es el router
 //   trabado por las miles de conexiones que abre cada búsqueda (ver router.ts y el sockseek con freno).
+// - sockseek 4.0 (beta) manda los mismos avisos, pero nombra el tema con `query` ("Artista - Título") y su número (`jobId`),
+//   sin artista y título sueltos, y su track_state no dice dónde quedó el archivo (lo busca carpetas.ts, `ubicar`). Probado
+//   el 08/12 con la beta.7 en modo simulado.
 import type { ProblemKind, RunStatus, TrackProgress, TrackState } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
 
@@ -47,11 +50,15 @@ const LOG_LINES = 300
 /** Sin "feat. Fulano" ni "(ft. Fulano)", en el artista o en el título. */
 const sacarFeat = (s: string) => s.replace(/\s*[([]\s*(?:feat\.?|ft\.?|featuring)\s[^)\]]*[)\]]/gi, '').replace(/\s+(?:feat\.?|ft\.?|featuring)\s.*$/i, '').trim()
 const keySinFeat = (artist: string, title: string) => keyOf(sacarFeat(artist), sacarFeat(title))
+/** Una `query` de sockseek 4.0 para comparar (minúsculas, espacios simples) y sin lo que va entre paréntesis (--remove-brackets). */
+const consulta = (q: string) => q.toLowerCase().replace(/\s+/g, ' ').trim()
+const sinParentesis = (q: string) => q.replace(/\s*[([][^)\]]*[)\]]/g, '')
 
 /** Por qué no se pudo, como lo dice sockseek (failureReason) → en el idioma de la pantalla y si cuenta como "no se encontró". */
 const FAILURES: Record<string, [TrackState, () => string]> = {
   NoSearchResults: ['noEncontrado', () => T.nadieLoTiene],
   NoSuitableFileFound: ['noEncontrado', () => T.otraCalidad],
+  NoMatchingResults: ['noEncontrado', () => T.otraCalidad], // lo mismo, como lo dice sockseek 4.0
   InvalidSearchString: ['noEncontrado', () => T.nombreMalo],
   AllDownloadsFailed: ['fallo', () => T.nadieConecta],
   OutOfDownloadRetries: ['fallo', () => T.seCorto],
@@ -89,9 +96,26 @@ export class Progress {
   }
   /** Los mismos temas sin el "feat.": con --remove-ft (args.ts), sockseek los nombra así y no hay que sumarlos como otro tema. */
   private sinFeat = new Map<string, TrackProgress>()
+  /** sockseek 4.0: cada tema tiene su número (jobId) desde el primer aviso. */
+  private porJob = new Map<string, TrackProgress>()
+
+  /** sockseek 4.0: el tema de una `query` ("Artista - Título", o solo el título en la vuelta «solo el título»). */
+  private porConsulta(q: string): TrackProgress | null {
+    const k = consulta(q), kp = consulta(sinParentesis(q))
+    const formas = (r: TrackProgress) => [r.artist ? `${r.artist} - ${r.title}` : r.title, `${sacarFeat(r.artist)} - ${sacarFeat(r.title)}`]
+    const t = this.rows.find((r) => formas(r).some((x) => consulta(x) === k))
+      ?? this.rows.find((r) => formas(r).some((x) => consulta(sinParentesis(x)) === kp))
+      ?? (this.rows.filter((r) => consulta(r.title) === k).length === 1 ? this.rows.find((r) => consulta(r.title) === k) : undefined)
+    if (t) return t
+    const i = q.indexOf(' - ')
+    return this.track(i > 0 ? { artist: q.slice(0, i), title: q.slice(i + 3) } : { title: q })
+  }
 
   /** El tema del evento; si sockseek nombra uno que no estaba en la lista (otra forma de escribirlo), se suma al final. */
-  private track(d: { artist?: string; title?: string }): TrackProgress | null {
+  private track(d: { artist?: string; title?: string; query?: string; jobId?: string }): TrackProgress | null {
+    const job = typeof d.jobId === 'string' ? d.jobId : null
+    if (job && this.porJob.has(job)) return this.porJob.get(job)!
+    if (!d.title && typeof d.query === 'string' && d.query) { const t = this.porConsulta(d.query); if (t && job) this.porJob.set(job, t); return t }
     if (!d.title) return null
     const k = keyOf(d.artist ?? '', d.title)
     let t = this.byKey.get(k) ?? this.sinFeat.get(keySinFeat(d.artist ?? '', d.title))
@@ -108,7 +132,7 @@ export class Progress {
     if (!s.startsWith('{')) {
       if (s) this.addLog(s)
       if (isEstablishError(s)) { this.establishErrors++; return true }
-      return false
+      return this.completo(s)
     }
     let ev: { type?: string; data?: Record<string, unknown> }
     try { ev = JSON.parse(s) } catch { this.addLog(s); return false }
@@ -132,7 +156,7 @@ export class Progress {
         return true
       }
       case 'download_progress': {
-        const t = typeof d.totalBytes === 'number' ? this.bySize.get(d.totalBytes) : undefined
+        const t = (typeof d.jobId === 'string' ? this.porJob.get(d.jobId) : undefined) ?? (typeof d.totalBytes === 'number' ? this.bySize.get(d.totalBytes) : undefined)
         if (!t || t.state !== 'bajando' || typeof d.percent !== 'number') return false
         t.percent = Math.max(0, Math.min(100, d.percent))
         if (typeof d.bytesTransferred === 'number') t.bytes = d.bytesTransferred
@@ -172,13 +196,19 @@ export class Progress {
     const s = line.trimEnd()
     if (!s.trim()) return false
     this.addLog(s)
-    const done = s.match(/\[cli\] Completed: (\d+) succeeded, (\d+) failed/)
-    if (done) { this.summary = { ok: Number(done[1]), failed: Number(done[2]) }; return true }
+    if (this.completo(s)) return true
     const p = problemOf(s)
     if (p) { if (!this.problem || p.kind !== 'pausaBusquedas') this.problem = p; return true }
     if (isEstablishError(s)) this.establishErrors++
     if (isPeerError(s)) { this.peerErrors++; return true }
     return false
+  }
+
+  /** "Completed: 2 succeeded, 1 failed." (la 3.x lo dice en el registro, con [cli]; la 4.0, en la salida normal). */
+  private completo(s: string): boolean {
+    const done = s.match(/(?:\[cli\] )?Completed: (\d+) succeeded, (\d+) failed/)
+    if (done) this.summary = { ok: Number(done[1]), failed: Number(done[2]) }
+    return !!done
   }
 
   private addLog(s: string) { this.log.push(s); if (this.log.length > LOG_LINES) this.log.splice(0, this.log.length - LOG_LINES) }

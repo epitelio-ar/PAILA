@@ -5,6 +5,20 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
 <!-- The English version of docs/NOVEDADES.md: every version needs its entry in both files, with the same "## X.Y.Z · day/month/year: title"
      header (the date stays day/month/year). Simple points, no jargon. npm run version:subir checks both. -->
 
+## 1.0.7 · 09/12/2026: search and download from one box, discographies and Improve quality
+
+- **One box to search, in PAILA and in NAPIA:** type a track, an artist or an album, even misspelled. What you already have shows first, then what can be found. Enter downloads the best version, no extra steps.
+- **Discographies:** search an artist, see their albums (studio ones checked, live ones apart) and download the ones you're missing, each in its own "Artist/Album" folder. From an album you half have, only what's missing.
+- **NAPIA downloads non-stop:** you can add requests while it downloads.
+- **Minimum grade in NAPIA:** choose whether downloads must be B, A or A+. What doesn't make it isn't kept.
+- **Imported lists without repeats:** if you imported the same list twice, they merge into one. When you import it again, PAILA offers to update the one you have.
+- **"Both" with its list:** the requested version shows up in its list and is included in "Download with NAPIA".
+- **Improve quality** (formerly "Missing or low quality"): shows only what sounds bad. You choose from which grade it counts as bad, and the whole app follows it.
+- **What each grade means, explained:** from A+ ("Better than a CD") to F ("Awful"), with what happened to each file and whether it's worth replacing.
+- **High fidelity** (formerly "bit perfect"): the name says what it does. PAILA takes the sound card for itself and sends it the file as is. The ⓘ explains what changes while it's on.
+- **Clearer texts:** "Stop" instead of "Cut", the details panel without loose technical terms, "Sounds like" without numbers, and the guided tour reaches Settings.
+- **Under the hood:** the pieces that build the installer, up to date with their security fixes.
+
 ## 1.0.6 · 08/12/2026: where each downloaded track went, and NAPIA without batches
 
 - **Where each downloaded track went:** in Sound and in NAPIA you see where every track that arrived went, which of your versions it replaced and how to undo it. Also the lists that were left unfinished. What arrived and is no longer there goes back to the missing list.

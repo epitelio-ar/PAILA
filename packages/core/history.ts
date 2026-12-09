@@ -25,6 +25,7 @@ import { moveEntries, tagEntries, trashEntries } from './history-files'
 import { repBlock, repGroups, replacementEntries } from './history-replace'
 import { copyDetail, copyEntries } from './history-copies'
 import { listBackups } from './ops/backup'
+import { deshacerJuntada, juntadaDetalle, juntadasHistorial } from './requests-juntar'
 
 export interface HistoryDeps {
   changes: Changes
@@ -86,7 +87,7 @@ export class History {
     this.online = new Map()
     try {
       const { db } = this, on = this.connected
-      const all = [...tagEntries(db, on), ...trashEntries(db, on), ...moveEntries(db, on), ...replacementEntries(db, on), ...this.playlists(), ...(this.deps.listas?.entries() ?? []), ...(this.deps.requests?.history() ?? []), ...(this.deps.imports?.history() ?? []), ...(this.deps.added?.history() ?? []), ...(this.deps.archives?.history() ?? []), ...(this.deps.archiveTrash?.history() ?? []), ...(this.deps.separar?.history() ?? []), ...(this.deps.carpetas?.history() ?? []), ...purgeEntries(this.db), ...copyEntries(this.db)]
+      const all = [...tagEntries(db, on), ...trashEntries(db, on), ...moveEntries(db, on), ...replacementEntries(db, on), ...this.playlists(), ...(this.deps.listas?.entries() ?? []), ...(this.deps.requests?.history() ?? []), ...(this.deps.requests ? juntadasHistorial(db) : []), ...(this.deps.imports?.history() ?? []), ...(this.deps.added?.history() ?? []), ...(this.deps.archives?.history() ?? []), ...(this.deps.archiveTrash?.history() ?? []), ...(this.deps.separar?.history() ?? []), ...(this.deps.carpetas?.history() ?? []), ...purgeEntries(this.db), ...copyEntries(this.db)]
       // dónde quedó el respaldo de los archivos de cada tanda de Cambios pendientes (ops/backup.ts)
       const bks = listBackups(db)
       for (const e of all) {
@@ -198,6 +199,7 @@ export class History {
       }
       case 'playlist': return { done: improver.undo(id), failed: [] }
       case 'pedido': case 'listas': return { done: (kind === 'listas' ? this.deps.listas! : this.deps.requests!).undo(id), failed: [] }
+      case 'juntadas': return { done: deshacerJuntada(this.db, id), failed: [] }
       case 'traidas': return { done: this.deps.imports!.undo(id), failed: [] }
       case 'bandeja': return this.deps.added!.undo(id)
       case 'comprimido': return this.deps.archives!.undo(id)
@@ -262,6 +264,7 @@ export class History {
       }
       case 'listas': return (this.deps.listas?.detail(id) ?? []).map((r) => row(r.rel, r.what, r.before, r.after, r.undone))
       case 'pedido': return this.deps.requests?.historyDetail(id) ?? []
+      case 'juntadas': return juntadaDetalle(this.db, id)
       case 'traidas': return this.deps.imports?.historyDetail(id) ?? []
       case 'bandeja': return this.deps.added?.historyDetail(id) ?? []
       case 'comprimido': return this.deps.archives?.historyDetail(id) ?? []

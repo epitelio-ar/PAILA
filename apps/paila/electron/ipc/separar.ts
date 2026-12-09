@@ -8,7 +8,9 @@ import { dialog, ipcMain, net, shell, utilityProcess, type UtilityProcess } from
 import type { Ctx } from '../context'
 import type { StemsInfo, StemsModo, StemsTema } from '@paila/shared/types'
 import { CUATRO_FILES, MAX_FILES, STEMS_BYTES, STEMS_DIR, bajarStems, faltaBajar, quitarCuatro, quitarMax, quitarStems, stemsToDownload, type FetchLike } from '@paila/core/stems/modelo'
-import { STEMS_WARN, bajaCalidad as esBaja, type StemsPart } from '@paila/core/stems/separar'
+import { bajaCalidad as esBaja, desdeSeparar, type StemsPart } from '@paila/core/stems/separar'
+import { notaDesde } from '@paila/core/nota-desde'
+import { notasMalas } from '@paila/shared/nota-mala'
 import type { StemsIn, StemsOut } from '@paila/core/stems/worker'
 import { PARTES_DE, type StemsJob } from '@paila/core/stems/correr'
 import { lowPriority } from '@paila/core/lowpriority'
@@ -82,7 +84,7 @@ export function registerSeparar(c: Ctx, dir: string) {
   const info = (): StemsInfo => ({
     modelo: { ready: !stemsToDownload(modelDir), bytes: STEMS_BYTES }, cuatro: { ready: !falta('cuatro'), bytes: faltaBajar(modelDir, CUATRO_FILES) || CUATRO_FILES[0].bytes },
     max: { ready: !falta('max'), bytes: faltaBajar(modelDir, MAX_FILES) || MAX_FILES.slice(0, 4).reduce((n, f) => n + f.bytes, 0) },
-    destino: s.destination(), destino4: s.destination(true), actual, avisaEn: [...STEMS_WARN], ritmo: ritmo(),
+    destino: s.destination(), destino4: s.destination(true), actual, avisaEn: notasMalas(desdeSeparar(notaDesde(c.lib.db))), ritmo: ritmo(),
     cola: cola.flatMap(({ id, modo }) => { const t = s.tema(id); return t ? [{ id: t.id, name: t.name, duration: t.duration, grade: t.grade, bpm: t.bpm, musicKey: t.musicKey, modo }] : [] }),
     esperando: s.esperando(), hechos: s.made(),
   })
@@ -152,13 +154,14 @@ export function registerSeparar(c: Ctx, dir: string) {
     if (falta(modo)) throw new Error({ voz: T.faltaModelo, cuatro: T.falta4, max: T.faltaMax }[modo])
     // sin el disco de la carpeta de destino (o el del tema) no se puede: se dice al tocar "Separar", no después en silencio (31/10)
     const bajaCalidad: StemsTema[] = []
+    const desde = notaDesde(c.lib.db) // el aviso sigue "Cuenta como mala desde" si es D o más estricto (en B o C separa igual: desdeSeparar)
     for (const id of ids) {
       const t = s.tema(id)
       if (!t || cola.some((x) => x.id === id && x.modo === modo)) continue
       if (!fs.existsSync(t.abs)) throw new Error(T.temaNoEsta(t.name))
       const dest = s.destination(modo !== 'voz', t.rootId)
       if (!dest.available) throw new Error(dest.error ?? T.sinDisco)
-      if (!igual && esBaja(t.grade)) { bajaCalidad.push({ id: t.id, name: t.name, duration: t.duration, grade: t.grade, bpm: t.bpm, musicKey: t.musicKey }); continue }
+      if (!igual && esBaja(t.grade, desde)) { bajaCalidad.push({ id: t.id, name: t.name, duration: t.duration, grade: t.grade, bpm: t.bpm, musicKey: t.musicKey }); continue }
       cola.push({ id, modo }); s.dejarDeEsperar(id)
     }
     if (cola.length && !c.jobs.isRunning('separar')) void correr().catch(() => null)

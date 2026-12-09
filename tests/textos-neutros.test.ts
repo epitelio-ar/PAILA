@@ -9,9 +9,11 @@ const read = (f: string) => fs.readFileSync(path.join(ROOT, f), 'utf8')
 
 describe('textos neutros', () => {
   it('las ayudas de la calidad no suponen que sos DJ', () => {
-    const t = read('apps/paila/ui/src/problems.ts') + read('apps/paila/ui/src/WantedList.tsx') + read('apps/paila/ui/src/Duplicates.tsx') + read('packages/core/analysis/grade.ts') + read('packages/core/analysis/grade.textos.ts')
+    const t = read('apps/paila/ui/src/problems.ts') + read('apps/paila/ui/src/WantedList.tsx') + read('apps/paila/ui/src/Duplicates.tsx') + read('packages/core/analysis/grade.ts') + read('packages/core/analysis/grade.textos.ts') + read('packages/shared/frases-calidad.ts')
     expect(t).not.toMatch(/para pinchar|pinchar está|en un equipo grande|y en un equipo grande/i)
-    expect(read('apps/paila/ui/src/problems.ts')).toContain('con auriculares o un buen equipo se nota'.replace('con', 'Con'))
+    // qué es cada nota (la ⓘ de las notas) está en shared/frases-calidad.ts desde el 09/12
+    expect(read('apps/paila/ui/src/problems.ts')).toContain('con auriculares o un buen equipo se nota')
+    expect(read('packages/shared/frases-calidad.ts')).toContain('con auriculares o un buen equipo, sí')
   })
 
   it('la sección de la barra lateral se llama "DJ y producción", como el interruptor, y no "Para pinchar"', () => {

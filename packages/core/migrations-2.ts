@@ -256,4 +256,9 @@ export const MIGRATIONS_2: string[] = [
   // volver a correr. No depende del orden de otras migraciones.
   `CREATE TABLE IF NOT EXISTS faltan_vuelven (id INTEGER PRIMARY KEY, wanted_id INTEGER NOT NULL, artist TEXT NOT NULL, title TEXT NOT NULL, path TEXT NOT NULL,
     llego_at TEXT, at TEXT NOT NULL);`,
+  // v61: las listas traídas repetidas, juntadas en una (el autor, 09/12: "junta"; core/requests-juntar.ts). Cada juntada queda en
+  // `request_merges` con lo que cambió (para deshacerla desde el Historial) y cada pedido que se juntó en `request_merged` (no se
+  // borra: queda escondido y deshecho). Tablas aparte: se puede volver a correr. No depende del orden de otras migraciones.
+  `CREATE TABLE IF NOT EXISTS request_merges (id INTEGER PRIMARY KEY, survivor INTEGER NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, undone_at TEXT);
+  CREATE TABLE IF NOT EXISTS request_merged (request_id INTEGER PRIMARY KEY, merge_id INTEGER NOT NULL);`,
 ]

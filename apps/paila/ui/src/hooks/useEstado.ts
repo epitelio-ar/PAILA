@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import type { EstadoColeccion, GrupoEstado } from '@paila/shared/types'
 import { useAlCambiarCambios } from './useChanges'
 import { ordenRecordado } from '../ordenUltimo'
+import { NOTA_DESDE_FABRICA, type NotaDesde } from '@paila/shared/nota-mala'
 
 let actual: EstadoColeccion | null = null
 const avisar = new Set<() => void>()
@@ -34,4 +35,14 @@ export function useEstado(clave?: unknown): EstadoColeccion | null {
   useEffect(() => refrescarEstado(), [clave])
   useAlCambiarCambios(refrescarEstado)
   return e
+}
+
+/** Desde qué nota cuenta como mala ahora (fuera de React: las etiquetas de problems.ts). */
+export const notaDesdeActual = (): NotaDesde => actual?.notaDesde ?? NOTA_DESDE_FABRICA
+
+/** Desde qué nota cuenta como mala, según el último estado (sin pedirlo de nuevo): la tabla, los números y los avisos lo siguen. */
+export function useNotaDesde(): NotaDesde {
+  const [d, setD] = useState(actual?.notaDesde ?? NOTA_DESDE_FABRICA)
+  useEffect(() => { const f = () => setD(actual?.notaDesde ?? NOTA_DESDE_FABRICA); f(); avisar.add(f); return () => { avisar.delete(f) } }, [])
+  return d
 }

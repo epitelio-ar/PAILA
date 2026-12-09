@@ -2,7 +2,7 @@
 import { cant, textos } from '@paila/shared/idioma'
 
 export const T = textos({
-  rep: { es: 'Repetidos', en: 'Repeats' },
+  rep: { es: 'Duplicados', en: 'Duplicates' },
   repDice: { es: 'Copias de más del mismo tema: van a la papelera y se queda la mejor.', en: 'Extra copies of the same track: they go to the trash and the best one stays.' },
   repTip: { es: 'Solo lo comprobado: el mismo archivo, el mismo audio o el mismo sonido. Lo que se parece solo por el nombre va a Para decidir vos. Lo que va a la papelera de PAILA se puede restaurar.', en: 'Only what is confirmed: the same file, the same audio or the same sound. What only looks alike by name goes to For you to decide. What goes to PAILA’s trash can be restored.' },
   nom: { es: 'Nombres y datos', en: 'Names and info' },

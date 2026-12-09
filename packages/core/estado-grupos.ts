@@ -8,6 +8,7 @@ import { albumGroups } from './albums'
 import { cleanedRows } from './official-run'
 import { REC_SOURCES, recKey } from './official-findings'
 import type { Organizer } from './organizer'
+import { temasPorMejorar } from './por-mejorar'
 import type { DupGroup, FilaEstado, GrupoCuenta, OrganizeOptions } from '@paila/shared/types'
 
 /** Hasta cuántos renglones se mandan para "Ver cuáles" (el número de arriba es el total). */
@@ -80,12 +81,13 @@ export function carpetas(db: Db, organizer: Organizer, regla: OrganizeOptions): 
   return cuenta(filas, dejados, soloNombre)
 }
 
-/** Lo que suena mal: nota D o F (MP3 muy comprimido, un "FLAC" que no lo es, dañado). Sin veredicto hasta tener datos suficientes. */
+/**
+ * Lo que suena mal: lo mismo que muestra «Mejorar calidad» (core/por-mejorar.ts): la nota mala desde la que elegiste (de fábrica,
+ * D y F), los falsos sin pérdida y los inflados, sin lo que marcaste "Ignorar". Sin veredicto hasta tener datos suficientes.
+ */
 export function sonido(db: Db, dejar: ReadonlySet<number>): GrupoCuenta {
-  const malos = allRows<Tema & { grade: string }>(db,
-    `SELECT f.id, f.rel_path AS rel, f.artist, f.title, f.duration, a.grade FROM files f JOIN analysis a ON a.file_id = f.id
-     WHERE ${visible('f')} AND f.error IS NULL AND f.kind = 'musica' AND a.grade IN ('D', 'F') ORDER BY a.grade DESC, f.rel_path`)
-  const filas = malos.filter((r) => !dejar.has(r.id)).map((r) => ({ ids: [r.id], texto: nombre(r), detalle: r.grade }))
+  const malos = temasPorMejorar(db)
+  const filas = malos.filter((r) => !dejar.has(r.id)).map((r) => ({ ids: [r.id], texto: nombre(r), detalle: r.grade ?? undefined }))
   return cuenta(filas, malos.length - filas.length)
 }
 

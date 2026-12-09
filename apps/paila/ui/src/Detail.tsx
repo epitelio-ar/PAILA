@@ -129,7 +129,7 @@ export default function Detail({ t, onPlay, onQueue, onReplace, pending, onStage
 
   const rows: [string, React.ReactNode, boolean?][] = [ // el tercero: solo se muestra si hay dato
     [T.formato, `${format(t)}${t.codec && t.codec !== t.ext ? ` (${t.codec})` : ''}`],
-    [T.bitrate, t.kbps ? <>{t.kbps} kbps <Info tip={T.bitrateTip} /></> : null], [T.muestreo, sampleRate(t)],
+    [T.bitrate, t.kbps ? <>{t.kbps} <Info tip={T.bitrateTip} /></> : null], [T.muestreo, sampleRate(t)],
     [T.canales, t.channels === 1 ? T.mono : t.channels === 2 ? T.estereoCanales : t.channels], [T.duracion, duration(t.duration)],
     [T.tamanio, bytes(t.size)], [T.coleccion, KINDS[t.kind].label],
     [T.pais, extras?.country ? <>{extras.country} <Info tip={T.paisTip} /></> : null, true],
@@ -142,7 +142,7 @@ export default function Detail({ t, onPlay, onQueue, onReplace, pending, onStage
         <div className="figu ficha-figu">
           <div className="figu-img" style={{ background: cover ? `center / cover url(${cover})` : colorDe(d.artist || d.title) }}>{cover ? null : iniciales(d.artist || d.title)}</div>
           <div className="figu-plaq"><small>{T.numero}{t.id}</small><b>{d.title}</b></div>
-          {sello?.tono === 'mal' && <span className="ficha-sello solo-historieta" title={sello.ayuda}>{T.trucho}</span>}
+          {sello?.tono === 'mal' && <span className="ficha-sello solo-historieta" title={sello.ayuda}>{sello.texto}</span>}
           {t.grade && <span className="ficha-nota"><Nota grade={t.grade} big title={`${a?.isLabel ?? ''}. ${GRADE_HELP[t.grade]}`} /></span>}
         </div>
         {/* lo que se ve tocable hace algo (la persona 2, 01/11): el título lo hace sonar; el artista y el disco, la biblioteca con esa búsqueda */}
@@ -243,7 +243,7 @@ ${T.tocarTitulo}`} disabled={!!t.missing} onClick={() => onPlay(t.id)}>{d.title}
             {a.soundStyle && <div><dt><Term label={T.sunaA} help={T.sunaATip} /></dt>
               <dd>{a.soundStyle.style} <span className="muted">({a.soundStyle.genre})</span>
                 {(t.genre ?? '').toLowerCase() !== a.soundStyle.style.toLowerCase() && <> <Boton size="sm" variant="ghost" onClick={() => onStage('genre', a.soundStyle!.style)}>{T.usarGenero}</Boton></>}</dd></div>}
-            {a.encoder && <div><dt>{/* idioma-ok */}Encoder</dt><dd>{a.encoder}{a.vbrMethod ? ` · ${a.vbrMethod}` : ''}</dd></div>}
+            {a.encoder && <div><dt>{T.encoder}</dt><dd>{a.encoder}{a.vbrMethod ? ` · ${a.vbrMethod}` : ''}</dd></div>}
           </dl>
           {a.sound.map((s, i) => <p key={i} className="hint">{s}</p>)}
         </section>

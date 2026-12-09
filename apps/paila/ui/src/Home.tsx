@@ -16,6 +16,7 @@ import ParaHacer from './ParaHacer'
 import Estado from './Estado'
 import { renglones, siguiente } from './Estado.lista'
 import { useEstado } from './hooks/useEstado'
+import { NOTA_DESDE_FABRICA, notasMalas } from '@paila/shared/nota-mala'
 import { Boton, Nota } from '@paila/diseno'
 import { textos, tr, cant, num } from '@paila/shared/idioma'
 import oreja1 from './assets/oreja-1.png'
@@ -33,7 +34,7 @@ const TITULO: [string, string][] = tr({
 const T = textos({
   seguir: { es: 'Seguir escuchando', en: 'Keep listening' },
   abrir: { es: 'Abrir', en: 'Open' },
-  nadaSuena: { es: 'No suena nada. Elegí una playlist o un disco de abajo, o un tema en la biblioteca (doble clic).', en: 'Nothing is playing. Pick a playlist or an album below, or a track in the library (double-click).' },
+  nadaSuena: { es: 'No suena nada. Elegí una playlist o un disco de abajo, o un tema en «Tu música» (doble clic).', en: 'Nothing is playing. Pick a playlist or an album below, or a track in "Your music" (double-click).' },
   abrirEsc: { es: 'Abrir Escuchando', en: 'Open Now playing' },
   siguiente: { es: 'A continuación', en: 'Up next' },
   oreja: { es: (nivel: string) => `Oreja: ${nivel}`, en: (nivel: string) => `Ear: ${nivel}` },
@@ -48,7 +49,13 @@ const T = textos({
   verCuales: { es: 'Ver cuáles', en: 'See which' },
   temasPorNota: { es: 'Temas por nota', en: 'Tracks by grade' },
   notaTip: { es: (g: string, k: number, ayuda: string) => `${g}: ${cant(k, 'tema', 'temas')}. ${ayuda}`, en: (g: string, k: number, ayuda: string) => `${g}: ${cant(k, 'track', 'tracks')}. ${ayuda}` },
-  limpiar: { es: 'Limpiar: qué conviene conseguir', en: 'Clean up: what to get' },
+  // cuántos temas se pueden mejorar (el autor, 09/12, en vez del viejo botón de limpiar): lo mismo que cuenta el estado
+  mejorar: { es: (k: number) => `${cant(k, 'tema se puede', 'temas se pueden')} conseguir mejor`, en: (k: number) => `${cant(k, 'track', 'tracks')} you can get in better quality` },
+  mejorarTip: {
+    es: 'Abre «Mejorar calidad»: los temas que tenés en mala calidad (desde la nota que elegiste ahí), los falsos sin pérdida y los inflados. No cuenta los que marcaste «Ignorar», los ya reemplazados ni los que dejaste como están.',
+    en: 'Opens "Improve quality": the tracks you have in poor quality (from the grade you chose there), fake lossless and inflated files. It doesn\'t count the ones you marked "Don\'t search", the ones already replaced or the ones you left as they are.',
+  },
+  mejorarSolo: { es: 'Mejorar calidad', en: 'Improve quality' },
   verProblemas: { es: 'Ver los problemas', en: 'See the problems' },
   tusPlaylists: { es: 'Tus playlists', en: 'Your playlists' },
   nPlaylists: { es: (k: number) => cant(k, 'playlist', 'playlists'), en: (k: number) => cant(k, 'playlist', 'playlists') },
@@ -110,12 +117,16 @@ export default function Home({ stats: all, scan, playlists, pendientes, playingI
   const ore = oreja(m.byGrade)
   const nivel = NIVELES_OREJA[ore.nivel]
   const total = m.total
-  const peores = (m.byGrade.D ?? 0) + (m.byGrade.F ?? 0)
   const analyzing = scan.running && scan.job === 'analysis'
   const [discos, setDiscos] = useState<RecentAlbum[] | null>(null)
   useEffect(() => { void window.paila.recentAlbums(10).then(setDiscos, () => setDiscos([])) }, [total])
   const estado = useEstado(all)
   const falta = !!estado && siguiente(renglones(estado)) != null
+  // los que suenan mal desde la nota elegida (core/estado-grupos.ts, sonido): el mismo número que dice la tarjeta del estado
+  const mejorables = estado?.grupos.sonido.n ?? null
+  // "Las peores": las notas que cuentan como malas con el ajuste de «Mejorar calidad» (de fábrica, D y F)
+  const malas = notasMalas(estado?.notaDesde ?? NOTA_DESDE_FABRICA)
+  const peores = malas.reduce((a, g) => a + (m.byGrade[g] ?? 0), 0)
   const pls = playlists.filter((p) => p.kind !== 'folder' && p.count > 0).sort((a, b) => b.count - a.count).slice(0, 7)
 
   return (
@@ -142,18 +153,19 @@ export default function Home({ stats: all, scan, playlists, pendientes, playingI
               <div className="titulo heroe-titulo">{TITULO[ore.nivel][0]}<br /><span className="acento">{TITULO[ore.nivel][1]}</span></div>
               <Termometro limpieza={ore.limpieza} nivel={ore.nivel} analizados={ore.analizados} analizando={analyzing} />
               {peores > 0 && (
-                <div className="heroe-peores">{T.peores} <Nota grade="D" /> {n(m.byGrade.D ?? 0)} <Nota grade="F" /> {n(m.byGrade.F ?? 0)} <button className="link" onClick={() => onProblem('low')}>{T.verCuales}</button></div>
+                <div className="heroe-peores">{T.peores} {malas.map((g) => <span key={g}><Nota grade={g} /> {n(m.byGrade[g] ?? 0)} </span>)}<button className="link" onClick={() => onProblem('low')}>{T.verCuales}</button></div>
               )}
               <div className="barra-notas" role="img" aria-label={T.temasPorNota}>
                 {GRADES.map((g) => <i key={g} style={{ flex: m.byGrade[g] || 0, background: GRADE_VAR[g] }} title={T.notaTip(g, m.byGrade[g] || 0, GRADE_HELP[g])} />)}
               </div>
               <div className="ley-notas">{GRADES.map((g) => <span key={g} title={GRADE_HELP[g]}><Nota grade={g} /> {n(m.byGrade[g] || 0)}</span>)}</div>
             </>)}
-            {/* mientras falte algo, el botón principal es el de la tarjeta del estado: acá uno solo, secundario (usabilidad, 27/10/2026) */}
+            {/* mientras falte algo, el botón principal es el de la tarjeta del estado: acá uno solo, secundario (usabilidad, 27/10/2026;
+                09/12): "N temas se pueden conseguir mejor" si hay, y si no «Ver los problemas» (el Centro también está en la barra) */}
             <div className="heroe-botones">
               {falta
-                ? <Boton variant="ghost" onClick={() => onGo('problemas')}>{T.verProblemas}</Boton>
-                : <><Boton onClick={() => onGo('wishlist')}>{T.limpiar}</Boton><Boton variant="ghost" onClick={() => onGo('problemas')}>{T.verProblemas}</Boton></>}
+                ? <>{mejorables ? <Boton variant="ghost" onClick={() => onGo('wishlist')} title={T.mejorarTip}>{T.mejorar(mejorables)}</Boton> : <Boton variant="ghost" onClick={() => onGo('problemas')}>{T.verProblemas}</Boton>}</>
+                : <>{mejorables !== 0 && <Boton onClick={() => onGo('wishlist')} title={T.mejorarTip}>{mejorables ? T.mejorar(mejorables) : T.mejorarSolo}</Boton>}<Boton variant="ghost" onClick={() => onGo('problemas')}>{T.verProblemas}</Boton></>}
             </div>
           </div>
         </section>

@@ -47,8 +47,6 @@ const T = textos({
   otrosGeneros: { es: 'Otros géneros', en: 'Other genres' },
   sinGenero: { es: 'Ningún tema tiene género. Completalo en Completar desde internet.', en: 'No track has a genre. Add it in Fill in from the internet.' },
   faltaGenero: { es: (k: number) => `${cant(k, 'tema no tiene', 'temas no tienen')} género y no ${k === 1 ? 'está' : 'están'} en el gráfico.`, en: (k: number) => `${cant(k, 'track has', 'tracks have')} no genre and ${k === 1 ? "isn't" : "aren't"} in the chart.` },
-  porPais: { es: 'Por país', en: 'By country' },
-  paisNo: { es: 'De dónde son tus artistas se ve en la pestaña Artistas, en «De dónde son».', en: 'Where your artists are from is on the Artists tab, under "Where they are from".' },
   masDiscos: { es: 'Artistas con más discos', en: 'Artists with the most albums' },
   masDiscosInfo: { es: 'Cuenta discos distintos (carpetas con el mismo álbum), no temas. Los compilados de Varios Artistas no cuentan para nadie.', en: "It counts different albums (folders with the same album), not tracks. Various Artists compilations don't count for anyone." },
   discosArtista: { es: 'Discos por artista', en: 'Albums per artist' },
@@ -118,8 +116,6 @@ export default function Stats() {
         ) : <Aviso>{T.sinGenero}</Aviso>}
         {s.genres.length > 0 && missingGenre > 0 && <p className="muted small">{T.faltaGenero(missingGenre)}</p>}
 
-        <Cabecera titulo={T.porPais} />
-        <Aviso>{T.paisNo}</Aviso>
       </>)}
 
       {tab === 'artistas' && (<>

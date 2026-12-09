@@ -11,7 +11,7 @@ const E = textos({
   yaEstaba: { es: 'Ya estaba', en: 'Already had it' },
   noEncontrado: { es: 'No se encontró', en: 'Not found' },
   fallo: { es: 'No se pudo', en: "Couldn't get it" },
-  cancelado: { es: 'Cortado', en: 'Stopped' },
+  cancelado: { es: 'Parado', en: 'Stopped' },
 })
 
 export const ESTADO: Record<TrackState, { tone: TonoPildora; label: string }> = {
@@ -39,8 +39,8 @@ export const TIP = textos({
     en: "The file where sockseek keeps your Soulseek account and its preferences (sockseek.conf). NAPIA doesn't read or store your password: it only checks whether one is set.",
   },
   lista: {
-    es: 'Una lista de temas: un CSV bajado de Exportify, Chosic o TuneMyMusic (por ejemplo de una playlist de Spotify), un texto con un "Artista - Tema" por renglón, o lo que exporta PAILA desde la lista «Faltan o suenan mal».',
-    en: 'A list of tracks: a CSV from Exportify, Chosic or TuneMyMusic (for example from a Spotify playlist), a text with one "Artist - Track" per line, or what PAILA exports from the "Missing or low quality" list.',
+    es: 'Una lista de temas: un CSV bajado de Exportify, Chosic o TuneMyMusic (por ejemplo de una playlist de Spotify), un texto con un "Artista - Tema" por renglón, o lo que exporta PAILA (desde «Mejorar calidad» o desde una lista que trajiste).',
+    en: 'A list of tracks: a CSV from Exportify, Chosic or TuneMyMusic (for example from a Spotify playlist), a text with one "Artist - Track" per line, or what PAILA exports (from "Improve quality" or from a list you brought in).',
   },
   nombre: {
     es: 'Los temas quedan en una carpeta con este nombre, y NAPIA recuerda lo que ya bajó de esa lista. Con el mismo nombre, la próxima vez lo saltea.',
@@ -51,8 +51,24 @@ export const TIP = textos({
     en: 'kbps: how much information per second an MP3 keeps. 320 is the maximum; with less you lose details that you can hear on good speakers.',
   },
   laQueHaya: {
-    es: 'No descarta nada, pero entre lo que encuentra elige en este orden: primero sin pérdida (FLAC, WAV, AIFF), después MP3 de 320 kbps y, si no hay, lo que haya. Igual, NAPIA revisa la calidad real de cada tema: lo que dice ser algo que no es (un MP3 inflado, un FLAC falso) lo aparta y busca otra copia.',
-    en: "It doesn't rule anything out, but among what it finds it picks in this order: lossless first (FLAC, WAV, AIFF), then 320 kbps MP3 and, if there's none, whatever is there. NAPIA still checks the real quality of each track: anything that claims to be something it isn't (an inflated MP3, a fake FLAC) is set aside and another copy is looked for.",
+    es: 'No descarta nada, pero entre lo que encuentra elige en este orden: primero sin pérdida (FLAC, WAV, AIFF), después MP3 de 320 kbps y, si no hay, lo que haya. Igual, NAPIA revisa la calidad real de cada tema: lo que dice ser algo que no es (un MP3 inflado, o un falso sin pérdida: un FLAC que viene de un MP3) lo aparta y busca otra copia.',
+    en: "It doesn't rule anything out, but among what it finds it picks in this order: lossless first (FLAC, WAV, AIFF), then 320 kbps MP3 and, if there's none, whatever is there. NAPIA still checks the real quality of each track: anything that claims to be something it isn't (an inflated MP3, or a fake lossless: a FLAC that comes from an MP3) is set aside and another copy is looked for.",
+  },
+  notaMinima: {
+    es: 'La nota es la de PAILA, de A+ a F. Acá elegís desde qué nota sirve lo que baja. NAPIA le pide a sockseek solo lo que puede sacar esa nota y, apenas llega cada tema, le pone la nota de verdad: lo que queda debajo va a la carpeta «descartados» de la lista (no se borra) y se busca de otro usuario. Con una nota alta va a encontrar menos.',
+    en: "The grade is PAILA's, from A+ to F. Here you choose from which grade a download is good enough. NAPIA asks sockseek only for what can get that grade and, as soon as each track arrives, gives it its real grade: anything below goes to the list's “descartados” folder (it isn't deleted) and is looked for from another user. With a high grade it will find fewer.",
+  },
+  notaB: {
+    es: 'B: un MP3 de 320 kbps que suena a 320 de verdad, o un archivo sin pérdida. Un MP3 inflado (dice 320 pero suena a 192) es C o menos y no sirve.',
+    en: "B: a 320 kbps MP3 that really sounds like 320, or a lossless file. An inflated MP3 (it says 320 but sounds like 192) is C or lower and doesn't count.",
+  },
+  notaA: {
+    es: 'La nota es la de PAILA. A: un archivo sin pérdida que llega hasta arriba, como un CD. Un MP3, aunque sea de 320 kbps, es B como mucho. NAPIA le pide a sockseek solo FLAC, WAV o AIFF y, apenas llega cada tema, le pone la nota. Si no es A (por ejemplo, un FLAC que por dentro es un MP3), lo aparta a la carpeta «descartados» de la lista (no lo borra) y lo busca de otro usuario.',
+    en: "The grade is PAILA's. A: a lossless file that reaches all the way up, like a CD. An MP3, even at 320 kbps, is B at most. NAPIA asks sockseek for FLAC, WAV or AIFF only and grades each track as soon as it arrives. If it isn't A (for example, a FLAC that's really an MP3 inside), it moves it to the list's “descartados” folder (it doesn't delete it) and looks for it from another user.",
+  },
+  notaAmas: {
+    es: 'A+: hi-res de verdad. El archivo es de más de 48 kHz y tiene sonido arriba de los 23 kHz, donde un CD ya no llega. Muchos «hi-res» son un CD pasado a 96 kHz: esos son A, y NAPIA los aparta igual. Le pide a sockseek solo sin pérdida de más de 48 kHz, primero de 24 bits; lo que no llega a A+ va a «descartados» (no se borra) y se busca de otro usuario.',
+    en: "A+: real hi-res. The file is above 48 kHz and has sound above 23 kHz, where a CD can't reach. Many “hi-res” files are a CD converted to 96 kHz: those are A, and NAPIA sets them aside too. It asks sockseek for lossless above 48 kHz only, 24-bit first; whatever doesn't reach A+ goes to “descartados” (it isn't deleted) and is looked for from another user.",
   },
   sinPerdida: {
     es: 'Sin pérdida (FLAC, WAV, AIFF): el sonido completo, como en el disco original. Pesan más y hay menos.',
@@ -63,8 +79,8 @@ export const TIP = textos({
     en: 'Spotify adds things like "- 2011 Remaster" to many titles, and on Soulseek almost nobody names them that way. Removing it helps find them.',
   },
   yaTenes: {
-    es: 'NAPIA mira la biblioteca de PAILA (sin tocarla) y no baja los temas que ya tenés bien: mismo artista, mismo título, la misma duración y buena calidad (nota A o B). Lo que tenés en mala calidad se baja igual y se queda solo si es claramente mejor que tu copia. Si lo que tenés es otra versión (en vivo, remix), o en la lista «Faltan o suenan mal» dijiste que «No es», ese sí se baja.',
-    en: "NAPIA looks at PAILA's library (without touching it) and doesn't download tracks you already have in good shape: same artist, same title, same length and good quality (grade A or B). What you have in poor quality is downloaded anyway and kept only if it's clearly better than your copy. If what you have is another version (live, remix), or in the \"Missing or low quality\" list you said “It's not”, that one is downloaded.",
+    es: 'NAPIA mira la biblioteca de PAILA (sin tocarla) y no baja los temas que ya tenés bien: mismo artista, mismo título, la misma duración y buena calidad (nota A o B). Lo que tenés en mala calidad se baja igual y se queda solo si es claramente mejor que tu copia. Si lo que tenés es otra versión (en vivo, remix), o al traer una lista en PAILA dijiste que «No es», ese sí se baja.',
+    en: "NAPIA looks at PAILA's library (without touching it) and doesn't download tracks you already have in good shape: same artist, same title, same length and good quality (grade A or B). What you have in poor quality is downloaded anyway and kept only if it's clearly better than your copy. If what you have is another version (live, remix), or when bringing in a list in PAILA you said “It isn't”, that one is downloaded.",
   },
   nombres: {
     es: 'En Soulseek los archivos se llaman de cualquier forma y los datos de adentro (artista, título) vienen vacíos o rotos. Con esto, lo que llega se llama como en la lista y lleva ese artista y ese título adentro del archivo (se revisa que el sonido quede idéntico). Si el archivo dice otra versión («Extended Mix»), se deja como vino. El resto (mayúsculas, disco, tapa) lo arregla PAILA desde la Bandeja.',
@@ -87,7 +103,7 @@ export const TIP = textos({
     en: "On Soulseek it's normal for some users not to answer or to drop the connection. sockseek tries another one on its own: you don't need to do anything.",
   },
   aMedias: {
-    es: 'Archivos que no llegaron enteros (por ejemplo, porque se cortó la bajada). Se retoman la próxima vez que bajes la misma lista.',
+    es: 'Archivos que no llegaron enteros (por ejemplo, porque se paró la bajada). Se retoman la próxima vez que bajes la misma lista.',
     en: 'Files that didn\'t arrive whole (for example because the download was stopped). They resume the next time you download the same list.',
   },
   noEncontrado: {
@@ -115,8 +131,8 @@ export const TIP = textos({
     en: "It's a modified version of sockseek (and of the Soulseek.NET library), built for NAPIA with a connection brake: it isn't the official one and its authors don't maintain or endorse it. It identifies itself to Soulseek with its own client number. Details and licenses: recursos\\sockseek\\AVISO.txt.",
   },
   freno: {
-    es: 'Con el puerto cerrado, cada usuario que tiene lo que buscás pide que lo llames, y sockseek los llama a todos a la vez: miles. El sockseek con freno de NAPIA los llama de a pocos, así el router no se traba.',
-    en: "With the port closed, every user who has what you're looking for asks you to call them, and sockseek calls them all at once: thousands. NAPIA's sockseek with the brake calls just a few at a time, so the router doesn't choke.",
+    es: 'Con el puerto cerrado, cada usuario que tiene lo que buscás pide que lo llames, y sockseek los llama a todos a la vez: miles. El sockseek modificado para NAPIA los llama de a pocos, así el router no se traba.',
+    en: "With the port closed, every user who has what you're looking for asks you to call them, and sockseek calls them all at once: thousands. The sockseek modified for NAPIA calls just a few at a time, so the router doesn't choke.",
   },
   upnp: {
     es: 'UPnP: una opción del router que deja que los programas de tu compu le pidan abrir un puerto solos. La usan las consolas de juegos, muchos programas para compartir y NAPIA.',

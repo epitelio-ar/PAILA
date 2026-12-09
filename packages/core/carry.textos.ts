@@ -36,7 +36,7 @@ export const T = textos({
     en: (falta: number, hay: number) => `There isn't enough space: ${gb(falta)} GB are needed and there are ${gb(hay)} GB free`,
   },
   dentroAviso: {
-    es: 'El destino está dentro de tu biblioteca: elegí otra carpeta (si no, PAILA va a ver las copias como temas repetidos)',
+    es: 'El destino está dentro de tu biblioteca: elegí otra carpeta (si no, PAILA va a ver las copias como temas duplicados)',
     en: "The destination is inside your library: choose another folder (otherwise PAILA will see the copies as duplicate tracks)",
   },
   dentro: { es: 'El destino está dentro de tu biblioteca: elegí otra carpeta', en: 'The destination is inside your library: choose another folder' },

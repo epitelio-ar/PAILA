@@ -22,8 +22,8 @@ const T = textos({
     en: (g: number, v: number) => `${cant(g, 'group', 'groups')} of duplicates${v ? ` and ${v} of versions` : ''}`,
   },
   ocultos: {
-    es: (k: number) => ` (${k} ${k === 1 ? 'no se muestra porque ya lo marcaste' : 'no se muestran porque ya los marcaste'} como "No son repetidos")`,
-    en: (k: number) => ` (${k} ${k === 1 ? "isn't shown because you already marked it" : "aren't shown because you already marked them"} as "They aren't repeats")`,
+    es: (k: number) => ` (${k} ${k === 1 ? 'no se muestra porque ya lo marcaste' : 'no se muestran porque ya los marcaste'} como "No son duplicados")`,
+    en: (k: number) => ` (${k} ${k === 1 ? "isn't shown because you already marked it" : "aren't shown because you already marked them"} as "They aren't duplicates")`,
   },
   aFlac: { es: 'Pasando WAV y AIFF a FLAC', en: 'Turning WAV and AIFF into FLAC' },
   convertidos: {

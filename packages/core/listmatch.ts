@@ -17,6 +17,7 @@ import { stripJunk } from './tagactions'
 import { versionRe } from './versionwords'
 import { similarity } from './online/hits'
 import { textos } from '@paila/shared/idioma'
+import { esMala, type NotaDesde } from '@paila/shared/nota-mala'
 
 /** Por qué se emparejó así (se muestra y se guarda con el pedido). Las versiones ("en vivo", "remix") son datos: no se traducen. */
 const T = textos({
@@ -37,18 +38,18 @@ const T = textos({
   exactoDura: { es: (a: string, b: string) => `El mismo artista y el mismo título, y dura lo mismo (${a} y ${b})`, en: (a: string, b: string) => `The same artist and the same title, and it's the same length (${a} and ${b})` },
   exactoSolo: { es: 'El mismo artista y el mismo título, y es la única versión que tenés', en: "The same artist and the same title, and it's the only version you have" },
   comun: { es: 'la común', en: 'the regular one' },
-  elPedido: { es: (d: string) => `; el pedido, ${d}`, en: (d: string) => `; the requested one, ${d}` },
+  elPedido: { es: (d: string) => `; el de la lista, ${d}`, en: (d: string) => `; the one on the list, ${d}` },
   otraVersion: {
-    es: (t: string, dur: string, tuya: string, pedido: string) => `Tenés «${t}»${dur}, pero es otra versión: la tuya es ${tuya} y el pedido ${pedido}`,
-    en: (t: string, dur: string, tuya: string, pedido: string) => `You have «${t}»${dur}, but it's another version: yours is ${tuya} and the requested one ${pedido}`,
+    es: (t: string, dur: string, tuya: string, pedido: string) => `Tenés «${t}»${dur}, pero es otra versión: la tuya es ${tuya} y la de la lista, ${pedido}`,
+    en: (t: string, dur: string, tuya: string, pedido: string) => `You have «${t}»${dur}, but it's another version: yours is ${tuya} and the one on the list ${pedido}`,
   },
   otroArtista: {
     es: (t: string, dur: string) => `Tenés «${t}»${dur}: el mismo tema por otro artista (un cover o el original). Confirmá si te sirve`,
     en: (t: string, dur: string) => `You have «${t}»${dur}: the same song by another artist (a cover or the original). Confirm whether it works for you`,
   },
   otraDuracion: {
-    es: (t: string, a: string, b: string) => `Tenés «${t}», pero dura ${a} y el pedido ${b}: parece otra versión`,
-    en: (t: string, a: string, b: string) => `You have «${t}», but it's ${a} long and the requested one ${b}: it looks like another version`,
+    es: (t: string, a: string, b: string) => `Tenés «${t}», pero dura ${a} y el de la lista, ${b}: parece otra versión`,
+    en: (t: string, a: string, b: string) => `You have «${t}», but it's ${a} long and the one on the list ${b}: it looks like another version`,
   },
 })
 
@@ -86,14 +87,14 @@ export interface MatchDeps {
   deezer?: (isrc: string) => { artist: string; title: string; length: number | null; fileIds: number[] } | null
 }
 
-const isLow = (t: LibTrack) => (RANK[t.grade ?? ''] ?? -1) >= 4 || (t.flags ?? '').split(',').some((f) => LOW_FLAGS.includes(f))
+const isLow = (t: LibTrack, desde?: NotaDesde) => esMala(t.grade, desde) || (t.flags ?? '').split(',').some((f) => LOW_FLAGS.includes(f))
 /** De varias copias, la mejor (la que va a la playlist): nota más alta, sin problemas, con tags. */
 const better = (a: LibTrack, b: LibTrack) => Number(isLow(a)) - Number(isLow(b)) || (RANK[a.grade ?? ''] ?? 6) - (RANK[b.grade ?? ''] ?? 6) || Number(!a.artist) - Number(!b.artist) || a.id - b.id
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
 const wordsOf = (title: string) => fold(stripJunk(title)).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4)
 const shown = (t: LibTrack) => t.title ? `${t.artist ? `${t.artist} - ` : ''}${t.title}` : t.rel.split('/').pop()!
 
-/** ¿Es mala calidad? (nota D o F, inflado o lossless falso: lo mismo que la lista «Faltan o suenan mal»). */
+/** ¿Es mala calidad? (nota mala desde `desde`, de fábrica D y F; inflado o lossless falso: lo mismo que «Mejorar calidad»). */
 export const lowQuality = isLow
 
 /** Arma el índice de la biblioteca una vez y empareja cada tema de la lista. */

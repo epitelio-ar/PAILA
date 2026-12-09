@@ -24,8 +24,8 @@ export const T = textos({
   },
   comprimidoA: { es: (sr: string) => `Viene de un archivo comprimido a ${sr}`, en: (sr: string) => `Made from a compressed file at ${sr}` },
   nadieVende: {
-    es: (sr: string, year: number | null) => `Ningún disco ni tienda vende música a ${sr}${year ? ` (y este tema es de ${year})` : ''}: se hizo a partir de un archivo comprimido, como el audio de un juego, una radio o una página. Le faltan los agudos y conviene conseguir otra versión.`,
-    en: (sr: string, year: number | null) => `No record or store sells music at ${sr}${year ? ` (and this track is from ${year})` : ''}: it was made from a compressed file, like the audio from a game, a radio stream or a website. It's missing the highs, so it's worth getting another version.`,
+    es: (sr: string, year: number | null) => `Ningún disco sale a ${sr}${year ? ` (y este tema es de ${year})` : ''}: se hizo a partir de un archivo comprimido, como el audio de un juego, una radio o una página. Le faltan los agudos y conviene conseguir otra versión.`,
+    en: (sr: string, year: number | null) => `No record is released at ${sr}${year ? ` (and this track is from ${year})` : ''}: it was made from a compressed file, like the audio from a game, a radio stream or a website. It's missing the highs, so it's worth getting another version.`,
   },
   sinPerdidaPeroA: { es: (sr: string) => `Sin pérdida, pero a ${sr}`, en: (sr: string) => `Lossless, but at ${sr}` },
   noDisfrazado: {

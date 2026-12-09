@@ -15,10 +15,10 @@ const T = textos({
   numero: { es: 'N.º', en: 'No.' },
   verFicha: { es: 'Ver la ficha', en: 'See track details' },
   verFichaTip: { es: 'Ver la ficha de este tema', en: 'See this track’s details' },
-  delArtista: { es: (a: string) => `Ver en la biblioteca los temas de ${a}`, en: (a: string) => `See ${a}’s tracks in the library` },
-  delDisco: { es: (a: string) => `Ver en la biblioteca los temas de «${a}»`, en: (a: string) => `See the tracks of “${a}” in the library` },
+  delArtista: { es: (a: string) => `Ver en «Tu música» los temas de ${a}`, en: (a: string) => `See ${a}’s tracks in “Your music”` },
+  delDisco: { es: (a: string) => `Ver en «Tu música» los temas de «${a}»`, en: (a: string) => `See the tracks of “${a}” in “Your music”` },
   nada: { es: 'No suena nada', en: 'Nothing is playing' },
-  elegi: { es: 'Elegí un tema en la biblioteca y dale play (doble clic o barra espaciadora).', en: 'Pick a track in the library and hit play (double-click or Space).' },
+  elegi: { es: 'Elegí un tema en «Tu música» y dale play (doble clic o barra espaciadora).', en: 'Pick a track in "Your music" and hit play (double-click or Space).' },
 })
 
 interface Props {

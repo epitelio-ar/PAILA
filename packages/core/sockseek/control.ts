@@ -16,7 +16,7 @@
 // La lista baja en tramos (tramos.ts): la otra fuente se busca al terminar cada tramo, no al final de la lista. Y un tema que,
 // mientras baja, ya suena trucho en un pedazo (muestra.ts) se corta igual que una fuente lenta (`porMuestra`).
 // Tests: tests/napia-calidad.test.ts, napia-lentitud.test.ts y napia-tramos.test.ts.
-import type { Calidad, CopiaTuya, CuentaCalidad, MotivoTrucho, RevisionCalidad, TrackProgress } from '@paila/shared/napia'
+import type { CopiaTuya, CuentaCalidad, MotivoTrucho, RevisionCalidad, TrackProgress, Pedido as PedidoCalidad } from '@paila/shared/napia'
 import { Reparto } from './carpetas'
 import { esMejor, type Revision } from './calidad'
 import { otraVersion } from './otraversion'
@@ -26,8 +26,8 @@ import { textos } from '@paila/shared/idioma'
 const T = textos({
   soloLentas: { es: 'Solo se encontró en fuentes muy lentas. Probá más tarde.', en: 'Only found from very slow sources. Try again later.' },
   soloMuestra: {
-    es: 'Solo se encontró trucho: mientras bajaba, ya sonaba mal, y se cortó. Probá buscarlo de otra forma.',
-    en: 'Only found bogus: it already sounded bad while downloading, so it was cut. Try searching for it another way.',
+    es: 'Solo se encontró trucho: mientras bajaba, ya sonaba mal, y se paró. Probá buscarlo de otra forma.',
+    en: 'Only found bogus: it already sounded bad while downloading, so it was stopped. Try searching for it another way.',
   },
   suenaOtra: { es: 'suena distinto a la tuya: en vivo, remix u otro master', en: 'sounds different from yours: live, remix or another master' },
   esOtroTema: { es: 'por el sonido, es otro tema', en: 'by its sound, it is another track' },
@@ -52,9 +52,9 @@ export interface ControlOpciones {
   /** La carpeta de trabajo de sockseek y la de la lista. */
   trabajo: string
   carpeta: string
-  calidad: Calidad
+  calidad: PedidoCalidad
   /** Revisa un archivo. null: no se puede (sin ffmpeg): todo pasa sin revisar. */
-  revisar: ((file: string, calidad: Calidad) => Promise<Revision>) | null
+  revisar: ((file: string, pedido: PedidoCalidad) => Promise<Revision>) | null
   onCambio?: () => void
   maxFuentes?: number
   /** La copia que ya tenés de cada tema que viene a reemplazarla (null: no la tenés, o no se reemplaza nada). */

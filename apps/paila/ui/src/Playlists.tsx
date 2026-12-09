@@ -34,11 +34,11 @@ const T = textos({
   mejorarTip: { es: 'Cambia los temas por una versión mejor que ya tengas en la biblioteca', en: 'Swaps the tracks for a better version you already have in the library' },
   limpiar: { es: 'Limpiar…', en: 'Clean up…' },
   limpiarTip: {
-    es: 'Saca los temas repetidos en otra calidad (deja el mejor) y los que desaparecieron hace rato. Muestra antes qué saca y se puede deshacer',
-    en: 'Removes tracks repeated in another quality (keeps the best one) and the ones that went missing a while ago. It shows you what it removes first, and you can undo it',
+    es: 'Saca los temas duplicados en otra calidad (deja el mejor) y los que desaparecieron hace rato. Muestra antes qué saca y se puede deshacer',
+    en: 'Removes duplicate tracks in another quality (keeps the best one) and the ones that went missing a while ago. It shows you what it removes first, and you can undo it',
   },
   fusionar: { es: 'Fusionar…', en: 'Merge…' },
-  fusionarTip: { es: 'Arma una playlist nueva con esta y otras, sin repetidos', en: 'Makes a new playlist from this one and others, with no repeats' },
+  fusionarTip: { es: 'Arma una playlist nueva con esta y otras, sin duplicados', en: 'Makes a new playlist from this one and others, with no duplicates' },
   ordenar: { es: 'Ordenar por tono y BPM', en: 'Sort by key and BPM' },
   ordenarTip: { es: 'Ordena la lista para que cada tema combine con el siguiente por tono y BPM', en: 'Sorts the list so each track blends with the next one by key and BPM' },
   aPendrive: { es: 'A pendrive o carpeta…', en: 'To a USB stick or folder…' },
@@ -58,8 +58,8 @@ const T = textos({
   },
   borrarDeshacer: { es: 'Se puede deshacer desde el Historial.', en: 'You can undo it from History.' },
   borrarPedidos: {
-    es: 'Lo que le falta sigue en la lista «Faltan o suenan mal», pero ya no se puede filtrar por esta playlist.',
-    en: "What it's missing stays on the «Missing or low quality» list, but you can no longer filter it by this playlist.",
+    es: 'Lo que le falta sigue anotado para conseguir, pero ya no se puede filtrar por esta playlist.',
+    en: "What it's missing stays noted down to get, but you can no longer filter it by this playlist.",
   },
   siBorrar: { es: 'Sí, borrar', en: 'Yes, delete' },
   no: { es: 'No', en: 'No' },
@@ -127,7 +127,7 @@ export function PlaylistTools({ nodes, activeId, onCreate, onImport }: {
 
 /**
  * La pregunta antes de borrar una playlist (desde el ⋯, el clic derecho o Supr): si armaba un pedido de "Traer una lista",
- * avisa que lo que le falta queda en la lista «Faltan o suenan mal» sin poder filtrarse por ella (uso real del 24/10).
+ * avisa que lo que le falta queda anotado para conseguir sin poder filtrarse por ella (uso real del 24/10).
  */
 export function BorrarPregunta({ node, onYes, onNo }: { node: PlaylistNode; onYes: () => void; onNo: () => void }) {
   const [pedidos, setPedidos] = useState(0)

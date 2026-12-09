@@ -31,12 +31,12 @@ export const sinRemaster = (t: string) => { const x = t.replace(REMASTER_FIN, ''
 const limpio = (t: string): { titulo: string; clase?: 'remaster' } => { const x = sinRemaster(t); return x === t ? { titulo: t } : { titulo: x, clase: 'remaster' } }
 
 /** MusicBrainz contesta 503 cuando se le pide seguido (también si otra NAPIA o PAILA acaba de preguntar): se espera y se prueba otra vez. */
-async function conReintento(pedir: Pedir, url: string, esperar: (ms: number) => Promise<void>, veces = 3): Promise<unknown> {
+export async function conReintento(pedir: Pedir, url: string, esperar: (ms: number) => Promise<void>, veces = 3): Promise<unknown> {
   for (let i = 1; ; i++) {
     try { return await pedir(url) } catch (e) { if (i >= veces || !/\b(503|429)\b/.test((e as Error).message)) throw e; await esperar(1500 * i) }
   }
 }
-const dormir = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+export const dormir = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** "Alma fuerte" → "Almafuerte": el nombre todo junto (sin espacios, guiones ni puntos), si cambia algo. */
 export const artistaJunto = (a: string): string | null => {

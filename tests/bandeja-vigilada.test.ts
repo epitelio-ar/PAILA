@@ -121,11 +121,11 @@ describe('faltan o suenan mal', () => {
     expect(listName('Divididos', 'Salir a asustar - En vivo', 'Rock/Salir a asustar - En vivo.mp3')).toEqual({ artist: 'Divididos', title: 'Salir a asustar - En vivo' })
     expect(listName('Tan Bionica', 'Ella - Tan Bionica', 'Tan Bionica - Ella.mp3').artist).toBe('Tan Bionica')
     // con la casilla de nota apagada (y sin lossless falsos), no entra nada de esto
-    expect(wanted.list({ bad: false, fair: false, fakes: false, rekordbox: false })).toEqual([])
+    expect(wanted.list({ desde: null, fakes: false, rekordbox: false })).toEqual([])
   })
 
   it('"puede venir de un MP3" (B, corte en seco en 19,5 kHz): solo con su casilla, para buscar el original (23/10/2026)', () => { const id = idOf('Bien/e.flac'), set = (g: string, f: string | null) => lib.db.prepare('UPDATE analysis SET grade = ?, flags = ? WHERE file_id = ?').run(g, f, id), was = lib.db.prepare('SELECT grade, flags FROM analysis WHERE file_id = ?').get(id) as { grade: string; flags: string | null }; set('B', 'cut20,cut20_mp3like')
-    try { expect([wanted.list().some((i) => i.fileId === id), wanted.list({ bad: false, fair: false, fakes: false, rekordbox: false, mp3like: true }).find((i) => i.fileId === id)]).toMatchObject([false, { reasons: ['puede_mp3'], want: expect.stringMatching(/original sin pérdida/) }]) } finally { set(was.grade, was.flags) } })
+    try { expect([wanted.list().some((i) => i.fileId === id), wanted.list({ desde: null, fakes: false, rekordbox: false, mp3like: true }).find((i) => i.fileId === id)]).toMatchObject([false, { reasons: ['puede_mp3'], want: expect.stringMatching(/original sin pérdida/) }]) } finally { set(was.grade, was.flags) } })
   it('suma con un clic el tema que falta (el mismo audio con otro título, de Duplicados), sin repetirlo', () => {
     const k = wanted.addMissing('Maceo Plex', 'Conjure Drama', idOf('Conjure Drama.mp3'))
     expect(wanted.addMissing('maceo plex', 'CONJURE DRAMA')).toBe(k)
@@ -137,7 +137,7 @@ describe('faltan o suenan mal', () => {
     wanted.setStatus(`f${idOf('Revisar/c.mp3')}`, 'ignorar')
     const csv = wanted.export('csv')
     const lines = csv.text.replace(/^﻿/, '').trim().split('\r\n')
-    expect(lines[0]).toBe('Artista;Título;Álbum;Duración;Calidad actual;Conviene conseguir;Estado;Pedido') // Pedido: la lista traída de la que viene (core/requests.ts)
+    expect(lines[0]).toBe('Artista;Título;Álbum;Duración;Calidad actual;Conviene conseguir;Estado;Lista') // Lista: la lista traída de la que viene (core/requests.ts)
     expect(lines.some((l) => l.startsWith('La Renga;Bien Alto;Detonador;0:40;MP3 96 kbps'))).toBe(true)
     expect(csv.text).not.toContain('Para Revisar')
     expect(csv.marked).toBe(csv.count)

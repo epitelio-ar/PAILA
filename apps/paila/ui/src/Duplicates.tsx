@@ -261,7 +261,7 @@ ${tags}`}><b>{base(it.rel)}</b></TemaFicha>
 
 /**
  * El mismo audio con títulos de temas distintos: uno está mal nombrado y el otro tema quizás no lo tenés. Un botón por
- * título suma ese tema a la lista «Faltan o suenan mal» (con el archivo que tiene ese título, para recordar por qué).
+ * título anota ese tema para conseguir (con el archivo que tiene ese título, para recordar por qué).
  */
 function MissingButtons({ items }: { items: DupItem[] }) {
   const [added, setAdded] = useState<Set<string>>(new Set())

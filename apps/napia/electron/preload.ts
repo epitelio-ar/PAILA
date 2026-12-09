@@ -20,6 +20,11 @@ const api: NapiaApi = {
   initialList: () => ipcRenderer.invoke('napia:initialList'),
   buscarDisco: (artista, titulo) => ipcRenderer.invoke('napia:buscarDisco', artista, titulo),
   temasDisco: (e) => ipcRenderer.invoke('napia:temasDisco', e),
+  discografia: (a) => ipcRenderer.invoke('napia:discografia', a),
+  temasDeDisco: (d, a) => ipcRenderer.invoke('napia:temasDeDisco', d, a),
+  buscarMusica: (texto) => ipcRenderer.invoke('napia:buscar', texto),
+  masEscuchado: (a, cuantos) => ipcRenderer.invoke('napia:masEscuchado', a, cuantos),
+  playlistDeezer: (p) => ipcRenderer.invoke('napia:playlistDeezer', p),
   estilo: () => ipcRenderer.invoke('napia:estilo'),
   onEstilo: (cb) => {
     const fn = (_e: unknown, e: 'actual' | 'historieta') => cb(e)

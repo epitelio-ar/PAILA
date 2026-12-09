@@ -6,6 +6,7 @@ import { queryTracks, type TableQuery } from '@paila/shared/tableview'
 import type { SortKey } from '../TrackTable'
 import type { ProblemKey } from '../problems'
 import { useBigTable, type TableRows } from './useBigTable'
+import { useNotaDesde } from './useEstado'
 
 const noop = () => {}
 
@@ -16,12 +17,13 @@ export function useTableView(lib: { tracks: Track[]; big: boolean; version: numb
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'artist', dir: 1 })
   const deferredQuery = useDeferredValue(query)
-  const q: TableQuery = { kind, problem, query: lib.big ? query : deferredQuery, plIds, sort }
+  const desde = useNotaDesde()
+  const q: TableQuery = { kind, problem, query: lib.big ? query : deferredQuery, plIds, sort, desde }
 
   // Biblioteca chica: todo acá, como siempre.
   const byId = useMemo(() => new Map(lib.tracks.map((t) => [t.id, t])), [lib.tracks])
   const visible = useMemo(() => (lib.big ? [] : queryTracks(lib.tracks, q).map((t) => t.id)),
-    [lib.tracks, lib.big, kind, deferredQuery, sort, problem, plIds])
+    [lib.tracks, lib.big, kind, deferredQuery, sort, problem, plIds, desde])
   const small = useMemo<TableRows>(() => ({ ids: visible, get: (id) => byId.get(id), need: noop, tick: 0, loading: false }), [visible, byId])
 
   // Biblioteca grande: el proceso principal filtra, ordena y manda solo lo que se ve.

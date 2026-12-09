@@ -61,7 +61,7 @@ export const T = textos({
   // la confianza se guarda como alta / media / baja (core/analysis/grade.ts)
   confianzaValor: { es: (c: S) => c, en: (c: S) => ({ alta: 'high', media: 'medium', baja: 'low' } as Record<string, string>)[c] ?? c },
   marcas: { es: 'Marcas', en: 'Flags' },
-  bitrateReal: { es: 'Bitrate real', en: 'Real bitrate' },
+  bitrateReal: { es: 'Calidad real del archivo (kbps)', en: 'Real file quality (kbps)' },
   corteAgudos: { es: 'Corte de agudos', en: 'High-frequency cutoff' },
   corteValor: { es: (hz: S, caida: S) => `${hz} Hz (caída ${caida} dB)`, en: (hz: S, caida: S) => `${hz} Hz (drop ${caida} dB)` },
   volumen: { es: 'Volumen (LUFS)', en: 'Loudness (LUFS)' },
@@ -70,7 +70,7 @@ export const T = textos({
   recortes: { es: 'Recortes', en: 'Clipping' },
   correlacion: { es: 'Correlación estéreo', en: 'Stereo correlation' },
   bitsReales: { es: 'Bits reales', en: 'Real bits' },
-  codificador: { es: 'Codificador', en: 'Encoder' },
+  codificador: { es: 'Programa que lo comprimió', en: 'Program that compressed it' },
   corteLame: { es: 'Corte LAME', en: 'LAME cutoff' },
   analizado: { es: 'Analizado', en: 'Analyzed' },
   tardo: { es: 'Tardó', en: 'Took' },
@@ -139,7 +139,7 @@ export const T = textos({
   mismoSonido: { es: (id: S, rel: S) => `Mismo sonido exacto: #${id} ${rel}`, en: (id: S, rel: S) => `Exact same sound: #${id} ${rel}` },
   mismoNombre: { es: (id: S, rel: S) => `Mismo artista y título: #${id} ${rel}`, en: (id: S, rel: S) => `Same artist and title: #${id} ${rel}` },
   mismoTamano: { es: (id: S, rel: S) => `Mismo tamaño en bytes (puede ser el mismo archivo): #${id} ${rel}`, en: (id: S, rel: S) => `Same size in bytes (it may be the same file): #${id} ${rel}` },
-  sinRepetidos: { es: 'No se ve ningún repetido.', en: 'No duplicates in sight.' },
+  sinRepetidos: { es: 'No se ve ningún duplicado.', en: 'No duplicates in sight.' },
   // Historial (inspector-historia.ts)
   deshecho: { es: (d: S) => ` (deshecho ${d})`, en: (d: S) => ` (undone ${d})` },
   tanda: { es: (t: S, campo: S, antes: S, despues: S) => `tanda ${t}: ${campo} «${antes}» → «${despues}»`, en: (t: S, campo: S, antes: S, despues: S) => `batch ${t}: ${campo} “${antes}” → “${despues}”` },
@@ -182,7 +182,7 @@ export const T = textos({
   ganancia: { es: 'Ganancia propuesta', en: 'Suggested gain' },
   asistSets: { es: 'Asistente: sets y en vivo', en: 'Assistant: sets and live' },
   pareceSetFila: { es: 'Parece un set', en: 'Looks like a set' },
-  listaConseguir: { es: 'Faltan o suenan mal', en: 'Missing or low quality' },
+  listaConseguir: { es: 'Mejorar calidad', en: 'Improve quality' },
   desde: { es: (d: S) => ` (desde ${d})`, en: (d: S) => ` (since ${d})` },
   // Texto de pantalla (inspector-texto.ts)
   sinDatos: { es: 'Sin datos.', en: 'No data.' },

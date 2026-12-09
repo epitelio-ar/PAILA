@@ -7,7 +7,7 @@ import { utilityProcess } from 'electron'
 import { findFfmpeg, findFfprobe } from '@paila/core/probe'
 import { WorkerPool, lowPriority, type Spawner, type WorkerMsg } from '@paila/core/analysis/pool'
 import { revisarArchivo, type Revision } from '@paila/core/sockseek/calidad'
-import type { Calidad } from '@paila/shared/napia'
+import type { Pedido } from '@paila/shared/napia'
 import { idioma } from '@paila/shared/idioma'
 
 /** El worker como proceso de Electron con prioridad baja (Windows no deja bajarle la prioridad a un hilo). */
@@ -29,7 +29,7 @@ const spawner = (script: string): Spawner => () => {
 
 export interface Revisor {
   /** Revisa un archivo; null si no se puede (no se encontró ffmpeg o ffprobe): entonces todo pasa sin revisar. */
-  revisar: ((file: string, calidad: Calidad) => Promise<Revision>) | null
+  revisar: ((file: string, pedido: Pedido) => Promise<Revision>) | null
   /** Cierra el proceso de análisis (vuelve a abrirse solo con el próximo tema). */
   cerrar: () => Promise<void>
 }

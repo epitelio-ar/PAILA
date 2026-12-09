@@ -9,6 +9,8 @@ import { Deezer } from '@paila/core/online/sources'
 import { DEFAULT_CRITERIA } from '@paila/core/wanted'
 import { previewInWorker } from '@paila/core/requestserver'
 import { sameName } from '@paila/core/requests-update'
+import { faltanPorGrupo } from '@paila/core/faltan-grupos'
+import { registerBuscar } from './buscar'
 import type { RequestDecision, RequestItem, RequestPreview, WantedFormat } from '@paila/shared/types'
 import type { Ctx } from '../context'
 import { cant, num, textos } from '@paila/shared/idioma'
@@ -19,13 +21,13 @@ const T = textos({
   planilla: { es: 'Planilla (CSV)', en: 'Spreadsheet (CSV)' },
   leyendoIsrc: { es: 'Leyendo el código ISRC (el que identifica cada grabación) de tus temas. La primera vez tarda un poco', en: 'Reading the ISRC code (the one that identifies each recording) of your tracks. The first time takes a while' },
   leidos: { es: (n: number, f: number) => `${cant(n, 'tema leído', 'temas leídos')}, ${num(f)} con ISRC`, en: (n: number, f: number) => `${cant(n, 'track', 'tracks')} read, ${num(f)} with ISRC` },
-  deezer: { es: 'Buscando los códigos ISRC del pedido en Deezer', en: "Looking up the request's ISRC codes on Deezer" },
+  deezer: { es: 'Buscando los códigos ISRC de la lista en Deezer', en: "Looking up the list's ISRC codes on Deezer" },
   preguntados: { es: (a: number, f: number) => `${cant(a, 'preguntado', 'preguntados')}, ${cant(f, 'encontrado', 'encontrados')}`, en: (a: number, f: number) => `${num(a)} asked, ${num(f)} found` },
   elegiLista: { es: 'Elegí la lista (.csv, .m3u o texto)', en: 'Choose the list (.csv, .m3u or text)' },
   listas: { es: 'Listas', en: 'Lists' },
   todos: { es: 'Todos los archivos', en: 'All files' },
-  pedidoNoEsta: { es: 'Ese pedido ya no está', en: 'That request is no longer there' },
-  guardarFalta: { es: 'Guardar lo que falta del pedido', en: "Save what's missing from the request" },
+  pedidoNoEsta: { es: 'Esa lista ya no está', en: 'That list is no longer there' },
+  guardarFalta: { es: 'Guardar lo que falta de la lista', en: "Save what's missing from the list" },
 })
 
 /** El diálogo de guardar según el formato (también los de sockseek). */
@@ -37,6 +39,7 @@ export function saveOpts(title: string, base: string, format: WantedFormat) {
 
 export function registerRequests(c: Ctx) {
   const { requests, isrc, wanted } = c
+  registerBuscar(c) // la caja de «Lista» (ipc/buscar.ts)
 
   /** La primera vez lee los ISRC de toda la biblioteca (~1 min cada 4.000 temas); después, solo lo nuevo. */
   const readIsrc = async () => {
@@ -84,6 +87,8 @@ export function registerRequests(c: Ctx) {
   ipcMain.handle('req:named', (_e, name: string) => sameName(c.lib.db, name))
   ipcMain.handle('req:decide', (_e, itemId: number, d: RequestDecision | null) => requests.decide(itemId, d))
   ipcMain.handle('req:list', () => { requests.sync(); return requests.list() })
+  // lo que falta, con su lista: de cada lista traída y de cada disco que pediste completar (core/faltan-grupos.ts)
+  ipcMain.handle('req:faltan', () => { requests.sync(); return faltanPorGrupo(c.lib.db, requests) })
   ipcMain.handle('req:detail', (_e, id: number) => requests.detail(id))
   ipcMain.handle('req:undo', (_e, id: number) => requests.undo(id))
   ipcMain.handle('req:export', async (_e, id: number, format: WantedFormat) => {
@@ -91,7 +96,7 @@ export function registerRequests(c: Ctx) {
     if (!req) throw new Error(T.pedidoNoEsta)
     const r = await dialog.showSaveDialog(c.win()!, saveOpts(T.guardarFalta, `${req.name} - para conseguir`, format))
     if (r.canceled || !r.filePath) return null
-    const out = wanted.export(format, { ...DEFAULT_CRITERIA, fair: true }, { request: req.name })
+    const out = wanted.export(format, { ...DEFAULT_CRITERIA, desde: 'C' }, { request: req.name })
     fs.writeFileSync(r.filePath, out.text, 'utf8')
     return { path: r.filePath, count: out.count, marked: out.marked }
   })

@@ -26,7 +26,7 @@ const T = textos({
   abriendo: { es: 'Abriendo PAILA…', en: 'Opening PAILA…' },
   abriendoBandeja: { es: 'Abriendo la Bandeja de PAILA…', en: "Opening PAILA's Inbox…" },
   panel: { es: 'Panel de control para sockseek', en: 'Control panel for sockseek' },
-  conFreno: { es: ' · con freno (versión modificada)', en: ' · with brake (modified version)' },
+  modificado: { es: 'sockseek modificado para NAPIA', en: 'sockseek modified for NAPIA' },
   abrirPaila: { es: 'Abrir PAILA', en: 'Open PAILA' },
   abrirPailaTip: { es: 'Abre PAILA: su Bandeja revisa lo que baja sockseek', en: 'Opens PAILA: its Inbox checks what sockseek downloads' },
   queVer: { es: 'Qué ver', en: 'What to show' },
@@ -150,7 +150,7 @@ export default function App() {
           <span className="muted">{T.panel}<Info tip={TIP.sockseek} /></span>
         </div>
         <div className="push-right row">
-          {info?.exe && <Pildora tone="acento" title={info.exe}>sockseek {info.version ?? ''}{info.freno ? T.conFreno : ''}</Pildora>}
+          {info?.exe && <Pildora tone="acento" title={`${info.exe}${info.version ? ` (${info.version})` : ''}`}>{info.freno ? T.modificado : <>sockseek {info.version ?? ''}</>}</Pildora>}
           {info?.freno && <Info tip={TIP.modificada} />}
           {paila && <span className="muted small">{paila}</span>}
           {anotar && <Anotar vista={vista} />}

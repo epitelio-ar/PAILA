@@ -115,7 +115,7 @@ describe('en inglés', () => {
     expect(items.length).toBeGreaterThan(0)
     expect(items.every((i) => /· (grade|not analyzed)/.test(i.quality))).toBe(true)
     const en = w.export('csv').text
-    expect(en).toMatch(/^﻿Artist;Title;Album;Duration;Current quality;Worth getting;Status;Request/)
+    expect(en).toMatch(/^﻿Artist;Title;Album;Duration;Current quality;Worth getting;Status;List/)
     expect(en).not.toMatch(/Artista|· nota /)
     // los dos encabezados se vuelven a leer igual: mismos temas, mismo artista y título
     const leer = (csv: string) => parseCsv(csv).entries.map((x) => `${x.artist} - ${x.title}`)

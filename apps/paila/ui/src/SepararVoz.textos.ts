@@ -35,19 +35,19 @@ export const T = textos({
   // elegir temas
   elegir: { es: 'Elegir temas', en: 'Choose tracks' },
   buscar: { es: 'Buscá por artista, título o nombre del archivo', en: 'Search by artist, title or file name' },
-  arrastrar: { es: 'También podés arrastrar temas de la Biblioteca hasta «Separar voz», en la barra de la izquierda.', en: 'You can also drag tracks from the Library onto «Separate vocals», in the left bar.' },
+  arrastrar: { es: 'También podés arrastrar temas de «Tu música» hasta «Separar voz», en la barra de la izquierda.', en: 'You can also drag tracks from “Your music” onto «Separate vocals», in the left bar.' },
   nada: { es: 'No hay temas con eso.', en: 'No tracks match that.' },
   separar: { es: 'Separar', en: 'Separate' },
   enCola: { es: 'En la cola', en: 'In the queue' },
   notaTip: { es: 'La nota de calidad del archivo (de A+ a F). Con un archivo en mala calidad la separación sale peor.', en: 'The quality grade of the file (A+ to F). With a poor-quality file the separation comes out worse.' },
   // mala calidad
   bajaUno: {
-    es: (nombre: string, nota: string) => `**${nombre}** está en nota ${nota}: la separación sale un poco peor que con una versión buena. ¿Lo mandás a la lista «Faltan o suenan mal» y lo separás cuando llegue uno mejor?`,
-    en: (nombre: string, nota: string) => `**${nombre}** is graded ${nota}: the separation comes out a bit worse than with a good version. Send it to the "Missing or low quality" list and separate it when a better one arrives?`,
+    es: (nombre: string, nota: string) => `**${nombre}** está en nota ${nota}: la separación sale un poco peor que con una versión buena. ¿Lo mandás a «Mejorar calidad» y lo separás cuando llegue uno mejor?`,
+    en: (nombre: string, nota: string) => `**${nombre}** is graded ${nota}: the separation comes out a bit worse than with a good version. Send it to "Improve quality" and separate it when a better one arrives?`,
   },
   bajaVarios: {
-    es: (n: number) => `${cant(n, 'tema está', 'temas están')} en mala calidad (nota D o F): la separación sale un poco peor que con una versión buena. ¿Los mandás a la lista «Faltan o suenan mal» y los separás cuando lleguen mejores?`,
-    en: (n: number) => `${cant(n, 'track is', 'tracks are')} in poor quality (grade D or F): the separation comes out a bit worse than with a good version. Send them to the "Missing or low quality" list and separate them when better ones arrive?`,
+    es: (n: number, notas: string) => `${cant(n, 'tema está', 'temas están')} en mala calidad (nota ${notas}): la separación sale un poco peor que con una versión buena. ¿Los mandás a «Mejorar calidad» y los separás cuando lleguen mejores?`,
+    en: (n: number, notas: string) => `${cant(n, 'track is', 'tracks are')} in poor quality (grade ${notas}): the separation comes out a bit worse than with a good version. Send them to "Improve quality" and separate them when better ones arrive?`,
   },
   bajaTip: {
     es: 'Medido con un disco contra sus partes oficiales: un MP3 de 320 o de 192 separa igual que el original sin pérdida. Uno de 128 (nota D), o uno de 128 inflado a 320 (nota F), saca la voz y el instrumental un poco menos limpios; uno de 96 (nota F), bastante más. No es dramático: si no conseguís uno mejor, separalo igual.',
@@ -58,15 +58,15 @@ export const T = textos({
   // la cola
   cola: { es: 'Separando', en: 'Separating' },
   unidad: { es: 'pedazos', en: 'chunks' },
-  cortar: { es: 'Cortar', en: 'Stop' },
+  cortar: { es: 'Parar', en: 'Stop' },
   sacar: { es: 'Sacar', en: 'Remove' },
   tarda: { es: (min: number) => `unos ${min} min`, en: (min: number) => `about ${min} min` },
   ahora: { es: 'ahora', en: 'now' },
   // esperando
   esperando: { es: 'Esperando uno mejor', en: 'Waiting for a better one' },
   esperandoTip: {
-    es: 'Están en la lista «Faltan o suenan mal». Cuando reemplaces el archivo por uno mejor (por ejemplo, con la Bandeja), la nota cambia y lo podés separar.',
-    en: 'They\'re on the "Missing or low quality" list. When you replace the file with a better one (for example, with the Inbox), its grade changes and you can separate it.',
+    es: 'Están en «Mejorar calidad». Cuando reemplaces el archivo por uno mejor (por ejemplo, con la Bandeja), la nota cambia y lo podés separar.',
+    en: 'They\'re in "Improve quality". When you replace the file with a better one (for example, with the Inbox), its grade changes and you can separate it.',
   },
   desde: { es: (d: string) => `desde el ${d}`, en: (d: string) => `since ${d}` },
   // lo separado

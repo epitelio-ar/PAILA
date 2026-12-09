@@ -1,10 +1,11 @@
 // Paso 1, qué bajar: una lista o una tanda de varias, que NAPIA baja una detrás de otra (cada una en su carpeta). Se suman
-// soltando o eligiendo un archivo (CSV de Exportify, Chosic, TuneMyMusic o Spotify; .txt; lo que exporta PAILA desde la
-// Faltan o suenan mal) o pegando un texto con un "Artista - Tema" por renglón; también mientras otra está bajando. Se leen
+// soltando o eligiendo un archivo (CSV de Exportify, Chosic, TuneMyMusic o Spotify; .txt; lo que exporta PAILA desde
+// «Mejorar calidad» o una lista traída) o pegando un texto con un "Artista - Tema" por renglón; también mientras otra está bajando. Se leen
 // con el lector de listas de @paila/core, el mismo de "Traer una lista" de PAILA.
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Aviso, Barra, Boton, Campo, Info, Paso, Pestanas, Pildora, ZonaSoltar, type TonoPildora } from '@paila/diseno'
-import type { NapiaList, RunStatus, TandaEstado, TandaItem } from '@paila/shared/napia'
+import { Aviso, Barra, Boton, BuscarMusica, Campo, Info, Paso, Pestanas, Pildora, ZonaSoltar, type TonoPildora } from '@paila/diseno'
+import type { Calidad, NapiaList, RunStatus, TandaEstado, TandaItem } from '@paila/shared/napia'
+import type { BuscarApi, ListaHallada, Marca } from '@paila/shared/buscar'
 import type { ParaReintentar } from './Reintentar'
 import { cant, plural, textos } from '@paila/shared/idioma'
 import { TIP, mmss, n } from './textos'
@@ -28,7 +29,7 @@ const T = textos({
   espera: { es: 'En espera', en: 'Waiting' },
   bajando: { es: 'Bajando', en: 'Downloading' },
   terminada: { es: 'Terminada', en: 'Finished' },
-  cortada: { es: 'Cortada', en: 'Stopped' },
+  cortada: { es: 'Parada', en: 'Stopped' },
   frenada: { es: 'Se frenó', en: 'Paused' },
   temasBuscan: {
     es: (t: string, b: string) => `${t} ${t === '1' ? 'tema' : 'temas'} · se ${b === '1' ? 'busca' : 'buscan'} ${b}`,
@@ -67,15 +68,35 @@ const T = textos({
   soltaAca: { es: 'Soltá acá tu lista', en: 'Drop your list here' },
   tocaElegir: { es: 'o tocá para elegirla', en: 'or click to choose it' },
   formatos: {
-    es: 'CSV de Exportify, Chosic, TuneMyMusic o Spotify · un .txt con un "Artista - Tema" por renglón · lo que exporta PAILA desde la lista «Faltan o suenan mal»',
-    en: 'CSV from Exportify, Chosic, TuneMyMusic or Spotify · a .txt with one "Artist - Track" per line · what PAILA exports from the "Missing or low quality" list',
+    es: 'CSV de Exportify, Chosic, TuneMyMusic o Spotify · un .txt con un "Artista - Tema" por renglón · lo que exporta PAILA desde «Mejorar calidad» o desde una lista que trajiste',
+    en: 'CSV from Exportify, Chosic, TuneMyMusic or Spotify · a .txt with one "Artist - Track" per line · what PAILA exports from "Improve quality" or from a list you brought in',
   },
   placeholder: {
     es: 'Un tema por renglón, por ejemplo:\nSoda Stereo - De Música Ligera\nVirus - Wadu Wadu',
     en: 'One track per line, for example:\nSoda Stereo - De Música Ligera\nVirus - Wadu Wadu',
   },
   usarTexto: { es: 'Usar este texto', en: 'Use this text' },
+  sumarTanda: { es: 'Sumar a la tanda', en: 'Add to the batch' },
+  bajar: { es: 'Bajar', en: 'Download' },
+  oTenes: { es: '¿Ya tenés la lista? Traela de un archivo, pegala o buscá un disco', en: 'Already have the list? Bring it from a file, paste it or look up an album' },
 })
+
+/** La caja le pregunta a Deezer por el proceso principal; lo que ya tenés en PAILA, con el mismo control que saltea al bajar. */
+const API_BUSCAR: BuscarApi = {
+  buscar: (t) => window.napia.buscarMusica(t),
+  masEscuchado: (a, n) => window.napia.masEscuchado(a, n),
+  playlist: (p) => window.napia.playlistDeezer(p),
+  discografia: (a) => window.napia.discografia(a),
+  temasDeDisco: (d, a) => window.napia.temasDeDisco(d, a),
+  marcar: async (temas) => {
+    const ya = await window.napia.yaTenes({ name: '', source: '', skipped: [], tracks: temas.map((t) => ({ artist: t.artist, title: t.title, album: t.album, duration: t.duration })) })
+    const k = (x: { artist: string; title: string }) => `${x.artist}|${x.title}`
+    const tenes = new Set(ya.tenes.map(k)), mejorar = new Set(ya.mejorar.map(k))
+    return temas.map((t): Marca => (tenes.has(k(t)) ? 'tenes' : mejorar.has(k(t)) ? 'mejorar' : 'falta'))
+  },
+}
+/** Lo elegido en la caja, como cualquier lista de la tanda. */
+const aLista = (l: ListaHallada): NapiaList => ({ name: l.nombre, source: l.fuente, skipped: [], tracks: l.temas.map((t) => ({ artist: t.artist, title: t.title, album: t.album, duration: t.duration })) })
 
 const VISTA = 8
 
@@ -91,12 +112,20 @@ export default function Entrada({ tanda, running, status, onTanda, onReintentar 
   const [sumando, setSumando] = useState(false)
   const items = tanda.items
   const sumar = async (l: NapiaList) => { onTanda(await window.napia.sumarATanda(l)); setSumando(false) }
+  // artista entero: una lista por disco, cada una en su carpeta "Artista/Disco"
+  const sumarVarias = async (ls: NapiaList[]) => { let t: TandaEstado | null = null; for (const l of ls) t = await window.napia.sumarATanda(l); if (t) onTanda(t); setSumando(false) }
+  // la línea de arriba de la caja (y Enter): suma y arranca, en un paso
+  const bajarYa = async (l: NapiaList) => {
+    let t = await window.napia.sumarATanda(l)
+    if (!running) { await window.napia.start(); t = await window.napia.tanda() }
+    onTanda(t); setSumando(false)
+  }
 
-  if (!items.length) return <Paso n={1} titulo={T.queBajar} info={TIP.lista}><NuevaLista onList={sumar} /></Paso>
+  if (!items.length) return <Paso n={1} titulo={T.queBajar} info={TIP.lista}><NuevaLista onList={sumar} onBajar={bajarYa} onListas={sumarVarias} /></Paso>
 
   const sola = items.length === 1 && items[0].estado === 'espera' && !running ? items[0] : null
   const otra = sumando
-    ? <div className="sumar-otra"><NuevaLista onList={sumar} onCancel={() => setSumando(false)} /></div>
+    ? <div className="sumar-otra"><NuevaLista onList={sumar} onBajar={bajarYa} onListas={sumarVarias} onCancel={() => setSumando(false)} /></div>
     : <div className="row" style={{ marginTop: 'var(--sp-3)' }}>
       <Boton size="sm" variant="ghost" onClick={() => setSumando(true)}>{T.sumarOtra}</Boton><Info tip={TIP.tanda} />
       {items.some((i) => i.estado !== 'espera' && i.estado !== 'bajando') && <Boton size="sm" variant="ghost" onClick={async () => onTanda(await window.napia.limpiarTanda())}>{T.sacarTerminadas}</Boton>}
@@ -193,10 +222,12 @@ function Nombre({ it, onTanda, style }: { it: TandaItem; onTanda: (t: TandaEstad
 }
 
 /** Elegir o soltar una lista, o pegar un texto. */
-function NuevaLista({ onList, onCancel }: { onList: (l: NapiaList) => void; onCancel?: () => void }) {
+function NuevaLista({ onList, onBajar, onListas, onCancel }: { onList: (l: NapiaList) => void; onBajar: (l: NapiaList) => Promise<void>; onListas: (ls: NapiaList[]) => Promise<void>; onCancel?: () => void }) {
   const [tab, setTab] = useState<'archivo' | 'texto' | 'disco'>('archivo')
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [calidad, setCalidad] = useState<Calidad>('buena')
+  useEffect(() => { void window.napia.options().then((o) => setCalidad(o.calidad)).catch(() => {}) }, [])
   const take = (l: NapiaList | null) => {
     if (!l) return
     if (!l.tracks.length) { setError(T.sinTemas(l.name)); return }
@@ -208,9 +239,12 @@ function NuevaLista({ onList, onCancel }: { onList: (l: NapiaList) => void; onCa
   const open = async (path?: string) => { try { take(await window.napia.openList(path)) } catch (e) { setError(T.noSePudoLeer((e as Error).message)) } }
   return (
     <>
+      <div className="row">{onCancel && <button className="link push-right" onClick={onCancel}>{T.noSumar}</button>}</div>
+      <BuscarMusica api={API_BUSCAR} accion={T.sumarTanda} avisarGrande calidad={calidad} onElegir={(l) => take(aLista(l))}
+        bajar={{ etiqueta: T.bajar, fn: (l) => onBajar(aLista(l)) }} discos={{ accion: T.sumarTanda, onListas }} />
+      <p className="muted small" style={{ marginTop: 'var(--sp-4)' }}>{T.oTenes}</p>
       <div className="row">
         <Pestanas label={T.deDonde} value={tab} onChange={setTab} items={[{ key: 'archivo', label: T.unArchivo }, { key: 'texto', label: T.pegarTexto }, { key: 'disco', label: T.unDisco }]} />
-        {onCancel && <button className="link push-right" onClick={onCancel}>{T.noSumar}</button>}
       </div>
       {tab === 'disco' ? <UnDisco onList={take} /> : tab === 'archivo' ? (
         <ZonaSoltar onElegir={() => void open()} onSoltar={(f) => void open(window.napia.pathForFile(f))}>

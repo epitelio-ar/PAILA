@@ -1,6 +1,7 @@
 // "El estado de la colección" (MASTERPLAN-5, 3.1 y etapa 1): cuánto falta en cada parte, contado de la música y no de marcas.
 // Lo calcula el núcleo (core/estado.ts) desde la base; el Inicio y las pestañas lo leen por un solo pedido.
 import type { OrganizeOptions } from './cleanup'
+import type { NotaDesde } from '../nota-mala'
 
 /** Las partes, en el orden en que conviene hacerlas (los repetidos primero: no se arregla lo que se va a tirar). */
 export type GrupoEstado = 'repetidos' | 'internet' | 'nombres' | 'tapas' | 'carpetas' | 'sonido'
@@ -37,6 +38,8 @@ export interface EstadoColeccion {
   regla: OrganizeOptions
   /** La regla está guardada en la base (si no, es la de fábrica: quien ordenó antes del 02/11 la tenía solo en la ventana). */
   reglaGuardada: boolean
+  /** Desde qué nota un tema cuenta como mala (el ajuste de «Mejorar calidad»; de fábrica, D). */
+  notaDesde: NotaDesde
 }
 
 export interface EstadoApi {

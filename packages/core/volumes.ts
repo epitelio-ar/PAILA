@@ -8,10 +8,22 @@ import { macLabelOf, macMountCandidates, macMountOf, macSerialOf } from './volum
 const isWin = process.platform === 'win32'
 const isMac = process.platform === 'darwin'
 
-/** Raíz del volumen de una ruta: "F:\" en Windows, "/Volumes/SSD" (o "/") en Mac, "/" en el resto. */
-export function mountOf(p: string): string {
-  if (isMac) return macMountOf(path.resolve(p))
-  return path.parse(path.resolve(p)).root
+/**
+ * Raíz del volumen de una ruta: "F:\" en Windows, "/Volumes/SSD" (o "/") en Mac, "/" en el resto. `plataforma`: para probar
+ * la Mac desde Windows (tests/mac-simulada.test.ts).
+ */
+export function mountOf(p: string, plataforma: NodeJS.Platform = process.platform): string {
+  if (plataforma === 'darwin') return macMountOf(path.posix.resolve(p))
+  if (plataforma === 'win32') return path.win32.parse(path.win32.resolve(p)).root
+  return path.posix.parse(path.posix.resolve(p)).root
+}
+
+/**
+ * ¿Está enchufado el disco de esa ruta? Mirar `path.parse(p).root` no sirve en Mac: ahí la raíz es siempre "/", que existe, y un
+ * disco desenchufado parecía enchufado (lo vio el armado de la 1.0.6 en la Mac, 08/12). Se mira dónde está montado.
+ */
+export function discoPresente(p: string, existe: (abs: string) => boolean = fs.existsSync, plataforma: NodeJS.Platform = process.platform): boolean {
+  return existe(mountOf(p, plataforma))
 }
 
 /** En Windows, stat().dev es el número de serie del volumen. */

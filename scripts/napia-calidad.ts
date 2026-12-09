@@ -6,7 +6,7 @@
 //   node scripts/run-ts.mjs scripts/napia-calidad.ts <lista.txt>     de verdad, con sockseek y tu cuenta de Soulseek
 // Siempre baja a D:\PAILA-trabajo\napia-calidad-… (o a PAILA_TRABAJO): nunca a la Música ni a la carpeta de Soulseek.
 // NAPIA_PRUEBA_EXE=<sockseek.exe>: usa ese sockseek (por ejemplo, uno con freno armado aparte), como si lo hubieras elegido a mano.
-// Las capturas van a docs/pruebas/napia-calidad-<día>/ (--capturas <prefijo>; --calidad buena|sinperdida|cualquiera; --cortar <s>:
+// Las capturas van a docs/pruebas/napia-calidad-<día>/ (--capturas <prefijo>; --calidad buena|sinperdida|cualquiera; --nota B|A|A+; --cortar <s>:
 // aprieta «Cortar» a los tantos segundos; --reemplazo: con --falso, la lista llega como desde la lista «Faltan o suenan mal» de PAILA, con
 // la nota de tu copia de dos temas: uno consigue una mejor y el otro no; --lentas: con --falso, baja 4 a la vez y suma fuentes
 // lentísimas: «Roxanne» va lenta y otro usuario la tiene bien; «Yo Ya Sé» llega trucho y su 2.ª fuente va lenta; --uso-real: con
@@ -25,9 +25,11 @@ import type { CopiaTuya, EntradaHistorial, RunStatus } from '@paila/shared/napia
 const args = process.argv.slice(2)
 const opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : null)
 const falso = args.includes('--falso')
-const lista = args.find((a) => !a.startsWith('--') && a !== opt('--capturas') && a !== opt('--calidad') && a !== opt('--cortar') && a !== opt('--metricas'))
+const lista = args.find((a) => !a.startsWith('--') && a !== opt('--capturas') && a !== opt('--calidad') && a !== opt('--nota') && a !== opt('--cortar') && a !== opt('--metricas'))
 const capturas = opt('--capturas') ?? (falso ? 'falso' : 'real')
 const calidad = opt('--calidad') ?? 'buena'
+/** --nota B|A|A+: la nota mínima (sin el dato, la que pide la calidad). */
+const notaMinima = opt('--nota') ?? null
 const cortar = Number(opt('--cortar')) || 0
 /** Donde van las capturas: docs/pruebas/napia-calidad-<día>/. */
 const CARPETA = path.join('docs', 'pruebas', `napia-calidad-${new Date().toISOString().slice(0, 10)}`)
@@ -41,7 +43,7 @@ const prohibidas = ['D:\\Música', 'D:\\Soulseek'].map((p) => p.toLowerCase())
 if (prohibidas.some((p) => base.toLowerCase().startsWith(p))) throw new Error(`No se baja a ${base}`)
 const datos = path.join(base, 'datos'), destino = path.join(base, 'NAPIA')
 fs.mkdirSync(datos, { recursive: true })
-fs.writeFileSync(path.join(datos, 'napia.json'), JSON.stringify({ destino, options: { calidad, sacarRemaster: true, primeros: null, saltearTenes: false }, ...(process.env.NAPIA_PRUEBA_EXE ? { exe: process.env.NAPIA_PRUEBA_EXE } : {}) }))
+fs.writeFileSync(path.join(datos, 'napia.json'), JSON.stringify({ destino, options: { calidad, notaMinima, sacarRemaster: true, primeros: null, saltearTenes: false }, ...(process.env.NAPIA_PRUEBA_EXE ? { exe: process.env.NAPIA_PRUEBA_EXE } : {}) }))
 
 // sin Soulseek: cada tema lo "comparten" uno o más usuarios, cada uno con un archivo del laboratorio
 const LAB = process.env.PAILA_CORPUS || 'C:\\PAILA-laboratorio'

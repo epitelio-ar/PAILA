@@ -6,6 +6,7 @@ import path from 'node:path'
 import type { Db } from '../db'
 import type { OpLock } from '../oplock'
 import { kindFor, type Rule } from '../collections'
+import { mountOf } from '../volumes'
 import type { Step, StepFailure } from './types'
 import { num, textos } from '@paila/shared/idioma'
 
@@ -72,13 +73,13 @@ export function precheck<D>(db: Db, steps: Step<D>[], deps: CheckDeps): Checked<
   }
   // lo que va afuera de tu Música (pendrive, celular, la Bandeja) tiene su destino en una ruta completa: su disco tiene que estar
   const outside = (s: Step<D>) => s.dst != null && (s.kind === 'copiar' || s.rootId == null)
-  const drives = new Set(steps.filter(outside).map((s) => path.parse(s.dst!).root.toLowerCase()))
+  const drives = new Set(steps.filter(outside).map((s) => mountOf(s.dst!).toLowerCase()))
   for (const d of drives) if (!fs.existsSync(d)) return { ...out, fatal: T.sinDestino }
   // espacio libre: lo que se copia, por disco de destino, con un margen del 5 % y 50 MB
   const need = new Map<string, number>()
   for (const s of steps) {
     if (!s.bytes) continue
-    const where = outside(s) ? path.parse(s.dst!).root : s.rootId != null ? roots.get(s.rootId)! : path.parse(s.src).root
+    const where = outside(s) ? mountOf(s.dst!) : s.rootId != null ? roots.get(s.rootId)! : mountOf(s.src)
     need.set(where, (need.get(where) ?? 0) + s.bytes)
   }
   for (const [where, bytes] of need) {

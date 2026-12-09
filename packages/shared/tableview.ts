@@ -1,7 +1,8 @@
 // Filtrar, ordenar y resumir los temas de la tabla, sin React. Con bibliotecas chicas lo hace la interfaz; desde ~20.000
 // temas lo hace el proceso principal (core/tableindex.ts) con estas mismas funciones, así se ve y se ordena igual.
 import type { CollectionKind, Grade, Track } from './types'
-import { display, PROBLEM_TESTS, SORT_VALUES, type ProblemKey, type SortKey } from './trackinfo'
+import { display, PROBLEM_TESTS, problemTest, SORT_VALUES, type ProblemKey, type SortKey } from './trackinfo'
+import { notasMalas, type NotaDesde } from './nota-mala'
 
 /** Desde cuántos temas la tabla se filtra y pagina en el proceso principal en vez de mandar todo a la interfaz. */
 export const BIG_LIBRARY = 20_000
@@ -92,6 +93,8 @@ export interface TableQuery {
   /** Los temas de la playlist abierta, en orden (null = no hay playlist abierta). */
   plIds: number[] | null
   sort: { key: SortKey; dir: 1 | -1 }
+  /** Desde qué nota cuenta como mala (el filtro "Calidad baja"); sin esto, la de fábrica. */
+  desde?: NotaDesde
 }
 
 const NOTA = /^(?:nota|grade):(a\+|[a-df])$/
@@ -103,7 +106,7 @@ export function queryTracks(tracks: Track[], q: TableQuery, sort = true): Track[
   const notas = all.filter((w) => NOTA.test(w)).map((w) => w.replace(NOTA, '$1').toUpperCase())
   const words = all.filter((w) => !NOTA.test(w))
   const inPl = q.plIds ? new Map(q.plIds.map((id, i) => [id, i])) : null
-  const prob = q.problem ? PROBLEM_TESTS[q.problem] : null
+  const prob = q.problem ? problemTest(q.problem, q.desde) : null
   const test = notas.length ? (t: Track) => (!prob || prob(t)) && notas.includes(t.grade ?? '') : prob
   const list = filterTracks(tracks, { words, kind: q.kind, test, inPl })
   if (!sort) return list
@@ -121,7 +124,7 @@ export interface LibraryStats {
   counts: Record<string, { n: number; bytes: number }>
   /** De la colección Música: */
   music: {
-    total: number; byGrade: Record<string, number>; graded: number; size: number; tagged: number; full: number; score: number | null
+    total: number; byGrade: Record<string, number>; bytesByGrade: Record<string, number>; graded: number; size: number; tagged: number; full: number; score: number | null
     problems: Record<ProblemKey, { count: number; bytes: number }>
     /** Bytes por extensión, de mayor a menor. */
     byExt: [string, number][]
@@ -131,6 +134,7 @@ export interface LibraryStats {
 export function libraryStats(tracks: Track[]): LibraryStats {
   const counts: LibraryStats['counts'] = { todo: { n: 0, bytes: 0 } }
   const byGrade: Record<string, number> = {}
+  const bytesByGrade: Record<string, number> = {}
   const byExt: Record<string, number> = {}
   const keys = Object.keys(PROBLEM_TESTS) as ProblemKey[]
   const problems = Object.fromEntries(keys.map((k) => [k, { count: 0, bytes: 0 }])) as LibraryStats['music']['problems']
@@ -148,11 +152,18 @@ export function libraryStats(tracks: Track[]): LibraryStats {
     for (const k of keys) if (PROBLEM_TESTS[k](t)) { problems[k].count++; problems[k].bytes += t.size }
     if (!t.grade) continue
     byGrade[t.grade] = (byGrade[t.grade] || 0) + 1
+    bytesByGrade[t.grade] = (bytesByGrade[t.grade] || 0) + t.size
     sum += GRADE_SCORE[t.grade]; graded++
   }
   return {
     counts,
-    music: { total, byGrade, graded, size, tagged, full, score: graded ? Math.round(sum / graded) : null, problems, byExt: Object.entries(byExt).sort((a, b) => b[1] - a[1]) },
+    music: { total, byGrade, bytesByGrade, graded, size, tagged, full, score: graded ? Math.round(sum / graded) : null, problems, byExt: Object.entries(byExt).sort((a, b) => b[1] - a[1]) },
   }
 }
 
+/** Los números con "Calidad baja" según el ajuste (se cuentan por nota: así sirve igual con la tabla grande, que cuenta en otro hilo). */
+export function conNotaDesde(stats: LibraryStats, desde: NotaDesde): LibraryStats {
+  const m = stats.music, notas = notasMalas(desde)
+  const low = { count: notas.reduce((a, g) => a + (m.byGrade[g] ?? 0), 0), bytes: notas.reduce((a, g) => a + (m.bytesByGrade?.[g] ?? 0), 0) }
+  return { ...stats, music: { ...m, problems: { ...m.problems, low } } }
+}

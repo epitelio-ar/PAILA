@@ -17,7 +17,7 @@ export function registerHistory(c: Ctx) {
   // "Mejorar playlist" y las listas traídas solo cambian la base (no tocan archivos).
   ipcMain.handle('history:undo', (_e, kind: HistoryKind, id: number) => {
     tropiezo('deshecho', { que: kind, tanda: id, detalle: safe(() => history.detail(kind, id)) }) // para la revisión de tropiezos
-    return kind === 'playlist' || kind === 'pedido' || kind === 'listas' ? history.undo(kind, id) : c.withPaused(() => history.undo(kind, id))
+    return kind === 'playlist' || kind === 'pedido' || kind === 'listas' || kind === 'juntadas' ? history.undo(kind, id) : c.withPaused(() => history.undo(kind, id))
   })
   // deshacer en cadena y "Volver a como estaba" (core/history-cadena.ts): siempre tocan archivos
   ipcMain.handle('history:undoCadena', (_e, kind: HistoryKind, id: number) => c.withPaused(() => history.undo(kind, id, { cadena: true })))

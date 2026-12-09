@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { TandaItem } from '@paila/shared/napia'
 import type { Tanda } from './tanda'
+import { anotarCarpeta } from './carpetas'
 
 interface Guardada { items: TandaItem[]; frenada: { motivo: string } | null }
 
@@ -39,6 +40,7 @@ export function retomarTanda(t: Tanda, file: string): boolean {
   const corto = g.items.some((i) => i.estado === 'bajando')
   t.items = [...g.items.filter((i) => i.estado === 'bajando'), ...g.items.filter((i) => i.estado === 'espera')]
     .map((i) => ({ ...i, estado: 'espera' as const, resumen: null, problema: null }))
+  for (const i of t.items) anotarCarpeta(i.list)
   t.frenada = g.frenada ?? null
   return corto && !t.frenada
 }

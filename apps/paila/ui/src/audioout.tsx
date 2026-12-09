@@ -12,10 +12,10 @@ const T = textos({
   campo: { es: 'Salida de audio de PAILA', en: 'PAILA audio output' },
   info: { es: 'Elegí por dónde suena PAILA (auriculares, parlantes, una placa de sonido) sin cambiar lo que usa el resto de Windows. Si desenchufás el dispositivo, PAILA vuelve a la salida de Windows.', en: "Choose where PAILA plays (headphones, speakers, a sound card) without changing what the rest of Windows uses. If you unplug the device, PAILA goes back to the Windows output." },
   ayuda: { es: 'Solo cambia el reproductor de PAILA: el resto de los programas siguen en la salida que tengas en Windows.', en: 'This only changes the PAILA player: all your other programs stay on whichever output Windows uses.' },
-  conBp: { es: 'Con "bit perfect" prendido suena por el aparato elegido abajo', en: 'With "bit perfect" on, it plays through the device chosen below' },
+  conBp: { es: 'Con la alta fidelidad prendida suena por el aparato elegido abajo', en: 'With high fidelity on, it plays through the device chosen below' },
   deWindows: { es: 'La de Windows (la de siempre)', en: 'The Windows one (as usual)' },
   faltaSalida: { es: 'La salida que habías elegido no está conectada: suena por la de Windows.', en: "The output you had chosen isn't connected: it plays through the Windows one." },
-  nota: { es: 'PAILA suena a través de Windows, que puede retocar apenas el sonido (el volumen o la calidad). Para escuchar de forma normal no se nota; si tenés un equipo de audio bueno, prendé la salida "bit perfect".', en: 'PAILA plays through Windows, which may slightly alter the sound (the volume or the quality). For normal listening you won\'t notice; if you have good audio gear, turn on the "bit perfect" output.' },
+  nota: { es: 'PAILA suena a través de Windows, que puede retocar apenas el sonido (el volumen o la calidad). Para escuchar de forma normal no se nota; si tenés un equipo de audio bueno, prendé la alta fidelidad.', en: 'PAILA plays through Windows, which may slightly alter the sound (the volume or the quality). For normal listening you won\'t notice; if you have good audio gear, turn on high fidelity.' },
 })
 
 const KEY = 'paila.sink'

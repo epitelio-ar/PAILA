@@ -10,7 +10,7 @@ import { textos } from '@paila/shared/idioma'
 const T = textos({
   elegir: { es: 'Elegí la carpeta para los respaldos', en: 'Choose the folder for backups' },
   adentro: {
-    es: 'Esa carpeta está adentro de tu Música: los respaldos aparecerían como temas repetidos. Elegí otra (o dejá la de fábrica, que PAILA no mira).',
+    es: 'Esa carpeta está adentro de tu Música: los respaldos aparecerían como temas duplicados. Elegí otra (o dejá la de fábrica, que PAILA no mira).',
     en: "That folder is inside your Music: the backups would show up as duplicate tracks. Choose another one (or keep the default one, which PAILA doesn't scan).",
   },
   borrando: { es: 'mandando respaldos a la papelera', en: 'sending backups to the trash' },

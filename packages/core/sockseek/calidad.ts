@@ -6,7 +6,9 @@
 // - un MP3 (u otro con pérdida) inflado: dice más kbps de los que suena (`upscaled`);
 // - un "sin pérdida" falso: un FLAC, WAV o AIFF que por dentro es un MP3 (`fake_lossless`, `maybe_transcoded`);
 // - un archivo dañado (más de 3 tropiezos al leerlo, como en PAILA: DANADO_DE_VERDAD);
-// - una nota mucho peor que la pedida: con "320 o sin pérdida", D o F; con "solo sin pérdida", menos de B.
+// - una nota mucho peor que la pedida: con "320 o sin pérdida", D o F; con "solo sin pérdida", menos de B;
+// - con una nota mínima elegida (B, A o A+: pedido del autor, 09/12, «que se pueda regular desde qué calidad querés»), lo que
+//   no la saca. A y A+ solo las saca un sin pérdida de verdad (core/analysis/grade.ts): con esas, un MP3 nunca sirve.
 // Con "cualquier calidad", solo lo que miente (inflado, sin pérdida falso) o está dañado.
 // Si viene a reemplazar una copia que ya tenés (la lista «Faltan o suenan mal» manda su nota), además tiene que ser claramente mejor
 // que esa (esMejor); si no, se trata igual que un trucho: a descartados y otra fuente.
@@ -16,20 +18,30 @@ import { grade, isLossless, type Grade, type Verdict } from '../analysis/grade'
 import type { Clues } from '../analysis/clues'
 import { probe } from '../probe'
 import { clearlyBetter, duraDistinto, saturaMas, type Copy } from '../better'
-import type { Calidad, CopiaTuya, MotivoTrucho } from '@paila/shared/napia'
+import type { Calidad, CopiaTuya, MotivoTrucho, Pedido } from '@paila/shared/napia'
 
 const ORDEN: Grade[] = ['F', 'D', 'C', 'B', 'A', 'A+']
 
 /** La nota más baja que se acepta según la calidad pedida (null: cualquiera). Un MP3 de 320 real es B; uno de 192, C. */
 export const NOTA_MINIMA: Record<Calidad, Grade | null> = { cualquiera: null, buena: 'C', sinperdida: 'B' }
 
+const pedidoDe = (p: Pedido) => (typeof p === 'string' ? { calidad: p, notaMinima: null } : p)
+/** La nota que se exige: la más alta entre la de la calidad y la nota mínima elegida. */
+export function notaExigida(pedido: Pedido): Grade | null {
+  const p = pedidoDe(pedido), deCalidad = NOTA_MINIMA[p.calidad], elegida = p.notaMinima ?? null
+  if (!deCalidad || !elegida) return elegida ?? deCalidad
+  return ORDEN.indexOf(elegida) > ORDEN.indexOf(deCalidad) ? elegida : deCalidad
+}
+/** Si lo pedido es solo sin pérdida: «Solo sin pérdida», o la nota mínima A o A+ (un MP3 no las saca nunca). */
+export const soloSinPerdida = (pedido: Pedido) => { const p = pedidoDe(pedido); return p.calidad === 'sinperdida' || p.notaMinima === 'A' || p.notaMinima === 'A+' }
+
 /** Por qué es trucho, o null si sirve. */
-export function juzgar(calidad: Calidad, v: Pick<Verdict, 'grade' | 'flags'>, lossless: boolean): MotivoTrucho | null {
+export function juzgar(pedido: Pedido, v: Pick<Verdict, 'grade' | 'flags'>, lossless: boolean): MotivoTrucho | null {
   if (v.flags.includes('damaged')) return 'danado'
   if (v.flags.includes('upscaled')) return 'inflado'
   if (lossless && (v.flags.includes('fake_lossless') || v.flags.includes('maybe_transcoded'))) return 'sinPerdidaFalso'
-  if (calidad === 'sinperdida' && !lossless) return 'peorQuePedido'
-  const min = NOTA_MINIMA[calidad]
+  if (soloSinPerdida(pedido) && !lossless) return 'peorQuePedido'
+  const min = notaExigida(pedido)
   if (min && ORDEN.indexOf(v.grade) < ORDEN.indexOf(min)) return 'peorQuePedido'
   return null
 }
@@ -76,7 +88,7 @@ export interface RevisarDeps {
 }
 
 /** Analiza un archivo bajado (solo el espectro y la nota) y dice si es trucho para la calidad pedida. */
-export async function revisarArchivo(file: string, calidad: Calidad, deps: RevisarDeps): Promise<Revision> {
+export async function revisarArchivo(file: string, pedido: Pedido, deps: RevisarDeps): Promise<Revision> {
   const t0 = Date.now()
   const m = await probe(deps.ffprobe, file)
   const ext = path.extname(file).slice(1).toLowerCase()
@@ -87,7 +99,7 @@ export async function revisarArchivo(file: string, calidad: Calidad, deps: Revis
   const clues: Clues = { names: [{ text: path.basename(file), from: 'archivo' }, ...[m.title, m.artist, m.album].filter((t): t is string => !!t).map((text) => ({ text, from: 'tags' as const }))], year: y >= 1900 && y <= 2100 ? y : null }
   const v = grade(info, raw.decodeErrors <= DANADO_DE_VERDAD ? { ...raw, decodeErrors: 0 } : raw, clues)
   return {
-    nota: v.grade, dice: v.says, es: v.is, motivo: juzgar(calidad, v, info.lossless), effKbps: v.effKbps,
+    nota: v.grade, dice: v.says, es: v.is, motivo: juzgar(pedido, v, info.lossless), effKbps: v.effKbps,
     marcas: v.flags, recortes: raw.clipEvents, lufs: raw.lufs, duracion: m.duration, huella: raw.prints?.chromaprint ?? null, ms: Date.now() - t0,
   }
 }

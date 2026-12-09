@@ -14,7 +14,7 @@ export interface RastroDeps {
   carpetasNapia: () => string[]
   /** Las carpetas de la Bandeja (la de ahora y la de NAPIA): ahí están «usados» y «no-sirvió». */
   bandejas: () => string[]
-  /** «Faltan o suenan mal» cambió (para que la pantalla la vuelva a pedir). */
+  /** «Mejorar calidad» cambió (para que la pantalla la vuelva a pedir). */
   cambioLista: () => void
 }
 

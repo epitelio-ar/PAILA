@@ -2,7 +2,8 @@
 // biblioteca grande (BIG_LIBRARY temas o más) los temas quedan en el proceso principal: acá solo llegan los números.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AppState, ScanStatus, Track } from '@paila/shared/types'
-import { libraryStats, type LibraryStats } from '@paila/shared/tableview'
+import { conNotaDesde, libraryStats, type LibraryStats } from '@paila/shared/tableview'
+import { useNotaDesde } from './useEstado'
 import { toTrack } from './useBigTable'
 import { marcaArranque, marcasArranque } from '../arranque'
 
@@ -58,7 +59,8 @@ export function useLibrary() {
   useEffect(() => { if (version === 1) window.paila.uiLista(marcasArranque) }, [version])
 
   /** Los números de la barra lateral, la de abajo e Inicio (en una biblioteca grande los calcula el proceso principal). */
-  const stats = useMemo(() => bigStats ?? libraryStats(tracks), [tracks, bigStats])
+  const desde = useNotaDesde()
+  const stats = useMemo(() => conNotaDesde(bigStats ?? libraryStats(tracks), desde), [tracks, bigStats, desde])
 
   /** Un tema por id, esté o no a la vista (en una biblioteca grande se pide al proceso principal). */
   const trackById = useCallback(async (id: number): Promise<Track | null> => {

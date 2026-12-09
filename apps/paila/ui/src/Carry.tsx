@@ -71,7 +71,7 @@ const T = textos({
     es: ', para abrirlas en foobar2000, MusicBee, Apple Music (iTunes), VLC, Winamp o el reproductor que uses. La música no se copia: cada lista apunta a tus archivos donde están.',
     en: ', to open them in foobar2000, MusicBee, Apple Music (iTunes), VLC, Winamp or whichever player you use. The music is not copied: each list points to your files where they are.',
   },
-  sinPlaylists: { es: 'No hay playlists todavía. Armá una desde la Biblioteca (o con "Carpetas → Playlists") y volvé.', en: 'There are no playlists yet. Make one from the Library (or with "Folders → Playlists") and come back.' },
+  sinPlaylists: { es: 'No hay playlists todavía. Armá una desde «Tu música» (o con "Carpetas → Playlists") y volvé.', en: 'There are no playlists yet. Make one from "Your music" (or with "Folders → Playlists") and come back.' },
   playlists: { es: 'Playlists', en: 'Playlists' },
   todas: { es: 'Todas', en: 'All' },
   rutasCompletas: { es: 'Rutas completas (lo más seguro)', en: 'Full paths (the safest)' },

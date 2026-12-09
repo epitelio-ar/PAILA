@@ -28,7 +28,7 @@ Más fácil, desde la raíz del repositorio: `npm run sockseek:freno` lo arma y 
 
 **Licencias.** sockseek es **AGPL-3.0**; Soulseek.NET es **GPL-3.0 con términos adicionales**: decir en la interfaz y en la documentación que es una versión modificada, marcar los archivos cambiados, no hacerse pasar por el original y usar un número de cliente propio. Todo eso está hecho:
 - el parche marca cada archivo;
-- NAPIA dice "versión modificada";
+- NAPIA dice "sockseek modificado para NAPIA" y su ⓘ explica que es una versión modificada;
 - `apps/napia/recursos/sockseek/AVISO.txt` lleva el aviso y está junto a las tres licencias.
 
 Quien lo reparta tiene que ofrecer el código: el de esas dos versiones más `freno.patch`.

@@ -1,8 +1,8 @@
 // Paso 2, dónde y cómo: la carpeta de NAPIA (Música\NAPIA o la que elijas; una subcarpeta por lista), en qué disco está,
 // cuánto espacio queda y si es externo; la primera vez pregunta si está bien. Si la Bandeja de PAILA lo va a recibir, la
-// calidad y las opciones. Avisa si esta misma lista ya se bajó antes.
+// calidad, la nota mínima y las opciones. Avisa si esta misma lista ya se bajó antes.
 import { Aviso, Boton, Casilla, Info, Paso, Ruta } from '@paila/diseno'
-import type { Calidad, Destino, Disco, IndexSummary, NapiaOptions, YaTenes } from '@paila/shared/napia'
+import type { Calidad, Destino, Disco, IndexSummary, NapiaOptions, NotaMinima, YaTenes } from '@paila/shared/napia'
 import { num, textos } from '@paila/shared/idioma'
 import { TIP, n } from './textos'
 import { Velocidad } from './Velocidad'
@@ -42,14 +42,23 @@ const T = textos({
   buenaDetalle: { es: 'MP3 de 320 kbps o sin pérdida (si hay, primero sin pérdida). Lo recomendado.', en: 'MP3 at 320 kbps or lossless (lossless first, if there is any). Recommended.' },
   sinPerdida: { es: 'Solo sin pérdida', en: 'Lossless only' },
   sinPerdidaDetalle: { es: 'FLAC, WAV o AIFF (primero FLAC). Va a encontrar menos.', en: 'FLAC, WAV or AIFF (FLAC first). It will find fewer.' },
+  notaMinima: { es: 'Nota mínima', en: 'Minimum grade' },
+  sinMinimo: { es: 'Sin mínimo', en: 'No minimum' },
+  sinMinimoDetalle: { es: 'Sirve lo que pida la calidad de arriba.', en: 'Whatever the quality above asks for is fine.' },
+  notaB: { es: 'B o mejor', en: 'B or better' },
+  notaBDetalle: { es: 'MP3 de 320 kbps de verdad o sin pérdida.', en: 'A real 320 kbps MP3 or lossless.' },
+  notaA: { es: 'A o mejor', en: 'A or better' },
+  notaADetalle: { es: 'Sin pérdida de verdad, calidad de CD real. Va a encontrar menos.', en: 'Real lossless, true CD quality. It will find fewer.' },
+  notaAmas: { es: 'Solo A+', en: 'A+ only' },
+  notaAmasDetalle: { es: 'Hi-res de verdad, con sonido más arriba de lo que guarda un CD. Va a encontrar muchos menos.', en: 'Real hi-res, with sound above what a CD can hold. It will find far fewer.' },
   cualquiera: { es: 'La que haya', en: 'Whatever is there' },
   cualquieraDetalle: { es: 'Busca primero la mejor calidad y, si no la encuentra, se conforma con lo que haya.', en: "It looks for the best quality first and, if it can't find it, settles for whatever is there." },
   remaster: { es: 'Sacar "- Remaster" de los títulos', en: 'Remove "- Remaster" from titles' },
   remasterDetalle: { es: 'Encuentra más temas de listas de Spotify.', en: 'Finds more tracks from Spotify lists.' },
   saltear: { es: 'Saltear lo que ya tenés bien en PAILA', en: 'Skip what you already have in good quality in PAILA' },
   saltearDetalle: {
-    es: 'No baja de nuevo lo que ya tenés en buena calidad (nota A o B). Lo que tenés en mala calidad (C, D o F) lo baja igual, para reemplazarlo.',
-    en: "Doesn't download again what you already have in good quality (grade A or B). What you have in poor quality (C, D or F) is downloaded anyway, to replace it.",
+    es: 'No baja de nuevo lo que ya tenés en buena calidad (nota A o B; con la nota mínima A o A+, desde esa nota). Lo que tenés en mala calidad (C, D o F) lo baja igual, para reemplazarlo.',
+    en: "Doesn't download again what you already have in good quality (grade A or B; with minimum grade A or A+, from that grade up). What you have in poor quality (C, D or F) is downloaded anyway, to replace it.",
   },
   nombres: { es: 'Que llegue con el nombre arreglado', en: 'Arrive with the name fixed' },
   nombresDetalle: {
@@ -104,6 +113,13 @@ const CALIDADES: { key: Calidad; label: string; detail: string; info?: string }[
   { key: 'cualquiera', get label() { return T.cualquiera }, get detail() { return T.cualquieraDetalle }, info: TIP.laQueHaya },
 ]
 
+const NOTAS: { key: NotaMinima | null; label: string; detail: string; info?: string }[] = [
+  { key: null, get label() { return T.sinMinimo }, get detail() { return T.sinMinimoDetalle } },
+  { key: 'B', get label() { return T.notaB }, get detail() { return T.notaBDetalle }, info: TIP.notaB },
+  { key: 'A', get label() { return T.notaA }, get detail() { return T.notaADetalle }, info: TIP.notaA },
+  { key: 'A+', get label() { return T.notaAmas }, get detail() { return T.notaAmasDetalle }, info: TIP.notaAmas },
+]
+
 interface Props {
   destino: Destino | null
   onDestino: (d: Destino) => void
@@ -149,6 +165,10 @@ export default function Opciones({ destino, onDestino, options, onOptions, previ
       <div className="campo-label" style={{ marginTop: 'var(--sp-4)' }}>{T.calidad}</div>
       <div className="calidades">
         {CALIDADES.map((c) => <Casilla key={c.key} tipo="radio" checked={options.calidad === c.key} disabled={disabled} onChange={() => onOptions({ ...options, calidad: c.key })} label={c.label} detail={c.detail} info={c.info} />)}
+      </div>
+      <div className="campo-label" style={{ marginTop: 'var(--sp-3)' }}>{T.notaMinima}<Info tip={TIP.notaMinima} /></div>
+      <div className="calidades">
+        {NOTAS.map((c) => <Casilla key={c.key ?? 'no'} tipo="radio" checked={(options.notaMinima ?? null) === c.key} disabled={disabled} onChange={() => onOptions({ ...options, notaMinima: c.key })} label={c.label} detail={c.detail} info={c.info} />)}
       </div>
       <div className="calidades" style={{ marginTop: 'var(--sp-2)' }}>
         <Casilla checked={options.sacarRemaster} disabled={disabled} onChange={(v) => onOptions({ ...options, sacarRemaster: v })} label={T.remaster} detail={T.remasterDetalle} info={TIP.remaster} />

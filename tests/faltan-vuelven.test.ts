@@ -37,9 +37,19 @@ describe('lo que llegó y ya no está vuelve a faltar', () => {
     expect(faltanQueVuelven(lib.db, o)).toEqual([])
   })
 
-  it('con el disco desconectado no se toca nada', () => {
+  // los dos sistemas en cualquier PC: en Windows el disco es "Q:\", en la Mac "/Volumes/PEN" (ahí la raíz "/" existe siempre, y
+  // mirarla hacía creer que un disco desenchufado estaba: lo vio el armado de la 1.0.6 en la Mac, 08/12)
+  const desenchufado = (p: string) => p.startsWith('Q:') || p.startsWith('/Volumes/PEN')
+  const existe = (p: string) => !desenchufado(p) && fs.existsSync(p)
+  it('con el disco desconectado no se toca nada (Windows)', () => {
     const id = pedir('Prendido fuego', 'Q:\\NAPIA\\Lista\\Callejeros - Prendido fuego.flac')
-    expect(faltanQueVuelven(lib.db, { raices: lib.roots(), existe: (p) => !p.startsWith('Q:') && fs.existsSync(p) })).toEqual([])
+    expect(faltanQueVuelven(lib.db, { raices: lib.roots(), existe, plataforma: 'win32' })).toEqual([])
+    expect(estado(id).status).toBe('llego')
+  })
+  it('con el disco desconectado no se toca nada (Mac)', () => {
+    lib.db.prepare("DELETE FROM wanted WHERE arrived_path LIKE 'Q:%'").run() // en una Mac no hay rutas "Q:\"
+    const id = pedir('Ciudad de pobres corazones', '/Volumes/PEN/NAPIA/Lista/Callejeros - Ciudad de pobres corazones.flac')
+    expect(faltanQueVuelven(lib.db, { raices: lib.roots(), existe, plataforma: 'darwin' })).toEqual([])
     expect(estado(id).status).toBe('llego')
   })
 })

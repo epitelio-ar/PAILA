@@ -25,8 +25,9 @@ describe('se encuentra sin buscar', () => {
 
   it('Traer una lista dice a la vista adónde van los que faltan, no solo en el tooltip', () => {
     const req = read('apps/paila/ui/src/Requests.tsx')
-    expect(read('apps/paila/ui/src/Requests.textos.ts')).toMatch(/vanALista: \{ es: .*Faltan o suenan mal/)
-    expect(req).toMatch(/counts\.falta \+ counts\.baja > 0 && <span[^>]*>\{T\.vanALista\(/)
+    // lo que falta queda anotado con la lista; lo que está en mala calidad va a «Mejorar calidad» (el autor, 09/12)
+    expect(read('apps/paila/ui/src/Requests.textos.ts')).toMatch(/vanALista: \{\s+es: .*quedan anotados.*con la lista.*«Mejorar calidad»/)
+    expect(req).toMatch(/counts\.falta \+ counts\.baja > 0 && <span[^>]*>\{T\.vanALista\(counts\.falta, counts\.baja\)/)
   })
 })
 
@@ -77,21 +78,36 @@ describe('decisiones del 27/10: barra lateral, playlists, Inicio y Programas de 
     expect(idsDeLaBarra([1, 2, 3, 4, 5, 6, 7, 8], [9], existen)).toHaveLength(8)
   })
 
-  it('Inicio: con algo pendiente en el estado queda un solo botón principal (sin «Limpiar: qué conviene conseguir»)', () => {
+  it('Inicio: con algo pendiente en el estado queda un solo botón principal (los de acá, "N temas se pueden conseguir mejor" y «Ver los problemas», secundarios)', () => {
     const home = read('apps/paila/ui/src/Home.tsx')
     expect(home).toContain('const falta = ')
-    expect(home).toMatch(/\{falta\s*\? <Boton variant="ghost"[^]*?T\.verProblemas/)
+    const conFalta = home.match(/\{falta\s*\?\s*<>([^]*?)<\/>\s*:/)?.[1] ?? ''
+    expect(conFalta).toMatch(/T\.verProblemas/)
+    expect(conFalta.match(/<Boton /g)?.length).toBe(conFalta.match(/<Boton variant="ghost"/g)?.length)
     expect(read('apps/paila/ui/src/Termometro.tsx')).toMatch(/leyenda: \{ es: 'Cera: /)
   })
 
-  it('Programas de DJ: «Exportar» va antes que «¿Qué equipo usás?»', () => {
+  it('Programas de DJ: «Traer lo que hiciste» va antes que «Exportar», y «Exportar» antes que «¿Qué equipo usás?»', () => {
     const rb = read('apps/paila/ui/src/Rekordbox.tsx')
-    expect(rb.indexOf('<h4>{T.h6}</h4>')).toBeGreaterThan(0)
+    expect(rb.indexOf('<h4>{T.h4}</h4>')).toBeGreaterThan(0)
+    expect(rb.indexOf('<h4>{T.h4}</h4>')).toBeLessThan(rb.indexOf('<h4>{T.h6}</h4>'))
     expect(rb.indexOf('<h4>{T.h6}</h4>')).toBeLessThan(rb.indexOf('<h4>{T.h1}</h4>'))
-    expect(read('apps/paila/ui/src/Rekordbox.textos.ts')).toMatch(/h6: \{ es: '1\. Exportar/)
+    const tx = read('apps/paila/ui/src/Rekordbox.textos.ts')
+    expect(tx).toMatch(/h4: \{ es: '1\. Si ya usabas Rekordbox/)
+    expect(tx).toMatch(/h6: \{ es: '2\. Exportar/)
+    // la guía de Rekordbox: lo que se repite al volver a exportar es «Importar playlist» (el paso 4)
+    expect(tx).toMatch(/repetí el paso 4/)
   })
 
-  it('Faltan o suenan mal: «Bajar con NAPIA» y «Exportar» antes que las casillas de qué incluir', () => {
+  it('Recorrido: el paso de herramientas DJ y estilo ilumina el botón de Configuración de la barra lateral (antes buscaba .side-switches, que ya no existe)', () => {
+    const rec = read('apps/paila/ui/src/Recorrido.tsx')
+    expect(rec).not.toContain('.side-switches')
+    expect(rec).toContain(`q('.side-pie-btn[data-page="settings"]')`)
+    const side = read('apps/paila/ui/src/Sidebar.tsx')
+    expect(side).toMatch(/\[NAV_HISTORY, NAV_TRASH, NAV_SETTINGS\]\.map\(\(it\) => \(\s*<button key=\{it\.page\} data-page=\{it\.page\} className=\{`side-ico-btn side-pie-btn/)
+  })
+
+  it('Mejorar calidad: «Bajar con NAPIA» y «Exportar» antes que las casillas de qué incluir', () => {
     const w = read('apps/paila/ui/src/WantedList.tsx')
     expect(w.indexOf('onClick={toNapia}')).toBeGreaterThan(0)
     expect(w.indexOf('onClick={toNapia}')).toBeLessThan(w.indexOf('className="wl-incluir"'))

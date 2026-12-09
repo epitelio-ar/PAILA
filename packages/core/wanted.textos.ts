@@ -24,8 +24,8 @@ export const T = textos({
   faltaTitulo: { es: 'Falta el título', en: 'The title is missing' },
   // el .csv exportado sale en el idioma de la app (lo lee una persona; decidido el 23/10). "Traer una lista" lee los dos.
   csvHead: {
-    es: 'Artista;Título;Álbum;Duración;Calidad actual;Conviene conseguir;Estado;Pedido',
-    en: 'Artist;Title;Album;Duration;Current quality;Worth getting;Status;Request',
+    es: 'Artista;Título;Álbum;Duración;Calidad actual;Conviene conseguir;Estado;Lista',
+    en: 'Artist;Title;Album;Duration;Current quality;Worth getting;Status;List',
   },
   pedido: { es: 'pedido', en: 'requested' },
   nuevo: { es: 'nuevo', en: 'new' },

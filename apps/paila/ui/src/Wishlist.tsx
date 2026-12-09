@@ -1,4 +1,5 @@
-// Pantalla Faltan o suenan mal: por tema (WantedList.tsx, con exportación) y por disco (los álbumes con temas de mala calidad).
+// Pantalla «Mejorar calidad» (hasta el 09/12, «Faltan o suenan mal»): por tema (WantedList.tsx, con exportación; solo lo que tenés)
+// y por disco (los álbumes con temas de mala calidad).
 // PAILA no descarga música: arma la lista y abre la búsqueda en la tienda que elijas.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { WishGroup, WishStatus } from '@paila/shared/types'
@@ -9,8 +10,8 @@ import { cant, num, textos } from '@paila/shared/idioma'
 import { NapiaArriba } from './NapiaBanda'
 
 const T = textos({
-  titulo: { es: 'Faltan o suenan mal', en: 'Missing or low quality' },
-  sub: { es: 'Lo que conviene conseguir en mejor calidad, para exportar.', en: 'What is worth getting in better quality, ready to export.' },
+  titulo: { es: 'Mejorar calidad', en: 'Improve quality' },
+  sub: { es: 'Lo que tenés en mala calidad y conviene conseguir mejor.', en: 'What you have in poor quality and is worth getting in better quality.' },
   porTema: { es: 'Por tema', en: 'By track' },
   porTemaTip: { es: 'Cada tema por separado, con estados (pendiente, pedido, llegó, reemplazado) y para exportar en .txt o .csv', en: 'Each track on its own, with statuses (pending, requested, arrived, replaced) and ready to export as .txt or .csv' },
   porDisco: { es: 'Por disco', en: 'By album' },
@@ -27,8 +28,8 @@ const T = textos({
   ignorarH: { es: 'No vale la pena (por ejemplo una grabación vieja que no existe mejor)', en: "Not worth it (for example an old recording that doesn't exist in better quality)" },
   // la explicación de cada pestaña va en un ⓘ al lado (antes era un párrafo arriba): los temas se ven sin bajar (27/10)
   introTema: {
-    es: 'Cada tema que conviene conseguir en mejor calidad, con un nombre limpio Artista - Título. Exportá la lista y usala donde compres o consigas tu música. Cuando el archivo llegue a la carpeta de la Bandeja, PAILA lo reconoce, revisa que sea mejor y te lo propone en Sonido de un vistazo y en la barra de arriba.',
-    en: 'Each track that is worth getting in better quality, with a clean Artist - Title name. Export the list and use it wherever you buy or get your music. When the file reaches the Inbox folder, PAILA recognizes it, checks that it is better and proposes it in Sound at a glance and in the bar at the top.',
+    es: 'Cada tema que tenés en mala calidad (desde la nota que elegiste) y conviene conseguir mejor, con un nombre limpio Artista - Título. Los que te faltan de una lista traída los ves con esa lista. Exportá la lista y usala donde compres o consigas tu música. Cuando el archivo llegue a la carpeta de la Bandeja, PAILA lo reconoce, revisa que sea mejor y te lo propone en Sonido de un vistazo y en la barra de arriba.',
+    en: 'Each track you have in poor quality (from the grade you picked) that is worth getting in better quality, with a clean Artist - Title name. The ones a list you brought in is missing, you see with that list. Export the list and use it wherever you buy or get your music. When the file reaches the Inbox folder, PAILA recognizes it, checks that it is better and proposes it in Sound at a glance and in the bar at the top.',
   },
   introDisco: {
     es: 'Los discos donde hay temas de mala calidad, para ir a conseguir mejores versiones. "Buscar en…" abre la búsqueda en la tienda que elijas. PAILA no descarga música: cuando consigas el archivo, arrastralo a la Bandeja y compará antes de reemplazar.',
@@ -63,7 +64,7 @@ const STATUS: { id: WishStatus; label: string; help: string }[] = [
   { id: 'ignorar', label: T.ignorar, help: T.ignorarH },
 ]
 
-/** Faltan o suenan mal: por tema (lo nuevo, con exportación y la Bandeja) o por disco (como antes). */
+/** Mejorar calidad: por tema (lo nuevo, con exportación y la Bandeja) o por disco (como antes). */
 export default function Wishlist() {
   const [tab, setTab] = useState<'tema' | 'disco'>('tema')
   return (
@@ -83,6 +84,8 @@ export default function Wishlist() {
 /** Lista por álbum: lo que tiene mala nota, con botones de búsqueda en tiendas. */
 function ByAlbum() {
   const [grade, setGrade] = useState<'C' | 'D' | 'F'>('D')
+  // arranca desde la nota que elegiste como mala (por tema); desde B, acá queda en C (lo más que muestra por disco)
+  useEffect(() => { void window.paila.notaDesde().then((d) => setGrade(d === 'B' ? 'C' : d), () => null) }, [])
   const [groups, setGroups] = useState<WishGroup[] | null>(null)
   const [filter, setFilter] = useState<WishStatus | 'todos'>('todos')
   const load = useCallback(() => window.paila.wishlist(grade).then(setGroups), [grade])

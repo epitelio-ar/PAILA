@@ -6,6 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { cant, textos } from '@paila/shared/idioma'
+import { mountOf } from './volumes'
 
 // Los avisos de la pausa por el disco y de los temas que no estaban (solo se muestran; la pausa se reconoce por el mismo texto
 // que se puso, dentro de la misma pasada).
@@ -130,7 +131,7 @@ export class ReadGuard {
     if (this.waiting) return this.waiting
     const base = this.bases.get(rootId) ?? ''
     const root = this.lib.roots().find((r) => r.id === rootId)
-    const folderOnly = !!root && exists(path.parse(path.resolve(base)).root) // el disco está, falta la carpeta
+    const folderOnly = !!root && exists(mountOf(base)) // el disco está, falta la carpeta (en Mac, "/Volumes/SSD", no "/")
     const reason = diskReason(base, root?.volumeLabel, folderOnly)
     const mine = !this.lib.status.paused
     if (mine) this.lib.pause(reason)

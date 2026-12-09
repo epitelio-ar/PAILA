@@ -1,0 +1,115 @@
+// La caja corrige sola lo escrito y elige qué baja Enter (el autor, 09/12, diseño final). Un error de tipeo no encuentra nada
+// ("charly garsia"): se corrige con los nombres que se conocen (los que trae Deezer, los que sugiere MusicBrainz y los artistas
+// que ya tenés en tu música, que están bien escritos) y arriba dice "Mostrando resultados de…". El mejor resultado es el tema
+// que nombra lo escrito (su título, y lo que sobra es su artista), o el artista escrito solo. Puro: recibe los nombres.
+import { plano } from '@paila/shared/tableview'
+import type { ArtistaHallado, Mejor, TemaHallado } from '@paila/shared/buscar'
+
+/** Cuántas letras distintas (cambiar, sacar, poner o dar vuelta dos seguidas). */
+export function distancia(a: string, b: string): number {
+  if (a === b) return 0
+  const m = a.length, n = b.length
+  if (!m || !n) return m || n
+  let ante = new Array<number>(n + 1).fill(0), prev = Array.from({ length: n + 1 }, (_, j) => j)
+  for (let i = 1; i <= m; i++) {
+    const cur = [i]
+    for (let j = 1; j <= n; j++) {
+      const c = a[i - 1] === b[j - 1] ? 0 : 1
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + c)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, ante[j - 2] + 1)
+      cur[j] = v
+    }
+    ante = prev; prev = cur
+  }
+  return prev[n]
+}
+
+/** Cuántos errores se aceptan según el largo: nada en nombres cortos (con 4 letras, "soda" y "sola" son otra cosa). */
+const tope = (largo: number) => (largo < 5 ? 0 : largo < 9 ? 1 : 2)
+const palabras = (s: string) => plano(s).replace(/[^\p{L}\p{N}' ]+/gu, ' ').split(/\s+/).filter(Boolean)
+
+interface Arreglo { desde: number; cuantas: number; nombre: string; d: number }
+
+/**
+ * Lo escrito, con los nombres conocidos bien escritos; null si no hay nada que corregir. Corrige pedazos enteros de palabras
+ * (un nombre de tres palabras reemplaza tres palabras) y nunca toca lo que ya coincide con un nombre conocido.
+ */
+export function quisisteDecir(texto: string, conocidos: Iterable<string>): string | null {
+  const orig = texto.trim().split(/\s+/).filter(Boolean)
+  const q = orig.map((w) => palabras(w).join(' '))
+  if (!orig.length) return null
+  const exactos: Arreglo[] = [], arreglos: Arreglo[] = []
+  const vistos = new Set<string>()
+  for (const nombre of conocidos) {
+    const c = palabras(nombre)
+    const clave = c.join(' ')
+    if (!c.length || c.length > q.length || vistos.has(clave)) continue
+    vistos.add(clave)
+    for (let i = 0; i + c.length <= q.length; i++) {
+      const pedazo = q.slice(i, i + c.length).join(' ')
+      const d = distancia(pedazo, clave)
+      if (d === 0) exactos.push({ desde: i, cuantas: c.length, nombre, d })
+      // una sola palabra: la primera letra tiene que coincidir (si no, aparecen nombres que no tienen nada que ver)
+      else if (d <= tope(clave.length) && (c.length > 1 || pedazo[0] === clave[0])) arreglos.push({ desde: i, cuantas: c.length, nombre, d })
+    }
+  }
+  const pisa = (a: Arreglo, b: Arreglo) => a.desde < b.desde + b.cuantas && b.desde < a.desde + a.cuantas
+  // primero lo que menos cambia y abarca más; nada que pise a otro arreglo o a un nombre que ya está bien
+  arreglos.sort((a, b) => a.d - b.d || b.cuantas - a.cuantas)
+  const elegidos: Arreglo[] = []
+  for (const a of arreglos) if (!elegidos.some((e) => pisa(a, e)) && !exactos.some((e) => pisa(a, e) && e.cuantas >= a.cuantas)) elegidos.push(a)
+  if (!elegidos.length) return null
+  const out: string[] = []
+  for (let i = 0; i < orig.length;) {
+    const e = elegidos.find((x) => x.desde === i)
+    if (e) { out.push(e.nombre); i += e.cuantas } else { out.push(orig[i]); i++ }
+  }
+  const r = out.join(' ')
+  return plano(r) === plano(texto.trim()) ? null : r
+}
+
+/** ¿Los catálogos lo tienen? Algún artista o tema encontrado coincide con lo escrito (de un lado o del otro). */
+export function enCatalogos(texto: string, temas: TemaHallado[], artistas: string[]): boolean {
+  const q = palabras(texto).join(' ')
+  if (!q) return false
+  const dentro = (n: string) => { const p = palabras(n).join(' '); return !!p && (q.includes(p) || p.includes(q)) }
+  return artistas.some(dentro) || temas.some((t) => dentro(t.artist) || dentro(t.title) || dentro(`${t.artist} ${t.title}`))
+}
+
+/** ¿Esta palabra escrita es esa? Igual, o con un error si es larga (y la misma primera letra). */
+const parecida = (w: string, x: string) => w === x || (w[0] === x[0] && distancia(w, x) <= tope(x.length))
+/** Saca de `libres` las palabras del nombre; null si falta alguna. */
+function usar(nombre: string[], libres: string[]): string[] | null {
+  const resto = [...libres]
+  for (const w of nombre) { const i = resto.findIndex((x) => parecida(x, w)); if (i < 0) return null; resto.splice(i, 1) }
+  return resto
+}
+/** El título sin lo que va entre paréntesis ni el "feat.": eso no se escribe al buscar. */
+const titulo = (t: string) => palabras(t.replace(/\s*[([].*?[)\]]/g, '').replace(/\s+(?:feat|ft)\.?\s.*$/i, ''))
+
+/**
+ * Lo que baja Enter. Un tema cuyo título está en lo escrito y lo que sobra es su artista (o no sobra nada: se escribió solo el
+ * tema); entre varios, el que trae el artista entero y su disco, y si no el primero de Deezer (que ya viene sin en vivo ni
+ * compilados). Si lo escrito es solo un artista, el artista. Si no, null: se baja tal como se escribió.
+ */
+export function elegirMejor(texto: string, temas: TemaHallado[], artistas: ArtistaHallado[]): Mejor | null {
+  const q = palabras(texto)
+  if (!q.length) return null
+  let tema: { t: TemaHallado; pts: number } | null = null
+  for (const t of temas) {
+    const tw = titulo(t.title)
+    const resto = tw.length ? usar(tw, q) : null
+    if (!resto) continue
+    const aw = palabras(t.artist)
+    if (resto.length && !usar(resto, aw)) continue
+    const pts = (resto.length ? 10 : 0) + (resto.length && resto.length === aw.length ? 5 : 0) + (t.album ? 1 : 0)
+    if (!tema || pts > tema.pts) tema = { t, pts }
+  }
+  if (tema && tema.pts >= 10) return { tipo: 'tema', tema: tema.t }
+  // entre los que coinciden ("virus" es Virus y también Vîrus), el escrito igual y si no el más conocido
+  const igual = (a: ArtistaHallado) => (a.nombre.toLowerCase() === texto.trim().toLowerCase() ? 1 : 0)
+  const artista = artistas.filter((a) => usar(palabras(a.nombre), q)?.length === 0 && palabras(a.nombre).length === q.length)
+    .sort((a, b) => igual(b) - igual(a) || b.fans - a.fans)[0]
+  if (artista) return { tipo: 'artista', artista }
+  return tema ? { tipo: 'tema', tema: tema.t } : null
+}

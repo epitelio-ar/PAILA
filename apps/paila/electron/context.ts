@@ -19,6 +19,7 @@ import { Space } from '@paila/core/space'
 import { MusicBrainz } from '@paila/core/musicbrainz'
 import { Improver } from '@paila/core/improve'
 import { Requests } from '@paila/core/requests'
+import { juntarRepetidas } from '@paila/core/requests-juntar'
 import { ListImports } from '@paila/core/listimport'
 import { InboxAdd } from '@paila/core/inboxadd'
 import { IsrcIndex } from '@paila/core/isrc'
@@ -125,6 +126,8 @@ export function createServices(base: { lib: Library; ffprobe: string; ffmpeg: st
   // las grillas de PAILA guardadas antes del 08/12, en el rango de BPM del género (una sola vez; core/gridrefold.ts)
   refoldGridsOnce(lib.db, bpmStyles(lib.db))
   const requests = new Requests(lib.db, playlists, wanted, trackPath)
+  // la misma lista traída varias veces (antes de que se ofreciera actualizarla), juntada en una; se deshace desde el Historial
+  try { juntarRepetidas(lib.db) } catch (e) { console.error('juntar listas repetidas', e) }
   const archives = new Archives(lib.db, rootPath)
   return {
     rootPath,

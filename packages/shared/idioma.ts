@@ -173,5 +173,5 @@ export const plural = (n: number, uno: string, varios: string) => (new Intl.Plur
 /** La cantidad con su palabra: cant(1, 'tema', 'temas') → "1 tema"; cant(1234, …) → "1.234 temas" (o "1,234" en inglés). */
 export const cant = (n: number, uno: string, varios: string) => `${num(n)} ${plural(n, uno, varios)}`
 
-/** Una lista con la "y" del idioma: lista(['A', 'B', 'C']) → "A, B y C" / "A, B and C". */
-export const lista = (cosas: string[]) => new Intl.ListFormat(formato(), { type: 'conjunction' }).format(cosas)
+/** Una lista con la "y" del idioma: lista(['A', 'B', 'C']) → "A, B y C" / "A, B and C"; con 'o', "A, B o C" / "A, B, or C". */
+export const lista = (cosas: string[], une: 'y' | 'o' = 'y') => new Intl.ListFormat(formato(), { type: une === 'o' ? 'disjunction' : 'conjunction' }).format(cosas)

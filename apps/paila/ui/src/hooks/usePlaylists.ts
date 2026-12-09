@@ -21,7 +21,7 @@ export function usePlaylists(version: number) {
     return () => { alive = false }
   }, [activePl, plNodes, version])
 
-  // avisa a las pantallas que muestran playlists por su cuenta (la lista «Faltan o suenan mal») que hay que volver a leerlas
+  // avisa a las pantallas que muestran playlists por su cuenta (la lista «Mejorar calidad») que hay que volver a leerlas
   const reloadPlaylists = async () => { setPlNodes(await window.paila.playlists()); window.dispatchEvent(new Event('paila:playlists')) }
   const addToPlaylist = async (plId: number, ids: number[]) => {
     const n = await window.paila.addToPlaylist(plId, ids)

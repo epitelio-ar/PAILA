@@ -20,7 +20,7 @@ export interface RecoveryReport { items: RecoveryItem[]; pending: number }
  */
 /** vaciado: una vez que se vació la papelera (no se deshace). copia: lo copiado afuera de tu Música (pendrive, celular, otros programas; core/history-copies.ts): no se deshace, tu Música no se tocó. */
 /** aplicar: todo lo que se aplicó junto con un solo Aplicar (MASTERPLAN-5, 3.3: papelera → tags → mover → tapas), que se deshace de una. */
-export type HistoryKind = 'aplicar' | 'tags' | 'papelera' | 'organizar' | 'limpieza' | 'reemplazo' | 'conversion' | 'recorte' | 'playlist' | 'pedido' | 'traidas' | 'bandeja' | 'listas' | 'vaciado' | 'comprimido' | 'comprimido-papelera' | 'copia' | 'separar' | 'carpetas'
+export type HistoryKind = 'aplicar' | 'tags' | 'papelera' | 'organizar' | 'limpieza' | 'reemplazo' | 'conversion' | 'recorte' | 'playlist' | 'pedido' | 'traidas' | 'bandeja' | 'listas' | 'vaciado' | 'comprimido' | 'comprimido-papelera' | 'copia' | 'separar' | 'carpetas' | 'juntadas'
 export interface HistoryEntry {
   kind: HistoryKind
   /** Número de tanda (en conversiones, el del primer reemplazo de la corrida). Con `kind` identifica la entrada. */

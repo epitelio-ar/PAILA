@@ -14,13 +14,13 @@ import { textos } from '@paila/shared/idioma'
 const T = textos({
   noReproduce: { es: 'no se pudo reproducir', en: "couldn't play it" },
   seCorto: {
-    es: 'La salida bit perfect se cortó (¿se desconectó el aparato?): sigue sonando por la salida normal.',
-    en: 'The bit perfect output cut out (was the device disconnected?): it keeps playing through the normal output.',
+    es: 'La alta fidelidad se cortó (¿se desconectó el aparato?): sigue sonando por la salida normal.',
+    en: 'High fidelity cut out (was the device disconnected?): it keeps playing through the normal output.',
   },
   sinMpv: { es: 'Falta mpv (esta copia de PAILA no lo trae): sigue sonando por la salida normal.', en: "mpv is missing (this copy of PAILA doesn't include it): it keeps playing through the normal output." },
   sinAparato: {
-    es: 'El aparato elegido para "bit perfect" no está conectado: sigue sonando por la salida normal.',
-    en: 'The device chosen for "bit perfect" isn\'t connected: it keeps playing through the normal output.',
+    es: 'El aparato elegido para la alta fidelidad no está conectado: sigue sonando por la salida normal.',
+    en: 'The device chosen for high fidelity isn\'t connected: it keeps playing through the normal output.',
   },
   sinArchivo: { es: 'El archivo no está (¿el disco está conectado?)', en: "The file isn't there (is the drive connected?)" },
 })

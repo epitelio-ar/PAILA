@@ -11,11 +11,25 @@ import { execFile, spawnSync } from 'node:child_process'
 import { csvRows } from '../listparse'
 import { listFileName } from './args'
 import { incompleteFiles } from './indexcsv'
+import { mountOf } from '../volumes'
 import type { Disco } from '@paila/shared/napia'
 
-/** "80s Mood": la carpeta de una lista, siempre la misma (decidido el 22/10: sin el día). */
-export function carpetaLista(nombre: string): string {
-  return listFileName(nombre)
+/**
+ * "80s Mood": la carpeta de una lista, siempre la misma (decidido el 22/10: sin el día). Un disco de un artista entero va en
+ * `carpeta`: "Soda StereoSignos" (DECISIONES 09/12), cada parte con un nombre que acepta Windows.
+ */
+export function carpetaLista(nombre: string, carpeta?: string[] | null): string {
+  const partes = (carpeta ?? anidadas.get(listFileName(nombre)) ?? []).map((p) => p.trim()).filter(Boolean)
+  return partes.length ? path.join(...partes.map(listFileName)) : listFileName(nombre)
+}
+
+/**
+ * Las listas que van en otra carpeta (`NapiaList.carpeta`), por su nombre: las anota la tanda al sumarlas o retomarlas, así
+ * quien solo tiene el nombre (el que baja tema por tema) la encuentra igual. Un reintento, con el mismo nombre, va a la misma.
+ */
+const anidadas = new Map<string, string[]>()
+export function anotarCarpeta(list: { name: string; carpeta?: string[] }) {
+  if (list.carpeta?.length) anidadas.set(listFileName(list.name), list.carpeta)
 }
 
 /** Las carpetas de trabajo de sockseek dentro de los datos de NAPIA. sockseek guarda en <trabajo>/<lista>/. */
@@ -105,7 +119,31 @@ const dentro = (f: string, dir: string) => path.resolve(f).toLowerCase().startsW
 /** La subcarpeta de la lista donde quedan las copias truchas (calidad falsa): no se borran. La Bandeja de PAILA no la mira. */
 export const DESCARTADOS = 'descartados'
 
-type Tema = { state: string; path: string | null }
+type Tema = { state: string; path: string | null; archivo?: string | null }
+
+/** Para comparar nombres de archivo: minúsculas y sin lo que Windows no deja poner en un nombre. */
+const nombreDe = (f: string) => (f.split(/[\\/]/).pop() ?? '').toLowerCase().replace(/[<>:"|?*]/g, '').replace(/\s+/g, ' ').trim()
+
+/**
+ * sockseek 4.0 no dice dónde dejó lo bajado (su track_state no trae downloadPath): se busca en la carpeta de trabajo por el
+ * nombre que tenía en Soulseek (`archivo`, del aviso download_start). Si hay varios, el más nuevo. null: todavía no está.
+ */
+export function ubicar(trabajo: string, archivo: string): string | null {
+  const nombre = nombreDe(archivo)
+  if (!nombre) return null
+  let mejor: { f: string; t: number } | null = null
+  const recorrer = (dir: string) => {
+    let es: fs.Dirent[]
+    try { es = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
+    for (const e of es) {
+      const f = path.join(dir, e.name)
+      if (e.isDirectory()) recorrer(f)
+      else if (nombreDe(e.name) === nombre) { const t = fs.statSync(f).mtimeMs; if (!mejor || t > mejor.t) mejor = { f, t } }
+    }
+  }
+  recorrer(trabajo)
+  return (mejor as { f: string } | null)?.f ?? null
+}
 
 /**
  * Durante una corrida: cada tema bajado que todavía está en la carpeta de trabajo pasa a la carpeta de la lista (se llama
@@ -119,6 +157,7 @@ export class Reparto {
 
   /** Está terminado y todavía en la carpeta de trabajo. */
   enTrabajo(t: Tema): boolean {
+    if (t.state === 'bajado' && !t.path && t.archivo) t.path = ubicar(this.trabajo, t.archivo) // sockseek 4.0
     return (t.state === 'bajado' || t.state === 'yaEstaba') && !!t.path && dentro(t.path, this.trabajo) && fs.existsSync(t.path)
   }
 
@@ -177,7 +216,7 @@ const cache = new Map<string, { etiqueta: string | null; externo: boolean | null
 export function infoDisco(carpeta: string): Disco {
   const abs = path.resolve(carpeta)
   const red = abs.startsWith('\\\\')
-  const raiz = red ? abs.split('\\').slice(0, 4).join('\\') : path.parse(abs).root
+  const raiz = red ? abs.split('\\').slice(0, 4).join('\\') : mountOf(abs) // en Mac, "/Volumes/SSD" (no "/")
   let libre: number | null = null, total: number | null = null
   try { const s = fs.statfsSync(existente(abs)); libre = s.bavail * s.bsize; total = s.blocks * s.bsize } catch { /* sin acceso */ }
   const letra = /^([a-z]):/i.exec(raiz)?.[1]?.toUpperCase()

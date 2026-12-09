@@ -3,7 +3,7 @@
 // seguro o probable (mismo artista y título, misma duración); "otra versión" (en vivo, remix) se baja. Si la base de PAILA
 // no está o no se puede abrir, no se saltea nada. Lo que viene a reemplazar una copia tuya (la lista «Faltan o suenan mal», con
 // `reemplaza`) nunca se saltea: lo tenés, pero se busca uno mejor.
-// Solo se saltea lo que tenés en buena calidad (nota A+, A o B, sin inflado ni sin pérdida falso; la misma vara que la Lista
+// Solo se saltea lo que tenés en buena calidad (nota A+, A o B; con la nota mínima A o A+, desde esa nota; sin inflado ni sin pérdida falso; la misma vara que la Lista
 // para conseguir): lo que tenés en C, D o F se baja igual, como "para reemplazar" esa copia (pedido del autor, 24/10).
 // Lo que viene marcado "otra versión" (en la lista «Faltan o suenan mal» dijiste "No es" a la copia que se parecía) tampoco se
 // saltea: el emparejador cree que lo tenés, pero vos dijiste que no.
@@ -13,7 +13,8 @@ import { visible } from '../db'
 import { flagList } from '../better'
 import { ListMatcher, lowQuality, type LibTrack } from '../listmatch'
 import { setReason } from '../sets'
-import type { CopiaTuya, NapiaList, YaTenes } from '@paila/shared/napia'
+import type { Grade } from '../analysis/grade'
+import type { CopiaTuya, NapiaList, NotaMinima, YaTenes } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
 
 const T = textos({
@@ -47,7 +48,10 @@ const RANK: Record<string, number> = { 'A+': 0, A: 1, B: 2, C: 3, D: 4, F: 5 }
  * ¿Lo que tenés está en buena calidad? Nota A+, A o B y sin las marcas de la lista «Faltan o suenan mal» (inflado, sin pérdida falso).
  * Sin analizar todavía: no se sabe, y se saltea (como antes; la lista «Faltan o suenan mal» tampoco lo pide).
  */
-export const buenaCalidad = (t: LibTrack) => !t.grade || ((RANK[t.grade] ?? 9) <= RANK.B && !lowQuality(t))
+export const buenaCalidad = (t: LibTrack, minima: Grade = 'B') => !t.grade || ((RANK[t.grade] ?? 9) <= RANK[minima] && !lowQuality(t))
+
+/** La nota desde la que lo que tenés ya sirve: con la nota mínima A o A+, lo que tenés debajo se baja para reemplazarlo. */
+export const notaParaTener = (nota: NotaMinima | null | undefined): Grade => (nota === 'A+' || nota === 'A' ? nota : 'B')
 
 /** La copia tuya que viene a reemplazarse (la misma forma que manda la lista «Faltan o suenan mal», core/wanted.ts). */
 export const copiaDe = (t: TemaPaila): CopiaTuya => ({
@@ -58,7 +62,7 @@ export const copiaDe = (t: TemaPaila): CopiaTuya => ({
  * Qué temas de la lista ya están en la biblioteca en buena calidad (`tenes`), cuáles hay que bajar (`faltan`) y, de esos,
  * cuáles tenés en mala calidad (`mejorar`: se bajan con `reemplaza`, para quedarse solo con una copia claramente mejor).
  */
-export function saltearTenes(tracks: NapiaList['tracks'], lib: TemaPaila[] | null): YaTenes {
+export function saltearTenes(tracks: NapiaList['tracks'], lib: TemaPaila[] | null, minima: Grade = 'B'): YaTenes {
   if (!lib?.length) return { faltan: tracks, tenes: [], mejorar: [] }
   const matcher = new ListMatcher(lib)
   const byId = new Map(lib.map((t) => [t.id, t]))
@@ -68,7 +72,7 @@ export function saltearTenes(tracks: NapiaList['tracks'], lib: TemaPaila[] | nul
     const m = matcher.match({ position: 0, artist: t.artist, title: t.title, album: t.album, duration: t.duration, isrc: null, path: null })
     const f = m.fileId != null ? byId.get(m.fileId) : null
     if (!f || !(m.kind === 'isrc' || m.kind === 'ruta' || m.kind === 'exacto' || m.kind === 'probable')) faltan.push(t)
-    else if (buenaCalidad(f)) tenes.push({ artist: t.artist, title: t.title, enPaila: f.rel })
+    else if (buenaCalidad(f, minima)) tenes.push({ artist: t.artist, title: t.title, enPaila: f.rel })
     else {
       const reemplaza = copiaDe(f)
       faltan.push({ ...t, reemplaza })

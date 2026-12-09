@@ -24,17 +24,19 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-appdata-'))
 describe('la carpeta de datos de los programas, sin caerse', () => {
   it('los lugares de respaldo de cada sistema, y siempre uno temporal al final', () => {
     expect(appDataDeRespaldo({ platform: 'win32', env: { APPDATA: 'C:\\Users\\x\\AppData\\Roaming' }, home: 'C:\\Users\\x', tmp: 'C:\\Temp' }))
-      .toEqual(['C:\\Users\\x\\AppData\\Roaming', path.join('C:\\Temp', 'PAILA-appdata')])
+      .toEqual(['C:\\Users\\x\\AppData\\Roaming', 'C:\\Temp\\PAILA-appdata'])
     // sin %APPDATA%: la de la carpeta del usuario
     expect(appDataDeRespaldo({ platform: 'win32', env: {}, home: 'C:\\Users\\x', tmp: 'C:\\Temp' })[0]).toBe('C:\\Users\\x\\AppData\\Roaming')
     expect(appDataDeRespaldo({ platform: 'darwin', env: {}, home: '/Users/x', tmp: '/tmp' })[0]).toBe('/Users/x/Library/Application Support')
     expect(appDataDeRespaldo({ platform: 'linux', env: { XDG_CONFIG_HOME: '/c' }, home: '/home/x', tmp: '/tmp' }).slice(0, 2)).toEqual(['/c', '/home/x/.config'])
     // sin nada: la temporal (nunca una ruta relativa)
-    expect(appDataDeRespaldo({ platform: 'win32', env: { APPDATA: 'relativa' }, home: '', tmp: os.tmpdir() })).toEqual([path.join(os.tmpdir(), 'PAILA-appdata')])
+    expect(appDataDeRespaldo({ platform: 'win32', env: { APPDATA: 'relativa' }, home: '', tmp: 'C:\\Temp' })).toEqual(['C:\\Temp\\PAILA-appdata'])
+    expect(appDataDeRespaldo({ platform: 'darwin', env: {}, home: '', tmp: '/tmp' })).toEqual(['/tmp/PAILA-appdata'])
   })
   it('si Electron no la da, pone una de respaldo y arma la carpeta de datos propia adentro', () => {
     const { app, puestas } = appSinAppData('PAILA')
-    const r = asegurarAppData(app, { platform: process.platform, env: { APPDATA: tmp, XDG_CONFIG_HOME: tmp }, home: path.join(tmp, 'casa'), tmp })
+    // en Windows sale de %APPDATA%; en el resto, de XDG_CONFIG_HOME (en la Mac sería la carpeta del usuario, que acá no sirve)
+    const r = asegurarAppData(app, { platform: process.platform === 'win32' ? 'win32' : 'linux', env: { APPDATA: tmp, XDG_CONFIG_HOME: tmp }, home: path.join(tmp, 'casa'), tmp })
     expect(r).toEqual({ appData: tmp, arreglada: true })
     expect(puestas.get('appData')).toBe(tmp)
     expect(puestas.get('userData')).toBe(path.join(tmp, 'PAILA'))

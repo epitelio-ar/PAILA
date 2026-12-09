@@ -33,7 +33,9 @@ export function appDataDeRespaldo({ platform, env, home, tmp }: Entorno): string
     : platform === 'darwin'
       ? [home && path.posix.join(home, 'Library', 'Application Support')]
       : [env.XDG_CONFIG_HOME, home && path.posix.join(home, '.config')]
-  return [...new Set([...c.filter((x): x is string => !!x && path.isAbsolute(x)), path.join(tmp, 'PAILA-appdata')])]
+  // las reglas de rutas del sistema pedido, no del que corre (así se prueba la Mac desde Windows: tests/mac-simulada.test.ts)
+  const p = platform === 'win32' ? path.win32 : path.posix
+  return [...new Set([...c.filter((x): x is string => !!x && p.isAbsolute(x)), p.join(tmp, 'PAILA-appdata')])]
 }
 
 const usable = (dir: string) => { try { fs.mkdirSync(dir, { recursive: true }); return fs.statSync(dir).isDirectory() } catch { return false } }

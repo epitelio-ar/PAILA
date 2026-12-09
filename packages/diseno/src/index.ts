@@ -16,3 +16,6 @@ export { ESTILOS, ESTILO_DE_FABRICA, iniciarEstilo, leerEstilo, ponerEstilo, use
 export { filaAlto, iniciarCabina, leerCabina, ponerCabina, useCabina } from './cabina'
 export { Icon, type IconName } from './Icono'
 export { Festejo } from './Festejo'
+export { BuscarMusica, textoGrande, ayudaGrande, tamano, tiempo, type BuscarMusicaProps } from './BuscarMusica'
+export { BuscarArriba, type BuscarArribaProps } from './BuscarArriba'
+export { BuscarDiscos, type BuscarDiscosProps } from './BuscarDiscos'

@@ -1,25 +1,37 @@
 // Pantalla "Traer una lista": una playlist de otro lado (CSV de Spotify, .m3u o texto pegado), PAILA
-// la empareja con tu biblioteca y arma la playlist en su orden; lo que falta o está en mala calidad va a la lista
-// «Faltan o suenan mal». Los probables se confirman a mano. Ver core/requests.ts.
+// la empareja con tu biblioteca y arma la playlist en su orden; lo que falta queda anotado con la lista (se ve acá, con
+// ListaFaltan.tsx) y lo que está en mala calidad va a «Mejorar calidad». Los probables se confirman a mano. Ver core/requests.ts.
+// Arriba, la caja de búsqueda (DECISIONES 09/12): un tema, lo más escuchado de un artista o una playlist de Deezer; lo elegido
+// entra acá como cualquier lista, y "Bajar con NAPIA" manda solo lo que falta (con el aviso antes de algo grande).
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { RequestDecision, RequestDetail, RequestItem, RequestPreview, RequestState, RequestSummary, WantedFormat } from '@paila/shared/types'
+import { aCsv, estimar, type BuscarApi, type Estimacion, type ListaHallada } from '@paila/shared/buscar'
+import type { NapiaList } from '@paila/shared/napia'
+import type { GrupoQueFalta } from '@paila/shared/faltan'
+import { DiscosQueFaltan, FaltanGrupo } from './ListaFaltan'
 import { duration, n } from './format'
 import { toast } from './toast'
 import type { PageKey } from './nav'
-import { Nota, Boton, Info, Cabecera, Rico } from '@paila/diseno'
-import { fecha } from '@paila/shared/idioma'
+import { Nota, Boton, Info, Cabecera, Rico, BuscarMusica, Aviso, ayudaGrande, textoGrande } from '@paila/diseno'
+import { fecha, lista } from '@paila/shared/idioma'
+import { notasMalas } from '@paila/shared/nota-mala'
+import { useNotaDesde } from './hooks/useEstado'
 import { conTeclado } from './conTeclado'
 import { T } from './Requests.textos'
 import { linkDeSpotify } from './listaLink'
 import { TemaFicha } from './ficha'
+import { TuMusicaCaja } from './TuMusicaCaja'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
-const STATES: { id: RequestState; label: string; help: string; pill: string }[] = [
-  { id: 'tenes', label: T.sTenesL, pill: 'pill-green', help: T.sTenesH },
-  { id: 'baja', label: T.sBajaL, pill: 'pill-amber', help: T.sBajaH },
-  { id: 'revisar', label: T.sRevisarL, pill: 'pill-blue', help: T.sRevisarH },
-  { id: 'falta', label: T.sFaltaL, pill: '', help: T.sFaltaH },
+// `help` recibe las notas que cuentan como malas ("D o F" de fábrica; sigue "Cuenta como mala desde")
+const STATES: { id: RequestState; label: string; help: (notas: string) => string; pill: string }[] = [
+  { id: 'tenes', label: T.sTenesL, pill: 'pill-green', help: () => T.sTenesH },
+  { id: 'baja', label: T.sBajaL, pill: 'pill-amber', help: (notas) => T.sBajaH(notas) },
+  { id: 'revisar', label: T.sRevisarL, pill: 'pill-blue', help: () => T.sRevisarH },
+  { id: 'falta', label: T.sFaltaL, pill: '', help: () => T.sFaltaH },
 ]
+/** Las notas que cuentan como malas, para los textos: "D o F" de fábrica. */
+const useNotasMalas = () => lista(notasMalas(useNotaDesde()), 'o')
 const KIND: Record<RequestItem['kind'], { label: string; help: string }> = {
   isrc: { label: T.kIsrc, help: T.kIsrcH },
   ruta: { label: T.kIsrc, help: T.kRutaH },
@@ -32,16 +44,42 @@ const KIND: Record<RequestItem['kind'], { label: string; help: string }> = {
   llego: { label: T.kLlego, help: T.kLlegoH },
 }
 
-/** Traer una lista de otro lado: elegir o pegar → vista previa → crear la playlist. Abajo, los pedidos que ya trajiste. */
-/** El link de una playlist o un disco de Spotify (PAILA no lee esa página: se baja el CSV en Chosic o Exportify). */
+/** La caja le pregunta a Deezer por el proceso principal y marca lo que tenés con el emparejador de esta pantalla. */
+const API_BUSCAR: BuscarApi = {
+  buscar: (t) => window.paila.buscarMusica(t),
+  masEscuchado: (a, k) => window.paila.masEscuchado(a, k),
+  playlist: (p) => window.paila.playlistDeezer(p),
+  marcar: (ts) => window.paila.marcarMusica(ts),
+  discografia: (a) => window.paila.discografia(a),
+  temasDeDisco: (d, a) => window.paila.temasDeDisco(d, a),
+}
+/** Artista entero, por discos: lo que falta de los discos elegidos va a NAPIA (PAILA no baja). */
+const discosConNapia = async (ls: NapiaList[]) => {
+  const artista = ls[0]?.carpeta?.[0] ?? ls[0]?.name ?? ''
+  try { const r = await window.paila.discosConNapia(artista, ls); toast(T.abriendoDiscos(r.count, ls.length, artista) + (r.bandeja ? T.bandejaNapia(r.bandeja) : '')) } catch (e) { toast(clean(e), 'error'); throw e }
+}
+/** PAILA no baja: el tema (artista y título) va a NAPIA, que lo baja. */
+const conNapia = async (l: ListaHallada) => {
+  const x = l.temas[0]
+  try { const r = await window.paila.temaConNapia(x); toast(T.abriendoTema(x.artist ? `${x.artist} - ${x.title}` : x.title) + (r.bandeja ? T.bandejaNapia(r.bandeja) : '')) } catch (e) { toast(clean(e), 'error') }
+}
+/** Lo elegido en la caja entra como un CSV, con su nombre y de dónde viene ("Playlist de Deezer"). */
+const desdeCaja = async (l: ListaHallada): Promise<RequestPreview> => ({ ...(await window.paila.previewRequest(aCsv(l.temas), l.nombre)), source: l.fuente })
+
+/** Traer una lista de otro lado: buscar, elegir o pegar → vista previa → crear la playlist. Abajo, los pedidos que ya trajiste. */
 
 export default function Requests({ onGo, onOpenPlaylist, onPlaylistsChanged, openPath }: { onGo: (p: PageKey) => void; onOpenPlaylist: (id: number) => void; onPlaylistsChanged: () => void; /** una lista soltada en la ventana */ openPath?: { path: string; at: number } | null }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const notas = useNotasMalas()
   const [preview, setPreview] = useState<RequestPreview | null>(null)
   const [detail, setDetail] = useState<RequestDetail | null>(null)
   const [past, setPast] = useState<RequestSummary[] | null>(null)
-  const loadPast = useCallback(() => window.paila.requests().then(setPast).catch((e) => toast(clean(e), 'error')), [])
+  // lo que falta, con su lista: de cada lista traída y de cada disco que pediste completar (ListaFaltan.tsx)
+  const [faltan, setFaltan] = useState<GrupoQueFalta[]>([])
+  const porClave = useMemo(() => new Map(faltan.map((g) => [g.clave, g])), [faltan])
+  // una deshecha con el mismo nombre que una que sigue en pie no se muestra (queda en el Historial): si no, «Joda» aparece dos veces
+  const loadPast = useCallback(() => Promise.all([window.paila.requests().then((ps) => setPast(ps.filter((r) => !r.undone || !ps.some((x) => !x.undone && x.name.toLowerCase() === r.name.toLowerCase())))), window.paila.faltanGrupos().then(setFaltan)]).catch((e) => toast(clean(e), 'error')), [])
   useEffect(() => { void loadPast(); return window.paila.onRequestsChanged(() => { void loadPast(); if (detail) void window.paila.requestDetail(detail.id).then(setDetail) }) }, [loadPast, detail])
   const run = async (fn: () => Promise<RequestPreview | null>) => {
     setBusy(true)
@@ -54,6 +92,12 @@ export default function Requests({ onGo, onOpenPlaylist, onPlaylistsChanged, ope
   return (
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<Rico texto={T.ayuda} />} />
+      <BuscarMusica api={API_BUSCAR} accion={T.verQueTengo} antes={(q) => <TuMusicaCaja texto={q} />}
+        bajar={{ etiqueta: T.bajarConNapia, noSiLoTenes: true, fn: (l) => (l.temas.length === 1 ? conNapia(l) : run(() => desdeCaja(l))) }} onElegir={(l) => run(() => desdeCaja(l))} discos={{ accion: T.bajarConNapia, onListas: discosConNapia }} spotify={(lk) => <>
+        <Boton size="sm" onClick={() => window.paila.openListSite('chosic', lk)} title={T.chosicTip}>{T.abrirChosic}</Boton>
+        <Boton size="sm" variant="ghost" onClick={() => window.paila.openListSite('exportify', lk)} title={T.exportifyTip}>Exportify</Boton>{/* idioma-ok */}
+      </>} />
+      <p className="muted small" style={{ marginTop: 'var(--sp-4)' }}>{T.oTraela}</p>
       <div className="row">
         <Boton disabled={busy} onClick={() => run(() => window.paila.pickRequest())}>{T.elegirArchivo}</Boton>
         <span className="muted small"><Rico texto={T.formatos} partes={{ csv: <Info tip={T.csvTip} />, m3u: <Info tip={T.m3uTip} /> }} /></span>
@@ -81,10 +125,12 @@ export default function Requests({ onGo, onOpenPlaylist, onPlaylistsChanged, ope
         <div key={r.id} className={`box ${r.undone ? 'skipped' : ''}`}>
           <div className="box-head clickable" onClick={() => window.paila.requestDetail(r.id).then((d) => d && setDetail(d))} {...conTeclado(() => { void window.paila.requestDetail(r.id).then((d) => d && setDetail(d)) })}>
             <b>{r.name}</b><span className="muted small">{T.resumen(r.source, fecha(r.createdAt), r.total, !!r.undone)}</span>
-            {STATES.map((s) => r.counts[s.id] ? <span key={s.id} className={`pill ${s.pill}`} title={s.help}>{s.label}: {r.counts[s.id]}</span> : null)}
+            {STATES.map((s) => r.counts[s.id] ? <span key={s.id} className={`pill ${s.pill}`} title={s.help(notas)}>{s.label}: {r.counts[s.id]}</span> : null)}
           </div>
+          {porClave.get(`lista:${r.id}`) && <div className="box-row" style={{ gridTemplateColumns: '1fr', cursor: 'default' }}><FaltanGrupo g={porClave.get(`lista:${r.id}`)!} /></div>}
         </div>
       ))}</div>}
+      <DiscosQueFaltan grupos={faltan} />
     </div>
   )
 }
@@ -95,6 +141,7 @@ const isSaved = (d: Data): d is RequestDetail => 'id' in d
 /** La vista previa (decisiones en memoria) o un pedido guardado (cada decisión se guarda al momento). */
 function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; onClose: () => void; onSaved: (d: RequestDetail) => void; onGo: (p: PageKey) => void; onOpenPlaylist: (id: number) => void }) {
   const saved = isSaved(data)
+  const notas = useNotasMalas()
   const [name, setName] = useState(data.name)
   const [items, setItems] = useState(data.items)
   const [filter, setFilter] = useState<RequestState | null>(null)
@@ -121,7 +168,7 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
     setBusy(true)
     try {
       const d = await window.paila.createRequest({ name: name.trim() || data.name, source: data.source, items })
-      toast(T.creada(d.playlistName ?? '', d.counts.tenes + d.counts.baja, d.counts.falta + d.counts.baja))
+      toast(T.creada(d.playlistName ?? '', d.counts.tenes + d.counts.baja, d.counts.falta, d.counts.baja))
       onSaved(d)
     } catch (e) { toast(clean(e), 'error') } finally { setBusy(false) }
   }
@@ -149,7 +196,12 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
     try { const r = await window.paila.exportRequest((data as RequestDetail).id, f); if (r) toast(T.guardado(r.count)) } catch (e) { toast(clean(e), 'error') }
   }
   // solo lo de esta lista (la de "Faltan o suenan mal" junta además todo lo que suena mal de la biblioteca: 127 en vez de 23, 31/10)
-  const toNapia = async () => {
+  // antes de algo grande, el aviso (DECISIONES 09/12): "Son 400 temas, unos 5 GB, unas 2 horas más o menos. ¿Seguro?"
+  const [grande, setGrande] = useState<Estimacion | null>(null)
+  const toNapia = async (seguro = false) => {
+    const e = estimar(items.filter((i) => i.state === 'falta' || i.state === 'baja'))
+    if (e.grande && !seguro) { setGrande(e); return }
+    setGrande(null)
     try {
       const r = await window.paila.wantedToNapia(false, (data as RequestDetail).playlistId)
       if (r) toast(T.abriendoNapia(r.count) + (r.bandeja ? T.bandejaNapia(r.bandeja) : ''))
@@ -171,7 +223,7 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
       </p>
       <div className="cards">
         {STATES.map((s) => (
-          <button key={s.id} className={`card ${counts[s.id] ? '' : 'zero'}`} disabled={!counts[s.id]} title={s.help} onClick={() => setFilter(filter === s.id ? null : s.id)} style={filter === s.id ? { borderColor: 'var(--accent)' } : undefined}>
+          <button key={s.id} className={`card ${counts[s.id] ? '' : 'zero'}`} disabled={!counts[s.id]} title={s.help(notas)} onClick={() => setFilter(filter === s.id ? null : s.id)} style={filter === s.id ? { borderColor: 'var(--accent)' } : undefined}>
             <div className="card-n">{n(counts[s.id])}</div><div className="card-label">{s.label}</div>
           </button>
         ))}
@@ -182,8 +234,8 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
           <div className="box-row" style={{ gridTemplateColumns: '1fr', cursor: 'default' }}>
             <span className="small">{T.yaTrajisteH}</span>
             <div className="row">
-              <Boton disabled={busy} onClick={update} title={T.actualizarTip}>{T.actualizar(existing.playlistName ?? existing.name)}</Boton>
-              <Boton variant="ghost" disabled={busy || !name.trim()} onClick={create} title={T.crearTip}>{T.crearOtra}</Boton>
+              <Boton disabled={busy} onClick={update} title={T.actualizarTip}>{T.actualizar}</Boton>
+              <Boton variant="ghost" disabled={busy || !name.trim()} onClick={create} title={T.crearOtraTip(existing.playlistName ?? existing.name)}>{T.crearOtra}</Boton>
             </div>
           </div>
         </div>
@@ -193,21 +245,24 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
             pueden confirmar antes o después, y la playlist los suma igual */}
         {probables.length > 0 && !undone && <Boton variant="ghost" onClick={confirmAll} title={T.confirmarProbTip}>{T.confirmarProb(probables.length)}</Boton>}
         {!saved && !existing && <Boton disabled={busy || !name.trim()} onClick={create} title={T.crearTip}>{busy ? T.creando : T.crear(name.trim() || data.name)}</Boton>}
-        {!saved && counts.falta + counts.baja > 0 && <span className="muted small">{T.vanALista(counts.falta + counts.baja)}</span>}
+        {!saved && counts.falta + counts.baja > 0 && <span className="muted small">{T.vanALista(counts.falta, counts.baja)}</span>}
         {probables.length > 0 && !undone && <span className="muted small">{T.probablesDespues}</span>}
         {saved && !undone && <>
-          {(data as RequestDetail).playlistId != null && counts.falta + counts.baja > 0 && <Boton onClick={toNapia} title={T.bajarNapiaTip}>{T.bajarNapia(n(counts.falta + counts.baja))}</Boton>}
+          {(data as RequestDetail).playlistId != null && counts.falta + counts.baja > 0 && <Boton disabled={!!grande} onClick={() => void toNapia()} title={T.bajarNapiaTip}>{T.bajarNapia(n(counts.falta + counts.baja))}</Boton>}
           <Boton variant="ghost" onClick={() => exportAs('txt')} title={T.expFaltaTip}>{T.expFalta}</Boton>
           <Boton variant="ghost" onClick={() => exportAs('csv')} title={T.csvPlanilla}>.csv</Boton>
           <span className="small muted">{T.paraSockseek}<Info tip={T.sockseekInfo} />:</span>
           <Boton variant="ghost" size="sm" onClick={() => exportAs('sockseek-txt')}>.txt</Boton>
           <Boton variant="ghost" size="sm" onClick={() => exportAs('sockseek-csv')}>.csv</Boton>
           {(data as RequestDetail).playlistId != null && <Boton onClick={() => onOpenPlaylist((data as RequestDetail).playlistId!)} title={T.verPlaylistTip}>{T.verPlaylist}</Boton>}
-          <Boton variant="ghost" onClick={() => onGo('wishlist')}>{T.verLista}</Boton>
+          {counts.baja > 0 && <Boton variant="ghost" onClick={() => onGo('wishlist')}>{T.verLista}</Boton>}
           {!confirmUndo ? <Boton variant="ghost" className="push-right" onClick={() => setConfirmUndo(true)}>{T.deshacerPedido}</Boton>
             : <span className="push-right small">{T.confirmUndo}<Boton size="sm" onClick={undo}>{T.siDeshacer}</Boton> <Boton variant="ghost" size="sm" onClick={() => setConfirmUndo(false)}>{T.no}</Boton></span>}
         </>}
       </div>
+      {grande && <Aviso tone="atencion" style={{ marginBottom: 'var(--sp-3)' }}>{textoGrande(grande)} <Info tip={ayudaGrande()} />
+        <div className="row" style={{ marginTop: 'var(--sp-2)' }}><Boton size="sm" onClick={() => void toNapia(true)}>{T.siBajar}</Boton><Boton size="sm" variant="ghost" onClick={() => setGrande(null)}>{T.no}</Boton></div>
+      </Aviso>}
       <table className="req-table">
         <colgroup><col style={{ width: 44 }} /><col style={{ width: '36%' }} /><col /><col style={{ width: 300 }} /></colgroup>
         <thead><tr><th>#</th><th>{T.colPedido}</th><th>{T.colBib}</th><th /></tr></thead>
@@ -221,7 +276,7 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
                 <td>
                   {/* un renglón con lo que hay y otro con el porqué, cortados con "…": el texto entero, al pasar el mouse */}
                   <div className="ellipsis" title={i.file?.rel}>
-                  <span className={`pill ${st.pill}`} title={st.help} style={{ marginLeft: 0 }}>{st.label}</span>
+                  <span className={`pill ${st.pill}`} title={st.help(notas)} style={{ marginLeft: 0 }}>{st.label}</span>
                   {KIND[i.kind].label && i.file && <span className="pill" title={KIND[i.kind].help}>{KIND[i.kind].label}</span>}
                   {i.file && <> {i.file.grade && <Nota grade={i.file.grade} title={T.notaTip} />} <TemaFicha id={i.file.id} className="small" title={i.file.rel}>{i.file.rel.split('/').pop()}</TemaFicha><span className="muted small"> · {i.file.quality}{i.file.duration ? ` · ${duration(i.file.duration)}` : ''}</span></>}
                   </div>
@@ -229,9 +284,9 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
                 </td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   {/* lo exacto ya entró: solo se ofrece "No es", por si se llama igual pero es otro tema. Otra versión: también "Los dos"
-                      (la tuya entra y la pedida va a la lista «Faltan o suenan mal»); si la tuya es mala, "Es este" dice que se busca una mejor */}
+                      (la tuya entra y la pedida queda anotada con la lista); si la tuya es mala, "Es este" dice que se busca una mejor */}
                   {!undone && i.file && (i.kind === 'probable' || i.kind === 'version' || i.kind === 'exacto') && (i.decision == null // idioma-ok
-                    ? <>{i.kind !== 'exacto' && <><Boton size="sm" onClick={() => decide(i, 'si')} title={i.file.low ? T.buscarMejorTip : T.esEsteTip}>{i.file.low ? T.buscarMejor : T.esEste}</Boton> </>}
+                    ? <>{i.kind !== 'exacto' && <><Boton size="sm" onClick={() => decide(i, 'si')} title={i.file.low ? T.buscarMejorTip(notas) : T.esEsteTip}>{i.file.low ? T.buscarMejor : T.esEste}</Boton> </>}
                         {i.kind === 'version' && <><Boton variant="ghost" size="sm" onClick={() => decide(i, 'ambos')} title={T.losDosTip}>{T.losDos}</Boton> </>}
                         <Boton variant="ghost" size="sm" onClick={() => decide(i, 'no')} title={T.noEsTip}>{T.noEs}</Boton>{/* idioma-ok */}</>
                     : <button className="link small" onClick={() => decide(i, null)} title={T.dejarSinDecidir}>{i.decision === 'si' ? T.confirmado : i.decision === 'ambos' ? T.losDos : T.descartado}{T.cambiar}</button>)}

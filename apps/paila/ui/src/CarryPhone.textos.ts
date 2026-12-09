@@ -163,6 +163,6 @@ export const T = textos({
   // Qué llevar
   queLlevar: { es: 'Qué llevar:', en: 'What to take:' },
   elegiPlaylist: { es: 'Elegí una playlist…', en: 'Pick a playlist…' },
-  losElegidos: { es: (k: number) => (k === 1 ? 'El tema que elegiste en la Biblioteca' : `Los ${num(k)} temas que elegiste en la Biblioteca`), en: (k: number) => (k === 1 ? 'The track you picked in the Library' : `The ${num(k)} tracks you picked in the Library`) },
+  losElegidos: { es: (k: number) => (k === 1 ? 'El tema que elegiste en «Tu música»' : `Los ${num(k)} temas que elegiste en «Tu música»`), en: (k: number) => (k === 1 ? 'The track you picked in "Your music"' : `The ${num(k)} tracks you picked in "Your music"`) },
   nombreCarpeta: { es: 'Nombre de la carpeta:', en: 'Folder name:' },
 })

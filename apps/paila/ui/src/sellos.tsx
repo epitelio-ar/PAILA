@@ -1,13 +1,13 @@
 // Los sellos de calidad del estilo historieta: una palabra estampada que dice qué es el archivo de verdad
-// (SUENA A ~128, TRUCHO, SIN PÉRDIDA, COMO FUE GRABADO, PUEDE VENIR DE UN MP3). En el estilo sobrio no se ven (la tabla muestra «→ ~128»).
+// (SUENA A ~128, FALSO SIN PÉRDIDA, SIN PÉRDIDA, COMO FUE GRABADO, PUEDE VENIR DE UN MP3). En el estilo sobrio no se ven (la tabla muestra «→ ~128»).
+import { porQueFalsoSinPerdida } from '@paila/shared/frases-calidad'
 import type { Track } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
 import { hasFlag } from './problems'
 import { format } from './format'
 
 const T = textos({
-  trucho: { es: 'Trucho', en: 'Bogus' },
-  truchoAyuda: { es: 'Dice ser sin pérdida, pero adentro es un MP3 convertido: ocupa mucho y suena como el MP3.', en: "It says it's lossless, but inside it's a converted MP3: it takes up a lot of space and sounds like the MP3." },
+  falso: { es: 'Falso sin pérdida', en: 'Fake lossless' },
   hiresTrucho: { es: 'Hi-Res trucho', en: 'Bogus Hi-Res' },
   hiresAyuda: { es: 'Dice ser Hi-Res (más que un CD), pero el sonido es de calidad de CD: ocupa de más.', en: "It says it's Hi-Res (better than a CD), but the sound is CD quality: it takes up more space than it needs." },
   suena: { es: (k: number) => `Suena a ~${k}`, en: (k: number) => `Sounds like ~${k}` },
@@ -27,7 +27,7 @@ const LOSSLESS = ['FLAC', 'WAV', 'AIFF', 'ALAC']
 
 /** El sello de un tema, o null si no hay nada que decir (la mayoría: MP3 de buena calidad). */
 export function selloDe(t: Track): { texto: string; tono: 'mal' | 'bien' | 'info'; ayuda: string } | null {
-  if (hasFlag(t, 'fake_lossless', 'maybe_transcoded')) return { texto: T.trucho, tono: 'mal', ayuda: T.truchoAyuda }
+  if (hasFlag(t, 'fake_lossless', 'maybe_transcoded')) return { texto: T.falso, tono: 'mal', ayuda: porQueFalsoSinPerdida() }
   if (hasFlag(t, 'fake_hires')) return { texto: T.hiresTrucho, tono: 'mal', ayuda: T.hiresAyuda }
   // en un sin pérdida los kbps dependen de la música: no dicen nada de la calidad
   if (!LOSSLESS.includes(format(t)) && t.kbps != null && t.effKbps != null && t.effKbps < t.kbps * 0.85) return { texto: T.suena(Math.round(t.effKbps)), tono: 'mal', ayuda: T.suenaAyuda(t.kbps, Math.round(t.effKbps)) }

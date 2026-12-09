@@ -2,9 +2,9 @@
 
 Panel de control para **sockseek** (el programa que baja de Soulseek), para usarlo sin escribir comandos. NAPIA no baja nada: le arma la lista a sockseek, lo corre y muestra cómo va. La cuenta de Soulseek queda en la configuración de sockseek; NAPIA no la pide ni la guarda.
 
-1. **Qué bajar:** un CSV (Exportify, Chosic, TuneMyMusic, Spotify), un texto con un "Artista - Tema" por renglón, o lo que exporta PAILA desde la lista «Faltan o suenan mal».
+1. **Qué bajar:** un CSV (Exportify, Chosic, TuneMyMusic, Spotify), un texto con un "Artista - Tema" por renglón, o lo que exporta PAILA desde «Mejorar calidad» o desde una lista que trajiste.
 2. **Dónde y cómo:** la carpeta (por defecto `Música\NAPIA`, una subcarpeta por lista, sin el día: «80s Mood»; si la volvés a bajar, lo nuevo se suma ahí; la primera vez muestra el disco y el espacio y pregunta) y la calidad. Lo que está bajando y los archivos de sockseek (índice, `.incomplete`) quedan en los datos de NAPIA: a la carpeta solo llega música terminada. Las acciones al terminar de la config de sockseek no corren.
-3. **Bajar:** avance tema por tema, lo que no se encontró, cortar, y al terminar "Abrir PAILA" para que la Bandeja revise lo bajado.
+3. **Bajar:** avance tema por tema, lo que no se encontró, parar, y al terminar "Abrir PAILA" para que la Bandeja revise lo bajado.
 
 **El puerto:** es por donde los demás usuarios pueden llamarte para mandarte los temas. Cerrado igual se baja; abierto, se baja de más gente. NAPIA se lo pide al router (UPnP o NAT-PMP) mientras sockseek baja y lo cierra al terminar; si el router no lo deja, explica cómo abrirlo a mano.
 

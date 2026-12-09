@@ -1,4 +1,5 @@
 // Pantalla Análisis (qué se está analizando): avance en vivo del escaneo y del análisis de calidad, tema por tema.
+import { porQueFalsoSinPerdida } from '@paila/shared/frases-calidad'
 import { useProfile } from './profile'
 import { Icon } from './icons'
 import { useEffect, useState } from 'react'
@@ -43,11 +44,11 @@ const T = textos({
   verTema: { es: 'Ver este tema', en: 'See this track' },
   nadaAun: { es: 'Todavía no hay nada analizado.', en: 'Nothing has been analyzed yet.' },
   notas: { es: 'Notas hasta ahora', en: 'Grades so far' },
-  verNota: { es: (g: string) => `Ver en la biblioteca los temas con nota ${g}`, en: (g: string) => `See the tracks graded ${g} in the library` },
-  verCuriosidad: { es: 'Buscarlo en la biblioteca', en: 'Find it in the library' },
+  verNota: { es: (g: string) => `Ver en «Tu música» los temas con nota ${g}`, en: (g: string) => `See the tracks graded ${g} in “Your music”` },
+  verCuriosidad: { es: 'Buscarlo en «Tu música»', en: 'Find it in “Your music”' },
   curiosidades: { es: 'Curiosidades', en: 'Fun facts' },
-  falsos: { es: (a: string, b: string) => `**${a}** lossless que parecen falsos y **${b}** MP3 inflados (todavía sin confirmar a oído) {info}.`, en: (a: string, b: string) => `**${a}** lossless files that look fake and **${b}** inflated MP3s (not yet confirmed by ear) {info}.` },
-  falsosTip: { es: 'Lossless (sin pérdida) es calidad de CD o mejor. Un lossless falso es un MP3 pasado a FLAC o WAV: pesa como un CD y suena como el MP3. Un MP3 inflado es uno de pocos kbps re-codificado a más: pesa más pero no suena mejor.', en: 'Lossless is CD quality or better. A fake lossless is an MP3 converted to FLAC or WAV: it weighs like a CD and sounds like the MP3. An inflated MP3 is a low-kbps one re-encoded to a higher rate: it weighs more but does not sound better.' },
+  falsos: { es: (a: string, b: string) => `**${a}** que parecen falsos sin pérdida y **${b}** MP3 inflados (todavía sin confirmar a oído) {info}.`, en: (a: string, b: string) => `**${a}** files that look like fake lossless and **${b}** inflated MP3s (not yet confirmed by ear) {info}.` },
+  falsosTip: { es: (porQue: string) => `Sin pérdida es calidad de CD o mejor. ${porQue} Un MP3 inflado es uno de pocos kbps re-codificado a más: pesa más pero no suena mejor.`, en: (porQue: string) => `Lossless is CD quality or better. ${porQue} An inflated MP3 is a low-kbps one re-encoded to a higher rate: it weighs more but does not sound better.` },
   masRapido: { es: (bpm: number) => `Más rápido: **{t}** (${bpm} BPM)`, en: (bpm: number) => `Fastest: **{t}** (${bpm} BPM)` },
   masLento: { es: (bpm: number) => `Más lento: **{t}** (${bpm} BPM)`, en: (bpm: number) => `Slowest: **{t}** (${bpm} BPM)` },
   tonos: { es: 'Tonos más usados: ', en: 'Most used keys: ' },
@@ -130,7 +131,7 @@ export default function Progress({ scan, eta, onClose, onOpenTrack }: { scan: Sc
 
             <h4>{T.curiosidades}</h4>
             <ul className="cur">
-              <li><Icon name="search" size={14} className="ic-inline" /> <Rico texto={T.falsos(nf(c!.fakeLossless), nf(c!.upscaled))} partes={{ info: <Info tip={T.falsosTip} /> }} /></li>
+              <li><Icon name="search" size={14} className="ic-inline" /> <Rico texto={T.falsos(nf(c!.fakeLossless), nf(c!.upscaled))} partes={{ info: <Info tip={T.falsosTip(porQueFalsoSinPerdida())} /> }} /></li>
               {c!.fastest && <li><Icon name="bolt" size={12} className="ic-inline" /> <Rico texto={T.masRapido(Math.round(c!.fastest.bpm))} partes={{ t: busca(c!.fastest.title) }} /></li>}
               {c!.slowest && <li><Icon name="down" size={14} className="ic-inline" /> <Rico texto={T.masLento(Math.round(c!.slowest.bpm))} partes={{ t: busca(c!.slowest.title) }} /></li>}
               {c!.topKeys.length > 0 && <li><Icon name="note" size={14} className="ic-inline" /> {T.tonos}{c!.topKeys.map((k) => `${k.camelot} (${nf(k.n)})`).join(', ')}</li>}

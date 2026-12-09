@@ -33,11 +33,14 @@ const T = textos({
   k_playlist: { es: "Mejorar playlist", en: "Improve playlist" },
   k_playlistAyuda: { es: "Temas de una playlist cambiados por una versión mejor que ya tenías. No toca archivos", en: "Tracks in a playlist swapped for a better version you already had. It does not touch any files" },
   k_pedido: { es: "Lista traída", en: "Imported list" },
-  k_pedidoAyuda: { es: "Una lista de otro lado (un .csv, un texto pegado o un .m3u): se armó su playlist y lo que faltaba se sumó a la lista «Faltan o suenan mal». No toca archivos", en: "A list from somewhere else (a .csv, pasted text or an .m3u): its playlist was built and whatever was missing was added to the \"Missing or low quality\" list. It does not touch any files" },
+  k_pedidoAyuda: { es: "Una lista de otro lado (un .csv, un texto pegado o un .m3u): se armó su playlist y lo que faltaba quedó anotado para conseguir. No toca archivos", en: "A list from somewhere else (a .csv, pasted text or an .m3u): its playlist was built and whatever was missing was noted down to get. It does not touch any files" },
   k_traidas: { es: "Traídas de Rekordbox", en: "Brought from Rekordbox" },
-  k_traidasAyuda: { es: "Playlists traídas de tu rekordbox.xml o de un pendrive de CDJ: cada una se armó con lo que tenés y lo que faltaba se sumó a la lista «Faltan o suenan mal». Del pendrive, también la grilla (dónde cae cada golpe) y los cues (tus marcas). No toca archivos", en: "Playlists brought from your rekordbox.xml or a CDJ USB stick: each one was built with what you have, and whatever was missing was added to the \"Missing or low quality\" list. From the USB stick, the beat grid (where each beat falls) and cues (your markers) too. It does not touch any files" },
+  k_traidasAyuda: { es: "Playlists traídas de tu rekordbox.xml o de un pendrive de CDJ: cada una se armó con lo que tenés y lo que faltaba quedó anotado para conseguir. Del pendrive, también la grilla (dónde cae cada golpe) y los cues (tus marcas). No toca archivos", en: "Playlists brought from your rekordbox.xml or a CDJ USB stick: each one was built with what you have, and whatever was missing was noted down to get. From the USB stick, the beat grid (where each beat falls) and cues (your markers) too. It does not touch any files" },
   k_listas: { es: "Playlists", en: "Playlists" },
-  k_listasAyuda: { es: "Playlists fusionadas en una sin repetidos, o limpiadas de temas repetidos en otra calidad. No toca archivos", en: "Playlists merged into one without repeats, or cleaned of tracks repeated in another quality. It does not touch any files" },
+  k_listasAyuda: { es: "Playlists fusionadas en una sin duplicados, o limpiadas de temas duplicados en otra calidad. No toca archivos", en: "Playlists merged into one without duplicates, or cleaned of duplicate tracks in another quality. It does not touch any files" },
+  k_juntadas: { es: "Listas juntadas", en: "Lists merged" },
+  k_juntadasAyuda: { es: "La misma lista traída varias veces, juntada en una: queda la más nueva, con lo que decidiste y lo anotado en las otras. No toca archivos ni la playlist", en: "The same list brought in several times, merged into one: the newest stays, with what you decided and noted in the others. It does not touch files or the playlist" },
+  cJuntadas: { es: "Las listas vuelven a estar separadas, como antes. La playlist y tus archivos no se tocan.", en: "The lists are separate again, as before. The playlist and your files are not touched." },
   k_vaciado: { es: "Vaciar papelera", en: "Empty trash" },
   k_vaciadoAyuda: { es: "Archivos borrados para siempre, con «Vaciar papelera» o con «Borrar definitivo» al aplicar. No se puede deshacer", en: "Files deleted for good, with \"Empty trash\" or \"Delete for good\" when applying. This cannot be undone" },
   k_bandeja: { es: "De la Bandeja", en: "From the Inbox" },
@@ -102,8 +105,8 @@ const T = textos({
   pregunta: { es: (a: string) => `¿${a} esta tanda?`, en: (a: string) => `${a} this batch?` },
   cTags: { es: (c: string) => `Se vuelven a escribir los datos de antes en ${c}.`, en: (c: string) => `The earlier data is written back to ${c}.` },
   cPlaylist: { es: 'La playlist vuelve a tener las versiones de antes.', en: 'The playlist gets its earlier versions back.' },
-  cPedido: { es: 'Se borra la playlist de esa lista y lo que sumó a la lista «Faltan o suenan mal» (si todavía no lo pediste). Tus archivos no se tocan.', en: 'The playlist from that list is deleted, along with what it added to the "Missing or low quality" list (if you have not asked for it yet). Your files are not touched.' },
-  cTraidas: { es: 'Se borran esas playlists, lo que sumaron a la lista «Faltan o suenan mal» (si todavía no lo pediste) y la grilla y los cues que se recuperaron del pendrive. Tus archivos no se tocan.', en: 'Those playlists are deleted, along with what they added to the "Missing or low quality" list (if you have not asked for it yet) and the beat grid and cues recovered from the USB stick. Your files are not touched.' },
+  cPedido: { es: 'Se borra la playlist de esa lista y lo que anotó para conseguir (si todavía no lo pediste). Tus archivos no se tocan.', en: 'The playlist from that list is deleted, along with what it noted down to get (if you have not asked for it yet). Your files are not touched.' },
+  cTraidas: { es: 'Se borran esas playlists, lo que anotaron para conseguir (si todavía no lo pediste) y la grilla y los cues que se recuperaron del pendrive. Tus archivos no se tocan.', en: 'Those playlists are deleted, along with what they noted down to get (if you have not asked for it yet) and the beat grid and cues recovered from the USB stick. Your files are not touched.' },
   cPapelera: { es: 'Los archivos vuelven a su lugar original.', en: 'The files go back to their original place.' },
   cOrganizar: { es: 'Los temas vuelven a sus carpetas de antes.', en: 'The tracks go back to their earlier folders.' },
   cBandeja: { es: 'Los temas vuelven a la Bandeja, a donde estaban.', en: 'The tracks go back to the Inbox, where they were.' },
@@ -132,6 +135,7 @@ const KIND: Record<HistoryKind, { label: string; pill: string; help: string }> =
   pedido: { get label() { return T.k_pedido }, pill: 'pill-green', get help() { return T.k_pedidoAyuda } },
   traidas: { get label() { return T.k_traidas }, pill: 'pill-green', get help() { return T.k_traidasAyuda } },
   listas: { get label() { return T.k_listas }, pill: 'pill-green', get help() { return T.k_listasAyuda } },
+  juntadas: { get label() { return T.k_juntadas }, pill: 'pill-green', get help() { return T.k_juntadasAyuda } },
   vaciado: { get label() { return T.k_vaciado }, pill: 'pill-red', get help() { return T.k_vaciadoAyuda } },
   bandeja: { get label() { return T.k_bandeja }, pill: 'pill-green', get help() { return T.k_bandejaAyuda } },
   comprimido: { get label() { return T.k_comprimido }, pill: 'pill-green', get help() { return T.k_comprimidoAyuda } },
@@ -148,7 +152,7 @@ const FILTERS: { key: string; label: string; kinds: HistoryKind[] | null }[] = [
   { key: 'moves', get label() { return T.fCarpetas }, kinds: ['aplicar', 'organizar', 'bandeja', 'comprimido', 'separar', 'carpetas'] },
   { key: 'trash', get label() { return T.fPapelera }, kinds: ['aplicar', 'papelera', 'limpieza', 'comprimido-papelera', 'vaciado'] },
   { key: 'rep', get label() { return T.fReemp }, kinds: ['reemplazo', 'conversion', 'recorte'] },
-  { key: 'pl', get label() { return T.fPlaylists }, kinds: ['playlist', 'pedido', 'traidas', 'listas'] },
+  { key: 'pl', get label() { return T.fPlaylists }, kinds: ['playlist', 'pedido', 'traidas', 'listas', 'juntadas'] },
   { key: 'out', get label() { return T.fCopias }, kinds: ['copia'] },
 ]
 
@@ -156,7 +160,7 @@ const undoLabel = (k: HistoryKind) => (k === 'papelera' || k === 'limpieza' || k
 /** Adónde va lo que se saca al deshacer: lo que el deshacer deja en la papelera de PAILA (el archivo nuevo, lo sacado de un comprimido). */
 const alDeshacer = (k: HistoryKind): ComoDeshacer => (k === 'reemplazo' || k === 'conversion' || k === 'recorte' || k === 'comprimido' || k === 'separar' ? 'papelera' : 'atras')
 /** Qué hace deshacer cada tipo de tanda (lo que se lee antes de decir que sí). */
-const queHace = (e: HistoryEntry) => e.kind === 'aplicar' ? X.cAplicar : e.kind === 'tags' ? T.cTags(T.temas(e.files)) : e.kind === 'playlist' ? T.cPlaylist : e.kind === 'pedido' ? T.cPedido : e.kind === 'traidas' ? T.cTraidas : e.kind === 'papelera' || e.kind === 'limpieza' ? T.cPapelera : e.kind === 'organizar' ? T.cOrganizar : e.kind === 'bandeja' ? T.cBandeja : e.kind === 'comprimido' ? T.cComprimido : e.kind === 'separar' ? T.cSeparar : e.kind === 'carpetas' ? T.cCarpetas : T.cOtro
+const queHace = (e: HistoryEntry) => e.kind === 'aplicar' ? X.cAplicar : e.kind === 'tags' ? T.cTags(T.temas(e.files)) : e.kind === 'playlist' ? T.cPlaylist : e.kind === 'pedido' ? T.cPedido : e.kind === 'juntadas' ? T.cJuntadas : e.kind === 'traidas' ? T.cTraidas : e.kind === 'papelera' || e.kind === 'limpieza' ? T.cPapelera : e.kind === 'organizar' ? T.cOrganizar : e.kind === 'bandeja' ? T.cBandeja : e.kind === 'comprimido' ? T.cComprimido : e.kind === 'separar' ? T.cSeparar : e.kind === 'carpetas' ? T.cCarpetas : T.cOtro
 
 /** Cómo se deshace una tanda: lo mismo acá y en el "Deshacer lo último" de arriba (ChangesBar), para que pregunten igual. */
 export function comoDeshacer(e: HistoryEntry): { boton: string; si: string; pregunta: string; aviso: string; deshacer: ComoDeshacer; restaura: boolean } {

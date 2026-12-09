@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { pausarReproductor } from './pausarReproductor'
 import type { StemsHecho, StemsInfo, StemsModo, StemsParte, StemsTema } from '@paila/shared/types'
 import { Aviso, Boton, Cabecera, Icon, Info, Nota, Rico } from '@paila/diseno'
-import { fecha } from '@paila/shared/idioma'
+import { fecha, lista } from '@paila/shared/idioma'
 import { T } from './SepararVoz.textos'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
 import { JobPanel, useJob } from './jobs'
@@ -125,7 +125,7 @@ export default function SepararVoz({ onPlay }: { onPlay?: (id: number) => void }
       {/* aviso de baja calidad */}
       {!!baja.length && (
         <Aviso tone="atencion">
-          <Rico texto={baja.length === 1 ? T.bajaUno(baja[0].name, baja[0].grade ?? '') : T.bajaVarios(baja.length)} /> <Info tip={T.bajaTip} />
+          <Rico texto={baja.length === 1 ? T.bajaUno(baja[0].name, baja[0].grade ?? '') : T.bajaVarios(baja.length, lista(info.avisaEn))} /> <Info tip={T.bajaTip} />
           <div className="row" style={{ marginTop: 8, gap: 8 }}>
             <Boton size="sm" onClick={() => void esperar(baja.map((t) => t.id))}>{T.buscarMejor}</Boton>
             <Boton size="sm" variant="ghost" onClick={() => { const ids = baja.map((t) => t.id); setBaja([]); void sumar(ids, true) }}>{T.separarIgual}</Boton>

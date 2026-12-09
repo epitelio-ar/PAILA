@@ -104,7 +104,7 @@ function Muestras({ app, cabina }: { app: 'paila' | 'napia'; cabina?: boolean })
       </Sec>
 
       <Sec title="Recorrido por pasos, carpeta y zona para soltar">
-        <Paso n={1} hecho titulo="Qué bajar" info="Una lista de temas: CSV de Exportify o Chosic, texto pegado o la lista «Faltan o suenan mal» de PAILA."><span className="muted">80s Mood · 140 temas</span></Paso>
+        <Paso n={1} hecho titulo="Qué bajar" info="Una lista de temas: CSV de Exportify o Chosic, texto pegado o la lista «Mejorar calidad» de PAILA."><span className="muted">80s Mood · 140 temas</span></Paso>
         <Paso n={2} titulo="Dónde" acciones={<Boton size="sm" variant="ghost">Elegir otra</Boton>}><Ruta ruta="D:\Soulseek\Descargando\80s Mood" acciones={<Boton size="sm" variant="ghost">Abrir</Boton>} /></Paso>
         <Paso n={3} apagado titulo="Bajar" />
         <ZonaSoltar onSoltar={() => {}} onElegir={() => {}}><b>Soltá acá tu lista</b><span className="small">o tocá para elegirla (CSV, .txt o .m3u)</span></ZonaSoltar>

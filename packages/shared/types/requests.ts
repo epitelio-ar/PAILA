@@ -4,7 +4,7 @@
 /** Cómo se encontró el tema: isrc, ruta, archivo (mismo nombre y tamaño en otra carpeta), huella (suena igual) y exacto (mismos artistas y título, nombre por nombre) = seguro; probable y version = se confirman a mano; none = no está. */
 export type RequestMatchKind = 'isrc' | 'ruta' | 'archivo' | 'huella' | 'exacto' | 'probable' | 'version' | 'none' | 'llego'
 /**
- * tenes = está en la playlist · baja = está, pero en baja calidad (D/F, inflado o FLAC falso): también va a la Lista para
+ * tenes = está en la playlist · baja = está, pero en baja calidad (nota mala según "Cuenta como mala desde", inflado o FLAC falso): también va a la Lista para
  * conseguir · falta = no lo tenés (va a la lista «Faltan o suenan mal») · revisar = probable u otra versión sin confirmar.
  */
 export type RequestState = 'tenes' | 'baja' | 'falta' | 'revisar'

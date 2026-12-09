@@ -13,7 +13,7 @@ import { useProfile } from './profile'
 import logo from './assets/logo.png'
 
 const T = textos({
-  lista: { es: 'Faltan o suenan mal', en: 'Missing or low quality' },
+  lista: { es: 'Mejorar calidad', en: 'Improve quality' },
   original: { es: 'Buscar el original', en: 'Look for the original' },
   arreglar: { es: 'Arreglar nombres y tags', en: 'Fix names and tags' },
   convertir: { es: 'Convertir…', en: 'Convert…' },

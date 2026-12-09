@@ -30,7 +30,7 @@ const T = textos({
   },
   cambio: { es: 'Cambió de lugar o de nombre después (o está en la papelera): queda donde está', en: 'It was moved or renamed later (or is in the trash): it stays where it is' },
   dejado: { es: 'Lo dejaste como está', en: 'You chose to leave it as it is' },
-  esperando: { es: 'Espera que decidas si es un repetido', en: 'Waiting for you to decide whether it is a repeat' },
+  esperando: { es: 'Espera que decidas si es un duplicado', en: 'Waiting for you to decide whether it is a duplicate' },
 })
 export const DEFAULT_RULE = '%artista%/%año% - %album%/%n% - %titulo%'
 const VARIOS = /^(various( artists)?|varios( artistas)?|v\.?a\.?|v[_/]a|artisti vari|verschiedene interpreten|vários artistas)$/i

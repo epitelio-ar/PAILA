@@ -4,11 +4,11 @@ import { cant, textos, num, plural } from '@paila/shared/idioma'
 export const T = textos({
   sub: { es: 'Compatibilidad con tu equipo y exportar a Rekordbox, Traktor, Serato, VirtualDJ o Engine DJ.', en: 'Check your gear and export to Rekordbox, Traktor, Serato, VirtualDJ or Engine DJ.' },
   ayuda: {
-    es: 'Rekordbox intercambia la colección y las playlists con un archivo **rekordbox.xml**: es el camino oficial y seguro. PAILA **no toca la base interna de Rekordbox**. El pendrive para las CDJ lo sigue haciendo Rekordbox (su formato es propio; PAILA sí puede leer uno ya armado, en el punto 5); si querés tocar sin Rekordbox, usá **"A pendrive o carpeta…"** en cualquier playlist. El XML lleva también la grilla, los cue points, las estrellas, el color y los "my tags", y cada tema conserva su número entre exportaciones. Ojo: Rekordbox reconoce cada tema por **dónde está**. Si no se movió, al importar lo actualiza; si PAILA lo movió o le cambió el nombre (Organizar carpetas, Arreglar nombres y tags), lo agrega como tema nuevo, con su grilla, cues y estrellas, y el viejo queda como "falta archivo": sacalo después desde Rekordbox. Por eso conviene pasar a Rekordbox después de ordenar.',
-    en: 'Rekordbox exchanges your collection and playlists through a **rekordbox.xml** file: it is the official, safe way. PAILA **does not touch Rekordbox\'s internal database**. The USB stick for CDJs is still made by Rekordbox (its format is its own; PAILA can read one that is already made, in step 5); if you want to play without Rekordbox, use **"To a USB stick or folder…"** on any playlist. The XML also carries the beat grid, cue points, stars, color and "my tags", and each track keeps its number between exports. Note: Rekordbox recognizes each track by **where it is**. If it did not move, importing updates it; if PAILA moved or renamed it (Organize folders, Fix names and tags), it is added as a new track, with its beat grid, cues and stars, and the old one shows as "missing file": remove it afterwards in Rekordbox. That is why it is best to move to Rekordbox after organizing.',
+    es: 'Rekordbox intercambia la colección y las playlists con un archivo **rekordbox.xml**: es el camino oficial y seguro. PAILA **no toca la base interna de Rekordbox**. El pendrive para las CDJ lo sigue haciendo Rekordbox (su formato es propio; PAILA sí puede leer uno ya armado, en el punto 6); si querés tocar sin Rekordbox, usá **"A pendrive o carpeta…"** en cualquier playlist. El XML lleva también la grilla, los cue points, las estrellas, el color y los "my tags", y cada tema conserva su número entre exportaciones. Ojo: Rekordbox reconoce cada tema por **dónde está**. Si no se movió, al importar lo actualiza; si PAILA lo movió o le cambió el nombre (Organizar carpetas, Arreglar nombres y tags), lo agrega como tema nuevo, con su grilla, cues y estrellas, y el viejo queda como "falta archivo": sacalo después desde Rekordbox. Por eso conviene pasar a Rekordbox después de ordenar.',
+    en: 'Rekordbox exchanges your collection and playlists through a **rekordbox.xml** file: it is the official, safe way. PAILA **does not touch Rekordbox\'s internal database**. The USB stick for CDJs is still made by Rekordbox (its format is its own; PAILA can read one that is already made, in step 6); if you want to play without Rekordbox, use **"To a USB stick or folder…"** on any playlist. The XML also carries the beat grid, cue points, stars, color and "my tags", and each track keeps its number between exports. Note: Rekordbox recognizes each track by **where it is**. If it did not move, importing updates it; if PAILA moved or renamed it (Organize folders, Fix names and tags), it is added as a new track, with its beat grid, cues and stars, and the old one shows as "missing file": remove it afterwards in Rekordbox. That is why it is best to move to Rekordbox after organizing.',
   },
   // 1. equipo
-  h1: { es: '3. ¿Qué equipo usás?', en: '3. Which gear do you use?' },
+  h1: { es: '4. ¿Qué equipo usás?', en: '4. Which gear do you use?' },
   orientativo: { es: 'Es orientativo: confirmalo en el manual de tu equipo.', en: 'This is only a guide: confirm it in your gear\'s manual.' },
   altoKhz: {
     es: (k: string) => `Grabados a más de ${k} kHz (calidad de estudio): este equipo llega hasta ${k} kHz`,
@@ -26,7 +26,7 @@ export const T = textos({
     en: (k: number) => `Done: a playlist was created with the ${num(k)} ${plural(k, 'track', 'tracks')} to check. From there you can use "To a USB stick or folder…" to convert ${k === 1 ? 'it' : 'them'} for your gear.`,
   },
   // 2. convertir
-  h2: { es: '4. Convertir lo que Rekordbox no lee', en: '4. Convert what Rekordbox can\'t read' },
+  h2: { es: '5. Convertir lo que Rekordbox no lee', en: '5. Convert what Rekordbox can\'t read' },
   ninguno: { es: 'Ninguno: toda tu Música está en formatos que Rekordbox lee.', en: 'None: all your Music is in formats Rekordbox can read.' },
   wmaSinPerdida: { es: 'WMA sin pérdida', en: 'Lossless WMA' },
   nTemas: { es: (k: number) => `${num(k)} ${plural(k, 'tema', 'temas')}`, en: (k: number) => `${num(k)} ${plural(k, 'track', 'tracks')}` },
@@ -44,8 +44,8 @@ export const T = textos({
     en: '**FLAC**: nothing more is lost, but it takes about 5 times the space and the quality stays the same as the original. Careful: CDJs older than the NXS2 can\'t read FLAC.',
   },
   convNota: {
-    es: 'Convertir no mejora la calidad: si un tema importa, mejor conseguir una versión mejor (Faltan o suenan mal).',
-    en: 'Converting doesn\'t improve the quality: if a track matters, it\'s better to get a better version (the "Missing or low quality" list).',
+    es: 'Convertir no mejora la calidad: si un tema importa, mejor conseguir una versión mejor (Mejorar calidad).',
+    en: 'Converting doesn\'t improve the quality: if a track matters, it\'s better to get a better version ("Improve quality").',
   },
   unidad: { es: 'temas', en: 'tracks' },
   cancelar: { es: 'Cancelar', en: 'Cancel' },
@@ -56,12 +56,12 @@ export const T = textos({
   convertirAviso: { es: 'Si el análisis está corriendo, se pausa solo.', en: 'If the analysis is running, it pauses on its own.' },
   convertidos: { es: (k: number) => `${plural(k, 'Se convirtió', 'Se convirtieron')} ${num(k)} ${plural(k, 'tema', 'temas')}.`, en: (k: number) => `${num(k)} ${plural(k, 'track was', 'tracks were')} converted.` },
   convertir: { es: (k: number) => `Convertir ${cant(k, 'tema', 'temas')}…`, en: (k: number) => `Convert ${num(k)} ${plural(k, 'track', 'tracks')}…` },
-  // 3, 4, 5
-  h3: { es: '5. Traer tus playlists de Rekordbox o de un pendrive', en: '5. Import your playlists from Rekordbox or a USB stick' },
-  h4: { es: '6. Traer lo que ya hiciste en Rekordbox y Serato', en: '6. Import what you already did in Rekordbox and Serato' },
+  // 1 (antes de exportar), 6 y 7
+  h3: { es: '6. Traer tus playlists de Rekordbox o de un pendrive', en: '6. Import your playlists from Rekordbox or a USB stick' },
+  h4: { es: '1. Si ya usabas Rekordbox o Serato: traer lo que hiciste', en: '1. If you already used Rekordbox or Serato: import what you did' },
   h5: { es: '7. Grilla y cue points', en: '7. Beat grid and cue points' },
-  // 6. exportar
-  h6: { es: '1. Exportar a tu programa de DJ', en: '1. Export to your DJ software' },
+  // 2. exportar
+  h6: { es: '2. Exportar a tu programa de DJ', en: '2. Export to your DJ software' },
   programa: { es: 'Programa', en: 'Software' },
   todoMiMusica: { es: 'Toda mi Música (los temas ordenados en carpetas) y todas mis playlists', en: 'All my Music (tracks sorted into folders) and all my playlists' },
   soloPlaylists: { es: 'Solo los temas de las playlists que elija', en: 'Only the tracks from the playlists I choose' },
@@ -101,8 +101,8 @@ export const T = textos({
     es: (file: string, t: number, p: number, g: number, c: number) => `Se guardó ${file} con ${cant(t, 'tema', 'temas')} y ${cant(p, 'playlist', 'playlists')} (${num(g)} con grilla, ${num(c)} con cue points).`,
     en: (file: string, t: number, p: number, g: number, c: number) => `Saved ${file} with ${num(t)} ${plural(t, 'track', 'tracks')} and ${num(p)} ${plural(p, 'playlist', 'playlists')} (${num(g)} with beat grid, ${num(c)} with cue points).`,
   },
-  // 7. guía
-  h7: { es: (app: string) => `2. Abrirlo en ${app}, paso a paso`, en: (app: string) => `2. Open it in ${app}, step by step` },
+  // 3. guía
+  h7: { es: (app: string) => `3. Abrirlo en ${app}, paso a paso`, en: (app: string) => `3. Open it in ${app}, step by step` },
   g1: { es: 'Abrí Rekordbox y andá a **Preferencias → Avanzado → Base de datos**.', en: 'Open Rekordbox and go to **Preferences → Advanced → Database**.' },
   g2: {
     es: 'En **"Biblioteca rekordbox xml"** tocá **Examinar** y elegí el archivo {xml} que exportaste.',
@@ -121,12 +121,12 @@ export const T = textos({
     en: 'Tracks with a PAILA beat grid don\'t need to be analyzed: check the grid on a couple and, if something is shifted, fix it in Rekordbox. Then you build the USB stick for the CDJs from Rekordbox, as usual.',
   },
   g6: {
-    es: 'Si ya tenías esos temas en Rekordbox, antes traé tu rekordbox.xml (punto 6, más abajo): así PAILA devuelve tu grilla y tus cues tal cual.',
-    en: 'If you already had those tracks in Rekordbox, import your rekordbox.xml first (step 6, further down): that way PAILA gives your beat grid and cues back exactly as they were.',
+    es: 'Si ya tenías esos temas en Rekordbox y no hiciste el punto 1, hacelo y volvé a exportar: así PAILA devuelve tu grilla y tus cues tal cual.',
+    en: 'If you already had those tracks in Rekordbox and skipped step 1, do it and export again: that way PAILA gives your beat grid and cues back exactly as they were.',
   },
   g7: {
-    es: 'Si cambiás playlists en PAILA, volvé a exportar y repetí el paso 3: Rekordbox ve las novedades.',
-    en: 'If you change playlists in PAILA, export again and repeat step 3: Rekordbox picks up the changes.',
+    es: 'Si cambiás playlists en PAILA, volvé a exportar al mismo archivo y repetí el paso 4: así las novedades llegan a tu colección de Rekordbox.',
+    en: 'If you change playlists in PAILA, export again to the same file and repeat step 4: that way the changes reach your Rekordbox collection.',
   },
   avisoMover: {
     es: 'Si PAILA va a **mover, renombrar o reemplazar** un tema que ya exportaste, te avisa antes: en Rekordbox vas a tener que reubicarlo y podrías perder sus cue points.',

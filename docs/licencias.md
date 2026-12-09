@@ -46,10 +46,10 @@ MIT: 28 · Apache-2.0: 1 · AGPL-3.0: 1 · GPL-3.0-or-later: 1 · ISC: 1 · LGPL
 | util-deprecate | 1.0.2 | MIT |
 | uuid | 11.1.1 | MIT |
 
-## Solo para desarrollo (383)
+## Solo para desarrollo (381)
 Herramientas para armar y probar (TypeScript, vite, electron-builder, vitest…). No viajan con la app.
 
-MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · BlueOak-1.0.0: 6 · Python-2.0: 1 · CC-BY-4.0: 1 · WTFPL OR ISC: 1 · WTFPL: 1 · 0BSD: 1 · (MIT OR CC0-1.0): 1 · (WTFPL OR MIT): 1
+MIT: 297 · Apache-2.0: 29 · ISC: 25 · BSD-3-Clause: 10 · BlueOak-1.0.0: 7 · BSD-2-Clause: 6 · Python-2.0: 1 · CC-BY-4.0: 1 · WTFPL OR ISC: 1 · WTFPL: 1 · 0BSD: 1 · (MIT OR CC0-1.0): 1 · (WTFPL OR MIT): 1
 
 | Paquete | Versión | Licencia |
 |---|---|---|
@@ -74,7 +74,7 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | @babel/traverse | 7.29.10 | MIT |
 | @babel/types | 7.29.8 | MIT |
 | @electron-internal/extract-zip | 1.0.5 | BSD-2-Clause |
-| @electron/asar | 3.4.1 | MIT |
+| @electron/asar | 4.3.4 | MIT |
 | @electron/fuses | 1.8.0 | MIT |
 | @electron/get | 5.1.0 | MIT |
 | @electron/notarize | 2.5.0 | MIT |
@@ -108,7 +108,7 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | @esbuild/win32-arm64 | 0.25.12 | MIT |
 | @esbuild/win32-ia32 | 0.25.12 | MIT |
 | @esbuild/win32-x64 | 0.25.12 | MIT |
-| @isaacs/fs-minipass | 4.0.1 | ISC |
+| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
 | @jridgewell/gen-mapping | 0.3.13 | MIT |
 | @jridgewell/remapping | 2.3.5 | MIT |
 | @jridgewell/resolve-uri | 3.1.2 | MIT |
@@ -117,11 +117,11 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | @malept/cross-spawn-promise | 2.0.0 | Apache-2.0 |
 | @malept/flatpak-bundler | 0.4.0 | MIT |
 | @napi-rs/lzma-linux-x64-gnu | 1.5.1 | MIT |
-| @noble/hashes | 2.4.0 | MIT |
-| @peculiar/asn1-schema | 2.11.0 | MIT |
+| @noble/hashes | 1.8.2 | MIT |
+| @peculiar/asn1-schema | 2.11.1 | MIT |
 | @peculiar/json-schema | 1.1.12 | MIT |
 | @peculiar/utils | 2.0.3 | MIT |
-| @peculiar/webcrypto | 1.7.1 | MIT |
+| @peculiar/webcrypto | 1.7.2 | MIT |
 | @rolldown/pluginutils | 1.0.0-rc.3 | MIT |
 | @rollup/rollup-android-arm-eabi | 4.64.9 | MIT |
 | @rollup/rollup-android-arm64 | 4.64.9 | MIT |
@@ -201,7 +201,7 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | ajv | 8.20.0 | MIT |
 | ansi-regex | 5.0.1 | MIT |
 | ansi-styles | 4.3.0 | MIT |
-| app-builder-lib | 26.15.3 | MIT |
+| app-builder-lib | 26.18.0 | MIT |
 | argparse | 2.0.1 | Python-2.0 |
 | asn1js | 3.1.0 | BSD-3-Clause |
 | assertion-error | 2.0.1 | MIT |
@@ -215,9 +215,9 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | baseline-browser-mapping | 2.11.29 | Apache-2.0 |
 | bluebird | 3.7.2 | MIT |
 | boolean | 3.2.0 | MIT |
-| brace-expansion | 5.0.12 | MIT |
+| brace-expansion | 5.1.4 | MIT |
 | browserslist | 4.29.3 | MIT |
-| builder-util | 26.15.3 | MIT |
+| builder-util | 26.16.0 | MIT |
 | builder-util-runtime | 9.7.0 | MIT |
 | bytestreamjs | 2.0.1 | BSD-3-Clause |
 | cac | 6.7.14 | MIT |
@@ -227,7 +227,6 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | caniuse-lite | 1.0.30001816 | CC-BY-4.0 |
 | chai | 6.3.0 | MIT |
 | chalk | 4.1.2 | MIT |
-| chownr | 3.0.0 | BlueOak-1.0.0 |
 | chromium-pickle-js | 0.2.0 | MIT |
 | ci-info | 4.4.0 | MIT |
 | cliui | 8.0.1 | ISC |
@@ -235,13 +234,12 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | color-convert | 2.0.1 | MIT |
 | color-name | 1.1.4 | MIT |
 | combined-stream | 1.0.8 | MIT |
-| commander | 5.1.0 | MIT |
 | compare-version | 0.1.2 | MIT |
 | concat-map | 0.0.1 | MIT |
 | convert-source-map | 2.0.0 | MIT |
 | core-util-is | 1.0.3 | MIT |
 | cross-dirname | 0.1.0 | MIT |
-| cross-spawn | 7.0.6 | MIT |
+| cross-spawn | 7.1.2 | MIT |
 | csstype | 3.2.3 | MIT |
 | decompress-response | 6.0.0 | MIT |
 | defer-to-connect | 2.0.1 | MIT |
@@ -250,16 +248,16 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | delayed-stream | 1.0.0 | MIT |
 | detect-node | 2.1.0 | MIT |
 | dir-compare | 4.2.0 | MIT |
-| dmg-builder | 26.15.3 | MIT |
+| dmg-builder | 26.18.0 | MIT |
 | dotenv | 16.6.1 | BSD-2-Clause |
 | dotenv-expand | 11.0.7 | BSD-2-Clause |
 | dunder-proto | 1.0.1 | MIT |
 | duplexer2 | 0.1.4 | BSD-3-Clause |
 | ejs | 3.1.10 | Apache-2.0 |
 | electron | 43.8.4 | MIT |
-| electron-builder | 26.15.3 | MIT |
-| electron-builder-squirrel-windows | 26.15.3 | MIT |
-| electron-publish | 26.15.3 | MIT |
+| electron-builder | 26.18.0 | MIT |
+| electron-builder-squirrel-windows | 26.18.0 | MIT |
+| electron-publish | 26.18.0 | MIT |
 | electron-to-chromium | 1.5.459 | ISC |
 | electron-vite | 5.0.0 | MIT |
 | electron-winstaller | 5.4.0 | MIT |
@@ -283,7 +281,7 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | fast-uri | 3.1.9 | BSD-3-Clause |
 | fdir | 6.5.0 | MIT |
 | filelist | 1.0.6 | Apache-2.0 |
-| form-data | 4.0.6 | MIT |
+| form-data | 4.0.7 | MIT |
 | fs-extra | 10.1.0 | MIT |
 | fs.realpath | 1.0.0 | ISC |
 | fsevents | 2.3.3 | MIT |
@@ -316,7 +314,7 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | jake | 10.9.4 | Apache-2.0 |
 | jiti | 2.7.0 | MIT |
 | js-tokens | 4.0.0 | MIT |
-| js-yaml | 4.3.2 | MIT |
+| js-yaml | 4.3.3 | MIT |
 | jsesc | 3.1.0 | MIT |
 | json-buffer | 3.0.1 | MIT |
 | json-schema-traverse | 1.0.0 | MIT |
@@ -335,13 +333,12 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | mime-db | 1.52.0 | MIT |
 | mime-types | 2.1.35 | MIT |
 | mimic-response | 1.0.1 | MIT |
-| minimatch | 10.2.6 | BlueOak-1.0.0 |
+| minimatch | 11.0.12 | BlueOak-1.0.0 |
 | minimist | 1.2.8 | MIT |
 | minipass | 7.1.3 | BlueOak-1.0.0 |
-| minizlib | 3.1.0 | MIT |
 | mkdirp | 0.5.6 | MIT |
 | nanoid | 3.3.20 | MIT |
-| node-abi | 4.38.0 | MIT |
+| node-abi | 4.43.0 | MIT |
 | node-api-version | 0.2.1 | MIT |
 | node-gyp | 12.4.0 | MIT |
 | node-int64 | 0.4.0 | MIT |
@@ -355,11 +352,12 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | p-limit | 3.1.0 | MIT |
 | path-is-absolute | 1.0.1 | MIT |
 | path-key | 3.1.1 | MIT |
+| path-scurry | 3.0.3 | BlueOak-1.0.0 |
 | pathe | 2.0.3 | MIT |
 | pe-library | 0.4.1 | MIT |
 | picocolors | 1.1.1 | ISC |
 | picomatch | 4.0.7 | MIT |
-| pkijs | 3.4.1 | BSD-3-Clause |
+| pkijs | 3.4.3 | BSD-3-Clause |
 | plist | 3.1.0 | MIT |
 | postcss | 8.5.30 | MIT |
 | postject | 1.0.0-alpha.6 | MIT |
@@ -382,7 +380,7 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | rimraf | 2.6.3 | ISC |
 | roarr | 2.15.4 | BSD-3-Clause |
 | rollup | 4.64.9 | MIT |
-| sanitize-filename | 1.6.4 | WTFPL OR ISC |
+| sanitize-filename | 1.6.5 | WTFPL OR ISC |
 | sax | 1.6.1 | BlueOak-1.0.0 |
 | semver | 6.3.1 | ISC |
 | semver-compare | 1.0.0 | MIT |
@@ -403,7 +401,7 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | strip-ansi | 6.0.1 | MIT |
 | sumchecker | 3.0.1 | Apache-2.0 |
 | supports-color | 7.2.0 | MIT |
-| tar | 7.5.22 | BlueOak-1.0.0 |
+| tar | 8.1.5 | BlueOak-1.0.0 |
 | temp | 0.9.4 | MIT |
 | temp-file | 3.4.0 | MIT |
 | tiny-async-pool | 1.3.0 | MIT |
@@ -414,7 +412,7 @@ MIT: 299 · Apache-2.0: 29 · ISC: 26 · BSD-3-Clause: 10 · BSD-2-Clause: 6 · 
 | tmp | 0.2.7 | MIT |
 | tmp-promise | 3.0.3 | MIT |
 | truncate-utf8-bytes | 1.0.2 | WTFPL |
-| tslib | 2.8.1 | 0BSD |
+| tslib | 2.9.1 | 0BSD |
 | type-fest | 0.13.1 | (MIT OR CC0-1.0) |
 | typescript | 7.0.2 | Apache-2.0 |
 | undici | 7.30.1 | MIT |

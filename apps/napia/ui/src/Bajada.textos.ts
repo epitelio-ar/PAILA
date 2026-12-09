@@ -32,7 +32,7 @@ export const T = textos({
     en: (ocupa: string, libre: string, disco: string) => `This could take up to about ${ocupa}, and ${disco} has ${libre} left. Choose another folder in step 2 (an external drive, for example), or download fewer tracks.`,
   },
   saltear: { es: 'Saltear esta lista', en: 'Skip this list' },
-  saltearTip: { es: 'Corta solo la lista que está bajando y sigue con la próxima', en: 'Stops only the list being downloaded and moves on to the next one' },
+  saltearTip: { es: 'Para solo la lista que está bajando y sigue con la próxima', en: 'Stops only the list being downloaded and moves on to the next one' },
   primeroElegi: { es: 'Primero elegí qué bajar (paso 1).', en: 'First choose what to download (step 1).' },
   faltaPreparar: { es: 'Falta preparar sockseek (arriba).', en: 'sockseek still needs to be set up (above).' },
   yaEstanTodos: {
@@ -103,7 +103,7 @@ export const T = textos({
   noEncontroNinguno: { es: 'No encontró ninguno: probá con otra calidad o revisá los nombres en la lista.', en: "It didn't find any: try another quality or check the names in the list." },
   miraDetalle: { es: 'Mirá el detalle de abajo para ver qué dijo sockseek.', en: 'Check the details below to see what sockseek said.' },
   cortasteBajada: {
-    es: 'Cortaste la bajada. Lo que estaba a medio bajar se retoma la próxima vez que bajes la misma lista.',
+    es: 'Paraste la bajada. Lo que estaba a medio bajar se retoma la próxima vez que bajes la misma lista.',
     en: 'You stopped the download. What was half-downloaded resumes the next time you download the same list.',
   },
   queTemasVer: { es: 'Qué temas ver', en: 'Which tracks to show' },

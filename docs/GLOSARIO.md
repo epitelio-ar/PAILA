@@ -16,11 +16,13 @@ Mismas palabras en las dos apps. Si una pantalla dice otra cosa para lo mismo, s
 | Situación | Se dice | No se dice |
 |---|---|---|
 | Un tema que está bien en la biblioteca | **Lo tenés** | "Presente", "OK", "Disponible" |
-| Está pero con nota D o F, inflado o falso | **En mala calidad** (en la lista corta: "Mala calidad") | "Baja calidad" suelto, "malo", "defectuoso" |
+| Está pero con una nota mala (de fábrica D o F; desde qué nota se elige en «Mejorar calidad»), inflado o falso | **En mala calidad** (en la lista corta: "Mala calidad") | "Baja calidad" suelto, "malo", "defectuoso" |
 | No está en la biblioteca | **Te falta** (con el tema: "No lo tenés") | "Faltante", "No encontrado" |
 | Es otra versión del mismo tema (remix, en vivo, extended) | **Otra versión** | "Variante", "Alternativo" |
 | Nota de calidad | **Nota** A+ … F (la mejor es A+) | "Rating", "Score", "Puntaje" |
-| Lo que falta o suena mal, para conseguir | **Faltan o suenan mal** (con artículo: "la lista «Faltan o suenan mal»"; hasta el 31/10 se llamó "Lista para conseguir") | "Wishlist", "Lista de deseos", "Lista para conseguir" |
+| El nombre de cada nota (09/12) | A+ **Mejor que un CD** · A **Como un CD** · B **Buena** · C **Mala** · D **Muy mala** · F **Pésima**. Qué archivo suele ser cada una: `queEsLaNota` en `packages/shared/frases-calidad.ts` (dice solo lo que hace `core/analysis/grade.ts`) | "Aceptable" para la C |
+| Lo que tenés y suena mal, para conseguir mejor | **Mejorar calidad** (con artículo: "la lista «Mejorar calidad»"; hasta el 09/12 se llamó «Faltan o suenan mal» y hasta el 31/10, "Lista para conseguir") | "Wishlist", "Lista de deseos", "Lista para conseguir", "Faltan o suenan mal" |
+| Un tema que no tenés, de una lista traída, de un disco incompleto o sumado a mano | **Anotado para conseguir** (el de una lista se ve con su lista, en «Traer una lista»; los demás, en «Mejorar calidad» → Qué incluir, apagado de fábrica) | "Va a la lista «Faltan o suenan mal»" |
 | Lo que llegó de afuera y falta revisar | **Bandeja** | "Inbox", "Entrada" |
 | Dónde va lo que se saca | **Papelera** (de PAILA, restaurable) · para borrar de verdad: **Vaciar papelera** o **Borrar definitivo** | "PAILA no borra nada" |
 | Lo que va a pasar antes de aplicar | **Vista previa** y **lo que vas a aplicar** (la barra de arriba, «Para aplicar») | "Preview", "Staging", "Cambios pendientes" (nombre viejo en pantalla) |
@@ -48,10 +50,10 @@ Mismas palabras en las dos apps. Si una pantalla dice otra cosa para lo mismo, s
 - **Barra de avance**: con porcentaje si se sabe cuánto falta; si no, animada sin porcentaje. Al terminar, llena y verde.
 
 ## Cuando una app manda a la otra
-Si algo de PAILA se sigue en NAPIA (o al revés), el texto dice **en qué programa estás** y usa las mismas palabras: "Faltan o suenan mal" (PAILA) → "Bajar con NAPIA" → "Bandeja" (PAILA).
+Si algo de PAILA se sigue en NAPIA (o al revés), el texto dice **en qué programa estás** y usa las mismas palabras: "Mejorar calidad" (PAILA) → "Bajar con NAPIA" → "Bandeja" (PAILA).
 
 ## Palabras de NAPIA (cómo va cada tema)
-**Buscando** · **Bajando** (con su barrita) · **Bajado** (verde) · **Ya estaba** (azul: se bajó antes con la misma lista y sockseek lo saltea) · **No se encontró** (ámbar: nadie lo tiene, o no en la calidad pedida) · **No se pudo** (rojo: lo encontró pero no respondieron) · **Cortado** (lo cortaste vos). Para frenar se dice **Cortar** (lo que quedó a medio bajar se retoma la próxima vez). Los cortes con otros usuarios de Soulseek no se muestran como error: son normales y sockseek prueba con otro.
+**Buscando** · **Bajando** (con su barrita) · **Bajado** (verde) · **Ya estaba** (azul: se bajó antes con la misma lista y sockseek lo saltea) · **No se encontró** (ámbar: nadie lo tiene, o no en la calidad pedida) · **No se pudo** (rojo: lo encontró pero no respondieron) · **Parado** (lo paraste vos). Para frenar se dice **Parar** (lo que quedó a medio bajar se retoma la próxima vez). Los cortes con otros usuarios de Soulseek no se muestran como error: son normales y sockseek prueba con otro.
 
 ## En inglés (English)
 El inglés sigue las mismas reglas: **de "you"**, frases cortas con verbos, sin jerga y con su ⓘ, tranquilo. Simple, para alguien con mucha música, no para un ingeniero de sonido. Números con coma de miles y punto decimal (4,705 tracks, 51.8 GB): sale solo con `num()`.
@@ -59,11 +61,15 @@ El inglés sigue las mismas reglas: **de "you"**, frases cortas con verbos, sin 
 | Castellano | English |
 |---|---|
 | tema / temas | track / tracks |
-| tu Música (la carpeta) · la biblioteca | your Music · the library |
+| tu Música (la carpeta) · «Tu música» (la pestaña, nunca «la Biblioteca») | your Music · "Your music" |
 | Lo tenés · No lo tenés · Te falta | You have it · You don't have it · Missing |
 | En mala calidad · Otra versión | Poor quality · Other version |
-| Nota (A+ … F) · Calidad real · Trucho | Grade (A+ … F) · Real quality · Bogus |
-| Faltan o suenan mal · Bandeja | Missing or low quality · Inbox |
+| Nota (A+ … F) · Calidad real | Grade (A+ … F) · Real quality |
+| Mejor que un CD · Como un CD · Buena · Mala · Muy mala · Pésima | Better than a CD · CD quality · Good · Poor · Very poor · Awful |
+| Cuenta como mala desde · Anotado para conseguir | Counts as poor from · Noted down to get |
+| Falso sin pérdida (con su porqué: `porQueFalsoSinPerdida`) · Trucho (en NAPIA: cualquier copia que miente) | Fake lossless · Bogus |
+| Duplicados (no «repetidos») · una lista que traés (no «pedido», que es un estado) | Duplicates · list |
+| Mejorar calidad · Bandeja | Improve quality · Inbox |
 | Papelera (de PAILA) · Vaciar papelera | Trash (PAILA's own) · Empty trash |
 | Vista previa · lo que vas a aplicar · Aplicar | Preview · what you are going to apply · Apply |
 | Deshacer · Historial | Undo · History |
@@ -91,4 +97,4 @@ El inglés sigue las mismas reglas: **de "you"**, frases cortas con verbos, sin 
 | Aplicar · Cancelar · Ver más · Probar de nuevo | Apply · Cancel · See more · Try again |
 | Tanda (de cambios) · Carpeta vigilada | Batch · Watched folder |
 | NAPIA: Buscando · Bajando · Bajado · Ya estaba | Searching · Downloading · Downloaded · Already had it |
-| No se encontró · No se pudo · Cortado · Cortar | Not found · Couldn't get it · Stopped · Stop |
+| No se encontró · No se pudo · Parado · Parar | Not found · Couldn't get it · Stopped · Stop |

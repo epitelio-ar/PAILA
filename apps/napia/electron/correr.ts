@@ -15,7 +15,7 @@ import { VigiaMuestras, sacarMuestra } from '@paila/core/sockseek/muestra'
 import { rutasTrabajo } from '@paila/core/sockseek/carpetas'
 import type { ControlCalidad, CorridaOtraFuente } from '@paila/core/sockseek/control'
 import type { Revisor } from './calidad'
-import type { Calidad } from '@paila/shared/napia'
+import type { Pedido } from '@paila/shared/napia'
 import type { Row } from '@paila/core/sockseek/progress'
 import type { TrackProgress } from '@paila/shared/napia'
 import { T } from './ipc.textos'
@@ -30,8 +30,8 @@ export const lentitud = () => escalar(LENTITUD, Number(process.env.NAPIA_LENTO_E
 export const atasco = (min: number) => escalarAtasco({ espera: min * 60_000 }, Number(process.env.NAPIA_LENTO_ESCALA) || 1)
 
 /** Un pedazo de cada tema mientras baja, con la revisión de siempre (`carpeta`: donde sockseek deja los pedazos de esa corrida). */
-export const muestrasDe = (carpeta: string, ffmpeg: string | null, revisor: Revisor, calidad: Calidad) => (ffmpeg && revisor.revisar
-  ? new VigiaMuestras({ carpeta, sacar: (f, ext) => sacarMuestra(ffmpeg, f, ext), revisar: (f) => revisor.revisar!(f, calidad).catch(() => null) }) : null)
+export const muestrasDe = (carpeta: string, ffmpeg: string | null, revisor: Revisor, pedido: Pedido) => (ffmpeg && revisor.revisar
+  ? new VigiaMuestras({ carpeta, sacar: (f, ext) => sacarMuestra(ffmpeg, f, ext), revisar: (f) => revisor.revisar!(f, pedido).catch(() => null) }) : null)
 
 /**
  * Vigila una corrida: si lo único que queda son fuentes muy lentas o temas que ya suenan truchos en el pedazo, los anota (como
