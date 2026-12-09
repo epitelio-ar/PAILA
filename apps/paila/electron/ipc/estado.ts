@@ -1,18 +1,30 @@
 // IPC del estado de la colección (core/estado.ts; MASTERPLAN-5, etapa 1): un solo pedido con cuánto falta en cada parte, y
 // "Dejar como está". Cuando terminan de calcularse los repetidos (leen archivos, van aparte) avisa a la ventana con 'estado:cambio'.
+import path from 'node:path'
 import { ipcMain } from 'electron'
 import { Estado } from '@paila/core/estado'
+import { EstadoHilo } from '@paila/core/estado-hilo'
+import { Hilo } from '@paila/core/hilo'
+import type { DupsJob } from '@paila/core/dupsworker'
+import { idioma } from '@paila/shared/idioma'
 import type { Ctx } from '../context'
 import { tropiezo } from '../creador'
-import type { GrupoEstado, OrganizeOptions } from '@paila/shared/types'
+import type { DupGroup, GrupoEstado, OrganizeOptions } from '@paila/shared/types'
 
 export function registerEstado(c: Ctx): Estado {
+  // internet y carpetas (~2 s con 5.000 temas) se cuentan en otro hilo: antes, cada "Dejar como está" o "No son repetidos" trababa la ventana
+  const hilo = new EstadoHilo(path.join(__dirname, 'estado-worker.js'))
+  // los repetidos también: comparar huellas trababa hasta 3 s cada vez que el análisis sumaba una (08/12)
+  const dups = new Hilo<DupsJob, DupGroup[]>(path.join(__dirname, 'dups-worker.js'), false)
+  const base = () => ({ file: path.join(c.userData, 'paila.db'), roots: Object.fromEntries(c.lib.roots().filter((r) => r.available).map((r) => [r.id, r.path])), idioma: idioma() })
   const estado = new Estado(c.lib.db, {
     pathOf: (id) => c.lib.trackPath(id),
     organizer: c.organizer,
     onCambio: () => c.win()?.webContents.send('estado:cambio'),
     // con el análisis corriendo, la ventana lo pide con cada tema: contar todo cada vez dejaba PAILA clavada (05/12)
     respiro: 30_000,
+    pesadas: () => hilo.contar(base()),
+    buscarRepetidos: () => dups.correr(base()),
   })
   ipcMain.handle('estado:leer', () => estado.leer())
   ipcMain.handle('estado:dejar', (_e, grupo: GrupoEstado, ids: number[] | 'todos', si?: boolean) => {

@@ -23,20 +23,20 @@ const T = textos({
   sinCambios: { es: 'Sin cambios', en: 'No changes' },
   comprimidos: { es: 'Mirando adentro de los ZIP y RAR…', en: 'Looking inside the ZIP and RAR files…' },
   comprimidosError: { es: (m: string) => `No se pudieron revisar los ZIP y RAR: ${m}`, en: (m: string) => `Couldn't check the ZIP and RAR files: ${m}` },
-  reconectados: { es: (n: number) => `${n} reconectados (estaban movidos o renombrados)`, en: (n: number) => `${num(n)} reconnected (they had been moved or renamed)` },
+  reconectados: { es: (n: number) => (n === 1 ? '1 reconectado (estaba movido o renombrado)' : `${num(n)} reconectados (estaban movidos o renombrados)`), en: (n: number) => `${num(n)} reconnected (${n === 1 ? 'it' : 'they'} had been moved or renamed)` },
   desaparecidos: {
-    es: (n: number) => `${n} no se encontraron: quedan como desaparecidos, con sus playlists`,
-    en: (n: number) => `${num(n)} not found: they stay as missing, with their playlists`,
+    es: (n: number) => (n === 1 ? '1 no se encontró: queda como desaparecido, en sus playlists' : `${num(n)} no se encontraron: quedan como desaparecidos, con sus playlists`),
+    en: (n: number) => `${num(n)} not found: ${n === 1 ? 'it stays as missing, in its' : 'they stay as missing, with their'} playlists`,
   },
   ilegibles: {
     es: 'hubo carpetas que no se pudieron leer: ahí no se marcó nada como desaparecido',
     en: "some folders couldn't be read: nothing in them was marked as missing",
   },
   detenido: {
-    es: (n: number, de: number) => `Escaneo detenido: ${n} de ${de} leídos (lo leído quedó guardado)`,
+    es: (n: number, de: number) => `Escaneo detenido: ${num(n)} de ${num(de)} leídos (lo leído quedó guardado)`,
     en: (n: number, de: number) => `Scan stopped: ${num(n)} of ${num(de)} read (what was read is saved)`,
   },
-  listo: { es: (n: number) => `Listo: ${n} archivos nuevos o modificados`, en: (n: number) => `Done: ${cant(n, 'new or changed file', 'new or changed files')}` },
+  listo: { es: (n: number) => `Listo: ${cant(n, 'archivo nuevo o modificado', 'archivos nuevos o modificados')}`, en: (n: number) => `Done: ${cant(n, 'new or changed file', 'new or changed files')}` },
   listoSinCambios: { es: 'Listo: no había cambios', en: 'Done: there were no changes' },
   error: { es: (m: string) => `Error: ${m}`, en: (m: string) => `Error: ${m}` },
 })

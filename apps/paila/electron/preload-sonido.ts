@@ -9,4 +9,9 @@ export const sonidoPreload = (ipc: IpcRenderer): SonidoApi => ({
   mandarANapia: (que) => ipc.invoke('sonido:mandar', que),
   verNapia: () => ipc.invoke('sonido:verNapia'),
   tildarReemplazos: (fileIds, on) => ipc.invoke('sonido:tildar', fileIds, on),
+  rastroListas: () => ipc.invoke('rastro:listas'),
+  rastroDetalle: (id) => ipc.invoke('rastro:detalle', id),
+  rastroRecuperar: (items) => ipc.invoke('rastro:recuperar', items),
+  rastroDeshacer: (ids) => ipc.invoke('rastro:deshacer', ids),
+  rastroVolvieron: () => ipc.invoke('rastro:volvieron'),
 })

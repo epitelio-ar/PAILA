@@ -17,10 +17,11 @@ import type { Library } from './library'
 import { ReadGuard } from './readguard'
 import { ANALYSIS_COUNT, ANALYSIS_VERSION, each, isLossless, qualityCols, stillThere, type PendingRow } from './queue'
 import { saveSilence } from './silencepass'
+import { refoldGrids } from './gridrefold'
 import { textos } from '@paila/shared/idioma'
 
 // La fase que se ve mientras corre esta pasada.
-const T = textos({ nuevo: { es: 'Revisando con el motor nuevo: calidad (vinilos, 32 kHz, escalones de MP3), y BPM y tono de los que no tenían…', en: 'Checking with the new engine: quality (vinyl, 32 kHz, MP3 steps), and BPM and key for the tracks that had none…' } })
+const T = textos({ nuevo: { es: 'Revisando con el motor nuevo: la calidad, y el BPM y tono de los que no tenían…', en: 'Checking with the new engine: quality, plus BPM and key for the tracks that had none…' } })
 
 /**
  * Versión del motor de calidad (la nota A+…F). Subirla vuelve a medir la calidad: 2 = Fase E; 3 = decide sola con las pistas
@@ -137,7 +138,8 @@ export function styledBpm(base: number, genre: string | null, relPath: string, s
 
 /**
  * Vuelve a poner el BPM de todos los temas en el rango de su género (después de cambiar los rangos). No decodifica nada:
- * parte del BPM en el rango general (`bpm_base`). Devuelve cuántos temas cambiaron.
+ * parte del BPM en el rango general (`bpm_base`). Las grillas de PAILA también (core/gridrefold.ts), así la que va a
+ * Rekordbox dice lo mismo que la ficha. Devuelve cuántos temas cambiaron.
  */
 export function applyBpmStyles(db: Db, styles: BpmStyle[] = bpmStyles(db)): number {
   const rows = db.prepare(`SELECT a.file_id AS id, f.rel_path AS rel, f.genre, a.bpm, COALESCE(a.bpm_base, a.bpm) AS base FROM analysis a JOIN files f ON f.id = a.file_id
@@ -150,6 +152,7 @@ export function applyBpmStyles(db: Db, styles: BpmStyle[] = bpmStyles(db)): numb
       if (bpm !== r.bpm) changed++
       upd.run(bpm, r.base, r.id)
     }
+    refoldGrids(db, styles)
   })
   return changed
 }

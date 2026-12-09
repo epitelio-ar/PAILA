@@ -11,12 +11,13 @@ import { ConfirmarBoton, Resultado, type ComoDeshacer, type ResultadoTanda } fro
 import { papeleraCambio } from './papelera'
 import HistoryVolver from './HistoryVolver'
 import { AvisoCadena, X, botonCadena, extraResultado, preguntaCadena } from './historialCadena'
+import { TemaFicha } from './ficha'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
 const T = textos({
   k_tags: { es: "Tags y nombres", en: "Tags and names" },
-  k_tagsAyuda: { es: "Cambios de tags, nombre de archivo, extensión o tapa (desde \"Cambios pendientes\")", en: "Changes to tags, file name, extension or cover (from \"Pending changes\")" },
+  k_tagsAyuda: { es: "Cambios que aplicaste en los tags (los datos guardados adentro del archivo), el nombre, la extensión o la tapa", en: "Changes you applied to tags (the details saved inside the file), file name, extension or cover" },
   k_organizar: { es: "Organizar carpetas", en: "Organize folders" },
   k_organizarAyuda: { es: "Temas movidos a otras carpetas con Organizar carpetas", en: "Tracks moved to other folders with Organize folders" },
   k_papelera: { es: "Papelera", en: "Trash" },
@@ -34,11 +35,11 @@ const T = textos({
   k_pedido: { es: "Lista traída", en: "Imported list" },
   k_pedidoAyuda: { es: "Una lista de otro lado (un .csv, un texto pegado o un .m3u): se armó su playlist y lo que faltaba se sumó a la lista «Faltan o suenan mal». No toca archivos", en: "A list from somewhere else (a .csv, pasted text or an .m3u): its playlist was built and whatever was missing was added to the \"Missing or low quality\" list. It does not touch any files" },
   k_traidas: { es: "Traídas de Rekordbox", en: "Brought from Rekordbox" },
-  k_traidasAyuda: { es: "Playlists traídas de tu rekordbox.xml o de un pendrive de CDJ: cada una se armó con lo que tenés y lo que faltaba se sumó a la lista «Faltan o suenan mal». Del pendrive, también la grilla y los cues. No toca archivos", en: "Playlists brought from your rekordbox.xml or a CDJ USB stick: each one was built with what you have, and whatever was missing was added to the \"Missing or low quality\" list. From the USB stick, the beat grid and cues too. It does not touch any files" },
+  k_traidasAyuda: { es: "Playlists traídas de tu rekordbox.xml o de un pendrive de CDJ: cada una se armó con lo que tenés y lo que faltaba se sumó a la lista «Faltan o suenan mal». Del pendrive, también la grilla (dónde cae cada golpe) y los cues (tus marcas). No toca archivos", en: "Playlists brought from your rekordbox.xml or a CDJ USB stick: each one was built with what you have, and whatever was missing was added to the \"Missing or low quality\" list. From the USB stick, the beat grid (where each beat falls) and cues (your markers) too. It does not touch any files" },
   k_listas: { es: "Playlists", en: "Playlists" },
   k_listasAyuda: { es: "Playlists fusionadas en una sin repetidos, o limpiadas de temas repetidos en otra calidad. No toca archivos", en: "Playlists merged into one without repeats, or cleaned of tracks repeated in another quality. It does not touch any files" },
   k_vaciado: { es: "Vaciar papelera", en: "Empty trash" },
-  k_vaciadoAyuda: { es: "Lo único que PAILA borra de verdad: los archivos que estaban en la papelera se borraron para siempre. No se puede deshacer", en: "The only thing PAILA really deletes: the files that were in the trash were deleted forever. This cannot be undone" },
+  k_vaciadoAyuda: { es: "Archivos borrados para siempre, con «Vaciar papelera» o con «Borrar definitivo» al aplicar. No se puede deshacer", en: "Files deleted for good, with \"Empty trash\" or \"Delete for good\" when applying. This cannot be undone" },
   k_bandeja: { es: "De la Bandeja", en: "From the Inbox" },
   k_bandejaAyuda: { es: "Temas que llegaron a la Bandeja y no tenías, pasados a la carpeta Recibidos de tu Música. Deshacer los devuelve a la Bandeja", en: "Tracks that arrived in the Inbox and that you did not have, moved to the Recibidos folder of your Music. Undo puts them back in the Inbox" },
   k_comprimido: { es: "De un ZIP o RAR", en: "From a ZIP or RAR" },
@@ -70,13 +71,13 @@ const T = textos({
   respaldoBorradoOk: { es: (b: string) => `El respaldo está en la papelera de PAILA (${b}). El lugar se libera al vaciarla.`, en: (b: string) => `The backup is in PAILA's trash (${b}). The space is freed when you empty it.` },
   abrirCarpeta: { es: 'Abrir', en: 'Open' },
   k_copia: { es: 'Copia afuera', en: 'Copy outside' },
-  k_copiaAyuda: { es: "Lo que PAILA copió afuera de tu Música: al pendrive, al celular o a otro programa (Rekordbox, Traktor, Serato, VirtualDJ, Engine DJ, listas .m3u8). Tu Música no se tocó", en: "What PAILA copied outside your Music: to a USB drive, a phone or another app (Rekordbox, Traktor, Serato, VirtualDJ, Engine DJ, .m3u8 playlists). Your Music wasn't touched" },
+  k_copiaAyuda: { es: "Lo que PAILA copió afuera de tu Música: al pendrive, al celular o a otro programa (Rekordbox, Traktor, Serato, VirtualDJ, Engine DJ, listas .m3u8). Tu Música no se tocó", en: "What PAILA copied outside your Music: to a USB stick, a phone or another app (Rekordbox, Traktor, Serato, VirtualDJ, Engine DJ, .m3u8 playlists). Your Music wasn't touched" },
   restaurar: { es: 'Restaurar', en: 'Restore' },
   deshacer: { es: 'Deshacer', en: 'Undo' },
-  deshacerElegidos: { es: (k: string) => `Deshacer los elegidos (${k})`, en: (k: string) => `Undo the chosen (${k})` },
-  restaurarElegidos: { es: (k: string) => `Restaurar los elegidos (${k})`, en: (k: string) => `Restore the chosen (${k})` },
-  preguntaElegidos: { es: (k: string) => `¿${k} las tandas elegidas, de la más nueva a la más vieja?`, en: (k: string) => `${k} the chosen batches, newest first?` },
-  quitarEleccion: { es: 'Quitar la elección', en: 'Clear the choice' },
+  deshacerElegidos: { es: (k: string) => `Deshacer las elegidas (${k})`, en: (k: string) => `Undo selected (${k})` },
+  restaurarElegidos: { es: (k: string) => `Restaurar las elegidas (${k})`, en: (k: string) => `Restore selected (${k})` },
+  preguntaElegidos: { es: (k: string) => `¿${k} las tandas elegidas, de la más nueva a la más vieja?`, en: (k: string) => `${k} the selected batches, newest first?` },
+  quitarEleccion: { es: 'Quitar la elección', en: 'Clear the selection' },
   elegirTip: { es: 'Elegir esta tanda para deshacerla junto con otras', en: 'Pick this batch to undo it along with others' },
   hoy: { es: 'Hoy', en: 'Today' },
   ayer: { es: 'Ayer', en: 'Yesterday' },
@@ -101,7 +102,7 @@ const T = textos({
   pregunta: { es: (a: string) => `¿${a} esta tanda?`, en: (a: string) => `${a} this batch?` },
   cTags: { es: (c: string) => `Se vuelven a escribir los datos de antes en ${c}.`, en: (c: string) => `The earlier data is written back to ${c}.` },
   cPlaylist: { es: 'La playlist vuelve a tener las versiones de antes.', en: 'The playlist gets its earlier versions back.' },
-  cPedido: { es: 'Se borra la playlist del pedido y lo que sumó a la lista «Faltan o suenan mal» (si todavía no lo pediste). Tus archivos no se tocan.', en: 'The playlist from the request is deleted, along with what it added to the "Missing or low quality" list (if you have not asked for it yet). Your files are not touched.' },
+  cPedido: { es: 'Se borra la playlist de esa lista y lo que sumó a la lista «Faltan o suenan mal» (si todavía no lo pediste). Tus archivos no se tocan.', en: 'The playlist from that list is deleted, along with what it added to the "Missing or low quality" list (if you have not asked for it yet). Your files are not touched.' },
   cTraidas: { es: 'Se borran esas playlists, lo que sumaron a la lista «Faltan o suenan mal» (si todavía no lo pediste) y la grilla y los cues que se recuperaron del pendrive. Tus archivos no se tocan.', en: 'Those playlists are deleted, along with what they added to the "Missing or low quality" list (if you have not asked for it yet) and the beat grid and cues recovered from the USB stick. Your files are not touched.' },
   cPapelera: { es: 'Los archivos vuelven a su lugar original.', en: 'The files go back to their original place.' },
   cOrganizar: { es: 'Los temas vuelven a sus carpetas de antes.', en: 'The tracks go back to their earlier folders.' },
@@ -320,7 +321,7 @@ export default function History({ onChanged }: { onChanged: () => void }) {
                     )}
                     {!detail ? <div className="muted small hist-row">{T.cargando}</div> : detail.rows.map((r, i) => (
                       <div key={i} className={`hist-row ${r.undone ? 'is-undone' : ''}`}>
-                        <span className="ellipsis" title={r.folder ? `${r.folder}/${r.name}` : r.name}><b>{r.name}</b> {r.folder && <span className="muted small">{r.folder}</span>}</span>
+                        <span className="ellipsis" title={r.folder ? `${r.folder}/${r.name}` : r.name}><TemaFicha id={r.fileId}><b>{r.name}</b></TemaFicha> {r.folder && <span className="muted small">{r.folder}</span>}</span>
                         <span className="muted small">{r.what}</span>
                         <span className="ellipsis small" title={r.before != null || r.after != null ? `${r.before ?? T.vacio} → ${r.after ?? T.vacio}` : ''}>
                           {(r.before != null || r.after != null) && <><span className="muted">{r.before ?? T.vacio}</span> → {r.after ?? T.vacio}</>}

@@ -61,8 +61,28 @@ export class History {
   }
   private memo = {} // las huellas de la última vez (core/history-cadena.ts, huellasAlDia)
 
-  /** Todo, del más nuevo al más viejo. */
+  /**
+   * Todo, del más nuevo al más viejo. Armarlo tarda (150–500 ms con una biblioteca de verdad) y la ventana lo pide al cambiar de
+   * pantalla: si la base no cambió desde la última vez (ni lo que escribe PAILA, ni otro proceso, ni qué discos están conectados),
+   * va la misma lista (el autor, 08/12: que nada trabe la ventana).
+   */
   list(): HistoryEntry[] {
+    const firma = this.firmaLista()
+    if (this.guardada?.firma === firma) return this.guardada.lista
+    const lista = this.armarLista()
+    this.guardada = { firma, lista }
+    return lista
+  }
+  private guardada: { firma: string; lista: HistoryEntry[] } | null = null
+  /** Cambia con cada escritura en la base (de esta conexión o de otra) y con los discos que se conectan o desconectan. */
+  private firmaLista(): string {
+    const { t } = this.db.prepare('SELECT total_changes() AS t').get() as { t: number }
+    const { v } = this.db.prepare('SELECT data_version AS v FROM pragma_data_version').get() as { v: number }
+    const discos = (this.db.prepare('SELECT id FROM roots').all() as { id: number }[]).map((r) => (this.deps.rootPath(r.id) ? r.id : -r.id)).join(',')
+    return `${t}|${v}|${discos}`
+  }
+
+  private armarLista(): HistoryEntry[] {
     this.online = new Map()
     try {
       const { db } = this, on = this.connected
@@ -202,21 +222,23 @@ export class History {
   // ---------- detalle ----------
 
   private detailRows(kind: HistoryKind, id: number): HistoryDetailRow[] {
-    const row = (rel: string, what: string, before: string | null, after: string | null, undone: boolean): HistoryDetailRow => ({ name: base(rel), folder: dirOf(rel), what, before, after, undone })
+    // con el tema (fileId) cuando sigue en tu Música: el nombre abre su ficha desde el Historial (el autor, 08/12)
+    const row = (rel: string, what: string, before: string | null, after: string | null, undone: boolean, fileId?: number | null): HistoryDetailRow => ({ name: base(rel), folder: dirOf(rel), what, before, after, undone, ...(fileId != null ? { fileId } : {}) })
     switch (kind) {
       case 'aplicar': return (tandasAplicar(this.db).find((t) => t.id === id)?.partes ?? []).flatMap((p) => this.detailRows(p.kind, p.id))
       case 'tags': {
-        const rs = this.db.prepare('SELECT rel_path AS rel, field, before, after, undone_at IS NOT NULL AS undone FROM journal WHERE batch_id = ? ORDER BY rel_path, id').all(id) as
-          { rel: string; field: string; before: string | null; after: string | null; undone: number }[]
+        const rs = this.db.prepare('SELECT file_id AS fileId, rel_path AS rel, field, before, after, undone_at IS NOT NULL AS undone FROM journal WHERE batch_id = ? ORDER BY rel_path, id').all(id) as
+          { fileId: number | null; rel: string; field: string; before: string | null; after: string | null; undone: number }[]
         return rs.map((r) => {
           const show = (v: string | null, which: 'before' | 'after') => r.field === 'cover' || r.field === 'folderCover' ? (v ? (which === 'before' ? H.conTapa : H.tapaNueva) : H.sinTapa)
             : r.field === 'replaygain' ? gainText(v) : r.field === 'serato' ? seratoText(v) : r.field === 'extension' && v ? `.${v}` : v
-          return row(r.rel, cap(FIELD[r.field] ? bare(FIELD[r.field]) : r.field), show(r.before, 'before'), show(r.after, 'after'), !!r.undone)
+          return row(r.rel, cap(FIELD[r.field] ? bare(FIELD[r.field]) : r.field), show(r.before, 'before'), show(r.after, 'after'), !!r.undone, r.fileId)
         })
       }
       case 'papelera': {
-        const rs = this.db.prepare('SELECT orig_rel AS rel, reason, restored_at IS NOT NULL AS undone FROM trash_log WHERE batch_id = ? ORDER BY orig_rel').all(id) as { rel: string; reason: string | null; undone: number }[]
-        return rs.map((r) => row(r.rel, H.aLaPapelera, null, null, !!r.undone))
+        const rs = this.db.prepare('SELECT file_id AS fileId, orig_rel AS rel, reason, restored_at IS NOT NULL AS undone FROM trash_log WHERE batch_id = ? ORDER BY orig_rel').all(id) as { fileId: number | null; rel: string; reason: string | null; undone: number }[]
+        // lo que sigue en la papelera no tiene ficha: solo lo que volvió
+        return rs.map((r) => row(r.rel, H.aLaPapelera, null, null, !!r.undone, r.undone ? r.fileId : null))
       }
       case 'organizar': case 'limpieza': {
         const rs = this.db.prepare('SELECT from_rel AS fromRel, to_rel AS toRel, file_id AS fileId, undone_at IS NOT NULL AS undone FROM moves_log WHERE batch_id = ? ORDER BY from_rel').all(id) as
@@ -225,7 +247,7 @@ export class History {
           ? row(r.fromRel, H.aLaPapelera, null, null, !!r.undone)
           // la carpeta de origen ya va en "antes": no se repite al lado del nombre
           : { ...row(r.fromRel, r.fileId == null ? H.acompana : H.movido, dirOf(r.fromRel) || H.raiz,
-            base(r.toRel) !== base(r.fromRel) ? r.toRel : dirOf(r.toRel) || H.raiz, !!r.undone), folder: '' })
+            base(r.toRel) !== base(r.fromRel) ? r.toRel : dirOf(r.toRel) || H.raiz, !!r.undone, r.fileId), folder: '' })
       }
       case 'reemplazo': case 'conversion': case 'recorte': {
         const g = repGroups(this.db).find((x) => x[0].id === id) ?? []

@@ -2,12 +2,12 @@
 import { cant, num, textos } from '@paila/shared/idioma'
 
 export const T = textos({
-  titulo: { es: 'Sonido', en: 'Sound' },
+  titulo: { es: 'Sonido de un vistazo', en: 'Sound at a glance' },
   sub: { es: 'Lo que suena mal, lo que te falta y lo que llegó, en un solo lugar. NAPIA baja; vos aplicás.', en: "What sounds bad, what you're missing and what arrived, in one place. NAPIA downloads; you apply." },
   malTitulo: { es: (k: number) => `Suenan mal (${num(k)})`, en: (k: number) => `Sound bad (${num(k)})` },
   malTip: {
-    es: 'Temas que tenés pero suenan peor de lo que podrían: un MP3 de pocos kbps, un "FLAC" que por dentro es un MP3, uno inflado. PAILA los escuchó todos; acá dice cómo suena cada uno, del que peor suena al que mejor.',
-    en: "Tracks you have that sound worse than they could: a low-kbps MP3, a \"FLAC\" that's really an MP3, an inflated one. PAILA listened to all of them; here it says how each one sounds, from the worst-sounding to the best.",
+    es: 'Temas que tenés pero suenan peor de lo que podrían: un MP3 muy comprimido (de pocos kbps), un "FLAC" que por dentro es un MP3 o uno inflado (guardado como si fuera mejor de lo que es). PAILA los escuchó todos; acá dice cómo suena cada uno, del que peor suena al que mejor.',
+    en: "Tracks you have that sound worse than they could: a heavily compressed (low-kbps) MP3, a \"FLAC\" that's really an MP3 or an inflated one (saved as if it were better than it is). PAILA listened to all of them; here it says how each one sounds, from the worst-sounding to the best.",
   },
   malNada: { es: 'Nada suena mal: todo está en buena calidad.', en: 'Nothing sounds bad: everything is in good quality.' },
   mandarMal: { es: (k: number) => `Buscar mejores con NAPIA: ${k === 1 ? 'el que suena mal' : `los ${num(k)} que suenan mal`}`, en: (k: number) => `Find better ones with NAPIA: ${k === 1 ? 'the one that sounds bad' : `the ${num(k)} that sound bad`}` },

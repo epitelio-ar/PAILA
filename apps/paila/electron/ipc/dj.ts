@@ -18,11 +18,11 @@ const T = textos({
   elegirXml: { es: 'Elegí el rekordbox.xml que exportaste de Rekordbox', en: 'Choose the rekordbox.xml you exported from Rekordbox' },
   elegirModelos: { es: 'Elegí la carpeta de modelos (la que tiene beat-this y npm)', en: 'Choose the models folder (the one with beat-this and npm)' },
   // dice qué lista: en la pantalla, con una tanda en marcha, es lo único que queda arriba (no la estimación de otra lista)
-  grilla: { es: (lista: string | null) => (lista ? `Calculando grilla y cues: ${lista}` : 'Calculando grilla y cues de toda la Música'), en: (lista: string | null) => (lista ? `Working out the grid and cues: ${lista}` : 'Working out the grid and cues for all the Music') },
+  grilla: { es: (lista: string | null) => (lista ? `Calculando grilla y cues: ${lista}` : 'Calculando grilla y cues de toda la Música'), en: (lista: string | null) => (lista ? `Working out the beat grid and cues: ${lista}` : 'Working out the beat grid and cues for all the Music') },
   esperandoDisco: { es: 'Esperando que vuelva el disco…', en: 'Waiting for the drive to come back…' },
   grillaListo: {
     es: (n: number, min: number, fallados: number) => `${cant(n, 'tema', 'temas')} con grilla en ${min} min${fallados ? `; ${fallados} sin grilla (sin pulso parejo o el disco no está)` : ''}`,
-    en: (n: number, min: number, fallados: number) => `${cant(n, 'track', 'tracks')} with a grid in ${min} min${fallados ? `; ${num(fallados)} without a grid (no steady beat, or the drive isn't there)` : ''}`,
+    en: (n: number, min: number, fallados: number) => `${cant(n, 'track', 'tracks')} with a beat grid in ${min} min${fallados ? `; ${num(fallados)} without one (no steady beat, or the drive isn't there)` : ''}`,
   },
   revisarCompat: { es: (equipo: string) => `Revisar compatibilidad: ${equipo}`, en: (equipo: string) => `Check compatibility: ${equipo}` },
   guardarXml: { es: 'Guardar rekordbox.xml', en: 'Save rekordbox.xml' },
@@ -30,7 +30,7 @@ const T = textos({
   rangoMal: { es: 'Algún rango no es válido: el BPM mínimo tiene que estar entre 40 y 200.', en: 'One of the ranges isn\'t valid: the lowest BPM has to be between 40 and 200.' },
   convirtiendo: { es: 'Convirtiendo para Rekordbox', en: 'Converting for Rekordbox' },
   convertidos: {
-    es: (n: number, gb: number, fallados: number) => `${n} convertidos${n ? `; los originales quedan en la papelera: liberás ${gb.toFixed(2)} GB cuando la vacíes` : ''}${fallados ? `; ${fallados} no se convirtieron` : ''}`,
+    es: (n: number, gb: number, fallados: number) => `${cant(n, 'convertido', 'convertidos')}${n ? `; ${n === 1 ? 'el original queda' : 'los originales quedan'} en la papelera: liberás ${num(gb, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} GB cuando la vacíes` : ''}${fallados ? `; ${num(fallados)} no se ${fallados === 1 ? 'convirtió' : 'convirtieron'}` : ''}`,
     en: (n: number, gb: number, fallados: number) => `${num(n)} converted${n ? `; the originals stay in the Trash: you free up ${num(gb, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} GB when you empty it` : ''}${fallados ? `; ${num(fallados)} couldn't be converted` : ''}`,
   },
 })

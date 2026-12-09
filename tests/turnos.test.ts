@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 // @ts-expect-error el script es .mjs; sus tipos están en turnos.d.mts pero vitest no los usa
-import { leerAvisos, pantallaTurnos, tomarAviso, tomarCopia, tomarMedicion, tomarTurnoAjeno, textoAviso, turnoAjeno } from '../scripts/turnos.mjs'
+import { CPU_LIBRE, cargaCpu, leerAvisos, pantallaTurnos, queFrena, tomarAviso, tomarCopia, tomarMedicion, tomarTurnoAjeno, textoAviso, turnoAjeno } from '../scripts/turnos.mjs'
 
 // el turno del otro proyecto de la PC no entra en estos tests salvo donde se pide
 process.env.PAILA_TURNO_AJENO = path.join(os.tmpdir(), 'paila-turnos-sin-ajeno', '.turno-pesado')
@@ -104,6 +104,24 @@ describe('turnos: tomar y soltar solos', () => {
     expect(process.env.PAILA_MEDICION).toBe('1')
     soltar()
     expect(fs.existsSync(lock)).toBe(false)
+  })
+})
+
+describe('lo pesado arranca si la PC tiene lugar (08/12)', () => {
+  const ajeno = { tipo: 'ajeno', texto: 'otro proyecto · tests' }, medicion = { tipo: 'medicion', texto: 'midiendo arranque' }, copia = { tipo: 'copia', texto: 'copia en uso' }
+  it('con la CPU tranquila no frenan el otro proyecto, los tests sueltos ni el audio; la copia nunca frena', () => {
+    expect(queFrena({ activos: [ajeno, copia], esperar: ['tests (vitest)', 'audio de otra sesión (ffmpeg.exe)'], carga: CPU_LIBRE - 1 })).toEqual([])
+  })
+  it('una medición frena siempre, aunque la CPU esté libre', () => {
+    expect(queFrena({ activos: [medicion, ajeno], esperar: [], carga: 5 })).toEqual(['midiendo arranque'])
+  })
+  it('con la CPU ocupada se espera a todo lo pesado, como antes', () => {
+    expect(queFrena({ activos: [ajeno, copia], esperar: ['tests (vitest)'], carga: CPU_LIBRE })).toEqual(['otro proyecto · tests', 'tests (vitest)'])
+  })
+  it('mide la CPU de la PC entre 0 y 100', async () => {
+    const c = await cargaCpu(200)
+    expect(c).toBeGreaterThanOrEqual(0)
+    expect(c).toBeLessThanOrEqual(100)
   })
 })
 

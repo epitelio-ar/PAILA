@@ -20,3 +20,17 @@
 .son-tarjeta { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--borde); border-radius: var(--r-md); background: var(--superficie); color: inherit; font: inherit; cursor: pointer; }
 .son-tarjeta:hover, .son-tarjeta:focus-visible { border-color: var(--acento); }
 .son-quieta { padding-top: var(--sp-1); padding-bottom: var(--sp-1); }
+/* «¿Dónde quedó cada tema?» (RastroBajadas.tsx) */
+.son-rastro > summary { cursor: pointer; list-style: none; }
+.son-rastro > summary::-webkit-details-marker { display: none; }
+.son-rastro > summary h3::before { content: '▸ '; color: var(--texto-tenue); }
+.son-rastro[open] > summary h3::before { content: '▾ '; }
+.son-rastro-elegir { gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-2); }
+.son-rastro-elegir select { max-width: 100%; min-width: 0; flex: 1; }
+.son-rastro-grupo { margin: var(--sp-1) 0; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--borde); border-radius: var(--r-md); background: var(--superficie); }
+.son-rastro-grupo > summary { cursor: pointer; }
+.son-rastro-grupo > .btn { margin: var(--sp-1) 0; }
+.son-rg-noEsta > summary b, .son-rg-sinDisco > summary b { color: var(--atencion); }
+.son-rastro-temas { list-style: none; margin: var(--sp-1) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.son-rastro-temas li { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 2px 0; border-top: 1px solid var(--borde); }
+.son-rastro-tuya { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); min-width: 0; }

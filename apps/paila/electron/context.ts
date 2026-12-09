@@ -26,6 +26,8 @@ import { Archives } from '@paila/core/archives'
 import { ArchiveExtract } from '@paila/core/archive/extract'
 import { ArchiveTrash } from '@paila/core/archive/papelera'
 import { StemsSeparate } from '@paila/core/stems/separar'
+import { refoldGridsOnce } from '@paila/core/gridrefold'
+import { bpmStyles } from '@paila/core/reanalysis'
 import type { Jobs } from '@paila/core/jobs'
 import type { IntensityControl } from './intensity'
 import type { TableServer } from '@paila/core/tableserver'
@@ -120,6 +122,8 @@ export function createServices(base: { lib: Library; ffprobe: string; ffmpeg: st
   // con el nombre oficial (Fase C) cuando lo hay: los títulos "Título - Artista" no salen al revés en la lista
   const wanted = new Wanted(lib.db, officialNames(lib.db))
   const rekordbox = new Rekordbox(lib.db, trackPath, playlists)
+  // las grillas de PAILA guardadas antes del 08/12, en el rango de BPM del género (una sola vez; core/gridrefold.ts)
+  refoldGridsOnce(lib.db, bpmStyles(lib.db))
   const requests = new Requests(lib.db, playlists, wanted, trackPath)
   const archives = new Archives(lib.db, rootPath)
   return {

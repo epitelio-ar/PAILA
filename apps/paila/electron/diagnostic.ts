@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { app, dialog, ipcMain } from 'electron'
+import { carpetaDe } from '@paila/shared/appdata'
 import { ErrorLog } from '@paila/core/errorlog'
 import { diagnosticFiles, diagnosticZip, type DiagnosticEnv } from '@paila/core/diagnostic'
 import type { Ctx } from './context'
@@ -48,7 +49,7 @@ export function registerDiagnostic(ctx: Ctx, log: ErrorLog, startupMs: () => num
   ipcMain.handle('diag:save', async () => {
     const day = new Date().toISOString().slice(0, 10)
     const w = ctx.win()
-    const opts = { title: T.guardar, defaultPath: path.join(app.getPath('desktop'), `PAILA-diagnostico-${day}.zip`), filters: [{ name: 'Zip', extensions: ['zip'] }] }
+    const opts = { title: T.guardar, defaultPath: path.join(carpetaDe(app, 'desktop'), `PAILA-diagnostico-${day}.zip`), filters: [{ name: 'Zip', extensions: ['zip'] }] }
     const r = w ? await dialog.showSaveDialog(w, opts) : await dialog.showSaveDialog(opts)
     if (r.canceled || !r.filePath) return null
     fs.writeFileSync(r.filePath, diagnosticZip(files()))

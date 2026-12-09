@@ -8,6 +8,7 @@ import { lowPriority } from './lowpriority'
 import { visible, type Db } from './db'
 import { pcmHash } from './audiohash'
 import { probe } from './probe'
+import { T as E } from './analysis/errores.textos'
 import type { Replacer } from './replace'
 import type { ConvertResult, Unreadable } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
@@ -50,7 +51,7 @@ function run(bin: string, args: string[]): Promise<void> {
     let err = ''
     p.stderr.on('data', (d) => { err += d })
     p.on('error', reject)
-    p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(err.trim().split(/\r?\n/).pop() || `ffmpeg terminó con código ${code}`))))
+    p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(err.trim().split(/\r?\n/).pop() || E.ffmpegCodigo(code)))))
   })
 }
 

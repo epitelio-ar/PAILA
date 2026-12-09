@@ -10,7 +10,7 @@ const T = textos({
   pausa: { es: 'Pausa', en: 'Pause' },
   escuchar: { es: 'Escuchar', en: 'Listen' },
   hint: { es: 'Cambiá entre A y B mientras suena para comparar en el mismo segundo.', en: 'Switch between A and B while it plays to compare at the very same second.' },
-  volumen: { es: 'Escuchá con el mismo volumen: a veces uno suena más fuerte solo por ser otro master.', en: 'Listen at the same volume: sometimes one sounds louder just because it is a different master.' },
+  volumen: { es: 'Escuchá con el mismo volumen: a veces uno suena más fuerte solo porque se grabó con más volumen.', en: 'Listen at the same volume: sometimes one sounds louder just because it was recorded louder.' },
 })
 
 export interface ABSource { label: string; url: string; title?: string }

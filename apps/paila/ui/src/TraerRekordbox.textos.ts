@@ -1,5 +1,5 @@
 // Los textos de "Traer tus playlists de Rekordbox" (TraerRekordbox.tsx), en castellano y en inglés (ver @paila/shared/idioma).
-import { textos, num, plural } from '@paila/shared/idioma'
+import { cant, textos, num, plural } from '@paila/shared/idioma'
 
 /** Las ⓘ de esta sección (la clave de cada forma de encontrar un tema es la misma que usa el núcleo). */
 export const TRAER_TIPS = textos({
@@ -9,7 +9,7 @@ export const TRAER_TIPS = textos({
   },
   pendrive: {
     es: 'Un pendrive (o disco) que preparaste con Rekordbox para tocar en las CDJ: tiene una carpeta PIONEER con la lista de temas, las playlists, la grilla y los cue points. PAILA solo lo lee: no se toca nada.',
-    en: 'A USB drive (or disk) that you prepared with Rekordbox to play on CDJs: it has a PIONEER folder with the track list, the playlists, the beat grid and the cue points. PAILA only reads it: nothing is touched.',
+    en: 'A USB stick (or drive) that you prepared with Rekordbox to play on CDJs: it has a PIONEER folder with the track list, the playlists, the beat grid and the cue points. PAILA only reads it: nothing is touched.',
   },
   isrc: {
     es: 'Mismo ISRC: el código único que lleva cada grabación publicada (como un documento del tema). Si coincide, es la misma grabación.',
@@ -21,7 +21,7 @@ export const TRAER_TIPS = textos({
   },
   archivo: {
     es: 'Mismo archivo: mismo nombre y mismo tamaño, aunque esté en otra carpeta (por ejemplo, la copia del pendrive).',
-    en: 'Same file: same name and same size, even if it is in another folder (for example, the copy on the USB drive).',
+    en: 'Same file: same name and same size, even if it is in another folder (for example, the copy on the USB stick).',
   },
   huella: {
     es: 'Por cómo suena: PAILA escuchó el archivo y su huella del sonido (un resumen de cómo suena, como una huella digital) coincide con la de un tema tuyo.',
@@ -49,7 +49,7 @@ export const TRAER_TIPS = textos({
   },
   dj: {
     es: 'Lo que Rekordbox guardó de cada tema en el pendrive: la grilla, los cue points, las estrellas y el color. Así no se pierde si se te rompe la compu: PAILA lo pone en el rekordbox.xml que exporta. Si ya trajiste tu rekordbox.xml, gana lo de ahí.',
-    en: 'What Rekordbox saved for each track on the USB drive: the beat grid, the cue points, the stars and the color. That way it isn\'t lost if your computer breaks: PAILA puts it in the rekordbox.xml it exports. If you already imported your rekordbox.xml, what\'s in there wins.',
+    en: 'What Rekordbox saved for each track on the USB stick: the beat grid, the cue points, the stars and the color. That way it isn\'t lost if your computer breaks: PAILA puts it in the rekordbox.xml it exports. If you already imported your rekordbox.xml, what\'s in there wins.',
   },
 })
 
@@ -75,23 +75,23 @@ export const STATE_LABEL = textos({
 export const T = textos({
   intro: {
     es: 'Tus playlists de Rekordbox pasan a ser **playlists de PAILA**, armadas con lo que tenés. Lo que no tenés va a la lista **Faltan o suenan mal**. PAILA **solo lee**: Rekordbox y el pendrive no se tocan.',
-    en: 'Your Rekordbox playlists become **PAILA playlists**, built with what you have. What you don\'t have goes to the **Missing or low quality** list. PAILA **only reads**: Rekordbox and the USB drive are not touched.',
+    en: 'Your Rekordbox playlists become **PAILA playlists**, built with what you have. What you don\'t have goes to the **Missing or low quality** list. PAILA **only reads**: Rekordbox and the USB stick are not touched.',
   },
   verHistorial: { es: 'Ver el Historial', en: 'See History' },
   leyendo: { es: 'Leyendo…', en: 'Reading…' },
   desdeXml: { es: 'Desde mi rekordbox.xml…', en: 'From my rekordbox.xml…' },
-  desdePendrive: { es: 'Desde un pendrive de CDJ…', en: 'From a CDJ USB drive…' },
-  hayPendrive: { es: (d: string) => `Hay un pendrive de Rekordbox en ${d}`, en: (d: string) => `There is a Rekordbox USB drive at ${d}` },
-  pendriveDe: { es: (d: string) => `Pendrive ${d}`, en: (d: string) => `USB drive ${d}` },
+  desdePendrive: { es: 'Desde un pendrive de CDJ…', en: 'From a CDJ USB stick…' },
+  hayPendrive: { es: (d: string) => `Hay un pendrive de Rekordbox en ${d}`, en: (d: string) => `There is a Rekordbox USB stick at ${d}` },
+  pendriveDe: { es: (d: string) => `Pendrive ${d}`, en: (d: string) => `USB stick ${d}` },
   deTuXml: { es: 'De tu rekordbox.xml', en: 'From your rekordbox.xml' },
-  delPendrive: { es: (resto: string) => `Del pendrive${resto}`, en: (resto: string) => `From the USB drive${resto}` },
+  delPendrive: { es: (resto: string) => `Del pendrive${resto}`, en: (resto: string) => `From the USB stick${resto}` },
   delOtro: { es: (l: string) => `Del ${l}`, en: (l: string) => `From ${l}` },
   resumenPrev: {
-    es: (l: number, t: number) => `${num(l)} playlists con ${num(t)} temas distintos.`,
+    es: (l: number, t: number) => `${cant(l, 'playlist', 'playlists')} con ${cant(t, 'tema distinto', 'temas distintos')}.`,
     en: (l: number, t: number) => `${num(l)} ${plural(l, 'playlist', 'playlists')} with ${num(t)} different ${plural(t, 'track', 'tracks')}.`,
   },
   imprimibles: {
-    es: (k: number, m: number) => `${num(k)} temas que no aparecieron están en esta compu: PAILA los puede escuchar y buscarlos por cómo suenan {info} (unos ${m} min).`,
+    es: (k: number, m: number) => `${cant(k, 'tema que no apareció está', 'temas que no aparecieron están')} en esta compu: PAILA ${plural(k, 'lo puede escuchar y buscarlo por cómo suena', 'los puede escuchar y buscarlos por cómo suenan')} {info} (unos ${m} min).`,
     en: (k: number, m: number) => `${num(k)} ${plural(k, 'track that didn\'t turn up is', 'tracks that didn\'t turn up are')} on this computer: PAILA can listen to ${k === 1 ? 'it' : 'them'} and look ${k === 1 ? 'it' : 'them'} up by how they sound {info} (about ${m} min).`,
   },
   buscarSuenan: { es: 'Buscar por cómo suenan', en: 'Search by how they sound' },
@@ -102,23 +102,23 @@ export const T = textos({
     en: (k: number, ej: string) => `${num(k)} ${k === 1 ? 'file is' : 'files are'} on your computer but not in your PAILA library (for example ${ej}): ${k === 1 ? 'it is' : 'they are'} left out of the playlists and ${k === 1 ? 'doesn\'t' : 'don\'t'} go to the "Missing or low quality" list {info}`,
   },
   afueraTip: {
-    es: 'Suelen ser videos, proyectos o una carpeta que todavía no agregaste a PAILA. Si son música, agregá su carpeta (abajo a la izquierda, Agregar carpeta) y volvé a traer la playlist.',
-    en: 'They are usually videos, projects or a folder you haven\'t added to PAILA yet. If it is music, add its folder (bottom left, Add folder) and import the playlist again.',
+    es: 'Suelen ser videos, proyectos o una carpeta que todavía no agregaste a PAILA. Si son música, agregá su carpeta (abajo a la izquierda, «Agregar otra carpeta») y volvé a traer la playlist.',
+    en: 'They are usually videos, projects or a folder you haven\'t added to PAILA yet. If it is music, add its folder (bottom left, "Add another folder") and import the playlist again.',
   },
   recuperarDj: {
-    es: (k: number) => `Recuperar también lo de cabina de ${num(k)} temas que tenés`,
-    en: (k: number) => `Also recover the booth data for ${num(k)} ${plural(k, 'track', 'tracks')} you have`,
+    es: (k: number) => `Recuperar también lo que Rekordbox guardó de ${cant(k, 'tema que tenés', 'temas que tenés')}`,
+    en: (k: number) => `Also recover what Rekordbox saved for ${num(k)} ${plural(k, 'track', 'tracks')} you have`,
   },
   detalleDj: {
     es: (g: number, c: number, s: number, col: number) => `Grilla {grilla}: ${num(g)} · cue points {cue}: ${num(c)} · estrellas: ${num(s)} · color: ${num(col)}`,
     en: (g: number, c: number, s: number, col: number) => `Beat grid {grilla}: ${num(g)} · cue points {cue}: ${num(c)} · stars: ${num(s)} · color: ${num(col)}`,
   },
   sumarBaja: {
-    es: (k: number) => `Sumar también los ${num(k)} de mala calidad a la lista «Faltan o suenan mal»`,
+    es: (k: number) => `Sumar también ${k === 1 ? 'el que está en mala calidad' : `los ${num(k)} de mala calidad`} a la lista «Faltan o suenan mal»`,
     en: (k: number) => `Also add the ${num(k)} poor-quality ${plural(k, 'one', 'ones')} to the "Missing or low quality" list`,
   },
   sumarBajaDetalle: {
-    es: 'Entran igual a las playlists. Si no lo marcás, a la Lista va solo lo que no tenés.',
+    es: 'Entran igual a las playlists. Si no lo marcás, a la lista «Faltan o suenan mal» va solo lo que no tenés.',
     en: 'They still go into the playlists. If you don\'t tick this, only what you don\'t have goes to the "Missing or low quality" list.',
   },
   traerNombre: { es: (nombre: string) => `Traer ${nombre}`, en: (nombre: string) => `Import ${nombre}` },
@@ -148,11 +148,11 @@ export const T = textos({
     en: (have: number, total: number, get: number, check: number) => `${num(have)} of ${num(total)} ${plural(total, 'track', 'tracks')} to the playlists${get ? ` · ${num(get)} to the "Missing or low quality" list` : ''}${check ? ` · ${num(check)} unconfirmed (left out)` : ''}`,
   },
   listo: {
-    es: (carpeta: string, pl: number, tm: number, toGet: number, g: number, c: number) => `Listo: en la carpeta «${carpeta}» quedaron ${num(pl)} playlists con ${num(tm)} temas.${toGet ? ` ${num(toGet)} fueron a la lista «Faltan o suenan mal».` : ''}${g || c ? ` Se recuperó la grilla de ${num(g)} temas y los cues de ${num(c)}.` : ''} Se deshace desde el Historial.`,
+    es: (carpeta: string, pl: number, tm: number, toGet: number, g: number, c: number) => `Listo: en la carpeta «${carpeta}» ${plural(pl, 'quedó', 'quedaron')} ${cant(pl, 'playlist', 'playlists')} con ${cant(tm, 'tema', 'temas')}.${toGet ? ` ${num(toGet)} fueron a la lista «Faltan o suenan mal».` : ''}${g || c ? ` Se recuperó la grilla de ${cant(g, 'tema', 'temas')} y los cues de ${num(c)}.` : ''} Se deshace desde el Historial.`,
     en: (carpeta: string, pl: number, tm: number, toGet: number, g: number, c: number) => `Done: the folder "${carpeta}" now has ${num(pl)} ${plural(pl, 'playlist', 'playlists')} with ${num(tm)} ${plural(tm, 'track', 'tracks')}.${toGet ? ` ${num(toGet)} went to the "Missing or low quality" list.` : ''}${g || c ? ` Recovered the beat grid of ${num(g)} ${plural(g, 'track', 'tracks')} and the cues of ${num(c)}.` : ''} You can undo it from History.`,
   },
   toast: {
-    es: (pl: number, carpeta: string) => `${num(pl)} playlists traídas a «${carpeta}»`,
+    es: (pl: number, carpeta: string) => `${cant(pl, 'playlist traída', 'playlists traídas')} a «${carpeta}»`,
     en: (pl: number, carpeta: string) => `${num(pl)} ${plural(pl, 'playlist', 'playlists')} imported to "${carpeta}"`,
   },
   // la lista de temas de una playlist

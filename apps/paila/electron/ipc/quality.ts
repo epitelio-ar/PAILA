@@ -19,8 +19,8 @@ const T = textos({
   },
   noMejora: { es: 'El archivo nuevo no tiene mejor nota que el actual: no parece una mejora.', en: "The new file doesn't have a better grade than the current one: it doesn't look like an improvement." },
   volumen: {
-    es: (db: string) => `El volumen cambia ${db} dB: probablemente es otro master.`,
-    en: (db: string) => `The volume changes by ${db} dB: it's probably a different master.`,
+    es: (db: string) => `El volumen cambia ${db} dB: probablemente es otro master (otra edición del sonido).`,
+    en: (db: string) => `The volume changes by ${db} dB: it's probably a different master (another mix of the sound).`,
   },
 })
 

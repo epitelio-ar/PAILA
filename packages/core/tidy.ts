@@ -36,7 +36,7 @@ const STEP_LABEL: Record<TidyStep, string> = textos({
 })
 const T = textos({
   enRekordbox: {
-    es: (n: number) => `${n} de estos temas ya se exportaron a Rekordbox: después de renombrarlos, Rekordbox los va a mostrar como perdidos hasta que los relocalices o vuelvas a importar el rekordbox.xml.`,
+    es: (n: number) => `${n} de estos temas ya se exportaron a Rekordbox: después de renombrarlos, Rekordbox los va a mostrar como perdidos hasta que le digas dónde quedaron (Relocate) o vuelvas a importar el rekordbox.xml.`,
     en: (n: number) => `${cant(n, 'of these tracks was', 'of these tracks were')} already exported to Rekordbox: after renaming them, Rekordbox will show them as missing until you relocate them or import the rekordbox.xml again.`,
   },
 })
@@ -57,6 +57,8 @@ export interface TidyReport {
   before: Completeness
   after: Completeness
   changes: TidyChange[]
+  /** Lo que una regla de estilo habría cambiado pero ya está escrito como tu archivo o carpeta: no se propone (core/forma-nombres.ts). */
+  respetados: number
 }
 
 /** Un tema de Música tal como lo lee el asistente. */
@@ -90,6 +92,8 @@ export interface TidyCtx {
   learned: LearnedWord[]
   /** Temas de vinilo que encontró la regla `vinilo` (con la cara, si se sabe): tidy() los guarda en la tabla `vinyl`. */
   vinyl: Map<number, { side: string | null; foundIn: string }>
+  /** Lo que una regla de estilo habría cambiado pero ya está escrito como tu archivo o carpeta ("id|campo", core/forma-nombres.ts). */
+  respetados: Set<string>
 }
 
 function complete(rows: TidyRow[]): Completeness {
@@ -147,7 +151,7 @@ export function tidy(db: Db, onlySteps?: TidyStep[], pathOf?: (id: number) => st
   const pailas = (id: number, f: TagField) => { const a = authored.get(`${id}|${f}`); return !!a && a.value === val(id, f) }
   const learned = on.has('aprendidas') && (steps.has('junk') || steps.has('filenames')) ? learnedFor(db) : []
   const vinyl: TidyCtx['vinyl'] = new Map()
-  const c: TidyCtx = { db, rows, steps, on, byId, cur, changes, review, isSet, val, setField, doubt, authored, pailas, learned, vinyl }
+  const c: TidyCtx = { db, rows, steps, on, byId, cur, changes, review, isSet, val, setField, doubt, authored, pailas, learned, vinyl, respetados: new Set() }
 
   if (steps.has('mojibake')) fixBroken(c)
   if (steps.has('filename')) fillFromFilenames(c)
@@ -222,7 +226,7 @@ export function tidy(db: Db, onlySteps?: TidyStep[], pathOf?: (id: number) => st
   review.sort((a, b) => Number(a.staged) - Number(b.staged) || a.rel.localeCompare(b.rel))
   return {
     steps: stepReport, leftover: { count: leftover.length, sample: leftover.slice(0, 12).map((c) => c.rel) }, review, kept: keptIds.size, sets, byRule,
-    before: complete(rows), after: complete(afterRows), changes: final,
+    before: complete(rows), after: complete(afterRows), changes: final, respetados: c.respetados.size,
   }
 }
 
@@ -306,14 +310,19 @@ export function tidyProfiles(db: Db, pathOf: (id: number) => string | null, chos
   // cada perfil se compara con el anterior; Oficial, con Prolijo (se arma sobre él)
   const sets = new Map<string, Set<string>>()
   let prev = new Set<string>()
-  const same = chosenChanges ? profileOf(chosen) : null
+  const same = profileOf(chosen)
+  const hechos = new Map<string, TidyChange[]>()
+  const de = (p: { key: string; rules: TidyRule[] }) => { if (!hechos.has(p.key)) hechos.set(p.key, p.key === same && chosenChanges ? chosenChanges : tidy(db, undefined, pathOf, p.rules).changes); return hechos.get(p.key)! }
+  // "además": lo que ese perfil cambiaría y el tuyo no (el autor, 08/12: lo de otro perfil no se cuenta como "para hacer")
+  const tuyos = new Set((same ? de(PROFILES.find((p) => p.key === same)!) : chosenChanges ?? tidy(db, undefined, pathOf, chosen).changes).map(key))
   return PROFILES.filter((p) => !p.soon).map((p) => {
-    const pc = p.key === same ? chosenChanges! : tidy(db, undefined, pathOf, p.rules).changes
+    const pc = de(p)
     const base = p.key === 'oficial' ? sets.get('prolijo') ?? prev : prev
     const extra = base.size ? pc.filter((x) => !base.has(key(x)) && (x.step === 'style' || x.step === 'official')).slice(0, 3).map(({ rel, field, from, to }) => ({ rel, field, from, to })) : []
     prev = new Set(pc.map(key))
     sets.set(p.key, prev)
-    return { key: p.key, count: pc.length, tracks: new Set(pc.map((x) => x.id)).size, extra }
+    const ademas = p.key === same ? [] : pc.filter((x) => !tuyos.has(key(x)))
+    return { key: p.key, count: pc.length, tracks: new Set(pc.map((x) => x.id)).size, extra, ademas: ademas.length, ademasTemas: new Set(ademas.map((x) => x.id)).size }
   })
 }
 

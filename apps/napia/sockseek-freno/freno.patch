@@ -1,5 +1,5 @@
 diff --git a/Soulseek.NET/src/Messaging/Handlers/ServerMessageHandler.cs b/Soulseek.NET/src/Messaging/Handlers/ServerMessageHandler.cs
-index d96979a..1697976 100644
+index d96979a..8d3791f 100644
 --- a/Soulseek.NET/src/Messaging/Handlers/ServerMessageHandler.cs
 +++ b/Soulseek.NET/src/Messaging/Handlers/ServerMessageHandler.cs
 @@ -1,5 +1,8 @@
@@ -34,7 +34,7 @@ index d96979a..1697976 100644
                              {
 diff --git a/Soulseek.NET/src/Network/SolicitedConnectionThrottle.cs b/Soulseek.NET/src/Network/SolicitedConnectionThrottle.cs
 new file mode 100644
-index 0000000..6bb2783
+index 0000000..c9f8628
 --- /dev/null
 +++ b/Soulseek.NET/src/Network/SolicitedConnectionThrottle.cs
 @@ -0,0 +1,121 @@
@@ -159,8 +159,332 @@ index 0000000..6bb2783
 +            => int.TryParse(Environment.GetEnvironmentVariable(name), out var value) && value >= 0 ? value : fallback;
 +    }
 +}
+diff --git a/sockseek/Sockseek.Core.Tests/FileConditionsTests.cs b/sockseek/Sockseek.Core.Tests/FileConditionsTests.cs
+index 346b501..0d86bdd 100644
+--- a/sockseek/Sockseek.Core.Tests/FileConditionsTests.cs
++++ b/sockseek/Sockseek.Core.Tests/FileConditionsTests.cs
+@@ -654,4 +654,62 @@ namespace Tests.FileConditionsTests
+             Assert.AreEqual(128, fc.MinBitrate);
+         }
+     }
++
++    // NAPIA patch: a title that only appears as the album name before a track number is not a title match.
++    [TestClass]
++    public class TitleBeforeTrackNumberTests
++    {
++        private static readonly FileConditions Strict = new() { StrictTitle = true };
++
++        [TestMethod]
++        public void TitleOnlyAsAlbum_ReturnsFalse()
++        {
++            Assert.IsFalse(Strict.StrictTitleSatisfies("Music\\12 Vinyl 01\\Daddy Yankee - Talento de barrio - 04 - Pose.flac", "Talento de barrio"));
++            Assert.IsFalse(Strict.StrictTitleSatisfies("Music\\I Will Survive (2009)\\Gloria Gaynor - I Will Survive - 02 - Never Can Say Goodbye.flac", "I Will Survive"));
++        }
++
++        [TestMethod]
++        public void TitleAfterTrackNumber_ReturnsTrue()
++        {
++            Assert.IsTrue(Strict.StrictTitleSatisfies("Music\\12 Vinyl 01\\Daddy Yankee - Talento de barrio - 01 - Talento de barrio.flac", "Talento de barrio"));
++            Assert.IsTrue(Strict.StrictTitleSatisfies("Music\\Sweetener\\Ariana Grande - Sweetener - 08 - everytime.flac", "everytime"));
++            Assert.IsTrue(Strict.StrictTitleSatisfies("Music\\En La Vereda\\12-el_bordo-asi_(original_mix).flac", "Así"));
++        }
++
++        [TestMethod]
++        public void NumbersThatAreNotTrackNumbers_ReturnTrue()
++        {
++            Assert.IsTrue(Strict.StrictTitleSatisfies("Music\\Ariana Grande - 7 rings.flac", "7 rings"));
++            Assert.IsTrue(Strict.StrictTitleSatisfies("Music\\Artist - Song - 320 kbps.mp3", "Song"));
++            Assert.IsTrue(Strict.StrictTitleSatisfies("Music\\Artist - Song - 2019 Remaster.flac", "Song"));
++            Assert.IsTrue(Strict.StrictTitleSatisfies("Music\\Taylor Swift - Red - 06 - 22.flac", "22"));
++        }
++    }
++
++    // NAPIA patch: the artist ignoring spaces and signs.
++    [TestClass]
++    public class ArtistIgnoringSpacesTests
++    {
++        private static readonly FileConditions Cond = new() { ArtistIgnoringSpaces = true };
++
++        [TestMethod]
++        public void SameLettersWithoutSpaces_ReturnsTrue()
++        {
++            Assert.IsTrue(Cond.ArtistIgnoringSpacesSatisfies("Music\\Almafuerte\\1995 - Mundo Guanaco\\08 - Buitres.flac", "Alma Fuerte"));
++            Assert.IsTrue(Cond.ArtistIgnoringSpacesSatisfies("Music\\Los Gardelitos\\05 - Anabel.flac", "Los Gardelitos"));
++            Assert.IsTrue(Cond.ArtistIgnoringSpacesSatisfies("Music\\Bjork\\Debut\\01 - Human Behaviour.flac", "Björk"));
++        }
++
++        [TestMethod]
++        public void OtherArtistOrTooShort_ReturnsFalse()
++        {
++            Assert.IsFalse(Cond.ArtistIgnoringSpacesSatisfies("Music\\Yuri\\(1997) Huellas\\01-07. Huellas.flac", "El Bordo"));
++            Assert.IsFalse(Cond.ArtistIgnoringSpacesSatisfies("Music\\complete\\CD1\\12. Digital Emotion - Galaxy.flac", "Franco Smith"));
++            Assert.IsFalse(Cond.ArtistIgnoringSpacesSatisfies("Music\\Abba\\Gold\\01 - Dancing Queen.flac", "Ab"));
++        }
++
++        [TestMethod]
++        public void Off_ReturnsTrue()
++            => Assert.IsTrue(new FileConditions().ArtistIgnoringSpacesSatisfies("Music\\Yuri\\Huellas.flac", "El Bordo"));
++    }
+ }
+diff --git a/sockseek/Sockseek.Core.Tests/ResultSorterTests.cs b/sockseek/Sockseek.Core.Tests/ResultSorterTests.cs
+index f9819f3..803d116 100644
+--- a/sockseek/Sockseek.Core.Tests/ResultSorterTests.cs
++++ b/sockseek/Sockseek.Core.Tests/ResultSorterTests.cs
+@@ -539,4 +539,27 @@ namespace Tests.ResultSorterTests
+                 actual.Select(x => x.Response.Username + "\\" + x.File.Filename).ToList());
+         }
+     }
++
++    // NAPIA patch: inside an album named like the song, the song's own file goes first.
++    [TestClass]
++    public class TitleBeforeTrackNumberSortTests
++    {
++        [TestMethod]
++        public void OrderedResults_PrefersTheSongOverAnotherTrackOfTheSameNamedAlbum()
++        {
++            var other = TestHelpers.CreateSlFile("Music\\12 Vinyl 01\\Daddy Yankee - Talento de barrio - 04 - Pose.flac", bitrate: 1000, length: 200);
++            var song = TestHelpers.CreateSlFile("Music\\12 Vinyl 01\\Daddy Yankee - Talento de barrio - 01 - Talento de barrio.flac", bitrate: 1000, length: 200);
++            var otherResponse = new SearchResponse("fast", 1, true, 900 * 1024, 0, new List<File> { other });
++            var songResponse = new SearchResponse("slow", 1, true, 100 * 1024, 0, new List<File> { song });
++            var results = new List<(SearchResponse, File)> { (otherResponse, other), (songResponse, song) };
++
++            var config = TestHelpers.CreateDefaultSettings().Download;
++            config.Search.PreferredCond = new FileConditions { StrictTitle = true };
++            var track = TestHelpers.CreateQuery(artist: "Daddy Yankee", title: "Talento de barrio");
++
++            var ordered = ResultSorter.OrderedResults(results, track, config.Search, new ConcurrentDictionary<string, int>()).ToList();
++
++            Assert.AreEqual("slow", ordered[0].response.Username);
++        }
++    }
+ }
+diff --git a/sockseek/Sockseek.Core.Tests/SearchFallbackTests.cs b/sockseek/Sockseek.Core.Tests/SearchFallbackTests.cs
+index 8f614c5..dce2138 100644
+--- a/sockseek/Sockseek.Core.Tests/SearchFallbackTests.cs
++++ b/sockseek/Sockseek.Core.Tests/SearchFallbackTests.cs
+@@ -293,6 +293,40 @@ public class SearchFallbackTests
+         Assert.AreEqual(1, job.Songs.Count);
+     }
+ 
++    // NAPIA patch: the title-only search asks for the artist ignoring spaces and signs.
++    [TestMethod]
++    public void Planner_NapiaTitleOnlySearch_AsksForTheArtistIgnoringSpaces()
++    {
++        var search = new SearchSettings { DesperateSearch = true };
++        var attempts = SearchAttemptPlanner.Create(new SongQuery { Artist = "Alma Fuerte", Title = "Buitres", Length = 200 }, search).SelectMany(x => x).ToArray();
++        var titleOnly = attempts.Single(x => x.Query.SearchText == "buitres");
++        Assert.IsFalse(titleOnly.Conditions.StrictArtist);
++        Assert.IsTrue(titleOnly.Conditions.ArtistIgnoringSpaces);
++        Assert.IsTrue(titleOnly.Conditions.StrictTitle);
++
++        var notDesperate = SearchAttemptPlanner.Create(new SongQuery { Artist = "Alma Fuerte", Title = "Buitres", Length = 200 }, new SearchSettings()).SelectMany(x => x);
++        Assert.IsFalse(notDesperate.Any(x => x.Query.SearchText == "buitres"));
++    }
++
++    [TestMethod]
++    [DataRow(@"Music\Almafuerte\1995 - Mundo Guanaco\08 - Buitres.mp3", 1)]
++    [DataRow(@"Music\Bebe\2004. Pafuera telaranas\08 - Buitres.mp3", 0)]
++    public async Task Song_NapiaTitleOnlyFindsTheArtistWrittenWithoutSpacesOnly(string path, int expected)
++    {
++        var file = TestHelpers.CreateSlFile(path, length: 157, bitrate: 320);
++        var client = new MockSoulseekClient([new SearchResponse("User", 1, true, 1000, 0, [file])]);
++        using var searcher = CreateSearcher(client);
++        var song = new SongJob(new SongQuery { Artist = "Alma Fuerte", Title = "Buitres", Length = 155 });
++        var search = new SearchSettings { DesperateSearch = true };
++        search.NecessaryCond.StrictTitle = true;
++        // the mock answers every search with the same file; on the network, a search with the artist would not find it
++        search.NecessaryCond.StrictArtist = true;
++
++        await searcher.SearchSong(song, search, new ResponseData(), CancellationToken.None);
++
++        Assert.AreEqual(expected, song.Candidates?.Count ?? 0);
++    }
++
+     [TestMethod]
+     public void Planner_DeduplicatesEffectiveQueriesAndKeepsConditionOverrides()
+     {
+diff --git a/sockseek/Sockseek.Core/Matching/Conditions/FileConditions.cs b/sockseek/Sockseek.Core/Matching/Conditions/FileConditions.cs
+index e2c6cf3..1e821e0 100644
+--- a/sockseek/Sockseek.Core/Matching/Conditions/FileConditions.cs
++++ b/sockseek/Sockseek.Core/Matching/Conditions/FileConditions.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-08 by Bllly Shears for NAPIA: a song title that only appears before a track number (the album's name) does not count as a title match; ArtistIgnoringSpaces (the artist without spaces or signs in the path).
+ using Sockseek.Core.Settings;
+ using Sockseek.Core.Services;
+ 
+@@ -17,6 +18,8 @@ namespace Sockseek.Core.Models;
+         public bool StrictTitle;
+         public bool StrictArtist;
+         public bool StrictAlbum;
++        /// <summary>NAPIA patch: the artist's letters and digits, without spaces or signs, somewhere in the path ("Alma Fuerte" in "Almafuerte\...").</summary>
++        public bool ArtistIgnoringSpaces;
+         public string[] Formats = [];
+         public string[] BannedUsers = [];
+         public string[] AllowedUsers = [];
+@@ -34,6 +37,7 @@ namespace Sockseek.Core.Models;
+             MaxSampleRate = other.MaxSampleRate;
+             AcceptNoLength = other.AcceptNoLength;
+             StrictArtist = other.StrictArtist;
++            ArtistIgnoringSpaces = other.ArtistIgnoringSpaces;
+             StrictTitle = other.StrictTitle;
+             StrictAlbum = other.StrictAlbum;
+             MinBitDepth = other.MinBitDepth;
+@@ -62,6 +66,7 @@ namespace Sockseek.Core.Models;
+             MaxBitDepth = other.MaxBitDepth ?? MaxBitDepth,
+             StrictTitle = StrictTitle || other.StrictTitle,
+             StrictArtist = StrictArtist || other.StrictArtist,
++            ArtistIgnoringSpaces = ArtistIgnoringSpaces || other.ArtistIgnoringSpaces,
+             StrictAlbum = StrictAlbum || other.StrictAlbum,
+             Formats = other.Formats.Length > 0 ? other.Formats.ToArray() : Formats.ToArray(),
+             BannedUsers = BannedUsers.Concat(other.BannedUsers).Distinct().ToArray(),
+@@ -169,6 +174,7 @@ namespace Sockseek.Core.Models;
+                 && MaxBitDepth == other.MaxBitDepth
+                 && StrictTitle == other.StrictTitle
+                 && StrictArtist == other.StrictArtist
++                && ArtistIgnoringSpaces == other.ArtistIgnoringSpaces
+                 && StrictAlbum == other.StrictAlbum
+                 && AcceptNoLength == other.AcceptNoLength
+                 && AcceptMissingProps == other.AcceptMissingProps
+@@ -262,6 +268,7 @@ namespace Sockseek.Core.Models;
+                 && (!filenameChecks
+                     || StrictTitleSatisfies(file.Path, title)
+                     && StrictArtistSatisfies(file.Path, artist)
++                    && ArtistIgnoringSpacesSatisfies(file.Path, artist)
+                     && StrictAlbumSatisfies(file.Path, album))
+                 && (!checkUser || UserSatisfies(response));
+         }
+@@ -272,9 +279,39 @@ namespace Sockseek.Core.Models;
+                 return true;
+ 
+             fname = noPath ? Utils.GetFileNameWithoutExtSlsk(fname) : fname;
+-            return Utils.HasFeatureCredit(tname)
+-                ? StrictStringAny(fname, QueryMatching.Titles(tname))
+-                : StrictString(fname, tname, diacrRemove: true, ignoreCase: true);
++            // NAPIA patch: a title that only appears before a track number ("Artist - Album - 04 - Other Song") does not count.
++            string prepared = StrictStringPreprocess(fname);
++            foreach (string title in Utils.HasFeatureCredit(tname) ? QueryMatching.Titles(tname) : new[] { tname })
++            {
++                string preparedTitle = StrictStringPreprocess(title, removeSlash: true);
++                if (StrictStringPrepared(prepared, preparedTitle) && !TitleOnlyBeforeTrackNumber(prepared, preparedTitle))
++                    return true;
++            }
++            return false;
++        }
++
++        // NAPIA patch: when an album is named like one of its songs, every file of that album contains the song title
++        // ("Daddy Yankee - Talento de barrio - 04 - Pose"). If the last place the title appears is followed by a track
++        // number and more words, the title is the album's, not this file's.
++        private static readonly System.Text.RegularExpressions.Regex TrackNumberAfterTitle = new(
++            @"^[\s.\-–—]+\d{1,3}[\s.\-–—]+(?!(?:kbps|kbit|kb|khz|hz|bit)\b)\S",
++            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
++
++        /// <summary>Both strings already through <see cref="StrictStringPreprocess(string, bool, bool)"/>.</summary>
++        internal static bool TitleOnlyBeforeTrackNumber(string preparedFilename, string preparedTitle)
++        {
++            if (preparedTitle.Length == 0)
++                return false;
++            int i = preparedFilename.LastIndexOf(preparedTitle, StringComparison.OrdinalIgnoreCase);
++            return i >= 0 && TrackNumberAfterTitle.IsMatch(preparedFilename.AsSpan(i + preparedTitle.Length));
++        }
++
++        internal static bool TitleMatchesAnyPrepared(string preparedFilename, string[] preparedTitles)
++        {
++            foreach (string title in preparedTitles)
++                if (StrictStringPrepared(preparedFilename, title) && !TitleOnlyBeforeTrackNumber(preparedFilename, title))
++                    return true;
++            return false;
+         }
+ 
+         public bool StrictArtistSatisfies(string fname, string aname)
+@@ -290,6 +327,34 @@ namespace Sockseek.Core.Models;
+                 : StrictString(fname, aname, diacrRemove: true, ignoreCase: true, boundarySkipWs: false);
+         }
+ 
++        // NAPIA patch: see ArtistIgnoringSpaces. Short names (under 4 letters) do not count: too easy to find by chance.
++        public bool ArtistIgnoringSpacesSatisfies(string path, string aname)
++        {
++            if (!ArtistIgnoringSpaces || aname.Length == 0)
++                return true;
++
++            string compactPath = Compact(path);
++            foreach (string artist in QueryMatching.Artists(aname))
++            {
++                string compactArtist = Compact(artist);
++                if (compactArtist.Length >= 4 && compactPath.Contains(compactArtist, StringComparison.Ordinal))
++                    return true;
++            }
++            return false;
++        }
++
++        private static string Compact(string s)
++        {
++            var sb = new System.Text.StringBuilder(s.Length);
++            foreach (char c in s)
++            {
++                char plain = c > 127 ? c.RemoveDiacritics() : c;
++                if (char.IsLetterOrDigit(plain))
++                    sb.Append(char.ToLowerInvariant(plain));
++            }
++            return sb.ToString();
++        }
++
+         public bool StrictAlbumSatisfies(string fname, string alname)
+         {
+             if (!StrictAlbum || alname.Length == 0)
+@@ -576,6 +641,8 @@ namespace Sockseek.Core.Models;
+                 return "StrictTitle fails";
+             if (!StrictArtistSatisfies(file.Filename, artist))
+                 return "StrictArtist fails";
++            if (!ArtistIgnoringSpacesSatisfies(file.Filename, artist))
++                return "ArtistIgnoringSpaces fails";
+             if (!LengthToleranceSatisfies(file, length))
+                 return "LengthTolerance fails";
+             if (!FormatSatisfies(file.Filename))
+diff --git a/sockseek/Sockseek.Core/Search/SearchAttemptPlanner.cs b/sockseek/Sockseek.Core/Search/SearchAttemptPlanner.cs
+index 17d5e7c..b63492e 100644
+--- a/sockseek/Sockseek.Core/Search/SearchAttemptPlanner.cs
++++ b/sockseek/Sockseek.Core/Search/SearchAttemptPlanner.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-08 by Bllly Shears for NAPIA: at fallback level 3, the title-only search asks for the artist ignoring spaces and signs (FileConditions.ArtistIgnoringSpaces).
+ using Sockseek.Core.Models;
+ using Sockseek.Core.Settings;
+ using Soulseek;
+@@ -157,8 +158,14 @@ internal static class SearchAttemptPlanner
+             yield return new Variant(query.Album, new FileConditions(conditions) { StrictAlbum = true }, timeout);
+ 
+         string title = effectiveQuery.Title.RemoveFt();
++        // NAPIA patch: the title-only search asks for the artist ignoring spaces and signs, so it also finds files named by
++        // title in a folder where the artist is written differently ("Alma Fuerte" / "Almafuerte\...\08 - Buitres.flac").
++        // Asking for the length instead was not enough: common titles ("Ella", "Huellas", "Galaxy") brought songs by
++        // other artists of about the same length (real test, 08/12/2026).
+         if (title.Length > 3 && query.Artist.Length > 0)
+-            yield return new Variant(title, new FileConditions(conditions), timeout);
++            yield return new Variant(title, query.ArtistMaybeWrong
++                ? new FileConditions(conditions)
++                : new FileConditions(conditions) { StrictArtist = false, ArtistIgnoringSpaces = true }, timeout);
+ 
+         if (effectiveQuery.Artist.Length > 3 && query.Title.Length > 0)
+             yield return new Variant(effectiveQuery.Artist, new FileConditions(conditions), timeout);
+diff --git a/sockseek/Sockseek.Core/Search/SearchProjection/ResultSorter.cs b/sockseek/Sockseek.Core/Search/SearchProjection/ResultSorter.cs
+index a96537a..a17183b 100644
+--- a/sockseek/Sockseek.Core/Search/SearchProjection/ResultSorter.cs
++++ b/sockseek/Sockseek.Core/Search/SearchProjection/ResultSorter.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-08 by Bllly Shears for NAPIA: the title match ignores a title that only appears before a track number (see FileConditions.TitleOnlyBeforeTrackNumber).
+ using Sockseek.Core.Models;
+ using Soulseek;
+ using System.Collections.Concurrent;
+@@ -233,7 +234,7 @@ public static partial class ResultSorter
+             string getFuzzyDirectoryName() => fuzzyDirectoryName ??= FuzzyDirectoryName(filename);
+ 
+             bool strictTitleMatch = ignoreStringSortConditions || !preferredCond.StrictTitle || strictTitle.Length == 0
+-                || FileConditions.StringMatchesAnyPrepared(getStrictFilenameNoExt(), strictTitle);
++                || FileConditions.TitleMatchesAnyPrepared(getStrictFilenameNoExt(), strictTitle); // NAPIA patch
+             bool fuzzyTitleMatch = ignoreStringSortConditions || !preferredCond.StrictTitle || fuzzyTitle.Length == 0 || strictTitleMatch
+                 || FileConditions.StringMatchesAnyPrepared(getFuzzyFilenameNoExt(), fuzzyTitle, boundarySkipWs: false);
+             bool strictAlbumMatch = ignoreStringSortConditions || !preferredCond.StrictAlbum || strictAlbum.Length == 0
 diff --git a/sockseek/Sockseek.Core/Sockseek.Core.csproj b/sockseek/Sockseek.Core/Sockseek.Core.csproj
-index 7f7631a..2b2b603 100644
+index 7f7631a..cfacf97 100644
 --- a/sockseek/Sockseek.Core/Sockseek.Core.csproj
 +++ b/sockseek/Sockseek.Core/Sockseek.Core.csproj
 @@ -27,7 +27,8 @@
@@ -174,7 +498,7 @@ index 7f7631a..2b2b603 100644
      <PackageReference Include="SpotifyAPI.Web.Auth" Version="7.4.2" />
      <PackageReference Include="TagLibSharp" Version="2.3.0" />
 diff --git a/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs b/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs
-index f85eaa3..9e8c12d 100644
+index f85eaa3..7be2282 100644
 --- a/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs
 +++ b/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs
 @@ -1,3 +1,5 @@

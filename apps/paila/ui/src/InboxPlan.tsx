@@ -6,7 +6,7 @@ import type { InboxAddPlan, InboxPlan } from '@paila/shared/types'
 import { n } from './format'
 import { toast } from './toast'
 import { Ventana, Boton, Pildora, Rico } from '@paila/diseno'
-import { textos } from '@paila/shared/idioma'
+import { cant, textos } from '@paila/shared/idioma'
 import { ConfirmarBoton, type ResultadoTanda } from './Confirmar'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
@@ -23,7 +23,7 @@ const T = textos({
   apartar: { es: (c: string, k: number) => `Apartar ${c} ${k === 1 ? 'archivo' : 'archivos'}`, en: (c: string, k: number) => `Set aside ${c} ${k === 1 ? 'file' : 'files'}` },
   apartarPreg: { es: (c: string, k: number) => `¿Apartar ${c} ${k === 1 ? 'archivo' : 'archivos'} en «no-sirvió»?`, en: (c: string, k: number) => `Set aside ${c} ${k === 1 ? 'file' : 'files'} in «no-sirvió»?` },
   cerrar: { es: 'Cerrar', en: 'Close' },
-  hecho: { es: (rej: string) => `${rej} apartados en «no-sirvió».`, en: (rej: string) => `${rej} set aside in «no-sirvió».` },
+  hecho: { es: (rej: number) => `${cant(rej, 'archivo apartado', 'archivos apartados')} en «no-sirvió».`, en: (rej: number) => `${cant(rej, 'file', 'files')} set aside in «no-sirvió».` },
   // Pasar a tu Música
   tituloPasar: { es: 'Pasar a tu Música', en: 'Move to your Music' },
   descPasar: {
@@ -58,7 +58,7 @@ export function InboxPlanModal({ onClose, onDone }: { onClose: () => void; onDon
     setBusy(true)
     try {
       const r = await window.paila.inboxApply(plan)
-      onDone({ hechos: T.hecho(n(r.rejected)), fallados: r.failed, deshacer: 'historial' })
+      onDone({ hechos: T.hecho(r.rejected), fallados: r.failed, deshacer: 'historial' })
     } catch (e) { toast(clean(e), 'error'); setBusy(false) }
   }
 

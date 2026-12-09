@@ -14,6 +14,7 @@ import { Aviso, Boton, Info, Nota, Pildora, Cabecera, PantallaVacia, Rico } from
 import { fechaHora } from '@paila/shared/idioma'
 import { T } from './Inbox.textos'
 import { NapiaArriba } from './NapiaBanda'
+import { TemaFicha } from './ficha'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const fmt = (x: { ext: string; kbps: number | null }) => `${x.ext.toUpperCase()}${x.kbps ? ` ${x.kbps} kbps` : ''}`
@@ -106,8 +107,8 @@ export default function Inbox({ dropped, onClearDropped, onReplace, soloDe, onVe
 
       {st?.folder && (
         <div className="row">
-          {ready > 0 && onSonido && <Boton onClick={onSonido} title={T.verEnSonidoTip}>{T.verEnSonido(n(ready))}</Boton>}
-          {rejects > 0 && <Boton variant="ghost" onClick={() => setPlanning(true)} title={T.apartarTip}>{T.apartar(n(rejects))}</Boton>}
+          {ready > 0 && onSonido && <Boton onClick={onSonido} title={T.verEnSonidoTip}>{T.verEnSonido(ready)}</Boton>}
+          {rejects > 0 && <Boton variant="ghost" onClick={() => setPlanning(true)} title={T.apartarTip}>{T.apartar(rejects)}</Boton>}
           {fresh > 0 && <Boton variant="ghost" onClick={() => setAdding(true)} title={T.pasarTip}>{T.pasar} ({n(fresh)})</Boton>}
           <label className="small">
             <input type="checkbox" checked={!!st.auto} onChange={(e) => setAuto(e.target.checked)} />{T.autoLabel}
@@ -163,7 +164,7 @@ function ResultRow({ r, onReplace, onIgnore, onRecheck }: { r: InboxResult; onRe
         {m && (
           <span className="ellipsis small" title={m.rel}>
             <Pildora>{KIND_LABEL[m.kind]}</Pildora><span className="info" title={KIND_HELP[m.kind]}>ⓘ</span>{' '}
-            «{base(m.rel)}» <span className="muted">({fmt(m)})</span> <Grade g={m.grade} />
+            «<TemaFicha id={m.fileId} title={m.rel}>{base(m.rel)}</TemaFicha>» <span className="muted">({fmt(m)})</span> <Grade g={m.grade} />
             {r.check && <> → <Grade g={r.check.newGrade} /> <span className="muted">({r.check.newLabel})</span></>}
             {r.check?.warnings.map((w) => <span key={w} className="pill pill-amber" title={w}>{T.otroMaster}</span>)}
           </span>

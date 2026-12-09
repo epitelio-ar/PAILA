@@ -8,6 +8,7 @@ import { toast } from './toast'
 import { Boton, Info, Rico } from '@paila/diseno'
 import { textos, num } from '@paila/shared/idioma'
 import { conTeclado } from './conTeclado'
+import { TemaFicha } from './ficha'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const un = (x: number) => num(x, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -23,26 +24,26 @@ const T = textos({
     en: "So there are no jumps in volume from one track to the next (or between an old album and a new one) in players that respect it. PAILA works it out from the volume measured by the analysis {lufs} and saves it **only as a value in the tag**: the sound isn't touched.",
   },
   queEs: { es: ' ¿Qué es ReplayGain? ⓘ', en: ' What is ReplayGain? ⓘ' },
-  aviso: { es: 'Rekordbox y las bandejas de DJ no usan ReplayGain (Rekordbox tiene su propio "Auto Gain"): esto es para escuchar en casa, en el celular o en un servidor de música.', en: "Rekordbox and DJ decks don't use ReplayGain (Rekordbox has its own \"Auto Gain\"): this is for listening at home, on your phone or on a music server." },
+  aviso: { es: 'Rekordbox y los equipos de DJ no usan ReplayGain (Rekordbox tiene su propio "Auto Gain"): esto es para escuchar en casa, en el celular o en un servidor de música.', en: "Rekordbox and DJ decks don't use ReplayGain (Rekordbox has its own \"Auto Gain\"): this is for listening at home, on your phone or on a music server." },
   unidad: { es: 'temas', en: 'tracks' },
   cancelar: { es: 'Cancelar', en: 'Cancel' },
   calculando: { es: 'Calculando…', en: 'Calculating…' },
   calcularDeNuevo: { es: 'Calcular de nuevo', en: 'Calculate again' },
   calcular: { es: 'Calcular el volumen parejo', en: 'Calculate the even volume' },
-  proponer: { es: (c: string) => `Sumar ${c} temas a lo que vas a aplicar`, en: (c: string) => `Add ${c} tracks to what you are going to apply` },
-  arreglarMal: { es: (c: string) => `Arreglar solo los ${c} que venían con el volumen mal ⓘ`, en: (c: string) => `Fix only the ${c} that came with the wrong volume ⓘ` },
-  quedo: { es: (c: string) => `Quedó el volumen parejo de ${c} temas en Cambios pendientes. Revisalo abajo y aplicá; se puede deshacer desde el Historial.`, en: (c: string) => `The even volume of ${c} tracks is now in Pending changes. Review it below and Apply; you can undo from History.` },
+  proponer: { es: (c: string) => `Sumar ${c} ${c === '1' ? 'tema' : 'temas'} a lo que vas a aplicar`, en: (c: string) => `Add ${c} ${c === '1' ? 'track' : 'tracks'} to what you are going to apply` },
+  arreglarMal: { es: (c: string) => `Arreglar solo ${c === '1' ? 'el que venía' : `los ${c} que venían`} con el volumen mal ⓘ`, en: (c: string) => `Fix only ${c === '1' ? 'the one' : `the ${c}`} that came with the wrong volume ⓘ` },
+  quedo: { es: (c: string) => `El volumen parejo de ${c} ${c === '1' ? 'tema' : 'temas'} quedó para aplicar: revisalo en la barra de arriba y apretá Aplicar. Se puede deshacer desde el Historial.`, en: (c: string) => `The even volume of ${c} ${c === '1' ? 'track' : 'tracks'} is ready to apply: review it in the bar at the top and press Apply. You can undo from History.` },
   listos: { es: 'Listos: ', en: 'Ready: ' },
   deEsos: { es: (c: string) => ` (de esos, ${c} venían con el volumen mal puesto por otro programa ⓘ)`, en: (c: string) => ` (of those, ${c} came with the volume set wrong by another program ⓘ)` },
   yaIgual: { es: ' · ya lo tienen igual: ', en: ' · already the same: ' },
   otroBien: { es: (c: string) => ` · con el de otro programa, bien: ${c} ⓘ`, en: (c: string) => ` · fine with another program's: ${c} ⓘ` },
   faltaAnalizarTip: { es: 'El volumen se mide en el análisis: cuando terminen de analizarse, calculá de nuevo.', en: 'The volume is measured in the analysis: when they finish being analyzed, calculate again.' },
   faltaAnalizar: { es: (c: string) => ` · falta analizar: ${c} ⓘ`, en: (c: string) => ` · still to analyze: ${c} ⓘ` },
-  noEscribirTip: { es: "En los WMA no se escriben tags (se rompe el archivo): convertilos primero en 'Programas de DJ'.", en: "Tags can't be written in WMA files (it breaks the file): convert them first in 'DJ software'." },
+  noEscribirTip: { es: 'En algunos archivos no se puede guardar el dato sin romperlos o perder algo: videos WMV o WebM, un WMA con la tapa adentro, o un archivo dañado o con la extensión equivocada. Los WMA y los videos se pueden convertir en «Programas de DJ».', en: 'In some files the value cannot be saved without breaking them or losing something: WMV or WebM videos, a WMA with the cover inside, or a file that is damaged or has the wrong extension. WMA files and videos can be converted in "DJ software".' },
   noEscribir: { es: (c: string) => ` · no se pueden escribir: ${c} ⓘ`, en: (c: string) => ` · can't be written: ${c} ⓘ` },
   porDisco: { es: ' · por disco ⓘ', en: ' · per album ⓘ' },
   disco: { es: 'disco ', en: 'album ' },
-  nTemas: { es: (c: string) => `${c} temas`, en: (c: string) => `${c} tracks` },
+  nTemas: { es: (c: string) => `${c} ${c === '1' ? 'tema' : 'temas'}`, en: (c: string) => `${c} ${c === '1' ? 'track' : 'tracks'}` },
   colTema: { es: 'Tema', en: 'Track' },
   colVolumen: { es: 'Volumen', en: 'Volume' },
   colAjuste: { es: 'Ajuste', en: 'Adjustment' },
@@ -93,7 +94,7 @@ export default function AlbumsGain({ onStaged }: { onStaged: () => void }) {
           {open === k && <div className="box-row" style={{ gridTemplateColumns: '1fr', cursor: 'default' }}>
             <table className="simple small">
               <thead><tr><th>{T.colTema}</th><th title={T.lufs}>{T.colVolumen}</th><th>{T.colAjuste}</th><th /></tr></thead>
-              <tbody>{a.tracks.slice(0, 300).map((t) => <tr key={t.id}><td>{t.rel.split('/').pop()}</td><td>{t.lufs == null ? '–' : `${un(t.lufs)} LUFS`}</td><td>{db(t.gain)}</td><td className="muted">{t.why ?? (t.wrong != null ? <span title={T.wrong}>{T.corrige(db(t.wrong))}</span> : '')}</td></tr>)}</tbody>
+              <tbody>{a.tracks.slice(0, 300).map((t) => <tr key={t.id}><td><TemaFicha id={t.id} title={t.rel}>{t.rel.split('/').pop()}</TemaFicha></td><td>{t.lufs == null ? '–' : `${un(t.lufs)} LUFS`}</td><td>{db(t.gain)}</td><td className="muted">{t.why ?? (t.wrong != null ? <span title={T.wrong}>{T.corrige(db(t.wrong))}</span> : '')}</td></tr>)}</tbody>
             </table>
           </div>}
         </div>

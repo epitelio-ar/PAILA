@@ -24,7 +24,7 @@ const T = textos({
   intN: { es: (k: number) => cant(k, 'tema sin buscar', 'temas sin buscar'), en: (k: number) => cant(k, 'track not looked up', 'tracks not looked up') },
   intOk: { es: 'todo buscado', en: 'all looked up' },
   nomN: { es: (k: number) => cant(k, 'tema sin artista o con el nombre roto', 'temas sin artista o con el nombre roto'), en: (k: number) => cant(k, 'track missing the artist or with a broken name', 'tracks missing the artist or with a broken name') },
-  nomOk: { es: 'sin faltantes', en: 'nothing missing' },
+  nomOk: { es: 'no falta nada', en: 'nothing missing' },
   tapN: { es: (k: number) => cant(k, 'disco con tapa para poner', 'discos con tapa para poner'), en: (k: number) => cant(k, 'album with a cover to add', 'albums with a cover to add') },
   tapRevisar: { es: (k: number) => cant(k, 'disco sin revisar', 'discos sin revisar'), en: (k: number) => cant(k, 'album not checked', 'albums not checked') },
   tapOk: { es: 'todas puestas', en: 'all in place' },
@@ -33,7 +33,7 @@ const T = textos({
   carOk: { es: 'todo en su lugar', en: 'everything in place' },
   sonN: { es: (k: number) => `${cant(k, 'tema suena', 'temas suenan')} peor de lo que podría`, en: (k: number) => `${cant(k, 'track sounds', 'tracks sound')} worse than it could` },
   sonOk: { es: 'nada suena mal', en: 'nothing sounds bad' },
-  dejados: { es: (k: number) => `${num(k)} dejados como están`, en: (k: number) => `${num(k)} left as they are` },
+  dejados: { es: (k: number) => (k === 1 ? '1 dejado como está' : `${num(k)} dejados como están`), en: (k: number) => `${num(k)} left as ${k === 1 ? 'it is' : 'they are'}` },
   antes: { es: (x: string) => `Conviene antes: ${x}`, en: (x: string) => `Better first: ${x}` },
   y: { es: ' · ', en: ' · ' },
 })

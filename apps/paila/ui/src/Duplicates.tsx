@@ -14,6 +14,7 @@ import { toast } from './toast'
 import { Nota, Aviso, Boton, Info, Cabecera, Pildora } from '@paila/diseno'
 import { useAlCambiarCambios } from './hooks/useChanges'
 import { cuando } from './ChangesBar'
+import { TemaFicha } from './ficha'
 
 import { T } from './Duplicates.textos'
 
@@ -49,6 +50,8 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
   const [shown, setShown] = useState(PAGE)
   const [listening, setListening] = useState<number | null>(null)
   const [faltan, setFaltan] = useState(0)
+  // los grupos marcados "No son repetidos": salen de la pantalla al toque, sin esperar a la base (antes clavaba la ventana un segundo)
+  const [ocultos, setOcultos] = useState<Set<string>>(new Set())
   const elegido = useRef({ grupos: groups, keep, skip })
   elegido.current = { grupos: groups, keep, skip }
 
@@ -89,6 +92,7 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
   const plan = useMemo(() => {
     const items: [number, number][] = []; let size = 0, cambia = 0
     ;(groups ?? []).forEach((g, i) => {
+      if (ocultos.has(claveGrupo(g))) return
       const k = keep.get(i) ?? (g.level === 'version' ? null : g.keep)
       // las versiones, solo si elegiste cuál se queda: con dos, la otra; con más, las que marcaste como la misma
       const esLaMisma = (id: number) => g.items.length === 2 || (sobran.has(i) ? sobran.get(i)!.has(id) : enLista.has(id))
@@ -97,7 +101,7 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
       cambia += g.items.filter((it) => enLista.has(it.id) && !van.includes(it)).length
     })
     return { ids: items.map((x) => x[0]), items, size, cambia }
-  }, [groups, keep, skip, enLista, sobran])
+  }, [groups, keep, skip, enLista, sobran, ocultos])
 
   useEffect(() => { if (plan.ids.length) window.paila.inRekordbox(plan.ids).then((x) => setInRb(x.length)); else setInRb(0) }, [plan.ids])
 
@@ -110,12 +114,18 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
     } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
   }
   const dejar = async (g: DupGroup) => {
-    const ids = g.items.map((i) => i.id)
-    await window.paila.dejarComoEsta('repetidos', ids); await window.paila.sacarPropuestas('papelera', ids); onStaged()
+    const ids = g.items.map((i) => i.id), clave = claveGrupo(g)
+    setOcultos((o) => new Set(o).add(clave))
+    try {
+      await window.paila.dejarComoEsta('repetidos', ids)
+      // solo si alguna copia estaba para aplicar hay que sacarla de la lista (y recién ahí recargar)
+      if (ids.some((id) => enLista.has(id))) { await window.paila.sacarPropuestas('papelera', ids); onStaged() }
+    } catch (e) { setOcultos((o) => { const t = new Set(o); t.delete(clave); return t }); setMsg(clean(e)) }
   }
 
-  const count = (k: DupLevel | 'todo') => (groups ?? []).filter((g) => k === 'todo' || g.level === k).length
-  const visible = (groups ?? []).map((g, i) => ({ g, i })).filter(({ g }) => tab === 'todo' || g.level === tab)
+  const vivos = (groups ?? []).filter((g) => !ocultos.has(claveGrupo(g)))
+  const count = (k: DupLevel | 'todo') => vivos.filter((g) => k === 'todo' || g.level === k).length
+  const visible = (groups ?? []).map((g, i) => ({ g, i })).filter(({ g }) => (tab === 'todo' || g.level === tab) && !ocultos.has(claveGrupo(g)))
   return (
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<>{T.d1}<b>{T.d2}</b>
@@ -126,13 +136,13 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
         <Boton variant={groups ? 'ghost' : undefined} disabled={busy} onClick={search}>{busy ? T.buscando : groups ? T.buscarDeNuevo : T.buscar}</Boton>
         <DondeBuscar roots={roots} value={raiz} onChange={setRaiz} disabled={busy} />
         {ultima && groups && <span className="muted small">{T.ultima(cuando(ultima.at))}</span>}
-        {groups && <span className="muted">{groups.length === 0 ? T.ninguno : T.resumen(groups.length - count('version'), count('version'), plan.ids.length, bytes(plan.size))}</span>}
+        {groups && <span className="muted">{vivos.length === 0 ? T.ninguno : T.resumen(vivos.length - count('version'), count('version'), plan.ids.length, bytes(plan.size))}</span>}
       </div>
       {msg && <Aviso>{msg}</Aviso>}
       {ultima && ultima.cambiaron > 0 && <p className="muted small">{T.cambiaron(ultima.cambiaron)}</p>}
       {job && <JobPanel job={job} unit={T.archivos} onDismiss={() => window.paila.dismissJob('dups')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('dups')}>{T.cancelar}</Boton>}{job.running && <span className="muted small">{T.primeroTamanos}</span>}</JobPanel>}
 
-      {groups && groups.length > 0 && (
+      {groups && vivos.length > 0 && (
         <>
           <div className="tabs">
             {TABS.map((t) => (
@@ -198,7 +208,7 @@ function GroupCard({ g, skipped, keep, sobran, onKeep, onSobra, onSkip, onDejar,
           hint={isVersion ? T.hintVersiones : T.hintCopias} />
       )}
       <table className="dup-filas">
-        <colgroup><col style={{ width: 34 }} /><col /><col style={{ width: 70 }} /><col style={{ width: 132 }} /><col style={{ width: 84 }} /><col style={{ width: 84 }} /><col style={{ width: 150 }} /><col style={{ width: 268 }} /></colgroup>
+        <colgroup><col style={{ width: 34 }} /><col /><col style={{ width: 70 }} /><col style={{ width: 132 }} /><col style={{ width: 84 }} /><col style={{ width: 84 }} /><col className="dup-col-pl" style={{ width: 150 }} /><col style={{ width: 268 }} /></colgroup>
         <thead>
           <tr>
             <th />
@@ -222,7 +232,8 @@ function GroupCard({ g, skipped, keep, sobran, onKeep, onSobra, onSkip, onDejar,
               <tr key={it.id} className={queda ? 'keep' : isVersion && !vaVersion ? '' : 'sobra'}>
                 <td><span className="dup-letra">{letter(k)}</span></td>
                 <td className="dup-archivo" title={`${it.rel}\n${tags}`}>
-                  <b className="ellipsis">{base(it.rel)}</b>
+                  <TemaFicha id={it.id} className="ellipsis" title={`${it.rel}
+${tags}`}><b>{base(it.rel)}</b></TemaFicha>
                   <span className="ellipsis muted small">{tags} · {dir(it.rel)}{it.kind === 'revisar' ? T.paraRevisar : ''}</span>
                 </td>
                 <td><Nota grade={it.grade} title={it.grade ? GRADE_HELP[it.grade as keyof typeof GRADE_HELP] : T.sinAnalizar} /></td>

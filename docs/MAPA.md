@@ -65,7 +65,7 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
   listas .m3u8, Rekordbox, Traktor, Serato, VirtualDJ, Engine DJ) con diario, copia temporal al lado, verificación y renglón en el Historial (`copies_log`).
   `backup.ts`: **respaldo liviano** de lo que cambia por dentro (tags, tapas, volumen…): vista previa estimada, aviso si pasa del 10 % de lo libre,
   freno si crece de más, un pedazo por archivo en `_PAILA/respaldos` o la carpeta elegida (`backups`, `backup_files`); `changes-backup.ts` lo arma
-  para Cambios pendientes. `delta.ts`: lo que cambia entre dos versiones de un archivo (guardar, rearmar, verificar con la huella).
+  para Cambios pendientes. `delta.ts`: lo que cambia entre dos versiones de un archivo (guardar, rearmar; al guardar se verifica byte a byte con el original, `rearmaIgual`).
   `metasize.ts`: cuánto ocupan los metadatos de un archivo, leyendo solo los encabezados (para la vista previa). `backup-trash.ts`: la lista
   de respaldos; "borrar" los manda a la papelera de PAILA y de ahí se recuperan hasta vaciarla.
 - `audiohash.ts` · `lowpriority.ts`: `pcmHash`, huella del sonido para verificar lo escrito · prioridad baja (`PAILA_PRIORIDAD_NORMAL` en tests).
@@ -89,13 +89,17 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - `changes.ts` · `changes-write.ts`: **Cambios pendientes** (`stage` → `apply` → `undo`) · escritura segura de cada archivo (temporal en `_PAILA/escribiendo`
   → verificar → guardar lo que cambia → reemplazar de una vez). `changes-file.ts`: cambiar un tema (renombre + tags, con diario y base).
   `changes-undo.ts`: deshacer byte a byte desde el respaldo liviano (o desde las copias completas de la 0.5.3).
-  `changes-meta.ts`: de cada cambio pendiente, quién lo propuso y por qué falló (lo que falla queda aparte, con "Sacarlos").
+  `changes-meta.ts`: de cada cambio pendiente, quién lo propuso y por qué falló (lo que falla queda aparte, con "Sacarlos"), y la versión del archivo que se miró al proponerlo (`versionLeida`: la de verdad para lo que se lee del archivo).
 - `confianza.ts`: orden de confianza para nombres y tags (a mano > oficial > reglas): lo de abajo no pisa lo de arriba, queda "para mirar a mano".
 - `tagactions.ts` · `extensions.ts`: acciones masivas puras · extensiones que mienten (`sniff`, `extensionFix`).
 - `tidy.ts`: asistente "Arreglar nombres y tags": `tidy()` corre los pasos, `tidyFirst()` abre la pantalla con el perfil elegido y `tidyProfiles()` cuenta los demás; marca "vinilo" (`saveVinyl`).
 - `tidyworker.ts` · `tidyserver.ts`: los números de los otros perfiles de nombres en un hilo aparte (base solo lectura; vale el último pedido).
-- `tidy-steps.ts` · `tidy-filename.ts` · `tidy-official.ts` · `tidy-learned.ts`: los pasos del asistente, uno por tema de cada archivo.
+- `hilo.ts` · `estadoworker.ts` · `estado-hilo.ts` · `planworker.ts` · `dupsworker.ts` · `papeleraworker.ts`: lo que tardaba y trababa la ventana, en hilos aparte con la base solo lectura (08/12): `Hilo` (vale el último pedido o van en fila) · las cuentas pesadas del estado · el plan de carpetas (Ordenar, Organizar) · buscar repetidos · el resumen de la papelera.
+- `vigia.ts`: mide cuánto ocupa cada pedido de la ventana el proceso principal (`medido`, `TRABA_MS` = 150 ms) y avisa si el proceso estuvo trabado (`Pulso`).
+- `tidy-steps.ts` · `tidy-filename.ts` (con `tidy-orden.ts`: de qué lado va el artista) · `tidy-official.ts` · `tidy-learned.ts`: los pasos del asistente, uno por tema de cada archivo.
   `tidy-broken.ts`: tags rotos que se arreglan solos ("05.Que" / "ves", "152_Bee Gees", "Various Artists" con "Artista - Título"); lo llama el paso del nombre del archivo.
+- `forma-nombres.ts`: la forma en que ya están escritos tus archivos y carpetas manda: `rompeTuForma` frena mayúsculas, feat. y DJ/MC que la romperían (los cuenta en `respetados`).
+- `mayusculas-publicadas.ts`: las mayúsculas como se publicó el tema (título como en Deezer; artista si Deezer y MusicBrainz coinciden), para la regla "oficial".
 - `tidy-djtag.ts`: el paso que borra del tag el BPM y el tono que seguro están mal (`junkBpm`, `junkKey`, `djTagJunk`); no escribe lo de PAILA.
 - `names.ts` · `artists.ts` · `versionwords.ts`: reglas de texto · de artistas (feat., canales, vinilo) · lista única de palabras de otra versión.
 - `sets.ts`: "Sets y en vivo" (temas largos que son un set).
@@ -126,13 +130,14 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - `trim.ts` · `trimfile.ts` · `trimmp3.ts` (+ `trim.textos.ts`): **recortar silencios** (propuesta, Cambios pendientes campo `trim`, aplicar con el Reemplazo) ·
   cortar y verificar un MP3, FLAC o WAV sin perder nada, con los tags intactos · MP3 por cuadros sin recodificar (cabecera Xing/LAME). Puros los dos últimos salvo ffmpeg.
 - `wishlist.ts` · `wanted.ts`: lista «Faltan o suenan mal» por disco · por tema (tabla `wanted`, `listName`, exportar). PAILA no descarga.
+- `rastro-bajadas.ts` · `rastro-napia.ts`: dónde quedó cada tema que entró de afuera (`Rastreador`: Bandeja, movimientos, reemplazos y papelera en cadena; `hasta` para ver la base como estaba) · por lista del historial de NAPIA. `faltan-vuelven.ts`: lo que figuraba «llegó» y ya no está en ningún lado vuelve a «falta» (tabla `faltan_vuelven`).
 - `albums.ts`: qué es un disco (nunca sueltos, sets ni sample packs). Lo usan las de abajo.
 - `albumsources.ts` · `albumcheck.ts` · `albumrun.ts`: **Discos completos**: listas oficiales (`online_cache`) · elegir edición · proceso y `album_choice`.
 - `covers.ts` · `coverstore.ts` · `foldercover.ts`: **Tapas para todo** · tapas por contenido en `tapas/` (los cambios guardan la referencia) · cover.jpg.
 - `coversimilar.ts`: ¿dos tapas son la misma imagen? (achicadas a 16×16 en color con ffmpeg), antes de preferir la de la carpeta.
 - `replaygain.ts`: **Volumen parejo** (ReplayGain 2.0, -18 LUFS): solo el tag, el audio no se toca.
 - `listparse.ts` · `listexport.ts`: lector de listas (CSV, texto, .m3u, sockseek) · formatos de sockseek (y `napiaCsv`: con la nota de la copia que tenés, para "Bajar con NAPIA"). Puros: los comparte NAPIA.
-- `listmatch.ts` · `isrc.ts` · `requests.ts`: emparejar lista con biblioteca (`sameSong`; un cover se ofrece como otra versión) · ISRC de los tags · "Traer una lista" (`SURE`).
+- `listmatch.ts` · `listnames.ts` · `isrc.ts` · `requests.ts`: emparejar lista con biblioteca (`sameSong`; un cover se ofrece como otra versión) · cómo parte títulos y artistas (`titleParts`, `artistaCorto`) · ISRC de los tags · "Traer una lista" (`SURE`).
   `requests-update.ts` · `requests-sync.ts`: "Los dos" (`request_versions`) y traer otra vez la misma lista (`sameName`, `updateItems`) · lo que llega por la Bandeja entra a la playlist (`syncArrived`).
 - `inbox.ts` · `inboxflow.ts` · `inboxwatch.ts` · `inboxadd.ts`: Bandeja: `identify` · `verify` y Reemplazar todos · vigilancia · Pasar a tu Música.
 - `sonido-reemplazos.ts`: Sonido (MASTERPLAN-5, etapa 5): lo que llegó a la Bandeja y es mejor queda propuesto solo (`proponerDeLaBandeja`, propuesta `reemplazo`) y se aplica al final del Aplicar único (`aplicarReemplazos`), como parte de la tanda.
@@ -172,6 +177,7 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - `djtag.ts`: el BPM y el tono del tag (TBPM/TKEY, BPM/INITIALKEY, tmpo/initialkey), campos `bpm` y `key` de Cambios pendientes; lo leído queda en `file_djtag`.
 - `mpv.ts`: salida "bit perfect": opciones de mpv (WASAPI exclusivo; en Mac, CoreAudio exclusivo), sus salidas y su canal de control (`Mpv`).
 - `gridrun.ts` · `setbuilder.ts`: "Grilla y cues" (`gridPlan`, `gridPass`) · armado de set (Camelot, BPM, energía; `combinan`).
+- `gridrefold.ts`: las grillas de PAILA ya guardadas, en la octava de la ficha o el rango del género (una vez al abrir; y con `applyBpmStyles`).
 - `energia.ts` · `energiamarcas.ts`: energía 1–10 (`trackEnergy`: con el modelo de estilos, calibrada o `energyOf`; `fitEnergy`) · energía a tu oído: temas para marcar, `energy_marks`, `calibrate`, `recomputeEnergy`.
 
 ## `packages/core/` — lista para compartir (Fase H; qué falta: `docs/compartir.md`)
@@ -195,10 +201,12 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - `lentitud.ts`: una fuente muy lenta no frena la lista (`VigiaLentitud`: al ritmo del último minuto le faltan más de 3 minutos; `vigilar`: si es lo único que queda, corta ese sockseek y el tema va a otra fuente, como un intento).
 - `enlace.ts` · `enlace-armar.ts`: el archivo `para-paila.json` con que NAPIA le cuenta a PAILA en qué anda · armarlo del avance (truchos, no encontrados, lo último que pasó, qué le falta para bajar).
 - `disco.ts` · `disco-correr.ts`: Un disco (DECISIONES 07/11): ediciones y lista oficial de MusicBrainz y Deezer, emparejar la carpeta que llegó · el primer intento, la carpeta entera de una persona (lo bueno se anota en el índice: después, tema por tema solo lo que falta); en una lista común, lo mismo para cada disco del que se piden 3 temas o más (`discosDeLista`).
-- `tramos.ts` · `muestra.ts`: la lista baja de a 25 temas (`ListaEnTramos`; la otra fuente, al terminar cada tramo, no al final de la lista) · un pedazo de lo que baja, revisado mientras baja (`VigiaMuestras`: solo inflado o sin pérdida falso; si es lo único que queda, se corta como una fuente lenta).
+- `continua.ts` · `relevo.ts` · `entrada.ts`: **la lista sin tandas** (08/12, `ListaContinua`, la que usa NAPIA): una sola corrida de sockseek para toda la lista; lo trucho o lento queda pendiente (con ese usuario vetado) y al final hay vueltas solo con eso, cada una de otra forma (`FORMAS`: otros usuarios, otro formato, solo el título, a fondo) · el único relanzamiento antes del final: el atasco (`sinAvance` durante `ATASCO`) · la entrada de cada corrida (una lista de sockseek con un CSV por reintento, sus `banned-users` y su condición preferida; el CSV sin artista para «solo el título»; `olvidarEnIndice`). Lo único que toca a sockseek es `correr` y `cortar`: ahí se enchufaría el daemon de la 4.0.
+- `presupuesto.ts` · `reanudar.ts` (y `@paila/shared/napia-velocidad`: temas y búsquedas a la vez, minutos de atasco, con su pantalla en `apps/napia/ui/src/Velocidad.tsx`): las búsquedas de Soulseek entre corridas (34 cada 220 s; a cada sockseek nuevo, lo que queda: `--searches-per-time`) · una cola frenada por la conexión sigue sola (1, 2, 5, 10 y cada 30 min; no si te echaron).
+- `tramos.ts` · `muestra.ts`: la lista de a 25 temas de antes (`ListaEnTramos`; ya no la usa NAPIA, sigue en los tests de calidad) · un pedazo de lo que baja, revisado mientras baja (`VigiaMuestras`: solo inflado o sin pérdida falso).
 
 ## `packages/core/analysis/` — motor de calidad y DJ
-- `analyze.ts` · `worker.ts` · `pool.ts`: una sola lectura ffmpeg por tema (`analyzePrints`: solo huellas) · worker · grupo de workers.
+- `analyze.ts` · `medidor.ts` · `worker.ts` · `pool.ts`: una sola lectura ffmpeg por tema (`analyzePrints`: solo huellas; con `PAILA_MEDICION=1` anota cuánto tarda cada etapa) · lo que se mide mientras llega el audio (`MedidorPrincipal`) · worker · grupo de workers.
 - `intensity.ts` · `slots.ts`: intensidad (Tranqui / Normal / A fondo) · cuántos temas a la vez, cambiable sin cortar nada.
 - `grade.ts` · `clues.ts` · `fft.ts` · `flicker.ts` · `mp3info.ts` · `decodeerrors.ts`: nota A+…F · pistas de origen · FFT · huecos · LAME · errores
   (tropiezos del decodificador y "overread", no palabras). `gaps.ts`: los cuadros que no se pueden leer, dónde y cuánto (segunda lectura, solo si faltan).
@@ -209,6 +217,7 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - `beatthis.ts` · `beatrun.ts`: Beat This! (lo de PAILA alrededor del modelo ONNX) · cargarlo (`beatThisMissing`).
 - `stems.ts`: Separar voz, lo de PAILA alrededor de MDX-Net: FFT de cualquier largo (2·3·5), STFT como la de torch y el demix en pedazos. Puro.
 - `grid.ts` · `gridbase.ts` · `gridbars.ts`: de los golpes a la grilla de Rekordbox (recta o variable según `steadiness`). Puros.
+- `gridfold.ts`: la grilla al doble o a la mitad para que diga el mismo BPM que la ficha (octava de la ficha o rango del género; `styleRange`). Puro.
 - `gridscan.ts` · `gridworker.ts` · `gridproc.ts` · `cues.ts`: grilla del tema entero (`beatThisGrid`) · su proceso aparte (`out/main/grid-worker.js`) · cómo le habla la app (`GridRunner`: si se cierra o pasa 15 min sin avanzar, saltea el tema) · cues por frases.
 - `partes.ts`: candidata de partes del tema por graves; **no entró** (23/10, empata con `cues.ts`): solo para `scripts/partes.ts`. Puro.
 - `bench.ts`: banco de BPM y tono contra una referencia (Rekordbox, tags).
@@ -218,6 +227,7 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - `context.ts` · `preload.ts`: `createServices` y contexto `Ctx` · puente `window.paila` (una línea por función de `PailaApi`).
 - `intensity.ts` · `gridengine.ts` · `beatgpu.ts`: intensidad según batería y memoria · motor de la grilla (su proceso de Electron aparte) · Beat This! con WebGPU.
 - `updates.ts` · `diagnostic.ts` · `media.ts`: actualizaciones (apagadas hasta la primera versión) · registro de errores · reproductor y espectrogramas.
+- `vigia-ipc.ts` · `plan-hilo.ts`: mide cada pedido de la ventana (con `PAILA_MEDIR_IPC=<archivo>` los anota; si uno traba más de 150 ms deja un tropiezo 'lento') · el plan de carpetas en su hilo, con el cálculo de acá si el hilo falla.
 - `ipc/library.ts` · `tags.ts` · `playlists.ts` · `cleanup.ts` · `history.ts`: carpetas y análisis · tags · playlists · limpieza · Historial.
 - `ipc/dj.ts` · `imports.ts` · `sets.ts` · `tabla.ts`: Programas de DJ · traer playlists · tracklist de sets · vistas guardadas y "A Excel".
 - `ipc/archives.ts`: ZIP y RAR (`zip:*`): lista, escuchar, leer y analizar (proceso `comprimidos`) y Sacar al lado (`comprimidos-sacar`, con candado).
@@ -226,6 +236,7 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - `ipc/llevar.ts` · `bitperfect.ts`: exportar a Traktor, Serato, VirtualDJ y Engine DJ · mpv por detrás (`PAILA_MPV`, `PAILA_MPV_AO=null` sin sonido).
 - `abrirnapia.ts`: abrir NAPIA (el mismo programa con `--napia`), para "Bajar con NAPIA" y el menú de Mac. Con `--bajar` (desde Sonido), NAPIA baja sola, minimizada.
 - `ipc/sonido.ts` (+ `preload-sonido.ts`, `types/api-sonido.ts`): Sonido, una sola historia: el resumen (suena mal, faltan, llegaron), el estado de NAPIA de su enlace (`sonido:napia`), mandarle lo que falta con `--bajar` y los reemplazos en el Aplicar único. Lo registra `ipc/inbox.ts`.
+- `ipc/rastro.ts`: «¿Dónde quedó cada tema?» (listas, detalle, recuperar de la papelera, deshacer reemplazo) y la pasada de «Faltan» al abrir. Lo registra `ipc/inbox.ts`.
 - `ipc/mudanza.ts`: Pasar a otra compu (`mudanza:*`), poner la base traída al abrir y lo que recordaba la ventana.
 - `ipc/genres.ts`: géneros desde internet (`genres:*`, proceso `genres`; con otra búsqueda en Discogs espera en fila).
 - `ipc/separar.ts`: Separar voz (`separar:*`, procesos `separar` y `separar-modelo`): la cola de a un tema en su proceso aparte (el análisis espera, `separando`), guardar con el candado y bajar el modelo.
@@ -248,15 +259,17 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - Más tipos por pantalla: `types/albums.ts` · `archives.ts` · `carry.ts` · `requests.ts` · `sets.ts` · `wanted.ts` · `online.ts` · `genres.ts` · `junk.ts` · `stats.ts` · `share.ts` · `mudanza.ts`
   · `avanzado.ts` · `trim.ts`.
 - `frases-calidad.ts`: la calidad en frases humanas ("suena como un MP3 de 128 aunque diga FLAC"), lo que llegó y lo trucho. `napia-disco.ts`: los tipos de Un disco.
-- `napia.ts` · `napia-calidad.ts`: el contrato de NAPIA (`NapiaApi`), aparte del de PAILA: `@paila/shared/napia` · sus tipos de la calidad real (la revisión, la cuenta, la copia tuya; `napia.ts` los reexporta). `firewall.ts`: el firewall en palabras (`textoFirewall`), el mismo texto en NAPIA y en el Chequeo; `firewall-tipos.ts`, sus tipos y `FirewallApi`.
+- `napia.ts` · `napia-calidad.ts` · `napia-fin.ts` (cómo terminó una lista: `comoTermino`): el contrato de NAPIA (`NapiaApi`), aparte del de PAILA: `@paila/shared/napia` · sus tipos de la calidad real (la revisión, la cuenta, la copia tuya; `napia.ts` los reexporta). `napia-cuenta.ts`: la cuenta de Soulseek y el menú de arriba de NAPIA (`CuentaNapiaApi`, `AccionMenu`). `firewall.ts`: el firewall en palabras (`textoFirewall`), el mismo texto en NAPIA y en el Chequeo; `firewall-tipos.ts`, sus tipos y `FirewallApi`.
 - `profile.ts`: **herramientas para DJ y producción** (una opción, apagada de fábrica; `settings.dj_tools`, `djOfferReasons`).
 - `idioma.ts`: **castellano o inglés**: `textos()` (pares por pantalla), `num`, `fecha`, `cant`/`plural`, `lista`; el idioma lo deja el preload (`pailaIdioma`).
 - `tidy-profiles.ts` · `eta.ts` · `oreja.ts` · `novedades.ts`: perfiles de nombres · `EtaMeter` · la oreja-termómetro · lee `docs/NOVEDADES.md`.
 - `playqueue.ts` · `tablecsv.ts` · `trackinfo.ts` · `tableview.ts`: cola del reproductor · tabla a .csv · qué se muestra de un tema · filtrar y ordenar.
+- `appdata.ts`: la carpeta de datos de los programas y las del usuario (Música, Documentos, Escritorio) sin caerse si Windows no las da (`asegurarAppData` al arrancar, `appDataDe`, `carpetaDe`).
 - `teclas.ts` · `menumac.ts`: atajos según el sistema (`teclas()`: "Ctrl" se lee "Cmd" en Mac; `esMac`; `escribiendo()`: si el foco está en un campo de texto, los atajos de una letra no se disparan) · el menú de arriba en Mac (PAILA y NAPIA).
 
 ## `apps/paila/ui/src/` — interfaz React
 - `App.tsx` · `main.tsx` · `arranque.ts`: arma la ventana (barra de arriba, lateral, página elegida, paneles) · arranque · marcas de tiempo del arranque.
+- `ficha.tsx`: un clic en el nombre de un tema, en cualquier pantalla, abre su ficha al costado para verla y editarla (`TemaFicha`, `abrirFicha`, `useAbrirFicha`; test `ficha-en-todas.test.ts`).
   El estado vive en `hooks/`.
 - `hooks/`: `useLibrary.ts` · `useChanges.ts` · `usePlaylists.ts` · `useTableView.ts` · `useBigTable.ts` · `useSelection.ts` ·
   `useWindowEvents.ts` · `useSavedViews.ts` · `useDensidad.ts` · `useEstado.ts` (el estado de la colección, un pedido compartido; `dejarComoEsta`).
@@ -276,7 +289,7 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - Orden y limpieza: `Organize.tsx` · `Comprimidos.tsx` (ZIP y RAR) · `Duplicates.tsx` · `Cleanup.tsx` (Papelera, con el desglose de respaldos y temas) · `papelera.ts` (cuánto ocupa la papelera, para la barra lateral y la tarjeta de mantenimiento del Inicio; `warn` si pasa de 5 GB o el 5 % del disco) · `Space.tsx` (+ `ConvertirFormatos.tsx`: WMA, OGG y Opus a MP3 o FLAC, también en Programas de DJ) · `treemap.ts` · `History.tsx` (+ `HistoryVolver.tsx`: "Volver a como estaba el día…"; `historialCadena.tsx`: el botón y la pregunta del deshacer en cadena) · `FolderPlaylists.tsx`.
 - Ordenar: `Ordenar.tsx` (la pantalla) · `OrdenarCarpetas.tsx` + `ordenarRegla.ts` (la pregunta de las carpetas, el editor en bloques y los ejemplos; `BloquesForma` también en Organizar) · `PiezasNombre.tsx` + `nombrePiezas.ts` (el nombre del archivo armado con piezas, sin códigos con %: Ordenar, Organizar y Editar varios) · `OrdenarInternet.tsx` (la pregunta de internet y "Internet: X de Y") · `OrdenarDecidir.tsx` · `OrdenarGrupos.tsx` · `OrdenarArbol.tsx` + `arbolCarpetas.ts` ("Cómo va a quedar").
 - Discos y volumen: `Albums.tsx` · `AlbumsComplete.tsx` · `AlbumsCovers.tsx` · `AlbumsGain.tsx` · `Volume.tsx`.
-- Sonido: `Sonido.tsx` (+ `Sonido.textos.ts`: suena mal → NAPIA → llegó → aplicar, en una pantalla) · `NapiaBanda.tsx` (el estado de NAPIA, arriba en Sonido, Faltan y Bandeja).
+- Sonido: `Sonido.tsx` (+ `Sonido.textos.ts`: suena mal → NAPIA → llegó → aplicar, en una pantalla) · `NapiaBanda.tsx` (el estado de NAPIA, arriba en Sonido, Faltan y Bandeja) · `RastroBajadas.tsx` (+ `.textos.ts`: «¿Dónde quedó cada tema?», por lista de NAPIA; NAPIA lo abre con `--rastro=<lista>`).
 - Conseguir y traer: `Requests.tsx` · `Inbox.tsx` · `InboxPlan.tsx` · `Wishlist.tsx` · `WantedList.tsx` · `Replace.tsx` · `ABPlayer.tsx`.
 - Programas de DJ: `Rekordbox.tsx` (+ `ExportarDj.tsx`: Traktor, Serato, VirtualDJ y Engine DJ) · `RekordboxPro.tsx` · `TraerRekordbox.tsx` · `SetBuilder.tsx` (+ `EnergiaMarcas.tsx`: Tu energía) · `Tracklist.tsx` · `BpmRanges.tsx` · `SepararVoz.tsx` (+ `.textos.ts`; `separar-soltar.ts`: lo que se suelta en la barra lateral).
 - Llevar la música: `Carry.tsx` · `CarryPhone.tsx` · `CarryServer.tsx`. Playlists: `Playlists.tsx` (piezas de la barra lateral) · `PlaylistsPage.tsx` (la pantalla con todas, con tapas) · `playlistsUso.ts` (fijadas y últimas usadas de la barra) · `PlaylistTools.tsx` · `ViewTools.tsx`.
@@ -303,6 +316,7 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
 - `demo.ts`: arma la biblioteca de demostración inventada (audio sintético, base escaneada, playlists) con la que se sacan las capturas públicas de `docs/capturas/`. `capturas-readme.mjs`: rehace esas capturas del README (seis pantallas, en castellano e inglés) con una copia de los datos de la demo.
 - `video/`: el video (`docs/video`): `cuadros.mjs` (capturas de la app real, solo mirar) · `ver.mjs` (vista previa de las páginas, con la música) · `grabar.cjs` (graba el teaser o el tutorial cuadro por cuadro con `ir(t)` de su página, con su música) · `foto.cjs` (foto de una página entera) · `medir-musica.ts`.
 - `conducir.ts` · `app-ruta.mjs` (+ `app-ruta.d.mts`): maneja la app compilada desde afuera, oculta · dónde están la app y Electron.
+- `trabas.ts`: con una copia de la base, abre cada pantalla y aprieta los botones de decidir midiendo cuánto tarda la ventana en reaccionar y cuánto queda trabado el proceso principal (bitácora `docs/pruebas/trabas-2026-12-08.md`).
 - `run-ts.mjs` · `externos.mjs` (+ `externos.d.mts`): corre un script TypeScript con el núcleo (esbuild) · plugin: mete `@paila/…`, deja afuera npm.
 - `subir-version.mjs` (`npm run version:subir -- X.Y.Z`): sube PAILA y NAPIA juntas; exige la entrada en `docs/NOVEDADES.md`.
 - `licencias.ts` (`npm run licencias`): arma `AVISOS-DE-TERCEROS.txt` y `docs/licencias.md`. `version-firmada.ts`: rehace `latest.yml` tras firmar.
@@ -319,7 +333,7 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
   `traer-rekordbox.ts` (+ `pendrive-de-prueba.ts`) · `comprimidos.ts` · `estilo-sonido.ts` · `energia.ts` · `partes.ts` (punto 3 condicional) ·
   `llevar-dj.ts` (Traktor, Serato y VirtualDJ) · `engine-dj-prueba.ts` (Engine DJ de verdad: exportar y medir con golpes) · `ftf.ts` (+ `ftf-espectros.ts`: comparar la calidad con Fakin' The Funk) · `stems-prueba.ts` (Separar voz: SDR contra acapellas oficiales).
 - NAPIA de punta a punta: `napia-calidad.ts` (la calidad real: abre NAPIA compilada, baja una lista a D:\PAILA-trabajo con sockseek de verdad o, con `--falso`, archivos truchos del laboratorio; con `--lentas`, también fuentes lentísimas; capturas y borra lo bajado).
-- Grilla: `grilla.ts` · `grilla-revisar.ts` · `grilla-vivo.ts` · `grilla-tiempos.ts`. Banco de BPM y tono: `banco.ts` + `banco-motores.ts`.
+- Grilla: `grilla.ts` · `grilla-revisar.ts` · `grilla-vivo.ts` · `grilla-tiempos.ts`. Contra Rekordbox: `grilla-rekordbox.ts` (con la app y la placa de video, y la medición) · `grilla-juez.ts` (quién cae mejor en el audio, sin Beat This!) · `grilla-resumen.ts` (tablas) · `grilla-ataque.ts` (golpe fino y el 1 por frases) · `grilla-desfase-mp3.ts` (corrimiento de los MP3). Banco de BPM y tono: `banco.ts` + `banco-motores.ts`.
 - Ensayo general del punto 1 (los pasos de "tu Música" enteros sobre Música-copia; `docs/pruebas/2026-10-24-ensayo-punto-1.md`): `ensayo.ts`
   (duplicados, nombres, organizar, deshacer una tanda) + `ensayo-base.ts` · `ensayo-discos.ts` (discos, tapas, volumen, BPM y tono del tag) ·
   `ensayo-oficial.ts` (buscar nombres oficiales) · `ensayo-grillas.ts` (grillas en la app, rekordbox.xml, traer el de Rekordbox) · `ensayo-verificar.ts`
@@ -328,7 +342,7 @@ Lo que se escribe en los archivos de la persona no se traduce. Detalle en `AGENT
   (simular en la copia de la base los pasos de Duplicados y Nombres sin tocar archivos, Organizar con lo que conviene mirar, el segundo Organizar,
   "Dañado" con la cuenta vieja y la nueva, títulos con otras mayúsculas en Deezer y la tapa de Deezer de antes y de ahora).
 - Seguridad de archivos: `motor-corrida.ts` (+ `motor-comparar.ts`: corrida supervisada del motor único) · `aplicar-corrida.ts` (corrida supervisada del Aplicar único, MASTERPLAN-5 etapa 2) · `ordenar-supervisada.ts` (corrida supervisada de Ordenar en vista previa, sobre copias de la base; etapa 3) · `ordenar-aplicar-400.ts` (Ordenar aplicado sobre Música-copia, comparado con el original y deshecho; etapa 3) · `deshacer-corrida.ts` (la del deshacer encadenado, etapa 4: cuatro Aplicar, la cadena, volver y comparar; también arma una carpeta de prueba) · `corte.ts` (+ `corte-base.ts`) · `disco-vuelve.ts` (el disco que vuelve con la app abierta) · `vaciar.ts` · `vaciar-app.ts` · `papelera-app.ts` · `etiquetas.ts`.
-- Mediciones (con el aviso de `turnos.mjs`): `escala.ts` (100.000 temas sintéticos) · `intensidad.ts` (modos) · `arranque.ts` (cuánto tarda en abrir) · `medir-muestra.ts` (qué tan certera es la muestra de NAPIA con temas reales, solo lectura).
+- Mediciones (con el aviso de `turnos.mjs`): `escala.ts` (100.000 temas sintéticos) · `intensidad.ts` (modos) · `arranque.ts` (cuánto tarda en abrir) · `medir-muestra.ts` (qué tan certera es la muestra de NAPIA con temas reales, solo lectura) · `velocidad.ts` (análisis por etapa, como la app, y escribir tags de a uno y en tanda, sobre copias; `docs/pruebas/velocidad-2026-12-08.md`).
 
 ## `docs/capturas/`
 Capturas públicas para el README (`<pantalla>.es` y `.en`, PNG o JPG si pesa mucho), sacadas con `scripts/demo.ts` y `npm run captura`; solo biblioteca inventada, nada de nadie.
@@ -349,12 +363,12 @@ Diseño de la familia (Fase G): cada app importa `@paila/diseno/estilos.css` y e
 - `src/Muestrario.tsx`: pantalla oculta de desarrollo con todos los componentes en todos sus estados (en PAILA: Ctrl+Mayús+M).
 
 ## `apps/napia/` — NAPIA (panel de control para sockseek)
-- `electron/`: `main.ts` (ventana y datos propios; `NAPIA_USER_DATA`, `NAPIA_SOCKSEEK_FALSO`) · `ajustes.ts` (pedidos que no bajan nada) ·
+- `electron/`: `main.ts` (ventana y datos propios; `NAPIA_USER_DATA`, `NAPIA_SOCKSEEK_FALSO`) · `ajustes.ts` (pedidos que no bajan nada; la cuenta de Soulseek) · `menu.ts` (el menú de arriba: Archivo, Edición, Ver, Ayuda) ·
   `ipc.ts` (la bajada: pedidos `napia:*`, tanda, puerto, router; `desdePaila`) · `enlace.ts` (lo que lee PAILA, cada 2 s) · `disco.ts` (Un disco) · `correr.ts` (correr sockseek y la vuelta de otra fuente) ·
   `calidad.ts` (la revisión de calidad en un proceso aparte con prioridad baja: `out/main/calidad-worker.js`) · `preload.ts` (`window.napia`).
-- `ui/src/`: `App.tsx` · `main.tsx` · `Preparar.tsx` · `Entrada.tsx` · `Opciones.tsx` · `Bajada.tsx` · `Historial.tsx` · `Reintentar.tsx` ·
+- `ui/src/`: `App.tsx` · `main.tsx` · `Preparar.tsx` · `Cuenta.tsx` (la ventana Cuenta de Soulseek: otra cuenta o una aparte hecha por NAPIA) · `Entrada.tsx` · `Opciones.tsx` · `Bajada.tsx` · `Historial.tsx` · `Reintentar.tsx` ·
   `UnDisco.tsx` (Un disco: artista, disco y la edición) · `Puerto.tsx` · `Calidad.tsx` (la calidad real: cada tema y el resumen, con su ⓘ) · `Firewall.tsx` (el permiso de Windows: arriba si está mal, y en la guía de la conexión) · `textos.ts` · `napia.css`.
-- `sockseek-freno/`: sockseek con freno (`freno.patch`, `armar.ps1`, `LEEME.md`); el `.exe` no va al repo, lo deja `npm run sockseek:freno`.
+- `sockseek-freno/`: sockseek con freno (`freno.patch`; `freno-4.patch` para probar la 4.0 beta; `armar.ps1`, `LEEME.md`); el `.exe` no va al repo, lo deja `npm run sockseek:freno`.
   Para Mac, `armar.sh osx-arm64|osx-x64 <salida>` (lo deja en `apps/napia/recursos/sockseek-mac/<arch>`; lo corre GitHub).
 - `build/`: el dibujo original en `arte/` → `make-icon.cjs` arma figurita, ícono y logo.
 

@@ -127,6 +127,15 @@ function folderKind(db: Db, rootId: number, trash: string, folder: string): { ki
   return { kind: 'otro', label: T.otros }
 }
 
+/** Lo que cambia cuando algo entra o sale de la papelera (mandar, restaurar, deshacer, vaciar, aplicar): para no recorrerla de nuevo
+ * si no cambió nada (ipc/cleanup.ts). */
+export const firmaPapelera = (db: Db) => JSON.stringify(db.prepare(
+  `SELECT (SELECT COUNT(*) || '|' || COUNT(restored_at) || '|' || COUNT(purged_at) || '|' || MAX(rowid) FROM trash_log) AS t,
+          (SELECT COUNT(*) || '|' || COUNT(undone_at) || '|' || COUNT(purged_at) || '|' || MAX(rowid) FROM replacements) AS r,
+          (SELECT COUNT(*) || '|' || COUNT(undone_at) || '|' || COUNT(purged_at) || '|' || MAX(rowid) FROM moves_log) AS m,
+          (SELECT COUNT(*) || '|' || COUNT(restored_at) || '|' || COUNT(purged_at) || '|' || MAX(rowid) FROM archive_trashed) AS a,
+          (SELECT MAX(id) FROM journal) AS j`).get())
+
 /** Cuánto ocupa la papelera: todas las tandas de `_PAILA/papelera` de cada carpeta de música conectada. */
 export function trashUsage(db: Db, roots: () => RootLike[]): TrashUsage {
   const out: TrashUsage = { bytes: 0, files: 0, folders: [], offline: 0 }

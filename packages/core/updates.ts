@@ -12,8 +12,8 @@ const T = textos({
   incompleta: { es: 'La información de la versión nueva vino incompleta.', en: 'The information about the new version came in incomplete.' },
   bajar: { es: (st: number) => `No se pudo bajar la versión nueva (respuesta ${st}).`, en: (st: number) => `Couldn't download the new version (response ${st}).` },
   huella: {
-    es: 'El instalador que se bajó no es el que se publicó (la huella no coincide): no se instala.',
-    en: "The installer that was downloaded isn't the one that was published (the fingerprint doesn't match): it won't be installed.",
+    es: 'El instalador que se bajó no es el que se publicó (la huella no coincide): no se instala. Probá de nuevo.',
+    en: "The installer that was downloaded isn't the one that was published (the fingerprint doesn't match): it won't be installed. Try again.",
   },
 })
 

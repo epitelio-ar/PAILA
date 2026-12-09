@@ -4,6 +4,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { app } from 'electron'
+import { asegurarAppData } from '@paila/shared/appdata'
+
+// lo primero, para PAILA y NAPIA (instaladas y en desarrollo: es el `main` de apps/paila): si Windows no da la carpeta de datos
+// de los programas, una de respaldo en vez de caerse (@paila/shared/appdata)
+asegurarAppData(app)
 
 const napia = app.isPackaged ? path.join(process.resourcesPath, 'napia', 'out', 'main', 'main.js') : path.join(__dirname, '../../../napia/out/main/main.js')
 require(process.argv.includes('--napia') && fs.existsSync(napia) ? napia : path.join(__dirname, 'main.js'))

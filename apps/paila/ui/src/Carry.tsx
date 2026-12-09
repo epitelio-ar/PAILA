@@ -9,7 +9,7 @@ import { ExportModal } from './PlaylistTools'
 import CarryPhone from './CarryPhone'
 import CarryServer from './CarryServer'
 import { Aviso, Boton, Caja, Info, Cabecera, Rico } from '@paila/diseno'
-import { textos } from '@paila/shared/idioma'
+import { cant, plural, textos } from '@paila/shared/idioma'
 import { ConfirmarBoton, Resultado } from './Confirmar'
 import { irASeccion } from './nav'
 import { useProfile } from './profile'
@@ -19,7 +19,7 @@ const T = textos({
   tCelularAyuda: { es: 'Una playlist (o los temas elegidos) a una carpeta, convertida para que ocupe menos', en: 'A playlist (or the tracks you picked) to a folder, converted to take up less space' },
   tAuto: { es: 'Auto o pendrive', en: 'Car or USB stick' },
   tAutoAyuda: { es: 'Una playlist al pendrive, con nombres cortos y numerados, para el auto o un equipo de DJ', en: 'A playlist to the USB stick, with short numbered names, for the car or a DJ player' },
-  tPc: { es: 'Reproductores de PC', en: 'PC players' },
+  tPc: { es: 'Reproductores de la compu', en: 'Computer players' },
   tPcAyuda: { es: 'Tus playlists como archivos .m3u8 para foobar2000, MusicBee, Apple Music o VLC', en: 'Your playlists as .m3u8 files for foobar2000, MusicBee, Apple Music or VLC' },
   tServidor: { es: 'Servidor casero', en: 'Home server' },
   tDj: { es: 'Programas de DJ', en: 'DJ software' },
@@ -46,7 +46,7 @@ const T = textos({
     en: 'Your music, ready for your phone, your car, other programs on your computer or a server at home. **Your files are not touched**: they are copied or listed in another folder.',
   },
   autoTexto1: {
-    es: 'Para el estéreo del auto, un parlante con USB o las bandejas de DJ: copia la playlist al pendrive con los temas numerados en orden, nombres cortos que lee cualquier equipo y un',
+    es: 'Para el estéreo del auto, un parlante con USB o los equipos de DJ: copia la playlist al pendrive con los temas numerados en orden, nombres cortos que lee cualquier equipo y un',
     en: 'For the car stereo, a USB speaker or DJ decks: it copies the playlist to the USB stick with the tracks numbered in order, short names any player can read and a',
   },
   autoTexto2: {
@@ -76,11 +76,11 @@ const T = textos({
   todas: { es: 'Todas', en: 'All' },
   rutasCompletas: { es: 'Rutas completas (lo más seguro)', en: 'Full paths (the safest)' },
   rutasRelativas: { es: 'Rutas relativas a la carpeta de las playlists', en: 'Paths relative to the playlists folder' },
-  guardarN: { es: (c: string) => `Guardar ${c} playlists…`, en: (c: string) => `Save ${c} playlists…` },
-  guardarPreg: { es: (c: string) => `¿Guardar ${c} playlists como archivos .m3u8 en una carpeta que vas a elegir?`, en: (c: string) => `Save ${c} playlists as .m3u8 files in a folder you are about to pick?` },
-  guardadas: { es: (c: string, dir: string) => `Listo: se guardaron ${c} playlists en ${dir}.`, en: (c: string, dir: string) => `Done: ${c} playlists saved in ${dir}.` },
-  faltan: { es: (c: string) => ` ${c} temas no se anotaron porque su disco no está conectado o el archivo ya no está.`, en: (c: string) => ` ${c} tracks were not listed because their drive isn't connected or the file is gone.` },
-  otroDisco: { es: (c: string) => ` ${c} temas están en otro disco que las playlists: van con la ruta completa.`, en: (c: string) => ` ${c} tracks are on a different drive than the playlists: they get the full path.` },
+  guardarN: { es: (k: number) => `Guardar ${cant(k, 'playlist', 'playlists')}…`, en: (k: number) => `Save ${cant(k, 'playlist', 'playlists')}…` },
+  guardarPreg: { es: (k: number) => `¿Guardar ${cant(k, 'playlist como archivo', 'playlists como archivos')} .m3u8 en una carpeta que vas a elegir?`, en: (k: number) => `Save ${cant(k, 'playlist as an .m3u8 file', 'playlists as .m3u8 files')} in a folder you are about to pick?` },
+  guardadas: { es: (k: number, dir: string) => `Listo: ${plural(k, 'se guardó', 'se guardaron')} ${cant(k, 'playlist', 'playlists')} en ${dir}.`, en: (k: number, dir: string) => `Done: ${cant(k, 'playlist', 'playlists')} saved in ${dir}.` },
+  faltan: { es: (k: number) => ` ${cant(k, 'tema no se anotó', 'temas no se anotaron')} porque su disco no está conectado o el archivo ya no está.`, en: (k: number) => ` ${cant(k, 'track was', 'tracks were')} not listed because the drive isn't connected or the file is gone.` },
+  otroDisco: { es: (k: number) => ` ${cant(k, 'tema está', 'temas están')} en otro disco que las playlists: ${plural(k, 'va', 'van')} con la ruta completa.`, en: (k: number) => ` ${cant(k, 'track is', 'tracks are')} on a different drive than the playlists: ${plural(k, 'it gets', 'they get')} the full path.` },
   abrirCarpeta: { es: 'Abrir la carpeta', en: 'Open the folder' },
   comoAbrirlas: { es: 'Cómo abrirlas en cada programa', en: 'How to open them in each program' },
   foobar: { es: 'foobar2000:', en: 'foobar2000:' },
@@ -189,16 +189,16 @@ function CarryPc({ lists }: { lists: PlaylistNode[] }) {
           <label><input type="radio" checked={relative} onChange={() => setRelative(true)} /> {T.rutasRelativas} <Info tip={T.rel} /></label>
         </div>
         <div className="row">
-          <ConfirmarBoton disabled={busy || chosen.size === 0} onSi={save} deshacer="copias" pregunta={T.guardarPreg(n(chosen.size))}>{T.guardarN(n(chosen.size))}</ConfirmarBoton>
+          <ConfirmarBoton disabled={busy || chosen.size === 0} onSi={save} deshacer="copias" pregunta={T.guardarPreg(chosen.size)}>{T.guardarN(chosen.size)}</ConfirmarBoton>
         </div>
       </Caja>
     )}
     {res && (
       <Resultado r={{
-        hechos: T.guardadas(n(res.files.length), res.dir), deshacer: 'copias',
+        hechos: T.guardadas(res.files.length, res.dir), deshacer: 'copias',
         extra: (<>
-          {res.files.some((f) => f.missing) && <div className="warn-inline">{T.faltan(n(res.files.reduce((a, f) => a + f.missing, 0)))}</div>}
-          {res.absoluteFallback > 0 && <div className="warn-inline">{T.otroDisco(n(res.absoluteFallback))}</div>}
+          {res.files.some((f) => f.missing) && <div className="warn-inline">{T.faltan(res.files.reduce((a, f) => a + f.missing, 0))}</div>}
+          {res.absoluteFallback > 0 && <div className="warn-inline">{T.otroDisco(res.absoluteFallback)}</div>}
           <div className="row"><Boton variant="ghost" size="sm" onClick={() => window.paila.openFolder(res.dir)}>{T.abrirCarpeta}</Boton></div>
         </>),
       }} />

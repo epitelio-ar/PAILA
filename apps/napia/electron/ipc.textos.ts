@@ -18,6 +18,7 @@ export const T = textos({
   sinSockseek: { es: 'No encontramos sockseek en esta compu.', en: 'Couldn\'t find sockseek on this computer.' },
   confirmaCarpeta: { es: 'Primero confirmá dónde guardar lo que baje (paso 2).', en: 'First confirm where to save what you download (step 2).' },
   seCerro: { es: 'Se cerró NAPIA.', en: 'NAPIA was closed.' },
+  sigoSola: { es: (min: number) => `Vuelvo a probar sola en ${min === 1 ? '1 minuto' : `${min} minutos`}.`, en: (min: number) => `I'll try again on my own in ${min === 1 ? '1 minute' : `${min} minutes`}.` },
   guardarFaltan: { es: 'Guardar lo que no se encontró', en: 'Save what wasn\'t found' },
   texto: { es: 'Texto', en: 'Text' },
   puertoAbierto: {
@@ -33,6 +34,7 @@ export const T = textos({
     en: (port: number, r: 'abierto' | 'cerrado') => `[napia] Soulseek's test from the internet: port ${port} ${r === 'abierto' ? 'open' : 'closed'}.`,
   },
   trabado: { es: '[napia] Sin conexión al servidor de Soulseek: el router se trabó.', en: '[napia] No connection to the Soulseek server: the router got stuck.' },
+  volvio: { es: '[napia] Volvió la conexión al servidor de Soulseek.', en: '[napia] The connection to the Soulseek server is back.' },
   otraFuente: {
     es: (ronda: number, temas: number, vetados: number) => `[napia] Buscando otra fuente (vuelta ${ronda}) para ${temas === 1 ? '1 tema' : `${temas} temas`}${!vetados ? '' : vetados === 1 ? ', sin el usuario que lo compartía trucho o lento' : `, sin los ${vetados} usuarios que los compartían truchos o lentos`}.`,
     en: (ronda: number, temas: number, vetados: number) => `[napia] Looking for another source (round ${ronda}) for ${temas === 1 ? '1 track' : `${temas} tracks`}${!vetados ? '' : vetados === 1 ? ', without the user who shared it bogus or slow' : `, without the ${vetados} users who shared them bogus or slow`}.`,

@@ -59,7 +59,7 @@ describe('temas desaparecidos: el escaneo nunca borra', () => {
     fs.renameSync(M('Cumbia/Los Palmeras - Bombón asesino.mp3'), keep)
     const s = await lib.scan()
     expect(s.removed).toBe(1)
-    expect(s.phase).toMatch(/desaparecidos/)
+    expect(s.phase).toMatch(/desaparecido/)
     expect(row(id).missing).not.toBeNull()
     expect(inList()).toContain(id)
     expect(lib.trackCount()).toBe(3)
@@ -76,7 +76,7 @@ describe('temas desaparecidos: el escaneo nunca borra', () => {
     fs.renameSync(M('Rock/Callejeros - Rehen.mp3'), M('Biblioteca/Callejeros/Callejeros - Rehen.mp3'))
     const before = (lib.db.prepare('SELECT COUNT(*) n FROM files').get() as { n: number }).n
     const s = await lib.scan()
-    expect(s.phase).toMatch(/1 reconectados/)
+    expect(s.phase).toMatch(/1 reconectado/)
     expect(row(id)).toMatchObject({ rel: 'Biblioteca/Callejeros/Callejeros - Rehen.mp3', missing: null })
     expect((lib.db.prepare('SELECT COUNT(*) n FROM files').get() as { n: number }).n).toBe(before)
     expect(inList()).toContain(id)

@@ -21,7 +21,7 @@ export function guardarRepetidos(db: Db, grupos: DupGroup[]) {
 export function repetidosAlDia(db: Db): { grupos: DupGroup[]; at: string; cambiaron: number } | null {
   const r = leerResultado<Guardados>(db, 'repetidos')
   if (!r) return null
-  const hoy = db.prepare('SELECT size, mtime, trashed_at AS t, missing_at AS m FROM files WHERE id = ?')
+  const hoy = db.prepare('SELECT size, mtime, trashed_at AS t, missing_at AS m, rel_path AS rel, artist, title FROM files WHERE id = ?')
   const escribio = db.prepare('SELECT 1 FROM journal WHERE file_id = ? AND applied_at >= ? LIMIT 1')
   const dejados = dejadosDe(db, 'repetidos')
   const queda = new Map(propuestas(db, 'papelera').map((p) => [p.fileId, p.dato.kept ?? null]))
@@ -29,13 +29,14 @@ export function repetidosAlDia(db: Db): { grupos: DupGroup[]; at: string; cambia
   let cambiaron = 0
   for (const g of r.datos.grupos ?? []) {
     let cambio = false
-    const items = g.items.filter((i) => {
-      const f = hoy.get(i.id) as { size: number; mtime: number; t: string | null; m: string | null } | undefined
-      if (!f || f.t || f.m) return false
+    const items = g.items.flatMap((i) => {
+      const f = hoy.get(i.id) as { size: number; mtime: number; t: string | null; m: string | null; rel: string; artist: string | null; title: string | null } | undefined
+      if (!f || f.t || f.m) return []
       const v = r.datos.versiones?.[i.id]
       // lo que escribió PAILA misma (nombres, tags, tapas) no cambia el sonido: la comparación sigue valiendo
       if (v && (v[0] !== f.size || Math.abs(v[1] - f.mtime) > 2000) && !escribio.get(i.id, r.at)) cambio = true
-      return true
+      // el nombre y los tags de hoy: si lo editaste desde la ficha, el grupo lo muestra así (el autor, 08/12)
+      return [{ ...i, rel: f.rel, artist: f.artist, title: f.title }]
     })
     if (cambio) { cambiaron++; continue }
     if (items.length < 2 || items.every((i) => dejados.has(i.id))) continue

@@ -5,7 +5,7 @@ import { allRows, visible, type Db } from './db'
 import { fileSha1 } from './ops/delta'
 import { buildFromDb, fingerprintOf } from './soundindex'
 import { DIFFERENT_SIM, FRAMES_PER_SECOND, VERSION_SECONDS, bestAlignment, closeLength, sameLength, soundRelation, soundsAlike, withShared, type Alignment } from './soundmatch'
-import { GENERIC_TITLES, namesSayDifferent, normalize, otherRecording, titleCore, titlesDisagree } from './dupnames'
+import { GENERIC_TITLES, namesSayDifferent, normalize, otherRecording, stripAlbumPrefix, titleCore, titlesDisagree } from './dupnames'
 import { setReason } from './sets'
 import { pickKeeper } from './dupkeeper'
 import { realAlbum } from './albums'
@@ -36,7 +36,7 @@ class Groups {
   }
 }
 
-type Row = Omit<DupItem, 'tagged' | 'playlists' | 'inAlbum' | 'gaps'> & { flags: string | null; artist: string | null; title: string | null; album: string | null; md5: string | null; printed: number | null }
+type Row = Omit<DupItem, 'tagged' | 'playlists' | 'inAlbum' | 'gaps'> & { flags: string | null; artist: string | null; title: string | null; album: string | null; track: string | null; md5: string | null; printed: number | null }
 
 const isSet = (r: Row) => setReason(r.rel, r.duration, r) != null
 
@@ -54,12 +54,14 @@ export async function findDuplicates(
   opts: { raiz?: number } = {},
 ): Promise<DupGroup[]> {
   const rows = allRows<Row>(db,
-    `SELECT f.id, f.rel_path AS rel, f.ext, f.size, f.kbps, f.duration, f.kind, f.artist, f.title, f.album, a.grade, a.clip_events AS clipEvents, a.lufs, a.flags, a.cutoff, a.encoder, f.sample_rate AS sampleRate,
+    `SELECT f.id, f.rel_path AS rel, f.ext, f.size, f.kbps, f.duration, f.kind, f.artist, f.title, f.album, f.track, a.grade, a.clip_events AS clipEvents, a.lufs, a.flags, a.cutoff, a.encoder, f.sample_rate AS sampleRate,
             CASE WHEN a.audio_size = f.size AND ABS(a.audio_mtime - f.mtime) < 1 THEN a.audio_md5 END AS md5,
             a.chromaprint IS NOT NULL AND a.src_size = f.size AND a.src_mtime = f.mtime AS printed
      FROM files f LEFT JOIN analysis a ON a.file_id = f.id
      WHERE ${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar')${opts.raiz != null ? ` AND f.root_id = ${Math.trunc(opts.raiz)}` : ''}`)
   const byId = new Map(rows.map((r) => [r.id, r]))
+  // el título para comparar nombres: sin el disco y el n.º de tema repetidos adelante (todavía puede no estar arreglado)
+  const song = (r: Row) => stripAlbumPrefix(r.title!, r.album, r.track, r.artist, r.rel)?.title ?? r.title!
   const dup = new Groups() // duplicados: se propone quedarse con uno
   const edges = new Map<number, Set<Edge>>() // raíz del grupo → cómo se unió (se recalcula al final)
   const pairEdges: [number, number, Edge][] = [] // [a, b, cómo se unieron]
@@ -130,7 +132,7 @@ export async function findDuplicates(
   const byName = new Map<string, Row[]>()
   for (const r of rows) {
     if (!r.artist || !r.title || (r.duration != null && r.duration < SHORT_SECONDS)) continue // los muy cortos, en el paso 4b
-    const key = `${normalize(r.artist)}|${normalize(r.title)}`
+    const key = `${normalize(r.artist)}|${normalize(song(r))}`
     if (key.length < 5) continue
     byName.set(key, [...(byName.get(key) ?? []), r])
   }
@@ -178,7 +180,7 @@ export async function findDuplicates(
   const byShort = new Map<string, Row[]>()
   for (const r of rows) {
     if (r.duration == null || r.duration >= SHORT_SECONDS) continue
-    const name = r.artist && r.title ? `${normalize(r.artist)}|${normalize(r.title)}` : normalize(fileStem(r.rel))
+    const name = r.artist && r.title ? `${normalize(r.artist)}|${normalize(song(r))}` : normalize(fileStem(r.rel))
     if (name.length < 3 || GENERIC_TITLES.has(name)) continue
     byShort.set(name, [...(byShort.get(name) ?? []), r])
   }
@@ -195,7 +197,7 @@ export async function findDuplicates(
   const byCore = new Map<string, Row[]>()
   for (const r of rows) {
     if (!r.artist || !r.title) continue
-    const core = titleCore(r.title, r.artist)
+    const core = titleCore(song(r), r.artist)
     if (core.length < 3 || GENERIC_TITLES.has(core)) continue
     const key = `${normalize(r.artist)}|${core}`
     byCore.set(key, [...(byCore.get(key) ?? []), r])

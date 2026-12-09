@@ -5,10 +5,10 @@ export type CollectionKind = 'musica' | 'produccion' | 'proyectos' | 'sets' | 'r
 
 export const KINDS: Record<CollectionKind, { label: string; help: string }> = {
   musica: { label: tr({ es: 'Música', en: 'Music' }), help: tr({ es: 'Lo que escuchás y pinchás. Se califica, se ordena y se exporta a Rekordbox.', en: 'What you listen to and play. It gets graded, organized and exported to Rekordbox.' }) },
-  produccion: { label: tr({ es: 'Producción', en: 'Production' }), help: tr({ es: 'Samples, stems y acapellas. Nunca se renombran: los packs quedan como vinieron.', en: 'Samples, stems and acapellas. Never renamed: packs stay the way they came.' }) },
+  produccion: { label: tr({ es: 'Producción', en: 'Production' }), help: tr({ es: 'Samples, stems (las partes sueltas de un tema) y acapellas. Nunca se renombran: los packs quedan como vinieron.', en: 'Samples, stems (the separate parts of a track) and acapellas. Never renamed: packs stay the way they came.' }) },
   proyectos: { label: tr({ es: 'Inéditos', en: 'Unreleased' }), help: tr({ es: 'Demos propios, promos y temas que te pasaron antes de que salgan. Se escuchan y van a playlists y a Rekordbox, pero PAILA no les busca nombre en internet ni los reorganiza.', en: "Your own demos, promos and tracks people sent you before they're out. You can listen to them and put them in playlists and in Rekordbox, but PAILA doesn't look up their names online or reorganize them." }) },
   sets: { label: tr({ es: 'Sets y en vivo', en: 'Sets and live' }), help: tr({ es: 'Sets, enganchados, mixes y grabaciones en vivo, tuyos o de otros. No se les inventa artista y título ni se reorganizan.', en: "Sets, mixes and live recordings, yours or someone else's. PAILA doesn't make up an artist and title for them, and doesn't reorganize them." }) },
-  revisar: { label: tr({ es: 'Para revisar', en: 'To review' }), help: tr({ es: 'Parece una copia (por ejemplo de un pendrive de Rekordbox). Más adelante PAILA busca duplicados acá.', en: 'Looks like a copy (for example from a Rekordbox USB stick). Later on PAILA looks for duplicates here.' }) },
+  revisar: { label: tr({ es: 'Para revisar', en: 'To review' }), help: tr({ es: 'Parece una copia (por ejemplo de un pendrive de Rekordbox). Duplicados también busca acá.', en: 'Looks like a copy (for example from a Rekordbox USB stick). Duplicates also looks here.' }) },
   excluir: { label: tr({ es: 'Excluir', en: 'Exclude' }), help: tr({ es: 'PAILA no mira esta carpeta.', en: "PAILA doesn't look at this folder." }) },
 }
 

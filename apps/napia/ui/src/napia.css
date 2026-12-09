@@ -5,6 +5,11 @@
 .napia { height: 100%; display: flex; flex-direction: column; }
 .napia-cab { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--borde); background: var(--trama), var(--superficie); }
 .napia-cab img { width: 46px; height: 46px; transform: rotate(-5deg); filter: drop-shadow(2px 2px 0 #000); }
+/* la nariz de la pantalla vacía (Historial, assets/nariz.png): 800 px de alto, mostrada a 300, así al 125 % no se ve pixelada (08/12) */
+/* la pantalla vacía (PantallaVacia) acomodada como en PAILA: dibujo, título y texto uno abajo del otro, al centro */
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px 24px; text-align: center; color: var(--texto-tenue); }
+.empty-state b { color: var(--texto); font-size: var(--fs-lg); }
+.empty-state img { height: 300px; width: auto; max-width: 60%; }
 .napia-cab h1 { font: 32px/1 var(--font-titulo); letter-spacing: .04em; color: var(--acento); -webkit-text-stroke: 1px #000; paint-order: stroke fill; text-shadow: 2px 2px 0 #000; }
 .napia-main { flex: 1; overflow: auto; padding: var(--sp-4) var(--sp-5) var(--sp-6); width: 100%; max-width: 980px; margin: 0 auto; }
 
@@ -64,6 +69,11 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 .modal.reintentar { width: min(860px, 94vw); }
 .reintentar h2 { margin-top: 0; }
 .reintentar-todos { margin: var(--sp-2) 0; }
+/* la ventana "Cuenta de Soulseek" (Cuenta.tsx) */
+.modal.cuenta { width: min(620px, 94vw); }
+.cuenta h2 { margin-top: 0; }
+.cuenta h3 { margin: var(--sp-4) 0 var(--sp-1); }
+.cuenta p { margin: var(--sp-1) 0 var(--sp-2); }
 .reintentar-filas { max-height: 52vh; overflow: auto; border: 1px solid var(--borde); border-radius: var(--r-md); }
 .reintentar-fila { padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--borde-suave); display: flex; flex-direction: column; gap: 2px; }
 .reintentar-fila:last-child { border-bottom: 0; }

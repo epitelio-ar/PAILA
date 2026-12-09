@@ -12,8 +12,8 @@ export const T = textos({
   excluida: { es: (d: S) => `en una carpeta sacada o excluida desde ${d}`, en: (d: S) => `in a removed or excluded folder since ${d}` },
   aLaVista: { es: 'a la vista', en: 'visible' },
   nombreColeccion: {
-    es: (k: S) => ({ musica: 'Música', produccion: 'Producción', proyectos: 'Proyectos', sets: 'Sets y en vivo', revisar: 'Para revisar', excluir: 'Fuera de PAILA' } as Record<string, string>)[k] ?? k,
-    en: (k: S) => ({ musica: 'Music', produccion: 'Production', proyectos: 'Projects', sets: 'Sets and live', revisar: 'To review', excluir: 'Left out of PAILA' } as Record<string, string>)[k] ?? k,
+    es: (k: S) => ({ musica: 'Música', produccion: 'Producción', proyectos: 'Inéditos', sets: 'Sets y en vivo', revisar: 'Para revisar', excluir: 'Fuera de PAILA' } as Record<string, string>)[k] ?? k,
+    en: (k: S) => ({ musica: 'Music', produccion: 'Production', proyectos: 'Unreleased', sets: 'Sets and live', revisar: 'To review', excluir: 'Left out of PAILA' } as Record<string, string>)[k] ?? k,
   },
   archivo: { es: 'El archivo', en: 'The file' },
   archivoAyuda: { es: 'Lo que PAILA guardó al escanear: dónde está, qué formato tiene y en qué estado.', en: 'What PAILA saved when it scanned: where it is, its format and its state.' },
@@ -43,7 +43,7 @@ export const T = textos({
   genero: { es: 'Género', en: 'Genre' },
   vinilo: { es: 'Vinilo', en: 'Vinyl' },
   viniloValor: { es: (cara: S, deDonde: S) => `sí${cara ? `, cara ${cara}` : ''} (lo dijo ${deDonde})`, en: (cara: S, deDonde: S) => `yes${cara ? `, side ${cara}` : ''} (from ${deDonde})` },
-  pendiente: { es: (campo: S, antes: S, despues: S) => `Cambio pendiente de ${campo}: «${antes}» → «${despues}»`, en: (campo: S, antes: S, despues: S) => `Pending change to ${campo}: “${antes}” → “${despues}”` },
+  pendiente: { es: (campo: S, antes: S, despues: S) => `Para aplicar en ${campo}: «${antes}» → «${despues}»`, en: (campo: S, antes: S, despues: S) => `To apply to ${campo}: “${antes}” → “${despues}”` },
   // Calidad
   cambioArchivo: { es: 'el archivo cambió desde que se analizó', en: 'the file changed since it was analyzed' },
   motorViejo: { es: 'análisis de un motor viejo', en: 'analyzed with an old engine' },
@@ -165,12 +165,12 @@ export const T = textos({
   propone: { es: (campo: S, de: S, a: S) => `Propone cambiar ${campo}: «${de}» → «${a}»`, en: (campo: S, de: S, a: S) => `Suggests changing ${campo}: “${de}” → “${a}”` },
   conReglas: { es: (r: S) => ` [reglas: ${r}]`, en: (r: S) => ` [rules: ${r}]` },
   aMano: { es: (campo: S, de: S, a: S, por: S) => `Lo deja para mirar a mano (${campo}): «${de}» → «${a}» — ${por}`, en: (campo: S, de: S, a: S, por: S) => `Leaves it for you to check by hand (${campo}): “${de}” → “${a}” — ${por}` },
-  // "Sets y en vivo" es el nombre de la colección (y de la carpeta): queda igual en inglés
-  pareceSet: { es: (min: S, por: S) => `Parece un set de ${min} min (${por}): lo propone para "Sets y en vivo"`, en: (min: S, por: S) => `Looks like a ${min}-min set (${por}): suggests it for "Sets y en vivo"` },
+  // "Sets y en vivo" es el nombre de la colección: en inglés, "Sets and live" (como en la barra)
+  pareceSet: { es: (min: S, por: S) => `Parece un set de ${min} min (${por}): lo propone para "Sets y en vivo"`, en: (min: S, por: S) => `Looks like a ${min}-min set (${por}): suggests it for "Sets and live"` },
   reglasElegidas: { es: 'Reglas elegidas', en: 'Chosen rules' },
   cambiosPropone: { es: 'Cambios que propone', en: 'Changes it suggests' },
   asistNombres: { es: 'Asistente: Arreglar nombres y tags', en: 'Assistant: Fix names and tags' },
-  asistNombresAyuda: { es: 'Lo que propondría el asistente con las reglas que elegiste. Mirar no cambia nada: los cambios solo pasan si los mandás a Cambios pendientes.', en: "What the assistant would suggest with the rules you chose. Looking doesn't change anything: changes only happen if you send them to Pending changes." },
+  asistNombresAyuda: { es: 'Lo que propondría el asistente con las reglas que elegiste. Mirar no cambia nada: los cambios solo pasan si los sumás a lo que vas a aplicar y apretás Aplicar.', en: "What the assistant would suggest with the rules you chose. Looking doesn't change anything: changes only happen if you add them to what you are going to apply and press Apply." },
   nadaPropone: { es: 'No propone nada para este tema.', en: 'Nothing to suggest for this track.' },
   asistOficial: { es: 'Asistente: nombres oficiales', en: 'Assistant: official names' },
   asistOficialAyuda: { es: 'Lo que dijeron MusicBrainz, Deezer, Discogs y AcoustID sobre este tema, según lo que ya está guardado (no se pide nada a internet).', en: 'What MusicBrainz, Deezer, Discogs and AcoustID said about this track, from what is already saved (nothing is asked from the internet).' },

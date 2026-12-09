@@ -15,7 +15,7 @@ export const LEGACY_USE_PROFILE = 'use_profile'
 export const USE_PROFILE_ASKED = 'use_profile.preguntado'
 
 export const DJ_TOOLS_NAME = tr({ es: 'Herramientas para DJ y producción', en: 'DJ and production tools' })
-export const DJ_TOOLS_HELP = tr({ es: 'Suma el BPM y el tono en la tabla y en la ficha, la sección "DJ y producción" de la barra lateral (programas de DJ, armar un set, qué lee tu equipo), el botón Cabina y el rango de BPM por género. Si no pinchás ni producís, no las necesitás. Se prenden y se apagan cuando quieras.', en: "Adds BPM and key to the table and the track details, the \"DJ and production\" section in the sidebar (DJ software, building a set, what your gear can read), the Booth button and the BPM range by genre. If you don't DJ or produce, you don't need them. Turn them on and off whenever you like." })
+export const DJ_TOOLS_HELP = tr({ es: 'Suma el BPM y el tono en la tabla y en la ficha, la pestaña DJ (programas de DJ, armar un set, qué lee tu equipo) y el rango de BPM por género. Si no pinchás ni producís, no las necesitás. Se prenden y se apagan cuando quieras.', en: "Adds BPM and key to the table and the track details, the DJ tab (DJ software, building a set, what your gear can read) and the BPM range per genre. If you don't DJ or produce, you don't need them. Turn them on and off whenever you like." })
 
 /** Lo guardado en `settings.dj_tools`: true / false, o null si todavía no se decidió. */
 export function parseDjTools(raw: string | null | undefined): boolean | null {
@@ -59,10 +59,10 @@ const DJ_FOLDER = /^_?(sets?|dj ?sets?|rekordbox|serato|pioneer)_?$/i
 /** Por qué parece que pinchás (frases para mostrar). Vacío = no se ofrece. */
 export function djOfferReasons(s: DjSignals): string[] {
   const why: string[] = []
-  if (s.withBpmOrKey >= OFFER_MIN_TRACKS && s.tracks > 0 && s.withBpmOrKey / s.tracks >= OFFER_MIN_SHARE) why.push('muchos de tus temas ya traen el BPM o el tono')
+  if (s.withBpmOrKey >= OFFER_MIN_TRACKS && s.tracks > 0 && s.withBpmOrKey / s.tracks >= OFFER_MIN_SHARE) why.push(tr({ es: 'muchos de tus temas ya traen el BPM o el tono', en: 'many of your tracks already have their BPM or key' }))
   const folder = s.folders.find((f) => DJ_FOLDER.test(f.trim()))
-  if (folder) why.push(`tenés una carpeta «${folder.trim()}»`)
-  if (s.imported) why.push('trajiste datos de Rekordbox o Serato')
+  if (folder) why.push(tr({ es: `tenés una carpeta «${folder.trim()}»`, en: `you have a folder called "${folder.trim()}"` }))
+  if (s.imported) why.push(tr({ es: 'trajiste datos de Rekordbox o Serato', en: 'you brought in data from Rekordbox or Serato' }))
   return why
 }
 

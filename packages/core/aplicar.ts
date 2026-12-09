@@ -21,8 +21,8 @@ import { textos } from '@paila/shared/idioma'
 
 const T = textos({
   sinCopia: { es: 'La copia que se queda ya no está (o también va a la papelera): no se manda, para no perder las dos', en: "The copy that stays isn't there anymore (or it's going to the trash too): it isn't sent, so you don't lose both" },
-  otroLugar: { es: 'Con los nombres de ahora va a otro lugar que el que viste: revisalo de nuevo en Organizar', en: 'With the names it has now it goes somewhere else than what you saw: check it again in Organize' },
-  yaNoVa: { es: 'Con los nombres de ahora ya no se mueve: revisalo de nuevo en Organizar', en: "With the names it has now it doesn't move anymore: check it again in Organize" },
+  otroLugar: { es: 'Con los nombres de ahora va a otro lugar que el que viste: revisalo de nuevo en Ordenar', en: 'With the names it has now it goes somewhere else than what you saw: check it again in Organize' },
+  yaNoVa: { es: 'Con los nombres de ahora ya no se mueve: revisalo de nuevo en Ordenar', en: "With the names it has now it doesn't move anymore: check it again in Organize" },
   seQueda: { es: (rel: string) => `A la papelera (se queda ${rel})`, en: (rel: string) => `To the trash (${rel} stays)` },
   aPapelera: { es: 'A la papelera', en: 'To the trash' },
   mejorCopia: { es: (f: string) => `Por una copia mejor: ${f}`, en: (f: string) => `With a better copy: ${f}` },

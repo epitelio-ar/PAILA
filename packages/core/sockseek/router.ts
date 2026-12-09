@@ -308,6 +308,24 @@ export const SERVIDOR_SOULSEEK = { host: 'server.slsknet.org', port: 2242 }
 /** ¿Hay conexión? Prueba abrir una al servidor de Soulseek (no le manda nada). Con el router trabado, no se puede. */
 export const hayConexion = (red: Red = redReal, ms = 4000) => red.tcp(SERVIDOR_SOULSEEK.host, SERVIDOR_SOULSEEK.port, ms)
 
+/**
+ * Lleva la cuenta de las pruebas de `hayConexion` mientras sockseek trabaja: dos seguidas sin conexión es el router trabado;
+ * la primera que anda, ya no (antes quedaba trabado hasta el final de la lista y se salteaban sus vueltas: 08/12).
+ * Devuelve qué cambió con esta prueba.
+ */
+export function vigiaConexion(fallasParaTrabado = 2): { anotar: (ok: boolean) => 'trabado' | 'volvio' | null; trabado: () => boolean } {
+  let fallas = 0, trabado = false
+  return {
+    anotar(ok) {
+      fallas = ok ? 0 : fallas + 1
+      if (!trabado && fallas >= fallasParaTrabado) { trabado = true; return 'trabado' }
+      if (trabado && ok) { trabado = false; return 'volvio' }
+      return null
+    },
+    trabado: () => trabado,
+  }
+}
+
 /** Pregunta a Soulseek si desde internet se llega a `port` de esta compu. Tiene que haber algo escuchando (sockseek abierto). */
 export async function probarDesdeAfuera(port: number, red: Red = redReal): Promise<'abierto' | 'cerrado' | null> {
   try {

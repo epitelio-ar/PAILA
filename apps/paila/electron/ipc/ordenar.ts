@@ -3,10 +3,13 @@
 // (ipc/aplicar.ts). Lo registra ipc/tags.ts.
 // Armar llevaba 4 s con 5.000 temas y trababa la ventana (13/11): ahora va en partes, los nombres en un hilo aparte
 // (core/tidyworker.ts) y la cuenta de las carpetas se hace una sola vez por pedido.
+// Tildar, decidir y elegir la regla trababan ~0,9 s por clic recalculando las carpetas (08/12): ahora el plan va en otro hilo
+// (electron/plan-hilo.ts); la lista contesta ya con el plan de antes y, cuando llega el nuevo, avisa ('ordenar:listo') y se relee.
 import path from 'node:path'
 import { ipcMain } from 'electron'
 import { leerRevision } from '@paila/core/revision'
-import { armarCarpetas, armarRepetidos, movesDeEjemplo, cerrarArmado, decidir, elegirCarpetas, proponerNombres, sumarNombres } from '@paila/core/revision-armar'
+import { armarCarpetas, armarRepetidos, movesDeEjemplo, cerrarArmado, decidir, elegirCarpetas, modoCarpetas, proponerNombres, quietosPorPares, sumarNombres } from '@paila/core/revision-armar'
+import { reglaElegida } from '@paila/core/estado-dejar'
 import { apagar } from '@paila/core/revision-apagados'
 import { elegirInternet } from '@paila/core/revision-internet'
 import { reglasGuardadas } from '@paila/core/tidy-reglas'
@@ -15,6 +18,7 @@ import { idioma } from '@paila/shared/idioma'
 import type { EleccionRevision, OrganizeOptions, OrganizePlan, RevisionOrdenar } from '@paila/shared/types'
 import type { Ctx } from '../context'
 import { internetDeOrdenar } from './ordenar-internet'
+import { planEnHilo } from '../plan-hilo'
 
 /** Le da paso a lo demás (la ventana, otros pedidos) entre una parte y otra. */
 const respirar = () => new Promise<void>((r) => setImmediate(r))
@@ -23,7 +27,45 @@ export function registerOrdenar(c: Ctx) {
   const { lib, changes } = c
   const db = lib.db
   const deps = () => ({ db, changes, organizer: c.organizer, pathOf: (i: number) => lib.trackPath(i), reglas: reglasGuardadas((k) => c.setting(k)) })
-  const leer = (plan?: OrganizePlan | null): RevisionOrdenar => { const r = leerRevision(db, changes, c.organizer, plan); return { ...r, internet: { ...r.internet, buscando: net.corriendo() } } }
+  const leer = (plan?: OrganizePlan | null): RevisionOrdenar => {
+    if (plan) cache = { firma: firma(), plan }
+    const r = leerRevision(db, changes, c.organizer, plan === undefined ? planGuardado() : plan)
+    return { ...r, internet: { ...r.internet, buscando: net.corriendo() } }
+  }
+  // el último plan de carpetas, con la marca de la base cuando se calculó: si la base cambió, sirve igual mientras llega el nuevo
+  const planes = planEnHilo(c)
+  const firma = () => `${(db.prepare('SELECT total_changes() AS t').get() as { t: number }).t}|${(db.prepare('SELECT data_version AS v FROM pragma_data_version').get() as { v: number }).v}`
+  let cache: { firma: string; plan: OrganizePlan } | null = null
+  const planGuardado = () => {
+    if (!cache || modoCarpetas(db) !== 'regla') return undefined // la primera vez se calcula acá
+    if (cache.firma !== firma() && !calc) void recalcular(false)
+    return cache.plan
+  }
+  const planNuevo = () => planes(reglaElegida(db), true, quietosPorPares(db))
+  // de a uno: si algo cambia mientras calcula, se vuelve a calcular al terminar (lo de antes ya no sirve)
+  let calc: Promise<void> | null = null
+  let otra = false
+  let escribir = false
+  const recalcular = (yEscribir: boolean) => {
+    otra = true; escribir ||= yEscribir
+    return (calc ??= (async () => {
+      while (otra) {
+        otra = false
+        const p = await planNuevo()
+        if (otra || modoCarpetas(db) !== 'regla') continue
+        const e = escribir; escribir = false
+        if (e) armarCarpetas(deps(), p)
+        cache = { firma: firma(), plan: p }
+        if (e) c.send('ordenar:listo', null)
+      }
+    })().catch((e) => console.warn('Ordenar: no se pudieron recalcular las carpetas:', e)).finally(() => { calc = null }))
+  }
+  /** Algo de la lista cambió adónde van los temas: las carpetas, en el hilo; la lista contesta ya. */
+  const despues = () => {
+    if (modoCarpetas(db) !== 'regla') return leer(armarCarpetas(deps()))
+    void recalcular(true)
+    return leer()
+  }
   const hilo = new TidyArmarRunner(path.join(__dirname, 'tidy-worker.js'))
   /** Los nombres, en el hilo; si el hilo no puede (o se cortó), acá mismo. */
   const nombres = async () => {
@@ -39,7 +81,7 @@ export function registerOrdenar(c: Ctx) {
     const p = await nombres()
     sumarNombres(deps(), p)
     await respirar()
-    const plan = cerrarArmado(deps())
+    const plan = cerrarArmado(deps(), modoCarpetas(db) === 'regla' ? await planNuevo() : undefined)
     await respirar()
     return leer(plan)
   })().finally(() => { armando = null }))
@@ -49,13 +91,19 @@ export function registerOrdenar(c: Ctx) {
   // al entrar: se arma y, con el OK de internet, busca sola lo nuevo (una vez por día)
   ipcMain.handle('ordenar:armar', async () => { const r = await armar(); if (!net.corriendo()) net.correr(true); return { ...r, internet: { ...r.internet, buscando: net.corriendo() } } })
   // destildar un nombre cambia adónde va el tema: las carpetas se vuelven a calcular
-  ipcMain.handle('ordenar:tildar', (_e, claves: string[], on: boolean) => { apagar(db, claves, !on); return leer(armarCarpetas(deps())) })
-  ipcMain.handle('ordenar:decidir', (_e, clave: string, e: EleccionRevision) => leer(decidir(deps(), clave, e)))
+  ipcMain.handle('ordenar:tildar', (_e, claves: string[], on: boolean) => { apagar(db, claves, !on); return despues() })
+  ipcMain.handle('ordenar:decidir', (_e, clave: string, e: EleccionRevision) => { decidir(deps(), clave, e, false); return despues() })
   ipcMain.handle('ordenar:decidirVarias', (_e, lista: [string, EleccionRevision][]) => {
     for (const [k, e] of lista) try { decidir(deps(), k, e, false) } catch { /* esa carta cambió: queda para decidir */ }
-    return leer(armarCarpetas(deps()))
+    return despues()
   })
   ipcMain.handle('ordenar:internet', (_e, si: boolean) => { elegirInternet(db, si); if (si) net.correr(); return leer() })
   ipcMain.handle('ordenar:ejemplos', (_e, o: OrganizeOptions) => movesDeEjemplo(deps(), o))
-  ipcMain.handle('ordenar:carpetas', (_e, o: OrganizeOptions | null) => leer(elegirCarpetas(deps(), o)))
+  // otra regla: la lista espera el plan nuevo (la cuenta de antes sería de la otra regla), pero en el hilo
+  ipcMain.handle('ordenar:carpetas', async (_e, o: OrganizeOptions | null) => {
+    elegirCarpetas(deps(), o, false)
+    if (modoCarpetas(db) !== 'regla') return leer(armarCarpetas(deps()))
+    await recalcular(true)
+    return leer()
+  })
 }

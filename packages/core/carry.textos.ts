@@ -2,7 +2,7 @@
 // lo que se ve en la pantalla: los nombres que se escriben en el destino ("Playlist", "Artista desconocido", "tema 3") no.
 import { cant, num, textos } from '@paila/shared/idioma'
 
-const gbEn = (b: number) => num(b / 1e9, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const gb = (b: number) => num(b / 1e9, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export const T = textos({
   originalOjo: { es: (ext: string) => `Original: se copia tal cual, pero ojo: muchos celulares no leen .${ext}`, en: (ext: string) => `Original: it's copied as is, but watch out: many phones don't play .${ext}` },
@@ -28,12 +28,12 @@ export const T = textos({
     en: (n: number) => `${cant(n, 'track is', 'tracks are')} in formats many phones don't play (WMA, AIFF…): with any quality other than Original they're converted automatically`,
   },
   sinLugarCompu: {
-    es: (falta: number, hay: number) => `No alcanza el lugar en la compu para preparar los temas antes de pasarlos: hacen falta ${(falta / 1e9).toFixed(2)} GB y hay ${(hay / 1e9).toFixed(2)} GB libres`,
-    en: (falta: number, hay: number) => `There isn't enough space on the computer to get the tracks ready before sending them: ${gbEn(falta)} GB are needed and there are ${gbEn(hay)} GB free`,
+    es: (falta: number, hay: number) => `No alcanza el lugar en la compu para preparar los temas antes de pasarlos: hacen falta ${gb(falta)} GB y hay ${gb(hay)} GB libres`,
+    en: (falta: number, hay: number) => `There isn't enough space on the computer to get the tracks ready before sending them: ${gb(falta)} GB are needed and there are ${gb(hay)} GB free`,
   },
   sinLugar: {
-    es: (falta: number, hay: number) => `No alcanza el lugar: hacen falta ${(falta / 1e9).toFixed(2)} GB y hay ${(hay / 1e9).toFixed(2)} GB libres`,
-    en: (falta: number, hay: number) => `There isn't enough space: ${gbEn(falta)} GB are needed and there are ${gbEn(hay)} GB free`,
+    es: (falta: number, hay: number) => `No alcanza el lugar: hacen falta ${gb(falta)} GB y hay ${gb(hay)} GB libres`,
+    en: (falta: number, hay: number) => `There isn't enough space: ${gb(falta)} GB are needed and there are ${gb(hay)} GB free`,
   },
   dentroAviso: {
     es: 'El destino está dentro de tu biblioteca: elegí otra carpeta (si no, PAILA va a ver las copias como temas repetidos)',
@@ -50,4 +50,5 @@ export const T = textos({
   },
   noDura: { es: (a: string, b: string) => `La copia convertida no dura lo mismo (${a} s → ${b} s)`, en: (a: string, b: string) => `The converted copy doesn't have the same length (${a} s → ${b} s)` },
   tapaCarpeta: { es: 'Se le puso en la copia la tapa de su carpeta.', en: 'The cover from its folder was added to the copy.' },
+  noConvirtio: { es: (c: number | string | null) => `No se pudo convertir (el conversor terminó con el código ${c})`, en: (c: number | string | null) => `Couldn't convert it (the converter ended with code ${c})` },
 })

@@ -2,6 +2,7 @@
 // PAILA, abierta solo para leer; para los temas que no tenés se le pregunta a AcoustID con la clave de fábrica de PAILA (la
 // misma del instalador, claves.local.json). Sin base o sin clave, no se compara y todo sigue como antes.
 import { app } from 'electron'
+import { appDataDe } from '@paila/shared/appdata'
 import { DatabaseSync } from 'node:sqlite'
 import fs from 'node:fs'
 import { pailaDbCandidates } from '@paila/core/sockseek/paila'
@@ -14,7 +15,7 @@ const CLAVE = typeof __NAPIA_ACOUSTID__ !== 'undefined' ? __NAPIA_ACOUSTID__ : u
 let db: DatabaseSync | null | undefined
 function base(): DatabaseSync | null {
   if (db !== undefined) return db
-  const f = pailaDbCandidates(app.getPath('appData'), process.env.PORTABLE_EXECUTABLE_DIR, process.env.PAILA_USER_DATA).find((x) => fs.existsSync(x))
+  const f = pailaDbCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.PAILA_USER_DATA).find((x) => fs.existsSync(x))
   try { db = f ? new DatabaseSync(f, { readOnly: true }) : null } catch { db = null }
   return db
 }

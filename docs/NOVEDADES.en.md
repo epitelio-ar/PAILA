@@ -5,6 +5,23 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
 <!-- The English version of docs/NOVEDADES.md: every version needs its entry in both files, with the same "## X.Y.Z · day/month/year: title"
      header (the date stays day/month/year). Simple points, no jargon. npm run version:subir checks both. -->
 
+## 1.0.6 · 08/12/2026: where each downloaded track went, and NAPIA without batches
+
+- **Where each downloaded track went:** in Sound and in NAPIA you see where every track that arrived went, which of your versions it replaced and how to undo it. Also the lists that were left unfinished. What arrived and is no longer there goes back to the missing list.
+- **A track’s details, from any screen:** in Duplicates, the Inbox, Replace and the rest, a click on the name opens its details to view or edit.
+- **Nothing freezes the window:** "They aren't repeats" and other buttons that froze PAILA for a second now respond right away.
+- **Fix names counts what’s yours:** the number of changes follows your way of writing. "Strict" shows up apart, for whoever wants it.
+- **Capitals as the label published them:** if the artist is written "MC" or "DJ", or with its own mix, PAILA respects it.
+- **Artist and title swapped, in folders without tags:** PAILA notices and fixes them.
+- **Writing track tags is 35 % faster.**
+- **PAILA doesn’t reject its own changes:** with a very busy computer, it sometimes thought a file it had just written had been touched by another program.
+- **The beat grid follows the details:** if the details say 100 BPM, the grid no longer comes out at 200.
+- **NAPIA downloads without batches:** it searches and downloads all the time, without waiting for a group to finish. Fake or slow tracks go to the end and are tried again, in other ways, until there is nothing left to try. If it stops, it picks up where it was.
+- **NAPIA searches better:** it uses the new sockseek, which finds almost three times as much in the deep search, and recognizes names written differently (for example "Lali").
+- **Clearer wording across the app:** every screen uses the names you see in the menu, sentences that promised things PAILA doesn’t do were fixed, singular and plural come out right ("1 track", not "1 tracks") and the English version is complete.
+- **NAPIA in Spanish:** the menus, your account window and a sharp nose icon.
+- **No more false "internet down":** NAPIA no longer stops thinking there is no connection.
+
 ## 1.0.5 · 08/12/2026: names that match, a more persistent NAPIA, and real delete
 
 - **The same artist written differently is now one:** "Alma Fuerte" and "Almafuerte", "KAS:ST" and "KASST", "Pibes Chorros" and "Los Pibes Chorros" join under the spelling you use most. A leading "Los" or "The" can be added but is never removed.

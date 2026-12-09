@@ -49,16 +49,16 @@ export const P = {
 
 export const T = textos({
   otroMaster: {
-    es: (x: number) => `Es otro master: el volumen cambia ${x.toFixed(1).replace('.', ',')} dB. Suena igual de tema, pero no idéntico.`,
-    en: (x: number) => `It's another master: the volume changes by ${dB(x)} dB. It's the same track, but it doesn't sound identical.`,
+    es: (x: number) => `Es otro master (otra versión final de la grabación): el volumen cambia ${x.toFixed(1).replace('.', ',')} dB. Es el mismo tema, pero no suena idéntico.`,
+    en: (x: number) => `It's another master (another final version of the recording): the volume changes by ${dB(x)} dB. It's the same track, but it doesn't sound identical.`,
   },
   sinPareja: {
-    es: 'No se parece a ningún tema de tu biblioteca: si es nuevo, sumalo a tu Música a mano.',
-    en: "It doesn't look like any track in your library: if it's new, add it to your Music by hand.",
+    es: 'No se parece a ningún tema de tu biblioteca: si es nuevo, sumalo con «Pasar a tu Música».',
+    en: "It doesn't look like any track in your library: if it's new, add it with «Move to your Music».",
   },
   faltaba: {
-    es: (a: string, t: string, ref: string | null) => `Es «${a} - ${t}», un tema que te faltaba. No reemplaza a nada: copialo a tu Música${ref ? ` (por ejemplo junto a «${ref}», que tiene ese título pero suena como otro tema)` : ''}.`,
-    en: (a: string, t: string, ref: string | null) => `It's «${a} - ${t}», a track you were missing. It doesn't replace anything: copy it to your Music${ref ? ` (for example next to «${ref}», which has that title but sounds like another track)` : ''}.`,
+    es: (a: string, t: string, ref: string | null) => `Es «${a} - ${t}», un tema que te faltaba. No reemplaza a nada: sumalo con «Pasar a tu Música».${ref ? ` Ojo: «${ref}» tiene ese título pero suena como otro tema.` : ''}`,
+    en: (a: string, t: string, ref: string | null) => `It's «${a} - ${t}», a track you were missing. It doesn't replace anything: add it with «Move to your Music».${ref ? ` Careful: «${ref}» has that title but sounds like another track.` : ''}`,
   },
   noLeer: { es: (m: string) => `No se pudo leer: ${m}`, en: (m: string) => `Couldn't read it: ${m}` },
   reemplazar: {
@@ -75,5 +75,5 @@ export const T = textos({
   },
   mismo: { es: (name: string, problemas: string) => `Es el mismo audio que «${name}». ${problemas}`, en: (name: string, problemas: string) => `It's the same audio as «${name}». ${problemas}` },
   seParece: { es: (name: string) => `Se parece a «${name}»: escuchalo antes de hacer nada.`, en: (name: string) => `It looks like «${name}»: listen to it before you do anything.` },
-  cambio: { es: 'Cambió desde la simulación: revisalo de nuevo', en: 'It changed since the simulation: check it again' },
+  cambio: { es: 'Cambió desde la vista previa: revisalo de nuevo', en: 'It changed since the preview: check it again' },
 })

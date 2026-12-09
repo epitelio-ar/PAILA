@@ -5,11 +5,12 @@ import { useEffect, useRef, useState } from 'react'
 import { pausarReproductor } from './pausarReproductor'
 import type { TrimPlan, TrimProposal } from '@paila/shared/types'
 import { Boton, Cabecera, Info, Rico } from '@paila/diseno'
-import { num, textos } from '@paila/shared/idioma'
+import { cant, num, textos } from '@paila/shared/idioma'
 import { Icon } from './icons'
 import { JobPanel, useJob } from './jobs'
 import { n } from './format'
 import { toast } from './toast'
+import { TemaFicha } from './ficha'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const s = (x: number) => `${num(Math.round(x * 10) / 10)} s`
@@ -19,8 +20,8 @@ const T = textos({
   titulo: { es: 'Recortar silencios', en: 'Trim silences' },
   sub: { es: 'Que tus temas no tarden en arrancar ni queden callados al final.', en: "So your tracks don't take long to start or go quiet at the end." },
   intro: {
-    es: 'PAILA avisa los temas que tardan 2 s o más en sonar, o que quedan 5 s o más callados al final. Acá los recorta {que}, sin perder calidad y con los tags intactos {como}. Nada se escribe hasta que aplicás en Cambios pendientes, y se puede deshacer. Los sample packs nunca se tocan, y en los temas con marcas de DJ se corta solo el final {dj}.',
-    en: 'PAILA flags tracks that take 2 s or more to start, or stay silent for 5 s or more at the end. Here it trims them {que}, without losing quality and with the tags untouched {como}. Nothing is written until you apply in Pending changes, and it can be undone. Sample packs are never touched, and in tracks with DJ marks only the end is trimmed {dj}.',
+    es: 'PAILA avisa los temas que tardan 2 s o más en sonar, o que quedan 5 s o más callados al final. Acá los recorta {que}, sin perder calidad y con los tags intactos {como}. Nada se escribe hasta que aplicás en la barra de arriba, y se puede deshacer. Los sample packs nunca se tocan, y en los temas con marcas de DJ se corta solo el final {dj}.',
+    en: 'PAILA flags tracks that take 2 s or more to start, or stay silent for 5 s or more at the end. Here it trims them {que}, without losing quality and with the tags untouched {como}. Nothing is written until you apply from the bar at the top, and it can be undone. Sample packs are never touched, and in tracks with DJ marks only the end is trimmed {dj}.',
   },
   que: {
     es: 'Se corta solo lo que no se oye: lo que está por debajo de −80 dB, como el silencio digital de un CD o el final mudo de un video. Lo que se oye, aunque sea un golpe suelto, no se toca; un ruido de fondo bajito (una cinta, un vinilo, el público de un vivo) tampoco. Queda un respiro: 0,3 s antes de que empiece a sonar y 1 s después de que termine, para que no arranque ni corte en seco.',
@@ -42,8 +43,8 @@ const T = textos({
   buscar: { es: 'Buscar dónde cortar', en: 'Find where to trim' },
   pasar: { es: (k: string) => `Sumar ${k} a lo que vas a aplicar`, en: (k: string) => `Add ${k} to what you are going to apply` },
   pasados: {
-    es: (k: string) => `Quedaron ${k} recortes en Cambios pendientes. Revisalos abajo y aplicá; se deshacen desde el Historial.`,
-    en: (k: string) => `${k} trims are now in Pending changes. Check them below and apply; they're undone from History.`,
+    es: (k: number) => `Listo: sumaste ${cant(k, 'recorte', 'recortes')} a lo que vas a aplicar. Mirá la barra de arriba y aplicá; se puede deshacer desde el Historial.`,
+    en: (k: number) => `Done: you added ${cant(k, 'trim', 'trims')} to what you are going to apply. Check the bar at the top and apply; you can undo it from History.`,
   },
   nada: { es: 'No hay silencios para recortar.', en: 'There are no silences to trim.' },
   nadaPorque: { es: 'No hay silencios para recortar (los que tienen el aviso no se pueden cortar: mirá abajo por qué).', en: "There are no silences to trim (the flagged ones can't be trimmed: see why below)." },
@@ -95,7 +96,7 @@ export default function Silencios({ onStaged }: { onStaged: () => void }) {
   const stage = async () => {
     try {
       await window.paila.trimStage([...chosen]); onStaged()
-      toast(T.pasados(n(chosen.size)))
+      toast(T.pasados(chosen.size))
     } catch (e) { toast(clean(e), 'error') }
   }
   const toggle = (id: number) => setChosen((c) => { const x = new Set(c); if (x.has(id)) x.delete(id); else x.add(id); return x })
@@ -135,7 +136,7 @@ export default function Silencios({ onStaged }: { onStaged: () => void }) {
           <tbody>{plan.items.map((p) => (
             <tr key={p.fileId}>
               <td><input type="checkbox" checked={chosen.has(p.fileId)} onChange={() => toggle(p.fileId)} /></td>
-              <td title={p.rel}>{p.rel.split('/').pop()}{p.note && <div className="muted">{p.note}</div>}</td>
+              <td><TemaFicha id={p.fileId} title={p.rel}>{p.rel.split('/').pop()}</TemaFicha>{p.note && <div className="muted">{p.note}</div>}</td>
               <td>{p.cutStart ? <>{T.seCortan(s(p.from))} {listen(p, 'start')}</> : <span className="muted">{p.silenceStart >= 2 ? T.noSeToca : '–'}</span>}</td>
               <td>{p.cutEnd ? <>{T.seCortan(s(p.duration - p.to))} {listen(p, 'end')}</> : <span className="muted">–</span>}</td>
               <td className="num">{mmss(p.to - p.from)} <span className="muted">{T.de(mmss(p.duration))}</span></td>
@@ -148,7 +149,7 @@ export default function Silencios({ onStaged }: { onStaged: () => void }) {
           <div className="box-head" style={{ cursor: 'pointer' }} onClick={() => setShowSkipped(!showSkipped)}>
             <b>{T.noSeRecortan(n(plan.skipped.length))}</b><span className="muted small push-right">{showSkipped ? T.ocultar : T.verPorQue}</span>
           </div>
-          {showSkipped && <table className="simple small"><tbody>{plan.skipped.map((k) => <tr key={k.fileId}><td title={k.rel}>{k.rel.split('/').pop()}</td><td className="muted">{k.why}</td></tr>)}</tbody></table>}
+          {showSkipped && <table className="simple small"><tbody>{plan.skipped.map((k) => <tr key={k.fileId}><td><TemaFicha id={k.fileId} title={k.rel}>{k.rel.split('/').pop()}</TemaFicha></td><td className="muted">{k.why}</td></tr>)}</tbody></table>}
         </div>
       )}
     </div>

@@ -3,11 +3,22 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, dialog, ipcMain, type BrowserWindow } from 'electron'
+import { carpetaDe } from '@paila/shared/appdata'
+import { textos } from '@paila/shared/idioma'
 import type { MudanzaAbierto } from '@paila/shared/types/mudanza'
 import { exportarTodo, leerMudanza, MUDANZA_EXT } from '@paila/core/mudanza'
 import { armarTraida, destinoDe, emparejarCarpeta, ponerTraida, TRAIDA, TRAIDA_VENTANA, type Plan } from '@paila/core/mudanza-traer'
 import { backupNow } from '@paila/core/backup'
 import type { Ctx } from '../context'
+
+const T = textos({
+  exportar: { es: 'Exportar todo', en: 'Export everything' },
+  todoDe: { es: 'Todo de PAILA', en: 'Everything in PAILA' },
+  traer: { es: 'Traer de otra compu', en: 'Bring from another computer' },
+  primero: { es: 'Primero elegí el archivo que armaste en la otra compu.', en: 'First pick the file you made on the other computer.' },
+  donde: { es: '¿Dónde está ahora esa carpeta de música?', en: 'Where is that music folder now?' },
+  ocupada: { es: (que: string) => `PAILA está ${que}. Esperá a que termine y probá de nuevo.`, en: (que: string) => `PAILA is ${que}. Wait for it to finish and try again.` },
+})
 
 const p2 = (n: number) => String(n).padStart(2, '0')
 const hoy = () => { const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}` }
@@ -25,8 +36,8 @@ export function registerMudanza(c: Ctx) {
   ipcMain.handle('mudanza:exportar', async () => {
     const win = c.win()
     const destino = await elegir(async () => (await dialog.showSaveDialog(win!, {
-      title: 'Exportar todo', defaultPath: path.join(app.getPath('documents'), `PAILA-todo-${hoy()}.${MUDANZA_EXT}`),
-      filters: [{ name: 'Todo de PAILA', extensions: [MUDANZA_EXT] }],
+      title: T.exportar, defaultPath: path.join(carpetaDe(app, 'documents'), `PAILA-todo-${hoy()}.${MUDANZA_EXT}`),
+      filters: [{ name: T.todoDe, extensions: [MUDANZA_EXT] }],
     })).filePath)
     if (!destino) return null
     const ventana = win ? await win.webContents.executeJavaScript(LEER_VENTANA) as Record<string, string> : {}
@@ -34,7 +45,7 @@ export function registerMudanza(c: Ctx) {
   })
 
   ipcMain.handle('mudanza:abrir', async (): Promise<MudanzaAbierto | null> => {
-    const file = await elegir(async () => (await dialog.showOpenDialog(c.win()!, { title: 'Traer de otra compu', properties: ['openFile'], filters: [{ name: 'Todo de PAILA', extensions: [MUDANZA_EXT] }] })).filePaths[0])
+    const file = await elegir(async () => (await dialog.showOpenDialog(c.win()!, { title: T.traer, properties: ['openFile'], filters: [{ name: T.todoDe, extensions: [MUDANZA_EXT] }] })).filePaths[0])
     if (!file) return null
     const resumen = leerMudanza(file)
     abierto = file
@@ -43,8 +54,8 @@ export function registerMudanza(c: Ctx) {
   })
 
   ipcMain.handle('mudanza:carpeta', async (_e, rootId: number, carpeta?: string) => {
-    if (!abierto) throw new Error('Primero elegí el archivo que armaste en la otra compu.')
-    const dir = carpeta ?? await elegir(async () => (await dialog.showOpenDialog(c.win()!, { title: '¿Dónde está ahora esa carpeta de música?', properties: ['openDirectory'] })).filePaths[0])
+    if (!abierto) throw new Error(T.primero)
+    const dir = carpeta ?? await elegir(async () => (await dialog.showOpenDialog(c.win()!, { title: T.donde, properties: ['openDirectory'] })).filePaths[0])
     if (!dir) return null
     const plan = await emparejarCarpeta(abierto, rootId, dir)
     planes.set(rootId, plan)
@@ -52,8 +63,8 @@ export function registerMudanza(c: Ctx) {
   })
 
   ipcMain.handle('mudanza:traer', async (_e, rootIds: number[]) => {
-    if (!abierto) throw new Error('Primero elegí el archivo que armaste en la otra compu.')
-    if (c.lib.ops.busy) throw new Error(`PAILA está ${c.lib.ops.busy}. Esperá a que termine y probá de nuevo.`)
+    if (!abierto) throw new Error(T.primero)
+    if (c.lib.ops.busy) throw new Error(T.ocupada(c.lib.ops.busy))
     const elegidos = rootIds.map((id) => planes.get(id)).filter((p): p is Plan => !!p)
     const conservar = c.lib.db.prepare("SELECT key, value FROM settings WHERE key LIKE 'claves.%'").all() as { key: string; value: string }[]
     // lo que había en esta PAILA no se pisa sin copia: un respaldo completo, además de la base que queda en respaldos al abrir

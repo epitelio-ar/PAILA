@@ -6,7 +6,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, Menu } from 'electron'
-import { macMenu } from '@paila/shared/menumac'
+import { appDataDe, asegurarAppData } from '@paila/shared/appdata'
+import { menuNapia } from './menu'
 import { textos } from '@paila/shared/idioma'
 import { registerNapia } from './ipc'
 import { readListFile } from './ajustes'
@@ -15,9 +16,17 @@ import { mirarVentana } from '@paila/core/prueba-espia'
 
 // El aviso al cerrar mientras baja (el idioma lo pone ajustes.ts al arrancar).
 const T = textos({
+  acercaDe: { es: 'Acerca de NAPIA', en: 'About NAPIA' },
   cortarYCerrar: { es: 'Cortar y cerrar', en: 'Stop and close' },
   seguirBajando: { es: 'Seguir bajando', en: 'Keep downloading' },
   todaviaBaja: { es: 'sockseek todavía está bajando.', en: 'sockseek is still downloading.' },
+  panel: { es: 'Panel de control para sockseek', en: 'Control panel for sockseek' },
+  acercaDetalle: {
+    es: 'Le da tus listas a sockseek, que busca y baja de Soulseek, y te muestra cómo va. Es parte de PAILA y es de código abierto (licencia AGPL-3.0).',
+    en: 'It gives your lists to sockseek, which searches and downloads from Soulseek, and shows you how it is going. It is part of PAILA and it is open source (AGPL-3.0 license).',
+  },
+  version: { es: (v: string) => `Versión ${v}`, en: (v: string) => `Version ${v}` },
+  cerrar: { es: 'Cerrar', en: 'Close' },
   siCerras: {
     es: 'Si cerrás, se corta. La próxima vez que abras NAPIA sigue sola donde quedó, con las listas que esperaban en la tanda.',
     en: 'If you close, it stops. The next time you open NAPIA it picks up on its own where it left off, with the lists that were waiting in the batch.',
@@ -25,10 +34,12 @@ const T = textos({
 })
 
 app.setName('NAPIA')
+// lo primero: si Windows no da la carpeta de datos de los programas, una de respaldo en vez de caerse (@paila/shared/appdata)
+asegurarAppData(app)
 if (process.env.NAPIA_USER_DATA) app.setPath('userData', process.env.NAPIA_USER_DATA)
 // En la portable, los datos van al lado del programa (como los de PAILA en PAILA-datos).
 else if (process.env.PORTABLE_EXECUTABLE_DIR) app.setPath('userData', path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'NAPIA-datos'))
-else app.setPath('userData', path.join(app.getPath('appData'), 'NAPIA'))
+else app.setPath('userData', path.join(appDataDe(app), 'NAPIA'))
 // Su propio botón en la barra de tareas (no se agrupa con PAILA aunque sea el mismo motor).
 app.setAppUserModelId('ar.paila.napia')
 
@@ -63,11 +74,21 @@ else {
 
   app.whenReady().then(() => {
     fs.mkdirSync(app.getPath('userData'), { recursive: true })
-    // en Mac, el menú de arriba (Edición para copiar y pegar, Salir), en el idioma de PAILA (lo pone ajustes.ts al arrancar)
-    if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate(macMenu('NAPIA') as never))
+    // el menú de arriba (Archivo, Edición, Ver, Ayuda: menu.ts), en el idioma de PAILA (lo pone ajustes.ts al arrancar).
+    // Lo que es de la pantalla (abrir una lista, Historial, la cuenta) se lo pasa a la ventana.
+    Menu.setApplicationMenu(Menu.buildFromTemplate(menuNapia({
+      mac: process.platform === 'darwin', desarrollo: !app.isPackaged,
+      enviar: (a) => { if (!win) return; if (win.isMinimized()) win.restore(); win.webContents.send('napia:menu', a) },
+      acercaDe: () => {
+        const o = { type: 'info' as const, title: T.acercaDe, message: `NAPIA · ${T.panel}`, detail: `${T.version(app.getVersion())}\n\n${T.acercaDetalle}`, buttons: [T.cerrar], noLink: true }
+        void (win ? dialog.showMessageBox(win, o) : dialog.showMessageBox(o))
+      },
+    }) as never))
     win = new BrowserWindow({
       show: !snapshot && !oculta && !bajarSola(process.argv), width: Number(process.env.PAILA_SNAPSHOT_SIZE?.split('x')[0]) || 1120, height: Number(process.env.PAILA_SNAPSHOT_SIZE?.split('x')[1]) || 860, minWidth: 760, minHeight: 560,
-      title: 'NAPIA', icon: path.join(__dirname, '../../build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), // en Windows, el .ico (cada medida dibujada aparte) backgroundColor: '#0e1013', autoHideMenuBar: true,
+      title: 'NAPIA', icon: path.join(__dirname, '../../build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), // en Windows, el .ico (cada medida dibujada aparte)
+      // el menú de arriba se ve siempre (antes este renglón quedaba dentro del comentario de arriba y salía el de Electron, en inglés)
+      backgroundColor: '#0e1013',
       // oculta, Chromium frena la ventana y no dibuja: las capturas por el puerto de depuración se quedarían esperando
       webPreferences: { preload: path.join(__dirname, '../preload/preload.js'), contextIsolation: true, sandbox: false, backgroundThrottling: !oculta },
     })

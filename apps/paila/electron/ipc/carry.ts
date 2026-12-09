@@ -19,7 +19,7 @@ const fmt = (x: number) => num(x)
 // Lo que se ve. Los nombres de la carpeta en el destino ("Playlist", "Selección") no se traducen: se escriben en el celular.
 const T = textos({
   sinLugarCel: {
-    es: (falta: number, hay: number) => `No alcanza el lugar en el celular: hacen falta ${(falta / 1e9).toFixed(2)} GB y hay ${(hay / 1e9).toFixed(2)} GB libres`,
+    es: (falta: number, hay: number) => `No alcanza el lugar en el celular: hacen falta ${num(falta / 1e9, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} GB y hay ${num(hay / 1e9, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} GB libres`,
     en: (falta: number, hay: number) => `There isn't enough space on the phone: ${num(falta / 1e9, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} GB are needed and there are ${num(hay / 1e9, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} GB free`,
   },
   llevando: { es: 'Llevando al celular', en: 'Taking it to the phone' },
@@ -28,7 +28,7 @@ const T = textos({
   preparando: { es: (x: string) => `Preparando: ${x}`, en: (x: string) => `Getting ready: ${x}` },
   alCelular: { es: (x: string) => `Al celular: ${x}`, en: (x: string) => `To the phone: ${x}` },
   resumen: {
-    es: (conv: number, cop: number, ya: number, llegaron: number | null, fallaron: number) => `${fmt(conv)} convertidos y ${fmt(cop)} copiados tal cual${ya ? `, ${ya} ya estaban` : ''}${llegaron != null ? `; ${fmt(llegaron)} llegaron al celular` : ''}${fallaron ? `, ${fallaron} no se pudieron` : ''}`,
+    es: (conv: number, cop: number, ya: number, llegaron: number | null, fallaron: number) => `${fmt(conv)} ${conv === 1 ? 'convertido' : 'convertidos'} y ${fmt(cop)} ${cop === 1 ? 'copiado' : 'copiados'} tal cual${ya ? `, ${fmt(ya)} ya ${ya === 1 ? 'estaba' : 'estaban'}` : ''}${llegaron != null ? `; ${fmt(llegaron)} ${llegaron === 1 ? 'llegó' : 'llegaron'} al celular` : ''}${fallaron ? `, ${fmt(fallaron)} no se ${fallaron === 1 ? 'pudo' : 'pudieron'}` : ''}`,
     en: (conv: number, cop: number, ya: number, llegaron: number | null, fallaron: number) => `${fmt(conv)} converted and ${fmt(cop)} copied as is${ya ? `, ${fmt(ya)} were already there` : ''}${llegaron != null ? `; ${fmt(llegaron)} reached the phone` : ''}${fallaron ? `, ${fmt(fallaron)} couldn't be done` : ''}`,
   },
   revisando: { es: 'Revisando para tu servidor', en: 'Checking for your server' },

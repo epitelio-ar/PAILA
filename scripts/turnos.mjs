@@ -113,6 +113,29 @@ export function textoAviso(a) {
   return `${NOMBRE[a.tipo]}: ${a.quien} — ${a.que}${desde}${pid}`
 }
 
+// ── Cuánto trabaja la PC de verdad (el autor, 08/12: "la pc no está tan exigida como para ir tan lento con los turnos") ──────
+/** Por debajo de este uso de CPU (en %), lo pesado arranca aunque haya otras cosas andando: la PC tiene lugar. */
+export const CPU_LIBRE = 60
+
+/** Uso de CPU de toda la PC en %, medido durante `ms` (en Windows no hay loadavg: se comparan los tiempos de os.cpus()). */
+export async function cargaCpu(ms = 3000) {
+  const tomar = () => os.cpus().reduce((a, c) => { const t = c.times; a.ocio += t.idle; a.total += t.user + t.nice + t.sys + t.idle + t.irq; return a }, { ocio: 0, total: 0 })
+  const a = tomar()
+  await new Promise((r) => setTimeout(r, ms))
+  const b = tomar(), total = b.total - a.total
+  return total > 0 ? Math.round(100 * (1 - (b.ocio - a.ocio) / total)) : 0
+}
+
+/**
+ * Qué frena a algo pesado, según cuánto trabaja la PC. Una medición frena siempre (necesita la PC quieta). Lo demás (otro
+ * proyecto, tests sueltos de otra sesión, audio, el laboratorio) frena solo si la CPU ya está ocupada: con lugar, se comparte.
+ */
+export function queFrena({ activos = [], esperar = [], carga = 100 }) {
+  const siempre = activos.filter((a) => a.tipo === 'medicion').map((a) => a.texto)
+  if (carga < CPU_LIBRE) return siempre
+  return [...activos.filter((a) => a.tipo !== 'copia').map((a) => a.texto), ...esperar]
+}
+
 // ── Qué está pesado en la PC ─────────────────────────────────────────────────────────────────────────────────────────────
 /**
  * Qué procesos pesados hay andando y si hay que esperarlos. `procesos`: [{ pid, nombre, ruta, cmd }] (como Win32_Process).

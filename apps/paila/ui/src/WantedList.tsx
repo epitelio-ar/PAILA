@@ -5,7 +5,8 @@ import type { PlaylistNode, WantedCriteria, WantedFormat, WantedItem, WantedQue,
 import { duration, n } from './format'
 import { toast } from './toast'
 import { Nota, Boton, Info } from '@paila/diseno'
-import { textos } from '@paila/shared/idioma'
+import { cant, textos } from '@paila/shared/idioma'
+import { TemaFicha } from './ficha'
 
 /** Lo mismo que core/wanted.ts soloQue: "calidad", un tema que ya tenés; "faltan", uno que no. */
 const enQue = (i: WantedItem, que: WantedQue) => que === 'todo' || (que === 'calidad') === (i.fileId != null)
@@ -35,9 +36,9 @@ const T = textos({
   rFalta: { es: 'te falta', en: 'missing' },
   rFaltaH: { es: 'No lo tenés: está en una lista que trajiste, o un archivo tuyo tiene este título pero suena como otro tema (lo encontró Duplicados).', en: "You don't have it: it's on a list you brought in, or one of your files has this title but sounds like another track (found by Duplicates)." },
   rFaltaDisco: { es: 'falta del disco', en: 'missing from album' },
-  rFaltaDiscoH: { es: 'Le falta a un disco tuyo: está en su lista de temas oficial y no lo tenés (lo encontró Discos completos).', en: "It's missing from one of your albums: it's on its official track list and you don't have it (found by Complete albums)." },
+  rFaltaDiscoH: { es: 'Le falta a un disco tuyo: está en su lista de temas oficial y no lo tenés (lo encontró Discos y tapas).', en: "It's missing from one of your albums: it's on its official track list and you don't have it (found by Albums and covers)." },
   rMp3: { es: 'puede venir de un MP3', en: 'may come from an MP3' },
-  rMp3H: { es: 'Suena completo (B), pero se corta de golpe en 19,5 kHz, justo donde corta un MP3 de unos 256 kbps: puede ser el master o un MP3 pasado a FLAC. Conviene buscar el original sin pérdida.', en: "It sounds complete (B), but it cuts off sharply at 19.5 kHz, right where a ~256 kbps MP3 cuts: it may be the master or an MP3 converted to FLAC. It's worth looking for the lossless original." },
+  rMp3H: { es: 'Suena completo (B), pero se corta de golpe en 19,5 kHz, justo donde corta un MP3 de unos 256 kbps: puede que la grabación original sea así, o que sea un MP3 pasado a FLAC. Conviene buscar el original sin pérdida.', en: "It sounds complete (B), but it cuts off sharply at 19.5 kHz, right where a ~256 kbps MP3 cuts: the original recording may be like that, or it may be an MP3 converted to FLAC. It's worth looking for the lossless original." },
   cMp3: { es: 'Sin pérdida que pueden venir de un MP3 (buscar el original)', en: 'Lossless that may come from an MP3 (look for the original)' },
   cBad: { es: 'Nota D o F', en: 'Grade D or F' },
   cBadH: { es: 'Calidad baja de verdad: conviene conseguir otra.', en: 'Really poor quality: worth getting another one.' },
@@ -46,7 +47,7 @@ const T = textos({
   cFakes: { es: 'Lossless falsos e inflados', en: 'Fake and inflated lossless' },
   cRekordbox: { es: 'Formatos que Rekordbox no lee', en: "Formats Rekordbox can't read" },
   limpiando: { es: 'Limpiando los nombres…', en: 'Cleaning up the names…' },
-  limpiandoTip: { es: 'Por ahora ves los nombres como están en los tags. PAILA los está limpiando como haría "Arreglar nombres" (sin tocar tus archivos); en unos segundos se actualizan solos.', en: 'For now you see the names as they are in the tags. PAILA is cleaning them up the way "Fix names" would (without touching your files); in a few seconds they update by themselves.' },
+  limpiandoTip: { es: 'Por ahora ves los nombres como están en los tags. PAILA los está limpiando como haría "Arreglar nombres y tags" (sin tocar tus archivos); en unos segundos se actualizan solos.', en: 'For now you see the names as they are in the tags. PAILA is cleaning them up the way "Fix names and tags" would (without touching your files); in a few seconds they update by themselves.' },
   queIncluir: { es: 'Qué incluir', en: 'What to include' },
   bajarNapia: { es: 'Bajar con NAPIA', en: 'Download with NAPIA' },
   qCalidad: { es: (k: string) => `Mejorar lo que tengo (${k})`, en: (k: string) => `Improve what I have (${k})` },
@@ -55,7 +56,7 @@ const T = textos({
   qFaltanTip: { es: 'Temas que no tenés: los que les faltan a tus discos, los de listas traídas y los que sumaste a mano', en: "Tracks you don't have: the ones missing from your albums, from lists you brought in and the ones you added by hand" },
   qTodo: { es: (k: string) => `Todo (${k})`, en: (k: string) => `Everything (${k})` },
   noSoulseek: { es: (d: string) => `No está en Soulseek (${d})`, en: (d: string) => `Not on Soulseek (${d})` },
-  noSoulseekTip: { es: 'La última vez que NAPIA lo buscó no lo consiguió: probá «Buscar en…» o más adelante', en: "The last time NAPIA searched for it, it didn't find it: try «Search on…» or later" },
+  noSoulseekTip: { es: 'La última vez que NAPIA lo buscó no lo consiguió: probá «Buscar en…» o volvé a intentar más adelante', en: "The last time NAPIA searched for it, it didn't find it: try «Search on…», or try again later" },
   qTodoTip: { es: 'Las dos cosas juntas', en: 'Both together' },
   bajarNapiaTip: { es: 'Abre NAPIA (el panel para sockseek que viene con PAILA) con esta lista ya cargada', en: 'Opens NAPIA (the sockseek panel that comes with PAILA) with this list already loaded' },
   soloPlaylist: { es: 'Solo de esta playlist', en: 'Only from this playlist' },
@@ -89,9 +90,9 @@ const T = textos({
   conviene: { es: (w: string) => `Conviene: ${w}`, en: (w: string) => `Worth getting: ${w}` },
   deLista: { es: 'Viene de una lista que trajiste (Traer una lista): cuando llegue por la Bandeja, entra solo a esa playlist', en: "Comes from a list you brought in (Bring in a list): when it arrives through the Inbox, it goes into that playlist by itself" },
   ymas: { es: (c: string) => `… y ${c} más. Usá la búsqueda o el filtro de estado.`, en: (c: string) => `… and ${c} more. Use the search or the status filter.` },
-  guardada: { es: (c: string, m: string) => `Lista guardada: ${c} temas${m ? ` (${m} nuevos quedaron "pedidos")` : ''}.`, en: (c: string, m: string) => `List saved: ${c} tracks${m ? ` (${m} new ones are now "requested")` : ''}.` },
+  guardada: { es: (c: number, m: number) => `Lista guardada: ${cant(c, 'tema', 'temas')}${m ? ` (${cant(m, 'nuevo quedó como "pedido"', 'nuevos quedaron como "pedidos"')})` : ''}.`, en: (c: number, m: number) => `List saved: ${cant(c, 'track', 'tracks')}${m ? ` (${cant(m, 'new one is', 'new ones are')} now "requested")` : ''}.` },
   bandejaNapia: { es: (d: string) => ` La Bandeja ahora vigila ${d}: lo que baje NAPIA aparece ahí para pasarlo a tu Música.`, en: (d: string) => ` The Inbox now watches ${d}: what NAPIA downloads shows up there, ready to move into your Music.` },
-  abriendoNapia: { es: (c: string) => `Abriendo NAPIA con ${c} temas. Ahí elegís dónde guardar y tocás "Bajar".`, en: (c: string) => `Opening NAPIA with ${c} tracks. There you pick where to save and tap "Download".` },
+  abriendoNapia: { es: (c: number) => `Abriendo NAPIA con ${cant(c, 'tema', 'temas')}. Ahí elegís dónde guardar y tocás "Bajar".`, en: (c: number) => `Opening NAPIA with ${cant(c, 'track', 'tracks')}. There you pick where to save and tap "Download".` },
 })
 // idioma-ok (nombres de tiendas)
 export const SITES = [
@@ -170,7 +171,7 @@ export function WantedList() {
     try {
       const r = await window.paila.exportWanted(format, onlyNew, playlistId, que)
       if (!r) return
-      toast(T.guardada(n(r.count), r.marked ? n(r.marked) : ''))
+      toast(T.guardada(r.count, r.marked ?? 0))
       if (crit) load(crit)
     } catch (e) { toast(clean(e), 'error') }
   }
@@ -179,7 +180,7 @@ export function WantedList() {
     try {
       const r = await window.paila.wantedToNapia(onlyNew, playlistId, que)
       if (!r) return
-      toast(T.abriendoNapia(n(r.count)) + (r.bandeja ? T.bandejaNapia(r.bandeja) : ''))
+      toast(T.abriendoNapia(r.count) + (r.bandeja ? T.bandejaNapia(r.bandeja) : ''))
       if (crit) load(crit)
     } catch (e) { toast(clean(e), 'error') }
   }
@@ -249,7 +250,7 @@ export function WantedList() {
               <div key={i.key} role="row" className={`wl-fila ${i.status === 'ignorar' || i.status === 'reemplazado' ? 'skipped' : ''}`}>
                 <span>{i.grade ? <Nota grade={i.grade} title={T.notaHoy} /> : <b className="grade">–</b>}</span>
                 <span className="wl-tema" title={`${i.artist} — ${i.title}${donde ? `\n${donde}` : ''}`}>
-                  <span className="ellipsis"><b>{i.artist || T.desconocido}</b> — {i.title}</span>
+                  <TemaFicha id={i.fileId} className="ellipsis"><b>{i.artist || T.desconocido}</b> — {i.title}</TemaFicha>
                   {donde && <span className="ellipsis muted small">{donde}</span>}
                 </span>
                 {/* la nota ya tiene su columna: no se repite acá */}

@@ -10,6 +10,7 @@ import { app } from 'electron'
 import { sockseekCsv, type ExportTrack } from '@paila/core/listexport'
 import { SockseekRun } from '@paila/core/sockseek/run'
 import { LENTITUD, escalar, vigilar } from '@paila/core/sockseek/lentitud'
+import { escalarAtasco } from '@paila/core/sockseek/relevo'
 import { VigiaMuestras, sacarMuestra } from '@paila/core/sockseek/muestra'
 import { rutasTrabajo } from '@paila/core/sockseek/carpetas'
 import type { ControlCalidad, CorridaOtraFuente } from '@paila/core/sockseek/control'
@@ -24,6 +25,9 @@ export const extraArgs = () => [...(process.env.NAPIA_EXTRA_ARGS ?? '').matchAll
 
 /** Cuándo una fuente es muy lenta (core/sockseek/lentitud.ts). */
 export const lentitud = () => escalar(LENTITUD, Number(process.env.NAPIA_LENTO_ESCALA) || 1)
+
+/** Cuánto se espera un atasco antes de relanzar (core/sockseek/relevo.ts): los minutos elegidos, con la misma escala. */
+export const atasco = (min: number) => escalarAtasco({ espera: min * 60_000 }, Number(process.env.NAPIA_LENTO_ESCALA) || 1)
 
 /** Un pedazo de cada tema mientras baja, con la revisión de siempre (`carpeta`: donde sockseek deja los pedazos de esa corrida). */
 export const muestrasDe = (carpeta: string, ffmpeg: string | null, revisor: Revisor, calidad: Calidad) => (ffmpeg && revisor.revisar

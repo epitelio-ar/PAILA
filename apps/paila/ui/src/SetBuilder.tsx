@@ -7,6 +7,7 @@ import { Boton, Cabecera, Columnas, Info, PantallaVacia, Pestanas, Pildora, Rico
 import { textos, num, plural } from '@paila/shared/idioma'
 import EnergiaMarcas from './EnergiaMarcas'
 import { conTeclado } from './conTeclado'
+import { TemaFicha } from './ficha'
 
 const T = textos({
   camelot: {
@@ -43,16 +44,16 @@ const T = textos({
   },
   info: {
     es: 'Elegí una playlist: PAILA muestra la curva de energía y cómo pega cada tema con el siguiente. Tocá un tema para ver qué conviene poner después.',
-    en: 'Pick a playlist: PAILA shows the energy curve and how each track fits the next one. Tap a track to see what is best to play after it.',
+    en: 'Pick a playlist: PAILA shows the energy curve and how each track fits the next one. Click a track to see what is best to play after it.',
   },
   detalleCurva: {
     es: (i: number, quien: string, titulo: string, e: number | string) => `${i}. ${quien}${titulo}: energía ${e}`,
     en: (i: number, quien: string, titulo: string, e: number | string) => `${i}. ${quien}${titulo}: energy ${e}`,
   },
   pases: { es: (avg: number) => `Pases: promedio **${avg}**/100 {info}`, en: (avg: number) => `Transitions: average **${avg}**/100 {info}` },
-  flojos: { es: '{n} flojos', en: '{n} weak' },
+  flojos: { es: (k: number): string => (k === 1 ? '{n} flojo' : '{n} flojos'), en: (_k: number): string => '{n} weak' },
   sinTono: {
-    es: (a: number, b: number) => `${a} de ${b} temas todavía no tienen tono: el análisis no los midió (pantalla Análisis). Sin tono, el pase se calcula solo con el BPM y la energía.`,
+    es: (a: number, b: number) => `${num(a)} de ${num(b)} ${plural(b, 'tema', 'temas')} todavía no ${a === 1 ? 'tiene tono: el análisis no lo midió' : 'tienen tono: el análisis no los midió'} (pantalla Análisis). Sin tono, el pase se calcula solo con el BPM y la energía.`,
     en: (a: number, b: number) => `${a} of ${b} ${plural(b, 'track doesn\'t', 'tracks don\'t')} have a key yet: the analysis hasn't measured ${a === 1 ? 'it' : 'them'} (Analysis screen). Without a key, the transition is calculated from the BPM and energy only.`,
   },
   curva: { es: 'Curva de energía', en: 'Energy curve' },
@@ -61,7 +62,7 @@ const T = textos({
   colTono: { es: 'Tono', en: 'Key' },
   colEnergia: { es: 'Energía', en: 'Energy' },
   colPase: { es: 'Pase al siguiente', en: 'Transition to next' },
-  tocaVer: { es: 'Tocá para ver qué poner después', en: 'Tap to see what to play next' },
+  tocaVer: { es: 'Tocá para ver qué poner después', en: 'Click to see what to play next' },
   pildoraTitulo: {
     es: (tono: string, bpm: string, e: string) => `Tono: ${tono} · BPM ${bpm} · energía ${e}`,
     en: (tono: string, bpm: string, e: string) => `Key: ${tono} · BPM ${bpm} · energy ${e}`,
@@ -113,7 +114,7 @@ function SetCurvePage({ playlists, tabs }: { playlists: PlaylistNode[]; tabs: Re
       {tabs}
       <div className="row">
         <select value={plId ?? ''} onChange={(e) => setPlId(Number(e.target.value))}>{lists.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.count})</option>)}</select>
-        {avg != null && <span className="small"><Rico texto={T.pases(avg)} partes={{ info: <Info tip={T.pase} /> }} />{weak ? <> · <Rico texto={T.flojos} partes={{ n: <b className="doubt">{weak}</b> }} /></> : null}</span>}
+        {avg != null && <span className="small"><Rico texto={T.pases(avg)} partes={{ info: <Info tip={T.pase} /> }} />{weak ? <> · <Rico texto={T.flojos(weak)} partes={{ n: <b className="doubt">{weak}</b> }} /></> : null}</span>}
       </div>
       {!curve ? <div className="spinner" /> : (
         <>
@@ -129,7 +130,7 @@ function SetCurvePage({ playlists, tabs }: { playlists: PlaylistNode[]; tabs: Re
               return (
                 <div key={`${t.id}-${i}`} className={`box-row${from === t.id ? ' selected' : ''}`} style={{ display: 'grid', gridTemplateColumns: '28px 1fr 70px 56px 62px 190px', gap: 8, cursor: 'pointer' }} onClick={() => setFrom(t.id)} {...conTeclado(() => setFrom(t.id))} title={T.tocaVer}>
                   <span className="muted num">{i + 1}</span>
-                  <span className="ellipsis">{t.artist ? <span className="muted">{t.artist} – </span> : null}{t.title}</span>
+                  <TemaFicha id={t.id} className="ellipsis">{t.artist ? <span className="muted">{t.artist} – </span> : null}{t.title}</TemaFicha>
                   <span className="num">{t.bpm ? num(t.bpm) : '—'}</span>
                   <span className="num">{t.camelot ?? '—'}</span>
                   <span className="num">{t.energy ?? '—'}</span>
@@ -152,7 +153,7 @@ function SetCurvePage({ playlists, tabs }: { playlists: PlaylistNode[]; tabs: Re
               {next.map((s) => (
                 <div key={s.track.id} className="box-row" style={{ display: 'grid', gridTemplateColumns: '56px 1fr auto', gap: 8, cursor: 'default' }}>
                   <Pildora tone={tone(s.transition)}>{s.transition.score}</Pildora>
-                  <span className="ellipsis">{s.track.artist ? <span className="muted">{s.track.artist} – </span> : null}{s.track.title}<div className="muted small">{s.why}</div></span>
+                  <span className="ellipsis"><TemaFicha id={s.track.id}>{s.track.artist ? <span className="muted">{s.track.artist} – </span> : null}{s.track.title}</TemaFicha><div className="muted small">{s.why}</div></span>
                   <span>{s.inPlaylist && <Pildora tone="acento">{T.enEstaPlaylist}</Pildora>}</span>
                 </div>
               ))}

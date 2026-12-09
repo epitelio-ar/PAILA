@@ -75,12 +75,17 @@ export async function writeSafe(c: WriteCtx, jid: number, fileId: number, file: 
   let fromOrig: Promise<string> | null = null
   const hashOrig = () => (fromOrig ??= hashBefore(c.ffmpeg, file))
   let replaced = false
+  // lo que cambia, guardado y verificado (se rearma el original desde ahí): solo lee el original y el temporal
+  const respaldo = () => { fs.mkdirSync(path.dirname(w.delta), { recursive: true }); return saveDelta(file, w.tmp, w.delta, { fileId, rel: w.rel }) }
+  let r: Awaited<ReturnType<typeof saveDelta>> | null = null
   try {
     let md5: string | null = null
     const exactly = w.restore ? await w.restore(w.tmp, file) : false
     if (exactly) md5 = stored
     else {
-      fs.copyFileSync(file, w.tmp)
+      // la copia, sin trabar el proceso principal (se escriben varios temas a la vez: con la copia de antes, mientras uno copiaba
+      // los demás quedaban esperando; velocidad, 08/12/2026)
+      await fs.promises.copyFile(file, w.tmp)
       const before = stored ? Promise.resolve(stored) : hashOrig()
       before.then((h) => c.journal.hash(jid, h), () => {}) // el error se informa abajo, al esperarla
       const pre = (() => { try { return readTags(file, { exact: true }) } catch { return null } })() // ¿se pierde algo que no se tocaba? (el año de unos AIFF)
@@ -114,21 +119,29 @@ export async function writeSafe(c: WriteCtx, jid: number, fileId: number, file: 
           if (!same) throw new Error(T.campo(k))
         }
         const lost = pre && TAG_FIELDS.find((k) => !(k in change) && pre[k] !== back[k]); if (lost) throw new Error(T.sePerdia(lost))
-        return checkSameAudio(c.ffmpeg, tmp, await before, T.guardar, stored ? hashOrig : undefined)
+        // La huella del sonido (ffmpeg decodifica el temporal) y el respaldo liviano (leer y comparar bytes) van a la vez: los dos
+        // solo leen, y el original se reemplaza recién cuando terminaron bien los dos (velocidad, 08/12/2026). Se espera a los dos
+        // aunque uno falle, para no sacar el temporal mientras el otro lo lee. Si el sonido no dio igual, lo que se alcanzó a
+        // guardar del respaldo queda sin anotar (como cuando no rearma) y el archivo no se toca.
+        const guardado = respaldo()
+        const [delta, hash] = await Promise.allSettled([guardado, (async () => checkSameAudio(c.ffmpeg, tmp, await before, T.guardar, stored ? hashOrig : undefined))()])
+        if (hash.status === 'rejected') throw hash.reason
+        if (delta.status === 'rejected') throw delta.reason
+        r = delta.value
+        return hash.value
       }
       try { md5 = await attempt(false) } catch (e) {
         // MP3 con el último cuadro cortado justo antes del tag viejo del final (ID3v1): el decodificador lo lee como sonido.
         // Se empieza de nuevo desde el original y se guarda dejando ese tag como estaba (la huella lo verifica de nuevo).
         if (ext !== 'mp3' || !(e instanceof SoundChanged) || !readId3v1(file)) throw e
-        fs.copyFileSync(file, w.tmp)
+        await fs.promises.copyFile(file, w.tmp)
         try { md5 = await attempt(true) } catch (e2) {
           throw new Error(T.id3v1((e2 as Error).message))
         }
       }
     }
-    // lo que cambia, guardado y verificado (se rearma el original desde ahí) antes de reemplazar
-    fs.mkdirSync(path.dirname(w.delta), { recursive: true })
-    const r = await saveDelta(file, w.tmp, w.delta, { fileId, rel: w.rel })
+    // deshaciendo byte a byte no hubo verificación del sonido: el respaldo va acá, antes de reemplazar
+    if (!r) r = await respaldo()
     c.journal.phase(jid, 'respaldo', { pos: r.pos })
     sync(w.tmp)
     replace(w.tmp, file) // nunca queda un archivo a medias

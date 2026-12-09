@@ -2,21 +2,20 @@
 import logo from './assets/logo.png'
 import { useMemo, useState } from 'react'
 import type { FolderProposal } from '@paila/shared/types'
-import { n } from './format'
 import { Aviso, Boton, Cabecera, Festejo, Rico } from '@paila/diseno'
-import { textos } from '@paila/shared/idioma'
+import { cant, num, textos } from '@paila/shared/idioma'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const T = textos({
   titulo: { es: 'Carpetas → Playlists', en: 'Folders → Playlists' },
   sub: { es: 'Convertí tus carpetas-playlist en playlists de verdad, sin mover archivos.', en: 'Turn your playlist-folders into real playlists, without moving any files.' },
   ayuda: {
-    es: 'Muchas veces usás una carpeta como si fuera una playlist (por ejemplo una fecha o un evento). PAILA mira tus carpetas de **Música**, distingue las que son un **álbum** de las que son una **playlist** y te deja crear playlists de verdad con los mismos temas y el mismo orden. **No mueve ni copia archivos**: las carpetas quedan como están. Para ordenarlas después, usá Organizar carpetas.',
+    es: 'Muchas veces usás una carpeta como si fuera una playlist (por ejemplo una fecha o un evento). PAILA mira tus carpetas de **Música**, distingue las que son un **disco** de las que son una **playlist** y te deja crear playlists de verdad con los mismos temas y el mismo orden. **No mueve ni copia archivos**: las carpetas quedan como están. Para ordenarlas después, usá Organizar carpetas.',
     en: "Often you use a folder as if it were a playlist (a date or an event, say). PAILA looks at your **Music** folders, tells the **albums** from the **playlists**, and lets you create real playlists with the same tracks in the same order. **It doesn't move or copy any files**: your folders stay as they are. To tidy them up afterwards, use Organize folders.",
   },
   playlist: { es: 'Playlist', en: 'Playlist' }, // idioma-ok
   playlistAyuda: { es: 'Temas de varios artistas mezclados', en: 'Tracks from several artists mixed together' },
-  album: { es: 'Álbum', en: 'Album' },
+  album: { es: 'Disco', en: 'Album' },
   albumAyuda: { es: 'Temas de un mismo disco o artista', en: 'Tracks from one album or artist' },
   dudosa: { es: 'Dudosa', en: 'Unsure' },
   dudosaAyuda: { es: 'PAILA no está segura', en: "PAILA isn't sure" },
@@ -24,26 +23,26 @@ const T = textos({
   denuevo: { es: 'Analizar de nuevo', en: 'Scan again' },
   analizar: { es: 'Analizar mis carpetas', en: 'Scan my folders' },
   resumen: {
-    es: (t: number, p: number, a: number, d: number) => `${t} carpetas con 3 temas o más: ${p} parecen playlists, ${a} álbumes y ${d} dudosas.`,
-    en: (t: number, p: number, a: number, d: number) => `${t} folders with 3 tracks or more: ${p} look like playlists, ${a} like albums and ${d} are unsure.`,
+    es: (t: number, p: number, a: number, d: number) => `${cant(t, 'carpeta', 'carpetas')} con 3 temas o más. Parecen playlists: ${num(p)} · discos: ${num(a)} · dudosas: ${num(d)}.`,
+    en: (t: number, p: number, a: number, d: number) => `${cant(t, 'folder', 'folders')} with 3 tracks or more. Look like playlists: ${num(p)} · albums: ${num(a)} · unsure: ${num(d)}.`,
   },
   listoTitulo: {
-    es: (c: string, t: string) => `Listo: ${c} playlists nuevas con ${t} temas.`,
-    en: (c: string, t: string) => `Done: ${c} new playlists with ${t} tracks.`,
+    es: (c: number, t: number) => `Listo: ${cant(c, 'playlist nueva', 'playlists nuevas')} con ${cant(t, 'tema', 'temas')}.`,
+    en: (c: number, t: number) => `Done: ${cant(c, 'new playlist', 'new playlists')} with ${cant(t, 'track', 'tracks')}.`,
   },
   listoCuerpo: { es: 'Mirá la sección Playlists de la barra lateral. No se movió ni copió ningún archivo.', en: 'Look in the Playlists section of the sidebar. No files were moved or copied.' },
   crear: {
-    es: (c: string, t: string) => `Crear ${c} playlists (${t} temas)`,
-    en: (c: string, t: string) => `Create ${c} playlists (${t} tracks)`,
+    es: (c: number, t: number) => `Crear ${cant(c, 'playlist', 'playlists')} (${cant(t, 'tema', 'temas')})`,
+    en: (c: number, t: number) => `Create ${cant(c, 'playlist', 'playlists')} (${cant(t, 'track', 'tracks')})`,
   },
   todas: { es: 'Mostrar todas', en: 'Show all' },
   soloPlaylists: { es: 'Solo playlists', en: 'Playlists only' },
   soloDudosas: { es: 'Solo dudosas', en: 'Unsure only' },
-  soloAlbumes: { es: 'Solo álbumes', en: 'Albums only' },
+  soloAlbumes: { es: 'Solo discos', en: 'Albums only' },
   yaExiste: { es: 'Si ya existe una playlist con ese nombre, se completa en vez de duplicarla.', en: 'If a playlist with that name already exists, it gets filled in instead of duplicated.' },
-  temas: { es: (c: string) => `${c} temas`, en: (c: string) => `${c} tracks` },
-  masCarpetas: { es: (k: number) => `… y ${k} carpetas más.`, en: (k: number) => `… and ${k} more folders.` },
-  ninguna: { es: 'No encontré carpetas con 3 temas o más en tu Música.', en: "I didn't find any folders with 3 tracks or more in your Music." },
+  temas: { es: (c: number) => cant(c, 'tema', 'temas'), en: (c: number) => cant(c, 'track', 'tracks') },
+  masCarpetas: { es: (k: number) => `… y ${cant(k, 'carpeta', 'carpetas')} más.`, en: (k: number) => `… and ${cant(k, 'more folder', 'more folders')}.` },
+  ninguna: { es: 'No hay carpetas con 3 temas o más en tu Música.', en: "There are no folders with 3 tracks or more in your Music." },
 })
 const KIND = {
   playlist: { get label() { return T.playlist }, get help() { return T.playlistAyuda } },
@@ -70,7 +69,7 @@ export default function FolderPlaylists({ onCreated }: { onCreated: () => void }
     setBusy(true)
     try {
       const r = await window.paila.createPlaylistsFromFolders([...picked])
-      setMsg({ ok: true, titulo: T.listoTitulo(n(r.created), n(r.tracks)), cuerpo: T.listoCuerpo })
+      setMsg({ ok: true, titulo: T.listoTitulo(r.created, r.tracks), cuerpo: T.listoCuerpo })
       onCreated()
     } catch (e) { setMsg({ ok: false, titulo: clean(e) }) } finally { setBusy(false) }
   }
@@ -90,7 +89,7 @@ export default function FolderPlaylists({ onCreated }: { onCreated: () => void }
 
       {props && props.length > 0 && (<>
         <div className="actionbar">
-          <Boton disabled={busy || !picked.size} onClick={create}>{T.crear(n(picked.size), n(total))}</Boton>
+          <Boton disabled={busy || !picked.size} onClick={create}>{T.crear(picked.size, total)}</Boton>
           <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
             <option value="todas">{T.todas}</option><option value="playlist">{T.soloPlaylists}</option><option value="dudosa">{T.soloDudosas}</option><option value="album">{T.soloAlbumes}</option>
           </select>
@@ -101,7 +100,7 @@ export default function FolderPlaylists({ onCreated }: { onCreated: () => void }
             <label key={p.dir} className="box choice">
               <input type="checkbox" checked={picked.has(p.dir)} onChange={(e) => setPicked((s) => { const t = new Set(s); e.target.checked ? t.add(p.dir) : t.delete(p.dir); return t })} />
               <div className="choice-body">
-                <div><b>{p.name}</b> <span className={`pill pill-${{ playlist: "green", album: "blue", dudosa: "amber" }[p.kind]}`} title={KIND[p.kind].help}>{KIND[p.kind].label}</span> <span className="muted small">{T.temas(n(p.count))}</span></div>
+                <div><b>{p.name}</b> <span className={`pill pill-${{ playlist: "green", album: "blue", dudosa: "amber" }[p.kind]}`} title={KIND[p.kind].help}>{KIND[p.kind].label}</span> <span className="muted small">{T.temas(p.count)}</span></div>
                 <div className="muted small" title={p.dir}>{p.dir}</div>
                 <div className="muted small">{p.reason} · {p.sample.join(' · ')}</div>
               </div>

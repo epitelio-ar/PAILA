@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   abrirPuerto, datosDeRed, hayConexion, isPrivateIp, natpmpMapRequest, parseDefaultGateway, parseDescription, parseNatpmp, parsePortTest,
-  parseSoap, probarDesdeAfuera, soapEnvelope, ssdpLocation, type Red,
+  parseSoap, probarDesdeAfuera, soapEnvelope, ssdpLocation, vigiaConexion, type Red,
 } from '@paila/core/sockseek/router'
 
 const DESC = `<?xml version="1.0"?><root xmlns="urn:schemas-upnp-org:device-1-0"><device><friendlyName>Router de la casa</friendlyName>
@@ -163,5 +163,20 @@ describe('piezas', () => {
     expect(parsePortTest('IP: 1.2.3.4 Port: 2416/tcp OPEN.', 2416)).toBe('abierto')
     expect(parsePortTest('IP: 1.2.3.4 Port: 2417/tcp OPEN.', 2416)).toBeNull()
     expect(await probarDesdeAfuera(2416, routerFalso().red)).toBe('abierto')
+  })
+})
+
+describe('vigiaConexion: el router trabado mientras sockseek trabaja', () => {
+  it('dos pruebas seguidas sin conexión lo marcan trabado; la primera que anda lo destraba (no queda trabado toda la lista)', () => {
+    const v = vigiaConexion()
+    expect(v.anotar(false)).toBe(null)
+    expect(v.anotar(true)).toBe(null) // una sola falla no alcanza
+    expect(v.anotar(false)).toBe(null)
+    expect(v.anotar(false)).toBe('trabado')
+    expect(v.anotar(false)).toBe(null) // ya avisó
+    expect(v.trabado()).toBe(true)
+    expect(v.anotar(true)).toBe('volvio')
+    expect(v.trabado()).toBe(false)
+    expect(v.anotar(true)).toBe(null)
   })
 })

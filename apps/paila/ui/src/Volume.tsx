@@ -6,7 +6,7 @@ import AlbumsGain from './AlbumsGain'
 
 const T = textos({
   titulo: { es: 'Volumen parejo', en: 'Even volume' },
-  sub: { es: 'Que todos tus temas suenen al mismo volumen, sueltos o en disco.', en: 'Make all your tracks play at the same loudness, loose or in albums.' },
+  sub: { es: 'Que todos tus temas suenen al mismo volumen, sueltos o en disco.', en: 'Make all your tracks play at the same loudness, single tracks or whole albums.' },
 })
 
 export default function Volume({ onStaged }: { onStaged: () => void }) {

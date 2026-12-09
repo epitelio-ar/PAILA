@@ -4,18 +4,21 @@ import path from 'node:path'
 import { ipcMain } from 'electron'
 import { findDuplicates } from '@paila/core/duplicates'
 import { spaceTree } from '@paila/core/space'
-import { purgeTrash, trashSummary, trashUsage } from '@paila/core/purge'
+import { firmaPapelera, purgeTrash, trashSummary, trashUsage } from '@paila/core/purge'
 import type { Ctx } from '../context'
+import { planEnHilo } from '../plan-hilo'
+import { Hilo } from '@paila/core/hilo'
+import type { PapeleraJob } from '@paila/core/papeleraworker'
 import { registerEstado } from './estado'
 import { guardarRepetidos, repetidosAlDia } from '@paila/core/repetidos-guardados'
-import type { OrganizeOptions } from '@paila/shared/types'
+import type { OrganizeOptions, TrashSummary } from '@paila/shared/types'
 import { cant, textos } from '@paila/shared/idioma'
 
 // Nombres de las tareas y lo que dicen al terminar (se ven en la barra de tareas). Se leen al correr cada una.
 const T = textos({
   buscandoDup: { es: 'Buscando duplicados', en: 'Looking for duplicates' },
   grupos: {
-    es: (g: number, v: number) => `${g} grupos de duplicados${v ? ` y ${v} de versiones` : ''}`,
+    es: (g: number, v: number) => `${cant(g, 'grupo', 'grupos')} de duplicados${v ? ` y ${v} de versiones` : ''}`,
     en: (g: number, v: number) => `${cant(g, 'group', 'groups')} of duplicates${v ? ` and ${v} of versions` : ''}`,
   },
   ocultos: {
@@ -24,7 +27,7 @@ const T = textos({
   },
   aFlac: { es: 'Pasando WAV y AIFF a FLAC', en: 'Turning WAV and AIFF into FLAC' },
   convertidos: {
-    es: (c: number, gb: string, f: number) => `${c} convertidos${c ? `; liberás ${gb} GB cuando vacíes la papelera (los WAV y AIFF originales quedan ahí)` : ''}${f ? `; ${f} no se convirtieron` : ''}`,
+    es: (c: number, gb: string, f: number) => `${cant(c, 'convertido', 'convertidos')}${c ? `; liberás ${gb} GB cuando vacíes la papelera (los WAV y AIFF originales quedan ahí)` : ''}${f ? `; ${cant(f, 'no se convirtió', 'no se convirtieron')}` : ''}`,
     en: (c: number, gb: string, f: number) => `${c} converted${c ? `; you free up ${gb} GB when you empty the trash (the original WAV and AIFF files stay there)` : ''}${f ? `; ${f} weren't converted` : ''}`,
   },
 })
@@ -55,12 +58,25 @@ export function registerCleanup(c: Ctx) {
   // Vaciar papelera: lo único que borra de verdad. Se borran solo las tandas que el usuario vio y confirmó (se recalcula acá).
   ipcMain.handle('trash:usage', () => trashUsage(lib.db, () => lib.roots()))
   // cuánto ocupa, de qué, y si conviene avisar (barra lateral, Inicio): que nadie junte GB sin darse cuenta
-  ipcMain.handle('trash:summary', () => trashSummary(lib.db, () => lib.roots()))
+  // en otro hilo, y una sola vez mientras no cambie nada de la papelera (con el disco frío llegó a trabar la ventana 16 s, 08/12)
+  const papelera = new Hilo<PapeleraJob, TrashSummary>(path.join(__dirname, 'papelera-worker.js'), false)
+  let resumen: { firma: string; at: number; r: Promise<TrashSummary> } | null = null
+  ipcMain.handle('trash:summary', () => {
+    const firma = firmaPapelera(lib.db) + JSON.stringify(lib.roots().map((r) => [r.id, r.available]))
+    if (resumen?.firma === firma && Date.now() - resumen.at < 60_000) return resumen.r
+    const roots = lib.roots().map(({ id, path: p, available, rules }) => ({ id, path: p, available, rules: rules.map(({ rel, kind }) => ({ rel, kind })) }))
+    const r = papelera.correr({ file: path.join(c.userData, 'paila.db'), roots }).then((x) => x ?? trashSummary(lib.db, () => lib.roots()), () => trashSummary(lib.db, () => lib.roots()))
+    resumen = { firma, at: Date.now(), r }
+    void r.catch(() => { resumen = null })
+    return r
+  })
   ipcMain.handle('trash:purge', (_e, keys: string[]) => c.withPaused(() => purgeTrash(lib.db, () => lib.roots(), keys)))
 
   // Organizador de carpetas: la vista previa mira los temas como van a quedar después de aplicar lo que ya está para aplicar
   // (core/organizer-futuro.ts). Lo que mueve se suma a la lista única y se aplica con todo lo demás (ipc/aplicar.ts).
-  ipcMain.handle('org:plan', (_e, o: OrganizeOptions) => organizer.plan(o, true))
+  // en un hilo aparte: con 5.000 temas tarda ~1 s y trababa la ventana al abrir Organizar (08/12)
+  const planes = planEnHilo(c)
+  ipcMain.handle('org:plan', (_e, o: OrganizeOptions) => planes(o, true))
   ipcMain.handle('org:batches', () => organizer.batches())
   ipcMain.handle('org:undo', (_e, id: number) => c.withPaused(() => organizer.undo(id)))
 

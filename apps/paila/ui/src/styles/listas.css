@@ -37,6 +37,12 @@
 .box-list > .dup-grupo ~ .dup-grupo .dup-filas thead { display: none; }
 .dup-filas tr.keep td { background: var(--ok-suave); }
 .dup-filas tr.sobra td:not(.dup-acciones) { opacity: .78; }
+/* con la ficha abierta al costado (clic en un nombre) falta lugar: se esconde Playlists y el nombre del archivo sigue a la vista */
+.dup-grupo { container-type: inline-size; }
+@container (max-width: 1150px) {
+  .dup-filas col.dup-col-pl { width: 0 !important; }
+  .dup-filas th:nth-child(7), .dup-filas td:nth-child(7) { padding: 0; overflow: hidden; visibility: hidden; }
+}
 .dup-archivo { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
 .dup-filas td.dup-archivo { display: table-cell; }
 .dup-archivo > * { display: block; }

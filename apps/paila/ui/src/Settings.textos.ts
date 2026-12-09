@@ -1,5 +1,5 @@
 // Los textos de Configuración (claves de internet, diccionario de artistas, pantalla), en castellano y en inglés (ver @paila/shared/idioma).
-import { textos, cant } from '@paila/shared/idioma'
+import { textos, cant, plural } from '@paila/shared/idioma'
 
 export const T = textos({
   // Claves
@@ -18,7 +18,7 @@ export const T = textos({
     es: "El 'token' que da Discogs en Configuración → Desarrolladores → Generar código personal. Sirve igual para buscar.",
     en: "The 'token' Discogs gives you under Settings → Developers → Generate personal access token. It works just as well for searching.",
   },
-  phLastfm: { es: 'API key de Last.fm', en: 'Last.fm API key' },
+  phLastfm: { es: 'Clave de Last.fm (API key)', en: 'Last.fm API key' },
   phAudd: { es: 'Clave de AudD', en: 'AudD key' },
   phAcoustid: { es: 'Clave de aplicación de AcoustID', en: 'AcoustID application key' },
   phDiscogsToken: { es: 'Código personal de Discogs', en: 'Discogs personal token' },
@@ -29,9 +29,9 @@ export const T = textos({
   // Diccionario
   seAgregaron: {
     es: (agregados: number, iguales: number, choques: number, ejemplos: string) =>
-      `Se agregaron ${cant(agregados, 'nombre', 'nombres')}${iguales ? `; ${iguales} ya los tenías igual` : ''}${choques ? `; ${choques} los tenías distinto y quedaron como los tenías (${ejemplos})` : ''}`,
+      `Se agregaron ${cant(agregados, 'nombre', 'nombres')}${iguales ? `; ${iguales} ${plural(iguales, 'ya lo tenías igual', 'ya los tenías igual')}` : ''}${choques ? `; ${choques} ${plural(choques, 'lo tenías distinto y quedó como lo tenías', 'los tenías distinto y quedaron como los tenías')} (${ejemplos})` : ''}`,
     en: (agregados: number, iguales: number, choques: number, ejemplos: string) =>
-      `${cant(agregados, 'name', 'names')} added${iguales ? `; ${iguales} you already had the same` : ''}${choques ? `; ${choques} you had differently and were left as you had them (${ejemplos})` : ''}`,
+      `${cant(agregados, 'name', 'names')} added${iguales ? `; ${iguales} you already had the same` : ''}${choques ? `; ${choques} you had differently and ${plural(choques, 'was left as you had it', 'were left as you had them')} (${ejemplos})` : ''}`,
   },
   choque: {
     es: (de: string, mio: string, suyo: string) => `${de}: tuyo "${mio}", del archivo "${suyo}"`,
@@ -67,12 +67,12 @@ export const T = textos({
   indice: { es: 'Secciones de Configuración', en: 'Settings sections' },
   prenderHerramientas: { es: 'Prender las herramientas', en: 'Turn on the tools' },
   prenderDetalle: {
-    es: 'BPM y tono en la tabla y en la ficha, la sección DJ y producción (programas de DJ, armar un set), el botón Cabina y el rango de BPM por género. También está abajo en la barra lateral y en Ctrl+K.',
-    en: 'BPM and key in the table and in the track details, the DJ and production section (DJ software, building a set), the Booth button and the BPM range per genre. It is also at the bottom of the sidebar and in Ctrl+K.',
+    es: 'BPM y tono en la tabla y en la ficha, la pestaña DJ (programas de DJ, armar un set, separar voz, tracklist de sets) y el rango de BPM por género. También se prenden y se apagan con Ctrl+K.',
+    en: 'BPM and key in the table and in the track details, the DJ tab (DJ software, building a set, separating vocals, set tracklists) and the BPM range per genre. You can also turn them on and off with Ctrl+K.',
   },
   prenderAviso: {
-    es: 'Al prender o apagar, las columnas de la tabla vuelven a las de fábrica (las cambiás con el botón ⋯ de la tabla). Nada se pierde: lo que no se ve en la barra lateral sigue disponible con Ctrl+K.',
-    en: 'When you turn them on or off, the table columns go back to the defaults (you change them with the ⋯ button on the table). Nothing is lost: whatever is not shown in the sidebar is still available with Ctrl+K.',
+    es: 'Al prender o apagar, las columnas de la tabla vuelven a las de fábrica (las cambiás con el botón ⋯ de la tabla). Nada se pierde: lo que deja de verse sigue disponible con Ctrl+K.',
+    en: 'When you turn them on or off, the table columns go back to the defaults (you change them with the ⋯ button on the table). Nothing is lost: whatever gets hidden is still available with Ctrl+K.',
   },
   pantalla: { es: 'Pantalla', en: 'Display' },
   estilo: { es: 'Estilo', en: 'Style' },
@@ -88,7 +88,7 @@ export const T = textos({
     en: 'Black background, white text and bigger type, to read from far away or in low light (while playing, on a stage). You can also turn it on and off with Ctrl+Shift+C.',
   },
   cabinaTip: {
-    es: 'Alto contraste: los textos y los bordes se ven más fuerte, y la letra y las filas de la tabla son más grandes. Solo cambia cómo se ve PAILA en esta PC.',
+    es: 'Alto contraste: los textos y los bordes se ven más fuerte, y la letra y las filas de la tabla son más grandes. Solo cambia cómo se ve PAILA en esta compu.',
     en: 'High contrast: text and borders look stronger, and the type and table rows are bigger. It only changes how PAILA looks on this computer.',
   },
   atajoG: { es: 'Ir a una pantalla con G y una letra', en: 'Go to a screen with G and a letter' },
@@ -114,14 +114,14 @@ export const T = textos({
   // Servicios
   servicios: { es: 'Servicios de internet', en: 'Internet services' },
   serviciosTip: {
-    es: 'PAILA busca nombres oficiales, álbumes y tapas en bases de datos de música. Solo manda el artista, el título y la duración de cada tema (o su huella acústica): nunca tus archivos ni tus carpetas.',
-    en: 'PAILA looks up official names, albums and covers in music databases. It only sends the artist, title and length of each track (or its acoustic fingerprint): never your files or your folders.',
+    es: 'PAILA busca nombres oficiales, álbumes y tapas en bases de datos de música. Solo manda el artista, el título y la duración de cada tema (o su huella acústica, una especie de firma de cómo suena): nunca tus archivos ni tus carpetas.',
+    en: 'PAILA looks up official names, albums and covers in music databases. It only sends the artist, title and length of each track (or its acoustic fingerprint, a kind of signature of how it sounds): never your files or your folders.',
   },
   clavesIntro: {
-    es: 'Las claves son gratis y las sacás vos en la página de cada servicio. Se guardan **cifradas con tu usuario de Windows**{noCifra} y no se muestran nunca más.',
-    en: 'The keys are free and you get them yourself on each service\'s website. They are stored **encrypted with your Windows user**{noCifra} and are never shown again.',
+    es: 'Las claves son gratis y las sacás vos en la página de cada servicio. Se guardan **cifradas con tu usuario de la compu**{noCifra} y no se muestran nunca más.',
+    en: 'The keys are free and you get them yourself on each service\'s website. They are stored **encrypted with your computer user account**{noCifra} and are never shown again.',
   },
-  noCifra: { es: ' (en esta PC no se pudo cifrar: quedan en la base de PAILA)', en: " (on this computer they couldn't be encrypted: they stay in PAILA's database)" },
+  noCifra: { es: ' (en esta compu no se pudo cifrar: quedan sin cifrar en la base de datos de PAILA)', en: " (on this computer they couldn't be encrypted: they stay unencrypted in PAILA's database)" },
   sinClaveP: { es: 'no necesita clave', en: 'no key needed' },
   opcional: { es: 'opcional', en: 'optional' },
   mbDetalle: {

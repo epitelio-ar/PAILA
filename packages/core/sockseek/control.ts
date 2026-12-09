@@ -108,7 +108,8 @@ export class ControlCalidad {
       for (const t of tracks) {
         if (this.vistos.has(t) || !this.reparto.enTrabajo(t)) continue
         this.vistos.add(t)
-        t.calidad = nueva(this.o.tuya?.(t) ?? null)
+        // pedido de nuevo (reabrir): conserva lo que pasó antes (descartadas, intentos)
+        t.calidad = t.calidad?.estado === 'otraFuente' ? { ...t.calidad, estado: 'revisando' } : nueva(this.o.tuya?.(t) ?? null)
         this.encolar({ fila: t, archivo: t })
       }
     }
@@ -135,6 +136,8 @@ export class ControlCalidad {
     const otra = otraVersion(fila, file, archivo.archivo) ?? (r && !r.motivo ? await this.porSonido(fila, r, c) : null)
     const motivo = otra ? 'otraVersion' as const : r?.motivo ?? null
     const deOtraFuente = archivo !== fila
+    // pedido de nuevo en la misma corrida (continua.ts): la misma fila, pero ya es otra fuente
+    const reintento = deOtraFuente || c.intentos > 0
     if (!motivo) {
       // sirve (o no se pudo analizar: se entrega igual, como antes de que existiera la revisión)
       // primero el nombre y los tags (mientras tanto el reparto no lo mueve: todavía no está entre los buenos)
@@ -150,12 +153,12 @@ export class ControlCalidad {
       }
       c.avance = null
       // de otra fuente: "reemplazado" si antes llegó una trucha; si solo se cortaron fuentes lentas, llegó y listo
-      c.estado = deOtraFuente && (c.descartadas || c.enMuestra) ? 'reemplazado' : r ? 'buena' : 'sinRevisar'
+      c.estado = reintento && (c.descartadas || c.enMuestra) ? 'reemplazado' : r ? 'buena' : 'sinRevisar'
       // sin revisar: lo que decía de la copia anterior (trucha u otra versión) ya no vale
       if (r) { c.nota = r.nota; c.es = r.es } else { c.nota = null; c.es = null }
       c.muestra = false
     } else {
-      if (!deOtraFuente) this.origen.set(fila, file)
+      if (!deOtraFuente && !this.origen.has(fila)) this.origen.set(fila, file)
       await paciencia(() => this.reparto.apartar(archivo))
       if (deOtraFuente) fila.path = archivo.path
       this.vetar(fila, archivo.fuente)
@@ -235,6 +238,43 @@ export class ControlCalidad {
     // sockseek separa la lista con comas: un nombre con coma no se puede vetar
     const vetados = [...new Set(filas.flatMap((f) => [...(this.vetados.get(f) ?? [])]))].filter((u) => !u.includes(','))
     return { filas, vetados }
+  }
+
+  /** Los truchos que todavía pueden probar otra fuente (para pedirlos de nuevo en la lista continua: continua.ts). */
+  reintentos(): TrackProgress[] { return this.paraOtraFuente().filas }
+
+  /** Los usuarios que no hay que volver a usar para ese tema (sin los que sockseek no puede leer en una condición). */
+  vetadosDe(fila: TrackProgress): string[] { return [...(this.vetados.get(fila) ?? [])].filter((u) => !/[,;"\r\n]/.test(u)) }
+
+  /**
+   * Vuelven a la lista continua (continua.ts) con otra fuente: cuenta como un intento y, cuando llegue, se revisa de nuevo (la
+   * misma fila; sockseek la vuelve a buscar sin sus vetados).
+   */
+  reabrir(filas: TrackProgress[]) {
+    for (const f of filas) {
+      const c = f.calidad ??= nueva(this.o.tuya?.(f) ?? null)
+      c.intentos++; c.estado = 'otraFuente'; c.avance = null
+      this.vistos.delete(f); this.buenos.delete(f)
+      Object.assign(f, { state: 'espera', percent: null, detail: null })
+    }
+    this.o.onCambio?.()
+  }
+
+  /**
+   * Terminó una vuelta: lo que se pidió de nuevo y no llegó. Cortado, vuelve a esperar (no cuenta el intento); si no apareció y
+   * queda otra vuelta (`ultima` false), sigue pendiente; si no, termina como en la otra fuente de siempre.
+   */
+  cerrarReintentos(tracks: TrackProgress[], ultima = true) {
+    for (const f of tracks) {
+      const c = f.calidad
+      if (!c || c.estado !== 'otraFuente' || f.state === 'bajado' || f.state === 'yaEstaba' || f.state === 'espera' || f.state === 'buscando' || f.state === 'bajando') continue
+      if (f.state === 'cancelado') { c.intentos = Math.max(0, c.intentos - 1); c.estado = 'trucho'; continue }
+      // llegó trucho antes: la fila vuelve a ser esa copia (en descartados), como con la otra fuente de siempre
+      if (c.descartadas) Object.assign(f, { state: 'bajado', percent: 100, detail: null })
+      if (!ultima) { c.estado = 'trucho'; if (!c.descartadas) Object.assign(f, { state: 'buscando', percent: null, detail: null }); continue }
+      this.rendirse(f)
+    }
+    this.o.onCambio?.()
   }
 
   /** Arranca una ronda de otra fuente con esos temas. */

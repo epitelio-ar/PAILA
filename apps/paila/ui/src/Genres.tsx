@@ -10,13 +10,14 @@ import { n } from './format'
 import { toast } from './toast'
 import { Aviso, Boton, Cabecera, Casilla, Info, Pildora } from '@paila/diseno'
 import { textos, cant } from '@paila/shared/idioma'
+import { TemaFicha } from './ficha'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const T = textos({
   disco: { es: 'El disco', en: 'The album' },
   tipQue: {
-    es: 'El género que va en el tag de cada tema (lo leen Rekordbox, el celular, la PC). PAILA propone uno solo, de una lista de géneros conocidos, juntando lo que dicen Discogs y Last.fm. Si los otros temas del mismo disco ya tienen un género parejo, propone ese.',
-    en: 'The genre that goes in the tag of each track (Rekordbox, your phone and your PC read it). PAILA suggests just one, from a list of known genres, combining what Discogs and Last.fm say. If the other tracks on the same album already share a genre, it suggests that one.',
+    es: 'El género que va en el tag de cada tema (lo leen Rekordbox, el celular, la compu). PAILA propone uno solo, de una lista de géneros conocidos, juntando lo que dicen Discogs y Last.fm. Si los otros temas del mismo disco ya tienen un género parejo, propone ese.',
+    en: 'The genre that goes in the tag of each track (Rekordbox, your phone and your computer read it). PAILA suggests just one, from a list of known genres, combining what Discogs and Last.fm say. If the other tracks on the same album already share a genre, it suggests that one.',
   },
   tipNivel: {
     es: 'Como tu biblioteca: en cada familia usa lo que vos ya usás (si el rock lo tenés como "Rock" a secas, propone Rock; si la electrónica la tenés por estilo, propone Techno o Deep House). Estilo es lo más preciso (Deep House, Cumbia, Rock Nacional). Género general es lo más grueso (Electronic, Latin, Rock). Podés mirar los tres antes de proponer.',
@@ -30,10 +31,10 @@ const T = textos({
     es: 'Temas con el mismo género escrito de otra forma (mayúsculas, acentos o signos: "rock" y "Rock"). Se propone la forma que más usás. Nunca cambia un género por otro ("Rap" no pasa a "Hip-Hop").',
     en: 'Tracks with the same genre written another way (capitals, accents or symbols: "rock" and "Rock"). It suggests the form you use most. It never swaps one genre for another ("Rap" does not become "Hip-Hop").',
   },
-  propusieron: { es: (k: string) => `${k} cambios de género quedaron para aplicar: revisalos arriba y apretá Aplicar.`, en: (k: string) => `${k} genre changes are ready to apply: review them at the top and press Apply.` },
+  propusieron: { es: (k: string) => `${k} ${k === '1' ? 'cambio de género quedó' : 'cambios de género quedaron'} para aplicar: ${k === '1' ? 'revisalo' : 'revisalos'} arriba y apretá Aplicar.`, en: (k: string) => `${k} ${k === '1' ? 'genre change is' : 'genre changes are'} ready to apply: review ${k === '1' ? 'it' : 'them'} at the top and press Apply.` },
   retenidos: {
-    es: (k: string) => ` ${k} quedaron para mirar a mano en Arreglar nombres: ese dato ya lo había puesto otra herramienta (o vos, a mano).`,
-    en: (k: string) => ` ${k} were left to check by hand in Fix names: that field had already been set by another tool (or by you, by hand).`,
+    es: (k: string) => ` ${k} ${k === '1' ? 'quedó' : 'quedaron'} para mirar a mano en Arreglar nombres y tags: ese dato ya lo había puesto otra herramienta (o vos, a mano).`,
+    en: (k: string) => ` ${k} ${k === '1' ? 'was' : 'were'} left to check by hand in Fix names and tags: that field had already been set by another tool (or by you, by hand).`,
   },
   titulo: { es: 'Género', en: 'Genre' },
   p1: { es: 'PAILA propone ', en: 'PAILA suggests ' },
@@ -44,7 +45,7 @@ const T = textos({
   p6: { es: 'sin género', en: 'with no genre' },
   p7: { es: ' o con uno que no dice nada ("Other", "Unknown"):', en: ' or with one that says nothing ("Other", "Unknown"):' },
   p8: { es: 'lo que ya tiene género no se toca', en: 'whatever already has a genre is left alone' },
-  p9: { es: ', y tampoco lo que cambiaste a mano. Solo se envía el artista y el título. Todo pasa por Cambios pendientes.', en: ', and so is whatever you changed by hand. Only the artist and the title are sent. Everything goes through Pending changes.' },
+  p9: { es: ', y tampoco lo que cambiaste a mano. Solo se envía el artista y el título. Todo se suma a lo que vas a aplicar, para que lo veas antes.', en: ', and so is whatever you changed by hand. Only the artist and the title are sent. Everything is added to what you are going to apply, so you see it first.' },
   hacenFaltaClaves: { es: 'Falta la clave de Discogs.', en: 'The Discogs key is missing.' },
   irConfig: { es: 'Ir a Configuración', en: 'Go to Settings' },
   sinGeneroBuscar: { es: ' temas sin género', en: ' tracks with no genre' },
@@ -87,11 +88,11 @@ const T = textos({
   tambien: { es: 'también', en: 'also' },
   alta: { es: 'alta', en: 'high' },
   media: { es: 'media', en: 'medium' },
-  masProponer: { es: (k: string) => `… y ${k} más. Proponé estos y volvé a entrar, o elegí un género de arriba para ver solo esos.`, en: (k: string) => `… and ${k} more. Suggest these and come back, or pick a genre above to see only those.` },
+  masProponer: { es: (k: string) => `… y ${k} más. Sumá estos y volvé a entrar, o elegí un género de arriba para ver solo esos.`, en: (k: string) => `… and ${k} more. Add these and come back, or pick a genre above to see only those.` },
   mismaCosa: { es: 'Misma cosa, escrita distinto', en: 'Same thing, written differently' },
   tema: { es: 'tema', en: 'track' },
   temas: { es: 'temas', en: 'tracks' },
-  proponerEscritura: { es: (k: string) => `Sumar ${k} cambios de escritura a lo que vas a aplicar`, en: (k: string) => `Add ${k} spelling changes to what you are going to apply` },
+  proponerEscritura: { es: (k: string) => `Sumar ${k} ${k === '1' ? 'cambio' : 'cambios'} de escritura a lo que vas a aplicar`, en: (k: string) => `Add ${k} spelling ${k === '1' ? 'change' : 'changes'} to what you are going to apply` },
   revisarProp: { es: (k: string) => `Revisar ${k} propuestas`, en: (k: string) => `Review ${k} suggestions` },
   ocultarProp: { es: 'Ocultar las propuestas', en: 'Hide the suggestions' },
   sinClaves: { es: 'sin claves de internet', en: 'no internet keys' },
@@ -216,7 +217,7 @@ export default function Genres({ onStaged, onGo, onEstado }: { onStaged: () => v
           {list.slice(0, 400).map((p) => (
             <div key={p.fileId} className="mb-row gen-row">
               <input type="checkbox" checked={picked.has(p.fileId)} onChange={(e) => toggle(p.fileId, e.target.checked)} title={T.tildadoTip} />
-              <span className="mb-song" title={p.rel}><b>{p.title}</b><br /><span className="muted small">{p.artist}</span></span>
+              <span className="mb-song"><TemaFicha id={p.fileId} title={p.rel}><b>{p.title}</b></TemaFicha><br /><span className="muted small">{p.artist}</span></span>
               <span className="muted">{p.current ?? '—'}</span>
               <label className={`mb-new ${picked.has(p.fileId) ? 'on' : ''}`}><input type="checkbox" hidden checked={picked.has(p.fileId)} onChange={(e) => toggle(p.fileId, e.target.checked)} /><span>{p.genre}</span></label>
               <span className="small mb-song" title={[p.why, p.others.length ? `${T.tambienMay}: ${p.others.join(', ')}` : ''].filter(Boolean).join('\n')}>{p.sources.map((s) => SOURCE[s]).join(' + ')}{p.others.length ? <span className="muted"> · {T.tambien} {p.others.join(', ')}</span> : null}</span>

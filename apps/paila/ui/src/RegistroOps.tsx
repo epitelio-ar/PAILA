@@ -22,7 +22,7 @@ const T = textos({
   diarioOp: { es: (op: string) => `diario · ${op}`, en: (op: string) => `journal · ${op}` },
   archivos: { es: (n: number) => ` (${cant(n, 'archivo', 'archivos')})`, en: (n: number) => ` (${cant(n, 'file', 'files')})` },
   ultimosErrores: { es: 'Últimos errores', en: 'Latest errors' },
-  erroresInfo: { es: 'Los errores que PAILA anotó, ya sin rutas, nombres de temas ni datos personales (es lo mismo que se manda en «Exportar diagnóstico»).', en: 'The errors PAILA noted, with no paths, track names or personal data (it is the same as what is sent in "Export diagnostics").' },
+  erroresInfo: { es: 'Los errores que PAILA anotó, ya sin rutas, nombres de temas ni datos personales (es lo mismo que va en «Exportar diagnóstico»).', en: 'The errors PAILA noted, with no paths, track names or personal data (it is the same as what goes into "Export diagnostics").' },
   sinErrores: { es: 'Sin errores anotados.', en: 'No errors noted.' },
 })
 

@@ -6,8 +6,11 @@
 //   con los alias del diccionario de artistas y de MusicBrainz, un artista de menos o un título genérico: se confirma a mano;
 // - otra versión: el nombre coincide pero la duración no (un "Live at Royal Albert Hall" de 13 min no es el single), o
 //   uno es en vivo, remix o acústico y el otro no: se avisa y no se da por bueno.
-// Funciones puras: la biblioteca y los alias llegan como datos.
-import { artistParts, isSeparator, nameList, splitFeat, stripArtistFromTitle } from './artists'
+// Funciones puras: la biblioteca y los alias llegan como datos. Cómo se parten títulos y artistas: core/listnames.ts.
+import { artistParts, isSeparator, stripArtistFromTitle } from './artists'
+import { artistaCorto, artistNames as names, strictArtists, titleParts, type TitleParts } from './listnames'
+// se siguen pidiendo desde acá (la Bandeja, las playlists, NAPIA)
+export { artistaCorto, requestTitle, strictArtists, titleParts, type TitleParts } from './listnames'
 import { cleanIsrc, type ListEntry } from './listparse'
 import { fold, loose } from './names'
 import { stripJunk } from './tagactions'
@@ -64,57 +67,11 @@ export interface LibTrack {
 export type MatchKind = 'isrc' | 'ruta' | 'exacto' | 'probable' | 'version' | 'none'
 export interface EntryMatch { kind: MatchKind; fileId: number | null; why: string; /** cuántas copias más del mismo tema hay */ copies: number }
 
-/** Lo único que se saca antes de comparar: la remasterización y el año ("- 2015 Remaster", "(Remastered 2009)"). Nunca "Single Version", "Live" ni "Mix": son otras versiones (decidido el 20/10). */
-const NOISE = /^(?:(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?(?:stereo\s+)?re ?master(?:ed)?(?:\s+(?:version|edition))?(?:\s+\d{4})?|\d{4}|explicit|clean)$/
-// Las palabras de versión (core/versionwords.ts): otra grabación del mismo tema, u otra mezcla o forma de publicarlo.
-const KIND = versionRe(['vivo', 'grabacion'])
-const REMIXISH = versionRe(['mezcla', 'tipo'])
-const LIVE = versionRe(['vivo'])
 /** Títulos que un mismo artista repite en varios discos ("Intro", "Interlude"): nunca alcanzan para darlo por exacto. */
 const GENERIC = /^(?:intro|outro|interlude|interludio|skit|untitled|sintitulo|bonustrack|hiddentrack|track\d*|tema\d*|\d+)$/
 /** Un disco o una carpeta de otra grabación ("Recitales y otros", "MTV Unplugged", "Estadio Chateau Carreras 2001"). */
 const OTHER_TAKE = versionRe(['vivo', 'grabacion'], { extra: ['recital', 'recitales', 'estadio', 'concierto', 'concert'] })
 const otherTake = (t: LibTrack) => OTHER_TAKE.test([t.album ?? '', ...t.rel.split('/').slice(0, -1)].join(' / '))
-
-/** El título partido: lo de base, las partes que son del nombre ("(Forget About Me)") y las que dicen otra versión. */
-export interface TitleParts { base: string; full: string; versions: string[] }
-export function titleParts(title: string): TitleParts {
-  const t = stripJunk(title)
-  const groups: string[] = []
-  // "Ship of Fools - 2009 - Remaster": cada " - " de más es un agregado; lo entre paréntesis o corchetes también
-  const [head, ...tails] = t.split(/\s+[-–—]\s+/)
-  const base = head.replace(/\s*[([{]([^)\]}]*)[)\]}]/g, (_, g: string) => { groups.push(g); return ' ' })
-  groups.push(...tails)
-  const part: string[] = [], versions: string[] = []
-  for (const g of groups) {
-    const f = fold(g).replace(/[^\p{L}\p{N}"\s]/gu, ' ').replace(/\s+/g, ' ').trim()
-    if (!f || NOISE.test(f) || /^(?:feat|ft|featuring|with|con)\b/.test(f)) continue
-    if (KIND.test(f)) versions.push(LIVE.test(f) ? 'en vivo' : f.match(KIND)![0])
-    else if (REMIXISH.test(f)) versions.push(f.replace(/"/g, ''))
-    else part.push(g)
-  }
-  return { base: loose(base), full: loose([base, ...part].join(' ')), versions: [...new Set(versions)].sort() }
-}
-
-/** Los nombres sueltos de un artista ("Tears For Fears, Oleta Adams", "Emilia feat. TINI"), sin "The" adelante. */
-const names = (artist: string): string[] => {
-  const out = new Set<string>()
-  const add = (s: string) => { const k = loose(s.replace(/^\s*the\s+/i, '')); if (k) out.add(k) }
-  add(artist)
-  for (const p of artistParts(artist)) if (!isSeparator(p)) add(p)
-  for (const p of nameList(artist)) add(p)
-  return [...out]
-}
-
-/**
- * Los artistas de un tema, nombre por nombre y en orden alfabético, para la coincidencia exacta: "Bad Bunny feat. Drake",
- * "Bad Bunny, Drake" y "Bad Bunny" con "Song (feat. Drake)" dan lo mismo. Sin alias ni diccionario ("Balvin" no es "J Balvin").
- */
-export function strictArtists(artist: string, title: string): string {
-  const feat = splitFeat(title).feat
-  const all = [...nameList(artist), ...(feat ? nameList(feat) : [])].map((n) => loose(n.replace(/^\s*the\s+/i, ''))).filter(Boolean)
-  return [...new Set(all)].sort().join('|')
-}
 
 export interface MatchDeps {
   /** El diccionario de artistas (fold → cómo se escribe) y los alias conocidos de un nombre (MusicBrainz). */
@@ -142,7 +99,7 @@ export const lowQuality = isLow
 /** Arma el índice de la biblioteca una vez y empareja cada tema de la lista. */
 export class ListMatcher {
   /** `strict`: los artistas para la coincidencia exacta (null: el nombre salió del archivo y el tema tiene tags, no cuenta). */
-  private byTitle = new Map<string, { t: LibTrack; artists: string[]; parts: TitleParts; strict: string | null }[]>()
+  private byTitle = new Map<string, { t: LibTrack; artists: string[]; parts: TitleParts; strict: string | null; nombre: string }[]>()
   private byIsrc = new Map<string, LibTrack[]>()
   private byId = new Map<number, LibTrack>()
 
@@ -163,9 +120,22 @@ export class ListMatcher {
         seen.add(key)
         // el nombre del archivo cuenta para lo exacto solo si el tema no tiene tags (si los tiene, mandan ellos: "Tema (en vivo)" en el tag)
         const strict = n === tagged || !tagged ? strictArtists(n.feat ? `${n.artist} feat. ${n.feat}` : n.artist, n.title) : null
-        this.byTitle.set(parts.base, [...(this.byTitle.get(parts.base) ?? []), { t, artists: this.artistKeys(n.artist), parts, strict }])
+        this.byTitle.set(parts.base, [...(this.byTitle.get(parts.base) ?? []), { t, artists: this.artistKeys(n.artist), parts, strict, nombre: n.artist }])
       }
     }
+  }
+
+  /** Todos los artistas de la biblioteca (como los compara el emparejador), para `corto`. */
+  private artistasLib: Set<string> | null = null
+  /**
+   * La lista dice el artista más corto que tu biblioteca ("Lali" y tenés "Lali Espósito"): vale si no tenés también un artista que
+   * se llame así de corto ("Virus" no es "Virus Syndicate" si tenés los dos). Solo en esa dirección: con el corto en la biblioteca
+   * no se sabe si el largo es otro artista.
+   */
+  private corto(pedido: string, tuyo: string): boolean {
+    if (!pedido.trim() || loose(pedido).length >= loose(tuyo).length || !artistaCorto(pedido, tuyo)) return false
+    if (!this.artistasLib) { this.artistasLib = new Set(); for (const cs of this.byTitle.values()) for (const c of cs) for (const a of names(c.nombre)) this.artistasLib.add(a) }
+    return !names(pedido).some((a) => this.artistasLib!.has(a))
   }
 
   /** Las formas de un artista para comparar: tal cual, por partes, con el diccionario y con sus alias. */
@@ -210,7 +180,7 @@ export class ListMatcher {
     const artists = new Set(e.artist ? this.artistKeys(e.artist) : [])
     const cands = (this.byTitle.get(want.base) ?? []).filter((c) =>
       (c.parts.full === want.full || c.parts.base === c.parts.full || want.base === want.full)
-      && (!artists.size || c.artists.some((a) => artists.has(a))))
+      && (!artists.size || c.artists.some((a) => artists.has(a)) || this.corto(e.artist, c.nombre)))
     if (!cands.length) return (artists.size ? this.cover(e, want) : null) ?? { kind: 'none', fileId: null, why: T.noEsta, copies: 0 }
     const sameVersion = (c: (typeof cands)[number]) => c.parts.versions.join('|') === want.versions.join('|')
     const durOk = (c: (typeof cands)[number]) => e.duration == null || c.t.duration == null || Math.abs(c.t.duration - e.duration) <= LIST_SECONDS
@@ -296,18 +266,6 @@ export class ListMatcher {
     const why = e.duration != null && t.duration != null ? T.exactoDura(mmss(e.duration), mmss(t.duration)) : T.exactoSolo
     return { kind: 'exacto', fileId: t.id, why, copies: same.length - 1 }
   }
-}
-
-const REMASTER = /^(?:(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?re ?master(?:ed)?(?:\s+(?:version|edition))?(?:\s+\d{4})?|\d{4})$/
-const plain = (s: string) => fold(s).replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
-/**
- * El título para buscarlo (Faltan o suenan mal): sin los remasters ni el año que agrega Spotify, pero con la versión que
- * pide la lista: "Ship of Fools - 2009 - Remaster" → "Ship of Fools"; "Save a Prayer - Single Version" → "Save a Prayer (Single Version)".
- */
-export function requestTitle(title: string): string {
-  const [head, ...tails] = title.split(/\s+[-–—]\s+/)
-  const t = head.replace(/\s*[([]([^)\]]*)[)\]]/g, (m, g: string) => (REMASTER.test(plain(g)) ? '' : m)).trim()
-  return [t || head, ...tails.filter((x) => !REMASTER.test(plain(x))).map((x) => `(${x.trim()})`)].join(' ')
 }
 
 /** ¿Es el mismo tema? Mismo título (sin remasters), misma versión, algún artista en común y la duración ±3 s si se sabe. Lo usa la Bandeja. */

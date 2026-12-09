@@ -35,8 +35,8 @@ export const TIPS = textos({
     en: 'The graphics card (the part of your computer that draws the screen) does the math for Beat This! about 15 times faster than the processor.',
   },
   degara: {
-    es: 'Sin Beat This!, PAILA usa el mismo método que para el BPM de todos los días (degara, de Essentia): es más rápido pero a veces se engancha medio golpe corrido o no acierta el 1 del compás.',
-    en: 'Without Beat This!, PAILA uses the same method as for everyday BPM (degara, from Essentia): it is faster, but sometimes it locks on half a beat off or misses the 1 of the bar.',
+    es: 'Sin Beat This!, PAILA usa el mismo método que para el BPM de todos los días: es más rápido pero a veces se engancha medio golpe corrido o no acierta el 1 del compás.',
+    en: 'Without Beat This!, PAILA uses the same method as for everyday BPM: it is faster, but sometimes it locks on half a beat off or misses the 1 of the bar.',
   },
   serato: {
     es: 'Serato DJ guarda los cue points, los loops y la grilla adentro del archivo (en los tags). PAILA los lee sin tocar nada.',
@@ -90,11 +90,11 @@ const T = textos({
     en: (g: number, c: number, s: number, col: number, mt: number) => `Beat grid: ${num(g)} · cue points: ${num(c)} · stars: ${num(s)} · colors: ${num(col)} · my tags: ${num(mt)}`,
   },
   ojoPorNombre: {
-    es: (k: number) => `Ojo: en Rekordbox esos ${num(k)} siguen en la carpeta vieja. Al importar el XML nuevo, Rekordbox puede mostrarlos como temas nuevos; los viejos aparecen como "no encontrados" y se arreglan con **Reubicar** (clic derecho) o borrándolos de la colección de Rekordbox.`,
-    en: (k: number) => `Heads up: in Rekordbox those ${num(k)} are still in the old folder. When you import the new XML, Rekordbox may show them as new tracks; the old ones appear as "not found" and you fix them with **Relocate** (right-click) or by deleting them from the Rekordbox collection.`,
+    es: (k: number) => `Ojo: en Rekordbox ${k === 1 ? 'ese tema sigue' : `esos ${num(k)} siguen`} en la carpeta vieja. Al importar el XML nuevo, Rekordbox puede mostrarlos como temas nuevos; los viejos aparecen como "no encontrados" y se arreglan con **Reubicar** (clic derecho) o borrándolos de la colección de Rekordbox.`,
+    en: (k: number) => `Heads up: in Rekordbox ${k === 1 ? 'that track is' : `those ${num(k)} are`} still in the old folder. When you import the new XML, Rekordbox may show them as new tracks; the old ones appear as "not found" and you fix them with **Relocate** (right-click) or by deleting them from the Rekordbox collection.`,
   },
   sinPareja: {
-    es: (k: number, ej: string) => `${num(k)} ${plural(k, 'tema', 'temas')} de tu Música en Rekordbox no están en PAILA, por ejemplo: ${ej}.`,
+    es: (k: number, ej: string) => `${num(k)} ${plural(k, 'tema', 'temas')} de tu Música en Rekordbox no ${plural(k, 'está', 'están')} en PAILA, por ejemplo: ${ej}.`,
     en: (k: number, ej: string) => `${num(k)} ${plural(k, 'track', 'tracks')} from your Music in Rekordbox ${k === 1 ? 'is' : 'are'} not in PAILA, for example: ${ej}.`,
   },
   unidad: { es: 'temas', en: 'tracks' },

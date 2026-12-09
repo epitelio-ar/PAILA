@@ -3,7 +3,8 @@
 // dice en una línea qué falta y cómo conseguirlo.
 // - el sockseek con freno de NAPIA (apps/napia/recursos/sockseek/sockseek.exe; decidido el 21/10): de
 //   PAILA_SOCKSEEK, de la carpeta principal del proyecto (si esta es una copia de trabajo de git), de lo que arma
-//   `npm run sockseek:freno` o de PAILA instalada. Solo sirve el que dice "-napia" en su versión.
+//   `npm run sockseek:freno` o de PAILA instalada. Solo sirve el de la versión fijada (VERSION_SOCKSEEK): si el que está es
+//   de otra (por ejemplo, el 3.0.6-napia.2 de antes), se reemplaza.
 // - Beat This! (apps/paila/recursos/modelos, scripts/modelos-beat-this.mjs): de PAILA_MODELOS, de la carpeta principal o
 //   de PAILA instalada, revisado con las huellas del modelo.
 // - mpv para la salida "bit perfect" (apps/paila/recursos/mpv/mpv.exe, scripts/mpv-bajar.mjs): de PAILA_MPV, de la carpeta
@@ -47,15 +48,20 @@ export function fuentes(env = process.env, main = principal(), inst = instalada(
 }
 
 const version = (exe) => (spawnSync(exe, ['--version'], { encoding: 'utf8', timeout: 30_000, windowsHide: true }).stdout ?? '').trim()
-/** ¿Es el sockseek con freno? (el común no frena las conexiones y a mucha gente le traba el router) */
-export const conFreno = (exe, ver = version) => fs.existsSync(exe) && /-napia\b/.test(ver(exe))
+/**
+ * La versión del sockseek con freno que lleva el instalador: la que arma apps/napia/sockseek-freno/armar.ps1, y la que dicen
+ * AVISO.txt y los avisos de licencia. Si cambia, cambia todo junto.
+ */
+export const VERSION_SOCKSEEK = '3.1.0-napia.1'
+/** ¿Es el sockseek con freno de la versión fijada? (el común no frena las conexiones y a mucha gente le traba el router) */
+export const conFreno = (exe, ver = version) => fs.existsSync(exe) && ver(exe) === VERSION_SOCKSEEK
 
 /** Deja el sockseek con freno en su lugar. Devuelve qué hizo, o null si no lo encontró. */
 export function prepararSockseek(candidatos, destino = SOCKSEEK, ver = version) {
   const faltanLicencias = LICENCIAS.filter((f) => !fs.existsSync(path.join(destino, f)))
   if (faltanLicencias.length) throw new Error(`Faltan los avisos de licencia del sockseek (${faltanLicencias.join(', ')}) en ${destino}: vienen con el repositorio (git checkout -- apps/napia/recursos).`)
   const exe = path.join(destino, 'sockseek.exe')
-  if (fs.existsSync(exe)) return 'ya estaba'
+  if (conFreno(exe, ver)) return 'ya estaba'
   const origen = candidatos.find((c) => path.resolve(c) !== path.resolve(exe) && conFreno(c, ver))
   if (!origen) return null
   fs.copyFileSync(origen, exe)
@@ -102,7 +108,7 @@ export async function preparar(f = fuentes(), destinos = { sockseek: SOCKSEEK, m
   const hechos = [], faltan = []
   const s = prepararSockseek(f.sockseek, destinos.sockseek, opts.ver)
   if (s) hechos.push(`sockseek con freno: ${s}.`)
-  else faltan.push('Falta el sockseek con freno: armalo con "npm run sockseek:freno" (necesita el SDK de .NET 10) o decí dónde está con PAILA_SOCKSEEK=<sockseek.exe>.')
+  else faltan.push(`Falta el sockseek con freno ${VERSION_SOCKSEEK}: armalo con "npm run sockseek:freno" (necesita el SDK de .NET 10) o decí dónde está con PAILA_SOCKSEEK=<sockseek.exe>.`)
   const m = await prepararModelos(f.modelos, destinos.modelos, opts.huellas)
   if (m) hechos.push(`Beat This!: ${m}.`)
   else faltan.push('Falta Beat This!: "npm run modelos:armar -- --desde <carpeta de modelos>" o PAILA_MODELOS=<carpeta> (cómo se arma: docs/compartir.md, sección 2).')

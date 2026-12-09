@@ -6,7 +6,7 @@ import { textos } from '@paila/shared/idioma'
 
 const T = textos({
   anotar: { es: 'Anotar', en: 'Note' },
-  anotarTip: { es: 'Anotá qué te resultó raro o confuso, sin salir de NAPIA (Ctrl+Mayús+N). Se guarda con una captura de la ventana, solo en esta PC.', en: 'Jot down what felt odd or confusing without leaving NAPIA (Ctrl+Shift+N). It is saved with a screenshot of the window, on this PC only.' },
+  anotarTip: { es: 'Anotá qué te resultó raro o confuso, sin salir de NAPIA (Ctrl+Mayús+N). Se guarda con una captura de la ventana, solo en esta compu.', en: 'Jot down what felt odd or confusing without leaving NAPIA (Ctrl+Shift+N). It is saved with a screenshot of the window, on this computer only.' },
   titulo: { es: '¿Qué te resultó raro o confuso?', en: 'What felt odd or confusing?' },
   tip: { es: 'NAPIA guarda tu texto con la hora, la pantalla donde estabas y una captura de la ventana, junto con las notas de PAILA (en PAILA: Configuración → Notas de uso). No se manda a ningún lado.', en: "NAPIA saves your text with the time, the screen you were on and a screenshot of the window, together with PAILA's notes (in PAILA: Settings → Usage notes). Nothing is sent anywhere." },
   pista: { es: 'Contalo como se te ocurra: no hace falta decir dónde estabas, NAPIA ya lo anota.', en: "Say it however it comes: you don't need to say where you were, NAPIA already notes it." },

@@ -11,7 +11,7 @@ const T = textos({
     en: 'The BPM that PAILA calculates sometimes comes out double or half (a cumbia at 170 instead of 85, a drum & bass at 87 instead of 174). To pick the right one, each style has a range: it goes from the minimum BPM up to double. The style comes from the track\'s **genre** or, if it has none, from the **folders** it is in. Tracks without a style use the general range (70 to 180).',
   },
   cambiaron: {
-    es: (k: number) => `Listo: ${n(k)} temas cambiaron de BPM (al doble o a la mitad)`,
+    es: (k: number) => `Listo: ${n(k)} ${k === 1 ? 'tema cambió' : 'temas cambiaron'} de BPM (al doble o a la mitad)`,
     en: (k: number) => `Done: ${n(k)} ${k === 1 ? 'track' : 'tracks'} changed BPM (doubled or halved)`,
   },
   ninguno: { es: 'Listo: ningún tema cambió de BPM', en: 'Done: no track changed BPM' },

@@ -60,7 +60,8 @@ export interface HistoryPunto {
   entradas: (HistoryRef & { summary: string; at: string; files: number })[]
   canUndo: boolean; whyNot: string | null
 }
-export interface HistoryDetailRow { name: string; folder: string; what: string; before: string | null; after: string | null; undone: boolean }
+/** `fileId`: el tema, si sigue en tu Música (el nombre abre su ficha). */
+export interface HistoryDetailRow { name: string; folder: string; what: string; before: string | null; after: string | null; undone: boolean; fileId?: number }
 export interface HistoryDetail { rows: HistoryDetailRow[]; total: number }
 export interface HistoryUndoResult {
   done: number; failed: { rel: string; error: string }[]

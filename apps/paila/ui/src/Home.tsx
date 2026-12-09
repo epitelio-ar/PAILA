@@ -17,7 +17,7 @@ import Estado from './Estado'
 import { renglones, siguiente } from './Estado.lista'
 import { useEstado } from './hooks/useEstado'
 import { Boton, Nota } from '@paila/diseno'
-import { textos, tr, cant } from '@paila/shared/idioma'
+import { textos, tr, cant, num } from '@paila/shared/idioma'
 import oreja1 from './assets/oreja-1.png'
 import oreja2 from './assets/oreja-2.png'
 import oreja3 from './assets/oreja-3.png'
@@ -40,10 +40,10 @@ const T = textos({
   comoEsta: { es: (n: number) => `Cómo está tu música · ${cant(n, 'tema', 'temas')}`, en: (n: number) => `How your music is doing · ${cant(n, 'track', 'tracks')}` },
   todavia: { es: 'Todavía no hay', en: 'There are no' },
   escuchando: { es: 'PAILA está escuchando', en: 'PAILA is listening' },
-  pocos: { es: (a: number, min: number, total: number) => `Ya escuchó ${a} de ${total} temas. La oreja aparece cuando lleve ${min}: con menos, el veredicto no sería justo.`, en: (a: number, min: number, total: number) => `It has listened to ${a} of ${total} tracks. The ear shows up at ${min}: with fewer, the verdict wouldn't be fair.` },
+  pocos: { es: (a: number, min: number, total: number) => `Ya escuchó ${num(a)} de ${cant(total, 'tema', 'temas')}. La oreja aparece cuando lleve ${num(min)}: con menos, el veredicto no sería justo.`, en: (a: number, min: number, total: number) => `It has listened to ${num(a)} of ${cant(total, 'track', 'tracks')}. The verdict shows up at ${num(min)}: with fewer, it wouldn't be fair.` },
   analizados: { es: 'temas analizados', en: 'analyzed tracks yet' },
   escucha: { es: 'PAILA escucha cada tema para saber su calidad real.', en: 'PAILA listens to every track to find out its real quality.' },
-  trabajando: { es: 'Ya está trabajando: la oreja aparece apenas termine los primeros.', en: "It's already working: PAILA shows up as soon as the first ones are done." },
+  trabajando: { es: 'Ya está trabajando: la oreja aparece apenas termine los primeros.', en: "It's already working: the verdict shows up as soon as the first ones are done." },
   peores: { es: 'Las peores:', en: 'The worst:' },
   verCuales: { es: 'Ver cuáles', en: 'See which' },
   temasPorNota: { es: 'Temas por nota', en: 'Tracks by grade' },

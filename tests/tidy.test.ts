@@ -25,6 +25,8 @@ beforeAll(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-tidy-'))
   // carpeta con "01 - Artista - Título" y sin tags
   tone('Mezcla/01 - La Renga - Uno [HD].mp3'); tone('Mezcla/02 - Divididos - Dos.mp3'); tone('Mezcla/03 - Sumo - Tres.mp3')
+  // un artista de esa carpeta ya está en la biblioteca: con eso se sabe el orden (sin ninguno no se adivina, tidy-pendrive.test.ts)
+  tone('Renga/x.mp3', { artist: 'La Renga', title: 'X' }); tone('Renga/y.mp3', { artist: 'La Renga', title: 'Y' })
   // tags con caracteres rotos
   tone('Rock/a.mp3', { artist: 'GarcÃ­a', title: 'Canción (Official Video)' })
   // álbum con tags a medias

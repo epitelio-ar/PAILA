@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { rutaModulo } from './app-ruta.mjs'
-import { MEDICION, VERIFICANDO, duracion, leerAvisos, pesados, procesosAhora, quienSoy, tomarAviso, tomarTurnoAjeno } from './turnos.mjs'
+import { MEDICION, VERIFICANDO, cargaCpu, duracion, leerAvisos, pesados, procesosAhora, queFrena, quienSoy, tomarAviso, tomarTurnoAjeno } from './turnos.mjs'
 
 export { MEDICION, duracion, pesados }
 const RAIZ = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..')
@@ -22,15 +22,17 @@ async function esperarTurno(rapido) {
   for (;;) {
     const { esperar, avisar } = pesados(procesosAhora(), new Set([process.pid, process.ppid]))
     const { activos } = leerAvisos()
-    // la copia de la Música en uso no frena a verificar (no la toca): solo se muestra
-    const frenan = activos.filter((a) => a.tipo !== 'copia').map((a) => a.texto)
-    const todo = [...frenan, ...esperar]
+    // la copia de la Música en uso no frena a verificar (no la toca): solo se muestra. Lo demás frena solo si la CPU está ocupada (08/12)
+    const carga = await cargaCpu()
+    const todo = queFrena({ activos, esperar, carga })
     if (!todo.length) {
+      const otros = [...activos.filter((a) => a.tipo !== 'copia').map((a) => a.texto), ...esperar]
+      if (otros.length) console.log(`La PC está al ${carga} % de CPU: arranco aunque haya otras cosas andando (${otros.join(', ')}).`)
       const soltar = await tomarAviso(VERIFICANDO, 'verificar', JSON.stringify({ pid: process.pid, quien: quienSoy(), que: `verificación ${rapido ? 'rápida' : 'completa'}`, desde: new Date().toISOString() }), { esperar: 0 })
       if (!soltar) continue // otra sesión la tomó justo antes: se vuelve a mirar
-      // y el otro proyecto de la PC espera (se suelta al salir). SOLO: el otro proyecto no suma nada en su segundo lugar mientras tanto
-      // (desde el 31/10 puede correr algo en paralelo si la CPU está tranquila; los tests de PAILA son sensibles a la carga)
-      tomarTurnoAjeno(`SOLO · verificación ${rapido ? 'rápida' : 'completa'}`)
+      // y se anota en el turno del otro proyecto (se suelta al salir), sin exclusividad: desde el 08/12 el otro proyecto puede correr
+      // algo en paralelo si la CPU está por debajo de CPU_LIBRE. Un test que falle por la carga, verificar lo repite solo.
+      tomarTurnoAjeno(`verificación ${rapido ? 'rápida' : 'completa'}`)
       const copia = activos.find((a) => a.tipo === 'copia')
       if (copia) console.log(`Aviso: ${copia.texto}. No nos pisamos: verificar no toca la copia.`)
       if (avisar.length) console.log(`Aviso: ${avisar.join(', ')}. Los tests de audio pueden tardar más; si alguno falla, se repite solo.`)

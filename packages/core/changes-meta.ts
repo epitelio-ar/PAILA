@@ -1,6 +1,8 @@
 // Lo anotado de cada cambio pendiente (core/changes.ts), en la tabla `pending_meta`: quién lo propuso (el orden de confianza,
 // core/confianza.ts) y por qué falló la última vez que se aplicó. Lo que falla queda aparte, con su motivo y "Sacarlos", y
-// "Aplicar todo" ya no lo repite: antes quedaba en la barra para siempre (choques del 27/10, C4).
+// "Aplicar todo" ya no lo repite: antes quedaba en la barra para siempre (choques del 27/10, C4). Y la versión del archivo que se
+// miró al proponerlo, para no escribir si cambió.
+import fs from 'node:fs'
 import type { Db } from './db'
 import type { PendingChange } from '@paila/shared/types'
 
@@ -16,8 +18,26 @@ export function pendingRows(db: Db): Pending[] {
   ).all() as unknown as (Pending & { error: string | null })[]).map(({ error, ...c }) => (error ? { ...c, error } : c))
 }
 
-/** Arma (o reemplaza) un cambio: quién lo propuso, y sin el error de la vez anterior (es otra propuesta). */
-export function saveRow(db: Db, id: number, field: string, before: string | null, after: string | null, source: string | null) {
+/** Los datos cuyo valor de hoy se lee del archivo mismo (no están en la base): la tapa, el volumen, el BPM y el tono, el comentario, Serato. */
+const DEL_ARCHIVO = new Set(['cover', 'replaygain', 'bpm', 'key', 'comment', 'serato'])
+
+/**
+ * La versión del archivo (tamaño y fecha de verdad) al leerle el valor de hoy a uno de esos datos, para anotarla con lo propuesto. Antes
+ * se anotaba la del último escaneo: si otro programa lo había escrito después, PAILA leía lo nuevo, proponía sobre eso y al aplicar
+ * lo rechazaba como "cambió desde que PAILA lo miró" (en cuanto pasaban 2 s; con la PC cargada fallaba tests/tapas-volumen.test.ts, 08/12).
+ * Se toma antes de leer: si cambia mientras se lee, al aplicar se nota. undefined para lo que sale de la base (los tags del escaneo).
+ */
+export function versionLeida(field: string, file: string | null): { size: number; mtime: number } | undefined {
+  if (!DEL_ARCHIVO.has(field) || !file) return undefined
+  try { const st = fs.statSync(file); return { size: st.size, mtime: st.mtimeMs } } catch { return undefined }
+}
+
+/**
+ * Arma (o reemplaza) un cambio: quién lo propuso, y sin el error de la vez anterior (es otra propuesta). `base`: la versión del archivo
+ * que se leyó para saber el valor de hoy (la tapa, el volumen, el BPM: se leen del archivo, no de la base); sin `base`, la del último
+ * escaneo, que es de donde salen los tags que guarda la base.
+ */
+export function saveRow(db: Db, id: number, field: string, before: string | null, after: string | null, source: string | null, base?: { size: number; mtime: number }) {
   db.prepare(
     `INSERT INTO pending_changes (file_id, field, before, after, created_at) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT (file_id, field) DO UPDATE SET after = excluded.after, before = excluded.before, created_at = excluded.created_at`,
@@ -25,7 +45,9 @@ export function saveRow(db: Db, id: number, field: string, before: string | null
   db.prepare(`INSERT INTO pending_meta (file_id, field, source, error, error_at) VALUES (?, ?, ?, NULL, NULL)
     ON CONFLICT (file_id, field) DO UPDATE SET source = excluded.source, error = NULL, error_at = NULL`).run(id, field, source)
   // la versión del archivo que se miró al proponerlo: al aplicar, si cambió, no se escribe (riesgo 2, MASTERPLAN-5; core/propuestas.ts)
-  db.prepare(`INSERT INTO pending_base (file_id, field, size, mtime) SELECT id, ?, size, mtime FROM files WHERE id = ?
+  if (base) db.prepare(`INSERT INTO pending_base (file_id, field, size, mtime) VALUES (?, ?, ?, ?)
+    ON CONFLICT (file_id, field) DO UPDATE SET size = excluded.size, mtime = excluded.mtime`).run(id, field, base.size, base.mtime)
+  else db.prepare(`INSERT INTO pending_base (file_id, field, size, mtime) SELECT id, ?, size, mtime FROM files WHERE id = ?
     ON CONFLICT (file_id, field) DO UPDATE SET size = excluded.size, mtime = excluded.mtime`).run(field, id)
 }
 

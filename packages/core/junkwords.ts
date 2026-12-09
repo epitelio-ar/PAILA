@@ -9,7 +9,7 @@
 // - nunca palabras de versión (Remix, Live, Edit, feat.…), nunca lo que está en un nombre oficial ("Official Secrets"
 //   es un título real) y nunca lo que la persona marcó "No es basura".
 // Nada se aplica solo: el asistente lo propone en Cambios pendientes con el motivo (core/tidy-learned.ts).
-import { tr } from '@paila/shared/idioma'
+import { textos, tr } from '@paila/shared/idioma'
 import path from 'node:path'
 import { visible, type Db } from './db'
 import { OnlineCache } from './online/http'
@@ -82,6 +82,19 @@ export function stripLearned(text: string, words: Pick<LearnedWord, 'key' | 'whe
 }
 
 interface Ident { id: number; rel: string; base: string; artist: string; title: string; words: Set<string>; full: string }
+
+/** Por qué una palabra casi entra pero no (se ve en «Palabras que PAILA aprendió a sacar»). */
+const T = textos({
+  listaFija: { es: 'ya la saca la lista fija', en: 'the fixed list already removes it' },
+  version: { es: 'es un dato de versión o un crédito', en: 'it is version info or a credit' },
+  oficial: { es: 'aparece en un nombre oficial', en: 'it appears in an official name' },
+  pocosTemas: { es: (n: number) => `sobra en pocos temas (${n})`, en: (n: number) => `extra in only a few tracks (${n})` },
+  pocosArtistas: { es: (n: number) => `es de pocos artistas (${n})`, en: (n: number) => `from only a few artists (${n})` },
+  pocasCarpetas: { es: (n: number) => `es de pocas carpetas (${n})`, en: (n: number) => `in only a few folders (${n})` },
+  unaCarpeta: { es: 'casi todos los temas están en la misma carpeta (es de un disco)', en: 'almost all the tracks are in the same folder (it belongs to one album)' },
+  unArtista: { es: 'casi todos los temas son del mismo artista', en: 'almost all the tracks are by the same artist' },
+  aVeces: { es: (p: number) => `solo sobra en el ${p} % de los temas que la llevan`, en: (p: number) => `extra in only ${p}% of the tracks that have it` },
+})
 
 export class JunkWords {
   constructor(private db: Db) {}
@@ -185,15 +198,15 @@ export class JunkWords {
       const carrying = ids.filter((t) => loose(t.base).includes(lk)).length
       const ratio = a.tracks.length / Math.max(carrying, a.tracks.length)
       const single = key.includes(' ') ? null : key
-      const why = fixed(shown) ? 'ya la saca la lista fija'
-        : VERSION.test(key) ? 'es un dato de versión o un crédito'
-        : (single ? off.words.has(single) : off.texts.some((x) => x.includes(key))) ? 'aparece en un nombre oficial'
-        : a.tracks.length < LEARN.tracks ? `sobra en pocos temas (${a.tracks.length})`
-        : artists.size < LEARN.artists ? `es de pocos artistas (${artists.size})`
-        : folders.size < LEARN.folders ? `es de pocas carpetas (${folders.size})`
-        : Math.max(...folders.values()) / a.tracks.length > LEARN.dominance ? 'casi todos los temas están en la misma carpeta (es de un disco)'
-        : Math.max(...artists.values()) / a.tracks.length > LEARN.dominance ? 'casi todos los temas son del mismo artista'
-        : ratio < LEARN.ratio ? `solo sobra en el ${Math.round(ratio * 100)} % de los temas que la llevan`
+      const why = fixed(shown) ? T.listaFija
+        : VERSION.test(key) ? T.version
+        : (single ? off.words.has(single) : off.texts.some((x) => x.includes(key))) ? T.oficial
+        : a.tracks.length < LEARN.tracks ? T.pocosTemas(a.tracks.length)
+        : artists.size < LEARN.artists ? T.pocosArtistas(artists.size)
+        : folders.size < LEARN.folders ? T.pocasCarpetas(folders.size)
+        : Math.max(...folders.values()) / a.tracks.length > LEARN.dominance ? T.unaCarpeta
+        : Math.max(...artists.values()) / a.tracks.length > LEARN.dominance ? T.unArtista
+        : ratio < LEARN.ratio ? T.aVeces(Math.round(ratio * 100))
         : null
       if (why) { if (a.tracks.length >= 3) rejected.push({ shown, why, n: a.tracks.length }); continue }
       const w: LearnedWord = { key, shown, where: a.where, tracks: a.tracks.length, artists: artists.size, folders: folders.size, ratio, applies: 0, examples: [], state: states.get(key) ?? 'on' }
@@ -220,5 +233,5 @@ export class JunkWords {
 // lo que se ve al lado del nombre propuesto (la lista de palabras de arriba es dato: no se traduce)
 export const learnedNote = (w: LearnedWord) => tr({
   es: `palabra aprendida: «${w.shown}» vista de más en ${w.tracks} temas de ${w.artists} artistas`,
-  en: `learned word: “${w.shown}” seen too often in ${w.tracks} tracks by ${w.artists} artists`,
+  en: `learned word: “${w.shown}” seen extra in ${w.tracks} tracks by ${w.artists} artists`,
 })

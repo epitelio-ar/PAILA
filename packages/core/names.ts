@@ -246,3 +246,16 @@ export function prepName(rel: string): string {
   base = name + ext
   return dir + base
 }
+
+// Restos de un tag mal cerrado al final del texto ("Eric Clapton" + un signo chino o cirílico raro). Solo uno o dos caracteres
+// pegados a una letra latina, en un texto que por lo demás es todo latino. Los nombres en otros alfabetos no se tocan, ni el
+// griego y el cirílico común, que se usan de adorno ("KOЯ").
+const END_JUNK = /[\p{Cc}\p{Co}\p{Cn}\uFEFF]+$/u
+const FOREIGN_END = /(?<=[\p{Script=Latin}\p{N}.!?)\]])(?:(?![\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}\p{Script=Greek}\u0400-\u04FF])\p{L}){1,2}$/u
+const FOREIGN = /(?![\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}])\p{L}/u
+export function stripEndJunk(v: string): string {
+  const s = v.replace(END_JUNK, '').trimEnd()
+  const t = s.replace(FOREIGN_END, '')
+  const out = t !== s && !FOREIGN.test(t) && /\p{Script=Latin}/u.test(t) ? t : s
+  return out || v
+}

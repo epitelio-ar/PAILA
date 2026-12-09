@@ -129,7 +129,7 @@ export default function Detail({ t, onPlay, onQueue, onReplace, pending, onStage
 
   const rows: [string, React.ReactNode, boolean?][] = [ // el tercero: solo se muestra si hay dato
     [T.formato, `${format(t)}${t.codec && t.codec !== t.ext ? ` (${t.codec})` : ''}`],
-    [T.bitrate, t.kbps ? `${t.kbps} kbps` : null], [T.muestreo, sampleRate(t)],
+    [T.bitrate, t.kbps ? <>{t.kbps} kbps <Info tip={T.bitrateTip} /></> : null], [T.muestreo, sampleRate(t)],
     [T.canales, t.channels === 1 ? T.mono : t.channels === 2 ? T.estereoCanales : t.channels], [T.duracion, duration(t.duration)],
     [T.tamanio, bytes(t.size)], [T.coleccion, KINDS[t.kind].label],
     [T.pais, extras?.country ? <>{extras.country} <Info tip={T.paisTip} /></> : null, true],

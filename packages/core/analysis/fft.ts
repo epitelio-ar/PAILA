@@ -25,13 +25,28 @@ export function getFft(n: number): Fft {
     }
     for (let size = 2; size <= n; size <<= 1) {
       const half = size >> 1, step = n / size
-      for (let i = 0; i < n; i += size) {
-        for (let j = i, k = 0; j < i + half; j++, k += step) {
-          const a = j + half
-          const tre = re[a] * cos[k] + im[a] * sin[k]
-          const tim = im[a] * cos[k] - re[a] * sin[k]
-          re[a] = re[j] - tre; im[a] = im[j] - tim
-          re[j] += tre; im[j] += tim
+      // Cada mariposa hace siempre las mismas cuentas; solo cambia el orden en que se recorren: en las primeras etapas (muchos
+      // grupos chicos) primero el giro y adentro los grupos, que es más rápido y da exactamente lo mismo (tests/analisis-igual.test.ts).
+      if (half < step) {
+        for (let j0 = 0, k = 0; j0 < half; j0++, k += step) {
+          const c = cos[k], s = sin[k]
+          for (let j = j0; j < n; j += size) {
+            const a = j + half
+            const tre = re[a] * c + im[a] * s
+            const tim = im[a] * c - re[a] * s
+            re[a] = re[j] - tre; im[a] = im[j] - tim
+            re[j] += tre; im[j] += tim
+          }
+        }
+      } else {
+        for (let i = 0; i < n; i += size) {
+          for (let j = i, k = 0; j < i + half; j++, k += step) {
+            const a = j + half
+            const tre = re[a] * cos[k] + im[a] * sin[k]
+            const tim = im[a] * cos[k] - re[a] * sin[k]
+            re[a] = re[j] - tre; im[a] = im[j] - tim
+            re[j] += tre; im[j] += tim
+          }
         }
       }
     }

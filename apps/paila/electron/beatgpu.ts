@@ -10,7 +10,7 @@ import { textos } from '@paila/shared/idioma'
 
 // Por qué no se puede usar la placa de video y cómo se llama si no dice su nombre (se ve en Rekordbox y cabina → grilla).
 const T = textos({
-  sinWebgpu: { es: 'Esta compu no tiene WebGPU', en: "This computer doesn't have WebGPU" },
+  sinWebgpu: { es: 'Esta compu no puede usar la placa de video para esto (no tiene WebGPU)', en: "This computer can't use the graphics card for this (it doesn't have WebGPU)" },
   sinPlaca: { es: 'No hay placa de video que sirva', en: "There's no graphics card that works for this" },
   placa: { es: 'placa de video', en: 'graphics card' },
 })

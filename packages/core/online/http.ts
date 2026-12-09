@@ -16,7 +16,7 @@ export async function fetchSinBrotli(url: string | URL, init: RequestInit = {}):
   const r = await fetch(url, { ...init, headers })
   if (/\bbr\b/i.test(r.headers.get('content-encoding') ?? '')) {
     try { await r.body?.cancel() } catch { /* ya cerrado */ }
-    throw new Error(`${new URL(String(url)).host}: respuesta en Brotli rechazada`)
+    throw new Error(ERR.brotli(new URL(String(url)).host))
   }
   return r
 }
@@ -43,6 +43,7 @@ export function sinConexion(e: unknown): boolean {
 
 /** Los errores de los servicios que se ven en la pantalla (por qué se cortó una fuente), en castellano y en inglés. */
 export const ERR = textos({
+  brotli: { es: (host: string) => `${host} mandó una respuesta que PAILA no acepta (comprimida con Brotli)`, en: (host: string) => `${host} sent a reply PAILA doesn't accept (Brotli compression)` },
   respondio: { es: (name: string, status: number) => `${name} respondió ${status}`, en: (name: string, status: number) => `${name} answered ${status}` },
   /** Sin el nombre adelante ("AcoustID: respondió 500"). */
   soloRespondio: { es: (status: number) => `respondió ${status}`, en: (status: number) => `answered ${status}` },

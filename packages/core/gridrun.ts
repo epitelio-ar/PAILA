@@ -3,6 +3,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { styleOf } from './analysis/bpmrange'
+import { foldGridAnalysis, styleRange } from './analysis/gridfold'
+import { bpmStyles } from './reanalysis'
 import { visible, type Db } from './db'
 import type { DjData } from './djdata'
 import type { GridAnalysis } from './analysis/gridscan'
@@ -92,12 +94,13 @@ export async function gridPass(db: Db, dj: DjData, todo: number[], pathOf: (id: 
   onProgress: (p: { done: number; total: number; current: string }) => void, cancelled: () => boolean, disk?: GridDisk): Promise<GridPassResult> {
   const t0 = Date.now()
   const res: GridPassResult = { done: 0, failed: [], ms: 0, stages: { decode: 0, model: 0, rest: 0 } }
-  const info = db.prepare('SELECT rel_path AS rel, size, duration FROM files WHERE id = ?')
+  const info = db.prepare('SELECT f.rel_path AS rel, f.size, f.duration, f.genre, a.bpm FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE f.id = ?')
+  const styles = bpmStyles(db)
   // para medir (scripts/grilla-tiempos.ts): PAILA_GRID_TIEMPOS=<archivo> anota cuánto tardó cada tema y cuántos pedazos escuchó
   const log = process.env.PAILA_GRID_TIEMPOS
   for (let i = 0; i < todo.length && !cancelled(); i++) {
     const id = todo[i]
-    const f = info.get(id) as { rel: string; size: number; duration: number | null } | undefined
+    const f = info.get(id) as { rel: string; size: number; duration: number | null; genre: string | null; bpm: number | null } | undefined
     const p = pathOf(id)
     onProgress({ done: i, total: todo.length, current: f?.rel ?? '' })
     // el disco no está: se espera a que vuelva y se repite el mismo tema (nada queda marcado)
@@ -105,7 +108,9 @@ export async function gridPass(db: Db, dj: DjData, todo: number[], pathOf: (id: 
     if (f && !p) { const a = await away(); if (a === 'back') { i--; continue } if (a === 'stop') break }
     if (!f || !p) { res.failed.push({ rel: f?.rel ?? String(id), error: 'El disco no está conectado' }); continue }
     try {
-      const g = await runOne(p)
+      // la grilla en la octava de la ficha o en el rango de BPM del género (Beat This! a veces marca el doble o la mitad)
+      const range = styleRange(f.genre, f.rel, styles)
+      const g = foldGridAnalysis(await runOne(p), range.min, range.max, f.bpm)
       // si el disco se fue mientras leía, el resultado puede estar cortado: se repite cuando vuelva
       const a = await away()
       if (a === 'back') { i--; continue }

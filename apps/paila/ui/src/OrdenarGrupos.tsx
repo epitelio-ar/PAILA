@@ -8,6 +8,7 @@ import { Icon, Info } from '@paila/diseno'
 import { AvisoRekordbox } from './AvisoRekordbox'
 import { T } from './OrdenarGrupos.textos'
 import { n } from './format'
+import { TemaFicha } from './ficha'
 
 const TOPE = 200
 const DICE: Record<GrupoRevision, [() => string, () => string, () => string]> = {
@@ -26,7 +27,7 @@ function Fila({ f, onTildar, tema }: { f: FilaRevision; onTildar: (claves: strin
   return (
     <label className={`ord-fila${f.on ? '' : ' apagada'}`} title={f.rel}>
       <input type="checkbox" checked={f.on} onChange={(e) => onTildar([f.clave], e.target.checked)} />
-      {tema && <span className="ord-tema-fila" title={f.rel}>{base(f.rel)}</span>}
+      {tema && <TemaFicha id={f.fileId} className="ord-tema-fila" title={f.rel}>{base(f.rel)}</TemaFicha>}
       {f.campo !== 'papelera' && f.campo !== 'mover' && <span className="ord-campo">{campo(f.campo)}</span>}
       <span className="muted ord-antes">{antes}</span><span className="ord-flecha">→</span><span className="ord-despues">{despues}</span>
       {f.error && <span className="ord-error" title={f.error}>{T.noSePudo} {f.error}</span>}
@@ -61,7 +62,7 @@ function Grupo({ g, filas, abierto, onAbrir, onTildar, enRekordbox, otroDice, pi
         <div className="ord-filas">
           {filas.slice(0, TOPE).map((f, i) => (
             <div key={f.clave}>
-              {porTema && (i === 0 || filas[i - 1].fileId !== f.fileId) && <div className="ord-tema">{base(f.rel)}</div>}
+              {porTema && (i === 0 || filas[i - 1].fileId !== f.fileId) && <div className="ord-tema"><TemaFicha id={f.fileId} title={f.rel}>{base(f.rel)}</TemaFicha></div>}
               {/* cada cambio dice de qué tema es: con un cambio por tema, en la misma fila (antes salía "Año (vacío) → 2008" sin saber de cuál) */}
               <Fila f={f} onTildar={onTildar} tema={g !== 'rep' && g !== 'mov' && !porTema} />
             </div>

@@ -21,14 +21,14 @@ import { soltar } from '@paila/core/confianza'
 import { dejarComoEsta } from '@paila/core/estado-dejar'
 import { paraAplicar } from '@paila/core/aplicar'
 import type { LearnedState } from '@paila/shared/types'
-import { cant, idioma, num, textos } from '@paila/shared/idioma'
+import { cant, idioma, num, plural, textos } from '@paila/shared/idioma'
 
 const T = textos({
   elegiTapa: { es: 'Elegí la tapa', en: 'Choose the cover' },
   imagenes: { es: 'Imágenes JPG o PNG', en: 'JPG or PNG images' },
   buscandoMb: { es: 'Buscando en MusicBrainz', en: 'Searching MusicBrainz' },
   buscados: {
-    es: (looked: number, found: number, errors: number) => `Se buscaron ${looked} temas y se encontraron ${found}${errors ? `; ${errors} con error` : ''}`,
+    es: (looked: number, found: number, errors: number) => `${plural(looked, 'Se buscó', 'Se buscaron')} ${cant(looked, 'tema', 'temas')} y ${plural(found, 'se encontró', 'se encontraron')} ${num(found)}${errors ? `; ${errors} con error` : ''}`,
     en: (looked: number, found: number, errors: number) => `Looked up ${cant(looked, 'track', 'tracks')} and found ${num(found)}${errors ? `; ${num(errors)} with an error` : ''}`,
   },
   leyendoBpm: { es: 'Leyendo el BPM y el tono de los tags', en: 'Reading the BPM and key from the tags' },

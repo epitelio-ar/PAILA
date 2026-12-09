@@ -1,7 +1,7 @@
 // La otra vuelta sola de NAPIA (core/sockseek/otra-vuelta.ts), con los temas que de verdad no consiguió en la PC del autor
 // (docs/pruebas/datos-nombres-2026-12-08/historial.json): lo que dio "nadie lo tiene" se vuelve a buscar solo y a fondo.
 import { describe, expect, it } from 'vitest'
-import { A_FONDO, MAX_OTRA_VUELTA, artistaLimpio, busquedaLimpia, otraVuelta, sinConexion } from '@paila/core/sockseek/otra-vuelta'
+import { A_FONDO, MAX_OTRA_VUELTA, artistaCorto, artistaLimpio, busquedaLimpia, otraVuelta, sinConexion } from '@paila/core/sockseek/otra-vuelta'
 import type { TrackProgress } from '@paila/shared/napia'
 
 const falta = (artist: string, title: string, motivo = 'NoSearchResults', state: TrackProgress['state'] = 'noEncontrado'): TrackProgress =>
@@ -9,8 +9,11 @@ const falta = (artist: string, title: string, motivo = 'NoSearchResults', state:
 const pedido = (artist: string, title: string, album: string | null = null, duration: number | null = null) => ({ artist, title, album, duration })
 
 describe('NAPIA: la otra vuelta sola', () => {
-  it('sockseek a fondo: prueba sin el artista y prefiere el artista en la ruta, sin tocar el límite de búsquedas', () => {
-    expect(A_FONDO).toEqual(expect.arrayContaining(['--fallback-level', '3', '--artist-maybe-wrong', '--pref-strict-artist', '--remove-brackets']))
+  it('sockseek a fondo: busca también por el disco y por el título, con el título en el archivo, sin tocar el límite de búsquedas', () => {
+    expect(A_FONDO).toEqual(expect.arrayContaining(['--desperate', '--strict-title', '--pref-strict-artist', '--remove-brackets']))
+    // sin mirar el artista traía temas de otros con el mismo título (Foo Fighters por Ariana Grande, prueba real 08/12)
+    expect(A_FONDO).not.toContain('--artist-maybe-wrong')
+    expect(A_FONDO).not.toContain('--fallback-level') // no existe en sockseek 3.0.6: lo hacía salir sin buscar nada (08/12)
     expect(A_FONDO.join(' ')).not.toMatch(/searches-per-time|fast-search/)
   })
 
@@ -23,6 +26,15 @@ describe('NAPIA: la otra vuelta sola', () => {
     expect(busquedaLimpia({ artist: 'Kaleb Di Masi, Locura Mix', title: 'Turraka (Remix)' }).title).toMatch(/Remix/)
     expect(artistaLimpio('Las pastillas del abuelo (DJ NEK)')).toBe('Las pastillas del abuelo')
     expect(artistaLimpio('Héctor  El Father')).toBe('Héctor El Father')
+    // la forma corta del artista con banda (en Soulseek muchas carpetas dicen solo esa)
+    expect(artistaCorto('Indio Solari y los Fundamentalistas del Aire Acondicionado')).toBe('Indio Solari')
+    expect(artistaCorto('Bob Marley & The Wailers')).toBe('Bob Marley')
+    expect(artistaCorto('Patricio Rey y sus Redonditos de Ricota')).toBe('Patricio Rey')
+    expect(artistaCorto('Tom Petty and the Heartbreakers')).toBe('Tom Petty')
+    expect(artistaCorto('Danny & The T-Birds')).toBe('Danny & The T-Birds') // "Danny" solo es demasiado poco
+    expect(artistaCorto('Simon & Garfunkel')).toBe('Simon & Garfunkel')
+    expect(artistaCorto('Wisin y Yandel')).toBe('Wisin y Yandel')
+    expect(busquedaLimpia({ artist: 'Indio Solari y Los Fundamentalistas del Aire Acondicionado', title: 'Martinis y Tafiroles' })).toEqual({ artist: 'Indio Solari', title: 'Martinis y Tafiroles' })
   })
 
   it('vuelve a buscar lo que nadie tenía con ese nombre, no lo que estaba en mala calidad o sin conexión', () => {

@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { BrowserWindow, Notification, app, dialog, ipcMain, shell } from 'electron'
+import { appDataDe, carpetaDe } from '@paila/shared/appdata'
 import { describeCandidate } from '@paila/core/replace'
 import { WorkerPool } from '@paila/core/analysis/pool'
 import { InboxFlow, autoBatch } from '@paila/core/inboxflow'
@@ -15,6 +16,7 @@ import { abrirNapia } from '../abrirnapia'
 import { listaParaMejorar } from '@paila/core/wanted-napia'
 import { SIGUE_NAPIA, carpetasDe, vigilarNapia } from '../enlacenapia'
 import { registerSonido } from './sonido'
+import { registerRastro } from './rastro'
 import { fueraDeLaPrueba } from '@paila/core/prueba'
 import type { InboxAddPlan, InboxPlan, InboxWatchState, TidyRule, WantedCriteria, WantedFormat, WantedQue, WantedStatus } from '@paila/shared/types'
 import type { Ctx } from '../context'
@@ -46,7 +48,7 @@ const T = textos({
   sinBandeja: { es: 'No hay carpeta de Bandeja', en: "There's no Inbox folder" },
   reemplazando: { es: 'Reemplazando con lo de la Bandeja', en: 'Replacing with what came into the Inbox' },
   hecho: {
-    es: (rep: number, rej: number, fail: number) => `${rep} reemplazados${rej ? `, ${rej} a «no-sirvió»` : ''}${fail ? `, ${fail} no se pudieron` : ''}`,
+    es: (rep: number, rej: number, fail: number) => `${cant(rep, 'reemplazado', 'reemplazados')}${rej ? `, ${rej} a «no-sirvió»` : ''}${fail ? `, ${cant(fail, 'no se pudo', 'no se pudieron')}` : ''}`,
     en: (rep: number, rej: number, fail: number) => `${cant(rep, 'replaced', 'replaced')}${rej ? `, ${rej} to «no-sirvió»` : ''}${fail ? `, ${fail} couldn't be done` : ''}`,
   },
   guardarLista: { es: 'Guardar la lista «Faltan o suenan mal»', en: 'Save the "Missing or low quality" list' },
@@ -140,7 +142,7 @@ export function registerInbox(c: Ctx) {
     return r.filePaths[0]
   })
   // la carpeta de NAPIA, para ofrecerla como Bandeja (solo si la Bandeja todavía no la cubre)
-  const napia = () => napiaFolder(napiaJsonCandidates(app.getPath('appData'), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA))
+  const napia = () => napiaFolder(napiaJsonCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA))
   ipcMain.handle('inbox:napia', () => { const n = napia(); return n && !bandejaTapaRaiz(n, raices()) && (tapada || !bandejaCubre(c.setting('inbox_dir'), n)) ? n : null })
   ipcMain.handle('inbox:useNapia', () => {
     const n = napia()
@@ -155,10 +157,14 @@ export function registerInbox(c: Ctx) {
   const sonido = registerSonido(c, { flow, carpeta: folder, bandeja: state, resultados, wanted: () => wanted.list(criteria(), rules()),
     lista: async (que) => { const l = await listaParaNapia(false, null, que); return l && { path: l.path, count: l.count, bandeja: l.bandeja } } })
   // el enlace con NAPIA: su bajada en la barra de trabajos, la Bandeja que sigue su carpeta y lo que no consiguió (enlacenapia.ts)
-  const dejar = vigilarNapia({ jobs: c.jobs, db: lib.db, carpetasNapia: () => carpetasDe(napiaJsonCandidates(app.getPath('appData'), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA)),
+  const dejar = vigilarNapia({ jobs: c.jobs, db: lib.db, carpetasNapia: () => carpetasDe(napiaJsonCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA)),
     setting: (k) => c.setting(k), setSetting: (k, v) => c.setSetting(k, v), raices: () => lib.roots().map((r) => r.path), alMirar: (e) => sonido.enlace(e),
     cambiarBandeja: (d) => { fs.mkdirSync(d, { recursive: true }); c.setSetting('inbox_dir', d); restart() }, cambioLista: () => c.send('want:limpios', false) })
   app.once('will-quit', dejar)
+  // «¿Dónde quedó cada tema?» (Sonido) y lo que volvió a faltar (ipc/rastro.ts)
+  const datosNapia = () => carpetasDe(napiaJsonCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA))
+  registerRastro(c, { carpetasNapia: datosNapia, cambioLista: () => c.send('want:limpios', false),
+    bandejas: () => [c.setting('inbox_dir'), napiaFolder(napiaJsonCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA))].filter((x): x is string => !!x) })
   ipcMain.handle('napia:traer', () => abrirNapia())
   // "Buscar mejor copia con NAPIA" desde un tema o una selección: esos temas, con la copia que ya tenés, como una lista aparte
   ipcMain.handle('napia:mejorar', (_e, ids: number[]) => {
@@ -243,7 +249,7 @@ export function registerInbox(c: Ctx) {
     let bandeja: string | null = null
     const deNapia = napia()
     if (!folder() && !(deNapia && bandejaTapaRaiz(deNapia, raices()))) {
-      bandeja = deNapia ?? (process.env.PAILA_PRUEBA ? path.join(process.env.PAILA_PRUEBA, 'Descargas NAPIA') : path.join(app.getPath('music'), 'NAPIA'))
+      bandeja = deNapia ?? (process.env.PAILA_PRUEBA ? path.join(process.env.PAILA_PRUEBA, 'Descargas NAPIA') : path.join(carpetaDe(app, 'music'), 'NAPIA'))
       fs.mkdirSync(bandeja, { recursive: true })
       c.setSetting('inbox_dir', bandeja); c.setSetting(SIGUE_NAPIA, '1')
       restart()

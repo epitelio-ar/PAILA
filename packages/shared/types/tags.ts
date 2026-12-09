@@ -44,7 +44,8 @@ export interface Completeness { total: number; artist: number; title: number; al
 /** Un tema largo que parece un set: se propone para la colección "Sets y en vivo". */
 export interface TidySet { id: number; rel: string; minutes: number; why: string }
 /** Cuánto propone cada perfil de nombres, y ejemplos de lo que agrega sobre el anterior. */
-export interface TidyProfileCount { key: TidyProfile; count: number; tracks: number; extra: TidyExample[] }
+/** `ademas`: lo que ese perfil cambiaría y el elegido no (en `ademasTemas` temas): no es "para hacer", va aparte (08/12). */
+export interface TidyProfileCount { key: TidyProfile; count: number; tracks: number; extra: TidyExample[]; ademas?: number; ademasTemas?: number }
 export interface TidyReport {
   /** `detail`: qué encontró el paso, en palabras (el de BPM y tono: cuántos de cada motivo). */
   steps: { key: TidyStep; label: string; count: number; tracks: number; examples: TidyExample[]; warning?: string; detail?: string }[]
@@ -64,6 +65,8 @@ export interface TidyReport {
   inRekordbox?: number
   /** Búsquedas de nombres oficiales guardadas (0 = todavía no se buscó en internet: el perfil Oficial no agrega nada). */
   searched: number
+  /** Lo que una regla de estilo habría cambiado pero ya está escrito como tu archivo o carpeta: no se propone. */
+  respetados?: number
 }
 
 export interface MbProposal { fileId: number; rel: string; current: { artist: string; title: string; album: string | null; year: string | null; genre: string | null }; mbid: string; score: number; confidence: 'alta' | 'media'; artist: string; title: string; album: string | null; year: string | null; genre: string | null; releaseId: string | null; suspicious: boolean; fills: { field: 'album' | 'year' | 'genre' | 'track'; value: string }[] }

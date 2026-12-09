@@ -6,15 +6,17 @@ import { app, dialog, ipcMain, safeStorage } from 'electron'
 import type { DictImport, DiscogsKeyInput, KeyService, KeyStatus, KeyTest, NamesStatus, OnlineKeysStatus } from '@paila/shared/types'
 import { ArtistDict } from '@paila/core/artistdict'
 import { cleanedRows, OfficialSearch, type OnlineKeys } from '@paila/core/official-run'
-import { officialFindings, type NameRow } from '@paila/core/official-findings'
+import type { NameRow } from '@paila/core/official-findings'
+import { oficialesParaRevisar } from '@paila/core/tidy-official'
+import { reglasGuardadas } from '@paila/core/tidy-reglas'
 import { AcoustId, Discogs, type DiscogsKey } from '@paila/core/online/sources'
 import { AudD, audioClip } from '@paila/core/online/audd'
 import { LastFm } from '@paila/core/online/lastfm'
-import { rulesOf, type TidyRule } from '@paila/shared/tidy-profiles'
+import type { TidyRule } from '@paila/shared/tidy-profiles'
 import type { Ctx } from '../context'
 import { servicios } from './albums'
 import { avisarClaves } from '../chequeo'
-import { cant, textos } from '@paila/shared/idioma'
+import { cant, plural, textos } from '@paila/shared/idioma'
 
 // lo que se ve: avisos de las claves, el nombre de la tarea y los títulos de las ventanas de archivos. El nombre del archivo
 // que se exporta ("diccionario-de-artistas.json") queda igual: lo crea PAILA.
@@ -29,13 +31,13 @@ const T = textos({
   buscando: { es: 'Buscando nombres oficiales', en: 'Searching for official names' },
   aviso: { es: 'aviso', en: 'warning' },
   hechas: {
-    es: (n: number, found: number) => `Se hicieron ${n} búsquedas; ${found} temas con resultados. Las propuestas están en "Arreglar nombres y tags", perfil Oficial`,
+    es: (n: number, found: number) => `${plural(n, 'Se hizo', 'Se hicieron')} ${cant(n, 'búsqueda', 'búsquedas')}; ${cant(found, 'tema', 'temas')} con resultados. Las propuestas están en "Arreglar nombres y tags", perfil Oficial`,
     en: (n: number, found: number) => `${cant(n, 'search was', 'searches were')} made; ${cant(found, 'track', 'tracks')} with results. The suggestions are in "Fix names and tags", Official profile`,
   },
   exportarTitulo: { es: 'Exportar el diccionario de artistas', en: 'Export the artist dictionary' },
   importarTitulo: { es: 'Importar un diccionario de artistas', en: 'Import an artist dictionary' },
   filtro: { es: 'Diccionario de PAILA', en: 'PAILA dictionary' },
-  exportados: { es: (n: number, f: string) => `Se exportaron ${n} nombres a ${f}`, en: (n: number, f: string) => `${cant(n, 'name was', 'names were')} exported to ${f}` },
+  exportados: { es: (n: number, f: string) => `${plural(n, 'Se exportó', 'Se exportaron')} ${cant(n, 'nombre', 'nombres')} a ${f}`, en: (n: number, f: string) => `${cant(n, 'name was', 'names were')} exported to ${f}` },
 })
 
 declare const __PAILA_CLAVES__: { discogsKey?: string; discogsSecret?: string; acoustid?: string; lastfm?: string } | undefined
@@ -133,16 +135,18 @@ export function registerOnline(c: Ctx) {
   const search = new OfficialSearch(c.lib.db, { ua, keys, useDeezer, clip })
   // los temas como los deja el asistente (con las reglas elegidas); se guardan un minuto: armarlos lleva unos segundos
   let rowsMemo: { at: number; rows: NameRow[] } | null = null
-  const savedRules = (): TidyRule[] => { try { const v = c.setting('tidy.reglas'); return v ? JSON.parse(v) as TidyRule[] : rulesOf('oficial') } catch { return rulesOf('oficial') } }
+  // las reglas que eligió (si nunca eligió, las de fábrica): antes, sin elegir, se contaba con Oficial (08/12)
+  const savedRules = (): TidyRule[] => reglasGuardadas((k) => c.setting(k))
   const rows = () => {
     if (!rowsMemo || Date.now() - rowsMemo.at > 60_000) rowsMemo = { at: Date.now(), rows: cleanedRows(c.lib.db, savedRules()) }
     return rowsMemo.rows
   }
-  // cuántos temas tienen algo para revisar: se recalcula solo si cambió lo buscado o los temas
+  // cuántos temas tienen algo que Arreglar nombres va a mostrar de verdad (sin las mayúsculas que no se proponen; nada si su perfil
+  // no usa los nombres oficiales): se recalcula solo si cambió lo buscado o los temas
   let propMemo: { stamp: string; n: number } | null = null
   const proposals = (): number => {
-    const r = rows(), stamp = `${rowsMemo?.at}|${JSON.stringify(search.cache.counts())}`
-    if (propMemo?.stamp !== stamp) propMemo = { stamp, n: [...officialFindings(c.lib.db, r).values()].filter((f) => f.length).length }
+    const r = rows(), stamp = `${rowsMemo?.at}|${savedRules().join()}|${JSON.stringify(search.cache.counts())}`
+    if (propMemo?.stamp !== stamp) propMemo = { stamp, n: savedRules().includes('oficial') ? oficialesParaRevisar(c.lib.db, r) : 0 }
     return propMemo.n
   }
   ipcMain.handle('names:status', (): NamesStatus => {

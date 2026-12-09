@@ -20,7 +20,7 @@ const T = textos({
   desarrollo: { es: 'En desarrollo no se buscan versiones nuevas.', en: "New versions aren't checked for in development." },
   sinDireccion: { es: 'Falta la dirección de las versiones.', en: 'The address for the versions is missing.' },
   firma: { es: 'El instalador nuevo no tiene la misma firma que este PAILA: no se instala.', en: "The new installer doesn't have the same signature as this PAILA: it won't be installed." },
-  ocupada: { es: (busy: string) => `Ahora PAILA está ${busy}. Cuando termine, tocá Instalar de nuevo.`, en: (busy: string) => `PAILA is ${busy} right now. When it's done, click Install again.` },
+  ocupada: { es: (busy: string) => `Ahora PAILA está ${busy}. Cuando termine, tocá «Instalar ahora» de nuevo.`, en: (busy: string) => `PAILA is ${busy} right now. When it's done, click "Install now" again.` },
 })
 
 interface Config { activas?: boolean; feed?: string }

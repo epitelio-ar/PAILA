@@ -213,7 +213,7 @@ async function generar(cfg) {
     const fig = figurita(recorte, p.color, p.nombre, p.numero)
     items.push({ nombre: p.nombre, iconos: ic, figurita: fig })
     res[p.id] = {
-      recorte: aB64(recorte), figurita: aB64(fig), icon512: aB64(ic[512]), logo: aB64(ic[256]),
+      recorte: aB64(recorte), figurita: aB64(fig), icon512: aB64(ic[512]), logo: aB64(ic[512]), // el logo a 512: grande en las pantallas vacías y al 125 % se veía pixelado (08/12)
       ico: ICO.map((s) => ({ s, b64: aB64(ic[s]) })),
     }
   }

@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { app, dialog, ipcMain } from 'electron'
+import { appDataDe, carpetaDe } from '@paila/shared/appdata'
 import { DjExport, driveOf, engineDb, vdjHomeOf } from '@paila/core/djexport'
 import { macLabelOf } from '@paila/core/volumes-mac'
 import type { DjApp, DjExportOptions, DjExportResult } from '@paila/shared/types'
@@ -42,9 +43,9 @@ const NAME: Record<DjApp, string> = { traktor: 'Traktor', serato: 'Serato', virt
 export function registerLlevar(c: Ctx) {
   // VirtualDJ nuevo guarda lo suyo en AppData\Local (Windows) o en ~/Library/Application Support (Mac)
   const mac = process.platform === 'darwin'
-  const vdjData = mac ? app.getPath('appData') : process.env.LOCALAPPDATA
+  const vdjData = mac ? appDataDe(app) : process.env.LOCALAPPDATA
   // Engine DJ, en la carpeta Música de verdad (la que Windows o la Mac tengan como tal, aunque se haya movido)
-  const dj = new DjExport(c.rekordbox, os.homedir(), vdjHomeOf(vdjData, app.getPath('documents')), mac ? macLabelOf('/') : '', path.join(app.getPath('music'), 'Engine Library'))
+  const dj = new DjExport(c.rekordbox, os.homedir(), vdjHomeOf(vdjData, carpetaDe(app, 'documents')), mac ? macLabelOf('/') : '', path.join(carpetaDe(app, 'music'), 'Engine Library'))
   ipcMain.handle('dj:place', async (_e, which: DjApp) => {
     const drive = driveOf(c.lib.roots()[0]?.path ?? os.homedir())
     const folder = which === 'serato' ? dj.seratoDir(drive) : which === 'virtualdj' ? dj.vdjDir(drive) : which === 'engine' ? dj.engineDir(drive) : null

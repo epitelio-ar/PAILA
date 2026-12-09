@@ -10,6 +10,7 @@ import { JobPanel, useJob } from './jobs'
 import { Aviso, Boton, Caja, Info, Festejo, Rico } from '@paila/diseno'
 import { T } from './CarryPhone.textos'
 import { ConfirmarBoton, Resultado } from './Confirmar'
+import { TemaFicha } from './ficha'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const KBPS = { aac: { chica: 128, normal: 192, alta: 256 }, mp3: { chica: 128, normal: 192, alta: 320 } } as const
@@ -154,12 +155,12 @@ export default function CarryPhone({ lists, selection }: { lists: PlaylistNode[]
     {err && <Aviso tone="error">{err}</Aviso>}
     {plan && (
       <div className="callout">
-        <Rico texto={T.planCabeza(n(plan.items.length), plan.deviceFolder || null)} />{' '}
-        {plan.convertCount > 0 && <Rico texto={T.planAchican(n(plan.convertCount), opts.format === 'aac' ? 'AAC' : 'MP3', kb)} />}
-        <Rico texto={T.planCopian(n(plan.copyCount))} partes={{ info: <Info tip={original ? T.original : T.copiar} /> }} />
+        <Rico texto={T.planCabeza(plan.items.length, plan.deviceFolder || null)} />{' '}
+        {plan.convertCount > 0 && <Rico texto={T.planAchican(plan.convertCount, opts.format === 'aac' ? 'AAC' : 'MP3', kb)} />}
+        <Rico texto={T.planCopian(plan.copyCount)} partes={{ info: <Info tip={original ? T.original : T.copiar} /> }} />
         {' · '}<Rico texto={T.planOcupan(bytes(plan.totalBytes), plan.totalBytes !== plan.srcBytes ? bytes(plan.srcBytes) : null)} />
         {plan.freeBytes != null && T.planLibre(bytes(plan.freeBytes), !!plan.deviceFolder)}
-        {plan.skipped.length > 0 && <div className="warn-inline"><Icon name="alert" size={13} className="ic-inline" /> {T.saltean(n(plan.skipped.length), plan.skipped.slice(0, 2).map((s) => `${s.rel.split('/').pop()} (${s.reason})`).join('; '))}</div>}
+        {plan.skipped.length > 0 && <div className="warn-inline"><Icon name="alert" size={13} className="ic-inline" /> {T.saltean(plan.skipped.length, plan.skipped.slice(0, 2).map((s) => `${s.rel.split('/').pop()} (${s.reason})`).join('; '))}</div>}
         {plan.warnings.map((w, i) => <div key={i} className="warn-inline"><Icon name="alert" size={13} className="ic-inline" /> {w}</div>)}
       </div>
     )}
@@ -167,7 +168,7 @@ export default function CarryPhone({ lists, selection }: { lists: PlaylistNode[]
       <div className="listbox" style={{ marginTop: 10 }}>
         {plan.items.slice(0, 15).map((it) => (
           <div key={it.fileId} className="pair-row">
-            <span className="muted ellipsis" title={it.rel}>{it.rel.split('/').pop()}</span>
+            <TemaFicha id={it.fileId} className="muted ellipsis" title={it.rel}>{it.rel.split('/').pop()}</TemaFicha>
             <span title={it.why}>{it.action === 'convert' ? <Icon name="gear" size={14} className="ic-inline" /> : '→'}</span>
             <span className="ellipsis" title={`${it.why}\n${it.outRel}`}>{it.outRel}</span>
           </div>
@@ -186,30 +187,30 @@ export default function CarryPhone({ lists, selection }: { lists: PlaylistNode[]
     {/* el paso 3, fijo abajo como en las ventanas: antes había que bajar para encontrar «Copiar temas» (usabilidad, 27/10) */}
     <div className="pie-fijo">
       <span className="pie-fijo-que">
-        <b>{!src ? T.pieFaltaQue : !ready ? T.pieFaltaDonde(toCel) : !plan ? T.pieArmando : T.pieQue(toCel, n(plan.items.length), fuente(src, lists), toCel ? `${opts.device!.name} › ${opts.device!.folder}` : opts.dest)}</b>
+        <b>{!src ? T.pieFaltaQue : !ready ? T.pieFaltaDonde(toCel) : !plan ? T.pieArmando : T.pieQue(toCel, plan.items.length, fuente(src, lists), toCel ? `${opts.device!.name} › ${opts.device!.folder}` : opts.dest)}</b>
         <span className="muted small">{T.siLoCortas}{toCel ? T.noDesconectes : ''}</span>
       </span>
-      <ConfirmarBoton disabled={running || !plan || !plan.items.length || noRoom || blocked} onSi={run} deshacer="copias" pregunta={T.pasarPreg(toCel, plan ? n(plan.items.length) : '')}>{running ? T.pasando : T.pieBoton(toCel)}</ConfirmarBoton>
+      <ConfirmarBoton disabled={running || !plan || !plan.items.length || noRoom || blocked} onSi={run} deshacer="copias" pregunta={T.pasarPreg(toCel, plan?.items.length ?? 0)}>{running ? T.pasando : T.pieBoton(toCel)}</ConfirmarBoton>
     </div>
   </>)
 }
 
 function Result({ res }: { res: PhoneResult }) {
-  const head = T.resCabeza(n(res.converted), n(res.copied), res.skippedExisting ? n(res.skippedExisting) : null)
-  const cel = res.device ? T.resCel(n(res.device.sent), res.device.already ? n(res.device.already) : null, res.device.folder) : ''
+  const head = T.resCabeza(res.converted, res.copied, res.skippedExisting)
+  const cel = res.device ? T.resCel(res.device.sent, res.device.already, res.device.folder) : ''
   const open = !res.device && <Boton variant="ghost" size="sm" onClick={() => window.paila.openFolder(res.folder)}>{T.abrirCarpeta}</Boton>
   if (res.failed.length || res.cancelled) return (
     <Resultado r={{
       hechos: `${T.resFesteja(head)}${cel}`, fallados: res.failed, cancelado: res.cancelled, deshacer: 'copias',
       extra: res.notes.length > 0 || open ? (<>
-        {res.notes.length > 0 && <ul className="small">{res.notes.slice(0, 5).map((x) => <li key={x.name}><b>{x.name.split('/').pop()}</b>: {x.note}</li>)}{res.notes.length > 5 && <li className="muted">{T.resAvisosMas(n(res.notes.length - 5))}</li>}</ul>}
+        {res.notes.length > 0 && <ul className="small">{res.notes.slice(0, 5).map((x) => <li key={x.name}><b>{x.name.split('/').pop()}</b>: {x.note}</li>)}{res.notes.length > 5 && <li className="muted">{T.resAvisosMas(res.notes.length - 5)}</li>}</ul>}
         {open && <div className="row">{open}</div>}
       </>) : undefined,
     }} />
   )
   return (
     <Festejo imagen={logo} titulo={T.resFesteja(head)} acciones={open || undefined}>
-      {cel || null}{' '}{res.notes.length > 0 ? T.resAvisos(n(res.notes.length)) : T.resIntactos}
+      {cel || null}{' '}{res.notes.length > 0 ? T.resAvisos(res.notes.length) : T.resIntactos}
     </Festejo>
   )
 }
@@ -228,7 +229,7 @@ function SourcePicker({ lists, selection, value, onChange }: { lists: PlaylistNo
           onChange(v === '' ? null : v === 'sel' ? { ids: selection, name: 'Selección' /* idioma-ok */ } : { playlistId: Number(v) })
         }}>
           <option value="">{T.elegiPlaylist}</option>
-          {selection.length > 0 && <option value="sel">{T.losElegidos(n(selection.length))}</option>}
+          {selection.length > 0 && <option value="sel">{T.losElegidos(selection.length)}</option>}
           {lists.map((p) => <option key={p.id} value={p.id}>{p.name} ({n(p.count)})</option>)}
         </select>
       </label>

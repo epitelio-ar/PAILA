@@ -5,7 +5,12 @@ import type { CopiaTuya, CuentaCalidad, RevisionCalidad } from './napia-calidad'
 import type { NotaDeUso, NotaNueva } from './types'
 export * from './napia-calidad'
 export * from './napia-disco'
+export * from './napia-destino'
+export * from './napia-velocidad'
+import type { Destino } from './napia-destino'
+import type { Velocidad } from './napia-velocidad'
 import type { DiscoNapiaApi, DiscoPedido, IntentoCarpeta } from './napia-disco'
+import type { CuentaNapiaApi } from './napia-cuenta'
 
 /** Cómo está sockseek en esta compu. Nunca trae la cuenta: solo si está puesta. */
 export interface SockseekInfo {
@@ -52,6 +57,8 @@ export interface NapiaOptions {
   arreglarNombres?: boolean
   /** Si en la lista dice "en vivo", "acústico", "demo"…, buscar la versión de estudio (core/sockseek/args.ts, deEstudio). Sin el dato: sí. */
   preferirEstudio?: boolean
+  /** Cuántos temas y búsquedas a la vez, y cuánto se espera un atasco (napia-velocidad.ts). Sin el dato: lo de fábrica. */
+  velocidad?: Velocidad
 }
 
 /**
@@ -74,34 +81,6 @@ export interface NapiaList {
   skipped: string[]
   /** Un disco entero ("Un disco"): primero se busca la carpeta entera de una persona. */
   disco?: DiscoPedido
-}
-
-/** El disco de una carpeta: cuánto espacio queda y si es externo (puede no estar enchufado la próxima vez). */
-export interface Disco {
-  /** C:\, F:\ o \\servidor\carpeta. */
-  raiz: string
-  etiqueta: string | null
-  libre: number | null
-  total: number | null
-  /** USB o extraíble. null si no se sabe. */
-  externo: boolean | null
-  red: boolean
-}
-
-/**
- * Dónde queda lo bajado: una carpeta propia de NAPIA (por defecto Música\NAPIA), con una subcarpeta por lista
- * ("<lista>", sin el día: lo nuevo de la misma lista se suma ahí). No depende de la config de sockseek. Lo que está bajando y los archivos de sockseek quedan en los
- * datos de NAPIA, nunca mezclados con la música.
- */
-export interface Destino {
-  folder: string
-  /** Es la de siempre (Música\NAPIA), no una que elegiste. */
-  porDefecto: boolean
-  /** Ya dijiste que está bien (la primera vez NAPIA muestra dónde va a guardar y pregunta). */
-  confirmado: boolean
-  /** La carpeta que vigila la Bandeja de PAILA, si se sabe. */
-  bandeja: string | null
-  disco: Disco | null
 }
 
 export type TrackState = 'espera' | 'buscando' | 'bajando' | 'bajado' | 'yaEstaba' | 'noEncontrado' | 'fallo' | 'cancelado'
@@ -263,6 +242,7 @@ export interface EntradaHistorial {
   soloFalsa?: number
   sinMejor?: number
   cortada: boolean
+  frenada?: boolean // se frenó sola con temas sin bajar (la conexión, la cuenta); antes del 08/12/2026 no se anotaba (napia-fin.ts)
   problema: string | null
   /** Lo que no llegó (para reintentar con otra búsqueda). */
   faltan: { artist: string; title: string; estado: EstadoFalta; detalle: string | null }[]
@@ -280,7 +260,7 @@ export interface Variante extends Busqueda {
   cambios: string[]
 }
 
-export interface NapiaApi extends FirewallApi, DiscoNapiaApi {
+export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi {
   /** "Anotar": saca la captura de la ventana (antes de abrir la cajita) y guarda la nota en las notas de uso de PAILA. */
   notaCapturar: () => Promise<void>
   notaGuardar: (n: NotaNueva) => Promise<NotaDeUso>
@@ -289,8 +269,6 @@ export interface NapiaApi extends FirewallApi, DiscoNapiaApi {
   info: (refresh?: boolean) => Promise<SockseekInfo>
   chooseExe: () => Promise<SockseekInfo>
   openConfig: () => Promise<string | null>
-  /** "Ya tengo cuenta": pone tu usuario y tu contraseña de Soulseek en la config de sockseek. */
-  ponerCuenta: (usuario: string, clave: string) => Promise<SockseekInfo>
   openSockseekPage: () => Promise<void>
   /** Elegir un archivo de lista (o leer el que se soltó en la ventana). */
   openList: (path?: string) => Promise<NapiaList | null>
@@ -332,8 +310,8 @@ export interface NapiaApi extends FirewallApi, DiscoNapiaApi {
   sacarDelHistorial: (id: string) => Promise<EntradaHistorial[]>
   /** Otras formas de buscar cada tema (en el mismo orden). */
   variantes: (temas: Busqueda[]) => Promise<Variante[][]>
-  /** Abre PAILA en su Bandeja, mostrando lo que llegó a esa carpeta. */
-  verEnPaila: (folder: string, tema?: string) => Promise<'abierto' | 'noEsta'>
+  /** Abre PAILA en su Bandeja con lo que llegó a esa carpeta (`tema`: tu copia en la Biblioteca; `rastro`: dónde quedó lo de esa lista). */
+  verEnPaila: (folder: string, tema?: string, rastro?: string) => Promise<'abierto' | 'noEsta'>
   status: () => Promise<RunStatus>
   onStatus: (cb: (s: RunStatus) => void) => () => void
   openFolder: (path: string) => Promise<void>

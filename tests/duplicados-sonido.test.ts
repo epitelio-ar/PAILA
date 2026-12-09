@@ -158,7 +158,7 @@ describe('duplicados por sonido', () => {
     expect(fs.statSync(to).size).not.toBe(fs.statSync(from).size)
     fs.rmSync(from)
     const s = await lib.scan()
-    expect(s.phase).toMatch(/1 reconectados/)
+    expect(s.phase).toMatch(/1 reconectado/)
     expect(idOf('Artista - Título nuevo.flac')).toBe(before)
     expect(lib.db.prepare('SELECT COUNT(*) AS n FROM files WHERE missing_at IS NOT NULL').get()).toEqual({ n: 0 })
   })

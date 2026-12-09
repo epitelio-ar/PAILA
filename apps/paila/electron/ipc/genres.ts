@@ -6,10 +6,11 @@ import { cleanedRows } from '@paila/core/official-run'
 import type { NameRow } from '@paila/core/official-findings'
 import { GenreSearch } from '@paila/core/genres-run'
 import { genreReport } from '@paila/core/genres-find'
-import { rulesOf, type TidyRule } from '@paila/shared/tidy-profiles'
+import type { TidyRule } from '@paila/shared/tidy-profiles'
+import { reglasGuardadas } from '@paila/core/tidy-reglas'
 import type { Ctx } from '../context'
 import { avisarClaves } from '../chequeo'
-import { cant, textos } from '@paila/shared/idioma'
+import { cant, plural, textos } from '@paila/shared/idioma'
 
 // los avisos, el nombre de la tarea y cómo terminó (los géneros mismos no se traducen)
 const T = textos({
@@ -17,7 +18,7 @@ const T = textos({
   buscando: { es: 'Buscando géneros', en: 'Searching for genres' },
   aviso: { es: 'aviso', en: 'warning' },
   hechas: {
-    es: (n: number, found: number) => `Se hicieron ${n} búsquedas; ${found} temas con resultados. Las propuestas están abajo, para revisarlas`,
+    es: (n: number, found: number) => `${plural(n, 'Se hizo', 'Se hicieron')} ${cant(n, 'búsqueda', 'búsquedas')}; ${cant(found, 'tema', 'temas')} con resultados. Las propuestas están abajo, para revisarlas`,
     en: (n: number, found: number) => `${cant(n, 'search was', 'searches were')} made; ${cant(found, 'track', 'tracks')} with results. The suggestions are below, for you to review`,
   },
 })
@@ -28,7 +29,7 @@ export function registerGenres(c: Ctx) {
   const search = new GenreSearch(c.lib.db, { ua, keys })
   // los temas como los deja el asistente (las mismas búsquedas que "nombres oficiales": lo de Discogs no se pide dos veces)
   let memo: { at: number; rows: NameRow[] } | null = null
-  const savedRules = (): TidyRule[] => { try { const v = c.setting('tidy.reglas'); return v ? JSON.parse(v) as TidyRule[] : rulesOf('oficial') } catch { return rulesOf('oficial') } }
+  const savedRules = (): TidyRule[] => reglasGuardadas((k) => c.setting(k)) // las que eligió (sin elegir, las de fábrica)
   const rows = () => {
     if (!memo || Date.now() - memo.at > 60_000) memo = { at: Date.now(), rows: cleanedRows(c.lib.db, savedRules()) }
     return memo.rows

@@ -32,7 +32,7 @@ function correr(solo) {
       fs.writeFileSync(path.join(build, 'arte', 'figurita.png'), b(o.figurita))
       fs.writeFileSync(path.join(build, 'icon.png'), b(o.icon512))
       fs.mkdirSync(path.join(p.carpeta, 'ui/src/assets'), { recursive: true })
-      fs.writeFileSync(path.join(p.carpeta, 'ui/src/assets/logo.png'), b(o.logo)) // el de la cabecera y las pantallas vacías
+      fs.writeFileSync(path.join(p.carpeta, 'ui/src/assets/logo.png'), b(o.logo)) // el de la cabecera y las pantallas vacías (512: al 125 % el de 256 se veía pixelado)
       // ICO con PNG adentro (válido desde Windows Vista)
       const pngs = o.ico.map((e) => ({ s: e.s, bytes: b(e.b64) }))
       const head = Buffer.alloc(6); head.writeUInt16LE(1, 2); head.writeUInt16LE(pngs.length, 4)

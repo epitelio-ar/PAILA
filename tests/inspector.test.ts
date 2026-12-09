@@ -83,7 +83,7 @@ describe('inspector: lo que muestra', () => {
   it('un tema sin analizar dice que falta, y los cambios pendientes aparecen en los tags', () => {
     const t = inspectTrack(db, 3, { assistants: false })!
     expect(t.sections.find((s) => s.key === 'calidad')!.empty).toMatch(/Todavía no se analizó/)
-    expect(t.sections.find((s) => s.key === 'tags')!.items![0]).toMatch(/Cambio pendiente de title/)
+    expect(t.sections.find((s) => s.key === 'tags')!.items![0]).toMatch(/Para aplicar en title/)
   })
   it('con los asistentes: qué propondría Arreglar nombres (el artista repetido en el título)', () => {
     const t = inspectTrack(db, 1)!

@@ -6,12 +6,13 @@ import { type Db } from './db'
 import { canonGenre } from './genrewords'
 import { extensionFix, sniff, suspicious } from './extensions'
 import { classify } from './folderplaylists'
-import { caseKind, cleanBase, fold, isCatalog, smartCase, stripCopy, stripMarks, stripSitePrefix, stylized, tidySpaces, underscoreDoubt } from './names'
+import { caseKind, cleanBase, fold, isCatalog, smartCase, stripCopy, stripEndJunk, stripMarks, stripSitePrefix, stylized, tidySpaces, underscoreDoubt } from './names'
 import { fixMojibake, stripJunk } from './tagactions'
 import { learnedStrip } from './tidy-learned'
 import { safeName, type TagField } from './tagio'
 import type { TidyCtx, TidyRow, TidyStep } from './tidy'
 import type { TidyRule } from '@paila/shared/tidy-profiles'
+import { RESPETAN_LA_FORMA, rompeTuForma } from './forma-nombres'
 import { textos } from '@paila/shared/idioma'
 
 // lo que se ve en "para mirar a mano" y en los avisos (lo que se escribe en los tags, como "Varios Artistas", no se traduce)
@@ -38,6 +39,18 @@ export function fixBroken(c: TidyCtx) {
     let fx = fixMojibake(v)
     if (fx.includes('�')) fx = fromFileName(fx, r.rel) ?? fx
     if (fx !== v) setField(r, f, fx, 'mojibake', undefined, 'rotos')
+  }
+  // restos de un tag mal cerrado: en el artista siempre; en título y álbum, solo si el artista de ese tema también los tenía
+  for (const r of rows) {
+    let broken = false
+    for (const f of ['artist', 'albumArtist', 'title', 'album'] as TagField[]) {
+      const v = val(r.id, f)
+      if (!v || (!broken && (f === 'title' || f === 'album'))) continue
+      const fx = stripEndJunk(v)
+      if (fx === v) continue
+      broken = true
+      setField(r, f, fx, 'mojibake', undefined, 'rotos')
+    }
   }
 }
 
@@ -135,14 +148,16 @@ export function applyStyle(c: TidyCtx) {
     if (isSet.has(r.id)) continue
     let a = val(r.id, 'artist'), t = val(r.id, 'title')
     const ra = new Set<TidyRule>(), rt = new Set<TidyRule>()
-    const doA = (rule: TidyRule, fn: (v: string) => string) => { if (!a || !on.has(rule)) return; const v = fn(a); if (v !== a) { a = v; ra.add(rule) } }
-    const doT = (rule: TidyRule, fn: (v: string) => string) => { if (!t || !on.has(rule)) return; const v = fn(t); if (v !== t) { t = v; rt.add(rule) } }
+    // lo que ya está escrito como tu carpeta o tu archivo no lo pisa una regla de estilo (core/forma-nombres.ts): se cuenta aparte
+    const tuya = (campo: 'artist' | 'title', hoy: string, v: string, rule: TidyRule) => !on.has('mayusculas') && RESPETAN_LA_FORMA.has(rule) && rompeTuForma(r.rel, campo, hoy, v) && !!c.respetados.add(`${r.id}|${campo}`)
+    const doA = (rule: TidyRule, fn: (v: string) => string) => { if (!a || !on.has(rule)) return; const v = fn(a); if (v !== a && !tuya('artist', a, v, rule)) { a = v; ra.add(rule) } }
+    const doT = (rule: TidyRule, fn: (v: string) => string) => { if (!t || !on.has(rule)) return; const v = fn(t); if (v !== t && !tuya('title', t, v, rule)) { t = v; rt.add(rule) } }
     doA('feat', normalizeFeat)
     doA('djmc', djMc)
     // "De La Calle 2011": el año pegado al artista se va si lo que queda es un artista conocido
     doA('basura', (v) => { const y = v.match(/^(.+?)\s+(?:19|20)\d{2}$/); return y && spell.known(y[1]) ? y[1] : v })
     // el feat. del título va al artista; si el título todavía tiene "X - Y" no se sabe quién es quién y no se toca
-    if (a && t && on.has('feat')) { const s = splitFeat(t); if (s.feat && !/\s-\s/.test(s.title)) { t = s.title; a = mergeFeat(a, s.feat); ra.add('feat'); rt.add('feat') } }
+    if (a && t && on.has('feat')) { const s = splitFeat(t); if (s.feat && !/\s-\s/.test(s.title) && !tuya('title', t, s.title, 'feat')) { t = s.title; a = mergeFeat(a, s.feat); ra.add('feat'); rt.add('feat') } }
     // "Tak Tiki Tax (1)" con el archivo "… (1).mp3": la copia del navegador
     doT('copias', (v) => stripCopy(v, path.basename(r.rel, path.extname(r.rel))))
     doT('marcas', stripMarks)

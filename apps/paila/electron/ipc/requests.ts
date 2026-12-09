@@ -17,10 +17,10 @@ import { cant, num, textos } from '@paila/shared/idioma'
 const T = textos({
   texto: { es: 'Texto', en: 'Text' },
   planilla: { es: 'Planilla (CSV)', en: 'Spreadsheet (CSV)' },
-  leyendoIsrc: { es: 'Leyendo los códigos ISRC de tu biblioteca (la primera vez tarda un poco)', en: 'Reading the ISRC codes in your library (the first time takes a while)' },
-  leidos: { es: (n: number, f: number) => `${n} temas leídos, ${f} con ISRC`, en: (n: number, f: number) => `${cant(n, 'track', 'tracks')} read, ${num(f)} with ISRC` },
+  leyendoIsrc: { es: 'Leyendo el código ISRC (el que identifica cada grabación) de tus temas. La primera vez tarda un poco', en: 'Reading the ISRC code (the one that identifies each recording) of your tracks. The first time takes a while' },
+  leidos: { es: (n: number, f: number) => `${cant(n, 'tema leído', 'temas leídos')}, ${num(f)} con ISRC`, en: (n: number, f: number) => `${cant(n, 'track', 'tracks')} read, ${num(f)} with ISRC` },
   deezer: { es: 'Buscando los códigos ISRC del pedido en Deezer', en: "Looking up the request's ISRC codes on Deezer" },
-  preguntados: { es: (a: number, f: number) => `${a} preguntados, ${f} encontrados`, en: (a: number, f: number) => `${num(a)} asked, ${num(f)} found` },
+  preguntados: { es: (a: number, f: number) => `${cant(a, 'preguntado', 'preguntados')}, ${cant(f, 'encontrado', 'encontrados')}`, en: (a: number, f: number) => `${num(a)} asked, ${num(f)} found` },
   elegiLista: { es: 'Elegí la lista (.csv, .m3u o texto)', en: 'Choose the list (.csv, .m3u or text)' },
   listas: { es: 'Listas', en: 'Lists' },
   todos: { es: 'Todos los archivos', en: 'All files' },

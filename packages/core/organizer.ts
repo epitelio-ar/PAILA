@@ -22,10 +22,10 @@ import { dejadosDe } from './estado-dejar'; import { conFuturo } from './organiz
 // son nombres que se escriben en el disco y quedan iguales en los dos idiomas.
 const T = textos({
   campo: { es: (k: string) => `Campo desconocido en la regla: %${k}%`, en: (k: string) => `Unknown field in the rule: %${k}%` },
-  set: { es: (why: string) => `${why}. No se le arma carpeta de artista: pasalo a "Sets y en vivo" desde Arreglar nombres`, en: (why: string) => `${why}. It doesn't get an artist folder: move it to "Sets y en vivo" from Fix names and tags` },
+  set: { es: (why: string) => `${why}. No se le arma carpeta de artista: pasalo a "Sets y en vivo" desde Arreglar nombres y tags`, en: (why: string) => `${why}. It doesn't get an artist folder: move it to "Sets and live" from Fix names and tags` },
   sinTags: { es: 'Le faltan tags (título o artista)', en: "It's missing tags (title or artist)" },
   mismosTags: {
-    es: (n: number, cual: string) => `${n} temas distintos tienen los mismos tags (${cual}) y se llamarían igual: arreglá los tags primero (Arreglar nombres o a mano)`,
+    es: (n: number, cual: string) => `${n} temas distintos tienen los mismos tags (${cual}) y se llamarían igual: arreglá los tags primero (en Arreglar nombres y tags, o a mano)`,
     en: (n: number, cual: string) => `${n} different tracks have the same tags (${cual}) and would get the same name: fix the tags first (Fix names and tags, or by hand)`,
   },
   cambio: { es: 'Cambió de lugar o de nombre después (o está en la papelera): queda donde está', en: 'It was moved or renamed later (or is in the trash): it stays where it is' },

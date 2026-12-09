@@ -6,7 +6,7 @@ import type { BitPerfectEvent, BitPerfectInfo } from '@paila/shared/types'
 import { textos, num } from '@paila/shared/idioma'
 
 const T = textos({
-  tip: { es: 'El tema le llega a tu placa de sonido o DAC tal como está grabado, sin pasar por el mezclador de Windows (que puede cambiarle la frecuencia o el volumen). Vale la pena con un equipo de audio bueno; con parlantes comunes no se nota. Mientras está prendido: solo PAILA suena por ese aparato, el volumen se sube y se baja desde tu equipo (no desde PAILA) y cambiarle el nombre al tema que suena lo corta un segundo.', en: "The track reaches your sound card or DAC exactly as recorded, without going through the Windows mixer (which can change the sample rate or the volume). Worth it with good audio gear; with regular speakers you won't notice. While it's on: only PAILA plays through that device, volume is set on your gear (not in PAILA) and renaming the track that's playing cuts it for a second." },
+  tip: { es: 'El tema le llega a tu placa de sonido o DAC (el aparato que convierte lo digital en sonido) tal como está grabado, sin pasar por el mezclador de Windows (que puede cambiarle la frecuencia o el volumen). Vale la pena con un equipo de audio bueno; con parlantes comunes no se nota. Mientras está prendido: solo PAILA suena por ese aparato, el volumen se sube y se baja desde tu equipo (no desde PAILA) y cambiarle el nombre al tema que suena lo corta un segundo.', en: "The track reaches your sound card or DAC (the device that turns digital audio into sound) exactly as recorded, without going through the Windows mixer (which can change the sample rate or the volume). Worth it with good audio gear; with regular speakers you won't notice. While it's on: only PAILA plays through that device, volume is set on your gear (not in PAILA) and renaming the track that's playing cuts it for a second." },
   bits32dec: { es: '32 bits (decimales)', en: '32 bits (floating point)' },
   mismaFrec: { es: (k: string) => `Sale a ${k}, sin cambiar la frecuencia (un formato con pérdida, como el MP3, se decodifica igual que siempre)`, en: (k: string) => `Plays at ${k}, with no change to the sample rate (a lossy format like MP3 is decoded the same as always)` },
   talCual: { es: (k: string, b: string) => `Sale tal cual: ${k} · ${b}`, en: (k: string, b: string) => `Plays as is: ${k} · ${b}` },
@@ -17,7 +17,7 @@ const T = textos({
   aparato: { es: 'Aparato', en: 'Device' },
   aparatoInfo: { es: 'La placa de sonido o el DAC al que le llega el sonido sin retoques. Si no está conectado, PAILA vuelve a la salida normal y te avisa.', en: "The sound card or DAC that receives the sound untouched. If it isn't connected, PAILA goes back to the normal output and lets you know." },
   elegi: { es: 'Elegí uno', en: 'Pick one' },
-  usarPc: { es: 'Usar la salida de la PC', en: "Use the PC's output" },
+  usarPc: { es: 'Usar otro aparato', en: 'Use another device' },
   noConectado: { es: 'El aparato que habías elegido no está conectado: suena por la salida normal.', en: "The device you had chosen isn't connected: it plays through the normal output." },
 })
 

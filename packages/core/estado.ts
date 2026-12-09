@@ -9,6 +9,7 @@ import { pendingAnalysis, pendingPrints } from './queue'
 import type { Organizer } from './organizer'
 import { carpetas, internet, nombres, repetidos, sonido, tapas } from './estado-grupos'
 import { dejadosDe, dejarComoEsta, guardarRegla, hayRegla, reglaElegida } from './estado-dejar'
+import type { Pesadas } from './estado-hilo'
 import { GRUPOS_ESTADO, type DupGroup, type EstadoColeccion, type GrupoCuenta, type GrupoEstado, type OrganizeOptions } from '@paila/shared/types'
 
 /** Sin veredicto con pocos datos: hasta tener 50 temas escuchados o el 10 %, lo que suena mal no se cuenta. */
@@ -31,6 +32,14 @@ export interface EstadoDeps {
   respiro?: number
   /** El reloj (para los tests). */
   ahora?: () => number
+  /** Buscar los repetidos en otro hilo (core/dupsworker.ts): comparar huellas traba varios segundos. Null: lo cortó otro pedido. */
+  buscarRepetidos?: () => Promise<DupGroup[] | null>
+  /**
+   * Las cuentas que tardan (internet, carpetas, nombres y tapas: ~2 s con 5.000 temas) en otro hilo (core/estado-hilo.ts). Sin esto se cuentan
+   * en el momento; con esto, mientras se cuentan va lo último que se contó y, al llegar, se avisa con `onCambio`. Antes trababan
+   * la ventana después de cada clic: "No son repetidos" la clavaba un segundo (el autor, 08/12).
+   */
+  pesadas?: () => Promise<Pesadas | null>
 }
 
 /** Cuánto más que una cuenta dura el respiro: así contar nunca ocupa más de ~5 % del proceso principal, aunque la PC sea lenta. */
@@ -48,6 +57,9 @@ export class Estado {
   /** La última cuenta hecha (aunque los repetidos sigan calculándose), para el respiro: cuándo, cuánto tardó y lo que hiciste vos. */
   private reciente: { tuyo: string; at: number; costo: number; estado: EstadoColeccion } | null = null
   private despues: ReturnType<typeof setTimeout> | null = null
+  /** Lo último que llegó del hilo de las cuentas pesadas, con la firma de la base de entonces, y la que se está contando. */
+  private pes: { firma: string; r: Pesadas } | null = null
+  private pesCalc: string | null = null
 
   constructor(private db: Db, private deps: EstadoDeps) {}
 
@@ -85,15 +97,15 @@ export class Estado {
     const d = (g: GrupoEstado) => dejadosDe(db, g)
     const grupos: Record<GrupoEstado, GrupoCuenta> = {
       repetidos: seguro(() => this.repetidos()),
-      internet: seguro(() => internet(db, d('internet'))),
-      nombres: seguro(() => nombres(db, d('nombres'))),
-      tapas: seguro(() => tapas(db, d('tapas'))),
-      carpetas: seguro(() => carpetas(db, this.deps.organizer, regla)),
+      internet: this.deps.pesadas ? this.pesada('internet', firma) : seguro(() => internet(db, d('internet'))),
+      nombres: this.deps.pesadas ? this.pesada('nombres', firma) : seguro(() => nombres(db, d('nombres'))),
+      tapas: this.deps.pesadas ? this.pesada('tapas', firma) : seguro(() => tapas(db, d('tapas'))),
+      carpetas: this.deps.pesadas ? this.pesada('carpetas', firma) : seguro(() => carpetas(db, this.deps.organizer, regla)),
       sonido: veredicto ? seguro(() => sonido(db, d('sonido'))) : esperando('escuchando'),
     }
     const estado: EstadoColeccion = { total, escuchados, hayVeredicto: veredicto, grupos, regla, reglaGuardada: hayRegla(db) }
-    // mientras se calculan los repetidos no se guarda: el próximo pedido los trae
-    if (grupos.repetidos.espera !== 'calculando') this.ultimo = { firma, estado }
+    // mientras se calculan los repetidos o las cuentas pesadas no se guarda: el próximo pedido los trae
+    if (grupos.repetidos.espera !== 'calculando' && (!this.deps.pesadas || this.pes?.firma === firma)) this.ultimo = { firma, estado }
     return estado
   }
 
@@ -114,7 +126,7 @@ export class Estado {
 
   /** Espera a que terminen de calcularse los repetidos (para los tests y el recorrido automático). */
   async listo(): Promise<EstadoColeccion> {
-    for (let i = 0; i < 600 && this.leer().grupos.repetidos.espera === 'calculando'; i++) await new Promise((r) => setTimeout(r, 50))
+    for (let i = 0; i < 600 && (this.leer().grupos.repetidos.espera === 'calculando' || this.pesCalc != null); i++) await new Promise((r) => setTimeout(r, 50))
     return this.leer()
   }
 
@@ -123,15 +135,27 @@ export class Estado {
     if (!escuchada(pendingAnalysis(this.db) + pendingPrints(this.db), total)) return esperando('escuchando')
     const firma = this.firmaDups()
     if (this.dups?.firma === firma) return repetidos(this.dups.grupos, dejadosDe(this.db, 'repetidos'))
-    if (this.calculando !== firma) {
+    // de a una cuenta por vez (el análisis suma huellas con cada tema y se juntaban varias a la vez, 08/12)
+    if (this.calculando == null) {
       this.calculando = firma
-      void findDuplicates(this.db, this.deps.pathOf).then((grupos) => {
+      void (this.deps.buscarRepetidos ?? (() => findDuplicates(this.db, this.deps.pathOf)))().then((grupos) => {
+        if (!grupos) return
         // si la base cambió mientras tanto, se vuelve a calcular en el próximo pedido
         this.dups = { firma, grupos }
         guardarRepetidos(this.db, grupos) // Duplicados los muestra sin buscar de nuevo (core/repetidos-guardados.ts)
       }, () => { this.dups = { firma, grupos: [] } }).finally(() => { this.calculando = null; this.reciente = null; this.deps.onCambio?.() }) // los repetidos se ven sin esperar el respiro
     }
     return esperando('calculando')
+  }
+
+  /** Internet o carpetas desde el hilo: si la base cambió, se piden de nuevo y mientras tanto va lo último que llegó. */
+  private pesada(g: keyof Pesadas, firma: string): GrupoCuenta {
+    if (this.pes?.firma !== firma && this.pesCalc !== firma) {
+      this.pesCalc = firma
+      void this.deps.pesadas!().then((r) => { if (r) this.pes = { firma, r } }, () => { /* queda lo último */ })
+        .finally(() => { if (this.pesCalc === firma) { this.pesCalc = null; this.reciente = null; this.deps.onCambio?.() } })
+    }
+    return this.pes ? ajustar(this.pes.r[g], dejadosDe(this.db, g)) : esperando('calculando')
   }
 
   /** Lo que cambia por algo que hiciste vos: aplicar o deshacer cambios, mover, la papelera, "Dejar como está" y la regla. */
@@ -147,7 +171,20 @@ export class Estado {
   private firmaDups(): string {
     return JSON.stringify(this.db.prepare(
       `SELECT (SELECT COUNT(*) FROM files WHERE ${visible()}) AS n, (SELECT MAX(id) FROM files) AS m, (SELECT TOTAL(size) + TOTAL(mtime) FROM files WHERE ${visible()}) AS s,
-              (SELECT COUNT(chromaprint) FROM analysis) AS p, (SELECT COUNT(audio_md5) FROM analysis) AS a, (SELECT COUNT(*) FROM trash_log WHERE restored_at IS NULL) AS t`).get())
+              (SELECT COUNT(prints_at) || '|' || MAX(prints_at) FROM analysis) AS p, (SELECT COUNT(audio_md5) FROM analysis) AS a, (SELECT COUNT(*) FROM trash_log WHERE restored_at IS NULL) AS t`).get())
+  }
+
+  /**
+   * Lo último que buscó internet: recorrer lo guardado tarda ~20 ms y la ventana pide el estado a cada rato. Es algo que PAILA hace
+   * sola (va con respiro): con respiro, se mira de nuevo cada 2 s. Lo que hacés vos se ve siempre al toque (08/12).
+   */
+  private internetVisto: { at: number; v: unknown } | null = null
+  private ultimaBusqueda(): unknown {
+    const ahora = (this.deps.ahora ?? Date.now)()
+    if (this.internetVisto && (this.deps.respiro ?? 0) > 0 && ahora - this.internetVisto.at < 2000) return this.internetVisto.v
+    const v = (this.db.prepare('SELECT MAX(looked_at) AS l FROM online_cache').get() as { l: string | null }).l
+    this.internetVisto = { at: ahora, v }
+    return v
   }
 
   /** Lo que cambia alguna cuenta: temas, tags, análisis, cambios, movimientos, papelera, internet, lo dejado y la regla. */
@@ -155,10 +192,21 @@ export class Estado {
     return JSON.stringify([this.firmaDups(), this.db.prepare(
       `SELECT (SELECT MAX(probed_at) FROM files) AS p, (SELECT COUNT(grade) FROM analysis) AS g, (SELECT MAX(id) FROM journal) AS j,
               (SELECT COUNT(undone_at) FROM journal) AS ju, (SELECT MAX(id) FROM moves_log) AS mv, (SELECT COUNT(undone_at) FROM moves_log) AS mu,
-              (SELECT COUNT(*) FROM online_cache) AS c, (SELECT MAX(looked_at) FROM online_cache) AS l, (SELECT COUNT(*) FROM pending_changes) AS pc,
+              (SELECT COUNT(*) FROM online_cache) AS c, (SELECT COUNT(*) FROM pending_changes) AS pc,
               (SELECT COUNT(*) || '|' || MAX(at) FROM dejar_como_esta) AS d, (SELECT value FROM settings WHERE key = 'organizar.regla') AS r`).get(),
-      this.dups?.firma ?? null])
+      this.ultimaBusqueda(), this.dups?.firma ?? null])
   }
+}
+
+/**
+ * Lo que llegó del hilo, con lo que dejaste como está desde entonces: el renglón que marcaste sale al toque (sin esperar otra cuenta).
+ * Un renglón (un tema, o un disco con todos sus temas) sale si todos sus temas están dejados.
+ */
+function ajustar(c: GrupoCuenta, dejados: ReadonlySet<number>): GrupoCuenta {
+  if (c.n == null || !dejados.size) return c
+  const quedan = c.filas.filter((f) => !f.ids.every((id) => dejados.has(id)))
+  const sacadas = c.filas.length - quedan.length
+  return sacadas ? { ...c, n: c.n - sacadas, filas: quedan, dejados: c.dejados + sacadas } : c
 }
 
 /** El que sigue: la primera parte con algo para hacer, en el orden de GRUPOS_ESTADO. Null si está todo al día (o esperando). */

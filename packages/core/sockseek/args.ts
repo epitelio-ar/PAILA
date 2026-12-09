@@ -64,7 +64,7 @@ const SIN_PERDIDA = 'flac,wav,aiff,aif'
 /**
  * Qué se le pide a sockseek según la calidad elegida: lo obligatorio (--format, --min-bitrate: lo que no cumple no se baja) y
  * lo preferido (--pref-…: entre los que sirven, cuáles van primero). sockseek ordena primero por que sea el tema (título,
- * artista, duración), después por el formato preferido y después por los kbps preferidos (ResultSorter de sockseek 3.0.6).
+ * artista, duración), después por el formato preferido y después por los kbps preferidos (ResultSorter de sockseek 3.0.6 y 3.1.0).
  * De fábrica prefiere MP3 (--pref-format mp3): sin esto, "Buena calidad" elegía un MP3 de 320 antes que un FLAC.
  */
 export const CALIDAD_ARGS: Record<Calidad, string[]> = {
@@ -75,6 +75,9 @@ export const CALIDAD_ARGS: Record<Calidad, string[]> = {
   // obligatorio sin pérdida; primero FLAC (más liviano que un WAV o un AIFF, y con tags de verdad)
   sinperdida: ['--format', SIN_PERDIDA, '--pref-format', 'flac'],
 }
+
+/** La vuelta «otro formato» de lo pendiente (relevo.ts): la preferencia al revés, como condición preferida del renglón (entrada.ts). */
+export const OTRO_FORMATO: Record<Calidad, string> = { cualquiera: 'format=mp3', buena: 'format=mp3', sinperdida: 'format=wav,aiff,aif' }
 
 export interface ArgsInput {
   /** El CSV armado con listCsv. */
@@ -92,6 +95,14 @@ export interface ArgsInput {
   sinAcciones?: boolean
   /** Usuarios que no hay que usar: los que compartían una copia trucha (al buscar otra fuente, core/sockseek/control.ts). */
   vetados?: string[]
+  /** La entrada es una lista de sockseek (renglones con CSV y condiciones: entrada.ts), no un CSV. */
+  lista?: boolean
+  /** Cuántos temas a la vez (--concurrent-jobs; sockseek trae 20). */
+  jobs?: number
+  /** Cuántas búsquedas puede hacer este sockseek en la ventana de Soulseek (--searches-per-time: presupuesto.ts). */
+  busquedas?: number
+  /** Cuántas búsquedas a la vez (--concurrent-searches; sockseek trae 2). */
+  juntas?: number
 }
 
 /** Una acción al terminar que no hace nada: pisa las de la config (sockseek pide un comando después de "--"). */
@@ -101,9 +112,9 @@ export const ACCION_VACIA = process.platform === 'win32' ? 'when=success scope=t
  * Los argumentos de sockseek. `--progress-json` da el avance tema por tema en líneas JSON (lo lee core/sockseek/progress.ts).
  * La cuenta nunca va acá: la toma sockseek de su config.
  */
-export function buildArgs({ csvPath, outputDir, options, listenPort, freno, indexPath, sinAcciones, vetados }: ArgsInput): string[] {
+export function buildArgs({ csvPath, outputDir, options, listenPort, freno, indexPath, sinAcciones, vetados, lista, jobs, busquedas, juntas }: ArgsInput): string[] {
   return [
-    csvPath, '--input-type', 'csv',
+    csvPath, '--input-type', lista ? 'list' : 'csv',
     ...(outputDir ? ['-o', outputDir] : []),
     ...CALIDAD_ARGS[options.calidad],
     ...(listenPort ? ['--listen-port', String(listenPort)] : []),
@@ -111,6 +122,9 @@ export function buildArgs({ csvPath, outputDir, options, listenPort, freno, inde
     ...(indexPath ? ['--index-path', indexPath] : []),
     ...(sinAcciones ? ['--on-complete', ACCION_VACIA] : []),
     ...(vetados?.length ? ['--banned-users', vetados.join(',')] : []),
+    ...(jobs ? ['--concurrent-jobs', String(jobs)] : []),
+    ...(busquedas ? ['--searches-per-time', String(busquedas)] : []),
+    ...(juntas ? ['--concurrent-searches', String(juntas)] : []),
     ...RAPIDO,
     '--progress-json',
   ]
@@ -124,6 +138,15 @@ export function buildArgs({ csvPath, outputDir, options, listenPort, freno, inde
  *   del disco original, no el de un compilado ni el de un disco en vivo, y los temas de un mismo disco salen de la misma edición.
  * - `--remove-ft`: busca sin el "feat. Fulano" (en el artista o en el título). Casi nadie lo escribe en Soulseek: "Ariana Grande feat.
  *   Missy Elliott - borderline" no encontraba nada (notas del autor, 05/12). Al elegir, el título y el artista siguen contando.
+ * - NO `--pref-strict-title`: ya viene prendido en sockseek (prefiere el título en el nombre del archivo). Igual, cuando el tema se
+ *   llama como su disco y el archivo lleva el nombre del disco ("Daddy Yankee - Talento de barrio - 04 - Pose.flac"), sockseek lo
+ *   cuenta como que tiene el título y elegía otro tema de esa carpeta (prueba real 08/12). Lo arregla el parche de NAPIA en
+ *   sockseek 3.1.0-napia.1 (apps/napia/sockseek-freno): un título que aparece solo antes de un número de tema es el del disco.
+ * - La duración NO se exige (la 3.1.0 la usa solo para ordenar; la 3.0.6 pedía ±3 s): en la prueba del 08/12, "Los Gardelitos -
+ *   Anabel" bien elegido duraba 18 s más que la copia de la lista, y la duración sale de esa copia, que puede ser justo la mala que
+ *   se quiere reemplazar. Lo que se cuela así (un remix de 101 s más) queda para la revisión por sonido después de bajar
+ *   (huellas.ts; no se probó con un remix).
+ * - Con la 3.1.0, la primera búsqueda ya reintenta sola con cada artista por separado (--fallback-level 2, de fábrica).
  */
 export const RAPIDO = ['--pref-strict-album', '--remove-ft']
 

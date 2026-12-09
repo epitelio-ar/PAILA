@@ -1,5 +1,5 @@
 // Los textos de la Bandeja, en castellano y en inglés (ver @paila/shared/idioma).
-import { textos, cant } from '@paila/shared/idioma'
+import { textos, cant, num } from '@paila/shared/idioma'
 
 export const T = textos({
   titulo: { es: 'Bandeja', en: 'Inbox' },
@@ -8,7 +8,7 @@ export const T = textos({
     es: 'Elegí la carpeta donde guardás lo que bajás o comprás: PAILA la **vigila sola** (aunque estés en otra pantalla o con la ventana minimizada), reconoce cada tema por cómo suena, revisa que sea mejor de verdad y, si lo es, te lo propone en **Sonido de un vistazo** y en la barra de arriba, junto con lo demás que vas a aplicar. También podés **arrastrar archivos** a la ventana. PAILA no descarga música.',
     en: "Pick the folder where you keep what you download or buy: PAILA **watches it by itself** (even if you're on another screen or the window is minimized), recognizes each track by how it sounds, checks that it's really better and, if it is, proposes it in **Sound at a glance** and in the bar at the top, along with everything else you're going to apply. You can also **drag files** onto the window. PAILA doesn't download music.",
   },
-  huella: { es: 'La huella acústica es un resumen de cómo suena un tema. PAILA la calcula en tu PC (sin internet) y con ella reconoce el mismo audio aunque tenga otro nombre, otro formato o no tenga tags.', en: "The acoustic fingerprint is a summary of how a track sounds. PAILA works it out on your PC (no internet) and uses it to recognize the same audio even if it has another name, another format or no tags." },
+  huella: { es: 'La huella acústica es un resumen de cómo suena un tema. PAILA la calcula en tu compu (sin internet) y con ella reconoce el mismo audio aunque tenga otro nombre, otro formato o no tenga tags.', en: "The acoustic fingerprint is a summary of how a track sounds. PAILA works it out on your computer (no internet) and uses it to recognize the same audio even if it has another name, another format or no tags." },
   // secciones
   secReemplazar: { es: 'Copias mejores (se aplican en Sonido)', en: 'Better copies (applied in Sound)' },
   secReemplazarH: { es: (h: string) => `Suenan exactamente como un tema tuyo (lo dice la huella acústica) y son mejores de verdad: mejor nota, misma duración (±2 s), sin daños ni más recortes de volumen. Quedan propuestas en Sonido de un vistazo y en la barra de arriba. ${h}`, en: (h: string) => `They sound exactly like one of your tracks (the acoustic fingerprint says so) and are really better: better grade, same length (±2 s), no damage and no more volume clipping. They are proposed in Sound at a glance and in the bar at the top. ${h}` },
@@ -45,9 +45,9 @@ export const T = textos({
   vacio: { es: 'Elegí la carpeta donde guardás lo que bajás o comprás. PAILA la vigila, reconoce cada tema por cómo suena y te propone lo que es mejor. También podés arrastrar archivos a la ventana.', en: "Pick the folder where you keep what you download or buy. PAILA watches it, recognizes each track by how it sounds and proposes what is better. You can also drag files onto the window." },
   // acciones
   // las copias mejores se proponen solo en Sonido y en la barra de arriba (el autor, 13/11): acá se dice dónde están
-  verEnSonido: { es: (c: string) => `Ver las ${c} copias mejores en Sonido`, en: (c: string) => `See the ${c} better copies in Sound` },
+  verEnSonido: { es: (c: number) => (c === 1 ? 'Ver la copia mejor en Sonido' : `Ver las ${num(c)} copias mejores en Sonido`), en: (c: number) => (c === 1 ? 'See the better copy in Sound' : `See the ${num(c)} better copies in Sound`) },
   verEnSonidoTip: { es: 'Las copias mejores se aplican desde Sonido de un vistazo o desde la barra de arriba, con todo lo demás: así se deshacen juntas', en: 'Better copies are applied from Sound at a glance or from the bar at the top, with everything else: that way they are undone together' },
-  apartar: { es: (c: string) => `Apartar los ${c} que no sirven…`, en: (c: string) => `Set aside the ${c} that don't qualify…` },
+  apartar: { es: (c: number) => (c === 1 ? 'Apartar el que no sirve…' : `Apartar los ${num(c)} que no sirven…`), en: (c: number) => (c === 1 ? "Set aside the one that doesn't qualify…" : `Set aside the ${num(c)} that don't qualify…`) },
   apartarTip: { es: 'Pasan a la carpeta no-sirvió de la Bandeja, con el motivo anotado. Primero ves cuáles: nada se toca hasta que confirmes', en: "They move to the Inbox's no-sirvió folder, with the reason noted. First you see which ones: nothing is touched until you confirm" },
   pasar: { es: 'Pasar a tu Música…', en: 'Move to your Music…' },
   pasarTip: { es: 'Los temas que llegaron y no tenías: primero ves adónde va cada uno (nada se toca hasta que confirmes)', en: "The tracks that arrived and you didn't have: first you see where each one goes (nothing is touched until you confirm)" },
@@ -68,7 +68,7 @@ export const T = textos({
   kDudoso: { es: 'se parece', en: 'looks similar' },
   kProbable: { es: 'por el nombre', en: 'by name' },
   kMismoH: { es: (h: string) => `Suenan igual en todo lo que se superpone y duran lo mismo. ${h}`, en: (h: string) => `They sound the same everywhere they overlap and have the same length. ${h}` },
-  kVersionH: { es: 'Comparten un pedazo largo pero no son el mismo audio: radio edit o extended, remix, otro master, en vivo. Nunca se reemplaza solo.', en: "They share a long stretch but aren't the same audio: radio edit or extended, remix, another master, live. It is never replaced on its own." },
+  kVersionH: { es: 'Comparten un pedazo largo pero no son el mismo audio: una versión de radio (corta) o extendida, un remix, otra remasterización o en vivo. Nunca se reemplaza solo.', en: "They share a long stretch but aren't the same audio: a radio edit or an extended version, a remix, a remaster or a live take. It is never replaced on its own." },
   kDudosoH: { es: 'Algo se parece, pero no alcanza para decir que es el mismo tema. Escuchalos antes de hacer nada.', en: "Something is similar, but not enough to say it's the same track. Listen to them before doing anything." },
   kProbableH: { es: 'Coinciden el artista y el título (de los tags o del nombre del archivo) y la duración (±3 s, o 2 % en los temas largos), pero no se pudo comparar cómo suenan.', en: "The artist and title (from the tags or the file name) and the length (±3 s, or 2% on long tracks) match, but it wasn't possible to compare how they sound." },
   colLlego: { es: 'Llegó', en: 'Arrived' },
@@ -88,6 +88,6 @@ export const T = textos({
   porTags: { es: 'los tags', en: 'the tags' },
   porSonido: { es: 'cómo suena', en: 'how it sounds' },
   porNombre: { es: 'el nombre del archivo', en: 'the file name' },
-  sinParecido: { es: 'No encontré un tema parecido en tu biblioteca.', en: "I couldn't find a similar track in your library." },
+  sinParecido: { es: 'No hay un tema parecido en tu biblioteca.', en: "There's no similar track in your library." },
   compararReemplazar: { es: 'Comparar y reemplazar…', en: 'Compare and replace…' },
 })

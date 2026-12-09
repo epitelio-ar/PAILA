@@ -94,16 +94,20 @@ export class Tanda {
 
   /**
    * Terminó la que estaba bajando. `saltear`: la cortaste para seguir con la próxima. Cortada sin saltear, o con un problema
-   * que frena, la tanda se para (las que faltan quedan en espera).
+   * que frena, la tanda se para (las que faltan quedan en espera). Con un problema y temas sin bajar, la lista queda "frenada"
+   * (sin terminar) aunque la tanda siga.
    */
   terminar(id: string, r: { resumen: ResumenLista; cortada: boolean; saltear?: boolean; problema?: { kind: ProblemKind; text: string } | null }): EstadoTanda {
     const it = this.get(id)
     if (!it) return 'terminada'
     it.resumen = r.resumen
     it.problema = r.problema?.text ?? null
-    it.estado = r.cortada ? 'cortada' : frenaLaTanda(r.problema?.kind) ? 'frenada' : 'terminada'
+    // con un problema y temas sin bajar, se frenó sola aunque el problema no frene la tanda: no cuenta como terminada (05/12: tres
+    // colas frenadas por la conexión quedaron en el historial como si nada, con casi mil temas sin bajar cada una)
+    const quedaron = r.resumen.sinTerminar > 0 && !!r.problema
+    it.estado = r.cortada ? 'cortada' : frenaLaTanda(r.problema?.kind) || quedaron ? 'frenada' : 'terminada'
     if (r.cortada && !r.saltear) this.frenada = { motivo: T.cortaste }
-    else if (it.estado === 'frenada') this.frenada = { motivo: r.problema!.text }
+    else if (frenaLaTanda(r.problema?.kind)) this.frenada = { motivo: r.problema!.text }
     return it.estado
   }
 
@@ -121,6 +125,9 @@ export class Tanda {
 }
 
 // ---------- historial ----------
+
+/** Cómo terminó una lista del historial (vive en shared: lo usa también la interfaz de NAPIA). */
+export { comoTermino } from '@paila/shared/napia-fin'
 
 const MAX_HISTORIAL = 300
 
@@ -154,7 +161,7 @@ export function entradaDe(it: TandaItem, tracks: TrackProgress[], inicio: string
     id: `${it.id}-${Date.parse(inicio).toString(36)}`, tandaId: it.id, lista: it.list.name, reintento: !!it.reintento, inicio, fin, carpeta: it.folder,
     total: r.total, bajados: r.bajados, yaEstaban: r.yaEstaban, yaEnPaila: r.yaEnPaila, noEncontrados: r.noEncontrados, noSePudieron: r.noSePudieron, sinTerminar: r.sinTerminar,
     descartados: r.descartados ?? 0, reemplazados: r.reemplazados ?? 0, soloFalsa: r.soloFalsa ?? 0, sinMejor: r.sinMejor ?? 0,
-    cortada: it.estado === 'cortada', problema: it.problema,
+    cortada: it.estado === 'cortada', frenada: it.estado === 'frenada', problema: it.problema,
     faltan: [
       ...tracks.filter((t) => (t.state === 'noEncontrado' || t.state === 'fallo') && !noSirvio(t)).map((t) => ({ artist: t.artist, title: t.title, estado: t.state as 'noEncontrado' | 'fallo', detalle: t.detail })),
       ...tracks.filter(noSirvio).map((t) => (t.calidad?.estado === 'sinMejor'

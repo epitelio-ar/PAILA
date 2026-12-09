@@ -9,8 +9,8 @@ import { textos } from '@paila/shared/idioma'
 const TXT = textos({
   yaHay: { es: 'Ya hay un proceso de este tipo en marcha: mirá su avance en pantalla.', en: 'A process of this kind is already running: check its progress on screen.' },
   termino: { es: 'Terminó', en: 'Finished' },
-  cancelado: { es: 'Cancelado. ', en: 'Cancelled. ' },
-  canceladoEnFila: { es: 'Cancelado antes de empezar.', en: 'Cancelled before it started.' },
+  cancelado: { es: 'Cancelado. ', en: 'Canceled. ' },
+  canceladoEnFila: { es: 'Cancelado antes de empezar.', en: 'Canceled before it started.' },
 })
 
 export interface JobState {

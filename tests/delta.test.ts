@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { fileSha1, readDelta, rebuild, saveDelta } from '@paila/core/ops/delta'
+import { fileSha1, readDelta, rearmaIgual, rebuild, saveDelta } from '@paila/core/ops/delta'
 
 let dir: string
 beforeAll(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-delta-')) })
@@ -67,5 +67,19 @@ describe('lo que cambia entre dos versiones', () => {
     const x = Buffer.concat([Buffer.from('BB'), audio]); x[x.length - 10] ^= 0xff
     fs.writeFileSync(ajeno, x)
     expect(await rebuild(path.join(dir, 'otro.paila'), ajeno, null)).not.toBe(await fileSha1(path.join(dir, 'otro.antes')))
+  })
+  it('la verificación al guardar compara byte a byte con el original: un byte distinto en lo guardado, en el nuevo o en el original, y no da', async () => {
+    const antes = Buffer.concat([crypto.randomBytes(7000), audio]), despues = Buffer.concat([crypto.randomBytes(9000), audio])
+    const r = await roundTrip('byte', antes, despues)
+    const d = path.join(dir, 'byte.paila'), a = path.join(dir, 'byte.antes'), b = path.join(dir, 'byte.despues')
+    expect(rearmaIgual(d, b, a, r.pos)).toBe(true)
+    const tocar = (f: string, at: number) => { const x = fs.readFileSync(f); x[at] ^= 1; const g = `${f}.tocado`; fs.writeFileSync(g, x); return g }
+    expect(rearmaIgual(d, b, tocar(a, 100), r.pos)).toBe(false) // el original es otro
+    expect(rearmaIgual(d, b, tocar(a, antes.length - 5), r.pos)).toBe(false) // en el audio del final
+    expect(rearmaIgual(d, tocar(b, 9000 + 1234), a, r.pos)).toBe(false) // el nuevo es otro
+    const lit = readDelta(d, r.pos).dataAt + 10 // un byte de lo guardado
+    expect(rearmaIgual(tocar(d, lit), b, a, r.pos)).toBe(false)
+    fs.writeFileSync(`${a}.corto`, antes.subarray(0, antes.length - 1))
+    expect(rearmaIgual(d, b, `${a}.corto`, r.pos)).toBe(false) // le falta el último byte
   })
 })

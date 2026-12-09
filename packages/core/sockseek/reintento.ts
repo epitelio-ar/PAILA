@@ -16,7 +16,7 @@ export type { Busqueda, TipoVariante, Variante }
 /** El nombre de cada variante (se lee en el idioma de ahora). La búsqueda en sí (artista y título) no se traduce. */
 export const ETIQUETA: Record<TipoVariante, string> = textos({
   limpia: { es: 'Sin agregados', en: 'Without extras' },
-  principal: { es: 'Solo título y artista principal', en: 'Just the title and main artist' },
+  principal: { es: 'Solo título y artista principal', en: 'Only title and main artist' },
   original: { es: 'La versión original', en: 'The original version' },
 })
 
@@ -43,6 +43,12 @@ const VERSION = versionRe(['mezcla', 'vivo', 'grabacion', 'tipo'], { except: ['r
 const PALABRA_VERSION = new RegExp(`\\s*${versionRe(['mezcla'], { except: ['extended', 'club', 'radio'] }).source}.*$`, 'i')
 /** Artistas en una misma celda: "Chris Lake, Fisher", "Bad Bunny x Jhay Cortez", "A feat. B". No "&" ni "y": suelen ser dúos. */
 const SEP_ARTISTAS = /\s*(?:,|;|\s\/\s|\s+x\s+|\s+vs\.?\s+|\s+(?:feat\.?|ft\.?|featuring)\s+)\s*/i
+/**
+ * Las bandas que llevan coma en el nombre: "Earth, Wind & Fire", "Crosby, Stills, Nash & Young", "Emerson, Lake & Palmer", "Peter,
+ * Paul and Mary" (palabras sueltas separadas por comas y la última con "&", "and" o "y"). No se parten: "Earth, Wind & Fire &
+ * The Emotions" se buscaba como "Earth" (historial real, 08/12).
+ */
+const BANDA_CON_COMA = /^\p{L}[\p{L}'.]*(?:,\s*\p{L}[\p{L}'.]*)+,?\s+(?:&|and|y)\s+\p{L}[\p{L}'.]*(?=\s*(?:[,;&]|$|\s+(?:x|vs\.?|feat\.?|ft\.?|featuring|and|y|with|con)\s))/iu
 const FEAT_ARTISTA = /\s+(?:feat\.?|ft\.?|featuring)\s+(.+)$/i
 
 type Clase = 'feat' | 'ruido' | 'version' | 'otro'
@@ -60,9 +66,12 @@ function clase(dentro: string): Clase {
 
 /** El título partido: lo principal y cada agregado (entre paréntesis o corchetes, después de " - " o un "feat." suelto). */
 function partes(title: string): { base: string; grupos: Grupo[] } {
-  const [head, ...colas] = title.split(/\s+[-–—]\s+/)
+  // " | " como en los títulos de YouTube ("Mission Impossible Theme Song | EPIC VERSION"): es otra parte, como " - "
+  const [head, ...colas] = title.split(/\s+[-–—|]\s+/)
   const grupos: Grupo[] = []
-  let base = head.replace(/\s*[([{]([^)\]}]*)[)\]}]/g, (m, g: string) => { grupos.push({ texto: m.trim(), dentro: g, clase: clase(g) }); return ' ' })
+  // entre corchetes, lo que no es feat., remaster ni versión es el sello o el catálogo ("Galaxy (Original Mix) [IAMT RED]"): nadie
+  // lo escribe en el archivo. Antes quedaba como "(IAMT RED)" y sockseek ya no lo sacaba (--remove-brackets saca solo los corchetes).
+  let base = head.replace(/\s*([([{])([^)\]}]*)[)\]}]/g, (m, abre: string, g: string) => { const c = clase(g); grupos.push({ texto: m.trim(), dentro: g, clase: abre === '[' && c === 'otro' ? 'ruido' : c }); return ' ' })
   const suelto = base.match(/\s+((?:feat\.?|ft\.?|featuring)\s+.+)$/i)
   if (suelto) { grupos.push({ texto: suelto[1].trim(), dentro: suelto[1], clase: 'feat' }); base = base.slice(0, suelto.index) }
   for (const c of colas) grupos.push({ texto: `- ${c.trim()}`, dentro: c, clase: clase(c) })
@@ -71,7 +80,11 @@ function partes(title: string): { base: string; grupos: Grupo[] } {
 
 const armar = (base: string, grupos: Grupo[]) => [base, ...grupos.map((g) => (g.texto.startsWith('- ') ? g.texto : `(${g.dentro.trim()})`))].join(' ').trim()
 const comillas = (s: string) => `«${s}»`
-const nombres = (artist: string) => artist.split(SEP_ARTISTAS).map((s) => s.trim()).filter(Boolean)
+function nombres(artist: string): string[] {
+  const banda = artist.trim().match(BANDA_CON_COMA)?.[0] ?? ''
+  const resto = artist.trim().slice(banda.length).replace(/^\s*(?:[,;&]|and\s|y\s)\s*/i, '')
+  return [...(banda ? [banda] : []), ...(resto ? resto.split(SEP_ARTISTAS) : [])].map((s) => s.trim()).filter(Boolean)
+}
 
 /** Otras formas de buscar un tema que no se encontró, de la más parecida a la más distinta (sin repetidas). */
 export function variantes(t: Busqueda): Variante[] {

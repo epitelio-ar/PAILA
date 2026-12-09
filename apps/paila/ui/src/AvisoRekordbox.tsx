@@ -18,7 +18,7 @@ const T = textos({
   },
   tip: {
     es: 'Rekordbox reconoce cada tema por dónde está: la carpeta y el nombre del archivo. Si PAILA lo mueve o le cambia el nombre, en Rekordbox queda como "falta archivo". El camino: después de aplicar, exportá el XML desde Programas de DJ e importalo en Rekordbox; cada tema entra como nuevo, con su grilla, cues y estrellas. Después sacá desde Rekordbox los que quedaron como faltantes.',
-    en: 'Rekordbox recognizes each track by where it is: the folder and the file name. If PAILA moves it or renames it, Rekordbox shows it as "file missing". The way through: after applying, export the XML from DJ programs and import it into Rekordbox; each track comes in as new, with its grid, cues and stars. Then remove the ones left as missing from inside Rekordbox.',
+    en: 'Rekordbox recognizes each track by where it is: the folder and the file name. If PAILA moves it or renames it, Rekordbox shows it as "file missing". The way through: after applying, export the XML from DJ software and import it into Rekordbox; each track comes in as new, with its grid, cues and stars. Then remove the ones left as missing from inside Rekordbox.',
   },
 })
 

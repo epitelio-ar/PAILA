@@ -7,6 +7,7 @@ import { Boton, Icon } from '@paila/diseno'
 import { T } from './OrdenarGrupos.textos'
 import { duration } from './format'
 import { sinNumero } from './ordenarRegla'
+import { TemaFicha } from './ficha'
 
 type Decidir = (clave: string, e: EleccionRevision) => void
 const base = (rel: string) => rel.split('/').pop() ?? rel
@@ -20,7 +21,7 @@ function Tema({ rel, id, datos, onPlay, children }: { rel: string; id: number | 
   return (
     <div className="ord-item">
       {id != null ? <Play id={id} onPlay={onPlay} /> : <span className="ord-play" />}
-      <span className="ord-item-nombre" title={rel}>{base(rel)} <span className="muted small">{carpeta(rel)}</span></span>
+      <TemaFicha id={id} className="ord-item-nombre" title={rel}>{base(rel)} <span className="muted small">{carpeta(rel)}</span></TemaFicha>
       {datos && <span className="muted small ord-item-datos">{datos}</span>}
       {children}
     </div>

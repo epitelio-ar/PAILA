@@ -2,10 +2,12 @@
 // Cada carpeta acepta los formatos que encajan en varios de sus archivos; lo que podría estar al revés o es dudoso no se
 // propone: va a "para mirar a mano". Las reglas de texto están en names.ts y artists.ts.
 import path from 'node:path'
-import { ArtistSpelling, nameList } from './artists'
+import { ArtistSpelling } from './artists'
 import { caseKind, cleanBase, dropOpenParen, fold, gluedNumber, isCatalog, isSite, trailingYear, tidySpaces, unbalanced, underscoreDoubt, underscores, versionParens, prepName } from './names'
 import { parsePattern } from './tagactions'
 import { titleMatch } from './official'
+import { stripAlbumPrefix } from './dupnames'
+import { FEAT, cleanArtist, folderOrders, knownIn } from './tidy-orden'
 import type { TagField } from './tagio'
 import { blank, folderOf } from './tidy-steps'
 import { fixBrokenTags } from './tidy-broken'
@@ -30,6 +32,9 @@ const T = textos({
   esElDisco: { es: (x: string) => `Decía «(${x})» junto al artista: ¿es el disco?`, en: (x: string) => `It said «(${x})» next to the artist: is that the album?` },
   pareceAlReves: { es: 'Parece estar al revés (Título - Artista), pero no es seguro', en: 'It looks backwards (Title - Artist), but it is not certain' },
   bpm: { es: 'Con el BPM adelante no se sabe si es "Artista - Título" o "Título - Artista", y ninguno de los dos es un artista conocido', en: 'With the BPM at the start, it is not clear whether it is "Artist - Title" or "Title - Artist", and neither one is a known artist' },
+  ordenDuda: { es: 'En esta carpeta no se sabe si los nombres son "Artista - Título" o "Título - Artista"', en: 'In this folder it is not clear whether the names are "Artist - Title" or "Title - Artist"' },
+  alRevesCarpeta: { es: 'En esta carpeta los nombres están como "Título - Artista": se dio vuelta', en: 'In this folder the names are "Title - Artist": it was flipped' },
+  discoNumero: { es: 'El título repetía adelante el disco y el n.º de tema', en: 'The title repeated the album and the track number at the start' },
   iguales: { es: 'El artista y el título salen iguales del nombre del archivo', en: 'The artist and the title come out the same from the file name' },
   typeBeat: { es: 'Es un "type beat": el nombre que figura no es el del autor', en: 'It is a "type beat": the name shown is not the author\'s' },
   justo30: { es: 'El título tiene justo 30 letras: puede estar cortado (los tags viejos cortaban ahí)', en: 'The title has exactly 30 letters: it may be cut off (old tags cut there)' },
@@ -122,17 +127,22 @@ export function fillFromFilenames(c: TidyCtx) {
   const spell = new ArtistSpelling()
   // (lo que puso PAILA y se va a recalcular no cuenta: si estaba al revés, "SOLTERO" parecería un artista conocido)
   for (const r of rows) { if (!pailas(r.id, 'artist')) spell.addTag(r.artist); for (const seg of folderOf(r.rel).split('/')) spell.addFolder(seg) }
-  for (const x of parsed.values()) if (x.artist && x.title) spell.addTag(cleanArtist(x.artist))
+  // el orden de los "NN - A - B" se decide por carpeta, antes de sumar lo leído de los nombres (ahí puede haber temas, no artistas)
+  const orders = folderOrders(byDir, parsed, spell)
+  for (const [dir, targets] of byDir) for (const t of targets) {
+    const x = parsed.get(t.id)
+    if (x?.artist && x.title && !(x.track && orders.has(dir))) spell.addTag(cleanArtist(x.artist))
+  }
 
   for (const t of rows) {
     const x = parsed.get(t.id)
     if (!x) continue
     const tagArtist = missing(t.id, 'artist') ? null : val(t.id, 'artist')
-    const fn = fromName(x, t, tagArtist, spell, dirTrackOk.get(folderOf(t.rel)) ?? true, ambiguous.has(t.id))
+    const fn = fromName(x, t, tagArtist, spell, dirTrackOk.get(folderOf(t.rel)) ?? true, ambiguous.has(t.id), x.track ? orders.get(folderOf(t.rel)) : undefined)
     if (!fn.doubt && fallbackDoubt.has(t.id)) fn.doubt = fallbackDoubt.get(t.id)!
     // "01-flowanastasia_and_nymfo-river_flows": "_" en lugar de los espacios; se lee, pero no es seguro (para mirar a mano)
     const raw = path.basename(t.rel, path.extname(t.rel))
-    if (!fn.doubt && !/\s/.test(raw) && raw.includes('_') && raw.includes('-')) fn.doubt = T.guionBajo
+    if ((!fn.doubt || fn.doubt === T.ordenDuda) && !/\s/.test(raw) && raw.includes('_') && raw.includes('-')) { fn.doubt = T.guionBajo; fn.doubtFields = undefined }
     const fill = (f: TagField, v: string | undefined, note?: string) => {
       if (!v || !missing(t.id, f)) return
       const before = val(t.id, f)
@@ -202,8 +212,16 @@ export function fillFromFilenames(c: TidyCtx) {
   // nombre del archivo dice lo mismo que el título y no sirve de prueba: solo vale n.º + signo + espacio (como en fromName), así
   // "Closed I - 91-DIVOC" o "no te va gustar - 10 fueron" quedan como están.
   for (const t of rows) {
-    const cur = val(t.id, 'title'), art = val(t.id, 'artist')?.trim()
+    let cur = val(t.id, 'title')
+    const art = val(t.id, 'artist')?.trim()
     if (isSet.has(t.id) || !cur) continue
+    // "Use Your Illusion I - 01 - Right Next Door to Hell": adelante repite el disco y el n.º de tema
+    const bare = stripAlbumPrefix(cur, val(t.id, 'album'), val(t.id, 'track'), art, t.rel)
+    if (bare) {
+      setField(t, 'title', bare.title, 'filename', T.discoNumero)
+      if (!val(t.id, 'track')) setField(t, 'track', String(bare.track), 'filename')
+      continue
+    }
     const after = art && cur.toLowerCase().startsWith(art.toLowerCase()) ? cur.slice(art.length).match(/^\s*[-–]\s*(\d{1,3})\s*[-.)]\s+(\S.*)$/) : null
     if (after && parseInt(after[1], 10) >= 1 && /\p{L}.*\p{L}/u.test(after[2])) { numbered.push({ t, title: after[2].trim(), strong: true, digits: after[1] }); continue }
     const m = cur.match(/^(\d{1,3})(\s*[.\-–]\s*|\s+)(\S.*)$/)
@@ -224,15 +242,8 @@ export function fillFromFilenames(c: TidyCtx) {
 const TRACK_ARTIST = /^(?:track|pista)\s*\d{1,3}$/i
 const TRACK_TITLE = /^(?:track|pista)\s*\d{1,3}\s*[-–]\s*/i
 
-/** El artista leído del nombre, sin restos de n.º ("1. Plan B") y con los espacios dobles como separador de nombres. */
-function cleanArtist(a: string): string {
-  return tidySpaces(underscores(a.trim().replace(/^\d{1,3}\s*[-.)_]\s*/, ''), 'artist')
-    .replace(/\s+(?=(?:feat|ft|featuring)\b)/gi, ' ') // "La Factoria  ft. Eddy Lover": antes del feat. no hay un nombre perdido
-    .replace(/(\S)\s{2,}(?=[^\s(])/g, '$1 & '))
-}
-
 /** Arma artista, título, n.º y año a partir de lo que encajó en el patrón, con los arreglos y las dudas de cada caso. */
-function fromName(x: Partial<Record<TagField, string>>, t: Row, tagArtist: string | null, spell: ArtistSpelling, trackOk: boolean, ambiguous: boolean): FromName {
+function fromName(x: Partial<Record<TagField, string>>, t: Row, tagArtist: string | null, spell: ArtistSpelling, trackOk: boolean, ambiguous: boolean, order?: 'reversed' | 'unsure'): FromName {
   const out: FromName = { notes: [], doubt: null }
   let artist = x.artist?.trim()
   let title = x.title?.trim()
@@ -275,6 +286,9 @@ function fromName(x: Partial<Record<TagField, string>>, t: Row, tagArtist: strin
   // al revés: "Los Del Espacio - LIT killah, Duki, Emilia…", "SOLTERO - ELAGGUME x ECKO ft OMAR VARELA", "100 BPM - Adios - Maria Becerra"
   if (artist && title) {
     let inv = inverted(artist, title, tagArtist, spell)
+    // lo que dice la carpeta vale donde el propio archivo no dice nada
+    const byFolder = !inv && order === 'reversed'
+    if (byFolder) inv = 'sure'
     // con el BPM adelante, si ninguno es un artista conocido, decide el lado que tiene pinta de lista de artistas (feat., comas, " x ", DJ)
     if (ambiguous && !inv) {
       const sig = (s: string) => /\b(?:feat|ft)\b\.?|\sx\s|,|^dj\s/i.test(s)
@@ -283,7 +297,7 @@ function fromName(x: Partial<Record<TagField, string>>, t: Row, tagArtist: strin
     }
     if (inv === 'sure') {
       [artist, title] = [title, artist]
-      out.notes.push(T.alReves)
+      out.notes.push(byFolder ? T.alRevesCarpeta : T.alReves)
       // "Rehen - Callejeros (Disco Escultura)": lo que va entre paréntesis después del artista no es parte del artista
       const pa = artist.match(/^(.+?)\s*\(([^)]*)\)?$/)
       if (pa && spell.known(pa[1])) { artist = pa[1].trim(); if (pa[2].trim()) out.notes.push(T.esElDisco(pa[2].trim())) }
@@ -298,6 +312,10 @@ function fromName(x: Partial<Record<TagField, string>>, t: Row, tagArtist: strin
   out.artist = artist || undefined
   out.title = title || undefined
   if (artist && title && fold(artist) === fold(title)) { out.doubt = T.iguales; return out }
+  // no se sabe el orden de la carpeta y este archivo tampoco lo dice: no se propone (el n.º de tema sí)
+  if (artist && title && order === 'unsure' && !(tagArtist && fold(tagArtist) === fold(artist)) && knownIn(artist, spell) === knownIn(title, spell) && FEAT.test(artist) === FEAT.test(title)) {
+    out.doubt = T.ordenDuda; out.doubtFields = ['artist', 'title']; return out
+  }
   if (title && /\btype\s*beat\b/i.test(title)) { out.doubt = T.typeBeat; out.doubtFields = ['artist'] }
   if (title && title.length === 30 && /\p{L}$/u.test(title)) out.notes.push(T.justo30)
   if (title && /\s-\s/.test(title)) out.notes.push(T.otroGuion)
@@ -312,7 +330,7 @@ function fromName(x: Partial<Record<TagField, string>>, t: Row, tagArtist: strin
  */
 function inverted(artist: string, title: string, tagArtist: string | null, spell: ArtistSpelling): 'sure' | 'keep' | 'doubt' | null {
   if (tagArtist && fold(tagArtist) === fold(title) && fold(tagArtist) !== fold(artist)) return 'sure'
-  const known = (s: string) => nameList(s.replace(/\s*\([^)]*\)?/g, '')).some((n) => spell.known(n)) // sin "(Disco Escultura)"
+  const known = (s: string) => knownIn(s, spell)
   if (known(artist) || /\b(?:feat|ft)\b\.?/i.test(artist)) return 'keep' // "Sombra India Feat. Eduardo Castillo - Sis": el feat. marca el artista
   // un título corto puede llamarse igual que un artista ("Sis"): ahí no se da vuelta solo
   if (known(title)) return title.replace(/[^\p{L}]/gu, '').length <= 3 ? 'doubt' : 'sure'

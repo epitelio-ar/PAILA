@@ -31,12 +31,12 @@ const T = textos({
     en: 'Quick pass: a fingerprint for each track (it helps find repeats and save faster)…',
   },
   detenido: {
-    es: (n: number, de: number) => `Análisis detenido: ${n} de ${de} (lo hecho quedó guardado)`,
+    es: (n: number, de: number) => `Análisis detenido: ${num(n)} de ${num(de)} (lo hecho quedó guardado)`,
     en: (n: number, de: number) => `Analysis stopped: ${num(n)} of ${num(de)} (what was done is saved)`,
   },
-  analizados: { es: (n: number) => `Listo: ${n} temas analizados`, en: (n: number) => `Done: ${cant(n, 'track', 'tracks')} analyzed` },
-  conHuella: { es: (n: number) => `Listo: se agregó la huella a ${n} temas`, en: (n: number) => `Done: added the fingerprint to ${cant(n, 'track', 'tracks')}` },
-  precisa: { es: (n: number) => `Listo: pasada precisa en ${n} temas`, en: (n: number) => `Done: precise pass on ${cant(n, 'track', 'tracks')}` },
+  analizados: { es: (n: number) => `Listo: ${cant(n, 'tema analizado', 'temas analizados')}`, en: (n: number) => `Done: ${cant(n, 'track', 'tracks')} analyzed` },
+  conHuella: { es: (n: number) => `Listo: se agregó la huella a ${cant(n, 'tema', 'temas')}`, en: (n: number) => `Done: added the fingerprint to ${cant(n, 'track', 'tracks')}` },
+  precisa: { es: (n: number) => `Listo: pasada precisa en ${cant(n, 'tema', 'temas')}`, en: (n: number) => `Done: precise pass on ${cant(n, 'track', 'tracks')}` },
   yaEstaba: { es: 'Listo: la biblioteca ya estaba analizada', en: 'Done: the library was already analyzed' },
   error: { es: (m: string) => `Error: ${m}`, en: (m: string) => `Error: ${m}` },
 })

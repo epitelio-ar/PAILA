@@ -3,22 +3,22 @@ import { dialog, ipcMain, shell } from 'electron'
 import type { ExportOptions } from '@paila/core/export'
 import { analyzeFolders, createFromFolders } from '@paila/core/folderplaylists'
 import type { Ctx } from '../context'
-import { cant, textos } from '@paila/shared/idioma'
+import { cant, plural, textos } from '@paila/shared/idioma'
 
 /** Lo que se ve (ventanas, avisos, la tarea de copiar). El nombre del .m3u8 que se propone es el de la playlist. */
 const T = textos({
   guardar: { es: 'Guardar playlist', en: 'Save playlist' },
-  guardados: { es: (n: number, p: string) => `Se guardaron ${n} temas en ${p}`, en: (n: number, p: string) => `Saved ${cant(n, 'track', 'tracks')} to ${p}` },
+  guardados: { es: (n: number, p: string) => `${plural(n, 'Se guardó', 'Se guardaron')} ${cant(n, 'tema', 'temas')} en ${p}`, en: (n: number, p: string) => `Saved ${cant(n, 'track', 'tracks')} to ${p}` },
   importar: { es: 'Importar playlist', en: 'Import playlist' },
   importada: {
-    es: (n: number, faltan: number) => `Importada con ${n} temas${faltan ? `; ${faltan} no están en tu biblioteca` : ''}.`,
+    es: (n: number, faltan: number) => `Importada con ${cant(n, 'tema', 'temas')}${faltan ? `; ${cant(faltan, 'no está', 'no están')} en tu biblioteca` : ''}.`,
     en: (n: number, faltan: number) => `Imported with ${cant(n, 'track', 'tracks')}${faltan ? `; ${faltan} aren't in your library` : ''}.`,
   },
-  elegiDestino: { es: 'Elegí el pendrive o la carpeta de destino', en: 'Choose the USB drive or the destination folder' },
+  elegiDestino: { es: 'Elegí el pendrive o la carpeta de destino', en: 'Choose the USB stick or the destination folder' },
   copiando: { es: 'Copiando la playlist', en: 'Copying the playlist' },
-  copiandoAlPendrive: { es: 'copiando una playlist al pendrive', en: 'copying a playlist to a USB drive' },
+  copiandoAlPendrive: { es: 'copiando una playlist al pendrive', en: 'copying a playlist to a USB stick' },
   copiados: {
-    es: (c: number, v: number, f: number) => `${c} copiados, ${v} convertidos${f ? `, ${f} fallaron` : ''}`,
+    es: (c: number, v: number, f: number) => `${cant(c, 'copiado', 'copiados')}, ${cant(v, 'convertido', 'convertidos')}${f ? `, ${cant(f, 'falló', 'fallaron')}` : ''}`,
     en: (c: number, v: number, f: number) => `${c} copied, ${v} converted${f ? `, ${f} failed` : ''}`,
   },
 })

@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { appDataDe, carpetaDe } from '@paila/shared/appdata'
 import { parseList } from '@paila/core/listparse'
 import { CONFIG_TEMPLATE, configCandidates, configConCuenta, cuentaAlAzar, cuentaValida, findSockseek, ponerCuenta, readConfig, tieneFreno, type FindEnv } from '@paila/core/sockseek/config'
 import { randomBytes } from 'node:crypto'
@@ -52,7 +53,7 @@ const macPath = (p = '') => (process.platform === 'darwin' ? [p, '/opt/homebrew/
 /** El idioma que eligió PAILA (userData/idioma.json, al lado de su base); sin PAILA, el del sistema. También para el menú de Mac. */
 export function idiomaNapia(): Idioma {
   if (esIdioma(process.env.PAILA_IDIOMA)) return process.env.PAILA_IDIOMA
-  for (const db of pailaDbCandidates(app.getPath('appData'), process.env.PORTABLE_EXECUTABLE_DIR, process.env.PAILA_USER_DATA)) {
+  for (const db of pailaDbCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.PAILA_USER_DATA)) {
     try { const i = (JSON.parse(fs.readFileSync(path.join(path.dirname(db), 'idioma.json'), 'utf8')) as { idioma?: unknown }).idioma; if (esIdioma(i)) return i } catch { /* sin PAILA o sin elegir */ }
   }
   return idiomaDelSistema(app.getPreferredSystemLanguages())
@@ -104,10 +105,10 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
   }
 
   // en la prueba con personas (PAILA_PRUEBA), lo bajado queda dentro de la carpeta de la prueba
-  const porDefecto = () => process.env.PAILA_PRUEBA ? path.join(process.env.PAILA_PRUEBA, 'Descargas NAPIA') : path.join(app.getPath('music'), 'NAPIA')
+  const porDefecto = () => process.env.PAILA_PRUEBA ? path.join(process.env.PAILA_PRUEBA, 'Descargas NAPIA') : path.join(carpetaDe(app, 'music'), 'NAPIA')
   /** Música\NAPIA o la que elegiste; "confirmado" cuando quedó guardada en napia.json (la primera vez se pregunta). */
   function destino(): Destino {
-    const bandeja = bandejaFolder(pailaDbCandidates(app.getPath('appData'), process.env.PORTABLE_EXECUTABLE_DIR, process.env.PAILA_USER_DATA))
+    const bandeja = bandejaFolder(pailaDbCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.PAILA_USER_DATA))
     const saved = load().destino ?? null
     const folder = saved ?? porDefecto()
     let disco = null
@@ -134,15 +135,25 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     else void shell.openPath(f)
     return f
   })
-  // "Ya tengo cuenta": la tuya, en la config de sockseek (la contraseña no vuelve nunca a la pantalla)
-  ipcMain.handle('napia:ponerCuenta', (_e, usuario: string, clave: string) => {
-    if (!cuentaValida(usuario) || !cuentaValida(clave)) throw new Error('cuenta')
+  /** Pone la cuenta en la config de sockseek (la contraseña no vuelve nunca a la pantalla ni se anota en ningún lado). */
+  const escribirCuenta = (usuario: string, clave: string, auto: boolean) => {
     const i = info()
     const f = i.config ?? i.configDefault
     fs.mkdirSync(path.dirname(f), { recursive: true })
     fs.writeFileSync(f, ponerCuenta(fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '', usuario, clave))
-    save({ ...load(), cuentaAuto: false })
+    save({ ...load(), cuentaAuto: auto })
     return info()
+  }
+  // "Usar otra cuenta": la tuya (o una que inventás), escrita en dos casillas
+  ipcMain.handle('napia:ponerCuenta', (_e, usuario: string, clave: string) => {
+    if (!cuentaValida(usuario) || !cuentaValida(clave)) throw new Error('cuenta')
+    return escribirCuenta(usuario, clave, false)
+  })
+  // "Usar una cuenta aparte, hecha por NAPIA": una nueva al azar, para tener SoulseekQt abierto con la tuya al mismo tiempo
+  // (el autor, 08/12). Esa cuenta no comparte música: la pantalla lo avisa.
+  ipcMain.handle('napia:cuentaAparte', () => {
+    const c = cuentaAlAzar((n) => randomBytes(n))
+    return escribirCuenta(c.usuario, c.clave, true)
   })
   ipcMain.handle('napia:openSockseekPage', () => shell.openExternal(SOCKSEEK_PAGE))
   ipcMain.handle('napia:openList', async (_e, given?: string) => {
@@ -168,10 +179,10 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
   })
   ipcMain.handle('napia:options', () => ({ ...DEFAULTS, ...load().options }))
   /** La biblioteca de PAILA (su base, en solo lectura), para no bajar lo que ya tenés. */
-  const pailaLib = () => readPailaLibrary(pailaDbCandidates(app.getPath('appData'), process.env.PORTABLE_EXECUTABLE_DIR, process.env.PAILA_USER_DATA))
+  const pailaLib = () => readPailaLibrary(pailaDbCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.PAILA_USER_DATA))
   // el estilo que eligió PAILA (userData/estilo.json, al lado de su base): NAPIA se ve igual
   const estiloPaila = () => {
-    for (const db of pailaDbCandidates(app.getPath('appData'), process.env.PORTABLE_EXECUTABLE_DIR, process.env.PAILA_USER_DATA)) {
+    for (const db of pailaDbCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.PAILA_USER_DATA)) {
       try { const e = (JSON.parse(fs.readFileSync(path.join(path.dirname(db), 'estilo.json'), 'utf8')) as { estilo?: string }).estilo; if (e === 'actual' || e === 'historieta') return e } catch { /* sin PAILA o sin elegir */ }
     }
     return null
@@ -195,9 +206,10 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
   })
   // abrir PAILA (o su Bandeja, con lo que llegó a una carpeta)
   // `tema`: en vez de la Bandeja, tu copia de ese tema en la Biblioteca (cada fila de lo que se baja: el autor, 1/11)
-  ipcMain.handle('napia:verEnPaila', (_e, folder: string, tema?: string) => {
+  // `rastro`: el id de una lista del historial: Sonido → «¿Dónde quedó cada tema?» con esa lista (08/12)
+  ipcMain.handle('napia:verEnPaila', (_e, folder: string, tema?: string, rastro?: string) => {
     // instalada o portable: el mismo programa sin --napia es PAILA (si ya está abierta, recibe el pedido y va a la Bandeja)
-    const arg = tema ? `--buscar=${tema}` : `--bandeja=${folder}`
+    const arg = rastro ? `--rastro=${rastro}` : tema ? `--buscar=${tema}` : `--bandeja=${folder}`
     if (app.isPackaged) { spawn(process.env.PORTABLE_EXECUTABLE_FILE ?? process.execPath, [arg], { detached: true, stdio: 'ignore' }).unref(); return 'abierto' }
     const dir = path.join(__dirname, '../../../paila')
     if (!fs.existsSync(path.join(dir, 'package.json'))) return 'noEsta'

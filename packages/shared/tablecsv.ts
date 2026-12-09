@@ -3,6 +3,7 @@
 // Windows: ";" donde la coma es decimal, como en castellano). Puro: lo usa el proceso principal.
 import type { Track } from './types'
 import { generoPrincipal } from './generos'
+import { textos } from './idioma'
 import { display, folder, format, type SortKey } from './trackinfo'
 
 /** Cómo escribe los números la compu: con coma decimal (y ";" entre columnas) o con punto (y ","). */
@@ -42,7 +43,8 @@ const VALUE: Record<Exclude<SortKey, 'order'>, (t: Track, f: CsvFormat) => Cell>
   folder,
 }
 /** Las columnas que cambian de nombre en la planilla (para decir la unidad). */
-const LABEL: Partial<Record<SortKey, string>> = { size: 'Tamaño (MB)' }
+const T = textos({ tamano: { es: 'Tamaño (MB)', en: 'Size (MB)' } })
+const LABEL: Partial<Record<SortKey, string>> = { get size() { return T.tamano } }
 
 function cell(v: Cell, f: CsvFormat): string {
   if (v == null || v === '') return ''

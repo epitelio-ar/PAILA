@@ -13,7 +13,7 @@ import { irASeccion, type PageKey } from './nav'
 const T = textos({
   titulo: { es: 'Chequeo', en: 'Health check' },
   tip: {
-    es: 'Una revisión de lo que le puede impedir andar a PAILA: los programas que usa por dentro, los permisos para escribir, el lugar en el disco, las claves de internet, la base y NAPIA. Mira y no cambia nada; cada arreglo es un botón aparte.',
+    es: 'Una revisión de lo que le puede impedir andar a PAILA: los programas que usa por dentro, los permisos para escribir, el lugar en el disco, las claves de internet, la base de datos y NAPIA. Mira y no cambia nada; cada arreglo es un botón aparte.',
     en: "A check of what can keep PAILA from working: the programs it uses inside, permission to write, disk space, the internet keys, the database and NAPIA. It looks and changes nothing; each fix is a separate button.",
   },
   intro: {

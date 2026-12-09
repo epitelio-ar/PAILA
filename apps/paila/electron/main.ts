@@ -59,7 +59,7 @@ import { registerUpdates } from './updates'
 import { registerDiagnostic, startErrorLog } from './diagnostic'
 import { registerChequeo } from './chequeo'
 import { registerNotas } from './ipc/notas'
-import { registerPrueba } from './prueba'
+import { registerPrueba } from './prueba'; import './vigia-ipc' // el vigía mide cada pedido de la ventana (trabas, 08/12)
 
 let win: BrowserWindow | null = null
 let lib: Library
@@ -103,8 +103,8 @@ const sendUi = (channel: string, payload: unknown) => { if (win && !win.isDestro
 // PAILA_USER_DATA (una copia de prueba) y NAPIA (la suya) pueden estar abiertas al mismo tiempo.
 const first = app.requestSingleInstanceLock()
 if (!first) app.quit()
-/** "Ver en PAILA" desde NAPIA: `--bandeja=<carpeta>` abre la Bandeja con lo que llegó ahí; `--buscar=<texto>`, tu copia de un tema (va como "?texto"). */
-const bandejaArg = (argv: string[]) => { const a = [...argv].reverse().find((x) => /^--(bandeja|buscar)=/i.test(x)); return a ? (/^--buscar=/i.test(a) ? '?' : '') + a.replace(/^--\w+=/, '').replace(/^"|"$/g, '') || null : null }
+/** "Ver en PAILA" desde NAPIA: `--bandeja=<carpeta>` abre la Bandeja con lo que llegó ahí; `--buscar=<texto>`, tu copia de un tema (va como "?texto"); `--rastro=<lista>`, dónde quedó lo bajado (Sonido, va como "#lista"). */
+const bandejaArg = (argv: string[]) => { const a = [...argv].reverse().find((x) => /^--(bandeja|buscar|rastro)=/i.test(x)); return a ? (/^--buscar=/i.test(a) ? '?' : /^--rastro=/i.test(a) ? '#' : '') + a.replace(/^--\w+=/, '').replace(/^"|"$/g, '') || null : null }
 let bandejaPedida = bandejaArg(process.argv)
 ipcMain.handle('inbox:pedida', () => { const b = bandejaPedida; bandejaPedida = null; return b })
 /** `--rekordbox=<rekordbox.xml>`: abre Rekordbox y cabina con la vista previa de "Traer tus playlists" de ese archivo (también para las capturas). */

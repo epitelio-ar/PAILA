@@ -251,4 +251,9 @@ export const MIGRATIONS_2: string[] = [
   // es la que le quedó (en milisegundos, como files.mtime) y `antes` la de antes, exacta (nanosegundos, en texto). Deshacer la devuelve.
   // Tabla aparte: se puede volver a correr. No depende del orden de otras migraciones.
   `CREATE TABLE IF NOT EXISTS fechas (file_id INTEGER NOT NULL, despues REAL NOT NULL, antes TEXT NOT NULL, PRIMARY KEY (file_id, despues));`,
+  // v60: lo que volvió a faltar (core/faltan-vuelven.ts): un tema de «Faltan» marcado «llegó» cuyo archivo ya no estaba en ningún lado
+  // vuelve a «pendiente», y queda anotado acá (qué tema, qué ruta tenía, cuándo había llegado y cuándo volvió). Tabla aparte: se puede
+  // volver a correr. No depende del orden de otras migraciones.
+  `CREATE TABLE IF NOT EXISTS faltan_vuelven (id INTEGER PRIMARY KEY, wanted_id INTEGER NOT NULL, artist TEXT NOT NULL, title TEXT NOT NULL, path TEXT NOT NULL,
+    llego_at TEXT, at TEXT NOT NULL);`,
 ]

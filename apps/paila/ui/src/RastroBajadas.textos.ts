@@ -1,0 +1,97 @@
+// Los textos de «¿Dónde quedó cada tema?» (RastroBajadas.tsx), en castellano y en inglés.
+import { cant, num, textos } from '@paila/shared/idioma'
+import type { GrupoRastro } from '@paila/shared/types'
+
+export const T = textos({
+  titulo: { es: '¿Dónde quedó cada tema?', en: 'Where did each track end up?' },
+  tip: {
+    es: 'Lo que baja NAPIA pasa por varias manos: la Bandeja lo revisa, Ordenar lo mueve, Duplicados elige con cuál quedarse y Sonido reemplaza lo que suena peor. Acá se junta el recorrido de cada tema que llegó: dónde está hoy, a qué versión tuya reemplazó y si todavía se puede recuperar. Solo mira: no toca nada hasta que apretás Recuperar o Deshacer.',
+    en: "What NAPIA downloads goes through several hands: the Inbox checks it, Organize moves it, Duplicates picks which copy to keep and Sound replaces what sounds worse. Here the route of each track that arrived comes together: where it is today, which of your versions it replaced and whether that can still be recovered. It only looks: nothing is touched until you press Recover or Undo.",
+  },
+  elegir: { es: 'Lista de NAPIA', en: 'NAPIA list' },
+  todas: { es: 'Todas las listas juntas', en: 'All lists together' },
+  sinListas: { es: 'NAPIA todavía no bajó nada (o su historial no está en esta compu).', en: "NAPIA hasn't downloaded anything yet (or its history isn't on this computer)." },
+  cargando: { es: 'Siguiendo el rastro…', en: 'Following the trail…' },
+  sinTerminar: { es: (k: number) => `quedó sin terminar: ${cant(k, 'tema', 'temas')}`, en: (k: number) => `left unfinished: ${cant(k, 'track', 'tracks')}` },
+  sinTerminarTip: {
+    es: 'La lista no llegó al final: la cortaste vos o se frenó sola (se cortó internet, Soulseek no dejó entrar). Lo que había llegado hasta ahí sí está, y abajo dice dónde quedó.',
+    en: "The list didn't get to the end: you stopped it or it stopped on its own (the internet dropped, Soulseek didn't let it in). What had arrived up to then is there, and below it says where it ended up.",
+  },
+  cortada: { es: 'la cortaste', en: 'you stopped it' },
+  frenada: { es: 'se frenó sola', en: 'it stopped on its own' },
+  llegaron: { es: (k: number) => `${cant(k, 'tema llegó', 'temas llegaron')}`, en: (k: number) => `${cant(k, 'track arrived', 'tracks arrived')}` },
+  opcion: { es: (lista: string, d: string, k: number) => `${lista} · ${d} · ${num(k)}`, en: (lista: string, d: string, k: number) => `${lista} · ${d} · ${num(k)}` },
+  opcionSin: { es: (lista: string, d: string, k: number, s: number) => `${lista} · ${d} · ${num(k)} (sin terminar: faltaron ${num(s)})`, en: (lista: string, d: string, k: number, s: number) => `${lista} · ${d} · ${num(k)} (unfinished: ${num(s)} left)` },
+  tuyasResumen: {
+    es: (t: number, r: number, v: number) => `${cant(t, 'versión tuya fue', 'versiones tuyas fueron')} a la papelera por lo que llegó: ${r ? `${num(r)} todavía se ${r === 1 ? 'puede' : 'pueden'} recuperar` : 'ninguna se puede recuperar'}${v ? `, ${num(v)} ya ${v === 1 ? 'se borró' : 'se borraron'} al vaciar la papelera` : ''}.`,
+    en: (t: number, r: number, v: number) => `${cant(t, 'version of yours', 'versions of yours')} went to the trash because of what arrived: ${r ? `${num(r)} can still be recovered` : 'none can be recovered'}${v ? `, ${num(v)} ${v === 1 ? 'was' : 'were'} deleted when the trash was emptied` : ''}.`,
+  },
+  // los grupos
+  g_reemplazo: { es: 'Reemplazó a una versión tuya', en: 'Replaced a version of yours' },
+  g_nuevo: { es: 'Está en tu Música', en: "It's in your Music" },
+  g_ganoTuya: { es: 'Ya tenías uno igual o mejor: el que llegó fue a la papelera', en: 'You already had one as good or better: the one that arrived went to the trash' },
+  g_papelera: { es: 'Fue a la papelera', en: 'Went to the trash' },
+  g_enBandeja: { es: 'Sigue en la Bandeja, sin pasar a tu Música', en: "Still in the Inbox, not moved to your Music" },
+  g_apartado: { es: 'La Bandeja lo apartó', en: 'The Inbox set it aside' },
+  g_sinBase: { es: 'Está en tu Música, pero PAILA todavía no lo leyó', en: "It's in your Music, but PAILA hasn't read it yet" },
+  g_noEsta: { es: 'Ya no está, y PAILA no lo movió', en: "It's gone, and PAILA didn't move it" },
+  g_sinDisco: { es: 'No se puede saber: el disco no está conectado', en: "Can't tell: the drive isn't connected" },
+  t_reemplazo: {
+    es: 'El tema que llegó está en tu Música, y por él una versión tuya fue a la papelera de PAILA: Duplicados se quedó con el nuevo, o Sonido y la Bandeja lo usaron para reemplazar el tuyo. Mientras no se vacíe la papelera, la tuya se puede recuperar.',
+    en: 'The track that arrived is in your Music, and because of it a version of yours went to PAILA\'s trash: Duplicates kept the new one, or Sound and the Inbox used it to replace yours. Until the trash is emptied, yours can be recovered.',
+  },
+  t_nuevo: { es: 'No lo tenías: entró a tu Música y no reemplazó nada.', en: "You didn't have it: it went into your Music and didn't replace anything." },
+  t_ganoTuya: {
+    es: 'Duplicados encontró que ya tenías ese tema y se quedó con tu versión: el que llegó fue a la papelera de PAILA. Si preferís el que llegó, se recupera mientras no se vacíe la papelera.',
+    en: 'Duplicates found you already had that track and kept your version: the one that arrived went to PAILA\'s trash. If you prefer the one that arrived, it can be recovered until the trash is emptied.',
+  },
+  t_papelera: { es: 'Fue a la papelera de PAILA por otra cosa (lo mandaste vos, o Espacio).', en: 'It went to PAILA\'s trash for another reason (you sent it, or Space).' },
+  t_enBandeja: { es: 'Está donde lo dejó NAPIA. La Bandeja lo revisa; si no lo tenías, «Pasar a tu Música» lo suma.', en: "It's where NAPIA left it. The Inbox checks it; if you didn't have it, «Move to your Music» adds it." },
+  t_apartado: { es: 'La Bandeja lo puso en «usados» (ya se usó) o en «no-sirvió» (no era mejor que el tuyo, o estaba dañado). No se borró.', en: "The Inbox put it in «usados» (already used) or «no-sirvió» (it wasn't better than yours, or it was damaged). It wasn't deleted." },
+  t_sinBase: { es: 'El archivo está, pero PAILA todavía no lo escaneó: aparece cuando vuelva a leer tu Música.', en: "The file is there, but PAILA hasn't scanned it yet: it shows up when it reads your Music again." },
+  t_noEsta: {
+    es: 'El archivo ya no está en tu Música, ni en la papelera de PAILA, ni en la Bandeja, y PAILA no lo movió: lo sacó otro programa o se borró a mano. Si estaba en «Faltan o suenan mal», vuelve a faltar solo.',
+    en: "The file isn't in your Music, PAILA's trash or the Inbox anymore, and PAILA didn't move it: another program took it or it was deleted by hand. If it was in «Missing or low quality», it goes back to missing on its own.",
+  },
+  t_sinDisco: { es: 'Conectá el disco donde estaba y volvé a mirar.', en: 'Connect the drive it was on and look again.' },
+  // cada tema
+  hoyEn: { es: (r: string) => `Hoy: ${r}`, en: (r: string) => `Today: ${r}` },
+  tuya: { es: (r: string) => `Tu versión: ${r}`, en: (r: string) => `Your version: ${r}` },
+  sePuede: { es: 'en la papelera, se puede recuperar', en: 'in the trash, can be recovered' },
+  vaciada: { es: 'ya se borró al vaciar la papelera', en: 'already deleted when the trash was emptied' },
+  deshecho: { es: 'el reemplazo ya se deshizo', en: 'the replacement was already undone' },
+  seQuedo: { es: (r: string) => `Se quedó: ${r}`, en: (r: string) => `Kept: ${r}` },
+  fue: { es: (d: string) => `fue a la papelera el ${d}`, en: (d: string) => `went to the trash on ${d}` },
+  mejoradoAca: { es: 'Después lo reemplazó una copia mejor, en el mismo lugar', en: 'Later a better copy replaced it, in the same place' },
+  mejorado: { es: (r: string) => `Después llegó una copia mejor: ${r}`, en: (r: string) => `A better copy arrived later: ${r}` },
+  donde: { es: (r: string) => `Está en: ${r}`, en: (r: string) => `It's in: ${r}` },
+  estaba: { es: (r: string) => `Estaba en: ${r}`, en: (r: string) => `It was in: ${r}` },
+  recuperar: { es: 'Recuperar la tuya', en: 'Recover yours' },
+  recuperarTip: { es: 'Vuelve tu versión a su lugar desde la papelera. El que llegó se queda: vas a tener los dos (Duplicados te los vuelve a mostrar).', en: 'Puts your version back in its place from the trash. The one that arrived stays: you will have both (Duplicates shows them again).' },
+  deshacer: { es: 'Deshacer el reemplazo', en: 'Undo the replacement' },
+  deshacerTip: { es: 'Vuelve tu versión y la que llegó va a la papelera, como deshacerlo desde el Historial.', en: 'Your version comes back and the one that arrived goes to the trash, like undoing it from the History.' },
+  recuperarBajado: { es: 'Recuperar el que llegó', en: 'Recover the one that arrived' },
+  recuperarBajadoTip: { es: 'Vuelve de la papelera el que llegó. Tu versión se queda: vas a tener los dos.', en: 'Brings back the one that arrived from the trash. Your version stays: you will have both.' },
+  recuperarTodas: { es: (k: number) => `Recuperar las ${num(k)} tuyas`, en: (k: number) => `Recover your ${num(k)}` },
+  recuperarTodasPreg: { es: (k: number) => `¿Volver de la papelera ${cant(k, 'versión tuya', 'versiones tuyas')} a su lugar? Lo que llegó se queda.`, en: (k: number) => `Put ${cant(k, 'version of yours', 'versions of yours')} back in place from the trash? What arrived stays.` },
+  siRecuperar: { es: 'Sí, recuperarlas', en: 'Yes, recover them' },
+  hecho: { es: (k: number) => `Listo: ${cant(k, 'tema volvió', 'temas volvieron')}`, en: (k: number) => `Done: ${cant(k, 'track came back', 'tracks came back')}` },
+  fallas: { es: (k: number) => ` (${cant(k, 'no se pudo', 'no se pudieron')})`, en: (k: number) => ` (${num(k)} couldn't be done)` },
+  volvieron: {
+    es: (k: number) => `${cant(k, 'tema de «Faltan o suenan mal» figuraba', 'temas de «Faltan o suenan mal» figuraban')} como «llegó», pero el archivo ya no estaba en ningún lado: ${k === 1 ? 'volvió' : 'volvieron'} a faltar.`,
+    en: (k: number) => `${cant(k, 'track in «Missing or low quality» was', 'tracks in «Missing or low quality» were')} marked «arrived», but the file was nowhere to be found: ${k === 1 ? "it's" : "they're"} missing again.`,
+  },
+  volvieronTip: { es: 'PAILA lo revisa sola al abrir y cada vez que mirás esta parte. Quedan anotados con la fecha; el próximo «Buscar con NAPIA» los incluye.', en: 'PAILA checks this on its own when it opens and every time you look at this part. They are noted with the date; the next «Find with NAPIA» includes them.' },
+})
+
+export const GRUPO: Record<GrupoRastro, { titulo: string; tip: string }> = {
+  get reemplazo() { return { titulo: T.g_reemplazo, tip: T.t_reemplazo } },
+  get nuevo() { return { titulo: T.g_nuevo, tip: T.t_nuevo } },
+  get ganoTuya() { return { titulo: T.g_ganoTuya, tip: T.t_ganoTuya } },
+  get papelera() { return { titulo: T.g_papelera, tip: T.t_papelera } },
+  get enBandeja() { return { titulo: T.g_enBandeja, tip: T.t_enBandeja } },
+  get apartado() { return { titulo: T.g_apartado, tip: T.t_apartado } },
+  get sinBase() { return { titulo: T.g_sinBase, tip: T.t_sinBase } },
+  get noEsta() { return { titulo: T.g_noEsta, tip: T.t_noEsta } },
+  get sinDisco() { return { titulo: T.g_sinDisco, tip: T.t_sinDisco } },
+}

@@ -18,7 +18,7 @@ import { num, textos } from '@paila/shared/idioma'
 
 // Lo que se ve en la pantalla (lo que sale al archivo está en core/setlists-out.ts y no se traduce)
 const T = textos({
-  enSets: { es: 'Está en Sets y en vivo', en: 'It\'s in "Sets y en vivo"' },
+  enSets: { es: 'Está en Sets y en vivo', en: 'It\'s in "Sets and live"' },
   escuchandoSet: { es: 'Escuchando el set entero', en: 'Listening to the whole set' },
   noSeEscucho: { es: 'No se pudo escuchar el set (¿está vacío o dañado?)', en: "Couldn't listen to the set (is it empty or damaged?)" },
   yaNoEsta: { es: 'Ese tema ya no está en la biblioteca', en: "That track is no longer in the library" },
@@ -27,7 +27,7 @@ const T = textos({
   deLaCarpeta: { es: 'de la carpeta del set', en: "from the set's folder" },
   deLasCarpetas: { es: 'de las carpetas de los temas que reconoció', en: 'from the folders of the tracks it recognized' },
   cancelado: { es: 'Cancelado', en: 'Cancelled' },
-  enteros: { es: (donde: string, i: number, n: number) => `Escuchando enteros los temas ${donde} (${i} de ${n})`, en: (donde: string, i: number, n: number) => `Listening to the whole tracks ${donde} (${num(i)} of ${num(n)})` },
+  enteros: { es: (donde: string, i: number, n: number) => `Escuchando enteros los temas ${donde} (${num(i)} de ${num(n)})`, en: (donde: string, i: number, n: number) => `Listening to the whole tracks ${donde} (${num(i)} of ${num(n)})` },
   sinTracklist: { es: 'Ese set no tiene tracklist todavía', en: "That set doesn't have a tracklist yet" },
 })
 

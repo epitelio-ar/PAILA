@@ -1,5 +1,5 @@
 // Los textos de la pestaña "Celular" de Llevar la música, en castellano y en inglés (ver @paila/shared/idioma).
-import { textos } from '@paila/shared/idioma'
+import { cant, num, textos } from '@paila/shared/idioma'
 
 export const T = textos({
   aac: {
@@ -48,8 +48,8 @@ export const T = textos({
     en: 'Pick the destination folder (for example, a folder you will copy to your phone later)',
   },
   intro: {
-    es: 'Lleva una playlist al celular, directo por cable o a una carpeta de la compu, con los tags y la tapa. Lo que ocupa mucho se achica; lo que ya es chico se copia como está, nunca se agranda {info}. **Tus originales no se tocan.**',
-    en: 'Takes a playlist to your phone, straight over a cable or to a folder on your computer, with tags and cover. What takes up a lot of space gets smaller; what is already small is copied as it is and never made bigger {info}. **Your originals are not touched.**',
+    es: 'Lleva una playlist al celular, directo por cable o a una carpeta de la compu, con sus datos (artista, título…) y la tapa. Lo que ocupa mucho se achica; lo que ya es chico se copia como está, nunca se agranda {info}. **Tus originales no se tocan.**',
+    en: 'Takes a playlist to your phone, straight over a cable or to a folder on your computer, with their details (artist, title…) and cover. What takes up a lot of space gets smaller; what is already small is copied as it is and never made bigger {info}. **Your originals are not touched.**',
   },
   paso1: { es: '1. Qué y adónde', en: '1. What and where' },
   adonde: { es: 'Adónde:', en: 'Where to:' },
@@ -67,7 +67,7 @@ export const T = textos({
   buscarDeNuevo: { es: 'Buscar de nuevo', en: 'Search again' },
   noDeja: {
     es: (nombres: string) => `${nombres}: no deja ver sus archivos. Desbloquealo y, en el aviso del celular, elegí **Transferencia de archivos**; después tocá Buscar de nuevo.`,
-    en: (nombres: string) => `${nombres}: it won't let me see its files. Unlock it and, in the notice on the phone, pick **File transfer**; then tap Search again.`,
+    en: (nombres: string) => `${nombres}: it won't let me see its files. Unlock it and, in the notice on the phone, pick **File transfer**; then click Search again.`,
   },
   ninguno: {
     es: 'No veo ningún celular conectado. Conectalo por cable, desbloquealo y, en el aviso que aparece en el celular, elegí **Transferencia de archivos** (a veces dice "MTP"). {boton}',
@@ -99,14 +99,14 @@ export const T = textos({
     en: "Number the files (001 - Artist - Title) so they stay in order even if the player doesn't read the playlist",
   },
   planCabeza: {
-    es: (c: string, carpeta: string | null) => `**${c}** temas${carpeta ? ` a **${carpeta}**` : ''}:`,
-    en: (c: string, carpeta: string | null) => `**${c}** tracks${carpeta ? ` to **${carpeta}**` : ''}:`,
+    es: (k: number, carpeta: string | null) => `**${num(k)}** ${k === 1 ? 'tema' : 'temas'}${carpeta ? ` a **${carpeta}**` : ''}:`,
+    en: (k: number, carpeta: string | null) => `**${num(k)}** ${k === 1 ? 'track' : 'tracks'}${carpeta ? ` to **${carpeta}**` : ''}:`,
   },
   planAchican: {
-    es: (c: string, fmt: string, kb: number | null) => `**${c}** se achican (pasan a ${fmt} de hasta ${kb} kbps) · `,
-    en: (c: string, fmt: string, kb: number | null) => `**${c}** get smaller (they become ${fmt} at up to ${kb} kbps) · `,
+    es: (k: number, fmt: string, kb: number | null) => `**${num(k)}** ${k === 1 ? 'se achica (pasa' : 'se achican (pasan'} a ${fmt} de hasta ${kb} kbps) · `,
+    en: (k: number, fmt: string, kb: number | null) => `**${num(k)}** ${k === 1 ? 'gets smaller (it becomes' : 'get smaller (they become'} ${fmt} at up to ${kb} kbps) · `,
   },
-  planCopian: { es: (c: string) => `**${c}** se copian tal cual {info}`, en: (c: string) => `**${c}** are copied as they are {info}` },
+  planCopian: { es: (k: number) => `**${num(k)}** ${k === 1 ? 'se copia' : 'se copian'} tal cual {info}`, en: (k: number) => `**${num(k)}** ${k === 1 ? 'is copied as it is' : 'are copied as they are'} {info}` },
   planOcupan: {
     es: (total: string, orig: string | null) => `van a ocupar **${total}**${orig ? ` (en tu compu ocupan ${orig})` : ''}`,
     en: (total: string, orig: string | null) => `will take up **${total}**${orig ? ` (on your computer they take up ${orig})` : ''}`,
@@ -115,19 +115,19 @@ export const T = textos({
     es: (b: string, enCel: boolean) => ` · lugar libre${enCel ? ' en el celular' : ''}: ${b}`,
     en: (b: string, enCel: boolean) => ` · free space${enCel ? ' on the phone' : ''}: ${b}`,
   },
-  saltean: { es: (c: string, lista: string) => `${c} se saltean: ${lista}`, en: (c: string, lista: string) => `${c} skipped: ${lista}` },
+  saltean: { es: (k: number, lista: string) => `${num(k)} ${k === 1 ? 'se saltea' : 'se saltean'}: ${lista}`, en: (k: number, lista: string) => `${num(k)} skipped: ${lista}` },
   ymas: { es: (c: string) => `… y ${c} más`, en: (c: string) => `… and ${c} more` },
   archivos: { es: 'archivos', en: 'files' },
   cancelar: { es: 'Cancelar', en: 'Cancel' },
   pasarPreg: {
-    es: (alCel: boolean, c: string) => `¿${alCel ? 'Pasar' : 'Copiar'} ${c} temas${alCel ? ' al celular' : ''}?`,
-    en: (alCel: boolean, c: string) => `${alCel ? 'Send' : 'Copy'} ${c} tracks${alCel ? ' to the phone' : ''}?`,
+    es: (alCel: boolean, k: number) => `¿${alCel ? 'Pasar' : 'Copiar'} ${cant(k, 'tema', 'temas')}${alCel ? ' al celular' : ''}?`,
+    en: (alCel: boolean, k: number) => `${alCel ? 'Send' : 'Copy'} ${cant(k, 'track', 'tracks')}${alCel ? ' to the phone' : ''}?`,
   },
   pasando: { es: 'Pasando…', en: 'Copying…' },
   // el pie fijo de abajo (usabilidad, 2.ª tanda, P4): qué va a pasar y el botón, siempre a la vista
   pieQue: {
-    es: (alCel: boolean, c: string, de: string, a: string) => `${alCel ? 'Pasar' : 'Copiar'} ${c} temas de «${de}» ${alCel ? 'al celular' : 'a'} ${a}`,
-    en: (alCel: boolean, c: string, de: string, a: string) => `${alCel ? 'Send' : 'Copy'} ${c} tracks from «${de}» ${alCel ? 'to the phone' : 'to'} ${a}`,
+    es: (alCel: boolean, k: number, de: string, a: string) => `${alCel ? 'Pasar' : 'Copiar'} ${cant(k, 'tema', 'temas')} de «${de}» ${alCel ? 'al celular' : 'a'} ${a}`,
+    en: (alCel: boolean, k: number, de: string, a: string) => `${alCel ? 'Send' : 'Copy'} ${cant(k, 'track', 'tracks')} from «${de}» ${alCel ? 'to the phone' : 'to'} ${a}`,
   },
   pieFaltaQue: { es: 'Elegí qué llevar (paso 1)', en: 'Pick what to take (step 1)' },
   pieFaltaDonde: { es: (alCel: boolean): string => alCel ? 'Elegí el celular (paso 1)' : 'Elegí la carpeta de destino (paso 1)', en: (alCel: boolean): string => alCel ? 'Pick the phone (step 1)' : 'Pick the destination folder (step 1)' },
@@ -148,21 +148,21 @@ export const T = textos({
   },
   // El resultado
   resCabeza: {
-    es: (conv: string, cop: string, ya: string | null) => `${conv} convertidos y ${cop} copiados tal cual${ya ? `, ${ya} ya estaban` : ''}`,
-    en: (conv: string, cop: string, ya: string | null) => `${conv} converted and ${cop} copied as they are${ya ? `, ${ya} already there` : ''}`,
+    es: (conv: number, cop: number, ya: number) => `${cant(conv, 'convertido', 'convertidos')} y ${cant(cop, 'copiado', 'copiados')} tal cual${ya ? `, ${num(ya)} ya ${ya === 1 ? 'estaba' : 'estaban'}` : ''}`,
+    en: (conv: number, cop: number, ya: number) => `${num(conv)} converted and ${num(cop)} copied as they are${ya ? `, ${num(ya)} already there` : ''}`,
   },
   resCel: {
-    es: (sent: string, ya: string | null, carpeta: string) => ` Al celular llegaron ${sent} archivos${ya ? ` (${ya} ya estaban)` : ''}, verificados por tamaño, en ${carpeta}.`,
-    en: (sent: string, ya: string | null, carpeta: string) => ` ${sent} files reached the phone${ya ? ` (${ya} were already there)` : ''}, checked by size, in ${carpeta}.`,
+    es: (sent: number, ya: number, carpeta: string) => ` Al celular ${sent === 1 ? 'llegó 1 archivo' : `llegaron ${num(sent)} archivos`}${ya ? ` (${num(ya)} ya ${ya === 1 ? 'estaba' : 'estaban'})` : ''}, con el tamaño verificado, en ${carpeta}.`,
+    en: (sent: number, ya: number, carpeta: string) => ` ${cant(sent, 'file', 'files')} reached the phone${ya ? ` (${num(ya)} ${ya === 1 ? 'was' : 'were'} already there)` : ''}, checked by size, in ${carpeta}.`,
   },
   abrirCarpeta: { es: 'Abrir la carpeta', en: 'Open the folder' },
-  resAvisosMas: { es: (c: string) => `… y ${c} avisos más`, en: (c: string) => `… and ${c} more notices` },
+  resAvisosMas: { es: (k: number) => `… y ${cant(k, 'aviso', 'avisos')} más`, en: (k: number) => `… and ${num(k)} more ${k === 1 ? 'notice' : 'notices'}` },
   resFesteja: { es: (cabeza: string) => `Listo: ${cabeza}.`, en: (cabeza: string) => `Done: ${cabeza}.` },
-  resAvisos: { es: (c: string) => `${c} avisos sobre algunos archivos.`, en: (c: string) => `${c} notices about some files.` },
+  resAvisos: { es: (k: number) => `${cant(k, 'aviso', 'avisos')} sobre algunos archivos.`, en: (k: number) => `${cant(k, 'notice', 'notices')} about some files.` },
   resIntactos: { es: 'Tus archivos originales no se tocaron.', en: "Your original files weren't touched." },
   // Qué llevar
   queLlevar: { es: 'Qué llevar:', en: 'What to take:' },
   elegiPlaylist: { es: 'Elegí una playlist…', en: 'Pick a playlist…' },
-  losElegidos: { es: (c: string) => `Los ${c} temas que elegiste en la Biblioteca`, en: (c: string) => `The ${c} tracks you picked in the Library` },
+  losElegidos: { es: (k: number) => (k === 1 ? 'El tema que elegiste en la Biblioteca' : `Los ${num(k)} temas que elegiste en la Biblioteca`), en: (k: number) => (k === 1 ? 'The track you picked in the Library' : `The ${num(k)} tracks you picked in the Library`) },
   nombreCarpeta: { es: 'Nombre de la carpeta:', en: 'Folder name:' },
 })

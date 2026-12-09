@@ -42,12 +42,12 @@ const T = textos({
   verEjemplos: { es: 'Ver ejemplos', en: 'See examples' },
   irA: { es: (donde: string) => `Ir a ${donde}`, en: (donde: string) => `Go to ${donde}` },
   ymas: { es: (c: string) => `… y ${c} más`, en: (c: string) => `… and ${c} more` },
-  como: { es: 'Cómo:', en: 'How:' },
+  como: { es: 'Cómo: ', en: 'How: ' },
   guiaCorta: { es: 'Guía corta', en: 'Quick guide' },
   antes: { es: 'Antes:', en: 'First:' },
   antesT: {
-    es: 'ordená con PAILA (Arreglar nombres, Completar desde internet, Organizar carpetas y Discos → Tapas) y volvé a revisar acá.',
-    en: 'tidy up with PAILA (Fix names and tags, Fill in from the internet, Organize folders and Albums → Covers) and check again here.',
+    es: 'ordená con PAILA (Arreglar nombres, Completar desde internet, Organizar carpetas y Discos y tapas) y volvé a revisar acá.',
+    en: 'tidy up with PAILA (Fix names and tags, Fill in from the internet, Organize folders and Albums and covers) and check again here.',
   },
   plex: { es: 'Plex:', en: 'Plex:' },
   plexT: {

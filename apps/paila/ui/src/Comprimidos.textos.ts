@@ -3,8 +3,8 @@ import { textos, cant } from '@paila/shared/idioma'
 
 export const T = textos({
   tipIntro: {
-    es: 'Los discos que guardaste en .zip o .rar sin abrir. PAILA mira qué tienen adentro leyendo solo su índice (no los descomprime para escanear), deja escuchar y analizar cada tema sacando solo ese un momento, y los puede sacar a una carpeta al lado. El comprimido no se toca, salvo que ya tengas todo afuera y quieras mandarlo a la papelera (se restaura).',
-    en: "The albums you kept as .zip or .rar without opening them. PAILA sees what is inside by reading only their index (it doesn't unpack them to scan), lets you listen to and analyze each track by taking out just that one for a moment, and can take them out to a folder next to the file. The compressed file isn't touched, unless you already have everything outside and want to send it to the trash (you can restore it).",
+    es: 'Los discos que guardaste en .zip o .rar sin abrir. PAILA mira qué tienen adentro leyendo solo la lista de lo que traen (no los descomprime para escanear), deja escuchar y analizar cada tema sacando solo ese un momento, y los puede sacar a una carpeta al lado. El comprimido no se toca, salvo que ya tengas todo afuera y quieras mandarlo a la papelera (se restaura).',
+    en: "The albums you kept as .zip or .rar without opening them. PAILA sees what is inside by reading only their list of contents (it doesn't unpack them to scan), lets you listen to and analyze each track by taking out just that one for a moment, and can take them out to a folder next to the file. The compressed file isn't touched, unless you already have everything outside and want to send it to the trash (you can restore it).",
   },
   tipLeer: {
     es: 'Saca un tema por vez a una carpeta temporal, lee sus tags, la nota de calidad, el BPM y el tono, y lo borra enseguida: no llena el disco.',
@@ -48,8 +48,8 @@ export const T = textos({
     en: (k: number, folder: string) => `${cant(k, 'file', 'files')} taken out to «${folder}».`,
   },
   aPapelera: {
-    es: (k: number, b: string) => `${k === 1 ? 'Comprimido mandado' : `${k} archivos mandados`} (${b}).`,
-    en: (k: number, b: string) => `${k === 1 ? 'Compressed file sent' : `${k} files sent`} (${b}).`,
+    es: (k: number, b: string) => `${k === 1 ? 'Comprimido mandado' : `${k} archivos mandados`} a la papelera (${b}).`,
+    en: (k: number, b: string) => `${k === 1 ? 'Compressed file sent' : `${k} files sent`} to the trash (${b}).`,
   },
   noPapelera: { es: 'No se mandó nada a la papelera.', en: "Nothing was sent to the trash." },
   vaciaTitulo: { es: 'No hay ZIP ni RAR en tu biblioteca', en: 'There are no ZIP or RAR files in your library' },
@@ -75,8 +75,8 @@ export const T = textos({
   abrirSacado: { es: 'Abrir lo sacado', en: 'Open what was taken out' },
   titulo: { es: 'ZIP y RAR', en: 'ZIP and RAR' },
   resumen: {
-    es: (c: number, t: number) => `**${c}** ${c === 1 ? 'comprimido' : 'comprimidos'} con **${t}** temas adentro`,
-    en: (c: number, t: number) => `**${c}** compressed ${c === 1 ? 'file' : 'files'} with **${t}** tracks inside`,
+    es: (c: number, t: number) => `**${c}** ${c === 1 ? 'comprimido' : 'comprimidos'} con **${t}** ${t === 1 ? 'tema' : 'temas'} adentro`,
+    en: (c: number, t: number) => `**${c}** compressed ${c === 1 ? 'file' : 'files'} with **${t}** ${t === 1 ? 'track' : 'tracks'} inside`,
   },
   resumenAbiertos: {
     es: (k: number, b: string) => ` · **${k}** ya ${k === 1 ? 'está abierto' : 'están abiertos'} afuera (${b} que podrías liberar) {info}`,
@@ -86,7 +86,7 @@ export const T = textos({
     es: (k: number) => ` · ${k} ${k === 1 ? 'sample pack' : 'sample packs'} que no se tocan`,
     en: (k: number) => ` · ${k} ${k === 1 ? 'sample pack' : 'sample packs'} that are not touched`,
   },
-  leerTodos: { es: (k: number) => `Leer y analizar todos (${k} temas)`, en: (k: number) => `Read and analyze all (${k} tracks)` },
+  leerTodos: { es: (k: number) => `Leer y analizar todos (${cant(k, 'tema', 'temas')})`, en: (k: number) => `Read and analyze all (${cant(k, 'track', 'tracks')})` },
   unidadTemas: { es: 'temas', en: 'tracks' },
   unidadArchivos: { es: 'archivos', en: 'files' },
   verSamples: {
@@ -117,8 +117,8 @@ export const T = textos({
   // ventana de sacar
   pTitulo: { es: (n: string) => `Sacar «${n}» al lado`, en: (n: string) => `Take «${n}» out next to it` },
   pTexto: {
-    es: (a: number, extra: number, b: string, existe: boolean) => `Van **${a}** ${a === 1 ? 'tema' : 'temas'}${extra > 0 ? ` y ${extra} archivos más (tapas, textos)` : ''} (${b}) a la carpeta {carpeta}${existe ? ', que ya existe: no se pisa nada' : ''}. El comprimido queda igual.`,
-    en: (a: number, extra: number, b: string, existe: boolean) => `**${a}** ${a === 1 ? 'track' : 'tracks'}${extra > 0 ? ` and ${extra} more files (covers, texts)` : ''} (${b}) will go to the folder {carpeta}${existe ? ', which already exists: nothing is overwritten' : ''}. The compressed file stays as it is.`,
+    es: (a: number, extra: number, b: string, existe: boolean) => `Van **${a}** ${a === 1 ? 'tema' : 'temas'}${extra > 0 ? ` y ${extra} ${extra === 1 ? 'archivo' : 'archivos'} más (tapas, textos)` : ''} (${b}) a la carpeta {carpeta}${existe ? ', que ya existe: no se pisa nada' : ''}. El comprimido queda igual.`,
+    en: (a: number, extra: number, b: string, existe: boolean) => `**${a}** ${a === 1 ? 'track' : 'tracks'}${extra > 0 ? ` and ${extra} more ${extra === 1 ? 'file' : 'files'} (covers, text files)` : ''} (${b}) will go to the folder {carpeta}${existe ? ', which already exists: nothing is overwritten' : ''}. The compressed file stays as it is.`,
   },
   sinLugar: {
     es: (hace: string, queda: string) => `No hay lugar en el disco: hacen falta ${hace} y quedan ${queda}.`,

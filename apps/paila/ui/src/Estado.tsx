@@ -3,12 +3,13 @@
 // Qué dice cada renglón: Estado.lista.ts. Reemplaza a los "Primeros pasos" (02/11).
 import { useState } from 'react'
 import { Boton, Caja, Info } from '@paila/diseno'
-import { textos } from '@paila/shared/idioma'
+import { num, textos } from '@paila/shared/idioma'
 import type { EstadoColeccion, GrupoEstado } from '@paila/shared/types'
 import { Icon } from './icons'
 import type { PageKey } from './nav'
 import { renglones, siguiente, type Renglon } from './Estado.lista'
 import { dejarComoEsta } from './hooks/useEstado'
+import { TemaFicha } from './ficha'
 
 const T = textos({
   titulo: { es: 'Cómo está tu colección', en: 'How your collection is doing' },
@@ -23,7 +24,7 @@ const T = textos({
     en: 'This one stays untouched: it stops counting and won\'t show up here again. It is saved in PAILA (it travels with "Move to another computer") and you can count it again.',
   },
   volver: { es: 'Volver a contar los dejados', en: 'Count the ones left again' },
-  hayMas: { es: (k: number) => `y ${k} más`, en: (k: number) => `and ${k} more` },
+  hayMas: { es: (k: number) => `y ${num(k)} más`, en: (k: number) => `and ${num(k)} more` },
 })
 
 /** Los temas de una parte, con "Dejar como está" en cada uno. */
@@ -36,7 +37,7 @@ function Cuales({ e, grupo }: { e: EstadoColeccion; grupo: GrupoEstado }) {
       <ul>
         {c.filas.map((f) => (
           <li key={f.ids.join()}>
-            <span className="estado-cual" title={f.detalle}>{f.texto}{f.detalle && <span className="muted small"> · {f.detalle}</span>}</span>
+            <span className="estado-cual" title={f.detalle}><TemaFicha id={f.ids.length === 1 ? f.ids[0] : null}>{f.texto}</TemaFicha>{f.detalle && <span className="muted small"> · {f.detalle}</span>}</span>
             <Boton size="sm" variant="ghost" disabled={ocupado} title={T.dejarTip} onClick={() => dejar(f.ids)}>{T.dejar}</Boton>
           </li>
         ))}

@@ -14,8 +14,8 @@ const servicios = (s: string[]) => s.map((x) => SERVICIO[x] ?? x).join(', ')
 const T = textos({
   titulo: { es: 'Pasar a otra compu', en: 'Move to another computer' },
   info: {
-    es: 'Para llevarte PAILA a otra compu, o de Windows a Mac, sin dejarla horas analizando de nuevo. El archivo lleva tus playlists, el Historial, el análisis, las huellas, los cambios pendientes, las vistas guardadas, el diccionario de artistas y la configuración. Tu música no va adentro: la copiás vos (en un disco, por la red) y PAILA la vuelve a encontrar.',
-    en: 'To take PAILA to another computer, or from Windows to Mac, without spending hours analyzing again. The file carries your playlists, the History, the analysis, the fingerprints, pending changes, saved views, the artist dictionary and your settings. Your music is not inside: you copy it yourself (on a drive, over the network) and PAILA finds it again.',
+    es: 'Para llevarte PAILA a otra compu, o de Windows a Mac, sin dejarla horas analizando de nuevo. El archivo lleva tus playlists, el Historial, el análisis, las huellas del sonido, los cambios sin aplicar, las vistas guardadas, el diccionario de artistas y la configuración. Tu música no va adentro: la copiás vos (en un disco, por la red) y PAILA la vuelve a encontrar.',
+    en: 'To take PAILA to another computer, or from Windows to Mac, without spending hours analyzing again. The file carries your playlists, the History, the analysis, the sound fingerprints, changes you have not applied yet, saved views, the artist dictionary and your settings. Your music is not inside: you copy it yourself (on a drive, over the network) and PAILA finds it again.',
   },
   intro: { es: 'Llevate tus playlists, el Historial y todo el análisis a otra compu, sin volver a analizar.', en: 'Take your playlists, the History and all the analysis to another computer, without analyzing again.' },
   exportar: { es: 'Exportar todo…', en: 'Export everything…' },
@@ -34,9 +34,9 @@ const T = textos({
   },
   trae: {
     es: (c: MudanzaConteos) => [`${cant(c.temas, 'tema', 'temas')} (${num(c.analizados)} analizados)`, cant(c.playlists, 'playlist', 'playlists'), `${cant(c.historial, 'renglón', 'renglones')} del Historial`,
-      c.pendientes ? cant(c.pendientes, 'cambio pendiente', 'cambios pendientes') : '', c.vistas ? cant(c.vistas, 'vista guardada', 'vistas guardadas') : '', c.diccionario ? `${cant(c.diccionario, 'nombre', 'nombres')} del diccionario` : ''].filter(Boolean).join(' · '),
+      c.pendientes ? cant(c.pendientes, 'cambio sin aplicar', 'cambios sin aplicar') : '', c.vistas ? cant(c.vistas, 'vista guardada', 'vistas guardadas') : '', c.diccionario ? `${cant(c.diccionario, 'nombre', 'nombres')} del diccionario` : ''].filter(Boolean).join(' · '),
     en: (c: MudanzaConteos) => [`${cant(c.temas, 'track', 'tracks')} (${num(c.analizados)} analyzed)`, cant(c.playlists, 'playlist', 'playlists'), `${cant(c.historial, 'History entry', 'History entries')}`,
-      c.pendientes ? cant(c.pendientes, 'pending change', 'pending changes') : '', c.vistas ? cant(c.vistas, 'saved view', 'saved views') : '', c.diccionario ? `${cant(c.diccionario, 'dictionary name', 'dictionary names')}` : ''].filter(Boolean).join(' · '),
+      c.pendientes ? cant(c.pendientes, 'change not applied yet', 'changes not applied yet') : '', c.vistas ? cant(c.vistas, 'saved view', 'saved views') : '', c.diccionario ? `${cant(c.diccionario, 'dictionary name', 'dictionary names')}` : ''].filter(Boolean).join(' · '),
   },
   sinClaves: {
     es: (s: string[]) => `No trae tus claves de ${servicios(s)}: pegalas de nuevo en Configuración → Servicios de internet.`,
@@ -88,7 +88,7 @@ const T = textos({
     en: (d: MudanzaAbierto['destino']) => `This PAILA already has ${cant(d.temas, 'track', 'tracks')}, ${cant(d.playlists, 'playlist', 'playlists')} and ${cant(d.historial, 'History entry', 'History entries')}. Bringing replaces them with the other computer's. First a full copy is saved in PAILA's backups folder, in case you want to go back.`,
   },
   reemplazar: { es: 'Sí, reemplazar lo de esta PAILA', en: 'Yes, replace what this PAILA has' },
-  seguro: { es: 'No se toca ningún archivo de tu música: solo se arma la base de PAILA. Al terminar, PAILA se cierra y se vuelve a abrir sola.', en: 'None of your music files is touched: only PAILA\'s database is built. When done, PAILA closes and opens again by itself.' },
+  seguro: { es: 'No se toca ningún archivo de tu música: solo se arman los datos de PAILA. Al terminar, PAILA se cierra y se vuelve a abrir sola.', en: 'None of your music files is touched: only PAILA\'s own data is built. When done, PAILA closes and opens again by itself.' },
   confirmar: { es: 'Traer y volver a abrir PAILA', en: 'Bring and reopen PAILA' },
   armando: { es: 'Armando…', en: 'Working…' },
   cancelar: { es: 'Cancelar', en: 'Cancel' },

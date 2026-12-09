@@ -1,5 +1,5 @@
 // Los textos de las ventanas de una playlist (pendrive, mejorar, limpiar, fusionar), en castellano y en inglés (ver @paila/shared/idioma).
-import { textos, cant } from '@paila/shared/idioma'
+import { textos, cant, num, plural } from '@paila/shared/idioma'
 
 export const T = textos({
   repetidoTip: {
@@ -17,8 +17,8 @@ export const T = textos({
     en: 'Copies the tracks in playlist order, with numbered names and a {archivo} file, to play on CDJs or any computer without Rekordbox. **It copies, it does not move**: your library is not touched.',
   },
   expListo: {
-    es: (cop: string, conv: string, ya: string | null) => `Listo: ${cop} copiados, ${conv} convertidos${ya ? `, ${ya} ya estaban` : ''}.`,
-    en: (cop: string, conv: string, ya: string | null) => `Done: ${cop} copied, ${conv} converted${ya ? `, ${ya} already there` : ''}.`,
+    es: (cop: number, conv: number, ya: number) => `Listo: ${cant(cop, 'copiado', 'copiados')}, ${cant(conv, 'convertido', 'convertidos')}${ya ? `, ${cant(ya, 'ya estaba', 'ya estaban')}` : ''}.`,
+    en: (cop: number, conv: number, ya: number) => `Done: ${num(cop)} copied, ${num(conv)} converted${ya ? `, ${num(ya)} already there` : ''}.`,
   },
   expExpulsar: {
     es: 'Antes de sacar el pendrive, expulsalo desde Windows. Si lo volvés a correr, retoma sin repetir lo que ya está.',
@@ -37,16 +37,16 @@ export const T = textos({
   fat32Tip: { es: 'Los pendrives FAT32 no admiten nombres largos ni archivos de más de 4 GB.', en: "FAT32 USB sticks don't allow long names or files over 4 GB." },
   fat32: { es: 'Pendrive FAT32 (nombres cortos y seguros; avisa de archivos de más de 4 GB)', en: 'FAT32 USB stick (short, safe names; warns about files over 4 GB)' },
   planCabeza: {
-    es: (c: string, cop: string, conv: string, tam: string) => `**${c}** temas: ${cop} se copian y **${conv}** se convierten · **${tam}**`,
-    en: (c: string, cop: string, conv: string, tam: string) => `**${c}** tracks: ${cop} are copied and **${conv}** are converted · **${tam}**`,
+    es: (c: number, cop: number, conv: number, tam: string) => `**${num(c)}** ${plural(c, 'tema', 'temas')}: ${cant(cop, 'se copia', 'se copian')} y **${num(conv)}** ${plural(conv, 'se convierte', 'se convierten')} · **${tam}**`,
+    en: (c: number, cop: number, conv: number, tam: string) => `**${num(c)}** ${plural(c, 'track', 'tracks')}: ${num(cop)} ${plural(cop, 'is', 'are')} copied and **${num(conv)}** ${plural(conv, 'is', 'are')} converted · **${tam}**`,
   },
   planLibre: { es: (b: string) => ` · lugar libre: ${b}`, en: (b: string) => ` · free space: ${b}` },
-  planSaltean: { es: (c: number, lista: string) => `${c} se saltean (${lista})`, en: (c: number, lista: string) => `${c} skipped (${lista})` },
+  planSaltean: { es: (c: number, lista: string) => `${cant(c, 'se saltea', 'se saltean')} (${lista})`, en: (c: number, lista: string) => `${num(c)} skipped (${lista})` },
   ymas: { es: (c: string) => `… y ${c} más`, en: (c: string) => `… and ${c} more` },
   temas: { es: 'temas', en: 'tracks' },
   copiando: { es: 'Copiando…', en: 'Copying…' },
-  copiarN: { es: (c: string) => `Copiar ${c} temas`, en: (c: string) => `Copy ${c} tracks` },
-  copiarPreg: { es: (c: string, dest: string) => `¿Copiar ${c} temas a ${dest}?`, en: (c: string, dest: string) => `Copy ${c} tracks to ${dest}?` },
+  copiarN: { es: (c: number) => (c ? `Copiar ${cant(c, 'tema', 'temas')}` : 'Copiar temas'), en: (c: number) => (c ? `Copy ${cant(c, 'track', 'tracks')}` : 'Copy tracks') },
+  copiarPreg: { es: (c: number, dest: string) => `¿Copiar ${cant(c, 'tema', 'temas')} a ${dest}?`, en: (c: number, dest: string) => `Copy ${cant(c, 'track', 'tracks')} to ${dest}?` },
   cancelar: { es: 'Cancelar', en: 'Cancel' },
   noAlcanza: { es: 'No alcanza el lugar en el destino.', en: "There isn't enough room at the destination." },
   // Mejorar
@@ -56,14 +56,14 @@ export const T = textos({
     en: 'PAILA looks through your whole library for another version of the same track (same artist and title, similar length) with a better grade or lossless, and swaps it in the list, in the same spot. It does not move or delete files.',
   },
   buscandoMejores: { es: 'Buscando versiones mejores…', en: 'Looking for better versions…' },
-  sinMejores: { es: 'No encontré versiones mejores para los temas de esta playlist.', en: "I didn't find better versions for the tracks in this playlist." },
-  cambiarN: { es: (c: string) => `Cambiar ${c} temas`, en: (c: string) => `Swap ${c} tracks` },
+  sinMejores: { es: 'No hay versiones mejores en tu biblioteca para los temas de esta playlist.', en: "There are no better versions in your library for the tracks in this playlist." },
+  cambiarN: { es: (c: number) => `Cambiar ${cant(c, 'tema', 'temas')}`, en: (c: number) => `Swap ${cant(c, 'track', 'tracks')}` },
   seDeshace: { es: 'Se puede deshacer.', en: 'You can undo this.' },
   mejoradas: {
-    es: (c: string) => `Listo: se cambiaron ${c} temas por versiones mejores. Los archivos viejos siguen en tu biblioteca (si ya no los querés, usá Duplicados).`,
-    en: (c: string) => `Done: ${c} tracks were swapped for better versions. The old files are still in your library (if you don't want them anymore, use Duplicates).`,
+    es: (c: number) => (c === 1 ? 'Listo: se cambió 1 tema por una versión mejor. El archivo viejo sigue en tu biblioteca (si ya no lo querés, usá Duplicados).' : `Listo: se cambiaron ${num(c)} temas por versiones mejores. Los archivos viejos siguen en tu biblioteca (si ya no los querés, usá Duplicados).`),
+    en: (c: number) => (c === 1 ? "Done: 1 track was swapped for a better version. The old file is still in your library (if you don't want it anymore, use Duplicates)." : `Done: ${num(c)} tracks were swapped for better versions. The old files are still in your library (if you don't want them anymore, use Duplicates).`),
   },
-  mejoradasUndo: { es: (c: string) => `Se deshizo: ${c} temas volvieron a su versión anterior.`, en: (c: string) => `Undone: ${c} tracks went back to their previous version.` },
+  mejoradasUndo: { es: (c: number) => `Se deshizo: ${cant(c, 'tema volvió', 'temas volvieron')} a su versión anterior.`, en: (c: number) => `Undone: ${cant(c, 'track went', 'tracks went')} back to the previous version.` },
   deshacerEstos: { es: 'Deshacer estos cambios', en: 'Undo these changes' },
   // Limpiar
   tituloLimpiar: { es: (nombre: string) => `Limpiar la playlist: ${nombre}`, en: (nombre: string) => `Clean up the playlist: ${nombre}` },
@@ -76,11 +76,11 @@ export const T = textos({
   queda: { es: 'Queda:', en: 'Stays:' },
   seSaca: { es: 'Se saca:', en: 'Removed:' },
   desaparecidosTitulo: { es: (c: string) => `Desaparecidos hace más de 30 días (${c})`, en: (c: string) => `Missing for over 30 days (${c})` },
-  tambienSacar: { es: (c: string) => `También sacar estos ${c} de la playlist`, en: (c: string) => `Also remove these ${c} from the playlist` },
-  sacarN: { es: (c: string) => `Sacar ${c} temas`, en: (c: string) => `Remove ${c} tracks` },
+  tambienSacar: { es: (c: number) => (c === 1 ? 'También sacar este de la playlist' : `También sacar estos ${num(c)} de la playlist`), en: (c: number) => (c === 1 ? 'Also remove this one from the playlist' : `Also remove these ${num(c)} from the playlist`) },
+  sacarN: { es: (c: number) => `Sacar ${cant(c, 'tema', 'temas')}`, en: (c: number) => `Remove ${cant(c, 'track', 'tracks')}` },
   limpiada: {
-    es: (c: string) => `Listo: se sacaron ${c} temas de la playlist. Los archivos siguen en tu biblioteca. Se puede deshacer desde acá o desde el Historial.`,
-    en: (c: string) => `Done: ${c} tracks were removed from the playlist. The files are still in your library. You can undo this from here or from History.`,
+    es: (c: number) => `Listo: ${plural(c, 'se sacó', 'se sacaron')} ${cant(c, 'tema', 'temas')} de la playlist. Los archivos siguen en tu biblioteca. Se puede deshacer desde acá o desde el Historial.`,
+    en: (c: number) => `Done: ${cant(c, 'track was', 'tracks were')} removed from the playlist. The files are still in your library. You can undo this from here or from History.`,
   },
   limpiadaUndo: { es: 'Se deshizo: la playlist quedó como estaba.', en: 'Undone: the playlist is back as it was.' },
   deshacer: { es: 'Deshacer', en: 'Undo' },
@@ -93,10 +93,10 @@ export const T = textos({
   },
   nombreFusionada: { es: (nombre: string) => `${nombre} (fusionada)`, en: (nombre: string) => `${nombre} (merged)` },
   fusionada: {
-    es: (nombre: string, c: string) => `Listo: la playlist «${nombre}» tiene ${c} temas. Se puede deshacer desde el Historial.`,
-    en: (nombre: string, c: string) => `Done: the playlist «${nombre}» has ${c} tracks. You can undo this from History.`,
+    es: (nombre: string, c: number) => `Listo: la playlist «${nombre}» tiene ${cant(c, 'tema', 'temas')}. Se puede deshacer desde el Historial.`,
+    en: (nombre: string, c: number) => `Done: the playlist «${nombre}» has ${cant(c, 'track', 'tracks')}. You can undo this from History.`,
   },
-  cuentaTemas: { es: (c: string) => `${c} temas`, en: (c: string) => `${c} tracks` },
+  cuentaTemas: { es: (c: number) => cant(c, 'tema', 'temas'), en: (c: number) => cant(c, 'track', 'tracks') },
   inteligente: { es: ' (inteligente)', en: ' (smart)' },
   nombreNueva: { es: 'Nombre de la nueva', en: 'Name of the new one' },
   sacarOriginales: { es: 'Sacar las playlists originales', en: 'Remove the original playlists' },
@@ -106,11 +106,11 @@ export const T = textos({
   },
   alMenosDos: { es: 'Elegí al menos dos playlists.', en: 'Pick at least two playlists.' },
   fusionResumen: {
-    es: (total: string, unicos: string) => `${total} temas en total → quedan ${unicos}. `,
-    en: (total: string, unicos: string) => `${total} tracks in total → ${unicos} remain. `,
+    es: (total: number, unicos: number) => `${cant(total, 'tema', 'temas')} en total → ${plural(unicos, 'queda', 'quedan')} ${num(unicos)}. `,
+    en: (total: number, unicos: number) => `${cant(total, 'track', 'tracks')} in total → ${num(unicos)} ${plural(unicos, 'remains', 'remain')}. `,
   },
-  fusionMasDeUna: { es: (c: string) => `${c} estaban en más de una lista. `, en: (c: string) => `${c} were in more than one list. ` },
-  fusionOtraCalidad: { es: (c: string) => `${c} se sacan por estar también en otra calidad.`, en: (c: string) => `${c} are removed because they are also in another quality.` },
+  fusionMasDeUna: { es: (c: number) => `${cant(c, 'estaba', 'estaban')} en más de una lista. `, en: (c: number) => `${num(c)} ${plural(c, 'was', 'were')} in more than one list. ` },
+  fusionOtraCalidad: { es: (c: number) => `${cant(c, 'se saca', 'se sacan')} por estar también en otra calidad.`, en: (c: number) => (c === 1 ? '1 is removed because it is also in another quality.' : `${num(c)} are removed because they are also in another quality.`) },
   fusionEjemplo: {
     es: (saca: string, d1: string, queda: string, d2: string) => `Se saca ${saca} (${d1}); queda ${queda} (${d2})`,
     en: (saca: string, d1: string, queda: string, d2: string) => `Removing ${saca} (${d1}); keeping ${queda} (${d2})`,

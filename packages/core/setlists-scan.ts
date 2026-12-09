@@ -17,7 +17,7 @@ import { textos } from '@paila/shared/idioma'
 const T = textos({
   buscando: { es: 'Buscando los temas en tu biblioteca', en: 'Looking for the tracks in your library' },
   velocidades: { es: (de: string, a: string) => `Probando otras velocidades (${de} a ${a})`, en: (de: string, a: string) => `Trying other speeds (${de} to ${a})` },
-  faltaClave: { es: 'Para buscar por internet lo que no está en tu biblioteca hace falta la clave de AcoustID (Configuración → Internet).', en: "To look up on the internet what isn't in your library, you need an AcoustID key (Settings → Internet)." },
+  faltaClave: { es: 'Para buscar por internet lo que no está en tu biblioteca hace falta la clave de AcoustID (Configuración → Servicios de internet).', en: "To look up on the internet what isn't in your library, you need an AcoustID key (Settings → Internet services)." },
   reconocedor: { es: 'Reconocedor', en: 'Recognizer' },
   porInternet: { es: (t: string) => `Buscando por internet el tramo de ${t}`, en: (t: string) => `Looking up the part at ${t} on the internet` },
 })

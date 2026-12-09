@@ -12,6 +12,7 @@ import type { PageKey } from './nav'
 import { Aviso, Boton, Info, Pildora, Cabecera } from '@paila/diseno'
 import { AvisoRekordbox } from './AvisoRekordbox'
 import { useAlCambiarCambios } from './hooks/useChanges'
+import { TemaFicha } from './ficha'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const FIELD: Record<string, string> = { filename: T.fNombre, extension: T.fExtension, title: T.fTitulo, artist: T.fArtista, albumArtist: T.fArtistaAlbum, album: T.fAlbum, track: T.fNum, year: T.fAnio, genre: T.fGenero, bpm: T.fBpm, key: T.fTono }
@@ -40,7 +41,7 @@ function stagedRows(items: TidyReview[]) {
   return [...byId.values()].map((xs) => (
     <div key={xs[0].id} className="listbox-row tidy-review" title={xs[0].rel}>
       <span className="tidy-ex">
-        {fileOf(xs[0].rel)}
+        <TemaFicha id={xs[0].id}>{fileOf(xs[0].rel)}</TemaFicha>
         <span className="muted"> → {xs.map((x) => `${FIELD[x.field] ?? x.field}: ${x.to}`).join(' · ')}</span>
       </span>
       <span className="muted small tidy-why">{xs[0].why}</span>
@@ -66,7 +67,7 @@ function HandItem({ items, busy, onAccept, onKeep }: {
   const accept = () => onAccept(items.filter((x) => x.field !== 'extension').map((x) => ({ id: x.id, field: x.field, value: (vals[x.field] ?? x.to).trim() })).filter((x) => x.value))
   return (
     <div className="tidy-hand">
-      <div className="tidy-hand-file" title={first.rel}>{fileOf(first.rel)} <span className="muted small">· {first.rel.includes('/') ? first.rel.slice(0, first.rel.lastIndexOf('/')) : T.raiz}</span></div>
+      <div className="tidy-hand-file" title={first.rel}><TemaFicha id={first.id}>{fileOf(first.rel)}</TemaFicha> <span className="muted small">· {first.rel.includes('/') ? first.rel.slice(0, first.rel.lastIndexOf('/')) : T.raiz}</span></div>
       <div className="tidy-hand-fields">
         {items.map((x) => (
           <div key={x.field} className="tidy-hand-field">
@@ -199,7 +200,8 @@ export default function Tidy({ total = 0, onStaged, onGo }: { total?: number; on
 
       {r && (<>
         {/* el botón para seguir a la vista, sin bajar: el resultado esconde la acción (usabilidad, 27/10/2026) */}
-        <p className="tidy-siguiente"><b>{T.encontre(chosenCount)}</b> <button className="link" onClick={() => document.getElementById('tidy-proponer')?.scrollIntoView({ block: 'center' })}>{T.verYProponer}</button></p>
+        <p className="tidy-siguiente"><b>{T.encontre(chosenCount)}</b> <button className="link" onClick={() => document.getElementById('tidy-proponer')?.scrollIntoView({ block: 'center' })}>{T.verYProponer}</button>
+          {!!r.respetados && <span className="small muted"> · {T.respetados(r.respetados)} <Info tip={T.respetadosTip} /></span>}</p>
         <h4><span className="sec-n">1</span>{T.s1}</h4>
         <div className="callout tidy-box">
           <Meter label={T.conArtista} a={r.before.artist} b={r.after.artist} total={r.before.total} />
@@ -222,7 +224,10 @@ export default function Tidy({ total = 0, onStaged, onGo }: { total?: number; on
               <button key={p.key} className={`tidy-profile${on ? ' on' : ''}`} disabled={busy || !!p.soon} onClick={() => analyze(p.rules)} title={p.help}>
                 <div className="tidy-profile-head"><b>{p.label}</b>{on && <Pildora tone="ok">{T.elegido}</Pildora>}{p.soon && <Pildora>{T.proximamente}</Pildora>}</div>
                 <div className="small muted">{p.help}</div>
-                {c ? <div className="small"><b>{n(c.count)}</b>{T.cambiosEn(c.tracks)}</div> : counting && !p.soon && <div className="small muted">{T.calculando}</div>}
+                {/* solo tu perfil cuenta como "cambios"; lo de otro perfil va aparte: no es tu forma (el autor, 08/12) */}
+                {c && on ? <div className="small"><b>{n(c.count)}</b>{T.cambiosEn(c.tracks)}</div>
+                  : c ? <div className="small muted">{(c.ademas ?? c.count) ? T.ademas(c.ademas ?? c.count, c.ademasTemas ?? c.tracks) : T.nadaMas} <span aria-label={T.ademasTip} title={T.ademasTip}>ⓘ</span></div>
+                  : counting && !p.soon && <div className="small muted">{T.calculando}</div>}
                 {p.soon && <div className="small muted">{p.soon}</div>}
                 {p.key === 'oficial' && !r.searched && <div className="small doubt">{T.noBuscados}<span className="link" {...conTeclado(() => onGo('online'))} onClick={(e) => { e.stopPropagation(); onGo('online') }}>{T.buscarlos}</span>.</div>}
                 {c?.extra.map((x, i) => <div key={i} className="small tidy-ex" title={x.rel}>{FIELD[x.field] ?? x.field}: <Change from={x.from} to={x.to} /></div>)}
@@ -279,13 +284,13 @@ export default function Tidy({ total = 0, onStaged, onGo }: { total?: number; on
         {(r.sets.length > 0 || setsDone) && (<>
           <h4>{T.setsTitulo(r.sets.length)} <Info tip={T.setsTip} /></h4>
           {setsDone && (
-            <p className="hint">{T.setsPasaron1(setsDone.length)}<b>Sets y en vivo</b>{/* idioma-ok */}{T.setsPasaron2}{' '}
+            <p className="hint">{T.setsPasaron1(setsDone.length)}<b>{T.coleccionSets}</b>{T.setsPasaron2}{' '}
               <button className="link" disabled={busy} onClick={() => sendSets(setsDone.map((s) => s.id), true)}>{T.deshacer}</button></p>
           )}
           {r.sets.length > 0 && (<>
             <p className="muted small">
               {T.setsP1}
-              {T.setsP2}<b>Sets y en vivo</b>{/* idioma-ok */}{T.setsP3}
+              {T.setsP2}<b>{T.coleccionSets}</b>{T.setsP3}
             </p>
             <div className="listbox">
               {r.sets.map((s) => (
@@ -295,7 +300,7 @@ export default function Tidy({ total = 0, onStaged, onGo }: { total?: number; on
                 </label>
               ))}
             </div>
-            <div className="row"><Boton variant="ghost" disabled={busy || !setsPicked.size} onClick={() => sendSets([...setsPicked])}>{T.pasarN(setsPicked.size)}Sets y en vivo</Boton>{/* idioma-ok */}</div>
+            <div className="row"><Boton variant="ghost" disabled={busy || !setsPicked.size} onClick={() => sendSets([...setsPicked])}>{T.pasarN(setsPicked.size)}{T.coleccionSets}</Boton></div>
           </>)}
         </>)}
 

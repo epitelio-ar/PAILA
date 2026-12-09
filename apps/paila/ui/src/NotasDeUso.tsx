@@ -6,7 +6,7 @@ import { cant, fechaHora, textos } from '@paila/shared/idioma'
 
 const T = textos({
   titulo: { es: 'Notas de uso', en: 'Usage notes' },
-  tip: { es: 'Lo que anotaste con el botón «Opinar» (Ctrl+Mayús+N) de la barra de arriba, con la hora, la pantalla, por dónde venías y una captura de la ventana. Queda en una carpeta de esta PC y no se manda a ningún lado.', en: 'What you noted with the «Feedback» button (Ctrl+Shift+N) in the top bar, with the time, the screen, where you came from and a screenshot of the window. It stays in a folder on this PC and is not sent anywhere.' },
+  tip: { es: 'Lo que anotaste con el botón «Opinar» (Ctrl+Mayús+N) de la barra de arriba, con la hora, la pantalla, por dónde venías y una captura de la ventana. Queda en una carpeta de esta compu y no se manda a ningún lado.', en: 'What you noted with the «Feedback» button (Ctrl+Shift+N) in the top bar, with the time, the screen, where you came from and a screenshot of the window. It stays in a folder on this computer and is not sent anywhere.' },
   intro: { es: 'Cuando algo te resulte raro, apretá Opinar y contalo. Acá queda la lista.', en: 'When something feels odd, press Feedback and say it. The list stays here.' },
   vacio: { es: 'Todavía no anotaste nada.', en: "You haven't noted anything yet." },
   abrir: { es: 'Abrir la carpeta', en: 'Open the folder' },

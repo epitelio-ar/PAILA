@@ -51,8 +51,8 @@ const T = textos({
   deshecha: { es: 'deshecha', en: 'undone' },
   hecha: { es: 'hecha', en: 'done' },
   soloMirar: { es: 'PAILA está abierta solo para mirar (PAILA_SOLO_LECTURA): no se reanaliza nada.', en: "PAILA is open just for looking (PAILA_SOLO_LECTURA): nothing gets analyzed again." },
-  yaNoEsta: { es: 'Ese tema ya no está en la base.', en: "That track isn't in the database anymore." },
-  enCola: { es: 'Listo: el tema quedó en la cola y se analiza de nuevo en la próxima pasada del análisis.', en: "Done: the track is in the queue and gets analyzed again in the analysis's next pass." },
+  yaNoEsta: { es: 'Ese tema ya no está en PAILA.', en: "That track isn't in PAILA anymore." },
+  enCola: { es: 'Listo: el tema quedó en la cola y se analiza de nuevo en la próxima pasada del análisis.', en: "Done: the track is in the queue and gets analyzed again in the next analysis pass." },
   noAnalizado: { es: 'Ese tema todavía no se había analizado: ya está en la cola.', en: "That track hadn't been analyzed yet: it's already in the queue." },
 })
 

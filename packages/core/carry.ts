@@ -331,6 +331,6 @@ function ffmpegRun(bin: string, args: string[]): Promise<void> {
     let err = ''
     p.stderr.on('data', (d) => { err += d })
     p.on('error', reject)
-    p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(err.trim().split(/\r?\n/).pop() || `ffmpeg terminó con código ${code}`))))
+    p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(err.trim().split(/\r?\n/).pop() || T.noConvirtio(code)))))
   })
 }

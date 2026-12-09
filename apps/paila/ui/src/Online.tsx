@@ -12,6 +12,7 @@ import { n } from './format'
 import { toast } from './toast'
 import { Aviso, Boton, Pildora, Cabecera } from '@paila/diseno'
 import { textos } from '@paila/shared/idioma'
+import { TemaFicha } from './ficha'
 
 const T = textos({
   pNombres: { es: 'Nombres oficiales', en: 'Official names' },
@@ -27,10 +28,10 @@ const T = textos({
   seAgrega: { es: 'se agrega', en: 'will add' },
   yaTieneTip: { es: 'Ya lo tenía: no se toca', en: 'It already had it: left alone' },
   yaTiene: { es: 'ya tiene', en: 'already has' },
-  propusieron: { es: (k: string) => `${k} cambios quedaron para aplicar: revisalos arriba y apretá Aplicar.`, en: (k: string) => `${k} changes are ready to apply: review them at the top and press Apply.` },
+  propusieron: { es: (k: string) => `${k} ${k === '1' ? 'cambio quedó' : 'cambios quedaron'} para aplicar: ${k === '1' ? 'revisalo' : 'revisalos'} arriba y apretá Aplicar.`, en: (k: string) => `${k} ${k === '1' ? 'change is' : 'changes are'} ready to apply: review ${k === '1' ? 'it' : 'them'} at the top and press Apply.` },
   retenidos: {
-    es: (k: string) => ` ${k} quedaron para mirar a mano en Arreglar nombres: ese dato ya lo había puesto otra herramienta (o vos, a mano).`,
-    en: (k: string) => ` ${k} were left to check by hand in Fix names: that field had already been set by another tool (or by you, by hand).`,
+    es: (k: string) => ` ${k} ${k === '1' ? 'quedó' : 'quedaron'} para mirar a mano en Arreglar nombres y tags: ese dato ya lo había puesto otra herramienta (o vos, a mano).`,
+    en: (k: string) => ` ${k} ${k === '1' ? 'was' : 'were'} left to check by hand in Fix names and tags: that field had already been set by another tool (or by you, by hand).`,
   },
   titulo: { es: 'Completar desde internet', en: 'Fill in from the internet' },
   sub: { es: 'Nombres oficiales, años y géneros de internet. Nada cambia hasta que apliques.', en: 'Official names, years and genres from the internet. Nothing changes until you apply.' },
@@ -44,7 +45,7 @@ const T = textos({
   irTapas: { es: 'Discos y tapas', en: 'Albums and covers' },
   i6: { es: 'Solo se envía el artista, el título y la duración de cada tema. ', en: 'Only the artist, the title and the length of each track are sent. ' },
   i7: { es: 'Solo completa lo que está vacío', en: 'It only fills in what is empty' },
-  i8: { es: ': nunca pisa un tag. Todo pasa por Cambios pendientes.', en: ': it never overwrites a tag. Everything goes through Pending changes.' },
+  i8: { es: ': nunca pisa un tag. Todo se suma a lo que vas a aplicar, para que lo veas antes.', en: ': it never overwrites a tag. Everything is added to what you are going to apply, so you see it first.' },
   tienenArtista: { es: ' temas por completar · buscados: ', en: ' tracks to fill in · searched: ' },
   conError: { es: (k: string) => ` (${k} con error)`, en: (k: string) => ` (${k} with errors)` },
   pendientes: { es: ' · faltan: ', en: ' · left: ' },
@@ -56,10 +57,10 @@ const T = textos({
   cancelar: { es: 'Cancelar', en: 'Cancel' },
   buscando: { es: 'Buscando…', en: 'Searching…' },
   seguir: { es: (k: string) => `Seguir buscando (${k} pendientes)`, en: (k: string) => `Keep searching (${k} pending)` },
-  buscarN: { es: (k: string) => `Buscar ${k} temas`, en: (k: string) => `Search ${k} tracks` },
+  buscarN: { es: (k: string) => `Buscar ${k} ${k === '1' ? 'tema' : 'temas'}`, en: (k: string) => `Search ${k} ${k === '1' ? 'track' : 'tracks'}` },
   reintentar: { es: (k: string) => `Reintentar los ${k} con error`, en: (k: string) => `Try the ${k} with errors again` },
   sinResultados: { es: 'Todavía no hay resultados.', en: 'No results yet.' },
-  encontre: { es: (k: string) => `Revisar datos de ${k} temas`, en: (k: string) => `Review data for ${k} tracks` },
+  encontre: { es: (k: string) => `Revisar datos de ${k} ${k === '1' ? 'tema' : 'temas'}`, en: (k: string) => `Review data for ${k} ${k === '1' ? 'track' : 'tracks'}` },
   ocultarProp: { es: 'Ocultar los datos', en: 'Hide the data' },
   c1: { es: 'Cómo leer esta tabla:', en: 'How to read this table:' },
   c2: { es: ' cada fila es un tema y cada columna un dato que le falta. Lo ', en: ' each row is a track and each column is a piece of information it is missing. The ' },
@@ -71,8 +72,8 @@ const T = textos({
   c8: { es: 'gris', en: 'grey' },
   c9: { es: ' es lo que el tema ', en: ' is what the track ' },
   c10: { es: 'ya tenía', en: 'already had' },
-  c11: { es: ' y no se toca. Nada se escribe en los archivos hasta que apretás Aplicar en Cambios pendientes.', en: ' and is left alone. Nothing is written to your files until you press Apply in Pending changes.' },
-  proponer: { es: (a: string, b: string) => `Sumar ${a} cambios en ${b} temas a lo que vas a aplicar`, en: (a: string, b: string) => `Add ${a} changes in ${b} tracks to what you are going to apply` },
+  c11: { es: ' y no se toca. Nada se escribe en los archivos hasta que apretás Aplicar, arriba.', en: ' and is left alone. Nothing is written to your files until you press Apply, at the top.' },
+  proponer: { es: (a: string, b: string) => `Sumar ${a} ${a === '1' ? 'cambio' : 'cambios'} en ${b} ${b === '1' ? 'tema' : 'temas'} a lo que vas a aplicar`, en: (a: string, b: string) => `Add ${a} ${a === '1' ? 'change' : 'changes'} in ${b} ${b === '1' ? 'track' : 'tracks'} to what you are going to apply` },
   seguroTip: { es: 'Confianza alta y álbum normal; sin el género', en: 'High confidence and a normal album; without the genre' },
   tildarSeguro: { es: 'Tildar lo seguro', en: 'Tick the sure ones' },
   tildarTodo: { es: 'Tildar todo', en: 'Tick all' },
@@ -228,7 +229,7 @@ export default function Online({ onStaged, onGo }: { onStaged: () => void; onGo:
             return (
               <div key={p.fileId} className="mb-row">
                 <input type="checkbox" checked={all} ref={(el) => { if (el) el.indeterminate = !all && on.size > 0 }} onChange={(e) => rowAll(p, e.target.checked)} title={T.filaTip} />
-                <span className="mb-song" title={p.rel}><b>{p.current.title}</b><br /><span className="muted small">{p.current.artist}</span></span>
+                <span className="mb-song"><TemaFicha id={p.fileId} title={p.rel}><b>{p.current.title}</b></TemaFicha><br /><span className="muted small">{p.current.artist}</span></span>
                 {FIELDS.map((f) => <Cell key={f.key} p={p} field={f.key} on={on.has(f.key)} onToggle={(v) => toggle(p.fileId, f.key, v)} />)}
                 <span>
                   <span className={`pill ${p.confidence === 'alta' ? 'pill-green' : 'pill-amber'}`} style={{ marginLeft: 0 }}>{CONF[p.confidence] ?? p.confidence}</span>

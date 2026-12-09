@@ -21,7 +21,7 @@ import type { ApplyResult, BackupPlan, JournalBatch, PendingChange } from '@pail
 import { T, motivo } from './changes.textos'
 import { cuidado, pisa, puesto, retener, soltar, type Origen } from './confianza'
 import { cambioDesde } from './propuestas'
-import { dropFailed, dropRow, markFailed, pendingRows, saveRow, tidyMeta, type Pending } from './changes-meta'
+import { dropFailed, dropRow, markFailed, pendingRows, saveRow, tidyMeta, versionLeida, type Pending } from './changes-meta'
 
 /**
  * 'filename' = cambiar el nombre del archivo (sin la extensión); 'extension' = cambiar la extensión (sin el punto), para los
@@ -142,7 +142,7 @@ export class Changes {
     if (inFile(field) && this.cantWriteTo(id)) return 'skipped'
     // en la papelera (Duplicados) no recibe propuestas de una búsqueda hecha antes (prueba de desorden, 27/10/2026)
     if ((this.db.prepare('SELECT trashed_at AS t FROM files WHERE id = ?').get(id) as { t: string | null } | undefined)?.t) return 'skipped'
-    const before = this.current(id, field)
+    const base = versionLeida(field, this.pathOf(id)), before = this.current(id, field) // lo que se lee del archivo: su versión de ahora
     // lo que puso una herramienta de más confianza (o la primera del mismo nivel) no se pisa: queda para mirar a mano
     if (source && cuidado(field)) {
       const ya = puesto(this.db, id, field, before)
@@ -150,7 +150,7 @@ export class Changes {
       if (source === 'mano') soltar(this.db, id, field)
     }
     if ((before ?? null) === after) { dropRow(this.db, id, field); return null }
-    saveRow(this.db, id, field, before, after, source ?? null)
+    saveRow(this.db, id, field, before, after, source ?? null, base)
     return 'staged'
   }
 

@@ -21,7 +21,7 @@ const T = textos({
   errores: { es: 'Los errores al leer y al analizar temas, agrupados (sin el nombre de los temas).', en: 'Errors when reading and analyzing tracks, grouped (without the track names).' },
   ajustes: { es: 'Qué ajustes están puestos (el valor solo de los que no pueden tener datos tuyos).', en: "Which settings are on (the value only for those that can't hold your data)." },
   registro: {
-    es: (n: number) => `Los últimos ${n} errores del programa, sin rutas ni nombres.`,
+    es: (n: number) => (n === 1 ? 'El último error del programa, sin rutas ni nombres.' : `Los últimos ${n} errores del programa, sin rutas ni nombres.`),
     en: (n: number) => `The last ${cant(n, 'error', 'errors')} from the program, without paths or names.`,
   },
 })

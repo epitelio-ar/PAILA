@@ -49,8 +49,10 @@ describe('3. NAPIA queda minimizada al terminar', () => {
   it('lo único que la trae adelante es que le falte algo para bajar, o que la abras vos', () => {
     const napia = [...archivos('apps/napia/electron'), ...archivos('apps/napia/ui/src')]
     const lineas = napia.flatMap((f) => leer(f).split('\n').filter((l) => /\.(show|restore|focus|flashFrame|moveTop)\(/.test(l)).map((l) => `${path.basename(f)}: ${l.trim()}`))
-    expect(lineas).toHaveLength(3)
+    // 4: la segunda instancia, el foco de esa misma, el arranque desde PAILA y el menú de arriba (08/12: lo pide la persona con un clic)
+    expect(lineas).toHaveLength(4)
     expect(lineas.every((l) => l.startsWith('main.ts: '))).toBe(true)
+    expect(lineas.some((l) => /enviar: \(a\) => \{ if \(!win\) return; if \(win\.isMinimized\(\)\) win\.restore\(\); win\.webContents\.send\('napia:menu', a\) \}/.test(l))).toBe(true)
     // al abrirla desde Sonido: adelante solo si le falta algo (desdePaila devuelve qué); si no, minimizada y sin robar el foco
     expect(lineas.some((l) => l.includes('if (desdePaila(inicial)) w.show(); else { w.showInactive(); w.minimize() }'))).toBe(true)
     // otra lista desde PAILA con NAPIA ya abierta: si no le falta nada, ni se trae adelante

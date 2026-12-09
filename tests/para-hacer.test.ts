@@ -27,7 +27,7 @@ describe('Para hacer', () => {
     const [r] = paraHacer(base({ papelera: { ...vacia, bytes: 3.2e9, files: 1204, warn: false } }))
     expect(r).toMatchObject({ key: 'papelera', libera: 3.2e9, atencion: false, acciones: ['verPapelera', 'vaciar'] })
     expect(r.texto).toContain('1.204 archivos')
-    expect(r.texto).toContain('no se borra hasta que la vaciás')
+    expect(r.texto).toContain('ocupando lugar hasta que la vaciás')
     expect(paraHacer(base({ papelera: { ...vacia, bytes: 9e9, files: 3, warn: true } }))[0]).toMatchObject({ atencion: true })
   })
 
@@ -70,7 +70,7 @@ describe('Para hacer', () => {
     ponerIdioma('en')
     const [r] = paraHacer(base({ papelera: { ...vacia, bytes: 3.2e9, files: 1204 } }))
     expect(r.texto).toContain('1,204 files')
-    expect(r.texto).toContain("isn't deleted until you empty it")
+    expect(r.texto).toContain('taking up space until you empty it')
     ponerIdioma('es')
   })
 })

@@ -21,10 +21,11 @@ const T = textos({
   sinConvertir: { es: (name: string, ext: string) => `${name}: formato .${ext}, puede que tu equipo no lo lea (la conversión está apagada)`, en: (name: string, ext: string) => `${name}: .${ext} format, your gear may not play it (converting is turned off)` },
   fat32: { es: 'Pesa más de 4 GB: un pendrive FAT32 no lo admite', en: "It's over 4 GB: a FAT32 USB stick can't hold it" },
   sinLugar: {
-    es: (falta: number, hay: number) => `No alcanza el lugar: hacen falta ${(falta / 1e9).toFixed(2)} GB y hay ${(hay / 1e9).toFixed(2)} GB libres`,
+    es: (falta: number, hay: number) => `No alcanza el lugar: hacen falta ${gbEn(falta)} GB y hay ${gbEn(hay)} GB libres`,
     en: (falta: number, hay: number) => `There isn't enough space: ${gbEn(falta)} GB are needed and there are ${gbEn(hay)} GB free`,
   },
   distinto: { es: 'Ya hay un archivo con ese nombre y es distinto', en: "There's already a different file with that name" },
+  noConvirtio: { es: (c: number | null) => `No se pudo convertir (el conversor terminó con el código ${c})`, en: (c: number | null) => `Couldn't convert it (the converter ended with code ${c})` },
 })
 
 export type ExportAction = 'copy' | 'convert'
@@ -184,7 +185,7 @@ export class Exporter {
       let err = ''
       p.stderr.on('data', (d) => { err += d })
       p.on('error', reject)
-      p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(err.trim().split('\n').pop() || `ffmpeg terminó con código ${code}`))))
+      p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(err.trim().split('\n').pop() || T.noConvirtio(code)))))
     })
   }
 }

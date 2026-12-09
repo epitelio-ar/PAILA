@@ -28,7 +28,7 @@ export function usePlaylists(version: number) {
     setPlNodes(await window.paila.playlists())
     const name = plNodes.find((p) => p.id === plId)?.name
     toast(tr({
-      es: `Se agregaron ${cant(n, 'tema', 'temas')} a "${name}"${n < ids.length ? ` (${ids.length - n} ya estaban)` : ''}.`,
+      es: `Se agregaron ${cant(n, 'tema', 'temas')} a "${name}"${n < ids.length ? ` (${cant(ids.length - n, 'ya estaba', 'ya estaban')})` : ''}.`,
       en: `${cant(n, 'track', 'tracks')} added to "${name}"${n < ids.length ? ` (${ids.length - n} already there)` : ''}.`,
     }), 'ok')
   }

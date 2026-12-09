@@ -6,13 +6,19 @@
 
 Resultado en la misma PC: como mucho ~55 conexiones abriéndose a la vez, internet sin un solo corte, 3 de 3 temas bajados (y otras dos listas de prueba, bajadas también).
 
+**Dos arreglos al buscar** (08/12/2026, con la 3.1.0; prueba en `docs/pruebas/napia-a-fondo-2026-12-08.md`, cada uno con su test en `Sockseek.Core.Tests`):
+- **El tema justo dentro de un disco que se llama como uno de sus temas.** En "Daddy Yankee - Talento de barrio - 04 - Pose.flac" el título pedido ("Talento de barrio") está en el nombre, pero es el del disco: sockseek elegía "Pose". Ahora, si el título aparece solo antes de un número de tema y más palabras, no cuenta como el título (`FileConditions.TitleOnlyBeforeTrackNumber`). Vale para preferir (`--pref-strict-title`, prendido de fábrica) y para exigir (`--strict-title`).
+- **El artista escrito sin espacios.** En la búsqueda más amplia (`--desperate` o `--fallback-level 3`), la búsqueda por el título solo pide el artista sin espacios ni signos en la ruta ("Alma Fuerte" encuentra "Almafuerte/.../08 - Buitres.flac"; `FileConditions.ArtistIgnoringSpaces`). Se probó pedir la duración en vez del artista y trajo temas de otros que duraban casi lo mismo ("Huellas", "Ella", "Galaxy").
+
+**Para la 4.0 (beta, solo pruebas).** `freno-4.patch` es el mismo freno acomodado a sockseek 4.0.0-beta.7: las partes de Soulseek.NET son idénticas; cambian solo las líneas de alrededor en el `.csproj` y en `SoulseekClientManager.cs`. Revisado el 08/12 con `git apply --check` sobre el código de la beta.7. No va al instalador mientras la 4.0 sea beta.
+
 **Armarlo.** Hace falta el SDK de .NET 10 (`winget install Microsoft.DotNet.SDK.10`) y git:
 
 ```
 powershell -ExecutionPolicy Bypass -File armar.ps1 -Trabajo C:\sockseek-freno
 ```
 
-Baja sockseek v3.0.6 y Soulseek.NET 10.0.2 de GitHub (versiones fijas), aplica el parche y deja `publicado\sockseek.exe` (versión `3.0.6-napia.2`, unos 116 MB, no necesita instalar .NET). Usá una carpeta de ruta corta: con más de 260 caracteres, el armado de .NET falla.
+Baja sockseek v3.1.0 y Soulseek.NET 10.0.2 de GitHub (versiones fijas), aplica el parche y deja `publicado\sockseek.exe` (versión `3.1.0-napia.1`, unos 116 MB, no necesita instalar .NET). Usá una carpeta de ruta corta: con más de 260 caracteres, el armado de .NET falla.
 
 Más fácil, desde la raíz del repositorio: `npm run sockseek:freno` lo arma y lo deja en `apps/napia/recursos/sockseek/sockseek.exe` (o `npm run sockseek:freno -- --desde <exe>` copia uno ya armado). El `.exe` no va al repositorio.
 

@@ -6,6 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, ipcMain, shell } from 'electron'
+import { appDataDe } from '@paila/shared/appdata'
 import type { Control, ControlId } from '@paila/shared/types'
 import { CONTROLES, chequear, chequearUno, controlDelError, controlFirewall, type EntradaChequeo, type Sondas } from '@paila/core/chequeo'
 import { escribir, libre, musicbrainz, responde, revisarBase } from '@paila/core/chequeo-sondas'
@@ -23,7 +24,7 @@ const MB_JOBS = ['names', 'mb', 'albums', 'covers']
 
 /** El sockseek que usa NAPIA: el elegido en NAPIA, el que viene con ella o el de su carpeta de datos. null si no hay. */
 function sockseekDeNapia(): string | null {
-  const appData = app.getPath('appData'), portable = process.env.PORTABLE_EXECUTABLE_DIR
+  const appData = appDataDe(app), portable = process.env.PORTABLE_EXECUTABLE_DIR
   let chosen: string | null = null
   for (const f of napiaJsonCandidates(appData, portable)) { try { const e = (JSON.parse(fs.readFileSync(f, 'utf8')) as { exe?: unknown }).exe; if (typeof e === 'string') { chosen = e; break } } catch { /* sin NAPIA */ } }
   const frenoDirs = [

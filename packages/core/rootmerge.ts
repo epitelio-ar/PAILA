@@ -6,8 +6,8 @@ import { textos } from '@paila/shared/idioma'
 
 const T = textos({
   repetidos: {
-    es: (n: number, prefix: string) => `No se pudieron unir las carpetas: ${n} temas de "${prefix}" ya figuraban dos veces. No se cambió nada.`,
-    en: (n: number, prefix: string) => `Couldn't join the folders: ${n} tracks from "${prefix}" were already listed twice. Nothing was changed.`,
+    es: (n: number, prefix: string) => `No se pudieron unir las carpetas: ${n === 1 ? '1 tema' : `${n} temas`} de "${prefix}" ya ${n === 1 ? 'figuraba' : 'figuraban'} dos veces. No se cambió nada.`,
+    en: (n: number, prefix: string) => `Couldn't join the folders: ${n === 1 ? '1 track' : `${n} tracks`} from "${prefix}" ${n === 1 ? 'was' : 'were'} already listed twice. Nothing was changed.`,
   },
 })
 

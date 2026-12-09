@@ -1,8 +1,8 @@
-// La pantalla de NAPIA: cabecera con "Abrir PAILA", lo que falta para usar sockseek y dos vistas: Bajar (el recorrido en
+// La pantalla de NAPIA: cabecera con "Cuenta de Soulseek" y "Abrir PAILA", lo que falta para usar sockseek y dos vistas: Bajar (el recorrido en
 // tres pasos: qué bajar → dónde y cómo → bajar) e Historial (lo que ya se bajó). "Qué bajar" es una tanda: una o varias
 // listas que NAPIA baja una detrás de otra (la tanda vive en el proceso principal: sigue aunque la pantalla se recargue).
 // El permiso de Windows (el firewall) se mira apenas aparece sockseek, sin esperar la cuenta: si algo está mal, va arriba.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Boton, Info, Pestanas, Pildora } from '@paila/diseno'
 import type { Destino, EntradaHistorial, FirewallDiag, IndexSummary, YaTenes, NapiaOptions, PuertoInfo, RunStatus, SockseekInfo, TandaEstado } from '@paila/shared/napia'
 import logo from './assets/logo.png'
@@ -14,6 +14,8 @@ import Opciones from './Opciones'
 import Bajada from './Bajada'
 import Historial from './Historial'
 import Anotar from './Anotar'
+import Cuenta from './Cuenta'
+import type { AccionMenu } from '@paila/shared/napia-cuenta'
 import Reintentar, { type ParaReintentar } from './Reintentar'
 import { textos } from '@paila/shared/idioma'
 import { TIP, n } from './textos'
@@ -32,6 +34,8 @@ const T = textos({
   bajar: { es: 'Bajar', en: 'Download' },
   enEspera: { es: (c: string) => `${c} en espera`, en: (c: string) => `${c} waiting` },
   historial: { es: 'Historial', en: 'History' },
+  cuenta: { es: 'Cuenta de Soulseek', en: 'Soulseek account' },
+  cuentaTip: { es: 'Con qué cuenta entra NAPIA a Soulseek, y cambiarla (por ejemplo, una distinta de la de SoulseekQt)', en: "Which account NAPIA uses to sign in to Soulseek, and change it (for example, a different one from SoulseekQt's)" },
 })
 
 export default function App() {
@@ -53,6 +57,8 @@ export default function App() {
   const [vista, setVista] = useState<'bajar' | 'historial'>('bajar')
   const [historial, setHistorial] = useState<EntradaHistorial[]>([])
   const [reintentar, setReintentar] = useState<ParaReintentar | null>(null)
+  // la ventana "Cuenta de Soulseek" (botón de arriba o Archivo → Cuenta de Soulseek…)
+  const [cuenta, setCuenta] = useState(false)
 
   const refresh = useCallback(() => { void window.napia.info().then(setInfo); void window.napia.destino().then(setDestino) }, [])
   const cargarHistorial = useCallback(() => { void window.napia.historial().then(setHistorial) }, [])
@@ -112,6 +118,28 @@ export default function App() {
     setPaila(r === 'noEsta' ? T.noEsta : T.abriendoBandeja)
     setTimeout(() => setPaila(null), 5000)
   }
+  // historial: «Ver dónde quedó lo bajado» (PAILA, Sonido) y «Seguir» una lista que quedó sin terminar
+  const verRastro = async (id: string) => {
+    const r = await window.napia.verEnPaila('', undefined, id)
+    setPaila(r === 'noEsta' ? T.noEsta : T.abriendo)
+    setTimeout(() => setPaila(null), 5000)
+  }
+  // el menú de arriba (electron/menu.ts): lo que es de la pantalla
+  const menu = useRef<(a: AccionMenu) => void>(() => {})
+  menu.current = (a) => {
+    if (a === 'abrirLista') { setVista('bajar'); void window.napia.openList().then(async (l) => { if (l) setTanda(await window.napia.sumarATanda(l)) }, () => {}) }
+    else if (a === 'carpeta') void window.napia.destino().then((d) => window.napia.openFolder(d.folder))
+    else if (a === 'cuenta') { if (info?.exe) setCuenta(true) }
+    else if (a === 'abrirPaila') void openPaila()
+    else if (a === 'bajar' || a === 'historial') setVista(a)
+    else if (a === 'sockseek') void window.napia.openSockseekPage()
+  }
+  useEffect(() => window.napia.onMenu((a) => menu.current(a)), [])
+  const seguir = async (tandaId: string) => {
+    setTanda(await window.napia.deNuevoEnTanda(tandaId))
+    setStatus(await window.napia.start())
+    setVista('bajar')
+  }
 
   return (
     <div className="napia">
@@ -126,6 +154,7 @@ export default function App() {
           {info?.freno && <Info tip={TIP.modificada} />}
           {paila && <span className="muted small">{paila}</span>}
           {anotar && <Anotar vista={vista} />}
+          {info?.exe && <Boton variant="ghost" onClick={() => setCuenta(true)} title={T.cuentaTip}>{T.cuenta}</Boton>}
           <Boton variant="ghost" onClick={openPaila} title={T.abrirPailaTip}>{T.abrirPaila}</Boton>
         </div>
       </header>
@@ -148,9 +177,10 @@ export default function App() {
               onReintentar={setReintentar} onHistorial={() => setVista('historial')} />
           </>
         ) : (
-          <Historial items={historial} onCambio={setHistorial} onVerEnPaila={verEnPaila} onReintentar={setReintentar} />
+          <Historial items={historial} onCambio={setHistorial} onVerEnPaila={verEnPaila} onReintentar={setReintentar} tanda={tanda} running={running} onSeguir={seguir} onVerRastro={verRastro} />
         )}
       </main>
+      {cuenta && info && <Cuenta info={info} running={running} onChange={setInfo} onClose={() => setCuenta(false)} />}
       {reintentar && <Reintentar para={reintentar} running={running} onClose={() => setReintentar(null)}
         onListo={(t) => { setTanda(t); setReintentar(null); setVista('bajar') }} />}
     </div>

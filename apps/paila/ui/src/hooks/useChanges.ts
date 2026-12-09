@@ -19,9 +19,21 @@ export function useChanges(afterApply: () => Promise<void>) {
   // Antes era solo la última tanda de tags, y después de mandar mil duplicados a la papelera seguía ofreciendo deshacer una tapa de ayer.
   const [ultimo, setUltimo] = useState<HistoryEntry | null>(null)
 
-  const loadChanges = useCallback(async () => {
-    setPending(await window.paila.pendingChanges())
-    setUltimo((await window.paila.history())[0] ?? null)
+  const visto = useRef({ at: 0, n: -1 })
+  /**
+   * `de`: al cambiar de pantalla o al proponer algo. Armar el Historial entero para saber lo último tarda 0,1–0,5 s en el proceso
+   * principal (medido el 08/12, con el análisis escribiendo en la base), y proponer no suma nada al Historial (cada tilde de Ordenar
+   * lo rearmaba): ahí se pide solo si bajó lo pendiente (se aplicó algo) o pasó medio minuto. Aplicar, deshacer y la papelera, siempre.
+   */
+  const loadChanges = useCallback(async (de?: 'pasar' | 'proponer') => {
+    const p = await window.paila.pendingChanges()
+    setPending(p)
+    const v = visto.current
+    visto.current = { ...v, n: p.length }
+    if (de == null || p.length < v.n || Date.now() - v.at > 30_000) {
+      visto.current = { at: Date.now(), n: p.length }
+      setUltimo((await window.paila.history())[0] ?? null)
+    }
     // las pantallas que proponen se enteran (alCambiarCambios): lo propuesto, aplicado o descartado sale de su lista solo
     window.dispatchEvent(new Event(CAMBIOS))
   }, [])
@@ -35,5 +47,7 @@ export function useChanges(afterApply: () => Promise<void>) {
   // lo que va a la papelera o vuelve de ella también es una tanda nueva del Historial (papelera.ts avisa con este evento)
   useEffect(() => { const f = () => { void loadChanges() }; window.addEventListener('paila:papelera', f); return () => window.removeEventListener('paila:papelera', f) }, [loadChanges])
 
-  return { pending, setPending, ultimo, loadChanges, stage, asResult }
+  /** Para `onStaged` de las pantallas que proponen. */
+  const alProponer = useCallback(() => loadChanges('proponer'), [loadChanges])
+  return { pending, setPending, ultimo, loadChanges, alProponer, stage, asResult }
 }

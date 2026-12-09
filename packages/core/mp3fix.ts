@@ -12,7 +12,7 @@ import path from 'node:path'
 import { absorbZeroPadding } from './tagio'
 import { textos } from '@paila/shared/idioma'
 
-const T = textos({ libreria: { es: 'La librería de tags no puede abrir este archivo, ni arreglando lo que hay antes del audio', en: "The tag library can't open this file, even after fixing what comes before the audio" } })
+const T = textos({ libreria: { es: 'No se pueden abrir los datos de este archivo, ni arreglando lo que hay antes del audio', en: "Couldn't open this file's details, even after fixing what comes before the audio" } })
 
 /** Cuánto se acepta saltar como mucho: más es otra cosa (un archivo pegado a otro), no un tag mal cerrado. */
 const MAX_JUNK = 64 * 1024

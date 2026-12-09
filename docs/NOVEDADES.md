@@ -5,6 +5,23 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
 <!-- Para sumar una versión: una sección "## X.Y.Z · día/mes/año: título corto" arriba de todo, con puntos simples
      (sin jerga; si hace falta una palabra técnica, explicarla). Después: npm run version:subir -- X.Y.Z -->
 
+## 1.0.6 · 08/12/2026: dónde quedó cada tema bajado, y NAPIA sin tandas
+
+- **Dónde quedó cada tema bajado:** en Sonido y en NAPIA ves adónde fue cada tema que llegó, a cuál de tus versiones reemplazó y cómo volver atrás. También las listas que quedaron sin terminar. Lo que llegó y ya no está vuelve a la lista de lo que falta.
+- **La ficha de un tema, desde cualquier pantalla:** en Duplicados, la Bandeja, Reemplazar y las demás, un clic en el nombre abre la ficha para verla o editarla.
+- **Nada traba la ventana:** "No son repetidos" y otros botones que congelaban PAILA un segundo ahora responden al toque.
+- **Arreglar nombres cuenta lo tuyo:** el número de cambios es el de tu forma de escribir. Lo de "Estricto" aparece aparte, para el que lo quiera.
+- **Mayúsculas como las publicó el sello:** si el artista se escribe "MC" o "DJ", o con una mezcla propia, PAILA lo respeta.
+- **Artista y título al revés, en carpetas sin datos:** PAILA se da cuenta y los acomoda.
+- **Escribir los datos de los temas es un 35 % más rápido.**
+- **PAILA no rechaza sus propios cambios:** con la compu muy cargada, a veces creía que un archivo recién escrito por ella lo había tocado otro programa.
+- **La grilla va con la ficha:** si la ficha dice 100 BPM, la grilla ya no sale a 200.
+- **NAPIA baja sin tandas:** busca y baja todo el tiempo, sin esperar a que termine un grupo. Los temas que vienen truchos o lentos pasan al final y se prueban de nuevo, de otras formas, hasta que no quede nada por intentar. Si se corta, sigue desde donde iba.
+- **NAPIA busca mejor:** usa la versión nueva de sockseek, que encuentra casi el triple en la búsqueda a fondo, y reconoce nombres escritos distinto (por ejemplo "Lali").
+- **Textos más claros en toda la app:** cada pantalla usa los nombres que ves en el menú, se corrigieron frases que prometían cosas que PAILA no hace, el singular y el plural salen bien ("1 tema", no "1 temas") y la versión en inglés quedó completa.
+- **NAPIA en castellano:** los menús, la ventana de tu cuenta y la nariz del ícono, nítida.
+- **Sin falsos "internet cortado":** NAPIA ya no se frena creyendo que no hay conexión.
+
 ## 1.0.5 · 08/12/2026: nombres que se encuentran, NAPIA más insistente y borrar de verdad
 
 - **El mismo artista escrito distinto ya es uno solo:** "Alma Fuerte" y "Almafuerte", "KAS:ST" y "KASST", "Pibes Chorros" y "Los Pibes Chorros" se juntan en la forma que más usás. El "Los" o el "The" se agrega pero nunca se saca.

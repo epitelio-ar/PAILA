@@ -5,7 +5,7 @@ import type { WishGroup, WishStatus } from '@paila/shared/types'
 import { bytes, n } from './format'
 import { BuscarEn, WantedList } from './WantedList'
 import { Nota, Cabecera, Info } from '@paila/diseno'
-import { textos } from '@paila/shared/idioma'
+import { cant, num, textos } from '@paila/shared/idioma'
 import { NapiaArriba } from './NapiaBanda'
 
 const T = textos({
@@ -14,7 +14,7 @@ const T = textos({
   porTema: { es: 'Por tema', en: 'By track' },
   porTemaTip: { es: 'Cada tema por separado, con estados (pendiente, pedido, llegó, reemplazado) y para exportar en .txt o .csv', en: 'Each track on its own, with statuses (pending, requested, arrived, replaced) and ready to export as .txt or .csv' },
   porDisco: { es: 'Por disco', en: 'By album' },
-  porDiscoTip: { es: 'Los álbumes que tienen temas de mala calidad, para conseguir el disco entero', en: 'Albums that have poor-quality tracks, to get the whole album' },
+  porDiscoTip: { es: 'Los discos que tienen temas de mala calidad, para conseguirlos enteros', en: 'Albums that have poor-quality tracks, to get the whole album' },
   pendiente: { es: 'Pendiente', en: 'Pending' },
   pendienteH: { es: 'Todavía no empezaste a buscarlo', en: "You haven't started looking for it yet" },
   buscando: { es: 'Pedido', en: 'Requested' },
@@ -31,28 +31,28 @@ const T = textos({
     en: 'Each track that is worth getting in better quality, with a clean Artist - Title name. Export the list and use it wherever you buy or get your music. When the file reaches the Inbox folder, PAILA recognizes it, checks that it is better and proposes it in Sound at a glance and in the bar at the top.',
   },
   introDisco: {
-    es: 'Los álbumes donde hay temas de mala calidad, para ir a conseguir mejores versiones. "Buscar en…" abre la búsqueda en la tienda que elijas. PAILA no descarga música: cuando consigas el archivo, arrastralo a la Bandeja y compará antes de reemplazar.',
+    es: 'Los discos donde hay temas de mala calidad, para ir a conseguir mejores versiones. "Buscar en…" abre la búsqueda en la tienda que elijas. PAILA no descarga música: cuando consigas el archivo, arrastralo a la Bandeja y compará antes de reemplazar.',
     en: "Albums that have poor-quality tracks, so you can go and get better versions. \"Search on…\" opens the search in the store you pick. PAILA doesn't download music: when you get the file, drag it to the Inbox and compare before replacing.",
   },
-  queEs: { es: 'Qué es esto', en: 'What is this' },
+  queEs: { es: '¿Qué es esto?', en: 'What is this?' },
   mostrarNota: { es: 'Mostrar temas con nota', en: 'Show tracks with grade' },
   cOPeor: { es: 'C o peor', en: 'C or worse' },
   dOPeor: { es: 'D o peor', en: 'D or worse' },
   soloF: { es: 'solo F', en: 'only F' },
   todosEstados: { es: 'Todos los estados', en: 'All statuses' },
-  enLista: { es: (c: string) => `${c} álbumes en la lista`, en: (c: string) => `${c} albums on the list` },
-  sinAlbumes: { es: 'No hay álbumes para mostrar.', en: 'No albums to show.' },
+  enLista: { es: (c: number) => `${cant(c, 'disco', 'discos')} en la lista`, en: (c: number) => `${cant(c, 'album', 'albums')} on the list` },
+  sinAlbumes: { es: 'No hay discos para mostrar.', en: 'No albums to show.' },
   tablaLabel: { es: 'Discos para conseguir', en: 'Albums to get' },
   colNota: { es: 'Nota', en: 'Grade' },
   colDisco: { es: 'Disco · algunos temas', en: 'Album · some tracks' },
   colTemas: { es: 'Temas', en: 'Tracks' },
   colBuscar: { es: 'Buscar', en: 'Search' },
   colEstado: { es: 'Estado', en: 'Status' },
-  peorNota: { es: 'La peor nota de los temas del álbum', en: "The worst grade among the album's tracks" },
+  peorNota: { es: 'La peor nota de los temas del disco', en: "The worst grade among the album's tracks" },
   desconocido: { es: 'Artista desconocido', en: 'Unknown artist' },
   sueltos: { es: '(temas sueltos)', en: '(loose tracks)' },
   yaNoQuedan: { es: 'Ya no quedan temas malos · ', en: 'No bad tracks left · ' },
-  ymas: { es: (c: number) => `… y ${c} más. Ordenados por estado y por la peor nota.`, en: (c: number) => `… and ${c} more. Sorted by status and by the worst grade.` },
+  ymas: { es: (c: number) => `… y ${num(c)} más. Ordenados por estado y por la peor nota.`, en: (c: number) => `… and ${num(c)} more. Sorted by status and by the worst grade.` },
 })
 
 const STATUS: { id: WishStatus; label: string; help: string }[] = [
@@ -104,7 +104,7 @@ function ByAlbum() {
           <option value="todos">{T.todosEstados}</option>
           {STATUS.map((s) => <option key={s.id} value={s.id}>{s.label} ({counts[s.id] ?? 0})</option>)}
         </select>
-        {groups && <span className="muted small">{T.enLista(n(groups.length))}</span>}
+        {groups && <span className="muted small">{T.enLista(groups.length)}</span>}
       </div>
 
       {groups && shown.length === 0 && <p className="muted">{T.sinAlbumes}</p>}

@@ -43,8 +43,8 @@ export const TIP = textos({
     en: 'A list of tracks: a CSV from Exportify, Chosic or TuneMyMusic (for example from a Spotify playlist), a text with one "Artist - Track" per line, or what PAILA exports from the "Missing or low quality" list.',
   },
   nombre: {
-    es: 'sockseek guarda todo en una carpeta con este nombre y anota ahí lo que bajó (_index.csv). Con el mismo nombre, la próxima vez saltea lo que ya bajó.',
-    en: "sockseek saves everything in a folder with this name and keeps a note there of what it downloaded (_index.csv). With the same name, next time it skips what's already downloaded.",
+    es: 'Los temas quedan en una carpeta con este nombre, y NAPIA recuerda lo que ya bajó de esa lista. Con el mismo nombre, la próxima vez lo saltea.',
+    en: "The tracks end up in a folder with this name, and NAPIA remembers what it already downloaded from this list. With the same name, next time it skips it.",
   },
   kbps: {
     es: 'kbps: cuánta información por segundo guarda un MP3. 320 es lo máximo; con menos se pierden detalles que en un buen equipo se notan.',
@@ -67,8 +67,8 @@ export const TIP = textos({
     en: "NAPIA looks at PAILA's library (without touching it) and doesn't download tracks you already have in good shape: same artist, same title, same length and good quality (grade A or B). What you have in poor quality is downloaded anyway and kept only if it's clearly better than your copy. If what you have is another version (live, remix), or in the \"Missing or low quality\" list you said “It's not”, that one is downloaded.",
   },
   nombres: {
-    es: 'En Soulseek los archivos se llaman de cualquier forma y los tags vienen vacíos o rotos. Con esto, lo que llega se llama como en la lista y lleva ese artista y ese título en los tags (se revisa que el sonido quede idéntico). Si el archivo dice otra versión («Extended Mix»), se deja como vino. El resto (mayúsculas, disco, tapa) lo arregla PAILA desde la Bandeja.',
-    en: "On Soulseek files are named any old way and their tags come empty or broken. With this, what arrives is named like in the list and carries that artist and title in its tags (the sound is checked to stay identical). If the file says it's another version (“Extended Mix”), it's left as it came. The rest (capitals, album, cover) PAILA fixes from the Inbox.",
+    es: 'En Soulseek los archivos se llaman de cualquier forma y los datos de adentro (artista, título) vienen vacíos o rotos. Con esto, lo que llega se llama como en la lista y lleva ese artista y ese título adentro del archivo (se revisa que el sonido quede idéntico). Si el archivo dice otra versión («Extended Mix»), se deja como vino. El resto (mayúsculas, disco, tapa) lo arregla PAILA desde la Bandeja.',
+    en: "On Soulseek files are named any old way and the details inside them (artist, title) come empty or broken. With this, what arrives is named like in the list and carries that artist and title inside the file (the sound is checked to stay identical). If the file says it's another version (“Extended Mix”), it's left as it came. The rest (capitals, album, cover) PAILA fixes from the Inbox.",
   },
   estudio: {
     es: 'Si en la lista dice «En vivo», «Acústico», «Unplugged» o «Demo» (por ejemplo, porque tu copia es en vivo y la querés cambiar), NAPIA busca la de estudio y aparta lo que llegue en vivo. Solo mira lo que está entre paréntesis o después de un guion: «Live Forever» queda igual. Si querés justo la versión en vivo, sacá la marca.',
@@ -87,8 +87,8 @@ export const TIP = textos({
     en: "On Soulseek it's normal for some users not to answer or to drop the connection. sockseek tries another one on its own: you don't need to do anything.",
   },
   aMedias: {
-    es: 'Archivos que terminan en .incomplete: quedaron a medio bajar (por ejemplo si se cortó). Se retoman la próxima vez que bajes la misma lista.',
-    en: 'Files that end in .incomplete: they were left half-downloaded (for example if it was stopped). They resume the next time you download the same list.',
+    es: 'Archivos que no llegaron enteros (por ejemplo, porque se cortó la bajada). Se retoman la próxima vez que bajes la misma lista.',
+    en: 'Files that didn\'t arrive whole (for example because the download was stopped). They resume the next time you download the same list.',
   },
   noEncontrado: {
     es: 'Nadie los tenía compartidos con ese nombre, o no en la calidad pedida. Probá más tarde, con otra calidad, o corregí el nombre en la lista.',
@@ -107,8 +107,8 @@ export const TIP = textos({
     en: "Port: the number other Soulseek users use to reach your computer (like a door number).",
   },
   carpeta: {
-    es: 'sockseek baja cada tema en una carpeta de trabajo de NAPIA (con sus archivos de control, como el _index.csv) y, cuando termina, NAPIA lo pasa a la carpeta de la lista. Así en tu música no queda nada a medio bajar ni archivos que no son música.',
-    en: "sockseek downloads each track into a NAPIA working folder (with its control files, like _index.csv) and, when it's done, NAPIA moves it to the list's folder. That way nothing half-downloaded and no non-music files end up in your music.",
+    es: 'sockseek baja cada tema en una carpeta de trabajo de NAPIA (junto con sus propias anotaciones) y, cuando termina, NAPIA lo pasa a la carpeta de la lista. Así en tu música no queda nada a medio bajar ni archivos que no son música.',
+    en: "sockseek downloads each track into a NAPIA working folder (along with its own notes) and, when it's done, NAPIA moves it to the list's folder. That way nothing half-downloaded and no non-music files end up in your music.",
   },
   modificada: {
     es: 'Es una versión modificada de sockseek (y de la librería Soulseek.NET), armada para NAPIA con un freno de conexiones: no es la oficial ni la mantienen o avalan sus autores. Se identifica ante Soulseek con su propio número de cliente. Detalle y licencias: recursos\\sockseek\\AVISO.txt.',

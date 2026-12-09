@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { VERSION_SOCKSEEK } from './preparar-instalador.mjs'
 
 const raiz = path.resolve(import.meta.dirname, '..')
 const destino = path.join(raiz, 'apps', 'napia', 'recursos', 'sockseek', 'sockseek.exe')
@@ -23,7 +24,7 @@ if (!origen) {
 
 const version = (exe) => (spawnSync(exe, ['--version'], { encoding: 'utf8' }).stdout ?? '').trim()
 const v = version(origen)
-if (!/-napia\b/.test(v)) { console.error(`${origen} no es el sockseek con freno (versión: ${v || 'desconocida'})`); process.exit(1) }
+if (v !== VERSION_SOCKSEEK) { console.error(`${origen} no es el sockseek con freno ${VERSION_SOCKSEEK} (versión: ${v || 'desconocida'})`); process.exit(1) }
 fs.mkdirSync(path.dirname(destino), { recursive: true })
 fs.copyFileSync(origen, destino)
 console.log(`Listo: ${destino} (${v})`)

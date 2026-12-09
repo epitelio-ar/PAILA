@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import { textos } from '@paila/shared/idioma'
 
 const T = textos({
+  noSeLee: { es: (p: string) => `No se pudo leer ${p}`, en: (p: string) => `Couldn't read ${p}` },
   noRearma: { es: 'El respaldo liviano no rearma el original: no se tocó nada', en: "The light backup doesn't rebuild the original: nothing was touched" },
   noEs: { es: 'Ese archivo no es un respaldo de PAILA', en: "That file isn't a PAILA backup" },
 })
@@ -45,7 +46,7 @@ export function fileSha1(p: string): Promise<string> {
     const h = crypto.createHash('sha1')
     let huella: string | null = null
     fs.createReadStream(p).on('data', (c) => h.update(c)).on('error', reject).on('end', () => { huella = h.digest('hex') })
-      .on('close', () => (huella ? resolve(huella) : reject(new Error(`No se pudo leer ${p}`))))
+      .on('close', () => (huella ? resolve(huella) : reject(new Error(T.noSeLee(p)))))
   })
 }
 
@@ -164,6 +165,7 @@ function walk(d: Diff, a0: number, a1: number, b0: number, b1: number, depth: nu
  * si no da igual, tira un error. Devuelve lo anotado, cuánto ocupa y dónde empieza (`pos`).
  */
 export async function saveDelta(oldPath: string, newPath: string, out: string, info: { fileId: number | null; rel: string }): Promise<{ header: DeltaHeader; bytes: number; pos: number }> {
+  const st0 = fs.statSync(oldPath)
   const [oldSha1, newSha1] = await Promise.all([fileSha1(oldPath), fileSha1(newPath)])
   const a = fs.openSync(oldPath, 'r'), b = fs.openSync(newPath, 'r')
   let header: DeltaHeader
@@ -189,8 +191,38 @@ export async function saveDelta(oldPath: string, newPath: string, out: string, i
     } finally { fs.closeSync(fd) }
   } finally { fs.closeSync(a); fs.closeSync(b) }
   // si no rearma el original, ese pedazo queda sin usar (no se anota en ningún lado) y el archivo no se toca
-  if (await rebuild(out, newPath, null, pos) !== oldSha1) throw new Error(T.noRearma)
+  // (y el original sigue siendo el de la huella anotada: nadie lo cambió mientras tanto)
+  const st1 = fs.statSync(oldPath)
+  if (st1.size !== st0.size || st1.mtimeMs !== st0.mtimeMs || !rearmaIgual(out, newPath, oldPath, pos)) throw new Error(T.noRearma)
   return { header, bytes: end - pos, pos }
+}
+
+/**
+ * ¿Lo guardado en `delta` (desde `pos`) rearma, desde `from`, exactamente el archivo `original`? Compara byte a byte con el
+ * original en vez de sacar la huella de lo rearmado: la misma garantía (más fuerte: bytes iguales, no solo la misma huella) y
+ * mucho menos trabajo para el proceso principal mientras se escriben tags (velocidad, 08/12/2026).
+ */
+export function rearmaIgual(delta: string, from: string, original: string, pos = 0): boolean {
+  const { header, dataAt } = readDelta(delta, pos)
+  const src = fs.openSync(from, 'r'), dd = fs.openSync(delta, 'r'), orig = fs.openSync(original, 'r')
+  try {
+    if (fs.fstatSync(src).size !== header.new.size && !header.entero) return false
+    const total = fs.fstatSync(orig).size
+    let lit = dataAt, at = 0
+    for (const op of header.ops) {
+      const [fd, start, len] = op[0] === 0 ? [src, op[1], op[2]] : [dd, lit, op[1]]
+      for (let k = 0; k < len; k += CH) {
+        const n = Math.min(CH, len - k)
+        const chunk = readAt(fd, start + k, n)
+        if (chunk.length < n || !chunk.equals(readAt(orig, at, n))) return false
+        at += n
+      }
+      if (op[0] === 1) lit += op[1]
+    }
+    return at === total
+  } finally {
+    fs.closeSync(src); fs.closeSync(dd); fs.closeSync(orig)
+  }
 }
 
 /** Lee lo anotado de un respaldo liviano que empieza en `pos` del archivo (sin los bytes guardados). */

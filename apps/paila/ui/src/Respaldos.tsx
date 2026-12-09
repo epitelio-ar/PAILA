@@ -16,13 +16,13 @@ const T = textos({
     en: "Before writing tags, covers, even volume or comments to your files, PAILA saves only what changes in each one (a few KB; the audio is never touched) and checks the original can be rebuilt from it. That way, undo puts every file back exactly as it was. Moving, renaming, replacing or converting don't need it: those are undone from the History and the original stays in PAILA's trash.",
   },
   explica: {
-    es: 'Cómo estaban tus archivos antes de cada tanda de Cambios pendientes. PAILA nunca los borra sola: cuando revises que todo quedó bien, mandalos a la papelera desde acá o desde el Historial.',
-    en: "How your files were before each batch of Pending changes. PAILA never deletes them on its own: once you've checked everything came out fine, send them to the trash from here or from the History.",
+    es: 'Cómo estaban tus archivos antes de cada tanda de cambios que aplicaste. PAILA nunca los borra sola: cuando revises que todo quedó bien, mandalos a la papelera desde acá o desde el Historial.',
+    en: "How your files were before each batch of changes you applied. PAILA never deletes them on its own: once you've checked everything came out fine, send them to the trash from here or from the History.",
   },
   completo: { es: 'copias completas', en: 'full copies' },
   completoTip: {
-    es: 'Copias enteras de los archivos, como las hacía la versión 0.5.3. Ocupan mucho más que los respaldos nuevos y siguen sirviendo para deshacer. Si ya revisaste que todo quedó bien, conviene borrarlas.',
-    en: 'Whole copies of the files, the way version 0.5.3 made them. They take much more space than the new backups and still work for undoing. If you already checked everything came out fine, it is worth deleting them.',
+    es: 'Copias enteras de los archivos, como las hacía la versión 0.5.3. Ocupan mucho más que los respaldos nuevos y siguen sirviendo para deshacer. Si ya revisaste que todo quedó bien, conviene mandarlas a la papelera.',
+    en: 'Whole copies of the files, the way version 0.5.3 made them. They take much more space than the new backups and still work for undoing. If you already checked everything came out fine, it is worth sending them to the trash.',
   },
   viejos: { es: (k: number) => `Borrar respaldos viejos (${k})`, en: (k: number) => `Delete old backups (${k})` },
   viejosTip: { es: 'Los de hace más de 30 días y las copias completas de la versión anterior.', en: 'The ones older than 30 days, and the full copies from the previous version.' },
@@ -54,8 +54,8 @@ const T = textos({
   todos: { es: 'Elegir todos', en: 'Select all' },
   enPapelera: { es: (k: number) => `En la papelera de PAILA (${k})`, en: (k: number) => `In PAILA's trash (${k})` },
   enPapeleraTip: {
-    es: 'Respaldos que mandaste a la papelera. Se recuperan hasta que vacíes la papelera (Espacio → Papelera); recién ahí se borran de verdad.',
-    en: 'Backups you sent to the trash. They can be recovered until you empty the trash (Space → Trash); only then are they deleted for real.',
+    es: 'Respaldos que mandaste a la papelera. Se recuperan hasta que vacíes la papelera (Papelera, abajo en la barra lateral); recién ahí se borran de verdad.',
+    en: 'Backups you sent to the trash. They can be recovered until you empty the trash (Trash, at the bottom of the sidebar); only then are they deleted for real.',
   },
   recuperar: { es: 'Recuperar', en: 'Recover' },
   recuperado: { es: 'El respaldo volvió a su lugar y vuelve a servir para deshacer.', en: 'The backup is back in its place and works for undoing again.' },

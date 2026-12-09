@@ -17,8 +17,8 @@ export const T = textos({
   faltaModelo: { es: (mb: string) => `Primero hay que bajar el modelo y el motor que lo corre: se bajan una sola vez (${mb}) y quedan en tu compu.`, en: (mb: string) => `First you need to download the model and the engine that runs it: they're downloaded only once (${mb}) and stay on your computer.` },
   bajar: { es: (mb: string) => `Bajar (${mb})`, en: (mb: string) => `Download (${mb})` },
   modeloTip: {
-    es: 'Se bajan de su lugar original y PAILA revisa que lleguen idénticos (con su huella) antes de usarlos: el modelo, de las descargas de Ultimate Vocal Remover (MIT); el motor, onnxruntime de Microsoft (MIT), que corre en el procesador. No viajan con el instalador para que no pese de más a quien no los usa.',
-    en: "They're downloaded from their original place and PAILA checks they arrive identical (by their fingerprint) before using them: the model, from the Ultimate Vocal Remover downloads (MIT); the engine, Microsoft's onnxruntime (MIT), which runs on the processor. They don't come with the installer so it isn't heavier for people who don't use them.",
+    es: 'Se bajan de su lugar original y PAILA revisa que lleguen idénticos antes de usarlos: el modelo, de las descargas de Ultimate Vocal Remover (MIT); el motor, onnxruntime de Microsoft (MIT), que corre en el procesador. No viajan con el instalador para que no pese de más a quien no los usa.',
+    en: "They're downloaded from their original place and PAILA checks they arrive identical before using them: the model, from the Ultimate Vocal Remover downloads (MIT); the engine, Microsoft's onnxruntime (MIT), which runs on the processor. They don't come with the installer so it isn't heavier for people who don't use them.",
   },
   modeloListo: { es: 'Modelo listo. {quitar}', en: 'Model ready. {quitar}' },
   quitar: { es: 'Quitarlo', en: 'Remove it' },
@@ -26,8 +26,8 @@ export const T = textos({
   // la carpeta
   vaA: { es: 'Lo separado va a **{carpeta}**. {info}', en: 'What you separate goes to **{carpeta}**. {info}' },
   carpetaTip: {
-    es: 'Una carpeta adentro de tu Música, que cuenta como Producción: PAILA nunca la renombra ni la reorganiza, y Duplicados no la compara con tus temas. Cada archivo se llama «Artista - Título (Acapella) 95 BPM Am.flac»: el BPM y el tono van en el nombre, como se acostumbra con las acapellas. En FLAC de 24 bits, sin pérdida, con los tags y la tapa del original.',
-    en: 'A folder inside your Music that counts as Production: PAILA never renames or reorganizes it, and Duplicates doesn\'t compare it with your tracks. Each file is named «Artist - Title (Acapella) 95 BPM Am.flac»: the BPM and key go in the name, as is usual with acapellas. In 24-bit FLAC, lossless, with the original\'s tags and cover.',
+    es: 'Una carpeta adentro de tu Música, que cuenta como Producción: PAILA nunca la renombra ni la reorganiza, y Duplicados no la compara con tus temas. Cada archivo se llama «Artista - Título (Acapella) 95 BPM Am.flac»: el BPM y el tono van en el nombre, como se acostumbra con las acapellas. Salen en FLAC de 24 bits (sin perder calidad), con los tags y la tapa del original.',
+    en: 'A folder inside your Music that counts as Production: PAILA never renames or reorganizes it, and Duplicates doesn\'t compare it with your tracks. Each file is named «Artist - Title (Acapella) 95 BPM Am.flac»: the BPM and key go in the name, as is usual with acapellas. They are 24-bit FLAC (no quality lost), with the original\'s tags and cover.',
   },
   cambiar: { es: 'Cambiar', en: 'Change' },
   deFabrica: { es: 'Volver a la de fábrica', en: 'Back to the default' },
@@ -39,15 +39,15 @@ export const T = textos({
   nada: { es: 'No hay temas con eso.', en: 'No tracks match that.' },
   separar: { es: 'Separar', en: 'Separate' },
   enCola: { es: 'En la cola', en: 'In the queue' },
-  notaTip: { es: 'La nota de calidad del archivo (de A+ a F). Con un archivo en baja calidad la separación sale peor.', en: 'The quality grade of the file (A+ to F). With a low-quality file the separation comes out worse.' },
-  // baja calidad
+  notaTip: { es: 'La nota de calidad del archivo (de A+ a F). Con un archivo en mala calidad la separación sale peor.', en: 'The quality grade of the file (A+ to F). With a poor-quality file the separation comes out worse.' },
+  // mala calidad
   bajaUno: {
     es: (nombre: string, nota: string) => `**${nombre}** está en nota ${nota}: la separación sale un poco peor que con una versión buena. ¿Lo mandás a la lista «Faltan o suenan mal» y lo separás cuando llegue uno mejor?`,
     en: (nombre: string, nota: string) => `**${nombre}** is graded ${nota}: the separation comes out a bit worse than with a good version. Send it to the "Missing or low quality" list and separate it when a better one arrives?`,
   },
   bajaVarios: {
-    es: (n: number) => `${cant(n, 'tema está', 'temas están')} en baja calidad (nota D o F): la separación sale un poco peor que con una versión buena. ¿Los mandás a la lista «Faltan o suenan mal» y los separás cuando lleguen mejores?`,
-    en: (n: number) => `${cant(n, 'track is', 'tracks are')} in low quality (grade D or F): the separation comes out a bit worse than with a good version. Send them to the "Missing or low quality" list and separate them when better ones arrive?`,
+    es: (n: number) => `${cant(n, 'tema está', 'temas están')} en mala calidad (nota D o F): la separación sale un poco peor que con una versión buena. ¿Los mandás a la lista «Faltan o suenan mal» y los separás cuando lleguen mejores?`,
+    en: (n: number) => `${cant(n, 'track is', 'tracks are')} in poor quality (grade D or F): the separation comes out a bit worse than with a good version. Send them to the "Missing or low quality" list and separate them when better ones arrive?`,
   },
   bajaTip: {
     es: 'Medido con un disco contra sus partes oficiales: un MP3 de 320 o de 192 separa igual que el original sin pérdida. Uno de 128 (nota D), o uno de 128 inflado a 320 (nota F), saca la voz y el instrumental un poco menos limpios; uno de 96 (nota F), bastante más. No es dramático: si no conseguís uno mejor, separalo igual.',
@@ -98,7 +98,7 @@ export const T = textos({
   escuchar: { es: (que: string) => `Escuchar: ${que}`, en: (que: string) => `Listen: ${que}` },
   mostrar: { es: 'Mostrar en la carpeta', en: 'Show in folder' },
   deshacer: { es: 'Deshacer', en: 'Undo' },
-  deshacerPreg: { es: (n: string) => `¿Mandar la acapella y el instrumental de «${n}» a la papelera de PAILA? El tema original sigue igual.`, en: (n: string) => `Send the acapella and the instrumental of «${n}» to PAILA's trash? The original track stays the same.` },
+  deshacerPreg: { es: (n: string) => `¿Mandar lo que separaste de «${n}» a la papelera de PAILA? El tema original sigue igual.`, en: (n: string) => `Send what you separated from «${n}» to PAILA's trash? The original track stays the same.` },
   deshecho: { es: (n: number) => `${cant(n, 'archivo fue', 'archivos fueron')} a la papelera de PAILA`, en: (n: number) => `${cant(n, 'file went', 'files went')} to PAILA's trash` },
-  desconectado: { es: 'Disco no conectado', en: 'Disk not connected' },
+  desconectado: { es: 'Disco no conectado', en: 'Drive not connected' },
 })

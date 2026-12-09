@@ -12,6 +12,7 @@ export interface FinLista {
   bajados: number
   /** Lo que no se consiguió (no estaba en Soulseek, no se pudo bajar o solo llegó trucho). */
   noConseguidos: { artist: string; title: string }[]
+  /** Quedó sin terminar: la cortaste o se frenó sola (la conexión, la cuenta). */
   cortada: boolean
 }
 

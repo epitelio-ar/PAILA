@@ -9,7 +9,7 @@ import { gainChanges, gainPlan } from '@paila/core/replaygain'
 import { replacedSince } from '@paila/core/replace'
 import type { GainPlan } from '@paila/shared/types'
 import type { Ctx } from '../context'
-import { cant, num, textos } from '@paila/shared/idioma'
+import { cant, num, plural, textos } from '@paila/shared/idioma'
 
 // los nombres de las tareas, cómo terminaron y los avisos
 const T = textos({
@@ -19,14 +19,14 @@ const T = textos({
   covers: { es: 'Buscar tapas', en: 'Search for covers' },
   buscandoListas: { es: 'Buscando la lista de temas de cada disco', en: 'Searching for the track list of each album' },
   revisados: {
-    es: (looked: number, found: number, errors: number) => `Se revisaron ${looked} discos; ${found} con su lista oficial${errors ? ` (${errors} con error: reintentá más tarde)` : ''}`,
+    es: (looked: number, found: number, errors: number) => `${plural(looked, 'Se revisó', 'Se revisaron')} ${cant(looked, 'disco', 'discos')}; ${num(found)} con su lista oficial${errors ? ` (${errors} con error: reintentá más tarde)` : ''}`,
     en: (looked: number, found: number, errors: number) => `${cant(looked, 'album was', 'albums were')} checked; ${num(found)} with their official list${errors ? ` (${num(errors)} with an error: try again later)` : ''}`,
   },
   buscandoTapas: { es: 'Buscando tapas', en: 'Searching for covers' },
-  tapasNuevas: { es: (n: number, total: number) => `Tapas nuevas para ${n} discos (de ${total})`, en: (n: number, total: number) => `New covers for ${cant(n, 'album', 'albums')} (out of ${num(total)})` },
+  tapasNuevas: { es: (n: number, total: number) => `Tapas nuevas para ${cant(n, 'disco', 'discos')} (de ${num(total)})`, en: (n: number, total: number) => `New covers for ${cant(n, 'album', 'albums')} (out of ${num(total)})` },
   primeroTapas: { es: 'Primero buscá las tapas', en: 'Search for the covers first' },
   calculando: { es: 'Calculando el volumen parejo', en: 'Working out the even volume' },
-  listos: { es: (n: number) => `${n} temas listos para el volumen parejo`, en: (n: number) => `${cant(n, 'track', 'tracks')} ready for even volume` },
+  listos: { es: (n: number) => `${cant(n, 'tema listo', 'temas listos')} para el volumen parejo`, en: (n: number) => `${cant(n, 'track', 'tracks')} ready for even volume` },
   primeroVolumen: { es: 'Primero calculá el volumen parejo', en: 'Work out the even volume first' },
   sinTapa: { es: 'No se encontró la tapa', en: 'The cover was not found' },
 })

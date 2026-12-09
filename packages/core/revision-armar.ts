@@ -86,8 +86,8 @@ export function sumarNombres(d: Pick<ArmarDeps, 'db' | 'changes'>, n: NombresArm
   if (n.dudosos.length && internetElegido(d.db) === 'si') sumarSinTildar(d.db, d.changes, n.dudosos)
 }
 /** Lo último: cada tema a su carpeta (sobre cómo quedan los nombres) y lo destildado que ya no está en ninguna lista sale. */
-export function cerrarArmado(d: Pick<ArmarDeps, 'db' | 'organizer'>) {
-  const plan = armarCarpetas(d)
+export function cerrarArmado(d: Pick<ArmarDeps, 'db' | 'organizer'>, hecho?: OrganizePlan) {
+  const plan = armarCarpetas(d, hecho)
   limpiarApagados(d.db)
   return plan
 }
@@ -103,23 +103,25 @@ export function armarRepetidos(db: Db) {
 /**
  * Cada tema a su carpeta, sobre cómo van a quedar los nombres (lo destildado no cuenta). Se vuelve a calcular cada vez que cambia
  * algo de la lista. Dos que irían al mismo lugar no se suman (riesgo 3), salvo que la persona haya elegido "los dos, con (2)".
+ * `hecho`: el plan ya calculado en un hilo aparte (core/planworker.ts), para no trabar la ventana.
  */
-export function armarCarpetas(d: Pick<ArmarDeps, 'db' | 'organizer'>): OrganizePlan | null {
+export function armarCarpetas(d: Pick<ArmarDeps, 'db' | 'organizer'>, hecho?: OrganizePlan): OrganizePlan | null {
   const { db } = d
   const aceptados = new Map(propuestas(db, 'mover').filter((p) => p.dato.choque).map((p) => [p.fileId, p.dato.choque!]))
   sacarPropuestas(db, { tipo: 'mover' })
   if (modoCarpetas(db) !== 'regla') return null
-  const plan = planOrdenar(d)
+  const plan = hecho ?? planOrdenar(d)
   const choca = new Map((plan.clashes ?? []).map((c) => [c.fileId, c.with]))
   proponerMover(db, plan.moves.filter((m) => !choca.has(m.fileId) || aceptados.has(m.fileId))
     .map((m) => (choca.has(m.fileId) ? { ...m, choque: choca.get(m.fileId) } : m)))
   return plan
 }
 
-/** La regla elegida (o null = "No tocar mis carpetas"). Se pregunta una vez; después se cambia desde Ordenar. */
-export function elegirCarpetas(d: Pick<ArmarDeps, 'db' | 'organizer'>, o: OrganizeOptions | null) {
+/** La regla elegida (o null = "No tocar mis carpetas"). Se pregunta una vez; después se cambia desde Ordenar. `armar` en false: solo
+ * la guarda (las carpetas se arman después, en el hilo). */
+export function elegirCarpetas(d: Pick<ArmarDeps, 'db' | 'organizer'>, o: OrganizeOptions | null, armar = true) {
   if (o) { guardarRegla(d.db, o); guardarModo(d.db, 'regla') } else guardarModo(d.db, 'no-tocar')
-  return armarCarpetas(d)
+  return armar ? armarCarpetas(d) : null
 }
 
 /** Un tema que está en la base, a la vista, por dónde está hoy (para "choca con…"). */

@@ -46,8 +46,8 @@ const T = textos({
     en: (b: string, free: string, where: string) => `Heads up: the backup would take about ${b}, more than 10% of the free space left in ${where} (${free}).`,
   },
   frenado: {
-    es: (b: string) => `Se frenó la tanda: el respaldo ya ocupa ${b}, más de lo previsto, y PAILA no llena el disco sin avisar. Lo aplicado quedó bien y se deshace desde el Historial; lo demás sigue en Cambios pendientes`,
-    en: (b: string) => `The batch was stopped: the backup already takes ${b}, more than expected, and PAILA doesn't fill the disk without warning. What was applied is fine and can be undone from History; the rest stays in Pending changes`,
+    es: (b: string) => `Se frenó la tanda: el respaldo ya ocupa ${b}, más de lo previsto, y PAILA no llena el disco sin avisar. Lo aplicado quedó bien y se deshace desde el Historial; lo demás sigue en lo que vas a aplicar`,
+    en: (b: string) => `The batch was stopped: the backup already takes ${b}, more than expected, and PAILA doesn't fill the disk without warning. What was applied is fine and can be undone from History; the rest stays in what you are going to apply`,
   },
   copiaMal: {
     es: (n: string) => `La copia de respaldo de "${n}" no quedó igual al original: no se tocó nada`,

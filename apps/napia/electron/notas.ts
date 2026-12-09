@@ -6,6 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, BrowserWindow, ipcMain } from 'electron'
+import { appDataDe } from '@paila/shared/appdata'
 import { CARPETA_NOTAS, guardarNota } from '@paila/core/notasdeuso'
 import { creadorActivo } from '@paila/core/creador'
 import { anotarTropiezo, type Tropiezo } from '@paila/core/tropiezos'
@@ -20,7 +21,7 @@ export function carpetaDeNotas(appData: string | undefined, portableDir: string 
 }
 
 /** La carpeta de datos donde vive el modo creador (la de PAILA; sin PAILA, la de NAPIA). */
-const datosCreador = () => path.dirname(carpetaDeNotas(app.getPath('appData'), process.env.PORTABLE_EXECUTABLE_DIR, app.getPath('userData')))
+const datosCreador = () => path.dirname(carpetaDeNotas(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, app.getPath('userData')))
 
 /** Anota un tropiezo de NAPIA (solo con el modo creador prendido; nunca falla). */
 export function tropiezoNapia(tipo: Tropiezo['tipo'], detalle: Record<string, unknown>) {
@@ -35,7 +36,7 @@ export function tropiezosDeLista(lista: string, tracks: TrackProgress[], cortada
 
 export function registerNotas({ win }: { win: () => BrowserWindow | null }) {
   let captura: Buffer | null = null
-  const carpeta = () => carpetaDeNotas(app.getPath('appData'), process.env.PORTABLE_EXECUTABLE_DIR, app.getPath('userData'))
+  const carpeta = () => carpetaDeNotas(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, app.getPath('userData'))
   ipcMain.handle('notas:hay', () => creadorActivo(datosCreador()))
   ipcMain.handle('notas:capturar', async () => {
     captura = null

@@ -14,7 +14,7 @@ const T = textos({
   sueltos: { es: 'Temas sueltos', en: 'Single tracks' },
   falta: { es: 'Falta analizarlo (o cambió desde el análisis)', en: 'It still needs to be analyzed (or it changed since the analysis)' },
   silencio: { es: 'Es silencio: no se puede medir', en: 'It is silence: it cannot be measured' },
-  libreria: { es: 'La librería de tags no puede abrir este archivo: no se toca', en: 'The tag library cannot open this file: it is not touched' },
+  libreria: { es: 'PAILA no puede abrir los tags de este archivo: no se toca', en: "PAILA can't open this file's tags: it is not touched" },
   mismo: { es: 'Ya tiene este mismo volumen parejo', en: 'It already has this same even volume' },
 })
 

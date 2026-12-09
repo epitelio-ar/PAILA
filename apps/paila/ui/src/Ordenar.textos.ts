@@ -2,19 +2,19 @@
 import { cant, textos } from '@paila/shared/idioma'
 
 export const T = textos({
-  titulo: { es: 'Ordenar', en: 'Organize' },
+  titulo: { es: 'Ordenar todo', en: 'Organize everything' },
   sub: { es: 'Todo lo que PAILA propone para tu música, en un solo lugar y con un solo Aplicar.', en: 'Everything PAILA suggests for your music, in one place and with a single Apply.' },
   ayuda: {
     es: 'PAILA arma esta lista sola: los **repetidos** comprobados, los **nombres** que arreglan tus reglas, lo que trajo **internet**, las **tapas** y cada tema **a su carpeta**. Lo seguro ya viene tildado; lo dudoso queda arriba, en **Para decidir vos**. Destildá lo que no quieras: queda a la vista y no se aplica. Nada se toca hasta que apretás **Aplicar**, y todo se puede deshacer desde el Historial.',
-    en: 'PAILA builds this list on its own: confirmed **repeats**, the **names** your rules fix, what came from the **internet**, the **covers** and each track **into its folder**. The safe things come ticked; the doubtful ones stay on top, in **For you to decide**. Untick what you don’t want: it stays in view and isn’t applied. Nothing is touched until you press **Apply**, and everything can be undone from the History.',
+    en: 'PAILA builds this list on its own: confirmed **repeats**, the **names** your rules fix, what came from the **internet**, the **covers** and each track **into its folder**. The safe things come ticked; the doubtful ones stay on top, in **For you to decide**. Untick what you don’t want: it stays in view and isn’t applied. Nothing is touched until you press **Apply**, and everything can be undone from History.',
   },
   preparando: { es: 'Armando la lista: PAILA mira tus repetidos, tus nombres y adónde va cada tema…', en: 'Building the list: PAILA is checking your repeats, your names and where each track goes…' },
   calculando: { es: 'Calculando adónde va cada tema con esa forma…', en: 'Working out where each track goes with that layout…' },
   reArmando: { es: 'Poniendo la lista al día…', en: 'Bringing the list up to date…' },
   nadaSeToca: { es: 'Nada se toca hasta que apretás Aplicar, y después se puede deshacer.', en: 'Nothing is touched until you press Apply, and it can be undone afterwards.' },
-  borrarDef: { es: (k: number) => `Borrar definitivo ${k === 1 ? 'el tema' : `los ${k} temas`} de la papelera`, en: (k: number) => `Delete ${k === 1 ? 'the track' : `the ${k} tracks`} going to the trash for good` },
+  borrarDef: { es: (k: number) => `Borrar definitivo ${k === 1 ? 'el tema que iba' : `los ${k} temas que iban`} a la papelera`, en: (k: number) => `Delete ${k === 1 ? 'the track' : `the ${k} tracks`} going to the trash for good` },
   borrarDefTip: { es: 'En vez de ir a la papelera de PAILA, se borran para siempre: libera el lugar enseguida y no se puede deshacer.', en: "Instead of going to PAILA's trash, they're deleted for good: the space is freed right away and it can't be undone." },
-  deshacerTip: { es: 'Todo lo que hace Aplicar queda en el Historial como una tanda, y se deshace entera. Lo que va a la papelera de PAILA se puede restaurar.', en: 'Everything Apply does goes into the History as one batch, and it can be undone whole. What goes to PAILA’s trash can be restored.' },
+  deshacerTip: { es: 'Todo lo que hace Aplicar queda en el Historial como una tanda, y se deshace entera. Lo que va a la papelera de PAILA se puede restaurar.', en: 'Everything Apply does goes into History as one batch, and it can be undone whole. What goes to PAILA’s trash can be restored.' },
   // la pregunta de las carpetas
   comoCarpetas: { es: '¿Cómo querés tus carpetas?', en: 'How do you want your folders?' },
   comoCarpetasSub: { es: 'Te lo pregunto una sola vez. Elegí una forma: abajo ves cómo quedan dos temas tuyos. Todavía no se mueve nada.', en: 'I ask only once. Pick a way: below you see how two of your tracks end up. Nothing moves yet.' },

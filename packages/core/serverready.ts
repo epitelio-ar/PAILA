@@ -18,7 +18,7 @@ const T = textos({
   organize: { es: 'Organizar carpetas', en: 'Organize folders' },
   online: { es: 'Completar desde internet', en: 'Fill in from the internet' },
   biblioteca: { es: 'Biblioteca', en: 'Library' },
-  discosTapas: { es: 'Discos → Tapas', en: 'Albums → Covers' },
+  discosTapas: { es: 'Discos y tapas', en: 'Albums and covers' },
   artista: { es: 'Temas sin artista', en: 'Tracks with no artist' },
   artistaPor: { es: 'El servidor agrupa por artista: sin ese dato el tema queda en "Artista desconocido".', en: 'The server groups by artist: without it, the track ends up under "Unknown artist".' },
   titulo: { es: 'Temas sin título', en: 'Tracks with no title' },
@@ -43,8 +43,8 @@ const T = textos({
   pistaPor: { es: 'Sin número de pista, el disco se escucha en orden alfabético y no en el orden original.', en: 'Without track numbers, the album plays in alphabetical order instead of the original order.' },
   tapas: { es: 'Discos sin tapa', en: 'Albums with no cover' },
   tapasPor: {
-    es: 'El servidor muestra la tapa embebida en los temas o el cover.jpg de la carpeta. Sin ninguna de las dos, el disco aparece con un cuadro gris (algunos la buscan en internet, pero no siempre la encuentran).',
-    en: "The server shows the cover embedded in the tracks or the folder's cover.jpg. Without either one, the album shows up as a gray square (some servers look for it on the internet, but they don't always find it).",
+    es: 'El servidor muestra la tapa que está adentro de los temas o el cover.jpg de la carpeta. Sin ninguna de las dos, el disco aparece con un cuadro gris (algunos la buscan en internet, pero no siempre la encuentran).',
+    en: "The server shows the cover stored inside the tracks or the folder's cover.jpg. Without either one, the album shows up as a gray square (some servers look for it on the internet, but they don't always find it).",
   },
 })
 

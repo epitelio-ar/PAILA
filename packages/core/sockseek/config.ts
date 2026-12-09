@@ -19,7 +19,8 @@ export interface FindEnv {
 const isFile = (f: string) => { try { return fs.statSync(f).isFile() } catch { return false } }
 
 /**
- * El sockseek con freno de NAPIA (apps/napia/sockseek-freno): su versión termina en "napia" (3.0.6-napia.1). Frena las
+ * El sockseek con freno de NAPIA (apps/napia/sockseek-freno): su versión termina en "napia" (3.1.0-napia.1;
+ * el instalador lleva esa justa: VERSION_SOCKSEEK en scripts/preparar-instalador.mjs). Frena las
  * miles de conexiones que abre cada búsqueda con el puerto cerrado, que traban muchos routers (ver router.ts).
  */
 export const tieneFreno = (version: string | null) => !!version && /-napia\b/i.test(version)

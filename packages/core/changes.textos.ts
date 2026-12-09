@@ -21,7 +21,7 @@ export const T = textos({
   yaNoEsta: { es: 'El archivo ya no está', en: 'The file is no longer there' },
   yaExiste: { es: (name: string) => `Ya existe un archivo llamado ${name}`, en: (name: string) => `There is already a file called ${name}` },
   // al guardar (changes-write.ts)
-  libreria: { es: (det: string) => `La librería de tags no pudo escribir este archivo (${det}). No se tocó.`, en: (det: string) => `The tag library couldn't write this file (${det}). It was not touched.` },
+  libreria: { es: (det: string) => `No se pudieron escribir los datos de este archivo (${det}). No se tocó.`, en: (det: string) => `Couldn't write this file's details (${det}). It was not touched.` },
   serato: { es: 'La grilla y los cues de Serato no quedaron guardados', en: 'The Serato grid and cues were not saved' },
   tapa: { es: 'La tapa no quedó guardada', en: 'The cover was not saved' },
   volumen: { es: 'El volumen parejo (ReplayGain) no quedó guardado', en: 'The even volume (ReplayGain) was not saved' },

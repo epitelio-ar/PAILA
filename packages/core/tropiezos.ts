@@ -18,6 +18,7 @@ export type TipoTropiezo =
   | 'noEncontrado' // NAPIA: temas que no se encontraron o fallaron
   | 'disco' // NAPIA: un disco que no apareció con el nombre escrito, o la carpeta entera que no llegó
   | 'error' // un error suelto anotado en el registro
+  | 'lento' // un pedido de la ventana que dejó ocupado el proceso principal (core/vigia.ts)
 
 export interface Tropiezo { tipo: TipoTropiezo; app: 'PAILA' | 'NAPIA'; detalle: Record<string, unknown> }
 

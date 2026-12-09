@@ -6,7 +6,7 @@ Las dos apps hablan igual. Esta guía es lo que hay que mirar antes de escribir 
 - **Castellano rioplatense, de vos**: "elegí", "mirá", "podés". Nada de "usted" ni de "tú".
 - **Frases cortas, con verbos.** Lo que pasó y qué hacer: "Listo: se aplicaron 614 cambios." / "No se pudo escribir el archivo. Probá de nuevo."
 - **Sin jerga sin explicar.** Si hay que usar un término técnico, lleva su ⓘ (`<Info tip="…" />`) con una explicación de una o dos frases. Ejemplos de términos que siempre llevan ⓘ: huella acústica, ReplayGain, lossless, BPM, tono (Camelot), kbps.
-- **Tranquilo, sin alarmas.** PAILA no rompe nada y se puede deshacer: el tono lo transmite ("Se puede deshacer desde el Historial"). Los avisos rojos son solo para cuando algo falló de verdad.
+- **Tranquilo, sin alarmas.** PAILA no rompe nada y se puede deshacer: el tono lo transmite ("Se puede deshacer desde el Historial"). Pero borrar de verdad existe ("Vaciar papelera", "Borrar definitivo"): nunca escribir "PAILA no borra nada". Los avisos rojos son solo para cuando algo falló de verdad.
 - **Los números van con punto de miles y coma decimal** (4.705 temas, 51,8 GB) y en letra de ancho fijo (`.num`) cuando están en columnas.
 - **Mascota y festejos solo en pantallas vacías y cuando algo terminó bien**, nunca en el medio del trabajo.
 
@@ -22,16 +22,16 @@ Mismas palabras en las dos apps. Si una pantalla dice otra cosa para lo mismo, s
 | Nota de calidad | **Nota** A+ … F (la mejor es A+) | "Rating", "Score", "Puntaje" |
 | Lo que falta o suena mal, para conseguir | **Faltan o suenan mal** (con artículo: "la lista «Faltan o suenan mal»"; hasta el 31/10 se llamó "Lista para conseguir") | "Wishlist", "Lista de deseos", "Lista para conseguir" |
 | Lo que llegó de afuera y falta revisar | **Bandeja** | "Inbox", "Entrada" |
-| Dónde va lo que se saca | **Papelera** (de PAILA, restaurable) | "Borrar", "Eliminar" (nada se borra de verdad) |
-| Lo que va a pasar antes de aplicar | **Vista previa** y **Cambios pendientes** | "Preview", "Staging" |
+| Dónde va lo que se saca | **Papelera** (de PAILA, restaurable) · para borrar de verdad: **Vaciar papelera** o **Borrar definitivo** | "PAILA no borra nada" |
+| Lo que va a pasar antes de aplicar | **Vista previa** y **lo que vas a aplicar** (la barra de arriba, «Para aplicar») | "Preview", "Staging", "Cambios pendientes" (nombre viejo en pantalla) |
 | Volver atrás | **Deshacer** (desde el **Historial**) | "Revertir", "Rollback" |
 | Cuando algo terminó | **Listo** | "Completado exitosamente" |
 | Cuando algo falló | **No se pudo …** + qué hacer | "Error:" + código, sin explicación |
 | Cuando no hay nada para hacer | "No hay nada para …" | pantallas en blanco |
 | Las estadísticas de la Música (pantalla) | **Estadísticas** | "Tu colección" (colección ya es Música, Producción, Inéditos…) |
 | La pantalla de exportar e importar con Rekordbox, Traktor, Serato, VirtualDJ y Engine DJ | **Programas de DJ** | "Rekordbox y cabina" (era de cuando solo había Rekordbox) |
-| El grupo de la barra que se ve con el interruptor de DJ | **DJ y producción** (igual que el interruptor "Herramientas para DJ y producción") | "Para DJs" |
-| El grupo de conseguir mejores versiones, el volumen y los silencios | **Mejorar el sonido** | "Mejorar la calidad" |
+| La pestaña que se ve con las herramientas para DJ | **DJ** (adentro, "DJ y producción", igual que el interruptor "Herramientas para DJ y producción") | "Para DJs" |
+| La pestaña de conseguir mejores versiones, el volumen y los silencios | **Sonido** | "Mejorar el sonido", "Mejorar la calidad" |
 | La colección de demos y promos propios | **Inéditos** | "Proyectos" (los proyectos de Ableton son otra cosa) |
 | Mover tus temas a carpetas ordenadas | **Organizar carpetas** (la pantalla y la acción) | "el Organizador", "Organizador de carpetas" |
 
@@ -65,7 +65,7 @@ El inglés sigue las mismas reglas: **de "you"**, frases cortas con verbos, sin 
 | Nota (A+ … F) · Calidad real · Trucho | Grade (A+ … F) · Real quality · Bogus |
 | Faltan o suenan mal · Bandeja | Missing or low quality · Inbox |
 | Papelera (de PAILA) · Vaciar papelera | Trash (PAILA's own) · Empty trash |
-| Vista previa · Cambios pendientes · Aplicar | Preview · Pending changes · Apply |
+| Vista previa · lo que vas a aplicar · Aplicar | Preview · what you are going to apply · Apply |
 | Deshacer · Historial | Undo · History |
 | Listo · No se pudo … | Done · Couldn't … (+ what to do) |
 | No hay nada para … | Nothing to … |
@@ -77,9 +77,9 @@ El inglés sigue las mismas reglas: **de "you"**, frases cortas con verbos, sin 
 | Discos y tapas · Volumen parejo | Albums and covers · Even volume |
 | Llevar la música · Estadísticas | Take your music along · Stats |
 | Herramientas para DJ y producción · Modo cabina | DJ and production tools · Booth mode |
-| DJ y producción (grupo) · Programas de DJ · Armar un set | DJ and production · DJ software · Build a set |
-| Mejorar el sonido (grupo) · Recortar silencios | Improve the sound · Trim silences |
-| Traer y llevar (grupo) · Traer una lista | Bring in and take out · Bring in a list |
+| DJ y producción · Programas de DJ · Armar un set | DJ and production · DJ software · Build a set |
+| Sonido (pestaña) · Recortar silencios | Sound · Trim silences |
+| Llevar (pestaña) · Traer una lista · pendrive | Take along · Bring in a list · USB stick |
 | Respaldos · Pasar a otra compu | Backups · Move to another computer |
 | Para mirar a mano | To check by hand |
 | Producción · Inéditos · Sample packs | Production · Unreleased · Sample packs |

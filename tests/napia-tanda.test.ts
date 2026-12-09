@@ -167,6 +167,30 @@ describe('otra búsqueda para lo que no se encontró', () => {
     expect(vs[0].cambios).toEqual(['Sin «(feat. Snow)»', 'Sin «- Remastered 2019»', 'Sin «feat. Snow» en el artista'])
     expect(v('Alguien', '(Intro)')).toEqual([])
   })
+
+  // historial real de NAPIA en la PC del autor (08/12): la clase entera, no solo el ejemplo
+  it('las bandas con coma en el nombre no se parten en la coma', () => {
+    expect(sugerida(v('Earth, Wind & Fire & The Emotions', 'Boogie Wonderland'))).toMatchObject({ artist: 'Earth, Wind & Fire' })
+    expect(sugerida(v('Earth, Wind & Fire, The Emotions', 'Boogie Wonderland'))).toMatchObject({ artist: 'Earth, Wind & Fire' })
+    expect(v('Crosby, Stills, Nash & Young', 'Ohio')).toEqual([])
+    expect(v('Emerson, Lake & Palmer', 'Lucky Man')).toEqual([])
+    expect(v('Peter, Paul and Mary', 'Puff the Magic Dragon')).toEqual([])
+    expect(sugerida(v('Emerson, Lake & Palmer feat. Alguien', 'Lucky Man'))).toMatchObject({ artist: 'Emerson, Lake & Palmer' })
+    // lo de siempre sigue igual: "Chris Lake, Fisher" son dos
+    expect(sugerida(v('Feid, Young Miko', 'Classy 101'))).toMatchObject({ artist: 'Feid' })
+    expect(sugerida(v('Chris Lake, Fisher', 'Losing It'))).toMatchObject({ artist: 'Chris Lake' })
+  })
+
+  it('el sello o el catálogo entre corchetes se saca (no queda como paréntesis); la versión entre corchetes se queda', () => {
+    expect(v('Franco Smith', 'Galaxy (Original Mix) [IAMT RED]')[0]).toMatchObject({ tipo: 'limpia', title: 'Galaxy' })
+    expect(v('Artbat', 'Horizon [Afterlife]')[0]).toMatchObject({ title: 'Horizon', cambios: ['Sin «[Afterlife]»'] })
+    expect(v('Artbat', 'Horizon [CAT123] (Extended Mix)')[0]).toMatchObject({ title: 'Horizon (Extended Mix)' })
+    expect(sugerida(v('Fisher', 'Losing It [Chris Lake Remix]'))?.title ?? 'Losing It [Chris Lake Remix]').toMatch(/Remix/)
+  })
+
+  it('" | " como en los títulos de YouTube es otra parte del título', () => {
+    expect(sugerida(v('Lalo Schifrin', 'Mission Impossible Theme | Official Audio'))).toMatchObject({ title: 'Mission Impossible Theme' })
+  })
 })
 
 describe('en inglés', () => {

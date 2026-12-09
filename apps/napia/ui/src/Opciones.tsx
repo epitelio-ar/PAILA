@@ -5,12 +5,13 @@ import { Aviso, Boton, Casilla, Info, Paso, Ruta } from '@paila/diseno'
 import type { Calidad, Destino, Disco, IndexSummary, NapiaOptions, YaTenes } from '@paila/shared/napia'
 import { num, textos } from '@paila/shared/idioma'
 import { TIP, n } from './textos'
+import { Velocidad } from './Velocidad'
 
 const T = textos({
   titulo: { es: 'Dónde y cómo', en: 'Where and how' },
   dondeSeGuarda: { es: 'Dónde se guarda lo que baje', en: 'Where your downloads are saved' },
   elegirOtra: { es: 'Elegir otra', en: 'Choose another' },
-  volverA: { es: 'Volver a Música\\NAPIA', en: 'Back to Música\\NAPIA' },
+  volverA: { es: 'Volver a Música\\NAPIA', en: 'Back to Music\\NAPIA' },
   abrir: { es: 'Abrir', en: 'Open' },
   cadaLista: {
     es: ' Cada lista va en su propia carpeta, con su nombre («Mi lista»). Si la volvés a bajar otro día, lo nuevo se suma ahí y lo que ya tenías no se baja de nuevo. Lo que está bajando queda aparte y aparece ahí cuando termina.',
@@ -52,8 +53,8 @@ const T = textos({
   },
   nombres: { es: 'Que llegue con el nombre arreglado', en: 'Arrive with the name fixed' },
   nombresDetalle: {
-    es: 'Cada tema llega como «Artista - Título», con ese artista y ese título en los tags, como en la lista.',
-    en: 'Each track arrives as “Artist - Title”, with that artist and title in its tags, just like in the list.',
+    es: 'Cada tema llega como «Artista - Título», como en la lista, y con esos datos guardados adentro del archivo.',
+    en: 'Each track arrives as “Artist - Title”, just like in the list, with those details saved inside the file.',
   },
   estudio: { es: 'Preferir la versión de estudio', en: 'Prefer the studio version' },
   estudioDetalle: { es: 'Si dice «en vivo», «acústico» o «demo», busca la de estudio.', en: 'If it says “live”, “acoustic” or “demo”, it looks for the studio one.' },
@@ -70,10 +71,10 @@ const T = textos({
   verCuales: { es: 'Ver cuáles', en: 'See which' },
   notaDe: { es: (g: string) => `nota ${g}: se reemplaza`, en: (g: string) => `grade ${g}: gets replaced` },
   yaSeBajo: { es: 'Esta lista ya se bajó antes: ', en: 'This list was downloaded before: ' },
-  yaEstan: { es: ' ya están (se saltean), ', en: ' are already there (skipped), ' },
-  noSeEncontraron: { es: ' no se encontraron (se vuelven a buscar)', en: " weren't found (they're searched for again)" },
-  noLlegaron: { es: ' no llegaron a terminar', en: " didn't finish" },
-  aMedias: { es: ' quedaron a medio bajar', en: ' were left half-downloaded' },
+  yaEstan: { es: (k: number): string => (k === 1 ? ' ya está (se saltea), ' : ' ya están (se saltean), '), en: (k: number): string => (k === 1 ? ' is already there (skipped), ' : ' are already there (skipped), ') },
+  noSeEncontraron: { es: (k: number): string => (k === 1 ? ' no se encontró (se vuelve a buscar)' : ' no se encontraron (se vuelven a buscar)'), en: (k: number): string => (k === 1 ? " wasn't found (it's searched for again)" : " weren't found (they're searched for again)") },
+  noLlegaron: { es: (k: number): string => (k === 1 ? ' no llegó a terminar' : ' no llegaron a terminar'), en: (): string => " didn't finish" },
+  aMedias: { es: (k: number): string => (k === 1 ? ' quedó a medio bajar' : ' quedaron a medio bajar'), en: (k: number): string => (k === 1 ? ' was left half-downloaded' : ' were left half-downloaded') },
   libres: { es: (d: string) => `: hay ${d} libres`, en: (d: string) => `: ${d} free` },
   queda: {
     es: (nombre: string, tipo: string, libre: string) => `Queda en ${nombre}${tipo}${libre}.`,
@@ -156,6 +157,7 @@ export default function Opciones({ destino, onDestino, options, onOptions, previ
         <Casilla checked={options.preferirEstudio !== false} disabled={disabled} onChange={(v) => onOptions({ ...options, preferirEstudio: v })} label={T.estudio} detail={T.estudioDetalle} info={TIP.estudio} />
         <Casilla checked={options.primeros != null} disabled={disabled} onChange={(v) => onOptions({ ...options, primeros: v ? 5 : null })} label={T.probar} detail={T.probarDetalle} info={TIP.probar} />
       </div>
+      <Velocidad options={options} disabled={disabled} onOptions={onOptions} />
       {yaTenes && (yaTenes.tenes.length > 0 || yaTenes.mejorar.length > 0) && (
         <Aviso style={{ marginTop: 'var(--sp-3)' }}>
           {yaTenes.tenes.length > 0 && T.yaTenes(yaTenes.tenes.length, yaTenes.faltan.length)}
@@ -171,7 +173,7 @@ export default function Opciones({ destino, onDestino, options, onOptions, previ
       )}
       {previous && previous.bajados + previous.noEncontrados + previous.pendientes > 0 && (
         <Aviso style={{ marginTop: 'var(--sp-3)' }}>
-          {T.yaSeBajo}{n(previous.bajados)}{T.yaEstan}{n(previous.noEncontrados)}{T.noSeEncontraron}{previous.pendientes ? `, ${n(previous.pendientes)}${T.noLlegaron}` : ''}{previous.aMedias ? <>, {n(previous.aMedias)}{T.aMedias}<Info tip={TIP.aMedias} /></> : ''}.
+          {T.yaSeBajo}{n(previous.bajados)}{T.yaEstan(previous.bajados)}{n(previous.noEncontrados)}{T.noSeEncontraron(previous.noEncontrados)}{previous.pendientes ? `, ${n(previous.pendientes)}${T.noLlegaron(previous.pendientes)}` : ''}{previous.aMedias ? <>, {n(previous.aMedias)}{T.aMedias(previous.aMedias)}<Info tip={TIP.aMedias} /></> : ''}.
         </Aviso>
       )}
     </Paso>

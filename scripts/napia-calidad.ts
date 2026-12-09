@@ -5,24 +5,27 @@
 //                                                                     laboratorio (MP3 inflados, FLAC falsos y buenos)
 //   node scripts/run-ts.mjs scripts/napia-calidad.ts <lista.txt>     de verdad, con sockseek y tu cuenta de Soulseek
 // Siempre baja a D:\PAILA-trabajo\napia-calidad-… (o a PAILA_TRABAJO): nunca a la Música ni a la carpeta de Soulseek.
+// NAPIA_PRUEBA_EXE=<sockseek.exe>: usa ese sockseek (por ejemplo, uno con freno armado aparte), como si lo hubieras elegido a mano.
 // Las capturas van a docs/pruebas/napia-calidad-<día>/ (--capturas <prefijo>; --calidad buena|sinperdida|cualquiera; --cortar <s>:
 // aprieta «Cortar» a los tantos segundos; --reemplazo: con --falso, la lista llega como desde la lista «Faltan o suenan mal» de PAILA, con
 // la nota de tu copia de dos temas: uno consigue una mejor y el otro no; --lentas: con --falso, baja 4 a la vez y suma fuentes
 // lentísimas: «Roxanne» va lenta y otro usuario la tiene bien; «Yo Ya Sé» llega trucho y su 2.ª fuente va lenta; --uso-real: con
 // --falso, lo del 24/10: «Salgo Pa' la Calle» llega primero como la acapella, los archivos se llaman como en Soulseek (llegan con
 // el nombre de la lista) y uno con «feat.» no se encuentra (para «Buscar de otra forma» dentro de la lista); --tramos: con --falso, la
-// lista de a 2 temas (lo trucho se reemplaza antes del tramo siguiente) y una fuente trucha y lentísima que corta la muestra.
+// lista de a 2 temas (lo trucho se reemplaza antes del tramo siguiente) y una fuente trucha y lentísima que corta la muestra;
+// --metricas <archivo.json>: las cuentas para comparar formas de bajar (primer tema, temas por hora, huecos, truchos: napia-metricas.ts).
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { abrirApp } from './conducir'
 import { napiaCsv } from '@paila/core/listexport'
+import { Metricas } from './napia-metricas'
 import type { CopiaTuya, EntradaHistorial, RunStatus } from '@paila/shared/napia'
 
 const args = process.argv.slice(2)
 const opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : null)
 const falso = args.includes('--falso')
-const lista = args.find((a) => !a.startsWith('--') && a !== opt('--capturas') && a !== opt('--calidad') && a !== opt('--cortar'))
+const lista = args.find((a) => !a.startsWith('--') && a !== opt('--capturas') && a !== opt('--calidad') && a !== opt('--cortar') && a !== opt('--metricas'))
 const capturas = opt('--capturas') ?? (falso ? 'falso' : 'real')
 const calidad = opt('--calidad') ?? 'buena'
 const cortar = Number(opt('--cortar')) || 0
@@ -38,7 +41,7 @@ const prohibidas = ['D:\\Música', 'D:\\Soulseek'].map((p) => p.toLowerCase())
 if (prohibidas.some((p) => base.toLowerCase().startsWith(p))) throw new Error(`No se baja a ${base}`)
 const datos = path.join(base, 'datos'), destino = path.join(base, 'NAPIA')
 fs.mkdirSync(datos, { recursive: true })
-fs.writeFileSync(path.join(datos, 'napia.json'), JSON.stringify({ destino, options: { calidad, sacarRemaster: true, primeros: null, saltearTenes: false } }))
+fs.writeFileSync(path.join(datos, 'napia.json'), JSON.stringify({ destino, options: { calidad, sacarRemaster: true, primeros: null, saltearTenes: false }, ...(process.env.NAPIA_PRUEBA_EXE ? { exe: process.env.NAPIA_PRUEBA_EXE } : {}) }))
 
 // sin Soulseek: cada tema lo "comparten" uno o más usuarios, cada uno con un archivo del laboratorio
 const LAB = process.env.PAILA_CORPUS || 'C:\\PAILA-laboratorio'
@@ -80,13 +83,14 @@ if (falso && args.includes('--tramos')) Object.assign(process.env, { FALSO_JOBS:
 // el registro de la app, fuera de la carpeta de la prueba (queda abierto hasta que termina el guion y no se podría borrar)
 const registro = path.join(os.tmpdir(), `${path.basename(base)}.log`)
 const app = await abrirApp(datos, { napia: true, tamano: '1200x1100', log: registro })
-const t0 = Date.now()
+const t0 = Date.now(), metricas = new Metricas(t0)
 try {
   await app.js(`(async () => { const l = await window.napia.parseText(${JSON.stringify(texto)}, 'Prueba calidad'); await window.napia.sumarATanda(l); await window.napia.start(); return 1 })()`)
   let s: RunStatus | null = null, vistaCaptura = false
   for (;;) {
-    await espera(3000)
+    await espera(2000)
     s = await app.js<RunStatus>('window.napia.status()')
+    metricas.ver(s)
     const q = s.calidad
     console.log(`${Math.round((Date.now() - t0) / 1000)} s · ${s.counts.bajado} bajados · revisando ${q?.revisando ?? 0} · truchos ${q?.descartados ?? 0} · reemplazados ${q?.reemplazados ?? 0}${q?.buscandoOtra ? ' · buscando otra fuente' : ''}`)
     if (!vistaCaptura && (q?.buscandoOtra || (q?.descartados ?? 0) > 0)) { vistaCaptura = true; await app.js(alPaso3); await app.captura(path.join(CARPETA, `${capturas}-durante.png`)) }
@@ -98,6 +102,7 @@ try {
       console.log(`Cortado: contestó con la lista ${r.finished ? 'cerrada' : 'TODAVÍA ABIERTA'} (${r.tracks.filter((t) => t.calidad?.estado === 'revisando').length} revisando)`)
     }
   }
+  if (opt('--metricas')) console.log('Métricas:', JSON.stringify(metricas.guardar(opt('--metricas')!, s, { lista: lista ?? 'falso' })))
   await espera(1500)
   await app.js(alPaso3)
   await app.captura(path.join(CARPETA, `${capturas}-bajada.png`))

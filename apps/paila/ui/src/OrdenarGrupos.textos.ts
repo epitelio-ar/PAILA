@@ -4,7 +4,7 @@ import { cant, textos } from '@paila/shared/idioma'
 export const T = textos({
   rep: { es: 'Repetidos', en: 'Repeats' },
   repDice: { es: 'Copias de más del mismo tema: van a la papelera y se queda la mejor.', en: 'Extra copies of the same track: they go to the trash and the best one stays.' },
-  repTip: { es: 'Solo lo comprobado: el mismo archivo, el mismo audio o el mismo sonido. Lo que se parece solo por el nombre va a Para decidir vos. La papelera de PAILA no borra: se puede restaurar.', en: 'Only what is confirmed: the same file, the same audio or the same sound. What only looks alike by name goes to For you to decide. PAILA’s trash doesn’t delete: it can be restored.' },
+  repTip: { es: 'Solo lo comprobado: el mismo archivo, el mismo audio o el mismo sonido. Lo que se parece solo por el nombre va a Para decidir vos. Lo que va a la papelera de PAILA se puede restaurar.', en: 'Only what is confirmed: the same file, the same audio or the same sound. What only looks alike by name goes to For you to decide. What goes to PAILA’s trash can be restored.' },
   nom: { es: 'Nombres y datos', en: 'Names and info' },
   nomDice: { es: 'Artista, título, disco y año bien escritos, según tus reglas.', en: 'Artist, title, album and year spelled right, by your rules.' },
   nomTip: { es: 'Lo que cambia son los datos que van adentro del archivo (los tags) y su nombre. Lo que escribiste a mano no se pisa.', en: 'What changes is the info inside the file (the tags) and its name. What you typed by hand is never overwritten.' },

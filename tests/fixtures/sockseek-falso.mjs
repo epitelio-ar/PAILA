@@ -10,9 +10,15 @@
 // (copiando ese archivo, con su extensión); si están todos vetados, nadie lo tiene. Un tercer dato "lenta" (["ana", "C:/x.mp3", "lenta"]):
 // ese usuario manda de a un byte cada 200 ms y nunca termina (para probar el corte de fuentes lentas, core/sockseek/lentitud.ts).
 // Un tercer dato "como:<nombre>": el archivo de ese usuario se llama así, como en Soulseek ("como:A - Tema (Acapella).mp3").
+// Un tercer dato "titulo": ese usuario solo aparece buscando sin artista (la vuelta «solo el título»). Con una condición preferida
+// "format=mp3" en el renglón de la lista, se elige primero un usuario con ese formato (como sockseek: la preferida del renglón gana).
 // Un disco (una fila sin título: la carpeta entera de una persona): FALSO_DISCOS=<json> da, por disco, los archivos de la carpeta de
 // alguien ({"Love and Sex": ["C:/x/01 - Uno.flac", …]}): se copian a <destino>/<lista>/<Artista - Disco>/. Sin el disco, nadie lo tiene.
 // FALSO_JOBS=<n>: baja n temas a la vez, como el sockseek de verdad (sin esto, de a uno). El índice se escribe tema por tema.
+// Con --input-type list (la lista continua, core/sockseek/entrada.ts): cada renglón es un CSV entre comillas y, si hay, sus usuarios
+// vetados ("banned-users=ana,beto"), solo para ese CSV; lo de cada CSV queda en <destino>/<lista>/<nombre del CSV>/, como en sockseek.
+// Un tercer dato "muda": ese usuario empieza a mandar y después no manda nada más (no contesta). FALSO_ARGS=<archivo>: anota los
+// argumentos de cada corrida (un renglón JSON por corrida).
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -28,7 +34,15 @@ log('[cli] Starting CLI session in local mode')
 if (process.env.FALSO_SIN_CUENTA) { log('[error] [cli] Soulseek login failed: Missing Soulseek username and password. Provide --user and --pass, or configure username/password.'); process.exit(1) }
 
 const cells = (line) => { const r = []; let c = '', q = false; for (let i = 0; i < line.length; i++) { const ch = line[i]; if (q) { if (ch === '"' && line[i + 1] === '"') { c += '"'; i++ } else if (ch === '"') q = false; else c += ch } else if (ch === '"') q = true; else if (ch === ',') { r.push(c); c = '' } else c += ch } r.push(c); return r }
-const rows = fs.readFileSync(csvPath, 'utf8').split(/\r?\n/).slice(1).filter(Boolean).map(cells).map(([artist, title, album, length]) => ({ artist, title, album, length }))
+if (process.env.FALSO_ARGS) fs.appendFileSync(process.env.FALSO_ARGS, JSON.stringify(args) + '\n')
+const leerCsv = (f, extra) => fs.readFileSync(f, 'utf8').split(/\r?\n/).slice(1).filter(Boolean).map(cells).map(([artist, title, album, length]) => ({ artist, title, album, length, ...extra }))
+const esLista = args.includes('--input-type') && args[args.indexOf('--input-type') + 1] === 'list'
+const rows = !esLista ? leerCsv(csvPath, {}) : fs.readFileSync(csvPath, 'utf8').split(/\r?\n/).filter((l) => l.trim()).flatMap((l) => {
+  const [, f, cond, pref] = l.match(/^"([^"]+)"(?:\s+"([^"]*)")?(?:\s+"([^"]*)")?/)
+  const ban = /banned-users=([^;]*)/.exec(cond ?? '')?.[1]?.split(',').filter(Boolean) ?? []
+  const formato = /format=([^;]*)/.exec(pref ?? '')?.[1]?.split(',') ?? null
+  return leerCsv(f, { ban, formato, sub: path.basename(f, path.extname(f)) })
+})
 const name = path.basename(csvPath, path.extname(csvPath))
 const dir = path.join(out, name)
 fs.mkdirSync(dir, { recursive: true })
@@ -40,7 +54,8 @@ fs.mkdirSync(path.dirname(indexFile), { recursive: true })
 const before = fs.existsSync(indexFile) ? fs.readFileSync(indexFile, 'utf8').split(/\r?\n/).slice(1).filter(Boolean).map(cells) : []
 // lo ya bajado, con dónde quedó (NAPIA lo mueve a la carpeta de la lista y corrige el índice)
 const done = new Map(before.filter((r) => r[6] === '1' || r[6] === '3').map((r) => [`${r[1]}|${r[3]}`, r[0]]))
-const index = []
+// como sockseek: lo de corridas anteriores sigue en el índice (un tema que se vuelve a anotar, cambia)
+const index = [...before]
 
 if (process.env.FALSO_LENTO) {
   const nieto = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' })
@@ -51,6 +66,8 @@ let ok = 0, failed = 0
 const cell = (v) => (/[",]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))
 // como sockseek: el índice se reescribe cada vez que un tema termina (si lo cortan, queda lo que ya terminó)
 const anotar = (fila) => {
+  const i = index.findIndex((r) => r[1] === fila[1] && r[3] === fila[3])
+  if (i >= 0) index.splice(i, 1)
   index.push(fila)
   fs.writeFileSync(indexFile, ['filepath,artist,album,title,length,tracktype,state,failurereason', ...index.map((r) => r.map(cell).join(','))].join('\n') + '\n')
 }
@@ -69,11 +86,15 @@ async function disco(r) {
 async function uno(r) {
   if (!r.title) return disco(r)
   // la fuente: el primer usuario que lo tiene y no está vetado (con FALSO_FUENTES)
-  const fuente = fuentes?.[r.title]?.find(([u]) => !vetados.includes(u)) ?? null
+  // "titulo": ese usuario solo aparece si se busca sin artista; con un formato preferido en el renglón, primero los de ese formato
+  const posibles = (fuentes?.[r.title] ?? []).filter(([u, , q]) => !vetados.includes(u) && !(r.ban ?? []).includes(u) && (q !== 'titulo' || !r.artist))
+  const fuente = (r.formato && posibles.find(([, f]) => r.formato.includes(path.extname(f).slice(1)))) || posibles[0] || null
   const ext = fuente ? path.extname(fuente[1]).slice(1) : 'mp3'
   // como sockseek: sin los caracteres que Windows no deja en un nombre ("Quevedo: Bzrp…")
   const como = typeof fuente?.[2] === 'string' && fuente[2].startsWith('como:') ? fuente[2].slice(5) : null
-  const file = path.join(dir, (como ?? `${r.artist} - ${r.title}.${ext}`).replace(/[<>:"/\\|?*]/g, '_'))
+  const sub = r.sub ? path.join(dir, r.sub) : dir
+  fs.mkdirSync(sub, { recursive: true })
+  const file = path.join(sub, (como ?? `${r.artist} - ${r.title}.${ext}`).replace(/[<>:"/\\|?*]/g, '_'))
   if (done.has(`${r.artist}|${r.title}`)) {
     const antes = done.get(`${r.artist}|${r.title}`) || file
     ev('track_state', { artist: r.artist, title: r.title, lifecycleState: 'Terminal', terminalOutcome: 'Skipped', skipReason: 'AlreadyExists', downloadPath: antes })
@@ -104,6 +125,8 @@ async function uno(r) {
     // un usuario lentísimo: un byte cada 200 ms, nunca termina (hasta que lo corten)
     for (let b = size / 2; ; b++) { await sleep(200); ev('download_progress', { jobId: 'j', bytesTransferred: b, totalBytes: size, percent: Math.round((b / size) * 1000) / 10 }) }
   }
+  // un usuario que no contesta más: ni un byte, nunca termina (hasta que lo corten)
+  if (fuente?.[2] === 'muda') for (;;) await sleep(1000)
   if (process.env.FALSO_LENTO) await sleep(30000)
   if (/Falla/.test(r.title)) {
     ev('track_state', { artist: r.artist, title: r.title, lifecycleState: 'Terminal', terminalOutcome: 'Failed', failureReason: 'AllDownloadsFailed' })

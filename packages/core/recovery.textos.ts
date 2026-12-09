@@ -15,7 +15,7 @@ export const OP_NAME: Readonly<Record<string, string>> = textos({
   bandeja: { es: 'Bandeja: pasar a usados/ o no-sirvió/', en: 'Inbox: move to usados/ or no-sirvió/' },
   abrir: { es: 'Sacar de un ZIP o RAR', en: 'Take out of a ZIP or RAR' }, 'deshacer-abrir': { es: 'Deshacer lo sacado de un ZIP o RAR', en: 'Undo what was taken out of a ZIP or RAR' },
   'zip-papelera': { es: 'Mandar un ZIP o RAR a la papelera', en: 'Send a ZIP or RAR to the trash' }, 'zip-restaurar': { es: 'Restaurar un ZIP o RAR de la papelera', en: 'Restore a ZIP or RAR from the trash' },
-  copia: { es: 'Copiar afuera de tu Música (pendrive, celular u otro programa)', en: 'Copy outside your Music (USB drive, phone or another app)' },
+  copia: { es: 'Copiar afuera de tu Música (pendrive, celular u otro programa)', en: 'Copy outside your Music (USB stick, phone or another app)' },
   separar: { es: 'Separar voz: guardar la acapella y el instrumental', en: 'Separate vocals: save the acapella and the instrumental' }, 'deshacer-separar': { es: 'Deshacer lo separado (a la papelera)', en: 'Undo what was separated (to the trash)' },
 })
 
@@ -42,7 +42,7 @@ export const T = textos({
   // mover (organizar, papelera, restaurar, limpieza)
   noSeMovio: { es: ((n) => `No se llegó a mover: "${n}" quedó donde estaba.`) as S, en: ((n) => `It was never moved: "${n}" stayed where it was.`) as S },
   niUnoNiOtro: {
-    es: (n: string, a: string, b: string) => `"${n}" no está ni en ${a} ni en ${b}. No se cambió nada en la base: volvé a escanear y fijate si aparece como desaparecido.`,
+    es: (n: string, a: string, b: string) => `"${n}" no está ni en ${a} ni en ${b}. No se cambió nada en PAILA: volvé a escanear y fijate si aparece como desaparecido.`,
     en: (n: string, a: string, b: string) => `"${n}" isn't in ${a} or in ${b}. Nothing was changed in PAILA: scan again and see if it shows up as missing.`,
   },
   aLaPapelera: { es: 'a la papelera', en: 'to the trash' },
@@ -52,7 +52,7 @@ export const T = textos({
   // tags
   noSeEncuentra: { es: ((n) => `No se encuentra "${n}".`) as S, en: ((n) => `"${n}" can't be found.`) as S },
   hayCopia: { es: ((b) => ` Hay una copia de resguardo en ${b}.`) as S, en: ((b) => ` There's a backup copy in ${b}.`) as S },
-  otraVezPendientes: { es: 'El cambio sigue en Cambios pendientes: podés aplicarlo de nuevo.', en: 'The change is still in Pending changes: you can apply it again.' },
+  otraVezPendientes: { es: 'El cambio sigue en lo que vas a aplicar: podés aplicarlo de nuevo.', en: 'The change is still in what you are going to apply: you can apply it again.' },
   otraVezHistorial: { es: 'Podés deshacerlo de nuevo desde el Historial.', en: 'You can undo it again from the History.' },
   sinCopia: {
     es: ((n) => `Se cortó mientras se guardaban los tags de "${n}" y no se encontró la copia de resguardo. Escuchalo para ver si suena bien.`) as S,

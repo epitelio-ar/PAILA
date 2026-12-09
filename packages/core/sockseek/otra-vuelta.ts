@@ -15,15 +15,28 @@ import { loose } from '../names'
 import { sugerida, variantes } from './reintento'
 
 /**
- * sockseek a fondo, solo para las búsquedas de otra vuelta (la lista normal sigue precisa y rápida):
- * - `--fallback-level 3`: sin resultados, prueba con el primer artista, con cada uno y después solo con el título o el disco;
- * - `--artist-maybe-wrong`: además busca sin el artista (los bloqueados y los mal escritos);
- * - `--pref-strict-artist`: entre lo que sirve, primero lo que tiene el artista en la ruta (que no traiga otro tema con el
- *   mismo nombre de otra banda);
+ * sockseek a fondo, solo para las búsquedas de otra vuelta (la lista normal sigue precisa y rápida). Probado con los temas que
+ * NAPIA no consiguió en la PC del autor (docs/pruebas/napia-a-fondo-2026-12-08.md):
+ * - `--desperate`: además de "artista título", busca solo el artista, solo el disco y solo el título, y filtra lo que vuelve.
+ *   Saca a los artistas que Soulseek bloquea (Ariana Grande: "sweetener" aparece buscando el título) y a los temas que solo
+ *   están dentro de la carpeta de su disco ("El Bordo - Así" no aparece; "En la vereda de enfrente" trae el disco entero).
+ * - `--strict-title`: el título tiene que estar en el nombre del archivo. Buscando solo el disco o solo el título vuelven
+ *   carpetas enteras, y sin esto elegía otro tema de la misma carpeta ("sweetener" → "borderline.flac").
+ * - `--pref-strict-artist`: entre lo que sirve, primero lo que tiene el artista en la ruta.
  * - `--remove-brackets`: sin lo que va entre corchetes ("Galaxy (Original Mix) [IAMT RED]": el sello o el catálogo).
+ * NO `--artist-maybe-wrong` (1.0.5): con eso sockseek no mira el artista y trae temas de otros con el mismo título
+ * ("Ariana Grande - better off" → Foo Fighters, "La Mancha de Rolando - Antes" → Juana Molina, prueba real 08/12).
+ * Hasta 1.0.5 decía también `--fallback-level 3`, que el sockseek de NAPIA (3.0.6) no tiene: salía al toque con "Unknown
+ * argument" y la otra vuelta y "Buscar de otra forma" no buscaban nada. Cada opción que NAPIA le pasa a sockseek se compara con
+ * su ayuda en tests/napia-opciones.test.ts (la de la 3.1.0 y la de la 3.0.6: tienen que andar en las dos).
+ * Con el sockseek 3.1.0-napia.1, `--desperate` es `--fallback-level 3`, y el parche de NAPIA le suma dos cosas
+ * (apps/napia/sockseek-freno/LEEME.md): la búsqueda por el título solo acepta el artista escrito sin espacios ("Alma Fuerte" →
+ * "Almafuerte/…/08 - Buitres.flac"), y un título que aparece solo antes de un número de tema es el del disco, no el del archivo
+ * ("Ariana Grande - Sweetener - 03 - the light is coming" ya no cuenta como "sweetener"). Medido el 08/12 con los mismos 30
+ * temas: la otra vuelta encontró 5 de 24 con la 3.0.6 y 14 de 24 con la 3.1.0.
  * Las búsquedas por tiempo NO se tocan (34 cada 220 s: más, y el servidor te echa 30 minutos).
  */
-export const A_FONDO = ['--fallback-level', '3', '--artist-maybe-wrong', '--pref-strict-artist', '--remove-brackets']
+export const A_FONDO = ['--desperate', '--strict-title', '--pref-strict-artist', '--remove-brackets']
 
 /** Cómo se llama la lista de la otra vuelta (es un dato, como "Otra búsqueda": el nombre de la lista no cambia). */
 export const OTRA_VUELTA = 'Otra vuelta sola' // idioma-ok (dato del origen de la lista, no un texto de pantalla)
@@ -36,10 +49,21 @@ export const MAX_OTRA_VUELTA = 150
 /** El artista sin lo que va entre paréntesis ("Las pastillas del abuelo (DJ NEK)" → "Las pastillas del abuelo") ni espacios dobles. */
 export const artistaLimpio = (a: string) => a.replace(/\s*[([][^)\]]*[)\]]\s*/g, ' ').replace(/\s{2,}/g, ' ').trim()
 
-/** La búsqueda de la otra vuelta para un tema: la más limpia que no cambia de versión, con el artista sin agregados. */
+/**
+ * La forma corta de un artista con banda: "Indio Solari y los Fundamentalistas del Aire Acondicionado" → "Indio Solari", "Bob Marley
+ * & The Wailers" → "Bob Marley". En Soulseek muchas carpetas dicen solo la forma corta, y una ruta con el nombre largo también la
+ * contiene: buscar con la corta encuentra las dos. Solo si quedan dos palabras o más ("Danny & The T-Birds" queda igual).
+ */
+const CON_BANDA = /^(.+?)\s+(?:y\s+(?:los|las|la|el|su|sus)|and\s+(?:the|his|her)|&\s+(?:the|his|her|los|las)|con\s+(?:los|las|la|el|su|sus))\s+\S.*$/i
+export function artistaCorto(a: string): string {
+  const m = a.trim().match(CON_BANDA)
+  return m && m[1].trim().split(/\s+/).length >= 2 ? m[1].trim() : a.trim()
+}
+
+/** La búsqueda de la otra vuelta para un tema: la más limpia que no cambia de versión, con el artista sin agregados y en su forma corta. */
 export function busquedaLimpia(t: Busqueda): Busqueda {
   const v = sugerida(variantes(t))
-  const artist = artistaLimpio(v?.artist ?? t.artist), title = (v?.title ?? t.title).trim()
+  const artist = artistaCorto(artistaLimpio(v?.artist ?? t.artist)), title = (v?.title ?? t.title).trim()
   return { artist, title }
 }
 

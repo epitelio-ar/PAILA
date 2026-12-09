@@ -1,5 +1,5 @@
 // Los textos de Traer una lista, en castellano y en inglés (ver @paila/shared/idioma).
-import { textos } from '@paila/shared/idioma'
+import { cant, num, textos } from '@paila/shared/idioma'
 
 export const T = textos({
   sTenesL: { es: 'Lo tenés', en: 'You have it' },
@@ -7,7 +7,7 @@ export const T = textos({
   sBajaL: { es: 'En mala calidad', en: 'Poor quality' },
   sBajaH: { es: 'Lo tenés, pero con nota D o F, inflado (un MP3 de pocos kbps re-codificado a más) o un FLAC falso (un MP3 disfrazado). Entra a la playlist y además a la lista «Faltan o suenan mal».', en: 'You have it, but with a D or F grade, inflated (a low-kbps MP3 re-encoded to a higher rate) or a fake FLAC (an MP3 in disguise). It goes into the playlist and also onto the "Missing or low quality" list.' },
   sRevisarL: { es: 'Para confirmar', en: 'To confirm' },
-  sRevisarH: { es: 'Encontramos algo que se llama igual: confirmá si es el mismo tema. "Otra versión" es un remix, un en vivo o un tema que dura distinto.', en: 'We found something with the same name: confirm whether it is the same track. "Other version" is a remix, a live recording or a track with a different length.' },
+  sRevisarH: { es: 'PAILA encontró algo que se llama igual: confirmá si es el mismo tema. "Otra versión" es un remix, un en vivo o un tema que dura distinto.', en: 'PAILA found something with the same name: confirm whether it is the same track. "Other version" is a remix, a live recording or a track with a different length.' },
   sFaltaL: { es: 'No lo tenés', en: "You don't have it" },
   sFaltaH: { es: 'No está en tu biblioteca: va a la lista «Faltan o suenan mal», marcado con el nombre del pedido.', en: "It isn't in your library: it goes onto the \"Missing or low quality\" list, marked with the name of the request." },
   kIsrc: { es: 'seguro', en: 'sure' },
@@ -51,22 +51,22 @@ export const T = textos({
   trajiste: { es: 'Listas que trajiste', en: 'Lists you brought in' },
   cargando: { es: 'Cargando…', en: 'Loading…' },
   ninguna: { es: 'Todavía no trajiste ninguna.', en: "You haven't brought in any yet." },
-  resumen: { es: (src: string, f: string, c: string, undone: boolean) => ` · ${src} · ${f} · ${c} temas${undone ? ' · deshecho' : ''}`, en: (src: string, f: string, c: string, undone: boolean) => ` · ${src} · ${f} · ${c} tracks${undone ? ' · undone' : ''}` },
+  resumen: { es: (src: string, f: string, c: number, undone: boolean) => ` · ${src} · ${f} · ${cant(c, 'tema', 'temas')}${undone ? ' · deshecho' : ''}`, en: (src: string, f: string, c: number, undone: boolean) => ` · ${src} · ${f} · ${cant(c, 'track', 'tracks')}${undone ? ' · undone' : ''}` },
   // revisión
   volver: { es: '← Volver', en: '← Back' },
   deshecho: { es: ' (deshecho)', en: ' (undone)' },
   nuevaPlaylist: { es: 'Nueva playlist:', en: 'New playlist:' },
   nombreTip: { es: 'El nombre de la playlist y del pedido (así aparece en la lista «Faltan o suenan mal»)', en: 'The name of the playlist and of the request (this is how it shows on the "Missing or low quality" list)' },
-  resumenRev: { es: (src: string, c: string) => `${src} · ${c} temas`, en: (src: string, c: string) => `${src} · ${c} tracks` },
-  filasNo: { es: (c: number) => ` · ${c} filas que no se entendieron`, en: (c: number) => ` · ${c} rows that weren't understood` },
-  conIsrc: { es: (c: string) => ` · ${c} temas tuyos tienen ISRC `, en: (c: string) => ` · ${c} of your tracks have an ISRC ` },
+  resumenRev: { es: (src: string, c: number) => `${src} · ${cant(c, 'tema', 'temas')}`, en: (src: string, c: number) => `${src} · ${cant(c, 'track', 'tracks')}` },
+  filasNo: { es: (c: number) => ` · ${cant(c, 'fila que no se entendió', 'filas que no se entendieron')}`, en: (c: number) => ` · ${cant(c, "row that wasn't understood", "rows that weren't understood")}` },
+  conIsrc: { es: (c: number) => ` · ${cant(c, 'tema tuyo tiene', 'temas tuyos tienen')} ISRC `, en: (c: number) => ` · ${cant(c, 'of your tracks has', 'of your tracks have')} an ISRC ` },
   isrcTip: { es: 'El ISRC es el código único de cada grabación. Si la lista lo trae y tu archivo también (en los tags), el emparejamiento es seguro. Si no, se compara artista, título y duración.', en: "The ISRC is the unique code of each recording. If the list has it and your file does too (in the tags), the match is certain. If not, artist, title and length are compared." },
   playlistN: { es: ' · playlist «', en: ' · playlist «' },
   crearTip: { es: 'Crea la playlist con lo que tenés y suma lo que falta a la lista «Faltan o suenan mal». Se puede deshacer desde el Historial.', en: 'Creates the playlist with what you have and adds what is missing to the "Missing or low quality" list. You can undo it from History.' },
   creando: { es: 'Creando…', en: 'Creating…' },
-  vanALista: { es: (k: string) => `Los ${k} que faltan o están en mala calidad van a la lista «Faltan o suenan mal».`, en: (k: string) => `The ${k} missing or poor-quality ones go onto the "Missing or low quality" list.` },
+  vanALista: { es: (k: number) => `${k === 1 ? 'El que falta o está en mala calidad va' : `Los ${num(k)} que faltan o están en mala calidad van`} a la lista «Faltan o suenan mal».`, en: (k: number) => `${k === 1 ? 'The missing or poor-quality one goes' : `The ${num(k)} missing or poor-quality ones go`} onto the "Missing or low quality" list.` },
   crear: { es: (nombre: string) => `Crear la playlist «${nombre}»`, en: (nombre: string) => `Create the playlist «${nombre}»` },
-  confirmarProb: { es: (c: number) => `Confirmar los ${c} probables`, en: (c: number) => `Confirm the ${c} likely ones` },
+  confirmarProb: { es: (c: number) => (c === 1 ? 'Confirmar el probable' : `Confirmar los ${num(c)} probables`), en: (c: number) => (c === 1 ? 'Confirm the likely one' : `Confirm the ${num(c)} likely ones`) },
   probablesDespues: { es: 'Los probables se pueden confirmar también después de crearla: entran solos a la playlist.', en: 'Likely ones can also be confirmed after creating it: they go into the playlist on their own.' },
   confirmarProbTip: { es: 'Dice que sí a todos los probables (mismo artista, título y duración). Las «otra versión» se confirman de a una.', en: 'Says yes to all the likely ones (same artist, title and length). The "other version" ones are confirmed one by one.' },
   expFalta: { es: 'Exportar lo que falta .txt', en: 'Export what is missing .txt' },
@@ -78,7 +78,7 @@ export const T = textos({
   verPlaylist: { es: 'Ver la playlist', en: 'See the playlist' },
   bajarNapia: { es: (k: string) => `Bajar con NAPIA lo que falta (${k})`, en: (k: string) => `Download what is missing with NAPIA (${k})` },
   bajarNapiaTip: { es: 'Abre NAPIA con lo que falta o suena mal de esta lista, nada más. Lo que baje llega a la Bandeja.', en: 'Opens NAPIA with only what is missing or low quality from this list. What it downloads arrives in the Inbox.' },
-  abriendoNapia: { es: (k: string) => `Abriendo NAPIA con ${k} temas de esta lista. Ahí tocás "Bajar".`, en: (k: string) => `Opening NAPIA with ${k} tracks from this list. There you tap "Download".` },
+  abriendoNapia: { es: (k: number) => `Abriendo NAPIA con ${cant(k, 'tema', 'temas')} de esta lista. Ahí tocás "Bajar".`, en: (k: number) => `Opening NAPIA with ${cant(k, 'track', 'tracks')} from this list. There you tap "Download".` },
   bandejaNapia: { es: (d: string) => ` La Bandeja ahora vigila ${d}: lo que baje NAPIA aparece ahí para pasarlo a tu Música.`, en: (d: string) => ` The Inbox now watches ${d}: what NAPIA downloads shows up there, ready to move into your Music.` },
   verPlaylistTip: { es: 'Abre la playlist que se creó con este pedido, en la barra de la izquierda (PLAYLISTS)', en: 'Opens the playlist created with this request, in the left sidebar (PLAYLISTS)' },
   deshacerPedido: { es: 'Deshacer este pedido', en: 'Undo this request' },
@@ -119,7 +119,7 @@ export const T = textos({
   confirmado: { es: 'Confirmado', en: 'Confirmed' },
   descartado: { es: 'Descartado', en: 'Dismissed' },
   cambiar: { es: ' · cambiar', en: ' · change' },
-  creada: { es: (pl: string, t: string, f: string) => `Playlist «${pl}» creada: ${t} temas.${f ? ` ${f} a la lista «Faltan o suenan mal».` : ''}`, en: (pl: string, t: string, f: string) => `Playlist «${pl}» created: ${t} tracks.${f ? ` ${f} onto the "Missing or low quality" list.` : ''}` },
+  creada: { es: (pl: string, t: number, f: number) => `Playlist «${pl}» creada: ${cant(t, 'tema', 'temas')}.${f ? ` ${num(f)} a la lista «Faltan o suenan mal».` : ''}`, en: (pl: string, t: number, f: number) => `Playlist «${pl}» created: ${cant(t, 'track', 'tracks')}.${f ? ` ${num(f)} onto the "Missing or low quality" list.` : ''}` },
   deshecha: { es: 'Pedido deshecho: se borró su playlist y lo que había sumado a la lista «Faltan o suenan mal».', en: 'Request undone: its playlist and what it had added to the "Missing or low quality" list were removed.' },
-  guardado: { es: (c: string) => `Guardado: ${c} temas para conseguir.`, en: (c: string) => `Saved: ${c} tracks to get.` },
+  guardado: { es: (c: number) => `Guardado: ${cant(c, 'tema', 'temas')} para conseguir.`, en: (c: number) => `Saved: ${cant(c, 'track', 'tracks')} to get.` },
 })

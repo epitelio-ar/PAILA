@@ -6,17 +6,18 @@ import { Aviso, Barra, Boton, Caja, Cabecera, Info, Pildora } from '@paila/disen
 import { n } from './format'
 import { toast } from './toast'
 import { textos } from '@paila/shared/idioma'
+import { TemaFicha } from './ficha'
 
 const T = textos({
   titulo: { es: 'Cola del análisis', en: 'Analysis queue' },
   info: { es: 'El análisis lee cada tema una vez y saca todo junto. Después hay pasadas más livianas que completan lo que falta o rehacen lo que mejoró del motor. Acá ves qué espera en cada una.', en: 'The analysis reads each track once and gets everything at the same time. After that there are lighter passes that fill in what is missing or redo what the engine improved. Here you see what is waiting in each one.' },
-  esperan: { es: (a: string) => `${a} cosas esperan su turno.`, en: (a: string) => `${a} things are waiting for their turn.` },
+  esperan: { es: (a: string) => (a === '1' ? '1 cosa espera su turno.' : `${a} cosas esperan su turno.`), en: (a: string) => (a === '1' ? '1 thing is waiting for its turn.' : `${a} things are waiting for their turn.`) },
   alDia: { es: 'No hay nada esperando: todo está al día.', en: 'Nothing is waiting: everything is up to date.' },
   ahora: { es: 'Ahora', en: 'Now' },
   enPausa: { es: 'en pausa', en: 'paused' },
   quieto: { es: 'El análisis está quieto. ', en: 'The analysis is idle. ' },
   deDe: { es: (a: string, b: string) => `${a} de ${b}`, en: (a: string, b: string) => `${a} of ${b}` },
-  esperanN: { es: (a: string) => `${a} esperan`, en: (a: string) => `${a} waiting` },
+  esperanN: { es: (a: string) => `${a} ${a === '1' ? 'espera' : 'esperan'}`, en: (a: string) => `${a} waiting` },
   alDiaPildora: { es: 'al día', en: 'up to date' },
   inspeccionar: { es: 'Inspeccionar este tema', en: 'Inspect this track' },
   ymas: { es: (a: string) => `… y ${a} más.`, en: (a: string) => `… and ${a} more.` },
@@ -52,14 +53,14 @@ export default function ColaAnalisis({ onInspect }: { onInspect: (id: number) =>
       {v.lanes.map((l) => (
         <Caja key={l.key} head={<><b>{l.label}</b><Info tip={l.help} /><Pildora tone={l.count ? 'atencion' : 'ok'}>{l.count ? T.esperanN(n(l.count)) : T.alDiaPildora}</Pildora></>} pad={l.next.length > 0}>
           {l.next.length > 0 && (<>
-            <ul className="insp-items">{l.next.map((t) => <li key={t.id}><button className="link" onClick={() => onInspect(t.id)} title={T.inspeccionar}>#{t.id}</button> {t.rel} <span className="muted small">— {t.why}</span></li>)}</ul>
+            <ul className="insp-items">{l.next.map((t) => <li key={t.id}><button className="link" onClick={() => onInspect(t.id)} title={T.inspeccionar}>#{t.id}</button> <TemaFicha id={t.id}>{t.rel}</TemaFicha> <span className="muted small">— {t.why}</span></li>)}</ul>
             {l.count > l.next.length && <div className="muted small">{T.ymas(n(l.count - l.next.length))}</div>}
           </>)}
         </Caja>
       ))}
       {v.failed.length > 0 && (
         <Caja head={<><b>{T.noLeidos}</b><Info tip={T.noLeidosInfo} /></>} pad>
-          <ul className="insp-items">{v.failed.map((t) => <li key={t.id}><button className="link" onClick={() => onInspect(t.id)}>#{t.id}</button> {t.rel} <span className="muted small">— {t.why}</span> <Boton variant="ghost" size="sm" onClick={() => reanalizar(t.id)}>{T.reanalizar}</Boton></li>)}</ul>
+          <ul className="insp-items">{v.failed.map((t) => <li key={t.id}><button className="link" onClick={() => onInspect(t.id)}>#{t.id}</button> <TemaFicha id={t.id}>{t.rel}</TemaFicha> <span className="muted small">— {t.why}</span> <Boton variant="ghost" size="sm" onClick={() => reanalizar(t.id)}>{T.reanalizar}</Boton></li>)}</ul>
         </Caja>
       )}
       {!total && !v.failed.length && <Aviso tone="ok">{T.todoAnalizado}</Aviso>}

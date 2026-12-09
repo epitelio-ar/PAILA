@@ -7,7 +7,7 @@ import { cant, textos } from '@paila/shared/idioma'
 
 /** Por qué cada carpeta parece un álbum o una playlist (solo se muestra; los nombres de las playlists salen de las carpetas). */
 const T = textos({
-  mismoAlbum: { es: 'Todos los temas tienen el mismo álbum', en: 'All the tracks have the same album' },
+  mismoAlbum: { es: 'Todos los temas son del mismo disco', en: 'All the tracks have the same album' },
   mismoArtista: { es: 'Todos los temas son del mismo artista', en: 'All the tracks are by the same artist' },
   mezcla: { es: (n: number) => `Mezcla ${n} artistas distintos`, en: (n: number) => `Mixes ${n} different artists` },
   sinTags: {
@@ -15,7 +15,7 @@ const T = textos({
     en: "Many tracks have no tags: there's no way to tell. Fix the tags first",
   },
   aMedias: {
-    es: (a: number, b: number) => `Parece un álbum a medias o una mezcla chica (${a} artistas, ${b} álbumes)`,
+    es: (a: number, b: number) => `Parece un disco a medias o una mezcla chica (${cant(a, 'artista', 'artistas')}, ${cant(b, 'disco', 'discos')})`,
     en: (a: number, b: number) => `It looks like a partial album or a small mix (${cant(a, 'artist', 'artists')}, ${cant(b, 'album', 'albums')})`,
   },
 })

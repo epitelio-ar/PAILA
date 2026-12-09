@@ -29,7 +29,8 @@ const T = textos({
     es: (deezer: boolean, discogs: boolean) => `Busca la lista de temas oficial de cada disco en **MusicBrainz**${deezer ? ', **Deezer**' : ''}${discogs ? ' y **Discogs**' : ' (y en **Discogs** si cargás su clave en Configuración)'} y la compara con lo que tenés. Solo se envía el artista y el nombre del disco. **No cambia ningún archivo.**`,
     en: (deezer: boolean, discogs: boolean) => `Looks up the official track list of each album on **MusicBrainz**${deezer ? ', **Deezer**' : ''}${discogs ? ' and **Discogs**' : ' (and on **Discogs** if you add its key in Settings)'} and compares it with what you have. Only the artist and the album name are sent. **It doesn't change any file.**`,
   },
-  paraRevisar: { es: (c: string) => `**${c}** discos para revisar`, en: (c: string) => `**${c}** albums to review` },
+  paraRevisar: { es: (c: string) => `**${c}** ${c === '1' ? 'disco' : 'discos'} para revisar`, en: (c: string) => `**${c}** ${c === '1' ? 'album' : 'albums'} to review` },
+  deMirados: { es: (c: string) => ` · de ${c} discos mirados`, en: (c: string) => ` · out of ${c} albums checked` },
   noSeRevisan: { es: (c: string) => ` · ${c} no se revisan ⓘ`, en: (c: string) => ` · ${c} not reviewed ⓘ` },
   noSeRevisanTip: { es: 'Discos con menos de 3 temas juntos, o que están dentro de una carpeta-playlist (no en su carpeta ni en la de su artista): no tiene sentido decir que están incompletos.', en: "Albums with fewer than 3 tracks together, or inside a playlist folder (not in their own folder or their artist's): it makes no sense to call them incomplete." },
   faltanBuscar: { es: (c: string) => ` · faltan buscar **${c}** `, en: (c: string) => ` · still to search: **${c}** ` },
@@ -41,18 +42,18 @@ const T = textos({
   buscarListas: { es: 'Buscar las listas de temas', en: 'Look up the track lists' },
   buscarDeNuevo: { es: 'Buscar de nuevo', en: 'Search again' },
   buscarDeNuevoTip: { es: 'Vuelve a buscar todos los discos (por ejemplo, después de cargar la clave de Discogs, o si cambiaste los tags)', en: 'Searches all the albums again (for example after adding your Discogs key, or if you changed the tags)' },
-  mandarFaltan: { es: (c: string) => `Mandar los ${c} que faltan a la lista «Faltan o suenan mal»`, en: (c: string) => `Send the ${c} missing tracks to the "Missing or low quality" list` },
+  mandarFaltan: { es: (c: string) => (c === '1' ? 'Mandar el que falta a la lista «Faltan o suenan mal»' : `Mandar los ${c} que faltan a la lista «Faltan o suenan mal»`), en: (c: string) => (c === '1' ? 'Send the missing track to the "Missing or low quality" list' : `Send the ${c} missing tracks to the "Missing or low quality" list`) },
   mandarFaltanTip: { es: "Suma cada tema que falta a la lista «Faltan o suenan mal», con el motivo 'falta del disco'. Después lo exportás desde ahí.", en: "Adds each missing track to the \"Missing or low quality\" list, with the reason 'missing from the album'. You can export it from there." },
   irLista: { es: 'Ir a la lista «Faltan o suenan mal»', en: 'Go to the "Missing or low quality" list' },
-  sumados: { es: (c: string) => `${c} temas sumados a la lista «Faltan o suenan mal» (motivo: falta del disco).`, en: (c: string) => `${c} tracks added to the "Missing or low quality" list (reason: missing from the album).` },
+  sumados: { es: (c: string) => `${c} ${c === '1' ? 'tema sumado' : 'temas sumados'} a la lista «Faltan o suenan mal» (motivo: falta del disco).`, en: (c: string) => `${c} ${c === '1' ? 'track' : 'tracks'} added to the "Missing or low quality" list (reason: missing from the album).` },
   yaEstaban: { es: 'Esos temas ya estaban en la lista «Faltan o suenan mal».', en: 'Those tracks were already on the "Missing or low quality" list.' },
   sinEstado: { es: 'No hay discos con ese estado.', en: 'No albums with that status.' },
   sinDiscos: { es: 'No se encontraron discos: hace falta que los temas tengan el álbum en el tag (podés completarlo en "Arreglar nombres y tags").', en: 'No albums found: the tracks need the album in their tag (you can fill it in under "Fix names and tags").' },
   repetidoTip: { es: 'El mismo tema del disco en dos archivos o más. Duplicados te ayuda a quedarte con el mejor.', en: 'The same album track in two or more files. Duplicates helps you keep the best one.' },
   repetido: { es: (c: number) => cant(c, 'repetido', 'repetidos'), en: (c: number) => cant(c, 'repeat', 'repeats') },
-  temasDir: { es: (c: string, d: string) => `${c} temas · ${d}`, en: (c: string, d: string) => `${c} tracks · ${d}` },
+  temasDir: { es: (c: string, d: string) => `${c} ${c === '1' ? 'tema' : 'temas'} · ${d}`, en: (c: string, d: string) => `${c} ${c === '1' ? 'track' : 'tracks'} · ${d}` },
   edicionDe: { es: 'Edición: ', en: 'Edition: ' },
-  temasCoinciden: { es: (t: number, m: number) => ` · ${t} temas, coinciden ${m}`, en: (t: number, m: number) => ` · ${t} tracks, ${m} match` },
+  temasCoinciden: { es: (t: number, m: number) => ` · ${cant(t, 'tema', 'temas')}, ${m === 1 ? 'coincide' : 'coinciden'} ${m}`, en: (t: number, m: number) => ` · ${cant(t, 'track', 'tracks')}, ${m} ${m === 1 ? 'matches' : 'match'}` },
   porVos: { es: ' · elegida por vos', en: ' · picked by you' },
   existe: { es: (m: number) => `Existe una edición con ${m} tema${m > 1 ? 's' : ''} más (`, en: (m: number) => `There is an edition with ${m} more track${m > 1 ? 's' : ''} (` },
   existeFin: { es: '): con la que tenés, el disco está completo.', en: '): with the one you have, the album is complete.' },
@@ -65,7 +66,7 @@ const T = textos({
   ediciones: { es: 'Ediciones:', en: 'Editions:' },
   queElija: { es: 'Que elija PAILA', en: 'Let PAILA choose' },
   hayDudas: { es: ' (hay dudas)', en: ' (not sure)' },
-  opcion: { es: (t: number, f: number) => ` · ${t} temas, te faltan ${f}`, en: (t: number, f: number) => ` · ${t} tracks, you're missing ${f}` },
+  opcion: { es: (t: number, f: number) => ` · ${cant(t, 'tema', 'temas')}, te ${f === 1 ? 'falta' : 'faltan'} ${f}`, en: (t: number, f: number) => ` · ${cant(t, 'track', 'tracks')}, you're missing ${f}` },
   noRevisar: { es: 'No revisar este disco', en: "Don't review this album" },
   noRevisarTip: { es: 'Por ejemplo, si no es un disco de verdad o no te interesa completarlo: no se revisa más', en: "For example, if it isn't a real album or you don't care about completing it: it won't be reviewed again" },
   volverRevisar: { es: 'Volver a revisarlo', en: 'Review it again' },
@@ -119,7 +120,8 @@ export default function AlbumsComplete({ onGo }: { onGo: (p: PageKey) => void })
     </p>
     {sum && !job?.running && (
       <div className="callout">
-        <Rico texto={T.paraRevisar(n(sum.reports.length))} />
+        {/* "para revisar" es lo que pide algo de vos (faltan temas o elegir la edición): los completos no (08/12: contaba los 146) */}
+        <Rico texto={T.paraRevisar(n((counts.faltan ?? 0) + (counts.elegir ?? 0)))} /><span className="muted small">{T.deMirados(n(sum.reports.length))}</span>
         {sum.skipped ? <span className="muted small" title={T.noSeRevisanTip}>{T.noSeRevisan(n(sum.skipped))}</span> : null}
         {pending > 0 && <><Rico texto={T.faltanBuscar(n(pending))} /><span className="muted small">{T.cerca(Math.max(1, Math.round(pending * 4 / 60)))}</span></>}
         <div className="row" style={{ marginTop: 6 }}>

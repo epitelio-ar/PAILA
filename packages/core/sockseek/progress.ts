@@ -17,12 +17,12 @@ const T = textos({
   otraCalidad: { es: 'Lo tienen, pero no en la calidad pedida o con otra duración.', en: 'Someone has it, but not in the quality you asked for, or with a different length.' },
   nombreMalo: { es: 'El nombre no sirve para buscar: revisalo en la lista.', en: 'The name doesn\'t work for searching: check it in the list.' },
   nadieConecta: { es: 'Lo encontró, pero no se pudo conectar con ninguno de los que lo tienen.', en: 'Found it, but couldn\'t connect to anyone who has it.' },
-  seCorto: { es: 'Lo encontró, pero se cortó varias veces. Probá más tarde.', en: 'Found it, but it cut off several times. Try again later.' },
+  seCorto: { es: 'Lo encontró, pero se cortó varias veces. Probá más tarde.', en: 'Found it, but the download dropped several times. Try again later.' },
   vezAnterior: { es: 'No se encontró la vez anterior.', en: 'Not found last time.' },
   noSePudo: { es: 'No se pudo bajar.', en: 'Couldn\'t download it.' },
   sockseekDice: { es: (r: string) => `No se pudo bajar (sockseek dice: ${r}).`, en: (r: string) => `Couldn't download it (sockseek says: ${r}).` },
   sinCuenta: { es: 'Falta la cuenta de Soulseek: ponela arriba, en «Falta tu cuenta de Soulseek».', en: 'The Soulseek account is missing: enter it above, under “Your Soulseek account is missing”.' },
-  claveMal: { es: 'Soulseek no aceptó la contraseña. Si pusiste tu cuenta, revisala en «¿Ya tenés cuenta de Soulseek?».', en: "Soulseek didn't accept the password. If you entered your own account, check it under “Already have a Soulseek account?”." },
+  claveMal: { es: 'Soulseek no aceptó la contraseña. Si pusiste tu cuenta, revisala en «Cuenta de Soulseek», arriba.', en: "Soulseek didn't accept the password. If you entered your own account, check it under “Soulseek account”, at the top." },
   echado: {
     es: 'Soulseek cortó la conexión: puede ser que la misma cuenta esté abierta en otro lado (SoulseekQt, Nicotine+ u otra compu).',
     en: 'Soulseek cut the connection: the same account may be open somewhere else (SoulseekQt, Nicotine+ or another computer).',
@@ -69,6 +69,8 @@ export class Progress {
   private byKey = new Map<string, TrackProgress>()
   private bySize = new Map<number, TrackProgress>()
   peerErrors = 0
+  /** Cuántas búsquedas arrancó (avisos search_start): para el presupuesto de Soulseek (presupuesto.ts). */
+  busquedas = 0
   /** Conexiones con otros usuarios que no se pudieron hacer ni directa ni indirectamente. */
   establishErrors = 0
   /** Algún tema llegó a bajar algo (más de 0 %): entonces la conexión no es el problema. */
@@ -93,6 +95,8 @@ export class Progress {
     if (!d.title) return null
     const k = keyOf(d.artist ?? '', d.title)
     let t = this.byKey.get(k) ?? this.sinFeat.get(keySinFeat(d.artist ?? '', d.title))
+    // sin artista (la vuelta «solo el título» de continua.ts): el tema con ese título, si hay uno solo
+    if (!t && !d.artist) { const mismos = this.rows.filter((r) => keyOf('', r.title) === k); if (mismos.length === 1) t = mismos[0] }
     if (t) this.byKey.set(k, t)
     if (!t) { t = { artist: d.artist ?? '', title: d.title, state: 'espera', percent: null, detail: null, path: null, format: null }; this.rows.push(t); this.byKey.set(k, t) }
     return t
@@ -118,7 +122,7 @@ export class Progress {
         }
         return true
       }
-      case 'search_start': { const t = this.track(d); if (t && t.state === 'espera') t.state = 'buscando'; return !!t }
+      case 'search_start': { this.busquedas++; const t = this.track(d); if (t && t.state === 'espera') t.state = 'buscando'; return !!t }
       case 'download_start': {
         const t = this.track(d)
         if (!t) return false

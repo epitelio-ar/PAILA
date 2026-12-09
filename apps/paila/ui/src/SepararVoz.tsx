@@ -14,6 +14,7 @@ import { duration } from './format'
 import { conTeclado } from './conTeclado'
 import { alSoltar, tomarSoltados } from './separar-soltar'
 import { toast } from './toast'
+import { TemaFicha } from './ficha'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const GRID = { display: 'grid', gridTemplateColumns: '1fr 44px 64px 92px 110px', gap: 8, alignItems: 'center' } as const
@@ -82,7 +83,7 @@ export default function SepararVoz({ onPlay }: { onPlay?: (id: number) => void }
   const fila = (t: StemsTema, accion: React.ReactNode) => (
     // la fila se ilumina al pasar el mouse: tocarla hace sonar el tema (la persona 1 y la persona 2 tocaban el nombre 29 veces y no pasaba nada)
     <div key={t.id} className="box-row" style={GRID} title={T.escucharlo} {...conTeclado(() => onPlay?.(t.id))} onClick={(e) => { if (!(e.target as HTMLElement).closest('button')) onPlay?.(t.id) }}>
-      <span className="ellipsis" title={t.name}>{t.name}</span>
+      <TemaFicha id={t.id} className="ellipsis" title={t.name}>{t.name}</TemaFicha>
       <span>{t.grade ? <Nota grade={t.grade} /> : <span className="muted small">–</span>}</span>
       <span className="num small">{t.duration ? duration(t.duration) : ''}</span>
       <span className="small num">{[t.bpm ? `${Math.round(t.bpm)} BPM` : '', t.musicKey ?? ''].filter(Boolean).join(' · ')}</span>

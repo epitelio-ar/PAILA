@@ -22,10 +22,10 @@ const T = textos({
   trabajando: { es: 'Trabajando…', en: 'Working…' },
   porMin: { es: (r: string, unit: string) => `${r} ${unit}/min`, en: (r: string, unit: string) => `${r} ${unit}/min` },
   falta: { es: (t: string) => `falta ${t}`, en: (t: string) => `${t} left` },
-  encontrados: { es: (a: string) => `${a} encontrados`, en: (a: string) => `${a} found` },
+  encontrados: { es: (a: string) => `${a} ${a === '1' ? 'encontrado' : 'encontrados'}`, en: (a: string) => `${a} found` },
   conProblemas: { es: (a: string) => `${a} con problemas`, en: (a: string) => `${a} with problems` },
   ahora: { es: 'Ahora: ', en: 'Now: ' },
-  verProblemas: { es: (a: string) => `Ver los ${a} con problemas y por qué`, en: (a: string) => `See the ${a} with problems and why` },
+  verProblemas: { es: (a: string) => (a === '1' ? 'Ver el que tuvo problemas y por qué' : `Ver los ${a} con problemas y por qué`), en: (a: string) => (a === '1' ? 'See the one with problems and why' : `See the ${a} with problems and why`) },
   ymas: { es: (a: string) => `… y ${a} más.`, en: (a: string) => `… and ${a} more.` },
   cerrar: { es: 'Cerrar', en: 'Close' },
 })

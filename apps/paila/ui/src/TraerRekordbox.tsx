@@ -10,6 +10,7 @@ import type { PageKey } from './nav'
 import { Aviso, Boton, Caja, Casilla, Info, Nota, Rico } from '@paila/diseno'
 import { HOW, STATE_LABEL, T, TRAER_TIPS } from './TraerRekordbox.textos'
 import { TIPS } from './RekordboxPro'
+import { TemaFicha } from './ficha'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
@@ -192,7 +193,7 @@ function Items({ token, listKey, decisions, onDecide }: { token: string; listKey
               <td>
                 <div className="ellipsis" title={i.file?.rel}>
                   <span className={`pill ${PILL[sk]}`} style={{ marginLeft: 0 }}>{STATE_LABEL[sk]}</span>
-                  {i.file && <> {i.file.grade && <Nota grade={i.file.grade} title={T.laNota} />} <span className="small">{i.file.rel.split('/').pop()}</span><span className="muted small"> · {i.file.quality}</span></>}
+                  {i.file && <> {i.file.grade && <Nota grade={i.file.grade} title={T.laNota} />} <TemaFicha id={i.file.id} className="small" title={i.file.rel}>{i.file.rel.split('/').pop()}</TemaFicha><span className="muted small"> · {i.file.quality}</span></>}
                 </div>
                 {i.kind !== 'none' && <div className="muted small ellipsis" title={i.why}>{i.why}</div>}
               </td>

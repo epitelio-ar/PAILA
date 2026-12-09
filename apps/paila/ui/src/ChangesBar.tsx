@@ -10,6 +10,7 @@ import { Boton, Rico } from '@paila/diseno'
 import { textos, cant, plural, formato, idioma } from '@paila/shared/idioma'
 import { comoDeshacer } from './History'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
+import { TemaFicha } from './ficha'
 
 const T = textos({
   papelera: { es: 'A la papelera', en: 'To the trash' },
@@ -44,7 +45,7 @@ const T = textos({
   descartarTip: { es: 'Tira estos cambios sin tocar ningún archivo', en: 'Throws these changes away without touching any file' },
   descartarTipOcupado: { es: 'Se están aplicando: esperá a que termine o cancelá', en: 'They are being applied: wait for it to finish, or cancel' },
   descartar: { es: 'Descartar todo', en: 'Discard all' },
-  noSePueden: { es: (k: string) => `${k} no se pudieron hacer`, en: (k: string) => `${k} couldn't be done` },
+  noSePueden: { es: (k: string) => `${k} no se ${k === '1' ? 'pudo' : 'pudieron'} hacer`, en: (k: string) => `${k} couldn't be done` },
   noSePuedenTip: { es: 'Quedan aparte: "Aplicar" ya no los incluye. Abajo dice por qué.', en: 'They are kept apart: "Apply" no longer includes them. The reason is below.' },
   orden: { es: 'Se aplica en este orden, sin que tengas que pensarlo: papelera, nombres y tags, carpetas, tapas.', en: 'It is applied in this order, without you having to think about it: trash, names and tags, folders, covers.' },
   verPorQue: { es: 'Ver por qué', en: 'See why' },
@@ -55,7 +56,7 @@ const T = textos({
   motivo: { es: (k: string, por: string) => `${k} · ${por}`, en: (k: string, por: string) => `${k} · ${por}` },
   aplicarTip: { es: 'Hace todo lo de la lista en tus archivos, en orden (con verificación y deshacer)', en: 'Does everything on the list to your files, in order (with checking and undo)' },
   aplicar: { es: 'Aplicar', en: 'Apply' },
-  borrarDef: { es: (k: number) => `Borrar definitivo ${k === 1 ? 'el tema que iba' : `los ${n(k)} temas que iban`} a la papelera (libera el lugar ya, no se puede deshacer)`, en: (k: number) => `Delete for good the ${cant(k, 'track', 'tracks')} that were going to the trash (frees the space now, can't be undone)` },
+  borrarDef: { es: (k: number) => `Borrar definitivo ${k === 1 ? 'el tema que iba' : `los ${n(k)} temas que iban`} a la papelera (libera el lugar ya, no se puede deshacer)`, en: (k: number) => `Delete for good ${k === 1 ? 'the track that was' : `the ${n(k)} tracks that were`} going to the trash (frees the space now, can't be undone)` },
   borrados: { es: (k: number, b: string) => `${plural(k, 'Se borró', 'Se borraron')} para siempre ${cant(k, 'archivo', 'archivos')} (${b}).`, en: (k: number, b: string) => `${cant(k, 'file was', 'files were')} deleted for good (${b}).` },
   respaldo: {
     es: (k: number, b: string, d: string) => `Respaldo: de ${cant(k, 'archivo', 'archivos')}, PAILA guarda solo lo que cambia (unos ${b}) en ${d}. Con eso, deshacer deja cada archivo idéntico a como estaba.`,
@@ -84,7 +85,7 @@ const T = textos({
   colAntes: { es: 'Antes', en: 'Before' },
   colDespues: { es: 'Después', en: 'After' },
   vacio: { es: '(vacío)', en: '(empty)' },
-  masCambios: { es: (k: string) => `… y ${k} cambios más.`, en: (k: string) => `… and ${k} more changes.` },
+  masCambios: { es: (k: string) => `… y ${k} ${k === '1' ? 'cambio' : 'cambios'} más.`, en: (k: string) => `… and ${k} more ${k === '1' ? 'change' : 'changes'}.` },
 })
 
 const LABEL: Record<PendingChange['field'], string> = {
@@ -258,7 +259,7 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, avisos = [
           <tbody>
             {pending.slice(0, 200).map((p) => (
               <tr key={p.id}>
-                <td title={p.rel}>{p.rel.split(/[\\/]/).pop()}</td><td>{LABEL[p.field]}</td>
+                <td><TemaFicha id={p.fileId} title={p.rel}>{p.rel.split(/[\\/]/).pop()}</TemaFicha></td><td>{LABEL[p.field]}</td>
                 <td className="muted">{p.before || T.vacio}</td><td><b>{p.after || T.vacio}</b></td>
               </tr>
             ))}

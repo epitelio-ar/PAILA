@@ -10,7 +10,7 @@ import { analyzePrints } from '@paila/core/analysis/analyze'
 import { matchByPrint } from '@paila/core/printmatch'
 import type { ImportPreview, ImportSourceKind, RequestDecision } from '@paila/shared/types'
 import type { Ctx } from '../context'
-import { textos } from '@paila/shared/idioma'
+import { cant, num, textos } from '@paila/shared/idioma'
 
 const T = textos({
   noEsXml: {
@@ -18,13 +18,13 @@ const T = textos({
     en: "That isn't a rekordbox.xml: in Rekordbox, File → Export Collection in xml format.",
   },
   elegiXml: { es: 'Elegí el rekordbox.xml que exportaste de Rekordbox', en: 'Choose the rekordbox.xml you exported from Rekordbox' },
-  elegiPendrive: { es: 'Elegí el pendrive (o su carpeta PIONEER)', en: 'Choose the USB drive (or its PIONEER folder)' },
+  elegiPendrive: { es: 'Elegí el pendrive (o su carpeta PIONEER)', en: 'Choose the USB stick (or its PIONEER folder)' },
   noPendrive: {
     es: 'Ahí no hay un pendrive de Rekordbox: tiene que tener la carpeta PIONEER con rekordbox/export.pdb adentro.',
-    en: "There's no Rekordbox USB drive there: it has to have the PIONEER folder with rekordbox/export.pdb inside.",
+    en: "There's no Rekordbox USB stick there: it has to have the PIONEER folder with rekordbox/export.pdb inside.",
   },
   buscando: { es: 'Buscando por cómo suenan los temas que no aparecieron', en: "Searching by sound for the tracks that didn't turn up" },
-  encontrados: { es: (n: number) => `${n} encontrados por cómo suenan`, en: (n: number) => `${n} found by how they sound` },
+  encontrados: { es: (n: number) => `${cant(n, 'encontrado', 'encontrados')} por cómo suenan`, en: (n: number) => `${num(n)} found by how they sound` },
 })
 
 export function registerImports(c: Ctx) {

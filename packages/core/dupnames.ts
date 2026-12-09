@@ -1,6 +1,21 @@
 // Reglas de nombres de Duplicados: texto comparable, el "núcleo" de un título (para juntar versiones), copias "(1)" del
 // navegador, y cuándo los nombres de archivo o los títulos dicen temas distintos aunque el resto coincida.
 import { versionRe } from './versionwords'
+import { loose } from './names'
+
+/**
+ * "Use Your Illusion I - 01 - Right Next Door to Hell" con ese disco y el tema 1 en los tags (o en el nombre del archivo): el
+ * título de verdad y el número. También con el artista adelante. Si el disco o el número no coinciden, null.
+ */
+export function stripAlbumPrefix(title: string, album: string | null, track: string | null, artist?: string | null, rel?: string): { title: string; track: number } | null {
+  const al = loose(album ?? '')
+  if (!al) return null
+  const m = title.trim().match(/^(.+?)\s+[-–]\s+(\d{1,3})(?:\s+[-–]\s+|\.\s+)(\S.*)$/)
+  if (!m || (loose(m[1]) !== al && loose(m[1]) !== loose(artist ?? '') + al)) return null
+  const n = parseInt(m[2], 10)
+  const own = parseInt(track ?? '', 10) || parseInt((rel?.split('/').pop() ?? '').match(/^\d{1,3}(?!\d)/)?.[0] ?? '', 10)
+  return n === own ? { title: m[3].trim(), track: n } : null
+}
 
 /** Lo mínimo de un tema que miran estas reglas. */
 export interface NamedFile { rel: string; artist: string | null; title: string | null }

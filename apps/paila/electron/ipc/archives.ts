@@ -15,17 +15,17 @@ import { textos } from '@paila/shared/idioma'
 const T = textos({
   leyendo: { es: 'Leyendo los temas de los ZIP y RAR', en: 'Reading the tracks inside the ZIP and RAR files' },
   leidos: {
-    es: (r: number, e: number) => `${r} ${r === 1 ? 'tema leído' : 'temas leídos'}${e ? `, ${e} no se pudieron` : ''}`,
+    es: (r: number, e: number) => `${r} ${r === 1 ? 'tema leído' : 'temas leídos'}${e ? `, ${e} no se ${e === 1 ? 'pudo' : 'pudieron'}` : ''}`,
     en: (r: number, e: number) => `${r} ${r === 1 ? 'track read' : 'tracks read'}${e ? `, ${e} couldn't be read` : ''}`,
   },
   sacando: { es: 'Sacando del comprimido', en: 'Taking files out of the archive' },
   sacados: {
-    es: (d: number, f: number) => `${d} ${d === 1 ? 'archivo sacado' : 'archivos sacados'}${f ? `, ${f} no se pudieron` : ''}`,
+    es: (d: number, f: number) => `${d} ${d === 1 ? 'archivo sacado' : 'archivos sacados'}${f ? `, ${f} no se ${f === 1 ? 'pudo' : 'pudieron'}` : ''}`,
     en: (d: number, f: number) => `${d} ${d === 1 ? 'file taken out' : 'files taken out'}${f ? `, ${f} couldn't be` : ''}`,
   },
   mandando: { es: 'Mandando el comprimido a la papelera', en: 'Sending the archive to the trash' },
   mandados: {
-    es: (d: number, f: number) => `${d} ${d === 1 ? 'archivo mandado' : 'archivos mandados'} a la papelera${f ? `, ${f} no se pudieron` : ''}`,
+    es: (d: number, f: number) => `${d} ${d === 1 ? 'archivo mandado' : 'archivos mandados'} a la papelera${f ? `, ${f} no se ${f === 1 ? 'pudo' : 'pudieron'}` : ''}`,
     en: (d: number, f: number) => `${d} ${d === 1 ? 'file' : 'files'} sent to the trash${f ? `, ${f} couldn't be` : ''}`,
   },
 })

@@ -56,7 +56,7 @@ export const MAX_FILES: StemsFile[] = [
 ]
 
 const T = textos({
-  distinto: { es: (f: string) => `${f} no llegó igual al original (la huella no coincide): no se usa`, en: (f: string) => `${f} didn't arrive identical to the original (the fingerprint doesn't match): it isn't used` },
+  distinto: { es: (f: string) => `${f} no llegó igual al original: no se usa. Probá bajarlo de nuevo.`, en: (f: string) => `${f} didn't arrive identical to the original: it isn't used. Try downloading it again.` },
   noSePudo: { es: (f: string, st: number) => `No se pudo bajar ${f} (${st})`, en: (f: string, st: number) => `Couldn't download ${f} (${st})` },
   cortado: { es: 'Se cortó la descarga', en: 'The download was stopped' },
   sinSistema: { es: 'Separar voz todavía no anda en este sistema', en: "Voice separation doesn't work on this system yet" },

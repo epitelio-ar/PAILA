@@ -8,10 +8,10 @@ import { useJob } from './jobs'
 const T = textos({
   titulo: { es: '¿Busco en internet lo que falta?', en: 'Shall I look up what’s missing on the internet?' },
   sub: {
-    es: 'También una sola vez. PAILA busca el nombre oficial, el disco y la tapa de tus temas, y te los propone. No baja música ni manda tus archivos: solo manda el nombre y la huella del sonido.',
-    en: 'Also just once. PAILA looks up the official name, the album and the cover of your tracks, and suggests them. It doesn’t download music or send your files: it only sends the name and the sound fingerprint.',
+    es: 'También una sola vez. PAILA busca el nombre oficial, el disco y la tapa de tus temas, y te los propone. No baja música ni manda tus archivos: solo manda el nombre y la huella acústica.',
+    en: 'Also just once. PAILA looks up the official name, the album and the cover of your tracks, and suggests them. It doesn’t download music or send your files: it only sends the name and the acoustic fingerprint.',
   },
-  huella: { es: 'La huella del sonido es un resumen corto del audio (unos números) para reconocer el tema aunque el nombre esté mal. Con ella no se puede volver a armar la música.', en: 'The sound fingerprint is a short summary of the audio (some numbers) to recognize the track even if its name is wrong. The music can’t be rebuilt from it.' },
+  huella: { es: 'La huella acústica es un resumen corto del audio (unos números) para reconocer el tema aunque el nombre esté mal. Con ella no se puede volver a armar la música.', en: 'The acoustic fingerprint is a short summary of the audio (some numbers) to recognize the track even if its name is wrong. The music can’t be rebuilt from it.' },
   seguro: { es: 'Lo seguro se suma tildado; lo dudoso, sin tildar. Podés seguir ordenando mientras busca.', en: 'The sure things are added ticked; the doubtful ones, unticked. You can keep organizing while it searches.' },
   si: { es: 'Sí, buscá', en: 'Yes, look it up' },
   no: { es: 'Ahora no', en: 'Not now' },

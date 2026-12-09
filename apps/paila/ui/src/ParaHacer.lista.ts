@@ -9,8 +9,8 @@ import { bytes } from './format'
 
 const T = textos({
   pendientes: {
-    es: (n: number) => `Tenés **${cant(n, 'cambio pendiente', 'cambios pendientes')}** sin aplicar: no se escriben en los archivos hasta que los aplicás.`,
-    en: (n: number) => `You have **${cant(n, 'pending change', 'pending changes')}** not applied yet: nothing is written to the files until you apply them.`,
+    es: (n: number) => `Tenés **${cant(n, 'cambio', 'cambios')}** sin aplicar (mirá la barra de arriba): no se escriben en los archivos hasta que los aplicás.`,
+    en: (n: number) => `You have **${cant(n, 'change', 'changes')}** not applied yet (see the top bar): nothing is written to the files until you apply them.`,
   },
   analizando: {
     es: (h: number, t: number) => `PAILA está escuchando tus temas: **${num(h)} de ${num(t)}**. Podés seguir usándola mientras tanto.`,
@@ -19,8 +19,8 @@ const T = textos({
   analizandoSolo: { es: 'PAILA está escuchando tus temas. Podés seguir usándola mientras tanto.', en: 'PAILA is listening to your tracks. You can keep using it meanwhile.' },
   pausa: { es: 'El análisis está **en pausa**: lo seguís cuando quieras.', en: 'The analysis is **paused**: pick it up whenever you like.' },
   papelera: {
-    es: (b: string, n: number) => `La papelera ocupa **${b}** (${cant(n, 'archivo', 'archivos')}). Lo que mandás ahí no se borra hasta que la vaciás.`,
-    en: (b: string, n: number) => `The trash takes up **${b}** (${cant(n, 'file', 'files')}). Whatever you send there isn't deleted until you empty it.`,
+    es: (b: string, n: number) => `La papelera ocupa **${b}** (${cant(n, 'archivo', 'archivos')}). Sigue ocupando lugar hasta que la vaciás.`,
+    en: (b: string, n: number) => `The trash takes up **${b}** (${cant(n, 'file', 'files')}). It keeps taking up space until you empty it.`,
   },
   papeleraMucho: { es: ' Ya es bastante: conviene revisarla y vaciarla.', en: " That's quite a lot: it's worth checking and emptying it." },
   respaldos: {

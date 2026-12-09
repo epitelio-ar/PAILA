@@ -63,7 +63,7 @@ import { usePlaylistsUso } from './playlistsUso'
 import PlaylistsPage from './PlaylistsPage'
 import { useTableView } from './hooks/useTableView'
 import { useSelection, useSigueLoQueSuena } from './hooks/useSelection'
-import Inspector from './Inspector'
+import Inspector from './Inspector'; import { useAbrirFicha } from './ficha'
 import ColaAnalisis from './ColaAnalisis'
 import RegistroOps from './RegistroOps'
 import Muestrario from '@paila/diseno/muestrario'
@@ -101,12 +101,13 @@ export default function App() {
 
   const library = useLibrary()
   const { state, scan, stats, counts, version, loadTracks, refresh, trackById } = library
-  const { pending, setPending, ultimo, loadChanges, stage, asResult } = useChanges(loadTracks)
+  const { pending, setPending, ultimo, loadChanges, alProponer, stage, asResult } = useChanges(loadTracks)
   // lo último del Historial puede cambiar desde cualquier pantalla (organizar, reemplazar…): se vuelve a pedir al cambiar de pantalla
-  useEffect(() => { void loadChanges() }, [page, loadChanges])
+  useEffect(() => { void loadChanges('pasar') }, [page, loadChanges])
   const { plNodes, setPlNodes, activePl, setActivePl, plIds, setPlIds, activeNode, reloadPlaylists, addToPlaylist, plAction } = usePlaylists(version)
   const { kind, setKind, problem, setProblem, query, setQuery, sort, setSort, rows } = useTableView(library, activePl != null ? plIds : null)
   const { selected, setSelected, multi, setMulti, onSelect, picked, pickedCount, dragIds } = useSelection(rows)
+  const verFicha = (id: number) => { setSelected(id); setMulti(new Set()) }; useAbrirFicha(verFicha) // la ficha desde cualquier pantalla, al costado (ficha.tsx)
   const [shown, toggleCol, setCols] = useColumns()
   const vistas = useSavedViews({ kind, setKind, problem, setProblem, query, setQuery, sort, setSort }, { shown, setAll: setCols }, () => { setActivePl(null); setPage('library') }, activePl != null)
   const [listPath, setListPath] = useState<{ path: string; at: number } | null>(null)
@@ -115,9 +116,9 @@ export default function App() {
   const scanning = !!(scan ?? state?.scan)?.running
   useEffect(() => { if (!scanning) checkOffer() }, [scanning, checkOffer])
   // "Ver en PAILA" desde NAPIA: la Bandeja, mostrando solo lo que llegó a esa carpeta
-  const [bandejaDe, setBandejaDe] = useState<string | null>(null)
+  const [bandejaDe, setBandejaDe] = useState<string | null>(null), [rastroDe, setRastroDe] = useState<{ id: string; at: number } | null>(null) // "#lista": dónde quedó lo bajado (Sonido)
   useEffect(() => {
-    const ir = (f: string) => { if (f.startsWith('?')) { setKind('todo'); setProblem(null); setActivePl(null); setQuery(f.slice(1)); setPageRaw('library') } else { setBandejaDe(f); setPageRaw('inbox') } }
+    const ir = (f: string) => { if (f.startsWith('#')) { setRastroDe({ id: f.slice(1), at: Date.now() }); setPageRaw('sonido') } else if (f.startsWith('?')) { setKind('todo'); setProblem(null); setActivePl(null); setQuery(f.slice(1)); setPageRaw('library') } else { setBandejaDe(f); setPageRaw('inbox') } }
     void window.paila.bandejaPedida().then((f) => { if (f) ir(f) })
     void window.paila.rekordboxPedido().then((f) => { if (f) { setListPath({ path: f, at: Date.now() }); setPageRaw('rekordbox') } })
     const sinBuscar = alBuscar((q) => ir(`?${q}`)), sinIr = window.paila.onIrBandeja(ir); return () => { sinBuscar(); sinIr() }
@@ -157,7 +158,6 @@ export default function App() {
 
   const s = scan || state.scan
   const pct = s.toProbe ? Math.round((s.probed * 100) / s.toProbe) : 0
-  const openTrack = (id: number) => { setKind('todo'); setProblem(null); setQuery(''); setActivePl(null); setSelected(id); setMulti(new Set()); setPage('library') }
 
   // Las pantallas que son solo su componente (la ficha, el avance, el inicio y la biblioteca se arman abajo).
   const screens: Partial<Record<PageKey, () => ReactNode>> = {
@@ -168,29 +168,29 @@ export default function App() {
     registro: () => <RegistroOps />,
     problemas: () => <ProblemCenter stats={stats} onGo={setPage} onProblem={(p) => { setKind('musica'); setProblem(p); setPage('library') }} />,
     carry: () => <Carry playlists={plNodes} selection={picked ? picked.map((t) => t.id) : selected != null ? [selected] : []} onGo={setPage} />,
-    online: () => <Online onStaged={() => { void loadChanges() }} onGo={setPage} />,
+    online: () => <Online onStaged={alProponer} onGo={setPage} />,
     settings: () => <Settings onGo={setPage} />,
     stats: () => <Stats />,
-    space: () => <Space onChanged={loadTracks} onOpenTrack={openTrack} />,
+    space: () => <Space onChanged={loadTracks} />,
     inbox: () => <Inbox onSonido={() => setPage('sonido')} soloDe={bandejaDe} onVerTodo={() => setBandejaDe(null)} dropped={dropped} onClearDropped={() => setDropped([])} onReplace={(id, file) => { void trackById(id).then((t) => { if (t) { setReplaceFile(file); setReplacing(t) } }) }} />,
-    sonido: () => <Sonido onGo={setPage} onStaged={loadChanges} onApply={(ids) => asResult(() => window.paila.applyChanges(ids))} />, wishlist: () => <Wishlist />,
-    albums: () => <Albums onGo={setPage} onStaged={() => { void loadChanges() }} />,
-    volumen: () => <Volume onStaged={loadChanges} />,
-    silencios: () => <Silencios onStaged={loadChanges} />,
+    sonido: () => <Sonido rastro={rastroDe} onGo={setPage} onStaged={alProponer} onApply={(ids) => asResult(() => window.paila.applyChanges(ids))} />, wishlist: () => <Wishlist />,
+    albums: () => <Albums onGo={setPage} onStaged={alProponer} />,
+    volumen: () => <Volume onStaged={alProponer} />,
+    silencios: () => <Silencios onStaged={alProponer} />,
     requests: () => <Requests onGo={setPage} onOpenPlaylist={openPlaylist} onPlaylistsChanged={() => reloadPlaylists()} openPath={listPath && !isXml(listPath.path) ? listPath : null} />,
-    tidy: () => <Tidy total={stats.music.total} onStaged={() => { void loadChanges() }} onGo={setPage} />,
-    rekordbox: () => <RekordboxPage playlists={plNodes} onPlaylistsChanged={() => reloadPlaylists()} onGo={setPage} onStaged={loadChanges} openXml={listPath && isXml(listPath.path) ? listPath : null} />,
+    tidy: () => <Tidy total={stats.music.total} onStaged={alProponer} onGo={setPage} />,
+    rekordbox: () => <RekordboxPage playlists={plNodes} onPlaylistsChanged={() => reloadPlaylists()} onGo={setPage} onStaged={alProponer} openXml={listPath && isXml(listPath.path) ? listPath : null} />,
     separar: () => <SepararVoz onPlay={playId} />,
     setbuilder: () => <SetBuilder playlists={plNodes} onPlay={(id) => setPlayReq({ kind: 'play', id, ids: [id], label: T.tuEnergia, at: Date.now() })} onChanged={loadTracks} />,
-    tracklist: () => <Tracklist onStaged={loadChanges} />,
+    tracklist: () => <Tracklist onStaged={alProponer} />,
     comprimidos: () => <Comprimidos />,
     playlists: () => <PlaylistsPage nodes={plNodes} fijadas={uso.fijadas} recientes={uso.recientes} onFijar={uso.fijar} onOpen={openPlaylist} onPlay={playPlaylist} onMerge={setMergeFor}
       onDrop={addToPlaylist} onDelete={deletePlaylist} onImport={importPlaylist} onGo={setPage}
       onCreate={(name, k, parentId) => plAction(async () => { const t = await window.paila.createPlaylist(name, k, parentId); const mine = t.filter((x) => x.name === name).pop(); if (mine && parentId == null) openPlaylist(mine.id); return t })} />,
     folderpl: () => <FolderPlaylists onCreated={() => reloadPlaylists()} />,
-    ordenar: () => <Ordenar onApply={(o) => asResult(() => window.paila.applyChanges(undefined, o))} onStaged={() => { void loadChanges() }} onGo={setPage} onPlay={playId} />,
-    organize: () => <Organize stats={stats} onGo={setPage} pending={pending} onStaged={loadChanges} />,
-    dups: () => <Duplicates total={stats.music.total} pending={pending} onStaged={loadChanges} roots={state.roots} />,
+    ordenar: () => <Ordenar onApply={(o) => asResult(() => window.paila.applyChanges(undefined, o))} onStaged={alProponer} onGo={setPage} onPlay={playId} />,
+    organize: () => <Organize stats={stats} onGo={setPage} pending={pending} onStaged={alProponer} />,
+    dups: () => <Duplicates total={stats.music.total} pending={pending} onStaged={alProponer} roots={state.roots} />,
     trash: () => <TrashPage onChanged={loadTracks} />,
     history: () => <History onChanged={() => { loadTracks(); loadChanges() }} />,
   }
@@ -213,7 +213,7 @@ export default function App() {
               <div className="scan-text clickable" onClick={() => setPage('progress')} {...conTeclado(() => setPage('progress'))} title={T.verAnalizando}>
                 <b title={s.paused ? `${pasada(s)}${s.heldBy ? `. ${T.pausaSigue}` : ''}` : undefined}>{s.paused ? textoPausa(s) : s.phase}</b>
                 <span className="muted small">
-                  {s.toProbe ? `${T.avance(n(s.probed), n(s.toProbe), pct)}${s.paused ? '' : T.faltaTiempo(etaText(eta.minutes, eta.doubtful))}` : `${T.encontrados(n(s.found))}${s.current ? T.mirando(s.current.split(/[\/]/).slice(-2).join('/')) : ''}`}
+                  {s.toProbe ? `${T.avance(n(s.probed), n(s.toProbe), pct)}${s.paused ? '' : T.faltaTiempo(etaText(eta.minutes, eta.doubtful))}` : `${T.encontrados(s.found)}${s.current ? T.mirando(s.current.split(/[\/]/).slice(-2).join('/')) : ''}`}
                 </span>
               </div>
               <Barra value={pct} onClick={() => setPage('progress')} title={T.verAnalizando} />
@@ -247,11 +247,11 @@ export default function App() {
         {page === 'ficha' ? (
           <div className="page ficha-page">
             <button className="link" onClick={() => setPage(before === 'ficha' ? 'library' : before)}><Icon name="chevron" size={13} className="vuelta" /> {T.volver}</button>
-            {selectedTrack ? <Detail grande t={selectedTrack} onReplace={() => setReplacing(selectedTrack)} onPlay={playId} onQueue={(where) => queueId(selectedTrack.id, where)} pending={pending.filter((c) => c.fileId === selectedTrack.id)} onCoverStaged={loadChanges} onStage={(f, v) => stage([selectedTrack.id], f, v)} />
+            {selectedTrack ? <Detail grande t={selectedTrack} onReplace={() => setReplacing(selectedTrack)} onPlay={playId} onQueue={(where) => queueId(selectedTrack.id, where)} pending={pending.filter((c) => c.fileId === selectedTrack.id)} onCoverStaged={alProponer} onStage={(f, v) => stage([selectedTrack.id], f, v)} />
               : <p className="muted">{T.elegiTema}</p>}
           </div>
         ) : screen ? screen() : page === 'progress' ? (
-          <Progress scan={s} eta={eta} onClose={() => setPage('home')} onOpenTrack={(id) => { setKind('todo'); setProblem(null); setQuery(''); setSelected(id); setMulti(new Set()); setPage('library') }} />
+          <Progress scan={s} eta={eta} onClose={() => setPage('home')} onOpenTrack={verFicha} />
         ) : page === 'home' ? (
           <Home stats={stats} scan={s} playlists={plNodes} pendientes={pending.length} playingId={playingId} upNext={upNext} onGo={setPage} onOpenPlaylist={openPlaylist}
             onPlayPlaylist={playPlaylist}
@@ -316,7 +316,7 @@ export default function App() {
         <aside className="detail">
           <button className="close" onClick={() => setSelected(null)} title={T.cerrar}><Icon name="close" size={14} /></button>
           <AddToPlaylist nodes={plNodes} onAdd={(id) => addToPlaylist(id, [selectedTrack.id])} />
-          <Detail t={selectedTrack} onReplace={() => setReplacing(selectedTrack)} onPlay={playId} onQueue={(where) => queueId(selectedTrack.id, where)} pending={pending.filter((c) => c.fileId === selectedTrack.id)} onCoverStaged={loadChanges} onStage={(f, v) => stage([selectedTrack.id], f, v)} onGrande={() => setPage('ficha')} />
+          <Detail t={selectedTrack} onReplace={() => setReplacing(selectedTrack)} onPlay={playId} onQueue={(where) => queueId(selectedTrack.id, where)} pending={pending.filter((c) => c.fileId === selectedTrack.id)} onCoverStaged={alProponer} onStage={(f, v) => stage([selectedTrack.id], f, v)} onGrande={() => setPage('ficha')} />
         </aside>
       )}
 
@@ -342,7 +342,7 @@ export default function App() {
       <footer className="statusbar">
         <span>{T.enLaVista(rows.ids.length)}</span>
         <span>·</span>
-        <span>{T.bibliotecaPeso(n(counts.todo.n), bytes(counts.todo.bytes))}</span>
+        <span>{T.bibliotecaPeso(counts.todo.n, bytes(counts.todo.bytes))}</span>
       </footer>
     </div>
   )

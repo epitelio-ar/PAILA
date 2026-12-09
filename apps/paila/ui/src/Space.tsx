@@ -11,6 +11,7 @@ import { papeleraCambio } from './papelera'
 import { AvisoRekordbox } from './AvisoRekordbox'
 import { conTeclado } from './conTeclado'
 import { ConvertirFormatos } from './ConvertirFormatos'
+import { abrirFicha } from './ficha'
 
 type Pestana = 'mapa' | 'limpieza' | 'ahorro' | 'formatos'
 let abrirEn: Pestana | null = null
@@ -21,7 +22,7 @@ const T = textos({
   sinNota: { es: 'sin nota', en: 'no grade' },
   nota: { es: (g: string) => `nota ${g}`, en: (g: string) => `grade ${g}` },
   toda: { es: 'Toda la biblioteca', en: 'Whole library' },
-  enchico: { es: (b: string, k: string) => ` · ${b} en ${k} archivos`, en: (b: string, k: string) => ` · ${b} in ${k} files` },
+  enchico: { es: (b: string, k: string) => ` · ${b} en ${k} ${k === '1' ? 'archivo' : 'archivos'}`, en: (b: string, k: string) => ` · ${b} in ${k} ${k === '1' ? 'file' : 'files'}` },
   archivos: { es: (k: number) => cant(k, 'archivo', 'archivos'), en: (k: number) => cant(k, 'file', 'files') },
   leyenda: { es: '· En carpetas el color es el promedio por tamaño: rojo = mucha mala calidad.', en: '· For folders the color is the average by size: red = a lot of poor quality.' },
   titulo: { es: 'Espacio', en: 'Space' },
@@ -35,47 +36,47 @@ const T = textos({
   pintar: { es: 'Pintar por ', en: 'Paint by ' },
   pintarNota: { es: 'Nota de calidad', en: 'Quality grade' },
   pintarFormato: { es: 'Formato', en: 'Format' },
-  limpiezaIntro: { es: 'Busca en tu Música lo que **no es música**: videos, comprimidos, archivos temporales, imágenes sueltas. Lo que elijas va a la **papelera** de PAILA (no se borra) y se puede restaurar. No mira los sample packs, inéditos ni sets, y las tapas llamadas cover o folder se dejan.', en: "Looks in your Music for what **isn't music**: videos, compressed files, temporary files, loose images. What you pick goes to PAILA's **trash** (it isn't deleted) and can be restored. It skips sample packs, unreleased tracks and sets, and covers named cover or folder are left alone." },
+  limpiezaIntro: { es: 'Busca en tu Música lo que **no es música**: videos, comprimidos, archivos temporales, imágenes sueltas. Lo que elijas va a la **papelera** de PAILA: se puede restaurar hasta que la vacíes. No mira los sample packs, inéditos ni sets, y las tapas llamadas cover o folder se dejan.', en: "Looks in your Music for what **isn't music**: videos, compressed files, temporary files, loose images. What you pick goes to PAILA's **trash**: you can restore it until you empty it. It skips sample packs, unreleased tracks and sets, and covers named cover or folder are left alone." },
   buscando: { es: 'Buscando…', en: 'Searching…' },
   buscarDeNuevo: { es: 'Buscar de nuevo', en: 'Search again' },
   buscar: { es: 'Buscar archivos que no son música', en: "Search for files that aren't music" },
   nada: { es: 'No encontré nada. Tu Música está limpia.', en: 'I found nothing. Your Music is clean.' },
-  porTipo: { es: (k: string, v: string, b: string) => `**${k}**: ${v} archivos, ${b}`, en: (k: string, v: string, b: string) => `**${k}**: ${v} files, ${b}` },
-  vacias: { es: (k: string) => `Además hay ${k} carpetas vacías: no tienen ningún archivo.`, en: (k: string) => `There are also ${k} empty folders: they have no files at all.` },
-  sacarVacias: { es: (k: string) => `Sacar ${k} carpetas vacías`, en: (k: string) => `Remove ${k} empty folders` },
-  sacarPreg: { es: (k: string) => `¿Sacar ${k} carpetas vacías?`, en: (k: string) => `Remove ${k} empty folders?` },
+  porTipo: { es: (k: string, v: string, b: string) => `**${k}**: ${v} ${v === '1' ? 'archivo' : 'archivos'}, ${b}`, en: (k: string, v: string, b: string) => `**${k}**: ${v} ${v === '1' ? 'file' : 'files'}, ${b}` },
+  vacias: { es: (k: string) => (k === '1' ? 'Además hay 1 carpeta vacía: no tiene ningún archivo.' : `Además hay ${k} carpetas vacías: no tienen ningún archivo.`), en: (k: string) => (k === '1' ? 'There is also 1 empty folder: it has no files at all.' : `There are also ${k} empty folders: they have no files at all.`) },
+  sacarVacias: { es: (k: string) => `Sacar ${k} ${k === '1' ? 'carpeta vacía' : 'carpetas vacías'}`, en: (k: string) => `Remove ${k} empty ${k === '1' ? 'folder' : 'folders'}` },
+  sacarPreg: { es: (k: string) => `¿Sacar ${k} ${k === '1' ? 'carpeta vacía' : 'carpetas vacías'}?`, en: (k: string) => `Remove ${k} empty ${k === '1' ? 'folder' : 'folders'}?` },
   sacarAviso: { es: 'Solo las que no tienen ningún archivo, de la más adentro a la de afuera; nunca en sample packs, inéditos, sets ni lo excluido. Se deshace desde el Historial: las vuelve a crear.', en: 'Only the ones with no files at all, from the innermost out; never in sample packs, unreleased tracks, sets or anything excluded. You can undo it from the History: it creates them again.' },
   verVacias: { es: 'Ver cuáles', en: 'See which' },
   ocultarVacias: { es: 'Ocultar', en: 'Hide' },
-  sacadas: { es: (k: string) => `Se sacaron ${k} carpetas vacías.`, en: (k: string) => `${k} empty folders were removed.` },
-  mandar: { es: (k: string, b: string) => `Mandar ${k} archivos (${b}) a la papelera`, en: (k: string, b: string) => `Send ${k} files (${b}) to the trash` },
-  mandarPreg: { es: (k: string, b: string) => `¿Mandar ${k} archivos (${b}) a la papelera?`, en: (k: string, b: string) => `Send ${k} files (${b}) to the trash?` },
+  sacadas: { es: (k: string) => (k === '1' ? 'Se sacó 1 carpeta vacía.' : `Se sacaron ${k} carpetas vacías.`), en: (k: string) => (k === '1' ? '1 empty folder was removed.' : `${k} empty folders were removed.`) },
+  mandar: { es: (k: string, b: string) => `Mandar ${k} ${k === '1' ? 'archivo' : 'archivos'} (${b}) a la papelera`, en: (k: string, b: string) => `Send ${k} ${k === '1' ? 'file' : 'files'} (${b}) to the trash` },
+  mandarPreg: { es: (k: string, b: string) => `¿Mandar ${k} ${k === '1' ? 'archivo' : 'archivos'} (${b}) a la papelera?`, en: (k: string, b: string) => `Send ${k} ${k === '1' ? 'file' : 'files'} (${b}) to the trash?` },
   sePuedeDeshacer: { es: 'Se puede deshacer.', en: 'This can be undone.' },
   anteriores: { es: 'Limpiezas anteriores', en: 'Previous clean-ups' },
   restaurados: { es: ' · restaurados', en: ' · restored' },
   yaNoSePuede: { es: (d: string) => ` · ya no se pueden restaurar: se vació la papelera el ${d}`, en: (d: string) => ` · can no longer be restored: the trash was emptied on ${d}` },
   restaurar: { es: 'Restaurar', en: 'Restore' },
   restaurarPreg: { es: (k: number) => `¿Restaurar ${cant(k, 'archivo', 'archivos')} a donde estaban?`, en: (k: number) => `Put ${cant(k, 'file', 'files')} back where they were?` },
-  ahorroIntro: { es: 'Cuánto espacio se puede liberar **sin perder calidad**. PAILA nunca convierte de con pérdida a sin pérdida.', en: 'How much space can be freed **without losing quality**. PAILA never converts from lossy to lossless.' },
+  ahorroIntro: { es: 'Cuánto espacio se puede liberar **sin perder calidad**.', en: 'How much space can be freed **without losing quality**.' },
   wavFlac: { es: 'WAV y AIFF → FLAC', en: 'WAV and AIFF → FLAC' },
   wavFlacSub: { es: ' mismo audio, alrededor de 45 % menos de espacio', en: ' same audio, about 45% less space' },
-  wavLinea: { es: (k: string, b: string, a: string) => `${k} archivos (${b}) → ahorro estimado **${a}**`, en: (k: string, b: string, a: string) => `${k} files (${b}) → estimated saving **${a}**` },
-  wavExplica: { es: 'Cada conversión se **verifica** comparando el audio bit a bit con el original; si no coincide, no se reemplaza. Conserva tags y tapa. El WAV original va a la Papelera (Reemplazos), así que se puede deshacer; por eso el espacio se libera recién cuando **vaciás la papelera**. Las conversiones no se hacen sobre samples ni proyectos.', en: 'Each conversion is **verified** by comparing the audio bit by bit with the original; if it does not match, it is not replaced. Tags and cover are kept. The original WAV goes to the Trash (Replacements), so it can be undone; that is why the space is only freed once you **empty the trash**. Samples and projects are never converted.' },
+  wavLinea: { es: (k: string, b: string, a: string) => `${k} ${k === '1' ? 'archivo' : 'archivos'} (${b}) → ahorro estimado **${a}**`, en: (k: string, b: string, a: string) => `${k} ${k === '1' ? 'file' : 'files'} (${b}) → estimated saving **${a}**` },
+  wavExplica: { es: 'Cada conversión se **verifica** comparando el audio bit a bit con el original; si no coincide, no se reemplaza. Conserva tags y tapa. El WAV original va a la Papelera (Reemplazos), así que se puede deshacer; por eso el espacio se libera recién cuando **vaciás la papelera**. Los sample packs y los inéditos no se convierten.', en: 'Each conversion is **verified** by comparing the audio bit by bit with the original; if it does not match, it is not replaced. Tags and cover are kept. The original WAV goes to the Trash (Replacements), so it can be undone; that is why the space is only freed once you **empty the trash**. Sample packs and unreleased tracks are never converted.' },
   cancelar: { es: 'Cancelar', en: 'Cancel' },
-  convertirPreg: { es: (k: string) => `¿Convertir ${k} archivos a FLAC?`, en: (k: string) => `Convert ${k} files to FLAC?` },
+  convertirPreg: { es: (k: string) => `¿Convertir ${k} ${k === '1' ? 'archivo' : 'archivos'} a FLAC?`, en: (k: string) => `Convert ${k} ${k === '1' ? 'file' : 'files'} to FLAC?` },
   convertirAviso: { es: 'Puede tardar un buen rato. El análisis se pausa solo mientras tanto.', en: 'It can take quite a while. The analysis pauses by itself meanwhile.' },
   convertirBtn: { es: 'Convertir a FLAC…', en: 'Convert to FLAC…' },
-  listoConv: { es: (k: string) => `Listo: ${k} convertidos.`, en: (k: string) => `Done: ${k} converted.` },
+  listoConv: { es: (k: string) => `Listo: ${k} ${k === '1' ? 'convertido' : 'convertidos'}.`, en: (k: string) => `Done: ${k} converted.` },
   originales: { es: 'Los originales quedaron en la Papelera: **liberás {b} cuando la vacíes**.', en: 'The originals were left in the Trash: **you free up {b} once you empty it**.' },
   dupIdent: { es: 'Duplicados idénticos', en: 'Identical duplicates' },
   dupIdentSub: { es: ' el mismo archivo copiado', en: ' the same file, copied' },
-  dupGrupos: { es: '{g} grupos → sobran **{b}**. Resolvelos desde **Duplicados**.', en: '{g} groups → **{b}** too much. Sort them out from **Duplicates**.' },
+  dupGrupos: { es: 'Grupos repetidos: {g} → sobran **{b}**. Resolvelo desde **Duplicados**.', en: 'Groups of duplicates: {g} → **{b}** is extra. Sort it out in **Duplicates**.' },
   dupLeer: { es: 'Hay que leer los archivos para calcularlo (puede tardar un minuto).', en: 'The files have to be read to work this out (it can take a minute).' },
   calcDeNuevo: { es: 'Calcular de nuevo', en: 'Calculate again' },
   calcular: { es: 'Calcular', en: 'Calculate' },
   falsos: { es: 'FLAC falsos', en: 'Fake FLACs' },
-  falsosSub: { es: ' sin pérdida en el nombre, pero con pérdida de verdad', en: ' lossless in the name, but really lossy' },
-  falsosLinea: { es: '{k} archivos ({b}). Si los pasaras a MP3 320, que es lo que realmente tienen, se liberarían **{a}** sin perder nada audible.', en: '{k} files ({b}). If you turned them into MP3 320, which is what they really are, you would free up **{a}** without losing anything you can hear.' },
+  falsosSub: { es: ' dicen ser sin pérdida, pero adentro hay un audio comprimido', en: ' they claim to be lossless, but the audio inside is compressed' },
+  falsosLinea: { es: 'Archivos: {k} ({b}). Si los pasaras a MP3 320, que es lo que realmente tienen, se liberarían **{a}** sin perder nada audible.', en: 'Files: {k} ({b}). If you turned them into MP3 320, which is what they really are, you would free up **{a}** without losing anything you can hear.' },
   falsosNota: { es: 'Esto es solo un cálculo: PAILA no los convierte sola. Mirá "Lossless falsos" en el Centro de problemas para decidir caso por caso.', en: 'This is only an estimate: PAILA does not convert them by itself. Look at "Fake lossless" in the Problem center to decide case by case.' },
   kBasura: { es: 'Archivos auxiliares y temporales', en: 'Helper and temporary files' },
   kLista: { es: 'Playlists viejas (.m3u)', en: 'Old playlists (.m3u)' },
@@ -83,8 +84,8 @@ const T = textos({
   kProyecto: { es: 'Análisis de otros programas (.asd…)', en: 'Analysis files from other programs (.asd…)' },
   kVideo: { es: 'Videos', en: 'Videos' },
   kComprimido: { es: 'Comprimidos sin abrir', en: 'Unopened compressed files' },
-  mandaron: { es: (k: string) => `Se mandaron ${k} archivos.`, en: (k: string) => `${k} files were sent.` },
-  restauraron: { es: (k: string) => `Se restauraron ${k} archivos.`, en: (k: string) => `${k} files were restored.` },
+  mandaron: { es: (k: string) => (k === '1' ? 'Se mandó 1 archivo.' : `Se mandaron ${k} archivos.`), en: (k: string) => (k === '1' ? '1 file was sent.' : `${k} files were sent.`) },
+  restauraron: { es: (k: string) => (k === '1' ? 'Se restauró 1 archivo.' : `Se restauraron ${k} archivos.`), en: (k: string) => (k === '1' ? '1 file was restored.' : `${k} files were restored.`) },
 })
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
@@ -108,7 +109,7 @@ function colorFor(nd: SpaceNode, mode: 'nota' | 'formato', formats: string[]): s
   return GRADE_COLOR[media >= 95 ? 'A' : media >= 78 ? 'B' : media >= 55 ? 'C' : media >= 25 ? 'D' : 'F']
 }
 
-function Treemap({ root, mode, onOpenTrack }: { root: SpaceNode; mode: 'nota' | 'formato'; onOpenTrack: (id: number) => void }) {
+function Treemap({ root, mode }: { root: SpaceNode; mode: 'nota' | 'formato' }) {
   const [path, setPath] = useState<number[]>([])
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 900, h: 460 })
@@ -134,7 +135,7 @@ function Treemap({ root, mode, onOpenTrack }: { root: SpaceNode; mode: 'nota' | 
         {rects.map(({ item: { c, i }, x, y, w, h }) => (
           <div key={i} className="tm-cell" style={{ left: x, top: y, width: Math.max(0, w - 2), height: Math.max(0, h - 2), background: colorFor(c, mode, formats) }}
             title={`${c.n}\n${bytes(c.b)} · ${T.archivos(c.c)}${mode === 'nota' ? '\n' + Object.entries(c.g).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([g, b]) => `${g === '-' ? T.sinNota : T.nota(g)}: ${bytes(b)}`).join(' · ') : ''}`}
-            onClick={() => (c.ch ? setPath([...path, i]) : c.id != null && onOpenTrack(c.id))} {...conTeclado(() => (c.ch ? setPath([...path, i]) : c.id != null && onOpenTrack(c.id)))} aria-label={c.n}>
+            onClick={() => (c.ch ? setPath([...path, i]) : c.id != null && abrirFicha(c.id))} {...conTeclado(() => (c.ch ? setPath([...path, i]) : c.id != null && abrirFicha(c.id)))} aria-label={c.n}>
             {w > 70 && h > 22 && <span className="tm-label">{c.n}{w > 110 && h > 40 && <small>{bytes(c.b)}</small>}</span>}
           </div>
         ))}
@@ -150,7 +151,7 @@ function Treemap({ root, mode, onOpenTrack }: { root: SpaceNode; mode: 'nota' | 
 }
 
 /** Espacio: el "WinDirStat" de PAILA. Mapa por nota, archivos que no son música y calculadora de ahorro. */
-export default function Space({ onOpenTrack, onChanged }: { onOpenTrack: (id: number) => void; onChanged: () => void }) {
+export default function Space({ onChanged }: { onChanged: () => void }) {
   const [tab, setTab] = useState<Pestana>(() => { const p = abrirEn ?? 'mapa'; abrirEn = null; return p })
   const [tree, setTree] = useState<SpaceNode | null>(null)
   const [mode, setMode] = useState<'nota' | 'formato'>('nota')
@@ -216,7 +217,7 @@ export default function Space({ onOpenTrack, onChanged }: { onOpenTrack: (id: nu
       {tab === 'mapa' && (<>
         <p className="muted"><Rico texto={T.mapaIntro} /></p>
         <div className="row"><label className="small">{T.pintar}<select value={mode} onChange={(e) => setMode(e.target.value as 'nota' | 'formato')}><option value="nota">{T.pintarNota}</option><option value="formato">{T.pintarFormato}</option></select></label></div>
-        {!tree ? <div className="spinner" /> : <Treemap root={tree} mode={mode} onOpenTrack={onOpenTrack} />}
+        {!tree ? <div className="spinner" /> : <Treemap root={tree} mode={mode} />}
       </>)}
 
       {tab === 'limpieza' && (<>

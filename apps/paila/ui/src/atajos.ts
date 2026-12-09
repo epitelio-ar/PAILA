@@ -64,7 +64,10 @@ export function useIrA(onGo: (page: PageKey) => void) {
       if (k === 'G' && !e.shiftKey) { armado = Date.now(); e.preventDefault(); e.stopPropagation() }
     }
     window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
+    // ir a una pantalla por su clave (lo usan los guiones que miden la app, scripts/trabas.ts): `paila:ir-a` con la pantalla
+    const onIr = (e: Event) => { const p = (e as CustomEvent<PageKey>).detail; if (typeof p === 'string') go.current(p) }
+    window.addEventListener('paila:ir-a', onIr)
+    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('paila:ir-a', onIr) }
   }, [])
 }
 

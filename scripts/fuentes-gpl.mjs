@@ -48,13 +48,13 @@ async function bajar(url, dest) {
 /** El tar del sistema (en Windows, el de Windows: el de Git toma "C:" como si fuera otra compu). */
 const tar = () => (process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar')
 
-/** El sockseek con freno: sockseek 3.0.6 y Soulseek.NET 10.0.2 tal cual, más el parche y cómo se arma, en un solo .tar.gz. */
+/** El sockseek con freno: sockseek 3.1.0 y Soulseek.NET 10.0.2 tal cual, más el parche y cómo se arma, en un solo .tar.gz. */
 async function sockseek(salida) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-sockseek-fuente-'))
   try {
     const dir = path.join(tmp, 'sockseek-napia-fuente')
     fs.mkdirSync(dir)
-    await bajar(codeload('fiso64/sockseek', 'refs/tags/v3.0.6'), path.join(dir, 'sockseek-3.0.6.tar.gz'))
+    await bajar(codeload('fiso64/sockseek', 'refs/tags/v3.1.0'), path.join(dir, 'sockseek-3.1.0.tar.gz'))
     await bajar(codeload('jpdillingham/Soulseek.NET', 'refs/tags/10.0.2'), path.join(dir, 'Soulseek.NET-10.0.2.tar.gz'))
     const freno = path.join(raiz, 'apps', 'napia', 'sockseek-freno')
     for (const f of ['freno.patch', 'armar.ps1', 'armar.sh', 'LEEME.md']) fs.copyFileSync(path.join(freno, f), path.join(dir, f))
@@ -82,7 +82,7 @@ ffmpeg-6.1.1-gyan-configuracion.txt
   versión de cada biblioteca que llevan adentro. De ${GYAN_README}
 
 sockseek-napia-fuente.tar.gz
-  El sockseek con freno de NAPIA (versión 3.0.6-napia.2): sockseek 3.0.6 y Soulseek.NET 10.0.2 sin tocar, el parche
+  El sockseek con freno de NAPIA (versión 3.1.0-napia.1): sockseek 3.1.0 y Soulseek.NET 10.0.2 sin tocar, el parche
   freno.patch que les aplica PAILA, los scripts que lo arman (armar.ps1 en Windows, armar.sh en Mac) y sus licencias.
 
 ${SUMAS}: la huella de cada archivo.

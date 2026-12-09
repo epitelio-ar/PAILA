@@ -1,12 +1,19 @@
 // Puente entre la pantalla de NAPIA y su proceso principal: expone `window.napia` (el contrato está en @paila/shared/napia).
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { NapiaApi, RunStatus, TandaEstado } from '@paila/shared/napia'
+import type { AccionMenu } from '@paila/shared/napia-cuenta'
 
 const api: NapiaApi = {
   info: () => ipcRenderer.invoke('napia:info'),
   chooseExe: () => ipcRenderer.invoke('napia:chooseExe'),
   openConfig: () => ipcRenderer.invoke('napia:openConfig'),
   ponerCuenta: (usuario, clave) => ipcRenderer.invoke('napia:ponerCuenta', usuario, clave),
+  cuentaAparte: () => ipcRenderer.invoke('napia:cuentaAparte'),
+  onMenu: (cb) => {
+    const fn = (_e: unknown, a: AccionMenu) => cb(a)
+    ipcRenderer.on('napia:menu', fn)
+    return () => { ipcRenderer.removeListener('napia:menu', fn) }
+  },
   openSockseekPage: () => ipcRenderer.invoke('napia:openSockseekPage'),
   openList: (p) => ipcRenderer.invoke('napia:openList', p),
   parseText: (text, name) => ipcRenderer.invoke('napia:parseText', text, name),
@@ -46,7 +53,7 @@ const api: NapiaApi = {
   historial: () => ipcRenderer.invoke('napia:historial'),
   sacarDelHistorial: (id) => ipcRenderer.invoke('napia:sacarDelHistorial', id),
   variantes: (temas) => ipcRenderer.invoke('napia:variantes', temas),
-  verEnPaila: (folder, tema) => ipcRenderer.invoke('napia:verEnPaila', folder, tema),
+  verEnPaila: (folder, tema, rastro) => ipcRenderer.invoke('napia:verEnPaila', folder, tema, rastro),
   status: () => ipcRenderer.invoke('napia:status'),
   onStatus: (cb) => {
     const fn = (_e: unknown, s: RunStatus) => cb(s)

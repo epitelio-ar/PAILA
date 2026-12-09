@@ -11,7 +11,7 @@ import { textos } from '@paila/shared/idioma'
 
 const T = textos({
   helpVista: { es: 'Cuando termina un tema sigue el que viene en la lista que estabas viendo al darle play: tu búsqueda, una colección o una playlist.', en: 'When a track ends, the next one in the list you were viewing when you hit play comes on: your search, a collection or a playlist.' },
-  helpAlbum: { es: 'Sigue con los demás temas del mismo álbum (de la misma carpeta), en el orden del disco.', en: 'It continues with the other tracks of the same album (the same folder), in disc order.' },
+  helpAlbum: { es: 'Sigue con los demás temas del mismo disco (los de la misma carpeta), en orden.', en: 'It continues with the other tracks of the same album (the same folder), in album order.' },
   helpTema: { es: 'Suena este tema y se detiene; solo sigue lo que pongas en la cola.', en: 'This track plays and then stops; only what you add to the queue comes next.' },
   ahora: { es: (l: string) => ` Ahora: ${l}.`, en: (l: string) => ` Now: ${l}.` },
   cargando: { es: 'Cargando…', en: 'Loading…' },
@@ -21,12 +21,12 @@ const T = textos({
   seguirCon: { es: 'Seguir con', en: 'Play next from' },
   seguirTip: { es: 'Qué suena cuando termina el tema. Lo que pongas en la cola suena primero.', en: 'What plays when the track ends. Whatever you put in the queue plays first.' },
   loQueVeo: { es: 'Lo que veo', en: 'What I see' },
-  elAlbum: { es: 'El álbum', en: 'The album' },
+  elAlbum: { es: 'El disco', en: 'The album' },
   soloEste: { es: 'Solo este tema', en: 'Just this track' },
   suenaAhora: { es: 'Suena ahora', en: 'Playing now' },
   enLaCola: { es: 'En la cola', en: 'In the queue' },
   vaciar: { es: 'Vaciar', en: 'Clear' },
-  vacia: { es: 'Vacía. Con el tema elegido en la tabla, apretá **E** para sumarlo al final o **Mayús + E** para que suene a continuación.', en: 'Empty. With a track selected in the table, press <b>E</b> to add it to the end or **Shift + E** to play it next.' },
+  vacia: { es: 'Vacía. Con el tema elegido en la tabla, apretá **E** para sumarlo al final o **Mayús + E** para que suene a continuación.', en: 'Empty. With a track selected in the table, press **E** to add it to the end or **Shift + E** to play it next.' },
   tocar: { es: 'Tocá para que suene ya', en: 'Click to play it now' },
   verFicha: { es: 'Ver la ficha de este tema', en: 'See this track’s details' },
   sigueLista: { es: 'Sigue de la lista', en: 'Next from the list' },

@@ -16,6 +16,7 @@ import { useAlCambiarCambios } from './hooks/useChanges'
 import { BloquesForma } from './OrdenarCarpetas'
 import { aRegla, deRegla } from './ordenarRegla'
 import { useAvanzado } from './avanzado'
+import { TemaFicha } from './ficha'
 
 const T = textos({
   r1: { es: 'Artista / Año - Álbum / N.º - Título', en: 'Artist / Year - Album / No. - Title' },
@@ -24,18 +25,18 @@ const T = textos({
   r4: { es: 'Artista - Título (todo en la misma carpeta)', en: 'Artist - Title (all in the same folder)' },
   titulo: { es: 'Organizar carpetas', en: 'Organize folders' },
   futuro: {
-    es: (k: string) => `Ya cuenta los cambios de nombre de ${k} temas que están para aplicar: al apretar Aplicar, primero se escriben los nombres y después se mueve.`,
-    en: (k: string) => `It already counts the name changes of ${k} tracks that are waiting to be applied: when you press Apply, the names are written first and then things move.`,
+    es: (k: string) => `Ya cuenta los cambios de nombre de ${k} ${k === '1' ? 'tema que está' : 'temas que están'} para aplicar: al apretar Aplicar, primero se escriben los nombres y después se mueve.`,
+    en: (k: string) => `It already counts the name changes of ${k} ${k === '1' ? 'track that is' : 'tracks that are'} waiting to be applied: when you press Apply, the names are written first and then things move.`,
   },
   sub: { es: 'Acomoda tu Música en carpetas según los tags, con vista previa.', en: 'Arranges your Music into folders based on its tags, with a preview.' },
   ayuda: {
-    es: 'Acomoda los temas de tu **Música** en carpetas según sus tags. Primero ves la vista previa de dónde iría cada uno; lo sumás a lo que vas a aplicar y recién cuando apretás Aplicar (arriba) se mueven los archivos (dentro del mismo disco), y se puede deshacer todo. Los sample packs, inéditos y sets **no se tocan**, y los temas largos que son un set o un enganchado tampoco (pasalos a "Sets y en vivo" desde Arreglar nombres). Los temas sin título o sin artista se saltean: arreglalos primero con el editor de tags.',
-    en: 'Arranges the tracks in your **Music** into folders based on their tags. First you see a preview of where each one would go; you add it to what you are going to apply, and the files only move when you press Apply (at the top, within the same disk), and everything can be undone. Sample packs, unreleased tracks and sets **are not touched**, and neither are long tracks that are a set or a mix (move them to "Sets y en vivo" from Fix names and tags). Tracks with no title or no artist are skipped: fix them first with the tag editor.',
+    es: 'Acomoda los temas de tu **Música** en carpetas según sus tags. Primero ves la vista previa de dónde iría cada uno; lo sumás a lo que vas a aplicar y recién cuando apretás Aplicar (arriba) se mueven los archivos (dentro del mismo disco), y se puede deshacer todo. Los sample packs, inéditos y sets **no se tocan**, y los temas largos que son un set o un enganchado tampoco (pasalos a "Sets y en vivo" desde Arreglar nombres y tags). Los temas sin título o sin artista se saltean: arreglalos primero con el editor de tags.',
+    en: 'Arranges the tracks in your **Music** into folders based on their tags. First you see a preview of where each one would go; you add it to what you are going to apply, and the files only move when you press Apply (at the top, within the same disk), and everything can be undone. Sample packs, unreleased tracks and sets **are not touched**, and neither are long tracks that are a set or a mix (move them to "Sets and live" from Fix names and tags). Tracks with no title or no artist are skipped: fix them first with the tag editor.',
   },
   regla: { es: 'Regla de carpetas', en: 'Folder rule' },
   personalizada: { es: 'Personalizada', en: 'Custom' },
   oEscribila: { es: '…o escribila', en: '…or write your own' },
-  destinoTip: { es: 'Carpeta, dentro de cada carpeta de música, donde queda lo ordenado. Vacío = en la raíz.', en: 'Folder, inside each music folder, where the organized music ends up. Empty = in the root.' },
+  destinoTip: { es: 'Carpeta, dentro de cada carpeta de música, donde queda lo ordenado. Vacío = directo en la carpeta de música.', en: 'Folder, inside each music folder, where the organized music ends up. Empty = straight into the music folder.' },
   destino: { es: 'Carpeta de destino', en: 'Destination folder' },
   campos: { es: 'Campos: %artista% %albumartista% %album% %año% %n% %titulo% %genero%. Si falta el año o el n.º, se omite. La carpeta de un disco se arma solo si tenés 2 temas o más de ese disco: un tema solo, o sin álbum, va directo a la carpeta del artista (sin n.º). Compilados con "Various Artists" van a "Varios Artistas".', en: 'Fields: %artista% %albumartista% %album% %año% %n% %titulo% %genero% (they stay in Spanish). If the year or the number is missing, it is left out. An album folder is only made if you have 2 or more tracks of that album: a single track, or one with no album, goes straight to the artist folder (without a number). Compilations by "Various Artists" go to "Varios Artistas".' },
   calculando: { es: 'Calculando…', en: 'Calculating…' },
@@ -50,10 +51,10 @@ const T = textos({
   chocaCon: { es: 'choca con', en: 'clashes with' },
   yMas: { es: (k: string) => `… y ${k} más`, en: (k: string) => `… and ${k} more` },
   nadaMover: { es: 'No hay nada para mover con esta regla.', en: 'There is nothing to move with this rule.' },
-  sumar: { es: (k: string) => `Sumar ${k} temas a lo que vas a aplicar`, en: (k: string) => `Add ${k} tracks to what you are going to apply` },
-  sumados: { es: (k: string) => `${k} temas quedaron para aplicar: se mueven cuando apretás Aplicar, arriba.`, en: (k: string) => `${k} tracks are ready to apply: they move when you press Apply, at the top.` },
-  yaSumados: { es: (k: string) => `Ya está en lo que vas a aplicar (${k} temas): se mueven cuando apretás Aplicar, arriba.`, en: (k: string) => `It is already in what you are going to apply (${k} tracks): they move when you press Apply, at the top.` },
-  sacar: { es: 'Sacarlos de la lista', en: 'Take them off the list' },
+  sumar: { es: (k: string) => `Sumar ${k} ${k === '1' ? 'tema' : 'temas'} a lo que vas a aplicar`, en: (k: string) => `Add ${k} ${k === '1' ? 'track' : 'tracks'} to what you are going to apply` },
+  sumados: { es: (k: string) => `${k} ${k === '1' ? 'tema quedó' : 'temas quedaron'} para aplicar: se ${k === '1' ? 'mueve' : 'mueven'} cuando apretás Aplicar, arriba.`, en: (k: string) => `${k} ${k === '1' ? 'track is' : 'tracks are'} ready to apply: ${k === '1' ? 'it moves' : 'they move'} when you press Apply, at the top.` },
+  yaSumados: { es: (k: string) => `Ya está en lo que vas a aplicar (${k} ${k === '1' ? 'tema' : 'temas'}): se ${k === '1' ? 'mueve' : 'mueven'} cuando apretás Aplicar, arriba.`, en: (k: string) => `It is already in what you are going to apply (${k} ${k === '1' ? 'track' : 'tracks'}): ${k === '1' ? 'it moves' : 'they move'} when you press Apply, at the top.` },
+  sacar: { es: 'Sacarlos de lo que vas a aplicar', en: 'Take them off what you are going to apply' },
   carpetasNuevas: { es: 'Carpetas nuevas', en: 'New folders' },
   yMasCarpetas: { es: (k: number) => `… y ${k} carpetas más`, en: (k: number) => `… and ${k} more folders` },
   ejemplos: { es: 'Ejemplos', en: 'Examples' },
@@ -155,7 +156,7 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
   }, [mudan, dest])
   const lista = (ms: typeof mudan) => (
     <div className="listbox">
-      {ms.slice(0, 40).map((m) => <div key={m.fileId} className="pair-row"><span className="muted" title={m.from}>{m.from}</span><span>→</span><span title={m.to}>{m.to}</span></div>)}
+      {ms.slice(0, 40).map((m) => <div key={m.fileId} className="pair-row"><TemaFicha id={m.fileId} className="muted" title={m.from}>{m.from}</TemaFicha><span>→</span><span title={m.to}>{m.to}</span></div>)}
       {ms.length > 40 && <div className="muted small">{T.yMas(n(ms.length - 40))}</div>}
     </div>
   )
@@ -210,7 +211,7 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
               </div>
               {showClashes && (
                 <div className="listbox" style={{ marginTop: 'var(--sp-2)' }}>
-                  {plan.clashes!.slice(0, 100).map((c) => <div key={c.fileId} className="pair-row"><span title={c.from}>{c.from}</span><span title={T.chocaCon}>↔</span><span className="muted" title={c.with}>{c.with}</span></div>)}
+                  {plan.clashes!.slice(0, 100).map((c) => <div key={c.fileId} className="pair-row"><TemaFicha id={c.fileId} title={c.from}>{c.from}</TemaFicha><span title={T.chocaCon}>↔</span><span className="muted" title={c.with}>{c.with}</span></div>)}
                   {plan.clashes!.length > 100 && <div className="muted small">{T.yMas(n(plan.clashes!.length - 100))}</div>}
                 </div>
               )}
@@ -241,7 +242,7 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
           {plan.skipped.length > 0 && (
             <>
               <button className="link" onClick={() => setShowSkipped(!showSkipped)}>{T.verSaltean(showSkipped, n(plan.skipped.length))}</button>
-              {showSkipped && <div className="listbox">{plan.skipped.slice(0, 100).map((s) => <div key={s.fileId} className="pair-row"><span>{s.rel}</span><span /><span className="muted">{s.reason}</span></div>)}</div>}
+              {showSkipped && <div className="listbox">{plan.skipped.slice(0, 100).map((s) => <div key={s.fileId} className="pair-row"><TemaFicha id={s.fileId}>{s.rel}</TemaFicha><span /><span className="muted">{s.reason}</span></div>)}</div>}
             </>
           )}
         </div>

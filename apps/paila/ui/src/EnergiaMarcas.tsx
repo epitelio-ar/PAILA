@@ -14,7 +14,7 @@ const T = textos({
   },
   ajuste: {
     es: 'PAILA busca la combinación de lo que mide (volumen, cuánto invita a bailar, tempo, brillo y, si está el modelo de estilos, si suena agresivo o tranqui) que más se parece a tus marcas, y la usa en toda tu Música.',
-    en: 'PAILA looks for the mix of what it measures (loudness, how danceable it is, tempo, brightness and, if the styles model is there, whether it sounds aggressive or chill) that best matches your marks, and uses it across all your Music.',
+    en: 'PAILA looks for the mix of what it measures (loudness, how danceable it is, tempo, brightness and, if the style model is there, whether it sounds aggressive or chill) that best matches your marks, and uses it across all your Music.',
   },
   acierto: {
     es: 'De tus marcas, cuántas da PAILA a un punto o menos de diferencia. Para no hacer trampa, cada marca se prueba con un ajuste hecho sin ella.',
@@ -38,7 +38,7 @@ const T = textos({
   otros: { es: 'Otros temas', en: 'Other tracks' },
   ajustadaCon: { es: (k: number) => `Ajustada con ${k} marcas.`, en: (k: number) => `Adjusted with ${k} marks.` },
   listo: {
-    es: (antes: number, despues: number, cambio: number) => `Listo: de tus marcas, PAILA acertaba a un punto o menos en el ${antes} %; ahora, en el ${despues} % {info}. Cambió la energía de ${num(cambio)} temas.`,
+    es: (antes: number, despues: number, cambio: number) => `Listo: de tus marcas, PAILA acertaba a un punto o menos en el ${antes} %; ahora, en el ${despues} % {info}. Cambió la energía de ${num(cambio)} ${cambio === 1 ? 'tema' : 'temas'}.`,
     en: (antes: number, despues: number, cambio: number) => `Done: of your marks, PAILA was within one point ${antes}% of the time; now ${despues}% {info}. The energy of ${num(cambio)} ${cambio === 1 ? 'track' : 'tracks'} changed.`,
   },
   sinEnergia: {
@@ -49,12 +49,12 @@ const T = textos({
   escucharTema: { es: (t: string) => `Escuchar ${t}`, en: (t: string) => `Play ${t}` },
   energiaHoy: { es: 'La energía que le da PAILA hoy', en: 'The energy PAILA gives it today' },
   energiaDe: { es: (t: string) => `Energía de ${t}`, en: (t: string) => `Energy of ${t}` },
-  desmarcar: { es: 'Tocá de nuevo para desmarcar', en: 'Tap again to clear it' },
+  desmarcar: { es: 'Tocá de nuevo para desmarcar', en: 'Click again to clear it' },
   energiaV: { es: (v: number) => `Energía ${v}`, en: (v: number) => `Energy ${v}` },
   estilo: { es: 'Estilo por el sonido (opcional)', en: 'Style by sound (optional)' },
   listoModelo: {
-    es: (heard: number, pending: number) => `El modelo de estilos está listo. Ya escuchó ${num(heard)} temas${pending ? `; faltan ${num(pending)} (lo hace en segundo plano, con el análisis)` : ''}. En la ficha de cada tema aparece a qué estilo suena cuando está muy seguro, y la energía lo tiene en cuenta. {quitar}`,
-    en: (heard: number, pending: number) => `The styles model is ready. It has already listened to ${num(heard)} ${heard === 1 ? 'track' : 'tracks'}${pending ? `; ${num(pending)} to go (it does this in the background, with the analysis)` : ''}. On each track's details page it shows which style it sounds like when it is very sure, and the energy takes it into account. {quitar}`,
+    es: (heard: number, pending: number) => `El modelo de estilos está listo. Ya escuchó ${num(heard)} ${heard === 1 ? 'tema' : 'temas'}${pending ? `; ${pending === 1 ? 'falta' : 'faltan'} ${num(pending)} (lo hace en segundo plano, con el análisis)` : ''}. En la ficha de cada tema aparece a qué estilo suena cuando está muy seguro, y la energía lo tiene en cuenta. {quitar}`,
+    en: (heard: number, pending: number) => `The style model is ready. It has already listened to ${num(heard)} ${heard === 1 ? 'track' : 'tracks'}${pending ? `; ${num(pending)} to go (it does this in the background, with the analysis)` : ''}. On each track's details page it shows which style it sounds like when it is very sure, and the energy takes it into account. {quitar}`,
   },
   quitar: { es: 'Quitar el modelo', en: 'Remove the model' },
   sinModelo: {

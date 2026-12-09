@@ -161,7 +161,7 @@ describe('P3. La Bandeja en el otro idioma, sin volver a revisar', () => {
 describe('P4. Llevar la música: el botón siempre a la vista', () => {
   it('pie fijo abajo con qué se copia, de dónde y a dónde, y el botón', () => {
     const c = read('apps/paila/ui/src/CarryPhone.tsx')
-    expect(c).toMatch(/<div className="pie-fijo">[\s\S]*T\.pieQue\(toCel, n\(plan\.items\.length\), fuente\(src, lists\)[\s\S]*<ConfirmarBoton[\s\S]*T\.pieBoton\(toCel\)/)
+    expect(c).toMatch(/<div className="pie-fijo">[\s\S]*T\.pieQue\(toCel, plan\.items\.length, fuente\(src, lists\)[\s\S]*<ConfirmarBoton[\s\S]*T\.pieBoton\(toCel\)/)
     expect(read('apps/paila/ui/src/styles/pages.css')).toMatch(/\.pie-fijo \{ position: sticky; bottom: calc\(-1 \* var\(--sp-6\)\);/) // pegado al borde de abajo, sin el relleno de la página
   })
 })

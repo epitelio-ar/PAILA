@@ -69,8 +69,8 @@ export const RULES: RuleInfo[] = [
     en: 'Artists and titles written all in lowercase or all in capitals switch to an initial capital, respecting acronyms (DJ, MC, AM) and stylized names (CA7RIEL, YSY A, TINI, WOS). The same artist with different capitals is made the same. Careful: some artists write their titles in capitals on purpose.',
   }, ['WOS — CANGURO', 'WOS — Canguro']),
   regla('oficial', { es: 'Nombres oficiales (internet)', en: 'Official names (internet)' }, {
-    es: 'Artistas y títulos como figuran en las bases de datos de música (MusicBrainz, Deezer, Discogs): otro nombre del mismo artista, letras o acentos que faltan, títulos cortados en 30 letras. Un tema cuenta como confirmado si la fuente lo tiene con la misma duración. Los títulos van como los escribe MusicBrainz, mayúsculas incluidas. Nunca se sacan acentos ni signos. Lo dudoso no se propone: va a "para mirar a mano". Hace falta buscar primero en internet.',
-    en: 'Artists and titles as they appear in music databases (MusicBrainz, Deezer, Discogs): another name for the same artist, missing letters or accents, titles cut off at 30 letters. A track counts as confirmed if the source has it with the same length. Titles go the way MusicBrainz writes them, capitals included. Accents and marks are never removed. Anything doubtful is not suggested: it goes to "to look at by hand". You need to search on the internet first.',
+    es: 'Artistas y títulos como figuran en las bases de datos de música (MusicBrainz, Deezer, Discogs): otro nombre del mismo artista, letras o acentos que faltan, títulos cortados en 30 letras. Un tema cuenta como confirmado si la fuente lo tiene con la misma duración. Las mayúsculas, como se publicó el tema (Deezer, como lo subió el sello); las del artista, solo si MusicBrainz coincide. Nunca se sacan acentos ni signos. Lo dudoso no se propone: va a "Para mirar a mano". Hace falta buscar primero en internet.',
+    en: 'Artists and titles as they appear in music databases (MusicBrainz, Deezer, Discogs): another name for the same artist, missing letters or accents, titles cut off at 30 letters. A track counts as confirmed if the source has it with the same length. Capitals as the track was released (Deezer, as the label uploaded it); for artists, only if MusicBrainz agrees. Accents and marks are never removed. Anything doubtful is not suggested: it goes to "To check by hand". You need to search on the internet first.',
   }, ['Los Redondos', 'Patricio Rey y sus Redonditos de Ricota']),
   regla('marcas', { es: 'Fuera las marcas propias', en: 'Remove your own marks' }, {
     es: 'Lo que se agrega al exportar o masterizar y no es parte del nombre: MASTER, MSTRD, 16bit, 24bit, (FINAL). Solo en el título: el nombre del archivo la conserva (te sirve para distinguir tu master).',
@@ -82,7 +82,7 @@ export interface ProfileInfo { key: TidyProfile; label: string; help: string; ru
 const MINIMO: TidyRule[] = ['rotos', 'basura', 'vinilo']
 const PROLIJO: TidyRule[] = [...MINIMO, 'aprendidas', 'feat', 'repetidos', 'djmc', 'copias', 'acentos', 'diccionario']
 const RAJATABLA: TidyRule[] = [...PROLIJO, 'mayusculas', 'marcas']
-// Oficial = Prolijo + los nombres de internet, títulos incluidos como los escribe MusicBrainz (decidido el 20/10/2026).
+// Oficial = Prolijo + los nombres de internet, títulos incluidos (decidido el 20/10/2026); las mayúsculas, como se publicó (el autor, 08/12).
 const OFICIAL: TidyRule[] = [...PROLIJO, 'oficial']
 const perfil = (key: TidyProfile, label: Par, rules: TidyRule[], help: Par): ProfileInfo =>
   ({ key, rules, get label() { return tr(label) }, get help() { return tr(help) } })
@@ -100,8 +100,8 @@ export const PROFILES: ProfileInfo[] = [
     en: 'Also even capitals everywhere and your own marks removed ("MASTER", "16bit"). Everything the same, no exceptions.',
   }),
   perfil('oficial', { es: 'Oficial', en: 'Official' }, OFICIAL, {
-    es: 'Prolijo, y además los nombres como figuran en las bases de datos de música: "J Balvin", "Patricio Rey y sus Redonditos de Ricota". Los títulos, como los escribe MusicBrainz. Necesita buscar en internet.',
-    en: 'Neat, plus the names as they appear in music databases: "J Balvin", "Patricio Rey y sus Redonditos de Ricota". Titles, the way MusicBrainz writes them. It needs a search on the internet.',
+    es: 'Prolijo, y además los nombres como figuran en las bases de datos de música: "J Balvin", "Patricio Rey y sus Redonditos de Ricota". Las mayúsculas, como se publicó el tema. Necesita buscar en internet.',
+    en: 'Neat, plus the names as they appear in music databases: "J Balvin", "Patricio Rey y sus Redonditos de Ricota". Capitals as the track was released. It needs a search on the internet.',
   }),
 ]
 /** El perfil por defecto respeta las mayúsculas como vienen ("hay artistas que ponen los títulos en mayúsculas"). */

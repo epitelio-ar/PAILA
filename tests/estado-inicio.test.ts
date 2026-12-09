@@ -49,7 +49,7 @@ describe('el estado en el Inicio', () => {
 
   it('lo dejado como está no cuenta, pero se dice', () => {
     const r = renglones(estado({ nombres: g(0, { dejados: 4 }) }))
-    expect(r.find((x) => x.clave === 'nombres')).toMatchObject({ como: 'hecho', texto: 'sin faltantes · 4 dejados como están' })
+    expect(r.find((x) => x.clave === 'nombres')).toMatchObject({ como: 'hecho', texto: 'no falta nada · 4 dejados como están' })
   })
 
   it('Organizar avisa lo que conviene antes, sin bloquear', () => {

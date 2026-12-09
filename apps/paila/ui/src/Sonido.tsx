@@ -1,22 +1,24 @@
 // Sonido, una sola historia (MASTERPLAN-5, 2.4 y etapa 5): suena mal → buscar mejor con NAPIA → llegó → aplicar, en una pantalla y sin
 // cambiar de ventana. Arriba, el estado de NAPIA (NapiaBanda.tsx). Tres partes: lo que suena mal (con una frase humana cada uno), lo que te
 // falta y lo que llegó (la Bandeja lo reconoce y lo verifica; lo que es mejor ya está en lo que vas a aplicar). Abajo, como arreglos de
-// sonido secundarios, Volumen parejo y Recortar silencios. El detalle sigue en Faltan o suenan mal y en la Bandeja.
+// sonido secundarios, Volumen parejo y Recortar silencios. Antes, «¿Dónde quedó cada tema?» (RastroBajadas.tsx). El detalle sigue en Faltan o suenan mal y en la Bandeja.
 import { useCallback, useEffect, useState } from 'react'
 import type { ApplyResult, EjemploSonido, QueMandar, ResumenSonido } from '@paila/shared/types'
 import { Aviso, Boton, Cabecera, Info } from '@paila/diseno'
 import NapiaBanda, { useEstadoNapia } from './NapiaBanda'
 import { ConfirmarBoton } from './Confirmar'
 import { InboxAddModal } from './InboxPlan'
+import RastroBajadas from './RastroBajadas'
 import { useAlCambiarCambios } from './hooks/useChanges'
 import type { PageKey } from './nav'
 import { toast } from './toast'
 import { n } from './format'
 import { T } from './Sonido.textos'
+import { TemaFicha } from './ficha'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
-export default function Sonido({ onGo, onStaged, onApply }: { onGo: (p: PageKey) => void; onStaged: () => void; onApply: (ids: number[]) => Promise<ApplyResult | string> }) {
+export default function Sonido({ rastro, onGo, onStaged, onApply }: { rastro?: { id: string; at: number } | null; onGo: (p: PageKey) => void; onStaged: () => void; onApply: (ids: number[]) => Promise<ApplyResult | string> }) {
   const napia = useEstadoNapia()
   const [r, setR] = useState<ResumenSonido | null>(null)
   const [mandando, setMandando] = useState<QueMandar | null>(null)
@@ -79,7 +81,7 @@ export default function Sonido({ onGo, onStaged, onApply }: { onGo: (p: PageKey)
               {l.mejores.map((m) => (
                 <li key={m.path}>
                   <label><input type="checkbox" checked={m.decision !== 'apagado'} onChange={(e) => tildar(m.fileId!, e.target.checked)} />
-                    <b className="ellipsis">{m.rel?.split('/').pop()}</b></label>
+                    <TemaFicha id={m.fileId} className="ellipsis" title={m.rel ?? undefined}><b>{m.rel?.split('/').pop()}</b></TemaFicha></label>
                   <span className="muted small ellipsis">{m.frase}</span>
                 </li>
               ))}
@@ -97,6 +99,8 @@ export default function Sonido({ onGo, onStaged, onApply }: { onGo: (p: PageKey)
           </details>
         )}
       </section>
+
+      <RastroBajadas pedido={rastro} />
 
       <section className="son-parte son-arreglos">
         <h3>{T.arreglosTitulo}<Info tip={T.arreglosTip} /></h3>

@@ -7,7 +7,7 @@ import { textos } from '@paila/shared/idioma'
 const T = textos({
   ocupada: { es: (what: string) => `Ahora PAILA está ${what}. Esperá a que termine y probá de nuevo.`, en: (what: string) => `PAILA is ${what} right now. Wait for it to finish and try again.` },
   espera: { es: (who: string) => `Espera a que termine: ${who}`, en: (who: string) => `Waiting for this to finish: ${who}` },
-  cancelado: { es: 'Cancelado mientras esperaba', en: 'Cancelled while waiting' },
+  cancelado: { es: 'Cancelado mientras esperaba', en: 'Canceled while waiting' },
 })
 
 /** Para mostrar la espera en un renglón (el `current` de un proceso largo) y poder cancelarla. */

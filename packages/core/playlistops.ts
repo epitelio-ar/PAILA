@@ -26,10 +26,10 @@ const T = textos({
     es: (pl: string, n: number, partes: string[]) => `De la playlist ${pl} se ${n === 1 ? 'sacó' : 'sacaron'} ${partes.join(' y ')}`,
     en: (pl: string, _n: number, partes: string[]) => `Removed ${lista(partes)} from the playlist ${pl}`,
   },
-  sacados: { es: (n: number) => `${n} repetidos en otra calidad sacados`, en: (n: number) => `${n} repeated in another quality removed` },
+  sacados: { es: (n: number) => cant(n, 'repetido en otra calidad sacado', 'repetidos en otra calidad sacados'), en: (n: number) => `${n} repeated in another quality removed` },
   originales: { es: 'las originales se sacaron', en: 'the originals were removed' },
   fusion: {
-    es: (srcs: string[], pl: string, kept: number, extra: string) => `Se fusionaron ${srcs.join(', ')} en ${pl} (${kept} temas${extra ? `; ${extra}` : ''})`,
+    es: (srcs: string[], pl: string, kept: number, extra: string) => `Se fusionaron ${srcs.join(', ')} en ${pl} (${cant(kept, 'tema', 'temas')}${extra ? `; ${extra}` : ''})`,
     en: (srcs: string[], pl: string, kept: number, extra: string) => `Merged ${srcs.join(', ')} into ${pl} (${cant(kept, 'track', 'tracks')}${extra ? `; ${extra}` : ''})`,
   },
   yaDeshecho: { es: 'Ya se deshizo', en: 'Already undone' },

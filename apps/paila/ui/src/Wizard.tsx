@@ -7,23 +7,23 @@ import { Aviso, Boton, Cabecera, Rico } from '@paila/diseno'
 import EstiloChooser from './EstiloChooser'
 import figurita from './assets/figurita.png'
 import { TraerDeOtraCompu } from './Mudanza'
-import { textos } from '@paila/shared/idioma'
+import { textos, cant } from '@paila/shared/idioma'
 
 const T = textos({
   lead: { es: 'Ordená, revisá y mejorá tu música.', en: 'Tidy up, check and improve your music.' },
   empeza: { es: 'Empezá eligiendo la carpeta donde tenés tu música. PAILA solo va a **mirar**: no cambia ni mueve nada sin preguntarte.', en: "Start by choosing the folder where your music lives. PAILA will only **look**: it won't change or move anything without asking you." },
   comoVer: { es: '¿Cómo querés que se vea?', en: 'How do you want it to look?' },
-  comoVerInfo: { es: 'Los dos son oscuros y hacen lo mismo. Se cambia cuando quieras desde la barra lateral o en Configuración, y NAPIA se ve igual.', en: 'Both are dark and do the same thing. You can change it any time from the sidebar or in Settings, and NAPIA looks the same.' },
+  comoVerInfo: { es: 'Los dos son oscuros y hacen lo mismo. Se cambia cuando quieras en Configuración o con Ctrl+K, y NAPIA se ve igual.', en: 'Both are dark and do the same thing. You can change it any time in Settings or with Ctrl+K, and NAPIA looks the same.' },
   elegir: { es: 'Elegir carpeta…', en: 'Choose folder…' },
   cancelar: { es: 'Cancelar', en: 'Cancel' },
   mirando: { es: 'Mirando qué hay en la carpeta…', en: "Looking at what's in the folder…" },
   soloLee: { es: 'Solo se leen nombres y tamaños. Con algunos miles de archivos tarda unos segundos.', en: 'Only names and sizes are read. With a few thousand files it takes a few seconds.' },
   encontre: { es: 'Esto es lo que encontré', en: "Here's what I found" },
   enVolumen: { es: ' en ', en: ' on ' },
-  resumen: { es: (a: string, b: string) => `: ${a} archivos de audio, ${b} en total.`, en: (a: string, b: string) => `: ${a} audio files, ${b} in total.` },
-  adentroEsta: { es: 'Adentro está ', en: 'Inside there is ' },
+  resumen: { es: (a: number, b: string) => `: ${cant(a, 'archivo de audio', 'archivos de audio')}, ${b} en total.`, en: (a: number, b: string) => `: ${cant(a, 'audio file', 'audio files')}, ${b} in total.` },
+  adentroEsta: { es: (k: number): string => (k === 1 ? 'Adentro está ' : 'Adentro hay '), en: (k: number): string => (k === 1 ? 'Inside there is ' : 'Inside there are ') },
   carpetasQueTenias: { es: (n: number) => `${n} carpetas que ya tenías`, en: (n: number) => `${n} folders you already had` },
-  unir: { es: ', que ya es parte de tu biblioteca. Se van a unir: sus temas siguen con sus playlists, análisis, historial y papelera, y lo que ya habías elegido para sus carpetas se respeta. No se mueve ningún archivo.', en: ', which is already part of your library. They will be joined: their tracks keep their playlists, analysis, history and trash, and what you already chose for their folders is kept. No files are moved.' },
+  unir: { es: (k: number) => `, que ya ${k === 1 ? 'es' : 'son'} parte de tu biblioteca. Se van a unir: sus temas siguen con sus playlists, análisis, historial y papelera, y lo que ya habías elegido para sus carpetas se respeta. No se mueve ningún archivo.`, en: (k: number) => `, which ${k === 1 ? 'is' : 'are'} already part of your library. They will be joined: their tracks keep their playlists, analysis, history and trash, and what you already chose for their folders is kept. No files are moved.` },
   decime: { es: 'Decime qué es cada carpeta. Ya te propuse lo que me pareció; cambiá lo que no esté bien.', en: "Tell me what each folder is. I've already suggested what seemed right; change whatever isn't." },
   pasaMouse: { es: 'Pasá el mouse por cada tipo para ver qué significa.', en: 'Hover over each type to see what it means.' },
   carpeta: { es: 'Carpeta', en: 'Folder' },
@@ -31,7 +31,7 @@ const T = textos({
   tamano: { es: 'Tamaño', en: 'Size' },
   es: { es: 'Es…', en: 'It is…' },
   despues: { es: 'Después de escanear, PAILA empieza a **escuchar cada tema** para saber cómo suena de verdad. Corre de fondo: podés usar PAILA mientras tanto, pausarlo o elegir si va más rápido o más liviano desde Análisis.', en: 'After scanning, PAILA starts to **listen to every track** to learn how it really sounds. It runs in the background: you can keep using PAILA meanwhile, pause it, or choose whether it goes faster or lighter from Analysis.' },
-  seCambia: { es: 'Esto se puede cambiar cuando quieras desde la barra lateral.', en: 'You can change this any time from the sidebar.' },
+  seCambia: { es: 'Lo podés cambiar cuando quieras desde «Tus discos», abajo en la barra lateral.', en: 'You can change this any time from "Your disks", at the bottom of the sidebar.' },
   otra: { es: 'Elegir otra carpeta', en: 'Choose another folder' },
   guardando: { es: 'Guardando…', en: 'Saving…' },
   guardarVolver: { es: 'Guardar y volver a escanear', en: 'Save and scan again' },
@@ -137,11 +137,11 @@ export default function Wizard({ existing, primera, onDone, onCancel }: Props) {
       <header>
         <h2>{T.encontre}</h2>
         <p className="muted">
-          <b>{analysis.path}</b>{analysis.volumeLabel && <>{T.enVolumen}<b>{analysis.volumeLabel}</b></>}{T.resumen(n(analysis.totals.audio), bytes(analysis.totals.bytes))}
+          <b>{analysis.path}</b>{analysis.volumeLabel && <>{T.enVolumen}<b>{analysis.volumeLabel}</b></>}{T.resumen(analysis.totals.audio, bytes(analysis.totals.bytes))}
         </p>
         {analysis.joins.length > 0 && !existing && (
           <Aviso tone="info">
-            {T.adentroEsta}{analysis.joins.length === 1 ? <b>{analysis.joins[0]}</b> : <>{T.carpetasQueTenias(analysis.joins.length)}</>}{T.unir}
+            {T.adentroEsta(analysis.joins.length)}{analysis.joins.length === 1 ? <b>{analysis.joins[0]}</b> : <>{T.carpetasQueTenias(analysis.joins.length)}</>}{T.unir(analysis.joins.length)}
           </Aviso>
         )}
         <p>{T.decime}</p>

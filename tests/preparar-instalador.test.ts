@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 // @ts-expect-error el script es .mjs sin tipos
-import { fuentes, preparar, prepararFfprobe, prepararModelos, prepararMpv, prepararSockseek } from '../scripts/preparar-instalador.mjs'
+import { fuentes, preparar, prepararFfprobe, prepararModelos, prepararMpv, prepararSockseek, VERSION_SOCKSEEK } from '../scripts/preparar-instalador.mjs'
 // @ts-expect-error el script es .mjs sin tipos
 import { ARCHIVOS, problemas } from '../scripts/modelos-beat-this.mjs'
 
@@ -32,14 +32,25 @@ function modelos(): string {
 }
 
 describe('preparar el instalador', () => {
-  it('copia el primer sockseek con freno que encuentra, y saltea el común', () => {
+  it('copia el primer sockseek con freno de la versión fijada, y saltea el común y los de otra versión', () => {
     const destino = carpetaSockseek()
-    const comun = exe('3.0.6'), freno = exe('3.0.6-napia.2')
-    expect(prepararSockseek([path.join(tmp(), 'no-esta.exe'), comun, freno], destino, ver)).toBe(`copiado de ${freno}`)
-    expect(ver(path.join(destino, 'sockseek.exe'))).toBe('3.0.6-napia.2')
+    const comun = exe('3.1.0'), viejo = exe('3.0.6-napia.2'), freno = exe(VERSION_SOCKSEEK)
+    expect(prepararSockseek([path.join(tmp(), 'no-esta.exe'), comun, viejo, freno], destino, ver)).toBe(`copiado de ${freno}`)
+    expect(ver(path.join(destino, 'sockseek.exe'))).toBe(VERSION_SOCKSEEK)
     // la segunda vez ya está: no toca nada
-    expect(prepararSockseek([exe('3.0.6-napia.3')], destino, ver)).toBe('ya estaba')
-    expect(ver(path.join(destino, 'sockseek.exe'))).toBe('3.0.6-napia.2')
+    expect(prepararSockseek([exe('3.1.0-napia.9')], destino, ver)).toBe('ya estaba')
+    expect(ver(path.join(destino, 'sockseek.exe'))).toBe(VERSION_SOCKSEEK)
+  })
+
+  it('reemplaza el sockseek con freno de antes (3.0.6) por el de la versión fijada, y avisa si no lo encuentra', () => {
+    const destino = carpetaSockseek()
+    fs.writeFileSync(path.join(destino, 'sockseek.exe'), '3.0.6-napia.2')
+    expect(prepararSockseek([exe('3.0.6-napia.2')], destino, ver)).toBeNull()
+    const freno = exe(VERSION_SOCKSEEK)
+    expect(prepararSockseek([freno], destino, ver)).toBe(`copiado de ${freno}`)
+    expect(ver(path.join(destino, 'sockseek.exe'))).toBe(VERSION_SOCKSEEK)
+    // la versión fijada es la que dice el aviso que viaja con él
+    expect(fs.readFileSync(path.join(__dirname, '..', 'apps', 'napia', 'recursos', 'sockseek', 'AVISO.txt'), 'utf8')).toContain(`versión ${VERSION_SOCKSEEK}`)
   })
 
   it('copia el primer mpv que anda, y no arma sin su aviso de licencia', () => {
@@ -56,7 +67,7 @@ describe('preparar el instalador', () => {
   it('no arma sin los avisos de licencia del sockseek', () => {
     const destino = carpetaSockseek()
     fs.rmSync(path.join(destino, 'AVISO.txt'))
-    expect(() => prepararSockseek([exe('3.0.6-napia.2')], destino, ver)).toThrow(/AVISO\.txt/)
+    expect(() => prepararSockseek([exe(VERSION_SOCKSEEK)], destino, ver)).toThrow(/AVISO\.txt/)
   })
 
   it('arma Beat This! desde la primera carpeta completa, y saltea las que tienen algo mal', async () => {
@@ -78,7 +89,7 @@ describe('preparar el instalador', () => {
     expect(r.faltan).toHaveLength(4)
     expect(r.faltan[3]).toMatch(/^Falta ffprobe .*npm run ffprobe:bajar.*PAILA_FFPROBE/)
     expect(r.faltan[2]).toMatch(/^Falta mpv .*npm run mpv:bajar.*PAILA_MPV/)
-    expect(r.faltan[0]).toMatch(/^Falta el sockseek con freno: .*npm run sockseek:freno.*PAILA_SOCKSEEK/)
+    expect(r.faltan[0]).toMatch(/^Falta el sockseek con freno 3.1.0-napia.1: .*npm run sockseek:freno.*PAILA_SOCKSEEK/)
     expect(r.faltan[1]).toMatch(/^Falta Beat This!: .*npm run modelos:armar -- --desde .*PAILA_MODELOS/)
     for (const l of r.faltan) expect(l).not.toContain('\n')
   })

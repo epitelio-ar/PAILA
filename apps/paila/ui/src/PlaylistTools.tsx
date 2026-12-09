@@ -7,6 +7,7 @@ import { JobPanel, useJob } from './jobs'
 import { Ventana, Aviso, Boton, Info, Nota, Rico } from '@paila/diseno'
 import { T } from './PlaylistTools.textos'
 import { ConfirmarBoton, Resultado } from './Confirmar'
+import { TemaFicha } from './ficha'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const base = (rel: string) => rel.split('/').pop() ?? rel
@@ -45,7 +46,7 @@ export function ExportModal({ node, onClose }: { node: PlaylistNode; onClose: ()
         {res ? (
           <>
             <Resultado r={{
-              hechos: T.expListo(n(res.copied), n(res.converted), res.skippedExisting ? n(res.skippedExisting) : null),
+              hechos: T.expListo(res.copied, res.converted, res.skippedExisting),
               fallados: res.failed, cancelado: res.cancelled, deshacer: 'copias',
               extra: <div className="muted small">{T.expExpulsar}</div>,
             }} />
@@ -70,7 +71,7 @@ export function ExportModal({ node, onClose }: { node: PlaylistNode; onClose: ()
           {err && <p className="error">{err}</p>}
           {plan && (
             <div className="callout">
-              <Rico texto={T.planCabeza(n(plan.items.length), n(plan.copyCount), n(plan.convertCount), bytes(plan.totalBytes))} />
+              <Rico texto={T.planCabeza(plan.items.length, plan.copyCount, plan.convertCount, bytes(plan.totalBytes))} />
               {plan.freeBytes != null && T.planLibre(bytes(plan.freeBytes))}
               {plan.skipped.length > 0 && <> · <span className="doubt">{T.planSaltean(plan.skipped.length, plan.skipped.slice(0, 2).map((s) => `${base(s.rel)}: ${s.reason}`).join('; '))}</span></>}
               {plan.warnings.slice(0, 4).map((w, i) => <div key={i} className="warn-inline"><Icon name="alert" size={13} className="ic-inline" /> {w}</div>)}
@@ -86,7 +87,7 @@ export function ExportModal({ node, onClose }: { node: PlaylistNode; onClose: ()
           )}
           {job && <JobPanel job={job} unit={T.temas} onDismiss={() => window.paila.dismissJob('export')} />}
           <div className="row">
-            <ConfirmarBoton disabled={running || !plan || !plan.items.length || noRoom} onSi={run} deshacer="copias" pregunta={T.copiarPreg(plan ? n(plan.items.length) : '', opts.dest)}>{running ? T.copiando : T.copiarN(plan ? n(plan.items.length) : '')}</ConfirmarBoton>
+            <ConfirmarBoton disabled={running || !plan || !plan.items.length || noRoom} onSi={run} deshacer="copias" pregunta={T.copiarPreg(plan?.items.length ?? 0, opts.dest)}>{running ? T.copiando : T.copiarN(plan?.items.length ?? 0)}</ConfirmarBoton>
             {job?.running && <Boton variant="ghost" disabled={job.cancelling} onClick={() => window.paila.cancelJob('export')}>{T.cancelar}</Boton>}
             {noRoom && <span className="doubt small">{T.noAlcanza}</span>}
           </div>
@@ -112,14 +113,14 @@ export function ImproveModal({ node, onClose, onDone }: { node: PlaylistNode; on
     setBusy(true)
     try {
       const r = await window.paila.applyImprovements(chosen.map((p) => ({ playlistId: p.playlistId, currentId: p.currentId, betterId: p.betterId })))
-      setMsg(T.mejoradas(n(r.swaps)))
+      setMsg(T.mejoradas(r.swaps))
       setBatch(r.batchId); setProps([]); onDone()
     } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
   }
   const undo = async () => {
     if (batch == null) return
     setBusy(true)
-    try { const k = await window.paila.undoImprovements(batch); setMsg(T.mejoradasUndo(n(k))); setBatch(null); onDone() } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
+    try { const k = await window.paila.undoImprovements(batch); setMsg(T.mejoradasUndo(k)); setBatch(null); onDone() } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
   }
 
   return (
@@ -131,7 +132,7 @@ export function ImproveModal({ node, onClose, onDone }: { node: PlaylistNode; on
         {props && props.length === 0 && !msg && <p className="muted">{T.sinMejores}</p>}
         {props && props.length > 0 && (<>
           <div className="actionrow">
-            <Boton disabled={busy || !chosen.length} onClick={apply}>{T.cambiarN(n(chosen.length))}</Boton>
+            <Boton disabled={busy || !chosen.length} onClick={apply}>{T.cambiarN(chosen.length)}</Boton>
             <span className="muted small">{T.seDeshace}</span>
           </div>
           <div className="box-list" style={{ maxHeight: 380, overflow: 'auto' }}>
@@ -139,8 +140,8 @@ export function ImproveModal({ node, onClose, onDone }: { node: PlaylistNode; on
               <label key={p.currentId} className="box choice">
                 <input type="checkbox" checked={picked.has(p.currentId)} onChange={(e) => setPicked((s) => { const t = new Set(s); e.target.checked ? t.add(p.currentId) : t.delete(p.currentId); return t })} />
                 <div className="choice-body">
-                  <div className="small"><Nota grade={p.current.grade} /> {base(p.current.rel)} <span className="muted">({p.current.ext.toUpperCase()}{p.current.kbps ? ` ${p.current.kbps} kbps` : ''})</span></div>
-                  <div className="small">→ <Nota grade={p.better.grade} /> <b>{base(p.better.rel)}</b> <span className="muted">({p.better.ext.toUpperCase()}{p.better.kbps ? ` ${p.better.kbps} kbps` : ''}) · {p.reason}</span></div>
+                  <div className="small"><Nota grade={p.current.grade} /> <TemaFicha id={p.current.id} title={p.current.rel}>{base(p.current.rel)}</TemaFicha> <span className="muted">({p.current.ext.toUpperCase()}{p.current.kbps ? ` ${p.current.kbps} kbps` : ''})</span></div>
+                  <div className="small">→ <Nota grade={p.better.grade} /> <TemaFicha id={p.better.id} title={p.better.rel}><b>{base(p.better.rel)}</b></TemaFicha> <span className="muted">({p.better.ext.toUpperCase()}{p.better.kbps ? ` ${p.better.kbps} kbps` : ''}) · {p.reason}</span></div>
                   <div className="muted small" title={p.better.rel}>{p.better.rel}</div>
                 </div>
               </label>
@@ -168,7 +169,7 @@ export function CleanModal({ node, onClose, onDone }: { node: PlaylistNode; onCl
     setBusy(true)
     try {
       const r = await window.paila.cleanPlaylist(node.id, todo.map((t) => t.id))
-      setMsg(T.limpiada(n(r.removed)))
+      setMsg(T.limpiada(r.removed))
       setBatch(r.batchId != null); setPrev(null); onDone()
     } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
   }
@@ -192,18 +193,18 @@ export function CleanModal({ node, onClose, onDone }: { node: PlaylistNode; onCl
         <div className="box-list" style={{ maxHeight: 260, overflow: 'auto' }}>
           {prev.groups.map((g) => (
             <div key={g.keep.id} className="box">
-              <div className="small">{T.queda} <Nota grade={g.keep.grade} /> <b>{base(g.keep.rel)}</b> <span className="muted">({detalle(g.keep)})</span></div>
-              {g.drop.map((d) => <div key={d.id} className="small muted">{T.seSaca} <Nota grade={d.grade} /> {base(d.rel)} ({detalle(d)})</div>)}
+              <div className="small">{T.queda} <Nota grade={g.keep.grade} /> <TemaFicha id={g.keep.id} title={g.keep.rel}><b>{base(g.keep.rel)}</b></TemaFicha> <span className="muted">({detalle(g.keep)})</span></div>
+              {g.drop.map((d) => <div key={d.id} className="small muted">{T.seSaca} <Nota grade={d.grade} /> <TemaFicha id={d.id} title={d.rel}>{base(d.rel)}</TemaFicha> ({detalle(d)})</div>)}
             </div>
           ))}
         </div>
       </>)}
       {prev && prev.missing.length > 0 && (<>
         <h3 className="small">{T.desaparecidosTitulo(n(prev.missing.length))}</h3>
-        <label className="small row"><input type="checkbox" checked={withMissing} onChange={(e) => setWithMissing(e.target.checked)} /> {T.tambienSacar(n(prev.missing.length))}</label>
+        <label className="small row"><input type="checkbox" checked={withMissing} onChange={(e) => setWithMissing(e.target.checked)} /> {T.tambienSacar(prev.missing.length)}</label>
         <div className="muted small" style={{ maxHeight: 120, overflow: 'auto' }}>{prev.missing.map((m) => <div key={m.id} title={m.rel}>{base(m.rel)}</div>)}</div>
       </>)}
-      {prev && todo.length > 0 && <div className="actionrow"><Boton disabled={busy} onClick={apply}>{T.sacarN(n(todo.length))}</Boton><span className="muted small">{T.seDeshace}</span></div>}
+      {prev && todo.length > 0 && <div className="actionrow"><Boton disabled={busy} onClick={apply}>{T.sacarN(todo.length)}</Boton><span className="muted small">{T.seDeshace}</span></div>}
       {batch && <div className="row"><Boton variant="ghost" disabled={busy} onClick={undo}>{T.deshacer}</Boton></div>}
     </Ventana>
   )
@@ -228,7 +229,7 @@ export function MergeModal({ node, all, onClose, onDone }: { node: PlaylistNode;
   }, [ids])
   const go = async () => {
     setBusy(true)
-    try { const r = await window.paila.mergePlaylists(ids, name.trim(), remove); setDone(r.id); setMsg(T.fusionada(name.trim(), n(r.added))); onDone(r.id) } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
+    try { const r = await window.paila.mergePlaylists(ids, name.trim(), remove); setDone(r.id); setMsg(T.fusionada(name.trim(), r.added)); onDone(r.id) } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
   }
   return (
     <Ventana onClose={onClose} className="rep-modal">
@@ -240,7 +241,7 @@ export function MergeModal({ node, all, onClose, onDone }: { node: PlaylistNode;
           {options.map((p) => (
             <label key={p.id} className="box choice">
               <input type="checkbox" checked={picked.has(p.id)} onChange={(e) => setPicked((s) => { const t = new Set(s); e.target.checked ? t.add(p.id) : t.delete(p.id); return t })} />
-              <div className="choice-body small">{p.name} <span className="muted">· {T.cuentaTemas(n(p.count))}{p.kind === 'smart' ? T.inteligente : ''}</span></div>
+              <div className="choice-body small">{p.name} <span className="muted">· {T.cuentaTemas(p.count)}{p.kind === 'smart' ? T.inteligente : ''}</span></div>
             </label>
           ))}
         </div>
@@ -249,7 +250,7 @@ export function MergeModal({ node, all, onClose, onDone }: { node: PlaylistNode;
         {ids.length < 2 && <p className="muted small">{T.alMenosDos}</p>}
         {prev && (
           <Aviso>
-            {T.fusionResumen(n(prev.total), n(prev.unique))}{prev.sameFile > 0 && T.fusionMasDeUna(n(prev.sameFile))}{prev.otherQuality > 0 && T.fusionOtraCalidad(n(prev.otherQuality))}
+            {T.fusionResumen(prev.total, prev.unique)}{prev.sameFile > 0 && T.fusionMasDeUna(prev.sameFile)}{prev.otherQuality > 0 && T.fusionOtraCalidad(prev.otherQuality)}
             {prev.examples.map((e) => <div key={e.drop.id} className="small muted">{T.fusionEjemplo(base(e.drop.rel), detalle(e.drop), base(e.keep.rel), detalle(e.keep))}</div>)}
           </Aviso>
         )}

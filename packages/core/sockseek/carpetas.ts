@@ -7,7 +7,7 @@
 // - El disco: cuánto espacio libre queda y si es externo (USB) o de red, para decirlo antes de bajar.
 import fs from 'node:fs'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
 import { csvRows } from '../listparse'
 import { listFileName } from './args'
 import { incompleteFiles } from './indexcsv'
@@ -189,4 +189,19 @@ export function infoDisco(carpeta: string): Disco {
   }
   const c = letra ? cache.get(letra) : undefined
   return { raiz, etiqueta: c?.etiqueta ?? null, libre, total, externo: red ? null : c?.externo ?? null, red }
+}
+
+/**
+ * Lo mismo sin trabar: la etiqueta y si es externo se le preguntan a Windows por detrás (PowerShell tarda ~2 s la primera vez, y en
+ * PAILA eso dejaba la ventana clavada al abrir el Inicio). Después va de la memoria, como `infoDisco`.
+ */
+export async function infoDiscoLuego(carpeta: string): Promise<Disco> {
+  const letra = /^([a-z]):/i.exec(path.parse(path.resolve(carpeta)).root)?.[1]?.toUpperCase()
+  if (letra && process.platform === 'win32' && !cache.has(letra)) {
+    const ps = `$v = Get-Volume -DriveLetter ${letra} -ErrorAction SilentlyContinue; $d = Get-Partition -DriveLetter ${letra} -ErrorAction SilentlyContinue | Get-Disk -ErrorAction SilentlyContinue; "$($d.BusType)|$($v.DriveType)|$($v.FileSystemLabel)"`
+    const out = await new Promise<string>((r) => execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8', windowsHide: true, timeout: 15_000 }, (_e, o) => r(String(o ?? ''))))
+    const [bus = '', tipo = '', etiqueta = ''] = out.trim().split('|')
+    cache.set(letra, { etiqueta: etiqueta.trim() || null, externo: esExterno(bus.trim(), tipo.trim()) })
+  }
+  return infoDisco(carpeta)
 }

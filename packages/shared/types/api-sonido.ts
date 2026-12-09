@@ -1,6 +1,7 @@
 // Sonido, una sola historia (MASTERPLAN-5, 2.4 y etapa 5): suena mal → buscar mejor con NAPIA → llegó (la Bandeja lo reconoce y lo
 // verifica) → aplicar, sin cambiar de ventana. El estado de NAPIA (lo lee PAILA de su enlace: core/sockseek/enlace.ts) y el resumen de
-// las tres partes. Lo responde apps/paila/electron/ipc/sonido.ts.
+// las tres partes. Lo responde apps/paila/electron/ipc/sonido.ts. «¿Dónde quedó cada tema?», apps/paila/electron/ipc/rastro.ts.
+import type { DetalleRastro, FaltaQueVuelve, ListaRastro, ResultadoRastro } from './rastro'
 
 /** Un tema que terminó en NAPIA: llegó bien, llegó trucho o no estaba. */
 export interface UltimoNapiaVista { artist: string; title: string; estado: 'llego' | 'trucho' | 'noEsta'; frase: string }
@@ -67,4 +68,14 @@ export interface SonidoApi {
   verNapia(): Promise<void>
   /** Tilda o destilda copias mejores (de esos temas): siguen a la vista; Aplicar saltea las destildadas. */
   tildarReemplazos(fileIds: number[], on: boolean): Promise<ResumenSonido>
+  /** Las listas de NAPIA donde llegó algo (la más nueva primero), con cómo terminó cada una. */
+  rastroListas(): Promise<ListaRastro[]>
+  /** Dónde quedó cada tema de una lista ("todas": de todas, una vez cada tema). */
+  rastroDetalle(id: string): Promise<DetalleRastro>
+  /** Recupera de la papelera versiones tuyas que fueron ahí por Duplicados. */
+  rastroRecuperar(items: { batchId: number; fileId: number }[]): Promise<ResultadoRastro>
+  /** Deshace reemplazos (vuelve tu versión; la nueva va a la papelera). */
+  rastroDeshacer(replacementIds: number[]): Promise<ResultadoRastro>
+  /** Lo que figuraba «llegó» y volvió a faltar porque el archivo ya no estaba. */
+  rastroVolvieron(): Promise<FaltaQueVuelve[]>
 }

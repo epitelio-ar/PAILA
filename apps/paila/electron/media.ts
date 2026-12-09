@@ -8,12 +8,23 @@ import { spectroPieces } from '@paila/shared/trackinfo'
 
 type TrackFile = NonNullable<ReturnType<Library['trackFile']>>
 
-const run = (bin: string, args: string[]) => new Promise<void>((resolve, reject) => {
-  execFile(bin, args, { windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, _o, stderr) => {
-    if (err) reject(new Error(String(stderr || err.message).trim().split('\n').pop()))
-    else resolve()
-  })
-})
+// Arrancar un ffmpeg frena el proceso principal un rato (Windows y el antivirus miran el programa): el Inicio pedía decenas de tapas
+// juntas y la ventana quedaba clavada segundos. De a tres por vez; los demás esperan su turno sin trabar.
+const A_LA_VEZ = 3
+let corriendo = 0
+const turno: (() => void)[] = []
+const run = async (bin: string, args: string[]) => {
+  if (corriendo >= A_LA_VEZ) await new Promise<void>((r) => turno.push(r))
+  corriendo++
+  try {
+    await new Promise<void>((resolve, reject) => {
+      execFile(bin, args, { windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, _o, stderr) => {
+        if (err) reject(new Error(String(stderr || err.message).trim().split('\n').pop()))
+        else resolve()
+      })
+    })
+  } finally { corriendo--; turno.shift()?.() }
+}
 
 // Lo que se convierte una sola vez, aunque lo pidan dos veces seguidas.
 const inFlight = new Map<string, Promise<void>>()
@@ -31,10 +42,21 @@ function once(out: string, make: () => Promise<void>): Promise<void> {
 }
 const key = (id: number, f: TrackFile) => `${id}-${f.size}-${Math.round(f.mtime)}`
 
-/** Deja solo los `keep` archivos más nuevos de una carpeta de caché. */
+/**
+ * Deja solo los `keep` archivos más nuevos de una carpeta de caché. Sin trabar: mirar 3.000 tapas una por una tardaba segundos y se
+ * hacía con cada tapa que se pedía (el Inicio pide muchas). Ahora, como mucho una vez cada 10 minutos por carpeta y por detrás.
+ */
+const podada = new Map<string, number>()
 function trim(dir: string, keep: number) {
-  const files = fs.readdirSync(dir).map((n) => ({ n, t: fs.statSync(path.join(dir, n)).mtimeMs })).sort((a, b) => b.t - a.t)
-  for (const f of files.slice(keep)) fs.rmSync(path.join(dir, f.n), { force: true })
+  if (Date.now() - (podada.get(dir) ?? 0) < 10 * 60_000) return
+  podada.set(dir, Date.now())
+  void (async () => {
+    const nombres = await fs.promises.readdir(dir)
+    if (nombres.length <= keep) return
+    const files = await Promise.all(nombres.map(async (n) => ({ n, t: (await fs.promises.stat(path.join(dir, n)).catch(() => null))?.mtimeMs ?? 0 })))
+    files.sort((a, b) => b.t - a.t)
+    for (const f of files.slice(keep)) await fs.promises.rm(path.join(dir, f.n), { force: true })
+  })().catch(() => { /* la caché se poda la próxima vez */ })
 }
 
 /** Espectrograma (tiempo × frecuencia, como Spek) en PNG; de un tema largo, con pedazos repartidos (spectroPieces). Con leyenda (Reemplazar, en userData/spectro/) o sin leyenda (la ficha,
@@ -50,7 +72,7 @@ export async function spectrogram(ffmpeg: string, dir: string, id: number, f: Tr
   const graph = pieces ? `${pieces.map((_, i) => `[${i}:a:0]`).join('')}concat=n=${pieces.length}:v=0:a=1,${pic}` : `[0:a:0]${pic}`
   await once(out, () => run(ffmpeg, ['-v', 'error', '-y', ...input, '-filter_complex', graph, '-frames:v', '1', out + '.tmp.png']))
   trim(dir, 2000)
-  return 'data:image/png;base64,' + fs.readFileSync(out).toString('base64')
+  return 'data:image/png;base64,' + (await fs.promises.readFile(out)).toString('base64')
 }
 
 /** Forma de onda (la silueta del volumen a lo largo del tema) en PNG blanco sobre transparente, guardada en userData/onda/.
@@ -62,7 +84,7 @@ export async function waveform(ffmpeg: string, dir: string, id: number, f: Track
     '[0:a:0]aformat=channel_layouts=mono,showwavespic=s=1200x120:colors=white:scale=sqrt',
     '-frames:v', '1', out + '.tmp.png']))
   trim(dir, 500)
-  return 'data:image/png;base64,' + fs.readFileSync(out).toString('base64')
+  return 'data:image/png;base64,' + (await fs.promises.readFile(out)).toString('base64')
 }
 
 /** Tapa chica (JPG de 240 px) sacada del archivo, guardada en userData/tapas/: para mostrar muchas a la vez (Inicio, tabla)
@@ -76,7 +98,7 @@ export async function coverThumb(ffmpeg: string, dir: string, id: number, f: Tra
       '-vf', 'scale=240:240:force_original_aspect_ratio=increase,crop=240:240', '-q:v', '4', out + '.tmp.jpg']))
   } catch { fs.writeFileSync(none, ''); return null }
   trim(dir, 3000)
-  return 'data:image/jpeg;base64,' + fs.readFileSync(out).toString('base64')
+  return 'data:image/jpeg;base64,' + (await fs.promises.readFile(out)).toString('base64')
 }
 
 // Formatos que el reproductor de Chromium no abre: se pasan antes a WAV.

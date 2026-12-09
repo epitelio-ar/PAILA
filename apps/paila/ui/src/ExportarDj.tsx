@@ -2,7 +2,7 @@
 // escribir, si el programa está abierto, lo que salió y la guía paso a paso para abrirlo del otro lado.
 import { useEffect, useState } from 'react'
 import type { DjApp, DjExportResult } from '@paila/shared/types'
-import { textos, num, plural } from '@paila/shared/idioma'
+import { cant, textos, num, plural } from '@paila/shared/idioma'
 import { Aviso, Info, Rico } from '@paila/diseno'
 import { Resultado } from './Confirmar'
 
@@ -20,8 +20,8 @@ export const NOT_READ = textos({
 })
 export const TIP_DENTRO = textos({
   tip: {
-    es: 'Serato guarda la grilla y los cues adentro de cada archivo de música (no en una base aparte). PAILA los prepara en Cambios pendientes: los revisás, los aplicás y se pueden deshacer. Los temas que ya tienen marcas de Serato no se tocan.',
-    en: 'Serato stores the beat grid and cues inside each music file (not in a separate database). PAILA prepares them in Pending changes: you review them, apply them, and they can be undone. Tracks that already have Serato markers are not touched.',
+    es: 'Serato guarda la grilla y los cues adentro de cada archivo de música (no en una base aparte). PAILA los suma a lo que vas a aplicar (la barra de arriba): los revisás, los aplicás y se pueden deshacer. Los temas que ya tienen marcas de Serato no se tocan.',
+    en: 'Serato stores the beat grid and cues inside each music file (not in a separate database). PAILA adds them to what you are going to apply (the bar at the top): you review them, apply them, and they can be undone. Tracks that already have Serato markers are not touched.',
   },
 })
 
@@ -49,16 +49,16 @@ const T = textos({
     en: (app: string) => `${app} is open: close it before exporting (when it closes it saves its database again and PAILA's changes would be lost).`,
   },
   guardoCon: {
-    es: (main: string, t: number, p: number, g: number, c: number) => `Se guardó ${main} con ${num(t)} temas y ${num(p)} playlists (${num(g)} con grilla, ${num(c)} con cue points).`,
+    es: (main: string, t: number, p: number, g: number, c: number) => `Se guardó ${main} con ${cant(t, 'tema', 'temas')} y ${cant(p, 'playlist', 'playlists')} (${num(g)} con grilla, ${num(c)} con cue points).`,
     en: (main: string, t: number, p: number, g: number, c: number) => `Saved ${main} with ${num(t)} ${plural(t, 'track', 'tracks')} and ${num(p)} ${plural(p, 'playlist', 'playlists')} (${num(g)} with beat grid, ${num(c)} with cue points).`,
   },
   escribieronCon: {
-    es: (main: string, t: number, p: number, g: number, c: number) => `Listo: se escribieron ${main} con ${num(t)} temas y ${num(p)} playlists (${num(g)} con grilla, ${num(c)} con cue points).`,
+    es: (main: string, t: number, p: number, g: number, c: number) => `Listo: PAILA escribió ${main} con ${cant(t, 'tema', 'temas')} y ${cant(p, 'playlist', 'playlists')} (${num(g)} con grilla, ${num(c)} con cue points).`,
     en: (main: string, t: number, p: number, g: number, c: number) => `Done: ${main} written, with ${num(t)} ${plural(t, 'track', 'tracks')} and ${num(p)} ${plural(p, 'playlist', 'playlists')} (${num(g)} with beat grid, ${num(c)} with cue points).`,
   },
-  archivos: { es: (k: number) => `${num(k)} archivos`, en: (k: number) => `${num(k)} ${plural(k, 'file', 'files')}` },
+  archivos: { es: (k: number) => cant(k, 'archivo', 'archivos'), en: (k: number) => `${num(k)} ${plural(k, 'file', 'files')}` },
   simplificados: {
-    es: (k: number) => `${num(k)} temas tienen la grilla que cambia de tempo {info}: van con un solo BPM.`,
+    es: (k: number) => `${cant(k, 'tema tiene', 'temas tienen')} la grilla que cambia de tempo {info}: ${plural(k, 'va', 'van')} con un solo BPM.`,
     en: (k: number) => `${num(k)} ${plural(k, 'track has', 'tracks have')} a beat grid that changes tempo {info}: ${k === 1 ? 'it goes' : 'they go'} with a single BPM.`,
   },
   simplificadosTip: {
@@ -66,16 +66,16 @@ const T = textos({
     en: 'This program accepts a single BPM per track: those go with the overall BPM and the grid starts on the first strong beat. In tracks played without a metronome it may drift a little toward the end.',
   },
   conservados: {
-    es: (k: number, app: string) => `${num(k)} temas ya tenían grilla o cues tuyos en ${app}: quedaron como estaban.`,
+    es: (k: number, app: string) => `${cant(k, 'tema ya tenía', 'temas ya tenían')} grilla o cues tuyos en ${app}: ${plural(k, 'quedó como estaba', 'quedaron como estaban')}.`,
     en: (k: number, app: string) => `${num(k)} ${plural(k, 'track already had', 'tracks already had')} your beat grid or cues in ${app}: ${k === 1 ? 'it was' : 'they were'} left as they were.`,
   },
   enPendientes: {
-    es: (k: number) => `**${num(k)}** temas quedaron en **Cambios pendientes** con su grilla y sus cues para Serato: revisalos y aplicalos en la barra de abajo (se pueden deshacer). `,
-    en: (k: number) => `**${num(k)}** ${plural(k, 'track is', 'tracks are')} in **Pending changes** with ${k === 1 ? 'its' : 'their'} beat grid and cues for Serato: review and apply ${k === 1 ? 'it' : 'them'} in the bar at the bottom (they can be undone). `,
+    es: (k: number) => `**${num(k)}** ${plural(k, 'tema se sumó', 'temas se sumaron')} a lo que vas a aplicar, con su grilla y sus cues para Serato: ${plural(k, 'revisalo y aplicalo', 'revisalos y aplicalos')} en la barra de arriba (se puede deshacer). `,
+    en: (k: number) => `**${num(k)}** ${plural(k, 'track was', 'tracks were')} added to what you are going to apply, with ${k === 1 ? 'its' : 'their'} beat grid and cues for Serato: review and apply ${k === 1 ? 'it' : 'them'} in the bar at the top (it can be undone). `,
   },
   ningunoAdentro: { es: 'Ningún tema para escribir adentro. ', en: 'No tracks to write inside. ' },
   yaTenian: {
-    es: (k: number) => `${num(k)} ya tenían marcas de Serato: no se tocan.`,
+    es: (k: number) => `${num(k)} ya ${plural(k, 'tenía marcas de Serato: no se toca', 'tenían marcas de Serato: no se tocan')}.`,
     en: (k: number) => `${num(k)} already had Serato markers: ${k === 1 ? 'it is' : 'they are'} not touched.`,
   },
   copiadoEn: { es: 'Lo de antes quedó copiado en {b}.', en: 'What was there before was copied to {b}.' },
@@ -90,7 +90,7 @@ const T = textos({
   tk5: { es: 'Si cambiás playlists en PAILA, exportá de nuevo e importalo otra vez: Traktor actualiza lo que ya tenía.', en: 'If you change playlists in PAILA, export again and import it again: Traktor updates what it already had.' },
   se1: { es: 'Cerrá Serato y exportá desde acá: las crates {info} quedan dentro de una crate **PAILA**, así no se mezclan con las tuyas.', en: 'Close Serato and export from here: the crates {info} go inside a **PAILA** crate, so they don\'t get mixed with yours.' },
   crateTip: { es: 'Crate: así le dice Serato a una playlist.', en: 'Crate: Serato\'s name for a playlist.' },
-  se2: { es: 'Si marcaste la grilla y los cues, aplicá los cambios en **Cambios pendientes** antes de abrir Serato.', en: 'If you ticked the beat grid and cues, apply the changes in **Pending changes** before opening Serato.' },
+  se2: { es: 'Si marcaste la grilla y los cues, aplicá los cambios en la barra de arriba antes de abrir Serato.', en: 'If you ticked the beat grid and cues, apply the changes in the bar at the top before opening Serato.' },
   se3: { es: 'Abrí Serato: en **Crates** aparece **PAILA** con tus playlists adentro.', en: 'Open Serato: under **Crates** you will see **PAILA** with your playlists inside.' },
   se4: { es: 'El BPM y la grilla vienen con los temas; si Serato pide analizarlos, analizá solo lo que no tiene grilla.', en: 'The BPM and beat grid come with the tracks; if Serato asks to analyze them, only analyze what has no grid.' },
   se5: { es: 'Si cambiás playlists en PAILA, cerrá Serato y exportá de nuevo: las crates de PAILA se reemplazan (las de antes quedan copiadas).', en: 'If you change playlists in PAILA, close Serato and export again: the PAILA crates are replaced (the old ones stay copied).' },

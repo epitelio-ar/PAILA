@@ -11,6 +11,7 @@ import { fecha } from '@paila/shared/idioma'
 import { conTeclado } from './conTeclado'
 import { T } from './Requests.textos'
 import { linkDeSpotify } from './listaLink'
+import { TemaFicha } from './ficha'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const STATES: { id: RequestState; label: string; help: string; pill: string }[] = [
@@ -79,7 +80,7 @@ export default function Requests({ onGo, onOpenPlaylist, onPlaylistsChanged, ope
       {!!past?.length && <div className="lista-filas">{past.map((r) => (
         <div key={r.id} className={`box ${r.undone ? 'skipped' : ''}`}>
           <div className="box-head clickable" onClick={() => window.paila.requestDetail(r.id).then((d) => d && setDetail(d))} {...conTeclado(() => { void window.paila.requestDetail(r.id).then((d) => d && setDetail(d)) })}>
-            <b>{r.name}</b><span className="muted small">{T.resumen(r.source, fecha(r.createdAt), n(r.total), !!r.undone)}</span>
+            <b>{r.name}</b><span className="muted small">{T.resumen(r.source, fecha(r.createdAt), r.total, !!r.undone)}</span>
             {STATES.map((s) => r.counts[s.id] ? <span key={s.id} className={`pill ${s.pill}`} title={s.help}>{s.label}: {r.counts[s.id]}</span> : null)}
           </div>
         </div>
@@ -120,7 +121,7 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
     setBusy(true)
     try {
       const d = await window.paila.createRequest({ name: name.trim() || data.name, source: data.source, items })
-      toast(T.creada(d.playlistName ?? '', n(d.counts.tenes + d.counts.baja), d.counts.falta + d.counts.baja ? n(d.counts.falta + d.counts.baja) : ''))
+      toast(T.creada(d.playlistName ?? '', d.counts.tenes + d.counts.baja, d.counts.falta + d.counts.baja))
       onSaved(d)
     } catch (e) { toast(clean(e), 'error') } finally { setBusy(false) }
   }
@@ -145,13 +146,13 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
     try { await window.paila.undoRequest((data as RequestDetail).id); toast(T.deshecha); onClose() } catch (e) { toast(clean(e), 'error') }
   }
   const exportAs = async (f: WantedFormat) => {
-    try { const r = await window.paila.exportRequest((data as RequestDetail).id, f); if (r) toast(T.guardado(n(r.count))) } catch (e) { toast(clean(e), 'error') }
+    try { const r = await window.paila.exportRequest((data as RequestDetail).id, f); if (r) toast(T.guardado(r.count)) } catch (e) { toast(clean(e), 'error') }
   }
   // solo lo de esta lista (la de "Faltan o suenan mal" junta además todo lo que suena mal de la biblioteca: 127 en vez de 23, 31/10)
   const toNapia = async () => {
     try {
       const r = await window.paila.wantedToNapia(false, (data as RequestDetail).playlistId)
-      if (r) toast(T.abriendoNapia(n(r.count)) + (r.bandeja ? T.bandejaNapia(r.bandeja) : ''))
+      if (r) toast(T.abriendoNapia(r.count) + (r.bandeja ? T.bandejaNapia(r.bandeja) : ''))
     } catch (e) { toast(clean(e), 'error') }
   }
   const shown = filter ? items.filter((i) => i.state === filter) : items
@@ -164,8 +165,8 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
         <div className="row"><h2 style={{ margin: 0 }}>{T.nuevaPlaylist}</h2><input type="text" value={name} onChange={(e) => setName(e.target.value)} style={{ minWidth: 280, fontSize: 'var(--fs-lg)' }} title={T.nombreTip} /></div>
       )}
       <p className="muted small">
-        {T.resumenRev(data.source, n(items.length))}{'skipped' in data && data.skipped.length ? T.filasNo(data.skipped.length) : ''}
-        {'withIsrc' in data && <>{T.conIsrc(n(data.withIsrc))}<Info tip={T.isrcTip} /></>}
+        {T.resumenRev(data.source, items.length)}{'skipped' in data && data.skipped.length ? T.filasNo(data.skipped.length) : ''}
+        {'withIsrc' in data && <>{T.conIsrc(data.withIsrc)}<Info tip={T.isrcTip} /></>}
         {saved && (data as RequestDetail).playlistName && <>{T.playlistN}{(data as RequestDetail).playlistName}»</>}
       </p>
       <div className="cards">
@@ -192,7 +193,7 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
             pueden confirmar antes o después, y la playlist los suma igual */}
         {probables.length > 0 && !undone && <Boton variant="ghost" onClick={confirmAll} title={T.confirmarProbTip}>{T.confirmarProb(probables.length)}</Boton>}
         {!saved && !existing && <Boton disabled={busy || !name.trim()} onClick={create} title={T.crearTip}>{busy ? T.creando : T.crear(name.trim() || data.name)}</Boton>}
-        {!saved && counts.falta + counts.baja > 0 && <span className="muted small">{T.vanALista(n(counts.falta + counts.baja))}</span>}
+        {!saved && counts.falta + counts.baja > 0 && <span className="muted small">{T.vanALista(counts.falta + counts.baja)}</span>}
         {probables.length > 0 && !undone && <span className="muted small">{T.probablesDespues}</span>}
         {saved && !undone && <>
           {(data as RequestDetail).playlistId != null && counts.falta + counts.baja > 0 && <Boton onClick={toNapia} title={T.bajarNapiaTip}>{T.bajarNapia(n(counts.falta + counts.baja))}</Boton>}
@@ -222,7 +223,7 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
                   <div className="ellipsis" title={i.file?.rel}>
                   <span className={`pill ${st.pill}`} title={st.help} style={{ marginLeft: 0 }}>{st.label}</span>
                   {KIND[i.kind].label && i.file && <span className="pill" title={KIND[i.kind].help}>{KIND[i.kind].label}</span>}
-                  {i.file && <> {i.file.grade && <Nota grade={i.file.grade} title={T.notaTip} />} <span className="small" title={i.file.rel}>{i.file.rel.split('/').pop()}</span><span className="muted small"> · {i.file.quality}{i.file.duration ? ` · ${duration(i.file.duration)}` : ''}</span></>}
+                  {i.file && <> {i.file.grade && <Nota grade={i.file.grade} title={T.notaTip} />} <TemaFicha id={i.file.id} className="small" title={i.file.rel}>{i.file.rel.split('/').pop()}</TemaFicha><span className="muted small"> · {i.file.quality}{i.file.duration ? ` · ${duration(i.file.duration)}` : ''}</span></>}
                   </div>
                   {(i.kind !== 'none' || i.state !== 'falta' || i.versionOf != null) && <div className="muted small ellipsis" title={i.why}>{i.why}{i.copies ? T.tenesCopias(i.copies) : ''}</div>}
                 </td>

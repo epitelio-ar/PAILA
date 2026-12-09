@@ -8,15 +8,15 @@ import type { Jobs } from '@paila/core/jobs'
 import { leerEnlace, vigente, type EnlaceNapia } from '@paila/core/sockseek/enlace'
 import { bandejaCubre } from '@paila/core/sockseek/paila'
 import { marcarNoConseguidos } from '@paila/core/wanted-napia'
-import { textos } from '@paila/shared/idioma'
+import { cant, num, textos } from '@paila/shared/idioma'
 
 const T = textos({
   bajando: { es: (l: string) => `NAPIA bajando «${l}»`, en: (l: string) => `NAPIA downloading «${l}»` },
-  bajados: { es: (n: number) => `${n} bajados`, en: (n: number) => `${n} downloaded` },
+  bajados: { es: (n: number) => cant(n, 'bajado', 'bajados'), en: (n: number) => `${num(n)} downloaded` },
   termino: { es: (l: string) => `NAPIA terminó «${l}»`, en: (l: string) => `NAPIA finished «${l}»` },
   resumen: {
-    es: (b: number, f: number) => `${b} bajados${f ? `, ${f} no se consiguieron (quedan marcados en «Faltan o suenan mal»)` : ''}. Lo bajado está en la Bandeja.`,
-    en: (b: number, f: number) => `${b} downloaded${f ? `, ${f} couldn't be found (marked in «Missing or sounds bad»)` : ''}. What was downloaded is in the Inbox.`,
+    es: (b: number, f: number) => `${cant(b, 'bajado', 'bajados')}${f ? `, ${cant(f, 'no se consiguió (queda marcado', 'no se consiguieron (quedan marcados')} en «Faltan o suenan mal»)` : ''}. Lo bajado está en la Bandeja.`,
+    en: (b: number, f: number) => `${b} downloaded${f ? `, ${f} couldn't be found (marked in «Missing or low quality»)` : ''}. What was downloaded is in the Inbox.`,
   },
 })
 

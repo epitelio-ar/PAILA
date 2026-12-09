@@ -3,7 +3,7 @@
 // vivo con el título pelado, un artista de menos, un alias, un título genérico, dos largos distintos).
 import { describe, expect, it } from 'vitest'
 import { parseList } from '@paila/core/listparse'
-import { ListMatcher, type LibTrack } from '@paila/core/listmatch'
+import { ListMatcher, artistaCorto, titleParts, type LibTrack } from '@paila/core/listmatch'
 import { stateOf } from '@paila/core/requests'
 
 const t = (id: number, artist: string | null, title: string | null, duration: number | null, extra: Partial<LibTrack> = {}): LibTrack =>
@@ -83,5 +83,40 @@ describe('lo exacto', () => {
     expect(new ListMatcher([vivo]).match(e(ao, 'Jijiji', null))).toMatchObject({ kind: 'probable', fileId: 1 })
     expect(new ListMatcher([{ ...vivo, album: null }]).match(e(ao, 'Jijiji', null))).toMatchObject({ kind: 'probable', fileId: 1 })
     expect(new ListMatcher([t(3, 'Charly García', 'Rezo por vos', 300, { album: 'MTV Unplugged' })]).match(e('Charly Garcia', 'Rezo por vos', null)).kind).toBe('probable')
+  })
+
+  // nombres escritos distinto (08/12, sesión de bajadas): la clase entera, no solo los ejemplos
+  it('el artista con el nombre de pila o el apellido solo es probable (para confirmar), salvo que tengas ese nombre corto aparte', () => {
+    const p = new ListMatcher([
+      t(1, 'Lali Espósito', '1 Amor', 200),
+      t(2, 'J Balvin', 'Ay Vamos', 230),
+      t(3, 'Indio Solari y los Fundamentalistas del Aire Acondicionado', 'Pinturas de guerra', 270),
+      t(4, 'Virus', 'Pronta Entrega', 228), t(5, 'Virus Syndicate', 'Sharp Shooter', 220),
+    ])
+    expect(p.match(e('Lali', '1 Amor', 200))).toMatchObject({ kind: 'probable', fileId: 1 })
+    expect(p.match(e('Lali', '1 Amor', null))).toMatchObject({ kind: 'probable', fileId: 1 })
+    expect(p.match(e('Balvin', 'Ay Vamos', null))).toMatchObject({ kind: 'probable', fileId: 2 })
+    expect(p.match(e('Indio Solari', 'Pinturas de guerra', null))).toMatchObject({ kind: 'probable', fileId: 3 })
+    expect(p.match(e('Virus', 'Sharp Shooter', null)).kind).toBe('none') // tenés "Virus" aparte: es otro artista
+    expect(p.match(e('Lali', 'Otro Tema', null)).kind).toBe('none')
+    // nunca exacto: "Lali" no es letra por letra "Lali Espósito"
+    expect(p.match(e('Lali', '1 Amor', 200)).kind).not.toBe('exacto')
+    expect(artistaCorto('Lali', 'Lali Espósito')).toBe(true)
+    expect(artistaCorto('Espósito', 'Lali Espósito')).toBe(true)
+    expect(artistaCorto('Ali', 'Ali Primera')).toBe(false) // muy corto para decir que es el mismo
+    expect(artistaCorto('Soda', 'Soda Stereo')).toBe(true) // la regla sola dice que sí: lo que frena es tener "Soda" aparte o el título distinto
+    expect(artistaCorto('Charly', 'Charly García, Pedro Aznar')).toBe(true)
+  })
+
+  it('" / ", la coma y los paréntesis separan lo mismo en el título', () => {
+    expect(titleParts('Main Titles (Film Version) / Prologue')).toEqual(titleParts('Main Titles (film version, prologue)'))
+    expect(titleParts('Main Titles / Prologue (Film Version)').full).toBe(titleParts('Main Titles (Film Version) / Prologue').full)
+    const p = new ListMatcher([t(1, 'John Williams', 'Main Titles (film version, prologue)', 330)])
+    expect(p.match(e('John Williams', 'Main Titles (Film Version) / Prologue', 330))).toMatchObject({ fileId: 1 })
+    expect(p.match(e('John Williams', 'Main Titles (Film Version) / Prologue', 330)).kind).not.toBe('none')
+    // un feat. con coma no se parte
+    expect(titleParts('Song (feat. A, B)').full).toBe(titleParts('Song').full)
+    // AC/DC en el título no se parte (la barra sin espacios, afuera de un paréntesis)
+    expect(titleParts('Tribute to AC/DC').base).toBe('tributetoacdc')
   })
 })

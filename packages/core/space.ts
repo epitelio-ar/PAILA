@@ -27,7 +27,7 @@ const T = textos({
   basura: { es: 'Archivo auxiliar o temporal', en: 'Helper or temporary file' },
   lista: { es: 'Playlist vieja: las de PAILA reemplazan a esta', en: "Old playlist: PAILA's playlists replace this one" },
   imagen: { es: 'Imagen suelta (las tapas llamadas cover/folder se dejan)', en: 'Loose image (covers named cover/folder are kept)' },
-  noPcm: { es: 'No es PCM entero: no se convierte', en: "It isn't integer PCM: it isn't converted" },
+  noPcm: { es: 'No es un WAV o AIFF común: no se convierte', en: "It isn't a regular WAV or AIFF: it isn't converted" },
   noCoincide: { es: 'La verificación del audio no coincide: no se reemplaza', en: "The audio check doesn't match: it isn't replaced" },
   noAhorra: { es: 'El FLAC no ocupa menos: no vale la pena', en: "The FLAC doesn't take up less space: it isn't worth it" },
   sinDisco: { es: 'El disco no está conectado', en: "The disk isn't connected" },

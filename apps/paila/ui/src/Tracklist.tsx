@@ -8,6 +8,7 @@ import { Aviso, Boton, Cabecera, Casilla, Icon, Info, PantallaVacia, Pildora, Ri
 import { textos, num, plural, fechaHora } from '@paila/shared/idioma'
 import { JobPanel, useJob } from './jobs'
 import { toast } from './toast'
+import { TemaFicha } from './ficha'
 
 const T = textos({
   intro: {
@@ -35,8 +36,8 @@ const T = textos({
     en: 'PAILA also listens in full to the tracks in the set\'s folder: if you saved there what you played, it recognizes them even if you started them from the middle.',
   },
   tag: {
-    es: 'Guarda el tracklist en el comentario del tag del set (Rekordbox y muchos reproductores lo muestran). Va a Cambios pendientes: ves el antes y el después, y se puede deshacer.',
-    en: 'Saves the tracklist in the comment tag of the set (Rekordbox and many players show it). It goes to Pending changes: you see the before and after, and it can be undone.',
+    es: 'Guarda el tracklist en el comentario del tag del set (Rekordbox y muchos reproductores lo muestran). Se suma a lo que vas a aplicar (la barra de arriba): ves el antes y el después, y se puede deshacer.',
+    en: 'Saves the tracklist in the comment tag of the set (Rekordbox and many players show it). It is added to what you are going to apply (the bar at the top): you see the before and after, and it can be undone.',
   },
   cues: {
     es: 'Marca en el set dónde entra cada tema, con su nombre (memory cues). Salen en el rekordbox.xml que exporta PAILA desde "Programas de DJ".',
@@ -65,7 +66,7 @@ const T = textos({
     en: 'Long files that are a set, a mix or a concert show up here: those over 40 minutes, and those over 15 minutes with "set", "enganchado", "mix", "live" or "recital" in the name.',
   },
   opcion: {
-    es: (nombre: string, min: number, found: number | null) => `${nombre} · ${min} min${found != null ? ` · ${found} temas` : ''}`,
+    es: (nombre: string, min: number, found: number | null) => `${nombre} · ${min} min${found != null ? ` · ${found} ${plural(found, 'tema', 'temas')}` : ''}`,
     en: (nombre: string, min: number, found: number | null) => `${nombre} · ${min} min${found != null ? ` · ${found} ${plural(found, 'track', 'tracks')}` : ''}`,
   },
   otrasVelocidades: { es: 'Probar otras velocidades', en: 'Try other speeds' },
@@ -75,7 +76,7 @@ const T = textos({
     es: (audd: boolean) => `AcoustID${audd ? ' y el reconocedor' : ''}`,
     en: (audd: boolean) => `AcoustID${audd ? ' and the recognizer' : ''}`,
   },
-  necesitaClave: { es: 'Necesita la clave de AcoustID (Configuración → Internet)', en: 'Needs the AcoustID key (Settings → Internet)' },
+  necesitaClave: { es: 'Necesita la clave de AcoustID (Configuración → Servicios de internet)', en: 'Needs the AcoustID key (Settings → Internet services)' },
   escucharDeNuevo: { es: 'Volver a escuchar el set', en: 'Listen to the set again' },
   escucharSet: { es: 'Escuchar el set', en: 'Listen to the set' },
   unaHora: { es: 'Una hora de set tarda uno o dos minutos.', en: 'An hour of set takes one or two minutes.' },
@@ -83,7 +84,7 @@ const T = textos({
     es: (k: number, reloj: string) => `**${k}** ${plural(k, 'tema', 'temas')} en ${reloj} de set`,
     en: (k: number, reloj: string) => `**${k}** ${plural(k, 'track', 'tracks')} in a ${reloj} set`,
   },
-  dudosos: { es: ' · {n} dudosos para escuchar', en: ' · {n} doubtful to listen to' },
+  dudosos: { es: (k: number): string => ` · {n} ${k === 1 ? 'dudoso' : 'dudosos'} para escuchar`, en: (_k: number): string => ' · {n} doubtful to listen to' },
   tramos: {
     es: (k: number) => ` · ${k} ${plural(k, 'tramo', 'tramos')} sin reconocer`,
     en: (k: number) => ` · ${k} unrecognized ${plural(k, 'stretch', 'stretches')}`,
@@ -116,8 +117,8 @@ const T = textos({
   copiado: { es: 'Tracklist copiado', en: 'Tracklist copied' },
   guardado: { es: 'Tracklist guardado', en: 'Tracklist saved' },
   ponerEnTag: { es: 'Poner en el tag del set', en: 'Put it in the set\'s tag' },
-  vaAPendientes: { es: 'Va a Cambios pendientes: revisalo y aplicalo', en: 'It goes to Pending changes: review it and apply it' },
-  rehacerCues: { es: (k: number) => `Rehacer los ${k} cue points`, en: (k: number) => `Redo the ${k} cue points` },
+  vaAPendientes: { es: 'Sumado a lo que vas a aplicar: revisalo en la barra de arriba', en: 'Added to what you are going to apply: review it in the bar at the top' },
+  rehacerCues: { es: (k: number) => (k === 1 ? 'Rehacer el cue point' : `Rehacer los ${k} cue points`), en: (k: number) => (k === 1 ? 'Redo the cue point' : `Redo the ${k} cue points`) },
   cuesParaRb: { es: 'Cue points para Rekordbox', en: 'Cue points for Rekordbox' },
   cuesGuardados: { es: 'Cue points guardados para Rekordbox', en: 'Cue points saved for Rekordbox' },
   cuesSacados: { es: 'Cue points sacados', en: 'Cue points removed' },
@@ -200,7 +201,7 @@ export default function Tracklist({ onStaged }: { onStaged: () => void }) {
       {t && (
         <>
           <p className="small">
-            <Rico texto={T.resumen(shown, clock(t.seconds))} />{doubtful ? <Rico texto={T.dudosos} partes={{ n: <b className="doubt">{doubtful}</b> }} /> : null}
+            <Rico texto={T.resumen(shown, clock(t.seconds))} />{doubtful ? <Rico texto={T.dudosos(doubtful)} partes={{ n: <b className="doubt">{doubtful}</b> }} /> : null}
             {gaps ? T.tramos(gaps) : null}
             <span className="muted">{T.escuchadoEl(fechaHora(t.madeAt, { dateStyle: 'short', timeStyle: 'short' }), t.took ? Math.round(t.took.read + t.took.search + t.took.internet) : null)}</span>
           </p>
@@ -219,7 +220,7 @@ export default function Tracklist({ onStaged }: { onStaged: () => void }) {
                   </span>
                 ) : e.source ? (
                   <span className="ellipsis" title={e.rel ?? undefined} style={e.hidden ? { textDecoration: 'line-through' } : undefined}>
-                    {e.artist ? <span className="muted">{e.artist} – </span> : null}{e.title}
+                    <TemaFicha id={e.fileId}>{e.artist ? <span className="muted">{e.artist} – </span> : null}{e.title}</TemaFicha>
                   </span>
                 ) : <span className="muted">{T.sinReconocer(clock(e.until))}</span>}
                 <span>{e.source ? <Pildora tone={e.source === 'biblioteca' ? 'acento' : 'info'}>{where(e.source)}</Pildora> : null}</span>

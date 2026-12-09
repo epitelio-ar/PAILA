@@ -5,8 +5,8 @@ import type { Readable } from 'node:stream'
 import { lowPriority } from '../lowpriority'
 import { T } from './errores.textos'
 import { SpectrumAccumulator, findCutoff, type CutoffResult } from './fft'
-import { FlickerMeter } from './flicker'
-import { SilenceMeter, type SilenceResult } from './silence'
+import { MedidorPrincipal } from './medidor'
+import type { SilenceResult } from './silence'
 import { readMp3Info, type Mp3Info } from './mp3info'
 import { countDecodeErrors, countDropped } from './decodeerrors'
 import { findGaps, type Gap } from './gaps'
@@ -50,7 +50,13 @@ export interface RawAnalysis {
   dj: DjResult | null
   prints: Prints
   ms: number
+  /** Solo midiendo la velocidad (PAILA_MEDICION=1): cuánto tardó cada etapa, en ms (scripts/velocidad.ts). */
+  tiempos?: Record<string, number>
 }
+
+/** Midiendo la velocidad (PAILA_MEDICION=1): el análisis anota cuánto tarda cada etapa. Sin eso no mide nada. */
+const MIDIENDO = process.env.PAILA_MEDICION === '1'
+const ahoraMs = () => performance.now()
 
 /**
  * Las dos huellas de un tema, sacadas de la misma lectura que el resto del análisis.
@@ -83,7 +89,7 @@ const printBranches = (channels: number | null) =>
 const printOutputs = (md5Pipe: number, chromaPipe: number) => ['-map', '[pho]', '-c:a', 'pcm_s32le', '-f', 'md5', `pipe:${md5Pipe}`, '-map', '[pco]', '-f', 's16le', `pipe:${chromaPipe}`]
 
 /** Junta lo que sale por las ramas de huellas. `done(ok)` las cierra: sin ok (ffmpeg falló) la huella del sonido no vale. */
-function collectPrints(md5Out: Readable, chromaOut: Readable) {
+function collectPrints(md5Out: Readable, chromaOut: Readable, t?: Record<string, number>) {
   let md5Text = ''
   md5Out.on('data', (d) => { md5Text += d })
   const cp = new Chromaprinter()
@@ -94,10 +100,14 @@ function collectPrints(md5Out: Readable, chromaOut: Readable) {
     if (odd !== null) { b = Buffer.concat([Buffer.from([odd]), chunk]); odd = null }
     if (b.length & 1) { odd = b[b.length - 1]; b = b.subarray(0, b.length - 1) }
     // copia alineada: el Buffer puede empezar en una posición impar
+    const t0 = t ? ahoraMs() : 0
     cp.feed(new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)))
+    if (t) t.huella = (t.huella ?? 0) + ahoraMs() - t0
   })
   return (ok: boolean): Omit<Prints, 'size' | 'mtime'> => {
+    const t0 = t ? ahoraMs() : 0
     const fp = cp.finish()
+    if (t) t.huella = (t.huella ?? 0) + ahoraMs() - t0
     return { audioMd5: ok ? md5Text.match(/MD5=([0-9a-f]{32})/i)?.[1]?.toLowerCase() ?? null : null, chromaprint: fp.length ? encodeFingerprint(fp) : null }
   }
 }
@@ -115,7 +125,7 @@ function stamp(p: Omit<Prints, 'size' | 'mtime'>, before: { size: number; mtime:
 }
 
 /** Pasada principal: todo el tema a 44,1 kHz estéreo, con el medidor EBU R128 de ffmpeg en el camino. */
-function mainPass(job: AnalyzeJob): Promise<Omit<RawAnalysis, 'hires' | 'effBits' | 'mp3' | 'dj' | 'ms'> & { mono: Float32Array; dropped: number }> {
+function mainPass(job: AnalyzeJob, t?: Record<string, number>): Promise<Omit<RawAnalysis, 'hires' | 'effBits' | 'mp3' | 'dj' | 'ms'> & { mono: Float32Array; dropped: number }> {
   // Una sola decodificación con tres salidas: el audio para medir calidad, BPM y tono (pipe 1), la huella del sonido
   // (pipe 3) y el audio para la huella acústica (pipe 4).
   const withPrints = job.withPrints !== false
@@ -126,58 +136,32 @@ function mainPass(job: AnalyzeJob): Promise<Omit<RawAnalysis, 'hires' | 'effBits
   const st0 = statOf(job.file)
   return new Promise((resolve, reject) => {
     const p = spawnLow(job.ffmpeg, args, withPrints ? 2 : 0)
-    const prints = withPrints ? collectPrints(p.stdio[3] as Readable, p.stdio[4] as Readable) : () => ({ audioMd5: null, chromaprint: null })
-    const acc = new SpectrumAccumulator(N)
-    const flicker = new FlickerMeter(SR)
-    const silence = new SilenceMeter()
-    const frame = new Float32Array(N)
-    let fpos = 0
-    let leftover: Buffer = Buffer.alloc(0)
-    let sLL = 0, sRR = 0, sLR = 0, sSide = 0, sMid = 0
-    let peak = 0, clipRun = 0, clipEvents = 0, n = 0, frameCount = 0
-
+    const prints = withPrints ? collectPrints(p.stdio[3] as Readable, p.stdio[4] as Readable, t) : () => ({ audioMd5: null, chromaprint: null })
     // Ventana para BPM/tono: 90 s del medio del tema.
     const dur = job.duration || 0
     const winStart = Math.max(0, Math.floor((dur / 2 - DJ_WINDOW_S / 2) * SR))
     const winLen = job.withDj ? Math.min(DJ_WINDOW_S * SR, Math.max(0, Math.floor(dur * SR) - winStart) || DJ_WINDOW_S * SR) : 0
-    const mono = new Float32Array(winLen)
-    let monoLen = 0
+    // lo que se mide muestra a muestra (calidad, volumen, silencios, la ventana): core/analysis/medidor.ts
+    const med = new MedidorPrincipal(SR, N, winStart, winLen)
 
     p.stdout.on('data', (chunk: Buffer) => {
-      const buf = leftover.length ? Buffer.concat([leftover, chunk]) : chunk
-      const usable = buf.length - (buf.length % 8)
-      const f = new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + usable))
-      for (let o = 0; o < f.length; o += 2) {
-        const l = f[o], r = f[o + 1]
-        sLL += l * l; sRR += r * r; sLR += l * r
-        const m = (l + r) * 0.5, s = (l - r) * 0.5
-        sMid += m * m; sSide += s * s
-        const a = Math.max(Math.abs(l), Math.abs(r))
-        if (a > peak) peak = a
-        if (a >= 0.9999) { if (++clipRun === 3) clipEvents++ } else clipRun = 0
-        if (n >= winStart && monoLen < winLen) mono[monoLen++] = m
-        frame[fpos++] = m
-        flicker.push(m)
-        silence.push(l, r)
-        if (fpos === N) {
-          // Para ahorrar CPU se analiza un cuadro de cada dos: alcanza para el promedio.
-          if ((frameCount++ & 1) === 0) acc.add(frame)
-          fpos = 0
-        }
-        n++
-      }
-      leftover = buf.subarray(usable)
+      const t0 = t ? ahoraMs() : 0
+      med.push(chunk)
+      if (t) t.calidad = (t.calidad ?? 0) + ahoraMs() - t0
     })
     let stderr = ''
     let head = '' // el principio, con las etiquetas (el resto se recorta si es muy largo)
     p.stderr.on('data', (d) => { if (head.length < 40_000) head += d; stderr += d; if (stderr.length > 200_000) stderr = stderr.slice(-100_000) })
     p.on('error', reject)
     p.on('close', (code) => {
+      const { acc, flicker, silence, sLL, sRR, sLR, sSide, sMid, peak, clipEvents, n } = med
       if (n === 0) return reject(new Error(lastLine(stderr) || T.ffmpegCodigo(code)))
       const summary = stderr.slice(stderr.lastIndexOf('Summary:'))
       const num = (re: RegExp) => { const m = summary.match(re); return m ? Number(m[1]) : null }
       const decodeErrors = countDecodeErrors(stderr, job.file)
+      const t0 = t ? ahoraMs() : 0
       const cutoff = findCutoff(acc, SR, { formatRate: job.sampleRate, lossless: job.lossless })
+      if (t) t.calidad = (t.calidad ?? 0) + ahoraMs() - t0
       resolve({
         cutoff,
         flicker: flicker.jitter(cutoff.cutoff),
@@ -192,7 +176,7 @@ function mainPass(job: AnalyzeJob): Promise<Omit<RawAnalysis, 'hires' | 'effBits
         dropped: countDropped(stderr),
         silence: silence.result(),
         meta: inputMeta(head),
-        mono: mono.subarray(0, monoLen),
+        mono: med.mono(),
         prints: stamp(prints(code === 0), st0, job.file),
       })
     })
@@ -260,23 +244,36 @@ const lastLine = (s: string) => s.trim().split('\n').filter((l) => !/^\s*(Input|
 
 export async function analyzeFile(job: AnalyzeJob): Promise<RawAnalysis> {
   const t0 = Date.now()
+  const t: Record<string, number> | undefined = MIDIENDO ? {} : undefined
+  const marca = () => (t ? ahoraMs() : 0)
   const needNative = job.lossless && ((job.sampleRate || 0) > 48000 || (job.bits || 16) > 16)
-  const [main, native] = await Promise.all([mainPass(job), needNative ? nativePass(job) : Promise.resolve({ hires: null, effBits: null })])
+  const m0 = marca()
+  const nativo = needNative ? nativePass(job) : Promise.resolve({ hires: null, effBits: null })
+  if (t && needNative) void nativo.then(() => { t.nativa = ahoraMs() - m0 })
+  const [main, native] = await Promise.all([mainPass(job, t).then((r) => { if (t) t.lectura = ahoraMs() - m0; return r }), nativo])
   const { mono, dropped, ...rest } = main
   // solo si al leerlo faltaron cuadros: una segunda lectura con el tiempo de cada uno, para decir dónde
+  const m1 = marca()
   const gaps = dropped > 0 ? await findGaps(job.ffmpeg, job.file, job.duration) : []
+  if (t && dropped > 0) t.huecos = ahoraMs() - m1
   let dj: DjResult | null = null
+  const m2 = marca()
   if (job.withDj && mono.length) {
     try { dj = analyzeDj(mono) } catch { dj = null }
   }
+  if (t) t.bpmTono = ahoraMs() - m2
+  const m3 = marca()
+  const mp3 = job.ext === 'mp3' ? readMp3Info(job.file) : null
+  if (t) t.mp3 = ahoraMs() - m3
   return {
     ...rest,
     hires: native.hires,
     effBits: native.effBits,
     gaps,
-    mp3: job.ext === 'mp3' ? readMp3Info(job.file) : null,
+    mp3,
     dj,
     ms: Date.now() - t0,
+    ...(t ? { tiempos: t } : {}),
   }
 }
 
@@ -311,6 +308,7 @@ export function analyzePrecise(job: PreciseJob): Promise<PreciseVotes> {
   const start = Math.max(0, Math.floor((job.duration || 0) / 2 - DJ_WINDOW_S / 2))
   const args = ['-v', 'error', '-nostdin', '-ss', String(start), '-t', String(DJ_WINDOW_S), '-i', job.file, '-map', '0:a:0', '-vn',
     '-ac', '1', '-ar', String(SR), '-f', 'f32le', 'pipe:1']
+  const m0 = MIDIENDO ? ahoraMs() : 0
   return new Promise((resolve, reject) => {
     const p = spawnLow(job.ffmpeg, args)
     const chunks: Buffer[] = []
@@ -322,7 +320,11 @@ export function analyzePrecise(job: PreciseJob): Promise<PreciseVotes> {
       const buf = Buffer.concat(chunks)
       if (buf.length < 4) return reject(new Error(lastLine(stderr) || T.noSeLeyo))
       const mono = new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length - (buf.length % 4)))
-      try { resolve(preciseVotes(mono)) } catch (e) { reject(e) }
+      const m1 = MIDIENDO ? ahoraMs() : 0
+      try {
+        const v = preciseVotes(mono)
+        resolve(MIDIENDO ? { ...v, tiempos: { lectura: m1 - m0, votos: ahoraMs() - m1 } } as PreciseVotes : v)
+      } catch (e) { reject(e) }
     })
   })
 }

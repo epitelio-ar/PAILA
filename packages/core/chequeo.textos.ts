@@ -124,8 +124,8 @@ export const T = textos({
   napiaFirewallNose: { es: 'No se pudo mirar el firewall de Windows.', en: "The Windows firewall couldn't be checked." },
   napiaPuerto: { es: 'El puerto de NAPIA', en: "NAPIA's port" },
   napiaPuertoTip: {
-    es: 'Por dónde los demás usuarios de Soulseek se conectan con sockseek para mandarte temas. NAPIA le pide a tu router que lo abra mientras baja (con UPnP) y lo cierra al terminar.',
-    en: 'Where other Soulseek users connect to sockseek to send you tracks. NAPIA asks your router to open it while downloading (with UPnP) and closes it when done.',
+    es: 'Por dónde los demás usuarios de Soulseek se conectan con sockseek para mandarte temas. NAPIA le pide a tu router que lo abra mientras baja (con UPnP, una función del router) y lo cierra al terminar.',
+    en: 'Where other Soulseek users connect to sockseek to send you tracks. NAPIA asks your router to open it while downloading (with UPnP, a router feature) and closes it when done.',
   },
   puertoOk: { es: 'Tu router deja que NAPIA lo abra sola mientras baja.', en: 'Your router lets NAPIA open it on its own while downloading.' },
   puertoBajando: { es: 'NAPIA está bajando ahora: el puerto lo maneja ella.', en: "NAPIA is downloading right now: it's handling the port." },
