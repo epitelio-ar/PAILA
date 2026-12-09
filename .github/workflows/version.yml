@@ -294,8 +294,9 @@ jobs:
           V: ${{ needs.windows.outputs.version }}
         run: |
           ls -lR armado
-          archivos=(armado/PAILA-"$V"*/* armado/codigo-fuente-gpl/*)
-          if [ -d armado/PAILA-mac-sin-firmar ]; then archivos+=(armado/PAILA-mac-sin-firmar/*.dmg); fi
+          # download-artifact v5+ deja un artefacto solo (sin Mac) suelto en armado/, sin su subcarpeta: se buscan los archivos donde estén
+          mapfile -t archivos < <(find armado -type f -not -path 'armado/codigo-fuente-gpl/*' \( -name 'PAILA-*.exe' -o -name 'latest.yml' -o -name '*.dmg' \) | sort)
+          archivos+=(armado/codigo-fuente-gpl/*)
           # la huella SHA-256 de cada archivo que se reparte, para quien quiera comprobarlo
           ( for f in "${archivos[@]}"; do (cd "$(dirname "$f")" && sha256sum "$(basename "$f")"); done ) > SHA256SUMS.txt
           cat SHA256SUMS.txt

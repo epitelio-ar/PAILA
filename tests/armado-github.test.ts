@@ -70,8 +70,11 @@ describe('version.yml arma lo de hoy', () => {
     expect(mac).toContain('shell: bash --noprofile --norc -euo pipefail {0}')
   })
   it('el borrador lleva lo de Windows, los .dmg y el código fuente, en el commit armado', () => {
-    expect(version).toMatch(/armado\/PAILA-"\$V"\*/)
-    expect(version).toContain('PAILA-mac-sin-firmar/*.dmg')
+    // los busca donde estén: download-artifact v5+ deja un artefacto solo (sin Mac) suelto en armado/ (pasó con la 1.0.7)
+    expect(version).toContain("-name 'PAILA-*.exe'")
+    expect(version).toContain("-name 'latest.yml'")
+    expect(version).toContain("-name '*.dmg'")
+    expect(version).toContain("-not -path 'armado/codigo-fuente-gpl/*'")
     expect(version).toContain('armado/codigo-fuente-gpl/*')
     expect(version).toContain('--target "$GITHUB_SHA"')
     expect(version).toContain('--draft')
