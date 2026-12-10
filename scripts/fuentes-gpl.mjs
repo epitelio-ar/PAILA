@@ -82,7 +82,7 @@ ffmpeg-6.1.1-gyan-configuracion.txt
   versión de cada biblioteca que llevan adentro. De ${GYAN_README}
 
 sockseek-napia-fuente.tar.gz
-  El sockseek con freno de NAPIA (versión 3.1.0-napia.1): sockseek 3.1.0 y Soulseek.NET 10.0.2 sin tocar, el parche
+  El sockseek con freno de NAPIA (versión 3.1.0-napia.2): sockseek 3.1.0 y Soulseek.NET 10.0.2 sin tocar, el parche
   freno.patch que les aplica PAILA, los scripts que lo arman (armar.ps1 en Windows, armar.sh en Mac) y sus licencias.
 
 ${SUMAS}: la huella de cada archivo.

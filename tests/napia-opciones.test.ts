@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest'
 import { buildArgs, CALIDAD_ARGS, RAPIDO } from '@paila/core/sockseek/args'
 import { A_FONDO } from '@paila/core/sockseek/otra-vuelta'
 import { ARGS_CARPETA, COLUMNA_CANTIDAD } from '@paila/core/sockseek/disco'
+import { aceptaComodin } from '@paila/core/sockseek/config'
 import type { Calidad } from '@paila/shared/napia'
 
 const lista = (f: string) => new Set(fs.readFileSync(path.join(__dirname, 'fixtures', f), 'utf8').split(/\r?\n/).filter((l) => l.startsWith('--')))
@@ -46,7 +47,9 @@ describe('NAPIA: las opciones que se le pasan a sockseek existen', () => {
     const tiene = new Set(ayuda.match(/--[a-z][a-z0-9-]*/g) ?? [])
     // cada lista es de su versión: se compara con la que corresponde al sockseek de esta PC
     const version = spawnSync(EXE!, ['--version'], { encoding: 'utf8', timeout: 60_000 }).stdout.trim()
-    const suya = version.startsWith('3.1.0') ? guardadas : version.startsWith('3.0.6') ? de306 : null
+    // --wildcard-retry es de la 3.1.0-napia.2: una 3.1.0-napia.1 (la de PAILA instalada antes) no lo tiene, y NAPIA no se lo pasa
+    const suya = version.startsWith('3.1.0') ? new Set([...guardadas].filter((o) => o !== '--wildcard-retry' || aceptaComodin(version)))
+      : version.startsWith('3.0.6') ? de306 : null
     for (const o of suya ?? []) expect(tiene.has(o), `${o} ya no está en la ayuda de sockseek ${version}: regenerar la lista`).toBe(true)
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'napia-opciones-'))
     try {

@@ -35,8 +35,8 @@ const T = textos({
     en: (n: number, f: Forma, temas: number) => `[napia] Round ${n} with what is pending (${temas === 1 ? '1 track' : `${temas} tracks`}): ${f === 'otrosUsuarios' ? 'other users' : f === 'otroFormato' ? 'another format' : f === 'soloTitulo' ? 'searching by title only' : 'deep search'}.`,
   },
   espera: {
-    es: (s: number) => `[napia] Espero ${s} s antes de buscar más: Soulseek castiga 30 minutos si se busca demasiado seguido.`,
-    en: (s: number) => `[napia] Waiting ${s} s before searching more: Soulseek bans you for 30 minutes if you search too often.`,
+    es: (s: number) => `[napia] Espero ${s} s antes de buscar más, para no pasarme del límite de búsquedas de Soulseek.`,
+    en: (s: number) => `[napia] Waiting ${s} s before searching more, to stay within Soulseek's search limit.`,
   },
 })
 

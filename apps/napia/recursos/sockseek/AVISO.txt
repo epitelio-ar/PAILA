@@ -1,6 +1,6 @@
 sockseek con freno (para NAPIA) — VERSIÓN MODIFICADA, NO ES LA OFICIAL
 
-Este sockseek.exe (versión 3.1.0-napia.1) es una versión modificada de sockseek 3.1.0
+Este sockseek.exe (versión 3.1.0-napia.2) es una versión modificada de sockseek 3.1.0
 (https://github.com/fiso64/sockseek, licencia AGPL-3.0) armada con una versión modificada de
 Soulseek.NET 10.0.2 (https://github.com/jpdillingham/Soulseek.NET, licencia GPL-3.0 con términos
 adicionales). No la mantienen ni la avalan los autores de sockseek ni de Soulseek.NET.
@@ -22,6 +22,15 @@ Qué cambia además (08/12/2026, Bllly Shears, para NAPIA), en sockseek:
   título: así no elige otro tema de un disco que se llama como el tema pedido.
 - En la búsqueda más amplia (--desperate o --fallback-level 3), la búsqueda por el título solo pide
   el artista sin espacios ni signos en la ruta ("Alma Fuerte" encuentra la carpeta "Almafuerte").
+
+Qué cambia además (10/12/2026, Bllly Shears, para NAPIA), en sockseek:
+- Con --wildcard-retry, una búsqueda que no trae ni un archivo se repite una vez con un comodín en
+  cada palabra ("*rince *urple *ain"): el servidor de Soulseek descarta sin avisar las búsquedas con
+  algunas palabras ("gorillaz", "prince" con "purple rain"). Se suman esas dos a la lista que
+  sockseek ya tenía.
+- Guarda la lista de frases que el servidor pide no compartir (mensaje 160), la anota en el registro,
+  les pone el comodín de entrada a las búsquedas que tienen una de esas frases y, con --progress-json,
+  la avisa ("excluded_phrases").
 
 Código fuente: el de esas dos versiones más el parche apps/napia/sockseek-freno/freno.patch del
 repositorio de PAILA; apps/napia/sockseek-freno/armar.ps1 lo arma igual. Todo junto (las dos versiones,

@@ -9,7 +9,7 @@ import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { appDataDe, carpetaDe } from '@paila/shared/appdata'
 import { parseList } from '@paila/core/listparse'
-import { CONFIG_TEMPLATE, configCandidates, configConCuenta, cuentaAlAzar, cuentaValida, findSockseek, ponerCuenta, readConfig, tieneFreno, type FindEnv } from '@paila/core/sockseek/config'
+import { CONFIG_TEMPLATE, configCandidates, configConCuenta, cuentaAlAzar, cuentaValida, findSockseek, ponerCuenta, readConfig, tieneFreno, aceptaComodin, type FindEnv } from '@paila/core/sockseek/config'
 import { randomBytes } from 'node:crypto'
 import { resumenIndice } from '@paila/core/sockseek/indexcsv'
 import { infoDisco, rutasTrabajo } from '@paila/core/sockseek/carpetas'
@@ -101,7 +101,7 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
       } catch { /* sin permiso para escribir: queda la pantalla para ponerla a mano */ }
     }
     const v = exe ? version(exe) : null
-    return { exe, exeFrom: found?.from ?? null, version: v, freno: tieneFreno(v), config, configDefault: cands[1] ?? cands[0], ...conf, cuentaAuto: !!load().cuentaAuto, soulseekQtOpen: isProgramOpen('SoulseekQt.exe') }
+    return { exe, exeFrom: found?.from ?? null, version: v, freno: tieneFreno(v), comodin: aceptaComodin(v), config, configDefault: cands[1] ?? cands[0], ...conf, cuentaAuto: !!load().cuentaAuto, soulseekQtOpen: isProgramOpen('SoulseekQt.exe') }
   }
 
   // en la prueba con personas (PAILA_PRUEBA), lo bajado queda dentro de la carpeta de la prueba

@@ -53,7 +53,7 @@ export function deQuien(tanda: Resultado[], busquedas: [string, string, string][
 const mediana = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null }
 
 /** Corre sockseek oculto, con tope de tiempo; corta por número de proceso (y sus hijos) si se pasa. Devuelve las líneas con su segundo. */
-function correr(exe: string, args: string[], cwd: string, topeMs: number): Promise<{ lineas: [number, string][]; salida: number | null; cortado: boolean }> {
+export function correr(exe: string, args: string[], cwd: string, topeMs: number): Promise<{ lineas: [number, string][]; salida: number | null; cortado: boolean }> {
   return new Promise((res) => {
     const t0 = Date.now(), lineas: [number, string][] = []
     const p = spawn(exe, args, { cwd, windowsHide: true })
@@ -66,14 +66,14 @@ function correr(exe: string, args: string[], cwd: string, topeMs: number): Promi
 }
 
 /** Cuánto tarda en abrir una conexión con el servidor de Soulseek (ms), o null si no contesta en 5 s. */
-const alServidor = () => new Promise<number | null>((res) => {
+export const alServidor = () => new Promise<number | null>((res) => {
   const t0 = Date.now(), s = net.connect(2242, 'server.slsknet.org')
   const fin = (v: number | null) => { s.destroy(); res(v) }
   s.setTimeout(5000, () => fin(null)); s.on('connect', () => fin(Date.now() - t0)); s.on('error', () => fin(null))
 })
 
 /** Lo que pasaba en la PC: otros sockseek (NAPIA del autor bajando: comparte la conexión), NAPIA abierta, uso de CPU. */
-function contexto(carpeta: string) {
+export function contexto(carpeta: string) {
   const ps = spawnSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'sockseek|NAPIA' } | ForEach-Object { $_.Name + '|' + $_.CommandLine }; '#cpu ' + (Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average"], { encoding: 'utf8', windowsHide: true }).stdout ?? ''
   const ls = ps.split(/\r?\n/).filter(Boolean)
   const ajenos = ls.filter((l) => /^sockseek/i.test(l) && !l.includes(path.basename(carpeta)))

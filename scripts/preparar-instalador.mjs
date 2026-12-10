@@ -52,7 +52,7 @@ const version = (exe) => (spawnSync(exe, ['--version'], { encoding: 'utf8', time
  * La versión del sockseek con freno que lleva el instalador: la que arma apps/napia/sockseek-freno/armar.ps1, y la que dicen
  * AVISO.txt y los avisos de licencia. Si cambia, cambia todo junto.
  */
-export const VERSION_SOCKSEEK = '3.1.0-napia.1'
+export const VERSION_SOCKSEEK = '3.1.0-napia.2'
 /** ¿Es el sockseek con freno de la versión fijada? (el común no frena las conexiones y a mucha gente le traba el router) */
 export const conFreno = (exe, ver = version) => fs.existsSync(exe) && ver(exe) === VERSION_SOCKSEEK
 

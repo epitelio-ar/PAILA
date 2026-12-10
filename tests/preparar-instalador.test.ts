@@ -89,7 +89,7 @@ describe('preparar el instalador', () => {
     expect(r.faltan).toHaveLength(4)
     expect(r.faltan[3]).toMatch(/^Falta ffprobe .*npm run ffprobe:bajar.*PAILA_FFPROBE/)
     expect(r.faltan[2]).toMatch(/^Falta mpv .*npm run mpv:bajar.*PAILA_MPV/)
-    expect(r.faltan[0]).toMatch(/^Falta el sockseek con freno 3.1.0-napia.1: .*npm run sockseek:freno.*PAILA_SOCKSEEK/)
+    expect(r.faltan[0]).toMatch(/^Falta el sockseek con freno 3.1.0-napia.2: .*npm run sockseek:freno.*PAILA_SOCKSEEK/)
     expect(r.faltan[1]).toMatch(/^Falta Beat This!: .*npm run modelos:armar -- --desde .*PAILA_MODELOS/)
     for (const l of r.faltan) expect(l).not.toContain('\n')
   })

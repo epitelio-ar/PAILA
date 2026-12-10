@@ -14,6 +14,8 @@ export interface DupGroup {
   decidir?: boolean
   /** Ya está en lo que vas a aplicar: la copia que se queda (core/repetidos-guardados.ts). */
   propuesto?: number
+  /** Ya están todas en lo que vas a aplicar, sin ninguna que se quede («Borrar las dos / todas»). */
+  todas?: boolean
 }
 export interface TrashBatch { batchId: number; createdAt: string; reason: string | null; files: number; bytes: number; restored: boolean }
 export interface TrashItem { id: number; batchId: number; rel: string; size: number; reason: string | null }

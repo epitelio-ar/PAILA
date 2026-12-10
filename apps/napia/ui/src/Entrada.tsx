@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Aviso, Barra, Boton, BuscarMusica, Campo, Info, Paso, Pestanas, Pildora, ZonaSoltar, type TonoPildora } from '@paila/diseno'
 import type { Calidad, NapiaList, RunStatus, TandaEstado, TandaItem } from '@paila/shared/napia'
+import { esAFondo } from '@paila/shared/napia'
 import type { BuscarApi, ListaHallada, Marca } from '@paila/shared/buscar'
 import type { ParaReintentar } from './Reintentar'
 import { cant, plural, textos } from '@paila/shared/idioma'
@@ -20,6 +21,8 @@ const T = textos({
   nombreLista: { es: 'Nombre de la lista', en: 'List name' },
   tema: { es: (c: number) => plural(c, 'tema', 'temas'), en: (c: number) => plural(c, 'track', 'tracks') },
   otraBusqueda: { es: 'Otra búsqueda', en: 'Another search' },
+  aFondo: { es: 'Búsqueda a fondo', en: 'Deep search' },
+  aFondoMin: { es: ' · búsqueda a fondo', en: ' · deep search' },
   yMas: { es: (c: string) => `y ${c} más`, en: (c: string) => `and ${c} more` },
   renglones: {
     es: (c: number, ej: string, mas: boolean) => `${cant(c, 'renglón no se entendió y no va', 'renglones no se entendieron y no van')}: ${ej}${mas ? '…' : ''}`,
@@ -139,7 +142,7 @@ export default function Entrada({ tanda, running, status, onTanda, onReintentar 
           <Campo label={T.nombreLista} info={TIP.nombre}>
             <Nombre it={sola} onTanda={onTanda} style={{ width: 320 }} />
           </Campo>
-          <span><b className="num">{n(list.tracks.length)}</b> {T.tema(list.tracks.length)} <Pildora>{sola.reintento ? T.otraBusqueda : list.source}</Pildora></span>
+          <span><b className="num">{n(list.tracks.length)}</b> {T.tema(list.tracks.length)} <Pildora>{sola.reintento ? T.otraBusqueda : esAFondo(list.source) ? T.aFondo : list.source}</Pildora></span>
         </div>
         <div className="vista-lista">
           {list.tracks.slice(0, VISTA).map((t, i) => (
@@ -189,7 +192,7 @@ function FilaTanda({ it, n: num, status, primeraEnEspera, ultimaEnEspera, onTand
           ? <Nombre it={it} onTanda={onTanda} />
           : <b className="ellipsis" title={it.folder ?? undefined}>{it.list.name}</b>}
         <span className="muted small">
-          {temas}{it.reintento ? T.otraBusquedaMin : ''}{it.carpeta ? T.carpetaEntera(n(it.carpeta.llegaron), n(it.carpeta.de), it.carpeta.truchos) : ''}
+          {temas}{it.reintento ? T.otraBusquedaMin : esAFondo(it.list.source) ? T.aFondoMin : ''}{it.carpeta ? T.carpetaEntera(n(it.carpeta.llegaron), n(it.carpeta.de), it.carpeta.truchos) : ''}
           {r && <> · {n(r.bajados)} {T.bajados(r.bajados)}{r.yaEstaban ? `, ${n(r.yaEstaban)} ${T.yaEstaban(r.yaEstaban)}` : ''}{r.yaEnPaila ? `, ${n(r.yaEnPaila)} ${T.yaEnPaila}` : ''}{r.noEncontrados ? `, ${n(r.noEncontrados)} ${T.noEncontrados(r.noEncontrados)}` : ''}{r.noSePudieron ? `, ${n(r.noSePudieron)} ${T.noSePudieron(r.noSePudieron)}` : ''}</>}
           {it.problema && <> · {it.problema}</>}
         </span>

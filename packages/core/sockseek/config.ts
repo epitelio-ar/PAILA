@@ -19,11 +19,22 @@ export interface FindEnv {
 const isFile = (f: string) => { try { return fs.statSync(f).isFile() } catch { return false } }
 
 /**
- * El sockseek con freno de NAPIA (apps/napia/sockseek-freno): su versión termina en "napia" (3.1.0-napia.1;
+ * El sockseek con freno de NAPIA (apps/napia/sockseek-freno): su versión termina en "napia" (3.1.0-napia.2;
  * el instalador lleva esa justa: VERSION_SOCKSEEK en scripts/preparar-instalador.mjs). Frena las
  * miles de conexiones que abre cada búsqueda con el puerto cerrado, que traban muchos routers (ver router.ts).
  */
 export const tieneFreno = (version: string | null) => !!version && /-napia\b/i.test(version)
+
+/**
+ * Entiende `--wildcard-retry` (desde 3.1.0-napia.2, 10/12/2026): una búsqueda que no trae ni un archivo se repite con un comodín
+ * en cada palabra, porque el servidor de Soulseek descarta sin avisar las que tienen algunas palabras ("gorillaz", "prince" con
+ * "purple rain"; docs/pruebas/2026-12-10-napia-ritmo-busquedas.md). Uno más viejo, o el oficial, no arranca con una opción que no
+ * conoce: por eso se mira la versión. La 4.0 (freno-4.patch) todavía no lo tiene.
+ */
+export function aceptaComodin(version: string | null): boolean {
+  const m = /^3\.1\.(\d+)-napia\.(\d+)/i.exec(version ?? '')
+  return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 2)
+}
 
 /** Cómo se llama el programa: sockseek.exe en Windows, sockseek en Mac. */
 export const SOCKSEEK_EXE = process.platform === 'win32' ? 'sockseek.exe' : 'sockseek'

@@ -85,7 +85,7 @@ versión de PAILA (mpv-0.41.0.tar.gz).
 1c. SOCKSEEK CON FRENO (programa aparte de NAPIA, AGPL-3.0 y GPL-3.0)
 ---------------------------------------------------------------------
 NAPIA busca y baja por Soulseek con sockseek.exe, que va en resources\napia\recursos\sockseek. Es una versión
-modificada (3.1.0-napia.1) de sockseek 3.1.0 (https://github.com/fiso64/sockseek, AGPL-3.0) armada con una versión
+modificada (3.1.0-napia.2) de sockseek 3.1.0 (https://github.com/fiso64/sockseek, AGPL-3.0) armada con una versión
 modificada de Soulseek.NET 10.0.2 (https://github.com/jpdillingham/Soulseek.NET, GPL-3.0 con términos adicionales); no la
 mantienen ni la avalan sus autores. Qué cambia, sus licencias completas y el aviso de Soulseek.NET: AVISO.txt y los demás
 .txt de esa carpeta. Código fuente: las dos versiones, el parche (apps/napia/sockseek-freno en https://github.com/epitelio-ar/PAILA) y cómo se arma

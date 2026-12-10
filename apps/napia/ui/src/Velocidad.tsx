@@ -16,8 +16,8 @@ const T = textos({
     en: 'How many tracks NAPIA downloads at the same time. More is faster if others send quickly; with the router port closed, too many at once get stuck. Default: 10.',
   },
   tipBusquedas: {
-    es: 'Cuántos temas busca al mismo tiempo en Soulseek. Soulseek castiga 30 minutos a quien busca demasiado seguido, y NAPIA cuida ese límite igual. De fábrica: 2.',
-    en: 'How many tracks it searches for at the same time on Soulseek. Soulseek bans you for 30 minutes if you search too often, and NAPIA keeps within that limit anyway. Default: 2.',
+    es: 'Cuántos temas busca al mismo tiempo en Soulseek. Más es más rápido; Soulseek pone un límite de búsquedas por minuto y NAPIA lo cuida igual. De fábrica: 5.',
+    en: 'How many tracks it searches for at the same time on Soulseek. More is faster; Soulseek limits searches per minute and NAPIA keeps within that limit anyway. Default: 5.',
   },
   tipAtasco: {
     es: 'Lo trucho o lento no frena la lista: queda para el final. Pero si nada avanza (todo espera lugar o va lentísimo) durante estos minutos, NAPIA vuelve a arrancar sin esperar el final. De fábrica: 2.',

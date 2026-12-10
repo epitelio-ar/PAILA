@@ -1,4 +1,5 @@
-// NAPIA: cuánto hace a la vez y cuánto espera (Opciones, «Velocidad»). Lo de fábrica lo eligió el autor el 08/12 y
+// NAPIA: cuánto hace a la vez y cuánto espera (Opciones, «Velocidad»). Lo de fábrica lo eligió el autor el 08/12 (búsquedas: 5
+// desde el 10/12, medido en docs/pruebas/2026-12-10-napia-ritmo-busquedas.md: casi el doble de rápido que 2, sin freno) y
 // El autor todavía no lo confirmó (DECISIONES): por eso se puede cambiar, cada uno con su ⓘ.
 // - descargas: cuántos temas baja sockseek a la vez (--concurrent-jobs; sockseek trae 20, pero con el puerto cerrado conviene menos);
 // - busquedas: cuántas búsquedas a la vez (--concurrent-searches);
@@ -10,7 +11,7 @@ export interface Velocidad {
   atascoMin?: number
 }
 
-export const VELOCIDAD: Required<Velocidad> = { descargas: 10, busquedas: 2, atascoMin: 2 }
+export const VELOCIDAD: Required<Velocidad> = { descargas: 10, busquedas: 5, atascoMin: 2 }
 
 /** Los límites de cada uno (lo que se escribe fuera de esto se lleva al borde). */
 export const LIMITES_VELOCIDAD: Record<keyof Velocidad, [number, number]> = { descargas: [1, 30], busquedas: [1, 5], atascoMin: [1, 30] }

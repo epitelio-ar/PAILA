@@ -23,6 +23,7 @@ export interface SockseekInfo {
   version: string | null
   /** Es el sockseek con freno de NAPIA (no traba el router al buscar; ver apps/napia/sockseek-freno). */
   freno: boolean
+  comodin?: boolean // entiende --wildcard-retry (3.1.0-napia.2): repite con comodines lo que el servidor descarta (config.ts, aceptaComodin)
   /** El archivo de configuración que va a usar sockseek (null: no hay ninguno). */
   config: string | null
   /** Dónde se crearía si no hay (la carpeta de sockseek en AppData). */
@@ -120,9 +121,17 @@ export interface TrackProgress {
   total?: number | null
   /** La calidad real, revisada apenas terminó de bajar (core/sockseek/calidad.ts). null: no se revisó (o no hacía falta). */
   calidad?: RevisionCalidad | null
-  /** Por qué no se pudo, como lo dice sockseek ("NoSearchResults"…): para la otra vuelta sola (core/sockseek/otra-vuelta.ts). */
+  /** Por qué no se pudo, como lo dice sockseek ("NoSearchResults"…): para la búsqueda a fondo (core/sockseek/otra-vuelta.ts). */
   motivo?: string | null
 }
+
+/**
+ * Cómo se llama, como dato, la lista que NAPIA arma sola al terminar una lista con lo que no apareció (core/sockseek/otra-vuelta.ts).
+ * En pantalla se muestra con su texto en cada idioma (`esAFondo`). Se llamaba «Otra vuelta sola» (el autor, 10/12: no le gustaba).
+ */
+export const ORIGEN_A_FONDO = 'Búsqueda a fondo' // idioma-ok (dato del origen de la lista; en pantalla va traducido)
+/** Si la lista es la búsqueda a fondo (también las guardadas con el nombre de antes). */
+export const esAFondo = (source: string | null | undefined) => source === ORIGEN_A_FONDO || source === 'Otra vuelta sola' // idioma-ok
 
 export type ProblemKind = 'sinCuenta' | 'claveMal' | 'caido' | 'login' | 'echado' | 'pausaBusquedas' | 'noArranco' | 'noConecta' | 'routerTrabado'
 

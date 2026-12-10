@@ -5,6 +5,14 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
 <!-- Para sumar una versión: una sección "## X.Y.Z · día/mes/año: título corto" arriba de todo, con puntos simples
      (sin jerga; si hace falta una palabra técnica, explicarla). Después: npm run version:subir -- X.Y.Z -->
 
+## 1.0.9 · 10/12/2026: NAPIA encuentra lo que antes daba 0, y Duplicados borra las dos
+
+- **Temas que siempre daban "nadie lo tiene":** Soulseek esconde algunas búsquedas (por ejemplo Gorillaz, o "Prince Purple Rain"). Ahora, si una búsqueda vuelve vacía, NAPIA la repite sola de otra forma y aparecen cientos de copias.
+- **NAPIA busca más rápido:** de a 5 temas a la vez en vez de 2. Medido: casi el doble de rápido, sin que Soulseek frene.
+- **"Búsqueda a fondo":** así se llama ahora la vuelta que NAPIA da sola al final con lo que no encontró.
+- **Duplicados, "Borrar las dos" (o "Borrar todas"):** si no querés ninguna de las versiones, van todas a la papelera.
+- **Escucha A/B en Duplicados:** la barra anda bien con temas de distinta duración, y los botones dicen solo la letra de cada fila.
+
 ## 1.0.8 · 09/12/2026: lo que aplicás es lo que ves
 
 Una revisión de PAILA entera, pantalla por pantalla, con más de 50 arreglos. Los más importantes:

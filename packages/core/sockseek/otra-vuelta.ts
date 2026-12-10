@@ -8,8 +8,9 @@
 // Antes, "Buscar de otra forma" era a mano y tema por tema. Ahora, al terminar una lista, lo que dio "nadie lo tiene" se vuelve a
 // buscar solo, una sola vez: con la búsqueda más limpia (core/sockseek/reintento.ts, sin cambiar de versión) y con sockseek a
 // fondo (A_FONDO): si no hay resultados, prueba con cada artista y solo con el título, y prefiere los archivos que tienen el
-// artista en la carpeta o el nombre. Lo que llega así va a la misma carpeta de la lista, como "Otra vuelta sola".
+// artista en la carpeta o el nombre. Lo que llega así va a la misma carpeta de la lista, como "Búsqueda a fondo".
 import type { Busqueda, NapiaList, ProblemKind, TrackProgress } from '@paila/shared/napia'
+import { ORIGEN_A_FONDO } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
 import { loose } from '../names'
 import { sugerida, variantes } from './reintento'
@@ -38,8 +39,8 @@ import { sugerida, variantes } from './reintento'
  */
 export const A_FONDO = ['--desperate', '--strict-title', '--pref-strict-artist', '--remove-brackets']
 
-/** Cómo se llama la lista de la otra vuelta (es un dato, como "Otra búsqueda": el nombre de la lista no cambia). */
-export const OTRA_VUELTA = 'Otra vuelta sola' // idioma-ok (dato del origen de la lista, no un texto de pantalla)
+/** Cómo se llama la lista de la otra vuelta: «Búsqueda a fondo» (es un dato; en pantalla va traducido, @paila/shared/napia). */
+export const OTRA_VUELTA = ORIGEN_A_FONDO
 
 /** Los motivos de sockseek que quieren decir "con ese nombre no aparece": vale la pena buscarlo de otra forma. */
 const SIN_RESULTADOS = new Set(['NoSearchResults', 'InvalidSearchString'])

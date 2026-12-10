@@ -67,3 +67,14 @@ describe('NAPIA: la otra vuelta sola', () => {
     expect(otraVuelta(tracks, [])).toEqual([])
   })
 })
+
+describe('NAPIA: cómo se llama la búsqueda a fondo (el autor, 10/12: «Otra vuelta sola» no le gustaba)', () => {
+  it('la lista nueva se llama «Búsqueda a fondo» y las guardadas con el nombre de antes se reconocen igual', async () => {
+    const { OTRA_VUELTA } = await import('@paila/core/sockseek/otra-vuelta')
+    const { esAFondo } = await import('@paila/shared/napia')
+    expect(OTRA_VUELTA).toBe('Búsqueda a fondo')
+    expect(esAFondo(OTRA_VUELTA)).toBe(true)
+    expect(esAFondo('Otra vuelta sola')).toBe(true)
+    expect(esAFondo('Spotify')).toBe(false)
+  })
+})

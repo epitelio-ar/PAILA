@@ -2,7 +2,7 @@
 // Se queda…»). Antes, con tres o más, elegir la que se queda no mandaba nada hasta tildar una por una.
 import { describe, expect, it } from 'vitest'
 import type { DupGroup, DupItem } from '@paila/shared/types'
-import { sobranAlElegir, vanDelGrupo } from '../apps/paila/ui/src/Duplicates'
+import { sobranAlElegir, vanDelGrupo } from '../apps/paila/ui/src/duplicadosElegir'
 
 const item = (id: number) => ({ id, size: 1 }) as DupItem
 const grupo = (ids: number[], level: DupGroup['level'] = 'version') => ({ level, items: ids.map(item), keep: null }) as unknown as DupGroup

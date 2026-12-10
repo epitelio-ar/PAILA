@@ -5,6 +5,14 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
 <!-- The English version of docs/NOVEDADES.md: every version needs its entry in both files, with the same "## X.Y.Z · day/month/year: title"
      header (the date stays day/month/year). Simple points, no jargon. npm run version:subir checks both. -->
 
+## 1.0.9 · 10/12/2026: NAPIA finds what used to give 0, and Duplicates deletes both
+
+- **Tracks that always said "nobody has it":** Soulseek hides some searches (for example Gorillaz, or "Prince Purple Rain"). Now, if a search comes back empty, NAPIA retries it another way on its own and hundreds of copies show up.
+- **NAPIA searches faster:** 5 tracks at a time instead of 2. Measured: almost twice as fast, with no slowdown from Soulseek.
+- **"Deep search":** the new name for the round NAPIA does on its own at the end with what it did not find.
+- **Duplicates, "Delete both" (or "Delete all"):** if you want none of the versions, they all go to the trash.
+- **A/B listening in Duplicates:** the bar works with tracks of different length, and the buttons show only each row’s letter.
+
 ## 1.0.8 · 09/12/2026: what you apply is what you see
 
 A review of the whole of PAILA, screen by screen, with more than 50 fixes. The main ones:

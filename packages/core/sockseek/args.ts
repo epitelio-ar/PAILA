@@ -107,6 +107,8 @@ export interface ArgsInput {
   listenPort?: number | null
   /** Es el sockseek con freno: las búsquedas duran 8 s en vez de 5 (con el freno, las respuestas llegan más espaciadas). */
   freno?: boolean
+  /** El sockseek entiende --wildcard-retry (config.ts, aceptaComodin): lo que vuelve sin ni un archivo se busca otra vez con comodines. */
+  comodin?: boolean
   /** Dónde va el índice de sockseek (en vez de <destino>/<lista>/_index.csv, mezclado con la música). */
   indexPath?: string
   /** Que no corran las acciones al terminar de la config de sockseek (NAPIA mueve lo bajado). */
@@ -134,13 +136,14 @@ export const ACCION_VACIA_4 = ACCION_VACIA.replace('scope=track', 'scope=file')
  * Los argumentos de sockseek. `--progress-json` da el avance tema por tema en líneas JSON (lo lee core/sockseek/progress.ts).
  * La cuenta nunca va acá: la toma sockseek de su config.
  */
-export function buildArgs({ csvPath, outputDir, options, listenPort, freno, indexPath, sinAcciones, vetados, lista, jobs, busquedas, juntas, v4 }: ArgsInput): string[] {
+export function buildArgs({ csvPath, outputDir, options, listenPort, freno, comodin, indexPath, sinAcciones, vetados, lista, jobs, busquedas, juntas, v4 }: ArgsInput): string[] {
   return [
     csvPath, '--input-type', lista ? 'list' : 'csv',
     ...(outputDir ? ['-o', outputDir] : []),
     ...argsDeCalidad(options.calidad, options.notaMinima),
     ...(listenPort ? ['--listen-port', String(listenPort)] : []),
     ...(freno ? ['--search-timeout', '8000'] : []),
+    ...(comodin ? ['--wildcard-retry'] : []),
     ...(indexPath ? ['--index-path', indexPath] : []),
     ...(sinAcciones ? ['--on-complete', v4 ? ACCION_VACIA_4 : ACCION_VACIA] : []),
     ...(vetados?.length ? ['--banned-users', vetados.join(',')] : []),

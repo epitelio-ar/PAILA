@@ -1,7 +1,7 @@
 # Arma "sockseek con freno" (sockseek 3.1.0 + Soulseek.NET 10.0.2 + freno.patch) en una carpeta de trabajo.
 # Uso: powershell -ExecutionPolicy Bypass -File armar.ps1 [-Trabajo C:\carpeta]
 # Necesita el SDK de .NET 10 (winget install Microsoft.DotNet.SDK.10) y git (para aplicar el parche).
-# Deja sockseek.exe (3.1.0-napia.1) en <Trabajo>\publicado. Ver LEEME.md.
+# Deja sockseek.exe (3.1.0-napia.2) en <Trabajo>\publicado. Ver LEEME.md.
 # (una carpeta de ruta corta: con más de 260 caracteres el armado de .NET falla)
 param([string]$Trabajo = (Join-Path $env:USERPROFILE 'sockseek-freno'))
 $ErrorActionPreference = 'Stop'
@@ -30,7 +30,7 @@ if (-not (Test-Path 'Soulseek.NET/src/Network/SolicitedConnectionThrottle.cs') -
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'; $env:DOTNET_NOLOGO = '1'
 dotnet restore sockseek/Sockseek.HelpGenerator/Sockseek.HelpGenerator.csproj
 dotnet publish sockseek/Sockseek.Cli/Sockseek.Cli.csproj -c Release -f net10.0 -r win-x64 -o publicado `
-  -p:VersionSuffix=napia.1 -p:PublishSingleFile=true -p:PublishTrimmed=false -p:DebugType=embedded `
+  -p:VersionSuffix=napia.2 -p:PublishSingleFile=true -p:PublishTrimmed=false -p:DebugType=embedded `
   -p:IncludeSymbolsInSingleFile=false -p:OpenApiGenerateDocuments=false --self-contained=true
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo armar sockseek' }
 & (Join-Path $Trabajo 'publicado\sockseek.exe') --version

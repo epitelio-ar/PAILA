@@ -118,7 +118,7 @@ Lanzarlo: Actions → "Armar versión" → Run workflow → rama `main`, con "pu
 
 Qué tiene que dar:
 - todos los trabajos en verde; en el resumen de la corrida, los archivos `PAILA-X.Y.Z-sin-firmar` (o `PAILA-X.Y.Z` con firma), `PAILA-mac-sin-firmar`, `codigo-fuente-gpl` y las capturas `capturas-win` y `capturas-mac`;
-- en el paso "Probar la carpeta armada", la versión de ffmpeg y ffprobe (6.1.1-essentials_build-www.gyan.dev los dos), mpv (v0.41.0-…) y sockseek (3.1.0-napia.1), y sin el aviso "no dejó su captura";
+- en el paso "Probar la carpeta armada", la versión de ffmpeg y ffprobe (6.1.1-essentials_build-www.gyan.dev los dos), mpv (v0.41.0-…) y sockseek (3.1.0-napia.2), y sin el aviso "no dejó su captura";
 - con "publicar": un borrador en Releases con `PAILA-instalador-X.Y.Z.exe`, `PAILA-portable-X.Y.Z.exe`, `latest.yml`, `PAILA-mac-arm64-X.Y.Z.dmg`, `PAILA-mac-x64-X.Y.Z.dmg` y los 11 archivos del código fuente. Antes de publicarlo: bajar el instalador, instalarlo en una PC sin PAILA, ver que abra, que Configuración → Discogs diga que trae clave (si se cargaron los secretos), y escribir la nota.
 
 Si falla:

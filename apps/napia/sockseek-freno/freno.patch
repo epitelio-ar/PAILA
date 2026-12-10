@@ -1,5 +1,5 @@
 diff --git a/Soulseek.NET/src/Messaging/Handlers/ServerMessageHandler.cs b/Soulseek.NET/src/Messaging/Handlers/ServerMessageHandler.cs
-index d96979a..8d3791f 100644
+index 3437fa6..9c7d7c4 100644
 --- a/Soulseek.NET/src/Messaging/Handlers/ServerMessageHandler.cs
 +++ b/Soulseek.NET/src/Messaging/Handlers/ServerMessageHandler.cs
 @@ -1,5 +1,8 @@
@@ -34,7 +34,7 @@ index d96979a..8d3791f 100644
                              {
 diff --git a/Soulseek.NET/src/Network/SolicitedConnectionThrottle.cs b/Soulseek.NET/src/Network/SolicitedConnectionThrottle.cs
 new file mode 100644
-index 0000000..c9f8628
+index 0000000..714619a
 --- /dev/null
 +++ b/Soulseek.NET/src/Network/SolicitedConnectionThrottle.cs
 @@ -0,0 +1,121 @@
@@ -159,6 +159,78 @@ index 0000000..c9f8628
 +            => int.TryParse(Environment.GetEnvironmentVariable(name), out var value) && value >= 0 ? value : fallback;
 +    }
 +}
+diff --git a/sockseek/README.md b/sockseek/README.md
+index 826112a..b2e7a47 100644
+--- a/sockseek/README.md
++++ b/sockseek/README.md
+@@ -1039,6 +1039,9 @@ sockseek daemon                 Start the HTTP/SignalR daemon instead of running
+ --max-fallback-attempts <num>   Maximum fallback searches when no results are found (def: 8)
+ -d, --desperate                 Equivalent to --fallback-level 3
+ --no-remove-special-chars       Keep special characters in Soulseek search terms
++--wildcard-retry                If a search finds nothing at all, retry it once with a
++                                wildcard on every word (*rince *urple *ain): the server
++                                drops searches with some words (NAPIA build)
+ --max-retries <num>             Max download retries per item (default: 10)
+ --unknown-error-retries <num>   Extra retries for unknown/transient errors (default: 2)
+ --fails-to-downrank <num>       Number of fails to downrank a user's shares (default: 1)
+diff --git a/sockseek/Sockseek.Cli/Help.Content.cs b/sockseek/Sockseek.Cli/Help.Content.cs
+index 49863e1..ff8c4ec 100644
+--- a/sockseek/Sockseek.Cli/Help.Content.cs
++++ b/sockseek/Sockseek.Cli/Help.Content.cs
+@@ -113,6 +113,9 @@ public static partial class Help
+     --max-fallback-attempts <num>   Maximum fallback searches when no results are found (def: 8)
+     -d, --desperate                 Equivalent to --fallback-level 3
+     --no-remove-special-chars       Keep special characters in Soulseek search terms
++    --wildcard-retry                If a search finds nothing at all, retry it once with a
++                                    wildcard on every word (*rince *urple *ain): the server
++                                    drops searches with some words (NAPIA build)
+     --max-retries <num>             Max download retries per item (default: 10)
+     --unknown-error-retries <num>   Extra retries for unknown/transient errors (default: 2)
+     --fails-to-downrank <num>       Number of fails to downrank a user's shares (default: 1)
+diff --git a/sockseek/Sockseek.Cli/Program.cs b/sockseek/Sockseek.Cli/Program.cs
+index c6b8c52..32407c2 100644
+--- a/sockseek/Sockseek.Cli/Program.cs
++++ b/sockseek/Sockseek.Cli/Program.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-10 by Bllly Shears for NAPIA: with --progress-json, the server's excluded search phrases are reported.
+ using Sockseek.Core;
+ using Sockseek.Core.Jobs;
+ using Sockseek.Core.Models;
+@@ -224,7 +225,11 @@ internal static partial class Program
+ 
+         CliProgressReporter? cliReporter = null;
+         if (cliSettings.ProgressJson)
+-            new JsonStreamProgressReporter(Console.Out).Attach(backend);
++        {
++            var jsonReporter = new JsonStreamProgressReporter(Console.Out);
++            jsonReporter.Attach(backend);
++            clientManager.ExcludedSearchPhrasesReceived += jsonReporter.ReportExcludedSearchPhrases;
++        }
+         else if (ShouldAttachHumanProgressReporter(rootSettings.PrintOption))
+         {
+             output.ConfigureLiveRendering(cliSettings, engineSettings.LogLevel);
+diff --git a/sockseek/Sockseek.Cli/Utilities/JsonStreamProgressReporter.cs b/sockseek/Sockseek.Cli/Utilities/JsonStreamProgressReporter.cs
+index 0de5720..61906ff 100644
+--- a/sockseek/Sockseek.Cli/Utilities/JsonStreamProgressReporter.cs
++++ b/sockseek/Sockseek.Cli/Utilities/JsonStreamProgressReporter.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-10 by Bllly Shears for NAPIA: reports the server's excluded search phrases ("excluded_phrases").
+ using System.Text.Json;
+ using System.Text.Json.Serialization;
+ using Sockseek.Core;
+@@ -84,6 +85,12 @@ public class JsonStreamProgressReporter
+         };
+     }
+ 
++    /// <summary>The server's excluded search phrases (searching for them finds nothing), once per login.</summary>
++    public void ReportExcludedSearchPhrases(IReadOnlyCollection<string> phrases)
++    {
++        WriteEvent("excluded_phrases", new { count = phrases.Count, phrases });
++    }
++
+     private void ReportTrackList(IEnumerable<SongJob> songs)
+     {
+         var list = songs.ToList();
 diff --git a/sockseek/Sockseek.Core.Tests/FileConditionsTests.cs b/sockseek/Sockseek.Core.Tests/FileConditionsTests.cs
 index 346b501..0d86bdd 100644
 --- a/sockseek/Sockseek.Core.Tests/FileConditionsTests.cs
@@ -259,7 +331,7 @@ index f9819f3..803d116 100644
 +    }
  }
 diff --git a/sockseek/Sockseek.Core.Tests/SearchFallbackTests.cs b/sockseek/Sockseek.Core.Tests/SearchFallbackTests.cs
-index 8f614c5..dce2138 100644
+index 8f614c5..b3abafc 100644
 --- a/sockseek/Sockseek.Core.Tests/SearchFallbackTests.cs
 +++ b/sockseek/Sockseek.Core.Tests/SearchFallbackTests.cs
 @@ -293,6 +293,40 @@ public class SearchFallbackTests
@@ -303,6 +375,163 @@ index 8f614c5..dce2138 100644
      [TestMethod]
      public void Planner_DeduplicatesEffectiveQueriesAndKeepsConditionOverrides()
      {
+@@ -398,4 +432,80 @@ public class SearchFallbackTests
+     [DataRow("Music\\Artist\\01 - Song (Remix).mp3", "Music\\Artist\\01 - Song (Remix).mp3")]
+     public void StrictPreprocessing_PreservesExistingNormalization(string input, string expected)
+         => Assert.AreEqual(expected, FileConditions.StrictStringPreprocess(input));
++
++    // ── NAPIA, 10/12/2026: searches the server drops ────────────────────────────────────────────────────────────────────
++
++    [TestMethod]
++    [DataRow("prince purple rain", "*rince *urple *ain")]
++    [DataRow("summer of 69", "*ummer of 69")]
++    [DataRow("*orillaz feel -live", "*orillaz *eel -live")]
++    public void WildcardSearchText_PutsAWildcardOnEveryWordOfThreeLetters(string input, string expected)
++        => Assert.AreEqual(expected, Searcher.WildcardSearchText(input));
++
++    [TestMethod]
++    [DataRow("Prince Purple Rain", "*rince *urple rain")]
++    [DataRow("Gorillaz Feel Good Inc.", "*orillaz feel good inc.")]
++    [DataRow("Bryan Adams Summer Of 69", "bryan adams summer of 69")] // one run only: left to the retry and the server's list
++    public void CleanSearchString_KnownDroppedWords_GetTheirWildcard(string input, string expected)
++        => Assert.AreEqual(expected, Searcher.CleanSearchString(input, true, []));
++
++    [TestMethod]
++    [DataRow("Bryan Adams Summer Of 69", "*ryan *dams summer of 69")]
++    [DataRow("Village People - YMCA", "*illage *eople *mca")]
++    [DataRow("Bryanadams Song", "bryanadams song")]
++    [DataRow("Aside From Zeros", "aside from zeros")]
++    [DataRow("Queen Bohemian Rhapsody", "queen bohemian rhapsody")]
++    public void CleanSearchString_ServerExcludedPhrases_GetAWildcardUpFront(string input, string expected)
++        => Assert.AreEqual(expected, Searcher.CleanSearchString(input, true, ["Bryan Adams", "village people", "from zero"]));
++
++    private static async Task<(List<string> Queries, SongJob Song)> SearchWithDroppedWords(string input, string[] dropped, SearchResponse[] responses, bool retry = true)
++    {
++        var song = (SongJob)await new StringExtractor().GetTracks(input, new ExtractionSettings { RequestedMode = ExtractionMode.Song });
++        var client = new MockSoulseekClient(responses.ToList());
++        foreach (var word in dropped) client.ServerDroppedTerms.Add(word);
++        var queries = new List<string>();
++        client.BeforeSearchAsync = (query, _) => { lock (queries) queries.Add(query.SearchText); return Task.CompletedTask; };
++        using var searcher = CreateSearcher(client);
++        await searcher.SearchSong(song, new SearchSettings { WildcardRetry = retry }, new ResponseData(), CancellationToken.None);
++        return (queries, song);
++    }
++
++    [TestMethod]
++    public async Task SearchTheServerDrops_IsRetriedWithWildcards_AndFindsTheSong()
++    {
++        // a word no list knows: the retry does not depend on bannedTerms
++        var (queries, song) = await SearchWithDroppedWords("Xyzband - Some Song", ["xyzband"], [Response("Xyzband", "Some Song")]);
++
++        CollectionAssert.AreEqual(new[] { "xyzband some song", "*yzband *ome *ong" }, queries);
++        Assert.AreEqual(1, song.Candidates?.Count);
++    }
++
++    [TestMethod]
++    public async Task SearchWithResults_IsNotRetried()
++    {
++        var (queries, song) = await SearchWithDroppedWords("Queen - Some Song", [], [Response("Queen", "Some Song")]);
++
++        CollectionAssert.AreEqual(new[] { "queen some song" }, queries);
++        Assert.AreEqual(1, song.Candidates?.Count);
++    }
++
++    [TestMethod]
++    public async Task WildcardRetry_HappensOncePerSong()
++    {
++        // nobody has it: the first search and each artist on its own come back empty, but only the first is retried
++        var (queries, song) = await SearchWithDroppedWords("Artist1; Artist2 - Title", [], [Response("Somebody", "Else")]);
++
++        Assert.AreEqual(1, queries.Count(q => q.StartsWith('*')), string.Join(" | ", queries));
++        Assert.AreEqual("*rtist1 *rtist2 *itle", queries[1]);
++        Assert.AreEqual(0, song.Candidates?.Count ?? 0);
++    }
++
++    [TestMethod]
++    public async Task WithoutWildcardRetry_SockseekSearchesAsBefore()
++    {
++        var (queries, song) = await SearchWithDroppedWords("Xyzband - Some Song", ["xyzband"], [Response("Xyzband", "Some Song")], retry: false);
++
++        CollectionAssert.AreEqual(new[] { "xyzband some song" }, queries);
++        Assert.AreEqual(0, song.Candidates?.Count ?? 0);
++    }
+ }
+diff --git a/sockseek/Sockseek.Core.Tests/SoulseekClientManagerTests.cs b/sockseek/Sockseek.Core.Tests/SoulseekClientManagerTests.cs
+index b457893..7985aa2 100644
+--- a/sockseek/Sockseek.Core.Tests/SoulseekClientManagerTests.cs
++++ b/sockseek/Sockseek.Core.Tests/SoulseekClientManagerTests.cs
+@@ -43,6 +43,33 @@ public class SoulseekClientManagerTests
+         Assert.AreEqual(token, options.StartingToken);
+     }
+ 
++    // Added 2026-12-10 by Bllly Shears for NAPIA: the server's excluded search phrases are kept and announced.
++    [TestMethod]
++    public void ExcludedSearchPhrases_AreKeptAndAnnounced_WithoutBlanks()
++    {
++        var manager = new SoulseekClientManager(new EngineSettings(), new MockSoulseekClient(new()));
++        IReadOnlyCollection<string>? announced = null;
++        manager.ExcludedSearchPhrasesReceived += phrases => announced = phrases;
++
++        Assert.AreEqual(0, manager.ExcludedSearchPhrases.Count);
++        manager.OnExcludedSearchPhrasesReceived(null, new[] { "gorillaz", " ", "some phrase" });
++
++        CollectionAssert.AreEqual(new[] { "gorillaz", "some phrase" }, manager.ExcludedSearchPhrases.ToArray());
++        Assert.IsNotNull(announced);
++        CollectionAssert.AreEqual(new[] { "gorillaz", "some phrase" }, announced!.ToArray());
++        try
++        {
++            // the searcher gets them too: a search with one of them gets a wildcard up front
++            CollectionAssert.AreEqual(new[] { "gorillaz", "some phrase" }, Searcher.ServerExcludedPhrases);
++            Assert.AreEqual("*ome *hrase here", Searcher.CleanSearchString("Some Phrase here", true));
++        }
++        finally
++        {
++            Searcher.ServerExcludedPhrases = [];
++            manager.Dispose();
++        }
++    }
++
+     [TestMethod]
+     public void Dispose_DisposesUnderlyingClient()
+     {
+diff --git a/sockseek/Sockseek.Core.Tests/TestClients/MockSoulseekClient.cs b/sockseek/Sockseek.Core.Tests/TestClients/MockSoulseekClient.cs
+index ff220d2..f80c83e 100644
+--- a/sockseek/Sockseek.Core.Tests/TestClients/MockSoulseekClient.cs
++++ b/sockseek/Sockseek.Core.Tests/TestClients/MockSoulseekClient.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-10 by Bllly Shears for NAPIA: words the server drops (ServerDroppedTerms) and wildcard terms ("*orillaz").
+ using System.Collections.Concurrent;
+ using Sockseek.Core;
+ using Sockseek.Core.Services;
+@@ -39,6 +40,8 @@ namespace Tests.ClientTests
+         public Exception? ConnectException { get; set; }
+         public Func<SearchQuery, Action<SearchResponse>, SearchOptions, CancellationToken, Task<Search>>? SearchHandler { get; set; }
+         public Func<SearchQuery, CancellationToken, Task>? BeforeSearchAsync { get; set; }
++        /// <summary>Like the Soulseek server: a search with one of these words (as written, not with a wildcard) finds nothing.</summary>
++        public HashSet<string> ServerDroppedTerms { get; } = new(StringComparer.OrdinalIgnoreCase);
+ 
+         public void FailNextDownloadWithDisconnect(string username)
+             => disconnectingUsers.Add(username);
+@@ -246,7 +249,8 @@ namespace Tests.ClientTests
+             var totalLockedFileCount = 0;
+             var ct = cancellationToken ?? CancellationToken.None;
+ 
+-            foreach (var user in index)
++            bool dropped = query.Terms.Any(term => ServerDroppedTerms.Contains(term));
++            foreach (var user in dropped ? new List<SearchResponse>() : index)
+             {
+                 ct.ThrowIfCancellationRequested();
+ 
+@@ -255,7 +259,8 @@ namespace Tests.ClientTests
+                 foreach (var file in user.Files)
+                 {
+                     var path = file.Filename.ToLower();
+-                    bool matches = query.Terms.All(term => path.Contains(term.ToLower()));
++                    // like other users' clients, "*orillaz" matches any word that ends in "orillaz"
++                    bool matches = query.Terms.All(term => path.Contains((term.StartsWith('*') ? term[1..] : term).ToLower()));
+ 
+                     if (matches && (options.FileFilter?.Invoke(file) ?? true))
+                     {
 diff --git a/sockseek/Sockseek.Core/Matching/Conditions/FileConditions.cs b/sockseek/Sockseek.Core/Matching/Conditions/FileConditions.cs
 index e2c6cf3..1e821e0 100644
 --- a/sockseek/Sockseek.Core/Matching/Conditions/FileConditions.cs
@@ -483,6 +712,163 @@ index a96537a..a17183b 100644
              bool fuzzyTitleMatch = ignoreStringSortConditions || !preferredCond.StrictTitle || fuzzyTitle.Length == 0 || strictTitleMatch
                  || FileConditions.StringMatchesAnyPrepared(getFuzzyFilenameNoExt(), fuzzyTitle, boundarySkipWs: false);
              bool strictAlbumMatch = ignoreStringSortConditions || !preferredCond.StrictAlbum || strictAlbum.Length == 0
+diff --git a/sockseek/Sockseek.Core/Search/Searcher.cs b/sockseek/Sockseek.Core/Search/Searcher.cs
+index b09b299..247bd3a 100644
+--- a/sockseek/Sockseek.Core/Search/Searcher.cs
++++ b/sockseek/Sockseek.Core/Search/Searcher.cs
+@@ -1,3 +1,7 @@
++// Modified 2026-12-10 by Bllly Shears for NAPIA: with --wildcard-retry, a search that finds nothing at all is retried once with a
++// wildcard on every word (WildcardSearchText), because the server silently drops searches with some words ("gorillaz",
++// "prince" with "purple rain"); bannedTerms gets those two, and the phrases the server sends at login get the wildcard up
++// front too (ServerExcludedPhrases).
+ using Soulseek;
+ using System.Collections.Concurrent;
+ using System.Text.RegularExpressions;
+@@ -561,6 +565,14 @@ public partial class Searcher : IDisposable
+         CancellationToken? ct = null, Action? onSearch = null, Job? ownerJob = null)
+     {
+         var batches = SearchAttemptPlanner.Create(query, search);
++        int rawFiles = 0;
++        void Counting(SearchResponse response)
++        {
++            Interlocked.Add(ref rawFiles, response.FileCount);
++            responseHandler(response);
++        }
++
++        bool wildcardTried = false;
+         for (int i = 0; i < batches.Count; i++)
+         {
+             // TODO: Gotta think about advancing when raw results exist but none
+@@ -568,13 +580,41 @@ public partial class Searcher : IDisposable
+             if (i > 0 && !results.IsEmpty)
+                 break;
+ 
++            int before = Volatile.Read(ref rawFiles);
+             await Task.WhenAll(batches[i].Select(attempt => DoSearch(
+                 attempt.Query,
+                 getSearchOptions(attempt.Timeout, attempt.Conditions, search.PreferredCond),
+-                responseHandler, ct, onSearch, ownerJob)));
++                Counting, ct, onSearch, ownerJob)));
++
++            // NAPIA: not a single file came back. For a song people share, that is the server dropping the search because of
++            // some word in it: the same words with a wildcard ("*orillaz *eel *ood inc") get through. Once per song (--wildcard-retry).
++            if (!search.WildcardRetry || wildcardTried || Volatile.Read(ref rawFiles) != before)
++                continue;
++            var retry = batches[i]
++                .Select(attempt => (attempt, text: WildcardSearchText(attempt.Query.SearchText)))
++                .Where(x => x.text != x.attempt.Query.SearchText)
++                .ToArray();
++            if (retry.Length == 0)
++                continue;
++            wildcardTried = true;
++            SockseekLog.Soulseek.Debug($"No results for '{batches[i][0].Query.SearchText}': the server may be dropping it, retrying as '{retry[0].text}'");
++            await Task.WhenAll(retry.Select(x => DoSearch(
++                SearchQuery.FromText(x.text),
++                getSearchOptions(x.attempt.Timeout, x.attempt.Conditions, search.PreferredCond),
++                Counting, ct, onSearch, ownerJob)));
+         }
+     }
+ 
++    /// <summary>
++    ///     The same search with a wildcard instead of the first letter of every word of three or more letters ("prince purple
++    ///     rain" → "*rince *urple *ain"); exclusions ("-live") stay as they are. The Soulseek server drops searches with some
++    ///     words without saying so; other users still match the wildcard. Tested on 10/12/2026: "*orillaz *eel *ood inc" found
++    ///     208 Gorillaz files where "gorillaz feel good inc" found none.
++    /// </summary>
++    internal static string WildcardSearchText(string text)
++        => string.Join(' ', text.Split(' ', StringSplitOptions.RemoveEmptyEntries)
++            .Select(term => term.Length >= 3 && term[0] != '*' && term[0] != '-' ? "*" + term[1..] : term));
++
+     private async Task DoSearch(SearchQuery query, SearchOptions opts, Action<SearchResponse> rHandler,
+         CancellationToken? ct = null, Action? onSearch = null, Job? ownerJob = null)
+     {
+@@ -596,7 +636,16 @@ public partial class Searcher : IDisposable
+         await SoulseekSearchRunner.RunAsync(client, query, opts, rHandler, ct ?? CancellationToken.None);
+     }
+ 
++    /// <summary>
++    ///     NAPIA: the phrases the server sent at login (server message 160; SoulseekClientManager keeps it up to date). A search
++    ///     with one of them gets a wildcard on its words up front, so the list stays current without anyone maintaining it.
++    /// </summary>
++    internal static volatile string[] ServerExcludedPhrases = [];
++
+     internal static string CleanSearchString(string str, bool removeSpecialChars)
++        => CleanSearchString(str, removeSpecialChars, ServerExcludedPhrases);
++
++    internal static string CleanSearchString(string str, bool removeSpecialChars, IReadOnlyCollection<string> excludedPhrases)
+     {
+         str = str.ToLower();
+         string old;
+@@ -606,12 +655,36 @@ public partial class Searcher : IDisposable
+             str = str.ReplaceSpecialChars(" ").Trim().RemoveConsecutiveWs();
+             if (str.Length == 0) str = old;
+         }
++        // NAPIA: every combination is looked for in the text as it was, not after an earlier one put its wildcard (with "purple
++        // rain" first, "prince purple" was never found: "prince *urple rain" came back empty).
++        var unchanged = str;
+         foreach (var banned in bannedTerms)
+         {
+-            if (banned.All(x => str.Contains(x)))
++            if (banned.All(x => unchanged.Contains(x)))
+                 str = str.Replace(banned[0], string.Concat("*", banned[0].AsSpan(1)));
+         }
+-        return str.Trim();
++        return WildcardExcludedPhrases(str.Trim(), unchanged, excludedPhrases);
++    }
++
++    /// <summary>
++    ///     NAPIA: every word (three letters or more) of a server phrase found whole in the search gets a wildcard ("bryan adams
++    ///     summer of 69" → "*ryan *dams summer of 69"). Whole words only: "from zero" is not in "from zeros".
++    /// </summary>
++    internal static string WildcardExcludedPhrases(string str, string unchanged, IReadOnlyCollection<string> excludedPhrases)
++    {
++        if (excludedPhrases.Count == 0)
++            return str;
++        var words = new HashSet<string>();
++        var padded = " " + unchanged + " ";
++        foreach (var phrase in excludedPhrases)
++        {
++            var p = phrase.ToLowerInvariant().Trim().RemoveConsecutiveWs();
++            if (p.Length > 0 && padded.Contains(" " + p + " "))
++                words.UnionWith(p.Split(' ').Where(w => w.Length >= 3));
++        }
++        if (words.Count == 0)
++            return str;
++        return string.Join(' ', str.Split(' ').Select(t => words.Contains(t) ? "*" + t[1..] : t));
+     }
+ 
+     // copyright is joke
+@@ -654,5 +727,10 @@ public partial class Searcher : IDisposable
+         ["mood", "4", "eva"],
+         ["ghosts", "again"],
+         ["purple", "rain"],
++        // NAPIA, 10/12/2026: searches with these came back with nothing at all, again and again, while other songs by the same
++        // artist (Prince) or the title alone found hundreds; with the wildcard they find hundreds. The server's own phrases
++        // (ServerExcludedPhrases) are not listed here: they arrive at login.
++        ["gorillaz"],
++        ["prince", "purple"],
+     ];
+ }
+diff --git a/sockseek/Sockseek.Core/Settings/SearchSettings.cs b/sockseek/Sockseek.Core/Settings/SearchSettings.cs
+index 88414c6..282a6eb 100644
+--- a/sockseek/Sockseek.Core/Settings/SearchSettings.cs
++++ b/sockseek/Sockseek.Core/Settings/SearchSettings.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-10 by Bllly Shears for NAPIA: --wildcard-retry (WildcardRetry).
+ using System.ComponentModel.DataAnnotations;
+ using Sockseek.Core.Services;
+ using Sockseek.Core.Models;
+@@ -169,6 +170,10 @@ public class SearchSettings
+     [SettingOption("-d", "--desperate")]
+     public bool DesperateSearch { get; set; }
+ 
++    /// NAPIA: a search that finds nothing at all is retried once with a wildcard on every word (Searcher.RunSearches).
++    [SettingOption("--wcr", "--wildcard-retry")]
++    public bool WildcardRetry { get; set; }
++
+     /// Fallbacks: 0 normal, 1 first artist without credits, 2 other artists,
+     /// 3 legacy desperate searches. DesperateSearch also enables level 3.
+     [Range(0, 3)]
 diff --git a/sockseek/Sockseek.Core/Sockseek.Core.csproj b/sockseek/Sockseek.Core/Sockseek.Core.csproj
 index 7f7631a..cfacf97 100644
 --- a/sockseek/Sockseek.Core/Sockseek.Core.csproj
@@ -498,16 +884,19 @@ index 7f7631a..cfacf97 100644
      <PackageReference Include="SpotifyAPI.Web.Auth" Version="7.4.2" />
      <PackageReference Include="TagLibSharp" Version="2.3.0" />
 diff --git a/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs b/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs
-index f85eaa3..7be2282 100644
+index f85eaa3..23c6d76 100644
 --- a/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs
 +++ b/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs
-@@ -1,3 +1,5 @@
+@@ -1,3 +1,8 @@
 +// Modified 2026-10-21 by Bllly Shears for NAPIA ("sockseek con freno"): this modified build uses its own
 +// Soulseek client minor version (826102100) so it does not identify itself as the official sockseek.
++// Modified 2026-12-10 by Bllly Shears for NAPIA: keeps the server's excluded search phrases (server message 160), logs how
++// many arrived on each connection, hands them to the searcher (a search with one gets a wildcard up front) and raises
++// ExcludedSearchPhrasesReceived, so the CLI can report them (--progress-json).
  using Soulseek;
  using System.Security.Cryptography;
  using System.Net.Sockets;
-@@ -9,8 +11,8 @@ namespace Sockseek.Core.Services;
+@@ -9,8 +14,8 @@ namespace Sockseek.Core.Services;
  public static class SockseekSoulseekClientIdentity
  {
      // Soulseek.NET requires each application to use a unique minor version.
@@ -518,3 +907,37 @@ index f85eaa3..7be2282 100644
  }
  
  public sealed class SoulseekConnectionUnavailableException : InvalidOperationException
+@@ -37,6 +42,15 @@ public class SoulseekClientManager : IDisposable
+ 
+     public ISoulseekClient? Client => _client;
+ 
++    /// <summary>
++    ///     The phrases the Soulseek server says are not allowed on the search network (server message 160), as last received.
++    ///     Other clients do not answer searches, nor return files, that contain one of them: searching for them finds nothing.
++    /// </summary>
++    public IReadOnlyCollection<string> ExcludedSearchPhrases { get; private set; } = Array.Empty<string>();
++
++    /// <summary>Raised each time the server sends its excluded search phrases (once per login).</summary>
++    public event Action<IReadOnlyCollection<string>>? ExcludedSearchPhrasesReceived;
++
+     public SoulseekClientStates State => _client?.State ?? SoulseekClientStates.None;
+ 
+     public bool IsConnectedAndLoggedIn =>
+@@ -82,6 +96,17 @@ public class SoulseekClientManager : IDisposable
+     private void AttachClientEvents(ISoulseekClient client)
+     {
+         client.KickedFromServer += OnKickedFromServer;
++        client.ExcludedSearchPhrasesReceived += OnExcludedSearchPhrasesReceived;
++    }
++
++    internal void OnExcludedSearchPhrasesReceived(object? sender, IReadOnlyCollection<string> phrases)
++    {
++        var list = (phrases ?? Array.Empty<string>()).Where(p => !string.IsNullOrWhiteSpace(p)).ToArray();
++        ExcludedSearchPhrases = list;
++        Searcher.ServerExcludedPhrases = list;
++        SockseekLog.Soulseek.Info($"The server sent {list.Length} excluded search phrases: searches containing them get a wildcard.");
++        SockseekLog.Soulseek.Debug($"Excluded search phrases: {string.Join(" | ", list)}");
++        ExcludedSearchPhrasesReceived?.Invoke(list);
+     }
+ 
+     private void OnKickedFromServer(object? sender, EventArgs e)

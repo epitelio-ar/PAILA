@@ -1,4 +1,4 @@
-# Las opciones de sockseek 3.1.0-napia.1 (el que va en el instalador), sacadas de `sockseek --help all` el 08/12/2026.
+# Las opciones de sockseek 3.1.0-napia.2 (el que va en el instalador), sacadas de `sockseek --help all` el 08/12/2026; el 10/12 se sumó --wildcard-retry.
 # tests/napia-opciones.test.ts compara con esta lista cada opción que NAPIA le pasa. Si cambia sockseek, regenerarla.
 --aggregate
 --aggregate-length-tol
@@ -143,6 +143,7 @@
 --user
 --user-description
 --verbose
+--wildcard-retry
 --write-index
 --write-playlist
 --youtube-key

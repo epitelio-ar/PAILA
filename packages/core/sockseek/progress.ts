@@ -22,6 +22,14 @@ const T = textos({
   nadieConecta: { es: 'Lo encontró, pero no se pudo conectar con ninguno de los que lo tienen.', en: 'Found it, but couldn\'t connect to anyone who has it.' },
   seCorto: { es: 'Lo encontró, pero se cortó varias veces. Probá más tarde.', en: 'Found it, but the download dropped several times. Try again later.' },
   vezAnterior: { es: 'No se encontró la vez anterior.', en: 'Not found last time.' },
+  pideNoCompartir: {
+    es: (f: string) => `Soulseek pide no compartir lo que dice «${f}», y algunos lo esconden.`,
+    en: (f: string) => `Soulseek asks people not to share anything that says “${f}”, and some hide it.`,
+  },
+  frases: {
+    es: (f: string[]) => `Soulseek pide no compartir lo que tenga ${f.length === 1 ? 'esta frase' : `estas ${f.length} frases`}: ${f.join(', ') || '(ninguna)'}.`,
+    en: (f: string[]) => `Soulseek asks people not to share anything with ${f.length === 1 ? 'this phrase' : `these ${f.length} phrases`}: ${f.join(', ') || '(none)'}.`,
+  },
   noSePudo: { es: 'No se pudo bajar.', en: 'Couldn\'t download it.' },
   sockseekDice: { es: (r: string) => `No se pudo bajar (sockseek dice: ${r}).`, en: (r: string) => `Couldn't download it (sockseek says: ${r}).` },
   sinCuenta: { es: 'Falta la cuenta de Soulseek: ponela arriba, en «Falta tu cuenta de Soulseek».', en: 'The Soulseek account is missing: enter it above, under “Your Soulseek account is missing”.' },
@@ -65,7 +73,19 @@ const FAILURES: Record<string, [TrackState, () => string]> = {
 }
 
 /** No se pudo hacer ni la conexión directa ni la indirecta con otro usuario (con el router trabado, pasa con todos). */
-export const isEstablishError = (line: string) => /failed to establish a direct or indirect (transfer|message) connection/i.test(line)
+/**
+ * La frase de la lista del servidor (aviso excluded_phrases) que está en el nombre del tema, o null. Se compara como los programas
+ * que la respetan: sin mayúsculas, la frase dentro del texto. El 10/12 eran 6 ("bryan adams", "village people"…) y no frenan
+ * mucho (muchos usuarios igual muestran esos archivos): solo se avisa en el tema que no se consiguió, no se deja de buscarlo.
+ * Lo que de verdad deja en cero ("gorillaz", "prince" con "purple rain") lo descarta el servidor sin decirlo: eso lo arregla el
+ * comodín de sockseek (--wildcard-retry, args.ts).
+ */
+export function fraseEn(texto: string, frases: string[]): string | null {
+  const t = texto.toLowerCase()
+  return frases.find((f) => f.trim() && t.includes(f.toLowerCase().trim())) ?? null
+}
+
+export const isEstablishError =(line: string) => /failed to establish a direct or indirect (transfer|message) connection/i.test(line)
 /** Cuántas conexiones fallidas sin ninguna bajada hacen el patrón (mientras baja; al terminar alcanza con 3). */
 const NADIE_DURANTE = 8, NADIE_AL_FINAL = 3
 
@@ -76,6 +96,8 @@ export class Progress {
   private byKey = new Map<string, TrackProgress>()
   private bySize = new Map<number, TrackProgress>()
   peerErrors = 0
+  /** Las frases que el servidor de Soulseek pide no compartir (aviso excluded_phrases, sockseek 3.1.0-napia.2). */
+  frasesBloqueadas: string[] = []
   /** Cuántas búsquedas arrancó (avisos search_start): para el presupuesto de Soulseek (presupuesto.ts). */
   busquedas = 0
   /** Conexiones con otros usuarios que no se pudieron hacer ni directa ni indirectamente. */
@@ -164,6 +186,12 @@ export class Progress {
         return true
       }
       case 'track_state': return this.trackState(d)
+      // sockseek 3.1.0-napia.2: las frases que el servidor pide no compartir (llegan al entrar, antes de buscar)
+      case 'excluded_phrases': {
+        this.frasesBloqueadas = Array.isArray(d.phrases) ? (d.phrases as unknown[]).map(String).filter((f) => f.trim()) : []
+        this.addLog(T.frases(this.frasesBloqueadas))
+        return false
+      }
       default: return false
     }
   }
@@ -184,6 +212,8 @@ export class Progress {
       const known = FAILURES[reason]
       t.state = known?.[0] ?? 'fallo'; t.percent = null; t.motivo = reason || null
       t.detail = known ? known[1]() : reason && reason !== 'None' ? T.sockseekDice(reason) : T.noSePudo
+      const frase = fraseEn(`${t.artist} ${t.title}`, this.frasesBloqueadas)
+      if (frase) t.detail = `${t.detail} ${T.pideNoCompartir(frase)}`
     } else if (outcome === 'Cancelled') { t.state = 'cancelado'; t.percent = null }
     else if (/download/i.test(phase)) { t.state = 'bajando'; t.percent ??= 0 }
     else if (/search|queue|wait/i.test(phase) && t.state === 'espera') t.state = 'buscando'

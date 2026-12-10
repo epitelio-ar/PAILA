@@ -43,7 +43,9 @@ export function repetidosAlDia(db: Db): { grupos: DupGroup[]; at: string; cambia
     // si la copia que se quedaba ya no está, el grupo pasa a decidirlo vos
     const keep = g.keep != null && items.some((i) => i.id === g.keep) ? g.keep : null
     const elegido = items.map((i) => queda.get(i.id)).find((k) => k != null)
-    grupos.push({ ...g, items, keep, ...(g.keep != null && keep == null ? { decidir: true } : {}), ...(elegido != null ? { propuesto: elegido } : {}) })
+    // todas las copias van a la papelera sin ninguna que se quede: «Borrar las dos / todas» (el autor, 10/12)
+    const todas = elegido == null && items.every((i) => queda.has(i.id))
+    grupos.push({ ...g, items, keep, ...(g.keep != null && keep == null ? { decidir: true } : {}), ...(elegido != null ? { propuesto: elegido } : {}), ...(todas ? { todas: true } : {}) })
   }
   return { grupos, at: r.at, cambiaron }
 }
