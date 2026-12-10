@@ -1,6 +1,7 @@
 // Modo avanzado: el registro de operaciones. Lo que PAILA hizo sobre archivos (el Historial) y lo que anotó en su diario antes de
 // tocarlos (incluso lo que quedó a medias), más los últimos errores sin datos personales. Solo mira; deshacer está en el Historial.
 import { useEffect, useState } from 'react'
+import { avisarError } from './toast'
 import type { OpLogEntry } from '@paila/shared/types'
 import { Boton, Caja, Cabecera, Info, Pildora } from '@paila/diseno'
 import { textos, fechaHora, cant } from '@paila/shared/idioma'
@@ -32,7 +33,7 @@ const cuando = (iso: string) => fechaHora(iso, { day: 'numeric', month: 'numeric
 export default function RegistroOps() {
   const [r, setR] = useState<Registro | null>(null)
   const [solo, setSolo] = useState<'todo' | 'diario' | 'historial'>('todo')
-  const cargar = () => window.paila.advOpLog().then(setR)
+  const cargar = () => window.paila.advOpLog().then(setR).catch(avisarError)
   useEffect(() => { void cargar() }, [])
   if (!r) return <div className="page"><div className="center"><div className="spinner" /></div></div>
   const ops = r.ops.filter((o) => solo === 'todo' || o.source === solo)

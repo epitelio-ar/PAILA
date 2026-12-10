@@ -26,6 +26,18 @@ beforeAll(async () => {
 })
 afterAll(() => { lib.close(); fs.rmSync(dir, { recursive: true, force: true }) })
 
+describe('una playlist que PAILA arma sola con nombre fijo', () => {
+  // Programas de DJ → «Crear una playlist con estos N temas»: cada clic dejaba otra «Revisar para…» igual (auditoría del 09/12)
+  it('la segunda vez se pone al día la misma, no se crea otra', () => {
+    const uno = pl.ponerEn('Revisar para CDJ', [id('a.mp3'), id('b.mp3')])
+    const dos = pl.ponerEn('Revisar para CDJ', [id('c.mp3')])
+    expect(dos).toBe(uno)
+    expect(pl.trackIds(uno)).toEqual([id('c.mp3')])
+    expect(pl.tree().filter((n) => n.name === 'Revisar para CDJ')).toHaveLength(1)
+    pl.remove(uno)
+  })
+})
+
 describe('playlists', () => {
   it('crea carpetas y listas, agrega sin repetir y reordena', () => {
     const folder = pl.create('Fechas', 'folder')

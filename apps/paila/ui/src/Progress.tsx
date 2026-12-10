@@ -3,6 +3,7 @@ import { porQueFalsoSinPerdida } from '@paila/shared/frases-calidad'
 import { useProfile } from './profile'
 import { Icon } from './icons'
 import { useEffect, useState } from 'react'
+import { avisarError } from './toast'
 import type { AnalysisInsights, ScanStatus } from '@paila/shared/types'
 import { etaText, type Eta } from './eta'
 import { IntensityPicker } from './Intensity'
@@ -62,7 +63,7 @@ export default function Progress({ scan, eta, onClose, onOpenTrack }: { scan: Sc
   const { djTools } = useProfile() // la segunda pasada corre solo con las herramientas para DJ
   useEffect(() => {
     let alive = true
-    const load = () => window.paila.analysisInsights().then((x) => { if (alive) setD(x) })
+    const load = () => window.paila.analysisInsights().then((x) => { if (alive) setD(x) }).catch(avisarError)
     load()
     const t = setInterval(load, 4000)
     return () => { alive = false; clearInterval(t) }

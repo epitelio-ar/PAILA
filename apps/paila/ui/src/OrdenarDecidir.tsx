@@ -38,7 +38,7 @@ function Par({ c, onDecidir, onPlay }: { c: Extract<CartaRevision, { tipo: 'par'
       {c.items.map((it) => (
         <Tema key={it.id} rel={it.rel} id={it.id} datos={datosDe(it)} onPlay={onPlay}>
           {c.keep === it.id && <span className="ord-mejor" title={T.elMejorTip}>{T.elMejor}</span>}
-          <Boton size="sm" variant="ghost" onClick={() => onDecidir(c.clave, { quedaId: it.id })}>{T.quedarme}</Boton>
+          <Boton size="sm" variant="ghost" title={T.quedarmeTip} onClick={() => onDecidir(c.clave, { quedaId: it.id })}>{T.quedarme}</Boton>
         </Tema>
       ))}
     </div>
@@ -49,8 +49,8 @@ function Choque({ c, onDecidir, onPlay }: { c: Extract<CartaRevision, { tipo: 'c
   return (
     <div className="ord-carta">
       <div className="ord-carta-cabeza"><b>{T.choqueTitulo(sinNumero(c.destino))}</b> <span className="muted small">{T.choqueDice}</span></div>
-      <Tema rel={c.rel} id={c.fileId} onPlay={onPlay}><Boton size="sm" variant="ghost" onClick={() => onDecidir(c.clave, { quedaId: c.fileId })}>{T.quedarme}</Boton></Tema>
-      <Tema rel={c.con} id={c.conId} onPlay={onPlay}>{c.conId != null && <Boton size="sm" variant="ghost" onClick={() => onDecidir(c.clave, { quedaId: c.conId! })}>{T.quedarme}</Boton>}</Tema>
+      <Tema rel={c.rel} id={c.fileId} onPlay={onPlay}>{c.conId != null && <Boton size="sm" variant="ghost" title={T.quedarmeTip} onClick={() => onDecidir(c.clave, { quedaId: c.fileId })}>{T.quedarme}</Boton>}</Tema>
+      <Tema rel={c.con} id={c.conId} onPlay={onPlay}>{c.conId != null && <Boton size="sm" variant="ghost" title={T.quedarmeTip} onClick={() => onDecidir(c.clave, { quedaId: c.conId! })}>{T.quedarme}</Boton>}</Tema>
       <div className="row">
         <Boton size="sm" variant="ghost" onClick={() => onDecidir(c.clave, 'version')}>{T.losDos}</Boton>
         <Boton size="sm" variant="ghost" onClick={() => onDecidir(c.clave, 'dejar')}>{T.dejarAca}</Boton>

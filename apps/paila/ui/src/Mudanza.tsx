@@ -107,10 +107,11 @@ function Traer({ abierto, onClose }: { abierto: MudanzaAbierto; onClose: () => v
   const [ok, setOk] = useState(false)
   const [busy, setBusy] = useState(false)
   const buscar = async (rootId: number, carpeta?: string) => {
+    const antes = planes[rootId] // si cerrás la ventana de elegir sin elegir, queda la carpeta que ya estaba (antes se borraba)
     setPlanes((p) => ({ ...p, [rootId]: 'buscando' }))
     try {
       const e = await window.paila.mudanzaCarpeta(rootId, carpeta)
-      setPlanes((p) => { const x = { ...p }; if (e) x[rootId] = e; else delete x[rootId]; return x })
+      setPlanes((p) => { const x = { ...p }; if (e) x[rootId] = e; else if (antes && antes !== 'buscando') x[rootId] = antes; else delete x[rootId]; return x })
       if (e) setElegidas((s) => new Set(s).add(rootId))
     } catch (err) { setPlanes((p) => ({ ...p, [rootId]: clean(err) })) }
   }

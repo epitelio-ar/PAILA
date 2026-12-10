@@ -9,6 +9,7 @@ import { Aviso, Pildora, Cabecera, Rico } from '@paila/diseno'
 import { textos, cant, fecha, formato } from '@paila/shared/idioma'
 import { ConfirmarBoton, Resultado, type ComoDeshacer, type ResultadoTanda } from './Confirmar'
 import { papeleraCambio } from './papelera'
+import { useAlCambiarCambios } from './hooks/useChanges'
 import HistoryVolver from './HistoryVolver'
 import { AvisoCadena, X, botonCadena, extraResultado, preguntaCadena } from './historialCadena'
 import { TemaFicha } from './ficha'
@@ -191,6 +192,8 @@ export default function History({ onChanged }: { onChanged: () => void }) {
 
   const load = async () => setList(await window.paila.history())
   useEffect(() => { load() }, [])
+  // «Deshacer lo último» o un Aplicar desde la barra de arriba, con el Historial abierto: la lista se pone al día sola
+  useAlCambiarCambios(() => { void load() })
   // "Todo bien: borrar el respaldo" de una tanda (lo mismo que borrarlo en Configuración → Respaldos)
   const dropBackup = async (id: number) => {
     setMsg(null); setRes(null)

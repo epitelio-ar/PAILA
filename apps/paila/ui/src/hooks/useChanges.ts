@@ -1,6 +1,7 @@
 // Cambios pendientes en la interfaz: lo que está por escribirse, lo último que hizo PAILA (para deshacerlo) y armar cambios nuevos.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { EditableField, HistoryEntry, PendingChange } from '@paila/shared/types'
+import { toast } from '../toast'
 
 const CAMBIOS = 'paila:cambios'
 /**
@@ -37,7 +38,15 @@ export function useChanges(afterApply: () => Promise<void>) {
     // las pantallas que proponen se enteran (alCambiarCambios): lo propuesto, aplicado o descartado sale de su lista solo
     window.dispatchEvent(new Event(CAMBIOS))
   }, [])
-  const stage = useCallback(async (ids: number[], field: EditableField, value: string | null) => { setPending(await window.paila.stageChange(ids, field, value)) }, [])
+  const stage = useCallback(async (ids: number[], field: EditableField, value: string | null) => {
+    // si no se pudo armar (un archivo al que no se le escriben tags), se avisa: antes el campo volvía a lo de antes sin decir nada
+    try { setPending(await window.paila.stageChange(ids, field, value)) } catch (e) { toast((e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, ''), 'error') }
+  }, [])
+  /**
+   * «Descartar todo» y «Sacarlos» de la lista de arriba. Avisa a las pantallas: sin el aviso, Arreglar nombres quedaba en «0 cambios»
+   * y Ordenar con la lista vieja hasta salir y volver a entrar (auditoría del 09/12).
+   */
+  const descartar = useCallback(async (ids?: number[]) => { setPending(await window.paila.discardChanges(ids)); window.dispatchEvent(new Event(CAMBIOS)) }, [])
   /** Corre aplicar o deshacer y devuelve el resultado, o el mensaje de error en castellano. */
   const asResult = async <R,>(fn: () => Promise<R>): Promise<R | string> => {
     try { const r = await fn(); await Promise.all([loadChanges(), afterApply()]); return r } catch (e) { return (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '') }
@@ -49,5 +58,5 @@ export function useChanges(afterApply: () => Promise<void>) {
 
   /** Para `onStaged` de las pantallas que proponen. */
   const alProponer = useCallback(() => loadChanges('proponer'), [loadChanges])
-  return { pending, setPending, ultimo, loadChanges, alProponer, stage, asResult }
+  return { pending, setPending, ultimo, loadChanges, alProponer, stage, descartar, asResult }
 }

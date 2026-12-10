@@ -4,7 +4,6 @@ import { textos, cant } from '@paila/shared/idioma'
 export const T = textos({
   irInicio: { es: 'Ir al Inicio', en: 'Go to Home' },
   saltar: { es: 'Saltar al contenido', en: 'Skip to content' },
-  buscar: { es: 'Buscar artista, título, álbum, género o carpeta…  (Ctrl+K: ir a cualquier pantalla)', en: 'Search artist, title, album, genre or folder…  (Ctrl+K: jump to any screen)' },
   enPausaDisco: { es: (d: string) => `En pausa: se desconectó ${d}`, en: (d: string) => `Paused: ${d} was disconnected` },
   enPausaNoEsta: { es: (f: string) => `En pausa: no se encuentra ${f}`, en: (f: string) => `Paused: can't find ${f}` },
   enPausaBateria: { es: 'En pausa (a batería)', en: 'Paused (on battery)' },
@@ -28,6 +27,7 @@ export const T = textos({
   volver: { es: 'Volver', en: 'Back' },
   elegiTema: { es: 'Elegí un tema en «Tu música» para ver su ficha.', en: 'Pick a track in "Your music" to see its details.' },
   laPlaylist: { es: (nombre: string) => `la playlist «${nombre}»`, en: (nombre: string) => `the playlist "${nombre}"` },
+  playlistVacia: { es: (nombre: string) => `«${nombre}» todavía no tiene temas para escuchar.`, en: (nombre: string) => `"${nombre}" has no tracks to play yet.` },
   elDisco: { es: (nombre: string) => `el disco «${nombre}»`, en: (nombre: string) => `the album "${nombre}"` },
   tuBusqueda: { es: (q: string) => `tu búsqueda «${q}»`, en: (q: string) => `your search "${q}"` },
   todaBiblioteca: { es: 'toda tu música', en: 'all your music' },

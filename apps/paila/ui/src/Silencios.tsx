@@ -14,7 +14,7 @@ import { TemaFicha } from './ficha'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const s = (x: number) => `${num(Math.round(x * 10) / 10)} s`
-const mmss = (x: number) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`
+const mmss = (x: number) => { const s = Math.round(x); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` } // redondear antes: 239,6 s daba «3:60»
 
 const T = textos({
   titulo: { es: 'Recortar silencios', en: 'Trim silences' },
@@ -82,13 +82,17 @@ function useSnippet() {
   return { playing, play }
 }
 
+/** Lo que destildaste, mientras la app esté abierta: salir y volver a la pantalla ya no lo tilda de nuevo (auditoría del 09/12). */
+const fuera = new Set<number>()
+
 export default function Silencios({ onStaged }: { onStaged: () => void }) {
   const job = useJob('recortar')
   const [plan, setPlan] = useState<TrimPlan | null>(null)
   const [chosen, setChosen] = useState<Set<number>>(new Set())
   const [showSkipped, setShowSkipped] = useState(false)
   const snip = useSnippet()
-  const show = (p: TrimPlan | null) => { setPlan(p); setChosen(new Set(p?.items.map((i) => i.fileId) ?? [])) }
+  const show = (p: TrimPlan | null) => { setPlan(p); setChosen(new Set((p?.items ?? []).map((i) => i.fileId).filter((id) => !fuera.has(id)))) }
+  useEffect(() => { for (const i of plan?.items ?? []) { if (chosen.has(i.fileId)) fuera.delete(i.fileId); else fuera.add(i.fileId) } }, [chosen, plan])
   useEffect(() => { window.paila.trimLast().then(show).catch(() => {}) }, [])
   const was = useRef(false)
   useEffect(() => { if (was.current && !job?.running) window.paila.trimLast().then(show); was.current = !!job?.running }, [job?.running])

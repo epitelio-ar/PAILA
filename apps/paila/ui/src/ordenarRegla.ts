@@ -49,6 +49,17 @@ export function deRegla(o: OrganizeOptions): Forma | null {
   return { niveles, archivo: nombre.piezas, sep: nombre.sep, anio: anio || !niveles.includes('disco'), dest: o.dest, soloCarpetas: !!o.soloCarpetas }
 }
 
+/**
+ * La regla de una de las formas armadas, sobre la que ya hay (la forma que ya tienen tus carpetas, o la que habías elegido):
+ * conserva la carpeta principal, el separador y «dejar los nombres como están». Antes salía siempre con «Biblioteca»: a quien tenía
+ * su música ordenada en otra carpeta (o directo en la raíz), la opción marcada «Así está hoy» le mudaba todo (auditoría del 09/12).
+ */
+export function reglaArmada(k: FormaArmada, tildes: { numero: boolean; anio: boolean }, regla: OrganizeOptions | null): OrganizeOptions {
+  const base = regla ? deRegla(regla) : null
+  return aRegla({ ...FORMA_DE_FABRICA, ...(base ? { sep: base.sep, soloCarpetas: base.soloCarpetas } : {}), ...(regla ? { dest: regla.dest } : {}),
+    ...FORMAS[k], archivo: ponerNumero(FORMAS[k].archivo, tildes.numero), anio: tildes.anio })
+}
+
 /** ¿Esta forma armada es la regla de ahora (con cualquier tilde)? Para marcar la elegida. */
 export const esForma = (o: OrganizeOptions, k: FormaArmada) => { const f = deRegla(o); return !!f && f.niveles.join() === FORMAS[k].niveles.join() && sinN(f.archivo).join() === FORMAS[k].archivo.join() }
 

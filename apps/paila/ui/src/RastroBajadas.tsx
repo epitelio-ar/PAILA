@@ -2,6 +2,7 @@
 // llegó, agrupado por lo que pasó (core/rastro-bajadas.ts). Los botones son los de siempre: recuperar tu versión de la papelera y deshacer
 // un reemplazo; nada nuevo que borre. Arriba, los temas de «Faltan» que figuraban «llegó» y ya no estaban: volvieron a faltar.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { pedidoNuevo } from './pedidoNuevo'
 import { GRUPOS_RASTRO, type DetalleRastro, type FaltaQueVuelve, type GrupoRastro, type ListaRastro, type RastroTema, type ResultadoRastro } from '@paila/shared/types'
 import { fechaHora, num } from '@paila/shared/idioma'
 import { Aviso, Boton, Info, Pildora } from '@paila/diseno'
@@ -26,7 +27,7 @@ export default function RastroBajadas({ pedido }: { pedido?: { id: string; at: n
   const [volvieron, setVolvieron] = useState<FaltaQueVuelve[]>([])
   const [id, setId] = useState<string>('')
   const [d, setD] = useState<DetalleRastro | null>(null)
-  const [abierta, setAbierta] = useState(!!pedido)
+  const [abierta, setAbierta] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const ref = useRef<HTMLDetailsElement>(null)
 
@@ -38,7 +39,7 @@ export default function RastroBajadas({ pedido }: { pedido?: { id: string; at: n
     }).catch((e) => toast(clean(e), 'error'))
   }, [])
   useEffect(() => {
-    if (!pedido) return
+    if (!pedido || !pedidoNuevo('rastro', pedido.at)) return
     setId(pedido.id); setAbierta(true)
     requestAnimationFrame(() => ref.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   }, [pedido])

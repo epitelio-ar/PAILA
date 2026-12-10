@@ -13,8 +13,10 @@ import { Changes } from '@paila/core/changes'
 import { Trash } from '@paila/core/trash'
 import { Playlists } from '@paila/core/playlists'
 import { OnlineCache } from '@paila/core/online/http'
-import { cleanedRows } from '@paila/core/official-run'
-import { recKey } from '@paila/core/official-findings'
+import { cleanedRows, OfficialSearch, SIN_CLAVES } from '@paila/core/official-run'
+import { artistKey, mainArtist, recKey } from '@paila/core/official-findings'
+import { internet } from '@paila/core/estado-grupos'
+import { planOrdenar } from '@paila/core/revision-armar'
 import { albumGroups } from '@paila/core/albums'
 import { coverFromBytes } from '@paila/core/tagio'
 import { Estado, hayVeredicto, siguienteGrupo } from '@paila/core/estado'
@@ -97,11 +99,24 @@ describe('estado de la colección: hacer, deshacer, rehacer', () => {
     const cache = new OnlineCache(lib.db)
     const total = estado.leer().grupos.internet.n!
     expect(total).toBeGreaterThan(0)
-    for (const r of cleanedRows(lib.db)) if (r.artist?.trim() && r.title?.trim()) cache.put('musicbrainz', recKey(r.artist, r.title), 'ok', [])
+    // la misma cuenta que la pantalla Completar desde internet (09/12): con una sola fuente contestada todavía falta la otra
+    const search = (activas = SIN_CLAVES) => new OfficialSearch(lib.db, { ua: '', keys: () => ({}), activas })
+    const faltan = (activas = SIN_CLAVES) => { const t = search(activas).todo(cleanedRows(lib.db)); return t.musicbrainz + t.deezer + t.discogs + t.acoustid + t.audd }
+    const buscar = (fuente: 'musicbrainz' | 'deezer') => { for (const r of cleanedRows(lib.db)) if (r.artist?.trim() && r.title?.trim()) cache.put(fuente, recKey(r.artist, r.title), 'ok', []) }
+    buscar('musicbrainz')
+    for (const r of cleanedRows(lib.db)) if (r.artist?.trim()) cache.put('musicbrainz', artistKey(mainArtist(r.artist)), 'ok', [])
+    expect(faltan()).toBeGreaterThan(0) // la pantalla: faltan las de Deezer
+    expect(estado.leer().grupos.internet.n).toBe(total) // y el Inicio no dice "todo buscado" (lo decía: bastaba una fuente)
+    expect(internet(lib.db, new Set(), { ...SIN_CLAVES, deezer: false }).n).toBe(0) // con Deezer apagado no queda nada, igual que en la pantalla
+    expect(faltan({ ...SIN_CLAVES, deezer: false })).toBe(0)
+    buscar('deezer')
+    expect(faltan()).toBe(0)
     expect(estado.leer().grupos.internet.n).toBe(0)
+    expect(internet(lib.db, new Set(), { ...SIN_CLAVES, discogs: true }).n).toBe(total) // con otra fuente prendida, vuelve a faltar ahí
     const dos = idDe('dos.mp3')
     ch.stage([dos], 'title', 'Dos (en vivo)'); await ch.apply()
     expect(estado.leer().grupos.internet.filas.map((f) => f.ids[0])).toEqual([dos])
+    expect(faltan()).toBeGreaterThan(0)
     await ch.undo(ch.batches()[0].batchId)
     expect(estado.leer().grupos.internet.n).toBe(0)
     ch.stage([dos], 'title', 'Dos (en vivo)'); await ch.apply()
@@ -214,5 +229,21 @@ describe('estado de la colección: respiro mientras PAILA analiza', () => {
     await vi.waitFor(() => expect(avisos).toBe(1), { timeout: 5000 })
     await new Promise((r) => setTimeout(r, 100))
     expect(avisos).toBe(1)
+  })
+
+  it('carpetas: el Inicio cuenta lo mismo que Ordenar, también con un cambio de artista esperando para aplicar (09/12)', () => {
+    guardarRegla(lib.db, { rule: '%artista%/%titulo%', dest: 'Biblioteca' })
+    const e = new Estado(lib.db, { pathOf: (i) => lib.trackPath(i), organizer: org })
+    const antes = e.leer().grupos.carpetas.n!
+    ch.stage([idDe('dos.mp3')], 'artist', 'Otro Artista Distinto')
+    const ordenar = planOrdenar({ db: lib.db, organizer: org }).moves.filter((m) => m.fileId != null).length
+    const g = e.leer().grupos.carpetas
+    expect(g.n).toBe(ordenar)
+    // y adónde va: a la carpeta del artista que va a quedar (con los tags de hoy, como contaba antes el Inicio, iba a la del viejo)
+    const hoy = org.plan(reglaElegida(lib.db)).moves.find((m) => m.fileId === idDe('dos.mp3'))?.to ?? ''
+    expect(hoy).not.toContain('Otro Artista Distinto')
+    expect(g.filas.find((f) => f.ids[0] === idDe('dos.mp3'))?.detalle).toContain('Otro Artista Distinto')
+    ch.discard()
+    expect(e.leer().grupos.carpetas.n).toBe(antes)
   })
 })

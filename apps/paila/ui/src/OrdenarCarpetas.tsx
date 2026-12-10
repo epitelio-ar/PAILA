@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { OrganizeOptions } from '@paila/shared/types'
 import { Boton, Casilla, Icon, Info } from '@paila/diseno'
 import { T } from './Ordenar.textos'
-import { aRegla, conNumero, deRegla, DEST_DE_FABRICA, elegirEjemplos, esForma, FORMA_DE_FABRICA, FORMAS, NIVELES, ponerNumero, type Forma, type FormaArmada, type Nivel } from './ordenarRegla'
+import { aRegla, conNumero, deRegla, DEST_DE_FABRICA, elegirEjemplos, esForma, FORMA_DE_FABRICA, NIVELES, reglaArmada, type Forma, type FormaArmada, type Nivel } from './ordenarRegla'
 import { PiezasNombre } from './PiezasNombre'
 import { useAvanzado } from './avanzado'
 
@@ -35,8 +35,8 @@ function useEjemplos(o: OrganizeOptions, cuantos: number) {
   return rutas
 }
 
-function Opcion({ k, nombre, dice, tildes, hoy, onElegir }: { k: FormaArmada; nombre: string; dice: string; tildes: { numero: boolean; anio: boolean }; hoy: boolean; onElegir: (o: OrganizeOptions) => void }) {
-  const o = aRegla({ ...FORMA_DE_FABRICA, ...FORMAS[k], archivo: ponerNumero(FORMAS[k].archivo, tildes.numero), anio: tildes.anio })
+function Opcion({ k, nombre, dice, tildes, hoy, regla, onElegir }: { k: FormaArmada; nombre: string; dice: string; tildes: { numero: boolean; anio: boolean }; hoy: boolean; regla: OrganizeOptions; onElegir: (o: OrganizeOptions) => void }) {
+  const o = reglaArmada(k, tildes, regla) // con la carpeta principal que ya tenés (no siempre «Biblioteca»)
   const rutas = useEjemplos(o, 2)
   return (
     <button className={`ord-opcion${hoy ? ' ord-hoy' : ''}`} onClick={() => onElegir(o)}>
@@ -47,14 +47,14 @@ function Opcion({ k, nombre, dice, tildes, hoy, onElegir }: { k: FormaArmada; no
 }
 
 /** `hoy`: la forma que ya tienen tus carpetas (se propone como elegida, con sus tildes; corrida supervisada, 13/11). */
-export function PreguntaCarpetas({ regla, hoy, onElegir, onEditor }: { regla: OrganizeOptions; hoy: OrganizeOptions | null; onElegir: (o: OrganizeOptions | null) => void; onEditor: () => void }) {
+export function PreguntaCarpetas({ regla, hoy, onElegir, onEditor, onVolver }: { regla: OrganizeOptions; hoy: OrganizeOptions | null; onElegir: (o: OrganizeOptions | null) => void; onEditor: () => void; onVolver?: () => void }) {
   const actual = deRegla(regla)
   const [tildes, setTildes] = useState({ numero: actual ? conNumero(actual) : true, anio: actual?.anio ?? true })
   return (
     <div className="ord-ancho">
       <h2 className="ord-titulo">{T.comoCarpetas}</h2>
       <p className="muted">{T.comoCarpetasSub}</p>
-      <div className="ord-opciones">{ARMADAS.map((a) => <Opcion key={a.k} k={a.k} nombre={a.nombre()} dice={a.dice()} tildes={tildes} hoy={!!hoy && esForma(hoy, a.k)} onElegir={onElegir} />)}</div>
+      <div className="ord-opciones">{ARMADAS.map((a) => <Opcion key={a.k} k={a.k} nombre={a.nombre()} dice={a.dice()} tildes={tildes} hoy={!!hoy && esForma(hoy, a.k)} regla={regla} onElegir={onElegir} />)}</div>
       <div className="ord-panel">
         <h4>{T.enLosNombres}</h4>
         <Casilla checked={tildes.numero} onChange={(v) => setTildes({ ...tildes, numero: v })} label={T.conNumero} detail={tildes.numero ? '01 - Final' : 'Final'} /> {/* idioma-ok: un nombre de archivo de ejemplo */}
@@ -63,6 +63,7 @@ export function PreguntaCarpetas({ regla, hoy, onElegir, onEditor }: { regla: Or
       <div className="actionrow">
         <Boton variant="ghost" onClick={onEditor}>{T.armarLaMia}</Boton>
         <Boton variant="ghost" onClick={() => onElegir(null)} title={T.noTocarTip}>{T.noTocar}</Boton>
+        {onVolver && <Boton variant="ghost" onClick={onVolver}>{T.volver}</Boton>}
       </div>
     </div>
   )

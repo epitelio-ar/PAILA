@@ -33,7 +33,7 @@ import type { Jobs } from '@paila/core/jobs'
 import type { IntensityControl } from './intensity'
 import type { TableServer } from '@paila/core/tableserver'
 import { officialNames, type OnlineKeys } from '@paila/core/official-run'
-import type { ControlId } from '@paila/shared/types'
+import type { AlbumReport, ControlId } from '@paila/shared/types'
 import type { Sondas } from '@paila/core/chequeo'
 
 export interface Ctx {
@@ -104,6 +104,8 @@ export interface Ctx {
   /** Claves de internet y si se usa Deezer (las pone electron/ipc/online.ts; las usa la pantalla Discos). */
   onlineKeys?: () => OnlineKeys
   useDeezer?: () => boolean
+  /** Lo que dice «Discos completos» de cada disco (lo pone electron/ipc/albums.ts): la referencia de qué le falta a un disco. */
+  discosSegunInternet?: () => AlbumReport[]
   /** Prueba un control del Chequeo y, si está mal, lo avisa en la ventana con su arreglo (lo pone electron/chequeo.ts). */
   avisarControl?: (id: ControlId) => void
   /** La prueba de una clave de internet, sin su valor (la pone electron/ipc/online.ts; la usa el Chequeo). */

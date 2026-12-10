@@ -34,7 +34,7 @@ export function leerRevision(db: Db, changes: Changes, organizer: Organizer, pla
     if (p.tipo === 'reemplazo') continue // las copias mejores (Sonido) van en la barra de arriba y en Sonido, no en estos grupos
     const clave = claveProp(p.fileId, p.tipo)
     const queda = p.dato.kept != null ? (rel.get(p.dato.kept) as { r: string } | undefined)?.r ?? null : null
-    grupos[p.tipo === 'papelera' ? 'rep' : 'mov'].push({ clave, fileId: p.fileId, rel: p.rel, campo: p.tipo, antes: p.tipo === 'mover' ? p.rel : queda,
+    grupos[p.tipo === 'papelera' ? 'rep' : 'mov'].push({ clave, id: -p.id, fileId: p.fileId, rel: p.rel, campo: p.tipo, antes: p.tipo === 'mover' ? p.rel : queda,
       despues: p.despues, on: !off.has(clave), ...(p.error ? { error: p.error } : {}) })
   }
   // los cambios de tags: el texto de la lista (las tapas, en palabras) y de dónde vino cada uno
@@ -43,7 +43,7 @@ export function leerRevision(db: Db, changes: Changes, organizer: Organizer, pla
     const g: GrupoRevision | null = TAPAS.has(c.field) ? 'tap' : !NOMBRES.has(c.field) ? null : DE_INTERNET.has(origen.get(c.id) ?? '') ? 'net' : 'nom'
     if (!g) continue
     const clave = claveCambio(c.fileId, c.field)
-    grupos[g].push({ clave, fileId: c.fileId, rel: c.rel, campo: c.field, antes: c.before, despues: c.after, on: !off.has(clave), ...(c.error ? { error: c.error } : {}) })
+    grupos[g].push({ clave, id: c.id, fileId: c.fileId, rel: c.rel, campo: c.field, antes: c.before, despues: c.after, on: !off.has(clave), ...(c.error ? { error: c.error } : {}) })
   }
 
   const carpetas = modoCarpetas(db)

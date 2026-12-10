@@ -7,6 +7,7 @@ import { compartirEstilo } from './EstiloChooser'
 import { verRecorrido } from './Recorrido'
 import { useProfile } from './profile'
 import { DJ_TOOLS_HELP } from '@paila/shared/profile'
+import { SECCIONES } from './secciones'
 import { CONFIG_SECCIONES, irASeccion, NAV_AVANZADO, NAV_GROUPS, NAV_HISTORY, NAV_PLAYLISTS, NAV_SETTINGS, NAV_TOP, NAV_TRASH, type PageKey } from './nav'
 import { leerAvanzado, ponerAvanzado } from './avanzado'
 import { textos, cant } from '@paila/shared/idioma'
@@ -40,6 +41,8 @@ const T = textos({
 interface Cmd { id: string; label: string; hint: string; icon: IconName; run: () => void }
 
 /** Buscador de todo (Ctrl+K): saltar a una pantalla, a una playlist o hacer una acción escribiendo. */
+const MUSICA = SECCIONES.find((x) => x.id === 'musica')!
+
 export default function CommandPalette({ playlists, scanning, onPage, onPlaylist, onScan, onClose, onReanalyze }: {
   playlists: PlaylistNode[]; scanning: boolean
   /** Reanalizar el tema que está elegido en la biblioteca (modo avanzado); sin tema elegido no se ofrece. */
@@ -52,7 +55,8 @@ export default function CommandPalette({ playlists, scanning, onPage, onPlaylist
   const { djTools, setDjTools } = useProfile()
 
   const all = useMemo<Cmd[]>(() => {
-    const pages = [...NAV_TOP, ...NAV_GROUPS.flatMap((g) => g.items), NAV_PLAYLISTS, NAV_HISTORY, NAV_TRASH, NAV_SETTINGS].map((it): Cmd => ({ id: it.page, label: it.label, hint: it.help, icon: it.icon, run: () => onPage(it.page) }))
+    // «Tu música» no está en ninguna lista del menú (es una parte entera): sin esto, Ctrl+K no la encontraba
+    const pages = [{ page: 'library' as PageKey, label: MUSICA.label, help: MUSICA.help, icon: MUSICA.icono ?? 'note' }, ...NAV_TOP, ...NAV_GROUPS.flatMap((g) => g.items), NAV_PLAYLISTS, NAV_HISTORY, NAV_TRASH, NAV_SETTINGS].map((it): Cmd => ({ id: it.page, label: it.label, hint: it.help, icon: it.icon, run: () => onPage(it.page) }))
     const lists = playlists.filter((p) => p.kind !== 'folder').map((p): Cmd => ({ id: `pl${p.id}`, label: p.name, hint: T.playlistN(p.count), icon: 'list', run: () => onPlaylist(p.id) }))
     const acts: Cmd[] = scanning ? [] : [{ id: 'scan', label: T.escanear, hint: T.escanearHint, icon: 'search', run: onScan }]
     const on = leerCabina()

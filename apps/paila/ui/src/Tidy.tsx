@@ -2,6 +2,7 @@
 import { Icon } from './icons'
 import QueVaAPasar from './QueVaAPasar'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { tildesQueQuedan } from './tildesQueQuedan'
 import type { TidyReport, TidyReview, TidyRule, TidySet, TidyStep } from '@paila/shared/types'
 import { PROFILES, RULES, profileOf } from '@paila/shared/tidy-profiles'
 import { n } from './format'
@@ -115,20 +116,26 @@ export default function Tidy({ total = 0, onStaged, onGo }: { total?: number; on
       .catch(() => { /* sin los números: la pantalla sirve igual */ })
       .finally(() => { if (profilesAsk.current === mine) setCounting(false) })
   }
-  const analyze = async (rules?: TidyRule[]) => {
-    setBusy(true); setMsg(null)
+  // lo que había la vez anterior y lo tildado ahora: al volver a mirar, lo que destildaste sigue destildado (tildesQueQuedan.ts)
+  const visto = useRef<{ pasos: Set<TidyStep>; sets: Set<number> } | null>(null)
+  const tildes = useRef({ picked, setsPicked }); tildes.current = { picked, setsPicked }
+  /** `callado`: se vuelve a mirar sola por un cambio en la lista de arriba; no borra el «Listo: N cambios» recién puesto. */
+  const analyze = async (rules?: TidyRule[], callado = false) => {
+    setBusy(true); if (!callado) setMsg(null)
     try {
       const x = await window.paila.tidyAnalyze(rules)
       setR(x)
       countProfiles(x)
-      setPicked(new Set(x.steps.filter((s) => s.count).map((s) => s.key)))
-      setSetsPicked(new Set(x.sets.map((s) => s.id)))
+      const pasos = x.steps.filter((s) => s.count).map((s) => s.key), sets = x.sets.map((s) => s.id)
+      setPicked(tildesQueQuedan(pasos, visto.current?.pasos ?? null, tildes.current.picked))
+      setSetsPicked(tildesQueQuedan(sets, visto.current?.sets ?? null, tildes.current.setsPicked))
+      visto.current = { pasos: new Set(pasos), sets: new Set(sets) }
     } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
   }
   // al entrar mira sola, con el nivel elegido la vez anterior: lo que trajo internet ya está acá, sin apretar nada (MASTERPLAN-5, 3.2)
   useEffect(() => { void analyze() }, [])
   // lo propuesto, aplicado o descartado arriba: se vuelve a mirar con las mismas reglas, así no ofrece de nuevo lo que ya está
-  useAlCambiarCambios(() => { if (r) void analyze(r.rules) })
+  useAlCambiarCambios(() => { if (r) void analyze(r.rules, true) })
   const stage = async () => {
     if (!r) return
     setBusy(true)

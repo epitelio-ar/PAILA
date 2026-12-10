@@ -54,6 +54,30 @@ describe('lo que falta, por lista y por disco', () => {
     expect(faltanPorGrupo(db, req).map((g) => g.tipo)).toEqual(['lista', 'disco', 'disco'])
   })
 
+  it('un solo número: si «Discos completos» tiene la lista de ese disco, lo que falta es lo que dice esa lista (auditoría del 09/12)', () => {
+    const falta = (title: string) => ({ disc: 1, pos: 1, title, artist: '', length: null })
+    // Signos: hoy el disco dice que falta uno solo (el otro anotado ya no: otra edición, o ya lo tenés con otro nombre)
+    const signos = { artist: 'Soda Stereo', album: 'Signos', status: 'faltan' as const, missing: [falta('Prófugos')] }
+    // Nada Personal: hoy está completo. No aparece, aunque quede un tema anotado
+    const nada = { artist: 'Soda Stereo', album: 'Nada Personal', status: 'completo' as const, missing: [] }
+    const d = discosQueFaltan(db, [signos, nada])
+    expect(d.map((g) => [g.nombre, g.temas.map((t) => `${t.artist} - ${t.title}`), g.anotadosDeMas ?? false])).toEqual([['Signos', ['Soda Stereo - Prófugos'], true]])
+    // el mismo número que muestra Discos y tapas para ese disco
+    expect(d[0].temas.length).toBe(signos.missing.length)
+    // un disco sin lista con qué comparar (no se buscó, falta elegir edición): vale lo anotado
+    const sinLista = discosQueFaltan(db, [{ ...signos, status: 'sin_buscar', missing: [] }, { ...nada, status: 'elegir' }])
+    expect(sinLista.map((g) => [g.nombre, g.temas.length])).toEqual([['Nada Personal', 1], ['Signos', 2]])
+    // lo que ignoraste a mano no se vuelve a pedir, aunque el disco lo siga listando
+    wanted.addMissing('Soda Stereo', 'En Camino', null, 'Signos')
+    db.prepare("UPDATE wanted SET status = 'ignorar' WHERE title = 'En Camino'").run()
+    expect(discosQueFaltan(db, [{ ...signos, missing: [falta('Prófugos'), falta('En camino')] }])[1].temas.map((t) => t.title)).toEqual(['Prófugos'])
+    db.prepare("DELETE FROM wanted WHERE title = 'En Camino'").run()
+    // dos discos con el mismo nombre: se toma el del artista; si no se sabe cuál, vale lo anotado
+    const otro = { artist: 'Otra Banda', album: 'Signos', status: 'completo' as const, missing: [] }
+    expect(discosQueFaltan(db, [otro, signos]).find((g) => g.nombre === 'Signos')!.temas.length).toBe(1)
+    expect(faltanPorGrupo(db, req, [signos, nada]).map((g) => g.tipo)).toEqual(['lista', 'disco'])
+  })
+
   it('"Los dos": la versión que pediste aparece con su lista, marcada, y NAPIA no la saltea aunque tengas la tuya', () => {
     const vivo = Number(db.prepare("INSERT INTO files (root_id, rel_path, size, mtime, kind, ext, artist, title, duration) VALUES (1, 'M/Virus - Wadu Wadu (en vivo).mp3', 1000, 1, 'musica', 'mp3', 'Virus', 'Wadu Wadu (en vivo)', 200)").run().lastInsertRowid)
     db.prepare("INSERT INTO analysis (file_id, version, src_size, src_mtime, analyzed_at, grade) VALUES (?, 1, 1, 1, 'x', 'A')").run(vivo)

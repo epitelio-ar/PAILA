@@ -100,6 +100,8 @@ export default function AlbumsComplete({ onGo }: { onGo: (p: PageKey) => void })
     for (const r of sum?.reports ?? []) c[r.status] = (c[r.status] ?? 0) + 1
     return c
   }, [sum])
+  // un filtro que se quedó sin discos se saca solo: su botón desaparece y la lista quedaba vacía sin cómo volver
+  useEffect(() => { if (sum && filter !== 'todos' && !counts[filter]) setFilter('todos') }, [sum, counts, filter])
   const shown = (sum?.reports ?? []).filter((r) => filter === 'todos' || r.status === filter)
   const withMissing = (sum?.reports ?? []).filter((r) => r.status === 'faltan')
   const missingCount = withMissing.reduce((a, r) => a + r.missing.length, 0)

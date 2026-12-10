@@ -9,6 +9,8 @@ export const GRUPOS_REVISION: readonly GrupoRevision[] = ['rep', 'nom', 'net', '
 /** Un cambio de la lista. `on` = tildado (va en Aplicar); destildado sigue a la vista. */
 export interface FilaRevision {
   clave: string; fileId: number; rel: string
+  /** Su número en la lista única de Aplicar (core/aplicar.ts): negativo si va a la papelera o se mueve. */
+  id: number
   /** Qué cambia: el campo de tags ('artist', 'title', 'cover'…), 'papelera' o 'mover'. */
   campo: string
   antes: string | null; despues: string | null

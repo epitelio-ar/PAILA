@@ -14,6 +14,7 @@ import { proponerMover, proponerPapelera, propuestas, sacarPropuestas } from './
 import { dejarComoEsta, guardarRegla, hayRegla, reglaElegida } from './estado-dejar'
 import { limpiarApagados } from './revision-apagados'
 import { internetElegido, repartirOficiales, sumarSinTildar } from './revision-internet'
+import { textos } from '@paila/shared/idioma'
 import type { TidyRule } from '@paila/shared/tidy-profiles'
 import type { Proposal } from './tagactions'
 import type { EleccionRevision, ModoCarpetas, OrganizeOptions, OrganizePlan } from '@paila/shared/types'
@@ -27,6 +28,13 @@ export interface ArmarDeps {
 }
 
 const MODO = 'ordenar.carpetas'
+// los errores de «Para decidir», en el idioma de la app (estaban fijos en castellano)
+const T = textos({
+  noSeSabe: { es: 'No se sabe cuál se queda', en: "Can't tell which one stays" },
+  conCual: { es: 'No se encontró con cuál choca', en: "Couldn't find which track it clashes with" },
+  faltan: { es: 'Hacen falta el artista y el título', en: 'Both the artist and the title are needed' },
+  yaNo: { es: 'Este tema ya no se mueve', en: 'This track no longer moves' },
+})
 const MOTIVO = 'Duplicados' // idioma-ok: el motivo de la tanda en la papelera (el mismo que usa la pantalla Duplicados)
 
 type GrupoAlDia = NonNullable<ReturnType<typeof repetidosAlDia>>['grupos'][number]
@@ -140,7 +148,7 @@ export function decidir(d: Pick<ArmarDeps, 'db' | 'changes' | 'organizer'>, clav
     if (e === 'distintos') dejarComoEsta(db, 'repetidos', ids)
     else {
       const keep = typeof e === 'object' && 'quedaId' in e ? e.quedaId : g?.keep ?? null
-      if (keep == null || !ids.includes(keep)) throw new Error('No se sabe cuál se queda')
+      if (keep == null || !ids.includes(keep)) throw new Error(T.noSeSabe)
       proponerPapelera(db, ids.map((id) => ({ id, kept: keep })), MOTIVO, ids)
     }
   } else if (tipo === 'choque') {
@@ -149,7 +157,7 @@ export function decidir(d: Pick<ArmarDeps, 'db' | 'changes' | 'organizer'>, clav
     else if (e === 'dejar') dejarComoEsta(db, 'carpetas', [id])
     else if (typeof e === 'object' && 'quedaId' in e) {
       const otro = conQuien(d, id)
-      if (otro == null) throw new Error('No se encontró con cuál choca')
+      if (otro == null) throw new Error(T.conCual)
       const sale = e.quedaId === id ? otro : id
       proponerPapelera(db, [{ id: sale, kept: e.quedaId }], MOTIVO)
     }
@@ -157,7 +165,7 @@ export function decidir(d: Pick<ArmarDeps, 'db' | 'changes' | 'organizer'>, clav
     const id = Number(resto)
     if (e === 'dejar') dejarComoEsta(db, 'nombres', [id])
     else if (typeof e === 'object' && 'artista' in e) {
-      if (!e.artista.trim() || !e.titulo.trim()) throw new Error('Hacen falta el artista y el título')
+      if (!e.artista.trim() || !e.titulo.trim()) throw new Error(T.faltan)
       d.changes.stageMany([{ id, field: 'artist', value: e.artista.trim() }, { id, field: 'title', value: e.titulo.trim() }], 'mano')
     }
   }
@@ -168,7 +176,7 @@ export function decidir(d: Pick<ArmarDeps, 'db' | 'changes' | 'organizer'>, clav
 function movDe(d: Pick<ArmarDeps, 'db' | 'organizer'>, id: number) {
   const plan = planOrdenar(d)
   const m = plan.moves.find((x) => x.fileId === id)
-  if (!m) throw new Error('Este tema ya no se mueve')
+  if (!m) throw new Error(T.yaNo)
   return m
 }
 function conQuien(d: Pick<ArmarDeps, 'db' | 'organizer'>, id: number): number | null {

@@ -1,6 +1,7 @@
 // Pantalla Completar desde internet: nombres oficiales (MusicBrainz, Deezer, Discogs, AcoustID), el género (Discogs y Last.fm,
 // Genres.tsx) y, con MusicBrainz, los datos que faltan (álbum, año, género; las tapas, en Discos y tapas). Todo se propone como cambios pendientes.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ocultosTildados, useTope } from './ListaLarga'
 import type { MbProposal, MbStatus } from '@paila/shared/types'
 import type { PageKey } from './nav'
 import OfficialNames from './OfficialNames'
@@ -17,7 +18,7 @@ import { TemaFicha } from './ficha'
 const T = textos({
   pNombres: { es: 'Nombres oficiales', en: 'Official names' },
   pGeneros: { es: 'Géneros', en: 'Genres' },
-  faltanN: { es: (k: string) => `faltan ${k} búsquedas`, en: (k: string) => `${k} searches left` },
+  faltanN: { es: (k: string) => (k === '1' ? 'falta 1 búsqueda' : `faltan ${k} búsquedas`), en: (k: string) => (k === '1' ? '1 search left' : `${k} searches left`) },
   paraRevisarN: { es: (k: string) => `${k} para revisar`, en: (k: string) => `${k} to review` },
   listo: { es: 'listo', en: 'done' },
   album: { es: 'Álbum', en: 'Album' },
@@ -87,7 +88,6 @@ const T = textos({
   baja: { es: 'baja', en: 'low' },
   sospTip: { es: 'El álbum parece un disco en vivo, una recopilación o similar: puede no ser tu versión', en: 'The album looks like a live album, a compilation or similar: it may not be your version' },
   sospechoso: { es: 'sospechoso', en: 'suspicious' },
-  masAplica: { es: (k: number) => `… y ${k} más. Aplicá estos y volvé a entrar.`, en: (k: number) => `… and ${k} more. Apply these and come back.` },
 })
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
@@ -158,6 +158,7 @@ export default function Online({ onStaged, onGo }: { onStaged: () => void; onGo:
   const busy = !!mb?.running
 
   const list = useMemo(() => (props ?? []).filter((p) => showSuspicious || !p.suspicious), [props, showSuspicious])
+  const { tope, Mas } = useTope()
   const toggle = (id: number, field: Field, on: boolean) => setPicked((m) => { const t = new Map(m); const s = new Set(t.get(id) ?? []); on ? s.add(field) : s.delete(field); t.set(id, s); return t })
   const rowAll = (p: MbProposal, on: boolean) => setPicked((m) => { const t = new Map(m); t.set(p.fileId, on ? new Set(p.fills.map((f) => f.field as Field)) : new Set()); return t })
   const chosen = useMemo(() => [...picked.entries()].filter(([id]) => list.some((p) => p.fileId === id)).reduce((s, [, f]) => s + f.size, 0), [picked, list])
@@ -223,7 +224,7 @@ export default function Online({ onStaged, onGo }: { onStaged: () => void; onGo:
         </div>
         <div className="mb-table">
           <div className="mb-row mb-head"><span /><span>{T.colTema}</span>{FIELDS.map((f) => <span key={f.key}>{f.label}</span>)}<span>{T.colConf}</span></div>
-          {list.slice(0, 400).map((p) => {
+          {list.slice(0, tope).map((p) => {
             const on = picked.get(p.fileId) ?? new Set<Field>()
             const all = p.fills.every((f) => on.has(f.field as Field))
             return (
@@ -239,7 +240,7 @@ export default function Online({ onStaged, onGo }: { onStaged: () => void; onGo:
             )
           })}
         </div>
-        {list.length > 400 && <p className="muted">{T.masAplica(list.length - 400)}</p>}
+        <Mas total={list.length} tildados={ocultosTildados(list, tope, (p) => !!picked.get(p.fileId)?.size)} />
         </>)}
       </>)}
       </Plegable>

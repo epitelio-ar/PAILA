@@ -4,6 +4,7 @@
 // Arriba, la caja de búsqueda (DECISIONES 09/12): un tema, lo más escuchado de un artista o una playlist de Deezer; lo elegido
 // entra acá como cualquier lista, y "Bajar con NAPIA" manda solo lo que falta (con el aviso antes de algo grande).
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { pedidoNuevo } from './pedidoNuevo'
 import type { RequestDecision, RequestDetail, RequestItem, RequestPreview, RequestState, RequestSummary, WantedFormat } from '@paila/shared/types'
 import { aCsv, estimar, type BuscarApi, type Estimacion, type ListaHallada } from '@paila/shared/buscar'
 import type { NapiaList } from '@paila/shared/napia'
@@ -85,7 +86,7 @@ export default function Requests({ onGo, onOpenPlaylist, onPlaylistsChanged, ope
     setBusy(true)
     try { const p = await fn(); if (p) { setPreview(p); setDetail(null) } } catch (e) { toast(clean(e), 'error') } finally { setBusy(false) }
   }
-  useEffect(() => { if (openPath) void run(() => window.paila.previewRequestFile(openPath.path)) }, [openPath]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (openPath && pedidoNuevo('lista', openPath.at)) void run(() => window.paila.previewRequestFile(openPath.path)) }, [openPath]) // eslint-disable-line react-hooks/exhaustive-deps
   const link = linkDeSpotify(text)
   if (preview) return <Review key="p" data={preview} onClose={() => setPreview(null)} onSaved={(d) => { setPreview(null); setDetail(d); onPlaylistsChanged(); void loadPast() }} onGo={onGo} onOpenPlaylist={onOpenPlaylist} />
   if (detail) return <Review key={`d${detail.id}`} data={detail} onClose={() => { setDetail(null); void loadPast() }} onSaved={(d) => { setDetail(d); onPlaylistsChanged() }} onGo={onGo} onOpenPlaylist={onOpenPlaylist} />
@@ -144,6 +145,9 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
   const notas = useNotasMalas()
   const [name, setName] = useState(data.name)
   const [items, setItems] = useState(data.items)
+  // otra lista soltada con la vista previa abierta, o un pedido que cambió mientras lo mirabas (llegó una bajada): se muestra lo nuevo
+  useEffect(() => { setItems(data.items) }, [data.items])
+  useEffect(() => { setName(data.name) }, [data.name])
   const [filter, setFilter] = useState<RequestState | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmUndo, setConfirmUndo] = useState(false)
@@ -153,6 +157,8 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
     if (!saved) c.falta += items.filter((i) => i.decision === 'ambos').length // idioma-ok
     return c
   }, [items, saved])
+  // un filtro que se quedó sin nada (lo resolviste, o es otra lista) se saca solo: su tarjeta queda apagada y no había cómo sacarlo
+  useEffect(() => { if (filter && !counts[filter]) setFilter(null) }, [counts, filter])
   const probables = items.filter((i) => i.state === 'revisar' && i.kind === 'probable')
 
   const decide = async (i: RequestItem, d: RequestDecision | null) => {

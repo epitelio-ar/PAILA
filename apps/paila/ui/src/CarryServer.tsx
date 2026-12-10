@@ -1,11 +1,11 @@
 // Pestaña "Servidor casero" de Llevar la música: el chequeo "listo para tu servidor" (Plex, Jellyfin, Navidrome), con lo
 // que falta, ejemplos y a qué pantalla de PAILA ir a arreglarlo, más una guía corta. Solo lee: no cambia nada.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ServerCheck } from '@paila/shared/types'
 import type { PageKey } from './nav'
 import { n } from './format'
 import { toast } from './toast'
-import { JobPanel, useJob } from './jobs'
+import { JobPanel, useJob, CancelarTrabajo } from './jobs'
 import { Aviso, Boton, Caja, Info, Pildora, Rico } from '@paila/diseno'
 import { plural, textos } from '@paila/shared/idioma'
 
@@ -78,13 +78,16 @@ const T = textos({
 
 /** El último chequeo, para no perderlo al cambiar de pantalla. */
 let last: ServerCheck | null = null
+/** La pantalla que está abierta ahora: si te fuiste y volviste mientras revisaba, el resultado llega a esta (antes se perdía). */
+let avisar: ((r: ServerCheck) => void) | null = null
 
 export default function CarryServer({ onGo }: { onGo: (p: PageKey) => void }) {
   const job = useJob('carry-server')
   const [res, setRes] = useState<ServerCheck | null>(last)
   const [open, setOpen] = useState<string | null>(null)
+  useEffect(() => { avisar = setRes; return () => { avisar = null } }, [])
   const check = async () => {
-    try { const r = await window.paila.carryServer(); last = r; setRes(r) } catch (e) { toast((e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, ''), 'error') }
+    try { const r = await window.paila.carryServer(); last = r; avisar?.(r) } catch (e) { toast((e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, ''), 'error') }
   }
   const must = res?.issues.filter((i) => i.level === 'imprescindible') ?? []
   const nice = res?.issues.filter((i) => i.level === 'conviene') ?? []
@@ -94,7 +97,7 @@ export default function CarryServer({ onGo }: { onGo: (p: PageKey) => void }) {
     <p className="muted small">
       <Rico texto={T.intro} partes={{ servidor: <Info tip={T.servidor} />, tags: <Info tip={T.tags} />, cover: <code>cover.jpg</code> }} />
     </p>
-    {job && <JobPanel job={job} unit={T.discos} onDismiss={() => window.paila.dismissJob('carry-server')} />}
+    {job && <JobPanel job={job} unit={T.discos} onDismiss={() => window.paila.dismissJob('carry-server')}><CancelarTrabajo job={job} tipo="carry-server" /></JobPanel>}
     <div className="row">
       <Boton disabled={!!job?.running} loading={!!job?.running} onClick={check}>{res ? T.revisarDeNuevo : T.revisar}</Boton>
     </div>

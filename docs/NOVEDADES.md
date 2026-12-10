@@ -5,6 +5,23 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
 <!-- Para sumar una versión: una sección "## X.Y.Z · día/mes/año: título corto" arriba de todo, con puntos simples
      (sin jerga; si hace falta una palabra técnica, explicarla). Después: npm run version:subir -- X.Y.Z -->
 
+## 1.0.8 · 09/12/2026: lo que aplicás es lo que ves
+
+Una revisión de PAILA entera, pantalla por pantalla, con más de 50 arreglos. Los más importantes:
+
+- **Aplicar hace lo que dice el botón:** en Ordenar, "Aplicar 35 cambios" aplica esos 35, no todo lo de la barra de arriba. Antes de borrar definitivo pregunta, y avisa lo que no se pudo.
+- **Nada tildado que no se vea:** en Espacio, Completar desde internet, Géneros y Carpetas → Playlists, lo tildado aparece primero y "Ver más" dice cuántos tildados quedan sin ver.
+- **Duplicados, versiones:** elegir cuál se queda manda las demás a la papelera. Con tres o más arrancan tildadas: destildá la que sea otra versión (en vivo, otra letra).
+- **Carpetas:** las propuestas usan la carpeta principal que ya tenés, y el Inicio, Ordenar y Organizar cuentan con la misma regla.
+- **Números que cierran:** las notas, los tonos y los problemas cuentan solo lo que está hoy en tu música (sin la papelera ni lo desaparecido). El Inicio y cada pantalla dan el mismo número.
+- **Lo que elegís se respeta:** lo destildado sigue destildado al volver (Arreglar nombres, Silencios, Tapas), lo marcado "Ignorar" en la Bandeja no se va con "Apartar" y "Dejar como está" vale en Mejorar calidad.
+- **Botones que no respondían:** el recuadro de Alta fidelidad abre la salida de sonido, "Ver los otros 3" en la Papelera, Escuchar una playlist suena la lista entera y Espacio aprieta el botón al que llegaste con el teclado.
+- **Aviso de versión nueva:** muestra qué trae la nueva y tiene un solo botón que la baja y la instala.
+- **La búsqueda de arriba dice dónde busca** y deja pasar la misma búsqueda a toda tu música.
+- **Todo se puede cancelar:** sacar ZIP, escuchar un set, revisar para el servidor y bajar los modelos.
+- **Papelera e Historial al día solos**, y los reemplazos viejos que ya no se pueden deshacer van al fondo, plegados.
+- **Errores que se dicen:** lo que fallaba callado ahora avisa, con el motivo.
+
 ## 1.0.7 · 09/12/2026: buscar y bajar desde una caja, discografías y Mejorar calidad
 
 - **Una caja para buscar, en PAILA y en NAPIA:** escribís un tema, un artista o un disco, aunque esté mal escrito. Primero aparece lo que ya tenés y después lo que se puede conseguir. Enter baja la mejor versión, sin pasos de más.

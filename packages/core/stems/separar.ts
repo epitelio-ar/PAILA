@@ -216,12 +216,14 @@ export class StemsSeparate {
   made(limit = 200): StemsHecho[] {
     const rs = this.db.prepare(`SELECT batch, MIN(source_rel) AS sourceRel, MIN(at) AS at, root_id AS rootId, GROUP_CONCAT(part || '|' || rel, '\n') AS parts,
       SUM(undone_at IS NOT NULL) AS undone, COUNT(*) AS n FROM stems_made GROUP BY batch ORDER BY batch DESC LIMIT ?`).all(limit) as { batch: number; sourceRel: string; at: string; rootId: number; parts: string; undone: number; n: number }[]
+    // una carpeta que sacaste de PAILA no es un disco desconectado: la pantalla lo dice distinto (auditoría del 09/12)
+    const quitadas = new Set((this.db.prepare('SELECT id FROM roots WHERE removed_at IS NOT NULL').all() as { id: number }[]).map((r) => r.id))
     return rs.filter((b) => b.undone < b.n).map((b) => {
       const root = this.d.rootPath(b.rootId)
       const parts = Object.fromEntries(b.parts.split('\n').map((x) => x.split('|') as [StemsPart, string]))
       const abs = (p: StemsPart) => (root && parts[p] ? path.join(root, ...parts[p].split('/')) : null)
       const orden = (Object.keys(PARTE) as StemsPart[]).filter((p) => parts[p])
-      return { batch: b.batch, at: b.at, source: path.posix.basename(b.sourceRel), partes: Object.fromEntries(orden.map((p) => [p, abs(p)])), available: !!root }
+      return { batch: b.batch, at: b.at, source: path.posix.basename(b.sourceRel), partes: Object.fromEntries(orden.map((p) => [p, abs(p)])), available: !!root, ...(!root && quitadas.has(b.rootId) ? { quitada: true } : {}) }
     })
   }
 

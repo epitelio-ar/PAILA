@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { JobState } from '@paila/shared/types'
 import { EtaMeter } from '@paila/shared/eta'
-import { Barra, Pildora, Rico } from '@paila/diseno'
+import { Barra, Boton, Pildora, Rico } from '@paila/diseno'
 import { n } from './format'
 import { textos, tr } from '@paila/shared/idioma'
 
@@ -10,6 +10,7 @@ const T = textos({
   menosDe1: { es: 'menos de 1 min', en: 'less than 1 min' },
   unos: { es: (m: number) => `unos ${m} min`, en: (m: number) => `about ${m} min` },
   cancelando: { es: 'Cancelando…', en: 'Canceling…' },
+  cancelar: { es: 'Cancelar', en: 'Cancel' },
   enMarcha: { es: 'En marcha', en: 'Running' },
   enFila: { es: 'En fila', en: 'Queued' },
   esperando: {
@@ -54,6 +55,15 @@ const eta = (min: number) => (min < 1 ? T.menosDe1 : min < 60 ? T.unos(Math.roun
  * Panel de un proceso en curso: barra, cuántos van, ritmo, tiempo restante, qué está haciendo ahora y cómo terminó.
  * Sirve para todos los procesos largos: se ve igual en cualquier pantalla.
  */
+/**
+ * El «Cancelar» de un trabajo en curso; va adentro de su JobPanel. Leer los ZIP, sacar de un ZIP, escuchar un set, revisar la
+ * música para el servidor y bajar el modelo de separar mostraban el avance sin forma de cortarlo (auditoría del 09/12).
+ */
+export function CancelarTrabajo({ job, tipo }: { job: JobState; tipo: string }) {
+  if (!job.running) return null
+  return <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => void window.paila.cancelJob(tipo)}>{job.cancelling ? T.cancelando : T.cancelar}</Boton>
+}
+
 export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDismiss, children }: { job: JobState; unit?: string; onDismiss?: () => void; children?: React.ReactNode }) {
   const [now, setNow] = useState(Date.now())
   // los problemas se abren solos si son pocos; tocar el «N con problemas» los abre o los cierra

@@ -2,7 +2,11 @@
 import { tr } from '@paila/shared/idioma'
 
 /** Un pedido al reproductor: sonar ya (con la lista de la que sigue), o sumar a la cola. */
-export interface PlayRequest { kind: 'play' | 'next' | 'end'; id: number; ids?: number[]; /** De dónde sigue: "tu búsqueda", "la playlist X"… */ label?: string; at: number }
+export interface PlayRequest { kind: 'play' | 'next' | 'end'; id: number; ids?: number[]; /** De dónde sigue: "tu búsqueda", "la playlist X"… */ label?: string; at: number
+  /** «Escuchar» una playlist o un disco: suena la lista entera, diga lo que diga «Seguir con» (con «Solo este tema» sonaba uno solo). */ todo?: boolean }
+
+/** Lo que entra a la cola con un pedido de «sonar»: la lista entera si se pidió escucharla toda; si no, lo que diga «Seguir con». */
+export const colaDelPedido = async (r: PlayRequest, segun: () => Promise<number[]>): Promise<number[]> => (r.todo ? (r.ids?.length ? r.ids : [r.id]) : segun())
 
 export type Follow = 'vista' | 'album' | 'tema'
 export const FOLLOW_KEY = 'paila.follow'

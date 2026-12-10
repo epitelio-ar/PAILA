@@ -10,6 +10,7 @@ import type { PageKey } from './nav'
 import { renglones, siguiente, type Renglon } from './Estado.lista'
 import { dejarComoEsta } from './hooks/useEstado'
 import { TemaFicha } from './ficha'
+import { pedirTapas, pestanaDe } from './albumsPestana'
 
 const T = textos({
   titulo: { es: 'Cómo está tu colección', en: 'How your collection is doing' },
@@ -52,9 +53,11 @@ export default function Estado({ e, onGo }: { e: EstadoColeccion; onGo: (p: Page
   const [abierto, setAbierto] = useState<GrupoEstado | null>(null)
   const lista = renglones(e)
   const sig = siguiente(lista)
+  // «Tapas» abre Discos y tapas en la pestaña de las tapas (no en «Discos completos»)
+  const ir = (r: Renglon) => { if (pestanaDe(r.clave) === 'tapas') pedirTapas(); onGo(r.page) }
   const fila = (r: Renglon) => (
     <li key={r.clave} className={`${r.como === 'hecho' ? 'hecho' : ''}${r === sig ? ' toca' : ''}`}>
-      <button className="pasos-fila" onClick={() => onGo(r.page)}>
+      <button className="pasos-fila" onClick={() => ir(r)}>
         <span className="pasos-n num">{r.como === 'hecho' ? <Icon name="check" size={13} /> : r.como === 'espera' ? '…' : '•'}</span>
         <b>{r.titulo}</b><span className="muted small">{r.texto}</span>
       </button>
@@ -69,7 +72,7 @@ export default function Estado({ e, onGo }: { e: EstadoColeccion; onGo: (p: Page
         {lista.map((r) => [fila(r), abierto === r.clave && <li key={`${r.clave}-cuales`} className="estado-abierto"><Cuales e={e} grupo={abierto} /></li>])}
       </ul>
       <div className="estado-pie">
-        {sig ? <Boton onClick={() => onGo(sig.page)}>{T.seguir(sig.titulo)}</Boton> : <span className="muted">{T.alDia}</span>}
+        {sig ? <Boton onClick={() => ir(sig)}>{T.seguir(sig.titulo)}</Boton> : <span className="muted">{T.alDia}</span>}
       </div>
     </Caja>
   )

@@ -1,5 +1,6 @@
 // Pantalla "Estadísticas" (antes "Tu colección"): estadísticas de la Música por década, género y formato, artistas con más discos y calidad de CD o mejor.
 import { useEffect, useState } from 'react'
+import { avisarError } from './toast'
 import type { CollectionStats } from '@paila/shared/types'
 import { Anillo, Aviso, BarrasH, Cabecera, Columnas, PantallaVacia, Pestanas, Rico, colorNota, colorSerie } from '@paila/diseno'
 import { textos, cant } from '@paila/shared/idioma'
@@ -63,7 +64,7 @@ const T = textos({
 export default function Stats() {
   const [s, setS] = useState<CollectionStats | null>(null)
   const [tab, setTab] = useState<Tab>('calidad')
-  useEffect(() => { window.paila.collectionStats().then(setS) }, [])
+  useEffect(() => { window.paila.collectionStats().then(setS).catch(avisarError) }, [])
 
   if (!s) return <div className="page"><div className="center"><div className="spinner" /></div></div>
   if (!s.tracks) {

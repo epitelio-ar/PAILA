@@ -3,8 +3,9 @@
 import { ipcMain } from 'electron'
 import { aplicarTodo, descartar, paraAplicar } from '@paila/core/aplicar'
 import { proponerMover, proponerPapelera, sacarPropuestas } from '@paila/core/propuestas'
+import { sumadoAMano } from '@paila/core/revision-apagados'
 import { repetidosAlDia } from '@paila/core/repetidos-guardados'
-import { guardarRegla } from '@paila/core/estado-dejar'
+import { elegirCarpetas, quietosPorPares } from '@paila/core/revision-armar'
 import type { ApplyOptions, OrganizeOptions } from '@paila/shared/types'
 import { purgeTandas } from '@paila/core/purge'
 import type { Ctx } from '../context'
@@ -45,15 +46,20 @@ export function registerAplicar(c: Ctx) {
   ipcMain.handle('dup:ultimo', () => repetidosAlDia(db))
   ipcMain.handle('propuestas:repetidos', (_e, items: [number, number | null][], grupo: number[]) => {
     proponerPapelera(db, items.map(([id, kept]) => ({ id, kept })), 'Duplicados', grupo) // idioma-ok: el motivo de la tanda
+    sumadoAMano(db, { papelera: items.map(([id]) => id) }) // lo elegiste acá: entra aunque lo hubieras destildado en Ordenar
     return paraAplicar(db, changes)
   })
   // Organizar: lo que mueve la regla (sobre cómo van a quedar los temas). Los que chocan con otro solo entran si aceptaste el "(2)".
   ipcMain.handle('propuestas:mover', (_e, o: OrganizeOptions, conChoques: boolean) => {
-    const plan = c.organizer.plan(o, true)
+    const plan = c.organizer.plan(o, true, quietosPorPares(db))
     const choque = new Map((plan.clashes ?? []).map((x) => [x.fileId, x.with]))
-    guardarRegla(db, o) // al aplicar, el lugar se vuelve a calcular con esta regla
+    // al aplicar, el lugar se vuelve a calcular con esta regla. Y Ordenar pasa a usarla: si ahí habías elegido «No tocar mis
+    // carpetas», al entrar borraba sin avisar lo que sumaste acá (auditoría del 09/12)
+    elegirCarpetas({ db, organizer: c.organizer }, o, false)
     sacarPropuestas(db, { tipo: 'mover' })
-    proponerMover(db, plan.moves.filter((m) => conChoques || !choque.has(m.fileId)).map((m) => ({ ...m, ...(choque.has(m.fileId) ? { choque: choque.get(m.fileId) } : {}) })))
+    const mueve = plan.moves.filter((m) => conChoques || !choque.has(m.fileId))
+    proponerMover(db, mueve.map((m) => ({ ...m, ...(choque.has(m.fileId) ? { choque: choque.get(m.fileId) } : {}) })))
+    sumadoAMano(db, { mover: mueve.map((m) => m.fileId) })
     return paraAplicar(db, changes)
   })
   ipcMain.handle('propuestas:sacar', (_e, tipo: 'papelera' | 'mover' | 'reemplazo', fileIds?: number[]) => { sacarPropuestas(db, { tipo, ...(fileIds ? { fileIds } : {}) }); return paraAplicar(db, changes) })

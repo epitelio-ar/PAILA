@@ -1,6 +1,7 @@
 // Ficha de un tema (panel de la derecha): la tapa como figurita, los datos en grande, la calidad real con el espectrograma
 // anotado (dónde se corta el sonido), BPM y tono, tags editables y botones para reproducir o reemplazar.
 import { useEffect, useState } from 'react'
+import { mejorarConNapia } from './napiaMejorar'
 import { KINDS, type AnalysisDetail, type Combina, type TrackExtras, type EditableField, type PendingChange, type Track } from '@paila/shared/types'
 import { bytes, display, duration, fileName, folder, format, sampleRate } from './format'
 import { SPECTRO_LONG_SECONDS } from '@paila/shared/trackinfo'
@@ -277,7 +278,7 @@ ${T.tocarTitulo}`} disabled={!!t.missing} onClick={() => onPlay(t.id)}>{d.title}
         </div>
         <Boton variant="ghost" onClick={() => window.paila.reveal(t.id)}>{T.mostrar}</Boton>
         {t.kind !== 'produccion' && <Boton variant="ghost" onClick={onReplace} title={T.reemplazarTip}>{T.reemplazar}</Boton>}
-        {t.kind !== 'produccion' && <Boton variant="ghost" onClick={() => void window.paila.mejorarConNapia([t.id])} title={T.mejorarNapiaTip}>{T.mejorarNapia}</Boton>}
+        {t.kind !== 'produccion' && <Boton variant="ghost" onClick={() => void mejorarConNapia([t.id])} title={T.mejorarNapiaTip}>{T.mejorarNapia}</Boton>}
       </section>
     </div>
   )

@@ -31,6 +31,14 @@ describe('el estado en el Inicio', () => {
     expect(siguiente(renglones(estado({}, { escuchados: 10 })))).toBeNull()
   })
 
+  // auditoría del 09/12: con todos los temas de una parte «dejados como están» no quedaba «Ver cuáles», y sin eso no había
+  // forma de llegar a «Volver a contar los que dejaste»
+  it('una parte con todo «dejado como está» se puede abrir igual, para volver a contarlos', () => {
+    const r = renglones(estado({ nombres: g(0, { dejados: 4 }), tapas: g(0) }))
+    expect(r.find((x) => x.clave === 'nombres')).toMatchObject({ como: 'hecho', lista: true })
+    expect(r.find((x) => x.clave === 'tapas')).toMatchObject({ lista: false })
+  })
+
   it('si deshacés Organizar, vuelve a decir cuántos temas están fuera de su carpeta', () => {
     expect(renglones(estado({ carpetas: g(0) })).find((x) => x.clave === 'carpetas')!.como).toBe('hecho')
     const despues = renglones(estado({ carpetas: g(267) }))

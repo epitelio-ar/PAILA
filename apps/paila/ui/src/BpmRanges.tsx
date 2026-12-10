@@ -33,6 +33,18 @@ const T = textos({
 
 const clean = (e: unknown) => String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
+const palabrasDe = (texto: string) => texto.split(',').map((w) => w.trim()).filter(Boolean)
+/**
+ * Las palabras de un estilo, separadas por comas. Guarda lo que vas escribiendo tal cual: antes el campo se rearmaba en cada tecla
+ * y se comía la coma y el espacio recién escritos (no se podía agregar una segunda palabra ni escribir «drum and bass»).
+ */
+function Palabras({ words, onChange, title }: { words: string[]; onChange: (w: string[]) => void; title: string }) {
+  const [txt, setTxt] = useState(words.join(', '))
+  // Deshacer, o volver a cargar, cambian las palabras por afuera
+  useEffect(() => { if (palabrasDe(txt).join('|') !== words.join('|')) setTxt(words.join(', ')) }, [words]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <input value={txt} onChange={(e) => { setTxt(e.target.value); onChange(palabrasDe(e.target.value)) }} title={title} />
+}
+
 export default function BpmRanges() {
   const [styles, setStyles] = useState<BpmStyle[] | null>(null)
   const [custom, setCustom] = useState(false)
@@ -58,8 +70,7 @@ export default function BpmRanges() {
       {styles.map((s, i) => (
         <div key={i} className="listbox-row bpm-style-row">
           <input value={s.name} onChange={(e) => change(i, { name: e.target.value })} title={T.nombre} />
-          <input value={s.words.join(', ')} onChange={(e) => change(i, { words: e.target.value.split(',').map((w) => w.trim()).filter(Boolean) })}
-            title={T.palabras} />
+          <Palabras words={s.words} onChange={(words) => change(i, { words })} title={T.palabras} />
           <input type="number" min={40} max={200} value={s.min} onChange={(e) => change(i, { min: Number(e.target.value) })} title={T.minimo} />
           <span className="muted small">{s.min}–{s.min * 2} BPM</span>
           <Boton variant="ghost" size="sm" onClick={() => put(styles.filter((_, j) => j !== i))} title={T.sacarEste}>{T.sacar}</Boton>

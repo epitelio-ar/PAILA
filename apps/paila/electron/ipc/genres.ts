@@ -8,6 +8,7 @@ import { GenreSearch } from '@paila/core/genres-run'
 import { genreReport } from '@paila/core/genres-find'
 import type { TidyRule } from '@paila/shared/tidy-profiles'
 import { reglasGuardadas } from '@paila/core/tidy-reglas'
+import { sumadoAMano } from '@paila/core/revision-apagados'
 import type { Ctx } from '../context'
 import { avisarClaves } from '../chequeo'
 import { cant, plural, textos } from '@paila/shared/idioma'
@@ -64,6 +65,7 @@ export function registerGenres(c: Ctx) {
       ...rep.spelling.filter((s) => from.has(s.from)).flatMap((s) => s.ids.map((id) => ({ id, field: 'genre' as const, value: s.to, source: 'reglas' as const }))),
     ]
     const r = c.changes.stageMany(items)
+    sumadoAMano(c.lib.db, { cambios: items })
     return { staged: r.staged, held: r.held }
   })
 }

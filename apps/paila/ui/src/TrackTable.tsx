@@ -111,7 +111,7 @@ const TEMA: Column = {
     return (
       <div className="tema" title={d.fromName ? T.sinTags : undefined}>
         <div className={`t1${d.fromName ? ' from-name' : ''}`}>{d.title}</div>
-        <div className="t2">{d.artist}</div>
+        <div className="t2" data-col="artist">{d.artist}</div>
       </div>
     )
   },
@@ -294,9 +294,11 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
                 {cols.map((c) => {
                   const cf = CELL_FIELD[c.key]
                   const pend = cf && pending.has(`${t.id}:${cf[0]}`) ? pending.get(`${t.id}:${cf[0]}`) ?? '' : undefined
-                  if (cf && editing && editing.id === t.id && editing.key === c.key) {
-                    const cur = pend ?? ((t[cf[1]] as string | null) ?? '')
-                    const done = (v: string) => { setEditing(null); if (v.trim() !== cur.trim()) onEdit(t.id, cf[0], v.trim() || null) }
+                  // en la tabla cómoda Artista y Título comparten columna: se edita el renglón que tocaste (tocar el artista editaba el título)
+                  const ef = editing && editing.id === t.id ? (editing.key === c.key ? cf : c === TEMA && editing.key === 'artist' ? CELL_FIELD.artist : undefined) : undefined
+                  if (ef) {
+                    const cur = (pending.has(`${t.id}:${ef[0]}`) ? pending.get(`${t.id}:${ef[0]}`) ?? '' : undefined) ?? ((t[ef[1]] as string | null) ?? '')
+                    const done = (v: string) => { setEditing(null); if (v.trim() !== cur.trim()) onEdit(t.id, ef[0], v.trim() || null) }
                     return (
                       <div key={c.key} className="td" data-col={c.key}>
                         <input className="cell-input" autoFocus defaultValue={cur} onClick={(e) => e.stopPropagation()}

@@ -102,6 +102,12 @@ describe('guardar lo separado', () => {
     expect(e).toMatchObject({ files: 2, canUndo: true, undone: false })
     expect(hist.detail('separar', e.id).rows.map((x) => x.before)).toEqual(['Sumo - Mejor no hablar.mp3', 'Sumo - Mejor no hablar.mp3'])
     expect(s.made()[0]).toMatchObject({ batch: e.id, source: 'Sumo - Mejor no hablar.mp3', available: true })
+    // auditoría del 09/12: si esa carpeta se sacó de PAILA, no es un "Disco no conectado" (el disco está): se dice que la sacaste
+    const rid = lib.roots()[0].id
+    lib.db.prepare("UPDATE roots SET removed_at = '2026-12-09' WHERE id = ?").run(rid)
+    expect(s.made()[0]).toMatchObject({ available: false, quitada: true })
+    lib.db.prepare('UPDATE roots SET removed_at = NULL WHERE id = ?').run(rid)
+    expect(s.made()[0].quitada).toBeUndefined()
   })
 
   it('deshacer manda los dos a la papelera de PAILA (con su nombre en la papelera) y deja de listarlos', async () => {

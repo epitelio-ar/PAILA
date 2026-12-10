@@ -101,4 +101,6 @@ export const T = textos({
   deshacerPreg: { es: (n: string) => `¿Mandar lo que separaste de «${n}» a la papelera de PAILA? El tema original sigue igual.`, en: (n: string) => `Send what you separated from «${n}» to PAILA's trash? The original track stays the same.` },
   deshecho: { es: (n: number) => `${cant(n, 'archivo fue', 'archivos fueron')} a la papelera de PAILA`, en: (n: number) => `${cant(n, 'file went', 'files went')} to PAILA's trash` },
   desconectado: { es: 'Disco no conectado', en: 'Drive not connected' },
+  quitada: { es: 'En una carpeta que sacaste de PAILA', en: 'In a folder you removed from PAILA' },
+  quitadaTip: { es: 'Los archivos siguen en esa carpeta; PAILA ya no la mira. Si la volvés a agregar en «Tus discos», se pueden escuchar desde acá.', en: 'The files are still in that folder; PAILA no longer looks at it. Add it again under “Your drives” to play them from here.' },
 })

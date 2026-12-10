@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CompatReport, DeviceProfile, DjExportResult, PlaylistNode, RekordboxResult } from '@paila/shared/types'
 import { n } from './format'
+import { toast } from './toast'
 import { Aviso, Boton, Info, Cabecera, Pestanas, Rico } from '@paila/diseno'
 import { tr } from '@paila/shared/idioma'
 import { T } from './Rekordbox.textos'
@@ -64,7 +65,7 @@ export default function Rekordbox({ playlists, onPlaylistsChanged, onGo, onStage
   const makePlaylist = async () => {
     try {
       const k = await window.paila.rekordboxCompatPlaylist(device)
-      setMsg(T.listoPlaylist(k))
+      toast(T.listoPlaylist(k)) // el botón está lejos del aviso de arriba: se dice donde se ve
       onPlaylistsChanged()
     } catch (e) { setMsg(clean(e)) }
   }

@@ -26,3 +26,16 @@ export function escribiendo(el: EventTarget | Element | null | undefined): boole
   if (tag !== 'INPUT') return !!e.closest?.('[contenteditable=true]')
   return !NO_ES_TEXTO.has(((e as HTMLInputElement).type || 'text').toLowerCase())
 }
+
+const SE_ACTIVA_CON_ESPACIO = 'button, summary, a[href], input[type=checkbox], input[type=radio], [role=button], [role=checkbox], [role=tab], [role=switch]'
+/**
+ * ¿La barra espaciadora es de este control y no del reproductor? Sí cuando llegaste con el teclado (Tab) a un botón, una casilla o
+ * un renglón que se abre: ahí Espacio lo aprieta, como en cualquier programa. Si el foco quedó ahí por un clic del mouse, Espacio
+ * sigue siendo play/pausa. Antes el reproductor se la quedaba siempre: con el teclado solo, ningún botón ni casilla se podía
+ * apretar con Espacio, y los renglones que se abren hacían las dos cosas a la vez (auditoría del 09/12).
+ */
+export function espacioEsDelControl(el: EventTarget | Element | null | undefined): boolean {
+  const e = el as HTMLElement | null
+  if (!e || typeof e.matches !== 'function') return false
+  try { return e.matches(SE_ACTIVA_CON_ESPACIO) && e.matches(':focus-visible') } catch { return false }
+}

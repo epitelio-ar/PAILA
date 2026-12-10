@@ -20,6 +20,8 @@ const T = textos({
   tapasAyuda: { es: 'Una tapa en buena resolución para cada disco, dentro de cada tema y como cover.jpg en la carpeta', en: 'A good-resolution cover for each album, inside each track and as cover.jpg in the folder' },
 })
 
+import { tomarPestana } from './albumsPestana'
+
 type Tab = 'completos' | 'tapas'
 const TABS: { id: Tab; label: string; help: string }[] = [
   { id: 'completos', get label() { return T.completos }, get help() { return T.completosAyuda } },
@@ -27,7 +29,7 @@ const TABS: { id: Tab; label: string; help: string }[] = [
 ]
 
 export default function Albums({ onGo, onStaged }: { onGo: (p: PageKey) => void; onStaged: () => void }) {
-  const [tab, setTab] = useState<Tab>('completos')
+  const [tab, setTab] = useState<Tab>(() => tomarPestana() ?? 'completos') // desde «Tapas» del Inicio abre en Tapas
   return (
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<Rico texto={T.ayuda} />} />

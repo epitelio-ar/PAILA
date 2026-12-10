@@ -2,6 +2,7 @@
 // desde un pendrive armado por Rekordbox (solo se leen). Vista previa con cada playlist, confirmar los probables, buscar por
 // cómo suenan los que no aparecieron y crear las playlists en una carpeta; del pendrive, también la grilla y los cues.
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { pedidoNuevo } from './pedidoNuevo'
 import type { ImportItem, ImportPreview, RequestDecision, RequestState } from '@paila/shared/types'
 import { duration, n } from './format'
 import { JobPanel, useJob } from './jobs'
@@ -58,7 +59,7 @@ export function TraerSection({ onPlaylistsChanged, onGo, openXml }: { onPlaylist
     } catch (e) { setMsg(clean(e)) } finally { setBusy(null) }
   }
   // un rekordbox.xml soltado en la ventana
-  useEffect(() => { if (openXml) void pick('xml', openXml.path) }, [openXml?.at]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (openXml && pedidoNuevo('xml', openXml.at)) void pick('xml', openXml.path) }, [openXml?.at]) // eslint-disable-line react-hooks/exhaustive-deps
   // las cuentas, con lo que confirmaste
   useEffect(() => {
     if (!prev || !Object.keys(decisions).length) return

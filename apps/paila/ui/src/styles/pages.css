@@ -220,6 +220,7 @@ kbd { font: inherit; font-size: var(--fs-sm); background: var(--panel-3); border
 .update-notice { position: fixed; right: 16px; bottom: 96px; z-index: var(--z-aviso); width: 380px; max-width: calc(100vw - 32px); background: var(--superficie-3); border: 1px solid var(--borde); border-left: 4px solid var(--acento); border-radius: var(--r-md); box-shadow: var(--sombra-2); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; animation: toast-in var(--mov-medio) ease; }
 .update-notice .update-head { display: flex; align-items: center; gap: 8px; }
 .update-notice p { margin: 0; }
+.update-notice .update-trae { max-height: 220px; overflow-y: auto; margin: 0; }
 
 /* Exportar diagnóstico (SettingsShare.tsx) */
 .diag-ventana { width: min(760px, calc(100vw - 48px)); display: flex; flex-direction: column; gap: 12px; }

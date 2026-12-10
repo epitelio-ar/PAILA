@@ -13,3 +13,14 @@ export function alBuscar(f: (q: string) => void) {
   window.addEventListener(EVENTO, h)
   return () => window.removeEventListener(EVENTO, h)
 }
+
+/**
+ * Dónde busca la caja de arriba, con nombre, o null si busca en toda la música. La caja busca en lo que está abierto (una playlist,
+ * una colección, un filtro de «solo los que…») y antes no lo decía: se escribía un artista con una playlist abierta, salían dos
+ * temas y parecía que no había más (auditoría del 09/12; el autor: que diga dónde busca y deje pasar a toda la música).
+ */
+export function dondeBusca(d: { playlist: string | null; coleccion: string | null; filtro: string | null }): string | null {
+  if (d.playlist != null) return `«${d.playlist}»`
+  if (d.coleccion == null) return d.filtro
+  return d.filtro ? `${d.coleccion} (${d.filtro})` : d.coleccion
+}

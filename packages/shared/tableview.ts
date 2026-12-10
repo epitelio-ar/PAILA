@@ -141,8 +141,10 @@ export function libraryStats(tracks: Track[]): LibraryStats {
   let total = 0, sum = 0, graded = 0, size = 0, tagged = 0, full = 0
   for (const t of tracks) {
     counts[t.kind] ??= { n: 0, bytes: 0 }
-    counts[t.kind].n++; counts[t.kind].bytes += t.size
-    counts.todo.n++; counts.todo.bytes += t.size
+    counts[t.kind].n++; counts.todo.n++
+    // un desaparecido sigue en la tabla (marcado), pero no ocupa lugar ni cuenta en cómo está tu música: solo como "Desaparecido"
+    if (t.missing) { if (t.kind === 'musica') { problems.missing.count++; problems.missing.bytes += t.size } continue }
+    counts[t.kind].bytes += t.size; counts.todo.bytes += t.size
     if (t.kind !== 'musica') continue
     total++
     size += t.size

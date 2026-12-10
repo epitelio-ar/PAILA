@@ -6,6 +6,7 @@ import type { EnergyCalibrateResult, EnergyMarksState, EnergyMarkTrack, SoundSty
 import { Aviso, Boton, Cabecera, Info, Pildora, Rico } from '@paila/diseno'
 import { textos, num } from '@paila/shared/idioma'
 import { Icon } from './icons'
+import { CancelarTrabajo, JobPanel, useJob } from './jobs'
 
 const T = textos({
   marcar: {
@@ -61,6 +62,7 @@ const T = textos({
     es: (mb: string) => `PAILA puede escuchar a qué estilo suena cada tema (techno, reggaetón, punk…) y con eso calcular mejor la energía: en una prueba con 83 temas, acertó a un punto o menos en el 83 % (sin el modelo, en el 69 %). El estilo solo se sugiere cuando está muy seguro, y nunca cambia tus tags sin que lo pidas. Pesa ${mb} y se baja de la página de la UPF; su licencia es solo para uso no comercial.`,
     en: (mb: string) => `PAILA can listen to which style each track sounds like (techno, reggaeton, punk…) and use that to work out the energy better: in a test with 83 tracks, it was within one point 83% of the time (without the model, 69%). The style is only suggested when it is very sure, and it never changes your tags unless you ask. It weighs ${mb} and is downloaded from the UPF page; its license is for non-commercial use only.`,
   },
+  archivosU: { es: 'archivos', en: 'files' },
   bajar: { es: (mb: string) => `Bajar el modelo (${mb}, uso no comercial)`, en: (mb: string) => `Download the model (${mb}, non-commercial use)` },
 })
 
@@ -84,6 +86,7 @@ export default function EnergiaMarcas({ onPlay, onChanged }: { onPlay: (id: numb
     try { const r = await window.paila.energyCalibrate(); setResult(r); setState(await window.paila.energyMarks()); if (r.changed) onChanged() } finally { setBusy(false) }
   }
   const reset = async () => { setBusy(true); try { await window.paila.energyReset(); setResult(null); setState(await window.paila.energyMarks()); onChanged() } finally { setBusy(false) } }
+  const bajando = useJob('estilo-modelo') // la bajada se ve y se puede cancelar (no mostraba nada mientras bajaba)
   const download = async () => {
     setModelErr(null)
     try { setModel(await window.paila.soundStyleDownload()) } catch (e) { setModelErr((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) }
@@ -132,7 +135,8 @@ export default function EnergiaMarcas({ onPlay, onChanged }: { onPlay: (id: numb
         <>
           <p className="small">{T.sinModelo(fmtMb(model.bytes))}</p>
           {model.missing && !model.toDownload &&<p className="muted small">{model.missing}</p>}
-          <Boton size="sm" onClick={() => void download()}>{T.bajar(fmtMb(model.bytes))}</Boton>
+          {bajando?.running && <JobPanel job={bajando} unit={T.archivosU}><CancelarTrabajo job={bajando} tipo="estilo-modelo" /></JobPanel>}
+          <Boton size="sm" disabled={!!bajando?.running} loading={!!bajando?.running} onClick={() => void download()}>{T.bajar(fmtMb(model.bytes))}</Boton>
           {modelErr && <Aviso tone="error">{modelErr}</Aviso>}
         </>
       )}

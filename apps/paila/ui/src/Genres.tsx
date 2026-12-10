@@ -1,6 +1,7 @@
 // Sección "Género" de Completar desde internet (MASTERPLAN-3, punto 4): busca en Discogs y Last.fm los temas sin género,
 // muestra el género propuesto para cada uno (con de dónde salió) y "misma cosa, escrita distinto". Todo va a Cambios pendientes.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ocultosTildados, useTope } from './ListaLarga'
 import type { GenreLevel, GenreProposal, GenreReport, GenresStatus } from '@paila/shared/types'
 import type { PageKey } from './nav'
 import type { EstadoSeccion } from './Plegable'
@@ -88,7 +89,6 @@ const T = textos({
   tambien: { es: 'también', en: 'also' },
   alta: { es: 'alta', en: 'high' },
   media: { es: 'media', en: 'medium' },
-  masProponer: { es: (k: string) => `… y ${k} más. Sumá estos y volvé a entrar, o elegí un género de arriba para ver solo esos.`, en: (k: string) => `… and ${k} more. Add these and come back, or pick a genre above to see only those.` },
   mismaCosa: { es: 'Misma cosa, escrita distinto', en: 'Same thing, written differently' },
   tema: { es: 'tema', en: 'track' },
   temas: { es: 'temas', en: 'tracks' },
@@ -96,7 +96,7 @@ const T = textos({
   revisarProp: { es: (k: string) => `Revisar ${k} propuestas`, en: (k: string) => `Review ${k} suggestions` },
   ocultarProp: { es: 'Ocultar las propuestas', en: 'Hide the suggestions' },
   sinClaves: { es: 'sin claves de internet', en: 'no internet keys' },
-  faltanN: { es: (k: string) => `faltan ${k} búsquedas`, en: (k: string) => `${k} searches left` },
+  faltanN: { es: (k: string) => (k === '1' ? 'falta 1 búsqueda' : `faltan ${k} búsquedas`), en: (k: string) => (k === '1' ? '1 search left' : `${k} searches left`) },
   paraRevisarN: { es: (k: string) => `${k} para revisar`, en: (k: string) => `${k} to review` },
   listoE: { es: 'listo', en: 'done' },
   nadaRevisar: { es: 'Todavía no hay géneros para revisar. Corré la búsqueda de arriba.', en: 'There are no genres to review yet. Run the search above.' },
@@ -139,6 +139,7 @@ export default function Genres({ onStaged, onGo, onEstado }: { onStaged: () => v
   // con un género elegido arriba, se propone solo lo que está a la vista
   const chosenIds = useMemo(() => list.filter((p) => picked.has(p.fileId)).map((p) => p.fileId), [list, picked])
   const chosen = chosenIds.length
+  const { tope, Mas } = useTope()
   const spellCount = (rep?.spelling ?? []).filter((s) => spell.has(s.from)).reduce((a, s) => a + s.ids.length, 0)
   const setAll = (mode: 'safe' | 'all' | 'none') => setPicked(new Set(mode === 'none' ? [] : list.filter((p) => mode === 'all' || p.conf === 'alta').map((p) => p.fileId)))
   const toggle = (id: number, on: boolean) => setPicked((s) => { const t = new Set(s); on ? t.add(id) : t.delete(id); return t })
@@ -214,7 +215,7 @@ export default function Genres({ onStaged, onGo, onEstado }: { onStaged: () => v
         </div>
         <div className="mb-table">
           <div className="mb-row gen-row mb-head"><span /><span>{T.colTema}</span><span>{T.colAhora}</span><span>{T.colPropone}</span><span>{T.colDeDonde}</span><span>{T.colConf} <Info tip={T.tipConf} /></span></div>
-          {list.slice(0, 400).map((p) => (
+          {list.slice(0, tope).map((p) => (
             <div key={p.fileId} className="mb-row gen-row">
               <input type="checkbox" checked={picked.has(p.fileId)} onChange={(e) => toggle(p.fileId, e.target.checked)} title={T.tildadoTip} />
               <span className="mb-song"><TemaFicha id={p.fileId} title={p.rel}><b>{p.title}</b></TemaFicha><br /><span className="muted small">{p.artist}</span></span>
@@ -225,7 +226,7 @@ export default function Genres({ onStaged, onGo, onEstado }: { onStaged: () => v
             </div>
           ))}
         </div>
-        {list.length > 400 && <p className="muted">{T.masProponer(n(list.length - 400))}</p>}
+        <Mas total={list.length} tildados={ocultosTildados(list, tope, (p) => picked.has(p.fileId))} />
       </>)}
 
       {rep.spelling.length > 0 && (<>

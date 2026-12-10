@@ -33,7 +33,14 @@ export interface SearchOpts {
   ua: string; keys: () => OnlineKeys; useDeezer?: () => boolean; fetchFn?: FetchFn; gapMs?: Partial<Record<Source, number>>
   /** Los 15 s de audio de un tema, para AudD (core/online/audd.ts, audioClip). */
   clip?: (id: number, duration: number | null) => Promise<Uint8Array | null>
+  /** Qué fuentes se preguntan, dicho de afuera (el hilo del Inicio, que no tiene las claves): gana sobre `keys` y `useDeezer`. */
+  activas?: FuentesActivas
 }
+/** Las fuentes que se preguntan hoy, según las claves que hay y lo que prendiste (MusicBrainz, siempre): de eso depende qué falta buscar. */
+export interface FuentesActivas { deezer: boolean; discogs: boolean; acoustid: boolean; audd: boolean }
+export const fuentesActivas = (k: OnlineKeys, deezer: boolean): FuentesActivas => ({ deezer, discogs: !!k.discogs, acoustid: !!k.acoustid, audd: !!k.audd })
+/** Sin saber qué claves hay (tests, y el Inicio hasta que las recibe): las fuentes que no piden clave. */
+export const SIN_CLAVES: FuentesActivas = { deezer: true, discogs: false, acoustid: false, audd: false }
 /** `found`: temas distintos con algo encontrado en alguna fuente (no búsquedas: un tema se busca en varias). */
 export interface SearchProgress { done: number; total: number; current: string; found: number; bySource: Partial<Record<Source, { done: number; total: number; stopped?: string; /** Se cortó porque el servicio no aceptó la clave. */ clave?: boolean }>> }
 
@@ -61,19 +68,45 @@ export class OfficialSearch {
 
   /** Qué falta preguntar a cada fuente (para la pantalla, sin internet). */
   todo(rows: NameRow[]): Record<Source, number> & { tracks: number; artists: number; unnamed: number } {
-    const k0 = this.opts.keys()
+    const f = this.activas()
     const w = this.work(rows)
     const left = (s: Source, keys: string[]) => keys.filter((k) => !this.cache.get(s, k)).length
     const recs = w.tracks.map((t) => recKey(t.artist!, t.title!))
-    const k = this.opts.keys()
     return {
       tracks: w.tracks.length, artists: w.artists.length, unnamed: w.prints.length,
       musicbrainz: left('musicbrainz', w.artists.map(artistKey)) + left('musicbrainz', recs),
-      deezer: this.opts.useDeezer?.() === false ? 0 : left('deezer', recs),
-      discogs: k.discogs ? left('discogs', recs) : 0,
-      acoustid: k.acoustid ? left('acoustid', [...w.prints.map((p) => printKey(p.chromaprint!)), ...this.namedPrints(w.prints).map((p) => p.key)]) : 0,
-      audd: k0.audd ? left('audd', w.unnamed.filter((r) => this.unknown(r)).map(auddKey)) : 0,
+      deezer: f.deezer ? left('deezer', recs) : 0,
+      discogs: f.discogs ? left('discogs', recs) : 0,
+      acoustid: f.acoustid ? left('acoustid', [...w.prints.map((p) => printKey(p.chromaprint!)), ...this.namedPrints(w.prints).map((p) => p.key)]) : 0,
+      audd: f.audd ? left('audd', w.unnamed.filter((r) => this.unknown(r)).map(auddKey)) : 0,
     }
+  }
+  private activas(): FuentesActivas { return this.opts.activas ?? fuentesActivas(this.opts.keys(), this.opts.useDeezer?.() !== false) }
+
+  /**
+   * Los temas a los que todavía les falta alguna búsqueda: la cuenta de `todo`, por tema, para el Inicio. Las dos salen de lo mismo
+   * (qué fuentes están activas y qué hay guardado): si acá no queda ninguno, `todo` da cero en todas las fuentes, y al revés. Antes
+   * el Inicio daba un tema por buscado con que lo hubiera contestado una sola fuente, y decía «todo buscado» con 152 búsquedas por hacer.
+   */
+  porBuscar(rows: NameRow[]): Set<number> {
+    const f = this.activas(), w = this.work(rows), ids = new Set<number>()
+    const rec: Source[] = ['musicbrainz', ...(f.deezer ? ['deezer' as const] : []), ...(f.discogs ? ['discogs' as const] : [])]
+    for (const s of [...rec, 'acoustid', 'audd'] as const) this.cache.known(s)
+    const falta = (s: Source, k: string) => !this.cache.get(s, k)
+    const visto = new Map<string, boolean>()
+    for (const r of rows) {
+      if (!r.artist?.trim() || !r.title?.trim()) continue
+      const k = recKey(r.artist, r.title), a = artistKey(mainArtist(r.artist))
+      let p = visto.get(`${k}\n${a}`)
+      if (p === undefined) visto.set(`${k}\n${a}`, p = rec.some((s) => falta(s, k)) || falta('musicbrainz', a))
+      if (p) ids.add(r.id)
+    }
+    if (f.acoustid) {
+      for (const p of w.prints) if (falta('acoustid', printKey(p.chromaprint!))) ids.add(p.id)
+      for (const p of this.namedPrints(w.prints)) if (falta('acoustid', p.key)) ids.add(p.id)
+    }
+    if (f.audd) for (const r of w.unnamed) if (this.unknown(r) && falta('audd', auddKey(r))) ids.add(r.id)
+    return ids
   }
 
   private work(rows: NameRow[]) {

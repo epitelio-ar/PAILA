@@ -1,6 +1,7 @@
 // Pantalla Carpetas → Playlists: arma una playlist por carpeta de la biblioteca, con vista previa antes de crearlas.
 import logo from './assets/logo.png'
 import { useMemo, useState } from 'react'
+import { ocultosTildados, useTope } from './ListaLarga'
 import type { FolderProposal } from '@paila/shared/types'
 import { Aviso, Boton, Cabecera, Festejo, Rico } from '@paila/diseno'
 import { cant, num, textos } from '@paila/shared/idioma'
@@ -41,7 +42,6 @@ const T = textos({
   soloAlbumes: { es: 'Solo discos', en: 'Albums only' },
   yaExiste: { es: 'Si ya existe una playlist con ese nombre, se completa en vez de duplicarla.', en: 'If a playlist with that name already exists, it gets filled in instead of duplicated.' },
   temas: { es: (c: number) => cant(c, 'tema', 'temas'), en: (c: number) => cant(c, 'track', 'tracks') },
-  masCarpetas: { es: (k: number) => `… y ${cant(k, 'carpeta', 'carpetas')} más.`, en: (k: number) => `… and ${cant(k, 'more folder', 'more folders')}.` },
   ninguna: { es: 'No hay carpetas con 3 temas o más en tu Música.', en: "There are no folders with 3 tracks or more in your Music." },
 })
 const KIND = {
@@ -75,6 +75,7 @@ export default function FolderPlaylists({ onCreated }: { onCreated: () => void }
   }
 
   const shown = useMemo(() => (props ?? []).filter((p) => filter === 'todas' || p.kind === filter), [props, filter])
+  const { tope, Mas } = useTope()
   const counts = useMemo(() => ({ playlist: props?.filter((p) => p.kind === 'playlist').length ?? 0, album: props?.filter((p) => p.kind === 'album').length ?? 0, dudosa: props?.filter((p) => p.kind === 'dudosa').length ?? 0 }), [props])
   const total = (props ?? []).filter((p) => picked.has(p.dir)).reduce((s, p) => s + p.count, 0)
 
@@ -96,7 +97,7 @@ export default function FolderPlaylists({ onCreated }: { onCreated: () => void }
           <span className="muted small">{T.yaExiste}</span>
         </div>
         <div className="box-list">
-          {shown.slice(0, 400).map((p) => (
+          {shown.slice(0, tope).map((p) => (
             <label key={p.dir} className="box choice">
               <input type="checkbox" checked={picked.has(p.dir)} onChange={(e) => setPicked((s) => { const t = new Set(s); e.target.checked ? t.add(p.dir) : t.delete(p.dir); return t })} />
               <div className="choice-body">
@@ -106,7 +107,7 @@ export default function FolderPlaylists({ onCreated }: { onCreated: () => void }
               </div>
             </label>
           ))}
-          {shown.length > 400 && <p className="muted">{T.masCarpetas(shown.length - 400)}</p>}
+          <Mas total={shown.length} tildados={ocultosTildados(shown, tope, (p) => picked.has(p.dir))} />
         </div>
       </>)}
       {props && props.length === 0 && <p className="muted">{T.ninguna}</p>}

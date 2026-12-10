@@ -1,7 +1,7 @@
 // Pantalla Organizar carpetas: dónde iría cada tema según sus tags (como van a quedar después de aplicar lo que ya está para aplicar),
 // y sumarlo a la lista única de arriba. Se mueve al apretar Aplicar, en orden con todo lo demás (MASTERPLAN-5, etapa 2).
 import { Icon } from './icons'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { OrganizePlan, PendingChange } from '@paila/shared/types'
 import type { LibraryStats } from '@paila/shared/tableview'
 import { n } from './format'
@@ -11,10 +11,12 @@ import { useEstado } from './hooks/useEstado'
 import { convieneAntes, renglones } from './Estado.lista'
 import { AvisoRekordbox } from './AvisoRekordbox'
 import { REGLA_DE_FABRICA, recordarOrden, ultimoOrden } from './ordenUltimo'
+import { esOtraRegla, reglaInicial } from './organizarRegla'
 import { toast } from './toast'
 import { useAlCambiarCambios } from './hooks/useChanges'
 import { BloquesForma } from './OrdenarCarpetas'
 import { aRegla, deRegla } from './ordenarRegla'
+import { yaSumado } from './organizarSumado'
 import { useAvanzado } from './avanzado'
 import { TemaFicha } from './ficha'
 
@@ -41,8 +43,8 @@ const T = textos({
   campos: { es: 'Campos: %artista% %albumartista% %album% %año% %n% %titulo% %genero%. Si falta el año o el n.º, se omite. La carpeta de un disco se arma solo si tenés 2 temas o más de ese disco: un tema solo, o sin álbum, va directo a la carpeta del artista (sin n.º). Compilados con "Various Artists" van a "Varios Artistas".', en: 'Fields: %artista% %albumartista% %album% %año% %n% %titulo% %genero% (they stay in Spanish). If the year or the number is missing, it is left out. An album folder is only made if you have 2 or more tracks of that album: a single track, or one with no album, goes straight to the artist folder (without a number). Compilations by "Various Artists" go to "Varios Artistas".' },
   calculando: { es: 'Calculando…', en: 'Calculating…' },
   vistaPrevia: { es: 'Ver vista previa', en: 'See preview' },
-  resumen: { es: (a: string, b: string, c: string) => `**${a}** temas se mueven · **${b}** ya están donde corresponde · **${c}** se saltean por falta de tags`, en: (a: string, b: string, c: string) => `**${a}** tracks will move · **${b}** are already in the right place · **${c}** are skipped for missing tags` },
-  resumenExtras: { es: (k: string) => ` · ${k} archivos que acompañan (tapas, .cue…) viajan con su disco`, en: (k: string) => ` · ${k} files that go along (covers, .cue…) travel with their album` },
+  resumen: { es: (a: string, b: string, c: string) => `**${a}** ${a === '1' ? 'tema se mueve' : 'temas se mueven'} · **${b}** ya ${b === '1' ? 'está' : 'están'} donde corresponde · **${c}** ${c === '1' ? 'se saltea' : 'se saltean'} por falta de tags`, en: (a: string, b: string, c: string) => `**${a}** ${a === '1' ? 'track' : 'tracks'} will move · **${b}** ${b === '1' ? 'is' : 'are'} already in the right place · **${c}** ${c === '1' ? 'is' : 'are'} skipped for missing tags` },
+  resumenExtras: { es: (k: string) => ` · ${k} ${k === '1' ? 'archivo que acompaña (tapa, .cue…) viaja' : 'archivos que acompañan (tapas, .cue…) viajan'} con su disco`, en: (k: string) => ` · ${k} ${k === '1' ? 'file that goes along (cover, .cue…) travels' : 'files that go along (covers, .cue…) travel'} with their album` },
   choque: { es: (k: string, uno: boolean) => `**${k} ${uno ? 'tema choca' : 'temas chocan'} con otro que va al mismo lugar**: no se mueven hasta que lo resuelvas. Casi siempre es el mismo tema repetido: pasá por **Duplicados** (te quedás con el mejor y el otro va a la papelera, antes de mover). O tildá abajo para moverlos igual con "(2)" en el nombre.`, en: (k: string, uno: boolean) => `**${k} ${uno ? 'track clashes' : 'tracks clash'} with another one going to the same place**: they don't move until you sort it out. It is almost always the same track repeated: go through **Duplicates** (you keep the best one and the other goes to the trash, before moving). Or tick below to move them anyway with "(2)" in the name.` },
   conChoques: { es: (k: string) => `Mover también los ${k} que chocan, con "(2)" en el nombre`, en: (k: string) => `Also move the ${k} that clash, with "(2)" in the name` },
   irDuplicados: { es: 'Ir a Duplicados', en: 'Go to Duplicates' },
@@ -54,6 +56,8 @@ const T = textos({
   sumar: { es: (k: string) => `Sumar ${k} ${k === '1' ? 'tema' : 'temas'} a lo que vas a aplicar`, en: (k: string) => `Add ${k} ${k === '1' ? 'track' : 'tracks'} to what you are going to apply` },
   sumados: { es: (k: string) => `${k} ${k === '1' ? 'tema quedó' : 'temas quedaron'} para aplicar: se ${k === '1' ? 'mueve' : 'mueven'} cuando apretás Aplicar, arriba.`, en: (k: string) => `${k} ${k === '1' ? 'track is' : 'tracks are'} ready to apply: ${k === '1' ? 'it moves' : 'they move'} when you press Apply, at the top.` },
   yaSumados: { es: (k: string) => `Ya está en lo que vas a aplicar (${k} ${k === '1' ? 'tema' : 'temas'}): se ${k === '1' ? 'mueve' : 'mueven'} cuando apretás Aplicar, arriba.`, en: (k: string) => `It is already in what you are going to apply (${k} ${k === '1' ? 'track' : 'tracks'}): ${k === '1' ? 'it moves' : 'they move'} when you press Apply, at the top.` },
+  probando: { es: 'Estás probando otra forma de carpetas. El Inicio y Ordenar siguen contando con la que tenías hasta que sumes esto a lo que vas a aplicar.', en: 'You are trying a different folder layout. Home and Tidy up keep counting with the one you had until you add this to what you are going to apply.' },
+  otraRegla: { es: (k: string) => `En lo que vas a aplicar hay ${k} ${k === '1' ? 'tema' : 'temas'} con otra forma de carpetas: al sumar, se cambia por la de esta pantalla.`, en: (k: string) => `What you are going to apply has ${k} ${k === '1' ? 'track' : 'tracks'} with a different folder layout: adding replaces it with the one on this screen.` },
   sacar: { es: 'Sacarlos de lo que vas a aplicar', en: 'Take them off what you are going to apply' },
   carpetasNuevas: { es: 'Carpetas nuevas', en: 'New folders' },
   yMasCarpetas: { es: (k: number) => `… y ${k} carpetas más`, en: (k: number) => `… and ${k} more folders` },
@@ -63,7 +67,7 @@ const T = textos({
   cambiarNombresTip: { es: 'Tildado, cada archivo se llama como dice la regla ("01 - Rehén.mp3"). Destildado, conserva su nombre y solo cambia de carpeta.', en: 'Ticked, each file is named as the rule says ("01 - Rehén.mp3"). Unticked, it keeps its name and only changes folder.' },
   personalizar: { es: 'Personalizar la regla', en: 'Customize the rule' },
   ocultarRegla: { es: 'Ocultar la regla', en: 'Hide the rule' },
-  resumen2: { es: (a: string, b: string, c: string) => `**${a}** temas cambian de carpeta · **${b}** solo cambian de nombre · **${c}** ya están en su lugar`, en: (a: string, b: string, c: string) => `**${a}** tracks change folder · **${b}** only get a new name · **${c}** are already in place` },
+  resumen2: { es: (a: string, b: string, c: string) => `**${a}** ${a === '1' ? 'tema cambia' : 'temas cambian'} de carpeta · **${b}** solo ${b === '1' ? 'cambia' : 'cambian'} de nombre · **${c}** ya ${c === '1' ? 'está' : 'están'} en su lugar`, en: (a: string, b: string, c: string) => `**${a}** ${a === '1' ? 'track changes' : 'tracks change'} folder · **${b}** only ${b === '1' ? 'gets' : 'get'} a new name · **${c}** ${c === '1' ? 'is' : 'are'} already in place` },
   saltean: { es: (k: string) => ` · **${k}** se saltean (sin artista o título)`, en: (k: string) => ` · **${k}** are skipped (no artist or title)` },
   todoEnSuLugar: { es: 'Todo está en su lugar con esta regla.', en: 'Everything is in place with this rule.' },
   cambianCarpeta: { es: (k: string) => `Cambian de carpeta (${k})`, en: (k: string) => `Change folder (${k})` },
@@ -94,11 +98,20 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
   pending: PendingChange[]; onStaged: () => void }) {
   const estado = useEstado(stats)
   const antes = estado ? convieneAntes(renglones(estado)) : ''
-  // arranca como ordenaste la última vez
-  const [rule, setRule] = useState(() => ultimoOrden().rule)
-  const [dest, setDest] = useState(() => ultimoOrden().dest)
-  const [soloCarpetas, setSoloCarpetas] = useState(() => !!ultimoOrden().soloCarpetas)
-  const [personalizar, setPersonalizar] = useState(() => !RULES.some((r) => r.rule === ultimoOrden().rule))
+  // arranca con la regla guardada: la misma con que cuentan el Inicio y Ordenar (organizarRegla.ts)
+  const [rule, setRule] = useState(() => reglaInicial(estado, ultimoOrden()).rule)
+  const [dest, setDest] = useState(() => reglaInicial(estado, ultimoOrden()).dest)
+  const [soloCarpetas, setSoloCarpetas] = useState(() => !!reglaInicial(estado, ultimoOrden()).soloCarpetas)
+  const [personalizar, setPersonalizar] = useState(() => !RULES.some((r) => r.rule === reglaInicial(estado, ultimoOrden()).rule))
+  // si el estado llega después de abrir la pantalla, se pone la guardada una vez (salvo que ya hayas cambiado algo)
+  const puesta = useRef(!!estado)
+  useEffect(() => {
+    if (puesta.current || !estado) return
+    puesta.current = true
+    const v = ultimoOrden(), g = reglaInicial(estado, v)
+    if (rule !== v.rule || dest !== v.dest) return
+    setRule(g.rule); setDest(g.dest); setSoloCarpetas(!!g.soloCarpetas); setPersonalizar(!RULES.some((r) => r.rule === g.rule))
+  }, [estado]) // eslint-disable-line react-hooks/exhaustive-deps
   const [plan, setPlan] = useState<OrganizePlan | null>(null)
   const [calculando, setCalculando] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -130,7 +143,10 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
   const enLista = pending.filter((p) => p.field === 'mover' && !p.error).length
   const nombresFuturos = new Set(pending.filter((p) => !p.error && !['mover', 'papelera', 'cover', 'folderCover', 'replaygain', 'trim', 'comment', 'serato', 'bpm', 'key'].includes(p.field)).map((p) => p.fileId)).size
   const choques = new Set((plan?.clashes ?? []).map((c) => c.fileId))
-  const aSumar = (plan?.moves ?? []).filter((m) => conChoques || !choques.has(m.fileId)).length
+  const paraSumar = (plan?.moves ?? []).filter((m) => conChoques || !choques.has(m.fileId))
+  const aSumar = paraSumar.length
+  // «ya está en la lista» solo si son los mismos temas a los mismos lugares (con otra regla el número es igual y los lugares no)
+  const sumado = yaSumado(pending, paraSumar)
   const sumar = async () => {
     setBusy(true); setMsg(null)
     try {
@@ -199,6 +215,7 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
           <div className="callout">
             <Rico texto={T.resumen2(n(mudan.length), n(renombran.length), n(plan.alreadyOk))} />
             {plan.skipped.length > 0 && <Rico texto={T.saltean(n(plan.skipped.length))} />}
+            {esOtraRegla(estado, opciones) && <p className="muted small" style={{ margin: 0 }}>{T.probando}</p>}
             {plan.extras.length > 0 && T.resumenExtras(n(plan.extras.length))}
           </div>
           {plan.conflicts > 0 && (
@@ -221,9 +238,10 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
             <AvisoRekordbox n={plan.inRekordbox} que="lugar" />
             {/* sumar no toca nada: sin pregunta. Con todo ya en la lista, el botón no ofrece lo que ya pasó */}
             <div className="actionrow">
-              {enLista > 0 && enLista === aSumar
+              {sumado
                 ? <><span className="muted small">{T.yaSumados(n(enLista))}</span><button className="link small" onClick={sacar}>{T.sacar}</button></>
                 : aSumar > 0 && <Boton disabled={busy || calculando} onClick={sumar}>{T.sumar(n(aSumar))}</Boton>}
+              {!sumado && enLista > 0 && aSumar > 0 && <span className="muted small">{T.otraRegla(n(enLista))}</span>}
             </div>
             {mudan.length > 0 && (<>
               <h4>{T.cambianCarpeta(n(mudan.length))}</h4>

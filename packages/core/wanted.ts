@@ -20,6 +20,7 @@ import { Q, T } from './wanted.textos'
 import { peorPrimero } from './peor-primero'
 import { DEFAULT_CRITERIA, razones } from './por-mejorar'
 import { alDerecho, artistasDe, sePuedeBuscar } from './buscable'
+import { dejadosDe, dejarComoEsta } from './estado-dejar'
 export { sePuedeBuscar }
 
 const STATUSES: WantedStatus[] = ['pendiente', 'pedido', 'llego', 'reemplazado', 'ignorar']
@@ -157,13 +158,16 @@ export class Wanted {
     const names = this.names(picked.filter((x) => !savedByFile.has(x.r.id)).map((x) => x.r.id), rules, rapido)
     const out: WantedItem[] = []
     const reqs = this.requestNames()
+    // «Dejar como está» del Inicio (parte Sonido) vale acá como «Ignorar»: si no, el tema seguía en la lista y se mandaba a pedir
+    const dejados = dejadosDe(this.db, 'sonido')
+    const estado = (id: number, e: WantedStatus): WantedStatus => (e === 'pendiente' && dejados.has(id) ? 'ignorar' : e)
     for (const { r, why } of picked) {
       const s = savedByFile.get(r.id)
       const n = s ? { artist: s.artist, title: s.title } : names.get(r.id)!
       const rs = why.length ? why : ((s?.reason.split(',').filter(Boolean) ?? []) as WantedReason[])
       out.push({
         key: `f${r.id}`, fileId: r.id, rel: r.rel, refRel: null, artist: n.artist, title: n.title, album: r.album, duration: r.duration, ext: r.ext, grade: r.grade, effKbps: r.effKbps, flags: r.flags, clipEvents: r.clipEvents, lufs: r.lufs,
-        quality: this.quality(r, lang), want: this.wantText(r, rs, lang), reasons: rs, status: s ? this.effective(s) : 'pendiente', note: s?.note ?? '', arrivedPath: s?.arrived ?? null, requests: s ? reqs.get(s.id) ?? [] : [],
+        quality: this.quality(r, lang), want: this.wantText(r, rs, lang), reasons: rs, status: estado(r.id, s ? this.effective(s) : 'pendiente'), note: s?.note ?? '', arrivedPath: s?.arrived ?? null, requests: s ? reqs.get(s.id) ?? [] : [],
       })
     }
     for (const s of saved) {
@@ -219,6 +223,8 @@ export class Wanted {
     if (!Number.isInteger(fileId)) throw new Error(T.temaDesconocido)
     this.ensure([fileId], undefined, rules)
     this.db.prepare('UPDATE wanted SET status = ?, note = COALESCE(?, note), updated_at = ? WHERE file_id = ?').run(status, note ?? null, now, fileId)
+    // sacarle el «Ignorar» acá también le saca el «Dejar como está» del Inicio: son la misma decisión
+    if (status !== 'ignorar') dejarComoEsta(this.db, 'sonido', [fileId], false)
   }
 
   /** Crea la fila de los temas que todavía no la tienen (con el nombre limpio y el motivo de hoy). */

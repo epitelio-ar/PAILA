@@ -10,6 +10,7 @@ import type { Organizer } from './organizer'
 import { carpetas, internet, nombres, repetidos, sonido, tapas } from './estado-grupos'
 import { dejadosDe, dejarComoEsta, guardarRegla, hayRegla, reglaElegida } from './estado-dejar'
 import type { Pesadas } from './estado-hilo'
+import type { FuentesActivas } from './official-run'
 import { notaDesde } from './nota-desde'
 import { GRUPOS_ESTADO, type DupGroup, type EstadoColeccion, type GrupoCuenta, type GrupoEstado, type OrganizeOptions } from '@paila/shared/types'
 
@@ -41,6 +42,8 @@ export interface EstadoDeps {
    * la ventana después de cada clic: "No son repetidos" la clavaba un segundo (el autor, 08/12).
    */
   pesadas?: () => Promise<Pesadas | null>
+  /** Qué fuentes de internet están activas (claves y Deezer): de eso depende qué falta buscar. Sin esto, las que no piden clave. */
+  fuentes?: () => FuentesActivas
 }
 
 /** Cuánto más que una cuenta dura el respiro: así contar nunca ocupa más de ~5 % del proceso principal, aunque la PC sea lenta. */
@@ -98,7 +101,7 @@ export class Estado {
     const d = (g: GrupoEstado) => dejadosDe(db, g)
     const grupos: Record<GrupoEstado, GrupoCuenta> = {
       repetidos: seguro(() => this.repetidos()),
-      internet: this.deps.pesadas ? this.pesada('internet', firma) : seguro(() => internet(db, d('internet'))),
+      internet: this.deps.pesadas ? this.pesada('internet', firma) : seguro(() => internet(db, d('internet'), this.deps.fuentes?.())),
       nombres: this.deps.pesadas ? this.pesada('nombres', firma) : seguro(() => nombres(db, d('nombres'))),
       tapas: this.deps.pesadas ? this.pesada('tapas', firma) : seguro(() => tapas(db, d('tapas'))),
       carpetas: this.deps.pesadas ? this.pesada('carpetas', firma) : seguro(() => carpetas(db, this.deps.organizer, regla)),

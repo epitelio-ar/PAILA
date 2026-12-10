@@ -45,6 +45,7 @@ export function registerAlbums(c: Ctx) {
   let plan: GainPlan | null = null, planAt = ''
 
   // ---- discos completos ----
+  c.discosSegunInternet = () => check().report().reports
   ipcMain.handle('albums:report', () => check().report())
   ipcMain.handle('albums:pending', () => check().pending())
   ipcMain.handle('albums:run', (_e, retry: boolean) => {

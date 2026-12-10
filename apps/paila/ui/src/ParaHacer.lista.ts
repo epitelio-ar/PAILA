@@ -51,10 +51,15 @@ export interface DatosParaHacer {
   ahora?: number
 }
 
-/** Un respaldo "viejo": de hace más de un mes, entero y todavía en su lugar (no en la papelera). */
+/**
+ * Un respaldo "viejo": de hace más de un mes y todavía en su lugar (no en la papelera, y con su carpeta a mano). **Una sola regla**
+ * para el renglón del Inicio y para el botón «Borrar respaldos viejos» de Configuración: antes el Inicio contaba solo los enteros y
+ * el botón sumaba los que se cortaron a la mitad y las copias completas de cualquier fecha, y daban números distintos (09/12).
+ * Los cortados cuentan: ocupan lugar igual y el botón también los manda a la papelera.
+ */
 export const VIEJO_MS = 30 * 24 * 3600_000
 export const respaldosViejos = (r: BackupInfo[], ahora = Date.now()) =>
-  r.filter((b) => b.complete && b.exists && !b.trashDir && ahora - Date.parse(b.createdAt) > VIEJO_MS)
+  r.filter((b) => b.exists && !b.trashDir && ahora - Date.parse(b.createdAt) > VIEJO_MS)
 
 /** Los renglones, en el orden en que conviene hacerlos (lo que está a medias primero). Vacío: la tarjeta no se muestra. */
 export function paraHacer(d: DatosParaHacer): Renglon[] {

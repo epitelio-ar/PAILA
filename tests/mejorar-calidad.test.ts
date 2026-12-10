@@ -10,6 +10,7 @@ import { Wanted, soloQue } from '@paila/core/wanted'
 import { guardarNotaDesde, notaDesde } from '@paila/core/nota-desde'
 import { sonido } from '@paila/core/estado-grupos'
 import { temasPorMejorar } from '@paila/core/por-mejorar'
+import { dejadosDe, dejarComoEsta } from '@paila/core/estado-dejar'
 import { lowQuality, type LibTrack } from '@paila/core/listmatch'
 import { bajaCalidad } from '@paila/core/stems/separar'
 import { problemTest, PROBLEM_TESTS } from '@paila/shared/trackinfo'
@@ -125,6 +126,24 @@ describe('el ajuste cambia qué entra, en la lista y en el estado', () => {
     wanted.setStatus(`f${ids.A}`, 'pedido')
     expect(sonido(db, new Set()).filas.map((f) => f.ids[0])).toContain(ids.A)
     expect(wanted.list().some((i) => i.fileId === ids.A)).toBe(true)
+  })
+
+  // Auditoría del 09/12: en el Inicio decías «Dejar como está» a un tema que suena mal, y en «Mejorar calidad» seguía como
+  // pendiente: «Conseguir con NAPIA» y la exportación lo mandaban a pedir igual.
+  it('«Dejar como está» del Inicio (Sonido) vale en «Mejorar calidad» como «Ignorar»: no se pide ni se exporta', () => {
+    db.exec('DELETE FROM wanted')
+    dejarComoEsta(db, 'sonido', [ids.F])
+    const c = { desde: 'D' as const, fakes: false, rekordbox: false }
+    expect(wanted.list(c).find((i) => i.fileId === ids.F)?.status).toBe('ignorar')
+    expect(wanted.list(c).find((i) => i.fileId === ids.D)?.status).toBe('pendiente')
+    const txt = wanted.export('txt', c, { que: 'calidad' }).text
+    expect(txt).toContain('Tema D')
+    expect(txt).not.toContain('Tema F')
+    // volver a quererlo desde «Mejorar calidad» le saca también el «Dejar como está»: es la misma decisión
+    wanted.setStatus(`f${ids.F}`, 'pendiente')
+    expect(dejadosDe(db, 'sonido').has(ids.F)).toBe(false)
+    expect(wanted.list(c).find((i) => i.fileId === ids.F)?.status).toBe('pendiente')
+    db.exec('DELETE FROM wanted')
   })
 })
 

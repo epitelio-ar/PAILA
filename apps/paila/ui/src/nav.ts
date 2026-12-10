@@ -1,6 +1,7 @@
 // Mapa de la navegación: una sola lista con las pantallas, su ícono y su ayuda. La barra lateral y App.tsx la usan.
 import { tr } from '@paila/shared/idioma'
 import type { IconName } from './icons'
+import { pedirTapas, pestanaDe } from './albumsPestana'
 
 export type PageKey =
   | 'home' | 'escuchando' | 'library' | 'progress' | 'stats' | 'problemas'
@@ -136,10 +137,20 @@ export function paginaAlRecargar(): PageKey | null {
 
 /** Adónde lleva el cartelito de arriba de cada trabajo en curso (jobs.run en electron/ipc): a la pantalla donde se ve su avance.
  *  Faltaba 'covers' y el de «Buscando tapas» no llevaba a ningún lado (nota del autor, 05/12). */
+/**
+ * Adónde lleva «Volver» de la ficha y cerrar Escuchando: la pantalla desde la que entraste a cualquiera de las dos. Pasar de una
+ * a la otra no cuenta: antes cada una anotaba a la otra y «Volver» iba y venía entre las dos sin salir (auditoría del 09/12).
+ */
+export const antesDe = (antes: PageKey, de: PageKey, a: PageKey): PageKey => {
+  const encima = (p: PageKey) => p === 'escuchando' || p === 'ficha'
+  return encima(a) && !encima(de) ? de : antes
+}
+/** Antes de ir a la pantalla de un trabajo: el de las tapas abre «Discos y tapas» en su pestaña (si no estabas ya ahí). */
+export const alIrATrabajo = (trabajo: string, estasEn: PageKey) => { if (pestanaDe(trabajo) === 'tapas' && estasEn !== 'albums') pedirTapas() }
 export const PAGINA_DE_TRABAJO: Record<string, PageKey> = {
   mb: 'online', names: 'online', genres: 'online', isrc: 'online', 'isrc-deezer': 'online',
   covers: 'albums', albums: 'albums', gain: 'volumen', recortar: 'silencios', shrink: 'space', dups: 'dups', organize: 'organize',
   inbox: 'inbox', comprimidos: 'comprimidos', 'comprimidos-sacar': 'comprimidos', 'comprimidos-papelera': 'comprimidos',
   djconvert: 'rekordbox', djtags: 'rekordbox', grid: 'rekordbox', 'traer-huella': 'rekordbox', separar: 'separar', 'separar-modelo': 'separar',
-  tracklist: 'tracklist', export: 'playlists', 'carry-phone': 'carry', 'carry-server': 'carry',
+  tracklist: 'tracklist', export: 'playlists', 'carry-phone': 'carry', 'carry-server': 'carry', 'estilo-modelo': 'setbuilder',
 }

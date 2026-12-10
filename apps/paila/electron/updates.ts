@@ -6,10 +6,10 @@ import { execFile, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, ipcMain, shell } from 'electron'
-import { checkForUpdate, cleanDownloads, downloadUpdate, REINTENTAR_MS, tocaBuscar, type UpdateInfo } from '@paila/core/updates'
+import { checkForUpdate, cleanDownloads, downloadUpdate, novedadDeVersion, REINTENTAR_MS, tocaBuscar, type UpdateInfo } from '@paila/core/updates'
 import type { UpdateState } from '@paila/shared/types'
 import type { Ctx } from './context'
-import { textos } from '@paila/shared/idioma'
+import { idioma, textos } from '@paila/shared/idioma'
 
 // Lo que se ve en Configuración → Actualizaciones (el porqué de apagadas se lee cada vez: sigue al idioma elegido).
 const T = textos({
@@ -63,6 +63,9 @@ export function registerUpdates(ctx: Ctx) {
     try {
       info = await checkForUpdate(feed, st.current, { skip: ctx.setting('updates.skip') })
       const at = new Date().toISOString(); ctx.setSetting('updates.last', at)
+      // qué trae la versión nueva: se pide aparte y se suma al aviso cuando llega (el aviso no espera por eso)
+      const nueva = info
+      if (nueva) void novedadDeVersion(feed, nueva.version, idioma()).then((novedad) => { if (novedad && st.available?.version === nueva.version) set({ available: { ...st.available, novedad } }) })
       return set({ phase: info ? 'hay' : 'quieta', available: info && { version: info.version, releaseDate: info.releaseDate }, lastCheck: at })
     } catch (e) { return set({ phase: 'error', error: (e as Error).message }) }
   }
@@ -92,15 +95,22 @@ export function registerUpdates(ctx: Ctx) {
   ipcMain.handle('updates:state', () => ({ ...st, why: whyNow() }))
   ipcMain.handle('updates:check', () => check())
   ipcMain.handle('updates:download', () => download())
-  ipcMain.handle('updates:install', (_e, when: 'ahora' | 'al-cerrar') => {
+  const instalarAhora = (): UpdateState => {
     if (st.phase !== 'lista') return st
-    if (when === 'al-cerrar') return set({ onQuit: true })
     // nunca en medio de algo que escribe archivos: cerrar a la mitad dejaría trabajo para la recuperación
     const busy = ctx.lib.ops.busy
     if (busy) return set({ error: T.ocupada(busy) })
     runInstaller(true)
     setTimeout(() => app.quit(), 300)
     return st
+  }
+  // el botón único del aviso (el autor, 09/12: uno solo, no "bajar" y después "instalar"): baja y, apenas termina, instala.
+  // Si justo PAILA está escribiendo archivos, queda lista con su «Instalar ahora» para cuando termine.
+  ipcMain.handle('updates:actualizar', async () => { const s = st.phase === 'lista' ? st : await download(); return s.phase === 'lista' ? instalarAhora() : s })
+  ipcMain.handle('updates:install', (_e, when: 'ahora' | 'al-cerrar') => {
+    if (st.phase !== 'lista') return st
+    if (when === 'al-cerrar') return set({ onQuit: true })
+    return instalarAhora()
   })
   ipcMain.handle('updates:skip', () => {
     if (st.available) ctx.setSetting('updates.skip', st.available.version)

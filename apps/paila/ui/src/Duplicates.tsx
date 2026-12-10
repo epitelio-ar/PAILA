@@ -43,7 +43,9 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
   const [keep, setKeep] = useState<Map<number, number>>(new Map()) // índice de grupo → id que se queda
   const [skip, setSkip] = useState<Set<number>>(new Set()) // grupos que no se tocan
   // en las versiones, con 3 o más: cuáles son la misma que la que se queda (el autor, 05/12: «de los 6 hay 2 que sí se repiten»)
-  const [sobran, setSobran] = useState<Map<number, Set<number>>>(new Map())
+  // por la clave del grupo, no por su lugar en la lista: al recargar (después de aplicar, o de «No son repetidos») los lugares se
+  // corren, y lo tildado en un grupo quedaba puesto en el siguiente (auditoría del 09/12)
+  const [sobran, setSobran] = useState<Map<string, Set<number>>>(new Map())
   const [msg, setMsg] = useState<string | null>(null)
   const [ultima, setUltima] = useState<{ at: string; cambiaron: number } | null>(null)
   const [inRb, setInRb] = useState(0), [tab, setTab] = useState<DupLevel | 'todo'>('todo')
@@ -94,9 +96,7 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
     ;(groups ?? []).forEach((g, i) => {
       if (ocultos.has(claveGrupo(g))) return
       const k = keep.get(i) ?? (g.level === 'version' ? null : g.keep)
-      // las versiones, solo si elegiste cuál se queda: con dos, la otra; con más, las que marcaste como la misma
-      const esLaMisma = (id: number) => g.items.length === 2 || (sobran.has(i) ? sobran.get(i)!.has(id) : enLista.has(id))
-      const van = skip.has(i) || k == null ? [] : g.items.filter((it) => it.id !== k && (g.level !== 'version' || esLaMisma(it.id)))
+      const van = skip.has(i) ? [] : vanDelGrupo(g, k, sobran.get(claveGrupo(g)), enLista)
       for (const it of van) { items.push([it.id, k!]); size += it.size; if (!enLista.has(it.id) || g.propuesto !== k) cambia++ }
       cambia += g.items.filter((it) => enLista.has(it.id) && !van.includes(it)).length
     })
@@ -162,9 +162,12 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
           <div className="box-list">
             {visible.slice(0, shown).map(({ g, i }) => (
               <GroupCard key={i} g={g} skipped={skip.has(i)} keep={keep.get(i) ?? (g.level === 'version' ? null : g.keep)} onDejar={() => dejar(g)}
-                sobran={sobran.get(i) ?? new Set(g.items.filter((it) => enLista.has(it.id)).map((it) => it.id))}
-                onSobra={(id, on) => setSobran((m) => { const t = new Set(m.get(i) ?? g.items.filter((it) => enLista.has(it.id)).map((it) => it.id)); on ? t.add(id) : t.delete(id); return new Map(m).set(i, t) })}
-                onKeep={(id) => { setKeep((m) => { const t = new Map(m); id == null ? t.delete(i) : t.set(i, id); return t }); setSkip((s) => { const t = new Set(s); t.delete(i); return t }) }}
+                sobran={sobran.get(claveGrupo(g)) ?? new Set(g.items.filter((it) => enLista.has(it.id)).map((it) => it.id))}
+                onSobra={(id, on) => setSobran((m) => { const t = new Set(m.get(claveGrupo(g)) ?? g.items.filter((it) => enLista.has(it.id)).map((it) => it.id)); on ? t.add(id) : t.delete(id); return new Map(m).set(claveGrupo(g), t) })}
+                onKeep={(id) => {
+                  setKeep((m) => { const t = new Map(m); id == null ? t.delete(i) : t.set(i, id); return t }); setSkip((s) => { const t = new Set(s); t.delete(i); return t })
+                  if (g.level === 'version') setSobran((m) => { const t = new Map(m); id == null ? t.delete(claveGrupo(g)) : t.set(claveGrupo(g), sobranAlElegir(g, id)); return t })
+                }}
                 onSkip={(on) => setSkip((s) => { const t = new Set(s); on ? t.add(i) : t.delete(i); return t })}
                 listening={listening === i} onListen={(on) => setListening(on ? i : null)} />
             ))}
@@ -174,6 +177,19 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
       )}
     </div>
   )
+}
+
+/**
+ * Versiones (el autor, 09/12: «si estoy eligiendo con Se queda…»): elegir cuál se queda manda las demás a la papelera.
+ * Con tres o más arrancan todas tildadas y destildás las que son otra versión (05/12: «de los 6 hay 2 que sí se repiten»).
+ */
+export const sobranAlElegir = (g: DupGroup, queda: number) => new Set(g.items.filter((it) => it.id !== queda).map((it) => it.id))
+
+/** Las copias de un grupo que van a la papelera con la que se queda elegida (`sobran`: las tildadas, si se tocó el grupo). */
+export function vanDelGrupo(g: DupGroup, queda: number | null, sobran: Set<number> | undefined, enLista: Set<number>) {
+  if (queda == null) return []
+  const esLaMisma = (id: number) => g.items.length === 2 || (sobran ? sobran.has(id) : enLista.has(id))
+  return g.items.filter((it) => it.id !== queda && (g.level !== 'version' || esLaMisma(it.id)))
 }
 
 /**

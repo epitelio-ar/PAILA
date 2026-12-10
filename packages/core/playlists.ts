@@ -51,6 +51,18 @@ export class Playlists {
     return Number(r.lastInsertRowid)
   }
 
+  /**
+   * Una playlist que PAILA arma sola con un nombre fijo («Revisar para CDJ-2000»): si ya está (suelta, hecha a mano), se le ponen
+   * estos temas en vez de crear otra igual. Antes cada clic en «Crear una playlist» dejaba una más con el mismo nombre.
+   */
+  ponerEn(name: string, fileIds: number[]): number {
+    const ya = this.row<{ id: number }>("SELECT id FROM playlists WHERE name = ? AND kind = 'list' AND parent_id IS NULL ORDER BY id LIMIT 1", name.trim())
+    const id = ya?.id ?? this.create(name, 'list')
+    if (ya) this.db.prepare('DELETE FROM playlist_items WHERE playlist_id = ?').run(id)
+    this.addTracks(id, fileIds)
+    return id
+  }
+
   rename(id: number, name: string) { if (!name.trim()) throw new Error(T.vacio); this.db.prepare('UPDATE playlists SET name = ? WHERE id = ?').run(name.trim(), id) }
   setRules(id: number, rules: SmartRules) { this.db.prepare("UPDATE playlists SET rules = ? WHERE id = ? AND kind = 'smart'").run(JSON.stringify(rules), id) }
   /** Borra la playlist (y lo que tenga adentro si es carpeta). Los temas no se tocan. */

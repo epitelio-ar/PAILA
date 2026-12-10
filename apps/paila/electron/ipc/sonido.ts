@@ -69,6 +69,7 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
     const res = d.resultados()
     const llegada = (r: InboxResult) => ({ path: r.path, name: r.name, decision: r.decision, frase: fraseLlegada(r), artist: r.artist, title: r.title })
     const b = d.bandeja()
+    const otros = res.filter((r) => r.decision === 'no-sirve' || r.decision === 'mirar' || r.decision === 'error')
     return {
       suenanMal: { n: mal.length, ejemplos: mal.slice(0, EJEMPLOS).map((i) => ejemplo(i, kbps)) },
       faltan: { n: faltan.length, ejemplos: faltan.slice(0, EJEMPLOS).map((i) => ejemplo(i, kbps)) },
@@ -76,7 +77,7 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
         enLista: reps.filter((p) => !p.error && !off.has(claveProp(p.fileId, 'reemplazo'))).length,
         apagadas: reps.filter((p) => p.error || off.has(claveProp(p.fileId, 'reemplazo'))).length,
         nuevos: res.filter((r) => r.decision === 'falta' || r.decision === 'sin-pareja').length,
-        otros: res.filter((r) => r.decision === 'no-sirve' || r.decision === 'mirar' || r.decision === 'error').slice(0, 12).map(llegada),
+        otros: otros.slice(0, 12).map(llegada), otrosN: otros.length,
         mejores: reps.map((p) => ({ path: p.dato.archivo ?? '', name: path.basename(p.dato.archivo ?? ''), decision: off.has(claveProp(p.fileId, 'reemplazo')) ? 'apagado' : 'reemplazar',
           frase: p.error ?? p.dato.frase ?? '', artist: null, title: null, fileId: p.fileId, rel: p.rel })),
         revisando: b.queue,

@@ -17,6 +17,9 @@ export function toast(text: string, kind: ToastKind = 'ok') {
   listeners.forEach((l) => l(t))
 }
 
+/** Para el `.catch` de una carga: dice el error (sin el prefijo técnico de Electron). Sin esto, una carga que fallaba dejaba la pantalla vacía y callada. */
+export const avisarError = (e: unknown) => toast(String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']*': (Error: )?/, ''), 'error')
+
 export function ToastHost() {
   const [items, setItems] = useState<Toast[]>([])
   useEffect(() => {

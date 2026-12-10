@@ -9,9 +9,10 @@ import type { Db } from './db'
 import { Organizer } from './organizer'
 import { carpetas, internet, nombres, tapas } from './estado-grupos'
 import { dejadosDe, reglaElegida } from './estado-dejar'
+import type { FuentesActivas } from './official-run'
 
 /** Lo que recibe el hilo: la base, la carpeta de cada raíz conectada (por id) y el idioma. */
-export interface EstadoJob { file: string; roots: Record<number, string>; idioma: Idioma }
+export interface EstadoJob { file: string; roots: Record<number, string>; idioma: Idioma; /** Qué fuentes de internet están activas (el hilo no tiene las claves). */ fuentes?: FuentesActivas }
 
 const job = workerData as EstadoJob
 try {
@@ -20,7 +21,7 @@ try {
   const organizer = new Organizer(db, (id) => job.roots[id] ?? null)
   const seguro = <T,>(f: () => T) => { try { return f() } catch (e) { return { n: null, filas: [], dejados: 0, espera: 'error' as const, error: (e as Error).message } } }
   const result = {
-    internet: seguro(() => internet(db, dejadosDe(db, 'internet'))), carpetas: seguro(() => carpetas(db, organizer, reglaElegida(db))),
+    internet: seguro(() => internet(db, dejadosDe(db, 'internet'), job.fuentes)), carpetas: seguro(() => carpetas(db, organizer, reglaElegida(db))),
     nombres: seguro(() => nombres(db, dejadosDe(db, 'nombres'))), tapas: seguro(() => tapas(db, dejadosDe(db, 'tapas'))),
   }
   db.close()

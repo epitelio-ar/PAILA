@@ -18,9 +18,9 @@ import { BP_TIP, saveBp, useBitPerfect, useMpvMotor } from './bitperfect'
 import { alPedirPausa } from './pausarReproductor'
 import { toast } from './toast'
 import { num } from '@paila/shared/idioma'
-import { escribiendo } from '@paila/shared/teclas'
+import { escribiendo, espacioEsDelControl } from '@paila/shared/teclas'
 import { T } from './Player.textos'
-import { FOLLOW_KEY, SHORTCUTS, readFollow, readVolume, type Follow, type PlayRequest } from './playerprefs'
+import { FOLLOW_KEY, SHORTCUTS, colaDelPedido, readFollow, readVolume, type Follow, type PlayRequest } from './playerprefs'
 export { SHORTCUTS, type Follow, type PlayRequest } from './playerprefs'
 
 interface Props {
@@ -100,7 +100,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
       if (request.kind === 'play') {
         source.current = { ids: request.ids ?? [], label: request.label ?? '' }
         setLabel(request.label ?? '')
-        const items = await itemsFor(readFollow(), request.id, request.ids ?? [])
+        const items = await colaDelPedido(request, () => itemsFor(readFollow(), request.id, request.ids ?? []))
         setQ((p) => start(p, items, request.id))
       } else {
         // si no suena nada, el tema pedido suena ya; si no, se suma a la cola
@@ -220,7 +220,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
       const plain = !ctrl && !e.altKey
       const k = e.key
       const act = (fn: () => void) => { e.preventDefault(); fn() }
-      if (e.code === 'Space' && !ctrl && !e.altKey) { act(() => { if (selected && selected !== qRef.current.current) onPlaySelected(); else toggle() }); return }
+      if (e.code === 'Space' && !ctrl && !e.altKey) { if (espacioEsDelControl(e.target)) return; act(() => { if (selected && selected !== qRef.current.current) onPlaySelected(); else toggle() }); return }
       if (ctrl && !e.shiftKey && k === 'ArrowRight') return act(() => goNext(true))
       if (ctrl && !e.shiftKey && k === 'ArrowLeft') return act(goBack)
       if (ctrl && k === 'ArrowUp') return act(() => setVolume((v) => Math.min(1, +(v + 0.05).toFixed(2))))
@@ -236,7 +236,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
       else if (low === 'e') act(() => onEnqueueSelected(e.shiftKey ? 'next' : 'end'))
     }
     // Esc vuelve de "Escuchando" (salvo que haya una ventana abierta encima)
-    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape' && expanded && !document.querySelector('.modal')) onExpand?.(false) }
+    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape' && expanded && !document.querySelector('.modal-back')) onExpand?.(false) }
     window.addEventListener('keydown', onEsc)
     window.addEventListener('keydown', onKey)
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keydown', onEsc) }
@@ -281,8 +281,8 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
       </div>
     )
   }
-  // con "bit perfect" el volumen no se toca: se maneja desde el equipo
-  const volumen = bp.active ? <span className="pil" title={`${fmt ?? T.bpPrendida}\n\n${BP_TIP}`}><Icon name="headphones" size={12} /> {T.bpVolumen}</span> : (
+  const salida = () => setPanel((p) => (p === 'salida' ? null : 'salida')) // con "bit perfect" el volumen va en el equipo; el recuadro abre la salida, como el auricular
+  const volumen = bp.active ? <button type="button" className={`pil pil-boton ${panel === 'salida' ? 'on' : ''}`} onClick={salida} title={`${fmt ?? T.bpPrendida}\n\n${BP_TIP}`} aria-label={T.salida}><Icon name="headphones" size={12} /> {T.bpVolumen}</button> : (
     <>
       <button className={`pbtn ${muted ? 'on' : ''}`} onClick={() => setMuted((m) => !m)} title={muted ? T.quitarSilencio : T.silenciar}><Icon name="speaker" size={15} /></button>
       <input className="volume" type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => { setVolume(Number(e.target.value)); setMuted(false) }} aria-label={T.volumen} />
@@ -326,7 +326,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
       </div>
       <div className="player-der">
         {!expanded && <>{calidad}{pulso}{volumen}</>}
-        <button className={`pbtn ${panel === 'salida' ? 'on' : ''}`} onClick={() => setPanel((p) => (p === 'salida' ? null : 'salida'))} title={T.salida} aria-label={T.salida}><Icon name="headphones" size={15} /></button>
+        <button className={`pbtn ${panel === 'salida' ? 'on' : ''}`} onClick={salida} title={T.salida} aria-label={T.salida}><Icon name="headphones" size={15} /></button>
         {!expanded && <button className={`pbtn ${panel === 'cola' ? 'on' : ''}`} onClick={() => setPanel((p) => (p === 'cola' ? null : 'cola'))} title={T.cola} aria-label={T.colaAria}>
           <Icon name="queue" size={15} />{q.upNext.length > 0 && <span className="pbtn-n num">{q.upNext.length}</span>}
         </button>}

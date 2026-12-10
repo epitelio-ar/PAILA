@@ -32,27 +32,30 @@ export const GRADES: Grade[] = ['A+', 'A', 'B', 'C', 'D', 'F']
 
 export type ProblemKey = 'fake_lossless' | 'as_recorded' | 'mp3like' | 'upscaled' | 'fake_hires' | 'low' | 'damaged' | 'no_tags' | 'rekordbox' | 'bpm_doubtful' | 'missing' | 'silence'
 
+/** Un tema que desapareció del disco cuenta solo como "Desaparecido": lo que ya no está no suena mal ni se puede arreglar. */
+const esta = (f: (t: Track) => boolean) => (t: Track) => !t.missing && f(t)
+
 /** Qué temas entran en cada problema (las tarjetas de Inicio; los textos están en ui/src/problems.ts). */
 export const PROBLEM_TESTS: Record<ProblemKey, (t: Track) => boolean> = {
-  fake_lossless: (t) => hasFlag(t, 'fake_lossless', 'maybe_transcoded'),
+  fake_lossless: esta((t) => hasFlag(t, 'fake_lossless', 'maybe_transcoded')),
   // los que se cortan "como fue grabado": de a poco, o de golpe con evidencia de que es del disco (decisión del 23/10/2026)
-  as_recorded: (t) => hasFlag(t, 'as_recorded', 'cut20_trusted'),
+  as_recorded: esta((t) => hasFlag(t, 'as_recorded', 'cut20_trusted')),
   // sin pérdida que se cortan en seco justo donde corta un MP3 de ~256: pueden venir de uno (core/analysis/grade.ts)
-  mp3like: (t) => hasFlag(t, 'cut20_mp3like'),
-  upscaled: (t) => hasFlag(t, 'upscaled', 'reencoded'),
-  fake_hires: (t) => hasFlag(t, 'fake_hires', 'fake_24bit'),
-  low: (t) => esMala(t.grade), // de fábrica D y F; con el ajuste de cada uno, problemTest
-  damaged: (t) => !!t.error || hasFlag(t, 'damaged'),
-  no_tags: (t) => display(t).fromName,
+  mp3like: esta((t) => hasFlag(t, 'cut20_mp3like')),
+  upscaled: esta((t) => hasFlag(t, 'upscaled', 'reencoded')),
+  fake_hires: esta((t) => hasFlag(t, 'fake_hires', 'fake_24bit')),
+  low: esta((t) => esMala(t.grade)), // de fábrica D y F; con el ajuste de cada uno, problemTest
+  damaged: esta((t) => !!t.error || hasFlag(t, 'damaged')),
+  no_tags: esta((t) => display(t).fromName),
   missing: (t) => !!t.missing,
-  rekordbox: (t) => ['wma', 'ogg', 'oga', 'opus', 'webm'].includes(t.ext),
-  bpm_doubtful: (t) => hasFlag(t, 'bpm_doubtful'),
-  silence: (t) => hasFlag(t, 'silence_start', 'silence_end'),
+  rekordbox: esta((t) => ['wma', 'ogg', 'oga', 'opus', 'webm'].includes(t.ext)),
+  bpm_doubtful: esta((t) => hasFlag(t, 'bpm_doubtful')),
+  silence: esta((t) => hasFlag(t, 'silence_start', 'silence_end')),
 }
 
 /** El filtro de un problema; el de mala calidad sigue el ajuste "Cuenta como mala desde" (shared/nota-mala.ts). */
 export const problemTest = (k: ProblemKey, desde?: NotaDesde): ((t: Track) => boolean) =>
-  k === 'low' && desde ? (t) => esMala(t.grade, desde) : PROBLEM_TESTS[k]
+  k === 'low' && desde ? esta((t) => esMala(t.grade, desde)) : PROBLEM_TESTS[k]
 
 export type SortKey = 'order' | 'artist' | 'title' | 'album' | 'year' | 'genre' | 'format' | 'kbps' | 'sampleRate' | 'duration' | 'size' | 'folder' | 'grade' | 'bpm' | 'camelot' | 'energy'
 

@@ -5,6 +5,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { textos } from '@paila/shared/idioma'
+import { novedadDe, type Novedad } from '@paila/shared/novedades'
 
 // Lo que se ve si algo sale mal al buscar o bajar la versión nueva (Configuración → Actualizaciones).
 const T = textos({
@@ -134,4 +135,32 @@ export function rewriteLatestYml(text: string, sha512: string, size: number): st
   return text.replace(/\r\n/g, '\n').split('\n').map((l) => l
     .replace(/^(\s*-?\s*sha512:\s*).*$/, `$1${sha512}`)
     .replace(/^(\s+size:\s*)\d+\s*$/, `$1${size}`)).join('\n')
+}
+
+/**
+ * Dónde está escrito qué trae una versión: el mismo `docs/NOVEDADES.md` (o `.en.md`) que PAILA muestra en Configuración, pero el de
+ * la versión nueva. Con las versiones en GitHub, el archivo de esa versión (`v1.2.3`) y, si no está, el último; con otra dirección
+ * (las pruebas), un `NOVEDADES.md` al lado de `latest.yml`.
+ */
+export function urlsNovedades(feed: string, version: string, idioma: 'es' | 'en'): string[] {
+  const archivo = idioma === 'en' ? 'NOVEDADES.en.md' : 'NOVEDADES.md'
+  const gh = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/releases\//.exec(feed)
+  if (!gh) return [`${trimSlash(feed)}/${archivo}`]
+  return [`v${version}`, 'HEAD'].map((ref) => `https://raw.githubusercontent.com/${gh[1]}/${gh[2]}/${ref}/docs/${archivo}`)
+}
+
+/**
+ * Qué trae la versión nueva (su entrada de las novedades), para mostrarlo en el aviso antes de instalar. Null si no se pudo leer o
+ * esa versión no tiene entrada: el aviso sale igual, sin la lista. Nunca falla.
+ */
+export async function novedadDeVersion(feed: string, version: string, idioma: 'es' | 'en', opts: { fetch?: typeof fetch } = {}): Promise<Novedad | null> {
+  for (const url of urlsNovedades(feed, version, idioma)) {
+    try {
+      const r = await (opts.fetch ?? fetch)(url, { redirect: 'follow' })
+      if (!r.ok) continue
+      const n = novedadDe(await r.text(), version)
+      if (n) return n
+    } catch { /* sin internet, o no está: se prueba la siguiente */ }
+  }
+  return null
 }

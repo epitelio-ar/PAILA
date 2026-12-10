@@ -38,7 +38,7 @@ const T = textos({
   vacia: { es: 'Todavía no hay playlists. Creá una con los botones de arriba, o traé una con «Traer una lista».', en: 'There are no playlists yet. Create one with the buttons above, or bring one in with "Bring in a list".' },
   traer: { es: 'Traer una lista', en: 'Bring in a list' },
   carpetas: { es: 'Carpetas → Playlists', en: 'Folders → Playlists' },
-  soltar: { es: 'Soltá temas de «Tu música» sobre una playlist para agregarlos.', en: 'Drop tracks from "Your music" onto a playlist to add them.' },
+  soltar: { es: 'Para agregarle temas a una playlist: en «Tu música», arrastralos hasta su nombre en el menú de la izquierda.', en: 'To add tracks to a playlist: in "Your music", drag them onto its name in the menu on the left.' },
 })
 
 /** El mosaico se arma recién cuando la tarjeta entra en pantalla: con 66 playlists no se piden 66 tapas de golpe. */

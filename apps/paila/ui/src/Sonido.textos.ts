@@ -48,6 +48,7 @@ export const T = textos({
   siAplicar: { es: 'Sí, aplicar', en: 'Yes, apply' },
   nuevos: { es: (k: number) => `${cant(k, 'tema que no tenías llegó', 'temas que no tenías llegaron')}.`, en: (k: number) => `${cant(k, 'track you were missing', 'tracks you were missing')} arrived.` },
   pasar: { es: 'Pasar a tu Música', en: 'Move to your Music' },
+  otrosMas: { es: (k: number) => `… y ${cant(k, 'más', 'más')}, en la Bandeja.`, en: (k: number) => `… and ${cant(k, 'more', 'more')}, in the Inbox.` },
   otros: { es: (k: number) => `${cant(k, 'no sirvió o hay que mirarlo', 'no sirvieron o hay que mirarlos')}`, en: (k: number) => `${cant(k, "didn't qualify or needs a look", "didn't qualify or need a look")}` },
   verBandeja: { es: 'Ver en la Bandeja', en: 'See in the Inbox' },
   arreglosTitulo: { es: 'Arreglos de sonido', en: 'Sound fixes' },

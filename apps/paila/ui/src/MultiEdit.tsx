@@ -1,6 +1,7 @@
 // Panel de edición de varios temas a la vez: cambiar tags en conjunto y aplicar acciones sobre la selección.
 import { Icon } from './icons'
 import { useState } from 'react'
+import { mejorarConNapia } from './napiaMejorar'
 import { useEffect } from 'react'
 import type { EditableField, PendingChange, SavedAction, TagAction, Track } from '@paila/shared/types'
 import { Aviso, Boton } from '@paila/diseno'
@@ -122,7 +123,7 @@ export default function MultiEdit({ tracks, pending, onStage, onAction, onClose 
       <h3>{T.seleccionados(tracks.length)}</h3>
       <p className="muted small">{T.intro}</p>
       <button className="link" onClick={onClose}>{T.quitar}</button>
-      <div className="row"><Boton variant="ghost" size="sm" onClick={() => void window.paila.mejorarConNapia(ids)} title={T.mejorarNapiaTip}>{T.mejorarNapia(tracks.length)}</Boton></div>
+      <div className="row"><Boton variant="ghost" size="sm" onClick={() => void mejorarConNapia(ids)} title={T.mejorarNapiaTip}>{T.mejorarNapia(tracks.length)}</Boton></div>
       {editable.length < tracks.length && <Aviso>{T.wma(tracks.length - editable.length)}</Aviso>}
 
       <section>

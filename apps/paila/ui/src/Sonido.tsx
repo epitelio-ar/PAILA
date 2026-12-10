@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ApplyResult, EjemploSonido, QueMandar, ResumenSonido } from '@paila/shared/types'
 import { Aviso, Boton, Cabecera, Info } from '@paila/diseno'
 import NapiaBanda, { useEstadoNapia } from './NapiaBanda'
-import { ConfirmarBoton } from './Confirmar'
+import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
 import { InboxAddModal } from './InboxPlan'
 import RastroBajadas from './RastroBajadas'
 import { useAlCambiarCambios } from './hooks/useChanges'
@@ -23,6 +23,7 @@ export default function Sonido({ rastro, onGo, onStaged, onApply }: { rastro?: {
   const [r, setR] = useState<ResumenSonido | null>(null)
   const [mandando, setMandando] = useState<QueMandar | null>(null)
   const [pasar, setPasar] = useState(false)
+  const [res, setRes] = useState<ResultadoTanda | null>(null) // lo que pasó con «Pasar a tu Música» (cuántos entraron, cuáles no y por qué)
   const cargar = useCallback(async () => { try { setR(await window.paila.sonidoResumen()); onStaged() } catch (e) { toast(clean(e), 'error') } }, [onStaged])
   useEffect(() => { void cargar() }, [cargar])
   // lo que llega: cada archivo que la Bandeja termina de revisar, y cuando NAPIA cuenta uno más
@@ -90,11 +91,13 @@ export default function Sonido({ rastro, onGo, onStaged, onApply }: { rastro?: {
           </div>
         )}
         {l && l.revisando > 0 && (l.mejores.length > 0 || l.otros.length > 0) && <p className="small muted">{T.revisando(l.revisando)}</p>}
+        {res && <Resultado r={res} onCerrar={() => setRes(null)} />}
         {l && l.nuevos > 0 && <div className="row"><span>{T.nuevos(l.nuevos)}</span><Boton variant="ghost" onClick={() => setPasar(true)}>{T.pasar}</Boton></div>}
         {l && l.otros.length > 0 && (
           <details className="son-otros">
-            <summary>{T.otros(l.otros.length)}</summary>
+            <summary>{T.otros(l.otrosN)}</summary>
             <ul className="son-lista">{l.otros.map((o) => <li key={o.path}><b className="ellipsis">{o.name}</b><span className="muted small ellipsis">{o.frase}</span></li>)}</ul>
+            {l.otrosN > l.otros.length && <p className="muted small">{T.otrosMas(l.otrosN - l.otros.length)}</p>}
             <button className="link" onClick={() => onGo('inbox')}>{T.verBandeja}</button>
           </details>
         )}
@@ -110,7 +113,7 @@ export default function Sonido({ rastro, onGo, onStaged, onApply }: { rastro?: {
         </div>
       </section>
       {r && !r.suenanMal.n && !r.faltan.n && !l?.mejores.length && <Aviso tone="ok">{T.todoBien}</Aviso>}
-      {pasar && <InboxAddModal onClose={() => setPasar(false)} onDone={() => { setPasar(false); void cargar() }} />}
+      {pasar && <InboxAddModal onClose={() => setPasar(false)} onDone={(x) => { setPasar(false); setRes(x); void cargar() }} />}
     </div>
   )
 }

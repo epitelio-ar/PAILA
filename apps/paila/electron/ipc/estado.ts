@@ -3,6 +3,7 @@
 import path from 'node:path'
 import { ipcMain } from 'electron'
 import { Estado } from '@paila/core/estado'
+import { fuentesActivas, SIN_CLAVES } from '@paila/core/official-run'
 import { EstadoHilo } from '@paila/core/estado-hilo'
 import { Hilo } from '@paila/core/hilo'
 import type { DupsJob } from '@paila/core/dupsworker'
@@ -16,7 +17,9 @@ export function registerEstado(c: Ctx): Estado {
   const hilo = new EstadoHilo(path.join(__dirname, 'estado-worker.js'))
   // los repetidos también: comparar huellas trababa hasta 3 s cada vez que el análisis sumaba una (08/12)
   const dups = new Hilo<DupsJob, DupGroup[]>(path.join(__dirname, 'dups-worker.js'), false)
-  const base = () => ({ file: path.join(c.userData, 'paila.db'), roots: Object.fromEntries(c.lib.roots().filter((r) => r.available).map((r) => [r.id, r.path])), idioma: idioma() })
+  // las mismas fuentes que usa Completar desde internet: así el Inicio y esa pantalla cuentan lo mismo
+  const fuentes = () => (c.onlineKeys ? fuentesActivas(c.onlineKeys(), c.useDeezer?.() !== false) : SIN_CLAVES)
+  const base = () => ({ file: path.join(c.userData, 'paila.db'), roots: Object.fromEntries(c.lib.roots().filter((r) => r.available).map((r) => [r.id, r.path])), idioma: idioma(), fuentes: fuentes() })
   const estado = new Estado(c.lib.db, {
     pathOf: (id) => c.lib.trackPath(id),
     organizer: c.organizer,
@@ -24,6 +27,7 @@ export function registerEstado(c: Ctx): Estado {
     // con el análisis corriendo, la ventana lo pide con cada tema: contar todo cada vez dejaba PAILA clavada (05/12)
     respiro: 30_000,
     pesadas: () => hilo.contar(base()),
+    fuentes,
     buscarRepetidos: () => dups.correr(base()),
   })
   ipcMain.handle('estado:leer', () => estado.leer())

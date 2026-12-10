@@ -11,6 +11,7 @@ import { Hilo } from '@paila/core/hilo'
 import type { PapeleraJob } from '@paila/core/papeleraworker'
 import { registerEstado } from './estado'
 import { guardarRepetidos, repetidosAlDia } from '@paila/core/repetidos-guardados'
+import { quietosPorPares } from '@paila/core/revision-armar'
 import type { OrganizeOptions, TrashSummary } from '@paila/shared/types'
 import { cant, textos } from '@paila/shared/idioma'
 
@@ -76,7 +77,8 @@ export function registerCleanup(c: Ctx) {
   // (core/organizer-futuro.ts). Lo que mueve se suma a la lista única y se aplica con todo lo demás (ipc/aplicar.ts).
   // en un hilo aparte: con 5.000 temas tarda ~1 s y trababa la ventana al abrir Organizar (08/12)
   const planes = planEnHilo(c)
-  ipcMain.handle('org:plan', (_e, o: OrganizeOptions) => planes(o, true))
+  // sin los temas de un «¿son el mismo?» sin contestar, que al aplicar no se mueven: así la vista previa cuenta lo mismo que Ordenar y el Inicio
+  ipcMain.handle('org:plan', (_e, o: OrganizeOptions) => planes(o, true, quietosPorPares(lib.db)))
   ipcMain.handle('org:batches', () => organizer.batches())
   ipcMain.handle('org:undo', (_e, id: number) => c.withPaused(() => organizer.undo(id)))
 

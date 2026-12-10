@@ -3,7 +3,7 @@
 import { Icon } from './icons'
 import { useEffect, useState } from 'react'
 import type { DictEntry, KeyService, KeyStatus, OnlineKeysStatus } from '@paila/shared/types'
-import { toast } from './toast'
+import { avisarError, toast } from './toast'
 import BpmRanges from './BpmRanges'
 import { Aviso, Boton, Casilla, Info, Pildora, useCabina, Cabecera, Rico } from '@paila/diseno'
 import { fechaHora } from '@paila/shared/idioma'
@@ -93,7 +93,7 @@ function Dictionary() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [q, setQ] = useState('')
-  useEffect(() => { window.paila.dictList().then(setList) }, [])
+  useEffect(() => { window.paila.dictList().then(setList).catch(avisarError) }, [])
   const add = async () => { setList(await window.paila.dictSet(from, to)); setFrom(''); setTo('') }
   const exp = async () => { const m = await window.paila.dictExport(); if (m) toast(m) }
   const imp = async () => {
@@ -141,7 +141,7 @@ export default function Settings({ onGo }: { onGo: (p: PageKey) => void }) {
   const [cabina, setCabina] = useCabina()
   const [atajoG, setAtajoG] = useAtajoG()
   const [avanzado, setAvanzado] = useAvanzado()
-  useEffect(() => { window.paila.onlineKeys().then(setSt) }, [])
+  useEffect(() => { window.paila.onlineKeys().then(setSt).catch(avisarError) }, [])
   return (
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} />

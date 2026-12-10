@@ -39,6 +39,8 @@ export interface StemsHecho {
   /** Cada parte que salió (ruta completa), en el orden en que se muestran. */
   partes: Partial<Record<StemsParte, string | null>>
   available: boolean
+  /** La carpeta donde quedaron ya no está en PAILA (se sacó de «Tus discos»): no es un disco desconectado. */
+  quitada?: boolean
 }
 
 export interface StemsInfo {

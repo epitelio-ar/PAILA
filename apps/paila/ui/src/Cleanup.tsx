@@ -1,15 +1,18 @@
 // Pantalla Papelera: lo que PAILA sacó de la biblioteca, restaurarlo o vaciarla. (Duplicados está en Duplicates.tsx.)
 import { useEffect, useMemo, useState } from 'react'
+import { partirReemplazos, seDeshace } from './papeleraReemplazos'
 import type { BackupInfo, PurgeResult, ReplacementEntry, TrashBatch, TrashFolder, TrashItem, TrashResult, TrashUsage } from '@paila/shared/types'
 import { bytes, n } from './format'
 import { Aviso, Boton, Cabecera, Info, Rico } from '@paila/diseno'
 import { textos, cant, fecha, fechaHora, lista } from '@paila/shared/idioma'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
 import { papeleraCambio, tomarPedidoVaciar } from './papelera'
+import { useAlCambiarCambios } from './hooks/useChanges'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const base = (rel: string) => rel.split('/').pop() ?? rel
 const dir = (rel: string) => rel.split('/').slice(0, -1).join('/')
+const TOPE_TANDA = 500
 /** Cuánto ocupan en la papelera las tandas de estos tipos. */
 const byKindOf = (u: TrashUsage, k: TrashFolder['kind'][]) => u.folders.filter((f) => k.includes(f.kind)).reduce((s, f) => s + f.bytes, 0)
 
@@ -33,6 +36,7 @@ const T = textos({
   tandasAviso: { es: 'Los reemplazos y conversiones cuyo original esté en esas tandas tampoco se van a poder deshacer.', en: 'Replacements and conversions whose original is in those batches can no longer be undone either.' },
   borrando: { es: 'Borrando…', en: 'Deleting…' },
   borrar: { es: (t: string) => `Borrar ${t} para siempre`, en: (t: string) => `Delete ${t} for good` },
+  motivoDup: { es: 'Duplicados', en: 'Duplicates' },
   archivos: { es: (k: number) => cant(k, 'archivo', 'archivos'), en: (k: number) => cant(k, 'file', 'files') },
   reempHecho: { es: (rel: string) => `Se deshizo el reemplazo. Como el tema se había movido o renombrado después, el archivo anterior volvió a ese lugar: ${rel}.`, en: (rel: string) => `The replacement was undone. Since the track had been moved or renamed afterwards, the previous file went back to this place: ${rel}.` },
   reempHechoSimple: { es: 'Se deshizo el reemplazo: volvió el archivo anterior.', en: 'The replacement was undone: the previous file is back.' },
@@ -68,6 +72,7 @@ const T = textos({
   vaciarBoton: { es: 'Vaciar papelera…', en: 'Empty trash…' },
   nadaRestaurar: { es: 'No hay temas en la papelera para restaurar.', en: 'There are no tracks in the trash to restore.' },
   reemplazos: { es: 'Reemplazos', en: 'Replacements' },
+  repsViejos: { es: (k: number) => `${cant(k, 'reemplazo que ya no se puede deshacer', 'reemplazos que ya no se pueden deshacer')} (ver)`, en: (k: number) => `${cant(k, 'replacement that can no longer be undone', 'replacements that can no longer be undone')} (show)` },
   deshecho: { es: ' · deshecho', en: ' · undone' },
   yaNoSePuede: { es: (d: string) => ` · ya no se puede deshacer: se vació la papelera el ${d}`, en: (d: string) => ` · can no longer be undone: the trash was emptied on ${d}` },
   restaurarElegidos: { es: (k: number) => `Restaurar los elegidos (${k})`, en: (k: number) => `Restore the selected ones (${k})` },
@@ -76,7 +81,9 @@ const T = textos({
   deshacerRepsPreg: { es: (k: number) => (k === 1 ? '¿Restaurar el archivo anterior de 1 reemplazo?' : `¿Restaurar los archivos anteriores de ${k} reemplazos?`), en: (k: number) => (k === 1 ? 'Restore the previous file of 1 replacement?' : `Restore the previous files of ${k} replacements?`) },
   reempVarios: { es: (k: number) => (k === 1 ? 'Se restauró 1 reemplazo.' : `Se restauraron ${k} reemplazos.`), en: (k: number) => (k === 1 ? '1 replacement was restored.' : `${k} replacements were restored.`) },
   restaurarTodo: { es: 'Restaurar todo', en: 'Restore all' },
-  yMas: { es: (k: number) => `… y ${k} más`, en: (k: number) => `… and ${k} more` },
+  yMas: { es: (k: number) => `Ver ${k === 1 ? 'el que falta' : `los otros ${n(k)}`}`, en: (k: number) => `Show the other ${n(k)}` },
+  verMenos: { es: 'Ver menos', en: 'Show less' },
+  masArchivos: { es: (k: number) => `… y ${cant(k, 'archivo', 'archivos')} más. «Restaurar todo» los trae a todos.`, en: (k: number) => `… and ${cant(k, 'more file', 'more files')}. “Restore all” brings them all back.` },
 })
 
 /**
@@ -139,11 +146,27 @@ export function TrashPage({ onChanged }: { onChanged: () => void }) {
   const [backups, setBackups] = useState<BackupInfo[]>([])
   const [purging, setPurging] = useState(false)
   const load = async () => {
-    setBatches(await window.paila.trashBatches()); setItems(await window.paila.trashItems()); setReps(await window.paila.replacements())
-    setUsage(await window.paila.trashUsage()); setBackups(await window.paila.backupsTrashed())
+    try {
+      setBatches(await window.paila.trashBatches()); setItems(await window.paila.trashItems()); setReps(await window.paila.replacements())
+      setUsage(await window.paila.trashUsage()); setBackups(await window.paila.backupsTrashed())
+    } catch (e) { setMsg(clean(e)) } // el disco desconectado o la base ocupada: se dice, no queda la pantalla vacía sin explicación
   }
+  // lo que se aplica o se deshace desde la barra de arriba con esta pantalla abierta (una tanda nueva, una que volvió)
+  useAlCambiarCambios(() => { void load() })
   const [sel, setSel] = useState<Set<number>>(new Set())
-  const deshacibles = reps.filter((r) => !r.undone && !r.purgedAt)
+  const [abiertas, setAbiertas] = useState<Set<number>>(new Set()) // las tandas con «Ver los otros N» abierto
+  const { vivos: deshacibles, viejos: repsViejos } = partirReemplazos(reps)
+  const filaRep = (r: ReplacementEntry) => {
+    const puede = seDeshace(r)
+    return (
+      <label key={r.id} className={`box ${puede ? 'clicable' : ''}`} style={puede ? undefined : { cursor: 'default' }}>
+        <div className="box-head">
+          {puede && <input type="checkbox" checked={sel.has(r.id)} onChange={(e) => setSel((p) => { const t = new Set(p); e.target.checked ? t.add(r.id) : t.delete(r.id); return t })} />}
+          <b>{base(r.oldRel)}</b><span className="muted small"> → {base(r.newRel)} · {fechaHora(r.createdAt)}{r.undone ? T.deshecho : ''}{!r.undone && r.purgedAt ? T.yaNoSePuede(day(r.purgedAt)) : ''}</span>
+        </div>
+      </label>
+    )
+  }
   const elegidos = deshacibles.filter((r) => sel.has(r.id))
   const undoReps = async () => {
     try {
@@ -151,7 +174,7 @@ export function TrashPage({ onChanged }: { onChanged: () => void }) {
       for (const r of elegidos) { ultimo = await window.paila.undoReplacement(r.id); ok++ }
       setSel(new Set()); setMsg(null)
       setRes({ hechos: ok === 1 && ultimo ? (ultimo.followed ? T.reempHecho(ultimo.rel) : T.reempHechoSimple) : T.reempVarios(ok) })
-      onChanged(); await load()
+      onChanged(); await load(); papeleraCambio()
     } catch (e) { setMsg(clean(e)); await load() }
   }
   // desde el aviso del Inicio ("Vaciar…"): abre con el panel de vaciar, que pide confirmar como siempre
@@ -221,28 +244,29 @@ export function TrashPage({ onChanged }: { onChanged: () => void }) {
               <button className="link small" onClick={() => setSel(new Set(sel.size === deshacibles.length ? [] : deshacibles.map((r) => r.id)))}>{sel.size === deshacibles.length ? T.ningunoElegido : T.elegirTodos}</button>
             </div>
           )}
-          <div className="lista-filas">{reps.map((r) => {
-            const puede = !r.undone && !r.purgedAt
-            return (
-              <label key={r.id} className={`box ${puede ? 'clicable' : ''}`}>
-                <div className="box-head">
-                  {puede && <input type="checkbox" checked={sel.has(r.id)} onChange={(e) => setSel((p) => { const t = new Set(p); e.target.checked ? t.add(r.id) : t.delete(r.id); return t })} />}
-                  <b>{base(r.oldRel)}</b><span className="muted small"> → {base(r.newRel)} · {fechaHora(r.createdAt)}{r.undone ? T.deshecho : ''}{!r.undone && r.purgedAt ? T.yaNoSePuede(day(r.purgedAt)) : ''}</span>
-                </div>
-              </label>
-            )
-          })}</div>
+          {deshacibles.length > 0 && <div className="lista-filas">{deshacibles.map(filaRep)}</div>}
+          {/* los que ya no se pueden deshacer: al fondo y plegados (papeleraReemplazos.ts) */}
+          {repsViejos.length > 0 && <details style={{ marginTop: 'var(--sp-2)' }}>
+            <summary className="muted small" style={{ cursor: 'pointer' }}>{T.repsViejos(repsViejos.length)}</summary>
+            <div className="lista-filas">{repsViejos.map(filaRep)}</div>
+          </details>}
         </>
       )}
       {live.map((b) => (
         <div key={b.batchId} className="box">
           <div className="box-head">
             <b>{fechaHora(b.createdAt)}</b>
-            <span className="muted small"> {b.reason ?? ''} · {T.archivos(items.filter((i) => i.batchId === b.batchId).length)} · {bytes(items.filter((i) => i.batchId === b.batchId).reduce((s, i) => s + i.size, 0))}</span>
+            <span className="muted small"> {b.reason === 'Duplicados' /* idioma-ok: así lo guarda PAILA; se muestra en el idioma de la app */ ? T.motivoDup : b.reason ?? ''} · {T.archivos(items.filter((i) => i.batchId === b.batchId).length)} · {bytes(items.filter((i) => i.batchId === b.batchId).reduce((s, i) => s + i.size, 0))}</span>
             <span className="push-right"><ConfirmarBoton size="sm" variant="ghost" onSi={() => restore(b)} deshacer="atras" pregunta={T.restaurarPreg(items.filter((i) => i.batchId === b.batchId).length)}>{T.restaurarTodo}</ConfirmarBoton></span>
           </div>
-          {items.filter((i) => i.batchId === b.batchId).slice(0, 8).map((i) => <div key={i.id} className="box-row" style={{ gridTemplateColumns: '1fr auto', cursor: 'default' }}><span className="ellipsis"><b>{base(i.rel)}</b> <span className="muted small">{dir(i.rel)}</span></span><span className="muted small">{bytes(i.size)}</span></div>)}
-          {items.filter((i) => i.batchId === b.batchId).length > 8 && <div className="muted small box-row" style={{ gridTemplateColumns: '1fr' }}>{T.yMas(items.filter((i) => i.batchId === b.batchId).length - 8)}</div>}
+          {items.filter((i) => i.batchId === b.batchId).slice(0, abiertas.has(b.batchId) ? TOPE_TANDA : 8).map((i) => <div key={i.id} className="box-row" style={{ gridTemplateColumns: '1fr auto', cursor: 'default' }}><span className="ellipsis"><b>{base(i.rel)}</b> <span className="muted small">{dir(i.rel)}</span></span><span className="muted small">{bytes(i.size)}</span></div>)}
+          {/* un botón de verdad: antes era un renglón con la manito que no hacía nada, y lo demás de la tanda no se podía ver */}
+          {items.filter((i) => i.batchId === b.batchId).length > 8 && (
+            <button className="link small" onClick={() => setAbiertas((s) => { const t = new Set(s); t.has(b.batchId) ? t.delete(b.batchId) : t.add(b.batchId); return t })}>
+              {abiertas.has(b.batchId) ? T.verMenos : T.yMas(items.filter((i) => i.batchId === b.batchId).length - 8)}
+            </button>
+          )}
+          {abiertas.has(b.batchId) && items.filter((i) => i.batchId === b.batchId).length > TOPE_TANDA && <div className="muted small">{T.masArchivos(items.filter((i) => i.batchId === b.batchId).length - TOPE_TANDA)}</div>}
         </div>
       ))}
     </div>

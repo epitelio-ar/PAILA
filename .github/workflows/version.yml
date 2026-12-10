@@ -20,6 +20,10 @@ on:
         description: 'Crear el borrador de la versión en GitHub Releases'
         type: boolean
         default: false
+      ensayo:
+        description: 'Ensayo: hace todo el borrador (archivos, huellas, nota) sin crearlo; correrlo después de cambiar el armado'
+        type: boolean
+        default: false
       mac:
         description: 'Armar también los .dmg de Mac'
         type: boolean
@@ -263,12 +267,12 @@ jobs:
   borrador:
     name: Borrador de la versión
     needs: [windows, mac]
-    if: ${{ !cancelled() && inputs.publicar && needs.windows.result == 'success' && (needs.mac.result == 'success' || needs.mac.result == 'skipped') }}
+    if: ${{ !cancelled() && (inputs.publicar || inputs.ensayo) && needs.windows.result == 'success' && (needs.mac.result == 'success' || needs.mac.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # con "Required reviewers" en Settings → Environments → publicar, el borrador espera el OK del dueño del repositorio
     # antes de crearlo; si el entorno no tiene reglas, GitHub lo crea solo y no frena
-    environment: publicar
+    environment: ${{ inputs.ensayo && 'ensayo' || 'publicar' }}
     steps:
       # para la nota de la versión (docs/NOVEDADES*.md y scripts/notas-version.mjs)
       - uses: actions/checkout@v6
@@ -292,6 +296,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ needs.windows.outputs.version }}
+          ENSAYO: ${{ inputs.ensayo }}
         run: |
           ls -lR armado
           # download-artifact v5+ deja un artefacto solo (sin Mac) suelto en armado/, sin su subcarpeta: se buscan los archivos donde estén
@@ -303,5 +308,8 @@ jobs:
           # la nota sale de docs/NOVEDADES.md y NOVEDADES.en.md; sin la entrada de esta versión, corta
           # arriba de todo, los links para bajar (solo los archivos que se suben)
           node repo/scripts/notas-version.mjs "$V" nota.md "${archivos[@]}"
+          # sin los dos instaladores y latest.yml, corta antes de crear nada
+          for x in "PAILA-instalador-$V.exe" "PAILA-portable-$V.exe" latest.yml; do printf '%s\n' "${archivos[@]}" | grep -q "/$x$" || { echo "Falta $x"; exit 1; }; done
+          if [ "$ENSAYO" = "true" ]; then echo "Ensayo: el borrador saldría con ${#archivos[@]} archivos y esta nota:"; cat nota.md; exit 0; fi
           gh release create "v$V" "${archivos[@]}" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "PAILA $V" \
             --notes-file nota.md

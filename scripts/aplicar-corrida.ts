@@ -137,7 +137,8 @@ async function aplicar() {
   }
   // riesgo 2: tres archivos cambiados "por afuera" después de proponerlos (en la copia): no se tienen que tocar
   const tocados: Corrida['tocados'] = []
-  const tocar = (id: number, que: string) => { const p = pathOf(id)!; fs.appendFileSync(p, Buffer.alloc(128)); const t = new Date(Date.now() + 120_000); fs.utimesSync(p, t, t); tocados.push({ id, rel: lib.trackPath(id)!.slice(root.length + 1).split(path.sep).join('/'), que }) }
+  // con la biblioteca ya ordenada puede no haber repetidos seguros, o nada que cumpla: ese control se saltea (09/12)
+  const tocar = (id: number | undefined, que: string) => { if (id == null) { log(`Sin tema para tocar por afuera (${que}): ese control no corre.`); return } const p = pathOf(id)!; fs.appendFileSync(p, Buffer.alloc(128)); const t = new Date(Date.now() + 120_000); fs.utimesSync(p, t, t); tocados.push({ id, rel: lib.trackPath(id)!.slice(root.length + 1).split(path.sep).join('/'), que }) }
   const conTags = new Set(paraAplicar(lib.db, c.changes).filter((x) => x.id > 0 && x.field !== 'folderCover').map((x) => x.fileId))
   const conMover = new Set(mover.map((m) => m.fileId))
   tocar([...papSi][0], 'papelera')
@@ -148,7 +149,19 @@ async function aplicar() {
   log(`En la lista: ${cuenta((x) => x.field === 'papelera')} a la papelera, ${cuenta((x) => x.id > 0 && x.field !== 'folderCover')} cambios de nombre/tags en ${conTags.size} temas, ${cuenta((x) => x.field === 'mover')} se mueven, ${tapas.length} cover.jpg. Tocados por afuera: ${tocados.map((t) => `${t.que} ${t.rel}`).join(' · ')}`)
   guardar({ ...cor, tocados, tapas })
   const t0 = Date.now()
-  const r = await lib.ops.run('corrida: aplicar', () => aplicarTodo({ db: lib.db, changes: c.changes, trash: c.trash, organizer: c.organizer }))
+  // auditoría del 09/12: el Aplicar de Ordenar manda solo sus números. Algo más en la lista (acá, un comentario en un tema que no
+  // es de la muestra) tiene que quedar sin aplicar y su archivo sin tocar.
+  const aparte = visibles(lib).map((f) => f.id).find((id) => !conTags.has(id) && !conMover.has(id) && !papSi.has(id) && /\.(mp3|flac)$/i.test(pathOf(id) ?? ''))!
+  c.changes.stage([aparte], 'comment', 'auditoría: esto no es de Ordenar')
+  const afuera = paraAplicar(lib.db, c.changes).filter((x) => x.fileId === aparte && x.field === 'comment').map((x) => x.id)
+  const huella = fs.statSync(pathOf(aparte)!)
+  const ids = paraAplicar(lib.db, c.changes).filter((x) => !x.error && !afuera.includes(x.id)).map((x) => x.id)
+  const r = await lib.ops.run('corrida: aplicar', () => aplicarTodo({ db: lib.db, changes: c.changes, trash: c.trash, organizer: c.organizer }, { ids }))
+  const sigue = paraAplicar(lib.db, c.changes).some((x) => afuera.includes(x.id)), igual = fs.statSync(pathOf(aparte)!)
+  log(afuera.length === 1 && sigue && igual.size === huella.size && igual.mtimeMs === huella.mtimeMs
+    ? 'Aplicar por números: lo que no se pidió (1 comentario) quedó en la lista y su archivo no se tocó.'
+    : `PROBLEMA: lo que no se pidió aplicar ${sigue ? 'quedó en la lista' : 'YA NO ESTÁ en la lista'} y su archivo ${igual.size === huella.size && igual.mtimeMs === huella.mtimeMs ? 'no cambió' : 'CAMBIÓ'} (${afuera.length} en la lista)`)
+  descartar(lib.db, c.changes, afuera)
   log(`Aplicar único en ${seg(t0)}: ${JSON.stringify(r.partes)} · tanda ${r.tanda} · ${r.failed.length} no se pudieron:`)
   const motivos = new Map<string, number>()
   for (const f of r.failed) motivos.set(f.error, (motivos.get(f.error) ?? 0) + 1)

@@ -20,9 +20,12 @@
 .top { grid-area: top; display: flex; align-items: center; gap: var(--sp-4); padding: 0 var(--sp-4); background: var(--panel); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; width: calc(var(--side-w) - 28px); font-weight: 800; letter-spacing: 4px; color: var(--accent); font-size: 17px; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 .brand img { width: 32px; height: 32px; border-radius: 6px; flex: none; }
-.searchbox { position: relative; flex: 1; max-width: 560px; color: var(--muted); }
+.searchbox { position: relative; flex: 1; max-width: 560px; color: var(--muted); display: flex; align-items: center; gap: 10px; }
 .searchbox svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; }
-.searchbox input { width: 100%; }
+.searchbox input { flex: 1; min-width: 120px; width: 100%; }
+/* dónde busca la caja, y el paso a buscar en todo (Buscador.tsx) */
+.buscar-donde { flex: none; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.buscar-donde .donde { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
 .scanbox { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .scan-text { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
 

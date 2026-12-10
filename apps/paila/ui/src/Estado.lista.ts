@@ -78,7 +78,7 @@ export function renglones(e: EstadoColeccion): Renglon[] {
     // los repetidos "para decidir vos" se muestran, pero no son pendiente de PAILA: los decide la persona escuchándolos
     const aparte = g === 'repetidos' ? c.aparte ?? 0 : Math.min(c.aparte ?? 0, n)
     const hay = n > 0 || (g === 'repetidos' && aparte > 0)
-    out.push({ clave: g, titulo: TITULO[g], texto: (hay ? cuanto(g, n, aparte) : OK[g]) + extra, page: PAGINA[g], como: n > 0 ? 'falta' : 'hecho', lista: c.filas.length > 0 })
+    out.push({ clave: g, titulo: TITULO[g], texto: (hay ? cuanto(g, n, aparte) : OK[g]) + extra, page: PAGINA[g], como: n > 0 ? 'falta' : 'hecho', lista: c.filas.length > 0 || c.dejados > 0 }) // con todo «dejado como está» igual se abre: ahí está «Volver a contar»
   }
   return out
 }

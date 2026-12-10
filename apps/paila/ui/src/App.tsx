@@ -50,7 +50,7 @@ import AvisoChequeo from './AvisoChequeo'
 import { Icon } from './icons'
 import { JobsChip } from './jobs'; import Pestanas from './Pestanas'
 import logo from './assets/logo.png'
-import { PAGINA_DE_TRABAJO, paginaAlRecargar, type PageKey } from './nav'
+import { PAGINA_DE_TRABAJO, alIrATrabajo, antesDe, paginaAlRecargar, type PageKey } from './nav'
 import { etaText, useEta } from './eta'
 import { PROBLEMS } from './problems'
 import { bytes, n } from './format'
@@ -75,7 +75,7 @@ import DjOffer from './DjOffer'
 import { irAlContenido, useFocoEnPantalla, useIrA } from './atajos'
 import Recorrido, { pedirRecorrido } from './Recorrido'
 import Anotar from './Anotar'
-import { pasada, textoPausa } from './pausa'; import { alBuscar } from './buscarEn'; import { conTeclado } from './conTeclado'
+import { pasada, textoPausa } from './pausa'; import { alBuscar, dondeBusca } from './buscarEn'; import Buscador from './Buscador'; import { conTeclado } from './conTeclado'
 
 type View = { mode: 'library' } | { mode: 'add' } | { mode: 'adjust'; root: RootInfo }
 /** Escanear: si otra operación está moviendo o escribiendo archivos, PAILA dice qué y no escanea. */
@@ -87,7 +87,7 @@ export default function App() {
   const [page, setPageRaw] = useState<PageKey>(() => paginaAlRecargar() ?? 'home')
   // de dónde se vino a "Escuchando" (para volver con Esc)
   const [before, setBefore] = useState<PageKey>('home')
-  const setPage = (p: PageKey) => { if ((p === 'escuchando' || p === 'ficha') && page !== p) setBefore(page); setPageRaw(p) }
+  const setPage = (p: PageKey) => { setBefore(antesDe(before, page, p)); setPageRaw(p) }
   useIrA(setPage)
   const [playReq, setPlayReq] = useState<PlayRequest | null>(null)
   const [playingId, setPlayingId] = useState<number | null>(null)
@@ -101,7 +101,7 @@ export default function App() {
 
   const library = useLibrary()
   const { state, scan, stats, counts, version, loadTracks, refresh, trackById } = library
-  const { pending, setPending, ultimo, loadChanges, alProponer, stage, asResult } = useChanges(loadTracks)
+  const { pending, setPending, ultimo, loadChanges, alProponer, stage, descartar, asResult } = useChanges(loadTracks)
   // lo último del Historial puede cambiar desde cualquier pantalla (organizar, reemplazar…): se vuelve a pedir al cambiar de pantalla
   useEffect(() => { void loadChanges('pasar') }, [page, loadChanges])
   const { plNodes, setPlNodes, activePl, setActivePl, plIds, setPlIds, activeNode, reloadPlaylists, addToPlaylist, plAction } = usePlaylists(version)
@@ -139,7 +139,7 @@ export default function App() {
   const uso = usePlaylistsUso()
   useEffect(() => { if (activePl != null) uso.usada(activePl) }, [activePl, uso.usada])
   const importPlaylist = async () => { const m = await window.paila.importPlaylist(); if (m) { note(m); setPlNodes(await window.paila.playlists()) } }
-  const playPlaylist = async (id: number) => { const ids = await window.paila.playlistTracks(id); const pl = plNodes.find((x) => x.id === id); if (ids.length) setPlayReq({ kind: 'play', id: ids[0], ids, label: T.laPlaylist(pl?.name ?? ''), at: Date.now() }) }
+  const playPlaylist = async (id: number) => { const ids = await window.paila.playlistTracks(id); const pl = plNodes.find((x) => x.id === id); if (ids.length) setPlayReq({ kind: 'play', id: ids[0], ids, label: T.laPlaylist(pl?.name ?? ''), at: Date.now(), todo: true }); else toast(T.playlistVacia(pl?.name ?? ''), 'info') }
   const openPlaylist = (id: number) => { setActivePl(id); setProblem(null); setQuery(''); setSort({ key: 'order', dir: 1 }); setPage('library') }
   /** Borra una playlist (o carpeta) ya confirmada; si la abierta era esa o estaba adentro, vuelve a la biblioteca. */
   const deletePlaylist = (id: number) => plAction(async () => {
@@ -186,9 +186,9 @@ export default function App() {
     comprimidos: () => <Comprimidos />,
     playlists: () => <PlaylistsPage nodes={plNodes} fijadas={uso.fijadas} recientes={uso.recientes} onFijar={uso.fijar} onOpen={openPlaylist} onPlay={playPlaylist} onMerge={setMergeFor}
       onDrop={addToPlaylist} onDelete={deletePlaylist} onImport={importPlaylist} onGo={setPage}
-      onCreate={(name, k, parentId) => plAction(async () => { const t = await window.paila.createPlaylist(name, k, parentId); const mine = t.filter((x) => x.name === name).pop(); if (mine && parentId == null) openPlaylist(mine.id); return t })} />,
+      onCreate={(name, k, parentId) => plAction(async () => { const t = await window.paila.createPlaylist(name, k, parentId); const mine = t.filter((x) => x.name === name).pop(); if (mine && mine.kind !== 'folder' && parentId == null) openPlaylist(mine.id); return t })} />,
     folderpl: () => <FolderPlaylists onCreated={() => reloadPlaylists()} />,
-    ordenar: () => <Ordenar onApply={(o) => asResult(() => window.paila.applyChanges(undefined, o))} onStaged={alProponer} onGo={setPage} onPlay={playId} />,
+    ordenar: () => <Ordenar onApply={(ids, o) => asResult(() => window.paila.applyChanges(ids, o))} onStaged={alProponer} onGo={setPage} onPlay={playId} />,
     organize: () => <Organize stats={stats} onGo={setPage} pending={pending} onStaged={alProponer} />,
     dups: () => <Duplicates total={stats.music.total} pending={pending} onStaged={alProponer} roots={state.roots} />,
     trash: () => <TrashPage onChanged={loadTracks} />,
@@ -200,12 +200,9 @@ export default function App() {
     <div className={`app ${(selectedTrack && page !== 'ficha') || pickedCount > 1 ? 'with-detail' : ''}`}>
       <header className="top"><button className="saltar" onClick={irAlContenido}>{T.saltar}</button>
         <button type="button" className="brand" title={T.irInicio} onClick={() => setPage('home')}><img src={logo} alt="" /><span className="brand-name">PAILA</span></button>
-        <div className="searchbox">
-          <Icon name="search" size={15} />
-          <input type="search" placeholder={T.buscar} value={query}
-            onChange={(e) => { setQuery(e.target.value); setPage('library') }} />
-        </div>
-        <JobsChip onGo={(k) => { if (PAGINA_DE_TRABAJO[k]) setPage(PAGINA_DE_TRABAJO[k]) }} />
+        <Buscador query={query} onQuery={(q) => { setQuery(q); setPage('library') }} onTodo={() => showLibrary('todo')}
+          donde={dondeBusca({ playlist: activeNode?.name ?? null, coleccion: kind === 'todo' ? null : KINDS[kind].label, filtro: problem ? PROBLEMS.find((p) => p.key === problem)!.label : null })} />
+        <JobsChip onGo={(k) => { if (PAGINA_DE_TRABAJO[k]) { alIrATrabajo(k, page); setPage(PAGINA_DE_TRABAJO[k]) } }} />
         <Anotar page={page} />
         <div className="scanbox">
           {s.running ? (
@@ -234,7 +231,7 @@ export default function App() {
       <Sidebar
         page={page} onPage={setPage} kind={kind} activePl={activePl} onKind={showLibrary} counts={counts} droppedCount={dropped.length}
         playlists={plNodes} onOpenPlaylist={openPlaylist} onDropToPlaylist={addToPlaylist} onDeletePlaylist={deletePlaylist} vistas={vistas} uso={uso}
-        onCreatePlaylist={(name, k, parentId) => plAction(async () => { const t = await window.paila.createPlaylist(name, k, parentId); const mine = t.filter((x) => x.name === name).pop(); if (mine) openPlaylist(mine.id); return t })}
+        onCreatePlaylist={(name, k, parentId) => plAction(async () => { const t = await window.paila.createPlaylist(name, k, parentId); const mine = t.filter((x) => x.name === name).pop(); if (mine && mine.kind !== 'folder') openPlaylist(mine.id); return t })}
         onImportPlaylist={importPlaylist}
         roots={state.roots} onAdjust={(r) => setView({ mode: 'adjust', root: r })} onAddFolder={() => setView({ mode: 'add' })} />
 
@@ -242,7 +239,7 @@ export default function App() {
         <ChangesBar pending={pending} ultimo={ultimo} analyzing={s.running && s.job === 'analysis'}
           avisos={[...s.warnings.slice(0, 3), ...(s.warnings.length > 3 ? [T.avisosMas(s.warnings.length - 3)] : [])]}
           onApply={(ids, o) => asResult(() => window.paila.applyChanges(ids, o))}
-          onDiscard={async (ids) => setPending(await window.paila.discardChanges(ids))}
+          onDiscard={descartar}
           onUndo={(e) => asResult(() => window.paila.historyUndo(e.kind, e.id))} />
         {page === 'ficha' ? (
           <div className="page ficha-page">
@@ -255,13 +252,13 @@ export default function App() {
         ) : page === 'home' ? (
           <Home stats={stats} scan={s} playlists={plNodes} pendientes={pending.length} playingId={playingId} upNext={upNext} onGo={setPage} onOpenPlaylist={openPlaylist}
             onPlayPlaylist={playPlaylist}
-            onPlayAlbum={async (id, name) => { const ids = await window.paila.playerAlbum(id); setPlayReq({ kind: 'play', id: ids[0] ?? id, ids, label: T.elDisco(name), at: Date.now() }) }}
+            onPlayAlbum={async (id, name) => { const ids = await window.paila.playerAlbum(id); setPlayReq({ kind: 'play', id: ids[0] ?? id, ids, label: T.elDisco(name), at: Date.now(), todo: true }) }}
             onProblem={(p) => { setKind('musica'); setProblem(p); setPage('library') }} />
         ) : (<>
         {!activeNode && (
           <div className="biblio-cab">
             <span className="titulo">{query ? T.busqueda : kind === 'todo' ? T.todaBibliotecaTitulo : KINDS[kind].label}</span>
-            <span className="muted num">{query ? T.busquedaN(query, rows.ids.length) : T.temasPeso(counts[kind]?.n ?? rows.ids.length, bytes(counts[kind]?.bytes ?? 0))}</span>
+            <span className="muted num">{query ? T.busquedaN(query, rows.ids.length) : problem ? T.busquedaN(PROBLEMS.find((p) => p.key === problem)!.label, rows.ids.length) : T.temasPeso(counts[kind]?.n ?? rows.ids.length, bytes(counts[kind]?.bytes ?? 0))}</span>
             <TablaAcciones suggested={query || (problem ? PROBLEMS.find((p) => p.key === problem)!.label : kind === 'todo' ? T.todaBibliotecaTitulo : KINDS[kind].label)} active={vistas.views.find((v) => v.id === vistas.active)?.name ?? null}
               onSave={vistas.save} onExcel={() => toExcel(rows.ids, shown, query ? T.hojaBusqueda(query) : kind === 'todo' ? T.hojaBiblioteca : KINDS[kind].label)} />
           </div>
@@ -274,14 +271,14 @@ export default function App() {
           </div>
         )}
         {activeNode && (
-          <PlaylistBar node={activeNode} selectedInList={selected != null && plIds.includes(selected)}
-            onPlay={() => { if (plIds.length) setPlayReq({ kind: 'play', id: plIds[0], ids: plIds, label: T.laPlaylist(activeNode.name), at: Date.now() }) }}
+          <PlaylistBar key={activeNode.id /* las reglas de una inteligente son cajas sueltas: sin esto quedaban las de la playlist anterior y se guardaban en esta */} node={activeNode} selectedInList={selected != null && plIds.includes(selected)}
+            onPlay={() => { if (plIds.length) setPlayReq({ kind: 'play', id: plIds[0], ids: plIds, label: T.laPlaylist(activeNode.name), at: Date.now(), todo: true }); else toast(T.playlistVacia(activeNode.name), 'info') }}
             onRename={(n) => plAction(() => window.paila.renamePlaylist(activeNode.id, n))}
             onDelete={() => deletePlaylist(activeNode.id)}
             onHarmonic={async () => { await window.paila.harmonicSort(activeNode.id); setPlIds(await window.paila.playlistTracks(activeNode.id)); setSort({ key: 'order', dir: 1 }); note(T.harmonicListo) }} onUsb={() => setUsbFor(activeNode)} onImprove={() => setImproveFor(activeNode)} onClean={() => setCleanFor(activeNode)} onMerge={() => setMergeFor(activeNode)}
             onExport={async () => { const m = await window.paila.exportPlaylist(activeNode.id); if (m) note(m) }} onExcel={() => toExcel(rows.ids, shown, activeNode.name)}
             onRemoveTracks={async () => { if (selected != null) { await window.paila.removeFromPlaylist(activeNode.id, multi.size > 1 ? [...multi] : [selected]); setPlNodes(await window.paila.playlists()) } }}
-            onMove={async (dir) => { if (selected != null) { const i = plIds.indexOf(selected); await window.paila.moveInPlaylist(activeNode.id, selected, i + dir); setPlIds(await window.paila.playlistTracks(activeNode.id)) } }}
+            onMove={async (dir) => { if (selected != null) { const i = plIds.indexOf(selected); await window.paila.moveInPlaylist(activeNode.id, selected, i + dir); setPlIds(await window.paila.playlistTracks(activeNode.id)); setSort({ key: 'order', dir: 1 }) } }}
             onRules={(r: SmartRules) => plAction(() => window.paila.setPlaylistRules(activeNode.id, r))} />
         )}
         <TrackTable

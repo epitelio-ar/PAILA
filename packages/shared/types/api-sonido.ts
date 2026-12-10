@@ -46,6 +46,8 @@ export interface ResumenSonido {
     nuevos: number
     /** Lo que no sirvió o hay que mirar a mano. */
     otros: LlegadaSonido[]
+    /** Cuántos son en total (`otros` trae los primeros 12 para mostrar). */
+    otrosN: number
     /** Las copias mejores, con su frase (para ver qué entra). */
     mejores: LlegadaSonido[]
     /** Archivos esperando que la Bandeja los revise. */

@@ -1,4 +1,5 @@
 // Tipos de "Lista para compartir" (Fase H): actualizaciones automáticas y "Exportar diagnóstico".
+import type { Novedad } from '../novedades'
 
 /** Cómo están las actualizaciones (lo muestra el aviso de versión nueva y Configuración). */
 export interface UpdateState {
@@ -13,7 +14,8 @@ export interface UpdateState {
   mac?: boolean
   current: string
   phase: 'quieta' | 'buscando' | 'hay' | 'bajando' | 'lista' | 'error'
-  available: { version: string; releaseDate: string | null } | null
+  /** `novedad`: qué trae esa versión (su entrada de las novedades); llega un momento después, o nunca si no se pudo leer. */
+  available: { version: string; releaseDate: string | null; novedad?: Novedad | null } | null
   /** 0–1 mientras baja. */
   progress: number | null
   /** La persona eligió "Al cerrar PAILA": se instala sola al salir. */

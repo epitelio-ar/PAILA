@@ -34,3 +34,14 @@ export function limpiarApagados(db: Db) {
     NOT EXISTS (SELECT 1 FROM pending_changes p WHERE revision_apagados.clave = 'c|' || p.file_id || '|' || p.field) AND
     NOT EXISTS (SELECT 1 FROM propuestas p WHERE revision_apagados.clave = 'p|' || p.file_id || '|' || p.tipo)`)
 }
+
+/**
+ * Lo que la persona suma a mano desde otra pantalla (Duplicados, Organizar, la ficha, Arreglar nombres…) vuelve a quedar tildado
+ * aunque lo hubiera destildado en Ordenar: sin esto la pantalla decía "quedó para aplicar" y Aplicar lo salteaba (auditoría del
+ * 09/12). Lo que arma Ordenar sola no pasa por acá: ahí lo destildado sigue destildado.
+ */
+export function sumadoAMano(db: Db, que: { papelera?: number[]; mover?: number[]; cambios?: { id: number; field: string }[] }) {
+  const claves = [...(que.papelera ?? []).map((id) => claveProp(id, 'papelera')), ...(que.mover ?? []).map((id) => claveProp(id, 'mover')),
+    ...(que.cambios ?? []).map((c) => claveCambio(c.id, c.field))]
+  if (claves.length) apagar(db, claves, false)
+}

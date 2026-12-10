@@ -3,15 +3,17 @@
 import { useState } from 'react'
 import type { DiagnosticPreviewFile } from '@paila/shared/types'
 import { Aviso, Boton, Cabecera, Casilla, Info, Ventana } from '@paila/diseno'
-import { negritas, novedadDe } from '@paila/shared/novedades'
+import { novedadDe } from '@paila/shared/novedades'
+import { CuerpoNovedad } from './Novedad'
 import { textos, tr, fechaHora } from '@paila/shared/idioma'
 import NOVEDADES_ES from '../../../../docs/NOVEDADES.md?raw'
 import NOVEDADES_EN from '../../../../docs/NOVEDADES.en.md?raw'
-import { useUpdates } from './UpdateNotice'
+import { useUpdates, VersionNueva } from './UpdateNotice'
 import { toast } from './toast'
 import ModoCreador from './ModoCreador'
 
 const T = textos({
+  hayNueva: { es: (v: string) => `Hay una versión nueva: ${v}`, en: (v: string) => `There's a new version: ${v}` },
   queHay: { es: (v: string) => `Qué hay de nuevo en ${v}`, en: (v: string) => `What's new in ${v}` },
   tenesLaUltima: { es: (v: string) => `Tenés la última versión (${v}).`, en: (v: string) => `You have the latest version (${v}).` },
   actTitulo: { es: 'Actualizaciones', en: 'Updates' },
@@ -45,19 +47,14 @@ const T = textos({
 
 const when = (iso: string) => fechaHora(iso, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-const Texto = ({ t }: { t: string }) => <>{negritas(t).map((p, i) => (p.negrita ? <b key={i}>{p.texto}</b> : p.texto))}</>
-
 /** Lo que trajo la versión instalada, plegado: se abre con un clic. */
 export function QueHayDeNuevo({ version }: { version: string }) {
   const n = novedadDe(tr({ es: NOVEDADES_ES, en: NOVEDADES_EN }), version)
   if (!n) return null
-  const sueltos = n.renglones.filter((r) => !r.nivel), puntos = n.renglones.filter((r) => r.nivel)
   return (
     <details className="novedades">
       <summary>{T.queHay(n.version)}</summary>
-      {n.titulo && <p className="novedades-titulo"><b>{n.titulo}</b> <span className="muted small">{n.fecha}</span></p>}
-      {sueltos.map((r, i) => <p key={i}><Texto t={r.texto} /></p>)}
-      <ul>{puntos.map((r, i) => <li key={i} className={r.nivel === 2 ? 'sub' : undefined}><Texto t={r.texto} /></li>)}</ul>
+      <CuerpoNovedad n={n} />
     </details>
   )
 }
@@ -69,16 +66,19 @@ export function UpdatesSettings() {
     const r = await window.paila.updatesCheck(); setSt(r)
     if (r.phase === 'quieta') toast(T.tenesLaUltima(r.current), 'info')
   }
+  const nueva = st.available && ['hay', 'bajando', 'lista', 'error'].includes(st.phase) ? st.available.version : null // idioma-ok
   return (<>
     <h4>{T.actTitulo} <Info tip={T.actTip} /></h4>
     <p className="muted small">{T.tenesPaila(st.current)}{st.lastCheck ? T.ultimaVez(when(st.lastCheck)) : ''}</p>
     <QueHayDeNuevo version={st.current} />
+    {/* si hay una versión nueva, acá también: qué trae y el mismo botón único (antes esta pantalla solo mostraba la instalada) */}
+    {nueva && <div className="callout"><p><b>{T.hayNueva(nueva)}</b></p><VersionNueva st={st} setSt={setSt} /></div>}
     {!st.enabled && <Aviso>{st.why}</Aviso>}
     <Casilla checked={st.auto} disabled={!st.enabled} onChange={async (on) => setSt(await window.paila.updatesSetAuto(on))} label={T.buscarAlAbrir}
       detail={T.buscarAlAbrirDetalle} />
     <div className="row">
       <Boton size="sm" variant="ghost" disabled={!st.enabled || st.phase === 'buscando' || st.phase === 'bajando'} onClick={check}>{st.phase === 'buscando' ? T.buscando : T.buscarAhora}</Boton>
-      {st.phase === 'error' && <span className="small hint hint-warn">{st.error}</span>}
+      {st.phase === 'error' && !nueva && <span className="small hint hint-warn">{st.error}</span>}
     </div>
   </>)
 }

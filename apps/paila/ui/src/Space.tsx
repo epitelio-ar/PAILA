@@ -1,6 +1,7 @@
 // Pantalla Espacio: mapa de cuánto ocupa cada carpeta, formato y nota de calidad, para decidir qué liberar.
 import { porQueFalsoSinPerdida } from '@paila/shared/frases-calidad'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ocultosTildados, tildadosPrimero, useTope } from './ListaLarga'
 import type { JunkReport, OrganizeBatch, SavingsReport, ShrinkResult, SpaceNode } from '@paila/shared/types'
 import { bytes, n } from './format'
 import { squarify } from './treemap'
@@ -25,6 +26,7 @@ const T = textos({
   toda: { es: 'Toda tu música', en: 'All your music' },
   enchico: { es: (b: string, k: string) => ` · ${b} en ${k} ${k === '1' ? 'archivo' : 'archivos'}`, en: (b: string, k: string) => ` · ${b} in ${k} ${k === '1' ? 'file' : 'files'}` },
   archivos: { es: (k: number) => cant(k, 'archivo', 'archivos'), en: (k: number) => cant(k, 'file', 'files') },
+  unidadArchivos: { es: 'archivos', en: 'files' },
   leyenda: { es: '· En carpetas el color es el promedio por tamaño: rojo = mucha mala calidad.', en: '· For folders the color is the average by size: red = a lot of poor quality.' },
   titulo: { es: 'Espacio', en: 'Space' },
   sub: { es: 'Qué ocupa el disco, pintado por calidad.', en: 'What fills your disk, painted by quality.' },
@@ -203,6 +205,8 @@ export default function Space({ onChanged }: { onChanged: () => void }) {
     try { const r = await window.paila.spaceShrink(); setShrink(r); onChanged(); setSav(await window.paila.spaceSavings()) } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
   }
 
+  const { tope, Mas } = useTope()
+  const basuraPrimero = useMemo(() => tildadosPrimero([...(junk?.files ?? [])].sort((a, b) => b.size - a.size), (f) => f.kind === 'basura'), [junk])
   const pickedBytes = (junk?.files ?? []).filter((f) => picked.has(`${f.rootId}|${f.rel}`)).reduce((s, f) => s + f.size, 0)
   const KIND_LABEL: Record<string, string> = { basura: T.kBasura, lista: T.kLista, imagen: T.kImagen, proyecto: T.kProyecto, video: T.kVideo, comprimido: T.kComprimido }
 
@@ -236,12 +240,14 @@ export default function Space({ onChanged }: { onChanged: () => void }) {
           {junk.files.length > 0 && (<>
             <div className="actionbar"><ConfirmarBoton disabled={busy || !picked.size} onSi={trashJunk} deshacer="papelera" pregunta={T.mandarPreg(n(picked.size), bytes(pickedBytes))}>{T.mandar(n(picked.size), bytes(pickedBytes))}</ConfirmarBoton><span className="muted small">{T.sePuedeDeshacer}</span></div>
             <div className="listbox" style={{ maxHeight: 420 }}>
-              {[...junk.files].sort((a, b) => b.size - a.size).slice(0, 400).map((f) => {
+              {/* lo que entra tildado (la basura), primero: lo que el botón manda a la papelera se ve */}
+              {basuraPrimero.slice(0, tope).map((f) => {
                 const k = `${f.rootId}|${f.rel}`
                 return (
                   <label key={k} className="listbox-row"><span title={f.why}><input type="checkbox" checked={picked.has(k)} onChange={(e) => setPicked((s) => { const t = new Set(s); e.target.checked ? t.add(k) : t.delete(k); return t })} /> {f.rel} <span className="muted small">({KIND_LABEL[f.kind] ?? f.kind})</span></span><span className="muted">{bytes(f.size)}</span></label>
                 )
               })}
+              <Mas total={basuraPrimero.length} tildados={ocultosTildados(basuraPrimero, tope, (f) => picked.has(`${f.rootId}|${f.rel}`))} />
             </div>
           </>)}
         </>)}
@@ -259,7 +265,7 @@ export default function Space({ onChanged }: { onChanged: () => void }) {
               <span><Rico texto={T.wavLinea(n(sav.wavAiff.count), bytes(sav.wavAiff.bytes), bytes(sav.wavAiff.saving))} /></span>
               <span className="muted small"><Rico texto={T.wavExplica} /></span>
               <AvisoRekordbox n={sav.wavAiff.inRekordbox} que="formato" />
-              {shrinkJob && <JobPanel job={shrinkJob} unit="archivos" onDismiss={() => window.paila.dismissJob('shrink')}>{shrinkJob.running && <Boton variant="ghost" size="sm" disabled={shrinkJob.cancelling} onClick={() => window.paila.cancelJob('shrink')}>{T.cancelar}</Boton>}</JobPanel>}
+              {shrinkJob && <JobPanel job={shrinkJob} unit={T.unidadArchivos} onDismiss={() => window.paila.dismissJob('shrink')}>{shrinkJob.running && <Boton variant="ghost" size="sm" disabled={shrinkJob.cancelling} onClick={() => window.paila.cancelJob('shrink')}>{T.cancelar}</Boton>}</JobPanel>}
               {shrinkJob?.running ? null : (
                 <div><ConfirmarBoton disabled={busy || !!shrinkJob?.running || !sav.wavAiff.count} onSi={doShrink} deshacer="historial" pregunta={T.convertirPreg(n(sav.wavAiff.count))} aviso={<><AvisoRekordbox n={sav.wavAiff.inRekordbox} que="formato" /><span className="small">{T.convertirAviso}</span></>}>{T.convertirBtn}</ConfirmarBoton></div>
               )}

@@ -31,11 +31,11 @@ describe('Para hacer', () => {
     expect(paraHacer(base({ papelera: { ...vacia, bytes: 9e9, files: 3, warn: true } }))[0]).toMatchObject({ atencion: true })
   })
 
-  it('los respaldos viejos (más de un mes, enteros, en su lugar), sumando lo que ocupan', () => {
-    const respaldos = [respaldo(45, 300e6), respaldo(40, 200e6), respaldo(3, 900e6), respaldo(60, 50e6, { trashDir: 'P' }), respaldo(60, 70e6, { complete: false })]
+  it('los respaldos viejos (más de un mes, en su lugar), sumando lo que ocupan; los que se cortaron a la mitad también', () => {
+    const respaldos = [respaldo(45, 300e6), respaldo(40, 200e6), respaldo(3, 900e6), respaldo(60, 50e6, { trashDir: 'P' }), respaldo(60, 70e6, { complete: false }), respaldo(60, 20e6, { exists: false })]
     const [r] = paraHacer(base({ respaldos }))
-    expect(r).toMatchObject({ key: 'respaldos', libera: 500e6, acciones: ['verRespaldos'] })
-    expect(r.texto).toContain('2 respaldos')
+    expect(r).toMatchObject({ key: 'respaldos', libera: 570e6, acciones: ['verRespaldos'] })
+    expect(r.texto).toContain('3 respaldos')
     expect(r.texto).toContain('ocupan')
     // uno solo, en singular ("1 respaldo … ocupan" en las capturas del 24/10)
     expect(paraHacer(base({ respaldos: [respaldo(45, 300e6)] }))[0].texto).toMatch(/\*\*1 respaldo\*\* de hace más de un mes ocupa .*ya lo podés/)

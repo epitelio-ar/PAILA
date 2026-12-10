@@ -18,7 +18,8 @@ import { guardarRepetidos } from '@paila/core/repetidos-guardados'
 import { aplicarTodo, paraAplicar } from '@paila/core/aplicar'
 import { leerRevision } from '@paila/core/revision'
 import { armarCarpetas, armarRepetidos, decidir, delNombre, elegirCarpetas, modoCarpetas } from '@paila/core/revision-armar'
-import { apagar, claveCambio } from '@paila/core/revision-apagados'
+import { apagar, claveCambio, claveProp, sumadoAMano } from '@paila/core/revision-apagados'
+import { proponerMover, proponerPapelera } from '@paila/core/propuestas'
 import type { DupGroup, DupItem } from '@paila/shared/types'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
@@ -117,6 +118,56 @@ describe('lo destildado', () => {
     expect(r.grupos.net.map((f) => f.campo)).toEqual(['album'])
     expect(r.grupos.nom.map((f) => f.campo)).toEqual(['title'])
   }, 60_000)
+})
+
+describe('lo destildado en Ordenar y sumado a mano desde otra pantalla', () => {
+  // Auditoría del 09/12: destildabas un repetido en Ordenar, ibas a Duplicados, elegías cuál se queda y apretabas «Sumar»: decía
+  // "quedó para aplicar" y no entraba en la barra ni se aplicaba, porque seguía destildado. Lo mismo con Organizar y la ficha.
+  it('vuelve a quedar tildado: entra en la barra y se aplica', async () => {
+    b = await armar([['A/uno.mp3', { artist: 'La Renga', title: 'Uno' }, 300], ['B/dos.mp3', { artist: 'La Renga', title: 'Dos' }, 500]], [['A/uno.mp3', 'B/uno copia.mp3']])
+    const uno = b.id('A/uno.mp3'), copia = b.id('uno copia.mp3'), dos = b.id('dos.mp3')
+    // lo que arma Ordenar, y la persona lo destilda
+    proponerPapelera(b.lib.db, [{ id: copia, kept: uno }], 'Duplicados', [uno, copia])
+    proponerMover(b.lib.db, [{ fileId: dos, rootId: 1, from: 'B/dos.mp3', to: 'Biblioteca/La Renga/Dos.mp3' } as never])
+    b.changes.stage([dos], 'title', 'Dos (vivo)')
+    // cada fila de Ordenar lleva su número de la lista única: con eso su Aplicar manda solo lo suyo (ui/src/ordenarAplicar.ts)
+    const filas = Object.values(b.leer().grupos).flat()
+    expect(filas.map((f) => f.id).sort()).toEqual(paraAplicar(b.lib.db, b.changes).map((c) => c.id).sort())
+    apagar(b.lib.db, [claveProp(copia, 'papelera'), claveProp(dos, 'mover'), claveCambio(dos, 'title')])
+    expect(paraAplicar(b.lib.db, b.changes)).toEqual([])
+    // sumar de nuevo sin pasar por la pantalla de origen no alcanza (es lo que hace Ordenar al rearmarse: lo destildado sigue así)
+    proponerPapelera(b.lib.db, [{ id: copia, kept: uno }], 'Duplicados', [uno, copia])
+    expect(paraAplicar(b.lib.db, b.changes)).toEqual([])
+    // «Sumar» en Duplicados, en Organizar y escribir el título en la ficha
+    sumadoAMano(b.lib.db, { papelera: [copia], mover: [dos], cambios: [{ id: dos, field: 'title' }] })
+    expect(paraAplicar(b.lib.db, b.changes).map((c) => `${c.field}:${c.fileId}`).sort()).toEqual([`mover:${dos}`, `papelera:${copia}`, `title:${dos}`].sort())
+  }, 60_000)
+
+  // Con «No tocar mis carpetas» elegido en Ordenar, sumar 300 temas desde Organizar carpetas y pasar por Ordenar los borraba de
+  // la lista sin avisar: Ordenar rearma «A su carpeta» y, como el modo decía no tocar, sacaba todo.
+  it('sumar desde Organizar carpetas hace que Ordenar use esa regla: al entrar no borra lo sumado', async () => {
+    b = await armar([['Descargas/uno.mp3', { artist: 'La Renga', title: 'Uno', album: 'Disco A', date: '1996', track: '1' }, 300]])
+    const uno = b.id('uno.mp3')
+    elegirCarpetas(b.d, null)
+    expect(modoCarpetas(b.lib.db)).toBe('no-tocar')
+    // lo que hace «Sumar N temas» de Organizar (ipc/aplicar.ts, propuestas:mover)
+    elegirCarpetas(b.d, REGLA, false)
+    proponerMover(b.lib.db, b.organizer.plan(REGLA, true).moves)
+    expect(paraAplicar(b.lib.db, b.changes).map((c) => c.fileId)).toEqual([uno])
+    // entrar a Ordenar rearma las carpetas
+    armarCarpetas(b.d)
+    expect(modoCarpetas(b.lib.db)).toBe('regla')
+    expect(paraAplicar(b.lib.db, b.changes).map((c) => [c.fileId, c.after])).toEqual([[uno, 'Biblioteca/La Renga/Uno.mp3']])
+    expect(fs.readFileSync('apps/paila/electron/ipc/aplicar.ts', 'utf8')).toMatch(/elegirCarpetas\(\{ db, organizer: c\.organizer \}, o, false\)/)
+  }, 60_000)
+
+  it('las pantallas que suman a mano lo avisan (Duplicados, Organizar, la ficha, acciones, Arreglar nombres, internet y géneros)', () => {
+    const ipc = (f: string) => fs.readFileSync(`apps/paila/electron/ipc/${f}`, 'utf8')
+    expect(ipc('aplicar.ts')).toMatch(/proponerPapelera\(db, items[^\n]*\n\s*sumadoAMano\(db, \{ papelera:/)
+    expect(ipc('aplicar.ts')).toMatch(/sumadoAMano\(db, \{ mover:/)
+    expect(ipc('tags.ts').match(/sumadoAMano\(lib\.db, \{ cambios:/g)?.length).toBe(5)
+    expect(ipc('genres.ts')).toMatch(/sumadoAMano\(c\.lib\.db, \{ cambios: items \}\)/)
+  })
 })
 
 describe('Para decidir vos', () => {

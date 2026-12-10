@@ -5,6 +5,23 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
 <!-- The English version of docs/NOVEDADES.md: every version needs its entry in both files, with the same "## X.Y.Z · day/month/year: title"
      header (the date stays day/month/year). Simple points, no jargon. npm run version:subir checks both. -->
 
+## 1.0.8 · 09/12/2026: what you apply is what you see
+
+A review of the whole of PAILA, screen by screen, with more than 50 fixes. The main ones:
+
+- **Apply does what the button says:** in Organize, "Apply 35 changes" applies those 35, not everything in the top bar. It asks before deleting for good, and tells you what couldn't be done.
+- **Nothing ticked out of sight:** in Space, Fill in from the internet, Genres and Folders → Playlists, ticked items come first and "Show more" says how many ticked ones you can't see.
+- **Duplicates, versions:** choosing which one stays sends the others to the trash. With three or more they start ticked: untick the one that is another version (live, other lyrics).
+- **Folders:** the proposals use the main folder you already have, and Home, Organize and Organize folders count with the same rule.
+- **Numbers that add up:** grades, keys and problems count only what is in your music today (not the trash or what went missing). Home and each screen show the same number.
+- **Your choices are kept:** what you unticked stays unticked when you come back (Fix names, Silences, Covers), what you marked "Ignore" in the Inbox doesn't leave with "Set aside" and "Leave as it is" counts in Improve quality.
+- **Buttons that didn't respond:** the High fidelity box opens the sound output, "Show the other 3" in the Trash, Listen to a playlist plays the whole list and Space presses the button you reached with the keyboard.
+- **New version notice:** shows what the new one brings and has a single button that downloads and installs it.
+- **The search box says where it searches** and lets you run the same search on all your music.
+- **Everything can be cancelled:** extracting ZIPs, listening to a set, checking for the server and downloading models.
+- **Trash and History stay up to date by themselves**, and old replacements that can no longer be undone go to the bottom, folded.
+- **Errors are shown:** what used to fail silently now tells you, with the reason.
+
 ## 1.0.7 · 09/12/2026: search and download from one box, discographies and Improve quality
 
 - **One box to search, in PAILA and in NAPIA:** type a track, an artist or an album, even misspelled. What you already have shows first, then what can be found. Enter downloads the best version, no extra steps.

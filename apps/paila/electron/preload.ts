@@ -322,7 +322,7 @@ const api: Omit<PailaApi, keyof NotasApi | keyof EstadoApi | keyof AplicarApi | 
   collectionStats: () => ipcRenderer.invoke('stats:collection'),
   updates: () => ipcRenderer.invoke('updates:state'),
   updatesCheck: () => ipcRenderer.invoke('updates:check'),
-  updatesDownload: () => ipcRenderer.invoke('updates:download'),
+  updatesDownload: () => ipcRenderer.invoke('updates:download'), updatesActualizar: () => ipcRenderer.invoke('updates:actualizar'),
   updatesInstall: (w) => ipcRenderer.invoke('updates:install', w),
   updatesSkip: () => ipcRenderer.invoke('updates:skip'),
   updatesSetAuto: (on) => ipcRenderer.invoke('updates:auto', on),

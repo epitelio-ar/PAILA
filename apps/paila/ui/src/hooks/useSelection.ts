@@ -9,6 +9,19 @@ export function useSelection(rows: TableRows) {
   const [multi, setMulti] = useState<Set<number>>(new Set())
   const [anchor, setAnchor] = useState<number | null>(null)
   const { ids } = rows
+  // Esc cierra la ficha del costado, igual que su ✕ (figuraba en la lista de atajos y no hacía nada). No si hay una ventana
+  // abierta encima (Esc es de ella) ni si estás escribiendo en un campo (ahí Esc cancela lo que escribías).
+  const varios = useRef(false)
+  varios.current = multi.size > 1
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || !document.querySelector('aside.detail') || document.querySelector('.modal-back')) return
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')) return
+      if (varios.current) setMulti(new Set()); else setSelected(null)
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [])
 
   const onSelect = useCallback((id: number, mod: { ctrl: boolean; shift: boolean }) => {
     if (mod.shift && anchor != null) {

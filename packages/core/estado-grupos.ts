@@ -5,10 +5,10 @@ import { setReason } from './sets'
 import { isPlaceholder, isSite } from './names'
 import { fixMojibake } from './tagactions'
 import { albumGroups } from './albums'
-import { cleanedRows } from './official-run'
-import { REC_SOURCES, recKey } from './official-findings'
+import { cleanedRows, OfficialSearch, SIN_CLAVES, type FuentesActivas } from './official-run'
 import type { Organizer } from './organizer'
 import { temasPorMejorar } from './por-mejorar'
+import { quietosPorPares } from './revision-armar'
 import type { DupGroup, FilaEstado, GrupoCuenta, OrganizeOptions } from '@paila/shared/types'
 
 /** Hasta cuántos renglones se mandan para "Ver cuáles" (el número de arriba es el total). */
@@ -33,15 +33,17 @@ export function nombres(db: Db, dejar: ReadonlySet<number>): GrupoCuenta {
 }
 
 /**
- * Sin buscar en internet: temas con artista y título que nunca se preguntaron con el nombre que tienen hoy (la clave de la búsqueda
- * es "artista + título" ya limpios, como la arma Completar desde internet). Si cambiás el nombre, el tema vuelve a contar.
+ * Sin buscar en internet: los temas a los que Completar desde internet todavía les buscaría algo, con el nombre que tienen hoy (la
+ * clave es "artista + título" ya limpios; si cambiás el nombre, el tema vuelve a contar). Es la misma cuenta que hace esa pantalla
+ * («faltan N búsquedas»), por tema: en cada fuente activa (`fuentes`), no «en alguna» (el autor, 09/12: un solo criterio, el de la pantalla).
  */
-export function internet(db: Db, dejar: ReadonlySet<number>): GrupoCuenta {
-  const hechas = new Set(allRows<{ query: string }>(db,
-    `SELECT query FROM online_cache WHERE status = 'ok' AND source IN (${REC_SOURCES.map(() => '?').join(', ')})`, ...REC_SOURCES).map((r) => r.query))
+export function internet(db: Db, dejar: ReadonlySet<number>, fuentes: FuentesActivas = SIN_CLAVES): GrupoCuenta {
+  const rows = cleanedRows(db)
+  const sinClaves = () => ({ discogs: null, acoustid: null, audd: null, lastfm: null })
+  const ids = new OfficialSearch(db, { ua: '', keys: sinClaves, activas: fuentes }).porBuscar(rows)
   const rels = new Map(temas(db).map((t) => [t.id, t]))
-  const falta = cleanedRows(db).filter((r) => r.artist?.trim() && r.title?.trim() && !hechas.has(recKey(r.artist!, r.title!)))
-  const filas = falta.filter((r) => !dejar.has(r.id)).map((r) => ({ ids: [r.id], texto: `${r.artist} - ${r.title}`, detalle: rels.get(r.id)?.rel }))
+  const falta = rows.filter((r) => ids.has(r.id))
+  const filas = falta.filter((r) => !dejar.has(r.id)).map((r) => ({ ids: [r.id], texto: r.artist?.trim() && r.title?.trim() ? `${r.artist} - ${r.title}` : r.file ?? '', detalle: rels.get(r.id)?.rel }))
   return cuenta(filas, falta.length - filas.length)
 }
 
@@ -69,10 +71,12 @@ export function tapas(db: Db, dejar: ReadonlySet<number>): GrupoCuenta {
 
 /**
  * Fuera de su carpeta: lo que haría Organizar hoy con la regla elegida (`aparte`: los que solo cambiarían de nombre). Los que dejaste
- * como están ya no los mueve Organizar (core/organizer.ts), así que acá tampoco cuentan.
+ * como están ya no los mueve Organizar (core/organizer.ts), así que acá tampoco cuentan. Es el mismo plan que arman Ordenar y la
+ * pantalla Organizar: la regla guardada, con los nombres y tags que ya están para aplicar y sin los temas de un «¿son el mismo?» sin
+ * contestar. Antes el Inicio contaba con los tags de hoy y daba otro número (17, contra 479 en Ordenar; auditoría del 09/12).
  */
 export function carpetas(db: Db, organizer: Organizer, regla: OrganizeOptions): GrupoCuenta {
-  const plan = organizer.plan(regla)
+  const plan = organizer.plan(regla, true, quietosPorPares(db))
   const carpeta = (rel: string) => rel.replace(/\/[^/]*$/, '').toLowerCase()
   const rels = new Map(temas(db).map((t) => [t.id, t]))
   const filas = plan.moves.filter((m) => m.fileId != null).map((m) => { const t = rels.get(m.fileId!); return { ids: [m.fileId!], texto: t ? nombre(t) : m.from, detalle: `${m.from} → ${m.to}` } })

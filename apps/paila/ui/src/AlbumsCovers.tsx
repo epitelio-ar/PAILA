@@ -41,10 +41,14 @@ const T = textos({
   hoySin: { es: (c: number) => `hoy (${c} sin tapa)`, en: (c: number) => `today (${c} without a cover)` },
 })
 
+/** Los discos que destildaste, mientras la app esté abierta: salir y volver a la pantalla no los tilda de nuevo (auditoría del 09/12). */
+const saltadas = new Set<string>()
+
 export default function AlbumsCovers({ onStaged }: { onStaged: () => void }) {
   const job = useJob('covers')
   const [props, setProps] = useState<CoverProposal[] | null>(null)
-  const [skip, setSkip] = useState<Set<string>>(new Set())
+  const [skip, setSkip] = useState<Set<string>>(() => new Set(saltadas))
+  useEffect(() => { saltadas.clear(); for (const k of skip) saltadas.add(k) }, [skip])
   const [showAll, setShowAll] = useState(false)
   useEffect(() => { window.paila.coversLast().then(setProps).catch(() => {}) }, [])
   const was = useRef(false)
@@ -78,22 +82,22 @@ export default function AlbumsCovers({ onStaged }: { onStaged: () => void }) {
     </div>
     {props && !withNew.length && <p className="muted">{staged ? T.yaTodas(n(staged)) : T.ninguno(props.length > 0)}</p>}
     <div className="cover-grid">
-      {shown.map((p) => (
-        <label key={`${p.key}|${p.dir}`} className={`cover-card ${p.proposed && !p.staged && !skip.has(p.key) ? 'on' : ''}`} title={p.dir}>
+      {shown.map((p) => { const nueva = !!p.proposed && !p.staged && !p.puesta; return ( // solo lo que tiene tapa nueva para poner se tilda (y tiene manito)
+        <label key={`${p.key}|${p.dir}`} className={`cover-card ${nueva && !skip.has(p.key) ? 'on' : ''}`} style={nueva ? undefined : { cursor: 'default' }} title={p.dir}>
           <div className="cover-pair">
             <Current p={p} />
             {p.proposed && <><span className="cover-arrow">→</span><figure><img src={`paila://tapa/${p.proposed.sha}`} alt={T.tapaNueva} /><figcaption>{p.proposed.width}×{p.proposed.height} · {bytes(p.proposed.bytes)}<br />{p.proposed.source}</figcaption></figure></>}
           </div>
           <div className="small"><b>{p.artist}</b> — {p.album}</div>
-          {p.proposed && !p.staged
+          {nueva
             ? <div className="small muted">
                 <input type="checkbox" checked={!skip.has(p.key)} onChange={(e) => { const s = new Set(skip); if (e.target.checked) s.delete(p.key); else s.add(p.key); setSkip(s) }} />{' '}
                 {T.enTemas(p.embed, p.tracks)}{p.folderFile ? ' + cover.jpg' : ''}{p.windowsFolder ? <span title={T.win}>{T.yWindows}</span> : null}
               </div>
             : <div className="small muted">{p.staged ? T.yaPropuesta : p.puesta ? T.puesta : p.why}</div>}
-          {p.proposed && !p.staged && !p.puesta && !!p.ids?.length && <button className="link small" title={T.dejarTip} onClick={(e) => { e.preventDefault(); void dejar(p.ids!) }}>{T.dejar}</button>}
+          {nueva && !!p.ids?.length && <button className="link small" title={T.dejarTip} onClick={(e) => { e.preventDefault(); void dejar(p.ids!) }}>{T.dejar}</button>}
         </label>
-      ))}
+      ) })}
     </div>
   </>)
 }

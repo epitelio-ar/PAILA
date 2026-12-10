@@ -7,7 +7,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
-import { MAX_REINTENTOS, checkForUpdate, compareVersions, downloadUpdate, parseLatestYml, tocaBuscar } from '@paila/core/updates'
+import { MAX_REINTENTOS, checkForUpdate, compareVersions, downloadUpdate, novedadDeVersion, parseLatestYml, tocaBuscar, urlsNovedades } from '@paila/core/updates'
 
 const installer = crypto.randomBytes(300_000)
 const sha = crypto.createHash('sha512').update(installer).digest('base64')
@@ -105,5 +105,51 @@ describe('después de firmar', () => {
     const info = parseLatestYml(rewriteLatestYml(yml('0.2.0'), h, signed.length))!
     expect(info).toMatchObject({ sha512: h, size: signed.length, version: '0.2.0' })
     expect(rewriteLatestYml(yml('0.2.0'), h, signed.length).split(h).length - 1).toBe(2)
+  })
+})
+
+describe('el aviso de versión nueva: qué trae y un solo botón (el autor, 09/12)', () => {
+  const MD = '# Novedades\n\n## 1.0.8 · 10/12/2026: Menos pasos\n- **Un solo botón** para actualizar.\n- El aviso dice qué trae.\n\n## 1.0.7 · 09/12/2026: La anterior\n- Otra cosa.\n'
+  it('las novedades de la versión nueva se leen de GitHub (el archivo de esa versión y, si no está, el último), o al lado de latest.yml en las pruebas', () => {
+    expect(urlsNovedades('https://github.com/epitelio-ar/PAILA/releases/latest/download', '1.0.8', 'es')).toEqual([
+      'https://raw.githubusercontent.com/epitelio-ar/PAILA/v1.0.8/docs/NOVEDADES.md',
+      'https://raw.githubusercontent.com/epitelio-ar/PAILA/HEAD/docs/NOVEDADES.md',
+    ])
+    expect(urlsNovedades('https://github.com/epitelio-ar/PAILA/releases/latest/download', '1.0.8', 'en')[0]).toMatch(/v1\.0\.8\/docs\/NOVEDADES\.en\.md$/)
+    expect(urlsNovedades('http://127.0.0.1:9000/', '1.0.8', 'es')).toEqual(['http://127.0.0.1:9000/NOVEDADES.md'])
+  })
+  it('trae la entrada de ESA versión (no la de la instalada); si no se puede leer, null y el aviso sale igual', async () => {
+    const pedidos: string[] = []
+    const sirve = (ok: (u: string) => boolean) => (async (u: string) => { pedidos.push(u); return ok(u) ? new Response(MD) : new Response('no', { status: 404 }) }) as unknown as typeof fetch
+    const feed = 'https://github.com/epitelio-ar/PAILA/releases/latest/download'
+    const n = await novedadDeVersion(feed, '1.0.8', 'es', { fetch: sirve(() => true) })
+    expect(n).toMatchObject({ version: '1.0.8', titulo: 'Menos pasos' })
+    expect(n!.renglones.map((r) => r.texto)).toEqual(['**Un solo botón** para actualizar.', 'El aviso dice qué trae.'])
+    // el archivo de esa versión todavía no está: se usa el último
+    pedidos.length = 0
+    expect((await novedadDeVersion(feed, '1.0.8', 'es', { fetch: sirve((u) => u.includes('/HEAD/')) }))?.version).toBe('1.0.8')
+    expect(pedidos).toHaveLength(2)
+    // sin entrada para esa versión, sin internet o con error: null, nunca una excepción
+    expect(await novedadDeVersion(feed, '1.0.9', 'es', { fetch: sirve(() => true) })).toBeNull()
+    expect(await novedadDeVersion(feed, '1.0.8', 'es', { fetch: sirve(() => false) })).toBeNull()
+    expect(await novedadDeVersion(feed, '1.0.8', 'es', { fetch: (async () => { throw new Error('sin internet') }) as unknown as typeof fetch })).toBeNull()
+  })
+  it('un pedido solo baja e instala; el aviso tiene un botón (no «Actualizar» y después «Instalar ahora») y muestra lo que trae', () => {
+    const main = fs.readFileSync('apps/paila/electron/updates.ts', 'utf8')
+    expect(main).toMatch(/ipcMain\.handle\('updates:actualizar', async \(\) => \{ const s = st\.phase === 'lista' \? st : await download\(\); return s\.phase === 'lista' \? instalarAhora\(\) : s \}\)/)
+    expect(main).toContain('novedadDeVersion(feed, nueva.version, idioma())')
+    const ui = fs.readFileSync('apps/paila/ui/src/UpdateNotice.tsx', 'utf8')
+    const hay = ui.slice(ui.indexOf("{st.phase === 'hay' && (<>"), ui.indexOf("{st.phase === 'bajando'"))
+    expect(hay).toContain('window.paila.updatesActualizar()')
+    expect(hay).not.toContain('updatesDownload')
+    expect(hay).toContain('<CuerpoNovedad n={nov} />')
+    expect(ui).toContain("actualizar: { es: 'Descargar e instalar', en: 'Download and install' }")
+    expect(ui).not.toContain("updatesInstall('al-cerrar')")
+  })
+  it('«Ver qué trae» del Inicio muestra el aviso ahí mismo (mandaba a Configuración, que mostraba la versión instalada), y Configuración muestra la nueva', () => {
+    const inicio = fs.readFileSync('apps/paila/ui/src/ParaHacer.tsx', 'utf8')
+    expect(inicio).toContain('verVersion: verVersionNueva')
+    expect(inicio).not.toContain("verVersion: () => irASeccion('cfg-actualizaciones'")
+    expect(fs.readFileSync('apps/paila/ui/src/SettingsShare.tsx', 'utf8')).toContain('<VersionNueva st={st} setSt={setSt} />')
   })
 })

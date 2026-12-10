@@ -27,7 +27,9 @@ export function insights(db: Db): AnalysisInsights {
   const total = c.total ?? 0, done = c.done ?? 0, recentN = c.recentN ?? 0
   const perMinute = Math.round((recentN / 5) * 10) / 10
   const grades: Record<string, number> = {}
-  for (const r of q<{ grade: string; n: number }>("SELECT grade, COUNT(*) n FROM analysis WHERE grade IS NOT NULL GROUP BY grade")) grades[r.grade] = r.n
+  // solo lo que está hoy en tu música: sin la papelera, lo desaparecido ni Producción (si no, las notas sumaban más temas que el total de arriba)
+  const HOY = `f.kind != 'produccion' AND ${visible('f')}`
+  for (const r of q<{ grade: string; n: number }>(`SELECT a.grade, COUNT(*) n FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE a.grade IS NOT NULL AND ${HOY} GROUP BY a.grade`)) grades[r.grade] = r.n
   const name = (r: { title: string | null; rel: string }) => r.title || r.rel.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '')
   // CROSS JOIN: SQLite recorre primero el análisis por su índice (si no, puede elegir recorrer todos los temas y ordenar)
   const recent = q<{ id: number; title: string | null; artist: string | null; rel: string; ext: string; grade: string | null; label: string | null; bpm: number | null; camelot: string | null; flags: string | null }>(
@@ -35,10 +37,10 @@ export function insights(db: Db): AnalysisInsights {
      FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE f.kind != 'produccion' AND ${visible('f')} ORDER BY a.analyzed_at DESC, a.file_id DESC LIMIT 12`)
     .map((r) => ({ id: r.id, title: name(r), artist: r.artist ?? '', ext: r.ext, grade: r.grade, label: r.label, bpm: r.bpm, camelot: r.camelot, flags: r.flags ?? '' }))
   // "flags IS NOT NULL" deja usar el índice parcial analysis_flags (sin marcas no hay nada que contar)
-  const flagCount = (...flags: string[]) => one<{ n: number }>(`SELECT COUNT(*) n FROM analysis WHERE flags IS NOT NULL AND (${flags.map(() => "(',' || flags || ',') LIKE ?").join(' OR ')})`, ...flags.map((f) => `%,${f},%`)).n
+  const flagCount = (...flags: string[]) => one<{ n: number }>(`SELECT COUNT(*) n FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE a.flags IS NOT NULL AND (${flags.map(() => "(',' || a.flags || ',') LIKE ?").join(' OR ')}) AND ${HOY}`, ...flags.map((f) => `%,${f},%`)).n
   // con empate gana el tema más nuevo (el más rápido o más fuerte) o el más viejo (el más lento o más suave): siempre el mismo
   const extreme = (col: string, dir: 'ASC' | 'DESC', where = '') => {
-    const r = one<{ title: string | null; rel: string; v: number }>(`SELECT f.title, f.rel_path AS rel, a.${col} AS v FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE a.${col} IS NOT NULL AND f.kind = 'musica' ${where} ORDER BY a.${col} ${dir}, a.file_id ${dir} LIMIT 1`)
+    const r = one<{ title: string | null; rel: string; v: number }>(`SELECT f.title, f.rel_path AS rel, a.${col} AS v FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE a.${col} IS NOT NULL AND f.kind = 'musica' AND ${visible('f')} ${where} ORDER BY a.${col} ${dir}, a.file_id ${dir} LIMIT 1`)
     return r ? { title: name(r), v: r.v } : null
   }
   const fast = extreme('bpm', 'DESC', "AND a.bpm < 220"), slow = extreme('bpm', 'ASC', "AND a.bpm > 50")
@@ -52,7 +54,7 @@ export function insights(db: Db): AnalysisInsights {
     curiosities: {
       fakeLossless: flagCount('fake_lossless', 'maybe_transcoded'), upscaled: flagCount('upscaled', 'reencoded'),
       fastest: fast && { title: fast.title, bpm: fast.v }, slowest: slow && { title: slow.title, bpm: slow.v },
-      topKeys: q<{ camelot: string; n: number }>("SELECT camelot, COUNT(*) n FROM analysis WHERE camelot IS NOT NULL GROUP BY camelot ORDER BY n DESC LIMIT 3"),
+      topKeys: q<{ camelot: string; n: number }>(`SELECT a.camelot, COUNT(*) n FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE a.camelot IS NOT NULL AND ${HOY} GROUP BY a.camelot ORDER BY n DESC LIMIT 3`),
       loudest: loud && { title: loud.title, lufs: loud.v }, quietest: quiet && { title: quiet.title, lufs: quiet.v },
     },
   }

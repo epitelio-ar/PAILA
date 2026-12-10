@@ -88,7 +88,7 @@ export function registerRequests(c: Ctx) {
   ipcMain.handle('req:decide', (_e, itemId: number, d: RequestDecision | null) => requests.decide(itemId, d))
   ipcMain.handle('req:list', () => { requests.sync(); return requests.list() })
   // lo que falta, con su lista: de cada lista traída y de cada disco que pediste completar (core/faltan-grupos.ts)
-  ipcMain.handle('req:faltan', () => { requests.sync(); return faltanPorGrupo(c.lib.db, requests) })
+  ipcMain.handle('req:faltan', () => { requests.sync(); return faltanPorGrupo(c.lib.db, requests, c.discosSegunInternet?.()) })
   ipcMain.handle('req:detail', (_e, id: number) => requests.detail(id))
   ipcMain.handle('req:undo', (_e, id: number) => requests.undo(id))
   ipcMain.handle('req:export', async (_e, id: number, format: WantedFormat) => {

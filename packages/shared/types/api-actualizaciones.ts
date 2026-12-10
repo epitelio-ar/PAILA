@@ -6,6 +6,8 @@ export interface ActualizacionesApi {
   updates(): Promise<UpdateState>
   updatesCheck(): Promise<UpdateState>
   updatesDownload(): Promise<UpdateState>
+  /** El botón único del aviso: baja la versión nueva y, apenas termina, la instala (PAILA se cierra y vuelve a abrir). */
+  updatesActualizar(): Promise<UpdateState>
   updatesInstall(when: 'ahora' | 'al-cerrar'): Promise<UpdateState>
   updatesSkip(): Promise<UpdateState>
   updatesSetAuto(on: boolean): Promise<UpdateState>

@@ -20,6 +20,8 @@ import { pendingDjTags, refreshDjTags } from '@paila/core/djtag'
 import { soltar } from '@paila/core/confianza'
 import { dejarComoEsta } from '@paila/core/estado-dejar'
 import { paraAplicar } from '@paila/core/aplicar'
+import { sumadoAMano } from '@paila/core/revision-apagados'
+import { porQueNoSeEscribe } from '@paila/core/no-se-escribe'
 import type { LearnedState } from '@paila/shared/types'
 import { cant, idioma, num, plural, textos } from '@paila/shared/idioma'
 
@@ -57,7 +59,10 @@ export function registerTags(c: Ctx) {
   // ---- cambios pendientes ----
   ipcMain.handle('changes:stage', (_e, ids: number[], field: TagField, value: string | null) => {
     if (field === 'artist') learn(ids, value, 'edicion')
-    changes.stage(ids, field, value, 'mano')
+    const r = changes.stage(ids, field, value, 'mano')
+    // escrito a mano y no entró nada: se dice por qué (a un WebM o a un WMA con tapa no se le escriben tags) en vez de no hacer nada
+    if (!r.staged && !r.held && r.skipped) { const no = ids.map((id) => porQueNoSeEscribe(lib.db, (i) => lib.trackPath(i), id, field)).find(Boolean); if (no) throw new Error(no) }
+    sumadoAMano(lib.db, { cambios: ids.map((id) => ({ id, field })) }) // escrito a mano: entra aunque estuviera destildado en Ordenar
     return paraAplicar(lib.db, changes)
   })
   registerAplicar(c) // la lista única, descartar y aplicar todo en orden (ipc/aplicar.ts)
@@ -78,6 +83,7 @@ export function registerTags(c: Ctx) {
       : a.type === 'refresh' ? []
       : folderToTags(ts)
     changes.stageMany(props, 'mano') // una acción que eligió la persona sobre los temas que marcó
+    sumadoAMano(lib.db, { cambios: props })
     return props.length
   })
 
@@ -141,10 +147,11 @@ export function registerTags(c: Ctx) {
     const roots = Object.fromEntries(lib.roots().filter((r) => r.available).map((r) => [r.id, r.path]))
     return profiles.run({ file: path.join(c.userData, 'paila.db'), roots, idioma: idioma(), rules, changes: same })
   })
-  ipcMain.handle('tidy:stage', (_e, steps: TidyStep[], rules: TidyRule[]) => { const p = toProposals(tidy(lib.db, steps, pathOf, rules).changes); changes.stageMany(p); return p.length })
+  ipcMain.handle('tidy:stage', (_e, steps: TidyStep[], rules: TidyRule[]) => { const p = toProposals(tidy(lib.db, steps, pathOf, rules).changes); changes.stageMany(p); sumadoAMano(lib.db, { cambios: p }); return p.length })
   ipcMain.handle('tidy:accept', (_e, items: { id: number; field: TagField | 'filename'; value: string }[]) => {
     for (const it of items) if (it.field === 'artist') learn([it.id], it.value, 'aceptado')
     changes.stageMany(items, 'mano') // aceptado a mano (también lo de "para mirar a mano"): manda sobre lo demás
+    sumadoAMano(lib.db, { cambios: items })
     return items.length
   })
   // palabras que sobran, aprendidas de la biblioteca (core/junkwords.ts): la lista con casillas y "No es basura"
@@ -193,6 +200,7 @@ export function registerTags(c: Ctx) {
     const out: { id: number; field: 'album' | 'year' | 'genre' | 'track'; value: string }[] = []
     for (const it of items) for (const f of props.get(it.fileId)?.fills ?? []) if (it.fields.includes(f.field)) out.push({ id: it.fileId, field: f.field, value: f.value })
     const r = changes.stageMany(out, 'internet')
+    sumadoAMano(lib.db, { cambios: out })
     return { staged: r.staged, held: r.held }
   })
 }

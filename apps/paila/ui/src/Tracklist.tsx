@@ -6,7 +6,7 @@ import { pausarReproductor } from './pausarReproductor'
 import type { SetCandidate, SetTracklist, TrackInSet, TracklistFormat } from '@paila/shared/types'
 import { Aviso, Boton, Cabecera, Casilla, Icon, Info, PantallaVacia, Pildora, Rico, type TonoPildora } from '@paila/diseno'
 import { textos, num, plural, fechaHora } from '@paila/shared/idioma'
-import { JobPanel, useJob } from './jobs'
+import { JobPanel, useJob, CancelarTrabajo } from './jobs'
 import { toast } from './toast'
 import { TemaFicha } from './ficha'
 
@@ -146,7 +146,8 @@ export default function Tracklist({ onStaged }: { onStaged: () => void }) {
 
   const loadSets = useCallback(() => window.paila.tracklistSets().then((s) => { setSets(s); setId((cur) => cur ?? s.find((x) => x.madeAt)?.fileId ?? s[0]?.fileId ?? null) }), [])
   useEffect(() => { void loadSets(); void window.paila.tracklistInternet().then(setCan) }, [loadSets])
-  useEffect(() => { setT(null); setWriting(null); stop(); if (id != null) void window.paila.tracklistGet(id).then(setT) }, [id])
+  // al cambiar de set se suelta el audio del anterior: si no, ▶ hacía sonar el set de antes en los minutos de este
+  useEffect(() => { setT(null); setWriting(null); stop(); soltarAudio(audio.current); if (id != null) void window.paila.tracklistGet(id).then(setT) }, [id])
   // al terminar de escuchar, se trae el tracklist nuevo
   useEffect(() => { if (job && !job.running && id != null) { void window.paila.tracklistGet(id).then(setT); void loadSets() } }, [job?.running, job?.finishedAt]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -159,11 +160,12 @@ export default function Tracklist({ onStaged }: { onStaged: () => void }) {
     setWriting(null)
   }
   function stop() { audio.current?.pause(); setPlaying(null) }
+  const soltarAudio = (a: HTMLAudioElement | null) => { if (a?.getAttribute('src')) { a.removeAttribute('src'); a.load() } }
   const play = async (i: number, at: number) => {
     const a = audio.current
     if (!a || id == null) return
     if (playing === i) return stop()
-    if (!a.src) a.src = await window.paila.audioUrl(id)
+    if (!a.getAttribute('src')) a.src = await window.paila.audioUrl(id)
     a.currentTime = at
     await a.play().catch(() => {})
     setPlaying(i)
@@ -196,7 +198,7 @@ export default function Tracklist({ onStaged }: { onStaged: () => void }) {
         <Boton disabled={id == null || !!job?.running} onClick={listen}>{t ? T.escucharDeNuevo : T.escucharSet}</Boton>
         <span className="muted small">{T.unaHora} <Info tip={T.carpeta} /></span>
       </div>
-      {job && (job.running || !t) && <JobPanel job={job} unit="%" />}
+      {job && (job.running || !t) && <JobPanel job={job} unit="%"><CancelarTrabajo job={job} tipo="tracklist" /></JobPanel>}
       <audio ref={audio} onPlay={pausarReproductor} onEnded={() => setPlaying(null)} />
       {t && (
         <>

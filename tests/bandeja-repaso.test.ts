@@ -32,7 +32,7 @@ function llego(name: string, ext: string, kbps: number, grade: string, sound: In
   lib.db.prepare('INSERT INTO inbox_items (path, size, mtime, result, checked_at) VALUES (?, ?, ?, ?, ?)').run(file, st.size, Math.round(st.mtimeMs), JSON.stringify(res), res.checkedAt)
   return file
 }
-const plan = () => new InboxFlow(lib.db, { workDir: path.join(dir, 'trabajo') } as never, null as never, null as never, { ffprobe: '', describe: null as never, inRekordbox: () => [] }).plan(inbox())
+const plan = (ignorados: string[] = []) => new InboxFlow(lib.db, { workDir: path.join(dir, 'trabajo'), ignored: (f: string) => ignorados.includes(f) } as never, null as never, null as never, { ffprobe: '', describe: null as never, inRekordbox: () => [] }).plan(inbox())
 const sano = {
   cutoff: { cutoff: 20200, drop: 40, cdEdgeDrop: null, frames: 500, spectrum: [] }, hires: null, effBits: null, flicker: 1.5, lufs: -9, lra: 6, truePeak: -1, samplePeak: -1,
   clipEvents: 0, stereoCorr: 0.8, sideRatio: 0.1, decodeErrors: 0, meta: {}, mp3: null, dj: null, prints: { audioMd5: null, chromaprint: null, size: null, mtime: null }, ms: 1,
@@ -63,6 +63,21 @@ describe('repaso de criterios: Bandeja, dos archivos para el mismo tema', () => 
     fs.rmSync(lame); fs.rmSync(path.join(inbox(), 'a - lavf.mp3'))
     llego('d - con huecos.mp3', 'mp3', 320, 'B', sound({ gaps: true }))
     expect(plan().replace.map((p) => p.path)).toEqual([limpio])
+  })
+
+  // Auditoría del 09/12: «Ignorar» sacaba la fila de la Bandeja y bajaba el número del botón, pero «Apartar el que no sirve»
+  // movía igual el archivo a «no-sirvió» (el plan no miraba lo ignorado, la lista sí).
+  it('lo que marcaste «Ignorar» no entra al plan: ni se aparta ni se reemplaza', () => {
+    const noSirve = (name: string) => {
+      const f = llego(name, 'mp3', 128, 'D', sound())
+      const r = JSON.parse((lib.db.prepare('SELECT result FROM inbox_items WHERE path = ?').get(f) as { result: string }).result) as InboxResult
+      lib.db.prepare('UPDATE inbox_items SET result = ? WHERE path = ?').run(JSON.stringify({ ...r, decision: 'no-sirve', why: 'No es mejor' }), f)
+      return f
+    }
+    const a = noSirve('a - no sirve.mp3'), b = noSirve('b - no sirve.mp3'), c = llego('c - sirve.mp3', 'mp3', 320, 'B', sound())
+    expect(plan().reject.map((p) => p.path)).toEqual([a, b])
+    expect(plan([a]).reject.map((p) => p.path)).toEqual([b])
+    expect(plan([a, c])).toMatchObject({ replace: [], reject: [{ path: b }] })
   })
 })
 

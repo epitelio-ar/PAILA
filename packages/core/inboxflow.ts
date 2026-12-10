@@ -208,7 +208,9 @@ export class InboxFlow {
 
   /** La simulación de "Reemplazar todos": nada se toca hasta confirmar. */
   plan(folder: string): InboxPlan {
-    const all = this.results(folder)
+    // lo que la persona marcó «Ignorar» no entra: ni se reemplaza ni se aparta (la lista de la Bandeja ya no lo mostraba, pero
+    // «Apartar el que no sirve» se lo llevaba igual; auditoría del 09/12)
+    const all = this.results(folder).filter((r) => { try { return !this.inbox.ignored(r.path) } catch { return true } })
     const ok = all.filter((r) => r.decision === 'reemplazar' && r.match)
     const replace = ok.map((r) => {
       const m = r.match!

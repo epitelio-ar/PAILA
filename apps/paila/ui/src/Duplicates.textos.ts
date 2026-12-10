@@ -82,7 +82,7 @@ export const T = textos({
   recomendadaTipSolo: { es: 'La que propone PAILA', en: 'The one PAILA suggests' },
   meQuedoTip: { es: 'Esta se queda y las otras van a la papelera de PAILA (se pueden restaurar)', en: 'This one stays and the others go to PAILA\'s Trash (they can be restored)' },
   meQuedo: { es: 'Me quedo con esta', en: 'Keep this one' },
-  meQuedoVersionTip: { es: 'Si en realidad son el mismo tema repetido: esta se queda. Con dos, la otra va a la papelera; con más, marcás cuáles son la misma.', en: "If they really are the same track repeated: this one stays. With two, the other goes to the trash; with more, you tick which ones are the same." },
+  meQuedoVersionTip: { es: 'Si en realidad son el mismo tema repetido: esta se queda y las demás van a la papelera. Con más de dos, destildá las que sean otra versión (en vivo, remix).', en: "If they really are the same track repeated: this one stays and the others go to the trash. With more than two, untick the ones that are another version (live, remix)." },
   ninguna2: { es: '· cambiar', en: '· change' },
   ningunaTip: { es: 'Volver atrás: no se queda ninguna en especial y no se manda nada a la papelera', en: "Go back: none is kept in particular and nothing goes to the trash" },
   esLaMisma: { es: 'Es la misma: a la papelera', en: 'Same one: to the trash' },

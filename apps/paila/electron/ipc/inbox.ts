@@ -256,7 +256,7 @@ export function registerInbox(c: Ctx) {
   })
   // lo que le falta a un disco que pediste completar ("de Signos te faltan 3 temas", en «Lista»): la lista "PAILA - Soda Stereo - Signos"
   ipcMain.handle('faltan:discoANapia', (_e, clave: string) => {
-    const g = discosQueFaltan(c.lib.db).find((x) => x.clave === clave)
+    const g = discosQueFaltan(c.lib.db, c.discosSegunInternet?.()).find((x) => x.clave === clave)
     if (!g?.temas.length) return null
     const file = archivoParaNapia(`${g.artista ? `${g.artista} - ` : ''}${g.nombre}`, napiaCsv(g.temas))
     const bandeja = vigilarNapiaSiHaceFalta()

@@ -84,7 +84,10 @@ describe('version.yml arma lo de hoy', () => {
     expect(version).toMatch(/gh release create .* SHA256SUMS\.txt/)
     expect(version).toContain('node repo/scripts/notas-version.mjs "$V" nota.md')
     expect(version).toContain('--notes-file nota.md')
-    expect(version).toMatch(/^ {4}environment: publicar$/m)
+    // el ensayo usa otro entorno (sin aprobación) y no crea nada; el de verdad sigue esperando el OK de "publicar"
+    expect(version).toContain("environment: ${{ inputs.ensayo && 'ensayo' || 'publicar' }}")
+    expect(version).toContain('if [ "$ENSAYO" = "true" ]; then')
+    expect(version).toMatch(/for x in "PAILA-instalador-\$V\.exe" "PAILA-portable-\$V\.exe" latest\.yml/)
   })
   it('las huellas del código fuente no se llaman SHA256SUMS.txt, que ya es el nombre de las del borrador (GitHub rechaza dos iguales)', () => {
     expect(SUMAS).not.toBe('SHA256SUMS.txt')

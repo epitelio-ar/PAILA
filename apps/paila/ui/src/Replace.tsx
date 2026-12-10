@@ -96,7 +96,8 @@ export default function Replace({ track, initialFile, onClose, onDone }: { track
             <Boton onClick={onClose}>{T.cerrar}</Boton>
           </>
         ) : (<>
-          {!file && !busy && <Boton onClick={() => pick()}>{T.elegir}</Boton>}
+          {/* si el archivo elegido no se pudo comparar (roto, no es audio), se puede elegir otro: antes quedaba el error solo y había que cerrar */}
+          {(!file || (!!err && !cmp)) && !busy && <Boton onClick={() => pick()}>{file ? T.otro : T.elegir}</Boton>}
           {busy && !cmp && <div className="row"><div className="spinner" /> <span className="muted">{T.analizando}</span></div>}
           {err && <p className="error">{err}</p>}
           {cmp && (<>

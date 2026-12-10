@@ -9,7 +9,7 @@ import { Aviso, Boton, Cabecera, Icon, Info, Nota, Rico } from '@paila/diseno'
 import { fecha, lista } from '@paila/shared/idioma'
 import { T } from './SepararVoz.textos'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
-import { JobPanel, useJob } from './jobs'
+import { JobPanel, useJob, CancelarTrabajo } from './jobs'
 import { duration } from './format'
 import { conTeclado } from './conTeclado'
 import { alSoltar, tomarSoltados } from './separar-soltar'
@@ -111,7 +111,7 @@ export default function SepararVoz({ onPlay }: { onPlay?: (id: number) => void }
             {(modo === 'max' ? T.faltaMax : T.falta4)(mb(info[modo].bytes))} <Info tip={modo === 'max' ? T.maxTip : T.modoTip} />
             <div className="row" style={{ marginTop: 8 }}><Boton size="sm" disabled={!!bajando?.running} onClick={() => void bajar(modo)}>{T.bajar(mb(info[modo].bytes))}</Boton></div>
           </Aviso>)}
-      {bajando?.running && <JobPanel job={bajando} unit={T.megas} />}
+      {bajando?.running && <JobPanel job={bajando} unit={T.megas}><CancelarTrabajo job={bajando} tipo="separar-modelo" /></JobPanel>}
 
       {/* a dónde va */}
       <p className="small">
@@ -176,7 +176,7 @@ export default function SepararVoz({ onPlay }: { onPlay?: (id: number) => void }
         <div className="box">{info.hechos.map((h) => (
           <div key={h.batch} className="box-row" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', cursor: 'default' }}>
             <span className="ellipsis" style={{ flex: '1 1 240px', minWidth: 0 }} title={h.source}><b>{h.source}</b> <span className="muted small">{fecha(h.at)}</span></span>
-            {!h.available && <span className="small muted">{T.desconectado}</span>}
+            {!h.available && <span className="small muted" title={h.quitada ? T.quitadaTip : undefined}>{h.quitada ? T.quitada : T.desconectado}</span>}
             {(Object.entries(h.partes) as [StemsParte, string | null][]).map(([k, file]) => file && (
               <Boton key={k} size="sm" variant="ghost" disabled={!h.available} title={T.escuchar(NOMBRE[k]())} onClick={() => void play(file)}>
                 <Icon name={playing === file ? 'pause' : 'play'} size={14} /> {NOMBRE[k]()}

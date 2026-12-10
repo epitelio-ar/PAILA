@@ -61,6 +61,8 @@ export const T = textos({
   todoAlDia: { es: 'Tu música está ordenada: no hay nada para aplicar.', en: 'Your music is organized: there is nothing to apply.' },
   aplicar: { es: (k: number) => `Aplicar ${cant(k, 'cambio', 'cambios')}`, en: (k: number) => `Apply ${cant(k, 'change', 'changes')}` },
   aplicando: { es: 'Aplicando…', en: 'Applying…' },
+  borrarPreg: { es: (k: number) => `¿Aplicar y borrar para siempre ${k === 1 ? 'el tema que iba' : `los ${k} temas que iban`} a la papelera?`, en: (k: number) => `Apply and delete for good ${k === 1 ? 'the track' : `the ${k} tracks`} going to the trash?` },
+  noSePudieron: { es: (k: number) => `${cant(k, 'cambio quedó marcado', 'cambios quedaron marcados')} en la lista con el motivo. Lo demás se aplicó.`, en: (k: number) => `${cant(k, 'change is', 'changes are')} marked in the list with the reason. The rest was applied.` },
   carpetasCon: { es: (r: string) => `Carpetas: ${r}`, en: (r: string) => `Folders: ${r}` },
   carpetasNoTocar: { es: 'Carpetas: no se tocan', en: 'Folders: not touched' },
   cambiar: { es: 'Cambiar', en: 'Change' },

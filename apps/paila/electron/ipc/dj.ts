@@ -107,8 +107,7 @@ export function registerDj(c: Ctx, workerDir: string): GridEngine {
   ipcMain.handle('rb:compat', (_e, d: string) => rekordbox.compatibility(d))
   ipcMain.handle('rb:compatPlaylist', (_e, d: string) => {
     const r = rekordbox.compatibility(d)
-    const id = playlists.create(T.revisarCompat(r.device.label.split(' / ')[0]).slice(0, 60), 'list')
-    playlists.addTracks(id, r.issues.map((i) => i.fileId))
+    playlists.ponerEn(T.revisarCompat(r.device.label.split(' / ')[0]).slice(0, 60), r.issues.map((i) => i.fileId)) // la misma playlist, al día
     return r.issues.length
   })
   ipcMain.handle('rb:export', async (_e, scope: 'todo' | 'playlists', ids: number[], opts?: RekordboxExportOptions) => {

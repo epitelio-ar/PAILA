@@ -4,12 +4,14 @@
 // en internet (OrdenarInternet.tsx); con el sí, lo que encuentra se suma solo. Las pantallas de cada parte (Duplicados, Arreglar
 // nombres, Organizar…) siguen para ver el detalle o usar una sola.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ApplyOptions, EleccionRevision, OrganizeOptions, RevisionOrdenar } from '@paila/shared/types'
+import type { ApplyOptions, ApplyResult, EleccionRevision, OrganizeOptions, RevisionOrdenar } from '@paila/shared/types'
 import { Aviso, Boton, Cabecera, Info, Rico } from '@paila/diseno'
 import type { PageKey } from './nav'
 import { T } from './Ordenar.textos'
 import { T as TG } from './OrdenarGrupos.textos'
 import { useAlCambiarCambios } from './hooks/useChanges'
+import { ConfirmarBoton } from './Confirmar'
+import { idsDeOrdenar } from './ordenarAplicar'
 import { EditorCarpetas, PreguntaCarpetas } from './OrdenarCarpetas'
 import { GruposOrdenar } from './OrdenarGrupos'
 import { ComoQueda } from './OrdenarArbol'
@@ -31,7 +33,7 @@ function conTildes(r: RevisionOrdenar, claves: string[], on: boolean): RevisionO
 
 export default function Ordenar({ onApply, onStaged, onGo: _onGo, onPlay }: {
   /** El Aplicar de siempre (la barra de arriba): aplica lo tildado, en orden, como una tanda. */
-  onApply: (opts?: ApplyOptions) => Promise<unknown>
+  onApply: (ids: number[], opts?: ApplyOptions) => Promise<ApplyResult | string>
   /** Avisa que cambió lo que está para aplicar (la barra de arriba se pone al día). */
   onStaged: () => void
   onGo: (p: PageKey) => void
@@ -83,8 +85,13 @@ export default function Ordenar({ onApply, onStaged, onGo: _onGo, onPlay }: {
   const aPapelera = rev ? Object.values(rev.grupos).flat().filter((f) => f.on && f.campo === 'papelera').length : 0
   const aplicar = async () => {
     ocupado.current = true; setAplicando(true)
-    try { await onApply(borrar ? { borrar: true } : undefined) } finally { setAplicando(false); ocupado.current = false; setBorrar(false) }
+    // solo lo de esta pantalla, que es lo que cuenta el botón: el volumen, los recortes y las copias mejores siguen en la barra de arriba
+    let r: ApplyResult | string | null = null
+    try { r = rev ? await onApply(idsDeOrdenar(rev), borrar ? { borrar: true } : undefined) : null } finally { setAplicando(false); ocupado.current = false; setBorrar(false) }
     await armar()
+    // después de armar (que limpia el mensaje): lo que no se pudo, con su motivo, queda marcado en la lista
+    if (typeof r === 'string') setMsg(r)
+    else if (r?.failed.length) setMsg(T.noSePudieron(r.failed.length))
   }
 
   const cabecera = <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<Rico texto={T.ayuda} />} />
@@ -92,7 +99,7 @@ export default function Ordenar({ onApply, onStaged, onGo: _onGo, onPlay }: {
   if (eligiendo) return <div className="page">{cabecera}<p className="muted ord-armando">{T.calculando}</p></div>
   if (fase === 'editor') return <div className="page"><EditorCarpetas regla={rev.regla} onUsar={carpetas} onVolver={() => setFase('carpetas')} /></div>
   if (fase === 'carpetas' || rev.carpetas === null) {
-    return <div className="page">{cabecera}<PreguntaCarpetas regla={rev.regla} hoy={rev.formaHoy} onElegir={carpetas} onEditor={() => setFase('editor')} /></div>
+    return <div className="page">{cabecera}<PreguntaCarpetas regla={rev.regla} hoy={rev.formaHoy} onElegir={carpetas} onEditor={() => setFase('editor')} onVolver={rev.carpetas !== null ? () => setFase('revision') : undefined} /></div>
   }
   if (rev.internet.elegido === null) return <div className="page">{cabecera}<PreguntaInternet onElegir={internet} /></div>
 
@@ -117,7 +124,10 @@ export default function Ordenar({ onApply, onStaged, onGo: _onGo, onPlay }: {
           </span>
         )}
         {rev.listos > 0 && aPapelera > 0 && <label className="small borrar-def" title={T.borrarDefTip}><input type="checkbox" checked={borrar} onChange={(e) => setBorrar(e.target.checked)} /> {T.borrarDef(aPapelera)}</label>}
-        {rev.listos > 0 && <Boton variant={borrar && aPapelera > 0 ? 'danger' : 'aplicar'} size="lg" loading={aplicando} disabled={armando} onClick={aplicar}>{aplicando ? T.aplicando : T.aplicar(rev.listos)}</Boton>}
+        {rev.listos > 0 && (borrar && aPapelera > 0 && !aplicando
+          // borrar de verdad no se deshace: antes pregunta, igual que la barra de arriba
+          ? <ConfirmarBoton deshacer="borrado" disabled={armando} onSi={() => void aplicar()} pregunta={T.borrarPreg(aPapelera)}>{T.aplicar(rev.listos)}</ConfirmarBoton>
+          : <Boton variant="aplicar" size="lg" loading={aplicando} disabled={armando} onClick={aplicar}>{aplicando ? T.aplicando : T.aplicar(rev.listos)}</Boton>)}
       </div>
       <BarraInternet elegido={rev.internet.elegido} buscando={rev.internet.buscando} onPrender={() => void internet(true)} />
       {vista === 'arbol' && rev.grupos.mov.length > 0 ? <ComoQueda rev={rev} /> : (

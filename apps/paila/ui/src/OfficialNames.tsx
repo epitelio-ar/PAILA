@@ -39,7 +39,7 @@ const T = textos({
   sinClave: { es: 'sin clave', en: 'no key' },
   faltan: { es: (k: string) => `faltan ${k}`, en: (k: string) => `${k} left` },
   listo: { es: 'listo', en: 'done' },
-  faltanB: { es: (k: string) => `faltan ${k} búsquedas`, en: (k: string) => `${k} searches left` },
+  faltanB: { es: (k: string) => (k === '1' ? 'falta 1 búsqueda' : `faltan ${k} búsquedas`), en: (k: string) => (k === '1' ? '1 search left' : `${k} searches left`) },
   paraRevisar: { es: (k: string) => `${k} para revisar en Arreglar nombres y tags`, en: (k: string) => `${k} to review in Fix names and tags` },
   busquedas: { es: 'búsquedas', en: 'searches' },
   cancelar: { es: 'Cancelar', en: 'Cancel' },

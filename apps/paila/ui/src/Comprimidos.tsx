@@ -8,7 +8,7 @@ import type { ArchiveEntryRow, ArchiveExtractPlan, ArchiveSummary, ArchiveTrashP
 import { Aviso, Boton, Cabecera, Icon, Info, Nota, PantallaVacia, Pildora, Rico, Ventana } from '@paila/diseno'
 import { T } from './Comprimidos.textos'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
-import { JobPanel, useJob } from './jobs'
+import { JobPanel, useJob, CancelarTrabajo } from './jobs'
 import { bytes, duration } from './format'
 import { toast } from './toast'
 import { conTeclado } from './conTeclado'
@@ -130,8 +130,8 @@ export default function Comprimidos() {
           <Info tip={TIP.leer} />
         </div>
         {res && <Resultado r={res} onCerrar={() => setRes(null)} />}
-        {job && (job.running || job.finishedAt) && <JobPanel job={job} unit={T.unidadTemas} />}
-        {sacando?.running && <JobPanel job={sacando} unit={T.unidadArchivos} />}
+        {job && (job.running || job.finishedAt) && <JobPanel job={job} unit={T.unidadTemas} onDismiss={() => window.paila.dismissJob('comprimidos')}><CancelarTrabajo job={job} tipo="comprimidos" /></JobPanel>}
+        {sacando?.running && <JobPanel job={sacando} unit={T.unidadArchivos}><CancelarTrabajo job={sacando} tipo="comprimidos-sacar" /></JobPanel>}
         <audio ref={audio} onPlay={pausarReproductor} onEnded={() => setPlaying(null)} />
         <div className="box">{music.map(row)}</div>
         {!!samples.length && <>

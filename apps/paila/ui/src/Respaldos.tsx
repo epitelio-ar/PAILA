@@ -2,6 +2,7 @@
 // guarda lo que cambia de cada uno (respaldo liviano). Acá se ve dónde van, cuáles hay y cuánto ocupan; se mandan a mano a la
 // papelera de PAILA (uno por uno o "Borrar respaldos viejos") y desde ahí se recuperan hasta vaciarla: PAILA nunca lo hace sola.
 import { useEffect, useState } from 'react'
+import { respaldosViejos } from './ParaHacer.lista'
 import type { BackupInfo } from '@paila/shared/types'
 import { Aviso, Boton, Info, Pildora } from '@paila/diseno'
 import { bytes } from './format'
@@ -25,8 +26,8 @@ const T = textos({
     en: 'Whole copies of the files, the way version 0.5.3 made them. They take much more space than the new backups and still work for undoing. If you already checked everything came out fine, it is worth sending them to the trash.',
   },
   viejos: { es: (k: number) => `Borrar respaldos viejos (${k})`, en: (k: number) => `Delete old backups (${k})` },
-  viejosTip: { es: 'Los de hace más de 30 días y las copias completas de la versión anterior.', en: 'The ones older than 30 days, and the full copies from the previous version.' },
-  viejosNinguno: { es: 'No hay respaldos de hace más de 30 días ni copias completas.', en: 'There are no backups older than 30 days and no full copies.' },
+  viejosTip: { es: 'Los de hace más de 30 días.', en: 'The ones older than 30 days.' },
+  viejosNinguno: { es: 'No hay respaldos de hace más de 30 días.', en: 'There are no backups older than 30 days.' },
   viejosPreg: {
     es: (k: number, b: string) => `¿Mandar a la papelera ${cant(k, 'respaldo viejo', 'respaldos viejos')} (${b})? Deshacer esas tandas va a seguir funcionando, volviendo a escribir los tags de antes.`,
     en: (k: number, b: string) => `Send ${cant(k, 'old backup', 'old backups')} to the trash (${b})? Undoing those batches will keep working, by writing the old tags back.`,
@@ -89,8 +90,8 @@ export default function Respaldos() {
     try { await window.paila.backupRestore(id); setRes({ hechos: T.recuperado, fallados: [] }) } catch (e) { setError((e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')) }
     await load(); papeleraCambio()
   }
-  // "viejos": de hace más de 30 días, y las copias completas de la 0.5.3 (nunca se borran solos: es una oferta, con su confirmación)
-  const viejos = list.filter((b) => !b.light || Date.now() - new Date(b.createdAt).getTime() > 30 * 86400e3)
+  // "viejos": de hace más de 30 días, la misma cuenta que el renglón del Inicio (nunca se borran solos: es una oferta, con su confirmación)
+  const viejos = respaldosViejos(list)
   const linea = (b: BackupInfo) => <>{fechaHora(b.createdAt)} · {b.op === 'deshacer-tags' ? T.deshacer : T.tags} · {T.archivos(b.files)} · {bytes(b.bytes)}</>
 
   return (

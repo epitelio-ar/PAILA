@@ -7,6 +7,7 @@ import { textos } from '@paila/shared/idioma'
 import { Icon } from './icons'
 import { bytes } from './format'
 import { irASeccion, type PageKey } from './nav'
+import { verVersionNueva } from './UpdateNotice'
 import { pedirVaciar, usePapelera } from './papelera'
 import { verCambios } from './ChangesBar'
 import { paraHacer, type Accion } from './ParaHacer.lista'
@@ -57,7 +58,7 @@ export default function ParaHacer({ pendientes, scan, onGo }: { pendientes: numb
     verPapelera: () => onGo('trash'),
     vaciar: () => { pedirVaciar(); onGo('trash') }, // la Papelera abre el panel de vaciar, que pide confirmar como siempre
     verRespaldos: () => irASeccion('cfg-respaldos', () => onGo('settings')),
-    verVersion: () => irASeccion('cfg-actualizaciones', () => onGo('settings')),
+    verVersion: verVersionNueva, // el aviso, con lo que trae la versión nueva y su botón: sin irte del Inicio
     elegirCarpeta: () => irASeccion('cfg-respaldos', () => onGo('settings')),
     carpetaOk: () => { setCarpetaOk(true); try { localStorage.setItem(CARPETA_OK, '1') } catch { /* sin almacenamiento: vuelve a aparecer al abrir */ } },
   }
