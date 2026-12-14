@@ -50,6 +50,9 @@ export const vigilarCorrida = (r: SockseekRun, control: ControlCalidad, deOtraFu
   }, (ls) => r.cortar(ls), lentitud(), muestras ?? undefined)
 
 let servidor: ServidorSockseek | null = null
+/** ¿La conexión única se queda prendida aunque no haya trabajos? (compartir: segundo-plano.ts). */
+let fijo: () => boolean = () => false
+export const mantenerPrendida = (f: () => boolean) => { fijo = f }
 /** Las corridas que van por el servidor: si lo echan (la misma cuenta en otro programa), lo dicen igual que sin servidor. */
 const remotas = new Set<{ r: SockseekRun; onChange: () => void }>()
 const avisos = new Set<(e: EstadoServidor) => void>([(e) => {
@@ -60,7 +63,7 @@ const avisos = new Set<(e: EstadoServidor) => void>([(e) => {
 export function servidorSockseek(alCambiar?: (e: EstadoServidor) => void): ServidorSockseek {
   if (alCambiar) avisos.add(alCambiar)
   if (!servidor) {
-    servidor = new ServidorSockseek({ carpeta: app.getPath('userData'), avisar: (e) => { for (const f of avisos) f(e) } })
+    servidor = new ServidorSockseek({ carpeta: app.getPath('userData'), fijo: () => fijo(), avisar: (e) => { for (const f of avisos) f(e) } })
     app.on('will-quit', () => servidor?.cerrarYa())
   }
   return servidor

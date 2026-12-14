@@ -28,13 +28,13 @@ const run = async (bin: string, args: string[]) => {
 
 // Lo que se convierte una sola vez, aunque lo pidan dos veces seguidas.
 const inFlight = new Map<string, Promise<void>>()
+// Todo con fs.promises: con decenas de tapas pedidas juntas, cada existsSync/renameSync parado sumaba (cover:thumb trabó 0,8 s; 14/12).
 function once(out: string, make: () => Promise<void>): Promise<void> {
-  if (fs.existsSync(out)) return Promise.resolve()
   let p = inFlight.get(out)
   if (!p) {
     const tmp = out + '.tmp' + path.extname(out)
-    p = make()
-      .then(() => fs.renameSync(tmp, out), (e) => { fs.rmSync(tmp, { force: true }); throw e })
+    p = fs.promises.access(out).then(() => undefined, () => make()
+      .then(() => fs.promises.rename(tmp, out), async (e) => { await fs.promises.rm(tmp, { force: true }); throw e }))
       .finally(() => inFlight.delete(out))
     inFlight.set(out, p)
   }
@@ -92,11 +92,11 @@ export async function waveform(ffmpeg: string, dir: string, id: number, f: Track
 export async function coverThumb(ffmpeg: string, dir: string, id: number, f: TrackFile): Promise<string | null> {
   fs.mkdirSync(dir, { recursive: true })
   const out = path.join(dir, key(id, f) + '.jpg'), none = out + '.sin'
-  if (fs.existsSync(none)) return null
+  if (await fs.promises.access(none).then(() => true, () => false)) return null
   try {
     await once(out, () => run(ffmpeg, ['-v', 'error', '-y', '-i', f.path, '-an', '-map', '0:v:0', '-frames:v', '1',
       '-vf', 'scale=240:240:force_original_aspect_ratio=increase,crop=240:240', '-q:v', '4', out + '.tmp.jpg']))
-  } catch { fs.writeFileSync(none, ''); return null }
+  } catch { await fs.promises.writeFile(none, ''); return null }
   trim(dir, 3000)
   return 'data:image/jpeg;base64,' + (await fs.promises.readFile(out)).toString('base64')
 }

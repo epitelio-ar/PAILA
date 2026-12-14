@@ -1,7 +1,7 @@
 // Pantalla Configuración: claves de los servicios de internet (con botón de prueba), el diccionario de artistas propio,
 // pasar a otra compu (Mudanza.tsx), actualizaciones, el Chequeo (Chequeo.tsx) y "Exportar diagnóstico" (SettingsShare.tsx).
 import { Icon } from './icons'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DictEntry, KeyService, KeyStatus, OnlineKeysStatus } from '@paila/shared/types'
 import { avisarError, toast } from './toast'
 import BpmRanges from './BpmRanges'
@@ -27,6 +27,8 @@ import { IntensityPicker } from './Intensity'
 import AvisoAcoustid from './AvisoAcoustid'
 import { CONFIG_SECCIONES, irASeccion, type PageKey } from './nav'
 import { OpcionAnalisisSolo, OpcionFlacNoche } from './analisisSolo'
+import { Seccion } from './SettingsSecciones'
+import { coincide } from './cfg-filtro'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const when = (iso: string) => fechaHora(iso, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -145,54 +147,77 @@ export default function Settings({ onGo }: { onGo: (p: PageKey) => void }) {
   const [cabina, setCabina] = useCabina()
   const [atajoG, setAtajoG] = useAtajoG()
   const [avanzado, setAvanzado] = useAvanzado()
+  const [q, setQ] = useState('')
+  const [visibles, setVisibles] = useState<number | null>(null)
+  const raiz = useRef<HTMLDivElement>(null)
   useEffect(() => { window.paila.onlineKeys().then(setSt).catch(avisarError) }, [])
+  // el filtro: cada sección se oculta si no tiene la palabra, y las que la tienen se abren (se mira su texto, esté o no plegada)
+  useEffect(() => {
+    const secs = Array.from(raiz.current?.querySelectorAll<HTMLDetailsElement>('details.cfg-sec') ?? [])
+    let ok = 0
+    for (const d of secs) {
+      const hit = coincide(d.textContent ?? '', q)
+      d.hidden = !hit
+      if (hit) ok++
+      if (hit && q.trim()) d.open = true
+    }
+    setVisibles(q.trim() ? ok : null)
+  }, [q, st, profile.djTools, avanzado])
+  const sec = (id: string) => CONFIG_SECCIONES.find((x) => x.id === id)!.label
   return (
-    <div className="page">
+    <div className="page cfg" ref={raiz}>
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} />
-      {/* índice: la página es larga (diez secciones) y cosas como Idioma o Pasar a otra compu quedaban al fondo */}
-      <nav className="cfg-indice" aria-label={T.indice}>
-        {CONFIG_SECCIONES.filter((x) => !x.soloDj || profile.djTools).map((x) => <button key={x.id} type="button" className="link" title={x.help} onClick={() => irASeccion(x.id)}>{x.label}</button>)}
-      </nav>
+      {/* índice fijo arriba (no se va al bajar) y filtro por palabra: la página es larga y las cosas quedaban al fondo */}
+      <div className="cfg-barra">
+        <div className="row cfg-filtro">
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={T.filtrar} aria-label={T.filtrar} />
+          <Info tip={T.filtrarTip} />
+          {visibles != null && <span className="muted small">{visibles ? T.seccionesQue(visibles) : T.nadaConfig}</span>}
+        </div>
+        <nav className="cfg-indice" aria-label={T.indice}>
+          {CONFIG_SECCIONES.filter((x) => !x.soloDj || profile.djTools).map((x) => <button key={x.id} type="button" className="link" title={x.help} onClick={() => irASeccion(x.id)}>{x.label}</button>)}
+        </nav>
+      </div>
 
-      <h4 id="cfg-dj">{DJ_TOOLS_NAME}</h4>
-      <Casilla checked={profile.djTools} onChange={(on) => { void profile.setDjTools(on) }} label={T.prenderHerramientas}
-        detail={T.prenderDetalle}
-        info={DJ_TOOLS_HELP} />
-      <Aviso>{T.prenderAviso}</Aviso>
+      <Seccion id="cfg-pantalla" titulo={sec('cfg-pantalla')}>
+        <div className="rotulo" style={{ margin: '4px 0 6px' }}>{T.estilo} <Info tip={T.estiloTip} /></div>
+        <EstiloChooser />
+        <IdiomaChooser />
+        <div className="row" style={{ margin: '8px 0 12px' }}><Boton variant="ghost" size="sm" onClick={verRecorrido}>{T.verRecorrido}</Boton><span className="muted small">{T.recorridoDetalle}</span></div>
+        <Casilla checked={cabina} onChange={setCabina} label={T.cabina} detail={T.cabinaDetalle} info={T.cabinaTip} />
+        <Casilla checked={atajoG} onChange={setAtajoG} label={T.atajoG}
+          detail={T.atajoGDetalle(IR_A.slice(0, 4).map((x) => `${x.tecla} ${x.nombre}`).join(', '))}
+          info={T.atajoGTip} />
+        <Casilla checked={avanzado} onChange={setAvanzado} label={T.avanzado} detail={T.avanzadoDetalle} info={T.avanzadoTip} />
+        {/* con el modo avanzado: medir si la placa de video separaría la voz más rápido (Separar voz sigue con el procesador) */}
+        {avanzado && <PlacaPrueba />}
+      </Seccion>
 
-      <h4 id="cfg-pantalla">{T.pantalla}</h4>
-      <div className="rotulo" style={{ margin: '4px 0 6px' }}>{T.estilo} <Info tip={T.estiloTip} /></div>
-      <EstiloChooser />
-      <IdiomaChooser />
-      <div className="row" style={{ margin: '8px 0 12px' }}><Boton variant="ghost" size="sm" onClick={verRecorrido}>{T.verRecorrido}</Boton><span className="muted small">{T.recorridoDetalle}</span></div>
-      <Casilla checked={cabina} onChange={setCabina} label={T.cabina} detail={T.cabinaDetalle}
-        info={T.cabinaTip} />
-      <Casilla checked={atajoG} onChange={setAtajoG} label={T.atajoG}
-        detail={T.atajoGDetalle(IR_A.slice(0, 4).map((x) => `${x.tecla} ${x.nombre}`).join(', '))}
-        info={T.atajoGTip} />
-
-      <Casilla checked={avanzado} onChange={setAvanzado} label={T.avanzado} detail={T.avanzadoDetalle}
-        info={T.avanzadoTip} />
-      {/* con el modo avanzado: medir si la placa de video separaría la voz más rápido (Separar voz sigue con el procesador) */}
-      {avanzado && <PlacaPrueba />}
+      <Seccion id="cfg-dj" titulo={DJ_TOOLS_NAME}>
+        <Casilla checked={profile.djTools} onChange={(on) => { void profile.setDjTools(on) }} label={T.prenderHerramientas}
+          detail={T.prenderDetalle}
+          info={DJ_TOOLS_HELP} />
+        <Aviso>{T.prenderAviso}</Aviso>
+      </Seccion>
 
       {/* el análisis: si lo nuevo se analiza solo, en segundo plano, y cuánto trabaja PAILA al escuchar la música (la intensidad vivía
           en la pantalla Análisis, que se sacó: M1) */}
-      <h4 id="cfg-analisis">{T.analisis}</h4>
-      <OpcionAnalisisSolo />
-      <OpcionFlacNoche />
-      <IntensityPicker />
+      <Seccion id="cfg-analisis" titulo={T.analisis}>
+        <OpcionAnalisisSolo />
+        <OpcionFlacNoche />
+        <IntensityPicker />
+      </Seccion>
 
-      <h4 id="cfg-reproductor">{T.reproductor} <Info tip={`${T.atajosReproductor}\n${SHORTCUTS}`} /></h4>
-      <AudioOutput />
+      <Seccion id="cfg-reproductor" titulo={T.reproductor} info={`${T.atajosReproductor}\n${SHORTCUTS}`}>
+        <AudioOutput />
+      </Seccion>
 
-      <div id="cfg-respaldos" className="cfg-ancla" />
-      <Respaldos />
+      <Seccion id="cfg-respaldos" titulo={sec('cfg-respaldos')}><Respaldos /></Seccion>
 
-      <h4 id="cfg-internet">{T.servicios} <Info tip={T.serviciosTip} /></h4>
-      <p className="muted small">
-        <Rico texto={T.clavesIntro} partes={{ noCifra: st && !st.secure ? T.noCifra : '' }} />
-      </p>
+      <Seccion id="cfg-internet" titulo={T.servicios} info={T.serviciosTip}>
+        <p className="muted small">
+          <Rico texto={T.clavesIntro} partes={{ noCifra: st && !st.secure ? T.noCifra : '' }} />
+        </p>
       {st && (<>
         <div className="box">
           <div className="box-head"><b>MusicBrainz</b><Pildora tone="ok">{T.sinClaveP}</Pildora></div>
@@ -224,25 +249,19 @@ export default function Settings({ onGo }: { onGo: (p: PageKey) => void }) {
           <KeyBox service="acoustid" status={st.acoustid} onChange={setSt} />
         </div>
       </>)}
+      </Seccion>
 
-      <h4 id="cfg-diccionario">{T.dicTitulo} <Info tip={T.dicTip} /></h4>
-      <Dictionary />
+      <Seccion id="cfg-diccionario" titulo={T.dicTitulo} info={T.dicTip}><Dictionary /></Seccion>
 
-      {profile.djTools && (<>
-        <h4 id="cfg-bpm">{T.bpmTitulo} <Pildora>{T.paraDjs}</Pildora> <Info tip={T.bpmTip} /></h4>
-        <BpmRanges />
-      </>)}
+      {profile.djTools && (
+        <Seccion id="cfg-bpm" titulo={T.bpmTitulo} info={T.bpmTip}><BpmRanges /></Seccion>
+      )}
 
-      <div id="cfg-mudanza" className="cfg-ancla" />
-      <PasarDeCompu />
-      <div id="cfg-actualizaciones" className="cfg-ancla" />
-      <UpdatesSettings />
-      <div id="cfg-chequeo" className="cfg-ancla" />
-      <Chequeo onGo={onGo} />
-      <div id="cfg-notas" className="cfg-ancla" />
-      <NotasDeUso />
-      <div id="cfg-diagnostico" className="cfg-ancla" />
-      <DiagnosticSettings />
+      <Seccion id="cfg-mudanza" titulo={sec('cfg-mudanza')}><PasarDeCompu /></Seccion>
+      <Seccion id="cfg-actualizaciones" titulo={sec('cfg-actualizaciones')}><UpdatesSettings /></Seccion>
+      <Seccion id="cfg-chequeo" titulo={sec('cfg-chequeo')}><Chequeo onGo={onGo} /></Seccion>
+      <Seccion id="cfg-notas" titulo={T.notas}><NotasDeUso /></Seccion>
+      <Seccion id="cfg-diagnostico" titulo={sec('cfg-diagnostico')}><DiagnosticSettings /></Seccion>
     </div>
   )
 }

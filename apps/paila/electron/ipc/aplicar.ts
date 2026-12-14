@@ -10,6 +10,7 @@ import { elegirCarpetas, quietosPorPares } from '@paila/core/revision-armar'
 import type { ApplyOptions, ArchiveTrashPlan, OrganizeOptions } from '@paila/shared/types'
 import { purgeCarpetas } from '@paila/core/purge'
 import type { Ctx } from '../context'
+import { planEnHilo } from '../plan-hilo'
 import { cant, textos } from '@paila/shared/idioma'
 
 const T = textos({
@@ -53,8 +54,10 @@ export function registerAplicar(c: Ctx) {
     return paraAplicar(db, changes)
   })
   // Organizar: lo que mueve la regla (sobre cómo van a quedar los temas). Los que chocan con otro solo entran si aceptaste el "(2)".
-  pedido('propuestas:mover', (_e, o: OrganizeOptions, conChoques: boolean) => {
-    const plan = c.organizer.plan(o, true, quietosPorPares(db))
+  // el plan (1,6 s) se calcula en el hilo de trabajo (plan-hilo.ts): la ventana no se traba
+  const planes = planEnHilo(c)
+  pedido('propuestas:mover', async (_e, o: OrganizeOptions, conChoques: boolean) => {
+    const plan = await planes(o, true, quietosPorPares(db))
     const choque = new Map((plan.clashes ?? []).map((x) => [x.fileId, x.with]))
     // al aplicar, el lugar se vuelve a calcular con esta regla. Y Ordenar pasa a usarla: si ahí habías elegido «No tocar mis
     // carpetas», al entrar borraba sin avisar lo que sumaste acá (auditoría del 09/12)

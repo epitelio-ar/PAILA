@@ -3,6 +3,7 @@
 // «Mejorar calidad» o una lista traída) o pegando un texto con un "Artista - Tema" por renglón; también mientras otra está bajando. Se leen
 // con el lector de listas de @paila/core, el mismo de "Traer una lista" de PAILA.
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { Aviso, Barra, Boton, BuscarMusica, Campo, Info, Paso, Pestanas, Pildora, SenalRed, ZonaSoltar, type TonoPildora } from '@paila/diseno'
 import type { Calidad, FaseCarpeta, NapiaList, RunStatus, TandaEstado, TandaItem } from '@paila/shared/napia'
 import { esAFondo } from '@paila/shared/napia'
@@ -16,7 +17,11 @@ import { RevisarBoton, RevisarEstado, useExige, useRevision } from './Revisar'
 const T = textos({
   queBajar: { es: 'Qué bajar', en: 'What to download' },
   queBajarTanda: { es: (c: string) => `Qué bajar: una tanda de ${c} listas`, en: (c: string) => `What to download: a batch of ${c} lists` },
-  sumarOtra: { es: 'Sumar otra lista a la tanda', en: 'Add another list to the batch' },
+  sumadaA: { es: (n: string) => `Se sumó «${n}» a la tanda.`, en: (n: string) => `"${n}" was added to the batch.` },
+  deshacer: { es: 'Deshacer', en: 'Undo' },
+  deshacerTip: { es: 'La saca de la tanda otra vez', en: 'Takes it out of the batch again' },
+  masFormas: { es: 'Traer una lista de un archivo, pegar texto o buscar un disco', en: 'Bring a list from a file, paste text or look up an album' },
+  masFormasTip: { es: 'Cualquier cosa que busques o traigas se suma sola a la tanda: no hace falta apretar nada antes.', en: 'Anything you search for or bring in is added to the batch by itself: you do not need to press anything first.' },
   sacarTerminadas: { es: 'Sacar las terminadas', en: 'Remove finished ones' },
   cambiarLista: { es: 'Cambiar la lista', en: 'Change the list' },
   nombreLista: { es: 'Nombre de la lista', en: 'List name' },
@@ -75,7 +80,6 @@ const T = textos({
     en: (c: string | null) => c ? ` (found it: in the queue of whoever has it, ${c} ahead; it hasn't started sending yet)` : ' (found it: connecting to whoever has it)',
   },
   faseBajando: { es: (a: number, p: string) => ` (bajando ${cant(a, 'archivo', 'archivos')}, ${p} %)`, en: (a: number, p: string) => ` (downloading ${a} ${a === 1 ? 'file' : 'files'}, ${p}%)` },
-  noSumar: { es: 'No sumar otra', en: "Don't add another" },
   soltaAca: { es: 'Soltá acá tu lista', en: 'Drop your list here' },
   tocaElegir: { es: 'o tocá para elegirla', en: 'or click to choose it' },
   formatos: {
@@ -117,6 +121,8 @@ const aLista = (l: ListaHallada): NapiaList => ({ name: l.nombre, source: l.fuen
 const VISTA = 8
 
 interface Props {
+  /** El lugar, arriba de todo, donde va el buscador. */
+  hueco: HTMLElement | null
   tanda: TandaEstado
   running: boolean
   status: RunStatus | null
@@ -124,33 +130,44 @@ interface Props {
   onReintentar: (p: ParaReintentar) => void
 }
 
-export default function Entrada({ tanda, running, status, onTanda, onReintentar }: Props) {
-  const [sumando, setSumando] = useState(false)
+export default function Entrada({ hueco, tanda, running, status, onTanda, onReintentar }: Props) {
+  const [sumada, setSumada] = useState<{ id: string; nombre: string } | null>(null)
   const items = tanda.items
-  const sumar = async (l: NapiaList) => { onTanda(await window.napia.sumarATanda(l)); setSumando(false) }
+  // lo que se busca o trae se suma solo a la tanda; el aviso dice qué entró y se puede deshacer (se va solo a los 10 s)
+  const avisar = (antes: TandaEstado, ahora: TandaEstado) => {
+    const nuevo = ahora.items.find((i) => !antes.items.some((a) => a.id === i.id))
+    setSumada(nuevo ? { id: nuevo.id, nombre: nuevo.list.name } : null)
+  }
+  useEffect(() => { if (!sumada) return; const t = setTimeout(() => setSumada(null), 10000); return () => clearTimeout(t) }, [sumada])
+  const sumar = async (l: NapiaList) => { const t = await window.napia.sumarATanda(l); avisar(tanda, t); onTanda(t) }
   // artista entero: una lista por disco, cada una en su carpeta "Artista/Disco"
-  const sumarVarias = async (ls: NapiaList[]) => { let t: TandaEstado | null = null; for (const l of ls) t = await window.napia.sumarATanda(l); if (t) onTanda(t); setSumando(false) }
+  const sumarVarias = async (ls: NapiaList[]) => { let t: TandaEstado | null = null; for (const l of ls) t = await window.napia.sumarATanda(l); if (t) { avisar(tanda, t); onTanda(t) } }
   // la línea de arriba de la caja (y Enter): suma y arranca, en un paso
   const bajarYa = async (l: NapiaList) => {
     let t = await window.napia.sumarATanda(l)
     if (!running) { await window.napia.start(); t = await window.napia.tanda() }
-    onTanda(t); setSumando(false)
+    onTanda(t)
   }
+  // el buscador va siempre arriba de todo y con el cursor adentro: no hace falta «Sumar otra lista» para buscar o pegar otra
+  const buscador = <NuevaLista onList={sumar} onBajar={bajarYa} onListas={sumarVarias} plegado={items.length > 0} />
+  const aviso = sumada && items.some((i) => i.id === sumada.id) && (
+    <Aviso tone="ok" style={{ marginBottom: 'var(--sp-3)' }}><span className="row">{T.sumadaA(sumada.nombre)}
+      <Boton size="sm" variant="ghost" title={T.deshacerTip} onClick={async () => { onTanda(await window.napia.sacarDeTanda(sumada.id)); setSumada(null) }}>{T.deshacer}</Boton></span></Aviso>
+  )
 
-  if (!items.length) return <Paso n={1} titulo={T.queBajar} info={TIP.lista}><NuevaLista onList={sumar} onBajar={bajarYa} onListas={sumarVarias} /></Paso>
+  if (!items.length) return <Paso n={1} titulo={T.queBajar} info={TIP.lista}>{buscador}</Paso>
 
   const sola = items.length === 1 && items[0].estado === 'espera' && !running ? items[0] : null
-  const otra = sumando
-    ? <div className="sumar-otra"><NuevaLista onList={sumar} onBajar={bajarYa} onListas={sumarVarias} onCancel={() => setSumando(false)} /></div>
-    : <div className="row" style={{ marginTop: 'var(--sp-3)' }}>
-      <Boton size="sm" variant="ghost" onClick={() => setSumando(true)}>{T.sumarOtra}</Boton><Info tip={TIP.tanda} />
-      {items.some((i) => i.estado !== 'espera' && i.estado !== 'bajando') && <Boton size="sm" variant="ghost" onClick={async () => onTanda(await window.napia.limpiarTanda())}>{T.sacarTerminadas}</Boton>}
-    </div>
+  const otra = items.some((i) => i.estado !== 'espera' && i.estado !== 'bajando')
+    ? <div className="row" style={{ marginTop: 'var(--sp-3)' }}><Boton size="sm" variant="ghost" onClick={async () => onTanda(await window.napia.limpiarTanda())}>{T.sacarTerminadas}</Boton></div>
+    : null
+  const caja = <div className="napia-buscador">{buscador}{aviso}</div>
+  const arriba = hueco ? createPortal(caja, hueco) : caja
 
   if (sola) {
     const list = sola.list
     return (
-      <Paso n={1} hecho titulo={T.queBajar} info={TIP.lista} acciones={<Boton size="sm" variant="ghost" onClick={async () => onTanda(await window.napia.sacarDeTanda(sola.id))}>{T.cambiarLista}</Boton>}>
+      <>{arriba}<Paso n={1} hecho titulo={T.queBajar} info={TIP.lista} acciones={<Boton size="sm" variant="ghost" onClick={async () => onTanda(await window.napia.sacarDeTanda(sola.id))}>{T.cambiarLista}</Boton>}>
         <ListaRevisable key={sola.id} list={list}>
           <Campo label={T.nombreLista} info={TIP.nombre}>
             <Nombre it={sola} onTanda={onTanda} style={{ width: 320 }} />
@@ -159,18 +176,18 @@ export default function Entrada({ tanda, running, status, onTanda, onReintentar 
         </ListaRevisable>
         {list.skipped.length > 0 && <Aviso tone="atencion" style={{ marginTop: 'var(--sp-3)' }}>{T.renglones(list.skipped.length, list.skipped.slice(0, 3).map((s) => `«${s}»`).join(', '), list.skipped.length > 3)}</Aviso>}
         {otra}
-      </Paso>
+      </Paso></>
     )
   }
 
   const enEspera = items.filter((i) => i.estado === 'espera')
   return (
-    <Paso n={1} hecho titulo={items.length > 1 ? T.queBajarTanda(n(items.length)) : T.queBajar} info={TIP.tanda}>
+    <>{arriba}<Paso n={1} hecho titulo={items.length > 1 ? T.queBajarTanda(n(items.length)) : T.queBajar} info={TIP.tanda}>
       <div className="tanda" role="table" aria-label={T.listasTanda}>
         {items.map((it, i) => <FilaTanda key={it.id} it={it} n={i + 1} status={status} primeraEnEspera={enEspera[0]?.id === it.id} ultimaEnEspera={enEspera[enEspera.length - 1]?.id === it.id} onTanda={onTanda} onReintentar={onReintentar} />)}
       </div>
       {otra}
-    </Paso>
+    </Paso></>
   )
 }
 
@@ -259,7 +276,7 @@ function Nombre({ it, onTanda, style }: { it: TandaItem; onTanda: (t: TandaEstad
 }
 
 /** Elegir o soltar una lista, o pegar un texto. */
-function NuevaLista({ onList, onBajar, onListas, onCancel }: { onList: (l: NapiaList) => void; onBajar: (l: NapiaList) => Promise<void>; onListas: (ls: NapiaList[]) => Promise<void>; onCancel?: () => void }) {
+function NuevaLista({ onList, onBajar, onListas, plegado }: { onList: (l: NapiaList) => void; onBajar: (l: NapiaList) => Promise<void>; onListas: (ls: NapiaList[]) => Promise<void>; plegado?: boolean }) {
   const [tab, setTab] = useState<'archivo' | 'texto' | 'disco'>('archivo')
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -275,12 +292,7 @@ function NuevaLista({ onList, onBajar, onListas, onCancel }: { onList: (l: Napia
   // idioma-ok
   const nombrePegada = () => `Lista pegada ${new Date().toLocaleDateString('es-AR').replace(/\//g, '-')}`
   const open = async (path?: string) => { try { take(await window.napia.openList(path)) } catch (e) { setError(T.noSePudoLeer((e as Error).message)) } }
-  return (
-    <>
-      <div className="row">{onCancel && <button className="link push-right" onClick={onCancel}>{T.noSumar}</button>}</div>
-      <BuscarMusica api={API_BUSCAR} accion={T.sumarTanda} avisarGrande calidad={calidad} onElegir={(l) => take(aLista(l))}
-        bajar={{ etiqueta: T.bajar, fn: (l) => onBajar(aLista(l)) }} discos={{ accion: T.sumarTanda, onListas }} exige={exige} />
-      <p className="muted small" style={{ marginTop: 'var(--sp-4)' }}>{T.oTenes}</p>
+  const formas = (<>
       <div className="row">
         <Pestanas label={T.deDonde} value={tab} onChange={setTab} items={[{ key: 'archivo', label: T.unArchivo }, { key: 'texto', label: T.pegarTexto }, { key: 'disco', label: T.unDisco }]} />
       </div>
@@ -298,6 +310,14 @@ function NuevaLista({ onList, onBajar, onListas, onCancel }: { onList: (l: Napia
           </div>
         </>
       )}
+  </>)
+  return (
+    <>
+      <BuscarMusica foco api={API_BUSCAR} accion={T.sumarTanda} avisarGrande calidad={calidad} onElegir={(l) => take(aLista(l))}
+        bajar={{ etiqueta: T.bajar, fn: (l) => onBajar(aLista(l)) }} discos={{ accion: T.sumarTanda, onListas }} exige={exige} />
+      {plegado
+        ? <details className="mas-formas"><summary>{T.masFormas}<Info tip={T.masFormasTip} /></summary>{formas}</details>
+        : <><p className="muted small" style={{ marginTop: 'var(--sp-4)' }}>{T.oTenes}</p>{formas}</>}
       {error && <Aviso tone="error" style={{ marginTop: 'var(--sp-3)' }}>{error}</Aviso>}
     </>
   )

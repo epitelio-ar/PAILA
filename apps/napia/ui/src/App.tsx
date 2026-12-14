@@ -32,6 +32,8 @@ const T = textos({
   queVer: { es: 'Qué ver', en: 'What to show' },
   bajando: { es: 'Bajando', en: 'Downloading' },
   bajar: { es: 'Bajar', en: 'Download' },
+  inicio: { es: 'Inicio', en: 'Home' },
+  inicioTip: { es: 'Volver al inicio de NAPIA: Bajar, arriba de todo, con el buscador listo para escribir o pegar', en: 'Back to the start of NAPIA: Download, at the very top, with the search box ready to type or paste into' },
   enEspera: { es: (c: string) => `${c} en espera`, en: (c: string) => `${c} waiting` },
   historial: { es: 'Historial', en: 'History' },
   cuenta: { es: 'Cuenta de Soulseek', en: 'Soulseek account' },
@@ -60,6 +62,13 @@ export default function App() {
   // la ventana "Cuenta de Soulseek" (botón de arriba o Archivo → Cuenta de Soulseek…)
   const [cuenta, setCuenta] = useState(false)
 
+  // el logo lleva al inicio: Bajar, arriba de todo, con el cursor en el buscador
+  const principal = useRef<HTMLElement>(null)
+  const [hueco, setHueco] = useState<HTMLElement | null>(null) // dónde va el buscador (arriba de todo): lo llena Entrada
+  const irAlInicio = () => {
+    setVista('bajar'); setCuenta(false); setReintentar(null)
+    setTimeout(() => { principal.current?.scrollTo({ top: 0 }); document.querySelector<HTMLInputElement>('.buscar-caja input')?.focus() }, 0)
+  }
   const refresh = useCallback(() => { void window.napia.info().then(setInfo); void window.napia.destino().then(setDestino) }, [])
   const cargarHistorial = useCallback(() => { void window.napia.historial().then(setHistorial) }, [])
   useEffect(() => {
@@ -144,9 +153,9 @@ export default function App() {
   return (
     <div className="napia">
       <header className="napia-cab">
-        <img src={logo} alt="" />
+        <button type="button" className="napia-logo" onClick={irAlInicio} title={T.inicioTip} aria-label={T.inicio}><img src={logo} alt="" /></button>
         <div>
-          <h1>NAPIA</h1>
+          <h1><button type="button" className="napia-logo" onClick={irAlInicio} title={T.inicioTip}>NAPIA</button></h1>
           <span className="muted">{T.panel}<Info tip={TIP.sockseek} /></span>
         </div>
         <div className="push-right row">
@@ -160,8 +169,9 @@ export default function App() {
       </header>
 
       {/* en historieta los pasos van en dos columnas: con una tanda de varias listas, el paso 1 va a todo el ancho */}
-      <main className={`napia-main${vista === 'historial' ? ' vista-historial' : tanda.items.length > 1 ? ' con-tanda' : ''}`}>
+      <main ref={principal} className={`napia-main${vista === 'historial' ? ' vista-historial' : tanda.items.length > 1 ? ' con-tanda' : ''}`}>
         <div className="napia-arriba">
+          <div ref={setHueco} />
           <Preparar info={info} onChange={setInfo} onRefresh={refresh} />
           {firewall && exe && (firewallMal(firewall) || arreglado) && <Firewall firewall={firewall} onCambio={onFirewall} />}
           <Pestanas label={T.queVer} value={vista} onChange={setVista} items={[
@@ -171,7 +181,7 @@ export default function App() {
         </div>
         {vista === 'bajar' ? (
           <>
-            <Entrada tanda={tanda} running={running} status={status} onTanda={setTanda} onReintentar={setReintentar} />
+            <Entrada hueco={hueco} tanda={tanda} running={running} status={status} onTanda={setTanda} onReintentar={setReintentar} />
             <Opciones destino={destino} onDestino={setDestino} options={options} onOptions={(o) => { setOptions(o); void window.napia.setOptions(o) }} previous={previous} yaTenes={yaTenes} disabled={running} apagado={!tanda.items.length} />
             <Bajada tanda={tanda} ready={ready} info={info} status={status} onStatus={setStatus} onOpenPaila={openPaila} onVerEnPaila={verEnPaila} onRefresh={refresh} puerto={puerto} onProbarPuerto={probarPuerto} onFirewall={onFirewall} destino={destino}
               onReintentar={setReintentar} onHistorial={() => setVista('historial')} />

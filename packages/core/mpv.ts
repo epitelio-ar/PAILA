@@ -4,7 +4,7 @@
 // de Electron: con qué opciones se abre mpv, leer su lista de salidas y hablarle por su canal de control (JSON por un
 // "named pipe"), y juntar los saltos de la barra (`Saltos`). Lo maneja electron/bitperfect.ts; mpv viaja en el instalador
 // (apps/paila/recursos/mpv, ver su AVISO.txt).
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
@@ -56,6 +56,12 @@ export function listDevices(exe: string): MpvDevice[] {
   if (!fs.existsSync(exe)) return []
   const r = spawnSync(exe, ['--no-config', `--ao=${EXCLUSIVE_AO}`, '--audio-device=help'], { encoding: 'utf8', timeout: 15_000, windowsHide: true })
   return parseDevices(`${r.stdout ?? ''}\n${r.stderr ?? ''}`)
+}
+
+/** Lo mismo sin trabar el proceso principal mientras mpv mira los aparatos (spawnSync lo dejaba parado 0,5 s con cada pedido; 14/12). */
+export function listDevicesLuego(exe: string): Promise<MpvDevice[]> {
+  if (!fs.existsSync(exe)) return Promise.resolve([])
+  return new Promise((ok) => execFile(exe, ['--no-config', `--ao=${EXCLUSIVE_AO}`, '--audio-device=help'], { encoding: 'utf8', timeout: 15_000, windowsHide: true }, (_e, out, err) => ok(parseDevices(`${out ?? ''}\n${err ?? ''}`))))
 }
 
 /** Lo que mpv dice que entra y sale: frecuencia, formato y canales (para mostrar que sale igual a como está grabado). */

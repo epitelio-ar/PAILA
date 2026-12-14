@@ -13,7 +13,8 @@ import { alDia, juntarNombres, renglones, siguiente } from '../apps/paila/ui/src
 import { elegido, pedidoDe, valorSelect } from '../apps/paila/ui/src/RekordboxPro'
 import { T as TG } from '../apps/paila/ui/src/grilla.textos'
 import { T as TR } from '../apps/paila/ui/src/TraerRekordbox.textos'
-import { alturaEspectro, rotuloAbajo, seCortaDeVerdad } from '../apps/paila/ui/src/Detail'
+import { alturaEspectro, rotuloAbajo } from '../apps/paila/ui/src/Detail'
+import { seCortaDeVerdad } from '@paila/shared/corte'
 
 ponerIdioma('es')
 afterAll(() => ponerIdioma('es'))
@@ -157,11 +158,11 @@ describe('4. el rótulo del espectrograma no se corta arriba', () => {
   })
   it('un FLAC de 24 bits que llega hasta arriba no sale en rojo «se corta»; uno armado de un MP3, sí', () => {
     // 24 bits / 44,1 kHz (2117 kbps) que llega hasta 22 kHz: no se corta en nada
-    expect(seCortaDeVerdad(1411, 2117, 22050, 22050)).toBe(false)
-    expect(seCortaDeVerdad(128, 900, 16000, 22050)).toBe(true) // un FLAC que era un MP3 de 128
-    // Migajas (captura del autor): 24 bits / 48 kHz, llega a 22,05 kHz: sonido de CD en un archivo más grande, sigue en rojo
-    expect(seCortaDeVerdad(1411, 1777, 22050, 24000)).toBe(true)
-    expect(seCortaDeVerdad(320, 320, 20000, 22050)).toBe(false)
+    expect(seCortaDeVerdad(1411, 2117, 22050, 44100)).toBe(false)
+    expect(seCortaDeVerdad(128, 900, 16000, 44100)).toBe(true) // un FLAC que era un MP3 de 128
+    // 24 bits / 48 kHz que llega a 22,05 kHz (lo más alto que mide el análisis): no se corta nada, verde (ver tests/calidad-tope.test.ts)
+    expect(seCortaDeVerdad(1411, 1777, 22050, 48000)).toBe(false)
+    expect(seCortaDeVerdad(320, 320, 20000, 44100)).toBe(false)
   })
 })
 

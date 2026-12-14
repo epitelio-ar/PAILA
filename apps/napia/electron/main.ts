@@ -19,6 +19,7 @@ import { RegistroPrueba } from '@paila/core/prueba'
 import { mirarVentana } from '@paila/core/prueba-espia'
 import { mostrarCuandoEste } from '@paila/core/ventana'
 import { fijarAgente } from '@paila/core/online/agente'
+import { prepararSegundoPlano } from './segundo-plano'
 
 // El aviso al cerrar mientras baja (el idioma lo pone ajustes.ts al arrancar).
 const T = textos({
@@ -62,6 +63,8 @@ const listArg = (argv: string[]) => [...argv].reverse().find((a) => /\.(csv|tsv|
  * Al terminar queda minimizada: NAPIA nunca se trae adelante sola (el autor, 13/11; lo cuida tests/sonido-13-11.test.ts).
  */
 const bajarSola = (argv: string[]) => argv.includes('--bajar')
+/** `--bandeja` (el arranque con Windows de «Compartir también al prender la compu»): sin ventana, solo el ícono de la bandeja si se comparte. */
+const enBandeja = (argv: string[]) => argv.includes('--bandeja')
 
 if (!snapshot && !app.requestSingleInstanceLock()) app.quit()
 else {
@@ -70,8 +73,18 @@ else {
   const napia = registerNapia({ win: () => win, initialList: bajarSola(process.argv) ? null : listArg(process.argv) })
   /** Una lista de PAILA para bajar sola: true si NAPIA tiene que mostrarse (le falta algo para bajar). */
   const desdePaila = (f: string) => { try { return !!napia.desdePaila(readListFile(f)) } catch { return true } }
+  // sin ventana y compartiendo (segundo-plano.ts): abrir NAPIA de nuevo la abre acá, con la misma conexión a Soulseek (nunca dos)
+  const segundo = prepararSegundoPlano({ abrir: () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus() } else crearVentana() }, ...napia.ajustes })
   app.on('second-instance', (_e, argv) => {
-    if (!win) return
+    if (enBandeja(argv)) return // el arranque con Windows con NAPIA ya andando: no hay nada que hacer
+    if (!win) {
+      const f = listArg(argv)
+      if (f && bajarSola(argv) && !desdePaila(f)) return // bajando sola, sin ventana: sigue en la bandeja
+      crearVentana()
+      const nueva = win as BrowserWindow | null
+      if (f && !bajarSola(argv)) nueva?.webContents.once('did-finish-load', () => nueva.webContents.send('napia:list', f))
+      return
+    }
     const f0 = listArg(argv)
     if (f0 && bajarSola(argv) && !desdePaila(f0)) return // ya está bajando: ni se trae adelante
     if (win.isMinimized()) win.restore()
@@ -80,24 +93,9 @@ else {
     if (f && !bajarSola(argv)) win.webContents.send('napia:list', f)
   })
 
-  app.whenReady().then(async () => {
-    fijarAgente('NAPIA', app.getVersion()) // cómo se presenta ante los servicios de internet (core/online/agente.ts)
-    // la ventanita de carga (la nariz) hasta que la ventana principal está dibujada; no en pruebas, ni bajando sola (esa ni se muestra)
-    const carga = cargaPermitida(process.env, { sinVentana: bajarSola(process.argv) }) ? abrirCarga() : null
-    const cerrarCarga = carga?.cerrar
-    if (carga) await carga.lista
-    fs.mkdirSync(app.getPath('userData'), { recursive: true })
-    servirImagenes()
-    // el menú de arriba (Archivo, Edición, Ver, Ayuda: menu.ts), en el idioma de PAILA (lo pone ajustes.ts al arrancar).
-    // Lo que es de la pantalla (abrir una lista, Historial, la cuenta) se lo pasa a la ventana.
-    Menu.setApplicationMenu(Menu.buildFromTemplate(menuNapia({
-      mac: process.platform === 'darwin', desarrollo: !app.isPackaged,
-      enviar: (a) => { if (!win) return; if (win.isMinimized()) win.restore(); win.webContents.send('napia:menu', a) },
-      acercaDe: () => {
-        const o = { type: 'info' as const, title: T.acercaDe, message: `NAPIA · ${T.panel}`, detail: `${T.version(app.getVersion())}\n\n${T.acercaDetalle}`, buttons: [T.cerrar], noLink: true }
-        void (win ? dialog.showMessageBox(win, o) : dialog.showMessageBox(o))
-      },
-    }) as never))
+  /** Abre la ventana (al arrancar, o desde la bandeja / otra vez NAPIA): usa la misma conexión a Soulseek que ya esté prendida. */
+  const crearVentana = (cerrarCarga?: () => void) => {
+    segundo.alAbrirVentana()
     win = new BrowserWindow({
       show: !snapshot && !oculta && !bajarSola(process.argv) && !cerrarCarga, width: Number(process.env.PAILA_SNAPSHOT_SIZE?.split('x')[0]) || 1120, height: Number(process.env.PAILA_SNAPSHOT_SIZE?.split('x')[1]) || 860, minWidth: 760, minHeight: 560,
       title: 'NAPIA', icon: path.join(__dirname, '../../build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), // en Windows, el .ico (cada medida dibujada aparte)
@@ -139,9 +137,33 @@ else {
         setTimeout(async () => { fs.writeFileSync(snapshot, (await w.webContents.capturePage()).toPNG()); app.quit() }, Number(process.env.NAPIA_SNAPSHOT_WAIT ?? 800))
       }, 2000))
     }
+  }
+
+  app.whenReady().then(async () => {
+    fijarAgente('NAPIA', app.getVersion()) // cómo se presenta ante los servicios de internet (core/online/agente.ts)
+    // la ventanita de carga (la nariz) hasta que la ventana principal está dibujada; no en pruebas, ni bajando sola (esa ni se muestra)
+    const carga = cargaPermitida(process.env, { sinVentana: bajarSola(process.argv) || enBandeja(process.argv) }) ? abrirCarga() : null
+    const cerrarCarga = carga?.cerrar
+    if (carga) await carga.lista
+    fs.mkdirSync(app.getPath('userData'), { recursive: true })
+    servirImagenes()
+    // el menú de arriba (Archivo, Edición, Ver, Ayuda: menu.ts), en el idioma de PAILA (lo pone ajustes.ts al arrancar).
+    // Lo que es de la pantalla (abrir una lista, Historial, la cuenta) se lo pasa a la ventana.
+    Menu.setApplicationMenu(Menu.buildFromTemplate(menuNapia({
+      mac: process.platform === 'darwin', desarrollo: !app.isPackaged,
+      enviar: (a) => { if (!win) return; if (win.isMinimized()) win.restore(); win.webContents.send('napia:menu', a) },
+      acercaDe: () => {
+        const o = { type: 'info' as const, title: T.acercaDe, message: `NAPIA · ${T.panel}`, detail: `${T.version(app.getVersion())}\n\n${T.acercaDetalle}`, buttons: [T.cerrar], noLink: true }
+        void (win ? dialog.showMessageBox(win, o) : dialog.showMessageBox(o))
+      },
+    }) as never))
+    // arrancó con Windows: sin ventana; si no hay nada que compartir, no queda nada que hacer
+    if (enBandeja(process.argv) && !snapshot) { if (segundo.alArrancarOculta() === 'salir') app.quit(); return }
+    crearVentana(cerrarCarga)
   })
 
-  app.on('window-all-closed', () => { void napia.cancel().finally(() => app.quit()) })
+  // cerró la última ventana: si se comparte, NAPIA sigue en la bandeja (sin bajar nada); si no, se cierra todo como siempre
+  app.on('window-all-closed', () => { if (!snapshot && segundo.alCerrarVentana() === 'bandeja') return; void napia.cancel().finally(() => app.quit()) })
   // app.quit() no pasa por window-all-closed: sockseek nunca queda corriendo solo
   app.on('will-quit', () => napia.killNow())
 }

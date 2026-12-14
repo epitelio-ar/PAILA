@@ -17,6 +17,7 @@ import { selloDe } from './sellos'
 import { bpmShown } from './tempo'
 import { FichaGrilla } from './grilla'
 import { num } from '@paila/shared/idioma'
+import { TOPE_MEDIDO, llegaHastaArriba, seCortaDeVerdad } from '@paila/shared/corte'
 import { T } from './Detail.textos'
 import { buscarEnBiblioteca } from './buscarEn'
 import { useEspectroSonando } from './EspectroSonando'
@@ -33,14 +34,8 @@ export const alturaEspectro = (hz: number, nyq: number) => Math.max(0, Math.min(
  * CD), arriba no entra y se cortaba (nota del autor en la 1.1.0, 14/12): va abajo de la línea.
  */
 export const rotuloAbajo = (pct: number) => pct < 15
-/**
- * «Se corta en X kHz: suena como ~N kbps» (en rojo) solo si de verdad se corta antes del tope del archivo: un FLAC de 24 bits y
- * 44,1 kHz que llega hasta arriba de todo pesa más de 1411 kbps y salía en rojo «se corta en 22 kHz» sin cortarse en nada. Un
- * 24 bits / 48 kHz que llega a 22 kHz (sonido de CD en un archivo más grande, como Migajas en la captura del autor del 14/12)
- * y un FLAC armado de un MP3 (se corta en 16 kHz) siguen en rojo.
- */
-export const seCortaDeVerdad = (effKbps: number | null | undefined, kbps: number | null | undefined, cutoff: number | null | undefined, nyq: number) =>
-  effKbps != null && kbps != null && effKbps < kbps * 0.85 && (cutoff == null || cutoff < nyq * 0.95)
+// «Se corta en X kHz: suena como ~N kbps» (en rojo) solo si de verdad se corta antes del tope: criterio en @paila/shared/corte.
+// Un FLAC de 24 bits que llega hasta arriba pesa más de 1411 kbps pero no se corta en nada (verde: «llega hasta arriba»).
 
 /** Espectrograma con la escala de kHz y la línea donde se corta el sonido; si el archivo dice más de lo que suena, también
  *  hasta dónde llegaría uno de verdad. */
@@ -48,7 +43,8 @@ function Espectro({ src, t, a }: { src: string; t: Track; a: AnalysisDetail | nu
   const nyq = (t.sampleRate || 44100) / 2
   const y = (hz: number) => `${alturaEspectro(hz, nyq)}%`
   const lossy = !['flac', 'wav', 'aiff', 'aif', 'alac'].includes(t.ext.toLowerCase())
-  const inflado = seCortaDeVerdad(a?.effKbps, t.kbps, a?.cutoff, nyq)
+  const inflado = seCortaDeVerdad(a?.effKbps, t.kbps, a?.cutoff, t.sampleRate, t.grade)
+  const arriba = llegaHastaArriba(a?.cutoff, t.sampleRate)
   const esperado = lossy && inflado && t.kbps ? corteEsperado(t.kbps) : null
   const marcas = [5000, 10000, 15000, 20000].filter((hz) => hz < nyq)
   const son = useEspectroSonando(t.id, t.duration ?? null)
@@ -61,7 +57,7 @@ function Espectro({ src, t, a }: { src: string; t: Track; a: AnalysisDetail | nu
       )}
       {a?.cutoff != null && (
         <div className={`espectro-linea${inflado ? ' mal' : ''}${rotuloAbajo(alturaEspectro(a.cutoff, nyq)) ? ' abajo' : ''}`} style={{ top: y(a.cutoff) }}>
-          <span>{inflado && a.effKbps != null ? T.seCorta(dec(a.cutoff / 1000), Math.round(a.effKbps)) : T.llegaHasta(dec(a.cutoff / 1000))}</span>
+          <span>{inflado && a.effKbps != null ? T.seCorta(dec(a.cutoff / 1000), Math.round(a.effKbps)) : arriba ? T.llegaArriba(nyq > TOPE_MEDIDO) : T.llegaHasta(dec(a.cutoff / 1000))}</span>
         </div>
       )}
     </div>
@@ -178,7 +174,7 @@ ${T.tocarTitulo}`} disabled={!!t.missing} onClick={() => onPlay(t.id)}>{d.title}
           {onGrande && <Boton variant="ghost" size="sm" onClick={onGrande} title={T.enGrandeTip}><Icon name="expand" size={13} /> {T.enGrande}</Boton>}
         </div>
         <div className="lecturas">
-          <div><span className="rotulo">{T.calidadReal}</span><b className="num">{a?.effKbps != null && t.kbps != null && a.effKbps < t.kbps * 0.85 ? <><span className="muted">{t.kbps} →</span> <span className="kbps-real">~{Math.round(a.effKbps)}</span></> : <span className={`fmt fmt-${format(t).toLowerCase()}`}>{format(t)}{t.kbps ? ` ${t.kbps}` : ''}</span>}</b></div>
+          <div><span className="rotulo">{T.calidadReal}</span><b className="num">{seCortaDeVerdad(a?.effKbps, t.kbps, a?.cutoff, t.sampleRate, t.grade) ? <><span className="muted">{t.kbps} →</span> <span className="kbps-real">~{Math.round(a!.effKbps!)}</span></> : <span className={`fmt fmt-${format(t).toLowerCase()}`}>{format(t)}{t.kbps ? ` ${t.kbps}` : ''}</span>}</b></div>
           {t.bpm != null && <div><span className="rotulo">BPM</span><b className="num" title={bpmShown(t)!.title ?? undefined}>{t.tempo ? bpmShown(t)!.text : dec(t.bpm)}</b></div>}
           {t.camelot && <div><span className="rotulo">{T.tono}</span><b><span className="camelot" style={{ background: camelotColor(t.camelot) ?? undefined }}>{t.camelot}</span></b></div>}
           {t.energy != null && <div><span className="rotulo">{T.energia}</span><b className="energia">{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < t.energy! ? (i >= 7 ? 'on alta' : 'on') : ''} />)}</b></div>}

@@ -57,7 +57,11 @@
 .gm-3 { background: rgba(232, 66, 58, .85); }
 .gm-cue { position: absolute; top: -2px; width: 0; height: 0; margin-left: -4px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 7px solid #e8423a; }
 .onda-grande .gm-cue { margin-left: -6px; border-left-width: 6px; border-right-width: 6px; border-top-width: 10px; }
-.grilla-zoom { position: relative; height: clamp(56px, 12vh, 120px); margin-bottom: 10px; background: rgba(0, 0, 0, .6); border-radius: 4px; overflow: hidden; }
+.grilla-zoom { position: relative; touch-action: none; cursor: grab; height: clamp(84px, 17vh, 150px); margin-bottom: 8px; background: linear-gradient(180deg, rgba(0, 0, 0, .72), rgba(8, 9, 11, .55)); border-radius: 4px; overflow: hidden; }
+.grilla-zoom:active { cursor: grabbing; }
+.gz-info { position: absolute; right: 6px; top: 4px; font-size: 11px; opacity: .6; }
+.onda-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.onda-grande.onda-con-canvas { height: 34px; } /* tira de referencia: la de cerca es la que se mira */
 .grilla-zoom canvas { display: block; width: 100%; height: 100%; }
 .gz-aviso { position: absolute; left: 8px; top: 6px; }
 .grilla-estado { margin-bottom: 6px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }

@@ -35,6 +35,7 @@ const T = textos({
   wma: { es: 'Son WMA: no se les puede poner la tapa adentro (convertilos primero en "Programas de DJ")', en: 'They are WMA: a cover cannot be put inside them (convert them first in "DJ software")' },
   noEncontro: { es: 'No se encontró una tapa de buena resolución en internet', en: 'No good resolution cover was found on the internet' },
   sinDisco: { es: 'El disco no está conectado', en: "The drive isn't connected" },
+  escaneo: { es: (w: number, h: number) => `La de internet no es cuadrada (${w}×${h}): suele ser un escaneo, con colores lavados. Queda la que tiene`, en: (w: number, h: number) => `The one online isn't square (${w}×${h}): it's usually a scan, with washed-out colors. Keeping the current one` },
   igualOMejor: { es: (w: number, h: number) => `La que tiene ya es igual o mejor (${w}×${h})`, en: (w: number, h: number) => `The one it has is already as good or better (${w}×${h})` },
 })
 
@@ -46,6 +47,10 @@ const NO_EMBED = new Set(['wma', 'wmv', 'asf'])
 /** De varios discos de Deezer con el mismo nombre, cuántos se comparan (cada uno es un pedido más). */
 const MAX_CANDIDATES = 5
 
+/** Cuadrada: las tapas digitales lo son; un escaneo sale apenas rectangular. */
+export const cuadrada = (i: { width: number; height: number }) => Math.abs(i.width - i.height) <= Math.max(i.width, i.height) * 0.005
+/** Entre dos tapas de internet, la cuadrada gana aunque sea algo más chica. */
+const puntaje = (i: { width: number; height: number }) => side(i) * (cuadrada(i) ? 1 : 0.7)
 interface Found { sha: string; width: number; height: number; bytes: number; source: string }
 
 export { albumNumber } // vive en albumcheck.ts; se sigue ofreciendo desde acá
@@ -150,7 +155,7 @@ export class Covers {
     let best: Found | null = null
     for (const t of tries) {
       const f = await t()
-      if (f && side(f) >= MIN_SIDE && (!best || side(f) > side(best))) best = f
+      if (f && side(f) >= MIN_SIDE && (!best || puntaje(f) > puntaje(best))) best = f
       if (best && side(best) >= GOOD_SIDE) break
     }
     // una consulta que falla corta la búsqueda (find tira): "no hay tapa" se guarda solo si se preguntó todo
@@ -269,9 +274,13 @@ export class Covers {
     }
     const bar = Math.min(GOOD_SIDE, Math.round(side(f) * 0.8)) // una de 1000 no se cambia por una de 1200
     const worse = (info: { width: number; height: number } | null) => side(info) < bar
-    const embed = this.embedIds(g, bar).length
+    const embed = this.embedIds(g, bar, side(f)).length
     const windowsFolder = g.ownFolder && !!l.win && worse(l.win)
     const folderFile = g.ownFolder && (!l.folder || worse(l.folder) || windowsFolder)
+    // solo faltaba el cover.jpg y los temas ya la tienen igual o más grande: no se trae una peor de internet (BAILAR O MORIR, 1400 → 1200: el autor, 14/12)
+    // una no cuadrada (1200×1192) suele ser un escaneo de la tapa impresa, con colores lavados: no reemplaza a una cuadrada que se ve bien (Room On Fire: el autor, 14/12)
+    if (!cuadrada(f) && l.minAny && cuadrada(l.minAny) && side(l.minAny) >= 500) return { ...base, why: T.escaneo(f.width, f.height) }
+    if (!embed && folderFile && !windowsFolder && l.minAny && side(l.minAny) >= side(f)) return { ...base, why: T.igualOMejor(l.minAny.width, l.minAny.height) }
     if (!embed && !folderFile) {
       const have = l.minAny ?? l.folder
       // los WMA no llevan tapa adentro (no se les escriben tags) y su carpeta no es solo del disco: no hay dónde ponerla
@@ -281,9 +290,12 @@ export class Covers {
     return { ...base, proposed: f, embed, folderFile, windowsFolder }
   }
 
-  /** Los temas donde la tapa nueva va embebida: los que no tienen o la tienen más chica que `bar`. */
-  private embedIds(g: AlbumGroup, bar: number): number[] {
-    return g.tracks.filter((t) => !NO_EMBED.has(t.ext.toLowerCase()) && this.sides.has(t.id) && this.sides.get(t.id)! < bar).map((t) => t.id)
+  /** Tapa en todo el disco o en ninguno: si algún tema la tiene peor (o no tiene), la nueva va a todos los que admiten tapa, salvo los que ya tienen esa misma imagen (mismo lado). Si ninguno la tiene peor, no va a ninguno. */
+  embedIds(g: AlbumGroup, bar: number, nueva?: number): number[] {
+    const ok = g.tracks.filter((t) => !NO_EMBED.has(t.ext.toLowerCase()))
+    const sin = (t: { id: number }) => this.sides.has(t.id) && this.sides.get(t.id)! < bar
+    if (!ok.some(sin)) return []
+    return ok.filter((t) => sin(t) || nueva == null || this.sides.get(t.id) !== nueva).map((t) => t.id)
   }
 
   armados: { id: number; field: string }[] = [] // lo que armó el último `stage`, para anotarlo como elegido a mano (ipc/albums.ts)
@@ -305,7 +317,7 @@ export class Covers {
       done.add(p)
       const value = JSON.stringify({ mime: 'image/jpeg', ref: p.proposed.sha })
       const bar = Math.min(GOOD_SIDE, Math.round(side(p.proposed) * 0.8))
-      for (const id of this.embedIds(g, bar)) items.push({ id, field: 'cover', value })
+      for (const id of this.embedIds(g, bar, side(p.proposed))) items.push({ id, field: 'cover', value })
       // un cover.jpg por carpeta (en un disco doble, uno en cada CD)
       const dirs = new Set<string>()
       for (const t of g.tracks) {

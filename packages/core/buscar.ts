@@ -60,7 +60,7 @@ export function queEs(entrada: string): QueEs {
   return { tipo: 'texto', texto: s.replace(/\s+/g, ' ') }
 }
 
-type DzTrack = { id?: number; title: string; title_version?: string; duration?: number; isrc?: string; preview?: string; artist?: { id?: number; name: string }; album?: { title: string; cover_medium?: string } }
+type DzTrack = { id?: number; title: string; title_version?: string; duration?: number; isrc?: string; preview?: string; artist?: { id?: number; name: string }; album?: { id?: number; title: string; cover_medium?: string } }
 type DzAlbum = { id: number; title: string; nb_tracks?: number; cover_medium?: string; artist?: { name: string } }
 type DzArtist = { id: number; name: string; nb_fan?: number; nb_album?: number; picture_medium?: string }
 type DzPlaylist = { id: number; title: string; nb_tracks?: number; user?: { name: string }; creator?: { name: string }; picture_medium?: string }
@@ -111,7 +111,7 @@ export function tema(x: DzTrack): TemaHallado {
   const album = x.album?.title ? sinRemaster(x.album.title) : null
   return {
     artist: x.artist?.name ?? '', title: sinRemaster(x.title), album: album && !COMPILADO.test(album) ? album : null, duration: x.duration && x.duration > 0 ? x.duration : null, isrc: x.isrc || null,
-    ...(x.id ? { id: String(x.id) } : {}), ...(x.album?.cover_medium ? { tapa: x.album.cover_medium } : {}), ...(x.id && x.preview ? { escucha: true } : {}), ...(otraVersion(x) ? { otraVersion: true } : {}),
+    ...(x.id ? { id: String(x.id) } : {}), ...(x.album?.id && album && !COMPILADO.test(album) ? { albumId: String(x.album.id) } : {}), ...(x.album?.cover_medium ? { tapa: x.album.cover_medium } : {}), ...(x.id && x.preview ? { escucha: true } : {}), ...(otraVersion(x) ? { otraVersion: true } : {}),
   }
 }
 

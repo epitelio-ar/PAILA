@@ -341,7 +341,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
       pushTanda()
       return falta
     },
-    running: () => !!run && !current.finished,
+    running: () => !!run && !current.finished, ajustes: { info, opciones }, // ajustes: para el segundo plano (segundo-plano.ts)
     cancel: async () => { reanudar.cancelar(); congelarTanda(tandaFile, tanda); tanda.frenada = { motivo: T.seCerro }; current.cortado = true; await run?.cancel(); await cerrandoLista; await closing; await revisor.cerrar(); fuentes.cerrar() },
     /** Al salir de golpe (sin pasar por cerrar la ventana): corta sockseek ya, sin esperar (el puerto vence solo en una hora). */
     killNow: () => { if (run?.pid && !current.finished) killTree(run.pid); void cerrarPuerto(); void revisor.cerrar(); fuentes.cerrar() },

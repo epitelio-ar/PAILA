@@ -85,3 +85,8 @@
 .kbps-real { color: var(--nota-f); font-weight: 650; }
 .tbody:focus-visible { outline-offset: -2px; }
 .changes-aviso { color: var(--warn); padding: 2px 0; }
+
+/* Columnas: lo corto no se recorta con «…» (BPM, tono, año, formato) y el sello «sin pérdida» no empuja de más; Tema y Álbum se reparten lo que sobra */
+.td.num, .td:has(.camelot), .td:has(.fmt) { text-overflow: clip; }
+.td .sello { font-size: 11px; padding: 2px 5px 1px; }
+.sin-analizar { display: inline-flex; align-items: center; opacity: .6; }

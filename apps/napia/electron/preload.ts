@@ -45,6 +45,7 @@ const api: NapiaApi = {
   destino: () => ipcRenderer.invoke('napia:destino'),
   chooseDestino: (reset) => ipcRenderer.invoke('napia:chooseDestino', reset),
   compartir: () => ipcRenderer.invoke('napia:compartir'),
+  vistaCompartido: () => ipcRenderer.invoke('napia:vistaCompartido'),
   claveAcoustid: () => ipcRenderer.invoke('napia:claveAcoustid'),
   ponerClaveAcoustid: (clave) => ipcRenderer.invoke('napia:ponerClaveAcoustid', clave),
   abrirPaginaAcoustid: () => ipcRenderer.invoke('napia:abrirPaginaAcoustid'),

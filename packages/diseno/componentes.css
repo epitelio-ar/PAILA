@@ -362,3 +362,4 @@ select.k-musica, select.k-produccion, select.k-proyectos, select.k-sets, select.
 .red-barras i:nth-child(1) { height: 5px; } .red-barras i:nth-child(2) { height: 8px; } .red-barras i:nth-child(3) { height: 12px; } .red-barras i:nth-child(4) { height: 16px; }
 .red-barras i.on { background: var(--ok, var(--acento)); }
 .red-barras[data-nivel="1"] i.on, .red-barras[data-nivel="2"] i.on { background: var(--atencion, var(--acento)); }
+.bv-disco-link { font: inherit; padding: 0; text-decoration: underline dotted; text-align: left; }

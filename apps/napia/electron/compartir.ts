@@ -8,9 +8,10 @@ import { app, BrowserWindow, dialog } from 'electron'
 import { appDataDe } from '@paila/shared/appdata'
 import { textos } from '@paila/shared/idioma'
 import { pailaDbCandidates } from '@paila/core/sockseek/paila'
+import { armarVista } from '@paila/core/sockseek/compartido-vista'
 import { argsCompartir, compartirDe, leerSubidas, noSePuedeCompartir, podarSubidas, subidasDeLaSemana, type Compartir } from '@paila/core/sockseek/compartir'
 import { aceptaCompartir } from '@paila/core/sockseek/config'
-import type { EstadoCompartir } from '@paila/shared/napia'
+import type { EstadoCompartir, VistaCompartido } from '@paila/shared/napia'
 import { pedido } from './pedidos'
 
 const T = textos({ elegir: { es: 'Elegí la carpeta para compartir', en: 'Choose the folder to share' } })
@@ -24,6 +25,19 @@ const datos = () => [app.getPath('userData'), ...pailaDbCandidates(appDataDe(app
 const pausa = () => path.join(app.getPath('userData'), 'compartir-pausa')
 /** Cada subida terminada (lo anota sockseek: fecha, tamaño y tema, nunca quién se lo bajó). */
 const registro = () => path.join(app.getPath('userData'), 'compartir-subidas.log')
+/** El registro del servidor de sockseek (core/sockseek/servidor.ts): ahí están los «Upload queued / finished». */
+const registroServidor = () => path.join(app.getPath('userData'), 'sockseek-servidor.log')
+const leerTexto = (f: string): string | null => { try { return fs.readFileSync(f, 'utf8') } catch { return null } }
+
+/** Lo que se comparte hoy, para el segundo plano (segundo-plano.ts): lo guardado y si la carpeta está. */
+export const compartidoAhora = () => ({ c: leer(), existe: !leer().carpeta || fs.existsSync(leer().carpeta!), datos: datos() })
+/** Lo que hace el segundo plano cuando cambia lo que se comparte (carpeta, «al prender la compu»): segundo-plano.ts. */
+let cambio: () => void = () => {}
+export const siCambiaCompartir = (f: () => void) => { cambio = f }
+/** «Dejar de compartir» sin pasar por la pantalla (el menú de la bandeja). */
+export let dejarDeCompartirYa: () => void = () => {}
+/** La vista de lo que se comparte (la pantalla y el menú de la bandeja). */
+export let vistaCompartidoYa: () => Promise<VistaCompartido> = async () => armarVista({ carpeta: null, temas: null, existe: true, subidas: null, registro: null, ahora: Date.now() })
 
 /** Cuántos temas se compartieron esta semana (los últimos 7 días); de paso, lo de hace más de 30 días se borra del registro. */
 function semana(): number {
@@ -65,6 +79,7 @@ async function contar(dir: string, tope = 200_000): Promise<number> {
 export function registerCompartir({ win, load, save, version }: { win: () => BrowserWindow | null; load: () => Guardado; save: (s: Guardado) => void; version: () => string | null }) {
   leer = () => compartirDe(load().compartir)
   const guardar = (c: Partial<Compartir>) => save({ ...load(), compartir: { ...leer(), ...c } })
+  dejarDeCompartirYa = () => { guardar({ carpeta: null, alPrender: false }); alBajar(false) }
   let cuenta: { carpeta: string; temas: Promise<number> } | null = null
   const estado = async (): Promise<EstadoCompartir> => {
     const c = leer()
@@ -72,6 +87,12 @@ export function registerCompartir({ win, load, save, version }: { win: () => Bro
     return { ...c, temas: c.carpeta ? await cuenta!.temas : null, existe: !c.carpeta || fs.existsSync(c.carpeta), puede: aceptaCompartir(version()), problema: null, semana: semana() }
   }
   pedido('napia:compartir', estado)
+  // solo lectura: la carpeta, lo que ya sockseek anotó y los renglones del servidor (compartido-vista.ts)
+  vistaCompartidoYa = async () => {
+    const e = await estado()
+    return armarVista({ carpeta: e.carpeta, temas: e.temas, existe: e.existe, subidas: leerTexto(registro()), registro: leerTexto(registroServidor()), ahora: Date.now() })
+  }
+  pedido('napia:vistaCompartido', () => vistaCompartidoYa())
   pedido('napia:elegirCompartir', async (): Promise<EstadoCompartir> => {
     const w = win()
     const o = { title: T.elegir, properties: ['openDirectory' as const] }
@@ -80,8 +101,9 @@ export function registerCompartir({ win, load, save, version }: { win: () => Bro
     const no = noSePuedeCompartir(r.filePaths[0], datos())
     if (no) return { ...(await estado()), problema: no }
     guardar({ carpeta: r.filePaths[0] })
+    cambio()
     return estado()
   })
-  pedido('napia:dejarDeCompartir', () => { guardar({ carpeta: null }); alBajar(false); return estado() })
-  pedido('napia:ajustarCompartir', (_e, c: Partial<Pick<Compartir, 'subidas' | 'velocidadKib' | 'pausarAlBajar'>>) => { guardar(compartirDe({ ...leer(), ...c })); return estado() })
+  pedido('napia:dejarDeCompartir', () => { guardar({ carpeta: null, alPrender: false }); alBajar(false); cambio(); return estado() })
+  pedido('napia:ajustarCompartir', (_e, c: Partial<Pick<Compartir, 'subidas' | 'velocidadKib' | 'pausarAlBajar' | 'alPrender'>>) => { guardar(compartirDe({ ...leer(), ...c })); cambio(); return estado() })
 }

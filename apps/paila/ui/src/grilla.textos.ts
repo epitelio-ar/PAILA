@@ -70,15 +70,21 @@ export const T = textos({
   // Escuchando y el reproductor
   cerca: { es: 'La onda de cerca, con la grilla', en: 'Close-up waveform, with the beat grid' },
   cercaTip: {
-    es: 'Como la onda de arriba de Rekordbox: los segundos que rodean lo que está sonando, con una línea en cada golpe y una más marcada (roja) en el 1 de cada compás. Lo de color claro son los graves (bombo y bajo): si la grilla está bien, cada línea cae justo donde empieza un golpe. Las marcas de colores abajo son los cue points.',
-    en: 'Like the top waveform in Rekordbox: the seconds around what is playing, with a line on every beat and a stronger (red) one on the 1 of each bar. The light color is the low end (kick and bass): if the grid is right, each line falls exactly where a hit starts. The colored marks at the bottom are the cue points.',
+    es: 'Como la onda de arriba de Rekordbox: los segundos que rodean lo que está sonando, con el cursor fijo en el medio y la onda corriendo. Colores: naranja los graves (bombo y bajo), claro los medios (voces, sintes) y crema los agudos (platillos); si el tema solo tiene el volumen, el color va del naranja oscuro a la crema según la fuerza. Líneas finas: cada golpe; la marcada: el 1 de cada compás, con su número cada tanto. Si la grilla está bien, cada línea cae justo donde pega el bombo. Los triangulitos de color son los cue points. Con la rueda del mouse encima se acerca y se aleja (de 3 a 40 segundos); arrastrando con el mouse te movés por el tema (a la izquierda adelanta) y al soltar sigue sonando desde ahí.',
+    en: 'Like the top waveform in Rekordbox: the seconds around what is playing, with a fixed playhead in the middle and the wave scrolling by. Colors: orange is the low end (kick and bass), light is the mids (vocals, synths) and cream is the highs (cymbals); if the track only has volume, the color runs from dark orange to cream by strength. Thin lines: every beat; the stronger one: the 1 of each bar, numbered every so often. If the grid is right, each line falls exactly where the kick hits. The colored little triangles are cue points. With the mouse wheel over it you zoom in and out (3 to 40 seconds); dragging with the mouse moves you through the track (drag left to go forward) and it keeps playing from where you let go.',
   },
+  bajoTip: {
+    es: 'Referencia del tema entero: lo que ya escuchaste en color, lo que falta en gris. Tocá o arrastrá para saltar. Los triángulos de arriba son los cue points y las rayitas tenues, un compás de cada 16.',
+    en: 'Reference strip of the whole track: what you already heard in color, what is left in gray. Click or drag to jump. The triangles on top are cue points and the faint ticks are one bar in every 16.',
+  },
+  
   sinGrillaTema: { es: 'Este tema todavía no tiene grilla.', en: 'This track has no beat grid yet.' },
   armando: { es: 'Armando la onda de cerca…', en: 'Building the close-up waveform…' },
   marcas: {
     es: (f: number) => `En la onda de abajo: una línea ${f === 0 ? 'por golpe' : f === 1 ? 'por compás' : f === 2 ? 'cada 4 compases' : 'cada 8 compases (una frase)'}.`,
     en: (f: number) => `On the waveform below: one line ${f === 0 ? 'per beat' : f === 1 ? 'per bar' : f === 2 ? 'every 4 bars' : 'every 8 bars (a phrase)'}.`,
   },
+  marcasBajo: { es: 'En la onda de abajo: una marca tenue cada 16 compases.', en: 'On the waveform below: a faint mark every 16 bars.' },
   // Tu música e Inicio
   sinGrillaL: { es: 'Sin grilla', en: 'No beat grid' },
   sinGrillaH: {

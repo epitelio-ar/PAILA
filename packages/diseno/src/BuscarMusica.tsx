@@ -98,9 +98,11 @@ export interface BuscarMusicaProps {
   discos?: { accion: string; onListas: (ls: NapiaList[]) => void | Promise<void> }
   /** NAPIA: la calidad que se exige al bajar (con la nota mínima), para «Ver qué hay en la red». */
   exige?: Calidad
+  /** La caja arranca con el cursor adentro (NAPIA: se puede escribir o pegar apenas se entra). */
+  foco?: boolean
 }
 
-export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calidad, spotify, antes, discos, exige }: BuscarMusicaProps) {
+export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calidad, spotify, antes, discos, exige, foco }: BuscarMusicaProps) {
   const [discosDe, setDiscosDe] = useState<ArtistaHallado | null>(null)
   const [texto, setTexto] = useState('')
   const [buscado, setBuscado] = useState('')
@@ -211,7 +213,7 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
     <div className="buscar buscar-nueva buscar-tarjetas">
       <div className="row buscar-caja">
         <span className="buscar-lupa" aria-hidden><Icon name="search" size={18} /></span>
-        <input type="search" aria-label={T.caja} value={texto} placeholder={T.ejemplo} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') enter() }} />
+        <input type="search" autoFocus={foco} aria-label={T.caja} value={texto} placeholder={T.ejemplo} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') enter() }} />
         <Info tip={antes ? T.cajaTipTuya : T.cajaTip} />
         {ocupado && <span className="muted small buscar-ocupado">{ocupado === 'buscando' ? T.buscando : T.cargando}</span>}
       </div>

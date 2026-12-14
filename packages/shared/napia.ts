@@ -72,11 +72,21 @@ export interface EstadoClaveAcoustid {
   falta: 'ya' | 'pronto' | null
 }
 
+/** «Qué compartís y a quién» (core/sockseek/compartido-vista.ts): solo lo que sockseek informa; null = no disponible. */
+export interface VistaCompartido {
+  carpetas: { ruta: string; temas: number | null; existe: boolean }[]
+  ahora: { tema: string; usuario: null; avance: null }[] | null
+  hoy: { fecha: number; bytes: number; tema: string }[]
+  hoyTotal: { temas: number; bytes: number }
+}
+
 export interface EstadoCompartir {
   carpeta: string | null
   subidas: number
   velocidadKib: number
   pausarAlBajar: boolean
+  /** Seguir compartiendo al prender la compu (arranca oculta, en la bandeja). */
+  alPrender: boolean
   temas: number | null
   existe: boolean
   puede: boolean
@@ -260,13 +270,14 @@ export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, Bu
   chooseDestino: (reset?: boolean) => Promise<Destino>
   /** «Compartir en Soulseek» (apps/napia/electron/compartir.ts). */
   compartir: () => Promise<EstadoCompartir>
+  vistaCompartido: () => Promise<VistaCompartido>
   claveAcoustid: () => Promise<EstadoClaveAcoustid>
   /** null la saca. `error`: 'formato' (no parece una clave), 'noAcepta' (AcoustID dijo que no: no se guarda), 'sinInternet' (se guardó sin probar). */
   ponerClaveAcoustid: (clave: string | null) => Promise<EstadoClaveAcoustid & { ok?: boolean; error?: 'formato' | 'noAcepta' | 'sinInternet' }>
   abrirPaginaAcoustid: () => Promise<void>
   elegirCompartir: () => Promise<EstadoCompartir>
   dejarDeCompartir: () => Promise<EstadoCompartir>
-  ajustarCompartir: (c: { subidas?: number; velocidadKib?: number; pausarAlBajar?: boolean }) => Promise<EstadoCompartir>
+  ajustarCompartir: (c: { subidas?: number; velocidadKib?: number; pausarAlBajar?: boolean; alPrender?: boolean }) => Promise<EstadoCompartir>
   /** "Sí, guardar acá": confirma la carpeta que se muestra (la primera vez). */
   confirmDestino: () => Promise<Destino>
   options: () => Promise<NapiaOptions>

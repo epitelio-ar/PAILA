@@ -118,7 +118,11 @@ export const CONFIG_SECCIONES: { id: string; label: string; help: string; soloDj
  * ancla, sin animación (el desplazamiento suave no avanza con la ventana oculta y molesta a quien apagó las animaciones). */
 export function irASeccion(id: string, irA?: () => void) {
   irA?.()
-  setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), irA ? 200 : 0)
+  setTimeout(() => {
+    const el = document.getElementById(id)
+    if (el instanceof HTMLDetailsElement) el.open = true // las secciones de Configuración se pliegan: al llegar, se abre
+    el?.scrollIntoView({ block: 'start' })
+  }, irA ? 200 : 0)
 }
 
 /**

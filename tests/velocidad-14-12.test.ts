@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openDb, type Db } from '@paila/core/db'
 import { guardarPorMarca, marcaBase } from '@paila/core/marca-base'
 import { UltimoArmado } from '@paila/core/ultimo-armado'
@@ -149,5 +149,51 @@ describe('NAPIA al abrir', () => {
   it('la puerta de enlace se puede averiguar sin trabar (una promesa) y da lo mismo', async () => {
     const red = { defaultGateway: async () => '192.168.18.1', localIpFor: async () => '192.168.18.6' } as unknown as Red
     expect(await datosDeRed(red)).toEqual({ gateway: '192.168.18.1', ipLocal: '192.168.18.6' })
+  })
+})
+
+describe('«estado:leer» se pedía 96 veces a ~170 ms (registro del autor, 14/12)', () => {
+  it('con la base sin cambios no vuelve a armar la firma; con una escritura, sí', async () => {
+    const { Estado } = await import('@paila/core/estado')
+    const { Organizer } = await import('@paila/core/organizer')
+    const d = base([{ rel: 'a.mp3', artist: 'X', title: 'Y' }])
+    const e = new Estado(d, { pathOf: () => null, organizer: new Organizer(d, () => path.join(dir, 'M')) })
+    const firma = vi.spyOn(e as unknown as { firma: () => string }, 'firma')
+    const uno = e.leer()
+    await e.listo()
+    firma.mockClear()
+    expect(e.leer()).toBe(e.leer())
+    expect(firma).not.toHaveBeenCalled()
+    escribir(d, 'algo')
+    e.leer()
+    expect(firma).toHaveBeenCalled()
+    expect(uno.total).toBe(1)
+  })
+})
+
+describe('mpv sin trabar', () => {
+  it('listDevicesLuego sin mpv da vacío, como listDevices', async () => {
+    const { listDevices, listDevicesLuego } = await import('@paila/core/mpv')
+    const falso = path.join(os.tmpdir(), 'no-existe-mpv.exe')
+    expect(await listDevicesLuego(falso)).toEqual(listDevices(falso))
+  })
+})
+
+describe('Historial y Mover (15/12)', () => {
+  it('history:list no se rearma si la base no cambió, aunque armar escriba en ella', async () => {
+    const d = base()
+    const { History } = await import('@paila/core/history')
+    const h = new History(d, { rootPath: () => null } as never) as unknown as { list(): unknown[]; armarLista(): unknown[] }
+    let n = 0
+    h.armarLista = () => { n++; escribir(d, String(n)); return [] }
+    h.list(); h.list(); h.list()
+    expect(n).toBe(1)
+    escribir(d, 'otro')
+    h.list()
+    expect(n).toBe(2)
+  })
+  it('propuestas:mover calcula el plan en el hilo, no en el proceso principal', async () => {
+    const fs2 = await import('node:fs')
+    expect(fs2.readFileSync('apps/paila/electron/ipc/aplicar.ts', 'utf8')).toMatch(/await planes\(o, true/)
   })
 })

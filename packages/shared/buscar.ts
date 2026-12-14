@@ -16,6 +16,8 @@ export interface TemaHallado {
   isrc: string | null
   /** El número del tema en Deezer: con eso se escuchan sus 30 segundos de muestra (si `escucha`). */
   id?: string
+  /** El número de su disco en Deezer: con eso se abre el disco al tocar su nombre (BuscarVista.tsx). */
+  albumId?: string
   /** La tapa de su disco (una dirección de Deezer: la pantalla la pide por el programa, nunca directo a internet). */
   tapa?: string | null
   /** Deezer tiene una muestra de 30 segundos para escuchar antes de bajar. */

@@ -13,7 +13,7 @@ import { escribir, libre, musicbrainz, responde, revisarBase } from '@paila/core
 import { soloLectura } from '@paila/core/journal'
 import type { ErrorLog } from '@paila/core/errorlog'
 import { DEFAULT_LISTEN_PORT, SOCKSEEK_EXE, findSockseek } from '@paila/core/sockseek/config'
-import { isProgramOpen } from '@paila/core/sockseek/run'
+import { programaAbierto } from '@paila/core/sockseek/run'
 import { abrirPuerto } from '@paila/core/sockseek/router'
 import { PANTALLA_WINDOWS, arreglarFirewall, leerFirewall, routerFalso } from '@paila/core/sockseek/firewall-sistema'
 import type { Ctx } from './context'
@@ -34,7 +34,7 @@ function sockseekDeNapia(): string | null {
 
 /** ¿El router deja que NAPIA abra el puerto? Lo abre dos minutos y lo cierra; si NAPIA está bajando, no se toca. */
 async function routerDeNapia(): Promise<'ok' | 'dobleNat' | 'no' | 'bajando'> {
-  if (isProgramOpen(SOCKSEEK_EXE)) return 'bajando'
+  if (await programaAbierto(SOCKSEEK_EXE)) return 'bajando'
   const a = routerFalso() ?? await abrirPuerto(DEFAULT_LISTEN_PORT, { lease: 120 })
   if (!a.ok) return 'no'
   await a.cerrar().catch(() => {})

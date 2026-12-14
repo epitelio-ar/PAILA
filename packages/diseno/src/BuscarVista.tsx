@@ -59,6 +59,9 @@ export interface VistaBuscar {
 const img = (v: VistaBuscar, url: string | null | undefined) => (url && v.api.imagen ? v.api.imagen(url) : null)
 /** En una lista de un solo artista, el nombre no se repite en cada renglón. */
 const unSolo = (ts: TemaHallado[]) => ts.length > 1 && new Set(ts.map((t) => plano(t.artist))).size === 1
+/** Abrir el disco de un tema (si Deezer dio su número y la caja sabe abrir discos); si no, undefined. */
+export const abrirDisco = (v: Pick<VistaBuscar, 'onDisco'>, t: TemaHallado): (() => void) | undefined =>
+  v.onDisco && t.albumId && t.album ? () => v.onDisco!({ id: t.albumId!, titulo: t.album!, artista: t.artist, temas: 0, tapa: t.tapa ?? null }) : undefined
 const Tecla = () => <kbd className="bv-tecla" title={T.enterTip}>Enter</kbd>
 
 /** «Tal como lo escribiste»: siempre a la vista, igual de grande que lo del catálogo, con su dibujo. Se puede corregir a mano. */
@@ -96,7 +99,7 @@ function Mejor({ v, a, lado, escucha }: { v: VistaBuscar; a: Extract<Arriba, { t
       <div className="bv-tarjeta-que">
         <span className="bv-rotulo">{T.mejor}</span>
         <b className="bv-titulo ellipsis">{t ? t.title : a.tipo === 'artista' ? a.artista.nombre : ''}</b>
-        {t && <span className="muted small ellipsis">{[t.artist, t.album, mmss(t.duration)].filter(Boolean).join(' · ')}</span>}
+        {t && <span className="muted small ellipsis">{t.artist}{t.album ? ' · ' : ''}{t.album && abrirDisco(v, t) ? <button type="button" className="link bv-disco-link" title={t.album} onClick={abrirDisco(v, t)}>{t.album}</button> : t.album}{t.duration ? ` · ${mmss(t.duration)}` : ''}</span>}
         {a.tipo === 'artista' && <span className="muted small">{T.artistaFans(num(a.artista.fans))}</span>}
         <div className="row bv-botones">
           {t && v.pildora(t)}
@@ -122,7 +125,7 @@ function Temas({ v, ts, escucha, titulo, tope }: { v: VistaBuscar; ts: TemaHalla
     <section className="bv-seccion">
       <h4>{titulo}</h4>
       <div className="bv-temas">
-        {ver.map((t) => <FilaTema key={v.clave(t)} t={t} tapa={img(v, t.tapa)} sinArtista={solo} marca={v.pildora(t)} escucha={escucha} elegido={v.sueltos.has(v.clave(t))} onElegir={() => v.onSuelto(t)}
+        {ver.map((t) => <FilaTema key={v.clave(t)} t={t} tapa={img(v, t.tapa)} sinArtista={solo} marca={v.pildora(t)} onAlbum={abrirDisco(v, t)} escucha={escucha} elegido={v.sueltos.has(v.clave(t))} onElegir={() => v.onSuelto(t)}
           bajar={v.sinBoton(t) ? undefined : { etiqueta: v.etiqueta, fn: () => v.onBajarTema(t), apagado: v.ocupado }} />)}
       </div>
       {ver.length < ts.length && <button className="link small" onClick={() => setTodos(true)}>{T.verTodos(ts.length)}</button>}

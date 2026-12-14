@@ -11,7 +11,9 @@ import { SECCIONES } from './secciones'
 import { CONFIG_SECCIONES, irASeccion, NAV_AVANZADO, NAV_GROUPS, NAV_HISTORY, NAV_PLAYLISTS, NAV_SETTINGS, NAV_TOP, NAV_TRASH, type PageKey } from './nav'
 import { leerAvanzado, ponerAvanzado } from './avanzado'
 import { textos, cant } from '@paila/shared/idioma'
-import { buscarComandos } from './palette-buscar'
+import { buscarComandos, discosComoComandos } from './palette-buscar'
+import { buscarEnBiblioteca } from './buscarEn'
+import type { EnTuMusica } from '@paila/shared/buscar'
 
 const T = textos({
   playlistN: { es: (n: number) => `Playlist · ${cant(n, 'tema', 'temas')}`, en: (n: number) => `Playlist · ${cant(n, 'track', 'tracks')}` },
@@ -35,6 +37,7 @@ const T = textos({
   recorridoHint: { es: 'La oreja te muestra, paso a paso, lo que podés hacer con tu música', en: 'PAILA shows you, step by step, what you can do with your music' },
   placeholder: { es: 'Ir a… (pantallas, playlists, ajustes, acciones)', en: 'Go to… (screens, playlists, settings, actions)' },
   enConfig: { es: (h: string) => `Configuración · ${h}`, en: (h: string) => `Settings · ${h}` },
+  deDisco: { es: (h: string) => `Disco tuyo · ${h}`, en: (h: string) => `Album of yours · ${h}` },
   nada: { es: 'No encontré nada con eso.', en: "I couldn't find anything for that." },
 })
 
@@ -76,10 +79,21 @@ export default function CommandPalette({ playlists, scanning, onPage, onPlaylist
     return [...acts, ...pages, ...config, ...lists]
   }, [playlists, scanning, onPage, onPlaylist, onScan, onReanalyze, djTools, setDjTools])
 
-  const shown = useMemo(() => buscarComandos(all, q), [all, q])
+  // los discos que ya tenés: escribir el nombre de un disco y llegar a él en Tu música (sin internet; al tocar, se ve ese disco)
+  const [discos, setDiscos] = useState<EnTuMusica['discos']>([])
+  useEffect(() => {
+    const t = q.trim()
+    if (t.length < 2) { setDiscos([]); return }
+    let vale = true
+    const h = setTimeout(() => { window.paila.buscarLocal(t).then((r) => { if (vale) setDiscos(r.discos) }).catch(() => { if (vale) setDiscos([]) }) }, 150)
+    return () => { vale = false; clearTimeout(h) }
+  }, [q])
+  const shown = useMemo(() => [...buscarComandos(all, q), ...discosComoComandos(discos, T.deDisco, buscarEnBiblioteca)], [all, q, discos])
 
   useEffect(() => setSel(0), [q])
-  useEffect(() => { list.current?.querySelector('.cmd.on')?.scrollIntoView({ block: 'nearest' }) }, [sel])
+  // solo al moverse con el teclado: con el mouse, subir la fila bajo el puntero cambiaba la elegida y la lista rebotaba
+  const conTeclado = useRef(false)
+  useEffect(() => { if (conTeclado.current) { conTeclado.current = false; list.current?.querySelector('.cmd.on')?.scrollIntoView({ block: 'nearest' }) } }, [sel])
   const go = (c?: Cmd) => { if (c) { onClose(); c.run() } }
 
   return (
@@ -90,8 +104,8 @@ export default function CommandPalette({ playlists, scanning, onPage, onPlaylist
           <input autoFocus placeholder={T.placeholder} value={q} onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Escape') onClose()
-              else if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(shown.length - 1, s + 1)) }
-              else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)) }
+              else if (e.key === 'ArrowDown') { e.preventDefault(); conTeclado.current = true; setSel((s) => Math.min(shown.length - 1, s + 1)) }
+              else if (e.key === 'ArrowUp') { e.preventDefault(); conTeclado.current = true; setSel((s) => Math.max(0, s - 1)) }
               else if (e.key === 'Enter') go(shown[sel])
             }} />
           <kbd>Esc</kbd>

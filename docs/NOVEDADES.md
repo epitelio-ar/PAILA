@@ -6,6 +6,19 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
      frases cortas que digan qué cambió y para qué sirve, sin jerga ni negritas (si hace falta una palabra técnica,
      explicarla). Lo que no le cambia nada a quien usa PAILA no va. Después: npm run version:subir -- X.Y.Z -->
 
+## 1.1.4 · 14/12/2026: más fluida, grilla nueva y compartir siempre
+
+- PAILA anda más fluida: el Inicio, Géneros, el Historial, Organizar y el chequeo de la colección ya no frenan la ventana.
+- La grilla de Escuchando se ve como en un programa de DJ: onda continua en tres colores (graves, medios, agudos), cursor fijo al medio, compases marcados, zoom con la rueda y arrastre para moverse. La onda de abajo queda como referencia fina.
+- La calidad no se contradice: un tema que llega hasta el tope de su formato dice «llega hasta arriba» en verde, y «suena como ~N kbps» aparece solo cuando la nota es baja.
+- Tapas: la nueva va a todo el disco o a ninguno, y no se propone una peor que la que tenés (más chica o un escaneo).
+- Configuración tiene un buscador de ajustes, un índice y secciones que se pliegan.
+- La tabla de temas ya no tiene una barra horizontal de más en pantallas grandes.
+- Los scrolls ya no se traban ni rebotan.
+- NAPIA: el buscador está siempre arriba y lo que buscás se suma solo a la tanda; el logo lleva al inicio; tocar un disco abre ese disco.
+- NAPIA puede seguir compartiendo con la ventana cerrada, desde un ícono junto al reloj, y arrancar sola al prender la compu (si lo elegís). También muestra qué compartís y qué se llevaron hoy.
+- Ctrl+K encuentra tus discos.
+
 ## 1.1.3 · 14/12/2026: un Inicio más ordenado
 
 - El Inicio muestra la calidad de tu música una sola vez y en poco espacio, al lado del estado de la colección. "Seguir escuchando" aparece solo si algo está sonando.

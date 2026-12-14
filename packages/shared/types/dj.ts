@@ -109,5 +109,5 @@ export interface EleccionGrilla { otra: GridMethod; eligio: boolean; motivo: Mot
 /** Lo de la grilla a la vista para `window.paila` (preload-grilla.ts). La onda de cerca: shared/onda-fina.ts. */
 export interface GrillaApi {
   grillaDe(trackId: number): Promise<GrillaVista>
-  ondaFina(trackId: number): Promise<{ porSeg: number; total: Uint8Array; graves: Uint8Array } | null>
+  ondaFina(trackId: number): Promise<{ porSeg: number; total: Uint8Array; graves: Uint8Array; medios?: Uint8Array; agudos?: Uint8Array } | null>
 }

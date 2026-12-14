@@ -28,7 +28,7 @@ import { celdaGrilla, conGrilla } from './grilla'
 const pending = (t: Track) => t.kind === 'musica' && !hasFlag(t, 'dj_precise')
 /** Todavía no se analizó (ni nota ni veredicto): la celda dice que falta, en vez de quedar en blanco. */
 const notYet = (t: Track) => !t.grade && !t.isLabel && !t.error && !t.missing
-const Falta = ({ dj }: { dj?: boolean }) => <span className="muted sin-analizar" title={dj ? T.sinDj : T.sinAnalizar}>…</span>
+const Falta = ({ dj }: { dj?: boolean }) => <span className="muted sin-analizar" title={dj ? T.sinDj : T.sinAnalizar} aria-label={dj ? T.sinDj : T.sinAnalizar}><Icon name="activity" size={13} className="ic-inline" /></span>
 const djTitle = (t: Track, what: 'bpm' | 'key') => {
   if (pending(t)) return T.estimado
   if (!hasFlag(t, 'dj_precise')) return ''
@@ -49,11 +49,11 @@ interface Column {
 
 export const COLUMNS: Column[] = [
   {
-    key: 'artist', label: T.artista, width: 'minmax(100px, 1.2fr)', value: V.artist,
+    key: 'artist', label: T.artista, width: 'minmax(80px, 1.2fr)', value: V.artist,
     render: (t) => { const d = display(t); return <span className={d.fromName && d.artist ? 'from-name' : ''}>{d.artist}</span> },
   },
   {
-    key: 'title', label: T.titulo, width: 'minmax(140px, 1.8fr)', value: V.title,
+    key: 'title', label: T.titulo, width: 'minmax(110px, 1.8fr)', value: V.title,
     render: (t) => {
       const d = display(t)
       return <span className={d.fromName ? 'from-name' : ''} title={d.fromName ? T.sinTags : undefined}>{d.title}</span>
@@ -65,7 +65,7 @@ export const COLUMNS: Column[] = [
     render: (t) => (t.grade ? <Nota grade={t.grade} title={`${t.isLabel || ''}. ${GRADE_HELP[t.grade]}`} /> : notYet(t) ? <Falta /> : null),
   },
   {
-    key: 'bpm', label: 'BPM', width: '66px', num: true, value: V.bpm,
+    key: 'bpm', label: 'BPM', width: '74px', num: true, value: V.bpm,
     help: T.bpmHelp,
     render: (t) => t.bpm == null ? (t.kind === 'musica' && !t.error && !t.missing ? <Falta dj={!notYet(t)} /> : null) : <span className={hasFlag(t, 'bpm_doubtful') ? 'doubt' : pending(t) ? 'muted' : ''} title={bpmShown(t)!.title ?? djTitle(t, 'bpm')}>
       {hasFlag(t, 'bpm_doubtful') && <Icon name="alert" size={12} className="ic-inline" />}{bpmShown(t)!.text}{hasFlag(t, 'bpm_ok') && !hasFlag(t, 'bpm_doubtful') && <span className="ok-mark"> <Icon name="check" size={12} className="ic-inline" /></span>}
@@ -76,7 +76,7 @@ export const COLUMNS: Column[] = [
     key: 'grid', label: TG.grilla, width: '74px', value: V.grid, help: TG.queEs, render: celdaGrilla,
   },
   {
-    key: 'camelot', label: T.tono, width: '62px', value: V.camelot,
+    key: 'camelot', label: T.tono, width: '70px', value: V.camelot,
     help: T.tonoHelp,
     render: (t) => !t.camelot ? (t.kind === 'musica' && !t.error && !t.missing ? <Falta dj={!notYet(t)} /> : null) : <span className={`tono ${hasFlag(t, 'key_doubtful') ? 'doubt' : pending(t) ? 'pend' : ''}`} title={[t.musicKey, djTitle(t, 'key')].filter(Boolean).join(' · ')}>
       {hasFlag(t, 'key_doubtful') && <Icon name="alert" size={12} className="ic-inline" />}<b className="camelot" style={{ background: camelotColor(t.camelot) ?? undefined }}>{t.camelot}</b>{hasFlag(t, 'key_ok') && <span className="ok-mark"> <Icon name="check" size={12} className="ic-inline" /></span>}
@@ -87,7 +87,7 @@ export const COLUMNS: Column[] = [
     help: T.energiaHelp,
     render: (t) => t.energy != null && <span className="energia" title={T.energiaDe(t.energy)} aria-label={T.energiaDe(t.energy)}>{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < t.energy! ? (i >= 7 ? 'on alta' : 'on') : ''} />)}</span>,
   },
-  { key: 'album', label: T.album, width: 'minmax(90px, 1.1fr)', value: V.album, render: (t) => t.album },
+  { key: 'album', label: T.album, width: 'minmax(70px, 1.6fr)', value: V.album, render: (t) => t.album },
   { key: 'year', label: T.anio, width: '56px', num: true, value: V.year, render: (t) => t.year },
   { key: 'genre', label: T.genero, width: 'minmax(60px, .6fr)', value: V.genre, render: (t) => generoPrincipal(t.genre) }, // uno solo; todos, en la ficha
   {
@@ -111,7 +111,7 @@ export const COLUMNS: Column[] = [
 
 /** En la tabla cómoda, Artista y Título se unen en una sola columna de dos renglones. */
 const TEMA: Column = {
-  key: 'title', label: T.tema, width: 'minmax(220px, 3fr)', value: V.title,
+  key: 'title', label: T.tema, width: 'minmax(160px, 2.2fr)', value: V.title,
   render: (t) => {
     const d = display(t)
     return (
@@ -231,7 +231,7 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
   const [estilo] = useEstilo()
   const style = useMemo(() => {
     // en cabina la letra es más grande: "320 → ~128" no entraba en 92px
-    const ancho = (c: Column) => (estilo !== 'historieta' ? (c.key === 'kbps' && cabina ? '132px' : c.width) : c.key === 'kbps' ? '180px' : c.key === 'format' ? '84px' : c.width)
+    const ancho = (c: Column) => (estilo !== 'historieta' ? (c.key === 'kbps' && cabina ? '132px' : c.width) : c.key === 'kbps' ? '156px' : c.key === 'format' ? '76px' : c.width)
     return { gridTemplateColumns: (tapas ? `${tapaW}px ` : '') + cols.map(ancho).join(' ') + ' 30px' }
   }, [cols, tapas, tapaW, estilo, cabina])
 

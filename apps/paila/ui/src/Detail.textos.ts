@@ -7,6 +7,7 @@ export const T = textos({
   refVerdad: { es: (kbps: number, khz: string) => `un ${kbps} de verdad llega acá (~${khz} kHz)`, en: (kbps: number, khz: string) => `a real ${kbps} reaches here (~${khz} kHz)` },
   seCorta: { es: (khz: string, k: number) => `se corta en ${khz} kHz: suena como ~${k} kbps`, en: (khz: string, k: number) => `it cuts off at ${khz} kHz: it sounds like ~${k} kbps` },
   llegaHasta: { es: (khz: string) => `el sonido llega hasta ${khz} kHz`, en: (khz: string) => `the sound goes up to ${khz} kHz` },
+  llegaArriba: { es: (masQueCd: boolean): string => masQueCd ? 'llega hasta arriba (~22 kHz), como un CD' : 'llega hasta arriba, como un CD', en: (masQueCd: boolean): string => masQueCd ? 'reaches the top (~22 kHz), like a CD' : 'reaches the top, like a CD' },
   // tags
   artista: { es: 'Artista', en: 'Artist' },
   artistaAlbum: { es: 'Artista del álbum', en: 'Album artist' },

@@ -15,9 +15,11 @@ export interface Compartir {
   velocidadKib: number
   /** Mientras NAPIA baja, las subidas esperan (para conexiones lentas). */
   pausarAlBajar: boolean
+  /** Seguir compartiendo al prender la compu (NAPIA arranca oculta, en la bandeja de Windows). Apagado de fábrica. */
+  alPrender: boolean
 }
 
-export const COMPARTIR_FABRICA: Compartir = { carpeta: null, subidas: 2, velocidadKib: 500, pausarAlBajar: false }
+export const COMPARTIR_FABRICA: Compartir = { carpeta: null, subidas: 2, velocidadKib: 500, pausarAlBajar: false, alPrender: false }
 
 /** Lo guardado, con los límites dentro de lo razonable (lo de fábrica si falta algo). */
 export function compartirDe(g: Partial<Compartir> | null | undefined): Compartir {
@@ -27,6 +29,7 @@ export function compartirDe(g: Partial<Compartir> | null | undefined): Compartir
     subidas: n(g?.subidas, 1, 10, COMPARTIR_FABRICA.subidas),
     velocidadKib: n(g?.velocidadKib, 50, 100_000, COMPARTIR_FABRICA.velocidadKib),
     pausarAlBajar: g?.pausarAlBajar === true,
+    alPrender: g?.alPrender === true,
   }
 }
 

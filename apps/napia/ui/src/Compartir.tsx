@@ -1,11 +1,12 @@
 // NAPIA, «Compartir en Soulseek» (decisión del autor para la 1.1, 13/12/2026; textos aprobados por el autor): Soulseek
 // funciona porque cada persona comparte algo. De fábrica no se comparte nada hasta que la persona elige una carpeta; solo audio,
 // solo para leer, con límites que se pueden cambiar. Nunca una carpeta de trabajo de PAILA ni una de datos (lo decide
-// core/sockseek/compartir.ts; la máquina, apps/napia/electron/compartir.ts). Se comparte mientras NAPIA está conectada.
+// core/sockseek/compartir.ts; la máquina, apps/napia/electron/compartir.ts). Se comparte mientras NAPIA está conectada; si cerrás la ventana, sigue en la bandeja de Windows.
 import { useEffect, useState } from 'react'
 import { Aviso, Boton, Campo, Casilla, Info } from '@paila/diseno'
 import type { EstadoCompartir } from '@paila/shared/napia'
 import { cant, textos } from '@paila/shared/idioma'
+import { CompartidoVista } from './CompartidoVista'
 
 const T = textos({
   titulo: { es: 'Compartir en Soulseek', en: 'Share on Soulseek' },
@@ -41,7 +42,16 @@ const T = textos({
     es: 'Cuenta los temas que otras personas terminaron de bajarse de tu carpeta en los últimos 7 días. NAPIA anota solo la fecha, el tema y el tamaño, nunca quién se lo bajó.',
     en: 'Counts the tracks other people finished downloading from your folder in the last 7 days. NAPIA only notes the date, the track and the size, never who downloaded it.',
   },
-  cuando: { es: 'Se comparte mientras NAPIA está conectada a Soulseek (al bajar o mirar, y unos minutos después).', en: 'It’s shared while NAPIA is connected to Soulseek (while downloading or looking, and a few minutes after).' },
+  cuando: {
+    es: 'Se comparte mientras NAPIA está conectada a Soulseek. Si cerrás la ventana, NAPIA sigue compartiendo en segundo plano, con un ícono en la bandeja de Windows (Abrir, Dejar de compartir, Salir); no baja nada.',
+    en: 'It’s shared while NAPIA is connected to Soulseek. If you close the window, NAPIA keeps sharing in the background, with an icon in the Windows tray (Open, Stop sharing, Quit); it doesn’t download anything.',
+  },
+  alPrender: { es: 'Compartir también al prender la compu', en: 'Also share when the computer starts' },
+  alPrenderDetalle: { es: 'NAPIA arranca sola, sin ventana, en la bandeja de Windows.', en: 'NAPIA starts by itself, without a window, in the Windows tray.' },
+  alPrenderTip: {
+    es: 'Con esto prendido, cuando Windows arranca NAPIA se abre oculta (solo el ícono de la bandeja) y se conecta a Soulseek para compartir la carpeta elegida. No baja nada. Podés apagarlo cuando quieras, o dejar de compartir desde el ícono.',
+    en: 'When on, as Windows starts NAPIA opens hidden (just the tray icon) and connects to Soulseek to share the folder you chose. It doesn’t download anything. You can turn it off whenever you want, or stop sharing from the icon.',
+  },
 })
 
 export function Compartir({ disabled }: { disabled?: boolean }) {
@@ -75,8 +85,10 @@ export function Compartir({ disabled }: { disabled?: boolean }) {
             </Campo>
           </div>
           <div style={{ marginTop: 'var(--sp-2)' }}><Casilla checked={e.pausarAlBajar} disabled={disabled} onChange={(v) => ajustar({ pausarAlBajar: v })} label={T.pausar} detail={T.pausarDetalle} /></div>
+          <div style={{ marginTop: 'var(--sp-2)' }}><Casilla checked={e.alPrender} disabled={disabled} onChange={(v) => ajustar({ alPrender: v })} label={T.alPrender} detail={T.alPrenderDetalle} info={T.alPrenderTip} /></div>
           <p className="small muted" style={{ margin: 'var(--sp-2) 0 0' }}>{T.semana(e.semana)} <Info tip={T.semanaTip} /></p>
           <p className="small muted" style={{ margin: 'var(--sp-1) 0 0' }}>{T.cuando}</p>
+          <CompartidoVista />
         </>}
       {!e.puede && <Aviso tone="atencion" style={{ marginTop: 'var(--sp-2)' }}>{T.viejo}</Aviso>}
       {e.carpeta && !e.existe && <Aviso tone="atencion" style={{ marginTop: 'var(--sp-2)' }}>{T.noExiste}</Aviso>}

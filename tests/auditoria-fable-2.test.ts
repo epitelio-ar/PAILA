@@ -205,7 +205,7 @@ describe('carpetas: una sola regla para el Inicio, Ordenar y Organizar (el autor
     expect(core('estado-grupos.ts')).toContain('organizer.plan(regla, true, quietosPorPares(db))') // el Inicio
     expect(core('revision-armar.ts')).toContain('d.organizer.plan(reglaElegida(d.db), true, quietosPorPares(d.db))') // Ordenar
     expect(ipc('cleanup.ts')).toContain("planes(o, true, quietosPorPares(lib.db))") // la vista previa de Organizar
-    expect(ipc('aplicar.ts')).toContain('c.organizer.plan(o, true, quietosPorPares(db))') // lo que Organizar suma a la lista
+    expect(ipc('aplicar.ts')).toContain('planes(o, true, quietosPorPares(db))') // lo que Organizar suma a la lista
   })
 })
 

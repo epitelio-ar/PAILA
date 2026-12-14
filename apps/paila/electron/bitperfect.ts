@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { app } from 'electron'
 import { pedido } from './pedidos'
-import { Mpv, Saltos, listDevices, sameOut, type AudioParams, type MpvEvent } from '@paila/core/mpv'
+import { Mpv, Saltos, listDevicesLuego, sameOut, type AudioParams, type MpvEvent } from '@paila/core/mpv'
 import type { BitPerfectEvent } from '@paila/shared/types'
 import type { Ctx } from './context'
 import { textos } from '@paila/shared/idioma'
@@ -82,7 +82,7 @@ export function registerBitPerfect(c: Ctx): () => Promise<void> {
     if (mpv.running && device === dev) return
     if (!fs.existsSync(exe)) throw new Error(T.sinMpv)
     // el aparato tiene que estar enchufado; si no, se vuelve a la salida normal
-    if (!listDevices(exe).some((d) => d.id === dev)) throw new Error(T.sinAparato)
+    if (!(await listDevicesLuego(exe)).some((d) => d.id === dev)) throw new Error(T.sinAparato)
     stopping = true
     // PAILA_MPV_AO=null: para probar todo sin que suene nada
     await mpv.start(dev, { ao: process.env.PAILA_MPV_AO }).finally(() => { stopping = false })
@@ -90,7 +90,12 @@ export function registerBitPerfect(c: Ctx): () => Promise<void> {
     for (const [i, p] of OBSERVE.entries()) await mpv.command('observe_property', i + 1, p)
   }
 
-  pedido('bp:info', () => ({ available: fs.existsSync(exe), devices: listDevices(exe) }))
+  // mpv tarda ~0,5 s en mirar los aparatos: va aparte y, para quien pide seguido, vale 10 s (lo enchufado se ve en el pedido siguiente)
+  let aparatos: { at: number; p: Promise<Awaited<ReturnType<typeof listDevicesLuego>>> } | null = null
+  pedido('bp:info', async () => {
+    if (!aparatos || Date.now() - aparatos.at > 10_000) aparatos = { at: Date.now(), p: listDevicesLuego(exe) }
+    return { available: fs.existsSync(exe), devices: await aparatos.p }
+  })
   pedido('bp:load', async (_e, fileId: number, dev: string, at?: number) => {
     const file = c.lib.trackPath(fileId)
     if (!file || !fs.existsSync(file)) throw new Error(T.sinArchivo)

@@ -104,3 +104,14 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 .napia-main .paso-cab { padding: 6px var(--sp-4); }
 .napia-main .paso-cuerpo { padding-left: var(--sp-4); }
 .napia-arriba .tabs { margin: 0 0 var(--sp-1); }
+/* el logo y el nombre llevan al inicio */
+.napia-logo { all: unset; cursor: pointer; display: inline-flex; border-radius: var(--r-md); }
+.napia-logo:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.napia-buscador { margin-bottom: var(--sp-4); }
+.mas-formas { margin-top: var(--sp-3); }
+.mas-formas > summary { cursor: pointer; color: var(--texto-suave); font-size: var(--fs-sm); }
+.mas-formas[open] > summary { margin-bottom: var(--sp-2); }
+
+/* Scroll: lo de adentro no empuja a la página (la rueda no rebota al llegar al borde de una lista) y la lista de la bajada nunca es más alta que la ventana. */
+.registro, .historial-detalle, .reintentar-filas { overscroll-behavior: contain; }
+.filas { max-height: min(460px, 55vh); }

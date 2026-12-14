@@ -98,6 +98,8 @@ export interface FilaTemaProps {
   /** En una lista de un solo artista, el nombre no se repite en cada renglón. */
   sinArtista?: boolean
   marca?: ReactNode
+  /** Si el disco se puede abrir: su nombre es un botón que lleva a ese disco. */
+  onAlbum?: () => void
   escucha: Escucha
   elegido?: boolean
   onElegir?: () => void
@@ -106,7 +108,7 @@ export interface FilaTemaProps {
 }
 
 /** Un tema como en un reproductor: tapa chica, título en negrita, artista y disco en gris, duración, y la acción al pasar el mouse. */
-export function FilaTema({ t, n, tapa, sinArtista, marca, escucha, elegido, onElegir, bajar }: FilaTemaProps) {
+export function FilaTema({ t, n, tapa, sinArtista, marca, onAlbum, escucha, elegido, onElegir, bajar }: FilaTemaProps) {
   const suena = !!t.id && escucha.sonando === t.id
   const puede = escucha.hay && !!t.id && !!t.escucha && !escucha.noHay.has(t.id)
   const gris = [sinArtista ? null : t.artist, t.album].filter(Boolean).join(' · ')
@@ -119,7 +121,7 @@ export function FilaTema({ t, n, tapa, sinArtista, marca, escucha, elegido, onEl
       </span>
       <span className="tema-que">
         <b className="ellipsis">{t.title}</b>
-        {gris && <span className="muted small ellipsis">{gris}</span>}
+        {gris && <span className="muted small ellipsis">{onAlbum && t.album ? <>{sinArtista ? '' : `${t.artist} · `}<button type="button" className="link bv-disco-link" title={t.album} onClick={onAlbum}>{t.album}</button></> : gris}</span>}
       </span>
       {marca}
       <span className="tema-acciones">

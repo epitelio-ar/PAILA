@@ -156,3 +156,11 @@ kbd { background: var(--panel-3); border: 1px solid var(--line); border-radius: 
 .job-problems li { display: grid; gap: 1px; padding: 4px 8px; border-left: 3px solid var(--amber, #e0a800); background: var(--bg-2, rgba(255,255,255,.04)); }
 .job-problems li span { color: var(--muted, #999); word-break: break-word; }
 .ok-mark { color: var(--ok, #6c6); }
+
+/* Scroll: un solo scroll por zona (cuando un panel con scroll tenía otro adentro, la rueda quedaba atrapada en el de adentro y rebotaba
+   al llegar al borde). Lo de adentro deja de tener scroll propio y el panel que lo contiene lo mueve todo junto. */
+.resultado .resultado-fallas { max-height: none; overflow: visible; }
+.job-problems ul { max-height: none; overflow: visible; }
+.ord-cartas .ord-filas { max-height: none; overflow: visible; }
+/* Paneles, menús y listas con scroll propio: al llegar al borde no empujan a la página de atrás. */
+.warn, .listbox, .resultado, .resultado-fallas, .palette-list, .job-problems, .job-problems ul, .player-pop, .side-scroll, .detail, .cols-menu, .changes-bar, .changes-table, .hist-detail, .diag-lista, .diag-contenido, .update-notice .update-trae, .estado-cuales ul, .ord-cartas, .ord-filas, .ord-arbol, .side-pl-todas, .esc-cola { overscroll-behavior: contain; }

@@ -71,7 +71,8 @@ export class History {
     const firma = this.firmaLista()
     if (this.guardada?.firma === firma) return this.guardada.lista
     const lista = this.armarLista()
-    this.guardada = { firma, lista }
+    // la marca se toma DESPUÉS de armar: si armar escribe en la base (huellas, lo que llegó), eso no cuenta como un cambio y la próxima vez no se rearma
+    this.guardada = { firma: this.firmaLista(), lista }
     return lista
   }
   private guardada: { firma: string; lista: HistoryEntry[] } | null = null

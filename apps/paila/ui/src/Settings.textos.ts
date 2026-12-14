@@ -72,6 +72,11 @@ export const T = textos({
     es: 'Cómo se ve y en qué idioma, el sonido, los respaldos, las claves de internet, tu diccionario de artistas, pasar PAILA a otra compu y las actualizaciones.',
     en: 'How it looks and in which language, the sound, backups, internet keys, your artist dictionary, moving PAILA to another computer and updates.',
   },
+  filtrar: { es: 'Buscar un ajuste: idioma, clave, respaldo…', en: 'Find a setting: language, key, backup…' },
+  filtrarTip: { es: 'Escribí una palabra y quedan solo las secciones que la tienen, ya abiertas. No cambia ningún ajuste.', en: 'Type a word and only the sections that have it are left, already open. It does not change any setting.' },
+  seccionesQue: { es: (n: number) => `${cant(n, 'sección', 'secciones')}`, en: (n: number) => `${cant(n, 'section', 'sections')}` },
+  nadaConfig: { es: 'No hay ningún ajuste con eso.', en: 'No setting has that.' },
+  notas: { es: 'Notas de uso', en: 'Usage notes' },
   indice: { es: 'Secciones de Configuración', en: 'Settings sections' },
   prenderHerramientas: { es: 'Prender la Vista de DJ', en: 'Turn on the DJ view' },
   prenderDetalle: {

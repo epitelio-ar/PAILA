@@ -20,6 +20,7 @@ import { alPedirPausa } from './pausarReproductor'
 import { usePublicarSonando } from './sonando'
 import { toast } from './toast'
 import { num } from '@paila/shared/idioma'
+import { seCortaDeVerdad } from '@paila/shared/corte'
 import { escribiendo, espacioEsDelControl } from '@paila/shared/teclas'
 import { T } from './Player.textos'
 import { FOLLOW_KEY, SHORTCUTS, colaDelPedido, readFollow, readVolume, type Follow, type PlayRequest } from './playerprefs'
@@ -244,7 +245,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
   }, [selected, toggle, goNext, goBack, onPlaySelected, onEnqueueSelected, expanded, onExpand])
 
   const d = track && display(track), idle = currentId == null
-  const inflado = !!track && track.kbps != null && track.effKbps != null && track.effKbps < track.kbps * 0.85
+  const inflado = !!track && track.kbps != null && track.effKbps != null && seCortaDeVerdad(track.effKbps, track.kbps, track.cutoff, track.sampleRate, track.grade)
   const desde = label ? T.desde(label) : ''
 
   const ahora = useCallback(() => motor()?.currentTime ?? 0, []) // eslint-disable-line react-hooks/exhaustive-deps -- motor() lee refs

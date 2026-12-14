@@ -52,6 +52,8 @@ export interface ServidorDeps {
    * red», que no pide puerto) antes de usar el servidor como está (ms). Revisión del 13/12, m3.
    */
   esperaLibre?: number
+  /** ¿Se queda prendido aunque no haya trabajos? (compartir sin la ventana: el reloj de «quieto» no lo apaga). */
+  fijo?: () => boolean
 }
 
 /** Los argumentos del servidor (sin el puerto de la API). */
@@ -95,6 +97,7 @@ export function sinComandos(args: string[]): string[] {
  * cuánto a la vez, solo si se piden (una carpeta entera no pide nada: usa el que esté).
  */
 export const sirve = (actual: Motor, m: Motor) => actual.exe === m.exe && (actual.config ?? null) === (m.config ?? null)
+  && (actual.extra ?? []).join('\0') === (m.extra ?? []).join('\0') // compartir y lo de prueba también se fijan al prender
   && JSON.stringify(actual.extra ?? []) === JSON.stringify(m.extra ?? [])
   && (['listenPort', 'descargas', 'busquedas'] as const).every((k) => m[k] == null || m[k] === actual[k])
 
@@ -131,7 +134,7 @@ export class ServidorSockseek {
   private readonly d: Required<Omit<ServidorDeps, 'avisar'>> & Pick<ServidorDeps, 'avisar'>
 
   constructor(deps: ServidorDeps) {
-    this.d = { spawn: spawnReal, fetch: globalThis.fetch, esSockseek: esSockseekReal, matar: killTree, esperaArranque: 30_000, quieto: 10 * 60_000, esperaLibre: 120_000, ...deps }
+    this.d = { fijo: () => false, spawn: spawnReal, fetch: globalThis.fetch, esSockseek: esSockseekReal, matar: killTree, esperaArranque: 30_000, quieto: 10 * 60_000, esperaLibre: 120_000, ...deps }
   }
 
   private get pidArchivo() { return path.join(this.d.carpeta, 'sockseek-servidor.pid') }
@@ -252,10 +255,10 @@ export class ServidorSockseek {
   }
 
   /** Apagarlo cuando lleva un rato sin trabajos: suelta la cuenta (por si se abre Soulseek en otro programa) y la memoria. */
-  private programarQuieto() {
+  programarQuieto() {
     if (this.reloj) clearTimeout(this.reloj)
     this.reloj = null
-    if (this.activos.size || !this.hijo) return
+    if (this.activos.size || !this.hijo || this.d.fijo()) return
     this.reloj = setTimeout(() => { if (!this.activos.size) void this.apagar() }, this.d.quieto)
     this.reloj.unref?.()
   }

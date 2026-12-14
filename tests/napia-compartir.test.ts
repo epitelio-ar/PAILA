@@ -10,13 +10,13 @@ const datos = ['C:\\Users\\ana\\AppData\\Roaming\\NAPIA', 'C:\\Users\\ana\\AppDa
 
 describe('compartir en Soulseek', () => {
   it('de fábrica no se comparte nada, con 2 subidas a la vez y 500 KB/s', () => {
-    expect(COMPARTIR_FABRICA).toEqual({ carpeta: null, subidas: 2, velocidadKib: 500, pausarAlBajar: false })
+    expect(COMPARTIR_FABRICA).toEqual({ carpeta: null, subidas: 2, velocidadKib: 500, pausarAlBajar: false, alPrender: false })
     expect(compartirDe(undefined)).toEqual(COMPARTIR_FABRICA)
     expect(argsCompartir(COMPARTIR_FABRICA, 'p', '3.1.0-napia.5', datos)).toEqual([])
   })
 
   it('los límites guardados quedan dentro de lo razonable', () => {
-    expect(compartirDe({ carpeta: 'D:\\Musica', subidas: 0, velocidadKib: 1, pausarAlBajar: true })).toEqual({ carpeta: 'D:\\Musica', subidas: 1, velocidadKib: 50, pausarAlBajar: true })
+    expect(compartirDe({ carpeta: 'D:\\Musica', subidas: 0, velocidadKib: 1, pausarAlBajar: true })).toEqual({ carpeta: 'D:\\Musica', subidas: 1, velocidadKib: 50, pausarAlBajar: true, alPrender: false })
     expect(compartirDe({ subidas: 99, velocidadKib: Number.NaN })).toMatchObject({ subidas: 10, velocidadKib: 500 })
   })
 

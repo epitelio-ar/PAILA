@@ -10,6 +10,7 @@ import { guardarRepetidos } from './repetidos-guardados'
 import { pendingAnalysis, pendingPrints } from './queue'
 import type { Organizer } from './organizer'
 import { carpetas, internet, nombres, repetidos, sonido, tapas } from './estado-grupos'
+import { marcaBase } from './marca-base'
 import { dejadosDe, dejarComoEsta, guardarRegla, hayRegla, reglaElegida } from './estado-dejar'
 import type { Pesadas } from './estado-hilo'
 import type { FuentesActivas } from './official-run'
@@ -63,6 +64,9 @@ export class Estado {
   private calculando: string | null = null
   /** La última cuenta hecha (aunque los repetidos sigan calculándose), para el respiro: cuándo, cuánto tardó y lo que hiciste vos. */
   private reciente: { tuyo: string; at: number; costo: number; estado: EstadoColeccion } | null = null
+  /** Lo último asentado con la marca de la base de antes de calcular (core/marca-base.ts): mientras no cambie, `leer` ni mira. */
+  private visto: { marca: string; estado: EstadoColeccion } | null = null
+  private enRespiro = false
   private despues: ReturnType<typeof setTimeout> | null = null
   /** Lo último que llegó del hilo de las cuentas pesadas, con la firma de la base de entonces, y la que se está contando. */
   private pes: { firma: string; r: Pesadas } | null = null
@@ -72,6 +76,16 @@ export class Estado {
 
   /** Cómo está la colección ahora. */
   leer(): EstadoColeccion {
+    // si no se escribió nada en la base desde la última cuenta asentada, vale tal cual: ni se arma la firma (~170 ms con la ventana pidiendo a cada rato)
+    const marca = marcaBase(this.db)
+    if (this.visto?.marca === marca) return this.visto.estado
+    this.enRespiro = false
+    const estado = this.leerCalculando()
+    if (this.ultimo?.estado === estado && !this.enRespiro) this.visto = { marca, estado }
+    return estado
+  }
+
+  private leerCalculando(): EstadoColeccion {
     const firma = this.firma()
     if (this.ultimo?.firma === firma) return this.ultimo.estado
     const ahora = this.deps.ahora ?? Date.now
@@ -80,6 +94,7 @@ export class Estado {
     if (r && respiro > 0 && r.tuyo === tuyo) {
       const falta = r.at + Math.max(respiro, r.costo * VECES_COSTO) - ahora()
       if (falta > 0) {
+        this.enRespiro = true // lo que va es lo viejo, y pasado el respiro vale otra cuenta aunque la base sea la misma: no se guarda como visto
         // cambió solo lo que PAILA hace sola: va lo último y, pasado el respiro, se avisa a la ventana para que pida de nuevo
         if (!this.despues && this.deps.onCambio) {
           this.despues = setTimeout(() => { this.despues = null; this.deps.onCambio?.() }, falta)
@@ -150,7 +165,7 @@ export class Estado {
         // si la base cambió mientras tanto, se vuelve a calcular en el próximo pedido
         this.dups = { firma, grupos }
         guardarRepetidos(this.db, grupos) // Duplicados los muestra sin buscar de nuevo (core/repetidos-guardados.ts)
-      }, () => { this.dups = { firma, grupos: [] } }).finally(() => { this.calculando = null; this.reciente = null; this.deps.onCambio?.() }) // los repetidos se ven sin esperar el respiro
+      }, () => { this.dups = { firma, grupos: [] } }).finally(() => { this.calculando = null; this.reciente = null; this.visto = null; this.deps.onCambio?.() }) // los repetidos se ven sin esperar el respiro
     }
     return esperando('calculando')
   }
@@ -160,7 +175,7 @@ export class Estado {
     if (this.pes?.firma !== firma && this.pesCalc !== firma) {
       this.pesCalc = firma
       void this.deps.pesadas!().then((r) => { if (r) { this.pes = { firma, r }; guardarCuentas(this.db, r) } }, () => { /* queda lo último */ })
-        .finally(() => { if (this.pesCalc === firma) { this.pesCalc = null; this.reciente = null; this.deps.onCambio?.() } })
+        .finally(() => { if (this.pesCalc === firma) { this.pesCalc = null; this.reciente = null; this.visto = null; this.deps.onCambio?.() } })
     }
     // al abrir PAILA, las cuentas de la vez anterior mientras se rehacen (decía «contando…» en todo el Inicio: el autor, 14/12)
     if (!this.pes) { const prev = cuentasGuardadas(this.db); if (prev) this.pes = { firma: '', r: prev } }

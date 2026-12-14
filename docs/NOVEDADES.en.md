@@ -6,6 +6,19 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
      header (the date stays day/month/year). Simple points: short sentences that say what changed and what it's for, no jargon
      and no bold. Leave out what changes nothing for the person using PAILA. npm run version:subir checks both. -->
 
+## 1.1.4 · 14/12/2026: smoother, new grid and always sharing
+
+- PAILA runs smoother: Home, Genres, History, Organize and the collection check no longer freeze the window.
+- The grid in Now playing looks like a DJ program: a continuous three-color waveform (lows, mids, highs), a fixed center cursor, marked bars, wheel zoom and drag to move. The waveform below is now a thin reference.
+- Quality no longer contradicts itself: a track that reaches the top of its format says "reaches the top" in green, and "sounds like ~N kbps" only shows with a low grade.
+- Covers: the new one goes to the whole album or to none, and a worse one than yours is never proposed (smaller, or a scan).
+- Settings has a settings search, an index and collapsible sections.
+- The track table no longer has an extra horizontal bar on large screens.
+- Scrolling no longer gets stuck or bounces.
+- NAPIA: the search box is always on top and what you search is added to the batch on its own; the logo takes you home; clicking an album opens it.
+- NAPIA can keep sharing with the window closed, from an icon next to the clock, and start when the computer starts (if you choose). It also shows what you share and what was taken today.
+- Ctrl+K finds your albums.
+
 ## 1.1.3 · 14/12/2026: a tidier Home
 
 - Home shows the quality of your music once and in little space, next to the state of your collection. "Keep listening" only shows when something is playing.

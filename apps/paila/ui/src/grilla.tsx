@@ -1,12 +1,11 @@
 // La grilla a la vista, con la «Vista de DJ» prendida (hoy «Herramientas para DJ»): las marcas de los compases y los cues sobre
-// la onda del reproductor (GrillaMarcas), la onda de cerca con cada golpe como la de arriba de Rekordbox (GrillaZoom, en
+// la onda del reproductor (GrillaMarcas), la onda de cerca con cada golpe como la de arriba de Rekordbox (GrillaZoom.tsx, en
 // Escuchando), qué grilla tiene el tema (GrillaEstado) y el renglón de la ficha (FichaGrilla). La cuenta de dónde cae cada
 // línea está en shared/grilla.ts; los datos, en core/grillaver.ts (los mismos que viajan al exportar).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GridTarget, GrillaVista, Track } from '@paila/shared/types'
 import type { SortKey } from '@paila/shared/trackinfo'
 import { bpmEn, golpes, lineas, fuerzaMinima, type Golpe } from '@paila/shared/grilla'
-import type { OndaFina } from '@paila/shared/onda-fina'
 import { Boton, Info } from '@paila/diseno'
 import { fecha, num } from '@paila/shared/idioma'
 import { useJob } from './jobs'
@@ -30,13 +29,13 @@ export function useGrilla(id: number | null): GrillaVista | null {
 }
 
 /** Cada golpe del tema (hasta el final, o un rato después del último tramo si todavía no se sabe cuánto dura). */
-const useGolpes = (g: GrillaVista | null, total: number): Golpe[] => useMemo(() => {
+export const useGolpes = (g: GrillaVista | null, total: number): Golpe[] => useMemo(() => {
   if (!g?.grilla) return []
   return golpes(g.grilla.tramos, total > 0 ? total : Math.max(...g.grilla.tramos.map((s) => s.start)) + 900)
 }, [g, total])
 
 /** El ancho de un elemento en píxeles (se actualiza si cambia el tamaño de la ventana). */
-function useAncho<E extends HTMLElement>(): [React.RefObject<E | null>, number] {
+export function useAncho<E extends HTMLElement>(): [React.RefObject<E | null>, number] {
   const ref = useRef<E>(null)
   const [w, setW] = useState(0)
   useEffect(() => {
@@ -84,93 +83,8 @@ function Eleccion({ g }: { g: NonNullable<GrillaVista['grilla']> }) {
   return <span className="grilla-eleccion">{T.eleccion(otra, e.eligio)} <Info tip={tip} /></span>
 }
 
-/** La onda de cerca, como la de arriba de Rekordbox: los segundos alrededor de lo que suena, con cada golpe y los cues. */
-export function GrillaZoom({ id, vista, ahora, time, total }: { id: number; vista: GrillaVista | null; ahora: () => number; time: number; total: number }) {
-  const [onda, setOnda] = useState<OndaFina | null | 'cargando'>('cargando')
-  useEffect(() => {
-    let vivo = true
-    setOnda('cargando')
-    window.paila.ondaFina(id).then((x) => { if (vivo) setOnda(x) }, () => { if (vivo) setOnda(null) })
-    return () => { vivo = false }
-  }, [id])
-  const gs = useGolpes(vista, total)
-  const [caja, ancho] = useAncho<HTMLDivElement>()
-  const lienzo = useRef<HTMLCanvasElement>(null)
-  // se dibuja en cada cuadro mientras cambia el tiempo, y también con cada aviso del reproductor (con la ventana oculta no hay cuadros)
-  const pinta = useRef<() => void>(() => {})
-  useEffect(() => { pinta.current() }, [time])
-  useEffect(() => {
-    const cv = lienzo.current
-    if (!cv || !ancho) return
-    let ultimo = -1, pedido = 0
-    const pintar = () => {
-      const t = ahora()
-      if (t !== ultimo) { ultimo = t; dibujar(cv, ancho, t, typeof onda === 'object' ? onda : null, gs, vista) }
-      pedido = requestAnimationFrame(pintar)
-    }
-    pinta.current = () => dibujar(cv, ancho, ahora(), typeof onda === 'object' ? onda : null, gs, vista)
-    pinta.current()
-    pedido = requestAnimationFrame(pintar)
-    return () => cancelAnimationFrame(pedido)
-  }, [ancho, onda, gs, vista, ahora])
-  return (
-    <div ref={caja} className="grilla-zoom" title={T.cercaTip}>
-      <canvas ref={lienzo} aria-label={T.cerca} />
-      {onda === 'cargando' && <span className="gz-aviso muted small">{T.armando}</span>}
-    </div>
-  )
-}
-
-/** Cuántos segundos se ven en la onda de cerca (unos 4 compases a 128 BPM, parecido a Rekordbox de entrada). */
-export const VENTANA_S = 7
-
-function dibujar(cv: HTMLCanvasElement, ancho: number, t: number, onda: OndaFina | null, gs: Golpe[], vista: GrillaVista | null) {
-  const dpr = window.devicePixelRatio || 1, alto = cv.clientHeight || 96
-  const W = Math.round(ancho * dpr), H = Math.round(alto * dpr)
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H }
-  const c = cv.getContext('2d')
-  if (!c) return
-  const css = getComputedStyle(cv)
-  const acento = css.getPropertyValue('--acento').trim() || '#5aa9ff'
-  const t0 = t - VENTANA_S / 2, xDe = (s: number) => ((s - t0) / VENTANA_S) * W, medio = H / 2
-  c.clearRect(0, 0, W, H)
-  if (onda) {
-    // la onda: todo el sonido en gris y los graves (bombo y bajo) encima, en el color de PAILA, de la línea del medio para afuera
-    for (const [datos, color] of [[onda.total, 'rgba(160,170,185,.45)'], [onda.graves, acento]] as const) {
-      c.fillStyle = color
-      for (let x = 0; x < W; x++) {
-        const i = Math.floor((t0 + (x / W) * VENTANA_S) * onda.porSeg)
-        if (i < 0 || i >= datos.length) continue
-        const h = (datos[i] / 255) * (medio - 4)
-        if (h >= 0.5) c.fillRect(x, medio - h, 1, h * 2)
-      }
-    }
-  }
-  // la grilla: una línea fina en cada golpe y una roja, más gruesa, en el 1 de cada compás (con el número cada 4 compases)
-  c.font = `${10 * dpr}px system-ui, sans-serif` // idioma-ok (tipo de letra)
-  for (const l of lineas(gs, t0, t0 + VENTANA_S, ancho, 4)) {
-    const x = Math.round(xDe(l.t))
-    if (l.fuerza === 0) { c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(x, 0, Math.max(1, dpr), H) } else {
-      c.fillStyle = CUE_ROJO; c.fillRect(x - dpr, 0, 2 * dpr, H)
-      c.beginPath(); c.moveTo(x - 5 * dpr, 0); c.lineTo(x + 5 * dpr, 0); c.lineTo(x, 6 * dpr); c.fill()
-      if (l.fuerza >= 2) { c.fillStyle = '#fff'; c.fillText(String(l.compas + 1), x + 4 * dpr, 16 * dpr) }
-    }
-  }
-  // los cues: una línea de su color con un triángulo abajo y el nombre
-  for (const q of vista?.cues ?? []) {
-    if (q.t < t0 || q.t > t0 + VENTANA_S) continue
-    const x = Math.round(xDe(q.t))
-    c.fillStyle = q.color ?? CUE_ROJO
-    c.fillRect(x, 0, Math.max(1, dpr), H)
-    c.beginPath(); c.moveTo(x - 6 * dpr, H); c.lineTo(x + 6 * dpr, H); c.lineTo(x, H - 8 * dpr); c.fill()
-    c.fillText(q.nombre, x + 8 * dpr, H - 4 * dpr)
-  }
-  // lo que está sonando: la línea del medio
-  c.fillStyle = '#fff'; c.fillRect(Math.round(W / 2) - dpr, 0, 2 * dpr, H)
-}
-
 /** Debajo de la onda grande: qué grilla tiene (y que se guarda en PAILA y viaja al exportar), o que falta y dónde se calcula. */
-export function GrillaEstado({ id, nombre, vista, total, ancho, time }: { id: number; nombre?: string; vista: GrillaVista | null; total: number; ancho: number; time?: number }) {
+export function GrillaEstado({ id, nombre, vista, total, ancho, time, bajoCanvas }: { id: number; nombre?: string; vista: GrillaVista | null; total: number; ancho: number; time?: number; bajoCanvas?: boolean }) {
   const gs = useGolpes(vista, total)
   if (!vista) return null
   // con la grilla variable, el BPM del compás que está sonando (como el de arriba de la onda en Rekordbox)
@@ -182,7 +96,7 @@ export function GrillaEstado({ id, nombre, vista, total, ancho, time }: { id: nu
   return (
     <div className="grilla-estado small muted">
       {/* en un solo span: el punto no queda solo al principio del renglón siguiente */}
-      <span>{T.grilla}: {textoGrilla(vista.grilla)}{ahora != null && <> · <span title={T.ahoraTip}>{T.ahora(num(ahora, { maximumFractionDigits: 1 }))}</span></>}{vista.grilla.eleccion && <> · <Eleccion g={vista.grilla} /></>}.</span> {vista.grilla.eleccion ? '' : T.seGuarda}{f != null && f > 0 ? ` ${T.marcas(f)}` : ''} <Info tip={T.queEs} />
+      <span>{T.grilla}: {textoGrilla(vista.grilla)}{ahora != null && <> · <span title={T.ahoraTip}>{T.ahora(num(ahora, { maximumFractionDigits: 1 }))}</span></>}{vista.grilla.eleccion && <> · <Eleccion g={vista.grilla} /></>}.</span> {vista.grilla.eleccion ? '' : T.seGuarda}{bajoCanvas ? ` ${T.marcasBajo}` : f != null && f > 0 ? ` ${T.marcas(f)}` : ''} <Info tip={T.queEs} />
     </div>
   )
 }
