@@ -5,7 +5,7 @@
 // nombres, Organizar…) siguen para ver el detalle o usar una sola.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ApplyOptions, ApplyResult, EleccionRevision, OrganizeOptions, RevisionOrdenar } from '@paila/shared/types'
-import { Aviso, Boton, Cabecera, Info, Rico } from '@paila/diseno'
+import { Aviso, Boton, Cabecera, Info, Rico, Cargando } from '@paila/diseno'
 import type { PageKey } from './nav'
 import { T } from './Ordenar.textos'
 import { T as TG } from './OrdenarGrupos.textos'
@@ -17,6 +17,7 @@ import { GruposOrdenar } from './OrdenarGrupos'
 import { ComoQueda } from './OrdenarArbol'
 import { ParaDecidir } from './OrdenarDecidir'
 import { BarraInternet, PreguntaInternet } from './OrdenarInternet'
+import { DiscosIncompletos } from './OrdenarDiscos'
 
 const limpio = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 /** La regla en palabras: "Artista / Año - Disco / N.º - Título". */
@@ -31,7 +32,7 @@ function conTildes(r: RevisionOrdenar, claves: string[], on: boolean): RevisionO
   return { ...r, grupos, listos: Object.values(grupos).reduce((n, fs) => n + fs.filter((f) => f.on && !f.error).length, 0) }
 }
 
-export default function Ordenar({ onApply, onStaged, onGo: _onGo, onPlay }: {
+export default function Ordenar({ onApply, onStaged, onGo, onPlay }: {
   /** El Aplicar de siempre (la barra de arriba): aplica lo tildado, en orden, como una tanda. */
   onApply: (ids: number[], opts?: ApplyOptions) => Promise<ApplyResult | string>
   /** Avisa que cambió lo que está para aplicar (la barra de arriba se pone al día). */
@@ -95,8 +96,8 @@ export default function Ordenar({ onApply, onStaged, onGo: _onGo, onPlay }: {
   }
 
   const cabecera = <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<Rico texto={T.ayuda} />} />
-  if (!rev) return <div className="page">{cabecera}{msg ? <Aviso>{T.error} {msg}</Aviso> : <p className="muted ord-armando">{T.preparando}</p>}</div>
-  if (eligiendo) return <div className="page">{cabecera}<p className="muted ord-armando">{T.calculando}</p></div>
+  if (!rev) return <div className="page">{cabecera}{msg ? <Aviso>{T.error} {msg}</Aviso> : <Cargando>{T.preparando}</Cargando>}</div>
+  if (eligiendo) return <div className="page">{cabecera}<Cargando>{T.calculando}</Cargando></div>
   if (fase === 'editor') return <div className="page"><EditorCarpetas regla={rev.regla} onUsar={carpetas} onVolver={() => setFase('carpetas')} /></div>
   if (fase === 'carpetas' || rev.carpetas === null) {
     return <div className="page">{cabecera}<PreguntaCarpetas regla={rev.regla} hoy={rev.formaHoy} onElegir={carpetas} onEditor={() => setFase('editor')} onVolver={rev.carpetas !== null ? () => setFase('revision') : undefined} /></div>
@@ -112,6 +113,7 @@ export default function Ordenar({ onApply, onStaged, onGo: _onGo, onPlay }: {
         <button className="link" onClick={() => setFase('carpetas')}>{T.cambiar}</button>
       </div>
       {msg && <Aviso>{T.error} {msg}</Aviso>}
+      {(rev.nuevos ?? 0) > 0 && <p className="ord-nuevos small">{T.nuevos(rev.nuevos ?? 0)}</p>}
       <div className="ord-barra">
         <div className="ord-barra-texto">
           {armando && !hay ? <span className="ord-armando">{T.preparando}</span> : hay ? <b><Rico texto={rev.internet.buscando ? T.proponePorAhora(rev.listos) : T.propone(rev.listos)} /></b> : <b>{T.todoAlDia}</b>}
@@ -133,7 +135,8 @@ export default function Ordenar({ onApply, onStaged, onGo: _onGo, onPlay }: {
       {vista === 'arbol' && rev.grupos.mov.length > 0 ? <ComoQueda rev={rev} /> : (
         <>
           <ParaDecidir cartas={rev.decidir} onDecidir={decidir} onDecidirVarias={decidirVarias} onPlay={onPlay} />
-          <GruposOrdenar rev={rev} onTildar={tildar} onCambiarCarpetas={() => setFase('carpetas')} />
+          <GruposOrdenar rev={rev} onTildar={tildar} onCambiarCarpetas={() => setFase('carpetas')}
+            discos={<DiscosIncompletos firma={`${rev.grupos.mov.length}|${rev.grupos.mov.filter((f) => f.on).length}|${rev.grupos.nom.filter((f) => f.on).length}`} onGo={onGo} />} />
         </>
       )}
     </div>

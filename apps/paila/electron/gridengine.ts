@@ -72,9 +72,12 @@ export class GridEngine {
     return this.gpu.gpu ? 'gpu' : 'cpu'
   }
 
-  /** La grilla de un archivo con el motor elegido. Con la placa de video, 3 pedazos; con el procesador, 2 (tarda ~13 s cada uno). */
-  run(file: string, engine: GridEngineKind = this.kind()): Promise<GridAnalysis> {
-    return this.runner.run({ ffmpeg: this.ffmpeg, file, engine, modelsDir: this.modelsDir(), windows: engine === 'gpu' ? 3 : 2 })
+  /**
+   * La grilla de un archivo con el motor elegido. Con la placa de video, 3 pedazos; con el procesador, 2 (tarda ~13 s cada uno).
+   * `judge`: el tema ya tiene grilla de Rekordbox o Serato; vuelve también lo que el juez necesita para elegir (core/analysis/gridjuez.ts).
+   */
+  run(file: string, engine: GridEngineKind = this.kind(), judge = false): Promise<GridAnalysis> {
+    return this.runner.run({ ffmpeg: this.ffmpeg, file, engine, modelsDir: this.modelsDir(), windows: engine === 'gpu' ? 3 : 2, judge })
   }
 
   /** «Saltear este»: el tema en curso queda sin grilla y la pasada sigue con el próximo. */

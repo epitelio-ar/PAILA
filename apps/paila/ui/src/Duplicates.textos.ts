@@ -49,6 +49,9 @@ export const T = textos({
   enRekordbox: { es: (k: number) => ` ${n(k)} de los que se van a la papelera ${k === 1 ? 'está exportado a Rekordbox: allá va' : 'están exportados a Rekordbox: allá van'} a quedar sin archivo.`, en: (k: number) => ` ${n(k)} of the files going to the Trash are exported to Rekordbox: there they will be left without a file.` },
   paraAplicar: { es: 'Para aplicar', en: 'To apply' },
   dejar: { es: 'No son duplicados', en: "They aren't duplicates" },
+  // en un grupo de versiones el título ya dice «no son duplicados»: el botón dice lo que hacés (pasada de diseño, 13/12)
+  dejarVersiones: { es: (k: number): string => (k === 2 ? 'Quedarme con las dos' : 'Quedarme con todas'), en: (k: number): string => (k === 2 ? 'Keep both' : 'Keep them all') },
+  dejarVersionesTip: { es: 'Son versiones distintas y te las quedás: el grupo no vuelve a aparecer (se puede deshacer desde el Inicio, «Ver cuáles»).', en: 'They are different versions and you keep them: the group won’t show up again (you can undo it from Home, “See which”).' },
   dejarTip: { es: 'No son duplicados para vos: el grupo no vuelve a aparecer ni a contar (se puede deshacer desde el Inicio, «Ver cuáles»).', en: "They aren't duplicates for you: the group won't show up or count again (you can undo it from Home, “See which”)." },
   masGrupos: { es: (a: number, b: number) => `Mostrar ${cant(a, 'grupo', 'grupos')} más (quedan ${n(b)})`, en: (a: number, b: number) => `Show ${cant(a, 'more group', 'more groups')} (${n(b)} left)` },
   parecen: { es: (k: number) => ` · se parecen un ${k} %`, en: (k: number) => ` · they match ${k}%` },

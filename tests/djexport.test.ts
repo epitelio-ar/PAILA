@@ -20,10 +20,11 @@ import { parseBeatGrid, parseMarkers2, readSerato } from '@paila/core/serato'
 import { readSeratoTag, seratoText } from '@paila/core/seratotag'
 import { mergeDatabase } from '@paila/core/virtualdj'
 import { traktorMp3Shift } from '@paila/core/analysis/mp3info'
+import { idDe } from './fixtures/temas'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 let dir: string, home: string, lib: Library, pl: Playlists, rb: Rekordbox, dj: DjExport
-const id = (n: string) => lib.tracks().find((r) => String(r[2]).endsWith(n))![0] as number
+const id = (n: string) => idDe(lib, n)
 const tone = (rel: string, extra: string[] = []) => {
   const out = path.join(dir, 'M', ...rel.split('/'))
   fs.mkdirSync(path.dirname(out), { recursive: true })
@@ -174,7 +175,7 @@ describe('lo que encontró la corrida supervisada (23/10)', () => {
 
 describe('VirtualDJ', () => {
   it('busca su carpeta donde la usa el programa: AppData\\Local (las nuevas) o Documentos (las viejas)', () => {
-    const has = (f: string) => (p: string) => p.replace(/\\/g, '/').startsWith(f)
+    const has = (f: string) => (p: fs.PathLike) => String(p).replace(/\\/g, '/').startsWith(f)
     expect(vdjHomeOf('C:/L', 'C:/D', () => false).replace(/\\/g, '/')).toBe('C:/L/VirtualDJ')
     expect(vdjHomeOf('C:/L', 'C:/D', has('C:/D/VirtualDJ/database.xml')).replace(/\\/g, '/')).toBe('C:/D/VirtualDJ')
     expect(vdjHomeOf('C:/L', 'C:/D', has('C:/L/VirtualDJ/settings.xml')).replace(/\\/g, '/')).toBe('C:/L/VirtualDJ')

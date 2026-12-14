@@ -128,7 +128,7 @@ describe('cola con intensidad cambiante', () => {
       await lib.scan()
       let now = 0, peak = 0, done = 0
       const peaks: number[] = []
-      const raw = { cutoff: { cutoff: 22000, drop: 0, cdEdgeDrop: null, frames: 1, spectrum: [] }, hires: null, effBits: null, lufs: -9, lra: 5, truePeak: 0, samplePeak: 0,
+      const raw = { cutoff: { cutoff: 22000, drop: 0, cdEdgeDrop: null, frames: 1, spectrum: [] }, hires: null, effBits: null, flicker: null, meta: {}, lufs: -9, lra: 5, truePeak: 0, samplePeak: 0,
         clipEvents: 0, stereoCorr: 1, sideRatio: 0, decodeErrors: 0, mp3: null, dj: null, ms: 1, prints: { audioMd5: null, chromaprint: null, size: null, mtime: null } } as RawAnalysis
       const slots = new Slots(1)
       // "A fondo" nunca pide más temas a la vez que núcleos tiene la PC (la revisión de GitHub corre con 2)

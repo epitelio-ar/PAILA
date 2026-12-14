@@ -56,7 +56,7 @@ beforeAll(async () => {
     changes: new Changes(lib.db, (i) => lib.trackPath(i), ffmpeg),
     trash: new Trash(lib.db, rootPath, playlists),
     organizer: new Organizer(lib.db, rootPath),
-    replacer: new Replacer(lib.db, rootPath, ffprobe, ffmpeg),
+    replacer: new Replacer(lib.db, rootPath, ffprobe!, ffmpeg),
     improver: new Improver(lib.db),
     rootPath,
   })

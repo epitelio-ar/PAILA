@@ -13,7 +13,7 @@ import { pruneEmpty } from './extract'
 import type { Archives } from '../archives'
 import { T as R } from '../recovery.textos'
 import { num, textos } from '@paila/shared/idioma'
-import type { ArchiveTrashPlan, ArchiveTrashResult, HistoryDetailRow, HistoryEntry, HistoryUndoResult } from '@paila/shared/types'
+import type { ArchiveTrashPlan, ArchiveTrashResult, CarpetaPapelera, HistoryDetailRow, HistoryEntry, HistoryUndoResult } from '@paila/shared/types'
 
 /** Lo que guarda el diario de cada paso (si se corta, la recuperación anota igual el Historial). */
 export interface TrashedData { batch: number; archiveId: number; rootId: number; rel: string; trashRel: string; size: number; mtime: number }
@@ -37,6 +37,10 @@ const P = textos({
   resumen: {
     es: (name: string, others: number, mb: string) => `«${name}»${others > 0 ? ` (y sus otras ${others} partes)` : ''} ya estaba abierto afuera: se mandó a la papelera de PAILA (${mb})`,
     en: (name: string, others: number, mb: string) => `«${name}»${others > 0 ? ` (and its other ${others} ${others === 1 ? 'part' : 'parts'})` : ''} was already opened outside: it was sent to PAILA's trash (${mb})`,
+  },
+  resumenVarios: {
+    es: (k: number, mb: string) => `${num(k)} comprimidos que ya estaban abiertos afuera se mandaron a la papelera de PAILA (${mb})`,
+    en: (k: number, mb: string) => `${num(k)} archives that were already opened outside were sent to PAILA's trash (${mb})`,
   },
   aLaPapelera: { es: 'A la papelera', en: 'To the trash' },
   noEstaPapelera: { es: 'Ya no está en la papelera de PAILA', en: "It isn't in PAILA's trash anymore" },
@@ -98,44 +102,73 @@ export class ArchiveTrash {
     return { archiveId, archiveRel: s.rel, rootId: s.rootId, files, bytes: files.reduce((n, f) => n + f.size, 0), audio: s.audio, outside: s.outside }
   }
 
-  /** Lo manda a la papelera (llamar con el candado tomado). Si cambió desde la vista previa, no toca nada. Todo en una tanda. */
-  async apply(plan: ArchiveTrashPlan): Promise<ArchiveTrashResult> {
-    if (soloLectura()) throw new Error(J.soloLectura)
-    // se vuelve a revisar todo: que siga estando afuera, que no sea un sample pack y que los archivos sean los de la vista previa
+  /** La vista previa de hoy, si es la misma que `plan` (los mismos archivos, del mismo tamaño y fecha); si cambió, error. */
+  vigente(plan: ArchiveTrashPlan): ArchiveTrashPlan {
     const now = this.plan(plan.archiveId)
     const same = now.files.length === plan.files.length && now.files.every((f) => plan.files.some((p) => p.rel === f.rel && p.size === f.size && Math.abs(p.mtime - f.mtime) <= 2000))
     if (!same) throw new Error(P.cambio)
-    const root = this.rootPath(plan.rootId)
-    if (!root) throw new Error(P.sinDisco)
+    return now
+  }
+
+  /** Lo manda a la papelera (llamar con el candado tomado). Si cambió desde la vista previa, no toca nada. Todo en una tanda. */
+  async apply(plan: ArchiveTrashPlan): Promise<ArchiveTrashResult> {
+    const r = await this.applyMany([plan])
+    if (r.failed.length && !r.done && r.failed.every((f) => f.antes)) throw new Error(r.failed[0].error)
+    return { batch: r.batch ?? 0, done: r.done, failed: r.failed.map(({ name, error }) => ({ name, error })), bytes: r.bytes }
+  }
+
+  /**
+   * Varios comprimidos en una sola tanda (el Aplicar único, core/aplicar.ts): cada uno se vuelve a revisar (que siga todo afuera, que
+   * no sea un sample pack, que sus archivos sean los de la vista previa) y el que cambió no se toca y vuelve con el motivo. Un rar
+   * partido a medias queda inservible: si una parte no pudo, las de ese comprimido que ya se movieron vuelven. `antes`: falló antes de
+   * mover nada.
+   */
+  async applyMany(plans: ArchiveTrashPlan[]): Promise<{ batch: number | null; done: number; bytes: number; hechos: number[]; failed: { archiveId: number; name: string; error: string; antes?: boolean }[]; carpetas?: CarpetaPapelera[] }> {
+    if (soloLectura()) throw new Error(J.soloLectura)
     const batch = Date.now()
     const folder = trashBatch(`zip-${batch}`)
-    const steps: Step<TrashedData>[] = plan.files.map((f) => {
-      const trashRel = `_PAILA/papelera/${folder}/${f.rel}`
-      return { kind: 'sacar', op: 'zip-papelera', rootId: null, fileId: null, src: path.join(root, ...f.rel.split('/')), dst: path.join(root, ...trashRel.split('/')),
-        size: f.size, mtime: f.mtime, data: { batch, archiveId: plan.archiveId, rootId: plan.rootId, rel: f.rel, trashRel, size: f.size, mtime: f.mtime },
-        missing: P.yaNoEsta, taken: P.enPapelera }
-    })
-    const r = await runMovesAsync<TrashedData>(this.db, steps, { rootPath: this.rootPath, annotate: (s) => logArchiveTrashed(this.db, s.data) })
-    const failed = r.failed.map((f) => ({ name: path.posix.basename(f.step.data.rel), error: f.error }))
-    // un rar partido a medias queda inservible: si alguna parte no pudo, las que ya se movieron vuelven
-    if (failed.length && r.done.length) {
-      const back = await this.undo(batch)
-      return { batch, done: 0, failed: [...failed, ...back.failed.map((f) => ({ name: path.posix.basename(f.rel), error: f.error }))], bytes: 0 }
+    const failed: { archiveId: number; name: string; error: string; antes?: boolean }[] = []
+    const steps: Step<TrashedData>[] = []
+    for (const plan of plans) {
+      try {
+        this.vigente(plan)
+        if (!this.rootPath(plan.rootId)) throw new Error(P.sinDisco)
+      } catch (e) { failed.push({ archiveId: plan.archiveId, name: path.posix.basename(plan.archiveRel), error: (e as Error).message, antes: true }); continue }
+      const root = this.rootPath(plan.rootId)!
+      for (const f of plan.files) {
+        const trashRel = `_PAILA/papelera/${folder}/${f.rel}`
+        steps.push({ kind: 'sacar', op: 'zip-papelera', rootId: null, fileId: null, src: path.join(root, ...f.rel.split('/')), dst: path.join(root, ...trashRel.split('/')),
+          size: f.size, mtime: f.mtime, data: { batch, archiveId: plan.archiveId, rootId: plan.rootId, rel: f.rel, trashRel, size: f.size, mtime: f.mtime },
+          missing: P.yaNoEsta, taken: P.enPapelera })
+      }
     }
-    return { batch, done: r.done.length, failed, bytes: r.done.reduce((n, s) => n + s.data.size, 0) }
+    if (!steps.length) return { batch: null, done: 0, bytes: 0, hechos: [], failed }
+    const r = await runMovesAsync<TrashedData>(this.db, steps, { rootPath: this.rootPath, annotate: (s) => logArchiveTrashed(this.db, s.data) })
+    const malos = new Set(r.failed.map((f) => f.step.data.archiveId))
+    failed.push(...r.failed.map((f) => ({ archiveId: f.step.data.archiveId, name: path.posix.basename(f.step.data.rel), error: f.error })))
+    if (r.done.some((s) => malos.has(s.data.archiveId))) {
+      const back = await this.undo(batch, [...malos])
+      failed.push(...back.failed.map((f) => ({ archiveId: -1, name: path.posix.basename(f.rel), error: f.error })))
+    }
+    const quedan = r.done.filter((s) => !malos.has(s.data.archiveId))
+    // la carpeta exacta que se creó, por disco: «Borrar definitivo» borra solo esa (core/purge.ts, purgeCarpetas)
+    const carpetas = [...new Set(quedan.map((s) => s.data.rootId))].map((rootId) => ({ rootId, carpeta: folder }))
+    return { batch: quedan.length ? batch : null, done: quedan.length, bytes: quedan.reduce((n, s) => n + s.data.size, 0), hechos: [...new Set(quedan.map((s) => s.data.archiveId))], failed, carpetas }
   }
 
   /** Las tandas, para el Historial (kind 'comprimido-papelera'). */
   history(): HistoryEntry[] {
-    const rows = this.db.prepare(`SELECT batch, root_id AS rootId, MIN(rel) AS rel, MIN(at) AS at, COUNT(*) AS n, SUM(size) AS bytes,
-      SUM(restored_at IS NOT NULL) AS restored, MIN(purged_at) AS purged FROM archive_trashed GROUP BY batch ORDER BY batch`).all() as
-      { batch: number; rootId: number; rel: string; at: string; n: number; bytes: number; restored: number; purged: string | null }[]
+    // todas las carpetas de música de la tanda (de las que falta restaurar): con comprimidos de dos discos, antes miraba una sola (m12)
+    const rows = this.db.prepare(`SELECT batch, GROUP_CONCAT(DISTINCT CASE WHEN restored_at IS NULL THEN root_id END) AS roots, MIN(rel) AS rel, MIN(at) AS at, COUNT(*) AS n,
+      COUNT(DISTINCT archive_id) AS k, SUM(size) AS bytes, SUM(restored_at IS NOT NULL) AS restored, MIN(purged_at) AS purged FROM archive_trashed GROUP BY batch ORDER BY batch`).all() as
+      { batch: number; roots: string | null; rel: string; at: string; n: number; k: number; bytes: number; restored: number; purged: string | null }[]
     return rows.map((b) => {
       const undone = b.restored === b.n
-      const whyNot = undone ? P.yaRestauro : b.purged ? purgedMsg(b.purged) : !this.rootPath(b.rootId) ? P.discoNo : null
+      const alguno = (b.roots ?? '').split(',').filter(Boolean).some((id) => !!this.rootPath(Number(id)))
+      const whyNot = undone ? P.yaRestauro : b.purged ? purgedMsg(b.purged) : !alguno ? P.discoNo : null
       const name = path.posix.basename(b.rel)
       return { kind: 'comprimido-papelera' as const, id: b.batch, at: b.at, files: b.n, undone, canUndo: !whyNot, whyNot,
-        summary: P.resumen(name, b.n - 1, MB(b.bytes)), note: null }
+        summary: b.k > 1 ? P.resumenVarios(b.k, MB(b.bytes)) : P.resumen(name, b.n - 1, MB(b.bytes)), note: null }
     })
   }
 
@@ -144,21 +177,24 @@ export class ArchiveTrash {
     return rs.map((r) => ({ name: path.posix.basename(r.rel), folder: path.posix.dirname(r.rel), what: P.aLaPapelera, before: null, after: null, undone: !!r.restored }))
   }
 
-  /** Restaurar: cada archivo vuelve a su lugar. Si ya hay otro ahí, no se pisa nada. */
-  async undo(batch: number): Promise<HistoryUndoResult> {
-    const rs = this.db.prepare('SELECT id, archive_id AS archiveId, root_id AS rootId, rel, trash_rel AS trashRel, purged_at AS purged FROM archive_trashed WHERE batch = ? AND restored_at IS NULL').all(batch) as
+  /** Restaurar: cada archivo vuelve a su lugar (de la tanda, o solo de esos comprimidos). Si ya hay otro ahí, no se pisa nada. */
+  async undo(batch: number, archiveIds?: number[]): Promise<HistoryUndoResult> {
+    const solo = archiveIds ? ` AND archive_id IN (${archiveIds.map(Number).join(',') || '-1'})` : ''
+    const rs = this.db.prepare(`SELECT id, archive_id AS archiveId, root_id AS rootId, rel, trash_rel AS trashRel, purged_at AS purged FROM archive_trashed WHERE batch = ? AND restored_at IS NULL${solo}`).all(batch) as
       { id: number; archiveId: number | null; rootId: number; rel: string; trashRel: string; purged: string | null }[]
     const out: HistoryUndoResult = { done: 0, failed: [] }
     const steps: Step<RestoredData>[] = []
+    const raiz = new Map<number, string>() // de cada uno, su carpeta de música: hasta dónde sacar carpetas vacías de la papelera (m12)
     for (const r of rs) {
       const root = this.rootPath(r.rootId)
       if (!root) { out.failed.push({ rel: r.rel, error: P.discoNo }); continue }
       if (r.purged) { out.failed.push({ rel: r.rel, error: purgedMsg(r.purged) }); continue }
+      raiz.set(r.id, root)
       steps.push({ kind: 'sacar', op: 'zip-restaurar', rootId: null, fileId: null, src: path.join(root, ...r.trashRel.split('/')), dst: path.join(root, ...r.rel.split('/')),
         data: { id: r.id, archiveId: r.archiveId }, missing: P.noEstaPapelera, taken: P.ocupado })
     }
     const r = await runMovesAsync<RestoredData>(this.db, steps, { rootPath: this.rootPath, annotate: (s) => logArchiveRestored(this.db, s.data),
-      after: (s) => { const root = rs.length ? this.rootPath(rs[0].rootId) : null; if (root) pruneEmpty(root, path.dirname(s.src)) } })
+      after: (s) => { const root = raiz.get(s.data.id); if (root) pruneEmpty(root, path.dirname(s.src)) } })
     out.done = r.done.length
     out.failed.push(...r.failed.map((f) => ({ rel: path.basename(f.step.dst!), error: f.error })))
     return out

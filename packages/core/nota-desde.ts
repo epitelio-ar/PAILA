@@ -4,8 +4,9 @@
 // se respeta (desde C) hasta que se elija otra cosa.
 import type { Db } from './db'
 import { CLAVE_NOTA_DESDE, leerNotaDesde, NOTA_DESDE_FABRICA, type NotaDesde } from '@paila/shared/nota-mala'
+import { guardarAjuste, leerAjuste } from './datos/ajustes'
 
-const valor = (db: Db, k: string) => (db.prepare('SELECT value FROM settings WHERE key = ?').get(k) as { value: string } | undefined)?.value
+const valor = (db: Db, k: string) => leerAjuste(db, k)
 
 /** La nota desde la que cuenta como mala (de fábrica, D). */
 export function notaDesde(db: Db): NotaDesde {
@@ -17,5 +18,5 @@ export function notaDesde(db: Db): NotaDesde {
 
 /** La guarda (cualquier otra cosa queda en la de fábrica). */
 export function guardarNotaDesde(db: Db, d: NotaDesde) {
-  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(CLAVE_NOTA_DESDE, leerNotaDesde(d))
+  guardarAjuste(db, CLAVE_NOTA_DESDE, leerNotaDesde(d))
 }

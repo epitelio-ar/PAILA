@@ -14,6 +14,7 @@ const SIN_ROL: Record<string, string> = {
   'CommandPalette.tsx: modal-back': 'el fondo que cierra la paleta al tocar afuera (Esc también cierra)',
   'CommandPalette.tsx: palette': 'solo frena el clic para que no llegue al fondo',
   'toast.tsx: toast': 'el aviso se cierra solo; tocarlo es un atajo',
+  'Detail.tsx: espectro${son.clase}': 'atajo con el mouse: un clic en el espectrograma salta a ese punto del tema que suena (con teclado ya están las flechas del reproductor)',
   // Estas pantallas son de la Etapa 5 (Sonido), que corre en paralelo: se arreglan ahí.
   'Silencios.tsx: box-head': 'Etapa 5 (Sonido)',
   'TrackTable.tsx: tr': 'la tabla entera se maneja con el teclado (flechas, Enter y Espacio en el cuerpo de la tabla)',

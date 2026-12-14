@@ -235,16 +235,8 @@ export function nearestBeat(segments: GridSegment[], time: number): { offset: nu
   return { offset: time - (s.start + n * p), beat: ((((s.beat - 1 + n) % 4) + 4) % 4) + 1 }
 }
 
-/**
- * Entre qué BPM se mueve un tema con grilla variable (para mostrar algo honesto en vez de un solo número): del 10 % al 90 %
- * de los compases, así un compás suelto (un redoble, un corte) no estira el rango. null si la grilla es recta.
- */
-export function tempoRange(segments: GridSegment[]): { lo: number; hi: number } | null {
-  if (segments.length < 2) return null
-  const xs = segments.map((s) => s.bpm).sort((a, b) => a - b)
-  const at = (q: number) => xs[Math.min(xs.length - 1, Math.max(0, Math.round(q * (xs.length - 1))))]
-  return { lo: Math.round(at(0.1) * 10) / 10, hi: Math.round(at(0.9) * 10) / 10 }
-}
+/** Entre qué BPM se mueve un tema con grilla variable (del 10 % al 90 % de los compases): en shared/grilla.ts, para la tabla y la vista. */
+export { tempoRange } from '@paila/shared/grilla'
 
 /** Corre toda la grilla (por ejemplo, para el desfase de los MP3 en Rekordbox). */
 export const shiftGrid = (segments: GridSegment[], by: number): GridSegment[] => segments.map((s) => ({ ...s, start: round3(s.start + by) }))

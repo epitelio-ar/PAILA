@@ -6,6 +6,7 @@ import { conNotaDesde, libraryStats, type LibraryStats } from '@paila/shared/tab
 import { useNotaDesde } from './useEstado'
 import { toTrack } from './useBigTable'
 import { marcaArranque, marcasArranque } from '../arranque'
+import { useJob } from '../jobs'
 
 type Temas = Awaited<ReturnType<typeof window.paila.getTracks>>
 let adelantados: { estado: Promise<AppState>; temas: Promise<Temas> } | null = null
@@ -54,6 +55,13 @@ export function useLibrary() {
       wasRunning = s.running
     })
   }, [refresh, loadTracks])
+
+  // al terminar una tanda de «Grilla y cues», la columna «Grilla» y el filtro «Sin grilla» se ponen al día
+  const grilla = useJob('grid')?.running
+  useEffect(() => { if (grilla === false) void loadTracks() }, [grilla, loadTracks])
+  // al terminar la revisión de los FLAC (electron/flac-noche.ts), los que dieron mal aparecen en «Dañados»
+  const flac = useJob('flac')?.running
+  useEffect(() => { if (flac === false) void loadTracks() }, [flac, loadTracks])
 
   // la primera vez que los temas están en pantalla: cuánto tardó en abrir PAILA (Exportar diagnóstico, scripts/arranque.ts)
   useEffect(() => { if (version === 1) window.paila.uiLista(marcasArranque) }, [version])

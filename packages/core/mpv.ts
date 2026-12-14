@@ -2,7 +2,8 @@
 // de Mac (CoreAudio exclusivo: toma el aparato para él solo y le pone la frecuencia del archivo), así el sonido le llega a
 // la placa o al DAC tal como está grabado, sin el mezclador del sistema. Acá está lo que no depende
 // de Electron: con qué opciones se abre mpv, leer su lista de salidas y hablarle por su canal de control (JSON por un
-// "named pipe"). Lo maneja electron/bitperfect.ts; mpv viaja en el instalador (apps/paila/recursos/mpv, ver su AVISO.txt).
+// "named pipe"), y juntar los saltos de la barra (`Saltos`). Lo maneja electron/bitperfect.ts; mpv viaja en el instalador
+// (apps/paila/recursos/mpv, ver su AVISO.txt).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import net from 'node:net'
@@ -152,3 +153,63 @@ const connect = (pipe: string) => new Promise<net.Socket>((ok, fail) => {
   s.once('connect', () => { s.removeAllListeners('error'); ok(s) })
   s.once('error', fail)
 })
+
+/**
+ * Los saltos de la barra (el «seek» de mpv). Antes se mandaban tal cual y, arrastrando la barra o saltando antes de que
+ * cargara el tema, mpv los rechazaba («error running command»): 26 errores en ráfaga en el registro del 05/12
+ * (docs/pruebas/2026-12-14-notas-y-tropiezos.md). Ahora:
+ * - mientras mpv carga un tema, los saltos esperan (`cargando` → `cargado`); los que quedaron del tema anterior se tiran;
+ * - al arrastrar se junta todo: se manda solo el último, después de un respiro, y nunca dos a la vez;
+ * - si mpv igual rechaza uno, se reintenta una sola vez un rato después (o apenas avisa que cargó); si vuelve a fallar se
+ *   deja pasar en silencio: un salto perdido no es una falla, no va al registro ni a la pantalla.
+ */
+export class Saltos {
+  private listo = false
+  private pendiente: number | null = null
+  private esReintento = false
+  private enVuelo = false
+  private timer: ReturnType<typeof setTimeout> | null = null
+  /** Cuántos saltos se dejaron pasar porque mpv los rechazó dos veces (para las pruebas). */
+  descartados = 0
+
+  constructor(private mandar: (s: number) => Promise<unknown>, private o: { respiroMs?: number; reintentoMs?: number } = {}) {}
+
+  /** La pantalla pide ir a `s` segundos: queda el último pedido; sale cuando mpv está listo, después del respiro. */
+  pedir(s: number) {
+    if (!Number.isFinite(s) || s < 0) return
+    if (this.esReintento) this.cancelar() // el nuevo no espera lo que esperaba el reintento
+    this.pendiente = s; this.esReintento = false
+    this.programar(this.o.respiroMs ?? 60)
+  }
+  /** Empieza a cargar otro tema, se paró o se cerró mpv: los saltos esperan y los del tema anterior no van. */
+  cargando() { this.listo = false; this.pendiente = null; this.esReintento = false; this.cancelar() }
+  /** mpv no puede saltar por ahora (empezó o terminó un archivo): lo pedido espera, no se tira. */
+  esperar() { this.listo = false; this.cancelar() }
+  /** mpv cargó el tema (o volvió a sonar después de un salto): sale lo que esperaba. */
+  cargado() {
+    this.listo = true
+    // un reintento que esperaba que el tema terminara de cargar no espera más
+    if (this.esReintento) this.cancelar()
+    this.programar(this.o.respiroMs ?? 60)
+  }
+
+  private cancelar() { if (this.timer) { clearTimeout(this.timer); this.timer = null } }
+  private programar(ms: number) {
+    if (!this.listo || this.pendiente == null || this.enVuelo || this.timer) return
+    this.timer = setTimeout(() => { this.timer = null; void this.disparar() }, ms)
+  }
+  private async disparar() {
+    if (!this.listo || this.pendiente == null || this.enVuelo) return
+    const s = this.pendiente, reintento = this.esReintento
+    this.pendiente = null; this.esReintento = false; this.enVuelo = true
+    let fallo = false
+    try { await this.mandar(s) } catch { fallo = true }
+    this.enVuelo = false
+    if (fallo) {
+      // mpv no lo aceptó: una vez más, salvo que en el medio se haya pedido otro (que es el que vale) o cambiado el tema
+      if (!reintento && this.pendiente == null && this.listo) { this.pendiente = s; this.esReintento = true; this.programar(this.o.reintentoMs ?? 300); return }
+      if (reintento) this.descartados++
+    }
+    this.programar(this.o.respiroMs ?? 60)
+  }
+}

@@ -27,7 +27,7 @@ function tone(rel: string) {
   execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', out])
 }
 const raw = (withDj: boolean): RawAnalysis => ({
-  cutoff: { cutoff: 22050, drop: 0, cdEdgeDrop: null, frames: 100, spectrum: [1, 2] }, hires: null, effBits: null, flicker: null,
+  cutoff: { cutoff: 22050, drop: 0, cdEdgeDrop: null, frames: 100, spectrum: [1, 2] }, hires: null, effBits: null, flicker: null, meta: {},
   lufs: -9, lra: 5, truePeak: -0.5, samplePeak: -0.6, clipEvents: 0, stereoCorr: 0.8, sideRatio: 0.1, decodeErrors: 0, mp3: null, ms: 5,
   dj: withDj ? { bpm: 124, key: 'Am', camelot: '8A', keyStrength: 0.8, danceability: 1.5, bpmDoubtful: false, bpmOther: null } : null,
   prints: { audioMd5: null, chromaprint: null, size: null, mtime: null },

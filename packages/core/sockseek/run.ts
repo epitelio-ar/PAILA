@@ -17,6 +17,11 @@ export interface RunSpec {
   args: string[]
   cwd?: string
   env?: NodeJS.ProcessEnv
+  /**
+   * Con la conexión única (servidor.ts), cortar el sockseek de afuera no frena el trabajo adentro del servidor: antes de
+   * matarlo, se le pide al servidor que lo cancele.
+   */
+  cancelarAntes?: () => Promise<void>
 }
 
 export interface RunEnd { exitCode: number | null; cancelled: boolean }
@@ -36,9 +41,29 @@ export class SockseekRun {
   /** Se resuelve cuando sockseek terminó (bien, mal o cancelado). */
   readonly done: Promise<RunEnd>
 
-  constructor(spec: RunSpec, rows: Row[], onChange: () => void) {
+  private cancelarAntes?: () => Promise<void>
+  /** Todavía no arrancó (con la conexión única, primero se espera al servidor). */
+  private esperando = true
+
+  /** `spec` puede llegar después (la conexión única primero prende el servidor): mientras, cancelar ya vale. */
+  constructor(spec: RunSpec | Promise<RunSpec>, rows: Row[], onChange: () => void) {
     this.progress = new Progress(rows)
-    this.done = new Promise<RunEnd>((resolve) => {
+    this.done = Promise.resolve(spec).then((s) => this.lanzar(s, onChange), (e: Error) => {
+      this.esperando = false
+      this.progress.problem = { kind: 'noArranco', text: T.noAbre(e.message) }
+      return { exitCode: null, cancelled: false }
+    })
+  }
+
+  private lanzar(spec: RunSpec, onChange: () => void): Promise<RunEnd> {
+    this.esperando = false
+    this.cancelarAntes = spec.cancelarAntes
+    if (this.cancelled || this.cortada) {
+      this.progress.cancelPending(this.cortada ?? undefined)
+      void spec.cancelarAntes?.().catch(() => {})
+      return Promise.resolve({ exitCode: null, cancelled: this.cancelled })
+    }
+    return new Promise<RunEnd>((resolve) => {
       let child: ChildProcess
       try {
         child = spawn(spec.command, spec.args, { cwd: spec.cwd, env: spec.env ?? process.env, windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] })
@@ -66,7 +91,8 @@ export class SockseekRun {
 
   /** Corta sockseek y lo que haya lanzado. Lo que estaba a medio bajar queda como .incomplete y se retoma la próxima vez. */
   async cancel(): Promise<RunEnd> {
-    if (this.child?.pid) { this.cancelled = true; killTree(this.child.pid) }
+    if (this.esperando) this.cancelled = true
+    else if (this.child?.pid) { this.cancelled = true; await this.avisarServidor(); if (this.child?.pid) killTree(this.child.pid) }
     return this.done
   }
 
@@ -75,7 +101,17 @@ export class SockseekRun {
    * en otro usuario: no quedan como cancelados). Termina como si hubiera terminado sola (`cancelled` false): la lista sigue.
    */
   cortar(lentas: TrackProgress[] = []) {
-    if (this.child?.pid && !this.cancelled) { this.cortada = new Set(lentas); killTree(this.child.pid) }
+    if (this.esperando && !this.cancelled) this.cortada = new Set(lentas)
+    else if (this.child?.pid && !this.cancelled) {
+      this.cortada = new Set(lentas)
+      void this.avisarServidor().then(() => { if (this.child?.pid) killTree(this.child.pid) })
+    }
+  }
+
+  /** Pedirle al servidor que cancele el trabajo (con la conexión única); como mucho 5 s, y si falla, igual se corta. */
+  private async avisarServidor() {
+    if (!this.cancelarAntes) return
+    await Promise.race([this.cancelarAntes().catch(() => {}), new Promise((r) => setTimeout(r, 5_000))])
   }
 }
 

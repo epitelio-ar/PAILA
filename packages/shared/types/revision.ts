@@ -6,6 +6,15 @@ import type { OrganizeOptions } from './cleanup'
 export type GrupoRevision = 'rep' | 'nom' | 'net' | 'tap' | 'mov'
 export const GRUPOS_REVISION: readonly GrupoRevision[] = ['rep', 'nom', 'net', 'tap', 'mov']
 
+/** Las tapas y los datos que arregla Ordenar. Lo demás de la lista única (volumen, recortes, BPM, copias mejores…) no es de Ordenar. */
+export const TAPAS_ORDENAR: ReadonlySet<string> = new Set(['cover', 'folderCover'])
+export const NOMBRES_ORDENAR: ReadonlySet<string> = new Set(['artist', 'title', 'album', 'albumArtist', 'year', 'genre', 'track', 'filename', 'extension', 'comment'])
+/**
+ * ¿Este renglón de la lista única (su `field`) es de los que Ordenar muestra y aplica? La misma cuenta para la pantalla
+ * (core/revision.ts) y para la barra de arriba (ChangesBar.tsx): así sus dos números no se pueden contradecir.
+ */
+export const esDeOrdenar = (campo: string) => campo === 'papelera' || campo === 'mover' || TAPAS_ORDENAR.has(campo) || NOMBRES_ORDENAR.has(campo)
+
 /** Un cambio de la lista. `on` = tildado (va en Aplicar); destildado sigue a la vista. */
 export interface FilaRevision {
   clave: string; fileId: number; rel: string
@@ -17,6 +26,8 @@ export interface FilaRevision {
   on: boolean
   /** Por qué no se pudo aplicar la última vez (no entra en Aplicar hasta que se resuelva). */
   error?: string
+  /** Por qué se propone, en palabras, si lo dice (core/changes-nota.ts). */
+  nota?: string
 }
 
 export interface ItemPar { id: number; rel: string; kbps: number | null; duration: number | null; grade: string | null }
@@ -49,6 +60,21 @@ export interface RevisionOrdenar {
   enRekordbox: number
   /** Internet, una sola vez: qué contestó (null = todavía no se le preguntó) y si está buscando ahora. */
   internet: { elegido: 'si' | 'no' | null; buscando: boolean }
+  /** Temas que llegaron desde la última vez que ordenaste (core/ordenar-nuevos.ts). */
+  nuevos?: number
+}
+
+/** Un disco que Ordenar va a juntar en su carpeta y, según su lista oficial (MusicBrainz, Deezer), le faltan temas (V64). */
+export interface DiscoIncompleto { key: string; artista: string; disco: string; tenes: number; total: number; faltan: string[]; dir: string }
+/** La línea de Ordenar sobre los discos incompletos (core/ordenar-discos.ts): se ofrece, no se pide nada. */
+export interface DiscosAlOrdenar {
+  incompletos: DiscoIncompleto[]
+  /** Los que no entran en la lista (se ven en Discos completos o al anotar todos). */
+  masIncompletos: number
+  /** Cuántos temas faltan entre todos los incompletos. */
+  faltanTotal: number
+  /** Discos que se juntan y todavía no se buscó su lista de temas. */
+  sinBuscar: number
 }
 
 export interface OrdenarApi {
@@ -67,6 +93,14 @@ export interface OrdenarApi {
   ejemplosCarpetas(o: OrganizeOptions): Promise<{ fileId: number; from: string; to: string }[]>
   /** La respuesta a "¿Busco en internet lo que falta?" (se pregunta una vez). Con el sí, arranca a buscar. */
   internetRevision(si: boolean): Promise<RevisionOrdenar>
+  /** Los discos que Ordenar va a juntar y les faltan temas (con lo guardado, sin internet). */
+  discosAlOrdenar(): Promise<DiscosAlOrdenar>
+  /** Busca la lista de temas de los discos que se juntan y no se buscaron (la tarea 'albums', solo esos). */
+  buscarDiscosAlOrdenar(): Promise<unknown>
+  /** Anota para conseguir lo que les falta (esos discos, o todos). Devuelve cuántos temas sumó. */
+  anotarDiscosAlOrdenar(keys?: string[]): Promise<number>
+  /** «No me interesa»: ese disco no se ofrece más (es «No revisar este disco» de Discos completos). */
+  noCompletarDisco(key: string): Promise<void>
   /** Avisa cuando la lista cambió sola (internet sumó algo). Devuelve cómo dejar de escuchar. */
   onRevisionLista(cb: () => void): () => void
 }

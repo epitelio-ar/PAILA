@@ -169,7 +169,7 @@ function ResultRow({ r, onReplace, onIgnore, onRecheck }: { r: InboxResult; onRe
             {r.check?.warnings.map((w) => <span key={w} className="pill pill-amber" title={w}>{T.otroMaster}</span>)}
           </span>
         )}
-        <span className="ellipsis muted small" title={r.why}>{r.why}</span>
+        <span className="muted small bj-porque">{r.why}</span>
       </span>
       <span className="bj-acciones">
         {m && r.decision !== 'no-sirve' && <Boton size="sm" onClick={() => onReplace(m.fileId, r.path)} title={T.compararTip}>{T.comparar}</Boton>}

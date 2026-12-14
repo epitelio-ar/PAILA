@@ -19,24 +19,15 @@ import { albumLoudness, gainChanges, gainPlan, othersRight } from '@paila/core/r
 import { File, Id3v2CommentsFrame, TagTypes, type Id3v2Tag } from 'node-taglib-sharp'
 import { pcmHash } from '@paila/core/audiohash'
 import type { FetchFn } from '@paila/core/online/http'
+import { ayudasTapas, coverOf } from './fixtures/tapas'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 const ffprobe = findFfprobe()!
 let dir: string
 let lib: Library
 let ch: Changes
-const img = (name: string, size: number, color = 'red') => {
-  const f = path.join(dir, name)
-  execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=${color}:s=${size}x${size}`, '-frames:v', '1', f])
-  return fs.readFileSync(f)
-}
-const tone = (rel: string, meta: Record<string, string>, freq = 440) => {
-  const out = path.join(dir, 'M', ...rel.split('/'))
-  fs.mkdirSync(path.dirname(out), { recursive: true })
-  execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `sine=frequency=${freq}:duration=2`, ...Object.entries(meta).flatMap(([k, v]) => ['-metadata', `${k}=${v}`]), out])
-}
+const { img, tone, enPapelera } = ayudasTapas(() => dir)
 const id = (end: string) => lib.tracks().find((r) => String(r[2]).endsWith(end))![0] as number
-const coverOf = (data: Buffer) => JSON.stringify({ mime: 'image/jpeg', data: data.toString('base64') })
 
 let big: Buffer, small: Buffer, mid: Buffer
 beforeAll(async () => {
@@ -91,11 +82,35 @@ describe('tapas', () => {
     expect(ch.list()[0]).toMatchObject({ field: 'folderCover', before: 'con tapa', after: 'tapa nueva' })
     const b = await ch.apply()
     expect(fs.readFileSync(cover).equals(big)).toBe(true)
+    // la que había no se pisa: va a la papelera de PAILA, con la ruta de su carpeta (revisión del código del 11/12, etapa 3)
+    expect(enPapelera('_tapas-cambiadas_').map((f) => fs.readFileSync(f).equals(small))).toEqual([true])
+    expect(path.relative(path.join(dir, 'M', '_PAILA', 'papelera'), enPapelera('_tapas-cambiadas_')[0]).split(path.sep).slice(1)).toEqual(['Sumo', 'Divididos', 'cover.jpg'])
     await ch.undo(b.batchId!)
     expect(fs.readFileSync(cover).equals(small)).toBe(true)
+    expect(enPapelera('_tapas-deshechas_').map((f) => fs.readFileSync(f).equals(big))).toEqual([true]) // la que se deshizo, también
     await ch.undo(a.batchId!)
     expect(fs.existsSync(cover)).toBe(false)
+    expect(enPapelera('_tapas-deshechas_').map((f) => fs.readFileSync(f).equals(small)).sort()).toEqual([false, true])
     expect(fs.readdirSync(folder).filter((n) => n.startsWith('.cover'))).toEqual([]) // sin temporales
+  })
+
+  it('sacar el cover.jpg de una carpeta lo manda a la papelera (no lo borra), y deshacer lo vuelve a poner', async () => {
+    const t = id('A.mp3'), cover = path.join(path.dirname(lib.trackPath(t)!), 'cover.jpg'), antes = enPapelera('_tapas-cambiadas_').length
+    ch.stage([t], 'folderCover', null)
+    const r = await ch.apply()
+    expect(r.failed).toEqual([])
+    expect(fs.existsSync(cover)).toBe(false)
+    const nuevas = enPapelera('_tapas-cambiadas_').filter((f) => f.includes(path.join('Virus', 'Locura')))
+    expect(enPapelera('_tapas-cambiadas_').length).toBe(antes + 1)
+    expect(nuevas.map((f) => fs.readFileSync(f).equals(big))).toEqual([true])
+    await ch.undo(r.batchId!)
+    expect(fs.readFileSync(cover).equals(big)).toBe(true)
+    // poner la misma que ya está no saca ni escribe nada
+    ch.stage([t], 'folderCover', ch.covers.refValue(big))
+    const total = enPapelera('').length
+    if (ch.list().length) await ch.apply()
+    expect(enPapelera('').length).toBe(total)
+    expect(fs.readFileSync(cover).equals(big)).toBe(true)
   })
 
   // (Windows Media y los archivos ocultos con attrib son de Windows)
@@ -109,8 +124,14 @@ describe('tapas', () => {
     expect(fs.readFileSync(path.join(folder, 'cover.jpg')).equals(big)).toBe(true)
     expect(fs.readFileSync(win).equals(big)).toBe(true)
     expect(execFileSync('attrib', [win]).toString()).toMatch(/^\s*A?\s*S\s*H|\bH\b/) // oculto todavía
+    // C3d: el de antes, además de en "tapas", queda como copia en la papelera (visible: sin lo de oculto ni de sistema)
+    const copia = enPapelera('_tapas-cambiadas_', /Folder\.jpg$/).filter((f) => f.includes('Divididos'))
+    expect(copia.map((f) => fs.readFileSync(f).equals(small))).toEqual([true])
+    expect(execFileSync('attrib', [copia[0]]).toString().slice(0, 12)).not.toMatch(/[HS]/)
     await ch.undo(r.batchId!)
     expect(fs.readFileSync(win).equals(small)).toBe(true)
+    expect(execFileSync('attrib', [win]).toString()).toMatch(/^\s*A?\s*S\s*H|\bH\b/)
+    expect(enPapelera('_tapas-deshechas_', /Folder\.jpg$/).map((f) => fs.readFileSync(f).equals(big))).toEqual([true])
     expect(fs.existsSync(path.join(folder, 'cover.jpg'))).toBe(false)
     execFileSync('attrib', ['-h', '-s', win]); fs.rmSync(win)
   })
@@ -126,7 +147,7 @@ describe('tapas', () => {
     // un tema con una tapa de 600 (peor que la de 1200) y otro con ninguna
     writeTags(lib.trackPath(id('Tres.mp3'))!, { cover: coverOf(mid) })
     const ac = new AlbumCheck(lib.db, new AlbumSources(lib.db, { ua: 'test', fetchFn, gapMs: 0 }))
-    const covers = new Covers(lib.db, ch, (i) => lib.trackPath(i), ac, { ua: 'test', useDeezer: () => false, fetchFn, gapMs: 0 })
+    const covers = new Covers(lib.db, ch, (i) => lib.trackPath(i), ac, { ua: 'test', fetchFn, gapMs: 0 })
     const props = await covers.scan(() => {}, () => false)
     const sumo = props.find((p) => p.album === 'Divididos por la felicidad')!
     expect(sumo).toMatchObject({ embed: 4, folderFile: true, without: 3, proposed: { width: 1200, source: 'Cover Art Archive' } })
@@ -153,7 +174,7 @@ describe('tapas', () => {
     fs.writeFileSync(path.join(dir, 'M', 'Babasonicos', 'Jessico', 'Front.jpg'), big)
     const asked: string[] = []
     const fetchFn: FetchFn = async (url) => { asked.push(url); return { ok: false, status: 404, json: async () => ({}) } }
-    const covers = new Covers(lib.db, ch, (i) => lib.trackPath(i), new AlbumCheck(lib.db, new AlbumSources(lib.db, { ua: 't', fetchFn, gapMs: 0 })), { ua: 't', useDeezer: () => false, fetchFn, gapMs: 0 })
+    const covers = new Covers(lib.db, ch, (i) => lib.trackPath(i), new AlbumCheck(lib.db, new AlbumSources(lib.db, { ua: 't', fetchFn, gapMs: 0 })), { ua: 't', fetchFn, gapMs: 0 })
     const p = (await covers.scan(() => {}, () => false)).find((x) => x.album === 'Jessico')!
     expect(p).toMatchObject({ embed: 2, folderFile: false, proposed: { width: 1200, source: 'la carpeta (Front.jpg)' } })
     expect(asked.filter((u) => u.includes('Jessico'))).toEqual([])
@@ -166,21 +187,21 @@ describe('tapas', () => {
     for (const t of ['El circulo/Intro.mp3', 'El circulo/Yemen.mp3']) writeTags(lib.trackPath(id(t))!, { cover: coverOf(img('circulo.jpg', 800, 'orange')) })
     fs.writeFileSync(path.join(dir, 'M', 'Kase.O', 'El circulo', 'folder.jpg'), img('instrumental.jpg', 1200, 'green'))
     const fetchFn: FetchFn = async () => ({ ok: false, status: 404, json: async () => ({}) })
-    const covers = new Covers(lib.db, ch, (i) => lib.trackPath(i), new AlbumCheck(lib.db, new AlbumSources(lib.db, { ua: 't', fetchFn, gapMs: 0 })), { ua: 't', useDeezer: () => false, fetchFn, gapMs: 0 })
+    const covers = new Covers(lib.db, ch, (i) => lib.trackPath(i), new AlbumCheck(lib.db, new AlbumSources(lib.db, { ua: 't', fetchFn, gapMs: 0 })), { ua: 't', fetchFn, gapMs: 0 })
     const p = (await covers.scan(() => {}, () => false)).find((x) => x.album === 'El círculo')!
     expect(p.proposed).toBeNull() // va a buscarla a internet (acá no hay): no propone la de la carpeta
     fs.rmSync(path.join(dir, 'M', 'Kase.O'), { recursive: true, force: true }); await lib.scan() // las cuentas de abajo no lo esperan
   })
 
   it('una tapa de internet más chica que la que hay no se propone', () => {
-    const covers = new Covers(lib.db, ch, (i) => lib.trackPath(i), new AlbumCheck(lib.db, new AlbumSources(lib.db, { ua: 't' })), { ua: 't', useDeezer: () => false })
+    const covers = new Covers(lib.db, ch, (i) => lib.trackPath(i), new AlbumCheck(lib.db, new AlbumSources(lib.db, { ua: 't' })), { ua: 't' })
     const g = { key: 'k', dir: 'd', artist: 'X', album: 'Y', year: null, ownFolder: true, checkable: true, various: false, tracks: [{ id: 999, rel: 'd/a.mp3', title: 'a', artist: 'X', track: 1, disc: null, duration: 2, ext: 'mp3' }] }
-    const base = { key: 'k', dir: 'd', artist: 'X', album: 'Y', tracks: 1, current: null, without: 0, folder: null, proposed: null, embed: 0, folderFile: false, why: null }
-    const p = covers.decide(g, base, { min: { width: 1000, height: 1000, trackId: 999 }, minAny: { width: 1000, height: 1000, trackId: 999 }, without: 0, folder: { name: 'folder.jpg', width: 1000, height: 1000 } }, { sha: 'x', width: 600, height: 600, bytes: 1, source: 'iTunes' })
+    const base = { key: 'k', dir: 'd', artist: 'X', album: 'Y', tracks: 1, current: null, without: 0, folder: null, proposed: null, embed: 0, folderFile: false, windowsFolder: false, why: null }
+    const p = covers.decide(g, base, { min: { width: 1000, height: 1000, trackId: 999 }, minAny: { width: 1000, height: 1000, trackId: 999 }, without: 0, folder: { name: 'folder.jpg', width: 1000, height: 1000 }, win: null }, { sha: 'x', width: 600, height: 600, bytes: 1, source: 'iTunes' })
     expect([p.proposed, p.why]).toEqual([null, 'La que tiene ya es igual o mejor (1000×1000)'])
     // un disco de WMA (La esquina del infinito): no "undefined×undefined" (corrida supervisada del 20/10)
     const wma = { ...g, ownFolder: false, tracks: [{ ...g.tracks[0], id: 998, ext: 'wma' }] }
-    const w = covers.decide(wma, base, { min: null, minAny: null, without: 0, folder: null }, { sha: 'x', width: 1200, height: 1200, bytes: 1, source: 'iTunes' })
+    const w = covers.decide(wma, base, { min: null, minAny: null, without: 0, folder: null, win: null }, { sha: 'x', width: 1200, height: 1200, bytes: 1, source: 'iTunes' })
     expect(w.why).toMatch(/^Son WMA/)
   })
 })
@@ -257,7 +278,7 @@ describe('volumen parejo (ReplayGain)', () => {
     const plan = await gainPlan(lib.db, (i) => lib.trackPath(i), { readCurrent: true })
     const t = plan.albums.flatMap((a) => a.tracks).find((x) => x.rel === 'Roto/x.mp3')!
     expect(t.why).toMatch(/no puede abrir/)
-    expect(gainChanges(plan, true).some((c) => c.id === Number(r.lastInsertRowid))).toBe(false)
+    expect(gainChanges(plan).some((c) => c.id === Number(r.lastInsertRowid))).toBe(false)
     lib.db.prepare('DELETE FROM analysis WHERE file_id = ?').run(r.lastInsertRowid)
     lib.db.prepare('DELETE FROM files WHERE id = ?').run(r.lastInsertRowid)
   })

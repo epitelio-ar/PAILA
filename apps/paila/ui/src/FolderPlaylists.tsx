@@ -9,10 +9,10 @@ import { cant, num, textos } from '@paila/shared/idioma'
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const T = textos({
   titulo: { es: 'Carpetas → Playlists', en: 'Folders → Playlists' },
-  sub: { es: 'Convertí tus carpetas-playlist en playlists de verdad, sin mover archivos.', en: 'Turn your playlist-folders into real playlists, without moving any files.' },
+  sub: { es: '¿Tenés carpetas que en realidad son playlists (una fiesta, una fecha)? PAILA las convierte en playlists de verdad, sin mover archivos.', en: 'Got folders that are really playlists (a party, a date)? PAILA turns them into real playlists, without moving any files.' },
   ayuda: {
-    es: 'Muchas veces usás una carpeta como si fuera una playlist (por ejemplo una fecha o un evento). PAILA mira tus carpetas de **Música**, distingue las que son un **disco** de las que son una **playlist** y te deja crear playlists de verdad con los mismos temas y el mismo orden. **No mueve ni copia archivos**: las carpetas quedan como están. Para ordenarlas después, usá Organizar carpetas.',
-    en: "Often you use a folder as if it were a playlist (a date or an event, say). PAILA looks at your **Music** folders, tells the **albums** from the **playlists**, and lets you create real playlists with the same tracks in the same order. **It doesn't move or copy any files**: your folders stay as they are. To tidy them up afterwards, use Organize folders.",
+    es: 'Muchas veces usás una carpeta como si fuera una playlist (por ejemplo una fecha o un evento). PAILA mira tus carpetas de **Música**, distingue las que son un **disco** de las que son una **playlist** y te deja crear playlists de verdad con los mismos temas y el mismo orden. **No mueve ni copia archivos**: las carpetas quedan como están. Para acomodarlas después, usá Ordenar → Carpetas.',
+    en: "Often you use a folder as if it were a playlist (a date or an event, say). PAILA looks at your **Music** folders, tells the **albums** from the **playlists**, and lets you create real playlists with the same tracks in the same order. **It doesn't move or copy any files**: your folders stay as they are. To tidy them up afterwards, use Organize → Folders.",
   },
   playlist: { es: 'Playlist', en: 'Playlist' }, // idioma-ok
   playlistAyuda: { es: 'Temas de varios artistas mezclados', en: 'Tracks from several artists mixed together' },
@@ -83,7 +83,7 @@ export default function FolderPlaylists({ onCreated }: { onCreated: () => void }
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<Rico texto={T.ayuda} />} />
       <div className="row">
-        <Boton disabled={busy} onClick={analyze}>{busy && !props ? T.mirando : props ? T.denuevo : T.analizar}</Boton>
+        <Boton variant={props ? 'ghost' : undefined} disabled={busy} onClick={analyze}>{busy && !props ? T.mirando : props ? T.denuevo : T.analizar}</Boton>
         {props && <span className="muted">{T.resumen(props.length, counts.playlist, counts.album, counts.dudosa)}</span>}
       </div>
       {msg && (msg.ok ? <Festejo imagen={logo} titulo={msg.titulo}>{msg.cuerpo}</Festejo> : <Aviso>{msg.titulo}</Aviso>)}

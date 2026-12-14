@@ -1,4 +1,4 @@
-// Resumen del análisis para la pantalla Análisis (consultas livianas a la base) y el detalle de un tema.
+// Resumen del análisis (cuántos temas faltan escuchar y qué pasadas esperan; consultas livianas a la base) y el detalle de un tema.
 import type { AnalysisDetail, AnalysisInsights, Grade } from '@paila/shared/types'
 import { soundStyle } from './analysis/effnet'
 import { visible, type Db } from './db'
@@ -10,7 +10,7 @@ import { MISSING_PRECISE, PRECISE_VERSION } from './precise'
 const numbered = (sql: string, ...n: number[]) => { let i = 0; return sql.replace(/\?/g, () => `?${n[i++]}`) }
 
 /**
- * Resumen vivo del análisis para la interfaz (se pide cada 4 s). Los conteos salen de una sola pasada por los temas
+ * Resumen vivo del análisis para la interfaz. Los conteos salen de una sola pasada por los temas
  * visibles; lo demás usa los índices de la migración v18 (con 100.000 temas: ~0,2 s en vez de ~1,1 s).
  */
 export function insights(db: Db): AnalysisInsights {
@@ -26,37 +26,12 @@ export function insights(db: Db): AnalysisInsights {
      FROM files f LEFT JOIN ${ANALYSIS_COUNT} ON a.file_id = f.id WHERE f.kind != 'produccion' AND ${visible('f')}`, ANALYSIS_VERSION, since, QUALITY_VERSION, DJ_VERSION, PRECISE_VERSION)
   const total = c.total ?? 0, done = c.done ?? 0, recentN = c.recentN ?? 0
   const perMinute = Math.round((recentN / 5) * 10) / 10
-  const grades: Record<string, number> = {}
-  // solo lo que está hoy en tu música: sin la papelera, lo desaparecido ni Producción (si no, las notas sumaban más temas que el total de arriba)
-  const HOY = `f.kind != 'produccion' AND ${visible('f')}`
-  for (const r of q<{ grade: string; n: number }>(`SELECT a.grade, COUNT(*) n FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE a.grade IS NOT NULL AND ${HOY} GROUP BY a.grade`)) grades[r.grade] = r.n
-  const name = (r: { title: string | null; rel: string }) => r.title || r.rel.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '')
-  // CROSS JOIN: SQLite recorre primero el análisis por su índice (si no, puede elegir recorrer todos los temas y ordenar)
-  const recent = q<{ id: number; title: string | null; artist: string | null; rel: string; ext: string; grade: string | null; label: string | null; bpm: number | null; camelot: string | null; flags: string | null }>(
-    `SELECT f.id, f.title, f.artist, f.rel_path AS rel, f.ext, a.grade, a.is_label AS label, a.bpm, a.camelot, a.flags
-     FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE f.kind != 'produccion' AND ${visible('f')} ORDER BY a.analyzed_at DESC, a.file_id DESC LIMIT 12`)
-    .map((r) => ({ id: r.id, title: name(r), artist: r.artist ?? '', ext: r.ext, grade: r.grade, label: r.label, bpm: r.bpm, camelot: r.camelot, flags: r.flags ?? '' }))
-  // "flags IS NOT NULL" deja usar el índice parcial analysis_flags (sin marcas no hay nada que contar)
-  const flagCount = (...flags: string[]) => one<{ n: number }>(`SELECT COUNT(*) n FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE a.flags IS NOT NULL AND (${flags.map(() => "(',' || a.flags || ',') LIKE ?").join(' OR ')}) AND ${HOY}`, ...flags.map((f) => `%,${f},%`)).n
-  // con empate gana el tema más nuevo (el más rápido o más fuerte) o el más viejo (el más lento o más suave): siempre el mismo
-  const extreme = (col: string, dir: 'ASC' | 'DESC', where = '') => {
-    const r = one<{ title: string | null; rel: string; v: number }>(`SELECT f.title, f.rel_path AS rel, a.${col} AS v FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE a.${col} IS NOT NULL AND f.kind = 'musica' AND ${visible('f')} ${where} ORDER BY a.${col} ${dir}, a.file_id ${dir} LIMIT 1`)
-    return r ? { title: name(r), v: r.v } : null
-  }
-  const fast = extreme('bpm', 'DESC', "AND a.bpm < 220"), slow = extreme('bpm', 'ASC', "AND a.bpm > 50")
-  const loud = extreme('lufs', 'DESC'), quiet = extreme('lufs', 'ASC', "AND a.lufs > -70")
   const missing = Math.max(0, total - done)
   return {
-    done, total, perMinute, etaMinutes: perMinute > 0 && missing > 0 ? Math.round(missing / perMinute) : null, grades, recent,
+    done, total, perMinute, etaMinutes: perMinute > 0 && missing > 0 ? Math.round(missing / perMinute) : null,
     prints: c.prints ?? 0,
     quality: c.quality ?? 0,
     precise: c.precise ?? 0,
-    curiosities: {
-      fakeLossless: flagCount('fake_lossless', 'maybe_transcoded'), upscaled: flagCount('upscaled', 'reencoded'),
-      fastest: fast && { title: fast.title, bpm: fast.v }, slowest: slow && { title: slow.title, bpm: slow.v },
-      topKeys: q<{ camelot: string; n: number }>(`SELECT a.camelot, COUNT(*) n FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE a.camelot IS NOT NULL AND ${HOY} GROUP BY a.camelot ORDER BY n DESC LIMIT 3`),
-      loudest: loud && { title: loud.title, lufs: loud.v }, quietest: quiet && { title: quiet.title, lufs: quiet.v },
-    },
   }
 }
 

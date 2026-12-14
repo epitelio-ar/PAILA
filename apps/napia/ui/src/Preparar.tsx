@@ -1,4 +1,5 @@
-// Lo que hace falta antes de bajar: que sockseek esté en la compu (si no, dónde conseguirlo) y una cuenta de Soulseek. La cuenta la
+// Lo que hace falta antes de bajar: el sockseek de NAPIA (viene adentro; si falta, reinstalar: NAPIA no usa otro desde el 13/12)
+// y una cuenta de Soulseek. La cuenta la
 // inventa NAPIA sola la primera vez (electron/ajustes.ts); si ya tenés una, se pone en dos casillas ("¿Ya tenés cuenta?") y va a la
 // config de sockseek, en tu compu. Si NAPIA no pudo escribir la config, quedan las casillas y, como antes, abrirla a mano.
 // Cambiarla después, con cualquier cuenta (también la tuya), está en la ventana "Cuenta de Soulseek" (Cuenta.tsx).
@@ -7,26 +8,18 @@ import { Aviso, Boton, Caja, Info, Ruta } from '@paila/diseno'
 import type { SockseekInfo } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
 import { esMac } from '@paila/shared/teclas'
-import { TIP } from './textos'
+import { LEGAL, TIP } from './textos'
 import { MiCuenta } from './Cuenta'
 
 const T = textos({
-  noEncontramos: { es: 'No encontramos sockseek en esta compu', en: "We couldn't find sockseek on this computer" },
-  intro1: { es: 'NAPIA es el panel de control de ', en: 'NAPIA is the control panel for ' },
-  intro2: { es: ', un programa aparte y gratuito que busca y baja de Soulseek', en: ', a separate, free program that searches and downloads from Soulseek' },
-  intro3: { es: '. NAPIA no baja nada: le da la lista a sockseek y te muestra cómo va.', en: ". NAPIA doesn't download anything: it gives the list to sockseek and shows you how it's going." },
-  paso1: { es: 'Bajá sockseek de su página (la versión para Windows) y guardalo donde quieras, por ejemplo en una carpeta "sockseek".', en: 'Download sockseek from its page (the Windows version) and save it wherever you like, for example in a "sockseek" folder.' },
-  paso2a: { es: 'Volvé acá y tocá ', en: 'Come back here and click ' },
-  yaLoTengo: { es: 'Ya lo tengo', en: 'I have it' },
-  paso2b: { es: ' para decirle a NAPIA dónde quedó.', en: ' to tell NAPIA where it is.' },
-  dondeConseguirlo: { es: 'Dónde conseguirlo', en: 'Where to get it' },
-  yaLoTengoElegir: { es: 'Ya lo tengo: elegir dónde está', en: 'I have it: choose where it is' },
+  noEncontramos: { es: 'Falta el sockseek de NAPIA', en: "NAPIA's sockseek is missing" },
+  intro1: { es: 'NAPIA busca y baja de Soulseek con ', en: 'NAPIA searches and downloads from Soulseek with ' },
+  intro2: { es: ', un programa que viene adentro de PAILA', en: ', a program that comes inside PAILA' },
+  intro3: { es: '. No está en su lugar: volvé a instalar PAILA y queda.', en: ". It isn't where it should be: reinstall PAILA and it will be." },
   faltaCuenta: { es: 'Falta tu cuenta de Soulseek', en: 'Your Soulseek account is missing' },
   abrirConfig: { es: 'Abrir la configuración', en: 'Open the settings' },
   yaLaPuse: { es: 'Ya la puse', en: 'I set it up' },
   seAbrio: { es: 'Se abrió en el Bloc de notas. Cuando guardes, tocá "Ya la puse".', en: 'It opened in Notepad. When you save, click "I set it up".' },
-  // en Mac la configuración se abre con TextEdit (ajustes.ts) y se guarda con Cmd+S
-  paso1Mac: { es: 'Bajá sockseek de su página (la versión para Mac) y guardalo donde quieras, por ejemplo en una carpeta "sockseek".', en: 'Download sockseek from its page (the Mac version) and save it wherever you like, for example in a "sockseek" folder.' },
   tengoCuenta: { es: '¿Ya tenés cuenta de Soulseek?', en: 'Already have a Soulseek account?' },
   tengoCuentaDetalle: {
     es: 'NAPIA ya te creó una propia, así que no hace falta. Si preferís usar la tuya, ponela acá. Ojo: con tu cuenta, SoulseekQt no puede estar abierto mientras NAPIA baja.',
@@ -47,14 +40,7 @@ export default function Preparar({ info, onChange, onRefresh }: { info: Sockseek
     return (
       <Caja pad className="preparar" head={<b>{T.noEncontramos}<Info tip={TIP.sockseek} /></b>}>
         <p>{T.intro1}<b>sockseek</b>{T.intro2}<Info tip={TIP.soulseek} />{T.intro3}</p>
-        <ol className="pasos-cortos">
-          <li>{esMac ? T.paso1Mac : T.paso1}</li>
-          <li>{T.paso2a}<b>{T.yaLoTengo}</b>{T.paso2b}</li>
-        </ol>
-        <div className="row">
-          <Boton onClick={() => window.napia.openSockseekPage()}>{T.dondeConseguirlo}</Boton>
-          <Boton variant="ghost" onClick={async () => onChange(await window.napia.chooseExe())}>{T.yaLoTengoElegir}</Boton>
-        </div>
+        <p className="muted small">{LEGAL.soloLoQuePodes}</p>
       </Caja>
     )
   }

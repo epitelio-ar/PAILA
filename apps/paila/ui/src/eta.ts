@@ -11,6 +11,9 @@ const T = textos({
   noSePuede: { es: 'no se puede calcular (muchos errores seguidos)', en: "can't tell (too many errors in a row)" },
   calculando: { es: 'calculando…', en: 'calculating…' },
   menosDe1: { es: 'menos de 1 min', en: 'less than 1 min' },
+  falta: { es: (t: string) => `falta ${t}`, en: (t: string) => `${t} left` },
+  calculandoFalta: { es: 'calculando cuánto falta…', en: 'working out how long is left…' },
+  noSePuedeFalta: { es: 'no se puede calcular cuánto falta (muchos errores seguidos)', en: "can't tell how long is left (too many errors in a row)" },
 })
 
 /** "unos 12 min", "1 h 20 min", "calculando…". */
@@ -21,6 +24,13 @@ export function etaText(m: number | null, doubtful = false): string {
   if (m < 60) return `${Math.round(m)} min`
   const h = Math.floor(m / 60), r = Math.round(m % 60)
   return r ? `${h} h ${r} min` : `${h} h`
+}
+
+/** La frase entera para una barra de avance: "falta 12 min", y sin tiempo todavía "calculando cuánto falta…" (antes salía «falta calculando…»). */
+export function faltaText(m: number | null, doubtful = false): string {
+  if (doubtful) return T.noSePuedeFalta
+  if (m == null) return T.calculandoFalta
+  return T.falta(etaText(m))
 }
 
 /** Ritmo y tiempo restante a partir de lo que va informando el escaneo o el análisis (se reinicia en cada fase). */

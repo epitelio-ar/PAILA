@@ -2,6 +2,7 @@
 // de grilla con su BPM, también para las grillas que cambian de tempo) y los cues. Se importa desde Traktor con "Import
 // Another Collection": PAILA no toca la colección de Traktor. Puro: recibe lo elegido (core/rekordbox.ts `pick`).
 import type { DjMarks, Picked } from './rekordbox'
+import { generoPrincipal } from '@paila/shared/generos' // varios géneros: los programas de DJ reciben el principal (decisión 13/11)
 import type { PlaylistNode } from '@paila/shared/types'
 
 const esc = (s: string | number | null | undefined) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '')
@@ -75,7 +76,7 @@ export function buildNml(tracks: TraktorTrack[], nodes: PlaylistNode[], playlist
     if (t.album || t.track) out.push(`<ALBUM${t.track && Number(t.track) ? ` TRACK="${Number(t.track)}"` : ''} TITLE="${esc(t.album)}"></ALBUM>`)
     out.push('<MODIFICATION_INFO AUTHOR_TYPE="user"></MODIFICATION_INFO>')
     const info = [
-      t.kbps ? `BITRATE="${t.kbps * 1000}"` : '', t.genre ? `GENRE="${esc(t.genre)}"` : '', comment ? `COMMENT="${esc(comment)}"` : '',
+      t.kbps ? `BITRATE="${t.kbps * 1000}"` : '', generoPrincipal(t.genre) ? `GENRE="${esc(generoPrincipal(t.genre)!)}"` : '', comment ? `COMMENT="${esc(comment)}"` : '',
       t.musicKey ? `KEY="${esc(t.musicKey)}"` : '', t.duration ? `PLAYTIME="${Math.round(t.duration)}" PLAYTIME_FLOAT="${t.duration.toFixed(6)}"` : '',
       stars ? `RANKING="${stars * 51}"` : '', t.year && /^\d{4}/.test(t.year) ? `RELEASE_DATE="${t.year.slice(0, 4)}/1/1"` : '',
       `IMPORT_DATE="${date}"`, `FILESIZE="${Math.round(t.size / 1024)}"`,

@@ -1,4 +1,4 @@
-// Géneros para proponer, a partir de lo ya buscado en internet (`online_cache`: Discogs y Last.fm; `mb_lookup`:
+// Géneros para proponer, a partir de lo ya buscado en internet (`online_cache`: Discogs; `mb_lookup`:
 // MusicBrainz). Solo para los temas sin género o con uno que no dice nada ("Other", "Unknown"): lo que el usuario ya
 // puso no se toca. Usa la forma de escribir que ya tiene la biblioteca ("Drum & Bass" si así lo tenés) y, si los otros
 // temas del mismo disco ya tienen un género parejo, propone ese. Además arma "misma cosa, escrita distinto" ("rock" → "Rock").
@@ -7,9 +7,9 @@ import { realAlbum } from './albums'
 import { visible, type Db } from './db'
 import { OnlineCache } from './online/http'
 import { isVarious, similarity, type RecHit } from './online/hits'
-import type { LastfmTag } from './online/lastfm'
 import { mainArtist, recKey, type NameRow } from './official-findings'
 import { canonGenre, genreKey, isJunkGenre } from './genrewords'
+import { generoPrincipal } from '@paila/shared/generos'
 import { versionRe } from './versionwords'
 import { decideGenre, genreVotes, type DiscogsRelease, type GenreEvidence } from './genres'
 import type { GenreLevel, GenreProposal, GenreReport, SpellingGroup } from '@paila/shared/types'
@@ -22,12 +22,10 @@ const T = textos({
   comoDisco: { es: (n: number, total: number, g: string) => `Como ${n} de los ${total} temas del mismo disco (internet decía ${g})`, en: (n: number, total: number, g: string) => `Like ${n} of the ${total} tracks from the same album (the internet said ${g})` },
 })
 
-export const lastfmTrackKey = (artist: string, title: string) => `t:${loose(mainArtist(artist))}|${loose(title)}`
-export const lastfmArtistKey = (artist: string) => `a:${loose(mainArtist(artist))}`
-
 
 interface FileRow { id: number; rel: string; genre: string | null; album: string | null }
-const single = (g: string) => !/[,;/|]/.test(g)
+/** El género principal de un tema, si dice algo; uno con "|" (de algún programa raro) no se cuenta. */
+const principal = (g: string | null): string | null => (g && !isJunkGenre(g) && !g.includes('|') ? generoPrincipal(g) : null)
 const dirOf = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '')
 
 /** Un disco de remixes ("Bad Romance (Remixes)") y un tema que es un remix o una versión ("(Soulwax Remix)", "Club Mix"); las palabras son las de core/versionwords.ts. */
@@ -50,10 +48,6 @@ export function evidenceFor(cache: OnlineCache, mbGenre: (id: number) => string 
       return similarity(loose(name), who) >= 0.8 ? [{ styles: h.styles!, genres: h.genres, remix: remix(h) }] : []
     })
   }
-  const lt = cache.get<LastfmTag[]>('lastfm', lastfmTrackKey(r.artist, r.title))
-  if (lt?.status === 'ok' && lt.data) ev.lastfmTrack = lt.data
-  const la = cache.get<LastfmTag[]>('lastfm', lastfmArtistKey(r.artist))
-  if (la?.status === 'ok' && la.data) ev.lastfmArtist = la.data
   return ev
 }
 
@@ -71,7 +65,8 @@ export function genreReport(db: Db, rows: NameRow[], level: GenreLevel = 'biblio
 
   // cómo escribe la biblioteca cada género: la forma más usada ("Drum & Bass" le gana a "Drum n Bass" si es la tuya)
   const uses = new Map<string, number>()
-  for (const f of files.values()) if (f.genre?.trim() && !isJunkGenre(f.genre) && single(f.genre)) uses.set(f.genre.trim(), (uses.get(f.genre.trim()) ?? 0) + 1)
+  // con varios géneros en un tema ("Deep House; Tech House", decisión del 13/11) cuenta el principal, como en la lista
+  for (const f of files.values()) { const g = principal(f.genre); if (g) uses.set(g, (uses.get(g) ?? 0) + 1) }
   // solo formas prolijas ("Hip-Hop" sí; "rock nacional" o "ROCK" no) y, si es otra palabra ("Rap" por "Hip Hop"), usada más de una vez
   const spellings = new Map<string, { raw: string; n: number; tie: boolean }>()
   for (const [raw, n] of uses) {
@@ -104,8 +99,9 @@ export function genreReport(db: Db, rows: NameRow[], level: GenreLevel = 'biblio
   const album = (k: string) => { let a = albums.get(k); if (!a) { a = { have: [], picks: new Map() }; albums.set(k, a) } return a }
   for (const f of files.values()) {
     const k = albumKey(f)
-    if (!k || !f.genre?.trim() || isJunkGenre(f.genre) || !single(f.genre)) continue
-    album(k).have.push(atLevel(f.genre.trim()))
+    const g = principal(f.genre)
+    if (!k || !g) continue
+    album(k).have.push(atLevel(g))
   }
 
   // para desempatar: cuánto se usa cada género en tu biblioteca (pesa doble) y en lo que dijo internet de los demás temas
@@ -129,7 +125,7 @@ export function genreReport(db: Db, rows: NameRow[], level: GenreLevel = 'biblio
   for (const { r, f, ev } of todo) {
     const pick = decide(ev)
     const base = { fileId: r.id, rel: f.rel, artist: r.artist, title: r.title, current: f.genre?.trim() || null }
-    if (pick) out.push({ ...base, ...pick, genre: spell(pick.genre) })
+    if (pick) out.push({ ...base, ...pick, genre: spell(pick.genre), others: [...new Set(pick.others.map(spell))].filter((g) => g !== spell(pick.genre)) })
     else out.push({ ...base, genre: '', conf: 'media', sources: [], why: '', others: [] })
     const k = albumKey(f)
     if (k && pick) album(k).picks.set(r.id, spell(pick.genre))
@@ -189,4 +185,14 @@ function majority(list: string[]): { value: string; n: number } | null {
   for (const v of list) c.set(v, (c.get(v) ?? 0) + 1)
   const [value, n] = [...c].sort((a, b) => b[1] - a[1])[0] ?? ['', 0]
   return n >= 2 && n / list.length >= 0.7 ? { value, n } : null
+}
+
+/**
+ * El valor que va al tag cuando se suman otros géneros de los que trajo internet (decisión del 13/11): el propuesto primero (es el
+ * principal, el que se ve en la lista) y después los elegidos, solo de entre los `others` de esa propuesta, sin repetir.
+ */
+export function conOtrosGeneros(p: Pick<GenreProposal, 'genre' | 'others'>, elegidos: readonly string[] = []): string {
+  const ok = new Set(p.others), out = [p.genre]
+  for (const g of elegidos) if (ok.has(g) && !out.some((x) => x.toLowerCase() === g.toLowerCase())) out.push(g)
+  return out.join('; ')
 }

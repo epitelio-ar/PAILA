@@ -1,4 +1,4 @@
-// Selector de intensidad del análisis (Tranqui / Normal / A fondo) para la pantalla Análisis, con una explicación honesta
+// Selector de intensidad del análisis (Tranqui / Normal / A fondo) para Configuración, con una explicación honesta
 // de cuánto rinde en esta PC, y los avisos cuando cambia sola (la notebook pasó a batería o volvió a enchufarse).
 import { useEffect, useState } from 'react'
 import type { Intensity, IntensityInfo } from '@paila/shared/types'

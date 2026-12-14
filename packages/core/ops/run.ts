@@ -3,8 +3,8 @@
 // "hacer" y el motor pone los chequeos y la verificación de la copia (ver replace.ts y changes-write.ts).
 import fs from 'node:fs'
 import type { Db } from '../db'
-import { OpJournal, copyDurable } from '../journal'
-import { moveNoClobber } from '../safefs'
+import { OpJournal } from '../journal'
+import { moveNoClobber, moverSeguro } from '../safefs'
 import { T as C, absOf, precheck, sameFile, type CheckDeps } from './checks'
 import type { RunResult, Step } from './types'
 import { textos } from '@paila/shared/idioma'
@@ -14,7 +14,6 @@ const T = textos({
   noEntero: { es: 'No llegó entero al moverlo: quedó donde estaba', en: "It didn't arrive whole when moving it: it stayed where it was" },
   noSeAnotoQueda: { es: (m: string) => `PAILA no lo pudo anotar (${m}): lo termina de acomodar al volver a abrirla`, en: (m: string) => `PAILA couldn't record it (${m}): it finishes sorting it out the next time it opens` },
   noSeAnoto: { es: (m: string) => `PAILA no lo pudo anotar, así que lo dejó donde estaba (${m})`, en: (m: string) => `PAILA couldn't record it, so it left it where it was (${m})` },
-  copiaDistinta: { es: 'La copia no quedó igual', en: "The copy didn't come out the same" },
 })
 
 export interface MoveDeps<D> extends CheckDeps {
@@ -82,7 +81,8 @@ function moveStep<D>(journal: OpJournal, step: Step<D>, deps: MoveDeps<D>, res: 
     if (fs.existsSync(b) && !sameFile(a, b)) throw new Error(step.taken ?? T.ocupado)
     const size = fs.statSync(a).size
     const jid = journal.begin({ op: step.op, rootId: step.rootId, fileId: step.fileId, src: step.src, dst: step.dst, data: step.data })
-    try { moveFile(a, b) } catch (e) { journal.drop(jid); throw e }
+    // a otro disco (la Bandeja en otro disco que su carpeta de trabajo): copia, compara el contenido y recién ahí saca el original
+    try { moverSeguro(a, b) } catch (e) { journal.drop(jid); throw e }
     // verificar: llegó con el mismo tamaño y no quedó también en el origen
     let ok = false
     try { ok = fs.statSync(b).size === size && (sameFile(a, b) || !fs.existsSync(a)) } catch { /* no llegó */ }
@@ -104,19 +104,6 @@ function moveStep<D>(journal: OpJournal, step: Step<D>, deps: MoveDeps<D>, res: 
     res.done.push(step)
     try { deps.after?.(step) } catch { /* solo limpieza */ }
   } catch (e) { res.failed.push({ step, error: (e as Error).message }) }
-}
-
-/**
- * Mover sin pisar. Entre discos distintos (la Bandeja en otro disco que su carpeta de trabajo) se copia con sincronización
- * al disco, se compara el tamaño y recién ahí se saca el original.
- */
-function moveFile(a: string, b: string) {
-  try { moveNoClobber(a, b) } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e
-    copyDurable(a, b)
-    if (fs.statSync(b).size !== fs.statSync(a).size) { fs.rmSync(b, { force: true }); throw new Error(T.copiaDistinta) }
-    fs.rmSync(a)
-  }
 }
 
 /** Para las operaciones que traen su propio "hacer" (reemplazar, escribir): solo los chequeos, con el mismo formato de error. */

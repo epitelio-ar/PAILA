@@ -1,5 +1,6 @@
 // Biblioteca: carpetas raíz (por disco y número de serie), reglas de colección y los temas. El escaneo está en
 // core/scan.ts, la cola de análisis en core/queue.ts y el resumen de Análisis en core/insights.ts.
+import { FLAGS_CON_SUMA } from './flac-suma'
 import os from 'node:os'
 import path from 'node:path'
 import fs from 'node:fs'
@@ -205,8 +206,9 @@ export class Library extends LibraryJob {
     const st = this.db.prepare(
       `SELECT f.id, f.root_id, f.rel_path, f.kind, f.ext, f.codec, f.sample_rate, f.bits, f.channels, f.kbps, f.duration,
               f.artist, f.album_artist, f.title, f.album, f.track, f.year, f.genre, f.size, f.mtime, f.error,
-              a.grade, a.is_label, a.flags, a.eff_kbps, a.cutoff, a.lufs, a.bpm, a.music_key, a.camelot, a.energy, f.missing_at,
-              (SELECT t.lo || ',' || t.hi || ',' || g.bpm FROM dj_tempo t JOIN dj_grid g ON g.file_id = t.file_id AND g.method = t.method WHERE t.file_id = f.id ORDER BY t.method = 'beatthis' DESC LIMIT 1) AS tempo
+              a.grade, a.is_label, ${FLAGS_CON_SUMA} AS flags, a.eff_kbps, a.cutoff, a.lufs, a.bpm, a.music_key, a.camelot, a.energy, f.missing_at,
+              (SELECT t.lo || ',' || t.hi || ',' || g.bpm FROM dj_tempo t JOIN dj_grid g ON g.file_id = t.file_id AND g.method = t.method WHERE t.file_id = f.id ORDER BY t.method = 'beatthis' DESC LIMIT 1) AS tempo,
+              (SELECT CASE WHEN COUNT(*) = 0 THEN NULL WHEN MAX(g.variable) = 1 THEN 'v' ELSE 'r' END FROM dj_grid g WHERE g.file_id = f.id) AS grid
        FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE ${listed('f')}${id == null ? '' : ' AND f.id = ?'}`,
     )
     st.setReturnArrays(true) // directo como arreglos: sin armar un objeto por fila (abre más rápido)
@@ -240,13 +242,13 @@ export class Library extends LibraryJob {
     return this.ops.run(T.escaneando, () => scanLibrary(this, ffprobe, concurrency), { cuttable: true })
   }
 
-  /** Analiza lo pendiente (ver core/queue.ts). `limit`: cuántos temas a la vez (un `Slots` se puede cambiar mientras corre). */
-  async analyze(run: AnalysisRunner, ffmpeg: string, limit: number | Slots = analysisWorkers()): Promise<ScanStatus> {
+  /** Analiza lo pendiente (ver core/queue.ts). `limit`: cuántos temas a la vez (un `Slots` se puede cambiar mientras corre). `solo`: en segundo plano. */
+  async analyze(run: AnalysisRunner, ffmpeg: string, limit: number | Slots = analysisWorkers(), solo = false): Promise<ScanStatus> {
     // Mientras PAILA mueve o escribe archivos, el análisis no arranca: leería temas en medio de moverlos (EBUSY). Desde que
     // Organizar no congela la app, el análisis podía arrancar en el medio (corte con la app, 22/10). Espera a que termine.
     await this.ops.free(Number.POSITIVE_INFINITY)
     if (this.status.running) throw new Error(T.enCurso)
-    return analyzeLibrary(this, run, ffmpeg, limit)
+    return analyzeLibrary(this, run, ffmpeg, limit, solo)
   }
 
   /** Cuántos temas faltan analizar (nuevos, modificados o de una versión vieja del análisis). */

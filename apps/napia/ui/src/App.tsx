@@ -25,7 +25,7 @@ const T = textos({
   noEsta: { es: 'No encontramos PAILA en esta compu.', en: "We couldn't find PAILA on this computer." },
   abriendo: { es: 'Abriendo PAILA…', en: 'Opening PAILA…' },
   abriendoBandeja: { es: 'Abriendo la Bandeja de PAILA…', en: "Opening PAILA's Inbox…" },
-  panel: { es: 'Panel de control para sockseek', en: 'Control panel for sockseek' },
+  panel: { es: 'Baja la música que te falta, de a una lista', en: "Downloads the music you're missing, one list at a time" },
   modificado: { es: 'sockseek modificado para NAPIA', en: 'sockseek modified for NAPIA' },
   abrirPaila: { es: 'Abrir PAILA', en: 'Open PAILA' },
   abrirPailaTip: { es: 'Abre PAILA: su Bandeja revisa lo que baja sockseek', en: 'Opens PAILA: its Inbox checks what sockseek downloads' },

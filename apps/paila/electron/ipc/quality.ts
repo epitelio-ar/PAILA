@@ -1,7 +1,8 @@
 // IPC de "mejorar la calidad": reemplazo de un tema por otro mejor y lista de deseos por disco (la Bandeja y la lista por tema: ipc/inbox.ts).
 import fs from 'node:fs'
 import path from 'node:path'
-import { dialog, ipcMain, shell } from 'electron'
+import { dialog, shell } from 'electron'
+import { pedido } from '../pedidos'
 import { describeCandidate } from '@paila/core/replace'
 import { WorkerPool } from '@paila/core/analysis/pool'
 import type { WishStatus } from '@paila/core/wishlist'
@@ -30,11 +31,11 @@ export function registerQuality(c: Ctx) {
   const { lib, replacer, wishlist } = c
 
   // ---- reemplazo ----
-  ipcMain.handle('rep:pick', async () => {
+  pedido('rep:pick', async () => {
     const r = await dialog.showOpenDialog(c.win()!, { title: T.elegi, properties: ['openFile'], filters: [{ name: 'Audio', extensions: ['flac', 'wav', 'aiff', 'aif', 'mp3', 'm4a', 'ogg', 'opus', 'alac'] }] })
     return r.canceled ? null : r.filePaths[0] ?? null
   })
-  ipcMain.handle('rep:compare', async (_e, id: number, candidate: string) => {
+  pedido('rep:compare', async (_e, id: number, candidate: string) => {
     const cur = lib.trackFile(id)
     if (!cur) throw new Error(T.noDisponible)
     const tmp = new WorkerPool(path.join(__dirname, 'analysis-worker.js'), 1)
@@ -61,14 +62,14 @@ export function registerQuality(c: Ctx) {
       }
     } finally { await tmp.close() }
   })
-  ipcMain.handle('rep:apply', async (_e, id: number, candidate: string, o: { keepTags: boolean; keepCover: boolean; sameName: boolean }) => {
+  pedido('rep:apply', async (_e, id: number, candidate: string, o: { keepTags: boolean; keepCover: boolean; sameName: boolean }) => {
     return c.withPaused(async () => (await replacer.replace(id, candidate, o)).newRel)
   })
-  ipcMain.handle('rep:list', () => replacer.list())
-  ipcMain.handle('rep:undo', (_e, id: number) => c.withPaused(() => replacer.undo(id)))
+  pedido('rep:list', () => replacer.list())
+  pedido('rep:undo', (_e, id: number) => c.withPaused(() => replacer.undo(id)))
 
   // ---- lista de deseos ----
-  ipcMain.handle('wl:list', (_e, g: 'C' | 'D' | 'F') => wishlist.list(g))
-  ipcMain.handle('wl:status', (_e, k: string, s: WishStatus, n?: string) => wishlist.setStatus(k, s, n))
-  ipcMain.handle('wl:open', (_e, site: string, a: string, b: string) => shell.openExternal(wishlist.searchUrl(site, a, b)))
+  pedido('wl:list', (_e, g: 'C' | 'D' | 'F') => wishlist.list(g))
+  pedido('wl:status', (_e, k: string, s: WishStatus, n?: string) => wishlist.setStatus(k, s, n))
+  pedido('wl:open', (_e, site: string, a: string, b: string) => shell.openExternal(wishlist.searchUrl(site, a, b)))
 }

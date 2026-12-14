@@ -19,7 +19,10 @@ export interface DupGroup {
 }
 export interface TrashBatch { batchId: number; createdAt: string; reason: string | null; files: number; bytes: number; restored: boolean }
 export interface TrashItem { id: number; batchId: number; rel: string; size: number; reason: string | null }
-export interface TrashResult { batchId: number | null; moved: number; failed: { fileId: number; rel: string; error: string }[] }
+/** Una carpeta que una operación creó en la papelera, con su nombre exacto («2026-12-13_10-00-00_tanda-3_k9x2»): lo único que
+ * «Borrar definitivo» puede borrar (core/purge.ts, purgeCarpetas). Nunca se busca por un pedazo del nombre. */
+export interface CarpetaPapelera { rootId: number; carpeta: string }
+export interface TrashResult { batchId: number | null; moved: number; failed: { fileId: number; rel: string; error: string }[]; carpetas?: CarpetaPapelera[] }
 /** Una tanda de la papelera (carpeta dentro de _PAILA/papelera). key = "rootId|carpeta"; ageDays = días desde que se creó. */
 /** `trash`: la papelera donde está ("_PAILA/papelera", o "Rock/_PAILA/papelera" si la carpeta se unió con otra). */
 export interface TrashFolder { key: string; rootId: number; rootPath: string; trash: string; folder: string; createdAt: string; ageDays: number; kind: 'temas' | 'reemplazo' | 'deshecho' | 'limpieza' | 'comprimido' | 'respaldo' | 'otro'; label: string; files: number; bytes: number }
@@ -47,7 +50,7 @@ export interface OrganizePlan { moves: PlannedMove[]; inRekordbox?: number; alre
 export interface OrganizeBatch { batchId: number; createdAt: string; files: number; extras: number; undone: boolean; purgedAt: string | null }
 /** cancelled: se apretó Cancelar en el medio (lo movido queda movido y se puede deshacer; lo demás, donde estaba). */
 export interface OrganizeResult {
-  batchId: number | null; moved: number; extras: number; failed: { rel: string; error: string }[]; cancelled?: boolean
+  batchId: number | null; moved: number; extras: number; failed: { rel: string; error: string; rootId?: number }[]; cancelled?: boolean
   /** Las carpetas que quedaron vacías al mover y se sacaron: su tanda de "Carpetas vacías" (core/emptydirs.ts), o null. */
   carpetas?: number | null
 }

@@ -8,8 +8,9 @@ import type { PageKey } from './nav'
 const T = textos({
   escuchar: { es: 'Análisis', en: 'Analysis' },
   repetidos: { es: 'Duplicados', en: 'Duplicates' },
-  internet: { es: 'Completar desde internet', en: 'Fill in from the internet' },
+  internet: { es: 'Nombres oficiales', en: 'Official names' },
   nombres: { es: 'Nombres', en: 'Names' },
+  nombresYTags: { es: 'Nombres y tags', en: 'Names and tags' },
   tapas: { es: 'Tapas', en: 'Covers' },
   carpetas: { es: 'Carpetas', en: 'Folders' },
   sonido: { es: 'Sonido', en: 'Sound' },
@@ -36,6 +37,10 @@ const T = textos({
   dejados: { es: (k: number) => (k === 1 ? '1 dejado como está' : `${num(k)} dejados como están`), en: (k: number) => `${num(k)} left as ${k === 1 ? 'it is' : 'they are'}` },
   antes: { es: (x: string) => `Conviene antes: ${x}`, en: (x: string) => `Better first: ${x}` },
   y: { es: ' · ', en: ' · ' },
+  espacio: { es: 'Espacio', en: 'Space' },
+  espLiberar: { es: (b: string, k: number) => `unos ${b} menos pasando ${cant(k, 'WAV o AIFF', 'WAV y AIFF')} a FLAC, sin perder calidad`, en: (b: string, k: number) => `about ${b} less by turning ${cant(k, 'WAV or AIFF', 'WAV and AIFF files')} into FLAC, with no quality loss` },
+  espPapelera: { es: (b: string) => `${b} en la papelera`, en: (b: string) => `${b} in the trash` },
+  espNada: { es: 'nada grande para liberar', en: 'nothing big to free up' },
 })
 
 export type ClaveEstado = GrupoEstado | 'escuchar'
@@ -47,7 +52,7 @@ export interface Renglon {
   lista: boolean
 }
 
-export const PAGINA: Record<ClaveEstado, PageKey> = { escuchar: 'progress', repetidos: 'dups', internet: 'online', nombres: 'tidy', tapas: 'albums', carpetas: 'organize', sonido: 'wishlist' }
+export const PAGINA: Record<ClaveEstado, PageKey> = { escuchar: 'home', repetidos: 'dups', internet: 'tidy', nombres: 'tidy', tapas: 'albums', carpetas: 'organize', sonido: 'wishlist' }
 export const TITULO: Record<ClaveEstado, string> = { escuchar: T.escuchar, repetidos: T.repetidos, internet: T.internet, nombres: T.nombres, tapas: T.tapas, carpetas: T.carpetas, sonido: T.sonido }
 
 /** La música está escuchada: falta como mucho el 2 % (como core/estado.ts). */
@@ -83,6 +88,21 @@ export function renglones(e: EstadoColeccion): Renglon[] {
   return out
 }
 
+/**
+ * El Inicio muestra «Nombres oficiales» y «Nombres» en un solo renglón, «Nombres y tags», con los dos números adentro: los dos
+ * abrían la misma pantalla y parecían dos tareas (pasada de diseño 13/12, P3). Las pestañas siguen contando las dos partes.
+ * `tambien`: la otra parte que va en el renglón (para abrir sus temas y marcar «toca»).
+ */
+export function juntarNombres(r: Renglon[]): (Renglon & { tambien?: ClaveEstado })[] {
+  const a = r.find((x) => x.clave === 'internet'), b = r.find((x) => x.clave === 'nombres')
+  if (!a || !b) return r
+  const como: Renglon['como'] = a.como === 'falta' || b.como === 'falta' ? 'falta' : a.como === 'espera' || b.como === 'espera' ? 'espera' : 'hecho'
+  // lo que falta va primero; si las dos están hechas, un solo «no falta nada»
+  const textos = [a, b].filter((x) => x.como !== 'hecho').map((x) => x.texto)
+  const junto: Renglon & { tambien?: ClaveEstado } = { clave: 'nombres', tambien: 'internet', titulo: T.nombresYTags, texto: textos.length ? textos.join(T.y) : T.nomOk, page: b.page, como, lista: a.lista || b.lista }
+  return r.filter((x) => x !== a).map((x) => (x === b ? junto : x))
+}
+
 /** Lo que sigue: la primera parte con algo para hacer (escuchar no: PAILA lo hace sola). Null = todo al día. */
 export const siguiente = (r: Renglon[]) => r.find((x) => x.clave !== 'escuchar' && x.como === 'falta') ?? null
 
@@ -94,4 +114,15 @@ export function convieneAntes(r: Renglon[]): string {
   const org = r.findIndex((x) => x.clave === 'carpetas')
   const faltan = r.filter((x, i) => i < org && x.clave !== 'escuchar' && x.como === 'falta')
   return faltan.length ? T.antes(faltan.map((x) => `${x.titulo} (${x.texto})`).join(', ')) : ''
+}
+
+/**
+ * El renglón «Espacio» (el autor, 12/12, D191): cuánto lugar se puede hacer sin perder nada. Es un dato, no un pendiente: no cuenta
+ * para «Seguir» ni para «Está todo al día» (liberar espacio se ofrece, no se promete). Sale de las mismas cuentas que la pantalla
+ * Espacio (WAV y AIFF → FLAC) y que la Papelera. Null = todavía no se sabe.
+ */
+export function renglonEspacio(ahorro: { count: number; saving: number } | null, papelera: number | null, peso: (b: number) => string): { titulo: string; texto: string; hay: boolean } {
+  if (!ahorro) return { titulo: T.espacio, texto: T.calculando, hay: false }
+  const partes = [ahorro.count > 0 && ahorro.saving > 0 ? T.espLiberar(peso(ahorro.saving), ahorro.count) : '', papelera ? T.espPapelera(peso(papelera)) : ''].filter(Boolean)
+  return { titulo: T.espacio, texto: partes.join(T.y) || T.espNada, hay: partes.length > 0 }
 }

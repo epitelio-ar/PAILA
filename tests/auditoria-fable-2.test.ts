@@ -19,7 +19,8 @@ describe('campos y botones que hacen lo que parece', () => {
 
 describe('textos chicos que quedaban mal', () => {
   it('con una sola: «falta 1 búsqueda» (decía «faltan 1 búsquedas»)', () => {
-    for (const f of ['Online.tsx', 'Genres.tsx', 'OfficialNames.tsx']) expect(src(f), f).toMatch(/k === '1' \? 'falta 1 búsqueda' : `faltan \$\{k\} búsquedas`/)
+    // desde el 13/12 (D189) ninguna de las tres dice «faltan N búsquedas» en un renglón suelto: si vuelve, con el singular
+    for (const f of ['DiscoAnioPista.tsx', 'Genres.tsx', 'OfficialNames.tsx']) if (/`faltan \$\{k\} búsquedas`/.test(src(f))) expect(src(f), f).toMatch(/k === '1' \? 'falta 1 búsqueda' : `faltan \$\{k\} búsquedas`/)
   })
   it('Organizar carpetas: el resumen concuerda con 1 («1 tema se mueve»)', () => {
     expect(src('Organize.tsx')).toMatch(/a === '1' \? 'tema se mueve' : 'temas se mueven'/)
@@ -167,9 +168,8 @@ describe('trabajos largos que no se pierden de vista', () => {
 })
 
 describe('errores que se dicen, y en el idioma de la app', () => {
-  it('Progreso, Estadísticas, Registro y Configuración: si la carga falla lo dicen (quedaban vacías y calladas)', () => {
+  it('Estadísticas, Registro y Configuración: si la carga falla lo dicen (quedaban vacías y calladas)', () => {
     expect(src('toast.tsx')).toContain("export const avisarError = (e: unknown) => toast(")
-    expect(src('Progress.tsx')).toContain('if (alive) setD(x) }).catch(avisarError)')
     expect(src('Stats.tsx')).toContain('collectionStats().then(setS).catch(avisarError)')
     expect(src('RegistroOps.tsx')).toContain('advOpLog().then(setR).catch(avisarError)')
     expect(src('Settings.tsx')).toContain('dictList().then(setList).catch(avisarError)')

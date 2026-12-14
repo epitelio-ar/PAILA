@@ -69,7 +69,7 @@ export function parseDuration(v: string, ms = false): number | null {
 
 /** Filas de un CSV (comillas, comas o saltos de línea adentro de las comillas). Detecta el separador: coma, punto y coma o tabulador. */
 export function csvRows(text: string): string[][] {
-  const t = text.replace(/^﻿/, '')
+  const t = text.replace(/^\uFEFF/, '')
   const first = t.slice(0, t.search(/\r?\n|$/))
   const count = (ch: string) => first.replace(/"[^"]*"/g, '').split(ch).length
   const sep = [',', ';', '\t'].sort((a, b) => count(b) - count(a))[0]
@@ -148,7 +148,7 @@ export function parseCsv(text: string): ParsedList {
  */
 export function parseText(text: string): ParsedList {
   const entries: ListEntry[] = [], skipped: string[] = []
-  for (const raw of text.replace(/^﻿/, '').split(/\r?\n/)) {
+  for (const raw of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
     let line = raw.trim()
     if (!line || line.startsWith('#') || line.startsWith('//')) continue
     // la lista de sockseek (la exporta PAILA): s:"Artista - Tema", con condiciones opcionales después; a:"…" es un disco
@@ -171,7 +171,7 @@ export function parseText(text: string): ParsedList {
 export function parseM3u(text: string): ParsedList {
   const entries: ListEntry[] = [], skipped: string[] = []
   let info: { duration: number | null; label: string } | null = null
-  for (const raw of text.replace(/^﻿/, '').split(/\r?\n/)) {
+  for (const raw of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
     const line = raw.trim()
     if (!line) continue
     const inf = line.match(/^#EXTINF:\s*(-?\d+(?:\.\d+)?)[^,]*,(.*)$/i)
@@ -193,7 +193,7 @@ export function parseM3u(text: string): ParsedList {
 /** Lee la lista según el nombre del archivo (si lo hay) o lo que parece el texto. */
 export function parseList(text: string, fileName?: string): ParsedList {
   const ext = fileName ? path.extname(fileName).toLowerCase() : ''
-  if (ext === '.m3u' || ext === '.m3u8' || /^﻿?#EXTM3U/i.test(text.trimStart())) return parseM3u(text)
+  if (ext === '.m3u' || ext === '.m3u8' || /^\uFEFF?#EXTM3U/i.test(text.trimStart())) return parseM3u(text)
   if (ext === '.csv' || ext === '.tsv' || looksLikeCsv(text)) return parseCsv(text)
   return parseText(text)
 }

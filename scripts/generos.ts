@@ -1,9 +1,9 @@
 // Corrida supervisada de "Géneros desde internet" (MASTERPLAN-3, punto 4), siempre sobre una COPIA de la base: busca en
-// Discogs (y en Last.fm, si se pasa la clave) los temas sin género, arma las propuestas en los dos niveles y las escribe
+// Discogs los temas sin género (Last.fm salió de PAILA el 14/12/2026, D213), arma las propuestas en los dos niveles y las escribe
 // para revisarlas a mano. No toca archivos de música: lo único que escribe es la caché de internet de la copia.
 //
 //   node scripts/run-ts.mjs scripts/generos.ts --base <copia.db> --salida <carpeta> [--claves <claves-desarrollo.json>] [--sin-buscar]
-// En el archivo de claves: discogs_consumer_key + discogs_consumer_secret (o discogs_token_personal) y, opcional, lastfm_api_key.
+// En el archivo de claves: discogs_consumer_key + discogs_consumer_secret (o discogs_token_personal).
 import fs from 'node:fs'
 import path from 'node:path'
 import { openDb } from '@paila/core/db'
@@ -21,13 +21,12 @@ const log = (s: string) => { console.log(s); fs.appendFileSync(path.join(outDir,
 // las claves se leen en el momento del archivo de desarrollo (nunca se escriben ni se muestran)
 const c = arg('--claves') ? JSON.parse(fs.readFileSync(arg('--claves'), 'utf8')) as Record<string, string | undefined> : {}
 const discogs = c.discogs_consumer_key && c.discogs_consumer_secret ? { key: c.discogs_consumer_key, secret: c.discogs_consumer_secret } : c.discogs_token_personal ? { token: c.discogs_token_personal } : null
-const lastfm = c.lastfm_api_key ?? null
 
 const db = openDb(base)
 const t0 = Date.now()
 const rows = cleanedRows(db)
-log(`temas: ${rows.length} (armados en ${Math.round((Date.now() - t0) / 1000)} s) · Discogs: ${discogs ? 'sí' : 'no'} · Last.fm: ${lastfm ? 'sí' : 'no'}`)
-const search = new GenreSearch(db, { ua: 'PAILA/corrida-supervisada (https://github.com/epitelio-ar/PAILA)', keys: () => ({ discogs, lastfm }) })
+log(`temas: ${rows.length} (armados en ${Math.round((Date.now() - t0) / 1000)} s) · Discogs: ${discogs ? 'sí' : 'no'}`)
+const search = new GenreSearch(db, { ua: 'PAILA/corrida-supervisada (https://github.com/epitelio-ar/PAILA)', keys: () => ({ discogs }) })
 log(`falta preguntar: ${JSON.stringify(search.todo(rows))}`)
 
 async function main() {

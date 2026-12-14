@@ -15,12 +15,16 @@
 // Antes de pasar a la carpeta de la lista, con `arreglar` (nombres.ts) el archivo toma el nombre y los tags de la lista.
 // La lista baja en tramos (tramos.ts): la otra fuente se busca al terminar cada tramo, no al final de la lista. Y un tema que,
 // mientras baja, ya suena trucho en un pedazo (muestra.ts) se corta igual que una fuente lenta (`porMuestra`).
-// Tests: tests/napia-calidad.test.ts, napia-lentitud.test.ts y napia-tramos.test.ts.
+// Cada archivo revisado, cada fuente cortada por lenta y cada pedazo que ya sonaba trucho se le anota a su usuario (`fama`):
+// lo anunciado contra lo que midió PAILA (anuncio.ts, `cumplio`). De ahí NAPIA aprende a quién evitar y a quién preferir (fama.ts).
+// Tests: tests/napia-calidad.test.ts, napia-lentitud.test.ts, napia-tramos.test.ts y napia-fama.test.ts.
 import type { CopiaTuya, CuentaCalidad, MotivoTrucho, RevisionCalidad, TrackProgress, Pedido as PedidoCalidad } from '@paila/shared/napia'
 import { Reparto } from './carpetas'
 import { esMejor, type Revision } from './calidad'
 import { otraVersion } from './otraversion'
 import { compararHuellas } from './huella'
+import { cumplio } from './anuncio'
+import type { Hecho } from './fama'
 import { textos } from '@paila/shared/idioma'
 
 const T = textos({
@@ -73,6 +77,8 @@ export interface ControlOpciones {
    * esperado, no un motivo para apartarla. Que sea otro tema, sí.
    */
   buscaEstudio?: (fila: { artist: string; title: string }) => boolean
+  /** Lo que pasó con un usuario (un archivo bueno, uno trucho, uno dañado, una fuente lenta): para aprender de él (fama.ts). */
+  fama?: (usuario: string, hecho: Hecho, tema?: TrackProgress) => void
 }
 
 export class ControlCalidad {
@@ -91,7 +97,7 @@ export class ControlCalidad {
   readonly rescatados: TrackProgress[] = []
   private trabajando: Promise<void> | null = null
   private readonly max: number
-  /** Está buscando otras fuentes (lo pone quien corre sockseek, ver buscarOtrasFuentes). */
+  /** Está buscando otras fuentes (lo pone quien corre sockseek: otras-fuentes.ts, buscarOtrasFuentes). */
   buscandoOtra = false
 
   constructor(private readonly o: ControlOpciones) {
@@ -130,6 +136,11 @@ export class ControlCalidad {
     const file = archivo.path!
     let r: Revision | null = null
     try { r = await this.o.revisar!(file, this.o.calidad) } catch { r = null }
+    // lo anunciado contra lo medido, para la ficha de ese usuario (antes de mirar tu copia: que no sea mejor no es culpa suya)
+    if (r && archivo.fuente) {
+      const entrega = cumplio(archivo.notaAnticipada, r)
+      this.o.fama?.(archivo.fuente, entrega === 'buena' ? { tipo: 'buena', bytes: archivo.total, ms: archivo.msBajada } : { tipo: entrega, archivo: archivo.archivo }, archivo)
+    }
     // viene a reemplazar tu copia: si no es claramente mejor, no sirve (aunque sea buena)
     if (r && !r.motivo && c.tuya && !esMejor(r, c.tuya)) r = { ...r, motivo: 'noEsMejor' }
     // otra versión que no pediste (la acapella en vez del tema): no sirve, aunque la calidad esté bien
@@ -195,6 +206,7 @@ export class ControlCalidad {
    * el tema espera otra fuente. `deOtraFuente`: la fila es de la corrida de otra fuente (si no, de la lista).
    */
   lenta(t: TrackProgress, deOtraFuente = false) {
+    if (t.fuente) this.o.fama?.(t.fuente, { tipo: 'lenta' }, t)
     this.cortada(t, deOtraFuente, (c) => ({ lentas: (c.lentas ?? 0) + 1, motivo: 'lenta' }))
   }
 
@@ -203,6 +215,7 @@ export class ControlCalidad {
    * usuario vetado), pero con lo que se vio en el pedazo. No va a descartados: no llegó ningún archivo entero.
    */
   porMuestra(t: TrackProgress, m: Pick<RevisionCalidad, 'nota' | 'es'> & { motivo: MotivoTrucho }, deOtraFuente = false) {
+    if (t.fuente && (m.motivo === 'inflado' || m.motivo === 'sinPerdidaFalso')) this.o.fama?.(t.fuente, { tipo: 'trucha', archivo: t.archivo }, t)
     this.cortada(t, deOtraFuente, (c) => ({ enMuestra: (c.enMuestra ?? 0) + 1, motivo: m.motivo, nota: m.nota, es: m.es, muestra: true }))
   }
 
@@ -319,31 +332,4 @@ export class ControlCalidad {
 /** Mover un archivo que el antivirus o sockseek todavía tienen tomado: unos intentos cortos. */
 async function paciencia(fn: () => boolean) {
   for (let i = 0; i < 5 && !fn(); i++) await espera(400)
-}
-
-/** Una corrida de sockseek para otra fuente (la arma quien sabe correrlo: apps/napia/electron/ipc.ts, o un test). */
-export interface CorridaOtraFuente { tracks: () => TrackProgress[]; done: Promise<{ cancelled: boolean }> }
-
-/**
- * Cuando terminó la corrida principal: espera la revisión de todo y, mientras quede algo trucho con intentos, corre sockseek
- * de nuevo con esos temas y sin los usuarios que dieron copias truchas. `lanzar` arma la corrida (null: no se puede).
- */
-export async function buscarOtrasFuentes(control: ControlCalidad, lanzar: (filas: TrackProgress[], vetados: string[], ronda: number) => CorridaOtraFuente | null, cortado: () => boolean, esperarRevision: true | number = true) {
-  // entre tramos (`esperarRevision`: cuántos ms como mucho) no se espera para siempre a que se revise todo lo que llegó: va a otra
-  // fuente lo que ya se sabe trucho, y lo que se sigue revisando se ve al terminar el tramo siguiente (la lista no se queda parada)
-  if (esperarRevision === true) await control.vacio()
-  else await Promise.race([control.vacio(), new Promise<void>((r) => { setTimeout(r, esperarRevision).unref?.() })])
-  for (let ronda = 1; control.activa && !cortado(); ronda++) {
-    const plan = control.paraOtraFuente()
-    if (!plan.filas.length) break
-    control.buscandoOtra = true
-    control.empezarRonda(plan.filas)
-    const corrida = lanzar(plan.filas, plan.vetados, ronda)
-    if (!corrida) break
-    const fin = await corrida.done
-    control.verOtraFuente(corrida.tracks(), true)
-    await control.vacio()
-    if (fin.cancelled) break
-  }
-  control.terminar()
 }

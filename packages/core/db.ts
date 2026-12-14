@@ -1,6 +1,16 @@
 // Base de datos de PAILA (SQLite integrado en Node, sin módulos nativos).
+import fs from 'node:fs'
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite'
 import { MIGRATIONS } from './migrations'
+import { textos } from '@paila/shared/idioma'
+
+/** El aviso de una base de una PAILA más nueva (revisión del 13/12, M3). */
+export const TB = textos({
+  masNueva: {
+    es: (v: number, conoce: number) => `Esta base es de una PAILA más nueva (versión ${v} de la base; esta PAILA conoce hasta la ${conoce}). Se abre solo para mirar: no se escribe nada en la base ni se toca ningún archivo. Instalá la última PAILA para seguir usándola.`,
+    en: (v: number, conoce: number) => `This database is from a newer PAILA (database version ${v}; this PAILA knows up to ${conoce}). It opens just for looking: nothing is written to the database and no file is touched. Install the latest PAILA to keep using it.`,
+  },
+})
 
 export type Db = DatabaseSync
 
@@ -46,7 +56,30 @@ function reusePrepared(db: DatabaseSync) {
   }) as DatabaseSync['prepare']
 }
 
+const masNuevas = new WeakMap<Db, { version: number; conoce: number }>()
+/**
+ * ¿La base es de una PAILA más nueva que esta? Entonces `openDb` la abrió solo para leer (SQLite no deja escribir nada) y esto dice
+ * de qué versión es. null: es de esta PAILA o de una más vieja (que se pone al día).
+ */
+export const baseMasNueva = (db: Db) => masNuevas.get(db) ?? null
+
+const versionDe = (db: DatabaseSync) => (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version
+
 export function openDb(file: string): Db {
+  // Primero se mira la versión sin poder escribir: una base de una PAILA más nueva no se toca (ni el modo WAL, ni las migraciones,
+  // ni el cierre, que en WAL también escribe). Antes la abría callada y seguía (revisión del 13/12, M3).
+  if (file !== ':memory:' && fs.existsSync(file)) {
+    const ro = new DatabaseSync(file, { readOnly: true })
+    let v = 0
+    try { v = versionDe(ro) } catch { /* no se pudo leer: se abre como siempre */ }
+    if (v > MIGRATIONS.length) {
+      reusePrepared(ro)
+      ro.exec('PRAGMA query_only = ON')
+      masNuevas.set(ro, { version: v, conoce: MIGRATIONS.length })
+      return ro
+    }
+    ro.close()
+  }
   const db = new DatabaseSync(file)
   reusePrepared(db)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;')
@@ -57,7 +90,23 @@ export function openDb(file: string): Db {
       db.exec(`PRAGMA user_version = ${v + 1}`)
     })
   }
+  repasar(db)
   return db
+}
+
+const SE_REPITE = /^(CREATE (UNIQUE )?(TABLE|INDEX) IF NOT EXISTS|INSERT OR IGNORE)\b/i
+/** Las migraciones que se pueden volver a correr sin riesgo (solo crean tablas o índices si no están), con las tablas que crean. */
+const REPASABLES = MIGRATIONS.map((m, i) => ({ i, tablas: [...m.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/gi)].map((x) => x[1]) }))
+  .filter(({ i, tablas }) => tablas.length && MIGRATIONS[i].split(';').map((x) => x.trim()).filter(Boolean).every((x) => SE_REPITE.test(x)))
+
+/**
+ * Si a la base le falta una tabla de una migración que ya figura como corrida, se vuelve a correr esa (solo las que se pueden repetir).
+ * Pasó el 13/12 (revisión de código, M3): dos ramas usaron el mismo número de migración y una base abierta con la equivocada quedó en
+ * la versión 64 sin `pending_nota`; con la versión siguiente no se creaba nunca y Cambios pendientes fallaba con «no such table».
+ */
+function repasar(db: Db) {
+  const hay = new Set((db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((r) => r.name))
+  for (const { i, tablas } of REPASABLES) if (tablas.some((t) => !hay.has(t))) transaction(db, () => db.exec(MIGRATIONS[i]))
 }
 
 const depth = new WeakMap<Db, number>()

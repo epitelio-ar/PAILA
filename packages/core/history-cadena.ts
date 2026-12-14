@@ -20,9 +20,10 @@ const registro = (r: HistoryRef) => `${r.kind === 'limpieza' ? 'organizar' : r.k
 /** Los temas que una tanda de Organizar movió y que después cambiaron de lugar o de nombre (los anota history-files.ts). */
 export const movidosDespues = new WeakMap<HistoryEntry, number[]>()
 
-// carpetas: las que el mover dejó vacías y se sacaron; reemplazos: las copias mejores de Sonido (core/sonido-reemplazos.ts), al final
-const ORDEN = ['papelera', 'tags', 'mover', 'carpetas', 'tapas', 'reemplazos'] as const
-const KIND: Record<(typeof ORDEN)[number], HistoryKind> = { papelera: 'papelera', tags: 'tags', mover: 'organizar', carpetas: 'carpetas', tapas: 'tags', reemplazos: 'reemplazo' }
+// carpetas: las que el mover dejó vacías y se sacaron; reemplazos: las copias mejores de Sonido (core/sonido-reemplazos.ts), al final;
+// limpieza y comprimidos: lo que no es un tema y va a la papelera (Espacio y ZIP/RAR, core/propuestas-rutas.ts), con la papelera
+const ORDEN = ['papelera', 'limpieza', 'comprimidos', 'tags', 'mover', 'carpetas', 'tapas', 'reemplazos'] as const
+const KIND: Record<(typeof ORDEN)[number], HistoryKind> = { papelera: 'papelera', limpieza: 'limpieza', comprimidos: 'comprimido-papelera', tags: 'tags', mover: 'organizar', carpetas: 'carpetas', tapas: 'tags', reemplazos: 'reemplazo' }
 
 /** Cada Aplicar con sus partes, en el orden en que se aplicaron. */
 export function tandasAplicar(db: Db): { id: number; at: string; partes: (HistoryRef & { parte: (typeof ORDEN)[number]; n: number })[] }[] {
@@ -43,7 +44,7 @@ export function agrupar(db: Db, all: HistoryEntry[]): { lista: HistoryEntry[]; p
     if (!es.length) continue
     for (const e of es) usadas.add(clave(e))
     const n = (k: (typeof ORDEN)[number]) => t.partes.filter((p) => p.parte === k).reduce((a, p) => a + p.n, 0)
-    const textos = [n('papelera') && C.pPapelera(n('papelera')), n('tags') && C.pTags(n('tags')), n('mover') && C.pMover(n('mover')), n('tapas') && C.pTapas(n('tapas')), n('reemplazos') && C.pReemplazos(n('reemplazos')), n('carpetas') && C.pCarpetas(n('carpetas'))].filter((x): x is string => !!x)
+    const textos = [n('papelera') && C.pPapelera(n('papelera')), n('limpieza') && C.pLimpieza(n('limpieza')), n('comprimidos') && C.pComprimidos(n('comprimidos')), n('tags') && C.pTags(n('tags')), n('mover') && C.pMover(n('mover')), n('tapas') && C.pTapas(n('tapas')), n('reemplazos') && C.pReemplazos(n('reemplazos')), n('carpetas') && C.pCarpetas(n('carpetas'))].filter((x): x is string => !!x)
     const g: HistoryEntry = { kind: 'aplicar', id: t.id, at: t.at, files: es.reduce((a, e) => a + e.files, 0), summary: C.aplicaste(t.partes.filter((p) => p.parte !== 'carpetas').reduce((a, p) => a + p.n, 0), textos), undone: false, canUndo: true, whyNot: null, note: null, partes: es.map((e) => ({ kind: e.kind, id: e.id })) }
     const bks = es.flatMap((e) => e.backups ?? [])
     if (bks.length) g.backups = bks

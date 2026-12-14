@@ -14,26 +14,27 @@ import { setReason } from './sets'
 import type { OrganizeBatch, OrganizeOptions, OrganizePlan, OrganizeResult } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'; import { generoPrincipal } from '@paila/shared/generos'
 import { extrasFor } from './organizer-extras'
+import { unificarCarpetas } from './organizer-unificar'
 import { inRekordbox } from './rbmoving'
-import { anioDe, anioPorDisco, carpetaSegura, numeroDe, collabTargets, duoKey, firstOfList, officialSpelling, rankSpellings, wholeNames } from './organizer-names'
+import { anioDe, anioPorDisco, carpetaSegura, numeroDe, firstOfList, officialSpelling, wholeNames } from './organizer-names'
 import { dejadosDe } from './estado-dejar'; import { conFuturo } from './organizer-futuro'; import { carpetasDelDisco, clave } from './mayusculas-disco'; import { anotarCreadas, faltanPorDisco, podar, vaciarOrigen } from './restos'; import { ahora } from './reloj'
 
 // Lo que se muestra en la vista previa. Las carpetas que arma ("Varios Artistas", "Desconocido", "Sin género") NO van acá:
 // son nombres que se escriben en el disco y quedan iguales en los dos idiomas.
 const T = textos({
   campo: { es: (k: string) => `Campo desconocido en la regla: %${k}%`, en: (k: string) => `Unknown field in the rule: %${k}%` },
-  set: { es: (why: string) => `${why}. No se le arma carpeta de artista: pasalo a "Sets y en vivo" desde Arreglar nombres y tags`, en: (why: string) => `${why}. It doesn't get an artist folder: move it to "Sets and live" from Fix names and tags` },
+  set: { es: (why: string) => `${why}. No se le arma carpeta de artista: pasalo a "Sets y en vivo" desde Nombres y tags`, en: (why: string) => `${why}. It doesn't get an artist folder: move it to "Sets and live" from Names and tags` },
   sinTags: { es: 'Le faltan tags (título o artista)', en: "It's missing tags (title or artist)" },
   mismosTags: {
-    es: (n: number, cual: string) => `${n} temas distintos tienen los mismos tags (${cual}) y se llamarían igual: arreglá los tags primero (en Arreglar nombres y tags, o a mano)`,
-    en: (n: number, cual: string) => `${n} different tracks have the same tags (${cual}) and would get the same name: fix the tags first (Fix names and tags, or by hand)`,
+    es: (n: number, cual: string) => `${n} temas distintos tienen los mismos tags (${cual}) y se llamarían igual: arreglá los tags primero (en Nombres y tags, o a mano)`,
+    en: (n: number, cual: string) => `${n} different tracks have the same tags (${cual}) and would get the same name: fix the tags first (Names and tags, or by hand)`,
   },
   cambio: { es: 'Cambió de lugar o de nombre después (o está en la papelera): queda donde está', en: 'It was moved or renamed later (or is in the trash): it stays where it is' },
   dejado: { es: 'Lo dejaste como está', en: 'You chose to leave it as it is' },
   esperando: { es: 'Espera que decidas si es un duplicado', en: 'Waiting for you to decide whether it is a duplicate' },
 })
 export const DEFAULT_RULE = '%artista%/%año% - %album%/%n% - %titulo%'
-const VARIOS = /^(various( artists)?|varios( artistas)?|v\.?a\.?|v[_/]a|artisti vari|verschiedene interpreten|vários artistas)$/i
+export const VARIOS = /^(various( artists)?|varios( artistas)?|v\.?a\.?|v[_/]a|artisti vari|verschiedene interpreten|vários artistas)$/i
 
 /**
  * El artista de la carpeta: el principal, sin invitados. "Beyoncé feat. JAY Z" va en "Beyoncé" y "Bizarrap, Duki" en "Bizarrap"
@@ -57,17 +58,17 @@ export interface TagRow { id: number; rootId: number; rel: string; ext: string; 
  * "y2mate.com") son vacíos: el tema no se ordena con eso y Ordenar pregunta de quién es (corrida supervisada, 13/11).
  */
 const vale = (v: string | null) => (v && !isSite(v) && !isPlaceholder(v) ? v : null)
-function usable(row: TagRow) {
+export function usable(row: TagRow) {
   return { ...row, artist: vale(row.artist), albumArtist: vale(row.albumArtist), album: vale(row.album), title: vale(row.title) }
 }
 
 /** Carpeta del artista de un tema (sin invitados; "Varios Artistas" para los compilados). */
-function folderArtistOf(row: TagRow): string {
+export function folderArtistOf(row: TagRow): string {
   const t = usable(row)
   return t.albumArtist && VARIOS.test(t.albumArtist.trim()) ? 'Varios Artistas' : variosName(mainArtist(t.albumArtist || t.artist || '', row.whole))
 }
 /** "Various Artists" como artista del tema también va a "Varios Artistas" (no a una carpeta aparte con el nombre en inglés). */
-const variosName = (a: string) => (VARIOS.test(a) ? 'Varios Artistas' : a)
+export const variosName = (a: string) => (VARIOS.test(a) ? 'Varios Artistas' : a)
 
 /**
  * Un compilado ("Varios Artistas") lleva su carpeta solo si sus temas están juntos donde están hoy: 3 o más en la misma carpeta, y
@@ -75,7 +76,7 @@ const variosName = (a: string) => (VARIOS.test(a) ? 'Varios Artistas' : a)
  * las descargas: "Saturday Night Party 80's", "Now #1s") van con su artista; si no, "Stayin' Alive" quedaba escondido en
  * "Varios Artistas/2021 - Saturday Night Party 80's" (repaso de criterios del 24/10).
  */
-const COMPILATION_HERE = 3
+export const COMPILATION_HERE = 3
 
 /**
  * Arma la ruta nueva (relativa a la carpeta de música) de un tema. null si le faltan los datos mínimos.
@@ -151,42 +152,7 @@ export class Organizer {
     const plan: OrganizePlan = { moves: [], alreadyOk: 0, skipped: [], extras: [], conflicts: 0, clashes: [] }
     const dejados = dejadosDe(this.db, 'carpetas') // "Dejar como está" (core/estado.ts): no se mueve, pero su lugar sigue ocupado
     const whole = wholeNames(this.db, rows); for (const r of rows) r.whole = whole // "Earth, Wind & Fire" no se corta en la coma
-    // Una sola carpeta por artista (y por disco) aunque los tags lo escriban distinto: en Windows "El Bordo" y "el bordo" son la
-    // misma carpeta, y "La Mona Jiménez" y "La Mona Jimenez" serían dos. Se usa la forma más común (mejor si no es todo minúscula
-    // o todo mayúscula); los tags no se tocan.
-    const spellings = new Map<string, Map<string, number>>()
-    const vote = (k: string, v: string | null) => { if (!v?.trim()) return; const m = spellings.get(k) ?? new Map<string, number>(); m.set(v.trim(), (m.get(v.trim()) ?? 0) + 1); spellings.set(k, m) }
-    // el mismo artista que usa la carpeta: un "artista del álbum" que es una página ("WwW.ZonaCumbieros.NeT") no cuenta, y si no
-    // "DE LA CALLE" quedaba sin votar con los "De La Calle" (en Windows, la misma carpeta escrita de dos formas)
-    const artistKey = (r: TagRow) => `a|${duoKey(folderArtistOf(r))}`
-    // en un compilado vota también el artista del tema: si el compilado no está junto, el tema va a la carpeta de su artista
-    // ("Ángel & Khriz" del compilado de GTA y "Angel y Khriz" suelto, en una sola carpeta)
-    const isVa = (r: TagRow) => !!r.albumArtist && VARIOS.test(r.albumArtist.trim())
-    const trackKey = (r: TagRow) => { const a = usable(r).artist; return a ? `a|${duoKey(variosName(mainArtist(a, whole)))}` : null }
-    for (const r of rows) {
-      vote(artistKey(r), folderArtistOf(r)); vote(`${artistKey(r)}|${loose(r.album ?? '')}`, r.album)
-      const k = isVa(r) ? trackKey(r) : null
-      if (k) vote(k, variosName(mainArtist(usable(r).artist!, whole)))
-    }
-    // la carpeta del artista con su nombre oficial (MusicBrainz: "ABBA", "a-ha"); si no está en internet, la forma que más usás
-    const official = officialSpelling(this.db, rows)
-    const officialOf = (k: string) => { for (const v of spellings.get(k)?.keys() ?? []) { const o = official(v); if (o) return o } return null }
-    const pick = (k: string, artist = false) => rankSpellings(spellings.get(k), artist ? officialOf(k) : null)
-    for (const r of rows) {
-      const a = pick(artistKey(r), true), al = r.album ? pick(`${artistKey(r)}|${loose(r.album)}`) : null
-      if (a && !isVa(r)) r.albumArtist = a // solo para la carpeta: el nombre del archivo usa el artista del tema
-      if (al) r.album = al
-      const k = isVa(r) ? trackKey(r) : null, ta = k ? pick(k, true) : null
-      if (ta) r.folderArtist = ta
-    }
-    // una colaboración de uno o dos temas va a la carpeta del primer artista si ese tiene una con más temas (el autor, 24/10), y
-    // también la de un tema suelto de un compilado ("Mi Gente" de J. Balvin & Willy William en "Chengue", de "Various": punto 1)
-    const perArtist = new Map<string, number>(), nameOf = new Map<string, string>()
-    for (const r of rows) if (!isVa(r)) { const f = folderArtistOf(r), k = duoKey(f); perArtist.set(k, (perArtist.get(k) ?? 0) + 1); nameOf.set(k, f) }
-    const vaFolder = (r: TagRow) => variosName(mainArtist(r.folderArtist ?? usable(r).artist ?? '', whole)) // como en targetFor
-    for (const r of rows) if (isVa(r) && vaFolder(r) && !nameOf.has(duoKey(vaFolder(r)))) nameOf.set(duoKey(vaFolder(r)), vaFolder(r))
-    const collab = collabTargets(nameOf.values(), (k) => perArtist.get(k) ?? 0, duoKey, (k) => nameOf.get(k) ?? null)
-    for (const r of rows) { const to = collab.get(duoKey(isVa(r) ? vaFolder(r) : folderArtistOf(r))); if (to && isVa(r)) r.folderArtist = to; else if (to) r.albumArtist = to }
+    unificarCarpetas(rows, whole, officialSpelling(this.db, rows)) // una carpeta por artista y por disco (organizer-unificar.ts)
     const taken = new Set(rows.map((r) => `${r.rootId}|${r.rel.toLowerCase()}`)) // destinos ocupados (por otro tema o por el mismo)
     const planned = new Set<string>()
     // quién va a cada destino: para avisar antes con quién choca un "(2)" (casi siempre es el mismo tema repetido)
@@ -284,7 +250,7 @@ export class Organizer {
     })
     res.moved = r.done.length
     if (res.moved) { res.batchId = batchId; anotarCreadas(this.db, 'organizar', batchId, this.rootPath, faltaban) }
-    res.failed = r.failed.map((x) => ({ rel: x.step.src, error: x.error }))
+    res.failed = r.failed.map((x) => ({ rel: x.step.src, error: x.error, rootId: x.step.rootId ?? undefined }))
     if (r.cancelled) { res.cancelled = true; return res }
     // lo que acompaña al disco (tapas, .cue): solo si sigue ahí y su lugar nuevo está libre (no pisa)
     const extras = plan.extras.filter((x) => {
@@ -294,7 +260,7 @@ export class Organizer {
     const e = await runMovesAsync(this.db, extras.map((x) => step(x.rootId, null, x.from, x.to)), deps)
     res.extras = e.done.length
     if (res.extras) { res.batchId = batchId; anotarCreadas(this.db, 'organizar', batchId, this.rootPath, faltaban) }
-    res.failed.push(...e.failed.map((x) => ({ rel: x.step.src, error: x.error })))
+    res.failed.push(...e.failed.map((x) => ({ rel: x.step.src, error: x.error, rootId: x.step.rootId ?? undefined })))
     // con `vaciar` (el Aplicar): las carpetas de donde salió todo quedan vacías y se sacan, anotadas en su tanda (core/restos.ts)
     if (opts.vaciar) res.carpetas = vaciarOrigen(this.db, this.rootPath, [...r.done, ...e.done].map((s) => ({ rootId: s.rootId!, from: s.src! })))
     return res

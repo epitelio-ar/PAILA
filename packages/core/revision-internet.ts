@@ -6,21 +6,22 @@
 // uno vacío (el autor, 13/11). Nada de esto toca archivos: escribe Aplicar.
 import type { Db } from './db'
 import type { Changes } from './changes'
-import { enLetrasLatinas, type MbProposal } from './musicbrainz'
+import { enLetrasLatinas, type MbFill, type MbProposal } from './musicbrainz'
 import type { Proposal } from './tagactions'
 import type { TidyReview } from '@paila/shared/types'
 import type { TidyRule } from '@paila/shared/tidy-profiles'
 import { CLAVE_REGLAS_NOMBRES, reglasGuardadas } from './tidy-reglas'
 import { apagar, claveCambio } from './revision-apagados'
+import { guardarAjuste, leerAjuste } from './datos/ajustes'
 
 const CLAVE = 'ordenar.internet'
 const CUANDO = 'ordenar.internet.at'
 /** Cada cuánto vuelve a buscar sola lo nuevo al entrar a Ordenar (lo ya buscado no se vuelve a pedir). */
 export const CADA = 24 * 60 * 60 * 1000
 
-const leer = (db: Db, k: string) => (db.prepare('SELECT value FROM settings WHERE key = ?').get(k) as { value: string } | undefined)?.value ?? null
+const leer = (db: Db, k: string) => leerAjuste(db, k)
 const guardar = (db: Db, k: string, v: string) =>
-  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(k, v)
+  guardarAjuste(db, k, v)
 
 /** Qué contestó: 'si' (buscá), 'no' (ahora no) o null (todavía no se le preguntó). */
 export function internetElegido(db: Db): 'si' | 'no' | null {
@@ -74,11 +75,24 @@ export function criterioMb(p: Pick<MbProposal, 'confidence' | 'suspicious' | 'al
   return p.confidence === 'alta' ? 'tildar' : 'dudoso'
 }
 
+/**
+ * El número de pista (D130b, 13/12): del disco que se propone, corre la suerte de ese disco (de una recopilación no se propone);
+ * del disco que ya dice el tag, tildado si la confianza es alta. Lo que puede estar mal (mb-pista.ts: caja de varios discos, otra
+ * edición lo tiene en otro lugar, choca con otro tema o con el nombre del archivo), sin tildar.
+ */
+export function criterioPista(p: Pick<MbProposal, 'confidence' | 'suspicious' | 'album'>, f: Pick<MbFill, 'desdeTag' | 'dudoso'>): QueHacer {
+  const base = f.desdeTag ? (p.confidence === 'alta' ? 'tildar' : 'dudoso') : criterioMb(p, 'album')
+  return base === 'tildar' && f.dudoso ? 'dudoso' : base
+}
+
 /** Lo que trae MusicBrainz, repartido con el criterio: seguro (tildado), dudoso (sin tildar) y lo que no se propone. */
 export function deMusicBrainz(props: MbProposal[]): { seguros: Proposal[]; dudosos: Proposal[]; descartados: Proposal[] } {
   const out = { seguros: [] as Proposal[], dudosos: [] as Proposal[], descartados: [] as Proposal[] }
   const lista = { tildar: out.seguros, dudoso: out.dudosos, descartar: out.descartados }
-  for (const p of props) for (const f of p.fills) lista[criterioMb(p, f.field, !!f.original)].push({ id: p.fileId, field: f.field, value: f.value, source: 'internet' })
+  for (const p of props) for (const f of p.fills) {
+    const q = f.field === 'track' ? criterioPista(p, f) : criterioMb(p, f.field, !!f.original)
+    lista[q === 'tildar' && f.dudoso ? 'dudoso' : q].push({ id: p.fileId, field: f.field, value: f.value, source: 'internet' })
+  }
   return out
 }
 

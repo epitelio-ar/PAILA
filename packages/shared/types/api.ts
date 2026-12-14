@@ -4,12 +4,12 @@ import type { TidyRule } from '../tidy-profiles'
 import type { NotaDesde } from '../nota-mala'
 import type { AdvInspectResult, AnalysisQueueView, OpLogEntry } from './avanzado'
 import type { CollectionStats, RecentAlbum } from './stats'
-import type { AnalysisDetail, AnalysisInsights, AppState, CollectionKind, FolderAnalysis, Intensity, IntensityInfo, RootInfo, ScanStatus, TrackExtras, TrackField } from './library'
+import type { AnalisisSoloApi, FlacNocheApi, AnalysisDetail, AnalysisInsights, AppState, CollectionKind, FolderAnalysis, Intensity, IntensityInfo, RootInfo, ScanStatus, TrackExtras, TrackField } from './library'
 import type { ApplyOptions, ApplyResult, EditableField, JournalBatch, MbProposal, MbStatus, PendingChange, SavedAction, TagAction, TidyProfileCount, TidyReport, TidyStep } from './tags'
 import type { CleanPreview, MergePreview, ExportOptions, ExportPlan, ExportResult, FolderProposal, ImproveProposal, PlaylistKind, PlaylistNode, SmartRules } from './playlists'
 import type { DupGroup, JunkReport, OrganizeBatch, OrganizeOptions, OrganizePlan, OrganizeResult, PurgeResult, SavingsReport, ShrinkResult, SpaceNode, TrashBatch, TrashItem, TrashResult, TrashSummary, TrashUsage } from './cleanup'
 import type { InboxItem, ReplaceCompare, ReplaceOptions, ReplaceUndoResult, ReplacementEntry, WishGroup, WishStatus } from './quality'
-import type { BpmStyle, Combina, CompatReport, ConvertResult, DeviceProfile, DjImportResult, DjTarget, GridEngineInfo, GridPlan, NextSuggestion, RekordboxExportOptions, RekordboxResult, SetCurve, Unreadable } from './dj'
+import type { BpmStyle, Combina, CompatReport, ConvertResult, DeviceProfile, DjImportResult, DjTarget, GridEngineInfo, GridPlan, GrillaApi, NextSuggestion, RekordboxExportOptions, RekordboxResult, SetCurve, Unreadable } from './dj'
 import type { InboxAddPlan, InboxAddResult, InboxApplyResult, InboxPlan, InboxResult, InboxWatchState, WantedCriteria, WantedFormat, WantedItem, WantedQue, WantedStatus } from './wanted'
 import type { LibraryStats, TableQuery } from '../tableview'
 import type { HistoryDetail, HistoryEntry, HistoryKind, HistoryUndoResult, JobState, RecoveryReport } from './history'
@@ -33,9 +33,9 @@ import type { PantallaApi } from './api-pantalla'
 import type { MudanzaApi } from './mudanza'
 import type { LearnedReport, LearnedState } from './junk'
 import type { DiagnosticPreviewFile } from './share'
-import type { DictEntry, DictImport, DiscogsKeyInput, KeyService, KeyTest, NamesStatus, OnlineKeysStatus } from './online'
-import type { ListenOptions, SetCandidate, SetTracklist, TrackInSet, TracklistFormat } from './sets'
-export interface PailaApi extends DiscosApi, TablaApi, TraerApi, LlevarApi, ArchivosApi, GenerosApi, EnergiaApi, PantallaApi, MudanzaApi, RecortarApi, RespaldosApi, ChequeoApi, SepararApi, NotasApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi, BuscarPailaApi, FaltanApi, ActualizacionesApi {
+import type { DictEntry, DictImport, DiscogsKeyInput, KeyService, KeyTest, NamesStatus, OnlineKeysStatus, SitiosApi } from './online'
+import type { ListenOptions, SetCandidate, SetTracklist, TrackIdApi, TrackInSet, TracklistFormat } from './sets'
+export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, DiscosApi, TablaApi, TraerApi, LlevarApi, ArchivosApi, GenerosApi, EnergiaApi, PantallaApi, MudanzaApi, RecortarApi, RespaldosApi, ChequeoApi, SepararApi, NotasApi, TrackIdApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi, BuscarPailaApi, FaltanApi, ActualizacionesApi, GrillaApi {
   getState(): Promise<AppState>
   /** Avisa que la biblioteca ya se ve (cuánto tardó en abrir: Exportar diagnóstico y scripts/arranque.ts). */
   uiLista(marcas: Record<string, number>): void
@@ -146,9 +146,9 @@ export interface PailaApi extends DiscosApi, TablaApi, TraerApi, LlevarApi, Arch
   /** Elegir la carpeta de modelos (beat-this/ y npm/). null = se canceló. */
   gridChooseModels(): Promise<GridEngineInfo | null>
   /** Cuánto tardaría la grilla de una playlist (null = toda la Música). */
-  gridPlan(playlistId: number | null, force: boolean, theirs?: boolean): Promise<GridPlan>
+  gridPlan(playlistId: number | 'musica' | null, force: boolean, theirs?: boolean): Promise<GridPlan>
   /** Calcula la grilla y los cues sugeridos (proceso en segundo plano 'grid'); `gridSkip`: «Saltear este» (el tema en curso queda sin grilla y sigue el próximo; false si no había ninguno). */
-  gridRun(playlistId: number | null, force: boolean, theirs?: boolean): Promise<{ done: number; failed: number; seconds: number }>; gridSkip(): Promise<boolean>
+  gridRun(playlistId: number | 'musica' | null, force: boolean, theirs?: boolean): Promise<{ done: number; failed: number; seconds: number }>; gridSkip(): Promise<boolean>
   /** Armado de set: la curva de una playlist y qué tema poner después de uno. */
   setCurve(playlistId: number): Promise<SetCurve>
   setNext(fromId: number, playlistId: number | null, energy: number): Promise<NextSuggestion[]>
@@ -249,7 +249,7 @@ export interface PailaApi extends DiscosApi, TablaApi, TraerApi, LlevarApi, Arch
   pathForFile(file: File): string
   spaceTree(): Promise<SpaceNode>
   spaceJunk(): Promise<JunkReport>
-  spaceTrash(items: { rootId: number; rel: string }[]): Promise<{ batchId: number | null; moved: number; failed: { rel: string; error: string }[] }>; spaceEmpty(items: { rootId: number; rel: string }[]): Promise<{ batch: number | null; removed: number; failed: { rel: string; error: string }[] }>
+  spaceEmpty(items: { rootId: number; rel: string }[]): Promise<{ batch: number | null; removed: number; failed: { rel: string; error: string }[] }>
   spaceSavings(): Promise<SavingsReport>
   spaceDuplicateSavings(): Promise<{ groups: number; bytes: number }>
   spaceShrink(): Promise<ShrinkResult>

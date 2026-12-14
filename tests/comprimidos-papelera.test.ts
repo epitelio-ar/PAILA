@@ -166,6 +166,19 @@ describe('Mandar el comprimido a la papelera', () => {
     expect(after.whyNot).toMatch(/se vació la papelera/)
   })
 
+  // revisión de código del 13/12, m12: una tanda con comprimidos de dos carpetas de música miraba una sola para decir si se deshace
+  it('una tanda de dos carpetas de música: se puede restaurar si alguna está a mano (no solo la primera)', () => {
+    const rid = lib.roots()[0].id
+    const ins = lib.db.prepare('INSERT INTO archive_trashed (batch, archive_id, root_id, rel, size, mtime, trash_rel, at) VALUES (?, NULL, ?, ?, 1, 0, ?, ?)')
+    ins.run(9999, 424242, 'A en otro disco.zip', '_PAILA/papelera/x/A en otro disco.zip', '2026-12-13T10:00:00Z') // un disco que no está
+    ins.run(9999, rid, 'B aca.zip', '_PAILA/papelera/x/B aca.zip', '2026-12-13T10:00:00Z')
+    const e = tr.history().find((x) => x.id === 9999)!
+    expect(e).toMatchObject({ canUndo: true, whyNot: null })
+    lib.db.prepare('UPDATE archive_trashed SET restored_at = ? WHERE batch = 9999 AND root_id = ?').run('2026-12-13T11:00:00Z', rid)
+    expect(tr.history().find((x) => x.id === 9999)).toMatchObject({ canUndo: false }) // lo que falta es del disco que no está
+    lib.db.prepare('DELETE FROM archive_trashed WHERE batch = 9999').run()
+  })
+
   it('un corte en medio: si ya llegó a la papelera se anota; si no, sigue en su lugar', async () => {
     const j = new OpJournal(lib.db)
     const src1 = path.join(M, 'Discos', 'Corte1.zip'), dst1 = path.join(M, '_PAILA', 'papelera', 'x', 'Discos', 'Corte1.zip')

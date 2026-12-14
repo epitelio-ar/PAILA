@@ -83,7 +83,7 @@ describe('sockseek 4.0: dónde quedó lo bajado', () => {
 })
 
 describe('sockseek 4.0: los argumentos', () => {
-  const base = { csvPath: 'l.txt', options: { calidad: 'buena' } as never, lista: true, jobs: 10, juntas: 2 }
+  const base = { csvPath: 'l.txt', outputDir: null, options: { calidad: 'buena' } as never, lista: true, jobs: 10, juntas: 2 }
   it('sin --concurrent-jobs (no existe en la 4.0); la 3.x lo sigue teniendo', () => {
     expect(buildArgs({ ...base, v4: true })).not.toContain('--concurrent-jobs')
     expect(buildArgs(base)).toContain('--concurrent-jobs')

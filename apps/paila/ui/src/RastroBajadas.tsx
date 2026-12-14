@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { pedidoNuevo } from './pedidoNuevo'
 import { GRUPOS_RASTRO, type DetalleRastro, type FaltaQueVuelve, type GrupoRastro, type ListaRastro, type RastroTema, type ResultadoRastro } from '@paila/shared/types'
 import { fechaHora, num } from '@paila/shared/idioma'
-import { Aviso, Boton, Info, Pildora } from '@paila/diseno'
+import { Aviso, Boton, Info, Pildora, Cargando } from '@paila/diseno'
 import { ConfirmarBoton } from './Confirmar'
 import { TemaFicha } from './ficha'
 import { toast } from './toast'
@@ -91,7 +91,7 @@ export default function RastroBajadas({ pedido }: { pedido?: { id: string; at: n
           <Info tip={T.sinTerminarTip} />
         </p>
       )}
-      {abierta && id && !d && <p className="muted">{T.cargando}</p>}
+      {abierta && id && !d && <Cargando>{T.cargando}</Cargando>}
       {d && <Resumen d={d} ocupado={ocupado} onRecuperar={recuperar} onDeshacer={deshacer} />}
     </details>
   )

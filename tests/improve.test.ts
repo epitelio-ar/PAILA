@@ -9,14 +9,15 @@ import { Library } from '@paila/core/library'
 import { findFfprobe } from '@paila/core/probe'
 import { Playlists } from '@paila/core/playlists'
 import { Improver } from '@paila/core/improve'
-import { analyzeFile } from '@paila/core/analysis/analyze'
+import { analyzeFile, analyzePrints } from '@paila/core/analysis/analyze'
+import { idDe } from './fixtures/temas'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 let dir: string
 let lib: Library
 let pl: Playlists
 let imp: Improver
-const id = (n: string) => lib.tracks().find((r) => String(r[2]).endsWith(n))![0] as number
+const id = (n: string) => idDe(lib, n)
 const tone = (rel: string, extra: string[], meta: Record<string, string>) => {
   const out = path.join(dir, 'M', ...rel.split('/'))
   fs.mkdirSync(path.dirname(out), { recursive: true })
@@ -33,7 +34,7 @@ beforeAll(async () => {
   await lib.addRoot(path.join(dir, 'M'), [{ rel: '', kind: 'musica' }])
   await lib.scan()
   // se analiza para tener nota (con el motor real)
-  await lib.analyze({ full: analyzeFile }, ffmpeg, 2)
+  await lib.analyze({ full: analyzeFile, prints: analyzePrints }, ffmpeg, 2)
   pl = new Playlists(lib.db, (i) => lib.trackPath(i))
   imp = new Improver(lib.db)
 }, 120_000)

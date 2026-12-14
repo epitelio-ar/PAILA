@@ -23,7 +23,6 @@ const T = textos({
     es: 'Para que no haya saltos de volumen entre un tema y otro (o entre un disco viejo y uno nuevo) en los reproductores que lo respetan. PAILA lo calcula con la medición de volumen del análisis {lufs} y lo guarda **solo como dato en el tag**: el sonido no se toca.',
     en: "So there are no jumps in volume from one track to the next (or between an old album and a new one) in players that respect it. PAILA works it out from the volume measured by the analysis {lufs} and saves it **only as a value in the tag**: the sound isn't touched.",
   },
-  queEs: { es: ' ¿Qué es ReplayGain? ⓘ', en: ' What is ReplayGain? ⓘ' },
   aviso: { es: 'Rekordbox y los equipos de DJ no usan ReplayGain (Rekordbox tiene su propio "Auto Gain"): esto es para escuchar en casa, en el celular o en un servidor de música.', en: "Rekordbox and DJ decks don't use ReplayGain (Rekordbox has its own \"Auto Gain\"): this is for listening at home, on your phone or on a music server." },
   unidad: { es: 'temas', en: 'tracks' },
   cancelar: { es: 'Cancelar', en: 'Cancel' },
@@ -50,6 +49,16 @@ const T = textos({
   corrige: { es: (d: string) => `Corrige el de otro programa (${d})`, en: (d: string) => `Fixes the one from another program (${d})` },
 })
 
+/** La explicación de la pantalla, para «Cómo funciona» (antes iba suelta arriba, con el aviso de Rekordbox en una caja: era la única
+ * pantalla de Sonido sin «Cómo funciona», y en una notebook el botón quedaba abajo de todo; pasada de diseño, 13/12). */
+export function GainAyuda() {
+  return (<>
+    <p className="muted small"><Rico texto={T.intro} partes={{ lufs: <Info tip={T.lufs} /> }} /></p>
+    <p className="muted small">{T.what}</p>
+    <p className="muted small">{T.aviso}</p>
+  </>)
+}
+
 export default function AlbumsGain({ onStaged }: { onStaged: () => void }) {
   const job = useJob('gain')
   const [plan, setPlan] = useState<GainPlan | null>(null)
@@ -63,14 +72,9 @@ export default function AlbumsGain({ onStaged }: { onStaged: () => void }) {
   }
 
   return (<>
-    <p className="muted small">
-      <Rico texto={T.intro} partes={{ lufs: <Info tip={T.lufs} /> }} />
-      <span className="info" title={T.what}>{T.queEs}</span>
-    </p>
-    <div className="callout small">{T.aviso}</div>
     {job && <JobPanel job={job} unit={T.unidad} onDismiss={() => window.paila.dismissJob('gain')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('gain')}>{T.cancelar}</Boton>}</JobPanel>}
     <div className="row">
-      <Boton disabled={!!job?.running} onClick={calc}>{job?.running ? T.calculando : plan ? T.calcularDeNuevo : T.calcular}</Boton>
+      <Boton variant={plan ? 'ghost' : undefined} disabled={!!job?.running} onClick={calc}>{job?.running ? T.calculando : plan ? T.calcularDeNuevo : T.calcular}</Boton>
       {plan && plan.ready > 0 && <Boton onClick={() => stage()}>{T.proponer(n(plan.ready))}</Boton>}
       {plan && plan.wrong > 0 && <Boton variant="ghost" onClick={() => stage(true)} title={T.wrong}>{T.arreglarMal(n(plan.wrong))}</Boton>}
     </div>

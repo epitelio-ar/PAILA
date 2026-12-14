@@ -4,6 +4,8 @@
 // tema cuando "Completar desde internet" los buscó en Deezer: eso es un emparejamiento seguro (core/listmatch.ts).
 import type { Db } from './db'
 import { OnlineCache } from './online/http'
+import { Fila, conCorte, type Pedido } from './online/motor'
+import type { Avance } from './online/avance'
 import type { Deezer } from './online/sources'
 import type { RecHit } from './online/hits'
 import { recKey } from './official-findings'
@@ -21,26 +23,16 @@ export function isrcsToAsk(db: Db, isrcs: string[]): string[] {
   return [...new Set(isrcs)].filter((i) => !cache.get('deezer', isrcKey(i)))
 }
 
-/** Pregunta a Deezer los ISRC que faltan. Si se corta internet, para (lo ya preguntado queda guardado). */
-export async function lookupIsrcs(db: Db, isrcs: string[], deezer: Deezer, onProgress?: (done: number, total: number) => void, cancelled: () => boolean = () => false): Promise<{ asked: number; found: number }> {
-  const cache = new OnlineCache(db)
+/**
+ * Pregunta a Deezer los ISRC que faltan, con la fila del motor común (online/motor.ts). Si se corta internet (5 fallas
+ * seguidas), para: lo ya preguntado queda guardado.
+ */
+export async function lookupIsrcs(db: Db, isrcs: string[], deezer: Deezer, onProgress?: (p: Avance) => void, cancelled: () => boolean = () => false): Promise<{ asked: number; found: number }> {
   const todo = isrcsToAsk(db, isrcs)
-  let asked = 0, found = 0, fails = 0
-  for (const i of todo) {
-    if (cancelled()) break
-    try {
-      const r = await deezer.byIsrc(i)
-      cache.put('deezer', isrcKey(i), 'ok', r)
-      if (r) found++
-      fails = 0
-    } catch (e) {
-      cache.put('deezer', isrcKey(i), 'error', { error: (e as Error).message })
-      if (++fails >= 5) break
-    }
-    asked++
-    onProgress?.(asked, todo.length)
-  }
-  return { asked, found }
+  const p: Avance = { done: 0, total: todo.length, current: '', found: 0 }
+  const fila = new Fila({ done: 0, total: todo.length }, { cache: new OnlineCache(db), tablero: p, avisar: () => onProgress?.({ ...p }), vivo: () => !cancelled(), hallado: () => { p.found++ } })
+  await conCorte(cancelled, [deezer.http], () => fila.correr(todo.map((i): Pedido => ({ area: 'deezer', key: isrcKey(i), item: i, label: '', ask: () => deezer.byIsrc(i) }))))
+  return { asked: p.done, found: p.found }
 }
 
 /** El índice: tema de Deezer → archivos tuyos que lo dieron al buscarlos (por sus tags o por el nombre del archivo). */

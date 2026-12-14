@@ -1,16 +1,18 @@
-// Pantalla "Tracklist de sets" (MASTERPLAN-3, punto 5): elegir un set, un enganchado o un recital, escucharlo y ver qué
+// «Sets de tu biblioteca», una pestaña de Track ID (TrackId.tsx; antes la pantalla "Tracklist de sets", MASTERPLAN-3, punto 5): elegir un set, un enganchado o un recital, escucharlo y ver qué
 // temas suenan y desde qué minuto; corregir a mano (quitar, confirmar, escribir), escuchar cada entrada y sacarlo como
 // texto, .cue o CSV, al comentario del tag (por Cambios pendientes) o como cue points para Rekordbox.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pausarReproductor } from './pausarReproductor'
 import type { SetCandidate, SetTracklist, TrackInSet, TracklistFormat } from '@paila/shared/types'
-import { Aviso, Boton, Cabecera, Casilla, Icon, Info, PantallaVacia, Pildora, Rico, type TonoPildora } from '@paila/diseno'
+import { Aviso, Boton, Cabecera, Casilla, Icon, Info, PantallaVacia, Pildora, Rico, type TonoPildora, Cargando } from '@paila/diseno'
 import { textos, num, plural, fechaHora } from '@paila/shared/idioma'
 import { JobPanel, useJob, CancelarTrabajo } from './jobs'
 import { toast } from './toast'
 import { TemaFicha } from './ficha'
+import AvisoAcoustid from './AvisoAcoustid'
 
 const T = textos({
+  sub: { es: 'Qué temas suenan en un set, un enganchado o un recital, y desde qué minuto.', en: 'Which tracks play in a set, a mix or a concert, and from which minute.' },
   intro: {
     es: 'Elegí un archivo largo (un set de DJ, un enganchado, un recital): PAILA lo escucha entero y lo compara con tu biblioteca por cómo suena, como hace con los duplicados. Dice qué temas suenan y desde qué minuto. No cambia nada del archivo.',
     en: 'Pick a long file (a DJ set, a mix, a concert): PAILA listens to the whole thing and compares it with your library by how it sounds, like it does with duplicates. It tells you which tracks play and from which minute. It changes nothing in the file.',
@@ -59,7 +61,7 @@ const T = textos({
   dudoso: { es: 'dudoso', en: 'doubtful' },
   pctSufijo: { es: ' %', en: '%' },
   // pantalla
-  titulo: { es: 'Tracklist de sets', en: 'Set tracklists' },
+  titulo: { es: 'Sets de tu biblioteca', en: 'Sets in your library' },
   sinSets: { es: 'No encontré sets en tu biblioteca', en: 'No sets found in your library' },
   sinSetsTexto: {
     es: 'Acá aparecen los archivos largos que son un set, un enganchado o un recital: los de más de 40 minutos, y los de más de 15 que dicen "set", "enganchado", "mix", "en vivo" o "recital" en el nombre.',
@@ -131,7 +133,7 @@ const clock = (s: number) => { const t = Math.max(0, Math.round(s)), h = Math.fl
 const pct = (r: number) => (Math.abs(r - 1) < 0.015 ? '' : `${r > 1 ? '+' : ''}${Math.round((r - 1) * 100)}${T.pctSufijo}`)
 const GRID = { display: 'grid', gridTemplateColumns: '64px 1fr 110px 92px 58px 210px', gap: 8, alignItems: 'center' } as const
 
-export default function Tracklist({ onStaged }: { onStaged: () => void }) {
+export default function Tracklist({ onStaged, embebido }: { onStaged: () => void; embebido?: boolean }) {
   const [sets, setSets] = useState<SetCandidate[] | null>(null)
   const [id, setId] = useState<number | null>(null)
   const [t, setT] = useState<SetTracklist | null>(null)
@@ -172,16 +174,16 @@ export default function Tracklist({ onStaged }: { onStaged: () => void }) {
   }
   const out = (what: string, p: Promise<unknown>) => p.then((r) => { if (r != null) toast(what, 'ok') }).catch((e) => toast((e as Error).message, 'error'))
 
-  if (sets && !sets.length) return <div className="page"><PantallaVacia titulo={T.sinSets}>{T.sinSetsTexto}</PantallaVacia></div>
+  if (sets && !sets.length) return <div className={embebido ? undefined : 'page'}>{!embebido && <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} />}<PantallaVacia titulo={T.sinSets}>{T.sinSetsTexto}</PantallaVacia></div>
   const cur = sets?.find((s) => s.fileId === id)
   const shown = t?.entries.filter((e) => e.source && !e.hidden && (e.confidence !== 'baja' || e.confirmed || e.source === 'mano')).length ?? 0
   const doubtful = t?.entries.filter((e) => e.source && !e.hidden && e.confidence === 'baja' && !e.confirmed && e.source !== 'mano').length ?? 0
   const gaps = t?.entries.filter((e) => !e.source).length ?? 0
 
   return (
-    <div className="page">
-      <Cabecera nivel={2} titulo={T.titulo} info={T.intro} />
-      {!sets ? <div className="spinner" /> : (
+    <div className={embebido ? 'trackid-sets' : 'page'}>
+      {embebido ? <p className="muted small">{T.intro}</p> : <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={T.intro} />}
+      {!sets ? <Cargando /> : (
         <div className="row">
           <select value={id ?? ''} onChange={(e) => setId(Number(e.target.value))} style={{ maxWidth: 520 }}>
             {sets.map((s) => <option key={s.fileId} value={s.fileId}>{T.opcion(s.rel.split('/').pop() ?? '', s.minutes, s.madeAt ? s.found : null)}</option>)}
@@ -189,13 +191,14 @@ export default function Tracklist({ onStaged }: { onStaged: () => void }) {
           {cur && <span className="muted small ellipsis" title={cur.rel}>{cur.why}</span>}
         </div>
       )}
+      <AvisoAcoustid />
       <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
         <Casilla checked={speeds} onChange={setSpeeds} label={T.otrasVelocidades} detail={T.otrasVelocidadesDetalle} info={T.velocidades} />
         <Casilla checked={internet && can.acoustid} disabled={!can.acoustid} onChange={setInternet} label={T.buscarInternet}
           detail={can.acoustid ? T.acoustidDetalle(can.audd) : T.necesitaClave} info={T.internet} />
       </div>
       <div className="row">
-        <Boton disabled={id == null || !!job?.running} onClick={listen}>{t ? T.escucharDeNuevo : T.escucharSet}</Boton>
+        <Boton variant={t ? 'ghost' : undefined} disabled={id == null || !!job?.running} onClick={listen}>{t ? T.escucharDeNuevo : T.escucharSet}</Boton>
         <span className="muted small">{T.unaHora} <Info tip={T.carpeta} /></span>
       </div>
       {job && (job.running || !t) && <JobPanel job={job} unit="%"><CancelarTrabajo job={job} tipo="tracklist" /></JobPanel>}

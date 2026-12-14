@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import path from 'node:path'
 // @ts-expect-error el script es .mjs sin tipos
-import { duracion, fallas, leerLaboratorio, paso, patron, pesados, resumen } from '../scripts/verificar.mjs'
+import { avisoSinCommitear, duracion, fallas, lentos, leerLaboratorio, paso, patron, pesados, resumen } from '../scripts/verificar.mjs'
 
 const RAIZ = path.join(__dirname, '..')
 const informe = (estados: Record<string, string>) => ({
@@ -73,5 +73,29 @@ describe('verificar: el resumen', () => {
     expect(r.split('\n').length).toBeLessThan(25)
     expect(duracion(59_400)).toBe('59 s')
     expect(duracion(120_000)).toBe('2 min')
+  })
+
+  it('sobre la foto fija: el título dice de qué commit, y lo que no está commiteado se avisa con qué hacer', () => {
+    expect(resumen([{ nombre: 'Tipos', bien: true, ms: 1000 }], { foto: 'abc12345' })).toContain('Verificación (completa) de la foto fija abc12345')
+    expect(avisoSinCommitear([])).toBe('')
+    const a = avisoSinCommitear([' M scripts/verificar.mjs', '?? tests/nuevo.test.ts'])
+    expect(a).toMatch(/hay 2 archivos sin commitear que NO entran/)
+    expect(a).toContain('scripts/verificar.mjs')
+    expect(a).toContain('--con-cambios')
+    expect(avisoSinCommitear(Array.from({ length: 10 }, (_, i) => ` M a${i}.ts`))).toContain('… y 2 más')
+  })
+
+  it('si los tests rápidos fallan, lo pesado no corrió: se dice, y no cuenta como que falló', () => {
+    const r = resumen([
+      { nombre: 'Tests rápidos', bien: false, ms: 40_000, resumen: '1 fallan de verdad' },
+      { nombre: 'Tests pesados', salteado: true, bien: false, ms: 0, resumen: 'antes hay que arreglar los tests rápidos' },
+    ])
+    expect(r).toMatch(/Tests pesados\s+—\s+no corrió\s+antes hay que arreglar/)
+    expect(r).toContain('Falló: tests rápidos. El detalle')
+  })
+
+  it('un test rápido que tarda mucho se avisa, para anotarlo en tests/pesados.ts', () => {
+    const f = (n: string, ms: number) => ({ name: path.join(RAIZ, 'tests', n), startTime: 1000, endTime: 1000 + ms, assertionResults: [] })
+    expect(lentos({ testResults: [f('a.test.ts', 900), f('b.test.ts', 31_000), f('c.test.ts', 25_000)] })).toEqual([{ archivo: 'tests/b.test.ts', ms: 31_000 }, { archivo: 'tests/c.test.ts', ms: 25_000 }])
   })
 })

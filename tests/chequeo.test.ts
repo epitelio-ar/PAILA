@@ -41,7 +41,7 @@ describe('cada control', () => {
     expect(discoDe('D:\\Música\\Rock')).toBe('D:')
   })
   it('las claves: sin clave (opcional), anda, sin internet, rechazada; nunca llevan el valor', () => {
-    expect(controlClave('lastfm', { hay: false })).toMatchObject({ estado: 'info', resumen: 'Sin clave (es opcional): PAILA busca sin Last.fm.' })
+    expect(controlClave('discogs', { hay: false })).toMatchObject({ estado: 'info', resumen: 'Sin clave (es opcional): PAILA busca sin Discogs.' })
     expect(controlClave('discogs', { hay: true, ok: true }).estado).toBe('ok')
     expect(controlClave('acoustid', { hay: true, ok: false, sinInternet: true }).estado).toBe('atencion')
     const mal = controlClave('discogs', { hay: true, ok: false, msg: 'Discogs no aceptó la clave (respondió 401)' })
@@ -97,14 +97,14 @@ describe('qué error lleva a qué control (los avisos sin abrir el Chequeo)', ()
 describe('todo junto, con sondas inventadas', () => {
   const sondas = (napia: Awaited<ReturnType<Sondas['napia']>>, veces = { napia: 0 }): Sondas => ({
     responde: async () => true, escribir: async (d) => (d.startsWith('D:') ? 'EACCES' : null), libre: async () => 50e9,
-    clave: async (s) => (s === 'lastfm' ? { hay: false } : { hay: true, ok: true }), musicbrainz: async () => null, base: async () => ({ problemas: [] }),
+    clave: async (s) => (s === 'discogs' ? { hay: false } : { hay: true, ok: true }), musicbrainz: async () => null, base: async () => ({ problemas: [] }),
     napia: async () => { veces.napia++; return napia },
   })
   const entrada = { ffmpeg: 'ffmpeg', ffprobe: 'ffprobe', datos: 'C:\\datos', soloMirar: false, raices: [{ path: 'D:\\Música', nombre: 'D:\\Música', available: true }] }
   it('en su orden, cada uno apenas termina, y NAPIA se mira una sola vez para sus dos controles', async () => {
     const veces = { napia: 0 }, llegaron: string[] = []
     const r = await chequear(entrada, sondas({ firewall: null, router: 'no' }, veces), (c) => llegaron.push(c.id))
-    expect(r.map((c) => c.id)).toEqual(['programas', 'datos', 'carpetas', 'espacio', 'base', 'musicbrainz', 'clave-discogs', 'clave-acoustid', 'clave-lastfm', 'napia-firewall', 'napia-puerto'])
+    expect(r.map((c) => c.id)).toEqual(['programas', 'datos', 'carpetas', 'espacio', 'base', 'musicbrainz', 'clave-discogs', 'clave-acoustid', 'napia-firewall', 'napia-puerto'])
     expect(llegaron.sort()).toEqual(r.map((c) => c.id).sort())
     expect(veces.napia).toBe(1)
     expect(r.find((c) => c.id === 'carpetas')?.estado).toBe('mal')

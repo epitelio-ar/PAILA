@@ -19,7 +19,7 @@ const T = textos({
   },
   deTemas: { es: (k: number) => `· de ${n(k)} temas reconocidos por el sonido`, en: (k: number) => `· from ${cant(k, 'track', 'tracks')} recognized by sound` },
   apagada: { es: ' · la regla está apagada', en: ' · the rule is off' },
-  sinReconocidos: { es: 'Todavía no hay temas reconocidos por el sonido: hace falta la clave de AcoustID y buscar en «Completar desde internet».', en: 'No tracks have been recognized by sound yet: you need the AcoustID key, then search in "Fill in from the internet".' },
+  sinReconocidos: { es: 'Todavía no hay temas reconocidos por el sonido: hace falta la clave de AcoustID y buscar los nombres oficiales arriba, en «Desde internet».', en: 'No tracks have been recognized by sound yet: you need the AcoustID key, then look up the official names above, in "From the internet".' },
   ninguna: { es: 'Por ahora no aprendió ninguna: en tu biblioteca no hay basura repetida que no saque ya la lista fija.', en: 'It has not learned any yet: your library has no repeated junk that the fixed list does not already remove.' },
   vista: {
     es: (donde: string, t: number, a: number, c: number, pct: number, ap: number) => `· ${donde} · vista de más en ${n(t)} temas de ${n(a)} artistas y ${n(c)} carpetas (${pct} %) · se saca en ${n(ap)} temas`,

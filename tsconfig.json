@@ -7,6 +7,8 @@
     "jsx": "react-jsx",
     "strict": true,
     "noUnusedLocals": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
@@ -14,5 +16,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["apps/paila/electron", "apps/paila/ui/src", "apps/paila/electron.vite.config.ts", "apps/napia/electron", "apps/napia/ui/src", "apps/napia/electron.vite.config.ts", "packages", "scripts"]
+  "include": ["apps/paila/electron", "apps/paila/ui/src", "apps/paila/electron.vite.config.ts", "apps/napia/electron", "apps/napia/ui/src", "apps/napia/electron.vite.config.ts", "packages", "scripts", "tests", "vitest.config.ts"]
 }

@@ -1,4 +1,4 @@
-// Tests del resumen de la pantalla Análisis (core/insights.ts): con los índices de la migración v18 da lo mismo que las
+// Tests del resumen del análisis (core/insights.ts): con los índices de la migración v18 da lo mismo que las
 // consultas de antes (una por número, recorriendo la tabla entera), y las consultas usan los índices.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -46,55 +46,24 @@ function seed(db: Db) {
 function before(db: Db) {
   const one = <T>(sql: string, ...p: (string | number)[]) => db.prepare(sql).get(...p) as T
   const since = new Date(Date.now() - 5 * 60_000).toISOString()
-  const flagCount = (...flags: string[]) => one<{ n: number }>(`SELECT COUNT(*) n FROM analysis a JOIN files f ON f.id = a.file_id WHERE (${flags.map(() => "(',' || COALESCE(a.flags,'') || ',') LIKE ?").join(' OR ')}) AND f.kind != 'produccion' AND ${visible('f')}`, ...flags.map((f) => `%,${f},%`)).n
   return {
     total: one<{ n: number }>(`SELECT COUNT(*) n FROM files f WHERE f.error IS NULL AND f.kind != 'produccion' AND ${visible('f')}`).n,
     done: one<{ n: number }>(`SELECT COUNT(*) n FROM analysis a JOIN files f ON f.id = a.file_id WHERE f.kind != 'produccion' AND ${visible('f')} AND a.version >= ?`, ANALYSIS_VERSION).n,
     recentN: one<{ n: number }>(`SELECT COUNT(*) n FROM analysis a JOIN files f ON f.id = a.file_id WHERE f.kind != 'produccion' AND ${visible('f')} AND a.analyzed_at > ?`, since).n,
     prints: pendingPrints(db),
-    fakeLossless: flagCount('fake_lossless', 'maybe_transcoded'), upscaled: flagCount('upscaled', 'reencoded'),
   }
 }
 
-const hoy = () => `f.kind != 'produccion' AND ${visible('f')}`
-
-describe('resumen de Análisis', () => {
+describe('resumen del análisis', () => {
   db = openDb(path.join(dir, 'paila.db'))
   seed(db)
 
   it('da lo mismo que las consultas de antes', () => {
     const now = insights(db), old = before(db)
-    expect({ total: now.total, done: now.done, recentN: Math.round(now.perMinute * 5), prints: now.prints, fakeLossless: now.curiosities.fakeLossless, upscaled: now.curiosities.upscaled })
+    expect({ total: now.total, done: now.done, recentN: Math.round(now.perMinute * 5), prints: now.prints })
       .toEqual({ ...old, recentN: old.recentN })
     expect(now.total).toBeGreaterThan(100)
     expect(now.prints).toBeGreaterThan(0)
-    // con empate de BPM gana siempre el mismo: el tema más nuevo
-    const fastest = db.prepare(`SELECT f.title FROM analysis a JOIN files f ON f.id = a.file_id WHERE a.bpm < 220 AND f.kind = 'musica' AND ${visible('f')} ORDER BY a.bpm DESC, a.file_id DESC LIMIT 1`).get() as { title: string | null }
-    expect(now.curiosities.fastest?.bpm).toBe(219)
-    if (fastest.title) expect(now.curiosities.fastest?.title).toBe(fastest.title)
-  })
-
-  it('las consultas usan los índices (no recorren la tabla entera)', () => {
-    const plan = (sql: string) => (db.prepare('EXPLAIN QUERY PLAN ' + sql).all() as { detail: string }[]).map((r) => r.detail).join(' | ')
-    expect(plan(`SELECT f.id FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE f.kind != 'produccion' AND ${visible('f')} ORDER BY a.analyzed_at DESC, a.file_id DESC LIMIT 12`)).toContain('analysis_analyzed_at')
-    const hoy = `f.kind != 'produccion' AND ${visible('f')}`
-    expect(plan(`SELECT a.grade, COUNT(*) n FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE a.grade IS NOT NULL AND ${hoy} GROUP BY a.grade`)).toContain('analysis_grade')
-    expect(plan(`SELECT COUNT(*) n FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE a.flags IS NOT NULL AND (',' || a.flags || ',') LIKE '%,x,%' AND ${hoy}`)).toContain('analysis_flags')
-    expect(plan(`SELECT a.bpm FROM analysis a CROSS JOIN files f ON f.id = a.file_id WHERE a.bpm IS NOT NULL AND f.kind = 'musica' AND ${visible('f')} AND a.bpm < 220 ORDER BY a.bpm DESC, a.file_id DESC LIMIT 1`)).toContain('analysis_bpm')
-  })
-
-  // Auditoría del 09/12: en la biblioteca del autor las notas de Análisis sumaban 4.606 temas con 3.117 analizados,
-  // porque contaban también lo que estaba en la papelera, lo desaparecido y Producción.
-  it('las notas, las curiosidades y los tonos cuentan solo lo que está hoy en tu música', () => {
-    const r = insights(db)
-    const n = (sql: string) => (db.prepare(sql).get() as { n: number }).n
-    const suma = Object.values(r.grades).reduce((a, b) => a + b, 0)
-    expect(suma).toBe(n(`SELECT COUNT(*) n FROM analysis a JOIN files f ON f.id = a.file_id WHERE a.grade IS NOT NULL AND ${hoy()}`))
-    expect(suma).toBeLessThanOrEqual(r.total + n(`SELECT COUNT(*) n FROM files f WHERE f.error IS NOT NULL AND ${hoy()}`))
-    // la base de prueba tiene notas en temas que ya no se ven: antes entraban en la cuenta
-    expect(n('SELECT COUNT(*) n FROM analysis WHERE grade IS NOT NULL')).toBeGreaterThan(suma)
-    const tonos = n(`SELECT COUNT(*) n FROM analysis a JOIN files f ON f.id = a.file_id WHERE a.camelot = '${r.curiosities.topKeys[0].camelot}' AND ${hoy()}`)
-    expect(r.curiosities.topKeys[0].n).toBe(tonos)
   })
 
   it('los conteos de pendientes usan el índice "resumen" (v41) y dan lo mismo que recorriendo la tabla', () => {

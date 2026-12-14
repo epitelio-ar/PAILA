@@ -1,6 +1,6 @@
 // El vigía de trabas (el autor, 08/12: «el botón de "no son repetidos" clava un segundo el programa»): mide cuánto tarda cada
 // pedido de la ventana en el proceso principal y avisa cuando algo lo deja ocupado más de la cuenta. Mientras el proceso principal
-// está ocupado, la ventana no recibe respuestas: se ve clavada. Lo pone electron/vigia-ipc.ts; acá queda lo que no depende de Electron.
+// está ocupado, la ventana no recibe respuestas: se ve clavada. Lo pone electron/pedidos.ts; acá queda lo que no depende de Electron.
 
 /** Un pedido que tardó: su canal, la parte que corrió de una (traba) y el total hasta contestar (ms). */
 export interface Medida { canal: string; traba: number; total: number }

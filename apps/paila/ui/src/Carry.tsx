@@ -1,18 +1,17 @@
 // Pantalla "Llevar la música": celular (copiar convirtiendo), auto (pendrive), reproductores de PC (.m3u8) y servidores
 // caseros (chequeo "listo para tu servidor"). Los originales nunca se tocan: todo se copia o se escribe en otra carpeta.
-import { useState } from 'react'
-import type { M3uResult, PlaylistNode } from '@paila/shared/types'
+import { useEffect, useState } from 'react'
+import { TODA_LA_MUSICA, type M3uResult, type PlaylistNode } from '@paila/shared/types'
 import type { PageKey } from './nav'
 import { n } from './format'
 import { toast } from './toast'
 import { ExportModal } from './PlaylistTools'
 import CarryPhone from './CarryPhone'
 import CarryServer from './CarryServer'
-import { Aviso, Boton, Caja, Info, Cabecera, Rico } from '@paila/diseno'
+import { Aviso, Boton, Caja, Info, Cabecera, Rico, type IconName } from '@paila/diseno'
+import { elegirDestino, useDestino, type Destino } from './llevarDestino'
 import { cant, plural, textos } from '@paila/shared/idioma'
 import { ConfirmarBoton, Resultado } from './Confirmar'
-import { irASeccion } from './nav'
-import { useProfile } from './profile'
 
 const T = textos({
   tCelular: { es: 'Celular', en: 'Phone' },
@@ -22,8 +21,6 @@ const T = textos({
   tPc: { es: 'Reproductores de la compu', en: 'Computer players' },
   tPcAyuda: { es: 'Tus playlists como archivos .m3u8 para foobar2000, MusicBee, Apple Music o VLC', en: 'Your playlists as .m3u8 files for foobar2000, MusicBee, Apple Music or VLC' },
   tServidor: { es: 'Servidor casero', en: 'Home server' },
-  tDj: { es: 'Programas de DJ', en: 'DJ software' },
-  tDjAyuda: { es: 'Rekordbox, Traktor, Serato, VirtualDJ o Engine DJ: tus playlists con la grilla y los cue points', en: 'Rekordbox, Traktor, Serato, VirtualDJ or Engine DJ: your playlists with the beat grid and cue points' },
   tCompu: { es: 'Otra compu', en: 'Another computer' },
   tCompuAyuda: { es: 'Pasar PAILA entero (tu música, playlists e historial) a otra compu, o de Windows a Mac', en: 'Move all of PAILA (your music, playlists and history) to another computer, or from Windows to Mac' },
   tServidorAyuda: { es: 'Qué le falta a tu Música para verse bien en Plex, Jellyfin o Navidrome', en: 'What your Music is missing to look good in Plex, Jellyfin or Navidrome' },
@@ -53,8 +50,10 @@ const T = textos({
     es: 'Lo que el equipo no lee (FLAC en equipos viejos, OGG, WMA) se convierte.',
     en: "Anything the player can't read (FLAC on older players, OGG, WMA) gets converted.",
   },
-  elegiPlaylist: { es: 'Elegí la playlist', en: 'Pick the playlist' },
-  elegiUna: { es: 'Elegí una playlist…', en: 'Pick a playlist…' },
+  elegiPlaylist: { es: 'Qué llevás: toda tu música o una playlist', en: 'What you take: all your music or one playlist' },
+  elegiUna: { es: 'Elegí qué llevar…', en: 'Pick what to take…' },
+  toda: { es: 'Toda tu música', en: 'All your music' },
+  todaN: { es: (k: number) => `Toda tu música (${n(k)})`, en: (k: number) => `All your music (${n(k)})` },
   copiarPendrive: { es: 'Copiar al pendrive…', en: 'Copy to the USB stick…' },
   autoNota1: { es: 'En el auto: la mayoría de los estéreos leen pendrives en FAT32', en: 'In the car: most stereos read USB sticks in FAT32' },
   fat32: {
@@ -71,12 +70,14 @@ const T = textos({
     es: ', para abrirlas en foobar2000, MusicBee, Apple Music (iTunes), VLC, Winamp o el reproductor que uses. La música no se copia: cada lista apunta a tus archivos donde están.',
     en: ', to open them in foobar2000, MusicBee, Apple Music (iTunes), VLC, Winamp or whichever player you use. The music is not copied: each list points to your files where they are.',
   },
-  sinPlaylists: { es: 'No hay playlists todavía. Armá una desde «Tu música» (o con "Carpetas → Playlists") y volvé.', en: 'There are no playlists yet. Make one from "Your music" (or with "Folders → Playlists") and come back.' },
+  sinPlaylists: { es: 'No hay playlists todavía. Armá una en «Tus playlists» (o con "Carpetas → Playlists") y volvé.', en: 'There are no playlists yet. Make one in "Your playlists" (or with "Folders → Playlists") and come back.' },
   playlists: { es: 'Playlists', en: 'Playlists' },
   todas: { es: 'Todas', en: 'All' },
   rutasCompletas: { es: 'Rutas completas (lo más seguro)', en: 'Full paths (the safest)' },
   rutasRelativas: { es: 'Rutas relativas a la carpeta de las playlists', en: 'Paths relative to the playlists folder' },
-  guardarN: { es: (k: number) => `Guardar ${cant(k, 'playlist', 'playlists')}…`, en: (k: number) => `Save ${cant(k, 'playlist', 'playlists')}…` },
+  guardarN: { es: (k: number) => (k ? `Guardar ${cant(k, 'playlist', 'playlists')}…` : 'Guardar playlists…'), en: (k: number) => (k ? `Save ${cant(k, 'playlist', 'playlists')}…` : 'Save playlists…') },
+  tildaUna: { es: 'Tildá las playlists que querés guardar.', en: 'Tick the playlists you want to save.' },
+  elegidas: { es: (k: number) => `${cant(k, 'playlist elegida', 'playlists elegidas')}: se guardan como archivos .m3u8 en la carpeta que elijas.`, en: (k: number) => `${cant(k, 'playlist', 'playlists')} selected: saved as .m3u8 files in the folder you choose.` },
   guardarPreg: { es: (k: number) => `¿Guardar ${cant(k, 'playlist como archivo', 'playlists como archivos')} .m3u8 en una carpeta que vas a elegir?`, en: (k: number) => `Save ${cant(k, 'playlist as an .m3u8 file', 'playlists as .m3u8 files')} in a folder you are about to pick?` },
   guardadas: { es: (k: number, dir: string) => `Listo: ${plural(k, 'se guardó', 'se guardaron')} ${cant(k, 'playlist', 'playlists')} en ${dir}.`, en: (k: number, dir: string) => `Done: ${cant(k, 'playlist', 'playlists')} saved in ${dir}.` },
   faltan: { es: (k: number) => ` ${cant(k, 'tema no se anotó', 'temas no se anotaron')} porque su disco no está conectado o el archivo ya no está.`, en: (k: number) => ` ${cant(k, 'track was', 'tracks were')} not listed because the drive isn't connected or the file is gone.` },
@@ -94,38 +95,29 @@ const T = textos({
   volverGuardar: { es: 'Si cambiás una playlist en PAILA, volvé a guardarla: el archivo se pone al día (las demás no se tocan).', en: "If you change a playlist in PAILA, save it again: the file gets updated (the others aren't touched)." },
 })
 
-type Tab = 'celular' | 'auto' | 'pc' | 'servidor'
-// el pendrive primero: es lo que más se usa (nota del autor, 24/10: "no debería estar primero al celular por cable, no tiene tanto
-// uso"); después se abre en la última que usaste
-const TABS: { id: Tab; label: () => string; help: () => string }[] = [
-  { id: 'auto', label: () => T.tAuto, help: () => T.tAutoAyuda },
-  { id: 'celular', label: () => T.tCelular, help: () => T.tCelularAyuda },
-  { id: 'pc', label: () => T.tPc, help: () => T.tPcAyuda },
-  { id: 'servidor', label: () => T.tServidor, help: () => T.tServidorAyuda },
-]
+// los destinos van en la barra lateral (P7, 13/12): acá solo el nombre y la ayuda de cada uno (la barra los usa también)
+export const DESTINO_TEXTO: Record<Destino, { label: () => string; help: () => string; icono: IconName }> = {
+  auto: { label: () => T.tAuto, help: () => T.tAutoAyuda, icono: 'usb' },
+  celular: { label: () => T.tCelular, help: () => T.tCelularAyuda, icono: 'send' },
+  pc: { label: () => T.tPc, help: () => T.tPcAyuda, icono: 'list' },
+  servidor: { label: () => T.tServidor, help: () => T.tServidorAyuda, icono: 'hdd' },
+}
+export const OTRA_COMPU = { label: () => T.tCompu, help: () => T.tCompuAyuda }
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
 /** La pantalla. `selection`: los temas elegidos en la Biblioteca (pueden ir al celular en vez de una playlist). */
-const ULTIMA = 'paila.llevar.ultima'
-const ultima = (): Tab => { const t = localStorage.getItem(ULTIMA); return TABS.some((x) => x.id === t) ? t as Tab : 'auto' }
-
-export default function Carry({ playlists, selection, onGo }: { playlists: PlaylistNode[]; selection: number[]; onGo: (p: PageKey) => void }) {
+export default function Carry({ playlists, selection, todos, onGo }: { playlists: PlaylistNode[]; selection: number[]; /** cuántos temas tiene la colección Música */ todos: number; onGo: (p: PageKey) => void }) {
   // con temas elegidos en Tu música, el celular (es lo único que lleva temas sueltos)
-  const [tab, setTabState] = useState<Tab>(() => (selection.length > 1 ? 'celular' : ultima()))
-  const setTab = (t: Tab) => { setTabState(t); localStorage.setItem(ULTIMA, t) }
-  const { djTools } = useProfile()
+  const conTemas = selection.length > 1
+  useEffect(() => { if (conTemas) elegirDestino('celular') }, [conTemas])
+  const tab = useDestino(conTemas ? 'celular' : undefined)
   const lists = playlists.filter((p) => p.kind !== 'folder')
+  const d = DESTINO_TEXTO[tab]
   return (
     <div className="page">
-      <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<Rico texto={T.ayuda} />} />
-      <div className="tabs">
-        {TABS.map((t) => <button key={t.id} className={`tab ${tab === t.id ? 'on' : ''}`} onClick={() => setTab(t.id)} title={t.help()}>{t.label()}</button>)}
-        {/* los otros lugares adonde se lleva la música viven en su pantalla: desde acá, un salto */}
-        {djTools && <button className="tab" onClick={() => onGo('rekordbox')} title={T.tDjAyuda}>{T.tDj} →</button>}
-        <button className="tab" onClick={() => irASeccion('cfg-mudanza', () => onGo('settings'))} title={T.tCompuAyuda}>{T.tCompu} →</button>
-      </div>
-      {tab === 'celular' && <CarryPhone lists={lists} selection={selection} />}
-      {tab === 'auto' && <CarryCar lists={lists} />}
+      <Cabecera nivel={2} titulo={`${T.titulo} · ${d.label()}`} sub={d.help()} ayuda={<Rico texto={T.ayuda} />} />
+      {tab === 'celular' && <CarryPhone lists={lists} selection={selection} todos={todos} />}
+      {tab === 'auto' && <CarryCar lists={lists} todos={todos} />}
       {tab === 'pc' && <CarryPc lists={lists} />}
       {tab === 'servidor' && <CarryServer onGo={onGo} />}
     </div>
@@ -133,7 +125,7 @@ export default function Carry({ playlists, selection, onGo }: { playlists: Playl
 }
 
 /** Auto o equipo de DJ: es el "A pendrive" de siempre (la misma ventana que en cada playlist). */
-function CarryCar({ lists }: { lists: PlaylistNode[] }) {
+function CarryCar({ lists, todos }: { lists: PlaylistNode[]; todos: number }) {
   const [pick, setPick] = useState<number | ''>('')
   const [open, setOpen] = useState<PlaylistNode | null>(null)
   return (<>
@@ -144,9 +136,10 @@ function CarryCar({ lists }: { lists: PlaylistNode[] }) {
       <div className="row">
         <select value={pick} onChange={(e) => setPick(e.target.value === '' ? '' : Number(e.target.value))}>
           <option value="">{T.elegiUna}</option>
+          <option value={TODA_LA_MUSICA}>{T.todaN(todos)}</option>
           {lists.map((p) => <option key={p.id} value={p.id}>{p.name} ({n(p.count)})</option>)}
         </select>
-        <Boton disabled={pick === ''} onClick={() => setOpen(lists.find((p) => p.id === pick) ?? null)}>{T.copiarPendrive}</Boton>
+        <Boton disabled={pick === ''} onClick={() => setOpen(pick === TODA_LA_MUSICA ? { id: TODA_LA_MUSICA, parentId: null, name: T.toda, kind: 'list', rules: null, count: todos, position: 0 } : lists.find((p) => p.id === pick) ?? null)}>{T.copiarPendrive}</Boton>
       </div>
       <p className="muted small">
         {T.autoNota1} <Info tip={T.fat32} />
@@ -188,11 +181,13 @@ function CarryPc({ lists }: { lists: PlaylistNode[] }) {
           <label><input type="radio" checked={!relative} onChange={() => setRelative(false)} /> {T.rutasCompletas} <Info tip={T.abs} /></label>
           <label><input type="radio" checked={relative} onChange={() => setRelative(true)} /> {T.rutasRelativas} <Info tip={T.rel} /></label>
         </div>
-        <div className="row">
-          <ConfirmarBoton disabled={busy || chosen.size === 0} onSi={save} deshacer="copias" pregunta={T.guardarPreg(chosen.size)}>{T.guardarN(chosen.size)}</ConfirmarBoton>
-        </div>
       </Caja>
     )}
+    {/* el botón, fijo abajo como en «Celular»: con muchas playlists quedaba fuera de la vista hasta en una pantalla grande (recorrido del 11/12) */}
+    {lists.length > 0 && <div className="pie-fijo">
+      <span className="pie-fijo-que"><b>{chosen.size === 0 ? T.tildaUna : T.elegidas(chosen.size)}</b></span>
+      <ConfirmarBoton disabled={busy || chosen.size === 0} onSi={save} deshacer="copias" pregunta={T.guardarPreg(chosen.size)}>{T.guardarN(chosen.size)}</ConfirmarBoton>
+    </div>}
     {res && (
       <Resultado r={{
         hechos: T.guardadas(res.files.length, res.dir), deshacer: 'copias',

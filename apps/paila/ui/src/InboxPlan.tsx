@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import type { InboxAddPlan, InboxPlan } from '@paila/shared/types'
 import { n } from './format'
 import { toast } from './toast'
-import { Ventana, Boton, Pildora, Rico } from '@paila/diseno'
+import { Ventana, Boton, Pildora, Rico, Cargando } from '@paila/diseno'
 import { cant, textos } from '@paila/shared/idioma'
 import { ConfirmarBoton, type ResultadoTanda } from './Confirmar'
 
@@ -27,8 +27,8 @@ const T = textos({
   // Pasar a tu Música
   tituloPasar: { es: 'Pasar a tu Música', en: 'Move to your Music' },
   descPasar: {
-    es: 'Esto es una **vista previa**: todavía no se tocó nada. Los temas que llegaron y no tenías pasan a la carpeta **Recibidos** de tu Música, con el mismo nombre (si ya hay uno igual, le suma un número). Después PAILA los escanea y los analiza; con **Organizar carpetas** los acomodás como al resto. Queda en el Historial y se puede deshacer: vuelven a la Bandeja.',
-    en: "This is a **preview**: nothing has been touched yet. The tracks that arrived and you didn't have move to the **Recibidos** folder in your Music, with the same name (if one already exists, it adds a number). After that PAILA scans and analyzes them; with **Organize folders** you put them away like the rest. It goes into History and you can undo it: they go back to the Inbox.",
+    es: 'Esto es una **vista previa**: todavía no se tocó nada. Los temas que llegaron y no tenías pasan a la carpeta **Recibidos** de tu Música, con el mismo nombre (si ya hay uno igual, le suma un número). Después PAILA los escanea y los analiza; con **Carpetas** (en Ordenar) los acomodás como al resto. Queda en el Historial y se puede deshacer: vuelven a la Bandeja.',
+    en: "This is a **preview**: nothing has been touched yet. The tracks that arrived and you didn't have move to the **Recibidos** folder in your Music, with the same name (if one already exists, it adds a number). After that PAILA scans and analyzes them; with **Folders** (in Organize) you put them away like the rest. It goes into History and you can undo it: they go back to the Inbox.",
   },
   armandoVista: { es: 'Armando la vista previa…', en: 'Building the preview…' },
   noConectada: { es: 'La carpeta de tu Música no está conectada.', en: "Your Music folder isn't connected." },
@@ -68,7 +68,7 @@ export function InboxPlanModal({ onClose, onDone }: { onClose: () => void; onDon
         <p className="muted small">
           <Rico texto={T.desc} partes={{ motivos: <i>motivos.txt</i> }} />
         </p>
-        {!plan ? <p className="muted">{T.armando}</p> : (
+        {!plan ? <Cargando>{T.armando}</Cargando> : (
           <>
             <h4>{T.vanNoSirvio(n(plan.reject.length))}</h4>
             {plan.reject.length === 0 && <p className="muted small">{T.nadaApartar}</p>}
@@ -114,7 +114,7 @@ export function InboxAddModal({ onClose, onDone }: { onClose: () => void; onDone
       <p className="muted small">
         <Rico texto={T.descPasar} />
       </p>
-      {!plan ? <p className="muted">{T.armandoVista}</p> : !plan.root ? <p className="warn-inline"><Icon name="alert" size={13} className="ic-inline" /> {T.noConectada}</p> : (
+      {!plan ? <Cargando>{T.armandoVista}</Cargando> : !plan.root ? <p className="warn-inline"><Icon name="alert" size={13} className="ic-inline" /> {T.noConectada}</p> : (
         <>
           <p className="small"><Rico texto={T.van} partes={{ carpeta: <b>{plan.folder}</b> }} /></p>
           {plan.items.length === 0 && <p className="muted small">{T.sinNuevos}</p>}

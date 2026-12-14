@@ -9,7 +9,7 @@ import { Library } from '@paila/core/library'
 import { findFfprobe } from '@paila/core/probe'
 import { Inbox, TAR } from '@paila/core/inbox'
 import { Wishlist } from '@paila/core/wishlist'
-import { analyzeFile } from '@paila/core/analysis/analyze'
+import { analyzeFile, analyzePrints } from '@paila/core/analysis/analyze'
 import { Wanted } from '@paila/core/wanted'
 import { verify } from '@paila/core/inboxflow'
 import type { CandidateInfo } from '@paila/core/replace'
@@ -37,7 +37,7 @@ beforeAll(async () => {
   lib = new Library(path.join(dir, 'paila.db'), ffprobe)
   await lib.addRoot(path.join(dir, 'M'), [{ rel: '', kind: 'musica' }])
   await lib.scan()
-  await lib.analyze({ full: analyzeFile }, ffmpeg, 2)
+  await lib.analyze({ full: analyzeFile, prints: analyzePrints }, ffmpeg, 2)
   wl = new Wishlist(lib.db)
   inbox = new Inbox(lib.db, ffprobe, path.join(dir, 'work'))
 }, 120_000)
@@ -115,7 +115,7 @@ describe('en inglés', () => {
     expect(items.length).toBeGreaterThan(0)
     expect(items.every((i) => /· (grade|not analyzed)/.test(i.quality))).toBe(true)
     const en = w.export('csv').text
-    expect(en).toMatch(/^﻿Artist;Title;Album;Duration;Current quality;Worth getting;Status;List/)
+    expect(en).toMatch(/^\uFEFFArtist;Title;Album;Duration;Current quality;Worth getting;Status;List/)
     expect(en).not.toMatch(/Artista|· nota /)
     // los dos encabezados se vuelven a leer igual: mismos temas, mismo artista y título
     const leer = (csv: string) => parseCsv(csv).entries.map((x) => `${x.artist} - ${x.title}`)

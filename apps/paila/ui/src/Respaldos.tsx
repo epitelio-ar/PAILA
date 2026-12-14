@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { respaldosViejos } from './ParaHacer.lista'
 import type { BackupInfo } from '@paila/shared/types'
 import { Aviso, Boton, Info, Pildora } from '@paila/diseno'
-import { bytes } from './format'
+import { bytes, SIN_SEGUNDOS } from './format'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
 import { papeleraCambio } from './papelera'
 import { cant, fechaHora, textos } from '@paila/shared/idioma'
@@ -92,7 +92,7 @@ export default function Respaldos() {
   }
   // "viejos": de hace más de 30 días, la misma cuenta que el renglón del Inicio (nunca se borran solos: es una oferta, con su confirmación)
   const viejos = respaldosViejos(list)
-  const linea = (b: BackupInfo) => <>{fechaHora(b.createdAt)} · {b.op === 'deshacer-tags' ? T.deshacer : T.tags} · {T.archivos(b.files)} · {bytes(b.bytes)}</>
+  const linea = (b: BackupInfo) => <>{fechaHora(b.createdAt, SIN_SEGUNDOS)} · {b.op === 'deshacer-tags' ? T.deshacer : T.tags} · {T.archivos(b.files)} · {bytes(b.bytes)}</>
 
   return (
     <>

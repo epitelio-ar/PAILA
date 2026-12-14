@@ -7,6 +7,7 @@ import type { Db } from './db'
 import { dejadosDe } from './estado-dejar'
 import { guardarResultado, leerResultado, propuestas } from './propuestas'
 import type { DupGroup } from '@paila/shared/types'
+import { grupoEnIdioma } from './duplicates.textos'
 
 interface Guardados { grupos: DupGroup[]; versiones: Record<number, [number, number]> }
 
@@ -45,7 +46,7 @@ export function repetidosAlDia(db: Db): { grupos: DupGroup[]; at: string; cambia
     const elegido = items.map((i) => queda.get(i.id)).find((k) => k != null)
     // todas las copias van a la papelera sin ninguna que se quede: «Borrar las dos / todas» (el autor, 10/12)
     const todas = elegido == null && items.every((i) => queda.has(i.id))
-    grupos.push({ ...g, items, keep, ...(g.keep != null && keep == null ? { decidir: true } : {}), ...(elegido != null ? { propuesto: elegido } : {}), ...(todas ? { todas: true } : {}) })
+    grupos.push({ ...grupoEnIdioma(g), items, keep, ...(g.keep != null && keep == null ? { decidir: true } : {}), ...(elegido != null ? { propuesto: elegido } : {}), ...(todas ? { todas: true } : {}) })
   }
   return { grupos, at: r.at, cambiaron }
 }

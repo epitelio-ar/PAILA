@@ -1,7 +1,8 @@
 // El BPM que se muestra de un tema (tabla y ficha): un número, o un rango honesto si el tempo se mueve (tocado sin
 // metrónomo: rock en vivo, discos viejos). El rango sale de la grilla variable, llevado a la misma octava que el BPM.
 import { num, textos } from '@paila/shared/idioma'
-import type { Track } from '@paila/shared/types'
+import type { GrillaVista, Track } from '@paila/shared/types'
+import { tempoRange } from '@paila/shared/grilla'
 
 /** Desde cuántos BPM de diferencia se muestra el rango; si se mueve menos, el promedio con "≈". */
 const WIDE = 1.5
@@ -21,4 +22,14 @@ export function bpmShown(t: Pick<Track, 'bpm' | 'tempo'>): { text: string; title
   const r = (x: number) => Math.round(x * k)
   const title = T.seMueve(r(lo), r(hi), r(avg))
   return { text: hi - lo >= WIDE ? `${r(lo)}–${r(hi)}` : `≈${r(avg)}`, title }
+}
+
+/**
+ * El tempo de una grilla en palabras (Escuchando y la ficha): un número si es recta; si es variable, entre qué BPM se mueve,
+ * como la columna BPM («117–120 BPM»), o «≈124,6 BPM» si casi no se mueve.
+ */
+export function tempoGrilla(g: Pick<NonNullable<GrillaVista['grilla']>, 'bpm' | 'variable' | 'tramos'>): string {
+  const r = g.variable ? tempoRange(g.tramos) : null
+  if (!r) return `${num(g.bpm, { maximumFractionDigits: 2 })} BPM`
+  return r.hi - r.lo >= WIDE ? `${num(Math.round(r.lo))}–${num(Math.round(r.hi))} BPM` : `≈${num(g.bpm, { maximumFractionDigits: 1 })} BPM`
 }

@@ -93,10 +93,10 @@ export class LibraryJob {
     this.onStatus({ ...this.status, warnings: [...this.status.warnings] })
   }
 
-  /** Empieza un trabajo: estado limpio y aviso a la interfaz. */
-  begin(job: 'scan' | 'analysis', phase: string) {
+  /** Empieza un trabajo: estado limpio y aviso a la interfaz. `solo`: un análisis que arrancó solo, en segundo plano (core/analisis-solo.ts). */
+  begin(job: 'scan' | 'analysis', phase: string, solo = false) {
     this.cancel = false
-    this.status = { ...idleStatus(), job, running: true, phase, startedAt: Date.now() }
+    this.status = { ...idleStatus(), job, running: true, phase, startedAt: Date.now(), solo: job === 'analysis' && solo }
     // un análisis que arranca mientras algo lo tiene pausado (otra pantalla, el disco que volvió) arranca en pausa y sigue solo después
     if (job === 'analysis' && this.holds.size) { this.heldPause = true; this.pause(); this.status.heldBy = [...this.holds.values()].pop() ?? null }
     this.emit()

@@ -3,7 +3,7 @@
 // cuando cambia; "Buscar con NAPIA" abre NAPIA con `--bajar` (baja sola, minimizada); lo que llega y es mejor queda propuesto en el Aplicar
 // único (core/sonido-reemplazos.ts). Lo registra ipc/inbox.ts, que tiene la Bandeja.
 import path from 'node:path'
-import { ipcMain } from 'electron'
+import { pedido } from '../pedidos'
 import { ENLACE_VENCE_MS, vigente, type EnlaceNapia } from '@paila/core/sockseek/enlace'
 import { aplicarReemplazos, proponerDeLaBandeja } from '@paila/core/sonido-reemplazos'
 import type { InboxFlow } from '@paila/core/inboxflow'
@@ -86,17 +86,17 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
     }
   }
 
-  ipcMain.handle('sonido:resumen', () => resumen())
-  ipcMain.handle('sonido:napia', () => ultimo)
-  ipcMain.handle('sonido:mandar', async (_e, que: QueMandar) => {
+  pedido('sonido:resumen', () => resumen())
+  pedido('sonido:napia', () => ultimo)
+  pedido('sonido:mandar', async (_e, que: QueMandar) => {
     const l = await d.lista(que)
     if (!l) return null
     abrirNapia([l.path, '--bajar'])
     return { count: l.count, bandeja: l.bandeja }
   })
-  ipcMain.handle('sonido:verNapia', () => abrirNapia())
+  pedido('sonido:verNapia', () => abrirNapia())
   // tildar o destildar una copia mejor (sigue en la lista, a la vista; Aplicar la saltea)
-  ipcMain.handle('sonido:tildar', (_e, fileIds: number[], on: boolean) => { apagar(db, fileIds.map((id) => claveProp(id, 'reemplazo')), !on); return resumen() })
+  pedido('sonido:tildar', (_e, fileIds: number[], on: boolean) => { apagar(db, fileIds.map((id) => claveProp(id, 'reemplazo')), !on); return resumen() })
 
   return {
     /** Lo que dijo NAPIA (lo llama enlacenapia.ts cada vez que mira): a la pantalla, solo si cambió. */

@@ -1,6 +1,7 @@
 // Ficha de un tema (panel de la derecha): la tapa como figurita, los datos en grande, la calidad real con el espectrograma
 // anotado (dónde se corta el sonido), BPM y tono, tags editables y botones para reproducir o reemplazar.
 import { useEffect, useState } from 'react'
+import { generos } from '@paila/shared/generos'
 import { mejorarConNapia } from './napiaMejorar'
 import { KINDS, type AnalysisDetail, type Combina, type TrackExtras, type EditableField, type PendingChange, type Track } from '@paila/shared/types'
 import { bytes, display, duration, fileName, folder, format, sampleRate } from './format'
@@ -8,14 +9,17 @@ import { SPECTRO_LONG_SECONDS } from '@paila/shared/trackinfo'
 import { GRADE_HELP } from './problems'
 import { Icon } from './icons'
 import { Nota, Aviso, Boton, Info, Rico } from '@paila/diseno'
+import { AccionesTema } from './temaAcciones'
 import { camelotColor } from './camelot'
 import { useProfile } from './profile'
 import { colorDe, iniciales } from './thumbs'
 import { selloDe } from './sellos'
 import { bpmShown } from './tempo'
+import { FichaGrilla } from './grilla'
 import { num } from '@paila/shared/idioma'
 import { T } from './Detail.textos'
 import { buscarEnBiblioteca } from './buscarEn'
+import { useEspectroSonando } from './EspectroSonando'
 
 const dec = (x: number, d = 1) => num(x, { maximumFractionDigits: d })
 
@@ -32,9 +36,10 @@ function Espectro({ src, t, a }: { src: string; t: Track; a: AnalysisDetail | nu
   const inflado = a?.effKbps != null && t.kbps != null && a.effKbps < t.kbps * 0.85
   const esperado = lossy && inflado && t.kbps ? corteEsperado(t.kbps) : null
   const marcas = [5000, 10000, 15000, 20000].filter((hz) => hz < nyq)
+  const son = useEspectroSonando(t.id, t.duration ?? null)
   return (
-    <div className="espectro">
-      <img src={src} alt={T.espectrograma} />
+    <div className={`espectro${son.clase}`} onClick={son.alClic} title={son.titulo}>
+      <img src={src} alt={T.espectrograma} />{son.linea}
       <div className="espectro-khz">{marcas.map((hz) => <span key={hz} style={{ top: y(hz) }}>{hz / 1000}</span>)}<span className="u">kHz</span></div>
       {esperado != null && a?.cutoff != null && esperado > a.cutoff && (
         <div className="espectro-linea ref" style={{ top: y(esperado) }}><span>{T.refVerdad(t.kbps!, dec(esperado / 1000))}</span></div>
@@ -227,6 +232,7 @@ ${T.tocarTitulo}`} disabled={!!t.missing} onClick={() => onPlay(t.id)}>{d.title}
             {a.bpmSource !== 'nombre' && <div><dt><Term label={T.pasada} help={T.pasadaTip} /></dt>
               <dd>{a.flags.includes('dj_precise') ? T.hecha : <span className="muted">{T.pendiente}</span>}</dd></div>}
             {a.energy != null && <div><dt><Term label={T.energia} help={T.energiaTip} /></dt><dd>{a.energy}/10</dd></div>}
+            {forDj && <FichaGrilla id={t.id} />}
           </dl>
         </section>
       )}
@@ -243,7 +249,7 @@ ${T.tocarTitulo}`} disabled={!!t.missing} onClick={() => onPlay(t.id)}>{d.title}
               <dd style={a.flags.includes('silence_start') || a.flags.includes('silence_end') ? { color: 'var(--warn)' } : undefined}>{T.silencioVal(dec(a.silenceStart ?? 0), a.silenceEnd != null ? `${dec(a.silenceEnd)} s` : '—')}</dd></div>}
             {a.soundStyle && <div><dt><Term label={T.sunaA} help={T.sunaATip} /></dt>
               <dd>{a.soundStyle.style} <span className="muted">({a.soundStyle.genre})</span>
-                {(t.genre ?? '').toLowerCase() !== a.soundStyle.style.toLowerCase() && <> <Boton size="sm" variant="ghost" onClick={() => onStage('genre', a.soundStyle!.style)}>{T.usarGenero}</Boton></>}</dd></div>}
+                {!generos(t.genre).some((g) => g.toLowerCase() === a.soundStyle!.style.toLowerCase()) && <> <Boton size="sm" variant="ghost" onClick={() => onStage('genre', a.soundStyle!.style)}>{T.usarGenero}</Boton></>}</dd></div>}
             {a.encoder && <div><dt>{T.encoder}</dt><dd>{a.encoder}{a.vbrMethod ? ` · ${a.vbrMethod}` : ''}</dd></div>}
           </dl>
           {a.sound.map((s, i) => <p key={i} className="hint">{s}</p>)}
@@ -279,6 +285,7 @@ ${T.tocarTitulo}`} disabled={!!t.missing} onClick={() => onPlay(t.id)}>{d.title}
         <Boton variant="ghost" onClick={() => window.paila.reveal(t.id)}>{T.mostrar}</Boton>
         {t.kind !== 'produccion' && <Boton variant="ghost" onClick={onReplace} title={T.reemplazarTip}>{T.reemplazar}</Boton>}
         {t.kind !== 'produccion' && <Boton variant="ghost" onClick={() => void mejorarConNapia([t.id])} title={T.mejorarNapiaTip}>{T.mejorarNapia}</Boton>}
+        {!t.missing && <AccionesTema ids={[t.id]} />}
       </section>
     </div>
   )

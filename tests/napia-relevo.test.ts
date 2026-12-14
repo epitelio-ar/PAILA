@@ -17,7 +17,8 @@ describe('cuándo se relanza: solo si nada avanza', () => {
 
   it('de fábrica: 2 minutos sin avance; las vueltas, en orden', () => {
     expect(ATASCO.espera).toBe(120_000)
-    expect(FORMAS).toEqual(['otrosUsuarios', 'otroFormato', 'soloTitulo', 'aFondo'])
+    // «otro formato» (el MP3 primero) va última: en las vueltas, los MP3 fueron truchos la mitad de las veces (13/12)
+    expect(FORMAS).toEqual(['otrosUsuarios', 'soloTitulo', 'aFondo', 'otroFormato'])
   })
 
   it('si todo lo que queda es malo o espera lugar, nada avanza', () => {

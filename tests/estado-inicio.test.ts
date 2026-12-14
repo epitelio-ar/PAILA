@@ -9,10 +9,10 @@ import { convieneAntes, hechos, renglones, siguiente } from '../apps/paila/ui/sr
 ponerIdioma('es')
 afterAll(() => ponerIdioma('es'))
 const g = (n: number | null, o: Partial<GrupoCuenta> = {}): GrupoCuenta => ({ n, filas: n ? [{ ids: [1], texto: 'x' }] : [], dejados: 0, ...o })
-const estado = (grupos: Partial<Record<GrupoEstado, GrupoCuenta>> = {}, o: Partial<EstadoColeccion> = {}): EstadoColeccion => ({
+const estado = (grupos: Partial<Record<GrupoEstado, GrupoCuenta>> = {}, o: Partial<EstadoColeccion> = {}) => ({
   total: 300, escuchados: 300, hayVeredicto: true, regla: { rule: '%artista%/%titulo%', dest: 'Biblioteca' },
   grupos: { repetidos: g(0), internet: g(0), nombres: g(0), tapas: g(0), carpetas: g(0), sonido: g(0), ...grupos }, ...o,
-})
+}) as EstadoColeccion
 
 describe('el estado en el Inicio', () => {
   it('un renglón por parte, en orden, con los números de verdad', () => {

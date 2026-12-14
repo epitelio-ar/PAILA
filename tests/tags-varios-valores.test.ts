@@ -44,7 +44,8 @@ describe('varios valores: cambiar y deshacer los deja como estaban', () => {
   for (const [name] of CASOS) {
     it(name, async () => {
       const before = readTags(M(name), { exact: true })
-      expect(before).toMatchObject({ genre: 'Rap; Hip Hop', artist: 'Wisin; Yandel' })
+      // el género de un ID3v2.3 se lee como está escrito, "Rap/Hip Hop" (un género: shared/generos.ts), como lo lee el escaneo
+      expect(before).toMatchObject({ genre: name.startsWith('v23') ? 'Rap/Hip Hop' : 'Rap; Hip Hop', artist: 'Wisin; Yandel' })
       changes.stage([idOf(name)], 'genre', 'Prueba')
       changes.stage([idOf(name)], 'artist', 'Otro')
       const r = await changes.apply()

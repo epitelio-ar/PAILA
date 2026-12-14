@@ -28,6 +28,8 @@
 .buscar-donde .donde { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
 .scanbox { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .scan-text { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+/* el análisis que arrancó solo, en segundo plano: más discreto (core/analisis-solo.ts) */
+.scanbox-solo .scan-text b { font-weight: 500; color: var(--muted); }
 
 /* ---------- pestañas que avanzan (Pestanas.tsx, secciones.ts) ---------- */
 .pestanas { grid-area: tabs; display: flex; align-items: stretch; gap: 2px; padding: 0 var(--sp-3); background: var(--panel); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
@@ -43,10 +45,11 @@
 
 /* ---------- barra lateral ---------- */
 .side-seccion { padding: var(--sp-2) 0; }
-.side-seccion-titulo { font-weight: 800; font-size: 15px; padding: 0 10px; }
 .side-seccion-ayuda { color: var(--muted); font-size: 12.5px; line-height: 1.4; padding: 2px 10px var(--sp-3); margin: 0; }
 .side-num { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 2px solid var(--line-strong, #3a424c); display: grid; place-items: center; font-size: 11px; font-weight: 800; color: var(--muted); }
 .side-item.on .side-num { border-color: currentColor; color: inherit; }
+/* «Por partes»: separa lo que hace todo junto (arriba, sin número) de las partes numeradas (D188) */
+.side-porpartes { margin: var(--sp-2) 10px 2px; padding-top: var(--sp-2); border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .side { grid-area: side; display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); }
 /* Fondo sólido propio: sin él Chromium no puede mover la lista entera al scrollear y redibuja a pedazos, y dejaba los
    títulos de sección (Biblioteca, Playlists, Ordenar…) "pegados" en el lugar viejo, encimados con lo que pasaba abajo. */

@@ -4,6 +4,10 @@
 /** De dónde salen los temas: una playlist o los temas elegidos en la tabla (con un nombre para la carpeta). */
 export type CarrySource = { playlistId: number } | { ids: number[]; name: string }
 
+/** En lugar del número de una playlist: «Toda tu música» (la colección Música entera, por artista y álbum). Quien carga todo en el
+ * pendrive del auto no piensa en playlists (el autor, 13/12, D200). */
+export const TODA_LA_MUSICA = -1
+
 export type PhoneFormat = 'aac' | 'mp3'
 /**
  * chica: 128 kbps · normal: 192 · alta: 256 (AAC) o 320 (MP3). Es un techo: solo se achica lo que pesa más, nunca se
@@ -108,7 +112,7 @@ export interface ServerIssue {
   unit: 'temas' | 'discos'
   examples: string[]
   /** Pantalla donde se arregla. */
-  go: 'organize' | 'tidy' | 'online' | 'albums' | 'library'
+  go: 'organize' | 'tidy' | 'albums' | 'library'
   /** El nombre de esa pantalla ("Biblioteca"), para el botón "Ir a …". */
   goLabel: string
   /** Si hace falta, qué hacer ahí ("elegí los temas del disco → Numerar"). */

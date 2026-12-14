@@ -1,11 +1,13 @@
 // Puente entre la interfaz y el proceso principal: expone `window.paila` con las funciones que la pantalla puede pedir.
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { BitPerfectEvent, Control, UpdateState, InboxWatchState, IntensityInfo, JobState, PailaApi, RecoveryReport, RootInfo, ScanStatus, StemsInfo, NotasApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi } from '@paila/shared/types'
+import type { Control, UpdateState, InboxWatchState, IntensityInfo, JobState, PailaApi, RecoveryReport, RootInfo, ScanStatus, StemsInfo, NotasApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi, GrillaApi, AnalisisSoloApi, FlacNocheApi } from '@paila/shared/types'
 import type { BuscarPailaApi } from '@paila/shared/buscar'; import type { FaltanApi } from '@paila/shared/faltan'
 import { notasPreload } from './preload-notas'
-import { estadoPreload } from './preload-estado'; import { aplicarPreload } from './preload-aplicar'; import { ordenarPreload } from './preload-ordenar'; import { historialPreload } from './preload-historial'; import { sonidoPreload } from './preload-sonido'; import { buscarPreload } from './preload-buscar'
+import { grillaPreload } from './preload-grilla'
+import { llevarPreload } from './preload-llevar'
+import { estadoPreload } from './preload-estado'; import { aplicarPreload } from './preload-aplicar'; import { ordenarPreload } from './preload-ordenar'; import { historialPreload } from './preload-historial'; import { sonidoPreload } from './preload-sonido'; import { buscarPreload } from './preload-buscar'; import { analisisPreload } from './preload-analisis'
 
-const api: Omit<PailaApi, keyof NotasApi | keyof EstadoApi | keyof AplicarApi | keyof OrdenarApi | keyof HistorialApi | keyof SonidoApi | keyof BuscarPailaApi | keyof FaltanApi> = {
+const api: Omit<PailaApi, keyof AnalisisSoloApi | keyof FlacNocheApi | keyof NotasApi | keyof EstadoApi | keyof AplicarApi | keyof OrdenarApi | keyof HistorialApi | keyof SonidoApi | keyof BuscarPailaApi | keyof FaltanApi | keyof GrillaApi> = {
   getState: () => ipcRenderer.invoke('state'),
   uiLista: (marcas) => ipcRenderer.send('ui:lista', marcas),
   pickFolder: () => ipcRenderer.invoke('pickFolder'),
@@ -75,35 +77,7 @@ const api: Omit<PailaApi, keyof NotasApi | keyof EstadoApi | keyof AplicarApi | 
   planExport: (id, o) => ipcRenderer.invoke('exp:plan', id, o),
   runExport: (id, o) => ipcRenderer.invoke('exp:run', id, o),
   openFolder: (p) => ipcRenderer.invoke('exp:open', p), discos: () => ipcRenderer.invoke('discos:info'), expulsarDisco: (id) => ipcRenderer.invoke('discos:expulsar', id),
-  carryPick: (t) => ipcRenderer.invoke('carry:pick', t),
-  carryDevices: () => ipcRenderer.invoke('carry:devices'),
-  carryPhonePlan: (s, o) => ipcRenderer.invoke('carry:phonePlan', s, o),
-  carryPhoneRun: (s, o) => ipcRenderer.invoke('carry:phoneRun', s, o),
-  carryM3u: (ids, o) => ipcRenderer.invoke('carry:m3u', ids, o),
-  carryServer: () => ipcRenderer.invoke('carry:server'),
-  proposeImprovements: (id) => ipcRenderer.invoke('imp:propose', id),
-  applyImprovements: (items) => ipcRenderer.invoke('imp:apply', items),
-  undoImprovements: (id) => ipcRenderer.invoke('imp:undo', id),
-  previewCleanPlaylist: (id) => ipcRenderer.invoke('plops:previewClean', id),
-  cleanPlaylist: (id, drop) => ipcRenderer.invoke('plops:clean', id, drop),
-  previewMergePlaylists: (ids) => ipcRenderer.invoke('plops:previewMerge', ids),
-  mergePlaylists: (ids, name, removeOriginals) => ipcRenderer.invoke('plops:merge', ids, name, removeOriginals),
-  rekordboxDevices: () => ipcRenderer.invoke('rb:devices'),
-  rekordboxCompat: (d) => ipcRenderer.invoke('rb:compat', d),
-  rekordboxCompatPlaylist: (d) => ipcRenderer.invoke('rb:compatPlaylist', d),
-  rekordboxExport: (s, ids, o) => ipcRenderer.invoke('rb:export', s, ids, o),
-  djExport: (a, s, ids, o) => ipcRenderer.invoke('dj:export', a, s, ids, o),
-  djExportPlace: (a) => ipcRenderer.invoke('dj:place', a),
-  bitPerfectInfo: () => ipcRenderer.invoke('bp:info'),
-  bitPerfectLoad: (id, d, at) => ipcRenderer.invoke('bp:load', id, d, at),
-  bitPerfectPause: (p) => ipcRenderer.invoke('bp:pause', p),
-  bitPerfectSeek: (s) => ipcRenderer.invoke('bp:seek', s),
-  bitPerfectStop: () => ipcRenderer.invoke('bp:stop'),
-  onBitPerfect: (cb) => {
-    const l = (_e: unknown, ev: BitPerfectEvent) => cb(ev)
-    ipcRenderer.on('bp:evento', l)
-    return () => { ipcRenderer.removeListener('bp:evento', l) }
-  },
+  ...llevarPreload(ipcRenderer),
   rekordboxImport: () => ipcRenderer.invoke('rb:import'),
   seratoImport: () => ipcRenderer.invoke('rb:serato'),
   importPendrives: () => ipcRenderer.invoke('traer:pendrives'),
@@ -119,7 +93,6 @@ const api: Omit<PailaApi, keyof NotasApi | keyof EstadoApi | keyof AplicarApi | 
   archivePlan: (id) => ipcRenderer.invoke('zip:plan', id),
   archiveExtract: (p) => ipcRenderer.invoke('zip:extract', p),
   archiveTrashPlan: (id) => ipcRenderer.invoke('zip:trash-plan', id),
-  archiveTrash: (p) => ipcRenderer.invoke('zip:trash', p),
   archiveShow: (id, f) => ipcRenderer.invoke('zip:show', id, f),
   gridEngine: (p) => ipcRenderer.invoke('grid:engine', p),
   gridChooseModels: () => ipcRenderer.invoke('grid:models'),
@@ -139,11 +112,12 @@ const api: Omit<PailaApi, keyof NotasApi | keyof EstadoApi | keyof AplicarApi | 
   backupDirPick: () => ipcRenderer.invoke('respaldos:elegir'),
   backupDirReset: () => ipcRenderer.invoke('respaldos:deFabrica'),
   // Separar voz (ipc/separar.ts)
-  stemsInfo: () => ipcRenderer.invoke('separar:info'), stemsDownload: (cual) => ipcRenderer.invoke('separar:bajar', cual), stemsRemove: (cual) => ipcRenderer.invoke('separar:quitar', cual),
+  stemsInfo: () => ipcRenderer.invoke('separar:info'), stemsDownload: (cual) => ipcRenderer.invoke('separar:bajar', cual), stemsRemove: (cual) => ipcRenderer.invoke('separar:quitar', cual), stemsRemoveOld: () => ipcRenderer.invoke('separar:quitarViejos'),
   stemsSearch: (q) => ipcRenderer.invoke('separar:buscar', q), stemsAdd: (ids, igual, modo) => ipcRenderer.invoke('separar:sumar', ids, igual, modo), stemsWait: (ids) => ipcRenderer.invoke('separar:esperar', ids),
   stemsDrop: (id) => ipcRenderer.invoke('separar:sacar', id), stemsPickFolder: () => ipcRenderer.invoke('separar:carpeta'), stemsResetFolder: () => ipcRenderer.invoke('separar:deFabrica'),
   stemsPlay: (f) => ipcRenderer.invoke('separar:escuchar', f), stemsShow: (f) => ipcRenderer.invoke('separar:mostrar', f),
   onStems: (cb) => { const l = (_e: unknown, i: StemsInfo) => cb(i); ipcRenderer.on('separar:cambio', l); return () => { ipcRenderer.removeListener('separar:cambio', l) } },
+  placaProbar: () => ipcRenderer.invoke('placa:probar'), placaMostrar: () => ipcRenderer.invoke('placa:mostrar'),
   energyCandidates: (n) => ipcRenderer.invoke('energia:candidatos', n),
   energyMarks: () => ipcRenderer.invoke('energia:estado'),
   energyMark: (id, v) => ipcRenderer.invoke('energia:marcar', id, v),
@@ -152,6 +126,10 @@ const api: Omit<PailaApi, keyof NotasApi | keyof EstadoApi | keyof AplicarApi | 
   soundStyleInfo: () => ipcRenderer.invoke('estilo-sonido:info'),
   soundStyleDownload: () => ipcRenderer.invoke('estilo-sonido:bajar'),
   soundStyleRemove: () => ipcRenderer.invoke('estilo-sonido:quitar'),
+  trackidArchivo: (i) => ipcRenderer.invoke('trackid:archivo', i),
+  trackidSinNombre: () => ipcRenderer.invoke('trackid:sinNombre'),
+  trackidVarios: (ids) => ipcRenderer.invoke('trackid:varios', ids),
+  trackidAceptar: (items) => ipcRenderer.invoke('trackid:aceptar', items),
   tracklistSets: () => ipcRenderer.invoke('sets:list'),
   tracklistGet: (id) => ipcRenderer.invoke('sets:get', id),
   tracklistInternet: () => ipcRenderer.invoke('sets:internet'),
@@ -233,7 +211,7 @@ const api: Omit<PailaApi, keyof NotasApi | keyof EstadoApi | keyof AplicarApi | 
   pathForFile: (f) => webUtils.getPathForFile(f),
   spaceTree: () => ipcRenderer.invoke('space:tree'),
   spaceJunk: () => ipcRenderer.invoke('space:junk'),
-  spaceTrash: (items) => ipcRenderer.invoke('space:trash', items), spaceEmpty: (items) => ipcRenderer.invoke('space:empty', items),
+  spaceEmpty: (items) => ipcRenderer.invoke('space:empty', items),
   spaceSavings: () => ipcRenderer.invoke('space:savings'),
   spaceDuplicateSavings: () => ipcRenderer.invoke('space:dups'),
   spaceShrink: () => ipcRenderer.invoke('space:shrink'),
@@ -245,6 +223,8 @@ const api: Omit<PailaApi, keyof NotasApi | keyof EstadoApi | keyof AplicarApi | 
   onlineSetKey: (svc, v) => ipcRenderer.invoke('online:setKey', svc, v),
   onlineTestKey: (svc) => ipcRenderer.invoke('online:testKey', svc),
   onlineSetDeezer: (on) => ipcRenderer.invoke('online:setDeezer', on),
+  onlineAbrirSitio: (sitio) => ipcRenderer.invoke('online:abrirSitio', sitio),
+  onlineAbrirDiscogs: (p) => ipcRenderer.invoke('online:abrirDiscogs', p),
   onlineSetAudd: (on) => ipcRenderer.invoke('online:setAudd', on),
   chequeo: () => ipcRenderer.invoke('chequeo:correr'),
   chequeoUno: (id) => ipcRenderer.invoke('chequeo:uno', id),
@@ -261,7 +241,7 @@ const api: Omit<PailaApi, keyof NotasApi | keyof EstadoApi | keyof AplicarApi | 
   genresStatus: () => ipcRenderer.invoke('genres:status'),
   genresRun: (retry) => ipcRenderer.invoke('genres:run', retry),
   genresReport: (level) => ipcRenderer.invoke('genres:report', level),
-  genresStage: (ids, level, spelling) => ipcRenderer.invoke('genres:stage', ids, level, spelling),
+  genresStage: (ids, level, spelling, otros) => ipcRenderer.invoke('genres:stage', ids, level, spelling, otros),
   albumsReport: () => ipcRenderer.invoke('albums:report'),
   albumsPending: () => ipcRenderer.invoke('albums:pending'),
   albumsRun: (retry) => ipcRenderer.invoke('albums:run', retry),
@@ -341,7 +321,7 @@ const api: Omit<PailaApi, keyof NotasApi | keyof EstadoApi | keyof AplicarApi | 
   },
 }
 
-contextBridge.exposeInMainWorld('paila', { ...api, ...notasPreload(ipcRenderer), ...estadoPreload(ipcRenderer), ...aplicarPreload(ipcRenderer), ...ordenarPreload(ipcRenderer), ...historialPreload(ipcRenderer), ...sonidoPreload(ipcRenderer), ...buscarPreload(ipcRenderer) })
+contextBridge.exposeInMainWorld('paila', { ...api, ...notasPreload(ipcRenderer), ...estadoPreload(ipcRenderer), ...aplicarPreload(ipcRenderer), ...ordenarPreload(ipcRenderer), ...historialPreload(ipcRenderer), ...sonidoPreload(ipcRenderer), ...buscarPreload(ipcRenderer), ...grillaPreload(ipcRenderer), ...analisisPreload(ipcRenderer) })
 // el idioma, antes de que corra la pantalla: @paila/shared/idioma lo lee de acá (cambiarlo es guardar y recargar)
 contextBridge.exposeInMainWorld('pailaIdioma', ipcRenderer.sendSync('idioma:get'))
 // los errores de la interfaz van al registro (Exportar diagnóstico); los eventos de la página llegan acá también

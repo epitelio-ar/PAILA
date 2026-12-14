@@ -5,7 +5,6 @@ import type { AccionMenu } from '@paila/shared/napia-cuenta'
 
 const api: NapiaApi = {
   info: () => ipcRenderer.invoke('napia:info'),
-  chooseExe: () => ipcRenderer.invoke('napia:chooseExe'),
   openConfig: () => ipcRenderer.invoke('napia:openConfig'),
   ponerCuenta: (usuario, clave) => ipcRenderer.invoke('napia:ponerCuenta', usuario, clave),
   cuentaAparte: () => ipcRenderer.invoke('napia:cuentaAparte'),
@@ -25,6 +24,15 @@ const api: NapiaApi = {
   buscarMusica: (texto) => ipcRenderer.invoke('napia:buscar', texto),
   masEscuchado: (a, cuantos) => ipcRenderer.invoke('napia:masEscuchado', a, cuantos),
   playlistDeezer: (p) => ipcRenderer.invoke('napia:playlistDeezer', p),
+  discoDeezer: (d) => ipcRenderer.invoke('napia:discoDeezer', d),
+  tapasDeArtista: (a) => ipcRenderer.invoke('napia:tapasDeArtista', a),
+  enLaRed: (texto, o) => ipcRenderer.invoke('napia:enLaRed', texto, o),
+  cancelarRed: (texto) => ipcRenderer.invoke('napia:cancelarRed', texto),
+  onRed: (cb) => {
+    const fn = (_e: unknown, texto: string, fase: Parameters<typeof cb>[1]) => cb(texto, fase)
+    ipcRenderer.on('napia:red', fn)
+    return () => { ipcRenderer.removeListener('napia:red', fn) }
+  },
   estilo: () => ipcRenderer.invoke('napia:estilo'),
   onEstilo: (cb) => {
     const fn = (_e: unknown, e: 'actual' | 'historieta') => cb(e)
@@ -36,6 +44,13 @@ const api: NapiaApi = {
   notaGuardar: (n) => ipcRenderer.invoke('notas:guardar', n),
   destino: () => ipcRenderer.invoke('napia:destino'),
   chooseDestino: (reset) => ipcRenderer.invoke('napia:chooseDestino', reset),
+  compartir: () => ipcRenderer.invoke('napia:compartir'),
+  claveAcoustid: () => ipcRenderer.invoke('napia:claveAcoustid'),
+  ponerClaveAcoustid: (clave) => ipcRenderer.invoke('napia:ponerClaveAcoustid', clave),
+  abrirPaginaAcoustid: () => ipcRenderer.invoke('napia:abrirPaginaAcoustid'),
+  elegirCompartir: () => ipcRenderer.invoke('napia:elegirCompartir'),
+  dejarDeCompartir: () => ipcRenderer.invoke('napia:dejarDeCompartir'),
+  ajustarCompartir: (c) => ipcRenderer.invoke('napia:ajustarCompartir', c),
   confirmDestino: () => ipcRenderer.invoke('napia:confirmDestino'),
   options: () => ipcRenderer.invoke('napia:options'),
   setOptions: (o) => ipcRenderer.invoke('napia:setOptions', o),

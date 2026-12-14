@@ -1,7 +1,8 @@
 // IPC de la tabla de la biblioteca: las vistas guardadas (core/views.ts) y "A Excel": la tabla a un .csv con las columnas que
 // se ven (shared/tablecsv.ts), con el separador y la coma decimal de la configuración de Windows.
 import fs from 'node:fs'
-import { app, dialog, ipcMain } from 'electron'
+import { app, dialog } from 'electron'
+import { pedido } from '../pedidos'
 import { TRACK_FIELDS, type SavedView, type Track } from '@paila/shared/types'
 import { BIG_LIBRARY } from '@paila/shared/tableview'
 import { csvFormatFor, tableCsv } from '@paila/shared/tablecsv'
@@ -23,13 +24,13 @@ const safe = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ').replac
 
 export function registerTabla(c: Ctx) {
   const views = new Views(c.lib.db)
-  ipcMain.handle('views:list', () => views.list())
-  ipcMain.handle('views:save', (_e, v: Omit<SavedView, 'id'>) => views.save(v))
-  ipcMain.handle('views:rename', (_e, id: string, name: string) => views.rename(id, name))
-  ipcMain.handle('views:remove', (_e, id: string) => views.remove(id))
+  pedido('views:list', () => views.list())
+  pedido('views:save', (_e, v: Omit<SavedView, 'id'>) => views.save(v))
+  pedido('views:rename', (_e, id: string, name: string) => views.rename(id, name))
+  pedido('views:remove', (_e, id: string) => views.remove(id))
 
   /** Los temas a la vista (`ids`, en el orden de la tabla) a un .csv para Excel. null = se canceló. */
-  ipcMain.handle('table:csv', async (_e, ids: number[], columns: { key: SortKey; label: string }[], name: string) => {
+  pedido('table:csv', async (_e, ids: number[], columns: { key: SortKey; label: string }[], name: string) => {
     if (!ids.length) throw new Error(T.nada)
     const r = await dialog.showSaveDialog(c.win()!, { title: T.guardar, defaultPath: `${safe(name)}.csv`, filters: [{ name: T.planilla, extensions: ['csv'] }] })
     if (r.canceled || !r.filePath) return null

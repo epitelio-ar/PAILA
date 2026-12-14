@@ -22,10 +22,16 @@ const pkg = JSON.parse(leer('package.json')) as { scripts: Record<string, string
 describe('claves desde los secretos de GitHub', () => {
   it('sin secretos no hay claves', () => {
     expect(claves({})).toEqual({})
-    expect(claves({ DISCOGS_KEY: '  ', ACOUSTID: '' })).toEqual({})
+    expect(claves({ ACOUSTID: '' })).toEqual({})
   })
   it('toma solo las que tienen algo, sin espacios', () => {
-    expect(claves({ DISCOGS_KEY: ' k ', DISCOGS_SECRET: 's', LASTFM: 'l', OTRA: 'x' })).toEqual({ discogsKey: 'k', discogsSecret: 's', lastfm: 'l' })
+    expect(claves({ ACOUSTID: ' k ', OTRA: 'x' })).toEqual({ acoustid: 'k' })
+    expect(claves({ LASTFM: 'l' })).toEqual({}) // Last.fm salió de PAILA (D213)
+  })
+  it('el secreto de la aplicación de Discogs no va en el instalador (sus condiciones: cada uno pone su clave)', () => {
+    expect(claves({ DISCOGS_KEY: 'k', DISCOGS_SECRET: 's' })).toEqual({})
+    expect(version).not.toContain('DISCOGS')
+    expect(leer('apps/paila/electron.vite.config.ts')).toMatch(/CLAVES_QUE_VAN = \['acoustid'\]/)
   })
   it('el workflow pasa cada secreto con el nombre que lee el script', () => {
     for (const s of Object.values(SECRETOS) as string[]) expect(version).toContain(`${s}: \${{ secrets.${s} }}`)

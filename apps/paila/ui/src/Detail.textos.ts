@@ -47,7 +47,7 @@ export const T = textos({
   combinanTip: { es: 'Temas de tu Música que mezclan bien a continuación: el mismo tono o uno al lado en la rueda Camelot (la que usan Rekordbox y Mixed In Key), y un BPM parecido (hasta 6 % de diferencia, o el doble o la mitad). Primero los de mejor calidad. Doble clic para escucharlo.', en: 'Tracks from your Music that mix well next: the same key or one beside it on the Camelot wheel (the one Rekordbox and Mixed In Key use), and a similar BPM (up to 6% apart, or double or half). Best quality first. Double-click to listen to it.' },
   dobleClic: { es: 'Doble clic para escucharlo', en: 'Double-click to listen to it' },
   // avisos
-  sinTags: { es: 'Este archivo no tiene todos sus tags: lo que ves sale del nombre del archivo. Podés completarlos acá abajo o con "Arreglar nombres y tags" en la barra lateral.', en: 'This file is missing some of its tags: what you see comes from the file name. You can fill them in below or with "Fix names and tags" in the sidebar.' },
+  sinTags: { es: 'Este archivo no tiene todos sus tags: lo que ves sale del nombre del archivo. Podés completarlos acá abajo o con "Nombres y tags" en la barra lateral.', en: 'This file is missing some of its tags: what you see comes from the file name. You can fill them in below or with "Names and tags" in the sidebar.' },
   desaparecido: { es: '**Desaparecido**: en el último escaneo no se encontró en {rel}. PAILA no lo borró: sigue en tus playlists con su análisis. Si lo moviste o le cambiaste el nombre, al volver a escanear lo reconoce solo; si el disco estaba desconectado, conectalo y escaneá.', en: "**Missing**: it wasn't found at {rel} in the last scan. PAILA didn't delete it: it's still in your playlists with its analysis. If you moved it or renamed it, scanning again will recognize it on its own; if the disk was unplugged, plug it in and scan." },
   noLeer: { es: 'No se pudo leer:', en: "Couldn't read it:" },
   // veredicto
@@ -61,7 +61,7 @@ export const T = textos({
   // espectrograma (sección)
   espectroTip: { es: 'Una foto del sonido: de izquierda a derecha el tiempo, de abajo hacia arriba los graves y los agudos. Si el color se corta de golpe en una línea horizontal (por ejemplo en 16 kHz), es un MP3 por más que diga otra cosa.', en: 'A picture of the sound: time runs left to right, and lows to highs run bottom to top. If the color cuts off suddenly along a horizontal line (for example at 16 kHz), it is an MP3 no matter what it says.' },
   generando: { es: 'Generando espectrograma…', en: 'Generating spectrogram…' },
-  temaLargo: { es: 'Tema largo: se ven 12 pedazos de 10 s repartidos de principio a fin (así sale en un segundo y no en un minuto).', en: 'Long track: you see 12 pieces of 10 s spread from start to end (so it takes a second instead of a minute).' },
+  temaLargo: { es: 'Tema largo: se ven 12 pedazos de 10 s repartidos de principio a fin (así sale en un segundo y no en un minuto). Mientras suena, la línea punteada marca un momento que cae entre dos pedazos y no se dibuja.', en: 'Long track: you see 12 pieces of 10 s spread from start to end (so it takes a second instead of a minute). While it plays, the dotted line marks a moment that falls between two pieces and isn\'t drawn.' },
   sinEspecArchivo: { es: 'El archivo no está en el disco: no hay espectrograma.', en: "The file isn't on the disk: there's no spectrogram." },
   sinEspec: { es: 'No se pudo generar el espectrograma.', en: "Couldn't generate the spectrogram." },
   // DJ
@@ -90,7 +90,7 @@ export const T = textos({
   estereo: { es: 'Estéreo', en: 'Stereo' },
   estereoTip: { es: '1 = los dos canales iguales (mono), 0 = muy abierto, negativo = problemas de fase que se pierden en un equipo mono.', en: '1 = both channels the same (mono), 0 = very wide, negative = phase problems that get lost on a mono system.' },
   silencio: { es: 'Silencio', en: 'Silence' },
-  silencioTip: { es: 'Cuánto tarda en sonar algo al empezar y cuánto queda callado al terminar (debajo de −60 dB, lo que ya no se oye). Desde 2 s al principio o 5 s al final, PAILA lo avisa en el Centro de problemas. Para cortarlo: Recortar silencios, en Sonido.', en: "How long it takes for something to sound at the start and how long it stays quiet at the end (below −60 dB, what you can no longer hear). From 2 s at the start or 5 s at the end, PAILA flags it in the Problem center. To cut it: Trim silences, in Sound." },
+  silencioTip: { es: 'Cuánto tarda en sonar algo al empezar y cuánto queda callado al terminar (debajo de −60 dB, lo que ya no se oye). Desde 2 s al principio o 5 s al final, PAILA lo avisa en el Inicio (renglón Sonido). Para cortarlo: Recortar silencios, en Sonido.', en: "How long it takes for something to sound at the start and how long it stays quiet at the end (below −60 dB, what you can no longer hear). From 2 s at the start or 5 s at the end, PAILA flags it on Home (the Sound row). To cut it: Trim silences, in Sound." },
   silencioVal: { es: (a: string, b: string) => `al empezar ${a} s · al terminar ${b}`, en: (a: string, b: string) => `at the start ${a} s · at the end ${b}` },
   sunaA: { es: 'Suena a', en: 'Sounds like' },
   sunaATip: { es: 'Lo que dice el modelo de estilos (Discogs-EffNet, de la UPF) escuchando unos segundos del tema. Es una estimación: solo aparece cuando está muy seguro, pero puede equivocarse. Tus tags no cambian salvo que toques «Usar como género» (se suma a lo que vas a aplicar, con vista previa).', en: 'What the styles model (Discogs-EffNet, from UPF) says after listening to a few seconds of the track. It is an estimate: it only shows up when it is very sure, but it can be wrong. Your tags do not change unless you click "Use as genre" (it is added to what you are going to apply, with a preview).' },
@@ -116,10 +116,10 @@ export const T = textos({
   tamanio: { es: 'Tamaño', en: 'Size' },
   coleccion: { es: 'Colección', en: 'Collection' },
   pais: { es: 'País del artista', en: 'Artist country' },
-  paisTip: { es: 'Según MusicBrainz (se trae al buscar los nombres oficiales en Completar desde internet). No está en el archivo.', en: "According to MusicBrainz (it's brought in when you look up the official names in Fill in from the internet). It isn't in the file." },
+  paisTip: { es: 'Según MusicBrainz (se trae al buscar los nombres oficiales en Nombres y tags). No está en el archivo.', en: "According to MusicBrainz (it's brought in when you look up the official names in Names and tags). It isn't in the file." },
   vinilo: { es: 'Vinilo', en: 'Vinyl' },
   viniloSi: { es: (cara: string | null) => `Sí${cara ? `, cara ${cara}` : ''}`, en: (cara: string | null) => `Yes${cara ? `, side ${cara}` : ''}` },
-  viniloTip: { es: 'Venía de una tienda de vinilos ("VINYL ONLY", la cara adelante del nombre). Arreglar nombres y tags lo saca del nombre y PAILA se acuerda acá.', en: 'It came from a vinyl store ("VINYL ONLY", the side in front of the name). Fix names and tags takes it out of the name and PAILA remembers it here.' },
+  viniloTip: { es: 'Venía de una tienda de vinilos ("VINYL ONLY", la cara adelante del nombre). Nombres y tags lo saca del nombre y PAILA se acuerda acá.', en: 'It came from a vinyl store ("VINYL ONLY", the side in front of the name). Names and tags takes it out of the name and PAILA remembers it here.' },
   mostrar: { es: 'Mostrar en el Explorador', en: 'Show in File Explorer' },
   mejorarNapia: { es: 'Buscar mejor copia con NAPIA', en: 'Look for a better copy with NAPIA' },
   mejorarNapiaTip: { es: 'Abre NAPIA con este tema y la nota de tu copia: solo se queda con una claramente mejor. Lo que baje llega a la Bandeja.', en: 'Opens NAPIA with this track and your copy’s grade: it only keeps a clearly better one. What it downloads reaches the Inbox.' },

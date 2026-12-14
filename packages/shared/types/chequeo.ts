@@ -2,7 +2,7 @@
 // Lo arma core/chequeo.ts; los mismos controles salen solos como aviso cuando algo falla al usarse (un disco lleno, una clave).
 import type { FirewallDiag, ResultadoArreglo } from '../napia'
 
-export type ControlId = 'programas' | 'carpetas' | 'datos' | 'espacio' | 'clave-discogs' | 'clave-acoustid' | 'clave-lastfm'
+export type ControlId = 'programas' | 'carpetas' | 'datos' | 'espacio' | 'clave-discogs' | 'clave-acoustid'
   | 'musicbrainz' | 'base' | 'napia-firewall' | 'napia-puerto'
 
 /** ok · info (no es un problema, pero se puede mejorar) · atencion · mal · nose (no se pudo probar). */

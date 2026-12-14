@@ -109,6 +109,13 @@ export interface ArgsInput {
   freno?: boolean
   /** El sockseek entiende --wildcard-retry (config.ts, aceptaComodin): lo que vuelve sin ni un archivo se busca otra vez con comodines. */
   comodin?: boolean
+  /**
+   * El sockseek usa los datos de cada resultado (config.ts, aceptaDatos): revisa lo que anuncia cada archivo antes de elegirlo
+   * y descarta lo que dura muy distinto del tema pedido (DURACION_MAX).
+   */
+  datos?: boolean
+  /** El archivo con los usuarios que NAPIA prefiere, deja al fondo o no usa (fama.ts). Solo con `datos`. */
+  notas?: string
   /** Dónde va el índice de sockseek (en vez de <destino>/<lista>/_index.csv, mezclado con la música). */
   indexPath?: string
   /** Que no corran las acciones al terminar de la config de sockseek (NAPIA mueve lo bajado). */
@@ -127,6 +134,16 @@ export interface ArgsInput {
   v4?: boolean
 }
 
+/**
+ * Cuánto puede durar distinto un archivo del tema pedido, en segundos: más que eso es otra versión (un remix, un extended, en
+ * vivo) o un archivo cortado, y no se baja. Con menos, sockseek ya prefiere los que duran igual (±3 s, de fábrica). No es más
+ * justo porque la duración de la lista puede salir de tu copia, que es la que se quiere cambiar: en la prueba del 08/12 «Anabel»
+ * bien elegido duraba 18 s más, y el remix de «Besame» que se coló, 101 s más (docs/pruebas/napia-a-fondo-2026-12-08.md).
+ */
+export const DURACION_MAX = 30
+/** Lo que se le pide al sockseek que usa los datos de cada resultado (config.ts, aceptaDatos; anuncio.ts). */
+export const DATOS = ['--announced-check', '--length-tol', String(DURACION_MAX)]
+
 /** Una acción al terminar que no hace nada: pisa las de la config (sockseek pide un comando después de "--"). */
 export const ACCION_VACIA = process.platform === 'win32' ? 'when=success scope=track hidden -- cmd /c rem' : 'when=success scope=track hidden -- true'
 /** Lo mismo para sockseek 4.0, que dice `scope=file` (con `scope=track` no arranca: probado el 08/12). */
@@ -136,7 +153,7 @@ export const ACCION_VACIA_4 = ACCION_VACIA.replace('scope=track', 'scope=file')
  * Los argumentos de sockseek. `--progress-json` da el avance tema por tema en líneas JSON (lo lee core/sockseek/progress.ts).
  * La cuenta nunca va acá: la toma sockseek de su config.
  */
-export function buildArgs({ csvPath, outputDir, options, listenPort, freno, comodin, indexPath, sinAcciones, vetados, lista, jobs, busquedas, juntas, v4 }: ArgsInput): string[] {
+export function buildArgs({ csvPath, outputDir, options, listenPort, freno, comodin, datos, notas, indexPath, sinAcciones, vetados, lista, jobs, busquedas, juntas, v4 }: ArgsInput): string[] {
   return [
     csvPath, '--input-type', lista ? 'list' : 'csv',
     ...(outputDir ? ['-o', outputDir] : []),
@@ -144,6 +161,7 @@ export function buildArgs({ csvPath, outputDir, options, listenPort, freno, como
     ...(listenPort ? ['--listen-port', String(listenPort)] : []),
     ...(freno ? ['--search-timeout', '8000'] : []),
     ...(comodin ? ['--wildcard-retry'] : []),
+    ...(datos ? [...DATOS, ...(notas ? ['--user-notes', notas] : [])] : []),
     ...(indexPath ? ['--index-path', indexPath] : []),
     ...(sinAcciones ? ['--on-complete', v4 ? ACCION_VACIA_4 : ACCION_VACIA] : []),
     ...(vetados?.length ? ['--banned-users', vetados.join(',')] : []),
@@ -167,10 +185,10 @@ export function buildArgs({ csvPath, outputDir, options, listenPort, freno, como
  *   llama como su disco y el archivo lleva el nombre del disco ("Daddy Yankee - Talento de barrio - 04 - Pose.flac"), sockseek lo
  *   cuenta como que tiene el título y elegía otro tema de esa carpeta (prueba real 08/12). Lo arregla el parche de NAPIA en
  *   sockseek 3.1.0-napia.1 (apps/napia/sockseek-freno): un título que aparece solo antes de un número de tema es el del disco.
- * - La duración NO se exige (la 3.1.0 la usa solo para ordenar; la 3.0.6 pedía ±3 s): en la prueba del 08/12, "Los Gardelitos -
+ * - La duración NO se exige justa (la 3.1.0 la usa para ordenar; la 3.0.6 pedía ±3 s): en la prueba del 08/12, "Los Gardelitos -
  *   Anabel" bien elegido duraba 18 s más que la copia de la lista, y la duración sale de esa copia, que puede ser justo la mala que
- *   se quiere reemplazar. Lo que se cuela así (un remix de 101 s más) queda para la revisión por sonido después de bajar
- *   (huellas.ts; no se probó con un remix).
+ *   se quiere reemplazar. Lo que dura muy distinto (un remix de 101 s más) sí se descarta antes de bajar, con el sockseek que
+ *   usa los datos de cada resultado (DATOS, DURACION_MAX); lo que igual se cuele lo ve la revisión por sonido (huellas.ts).
  * - Con la 3.1.0, la primera búsqueda ya reintenta sola con cada artista por separado (--fallback-level 2, de fábrica).
  */
 export const RAPIDO = ['--pref-strict-album', '--remove-ft']

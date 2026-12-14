@@ -1,8 +1,10 @@
 // Vistas guardadas de la tabla (MASTERPLAN-3, 4): los filtros, el orden y las columnas con un nombre, para volver a ellos desde la
 // barra lateral. Viven en la base (`settings`, clave `tabla.vistas`), así viajan con el respaldo; no tocan ningún archivo.
+import { anotarFalla } from './fallas'
 import type { Db } from './db'
 import type { SavedView } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
+import { ajusteJsonO, borrarAjuste, guardarAjusteJson } from './datos/ajustes'
 
 const T = textos({
   sinNombre: { es: 'La vista necesita un nombre', en: 'The view needs a name' },
@@ -18,16 +20,15 @@ export class Views {
   constructor(private db: Db) {}
 
   list(): SavedView[] {
-    try {
-      const v = (this.db.prepare('SELECT value FROM settings WHERE key = ?').get(VIEWS_SETTING) as { value: string } | undefined)?.value
-      const all = v ? (JSON.parse(v) as SavedView[]) : []
-      return Array.isArray(all) ? all.filter((x) => x && typeof x.id === 'string' && typeof x.name === 'string') : []
-    } catch { return [] }
+    try { // si vino roto no se pierde: queda anotado y aparte en `tabla.vistas.roto` (datos/ajustes.ts)
+      return ajusteJsonO<SavedView[]>(this.db, VIEWS_SETTING, 'leer las vistas guardadas', [], Array.isArray)
+        .filter((x) => x && typeof x.id === 'string' && typeof x.name === 'string')
+    } catch (e) { anotarFalla('leer las vistas guardadas', e); return [] }
   }
 
   private write(all: SavedView[]) {
-    if (!all.length) this.db.prepare('DELETE FROM settings WHERE key = ?').run(VIEWS_SETTING)
-    else this.db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(VIEWS_SETTING, JSON.stringify(all))
+    if (!all.length) borrarAjuste(this.db, VIEWS_SETTING)
+    else guardarAjusteJson(this.db, VIEWS_SETTING, all)
   }
 
   /** Guarda una vista. Con el nombre de una que ya está, la reemplaza (queda en su lugar). Devuelve todas. */

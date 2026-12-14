@@ -9,6 +9,8 @@ import { Library } from '@paila/core/library'
 import { findFfprobe } from '@paila/core/probe'
 import { MusicBrainz, pickRelease } from '@paila/core/musicbrainz'
 import { idsDeSonido } from '@paila/core/sonido-mb'
+import { fallasHacia } from '@paila/core/fallas'
+import { deMusicBrainz } from '@paila/core/revision-internet'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 let dir: string
@@ -37,7 +39,7 @@ beforeAll(async () => {
   t('a.mp3', { artist: 'La Renga', title: 'Hablando de la Libertad' })
   t('b.mp3', { artist: 'Nadie', title: 'Inexistente' })
   t('c.mp3', { artist: 'La Renga', title: 'Duracion' })
-  t('d.mp3', { artist: 'Completo', title: 'Todo', album: 'A', date: '2000', genre: 'Rock' })
+  t('d.mp3', { artist: 'Completo', title: 'Todo', album: 'A', date: '2000', genre: 'Rock', track: '4' })
   lib = new Library(path.join(dir, 'paila.db'), findFfprobe())
   await lib.addRoot(path.join(dir, 'M'), [{ rel: '', kind: 'musica' }])
   await lib.scan()
@@ -110,6 +112,39 @@ describe('MusicBrainz', () => {
     expect(await mb.cover('r-nada')).toBeNull()
   })
 
+  it('si el reconocimiento por sonido falla, contesta por el nombre y la próxima búsqueda prueba el sonido de nuevo, sola', async () => {
+    lib.db.prepare('DELETE FROM mb_lookup').run()
+    const notas: string[] = []
+    fallasHacia((donde) => notas.push(donde))
+    let pedidos = 0
+    const mb = new MusicBrainz(lib.db, 'x', (async (url: string) => { pedidos++; return fake(url) }) as never, 0)
+    mb.sonidoDe = async () => { throw new Error('AcoustID respondió 500') }
+    expect((await mb.run(() => {}, () => false)).errors).toBe(0) // contestó por el nombre
+    expect(notas).toEqual(['reconocer el tema por el sonido (AcoustID)'])
+    expect(pedidos).toBeGreaterThan(0)
+    // el sonido sigue sin andar: no se vuelve a preguntar lo mismo por el nombre
+    let antes = pedidos
+    await mb.run(() => {}, () => false)
+    expect(pedidos).toBe(antes)
+    // volvió: esos temas se preguntan de nuevo sin apretar nada
+    mb.sonidoDe = async () => []
+    await mb.run(() => {}, () => false)
+    expect(pedidos).toBeGreaterThan(antes)
+    // y ya quedaron contestados del todo
+    antes = pedidos
+    await mb.run(() => {}, () => false)
+    expect(pedidos).toBe(antes)
+    fallasHacia(null)
+  })
+
+  it('sin internet no anota nada del tema: la próxima búsqueda lo vuelve a preguntar sola', async () => {
+    lib.db.prepare('DELETE FROM mb_lookup').run()
+    const sinRed = new MusicBrainz(lib.db, 'x', (async () => { throw new TypeError('fetch failed') }) as never, 0)
+    const r = await sinRed.run(() => {}, () => false)
+    expect(r.errors).toBe(3)
+    expect(sinRed.candidates().map((c) => sinRed.cached(c.id))).toEqual([null, null, null])
+  })
+
   it('se corta si falla muchas veces seguidas y se puede cancelar', async () => {
     lib.db.prepare('DELETE FROM mb_lookup').run()
     const down = new MusicBrainz(lib.db, 'x', (async () => ({ ok: false, status: 503, json: async () => ({}), arrayBuffer: async () => new ArrayBuffer(0) })) as never, 0)
@@ -172,6 +207,36 @@ describe('releases sospechosos y reintentos', () => {
   })
 })
 
+// D130b (13/12): el número de pista sale de la misma búsqueda (el lugar de la grabación en cada disco), sin pedidos de más
+describe('el número de pista', () => {
+  it('propone el número del disco propuesto, y vuelve a preguntar una vez lo guardado sin el lugar en los discos', async () => {
+    lib.db.prepare('DELETE FROM mb_lookup').run()
+    const conLugar = REL.map((r, i) => ({ ...r, media: [{ position: 1, 'track-offset': i + 2, track: [{ number: String(i + 3) }] }] }))
+    const pedidos: string[] = []
+    const f = async (url: string) => { pedidos.push(url); return fake(url) }
+    const viejo = new MusicBrainz(lib.db, 'x', f as never, 0)
+    await viejo.run(() => {}, () => false)
+    const id = (lib.db.prepare("SELECT id FROM files WHERE rel_path = 'a.mp3'").get() as { id: number }).id
+    // como lo guardaba una versión anterior: sin `pistas`
+    const k = JSON.parse((lib.db.prepare('SELECT result FROM mb_lookup WHERE file_id = ?').get(id) as { result: string }).result)
+    delete k.pistas
+    lib.db.prepare('UPDATE mb_lookup SET result = ? WHERE file_id = ?').run(JSON.stringify(k), id)
+    const nuevo = new MusicBrainz(lib.db, 'x', (async (url: string) => {
+      pedidos.push(url)
+      if (url.includes('Hablando')) return { ok: true, status: 200, json: async () => ({ recordings: [rec('Hablando de la libertad', 'La Renga', 100, conLugar)] }), arrayBuffer: async () => new ArrayBuffer(0) }
+      return fake(url)
+    }) as never, 0)
+    const antes = pedidos.length
+    expect((await nuevo.run(() => {}, () => false)).looked).toBe(1) // solo el que no tenía el lugar
+    expect(pedidos.length).toBe(antes + 1)
+    const p = nuevo.proposals().find((x) => x.rel === 'a.mp3')!
+    // r-album es el segundo disco: track-offset 3 → pista 4
+    expect(p.fills.find((x) => x.field === 'track')).toEqual({ field: 'track', value: '4' })
+    expect(p.current.track).toBeNull()
+    expect((await nuevo.run(() => {}, () => false)).looked).toBe(0) // ya tiene el lugar: no se vuelve a preguntar
+  })
+})
+
 describe('el disco por carpeta en las propuestas', () => {
   it('los temas de la misma carpeta reciben el mismo disco y año, aunque uno solo saliera en el vivo', () => {
     const mb = new MusicBrainz(lib.db, 'x', fake as never, 0)
@@ -188,6 +253,67 @@ describe('el disco por carpeta en las propuestas', () => {
       const props = mb.proposals()
       expect(props.length).toBe(3)
       for (const p of props) expect(p).toMatchObject({ album: 'Esquivando charcos', year: '1991', suspicious: false, confidence: 'alta', carpeta: { temas: 3, de: 3 } })
+    } finally {
+      lib.db.prepare('DELETE FROM mb_lookup').run()
+      for (const a of antes) put.run(a.file_id, a.status, a.result, a.looked_at)
+    }
+  })
+})
+
+describe('la huella con otra canción asociada (corrección del 13/12, docs/pruebas/2026-12-13-correccion-30.md)', () => {
+  const h = (title: string, id: string, length: number | null) => ({ source: 'acoustid' as const, id, title, credit: [], length })
+  it('de la huella van las grabaciones que se llaman como el tema, primero las que duran como el archivo', () => {
+    // "Billie Jean": la huella trae primero "Vietnam" (Jimmy Cliff), que alguien le asoció; el disco salía de ahí
+    const hits = [{ score: 0.977, recordings: [h('Vietnam', 'v', 291), h('Billie Jean', 'corto', 214), h('Billie Jean', 'album', 294), h('The Lady in My Life', 'l', 299), h('Billie Jean', 'sin', null)] }]
+    expect(idsDeSonido(hits, { title: 'Billie Jean', duration: 294 })).toEqual(['album', 'corto', 'sin'])
+    // sin el nombre del tema, como antes: todas
+    expect(idsDeSonido(hits)).toEqual(['v', 'corto', 'album', 'l', 'sin'])
+    // si ninguna se llama como el tema, van todas (es otra canción: Completar desde internet no propone nada de ella)
+    expect(idsDeSonido([{ score: 0.94, recordings: [h('No me dejes sin tu amor', 'n', 168)] }], { title: 'Sueño con amarte', duration: 169 })).toEqual(['n'])
+  })
+
+  it('una respuesta por el sonido que trajo otra canción, de antes del 13/12, se pregunta una vez de nuevo', async () => {
+    lib.db.prepare('DELETE FROM mb_lookup').run()
+    const ids = lib.db.prepare("SELECT id, artist, title FROM files WHERE rel_path IN ('a.mp3', 'b.mp3', 'c.mp3')").all() as { id: number; artist: string; title: string }[]
+    const otra = ids.find((t) => t.title === 'Hablando de la Libertad')!
+    for (const t of ids) {
+      const vieja = t === otra ? { title: 'Vietnam', sonido: true } : { title: t.title }
+      lib.db.prepare("INSERT INTO mb_lookup (file_id, status, result, looked_at) VALUES (?, 'ok', ?, 'x')").run(t.id, JSON.stringify({ mbid: 'm', score: 100, artist: t.artist, album: 'X', year: '1990', discos: [], pistas: {}, todas: true, q: `${t.artist.toLowerCase()}|${t.title.toLowerCase()}`, ...vieja }))
+    }
+    const pedidos: number[] = []
+    const mb = new MusicBrainz(lib.db, 'x', fake as never, 0)
+    mb.sonidoDe = async (id) => { pedidos.push(id); return [] }
+    await mb.run(() => {}, () => false)
+    expect(pedidos).toEqual([otra.id])
+    const r = JSON.parse((lib.db.prepare('SELECT result FROM mb_lookup WHERE file_id = ?').get(otra.id) as { result: string }).result)
+    expect(r).toMatchObject({ title: 'Hablando de la libertad', album: 'Despedazado por mil partes' })
+    // contestado por el sonido con las grabaciones del tema: queda marcado y no se vuelve a preguntar
+    lib.db.prepare('UPDATE mb_lookup SET result = ? WHERE file_id = ?').run(JSON.stringify({ ...r, title: 'Vietnam', sonido: true, porTema: true }), otra.id)
+    await mb.run(() => {}, () => false)
+    expect(pedidos).toEqual([otra.id])
+    lib.db.prepare('DELETE FROM mb_lookup').run()
+  })
+})
+
+describe('la grabación encontrada tiene que ser el tema (medición del 13/12)', () => {
+  it('si es otra canción no se propone nada de ese disco; si se llama parecido, va sin tildar', () => {
+    const mb = new MusicBrainz(lib.db, 'x', fake as never, 0)
+    const ids = lib.db.prepare("SELECT id, rel_path AS rel, artist, title FROM files WHERE rel_path IN ('a.mp3', 'b.mp3', 'c.mp3') ORDER BY rel_path").all() as { id: number; rel: string; artist: string; title: string }[]
+    // a: el mismo tema · b: el sonido trajo otra canción del disco · c: otra versión ("(Thomas Gold dub)")
+    const grabacion = ['Hablando de la libertad', 'Vietnam', 'Duracion (Thomas Gold dub)']
+    const put = lib.db.prepare('INSERT INTO mb_lookup (file_id, status, result, looked_at) VALUES (?, ?, ?, ?) ON CONFLICT (file_id) DO UPDATE SET status = excluded.status, result = excluded.result')
+    const antes = lib.db.prepare('SELECT * FROM mb_lookup').all() as { file_id: number; status: string; result: string; looked_at: string }[]
+    for (const [i, t] of ids.entries()) {
+      put.run(t.id, 'ok', JSON.stringify({ mbid: `m${i}`, score: 100, confidence: 'alta', artist: t.artist, title: grabacion[i], album: `Disco ${i}`, year: '1996', releaseId: `r${i}`, track: null, genre: 'Rock', suspicious: false, sonido: true, todas: true, discos: [], q: `${t.artist.toLowerCase()}|${t.title.toLowerCase()}` }), 'x')
+    }
+    try {
+      const props = mb.proposals()
+      expect(props.map((p) => p.rel)).toEqual(['a.mp3', 'c.mp3'])
+      expect(props[0].fills.every((f) => !f.dudoso)).toBe(true)
+      expect(props[1].fills.map((f) => [f.field, !!f.dudoso])).toEqual([['album', true], ['year', true], ['genre', true]])
+      const d = deMusicBrainz(props)
+      expect(d.seguros.map((x) => x.field)).toEqual(['album', 'year', 'genre'])
+      expect(d.dudosos.map((x) => x.field)).toEqual(['album', 'year', 'genre'])
     } finally {
       lib.db.prepare('DELETE FROM mb_lookup').run()
       for (const a of antes) put.run(a.file_id, a.status, a.result, a.looked_at)

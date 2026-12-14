@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { File, Id3v2FrameIdentifiers, TagTypes, type Id3v2Tag, type Mpeg4AppleTag, type XiphComment } from 'node-taglib-sharp'
 import { transaction, visible, type Db } from './db'
+import { anotarFalla } from './fallas'
 import { seratoJson, type SeratoTag } from './seratotag'
 
 export type DjField = 'bpm' | 'key'
@@ -90,20 +91,25 @@ export function djOverSerato<T extends Partial<Record<string, string | null>>>(t
 
 // ---- lo ya leído (`file_djtag`) ----
 
+/** Los que no se pudieron abrir en esta sesión (tema, tamaño y fecha): no se guardan como "sin BPM ni tono" y se prueban de nuevo al abrir PAILA. */
+const fallaron = new Set<string>()
+const marca = (t: { id: number; size: number; mtime: number }) => `${t.id}|${t.size}|${t.mtime}`
+
 /** Los temas de la Música que no tienen el BPM y el tono leídos (o cambiaron desde que se leyeron) y que están en el disco. */
 function todo(db: Db, pathOf: (id: number) => string | null) {
   const rows = db.prepare(
     `SELECT f.id, f.size, f.mtime FROM files f LEFT JOIN file_djtag d ON d.file_id = f.id
      WHERE ${visible('f')} AND f.error IS NULL AND f.kind = 'musica' AND (d.file_id IS NULL OR d.size != f.size OR d.mtime != f.mtime)`,
   ).all() as { id: number; size: number; mtime: number }[]
-  return rows.flatMap((r) => { const p = pathOf(r.id); return p && fs.existsSync(p) ? [{ ...r, path: p }] : [] })
+  return rows.flatMap((r) => { const p = fallaron.has(marca(r)) ? null : pathOf(r.id); return p && fs.existsSync(p) ? [{ ...r, path: p }] : [] })
 }
 
 export function pendingDjTags(db: Db, pathOf: (id: number) => string | null): number { return todo(db, pathOf).length }
 
 /**
  * Lee lo que falta, de a tandas cortas para no trabar el resto de la app (cada lectura es ~3 ms). Un archivo que la librería
- * no puede abrir queda anotado sin BPM ni tono (se vuelve a probar si cambia); uno que se fue en el medio, para la próxima.
+ * no puede abrir no queda como "sin BPM ni tono": la falla se anota y se prueba de nuevo la próxima vez que se abre PAILA
+ * (o antes, si el archivo cambia); uno que se fue en el medio, para la próxima.
  */
 export async function refreshDjTags(db: Db, pathOf: (id: number) => string | null, onProgress?: (done: number, total: number) => void, isCancelled: () => boolean = () => false): Promise<{ read: number; found: number }> {
   const list = todo(db, pathOf)
@@ -114,8 +120,8 @@ export async function refreshDjTags(db: Db, pathOf: (id: number) => string | nul
     const rows: [number, number, number, string | null, string | null][] = []
     for (const t of list.slice(i, i + 40)) {
       if (!fs.existsSync(t.path)) continue
-      let d: DjTag = { bpm: null, key: null }
-      try { d = readDjTag(t.path) } catch { /* no se puede abrir: sin BPM ni tono */ }
+      let d: DjTag
+      try { d = readDjTag(t.path) } catch (e) { fallaron.add(marca(t)); anotarFalla('leer BPM y tono del archivo', e); continue }
       rows.push([t.id, t.size, t.mtime, d.bpm, d.key])
       if (d.bpm != null || d.key != null) found++
     }

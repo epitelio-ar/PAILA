@@ -2,7 +2,7 @@
 // disco que pediste completar, lo mismo ("de Signos te faltan 3 temas"), con su "Bajar con NAPIA" (con el aviso antes de algo
 // grande). Si nunca trajiste una lista ni pediste completar un disco, no aparece nada. Los datos: core/faltan-grupos.ts.
 import { useState } from 'react'
-import { Aviso, Boton, Info, ayudaGrande, textoGrande } from '@paila/diseno'
+import { Aviso, Boton, Info, Rico, ayudaGrande, textoGrande } from '@paila/diseno'
 import { estimar, type Estimacion } from '@paila/shared/buscar'
 import type { GrupoQueFalta } from '@paila/shared/faltan'
 import { cant, num, textos } from '@paila/shared/idioma'
@@ -25,8 +25,10 @@ const T = textos({
   si: { es: 'Sí, mandarlo a NAPIA', en: 'Yes, send it to NAPIA' },
   no: { es: 'No', en: 'No' },
   deMas: { es: 'Son los que le faltan al disco según internet. Habías anotado otros que hoy ya no le faltan.', en: 'These are the ones the album is missing according to the internet. You had noted others it no longer needs.' },
-  discos: { es: 'Discos para completar', en: 'Albums to complete' },
-  discosTip: { es: 'Los discos que pediste completar en Discos completos, con los temas que todavía les faltan.', en: 'The albums you asked to complete in Complete albums, with the tracks they are still missing.' },
+  discos: { es: (k: number) => `Discos para completar (${num(k)})`, en: (k: number) => `Albums to complete (${num(k)})` },
+  discosTip: { es: 'Los discos que pediste completar (desde Ordenar o desde Tapas → Discos completos), con los temas que todavía les faltan. Este es el único lugar donde están.', en: 'The albums you asked to complete (from Organize or from Covers → Complete albums), with the tracks they are still missing. This is the only place they are.' },
+  irDiscos: { es: (k: number) => `**${cant(k, 'disco', 'discos')} para completar** ${k === 1 ? 'está' : 'están'} en Sonido de un vistazo, en «Te faltan».`, en: (k: number) => `**${cant(k, 'album', 'albums')} to complete** ${k === 1 ? 'is' : 'are'} in Sound at a glance, under "You're missing".` },
+  irDiscosBoton: { es: 'Ir a Te faltan', en: "Go to You're missing" },
 })
 
 const VISTA = 30
@@ -68,14 +70,25 @@ export function FaltanGrupo({ g }: { g: GrupoQueFalta }) {
   )
 }
 
-/** Los discos que pediste completar y todavía les falta algo (nada si no hay). */
+/**
+ * Los discos que pediste completar y todavía les falta algo (nada si no hay). Viven en un solo lugar, Sonido de un vistazo →
+ * «Te faltan» (pasada de diseño 13/12, P5): antes estaban también en Traer una lista, en Ordenar y en Tapas, y parecían cuatro
+ * tareas. Los otros lugares muestran `IrADiscosQueFaltan`: el mismo número y un enlace.
+ */
 export function DiscosQueFaltan({ grupos }: { grupos: GrupoQueFalta[] }) {
   const discos = grupos.filter((g) => g.tipo === 'disco')
   if (!discos.length) return null
   return (
     <>
-      <h3>{T.discos}<Info tip={T.discosTip} /></h3>
+      <h4 className="son-sub">{T.discos(discos.length)}<Info tip={T.discosTip} /></h4>
       <div className="lista-filas">{discos.map((g) => <div key={g.clave} className="box"><div className="box-row" style={{ gridTemplateColumns: '1fr', cursor: 'default' }}><FaltanGrupo g={g} /></div></div>)}</div>
     </>
   )
+}
+
+/** En los otros lugares: cuántos discos para completar hay y un enlace a Sonido → Te faltan (P5). */
+export function IrADiscosQueFaltan({ grupos, onIr }: { grupos: GrupoQueFalta[]; onIr: () => void }) {
+  const k = grupos.filter((g) => g.tipo === 'disco').length
+  if (!k) return null
+  return <p className="small"><Rico texto={T.irDiscos(k)} /> <button className="link small" onClick={onIr}>{T.irDiscosBoton}</button></p>
 }

@@ -136,7 +136,7 @@ describe('el aviso de versión nueva: qué trae y un solo botón (el autor, 09/1
   })
   it('un pedido solo baja e instala; el aviso tiene un botón (no «Actualizar» y después «Instalar ahora») y muestra lo que trae', () => {
     const main = fs.readFileSync('apps/paila/electron/updates.ts', 'utf8')
-    expect(main).toMatch(/ipcMain\.handle\('updates:actualizar', async \(\) => \{ const s = st\.phase === 'lista' \? st : await download\(\); return s\.phase === 'lista' \? instalarAhora\(\) : s \}\)/)
+    expect(main).toMatch(/pedido\('updates:actualizar', async \(\) => \{ const s = st\.phase === 'lista' \? st : await download\(\); return s\.phase === 'lista' \? instalarAhora\(\) : s \}\)/)
     expect(main).toContain('novedadDeVersion(feed, nueva.version, idioma())')
     const ui = fs.readFileSync('apps/paila/ui/src/UpdateNotice.tsx', 'utf8')
     const hay = ui.slice(ui.indexOf("{st.phase === 'hay' && (<>"), ui.indexOf("{st.phase === 'bajando'"))

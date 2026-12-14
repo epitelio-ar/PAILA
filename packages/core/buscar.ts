@@ -9,8 +9,9 @@ import { loose } from './names'
 import { spotifyLink } from './listparse'
 import { sinRemaster } from './sockseek/disco'
 import { elegirMejor, enCatalogos, quisisteDecir } from './quisiste'
-import { versionRe } from './versionwords'
-import type { ArtistaHallado, Hallazgo, ListaHallada, PlaylistHallada, TemaHallado } from '@paila/shared/buscar'
+import { discoEnVivo, versionRe } from './versionwords'
+import { claveDisco } from '@paila/shared/buscar'
+import type { ArtistaHallado, DiscoHallado, Hallazgo, ListaHallada, PlaylistHallada, TemaHallado } from '@paila/shared/buscar'
 import { textos } from '@paila/shared/idioma'
 
 /** Pide un JSON a internet. */
@@ -59,7 +60,8 @@ export function queEs(entrada: string): QueEs {
   return { tipo: 'texto', texto: s.replace(/\s+/g, ' ') }
 }
 
-type DzTrack = { title: string; duration?: number; isrc?: string; artist?: { id?: number; name: string }; album?: { title: string } }
+type DzTrack = { id?: number; title: string; title_version?: string; duration?: number; isrc?: string; preview?: string; artist?: { id?: number; name: string }; album?: { title: string; cover_medium?: string } }
+type DzAlbum = { id: number; title: string; nb_tracks?: number; cover_medium?: string; artist?: { name: string } }
 type DzArtist = { id: number; name: string; nb_fan?: number; nb_album?: number; picture_medium?: string }
 type DzPlaylist = { id: number; title: string; nb_tracks?: number; user?: { name: string }; creator?: { name: string }; picture_medium?: string }
 type DzLista<X> = { data?: X[]; total?: number; next?: string; error?: { message?: string } }
@@ -72,7 +74,7 @@ export function esSinConexion(e: unknown): boolean {
   if (x.name === 'TimeoutError' || x.name === 'SinConexion') return true
   return RED.test([x.message, x.code, x.cause?.code, x.cause?.message].filter(Boolean).join(' '))
 }
-class SinConexion extends Error { name = 'SinConexion' }
+class SinConexion extends Error { override name = 'SinConexion' }
 
 /** Deezer contesta los errores con 200 y un `error` adentro. */
 async function dz<X>(pedir: Pedir, ruta: string): Promise<X> {
@@ -89,12 +91,28 @@ const COMPILADO = /\b(?:hits|éxitos|exitos|grandes|greatest|best of|lo mejor|lo
 const VERSION = versionRe(['mezcla', 'vivo', 'grabacion'], { except: ['version', 'radio', 'club', 'original', 'mix'] })
 /** Un cover o un tributo (otro artista): "El Matador (Los Fabulosos Cadillacs Cover)", "Tributo A Los Fabulosos Cadillacs". */
 const COVER = /\b(?:cover|covers|tributo|tribute|homenaje a)\b/i
-const esVersion = (t: TemaHallado) => VERSION.test(t.title) || COVER.test(t.title) || (!!t.album && COVER.test(t.album))
+const esVersion = (t: TemaHallado) => !!t.otraVersion
+/** Deezer llama "anonymous" (o deja vacío) al dueño de una playlist sin nombre: no se muestra "de anonymous". */
+const sinNombre = (n: string | undefined) => (n && !/^(?:anonymous|anonyme|an[oó]nimo|unknown|deezer user)?$/i.test(n.trim()) ? n.trim() : null)
+
+/**
+ * ¿Es otra versión? Lo dice el título ("(En Vivo)", "Remix"), o es un cover, o el disco es en vivo aunque el tema no lo diga
+ * ("El Último Concierto", "MTV Unplugged", "Gira Me Verás Volver": versionwords.ts, `discoEnVivo`). Deezer no tiene el dato del
+ * disco en vivo (su tipo es siempre "album"); MusicBrainz sí, pero a un pedido por segundo por disco (medido el 12/12: no conviene
+ * para una caja que busca mientras se escribe; docs/pruebas/2026-12-12-napia-buscar-diseno/).
+ */
+function otraVersion(x: DzTrack): boolean {
+  const disco = x.album?.title ?? ''
+  return VERSION.test(x.title) || COVER.test(x.title) || COVER.test(disco) || discoEnVivo(disco) || (!!x.title_version && discoEnVivo(x.title_version))
+}
 
 /** Un tema de Deezer como lo usa la caja. */
 export function tema(x: DzTrack): TemaHallado {
   const album = x.album?.title ? sinRemaster(x.album.title) : null
-  return { artist: x.artist?.name ?? '', title: sinRemaster(x.title), album: album && !COMPILADO.test(album) ? album : null, duration: x.duration && x.duration > 0 ? x.duration : null, isrc: x.isrc || null }
+  return {
+    artist: x.artist?.name ?? '', title: sinRemaster(x.title), album: album && !COMPILADO.test(album) ? album : null, duration: x.duration && x.duration > 0 ? x.duration : null, isrc: x.isrc || null,
+    ...(x.id ? { id: String(x.id) } : {}), ...(x.album?.cover_medium ? { tapa: x.album.cover_medium } : {}), ...(x.id && x.preview ? { escucha: true } : {}), ...(otraVersion(x) ? { otraVersion: true } : {}),
+  }
 }
 
 /** El mismo tema dos veces (otro disco, o "Remasterizado"): queda el primero, que Deezer pone más arriba. */
@@ -103,7 +121,11 @@ function sinRepetidos(ts: TemaHallado[]): TemaHallado[] {
   const vistas = new Map<string, number>(), out: TemaHallado[] = []
   for (const t of ts) {
     const k = clave(t), i = vistas.get(k)
-    if (i == null) { vistas.set(k, out.length); out.push(t) } else if (!out[i].album && t.album) out[i] = { ...out[i], album: t.album } // el disco de verdad, no el compilado
+    if (i == null) { vistas.set(k, out.length); out.push(t) }
+    // la de estudio le gana a la en vivo que se llama igual ("De Música Ligera" de «El Último Concierto»), aunque Deezer la ponga después
+    else if (out[i].otraVersion && !t.otraVersion) out[i] = t
+    // el disco de verdad, no el compilado (ni el disco en vivo de otra grabación)
+    else if (!out[i].album && t.album && !t.otraVersion) out[i] = { ...out[i], album: t.album, ...(t.tapa ? { tapa: t.tapa } : {}) }
   }
   return out
 }
@@ -148,11 +170,12 @@ export async function buscar(entrada: string, pedir: Pedir, seguir?: Seguir, ext
  */
 async function buscarTexto(q: string, pedir: Pedir, extra: Extra, corregir: boolean): Promise<Hallazgo> {
   const e = encodeURIComponent(q)
-  const [ts, as, ps] = await Promise.all([
+  const [ts, as, ps, ds] = await Promise.all([
     // sin internet no es un error: la caja lo dice en una línea (y PAILA muestra igual lo de tu música)
     dz<DzLista<DzTrack>>(pedir, `/search?q=${e}&limit=40`).catch((x) => { if (x instanceof SinConexion) return null; throw x }),
     dz<DzLista<DzArtist>>(pedir, `/search/artist?q=${e}&limit=10`).catch(() => ({ data: [] }) as DzLista<DzArtist>),
     dz<DzLista<DzPlaylist>>(pedir, `/search/playlist?q=${e}&limit=15`).catch(() => ({ data: [] }) as DzLista<DzPlaylist>),
+    extra.discos ? dz<DzLista<DzAlbum>>(pedir, `/search/album?q=${e}&limit=12`).catch(() => ({ data: [] }) as DzLista<DzAlbum>) : null,
   ])
   if (!ts) return { tipo: 'sinConexion' }
   // si lo escrito ya dice "en vivo" o "remix", no se esconde nada
@@ -165,22 +188,31 @@ async function buscarTexto(q: string, pedir: Pedir, extra: Extra, corregir: bool
   const vistas = new Set<string>()
   const playlists = (ps.data ?? []).filter((p) => (p.nb_tracks ?? 0) >= 3).filter((p) => { const k = `${loose(p.title)}|${p.nb_tracks}`; if (vistas.has(k)) return false; vistas.add(k); return true })
     .slice(0, 10).sort((a, b) => (b.nb_tracks ?? 0) - (a.nb_tracks ?? 0)).slice(0, 5).map(playlist)
-  const lo = { tipo: 'resultados' as const, temas, versiones, artistas, playlists }
-  if (!corregir) return { ...lo, mejor: elegirMejor(q, temas, artistas) }
+  // los discos: sin los en vivo (salvo que se pidan) ni el mismo dos veces (la edición "Remastered")
+  const dVistos = new Set<string>()
+  const discos = ds ? (ds.data ?? []).filter((d) => d.title && (pideVersion || !discoEnVivo(d.title))).map(disco).filter((d) => { const k = `${loose(d.artista)}|${loose(d.titulo)}`; if (dVistos.has(k)) return false; dVistos.add(k); return true }).slice(0, 8) : undefined
+  const lo = { tipo: 'resultados' as const, temas, versiones, artistas, playlists, ...(discos ? { discos } : {}) }
+  const mejor = elegirMejor(q, temas, artistas)
+  if (!corregir) return { ...lo, mejor }
   // un error de tipeo se corrige solo, con los nombres de Deezer, los de tu música y (si Deezer no lo tiene) MusicBrainz
   const deDeezer = [...(as.data ?? []).map((a) => a.name), ...todos.map((t) => t.artist)]
   const tiene = enCatalogos(q, todos, deDeezer)
   const deMb = tiene ? [] : await mbArtistas(q, pedir)
   const corregido = quisisteDecir(q, [...(extra.conocidos?.() ?? []), ...deDeezer, ...deMb, ...todos.map((t) => t.title)])
-  if (!corregido) return { ...lo, mejor: elegirMejor(q, temas, artistas) }
+  if (!corregido) return { ...lo, mejor }
+  // Una corrección vale si con ella el catálogo encuentra lo pedido. Si no (un edit, un remix que no está publicado: "Rumba Samba
+  // Mambo (DJ Mhark Rework)" pasaba a "…Mamba…"), lo escrito queda como está: es lo que se va a buscar tal cual.
   // Deezer ya lo encontró bien (busca aproximado): se muestra lo mismo; si no, se busca de nuevo, ya corregido
-  if (tiene) return { ...lo, corregido, mejor: elegirMejor(corregido, temas, artistas) }
+  if (tiene) { const m = elegirMejor(corregido, temas, artistas); return m ? { ...lo, corregido, mejor: m } : { ...lo, mejor } }
   const otra = await buscarTexto(corregido, pedir, extra, false)
-  return otra.tipo === 'resultados' ? { ...otra, corregido } : otra
+  if (otra.tipo !== 'resultados') return otra
+  return otra.mejor || (!pideVersion && (otra.temas.length || otra.artistas.length)) ? { ...otra, corregido } : { ...lo, mejor }
 }
 
 /** Lo que el programa suma a la búsqueda: los artistas de tu música (bien escritos), para corregir lo escrito. */
-export interface Extra { conocidos?: () => Iterable<string> }
+export interface Extra { conocidos?: () => Iterable<string>
+  /** También los discos que coinciden (un pedido más a Deezer). */
+  discos?: boolean }
 
 const MB = 'https://musicbrainz.org/ws/2'
 /** Los artistas que MusicBrainz sugiere para lo escrito (búsqueda aproximada, "~"), solo cuando Deezer no lo tiene. */
@@ -205,7 +237,8 @@ async function artistasDe(q: string, buscados: DzArtist[], temas: DzTrack[], ped
 }
 
 const artista = (a: DzArtist): ArtistaHallado => ({ id: String(a.id), nombre: a.name, fans: a.nb_fan ?? 0, discos: a.nb_album ?? 0, foto: a.picture_medium ?? null })
-const playlist = (p: DzPlaylist): PlaylistHallada => ({ id: String(p.id), titulo: p.title, temas: p.nb_tracks ?? 0, de: p.user?.name ?? p.creator?.name ?? null, foto: p.picture_medium ?? null })
+const playlist = (p: DzPlaylist): PlaylistHallada => ({ id: String(p.id), titulo: p.title, temas: p.nb_tracks ?? 0, de: sinNombre(p.user?.name) ?? sinNombre(p.creator?.name), foto: p.picture_medium ?? null })
+const disco = (d: DzAlbum): DiscoHallado => ({ id: String(d.id), titulo: sinRemaster(d.title), artista: d.artist?.name ?? '', temas: d.nb_tracks ?? 0, tapa: d.cover_medium ?? null })
 
 /** Lo más escuchado de un artista en Deezer (hasta 100), sin repetidos ni versiones en vivo o remix (va la de estudio). */
 export async function masEscuchado(id: string, nombre: string, cuantos: number, pedir: Pedir): Promise<ListaHallada> {
@@ -230,13 +263,24 @@ export async function playlistDeezer(id: string, pedir: Pedir, tope = TOPE_PLAYL
   return { nombre: p.title, fuente: T.playlistDe, temas: temas.slice(0, tope), ...(total > tope ? { cortada: true } : {}) }
 }
 
+/** Un disco de Deezer entero (el de un resultado). */
+/** Las tapas de los discos de un artista de Deezer, por nombre (`claveDisco`): para «Un disco», cuya lista sale de MusicBrainz. */
+export async function tapasDeArtista(id: string, pedir: Pedir): Promise<Record<string, string>> {
+  if (!/^\d+$/.test(id)) return {}
+  const r = await dz<DzLista<DzAlbum>>(pedir, `/artist/${id}/albums?limit=100`).catch(() => null)
+  const tapas: Record<string, string> = {}
+  for (const d of r?.data ?? []) { const k = claveDisco(d.title ?? ''), t = d.cover_medium; if (k && t && !tapas[k]) tapas[k] = t }
+  return tapas
+}
+export const discoDeezer = (id: string, pedir: Pedir): Promise<ListaHallada> => deLink('album', id, pedir)
+
 /** La lista de un link de Deezer: una playlist, un disco, un tema solo o lo más escuchado de un artista. */
 async function deLink(que: 'playlist' | 'album' | 'track' | 'artist', id: string, pedir: Pedir): Promise<ListaHallada> {
   if (que === 'playlist') return playlistDeezer(id, pedir)
   if (que === 'artist') { const a = await dz<DzArtist>(pedir, `/artist/${id}`); return masEscuchado(id, a.name, 25, pedir) }
   if (que === 'track') { const t = await dz<DzTrack>(pedir, `/track/${id}`); const x = tema(t); return { nombre: `${x.artist} - ${x.title}`, fuente: T.temaDe, temas: [x] } }
-  const d = await dz<{ title: string; artist?: { name: string }; tracks?: DzLista<DzTrack> }>(pedir, `/album/${id}`)
+  const d = await dz<{ title: string; cover_medium?: string; artist?: { name: string }; tracks?: DzLista<DzTrack> }>(pedir, `/album/${id}`)
   const titulo = sinRemaster(d.title)
   // del disco, cada tema con el nombre del disco (aunque parezca compilado: es lo que se pidió)
-  return { nombre: `${d.artist?.name ?? ''} - ${titulo}`.replace(/^ - /, ''), fuente: T.discoDe, temas: (d.tracks?.data ?? []).map((x) => ({ ...tema(x), album: titulo })) }
+  return { nombre: `${d.artist?.name ?? ''} - ${titulo}`.replace(/^ - /, ''), fuente: T.discoDe, temas: (d.tracks?.data ?? []).map((x) => ({ ...tema(x), album: titulo, ...(d.cover_medium ? { tapa: d.cover_medium } : {}) })) }
 }

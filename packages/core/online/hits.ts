@@ -23,7 +23,7 @@ export interface RecHit {
   /** Discogs: los estilos ("Deep House") y los géneros generales ("Electronic") del disco; los usa core/genres.ts. */
   styles?: string[]
   genres?: string[]
-  /** Discogs: el disco donde está ("Lady Gaga - Bad Romance (Remixes)"), para saber si es de remixes. */
+  /** Discogs y AcoustID: el disco donde está ("Lady Gaga - Bad Romance (Remixes)"), para saber si es de remixes (y Track ID, la edición instrumental). */
   release?: string
 }
 

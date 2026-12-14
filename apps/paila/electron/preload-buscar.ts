@@ -8,6 +8,8 @@ export const buscarPreload = (ipc: IpcRenderer): BuscarPailaApi & FaltanApi => (
   buscarMusica: (t) => ipc.invoke('buscar:texto', t),
   masEscuchado: (a, n) => ipc.invoke('buscar:masEscuchado', a, n),
   playlistDeezer: (p) => ipc.invoke('buscar:playlist', p),
+  discoDeezer: (d) => ipc.invoke('buscar:disco', d),
+  tapasDeArtista: (a) => ipc.invoke('buscar:tapasDeArtista', a),
   marcarMusica: (ts) => ipc.invoke('buscar:marcar', ts),
   buscarLocal: (q) => ipc.invoke('buscar:local', q),
   temaConNapia: (x) => ipc.invoke('buscar:temaConNapia', x),

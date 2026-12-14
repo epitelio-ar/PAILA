@@ -2,7 +2,8 @@
 // con la ventana minimizada o en otra pantalla, y avisa con una notificación de Windows cuando llega algo para reemplazar.
 import fs from 'node:fs'
 import path from 'node:path'
-import { BrowserWindow, Notification, app, dialog, ipcMain, shell } from 'electron'
+import { BrowserWindow, Notification, app, dialog, shell } from 'electron'
+import { pedido } from '../pedidos'
 import { appDataDe, carpetaDe } from '@paila/shared/appdata'
 import { describeCandidate } from '@paila/core/replace'
 import { WorkerPool } from '@paila/core/analysis/pool'
@@ -27,6 +28,7 @@ import type { InboxAddPlan, InboxPlan, InboxWatchState, TidyRule, WantedCriteria
 import type { Ctx } from '../context'
 import type { NapiaList } from '@paila/shared/napia'
 import { cant, idioma, textos } from '@paila/shared/idioma'
+import { fechaLocal } from '@paila/core/notasdeuso'
 
 /**
  * Lo que se ve: la notificación de Windows, la ventana de elegir carpeta, la tarea de reemplazar. NO se traducen los nombres
@@ -141,7 +143,7 @@ export function registerInbox(c: Ctx) {
   restart()
 
   // ---- bandeja ----
-  ipcMain.handle('inbox:pick', async () => {
+  pedido('inbox:pick', async () => {
     const r = await dialog.showOpenDialog(c.win()!, { title: T.elegiCarpeta, properties: ['openDirectory'] })
     if (r.canceled || !r.filePaths[0]) return null
     if (fueraDeLaPrueba(process.env.PAILA_PRUEBA, r.filePaths[0])) throw new Error(T.soloPrueba)
@@ -152,8 +154,8 @@ export function registerInbox(c: Ctx) {
   })
   // la carpeta de NAPIA, para ofrecerla como Bandeja (solo si la Bandeja todavía no la cubre)
   const napia = () => napiaFolder(napiaJsonCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA))
-  ipcMain.handle('inbox:napia', () => { const n = napia(); return n && !bandejaTapaRaiz(n, raices()) && (tapada || !bandejaCubre(c.setting('inbox_dir'), n)) ? n : null })
-  ipcMain.handle('inbox:useNapia', () => {
+  pedido('inbox:napia', () => { const n = napia(); return n && !bandejaTapaRaiz(n, raices()) && (tapada || !bandejaCubre(c.setting('inbox_dir'), n)) ? n : null })
+  pedido('inbox:useNapia', () => {
     const n = napia()
     if (!n || bandejaTapaRaiz(n, raices())) return null
     fs.mkdirSync(n, { recursive: true })
@@ -174,9 +176,9 @@ export function registerInbox(c: Ctx) {
   const datosNapia = () => carpetasDe(napiaJsonCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA))
   registerRastro(c, { carpetasNapia: datosNapia, cambioLista: () => c.send('want:limpios', false),
     bandejas: () => [c.setting('inbox_dir'), napiaFolder(napiaJsonCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA))].filter((x): x is string => !!x) })
-  ipcMain.handle('napia:traer', () => abrirNapia())
+  pedido('napia:traer', () => abrirNapia())
   // "Buscar mejor copia con NAPIA" desde un tema o una selección: esos temas, con la copia que ya tenés, como una lista aparte
-  ipcMain.handle('napia:mejorar', (_e, ids: number[]) => {
+  pedido('napia:mejorar', (_e, ids: number[]) => {
     const text = listaParaMejorar(lib.db, ids)
     if (!text.trim()) return 0
     const file = path.join(app.getPath('userData'), 'napia', 'PAILA - mejorar estos temas.csv')
@@ -185,14 +187,14 @@ export function registerInbox(c: Ctx) {
     abrirNapia([file])
     return text.trim().split(/\r?\n/).length - 1
   })
-  ipcMain.handle('inbox:state', () => state())
-  ipcMain.handle('inbox:results', () => resultados())
-  ipcMain.handle('inbox:rescan', async () => { await watcher.rescan(); return state() })
-  ipcMain.handle('inbox:recheck', async (_e, p: string) => { const r = await flow.evaluate(p, { force: true }); push(); return r })
+  pedido('inbox:state', () => state())
+  pedido('inbox:results', () => resultados())
+  pedido('inbox:rescan', async () => { await watcher.rescan(); return state() })
+  pedido('inbox:recheck', async (_e, p: string) => { const r = await flow.evaluate(p, { force: true }); push(); return r })
   // al prenderlo, lo que ya estaba esperando también se mira (sin esperar la revisión de cada 3 minutos)
-  ipcMain.handle('inbox:auto', (_e, on: boolean) => { c.setSetting(AUTO_SETTING, on ? '1' : '0'); if (on) void watcher.rescan(); push(); return on })
-  ipcMain.handle('inbox:plan', () => { const d = folder(); return d ? flow.plan(d) : { replace: [], reject: [], rekordbox: 0 } })
-  ipcMain.handle('inbox:apply', (_e, plan: InboxPlan) => {
+  pedido('inbox:auto', (_e, on: boolean) => { c.setSetting(AUTO_SETTING, on ? '1' : '0'); if (on) void watcher.rescan(); push(); return on })
+  pedido('inbox:plan', () => { const d = folder(); return d ? flow.plan(d) : { replace: [], reject: [], rekordbox: 0 } })
+  pedido('inbox:apply', (_e, plan: InboxPlan) => {
     const d = folder()
     if (!d) throw new Error(T.sinBandeja)
     return c.jobs.run('inbox', T.reemplazando,
@@ -202,25 +204,25 @@ export function registerInbox(c: Ctx) {
   })
   // "Pasar a tu Música": lo que llegó y no tenías (core/inboxadd.ts). Mueve archivos: candado y análisis en pausa; después
   // escanea (así aparecen en la biblioteca) y analiza.
-  ipcMain.handle('inbox:addPlan', () => { const d = folder(); return c.inboxAdd.plan(d ? flow.results(d).filter((r) => { try { return !inbox.ignored(r.path) } catch { return false } }) : []) })
-  ipcMain.handle('inbox:addApply', async (_e, plan: InboxAddPlan, chosen: string[]) => {
+  pedido('inbox:addPlan', () => { const d = folder(); return c.inboxAdd.plan(d ? flow.results(d).filter((r) => { try { return !inbox.ignored(r.path) } catch { return false } }) : []) })
+  pedido('inbox:addApply', async (_e, plan: InboxAddPlan, chosen: string[]) => {
     // con la Bandeja elegida, también saca los ZIP que quedaron sin temas (core/inboxflow.ts, addToMusic)
     const r = await c.withPaused(() => { const d = folder(); return d ? flow.addToMusic(d, c.inboxAdd, plan, chosen) : c.inboxAdd.apply(plan, chosen) })
     push()
     if (r.added) void c.scanThenAnalyze()
     return r
   })
-  ipcMain.handle('inbox:reveal', (_e, p: string) => shell.showItemInFolder(p))
-  ipcMain.handle('inbox:inspect', (_e, paths: string[]) => inbox.inspect(paths, { includeIgnored: true }))
-  ipcMain.handle('inbox:ignore', (_e, p: string) => inbox.ignore(p))
+  pedido('inbox:reveal', (_e, p: string) => shell.showItemInFolder(p))
+  pedido('inbox:inspect', (_e, paths: string[]) => inbox.inspect(paths, { includeIgnored: true }))
+  pedido('inbox:ignore', (_e, p: string) => inbox.ignore(p))
 
   // ---- mejorar calidad (por tema) ----
   // los nombres limpios ("Arreglar nombres", una pasada por toda la Música) en un hilo aparte: la lista sale enseguida con los
   // nombres de los tags y la pantalla la vuelve a pedir cuando llega el aviso (usabilidad, 2.ª tanda, P1)
   const nombres = new TidyNamesRunner(path.join(__dirname, 'tidy-worker.js'))
   wanted.limpios.enHilo((r) => nombres.run({ file: path.join(c.userData, 'paila.db'), idioma: idioma(), rules: r, nombres: true }), (l) => c.send('want:limpios', l))
-  ipcMain.handle('want:criteria', () => criteria())
-  ipcMain.handle('want:list', (_e, crit?: WantedCriteria, playlistId?: number | null) => {
+  pedido('want:criteria', () => criteria())
+  pedido('want:list', (_e, crit?: WantedCriteria, playlistId?: number | null) => {
     if (crit) {
       const { desde: _, ...casillas } = crit, nuevas = JSON.stringify(casillas)
       // cambian lo que cuenta el estado (el botón del Inicio): que la ventana lo pida de nuevo
@@ -229,14 +231,14 @@ export function registerInbox(c: Ctx) {
     return wanted.list(crit ? conNota(crit) : criteria(), rules(), playlistId)
   })
   // desde qué nota cuenta como mala: la lista, el estado (Inicio), Sonido y la exportación la leen de la base
-  ipcMain.handle('calidad:desde', () => notaDesde(lib.db))
+  pedido('calidad:desde', () => notaDesde(lib.db))
   // (y el Inicio vuelve a contar)
-  ipcMain.handle('calidad:setDesde', (_e, d: NotaDesde) => { guardarNotaDesde(lib.db, d); c.send('estado:cambio', null) })
+  pedido('calidad:setDesde', (_e, d: NotaDesde) => { guardarNotaDesde(lib.db, d); c.send('estado:cambio', null) })
   // el tema se guarda con su nombre limpio: se espera al hilo (si ya terminó, no espera nada)
-  ipcMain.handle('want:status', async (_e, key: string, s: WantedStatus, note?: string) => { await wanted.limpios.limpiar(rules()); wanted.setStatus(key, s, note, rules()) })
-  ipcMain.handle('want:missing', (_e, artist: string, title: string, refFileId: number | null) => wanted.addMissing(artist, title, refFileId))
-  ipcMain.handle('want:export', async (_e, format: WantedFormat, onlyNew: boolean, playlistId?: number | null, que?: WantedQue) => {
-    const day = new Date().toISOString().slice(0, 10)
+  pedido('want:status', async (_e, key: string, s: WantedStatus, note?: string) => { await wanted.limpios.limpiar(rules()); wanted.setStatus(key, s, note, rules()) })
+  pedido('want:missing', (_e, artist: string, title: string, refFileId: number | null) => wanted.addMissing(artist, title, refFileId))
+  pedido('want:export', async (_e, format: WantedFormat, onlyNew: boolean, playlistId?: number | null, que?: WantedQue) => {
+    const day = fechaLocal(new Date()) // el día de la compu (m8)
     const r = await dialog.showSaveDialog(c.win()!, saveOpts(T.guardarLista, `Mejorar calidad ${day}`, format))
     if (r.canceled || !r.filePath) return null
     await wanted.limpios.limpiar(rules())
@@ -249,13 +251,13 @@ export function registerInbox(c: Ctx) {
   // vez, lo que ya bajó lo saltea. Lleva la nota de cada copia que tenés: NAPIA se queda solo con una claramente mejor.
   // Sonido (ipc/sonido.ts) manda la misma lista, pero NAPIA la baja sola (--bajar)
   // `nombre`: lo que le falta a una lista traída ("de Fiesta te faltan 8", en «Lista»): en NAPIA es la lista "PAILA - Fiesta"
-  ipcMain.handle('want:napia', async (_e, onlyNew: boolean, playlistId?: number | null, que: WantedQue = 'todo', nombre?: string) => {
+  pedido('want:napia', async (_e, onlyNew: boolean, playlistId?: number | null, que: WantedQue = 'todo', nombre?: string) => {
     const l = await listaParaNapia(onlyNew, playlistId, que, nombre)
     if (l) abrirNapia([l.path])
     return l
   })
   // lo que le falta a un disco que pediste completar ("de Signos te faltan 3 temas", en «Lista»): la lista "PAILA - Soda Stereo - Signos"
-  ipcMain.handle('faltan:discoANapia', (_e, clave: string) => {
+  pedido('faltan:discoANapia', (_e, clave: string) => {
     const g = discosQueFaltan(c.lib.db, c.discosSegunInternet?.()).find((x) => x.clave === clave)
     if (!g?.temas.length) return null
     const file = archivoParaNapia(`${g.artista ? `${g.artista} - ` : ''}${g.nombre}`, napiaCsv(g.temas))
@@ -264,7 +266,7 @@ export function registerInbox(c: Ctx) {
     return { count: g.temas.length, bandeja }
   })
   // la caja de «Lista»: "Bajar con NAPIA" un tema (el mejor resultado o lo escrito tal cual), con su artista y título (PAILA no baja)
-  ipcMain.handle('buscar:temaConNapia', (_e, x: { artist: string; title: string }) => {
+  pedido('buscar:temaConNapia', (_e, x: { artist: string; title: string }) => {
     const artist = String(x.artist ?? '').trim(), title = String(x.title ?? '').trim()
     if (!title) throw new Error(T.sinTema)
     const file = archivoParaNapia(artist ? `${artist} - ${title}` : title, napiaCsv([{ artist, title, album: null, duration: null }]))
@@ -273,7 +275,7 @@ export function registerInbox(c: Ctx) {
     return { bandeja }
   })
   // artista entero, por discos (la caja de «Lista»): lo que falta de cada disco elegido, en una lista con el disco de cada tema
-  ipcMain.handle('buscar:discosConNapia', (_e, artista: string, listas: NapiaList[]) => {
+  pedido('buscar:discosConNapia', (_e, artista: string, listas: NapiaList[]) => {
     const temas = (Array.isArray(listas) ? listas : []).flatMap((l) => l.tracks ?? []).filter((t) => t?.title)
     if (!temas.length) throw new Error(T.sinTema)
     const file = archivoParaNapia(`${String(artista).trim()} (discos)`, napiaCsv(temas.map((t) => ({ artist: t.artist, title: t.title, album: t.album, duration: t.duration }))))

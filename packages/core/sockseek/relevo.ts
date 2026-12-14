@@ -34,9 +34,13 @@ export function sinAvance(enMarcha: TrackProgress[], malas: TrackProgress[]): bo
 /**
  * Las formas de pedir de nuevo lo pendiente, una por vuelta y en este orden (cada una suma a la anterior los usuarios vetados):
  * - `otrosUsuarios`: la misma búsqueda, sin los usuarios que dieron copias truchas o lentas;
- * - `otroFormato`: la preferencia de formato al revés (args.ts, OTRO_FORMATO): hay temas que solo están bien en el otro;
  * - `soloTitulo`: la búsqueda solo con el título (un artista mal escrito o de más no encuentra nada);
- * - `aFondo`: la búsqueda a fondo de NAPIA (otra-vuelta.ts, A_FONDO: búsquedas más amplias y sin agregados en el título).
+ * - `aFondo`: la búsqueda a fondo de NAPIA (otra-vuelta.ts, A_FONDO: búsquedas más amplias y sin agregados en el título);
+ * - `otroFormato`: la preferencia de formato al revés (args.ts, OTRO_FORMATO): hay temas que solo están bien en el otro.
+ * «Otro formato» va última desde el 13/12 (antes, segunda): en las vueltas, un tema ya trajo una copia mala y es de los que
+ * traen truchos, y ahí la mitad de los MP3 fueron truchos (16 de 32) contra un tercio de los FLAC (12 de 36); 17 de los 19 MP3
+ * truchos tenían un FLAC bueno del mismo tema (docs/pruebas/2026-12-13-napia-elegir-copia.md).
+ * Así se sigue con FLAC de otros usuarios y recién al final se prefiere el MP3.
  */
-export const FORMAS = ['otrosUsuarios', 'otroFormato', 'soloTitulo', 'aFondo'] as const
+export const FORMAS = ['otrosUsuarios', 'soloTitulo', 'aFondo', 'otroFormato'] as const
 export type Forma = (typeof FORMAS)[number]

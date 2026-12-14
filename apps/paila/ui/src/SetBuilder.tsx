@@ -3,7 +3,7 @@
 // "Tu energía" (EnergiaMarcas.tsx) ajusta la energía a tu oído.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { NextSuggestion, PlaylistNode, SetCurve, SetTransition } from '@paila/shared/types'
-import { Boton, Cabecera, Columnas, Info, PantallaVacia, Pestanas, Pildora, Rico, type TonoPildora } from '@paila/diseno'
+import { Boton, Cabecera, Columnas, Info, PantallaVacia, Pestanas, Pildora, Rico, type TonoPildora, Cargando } from '@paila/diseno'
 import { textos, num, plural } from '@paila/shared/idioma'
 import EnergiaMarcas from './EnergiaMarcas'
 import { conTeclado } from './conTeclado'
@@ -42,6 +42,7 @@ const T = textos({
     es: 'Armá una playlist con los temas de tu set y volvé acá para ver cómo pegan entre sí.',
     en: 'Build a playlist with the tracks of your set and come back to see how they fit together.',
   },
+  sub: { es: 'La curva de energía de una playlist y qué tema pega después.', en: "A playlist's energy curve and which track fits next." },
   info: {
     es: 'Elegí una playlist: PAILA muestra la curva de energía y cómo pega cada tema con el siguiente. Tocá un tema para ver qué conviene poner después.',
     en: 'Pick a playlist: PAILA shows the energy curve and how each track fits the next one. Click a track to see what is best to play after it.',
@@ -53,8 +54,8 @@ const T = textos({
   pases: { es: (avg: number) => `Pases: promedio **${avg}**/100 {info}`, en: (avg: number) => `Transitions: average **${avg}**/100 {info}` },
   flojos: { es: (k: number): string => (k === 1 ? '{n} flojo' : '{n} flojos'), en: (_k: number): string => '{n} weak' },
   sinTono: {
-    es: (a: number, b: number) => `${num(a)} de ${num(b)} ${plural(b, 'tema', 'temas')} todavía no ${a === 1 ? 'tiene tono: el análisis no lo midió' : 'tienen tono: el análisis no los midió'} (pantalla Análisis). Sin tono, el pase se calcula solo con el BPM y la energía.`,
-    en: (a: number, b: number) => `${a} of ${b} ${plural(b, 'track doesn\'t', 'tracks don\'t')} have a key yet: the analysis hasn't measured ${a === 1 ? 'it' : 'them'} (Analysis screen). Without a key, the transition is calculated from the BPM and energy only.`,
+    es: (a: number, b: number) => `${num(a)} de ${num(b)} ${plural(b, 'tema', 'temas')} todavía no ${a === 1 ? 'tiene tono: el análisis no lo midió' : 'tienen tono: el análisis no los midió'}. Sin tono, el pase se calcula solo con el BPM y la energía.`,
+    en: (a: number, b: number) => `${a} of ${b} ${plural(b, 'track doesn\'t', 'tracks don\'t')} have a key yet: the analysis hasn't measured ${a === 1 ? 'it' : 'them'}. Without a key, the transition is calculated from the BPM and energy only.`,
   },
   curva: { es: 'Curva de energía', en: 'Energy curve' },
   curvaTitulo: { es: 'Energía de cada tema, en el orden de la playlist', en: 'Energy of each track, in playlist order' },
@@ -87,7 +88,7 @@ const pct = (x: number | null) => (x == null ? '—' : `${x > 0 ? '+' : ''}${num
 export default function SetBuilder({ playlists, onPlay, onChanged }: { playlists: PlaylistNode[]; onPlay: (id: number) => void; onChanged: () => void }) {
   const [tab, setTab] = useState<'set' | 'energia'>('set')
   const tabs = <Pestanas label={T.armar} value={tab} onChange={setTab} items={[{ key: 'set', label: T.tabSet }, { key: 'energia', label: T.tabEnergia }]} />
-  if (tab === 'energia') return <div className="page"><Cabecera nivel={2} titulo={T.armar} />{tabs}<EnergiaMarcas onPlay={onPlay} onChanged={onChanged} /></div>
+  if (tab === 'energia') return <div className="page"><Cabecera nivel={2} titulo={T.armar} sub={T.sub} />{tabs}<EnergiaMarcas onPlay={onPlay} onChanged={onChanged} /></div>
   return <SetCurvePage playlists={playlists} tabs={tabs} />
 }
 
@@ -107,16 +108,16 @@ function SetCurvePage({ playlists, tabs }: { playlists: PlaylistNode[]; tabs: Re
   const weak = curve?.transitions.filter((t) => t.score < 40).length ?? 0
   const noKey = curve?.tracks.filter((t) => !t.camelot).length ?? 0
 
-  if (!lists.length) return <div className="page">{tabs}<PantallaVacia titulo={T.sinPlaylists}>{T.sinPlaylistsTexto}</PantallaVacia></div>
+  if (!lists.length) return <div className="page"><Cabecera nivel={2} titulo={T.armar} sub={T.sub} />{tabs}<PantallaVacia titulo={T.sinPlaylists}>{T.sinPlaylistsTexto}</PantallaVacia></div>
   return (
     <div className="page">
-      <Cabecera nivel={2} titulo={T.armar} info={T.info} />
+      <Cabecera nivel={2} titulo={T.armar} sub={T.sub} ayuda={T.info} />
       {tabs}
       <div className="row">
         <select value={plId ?? ''} onChange={(e) => setPlId(Number(e.target.value))}>{lists.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.count})</option>)}</select>
         {avg != null && <span className="small"><Rico texto={T.pases(avg)} partes={{ info: <Info tip={T.pase} /> }} />{weak ? <> · <Rico texto={T.flojos(weak)} partes={{ n: <b className="doubt">{weak}</b> }} /></> : null}</span>}
       </div>
-      {!curve ? <div className="spinner" /> : (
+      {!curve ? <Cargando /> : (
         <>
           {noKey > 0 && <p className="muted small">{T.sinTono(noKey, curve.tracks.length)}</p>}
           <h4>{T.curva} <Info tip={T.energia} /></h4>
@@ -148,7 +149,7 @@ function SetCurvePage({ playlists, tabs }: { playlists: PlaylistNode[]; tabs: Re
             {([[-1, T.bajar], [0, T.mantener], [1, T.subir]] as const).map(([v, l]) => <Boton key={v} size="sm" variant={energy === v ? undefined : 'ghost'} onClick={() => setEnergy(v)}>{l}</Boton>)}
             <span className="muted small">{T.buscaEn}</span>
           </div>
-          {!next ? <div className="spinner" /> : !next.length ? <p className="muted small">{T.nadaParaSugerir}</p> : (
+          {!next ? <Cargando /> : !next.length ? <p className="muted small">{T.nadaParaSugerir}</p> : (
             <div className="box">
               {next.map((s) => (
                 <div key={s.track.id} className="box-row" style={{ display: 'grid', gridTemplateColumns: '56px 1fr auto', gap: 8, cursor: 'default' }}>

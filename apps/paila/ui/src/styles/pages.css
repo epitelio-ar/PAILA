@@ -2,7 +2,7 @@
 
 /* ---------- asistente ---------- */
 .wizard { height: 100%; overflow: auto; }
-.wizard.center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-4); text-align: center; padding: var(--sp-5); }
+.wizard.center { display: flex; flex-direction: column; align-items: center; justify-content: safe center; /* «safe»: en una notebook (574 px de alto) el centrado cortaba la figurita de arriba y no se podía subir (E21, 14/12) */ gap: var(--sp-4); text-align: center; padding: var(--sp-5); }
 .wizard.center p { max-width: 520px; }
 .wizard.review { display: flex; flex-direction: column; }
 .wizard.review header { padding: var(--sp-5) 28px var(--sp-3); border-bottom: 1px solid var(--line); background: var(--panel); }
@@ -32,21 +32,9 @@
 @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .page { animation: fade .2s ease; }
 
-/* ---------- Análisis ---------- */
-.progress-screen { position: relative; }
-.progress-screen > .close { top: var(--sp-4); right: var(--sp-5); }
-.progress-big { margin: var(--sp-4) 0 var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-2); }
-.progress-grid { display: grid; grid-template-columns: minmax(300px, 3fr) minmax(260px, 2fr); gap: var(--sp-5); }
-.recent, .cur { list-style: none; margin: 0; padding: 0; }
-.recent li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 7px 6px; border-bottom: 1px solid var(--line-soft); cursor: pointer; border-radius: var(--r-sm); }
-.recent li:hover { background: var(--hover); }
-.recent .rt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cur li { padding: 5px 0; }
+/* ---------- Intensidad del análisis y barras de las notas ---------- */
 .gbar { display: grid; grid-template-columns: 28px 1fr 50px; gap: var(--sp-2); align-items: center; margin-bottom: 4px; }
-.gbar.tocable { width: calc(100% + 8px); padding: 2px 4px; margin: 0 -4px 4px; } .gbar.tocable:hover { background: var(--encima); text-decoration: none; }
 .gbar i { display: block; height: 10px; background: var(--accent); border-radius: 5px; min-width: 2px; }
-.eta-line { font-size: var(--fs-lg); }
-.eta-line b { color: var(--accent); }
 .intensity { margin: 0 0 var(--sp-5); }
 .intensity h4 { margin-bottom: var(--sp-1); }
 
@@ -94,6 +82,7 @@
 .tidy-review .tidy-ex { flex: 1 1 60%; min-width: 0; }
 .tidy-why { flex: 1 1 40%; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tidy-profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--sp-3); margin: var(--sp-2) 0 var(--sp-3); }
+.tidy-profiles.uno { grid-template-columns: minmax(190px, 460px); }
 .tidy-profile { display: flex; flex-direction: column; gap: 4px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 10px 12px; color: var(--text); cursor: pointer; min-width: 0; }
 .tidy-profile:hover:not(:disabled) { border-color: var(--accent-line); }
 .tidy-profile.on { border-color: var(--accent); background: linear-gradient(180deg, var(--accent-soft), var(--panel) 80%); }
@@ -121,21 +110,26 @@
 .tm-cell:hover { filter: brightness(1.25); outline: 2px solid #fff; z-index: 2; }
 .tm-label { display: block; padding: 3px 6px; font-size: var(--fs-xs); color: #0b0c0e; font-weight: 650; line-height: 1.25; text-shadow: 0 0 2px rgba(255, 255, 255, .35); }
 .tm-label small { display: block; font-weight: 400; opacity: .8; }
+/* lo que no tiene nota va sobre un fondo oscuro: con la letra oscura de las demás no se leía (2:1) */
+.tm-sin-nota .tm-label { color: var(--texto); text-shadow: none; }
 .tm-legend { display: flex; flex-wrap: wrap; gap: var(--sp-4); margin-top: var(--sp-2); align-items: center; }
 .tm-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 
 /* ---------- Completar desde internet: tabla de propuestas ---------- */
 .mb-table { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--panel); }
-.mb-row { display: grid; grid-template-columns: 30px minmax(180px, 1.6fr) minmax(130px, 1.3fr) 110px minmax(100px, 1fr) 150px; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line-soft); }
+.mb-row { display: grid; grid-template-columns: 30px minmax(150px, 1.6fr) minmax(100px, 1.3fr) 110px minmax(100px, 1fr) 118px 150px; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line-soft); }
 .mb-row:last-child { border-bottom: 0; }
 .mb-row.gen-row { grid-template-columns: 30px minmax(180px, 1.6fr) 100px minmax(120px, 1fr) minmax(140px, 1.4fr) 100px; }
+/* los otros géneros que trajo internet, para sumar al tema (varios géneros por tema) */
+.gen-otros { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+.gen-otros .pill { margin-left: 0; cursor: pointer; }
 .mb-head { background: var(--panel-2); color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .8px; font-weight: 700; position: sticky; top: 0; z-index: 1; }
 .mb-song { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mb-new, .mb-have { display: flex; align-items: center; gap: 6px; min-width: 0; border-radius: var(--r-md); padding: 4px 8px; }
 .mb-new { background: var(--ok-soft); color: var(--ok); border: 1px solid transparent; cursor: pointer; }
 .mb-new:not(.on) { background: transparent; border: 1px dashed var(--line); color: var(--muted); text-decoration: line-through; }
 .mb-new span, .mb-have { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mb-new i, .mb-have i { display: block; font-style: normal; font-size: 10px; text-transform: uppercase; letter-spacing: .6px; opacity: .75; text-decoration: none; }
+.mb-new i, .mb-have i { display: block; font-style: normal; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .6px; opacity: .75; text-decoration: none; }
 .mb-have { background: var(--panel-3); color: var(--muted); flex-direction: column; align-items: flex-start; gap: 0; }
 .mb-key { padding: 0 6px; border-radius: 4px; font-weight: 600; }
 .mb-key.new { background: var(--ok-soft); color: var(--ok); } .mb-key.have { background: var(--panel-3); color: var(--muted); }
@@ -199,7 +193,7 @@ table.simple th, table.simple td { text-align: left; padding: 3px 8px; border-bo
 .req-table tr.dim td { color: var(--muted); }
 .req-table .grade { margin-left: 6px; }
 
-/* Centro de problemas */
+/* Los problemas de cada renglón de «Cómo está tu colección» (ProblemCenter.tsx; antes la pantalla Centro de problemas) */
 .grupos-problemas { max-width: 980px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
 .grupo-problema { display: grid; grid-template-columns: 40px 1fr auto; gap: var(--sp-4); align-items: center; padding: var(--sp-4); border-bottom: 1px solid var(--line-soft); }
 .gp-ico { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; }
@@ -277,20 +271,12 @@ kbd { font: inherit; font-size: var(--fs-sm); background: var(--panel-3); border
 .pie-fijo-que { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 320px; }
 .pie-fijo-que b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Secciones plegables (Plegable.tsx; Completar desde internet): un renglón por sección con su estado, abierta la que falta */
-.plegable { border: 1px solid var(--line); border-radius: var(--r-md, 10px); margin: var(--sp-3) 0; background: var(--panel); }
-.plegable-cab { display: flex; align-items: center; gap: var(--sp-3); width: 100%; padding: 12px 16px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: inherit; }
-.plegable-cab:hover { background: var(--hover); }
-.plegable-cab b { font-size: 16px; }
-.plegable-n { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--texto-suave); display: inline-grid; place-items: center; font-size: 12px; }
-.plegable.listo .plegable-n { background: var(--ok); border-color: var(--ok); color: #0b1a10; }
-.plegable-estado { margin-left: auto; color: var(--acento); }
-.plegable.listo .plegable-estado { color: var(--texto-suave); }
-.plegable-flecha { flex: none; transition: transform .15s; }
-.plegable-abierto .plegable-flecha { transform: rotate(90deg); }
-.plegable-cuerpo { padding: 0 16px 16px; }
-.plegable-cuerpo[hidden] { display: none !important; }
-
 /* Organizar (repaso del 01/11): la casilla de renombrar y la vista previa que se recalcula sola */
 .check-row { display: flex; align-items: center; gap: 8px; margin: var(--sp-2) 0; cursor: pointer; }
 .plan.calculando { opacity: .55; transition: opacity .15s; }
+
+/* Track ID (TrackId.tsx): una propuesta por renglón (de dónde · nombre · seguridad · acciones) y el tracklist de un set de afuera */
+.trackid-fila { display: grid; grid-template-columns: 110px 1fr 86px auto; gap: 8px; align-items: center; cursor: default; }
+.trackid-fila.set { grid-template-columns: 64px 1fr 110px 86px; }
+.trackid-sets { display: flex; flex-direction: column; gap: 12px; }
+.cols-menu .cols-vista-dj { margin-bottom: 6px; }

@@ -39,7 +39,7 @@ async function discos(a: Abierta) {
 }
 
 async function tapas(a: Abierta) {
-  const cv = new Covers(a.lib.db, a.c.changes, (id) => a.lib.trackPath(id), check(a), { ua, useDeezer: () => true })
+  const cv = new Covers(a.lib.db, a.c.changes, (id) => a.lib.trackPath(id), check(a), { ua })
   const t0 = Date.now()
   const props = await cv.scan(avance('tapas'), () => false)
   tiempo('tapas: buscar', Date.now() - t0, { discos: props.length, nuevas: props.filter((p) => p.proposed).length })

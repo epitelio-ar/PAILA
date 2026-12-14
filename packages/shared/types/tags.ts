@@ -4,17 +4,32 @@ import type { TidyProfile, TidyRule } from '../tidy-profiles'
 export type EditableField = 'title' | 'artist' | 'albumArtist' | 'album' | 'track' | 'year' | 'genre'
 /**
  * Algo para aplicar (la lista única de arriba, core/aplicar.ts). 'papelera' y 'mover' son propuestas (core/propuestas.ts), con `id`
- * negativo; los demás campos, cambios de Cambios pendientes (core/changes.ts).
+ * negativo; 'limpieza' (lo que no es música, de Espacio) y 'comprimido' (un ZIP/RAR ya abierto) son rutas que no son temas
+ * (core/propuestas-rutas.ts): `fileId` 0 y su carpeta de música en `rootId`. Los demás campos, cambios de Cambios pendientes (core/changes.ts).
  */
 export interface PendingChange {
-  id: number; fileId: number; rel: string; field: EditableField | 'filename' | 'extension' | 'cover' | 'replaygain' | 'folderCover' | 'comment' | 'serato' | 'trim' | 'bpm' | 'key' | 'papelera' | 'mover' | 'reemplazo'; before: string | null; after: string | null
+  id: number; fileId: number; rel: string; field: EditableField | 'filename' | 'extension' | 'cover' | 'replaygain' | 'folderCover' | 'comment' | 'serato' | 'trim' | 'bpm' | 'key' | 'papelera' | 'mover' | 'reemplazo' | 'limpieza' | 'comprimido'; before: string | null; after: string | null
+  /**
+   * Lo armó PAILA sola al entrar a Ordenar (repetidos comprobados, nombres por tus reglas, cada tema a su carpeta, lo de internet):
+   * nadie lo eligió. La barra de arriba no lo cuenta en «Para aplicar»: dice «Ordenar propone…» y lleva a revisarlo ahí.
+   */
+  sola?: boolean
+  /** Lo que no es un tema ('limpieza', 'comprimido'): en qué carpeta de música está. */
+  rootId?: number
   /** Por qué falló la última vez que se aplicó: se muestra aparte, con "Sacarlos", y "Aplicar" ya no lo incluye (core/changes.ts). */
   error?: string
+  /** Por qué se propone, en palabras, cuando hace falta decirlo al lado del antes y el después (core/changes-nota.ts). */
+  nota?: string
+  /** Un resto de Organizar que no es seguro basura (un video, un PDF, una lista): se ve, pero Aplicar no lo incluye hasta que lo tildes. */
+  sinTildar?: boolean
 }
 export interface ApplyResult {
   batchId: number | null; applied: number; failed: { fileId: number; rel: string; error: string }[]
   /** Con «Borrar definitivo»: lo que iba a la papelera se borró para siempre (archivos y bytes). */
   borrado?: { deleted: number; bytes: number }
+  /** Lo que no es música y quedó en las carpetas viejas al mover: lo del sistema se sumó tildado a lo que vas a aplicar (V55). */
+  /** `sinTildar`: los que quedaron en la lista sin tildar (no es seguro que sean basura). */
+  restos?: { archivos: number; carpetas: number; bytes: number; sinTildar?: number }
 }
 /** Opciones de Aplicar. `borrar`: lo que va a la papelera se borra para siempre enseguida (no se puede deshacer). */
 export interface ApplyOptions { borrar?: boolean }
@@ -69,5 +84,5 @@ export interface TidyReport {
   respetados?: number
 }
 
-export interface MbProposal { fileId: number; rel: string; current: { artist: string; title: string; album: string | null; year: string | null; genre: string | null }; mbid: string; score: number; confidence: 'alta' | 'media'; artist: string; title: string; album: string | null; year: string | null; genre: string | null; releaseId: string | null; suspicious: boolean; fills: { field: 'album' | 'year' | 'genre' | 'track'; value: string }[] }
+export interface MbProposal { fileId: number; rel: string; current: { artist: string; title: string; album: string | null; year: string | null; genre: string | null; track: string | null }; mbid: string; score: number; confidence: 'alta' | 'media'; artist: string; title: string; album: string | null; year: string | null; genre: string | null; releaseId: string | null; suspicious: boolean; fills: { field: 'album' | 'year' | 'genre' | 'track'; value: string; /** número de pista que puede estar mal: no se tilda solo */ dudoso?: true }[] }
 export interface MbStatus { candidates: number; pending: number; found: number; none: number; errors: number }

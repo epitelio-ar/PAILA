@@ -2,9 +2,9 @@
 // Los pedidos de la interfaz (IPC) están en electron/ipc/, uno por área; los servicios en electron/context.ts.
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol } from 'electron'
-import { abrirNapiaLabel, macMenu } from '@paila/shared/menumac'
-import { abrirNapia } from './abrirnapia'
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor, protocol, shell } from 'electron'
+import { esEnlaceDeDeezer } from '@paila/shared/buscar'
+import { pedido } from './pedidos'
 import { Deezer } from '@paila/core/online/sources'
 import { OnlineCache } from '@paila/core/online/http'
 import { Library } from '@paila/core/library'
@@ -20,48 +20,35 @@ import { findFfmpeg, findFfprobe } from '@paila/core/probe'
 import { WorkerPool } from '@paila/core/analysis/pool'
 import { Slots } from '@paila/core/analysis/slots'
 import { soloLectura } from '@paila/core/journal'
+import { TB, baseMasNueva } from '@paila/core/db'
+import { mostrarCuandoEste } from '@paila/core/ventana'
 import { IntensityControl, utilitySpawner } from './intensity'
 import { TableServer } from '@paila/core/tableserver'
 import { createServices, type Ctx } from './context'
 import { audioResponse } from './media'
-import { registerEstilo } from './ipc/estilo'
-import { leerIdioma, registerIdioma } from './ipc/idioma'
+import { abrirCarga } from './splash'
+import { cargaPermitida } from '@paila/shared/carga'
+import { leerIdioma } from './ipc/idioma'
 import { pasarTextosAlIdioma } from '@paila/core/textosidioma'
 import { idioma, ponerIdioma } from '@paila/shared/idioma'
 import { T } from './main.textos'
-import { registerLibrary } from './ipc/library'; import { registerDiscos } from './ipc/discos'
-import { registerTags } from './ipc/tags'
-import { registerPlaylists } from './ipc/playlists'
-import { registerCleanup } from './ipc/cleanup'
-import { registerDj } from './ipc/dj'
-import { registerQuality } from './ipc/quality'
-import { registerInbox } from './ipc/inbox'
-import { registerHistory } from './ipc/history'
-import { registerAdvanced } from './ipc/advanced'
-import { registerOnline } from './ipc/online'
-import { registerGenres } from './ipc/genres'
-import { coverResponse, registerAlbums } from './ipc/albums'
-import { registerRequests } from './ipc/requests'
-import { registerImports } from './ipc/imports'
-import { registerLlevar } from './ipc/llevar'
-import { registerBitPerfect } from './bitperfect'
-import { registerTabla } from './ipc/tabla'
-import { registerCarry } from './ipc/carry'
-import { registerSets } from './ipc/sets'
-import { registerArchives } from './ipc/archives'
-import { registerEnergia } from './ipc/energia'
-import { registerRecortar } from './ipc/recortar'
-import { registerSeparar, separando } from './ipc/separar'
-import { registerRespaldos } from './ipc/respaldos'
-import { ponerLoTraido, registerMudanza, restaurarVentana } from './ipc/mudanza'
+import { coverResponse } from './ipc/albums'
+import { separando } from './ipc/separar'
+import { ponerLoTraido, restaurarVentana } from './ipc/mudanza'
+import { respuestaBuscar } from './ipc/buscar'
 import type { GridEngine } from './gridengine'
-import { registerUpdates } from './updates'
-import { registerDiagnostic, startErrorLog } from './diagnostic'
-import { registerChequeo } from './chequeo'
-import { registerNotas } from './ipc/notas'
-import { registerPrueba } from './prueba'; import './vigia-ipc' // el vigía mide cada pedido de la ventana (trabas, 08/12)
+import { startErrorLog } from './diagnostic'
+import { registrarPedidos } from './ipc/todos'
+import { guardarAjuste, leerAjuste } from '@paila/core/datos/ajustes'
+import { fijarAgente } from '@paila/core/online/agente'
+import { limpiarLoDeInternet } from '@paila/core/online/limpiar'
+import { vigilarAnalisisSolo, type VigiaSolo } from './analisis-solo'
+import { vigilarFlacDeNoche } from './flac-noche'
+import { preguntarAlCerrar } from './cerrar'
 
 let win: BrowserWindow | null = null
+/** Cierra la pantalla de carga (la ventanita con la oreja): se llama cuando la ventana principal ya se muestra. */
+let cerrarCarga: () => void = () => {}
 let lib: Library
 let pool: WorkerPool | null = null
 let intensity: IntensityControl
@@ -69,6 +56,7 @@ let table: TableServer | null = null
 let gridEngine: GridEngine | null = null
 let stopBitPerfect: (() => Promise<void>) | null = null
 let rootsWatch: RootsWatch | null = null
+let vigiaSolo: VigiaSolo | null = null // los temas nuevos se analizan solos, en segundo plano (electron/analisis-solo.ts)
 const ffprobe = findFfprobe()
 const ffmpeg = findFfmpeg()
 // El reproductor pide el audio a paila://audio/<id> (con Range, para poder adelantar).
@@ -106,10 +94,10 @@ if (!first) app.quit()
 /** "Ver en PAILA" desde NAPIA: `--bandeja=<carpeta>` abre la Bandeja con lo que llegó ahí; `--buscar=<texto>`, tu copia de un tema (va como "?texto"); `--rastro=<lista>`, dónde quedó lo bajado (Sonido, va como "#lista"). */
 const bandejaArg = (argv: string[]) => { const a = [...argv].reverse().find((x) => /^--(bandeja|buscar|rastro)=/i.test(x)); return a ? (/^--buscar=/i.test(a) ? '?' : /^--rastro=/i.test(a) ? '#' : '') + a.replace(/^--\w+=/, '').replace(/^"|"$/g, '') || null : null }
 let bandejaPedida = bandejaArg(process.argv)
-ipcMain.handle('inbox:pedida', () => { const b = bandejaPedida; bandejaPedida = null; return b })
+pedido('inbox:pedida', () => { const b = bandejaPedida; bandejaPedida = null; return b })
 /** `--rekordbox=<rekordbox.xml>`: abre Rekordbox y cabina con la vista previa de "Traer tus playlists" de ese archivo (también para las capturas). */
 let rekordboxPedido = (() => { const a = [...process.argv].reverse().find((x) => x.toLowerCase().startsWith('--rekordbox=')); return a ? a.slice('--rekordbox='.length).replace(/^"|"$/g, '') || null : null })()
-ipcMain.handle('traer:pedido', () => { const x = rekordboxPedido; rekordboxPedido = null; return x })
+pedido('traer:pedido', () => { const x = rekordboxPedido; rekordboxPedido = null; return x })
 app.on('second-instance', (_e, argv) => {
   if (!win) return
   if (win.isMinimized()) win.restore()
@@ -121,7 +109,8 @@ app.on('second-instance', (_e, argv) => {
 
 function createWindow() {
   win = new BrowserWindow({
-    show: !snapshot && !oculta,
+    // se muestra recién cuando la pantalla ya se dibujó (ready-to-show): si no, a veces se veía un instante en blanco al abrir
+    show: false,
     // PAILA_SNAPSHOT_SIZE=1600x1000: tamaño de la captura (para comparar con los bocetos)
     width: Number(process.env.PAILA_SNAPSHOT_SIZE?.split('x')[0]) || 1400,
     height: Number(process.env.PAILA_SNAPSHOT_SIZE?.split('x')[1]) || 880,
@@ -140,9 +129,12 @@ function createWindow() {
       backgroundThrottling: !oculta,
     },
   })
+  // el reproductor de Deezer de la caja de búsqueda (su widget) puede querer abrir su página: al navegador, nunca otra ventana
+  win.webContents.setWindowOpenHandler(({ url }) => { if (esEnlaceDeDeezer(url)) void shell.openExternal(url); return { action: 'deny' } })
   // la ventana oculta de la placa de video (Beat This!) no tiene que dejar abierto el programa
   win.on('closed', () => gridEngine?.close())
-  if (!snapshot && !oculta) win.maximize()
+  // al dibujarse la pantalla, o igual a los pocos segundos si no llega el aviso (core/ventana.ts)
+  if (!snapshot && !oculta) { const w = win; mostrarCuandoEste(w, () => { w.maximize(); w.show(); cerrarCarga() }) }
   win.webContents.once('did-finish-load', () => marca('cargada'))
   if (process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)
   else win.loadFile(path.join(__dirname, '../renderer/index.html'))
@@ -163,8 +155,10 @@ function createWindow() {
 /**
  * Analiza lo pendiente en segundo plano, con workers en procesos aparte de prioridad baja (igual que su ffmpeg) para no
  * trabar la app. Cuántos a la vez lo decide la intensidad elegida, y cambia en el momento (electron/intensity.ts).
+ * `solo` (salvo Escanear o «Analizar»): sin que nadie lo pida, va de a poco y no arranca si se apagó (core/analisis-solo.ts).
  */
-async function analyze() {
+async function analyze({ solo = true }: { solo?: boolean } = {}) {
+  if (solo && vigiaSolo && !vigiaSolo.prendido()) { vigiaSolo.mirar(); return }
   // mientras se calcula la grilla o se separa una voz el análisis espera (lo vuelve a pedir ipc/dj.ts al terminar); abierta solo para mirar
   // (PAILA_SOLO_LECTURA, capturas y pruebas con una copia de la base) no se pone a escuchar la Música de nadie
   // `pool` armado = ya hay un análisis corriendo o esperando a que PAILA termine de cambiar archivos (Library.analyze)
@@ -173,22 +167,24 @@ async function analyze() {
   pool ??= new WorkerPool(utilitySpawner(path.join(__dirname, 'analysis-worker.js')), slots.size)
   const mine = pool
   lib.onAbort = () => { slots.close(); mine.abort() }
-  intensity.attach(slots, mine)
-  try { await lib.analyze(mine, ffmpeg, slots) } finally { intensity.detach(); lib.onAbort = null; await pool?.close(); pool = null }
+  intensity.attach(slots, mine, solo)
+  try { await lib.analyze(mine, ffmpeg, slots, solo) } finally { intensity.detach(); lib.onAbort = null; await pool?.close(); pool = null; vigiaSolo?.termino(lib.status.outcome) }
 }
 
 /** Después de cada escaneo: lo que llegó por la Bandeja y ya está en la Música entra a la playlist de su pedido. */
 let afterScan: (() => void) | null = null
-async function scanThenAnalyze() {
+async function scanThenAnalyze(o: { solo?: boolean } = {}) {
   try {
     const s = await lib.scan()
     try { afterScan?.() } catch (e) { console.error('No se pudieron revisar los pedidos:', e) }
-    if (s.outcome === 'ok') await analyze() // detenido o con error: no sigue (se mira el dato, no el texto de la fase)
+    if (s.outcome === 'ok') await analyze(o) // detenido o con error: no sigue (se mira el dato, no el texto de la fase)
   } catch { /* el estado ya muestra el error */ }
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  fijarAgente('PAILA', app.getVersion()) // cómo se presenta ante los servicios de internet (core/online/agente.ts)
   if (!first) return // la segunda: no abre la base ni la ventana
+  if (cargaPermitida(process.env)) { const c = abrirCarga(); cerrarCarga = c.cerrar; await c.lista } // lo primero: la ventanita se ve antes de abrir la base (que traba un rato)
   marca('lista')
   // el idioma antes que nada: los nombres de lo que hace PAILA ("revisando…") y los avisos salen en el elegido
   ponerIdioma(leerIdioma())
@@ -198,6 +194,9 @@ app.whenReady().then(() => {
   fs.mkdirSync(userData, { recursive: true })
   ponerLoTraido(userData) // lo traído de otra compu (Configuración → Pasar a otra compu) va a su lugar antes de abrir la base
   lib = new Library(path.join(userData, 'paila.db'), ffprobe, (s) => sendUi('scan:status', s))
+  // una base de una PAILA más nueva: abierta solo para leer (core/db.ts); no se toca ningún archivo ni se escanea, y se avisa (M3)
+  const masNueva = baseMasNueva(lib.db)
+  if (masNueva) { process.env.PAILA_SOLO_LECTURA = '1'; void dialog.showMessageBox({ type: 'warning', title: 'PAILA', message: TB.masNueva(masNueva.version, masNueva.conoce), noLink: true }) } // idioma-ok: el nombre de la app
   // la nota y los errores guardados, en el idioma elegido (si se cambió desde la última vez: core/textosidioma.ts)
   try { pasarTextosAlIdioma(lib.db, idioma()) } catch (e) { console.error('[idioma] no se pudieron pasar los textos', e) }
   // el motor de operaciones exige el candado: nada que escriba archivos corre sin tomarlo (core/ops/checks.ts)
@@ -211,34 +210,18 @@ app.whenReady().then(() => {
   if (aMedias.roots.length || aMedias.outside) respaldar()
   else { despuesDeAbrir.push(respaldar); setTimeout(hacerLoDeDespues, 20_000) }
 
-  const jobs = new Jobs((list) => sendUi('jobs:update', list))
-  // Cerrar la ventana con PAILA cambiando archivos (Organizar, papelera, deshacer, copiar): antes se cerraba igual, en el
-  // medio y sin avisar. Lo hecho quedaba bien anotado, pero la tanda quedaba a medias y nadie se enteraba (corte con la
-  // app, 22/10). Ahora pregunta; "Frenar y cerrar" pide Cancelar y cierra cuando la operación suelta el candado.
-  let closing = false
-  const askBeforeClose = (w: BrowserWindow) => w.on('close', (e) => {
-    const what = lib.ops.unsafeToClose
-    if (closing || !what) return
-    e.preventDefault()
-    void dialog.showMessageBox(w, {
-      type: 'warning', title: T.trabajando, buttons: [T.seguir, T.frenar], defaultId: 0, cancelId: 0, noLink: true,
-      message: T.esta(what),
-      detail: T.siCerras,
-    }).then(async ({ response }) => {
-      if (response !== 1 || closing) return
-      closing = true
-      jobs.cancelAll()
-      await lib.ops.free()
-      if (!w.isDestroyed()) w.close()
-    })
-  })
+  const jobs = new Jobs((list) => { sendUi('jobs:update', list); vigiaSolo?.trabajos(list) })
+  vigiaSolo = vigilarAnalisisSolo({ lib, analyze, ocupada: () => !!lib.ops.busy || lib.held || !!gridEngine?.active || separando.activo, puede: () => !!ffmpeg && !soloLectura(), avisar: (e) => sendUi('analisisSolo', e) })
+  // los FLAC, revisados por dentro de noche con la compu quieta (V24e): arranca junto con el análisis solo
+  const flacNoche = vigilarFlacDeNoche({ lib, jobs, ffmpeg: ffmpeg ?? null, ocupada: () => !!lib.ops.busy || lib.held || !!gridEngine?.active || separando.activo, puede: () => !soloLectura() })
   const candidates = new Map<number, string>()
   let candidateSeq = 0
   const services = createServices({ lib, ffprobe: ffprobe!, ffmpeg: ffmpeg!, userData, version: app.getVersion() })
   // Pasada precisa: Deezer como segunda opinión del BPM, solo si está prendido (Configuración → Deezer)
   const dz = new Deezer()
   const dzCache = new OnlineCache(lib.db)
-  lib.secondOpinion = () => ((lib.db.prepare("SELECT value FROM settings WHERE key = 'online.deezer'").get() as { value: string } | undefined)?.value === '0' ? null : { dz, cache: dzCache })
+  despuesDeAbrir.push(() => limpiarLoDeInternet(lib.db, services.changes.covers)) // lo vencido y las tapas de Deezer e iTunes (core/online/limpiar.ts)
+  lib.secondOpinion = () => (leerAjuste(lib.db, 'online.deezer') === '0' ? null : { dz, cache: dzCache })
   // Antes de escanear, analizar o tocar cualquier archivo: ¿quedó algo a medias de la vez anterior (corte de luz, cuelgue,
   // cierre forzado)? Se resuelve con el candado tomado, así nada más arranca mientras tanto (ver core/recovery.ts).
   const bootAt = new Date().toISOString()
@@ -261,10 +244,9 @@ app.whenReady().then(() => {
     void recovering.then(() => { if (!lib.status.running && (lib.pendingAnalysis() || lib.pendingPrints() || lib.pendingQuality() || lib.pendingSilence() || lib.pendingStyle() || lib.pendingPrecise())) analyze() })
   })
   rootsWatch.start()
-  ipcMain.handle('recovery:get', async () => { await recovering; return report(lib.db, bootAt) })
-  ipcMain.handle('recovery:seen', async () => { await recovering; markSeen(lib.db); return report(lib.db, bootAt) })
-  const setting = (k: string) => (lib.db.prepare('SELECT value FROM settings WHERE key = ?').get(k) as { value: string } | undefined)?.value ?? null
-  const setSetting = (k: string, v: string) => { lib.db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(k, v) }
+  pedido('recovery:get', async () => { await recovering; return report(lib.db, bootAt) })
+  pedido('recovery:seen', async () => { await recovering; markSeen(lib.db); return report(lib.db, bootAt) })
+  const setting = (k: string) => leerAjuste(lib.db, k), setSetting = (k: string, v: string) => guardarAjuste(lib.db, k, v)
   table = new TableServer(path.join(__dirname, 'table-worker.js'), path.join(userData, 'paila.db'))
   intensity = new IntensityControl(lib, setting, setSetting, (i) => sendUi('intensity', i))
   const ctx: Ctx = {
@@ -289,48 +271,18 @@ app.whenReady().then(() => {
     registerCandidate: (p) => { const id = -(++candidateSeq); candidates.set(id, p); return id },
   }
 
-  registerLibrary(ctx); registerDiscos(ctx)
-  registerEstilo()
-  registerIdioma((i) => { try { pasarTextosAlIdioma(lib.db, i) } catch (e) { console.error('[idioma] no se pudieron pasar los textos', e) } lib.pasarIdioma(i) })
-  // en Mac, el menú de arriba (Edición para copiar y pegar, Salir) con "Abrir NAPIA": no hay acceso directo como en Windows.
-  // Va después de registerIdioma, para salir en el idioma elegido (si se cambia, se ve al volver a abrir PAILA)
-  if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate(macMenu('PAILA', { label: abrirNapiaLabel(), click: () => { try { abrirNapia() } catch (e) { dialog.showErrorBox('NAPIA', (e as Error).message) } } }) as never))
-  registerTags(ctx)
-  registerPlaylists(ctx)
-  registerCleanup(ctx)
-  gridEngine = registerDj(ctx, __dirname)
-  registerQuality(ctx)
-  registerInbox(ctx)
-  registerHistory(ctx)
-  registerAdvanced(ctx)
-  registerOnline(ctx)
-  registerGenres(ctx)
-  registerAlbums(ctx)
-  registerRequests(ctx)
-  registerImports(ctx)
-  registerLlevar(ctx)
-  stopBitPerfect = registerBitPerfect(ctx)
-  registerTabla(ctx)
-  registerCarry(ctx)
-  registerSets(ctx)
-  registerArchives(ctx)
-  registerEnergia(ctx)
-  registerRecortar(ctx)
-  registerSeparar(ctx, __dirname)
-  registerRespaldos(ctx)
-  registerMudanza(ctx)
-  registerUpdates(ctx)
-  registerDiagnostic(ctx, errorLog, () => arranque.ui ?? null)
-  registerChequeo(ctx, errorLog)
-  registerNotas(ctx); registerPrueba(ctx)
+  // todos los pedidos de la ventana, un `register…` por área (ipc/todos.ts)
+  const registrado = registrarPedidos(ctx, { errorLog, arranqueUi: () => arranque.ui ?? null, dir: __dirname })
+  gridEngine = registrado.gridEngine
+  stopBitPerfect = registrado.stopBitPerfect
   afterScan = () => { if (services.requests.sync()) sendUi('requests:changed', null) }
   // paila://tapa/<huella> = una tapa guardada (pantalla Discos); lo demás, paila://audio/<id>
   // paila://modelo/… = la página y el modelo de Beat This! para la placa de video (electron/beatgpu.ts)
-  protocol.handle('paila', (req) => { const u = new URL(req.url); return u.host === 'tapa' ? coverResponse(req, ctx) : u.host === 'modelo' ? gridEngine!.gpu.serve(u) : audioResponse(req, lib, ffmpeg, path.join(userData, 'cache'), candidates) })
+  protocol.handle('paila', (req) => { const u = new URL(req.url); return u.host === 'tapa' ? coverResponse(req, ctx) : u.host === 'img' || u.host === 'escucha' ? respuestaBuscar(req) : u.host === 'modelo' ? gridEngine!.gpu.serve(u) : audioResponse(req, lib, ffmpeg, path.join(userData, 'cache'), candidates) })
   marca('servicios')
   createWindow()
-  if (win) { askBeforeClose(win); restaurarVentana(win, userData) }
-  let arrancado = false; const arrancar = () => { if (arrancado) return; let bat = false; try { bat = powerMonitor.isOnBatteryPower() } catch { /* sin dato */ } if (esperaCargador(bat)) { powerMonitor.once('on-ac', arrancar); return } arrancado = true; void recovering.then(() => { if (escanearAlAbrir({ carpetas: lib.roots().length, ocupada: lib.status.running || !!lib.ops.busy, snapshot: !!snapshot })) void scanThenAnalyze(); else if (!lib.status.running && (lib.pendingAnalysis() || lib.pendingPrints() || lib.pendingQuality() || lib.pendingSilence() || lib.pendingStyle() || lib.pendingPrecise())) analyze() }) }
+  if (win) { preguntarAlCerrar(win, lib, jobs); restaurarVentana(win, userData) } // con PAILA cambiando archivos, pregunta (electron/cerrar.ts)
+  let arrancado = false; const arrancar = () => { vigiaSolo?.empezar(); flacNoche.empezar(); if (arrancado) return; let bat = false; try { bat = powerMonitor.isOnBatteryPower() } catch { /* sin dato */ } if (esperaCargador(bat)) { powerMonitor.once('on-ac', arrancar); return } arrancado = true; void recovering.then(() => { if (!masNueva && escanearAlAbrir({ carpetas: lib.roots().length, ocupada: lib.status.running || !!lib.ops.busy, snapshot: !!snapshot })) void scanThenAnalyze(); else if (!lib.status.running && (lib.pendingAnalysis() || lib.pendingPrints() || lib.pendingQuality() || lib.pendingSilence() || lib.pendingStyle() || lib.pendingPrecise())) analyze() }) }
   if (snapshot) setTimeout(arrancar, 600_000); else { despuesDeAbrir.push(() => setTimeout(arrancar, 2000)); setTimeout(arrancar, 20_000) } // al abrir: escanea solo (core/escaneo-al-abrir.ts) o sigue el análisis pendiente, con la biblioteca ya a la vista; a batería espera al cargador (04/12)
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
 })

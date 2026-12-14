@@ -6,13 +6,17 @@
 // Corre al abrir PAILA y al cambiar de idioma; si ya está en ese idioma, no hace nada.
 import { enEsteIdioma, idioma, textos, type Idioma } from '@paila/shared/idioma'
 import { transaction, type Db } from './db'
+import { guardarAjuste, leerAjuste } from './datos/ajustes'
 // los textos que pueden haber quedado guardados: importarlos los anota para enEsteIdioma
 import './analysis/grade.textos'
 import './analysis/clues'
 import './probe'
 import './archive/textos'
+import { errorLegible } from './analysis/errores.textos'
 
 const AJUSTE = 'textos_idioma'
+/** Los errores técnicos guardados antes del 13/12 ya pasaron por errorLegible (una vez, aunque no cambie el idioma; V44). */
+const AJUSTE_ERRORES = 'textos_idioma.errores'
 
 // Textos que PAILA ya no dice pero pueden haber quedado guardados de antes (se cambió la redacción): solo para pasarlos al
 // otro idioma. El de vuelta es el de ahora (enEsteIdioma toma el primero que se anotó con ese texto).
@@ -41,8 +45,8 @@ const lista = (json: string | null): string[] | null => { if (!json) return null
 
 /** Pasa la nota, sus motivos y los errores guardados al idioma `i`. Devuelve cuántas filas cambió. */
 export function pasarTextosAlIdioma(db: Db, i: Idioma): number {
-  const ahora = (db.prepare('SELECT value FROM settings WHERE key = ?').get(AJUSTE) as { value?: string } | undefined)?.value
-  if (ahora === i) return 0
+  const ahora = leerAjuste(db, AJUSTE)
+  if (ahora === i && leerAjuste(db, AJUSTE_ERRORES) === '1') return 0
   const otro: Idioma = i === 'es' ? 'en' : 'es'
   let cambios = 0
   transaction(db, () => {
@@ -67,27 +71,29 @@ export function pasarTextosAlIdioma(db: Db, i: Idioma): number {
 
     // 2) lo guardado en un solo idioma (y los errores, que siempre son de uno): se traduce lo que se reconoce
     const uno = (t: string | null) => (t == null ? t : enEsteIdioma(t, i))
+    const err = (t: string | null) => (t == null ? t : errorLegible(t, i)) // los mensajes técnicos también (V44)
     const varios = (json: string | null) => { const v = lista(json); return v ? JSON.stringify(v.map((t) => enEsteIdioma(t, i))) : json }
     const ana = db.prepare('UPDATE analysis SET says = ?, is_label = ?, why = ?, sound = ?, error = ? WHERE file_id = ?')
     for (const r of db.prepare(`SELECT a.file_id, a.says, a.is_label, a.why, a.sound, a.error, (o.file_id IS NOT NULL) AS doble FROM analysis a
       LEFT JOIN analysis_otro o ON o.file_id = a.file_id WHERE a.is_label IS NOT NULL OR a.error IS NOT NULL`).all() as
       { file_id: number; says: string | null; is_label: string | null; why: string | null; sound: string | null; error: string | null; doble: number }[]) {
-      const n = r.doble ? [r.says, r.is_label, r.why, r.sound, uno(r.error)] : [uno(r.says), uno(r.is_label), varios(r.why), varios(r.sound), uno(r.error)]
+      const n = r.doble ? [r.says, r.is_label, r.why, r.sound, err(r.error)] : [uno(r.says), uno(r.is_label), varios(r.why), varios(r.sound), err(r.error)]
       if (n[0] !== r.says || n[1] !== r.is_label || n[2] !== r.why || n[3] !== r.sound || n[4] !== r.error) { ana.run(...n, r.file_id); cambios++ }
     }
     const arc = db.prepare('UPDATE archive_entries SET grade_is = ?, grade_why = ?, error = ? WHERE id = ?')
     for (const r of db.prepare(`SELECT e.id, e.grade_is, e.grade_why, e.error, (o.entry_id IS NOT NULL) AS doble FROM archive_entries e
       LEFT JOIN archive_otro o ON o.entry_id = e.id WHERE e.grade_is IS NOT NULL OR e.error IS NOT NULL`).all() as
       { id: number; grade_is: string | null; grade_why: string | null; error: string | null; doble: number }[]) {
-      const n = r.doble ? [r.grade_is, r.grade_why, uno(r.error)] : [uno(r.grade_is), varios(r.grade_why), uno(r.error)]
+      const n = r.doble ? [r.grade_is, r.grade_why, err(r.error)] : [uno(r.grade_is), varios(r.grade_why), err(r.error)]
       if (n[0] !== r.grade_is || n[1] !== r.grade_why || n[2] !== r.error) { arc.run(...n, r.id); cambios++ }
     }
     const fil = db.prepare('UPDATE files SET error = ? WHERE id = ?')
     for (const r of db.prepare('SELECT id, error FROM files WHERE error IS NOT NULL').all() as { id: number; error: string }[]) {
-      const t = enEsteIdioma(r.error, i)
+      const t = errorLegible(r.error, i)
       if (t !== r.error) { fil.run(t, r.id); cambios++ }
     }
-    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(AJUSTE, i)
+    guardarAjuste(db, AJUSTE, i)
+    guardarAjuste(db, AJUSTE_ERRORES, '1')
   })
   return cambios
 }
@@ -101,6 +107,6 @@ export function notaEnIdioma(a: Record<string, unknown>, otroJson: string | null
   let otro: Partial<OtroIdioma> | null = null
   try { otro = otroJson ? JSON.parse(otroJson) : null } catch { /* rota: se traduce lo que se reconozca */ }
   const t = (v: unknown) => (v == null ? null : enEsteIdioma(String(v), i))
-  if (otro?.i === i) return { says: otro.says ?? null, is: otro.is ?? null, why: (otro.why ?? []).map(String), sound: (otro.sound ?? []).map(String), error: t(a.error) }
-  return { says: t(a.says), is: t(a.is_label), why: (lista(a.why as string | null) ?? []).map((x) => enEsteIdioma(x, i)), sound: (lista(a.sound as string | null) ?? []).map((x) => enEsteIdioma(x, i)), error: t(a.error) }
+  if (otro?.i === i) return { says: otro.says ?? null, is: otro.is ?? null, why: (otro.why ?? []).map(String), sound: (otro.sound ?? []).map(String), error: a.error == null ? null : errorLegible(String(a.error), i) }
+  return { says: t(a.says), is: t(a.is_label), why: (lista(a.why as string | null) ?? []).map((x) => enEsteIdioma(x, i)), sound: (lista(a.sound as string | null) ?? []).map((x) => enEsteIdioma(x, i)), error: a.error == null ? null : errorLegible(String(a.error), i) }
 }

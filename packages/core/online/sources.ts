@@ -1,11 +1,13 @@
 // Las cuatro fuentes de nombres oficiales, cada una con su ritmo y su forma de pedir:
 // - MusicBrainz: sin clave, 1 pedido por segundo; artistas con sus alias ("Los Redondos" es alias de Patricio Rey…).
 // - Deezer: sin clave, ritmo tranquilo (su límite es 50 pedidos cada 5 s; PAILA hace menos de 3 por segundo).
-// - Discogs: con la clave de la aplicación (Consumer Key + Secret) o el código personal; 60 pedidos por minuto con clave.
-// - AcoustID: con la clave de aplicación; reconoce un tema por su huella acústica (máximo 3 pedidos por segundo).
+// - Discogs: con la clave de cada persona (la de su aplicación, Consumer Key + Secret, o su código personal); 60 pedidos por minuto.
+// - AcoustID: en online/acoustid.ts (con la clave de aplicación y, desde 2027, la personal; reconoce por la huella acústica).
 // Solo se manda el artista, el título y la duración (o la huella acústica): nunca rutas ni nada del usuario.
-import { ERR, KeyError, Polite, type FetchFn, realFetch } from './http'
+import { Polite, type FetchFn, realFetch } from './http'
 import { discogsName, plainPunct, type ArtistHit, type CreditPart, type RecHit } from './hits'
+import { fold } from '../names'
+import { agenteActual } from './agente'
 
 /** Escapa lo que Lucene (el buscador de MusicBrainz) toma como operador. */
 const lucene = (s: string) => s.replace(/([+\-!(){}[\]^"~*?:\\/]|&&|\|\|)/g, ' ').replace(/\s+/g, ' ').trim()
@@ -18,7 +20,7 @@ interface MbRec { title: string; length?: number; disambiguation?: string; 'arti
 
 export class MusicBrainzNames {
   readonly http: Polite
-  constructor(ua: string, fetchFn: FetchFn = realFetch, gapMs = 1100) { this.http = new Polite('MusicBrainz', gapMs, fetchFn, ua) }
+  constructor(ua: string, fetchFn: FetchFn = realFetch, gapMs?: number) { this.http = new Polite('MusicBrainz', gapMs, fetchFn, ua) }
 
   /** Artistas que se llaman así (por nombre o por alias). */
   async artists(name: string): Promise<ArtistHit[]> {
@@ -32,27 +34,91 @@ export class MusicBrainzNames {
 
   /** Grabaciones con ese título: de los artistas ya encontrados (`arids`) o, si no hay, de un artista con nombre parecido. */
   async recordings(artist: string, title: string, arids: string[]): Promise<RecHit[]> {
-    // un título cortado en 30 letras (tags viejos) termina con media palabra: se busca sin ella
-    const words = lucene(title).split(' ')
-    const t = title.length >= 28 && words.length > 2 ? words.slice(0, -1).join(' ') : words.join(' ')
-    const who = arids.length ? `(${arids.map((id) => `arid:${id}`).join(' OR ')})` : fuzzy(artist)
-    const ask = (w: string) => this.http.json<{ recordings?: MbRec[] }>(`https://musicbrainz.org/ws/2/recording/?query=${enc(`recording:(${t}) AND ${w}`)}&fmt=json&limit=10`)
-    let j = await ask(who)
+    const ask = (w: string) => this.http.json<{ recordings?: MbRec[] }>(`https://musicbrainz.org/ws/2/recording/?query=${enc(`recording:(${titleWords(title)}) AND ${w}`)}&fmt=json&limit=${PER_TRACK}`)
+    let j = await ask(arids.length ? byIds(arids) : fuzzy(artist))
     // nada entre esos artistas ("The Weekend" es también una banda canadiense): se prueba con un nombre parecido
     if (!j.recordings?.length && arids.length) j = await ask(fuzzy(artist))
-    return (j.recordings ?? []).map((r) => ({
-      source: 'musicbrainz', title: plainPunct(r.title), length: r.length ? r.length / 1000 : null,
-      // el nombre de la ficha del artista (el oficial), no el "acreditado como" de ese disco
-      credit: (r['artist-credit'] ?? []).map((c): CreditPart => ({ name: plainPunct(c.artist?.name ?? c.name ?? ''), join: c.joinphrase ?? '' })),
-      odd: /\b(live|en vivo|karaoke|instrumental|demo)\b/i.test(r.disambiguation ?? '') || (r.releases ?? []).every((x) => (x['release-group']?.['secondary-types'] ?? []).some((s) => ['Live', 'Compilation', 'Karaoke'].includes(s))),
-    }))
+    return (j.recordings ?? []).map(recHit)
+  }
+
+  /**
+   * Las grabaciones de varios temas en un solo pedido: MusicBrainz deja hacer un pedido por segundo, pero cada pedido puede
+   * preguntar por varios temas a la vez (su buscador acepta "esto O aquello" y devuelve hasta 100 resultados). La regla se
+   * respeta igual y la espera baja varias veces: con un tema por pedido, MusicBrainz se llevaba 14 de los 17 minutos de una
+   * búsqueda de 124 temas (el autor, 11/12).
+   * Acá se pide más justo que de a uno: de cada tema, solo las grabaciones de sus artistas (`arids`, obligatorios) que tienen
+   * todas las palabras del título (las de un paréntesis suman puntaje pero no son obligatorias: "(Remix)", "(En vivo)"). Con
+   * "alguna palabra", como pide `recordings`, un tema con un título común ("Money", "Será") se llevaba los 100 resultados y a
+   * los demás no les llegaba ninguno (prueba del 11/12: 31 de 100 temas completos).
+   * De cada tema se guardan hasta `PER_TRACK` grabaciones, primero las que duran lo mismo que el archivo (`durations`): un
+   * tema muy grabado ("Englishman in New York": más de cien, todas con el mismo puntaje) traía diez cualesquiera, y la del
+   * disco podía no estar entre ellas.
+   * `complete`: se vieron todas las del tema; si no, los 100 resultados no alcanzaron y pueden faltar (se pide solo).
+   * Lo que no aparece así (un título escrito distinto, un artista que MusicBrainz no conoce) se pregunta de a uno con `recordings`.
+   */
+  async recordingsMany(asks: MbAsk[]): Promise<{ hits: RecHit[]; complete: boolean }[]> {
+    if (!asks.length) return []
+    const parts = asks.map((a) => titleParts(a.title))
+    const query = asks.map((a, i) => `(recording:(${[...parts[i].must.map((w) => `+${w.q}`), ...parts[i].extra].join(' ')}) AND ${byIds(a.arids)})`).join(' OR ')
+    const j = await this.http.json<{ count?: number; recordings?: MbRec[] }>(`https://musicbrainz.org/ws/2/recording/?query=${enc(query)}&fmt=json&limit=${MB_MAX}`)
+    const recs = j.recordings ?? []
+    const cut = (j.count ?? recs.length) > recs.length
+    const got = recs.map((r) => ({ r, title: new Set(terms(r.title).map(plain).filter(Boolean)), ids: new Set((r['artist-credit'] ?? []).map((c) => c.artist?.id).filter(Boolean)) }))
+    return asks.map((a, i) => {
+      // de este tema: de uno de sus artistas y con todas las palabras del título; van en el orden de MusicBrainz (por puntaje)
+      const mine = parts[i].must.length ? got.filter((x) => a.arids.some((id) => x.ids.has(id)) && parts[i].must.every((w) => x.title.has(w.f))) : []
+      const near = (x: (typeof got)[number]) => x.r.length != null && (a.durations ?? []).some((d) => Math.abs(x.r.length! / 1000 - d) <= NEAR_S)
+      const best = [...mine.filter(near), ...mine.filter((x) => !near(x))]
+      return { hits: best.slice(0, PER_TRACK).map((x) => recHit(x.r)), complete: parts[i].must.length > 0 && !cut }
+    })
+  }
+}
+
+/**
+ * Un tema para preguntarle a MusicBrainz: el artista principal, el título y los artistas de MusicBrainz que pueden ser ese
+ * nombre. `durations`: cuánto duran sus archivos (segundos), para quedarse con las grabaciones de esa duración.
+ */
+export interface MbAsk { artist: string; title: string; arids: string[]; durations?: number[] }
+/** Dos duraciones son "la misma" hasta con esta diferencia (segundos): la que usa PAILA para confirmar un tema (core/official.ts). */
+const NEAR_S = 7
+/** Cuántas grabaciones se guardan por tema, y el máximo de resultados que MusicBrainz devuelve en un pedido. */
+const PER_TRACK = 10, MB_MAX = 100
+/** Las palabras del título para el buscador; un título cortado en 30 letras (tags viejos) termina con media palabra: se busca sin ella. */
+function titleWords(title: string): string {
+  const ws = lucene(title).split(' ')
+  return title.length >= 28 && ws.length > 2 ? ws.slice(0, -1).join(' ') : ws.join(' ')
+}
+/**
+ * El título para pedir de a varios: las palabras que tienen que estar (`must`: las de afuera de los paréntesis; si no queda
+ * ninguna, todas) y las que solo suman puntaje (`extra`: las de los paréntesis). En minúsculas, así "AND", "OR" y "NOT" de un
+ * título no se toman como órdenes. `q`: la palabra como se pide, con sus apóstrofos (el buscador ignora acentos, pero "dont" no
+ * encuentra "Don't"); `f`: como se compara acá con lo que vuelve, sin signos.
+ */
+function titleParts(title: string): { must: { q: string; f: string }[]; extra: string[] } {
+  const all = terms(titleWords(title)).filter(plain)
+  const out = new Set(terms(title.replace(/[([][^)\]]*[)\]]/g, ' ')).map(plain))
+  const must = all.filter((w) => out.has(plain(w)))
+  const pair = (w: string) => ({ q: w, f: plain(w) })
+  return must.length ? { must: must.map(pair), extra: all.filter((w) => !out.has(plain(w))) } : { must: all.map(pair), extra: [] }
+}
+const byIds = (arids: string[]) => `(${arids.map((id) => `arid:${id}`).join(' OR ')})`
+/** Las palabras de un texto como van al buscador: sin lo que toma como órdenes, en minúsculas y con los apóstrofos comunes. */
+const terms = (s: string) => lucene(plainPunct(s)).toLowerCase().split(' ').filter(Boolean)
+/** Una palabra sin acentos ni signos, para comparar ("Don’t" y "don't" → "dont"; "’n’" → "n"). */
+const plain = (w: string) => fold(w).replace(/[^\p{L}\p{N}]/gu, '')
+function recHit(r: MbRec): RecHit {
+  return {
+    source: 'musicbrainz', title: plainPunct(r.title), length: r.length ? r.length / 1000 : null,
+    // el nombre de la ficha del artista (el oficial), no el "acreditado como" de ese disco
+    credit: (r['artist-credit'] ?? []).map((c): CreditPart => ({ name: plainPunct(c.artist?.name ?? c.name ?? ''), join: c.joinphrase ?? '' })),
+    odd: /\b(live|en vivo|karaoke|instrumental|demo)\b/i.test(r.disambiguation ?? '') || (r.releases ?? []).every((x) => (x['release-group']?.['secondary-types'] ?? []).some((s) => ['Live', 'Compilation', 'Karaoke'].includes(s))),
   }
 }
 
 interface DzTrack { id?: number; title: string; duration?: number; artist?: { name: string }; album?: { title?: string; record_type?: string } }
 export class Deezer {
   readonly http: Polite
-  constructor(fetchFn: FetchFn = realFetch, gapMs = 400) { this.http = new Polite('Deezer', gapMs, fetchFn, 'PAILA') }
+  constructor(fetchFn: FetchFn = realFetch, gapMs?: number, ua = agenteActual()) { this.http = new Polite('Deezer', gapMs, fetchFn, ua) }
 
   async artists(name: string): Promise<ArtistHit[]> {
     const j = await this.http.json<{ data?: { id: number; name: string; nb_fan?: number }[]; error?: { message?: string } }>(`https://api.deezer.com/search/artist?q=${enc(name)}&limit=5`)
@@ -85,6 +151,17 @@ export class Deezer {
   }
 }
 
+/**
+ * La dirección de la página de Discogs de unos datos (sus condiciones piden enlazar a la página que tiene los datos): una
+ * edición por su número, o la búsqueda de un tema. null si no es nada de eso (no se abre cualquier dirección).
+ */
+export function paginaDiscogs(p: { release?: unknown; buscar?: unknown } | null | undefined): string | null {
+  if (!p || typeof p !== 'object') return null
+  if (typeof p.release === 'string' && /^\d{1,12}$/.test(p.release)) return `https://www.discogs.com/release/${p.release}`
+  if (typeof p.buscar === 'string' && p.buscar.trim()) return `https://www.discogs.com/search/?q=${encodeURIComponent(p.buscar.trim().slice(0, 200))}&type=release`
+  return null
+}
+
 /** Clave de Discogs: la de la aplicación (Consumer Key + Secret) o el código personal de un usuario. */
 export type DiscogsKey = { key: string; secret: string } | { token: string }
 export const discogsAuth = (k: DiscogsKey) => ('token' in k ? `Discogs token=${k.token}` : `Discogs key=${k.key}, secret=${k.secret}`)
@@ -92,7 +169,7 @@ export const discogsAuth = (k: DiscogsKey) => ('token' in k ? `Discogs token=${k
 interface DgResult { title: string; year?: string; style?: string[]; genre?: string[] }
 export class Discogs {
   readonly http: Polite
-  constructor(private auth: DiscogsKey, ua: string, fetchFn: FetchFn = realFetch, gapMs = 1100) { this.http = new Polite('Discogs', gapMs, fetchFn, ua) }
+  constructor(private auth: DiscogsKey, ua: string, fetchFn: FetchFn = realFetch, gapMs?: number) { this.http = new Polite('Discogs', gapMs, fetchFn, ua) }
   private get h() { return { Authorization: discogsAuth(this.auth) } }
 
   async artists(name: string): Promise<ArtistHit[]> {
@@ -113,38 +190,5 @@ export class Discogs {
   async test(): Promise<void> { await this.http.json(`https://api.discogs.com/database/search?type=artist&q=Nirvana&per_page=1`, this.h) }
 }
 
-interface AcRecording { id?: string; title?: string; duration?: number; artists?: { name: string; joinphrase?: string }[]; releasegroups?: { type?: string; secondarytypes?: string[] }[] }
-/** Un resultado de AcoustID: qué tan parecida es la huella (0 a 1) y las grabaciones de MusicBrainz que tienen esa huella. */
-export interface AcoustHit { score: number; recordings: RecHit[] }
-export class AcoustId {
-  readonly http: Polite
-  constructor(private key: string, ua: string, fetchFn: FetchFn = realFetch, gapMs = 400) { this.http = new Polite('AcoustID', gapMs, fetchFn, ua) }
-
-  async lookup(fingerprint: string, duration: number): Promise<AcoustHit[]> {
-    const body = `client=${enc(this.key)}&duration=${Math.round(duration)}&meta=recordings+releasegroups+compress&format=json&fingerprint=${enc(fingerprint)}`
-    const j = await this.call<{ results?: { score: number; recordings?: AcRecording[] }[] }>('https://api.acoustid.org/v2/lookup', { method: 'POST', body })
-    return (j.results ?? []).map((r) => ({
-      score: r.score,
-      recordings: (r.recordings ?? []).filter((x) => x.title && x.artists?.length).map((x) => ({
-        source: 'acoustid', ...(x.id ? { id: x.id } : {}), title: plainPunct(x.title!), length: x.duration ?? null,
-        credit: x.artists!.map((a) => ({ name: plainPunct(a.name), join: a.joinphrase ?? '' })),
-        odd: (x.releasegroups ?? []).length > 0 && (x.releasegroups ?? []).every((g) => (g.secondarytypes ?? []).some((s) => ['Live', 'Compilation', 'Karaoke'].includes(s))),
-      })),
-    }))
-  }
-
-  /** ¿Anda la clave? (busca un tema por su número de AcoustID; con clave mala responde "invalid API key"). */
-  async test(): Promise<void> {
-    await this.call(`https://api.acoustid.org/v2/lookup?client=${enc(this.key)}&trackid=9ff43b6a-4f16-427c-93c2-92307ca505e0&format=json`)
-  }
-
-  /** AcoustID contesta los errores en JSON (con código 400): se leen igual. */
-  private async call<T>(url: string, init: { method?: string; body?: string } = {}): Promise<T> {
-    const res = await this.http.get(url, init.body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}, init)
-    let j: { status?: string; error?: { code?: number; message?: string } }
-    try { j = (await res.json()) as typeof j } catch { throw new Error(ERR.respondio('AcoustID', res.status)) }
-    if (j.status === 'ok') return j as T
-    if (j.error?.code === 4 || /api key/i.test(j.error?.message ?? '')) throw new KeyError(ERR.claveApp('AcoustID'))
-    throw new Error(`AcoustID: ${j.error?.message ?? ERR.soloRespondio(res.status)}`)
-  }
-}
+// AcoustID vive en su archivo (online/acoustid.ts, con la clave personal que pide desde 2027): se sigue ofreciendo desde acá.
+export { AcoustId, type AcoustHit } from './acoustid'

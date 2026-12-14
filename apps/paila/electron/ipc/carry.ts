@@ -3,8 +3,10 @@
 // chequeo "listo para tu servidor".
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, dialog, ipcMain } from 'electron'
+import { app, dialog } from 'electron'
+import { pedido } from '../pedidos'
 import { PhoneCopier } from '@paila/core/carry'
+import { fuenteDe } from '@paila/core/todalamusica'
 import { sendToDevice } from '@paila/core/carrydevice'
 import { CopyOut } from '@paila/core/ops/copy'
 import { MtpBridge } from '@paila/core/mtp'
@@ -52,7 +54,7 @@ export function registerCarry(c: Ctx) {
   const mtp = new MtpBridge()
   app.on('will-quit', () => mtp.close())
   const source = (s: CarrySource) => {
-    if ('playlistId' in s) return { name: playlists.tree().find((n) => n.id === s.playlistId)?.name ?? 'Playlist', ids: playlists.trackIds(s.playlistId) }
+    if ('playlistId' in s) return fuenteDe(lib.db, playlists, s.playlistId) // una playlist o «Toda tu música»
     return { name: s.name || 'Selección', ids: s.ids }
   }
   // De a varios temas a la vez según la intensidad elegida para el análisis (la mitad: el análisis puede estar andando)
@@ -73,13 +75,13 @@ export function registerCarry(c: Ctx) {
     return plan
   }
 
-  ipcMain.handle('carry:pick', async (_e, title: string) => {
+  pedido('carry:pick', async (_e, title: string) => {
     const r = await dialog.showOpenDialog(c.win()!, { title, properties: ['openDirectory', 'createDirectory'] })
     return r.canceled ? null : r.filePaths[0] ?? null
   })
-  ipcMain.handle('carry:devices', () => devices(true))
-  ipcMain.handle('carry:phonePlan', (_e, s: CarrySource, o: PhoneOptions) => { const x = source(s); return withDevice(phone.plan(x.name, x.ids, o), o) })
-  ipcMain.handle('carry:phoneRun', (_e, s: CarrySource, o: PhoneOptions) => c.jobs.run('carry-phone', o.device ? T.llevando : T.copiando, (h) =>
+  pedido('carry:devices', () => devices(true))
+  pedido('carry:phonePlan', (_e, s: CarrySource, o: PhoneOptions) => { const x = source(s); return withDevice(phone.plan(x.name, x.ids, o), o) })
+  pedido('carry:phoneRun', (_e, s: CarrySource, o: PhoneOptions) => c.jobs.run('carry-phone', o.device ? T.llevando : T.copiando, (h) =>
     // solo lee la biblioteca, pero nada de moverla mientras tanto: va con el candado de operaciones
     lib.ops.run(T.candado, async () => {
       const x = source(s)
@@ -110,9 +112,9 @@ export function registerCarry(c: Ctx) {
   (r) => T.resumen(r.converted, r.copied, r.skippedExisting, r.device ? r.device.sent : null, r.failed.length)))
 
   // escribe las listas por el motor: va con el candado de operaciones
-  ipcMain.handle('carry:m3u', (_e, ids: number[], o: M3uOptions) => lib.ops.run(T.candado, async () => exportM3uLists(lib.db, playlists, (id) => lib.trackPath(id), ids, o)))
+  pedido('carry:m3u', (_e, ids: number[], o: M3uOptions) => lib.ops.run(T.candado, async () => exportM3uLists(lib.db, playlists, (id) => lib.trackPath(id), ids, o)))
 
-  ipcMain.handle('carry:server', () => c.jobs.run('carry-server', T.revisando, (h) =>
+  pedido('carry:server', () => c.jobs.run('carry-server', T.revisando, (h) =>
     serverCheck(lib.db, { pathOf: (id) => lib.trackPath(id), isCancelled: h.cancelled, onProgress: (done, total) => h.update({ done, total }) }),
   (r) => T.servidor(r.okEssential, r.tracks)))
 }

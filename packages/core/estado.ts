@@ -12,6 +12,7 @@ import { dejadosDe, dejarComoEsta, guardarRegla, hayRegla, reglaElegida } from '
 import type { Pesadas } from './estado-hilo'
 import type { FuentesActivas } from './official-run'
 import { notaDesde } from './nota-desde'
+import { temasNuevos } from './ordenar-nuevos'
 import { GRUPOS_ESTADO, type DupGroup, type EstadoColeccion, type GrupoCuenta, type GrupoEstado, type OrganizeOptions } from '@paila/shared/types'
 
 /** Sin veredicto con pocos datos: hasta tener 50 temas escuchados o el 10 %, lo que suena mal no se cuenta. */
@@ -107,7 +108,7 @@ export class Estado {
       carpetas: this.deps.pesadas ? this.pesada('carpetas', firma) : seguro(() => carpetas(db, this.deps.organizer, regla)),
       sonido: veredicto ? seguro(() => sonido(db, d('sonido'))) : esperando('escuchando'),
     }
-    const estado: EstadoColeccion = { total, escuchados, hayVeredicto: veredicto, grupos, regla, reglaGuardada: hayRegla(db), notaDesde: notaDesde(db) }
+    const estado: EstadoColeccion = { total, escuchados, hayVeredicto: veredicto, grupos, regla, reglaGuardada: hayRegla(db), notaDesde: notaDesde(db), nuevos: temasNuevos(db) }
     // mientras se calculan los repetidos o las cuentas pesadas no se guarda: el próximo pedido los trae
     if (grupos.repetidos.espera !== 'calculando' && (!this.deps.pesadas || this.pes?.firma === firma)) this.ultimo = { firma, estado }
     return estado

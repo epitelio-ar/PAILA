@@ -163,7 +163,8 @@ export class History {
     if (!t) throw new Error(C.sinPartes)
     const out: HistoryUndoResult = { done: 0, failed: [] }
     const viva: Record<string, string> = { tags: 'journal WHERE batch_id = ? AND undone_at IS NULL', papelera: 'trash_log WHERE batch_id = ? AND restored_at IS NULL', organizar: 'moves_log WHERE batch_id = ? AND undone_at IS NULL', carpetas: `empty_dirs_log WHERE batch = ? AND restored_at IS NULL AND ${enPaila('root_id')}`,
-      reemplazo: 'replacements WHERE batch = (SELECT batch FROM replacements WHERE id = ?) AND undone_at IS NULL' } // las copias mejores de Sonido
+      reemplazo: 'replacements WHERE batch = (SELECT batch FROM replacements WHERE id = ?) AND undone_at IS NULL', // las copias mejores de Sonido
+      limpieza: 'moves_log WHERE batch_id = ? AND undone_at IS NULL', 'comprimido-papelera': 'archive_trashed WHERE batch = ? AND restored_at IS NULL' } // Espacio y ZIP/RAR
     for (const p of [...t.partes].reverse()) {
       if (!this.db.prepare(`SELECT 1 FROM ${viva[p.kind]} LIMIT 1`).get(p.id)) continue
       const x = await this.uno(p.kind, p.id)

@@ -14,13 +14,12 @@ import { apagados, claveCambio, claveProp } from './revision-apagados'
 import { delNombre, idPorLugar, modoCarpetas, parPendiente, planOrdenar } from './revision-armar'
 import { inRekordbox } from './rbmoving'
 import { internetElegido } from './revision-internet'
-import { GRUPOS_REVISION, type CartaRevision, type FilaRevision, type GrupoRevision, type OrganizePlan, type RevisionOrdenar } from '@paila/shared/types'
+import { temasNuevos } from './ordenar-nuevos'
+import { GRUPOS_REVISION, NOMBRES_ORDENAR, TAPAS_ORDENAR, type CartaRevision, type FilaRevision, type GrupoRevision, type OrganizePlan, type RevisionOrdenar } from '@paila/shared/types'
 
-const TAPAS = new Set(['cover', 'folderCover'])
 /** Lo que vino de internet (MusicBrainz, nombres oficiales): su propio grupo, para verlo aparte. */
 const DE_INTERNET = new Set(['internet', 'oficial'])
-/** Lo que no es de Ordenar (volumen, recortes, BPM…): sigue en la barra de arriba, pero no en estos grupos. */
-const NOMBRES = new Set(['artist', 'title', 'album', 'albumArtist', 'year', 'genre', 'track', 'filename', 'extension', 'comment'])
+// Lo que no es de Ordenar (volumen, recortes, BPM…) sigue en la barra de arriba, pero no en estos grupos: `esDeOrdenar`, de shared.
 /** Cuántas cartas de cada tipo se muestran de una (las demás aparecen al resolver estas). */
 const TOPE_CARTAS = 60
 
@@ -40,10 +39,10 @@ export function leerRevision(db: Db, changes: Changes, organizer: Organizer, pla
   // los cambios de tags: el texto de la lista (las tapas, en palabras) y de dónde vino cada uno
   const origen = new Map(pendingRows(db).map((r) => [r.id, r.source]))
   for (const c of changes.list()) {
-    const g: GrupoRevision | null = TAPAS.has(c.field) ? 'tap' : !NOMBRES.has(c.field) ? null : DE_INTERNET.has(origen.get(c.id) ?? '') ? 'net' : 'nom'
+    const g: GrupoRevision | null = TAPAS_ORDENAR.has(c.field) ? 'tap' : !NOMBRES_ORDENAR.has(c.field) ? null : DE_INTERNET.has(origen.get(c.id) ?? '') ? 'net' : 'nom'
     if (!g) continue
     const clave = claveCambio(c.fileId, c.field)
-    grupos[g].push({ clave, id: c.id, fileId: c.fileId, rel: c.rel, campo: c.field, antes: c.before, despues: c.after, on: !off.has(clave), ...(c.error ? { error: c.error } : {}) })
+    grupos[g].push({ clave, id: c.id, fileId: c.fileId, rel: c.rel, campo: c.field, antes: c.before, despues: c.after, on: !off.has(clave), ...(c.error ? { error: c.error } : {}), ...(c.nota ? { nota: c.nota } : {}) })
   }
 
   const carpetas = modoCarpetas(db)
@@ -59,7 +58,7 @@ export function leerRevision(db: Db, changes: Changes, organizer: Organizer, pla
   const decidir = [...pares, ...choques, ...cartasQuien(db, cuenta)]
   const listos = GRUPOS_REVISION.reduce((n, g) => n + grupos[g].filter((f) => f.on && !f.error).length, 0)
   const enRekordbox = carpetas === 'regla' ? inRekordbox(db, grupos.mov.filter((f) => f.on).map((f) => f.fileId)) : 0
-  return { grupos, decidir, carpetas, regla, formaHoy, listos, enRekordbox, internet: { elegido: internetElegido(db), buscando: false } }
+  return { grupos, decidir, carpetas, regla, formaHoy, listos, enRekordbox, internet: { elegido: internetElegido(db), buscando: false }, nuevos: temasNuevos(db) }
 }
 
 /** Repetidos que se parecen solo por el nombre (o perdieron la copia que se quedaba): se escuchan y se decide. */

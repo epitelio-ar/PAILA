@@ -1,6 +1,7 @@
 // El estado de NAPIA, siempre arriba en Sonido (DECISIONES 02/11; MASTERPLAN-5, 2.4): qué está bajando, cuánto falta, qué llegó trucho y
 // lo último que pasó, sin cambiar de ventana. Lo dice el enlace de NAPIA (ipc/sonido.ts, cada 3 s). Solo si a NAPIA le falta algo que se
 // hace allá (la cuenta de Soulseek, la carpeta), ofrece abrirla: es la única ida, y una sola vez.
+import { artistaYTitulo } from '@paila/shared/nombre-tema'
 import { useEffect, useState } from 'react'
 import type { EstadoNapia } from '@paila/shared/types'
 import { Aviso, Barra, Boton, Info, Pildora } from '@paila/diseno'
@@ -73,7 +74,7 @@ export default function NapiaBanda({ e }: { e: EstadoNapia | null }) {
         </div>
         {e.ultimos.length > 0 && (
           <ul className="son-ultimos small">
-            {e.ultimos.slice(0, 3).map((u) => <li key={`${u.artist}|${u.title}`} className={`son-u-${u.estado}`}><b>{u.artist} — {u.title}</b> <span className="muted">{u.frase}</span></li>)}
+            {e.ultimos.slice(0, 3).map((u) => <li key={`${u.artist}|${u.title}`} className={`son-u-${u.estado}`}><b>{artistaYTitulo(u.artist, u.title, ' — ')}</b> <span className="muted">{u.frase}</span></li>)}
           </ul>
         )}
       </div>
@@ -83,5 +84,11 @@ export default function NapiaBanda({ e }: { e: EstadoNapia | null }) {
   return <div className="son-banda son-quieta small muted" role="status"><span>{T.sinNada}<Info tip={T.napiaTip} /></span></div>
 }
 
-/** La banda sola, con su estado (para Mejorar calidad y la Bandeja, que también son de Sonido). */
-export function NapiaArriba() { return <NapiaBanda e={useEstadoNapia()} /> }
+/** La banda sola, con su estado (para Mejorar calidad y la Bandeja, que también son de Sonido). Con NAPIA quieta no se dibuja: «NAPIA
+ * no está bajando nada» ya está en Sonido de un vistazo, y en una notebook esa caja dejaba Mejorar calidad sin ningún tema a la vista
+ * (pasada de diseño, 13/12). Lo que importa (bajando, terminó, le falta algo, un problema) se sigue viendo. */
+export function NapiaArriba() {
+  const e = useEstadoNapia()
+  const quieta = !e || (!e.corriendo && !e.fin && !(e.abierta && (e.falta || e.problema)))
+  return quieta ? null : <NapiaBanda e={e} />
+}

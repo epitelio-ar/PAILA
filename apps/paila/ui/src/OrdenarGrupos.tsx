@@ -30,13 +30,16 @@ function Fila({ f, onTildar, tema }: { f: FilaRevision; onTildar: (claves: strin
       {tema && <TemaFicha id={f.fileId} className="ord-tema-fila" title={f.rel}>{base(f.rel)}</TemaFicha>}
       {f.campo !== 'papelera' && f.campo !== 'mover' && <span className="ord-campo">{campo(f.campo)}</span>}
       <span className="muted ord-antes">{antes}</span><span className="ord-flecha">→</span><span className="ord-despues">{despues}</span>
+      {f.nota && !f.error && <span className="muted ord-nota" title={f.nota}>{f.nota}</span>}
       {f.error && <span className="ord-error" title={f.error}>{T.noSePudo} {f.error}</span>}
     </label>
   )
 }
 
-function Grupo({ g, filas, abierto, onAbrir, onTildar, enRekordbox, otroDice, pie, apagado }: { g: GrupoRevision; filas: FilaRevision[]; abierto: boolean; onAbrir: () => void
-  onTildar: (claves: string[], on: boolean) => void; enRekordbox: number; otroDice?: string; pie?: React.ReactNode; apagado?: boolean; siempre?: boolean }) {
+function Grupo({ g, filas, abierto, onAbrir, onTildar, enRekordbox, otroDice, pie, apagado, aviso }: { g: GrupoRevision; filas: FilaRevision[]; abierto: boolean; onAbrir: () => void
+  onTildar: (claves: string[], on: boolean) => void; enRekordbox: number; otroDice?: string; pie?: React.ReactNode; apagado?: boolean; siempre?: boolean
+  /** Una línea que se ve con el grupo cerrado (en «A su carpeta», los discos incompletos: OrdenarDiscos.tsx). */
+  aviso?: React.ReactNode }) {
   const [nombre, decir, tip] = DICE[g]
   const dice = () => otroDice ?? decir()
   const on = filas.filter((f) => f.on).length
@@ -57,6 +60,7 @@ function Grupo({ g, filas, abierto, onAbrir, onTildar, enRekordbox, otroDice, pi
         <Info tip={tip()} />
       </div>
       {g === 'mov' && !apagado && <AvisoRekordbox n={enRekordbox} que="lugar" />}
+      {!apagado && aviso}
       {abierto && pie && <div className="ord-pie">{pie}</div>}
       {abierto && filas.length > 0 && (
         <div className="ord-filas">
@@ -81,15 +85,17 @@ function PorTipo({ filas, onTildar }: { filas: FilaRevision[]; onTildar: (claves
   return <span className="row ord-por-tipo"><span className="muted">{T.sinTildar}</span>{[...tipos].map(([c, ks]) => <button key={c} className="link" onClick={() => onTildar(ks, true)}>{T.tildarTipo(ks.length, campo(c))}</button>)}</span>
 }
 
-export function GruposOrdenar({ rev, onTildar, onCambiarCarpetas }: { rev: RevisionOrdenar; onTildar: (claves: string[], on: boolean) => void; onCambiarCarpetas: () => void }) {
+export function GruposOrdenar({ rev, onTildar, onCambiarCarpetas, discos }: { rev: RevisionOrdenar; onTildar: (claves: string[], on: boolean) => void; onCambiarCarpetas: () => void
+  /** La línea de los discos incompletos, abajo de «A su carpeta». */
+  discos?: React.ReactNode }) {
   const [abiertos, setAbiertos] = useState<Set<GrupoRevision>>(new Set())
   const abrir = (g: GrupoRevision) => setAbiertos((s) => { const x = new Set(s); if (x.has(g)) x.delete(g); else x.add(g); return x })
   const cambiar = <button className="link" onClick={onCambiarCarpetas}>{T.cambiarForma}</button>
   // "De internet" se ve mientras busca aunque todavía no haya nada; "A su carpeta", apagado si eligió no tocar las carpetas
-  const extra: Partial<Record<GrupoRevision, { otroDice?: string; pie?: React.ReactNode; apagado?: boolean; siempre?: boolean }>> = {
+  const extra: Partial<Record<GrupoRevision, { otroDice?: string; pie?: React.ReactNode; apagado?: boolean; siempre?: boolean; aviso?: React.ReactNode }>> = {
     net: { ...(rev.internet.buscando ? { otroDice: T.buscandoNet(rev.grupos.net.length), siempre: true } : {}), ...(rev.grupos.net.some((f) => !f.on) ? { pie: <PorTipo filas={rev.grupos.net} onTildar={onTildar} /> } : {}) },
     mov: rev.carpetas === 'no-tocar' ? { otroDice: T.movNoTocar, pie: cambiar, apagado: true, siempre: true }
-      : { pie: <><span className="muted">{T.carpetaPrincipal(rev.regla.dest || T.tuMusica)}</span> {cambiar}</> },
+      : { pie: <><span className="muted">{T.carpetaPrincipal(rev.regla.dest || T.tuMusica)}</span> {cambiar}</>, aviso: discos },
   }
   return (
     <div className="ord-grupos">

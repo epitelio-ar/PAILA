@@ -1,0 +1,170 @@
+// NAPIA: las notas de cada elección (13/12, estrategia 3 del informe «de quién bajar»; docs/pruebas/2026-12-13-napia-elegir-copia.md).
+// Hasta ahora quedaba solo lo que se bajó: de las bajadas buenas no se sabía la carpeta, de las fallas un solo usuario, y de la
+// búsqueda nada más que el elegido. Así no se puede rehacer la elección con otra regla sin volver a bajar. Desde ahora, en la
+// carpeta de datos de NAPIA (`apuntes/AAAA-MM-DD.jsonl`, un renglón JSON por cosa), sin salir nunca de esta compu:
+// - `busqueda`: los primeros 20 resultados que tenía cada tema para elegir (sockseek 3.1.0-napia.5, download_start `candidates`),
+//   con lo que anuncia cada uno (formato, peso, duración, kbps, Hz, bits, lugar libre, velocidad, cola), cuántos de los 20 están
+//   en esa misma carpeta, si el nombre del archivo tiene el título, y la duración pedida;
+// - `intento`: cada intento, bueno o malo: el puesto que tenía entre los resultados, si conectó o no (y cuánto tardó en rendirse),
+//   si lo rechazó (cola llena, no compartido…), cómo terminó, cuánto tardó y a qué velocidad real bajó;
+// - `calidad`: lo que dijo la revisión de PAILA de lo que llegó (buena, trucha, dañada) o que se cortó por lenta;
+// - en cada renglón, el estado del puerto (abierto o cerrado) y si había un problema con el servidor en ese momento.
+// **Sin nombres:** el usuario y la carpeta van como un código (los primeros 12 caracteres del SHA-256 con una sal propia de esta
+// compu, `apuntes/sal.txt`, que no sale de acá): se puede ver que dos intentos fueron del mismo usuario o de la misma carpeta, no
+// quién era. El tema sí va con su nombre (es de tu lista). Con tope: se borra lo de más de 90 días y, si todo pasa de 30 MB, lo
+// más viejo primero. Tests: tests/napia-apuntes.test.ts.
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import type { Anuncio, TrackProgress } from '@paila/shared/napia'
+import type { Hecho } from './fama'
+import { falloDe, type EventoIntento } from './intento'
+
+/** Cuántos resultados de cada búsqueda se anotan. */
+export const MAX_RESULTADOS = 20
+/** Tope de todo lo anotado y de cuánto tiempo se guarda. */
+export const MAX_BYTES = 30 * 1024 * 1024
+export const MAX_DIAS = 90
+
+export interface Contexto {
+  /** El puerto de escucha: abierto (desde afuera o por el router), cerrado, o no se sabe todavía. */
+  puerto: 'abierto' | 'cerrado' | null
+  /** Un problema con el servidor de Soulseek en ese momento (el tipo: «caido», «echado»…), o null. */
+  servidor: string | null
+}
+
+export interface ApuntesOpciones {
+  /** La carpeta donde van (en NAPIA, <datos>/apuntes). */
+  carpeta: string
+  /** La sal de los códigos (de fábrica, la de `sal.txt`, que se crea al azar la primera vez). */
+  sal?: string
+  contexto?: () => Contexto
+  ahora?: () => Date
+  maxBytes?: number
+  maxDias?: number
+}
+
+/** Sin mayúsculas, acentos ni signos: para ver si el nombre del archivo tiene el título. */
+const plano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+/** La carpeta de un archivo de otro usuario (Soulseek usa «\»). */
+export const carpetaDe = (archivo: string) => archivo.replace(/[\\/][^\\/]*$/, '')
+const nombreDe = (archivo: string) => archivo.split(/[\\/]/).pop() ?? archivo
+
+/** Lo que se anota de lo que anuncia un archivo (sin la ruta: esa va como código). */
+const anuncioCorto = (a: Anuncio) => ({ ext: a.ext, peso: a.peso, dur: a.duracion, kbps: a.kbps, hz: a.hz, bits: a.bits, libre: a.libre, vel: a.velocidad, cola: a.cola, duda: a.duda })
+
+interface Abierto { u: string; c: string; desde: number; puesto: number }
+
+export class Apuntes {
+  private readonly sal: string
+  private readonly abiertos = new WeakMap<TrackProgress, Abierto>()
+  /** Lo último anotado de la búsqueda de cada tema (para no repetirla en cada intento). */
+  private readonly ultimaBusqueda = new WeakMap<TrackProgress, string[]>()
+  private escritos = 0
+  private dia = ''
+  /** El día de hoy ya pasó el tope: no se anota más hasta mañana. */
+  private lleno = false
+
+  constructor(private readonly o: ApuntesOpciones) {
+    this.sal = o.sal ?? Apuntes.sal(o.carpeta)
+    this.limpiar()
+  }
+
+  /** La sal de esta compu: se crea al azar la primera vez y no sale de acá. */
+  static sal(carpeta: string): string {
+    const f = path.join(carpeta, 'sal.txt')
+    try { const s = fs.readFileSync(f, 'utf8').trim(); if (s.length >= 16) return s } catch { /* primera vez */ }
+    const s = crypto.randomBytes(16).toString('hex')
+    try { fs.mkdirSync(carpeta, { recursive: true }); fs.writeFileSync(f, s) } catch { /* sin permiso: valen por esta sesión */ }
+    return s
+  }
+
+  /** El código de un usuario o de una carpeta: el mismo siempre en esta compu, y no deja saber cuál era. */
+  codigo(x: string): string { return crypto.createHash('sha256').update(`${this.sal}\u0000${x}`).digest('hex').slice(0, 12) }
+
+  /** Escucha los intentos de una corrida (Progress.alEvento). `pedida`: la duración del tema en la lista (segundos). */
+  escuchar(lista: string, pedida: (t: TrackProgress) => number | null = () => null): (e: EventoIntento) => void {
+    const lc = this.codigo(`lista\u0000${lista}`)
+    return (e) => {
+      const tema = `${e.tema.artist ? `${e.tema.artist} - ` : ''}${e.tema.title}`
+      if (e.tipo === 'inicio') {
+        const previo = this.abiertos.get(e.tema)
+        if (previo) this.cerrarIntento(lc, tema, e.tema, previo, { res: 'cambio' })
+        const u = this.codigo(e.usuario), c = this.codigo(`${e.usuario}\u0000${carpetaDe(e.archivo)}`)
+        let puesto = -1
+        if (e.candidatos?.length) {
+          const cands = e.candidatos.slice(0, MAX_RESULTADOS).map((x) => ({ u: this.codigo(x.usuario), c: this.codigo(`${x.usuario}\u0000${carpetaDe(x.archivo)}`), titulo: plano(nombreDe(x.archivo)).includes(plano(e.tema.title)), ...anuncioCorto(x.anuncio) }))
+          const firma = cands.map((x) => `${x.u}/${x.c}/${x.peso}`)
+          puesto = cands.findIndex((x) => x.u === u && x.c === c)
+          const antes = this.ultimaBusqueda.get(e.tema)
+          if (!antes || antes.join('|') !== firma.join('|')) {
+            this.ultimaBusqueda.set(e.tema, firma)
+            const enCarpeta = new Map<string, number>()
+            for (const x of cands) enCarpeta.set(x.c, (enCarpeta.get(x.c) ?? 0) + 1)
+            this.escribir({ ev: 'busqueda', lista: lc, tema, pedida: pedida(e.tema), resultados: cands.map((x) => ({ ...x, enCarpeta: enCarpeta.get(x.c) })) })
+          }
+        }
+        this.abiertos.set(e.tema, { u, c, desde: this.ahora().getTime(), puesto })
+        this.escribir({ ev: 'inicio', lista: lc, tema, u, c, puesto, ...anuncioCorto(e.anuncio) })
+      } else if (e.tipo === 'fallo') {
+        const a = this.abiertos.get(e.tema) ?? { u: this.codigo(e.usuario), c: this.codigo(`${e.usuario}\u0000${carpetaDe(e.archivo)}`), desde: this.ahora().getTime(), puesto: -1 }
+        // más de un intento: sockseek reintentó porque se había cortado el servidor (no es culpa del otro)
+        this.cerrarIntento(lc, tema, e.tema, a, { res: falloDe(e.error, e.mensaje), error: e.error || null, servidorCortado: e.intento > 1 || e.maxIntentos > 1 })
+      } else {
+        const a = this.abiertos.get(e.tema)
+        if (!a) return
+        const t = e.tema
+        const vel = t.state === 'bajado' && t.total && t.msBajada ? Math.round((t.total / t.msBajada) * 1000) : null
+        this.cerrarIntento(lc, tema, t, a, { res: t.state, bytes: t.total ?? null, vel })
+      }
+    }
+  }
+
+  /** Lo que dijo la revisión de lo que llegó de ese usuario (ControlOpciones.fama), o que se cortó por lento. */
+  calidad(tema: TrackProgress | null | undefined, usuario: string, hecho: Hecho) {
+    if (hecho.tipo === 'sinConexion') return
+    const archivo = tema?.archivo ?? ('archivo' in hecho ? hecho.archivo : null) ?? null
+    this.escribir({
+      ev: 'calidad', tema: tema ? `${tema.artist ? `${tema.artist} - ` : ''}${tema.title}` : null, u: this.codigo(usuario),
+      c: archivo ? this.codigo(`${usuario}\u0000${carpetaDe(archivo)}`) : null, entrega: hecho.tipo, nota: tema?.calidad?.nota ?? null,
+    })
+  }
+
+  private cerrarIntento(lista: string, tema: string, t: TrackProgress, a: Abierto, fin: Record<string, unknown>) {
+    this.abiertos.delete(t)
+    this.escribir({ ev: 'intento', lista, tema, u: a.u, c: a.c, puesto: a.puesto, ms: this.ahora().getTime() - a.desde, ...fin })
+  }
+
+  private ahora() { return this.o.ahora?.() ?? new Date() }
+
+  /** Un renglón, con la hora, el puerto y el servidor. Si no se puede escribir, se pierde (las notas no frenan nada). */
+  private escribir(r: Record<string, unknown>) {
+    const ahora = this.ahora(), dia = ahora.toISOString().slice(0, 10)
+    const ctx = this.o.contexto?.() ?? { puerto: null, servidor: null }
+    try {
+      if (dia !== this.dia || ++this.escritos % 500 === 0) { this.dia = dia; this.limpiar() }
+      if (this.lleno) return
+      fs.mkdirSync(this.o.carpeta, { recursive: true })
+      fs.appendFileSync(path.join(this.o.carpeta, `${dia}.jsonl`), JSON.stringify({ v: 1, at: ahora.toISOString(), ...r, puerto: ctx.puerto, servidor: ctx.servidor }) + '\n')
+    } catch { /* sin lugar o sin permiso */ }
+  }
+
+  /** Borra lo de más de MAX_DIAS y, si todo pasa de MAX_BYTES, lo más viejo primero (nunca el día de hoy entero). */
+  limpiar() {
+    let archivos: { f: string; dia: string; bytes: number }[]
+    try {
+      archivos = fs.readdirSync(this.o.carpeta).filter((f) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f))
+        .map((f) => ({ f: path.join(this.o.carpeta, f), dia: f.slice(0, 10), bytes: fs.statSync(path.join(this.o.carpeta, f)).size }))
+        .sort((a, b) => a.dia.localeCompare(b.dia))
+    } catch { return }
+    const hoy = this.ahora().toISOString().slice(0, 10)
+    const limite = new Date(this.ahora().getTime() - (this.o.maxDias ?? MAX_DIAS) * 24 * 3600_000).toISOString().slice(0, 10)
+    let total = archivos.reduce((n, a) => n + a.bytes, 0)
+    this.lleno = (archivos.find((a) => a.dia === hoy)?.bytes ?? 0) > (this.o.maxBytes ?? MAX_BYTES)
+    for (const a of archivos) {
+      if (a.dia === hoy) break
+      if (a.dia >= limite && total <= (this.o.maxBytes ?? MAX_BYTES)) continue
+      try { fs.rmSync(a.f, { force: true }); total -= a.bytes } catch { /* en uso */ }
+    }
+  }
+}

@@ -1,7 +1,8 @@
 // IPC de Rekordbox y cabina: equipos, compatibilidad, exportar e importar rekordbox.xml, marcadores de Serato, grilla y
 // cues (con el motor de electron/gridengine.ts), armado de set y qué temas ya se exportaron.
 import path from 'node:path'
-import { dialog, ipcMain } from 'electron'
+import { dialog } from 'electron'
+import { pedido } from '../pedidos'
 import { DEVICES } from '@paila/core/rekordbox'
 import { convertForDj, djUnreadable, type DjTarget } from '@paila/core/convert'
 import type { Ctx } from '../context'
@@ -13,12 +14,17 @@ import { GridEngine, MODELS_SETTING, gridWorkerScript, modelsFolder } from '../g
 import { BPM_STYLES_SETTING, applyBpmStyles, bpmStyles } from '@paila/core/reanalysis'
 import { DEFAULT_STYLES, parseStyles } from '@paila/core/analysis/bpmrange'
 import { cant, num, textos } from '@paila/shared/idioma'
+import { borrarAjuste, hayAjuste } from '@paila/core/datos/ajustes'
+import { grillaParaVer } from '@paila/core/grillaver'
+import { visible } from '@paila/core/db'
+import { ondaFina } from '../ondafina'
 
 const T = textos({
   elegirXml: { es: 'Elegí el rekordbox.xml que exportaste de Rekordbox', en: 'Choose the rekordbox.xml you exported from Rekordbox' },
   elegirModelos: { es: 'Elegí la carpeta de modelos (la que tiene beat-this y npm)', en: 'Choose the models folder (the one with beat-this and npm)' },
   // dice qué lista: en la pantalla, con una tanda en marcha, es lo único que queda arriba (no la estimación de otra lista)
   grilla: { es: (lista: string | null) => (lista ? `Calculando grilla y cues: ${lista}` : 'Calculando grilla y cues de toda la Música'), en: (lista: string | null) => (lista ? `Working out the beat grid and cues: ${lista}` : 'Working out the beat grid and cues for all the Music') },
+  musica: { es: 'tu Música', en: 'your Music' },
   esperandoDisco: { es: 'Esperando que vuelva el disco…', en: 'Waiting for the drive to come back…' },
   grillaListo: {
     es: (n: number, min: number, fallados: number) => `${cant(n, 'tema', 'temas')} con grilla en ${min} min${fallados ? `; ${fallados} sin grilla (sin pulso parejo o el disco no está)` : ''}`,
@@ -41,29 +47,38 @@ export function registerDj(c: Ctx, workerDir: string): GridEngine {
   const dj = rekordbox.dj
   const sets = new SetBuilder(c.lib.db)
   const engine = new GridEngine(gridWorkerScript(workerDir), c.ffmpeg, () => modelsFolder(c.setting(MODELS_SETTING)))
-  const idsOf = (playlistId: number | null) => (playlistId == null ? null : playlists.trackIds(playlistId))
-  ipcMain.handle('rb:import', async () => {
+  // 'musica': los de la colección Música (los mismos que cuenta «Sin grilla» en Tu música y en el Inicio)
+  const idsOf = (playlistId: number | 'musica' | null) => (playlistId == null ? null : playlistId === 'musica'
+    ? (c.lib.db.prepare(`SELECT id FROM files WHERE ${visible()} AND kind = 'musica'`).all() as { id: number }[]).map((r) => r.id) : playlists.trackIds(playlistId))
+  pedido('rb:import', async () => {
     const r = await dialog.showOpenDialog(c.win()!, { title: T.elegirXml, filters: [{ name: 'Rekordbox XML', extensions: ['xml'] }], properties: ['openFile'] })
     if (r.canceled || !r.filePaths[0]) return null
     return dj.importRekordbox(r.filePaths[0])
   })
-  ipcMain.handle('rb:serato', () => dj.importSerato())
-  ipcMain.handle('grid:engine', (_e, probe: boolean) => engine.info(probe))
-  ipcMain.handle('grid:skip', () => engine.skip())
-  ipcMain.handle('grid:models', async () => {
+  pedido('rb:serato', () => dj.importSerato())
+  pedido('grid:engine', (_e, probe: boolean) => engine.info(probe))
+  pedido('grid:skip', () => engine.skip())
+  pedido('grid:models', async () => {
     const r = await dialog.showOpenDialog(c.win()!, { title: T.elegirModelos, properties: ['openDirectory'] })
     if (r.canceled || !r.filePaths[0]) return null
     c.setSetting(MODELS_SETTING, r.filePaths[0])
     engine.gpu.failure = null
     return engine.info(true)
   })
-  ipcMain.handle('grid:plan', async (_e, playlistId: number | null, force: boolean, theirs = false) => {
+  // la grilla a la vista (reproductor, Escuchando y ficha): la que viaja al exportar, en el tiempo de PAILA, y la onda de cerca
+  pedido('grilla:de', (_e, id: number) => grillaParaVer(c.lib.db, dj, id))
+  pedido('grilla:onda', async (_e, id: number) => {
+    const f = c.lib.trackFile(id)
+    if (!f || !c.ffmpeg) return null
+    try { return await ondaFina(c.ffmpeg, path.join(c.userData, 'onda-fina'), id, f) } catch { return null }
+  })
+  pedido('grid:plan', async (_e, playlistId: number | 'musica' | null, force: boolean, theirs = false) => {
     await engine.info(true)
     const { todo: _todo, ...plan } = gridPlan(c.lib.db, dj, idsOf(playlistId), engine.kind(), force, theirs)
     return plan
   })
-  ipcMain.handle('grid:run', (_e, playlistId: number | null, force: boolean, theirs = false) => {
-    const label = T.grilla(playlistId == null ? null : (c.lib.db.prepare('SELECT name FROM playlists WHERE id = ?').get(playlistId) as { name: string } | undefined)?.name ?? null)
+  pedido('grid:run', (_e, playlistId: number | 'musica' | null, force: boolean, theirs = false) => {
+    const label = T.grilla(playlistId == null ? null : playlistId === 'musica' ? T.musica : (c.lib.db.prepare('SELECT name FROM playlists WHERE id = ?').get(playlistId) as { name: string } | undefined)?.name ?? null)
     return c.jobs.run('grid', label, async (h) => {
       await engine.info(true)
       const kind = engine.kind()
@@ -86,7 +101,7 @@ export function registerDj(c: Ctx, workerDir: string): GridEngine {
             return waitUntil(() => here(id), h.cancelled)
           },
         }
-        const r = await gridPass(c.lib.db, dj, plan.todo, (id) => c.lib.trackPath(id), (file) => engine.run(file, kind),
+        const r = await gridPass(c.lib.db, dj, plan.todo, (id) => c.lib.trackPath(id), (file, judge) => engine.run(file, kind, judge),
           (p) => h.update({ done: p.done, total: p.total, current: p.current }), h.cancelled, disk).finally(() => {
           engine.active = false
           release()
@@ -97,34 +112,34 @@ export function registerDj(c: Ctx, workerDir: string): GridEngine {
       }, h)
     }, (r) => T.grillaListo(r.done, Math.round(r.seconds / 60), r.failed))
   })
-  ipcMain.handle('set:curve', (_e, playlistId: number) => sets.curve(playlists.trackIds(playlistId)))
-  ipcMain.handle('set:combinan', (_e, id: number) => combinan(c.lib.db, id))
-  ipcMain.handle('set:next', (_e, fromId: number, playlistId: number | null, energy: number) => {
+  pedido('set:curve', (_e, playlistId: number) => sets.curve(playlists.trackIds(playlistId)))
+  pedido('set:combinan', (_e, id: number) => combinan(c.lib.db, id))
+  pedido('set:next', (_e, fromId: number, playlistId: number | null, energy: number) => {
     const inList = playlistId == null ? [] : playlists.trackIds(playlistId)
     return sets.next(fromId, { playlistIds: inList, energy })
   })
-  ipcMain.handle('rb:devices', () => DEVICES)
-  ipcMain.handle('rb:compat', (_e, d: string) => rekordbox.compatibility(d))
-  ipcMain.handle('rb:compatPlaylist', (_e, d: string) => {
+  pedido('rb:devices', () => DEVICES)
+  pedido('rb:compat', (_e, d: string) => rekordbox.compatibility(d))
+  pedido('rb:compatPlaylist', (_e, d: string) => {
     const r = rekordbox.compatibility(d)
     playlists.ponerEn(T.revisarCompat(r.device.label.split(' / ')[0]).slice(0, 60), r.issues.map((i) => i.fileId)) // la misma playlist, al día
     return r.issues.length
   })
-  ipcMain.handle('rb:export', async (_e, scope: 'todo' | 'playlists', ids: number[], opts?: RekordboxExportOptions) => {
+  pedido('rb:export', async (_e, scope: 'todo' | 'playlists', ids: number[], opts?: RekordboxExportOptions) => {
     const r = await dialog.showSaveDialog(c.win()!, { title: T.guardarXml, defaultPath: 'rekordbox.xml', filters: [{ name: 'Rekordbox XML', extensions: ['xml'] }] })
     if (r.canceled || !r.filePath) return null
     const dest = r.filePath
     // escribe por el motor (ops/copy.ts): va con el candado de operaciones
     return c.lib.ops.run(T.exportandoXml, () => rekordbox.export({ scope, playlistIds: ids, dest, grid: opts?.grid ?? true, suggestedCues: opts?.suggestedCues ?? false, pailaWhenMoving: opts?.pailaWhenMoving ?? false }))
   })
-  ipcMain.handle('rb:in', (_e, ids: number[]) => [...rekordbox.exportedIds(ids)])
-  ipcMain.handle('dj:unreadable', () => djUnreadable(c.lib.db))
-  ipcMain.handle('dj:bpmStyles', () => {
-    const custom = !!c.lib.db.prepare('SELECT 1 FROM settings WHERE key = ?').get(BPM_STYLES_SETTING)
+  pedido('rb:in', (_e, ids: number[]) => [...rekordbox.exportedIds(ids)])
+  pedido('dj:unreadable', () => djUnreadable(c.lib.db))
+  pedido('dj:bpmStyles', () => {
+    const custom = hayAjuste(c.lib.db, BPM_STYLES_SETTING)
     return { styles: bpmStyles(c.lib.db), custom }
   })
-  ipcMain.handle('dj:setBpmStyles', (_e, styles: BpmStyle[] | null) => {
-    if (styles == null) c.lib.db.prepare('DELETE FROM settings WHERE key = ?').run(BPM_STYLES_SETTING)
+  pedido('dj:setBpmStyles', (_e, styles: BpmStyle[] | null) => {
+    if (styles == null) borrarAjuste(c.lib.db, BPM_STYLES_SETTING)
     else {
       const json = JSON.stringify(styles)
       // parseStyles devuelve los de fábrica cuando algo está mal: no se guarda
@@ -133,7 +148,7 @@ export function registerDj(c: Ctx, workerDir: string): GridEngine {
     }
     return applyBpmStyles(c.lib.db)
   })
-  ipcMain.handle('dj:convert', (_e, target: DjTarget) => c.jobs.run('djconvert', T.convirtiendo,
+  pedido('dj:convert', (_e, target: DjTarget) => c.jobs.run('djconvert', T.convirtiendo,
     (h) => c.withPaused(() => convertForDj(c.lib.db, djUnreadable(c.lib.db).map((u) => u.id), target, (id) => c.lib.trackPath(id), c.replacer, c.ffmpeg, c.ffprobe,
       path.join(c.userData, 'convert'), (p) => h.update({ done: p.done, total: p.total, current: p.current }), h.cancelled), h),
     (r) => T.convertidos(r.converted, r.trashedBytes / 1e9, r.failed.length)))

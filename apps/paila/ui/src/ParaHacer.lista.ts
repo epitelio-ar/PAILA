@@ -1,6 +1,6 @@
 // "Para hacer" del Inicio (pedido del autor, 24/10): lo que conviene hacer para que PAILA no junte cosas de más ni parezca
 // pesada (la papelera, los respaldos viejos, los cambios sin aplicar, el análisis, una versión nueva, la carpeta de respaldos),
-// cada cosa con su botón y cuánto lugar libera. Es del mantenimiento de PAILA: lo de la música está en el Centro de problemas.
+// cada cosa con su botón y cuánto lugar libera. Es del mantenimiento de PAILA: lo de la música está arriba, en «Cómo está tu colección».
 // Acá solo se decide qué renglones van y qué dicen (se prueba sin pantalla: tests/para-hacer.test.ts); los dibuja ParaHacer.tsx.
 import type { BackupInfo, ScanStatus, TrashSummary, UpdateState } from '@paila/shared/types'
 import { cant, num, plural, textos } from '@paila/shared/idioma'
@@ -36,7 +36,7 @@ const T = textos({
 })
 
 /** Lo que hace cada botón (ParaHacer.tsx los conecta). */
-export type Accion = 'revisarCambios' | 'verAnalisis' | 'verPapelera' | 'vaciar' | 'verRespaldos' | 'verVersion' | 'elegirCarpeta' | 'carpetaOk'
+export type Accion = 'revisarCambios' | 'verPapelera' | 'vaciar' | 'verRespaldos' | 'verVersion' | 'elegirCarpeta' | 'carpetaOk'
 export interface Renglon { key: string; icono: IconName; texto: string; libera: number; atencion: boolean; acciones: Accion[] }
 export interface DatosParaHacer {
   papelera: TrashSummary | null
@@ -68,10 +68,12 @@ export function paraHacer(d: DatosParaHacer): Renglon[] {
   const s = d.scan
   if (s.job === 'analysis' && (s.running || s.paused)) {
     const texto = s.paused ? T.pausa : s.toProbe > 0 ? T.analizando(Math.min(s.probed, s.toProbe), s.toProbe) : T.analizandoSolo
-    out.push({ key: 'analisis', icono: 'activity', texto, libera: 0, atencion: false, acciones: ['verAnalisis'] })
+    out.push({ key: 'analisis', icono: 'activity', texto, libera: 0, atencion: false, acciones: [] })
   }
   const p = d.papelera
-  if (p && (p.bytes > 0 || p.files > 0)) {
+  // la papelera ya está en el renglón «Espacio» de Cómo está tu colección: acá solo cuando ya es mucho y conviene vaciarla
+  // (antes salía dos veces en el Inicio: pasada de diseño 13/12, P4)
+  if (p && p.warn && (p.bytes > 0 || p.files > 0)) {
     out.push({ key: 'papelera', icono: 'trash', texto: T.papelera(bytes(p.bytes), p.files) + (p.warn ? T.papeleraMucho : ''), libera: p.bytes, atencion: p.warn, acciones: ['verPapelera', 'vaciar'] })
   }
   const viejos = d.respaldos ? respaldosViejos(d.respaldos, d.ahora) : []

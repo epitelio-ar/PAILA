@@ -17,6 +17,7 @@
 .ord-ejemplo { display: flex; flex-direction: column; gap: 2px; margin-bottom: var(--sp-2); }
 
 .ord-carpetas { display: flex; gap: var(--sp-2); align-items: baseline; margin-bottom: var(--sp-2); }
+.ord-nuevos { margin: 0 0 var(--sp-2); padding-left: var(--sp-2); border-left: 3px solid var(--acento); }
 .ord-barra { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3);
   padding: var(--sp-3); margin-bottom: var(--sp-3); border: 1px solid var(--borde); border-radius: var(--r-md); background: var(--superficie); }
 .ord-barra-texto { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 2px; }
@@ -62,9 +63,16 @@
 .ord-antes, .ord-despues { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .ord-flecha { color: var(--texto-tenue); }
 .ord-error { color: var(--error); font-size: 12px; }
+.ord-nota { font-size: 12px; flex: 1.5; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ord-chevron { transition: transform var(--mov-rapido); } .ord-chevron.abierto { transform: rotate(90deg); }
 .ord-grupo.ord-apagado { opacity: 0.6; }
 .ord-sin-tilde { width: 16px; flex: none; }
+/* los discos incompletos, abajo de «A su carpeta» (OrdenarDiscos.tsx): una línea discreta, la lista al abrirla */
+.ord-discos { padding: 0 var(--sp-3) var(--sp-2) calc(var(--sp-3) + 24px); font-size: 13px; }
+.ord-discos-linea { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; }
+.ord-discos-lista { display: flex; flex-direction: column; gap: var(--sp-1); margin-top: var(--sp-2); }
+.ord-disco { display: flex; gap: var(--sp-3); align-items: center; }
+.ord-disco-nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ord-pie { display: flex; gap: var(--sp-3); align-items: baseline; padding: 0 var(--sp-3) var(--sp-2); font-size: 13px; }
 
 .ord-arboles { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--sp-3); }

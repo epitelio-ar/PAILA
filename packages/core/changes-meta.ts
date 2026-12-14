@@ -5,17 +5,22 @@
 import fs from 'node:fs'
 import type { Db } from './db'
 import type { PendingChange } from '@paila/shared/types'
+import { leerNota } from './changes-nota'
 
 /** Un cambio pendiente con quién lo propuso (null = de antes del orden de confianza, o de algo que no lo cuida). */
 export type Pending = Omit<PendingChange, 'field'> & { field: Exclude<PendingChange['field'], 'papelera' | 'mover'>; source: string | null }
 
-/** Todo lo pendiente, con su motivo de falla (si hubo) y quién lo propuso. */
+/** Todo lo pendiente, con su motivo de falla (si hubo), quién lo propuso y por qué se propone (si lo dice: core/changes-nota.ts). */
 export function pendingRows(db: Db): Pending[] {
   return (db.prepare(
-    `SELECT p.id, p.file_id AS fileId, f.rel_path AS rel, p.field, p.before, p.after, m.error, m.source
+    `SELECT p.id, p.file_id AS fileId, f.rel_path AS rel, p.field, p.before, p.after, m.error, m.source, n.nota
      FROM pending_changes p JOIN files f ON f.id = p.file_id LEFT JOIN pending_meta m ON m.file_id = p.file_id AND m.field = p.field
+     LEFT JOIN pending_nota n ON n.file_id = p.file_id AND n.field = p.field
      ORDER BY f.rel_path, p.id`,
-  ).all() as unknown as (Pending & { error: string | null })[]).map(({ error, ...c }) => (error ? { ...c, error } : c))
+  ).all() as unknown as (Pending & { error: string | null; nota: string | null })[]).map(({ error, nota: json, ...c }) => {
+    const nota = leerNota(json)
+    return { ...c, ...(error ? { error } : {}), ...(nota ? { nota } : {}) }
+  })
 }
 
 /** Los datos cuyo valor de hoy se lee del archivo mismo (no están en la base): la tapa, el volumen, el BPM y el tono, el comentario, Serato. */
@@ -44,6 +49,8 @@ export function saveRow(db: Db, id: number, field: string, before: string | null
   ).run(id, field, before, after, new Date().toISOString())
   db.prepare(`INSERT INTO pending_meta (file_id, field, source, error, error_at) VALUES (?, ?, ?, NULL, NULL)
     ON CONFLICT (file_id, field) DO UPDATE SET source = excluded.source, error = NULL, error_at = NULL`).run(id, field, source)
+  // es otra propuesta: la nota de la anterior ya no vale (quien la arma la vuelve a anotar después: core/changes-nota.ts)
+  db.prepare('DELETE FROM pending_nota WHERE file_id = ? AND field = ?').run(id, field)
   // la versión del archivo que se miró al proponerlo: al aplicar, si cambió, no se escribe (riesgo 2, MASTERPLAN-5; core/propuestas.ts)
   if (base) db.prepare(`INSERT INTO pending_base (file_id, field, size, mtime) VALUES (?, ?, ?, ?)
     ON CONFLICT (file_id, field) DO UPDATE SET size = excluded.size, mtime = excluded.mtime`).run(id, field, base.size, base.mtime)
@@ -56,6 +63,7 @@ export function dropRow(db: Db, id: number, field: string) {
   db.prepare('DELETE FROM pending_changes WHERE file_id = ? AND field = ?').run(id, field)
   db.prepare('DELETE FROM pending_meta WHERE file_id = ? AND field = ?').run(id, field)
   db.prepare('DELETE FROM pending_base WHERE file_id = ? AND field = ?').run(id, field)
+  db.prepare('DELETE FROM pending_nota WHERE file_id = ? AND field = ?').run(id, field)
 }
 
 /** Anota por qué no se pudo aplicar: el cambio sigue pendiente, pero aparte y con el motivo. */
@@ -66,15 +74,10 @@ export function markFailed(db: Db, cs: PendingChange[], error: string) {
   for (const c of cs) st.run(error, at, c.id)
 }
 
-/** "Sacarlos": lo que no se pudo aplicar la última vez sale de lo pendiente. */
-export function dropFailed(db: Db) {
-  db.exec(`DELETE FROM pending_changes WHERE EXISTS (SELECT 1 FROM pending_meta m WHERE m.file_id = pending_changes.file_id
-    AND m.field = pending_changes.field AND m.error IS NOT NULL)`)
-  tidyMeta(db)
-}
 
 /** Lo anotado de cambios que ya no están pendientes (aplicados, descartados, de temas que se fueron) no sirve más. */
 export function tidyMeta(db: Db) {
   db.exec('DELETE FROM pending_meta WHERE NOT EXISTS (SELECT 1 FROM pending_changes p WHERE p.file_id = pending_meta.file_id AND p.field = pending_meta.field)')
   db.exec('DELETE FROM pending_base WHERE NOT EXISTS (SELECT 1 FROM pending_changes p WHERE p.file_id = pending_base.file_id AND p.field = pending_base.field)')
+  db.exec('DELETE FROM pending_nota WHERE NOT EXISTS (SELECT 1 FROM pending_changes p WHERE p.file_id = pending_nota.file_id AND p.field = pending_nota.field)')
 }

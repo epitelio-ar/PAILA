@@ -17,7 +17,7 @@ const env: DiagnosticEnv = {
   cpu: 'Intel i7', cores: 8, ramGb: 16, freeRamGb: 5, locale: 'es-AR', portable: false, packaged: true, uptimeS: 30,
   startupMs: 1500, ffmpeg: String.raw`C:\Users\Rosa\AppData\Local\Programs\PAILA\ffmpeg.exe`, ffprobe: null, dbBytes: 1000,
 }
-const PRIVATE = ['Rosa', 'Mis Discos de Rosa', 'Cumbias de la Abuela', 'Los Palmeras - Bombón Asesino', 'Palmeras', 'BOMBÓN', 'SECRETOxyz123secretoXYZ987654321abc', 'rosa@correo.com', 'DISCO-ROSA']
+const PRIVATE = ['S25 de Rosa', 'Previa del Sábado', 'Rosa', 'Mis Discos de Rosa', 'Cumbias de la Abuela', 'Los Palmeras - Bombón Asesino', 'Palmeras', 'BOMBÓN', 'SECRETOxyz123secretoXYZ987654321abc', 'rosa@correo.com', 'DISCO-ROSA']
 
 describe('scrub', () => {
   it('saca rutas, comillas, archivos de audio, correos y claves, y deja el tipo de error', () => {
@@ -32,6 +32,15 @@ describe('scrub', () => {
     expect(t).toContain('out/main/main.js:12:3')
     expect(t).not.toContain('Rosa')
   })
+
+  // resumen del año (docs/pruebas/2026-12-13-resumen-del-anio.md): el nombre de la PC y las carpetas de un celular no tenían regla
+  it('saca el nombre de la PC y lo que va después de «›» (las carpetas de un celular), y deja el error', () => {
+    const pc = os.hostname()
+    const t = scrub(`EPERM en ${pc}: no se pudo copiar a Moto › Almacenamiento interno › Music › Previa del Sábado: se desconectó`)
+    if (pc.length > 2) expect(t).not.toContain(pc)
+    for (const s of ['Almacenamiento', 'Previa']) expect(t).not.toContain(s)
+    expect(t).toContain('se desconectó')
+  })
 })
 
 describe('diagnóstico', () => {
@@ -43,10 +52,12 @@ describe('diagnóstico', () => {
   add.run('Cumbias de la Abuela/Los Palmeras - Bombón Asesino.mp3', 'mp3', 'ffprobe: Invalid data found when processing input "F:/Mis Discos de Rosa/Cumbias de la Abuela/Los Palmeras - Bombón Asesino.mp3"')
   add.run('Cumbias de la Abuela/otro.flac', 'flac', null)
   db.prepare("INSERT INTO analysis (file_id, version, src_size, src_mtime, analyzed_at, grade, ms) VALUES (2, 1, 1, 1, '', 'A', 900)").run()
+  db.prepare("INSERT INTO copies_log (batch, kind, dest, dst, size, at) VALUES (1, 'celular', 'S25 de Rosa › Almacenamiento interno › Music › Previa del Sábado', 'x', 1, '')").run()
   db.prepare("INSERT INTO settings (key, value) VALUES ('inbox_dir', 'F:/Mis Discos de Rosa/Bandeja'), ('online.deezer', '1'), ('discogs.secret', 'SECRETOxyz123secretoXYZ987654321abc')").run()
 
   const log = new ErrorLog(path.join(dir, 'registro'))
   log.add('principal', new Error(String.raw`ENOENT: no such file, open 'F:\Mis Discos de Rosa\Cumbias de la Abuela\pista.mp3'`))
+  log.add('principal', 'Error: el celular S25 de Rosa no contestó (MTP)')
   log.add('interfaz', 'TypeError: no se pudo mostrar «Los Palmeras - Bombón Asesino» de rosa@correo.com')
 
   const files = diagnosticFiles(db, env, log.read())

@@ -16,6 +16,10 @@ export const T = textos({
     es: 'Copia los temas en el orden de la playlist, con nombres numerados y un archivo {archivo}, para tocar en CDJ o en cualquier compu sin Rekordbox. **Copia, no mueve**: tu biblioteca no se toca.',
     en: 'Copies the tracks in playlist order, with numbered names and a {archivo} file, to play on CDJs or any computer without Rekordbox. **It copies, it does not move**: your library is not touched.',
   },
+  introToda: {
+    es: 'Copia toda tu música al pendrive (o a una carpeta) con nombres que lee cualquier equipo, y un archivo {archivo} con todo. **Copia, no mueve**: tu biblioteca no se toca.',
+    en: 'Copies all your music to the USB stick (or a folder) with names any player can read, plus an {archivo} file with everything. **It copies, it does not move**: your library is not touched.',
+  },
   expListo: {
     es: (cop: number, conv: number, ya: number) => `Listo: ${cant(cop, 'copiado', 'copiados')}, ${cant(conv, 'convertido', 'convertidos')}${ya ? `, ${cant(ya, 'ya estaba', 'ya estaban')}` : ''}.`,
     en: (cop: number, conv: number, ya: number) => `Done: ${num(cop)} copied, ${num(conv)} converted${ya ? `, ${num(ya)} already there` : ''}.`,
@@ -48,6 +52,28 @@ export const T = textos({
   copiarN: { es: (c: number) => (c ? `Copiar ${cant(c, 'tema', 'temas')}` : 'Copiar temas'), en: (c: number) => (c ? `Copy ${cant(c, 'track', 'tracks')}` : 'Copy tracks') },
   copiarPreg: { es: (c: number, dest: string) => `¿Copiar ${cant(c, 'tema', 'temas')} a ${dest}?`, en: (c: number, dest: string) => `Copy ${cant(c, 'track', 'tracks')} to ${dest}?` },
   cancelar: { es: 'Cancelar', en: 'Cancel' },
+  tituloToda: { es: (nombre: string) => `A pendrive o carpeta: ${nombre}`, en: (nombre: string) => `To a USB stick or folder: ${nombre}` },
+  paraAuto: { es: 'Es para el auto o un parlante: lo que no sea MP3 o AAC pasa a MP3 320', en: 'It\'s for the car or a speaker: anything that isn\'t MP3 or AAC becomes MP3 320' },
+  paraAutoTip: {
+    es: 'Los estéreos de auto y los parlantes con USB leen MP3 y casi todos AAC (.m4a); muchos no leen FLAC, WAV ni AIFF. Destildalo si es para CDJ: ahí lo sin pérdida pasa a AIFF.',
+    en: 'Car stereos and USB speakers play MP3 and almost all play AAC (.m4a); many can\'t play FLAC, WAV or AIFF. Untick it if it\'s for CDJs: then lossless files become AIFF.',
+  },
+  keepFlacAuto: { es: 'Mi equipo lee FLAC (si no, los FLAC pasan a MP3 320)', en: 'My player reads FLAC (if not, FLACs become MP3 320)' },
+  convertirAuto: { es: 'Convertir lo que el estéreo no lee (FLAC, WAV, AIFF, OGG, WMA… a MP3 320)', en: "Convert what the stereo can't read (FLAC, WAV, AIFF, OGG, WMA… to MP3 320)" },
+  subcarpetaToda: { es: 'Poner todo en una carpeta «Toda tu música» (si no, las de cada artista quedan sueltas en el pendrive)', en: 'Put everything in an "All your music" folder (if not, each artist\'s folder sits loose on the USB stick)' },
+  comoQueda: { es: 'Cómo van los temas', en: 'How the tracks are laid out' },
+  enCarpetas: { es: 'En carpetas por artista y disco (Artista › Disco › 01 - Título)', en: 'In folders by artist and album (Artist › Album › 01 - Title)' },
+  enCarpetasTip: {
+    es: 'Como una biblioteca: una carpeta por artista y, adentro, una por disco, con los temas numerados en el orden del disco. Así navegan la mayoría de los estéreos de auto. Lo que no tiene disco va a «Sueltos» (o directo en la carpeta del artista, si no tiene discos) y los compilados que tenés juntos, a «Varios Artistas». Las carpetas se arman igual que en Organizar.',
+    en: 'Like a library: one folder per artist and, inside, one per album, with the tracks numbered in album order. That is how most car stereos browse. Tracks without an album go to "Sueltos" (or straight into the artist folder if that artist has no albums) and compilations you keep together go to "Varios Artistas". The folders are built the same way as in Organize.',
+  },
+  enUna: { es: 'En una sola carpeta numerada, como una playlist', en: 'In a single numbered folder, like a playlist' },
+  enUnaTip: {
+    es: 'Todos los temas juntos, numerados (001, 002…). Con miles de temas, muchos estéreos no los muestran todos: les cuesta pasar de 255 por carpeta.',
+    en: 'All the tracks together, numbered (001, 002…). With thousands of tracks many stereos don\'t show them all: they struggle past 255 per folder.',
+  },
+  quedanCarpetas: { es: (k: number) => `Quedan **${cant(k, 'carpeta', 'carpetas')}** (contando las de cada artista). Algunas de ejemplo:`, en: (k: number) => `That makes **${cant(k, 'folder', 'folders')}** (counting each artist's). A few examples:` },
+  temasN: { es: (k: number) => cant(k, 'tema', 'temas'), en: (k: number) => cant(k, 'track', 'tracks') },
   noAlcanza: { es: 'No alcanza el lugar en el destino.', en: "There isn't enough room at the destination." },
   // Mejorar
   tituloMejorar: { es: (nombre: string) => `Mejorar la playlist: ${nombre}`, en: (nombre: string) => `Improve the playlist: ${nombre}` },

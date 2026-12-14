@@ -70,3 +70,55 @@ export class EtaMeter {
     return { perMinute, minutes, doubtful: false }
   }
 }
+
+/** Lo que hace falta saber de una fuente para medirla (JobFuente, @paila/shared/types). */
+export interface AvanceFuente { nombre: string; done: number; total: number; cortada?: string; sobran?: number }
+/** Lo que le falta de verdad a una fuente: sin lo que se calcula que no va a hacer falta hacer (`sobran`). */
+const resta = (f: AvanceFuente) => Math.max(1, f.total - f.done - (f.sobran ?? 0))
+
+/**
+ * Un proceso que trabaja con varias fuentes a la vez, cada una a su ritmo ("Buscar nombres oficiales": Deezer, AcoustID y
+ * Discogs terminan en 3 minutos y MusicBrainz sigue 10 más). Cada fuente se mide aparte, y lo que falta es lo que le falta a
+ * la más lenta. Sumadas en un solo número, el ritmo pasaba de 280 a 8 búsquedas por minuto cuando terminaban las rápidas, y
+ * parecía que se había agotado algo o que todo daba vacío (el autor, 11/12; ya había pasado el 31/10 y el 1/11).
+ */
+export class EtaFuentes {
+  private meters = new Map<string, EtaMeter>()
+
+  reset() { this.meters.clear() }
+  /** Una pausa (o la espera en fila): no baja el ritmo de ninguna. */
+  gap() { for (const m of this.meters.values()) m.gap() }
+
+  add(t: number, fuentes: AvanceFuente[]) {
+    for (const f of fuentes) {
+      let m = this.meters.get(f.nombre)
+      if (!m) this.meters.set(f.nombre, m = new EtaMeter())
+      m.add(t, f.done)
+    }
+  }
+
+  /** ¿Sigue trabajando? (no terminó ni se cortó) */
+  static viva(f: AvanceFuente): boolean { return f.done < f.total && !f.cortada }
+
+  /** Ritmo y tiempo de una fuente; null si ya terminó, se cortó o todavía no se midió. */
+  de(f: AvanceFuente): Eta | null {
+    return EtaFuentes.viva(f) ? this.meters.get(f.nombre)?.estimate(resta(f)) ?? null : null
+  }
+
+  /**
+   * Minutos que faltan en total: lo de la fuente más lenta. null ("calculando…") si de alguna que sigue todavía no se sabe el
+   * ritmo. Una fuente con ritmo pero sin tiempo (le falta menos de un minuto y el medidor todavía no se anima a decirlo) cuenta
+   * con ese ritmo: no es la más lenta, y callar por ella dejaba el panel sin tiempo justo cuando ya se sabía el de las demás.
+   */
+  falta(fuentes: AvanceFuente[]): number | null {
+    let max: number | null = null
+    for (const f of fuentes) {
+      if (!EtaFuentes.viva(f)) continue
+      const e = this.de(f)
+      const m = e?.minutes ?? (e?.perMinute && !e.doubtful ? resta(f) / e.perMinute : null)
+      if (m == null) return null
+      max = Math.max(max ?? 0, m)
+    }
+    return max
+  }
+}

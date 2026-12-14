@@ -1,14 +1,16 @@
-// Sección "Nombres oficiales" de Completar desde internet: cuánto falta buscar en cada fuente, el botón para buscar y
-// adónde ir a revisar lo encontrado (el perfil Oficial de "Arreglar nombres y tags").
+// Los nombres oficiales desde internet, arriba de Nombres y tags (D189, 13/12): de dónde salen (MusicBrainz, Deezer, Discogs,
+// AcoustID, AudD), cuánto falta, buscar y cancelar ahí mismo. Lo encontrado se revisa en la misma pantalla, en el nivel «Oficial».
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { NameSource, NamesStatus } from '@paila/shared/types'
 import type { PageKey } from './nav'
-import type { EstadoSeccion } from './Plegable'
 import { useAlCambiarCambios } from './hooks/useChanges'
-import { JobPanel, useJob } from './jobs'
+import { useJob } from './jobs'
 import { n } from './format'
-import { Aviso, Boton, Cabecera, Rico } from '@paila/diseno'
+import { Aviso, Boton } from '@paila/diseno'
 import { textos } from '@paila/shared/idioma'
+import { FranjaInternet, type FuenteFranja } from './FranjaInternet'
+import AvisoAcoustid from './AvisoAcoustid'
+import Atribucion from './Atribucion'
 
 const T = textos({
   helpMb: { es: 'Nombres oficiales y alias de cada artista. Sin clave; un pedido por segundo.', en: 'Official names and aliases for each artist. No key needed; one request per second.' },
@@ -16,19 +18,15 @@ const T = textos({
   helpDiscogs: { es: 'Lo mejor para electrónica, cumbia y vinilos. Necesita clave (Configuración).', en: 'Best for electronic music, cumbia and vinyl. Needs a key (Settings).' },
   helpAcoustid: { es: 'Reconoce los temas sin nombre por su sonido (huella acústica). Necesita clave (Configuración).', en: 'Recognizes tracks with no name by their sound (acoustic fingerprint). Needs a key (Settings).' },
   helpAudd: { es: 'Reconocedor tipo Shazam, para lo que nada más reconoció: manda 15 s de audio. Viene apagado; se prende con tu clave en Configuración.', en: 'A Shazam-style recognizer for whatever nothing else recognized: it sends 15 s of audio. It is off by default; turn it on with your key in Settings.' },
-  titulo: { es: 'Nombres oficiales', en: 'Official names' },
   info: {
     es: "Solo se envía el artista, el título y la duración (o la huella acústica de los temas sin nombre). De paso trae de dónde es cada artista (MusicBrainz). El nombre del artista y del tema tal como figuran en las bases de datos de música: 'Balvin' → 'J Balvin', 'Los Redondos' → 'Patricio Rey y sus Redonditos de Ricota', 'The Weekend' → 'The Weeknd', acentos que faltan, títulos cortados en 30 letras. Un tema cuenta como confirmado si la fuente lo tiene con la misma duración.",
     en: "Only the artist, the title and the length are sent (or the acoustic fingerprint of tracks with no name). It also brings where each artist is from (MusicBrainz). The name of the artist and the track the way music databases list them: 'Balvin' → 'J Balvin', 'Los Redondos' → 'Patricio Rey y sus Redonditos de Ricota', 'The Weekend' → 'The Weeknd', missing accents, titles cut off at 30 letters. A track counts as confirmed if the source has it with the same length.",
   },
-  intro: { es: 'Busca cada artista y tema en varias fuentes. **No cambia nada**: lo encontrado se revisa en Arreglar nombres y tags.', en: 'Looks up every artist and track in several sources. **Nothing changes**: you review what it finds in Fix names and tags.' },
-  revisar: { es: 'Revisar lo encontrado →', en: 'Review what was found →' },
-  revisarN: { es: (k: string) => `Revisar ${k} ${k === '1' ? 'tema' : 'temas'} con cambios propuestos`, en: (k: string) => `Review ${k} ${k === '1' ? 'track' : 'tracks'} with suggested changes` },
-  conHuella: { es: ' temas sin nombre con huella acústica', en: ' unnamed tracks with an acoustic fingerprint' },
-  temasBuscar: { es: ' temas', en: ' tracks' },
-  temasDe: { es: ' temas de ', en: ' tracks by ' },
-  artistas: { es: ' artistas', en: ' artists' },
-  y: { es: ' y ', en: ' and ' },
+  que: { es: 'Nombres oficiales', en: 'Official names' },
+  temasBuscar: { es: (t: string, a: string) => `${t} temas de ${a} artistas`, en: (t: string, a: string) => `${t} tracks by ${a} artists` },
+  sinNombre: { es: (k: string) => ` y ${k} sin nombre`, en: (k: string) => ` and ${k} with no name` },
+  encontrados: { es: (k: string) => `${k} ${k === '1' ? 'tema tiene' : 'temas tienen'} un nombre oficial distinto del tuyo.`, en: (k: string) => `${k} ${k === '1' ? 'track has' : 'tracks have'} an official name different from yours.` },
+  verlos: { es: 'Verlos abajo, en el nivel «Oficial»', en: 'See them below, in the "Official" level' },
   yaBuscado: { es: ' · búsquedas hechas: ', en: ' · searches done: ' },
   conError: { es: (k: string) => ` (${k} con error)`, en: (k: string) => ` (${k} with errors)` },
   falta: { es: ' · faltan: ', en: ' · left: ' },
@@ -39,16 +37,11 @@ const T = textos({
   sinClave: { es: 'sin clave', en: 'no key' },
   faltan: { es: (k: string) => `faltan ${k}`, en: (k: string) => `${k} left` },
   listo: { es: 'listo', en: 'done' },
-  faltanB: { es: (k: string) => (k === '1' ? 'falta 1 búsqueda' : `faltan ${k} búsquedas`), en: (k: string) => (k === '1' ? '1 search left' : `${k} searches left`) },
-  paraRevisar: { es: (k: string) => `${k} para revisar en Arreglar nombres y tags`, en: (k: string) => `${k} to review in Fix names and tags` },
   busquedas: { es: 'búsquedas', en: 'searches' },
-  cancelar: { es: 'Cancelar', en: 'Cancel' },
   buscando: { es: 'Buscando…', en: 'Searching…' },
   seguir: { es: (k: string) => `Seguir buscando (${k})`, en: (k: string) => `Keep searching (${k})` },
+  nadaPorBuscar: { es: 'No queda nada por buscar', en: 'Nothing left to search' },
   buscar: { es: 'Buscar nombres oficiales', en: 'Look up official names' },
-  reintentar: { es: (k: string) => `Reintentar los ${k} con error`, en: (k: string) => `Try the ${k} with errors again` },
-  ver: { es: 'Revisar lo encontrado', en: 'Review what was found' },
-  claves: { es: 'Claves de internet', en: 'Internet keys' },
 })
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
@@ -60,7 +53,8 @@ const SRC: { key: NameSource; label: string; help: string }[] = [
   { key: 'audd', label: 'AudD', help: T.helpAudd },
 ]
 
-export default function OfficialNames({ onGo, onEstado }: { onGo: (p: PageKey) => void; onEstado?: (e: EstadoSeccion) => void }) {
+/** `onVer`: elige el nivel «Oficial» de abajo, donde se revisa lo encontrado. */
+export default function OfficialNames({ onGo, onVer }: { onGo: (p: PageKey) => void; onVer: () => void }) {
   const job = useJob('names')
   const [st, setSt] = useState<NamesStatus | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
@@ -73,39 +67,23 @@ export default function OfficialNames({ onGo, onEstado }: { onGo: (p: PageKey) =
   const left = st ? Object.values(st.left).reduce((a, b) => a + b, 0) : 0
   const asked = st ? Object.values(st.done).reduce((a, b) => a + (b?.ok ?? 0), 0) : 0
   const errors = st ? Object.values(st.done).reduce((a, b) => a + (b?.error ?? 0), 0) : 0
-  // en qué está, en un renglón (lo muestra la sección plegada de Completar desde internet)
-  useEffect(() => {
-    if (!st) return
-    onEstado?.(left > 0 ? { listo: false, texto: T.faltanB(n(left)) } : st.proposals > 0 ? { listo: false, texto: T.paraRevisar(n(st.proposals)) } : { listo: true, texto: T.listo })
-  }, [st, left, onEstado])
+  const fuentes: FuenteFranja[] = st ? SRC.map((s) => {
+    const off = st.left[s.key] === 0 && !st.done[s.key]
+    const texto = off ? (s.key === 'deezer' ? T.apagado : (s.key === 'acoustid' || s.key === 'audd') && !st.unnamed ? T.nadaReconocer : s.key === 'audd' ? T.apagadoSinClave : T.sinClave) : st.left[s.key] ? T.faltan(n(st.left[s.key])) : T.listo
+    return { nombre: s.label, texto, como: off ? 'apagada' : st.left[s.key] ? 'falta' : 'listo', tip: s.help }
+  }) : []
 
   return (<>
-    <Cabecera nivel={3} titulo={null} info={T.info} ayuda={<>
-      <p className="muted small"><Rico texto={T.intro} /></p>
-      {st && <p className="muted small">{T.temasDe.trim()} <b>{n(st.artists)}</b>{T.artistas}{st.unnamed ? <>{T.y}<b>{n(st.unnamed)}</b>{T.conHuella}</> : null}{left > 0 ? T.unos(st.minutes) : ''}</p>}
-      {st && (
-        <div className="names-src">
-          {SRC.map((s) => {
-            const off = st.left[s.key] === 0 && !st.done[s.key]
-            return <span key={s.key} className={`pill ${off ? '' : st.left[s.key] ? 'pill-blue' : 'pill-green'}`} style={{ marginLeft: 0 }} title={s.help}>
-              {s.label}: {off ? (s.key === 'deezer' ? T.apagado : (s.key === 'acoustid' || s.key === 'audd') && !st.unnamed ? T.nadaReconocer : s.key === 'audd' ? T.apagadoSinClave : T.sinClave) : st.left[s.key] ? T.faltan(n(st.left[s.key])) : T.listo}
-            </span>
-          })}
-        </div>
-      )}
-      <p className="small"><button className="link" onClick={() => onGo('settings')}>{T.claves}</button></p>
-    </>} />
     {msg && <Aviso>{msg}</Aviso>}
-    {st && !job?.running && (
-      <div className="callout">
-        <b>{n(st.tracks)}</b>{T.temasBuscar}{T.yaBuscado}<b>{n(asked)}</b>{errors ? T.conError(n(errors)) : ''}{T.falta}<b>{n(left)}</b>
-      </div>
-    )}
-        {job && <JobPanel job={job} unit={T.busquedas} onDismiss={() => window.paila.dismissJob('names')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('names')}>{T.cancelar}</Boton>}</JobPanel>}
-    <div className="row">
-      <Boton disabled={!!job?.running || !st || left === 0} onClick={() => run(false)}>{job?.running ? T.buscando : asked ? T.seguir(n(left)) : T.buscar}</Boton>
-      {errors > 0 && <Boton variant="ghost" disabled={!!job?.running} onClick={() => run(true)}>{T.reintentar(n(errors))}</Boton>}
-      {asked > 0 && !job?.running && <Boton variant={job ? 'primary' : 'ghost'} onClick={() => onGo('tidy')}>{job && !job.running && !job.failed && st && st.proposals > 0 ? T.revisarN(n(st.proposals)) : T.ver}</Boton>}
-    </div>
+    <AvisoAcoustid />
+    <FranjaInternet id="internet-nombres" que={T.que} info={T.info} job={job ?? undefined} jobKey="names" unidad={T.busquedas} fuentes={fuentes}
+      resumen={st && <><b>{T.temasBuscar(n(st.tracks), n(st.artists))}</b>{st.unnamed ? T.sinNombre(n(st.unnamed)) : ''}{T.yaBuscado}<b>{n(asked)}</b>{errors ? T.conError(n(errors)) : ''}{T.falta}<b>{n(left)}</b>{left > 0 ? T.unos(st.minutes) : ''}</>}
+      buscar={{ texto: job?.running ? T.buscando : st && left === 0 ? T.nadaPorBuscar : asked ? T.seguir(n(left)) : T.buscar, deshabilitado: !st || left === 0, onClick: () => run(false) }}
+      errores={errors} onReintentar={() => run(true)} onClaves={() => onGo('settings')}>
+      {st && st.proposals > 0 && asked > 0 && !job?.running && (
+        <><span className="small">{T.encontrados(n(st.proposals))}</span><Boton onClick={onVer}>{T.verlos}</Boton></>
+      )}
+    </FranjaInternet>
+    <Atribucion discogs={!!st?.done.discogs?.ok} />
   </>)
 }

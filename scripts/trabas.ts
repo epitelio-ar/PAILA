@@ -2,7 +2,7 @@
 // COMPILADA oculta con una COPIA de la base y solo para mirar (PAILA_SOLO_LECTURA), recorre las pantallas y aprieta botones de
 // decidir ("No son repetidos" en Duplicados y otros) midiendo dos cosas:
 //   - en la ventana: cuánto tarda hasta que se ve el resultado y el hueco más largo sin poder dibujar ni contestar;
-//   - en el proceso principal (electron/vigia-ipc.ts, PAILA_MEDIR_IPC): cuánto lo dejó ocupado cada pedido. Mientras está ocupado,
+//   - en el proceso principal (electron/pedidos.ts, PAILA_MEDIR_IPC): cuánto lo dejó ocupado cada pedido. Mientras está ocupado,
 //     la ventana no se puede mover ni recibe clics: se ve clavada.
 // Antes: `npm run build`. Es trabajo pesado (abre la app con miles de temas): con el turno tomado (`npm run turnos`).
 //   node scripts/run-ts.mjs scripts/trabas.ts --base <carpeta con paila.db> [--salida <carpeta>] [--veces 3]

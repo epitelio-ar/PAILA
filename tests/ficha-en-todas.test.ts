@@ -49,7 +49,7 @@ describe('la ficha desde cualquier pantalla', () => {
 
   it('las pantallas de la tarea abren la ficha: Duplicados, Ordenar, Sonido, Faltan, Bandeja, Historial, Cambios pendientes y más', () => {
     for (const f of ['Duplicates.tsx', 'OrdenarDecidir.tsx', 'OrdenarGrupos.tsx', 'Sonido.tsx', 'WantedList.tsx', 'Inbox.tsx', 'History.tsx', 'ChangesBar.tsx',
-      'Organize.tsx', 'Tidy.tsx', 'Online.tsx', 'Genres.tsx', 'Silencios.tsx', 'SetBuilder.tsx', 'SepararVoz.tsx', 'Tracklist.tsx', 'Requests.tsx', 'TraerRekordbox.tsx',
+      'Organize.tsx', 'Tidy.tsx', 'TidyMano.tsx', 'DiscoAnioPista.tsx', 'Genres.tsx', 'Silencios.tsx', 'SetBuilder.tsx', 'SepararVoz.tsx', 'Tracklist.tsx', 'Requests.tsx', 'TraerRekordbox.tsx',
       'PlaylistTools.tsx', 'CarryPhone.tsx', 'Estado.tsx', 'AlbumsGain.tsx']) {
       expect(/<TemaFicha\b/.test(leer(f)), f).toBe(true)
     }

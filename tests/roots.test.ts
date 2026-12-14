@@ -27,7 +27,7 @@ beforeAll(async () => {
   pl = new Playlists(lib.db, (i) => lib.trackPath(i))
   list = pl.create('Fiesta')
   pl.addTracks(list, lib.tracks().map((r) => r[0] as number))
-  lib.db.prepare("INSERT INTO trash_log (batch_id, file_id, orig_rel, trash_rel, reason, created_at) VALUES (1, ?, 'x', 'y', 'prueba', '2026-10-20')").run(lib.tracks()[0][0])
+  lib.db.prepare("INSERT INTO trash_log (batch_id, file_id, orig_rel, trash_rel, reason, created_at) VALUES (1, ?, 'x', 'y', 'prueba', '2026-10-20')").run(lib.tracks()[0][0] as number)
 })
 afterAll(() => { lib.close(); fs.rmSync(dir, { recursive: true, force: true }) })
 

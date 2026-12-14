@@ -13,10 +13,10 @@ import { copiaDeLaBase } from './captura.mjs'
 
 /** Lo que alguien escribiría en Ctrl+K para cada pantalla, y la pantalla a la que tiene que llevar. */
 const NAV_PALABRAS: [string, string][] = [
-  ['Inicio', 'home'], ['Escuchando', 'escuchando'], ['Centro de problemas', 'problemas'], ['Análisis', 'progress'], ['Estadísticas', 'stats'], ['Espacio', 'space'],
-  ['Arreglar nombres', 'tidy'], ['Completar desde internet', 'online'], ['Duplicados', 'dups'], ['Organizar', 'organize'], ['Discos y tapas', 'albums'],
+  ['Inicio', 'home'], ['Escuchando', 'escuchando'], ['problemas', 'home'], ['Estadísticas', 'stats'], ['Espacio', 'space'],
+  ['Nombres y tags', 'tidy'], ['Géneros', 'generos'], ['Duplicados', 'dups'], ['Carpetas', 'organize'], ['Tapas', 'albums'],
   ['ZIP', 'comprimidos'], ['Tracklist', 'tracklist'], ['Mejorar calidad', 'wishlist'], ['Bandeja', 'inbox'], ['Volumen', 'volumen'],
-  ['Recortar silencios', 'silencios'], ['Traer una lista', 'requests'], ['Carpetas', 'folderpl'], ['Llevar la música', 'carry'], ['Programas de DJ', 'rekordbox'],
+  ['Recortar silencios', 'silencios'], ['Traer una lista', 'requests'], ['Carpetas → Playlists', 'folderpl'], ['Llevar la música', 'carry'], ['Programas de DJ', 'rekordbox'],
   ['Armar un set', 'setbuilder'], ['Separar voz', 'separar'], ['Playlists', 'playlists'], ['Historial', 'history'], ['Papelera', 'trash'], ['Configuración', 'settings'],
   // lo que alguien nuevo escribiría con sus palabras
   ['repetidos', 'dups'], ['pendrive', 'carry'], ['spotify', 'requests'], ['rekordbox', 'rekordbox'], ['nombres', 'tidy'],

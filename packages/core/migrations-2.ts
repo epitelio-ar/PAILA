@@ -261,4 +261,38 @@ export const MIGRATIONS_2: string[] = [
   // borra: queda escondido y deshecho). Tablas aparte: se puede volver a correr. No depende del orden de otras migraciones.
   `CREATE TABLE IF NOT EXISTS request_merges (id INTEGER PRIMARY KEY, survivor INTEGER NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, undone_at TEXT);
   CREATE TABLE IF NOT EXISTS request_merged (request_id INTEGER PRIMARY KEY, merge_id INTEGER NOT NULL);`,
+  // v62: lo que la persona eligió a mano en otra pantalla (Duplicados, Organizar, la ficha, Arreglar nombres…), con la misma clave que
+  // `revision_apagados` (core/revision-apagados.ts). Lo demás de la lista de Ordenar lo armó PAILA sola al entrar a Ordenar: la barra
+  // de arriba no lo muestra como «Para aplicar» (recorrido del 11/12). Tabla aparte: se puede volver a correr. No depende del orden.
+  `CREATE TABLE IF NOT EXISTS revision_a_mano (clave TEXT PRIMARY KEY, at TEXT NOT NULL);`,
+  // v63: lo que va a la papelera y no es un tema de la tabla `files` (M18; core/propuestas-rutas.ts): los archivos que no son música de
+  // Espacio ('limpieza') y los comprimidos ya abiertos afuera ('comprimido'), por carpeta de música y ruta, con la versión que se miró.
+  // Entran al Aplicar único en el paso de la papelera. Tabla aparte: se puede volver a correr. No depende del orden de otras migraciones.
+  `CREATE TABLE IF NOT EXISTS propuestas_rutas (id INTEGER PRIMARY KEY, tipo TEXT NOT NULL, root_id INTEGER NOT NULL, rel TEXT NOT NULL, dato TEXT,
+    size INTEGER, mtime REAL, error TEXT, creada TEXT NOT NULL, UNIQUE (root_id, rel));`,
+  // v64: por qué se propone un cambio pendiente, cuando lo arma algo que no es una herramienta de siempre (core/changes-nota.ts; la
+  // primera, la corrección de lo que PAILA escribió desde otra canción, 13/12: scripts/corregir-otra-cancion.ts). `nota` es un JSON que
+  // se pasa a palabras al mostrarlo, en el idioma de la app. Tabla aparte: se puede volver a correr. No depende del orden de otras.
+  `CREATE TABLE IF NOT EXISTS pending_nota (file_id INTEGER NOT NULL, field TEXT NOT NULL, nota TEXT NOT NULL, PRIMARY KEY (file_id, field));`,
+  // v65: la primera vez que PAILA vio cada tema (core/vistos.ts): la fecha del archivo cambia al escribirle los tags y `probed_at` es la
+  // última lectura, así que «Llegaron hace poco» y «Agregados en los últimos N días» mentían. Para lo que ya estaba se pone una fecha
+  // que no puede ser posterior a la verdadera: la lectura más vieja de ese tema o de uno anotado después (los números de tema crecen
+  // con el tiempo). Tabla aparte: se puede volver a correr. No depende del orden de otras migraciones.
+  `CREATE TABLE IF NOT EXISTS vistos (file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, at TEXT NOT NULL);
+  INSERT OR IGNORE INTO vistos (file_id, at)
+    SELECT id, MIN(probed_at) OVER (ORDER BY id DESC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM files WHERE probed_at IS NOT NULL;`,
+  // v66: hasta cuándo vale una respuesta de internet cuando lo dijo el servicio (las cabeceras de caché de Last.fm; condiciones de uso,
+  // 13/12; core/online/vence.ts). Lo demás vence por la regla de su servicio, contada desde `online_cache.looked_at`. Tabla aparte: se
+  // puede volver a correr. No depende del orden de otras migraciones.
+  `CREATE TABLE IF NOT EXISTS online_cache_vence (source TEXT NOT NULL, query TEXT NOT NULL, vence TEXT NOT NULL, PRIMARY KEY (source, query));`,
+  // v67: cuál grilla se ve cuando un tema tiene la de PAILA y la de Rekordbox o Serato (E25, 13/12; core/grillaelegida.ts). `elige`:
+  // 'paila', 'suya' o NULL (no está seguro: queda lo de siempre); `datos`: lo que midió el juez (JSON); `huella`: las dos grillas que
+  // se juzgaron (si una cambia, el veredicto no vale). Tabla aparte: se puede volver a correr. No depende del orden de otras migraciones.
+  `CREATE TABLE IF NOT EXISTS dj_grid_juicio (file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, elige TEXT, motivo TEXT NOT NULL,
+    datos TEXT NOT NULL, huella TEXT NOT NULL, at TEXT NOT NULL);`,
+  // v68: la revisión de los FLAC por dentro (V24e, 14/12; core/flac-suma.ts): cómo dio la suma de cada FLAC ('bien', 'mal', 'sinSuma'),
+  // con el tamaño y la fecha que tenía el archivo (si cambian, se vuelve a revisar) y qué dijo ffmpeg si salió mal. Tabla aparte: se
+  // puede volver a correr. No depende del orden de otras migraciones (si al unir choca el número, se renumera con su test).
+  `CREATE TABLE IF NOT EXISTS flac_suma (file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, size INTEGER NOT NULL, mtime REAL NOT NULL,
+    estado TEXT NOT NULL, detalle TEXT, at TEXT NOT NULL);`,
 ]

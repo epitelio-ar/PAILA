@@ -2,13 +2,15 @@
 // tildados, EP y en vivo sin tildar, compilados y otros ocultos. De cada disco tildado trae la edición original y dice qué tenés
 // ("lo tenés entero", "te faltan 3", "no lo tenés"), de a uno (MusicBrainz pide calma). Lo elegido va como una lista por disco, en
 // "Artista/Disco" (@paila/shared/discografia, listasDeDiscos). Lo usa BuscarMusica, en NAPIA y en PAILA.
+// Cada disco lleva su tapa (la de Deezer, por el nombre), en cuadrícula, como el resto de la caja (BuscarVista.tsx).
 import { useEffect, useState } from 'react'
-import { estimar, type ArtistaHallado, type BuscarApi, type Estimacion, type Marca } from '@paila/shared/buscar'
+import { claveDisco, estimar, type ArtistaHallado, type BuscarApi, type Estimacion, type Marca } from '@paila/shared/buscar'
 import { faltanDe, listasDeDiscos, OCULTO, TILDADO, type DiscoConTemas, type DiscoDelArtista, type Discografia, type TipoDisco } from '@paila/shared/discografia'
 import type { Calidad, NapiaList } from '@paila/shared/napia'
 import { cant, num, textos } from '@paila/shared/idioma'
 import { Boton } from './Boton'
 import { Aviso } from './Caja'
+import { Tapa } from './BuscarPiezas'
 import { Info } from './Info'
 import { Pildora } from './Nota'
 
@@ -57,7 +59,7 @@ type Info = { conTemas: DiscoConTemas | null; marcas: (Marca | null)[] } | 'carg
 
 export interface BuscarDiscosProps {
   artista: ArtistaHallado
-  api: Required<Pick<BuscarApi, 'discografia' | 'temasDeDisco'>> & Pick<BuscarApi, 'marcar'>
+  api: Required<Pick<BuscarApi, 'discografia' | 'temasDeDisco'>> & Pick<BuscarApi, 'marcar' | 'tapasDeArtista' | 'imagen'>
   /** El botón: "Sumar a la tanda" (NAPIA) o "Bajar con NAPIA" (PAILA). */
   accion: string
   onListas: (ls: NapiaList[]) => void | Promise<void>
@@ -78,10 +80,13 @@ export function BuscarDiscos({ artista, api, accion, onListas, onVolver, avisarG
   const [verOcultos, setVerOcultos] = useState(false)
   const [confirmar, setConfirmar] = useState<Estimacion | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const [tapas, setTapas] = useState<Record<string, string>>({})
+  const src = (u: string | null | undefined) => (u && api.imagen ? api.imagen(u) : null)
 
   useEffect(() => {
     let vale = true
     api.discografia(artista.nombre).then((d) => { if (!vale) return; setDg(d); setTildados(new Set(d.discos.filter((x) => TILDADO[x.tipo]).map((x) => x.id))) }, (e) => vale && setError((e as Error).message))
+    api.tapasDeArtista?.(artista).then((t) => vale && setTapas(t), () => undefined)
     return () => { vale = false }
   }, [artista.nombre]) // eslint-disable-line react-hooks/exhaustive-deps
   // de a un disco por vez: el próximo tildado que no se miró todavía
@@ -132,8 +137,8 @@ export function BuscarDiscos({ artista, api, accion, onListas, onVolver, avisarG
   const ocultos = dg.discos.filter((d) => OCULTO[d.tipo])
 
   return (
-    <div className="buscar-elegida buscar-discos">
-      <div className="row"><b>{T.titulo(dg.artista)}</b><Info tip={T.tituloTip} /></div>
+    <div className="buscar-elegida buscar-discos bd-nueva bd-tarjetas">
+      <div className="row bd-cabeza"><Tapa src={src(artista.foto)} nombre={dg.artista} lado={56} redonda /><b>{T.titulo(dg.artista)}</b><Info tip={T.tituloTip} /></div>
       {dg.sinMusicbrainz ? <Aviso tone="atencion">{T.sinMb}</Aviso> : !dg.discos.length ? <Aviso tone="info">{T.sinDiscos}</Aviso> : (
         <div className="buscar-resultados">
           {GRUPOS.filter((g) => g.tipo !== 'otro').map((g) => {
@@ -141,13 +146,14 @@ export function BuscarDiscos({ artista, api, accion, onListas, onVolver, avisarG
             if (!ds.length) return null
             if (g.tipo === 'compilado' && !verOcultos) return <div key={g.tipo} className="row muted small">{T.ocultos(ocultos.length)}<Info tip={T.ocultosTip} /><button className="link" onClick={() => setVerOcultos(true)}>{T.mostrar}</button></div>
             return <section key={g.tipo}><h4>{g.titulo()}{g.tip && <Info tip={g.tip()} />}</h4>
-              {ds.map((d) => (
-                <label key={d.id} className="row buscar-item">
+              <div className="bv-grilla">{ds.map((d) => (
+                <label key={d.id} className="bv-cosa bd-disco" title={d.titulo}>
                   <input type="checkbox" checked={tildados.has(d.id)} onChange={(x) => tildar(d.id, x.target.checked)} />
-                  <span className="ellipsis">{d.titulo}</span><span className="muted small">{d.anio ?? ''}</span>
-                  <span className="push-right row">{estado(d)}</span>
+                  <Tapa src={src(tapas[claveDisco(d.titulo)])} nombre={d.titulo} lado={112} />
+                  <span className="tema-que"><b className="ellipsis">{d.titulo}</b><span className="muted small">{d.anio ?? ''}</span></span>
+                  <span className="row bd-estado">{estado(d)}</span>
                 </label>
-              ))}
+              ))}</div>
             </section>
           })}
         </div>

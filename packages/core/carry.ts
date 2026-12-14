@@ -16,6 +16,7 @@ import { precheck } from './ops/checks'
 import { CopyOut, copyStep } from './ops/copy'
 import type { PhoneOptions, PhonePlan, PhoneItem, PhoneResult, PhoneQuality, PhoneFormat, PhoneTarget } from '@paila/shared/types'
 import { T } from './carry.textos'
+import { cortar, lugaresDe } from './llevar-carpetas'
 
 /** kbps de cada calidad (un techo: lo que ya pesa menos no se agranda). AAC rinde más por kbps: a 256 ya no se distingue del original. */
 export const PHONE_KBPS: Record<PhoneFormat, Record<Exclude<PhoneQuality, 'original'>, number>> = {
@@ -32,7 +33,7 @@ const SLACK = 1.15
 
 /** Lo que Windows y los celulares no aceptan en un nombre; también los puntos y espacios del final. */
 export const cleanName = (s: string) => s.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/\s{2,}/g, ' ').replace(/^[\s.]+|[\s.]+$/g, '').normalize('NFC')
-const cut = (s: string, max: number) => (s.length > max ? s.slice(0, max).trim() : s)
+const cut = (s: string, max: number) => (s.length > max ? cortar(s, max).trim() : s)
 
 interface Row { rel: string; ext: string; codec: string | null; size: number; duration: number | null; kbps: number | null; artist: string | null; albumArtist: string | null; title: string | null; album: string | null; track: string | null; year: string | null; genre: string | null }
 
@@ -83,6 +84,8 @@ export class PhoneCopier {
     const width = Math.max(3, String(trackIds.length).length)
     const used = new Set<string>()
     const seen = new Set<number>()
+    // Artista/Álbum con los criterios del Organizador (compilados en "Varios Artistas", lo suelto aparte): core/llevar-carpetas.ts
+    const lugares = o.layout === 'discos' ? lugaresDe(this.db, trackIds) : null
     let n = 0, unfriendly = 0
     for (const id of trackIds) {
       if (seen.has(id)) continue // el mismo tema dos veces en la lista: una sola copia (el .m3u8 lo repite igual)
@@ -97,18 +100,8 @@ export class PhoneCopier {
       if (d.unfriendly) unfriendly++
       const ext = d.action === 'copy' ? f.ext.toLowerCase() : o.format === 'aac' ? 'm4a' : 'mp3'
       const fileBase = path.basename(f.rel, path.extname(f.rel))
-      let dir: string, base: string
-      if (o.layout === 'discos') {
-        const artist = cut(cleanName(f.albumArtist || f.artist || '') || 'Artista desconocido', 60)
-        const album = f.album ? cut(cleanName(f.album), 80) : ''
-        const tn = parseInt(f.track ?? '', 10)
-        dir = album ? `${artist}/${album}` : artist
-        base = album ? `${tn > 0 ? `${String(tn).padStart(2, '0')} - ` : ''}${cleanName(f.title || fileBase)}`
-          : cleanName([f.artist, f.title || fileBase].filter(Boolean).join(' - '))
-      } else {
-        dir = ''
-        base = `${o.numbered ? `${String(n).padStart(width, '0')} - ` : ''}${cleanName([f.artist, f.title || fileBase].filter(Boolean).join(' - '))}`
-      }
+      const lugar = lugares?.get(id), dir = lugar?.dir ?? ''
+      let base = lugar ? cleanName(lugar.base) : `${o.numbered ? `${String(n).padStart(width, '0')} - ` : ''}${cleanName([f.artist, f.title || fileBase].filter(Boolean).join(' - '))}`
       base = cut(base || `tema ${n}`, 120)
       let outRel = dir ? `${dir}/${base}.${ext}` : `${base}.${ext}`
       for (let k = 2; used.has(outRel.toLowerCase()); k++) outRel = dir ? `${dir}/${base} (${k}).${ext}` : `${base} (${k}).${ext}`
@@ -119,6 +112,8 @@ export class PhoneCopier {
       plan.totalBytes += estBytes; plan.srcBytes += f.size
       if (d.action === 'copy') plan.copyCount++; else plan.convertCount++
     }
+    // por carpetas, en el orden en que se van a ver (artista, disco, n.º de tema), no en el de la lista
+    if (lugares) plan.items.sort((a, b) => a.outRel.localeCompare(b.outRel, undefined, { numeric: true, sensitivity: 'base' }))
     if (unfriendly) plan.warnings.push(T.formatosRaros(unfriendly))
     try {
       const probeDir = [dest, path.dirname(dest), this.stagingRoot, path.dirname(this.stagingRoot)].slice(0, o.device ? 4 : 2).find((p) => fs.existsSync(p))

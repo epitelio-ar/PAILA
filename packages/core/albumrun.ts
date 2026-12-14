@@ -6,7 +6,8 @@ import { AlbumSources, type Edition, type Tracklist } from './albumsources'
 import { decide, evaluate, pickCandidates } from './albumcheck'
 import type { Wanted } from './wanted'
 import type { AlbumReport, AlbumsSummary } from '@paila/shared/types'
-import { ERR } from './online/http'
+import { Cancelado, Seguidas, conCorte, motivoDeCorte } from './online/motor'
+import type { Avance } from './online/avance'
 import { tr } from '@paila/shared/idioma'
 
 /** Para revisar si un disco está completo hacen falta por lo menos 3 temas juntos. */
@@ -50,6 +51,13 @@ export class AlbumCheck {
     return { reports, skipped, discogs: this.sources.hasDiscogs, deezer: this.sources.hasDeezer }
   }
 
+  /** El informe de un disco armado afuera (los temas que Ordenar va a juntar: core/ordenar-discos.ts), con lo guardado. */
+  reportOf(g: AlbumGroup): AlbumReport {
+    const c = this.choices().get(g.key) ?? null
+    const { lists, searched } = this.cachedLists(g, c)
+    return decide(g, lists, c, searched)
+  }
+
   /** Cuántos discos faltan buscar (para decir cuánto va a tardar). */
   pending(): number { return this.groups().check.filter((g) => this.sources.cachedEditions(g.artist, g.album) == null).length }
 
@@ -67,9 +75,14 @@ export class AlbumCheck {
   /**
    * Busca la lista oficial de cada disco que todavía no se buscó: MusicBrainz (las ediciones que vale la pena comparar,
    * hasta 4), Deezer (hasta 2) y, si ninguna coincide y hay clave, Discogs. Lo que se corta queda guardado y se retoma.
+   * Va disco por disco, y cada disco es una cadena de pedidos que dependen del anterior: no es una lista de pedidos del motor
+   * común (online/motor.ts), pero usa su ritmo por servicio, su tiempo límite, su corte y su regla de fallas seguidas.
    */
-  async run(onProgress: (p: { done: number; total: number; current: string; found: number; errors: number }) => void, isCancelled: () => boolean, opts: { retry?: boolean } = {}) {
-    const { check } = this.groups()
+  run(onProgress: (p: Avance) => void, isCancelled: () => boolean, opts: { retry?: boolean; /** solo estos discos (Ordenar: los que va a juntar) */ grupos?: AlbumGroup[] } = {}) {
+    return conCorte(isCancelled, [this.sources], () => this.buscar(onProgress, isCancelled, opts))
+  }
+  private async buscar(onProgress: (p: Avance) => void, isCancelled: () => boolean, opts: { retry?: boolean; grupos?: AlbumGroup[] }) {
+    const check = opts.grupos ?? this.groups().check
     const fits = (g: AlbumGroup, ls: Tracklist[]) => ls.some((l) => evaluate(g, l).matched >= Math.max(2, Math.ceil(g.tracks.length * 0.6)))
     const unfinished = (g: AlbumGroup) => {
       const mb = this.sources.cachedEditions(g.artist, g.album)
@@ -78,7 +91,8 @@ export class AlbumCheck {
       return this.sources.hasDiscogs && !fits(g, this.cachedLists(g, null).lists) && this.sources.cachedDiscogs(g.artist, g.album) == null
     }
     const todo = check.filter((g) => opts.retry || unfinished(g))
-    let done = 0, found = 0, errors = 0, inARow = 0
+    let done = 0, found = 0, errors = 0
+    const seguidas = new Seguidas()
     for (const g of todo) {
       if (isCancelled()) break
       onProgress({ done, total: todo.length, current: `${g.artist} - ${g.album}`, found, errors })
@@ -100,10 +114,11 @@ export class AlbumCheck {
           }
         }
         if (fits(g, lists)) found++
-        inARow = 0
+        seguidas.ok()
       } catch (e) {
-        errors++; inARow++
-        if (inARow >= 5) throw new Error(ERR.seCorto((e as Error).message)) // sin internet, o el servicio no responde
+        if (e instanceof Cancelado) break
+        errors++
+        if (seguidas.falla(e)) throw new Error(motivoDeCorte(e)) // sin internet, o el servicio no responde
       }
       done++
     }
@@ -121,11 +136,14 @@ export class AlbumCheck {
     }
   }
 
-  /** Manda los temas que faltan de esos discos a la lista «Faltan o suenan mal» (motivo "falta del disco"). Devuelve cuántos sumó. */
-  toWanted(wanted: Wanted, keys: string[]): number {
+  /**
+   * Manda los temas que faltan de esos discos a la lista «Faltan o suenan mal» (motivo "falta del disco"). Devuelve cuántos sumó.
+   * `reports`: de dónde salen los discos (de fábrica, los de «Discos completos»; Ordenar pasa los que va a juntar).
+   */
+  toWanted(wanted: Wanted, keys: string[], reports: AlbumReport[] = this.report().reports): number {
     const want = new Set(keys)
     const before = (this.db.prepare('SELECT COUNT(*) AS n FROM wanted').get() as { n: number }).n
-    for (const r of this.report().reports) {
+    for (const r of reports) {
       if (!want.has(r.key) || r.status !== 'faltan') continue
       for (const m of r.missing) wanted.addMissing(m.artist || r.artist, m.title, null, r.album)
     }

@@ -25,14 +25,22 @@ export const ESTADO: Record<TrackState, { tone: TonoPildora; label: string }> = 
   cancelado: { tone: 'neutro', get label() { return E.cancelado } },
 }
 
+/** Lo que piden las reglas de Soulseek sobre los derechos de autor (condiciones de uso, 13/12/2026): va en la guía para empezar. */
+export const LEGAL = textos({
+  soloLoQuePodes: {
+    es: 'En Soulseek compartí y bajá solo lo que podés compartir y bajar legalmente: música tuya, libre o que tenés derecho a pasar. Lo piden las reglas de la red, y lo que hagas con tu cuenta es tu responsabilidad.',
+    en: 'On Soulseek, only share and download what you are legally allowed to share and download: your own music, free music or music you have the right to pass on. The network\'s rules ask for this, and what you do with your account is your responsibility.',
+  },
+})
+
 export const TIP = textos({
   sockseek: {
     es: 'El programa que busca y baja de Soulseek. NAPIA no baja nada: le arma la lista a sockseek, lo corre y te muestra cómo va.',
     en: "The program that searches and downloads from Soulseek. NAPIA doesn't download anything: it builds the list for sockseek, runs it and shows you how it's going.",
   },
   soulseek: {
-    es: 'Una red donde la gente comparte su música, compu a compu. Se entra con una cuenta (usuario y contraseña).',
-    en: 'A network where people share their music, computer to computer. You sign in with an account (username and password).',
+    es: 'Una red donde la gente comparte su música, compu a compu. Se entra con una cuenta (usuario y contraseña). Sus reglas piden compartir y bajar solo lo que uno puede compartir y bajar legalmente.',
+    en: 'A network where people share their music, computer to computer. You sign in with an account (username and password). Its rules ask you to share and download only what you are legally allowed to share and download.',
   },
   config: {
     es: 'El archivo donde sockseek guarda tu cuenta de Soulseek y sus preferencias (sockseek.conf). NAPIA no lee ni guarda tu contraseña: solo mira si está puesta.',
@@ -55,8 +63,8 @@ export const TIP = textos({
     en: "It doesn't rule anything out, but among what it finds it picks in this order: lossless first (FLAC, WAV, AIFF), then 320 kbps MP3 and, if there's none, whatever is there. NAPIA still checks the real quality of each track: anything that claims to be something it isn't (an inflated MP3, or a fake lossless: a FLAC that comes from an MP3) is set aside and another copy is looked for.",
   },
   notaMinima: {
-    es: 'La nota es la de PAILA, de A+ a F. Acá elegís desde qué nota sirve lo que baja. NAPIA le pide a sockseek solo lo que puede sacar esa nota y, apenas llega cada tema, le pone la nota de verdad: lo que queda debajo va a la carpeta «descartados» de la lista (no se borra) y se busca de otro usuario. Con una nota alta va a encontrar menos.',
-    en: "The grade is PAILA's, from A+ to F. Here you choose from which grade a download is good enough. NAPIA asks sockseek only for what can get that grade and, as soon as each track arrives, gives it its real grade: anything below goes to the list's “descartados” folder (it isn't deleted) and is looked for from another user. With a high grade it will find fewer.",
+    es: 'Cada opción pide una nota de PAILA (de A+ a F). «Buena calidad»: C o mejor (un MP3 de 320 que suena a 320 es B). «Solo sin pérdida»: un FLAC, WAV o AIFF de verdad, B o mejor. «La que haya»: cualquiera. Apenas llega cada tema, NAPIA le pone la nota de verdad: lo que queda debajo va a la carpeta «descartados» de la lista (no se borra) y se busca de otro usuario.',
+    en: "Each option asks for a PAILA grade (from A+ to F). “Good quality”: C or better (a 320 MP3 that really sounds like 320 is B). “Lossless only”: a real FLAC, WAV or AIFF, B or better. “Whatever is there”: anything. As soon as each track arrives, NAPIA gives it its real grade: anything below goes to the list's “descartados” folder (it isn't deleted) and is looked for from another user.",
   },
   notaB: {
     es: 'B: un MP3 de 320 kbps que suena a 320 de verdad, o un archivo sin pérdida. Un MP3 inflado (dice 320 pero suena a 192) es C o menos y no sirve.',
@@ -117,6 +125,14 @@ export const TIP = textos({
   puerto: {
     es: 'Para bajar, sockseek llama a los que tienen el tema; si tu router deja, ellos también te pueden llamar a vos, y se baja de más gente. NAPIA se lo pide sola a tu router mientras bajás y lo vuelve a cerrar al terminar: no tenés que tocar nada. Este cuadro solo aparece si de verdad no hubo forma.',
     en: "To download, sockseek calls the people who have the track; if your router allows it, they can also call you, and you download from more people. NAPIA asks your router for this on its own while you download and closes it again when it's done: you don't have to touch anything. This box only shows up if there was really no way.",
+  },
+  puertoCerrado: {
+    es: 'El puerto es la puerta por la que los demás usuarios de Soulseek llegan a tu compu. Cerrado, solo podés bajar de los que la tienen abierta: los que también la tienen cerrada no te pueden mandar nada, y NAPIA deja para el final a los que ya no contestaron otras veces. NAPIA le pide a tu router que la abra sola (UPnP, NAT-PMP o PCP) y la cierra al terminar; si tu router no contesta, «Cómo mejorarlo» dice cómo hacerlo a mano. Es opcional: se baja igual.',
+    en: "The port is the door other Soulseek users use to reach your computer. When it's closed you can only download from people whose door is open: those who also have it closed can't send you anything, and NAPIA leaves for last the ones who didn't answer before. NAPIA asks your router to open it on its own (UPnP, NAT-PMP or PCP) and closes it when done; if your router doesn't answer, \"How to improve it\" explains how to do it by hand. It's optional: downloads work anyway.",
+  },
+  conexionCompartida: {
+    es: 'Tu proveedor comparte tu conexión con otros clientes (se llama CGNAT). Si querés, le podés pedir una "IP pública"; no hace falta para usar NAPIA.',
+    en: 'Your provider shares your connection with other customers (it\'s called CGNAT). If you want, you can ask them for a "public IP"; you don\'t need it to use NAPIA.',
   },
   numeroPuerto: {
     es: 'Puerto: el número por el que los demás usuarios de Soulseek llegan a tu compu (como el número de una puerta).',

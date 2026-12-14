@@ -1,5 +1,5 @@
 // La conexión con los demás usuarios de Soulseek, en palabras simples. Lo normal es no ver nada: NAPIA le pide al router
-// que abra el puerto sola mientras sockseek baja (UPnP o NAT-PMP) y lo cierra al terminar, y con el puerto cerrado igual se
+// que abra el puerto sola mientras sockseek baja (UPnP, NAT-PMP o PCP) y lo cierra al terminar, y con el puerto cerrado igual se
 // baja. Este cuadro aparece abierto solo si una bajada no pudo conectarse con nadie (de verdad no hubo forma), con cómo
 // arreglarlo; y, para quien quiera mirar, dentro de "Ver el detalle". Los términos técnicos van solo en la guía, con su ⓘ.
 // El permiso de Windows (el firewall) va con su propio cuadro (Firewall.tsx): acá aparece como un paso más de la guía.
@@ -16,8 +16,9 @@ const T = textos({
   teMandan: { es: 'Te pueden mandar los temas', en: 'People can send you tracks' },
   arreglaSola: { es: 'NAPIA lo arregla sola con tu router mientras bajás.', en: 'NAPIA sorts it out with your router on its own while you download.' },
   noDeja: { es: 'Tu internet no deja que otros te manden los temas', en: "Your internet doesn't let others send you tracks" },
-  llamasVos: { es: 'Bajás llamando vos a los demás', en: "You download by calling the others yourself" },
-  andaIgual: { es: 'Anda igual. ', en: 'It works anyway. ' },
+  // El autor, 13/12: decirlo derecho y sin alarma
+  llamasVos: { es: 'Puerto cerrado', en: 'Port closed' },
+  andaIgual: { es: 'Algunos temas tardan más y te pueden bajar menos personas. ', en: 'Some tracks take longer and fewer people can send them to you. ' },
   cabecera: { es: 'Conexión con los demás', en: 'Connection with others' },
   ocultar: { es: 'Ocultar', en: 'Hide' },
   comoMejorar: { es: 'Cómo mejorarlo (opcional)', en: 'How to improve it (optional)' },
@@ -59,6 +60,11 @@ const T = textos({
   m3: { es: 'Hay otro aparato entre tu router e internet.', en: "There's another device between your router and the internet." },
   m4: { es: 'Falta un permiso de Windows para sockseek.', en: 'sockseek is missing a Windows permission.' },
   m5: { es: 'Tu router no deja que NAPIA lo arregle sola.', en: "Your router won't let NAPIA sort it out on its own." },
+  // CGNAT (13/12): honesto y sin pasos que no sirven; la ⓘ dice que se le puede pedir una IP pública a la empresa
+  compartida: {
+    es: 'Tu internet no deja abrir el puerto de Soulseek. NAPIA baja igual; algunos temas pueden tardar un poco más.',
+    en: "Your internet doesn't allow opening the Soulseek port. NAPIA downloads anyway; some tracks may take a bit longer.",
+  },
 })
 
 interface Props {
@@ -85,21 +91,23 @@ export default function Puerto({ puerto: p, onProbar, urgente, onFirewall }: Pro
 
   let estado: ReactNode
   if (p.probando) estado = <span className="muted">{T.mirando}</span>
+  else if (p.compartida && !bien) estado = <><Pildora tone="neutro">{T.llamasVos}</Pildora><Info tip={TIP.conexionCompartida} /><span className="muted small">{T.compartida}</span></>
   else if (bien) estado = <><Pildora tone="ok">{T.teMandan}</Pildora><span className="muted small">{T.arreglaSola}</span></>
   else if (urgente) estado = <><Pildora tone="atencion">{T.noDeja}</Pildora></>
-  else estado = <><Pildora tone="neutro">{T.llamasVos}</Pildora><span className="muted small">{T.andaIgual}{motivo(p)}</span></>
+  else estado = <><Pildora tone="neutro">{T.llamasVos}</Pildora><Info tip={TIP.puertoCerrado} /><span className="muted small">{T.andaIgual}{motivo(p)}</span></>
 
   return (
     <Caja pad className="puerto" head={<b>{T.cabecera}<Info tip={TIP.puerto} /></b>}>
       <div className="row">
         {estado}
         <div className="push-right row">
-          {!bien && !p.probando && !urgente && <button className="link" onClick={() => setGuia(!guia)}>{guia ? T.ocultar : T.comoMejorar}</button>}
+          {!bien && !p.probando && !urgente && !p.compartida && <button className="link" onClick={() => setGuia(!guia)}>{guia ? T.ocultar : T.comoMejorar}</button>}
           {onProbar && !p.probando && <Boton variant="ghost" size="sm" onClick={onProbar}>{T.probar}</Boton>}
         </div>
       </div>
 
-      {!bien && !p.probando && abierta && (
+      {/* con la conexión compartida no hay pasos que sirvan: lo dice la línea de arriba, con su ⓘ */}
+      {!bien && !p.probando && abierta && !p.compartida && (
         <div className="guia">
           {urgente
             ? <p className="small">{T.urgente}</p>

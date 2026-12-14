@@ -86,7 +86,7 @@ describe('un solo Aplicar: papelera → nombres → mover → tapas, en una tand
     const uno = b.id('Descargas/uno.mp3'), dos = b.id('dos.mp3')
     const r = await aplicarTodo(b.deps)
     expect(r.failed).toEqual([])
-    expect(r.partes).toEqual({ papelera: 1, tags: 1, mover: 2, tapas: 1, reemplazos: 0 })
+    expect(r.partes).toEqual({ papelera: 1, limpieza: 0, comprimidos: 0, tags: 1, mover: 2, tapas: 1, reemplazos: 0 })
     expect(b.rel(dos)).toBe('Biblioteca/La Renga/1996 - Disco A/02 - Dos (Remaster).mp3')
     expect(b.rel(uno)).toBe('Biblioteca/La Renga/1996 - Disco A/01 - Uno.mp3')
     expect(fs.existsSync(b.M('Biblioteca/La Renga/1996 - Disco A/cover.jpg'))).toBe(true)
@@ -104,6 +104,35 @@ describe('un solo Aplicar: papelera → nombres → mover → tapas, en una tand
     expect(r.failed).toEqual([])
     expect(b.rel(uno)).toBe('Descargas/uno.mp3')
   }, 30_000)
+})
+
+describe('mover algunos temas de una carpeta (corrección del 13/12)', () => {
+  it('el cover.jpg se queda con los temas que no se mueven; la letra de un tema va con él', async () => {
+    const b = await armar([
+      ['Viejo/uno.mp3', { artist: 'Babasónicos', title: 'Uno', album: 'Disco', date: '2001', track: '1' }, 300],
+      ['Viejo/dos.mp3', { artist: 'Babasónicos', title: 'Dos', album: 'Disco', date: '2001', track: '2' }, 500],
+    ])
+    try {
+      guardarRegla(b.lib.db, REGLA)
+      fs.writeFileSync(b.M('Viejo/cover.jpg'), jpg(b.dir))
+      fs.writeFileSync(b.M('Viejo/uno.lrc'), '[00:00.00] uno')
+      const plan = b.organizer.plan(REGLA, true)
+      expect(plan.moves.length).toBe(2)
+      expect(plan.extras.map((x) => x.from).sort()).toEqual(['Viejo/cover.jpg', 'Viejo/uno.lrc'])
+      // solo "Uno": la tapa de la carpeta se queda con "Dos"
+      proponerMover(b.lib.db, plan.moves.filter((m) => m.from === 'Viejo/uno.mp3'))
+      const r = await aplicarTodo(b.deps)
+      expect(r.failed).toEqual([])
+      expect(b.rel(b.id('01 - Uno.mp3'))).toBe('Biblioteca/Babasónicos/2001 - Disco/01 - Uno.mp3')
+      expect(fs.existsSync(b.M('Viejo/cover.jpg'))).toBe(true)
+      expect(fs.existsSync(b.M('Biblioteca/Babasónicos/2001 - Disco/cover.jpg'))).toBe(false)
+      expect(fs.existsSync(b.M('Biblioteca/Babasónicos/2001 - Disco/01 - Uno.lrc'))).toBe(true)
+      // y con el otro también, la tapa sigue a los dos
+      proponerMover(b.lib.db, b.organizer.plan(REGLA, true).moves)
+      expect((await aplicarTodo(b.deps)).failed).toEqual([])
+      expect(fs.existsSync(b.M('Biblioteca/Babasónicos/2001 - Disco/cover.jpg'))).toBe(true)
+    } finally { b.cerrar() }
+  }, 60_000)
 })
 
 describe('nada se aplica sobre un archivo que cambió (riesgo 2) ni con un "(2)" sin aceptar (riesgo 3)', () => {
@@ -214,7 +243,7 @@ describe('"Dejar como está" lo respetan Duplicados, Nombres y Tapas, y lo encon
     const sha = b.changes.covers.put(jpg(b.dir))
     const p: CoverProposal = { key: disco.key, dir: disco.dir, artist: 'Charly', album: 'Disco C', tracks: 2, current: null, without: 2, folder: null,
       proposed: { sha, width: 16, height: 16, bytes: 1, source: 'prueba' }, embed: 2, folderFile: true, windowsFolder: false, why: null }
-    const cv = new Covers(b.lib.db, b.changes, (i) => b.lib.trackPath(i), {} as AlbumCheck, { ua: 'prueba', useDeezer: () => false })
+    const cv = new Covers(b.lib.db, b.changes, (i) => b.lib.trackPath(i), {} as AlbumCheck, { ua: 'prueba' })
     cv.last = [p]; for (const t of disco.tracks) cv.sides.set(t.id, 0)
     // Organizar mueve el disco después de buscar: antes proponía "la tapa de 0 temas"
     await b.organizer.apply(b.organizer.plan(REGLA))

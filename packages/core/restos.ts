@@ -1,7 +1,7 @@
 // Deshacer sin restos (MASTERPLAN-5, 3.4 y etapa 4). Lo que creó cada tanda queda anotado (tabla `creados`): las carpetas nuevas
 // que hizo Organizar. Al deshacer, las que PAILA creó y quedaron vacías se sacan, de la más adentro a la de afuera, y nunca otras
-// (una carpeta tuya que ya estaba vacía antes queda). El cover.jpg que puso PAILA donde no había ninguno no se borra al deshacer:
-// va a la papelera de PAILA (`tapaAPapelera`), como todo lo demás. Y al volver algo de la papelera, la carpeta de su tanda que quedó
+// (una carpeta tuya que ya estaba vacía antes queda). El cover.jpg de una carpeta que se saca o se cambia (al aplicar o al deshacer)
+// no se borra: va a la papelera de PAILA (`tapaAPapelera`), como todo lo demás. Y al volver algo de la papelera, la carpeta de su tanda que quedó
 // vacía se saca (`podarPapelera`). Tests: tests/deshacer-cadena.test.ts.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -9,6 +9,15 @@ import type { Db } from './db'
 import { isSystemDir } from './files'
 import { moveNoClobber, trashBatch } from './safefs'
 import { EmptyDirs } from './emptydirs'
+import { textos } from '@paila/shared/idioma'
+
+const T = textos({
+  sinPapelera: {
+    es: 'PAILA no sabe de qué carpeta de música es esa tapa, así que no tiene papelera donde dejarla: no la tocó',
+    en: "PAILA can't tell which music folder that cover belongs to, so there's no trash to put it in: it wasn't touched",
+  },
+  copiaNoQuedo: { es: 'La copia de la tapa de antes no quedó bien guardada en la papelera: no se tocó', en: "The copy of the old cover wasn't saved properly in the trash: it wasn't touched" },
+})
 
 const TRASH = ['_PAILA', 'papelera']
 const abs = (root: string, rel: string) => path.join(root, ...rel.split('/'))
@@ -131,18 +140,39 @@ export function podarPapelera(root: string, relDir: string) {
 }
 
 /**
- * Para deshacer una tapa que puso PAILA donde no había: en vez de borrar el cover.jpg, lo manda a la papelera de PAILA, a una
- * carpeta de la tanda ("…_tapas-deshechas_…") con la ruta de su disco. Una carpeta por deshacer (se pide la primera vez).
+ * El cover.jpg de una carpeta que se saca o se cambia por otro (core/foldercover.ts) no se borra: va a la papelera de PAILA de su
+ * disco, a una carpeta de la tanda con su ruta ("…_tapas-cambiadas_…" al aplicar, "…_tapas-deshechas_…" al deshacer). Una carpeta
+ * por tanda (se pide la primera vez). Si en la tanda ya salió otro de la misma carpeta, va como "cover (2).jpg". Devuelve dónde
+ * quedó. Si no se sabe de qué disco es, va a la papelera más cercana hacia arriba; si no hay ninguna, no se toca. Nunca se borra.
+ * Con `copia`, queda donde está y va una copia (el Folder.jpg oculto de Windows Media, que se cambia en su lugar: C3d, 13/12).
  */
-export function tapaAPapelera(db: Db) {
+export function tapaAPapelera(db: Db, que: 'tapas-cambiadas' | 'tapas-deshechas' = 'tapas-deshechas') {
   let carpeta: string | null = null
-  return (fileId: number, trackPath: string) => (cover: string) => {
+  return (fileId: number, trackPath: string) => (cover: string, copia = false): string => {
     const rel = (db.prepare('SELECT rel_path AS r FROM files WHERE id = ?').get(fileId) as { r: string } | undefined)?.r
     const parts = rel?.split('/') ?? []
-    const root = parts.length ? path.resolve(trackPath, ...parts.map(() => '..')) : null
-    if (!root || !rel) { fs.rmSync(cover); return } // sin saber su disco no hay papelera: queda guardada en "tapas" de PAILA
-    carpeta ??= trashBatch('tapas-deshechas')
-    const relCover = path.relative(root, cover).split(path.sep)
-    moveNoClobber(cover, path.join(root, ...TRASH, carpeta, ...relCover))
+    const root = (parts.length && trackPath ? path.resolve(trackPath, ...parts.map(() => '..')) : null) ?? discoDe(cover)
+    if (!root) throw new Error(T.sinPapelera)
+    carpeta ??= trashBatch(que)
+    const destino = path.join(root, ...TRASH, carpeta, ...path.relative(root, cover).split(path.sep))
+    const ext = path.extname(destino), base = destino.slice(0, destino.length - ext.length)
+    let libre = destino
+    for (let i = 2; fs.existsSync(libre); i++) libre = `${base} (${i})${ext}`
+    if (!copia) { moveNoClobber(cover, libre); return libre }
+    // escrita de nuevo (no copiada): así la copia no hereda lo de oculto y de sistema, y se ve en la papelera
+    const bytes = fs.readFileSync(cover), st = fs.statSync(cover)
+    fs.mkdirSync(path.dirname(libre), { recursive: true })
+    fs.writeFileSync(libre, bytes, { flag: 'wx' })
+    fs.utimesSync(libre, st.atime, st.mtime)
+    if (!fs.readFileSync(libre).equals(bytes)) throw new Error(T.copiaNoQuedo)
+    return libre
+  }
+}
+
+/** La carpeta más cercana hacia arriba que ya tiene su _PAILA (una carpeta de música, o una que se unió con otra). */
+function discoDe(file: string): string | null {
+  for (let d = path.dirname(path.resolve(file)); ; d = path.dirname(d)) {
+    if (fs.existsSync(path.join(d, '_PAILA'))) return d
+    if (path.dirname(d) === d) return null // llegó a la raíz del disco
   }
 }

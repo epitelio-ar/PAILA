@@ -1,27 +1,32 @@
 // NAPIA: sus ajustes y lo que se lee sin bajar nada: dónde está sockseek y su config (sin la cuenta), las listas (archivo o
 // texto pegado), la carpeta donde guarda (MúsicaNAPIA o la que elijas; la primera vez se confirma), las opciones, el estilo
-// de PAILA, lo que ya se bajó de una lista y abrir PAILA (o su Bandeja). Lo guarda en napia.json (su carpeta de datos), nunca la cuenta de Soulseek.
+// de PAILA, lo que ya se bajó de una lista y abrir PAILA (o su Bandeja). Lo guarda en napia.json (su carpeta de datos), nunca la cuenta de Soulseek
+// (la clave personal de AcoustID sí, cifrada: huellas.ts).
 // La corrida, el puerto y la tanda están en ipc.ts.
 import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { pedido } from './pedidos'
+import { registerCompartir } from './compartir'
+import { registerClaveAcoustid } from './huellas'
 import { appDataDe, carpetaDe } from '@paila/shared/appdata'
 import { parseList } from '@paila/core/listparse'
-import { CONFIG_TEMPLATE, configCandidates, configConCuenta, cuentaAlAzar, cuentaValida, findSockseek, ponerCuenta, readConfig, tieneFreno, aceptaComodin, type FindEnv } from '@paila/core/sockseek/config'
+import { CONFIG_TEMPLATE, configCandidates, configConCuenta, cuentaAlAzar, cuentaValida, findSockseek, ponerCuenta, readConfig, tieneFreno, aceptaComodin, aceptaDatos, type FindEnv } from '@paila/core/sockseek/config'
 import { randomBytes } from 'node:crypto'
 import { resumenIndice } from '@paila/core/sockseek/indexcsv'
 import { infoDisco, rutasTrabajo } from '@paila/core/sockseek/carpetas'
 import { isProgramOpen, isWindowOpen } from '@paila/core/sockseek/run'
 import { bandejaFolder, pailaDbCandidates } from '@paila/core/sockseek/paila'
+import { guardarArchivoJson, leerArchivoJson } from '@paila/core/datos/ajustes'
 import { readPailaLibrary } from '@paila/core/sockseek/yatenes'
 import type { Destino, NapiaList, NapiaOptions, SockseekInfo } from '@paila/shared/napia'
+import type { Compartir } from '@paila/core/sockseek/compartir'
 import { esIdioma, idiomaDelSistema, ponerIdioma, textos, type Idioma } from '@paila/shared/idioma'
 
 // Los títulos de las ventanas de elegir archivo o carpeta. El sockseek.conf que arma NAPIA (CONFIG_TEMPLATE) no se traduce.
 const T = textos({
-  dondeSockseek: { es: 'Dónde está sockseek', en: 'Where is sockseek' },
   elegiLista: { es: 'Elegí la lista', en: 'Choose the list' },
   listas: { es: 'Listas (CSV, texto, m3u)', en: 'Lists (CSV, text, m3u)' },
   dondeGuardar: { es: 'Dónde guardar lo que baje', en: 'Where to save what you download' },
@@ -30,7 +35,11 @@ const T = textos({
 const SOCKSEEK_PAGE = 'https://github.com/fiso64/sockseek/releases'
 interface Saved { exe?: string | null; destino?: string | null; options?: NapiaOptions
   /** La cuenta de Soulseek la inventó NAPIA (true) o la pusiste vos (false). La cuenta en sí está solo en la config de sockseek. */
-  cuentaAuto?: boolean }
+  cuentaAuto?: boolean
+  /** «Compartir en Soulseek» (compartir.ts): la carpeta y los límites. */
+  compartir?: Partial<Compartir>
+  /** La clave personal de AcoustID, cifrada con la cuenta del sistema (huellas.ts, core/datos/cofre.ts). */
+  acoustidUsuario?: string }
 const DEFAULTS: NapiaOptions = { calidad: 'buena', sacarRemaster: true, primeros: null, saltearTenes: true, arreglarNombres: true, preferirEstudio: true }
 
 const same = (a: string, b: string) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase()
@@ -47,8 +56,6 @@ const toList = (p: ReturnType<typeof parseList>, name: string): NapiaList => ({
   tracks: p.entries.map((e) => ({ artist: e.artist, title: e.title, album: e.album, duration: e.duration, ...(e.tengo ? { reemplaza: e.tengo } : {}), ...(e.otraVersion ? { otraVersion: true } : {}) })),
 })
 
-/** Abierta desde el Finder, una app de Mac ve un PATH mínimo: se suman las carpetas de Homebrew, donde suele estar sockseek. */
-const macPath = (p = '') => (process.platform === 'darwin' ? [p, '/opt/homebrew/bin', '/usr/local/bin'].filter(Boolean).join(path.delimiter) : p)
 
 /** El idioma que eligió PAILA (userData/idioma.json, al lado de su base); sin PAILA, el del sistema. También para el menú de Mac. */
 export function idiomaNapia(): Idioma {
@@ -61,13 +68,14 @@ export function idiomaNapia(): Idioma {
 
 export function registerAjustes({ win, initialList }: { win: () => BrowserWindow | null; initialList: string | null }) {
   const savedFile = () => path.join(app.getPath('userData'), 'napia.json')
-  const load = (): Saved => { try { return JSON.parse(fs.readFileSync(savedFile(), 'utf8')) } catch { return {} } }
-  const save = (s: Saved) => { fs.mkdirSync(path.dirname(savedFile()), { recursive: true }); fs.writeFileSync(savedFile(), JSON.stringify(s, null, 2)) }
+  // si napia.json vino roto no se pisa sin copia: queda aparte en napia.roto.json (core/datos/ajustes.ts)
+  const load = (): Saved => { const r = leerArchivoJson<Saved>(savedFile(), 'leer los ajustes de NAPIA (napia.json)', (v) => !!v && typeof v === 'object' && !Array.isArray(v)); return r.estado === 'ok' ? r.valor : {} }
+  const save = (s: Saved) => guardarArchivoJson(savedFile(), s)
   // el sockseek con freno: el que viene con NAPIA (apps/napia/recursos/sockseek; instalado, resources/napia/recursos/sockseek,
   // si el instalador lo lleva) y, si no, uno copiado en su carpeta de datos. Lo deja ahí `npm run sockseek:freno`.
   const frenoDirs = () => [path.join(__dirname, '../../recursos/sockseek'), path.join(app.getPath('userData'), 'sockseek')]
   // en Mac, sockseek (.NET) toma ~/.config como su carpeta de datos: ahí va su configuración
-  const env = (): FindEnv => ({ localAppData: process.env.LOCALAPPDATA, appData: process.platform === 'darwin' ? path.join(os.homedir(), '.config') : process.env.APPDATA, home: os.homedir(), pathVar: macPath(process.env.PATH), chosen: load().exe, frenoDirs: frenoDirs() })
+  const env = (): FindEnv => ({ appData: process.platform === 'darwin' ? path.join(os.homedir(), '.config') : process.env.APPDATA, home: os.homedir(), prueba: process.env.NAPIA_SOCKSEEK, frenoDirs: frenoDirs() })
 
   const versions = new Map<string, string | null>()
   const version = (exe: string) => {
@@ -101,7 +109,7 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
       } catch { /* sin permiso para escribir: queda la pantalla para ponerla a mano */ }
     }
     const v = exe ? version(exe) : null
-    return { exe, exeFrom: found?.from ?? null, version: v, freno: tieneFreno(v), comodin: aceptaComodin(v), config, configDefault: cands[1] ?? cands[0], ...conf, cuentaAuto: !!load().cuentaAuto, soulseekQtOpen: isProgramOpen('SoulseekQt.exe') }
+    return { exe, exeFrom: found?.from ?? null, version: v, freno: tieneFreno(v), comodin: aceptaComodin(v), datos: aceptaDatos(v), config, configDefault: cands[1] ?? cands[0], ...conf, cuentaAuto: !!load().cuentaAuto, soulseekQtOpen: isProgramOpen('SoulseekQt.exe') }
   }
 
   // en la prueba con personas (PAILA_PRUEBA), lo bajado queda dentro de la carpeta de la prueba
@@ -116,14 +124,8 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     return { folder, porDefecto: same(folder, porDefecto()), confirmado: !!saved, bandeja, disco }
   }
 
-  ipcMain.handle('napia:info', () => info())
-  ipcMain.handle('napia:chooseExe', async () => {
-    const w = win()
-    const r = w ? await dialog.showOpenDialog(w, { title: T.dondeSockseek, properties: ['openFile'], ...(process.platform === 'win32' ? { filters: [{ name: 'sockseek', extensions: ['exe'] }] } : {}) }) : null
-    if (r && !r.canceled && r.filePaths[0]) save({ ...load(), exe: r.filePaths[0] })
-    return info()
-  })
-  ipcMain.handle('napia:openConfig', () => {
+  pedido('napia:info', () => info())
+  pedido('napia:openConfig', () => {
     const i = info()
     const f = i.config ?? i.configDefault
     if (!f) return null
@@ -145,18 +147,18 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     return info()
   }
   // "Usar otra cuenta": la tuya (o una que inventás), escrita en dos casillas
-  ipcMain.handle('napia:ponerCuenta', (_e, usuario: string, clave: string) => {
+  pedido('napia:ponerCuenta', (_e, usuario: string, clave: string) => {
     if (!cuentaValida(usuario) || !cuentaValida(clave)) throw new Error('cuenta')
     return escribirCuenta(usuario, clave, false)
   })
   // "Usar una cuenta aparte, hecha por NAPIA": una nueva al azar, para tener SoulseekQt abierto con la tuya al mismo tiempo
   // (el autor, 08/12). Esa cuenta no comparte música: la pantalla lo avisa.
-  ipcMain.handle('napia:cuentaAparte', () => {
+  pedido('napia:cuentaAparte', () => {
     const c = cuentaAlAzar((n) => randomBytes(n))
     return escribirCuenta(c.usuario, c.clave, true)
   })
-  ipcMain.handle('napia:openSockseekPage', () => shell.openExternal(SOCKSEEK_PAGE))
-  ipcMain.handle('napia:openList', async (_e, given?: string) => {
+  pedido('napia:openSockseekPage', () => shell.openExternal(SOCKSEEK_PAGE))
+  pedido('napia:openList', async (_e, given?: string) => {
     let f = given
     if (!f) {
       const w = win()
@@ -166,18 +168,18 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     }
     return readListFile(f)
   })
-  ipcMain.handle('napia:parseText', (_e, text: string, name: string) => toList(parseList(text), name))
-  ipcMain.handle('napia:initialList', () => (initialList && fs.existsSync(initialList) ? readListFile(initialList) : null))
-  ipcMain.handle('napia:destino', () => destino())
-  ipcMain.handle('napia:confirmDestino', () => { save({ ...load(), destino: destino().folder }); return destino() })
-  ipcMain.handle('napia:chooseDestino', async (_e, reset?: boolean) => {
+  pedido('napia:parseText', (_e, text: string, name: string) => toList(parseList(text), name))
+  pedido('napia:initialList', () => (initialList && fs.existsSync(initialList) ? readListFile(initialList) : null))
+  pedido('napia:destino', () => destino())
+  pedido('napia:confirmDestino', () => { save({ ...load(), destino: destino().folder }); return destino() })
+  pedido('napia:chooseDestino', async (_e, reset?: boolean) => {
     if (reset) { save({ ...load(), destino: porDefecto() }); return destino() }
     const w = win(), d = destino()
     const r = w ? await dialog.showOpenDialog(w, { title: T.dondeGuardar, defaultPath: fs.existsSync(d.folder) ? d.folder : path.dirname(d.folder), properties: ['openDirectory', 'createDirectory'] }) : null
     if (r && !r.canceled && r.filePaths[0]) save({ ...load(), destino: r.filePaths[0] })
     return destino()
   })
-  ipcMain.handle('napia:options', () => ({ ...DEFAULTS, ...load().options }))
+  pedido('napia:options', () => ({ ...DEFAULTS, ...load().options }))
   /** La biblioteca de PAILA (su base, en solo lectura), para no bajar lo que ya tenés. */
   const pailaLib = () => readPailaLibrary(pailaDbCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.PAILA_USER_DATA))
   // el estilo que eligió PAILA (userData/estilo.json, al lado de su base): NAPIA se ve igual
@@ -187,7 +189,7 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     }
     return null
   }
-  ipcMain.handle('napia:estilo', estiloPaila)
+  pedido('napia:estilo', estiloPaila)
   // y si se cambia en PAILA con NAPIA abierta, NAPIA lo sigue (antes había que cerrarla y abrirla: prueba de la persona 1, 31/10).
   // Se mira cada 2 s: es leer un archivo chiquito, y fs.watch en Windows avisa de más o se pierde cambios.
   let ultimo = estiloPaila()
@@ -200,14 +202,14 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
   // principal (ventanas de elegir carpeta, errores, el menú de Mac).
   ponerIdioma(idiomaNapia())
   ipcMain.on('napia:idioma', (e) => { const i = idiomaNapia(); ponerIdioma(i); e.returnValue = i })
-  ipcMain.handle('napia:previous', (_e, name: string) => {
+  pedido('napia:previous', (_e, name: string) => {
     const r = rutasTrabajo(app.getPath('userData'), name)
     return resumenIndice(r.indice, r.carpeta)
   })
   // abrir PAILA (o su Bandeja, con lo que llegó a una carpeta)
   // `tema`: en vez de la Bandeja, tu copia de ese tema en la Biblioteca (cada fila de lo que se baja: el autor, 1/11)
   // `rastro`: el id de una lista del historial: Sonido → «¿Dónde quedó cada tema?» con esa lista (08/12)
-  ipcMain.handle('napia:verEnPaila', (_e, folder: string, tema?: string, rastro?: string) => {
+  pedido('napia:verEnPaila', (_e, folder: string, tema?: string, rastro?: string) => {
     // instalada o portable: el mismo programa sin --napia es PAILA (si ya está abierta, recibe el pedido y va a la Bandeja)
     const arg = rastro ? `--rastro=${rastro}` : tema ? `--buscar=${tema}` : `--bandeja=${folder}`
     if (app.isPackaged) { spawn(process.env.PORTABLE_EXECUTABLE_FILE ?? process.execPath, [arg], { detached: true, stdio: 'ignore' }).unref(); return 'abierto' }
@@ -216,7 +218,7 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     spawn(process.execPath, [dir, arg], { detached: true, stdio: 'ignore' }).unref()
     return 'abierto'
   })
-  ipcMain.handle('napia:openPaila', () => {
+  pedido('napia:openPaila', () => {
     if (isWindowOpen('PAILA')) return 'yaAbierto'
     // instalada o portable: el mismo programa sin --napia es PAILA; en desarrollo, la carpeta apps/paila
     if (app.isPackaged) { spawn(process.env.PORTABLE_EXECUTABLE_FILE ?? process.execPath, [], { detached: true, stdio: 'ignore' }).unref(); return 'abierto' }
@@ -226,6 +228,7 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     return 'abierto'
   })
 
-
+  registerCompartir({ win, load: () => load() as Record<string, unknown>, save: (s) => save(s as Saved), version: () => info().version })
+  registerClaveAcoustid({ load: () => load() as Record<string, unknown>, save: (s) => save(s as Saved) })
   return { load, save, info, destino, pailaLib, opciones: (): NapiaOptions => ({ ...DEFAULTS, ...load().options }) }
 }

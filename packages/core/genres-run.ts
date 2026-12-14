@@ -1,22 +1,22 @@
-// "Buscar géneros": pregunta a Discogs (los estilos de los discos donde está cada tema) y a Last.fm (las etiquetas del
-// tema y del artista) por los temas sin género, y guarda las respuestas en `online_cache`. core/genres-find.ts decide
-// después, sin internet. Lo de Discogs se comparte con "Buscar nombres oficiales" (misma clave de caché): no se pide dos
-// veces. Sin clave de Last.fm anda igual, solo con Discogs. Se puede cancelar y retomar.
+// "Buscar géneros": pregunta a Discogs (los estilos de los discos donde está cada tema) por los temas sin género, y guarda
+// las respuestas en `online_cache`. core/genres-find.ts decide después, sin internet, sumando lo de MusicBrainz. Lo de
+// Discogs se comparte con "Buscar nombres oficiales" (misma clave de caché): no se pide dos veces. Se puede cancelar y
+// retomar. (Last.fm salió de PAILA el 14/12/2026, D213.)
 import { visible, type Db } from './db'
-import { ERR, KeyError, OnlineCache, sinConexion, type CacheArea, type FetchFn } from './online/http'
+import { OnlineCache, type FetchFn } from './online/http'
+import { Fila, type Carril, type Pedido } from './online/motor'
+import { vigia } from './online/ritmo'
 import { Discogs, type DiscogsKey } from './online/sources'
-import { LastFm, SinPro, clavesSinPro } from './online/lastfm'
 import { mainArtist, recKey, type NameRow } from './official-findings'
-import { lastfmArtistKey, lastfmTrackKey } from './genres-find'
 import { isJunkGenre } from './genrewords'
 
-export interface GenreKeys { discogs?: DiscogsKey | null; lastfm?: string | null }
-export interface GenreSearchOpts { ua: string; keys: () => GenreKeys; fetchFn?: FetchFn; gapMs?: { discogs?: number; lastfm?: number } }
-export type GenreLane = 'discogs' | 'lastfm'
-export interface GenreSearchProgress { done: number; total: number; current: string; found: number; bySource: Partial<Record<GenreLane, { done: number; total: number; stopped?: string; /** Se cortó porque el servicio no aceptó la clave. */ clave?: boolean }>> }
+export interface GenreKeys { discogs?: DiscogsKey | null }
+export interface GenreSearchOpts { ua: string; keys: () => GenreKeys; fetchFn?: FetchFn; gapMs?: { discogs?: number } }
+export type GenreLane = 'discogs'
+export interface GenreSearchProgress { done: number; total: number; current: string; found: number; bySource: Partial<Record<GenreLane, Carril>> }
+const FUENTES = ['discogs'] as const
 
-/** `item`: el tema al que pertenece la búsqueda (para contar temas encontrados, no búsquedas). */
-interface Job { area: CacheArea; key: string; label: string; ask: () => Promise<unknown>; item?: string }
+type Job = Pedido
 
 export class GenreSearch {
   readonly cache: OnlineCache
@@ -35,74 +35,54 @@ export class GenreSearch {
     })
   }
 
-  private jobs(rows: NameRow[]): Record<GenreLane, Job[]> {
+  /** Los pedidos que faltan, por fuente. `corte`: la señal de Cancelar de la búsqueda que los va a hacer. */
+  private jobs(rows: NameRow[], corte?: AbortSignal): Record<GenreLane, Job[]> {
     const { ua, fetchFn, gapMs = {} } = this.opts
     const k = this.opts.keys()
     const t = this.targets(rows)
-    const out: Record<GenreLane, Job[]> = { discogs: [], lastfm: [] }
+    const out: Record<GenreLane, Job[]> = { discogs: [] }
     if (k.discogs) {
       const dg = new Discogs(k.discogs, ua, fetchFn, gapMs.discogs)
+      dg.http.corte = corte
       out.discogs = t.map((r) => ({ area: 'discogs', key: recKey(r.artist!, r.title!), item: recKey(r.artist!, r.title!), label: `${r.artist} - ${r.title}`, ask: () => dg.recordings(mainArtist(r.artist!), r.title!) }))
     }
-    if (k.lastfm && !clavesSinPro.has(k.lastfm)) {
-      const lf = new LastFm(k.lastfm, ua, fetchFn, gapMs.lastfm)
-      const artists = new Map(t.map((r) => [lastfmArtistKey(r.artist!), mainArtist(r.artist!)]))
-      out.lastfm = [
-        ...t.map((r): Job => ({ area: 'lastfm', key: lastfmTrackKey(r.artist!, r.title!), item: recKey(r.artist!, r.title!), label: `${r.artist} - ${r.title}`, ask: () => lf.trackTags(mainArtist(r.artist!), r.title!) })),
-        ...[...artists].map(([key, a]): Job => ({ area: 'lastfm', key, label: a, ask: () => lf.artistTags(a) })),
-      ]
-    }
-    for (const l of ['discogs', 'lastfm'] as const) out[l] = out[l].filter((j) => !this.cache.get(j.area, j.key))
+    for (const l of FUENTES) out[l] = out[l].filter((j) => !this.cache.get(j.area, j.key))
     return out
   }
 
   /** Qué falta preguntar a cada fuente (para la pantalla, sin internet). */
   todo(rows: NameRow[]): { tracks: number } & Record<GenreLane, number> {
     const j = this.jobs(rows)
-    return { tracks: this.targets(rows).length, discogs: j.discogs.length, lastfm: j.lastfm.length }
+    return { tracks: this.targets(rows).length, discogs: j.discogs.length }
   }
 
-  /** Pregunta lo que falta; cada fuente aparte, con dos pedidos en camino. Para sola si la clave no anda o falla 5 veces seguidas. */
+  /**
+   * Pregunta lo que falta; cada fuente en su fila del motor común (online/motor.ts), con dos pedidos en camino. Para sola si la
+   * clave no anda o falla 5 veces seguidas.
+   */
   async run(rows: NameRow[], onProgress: (p: GenreSearchProgress) => void, isCancelled: () => boolean): Promise<GenreSearchProgress> {
-    const lanes = this.jobs(rows)
+    const v = vigia(isCancelled)
+    const lanes = this.jobs(rows, v.signal)
     const p: GenreSearchProgress = { done: 0, total: 0, current: '', found: 0, bySource: {} }
-    // `found` cuenta temas, no búsquedas: un tema con resultados en Discogs y en Last.fm cuenta uno (los artistas no cuentan)
+    // `found` cuenta temas, no búsquedas
     const foundItems = new Set<string>()
+    const filas: Partial<Record<GenreLane, Fila>> = {}
     const report = () => onProgress({ ...p, bySource: { ...p.bySource } })
-    for (const l of ['discogs', 'lastfm'] as const) if (lanes[l].length) { p.bySource[l] = { done: 0, total: lanes[l].length }; p.total += lanes[l].length }
+    for (const l of FUENTES) if (lanes[l].length) {
+      const st = p.bySource[l] = { done: 0, total: lanes[l].length }
+      p.total += st.total
+      filas[l] = new Fila(st, {
+        cache: this.cache, tablero: p, avisar: report, vivo: () => !isCancelled(),
+        hallado: (item) => { foundItems.add(item); p.found = foundItems.size },
+      })
+    }
     report()
-    await Promise.all((['discogs', 'lastfm'] as const).map(async (l) => {
-      const jobs = lanes[l], st = p.bySource[l]
-      if (!st) return
-      let i = 0, fails = 0, off = false
-      const stop = (msg: string) => { if (st.stopped) return; st.stopped = msg; p.total -= st.total - st.done; report() }
-      await Promise.all([0, 1].map(async () => {
-        while (i < jobs.length && !st.stopped && !off && !isCancelled()) {
-          const j = jobs[i++]
-          p.current = j.label
-          try {
-            const r = await j.ask()
-            this.cache.put(j.area, j.key, 'ok', r)
-            if (j.item && Array.isArray(r) && r.length && !foundItems.has(j.item)) { foundItems.add(j.item); p.found = foundItems.size }
-            fails = 0
-          } catch (e) {
-            if (e instanceof KeyError) { st.clave = true; stop((e as Error).message); return }
-            // Last.fm sin Pro: se deja de lado en silencio (no es un problema del tema ni de la persona)
-            if (e instanceof SinPro) { if (!off) { off = true; p.total -= st.total; p.done -= st.done; delete p.bySource[l]; report() } return }
-            if (!sinConexion(e)) this.cache.put(j.area, j.key, 'error', { error: (e as Error).message })
-            if (++fails >= 5) stop(sinConexion(e) ? ERR.sinInternet : ERR.seCorto((e as Error).message))
-          }
-          if (off) return
-          st.done++; p.done++
-          report()
-        }
-      }))
-    }))
+    try { await Promise.all(FUENTES.map((l) => filas[l]?.correr(lanes[l]))) } finally { v.soltar() }
     p.current = ''
     report()
     return p
   }
 
-  /** Olvida los errores de Discogs y Last.fm de estos temas, para reintentarlos. */
-  forgetErrors() { this.db.prepare("DELETE FROM online_cache WHERE status = 'error' AND source IN ('discogs', 'lastfm')").run() }
+  /** Olvida los errores de Discogs de estos temas, para reintentarlos. */
+  forgetErrors() { this.db.prepare("DELETE FROM online_cache WHERE status = 'error' AND source = 'discogs'").run() }
 }

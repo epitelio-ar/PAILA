@@ -152,7 +152,7 @@ describe('lo que sale', () => {
 
   it('cue points para Rekordbox: uno por tema, sumados a los otros, y se pueden sacar', () => {
     const setId = id('Set en vivo.mp3')
-    const dj = new DjData(lib.db)
+    const dj = new DjData(lib.db, () => null)
     lib.db.prepare("INSERT INTO dj_cues (file_id, source, kind, num, start, end_at, name, color) VALUES (?, 'rekordbox', 'hot', 0, 1.5, NULL, 'A', NULL)").run(setId)
     expect(sets.saveCues(setId)).toBe(3)
     const cues = dj.cues(setId)

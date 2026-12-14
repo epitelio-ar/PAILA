@@ -3,7 +3,8 @@
 // Solo lee el XML y el pendrive; en PAILA solo cambia la base (no pasa por el candado de archivos).
 import fs from 'node:fs'
 import path from 'node:path'
-import { dialog, ipcMain } from 'electron'
+import { dialog } from 'electron'
+import { pedido } from '../pedidos'
 import { findPdb, readPendrive, readRbXml, type ForeignLibrary } from '@paila/core/listimport'
 import { matchInWorker } from '@paila/core/requestserver'
 import { analyzePrints } from '@paila/core/analysis/analyze'
@@ -34,7 +35,7 @@ export function registerImports(c: Ctx) {
     matchInWorker(path.join(__dirname, 'request-worker.js'), { file: path.join(c.userData, 'paila.db'), roots: roots(), entries }))
 
   /** Los pendrives (o discos) conectados que tienen un export de Rekordbox. */
-  ipcMain.handle('traer:pendrives', () => {
+  pedido('traer:pendrives', () => {
     const out: { root: string; label: string }[] = []
     for (const l of 'DEFGHIJKLMNOPQRSTUVWXYZ') {
       const root = `${l}:\\`
@@ -43,7 +44,7 @@ export function registerImports(c: Ctx) {
     return out
   })
 
-  ipcMain.handle('traer:pick', async (_e, kind: ImportSourceKind, folder?: string) => {
+  pedido('traer:pick', async (_e, kind: ImportSourceKind, folder?: string) => {
     if (kind === 'xml' && folder) {
       // soltado en la ventana
       if (!/.xml$/i.test(folder) || !fs.existsSync(folder)) throw new Error(T.noEsXml)
@@ -65,7 +66,7 @@ export function registerImports(c: Ctx) {
   })
 
   /** Lo que no apareció y cuyo archivo está en esta compu (o en el pendrive): se escucha y se busca por la huella del sonido. */
-  ipcMain.handle('traer:prints', (_e, token: string) => c.jobs.run('traer-huella', T.buscando,
+  pedido('traer:prints', (_e, token: string) => c.jobs.run('traer-huella', T.buscando,
     (h) => imports.byPrint(token, async (file, duration) => {
       h.update({ current: path.basename(file) })
       const p = await analyzePrints({ ffmpeg: c.ffmpeg, file, channels: null })
@@ -75,7 +76,7 @@ export function registerImports(c: Ctx) {
     }, (done, total) => h.update({ done, total }), h.cancelled),
     (r) => T.encontrados(r.how.huella)))
 
-  ipcMain.handle('traer:summary', (_e, token: string, decisions: Record<string, RequestDecision | null>) => imports.summary(token, decisions))
-  ipcMain.handle('traer:items', (_e, token: string, key: string) => imports.items(token, key))
-  ipcMain.handle('traer:create', (_e, token: string, keys: string[], decisions: Record<string, RequestDecision | null>, withDj: boolean, lowToWanted: boolean) => imports.create(token, keys, decisions, withDj, lowToWanted))
+  pedido('traer:summary', (_e, token: string, decisions: Record<string, RequestDecision | null>) => imports.summary(token, decisions))
+  pedido('traer:items', (_e, token: string, key: string) => imports.items(token, key))
+  pedido('traer:create', (_e, token: string, keys: string[], decisions: Record<string, RequestDecision | null>, withDj: boolean, lowToWanted: boolean) => imports.create(token, keys, decisions, withDj, lowToWanted))
 }

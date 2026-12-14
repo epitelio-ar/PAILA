@@ -16,9 +16,9 @@ describe('textos neutros', () => {
     expect(read('packages/shared/frases-calidad.ts')).toContain('con auriculares o un buen equipo, sí')
   })
 
-  it('la sección de la barra lateral se llama "DJ y producción", como el interruptor, y no "Para pinchar"', () => {
+  it('el grupo de DJ se llama "Vista de DJ", como el interruptor (D201), y no "Para pinchar"', () => {
     const nav = read('apps/paila/ui/src/nav.ts')
-    expect(nav).toContain("title: tr({ es: 'DJ y producción'")
+    expect(nav).toContain("title: tr({ es: 'Vista de DJ'")
     expect(nav).not.toMatch(/Para pinchar/i)
   })
 

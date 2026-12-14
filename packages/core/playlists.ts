@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { listed, transaction, visible, type Db } from './db'
 import { textos } from '@paila/shared/idioma'
+import { joinVistos, llegadaSql } from './vistos'
 
 /** Los avisos cuando no se puede (el .m3u8 que se exporta no lleva textos de PAILA: solo los nombres de cada tema). */
 const T = textos({
@@ -24,7 +25,7 @@ export interface SmartRules {
   bpmMax?: number
   gradeMin?: 'A+' | 'A' | 'B' | 'C' | 'D' | 'F' // nota mínima (B = B o mejor)
   camelot?: string // por ejemplo "8A"
-  addedDays?: number // vistos por primera vez en los últimos N días
+  addedDays?: number // llegaron a la Música en los últimos N días (core/vistos.ts)
   kind?: string // colección (por defecto, música)
 }
 
@@ -175,9 +176,10 @@ export class Playlists {
       const ok = Object.entries(GRADE_RANK).filter(([, v]) => v <= GRADE_RANK[r.gradeMin!]).map(([k]) => k)
       where.push(`a.grade IN (${ok.map(() => '?').join(',')})`); args.push(...ok)
     }
-    if (r.addedDays != null) { where.push('f.probed_at >= ?'); args.push(new Date(Date.now() - r.addedDays * 86_400_000).toISOString()) }
+    // cuándo llegó a la Música (core/vistos.ts): no la última lectura, que cambia cada vez que PAILA escribe los tags
+    if (r.addedDays != null) { where.push(`${llegadaSql()} >= ?`); args.push(Date.now() - r.addedDays * 86_400_000) }
     return this.rows<{ id: number }>(
-      `SELECT f.id FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE ${where.join(' AND ')}
+      `SELECT f.id FROM files f LEFT JOIN analysis a ON a.file_id = f.id ${joinVistos()} WHERE ${where.join(' AND ')}
        ORDER BY COALESCE(f.artist, ''), COALESCE(f.title, ''), f.rel_path`, ...args).map((x) => x.id)
   }
 
@@ -202,7 +204,7 @@ export class Playlists {
 
   /** Crea una playlist común desde un .m3u/.m3u8: empareja por ruta con lo que ya está en la biblioteca. */
   importM3u(file: string, name?: string, parentId: number | null = null): { id: number; found: number; missing: string[] } {
-    const text = fs.readFileSync(file, 'utf8').replace(/^﻿/, '')
+    const text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
     const dir = path.dirname(file)
     const all = this.rows<{ id: number }>('SELECT id FROM files').map((r) => r.id)
     const byPath = new Map<string, number>()

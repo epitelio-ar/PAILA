@@ -1,0 +1,591 @@
+diff --git a/sockseek/README.md b/sockseek/README.md
+index 0d1b4b6..94157e6 100644
+--- a/sockseek/README.md
++++ b/sockseek/README.md
+@@ -1046,9 +1046,13 @@ sockseek daemon                 Start the HTTP/SignalR daemon instead of running
+ --announced-check               Check what each result announces before choosing: a lossy
+                                 file counts at the bitrate its size and length allow, and
+                                 results whose data do not add up (cut short, lossless at a
+-                                video sample rate) are ranked last (NAPIA build)
++                                video sample rate) are ranked last; among copies of the
++                                same track, a lossless file under 880 kbps (at CD quality)
++                                comes after a full one and a very slow upload after the
++                                rest, never dropped (NAPIA build)
+ --user-notes <file>             A file with one user per line: +name to prefer among
+-                                equals, -name to rank last, !name to ignore; name<TAB>path
++                                equals, -name to rank last, ~name for a usually slow user,
++                                !name to ignore; name<TAB>path
+                                 is about that one file (NAPIA build)
+ --max-retries <num>             Max download retries per item (default: 10)
+ --unknown-error-retries <num>   Extra retries for unknown/transient errors (default: 2)
+diff --git a/sockseek/Sockseek.Api/Contracts/ServerEvents.cs b/sockseek/Sockseek.Api/Contracts/ServerEvents.cs
+index 1708bb1..2e1942f 100644
+--- a/sockseek/Sockseek.Api/Contracts/ServerEvents.cs
++++ b/sockseek/Sockseek.Api/Contracts/ServerEvents.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-13 by Bllly Shears for NAPIA: download.started carries the first results the song had to choose from (Alternatives).
+ using Sockseek.Core;
+ using System.Text.Json.Serialization;
+ 
+@@ -173,7 +174,8 @@ public sealed record DownloadStartedEventDto(
+     int DisplayId,
+     Guid WorkflowId,
+     SongQueryDto Query,
+-    FileCandidateDto Candidate);
++    FileCandidateDto Candidate,
++    IReadOnlyList<FileCandidateDto>? Alternatives = null); // NAPIA patch
+ 
+ /// <summary>
+ /// Coalesced progress event for an active file transfer.
+diff --git a/sockseek/Sockseek.Cli.Tests/NapiaChoiceEventsTests.cs b/sockseek/Sockseek.Cli.Tests/NapiaChoiceEventsTests.cs
+new file mode 100644
+index 0000000..0779435
+--- /dev/null
++++ b/sockseek/Sockseek.Cli.Tests/NapiaChoiceEventsTests.cs
+@@ -0,0 +1,108 @@
++// Added 2026-12-13 by Bllly Shears for NAPIA: download_start carries the first ranked results of the song (candidates), and each
++// failed attempt is reported (download_failed), so NAPIA can keep a local record of how it chose and who could not be reached.
++using System.Reflection;
++using System.Text.Json;
++using Microsoft.VisualStudio.TestTools.UnitTesting;
++using Sockseek.Api;
++using Sockseek.Cli;
++using Sockseek.Core.Jobs;
++using Sockseek.Core.Models;
++using Sockseek.Server;
++using Soulseek;
++
++namespace Tests.Cli;
++
++[TestClass]
++public class NapiaChoiceEventsTests
++{
++    private static FileCandidateDto Candidate(string user, string file, long size = 30_000_000, int speed = 2_000_000)
++        => new(new FileCandidateRefDto(user, file), user, file, new PeerInfoDto(user, true, speed, 0), size, null, 44100, 240, "flac",
++            [new FileAttributeDto("BitDepth", 16)]);
++
++    private static JsonElement Report(string method, object payload)
++    {
++        var writer = new StringWriter();
++        var reporter = new JsonStreamProgressReporter(writer);
++        typeof(JsonStreamProgressReporter)
++            .GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic, binder: null, types: [payload.GetType()], modifiers: null)!
++            .Invoke(reporter, [payload]);
++        return JsonDocument.Parse(writer.ToString()).RootElement.Clone();
++    }
++
++    [TestMethod]
++    public void DownloadStart_CarriesTheCandidatesWithWhatEachAnnounces()
++    {
++        var chosen = Candidate("ana", "Music\\A\\01 - Song.flac");
++        var started = new DownloadStartedEventDto(Guid.NewGuid(), 1, Guid.NewGuid(), new SongQueryDto("Artist", "Song"), chosen,
++            [chosen, Candidate("beto", "Music\\B\\Song.flac", size: 20_000_000, speed: 400_000)]);
++
++        var root = Report("ReportDownloadStart", started);
++        Assert.AreEqual("download_start", root.GetProperty("type").GetString());
++        var candidates = root.GetProperty("data").GetProperty("candidates");
++        Assert.AreEqual(2, candidates.GetArrayLength());
++        var second = candidates[1];
++        Assert.AreEqual("beto", second.GetProperty("username").GetString());
++        Assert.AreEqual(20_000_000, second.GetProperty("size").GetInt64());
++        Assert.AreEqual(240, second.GetProperty("length").GetInt32());
++        Assert.AreEqual(16, second.GetProperty("bitDepth").GetInt32());
++        Assert.AreEqual(400_000, second.GetProperty("uploadSpeed").GetInt32());
++        Assert.AreEqual("flac", second.GetProperty("extension").GetString());
++    }
++
++    [TestMethod]
++    public void DownloadStart_WithoutCandidates_IsAsBefore()
++    {
++        var started = new DownloadStartedEventDto(Guid.NewGuid(), 1, Guid.NewGuid(), new SongQueryDto("Artist", "Song"), Candidate("ana", "Music\\Song.flac"));
++        var data = Report("ReportDownloadStart", started).GetProperty("data");
++        Assert.IsFalse(data.TryGetProperty("candidates", out _));
++        Assert.AreEqual("ana", data.GetProperty("username").GetString());
++    }
++
++    [TestMethod]
++    public void DownloadFailed_SaysWhoAndWhy()
++    {
++        var failed = new DownloadAttemptFailedEventDto(Guid.NewGuid(), 1, Guid.NewGuid(), new SongQueryDto("Artist", "Song"),
++            Candidate("ana", "Music\\Song.flac"), "out.incomplete", 1, 1, "Soulseek.ConnectionException",
++            "Failed to establish a direct or indirect transfer connection to ana", "stack");
++
++        var root = Report("ReportDownloadFailed", failed);
++        Assert.AreEqual("download_failed", root.GetProperty("type").GetString());
++        var data = root.GetProperty("data");
++        Assert.AreEqual("Artist", data.GetProperty("artist").GetString());
++        Assert.AreEqual("Song", data.GetProperty("title").GetString());
++        Assert.AreEqual("ana", data.GetProperty("username").GetString());
++        Assert.AreEqual(1, data.GetProperty("attempt").GetInt32());
++        Assert.AreEqual(1, data.GetProperty("maxAttempts").GetInt32());
++        Assert.AreEqual("Soulseek.ConnectionException", data.GetProperty("error").GetString());
++        StringAssert.Contains(data.GetProperty("message").GetString(), "Failed to establish");
++        Assert.IsFalse(data.TryGetProperty("exception", out _));
++    }
++
++    [TestMethod]
++    public void TheAdapter_SendsTheFirst20RankedResults_InTheirOrder()
++    {
++        var song = new SongJob(new SongQuery { Artist = "Artist", Title = "Song" });
++        Assert.IsNull(EngineEventDtoAdapter.FirstCandidates(song));
++        song.Candidates = Enumerable.Range(0, 30)
++            .Select(i => new FileCandidate(new SearchResponse($"u{i}", 1, true, 1000, 0, []), new Soulseek.File(1, $"Music\\{i}.flac", 1000, "flac")))
++            .ToList();
++
++        var first = EngineEventDtoAdapter.FirstCandidates(song)!;
++        Assert.AreEqual(EngineEventDtoAdapter.FirstCandidatesCount, first.Count);
++        CollectionAssert.AreEqual(Enumerable.Range(0, 20).Select(i => $"u{i}").ToList(), first.Select(c => c.Username).ToList());
++    }
++
++    [TestMethod]
++    public void TheCandidatesSurviveTheTripThroughTheServer()
++    {
++        // with --remote the event comes as JSON from the daemon: the new field has to come through
++        var started = new DownloadStartedEventDto(Guid.NewGuid(), 1, Guid.NewGuid(), new SongQueryDto("Artist", "Song"), Candidate("ana", "a.flac"),
++            [Candidate("ana", "a.flac"), Candidate("beto", "b.flac")]);
++        var info = SockseekApiJsonContext.Default.DownloadStartedEventDto;
++        var back = JsonSerializer.Deserialize(JsonSerializer.Serialize(started, info), info)!;
++        Assert.AreEqual(2, back.Alternatives!.Count);
++        Assert.AreEqual("beto", back.Alternatives[1].Username);
++        var old = JsonSerializer.Deserialize(JsonSerializer.Serialize(started with { Alternatives = null }, info), info)!;
++        Assert.IsNull(old.Alternatives);
++    }
++}
+diff --git a/sockseek/Sockseek.Cli/Help.Content.cs b/sockseek/Sockseek.Cli/Help.Content.cs
+index 6d76b73..3f36dab 100644
+--- a/sockseek/Sockseek.Cli/Help.Content.cs
++++ b/sockseek/Sockseek.Cli/Help.Content.cs
+@@ -120,9 +120,13 @@ public static partial class Help
+     --announced-check               Check what each result announces before choosing: a lossy
+                                     file counts at the bitrate its size and length allow, and
+                                     results whose data do not add up (cut short, lossless at a
+-                                    video sample rate) are ranked last (NAPIA build)
++                                    video sample rate) are ranked last; among copies of the
++                                    same track, a lossless file under 880 kbps (at CD quality)
++                                    comes after a full one and a very slow upload after the
++                                    rest, never dropped (NAPIA build)
+     --user-notes <file>             A file with one user per line: +name to prefer among
+-                                    equals, -name to rank last, !name to ignore; name<TAB>path
++                                    equals, -name to rank last, ~name for a usually slow user,
++                                    !name to ignore; name<TAB>path
+                                     is about that one file (NAPIA build)
+     --max-retries <num>             Max download retries per item (default: 10)
+     --unknown-error-retries <num>   Extra retries for unknown/transient errors (default: 2)
+diff --git a/sockseek/Sockseek.Cli/Utilities/JsonStreamProgressReporter.cs b/sockseek/Sockseek.Cli/Utilities/JsonStreamProgressReporter.cs
+index 7f5f8ac..38cbe3d 100644
+--- a/sockseek/Sockseek.Cli/Utilities/JsonStreamProgressReporter.cs
++++ b/sockseek/Sockseek.Cli/Utilities/JsonStreamProgressReporter.cs
+@@ -1,5 +1,6 @@
+ // Modified 2026-12-10 by Bllly Shears for NAPIA: reports the server's excluded search phrases ("excluded_phrases").
+ // Modified 2026-12-11 by Bllly Shears for NAPIA: download_start carries what the peer announces (bitrate, length, sample rate, bit depth, free slot, speed, queue) and its doubt.
++// Modified 2026-12-13 by Bllly Shears for NAPIA: download_start carries the first ranked results of the song (candidates), and each failed attempt is reported (download_failed).
+ using System.Text.Json;
+ using System.Text.Json.Serialization;
+ using Sockseek.Core;
+@@ -75,6 +76,11 @@ public class JsonStreamProgressReporter
+                     ReportDownloadProgress(e);
+                     break;
+ 
++                // NAPIA patch
++                case "download.attempt-failed" when envelope.Payload is DownloadAttemptFailedEventDto e:
++                    ReportDownloadFailed(e);
++                    break;
++
+                 case "song.state-changed" when envelope.Payload is SongStateChangedEventDto e:
+                     ReportStateChanged(e);
+                     break;
+@@ -177,6 +183,37 @@ public class JsonStreamProgressReporter
+             queueLength = song.Candidate.Peer.QueueLength,
+             doubt = Sockseek.Core.Services.AnnouncedData.Doubt(song.Candidate.Filename, song.Candidate.Size, song.Candidate.Length,
+                 song.Candidate.BitRate, song.Candidate.SampleRate, Attribute(song.Candidate, "BitDepth")),
++            // NAPIA: the first ranked results the song had to choose from, with what each one announces
++            candidates = song.Alternatives?.Select(c => new
++            {
++                username = c.Username,
++                filename = c.Filename,
++                size = c.Size,
++                extension = GetExtension(c.Filename),
++                bitRate = c.BitRate,
++                length = c.Length,
++                sampleRate = c.SampleRate,
++                bitDepth = Attribute(c, "BitDepth"),
++                freeSlot = c.Peer.HasFreeUploadSlot,
++                uploadSpeed = c.Peer.UploadSpeed,
++                queueLength = c.Peer.QueueLength,
++            }).ToList(),
++        });
++    }
++
++    /// <summary>NAPIA: an attempt that failed (the peer could not be reached, rejected the transfer, went away...); sockseek then tries the next result.</summary>
++    private void ReportDownloadFailed(DownloadAttemptFailedEventDto failure)
++    {
++        WriteEvent("download_failed", new
++        {
++            artist = failure.Query.Artist,
++            title = failure.Query.Title,
++            username = failure.Candidate.Username,
++            filename = failure.Candidate.Filename,
++            attempt = failure.Attempt,
++            maxAttempts = failure.MaxAttempts,
++            error = failure.ExceptionType,
++            message = failure.ExceptionMessage,
+         });
+     }
+ 
+diff --git a/sockseek/Sockseek.Core.Tests/CopyChoiceTests.cs b/sockseek/Sockseek.Core.Tests/CopyChoiceTests.cs
+new file mode 100644
+index 0000000..7a7483b
+--- /dev/null
++++ b/sockseek/Sockseek.Core.Tests/CopyChoiceTests.cs
+@@ -0,0 +1,153 @@
++// Added 2026-12-13 by Bllly Shears for NAPIA: choosing among the copies of the same song (CopyChoice, --announced-check).
++using Microsoft.VisualStudio.TestTools.UnitTesting;
++using Soulseek;
++using System.Collections.Concurrent;
++using File = Soulseek.File;
++
++namespace Tests.CopyChoiceTests
++{
++    [TestClass]
++    public class CopyChoiceTests
++    {
++        private static long Bytes(int kbps, int seconds) => (long)kbps * 1000 / 8 * seconds;
++
++        // 2 MB/s: not slow
++        private static SearchResponse By(string user, File file, bool freeSlot = true, int speed = 2_000_000, int queue = 0)
++            => new(user, 1, freeSlot, speed, queue, new List<File> { file });
++
++        private static File Song(string ext, int kbps, int? bitrate = null, int? sampleRate = null, int? bitDepth = null, int? length = 200)
++            => TestHelpers.CreateSlFile($"Music\\Artist\\Artist - Song.{ext}", size: Bytes(kbps, length ?? 200), bitrate: bitrate, length: length, sampleRate: sampleRate, bitDepth: bitDepth);
++
++        private static SearchSettings Settings(bool check = true, string? notes = null, params string[] prefFormats)
++        {
++            var search = TestHelpers.CreateDefaultSettings().Download.Search;
++            search.AnnouncedCheck = check;
++            search.UserNotes = notes;
++            search.PreferredCond.Formats = prefFormats.Length > 0 ? prefFormats : ["flac", "wav", "aiff", "aif"];
++            return search;
++        }
++
++        private static List<string> Order(SearchSettings search, params SearchResponse[] responses)
++            => ResultSorter.OrderedResults(
++                    responses.Select(r => (r, r.Files.First())).ToList(),
++                    TestHelpers.CreateQuery(artist: "Artist", title: "Song", length: 200),
++                    search,
++                    new ConcurrentDictionary<string, int>())
++                .Select(x => x.response.Username).ToList();
++
++        private static string NotesFile(params string[] lines)
++        {
++            string path = Path.Combine(Path.GetTempPath(), "sockseek-notes-" + Guid.NewGuid() + ".txt");
++            System.IO.File.WriteAllLines(path, lines);
++            return path;
++        }
++
++        [TestMethod]
++        [DataRow(980, true, DisplayName = "a typical real FLAC (980 kbps)")]
++        [DataRow(880, true, DisplayName = "880 kbps is the line")]
++        [DataRow(860, false, DisplayName = "the typical fake (860 kbps) is light")]
++        [DataRow(500, false, DisplayName = "quiet music: light, but not cut short (that is AnnouncedData.Doubt)")]
++        public void FullLossless_ByWhatAFlacWeighsForItsLength(int kbps, bool full)
++            => Assert.AreEqual(full, CopyChoice.FullLossless(Song("flac", kbps, sampleRate: 44100, bitDepth: 16)));
++
++        [TestMethod]
++        public void FullLossless_ScalesWithTheSampleRateAndBitDepth_AndKnowsNothingWithoutLength()
++        {
++            Assert.IsFalse(CopyChoice.FullLossless(Song("flac", 1500, sampleRate: 96000, bitDepth: 24)));
++            Assert.IsTrue(CopyChoice.FullLossless(Song("flac", 3000, sampleRate: 96000, bitDepth: 24)));
++            Assert.IsTrue(CopyChoice.FullLossless(TestHelpers.CreateSlFile("Music\\Artist - Song.flac", size: 1000)));
++            // anything lossy is not compared here
++            Assert.IsTrue(CopyChoice.FullLossless(Song("mp3", 128, bitrate: 128)));
++        }
++
++        [TestMethod]
++        public void AHeavierFlac_GoesBeforeALightOne_EvenFromASlowerUser()
++        {
++            var light = By("light", Song("flac", 840, sampleRate: 44100, bitDepth: 16), speed: 9_000_000);
++            var heavy = By("heavy", Song("flac", 990, sampleRate: 44100, bitDepth: 16), speed: 2_000_000);
++
++            CollectionAssert.AreEqual(new[] { "heavy", "light" }, Order(Settings(), light, heavy));
++            // without --announced-check, the faster user first, as before
++            CollectionAssert.AreEqual(new[] { "light", "heavy" }, Order(Settings(false), light, heavy));
++        }
++
++        [TestMethod]
++        public void ALightFlac_IsNeverDropped_AndStillBeatsAnMp3()
++        {
++            var light = By("light", Song("flac", 600, sampleRate: 44100, bitDepth: 16));
++            var mp3 = By("mp3", Song("mp3", 320, bitrate: 320));
++
++            CollectionAssert.AreEqual(new[] { "light" }, Order(Settings(), light));
++            CollectionAssert.AreEqual(new[] { "light", "mp3" }, Order(Settings(), mp3, light));
++        }
++
++        [TestMethod]
++        public void WhenEveryCopyIsLight_TheyAllTie_AndTheUsualOrderStands()
++        {
++            // quiet music: every copy is light, so the faster user goes first, as without the check
++            var slower = By("slower", Song("flac", 600, sampleRate: 44100, bitDepth: 16), speed: 2_000_000);
++            var faster = By("faster", Song("flac", 610, sampleRate: 44100, bitDepth: 16), speed: 9_000_000);
++
++            CollectionAssert.AreEqual(new[] { "faster", "slower" }, Order(Settings(), slower, faster));
++        }
++
++        [TestMethod]
++        public void TheSongItself_StillComesFirst()
++        {
++            // a heavy FLAC of another song never beats a light FLAC of the song
++            var other = By("other", TestHelpers.CreateSlFile("Music\\Artist\\Artist - Another.flac", size: Bytes(1000, 200), length: 200, sampleRate: 44100, bitDepth: 16));
++            var light = By("light", Song("flac", 700, sampleRate: 44100, bitDepth: 16));
++
++            CollectionAssert.AreEqual(new[] { "light", "other" }, Order(Settings(), other, light));
++        }
++
++        [TestMethod]
++        public void AmongFullFlacs_TheHeavierWinsOnlyAsTheLastTiebreak()
++        {
++            var a = By("a", Song("flac", 950, sampleRate: 44100, bitDepth: 16));
++            var b = By("b", Song("flac", 1050, sampleRate: 44100, bitDepth: 16));
++            CollectionAssert.AreEqual(new[] { "b", "a" }, Order(Settings(), a, b));
++            // a free slot still counts more
++            var queued = By("b", Song("flac", 1050, sampleRate: 44100, bitDepth: 16), freeSlot: false, queue: 3);
++            CollectionAssert.AreEqual(new[] { "a", "b" }, Order(Settings(), queued, a));
++        }
++
++        [TestMethod]
++        public void AUserAnnouncingUnder1MBs_GoesAfterTheOthers_ButIsNeverDropped()
++        {
++            var slow = By("slow", Song("flac", 1000, sampleRate: 44100, bitDepth: 16), speed: 400_000);
++            var fine = By("fine", Song("flac", 1000, sampleRate: 44100, bitDepth: 16), freeSlot: false, speed: 1_200_000, queue: 2);
++
++            CollectionAssert.AreEqual(new[] { "fine", "slow" }, Order(Settings(), slow, fine));
++            CollectionAssert.AreEqual(new[] { "slow" }, Order(Settings(), slow));
++            // a speed that is not announced is not slow
++            var unknown = By("unknown", Song("flac", 1000, sampleRate: 44100, bitDepth: 16), speed: 0);
++            Assert.IsTrue(CopyChoice.NotSlow(Settings(), unknown));
++        }
++
++        [TestMethod]
++        public void ASlowFlac_StillBeatsAFastMp3()
++        {
++            var slow = By("slow", Song("flac", 1000, sampleRate: 44100, bitDepth: 16), speed: 300_000);
++            var mp3 = By("mp3", Song("mp3", 320, bitrate: 320), speed: 9_000_000);
++
++            CollectionAssert.AreEqual(new[] { "slow", "mp3" }, Order(Settings(), mp3, slow));
++        }
++
++        [TestMethod]
++        public void AUserNotedAsSlow_GoesAfterTheOthers_LikeAnAnnouncedSlowOne()
++        {
++            string notes = NotesFile("~usuallyslow", "+good");
++            var noted = By("usuallyslow", Song("flac", 1000, sampleRate: 44100, bitDepth: 16), speed: 9_000_000);
++            var other = By("other", Song("flac", 1000, sampleRate: 44100, bitDepth: 16), speed: 2_000_000);
++
++            CollectionAssert.AreEqual(new[] { "other", "usuallyslow" }, Order(Settings(true, notes), noted, other));
++            Assert.AreEqual(AnnouncedData.UserNote.Slow, AnnouncedData.NoteOf(Settings(true, notes), "usuallyslow"));
++            // slow is not doubtful: still plausible, and not ignored
++            Assert.IsTrue(AnnouncedData.Plausible(Settings(true, notes), noted, noted.Files.First()));
++            var query = TestHelpers.CreateQuery(artist: "Artist", title: "Song", length: 200);
++            var search = Settings(true, notes);
++            Assert.IsTrue(ConditionSatisfactionPolicy.SearchFileSatisfies(search.NecessaryCond, noted, noted.Files.First(), query, search));
++        }
++    }
++}
+diff --git a/sockseek/Sockseek.Core/Search/SearchProjection/AnnouncedData.cs b/sockseek/Sockseek.Core/Search/SearchProjection/AnnouncedData.cs
+index c0e950d..940ef92 100644
+--- a/sockseek/Sockseek.Core/Search/SearchProjection/AnnouncedData.cs
++++ b/sockseek/Sockseek.Core/Search/SearchProjection/AnnouncedData.cs
+@@ -1,6 +1,7 @@
+ // Added 2026-12-11 by Bllly Shears for NAPIA: what every search result announces (format, size, length, bitrate, sample rate,
+ // bit depth) is checked before it is chosen (--announced-check), and the caller can say which users to prefer, rank last or
+ // ignore (--user-notes <file>). See ResultSorter (the two sort keys) and ConditionSatisfactionPolicy.SearchFileSatisfies.
++// Modified 2026-12-13 by Bllly Shears for NAPIA: "~name" in the notes file marks a user whose real speed is usually very low (CopyChoice).
+ using System.Collections.Concurrent;
+ using Sockseek.Core.Settings;
+ using Soulseek;
+@@ -120,7 +121,8 @@ public static class AnnouncedData
+ 
+     // ── users ────────────────────────────────────────────────────────────────
+ 
+-    public enum UserNote { None, Preferred, Doubtful, Ignored }
++    // NAPIA 2026-12-13: Slow ("~name"), a user whose real speed is usually very low (CopyChoice.NotSlow)
++    public enum UserNote { None, Preferred, Doubtful, Ignored, Slow }
+ 
+     private sealed record NoteFile(long CheckedAt, DateTime Stamp, Dictionary<string, UserNote> Notes);
+ 
+@@ -166,7 +168,7 @@ public static class AnnouncedData
+         {
+             if (line.Length < 2)
+                 continue;
+-            UserNote note = line[0] switch { '+' => UserNote.Preferred, '-' => UserNote.Doubtful, '!' => UserNote.Ignored, _ => UserNote.None };
++            UserNote note = line[0] switch { '+' => UserNote.Preferred, '-' => UserNote.Doubtful, '!' => UserNote.Ignored, '~' => UserNote.Slow, _ => UserNote.None };
+             if (note != UserNote.None)
+                 notes[line[1..]] = note;
+         }
+diff --git a/sockseek/Sockseek.Core/Search/SearchProjection/CopyChoice.cs b/sockseek/Sockseek.Core/Search/SearchProjection/CopyChoice.cs
+new file mode 100644
+index 0000000..dc968d1
+--- /dev/null
++++ b/sockseek/Sockseek.Core/Search/SearchProjection/CopyChoice.cs
+@@ -0,0 +1,48 @@
++// Added 2026-12-13 by Bllly Shears for NAPIA: two more sort keys for --announced-check, to choose better among the copies of the
++// same song. Measured on 515 downloads of the same 90 songs on 2026-12-11 (NAPIA's report "de quién bajar"): a FLAC lighter than
++// 880 kbps for its length turned out fake 26 % of the times (12 of 47), against 4 % of the heavier ones (9 of 223); and the files
++// whose user announced less than 1 MB/s took 56 s typical against 16 s. Both keys only order the results, never drop one: quiet
++// music (folk, acoustic) gives real light FLACs, and when every copy is light they all tie. See ResultSorter.
++using Sockseek.Core.Settings;
++using Soulseek;
++
++namespace Sockseek.Core.Services;
++
++public static class CopyChoice
++{
++    /// <summary>A FLAC of a CD (44.1 kHz, 16 bit) under this many kbps is light: 26 % fakes, against 4 % above.</summary>
++    internal const double LightLosslessKbps = 880;
++    /// <summary>The same as a share of the uncompressed size, so it works for any sample rate and bit depth (880 / 1411.2).</summary>
++    internal const double FullLosslessShare = LightLosslessKbps / 1411.2;
++    /// <summary>An announced upload speed under this (bytes per second) is slow: 56 s typical per song, against 16 s.</summary>
++    internal const int SlowUploadSpeed = 1_000_000;
++
++    /// <summary>
++    ///     A lossless file that weighs what a real one weighs for its length (true for anything else, and when its length or
++    ///     size is not announced: there is nothing to compare).
++    /// </summary>
++    public static bool FullLossless(Soulseek.File file)
++    {
++        if (!AnnouncedData.IsLossless(file.Filename))
++            return true;
++        int? measured = AnnouncedData.MeasuredBitrate(file.Size, file.Length);
++        if (measured == null)
++            return true;
++        double raw = (file.SampleRate is > 0 ? file.SampleRate.Value : 44100) * (file.BitDepth is > 0 ? file.BitDepth.Value : 16) * 2 / 1000.0;
++        return measured.Value >= raw * FullLosslessShare;
++    }
++
++    /// <summary>
++    ///     Neither its user announces less than 1 MB/s (0: not announced, not slow) nor NAPIA has noted the user as usually
++    ///     slow ("~name" in --user-notes, from the real speed of the user's last downloads).
++    /// </summary>
++    public static bool NotSlow(SearchSettings search, SearchResponse response)
++        => (response.UploadSpeed <= 0 || response.UploadSpeed >= SlowUploadSpeed)
++            && AnnouncedData.NoteOf(search, response.Username) != AnnouncedData.UserNote.Slow;
++
++    /// <summary>The last tiebreak by bitrate: a lossless file by what it weighs (heavier first), anything else as announced.</summary>
++    public static int TiebreakBitrate(Soulseek.File file)
++        => AnnouncedData.IsLossless(file.Filename) && AnnouncedData.MeasuredBitrate(file.Size, file.Length) is int measured
++            ? measured
++            : file.BitRate ?? 0;
++}
+diff --git a/sockseek/Sockseek.Core/Search/SearchProjection/ResultSorter.cs b/sockseek/Sockseek.Core/Search/SearchProjection/ResultSorter.cs
+index 9df3a9f..9944ae2 100644
+--- a/sockseek/Sockseek.Core/Search/SearchProjection/ResultSorter.cs
++++ b/sockseek/Sockseek.Core/Search/SearchProjection/ResultSorter.cs
+@@ -4,6 +4,9 @@
+ // free slot and a long queue last, only among results that are equal in everything that says which file is the right one (the matches, the format, the
+ // fast users, how many people share that same version): measured on 2026-12-11, above those it brought more wrong versions.
+ // The preferred bitrate is checked against the bitrate the size allows.
++// Modified 2026-12-13 by Bllly Shears for NAPIA: two more sort keys from CopyChoice (--announced-check), right after the preferred format: a lossless file
++// that weighs what a real one weighs goes before a light one, and a user who is not slow before one who is (announced under 1 MB/s, or "~name" in
++// --user-notes); and the last bitrate tiebreak of a lossless file is what it weighs. They only order the copies of the same song, never drop one.
+ using Sockseek.Core.Models;
+ using Soulseek;
+ using System.Collections.Concurrent;
+@@ -291,12 +294,14 @@ public static partial class ResultSorter
+                 ignoreStringSortConditions || strictArtist.Length == 0 || FileConditions.StringMatchesAnyPrepared(getStrictFullFilename(), strictArtist, boundarySkipWs: false),
+                 UseInfer ? getInferred().Count : 0,
+                 response.UploadSpeed / 1024 / 350,
+-                Search.AudioConditionsIgnored ? 0 : (file.BitRate ?? 0) / 80,
++                Search.AudioConditionsIgnored ? 0 : (Search.AnnouncedCheck ? CopyChoice.TiebreakBitrate(file) : file.BitRate ?? 0) / 80, // NAPIA patch
+                 StableTieBreaker(response.Username, filename),
+                 // NAPIA patch
+                 plausible: AnnouncedData.Plausible(Search, response, file),
+                 preferredUser: AnnouncedData.NoteOf(Search, response.Username) == AnnouncedData.UserNote.Preferred,
+-                shortQueue: !Search.AnnouncedCheck || response.HasFreeUploadSlot || response.QueueLength <= LongQueue);
++                shortQueue: !Search.AnnouncedCheck || response.HasFreeUploadSlot || response.QueueLength <= LongQueue,
++                fullLossless: !Search.AnnouncedCheck || CopyChoice.FullLossless(file),
++                notSlow: !Search.AnnouncedCheck || CopyChoice.NotSlow(Search, response));
+         }
+ 
+         private static FileConditions WithoutStringConditions(FileConditions conditions)
+@@ -448,7 +453,9 @@ public static partial class ResultSorter
+             int randomTiebreaker,
+             bool plausible = true,
+             bool preferredUser = false,
+-            bool shortQueue = true)
++            bool shortQueue = true,
++            bool fullLossless = true,
++            bool notSlow = true)
+         {
+             highFlags = PackHighFlags(
+                 userSuccessAboveDownrank,
+@@ -465,6 +472,8 @@ public static partial class ResultSorter
+                 lengthToleranceMatch,
+                 plausible,
+                 formatMatch,
++                fullLossless,
++                notSlow,
+                 bitrateMatch,
+                 sampleRateMatch,
+                 bitDepthMatch,
+@@ -537,6 +546,8 @@ public static partial class ResultSorter
+             bool lengthToleranceMatch,
+             bool plausible,
+             bool formatMatch,
++            bool fullLossless,
++            bool notSlow,
+             bool bitrateMatch,
+             bool sampleRateMatch,
+             bool bitDepthMatch,
+@@ -561,6 +572,9 @@ public static partial class ResultSorter
+                 // NAPIA: a result that is probably a fake is not worth its format or its bitrate.
+                 .Then(plausible)
+                 .Then(formatMatch)
++                // NAPIA: among the copies in the preferred format, a lossless file that weighs what a real one weighs, then a user who is not slow.
++                .Then(fullLossless)
++                .Then(notSlow)
+                 .Then(bitrateMatch)
+                 .Then(sampleRateMatch)
+                 .Then(bitDepthMatch)
+diff --git a/sockseek/Sockseek.Server/EngineEventDtoAdapter.cs b/sockseek/Sockseek.Server/EngineEventDtoAdapter.cs
+index b9077f7..278e06e 100644
+--- a/sockseek/Sockseek.Server/EngineEventDtoAdapter.cs
++++ b/sockseek/Sockseek.Server/EngineEventDtoAdapter.cs
+@@ -1,4 +1,5 @@
+ // Modified 2026-12-11 by Bllly Shears for NAPIA: the peer's queue length goes with every file candidate (PeerInfoDto.QueueLength).
++// Modified 2026-12-13 by Bllly Shears for NAPIA: download.started carries the first results of the song, in the order they were ranked (FirstCandidates).
+ using Soulseek;
+ using Sockseek.Core;
+ using Sockseek.Core.Jobs;
+@@ -99,7 +100,7 @@ public sealed class EngineEventDtoAdapter
+ 
+             PublishDiagnosticErrorIfNeeded(job);
+         };
+-        events.DownloadStarted += (song, candidate) => publish("download.started", new DownloadStartedEventDto(song.Id, song.DisplayId, song.WorkflowId, ToSongQueryDto(song.Query), ToFileCandidateDto(candidate)));
++        events.DownloadStarted += (song, candidate) => publish("download.started", new DownloadStartedEventDto(song.Id, song.DisplayId, song.WorkflowId, ToSongQueryDto(song.Query), ToFileCandidateDto(candidate), FirstCandidates(song))); // NAPIA patch
+         events.DownloadProgress += (song, transferred, total) => publish("download.progress", new DownloadProgressEventDto(song.Id, song.WorkflowId, transferred, total));
+         events.DownloadStateChanged += (song, state) => publish("download.state-changed", new DownloadStateChangedEventDto(song.Id, song.WorkflowId, state.ToString()));
+         events.DownloadAttemptFailed += (song, candidate, outputPath, attempt, maxAttempts, ex) => publish("download.attempt-failed", new DownloadAttemptFailedEventDto(
+@@ -184,6 +185,23 @@ public sealed class EngineEventDtoAdapter
+     private static int? Optional(int value)
+         => value >= 0 ? value : null;
+ 
++    /// <summary>NAPIA: how many of the ranked results go with download.started, so the choice can be studied afterwards.</summary>
++    public const int FirstCandidatesCount = 20;
++
++    /// <summary>NAPIA: the first ranked results of the song (null when there are none or the list is being replaced).</summary>
++    public static IReadOnlyList<FileCandidateDto>? FirstCandidates(SongJob song)
++    {
++        try
++        {
++            var candidates = song.Candidates;
++            return candidates is { Count: > 0 } ? candidates.Take(FirstCandidatesCount).Select(ToFileCandidateDto).ToList() : null;
++        }
++        catch (InvalidOperationException)
++        {
++            return null;
++        }
++    }
++
+     public static FileCandidateDto ToFileCandidateDto(FileCandidate candidate)
+         => new(
+             new FileCandidateRefDto(candidate.Username, candidate.Filename),

@@ -1,5 +1,5 @@
 diff --git a/Soulseek.NET/src/Messaging/Handlers/ServerMessageHandler.cs b/Soulseek.NET/src/Messaging/Handlers/ServerMessageHandler.cs
-index 3437fa6..9c7d7c4 100644
+index d96979a..8d3791f 100644
 --- a/Soulseek.NET/src/Messaging/Handlers/ServerMessageHandler.cs
 +++ b/Soulseek.NET/src/Messaging/Handlers/ServerMessageHandler.cs
 @@ -1,5 +1,8 @@
@@ -160,30 +160,63 @@ index 0000000..714619a
 +    }
 +}
 diff --git a/sockseek/README.md b/sockseek/README.md
-index 826112a..b2e7a47 100644
+index 826112a..e7b01d3 100644
 --- a/sockseek/README.md
 +++ b/sockseek/README.md
-@@ -1039,6 +1039,9 @@ sockseek daemon                 Start the HTTP/SignalR daemon instead of running
+@@ -1039,6 +1039,16 @@ sockseek daemon                 Start the HTTP/SignalR daemon instead of running
  --max-fallback-attempts <num>   Maximum fallback searches when no results are found (def: 8)
  -d, --desperate                 Equivalent to --fallback-level 3
  --no-remove-special-chars       Keep special characters in Soulseek search terms
 +--wildcard-retry                If a search finds nothing at all, retry it once with a
 +                                wildcard on every word (*rince *urple *ain): the server
 +                                drops searches with some words (NAPIA build)
++--announced-check               Check what each result announces before choosing: a lossy
++                                file counts at the bitrate its size and length allow, and
++                                results whose data do not add up (cut short, lossless at a
++                                video sample rate) are ranked last (NAPIA build)
++--user-notes <file>             A file with one user per line: +name to prefer among
++                                equals, -name to rank last, !name to ignore; name<TAB>path
++                                is about that one file (NAPIA build)
  --max-retries <num>             Max download retries per item (default: 10)
  --unknown-error-retries <num>   Extra retries for unknown/transient errors (default: 2)
  --fails-to-downrank <num>       Number of fails to downrank a user's shares (default: 1)
+diff --git a/sockseek/Sockseek.Api/Contracts/ServerResults.cs b/sockseek/Sockseek.Api/Contracts/ServerResults.cs
+index bfecb56..f0a2194 100644
+--- a/sockseek/Sockseek.Api/Contracts/ServerResults.cs
++++ b/sockseek/Sockseek.Api/Contracts/ServerResults.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-11 by Bllly Shears for NAPIA: the peer's queue length goes with every file candidate (PeerInfoDto.QueueLength).
+ namespace Sockseek.Api;
+ 
+ /// <summary>
+@@ -52,7 +53,8 @@ public sealed record AlbumFolderRefDto(
+ public sealed record PeerInfoDto(
+     string Username,
+     bool? HasFreeUploadSlot = null,
+-    int? UploadSpeed = null);
++    int? UploadSpeed = null,
++    int? QueueLength = null); // NAPIA patch (2026-12-11): the peer's queue, for --progress-json
+ 
+ /// <summary>
+ /// Raw search result row, primarily for diagnostics or advanced clients.
 diff --git a/sockseek/Sockseek.Cli/Help.Content.cs b/sockseek/Sockseek.Cli/Help.Content.cs
-index 49863e1..ff8c4ec 100644
+index 49863e1..d7b0f71 100644
 --- a/sockseek/Sockseek.Cli/Help.Content.cs
 +++ b/sockseek/Sockseek.Cli/Help.Content.cs
-@@ -113,6 +113,9 @@ public static partial class Help
+@@ -113,6 +113,16 @@ public static partial class Help
      --max-fallback-attempts <num>   Maximum fallback searches when no results are found (def: 8)
      -d, --desperate                 Equivalent to --fallback-level 3
      --no-remove-special-chars       Keep special characters in Soulseek search terms
 +    --wildcard-retry                If a search finds nothing at all, retry it once with a
 +                                    wildcard on every word (*rince *urple *ain): the server
 +                                    drops searches with some words (NAPIA build)
++    --announced-check               Check what each result announces before choosing: a lossy
++                                    file counts at the bitrate its size and length allow, and
++                                    results whose data do not add up (cut short, lossless at a
++                                    video sample rate) are ranked last (NAPIA build)
++    --user-notes <file>             A file with one user per line: +name to prefer among
++                                    equals, -name to rank last, !name to ignore; name<TAB>path
++                                    is about that one file (NAPIA build)
      --max-retries <num>             Max download retries per item (default: 10)
      --unknown-error-retries <num>   Extra retries for unknown/transient errors (default: 2)
      --fails-to-downrank <num>       Number of fails to downrank a user's shares (default: 1)
@@ -210,15 +243,16 @@ index c6b8c52..32407c2 100644
          {
              output.ConfigureLiveRendering(cliSettings, engineSettings.LogLevel);
 diff --git a/sockseek/Sockseek.Cli/Utilities/JsonStreamProgressReporter.cs b/sockseek/Sockseek.Cli/Utilities/JsonStreamProgressReporter.cs
-index 0de5720..61906ff 100644
+index 0de5720..7f5f8ac 100644
 --- a/sockseek/Sockseek.Cli/Utilities/JsonStreamProgressReporter.cs
 +++ b/sockseek/Sockseek.Cli/Utilities/JsonStreamProgressReporter.cs
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
 +// Modified 2026-12-10 by Bllly Shears for NAPIA: reports the server's excluded search phrases ("excluded_phrases").
++// Modified 2026-12-11 by Bllly Shears for NAPIA: download_start carries what the peer announces (bitrate, length, sample rate, bit depth, free slot, speed, queue) and its doubt.
  using System.Text.Json;
  using System.Text.Json.Serialization;
  using Sockseek.Core;
-@@ -84,6 +85,12 @@ public class JsonStreamProgressReporter
+@@ -84,6 +86,12 @@ public class JsonStreamProgressReporter
          };
      }
  
@@ -231,6 +265,354 @@ index 0de5720..61906ff 100644
      private void ReportTrackList(IEnumerable<SongJob> songs)
      {
          var list = songs.ToList();
+@@ -135,6 +143,16 @@ public class JsonStreamProgressReporter
+             filename  = candidate.Filename,
+             size      = candidate.File.Size,
+             extension = GetExtension(candidate.Filename),
++            // NAPIA: what the peer announces, and what does not add up in it (AnnouncedData.Doubt)
++            bitRate     = candidate.File.BitRate,
++            length      = candidate.File.Length,
++            sampleRate  = candidate.File.SampleRate,
++            bitDepth    = candidate.File.BitDepth,
++            vbr         = candidate.File.IsVariableBitRate,
++            freeSlot    = candidate.Response.HasFreeUploadSlot,
++            uploadSpeed = candidate.Response.UploadSpeed,
++            queueLength = candidate.Response.QueueLength,
++            doubt       = Sockseek.Core.Services.AnnouncedData.Doubt(candidate.File),
+         });
+     }
+ 
+@@ -148,6 +166,17 @@ public class JsonStreamProgressReporter
+             filename = song.Candidate.Filename,
+             size = song.Candidate.Size,
+             extension = GetExtension(song.Candidate.Filename),
++            // NAPIA: what the peer announces, and what does not add up in it (AnnouncedData.Doubt)
++            bitRate = song.Candidate.BitRate,
++            length = song.Candidate.Length,
++            sampleRate = song.Candidate.SampleRate,
++            bitDepth = Attribute(song.Candidate, "BitDepth"),
++            vbr = Attribute(song.Candidate, "VariableBitRate") is int vbr ? vbr != 0 : (bool?)null,
++            freeSlot = song.Candidate.Peer.HasFreeUploadSlot,
++            uploadSpeed = song.Candidate.Peer.UploadSpeed,
++            queueLength = song.Candidate.Peer.QueueLength,
++            doubt = Sockseek.Core.Services.AnnouncedData.Doubt(song.Candidate.Filename, song.Candidate.Size, song.Candidate.Length,
++                song.Candidate.BitRate, song.Candidate.SampleRate, Attribute(song.Candidate, "BitDepth")),
+         });
+     }
+ 
+@@ -317,6 +346,9 @@ public class JsonStreamProgressReporter
+         }
+     }
+ 
++    private static int? Attribute(FileCandidateDto candidate, string type)
++        => candidate.Attributes?.FirstOrDefault(a => a.Type == type)?.Value;
++
+     private static string? GetExtension(string filename)
+     {
+         var ext = Path.GetExtension(filename);
+diff --git a/sockseek/Sockseek.Core.Tests/AnnouncedDataTests.cs b/sockseek/Sockseek.Core.Tests/AnnouncedDataTests.cs
+new file mode 100644
+index 0000000..58cd9f1
+--- /dev/null
++++ b/sockseek/Sockseek.Core.Tests/AnnouncedDataTests.cs
+@@ -0,0 +1,297 @@
++// Added 2026-12-11 by Bllly Shears for NAPIA: --announced-check and --user-notes (AnnouncedData).
++using Microsoft.VisualStudio.TestTools.UnitTesting;
++using Soulseek;
++using System.Collections.Concurrent;
++using File = Soulseek.File;
++
++namespace Tests.AnnouncedDataTests
++{
++    [TestClass]
++    public class AnnouncedDataTests
++    {
++        // the size of a file of that many kbps and seconds
++        private static long Bytes(int kbps, int seconds) => (long)kbps * 1000 / 8 * seconds;
++
++        private static File Mp3(int? bitrate, int measuredKbps, int? length = 200)
++            => TestHelpers.CreateSlFile("Music\\Artist - Song.mp3", size: Bytes(measuredKbps, length ?? 200), bitrate: bitrate, length: length);
++
++        private static File Lossless(string ext, int measuredKbps, int? sampleRate = null, int? bitDepth = null, int? length = 200)
++            => TestHelpers.CreateSlFile($"Music\\Artist - Song.{ext}", size: Bytes(measuredKbps, length ?? 200), length: length, sampleRate: sampleRate, bitDepth: bitDepth);
++
++        [TestMethod]
++        [DataRow(320, 320, 320, DisplayName = "a real 320 stays 320")]
++        [DataRow(320, 317, 320, DisplayName = "the length comes in whole seconds: a hair under is still 320")]
++        [DataRow(320, 192, 192, DisplayName = "a 320 that weighs like a 192 is a 192")]
++        [DataRow(320, 245, 245, DisplayName = "a VBR that announces its first frame counts at its average")]
++        [DataRow(128, 320, 128, DisplayName = "a big cover does not raise the bitrate")]
++        public void EffectiveBitrate_OfALossyFile_IsCappedByItsSize(int announced, int measured, int expected)
++            => Assert.AreEqual(expected, AnnouncedData.EffectiveBitrate(Mp3(announced, measured)));
++
++        [TestMethod]
++        public void EffectiveBitrate_WithNothingAnnounced_IsTheOneTheSizeGives()
++        {
++            Assert.AreEqual(128, AnnouncedData.EffectiveBitrate(Mp3(null, 128)));
++            Assert.AreEqual(320, AnnouncedData.EffectiveBitrate(Mp3(null, 318)));
++            Assert.AreEqual(245, AnnouncedData.EffectiveBitrate(Mp3(null, 245)));
++        }
++
++        [TestMethod]
++        public void EffectiveBitrate_WithoutLength_IsTheAnnouncedOne()
++        {
++            var file = TestHelpers.CreateSlFile("Music\\Artist - Song.mp3", size: 1000, bitrate: 320);
++            Assert.AreEqual(320, AnnouncedData.EffectiveBitrate(file));
++            Assert.IsNull(AnnouncedData.EffectiveBitrate(TestHelpers.CreateSlFile("Music\\Artist - Song.mp3", size: 1000)));
++        }
++
++        [TestMethod]
++        public void EffectiveBitrate_OfALosslessFile_IsNotTouched()
++        {
++            // an old mono recording in FLAC weighs very little and is still lossless
++            var file = TestHelpers.CreateSlFile("Music\\Artist - Song.flac", size: Bytes(300, 200), bitrate: 900, length: 200);
++            Assert.AreEqual(900, AnnouncedData.EffectiveBitrate(file));
++            Assert.IsNull(AnnouncedData.EffectiveBitrate(Lossless("flac", 300)));
++        }
++
++        [TestMethod]
++        public void Doubt_ALossyFileFarTooLightForItsBitrate_IsCutShort()
++        {
++            Assert.AreEqual(AnnouncedData.DoubtTruncated, AnnouncedData.Doubt(Mp3(320, 150)));
++            Assert.IsNull(AnnouncedData.Doubt(Mp3(320, 245)));
++            Assert.IsNull(AnnouncedData.Doubt(Mp3(320, 320)));
++            Assert.IsNull(AnnouncedData.Doubt(Mp3(null, 100)));
++        }
++
++        [TestMethod]
++        public void Doubt_ALightFlac_IsCutShort()
++        {
++            Assert.AreEqual(AnnouncedData.DoubtLight, AnnouncedData.Doubt(Lossless("flac", 300)));
++            Assert.AreEqual(AnnouncedData.DoubtLight, AnnouncedData.Doubt(Lossless("flac", 300, 44100, 16)));
++            // real music in FLAC: 442 to 1085 kbps measured on 860 files
++            Assert.IsNull(AnnouncedData.Doubt(Lossless("flac", 442, 44100, 16)));
++            Assert.IsNull(AnnouncedData.Doubt(Lossless("flac", 950)));
++            // hi-res: the same share of a much bigger uncompressed size
++            Assert.AreEqual(AnnouncedData.DoubtLight, AnnouncedData.Doubt(Lossless("flac", 1000, 96000, 24)));
++            Assert.IsNull(AnnouncedData.Doubt(Lossless("flac", 2900, 96000, 24)));
++        }
++
++        [TestMethod]
++        public void Doubt_AWavLighterThanUncompressed_IsCutShort()
++        {
++            Assert.IsNull(AnnouncedData.Doubt(Lossless("wav", 1411)));
++            Assert.IsNull(AnnouncedData.Doubt(Lossless("aiff", 1411, 44100, 16)));
++            Assert.AreEqual(AnnouncedData.DoubtLight, AnnouncedData.Doubt(Lossless("wav", 700)));
++            Assert.AreEqual(AnnouncedData.DoubtLight, AnnouncedData.Doubt(Lossless("wav", 1411, 44100, 24)));
++            Assert.IsNull(AnnouncedData.Doubt(Lossless("wav", 2116, 44100, 24)));
++        }
++
++        [TestMethod]
++        public void Doubt_LosslessAtAVideoSampleRate()
++        {
++            Assert.AreEqual(AnnouncedData.DoubtVideoRate, AnnouncedData.Doubt(Lossless("flac", 950, 48000, 16)));
++            Assert.AreEqual(AnnouncedData.DoubtVideoRate, AnnouncedData.Doubt(Lossless("flac", 950, 48000)));
++            Assert.AreEqual(AnnouncedData.DoubtVideoRate, AnnouncedData.Doubt(Lossless("flac", 700, 32000, 16)));
++            Assert.IsNull(AnnouncedData.Doubt(Lossless("flac", 1700, 48000, 24)));
++            Assert.IsNull(AnnouncedData.Doubt(Lossless("flac", 950, 44100, 16)));
++            // a WAV announces nothing, but 1536 kbps is 48 kHz at 16 bit
++            Assert.AreEqual(AnnouncedData.DoubtVideoRate, AnnouncedData.Doubt(Lossless("wav", 1536)));
++            Assert.IsNull(AnnouncedData.Doubt(Lossless("wav", 2304)));
++        }
++
++        [TestMethod]
++        public void Doubt_WithoutLength_ThereIsNothingToCheck()
++        {
++            Assert.IsNull(AnnouncedData.Doubt(TestHelpers.CreateSlFile("Music\\Artist - Song.flac", size: 1000)));
++            Assert.IsNull(AnnouncedData.Doubt(TestHelpers.CreateSlFile("Music\\Artist - Song.mp3", size: 1000, bitrate: 320)));
++        }
++
++        [TestMethod]
++        public void ParseNotes_ReadsOneUserPerLineWithItsSign()
++        {
++            var notes = AnnouncedData.ParseNotes(["+good one", "-faker", "!junk,with;signs", "", "plain", "+"]);
++            Assert.AreEqual(3, notes.Count);
++            Assert.AreEqual(AnnouncedData.UserNote.Preferred, notes["good one"]);
++            Assert.AreEqual(AnnouncedData.UserNote.Doubtful, notes["faker"]);
++            Assert.AreEqual(AnnouncedData.UserNote.Ignored, notes["junk,with;signs"]);
++        }
++
++        [TestMethod]
++        public void NotesFrom_AMissingFile_IsNoNotes()
++            => Assert.AreEqual(0, AnnouncedData.NotesFrom(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".txt")).Count);
++    }
++
++    [TestClass]
++    public class AnnouncedSortTests
++    {
++        private static long Bytes(int kbps, int seconds) => (long)kbps * 1000 / 8 * seconds;
++
++        private static SearchResponse By(string user, File file, bool freeSlot = true, int speed = 500 * 1024, int queue = 0)
++            => new(user, 1, freeSlot, speed, queue, new List<File> { file });
++
++        private static File Song(string ext, int kbps, int? bitrate = null, int? sampleRate = null, int? bitDepth = null)
++            => TestHelpers.CreateSlFile($"Music\\Artist\\Artist - Song.{ext}", size: Bytes(kbps, 200), bitrate: bitrate, length: 200, sampleRate: sampleRate, bitDepth: bitDepth);
++
++        private static SearchSettings Settings(bool check = true, string? notes = null, params string[] prefFormats)
++        {
++            var search = TestHelpers.CreateDefaultSettings().Download.Search;
++            search.AnnouncedCheck = check;
++            search.UserNotes = notes;
++            if (prefFormats.Length > 0)
++                search.PreferredCond.Formats = prefFormats;
++            return search;
++        }
++
++        private static List<string> Order(SearchSettings search, params SearchResponse[] responses)
++            => ResultSorter.OrderedResults(
++                    responses.Select(r => (r, r.Files.First())).ToList(),
++                    TestHelpers.CreateQuery(artist: "Artist", title: "Song", length: 200),
++                    search,
++                    new ConcurrentDictionary<string, int>())
++                .Select(x => x.response.Username).ToList();
++
++        private static string NotesFile(params string[] lines)
++        {
++            string path = Path.Combine(Path.GetTempPath(), "sockseek-notes-" + Guid.NewGuid() + ".txt");
++            System.IO.File.WriteAllLines(path, lines);
++            return path;
++        }
++
++        [TestMethod]
++        public void ADoubtfulLosslessFile_GoesAfterAPlausibleMp3_EvenWhenLosslessIsPreferred()
++        {
++            var video = By("video", Song("wav", 1536));
++            var mp3 = By("mp3", Song("mp3", 320, bitrate: 320));
++            var search = Settings(true, null, "flac", "wav");
++
++            CollectionAssert.AreEqual(new[] { "mp3", "video" }, Order(search, video, mp3));
++            // without the check, the preferred format wins as before
++            CollectionAssert.AreEqual(new[] { "video", "mp3" }, Order(Settings(false, null, "flac", "wav"), video, mp3));
++        }
++
++        [TestMethod]
++        public void APlausibleLosslessFile_StillGoesFirst()
++        {
++            var flac = By("flac", Song("flac", 950, sampleRate: 44100, bitDepth: 16));
++            var cut = By("cut", Song("flac", 250, sampleRate: 44100, bitDepth: 16));
++            var mp3 = By("mp3", Song("mp3", 320, bitrate: 320));
++
++            CollectionAssert.AreEqual(new[] { "flac", "mp3", "cut" }, Order(Settings(true, null, "flac", "wav"), cut, mp3, flac));
++        }
++
++        [TestMethod]
++        public void TheSongItself_StillComesBeforePlausibility()
++        {
++            // identity first: a doubtful file of the song beats a plausible file of another song
++            var other = TestHelpers.CreateSlFile("Music\\Artist\\Artist - Another.flac", size: Bytes(950, 200), length: 200, sampleRate: 44100, bitDepth: 16);
++            var video = Song("flac", 950, sampleRate: 48000, bitDepth: 16);
++
++            CollectionAssert.AreEqual(new[] { "song", "other" }, Order(Settings(true, null, "flac"), By("other", other), By("song", video)));
++        }
++
++        [TestMethod]
++        public void A320ThatWeighsLikeA192_LosesToARealOne()
++        {
++            var search = Settings();
++            search.PreferredCond.MinBitrate = 320;
++            var liar = By("liar", Song("mp3", 192, bitrate: 320), speed: 900 * 1024);
++            var real = By("real", Song("mp3", 320, bitrate: 320), speed: 100 * 1024);
++
++            CollectionAssert.AreEqual(new[] { "real", "liar" }, Order(search, liar, real));
++        }
++
++        [TestMethod]
++        public void A320ThatWeighsLikeA192_DoesNotPassMinBitrate320()
++        {
++            var search = Settings();
++            search.NecessaryCond.MinBitrate = 320;
++            var liar = Song("mp3", 192, bitrate: 320);
++            var query = TestHelpers.CreateQuery(artist: "Artist", title: "Song", length: 200);
++
++            Assert.IsFalse(ConditionSatisfactionPolicy.SearchFileSatisfies(search.NecessaryCond, By("liar", liar), liar, query, search));
++            Assert.IsTrue(ConditionSatisfactionPolicy.SearchFileSatisfies(search.NecessaryCond, By("liar", liar), liar, query, Settings(false)));
++            Assert.IsTrue(ConditionSatisfactionPolicy.SearchFileSatisfies(search.NecessaryCond, By("liar", liar), liar, query));
++            var real = Song("mp3", 318, bitrate: 320);
++            Assert.IsTrue(ConditionSatisfactionPolicy.SearchFileSatisfies(search.NecessaryCond, By("real", real), real, query, search));
++        }
++
++        [TestMethod]
++        public void UserNotes_ADoubtfulUsersFlac_GoesAfterAnyoneElsesMp3()
++        {
++            string notes = NotesFile("-faker", "+good");
++            var faker = By("faker", Song("flac", 950, sampleRate: 44100, bitDepth: 16));
++            var mp3 = By("someone", Song("mp3", 320, bitrate: 320));
++
++            CollectionAssert.AreEqual(new[] { "someone", "faker" }, Order(Settings(false, notes, "flac"), faker, mp3));
++        }
++
++        [TestMethod]
++        public void UserNotes_APreferredUser_GoesFirstOnlyAmongEquals()
++        {
++            string notes = NotesFile("+good");
++            var good = By("good", Song("mp3", 320, bitrate: 320), speed: 100 * 1024);
++            var other = By("other", Song("mp3", 320, bitrate: 320), speed: 500 * 1024);
++            var fast = By("fast", Song("mp3", 320, bitrate: 320), speed: 5000 * 1024);
++            var flac = By("flac", Song("flac", 950, sampleRate: 44100, bitDepth: 16), speed: 100 * 1024);
++            var search = Settings(true, notes, "flac");
++
++            CollectionAssert.AreEqual(new[] { "good", "other" }, Order(search, other, good));
++            // a better format, a much faster user and a free slot still count more than being preferred
++            CollectionAssert.AreEqual(new[] { "flac", "fast", "good", "other" }, Order(search, other, fast, good, flac));
++            var queued = By("good", Song("mp3", 320, bitrate: 320), freeSlot: false, queue: 3);
++            CollectionAssert.AreEqual(new[] { "other", "good" }, Order(search, queued, other));
++        }
++
++        [TestMethod]
++        public void UserNotes_APreferredUser_DoesNotBeatABetterNameMatch()
++        {
++            // measured on 2026-12-11: preferring known users above the name matches brought more wrong versions
++            string notes = NotesFile("+good");
++            File loose = TestHelpers.CreateSlFile("Music\\Mixes\\Song.mp3", size: Bytes(320, 200), bitrate: 320, length: 200);
++            var good = By("good", loose);
++            var other = By("other", Song("mp3", 320, bitrate: 320));
++
++            CollectionAssert.AreEqual(new[] { "other", "good" }, Order(Settings(true, notes), good, other));
++        }
++
++        [TestMethod]
++        public void UserNotes_AnIgnoredUser_NeverSatisfies()
++        {
++            string notes = NotesFile("!junk");
++            var search = Settings(false, notes);
++            var file = Song("mp3", 320, bitrate: 320);
++            var query = TestHelpers.CreateQuery(artist: "Artist", title: "Song", length: 200);
++
++            Assert.IsFalse(ConditionSatisfactionPolicy.SearchFileSatisfies(search.NecessaryCond, By("junk", file), file, query, search));
++            Assert.IsTrue(ConditionSatisfactionPolicy.SearchFileSatisfies(search.NecessaryCond, By("other", file), file, query, search));
++        }
++
++        [TestMethod]
++        public void UserNotes_AFileNotedAsAFake_IsIgnoredAndTheUsersOtherFilesAreNot()
++        {
++            var fake = Song("mp3", 320, bitrate: 320);
++            var other = TestHelpers.CreateSlFile("Music\\Artist - Other Song.mp3", length: 200, size: 320 * 1000 / 8 * 200, bitrate: 320);
++            string notes = NotesFile("+big library", "!big library\t" + fake.Filename, "-big library\tMusic\\Artist - Doubtful.mp3");
++            var search = Settings(false, notes);
++            var query = TestHelpers.CreateQuery(artist: "Artist", title: "Song", length: 200);
++
++            Assert.AreEqual(AnnouncedData.UserNote.Ignored, AnnouncedData.NoteOf(search, "big library", fake.Filename));
++            Assert.AreEqual(AnnouncedData.UserNote.Preferred, AnnouncedData.NoteOf(search, "big library", other.Filename));
++            Assert.AreEqual(AnnouncedData.UserNote.Doubtful, AnnouncedData.NoteOf(search, "big library", "Music\\Artist - Doubtful.mp3"));
++            // the same file name from someone else is someone else's file
++            Assert.AreEqual(AnnouncedData.UserNote.None, AnnouncedData.NoteOf(search, "other", fake.Filename));
++            Assert.IsFalse(ConditionSatisfactionPolicy.SearchFileSatisfies(search.NecessaryCond, By("big library", fake), fake, query, search));
++            Assert.IsTrue(ConditionSatisfactionPolicy.SearchFileSatisfies(search.NecessaryCond, By("other", fake), fake, query, search));
++            Assert.IsTrue(AnnouncedData.Plausible(search, By("big library", other), other));
++        }
++
++        [TestMethod]
++        public void WithNoFreeSlot_ALongQueueGoesLast()
++        {
++            var longQueue = By("long", Song("mp3", 320, bitrate: 320), freeSlot: false, speed: 600 * 1024, queue: 400);
++            var shortQueue = By("short", Song("mp3", 320, bitrate: 320), freeSlot: false, speed: 100 * 1024, queue: 4);
++
++            CollectionAssert.AreEqual(new[] { "short", "long" }, Order(Settings(), longQueue, shortQueue));
++            // without the check, the faster one first, as before
++            CollectionAssert.AreEqual(new[] { "long", "short" }, Order(Settings(false), longQueue, shortQueue));
++        }
++    }
++}
 diff --git a/sockseek/Sockseek.Core.Tests/FileConditionsTests.cs b/sockseek/Sockseek.Core.Tests/FileConditionsTests.cs
 index 346b501..0d86bdd 100644
 --- a/sockseek/Sockseek.Core.Tests/FileConditionsTests.cs
@@ -532,6 +914,40 @@ index ff220d2..f80c83e 100644
  
                      if (matches && (options.FileFilter?.Invoke(file) ?? true))
                      {
+diff --git a/sockseek/Sockseek.Core/Matching/ConditionSatisfactionPolicy.cs b/sockseek/Sockseek.Core/Matching/ConditionSatisfactionPolicy.cs
+index 0fb173f..9b5feaa 100644
+--- a/sockseek/Sockseek.Core/Matching/ConditionSatisfactionPolicy.cs
++++ b/sockseek/Sockseek.Core/Matching/ConditionSatisfactionPolicy.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-11 by Bllly Shears for NAPIA: SearchFileSatisfies takes the search settings (--announced-check, --user-notes).
+ using Sockseek.Core.Jobs;
+ using Sockseek.Core.Models;
+ using Sockseek.Core.Settings;
+@@ -21,12 +22,22 @@ internal static class ConditionSatisfactionPolicy
+         public bool Satisfied => !FailedAboveMaximum && !FailedBelowMinimum;
+     }
+ 
++    // NAPIA: with `search`, --announced-check takes a lossy file at the bitrate its size allows, and a user the notes
++    // file says to ignore (--user-notes), or a file it says to ignore, never satisfies.
+     internal static bool SearchFileSatisfies(
+         FileConditions conditions,
+         SearchResponse? response,
+         Soulseek.File file,
+-        SongQuery? query)
+-        => conditions.FileSatisfies(ConditionFile.From(file), query, response, filenameChecks: true, checkUser: true);
++        SongQuery? query,
++        SearchSettings? search = null)
++    {
++        var conditionFile = ConditionFile.From(file);
++        if (search?.AnnouncedCheck == true)
++            conditionFile = conditionFile with { Bitrate = AnnouncedData.EffectiveBitrate(file) };
++        if (search != null && response != null && AnnouncedData.NoteOf(search, response.Username, file.Filename) == AnnouncedData.UserNote.Ignored)
++            return false;
++        return conditions.FileSatisfies(conditionFile, query, response, filenameChecks: true, checkUser: true);
++    }
+ 
+     internal static bool LocalFileSatisfies(
+         FileConditions conditions,
 diff --git a/sockseek/Sockseek.Core/Matching/Conditions/FileConditions.cs b/sockseek/Sockseek.Core/Matching/Conditions/FileConditions.cs
 index e2c6cf3..1e821e0 100644
 --- a/sockseek/Sockseek.Core/Matching/Conditions/FileConditions.cs
@@ -694,16 +1110,236 @@ index 17d5e7c..b63492e 100644
  
          if (effectiveQuery.Artist.Length > 3 && query.Title.Length > 0)
              yield return new Variant(effectiveQuery.Artist, new FileConditions(conditions), timeout);
+diff --git a/sockseek/Sockseek.Core/Search/SearchProjection/AnnouncedData.cs b/sockseek/Sockseek.Core/Search/SearchProjection/AnnouncedData.cs
+new file mode 100644
+index 0000000..c0e950d
+--- /dev/null
++++ b/sockseek/Sockseek.Core/Search/SearchProjection/AnnouncedData.cs
+@@ -0,0 +1,191 @@
++// Added 2026-12-11 by Bllly Shears for NAPIA: what every search result announces (format, size, length, bitrate, sample rate,
++// bit depth) is checked before it is chosen (--announced-check), and the caller can say which users to prefer, rank last or
++// ignore (--user-notes <file>). See ResultSorter (the two sort keys) and ConditionSatisfactionPolicy.SearchFileSatisfies.
++using System.Collections.Concurrent;
++using Sockseek.Core.Settings;
++using Soulseek;
++
++namespace Sockseek.Core.Services;
++
++/// <summary>
++///     NAPIA: the data a peer announces for a file can be checked against itself before downloading anything. A lossy file
++///     weighs its bitrate times its length, so its size says what bitrate it really has; a lossless file that weighs far less
++///     than its format allows is cut short; and a lossless file at 48 kHz/16 bit or at 32 kHz is nearly always the audio of a
++///     video (measured on 4,583 graded files on 2026-12-11: 82 of 97 WAV/AIFF at 48 kHz/16 bit came from a lossy source,
++///     against 9 of 155 at 44.1 kHz). Nothing here can tell an MP3 re-encoded to 320 from a real one: that needs the audio.
++/// </summary>
++public static class AnnouncedData
++{
++    /// <summary>A lossy file announcing more than its size allows is taken at what the size allows (10 % of slack).</summary>
++    internal const double BitrateSlack = 0.90;
++    /// <summary>A lossy file weighing less than this share of what it announces is cut short or mislabelled.</summary>
++    internal const double TruncatedShare = 0.60;
++    /// <summary>FLAC and the like: below this share of the uncompressed size the file is cut short (real music: 0.31 to 0.77).</summary>
++    internal const double LightLosslessShare = 0.28;
++    /// <summary>WAV and AIFF are not compressed: anything lighter is cut short (or mono).</summary>
++    internal const double LightPcmShare = 0.90;
++
++    private static readonly HashSet<string> Pcm = new(StringComparer.OrdinalIgnoreCase) { "wav", "aiff", "aif" };
++    private static readonly HashSet<string> Packed = new(StringComparer.OrdinalIgnoreCase) { "flac", "alac", "ape", "wv" };
++
++    public const string DoubtTruncated = "truncated";
++    public const string DoubtLight = "light";
++    public const string DoubtVideoRate = "videoRate";
++
++    private static string Ext(string filename)
++    {
++        int dot = filename.LastIndexOf('.');
++        return dot < 0 || dot < filename.LastIndexOfAny(['\\', '/']) ? "" : filename[(dot + 1)..];
++    }
++
++    public static bool IsLossless(string filename)
++    {
++        string ext = Ext(filename);
++        return Pcm.Contains(ext) || Packed.Contains(ext);
++    }
++
++    /// <summary>The bitrate the size and the length give (kbps), or null when one of them is missing.</summary>
++    public static int? MeasuredBitrate(long size, int? length)
++        => size > 0 && length is > 0 ? (int)Math.Round(size * 8.0 / 1000.0 / length.Value) : null;
++
++    /// <summary>
++    ///     The bitrate that counts for the conditions. Lossless: the announced one. Lossy: the announced one unless the file
++    ///     is too light for it (a "320" that weighs like a 192 is a 192); with nothing announced, the one the size gives.
++    /// </summary>
++    public static int? EffectiveBitrate(Soulseek.File file)
++    {
++        if (IsLossless(file.Filename))
++            return file.BitRate;
++        int? measured = MeasuredBitrate(file.Size, file.Length);
++        if (measured == null)
++            return file.BitRate;
++        if (file.BitRate is not > 0)
++            return Snap(measured.Value);
++        return measured.Value < file.BitRate.Value * BitrateSlack ? measured : file.BitRate;
++    }
++
++    private static readonly int[] StandardRates = [96, 112, 128, 160, 192, 224, 256, 320];
++
++    /// <summary>A measured bitrate within 4 % of a standard one is that one (the length comes in whole seconds).</summary>
++    private static int Snap(int measured)
++    {
++        foreach (int rate in StandardRates)
++            if (Math.Abs(measured - rate) <= rate * 0.04)
++                return rate;
++        return measured;
++    }
++
++    /// <summary>What does not add up in the announced data, or null. A doubtful file is ranked after the rest, never dropped.</summary>
++    public static string? Doubt(Soulseek.File file)
++        => Doubt(file.Filename, file.Size, file.Length, file.BitRate, file.SampleRate, file.BitDepth);
++
++    public static string? Doubt(string filename, long size, int? length, int? bitRate, int? sampleRate, int? bitDepth)
++    {
++        string ext = Ext(filename);
++        int? measured = MeasuredBitrate(size, length);
++        bool pcm = Pcm.Contains(ext), packed = Packed.Contains(ext);
++
++        if (!pcm && !packed)
++            return measured != null && bitRate is > 0 && measured.Value < bitRate.Value * TruncatedShare ? DoubtTruncated : null;
++
++        int? rate = sampleRate is > 0 ? sampleRate : null;
++        int? depth = bitDepth is > 0 ? bitDepth : null;
++        if (pcm && measured != null && rate == null)
++            (rate, depth) = PcmFormatOf(measured.Value, depth);
++
++        if (measured != null)
++        {
++            double raw = (rate ?? 44100) * (depth ?? 16) * 2 / 1000.0;
++            if (measured.Value < raw * (pcm ? LightPcmShare : LightLosslessShare))
++                return DoubtLight;
++        }
++
++        if (rate is > 0 and <= 32000 || (rate == 48000 && (depth ?? 16) <= 16))
++            return DoubtVideoRate;
++        return null;
++    }
++
++    /// <summary>A WAV or AIFF is not compressed: its bitrate says its sample rate and bit depth (1411 = 44.1/16, 1536 = 48/16).</summary>
++    private static (int? rate, int? depth) PcmFormatOf(int measured, int? depth)
++    {
++        (int rate, int depth)[] formats = [(44100, 16), (48000, 16), (44100, 24), (48000, 24), (88200, 24), (96000, 24), (32000, 16)];
++        foreach (var f in formats)
++        {
++            double raw = f.rate * f.depth * 2 / 1000.0;
++            if ((depth == null || depth == f.depth) && Math.Abs(measured - raw) <= raw * 0.01)
++                return (f.rate, f.depth);
++        }
++        return (null, depth);
++    }
++
++    // ── users ────────────────────────────────────────────────────────────────
++
++    public enum UserNote { None, Preferred, Doubtful, Ignored }
++
++    private sealed record NoteFile(long CheckedAt, DateTime Stamp, Dictionary<string, UserNote> Notes);
++
++    private static readonly ConcurrentDictionary<string, NoteFile> noteFiles = new();
++    private static readonly Dictionary<string, UserNote> noNotes = new();
++    /// <summary>The file is looked at again at most this often (every result of every search asks for its user's note).</summary>
++    private const long RecheckMs = 2000;
++
++    /// <summary>
++    ///     The notes file: one user per line, with a sign in front. "+name" delivers good files fast (preferred among equals),
++    ///     "-name" has shared fakes (ranked after everyone else) and "!name" is ignored altogether. A name followed by a tab
++    ///     and a file's full remote path is about that one file ("!name\tpath": a file already downloaded and found to be a
++    ///     fake is never offered again, while the rest of that user's files stay as they were). Read again when it changes,
++    ///     so the caller can keep it current while sockseek runs.
++    /// </summary>
++    internal static Dictionary<string, UserNote> NotesFrom(string? path)
++    {
++        if (string.IsNullOrWhiteSpace(path))
++            return noNotes;
++        long now = Environment.TickCount64;
++        if (noteFiles.TryGetValue(path, out var cached) && now - cached.CheckedAt < RecheckMs)
++            return cached.Notes;
++        try
++        {
++            DateTime stamp = System.IO.File.GetLastWriteTimeUtc(path);
++            var notes = cached != null && cached.Stamp == stamp ? cached.Notes : ParseNotes(System.IO.File.ReadAllLines(path));
++            noteFiles[path] = new NoteFile(now, stamp, notes);
++            return notes;
++        }
++        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
++        {
++            // being written right now, or gone: what was read last time still stands
++            var notes = cached?.Notes ?? noNotes;
++            noteFiles[path] = new NoteFile(now, cached?.Stamp ?? default, notes);
++            return notes;
++        }
++    }
++
++    internal static Dictionary<string, UserNote> ParseNotes(IEnumerable<string> lines)
++    {
++        var notes = new Dictionary<string, UserNote>(StringComparer.Ordinal);
++        foreach (string line in lines)
++        {
++            if (line.Length < 2)
++                continue;
++            UserNote note = line[0] switch { '+' => UserNote.Preferred, '-' => UserNote.Doubtful, '!' => UserNote.Ignored, _ => UserNote.None };
++            if (note != UserNote.None)
++                notes[line[1..]] = note;
++        }
++        return notes;
++    }
++
++    public static UserNote NoteOf(SearchSettings search, string username)
++        => NotesFrom(search.UserNotes).GetValueOrDefault(username, UserNote.None);
++
++    /// <summary>The note of one file of a user if it has its own ("name\tpath"), else the user's.</summary>
++    public static UserNote NoteOf(SearchSettings search, string username, string filename)
++    {
++        var notes = NotesFrom(search.UserNotes);
++        if (notes.Count == 0)
++            return UserNote.None;
++        return notes.TryGetValue(username + "\t" + filename, out var ofFile) ? ofFile : notes.GetValueOrDefault(username, UserNote.None);
++    }
++
++    /// <summary>Nothing against this result: its data add up and neither its user nor this file is noted as doubtful.</summary>
++    internal static bool Plausible(SearchSettings search, SearchResponse response, Soulseek.File file)
++        => (!search.AnnouncedCheck || Doubt(file) == null) && NoteOf(search, response.Username, file.Filename) != UserNote.Doubtful;
++}
+diff --git a/sockseek/Sockseek.Core/Search/SearchProjection/IncrementalResultSorter.cs b/sockseek/Sockseek.Core/Search/SearchProjection/IncrementalResultSorter.cs
+index e9b55f9..9be8df6 100644
+--- a/sockseek/Sockseek.Core/Search/SearchProjection/IncrementalResultSorter.cs
++++ b/sockseek/Sockseek.Core/Search/SearchProjection/IncrementalResultSorter.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-11 by Bllly Shears for NAPIA: the necessary conditions get the search settings (--announced-check, --user-notes).
+ using System.Collections.Concurrent;
+ using Sockseek.Core.Models;
+ using Sockseek.Core.Settings;
+@@ -57,7 +58,7 @@ public sealed class IncrementalResultSorter
+             if (!seen.Add(key))
+                 continue;
+ 
+-            if (requireFileSatisfies && !ConditionSatisfactionPolicy.SearchFileSatisfies(search.NecessaryCond, response, file, query))
++            if (requireFileSatisfies && !ConditionSatisfactionPolicy.SearchFileSatisfies(search.NecessaryCond, response, file, query, search))
+                 continue;
+ 
+             var entry = ResultSorter.CreateSortEntry(response, file, keyContext, nextOriginalIndex++);
 diff --git a/sockseek/Sockseek.Core/Search/SearchProjection/ResultSorter.cs b/sockseek/Sockseek.Core/Search/SearchProjection/ResultSorter.cs
-index a96537a..a17183b 100644
+index a96537a..9df3a9f 100644
 --- a/sockseek/Sockseek.Core/Search/SearchProjection/ResultSorter.cs
 +++ b/sockseek/Sockseek.Core/Search/SearchProjection/ResultSorter.cs
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,9 @@
 +// Modified 2026-12-08 by Bllly Shears for NAPIA: the title match ignores a title that only appears before a track number (see FileConditions.TitleOnlyBeforeTrackNumber).
++// Modified 2026-12-11 by Bllly Shears for NAPIA: three sort keys from AnnouncedData (--announced-check, --user-notes): a result whose data do not add up, or
++// whose user has shared fakes, goes after the plausible ones (before the format and bitrate preferences); a preferred user goes first, and a user with no
++// free slot and a long queue last, only among results that are equal in everything that says which file is the right one (the matches, the format, the
++// fast users, how many people share that same version): measured on 2026-12-11, above those it brought more wrong versions.
++// The preferred bitrate is checked against the bitrate the size allows.
  using Sockseek.Core.Models;
  using Soulseek;
  using System.Collections.Concurrent;
-@@ -233,7 +234,7 @@ public static partial class ResultSorter
+@@ -233,7 +239,7 @@ public static partial class ResultSorter
              string getFuzzyDirectoryName() => fuzzyDirectoryName ??= FuzzyDirectoryName(filename);
  
              bool strictTitleMatch = ignoreStringSortConditions || !preferredCond.StrictTitle || strictTitle.Length == 0
@@ -712,11 +1348,134 @@ index a96537a..a17183b 100644
              bool fuzzyTitleMatch = ignoreStringSortConditions || !preferredCond.StrictTitle || fuzzyTitle.Length == 0 || strictTitleMatch
                  || FileConditions.StringMatchesAnyPrepared(getFuzzyFilenameNoExt(), fuzzyTitle, boundarySkipWs: false);
              bool strictAlbumMatch = ignoreStringSortConditions || !preferredCond.StrictAlbum || strictAlbum.Length == 0
+@@ -247,14 +253,14 @@ public static partial class ResultSorter
+ 
+             bool lengthToleranceMatch = preferredCond.LengthToleranceSatisfies(file, Query.Length);
+             bool formatMatch = preferredCond.FormatSatisfies(filename);
+-            bool bitrateMatch = preferredCond.BitrateSatisfies(file);
++            bool bitrateMatch = Search.AnnouncedCheck ? preferredCond.BitrateSatisfies(AnnouncedData.EffectiveBitrate(file)) : preferredCond.BitrateSatisfies(file); // NAPIA patch
+             bool sampleRateMatch = preferredCond.SampleRateSatisfies(file);
+             bool bitDepthMatch = preferredCond.BitDepthSatisfies(file);
+             bool preferredUserConditionsMet = preferredCond.UserSatisfies(response);
+ 
+             return new SortKey(
+                 UserSuccessCounts.GetValueOrDefault(response.Username, 0) > Search.DownrankOn,
+-                ConditionSatisfactionPolicy.SearchFileSatisfies(necessaryCond, response, file, Query),
++                ConditionSatisfactionPolicy.SearchFileSatisfies(necessaryCond, response, file, Query, Search),
+                 preferredUserConditionsMet,
+                 Search.AudioConditionsIgnored || (file.Length != null && file.Length > 0) || preferredCond.AcceptNoLength,
+                 !UseBracketCheck || CheapBracketCheck(queryTitleAllowsBrackets, filename),
+@@ -286,7 +292,11 @@ public static partial class ResultSorter
+                 UseInfer ? getInferred().Count : 0,
+                 response.UploadSpeed / 1024 / 350,
+                 Search.AudioConditionsIgnored ? 0 : (file.BitRate ?? 0) / 80,
+-                StableTieBreaker(response.Username, filename));
++                StableTieBreaker(response.Username, filename),
++                // NAPIA patch
++                plausible: AnnouncedData.Plausible(Search, response, file),
++                preferredUser: AnnouncedData.NoteOf(Search, response.Username) == AnnouncedData.UserNote.Preferred,
++                shortQueue: !Search.AnnouncedCheck || response.HasFreeUploadSlot || response.QueueLength <= LongQueue);
+         }
+ 
+         private static FileConditions WithoutStringConditions(FileConditions conditions)
+@@ -359,6 +369,9 @@ public static partial class ResultSorter
+         }
+     }
+ 
++    /// <summary>NAPIA: with no free slot, more than this many files queued is a long wait.</summary>
++    internal const int LongQueue = 50;
++
+     internal readonly record struct SortEntry(
+         SearchResponse Response,
+         Soulseek.File File,
+@@ -400,6 +413,7 @@ public static partial class ResultSorter
+         private readonly uint midFlags;
+         private readonly int uploadSpeedFast;
+         private readonly int inferredTrackCount;
++        private readonly int knownUser;
+         private readonly int uploadSpeedMedium;
+         private readonly int bitRate;
+         private readonly int randomTiebreaker;
+@@ -431,7 +445,10 @@ public static partial class ResultSorter
+             int inferredTrackCount,
+             int uploadSpeedMedium,
+             int bitRate,
+-            int randomTiebreaker)
++            int randomTiebreaker,
++            bool plausible = true,
++            bool preferredUser = false,
++            bool shortQueue = true)
+         {
+             highFlags = PackHighFlags(
+                 userSuccessAboveDownrank,
+@@ -446,12 +463,14 @@ public static partial class ResultSorter
+                 strictArtistMatch,
+                 fuzzyArtistMatch,
+                 lengthToleranceMatch,
++                plausible,
+                 formatMatch,
+                 bitrateMatch,
+                 sampleRateMatch,
+                 bitDepthMatch,
+                 fileSatisfies,
+                 hasFreeUploadSlot);
++            knownUser = (preferredUser ? 2 : 0) + (shortQueue ? 1 : 0);
+             this.uploadSpeedFast = uploadSpeedFast;
+             midFlags = PackMidFlags(nonAlbumModeStrictString, albumModeStrictString, strictArtistString);
+             this.inferredTrackCount = inferredTrackCount;
+@@ -490,6 +509,10 @@ public static partial class ResultSorter
+             comparison = inferredTrackCount.CompareTo(other.inferredTrackCount);
+             if (comparison != 0) return comparison;
+ 
++            // NAPIA: a tiebreak, below everything that says which file is the right one
++            comparison = knownUser.CompareTo(other.knownUser);
++            if (comparison != 0) return comparison;
++
+             comparison = uploadSpeedMedium.CompareTo(other.uploadSpeedMedium);
+             if (comparison != 0) return comparison;
+ 
+@@ -512,6 +535,7 @@ public static partial class ResultSorter
+             bool strictArtistMatch,
+             bool fuzzyArtistMatch,
+             bool lengthToleranceMatch,
++            bool plausible,
+             bool formatMatch,
+             bool bitrateMatch,
+             bool sampleRateMatch,
+@@ -534,6 +558,8 @@ public static partial class ResultSorter
+                 .Then(strictArtistMatch)
+                 .Then(fuzzyArtistMatch)
+                 .Then(lengthToleranceMatch)
++                // NAPIA: a result that is probably a fake is not worth its format or its bitrate.
++                .Then(plausible)
+                 .Then(formatMatch)
+                 .Then(bitrateMatch)
+                 .Then(sampleRateMatch)
+diff --git a/sockseek/Sockseek.Core/Search/SearchProjection/SearchResultProjector.cs b/sockseek/Sockseek.Core/Search/SearchProjection/SearchResultProjector.cs
+index a17ff2b..8118cab 100644
+--- a/sockseek/Sockseek.Core/Search/SearchProjection/SearchResultProjector.cs
++++ b/sockseek/Sockseek.Core/Search/SearchProjection/SearchResultProjector.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-11 by Bllly Shears for NAPIA: the necessary conditions get the search settings (--announced-check, --user-notes).
+ using System.Collections.Concurrent;
+ using System.Text.RegularExpressions;
+ using Soulseek;
+@@ -75,7 +76,7 @@ public static partial class SearchResultProjector
+         Soulseek.File file,
+         SongQuery query,
+         SearchSettings search)
+-        => ConditionSatisfactionPolicy.SearchFileSatisfies(search.NecessaryCond, response, file, query);
++        => ConditionSatisfactionPolicy.SearchFileSatisfies(search.NecessaryCond, response, file, query, search);
+ 
+     public static List<AlbumFolder> AlbumFolders(
+         IEnumerable<(SearchResponse Response, Soulseek.File File)> rawResults,
 diff --git a/sockseek/Sockseek.Core/Search/Searcher.cs b/sockseek/Sockseek.Core/Search/Searcher.cs
-index b09b299..247bd3a 100644
+index b09b299..88c48a5 100644
 --- a/sockseek/Sockseek.Core/Search/Searcher.cs
 +++ b/sockseek/Sockseek.Core/Search/Searcher.cs
-@@ -1,3 +1,7 @@
+@@ -1,3 +1,9 @@
++// Modified 2026-12-11 by Bllly Shears for NAPIA: users the notes file says to ignore are dropped as they answer, and the song search logs how many
++// results went last as doubtful (AnnouncedData).
 +// Modified 2026-12-10 by Bllly Shears for NAPIA: with --wildcard-retry, a search that finds nothing at all is retried once with a
 +// wildcard on every word (WildcardSearchText), because the server silently drops searches with some words ("gorillaz",
 +// "prince" with "purple rain"); bannedTerms gets those two, and the phrases the server sends at login get the wildcard up
@@ -724,7 +1483,65 @@ index b09b299..247bd3a 100644
  using Soulseek;
  using System.Collections.Concurrent;
  using System.Text.RegularExpressions;
-@@ -561,6 +565,14 @@ public partial class Searcher : IDisposable
+@@ -147,7 +153,7 @@ public partial class Searcher : IDisposable
+                 var candidate = new FileCandidate(r, f);
+                 if (r.HasFreeUploadSlot && r.UploadSpeed / 1024.0 / 1024.0 >= search.FastSearchMinUpSpeed
+                     && ResultSorter.CheapBracketCheck(song.Query, f.Filename)
+-                    && ConditionSatisfactionPolicy.SearchFileSatisfies(search.PreferredCond, r, f, song.Query))
++                    && ConditionSatisfactionPolicy.SearchFileSatisfies(search.PreferredCond, r, f, song.Query, search))
+                 {
+                     onFastSearchCandidate(candidate);
+                 }
+@@ -160,8 +166,8 @@ public partial class Searcher : IDisposable
+                 minimumPeerUploadSpeed: 1,
+                 searchTimeout: timeout,
+                 removeSingleCharacterSearchTerms: search.RemoveSingleCharSearchTerms,
+-                responseFilter: r => r.UploadSpeed > 0 && nec.UserSatisfies(r),
+-                fileFilter: f => ConditionSatisfactionPolicy.SearchFileSatisfies(nec, null, f, song.Query));
++                responseFilter: r => r.UploadSpeed > 0 && nec.UserSatisfies(r) && AnnouncedData.NoteOf(search, r.Username) != AnnouncedData.UserNote.Ignored, // NAPIA: --user-notes
++                fileFilter: f => ConditionSatisfactionPolicy.SearchFileSatisfies(nec, null, f, song.Query, search));
+ 
+         song.UpdateActivity(JobActivityPhase.WaitingForSearchConcurrency);
+         await concurrencySemaphore.WaitAsync(ct);
+@@ -193,6 +199,26 @@ public partial class Searcher : IDisposable
+             search,
+             userStats.UserSuccessCounts,
+             useInfer: true);
++
++        // NAPIA: a file the notes say to ignore (--user-notes, "!name\tpath": already downloaded and found to be a fake) is
++        // not a candidate, even when it is the only one
++        if (!string.IsNullOrWhiteSpace(search.UserNotes) && song.Candidates.Count > 0)
++        {
++            int before = song.Candidates.Count;
++            song.Candidates = song.Candidates
++                .Where(c => AnnouncedData.NoteOf(search, c.Response.Username, c.File.Filename) != AnnouncedData.UserNote.Ignored)
++                .ToList();
++            if (song.Candidates.Count < before)
++                SockseekLog.Soulseek.Info($"{before - song.Candidates.Count} of {before} results left out as known fakes: {song}");
++        }
++
++        // NAPIA: how many results went to the back because their data do not add up or their user has shared fakes
++        if ((search.AnnouncedCheck || !string.IsNullOrWhiteSpace(search.UserNotes)) && song.Candidates.Count > 0)
++        {
++            int doubtful = song.Candidates.Count(c => !AnnouncedData.Plausible(search, c.Response, c.File));
++            if (doubtful > 0)
++                SockseekLog.Soulseek.Info($"{doubtful} of {song.Candidates.Count} results ranked last as doubtful: {song}");
++        }
+     }
+ 
+ 
+@@ -228,8 +254,8 @@ public partial class Searcher : IDisposable
+                 minimumPeerUploadSpeed: 1,
+                 removeSingleCharacterSearchTerms: search.RemoveSingleCharSearchTerms,
+                 searchTimeout: timeout,
+-                responseFilter: r => r.UploadSpeed > 0 && nec.UserSatisfies(r),
+-                fileFilter: f => ConditionSatisfactionPolicy.SearchFileSatisfies(nec, null, f, job.Query));
++                responseFilter: r => r.UploadSpeed > 0 && nec.UserSatisfies(r) && AnnouncedData.NoteOf(search, r.Username) != AnnouncedData.UserNote.Ignored, // NAPIA: --user-notes
++                fileFilter: f => ConditionSatisfactionPolicy.SearchFileSatisfies(nec, null, f, job.Query, search));
+ 
+         job.UpdateActivity(JobActivityPhase.WaitingForSearchConcurrency);
+         await concurrencySemaphore.WaitAsync(ct);
+@@ -561,6 +587,14 @@ public partial class Searcher : IDisposable
          CancellationToken? ct = null, Action? onSearch = null, Job? ownerJob = null)
      {
          var batches = SearchAttemptPlanner.Create(query, search);
@@ -739,7 +1556,7 @@ index b09b299..247bd3a 100644
          for (int i = 0; i < batches.Count; i++)
          {
              // TODO: Gotta think about advancing when raw results exist but none
-@@ -568,13 +580,41 @@ public partial class Searcher : IDisposable
+@@ -568,13 +602,41 @@ public partial class Searcher : IDisposable
              if (i > 0 && !results.IsEmpty)
                  break;
  
@@ -782,7 +1599,7 @@ index b09b299..247bd3a 100644
      private async Task DoSearch(SearchQuery query, SearchOptions opts, Action<SearchResponse> rHandler,
          CancellationToken? ct = null, Action? onSearch = null, Job? ownerJob = null)
      {
-@@ -596,7 +636,16 @@ public partial class Searcher : IDisposable
+@@ -596,7 +658,16 @@ public partial class Searcher : IDisposable
          await SoulseekSearchRunner.RunAsync(client, query, opts, rHandler, ct ?? CancellationToken.None);
      }
  
@@ -799,7 +1616,7 @@ index b09b299..247bd3a 100644
      {
          str = str.ToLower();
          string old;
-@@ -606,12 +655,36 @@ public partial class Searcher : IDisposable
+@@ -606,12 +677,36 @@ public partial class Searcher : IDisposable
              str = str.ReplaceSpecialChars(" ").Trim().RemoveConsecutiveWs();
              if (str.Length == 0) str = old;
          }
@@ -838,7 +1655,7 @@ index b09b299..247bd3a 100644
      }
  
      // copyright is joke
-@@ -654,5 +727,10 @@ public partial class Searcher : IDisposable
+@@ -654,5 +749,10 @@ public partial class Searcher : IDisposable
          ["mood", "4", "eva"],
          ["ghosts", "again"],
          ["purple", "rain"],
@@ -850,21 +1667,30 @@ index b09b299..247bd3a 100644
      ];
  }
 diff --git a/sockseek/Sockseek.Core/Settings/SearchSettings.cs b/sockseek/Sockseek.Core/Settings/SearchSettings.cs
-index 88414c6..282a6eb 100644
+index 88414c6..dd25971 100644
 --- a/sockseek/Sockseek.Core/Settings/SearchSettings.cs
 +++ b/sockseek/Sockseek.Core/Settings/SearchSettings.cs
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
 +// Modified 2026-12-10 by Bllly Shears for NAPIA: --wildcard-retry (WildcardRetry).
++// Modified 2026-12-11 by Bllly Shears for NAPIA: --announced-check (AnnouncedCheck) and --user-notes (UserNotes).
  using System.ComponentModel.DataAnnotations;
  using Sockseek.Core.Services;
  using Sockseek.Core.Models;
-@@ -169,6 +170,10 @@ public class SearchSettings
+@@ -169,6 +171,18 @@ public class SearchSettings
      [SettingOption("-d", "--desperate")]
      public bool DesperateSearch { get; set; }
  
 +    /// NAPIA: a search that finds nothing at all is retried once with a wildcard on every word (Searcher.RunSearches).
 +    [SettingOption("--wcr", "--wildcard-retry")]
 +    public bool WildcardRetry { get; set; }
++
++    /// NAPIA: check what each result announces (size against bitrate and length, sample rate) before choosing it (AnnouncedData).
++    [SettingOption("--announced-check")]
++    public bool AnnouncedCheck { get; set; }
++
++    /// NAPIA: a file with the users to prefer (+name), rank last (-name) or ignore (!name), one per line (AnnouncedData.NotesFrom).
++    [SettingOption("--user-notes")]
++    public string? UserNotes { get; set; }
 +
      /// Fallbacks: 0 normal, 1 first artist without credits, 2 other artists,
      /// 3 legacy desperate searches. DesperateSearch also enables level 3.
@@ -941,3 +1767,21 @@ index f85eaa3..23c6d76 100644
      }
  
      private void OnKickedFromServer(object? sender, EventArgs e)
+diff --git a/sockseek/Sockseek.Server/EngineEventDtoAdapter.cs b/sockseek/Sockseek.Server/EngineEventDtoAdapter.cs
+index f369211..b9077f7 100644
+--- a/sockseek/Sockseek.Server/EngineEventDtoAdapter.cs
++++ b/sockseek/Sockseek.Server/EngineEventDtoAdapter.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-11 by Bllly Shears for NAPIA: the peer's queue length goes with every file candidate (PeerInfoDto.QueueLength).
+ using Soulseek;
+ using Sockseek.Core;
+ using Sockseek.Core.Jobs;
+@@ -188,7 +189,7 @@ public sealed class EngineEventDtoAdapter
+             new FileCandidateRefDto(candidate.Username, candidate.Filename),
+             candidate.Username,
+             candidate.Filename,
+-            new PeerInfoDto(candidate.Username, candidate.Response.HasFreeUploadSlot, candidate.Response.UploadSpeed),
++            new PeerInfoDto(candidate.Username, candidate.Response.HasFreeUploadSlot, candidate.Response.UploadSpeed, candidate.Response.QueueLength), // NAPIA patch
+             candidate.File.Size,
+             candidate.File.BitRate,
+             candidate.File.SampleRate,

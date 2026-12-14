@@ -232,10 +232,15 @@ export async function tomarCopia(copia, { que, horas = 2, propio = false, espera
   return r
 }
 
-/** Antes de medir velocidades: toma `%TEMP%\paila-medicion.lock` solo y corre con PAILA_MEDICION=1. Si es tuyo y lo hiciste a mano (PAILA_MEDICION ya está), se usa. */
+/**
+ * Antes de medir velocidades: toma `%TEMP%\paila-medicion.lock` solo y corre con PAILA_MEDICION=1. Si es tuyo y lo hiciste a mano
+ * (PAILA_MEDICION ya está), se usa. Si lo tomó el proceso que te lanzó (`PAILA_MEDICION_PID`, como el banco de velocidad con
+ * scripts/velocidad.ts), también: se usa y no se suelta.
+ */
 export async function tomarMedicion(que, { esperar = 0, quien = quienSoy(), avisar } = {}) {
   const propio = !!process.env.PAILA_MEDICION
-  const r = await tomarAviso(MEDICION, 'medicion', `${quien} · ${que} · hasta ${hasta(2)} · pid ${process.pid}\n`, { esperar, avisar, ignorar: (a) => propio && a.aMano })
+  const padre = Number(process.env.PAILA_MEDICION_PID) || null
+  const r = await tomarAviso(MEDICION, 'medicion', `${quien} · ${que} · hasta ${hasta(2)} · pid ${process.pid}\n`, { esperar, avisar, ignorar: (a) => (propio && a.aMano) || (!!padre && a.pid === padre) })
   if (!r) throw new Error(`Otra sesión está midiendo velocidades (${leerAvisos().activos.find((a) => a.tipo === 'medicion')?.texto}). Esperá a que termine.`)
   process.env.PAILA_MEDICION = '1'
   return r

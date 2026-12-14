@@ -4,8 +4,9 @@
 // PAILA_MPV_AO=null: mpv toca con la salida nula (pruebas sin sonido).
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, ipcMain } from 'electron'
-import { Mpv, listDevices, sameOut, type AudioParams, type MpvEvent } from '@paila/core/mpv'
+import { app } from 'electron'
+import { pedido } from './pedidos'
+import { Mpv, Saltos, listDevices, sameOut, type AudioParams, type MpvEvent } from '@paila/core/mpv'
 import type { BitPerfectEvent } from '@paila/shared/types'
 import type { Ctx } from './context'
 import { textos } from '@paila/shared/idioma'
@@ -58,17 +59,24 @@ export function registerBitPerfect(c: Ctx): () => Promise<void> {
       else if (e.name === 'pause' && typeof d === 'boolean') { pausado = d; send({ type: 'pause', paused: d }) }
       else if (e.name === 'audio-params') { params = { ...params, in: d ?? null }; sendFormat() }
       else if (e.name === 'audio-out-params') { params = { ...params, out: d ?? null }; sendFormat() }
-    } else if (e.event === 'playback-restart') send({ type: 'playing' })
+    } else if (e.event === 'file-loaded') saltos.cargado()
+    else if (e.event === 'playback-restart') { saltos.cargado(); send({ type: 'playing' }) }
+    else if (e.event === 'start-file') saltos.esperar()
     else if (e.event === 'end-file') {
+      saltos.esperar()
       if (e.reason === 'eof') send({ type: 'ended' })
       else if (e.reason === 'error') send({ type: 'error', message: e.file_error ?? T.noReproduce })
     }
   }
   const mpv = new Mpv(exe, onEvent, () => {
+    saltos.cargando()
     if (stopping) return
     device = null
     send({ type: 'lost', message: T.seCorto })
   })
+
+  // los saltos de la barra: esperan a que cargue el tema, se juntan al arrastrar y un rechazo de mpv no es un error
+  const saltos = new Saltos((s) => (mpv.running ? mpv.command('seek', s, 'absolute') : Promise.resolve()))
 
   const ensure = async (dev: string) => {
     if (mpv.running && device === dev) return
@@ -82,32 +90,36 @@ export function registerBitPerfect(c: Ctx): () => Promise<void> {
     for (const [i, p] of OBSERVE.entries()) await mpv.command('observe_property', i + 1, p)
   }
 
-  ipcMain.handle('bp:info', () => ({ available: fs.existsSync(exe), devices: listDevices(exe) }))
-  ipcMain.handle('bp:load', async (_e, fileId: number, dev: string, at?: number) => {
+  pedido('bp:info', () => ({ available: fs.existsSync(exe), devices: listDevices(exe) }))
+  pedido('bp:load', async (_e, fileId: number, dev: string, at?: number) => {
     const file = c.lib.trackPath(fileId)
     if (!file || !fs.existsSync(file)) throw new Error(T.sinArchivo)
     await ensure(dev)
     lastTime = 0
     params = { in: null, out: null }
     sonando = fileId
+    saltos.cargando()
     await (at ? mpv.command('loadfile', file, 'replace', -1, `start=${at}`) : mpv.command('loadfile', file, 'replace'))
     await mpv.command('set_property', 'pause', false)
   })
-  ipcMain.handle('bp:pause', (_e, paused: boolean) => (mpv.running ? mpv.command('set_property', 'pause', paused) : null))
-  ipcMain.handle('bp:seek', (_e, s: number) => (mpv.running ? mpv.command('seek', s, 'absolute') : null))
-  const stop = async () => { stopping = true; device = null; sonando = null; await mpv.stop(); stopping = false }
+  pedido('bp:pause', (_e, paused: boolean) => (mpv.running ? mpv.command('set_property', 'pause', paused) : null))
+  // la pausa y cambiar de tema mpv los acepta siempre (con tema o sin él); el volumen no se le manda (queda al 100 %)
+  pedido('bp:seek', (_e, s: number) => { if (mpv.running) saltos.pedir(s) })
+  const stop = async () => { stopping = true; device = null; sonando = null; saltos.cargando(); await mpv.stop(); stopping = false }
   // soltar el archivo que suena para que se pueda renombrar o escribir, y volver a ponerlo (con su nombre nuevo) donde iba
   c.soltarReproductor = async () => {
     if (!mpv.running || sonando == null) return null
     const id = sonando, at = lastTime, estabaPausado = pausado
+    saltos.cargando()
     await mpv.command('stop')
     return async () => {
       const file = c.lib.trackPath(id)
       if (!mpv.running || sonando !== id || !file || !fs.existsSync(file)) return
+      saltos.cargando()
       await mpv.command('loadfile', file, 'replace', -1, `start=${at}`)
       await mpv.command('set_property', 'pause', estabaPausado)
     }
   }
-  ipcMain.handle('bp:stop', stop)
+  pedido('bp:stop', stop)
   return stop
 }

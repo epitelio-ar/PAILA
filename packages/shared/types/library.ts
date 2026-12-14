@@ -66,6 +66,8 @@ export interface ScanStatus {
   stopping: boolean
   /** Cómo terminó el último trabajo: bien, detenido o con error (null mientras corre). `phase` es solo para mostrar. */
   outcome: 'ok' | 'stopped' | 'error' | null
+  /** El análisis arrancó solo, en segundo plano (core/analisis-solo.ts): va de a poco y la barra de arriba lo dice así. */
+  solo?: boolean
 }
 
 /** Intensidad del análisis: cuántos temas a la vez (ver core/analysis/intensity.ts). */
@@ -98,7 +100,7 @@ export interface IntensityInfo {
 export const TRACK_FIELDS = [
   'id', 'rootId', 'rel', 'kind', 'ext', 'codec', 'sampleRate', 'bits', 'channels', 'kbps', 'duration',
   'artist', 'albumArtist', 'title', 'album', 'track', 'year', 'genre', 'size', 'mtime', 'error',
-  'grade', 'isLabel', 'flags', 'effKbps', 'cutoff', 'lufs', 'bpm', 'musicKey', 'camelot', 'energy', 'missing', 'tempo',
+  'grade', 'isLabel', 'flags', 'effKbps', 'cutoff', 'lufs', 'bpm', 'musicKey', 'camelot', 'energy', 'missing', 'tempo', 'grid',
 ] as const
 export type TrackField = (typeof TRACK_FIELDS)[number]
 export type Track = {
@@ -112,9 +114,11 @@ export type Track = {
   missing: string | null
   /** El tempo se mueve (grilla variable): "desde,hasta,promedio" en BPM, de la grilla. null = parejo o sin grilla. */
   tempo: string | null
+  /** La grilla (las marcas de cada golpe, para los programas de DJ): 'r' = recta, 'v' = variable (el tempo se mueve), null = no tiene. */
+  grid?: 'r' | 'v' | null
 }
 
-/** Lo que va saliendo del análisis, para la pantalla "Qué se está analizando" (consulta liviana a la base). */
+/** Lo que falta del análisis (consulta liviana a la base). */
 export interface AnalysisInsights {
   done: number; total: number; perMinute: number; etaMinutes: number | null
   /** Temas ya analizados a los que les faltan las huellas (se agregan en una pasada liviana, ~0,3 s por tema). */
@@ -123,9 +127,6 @@ export interface AnalysisInsights {
   quality: number
   /** Temas de Música que todavía no tienen la pasada precisa (BPM y tono confirmados con otros métodos). */
   precise: number
-  grades: Record<string, number>
-  recent: { id: number; title: string; artist: string; ext: string; grade: string | null; label: string | null; bpm: number | null; camelot: string | null; flags: string }[]
-  curiosities: { fakeLossless: number; upscaled: number; fastest: { title: string; bpm: number } | null; slowest: { title: string; bpm: number } | null; topKeys: { camelot: string; n: number }[]; loudest: { title: string; lufs: number } | null; quietest: { title: string; lufs: number } | null }
 }
 
 export type Grade = 'A+' | 'A' | 'B' | 'C' | 'D' | 'F'
@@ -170,4 +171,44 @@ export interface AppState {
   scan: ScanStatus
   tools: { ffprobe: string | null; ffmpeg: string | null; error: string | null }
   trackCount: number
+}
+
+/**
+ * El análisis de lo nuevo en segundo plano (core/analisis-solo.ts), para la barra de arriba y Configuración. `espera`: por qué
+ * hay temas sin analizar y no arranca: a batería, PAILA haciendo otra cosa, apagado en Configuración o detenido a mano.
+ */
+export interface EstadoAnalisisSolo {
+  prendido: boolean
+  /** Temas nuevos o cambiados sin analizar, en los discos que están conectados. */
+  pendientes: number
+  espera: 'bateria' | 'ocupada' | 'apagado' | 'detenido' | null
+}
+
+/** La revisión de los FLAC por dentro, de noche (electron/flac-noche.ts, core/flac-suma.ts; V24e). */
+export interface EstadoFlacNoche {
+  prendido: boolean
+  /** Revisando ahora. */
+  corriendo: boolean
+  /** Cuándo terminó la última tanda (desde que se abrió PAILA). */
+  ultima: string | null
+  /** FLAC en los discos conectados; revisados (y sin cambios desde entonces); con la suma mal; sin suma guardada; los que tocan revisar. */
+  flac: number; revisados: number; mal: number; sinSuma: number; faltan: number
+}
+export interface FlacNocheApi {
+  flacNoche(): Promise<EstadoFlacNoche>
+  /** Prende o apaga la revisión de noche (apagarla frena la que corre sola). */
+  flacNochePrender(on: boolean): Promise<EstadoFlacNoche>
+  /** «Revisar ahora»: sin esperar a la noche (para si se toca otra cosa en PAILA o se desenchufa). */
+  flacNocheAhora(): Promise<EstadoFlacNoche>
+  flacNocheFrenar(): Promise<EstadoFlacNoche>
+}
+
+/** Los pedidos del análisis en segundo plano (electron/analisis-solo.ts). */
+export interface AnalisisSoloApi {
+  analisisSolo(): Promise<EstadoAnalisisSolo>
+  /** Prende o apaga «Analizar solo lo nuevo» (apagarlo frena el que está corriendo solo). */
+  analisisSoloPrender(on: boolean): Promise<EstadoAnalisisSolo>
+  /** «Analizar»: lo pendiente, ahora, como si se lo hubiera pedido la persona (va al ritmo elegido). */
+  analisisSoloAhora(): Promise<void>
+  onAnalisisSolo(cb: (e: EstadoAnalisisSolo) => void): () => void
 }

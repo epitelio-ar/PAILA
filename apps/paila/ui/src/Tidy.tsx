@@ -1,23 +1,25 @@
-// Pantalla Arreglar nombres y tags: propone correcciones de nombres y tags, y deja lo dudoso para decidir a mano.
+// La pestaña «Nombres» de Nombres y tags (NombresYTags.tsx): propone correcciones de nombres y tags, con lo que PAILA deduce y los
+// nombres oficiales de internet (la franja de arriba, OfficialNames.tsx), y deja lo dudoso para decidir a mano.
 import { Icon } from './icons'
 import QueVaAPasar from './QueVaAPasar'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { tildesQueQuedan } from './tildesQueQuedan'
 import type { TidyReport, TidyReview, TidyRule, TidySet, TidyStep } from '@paila/shared/types'
-import { PROFILES, RULES, profileOf } from '@paila/shared/tidy-profiles'
+import { PROFILES, RULES, perfilRecomendado, perfilesVisibles, profileOf } from '@paila/shared/tidy-profiles'
 import { n } from './format'
 import { conTeclado } from './conTeclado'
 import { T } from './Tidy.textos'
 import { LearnedWords } from './LearnedWords'
 import type { PageKey } from './nav'
-import { Aviso, Boton, Info, Pildora, Cabecera } from '@paila/diseno'
+import { Aviso, Boton, Info, Pildora } from '@paila/diseno'
+import { useJob } from './jobs'
+import { useAvanzado } from './avanzado'
 import { AvisoRekordbox } from './AvisoRekordbox'
 import { useAlCambiarCambios } from './hooks/useChanges'
 import { TemaFicha } from './ficha'
+import { FIELD, HandItem, fileOf } from './TidyMano'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
-const FIELD: Record<string, string> = { filename: T.fNombre, extension: T.fExtension, title: T.fTitulo, artist: T.fArtista, albumArtist: T.fArtistaAlbum, album: T.fAlbum, track: T.fNum, year: T.fAnio, genre: T.fGenero, bpm: T.fBpm, key: T.fTono }
-const fileOf = (rel: string) => rel.split('/').pop() ?? rel
 
 function Meter({ label, a, b, total }: { label: string; a: number; b: number; total: number }) {
   // una barra que no cambia no dice nada: cinco iguales ocupaban el primer tercio de la pantalla (hallazgo 10)
@@ -50,53 +52,9 @@ function stagedRows(items: TidyReview[]) {
   ))
 }
 
-/**
- * Un tema "para mirar a mano": la propuesta más probable de cada campo, por qué es dudosa, y tres botones:
- * aceptarla (va a Cambios pendientes), editarla antes de aceptar, o dejar el tema como está (no vuelve a aparecer).
- */
-function HandItem({ items, busy, onAccept, onKeep }: {
-  items: TidyReview[]; busy: boolean
-  onAccept: (v: { id: number; field: 'filename' | TidyReview['field']; value: string }[]) => void
-  onKeep: (xs: TidyReview[]) => void
-}) {
-  const [edit, setEdit] = useState(false)
-  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(items.map((x) => [x.field, x.to])))
-  const first = items[0]
-  // un nombre de archivo que chocaría con otro no se puede aceptar: es un duplicado
-  const blocked = items.some((x) => x.field === 'filename' && x.blocked)
-  const whys = [...new Set(items.map((x) => x.why))]
-  const accept = () => onAccept(items.filter((x) => x.field !== 'extension').map((x) => ({ id: x.id, field: x.field, value: (vals[x.field] ?? x.to).trim() })).filter((x) => x.value))
-  return (
-    <div className="tidy-hand">
-      <div className="tidy-hand-file" title={first.rel}><TemaFicha id={first.id}>{fileOf(first.rel)}</TemaFicha> <span className="muted small">· {first.rel.includes('/') ? first.rel.slice(0, first.rel.lastIndexOf('/')) : T.raiz}</span></div>
-      <div className="tidy-hand-fields">
-        {items.map((x) => (
-          <div key={x.field} className="tidy-hand-field">
-            <span className="muted small">{FIELD[x.field] ?? x.field}</span>
-            <span className="small muted tidy-hand-now">{x.from ?? T.vacio}</span>
-            <span className="small">→</span>
-            {edit
-              ? <input className="small" value={vals[x.field] ?? ''} onChange={(e) => setVals({ ...vals, [x.field]: e.target.value })} />
-              : <b className="small">{x.to}</b>}
-          </div>
-        ))}
-      </div>
-      <div className="small doubt"><Icon name="alert" size={13} className="ic-inline" /> {whys.join(' · ')}</div>
-      <div className="tidy-hand-actions">
-        {blocked
-          ? <span className="muted small">{T.bloqueado}</span>
-          : <>
-            <Boton size="sm" disabled={busy} onClick={accept}>{edit ? T.aceptarAsi : T.aceptar}</Boton>
-            <Boton variant="ghost" size="sm" disabled={busy} onClick={() => setEdit((e) => !e)}>{edit ? T.cancelar : T.editar}</Boton>
-          </>}
-        <Boton variant="ghost" size="sm" disabled={busy} onClick={() => onKeep(items)} title={T.dejarTip}>{T.dejar}</Boton>
-      </div>
-    </div>
-  )
-}
-
-/** Asistente "Arreglar nombres y tags": junta las acciones de limpieza en un recorrido guiado sobre toda la Música. */
-export default function Tidy({ total = 0, onStaged, onGo }: { total?: number; onStaged: () => void; onGo: (p: PageKey) => void }) {
+/** Asistente de nombres y tags: junta las acciones de limpieza en un recorrido guiado sobre toda la Música. `verOficial`: cada vez que
+ * cambia, elige el nivel «Oficial» (lo pide la franja de internet de arriba al terminar de buscar). */
+export default function Tidy({ total = 0, onStaged, onGo, verOficial = 0 }: { total?: number; onStaged: () => void; onGo: (p: PageKey) => void; verOficial?: number }) {
   const [r, setR] = useState<TidyReport | null>(null)
   const [picked, setPicked] = useState<Set<TidyStep>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -136,6 +94,12 @@ export default function Tidy({ total = 0, onStaged, onGo }: { total?: number; on
   useEffect(() => { void analyze() }, [])
   // lo propuesto, aplicado o descartado arriba: se vuelve a mirar con las mismas reglas, así no ofrece de nuevo lo que ya está
   useAlCambiarCambios(() => { if (r) void analyze(r.rules, true) })
+  // lo que trae internet se ve acá mismo: al terminar la búsqueda de nombres oficiales se vuelve a mirar sola (D189)
+  const nombres = useJob('names'), buscaba = useRef(false)
+  useEffect(() => { if (buscaba.current && !nombres?.running && r) void analyze(r.rules, true); buscaba.current = !!nombres?.running }, [nombres?.running]) // eslint-disable-line react-hooks/exhaustive-deps
+  const oficial = PROFILES.find((p) => p.key === 'oficial')!
+  useEffect(() => { if (verOficial) void analyze(oficial.rules).then(() => document.getElementById('tidy-niveles')?.scrollIntoView({ block: 'start' })) }, [verOficial]) // eslint-disable-line react-hooks/exhaustive-deps
+  const buscarNombres = () => { document.getElementById('internet-nombres')?.scrollIntoView({ block: 'start' }); window.paila.namesRun(false).catch((e) => setMsg(clean(e))) }
   const stage = async () => {
     if (!r) return
     setBusy(true)
@@ -191,6 +155,9 @@ export default function Tidy({ total = 0, onStaged, onGo }: { total?: number; on
   // lo que se va a lograr con los pasos elegidos (aproximado: usa el resultado de todos los pasos juntos)
   const chosenCount = useMemo(() => (r?.steps ?? []).filter((s) => picked.has(s.key)).reduce((s, x) => s + x.count, 0), [r, picked])
   const profile = r ? profileOf(r.rules) : null
+  const [avanzado] = useAvanzado()
+  const visibles = r ? perfilesVisibles(!!r.searched, profile, avanzado) : []
+  const recomendado = perfilRecomendado(!!r?.searched)
   const hand = useMemo(() => {
     const byId = new Map<number, TidyReview[]>()
     for (const x of r?.review ?? []) if (!x.staged) byId.set(x.id, [...(byId.get(x.id) ?? []), x])
@@ -198,16 +165,14 @@ export default function Tidy({ total = 0, onStaged, onGo }: { total?: number; on
   }, [r])
 
   return (
-    <div className="page">
-      <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<>{T.a1}<b>{T.a1b}</b>{T.a2}
-        <b>{T.a3}</b>{T.a4}</>} />
+    <>
       {!r && !busy && <QueVaAPasar total={total} />}
-      <div className="row"><Boton disabled={busy} onClick={() => analyze(r?.rules)}>{busy && !r ? T.mirando : r ? T.analizarDeNuevo : T.analizar}</Boton>{busy && r && <span className="muted small">{T.calculando}</span>}</div>
+      <div className="row"><Boton variant={r ? 'ghost' : undefined} disabled={busy} onClick={() => analyze(r?.rules)}>{busy && !r ? T.mirando : r ? T.analizarDeNuevo : T.analizar}</Boton>{busy && r && <span className="muted small">{T.calculando}</span>}</div>
       {msg && <Aviso>{msg}</Aviso>}
 
       {r && (<>
         {/* el botón para seguir a la vista, sin bajar: el resultado esconde la acción (usabilidad, 27/10/2026) */}
-        <p className="tidy-siguiente"><b>{T.encontre(chosenCount)}</b> <button className="link" onClick={() => document.getElementById('tidy-proponer')?.scrollIntoView({ block: 'center' })}>{T.verYProponer}</button>
+        <p className="tidy-siguiente"><b>{T.encontre(chosenCount)}</b> {chosenCount > 0 && <button className="link" onClick={() => document.getElementById('tidy-proponer')?.scrollIntoView({ block: 'center' })}>{T.verYProponer}</button>}
           {!!r.respetados && <span className="small muted"> · {T.respetados(r.respetados)} <Info tip={T.respetadosTip} /></span>}</p>
         <h4><span className="sec-n">1</span>{T.s1}</h4>
         <div className="callout tidy-box">
@@ -220,28 +185,29 @@ export default function Tidy({ total = 0, onStaged, onGo }: { total?: number; on
           <div className="muted small">{T.deTotal(r.before.total)}</div>
         </div>
 
-        <h4><span className="sec-n">2</span>{T.s2} <Info tip={T.perfilTip} /></h4>
+        <h4 id="tidy-niveles"><span className="sec-n">2</span>{T.s2} <Info tip={T.perfilTip} /></h4>
         {/* la persona 1 saltó entre niveles 12 veces, propuso, descartó y volvió a proponer: elegir uno no cambia nada (31/10) */}
-        <p className="small">{T.nivelesAyuda}</p>
-        <div className="tidy-profiles">
-          {PROFILES.map((p) => {
+        <p className="small">{visibles.length > 1 ? T.nivelesAyuda : T.nivelUnico}</p>
+        <div className={`tidy-profiles${visibles.length === 1 ? ' uno' : ''}`}>
+          {visibles.map((p) => {
             const c = r.profiles.find((x) => x.key === p.key)
             const on = profile === p.key
             return (
               <button key={p.key} className={`tidy-profile${on ? ' on' : ''}`} disabled={busy || !!p.soon} onClick={() => analyze(p.rules)} title={p.help}>
-                <div className="tidy-profile-head"><b>{p.label}</b>{on && <Pildora tone="ok">{T.elegido}</Pildora>}{p.soon && <Pildora>{T.proximamente}</Pildora>}</div>
+                <div className="tidy-profile-head"><b>{p.label}</b>{p.key === recomendado && <Pildora>{T.recomendado}</Pildora>}{on && <Pildora tone="ok">{T.elegido}</Pildora>}{p.soon && <Pildora>{T.proximamente}</Pildora>}</div>
                 <div className="small muted">{p.help}</div>
                 {/* solo tu perfil cuenta como "cambios"; lo de otro perfil va aparte: no es tu forma (el autor, 08/12) */}
                 {c && on ? <div className="small"><b>{n(c.count)}</b>{T.cambiosEn(c.tracks)}</div>
                   : c ? <div className="small muted">{(c.ademas ?? c.count) ? T.ademas(c.ademas ?? c.count, c.ademasTemas ?? c.tracks) : T.nadaMas} <span aria-label={T.ademasTip} title={T.ademasTip}>ⓘ</span></div>
                   : counting && !p.soon && <div className="small muted">{T.calculando}</div>}
                 {p.soon && <div className="small muted">{p.soon}</div>}
-                {p.key === 'oficial' && !r.searched && <div className="small doubt">{T.noBuscados}<span className="link" {...conTeclado(() => onGo('online'))} onClick={(e) => { e.stopPropagation(); onGo('online') }}>{T.buscarlos}</span>.</div>}
+                {p.key === 'oficial' && !r.searched && <div className="small doubt">{T.noBuscados}<span className="link" {...conTeclado(buscarNombres)} onClick={(e) => { e.stopPropagation(); buscarNombres() }}>{T.buscarlos}</span>.</div>}
                 {c?.extra.map((x, i) => <div key={i} className="small tidy-ex" title={x.rel}>{FIELD[x.field] ?? x.field}: <Change from={x.from} to={x.to} /></div>)}
               </button>
             )
           })}
         </div>
+        {!avanzado && <p className="small muted">{T.otrosEnAvanzado}</p>}
         <p className="small muted">{T.diccionario1}<button className="link" onClick={() => onGo('settings')}>{T.configuracion}</button>.</p>
         {!profile && <p className="small muted">{T.aMedida}<button className="link" disabled={busy} onClick={() => analyze(PROFILES.find((p) => p.key === 'prolijo')!.rules)}>{T.volverA}{PROFILES.find((p) => p.key === 'prolijo')!.label}</button></p>}
 
@@ -344,6 +310,6 @@ export default function Tidy({ total = 0, onStaged, onGo }: { total?: number; on
         <div className="listbox">{r.leftover.sample.map((x) => <div key={x} className="pair-row"><span>{x}</span><span /><span /></div>)}</div>
         {r.leftover.count > r.leftover.sample.length && <div className="muted small">{T.yMas(r.leftover.count - r.leftover.sample.length)}</div>}
       </>)}
-    </div>
+    </>
   )
 }

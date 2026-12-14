@@ -1,19 +1,20 @@
 // Cambios pendientes de tags: se arman, se ven (antes → después), se aplican en una tanda y se deshacen.
 // Nada se escribe en un archivo hasta "Aplicar"; cada escritura se verifica y, si algo falla, se restaura el original.
-import fs from 'node:fs'
+import { anotarFalla } from './fallas'
 import os from 'node:os'
 import path from 'node:path'
 import { temaEnPaila, transaction, type Db } from './db'
 import { OpJournal } from './journal'
 import type { TrackLike } from './tagactions'
-import { COLUMN, TAG_FIELDS, cantWrite, clean, readComment, readCover, readReplayGain, readTags, safeName, type TagField } from './tagio'
+import { TAG_FIELDS, cantWrite, clean, readComment, readReplayGain, readTags, safeName, type TagField } from './tagio'
 import type { FileField, WriteCtx } from './changes-write'
 import { changeFile, type FileCtx } from './changes-file'
 import { exactRestore } from './changes-undo'
+import { valorActual } from './changes-actual'
 import { CoverStore } from './coverstore'
 import { readSeratoTag, seratoText } from './seratotag'
 import { djOverSerato, readDjTag } from './djtag'
-import { gainText, readFolderCover, writeFolderCover } from './foldercover'; import { tapaAPapelera } from './restos'; import { ahora } from './reloj'
+import { gainText, writeFolderCover } from './foldercover'; import { tapaAPapelera } from './restos'; import { ahora } from './reloj'
 import { changesBackupPlan, saveFolderCovers, startBackup } from './changes-backup'
 import { BackupFull } from './ops/backup'
 import { TRIM_BATCH, trimText } from './trim'
@@ -21,7 +22,7 @@ import type { ApplyResult, BackupPlan, JournalBatch, PendingChange } from '@pail
 import { T, motivo } from './changes.textos'
 import { cuidado, pisa, puesto, retener, soltar, type Origen } from './confianza'
 import { cambioDesde } from './propuestas'
-import { dropFailed, dropRow, markFailed, pendingRows, saveRow, tidyMeta, versionLeida, type Pending } from './changes-meta'
+import { dropRow, markFailed, pendingRows, saveRow, tidyMeta, versionLeida, type Pending } from './changes-meta'
 
 /**
  * 'filename' = cambiar el nombre del archivo (sin la extensión); 'extension' = cambiar la extensión (sin el punto), para los
@@ -72,31 +73,8 @@ export class Changes {
     this.covers = covers ?? new CoverStore(path.join(path.dirname(backupDir), 'tapas'))
   }
 
-  /** Valor actual de un campo en la base. */
-  private current(fileId: number, field: ChangeField): string | null {
-    if (field === 'trim') return null
-    if (field === 'bpm' || field === 'key') { const p = this.pathOf(fileId); return p && fs.existsSync(p) ? readDjTag(p)[field] : null }
-    if (field === 'cover' || field === 'replaygain' || field === 'folderCover' || field === 'comment' || field === 'serato') {
-      const p = this.pathOf(fileId)
-      if (!p || !fs.existsSync(p)) return null
-      // un MP3 con ceros antes del audio no lo abre la librería de tags: antes se caía todo el armado (volumen parejo de una
-      // biblioteca entera; corrida del respaldo liviano, 24/10). Se arma igual: al aplicar se arregla y se verifica el sonido, y
-      // deshacer vuelve byte a byte desde el respaldo.
-      try {
-        return field === 'cover' ? this.covers.compact(readCover(p)) : field === 'replaygain' ? readReplayGain(p) : field === 'serato' ? readSeratoTag(p) : field === 'comment' ? clean(readComment(p)) : readFolderCover(p, this.covers)
-      } catch { return null }
-    }
-    if (field === 'extension') {
-      const r = this.db.prepare('SELECT rel_path AS rel FROM files WHERE id = ?').get(fileId) as { rel: string } | undefined
-      return r ? path.extname(r.rel).slice(1) || null : null // tal cual (".Mp3"), para que deshacer lo deje igual
-    }
-    if (field === 'filename') {
-      const r = this.db.prepare('SELECT rel_path AS rel FROM files WHERE id = ?').get(fileId) as { rel: string } | undefined
-      return r ? path.basename(r.rel, path.extname(r.rel)) : null
-    }
-    const r = this.db.prepare(`SELECT ${COLUMN[field]} AS v FROM files WHERE id = ?`).get(fileId) as { v: string | null } | undefined
-    return r?.v ?? null
-  }
+  /** Valor actual de un campo (core/changes-actual.ts). */
+  private current(fileId: number, field: ChangeField): string | null { return valorActual(this.db, this.pathOf, this.covers, fileId, field) }
 
   /**
    * Arma (o reemplaza) un cambio pendiente. Si el valor nuevo es igual al actual, lo quita. `source`: qué herramienta lo propone
@@ -160,8 +138,6 @@ export class Changes {
     tidyMeta(this.db)
   }
 
-  /** Lo que no se pudo aplicar la última vez (se muestra aparte, con "Sacarlos"): se saca de lo pendiente. */
-  discardFailed() { dropFailed(this.db) }
 
   /** Lo pendiente para mostrar: las tapas se describen con palabras, no con sus bytes. */
   list(): PendingChange[] {
@@ -188,7 +164,7 @@ export class Changes {
     // el respaldo liviano de la tanda (si falta lugar, no arranca nada): cada archivo guarda lo que cambia antes de reemplazarse
     const bk = startBackup(this.db, this.pathOf, 'tags', [...byFile].map(([fileId, cs]) => ({ fileId, fields: cs.map((c) => c.field) })), batchId, APPLY_PARALLEL)
     let stopped = false
-    const trimBatch = `${TRIM_BATCH}${Date.now()}`
+    const trimBatch = `${TRIM_BATCH}${Date.now()}`, tapaVieja = tapaAPapelera(this.db, 'tapas-cambiadas') // el cover.jpg que se saca o se cambia
     let done = 0
     // Varios archivos a la vez: casi todo el tiempo es ffmpeg verificando el audio, y cada archivo es independiente
     // (su temporal propio, renombre sin pausas en el medio). Todo esto ya corre con el candado de operaciones tomado.
@@ -207,7 +183,7 @@ export class Changes {
         if (folder) {
           if (kind === 'produccion') throw new Error(T.samplePacksTapas)
           await saveFolderCovers(this.db, this.pathOf, bk, fileId)
-          this.journalRow(batchId, fileId, rel, folder, writeFolderCover(this.pathOf(fileId), folder.after, this.covers))
+          this.journalRow(batchId, fileId, rel, folder, writeFolderCover(this.pathOf(fileId), folder.after, this.covers, tapaVieja(fileId, this.pathOf(fileId) ?? '')))
           res.applied++; res.batchId = batchId
           cs = cs.filter((c) => c !== folder)
         }
@@ -244,7 +220,7 @@ export class Changes {
         // supervisada de la Fase C sobre la copia completa, 20/10/2026).
         let actual: Record<string, string | null> | null = null
         const p = tagCs.length ? this.pathOf(fileId) : null
-        try { if (p) actual = { ...readTags(p, { exact: true }), ...('replaygain' in tags ? { replaygain: readReplayGain(p) } : {}), ...('comment' in tags ? { comment: readComment(p) } : {}), ...('serato' in tags ? { serato: readSeratoTag(p) } : {}), ...('bpm' in tags || 'key' in tags ? readDjTag(p) : {}) } as unknown as Record<string, string | null> } catch { actual = null }
+        try { if (p) actual = { ...readTags(p, { exact: true }), ...('replaygain' in tags ? { replaygain: readReplayGain(p) } : {}), ...('comment' in tags ? { comment: readComment(p) } : {}), ...('serato' in tags ? { serato: readSeratoTag(p) } : {}), ...('bpm' in tags || 'key' in tags ? readDjTag(p) : {}) } as unknown as Record<string, string | null> } catch (e) { anotarFalla('leer los tags de hoy justo antes de aplicar', e); actual = null }
         const beforeOf = (c: PendingChange) => (actual && c.field in actual ? actual[c.field] : c.before)
         await changeFile(this.f, 'tags', fileId, rename || ext ? { base: rename?.after ?? null, ext: ext?.after ?? null } : null, tags, () => {
           for (const c of cs) this.journalRow(batchId, fileId, rel, c, beforeOf(c))

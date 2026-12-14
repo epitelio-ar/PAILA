@@ -23,6 +23,7 @@ import { metaBytes } from './metasize'
 import { mountOf } from '../volumes'
 import { num, textos } from '@paila/shared/idioma'
 import type { BackupPlan } from '@paila/shared/types'
+import { borrarAjuste, guardarAjuste, leerAjuste } from '../datos/ajustes'
 
 /** El ajuste con la carpeta elegida para los respaldos (si no está, al lado de la música). */
 export const BACKUP_SETTING = 'backup_dir'
@@ -65,12 +66,12 @@ export interface BackupDeps { rootPath: (rootId: number) => string | null }
 
 /** La carpeta elegida para los respaldos, o null (al lado de la música). */
 export function chosenBackupDir(db: Db): string | null {
-  const v = (db.prepare('SELECT value FROM settings WHERE key = ?').get(BACKUP_SETTING) as { value: string } | undefined)?.value
+  const v = leerAjuste(db, BACKUP_SETTING)
   return v && v.trim() ? v : null
 }
 export function setBackupDir(db: Db, dir: string | null) {
-  if (dir) db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(BACKUP_SETTING, dir)
-  else db.prepare('DELETE FROM settings WHERE key = ?').run(BACKUP_SETTING)
+  if (dir) guardarAjuste(db, BACKUP_SETTING, dir)
+  else borrarAjuste(db, BACKUP_SETTING)
 }
 
 /** Dónde va el respaldo de una tanda en un disco: `<base>/<operación>-<fecha>` (con la carpeta elegida, una por disco adentro). */

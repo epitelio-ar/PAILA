@@ -5,7 +5,7 @@
 //
 // Cómo se separan: PAILA los escribe con "; " (core/tagio.ts) y otros programas con ";" o ",". La barra es ambigua: "Rap/Hip Hop" y
 // "Pop/Rock" son UN género (Deezer, AllMusic) y "Minimal / Deep Tech" también (Beatport): solo se corta con tres o más, sin espacios
-// ("Rock/Pop/Glam Rock/Hard Rock"). Una página ("http://vk.com/…", "WwW.ZonaCumbieros.NeT") o puros signos ("____") no son géneros.
+// ("Rock/Pop/Glam Rock/Hard Rock"). Una página ("http://vk.com/…", "WwW.ZonaCumbieros.NeT") o puros signos ("____") no son géneros; otras letras ("Электроника") sí.
 
 const PAGINA = /^\s*(?:https?[:_]|www\.)|\.(?:com|net|org|ru|me|info|ar|es)\b/i
 
@@ -17,7 +17,7 @@ export function generos(tag: string | null | undefined): string[] {
     const barras = parte.split(/(?<!\s)\/(?!\s)/)
     for (const g of barras.length >= 3 ? barras : [parte]) {
       const v = g.trim()
-      if (!v || /^[\W_]+$/.test(v) || PAGINA.test(v) || vistos.has(v.toLowerCase())) continue
+      if (!v || /^[\p{P}\p{S}\s_]+$/u.test(v) || PAGINA.test(v) || vistos.has(v.toLowerCase())) continue
       vistos.add(v.toLowerCase()); out.push(v)
     }
   }

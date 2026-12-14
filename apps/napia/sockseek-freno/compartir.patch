@@ -1,0 +1,469 @@
+diff --git a/sockseek/README.md b/sockseek/README.md
+index 0d1b4b6..90b85a4 100644
+--- a/sockseek/README.md
++++ b/sockseek/README.md
+@@ -994,6 +994,11 @@ Most common flags:
+ --user-description <desc>       Optional description text for your Soulseek account
+ --shared-files <int>            Number of files you share on Soulseek (default: 0)
+ --shared-folders <int>          Number of folders you share on Soulseek (default: 0)
++--share <path>                  NAPIA: share the audio files in this folder (read-only)
++--upload-slots <n>              NAPIA: concurrent uploads when sharing (default: 2)
++--upload-speed-limit-kib <n>    NAPIA: total upload speed limit in KiB/s (default: 500)
++--share-pause-file <path>       NAPIA: uploads wait while this file exists
++--share-log <path>              NAPIA: append a line per finished upload (date, bytes, file)
+ 
+ --on-complete <command>         Run a command when a download completes. See `--help
+                                 on-complete`
+diff --git a/sockseek/Sockseek.Cli/Help.Content.cs b/sockseek/Sockseek.Cli/Help.Content.cs
+index 6d76b73..185010d 100644
+--- a/sockseek/Sockseek.Cli/Help.Content.cs
++++ b/sockseek/Sockseek.Cli/Help.Content.cs
+@@ -72,6 +72,11 @@ public static partial class Help
+     --user-description <desc>       Optional description text for your Soulseek account
+     --shared-files <int>            Number of files you share on Soulseek (default: 0)
+     --shared-folders <int>          Number of folders you share on Soulseek (default: 0)
++    --share <path>                  NAPIA: share the audio files in this folder (read-only)
++    --upload-slots <n>              NAPIA: concurrent uploads when sharing (default: 2)
++    --upload-speed-limit-kib <n>    NAPIA: total upload speed limit in KiB/s (default: 500)
++    --share-pause-file <path>       NAPIA: uploads wait while this file exists
++    --share-log <path>              NAPIA: append a line per finished upload (date, bytes, file)
+ 
+     --on-complete <command>         Run a command when a download completes. See `--help
+                                     on-complete`
+diff --git a/sockseek/Sockseek.Core.Tests/NapiaShareTests.cs b/sockseek/Sockseek.Core.Tests/NapiaShareTests.cs
+new file mode 100644
+index 0000000..89fec9f
+--- /dev/null
++++ b/sockseek/Sockseek.Core.Tests/NapiaShareTests.cs
+@@ -0,0 +1,124 @@
++// NAPIA (compartir.patch): la carpeta compartida, sin red. Qué entra en el índice (solo audio, sin ocultos ni «PAILA-trabajo»),
++// qué contesta a una búsqueda, cómo se ve al mostrar la carpeta, que solo se sube lo del índice y que la pausa frena la subida.
++using Microsoft.VisualStudio.TestTools.UnitTesting;
++using Soulseek;
++using Sockseek.Core.Services;
++using Sockseek.Core.Settings;
++using Directory = System.IO.Directory;
++using File = System.IO.File;
++
++namespace Tests.NapiaShareTests
++{
++    [TestClass]
++    public class NapiaShareTests
++    {
++        private string _dir = "";
++
++        [TestInitialize]
++        public void Setup()
++        {
++            _dir = Path.Combine(Path.GetTempPath(), "napia-share-" + Guid.NewGuid().ToString("N"), "Mi Musica");
++            Directory.CreateDirectory(Path.Combine(_dir, "Soda Stereo"));
++            Directory.CreateDirectory(Path.Combine(_dir, "PAILA-trabajo"));
++            var oculta = Directory.CreateDirectory(Path.Combine(_dir, ".oculta"));
++            oculta.Attributes |= FileAttributes.Hidden;
++            File.WriteAllBytes(Path.Combine(_dir, "Soda Stereo", "Persiana Americana.flac"), new byte[1000]);
++            File.WriteAllBytes(Path.Combine(_dir, "Soda Stereo", "tapa.jpg"), new byte[1000]);
++            File.WriteAllBytes(Path.Combine(_dir, "Virus - Wadu Wadu.mp3"), new byte[500]);
++            File.WriteAllBytes(Path.Combine(_dir, "vacio.mp3"), Array.Empty<byte>());
++            File.WriteAllBytes(Path.Combine(_dir, "PAILA-trabajo", "copia.mp3"), new byte[500]);
++            File.WriteAllBytes(Path.Combine(oculta.FullName, "secreto.mp3"), new byte[500]);
++        }
++
++        [TestCleanup]
++        public void Cleanup() => Directory.Delete(Path.GetDirectoryName(_dir)!, true);
++
++        private NapiaShare Share(string? pause = null) => NapiaShare.Create(new EngineSettings { ShareDir = _dir, Username = "yo", SharePauseFile = pause })!;
++
++        [TestMethod]
++        public void SoloAudioDeLaCarpeta()
++        {
++            var s = Share();
++            Assert.AreEqual(2, s.Files);
++            Assert.AreEqual(2, s.Folders);
++            Assert.AreEqual(0, s.Find(new SearchQuery("secreto")).Count);
++            Assert.AreEqual(0, s.Find(new SearchQuery("copia")).Count);
++            Assert.AreEqual(0, s.Find(new SearchQuery("tapa")).Count);
++        }
++
++        [TestMethod]
++        public void ContestaBusquedas()
++        {
++            var s = Share();
++            var r = s.Find(new SearchQuery("soda persiana"));
++            Assert.AreEqual(1, r.Count);
++            Assert.AreEqual("Mi Musica\\Soda Stereo\\Persiana Americana.flac", r.First().Filename);
++            Assert.AreEqual(0, s.Find(new SearchQuery("soda -persiana")).Count);
++            Assert.AreEqual(0, s.Find(new SearchQuery("cerati")).Count);
++            var resp = s.SearchResponseResolver("otro", 7, new SearchQuery("wadu")).Result;
++            Assert.AreEqual("yo", resp.Username);
++            Assert.AreEqual(1, resp.FileCount);
++            Assert.IsNull(s.SearchResponseResolver("otro", 8, new SearchQuery("nada")).Result);
++        }
++
++        [TestMethod]
++        public void MuestraLaCarpeta()
++        {
++            var b = Share().BrowseResponseResolver("otro", new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 1)).Result;
++            CollectionAssert.AreEquivalent(new[] { "Mi Musica", "Mi Musica\\Soda Stereo" }, b.Directories.Select((d) => d.Name).ToArray());
++        }
++
++        [TestMethod]
++        public void SoloSubeLoDelIndice()
++        {
++            var s = Share();
++            Assert.IsNotNull(s.Resolve("Mi Musica\\Virus - Wadu Wadu.mp3"));
++            Assert.IsNull(s.Resolve("Mi Musica\\..\\..\\Windows\\win.ini"));
++            Assert.IsNull(s.Resolve("Mi Musica\\PAILA-trabajo\\copia.mp3"));
++            Assert.IsNull(s.Resolve("Mi Musica\\Soda Stereo\\tapa.jpg"));
++            Assert.ThrowsExactly<DownloadEnqueueException>(() => s.EnqueueDownload("otro", new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 1), "C:\\Windows\\win.ini"));
++        }
++
++        [TestMethod]
++        public void NuncaPailaTrabajoNiUnDisco()
++        {
++            Assert.IsTrue(NapiaShare.IsForbidden("D:\\PAILA-trabajo\\Música-copia"));
++            Assert.IsTrue(NapiaShare.IsForbidden("F:\\"));
++            Assert.IsFalse(NapiaShare.IsForbidden("F:\\Música"));
++            Assert.IsNull(NapiaShare.Create(new EngineSettings { ShareDir = Path.Combine(_dir, "PAILA-trabajo") }));
++        }
++
++        [TestMethod]
++        public async Task LaPausaFrenaLaSubida()
++        {
++            var pausa = Path.Combine(Path.GetDirectoryName(_dir)!, "pausa");
++            File.WriteAllText(pausa, "");
++            var s = Share(pausa);
++            Assert.IsTrue(s.Paused());
++            Assert.IsFalse(s.UserInfo("").HasFreeUploadSlot);
++            var t = s.Governor(null!, 4096, CancellationToken.None);
++            await Task.Delay(1500);
++            Assert.IsFalse(t.IsCompleted);
++            File.Delete(pausa);
++            Assert.AreEqual(4096, await t.WaitAsync(TimeSpan.FromSeconds(5)));
++        }
++
++        [TestMethod]
++        public void ShareLog_AppendsOneLinePerUpload_WithoutTheUser()
++        {
++            var dir = Path.Combine(Path.GetTempPath(), "napia-log-" + Guid.NewGuid().ToString("N"));
++            Directory.CreateDirectory(dir);
++            try
++            {
++                var log = Path.Combine(dir, "subidas.log");
++                NapiaShare.AppendLog(log, new DateTime(2026, 12, 13, 21, 5, 0, DateTimeKind.Utc), 1234, "Musica\\Soda\tStereo.mp3");
++                NapiaShare.AppendLog(log, new DateTime(2026, 12, 14, 1, 0, 0, DateTimeKind.Utc), 99, "Musica\\otro.flac");
++                NapiaShare.AppendLog(null, DateTime.UtcNow, 1, "x");
++                var lines = File.ReadAllLines(log);
++                Assert.AreEqual(2, lines.Length);
++                Assert.AreEqual("2026-12-13T21:05:00Z\t1234\tMusica\\Soda Stereo.mp3", lines[0]);
++            }
++            finally { Directory.Delete(dir, true); }
++        }
++    }
++}
+diff --git a/sockseek/Sockseek.Core/Settings/EngineSettings.cs b/sockseek/Sockseek.Core/Settings/EngineSettings.cs
+index 9d1de3f..461191d 100644
+--- a/sockseek/Sockseek.Core/Settings/EngineSettings.cs
++++ b/sockseek/Sockseek.Core/Settings/EngineSettings.cs
+@@ -52,6 +52,24 @@ public class EngineSettings
+     [SettingOption("--nmsc", "--no-modify-share-count")]
+     public bool NoModifyShareCount { get; set; }
+ 
++    // NAPIA (compartir.patch): compartir una carpeta de verdad, con límites (los mismos nombres que la 4.0).
++    [SettingOption("--share")]
++    public string? ShareDir { get; set; }
++
++    [SettingOption("--upload-slots")]
++    public int UploadSlots { get; set; } = 2;
++
++    [SettingOption("--upload-speed-limit-kib")]
++    public int UploadSpeedLimitKib { get; set; } = 500;
++
++    /// Mientras exista este archivo, las subidas esperan (NAPIA lo crea al bajar si la conexión es lenta).
++    [SettingOption("--share-pause-file")]
++    public string? SharePauseFile { get; set; }
++
++    /// Cada subida terminada agrega un renglón a este archivo: fecha (UTC, ISO), bytes y el tema (sin el usuario que lo pidió).
++    [SettingOption("--share-log")]
++    public string? ShareLog { get; set; }
++
+     // ── Concurrency ───────────────────────────────────────────────────────────
+ 
+     /// Global limit for concurrent leaf work. Counts direct song jobs, album jobs,
+diff --git a/sockseek/Sockseek.Core/Soulseek/NapiaShare.cs b/sockseek/Sockseek.Core/Soulseek/NapiaShare.cs
+new file mode 100644
+index 0000000..9295aaa
+--- /dev/null
++++ b/sockseek/Sockseek.Core/Soulseek/NapiaShare.cs
+@@ -0,0 +1,196 @@
++// NAPIA: compartir una carpeta en Soulseek (parche de NAPIA, compartir.patch, 13/12/2026). La red pide que quien baja también
++// comparta; la 3.1.0 no comparte y lo de la 4.0 depende de su base de datos nueva, así que esto usa lo que ya trae Soulseek.NET
++// (contestar búsquedas, mostrar la carpeta, aceptar pedidos y subir; los límites de subidas y velocidad los maneja la biblioteca).
++// Barandas: solo archivos de audio de esa carpeta y sus subcarpetas, sin accesos directos ni carpetas ocultas o del sistema, nunca
++// una carpeta «PAILA-trabajo»; lo que se sube sale del índice (nunca de la ruta que pide el otro) y se abre solo para leer, después
++// de comprobar que sigue adentro de la carpeta. Un archivo de pausa (--share-pause-file) frena las subidas mientras exista.
++using System.Net;
++using Soulseek;
++using Sockseek.Core.Settings;
++using SlskDirectory = Soulseek.Directory;
++using SlskFile = Soulseek.File;
++
++namespace Sockseek.Core.Services;
++
++public sealed class NapiaShare
++{
++    public static readonly HashSet<string> Audio = new(StringComparer.OrdinalIgnoreCase)
++        { ".mp3", ".flac", ".m4a", ".ogg", ".opus", ".wav", ".aiff", ".aif", ".wma", ".ape", ".wv", ".aac", ".alac" };
++
++    private sealed record Entry(string Virtual, string Local, long Size, string Lower);
++
++    private readonly string _root;
++    private readonly string _username;
++    private readonly string? _pauseFile;
++    private readonly string? _log;
++    private static readonly object LogLock = new();
++    private readonly int _slots;
++    private readonly Dictionary<string, Entry> _byVirtual = new(StringComparer.OrdinalIgnoreCase);
++    private readonly List<Entry> _entries = new();
++    private ISoulseekClient? _client;
++    private DateTime _pauseCheckedAt = DateTime.MinValue;
++    private bool _paused;
++
++    public int Files => _entries.Count;
++    public int Folders { get; private set; }
++    public string RootName { get; }
++
++    private NapiaShare(string root, string username, string? pauseFile, int slots, string? log = null)
++    {
++        _log = log;
++        _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
++        _username = username;
++        _pauseFile = pauseFile;
++        _slots = Math.Max(1, slots);
++        RootName = new DirectoryInfo(_root).Name;
++    }
++
++    /// <summary>La carpeta de --share, recorrida; null si no se pidió compartir o no se puede.</summary>
++    public static NapiaShare? Create(EngineSettings settings)
++    {
++        if (string.IsNullOrWhiteSpace(settings.ShareDir)) return null;
++        if (!System.IO.Directory.Exists(settings.ShareDir) || IsForbidden(Path.GetFullPath(settings.ShareDir)))
++        {
++            SockseekLog.Soulseek.Warn($"Not sharing '{settings.ShareDir}': the folder does not exist or is not allowed.");
++            return null;
++        }
++        var share = new NapiaShare(settings.ShareDir, settings.Username ?? "", settings.SharePauseFile, settings.UploadSlots, settings.ShareLog);
++        share.Scan();
++        SockseekLog.Soulseek.Info($"Sharing {share.Files} files in {share.Folders} folders from '{share.RootName}'.");
++        return share;
++    }
++
++    /// <summary>Nunca una carpeta de trabajo de PAILA (ni la raíz de un disco).</summary>
++    public static bool IsForbidden(string fullPath)
++    {
++        var parts = fullPath.Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries);
++        return parts.Length < 2 || parts.Any((p) => p.Equals("PAILA-trabajo", StringComparison.OrdinalIgnoreCase));
++    }
++
++    private void Scan()
++    {
++        var options = new EnumerationOptions
++        {
++            RecurseSubdirectories = false,
++            IgnoreInaccessible = true,
++            AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden | FileAttributes.System,
++        };
++        var pending = new Stack<string>();
++        pending.Push(_root);
++        while (pending.Count > 0)
++        {
++            var dir = pending.Pop();
++            bool any = false;
++            foreach (var sub in System.IO.Directory.EnumerateDirectories(dir, "*", options))
++                if (!IsForbidden(sub)) pending.Push(sub);
++            foreach (var file in System.IO.Directory.EnumerateFiles(dir, "*", options))
++            {
++                if (!Audio.Contains(Path.GetExtension(file))) continue;
++                long size;
++                try { size = new FileInfo(file).Length; } catch { continue; }
++                if (size <= 0) continue;
++                var virt = RootName + "\\" + Path.GetRelativePath(_root, file).Replace('/', '\\');
++                var e = new Entry(virt, file, size, virt.ToLowerInvariant());
++                if (_byVirtual.TryAdd(virt, e)) { _entries.Add(e); any = true; }
++            }
++            if (any) Folders++;
++        }
++    }
++
++    public void Attach(ISoulseekClient client) => _client = client;
++
++    private static SlskFile ToFile(Entry e, bool fullPath)
++        => new(1, fullPath ? e.Virtual : Path.GetFileName(e.Local), e.Size, Path.GetExtension(e.Local).TrimStart('.'));
++
++    /// <summary>Lo que coincide con todas las palabras de la búsqueda y con ninguna de las excluidas (como mucho 100).</summary>
++    public IReadOnlyList<SlskFile> Find(SearchQuery query, int max = 100)
++    {
++        var terms = query.Terms.Select((t) => t.ToLowerInvariant()).Where((t) => t.Length > 0).ToArray();
++        if (terms.Length == 0) return Array.Empty<SlskFile>();
++        var excl = query.Exclusions.Select((t) => t.ToLowerInvariant()).ToArray();
++        return _entries.Where((e) => terms.All(e.Lower.Contains) && !excl.Any(e.Lower.Contains)).Take(max).Select((e) => ToFile(e, true)).ToList();
++    }
++
++    public Task<SearchResponse> SearchResponseResolver(string username, int token, SearchQuery query)
++    {
++        var files = Find(query);
++        return Task.FromResult(files.Count == 0 ? null! : new SearchResponse(_username, token, hasFreeUploadSlot: !Paused(), uploadSpeed: 0, queueLength: 0, fileList: files));
++    }
++
++    public Task<BrowseResponse> BrowseResponseResolver(string username, IPEndPoint endpoint)
++    {
++        var dirs = _entries.GroupBy((e) => e.Virtual[..e.Virtual.LastIndexOf('\\')])
++            .Select((g) => new SlskDirectory(g.Key, g.Select((e) => ToFile(e, false)).ToList()));
++        return Task.FromResult(new BrowseResponse(dirs.ToList()));
++    }
++
++    /// <summary>El archivo local de lo que se pidió, solo si está en el índice y sigue adentro de la carpeta, sin acceso directo.</summary>
++    public string? Resolve(string requested)
++    {
++        if (!_byVirtual.TryGetValue(requested, out var e)) return null;
++        var full = Path.GetFullPath(e.Local);
++        if (!full.StartsWith(_root, StringComparison.OrdinalIgnoreCase)) return null;
++        var info = new FileInfo(full);
++        if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint) || info.LinkTarget != null) return null;
++        return full;
++    }
++
++    public Task EnqueueDownload(string username, IPEndPoint endpoint, string filename)
++    {
++        var local = Resolve(filename) ?? throw new DownloadEnqueueException("File not shared.");
++        var client = _client ?? throw new DownloadEnqueueException("Not ready.");
++        var size = new FileInfo(local).Length;
++        SockseekLog.Soulseek.Info($"Upload queued: {Path.GetFileName(local)}");
++        _ = Task.Run(async () =>
++        {
++            try
++            {
++                await client.UploadAsync(username, filename, size,
++                    (offset) => Task.FromResult<Stream>(new FileStream(local, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)),
++                    options: new TransferOptions(governor: Governor));
++                SockseekLog.Soulseek.Info($"Upload finished: {Path.GetFileName(local)}");
++                AppendLog(_log, DateTime.UtcNow, size, filename);
++            }
++            catch (Exception ex)
++            {
++                SockseekLog.Soulseek.Debug($"Upload of {Path.GetFileName(local)} ended: {ex.Message}");
++            }
++        });
++        return Task.CompletedTask;
++    }
++
++    /// <summary>El renglón de una subida terminada: fecha UTC, bytes y el tema (ruta compartida), separados por tabulador.
++    /// Nunca el usuario que lo pidió.</summary>
++    public static string LogLine(DateTime utc, long bytes, string virtualPath)
++        => $"{utc.ToUniversalTime():yyyy-MM-ddTHH:mm:ssZ}\t{bytes}\t{virtualPath.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ')}";
++
++    /// <summary>Agrega el renglón a --share-log (si se pidió); si no se puede escribir, sigue sin anotar.</summary>
++    public static void AppendLog(string? log, DateTime utc, long bytes, string virtualPath)
++    {
++        if (string.IsNullOrWhiteSpace(log)) return;
++        try { lock (LogLock) System.IO.File.AppendAllText(log, LogLine(utc, bytes, virtualPath) + "\n"); }
++        catch (Exception ex) { SockseekLog.Soulseek.Debug($"Could not write the share log: {ex.Message}"); }
++    }
++
++    /// <summary>¿Está el archivo de pausa? Se mira como mucho una vez por segundo.</summary>
++    public bool Paused()
++    {
++        if (_pauseFile == null) return false;
++        if ((DateTime.UtcNow - _pauseCheckedAt).TotalMilliseconds >= 1000)
++        {
++            _paused = System.IO.File.Exists(_pauseFile);
++            _pauseCheckedAt = DateTime.UtcNow;
++        }
++        return _paused;
++    }
++
++    /// <summary>Mientras haya pausa, la subida espera (sin cortarse); después sigue con lo que pidió.</summary>
++    public async Task<int> Governor(Transfer transfer, int requested, CancellationToken ct)
++    {
++        while (Paused()) await Task.Delay(1000, ct);
++        return requested;
++    }
++
++    public UserInfo UserInfo(string description)
++        => new(description: description, uploadSlots: _slots, queueLength: 0, hasFreeUploadSlot: !Paused());
++}
+diff --git a/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs b/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs
+index 510126e..6d3e283 100644
+--- a/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs
++++ b/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs
+@@ -35,6 +35,7 @@ public class SoulseekClientManager : IDisposable
+ 
+     private readonly EngineSettings _initialSettings;
+     private ISoulseekClient? _client;
++    private (int Files, int Folders)? _shareCounts;
+     private readonly SemaphoreSlim _initializationSemaphore = new SemaphoreSlim(1, 1);
+     private TaskCompletionSource _readyTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+     private readonly object stateLock = new();
+@@ -327,14 +328,19 @@ public class SoulseekClientManager : IDisposable
+             SockseekLog.Soulseek.Debug("Configuring Soulseek Client connection options.");
+             int startingToken = CreateRandomStartingToken();
+             SockseekLog.Soulseek.Debug($"Using Soulseek client starting token {startingToken}.");
+-            return new SoulseekClient(SockseekSoulseekClientIdentity.MinorVersion, CreateClientOptions(settings, startingToken));
++            // NAPIA (compartir.patch): la carpeta compartida, si se pidió
++            var share = NapiaShare.Create(settings);
++            var client = new SoulseekClient(SockseekSoulseekClientIdentity.MinorVersion, CreateClientOptions(settings, startingToken, share));
++            share?.Attach(client);
++            _shareCounts = share == null ? null : (share.Files, share.Folders);
++            return client;
+         }
+     }
+ 
+     internal static int CreateRandomStartingToken()
+         => RandomNumberGenerator.GetInt32(1, int.MaxValue);
+ 
+-    internal static SoulseekClientOptions CreateClientOptions(EngineSettings settings, int startingToken)
++    internal static SoulseekClientOptions CreateClientOptions(EngineSettings settings, int startingToken, NapiaShare? share = null)
+     {
+         var serverConnectionOptions = new ConnectionOptions(
+             connectTimeout: settings.ConnectTimeout,
+@@ -356,13 +362,31 @@ public class SoulseekClientManager : IDisposable
+                 socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 15);
+             });
+ 
+-        Task<UserInfo> userInfoResolver(string username, System.Net.IPEndPoint ip) => Task.FromResult(new UserInfo(
++        Task<UserInfo> userInfoResolver(string username, System.Net.IPEndPoint ip) => Task.FromResult(share?.UserInfo(settings.UserDescription ?? "") ?? new UserInfo(
+             description: settings.UserDescription ?? "",
+             uploadSlots: 1,
+             queueLength: 0,
+             hasFreeUploadSlot: true
+         ));
+ 
++        if (share != null && settings.ListenPort != null)
++        {
++            // NAPIA (compartir.patch): contestar búsquedas, mostrar la carpeta y subir, con los límites de la biblioteca
++            return new SoulseekClientOptions(
++                transferConnectionOptions: transferConnectionOptions,
++                serverConnectionOptions: serverConnectionOptions,
++                listenPort: settings.ListenPort.Value,
++                maximumConcurrentSearches: int.MaxValue,
++                maximumConcurrentUploads: Math.Max(1, settings.UploadSlots),
++                maximumUploadSpeed: settings.UploadSpeedLimitKib > 0 ? settings.UploadSpeedLimitKib : int.MaxValue,
++                userInfoResolver: userInfoResolver,
++                searchResponseResolver: share.SearchResponseResolver,
++                browseResponseResolver: share.BrowseResponseResolver,
++                enqueueDownload: share.EnqueueDownload,
++                startingToken: startingToken
++            ); // una subida a la vez por persona: lo fija la biblioteca (MaximumConcurrentUploadsPerUser = 1)
++        }
++
+         var clientOptionsBuilder = new SoulseekClientOptions(
+             transferConnectionOptions: transferConnectionOptions,
+             serverConnectionOptions: serverConnectionOptions,
+@@ -413,7 +437,7 @@ public class SoulseekClientManager : IDisposable
+         if (!settings.NoModifyShareCount)
+         {
+             SockseekLog.Soulseek.Debug($"Setting share count for {displayUser}");
+-            await client.SetSharedCountsAsync(settings.SharedFiles, settings.SharedFolders, cancellationToken);
++            await client.SetSharedCountsAsync(_shareCounts?.Folders ?? settings.SharedFolders, _shareCounts?.Files ?? settings.SharedFiles, cancellationToken);
+         }
+         SockseekLog.Soulseek.Debug($"Logged in as {displayUser}");
+     }

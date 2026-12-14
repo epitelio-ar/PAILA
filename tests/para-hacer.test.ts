@@ -23,9 +23,10 @@ describe('Para hacer', () => {
     expect(paraHacer(base({ papelera: null, respaldos: null, carpetaRespaldos: undefined, version: null }))).toEqual([])
   })
 
-  it('la papelera, con cuánto ocupa y cuánto se libera; si es mucho, se marca', () => {
-    const [r] = paraHacer(base({ papelera: { ...vacia, bytes: 3.2e9, files: 1204, warn: false } }))
-    expect(r).toMatchObject({ key: 'papelera', libera: 3.2e9, atencion: false, acciones: ['verPapelera', 'vaciar'] })
+  it('la papelera, solo si ya es mucho (si no, está en el renglón Espacio: P4), con cuánto ocupa y cuánto se libera', () => {
+    expect(paraHacer(base({ papelera: { ...vacia, bytes: 483e6, files: 25, warn: false } }))).toEqual([])
+    const [r] = paraHacer(base({ papelera: { ...vacia, bytes: 3.2e9, files: 1204, warn: true } }))
+    expect(r).toMatchObject({ key: 'papelera', libera: 3.2e9, atencion: true, acciones: ['verPapelera', 'vaciar'] })
     expect(r.texto).toContain('1.204 archivos')
     expect(r.texto).toContain('ocupando lugar hasta que la vaciás')
     expect(paraHacer(base({ papelera: { ...vacia, bytes: 9e9, files: 3, warn: true } }))[0]).toMatchObject({ atencion: true })
@@ -45,7 +46,7 @@ describe('Para hacer', () => {
 
   it('los cambios pendientes y el análisis van primero (lo que está a medias)', () => {
     const scan = { ...quieta, job: 'analysis' as const, running: true, toProbe: 4705, probed: 1200 }
-    expect(claves({ pendientes: 12, scan, papelera: { ...vacia, bytes: 1e6, files: 1 } })).toEqual(['cambios', 'analisis', 'papelera'])
+    expect(claves({ pendientes: 12, scan, papelera: { ...vacia, bytes: 1e6, files: 1, warn: true } })).toEqual(['cambios', 'analisis', 'papelera'])
     expect(paraHacer(base({ scan }))[0].texto).toContain('1.200 de 4.705')
     expect(paraHacer(base({ scan: { ...scan, running: false, paused: true } }))[0].texto).toContain('en pausa')
     // el escaneo de carpetas no es el análisis
@@ -68,7 +69,7 @@ describe('Para hacer', () => {
 
   it('en inglés', () => {
     ponerIdioma('en')
-    const [r] = paraHacer(base({ papelera: { ...vacia, bytes: 3.2e9, files: 1204 } }))
+    const [r] = paraHacer(base({ papelera: { ...vacia, bytes: 3.2e9, files: 1204, warn: true } }))
     expect(r.texto).toContain('1,204 files')
     expect(r.texto).toContain('taking up space until you empty it')
     ponerIdioma('es')

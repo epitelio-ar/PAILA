@@ -55,7 +55,9 @@ export interface RedFalsa {
   redes?: { nombre?: string; categoria: string; v4?: string; v6?: string }[]
   firewall?: { perfil: string; prendido?: string; reglas?: string }[]
   arreglo?: 'listo' | 'cancelado' | 'error'
-  router?: { ok: boolean; via?: 'upnp' | 'natpmp'; nombre?: string; dobleNat?: boolean; motivo?: 'sinRouter' | 'ocupado' | 'rechazado'; detalle?: string }
+  router?: { ok: boolean; via?: 'upnp' | 'natpmp' | 'pcp'; nombre?: string; dobleNat?: boolean; motivo?: 'sinRouter' | 'ocupado' | 'rechazado'; detalle?: string }
+  /** La empresa de internet comparte la conexión (CGNAT; cgnat.ts). */
+  compartida?: boolean
 }
 
 const NOMBRE: Record<PerfilRed, string> = { dominio: 'Dominio', privada: 'Privada', publica: 'Pública' }
@@ -95,11 +97,15 @@ export function sistemaActual(): Sistema | null {
   return process.platform === 'win32' ? sistemaReal : null
 }
 
+/** Lo inventado de NAPIA_RED_FALSA, si está. */
+export function redFalsa(): RedFalsa | undefined {
+  const f = process.env.NAPIA_RED_FALSA
+  try { return f ? (JSON.parse(fs.readFileSync(f, 'utf8')) as RedFalsa) : undefined } catch { return undefined }
+}
+
 /** Lo que contesta el router en NAPIA_RED_FALSA, si hay (para las pantallas de prueba: no se le habla a ningún router). */
 export function routerFalso(): Apertura | undefined {
-  const f = process.env.NAPIA_RED_FALSA
-  let r: RedFalsa['router']
-  try { r = f ? (JSON.parse(fs.readFileSync(f, 'utf8')) as RedFalsa).router : undefined } catch { r = undefined }
+  const r = redFalsa()?.router
   if (!r) return undefined
   if (r.ok) return { ok: true, mapeo: { via: r.via ?? 'upnp', port: 0, router: r.nombre ?? null, externalIp: null, dobleNat: !!r.dobleNat, confirmado: true, lease: 0 }, renovar: async () => true, cerrar: async () => {} }
   return { ok: false, motivo: r.motivo ?? 'sinRouter', detalle: r.detalle ?? '', router: r.nombre ?? null }

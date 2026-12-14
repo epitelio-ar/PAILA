@@ -1,9 +1,11 @@
 // "Dejar como está" por tema (MASTERPLAN-5, 3.1): lo que la persona decide no tocar en una parte del estado de la colección
 // (core/estado.ts) no vuelve a contar ni a aparecer. Vive en la base (tabla dejar_como_esta), así que viaja con "Pasar a otra compu".
 // También guarda la regla de carpetas elegida, con la que se cuenta "fuera de su carpeta".
+import { anotarFalla } from './fallas'
 import type { Db } from './db'
 import { DEFAULT_RULE } from './organizer' // se usa al llamar: el ciclo con organizer.ts no molesta
 import { GRUPOS_ESTADO, type GrupoEstado, type OrganizeOptions } from '@paila/shared/types'
+import { guardarAjuste, hayAjuste, leerAjuste } from './datos/ajustes'
 
 /** Los temas que la persona dejó como están en esa parte. */
 export function dejadosDe(db: Db, grupo: GrupoEstado): Set<number> {
@@ -25,14 +27,13 @@ export function dejarComoEsta(db: Db, grupo: GrupoEstado, ids: number[] | 'todos
 }
 
 const CLAVE_REGLA = 'organizar.regla'
-export const hayRegla = (db: Db) => !!db.prepare('SELECT 1 FROM settings WHERE key = ?').get(CLAVE_REGLA)
+export const hayRegla = (db: Db) => hayAjuste(db, CLAVE_REGLA)
 /** La regla con que se ordenó la última vez (la anota Organizar al aplicar); si nunca se ordenó, la de fábrica. */
 export function reglaElegida(db: Db): OrganizeOptions {
-  const v = (db.prepare('SELECT value FROM settings WHERE key = ?').get(CLAVE_REGLA) as { value: string } | undefined)?.value
-  try { const o = v ? (JSON.parse(v) as OrganizeOptions) : null; if (o?.rule) return { rule: o.rule, dest: o.dest ?? '', ...(o.soloCarpetas ? { soloCarpetas: true } : {}) } } catch { /* rota: la de fábrica */ }
+  const v = leerAjuste(db, CLAVE_REGLA)
+  try { const o = v ? (JSON.parse(v) as OrganizeOptions) : null; if (o?.rule) return { rule: o.rule, dest: o.dest ?? '', ...(o.soloCarpetas ? { soloCarpetas: true } : {}) } } catch (e) { anotarFalla('leer la regla de carpetas guardada (se usa la de fábrica)', e) }
   return { rule: DEFAULT_RULE, dest: 'Biblioteca' } // idioma-ok: la carpeta que PAILA crea (no se traduce)
 }
 export function guardarRegla(db: Db, o: OrganizeOptions) {
-  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
-    .run(CLAVE_REGLA, JSON.stringify({ rule: o.rule, dest: o.dest, ...(o.soloCarpetas ? { soloCarpetas: true } : {}) }))
+  guardarAjuste(db, CLAVE_REGLA, JSON.stringify({ rule: o.rule, dest: o.dest, ...(o.soloCarpetas ? { soloCarpetas: true } : {}) }))
 }

@@ -1,16 +1,19 @@
 // Separar voz, el trabajo pesado (corre en su propio proceso, stems/worker.ts): leer el tema con ffmpeg (estéreo, 44,1 kHz),
-// pasarlo por el modelo (onnxruntime-node de la carpeta bajada, en el procesador) y escribir lo que sale en FLAC de 24 bits:
-// la acapella y el instrumental (modo 'voz', MDX-Net) o voz, batería, bajo e instrumental (modo 'cuatro', HT-Demucs, stems/demucs.ts).
-// No toca la Música: escribe donde le digan (la carpeta de trabajo de stems/separar.ts).
+// pasarlo por el modelo de su modo (onnxruntime-node de la carpeta bajada, en el procesador) y escribir lo que sale en FLAC de
+// 24 bits: la acapella y el instrumental (modo 'voz', SCNet; 'vozmax', el BS-RoFormer de anvuew) o voz, batería, bajo e instrumentales
+// (modo 'cuatro', SCNet con la limpieza del bajo). No toca la Música: escribe donde le digan (la carpeta de trabajo de stems/separar.ts).
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { INST_HQ3, STEMS_RATE, mdxSeparate, type MdxModel, type Stereo } from '../analysis/stems'
+import { STEMS_RATE, type Stereo } from '../analysis/stems'
 import { lowPriority } from '../lowpriority'
-import { CUATRO_MODEL, MAX_MODELS, STEMS_MODEL } from './modelo'
-import { DEMUCS_N, demucsBagSeparate, demucsSeparate, type DemucsBag, type DemucsModel } from './demucs'
+import { MODELO_DE } from './modelo'
+import { LIMPIAR_BAJO, limpiarBajo } from './limpieza'
+import { scnetSeparate } from './scnet'
+import { roformerSeparate } from './roformer'
 import { textos } from '@paila/shared/idioma'
+import type { StemsModo } from '@paila/shared/types'
 
 const T = textos({
   noSeLee: { es: (e: string) => `No se pudo leer el tema: ${e}`, en: (e: string) => `Couldn't read the track: ${e}` },
@@ -18,14 +21,13 @@ const T = textos({
   corto: { es: 'El tema es demasiado corto para separarlo', en: 'The track is too short to separate' },
 })
 
-/** Cómo se separa: en voz e instrumental, o en 4 (voz, batería, bajo y resto). */
-export type StemsModo = 'voz' | 'cuatro' | 'max'
+export type { StemsModo }
 export type StemsSalida = 'acapella' | 'instrumental' | 'bateria' | 'bajo' | 'resto'
 /** Lo que sale de cada modo (las partes de stems/separar.ts). */
 export const PARTES_DE: Record<StemsModo, readonly StemsSalida[]> = {
   voz: ['acapella', 'instrumental'],
+  vozmax: ['acapella', 'instrumental'],
   cuatro: ['acapella', 'bateria', 'bajo', 'resto'],
-  max: ['acapella', 'bateria', 'bajo', 'resto'],
 }
 
 export interface StemsJob {
@@ -38,6 +40,8 @@ export interface StemsJob {
   dir: string
   ffmpeg: string
   threads: number
+  /** Separar en 4: pasar el bajo por un pasa-bajos suave y mandar lo de arriba al resto (stems/limpieza.ts). De fábrica, LIMPIAR_BAJO. */
+  limpiarBajo?: boolean
 }
 
 type Ort = {
@@ -45,28 +49,16 @@ type Ort = {
   InferenceSession: { create(p: string, o: unknown): Promise<{ inputNames: string[]; outputNames: string[]; run(f: Record<string, unknown>): Promise<Record<string, { data: Float32Array }>>; release(): Promise<void> }> }
 }
 
-const sesion = (dir: string, file: string, threads: number) => {
+/** Un modelo cargado: recibe un tensor (datos y forma) y devuelve la primera salida. */
+export type StemsModel = ((data: Float32Array, dims: number[]) => Promise<Float32Array>) & { soltar?: () => Promise<void> }
+
+/** Carga el modelo de un modo de la carpeta bajada (en el procesador, con `threads` hilos). */
+export async function loadModelo(dir: string, modo: StemsModo, threads: number): Promise<StemsModel> {
   const ort = createRequire(path.join(dir, 'npm', 'package.json'))('onnxruntime-node') as Ort
-  return { ort, s: ort.InferenceSession.create(path.join(dir, file), { executionProviders: ['cpu'], intraOpNumThreads: threads, interOpNumThreads: 1, graphOptimizationLevel: 'all', logSeverityLevel: 3 }) }
-}
-
-/** Carga el modelo de la carpeta bajada (una vez por proceso y por cantidad de hilos). */
-export async function loadStemsModel(dir: string, threads: number): Promise<MdxModel> {
-  const { ort, s: p } = sesion(dir, STEMS_MODEL, threads), s = await p
-  return async (spec, dims) => (await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', spec, dims) }))[s.outputNames[0]].data
-}
-
-/** Lo mismo para separar en 4 (HT-Demucs). */
-export async function loadCuatroModel(dir: string, threads: number, file = CUATRO_MODEL): Promise<DemucsModel & { soltar(): Promise<void> }> {
-  const { ort, s: p } = sesion(dir, file, threads), s = await p
-  const run = async (mix: Float32Array) => (await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', mix, [1, 2, DEMUCS_N]) }))[s.outputNames[0]].data
+  const s = await ort.InferenceSession.create(path.join(dir, MODELO_DE[modo]), { executionProviders: ['cpu'], intraOpNumThreads: threads, interOpNumThreads: 1, graphOptimizationLevel: 'all', logSeverityLevel: 3 })
+  const run = async (data: Float32Array, dims: number[]) => (await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', data, dims) }))[s.outputNames[0]].data
   return Object.assign(run, { soltar: () => s.release() })
 }
-
-/** Máxima calidad: los cuatro especialistas, que se cargan de a uno cuando hacen falta. */
-export const loadMaxBag = (dir: string, threads: number): DemucsBag => ({
-  cargar: async (i) => { const m = await loadCuatroModel(dir, threads, MAX_MODELS[i]); return { run: m, soltar: m.soltar } },
-})
 
 /** El tema entero en estéreo a 44,1 kHz (un tema mono sale igual en los dos canales). */
 export function decodeStereo(ffmpeg: string, file: string): Promise<Stereo> {
@@ -117,16 +109,23 @@ export function writeFlac(ffmpeg: string, [L, R]: Stereo, out: string): Promise<
 }
 
 /** Separa un tema: lee, corre el modelo de su modo y escribe un archivo por parte. Devuelve cuánto duraba (s). */
-export async function separarArchivo(job: StemsJob, model: MdxModel | DemucsModel | DemucsBag, on: { onChunk?: (done: number, total: number) => void; cancelled?: () => boolean } = {}): Promise<{ seconds: number }> {
+export async function separarArchivo(job: StemsJob, model: StemsModel, on: { onChunk?: (done: number, total: number) => void; cancelled?: () => boolean } = {}): Promise<{ seconds: number }> {
   const [L, R] = await decodeStereo(job.ffmpeg, job.file)
   if (L.length < STEMS_RATE) throw new Error(T.corto)
   const sale: Partial<Record<StemsSalida, Stereo>> = {}
-  if (job.modo !== 'voz') {
-    const r = job.modo === 'max' ? await demucsBagSeparate(model as DemucsBag, L, R, on) : await demucsSeparate(model as DemucsModel, L, R, on)
-    Object.assign(sale, { acapella: r.voz, bateria: r.bateria, bajo: r.bajo, resto: r.resto })
+  if (job.modo === 'vozmax') {
+    const r = await roformerSeparate(model, L, R, on)
+    Object.assign(sale, { acapella: r.voz, instrumental: r.instrumental })
   } else {
-    const r = await mdxSeparate(INST_HQ3, model as MdxModel, L, R, on)
-    Object.assign(sale, { acapella: r.vocals, instrumental: r.instrumental })
+    const r = await scnetSeparate(model, L, R, on)
+    if (job.modo === 'cuatro') {
+      const { bajo, resto } = (job.limpiarBajo ?? LIMPIAR_BAJO) ? limpiarBajo(r.bajo, r.resto) : r
+      Object.assign(sale, { acapella: r.voz, bateria: r.bateria, bajo, resto })
+    } else {
+      // Separar voz: la voz, y el instrumental armado con las otras tres partes
+      const inst = [0, 1].map((c) => { const o = new Float32Array(L.length); for (let i = 0; i < o.length; i++) o[i] = r.bateria[c][i] + r.bajo[c][i] + r.resto[c][i]; return o }) as Stereo
+      Object.assign(sale, { acapella: r.voz, instrumental: inst })
+    }
   }
   for (const p of PARTES_DE[job.modo]) await writeFlac(job.ffmpeg, sale[p]!, job.salidas[p]!)
   return { seconds: L.length / STEMS_RATE }

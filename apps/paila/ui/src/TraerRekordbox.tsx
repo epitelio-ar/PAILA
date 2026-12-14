@@ -1,6 +1,7 @@
 // "Traer tus playlists de Rekordbox", sección de la pantalla Programas de DJ (core/listimport.ts): desde el rekordbox.xml o
 // desde un pendrive armado por Rekordbox (solo se leen). Vista previa con cada playlist, confirmar los probables, buscar por
 // cómo suenan los que no aparecieron y crear las playlists en una carpeta; del pendrive, también la grilla y los cues.
+import { artistaYTitulo } from '@paila/shared/nombre-tema'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { pedidoNuevo } from './pedidoNuevo'
 import type { ImportItem, ImportPreview, RequestDecision, RequestState } from '@paila/shared/types'
@@ -190,7 +191,7 @@ function Items({ token, listKey, decisions, onDecide }: { token: string; listKey
           return (
             <tr key={i.position} className={stateOf(i, d) === 'falta' ? 'dim' : ''}>
               <td className="muted">{i.position}</td>
-              <td className="ellipsis" title={`${i.artist} — ${i.title}`}><b>{i.artist || '—'}</b> — {i.title}<span className="muted small">{i.duration ? ` · ${duration(i.duration)}` : ''}</span></td>
+              <td className="ellipsis" title={artistaYTitulo(i.artist, i.title, ' — ')}>{i.artist ? <><b>{i.artist}</b> — </> : null}{i.title}<span className="muted small">{i.duration ? ` · ${duration(i.duration)}` : ''}</span></td>
               <td>
                 <div className="ellipsis" title={i.file?.rel}>
                   <span className={`pill ${PILL[sk]}`} style={{ marginLeft: 0 }}>{STATE_LABEL[sk]}</span>

@@ -3,7 +3,7 @@
 // la persona elige (el autor, 13/11: que no elija sola). La lista entra a la tanda como cualquier otra, con el disco: primero se busca la carpeta entera de una
 // persona y, si nadie la tiene completa, tema por tema lo que falta (apps/napia/electron/disco.ts). Queda en la carpeta "Artista - Disco".
 import { useState } from 'react'
-import { Aviso, Boton, Campo, Info, Pildora } from '@paila/diseno'
+import { Aviso, Boton, Campo, Info, Pildora, Cargando } from '@paila/diseno'
 import type { EdicionDisco, NapiaList, TemaDisco } from '@paila/shared/napia'
 import { cant, textos } from '@paila/shared/idioma'
 import { mmss, n } from './textos'
@@ -79,7 +79,7 @@ export default function UnDisco({ onList }: { onList: (l: NapiaList) => void }) 
         <Campo label={T.disco}><input style={{ width: 150 }} value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder={EJEMPLO.disco} onKeyDown={(e) => { if (e.key === 'Enter' && artista.trim() && titulo.trim()) void buscar() }} /></Campo>
         <Boton disabled={!artista.trim() || !titulo.trim() || !!ocupado} onClick={buscar}>{T.buscar}</Boton><Info tip={T.ayuda} />
       </div>
-      {ocupado === 'buscando' && <p className="muted small">{T.buscando}</p>}
+      {ocupado === 'buscando' && <Cargando>{T.buscando}</Cargando>}
       {eds && !eds.length && <Aviso tone="atencion">{T.nada}</Aviso>}
       {eds && incompleta && <Aviso tone="atencion">{T.sinMb}<div className="row" style={{ marginTop: 'var(--sp-2)' }}><Boton size="sm" variant="ghost" disabled={!!ocupado} onClick={buscar}>{T.otraVez}</Boton></div></Aviso>}
       {eds && (eds.length > 1 || (eds.length === 1 && (incompleta || !!eds[0].otroArtista))) && (
@@ -95,7 +95,7 @@ export default function UnDisco({ onList }: { onList: (l: NapiaList) => void }) 
           ))}
         </fieldset>
       )}
-      {ocupado === 'cargando' && <p className="muted small">{T.cargando}</p>}
+      {ocupado === 'cargando' && <Cargando>{T.cargando}</Cargando>}
       {temas && temas.length > 0 && (
         <>
           <div className="vista-lista">

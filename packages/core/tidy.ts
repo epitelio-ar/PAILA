@@ -5,6 +5,7 @@
 // Cómo se escriben los nombres depende del perfil elegido (Mínimo, Prolijo, Estricto: shared/tidy-profiles.ts); lo que
 // completa desde el nombre del archivo lo completa siempre bien leído. Los sets largos no se tocan: se proponen para la
 // colección "Sets y en vivo" (core/sets.ts). El último paso borra del tag el BPM y el tono que seguro están mal (core/tidy-djtag.ts).
+import { anotarFalla } from './fallas'
 import { allRows, transaction, visible, type Db } from './db'
 import { setReason } from './sets'
 import { DEFAULT_PROFILE, PROFILES, profileOf, rulesOf, type TidyRule } from '@paila/shared/tidy-profiles'
@@ -20,6 +21,7 @@ import { motivo, pisa, puestos, retenidos, type Origen } from './confianza'
 import { sinApagarProp } from './revision-apagados'
 import type { Completeness, LearnedWord, TidyProfileCount, TidyReview, TidySet } from '@paila/shared/types'
 import { cant, fecha, textos } from '@paila/shared/idioma'
+import { ajusteJsonO, borrarAjuste, guardarAjusteJson } from './datos/ajustes'
 
 export type TidyStep = 'mojibake' | 'filename' | 'junk' | 'style' | 'official' | 'folder' | 'extension' | 'filenames' | 'djtags'
 // lo que dice cada paso en la pantalla ("Varios Artistas" queda igual: es lo que se escribe en el tag)
@@ -252,16 +254,14 @@ export function vinylOf(db: Db, id: number): string | null | undefined {
 
 /** Lo que la persona dejó como está en "para mirar a mano" (claves de `keepKey`). */
 export function keptKeys(db: Db): Set<string> {
-  try {
-    const v = (db.prepare('SELECT value FROM settings WHERE key = ?').get(KEPT_SETTING) as { value: string } | undefined)?.value
-    return new Set(v ? (JSON.parse(v) as string[]) : [])
-  } catch { return new Set() }
+  const donde = 'leer lo que se dejó como está en «para mirar a mano»'
+  try { return new Set(ajusteJsonO<string[]>(db, KEPT_SETTING, donde, [], Array.isArray)) } catch (e) { anotarFalla(donde, e); return new Set() }
 }
 /** Guarda (o, con `keys` vacío, borra) lo que se dejó como está. */
 export function setKept(db: Db, keys: Iterable<string>) {
   const all = [...new Set(keys)]
-  if (!all.length) db.prepare('DELETE FROM settings WHERE key = ?').run(KEPT_SETTING)
-  else db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(KEPT_SETTING, JSON.stringify(all))
+  if (!all.length) borrarAjuste(db, KEPT_SETTING)
+  else guardarAjusteJson(db, KEPT_SETTING, all)
 }
 
 /**

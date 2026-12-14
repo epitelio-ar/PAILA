@@ -98,7 +98,7 @@ function rar4Name(name: string): Buffer {
 }
 function block4(rest: Buffer) { const b = Buffer.concat([Buffer.alloc(2), rest]); b.writeUInt16LE(zlib.crc32(rest) & 0xffff, 0); return b }
 function makeRar4(files: { name: string; data: Buffer }[]): Buffer {
-  const out = [Buffer.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00]), block4(Buffer.from([0x73, 0, 0, 13, 0, 0, 0, 0, 0, 0, 0]))]
+  const out: Buffer[] = [Buffer.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00]), block4(Buffer.from([0x73, 0, 0, 13, 0, 0, 0, 0, 0, 0, 0]))]
   for (const f of files) {
     const name = rar4Name(f.name)
     const h = Buffer.alloc(30)

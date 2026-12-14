@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { ipcMain } from 'electron'
+import { pedido } from '../pedidos'
 import { infoDisco, infoDiscoLuego } from '@paila/core/sockseek/carpetas'
 import type { DiscoRaiz } from '@paila/shared/types/api-discos'
 import type { Ctx } from '../context'
@@ -27,7 +27,7 @@ const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export function registerDiscos(c: Ctx) {
   const { lib } = c
   // por detrás: preguntarle a Windows por el disco tardaba ~2 s y trababa la ventana al abrir el Inicio
-  ipcMain.handle('discos:info', async (): Promise<DiscoRaiz[]> => Promise.all(lib.roots().map(async (r) => {
+  pedido('discos:info', async (): Promise<DiscoRaiz[]> => Promise.all(lib.roots().map(async (r) => {
     const d = r.available ? await infoDiscoLuego(r.path) : null
     const letra = /^([a-z]:)/i.exec(r.path)?.[1]?.toUpperCase() ?? null
     return {
@@ -36,7 +36,7 @@ export function registerDiscos(c: Ctx) {
     }
   })))
 
-  ipcMain.handle('discos:expulsar', async (_e, rootId: number) => {
+  pedido('discos:expulsar', async (_e, rootId: number) => {
     const r = lib.roots().find((x) => x.id === rootId)
     if (!r?.available) return { ok: false, mensaje: T.noConectado }
     const letra = /^([a-z]:)/i.exec(r.path)?.[1]?.toUpperCase()

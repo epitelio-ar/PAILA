@@ -120,8 +120,12 @@ export const GRADE_SCORE: Record<Grade, number> = { 'A+': 100, A: 100, B: 85, C:
 
 /** Los números de la barra lateral, la barra de abajo e Inicio. */
 export interface LibraryStats {
-  /** Cuántos temas y bytes hay por colección (y en total, `todo`). */
-  counts: Record<string, { n: number; bytes: number }>
+  /**
+   * Cuántos temas y bytes hay por colección (y en total, `todo`): los que están en el disco. `faltan` = los desaparecidos, que la
+   * tabla sigue listando (marcados) pero no entran en `n`: así el número de Tu música es el mismo que el del Inicio y Estadísticas
+   * (antes 3.150 contra 3.045, con los mismos GB; recorrido del 11/12).
+   */
+  counts: Record<string, { n: number; bytes: number; faltan: number }>
   /** De la colección Música: */
   music: {
     total: number; byGrade: Record<string, number>; bytesByGrade: Record<string, number>; graded: number; size: number; tagged: number; full: number; score: number | null
@@ -132,7 +136,7 @@ export interface LibraryStats {
 }
 
 export function libraryStats(tracks: Track[]): LibraryStats {
-  const counts: LibraryStats['counts'] = { todo: { n: 0, bytes: 0 } }
+  const counts: LibraryStats['counts'] = { todo: { n: 0, bytes: 0, faltan: 0 } }
   const byGrade: Record<string, number> = {}
   const bytesByGrade: Record<string, number> = {}
   const byExt: Record<string, number> = {}
@@ -140,10 +144,14 @@ export function libraryStats(tracks: Track[]): LibraryStats {
   const problems = Object.fromEntries(keys.map((k) => [k, { count: 0, bytes: 0 }])) as LibraryStats['music']['problems']
   let total = 0, sum = 0, graded = 0, size = 0, tagged = 0, full = 0
   for (const t of tracks) {
-    counts[t.kind] ??= { n: 0, bytes: 0 }
-    counts[t.kind].n++; counts.todo.n++
+    counts[t.kind] ??= { n: 0, bytes: 0, faltan: 0 }
     // un desaparecido sigue en la tabla (marcado), pero no ocupa lugar ni cuenta en cómo está tu música: solo como "Desaparecido"
-    if (t.missing) { if (t.kind === 'musica') { problems.missing.count++; problems.missing.bytes += t.size } continue }
+    if (t.missing) {
+      counts[t.kind].faltan++; counts.todo.faltan++
+      if (t.kind === 'musica') { problems.missing.count++; problems.missing.bytes += t.size }
+      continue
+    }
+    counts[t.kind].n++; counts.todo.n++
     counts[t.kind].bytes += t.size; counts.todo.bytes += t.size
     if (t.kind !== 'musica') continue
     total++

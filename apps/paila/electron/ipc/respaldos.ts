@@ -2,7 +2,8 @@
 // Cambios pendientes, la lista de respaldos hechos, mandarlos a la papelera de PAILA a mano (nunca solos) y recuperarlos, y elegir
 // en qué carpeta van.
 import path from 'node:path'
-import { dialog, ipcMain } from 'electron'
+import { dialog } from 'electron'
+import { pedido } from '../pedidos'
 import type { Ctx } from '../context'
 import { chosenBackupDir, listBackups, restoreBackup, setBackupDir, trashBackups, trashedBackups } from '@paila/core/ops/backup'
 import { textos } from '@paila/shared/idioma'
@@ -20,16 +21,16 @@ const T = textos({
 export function registerRespaldos(c: Ctx) {
   const db = c.lib.db
   const roots = () => c.lib.roots().map((r) => r.path)
-  ipcMain.handle('respaldos:plan', (_e, ids?: number[]) => c.changes.backupPlan(ids))
-  ipcMain.handle('respaldos:lista', () => listBackups(db))
+  pedido('respaldos:plan', (_e, ids?: number[]) => c.changes.backupPlan(ids))
+  pedido('respaldos:lista', () => listBackups(db))
   // "borrar" los manda a la papelera de PAILA (lo único que borra es Vaciar papelera); con el candado, para que nada esté
   // usando esas carpetas mientras tanto
   const connected = () => c.lib.roots().filter((r) => r.available).map((r) => ({ id: r.id, path: r.path }))
-  ipcMain.handle('respaldos:borrar', (_e, ids: number[]) => c.lib.ops.run(T.borrando, () => trashBackups(db, ids, connected())))
-  ipcMain.handle('respaldos:papelera', () => trashedBackups(db))
-  ipcMain.handle('respaldos:recuperar', (_e, id: number) => c.lib.ops.run(T.recuperando, () => restoreBackup(db, id)))
-  ipcMain.handle('respaldos:carpeta', () => chosenBackupDir(db))
-  ipcMain.handle('respaldos:elegir', async () => {
+  pedido('respaldos:borrar', (_e, ids: number[]) => c.lib.ops.run(T.borrando, () => trashBackups(db, ids, connected())))
+  pedido('respaldos:papelera', () => trashedBackups(db))
+  pedido('respaldos:recuperar', (_e, id: number) => c.lib.ops.run(T.recuperando, () => restoreBackup(db, id)))
+  pedido('respaldos:carpeta', () => chosenBackupDir(db))
+  pedido('respaldos:elegir', async () => {
     const r = await dialog.showOpenDialog(c.win()!, { title: T.elegir, properties: ['openDirectory', 'createDirectory'] })
     const dir = r.canceled ? null : r.filePaths[0] ?? null
     if (!dir) return null
@@ -39,5 +40,5 @@ export function registerRespaldos(c: Ctx) {
     setBackupDir(db, dir)
     return { dir, error: null }
   })
-  ipcMain.handle('respaldos:deFabrica', () => { setBackupDir(db, null); return null })
+  pedido('respaldos:deFabrica', () => { setBackupDir(db, null); return null })
 }

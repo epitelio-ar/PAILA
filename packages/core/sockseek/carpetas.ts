@@ -12,6 +12,7 @@ import { csvRows } from '../listparse'
 import { listFileName } from './args'
 import { incompleteFiles } from './indexcsv'
 import { mountOf } from '../volumes'
+import { moverSeguro } from '../safefs'
 import type { Disco } from '@paila/shared/napia'
 
 /**
@@ -48,17 +49,13 @@ export function nombreLibre(dir: string, base: string): string {
 }
 
 /**
- * Mueve un archivo terminado a la carpeta de la lista (sin pisar nada; entre discos copia y borra), con su nombre o con `nombre`
+ * Mueve un archivo terminado a la carpeta de la lista (sin pisar nada; a otro disco copia, compara el contenido y recién ahí saca el original: core/safefs.ts), con su nombre o con `nombre`
  * (el de la lista: nombres.ts). Devuelve dónde quedó.
  */
 export function entregar(archivo: string, carpeta: string, nombre?: string | null): string {
   fs.mkdirSync(carpeta, { recursive: true })
   const destino = nombreLibre(carpeta, nombre || path.basename(archivo))
-  try { fs.renameSync(archivo, destino) } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e
-    fs.copyFileSync(archivo, destino, fs.constants.COPYFILE_EXCL)
-    fs.unlinkSync(archivo)
-  }
+  moverSeguro(archivo, destino)
   return destino
 }
 

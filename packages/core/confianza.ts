@@ -14,10 +14,10 @@ const NIVEL: Record<Origen, number> = { mano: 1, internet: 2, oficial: 2, genero
 
 const T = textos({
   mano: { es: 'lo pusiste a mano', en: 'you set it by hand' },
-  internet: { es: 'lo puso Completar desde internet', en: 'Fill in from the internet set it' },
-  oficial: { es: 'lo puso Arreglar nombres y tags (nombres oficiales)', en: 'Fix names and tags set it (official names)' },
+  internet: { es: 'lo puso la búsqueda en internet', en: 'the internet lookup set it' },
+  oficial: { es: 'lo puso Nombres y tags (nombres oficiales)', en: 'Names and tags set it (official names)' },
   generos: { es: 'lo puso Géneros', en: 'Genres set it' },
-  reglas: { es: 'lo puso Arreglar nombres y tags', en: 'Fix names and tags set it' },
+  reglas: { es: 'lo puso Nombres y tags', en: 'Names and tags set it' },
   motivo: {
     es: (quien: string, valor: string | null) => `Ya tiene un valor y ${quien}${valor ? ` ("${valor}")` : ''}: ¿cambiarlo?`,
     en: (quien: string, valor: string | null) => `It already has a value and ${quien}${valor ? ` ("${valor}")` : ''}: change it?`,

@@ -17,10 +17,11 @@ import { DjExport, engineDb } from '@paila/core/djexport'
 import { makeEngine } from './engine-base'
 import { beatData, engineGrid, engineKey, hasOwnMarks, loops, pack, quickCues, unpack } from '@paila/core/enginedj'
 import { enginePath } from '@paila/core/enginedb'
+import { idDe } from './fixtures/temas'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 let dir: string, home: string, lib: Library, pl: Playlists, rb: Rekordbox, dj: DjExport
-const id = (n: string) => lib.tracks().find((r) => String(r[2]).endsWith(n))![0] as number
+const id = (n: string) => idDe(lib, n)
 const tone = (rel: string, extra: string[] = []) => {
   const out = path.join(dir, 'M', ...rel.split('/'))
   fs.mkdirSync(path.dirname(out), { recursive: true })

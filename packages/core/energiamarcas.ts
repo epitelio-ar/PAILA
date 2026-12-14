@@ -4,6 +4,7 @@
 import { transaction, visible, type Db } from './db'
 import { energyFeatures, fitEnergy, energyFrom, trackEnergy, type EnergyCalibration, type EnergyMoods, type EnergyRow } from './energia'
 import type { EnergyMarkTrack, EnergyMarksState, EnergyCalibrateResult } from '@paila/shared/types'
+import { borrarAjuste, guardarAjuste, leerAjuste } from './datos/ajustes'
 
 export const ENERGY_SETTING = 'energy_model'
 /** Con cuántas marcas PAILA se anima a ajustar (con menos, un par de temas raros mueven todo). */
@@ -15,7 +16,7 @@ type Row = EnergyRow & { id: number; artist: string; title: string; energy: numb
 const moodsOf = (r: { moods: string | null }): EnergyMoods | null => { try { return r.moods ? JSON.parse(r.moods) : null } catch { return null } }
 
 export function calibration(db: Db): EnergyCalibration | null {
-  const v = (db.prepare('SELECT value FROM settings WHERE key = ?').get(ENERGY_SETTING) as { value: string } | undefined)?.value
+  const v = leerAjuste(db, ENERGY_SETTING)
   try { return v ? (JSON.parse(v) as EnergyCalibration) : null } catch { return null }
 }
 
@@ -108,12 +109,12 @@ export function calibrate(db: Db): EnergyCalibrateResult {
     const ls = loo(sf, st), byId = new Map(withSound.map((m, i) => [m.id, ls[i]]))
     pred = ms.map((m, i) => byId.get(m.id) ?? pred[i])
   }
-  db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(ENERGY_SETTING, JSON.stringify(cal))
+  guardarAjuste(db, ENERGY_SETTING, JSON.stringify(cal))
   return { ok: true, marks: ms.length, before, after: within1(pred, truth), changed: recomputeEnergy(db) }
 }
 
 /** Vuelve a la energía de fábrica (borra lo calibrado; las marcas quedan). */
 export function resetCalibration(db: Db): number {
-  db.prepare('DELETE FROM settings WHERE key = ?').run(ENERGY_SETTING)
+  borrarAjuste(db, ENERGY_SETTING)
   return recomputeEnergy(db)
 }

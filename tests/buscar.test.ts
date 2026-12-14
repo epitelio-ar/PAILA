@@ -95,7 +95,7 @@ describe('buscar con texto', () => {
     expect(esSinConexion(caido) && esSinConexion(tiempo)).toBe(true)
     expect(esSinConexion(new Error('HTTP 500')) || esSinConexion(null)).toBe(false)
     // ya con resultados en pantalla, lo más escuchado sin red avisa con palabras (no "fetch failed")
-    await expect(masEscuchado(4345, 'Soda Stereo', 10, sinRed(caido))).rejects.toThrow(/Sin internet/)
+    await expect(masEscuchado('4345', 'Soda Stereo', 10, sinRed(caido))).rejects.toThrow(/Sin internet/)
   })
   it('"daft punk one more time": Deezer trae un artista que se llama "One More Time"; Daft Punk sale de los temas y va primero', async () => {
     const dp = { id: 27, name: 'Daft Punk' }

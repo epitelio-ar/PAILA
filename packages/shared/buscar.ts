@@ -14,10 +14,20 @@ export interface TemaHallado {
   duration: number | null
   /** El código único de la grabación, si Deezer lo dio. */
   isrc: string | null
+  /** El número del tema en Deezer: con eso se escuchan sus 30 segundos de muestra (si `escucha`). */
+  id?: string
+  /** La tapa de su disco (una dirección de Deezer: la pantalla la pide por el programa, nunca directo a internet). */
+  tapa?: string | null
+  /** Deezer tiene una muestra de 30 segundos para escuchar antes de bajar. */
+  escucha?: boolean
+  /** Es otra versión (en vivo, remix, acapella, cover…): no se muestra salvo que se pida. */
+  otraVersion?: boolean
 }
 
 export interface ArtistaHallado { id: string; nombre: string; fans: number; discos: number; foto: string | null }
 export interface PlaylistHallada { id: string; titulo: string; temas: number; de: string | null; foto: string | null }
+/** Un disco encontrado en Deezer: se abre como una lista. */
+export interface DiscoHallado { id: string; titulo: string; artista: string; temas: number; tapa: string | null }
 
 /** Una lista lista para usar: lo más escuchado de un artista, una playlist, un disco o un tema de un link. */
 export interface ListaHallada {
@@ -35,6 +45,8 @@ export type Hallazgo =
   | { tipo: 'resultados'; temas: TemaHallado[]; versiones: TemaHallado[]; artistas: ArtistaHallado[]; playlists: PlaylistHallada[]
     /** Lo escrito tenía un error y se corrigió solo ("Mostrando resultados de Charly García"; core/quisiste.ts). */
     corregido?: string | null
+    /** Discos que coinciden (si el programa los pide). */
+    discos?: DiscoHallado[]
     /** Lo de la línea de arriba, lo que baja Enter (la versión de estudio u original); null: los catálogos no lo tienen y se
      *  baja tal como se escribió (`literal`). */
     mejor?: Mejor | null }
@@ -68,6 +80,22 @@ export function arribaDe(h: Hallazgo | null, q: string, cuantos: number): Arriba
   return m?.tipo === 'tema' ? { tipo: 'tema', tema: m.tema } : m?.tipo === 'artista' ? { tipo: 'artista', artista: m.artista, cuantos } : { tipo: 'literal', texto: q }
 }
 
+/** Para comparar lo escrito con un resultado: sin mayúsculas, tildes, signos ni espacios de más. */
+const igual = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() // idioma-ok
+/** Un disco por su nombre, para juntar el de MusicBrainz con la tapa de Deezer: sin lo que va entre paréntesis ni la edición ("Signos Remastered"). */
+const EDICION = /\b(?:\d{4} )?(?:remaster(?:ed)?|remasterizad[oa]|deluxe|expanded|edition|edicion|version)\b(?: \d{4})?/g
+export const claveDisco = (titulo: string) => igual(igual(titulo.replace(/[([][^)\]]*[)\]]/g, ' ')).replace(EDICION, ' ')) || igual(titulo)
+/**
+ * Si lo escrito ya es el mejor resultado ("Soda Stereo" y el artista Soda Stereo; "virus wadu wadu" y «Virus - Wadu Wadu»): ahí
+ * «Tal como lo escribiste» sobra. Con algo distinto (un edit, un remix, un título más largo) no: sigue a la vista.
+ */
+export function escritoEsElMejor(a: Arriba | null, texto: string): boolean {
+  const q = igual(texto)
+  if (!a || !q) return false
+  if (a.tipo === 'artista') return igual(a.artista.nombre) === q
+  return a.tipo === 'tema' && igual(`${a.tema.artist} ${a.tema.title}`) === q
+}
+
 /**
  * Qué baja Enter (o el botón de arriba): una lista lista para mandar, lo más escuchado de un artista (hay que traerlo) o nada (ya lo
  * tenés y el programa no baja lo que tenés: PAILA). `cambiado`: lo corregido a mano en la línea ("Artista - Tema"). `nombre`: el de la
@@ -97,13 +125,55 @@ export interface BuscarApi {
   /** Los discos de un artista y los temas de cada uno (MusicBrainz): con esto, cada artista tiene "Discos" (etapa 2). */
   discografia?: DiscografiaApi['discografia']
   temasDeDisco?: DiscografiaApi['temasDeDisco']
+  /** Un disco de Deezer entero, como lista. */
+  disco?: (d: DiscoHallado) => Promise<ListaHallada>
+  /** Las tapas de los discos de un artista, por `claveDisco` del nombre (para «Un disco»). */
+  tapasDeArtista?: (a: ArtistaHallado) => Promise<Record<string, string>>
+  /** Cómo pide la pantalla una imagen de internet y la muestra de un tema: por el programa (`napia://img/…`, `paila://img/…`). */
+  imagen?: (url: string) => string
+  escucha?: (id: string) => string
+  /** Solo NAPIA: «Ver qué hay en la red», quién comparte eso ahora en Soulseek, sin bajar nada. */
+  red?: RedApi
 }
+
+/** «Ver qué hay en la red» (DECISIONES 12/12 L y 13/12). En qué calidades está algo, de mejor a peor. */
+export type CalidadRed = 'flac24' | 'flac' | 'mp3320' | 'mp3' | 'otro'
+/** Cuánta gente lo comparte (`nivel`: de 0, nadie, a 4, muchísima; el número solo va en la ⓘ), en qué calidades y cuándo se miró. */
+export interface EnLaRed { personas: number; conLugar: number; nivel: 0 | 1 | 2 | 3 | 4; calidades: CalidadRed[]; cuando: number }
+/** `ocupado`: NAPIA está bajando (dos sockseek con la misma cuenta se sacan entre sí; se puede pedir que espere). */
+export type RespuestaRed = EnLaRed | { error: 'ocupado' | 'sinSockseek' | 'sinCuenta' | 'sinRespuesta' | 'cancelada' }
+/** En qué anda una consulta: en fila detrás de otra, esperando que termine la bajada, la pausa entre consultas, sin búsquedas
+ * disponibles (las 34 cada 220 s de Soulseek) o preguntando. */
+export type FaseRed = { fase: 'cola' | 'bajando' } | { fase: 'pausa' | 'cupo'; hasta: number } | { fase: 'buscando'; desde: number }
+const ORDEN_RED: CalidadRed[] = ['flac24', 'flac', 'mp3320', 'mp3', 'otro']
+/** Lo que acepta cada calidad de NAPIA (core/sockseek/args.ts): «buena» pide 320 o sin pérdida; «sin pérdida», solo eso. */
+const ACEPTA_RED: Record<Calidad, CalidadRed[]> = { cualquiera: ORDEN_RED, buena: ['flac24', 'flac', 'mp3320'], sinperdida: ['flac24', 'flac'] }
+/** Con la calidad elegida, en qué va a bajar de lo que hay (lo mejor que la calidad acepta); null: lo que hay no alcanza. */
+export const bajaEn = (exige: Calidad, hay: CalidadRed[]): CalidadRed | null => ORDEN_RED.find((c) => hay.includes(c) && ACEPTA_RED[exige].includes(c)) ?? null
+export interface RedApi {
+  /** `deNuevo`: aunque se haya mirado hace poco. `esperarBajada`: si NAPIA está bajando, espera a que termine en vez de contestar `ocupado`. */
+  ver: (texto: string, o?: { deNuevo?: boolean; esperarBajada?: boolean }) => Promise<RespuestaRed>
+  cancelar: (texto: string) => void
+  onFase: (cb: (texto: string, fase: FaseRed) => void) => () => void
+}
+
+export const dirImagen = (esquema: string, url: string) => `${esquema}://img/?u=${encodeURIComponent(url)}`
+/**
+ * La muestra de 30 segundos de un tema: en el reproductor de Deezer (su widget), no el audio directo. Sus condiciones dicen
+ * que el audio se escucha solo con su reproductor (revisión del 13/12/2026 y decisión del autor, docs/DECISIONES.md).
+ */
+export const WIDGET_DEEZER = 'https://widget.deezer.com'
+export const widgetDeezer = (id: string) => `${WIDGET_DEEZER}/widget/auto/track/${encodeURIComponent(id)}?tracklist=false`
+/** Un enlace que el reproductor de Deezer quiere abrir (su página del tema): va al navegador, nunca a una ventana del programa. */
+export const esEnlaceDeDeezer = (url: string) => /^https:\/\/([a-z0-9-]+\.)*deezer\.(com|page\.link)\//i.test(url)
 
 /** Lo que ponen NAPIA (`window.napia`) y PAILA (`window.paila`) para la caja: la búsqueda en Deezer, en su proceso principal. */
 export interface BuscarEnDeezerApi {
   buscarMusica: (texto: string) => Promise<Hallazgo>
   masEscuchado: (artista: ArtistaHallado, cuantos: number) => Promise<ListaHallada>
   playlistDeezer: (p: PlaylistHallada) => Promise<ListaHallada>
+  discoDeezer: (d: DiscoHallado) => Promise<ListaHallada>
+  tapasDeArtista: (a: ArtistaHallado) => Promise<Record<string, string>>
 }
 
 /** Lo de PAILA: además, qué tenés de cada tema (con el mismo emparejador de «Lista») y buscar en tu música, sin internet. */

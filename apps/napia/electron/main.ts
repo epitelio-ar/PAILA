@@ -5,15 +5,20 @@
 // (NAPIA_SNAPSHOT_JS corre algo antes de capturar).
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, BrowserWindow, dialog, Menu } from 'electron'
+import { app, BrowserWindow, dialog, Menu, shell } from 'electron'
+import { esEnlaceDeDeezer } from '@paila/shared/buscar'
 import { appDataDe, asegurarAppData } from '@paila/shared/appdata'
 import { menuNapia } from './menu'
 import { textos } from '@paila/shared/idioma'
 import { registerNapia } from './ipc'
-import { registerBuscar } from './buscar'
+import { esquemaNapia, registerBuscar, servirImagenes } from './buscar'
+import { abrirCarga } from './splash'
+import { cargaPermitida } from '@paila/shared/carga'
 import { readListFile } from './ajustes'
 import { RegistroPrueba } from '@paila/core/prueba'
 import { mirarVentana } from '@paila/core/prueba-espia'
+import { mostrarCuandoEste } from '@paila/core/ventana'
+import { fijarAgente } from '@paila/core/online/agente'
 
 // El aviso al cerrar mientras baja (el idioma lo pone ajustes.ts al arrancar).
 const T = textos({
@@ -21,7 +26,7 @@ const T = textos({
   cortarYCerrar: { es: 'Parar y cerrar', en: 'Stop and close' },
   seguirBajando: { es: 'Seguir bajando', en: 'Keep downloading' },
   todaviaBaja: { es: 'sockseek todavía está bajando.', en: 'sockseek is still downloading.' },
-  panel: { es: 'Panel de control para sockseek', en: 'Control panel for sockseek' },
+  panel: { es: 'Baja la música que te falta, de a una lista', en: "Downloads the music you're missing, one list at a time" },
   acercaDetalle: {
     es: 'Le da tus listas a sockseek, que busca y baja de Soulseek, y te muestra cómo va. Es parte de PAILA y es de código abierto (licencia AGPL-3.0).',
     en: 'It gives your lists to sockseek, which searches and downloads from Soulseek, and shows you how it is going. It is part of PAILA and it is open source (AGPL-3.0 license).',
@@ -60,6 +65,7 @@ const bajarSola = (argv: string[]) => argv.includes('--bajar')
 
 if (!snapshot && !app.requestSingleInstanceLock()) app.quit()
 else {
+  esquemaNapia() // napia://img y napia://escucha: las imágenes y la muestra de la caja, por este proceso
   registerBuscar() // la caja de búsqueda (Deezer)
   const napia = registerNapia({ win: () => win, initialList: bajarSola(process.argv) ? null : listArg(process.argv) })
   /** Una lista de PAILA para bajar sola: true si NAPIA tiene que mostrarse (le falta algo para bajar). */
@@ -74,8 +80,14 @@ else {
     if (f && !bajarSola(argv)) win.webContents.send('napia:list', f)
   })
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    fijarAgente('NAPIA', app.getVersion()) // cómo se presenta ante los servicios de internet (core/online/agente.ts)
+    // la ventanita de carga (la nariz) hasta que la ventana principal está dibujada; no en pruebas, ni bajando sola (esa ni se muestra)
+    const carga = cargaPermitida(process.env, { sinVentana: bajarSola(process.argv) }) ? abrirCarga() : null
+    const cerrarCarga = carga?.cerrar
+    if (carga) await carga.lista
     fs.mkdirSync(app.getPath('userData'), { recursive: true })
+    servirImagenes()
     // el menú de arriba (Archivo, Edición, Ver, Ayuda: menu.ts), en el idioma de PAILA (lo pone ajustes.ts al arrancar).
     // Lo que es de la pantalla (abrir una lista, Historial, la cuenta) se lo pasa a la ventana.
     Menu.setApplicationMenu(Menu.buildFromTemplate(menuNapia({
@@ -87,13 +99,17 @@ else {
       },
     }) as never))
     win = new BrowserWindow({
-      show: !snapshot && !oculta && !bajarSola(process.argv), width: Number(process.env.PAILA_SNAPSHOT_SIZE?.split('x')[0]) || 1120, height: Number(process.env.PAILA_SNAPSHOT_SIZE?.split('x')[1]) || 860, minWidth: 760, minHeight: 560,
+      show: !snapshot && !oculta && !bajarSola(process.argv) && !cerrarCarga, width: Number(process.env.PAILA_SNAPSHOT_SIZE?.split('x')[0]) || 1120, height: Number(process.env.PAILA_SNAPSHOT_SIZE?.split('x')[1]) || 860, minWidth: 760, minHeight: 560,
       title: 'NAPIA', icon: path.join(__dirname, '../../build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), // en Windows, el .ico (cada medida dibujada aparte)
       // el menú de arriba se ve siempre (antes este renglón quedaba dentro del comentario de arriba y salía el de Electron, en inglés)
       backgroundColor: '#0e1013',
       // oculta, Chromium frena la ventana y no dibuja: las capturas por el puerto de depuración se quedarían esperando
       webPreferences: { preload: path.join(__dirname, '../preload/preload.js'), contextIsolation: true, sandbox: false, backgroundThrottling: !oculta },
     })
+    // el reproductor de Deezer de la caja de búsqueda (su widget) puede querer abrir su página: al navegador, nunca otra ventana
+    win.webContents.setWindowOpenHandler(({ url }) => { if (esEnlaceDeDeezer(url)) void shell.openExternal(url); return { action: 'deny' } })
+    // al dibujarse la pantalla, o igual a los pocos segundos si no llega el aviso (core/ventana.ts)
+    if (cerrarCarga) { const w = win; mostrarCuandoEste(w, () => { w.show(); cerrarCarga() }) }
     const inicial = bajarSola(process.argv) ? listArg(process.argv) : null
     if (inicial) win.webContents.once('did-finish-load', () => { const w = win; if (!w || oculta) { if (w) desdePaila(inicial); return } if (desdePaila(inicial)) w.show(); else { w.showInactive(); w.minimize() } })
     if (process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)

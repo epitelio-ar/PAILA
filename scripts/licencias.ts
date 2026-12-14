@@ -3,6 +3,7 @@
 // Lo revisa tests/licencias.test.ts: que los dos estén al día con package-lock.json y que nada choque con AGPL-3.0.
 import fs from 'node:fs'
 import path from 'node:path'
+import { separarNotice } from './licencias-separar'
 
 // se corre desde la raíz del repositorio (npm run licencias, npm test)
 const ROOT = process.cwd()
@@ -120,7 +121,7 @@ ${aviso}`
 const SOCKSEEK = `1c. SOCKSEEK CON FRENO (programa aparte de NAPIA, AGPL-3.0 y GPL-3.0)
 ---------------------------------------------------------------------
 NAPIA busca y baja por Soulseek con sockseek.exe, que va en resources\\napia\\recursos\\sockseek. Es una versión
-modificada (3.1.0-napia.2) de sockseek 3.1.0 (https://github.com/fiso64/sockseek, AGPL-3.0) armada con una versión
+modificada (3.1.0-napia.8) de sockseek 3.1.0 (https://github.com/fiso64/sockseek, AGPL-3.0) armada con una versión
 modificada de Soulseek.NET 10.0.2 (https://github.com/jpdillingham/Soulseek.NET, GPL-3.0 con términos adicionales); no la
 mantienen ni la avalan sus autores. Qué cambia, sus licencias completas y el aviso de Soulseek.NET: AVISO.txt y los demás
 .txt de esa carpeta. Código fuente: las dos versiones, el parche (apps/napia/sockseek-freno en ${REPO}) y cómo se arma
@@ -278,13 +279,16 @@ ${letraNotice()}
 ${LIBARCHIVE}
 
 
+${separarNotice(REPO)}
+
+
 5. TEXTOS DE LAS LICENCIAS DE LAS BIBLIOTECAS
 ---------------------------------------------
 
 ${libs}
 
 
-6. GNU GENERAL PUBLIC LICENSE, VERSIÓN 3 (FFmpeg)
+6. GNU GENERAL PUBLIC LICENSE, VERSIÓN 3 (FFmpeg, y los pesos del BS-RoFormer de Separar voz)
 -------------------------------------------------
 
 ${gpl}

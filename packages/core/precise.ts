@@ -1,6 +1,8 @@
 // Pasada precisa en segundo plano (MASTERPLAN-2 6.2, "Dos pasadas"): después de la rápida, vuelve a escuchar el BPM y el
 // tono de cada tema de Música con otros métodos y, si hay internet, le pregunta a Deezer. No cambia valores: marca cuánto
 // se confía en ellos (confirmado / dudoso). Prioridad baja, respeta la intensidad y se puede pausar. Nunca escribe tags.
+import { sinConexion } from './online/http'
+import { anotarFalla } from './fallas'
 import { parseKey, keyMatch } from './analysis/bench'
 import type { AnalysisRunner } from './analysis/pool'
 import type { Slots } from './analysis/slots'
@@ -81,7 +83,7 @@ export async function precisePass(lib: Library, run: AnalysisRunner, ffmpeg: str
       let dz: number | null = null
       if (online && r.artist && r.title) {
         // sin internet (o Deezer caído): se sigue sin segunda opinión, sin reintentar en cada tema
-        try { dz = (await deezerBpm(online.dz, r.artist, r.title, r.duration, online.cache))?.bpm ?? null } catch { online = null }
+        try { dz = (await deezerBpm(online.dz, r.artist, r.title, r.duration, online.cache))?.bpm ?? null } catch (e) { if (!sinConexion(e)) anotarFalla('BPM de Deezer como segunda opinión', e); online = null }
       }
       pending.push([preciseFlags(r, v.beatsBpm, v.keys, dz).join(','), PRECISE_VERSION, r.id])
     } catch {

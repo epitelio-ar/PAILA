@@ -3,7 +3,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
-import { ipcMain, net } from 'electron'
+import { net } from 'electron'
+import { pedido } from '../pedidos'
 import type { Ctx } from '../context'
 import type { SoundStyleInfo } from '@paila/shared/types'
 import { calibrate, markCandidates, marksState, resetCalibration, setMark } from '@paila/core/energiamarcas'
@@ -11,6 +12,7 @@ import { EFFNET_BASE_URL, EFFNET_DIR, EFFNET_FILES, effnetMissing, effnetToDownl
 import { heardStyle, pendingStyle } from '@paila/core/stylepass'
 import { MODELS_SETTING, modelsFolder } from '../gridengine'
 import { textos } from '@paila/shared/idioma'
+import { agenteActual } from '@paila/core/online/agente'
 
 // El proceso de bajar el modelo, como se ve en la lista de procesos.
 const T = textos({
@@ -27,19 +29,19 @@ export function registerEnergia(c: Ctx) {
   const ortDir = () => modelsFolder(c.setting(MODELS_SETTING))
   c.lib.styleModels = () => { const o = ortDir(); return o && !effnetMissing(dir, o) ? { dir, ortDir: o } : null }
 
-  ipcMain.handle('energia:candidatos', (_e, n?: number) => markCandidates(db, n))
-  ipcMain.handle('energia:estado', () => marksState(db))
-  ipcMain.handle('energia:marcar', (_e, id: number, value: number | null) => { setMark(db, id, value); return marksState(db) })
-  ipcMain.handle('energia:calibrar', () => calibrate(db))
-  ipcMain.handle('energia:fabrica', () => resetCalibration(db))
+  pedido('energia:candidatos', (_e, n?: number) => markCandidates(db, n))
+  pedido('energia:estado', () => marksState(db))
+  pedido('energia:marcar', (_e, id: number, value: number | null) => { setMark(db, id, value); return marksState(db) })
+  pedido('energia:calibrar', () => calibrate(db))
+  pedido('energia:fabrica', () => resetCalibration(db))
 
   const info = (): SoundStyleInfo => {
     const missing = effnetMissing(dir, ortDir())
     return { ready: !missing, missing, toDownload: effnetToDownload(dir), bytes: EFFNET_FILES.reduce((s, f) => s + f.bytes, 0), pending: missing ? 0 : pendingStyle(db), heard: heardStyle(db) }
   }
-  ipcMain.handle('estilo-sonido:info', () => info())
+  pedido('estilo-sonido:info', () => info())
   // baja cada archivo a una carpeta aparte, verifica tamaño y huella, y recién ahí lo deja en su lugar
-  ipcMain.handle('estilo-sonido:bajar', () => c.jobs.run('estilo-modelo', T.bajando, async (h) => {
+  pedido('estilo-sonido:bajar', () => c.jobs.run('estilo-modelo', T.bajando, async (h) => {
     fs.mkdirSync(dir, { recursive: true })
     const tmp = path.join(path.dirname(dir), `${EFFNET_DIR}-bajando`)
     fs.mkdirSync(tmp, { recursive: true })
@@ -50,7 +52,7 @@ export function registerEnergia(c: Ctx) {
       const dest = path.join(dir, f.file)
       if (fs.existsSync(dest) && fs.statSync(dest).size === f.bytes) { h.update({ done: ++done }); continue }
       h.update({ current: f.file })
-      const r = await net.fetch(EFFNET_BASE_URL + f.url)
+      const r = await net.fetch(EFFNET_BASE_URL + f.url, { headers: { 'User-Agent': agenteActual() } })
       if (!r.ok) throw new Error(T.noSePudo(f.file, r.status))
       const buf = Buffer.from(await r.arrayBuffer())
       const sha = crypto.createHash('sha256').update(buf).digest('hex')
@@ -64,7 +66,7 @@ export function registerEnergia(c: Ctx) {
     return info()
   }, () => T.listo))
   // sacar el modelo: borra solo sus archivos (de PAILA, nunca música); lo ya escuchado queda
-  ipcMain.handle('estilo-sonido:quitar', () => {
+  pedido('estilo-sonido:quitar', () => {
     for (const f of EFFNET_FILES) fs.rmSync(path.join(dir, f.file), { force: true })
     return info()
   })

@@ -20,7 +20,7 @@
   /* texto */
   --texto: #e9ebee;
   --texto-suave: #8e97a3;
-  --texto-tenue: #66707b;
+  --texto-tenue: #808a96; /* era #66707b: 3,5:1 sobre el fondo, poco para la letra de 11 px (rótulos, contadores, tiempos); así da 4,7:1 o más */
 
   /* estados: ok (listo, bien), atención (mirá esto), error (falló), info (dato) */
   --ok: #46c06e;

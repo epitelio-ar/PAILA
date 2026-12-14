@@ -4,11 +4,12 @@
 // a los 25 s se prueba desde afuera; el router trabado se mira cada 5 s. napia.json guarda sockseek, la carpeta y las opciones; nunca la cuenta.
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, shell } from 'electron'
+import { pedido } from './pedidos'
 import { DEFAULT_LISTEN_PORT } from '@paila/core/sockseek/config'
 import { buildArgs, otroFormato, commandLine, listFileName, listRows } from '@paila/core/sockseek/args'
 import type { ExportTrack } from '@paila/core/listexport'
-import { escribirEntrada } from '@paila/core/sockseek/entrada'; import { Presupuesto } from '@paila/core/sockseek/presupuesto'; import { Reanudar } from '@paila/core/sockseek/reanudar'
+import { escribirEntrada } from '@paila/core/sockseek/entrada'; import { miradoPara, registerRed } from './red'; import { Reanudar } from '@paila/core/sockseek/reanudar'
 import { anotarBajados, carpetaLista, limpiarAMedias, rutasTrabajo } from '@paila/core/sockseek/carpetas'
 import { arreglarArchivo } from '@paila/core/sockseek/nombres'
 import { findFfmpeg } from '@paila/core/probe'
@@ -16,8 +17,9 @@ import { ControlCalidad } from '@paila/core/sockseek/control'
 import { ListaContinua, VUELTAS } from '@paila/core/sockseek/continua'
 import { huellaTuya, reconocer } from './huellas'; import { enlazarConPaila } from './enlace'
 import { SockseekRun, killTree } from '@paila/core/sockseek/run'
-import { PANTALLA_WINDOWS, arreglarFirewall, leerFirewall, routerFalso } from '@paila/core/sockseek/firewall-sistema'
-import { abrirPuerto, datosDeRed, hayConexion, probarDesdeAfuera, vigiaConexion, type Apertura } from '@paila/core/sockseek/router'
+import { PANTALLA_WINDOWS, arreglarFirewall, leerFirewall } from '@paila/core/sockseek/firewall-sistema'
+import { hayConexion, probarDesdeAfuera, vigiaConexion, type Apertura } from '@paila/core/sockseek/router'
+import { puertoDe, routerInfo } from './puerto'
 import { notaParaTener, saltearTenes } from '@paila/core/sockseek/yatenes'
 import type { FinLista } from '@paila/core/sockseek/enlace'; import { faltaNapia } from '@paila/core/sockseek/enlace-armar'
 import { registerDisco } from './disco'
@@ -30,14 +32,11 @@ import { T, problemas } from './ipc.textos'
 import { registerAjustes } from './ajustes'
 import { registerNotas, tropiezosDeLista } from './notas'
 import { revisorDeCalidad } from './calidad'
-import { atasco, correr, extraArgs, lentitud, muestrasDe } from './correr'
+import { atasco, correr, extraArgs, lentitud, motorDe, muestrasDe } from './correr'
+import { apuntesDe, escuchaDeLista, fuentesDe } from './fuentes'
 
 /** El mapeo dura una hora y se renueva cada 20 minutos: si NAPIA se cae, el router lo cierra solo. */
 const LEASE = 3600, RENOVAR = 20 * 60_000, PRUEBA_AFUERA = 25_000, VIGILAR = 5_000
-
-const routerInfo = (a: Apertura): PuertoInfo['router'] => (a.ok
-  ? { ok: true, via: a.mapeo.via, nombre: a.mapeo.router, confirmado: a.mapeo.confirmado, dobleNat: a.mapeo.dobleNat, externalIp: a.mapeo.externalIp }
-  : { ok: false, motivo: a.motivo, detalle: a.detalle, nombre: a.router })
 
 export function registerNapia({ win, initialList }: { win: () => BrowserWindow | null; initialList: string | null }) {
   const { load, save, info, destino, pailaLib, opciones } = registerAjustes({ win, initialList })
@@ -47,21 +46,20 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
   let puerto: PuertoInfo | null = null
   let apertura: Extract<Apertura, { ok: true }> | null = null
   let renovar: NodeJS.Timeout | null = null
-  /** El router de verdad, o el inventado de NAPIA_RED_FALSA (así las pantallas de prueba no le hablan a ningún router). */
-  const abrir = (port: number, lease: number) => routerFalso() ?? abrirPuerto(port, { lease })
+  const puertos = puertoDe(app.getPath('userData'), {}, (r) => fuentes.verPuerto(r)) // el router y la conexión compartida (puerto.ts)
   const puertoBase = (i: SockseekInfo): PuertoInfo => {
     const port = i.listenPort ?? DEFAULT_LISTEN_PORT
-    return { port, desde: i.listenPort ? 'config' : 'sockseek', router: null, afuera: null, firewall: puerto?.firewall ?? null, gateway: puerto?.gateway ?? null, ipLocal: puerto?.ipLocal ?? null, probando: true }
+    return { port, desde: i.listenPort ? 'config' : 'sockseek', router: null, afuera: null, compartida: puerto?.compartida, firewall: puerto?.firewall ?? null, gateway: puerto?.gateway ?? null, ipLocal: puerto?.ipLocal ?? null, probando: true }
   }
   /** Le pide al router que abra el puerto un momento y lo vuelve a cerrar: para saber antes de bajar si va a andar. */
   async function probarPuerto(): Promise<PuertoInfo> {
     const i = info()
     const p = puertoBase(i)
     puerto = p
-    const [a, red, firewall] = await Promise.all([abrir(p.port, 120), datosDeRed(), i.exe ? leerFirewall(i.exe) : null])
+    const [{ a, red, compartida }, firewall] = await Promise.all([puertos.abrir(p.port, 120), i.exe ? leerFirewall(i.exe) : null])
     // si mientras tanto arrancó una bajada, el mapeo (el mismo puerto) ya es de ella: no se borra
     if (a.ok && !(run && !current.finished)) await a.cerrar()
-    if (puerto === p) puerto = { ...p, router: routerInfo(a), ...red, firewall, probando: false }
+    if (puerto === p) puerto = { ...p, router: routerInfo(a), ...red, compartida, firewall, probando: false }
     return puerto ?? p
   }
   async function cerrarPuerto() {
@@ -75,9 +73,11 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
   // `run`: el sockseek que está corriendo (el de un tramo o el que busca otra fuente); `principal`: la lista, en tramos
   let run: SockseekRun | null = null
   let principal: ListaContinua<ExportTrack> | null = null
-  const presupuesto = new Presupuesto(), reanudar = new Reanudar() // búsquedas de todas las listas (presupuesto.ts); frenada por la conexión, sigue sola (reanudar.ts)
+  const presupuesto = registerRed(info), reanudar = new Reanudar() // búsquedas de todas las listas (presupuesto.ts); frenada por la conexión, sigue sola (reanudar.ts)
   let control: ControlCalidad | null = null
   const revisor = revisorDeCalidad()
+  const fuentes = fuentesDe(app.getPath('userData')) // lo que NAPIA aprendió de cada usuario (fuentes.ts)
+  const apuntes = apuntesDe(app.getPath('userData'), () => ({ puerto: puerto?.afuera ?? (puerto?.router ? (puerto.router.ok ? 'abierto' : 'cerrado') : null), servidor: principal?.problem?.kind ?? null })) // sin nombres (apuntes.ts)
   let runId = 0
   let closing: Promise<void> = Promise.resolve()
   /** El cierre de la lista que baja (revisión, otras fuentes, historial): cortar lo espera entero antes de contestar. */
@@ -89,7 +89,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
   const historialFile = () => path.join(app.getPath('userData'), 'historial.json')
   const tandaEstado = (): TandaEstado => ({ items: tanda.items, frenada: tanda.frenada })
   const pushTanda = () => { guardarTanda(tandaFile, tanda); win()?.webContents.send('napia:tanda', tandaEstado()) }
-  const disco = registerDisco({ info, destino, opciones, revisor, onCambio: pushTanda, filas: (l) => listRows(yaTenes(l).faltan, opciones()) }) // Un disco: primero la carpeta entera de una persona
+  const disco = registerDisco({ info, destino, opciones, revisor, notas: fuentes.notas, onCambio: pushTanda, filas: (l) => listRows(yaTenes(l).faltan, opciones()) }) // Un disco: primero la carpeta entera de una persona
   const status = (): RunStatus => {
     const p = principal
     // con nombre y solución: el router trabado (visto en vivo) o "no se conecta con nadie" (el patrón del registro)
@@ -101,7 +101,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
       tracks: p?.tracks ?? [], counts: p?.counts() ?? { espera: 0, buscando: 0, bajando: 0, bajado: 0, yaEstaba: 0, noEncontrado: 0, fallo: 0, cancelado: 0 },
       peerErrors: p?.peerErrors ?? 0, problem,
       puerto: run ? puerto : null, finished: current.finished, log: [...(p?.log ?? []), ...(run && p && !p.esTramo(run) ? run.progress.log : [])].slice(-200),
-      calidad: control?.cuenta() ?? null,
+      calidad: control?.cuenta() ?? null, fama: fuentes.cuenta(),
     }
   }
   let timer: NodeJS.Timeout | null = null
@@ -120,19 +120,19 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     const lib = options.saltearTenes ? pailaLib() : null
     for (const it of espera) it.aBajar = listRows(yaTenes(it.list, lib).faltan, options).length
   }
-  ipcMain.handle('napia:setOptions', (_e, o: NapiaOptions) => { save({ ...load(), options: o }); contarTanda(); pushTanda(); return o })
-  ipcMain.handle('napia:yaTenes', (_e, list: NapiaList) => yaTenes(list))
+  pedido('napia:setOptions', (_e, o: NapiaOptions) => { save({ ...load(), options: o }); contarTanda(); pushTanda(); return o })
+  pedido('napia:yaTenes', (_e, list: NapiaList) => yaTenes(list))
 
-  ipcMain.handle('napia:puerto', async (_e, probar?: boolean) => {
+  pedido('napia:puerto', async (_e, probar?: boolean) => {
     if (run && !current.finished) return puerto ?? puertoBase(info())
     return probar || !puerto ? probarPuerto() : puerto
   })
   // solo la puerta de enlace que encontró NAPIA, nunca una dirección que venga de la pantalla
-  ipcMain.handle('napia:openRouter', () => { if (puerto?.gateway) void shell.openExternal(`http://${puerto.gateway}/`) })
+  pedido('napia:openRouter', () => { if (puerto?.gateway) void shell.openExternal(`http://${puerto.gateway}/`) })
   // el firewall solo necesita sockseek (no la cuenta); lo que se lee queda en el puerto
   const conFirewall = (f: PuertoInfo['firewall']) => { if (puerto) puerto = { ...puerto, firewall: f }; return f }
-  ipcMain.handle('napia:firewall', async () => { const exe = info().exe; return conFirewall(exe ? await leerFirewall(exe) : null) })
-  ipcMain.handle('napia:arreglarFirewall', async () => {
+  pedido('napia:firewall', async () => { const exe = info().exe; return conFirewall(exe ? await leerFirewall(exe) : null) })
+  pedido('napia:arreglarFirewall', async () => {
     const exe = info().exe
     if (!exe) return { resultado: 'nada' as const, firewall: null }
     const r = await arreglarFirewall(exe)
@@ -140,7 +140,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     return r
   })
   // solo las dos pantallas de Windows conocidas; con la red inventada no se abre nada
-  ipcMain.handle('napia:abrirWindows', (_e, que: keyof typeof PANTALLA_WINDOWS) => { if (!process.env.NAPIA_RED_FALSA && PANTALLA_WINDOWS[que]) void shell.openExternal(PANTALLA_WINDOWS[que]) })
+  pedido('napia:abrirWindows', (_e, que: keyof typeof PANTALLA_WINDOWS) => { if (!process.env.NAPIA_RED_FALSA && PANTALLA_WINDOWS[que]) void shell.openExternal(PANTALLA_WINDOWS[que]) })
   /**
    * Baja una lista de la tanda. Si nada de la lista hay que buscarlo (todo está en PAILA), la da por terminada sin abrir
    * sockseek. Al terminar, la anota en el historial y sigue con la próxima (si la tanda no se frenó).
@@ -176,7 +176,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     fs.mkdirSync(trabajo.trabajo, { recursive: true }); fs.mkdirSync(path.dirname(trabajo.indice), { recursive: true })
     const p = puertoBase(i), vel = velocidadDe(options.velocidad)
     // la entrada es una lista de sockseek (core/sockseek/entrada.ts); cada corrida recibe las búsquedas que quedan (presupuesto.ts)
-    const argsDe = (lista: string, busquedas: number, aFondo = false) => [...buildArgs({ csvPath: lista, outputDir: trabajo.trabajo, options, listenPort: p.port, freno: i.freno, comodin: i.comodin, indexPath: trabajo.indice, sinAcciones: true, lista: true, jobs: vel.descargas, juntas: vel.busquedas, busquedas, v4: /^4./.test(i.version ?? '') }), ...extraArgs(), ...(item.reintento || aFondo ? A_FONDO : [])]
+    const argsDe = (lista: string, busquedas: number, aFondo = false) => [...buildArgs({ csvPath: lista, outputDir: trabajo.trabajo, options, listenPort: p.port, freno: i.freno, comodin: i.comodin, datos: i.datos, notas: fuentes.notas, indexPath: trabajo.indice, sinAcciones: true, lista: true, jobs: vel.descargas, juntas: vel.busquedas, busquedas, v4: /^4./.test(i.version ?? '') }), ...extraArgs(), ...(item.reintento || aFondo ? A_FONDO : [])]
     // cada tema terminado se revisa (la calidad real) y pasa de la carpeta de trabajo a la de la lista, o a descartados
     // lo que viene a reemplazar una copia tuya (desde la lista «Faltan o suenan mal») tiene que ser claramente mejor que esa
     const tuyas = new Map(rows.filter((r) => r.reemplaza).map((r) => [`${r.artist}|${r.title}`.toLowerCase(), r.reemplaza!]))
@@ -185,28 +185,31 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     const conElDisco = (ts: TrackProgress[]) => { for (const t of ts) if (t.state === 'yaEstaba' && delDisco.has(`${t.artist}|${t.title}`.toLowerCase())) Object.assign(t, { state: 'bajado', percent: 100, detail: T.conElDisco }) }
     const estudio = new Set(rows.filter((r) => r.estudio).map((r) => `${r.artist}|${r.title}`.toLowerCase()))
     const ffmpeg = findFfmpeg()
+    const escucha = escuchaDeLista(fuentes, apuntes, name, rows, (c) => principal?.anotar(c === 'sinConexion' ? T.sinConexion : T.fama(c)))
     const ctl = control = new ControlCalidad({ maxFuentes: VUELTAS.length, buscaEstudio: (f) => estudio.has(`${f.artist}|${f.title}`.toLowerCase()), trabajo: trabajo.trabajo, carpeta: folder, calidad: options, revisar: revisor.revisar, onCambio: push,
       tuya: (f) => tuyas.get(`${f.artist}|${f.title}`.toLowerCase()) ?? null, huellaTuya, reconocer,
+      fama: escucha.fama,
       arreglar: options.arreglarNombres !== false ? (f, file) => arreglarArchivo(ffmpeg, f, file) : undefined })
     const id = ++runId; puerto = p
     // una sola corrida; lo trucho o lento, en vueltas al final, cada una de otra forma; solo un atasco relanza antes (continua.ts)
-    const lista: ListaContinua<ExportTrack> = principal = new ListaContinua<ExportTrack>({ rows, indice: trabajo.indice, control: ctl, presupuesto, lugares: vel.descargas, otroFormato: otroFormato(options.calidad, options.notaMinima), porBusqueda: item.reintento ? 4 : 1,
+    const lista: ListaContinua<ExportTrack> = principal = new ListaContinua<ExportTrack>({ rows, indice: trabajo.indice, control: ctl, presupuesto, lugares: vel.descargas, otroFormato: otroFormato(options.calidad, options.notaMinima), dirigir: (t) => miradoPara(t, options), porBusqueda: item.reintento ? 4 : 1,
       lentitud: lentitud(), atasco: atasco(vel.atascoMin), muestreo: () => (ctl.activa ? muestrasDe(trabajo.carpeta, ffmpeg, revisor, options) : null), frenar: () => current.cortado || frenaLaTanda(status().problem?.kind),
       correr: (c) => {
-        const args = argsDe(escribirEntrada(path.dirname(csv), name, c.filas, c.reintentos), c.busquedas, c.aFondo)
-        const r: SockseekRun = run = correr(i.exe!, args, c.tracks, () => { conElDisco(lista.tracks); ctl.ver(lista.tracks); push() })
+        const args = argsDe(escribirEntrada(path.dirname(csv), name, c.filas, c.reintentos, c.dirigidos), c.busquedas, c.aFondo)
+        const r: SockseekRun = run = correr(i.exe!, args, c.tracks, () => { conElDisco(lista.tracks); ctl.ver(lista.tracks); push() }, { version: i.version, motor: motorDe(i.exe!, i.config, { listenPort: p.port, descargas: vel.descargas, busquedas: vel.busquedas, version: i.version }) })
         r.progress.log.push(`> ${commandLine(path.basename(i.exe!), args)}`); push()
+        r.progress.alEvento = escucha.alEvento(() => !!r.progress.problem) // a las notas y a la memoria de servicio (fuentes.ts)
         return r
       } })
     pushTanda()
     // el puerto se abre mientras sockseek entra a Soulseek y busca (antes de que alguien se quiera conectar)
-    void Promise.all([abrir(p.port, LEASE), datosDeRed(), leerFirewall(i.exe)]).then(async ([a, red, firewall]) => {
+    void Promise.all([puertos.abrir(p.port, LEASE), leerFirewall(i.exe)]).then(async ([{ a, red, compartida }, firewall]) => {
       if (id !== runId) { if (a.ok) await a.cerrar(); return }
-      puerto = { ...(puerto ?? p), router: routerInfo(a), ...red, firewall: firewall ?? p.firewall, probando: false }
+      puerto = { ...(puerto ?? p), router: routerInfo(a), ...red, compartida, firewall: firewall ?? p.firewall, probando: false }
       // sockseek terminó antes de que contestara el router: se dice qué contestó, y se cierra
       if (current.finished) { if (a.ok) await a.cerrar(); push(); return }
       if (a.ok) { apertura = a; renovar = setInterval(() => { void a.renovar() }, RENOVAR) }
-      lista.anotar(a.ok ? T.puertoAbierto(p.port, a.mapeo.via === 'upnp' ? 'UPnP' : 'NAT-PMP', a.mapeo.confirmado) : T.puertoNo(p.port, a.detalle))
+      lista.anotar(a.ok ? T.puertoAbierto(p.port, a.mapeo.via === 'upnp' ? 'UPnP' : a.mapeo.via === 'pcp' ? 'PCP' : 'NAT-PMP', a.mapeo.confirmado) : T.puertoNo(p.port, a.detalle))
       push()
     })
     setTimeout(async () => {
@@ -214,7 +217,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
       const r = await probarDesdeAfuera(p.port)
       if (id !== runId || !puerto) return
       puerto = { ...puerto, afuera: r }
-      if (r) lista.anotar(T.pruebaAfuera(p.port, r))
+      if (r) { lista.anotar(T.pruebaAfuera(p.port, r)); puertos.afuera(r) }
       push()
     }, PRUEBA_AFUERA)
     // el router trabado: dos pruebas seguidas sin conexión mientras sockseek trabaja; si vuelve, deja de estarlo (con una sola
@@ -254,7 +257,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
   function anotar(item: TandaItem, tracks: TrackProgress[], inicio: string) {
     const e = entradaDe(item, tracks, inicio, new Date().toISOString())
     if (e) fin = { lista: e.lista, hora: Date.now(), bajados: e.bajados, cortada: e.cortada || !!e.frenada, noConseguidos: e.faltan.filter((f) => f.estado === 'noEncontrado').map((f) => ({ artist: f.artist, title: f.title })) } // solo "nadie lo tiene": lo que falló al bajar sí está en Soulseek
-    if (e) { try { sumarAlHistorial(historialFile(), e); win()?.webContents.send('napia:historial') } catch { /* sin permiso: no se guarda */ } }
+    if (e) { try { sumarAlHistorial(historialFile(), e) } catch { /* sin permiso: no se guarda */ } }
   }
 
   // el enlace con PAILA (enlace.ts): en qué anda, lo último que pasó, qué le falta para bajar y cómo terminó la última lista, cada 2 s
@@ -278,7 +281,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
   const seguirSolo = () => { try { seguir() } catch { /* quedó frenada con el motivo */ } }
   if (retomar) setTimeout(() => { contarTanda(); seguirSolo() }, 4000)
 
-  ipcMain.handle('napia:start', () => {
+  pedido('napia:start', () => {
     reanudar.cancelar(); if (run && !current.finished) return status()
     tanda.seguir()
     contarTanda()
@@ -286,39 +289,39 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     return status()
   })
   // "Cortar" frena la tanda (lo que falta queda en espera); "Saltear esta lista" corta la actual y sigue con la próxima
-  ipcMain.handle('napia:cancel', async (_e, saltear?: boolean) => {
+  pedido('napia:cancel', async (_e, saltear?: boolean) => {
     reanudar.cancelar(); if (run && !current.finished) { current.saltear = !!saltear; current.cortado = true }
     await disco.cortar(); await run?.cancel(); await cerrandoLista; await closing
     return status()
   })
   // ---------- la tanda ----------
   const cambia = (fn: () => void) => { fn(); pushTanda(); return tandaEstado() }
-  ipcMain.handle('napia:tanda', () => tandaEstado())
+  pedido('napia:tanda', () => tandaEstado())
   const sumar = (list: NapiaList, reintento?: boolean) => {
     let aBajar: number | null = null
     try { aBajar = listRows(yaTenes(list).faltan, opciones()).length } catch { /* se sabe al empezar */ }
     return tanda.sumar(list, { aBajar, reintento })
   }
-  ipcMain.handle('napia:sumarATanda', (_e, list: NapiaList, reintento?: boolean) => cambia(() => sumar(list, reintento)))
+  pedido('napia:sumarATanda', (_e, list: NapiaList, reintento?: boolean) => cambia(() => sumar(list, reintento)))
   // si la sacás de la tanda, ya no se retoma: lo que quedó a medio bajar (en los datos de NAPIA, nunca en tu música) se borra.
   // Mientras siga en la tanda (aunque cierres NAPIA), queda para seguir desde donde iba.
   const aMediasDe = (name: string) => { const n = listFileName(name); return [rutasTrabajo(app.getPath('userData'), n).carpeta, rutasTrabajo(app.getPath('userData'), `${n} - otra fuente`).carpeta] }
-  ipcMain.handle('napia:sacarDeTanda', (_e, id: string) => cambia(() => {
+  pedido('napia:sacarDeTanda', (_e, id: string) => cambia(() => {
     const it = tanda.items.find((x) => x.id === id)
     if (tanda.sacar(id) && it && !tanda.items.some((x) => listFileName(x.list.name) === listFileName(it.list.name))) { try { limpiarAMedias(aMediasDe(it.list.name)) } catch { /* tomado: queda */ } }
   }))
-  ipcMain.handle('napia:renombrarEnTanda', (_e, id: string, name: string) => cambia(() => tanda.renombrar(id, name)))
-  ipcMain.handle('napia:moverEnTanda', (_e, id: string, delta: number) => cambia(() => tanda.mover(id, delta)))
-  ipcMain.handle('napia:deNuevoEnTanda', (_e, id: string) => cambia(() => { tanda.deNuevo(id); contarTanda() }))
-  ipcMain.handle('napia:limpiarTanda', () => cambia(() => tanda.limpiar()))
+  pedido('napia:renombrarEnTanda', (_e, id: string, name: string) => cambia(() => tanda.renombrar(id, name)))
+  pedido('napia:moverEnTanda', (_e, id: string, delta: number) => cambia(() => tanda.mover(id, delta)))
+  pedido('napia:deNuevoEnTanda', (_e, id: string) => cambia(() => { tanda.deNuevo(id); contarTanda() }))
+  pedido('napia:limpiarTanda', () => cambia(() => tanda.limpiar()))
   // ---------- historial y reintento ----------
-  ipcMain.handle('napia:historial', () => leerHistorial(historialFile()))
-  ipcMain.handle('napia:sacarDelHistorial', (_e, id: string) => sacarDelHistorial(historialFile(), id))
-  ipcMain.handle('napia:variantes', (_e, temas: Busqueda[]) => temas.map((t) => variantes(t)))
-  ipcMain.handle('napia:status', () => status())
-  ipcMain.handle('napia:openFolder', (_e, p: string) => { if (fs.existsSync(p)) void shell.openPath(p); else if (fs.existsSync(path.dirname(p))) void shell.openPath(path.dirname(p)) })
+  pedido('napia:historial', () => leerHistorial(historialFile()))
+  pedido('napia:sacarDelHistorial', (_e, id: string) => sacarDelHistorial(historialFile(), id))
+  pedido('napia:variantes', (_e, temas: Busqueda[]) => temas.map((t) => variantes(t)))
+  pedido('napia:status', () => status())
+  pedido('napia:openFolder', (_e, p: string) => { if (fs.existsSync(p)) void shell.openPath(p); else if (fs.existsSync(path.dirname(p))) void shell.openPath(path.dirname(p)) })
   // lo que no se bajó de la última lista (o los temas que mande la pantalla, desde el historial)
-  ipcMain.handle('napia:saveMissing', async (_e, temas?: Busqueda[], nombre?: string) => {
+  pedido('napia:saveMissing', async (_e, temas?: Busqueda[], nombre?: string) => {
     const missing = temas ?? (principal?.tracks ?? []).filter((t) => t.state === 'noEncontrado' || t.state === 'fallo' || t.calidad?.estado === 'soloFalsa')
     const w = win()
     if (!missing.length || !w) return null
@@ -339,8 +342,8 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
       return falta
     },
     running: () => !!run && !current.finished,
-    cancel: async () => { reanudar.cancelar(); congelarTanda(tandaFile, tanda); tanda.frenada = { motivo: T.seCerro }; current.cortado = true; await run?.cancel(); await cerrandoLista; await closing; await revisor.cerrar() },
+    cancel: async () => { reanudar.cancelar(); congelarTanda(tandaFile, tanda); tanda.frenada = { motivo: T.seCerro }; current.cortado = true; await run?.cancel(); await cerrandoLista; await closing; await revisor.cerrar(); fuentes.cerrar() },
     /** Al salir de golpe (sin pasar por cerrar la ventana): corta sockseek ya, sin esperar (el puerto vence solo en una hora). */
-    killNow: () => { if (run?.pid && !current.finished) killTree(run.pid); void cerrarPuerto(); void revisor.cerrar() },
+    killNow: () => { if (run?.pid && !current.finished) killTree(run.pid); void cerrarPuerto(); void revisor.cerrar(); fuentes.cerrar() },
   }
 }

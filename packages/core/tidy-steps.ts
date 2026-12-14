@@ -1,5 +1,6 @@
 // "Arreglar nombres y tags": los pasos del asistente (salvo el 2, en tidy-filename.ts). Cada paso recibe el contexto
 // (core/tidy.ts: los temas, cómo van quedando y lo propuesto) y propone cambios o deja cosas "para mirar a mano".
+import { anotarFalla } from './fallas'
 import path from 'node:path'
 import { ArtistSpelling, artistParts, djMc, hasVinylOnly, isSeparator, isVinylTrack, looksLikeLabel, mergeFeat, nameList, normalizeFeat, splitFeat, stripArtistFromTitle, stripChannel, stripVinylOnly, vinylSide } from './artists'
 import { type Db } from './db'
@@ -236,7 +237,7 @@ export function fixExtensions(c: TidyCtx, pathOf: (id: number) => string | null)
     if (!suspicious(r.ext, r.codec)) continue
     const abs = pathOf(r.id)
     let real: string | null = null
-    try { real = abs ? sniff(abs) : null } catch { continue }
+    try { real = abs ? sniff(abs) : null } catch (e) { anotarFalla('mirar qué formato es de verdad el archivo (pasos de Arreglar)', e); continue }
     const fix = real && extensionFix(r.rel, real, val(r.id, 'title'))
     if (!fix) continue
     const file = r.rel.slice(r.rel.lastIndexOf('/') + 1), oldExt = path.extname(file)

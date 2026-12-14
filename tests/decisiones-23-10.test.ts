@@ -7,8 +7,6 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { T as BANDEJA } from '../apps/paila/ui/src/Inbox.textos'
 import { T as ZIP } from '../apps/paila/ui/src/Comprimidos.textos'
-import { T as BANDEJA } from '../apps/paila/ui/src/Inbox.textos'
-import { T as ZIP } from '../apps/paila/ui/src/Comprimidos.textos'
 
 const ROOT = path.join(__dirname, '..')
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
@@ -44,9 +42,10 @@ describe('Bandeja: la casilla del reemplazo automático', () => {
 })
 
 describe('ZIP y RAR: mandar el comprimido a la papelera', () => {
+  // desde M18 (12/12) no se manda ahí mismo: se suma a «Para aplicar» y sale con el Aplicar de arriba
   it('la pantalla lo ofrece solo con todo afuera y nunca para un sample pack', () => {
     const src = read('apps/paila/ui/src/Comprimidos.tsx')
-    expect(ZIP.mandarComprimido).toMatch(/^Mandar el comprimido a la papelera/)
+    expect(ZIP.mandarComprimido).toMatch(/^Sumar el comprimido a lo que vas a aplicar/)
     // el botón vive dentro del bloque que ya excluye los sample packs, y pide que todo esté afuera
     const bloque = src.slice(src.indexOf('!a.samplePack && a.status'), src.indexOf('archiveShow'))
     expect(bloque).toContain('{T.mandarComprimido}')

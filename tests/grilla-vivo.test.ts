@@ -18,6 +18,7 @@ import { gridPlan } from '@paila/core/gridrun'
 import { MIGRATIONS } from '@paila/core/migrations'
 import { TRACK_FIELDS } from '@paila/shared/types'
 import { bpmShown } from '../apps/paila/ui/src/tempo'
+import { idDe } from './fixtures/temas'
 
 interface Golpes { tema: string; dur: number; windows: [number, number][]; sparse: { beats: number[]; downbeats: number[] }; whole: { beats: number[]; downbeats: number[] } }
 const golpes = (n: string): Golpes => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'grilla', `${n}.json`), 'utf8'))
@@ -98,7 +99,7 @@ const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 let dir: string
 let lib: Library
 let rb: Rekordbox
-const idOf = (n: string) => lib.tracks().find((r) => String(r[2]).endsWith(n))![0] as number
+const idOf = (n: string) => idDe(lib, n)
 const variable: GridSegment[] = Array.from({ length: 12 }, (_, i) => ({ start: 0.2 + i * 2.02, bpm: 118 + (i % 4), beat: 1 }))
 
 beforeAll(async () => {

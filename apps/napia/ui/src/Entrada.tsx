@@ -3,14 +3,15 @@
 // «Mejorar calidad» o una lista traída) o pegando un texto con un "Artista - Tema" por renglón; también mientras otra está bajando. Se leen
 // con el lector de listas de @paila/core, el mismo de "Traer una lista" de PAILA.
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Aviso, Barra, Boton, BuscarMusica, Campo, Info, Paso, Pestanas, Pildora, ZonaSoltar, type TonoPildora } from '@paila/diseno'
+import { Aviso, Barra, Boton, BuscarMusica, Campo, Info, Paso, Pestanas, Pildora, SenalRed, ZonaSoltar, type TonoPildora } from '@paila/diseno'
 import type { Calidad, NapiaList, RunStatus, TandaEstado, TandaItem } from '@paila/shared/napia'
 import { esAFondo } from '@paila/shared/napia'
-import type { BuscarApi, ListaHallada, Marca } from '@paila/shared/buscar'
+import { dirImagen, widgetDeezer, type BuscarApi, type ListaHallada, type Marca } from '@paila/shared/buscar'
 import type { ParaReintentar } from './Reintentar'
 import { cant, plural, textos } from '@paila/shared/idioma'
 import { TIP, mmss, n } from './textos'
 import UnDisco from './UnDisco'
+import { RevisarBoton, RevisarEstado, useExige, useRevision } from './Revisar'
 
 const T = textos({
   queBajar: { es: 'Qué bajar', en: 'What to download' },
@@ -91,6 +92,11 @@ const API_BUSCAR: BuscarApi = {
   playlist: (p) => window.napia.playlistDeezer(p),
   discografia: (a) => window.napia.discografia(a),
   temasDeDisco: (d, a) => window.napia.temasDeDisco(d, a),
+  // un disco de Deezer, y las imágenes y la muestra por el programa (napia://), nunca directo a internet
+  disco: (d) => window.napia.discoDeezer(d), tapasDeArtista: (a) => window.napia.tapasDeArtista(a),
+  imagen: (url) => dirImagen('napia', url),
+  red: { ver: (t, o) => window.napia.enLaRed(t, o), cancelar: (t) => void window.napia.cancelarRed(t), onFase: (cb) => window.napia.onRed(cb) },
+  escucha: widgetDeezer,
   marcar: async (temas) => {
     const ya = await window.napia.yaTenes({ name: '', source: '', skipped: [], tracks: temas.map((t) => ({ artist: t.artist, title: t.title, album: t.album, duration: t.duration })) })
     const k = (x: { artist: string; title: string }) => `${x.artist}|${x.title}`
@@ -138,18 +144,12 @@ export default function Entrada({ tanda, running, status, onTanda, onReintentar 
     const list = sola.list
     return (
       <Paso n={1} hecho titulo={T.queBajar} info={TIP.lista} acciones={<Boton size="sm" variant="ghost" onClick={async () => onTanda(await window.napia.sacarDeTanda(sola.id))}>{T.cambiarLista}</Boton>}>
-        <div className="row lista-cab">
+        <ListaRevisable key={sola.id} list={list}>
           <Campo label={T.nombreLista} info={TIP.nombre}>
             <Nombre it={sola} onTanda={onTanda} style={{ width: 320 }} />
           </Campo>
           <span><b className="num">{n(list.tracks.length)}</b> {T.tema(list.tracks.length)} <Pildora>{sola.reintento ? T.otraBusqueda : esAFondo(list.source) ? T.aFondo : list.source}</Pildora></span>
-        </div>
-        <div className="vista-lista">
-          {list.tracks.slice(0, VISTA).map((t, i) => (
-            <div key={i} className="vista-fila"><span className="num muted">{i + 1}</span><span className="ellipsis">{t.artist ? `${t.artist} - ` : ''}{t.title}</span><span className="num muted">{mmss(t.duration)}</span></div>
-          ))}
-          {list.tracks.length > VISTA && <div className="vista-fila muted"><span /><span>{T.yMas(n(list.tracks.length - VISTA))}</span><span /></div>}
-        </div>
+        </ListaRevisable>
         {list.skipped.length > 0 && <Aviso tone="atencion" style={{ marginTop: 'var(--sp-3)' }}>{T.renglones(list.skipped.length, list.skipped.slice(0, 3).map((s) => `«${s}»`).join(', '), list.skipped.length > 3)}</Aviso>}
         {otra}
       </Paso>
@@ -167,6 +167,21 @@ export default function Entrada({ tanda, running, status, onTanda, onReintentar 
   )
 }
 
+/** La lista sola: su cabecera, «Revisar la lista» (Revisar.tsx) y los primeros temas, cada uno con su señal si se revisó. */
+function ListaRevisable({ list, children }: { list: NapiaList; children: React.ReactNode }) {
+  const rev = useRevision(list.tracks), exige = useExige()
+  return <>
+    <div className="row lista-cab">{children}<RevisarBoton rev={rev} cuantos={list.tracks.length} /></div>
+    <RevisarEstado rev={rev} temas={list.tracks} />
+    <div className="vista-lista">
+      {list.tracks.slice(0, VISTA).map((t, i) => (
+        <div key={i} className={`vista-fila${rev.res ? ' con-senal' : ''}`}><span className="num muted">{i + 1}</span><span className="ellipsis">{t.artist ? `${t.artist} - ` : ''}{t.title}</span>{rev.res && <span>{rev.res[i] && <SenalRed r={rev.res[i]!} exige={exige} />}</span>}<span className="num muted">{mmss(t.duration)}</span></div>
+      ))}
+      {list.tracks.length > VISTA && <div className={`vista-fila muted${rev.res ? ' con-senal' : ''}`}><span /><span>{T.yMas(n(list.tracks.length - VISTA))}</span>{rev.res && <span />}<span /></div>}
+    </div>
+  </>
+}
+
 const ESTADO: Record<TandaItem['estado'], { label: string; tone: TonoPildora }> = {
   espera: { get label() { return T.espera }, tone: 'neutro' },
   bajando: { get label() { return T.bajando }, tone: 'acento' },
@@ -178,6 +193,7 @@ const ESTADO: Record<TandaItem['estado'], { label: string; tone: TonoPildora }> 
 /** Una lista de la tanda: nombre (se puede cambiar mientras espera), cuántos temas, cómo va y sus botones. */
 function FilaTanda({ it, n: num, status, primeraEnEspera, ultimaEnEspera, onTanda, onReintentar }: { it: TandaItem; n: number; status: RunStatus | null; primeraEnEspera: boolean; ultimaEnEspera: boolean; onTanda: (t: TandaEstado) => void; onReintentar: (p: ParaReintentar) => void }) {
   const r = it.resumen
+  const rev = useRevision(it.list.tracks)
   const vivo = it.estado === 'bajando' && status?.tandaId === it.id ? status : null
   const c = vivo?.counts
   const hechos = c ? c.bajado + c.yaEstaba + c.noEncontrado + c.fallo + c.cancelado : 0
@@ -197,12 +213,14 @@ function FilaTanda({ it, n: num, status, primeraEnEspera, ultimaEnEspera, onTand
           {it.problema && <> · {it.problema}</>}
         </span>
         {vivo && <Barra value={vivo.tracks.length ? (hechos / vivo.tracks.length) * 100 : null} className="tanda-barra" />}
+        {it.estado === 'espera' && <RevisarEstado rev={rev} temas={it.list.tracks} />}
       </span>
       <Pildora tone={e.tone}>{vivo ? `${e.label} · ${T.deN(n(hechos), n(vivo.tracks.length))}` : e.label}</Pildora>
       <span className="tanda-acciones">
         {it.estado === 'espera' && <>
           <Boton size="sm" variant="ghost" disabled={primeraEnEspera} onClick={async () => onTanda(await window.napia.moverEnTanda(it.id, -1))} title={T.antes} aria-label={T.moverAntes}>↑</Boton>
           <Boton size="sm" variant="ghost" disabled={ultimaEnEspera} onClick={async () => onTanda(await window.napia.moverEnTanda(it.id, 1))} title={T.despues} aria-label={T.moverDespues}>↓</Boton>
+          <RevisarBoton rev={rev} cuantos={it.list.tracks.length} ghost />
         </>}
         {faltan > 0 && <Boton size="sm" variant="ghost" onClick={async () => { const h = (await window.napia.historial()).find((x) => x.tandaId === it.id); if (h) onReintentar({ nombre: it.list.name, faltan: h.faltan }) }} title={T.reintentarTip}>{T.reintentar}</Boton>}
         {it.folder && it.estado !== 'espera' && <Boton size="sm" variant="ghost" onClick={() => window.napia.openFolder(it.folder!)}>{T.abrirCarpeta}</Boton>}
@@ -230,7 +248,8 @@ function NuevaLista({ onList, onBajar, onListas, onCancel }: { onList: (l: Napia
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [calidad, setCalidad] = useState<Calidad>('buena')
-  useEffect(() => { void window.napia.options().then((o) => setCalidad(o.calidad)).catch(() => {}) }, [])
+  const [exige, setExige] = useState<Calidad>('buena') // lo que se exige al bajar, con la nota mínima (para «Ver qué hay en la red»)
+  useEffect(() => { void window.napia.options().then((o) => { setCalidad(o.calidad); setExige(o.notaMinima === 'A' || o.notaMinima === 'A+' ? 'sinperdida' : o.notaMinima === 'B' && o.calidad === 'cualquiera' ? 'buena' : o.calidad) }).catch(() => {}) }, [])
   const take = (l: NapiaList | null) => {
     if (!l) return
     if (!l.tracks.length) { setError(T.sinTemas(l.name)); return }
@@ -244,7 +263,7 @@ function NuevaLista({ onList, onBajar, onListas, onCancel }: { onList: (l: Napia
     <>
       <div className="row">{onCancel && <button className="link push-right" onClick={onCancel}>{T.noSumar}</button>}</div>
       <BuscarMusica api={API_BUSCAR} accion={T.sumarTanda} avisarGrande calidad={calidad} onElegir={(l) => take(aLista(l))}
-        bajar={{ etiqueta: T.bajar, fn: (l) => onBajar(aLista(l)) }} discos={{ accion: T.sumarTanda, onListas }} />
+        bajar={{ etiqueta: T.bajar, fn: (l) => onBajar(aLista(l)) }} discos={{ accion: T.sumarTanda, onListas }} exige={exige} />
       <p className="muted small" style={{ marginTop: 'var(--sp-4)' }}>{T.oTenes}</p>
       <div className="row">
         <Pestanas label={T.deDonde} value={tab} onChange={setTab} items={[{ key: 'archivo', label: T.unArchivo }, { key: 'texto', label: T.pegarTexto }, { key: 'disco', label: T.unDisco }]} />

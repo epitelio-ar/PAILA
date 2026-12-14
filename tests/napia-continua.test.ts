@@ -90,24 +90,25 @@ describe('la lista continua con pares simulados', () => {
     expect(r.porTitulo('Uno').fuente).toBe('beto')
   }, 120_000)
 
-  it('cada vuelta pide de otra forma: la segunda prefiere el otro formato', async () => {
-    // tres usuarios con el mismo FLAC falso; el MP3 bueno solo sale primero si se lo prefiere
+  it('cada vuelta pide de otra forma: el otro formato (el MP3 primero) recién en la última', async () => {
+    // cinco usuarios con el mismo FLAC falso; el MP3 bueno solo sale primero si se lo prefiere
     const r = await bajarContinua(path.join(dir, 'formato'), 'buena', {
-      Raro: [['t1', a('falso.flac')], ['t2', a('falso.flac')], ['t3', a('falso.flac')], ['bueno', a('m320.mp3')]],
+      Raro: [['t1', a('falso.flac')], ['t2', a('falso.flac')], ['t3', a('falso.flac')], ['t4', a('falso.flac')], ['t5', a('falso.flac')], ['bueno', a('m320.mp3')]],
       ...buenos(['Dos']),
     }, { jobs: 2, pausa: 50, lentitud, atasco })
     expect(r.porTitulo('Raro')).toMatchObject({ fuente: 'bueno', calidad: { estado: 'reemplazado' } })
-    expect(r.entradas[1]).not.toMatch(/format=/)
-    expect(r.entradas[2]).toMatch(/"banned-users=t1,t2"\s+"format=mp3"/)
+    // las vueltas 1 a 3 siguen con FLAC de otros usuarios (sin preferir el MP3)
+    for (const i of [1, 2, 3]) expect(r.entradas[i]).not.toMatch(/format=/)
+    expect(r.entradas[4]).toMatch(/"banned-users=t1,t2,t3,t4"\s+"format=mp3"/)
   }, 120_000)
 
-  it('la tercera vuelta busca solo el título: aparece lo que con el artista no estaba', async () => {
+  it('la segunda vuelta busca solo el título: aparece lo que con el artista no estaba', async () => {
     const r = await bajarContinua(path.join(dir, 'titulo'), 'buena', {
       Escondido: [['tramposo', a('inflado.mp3')], ['otro', a('m320.mp3'), 'titulo']],
     }, { jobs: 2, pausa: 50, lentitud, atasco })
     expect(r.porTitulo('Escondido')).toMatchObject({ fuente: 'otro', calidad: { estado: 'reemplazado' } })
-    expect(r.corridas).toHaveLength(4)
-    expect(r.entradas[3]).toMatch(/\n,Escondido/)
+    expect(r.corridas).toHaveLength(3)
+    expect(r.entradas[2]).toMatch(/\n,Escondido/)
     // sigue siendo el mismo tema (sockseek lo nombra sin artista): no aparece otro en la lista
     expect(r.tracks).toHaveLength(1)
   }, 120_000)
@@ -121,10 +122,11 @@ describe('la lista continua con pares simulados', () => {
     expect(r.porTitulo('Tres').calidad?.estado).toBe('reemplazado')
     expect(r.porTitulo('Cuatro').calidad?.estado).toBe('soloFalsa')
     expect(resumir(r.tracks)).toMatchObject({ bajados: 3, soloFalsa: 1, sinTerminar: 0 })
-    // Cuatro pasó por las cuatro vueltas: la última, con la búsqueda a fondo de NAPIA
+    // Cuatro pasó por las cuatro vueltas: la tercera, con la búsqueda a fondo de NAPIA; la última, el otro formato
     expect(r.corridas).toHaveLength(5)
-    expect(r.corridas[4]).toEqual(expect.arrayContaining(A_FONDO))
-    expect(r.corridas[3]).not.toEqual(expect.arrayContaining(A_FONDO))
+    expect(r.corridas[3]).toEqual(expect.arrayContaining(A_FONDO))
+    expect(r.corridas[4]).not.toEqual(expect.arrayContaining(A_FONDO))
+    expect(r.entradas[4]).toMatch(/format=mp3/)
   }, 120_000)
 
   it('frenar no deja empezar ninguna corrida: lo que no arrancó queda cancelado', async () => {

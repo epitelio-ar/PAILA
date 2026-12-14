@@ -2,7 +2,7 @@
   "name": "paila",
   "productName": "PAILA",
   "version": "1.0.9",
-  "description": "Ver, ordenar, mejorar y hacer lugar en tu biblioteca de música. Para cualquiera con mucha música, con funciones extra para DJs.",
+  "description": "Ver, ordenar y mejorar tu biblioteca de música. Para cualquiera con mucha música, con funciones extra para DJs.",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "main": "out/main/arranque.js",
@@ -28,7 +28,7 @@
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.6",
     "@vitejs/plugin-react": "5.2.0",
-    "electron": "43.8.4",
+    "electron": "45.7.0",
     "electron-builder": "^26.18.0",
     "electron-vite": "5.0.0",
     "react": "19.3.0",
@@ -51,6 +51,7 @@
       "out/**",
       "build/icon.png",
       "build/icon.ico",
+      "build/carga/**",
       "package.json",
       "!node_modules/ffprobe-static/bin/darwin/**",
       "!node_modules/ffprobe-static/bin/linux/**",
@@ -60,6 +61,7 @@
       { "from": "../napia/out", "to": "napia/out" },
       { "from": "../napia/build/icon.png", "to": "napia/build/icon.png" },
       { "from": "../napia/build/icon.ico", "to": "napia/build/icon.ico" },
+      { "from": "../napia/build/carga", "to": "napia/build/carga" },
       { "from": "recursos/modelos", "to": "modelos" }
     ],
     "asarUnpack": [
@@ -101,7 +103,7 @@
     "mac": {
       "icon": "build/icon.png",
       "category": "public.app-category.music",
-      "minimumSystemVersion": "12.0",
+      "minimumSystemVersion": "13.0",
       "darkModeSupport": true,
       "identity": "-",
       "hardenedRuntime": false,

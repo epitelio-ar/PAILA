@@ -18,6 +18,7 @@ import { textos } from '@paila/shared/idioma'
 import type { TidyRule } from '@paila/shared/tidy-profiles'
 import type { Proposal } from './tagactions'
 import type { EleccionRevision, ModoCarpetas, OrganizeOptions, OrganizePlan } from '@paila/shared/types'
+import { guardarAjuste, leerAjuste } from './datos/ajustes'
 
 export interface ArmarDeps {
   db: Db; changes: Changes; organizer: Organizer
@@ -65,11 +66,11 @@ export function movesDeEjemplo(d: Pick<ArmarDeps, 'db' | 'organizer'>, o: Organi
 
 /** Cómo quiere las carpetas. Quien ya ordenó con una regla no tiene que contestar de nuevo. */
 export function modoCarpetas(db: Db): ModoCarpetas {
-  const v = (db.prepare('SELECT value FROM settings WHERE key = ?').get(MODO) as { value: string } | undefined)?.value
+  const v = leerAjuste(db, MODO)
   return v === 'regla' || v === 'no-tocar' ? v : hayRegla(db) ? 'regla' : null
 }
 const guardarModo = (db: Db, m: Exclude<ModoCarpetas, null>) =>
-  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(MODO, m)
+  guardarAjuste(db, MODO, m)
 
 /**
  * Todo lo que PAILA puede sumar sola, de una. La app lo hace en partes (ipc/ordenar.ts): los nombres se calculan en un hilo

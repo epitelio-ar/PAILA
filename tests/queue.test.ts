@@ -7,7 +7,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Library } from '@paila/core/library'
 import { findFfprobe } from '@paila/core/probe'
-import { analyzeBpm, analyzeFile, analyzePrints, type AnalyzeJob, type RawAnalysis } from '@paila/core/analysis/analyze'
+import { analyzeFile, analyzePrints, type AnalyzeJob, type RawAnalysis } from '@paila/core/analysis/analyze'
 import { pcmHash } from '@paila/core/audiohash'
 import type { AnalysisRunner } from '@paila/core/analysis/pool'
 import { MAX_TRIES } from '@paila/core/readguard'
@@ -29,7 +29,7 @@ function tone(rel: string) {
 
 const fakeRaw = (bpm: number | null, doubtful = false): RawAnalysis => ({
   cutoff: { cutoff: 22000, drop: 0, cdEdgeDrop: null, frames: 100, spectrum: [1, 2] },
-  hires: null, effBits: null, lufs: -9, lra: 5, truePeak: -0.5, samplePeak: -0.6, clipEvents: 0, stereoCorr: 0.8, sideRatio: 0.1,
+  hires: null, effBits: null, flicker: null, meta: {}, lufs: -9, lra: 5, truePeak: -0.5, samplePeak: -0.6, clipEvents: 0, stereoCorr: 0.8, sideRatio: 0.1,
   decodeErrors: 0, mp3: null, dj: bpm ? { bpm, key: 'Am', camelot: '8A', keyStrength: 0.8, danceability: 1.5, bpmDoubtful: doubtful, bpmOther: doubtful ? 130 : null } : null, ms: 5,
   prints: { audioMd5: 'f'.repeat(32), chromaprint: 'AQAAAA', size: 1, mtime: 1 },
 })
@@ -155,7 +155,7 @@ describe('cola de análisis', () => {
 
   it('funciona con el motor real', async () => {
     lib.db.prepare('DELETE FROM analysis').run()
-    const s = await lib.analyze({ full: analyzeFile, bpm: analyzeBpm, prints: analyzePrints }, ffmpeg, 2)
+    const s = await lib.analyze({ full: analyzeFile, prints: analyzePrints }, ffmpeg, 2)
     expect(s.errors).toBe(0)
     const a = lib.getAnalysis(byName('Otro - Tema.flac').id)!
     expect(a.grade).toBeTruthy()

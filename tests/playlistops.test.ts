@@ -13,10 +13,11 @@ import { PlaylistOps } from '@paila/core/playlistops'
 import { History, type HistoryDeps } from '@paila/core/history'
 import { listRows } from '@paila/core/sockseek/args'
 import { readPailaLibrary, saltearTenes } from '@paila/core/sockseek/yatenes'
+import { idDe } from './fixtures/temas'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 let dir: string, lib: Library, pl: Playlists, ops: PlaylistOps
-const id = (n: string) => lib.tracks().find((r) => String(r[2]).endsWith(n))![0] as number
+const id = (n: string) => idDe(lib, n)
 const tone = (rel: string, extra: string[], meta: Record<string, string>, secs = 2) => {
   const out = path.join(dir, 'M', ...rel.split('/'))
   fs.mkdirSync(path.dirname(out), { recursive: true })

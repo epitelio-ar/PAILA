@@ -10,6 +10,7 @@ import { findFfprobe } from '@paila/core/probe'
 import { Playlists } from '@paila/core/playlists'
 import { DEFAULT_EXPORT, Exporter } from '@paila/core/export'
 import { readTags } from '@paila/core/tagio'
+import { idDe } from './fixtures/temas'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 let dir: string
@@ -29,7 +30,7 @@ beforeAll(async () => {
   lib = new Library(path.join(dir, 'paila.db'), findFfprobe())
   await lib.addRoot(path.join(dir, 'M'), [{ rel: '', kind: 'musica' }])
   await lib.scan()
-  const id = (n: string) => lib.tracks().find((r) => String(r[2]).endsWith(n))![0] as number
+  const id = (n: string) => idDe(lib, n)
   ids = ['c.ogg', 'a.mp3', 'b.flac', 'd.wav'].map(id)
   ex = new Exporter(lib.db, (i) => lib.trackPath(i), ffmpeg)
   void Playlists

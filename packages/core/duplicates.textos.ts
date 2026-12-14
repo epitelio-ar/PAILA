@@ -1,6 +1,6 @@
 // Los textos de Duplicados que arma el núcleo (fases, títulos de grupo, por qué están juntos y avisos), en castellano y
 // en inglés (ver @paila/shared/idioma). Solo se muestran: nada de esto se escribe en los archivos ni se compara.
-import { textos } from '@paila/shared/idioma'
+import { enEsteIdioma, idioma, ponerIdioma, textos, type Idioma } from '@paila/shared/idioma'
 
 export const T = textos({
   // fases de la búsqueda
@@ -55,3 +55,25 @@ export const T = textos({
   version: { es: 'Versiones (no son duplicados)', en: "Versions (they're not duplicates)" },
   soloNombre: { es: 'Se llaman igual, pero son dos pistas del mismo disco: no se tiran', en: 'Same name, but two tracks of the same album: they are not thrown away' },
 })
+
+const en = <R>(i: Idioma, f: () => R): R => { const antes = idioma(); ponerIdioma(i); try { return f() } finally { ponerIdioma(antes) } }
+/** Una frase guardada (un motivo o un aviso de un grupo), en el idioma de ahora. Si no se reconoce, queda como estaba. */
+function frase(t: string): string {
+  const d = enEsteIdioma(t)
+  if (d !== t) return d
+  // «comparten 44 s de audio», sin el «corrido N s» al final: el molde general no reconoce un dato vacío
+  const s = /\d+/.exec(t)
+  if (!s) return t
+  for (const i of ['es', 'en'] as Idioma[]) for (const k of ['compartenAudio', 'compartenPedazo'] as const) {
+    if (en(i, () => T[k](Number(s[0]), '')) === t) return T[k](Number(s[0]), '')
+  }
+  return t
+}
+/**
+ * Los textos de un grupo de repetidos en el idioma de ahora. La lista queda guardada en la base (core/repetidos-guardados.ts) con
+ * las palabras del idioma en que se buscó: con la app en inglés, los motivos seguían en castellano (recorrido del 11/12).
+ */
+export function grupoEnIdioma<G extends { level: string; label: string; why: string; warning: string | null }>(g: G): G {
+  const titulo = (T as unknown as Record<string, unknown>)[g.level]
+  return { ...g, label: typeof titulo === 'string' ? titulo : frase(g.label), why: g.why.split('; ').map(frase).join('; '), warning: g.warning && frase(g.warning) }
+}

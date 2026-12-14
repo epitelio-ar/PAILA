@@ -2,7 +2,7 @@
 // nuevo, pasada precisa), con los primeros temas de cada una y los que no se pudieron leer. Se actualiza solo cada 3 segundos.
 import { useEffect, useState } from 'react'
 import type { AnalysisQueueView } from '@paila/shared/types'
-import { Aviso, Barra, Boton, Caja, Cabecera, Info, Pildora } from '@paila/diseno'
+import { Aviso, Barra, Boton, Caja, Cabecera, Info, Pildora, Cargando } from '@paila/diseno'
 import { n } from './format'
 import { toast } from './toast'
 import { textos } from '@paila/shared/idioma'
@@ -36,7 +36,7 @@ export default function ColaAnalisis({ onInspect }: { onInspect: (id: number) =>
     const t = setInterval(cargar, 3000)
     return () => { vivo = false; clearInterval(t) }
   }, [])
-  if (!v) return <div className="page"><div className="center"><div className="spinner" /></div></div>
+  if (!v) return <div className="page"><Cabecera nivel={2} titulo={T.titulo} /><Cargando /></div>
   const total = v.lanes.reduce((s, l) => s + l.count, 0)
   const reanalizar = async (id: number) => toast(await window.paila.advReanalyze(id), 'ok')
 

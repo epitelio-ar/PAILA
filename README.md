@@ -2,7 +2,7 @@
 
 *English · [Castellano](README.es.md)*
 
-**See, tidy up, improve and free up space in your music library.** For anyone with a lot of music piled up: whole albums, years of downloads, old USB sticks, folders nobody ever sorted. The features for DJs and producers (BPM, key, beat grids, Rekordbox) are there, but they're one part, not the center. Free and open source (AGPL-3.0). It speaks English and Spanish.
+**See, tidy up and improve your music library.** For anyone with a lot of music piled up: whole albums, years of downloads, old USB sticks, folders nobody ever sorted. The features for DJs and producers (BPM, key, beat grids, Rekordbox) are there, but they're one part, not the center. Free and open source (AGPL-3.0). It speaks English and Spanish.
 
 <!-- screenshots -->
 ![PAILA's Home: how your collection is doing and what to do next](docs/capturas/inicio.en.png)
@@ -14,11 +14,12 @@ PAILA is organized in tabs that go from left to right, in the order that makes s
 | | |
 |---|---|
 | **Home** | How your collection is doing at a glance: repeats, names, folders, covers and sound, with a button for the next step, so you always know where to go. |
-| **Your music** | A fast table with search, every track's **real quality** (a grade from A+ to F with its explanation: "claims to be a 320 MP3, actually sounds like a 128 one"), track details with a spectrogram, a player and your playlists (regular, folders and smart ones; bring in a list from Spotify or elsewhere and see what you already have). |
-| **Organize** | One single review: identical repeats to the trash, tidy names, names and covers from the internet (MusicBrainz and other sources) and folders built with blocks (by album, by artist or by genre), shown together with one **Apply**. What's doubtful you decide right there. |
+| **Your music** | A fast table with search, every track's **real quality** (a grade from A+ to F with its explanation: "claims to be a 320 MP3, actually sounds like a 128 one"), track details with a spectrogram, a player and your playlists to listen to. |
+| **Organize** | One single review: identical repeats to the trash, tidy names, names and covers from the internet (MusicBrainz and other sources) and folders built with blocks (by album, by artist or by genre), shown together with one **Apply**. What's doubtful you decide right there. Or the same thing part by part, one at a time. |
 | **Sound** | What sounds bad or is missing, in one place: swap a track for a better copy (with A/B listening), an Inbox that checks what comes in, even volume and trimming long silences. |
-| **Take along** | To your phone (AAC or MP3, takes less space), the car or a USB stick, and to other music programs. |
-| **DJ and production** | BPM, key (Camelot), energy and beat grid; export to a USB stick for CDJs, to Rekordbox, Traktor, Serato, VirtualDJ and Engine DJ; harmonic ordering, set building and vocal separation. It's behind one switch and stays out of the way if you don't use it. |
+| **Playlists** | Build and fix them (regular, folders and smart; bring in a list from Spotify or elsewhere and see what you have) and take your music along, all of it or one playlist: to your phone (AAC or MP3, takes less space), the car or a USB stick, and to other music programs. |
+
+With the **DJ view** turned on (one switch; it stays out of the way if you don't use it) you also get BPM, key (Camelot), energy and beat grid, export to a USB stick for CDJs, to Rekordbox, Traktor, Serato, VirtualDJ and Engine DJ, harmonic ordering and set building. For everyone: **Track ID** (what track is this audio?) and vocal separation.
 
 Also: duplicates by name and by how they sound, a map of what takes up your disk, lossless WAV → FLAC (verified), music saved in ZIP and RAR, and moving PAILA to another computer.
 
@@ -47,19 +48,12 @@ Version 1.0, the first public one, ships **without a digital signature** (we'll 
 1. **SmartScreen** shows "Windows protected your PC" and "Unknown publisher": click **More info** → **Run anyway**.
 2. Some browsers say the file "isn't commonly downloaded": choose **Keep** (in Edge, under the three dots).
 
-### "Apple could not verify PAILA" (Mac)
-
-The Mac version isn't notarized by Apple (that needs a paid developer account), so the first time macOS won't open it:
-
-1. Click **Done** (not "Move to Trash").
-2. Open **System Settings** → **Privacy & Security**, scroll down to the message that says PAILA was blocked and click **Open Anyway**. Enter your password.
-3. From then on it opens normally.
-
 ## Privacy
 
 - **PAILA doesn't send your data to anyone.** No accounts, no usage statistics, nothing that "phones home".
 - It only goes online for the features that need it, when you use them: filling in names, covers and genres (it sends artist, title, duration or the track's acoustic fingerprint; never paths or folder names), and checking GitHub for new versions on startup (can be turned off in Settings).
-- Service keys you paste in (Discogs, Last.fm, AudD…) are stored encrypted on your computer.
+- Service keys you paste in (Discogs, AcoustID, AudD…) are stored encrypted on your computer.
+- This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs.
 - **Export diagnostic** (Settings → If something goes wrong) builds a zip you send **only if you want to**, when reporting a bug. Before saving it, it shows you everything inside: version, system, counts and errors, with paths and names hidden. It doesn't include your music, or the names of tracks, folders or playlists.
 
 ## NAPIA and Soulseek

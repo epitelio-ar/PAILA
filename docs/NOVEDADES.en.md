@@ -5,6 +5,24 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
 <!-- The English version of docs/NOVEDADES.md: every version needs its entry in both files, with the same "## X.Y.Z · day/month/year: title"
      header (the date stays day/month/year). Simple points, no jargon. npm run version:subir checks both. -->
 
+## 1.1.0 · 14/12/2026: PAILA analyzes on its own, NAPIA with a single connection and a full design pass
+
+- **New tracks are analyzed on their own:** when music arrives, PAILA listens to it little by little, in the background, without slowing the computer down. It goes slower while you use the computer, pauses on battery, and you can turn it off in Settings → Analysis.
+- **The best beat grid on screen:** if a track has both the Rekordbox grid and PAILA's, you see the one that lands best on the beat. PAILA's own grid also got better: fewer shifted lines and the 1 of the bar in its place.
+- **NAPIA logs into Soulseek only once:** it searches, browses and downloads over the same connection, without drops. It chooses better who to download from (the full FLAC before the light one, slow ones last), and with "Check the list" you can see track by track what it will download before starting.
+- **Share on Soulseek, if you want:** you pick a music-only folder and NAPIA shares it with limits (2 uploads, without clogging your internet). It comes turned off.
+- **Separate vocals, with better models:** the ones chosen by ear, faster and cleaner, and splitting into 4 parts puts each track in its own folder.
+- **More accurate Track ID:** it tells instrumentals and acapellas apart, doesn't mistake a loop for another track, and names the unnamed tracks in your library.
+- **Take all your music along in folders** by artist and album, for a USB stick, the car or your phone.
+- **Organize by what gets fixed:** Names and tags, Genres and Covers look things up online in the same place, with their progress strip.
+- **A design pass, screen by screen:** numbers that don't contradict each other, names that match the sidebar, fewer strips at the top (the last thing done goes away on its own after 10 minutes), a single button to export a list, albums to complete in one place (Sound → You're missing), the Take along destinations in the left sidebar, and in Duplicates what doesn't delete comes first.
+- **Safer:** "Delete permanently" deletes only what that Apply created, and a database from a newer PAILA opens read-only.
+- **Faster:** the Organize screen shows up instantly (it used to take about 7 seconds), Sound no longer freezes the window and NAPIA opens right away.
+- **Your FLACs, checked at night:** with the computer idle and plugged in, PAILA checks that no FLAC is damaged and tells you if it finds one. You can also check them whenever you want.
+- **The original year:** if a track carries the year of a reissue or a compilation (2008 instead of 1982), PAILA suggests the year it really came out, unticked: you decide.
+- **Internet services by the rules:** AcoustID and Discogs with your own key, stored securely, and each piece of data says where it came from. Last.fm is gone: its rules now require a paid account, and genres still come from MusicBrainz and Discogs.
+- **Under the hood:** Electron 45, newer and safer.
+
 ## 1.0.9 · 10/12/2026: NAPIA finds what used to give 0, and Duplicates deletes both
 
 - **Tracks that always said "nobody has it":** Soulseek hides some searches (for example Gorillaz, or "Prince Purple Rain"). Now, if a search comes back empty, NAPIA retries it another way on its own and hundreds of copies show up.

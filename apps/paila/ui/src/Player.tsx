@@ -11,11 +11,13 @@ import PlayerQueue from './PlayerQueue'
 import AudioOutput, { applySink, readSink, useAudioOutputs, DEFAULT_SINK } from './audioout'
 import { Info, Nota } from '@paila/diseno'
 import Escuchando from './Escuchando'
+import Onda from './Onda'
 import { useProfile } from './profile'
 import { camelotColor } from './camelot'
 import { colorDe, iniciales } from './thumbs'
 import { BP_TIP, saveBp, useBitPerfect, useMpvMotor } from './bitperfect'
 import { alPedirPausa } from './pausarReproductor'
+import { usePublicarSonando } from './sonando'
 import { toast } from './toast'
 import { num } from '@paila/shared/idioma'
 import { escribiendo, espacioEsDelControl } from '@paila/shared/teclas'
@@ -122,6 +124,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
   // lo que suena: cargar el archivo al cambiar de tema
   const currentId = q.current
   useEffect(() => { onCurrent?.(currentId) }, [currentId, onCurrent])
+  usePublicarSonando(currentId, time, total, () => motor()) // lo que suena, a la vista de la ficha (línea sobre el espectrograma: sonando.ts)
   useEffect(() => { onUpcoming?.(q.current == null ? [] : upcoming(q, 5)) }, [q, onUpcoming])
   useEffect(() => {
     const a = audio.current
@@ -141,7 +144,6 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
     window.paila.waveform(currentId).then((x) => { if (!cancelled) setOnda(x) }, () => {})
     return () => { cancelled = true }
   }, [currentId, ensure, mpv])
-
   // prender o apagar "bit perfect" mientras suena: sigue en el mismo lugar, por la otra salida
   const bpKey = bp.active ? bp.device : null
   const lastBp = useRef(bpKey)
@@ -156,7 +158,6 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
       if (id != null) void window.paila.audioUrl(id).then((url) => { a.src = url; a.currentTime = at; void a.play().catch(() => {}) })
     }
   }, [bpKey, mpv])
-
   // los que vienen en la cola y en la lista: se piden para poder mostrarlos
   useEffect(() => { void ensure([...q.upNext, ...q.items.slice(Math.max(0, q.items.indexOf(q.current ?? -1)) + 1, Math.max(0, q.items.indexOf(q.current ?? -1)) + 21)]) }, [q.upNext, q.items, q.current, ensure])
 
@@ -243,20 +244,12 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
   }, [selected, toggle, goNext, goBack, onPlaySelected, onEnqueueSelected, expanded, onExpand])
 
   const d = track && display(track), idle = currentId == null
-  const frac = total ? Math.min(1, time / total) : 0
   const inflado = !!track && track.kbps != null && track.effKbps != null && track.effKbps < track.kbps * 0.85
   const desde = label ? T.desde(label) : ''
 
-  /** La forma de onda es la barra de avance: lo que ya sonó en color, el resto gris; se toca o se arrastra para moverse. */
-  const ondaBar = (grande: boolean) => (
-    <div className={`onda${grande ? ' onda-grande' : ''}${onda ? '' : ' sin-onda'}`} style={{ '--avance': `${frac * 100}%`, ...(onda ? { '--onda': `url(${onda})` } : {}) } as React.CSSProperties}>
-      <div className="onda-fondo" /><div className="onda-hecho" />{!idle && <div className="onda-cabezal" />}
-      <input
-        className="onda-input" type="range" min={0} max={total || 0} step={0.1} value={Math.min(time, total || 0)} disabled={idle} aria-label={T.avance}
-        onChange={(e) => { const a = motor(); if (a) a.currentTime = Number(e.target.value) }}
-      />
-    </div>
-  )
+  const ahora = useCallback(() => motor()?.currentTime ?? 0, []) // eslint-disable-line react-hooks/exhaustive-deps -- motor() lee refs
+  /** La forma de onda es la barra de avance (Onda.tsx; con la vista de DJ, con la grilla encima). */
+  const ondaBar = (grande: boolean) => <Onda grande={grande} id={currentId} onda={onda} time={time} total={total} label={T.avance} ahora={ahora} onSeek={(s) => { const a = motor(); if (a) a.currentTime = s }} />
   const calidad = track?.grade && (
     <span className="pil" title={`${track.isLabel || ''}. ${GRADE_HELP[track.grade]}`}>
       <Nota grade={track.grade} /> {inflado ? <>{T.suenaComo(Math.round(track.effKbps!))}</> : <span className={`fmt fmt-${format(track).toLowerCase()}`}>{format(track)}</span>}

@@ -3,7 +3,7 @@
 // era un remix). Cada fila dice qué cambia en la búsqueda y se elige; "Para todos" elige lo mismo en todas las que lo tienen.
 // Lo elegido entra a la tanda como un reintento de esa lista: va a la misma carpeta y, si NAPIA no estaba bajando, arranca.
 import { useEffect, useMemo, useState } from 'react'
-import { Boton, Info, Pildora, Ventana } from '@paila/diseno'
+import { Boton, Info, Pildora, Ventana, Cargando } from '@paila/diseno'
 import type { EntradaHistorial, TandaEstado, TipoVariante, Variante } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
 import { TIP, n } from './textos'
@@ -95,7 +95,7 @@ export default function Reintentar({ para, running, onClose, onListo }: Props) {
         {T.intro1}{para.nombre}{T.intro2}
         {T.intro3}<Info tip={TIP.reintento} />
       </p>
-      {!vs ? <p className="muted">{T.armando}</p> : (
+      {!vs ? <Cargando>{T.armando}</Cargando> : (
         <>
           <div className="row reintentar-todos">
             <span className="small">{T.paraTodos}</span>

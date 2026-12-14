@@ -1,18 +1,19 @@
 // Rekordbox nivel pro (Fase F), dos secciones de la pantalla Programas de DJ: traer lo que ya hiciste en Rekordbox y
 // Serato (solo leyendo), y calcular la grilla y los cues sugeridos por playlist, con el tiempo estimado antes de arrancar.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DjImportResult, GridEngineInfo, GridPlan, PlaylistNode } from '@paila/shared/types'
 import { textos, num, plural } from '@paila/shared/idioma'
 import { n } from './format'
 import { JobPanel, useJob } from './jobs'
 import { Aviso, Boton, Info, Rico } from '@paila/diseno'
+import { alPedirGrilla, tomarGrillaFaltan } from './grillaPedida'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
 export const TIPS = textos({
   grilla: {
-    es: 'La grilla marca dónde cae cada golpe del tema y cuál es el primero de cada compás (el "1"). Con ella, Rekordbox y las CDJ sincronizan y los loops caen justo.',
-    en: 'The beat grid marks where each beat of the track falls and which one starts each bar (the "1"). With it, Rekordbox and CDJs can sync and loops land right on the beat.',
+    es: 'La grilla marca dónde cae cada golpe del tema y cuál es el primero de cada compás (el "1"). Con ella, Rekordbox y las CDJ sincronizan y los loops caen justo. PAILA la guarda en su base: queda hecha aunque no exportes, se ve sobre la onda del reproductor (con la vista de DJ) y viaja sola cada vez que exportás.',
+    en: 'The beat grid marks where each beat of the track falls and which one starts each bar (the "1"). With it, Rekordbox and CDJs can sync and loops land right on the beat. PAILA keeps it in its database: it stays done even if you never export, you see it over the player waveform (with the DJ view), and it travels on its own every time you export.',
   },
   cue: {
     es: 'Un cue point es una marca en el tema para saltar ahí: los "hot cues" van en los pads (A, B, C…) y los "memory cues" se ven en la forma de onda.',
@@ -100,8 +101,8 @@ const T = textos({
   unidad: { es: 'temas', en: 'tracks' },
   // grilla y cues
   gridIntro: {
-    es: 'PAILA calcula la grilla {grilla} y sugiere cue points (Intro, Drop, Break y Outro, como en Rekordbox, al principio de cada frase de 8 compases). Viajan en el rekordbox.xml: Rekordbox ya no tiene que analizar esos temas. Si un tema ya tenía grilla o cues de Rekordbox o Serato, **ganan los tuyos**. El corrimiento de los MP3 {desfase} se corrige solo.',
-    en: 'PAILA calculates the beat grid {grilla} and suggests cue points (Intro, Drop, Break and Outro, as in Rekordbox, at the start of each 8-bar phrase). They travel in the rekordbox.xml: Rekordbox no longer has to analyze those tracks. If a track already had a Rekordbox or Serato grid or cues, **yours win**. The MP3 offset {desfase} is fixed automatically.',
+    es: 'PAILA calcula la grilla {grilla} y sugiere cue points (Intro, Drop, Break y Outro, como en Rekordbox, al principio de cada frase de 8 compases). Quedan guardados en PAILA, no solo al exportar: se ven sobre la onda del reproductor y en la columna «Grilla» de Tu música, y viajan solos cada vez que exportás (Rekordbox ya no tiene que analizar esos temas). Si un tema ya tenía grilla o cues de Rekordbox o Serato, **ganan los tuyos**. El corrimiento de los MP3 {desfase} se corrige solo.',
+    en: 'PAILA calculates the beat grid {grilla} and suggests cue points (Intro, Drop, Break and Outro, as in Rekordbox, at the start of each 8-bar phrase). They stay saved in PAILA, not only when you export: you see them over the player waveform and in the "Beat grid" column of Your music, and they travel on their own every time you export (Rekordbox no longer has to analyze those tracks). If a track already had a Rekordbox or Serato grid or cues, **yours win**. The MP3 offset {desfase} is fixed automatically.',
   },
   seCalcula: { es: 'Se calcula con {como}.', en: 'It is calculated with {como}.' },
   conGpu: {
@@ -116,6 +117,7 @@ const T = textos({
   elegirCarpeta: { es: 'Elegir la carpeta de Beat This!…', en: 'Choose the Beat This! folder…' },
   carpetaDebeTener: { es: 'Tiene que tener {a} y {b}.', en: 'It must contain {a} and {b}.' },
   toda: { es: 'Toda la Música', en: 'All the Music' },
+  coleccionMusica: { es: 'La colección Música', en: 'The Music collection' },
   volverACalcular: { es: 'Volver a calcular los que ya tienen grilla de PAILA', en: 'Recalculate the ones that already have a PAILA grid' },
   escucharTambien: { es: 'Escuchar también los que tienen grilla de Rekordbox o Serato {info}', en: 'Also listen to the ones that have a Rekordbox or Serato grid {info}' },
   paraCalcular: {
@@ -185,7 +187,11 @@ const mins = (s: number) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 54
 export function GridSection({ playlists }: { playlists: PlaylistNode[] }) {
   const lists = playlists.filter((p) => p.kind !== 'folder')
   const [engine, setEngine] = useState<GridEngineInfo | null>(null)
-  const [target, setTarget] = useState<number | 'todo'>(lists[0]?.id ?? 'todo')
+  // «Calcular las que faltan» (Tu música, el Inicio, la ficha, Escuchando) llega con la colección Música elegida y la muestra
+  const [target, setTarget] = useState<number | 'todo' | 'musica'>(() => (tomarGrillaFaltan() ? 'musica' : lists[0]?.id ?? 'todo'))
+  const caja = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (target === 'musica') caja.current?.scrollIntoView({ block: 'start' }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => alPedirGrilla(() => { if (tomarGrillaFaltan()) { setTarget('musica'); caja.current?.scrollIntoView({ block: 'start' }) } }), [])
   const [force, setForce] = useState(false)
   const [theirs, setTheirs] = useState(false)
   const [plan, setPlan] = useState<GridPlan | null>(null)
@@ -209,6 +215,7 @@ export function GridSection({ playlists }: { playlists: PlaylistNode[] }) {
 
   return (
     <>
+      <div ref={caja} />
       <p className="muted small">
         <Rico texto={T.gridIntro} partes={{ grilla: <Info tip={TIPS.grilla} />, desfase: <Info tip={TIPS.desfase} /> }} />
       </p>
@@ -221,8 +228,9 @@ export function GridSection({ playlists }: { playlists: PlaylistNode[] }) {
         </div>
       )}
       {elegir && <div className="row" style={{ marginTop: 8 }}>
-        <select value={String(target)} onChange={(e) => setTarget(e.target.value === 'todo' ? 'todo' : Number(e.target.value))}>
+        <select value={String(target)} onChange={(e) => setTarget(e.target.value === 'todo' || e.target.value === 'musica' ? e.target.value : Number(e.target.value))}>
           {lists.map((p) => <option key={p.id} value={p.id}>{p.name} ({n(p.count)})</option>)}
+          <option value="musica">{T.coleccionMusica}</option>
           <option value="todo">{T.toda}</option>
         </select>
         <label className="small"><input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /> {T.volverACalcular}</label>

@@ -105,6 +105,17 @@ describe('turnos: tomar y soltar solos', () => {
     soltar()
     expect(fs.existsSync(lock)).toBe(false)
   })
+  it('el que lanzó el proceso ya tiene la medición (PAILA_MEDICION_PID, el banco de velocidad): se usa y no se suelta', async () => {
+    const lock = path.join(os.tmpdir(), 'paila-medicion.lock')
+    if (fs.existsSync(lock)) return // otra sesión está midiendo de verdad: esta prueba no se mete
+    fs.writeFileSync(lock, `banco · velocidad · hasta 23:59 · pid ${process.pid}\n`)
+    process.env.PAILA_MEDICION_PID = String(process.pid)
+    try {
+      const soltar = await tomarMedicion('desglose', { quien: 'test' })
+      soltar()
+      expect(fs.readFileSync(lock, 'utf8')).toMatch(/^banco · velocidad/)
+    } finally { delete process.env.PAILA_MEDICION_PID; fs.rmSync(lock, { force: true }) }
+  })
 })
 
 describe('lo pesado arranca si la PC tiene lugar (08/12)', () => {
@@ -128,8 +139,8 @@ describe('lo pesado arranca si la PC tiene lugar (08/12)', () => {
 describe('el turno pesado del otro proyecto de la PC (31/10)', () => {
   it('el del otro proyecto frena por 30 minutos; el que tomó PAILA, a PAILA no', () => {
     const d = nueva(), ajeno = path.join(d, '.turno-pesado'), sin = { copia: path.join(d, 'c'), medicion: path.join(d, 'm'), laboratorio: path.join(d, 'l'), verificando: path.join(d, 'v'), ajeno }
-    fs.writeFileSync(ajeno, 'claude/balance · test:armado · 06:10\n')
-    expect(leerAvisos(sin).activos).toMatchObject([{ tipo: 'ajeno', quien: 'claude/balance', que: 'test:armado · 06:10' }])
+    fs.writeFileSync(ajeno, 'otra/balance · test:armado · 06:10\n')
+    expect(leerAvisos(sin).activos).toMatchObject([{ tipo: 'ajeno', quien: 'otra/balance', que: 'test:armado · 06:10' }])
     expect(leerAvisos({ ...sin, ahora: Date.now() + 31 * 60_000 }).activos).toEqual([])
     fs.rmSync(ajeno)
     const soltar = tomarTurnoAjeno('verificación rápida', ajeno)
@@ -158,9 +169,9 @@ describe('el turno pesado del otro proyecto de la PC (31/10)', () => {
   })
   it('no pisa el turno que tiene el otro, ni crea la carpeta si el proyecto no está', () => {
     const d = nueva(), ajeno = path.join(d, '.turno-pesado')
-    fs.writeFileSync(ajeno, 'claude/r1 · bots · 06:00\n')
+    fs.writeFileSync(ajeno, 'otra/r1 · bots · 06:00\n')
     tomarTurnoAjeno('verificación', ajeno)()
-    expect(fs.readFileSync(ajeno, 'utf8')).toBe('claude/r1 · bots · 06:00\n')
+    expect(fs.readFileSync(ajeno, 'utf8')).toBe('otra/r1 · bots · 06:00\n')
     const otro = path.join(d, 'no-esta', '.turno-pesado')
     tomarTurnoAjeno('verificación', otro)()
     expect(fs.existsSync(path.dirname(otro))).toBe(false)

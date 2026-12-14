@@ -23,3 +23,4 @@ export declare function esperarSinMedicion(opts?: { avisar?: (m: string) => void
 export declare function pantallaTurnos(avisos: Avisos, extra?: { esperar?: string[]; avisar?: string[] }): string
 export declare function turnoAjeno(): string
 export declare function tomarTurnoAjeno(que: string, archivo?: string): () => void
+export declare function cargaCpu(ms?: number): Promise<number>

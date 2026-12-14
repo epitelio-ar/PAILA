@@ -8,9 +8,12 @@ export interface PlaylistNode { id: number; parentId: number | null; name: strin
 
 export interface FolderProposal { dir: string; name: string; kind: 'album' | 'playlist' | 'dudosa'; count: number; artists: number; albums: number; reason: string; trackIds: number[]; sample: string[] }
 
-export interface ExportOptions { dest: string; keepFlac: boolean; convert: boolean; numbered: boolean; subfolder: boolean; fat32: boolean }
+/** `carpetas`: Artista/Disco/«NN - Título» en vez de una carpeta numerada («Toda tu música» al auto, 13/12; core/llevar-carpetas.ts). */
+export interface ExportOptions { dest: string; keepFlac: boolean; convert: boolean; numbered: boolean; subfolder: boolean; fat32: boolean; carpetas?: boolean; /** para el auto: lo que no es MP3 o AAC pasa a MP3 320 */ auto?: boolean }
+/** Cómo quedan las carpetas: cuántas (con las de artista), las de más de 255 temas y unas de ejemplo con sus primeros archivos. */
+export interface CarpetasResumen { carpetas: number; masDe255: string[]; ejemplos: { dir: string; temas: number; archivos: string[] }[] }
 export interface ExportItem { fileId: number; rel: string; action: 'copy' | 'convert'; targetExt: string; outName: string; estBytes: number; why: string | null }
-export interface ExportPlan { items: ExportItem[]; skipped: { fileId: number; rel: string; reason: string }[]; warnings: string[]; totalBytes: number; freeBytes: number | null; copyCount: number; convertCount: number; folder: string }
+export interface ExportPlan { items: ExportItem[]; skipped: { fileId: number; rel: string; reason: string }[]; warnings: string[]; totalBytes: number; freeBytes: number | null; copyCount: number; convertCount: number; folder: string; carpetas?: CarpetasResumen }
 export interface ExportProgress { done: number; total: number; current: string; errors: number }
 export interface ExportResult { copied: number; converted: number; skippedExisting: number; failed: { name: string; error: string }[]; folder: string; m3u: string | null; cancelled: boolean }
 

@@ -1,6 +1,7 @@
 // Marcadores de Serato que ya están dentro de los archivos (Fase F, solo lectura): cue points, loops, el color del tema y
 // la grilla ("Serato Markers2" y "Serato BeatGrid"). En MP3, AIFF y WAV van en un cuadro GEOB del tag ID3; en FLAC, en el
 // comentario SERATO_MARKERS_V2 / SERATO_BEATGRID (en base64). Formato descripto por Mixxx (docs de "Serato Metadata Format").
+import { anotarFalla } from './fallas'
 import fs from 'node:fs'
 
 export interface SeratoCue { kind: 'hot' | 'loop'; index: number; startMs: number; endMs: number | null; color: string | null; name: string }
@@ -82,7 +83,7 @@ export function geobFrames(tag: Buffer): Map<string, Buffer> {
     const descEnd = term(descStart)
     if (descEnd < 0) continue
     const raw = body.subarray(descStart, descEnd)
-    const desc = wide ? raw.toString('utf16le').replace(/^﻿/, '') : raw.toString('latin1')
+    const desc = wide ? raw.toString('utf16le').replace(/^\uFEFF/, '') : raw.toString('latin1')
     out.set(desc, body.subarray(descEnd + (wide ? 2 : 1)))
   }
   return out
@@ -173,5 +174,5 @@ export function readSerato(file: string, ext: string): SeratoMarkers | null {
     const m = m2 ? parseMarkers2(m2) : { cues: [], colour: null, bpmLocked: null }
     const r: SeratoMarkers = { ...m, grid: grid ? parseBeatGrid(grid) : null }
     return r.cues.length || r.colour || r.grid ? r : null
-  } catch { return null }
+  } catch (e) { anotarFalla('leer los cues y la grilla de Serato del archivo', e); return null }
 }

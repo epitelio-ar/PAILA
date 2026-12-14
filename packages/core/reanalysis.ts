@@ -19,6 +19,7 @@ import { ANALYSIS_COUNT, ANALYSIS_VERSION, each, isLossless, qualityCols, stillT
 import { saveSilence } from './silencepass'
 import { refoldGrids } from './gridrefold'
 import { textos } from '@paila/shared/idioma'
+import { leerAjuste } from './datos/ajustes'
 
 // La fase que se ve mientras corre esta pasada.
 const T = textos({ nuevo: { es: 'Revisando con el motor nuevo: la calidad, y el BPM y tono de los que no tenían…', en: 'Checking with the new engine: quality, plus BPM and key for the tracks that had none…' } })
@@ -127,7 +128,7 @@ export function djCols(raw: RawAnalysis, r: { genre: string | null; rel_path: st
 /** Rangos de BPM por género que eligió el usuario (o los de fábrica). */
 export const BPM_STYLES_SETTING = 'bpm_styles'
 export function bpmStyles(db: Db): BpmStyle[] {
-  return parseStyles((db.prepare('SELECT value FROM settings WHERE key = ?').get(BPM_STYLES_SETTING) as { value: string } | undefined)?.value)
+  return parseStyles(leerAjuste(db, BPM_STYLES_SETTING))
 }
 
 /** El BPM de un tema en el rango de su género (tag, o si no hay, las carpetas donde está). */

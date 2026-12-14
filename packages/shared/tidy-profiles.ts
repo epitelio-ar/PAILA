@@ -112,3 +112,12 @@ export function profileOf(rules: Iterable<TidyRule>): TidyProfile | null {
   const s = new Set(rules)
   return PROFILES.find((p) => !p.soon && p.rules.length === s.size && p.rules.every((r) => s.has(r)))?.key ?? null
 }
+
+/** El perfil que PAILA recomienda: «Oficial cuando hay internet, si no Prolijo» (D121). «Hay internet» = ya se buscó algo y hay nombres oficiales. */
+export const perfilRecomendado = (buscado: boolean): TidyProfile => (buscado ? 'oficial' : 'prolijo')
+/**
+ * Los perfiles que se muestran en Arreglar nombres (D121b): de fábrica, solo el recomendado y el que la persona tiene elegido
+ * (si eligió otro antes, no se le esconde); con el modo avanzado, los cuatro.
+ */
+export const perfilesVisibles = (buscado: boolean, elegido: TidyProfile | null, avanzado: boolean): ProfileInfo[] =>
+  PROFILES.filter((p) => avanzado || p.key === perfilRecomendado(buscado) || p.key === elegido)

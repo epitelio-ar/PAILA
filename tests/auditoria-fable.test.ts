@@ -27,7 +27,7 @@ const tema = (id: number, extra: Partial<Track> = {}) =>
 describe('lo que desapareció del disco no cuenta en cómo está tu música', () => {
   // En la biblioteca del autor, 105 temas de una carpeta que ya no existe sumaban al total del Inicio (3.162 contra 3.057 de
   // Estadísticas), a la cera, a «Calidad baja» y a los GB de la barra de abajo (70 GB contra 67,4 de Espacio).
-  const temas = [tema(1), tema(2, { grade: 'F' }), tema(3, { grade: 'F', missing: true, size: 5000 }), tema(4, { grade: 'D', missing: true, flags: 'upscaled,silence_start', ext: 'wma' })]
+  const temas = [tema(1), tema(2, { grade: 'F' }), tema(3, { grade: 'F', missing: '2026-11-01', size: 5000 }), tema(4, { grade: 'D', missing: '2026-11-01', flags: 'upscaled,silence_start', ext: 'wma' })]
   const s = libraryStats(temas)
   it('el total, las notas y el tamaño salen de lo que está', () => {
     expect(s.music.total).toBe(2)
@@ -36,8 +36,12 @@ describe('lo que desapareció del disco no cuenta en cómo está tu música', ()
     expect(s.counts.musica.bytes).toBe(2000)
     expect(s.counts.todo.bytes).toBe(2000)
   })
-  it('la tabla los sigue listando (marcados), así que el número de la colección es el de las filas', () => {
-    expect(s.counts.musica.n).toBe(4)
+  it('la tabla los sigue listando (marcados), pero el número de la colección es el de los que están: el mismo en Tu música, Inicio y Estadísticas', () => {
+    // 3.150 en Tu música contra 3.045 en Inicio y Estadísticas, con los mismos 56,8 GB (recorrido del 11/12)
+    expect(s.counts.musica).toEqual({ n: 2, bytes: 2000, faltan: 2 })
+    expect(s.counts.todo).toEqual({ n: 2, bytes: 2000, faltan: 2 })
+    expect(s.counts.musica.n).toBe(s.music.total)
+    expect(src('App.tsx')).toContain('T.yDesaparecidos(counts[kind].faltan)')
   })
   it('cuentan solo como «Desaparecidos»: no como mala calidad, inflados, silencios ni formatos raros', () => {
     expect(s.music.problems.missing).toEqual({ count: 2, bytes: 6000 })
@@ -130,7 +134,7 @@ describe('listas largas con casillas: lo tildado que no se ve, se dice y se pued
     expect(ocultosTildados(archivos, 10, tildado)).toBe(0)
   })
   it('las cuatro pantallas usan el «Ver más» con esa cuenta, sin el tope fijo de 400', () => {
-    for (const f of ['Space.tsx', 'Online.tsx', 'Genres.tsx', 'FolderPlaylists.tsx']) {
+    for (const f of ['Space.tsx', 'DiscoAnioPista.tsx', 'Genres.tsx', 'FolderPlaylists.tsx']) {
       expect(src(f), f).toMatch(/<Mas total=\{[^}]+\} tildados=\{ocultosTildados\(/)
       expect(src(f), f).not.toMatch(/\.slice\(0, 400\)\.map\(\(([pf])\) =>/)
     }
@@ -303,6 +307,6 @@ describe('«Tapas» del Inicio abre la pestaña de las tapas', () => {
   it('el Inicio la pide y la pantalla la toma al abrir', () => {
     expect(src('Estado.tsx')).toMatch(/const ir = \(r: Renglon\) => \{ if \(pestanaDe\(r\.clave\) === 'tapas'\) pedirTapas\(\); onGo\(r\.page\) \}/)
     expect(src('Estado.tsx')).not.toMatch(/onGo\((r|sig)\.page\)\}/)
-    expect(src('Albums.tsx')).toMatch(/useState<Tab>\(\(\) => tomarPestana\(\) \?\? 'completos'\)/)
+    expect(src('Albums.tsx')).toMatch(/useState<Tab>\(\(\) => tomarPestana\(\) \?\? 'tapas'\)/)
   })
 })

@@ -46,5 +46,11 @@ export const T = textos({
   desaparecido: { es: 'Desaparecido: no se encontró en el disco en el último escaneo. Sigue en tus playlists y vuelve solo si reaparece.', en: "Missing: it wasn't found on the disk in the last scan. It stays in your playlists and comes back on its own if it reappears." },
   vacio: { es: '(vacío)', en: '(empty)' },
   nadaT: { es: 'No hay temas para mostrar', en: 'No tracks to show' },
+  // la carpeta sin música: «Probá con otra búsqueda, quitá el filtro» no servía de nada (pasada de diseño, 13/12)
+  sinMusicaT: { es: 'Tu carpeta todavía no tiene música', en: 'Your folder has no music yet' },
+  sinMusica: {
+    es: 'Poné tu música en la carpeta que elegiste y tocá Escanear (arriba), o agregá otra carpeta (abajo a la izquierda).',
+    en: 'Put your music in the folder you picked and press Scan (top), or add another folder (bottom left).',
+  },
   nada: { es: 'Probá con otra búsqueda, quitá el filtro o cambiá de colección.', en: 'Try another search, remove the filter or switch collection.' },
 })

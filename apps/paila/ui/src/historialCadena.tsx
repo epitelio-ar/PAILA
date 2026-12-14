@@ -4,7 +4,8 @@ import type { HistoryEntry, HistoryUndoResult } from '@paila/shared/types'
 import { cant, fechaHora, lista, num, textos } from '@paila/shared/idioma'
 
 export const X = textos({
-  aplicar: { es: 'Aplicar', en: 'Apply' },
+  // la etiqueta de la tanda en el Historial: «Aplicar» en verde parecía un botón al lado de «Aplicaste…» (pasada de diseño, 13/12)
+  aplicar: { es: 'Aplicado', en: 'Applied' },
   aplicarAyuda: {
     es: 'Todo lo que aplicaste junto con el botón Aplicar: lo que fue a la papelera, los nombres y tags, lo movido y las tapas. Se deshace todo junto, al revés de como se aplicó',
     en: 'Everything you applied together with the Apply button: what went to the trash, names and tags, what was moved and the covers. It is undone all together, in reverse order',

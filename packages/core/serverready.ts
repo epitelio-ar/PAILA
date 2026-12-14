@@ -14,11 +14,11 @@ import type { ServerCheck, ServerIssue, ServerIssueId } from '@paila/shared/type
 import { textos } from '@paila/shared/idioma'
 
 const T = textos({
-  tidy: { es: 'Arreglar nombres y tags', en: 'Fix names and tags' },
-  organize: { es: 'Organizar carpetas', en: 'Organize folders' },
-  online: { es: 'Completar desde internet', en: 'Fill in from the internet' },
+  tidy: { es: 'Nombres y tags', en: 'Names and tags' },
+  organize: { es: 'Carpetas', en: 'Folders' },
+  datos: { es: 'Nombres y tags → Disco, año y pista', en: 'Names and tags → Album, year and track number' },
   biblioteca: { es: 'Biblioteca', en: 'Library' },
-  discosTapas: { es: 'Discos y tapas', en: 'Albums and covers' },
+  discosTapas: { es: 'Tapas', en: 'Covers' },
   artista: { es: 'Temas sin artista', en: 'Tracks with no artist' },
   artistaPor: { es: 'El servidor agrupa por artista: sin ese dato el tema queda en "Artista desconocido".', en: 'The server groups by artist: without it, the track ends up under "Unknown artist".' },
   titulo: { es: 'Temas sin título', en: 'Tracks with no title' },
@@ -169,8 +169,8 @@ const INFO = (): Record<ServerIssueId, Omit<ServerIssue, 'id' | 'level' | 'count
   titulo: { label: T.titulo, unit: 'temas', go: 'tidy', goLabel: T.tidy, why: T.tituloPor },
   compilado: { label: T.compilado, unit: 'discos', go: 'library', goLabel: T.biblioteca, goHow: T.compiladoComo, why: T.compiladoPor },
   carpetas: { label: T.carpetas, unit: 'temas', go: 'organize', goLabel: T.organize, why: T.carpetasPor },
-  album: { label: T.album, unit: 'temas', go: 'online', goLabel: T.online, why: T.albumPor },
-  anio: { label: T.anio, unit: 'temas', go: 'online', goLabel: T.online, why: T.anioPor },
+  album: { label: T.album, unit: 'temas', go: 'tidy', goLabel: T.datos, why: T.albumPor },
+  anio: { label: T.anio, unit: 'temas', go: 'tidy', goLabel: T.datos, why: T.anioPor },
   pista: { label: T.pista, unit: 'temas', go: 'library', goLabel: T.biblioteca, goHow: T.pistaComo, why: T.pistaPor },
   tapas: { label: T.tapas, unit: 'discos', go: 'albums', goLabel: T.discosTapas, why: T.tapasPor },
 })

@@ -204,7 +204,7 @@ async function abrirYEsperar(): Promise<App> {
 /** Marca (data-corte) la primera tanda de Organizar del Historial que todavía se puede deshacer. */
 const marcarTandaOrganizar = (app: App) => app.js<boolean>(`(() => {
   document.querySelectorAll('[data-corte]').forEach((e) => e.removeAttribute('data-corte'))
-  const box = [...document.querySelectorAll('.box')].find((b) => b.querySelector('.pill')?.textContent === 'Organizar carpetas' && !b.classList.contains('skipped') && [...b.querySelectorAll('button')].some((x) => x.textContent.trim() === 'Deshacer'))
+  const box = [...document.querySelectorAll('.box')].find((b) => ['Organizar carpetas', 'Carpetas'].includes(b.querySelector('.pill')?.textContent ?? '') && !b.classList.contains('skipped') && [...b.querySelectorAll('button')].some((x) => x.textContent.trim() === 'Deshacer'))
   if (!box) return false
   box.setAttribute('data-corte', '1'); return true
 })()`)

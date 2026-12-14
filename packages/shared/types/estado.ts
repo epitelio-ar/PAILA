@@ -40,6 +40,8 @@ export interface EstadoColeccion {
   reglaGuardada: boolean
   /** Desde qué nota un tema cuenta como mala (el ajuste de «Mejorar calidad»; de fábrica, D). */
   notaDesde: NotaDesde
+  /** Temas que llegaron desde la última vez que ordenaste: el mismo número que dice Ordenar (core/ordenar-nuevos.ts). */
+  nuevos?: number
 }
 
 export interface EstadoApi {

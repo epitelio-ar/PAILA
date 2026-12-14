@@ -35,7 +35,7 @@ const T = textos({
   porQue: { es: 'Por qué', en: 'Why' },
 })
 
-const ORDEN: ControlId[] = ['programas', 'datos', 'carpetas', 'espacio', 'base', 'musicbrainz', 'clave-discogs', 'clave-acoustid', 'clave-lastfm', 'napia-firewall', 'napia-puerto']
+const ORDEN: ControlId[] = ['programas', 'datos', 'carpetas', 'espacio', 'base', 'musicbrainz', 'clave-discogs', 'clave-acoustid', 'napia-firewall', 'napia-puerto']
 const ICONO = { ok: 'check', info: 'info', atencion: 'alert', mal: 'alert', nose: 'info' } as const
 const ETIQUETA = { ok: () => T.ok, info: () => T.info, atencion: () => T.atencion, mal: () => T.mal, nose: () => T.nose }
 const partes = () => ({ info: <Info tip={TIP_FIREWALL.info} />, perfil: <Info tip={TIP_FIREWALL.perfil} />, bloquearTodo: <Info tip={TIP_FIREWALL.bloquearTodo} /> })

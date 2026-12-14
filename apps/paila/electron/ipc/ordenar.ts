@@ -5,13 +5,15 @@
 // (core/tidyworker.ts) y la cuenta de las carpetas se hace una sola vez por pedido.
 // Tildar, decidir y elegir la regla trababan ~0,9 s por clic recalculando las carpetas (08/12): ahora el plan va en otro hilo
 // (electron/plan-hilo.ts); la lista contesta ya con el plan de antes y, cuando llega el nuevo, avisa ('ordenar:listo') y se relee.
+import { anotarFalla } from '@paila/core/fallas'
 import path from 'node:path'
-import { ipcMain } from 'electron'
+import { pedido } from '../pedidos'
 import { leerRevision } from '@paila/core/revision'
 import { armarCarpetas, armarRepetidos, movesDeEjemplo, cerrarArmado, decidir, elegirCarpetas, modoCarpetas, proponerNombres, quietosPorPares, sumarNombres } from '@paila/core/revision-armar'
 import { reglaElegida } from '@paila/core/estado-dejar'
 import { apagar } from '@paila/core/revision-apagados'
 import { elegirInternet } from '@paila/core/revision-internet'
+import { marcarOrdenado, revisionAlDia } from '@paila/core/ordenar-nuevos'
 import { reglasGuardadas } from '@paila/core/tidy-reglas'
 import { TidyArmarRunner } from '@paila/core/tidyserver'
 import { idioma } from '@paila/shared/idioma'
@@ -87,20 +89,26 @@ export function registerOrdenar(c: Ctx) {
   })().finally(() => { armando = null }))
   const net = internetDeOrdenar(c, armar, () => c.send('ordenar:listo', null))
 
-  ipcMain.handle('ordenar:leer', () => leer())
+  pedido('ordenar:leer', () => leer())
   // al entrar: se arma y, con el OK de internet, busca sola lo nuevo (una vez por día)
-  ipcMain.handle('ordenar:armar', async () => { const r = await armar(); if (!net.corriendo()) net.correr(true); return { ...r, internet: { ...r.internet, buscando: net.corriendo() } } })
+  pedido('ordenar:armar', async () => {
+    let r = await armar()
+    if (!net.corriendo()) net.correr(true)
+    // armada entera y sin nada para mostrar: lo que llegó ya está ordenado y deja de contar como nuevo (core/ordenar-nuevos.ts)
+    if (revisionAlDia(r) && !net.corriendo()) { marcarOrdenado(db); r = { ...r, nuevos: 0 } }
+    return { ...r, internet: { ...r.internet, buscando: net.corriendo() } }
+  })
   // destildar un nombre cambia adónde va el tema: las carpetas se vuelven a calcular
-  ipcMain.handle('ordenar:tildar', (_e, claves: string[], on: boolean) => { apagar(db, claves, !on); return despues() })
-  ipcMain.handle('ordenar:decidir', (_e, clave: string, e: EleccionRevision) => { decidir(deps(), clave, e, false); return despues() })
-  ipcMain.handle('ordenar:decidirVarias', (_e, lista: [string, EleccionRevision][]) => {
-    for (const [k, e] of lista) try { decidir(deps(), k, e, false) } catch { /* esa carta cambió: queda para decidir */ }
+  pedido('ordenar:tildar', (_e, claves: string[], on: boolean) => { apagar(db, claves, !on); return despues() })
+  pedido('ordenar:decidir', (_e, clave: string, e: EleccionRevision) => { decidir(deps(), clave, e, false); return despues() })
+  pedido('ordenar:decidirVarias', (_e, lista: [string, EleccionRevision][]) => {
+    for (const [k, e] of lista) try { decidir(deps(), k, e, false) } catch (e) { anotarFalla('Ordenar: decidir una carta al aceptar todas', e) } // esa carta cambió: queda para decidir
     return despues()
   })
-  ipcMain.handle('ordenar:internet', (_e, si: boolean) => { elegirInternet(db, si); if (si) net.correr(); return leer() })
-  ipcMain.handle('ordenar:ejemplos', (_e, o: OrganizeOptions) => movesDeEjemplo(deps(), o))
+  pedido('ordenar:internet', (_e, si: boolean) => { elegirInternet(db, si); if (si) net.correr(); return leer() })
+  pedido('ordenar:ejemplos', (_e, o: OrganizeOptions) => movesDeEjemplo(deps(), o))
   // otra regla: la lista espera el plan nuevo (la cuenta de antes sería de la otra regla), pero en el hilo
-  ipcMain.handle('ordenar:carpetas', async (_e, o: OrganizeOptions | null) => {
+  pedido('ordenar:carpetas', async (_e, o: OrganizeOptions | null) => {
     elegirCarpetas(deps(), o, false)
     if (modoCarpetas(db) !== 'regla') return leer(armarCarpetas(deps()))
     await recalcular(true)

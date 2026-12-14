@@ -26,10 +26,24 @@ export interface StemsTema {
 }
 
 /** Un tema ya separado (una tanda del Historial). */
-/** Las partes que salen: acapella e instrumental (Separar voz) o acapella, batería, bajo y resto (Separar en 4). */
+/** Las partes que salen: acapella e instrumental (Separar voz) o acapella, batería, bajo y resto (Separar en 4; el resto se llama «Instrumentales»: RESTO, @paila/shared/stems-nombres). */
 export type StemsParte = 'acapella' | 'instrumental' | 'bateria' | 'bajo' | 'resto'
-/** Cómo se separa un tema: en voz e instrumental, o en 4. */
-export type StemsModo = 'voz' | 'cuatro' | 'max'
+/**
+ * Cómo se separa un tema: en voz e instrumental (SCNet), lo mismo con la opción lenta y más fina (el BS-RoFormer de anvuew),
+ * o en 4 (SCNet con la limpieza del bajo). Lo elige core/stems/modelo.ts.
+ */
+export type StemsModo = 'voz' | 'vozmax' | 'cuatro'
+
+/** Lo que hay que bajar para un modo: si está listo, cuánto falta y qué es cada archivo (para la sección). */
+export interface StemsModeloInfo {
+  ready: boolean
+  /** Lo que falta bajar (el motor puede estar ya, de otro modo); listo, lo que pesa su modelo. */
+  bytes: number
+  /** Cada archivo que falta (o, listo, su modelo): nombre, peso, de quién y licencia. */
+  archivos: { nombre: string; bytes: number; autor: string; licencia: string }[]
+  /** Usa el mismo modelo que Separar voz (no se baja ni se quita aparte). */
+  comparte: boolean
+}
 
 export interface StemsHecho {
   batch: number
@@ -44,11 +58,10 @@ export interface StemsHecho {
 }
 
 export interface StemsInfo {
-  modelo: { ready: boolean; bytes: number }
-  /** Separar en 4 (opcional, se baja aparte): `bytes` es lo que falta bajar (el motor puede estar ya). */
-  cuatro: { ready: boolean; bytes: number }
-  /** Separar en 4 con máxima calidad (los cuatro especialistas, aparte). */
-  max: { ready: boolean; bytes: number }
+  /** El modelo de cada modo (los opcionales se bajan aparte). */
+  modelos: Record<StemsModo, StemsModeloInfo>
+  /** Modelos de antes que PAILA ya no usa y siguen en la carpeta de modelos (HT-Demucs, Inst_HQ_3): cuánto ocupan. */
+  viejos: { bytes: number } | null
   destino: StemsDestino
   /** A dónde va lo separado en 4 partes. */
   destino4: StemsDestino
@@ -60,7 +73,7 @@ export interface StemsInfo {
   hechos: StemsHecho[]
   /** Las notas de calidad desde las que se avisa que conviene conseguir uno mejor. */
   avisaEn: Grade[]
-  /** Segundos de proceso por segundo de tema (para el tiempo estimado). */
+  /** Segundos de proceso por segundo de tema, con Separar voz (para el tiempo estimado; los otros modos, × VECES_MAS_LENTO). */
   ritmo: number
 }
 

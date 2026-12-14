@@ -4,6 +4,7 @@
 // que nombra lo escrito (su título, y lo que sobra es su artista), o el artista escrito solo. Puro: recibe los nombres.
 import { plano } from '@paila/shared/tableview'
 import type { ArtistaHallado, Mejor, TemaHallado } from '@paila/shared/buscar'
+import { versionRe } from './versionwords'
 
 /** Cuántas letras distintas (cambiar, sacar, poner o dar vuelta dos seguidas). */
 export function distancia(a: string, b: string): number {
@@ -65,7 +66,8 @@ export function quisisteDecir(texto: string, conocidos: Iterable<string>): strin
     if (e) { out.push(e.nombre); i += e.cuantas } else { out.push(orig[i]); i++ }
   }
   const r = out.join(' ')
-  return plano(r) === plano(texto.trim()) ? null : r
+  // lo mismo con otros signos ("Kase.O - Mitad" y "Kase.O Mitad") no es una corrección
+  return palabras(r).join(' ') === palabras(texto).join(' ') ? null : r
 }
 
 /** ¿Los catálogos lo tienen? Algún artista o tema encontrado coincide con lo escrito (de un lado o del otro). */
@@ -87,22 +89,50 @@ function usar(nombre: string[], libres: string[]): string[] | null {
 /** El título sin lo que va entre paréntesis ni el "feat.": eso no se escribe al buscar. */
 const titulo = (t: string) => palabras(t.replace(/\s*[([].*?[)\]]/g, '').replace(/\s+(?:feat|ft)\.?\s.*$/i, ''))
 
+/** El título entero, con lo que va entre paréntesis ("Robot Rock (Soulwax Remix)"), sin el "feat.". */
+const tituloEntero = (t: string) => palabras(t.replace(/\s+(?:feat|ft)\.?\s[^()[\]]*/i, ' '))
+/**
+ * Las palabras que dicen que lo escrito es otra versión, muchas veces una que no está en ningún catálogo: un edit, un bootleg, el
+ * remix de un DJ, un mashup, un VIP, un dub, algo inédito o regalado (el autor, 12/12: «toda la música que sí está en Soulseek
+ * pero no está publicada»). Si el resultado del catálogo no las trae, no es lo que se pidió.
+ */
+const PIDE_VERSION = versionRe(['mezcla', 'vivo', 'grabacion'], { except: ['version', 'radio', 'club', 'original'], extra: ['unreleased', 'inedito', 'inedita', 'white label', 'whitelabel', 'promo', 'dubplate', 'blend', 'free download', 'free dl', 'vinyl only', 'vinyl rip', 'id'], flags: 'g' })
+/** Lo que lo escrito trae de más: las palabras de versión y lo que va entre paréntesis o corchetes ("(Cufa Edit)", "[FLIP]"). */
+export function pideDeMas(texto: string): string[] {
+  const t = plano(texto)
+  const out = new Set<string>()
+  for (const m of t.matchAll(PIDE_VERSION)) for (const w of palabras(m[0])) out.add(w)
+  for (const m of t.matchAll(/[([]([^)\]]*)[)\]]/g)) for (const w of palabras(m[1])) out.add(w)
+  return [...out]
+}
+
 /**
  * Lo que baja Enter. Un tema cuyo título está en lo escrito y lo que sobra es su artista (o no sobra nada: se escribió solo el
  * tema); entre varios, el que trae el artista entero y su disco, y si no el primero de Deezer (que ya viene sin en vivo ni
  * compilados). Si lo escrito es solo un artista, el artista. Si no, null: se baja tal como se escribió.
+ * El catálogo nunca le saca información a lo escrito: si pedís "robot rock soulwax remix" o "the journey (cufa edit)", arriba va
+ * ese mismo remix si el catálogo lo tiene (con su título entero) y, si no, lo escrito tal cual; nunca el original.
  */
 export function elegirMejor(texto: string, temas: TemaHallado[], artistas: ArtistaHallado[]): Mejor | null {
   const q = palabras(texto)
   if (!q.length) return null
+  const deMas = pideDeMas(texto)
   let tema: { t: TemaHallado; pts: number } | null = null
   for (const t of temas) {
-    const tw = titulo(t.title)
-    const resto = tw.length ? usar(tw, q) : null
-    if (!resto) continue
-    const aw = palabras(t.artist)
-    if (resto.length && !usar(resto, aw)) continue
-    const pts = (resto.length ? 10 : 0) + (resto.length && resto.length === aw.length ? 5 : 0) + (t.album ? 1 : 0)
+    const aw = palabras(t.artist), entero = tituloEntero(t.title)
+    // lo que se pidió de más tiene que estar, letra por letra, en ese título (o ser parte del nombre del artista)
+    if (deMas.length) { const tiene = new Set([...entero, ...aw]); if (!deMas.every((w) => tiene.has(w))) continue }
+    // primero con el título entero ("Robot Rock (Soulwax Remix)": la versión pedida); si no, sin lo de los paréntesis
+    let pts = -1
+    const base = titulo(t.title)
+    for (const [tw, mas] of [[entero, 20], [base, 0]] as const) {
+      if (mas && entero.length <= base.length) continue // sin nada entre paréntesis: es el mismo título
+      const resto = tw.length ? usar(tw, q) : null
+      if (!resto || (resto.length && !usar(resto, aw))) continue
+      pts = mas + (resto.length ? 10 : 0) + (resto.length && resto.length === aw.length ? 5 : 0) + (t.album ? 1 : 0)
+      break
+    }
+    if (pts < 0) continue
     if (!tema || pts > tema.pts) tema = { t, pts }
   }
   if (tema && tema.pts >= 10) return { tipo: 'tema', tema: tema.t }
@@ -110,6 +140,6 @@ export function elegirMejor(texto: string, temas: TemaHallado[], artistas: Artis
   const igual = (a: ArtistaHallado) => (a.nombre.toLowerCase() === texto.trim().toLowerCase() ? 1 : 0)
   const artista = artistas.filter((a) => usar(palabras(a.nombre), q)?.length === 0 && palabras(a.nombre).length === q.length)
     .sort((a, b) => igual(b) - igual(a) || b.fans - a.fans)[0]
-  if (artista) return { tipo: 'artista', artista }
+  if (artista && !deMas.length) return { tipo: 'artista', artista }
   return tema ? { tipo: 'tema', tema: tema.t } : null
 }

@@ -1,5 +1,6 @@
 // Guardar tags nunca borra ni cambia lo que PAILA no tocó en un ID3v2: se carga una vez, desde core/tagio.ts, y ajusta cómo
 // node-taglib-sharp lee y vuelve a escribir cada cuadro.
+import { anotarFalla } from './fallas'
 import { ByteVector, Id3v2Frame, Id3v2FrameFactory, Id3v2FrameHeader, Id3v2TextInformationFrame, Id3v2UnknownFrame, StringType } from 'node-taglib-sharp'
 
 /*
@@ -35,7 +36,7 @@ factory.createFrame = function (data, file, offset, version, unsynced) {
     // se arman "limpios": la foto de cómo estaba se saca ya leída, para comparar lo mismo con lo mismo (Kesha, 22/10/2026)
     ;(r.frame as unknown as { parseRawData?: () => void }).parseRawData?.()
     r.frame._pailaBase = r.frame.renderFields(version)
-  } catch { if (r.frame) r.frame._pailaRaw = undefined }
+  } catch (e) { anotarFalla('conservar tal cual un cuadro de tags ID3', e); if (r.frame) r.frame._pailaRaw = undefined }
   return r
 }
 const frameProto = Id3v2Frame.prototype as unknown as { render: (this: Id3v2Frame & Kept, v: number) => ByteVector }

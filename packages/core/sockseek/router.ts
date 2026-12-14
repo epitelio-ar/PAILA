@@ -3,7 +3,7 @@
 // los routers ninguna descarga arranca ("Failed to establish a direct or indirect … connection").
 // - UPnP IGD: se busca el router por SSDP (UDP 239.255.255.250:1900), se lee su descripción y se le habla por SOAP
 //   (AddPortMapping, GetSpecificPortMappingEntry para confirmarlo, DeletePortMapping, GetExternalIPAddress).
-// - NAT-PMP (RFC 6886, routers Apple y algunos más): UDP al puerto 5351 de la puerta de enlace.
+// - NAT-PMP (RFC 6886) y PCP (RFC 6887, 13/12): UDP al puerto 5351 de la puerta de enlace (router-pmp.ts).
 // - Desde afuera: la prueba de puerto del propio Soulseek (slsknet.org/porttest.php), la misma que usa Nicotine+.
 // - El router trabado: con el puerto cerrado, cada búsqueda hace que sockseek abra miles de conexiones a la vez (cada usuario
 //   con resultados le pide al servidor que lo llamemos); muchos routers de casa se llenan y dejan de dejar pasar conexiones
@@ -15,7 +15,7 @@ import net from 'node:net'
 import os from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { textos } from '@paila/shared/idioma'
-import { fetchSinBrotli } from '../online/http'
+import { abrirPor5351 } from './router-pmp'
 
 // Lo que se ve (en "Ver el detalle"). Lo que se le manda al router (la descripción del mapeo) no se traduce.
 const T = textos({
@@ -24,13 +24,7 @@ const T = textos({
   otraCompu: { es: (port: number, ip: string) => `El router ya manda el puerto ${port} a otra compu (${ip}).`, en: (port: number, ip: string) => `The router already sends port ${port} to another computer (${ip}).` },
   yaUsado: { es: (port: number) => `El router dice que el puerto ${port} ya lo usa otra cosa.`, en: (port: number) => `The router says port ${port} is already used by something else.` },
   noDejo: { es: (por: string) => `El router no dejó abrir el puerto (${por}).`, en: (por: string) => `The router wouldn't open the port (${por}).` },
-  natpmp: { es: (code: string) => `NAT-PMP, código ${code}`, en: (code: string) => `NAT-PMP, code ${code}` },
-  sinRespuesta: { es: 'sin respuesta', en: 'no answer' },
-  otroPuerto: {
-    es: (otro: number | undefined, port: number) => `El router ofreció otro puerto (${otro}) en vez del ${port}: el ${port} ya lo usa otra cosa.`,
-    en: (otro: number | undefined, port: number) => `The router offered another port (${otro}) instead of ${port}: ${port} is already used by something else.`,
-  },
-  noContesto: { es: 'El router no contestó: puede que no tenga UPnP (o lo tenga apagado).', en: 'The router didn\'t answer: it may not have UPnP (or it\'s turned off).' },
+  noContesto: { es: 'El router no contestó: puede que no tenga UPnP, NAT-PMP ni PCP (o los tenga apagados).', en: 'The router didn\'t answer: it may not have UPnP, NAT-PMP or PCP (or they are turned off).' },
 })
 
 // ---------- piezas puras ----------
@@ -101,20 +95,8 @@ export function parsePortTest(html: string, port: number): 'abierto' | 'cerrado'
   return m[2].toUpperCase() === 'OPEN' ? 'abierto' : 'cerrado'
 }
 
-// NAT-PMP (RFC 6886): pedidos y respuestas de 12 y 16 bytes
-export function natpmpMapRequest(internalPort: number, externalPort: number, lifetime: number): Buffer {
-  const b = Buffer.alloc(12)
-  b.writeUInt8(0, 0); b.writeUInt8(2, 1) // versión 0, mapear TCP
-  b.writeUInt16BE(internalPort, 4); b.writeUInt16BE(externalPort, 6); b.writeUInt32BE(lifetime, 8)
-  return b
-}
-export function parseNatpmp(buf: Buffer): { op: number; result: number; externalIp?: string; internalPort?: number; externalPort?: number; lifetime?: number } | null {
-  if (buf.length < 8 || buf[0] !== 0 || buf[1] < 128) return null
-  const op = buf[1] - 128, result = buf.readUInt16BE(2)
-  if (op === 0 && buf.length >= 12) return { op, result, externalIp: [...buf.subarray(8, 12)].join('.') }
-  if (op === 2 && buf.length >= 16) return { op, result, internalPort: buf.readUInt16BE(8), externalPort: buf.readUInt16BE(10), lifetime: buf.readUInt32BE(12) }
-  return { op, result }
-}
+// NAT-PMP y PCP (los dos al puerto 5351 de la puerta de enlace): en router-pmp.ts
+export { natpmpMapRequest, parseNatpmp, pcpMapRequest, parsePcp } from './router-pmp'
 
 // ---------- la red (se reemplaza en los tests) ----------
 
@@ -150,7 +132,7 @@ export const redReal: Red = {
     })
   },
   async http(url, init) {
-    const r = await fetchSinBrotli(url, { method: init?.method ?? 'GET', headers: init?.headers, body: init?.body, signal: AbortSignal.timeout(httpTimeout) })
+    const r = await fetch(url, { method: init?.method ?? 'GET', headers: init?.headers, body: init?.body, signal: AbortSignal.timeout(httpTimeout) })
     return { ok: r.ok, text: await r.text() }
   },
   udp(host, port, msg, ms) {
@@ -189,7 +171,7 @@ export const redReal: Red = {
 // ---------- abrir, confirmar y cerrar ----------
 
 export interface Mapeo {
-  via: 'upnp' | 'natpmp'
+  via: 'upnp' | 'natpmp' | 'pcp'
   port: number
   /** El nombre del router, si lo dice. */
   router: string | null
@@ -235,7 +217,7 @@ export async function findUpnp(red: Red, ms = 2500): Promise<(Upnp & { externalI
 const DESCRIPTION = 'NAPIA (sockseek)'
 
 /**
- * Abre `port` (TCP, el mismo adentro y afuera) hacia esta compu: primero UPnP y, si no hay, NAT-PMP. Pide `lease` segundos
+ * Abre `port` (TCP, el mismo adentro y afuera) hacia esta compu: primero UPnP y, si no hay, NAT-PMP o PCP. Pide `lease` segundos
  * (se renueva mientras sockseek baja y se cierra al terminar; si NAPIA se cae, el router lo cierra solo al vencer).
  */
 export async function abrirPuerto(port: number, o: { lease?: number; red?: Red; descripcion?: string } = {}): Promise<Apertura> {
@@ -270,29 +252,10 @@ export async function abrirPuerto(port: number, o: { lease?: number; red?: Red; 
     }
   }
 
+  // sin UPnP: NAT-PMP y, si no, PCP (router-pmp.ts)
   const gw = red.defaultGateway()
-  if (gw) {
-    const ask = async (msg: Buffer) => {
-      for (const ms of [250, 500, 1000]) { const r = await red.udp(gw, 5351, msg, ms); if (r) return parseNatpmp(r) }
-      return null
-    }
-    const ext = await ask(Buffer.from([0, 0]))
-    if (ext && ext.result === 0) {
-      const map = (l: number) => ask(natpmpMapRequest(port, port, l))
-      const r = await map(lease)
-      if (!r || r.result !== 0) return { ok: false, motivo: 'rechazado', detalle: T.noDejo(T.natpmp(String(r?.result ?? T.sinRespuesta))), router: null }
-      if (r.externalPort !== port) {
-        await map(0)
-        return { ok: false, motivo: 'ocupado', detalle: T.otroPuerto(r.externalPort, port), router: null }
-      }
-      return {
-        ok: true,
-        mapeo: { via: 'natpmp', port, router: null, externalIp: ext.externalIp ?? null, dobleNat: !!ext.externalIp && isPrivateIp(ext.externalIp), confirmado: true, lease: r.lifetime ?? lease },
-        renovar: async () => (await map(lease))?.result === 0,
-        cerrar: async () => { await map(0) },
-      }
-    }
-  }
+  const otro = gw ? await abrirPor5351(red, gw, port, lease) : null
+  if (otro) return otro
   return { ok: false, motivo: 'sinRouter', detalle: T.noContesto, router: null }
 }
 

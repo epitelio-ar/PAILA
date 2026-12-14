@@ -18,6 +18,7 @@ apps/paila/recursos/modelos/
 
 # capturas de todas las pantallas (npm run capturas)
 capturas/
+/recorridos/
 !/docs/capturas/
 
 # mpv para la salida "bit perfect" (~120 MB): lo deja ahí `npm run mpv:bajar`

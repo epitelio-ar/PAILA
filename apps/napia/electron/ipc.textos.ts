@@ -35,13 +35,18 @@ export const T = textos({
   },
   trabado: { es: '[napia] Sin conexión al servidor de Soulseek: el router se trabó.', en: '[napia] No connection to the Soulseek server: the router got stuck.' },
   volvio: { es: '[napia] Volvió la conexión al servidor de Soulseek.', en: '[napia] The connection to the Soulseek server is back.' },
-  otraFuente: {
-    es: (ronda: number, temas: number, vetados: number) => `[napia] Buscando otra fuente (vuelta ${ronda}) para ${temas === 1 ? '1 tema' : `${temas} temas`}${!vetados ? '' : vetados === 1 ? ', sin el usuario que lo compartía trucho o lento' : `, sin los ${vetados} usuarios que los compartían truchos o lentos`}.`,
-    en: (ronda: number, temas: number, vetados: number) => `[napia] Looking for another source (round ${ronda}) for ${temas === 1 ? '1 track' : `${temas} tracks`}${!vetados ? '' : vetados === 1 ? ', without the user who shared it bogus or slow' : `, without the ${vetados} users who shared them bogus or slow`}.`,
-  },
   lentas: {
     es: (temas: string[]) => `[napia] Solo quedaban fuentes muy lentas: se paran y se busca otra para ${temas.join(', ')}.`,
     en: (temas: string[]) => `[napia] Only very slow sources were left: they're stopped and another source is tried for ${temas.join(', ')}.`,
+  },
+  // sin el nombre del usuario (13/12): lo que se ve o se exporta no dice de quién se baja
+  fama: {
+    es: (c: 'dudoso' | 'vetado') => `[napia] ${c === 'vetado' ? 'Un usuario ya mandó varios truchos y ninguno bueno: no se le baja más.' : 'Un usuario mandó un trucho: sus archivos quedan para el final.'}`,
+    en: (c: 'dudoso' | 'vetado') => `[napia] ${c === 'vetado' ? 'A user has sent several bogus files and no good one: nothing more is downloaded from them.' : 'A user sent a bogus file: their files are left for last.'}`,
+  },
+  sinConexion: {
+    es: '[napia] Con un usuario no se pudo conectar dos veces y nunca mandó nada: sus archivos quedan para el final por 7 días.',
+    en: '[napia] A user couldn\'t be reached twice and never sent anything: their files are left for last for 7 days.',
   },
   truchasMuestra: {
     es: (temas: string[]) => `[napia] Mientras bajaba, un pedazo ya sonaba trucho: se para y se busca otra fuente para ${temas.join(', ')}.`,

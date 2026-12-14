@@ -14,8 +14,8 @@ const T = textos({
   win: { es: 'El Reproductor de Windows Media dejaba en cada carpeta un Folder.jpg oculto con la tapa en 200×200. El Explorador de Windows y algunos reproductores lo usan primero: se cambia por la tapa buena (el de antes queda guardado y se puede deshacer).', en: 'Windows Media Player used to leave a hidden Folder.jpg in every folder with the cover at 200×200. Windows Explorer and some players use it first: it gets replaced with the good cover (the old one is kept and you can undo).' },
   folder: { es: 'Muchos reproductores, televisores y servidores caseros (Plex, Jellyfin, Navidrome, foobar2000, Kodi) buscan la tapa en un archivo cover.jpg dentro de la carpeta del disco.', en: "Many players, TVs and home servers (Plex, Jellyfin, Navidrome, foobar2000, Kodi) look for the cover in a cover.jpg file inside the album's folder." },
   intro: {
-    es: 'Una tapa en buena resolución para cada disco {res}: de **Cover Art Archive** (la de la edición exacta, si se encontró en Discos completos), **Deezer** o **iTunes**. Va dentro de cada tema y también como **cover.jpg** en la carpeta del disco {carpeta}. Solo se envía el artista y el nombre del disco. Nada se escribe hasta que apretás Aplicar, arriba. Lo encontrado queda guardado: salís y volvés, y sigue acá.',
-    en: 'A good-resolution cover for each album {res}: from **Cover Art Archive** (the exact edition\'s cover, if it was found in Complete albums), **Deezer** or **iTunes**. It goes inside each track and also as **cover.jpg** in the album\'s folder {carpeta}. Only the artist and the album name are sent. Nothing is written until you press Apply, at the top. What it finds is kept: you leave and come back, and it is still here.',
+    es: 'Una tapa en buena resolución para cada disco {res}: de **Cover Art Archive** (la base abierta de tapas de MusicBrainz: la de la edición exacta, si se encontró en Discos completos). Deezer e iTunes no dejan poner sus tapas en tus temas, así que de ahí no se toman. Va dentro de cada tema y también como **cover.jpg** en la carpeta del disco {carpeta}. Solo se envía el artista y el nombre del disco. Nada se escribe hasta que apretás Aplicar, arriba. Lo encontrado queda guardado: salís y volvés, y sigue acá.',
+    en: 'A good-resolution cover for each album {res}: from **Cover Art Archive** (MusicBrainz\'s open cover database: the exact edition\'s cover, if it was found in Complete albums). Deezer and iTunes don\'t allow putting their covers in your tracks, so none are taken from there. It goes inside each track and also as **cover.jpg** in the album\'s folder {carpeta}. Only the artist and the album name are sent. Nothing is written until you press Apply, at the top. What it finds is kept: you leave and come back, and it is still here.',
   },
   cancelar: { es: 'Cancelar', en: 'Cancel' },
   unidad: { es: 'discos', en: 'albums' },
@@ -76,7 +76,7 @@ export default function AlbumsCovers({ onStaged }: { onStaged: () => void }) {
     </p>
     {job && <JobPanel job={job} unit={T.unidad} onDismiss={() => window.paila.dismissJob('covers')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('covers')}>{T.cancelar}</Boton>}</JobPanel>}
     <div className="row">
-      <Boton disabled={!!job?.running} onClick={scan}>{job?.running ? T.buscando : props ? T.buscarDeNuevo : T.buscar}</Boton>
+      <Boton variant={props ? 'ghost' : undefined} disabled={!!job?.running} onClick={scan}>{job?.running ? T.buscando : props ? T.buscarDeNuevo : T.buscar}</Boton>
       {chosen.length > 0 && <Boton onClick={stage}>{T.proponer(n(chosen.length))}</Boton>}
       {props && <label className="small"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />{T.mostrarTodos(n(props.length - withNew.length))}</label>}
     </div>

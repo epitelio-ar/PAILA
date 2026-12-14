@@ -2,13 +2,15 @@
 // buscar cada carpeta, armar la base y reabrir PAILA) y, al abrir, poner la base traída y lo que recordaba la ventana.
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, dialog, ipcMain, type BrowserWindow } from 'electron'
+import { app, dialog, type BrowserWindow } from 'electron'
+import { pedido } from '../pedidos'
 import { carpetaDe } from '@paila/shared/appdata'
 import { textos } from '@paila/shared/idioma'
 import type { MudanzaAbierto } from '@paila/shared/types/mudanza'
 import { exportarTodo, leerMudanza, MUDANZA_EXT } from '@paila/core/mudanza'
 import { armarTraida, destinoDe, emparejarCarpeta, ponerTraida, TRAIDA, TRAIDA_VENTANA, type Plan } from '@paila/core/mudanza-traer'
 import { backupNow } from '@paila/core/backup'
+import { ajustesQueEmpiezan } from '@paila/core/datos/ajustes'
 import type { Ctx } from '../context'
 
 const T = textos({
@@ -33,7 +35,7 @@ export function registerMudanza(c: Ctx) {
   const planes = new Map<number, Plan>()
   const leerEstilo = () => { try { return (JSON.parse(fs.readFileSync(path.join(c.userData, 'estilo.json'), 'utf8')) as { estilo?: string }).estilo ?? null } catch { return null } }
 
-  ipcMain.handle('mudanza:exportar', async () => {
+  pedido('mudanza:exportar', async () => {
     const win = c.win()
     const destino = await elegir(async () => (await dialog.showSaveDialog(win!, {
       title: T.exportar, defaultPath: path.join(carpetaDe(app, 'documents'), `PAILA-todo-${hoy()}.${MUDANZA_EXT}`),
@@ -44,7 +46,7 @@ export function registerMudanza(c: Ctx) {
     return exportarTodo(c.lib.db, destino, { version: app.getVersion(), ventana, estilo: leerEstilo(), tapas: path.join(c.userData, 'tapas') })
   })
 
-  ipcMain.handle('mudanza:abrir', async (): Promise<MudanzaAbierto | null> => {
+  pedido('mudanza:abrir', async (): Promise<MudanzaAbierto | null> => {
     const file = await elegir(async () => (await dialog.showOpenDialog(c.win()!, { title: T.traer, properties: ['openFile'], filters: [{ name: T.todoDe, extensions: [MUDANZA_EXT] }] })).filePaths[0])
     if (!file) return null
     const resumen = leerMudanza(file)
@@ -53,7 +55,7 @@ export function registerMudanza(c: Ctx) {
     return { resumen, destino: destinoDe(c.lib.db) }
   })
 
-  ipcMain.handle('mudanza:carpeta', async (_e, rootId: number, carpeta?: string) => {
+  pedido('mudanza:carpeta', async (_e, rootId: number, carpeta?: string) => {
     if (!abierto) throw new Error(T.primero)
     const dir = carpeta ?? await elegir(async () => (await dialog.showOpenDialog(c.win()!, { title: T.donde, properties: ['openDirectory'] })).filePaths[0])
     if (!dir) return null
@@ -62,11 +64,11 @@ export function registerMudanza(c: Ctx) {
     return plan.resumen
   })
 
-  ipcMain.handle('mudanza:traer', async (_e, rootIds: number[]) => {
+  pedido('mudanza:traer', async (_e, rootIds: number[]) => {
     if (!abierto) throw new Error(T.primero)
     if (c.lib.ops.busy) throw new Error(T.ocupada(c.lib.ops.busy))
     const elegidos = rootIds.map((id) => planes.get(id)).filter((p): p is Plan => !!p)
-    const conservar = c.lib.db.prepare("SELECT key, value FROM settings WHERE key LIKE 'claves.%'").all() as { key: string; value: string }[]
+    const conservar = ajustesQueEmpiezan(c.lib.db, 'claves.')
     // lo que había en esta PAILA no se pisa sin copia: un respaldo completo, además de la base que queda en respaldos al abrir
     const d = destinoDe(c.lib.db)
     if (d.temas || d.playlists || d.historial) backupNow(c.lib.db, path.join(c.userData, 'respaldos'), 'antes-de-traer', 50)

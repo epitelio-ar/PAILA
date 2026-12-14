@@ -19,6 +19,12 @@
 // vetados ("banned-users=ana,beto"), solo para ese CSV; lo de cada CSV queda en <destino>/<lista>/<nombre del CSV>/, como en sockseek.
 // Un tercer dato "muda": ese usuario empieza a mandar y después no manda nada más (no contesta). FALSO_ARGS=<archivo>: anota los
 // argumentos de cada corrida (un renglón JSON por corrida).
+// Los datos de cada resultado (sockseek 3.1.0-napia.3, core/sockseek/anuncio.ts y fama.ts): con --user-notes <archivo> se lee ese
+// archivo en cada búsqueda, como el de verdad: «!ana» no se usa, «-ana» va después de los demás y «+ana» primero; «!ana<tab>x\\A - Tema.mp3» es ese archivo de ana, que no se usa.
+// FALSO_ANUNCIO=<json> da lo que anuncia cada usuario de su archivo ({"ana": {"bitRate": 320, "length": 30}}): sale en download_start.
+// Como la 3.1.0-napia.5: download_start trae los primeros 20 resultados (`candidates`, en el orden en que se eligen, con lo que
+// anuncia cada uno), «~ana» en las notas va después de los demás (antes de los «-»), y un tercer dato "noConecta": con ese
+// usuario no se puede conectar (download_start y enseguida download_failed, y se prueba con el siguiente).
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -37,7 +43,14 @@ const cells = (line) => { const r = []; let c = '', q = false; for (let i = 0; i
 if (process.env.FALSO_ARGS) fs.appendFileSync(process.env.FALSO_ARGS, JSON.stringify(args) + '\n')
 const leerCsv = (f, extra) => fs.readFileSync(f, 'utf8').split(/\r?\n/).slice(1).filter(Boolean).map(cells).map(([artist, title, album, length]) => ({ artist, title, album, length, ...extra }))
 const esLista = args.includes('--input-type') && args[args.indexOf('--input-type') + 1] === 'list'
+const fuentes = process.env.FALSO_FUENTES ? JSON.parse(process.env.FALSO_FUENTES) : null
 const rows = !esLista ? leerCsv(csvPath, {}) : fs.readFileSync(csvPath, 'utf8').split(/\r?\n/).filter((l) => l.trim()).flatMap((l) => {
+  // derecho a un archivo («bajar lo ya mirado»): como sockseek, sin artista y con el nombre del archivo; de ese usuario, si lo tiene
+  const slsk = /^"slsk:\/\/([^/]+)\/(.+)"$/.exec(l.trim())
+  if (slsk) {
+    const fija = Object.values(fuentes ?? {}).flat().find(([u, f]) => u === slsk[1] && path.basename(f) === path.basename(slsk[2])) ?? null
+    return [{ artist: '', title: path.basename(slsk[2], path.extname(slsk[2])), album: '', length: '', fija }]
+  }
   const [, f, cond, pref] = l.match(/^"([^"]+)"(?:\s+"([^"]*)")?(?:\s+"([^"]*)")?/)
   const ban = /banned-users=([^;]*)/.exec(cond ?? '')?.[1]?.split(',').filter(Boolean) ?? []
   const formato = /format=([^;]*)/.exec(pref ?? '')?.[1]?.split(',') ?? null
@@ -47,8 +60,10 @@ const name = path.basename(csvPath, path.extname(csvPath))
 const dir = path.join(out, name)
 fs.mkdirSync(dir, { recursive: true })
 // como sockseek: el índice en <destino>/<lista>/_index.csv, o donde diga --index-path
-const fuentes = process.env.FALSO_FUENTES ? JSON.parse(process.env.FALSO_FUENTES) : null
 const vetados = args.includes('--banned-users') ? args[args.indexOf('--banned-users') + 1].split(',') : []
+const anuncios = process.env.FALSO_ANUNCIO ? JSON.parse(process.env.FALSO_ANUNCIO) : {}
+const notasEn = args.includes('--user-notes') ? args[args.indexOf('--user-notes') + 1] : null
+const notas = () => { try { return new Map(fs.readFileSync(notasEn, 'utf8').split(/\r?\n/).filter((l) => l.length > 1).map((l) => [l.slice(1), l[0]])) } catch { return new Map() } }
 const indexFile = args.includes('--index-path') ? args[args.indexOf('--index-path') + 1] : path.join(dir, '_index.csv')
 fs.mkdirSync(path.dirname(indexFile), { recursive: true })
 const before = fs.existsSync(indexFile) ? fs.readFileSync(indexFile, 'utf8').split(/\r?\n/).slice(1).filter(Boolean).map(cells) : []
@@ -87,8 +102,20 @@ async function uno(r) {
   if (!r.title) return disco(r)
   // la fuente: el primer usuario que lo tiene y no está vetado (con FALSO_FUENTES)
   // "titulo": ese usuario solo aparece si se busca sin artista; con un formato preferido en el renglón, primero los de ese formato
-  const posibles = (fuentes?.[r.title] ?? []).filter(([u, , q]) => !vetados.includes(u) && !(r.ban ?? []).includes(u) && (q !== 'titulo' || !r.artist))
-  const fuente = (r.formato && posibles.find(([, f]) => r.formato.includes(path.extname(f).slice(1)))) || posibles[0] || null
+  const nota = notasEn ? notas() : new Map(), puesto = (u) => ({ '+': 0, '~': 1.5, '-': 2 })[nota.get(u)] ?? 1
+  // el archivo de cada usuario se llama como en download_start: «x\\<Artista - Tema>.<ext>» (o el de «como:»)
+  const suArchivo = ([, f, q]) => `x\\${(typeof q === 'string' && q.startsWith('como:') ? q.slice(5) : `${r.artist} - ${r.title}${path.extname(f)}`).replace(/[<>:"/\\|?*]/g, '_')}`
+  const esTrucho = (u) => (fuentes?.[r.title] ?? []).some((f) => f[0] === u && nota.get(`${u}\t${suArchivo(f)}`) === '!')
+  const posibles = (fuentes?.[r.title] ?? []).filter(([u, , q]) => !vetados.includes(u) && !(r.ban ?? []).includes(u) && nota.get(u) !== '!' && !esTrucho(u) && (q !== 'titulo' || !r.artist))
+    .map((f, i) => [f, i]).sort((a, b) => puesto(a[0][0]) - puesto(b[0][0]) || a[1] - b[1]).map(([f]) => f)
+  // en el orden en que se eligen: con un formato preferido en el renglón, primero los de ese formato
+  const orden = r.fija !== undefined ? (r.fija ? [r.fija] : []) : r.formato ? [...posibles.filter(([, f]) => r.formato.includes(path.extname(f).slice(1))), ...posibles.filter(([, f]) => !r.formato.includes(path.extname(f).slice(1)))] : posibles
+  const candidates = orden.slice(0, 20).map((f) => ({ username: f[0], filename: suArchivo(f), size: fs.statSync(f[1]).size, extension: path.extname(f[1]).slice(1), ...(anuncios[f[0]] ?? {}) }))
+  // los que no conectan (van primero en el orden): se prueban después de buscar, y se sigue con el siguiente
+  let k = 0
+  while (k < orden.length && orden[k][2] === 'noConecta') k++
+  const sinConectar = k > 0 && k === orden.length
+  const fuente = orden[k] ?? null
   const ext = fuente ? path.extname(fuente[1]).slice(1) : 'mp3'
   // como sockseek: sin los caracteres que Windows no deja en un nombre ("Quevedo: Bzrp…")
   const como = typeof fuente?.[2] === 'string' && fuente[2].startsWith('como:') ? fuente[2].slice(5) : null
@@ -103,7 +130,16 @@ async function uno(r) {
   ev('search_start', { artist: r.artist, title: r.title })
   log(`[007] SongJob: searching: ${r.artist} - ${r.title}`)
   if (process.env.FALSO_PAUSA) await sleep(Number(process.env.FALSO_PAUSA))
-  if (/Inexistente/.test(r.title) || (fuentes?.[r.title] && !fuente) || (process.env.FALSO_NO_ENCUENTRA && new RegExp(process.env.FALSO_NO_ENCUENTRA, 'i').test(`${r.artist} - ${r.title}`))) {
+  for (let j = 0; j < k; j++) {
+    const [u, f] = orden[j]
+    ev('download_start', { artist: r.artist, title: r.title, username: u, filename: suArchivo(orden[j]), size: fs.statSync(f).size, extension: path.extname(f).slice(1), ...(anuncios[u] ?? {}), ...(j === 0 ? { candidates } : {}) })
+    ev('download_failed', { artist: r.artist, title: r.title, username: u, filename: suArchivo(orden[j]), attempt: 1, maxAttempts: 1, error: 'Soulseek.ConnectionException', message: `Failed to establish a direct or indirect transfer connection to ${u}` })
+  }
+  if (sinConectar) {
+    ev('track_state', { artist: r.artist, title: r.title, lifecycleState: 'Terminal', terminalOutcome: 'Failed', failureReason: 'AllDownloadsFailed' })
+    anotar(['', r.artist, r.album, r.title, r.length || -1, 0, 2, 4]); failed++; return
+  }
+  if (/Inexistente/.test(r.title) || ((fuentes?.[r.title] || r.fija !== undefined) && !fuente) || (process.env.FALSO_NO_ENCUENTRA && new RegExp(process.env.FALSO_NO_ENCUENTRA, 'i').test(`${r.artist} - ${r.title}`))) {
     ev('track_state', { artist: r.artist, title: r.title, lifecycleState: 'Terminal', terminalOutcome: 'Failed', failureReason: 'NoSearchResults' })
     anotar(['', r.artist, r.album, r.title, r.length || -1, 0, 2, 9]); failed++; return
   }
@@ -116,7 +152,7 @@ async function uno(r) {
   // con FALSO_FUENTES, lo que pesa el archivo de ese usuario (así la muestra y la lentitud ven tamaños de verdad); el número de
   // renglón lo hace único (el avance de sockseek se reconoce por el tamaño)
   const size = (fuente ? fs.statSync(fuente[1]).size : 1000) + r.title.length + 7 * rows.indexOf(r)
-  ev('download_start', { artist: r.artist, title: r.title, username: fuente?.[0] ?? 'alguien', filename: `x\\${path.basename(file)}`, size, extension: ext })
+  ev('download_start', { artist: r.artist, title: r.title, username: fuente?.[0] ?? 'alguien', filename: `x\\${path.basename(file)}`, size, extension: ext, ...(anuncios[fuente?.[0]] ?? {}), ...(fuentes && k === 0 && candidates.length ? { candidates } : {}) })
   log('[warn] Failed to establish connection to peer pepito: Connection refused')
   ev('download_progress', { jobId: 'j', bytesTransferred: size / 2, totalBytes: size, percent: 50 })
   // como sockseek: lo que va bajando, a medias (con FALSO_FUENTES, la primera mitad del archivo de ese usuario: core/sockseek/muestra.ts)

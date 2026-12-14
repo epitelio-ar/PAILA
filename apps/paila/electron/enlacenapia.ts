@@ -9,6 +9,7 @@ import { leerEnlace, vigente, type EnlaceNapia } from '@paila/core/sockseek/enla
 import { bandejaCubre } from '@paila/core/sockseek/paila'
 import { marcarNoConseguidos } from '@paila/core/wanted-napia'
 import { cant, num, textos } from '@paila/shared/idioma'
+import { fechaLocal } from '@paila/core/notasdeuso'
 
 const T = textos({
   bajando: { es: (l: string) => `NAPIA bajando «${l}»`, en: (l: string) => `NAPIA downloading «${l}»` },
@@ -58,7 +59,7 @@ export function vigilarNapia(o: EnlaceOpts): () => void {
     if (!f || f.hora <= Number(o.setting(FIN_VISTO) ?? 0)) return
     o.setSetting(FIN_VISTO, String(f.hora))
     let marcados = 0
-    try { marcados = marcarNoConseguidos(o.db, f.noConseguidos, new Date(f.hora).toISOString().slice(0, 10)) } catch { /* la base ocupada: queda sin marcar */ }
+    try { marcados = marcarNoConseguidos(o.db, f.noConseguidos, fechaLocal(new Date(f.hora))) } catch { /* la base ocupada: queda sin marcar */ }
     if (marcados) o.cambioLista()
     if (!Notification.isSupported()) return
     const n = new Notification({ title: T.termino(f.lista), body: T.resumen(f.bajados, f.noConseguidos.length) })

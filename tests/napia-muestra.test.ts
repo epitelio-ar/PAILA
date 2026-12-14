@@ -25,7 +25,7 @@ const MB = 1024 * 1024
 const bajando = (bytes: number, total: number): TrackProgress => ({ artist: 'A', title: 'T', state: 'bajando', percent: null, detail: null, path: null, format: 'mp3', fuente: 'ana', archivo: 'T.mp3', bytes, total })
 
 describe('qué se cree de un pedazo', () => {
-  const r = (marcas: string[]) => ({ marcas, nota: 'F', es: 'algo' })
+  const r = (marcas: string[]) => ({ marcas, nota: 'F' as const, es: 'algo' })
   it('solo lo claro del espectro: inflado, o sin pérdida falso en un FLAC', () => {
     expect(truchaEn(r(['upscaled']), 'mp3')).toMatchObject({ motivo: 'inflado', nota: 'F' })
     expect(truchaEn(r(['fake_lossless']), 'flac')).toMatchObject({ motivo: 'sinPerdidaFalso' })

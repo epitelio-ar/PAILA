@@ -2,6 +2,7 @@
 // (core/tracklist.ts), una segunda pasada a otras velocidades donde no reconoce nada, lo que falta por internet (AcoustID y
 // el reconocedor opcional), y lo que sale: el texto con minutos, una hoja .cue, el comentario del tag (por Cambios
 // pendientes) y cue points para Rekordbox (dj_cues, fuente 'tracklist'). Nunca escribe en un archivo de música.
+import { anotarFalla } from './fallas'
 import fs from 'node:fs'
 import { visible, type Db } from './db'
 import { decodeFingerprint, encodeFingerprint } from './analysis/chromaprint'
@@ -173,18 +174,19 @@ export class SetLists {
     return []
   }
 
-  /** Los temas (no sets) de una carpeta y sus subcarpetas, en el disco del set. */
-  private folderTracks(setId: number, prefix: string): number[] {
+  /** Los temas (no sets) de una carpeta y sus subcarpetas, en el disco de `rootOf` (sin el set `skip`). */
+  private folderTracks(rootOf: number, prefix: string, skip: number | null = rootOf): number[] {
     return (this.db.prepare(`SELECT f.id, f.rel_path AS rel, f.duration, f.artist, f.title FROM files f WHERE ${visible('f')} AND f.root_id = (SELECT root_id FROM files WHERE id = ?)
-      AND f.kind IN ('musica', 'revisar') AND f.id <> ? AND f.duration BETWEEN 30 AND 15 * 60 AND f.rel_path LIKE ? ESCAPE '!'`).all(setId, setId, `${prefix.replace(/[!%_]/g, (c) => `!${c}`)}/%`) as
+      AND f.kind IN ('musica', 'revisar') AND f.id <> ? AND f.duration BETWEEN 30 AND 15 * 60 AND f.rel_path LIKE ? ESCAPE '!'`).all(rootOf, skip ?? -1, `${prefix.replace(/[!%_]/g, (c) => `!${c}`)}/%`) as
       { id: number; rel: string; duration: number; artist: string | null; title: string | null }[]).filter((r) => !setReason(r.rel, r.duration, r)).map((r) => r.id)
   }
 
   /**
    * Las carpetas donde están dos o más de los temas que ya se reconocen (con dos ventanas o más): ahí suele estar el resto
    * del set. Sus temas (sin los que ya están en `already`), hasta 400 en total, las carpetas con más temas reconocidos primero.
+   * `setId`: el set, si está en la biblioteca (Track ID escucha también audios de afuera: null).
    */
-  private foldersOf(hits: SetHit[], setId: number, already: Set<number>): number[] {
+  private foldersOf(hits: SetHit[], setId: number | null, already: Set<number>): number[] {
     const count = new Map<number, number>()
     for (const h of hits) count.set(h.fileId, (count.get(h.fileId) ?? 0) + 1)
     const dirs = new Map<string, Set<number>>()
@@ -197,12 +199,23 @@ export class SetLists {
       dirs.get(dir)!.add(id)
     }
     const out: number[] = []
-    for (const [dir] of [...dirs].filter(([, ids]) => ids.size >= 2).sort((a, b) => b[1].size - a[1].size)) {
-      const ids = this.folderTracks(setId, dir).filter((id) => !already.has(id) && !out.includes(id))
+    for (const [dir, en] of [...dirs].filter(([, ids]) => ids.size >= 2).sort((a, b) => b[1].size - a[1].size)) {
+      // la carpeta, en el disco de sus temas (que puede no ser el del set)
+      const ids = this.folderTracks([...en][0], dir, setId).filter((id) => !already.has(id) && !out.includes(id))
       if (out.length + ids.length > MAX_NEIGHBORS) continue
       out.push(...ids)
     }
     return out
+  }
+
+  /**
+   * Para Track ID (core/trackid.ts), con un set que puede no estar en la biblioteca: la huella entera de los temas de las
+   * carpetas donde ya reconoce dos o más (como la segunda pasada de `listen`). Sin eso, de cada tema se conocen solo los
+   * primeros 120 s: corrida del 13/12, un set de 70 min daba 11 temas en vez de 12 y cada uno «sonaba» un par de minutos.
+   */
+  async carpetasEnteras(hits: SetHit[], prog: Progress): Promise<{ fileId: number; fp: Uint32Array; duration: number | null }[]> {
+    const ids = this.foldersOf(hits, null, new Set())
+    return ids.length ? this.wholePrints(ids, prog, T.deLasCarpetas) : []
   }
 
   /** La huella entera de unos temas: la guardada si el archivo no cambió; si no, se escuchan (y se guardan). */
@@ -229,7 +242,7 @@ export class SetLists {
         if (!got.fp.length) continue
         put.run(id, st.size, st.mtimeMs, encodeFingerprint(got.fp), new Date().toISOString())
         out.push({ fileId: id, fp: got.fp, duration: f.duration })
-      } catch { /* un tema que no se puede leer no frena el resto */ }
+      } catch (e) { anotarFalla('sacar la huella de un tema para reconocer sets', e) } // un tema que no se puede leer no frena el resto
     }
     return out
   }

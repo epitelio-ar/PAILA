@@ -32,8 +32,8 @@ const T = textos({
     en: "NAPIA makes up a new username and password and saves them on your computer. You don't have to remember anything.",
   },
   noComparte: {
-    es: 'Ojo: la cuenta de NAPIA no comparte música. Algunos usuarios de Soulseek no le dejan bajar a quien no comparte nada, así que a veces puede encontrar un poco menos.',
-    en: "Note: NAPIA's account doesn't share any music. Some Soulseek users don't let people who share nothing download from them, so sometimes it may find a bit less.",
+    es: 'Ojo: la cuenta de NAPIA no comparte música. Algunos usuarios de Soulseek no le dejan bajar a quien no comparte nada, así que a veces puede encontrar un poco menos. Si compartís desde otra cuenta, que sea solo lo que podés compartir legalmente.',
+    en: "Note: NAPIA's account doesn't share any music. Some Soulseek users don't let people who share nothing download from them, so sometimes it may find a bit less. If you share from another account, share only what you are legally allowed to share.",
   },
   yaEsAparte: { es: 'Ya estás usando una cuenta hecha por NAPIA.', en: "You're already using an account made by NAPIA." },
   usarAparte: { es: 'Usar una cuenta de NAPIA', en: 'Use a NAPIA account' },

@@ -1,7 +1,20 @@
 // Cambios pendientes en la interfaz: lo que está por escribirse, lo último que hizo PAILA (para deshacerlo) y armar cambios nuevos.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { EditableField, HistoryEntry, PendingChange } from '@paila/shared/types'
+import type { ApplyResult, EditableField, HistoryEntry, PendingChange } from '@paila/shared/types'
 import { toast } from '../toast'
+import { bytes } from '../format'
+import { cant, textos } from '@paila/shared/idioma'
+
+const T = textos({
+  restos: {
+    es: (a: number, c: number, b: string) => `En ${cant(c, 'carpeta vieja', 'carpetas viejas')} ${a === 1 ? 'quedó 1 archivo que arma Windows solo' : `quedaron ${cant(a, 'archivo', 'archivos')} que arma Windows solo`} (${b}): ${a === 1 ? 'se sumó' : 'se sumaron'} a lo que vas a aplicar, para la papelera. Si ${a === 1 ? 'lo querés conservar, sacalo' : 'los querés conservar, sacalos'} de la lista.`,
+    en: (a: number, c: number, b: string) => `${a === 1 ? '1 file Windows makes on its own was' : `${cant(a, 'file', 'files')} Windows makes on its own were`} left in ${cant(c, 'old folder', 'old folders')} (${b}): ${a === 1 ? "it's" : "they're"} now in what you're going to apply, for the trash. To keep ${a === 1 ? 'it, take it' : 'them, take them'} off the list.`,
+  },
+  restosSinTildar: {
+    es: (k: number) => `${k === 1 ? 'Quedó otro archivo' : `Quedaron otros ${k} archivos`} en las carpetas viejas (videos, PDF, listas…): ${k === 1 ? 'está' : 'están'} en la lista sin tildar, para que ${k === 1 ? 'lo mires' : 'los mires'} antes.`,
+    en: (k: number) => `${k === 1 ? 'Another file was' : `Another ${k} files were`} left in the old folders (videos, PDFs, lists…): ${k === 1 ? "it's" : "they're"} on the list, not ticked, so you can look first.`,
+  },
+})
 
 const CAMBIOS = 'paila:cambios'
 /**
@@ -49,7 +62,14 @@ export function useChanges(afterApply: () => Promise<void>) {
   const descartar = useCallback(async (ids?: number[]) => { setPending(await window.paila.discardChanges(ids)); window.dispatchEvent(new Event(CAMBIOS)) }, [])
   /** Corre aplicar o deshacer y devuelve el resultado, o el mensaje de error en castellano. */
   const asResult = async <R,>(fn: () => Promise<R>): Promise<R | string> => {
-    try { const r = await fn(); await Promise.all([loadChanges(), afterApply()]); return r } catch (e) { return (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '') }
+    try {
+      const r = await fn(); await Promise.all([loadChanges(), afterApply()])
+      // al mover, lo que no es música y quedó en las carpetas viejas se sumó a la lista (V55): se avisa
+      const restos = (r as ApplyResult | null)?.restos
+      if (restos?.archivos) toast(T.restos(restos.archivos, restos.carpetas, bytes(restos.bytes)))
+      if (restos?.sinTildar) toast(T.restosSinTildar(restos.sinTildar))
+      return r
+    } catch (e) { return (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '') }
   }
 
   useEffect(() => { loadChanges() }, [loadChanges])

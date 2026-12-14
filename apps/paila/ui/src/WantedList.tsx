@@ -2,13 +2,15 @@
 // estados y exportación en .txt o .csv para llevarla a donde compres o consigas la música. PAILA no descarga música. Los temas que
 // faltan (de una lista traída o de completar un disco) no se muestran acá (el autor, 09/12): siguen en la base y aparecen con su
 // lista. Desde qué nota cuenta como mala se regula acá mismo (NotaDesde.tsx), y vale para toda la app.
+import { artistaYTitulo } from '@paila/shared/nombre-tema'
+import ExportarLista from './ExportarLista'
 import { porQueFalsoSinPerdida } from '@paila/shared/frases-calidad'
 import type { NotaDesde } from '@paila/shared/nota-mala'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { PlaylistNode, WantedCriteria, WantedFormat, WantedItem, WantedQue, WantedReason, WantedStatus } from '@paila/shared/types'
 import { duration, n } from './format'
 import { toast } from './toast'
-import { Nota, Boton, Info } from '@paila/diseno'
+import { Nota, Boton, Info, Cargando } from '@paila/diseno'
 import { cant, textos } from '@paila/shared/idioma'
 import { TemaFicha } from './ficha'
 import { EscalaNotas, NotaDesdeAjuste } from './NotaDesde'
@@ -44,34 +46,28 @@ const T = textos({
   rFalta: { es: 'te falta', en: 'missing' },
   rFaltaH: { es: 'No lo tenés: está en una lista que trajiste, o un archivo tuyo tiene este título pero suena como otro tema (lo encontró Duplicados).', en: "You don't have it: it's on a list you brought in, or one of your files has this title but sounds like another track (found by Duplicates)." },
   rFaltaDisco: { es: 'falta del disco', en: 'missing from album' },
-  rFaltaDiscoH: { es: 'Le falta a un disco tuyo: está en su lista de temas oficial y no lo tenés (lo encontró Discos y tapas).', en: "It's missing from one of your albums: it's on its official track list and you don't have it (found by Albums and covers)." },
+  rFaltaDiscoH: { es: 'Le falta a un disco tuyo: está en su lista de temas oficial y no lo tenés (lo encontró Tapas).', en: "It's missing from one of your albums: it's on its official track list and you don't have it (found by Covers)." },
   rMp3: { es: 'puede venir de un MP3', en: 'may come from an MP3' },
   rMp3H: { es: 'Suena completo (B), pero se corta de golpe en 19,5 kHz, justo donde corta un MP3 de unos 256 kbps: puede que la grabación original sea así, o que sea un MP3 pasado a FLAC. Conviene buscar el original sin pérdida.', en: "It sounds complete (B), but it cuts off sharply at 19.5 kHz, right where a ~256 kbps MP3 cuts: the original recording may be like that, or it may be an MP3 converted to FLAC. It's worth looking for the lossless original." },
   cMp3: { es: 'Sin pérdida que pueden venir de un MP3 (buscar el original)', en: 'Lossless that may come from an MP3 (look for the original)' },
   cFakes: { es: 'Falsos sin pérdida e inflados', en: 'Fake lossless and inflated' },
   cRekordbox: { es: 'Formatos que Rekordbox no lee', en: "Formats Rekordbox can't read" },
   limpiando: { es: 'Limpiando los nombres…', en: 'Cleaning up the names…' },
-  limpiandoTip: { es: 'Por ahora ves los nombres como están en los tags. PAILA los está limpiando como haría "Arreglar nombres y tags" (sin tocar tus archivos); en unos segundos se actualizan solos.', en: 'For now you see the names as they are in the tags. PAILA is cleaning them up the way "Fix names and tags" would (without touching your files); in a few seconds they update by themselves.' },
+  limpiandoTip: { es: 'Por ahora ves los nombres como están en los tags. PAILA los está limpiando como haría "Nombres y tags" (sin tocar tus archivos); en unos segundos se actualizan solos.', en: 'For now you see the names as they are in the tags. PAILA is cleaning them up the way "Names and tags" would (without touching your files); in a few seconds they update by themselves.' },
   queIncluir: { es: 'Qué incluir', en: 'What to include' },
   bajarNapia: { es: 'Bajar con NAPIA', en: 'Download with NAPIA' },
   noSoulseek: { es: (d: string) => `No está en Soulseek (${d})`, en: (d: string) => `Not on Soulseek (${d})` },
   noSoulseekTip: { es: 'La última vez que NAPIA lo buscó no lo consiguió: probá «Buscar en…» o volvé a intentar más adelante', en: "The last time NAPIA searched for it, it didn't find it: try «Search on…», or try again later" },
-  bajarNapiaTip: { es: 'Abre NAPIA (el panel para sockseek que viene con PAILA) con esta lista ya cargada', en: 'Opens NAPIA (the sockseek panel that comes with PAILA) with this list already loaded' },
+  bajarNapiaTip: { es: 'Abre NAPIA (el programa que viene con PAILA para bajar la música que te falta) con esta lista ya cargada', en: 'Opens NAPIA (the program that comes with PAILA to download the music you are missing) with this list already loaded' },
   soloPlaylist: { es: 'Solo de esta playlist', en: 'Only from this playlist' },
   anotados: { es: (k: string) => `Anotados para conseguir (${k})`, en: (k: string) => `Noted down to get (${k})` },
   anotadosTip: {
-    es: 'Los temas que anotaste como que te faltan desde Duplicados, el Tracklist o un disco incompleto. Los que faltan de una lista traída están con su lista, en «Traer una lista». Para mandarlos a NAPIA: Sonido de un vistazo → «Te faltan».',
-    en: 'The tracks you noted down as missing from Duplicates, the Tracklist or an incomplete album. The ones missing from a list you brought in are with their list, in "Bring in a list". To send them to NAPIA: Sound at a glance → "You\'re missing".',
+    es: 'Los temas que anotaste como que te faltan desde Duplicados, Track ID o un disco incompleto. Los que faltan de una lista traída están con su lista, en «Traer una lista». Para mandarlos a NAPIA: Sonido de un vistazo → «Te faltan».',
+    en: 'The tracks you noted down as missing from Duplicates, Track ID or an incomplete album. The ones missing from a list you brought in are with their list, in "Bring in a list". To send them to NAPIA: Sound at a glance → "You\'re missing".',
   },
   soloPlaylistTip: { es: 'Muestra, y exporta o manda a NAPIA, solo los temas de esa playlist que están en mala calidad, según las casillas de arriba. Sin esto, entra todo lo malo de tu Música. Lo que le falta a una lista traída lo ves con esa lista, en "Traer una lista".', en: 'Shows, and exports or sends to NAPIA, only the tracks in that playlist that are in poor quality, according to the boxes above. Without this, everything poor in your Music is included. What a list you brought in is missing, you see with that list, in "Bring in a list".' },
   elegirPlaylist: { es: 'Elegí una playlist…', en: 'Pick a playlist…' },
   napiaInfo: { es: 'NAPIA es el programa hermano de PAILA: le pasa la lista a sockseek, que la busca y la baja de Soulseek (PAILA no baja nada). Lo que baja queda en Música\\NAPIA; si la Bandeja vigila esa carpeta, PAILA revisa si es mejor que lo que tenés.', en: "NAPIA is PAILA's sister program: it hands the list to sockseek, which looks for it and downloads it from Soulseek (PAILA downloads nothing). What it downloads ends up in Música\\NAPIA; if the Inbox watches that folder, PAILA checks whether it's better than what you have." },
-  expTxt: { es: 'Exportar .txt', en: 'Export .txt' },
-  expTxtTip: { es: 'Un tema por línea: Artista - Título', en: 'One track per line: Artist - Title' },
-  expCsv: { es: 'Exportar .csv', en: 'Export .csv' },
-  expCsvTip: { es: 'Para abrir en una planilla (Excel, Google Sheets): artista, título, álbum, duración, calidad actual y la que conviene conseguir', en: 'To open in a spreadsheet (Excel, Google Sheets): artist, title, album, length, current quality and the quality worth getting' },
-  paraSockseek: { es: 'Para sockseek ', en: 'For sockseek ' },
-  sockseekInfo: { es: 'sockseek baja música de Soulseek (PAILA no baja nada). Esta lista es lo que conviene conseguir mejor, en el formato que lee: el .txt con un s:"Artista - Tema" por línea y el .csv con artista, título, álbum y duración en segundos.', en: 'sockseek downloads music from Soulseek (PAILA downloads nothing). This list is what is worth getting in better quality, in the format it reads: the .txt with one s:"Artist - Track" per line and the .csv with artist, title, album and length in seconds.' },
   soloNuevos: { es: ' Solo los que todavía no pediste', en: " Only the ones you haven't requested yet" },
   soloNuevosTip: { es: 'Entran los temas "pendientes" y los "pedidos" (o solo los pendientes). Los reemplazados y los ignorados nunca. Al exportar, los pendientes pasan a "pedido".', en: 'Tracks that are "pending" and "requested" are included (or only the pending ones). Replaced and ignored ones never are. When you export, the pending ones become "requested".' },
   paraExportar: { es: (c: string) => `${c} para exportar`, en: (c: string) => `${c} to export` },
@@ -202,11 +198,7 @@ export function WantedList() {
       <div className="row wl-acciones">
         <Boton disabled={!toExport} onClick={toNapia} title={T.bajarNapiaTip}>{T.bajarNapia}</Boton>
         <Info tip={T.napiaInfo} />
-        <Boton variant="ghost" disabled={!toExport} onClick={() => exportAs('txt')} title={T.expTxtTip}>{T.expTxt}</Boton>
-        <Boton variant="ghost" disabled={!toExport} onClick={() => exportAs('csv')} title={T.expCsvTip}>{T.expCsv}</Boton>
-        <span className="small muted">{T.paraSockseek}<Info tip={T.sockseekInfo} />:</span>
-        <Boton variant="ghost" size="sm" disabled={!toExport} onClick={() => exportAs('sockseek-txt')}>.txt</Boton>
-        <Boton variant="ghost" size="sm" disabled={!toExport} onClick={() => exportAs('sockseek-csv')}>.csv</Boton>
+        <ExportarLista disabled={!toExport} onExportar={(f) => void exportAs(f)} />
         <label className="small"><input type="checkbox" checked={onlyNew} onChange={(e) => setOnlyNew(e.target.checked)} />{T.soloNuevos}</label>
         <span className="info" title={T.soloNuevosTip}>ⓘ</span>
         <span className="muted small">{T.paraExportar(n(toExport))}</span>
@@ -246,7 +238,7 @@ export function WantedList() {
         {limpiando && <span className="muted small">{T.limpiando} <Info tip={T.limpiandoTip} /></span>}
       </div>
 
-      {items == null && <p className="muted">{T.armando}</p>}
+      {items == null && <Cargando>{T.armando}</Cargando>}
       {items && shown.length === 0 && <p className="muted">{T.nada}</p>}
       {shown.length > 0 && (
         <div className="wl-tabla" role="table" aria-label={T.tablaLabel}>
@@ -258,7 +250,7 @@ export function WantedList() {
             return (
               <div key={i.key} role="row" className={`wl-fila ${i.status === 'ignorar' || i.status === 'reemplazado' ? 'skipped' : ''}`}>
                 <span>{i.grade ? <Nota grade={i.grade} title={T.notaHoy} /> : <b className="grade">–</b>}</span>
-                <span className="wl-tema" title={`${i.artist} — ${i.title}${donde ? `\n${donde}` : ''}`}>
+                <span className="wl-tema" title={`${artistaYTitulo(i.artist, i.title, ' — ')}${donde ? `\n${donde}` : ''}`}>
                   <TemaFicha id={i.fileId} className="ellipsis"><b>{i.artist || T.desconocido}</b> — {i.title}</TemaFicha>
                   {donde && <span className="ellipsis muted small">{donde}</span>}
                 </span>

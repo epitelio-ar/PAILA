@@ -2,7 +2,8 @@
 // cambiar de ventana. Arriba, el estado de NAPIA (NapiaBanda.tsx). Tres partes: lo que suena mal (con una frase humana cada uno), lo que te
 // falta y lo que llegó (la Bandeja lo reconoce y lo verifica; lo que es mejor ya está en lo que vas a aplicar). Abajo, como arreglos de
 // sonido secundarios, Volumen parejo y Recortar silencios. Antes, «¿Dónde quedó cada tema?» (RastroBajadas.tsx). El detalle sigue en Mejorar calidad y en la Bandeja.
-import { useCallback, useEffect, useState } from 'react'
+import { artistaYTitulo } from '@paila/shared/nombre-tema'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ApplyResult, EjemploSonido, QueMandar, ResumenSonido } from '@paila/shared/types'
 import { Aviso, Boton, Cabecera, Info } from '@paila/diseno'
 import NapiaBanda, { useEstadoNapia } from './NapiaBanda'
@@ -15,21 +16,33 @@ import { toast } from './toast'
 import { n } from './format'
 import { T } from './Sonido.textos'
 import { TemaFicha } from './ficha'
+import { DiscosQueFaltan } from './ListaFaltan'
+import type { GrupoQueFalta } from '@paila/shared/faltan'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
-export default function Sonido({ rastro, onGo, onStaged, onApply }: { rastro?: { id: string; at: number } | null; onGo: (p: PageKey) => void; onStaged: () => void; onApply: (ids: number[]) => Promise<ApplyResult | string> }) {
+export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: { sinMusica?: boolean; rastro?: { id: string; at: number } | null; onGo: (p: PageKey) => void; onStaged: () => void; onApply: (ids: number[]) => Promise<ApplyResult | string> }) {
   const napia = useEstadoNapia()
   const [r, setR] = useState<ResumenSonido | null>(null)
   const [mandando, setMandando] = useState<QueMandar | null>(null)
   const [pasar, setPasar] = useState(false)
   const [res, setRes] = useState<ResultadoTanda | null>(null) // lo que pasó con «Pasar a tu Música» (cuántos entraron, cuáles no y por qué)
-  const cargar = useCallback(async () => { try { setR(await window.paila.sonidoResumen()); onStaged() } catch (e) { toast(clean(e), 'error') } }, [onStaged])
+  // El resumen también propone (lo que llegó y es mejor), y por eso le avisa a la barra de arriba. La barra, al cambiar, avisa a todas
+  // las pantallas: si ese aviso volviera a pedir el resumen y a avisar, no pararía nunca (pasaba: la ventana se trababa cada medio segundo).
+  const miAviso = useRef(0)
+  const avisar = useCallback(() => { miAviso.current = Date.now(); onStaged() }, [onStaged])
+  // los discos que pediste completar: viven acá, en «Te faltan» (P5, 13/12)
+  const [discos, setDiscos] = useState<GrupoQueFalta[]>([])
+  const cargar = useCallback(async () => {
+    try { setR(await window.paila.sonidoResumen()); avisar() } catch (e) { toast(clean(e), 'error') }
+    window.paila.faltanGrupos().then(setDiscos, () => setDiscos([]))
+  }, [avisar])
   useEffect(() => { void cargar() }, [cargar])
   // lo que llega: cada archivo que la Bandeja termina de revisar, y cuando NAPIA cuenta uno más
   useEffect(() => window.paila.onInboxUpdate(() => { void cargar() }), [cargar])
   useEffect(() => { if (napia?.bajados) void cargar() }, [napia?.bajados, cargar])
-  useAlCambiarCambios(() => { void cargar() })
+  // cambió lo de aplicar desde otro lado (se aplicó, se descartó): se pide de nuevo, sin avisar de vuelta; el aviso propio no cuenta
+  useAlCambiarCambios(() => { if (Date.now() - miAviso.current < 3000) { miAviso.current = 0; return } window.paila.sonidoResumen().then(setR).catch(() => {}) })
 
   const mandar = async (que: QueMandar) => {
     setMandando(que)
@@ -38,7 +51,7 @@ export default function Sonido({ rastro, onGo, onStaged, onApply }: { rastro?: {
       if (x) toast(T.mandado(x.count) + (x.bandeja ? T.bandeja : ''), 'ok')
     } catch (e) { toast(clean(e), 'error') } finally { setMandando(null) }
   }
-  const tildar = async (fileId: number, on: boolean) => { setR(await window.paila.tildarReemplazos([fileId], on)); onStaged() }
+  const tildar = async (fileId: number, on: boolean) => { setR(await window.paila.tildarReemplazos([fileId], on)); avisar() }
   const aplicar = async () => {
     const ids = (await window.paila.pendingChanges()).filter((c) => c.field === 'reemplazo' && !c.error).map((c) => c.id)
     const x = await onApply(ids)
@@ -54,21 +67,23 @@ export default function Sonido({ rastro, onGo, onStaged, onApply }: { rastro?: {
 
       <section className="son-parte">
         <h3>{T.malTitulo(r?.suenanMal.n ?? 0)}<Info tip={T.malTip} /></h3>
-        {r && !r.suenanMal.n && <p className="muted">{T.malNada}</p>}
-        <Ejemplos xs={r?.suenanMal.ejemplos ?? []} mas={(r?.suenanMal.n ?? 0) - (r?.suenanMal.ejemplos.length ?? 0)} onVer={() => onGo('wishlist')} />
+        {r && !r.suenanMal.n && <p className="muted">{sinMusica ? T.malSinMusica : T.malNada}</p>}
+        {/* el botón va arriba de los ejemplos: en una notebook quedaba fuera de la vista (recorrido del 11/12) */}
         {!!r?.suenanMal.n && <div className="row">
           <Boton disabled={!!mandando} onClick={() => mandar('calidad')} title={T.mandarTip}>{mandando === 'calidad' ? T.mandando : T.mandarMal(r.suenanMal.n)}</Boton>
           {bajando && <span className="small muted">{T.seSuma}</span>}
         </div>}
+        <Ejemplos xs={r?.suenanMal.ejemplos ?? []} mas={(r?.suenanMal.n ?? 0) - (r?.suenanMal.ejemplos.length ?? 0)} onVer={() => onGo('wishlist')} />
       </section>
 
       <section className="son-parte">
         <h3>{T.faltanTitulo(r?.faltan.n ?? 0)}<Info tip={T.faltanTip} /></h3>
         {r && !r.faltan.n && <p className="muted">{T.faltanNada}</p>}
-        <Ejemplos xs={r?.faltan.ejemplos ?? []} mas={(r?.faltan.n ?? 0) - (r?.faltan.ejemplos.length ?? 0)} onVer={() => onGo('requests')} />
         {!!r?.faltan.n && <div className="row">
           <Boton variant="ghost" disabled={!!mandando} onClick={() => mandar('faltan')} title={T.mandarTip}>{mandando === 'faltan' ? T.mandando : T.mandarFaltan(r.faltan.n)}</Boton>
         </div>}
+        <Ejemplos xs={r?.faltan.ejemplos ?? []} mas={(r?.faltan.n ?? 0) - (r?.faltan.ejemplos.length ?? 0)} onVer={() => onGo('requests')} />
+        <DiscosQueFaltan grupos={discos} />
       </section>
 
       <section className="son-parte">
@@ -123,7 +138,7 @@ function Ejemplos({ xs, mas, onVer }: { xs: EjemploSonido[]; mas: number; onVer:
   if (!xs.length) return null
   return (
     <>
-      <ul className="son-lista">{xs.map((x) => <li key={x.key}><b className="ellipsis">{x.artist} — {x.title}</b><span className="muted small ellipsis">{x.frase}</span></li>)}</ul>
+      <ul className="son-lista">{xs.map((x) => <li key={x.key}><b className="ellipsis">{artistaYTitulo(x.artist, x.title, ' — ')}</b><span className="muted small ellipsis">{x.frase}</span></li>)}</ul>
       {mas > 0 && <button className="link small" onClick={onVer}>{T.verTodos(n(xs.length + mas))}</button>}
     </>
   )

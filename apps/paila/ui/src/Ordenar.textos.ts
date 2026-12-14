@@ -1,5 +1,5 @@
 // Los textos de Ordenar, la revisión única (MASTERPLAN-5, etapa 3), en castellano y en inglés (ver @paila/shared/idioma).
-import { cant, textos } from '@paila/shared/idioma'
+import { cant, num, textos } from '@paila/shared/idioma'
 
 export const T = textos({
   titulo: { es: 'Ordenar todo', en: 'Organize everything' },
@@ -58,6 +58,10 @@ export const T = textos({
   // la revisión
   propone: { es: (k: number) => `PAILA propone **${cant(k, 'cambio', 'cambios')}**`, en: (k: number) => `PAILA suggests **${cant(k, 'change', 'changes')}**` },
   proponePorAhora: { es: (k: number) => `Por ahora PAILA propone **${cant(k, 'cambio', 'cambios')}**: cuando termine de buscar en internet se suman más`, en: (k: number) => `For now PAILA suggests **${cant(k, 'change', 'changes')}**: more will be added when the internet search finishes` },
+  nuevos: {
+    es: (k: number) => `${k === 1 ? 'Llegó 1 tema nuevo' : `Llegaron ${num(k)} temas nuevos`} desde la última vez que ordenaste: ya ${k === 1 ? 'está' : 'están'} en esta lista.`,
+    en: (k: number) => `${k === 1 ? '1 new track arrived' : `${num(k)} new tracks arrived`} since you last organized: ${k === 1 ? "it's" : "they're"} already in this list.`,
+  },
   todoAlDia: { es: 'Tu música está ordenada: no hay nada para aplicar.', en: 'Your music is organized: there is nothing to apply.' },
   aplicar: { es: (k: number) => `Aplicar ${cant(k, 'cambio', 'cambios')}`, en: (k: number) => `Apply ${cant(k, 'change', 'changes')}` },
   aplicando: { es: 'Aplicando…', en: 'Applying…' },

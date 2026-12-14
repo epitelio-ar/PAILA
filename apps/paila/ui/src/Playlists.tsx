@@ -97,7 +97,8 @@ const ICON: Record<PlaylistKind, IconName> = { list: 'list', folder: 'folder', s
 export function PlaylistTools({ nodes, activeId, onCreate, onImport }: {
   nodes: PlaylistNode[]; activeId: number | null
   onCreate: (name: string, kind: PlaylistKind, parentId: number | null) => void
-  onImport: () => void
+  /** sin esto no se ofrece importar: en la barra de Tu música las playlists son para escuchar (D200) */
+  onImport?: () => void
 }) {
   const [adding, setAdding] = useState<PlaylistKind | null>(null)
   const [name, setName] = useState('')
@@ -111,7 +112,7 @@ export function PlaylistTools({ nodes, activeId, onCreate, onImport }: {
         <button className="mini-btn" onClick={() => setAdding('list')} title={T.nuevaPlaylist}><Icon name="list" size={13} /></button>
         <button className="mini-btn" onClick={() => setAdding('folder')} title={T.nuevaCarpeta}><Icon name="folder" size={13} /></button>
         <button className="mini-btn" onClick={() => setAdding('smart')} title={T.nuevaInteligente}><Icon name="sparkle" size={13} /></button>
-        <button className="mini-btn" onClick={onImport} title={T.importar}><Icon name="import" size={13} /></button>
+        {onImport && <button className="mini-btn" onClick={onImport} title={T.importar}><Icon name="import" size={13} /></button>}
       </div>
       {adding && (
         <div className="pl-new">

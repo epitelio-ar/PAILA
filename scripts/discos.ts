@@ -37,7 +37,7 @@ const changes = new Changes(lib.db, (i) => lib.trackPath(i), ffmpeg, path.join(o
 const claves = arg('--claves') ? JSON.parse(fs.readFileSync(arg('--claves'), 'utf8')) as { discogs_consumer_key?: string; discogs_consumer_secret?: string } : {}
 const discogs = claves.discogs_consumer_key && claves.discogs_consumer_secret ? { key: claves.discogs_consumer_key, secret: claves.discogs_consumer_secret } : null
 const check = new AlbumCheck(lib.db, new AlbumSources(lib.db, { ua, discogs }))
-const covers = new Covers(lib.db, changes, (i) => lib.trackPath(i), check, { ua, useDeezer: () => true })
+const covers = new Covers(lib.db, changes, (i) => lib.trackPath(i), check, { ua })
 const log = (s: string) => { console.log(s); fs.appendFileSync(path.join(outDir, 'corrida.log'), `${new Date().toISOString()} ${s}\n`) }
 const progress = (what: string) => (p: { done: number; total: number; current: string }) => { if (p.done % 25 === 0) log(`${what} ${p.done}/${p.total} ${p.current}`) }
 

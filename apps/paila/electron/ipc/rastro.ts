@@ -2,7 +2,7 @@
 // (core/rastro-napia.ts, core/rastro-bajadas.ts). Los botones son los de siempre: recuperar de la papelera (Trash.restore) y deshacer un
 // reemplazo (Replacer.undo); nada nuevo que borre. Y la pasada de «Faltan»: lo que figuraba «llegó» y ya no está en ningún lado vuelve a
 // faltar (core/faltan-vuelven.ts), al abrir PAILA y cada vez que se mira esta parte. Lo registra ipc/inbox.ts.
-import { ipcMain } from 'electron'
+import { pedido } from '../pedidos'
 import { TODAS, detalleRastro, historialNapia, listasRastro } from '@paila/core/rastro-napia'
 import { faltanQueVuelven, faltasQueVolvieron } from '@paila/core/faltan-vuelven'
 import type { OpcionesRastro } from '@paila/core/rastro-bajadas'
@@ -31,11 +31,11 @@ export function registerRastro(c: Ctx, d: RastroDeps) {
   const t = setTimeout(pasada, PRIMERA_PASADA_MS)
   t.unref?.()
 
-  ipcMain.handle('rastro:listas', () => listasRastro(historial()))
-  ipcMain.handle('rastro:detalle', (_e, id: string) => { pasada(); return detalleRastro(db, opciones(), historial(), id || TODAS) })
-  ipcMain.handle('rastro:volvieron', () => faltasQueVolvieron(db))
+  pedido('rastro:listas', () => listasRastro(historial()))
+  pedido('rastro:detalle', (_e, id: string) => { pasada(); return detalleRastro(db, opciones(), historial(), id || TODAS) })
+  pedido('rastro:volvieron', () => faltasQueVolvieron(db))
   // recuperar tus versiones de la papelera (las de Duplicados): de a una tanda por vez, como el botón de la Papelera
-  ipcMain.handle('rastro:recuperar', (_e, items: { batchId: number; fileId: number }[]) => c.withPaused(async (): Promise<ResultadoRastro> => {
+  pedido('rastro:recuperar', (_e, items: { batchId: number; fileId: number }[]) => c.withPaused(async (): Promise<ResultadoRastro> => {
     const r: ResultadoRastro = { hechos: 0, fallas: [] }
     const porTanda = new Map<number, number[]>()
     for (const x of items) porTanda.set(x.batchId, [...(porTanda.get(x.batchId) ?? []), x.fileId])
@@ -49,7 +49,7 @@ export function registerRastro(c: Ctx, d: RastroDeps) {
     return r
   }))
   // deshacer un reemplazo (el de la Bandeja o Sonido): vuelve tu versión y la nueva va a la papelera, como en el Historial
-  ipcMain.handle('rastro:deshacer', (_e, ids: number[]) => c.withPaused((): ResultadoRastro => {
+  pedido('rastro:deshacer', (_e, ids: number[]) => c.withPaused((): ResultadoRastro => {
     const r: ResultadoRastro = { hechos: 0, fallas: [] }
     for (const id of ids) {
       try { c.replacer.undo(id); r.hechos++ } catch (e) { r.fallas.push({ rel: '', error: (e as Error).message }) }

@@ -16,7 +16,7 @@ import { EmptyDirs, untouchable } from './emptydirs'
 import type { Step } from './ops/types'
 import { logMove, type MoveData } from './organizer'
 import { inRekordbox } from './rbmoving'
-import type { JunkFile, JunkReport, SavingsReport, SpaceNode } from '@paila/shared/types'
+import type { CarpetaPapelera, JunkFile, JunkReport, SavingsReport, SpaceNode } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
 
 // Lo que se muestra en Espacio. La carpeta de la papelera ("…_limpieza-3_…") y la raíz del mapa no se traducen.
@@ -33,6 +33,7 @@ const T = textos({
   sinDisco: { es: 'El disco no está conectado', en: "The disk isn't connected" },
   rutaMala: { es: 'Ruta no válida', en: 'Not a valid path' },
   samples: { es: 'Está en una carpeta de samples o de inéditos: no se toca', en: "It's in a samples or unreleased folder: it isn't touched" },
+  noSeMira: { es: 'Está en una carpeta de sets o excluida: no se toca', en: "It's in a sets folder or an excluded one: it isn't touched" },
   esTema: { es: 'Es un tema de la biblioteca', en: "It's a track in the library" },
   ffmpeg: { es: (code: number | null) => `ffmpeg terminó con código ${code}`, en: (code: number | null) => `ffmpeg ended with code ${code}` },
 })
@@ -193,31 +194,40 @@ export class Space {
   }
 
   /** Manda a la papelera archivos que no son música (con registro para deshacer, en moves_log), cediendo el control mientras mueve. */
-  async trashFiles(items: { rootId: number; rel: string }[]): Promise<{ batchId: number | null; moved: number; failed: { rel: string; error: string }[] }> {
+  /**
+   * ¿Se puede mandar esta ruta a la papelera? null si sí; si no, el motivo. La lista viene de la interfaz: se controla al sumarla a lo
+   * que vas a aplicar (core/propuestas-rutas.ts) y otra vez al aplicar. Nada fuera de la carpeta, nada de PAILA, nunca samples ni
+   * proyectos, nunca un tema de la biblioteca.
+   */
+  controlar(it: { rootId: number; rel: string }, all = this.roots()): string | null {
+    const root = all.find((r) => r.id === it.rootId)
+    if (!root?.path) return T.sinDisco
+    if (!it.rel || it.rel.split('/').some((p) => p === '..' || p === '') || /^_paila(\/|$)/i.test(it.rel)) return T.rutaMala
+    const k = kindFor(it.rel, root.rules as Rule[])
+    if (k === 'produccion' || k === 'proyectos') return T.samples
+    if (k === 'sets' || k === 'excluir') return T.noSeMira // Espacio no mira ahí (junk): tampoco se manda nada de ahí
+    if (this.db.prepare('SELECT 1 FROM files WHERE root_id = ? AND rel_path = ?').get(it.rootId, it.rel)) return T.esTema
+    return null
+  }
+
+  async trashFiles(items: { rootId: number; rel: string }[]): Promise<{ batchId: number | null; moved: number; failed: { rootId: number; rel: string; error: string }[]; carpetas?: CarpetaPapelera[] }> {
     const all = this.roots()
     const roots = new Map(all.map((r) => [r.id, r.path]))
-    const rulesOf = new Map(all.map((r) => [r.id, r.rules as Rule[]]))
-    const res = { batchId: null as number | null, moved: 0, failed: [] as { rel: string; error: string }[] }
+    const res = { batchId: null as number | null, moved: 0, failed: [] as { rootId: number; rel: string; error: string }[], carpetas: undefined as CarpetaPapelera[] | undefined }
     const batchId = (this.db.prepare('SELECT COALESCE(MAX(batch_id), 0) + 1 AS n FROM moves_log').get() as { n: number }).n
     const folder = trashBatch(`limpieza-${batchId}`)
     const steps: Step<MoveData>[] = []
     for (const it of items) {
-      try {
-        if (!roots.get(it.rootId)) throw new Error(T.sinDisco)
-        // la lista viene de la interfaz: se vuelve a controlar acá (nada fuera de la carpeta, nada de PAILA, nunca samples ni proyectos)
-        if (!it.rel || it.rel.split('/').some((p) => p === '..' || p === '') || /^_paila(\/|$)/i.test(it.rel)) throw new Error(T.rutaMala)
-        const k = kindFor(it.rel, rulesOf.get(it.rootId) ?? [])
-        if (k === 'produccion' || k === 'proyectos') throw new Error(T.samples)
-        // nunca se toca algo que sea un tema de la biblioteca
-        if (this.db.prepare('SELECT 1 FROM files WHERE root_id = ? AND rel_path = ?').get(it.rootId, it.rel)) throw new Error(T.esTema)
-        const to = `_PAILA/papelera/${folder}/${it.rel}`
-        steps.push({ kind: 'mover', op: 'limpieza', rootId: it.rootId, fileId: null, src: it.rel, dst: to, data: { batchId, rootId: it.rootId, fileId: null, from: it.rel, to } })
-      } catch (e) { res.failed.push({ rel: it.rel, error: (e as Error).message }) }
+      const malo = this.controlar(it, all)
+      if (malo) { res.failed.push({ rootId: it.rootId, rel: it.rel, error: malo }); continue }
+      const to = `_PAILA/papelera/${folder}/${it.rel}`
+      steps.push({ kind: 'mover', op: 'limpieza', rootId: it.rootId, fileId: null, src: it.rel, dst: to, data: { batchId, rootId: it.rootId, fileId: null, from: it.rel, to } })
     }
     const r = await runMovesAsync(this.db, steps, { rootPath: (id) => roots.get(id) ?? null, annotate: (st) => logMove(this.db, st.data) })
     res.moved = r.done.length
-    if (res.moved) res.batchId = batchId
-    res.failed.push(...r.failed.map((x) => ({ rel: x.step.src, error: x.error })))
+    // la carpeta exacta que se creó, por disco: «Borrar definitivo» borra solo esa (core/purge.ts, purgeCarpetas)
+    if (res.moved) { res.batchId = batchId; res.carpetas = [...new Set(r.done.map((s) => s.rootId!))].map((rootId) => ({ rootId, carpeta: folder })) }
+    res.failed.push(...r.failed.map((x) => ({ rootId: x.step.rootId!, rel: x.step.src!, error: x.error })))
     return res
   }
 }

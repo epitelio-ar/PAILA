@@ -11,5 +11,9 @@ export const ordenarPreload = (ipc: IpcRenderer): OrdenarApi => ({
   ejemplosCarpetas: (o) => ipc.invoke('ordenar:ejemplos', o),
   decidirVarias: (lista) => ipc.invoke('ordenar:decidirVarias', lista),
   internetRevision: (si) => ipc.invoke('ordenar:internet', si),
+  discosAlOrdenar: () => ipc.invoke('ordenar:discos'),
+  buscarDiscosAlOrdenar: () => ipc.invoke('ordenar:discosBuscar'),
+  anotarDiscosAlOrdenar: (keys) => ipc.invoke('ordenar:discosAnotar', keys),
+  noCompletarDisco: (key) => ipc.invoke('ordenar:discoNo', key),
   onRevisionLista: (cb) => { const l = () => cb(); ipc.on('ordenar:listo', l); return () => { ipc.removeListener('ordenar:listo', l) } },
 })

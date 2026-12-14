@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import { AVISOS, REPORTE, avisos, clashes, packages, reporte } from '../scripts/licencias'
+import { TODOS } from '@paila/core/stems/modelo'
 
 const plain = (s: string) => s.replace(/\r\n/g, '\n')
 
@@ -32,6 +33,22 @@ describe('licencias', () => {
     expect(t).toContain('Institute of Computational Perception')
     // mpv (la salida "bit perfect") viaja aparte, con su versión y dónde está su código fuente
     expect(t).toMatch(/1b\. MPV[\s\S]*mpv-x86_64-20261111-git-bcde6b93cc\.7z[\s\S]*github\.com\/mpv-player\/mpv\/tree\/bcde6b93cc/)
+  })
+
+  it('Separar voz: cada cosa que se baja aparte está nombrada con su autor, su licencia, de dónde sale y su huella', () => {
+    const t = plain(fs.readFileSync(AVISOS, 'utf8'))
+    for (const f of TODOS) {
+      expect(['MIT', 'GPL-3.0']).toContain(f.licencia)
+      expect(t).toContain(`${f.nombre} (${f.file}`)
+      expect(t).toContain(`${f.autor}. Licencia ${f.licencia}.`)
+      expect(t).toContain(f.url)
+      expect(t).toContain(f.sha256)
+    }
+    // el BS-RoFormer de anvuew es GPL-3.0: su autor, la página de los pesos y el texto de la GPL
+    expect(t).toMatch(/BS-RoFormer ft1[\s\S]*anvuew[\s\S]*GPL-3\.0[\s\S]*huggingface\.co\/anvuew\/BS-RoFormer/)
+    expect(t).toContain('GNU GENERAL PUBLIC LICENSE')
+    // HT-Demucs ya no se baja (pesos solo para investigación)
+    expect(TODOS.map((f) => f.url).join(' ')).not.toMatch(/demucs/i)
   })
 
   it('el instalador, la portable y el .dmg de Mac llevan el archivo', () => {

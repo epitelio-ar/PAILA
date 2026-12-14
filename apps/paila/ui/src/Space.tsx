@@ -2,14 +2,13 @@
 import { porQueFalsoSinPerdida } from '@paila/shared/frases-calidad'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ocultosTildados, tildadosPrimero, useTope } from './ListaLarga'
-import type { JunkReport, OrganizeBatch, SavingsReport, ShrinkResult, SpaceNode } from '@paila/shared/types'
-import { bytes, n } from './format'
+import type { JunkReport, OrganizeBatch, PendingChange, SavingsReport, ShrinkResult, SpaceNode } from '@paila/shared/types'
+import { bytes, n, SIN_SEGUNDOS } from './format'
 import { squarify } from './treemap'
 import { JobPanel, useJob } from './jobs'
-import { Aviso, Boton, SERIE, Cabecera, Rico, Info } from '@paila/diseno'
+import { Aviso, Boton, SERIE, Cabecera, Rico, Info, Cargando, Pestanas } from '@paila/diseno'
 import { textos, cant, fechaHora, fecha } from '@paila/shared/idioma'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
-import { papeleraCambio } from './papelera'
 import { AvisoRekordbox } from './AvisoRekordbox'
 import { conTeclado } from './conTeclado'
 import { ConvertirFormatos } from './ConvertirFormatos'
@@ -17,13 +16,13 @@ import { abrirFicha } from './ficha'
 
 type Pestana = 'mapa' | 'limpieza' | 'ahorro' | 'formatos'
 let abrirEn: Pestana | null = null
-/** Que Espacio se abra en esa pestaña la próxima vez (el Centro de problemas lleva a Formatos difíciles). */
+/** Que Espacio se abra en esa pestaña la próxima vez (el renglón Espacio del Inicio lleva a Formatos difíciles o a Cuánto puedo ahorrar). */
 export function espacioEn(p: Pestana) { abrirEn = p }
 
 const T = textos({
   sinNota: { es: 'sin nota', en: 'no grade' },
   nota: { es: (g: string) => `nota ${g}`, en: (g: string) => `grade ${g}` },
-  toda: { es: 'Toda tu música', en: 'All your music' },
+  toda: { es: 'Todo', en: 'All' }, // todos los archivos, como «Todo» en Tu música (en Llevar, «Toda tu música» es solo la Música)
   enchico: { es: (b: string, k: string) => ` · ${b} en ${k} ${k === '1' ? 'archivo' : 'archivos'}`, en: (b: string, k: string) => ` · ${b} in ${k} ${k === '1' ? 'file' : 'files'}` },
   archivos: { es: (k: number) => cant(k, 'archivo', 'archivos'), en: (k: number) => cant(k, 'file', 'files') },
   unidadArchivos: { es: 'archivos', en: 'files' },
@@ -39,7 +38,7 @@ const T = textos({
   pintar: { es: 'Pintar por ', en: 'Paint by ' },
   pintarNota: { es: 'Nota de calidad', en: 'Quality grade' },
   pintarFormato: { es: 'Formato', en: 'Format' },
-  limpiezaIntro: { es: 'Busca en tu Música lo que **no es música**: videos, comprimidos, archivos temporales, imágenes sueltas. Lo que elijas va a la **papelera** de PAILA: se puede restaurar hasta que la vacíes. No mira los sample packs, inéditos ni sets, y las tapas llamadas cover o folder se dejan.', en: "Looks in your Music for what **isn't music**: videos, compressed files, temporary files, loose images. What you pick goes to PAILA's **trash**: you can restore it until you empty it. It skips sample packs, unreleased tracks and sets, and covers named cover or folder are left alone." },
+  limpiezaIntro: { es: 'Busca en tu Música lo que **no es música**: videos, comprimidos, archivos temporales, imágenes sueltas. Lo que elijas se suma a lo que vas a aplicar y, con **Aplicar** (arriba), va a la **papelera** de PAILA: se puede restaurar hasta que la vacíes. No mira los sample packs, inéditos ni sets, y las tapas llamadas cover o folder se dejan.', en: "Looks in your Music for what **isn't music**: videos, compressed files, temporary files, loose images. What you pick is added to what you are going to apply and, with **Apply** (at the top), it goes to PAILA's **trash**: you can restore it until you empty it. It skips sample packs, unreleased tracks and sets, and covers named cover or folder are left alone." },
   buscando: { es: 'Buscando…', en: 'Searching…' },
   buscarDeNuevo: { es: 'Buscar de nuevo', en: 'Search again' },
   buscar: { es: 'Buscar archivos que no son música', en: "Search for files that aren't music" },
@@ -52,9 +51,12 @@ const T = textos({
   verVacias: { es: 'Ver cuáles', en: 'See which' },
   ocultarVacias: { es: 'Ocultar', en: 'Hide' },
   sacadas: { es: (k: string) => (k === '1' ? 'Se sacó 1 carpeta vacía.' : `Se sacaron ${k} carpetas vacías.`), en: (k: string) => (k === '1' ? '1 empty folder was removed.' : `${k} empty folders were removed.`) },
-  mandar: { es: (k: string, b: string) => `Mandar ${k} ${k === '1' ? 'archivo' : 'archivos'} (${b}) a la papelera`, en: (k: string, b: string) => `Send ${k} ${k === '1' ? 'file' : 'files'} (${b}) to the trash` },
-  mandarPreg: { es: (k: string, b: string) => `¿Mandar ${k} ${k === '1' ? 'archivo' : 'archivos'} (${b}) a la papelera?`, en: (k: string, b: string) => `Send ${k} ${k === '1' ? 'file' : 'files'} (${b}) to the trash?` },
-  sePuedeDeshacer: { es: 'Se puede deshacer.', en: 'This can be undone.' },
+  sumar: { es: (k: string, b: string) => `Sumar ${k} ${k === '1' ? 'archivo' : 'archivos'} (${b}) a lo que vas a aplicar`, en: (k: string, b: string) => `Add ${k} ${k === '1' ? 'file' : 'files'} (${b}) to what you are going to apply` },
+  sacarDeLista: { es: 'Sacar de lo que vas a aplicar', en: 'Remove from what you are going to apply' },
+  sumarTip: { es: 'No toca ningún archivo: va a la lista de arriba y pasa a la papelera con «Aplicar», junto con todo lo demás', en: 'It doesn\'t touch any file: it goes to the list at the top and to the trash with "Apply", along with everything else' },
+  yaSumados: { es: (k: string) => `${k === '1' ? 'Ese archivo ya está' : `Esos ${k} archivos ya están`} en lo que vas a aplicar: pasa${k === '1' ? '' : 'n'} a la papelera con **Aplicar**, arriba.`, en: (k: string) => `${k === '1' ? 'That file is' : `Those ${k} files are`} already in what you are going to apply: ${k === '1' ? 'it goes' : 'they go'} to the trash with **Apply**, at the top.` },
+  enLista: { es: ' · para aplicar', en: ' · to apply' },
+  sumados: { es: (k: string) => (k === '1' ? 'Se sumó 1 archivo a lo que vas a aplicar.' : `Se sumaron ${k} archivos a lo que vas a aplicar.`), en: (k: string) => (k === '1' ? '1 file was added to what you are going to apply.' : `${k} files were added to what you are going to apply.`) },
   anteriores: { es: 'Limpiezas anteriores', en: 'Previous clean-ups' },
   restaurados: { es: ' · restaurados', en: ' · restored' },
   yaNoSePuede: { es: (d: string) => ` · ya no se pueden restaurar: se vació la papelera el ${d}`, en: (d: string) => ` · can no longer be restored: the trash was emptied on ${d}` },
@@ -80,14 +82,13 @@ const T = textos({
   falsos: { es: 'Falsos sin pérdida', en: 'Fake lossless' },
   falsosSub: { es: ' dicen ser sin pérdida, pero adentro hay un audio comprimido', en: ' they claim to be lossless, but the audio inside is compressed' },
   falsosLinea: { es: 'Archivos: {k} ({b}). Si los pasaras a MP3 320, que alcanza de sobra para lo que tienen, se liberarían **{a}** sin perder nada audible.', en: 'Files: {k} ({b}). If you turned them into MP3 320, which is more than enough for what they have, you would free up **{a}** without losing anything you can hear.' },
-  falsosNota: { es: 'Esto es solo un cálculo: PAILA no los convierte sola. Mirá "Falsos sin pérdida" en el Centro de problemas para decidir caso por caso.', en: 'This is only an estimate: PAILA does not convert them by itself. Look at "Fake lossless" in the Problem center to decide case by case.' },
+  falsosNota: { es: 'Esto es solo un cálculo: PAILA no los convierte sola. Mirá "Falsos sin pérdida" en el Inicio (renglón Sonido) para decidir caso por caso.', en: 'This is only an estimate: PAILA does not convert them by itself. Look at "Fake lossless" on Home (the Sound row) to decide case by case.' },
   kBasura: { es: 'Archivos auxiliares y temporales', en: 'Helper and temporary files' },
   kLista: { es: 'Playlists viejas (.m3u)', en: 'Old playlists (.m3u)' },
   kImagen: { es: 'Imágenes sueltas', en: 'Loose images' },
   kProyecto: { es: 'Análisis de otros programas (.asd…)', en: 'Analysis files from other programs (.asd…)' },
   kVideo: { es: 'Videos', en: 'Videos' },
   kComprimido: { es: 'Comprimidos sin abrir', en: 'Unopened compressed files' },
-  mandaron: { es: (k: string) => (k === '1' ? 'Se mandó 1 archivo.' : `Se mandaron ${k} archivos.`), en: (k: string) => (k === '1' ? '1 file was sent.' : `${k} files were sent.`) },
   restauraron: { es: (k: string) => (k === '1' ? 'Se restauró 1 archivo.' : `Se restauraron ${k} archivos.`), en: (k: string) => (k === '1' ? '1 file was restored.' : `${k} files were restored.`) },
 })
 
@@ -136,7 +137,7 @@ function Treemap({ root, mode }: { root: SpaceNode; mode: 'nota' | 'formato' }) 
       </div>
       <div ref={box} className="treemap" style={{ height: size.h }}>
         {rects.map(({ item: { c, i }, x, y, w, h }) => (
-          <div key={i} className="tm-cell" style={{ left: x, top: y, width: Math.max(0, w - 2), height: Math.max(0, h - 2), background: colorFor(c, mode, formats) }}
+          <div key={i} className={`tm-cell${colorFor(c, mode, formats) === GRADE_COLOR['-'] ? ' tm-sin-nota' : ''}`} style={{ left: x, top: y, width: Math.max(0, w - 2), height: Math.max(0, h - 2), background: colorFor(c, mode, formats) }}
             title={`${c.n}\n${bytes(c.b)} · ${T.archivos(c.c)}${mode === 'nota' ? '\n' + Object.entries(c.g).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([g, b]) => `${g === '-' ? T.sinNota : T.nota(g)}: ${bytes(b)}`).join(' · ') : ''}`}
             onClick={() => (c.ch ? setPath([...path, i]) : c.id != null && abrirFicha(c.id))} {...conTeclado(() => (c.ch ? setPath([...path, i]) : c.id != null && abrirFicha(c.id)))} aria-label={c.n}>
             {w > 70 && h > 22 && <span className="tm-label">{c.n}{w > 110 && h > 40 && <small>{bytes(c.b)}</small>}</span>}
@@ -154,7 +155,8 @@ function Treemap({ root, mode }: { root: SpaceNode; mode: 'nota' | 'formato' }) 
 }
 
 /** Espacio: el "WinDirStat" de PAILA. Mapa por nota, archivos que no son música y calculadora de ahorro. */
-export default function Space({ onChanged }: { onChanged: () => void }) {
+/** `pending`: lo que vas a aplicar (la lista de arriba); `onStaged`: se sumó o se sacó algo de ahí. */
+export default function Space({ onChanged, pending = [], onStaged }: { onChanged: () => void; pending?: PendingChange[]; onStaged?: () => void }) {
   const [tab, setTab] = useState<Pestana>(() => { const p = abrirEn ?? 'mapa'; abrirEn = null; return p })
   const [tree, setTree] = useState<SpaceNode | null>(null)
   const [mode, setMode] = useState<'nota' | 'formato'>('nota')
@@ -174,19 +176,33 @@ export default function Space({ onChanged }: { onChanged: () => void }) {
   useEffect(() => { if (tab === 'ahorro' && !sav) window.paila.spaceSavings().then(setSav) }, [tab, sav])
   useEffect(() => { if (tab === 'limpieza') window.paila.organizeBatches().then((b) => setBatches(b.filter((x) => x.files === 0))) }, [tab, junk])
 
+  // lo que ya está en la lista de arriba (sumado antes, también desde otra visita a Espacio)
+  // (sin los restos de Organizar que quedaron sin tildar: acá también se ven sin tildar)
+  const enLista = useMemo(() => new Set(pending.filter((p) => p.field === 'limpieza' && !p.sinTildar).map((p) => `${p.rootId}|${p.rel}`)), [pending])
+  const enListaRef = useRef(enLista); enListaRef.current = enLista
   const scanJunk = async () => {
     setBusy(true); setMsg(null); setRes(null)
-    try { const j = await window.paila.spaceJunk(); setJunk(j); setPicked(new Set(j.files.filter((f) => f.kind === 'basura').map((f) => `${f.rootId}|${f.rel}`))) } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
+    try {
+      const j = await window.paila.spaceJunk(); setJunk(j)
+      // tildado: lo que ya sumaste; si no sumaste nada, la basura (como antes)
+      const ya = j.files.map((f) => `${f.rootId}|${f.rel}`).filter((k) => enListaRef.current.has(k))
+      setPicked(new Set(ya.length ? ya : j.files.filter((f) => f.kind === 'basura').map((f) => `${f.rootId}|${f.rel}`)))
+    } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
   }
-  const trashJunk = async () => {
+  // se aplicó o se descartó algo de lo sumado: se busca de nuevo (lo que se fue a la papelera ya no está). Lo que sacaste vos al
+  // sumar no cuenta: `visto` ya lo sabe
+  const visto = useRef(enLista)
+  useEffect(() => { const antes = visto.current; visto.current = enLista; if (junk && [...antes].some((k) => !enLista.has(k))) void scanJunk() }, [enLista]) // eslint-disable-line react-hooks/exhaustive-deps
+  // sumar no toca ningún archivo: lo tildado queda en la lista de arriba (lo destildado sale) y se aplica con «Aplicar»
+  const sumarJunk = async () => {
     setBusy(true)
     try {
-      const r = await window.paila.spaceTrash([...picked].map((k) => ({ rootId: Number(k.split('|')[0]), rel: k.slice(k.indexOf('|') + 1) })))
-      const hecho: ResultadoTanda = { hechos: T.mandaron(n(r.moved)), fallados: r.failed, deshacer: 'papelera' }
-      // buscar de nuevo borra el resultado: va después (antes se perdía y no se veía nunca)
-      await scanJunk(); onChanged(); papeleraCambio()
-      setRes(hecho)
-    } catch (e) { setMsg(clean(e)); setBusy(false) }
+      // con lo que se mostró acá: los restos de Organizar que no están en esta lista siguen en la de arriba (revisión del 13/12, m5)
+      const r = await window.paila.sumarLimpieza([...picked].map((k) => ({ rootId: Number(k.split('|')[0]), rel: k.slice(k.indexOf('|') + 1) })), (junk?.files ?? []).map((f) => `${f.rootId}|${f.rel}`))
+      visto.current = new Set(r.pendientes.filter((p) => p.field === 'limpieza' && !p.sinTildar).map((p) => `${p.rootId}|${p.rel}`))
+      setRes(r.failed.length ? { hechos: T.sumados(n(picked.size - r.failed.length)), fallados: r.failed } : null)
+      onStaged?.()
+    } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
   }
   const removeEmpty = async () => {
     if (!junk) return
@@ -208,21 +224,20 @@ export default function Space({ onChanged }: { onChanged: () => void }) {
   const { tope, Mas } = useTope()
   const basuraPrimero = useMemo(() => tildadosPrimero([...(junk?.files ?? [])].sort((a, b) => b.size - a.size), (f) => f.kind === 'basura'), [junk])
   const pickedBytes = (junk?.files ?? []).filter((f) => picked.has(`${f.rootId}|${f.rel}`)).reduce((s, f) => s + f.size, 0)
+  // lo tildado es lo mismo que ya está en la lista: no hay nada para sumar
+  const mismos = picked.size === enLista.size && [...picked].every((k) => enLista.has(k))
   const KIND_LABEL: Record<string, string> = { basura: T.kBasura, lista: T.kLista, imagen: T.kImagen, proyecto: T.kProyecto, video: T.kVideo, comprimido: T.kComprimido }
 
   return (
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} />
-      <div className="tabs">
-        {(['mapa', 'limpieza', 'ahorro', 'formatos'] as const).map((t) => <button key={t} className={`tab ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>{t === 'mapa' ? T.tMapa : t === 'limpieza' ? T.tLimpieza : t === 'ahorro' ? T.tAhorro : T.tFormatos}</button>)}
-      </div>
+      <Pestanas items={(['mapa', 'limpieza', 'ahorro', 'formatos'] as const).map((t) => ({ key: t, label: t === 'mapa' ? T.tMapa : t === 'limpieza' ? T.tLimpieza : t === 'ahorro' ? T.tAhorro : T.tFormatos }))} value={tab} onChange={setTab} />
       {msg && <Aviso>{msg}</Aviso>}
       {res && <Resultado r={res} />}
 
       {tab === 'mapa' && (<>
-        <p className="muted"><Rico texto={T.mapaIntro} /></p>
-        <div className="row"><label className="small">{T.pintar}<select value={mode} onChange={(e) => setMode(e.target.value as 'nota' | 'formato')}><option value="nota">{T.pintarNota}</option><option value="formato">{T.pintarFormato}</option></select></label></div>
-        {!tree ? <div className="spinner" /> : <Treemap root={tree} mode={mode} />}
+        <div className="row"><label className="small">{T.pintar}<select value={mode} onChange={(e) => setMode(e.target.value as 'nota' | 'formato')}><option value="nota">{T.pintarNota}</option><option value="formato">{T.pintarFormato}</option></select></label> <Info tip={T.mapaIntro.replace(/\*\*/g, '')} /></div>
+        {!tree ? <Cargando /> : <Treemap root={tree} mode={mode} />}
       </>)}
 
       {tab === 'limpieza' && (<>
@@ -238,13 +253,18 @@ export default function Space({ onChanged }: { onChanged: () => void }) {
             {verVacias && <div className="listbox" style={{ maxHeight: 240 }}>{junk.emptyDirs.slice(0, 400).map((d) => <div key={`${d.rootId}|${d.rel}`} className="listbox-row"><span>{d.rel}/</span></div>)}</div>}
           </>)}
           {junk.files.length > 0 && (<>
-            <div className="actionbar"><ConfirmarBoton disabled={busy || !picked.size} onSi={trashJunk} deshacer="papelera" pregunta={T.mandarPreg(n(picked.size), bytes(pickedBytes))}>{T.mandar(n(picked.size), bytes(pickedBytes))}</ConfirmarBoton><span className="muted small">{T.sePuedeDeshacer}</span></div>
+            <div className="actionbar">
+              {mismos && enLista.size ? <span className="small"><Rico texto={T.yaSumados(n(enLista.size))} /></span>
+                : picked.size ? <Boton disabled={busy} onClick={sumarJunk} title={T.sumarTip}>{T.sumar(n(picked.size), bytes(pickedBytes))}</Boton>
+                : enLista.size ? <Boton variant="ghost" disabled={busy} onClick={sumarJunk} title={T.sumarTip}>{T.sacarDeLista}</Boton>
+                : <Boton disabled>{T.sumar('0', bytes(0))}</Boton>}
+            </div>
             <div className="listbox" style={{ maxHeight: 420 }}>
               {/* lo que entra tildado (la basura), primero: lo que el botón manda a la papelera se ve */}
               {basuraPrimero.slice(0, tope).map((f) => {
                 const k = `${f.rootId}|${f.rel}`
                 return (
-                  <label key={k} className="listbox-row"><span title={f.why}><input type="checkbox" checked={picked.has(k)} onChange={(e) => setPicked((s) => { const t = new Set(s); e.target.checked ? t.add(k) : t.delete(k); return t })} /> {f.rel} <span className="muted small">({KIND_LABEL[f.kind] ?? f.kind})</span></span><span className="muted">{bytes(f.size)}</span></label>
+                  <label key={k} className="listbox-row"><span title={f.why}><input type="checkbox" checked={picked.has(k)} onChange={(e) => setPicked((s) => { const t = new Set(s); e.target.checked ? t.add(k) : t.delete(k); return t })} /> {f.rel} <span className="muted small">({KIND_LABEL[f.kind] ?? f.kind}){enLista.has(k) ? T.enLista : ''}</span></span><span className="muted">{bytes(f.size)}</span></label>
                 )
               })}
               <Mas total={basuraPrimero.length} tildados={ocultosTildados(basuraPrimero, tope, (f) => picked.has(`${f.rootId}|${f.rel}`))} />
@@ -252,23 +272,24 @@ export default function Space({ onChanged }: { onChanged: () => void }) {
           </>)}
         </>)}
         {batches.length > 0 && (<><h4>{T.anteriores}</h4>{batches.map((b) => (
-          <div key={b.batchId} className="box"><div className="box-head"><b>{fechaHora(b.createdAt)}</b><span className="muted small"> {T.archivos(b.extras)}{b.undone ? T.restaurados : b.purgedAt ? T.yaNoSePuede(fecha(b.purgedAt)) : ''}</span>{!b.undone && !b.purgedAt && <span className="push-right"><ConfirmarBoton size="sm" variant="ghost" onSi={() => undo(b)} deshacer="atras" pregunta={T.restaurarPreg(b.extras)}>{T.restaurar}</ConfirmarBoton></span>}</div></div>
+          <div key={b.batchId} className="box"><div className="box-head"><b>{fechaHora(b.createdAt, SIN_SEGUNDOS)}</b><span className="muted small"> {T.archivos(b.extras)}{b.undone ? T.restaurados : b.purgedAt ? T.yaNoSePuede(fecha(b.purgedAt)) : ''}</span>{!b.undone && !b.purgedAt && <span className="push-right"><ConfirmarBoton size="sm" variant="ghost" onSi={() => undo(b)} deshacer="atras" pregunta={T.restaurarPreg(b.extras)}>{T.restaurar}</ConfirmarBoton></span>}</div></div>
         ))}</>)}
       </>)}
 
       {tab === 'ahorro' && (<>
         <p className="muted"><Rico texto={T.ahorroIntro} /></p>
-        {!sav ? <div className="spinner" /> : (<>
+        {!sav ? <Cargando /> : (<>
           <div className="box">
             <div className="box-head"><b>{T.wavFlac}</b><span className="muted small">{T.wavFlacSub}</span></div>
             <div className="box-row" style={{ gridTemplateColumns: '1fr', cursor: 'default' }}>
               <span><Rico texto={T.wavLinea(n(sav.wavAiff.count), bytes(sav.wavAiff.bytes), bytes(sav.wavAiff.saving))} /></span>
-              <span className="muted small"><Rico texto={T.wavExplica} /></span>
-              <AvisoRekordbox n={sav.wavAiff.inRekordbox} que="formato" />
-              {shrinkJob && <JobPanel job={shrinkJob} unit={T.unidadArchivos} onDismiss={() => window.paila.dismissJob('shrink')}>{shrinkJob.running && <Boton variant="ghost" size="sm" disabled={shrinkJob.cancelling} onClick={() => window.paila.cancelJob('shrink')}>{T.cancelar}</Boton>}</JobPanel>}
+              {/* el botón va arriba de la explicación: en una notebook quedaba fuera de la vista (recorrido del 11/12) */}
               {shrinkJob?.running ? null : (
                 <div><ConfirmarBoton disabled={busy || !!shrinkJob?.running || !sav.wavAiff.count} onSi={doShrink} deshacer="historial" pregunta={T.convertirPreg(n(sav.wavAiff.count))} aviso={<><AvisoRekordbox n={sav.wavAiff.inRekordbox} que="formato" /><span className="small">{T.convertirAviso}</span></>}>{T.convertirBtn}</ConfirmarBoton></div>
               )}
+              <span className="muted small"><Rico texto={T.wavExplica} /></span>
+              <AvisoRekordbox n={sav.wavAiff.inRekordbox} que="formato" />
+              {shrinkJob && <JobPanel job={shrinkJob} unit={T.unidadArchivos} onDismiss={() => window.paila.dismissJob('shrink')}>{shrinkJob.running && <Boton variant="ghost" size="sm" disabled={shrinkJob.cancelling} onClick={() => window.paila.cancelJob('shrink')}>{T.cancelar}</Boton>}</JobPanel>}
               {shrink && <Resultado r={{ hechos: T.listoConv(n(shrink.converted)), fallados: shrink.failed, deshacer: 'historial', extra: shrink.converted > 0 ? <div><Rico texto={T.originales} partes={{ b: bytes(shrink.savedBytes) }} /></div> : undefined }} />}
             </div>
           </div>

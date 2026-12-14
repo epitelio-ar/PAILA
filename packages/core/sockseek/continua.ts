@@ -41,14 +41,14 @@ const T = textos({
 })
 
 const LOG = 300
-/** Cuántos temas a la vez, de fábrica (una decisión para el autor, en DECISIONES: sockseek trae 20; con el puerto cerrado, menos). */
-export const LUGARES = 10
 const enMarcha = (t: TrackProgress) => t.state === 'espera' || t.state === 'buscando' || t.state === 'bajando'
 
 export interface Corrida<R extends ExportTrack> {
   /** Los temas de siempre (en el orden de la lista) y los que se piden de nuevo, con sus vetados (van primero). */
   filas: R[]
   reintentos: Reintento<R>[]
+  /** Los que van derecho a un archivo ya mirado (`slsk://…`, mirado.ts): no se buscan. */
+  dirigidos?: string[]
   /** Los temas de la lista de esta corrida (los mismos objetos: Progress los usa tal cual). */
   tracks: TrackProgress[]
   /** Cuántas búsquedas puede hacer (--searches-per-time) y el número de corrida. */
@@ -73,6 +73,8 @@ export interface ContinuaOpciones<R extends ExportTrack> {
   atasco?: Atasco
   /** Las vueltas de lo pendiente, en orden (de fábrica, todas: VUELTAS). */
   formas?: readonly Forma[]
+  /** «Bajar lo ya mirado» (mirado.ts): el archivo al que va derecho ese tema, si se miró hace poco. Solo en la primera corrida. */
+  dirigir?: (t: TrackProgress) => { enlace: string; nombre: string } | null
   /** La preferencia de la vuelta «otro formato» (args.ts, OTRO_FORMATO, según la calidad). */
   otroFormato?: string
   /** Compartido entre listas (las búsquedas de una cuentan para la siguiente). */
@@ -168,14 +170,22 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
     let end: RunEnd = { exitCode: 0, cancelled: false }
     let frenada = false
     // la corrida principal: toda la lista de una vez
-    for (;;) {
+    for (let primera = true; ; primera = false) {
       const resto = this.base.filter((t) => t.state === 'espera' || (t.state === 'cancelado' && this.aRetomar.has(t)))
       if (!resto.length) break
       const busquedas = await this.cupo(resto.length)
       if (busquedas == null) { frenada = true; break }
       for (const t of resto) if (t.state === 'cancelado') Object.assign(t, { state: 'espera', percent: null })
       this.aRetomar.clear()
-      const u = await this.una({ filas: resto.map((t) => this.fila.get(t)!), reintentos: [], tracks: resto, busquedas })
+      // lo ya mirado va derecho al archivo (mirado.ts); si de ahí no llega, la vuelta siguiente lo busca como siempre
+      const dirigidos = new Map<TrackProgress, string>()
+      if (primera && this.o.dirigir) for (const t of resto) { const d = this.o.dirigir(t); if (d) { dirigidos.set(t, d.enlace); t.alias = d.nombre } }
+      const filas = resto.filter((t) => !dirigidos.has(t)).map((t) => this.fila.get(t)!)
+      const u = await this.una({ filas, reintentos: [], dirigidos: [...dirigidos.values()], tracks: resto, busquedas })
+      for (const t of dirigidos.keys()) {
+        delete t.alias
+        if (t.state === 'fallo' || t.state === 'noEncontrado') Object.assign(t, { state: 'espera', percent: null, detail: null })
+      }
       end = u.end
       if (end.cancelled) { frenada = true; break }
     }

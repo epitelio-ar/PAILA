@@ -31,4 +31,6 @@ export interface NotasApi {
   creadorActivo(): Promise<boolean>
   creadorPrender(clave: string): Promise<boolean>
   creadorApagar(): Promise<boolean>
+  /** Con el modo creador: un clic en algo que no es un botón (ui/src/clicsSueltos.ts), al registro de tropiezos. */
+  creadorClicSuelto(c: { pantalla: string; elemento: string; como: 'parece' | 'insiste' }): Promise<void>
 }

@@ -1,0 +1,46 @@
+// La forma de onda del reproductor, que es su barra de avance: lo que ya sonó en color, el resto gris; se toca o se arrastra
+// para moverse. Con la vista de DJ prendida lleva encima la grilla y los cues (grilla.tsx), y en grande (Escuchando) suma
+// arriba qué grilla tiene el tema y la onda de cerca con cada golpe, como Rekordbox. La arma Player.tsx.
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { GrillaEstado, GrillaMarcas, GrillaZoom, useGrilla } from './grilla'
+import { useProfile } from './profile'
+
+interface Props {
+  grande: boolean
+  /** El tema que suena (null = nada). */
+  id: number | null
+  /** La imagen de la onda (null mientras se arma). */
+  onda: string | null
+  time: number
+  total: number
+  label: string
+  /** Lo que marca el reproductor ahora, leído en cada cuadro (para que la onda de cerca corra suave). */
+  ahora: () => number
+  onSeek: (s: number) => void
+}
+
+export default function Onda({ grande, id, onda, time, total, label, ahora, onSeek }: Props) {
+  const { djTools } = useProfile()
+  const vista = useGrilla(id)
+  const caja = useRef<HTMLDivElement>(null)
+  const [ancho, setAncho] = useState(0)
+  useEffect(() => { const el = caja.current; if (!el) return; const ro = new ResizeObserver(() => setAncho(el.clientWidth)); ro.observe(el); return () => ro.disconnect() }, [])
+  const idle = id == null, frac = total ? Math.min(1, time / total) : 0
+  const barra = (
+    <div ref={caja} className={`onda${grande ? ' onda-grande' : ''}${onda ? '' : ' sin-onda'}`} style={{ '--avance': `${frac * 100}%`, ...(onda ? { '--onda': `url(${onda})` } : {}) } as CSSProperties}>
+      <div className="onda-fondo" /><div className="onda-hecho" />
+      {djTools && vista && <GrillaMarcas vista={vista} total={total} />}
+      {!idle && <div className="onda-cabezal" />}
+      <input className="onda-input" type="range" min={0} max={total || 0} step={0.1} value={Math.min(time, total || 0)} disabled={idle} aria-label={label}
+        onChange={(e) => onSeek(Number(e.target.value))} />
+    </div>
+  )
+  if (!grande || !djTools || id == null) return barra
+  return (
+    <>
+      <GrillaEstado vista={vista} total={total} ancho={ancho} time={time} />
+      {vista?.grilla && <GrillaZoom id={id} vista={vista} ahora={ahora} time={time} total={total} />}
+      {barra}
+    </>
+  )
+}

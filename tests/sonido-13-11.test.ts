@@ -49,8 +49,12 @@ describe('3. NAPIA queda minimizada al terminar', () => {
   it('lo único que la trae adelante es que le falte algo para bajar, o que la abras vos', () => {
     const napia = [...archivos('apps/napia/electron'), ...archivos('apps/napia/ui/src')]
     const lineas = napia.flatMap((f) => leer(f).split('\n').filter((l) => /\.(show|restore|focus|flashFrame|moveTop)\(/.test(l)).map((l) => `${path.basename(f)}: ${l.trim()}`))
-    // 4: la segunda instancia, el foco de esa misma, el arranque desde PAILA y el menú de arriba (08/12: lo pide la persona con un clic)
-    expect(lineas).toHaveLength(4)
+    // 5: la segunda instancia, el foco de esa misma, el arranque desde PAILA, el menú de arriba (08/12: lo pide la persona con un clic)
+    // y la ventana al abrir NAPIA a mano, ya dibujada (con la pantalla de carga; bajando sola no hay pantalla de carga y esa línea no corre)
+    expect(lineas).toHaveLength(5)
+    // al dibujarse, o igual a los pocos segundos si no llega el aviso (core/ventana.ts, revisión 1.1)
+    expect(lineas.some((l) => l.includes('mostrarCuandoEste(w, () => { w.show(); cerrarCarga() })'))).toBe(true)
+    expect(leer('apps/napia/electron/main.ts')).toMatch(/cargaPermitida\(process\.env, \{ sinVentana: bajarSola\(process\.argv\) \}\)/)
     expect(lineas.every((l) => l.startsWith('main.ts: '))).toBe(true)
     expect(lineas.some((l) => /enviar: \(a\) => \{ if \(!win\) return; if \(win\.isMinimized\(\)\) win\.restore\(\); win\.webContents\.send\('napia:menu', a\) \}/.test(l))).toBe(true)
     // al abrirla desde Sonido: adelante solo si le falta algo (desdePaila devuelve qué); si no, minimizada y sin robar el foco
@@ -129,7 +133,8 @@ describe('6. las carpetas se escanean solas al abrir', () => {
     expect(main).toMatch(/despuesDeAbrir\.push\(\(\) => setTimeout\(arrancar, 2000\)\)/)
   })
   it('PAILA lo hace al abrir, y arriba queda un botón chico con su ⓘ', () => {
-    expect(leer('apps/paila/electron/main.ts')).toMatch(/if \(escanearAlAbrir\(\{ carpetas: lib\.roots\(\)\.length, ocupada: lib\.status\.running \|\| !!lib\.ops\.busy, snapshot: !!snapshot \}\)\) void scanThenAnalyze\(\)/)
-    expect(leer('apps/paila/ui/src/App.tsx')).toMatch(/<Boton variant="ghost" size="sm" onClick=\{\(\) => startScan\(\)\} title=\{T\.escanearTip\}>\{T\.escanear\}<\/Boton><Info tip=\{T\.escanearTip\} \/>/)
+    expect(leer('apps/paila/electron/main.ts')).toMatch(/if \(!masNueva && escanearAlAbrir\(\{ carpetas: lib\.roots\(\)\.length, ocupada: lib\.status\.running \|\| !!lib\.ops\.busy, snapshot: !!snapshot \}\)\) void scanThenAnalyze\(\)/)
+    // la barra de arriba vive en BarraAnalisis.tsx desde el 13/12 (salió de App.tsx con el análisis en segundo plano)
+    expect(leer('apps/paila/ui/src/BarraAnalisis.tsx')).toMatch(/<Boton variant="ghost" size="sm" onClick=\{onEscanear\} title=\{TA\.escanearTip\}>\{TA\.escanear\}<\/Boton><Info tip=\{TA\.escanearTip\} \/>/)
   })
 })

@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, ipcMain } from 'electron'
+import { pedido } from '../pedidos'
 import { esIdioma, idiomaDelSistema, ponerIdioma, type Idioma } from '@paila/shared/idioma'
 
 const archivo = () => path.join(app.getPath('userData'), 'idioma.json')
@@ -25,7 +26,7 @@ export function registerIdioma(alCambiar?: (i: Idioma) => void) {
   ponerIdioma(leerIdioma())
   // lo pide el preload al abrir (sin esperar): la pantalla tiene que saber el idioma antes de dibujar el primer texto
   ipcMain.on('idioma:get', (e) => { e.returnValue = leerIdioma() })
-  ipcMain.handle('idioma:set', (_e, i: unknown) => {
+  pedido('idioma:set', (_e, i: unknown) => {
     if (!esIdioma(i)) return
     guardar(i)
     ponerIdioma(i)

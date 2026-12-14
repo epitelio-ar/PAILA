@@ -1,16 +1,21 @@
 // Reglas de estilo mínimas, revisadas en cada `npm test` (y en GitHub): que el código siga fácil de leer y de cambiar.
-// 1) cada archivo empieza diciendo qué hace; 2) ningún archivo crece sin control; 3) el núcleo (packages/core) no escribe en la consola;
+// 1) cada archivo empieza diciendo qué hace; 2) ningún archivo crece sin control (y juntar sentencias en una línea no lo achica); 3) el núcleo (packages/core) no escribe en la consola;
 // 4) ningún texto suelto en las pantallas: van en pares castellano/inglés (@paila/shared/idioma), salvo las que se están pasando.
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { archivosDePantalla, textosSueltos } from '../scripts/textos-sueltos'
 import { NO_SE_TRADUCEN, SIN_PASAR_TODAVIA } from './idioma-pendientes'
+import { renglones } from '../scripts/renglones'
+import { PASADOS_DE_RENGLONES } from './renglones-pendientes'
 
 const ROOT = path.join(__dirname, '..')
 const DIRS = ['packages', 'apps/paila/electron', 'apps/paila/ui/src', 'apps/napia/electron', 'apps/napia/ui/src', 'scripts', 'tests']
 const CORE = 'packages/core/'
-/** Tope de líneas por archivo. La meta es menos de 300: el que se acerca al tope se parte por tarea. */
+/**
+ * Tope de renglones por archivo: líneas más sentencias que comparten línea con la anterior (`a(); b()` cuenta 2). La meta es
+ * menos de 300: el que se acerca al tope se parte por tarea, no se aprieta.
+ */
 const MAX_LINES = 350
 
 const files = DIRS.flatMap((d) => fs.readdirSync(path.join(ROOT, d), { recursive: true }).map(String)
@@ -22,8 +27,19 @@ describe('estilo', () => {
     expect(files.filter((f) => !/^\/\/ \S/.test(read(f)))).toEqual([])
   })
 
-  it(`ningún archivo pasa de ${MAX_LINES} líneas`, () => {
-    expect(files.map((f) => [f, read(f).split('\n').length] as const).filter(([, n]) => n > MAX_LINES)).toEqual([])
+  it(`ningún archivo pasa de ${MAX_LINES} renglones: sus líneas más las sentencias juntadas en una línea (scripts/renglones.ts)`, () => {
+    const cuenta = new Map(files.map((f) => [f, renglones(read(f), f).total]))
+    // los que ya pasaban cuando el tope empezó a contar las sentencias juntadas (12/12): no pueden crecer
+    const pasados = [...cuenta].filter(([f, n]) => n > (PASADOS_DE_RENGLONES[f] ?? MAX_LINES)).map(([f, n]) => `${f}: ${n} (tope ${PASADOS_DE_RENGLONES[f] ?? MAX_LINES})`)
+    expect(pasados).toEqual([])
+    // la lista solo se achica: el que ya entra en el tope (o ya no existe) se saca
+    expect(Object.keys(PASADOS_DE_RENGLONES).filter((f) => (cuenta.get(f) ?? 0) <= MAX_LINES).map((f) => `${f}: ${cuenta.get(f) ?? 'no está'}`)).toEqual([])
+  })
+
+  it('la cuenta de renglones: juntar sentencias en una línea no achica el archivo; un `for (;;)`, un texto con «;» o un bloque de una sola no cuentan', () => {
+    expect(renglones("import a from 'a'; import b from 'b'\na(); b(); c()\n", 'x.ts')).toEqual({ lineas: 3, juntadas: 3, total: 6 })
+    expect(renglones('const f = () => { g(); return 1 }\nswitch (x) { case 1: h(); break }', 'x.ts').juntadas).toBe(2)
+    expect(renglones("for (let i = 0; i < 3; i++) { f(i) }\nconst s = 'a; b; c'\nif (x) { return }\nconst y = <b>{s}</b>", 'x.tsx').juntadas).toBe(0)
   })
 
   it('App.tsx elige la pantalla de una tabla, no de una cadena de "page === …" en una línea gigante', () => {
@@ -43,6 +59,15 @@ describe('estilo', () => {
 
   it('ninguna consulta repite a mano el filtro de tema visible (va con visible() o listed() de packages/core/db.ts)', () => {
     expect(files.filter((f) => f.startsWith(CORE) && f !== `${CORE}db.ts` && /trashed_at IS NULL AND (\w+\.)?missing_at IS NULL/.test(read(f)))).toEqual([])
+  })
+
+  it('la tabla de ajustes (settings) solo se consulta desde packages/core/datos/ajustes.ts (leerAjuste, guardarAjuste, borrarAjuste…)', () => {
+    // la excepción: la firma del tablero, que mira todo lo que lo cambia en una sola consulta (son subconsultas, no se pueden sacar)
+    const EXCEPCIONES = [`${CORE}estado.ts`]
+    const consulta = /\b(FROM|INTO|UPDATE)\s+settings\b/
+    const fuera = files.filter((f) => /^(packages|apps)\//.test(f) && f !== `${CORE}datos/ajustes.ts` && consulta.test(read(f)))
+    expect(fuera.filter((f) => !EXCEPCIONES.includes(f))).toEqual([])
+    expect(EXCEPCIONES.filter((f) => !fuera.includes(f))).toEqual([]) // la lista solo se achica
   })
 
   it('ningún texto suelto en las pantallas: cada uno va en un par castellano/inglés con textos() (npm run textos -- <archivo>)', () => {

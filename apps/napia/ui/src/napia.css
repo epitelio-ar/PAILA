@@ -21,6 +21,10 @@
 .vista-lista { margin-top: var(--sp-3); border: 1px solid var(--borde); border-radius: var(--r-md); background: var(--superficie-2); }
 .vista-fila { display: grid; grid-template-columns: 34px minmax(0, 1fr) 50px; gap: var(--sp-2); padding: 4px 12px; border-bottom: 1px solid var(--borde-suave); font-size: var(--fs-sm); }
 .vista-fila:last-child { border-bottom: 0; }
+.vista-fila.con-senal { grid-template-columns: 34px minmax(0, 1fr) 190px 50px; }
+.revisar-andando { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+.revisar-andando > .small { white-space: nowrap; }
+.revisar-resumen { display: flex; flex-direction: column; gap: 2px; margin-top: var(--sp-2); }
 .vista-fila > :last-child { text-align: right; }
 textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs-sm); }
 /* Un disco (UnDisco.tsx): artista, disco y la edición elegida */
@@ -88,3 +92,15 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
   [data-estilo="historieta"] .napia-main.con-tanda:has(.avance-cab) > section:nth-of-type(2) { grid-column: 1 / -1; }
 }
 .historial .historial-entrada { margin: 0; }
+
+/* El encabezado y el paso 1, apretados: para que en una notebook los resultados de la caja de búsqueda se vean sin bajar (13/12). */
+.napia-cab { padding: 5px var(--sp-5); gap: var(--sp-2); }
+.napia-cab img { width: 28px; height: 28px; }
+.napia-cab h1 { font-size: 22px; }
+.napia-cab > div:first-of-type { display: flex; align-items: baseline; gap: var(--sp-3); }
+.napia-main { padding-top: var(--sp-2); }
+.napia-arriba .pestanas, .napia-arriba [role="tablist"] { margin-bottom: 0; }
+.napia-main .paso { margin: var(--sp-2) 0; }
+.napia-main .paso-cab { padding: 6px var(--sp-4); }
+.napia-main .paso-cuerpo { padding-left: var(--sp-4); }
+.napia-arriba .tabs { margin: 0 0 var(--sp-1); }

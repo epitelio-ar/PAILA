@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { STEMS_MODEL, bajarStems, sacarTgz, stemsToDownload, type FetchLike, type StemsFile } from '@paila/core/stems/modelo'
+import { STEMS_MODEL, bajarStems, quitarStems, sacarTgz, stemsToDownload, type FetchLike, type StemsFile } from '@paila/core/stems/modelo'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-separar-modelo-'))
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
@@ -32,6 +32,8 @@ function pax(p: string): Buffer {
 const tgz = (es: Buffer[]) => zlib.gzipSync(Buffer.concat([...es, Buffer.alloc(1024)]))
 const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex')
 const NAPI = `package/bin/napi-v6/${process.platform}/${process.arch}`
+/** Las carpetas de bajada que quedaron al lado de `d` (cada bajada usa la suya: «-bajando-…»). */
+const bajandoDe = (d: string) => fs.readdirSync(path.dirname(d)).filter((n) => n.startsWith(`${path.basename(d)}-bajando`))
 
 describe('abrir un .tgz', () => {
   it('saca lo pedido, con rutas largas (prefix de ustar y pax), y saltea lo demás', async () => {
@@ -73,7 +75,7 @@ describe('bajar', () => {
   const red = (servido: Record<string, Buffer>, pedidos: string[] = []): FetchLike => async (url) => {
     pedidos.push(url)
     const b = servido[url]
-    return b ? { ok: true, status: 200, body: new Blob([b]).stream() } : { ok: false, status: 404, body: null }
+    return b ? { ok: true, status: 200, body: new Blob([new Uint8Array(b)]).stream() } : { ok: false, status: 404, body: null }
   }
   const todo = { 'u/modelo': modelo, 'u/ort': ort, 'u/common': common }
 
@@ -90,7 +92,7 @@ describe('bajar', () => {
     expect(fs.existsSync(path.join(n, 'dist', 'index.js.map'))).toBe(false)
     expect(fs.existsSync(path.join(n, 'lib'))).toBe(false)
     expect(fs.existsSync(path.join(d, 'ort.tgz'))).toBe(false) // el paquete se borra después de abrirlo
-    expect(fs.existsSync(`${d}-bajando`)).toBe(false)
+    expect(bajandoDe(d)).toEqual([])
     expect(avance.at(-1)).toBe(files().reduce((s, f) => s + f.bytes, 0))
     // lo que ya está bien no se vuelve a bajar
     const pedidos: string[] = []
@@ -102,7 +104,7 @@ describe('bajar', () => {
     const d = path.join(dir, 'distinto')
     await expect(bajarStems(d, red({ ...todo, 'u/modelo': Buffer.alloc(4096, 8) }), {}, files())).rejects.toThrow()
     expect(fs.existsSync(path.join(d, STEMS_MODEL))).toBe(false)
-    expect(fs.existsSync(`${d}-bajando`)).toBe(false)
+    expect(bajandoDe(d)).toEqual([])
   })
 
   it('si se corta, no queda nada a medias', async () => {
@@ -110,7 +112,34 @@ describe('bajar', () => {
     let pedido = 0
     await expect(bajarStems(d, red(todo), { cancelled: () => ++pedido > 1 }, files())).rejects.toThrow()
     expect(fs.existsSync(path.join(d, STEMS_MODEL))).toBe(false)
-    expect(fs.existsSync(`${d}-bajando`)).toBe(false)
+    expect(bajandoDe(d)).toEqual([])
+  })
+
+  // revisión de código del 13/12, M6: la prueba de la placa y la bajada del modelo usaban la misma «-bajando», y la que terminaba
+  // primero le borraba a la otra el archivo a medio bajar
+  it('dos bajadas a la vez no se pisan: cada una con su carpeta, y no queda ninguna', async () => {
+    const d = path.join(dir, 'dos-a-la-vez')
+    let soltar!: () => void
+    const espera = new Promise<void>((ok) => { soltar = ok })
+    const lenta: FetchLike = async (url) => { await espera; return red(todo)(url) }
+    const primera = bajarStems(d, lenta, {}, files())
+    await new Promise((ok) => setTimeout(ok, 20))
+    expect(bajandoDe(d)).toHaveLength(1)
+    const segunda = bajarStems(d, red(todo), {}, files())
+    await new Promise((ok) => setTimeout(ok, 20))
+    soltar()
+    await Promise.all([primera, segunda])
+    expect(fs.statSync(path.join(d, STEMS_MODEL)).size).toBe(modelo.length)
+    expect(bajandoDe(d)).toEqual([])
+  })
+
+  it('quitar saca también lo que quedó de una bajada cortada (de antes y de ahora)', () => {
+    const d = path.join(dir, 'quitar')
+    fs.mkdirSync(d, { recursive: true }); fs.mkdirSync(`${d}-bajando`); fs.mkdirSync(`${d}-bajando-abc123`); fs.mkdirSync(`${d}-otra`)
+    quitarStems(d)
+    expect(fs.existsSync(d)).toBe(false)
+    expect(bajandoDe(d)).toEqual([])
+    expect(fs.existsSync(`${d}-otra`)).toBe(true) // lo que no es de la bajada, no
   })
 
   it('si no responde (404), dice cuál no se pudo bajar', async () => {

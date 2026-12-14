@@ -21,10 +21,11 @@ import { OpLock, WaitCancelled } from '@paila/core/oplock'
 import { LibraryJob } from '@paila/core/libraryjob'
 import { Space } from '@paila/core/space'
 import { applyTrim, planTrims, trimValue } from '@paila/core/trim'
+import { idDe } from './fixtures/temas'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 let dir: string, lib: Library, pl: Playlists, ops: PlaylistOps
-const id = (n: string) => lib.tracks().find((r) => String(r[2]).endsWith(n))![0] as number
+const id = (n: string) => idDe(lib, n)
 const M = (rel: string) => path.join(dir, 'M', ...rel.split('/'))
 const conMeta = (meta: Record<string, string>) => Object.entries(meta).flatMap(([k, v]) => ['-metadata', `${k}=${v}`])
 const tone = (rel: string, meta: Record<string, string>, secs = 2) => {
@@ -140,7 +141,7 @@ describe('Cambios pendientes que no se pueden aplicar (C4)', () => {
     expect(otra).toEqual({ batchId: null, applied: 0, failed: [] })
     // se vuelve a probar pidiéndolo por su número: sigue fallando y sigue aparte
     expect((await changes.apply([c.id])).failed).toHaveLength(1)
-    changes.discardFailed()
+    changes.discard([c.id]) // lo que hace el botón "Sacarlos": los saca por su número
     expect(changes.list().filter((x) => x.fileId === fid)).toEqual([])
   }, 60_000)
   it('volver a proponerlo le saca el motivo viejo', async () => {
@@ -208,7 +209,7 @@ describe('Orden de confianza para nombres y tags (DECISIONES 27/10)', () => {
     expect(changes.list().find((c) => c.fileId === fid && c.field === 'title')?.after).toBe('Vogue (Single Version)')
     const [h] = retenidos(lib.db, () => 'Vogue')
     expect(h).toMatchObject({ id: fid, field: 'title', to: 'Vogue (single version)', from: 'Vogue (Single Version)' })
-    expect(h.why).toMatch(/Completar desde internet/)
+    expect(h.why).toMatch(/la búsqueda en internet/)
     // lo que elige la persona manda sobre todo, y suelta lo retenido
     expect(changes.stage([fid], 'title', 'Vogue', 'mano').staged + changes.stage([fid], 'title', 'Vogue (Remix)', 'mano').staged).toBeGreaterThan(0)
     expect(retenidos(lib.db, () => 'Vogue')).toEqual([])

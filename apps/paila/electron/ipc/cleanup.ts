@@ -1,7 +1,7 @@
 // IPC de orden y limpieza: duplicados, papelera, organizador de carpetas, espacio. Mandar a la papelera y mover se suman a la lista
 // única y se aplican con todo lo demás (ipc/aplicar.ts).
 import path from 'node:path'
-import { ipcMain } from 'electron'
+import { pedido } from '../pedidos'
 import { findDuplicates } from '@paila/core/duplicates'
 import { spaceTree } from '@paila/core/space'
 import { firmaPapelera, purgeTrash, trashSummary, trashUsage } from '@paila/core/purge'
@@ -38,7 +38,7 @@ export function registerCleanup(c: Ctx) {
   const estado = registerEstado(c) // el estado de la colección: Duplicados le pasa lo que encontró
 
   // Duplicados y papelera
-  ipcMain.handle('dup:find', (_e, raiz?: number) => c.jobs.run('dups', T.buscandoDup,
+  pedido('dup:find', (_e, raiz?: number) => c.jobs.run('dups', T.buscandoDup,
     // lee los archivos un rato: lo que mueve archivos espera a que termine (un par movido en el medio se perdía: choques del 27/10, C7)
     (h) => lib.ops.read(T.buscandoDup, async () => {
       const g = await findDuplicates(lib.db, (id) => lib.trackPath(id), (msg, done, total) => h.update({ current: msg, ...(done != null ? { done, total } : {}) }), h.cancelled, { raiz })
@@ -53,16 +53,16 @@ export function registerCleanup(c: Ctx) {
       const v = vistos.filter((x) => x.level === 'version').length, ocultos = g.length - vistos.length
       return T.grupos(vistos.length - v, v) + (ocultos > 0 ? T.ocultos(ocultos) : '')
     }))
-  ipcMain.handle('trash:batches', () => trash.batches())
-  ipcMain.handle('trash:items', () => trash.items())
-  ipcMain.handle('trash:restore', (_e, id: number) => c.withPaused(() => trash.restore(id)))
+  pedido('trash:batches', () => trash.batches())
+  pedido('trash:items', () => trash.items())
+  pedido('trash:restore', (_e, id: number) => c.withPaused(() => trash.restore(id)))
   // Vaciar papelera: lo único que borra de verdad. Se borran solo las tandas que el usuario vio y confirmó (se recalcula acá).
-  ipcMain.handle('trash:usage', () => trashUsage(lib.db, () => lib.roots()))
+  pedido('trash:usage', () => trashUsage(lib.db, () => lib.roots()))
   // cuánto ocupa, de qué, y si conviene avisar (barra lateral, Inicio): que nadie junte GB sin darse cuenta
   // en otro hilo, y una sola vez mientras no cambie nada de la papelera (con el disco frío llegó a trabar la ventana 16 s, 08/12)
   const papelera = new Hilo<PapeleraJob, TrashSummary>(path.join(__dirname, 'papelera-worker.js'), false)
   let resumen: { firma: string; at: number; r: Promise<TrashSummary> } | null = null
-  ipcMain.handle('trash:summary', () => {
+  pedido('trash:summary', () => {
     const firma = firmaPapelera(lib.db) + JSON.stringify(lib.roots().map((r) => [r.id, r.available]))
     if (resumen?.firma === firma && Date.now() - resumen.at < 60_000) return resumen.r
     const roots = lib.roots().map(({ id, path: p, available, rules }) => ({ id, path: p, available, rules: rules.map(({ rel, kind }) => ({ rel, kind })) }))
@@ -71,25 +71,24 @@ export function registerCleanup(c: Ctx) {
     void r.catch(() => { resumen = null })
     return r
   })
-  ipcMain.handle('trash:purge', (_e, keys: string[]) => c.withPaused(() => purgeTrash(lib.db, () => lib.roots(), keys)))
+  pedido('trash:purge', (_e, keys: string[]) => c.withPaused(() => purgeTrash(lib.db, () => lib.roots(), keys)))
 
   // Organizador de carpetas: la vista previa mira los temas como van a quedar después de aplicar lo que ya está para aplicar
   // (core/organizer-futuro.ts). Lo que mueve se suma a la lista única y se aplica con todo lo demás (ipc/aplicar.ts).
   // en un hilo aparte: con 5.000 temas tarda ~1 s y trababa la ventana al abrir Organizar (08/12)
   const planes = planEnHilo(c)
   // sin los temas de un «¿son el mismo?» sin contestar, que al aplicar no se mueven: así la vista previa cuenta lo mismo que Ordenar y el Inicio
-  ipcMain.handle('org:plan', (_e, o: OrganizeOptions) => planes(o, true, quietosPorPares(lib.db)))
-  ipcMain.handle('org:batches', () => organizer.batches())
-  ipcMain.handle('org:undo', (_e, id: number) => c.withPaused(() => organizer.undo(id)))
+  pedido('org:plan', (_e, o: OrganizeOptions) => planes(o, true, quietosPorPares(lib.db)))
+  pedido('org:batches', () => organizer.batches())
+  pedido('org:undo', (_e, id: number) => c.withPaused(() => organizer.undo(id)))
 
   // Espacio
-  ipcMain.handle('space:tree', () => spaceTree(lib.db))
-  ipcMain.handle('space:junk', () => space.junk())
-  ipcMain.handle('space:trash', (_e, items: { rootId: number; rel: string }[]) => c.withPaused(() => space.trashFiles(items)))
-  ipcMain.handle('space:empty', (_e, items: { rootId: number; rel: string }[]) => space.empty.remove(items))
-  ipcMain.handle('space:savings', () => space.savings())
-  ipcMain.handle('space:dups', () => space.duplicateSavings((id) => lib.trackPath(id)))
-  ipcMain.handle('space:shrink', () => c.jobs.run('shrink', T.aFlac,
+  pedido('space:tree', () => spaceTree(lib.db))
+  pedido('space:junk', () => space.junk())
+  pedido('space:empty', (_e, items: { rootId: number; rel: string }[]) => space.empty.remove(items))
+  pedido('space:savings', () => space.savings())
+  pedido('space:dups', () => space.duplicateSavings((id) => lib.trackPath(id)))
+  pedido('space:shrink', () => c.jobs.run('shrink', T.aFlac,
     (h) => c.withPaused(() => space.wavToFlac(space.convertibles().map((x) => x.id), (id) => lib.trackPath(id), replacer, c.ffmpeg, path.join(c.userData, 'shrink'),
       (p) => h.update({ done: p.done, total: p.total, current: p.current }), h.cancelled), h),
     (r) => T.convertidos(r.converted, (r.savedBytes / 1e9).toFixed(2), r.failed.length)))

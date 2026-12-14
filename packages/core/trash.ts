@@ -73,7 +73,7 @@ export class Trash {
     }
     const r = await runMovesAsync(this.db, steps, { rootPath: this.rootPath, annotate: (s) => logTrash(this.db, this.playlists, s.data) })
     res.moved = r.done.length
-    if (r.done.length) res.batchId = batchId
+    if (r.done.length) { res.batchId = batchId; res.carpetas = [...new Set(r.done.map((s) => s.rootId!))].map((rootId) => ({ rootId, carpeta: folder })) }
     res.failed = r.failed.map((x) => ({ fileId: x.step.fileId!, rel: x.step.src, error: x.error }))
     return res
   }

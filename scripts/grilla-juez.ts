@@ -2,37 +2,17 @@
 // comparación no se favorece a sí misma). Golpes que se oyen: flujo espectral menos el promedio de alrededor (como
 // scripts/grilla-vivo.ts). El 1 del compás: en la música con frases, lo nuevo entra en el 1 (las subidas de energía más
 // grandes caen ahí). Y cómo se agrupa cada tema por género. Puro, sin archivos.
-import { getFft } from '@paila/core/analysis/fft'
+import { onsets as coreOnsets } from '@paila/core/analysis/gridjuez'
 import { gridBeats, type GridSegment } from '@paila/core/analysis/grid'
 import type { envelopes } from '@paila/core/analysis/gridscan'
+import { kickAtOf, offbeatScore } from '@paila/core/analysis/gridkick'
 
 const ESR = 22050, N = 1024, HOP = 110 // ~200 cuadros por segundo
 const FPS = ESR / HOP
 const frameAt = (t: number) => Math.round((t * ESR - N / 2) / HOP)
 
-/** Dónde empieza un golpe que se oye (audio mono a 22050 Hz). */
-export function onsets(x: Float32Array): Float32Array {
-  const frames = Math.max(0, Math.floor((x.length - N) / HOP) + 1)
-  const fft = getFft(N), re = new Float64Array(N), im = new Float64Array(N)
-  let prev = new Float64Array(N / 2), cur = new Float64Array(N / 2)
-  const flux = new Float32Array(frames)
-  for (let f = 0; f < frames; f++) {
-    for (let i = 0; i < N; i++) { re[i] = x[f * HOP + i] * fft.win[i]; im[i] = 0 }
-    fft.run(re, im)
-    let s = 0
-    for (let k = 1; k < N / 2; k++) { cur[k] = Math.log1p(100 * Math.hypot(re[k], im[k])); const d = cur[k] - prev[k]; if (d > 0) s += d }
-    flux[f] = s
-    const t = prev; prev = cur; cur = t
-  }
-  const w = Math.round(FPS / 4), out = new Float32Array(frames)
-  let acc = 0
-  for (let f = 0; f < frames; f++) {
-    acc += flux[f]; if (f - 2 * w - 1 >= 0) acc -= flux[f - 2 * w - 1]
-    const c = f - w
-    if (c >= 0) out[c] = Math.max(0, flux[c] - acc / Math.min(f + 1, 2 * w + 1))
-  }
-  return out
-}
+/** Dónde empieza un golpe que se oye (audio mono a 22050 Hz): los de core/analysis/gridjuez.ts, que usa el juez de la app. */
+export const onsets = (x: Float32Array): Float32Array => coreOnsets(x).ons
 
 /** Qué tan fuerte cae una grilla en los golpes (1 = al azar) y, por tramo de 8 compases, cuánto se corre (ms, el peor). */
 function fuerza(env: Float32Array, mean: number, segs: GridSegment[], from: number, to: number, corrida = 0) {
@@ -165,6 +145,12 @@ export interface Juicio {
   pUno: number; rbUno: number
   /** Dónde arranca el golpe respecto de cada grilla, fino (ms; + = la grilla va antes), con `ataque`. */
   pAtaque: number; rbAtaque: number
+  /**
+   * El bombo a medio golpe contra el bombo en las líneas (`offbeatScore` con el bombo solo, sin hi-hats ni bajo): menos de 1,
+   * la grilla está en el golpe; 2 o más, en el contratiempo. La "fuerza" (todo el flujo) premia los hi-hats: en el house
+   * marca el contratiempo como mejor (13/12, E3).
+   */
+  pBombo: number; rbBombo: number
   /** Quién cae mejor en los golpes: paila, rekordbox o empate (menos del 8 % de diferencia). */
   gana: string
   /** Quién pone el 1 donde entran las frases. */
@@ -187,7 +173,8 @@ export function juez(y: Float32Array, e: ReturnType<typeof envelopes>, dur: numb
   const gana = !ours ? '-' : Math.abs(p.f - rb.f) < 0.08 * Math.max(p.f, rb.f) ? 'empate' : p.f > rb.f ? 'paila' : 'rekordbox'
   const ganaUno = !ours || !Number.isFinite(pu.enUno) || !Number.isFinite(ru.enUno) ? '-' : Math.abs(pu.enUno - ru.enUno) < 0.17 ? 'empate' : pu.enUno > ru.enUno ? 'paila' : 'rekordbox'
   const pA = ours ? alinear(env, mean, ours, a, b) : NaN, rbA = alinear(env, mean, theirs, a, b)
-  return { pAlinear: pA, rbAlinear: rbA, pFuerza: r2(p.f), rbFuerza: r2(rb.f), pMedio: r2(pM.f), rbMedio: r2(rbM.f), pPeorMs: Math.round(p.peor), rbPeorMs: Math.round(rb.peor), pUno: r2(pu.enUno), rbUno: r2(ru.enUno), pAtaque: ours ? ataque(y, ours, a, b) : NaN, rbAtaque: ataque(y, theirs, a, b), gana, ganaUno }
+  const bombo = (segs: GridSegment[]) => { const k = e.kick ? offbeatScore(gridBeats(segs, a, b).map((x) => x.time), kickAtOf(e.kick, e.fps)) : null; return k ? r2(k.ratio) : NaN }
+  return { pAlinear: pA, rbAlinear: rbA, pFuerza: r2(p.f), rbFuerza: r2(rb.f), pMedio: r2(pM.f), rbMedio: r2(rbM.f), pPeorMs: Math.round(p.peor), rbPeorMs: Math.round(rb.peor), pUno: r2(pu.enUno), rbUno: r2(ru.enUno), pAtaque: ours ? ataque(y, ours, a, b) : NaN, rbAtaque: ataque(y, theirs, a, b), pBombo: ours ? bombo(ours) : NaN, rbBombo: bombo(theirs), gana, ganaUno }
 }
 
 /** Cómo se relacionan dos BPM: igual (±0,06), cerca (±0,5), cerca2 (±2), doble, mitad, 3:2, 2:3 u otro. */

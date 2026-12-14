@@ -44,7 +44,7 @@ beforeAll(async () => {
   await lib.scan()
   changes = new Changes(lib.db, (i) => lib.trackPath(i), ffmpeg, path.join(dir, 'resguardo'))
   const playlists = new Playlists(lib.db, (i) => lib.trackPath(i))
-  hist = new History(lib.db, { changes, trash: new Trash(lib.db, rootPath, playlists), organizer: new Organizer(lib.db, rootPath), replacer: new Replacer(lib.db, rootPath, ffprobe, ffmpeg), improver: new Improver(lib.db), rootPath })
+  hist = new History(lib.db, { changes, trash: new Trash(lib.db, rootPath, playlists), organizer: new Organizer(lib.db, rootPath), replacer: new Replacer(lib.db, rootPath, ffprobe!, ffmpeg), improver: new Improver(lib.db), rootPath })
 })
 afterEach(() => { vi.restoreAllMocks(); setBackupDir(lib.db, null) })
 afterAll(() => { lib.close(); fs.rmSync(dir, { recursive: true, force: true }) })
@@ -103,7 +103,7 @@ describe('respaldo antes de escribir', () => {
     const realOpen = fs.openSync, realWrite = fs.writeSync
     const bad = new Map<number, number>()
     vi.spyOn(fs, 'openSync').mockImplementation(((f: fs.PathLike, flags?: fs.OpenMode, mode?: fs.Mode) => {
-      const fd = realOpen(f, flags, mode)
+      const fd = realOpen(f, flags as fs.OpenMode, mode)
       if (String(f).endsWith('cambios.paila') && flags === 'a') bad.set(fd, 0)
       return fd
     }) as typeof fs.openSync)

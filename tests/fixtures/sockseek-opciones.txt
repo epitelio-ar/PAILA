@@ -1,4 +1,4 @@
-# Las opciones de sockseek 3.1.0-napia.2 (el que va en el instalador), sacadas de `sockseek --help all` el 08/12/2026; el 10/12 se sumó --wildcard-retry.
+# Las opciones de sockseek 3.1.0-napia.8 (el que va en el instalador), sacadas de `sockseek --help all` el 08/12/2026; el 10/12 se sumó --wildcard-retry, el 11/12 --announced-check y --user-notes, y el 13/12 --workflow-id y las de compartir (--share, --upload-slots, --upload-speed-limit-kib, --share-pause-file, --share-log).
 # tests/napia-opciones.test.ts compara con esta lista cada opción que NAPIA le pasa. Si cambia sockseek, regenerarla.
 --aggregate
 --aggregate-length-tol
@@ -10,6 +10,7 @@
 --album-track-count-col
 --album-track-count-max-retries
 --allowed-users
+--announced-check
 --artist-col
 --artist-maybe-wrong
 --banned-users
@@ -116,6 +117,11 @@
 --server-port
 --shared-files
 --shared-folders
+--share
+--upload-slots
+--upload-speed-limit-kib
+--share-pause-file
+--share-log
 --skip-check-cond
 --skip-check-pref-cond
 --skip-mode-music-dir
@@ -142,8 +148,10 @@
 --upgrade-to-album
 --user
 --user-description
+--user-notes
 --verbose
 --wildcard-retry
+--workflow-id
 --write-index
 --write-playlist
 --youtube-key

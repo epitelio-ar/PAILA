@@ -1,14 +1,21 @@
-// Separar voz: lo que se baja aparte a <datos>/modelos/separar-voz, verificado por huella: el modelo (MDX-Net Inst_HQ_3, de
-// UVR, licencia MIT, pide crédito) y onnxruntime-node (Microsoft, MIT), el motor que lo corre en el procesador. De
-// onnxruntime-node se saca solo lo de este sistema, sin DirectML (no hace falta): unos 30 MB de los 114 que pesa el paquete.
+// Separar voz: lo que se baja aparte a <datos>/modelos/separar-voz, verificado por huella (SHA-256), siempre de una versión
+// fija de su lugar de origen: los modelos de cada modo y onnxruntime-node (Microsoft, MIT), el motor que los corre en el
+// procesador. De onnxruntime-node se saca solo lo de este sistema, sin DirectML (no hace falta): unos 30 MB de los 114 que pesa
+// el paquete. DirectML.dll (la placa de video en Windows) se saca solo si se pide "Probar la placa de video" (stems/placa.ts).
+// Elegidos por el autor escuchando, el 13/12 (docs/pruebas/2026-12-13-separadores.md):
+// - Separar voz y Separar en 4: SCNet (starrytong, MIT), 13 MB. En 4, con la limpieza del bajo (stems/limpieza.ts).
+// - Voz, la opción lenta: el BS-RoFormer de anvuew (GPL-3.0), 104 MB.
+// En 4 no hay "máxima calidad": SCNet-large mejora poco (sobre todo la batería, ~1 dB) y tarda ~4 veces más con 2,6 veces la
+// memoria (el autor, 13/12). Los de antes (MDX-Net Inst_HQ_3 y HT-Demucs, cuyos pesos son "solo para investigación")
+// ya no se usan: si quedaron bajados, la sección ofrece borrarlos (VIEJOS).
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { textos } from '@paila/shared/idioma'
+import type { StemsModo } from '@paila/shared/types'
 
 export const STEMS_DIR = 'separar-voz'
-export const STEMS_MODEL = 'UVR-MDX-NET-Inst_HQ_3.onnx'
 const ORT = 'onnxruntime-node'
 const NAPI = `bin/napi-v6/${process.platform}/${process.arch}/`
 /** Lo de onnxruntime-node que no hace falta (la placa de video por DirectML, en Windows). */
@@ -21,39 +28,67 @@ export interface StemsFile {
   sha256: string
   /** Es un paquete de npm (.tgz): se abre en npm/node_modules/<paquete> y el .tgz se borra. */
   paquete?: string
+  /** Para los créditos (scripts/licencias.ts y la sección): qué es, de quién y con qué licencia. */
+  nombre?: string
+  autor?: string
+  licencia?: string
+  /** La página del original (los pesos o el código). */
+  origen?: string
 }
 
-/** Lo que se baja, con su tamaño y su huella. Las versiones son fijas: si cambia la huella, no se usa. El primero es el modelo. */
-export const STEMS_FILES: StemsFile[] = [
-  { file: STEMS_MODEL, url: 'https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR-MDX-NET-Inst_HQ_3.onnx', bytes: 66759214, sha256: '317554b07fe1ea5279a77f2b1520a41ea4b93432560c4ffd08792c30fddf9adc' },
-  { file: 'onnxruntime-node-1.30.0.tgz', url: 'https://registry.npmjs.org/onnxruntime-node/-/onnxruntime-node-1.30.0.tgz', bytes: 113507888, sha256: '6e3390d6b783e7be946fad629292799da28d0b42f84856e50d2c1b0383291e75', paquete: ORT },
-  { file: 'onnxruntime-common-1.30.0.tgz', url: 'https://registry.npmjs.org/onnxruntime-common/-/onnxruntime-common-1.30.0.tgz', bytes: 66795, sha256: '7906c439e0d3e0f4048caa23b64cdfadc0f455c377f579ce1ab2a4b778f07d5f', paquete: 'onnxruntime-common' },
+/** El motor (onnxruntime-node y su parte común, de npm): el mismo para todos los modelos. */
+export const MOTOR: StemsFile[] = [
+  { file: 'onnxruntime-node-1.30.0.tgz', url: 'https://registry.npmjs.org/onnxruntime-node/-/onnxruntime-node-1.30.0.tgz', bytes: 113507888, sha256: '6e3390d6b783e7be946fad629292799da28d0b42f84856e50d2c1b0383291e75', paquete: ORT, nombre: 'onnxruntime-node 1.30.0', autor: 'Microsoft', licencia: 'MIT', origen: 'https://github.com/microsoft/onnxruntime' },
+  { file: 'onnxruntime-common-1.30.0.tgz', url: 'https://registry.npmjs.org/onnxruntime-common/-/onnxruntime-common-1.30.0.tgz', bytes: 66795, sha256: '7906c439e0d3e0f4048caa23b64cdfadc0f455c377f579ce1ab2a4b778f07d5f', paquete: 'onnxruntime-common', nombre: 'onnxruntime-common 1.30.0', autor: 'Microsoft', licencia: 'MIT', origen: 'https://github.com/microsoft/onnxruntime' },
 ]
 
-/** Lo que se baja en total (para el botón "Bajar"). */
+/** SCNet (Separar voz y Separar en 4): el ONNX int8 de audiojs, en su versión fija. */
+export const SCNET: StemsFile = {
+  file: 'scnet.int8.onnx', url: 'https://huggingface.co/audiojs/scnet/resolve/e71bcdb42bce1d62b7fae25ba90fcbcf90f73f46/scnet.int8.onnx',
+  bytes: 12900277, sha256: '98228931494151762a1c4ab1ec7899a894b1f81fd4a509921a9d2f9bacc50845',
+  nombre: 'SCNet', autor: 'starrytong (pesos y código); conversión a ONNX de audiojs', licencia: 'MIT', origen: 'https://github.com/starrytong/SCNet',
+}
+/**
+ * El BS-RoFormer de anvuew (voz, la opción lenta). No hay un ONNX publicado por su autor: es bs_roformer_ft1_anvuew_sdr_12.55.ckpt
+ * (anvuew/BS-RoFormer @ 24988f47, sha256 60347271…) pasado a ONNX en fp16 con export-roformer.py de audiojs (MIT), y se
+ * reparte desde las versiones del repositorio público de PAILA con su licencia (GPL-3.0) y cómo se convirtió.
+ */
+export const ROFORMER: StemsFile = {
+  file: 'bs-roformer-anvuew-ft1.fp16.onnx', url: 'https://github.com/epitelio-ar/PAILA/releases/download/modelos-separar-1/bs-roformer-anvuew-ft1.fp16.onnx',
+  bytes: 103573252, sha256: '279e70dc16510e002472186cc354385cae2978f72fb111df8d8594f4aaebbda1',
+  nombre: 'BS-RoFormer ft1', autor: 'anvuew (pesos); conversión a ONNX hecha para PAILA', licencia: 'GPL-3.0', origen: 'https://huggingface.co/anvuew/BS-RoFormer',
+}
+
+/** El modelo de cada modo (el primero de su lista) y lo que se baja para él, con su tamaño y su huella. */
+export const ARCHIVOS: Record<StemsModo, StemsFile[]> = {
+  voz: [SCNET, ...MOTOR],
+  vozmax: [ROFORMER, ...MOTOR],
+  cuatro: [SCNET, ...MOTOR],
+}
+export const MODELO_DE: Record<StemsModo, string> = { voz: SCNET.file, vozmax: ROFORMER.file, cuatro: SCNET.file }
+/** Lo de Separar voz (el de todos los días). */
+export const STEMS_FILES = ARCHIVOS.voz
+export const STEMS_MODEL = SCNET.file
+/** Lo que se baja en total para Separar voz (para el botón "Bajar"). */
 export const STEMS_BYTES = STEMS_FILES.reduce((s, f) => s + f.bytes, 0)
+/** Todo lo que se puede bajar, una vez cada archivo (para los créditos). */
+export const TODOS: StemsFile[] = [...new Map(Object.values(ARCHIVOS).flat().map((f) => [f.file, f])).values()]
 
 /**
- * Separar en 4 (opcional, aparte): HT-Demucs v4 (Meta, MIT) en un solo ONNX con los pesos en fp16 (adowu/htdemucs-onnx, MIT).
- * Usa el mismo onnxruntime-node: si ya se bajó para Separar voz, solo se baja el modelo.
+ * Los modelos de antes, que PAILA ya no usa: MDX-Net Inst_HQ_3 (Separar voz hasta el 13/12) y HT-Demucs y sus cuatro
+ * especialistas (Separar en 4 y máxima calidad; sus pesos son "solo para investigación", según su autor). Si alguien los tenía
+ * bajados, la sección ofrece borrarlos de la carpeta de modelos (no toca la música ni lo que ya se separó con ellos).
  */
-export const CUATRO_MODEL = 'htdemucs_fp16weights.onnx'
-export const CUATRO_FILES: StemsFile[] = [
-  { file: CUATRO_MODEL, url: 'https://huggingface.co/adowu/htdemucs-onnx/resolve/main/htdemucs_fp16weights.onnx', bytes: 165612636, sha256: 'd05c269d0178d2a72ad484b10b11dd370193fc923201c3b27a99f848745db70a' },
-  ...STEMS_FILES.slice(1),
-]
-export const CUATRO_BYTES = CUATRO_FILES.reduce((s, f) => s + f.bytes, 0)
-
-/** Máxima calidad (opcional, aparte): los cuatro especialistas de htdemucs_ft (StemSplitio/htdemucs-ft-onnx, MIT), en el orden de DEMUCS_PARTES. */
-const FT = 'https://huggingface.co/StemSplitio/htdemucs-ft-onnx/resolve/main/'
-export const MAX_MODELS = ['htdemucs_ft_drums.onnx', 'htdemucs_ft_bass.onnx', 'htdemucs_ft_other.onnx', 'htdemucs_ft_vocals.onnx']
-export const MAX_FILES: StemsFile[] = [
-  { file: MAX_MODELS[0], url: FT + MAX_MODELS[0], bytes: 316446953, sha256: 'f76b68af36066e38885b369299b5032a861038f9b49da5aa6cf1c31cfa69cf27' },
-  { file: MAX_MODELS[1], url: FT + MAX_MODELS[1], bytes: 316446953, sha256: '2a74d9283fc2336fcc58d50f87a7080aff57aea372f65cfe3f0211ea1ff16182' },
-  { file: MAX_MODELS[2], url: FT + MAX_MODELS[2], bytes: 316446953, sha256: '90e11806c1bb558ca9d9c7e909d28a2854f7f217982e90482dbed6442513daad' },
-  { file: MAX_MODELS[3], url: FT + MAX_MODELS[3], bytes: 316446953, sha256: '8c5d5e2da1f27050240bb80236673307ee3b40d4b064066d9350f4d64bfd544d' },
-  ...STEMS_FILES.slice(1),
-]
+export const VIEJOS = ['UVR-MDX-NET-Inst_HQ_3.onnx', 'htdemucs_fp16weights.onnx', 'htdemucs_ft_drums.onnx', 'htdemucs_ft_bass.onnx', 'htdemucs_ft_other.onnx', 'htdemucs_ft_vocals.onnx']
+/** Los modelos viejos que siguen en la carpeta, y cuánto ocupan. */
+export function viejos(dir: string): { files: string[]; bytes: number } {
+  const files: string[] = []
+  let bytes = 0
+  for (const f of VIEJOS) { try { const st = fs.statSync(path.join(dir, f)); if (st.isFile()) { files.push(f); bytes += st.size } } catch { /* no está */ } }
+  return { files, bytes }
+}
+/** Borra los modelos viejos (solo esos nombres, solo en la carpeta de modelos). */
+export function quitarViejos(dir: string) { for (const f of VIEJOS) fs.rmSync(path.join(dir, f), { force: true }) }
 
 const T = textos({
   distinto: { es: (f: string) => `${f} no llegó igual al original: no se usa. Probá bajarlo de nuevo.`, en: (f: string) => `${f} didn't arrive identical to the original: it isn't used. Try downloading it again.` },
@@ -62,14 +97,18 @@ const T = textos({
   sinSistema: { es: 'Separar voz todavía no anda en este sistema', en: "Voice separation doesn't work on this system yet" },
 })
 
-/** Qué guardar de cada paquete (la ruta adentro de su carpeta, o null). */
-function guardar(paquete: string, entry: string): string | null {
+/** "Probar la placa de video" (stems/placa.ts): de lo que sobra, solo DirectML.dll, y verificado por su propia huella. */
+export const DIRECTML = { file: 'DirectML.dll', bytes: 18527584, sha256: '234e8898778cdec88d3cb0539508273494082812c968699f3de665a018971625' }
+
+/** Qué guardar de cada paquete (la ruta adentro de su carpeta, o null). Con `placa`, también DirectML.dll. */
+function guardar(paquete: string, entry: string, placa = false): string | null {
   const rel = entry.replace(/^package\//, '')
   if (rel.includes('..') || rel.startsWith('/')) return null
   if (rel === 'package.json' || rel === 'LICENSE') return rel
   if (paquete === ORT) {
     if (/^dist\/[^/]+\.js$/.test(rel)) return rel
-    if (rel.startsWith(NAPI) && !rel.slice(NAPI.length).includes('/') && !SOBRA.test(rel.slice(NAPI.length))) return rel
+    const f = rel.slice(NAPI.length)
+    if (rel.startsWith(NAPI) && !f.includes('/') && (!SOBRA.test(f) || (placa && f === DIRECTML.file))) return rel
     return null
   }
   return /^dist\/cjs\/.+\.(js|json)$/.test(rel) ? rel : null
@@ -77,6 +116,10 @@ function guardar(paquete: string, entry: string): string | null {
 
 /** El binario de onnxruntime-node para este sistema (si el paquete no lo trae, Separar voz no anda acá). */
 const binding = (dir: string) => path.join(dir, 'npm', 'node_modules', ORT, ...NAPI.split('/').filter(Boolean), 'onnxruntime_binding.node')
+/** DirectML.dll, al lado del binario (onnxruntime la busca ahí solo si se le pide la placa). */
+export const directml = (dir: string) => path.join(path.dirname(binding(dir)), DIRECTML.file)
+/** ¿Está DirectML.dll, con su tamaño justo? (la huella se mira al bajarla) */
+export const placaLista = (dir: string, bytes = DIRECTML.bytes) => { try { return fs.statSync(directml(dir)).size === bytes } catch { return false } }
 
 /** ¿Está el motor (onnxruntime-node) para este sistema? */
 export const motorListo = (dir: string) => fs.existsSync(binding(dir)) && fs.existsSync(path.join(dir, 'npm', 'node_modules', 'onnxruntime-common', 'package.json'))
@@ -140,17 +183,19 @@ export async function sacarTgz(file: string, dest: string, keep: (entry: string)
 export type FetchLike = (url: string) => Promise<{ ok: boolean; status: number; body: ReadableStream<Uint8Array> | null }>
 
 /**
- * Baja lo que falta a `dir`, de a un archivo, verificando tamaño y huella antes de usarlo (a una carpeta "-bajando" al lado;
- * a su lugar recién cuando está bien). Lo que ya está bien no se vuelve a bajar.
+ * Baja lo que falta a `dir`, de a un archivo, verificando tamaño y huella antes de usarlo (a una carpeta "-bajando-…" al lado,
+ * propia de esta llamada: dos bajadas a la vez ya no se borran el archivo a medio bajar una a la otra; revisión del 13/12, M6;
+ * a su lugar recién cuando está bien). Lo que ya está bien no se vuelve a bajar. Con `placa` (la prueba de la placa de
+ * video), el motor se vuelve a abrir con DirectML.dll si no la tenía, y DirectML.dll se verifica por su huella.
  */
-export async function bajarStems(dir: string, fetch: FetchLike, on: { progress?: (bytes: number, total: number) => void; cancelled?: () => boolean } = {}, files: StemsFile[] = STEMS_FILES): Promise<void> {
+export async function bajarStems(dir: string, fetch: FetchLike, on: { progress?: (bytes: number, total: number) => void; cancelled?: () => boolean } = {}, files: StemsFile[] = STEMS_FILES, placa: { bytes: number; sha256: string } | null = null): Promise<void> {
   const total = files.reduce((s, f) => s + f.bytes, 0)
-  const tmp = `${dir}-bajando`
-  fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(tmp, { recursive: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const tmp = fs.mkdtempSync(`${dir}-bajando-`)
   let hecho = 0
   try {
     for (const f of files) {
-      const listo = f.paquete ? fs.existsSync(path.join(dir, 'npm', 'node_modules', f.paquete, 'package.json')) && (f.paquete !== ORT || fs.existsSync(binding(dir)))
+      const listo = f.paquete ? fs.existsSync(path.join(dir, 'npm', 'node_modules', f.paquete, 'package.json')) && (f.paquete !== ORT || (fs.existsSync(binding(dir)) && (!placa || placaLista(dir, placa.bytes))))
         : (() => { try { return fs.statSync(path.join(dir, f.file)).size === f.bytes } catch { return false } })()
       if (listo) { hecho += f.bytes; on.progress?.(hecho, total); continue }
       const r = await fetch(f.url)
@@ -172,9 +217,14 @@ export async function bajarStems(dir: string, fetch: FetchLike, on: { progress?:
       if (f.paquete) {
         const to = path.join(dir, 'npm', 'node_modules', f.paquete)
         fs.rmSync(to, { recursive: true, force: true })
-        await sacarTgz(part, to, (e) => guardar(f.paquete!, e))
+        await sacarTgz(part, to, (e) => guardar(f.paquete!, e, !!placa))
         fs.rmSync(part, { force: true })
         if (f.paquete === ORT && !fs.existsSync(binding(dir))) throw new Error(T.sinSistema)
+        if (f.paquete === ORT && placa) {
+          const dll = fs.existsSync(directml(dir)) ? fs.readFileSync(directml(dir)) : null
+          if (!dll) throw new Error(T.sinSistema)
+          if (dll.length !== placa.bytes || crypto.createHash('sha256').update(dll).digest('hex') !== placa.sha256) { fs.rmSync(directml(dir), { force: true }); throw new Error(T.distinto(DIRECTML.file)) }
+        }
       } else fs.renameSync(part, path.join(dir, f.file))
       hecho += f.bytes
     }
@@ -185,10 +235,12 @@ export async function bajarStems(dir: string, fetch: FetchLike, on: { progress?:
   }
 }
 
-/** Saca solo el modelo de 4 (el motor queda para Separar voz). */
-export function quitarCuatro(dir: string) { fs.rmSync(path.join(dir, CUATRO_MODEL), { force: true }) }
-/** Saca solo los de máxima calidad. */
-export function quitarMax(dir: string) { for (const f of MAX_MODELS) fs.rmSync(path.join(dir, f), { force: true }) }
+/** Saca solo el modelo de un modo (el motor y los modelos que usan otros modos quedan). 'voz' saca todo (quitarStems). */
+export function quitarModelo(dir: string, modo: StemsModo) {
+  if (modo === 'voz') return quitarStems(dir)
+  const usados = new Set((Object.keys(MODELO_DE) as StemsModo[]).filter((m) => m !== modo).map((m) => MODELO_DE[m]))
+  if (!usados.has(MODELO_DE[modo])) fs.rmSync(path.join(dir, MODELO_DE[modo]), { force: true })
+}
 /** Lo que falta bajar de un juego (el motor puede estar ya, de otro modo). */
 export function faltaBajar(dir: string, files: StemsFile[]): number {
   return files.reduce((n, f) => {
@@ -197,8 +249,14 @@ export function faltaBajar(dir: string, files: StemsFile[]): number {
   }, 0)
 }
 
-/** Saca todo lo bajado (Configuración → Quitar). */
+/**
+ * Saca todo lo bajado (Configuración → Quitar), con lo que haya quedado de una bajada cortada («-bajando», «-bajando-…»). Quien
+ * llama se fija antes que nadie esté bajando ni usando el motor (ipc/separar.ts, motorOcupado).
+ */
 export function quitarStems(dir: string) {
   fs.rmSync(dir, { recursive: true, force: true })
-  fs.rmSync(`${dir}-bajando`, { recursive: true, force: true })
+  const padre = path.dirname(dir), base = `${path.basename(dir)}-bajando`
+  let hijos: string[] = []
+  try { hijos = fs.readdirSync(padre) } catch { /* no hay carpeta */ }
+  for (const n of hijos) if (n === base || n.startsWith(`${base}-`)) fs.rmSync(path.join(padre, n), { recursive: true, force: true })
 }

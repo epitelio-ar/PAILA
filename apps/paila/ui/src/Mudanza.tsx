@@ -2,13 +2,13 @@
 // muestra cuántos temas encuentra en cada carpeta antes de confirmar. Los textos, en castellano e inglés, en T.
 import { useEffect, useRef, useState } from 'react'
 import type { MudanzaAbierto, MudanzaConteos, MudanzaEmparejado } from '@paila/shared/types'
-import { Aviso, Boton, Cabecera, Casilla, Info, Ventana } from '@paila/diseno'
+import { Aviso, Boton, Cabecera, Casilla, Info, Ventana, Cargando } from '@paila/diseno'
 import { bytes } from './format'
 import { cant, fecha, num, textos } from '@paila/shared/idioma'
 import { toast } from './toast'
 
 /** Cómo se llama cada servicio (el archivo guarda su nombre interno). */
-const SERVICIO: Record<string, string> = { discogs: 'Discogs', acoustid: 'AcoustID', audd: 'AudD', lastfm: 'Last.fm' }
+const SERVICIO: Record<string, string> = { discogs: 'Discogs', acoustid: 'AcoustID', audd: 'AudD' }
 const servicios = (s: string[]) => s.map((x) => SERVICIO[x] ?? x).join(', ')
 
 const T = textos({
@@ -23,7 +23,7 @@ const T = textos({
   traer: { es: 'Traer de otra compu…', en: 'Bring from another computer…' },
   traerTitulo: { es: 'Traer de otra compu', en: 'Bring from another computer' },
   traerTip: { es: 'Abre el archivo .paila que armaste en la otra compu.', en: 'Opens the .paila file you made on the other computer.' },
-  claves: { es: 'Las claves de los servicios (Discogs, AcoustID, Last.fm…) nunca van en el archivo: en la otra compu se pegan de nuevo.', en: 'Service keys (Discogs, AcoustID, Last.fm…) never go in the file: paste them again on the other computer.' },
+  claves: { es: 'Las claves de los servicios (Discogs, AcoustID, AudD…) nunca van en el archivo: en la otra compu se pegan de nuevo.', en: 'Service keys (Discogs, AcoustID, AudD…) never go in the file: paste them again on the other computer.' },
   exportado: {
     es: (archivo: string, tam: string, claves: string[]) => `Listo: ${archivo} (${tam}).${claves.length ? ` No lleva tus claves de ${servicios(claves)}: en la otra compu pegalas de nuevo en Configuración.` : ''}`,
     en: (archivo: string, tam: string, claves: string[]) => `Done: ${archivo} (${tam}).${claves.length ? ` Your ${servicios(claves)} keys are not included: paste them again in Settings on the other computer.` : ''}`,
@@ -136,7 +136,7 @@ function Traer({ abierto, onClose }: { abierto: MudanzaAbierto; onClose: () => v
           <div key={c.rootId} className="box">
             <div className="box-head"><span className="muted small">{T.estaba}</span> <b>{c.origen}</b>{c.disco && <span className="muted small"> ({c.disco})</span>} <span className="muted small">· {T.temas(c.temas)}</span></div>
             <div className="keybox">
-              {p === 'buscando' && <p className="muted small">{T.buscando}</p>}
+              {p === 'buscando' && <Cargando>{T.buscando}</Cargando>}
               {typeof p === 'string' && p !== 'buscando' && <Aviso tone="error">{p}</Aviso>}
               {e && (<>
                 <p><b>{T.encontre(c.temas - e.faltan, c.temas)}</b> {T.en} <b>{e.carpeta}</b> <Info tip={T.como} /></p>

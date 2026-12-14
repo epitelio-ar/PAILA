@@ -79,7 +79,7 @@ export function energyFrom(feats: number[], m: EnergyModel): number {
 }
 
 /**
- * La energía con lo que oye el modelo de estilos, de fábrica: ajustada el 23/10 a 83 temas de la Música puntuados uno por uno
+ * La energía con lo que oye el modelo de estilos, de fábrica: ajustada el 23/10 a 83 temas de la Música puntuados a mano
  * (provisorio hasta que la persona marque los suyos). Dejando uno afuera acierta a ±1 en el 83 % (la de volumen, bailable
  * y tempo: 69 %) (docs/pruebas/2026-10-23-partes-energia-estilo.md).
  */

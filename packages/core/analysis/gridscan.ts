@@ -10,6 +10,9 @@ import { fitGrid, type Grid } from './grid'
 import { suggestCues, type CueSuggestion } from './cues'
 import { createRequire } from 'node:module'
 import { BT_RATE, beatThisWindows, melSpectrogram, predict, readBeats, type BeatModel } from './beatthis'
+import { kickAtOf, offbeatFixBeats } from './gridkick'
+import { onsets, type Golpes, type Oido } from './gridjuez'
+import { afinar } from './gridfino'
 
 const require = createRequire(import.meta.url)
 const SR = 44100
@@ -71,14 +74,16 @@ export function degaraBeats(mono: Float32Array): number[] {
 }
 
 /**
- * Cuánto bombo entra en cada momento (flujo espectral hasta ~150 Hz, 100 cuadros por segundo) y la energía de cada cuadro.
- * Con el bombo se ve si la grilla quedó en el contratiempo; con la energía, el 1 del compás, la curva por compás y los cues.
+ * Cuánto bombo entra en cada momento (flujo espectral hasta ~150 Hz, 100 cuadros por segundo), la energía de cada cuadro y
+ * el bombo solo (`kick`: la parte percusiva de los graves, ver `kickEnvelope`). Con el bombo se ve si la grilla quedó en
+ * el contratiempo; con la energía, el 1 del compás, la curva por compás y los cues.
  */
-export function envelopes(mono: Float32Array, sr = SR): { bass: Float32Array; energy: Float32Array; fps: number } {
+export function envelopes(mono: Float32Array, sr = SR): { bass: Float32Array; energy: Float32Array; kick: Float32Array; fps: number } {
   const n = sr >= 44100 ? 2048 : 1024, hop = Math.round(sr / 100) // ~21,5 Hz por banda a 44,1 y a 22,05 kHz
   const frames = Math.max(0, Math.floor((mono.length - n) / hop) + 1)
   const fft = getFft(n)
   const bass = new Float32Array(frames), energy = new Float32Array(frames)
+  const low = new Float32Array(frames * KICK_BINS)
   const re = new Float64Array(n), im = new Float64Array(n)
   const bins = 8
   let prev = new Float64Array(bins), cur = new Float64Array(bins)
@@ -86,16 +91,46 @@ export function envelopes(mono: Float32Array, sr = SR): { bass: Float32Array; en
     let e = 0
     for (let i = 0; i < n; i++) { const x = mono[f * hop + i]; re[i] = x * fft.win[i]; im[i] = 0; e += x * x }
     fft.run(re, im)
+    for (let k = 0; k < KICK_BINS; k++) low[f * KICK_BINS + k] = Math.hypot(re[k], im[k])
     for (let k = 1; k < bins; k++) {
-      cur[k] = Math.log1p(100 * Math.hypot(re[k], im[k]))
+      cur[k] = Math.log1p(100 * low[f * KICK_BINS + k])
       const d = cur[k] - prev[k]
       if (d > 0) bass[f] += d
     }
     energy[f] = e / n
     const t = prev; prev = cur; cur = t
   }
-  return { bass, energy, fps: sr / hop }
+  return { bass, energy, kick: kickEnvelope(low, frames), fps: sr / hop }
 }
+
+/** Cuántas bandas graves (de ~21,5 Hz) se miran para el bombo: hasta ~500 Hz. */
+const KICK_BINS = 24
+
+/**
+ * El bombo solo, cuadro por cuadro: de los graves (~40 a ~200 Hz), la parte percusiva, separada de lo que suena parejo (el
+ * bajo, un colchón) con medianas (HPSS, Fitzgerald 2010). Un golpe de bombo llena de golpe muchas bandas graves en un cuadro
+ * (mediana a lo largo de la frecuencia); una nota del bajo es una banda sola que dura (mediana a lo largo del tiempo). Así un
+ * bajo que pega en el contratiempo (el house, el reggaetón) no se confunde con el bombo, cosa que sí pasa con `bass`.
+ * `low`: magnitudes de las primeras KICK_BINS bandas de cada cuadro, una fila por cuadro.
+ */
+export function kickEnvelope(low: Float32Array, frames: number): Float32Array {
+  const K = KICK_BINS, kick = new Float32Array(frames), bufP = new Float32Array(13), bufH = new Float32Array(17)
+  const med = (b: Float32Array) => { b.sort(); return b[b.length >> 1] }
+  for (let f = 0; f < frames; f++) {
+    let s = 0
+    for (let k = 2; k <= 9; k++) {
+      for (let j = 0; j < 13; j++) bufP[j] = low[f * K + Math.min(K - 1, Math.max(1, k - 6 + j))]
+      for (let j = 0; j < 17; j++) bufH[j] = low[Math.min(frames - 1, Math.max(0, f - 8 + j)) * K + k]
+      const P = med(bufP), H = med(bufH)
+      s += (P * P / (P * P + H * H + 1e-12)) * low[f * K + k]
+    }
+    kick[f] = s
+  }
+  return kick
+}
+
+/** Lo que se mide del audio para la grilla (`envelopes`); `kick` puede faltar (sin él no se mira el contratiempo de Beat This!). */
+export type Envelopes = { bass: Float32Array; energy: Float32Array; kick?: Float32Array; fps: number }
 
 export interface GridAnalysis {
   grid: Grid | null
@@ -109,29 +144,38 @@ export interface GridAnalysis {
   stages?: { decode: number; model: number; rest: number }
   /** Cuántos pedazos de 29,5 s escuchó Beat This! (3, o el tema entero si el tempo no es parejo o el 1 se corre). */
   windows?: number
+  /** Lo que oye el juez (core/analysis/gridjuez.ts), si se pidió: para comparar con la grilla de Rekordbox. No se guarda. */
+  oido?: Oido
 }
 
-export interface GridJob { ffmpeg: string; file: string }
+/** `judge`: el tema ya tiene grilla de Rekordbox o Serato; se devuelve lo que el juez necesita para elegir entre las dos. */
+export interface GridJob { ffmpeg: string; file: string; judge?: boolean }
 
 /**
  * Lo que hace la grilla con los golpes ya detectados: ajusta la grilla (con los primeros de compás si los hay, si no con
  * los acentos), mide la energía de cada compás y sugiere los cues. Separado para usarlo con degara y con Beat This!.
  */
-export function gridFromBeats(beats: number[], env: ReturnType<typeof envelopes>, duration: number, downbeats?: number[], latency = 0, sparse = false): { grid: Grid | null; barEnergy: number[]; cues: CueSuggestion[] } {
-  const { energy, bass, fps } = env
-  // bombo en ±20 ms de un momento
-  const bassAt = (t: number) => {
-    const c = Math.round(t * fps)
-    let m = 0
-    for (let i = Math.max(0, c - 2); i <= Math.min(bass.length - 1, c + 2); i++) m = Math.max(m, bass[i])
-    return m
-  }
+export function gridFromBeats(beats: number[], env: Envelopes, duration: number, downbeats?: number[], latency = 0, sparse = false): { grid: Grid | null; barEnergy: number[]; cues: CueSuggestion[] } {
+  const { energy, bass, kick, fps } = env
   // energía de los 0,4 s que siguen a un golpe
   const beatEnergy = (t: number) => {
     const a = Math.max(0, Math.round(t * fps)), b = Math.min(energy.length, a + Math.round(0.4 * fps))
     let s = 0
     for (let i = a; i < b; i++) s += energy[i]
     return Math.sqrt(s / Math.max(1, b - a))
+  }
+  // Beat This! siguió el contratiempo (los hi-hats, un bajo que pega en el "y"): el bombo pega a medio golpe de lo que marcó.
+  // Los golpes van al medio (core/analysis/gridkick.ts, E3 del 13/12). Con degara lo mira fitGrid, con los graves (`bassAt`).
+  if (kick && downbeats) {
+    const fix = offbeatFixBeats(beats, downbeats, kickAtOf(kick, fps), beatEnergy)
+    if (fix) { beats = fix.beats; downbeats = fix.downbeats }
+  }
+  // bombo en ±20 ms de un momento
+  const bassAt = (t: number) => {
+    const c = Math.round(t * fps)
+    let m = 0
+    for (let i = Math.max(0, c - 2); i <= Math.min(bass.length - 1, c + 2); i++) m = Math.max(m, bass[i])
+    return m
   }
   const grid = fitGrid(beats, { downbeats, beatEnergy, latency, bassAt, sparse })
   if (!grid) return { grid: null, barEnergy: [], cues: [] }
@@ -169,7 +213,7 @@ export function wholeWindows(dur: number): [number, number][] {
  * recta. Si no y se puede escuchar el tema entero (`whole`: con la placa de video), se escucha todo y la grilla va
  * compás por compás donde el tempo se mueve; con el procesador tardaría minutos, así que queda sin grilla.
  */
-export async function beatThisGrid(dur: number, env: ReturnType<typeof envelopes>, ws: [number, number][], listen: Listen, whole: boolean) {
+export async function beatThisGrid(dur: number, env: Envelopes, ws: [number, number][], listen: Listen, whole: boolean) {
   const got = await listen(ws)
   const r = gridFromBeats(got.beats, env, dur, got.downbeats, BEATTHIS_LATENCY, true)
   if (r.grid || !whole) return r
@@ -205,7 +249,12 @@ export async function analyzeGridBeatThis(job: GridJob, model: BeatModel, fb: Fl
   }
   const env = envelopes(y, BT_RATE)
   const ws = beatThisWindows(dur, windows)
-  const r = await beatThisGrid(dur, env, ws, listen, windows >= 3)
+  const r0 = await beatThisGrid(dur, env, ws, listen, windows >= 3)
+  // el golpe fino: Beat This! marca en cuadros de 20 ms y a veces toda la grilla queda unos ms corrida (gridfino.ts)
+  let ons: Golpes | null = null
+  const golpes = () => (ons ??= onsets(y, BT_RATE))
+  const f = r0.grid ? afinar(y, BT_RATE, r0.grid, golpes) : null
+  const r = f?.ms ? { ...r0, grid: f.grid, cues: r0.cues.map((c) => ({ ...c, time: Math.round((c.time + f.ms / 1000) * 1000) / 1000 })) } : r0
   const pieces = heard
   // para desarrollo: PAILA_GRID_BEATS=<carpeta> guarda los golpes de los pedazos y los del tema entero (scripts/grilla-vivo.ts --golpes)
   const dump = process.env.PAILA_GRID_BEATS
@@ -216,8 +265,9 @@ export async function analyzeGridBeatThis(job: GridJob, model: BeatModel, fb: Fl
     fs.mkdirSync(dump, { recursive: true })
     fs.writeFileSync(`${dump}/${name}.json`, JSON.stringify({ file: job.file, dur, windows: ws, sparse, whole }))
   }
+  const oido = job.judge && env.kick ? { golpes: golpes(), kick: env.kick, fps: env.fps, dur } : undefined
   const ms = Date.now() - t0
-  return { ...r, method: 'beatthis', ms, stages: { decode, model: modelMs, rest: ms - decode - modelMs }, windows: pieces }
+  return { ...r, method: 'beatthis', ms, stages: { decode, model: modelMs, rest: ms - decode - modelMs }, windows: pieces, oido }
 }
 
 /** Grilla con degara: el tema entero, unos segundos por tema. */
@@ -227,5 +277,6 @@ export async function analyzeGrid(job: GridJob): Promise<GridAnalysis> {
   const beats = degaraBeats(mono)
   const env = envelopes(mono)
   const r = gridFromBeats(beats, env, mono.length / SR, undefined, DEGARA_LATENCY)
-  return { ...r, method: 'degara', ms: Date.now() - t0 }
+  const oido = job.judge ? { golpes: onsets(mono, SR), kick: env.kick, fps: env.fps, dur: mono.length / SR } : undefined
+  return { ...r, method: 'degara', ms: Date.now() - t0, oido }
 }

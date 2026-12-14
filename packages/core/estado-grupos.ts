@@ -39,7 +39,7 @@ export function nombres(db: Db, dejar: ReadonlySet<number>): GrupoCuenta {
  */
 export function internet(db: Db, dejar: ReadonlySet<number>, fuentes: FuentesActivas = SIN_CLAVES): GrupoCuenta {
   const rows = cleanedRows(db)
-  const sinClaves = () => ({ discogs: null, acoustid: null, audd: null, lastfm: null })
+  const sinClaves = () => ({ discogs: null, acoustid: null, audd: null })
   const ids = new OfficialSearch(db, { ua: '', keys: sinClaves, activas: fuentes }).porBuscar(rows)
   const rels = new Map(temas(db).map((t) => [t.id, t]))
   const falta = rows.filter((r) => ids.has(r.id))

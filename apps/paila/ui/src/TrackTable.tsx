@@ -13,6 +13,7 @@ import { GRADE_HELP, hasFlag } from './problems'
 import { Boton, Info, Nota, filaAlto, useCabina } from '@paila/diseno'
 import { defaultColumns } from '@paila/shared/profile'
 import { useProfile } from './profile'
+import { MenuTema, VistaDj } from './temaAcciones'
 import { useDensidad } from './hooks/useDensidad'
 import { camelotColor } from './camelot'
 import { colorDe, iniciales, useThumb } from './thumbs'
@@ -20,6 +21,8 @@ import { Sello } from './sellos'
 import { useEstilo } from '@paila/diseno'
 import { bpmShown } from './tempo'
 import { T } from './TrackTable.textos'
+import { T as TG } from './grilla.textos'
+import { celdaGrilla, conGrilla } from './grilla'
 
 /** Temas de Música que todavía no tienen la pasada precisa (BPM y tono en gris). */
 const pending = (t: Track) => t.kind === 'musica' && !hasFlag(t, 'dj_precise')
@@ -34,7 +37,6 @@ const djTitle = (t: Track, what: 'bpm' | 'key') => {
 }
 
 export type { SortKey }
-
 interface Column {
   key: SortKey
   label: string
@@ -58,7 +60,7 @@ export const COLUMNS: Column[] = [
     },
   },
   {
-    key: 'grade', label: T.nota, width: '54px', value: V.grade,
+    key: 'grade', label: T.nota, width: '66px', value: V.grade,
     help: T.notaHelp,
     render: (t) => (t.grade ? <Nota grade={t.grade} title={`${t.isLabel || ''}. ${GRADE_HELP[t.grade]}`} /> : notYet(t) ? <Falta /> : null),
   },
@@ -68,6 +70,10 @@ export const COLUMNS: Column[] = [
     render: (t) => t.bpm == null ? (t.kind === 'musica' && !t.error && !t.missing ? <Falta dj={!notYet(t)} /> : null) : <span className={hasFlag(t, 'bpm_doubtful') ? 'doubt' : pending(t) ? 'muted' : ''} title={bpmShown(t)!.title ?? djTitle(t, 'bpm')}>
       {hasFlag(t, 'bpm_doubtful') && <Icon name="alert" size={12} className="ic-inline" />}{bpmShown(t)!.text}{hasFlag(t, 'bpm_ok') && !hasFlag(t, 'bpm_doubtful') && <span className="ok-mark"> <Icon name="check" size={12} className="ic-inline" /></span>}
     </span>,
+  },
+  {
+    // la grilla (las marcas de cada golpe): está en PAILA y viaja al exportar; «Falta» en los que «Grilla y cues» puede calcular
+    key: 'grid', label: TG.grilla, width: '74px', value: V.grid, help: TG.queEs, render: celdaGrilla,
   },
   {
     key: 'camelot', label: T.tono, width: '62px', value: V.camelot,
@@ -133,14 +139,14 @@ const CELL_FIELD: Partial<Record<SortKey, [EditableField, keyof Track]>> = {
 /** Columnas que se ven de entrada: las que más se usan para elegir qué escuchar, tocar o arreglar. El resto se activa desde "Columnas". */
 const BASE_COLS: SortKey[] = ['artist', 'title', 'grade', 'album', 'year', 'format', 'kbps']
 /** Las que suman las herramientas para DJ y producción (el orden de la tabla es el de COLUMNS, no el de esta lista). */
-const DJ_COLS: SortKey[] = ['bpm', 'camelot']
+const DJ_COLS: SortKey[] = ['bpm', 'grid', 'camelot']
 
 /** Qué columnas se ven (se acuerda en esta compu). `setAll`: las de una vista guardada (null = las de fábrica del perfil). */
 export function useColumns(): [Set<SortKey>, (k: SortKey) => void, (keys: SortKey[] | null) => void] {
   const { djTools } = useProfile()
   const fromProfile = () => new Set(defaultColumns(djTools, BASE_COLS, DJ_COLS))
   const [shown, setShown] = useState<Set<SortKey>>(() => {
-    try { const v = JSON.parse(localStorage.getItem('paila.cols') ?? 'null') as SortKey[] | null; if (v?.length) return new Set(v) } catch { /* sin almacenamiento */ }
+    try { const v = JSON.parse(localStorage.getItem('paila.cols') ?? 'null') as SortKey[] | null; if (v?.length) return new Set(conGrilla(v)) } catch { /* sin almacenamiento */ }
     return fromProfile()
   })
   // al prender o apagar las herramientas para DJ, las columnas vuelven a las de fábrica (lo elegido a mano se borra al guardarlas)
@@ -197,9 +203,10 @@ interface Props {
   /** Las columnas que se ven (useColumns, en App: las usan las vistas guardadas y "A Excel"). */
   shown: Set<SortKey>
   onToggleCol: (k: SortKey) => void
+  sinMusica?: boolean // ningún archivo (base nueva o carpeta vacía): el vacío lo dice, no sugiere otra búsqueda
 }
 
-export default function TrackTable({ rows, sort, onSort, selected, multi, dragIds, pending, onEdit, onSelect, onOpen, shown, onToggleCol: toggleCol }: Props) {
+export default function TrackTable({ rows, sort, onSort, selected, multi, dragIds, pending, onEdit, onSelect, onOpen, shown, onToggleCol: toggleCol, sinMusica }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null)
   // en una ventana angosta la tabla se desplaza de costado: el encabezado la acompaña (antes quedaba quieto, desalineado, y
   // empujaba toda la ventana con una segunda barra de desplazamiento; prueba de usabilidad, pantalla chica, 27/10/2026)
@@ -216,6 +223,7 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
   const [editing, setEditing] = useState<{ id: number; key: SortKey } | null>(null)
   const lastClick = useRef({ id: -1, t: 0 })
   const [colsOpen, setColsOpen] = useState(false)
+  const [menu, setMenu] = useState<{ x: number; y: number; ids: number[] } | null>(null) // clic derecho sobre un tema
   const [tapas, setTapas] = useTapas()
   const cols = useMemo(() => temaUnido(COLUMNS.filter((c) => shown.has(c.key)), compacta), [shown, compacta])
   const tapaW = compacta ? (cabina ? 34 : 26) : (cabina ? 50 : 40)
@@ -250,6 +258,7 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
               <Boton size="sm" variant={compacta ? 'primary' : 'ghost'} onClick={() => setCompacta(true)}><Icon name="compacta" size={14} /> {T.compacta}</Boton>
             </div>
             <label><input type="checkbox" checked={tapas} onChange={() => setTapas(!tapas)} />{T.tapas}</label>
+            <VistaDj />
             <b className="small">{T.columnas}</b>
             {COLUMNS.map((c) => <label key={c.key}><input type="checkbox" checked={shown.has(c.key)} onChange={() => toggleCol(c.key)} />{c.label}</label>)}
           </div>
@@ -289,6 +298,7 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
                 draggable={!editing}
                 onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(dragIds(t.id))); e.dataTransfer.effectAllowed = 'copy' }}
                 onDoubleClick={() => { setEditing(null); onOpen(t.id) }}
+                onContextMenu={(e) => { if (t.missing) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, ids: dragIds(t.id) }) }}
               >
                 {tapas && <div className="td td-tapa"><TapaFila t={t} /></div>}
                 {cols.map((c) => {
@@ -319,8 +329,9 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
           })}
         </div>
         {!rows.ids.length && rows.loading && <div className="center"><div className="spinner" /></div>}
-        {!rows.ids.length && !rows.loading && <EmptyState title={T.nadaT}>{T.nada}</EmptyState>}
+        {!rows.ids.length && !rows.loading && <EmptyState title={sinMusica ? T.sinMusicaT : T.nadaT}>{sinMusica ? T.sinMusica : T.nada}</EmptyState>}
       </div>
+      <MenuTema menu={menu} onClose={() => setMenu(null)} />
     </div>
   )
 }

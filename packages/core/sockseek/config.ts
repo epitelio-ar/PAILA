@@ -5,13 +5,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 export interface FindEnv {
-  /** %LOCALAPPDATA%, %APPDATA%, la carpeta del usuario y el PATH. */
-  localAppData?: string
+  /** %APPDATA% y la carpeta del usuario (para la config de sockseek). */
   appData?: string
   home?: string
-  pathVar?: string
-  /** El que eligió la persona (guardado en la config de NAPIA). */
-  chosen?: string | null
+  /** Solo para probar: otro sockseek (la variable NAPIA_SOCKSEEK; no hay pantalla para elegirlo). */
+  prueba?: string | null
   /** Carpetas donde puede estar el sockseek con freno de NAPIA (su carpeta de datos, la del programa instalado). */
   frenoDirs?: string[]
 }
@@ -19,7 +17,7 @@ export interface FindEnv {
 const isFile = (f: string) => { try { return fs.statSync(f).isFile() } catch { return false } }
 
 /**
- * El sockseek con freno de NAPIA (apps/napia/sockseek-freno): su versión termina en "napia" (3.1.0-napia.2;
+ * El sockseek con freno de NAPIA (apps/napia/sockseek-freno): su versión termina en "napia" (3.1.0-napia.5;
  * el instalador lleva esa justa: VERSION_SOCKSEEK en scripts/preparar-instalador.mjs). Frena las
  * miles de conexiones que abre cada búsqueda con el puerto cerrado, que traban muchos routers (ver router.ts).
  */
@@ -36,19 +34,56 @@ export function aceptaComodin(version: string | null): boolean {
   return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 2)
 }
 
+/**
+ * Usa los datos de cada resultado (desde 3.1.0-napia.3, 11/12/2026; docs/pruebas/2026-12-11-napia-sin-truchos.md): entiende
+ * `--announced-check` (un «320» que pesa como un 192 vale 192; lo que no cierra va al fondo) y `--user-notes <archivo>` (los
+ * usuarios que NAPIA prefiere, deja al fondo o no usa: fama.ts), y con `--progress-json` dice lo que anunciaba cada archivo que
+ * empieza a bajar. Uno más viejo no arranca con una opción que no conoce: por eso se mira la versión.
+ */
+export function aceptaDatos(version: string | null): boolean {
+  const m = /^3\.1\.(\d+)-napia\.(\d+)/i.exec(version ?? '')
+  return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 3)
+}
+
+/**
+ * Puede dejar una sola conexión a Soulseek prendida (desde 3.1.0-napia.4, 13/12/2026; docs/pruebas/2026-12-13-conexion-unica.md):
+ * entiende `--workflow-id` con `--remote` (para cancelar un trabajo en el servidor) y, en modo servidor, no vuelve a entrar
+ * solo si lo echan. NAPIA la usa recién desde 3.1.0-napia.6 (clave.patch): el servidor pide la clave de la sesión y no corre
+ * comandos (revisión de código del 13/12, M1); con la 4 o la 5 su API queda abierta a cualquier programa de la PC. Con otro
+ * sockseek, NAPIA abre uno por corrida, como siempre.
+ */
+export function aceptaConexion(version: string | null): boolean {
+  const m = /^3\.1\.(\d+)-napia\.(\d+)/i.exec(version ?? '')
+  return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 6)
+}
+
+/**
+ * Puede compartir una carpeta (desde 3.1.0-napia.5, 13/12/2026; apps/napia/sockseek-freno/compartir.patch): `--share`,
+ * `--upload-slots`, `--upload-speed-limit-kib` y `--share-pause-file`. Con otro sockseek, NAPIA no comparte. Se comparte desde el
+ * servidor de la conexión única, así que también tiene que servir para eso (desde la napia.6: aceptaConexion).
+ */
+export function aceptaCompartir(version: string | null): boolean {
+  const m = /^3\.1\.(\d+)-napia\.(\d+)/i.exec(version ?? '')
+  return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 5) && aceptaConexion(version)
+}
+
+/** Si sockseek anota cada subida terminada (--share-log, desde la napia.7; compartir.patch). */
+export function aceptaRegistro(version: string | null): boolean {
+  const m = /^3\.1\.(\d+)-napia\.(\d+)/i.exec(version ?? '')
+  return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 7) && aceptaCompartir(version)
+}
+
 /** Cómo se llama el programa: sockseek.exe en Windows, sockseek en Mac. */
 export const SOCKSEEK_EXE = process.platform === 'win32' ? 'sockseek.exe' : 'sockseek'
 
 /**
- * Dónde puede estar sockseek.exe, en orden: el elegido a mano, el con freno de NAPIA, la carpeta de programas del usuario,
- * Program Files y el PATH.
+ * El sockseek de NAPIA: el nuestro, el que viene con NAPIA (o el copiado en su carpeta de datos). Desde el 13/12 NAPIA usa solo
+ * ese (apps/napia/sockseek-freno/ACTUALIZAR.md): ni el de la carpeta de programas, ni el PATH, ni uno elegido a mano. Para
+ * probar otro, solo la variable NAPIA_SOCKSEEK (`prueba`).
  */
 export function findSockseek(env: FindEnv): { exe: string; from: string } | null {
-  const tries: [string | undefined, string][] = [[env.chosen ?? undefined, 'elegido a mano']]
+  const tries: [string | undefined, string][] = [[env.prueba ?? undefined, 'NAPIA_SOCKSEEK']]
   for (const dir of env.frenoDirs ?? []) tries.push([path.join(dir, SOCKSEEK_EXE), 'con freno de NAPIA'])
-  if (env.localAppData) tries.push([path.join(env.localAppData, 'Programs', 'sockseek', 'sockseek.exe'), 'carpeta de programas'])
-  for (const pf of [process.env.ProgramFiles, process.env['ProgramFiles(x86)']]) if (pf) tries.push([path.join(pf, 'sockseek', 'sockseek.exe'), 'Program Files'])
-  for (const dir of (env.pathVar ?? '').split(path.delimiter).filter(Boolean)) tries.push([path.join(dir, 'sockseek.exe'), 'PATH'], [path.join(dir, 'sockseek'), 'PATH'])
   for (const [f, from] of tries) if (f && isFile(f)) return { exe: f, from }
   return null
 }
@@ -86,7 +121,7 @@ const KEYS: Record<string, string> = { user: 'username', username: 'username', p
 export function readConfig(text: string, home = ''): ConfigSummary {
   let section = '', user = '', pass = '', outputDir: string | null = null, onComplete = false, listenPort: number | null = null
   const actions: string[] = []
-  for (const raw of text.replace(/^﻿/, '').split(/\r?\n/)) {
+  for (const raw of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
     const line = raw.trim()
     if (!line || line.startsWith('#')) continue
     const sec = line.match(/^\[(.+)\]$/)

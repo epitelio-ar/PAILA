@@ -19,7 +19,7 @@ const T = textos({ sinRespuesta: { es: 'La placa de video no respondió', en: "T
 
 export type GridEngineKind = 'degara' | 'cpu' | 'gpu'
 export type GridWorkerIn =
-  | { type: 'job'; id: number; ffmpeg: string; file: string; engine: GridEngineKind; modelsDir: string | null; windows: number }
+  | { type: 'job'; id: number; ffmpeg: string; file: string; engine: GridEngineKind; modelsDir: string | null; windows: number; judge?: boolean }
   | { type: 'logits'; req: number; beat?: Float32Array; downbeat?: Float32Array; error?: string }
 export type GridWorkerOut =
   | { type: 'model'; id: number; req: number; spect: Float32Array }
@@ -41,19 +41,20 @@ const filterbank = (dir: string) => {
 }
 
 async function run(m: Extract<GridWorkerIn, { type: 'job' }>): Promise<GridAnalysis> {
-  if (m.engine === 'degara' || !m.modelsDir) return analyzeGrid({ ffmpeg: m.ffmpeg, file: m.file })
+  const job = { ffmpeg: m.ffmpeg, file: m.file, judge: m.judge }
+  if (m.engine === 'degara' || !m.modelsDir) return analyzeGrid(job)
   if (m.engine === 'cpu') {
     cpu ??= loadBeatThis(m.modelsDir)
     const bt = await cpu
     const model: BeatModel = async (spect) => { const r = await bt.model(spect); send({ type: 'alive', id: m.id }); return r }
-    return analyzeGridBeatThis({ ffmpeg: m.ffmpeg, file: m.file }, model, bt.fb, m.windows)
+    return analyzeGridBeatThis(job, model, bt.fb, m.windows)
   }
   const model: BeatModel = (spect) => new Promise((resolve, reject) => {
     const req = nextReq++
     waiting.set(req, { resolve, reject })
     send({ type: 'model', id: m.id, req, spect }, [spect.buffer as ArrayBuffer])
   })
-  return analyzeGridBeatThis({ ffmpeg: m.ffmpeg, file: m.file }, model, filterbank(m.modelsDir), m.windows)
+  return analyzeGridBeatThis(job, model, filterbank(m.modelsDir), m.windows)
 }
 
 function handle(m: GridWorkerIn) {

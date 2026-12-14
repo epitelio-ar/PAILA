@@ -2,6 +2,7 @@
 // VirtualDJ ya conoce conservan todo lo suyo (tags, información, automix); si ya tienen cues puestos por vos, ni siquiera
 // se les cambia la grilla. El BPM va como lo guarda VirtualDJ (segundos por tiempo: 60/BPM) y los tiempos en segundos.
 import path from 'node:path'
+import { generoPrincipal } from '@paila/shared/generos' // varios géneros: los programas de DJ reciben el principal (decisión 13/11)
 import type { DjMarks, Picked } from './rekordbox'
 
 const esc = (s: string | number | null | undefined) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '')
@@ -39,7 +40,7 @@ function scanAndPois(s: VdjSong, pad: string): string[] {
 
 function newSong(s: VdjSong): string {
   const t = s.t
-  const tags = [`Author="${esc(t.artist)}"`, `Title="${esc(t.title ?? path.basename(t.abs, path.extname(t.abs)))}"`, t.genre ? `Genre="${esc(t.genre)}"` : '', t.album ? `Album="${esc(t.album)}"` : '',
+  const tags = [`Author="${esc(t.artist)}"`, `Title="${esc(t.title ?? path.basename(t.abs, path.extname(t.abs)))}"`, generoPrincipal(t.genre) ? `Genre="${esc(generoPrincipal(t.genre)!)}"` : '', t.album ? `Album="${esc(t.album)}"` : '',
     t.track && Number(t.track) ? `TrackNumber="${Number(t.track)}"` : '', t.year && /^\d{4}/.test(t.year) ? `Year="${t.year.slice(0, 4)}"` : '', 'Flag="1"'].filter(Boolean).join(' ')
   return [` <Song FilePath="${esc(winPath(t.abs))}" FileSize="${t.size}">`, `  <Tags ${tags} />`,
     `  <Infos${t.duration ? ` SongLength="${n6(t.duration)}"` : ''}${t.kbps ? ` Bitrate="${t.kbps}"` : ''} />`, ...scanAndPois(s, '  '), ' </Song>'].join('\n')

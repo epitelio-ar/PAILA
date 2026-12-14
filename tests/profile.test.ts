@@ -6,7 +6,7 @@ import path from 'node:path'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { openDb, transaction } from '@paila/core/db'
 import { djSignals } from '@paila/core/djsignals'
-import { DJ_TOOLS_HELP, DJ_TOOLS_NAME, defaultColumns, djOfferReasons, legacyDjTools, parseDjTools, qualityExample, resolveDjTools, type DjSignals } from '@paila/shared/profile'
+import { DJ_TOOLS_HELP, DJ_TOOLS_NAME, DJ_TOOLS_SETTING, defaultColumns, djOfferReasons, legacyDjTools, parseDjTools, qualityExample, resolveDjTools, type DjSignals } from '@paila/shared/profile'
 import { ESTILO_DE_FABRICA, ESTILOS, leerEstilo } from '@paila/diseno'
 
 const ROOT = path.join(__dirname, '..')
@@ -141,24 +141,25 @@ describe('la interfaz: un solo modo, a la vista', () => {
   it('el interruptor está en Configuración y en Ctrl+K (ya no en la barra lateral: decisión del 27/10)', () => {
     expect(read('apps/paila/ui/src/Sidebar.tsx')).not.toMatch(/side-switch|setDjTools/)
     expect(read('apps/paila/ui/src/Settings.tsx')).toContain('setDjTools')
-    expect(read('apps/paila/ui/src/CommandPalette.tsx')).toMatch(/herramientas para DJ y producción/)
-    expect(DJ_TOOLS_NAME).toBe('Herramientas para DJ y producción')
+    expect(read('apps/paila/ui/src/CommandPalette.tsx')).toMatch(/Prender la Vista de DJ/)
+    expect(DJ_TOOLS_NAME).toBe('Vista de DJ') // D201, 13/12; lo guardado sigue siendo `dj_tools`
+    expect(DJ_TOOLS_SETTING).toBe('dj_tools')
     expect(DJ_TOOLS_HELP.length).toBeGreaterThan(40)
   })
 
   it('la sección "DJ y producción" depende de las herramientas; lo demás de la barra no', () => {
     const side = read('apps/paila/ui/src/Sidebar.tsx')
-    expect(side).toContain('partesDe(sec, djTools)')
+    expect(side).toContain('barraDe(sec, djTools)')
     expect(read('apps/paila/ui/src/secciones.ts')).toMatch(/djTools \|\| !SOLO_DJ\.has\(p\)/)
     expect(read('apps/paila/ui/src/Settings.tsx')).toMatch(/profile\.djTools && \([\s\S]*BpmRanges/)
   })
 
-  it('"Carpetas → Playlists" no está en "DJ y producción": va en Llevar, para todos', async () => {
+  it('"Carpetas → Playlists" no está en "DJ y producción": va en Playlists, para todos', async () => {
     const { NAV_GROUPS } = await import('../apps/paila/ui/src/nav')
     const grupo = (id: string) => NAV_GROUPS.find((g) => g.id === id)!
     expect(grupo('dj').items.map((i) => i.page)).not.toContain('folderpl')
     expect(grupo('carry').items.map((i) => i.page)).toContain('folderpl')
-    expect(grupo('carry').title).toBe('Llevar')
+    expect(grupo('carry').title).toBe('Playlists') // la pestaña 3 (D200, 13/12)
   })
 
   it('la oferta pregunta una sola vez y sin tapar nada', () => {

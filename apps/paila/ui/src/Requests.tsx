@@ -3,17 +3,19 @@
 // ListaFaltan.tsx) y lo que está en mala calidad va a «Mejorar calidad». Los probables se confirman a mano. Ver core/requests.ts.
 // Arriba, la caja de búsqueda (DECISIONES 09/12): un tema, lo más escuchado de un artista o una playlist de Deezer; lo elegido
 // entra acá como cualquier lista, y "Bajar con NAPIA" manda solo lo que falta (con el aviso antes de algo grande).
+import { artistaYTitulo } from '@paila/shared/nombre-tema'
+import ExportarLista from './ExportarLista'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { pedidoNuevo } from './pedidoNuevo'
 import type { RequestDecision, RequestDetail, RequestItem, RequestPreview, RequestState, RequestSummary, WantedFormat } from '@paila/shared/types'
-import { aCsv, estimar, type BuscarApi, type Estimacion, type ListaHallada } from '@paila/shared/buscar'
+import { aCsv, dirImagen, widgetDeezer, estimar, type BuscarApi, type Estimacion, type ListaHallada } from '@paila/shared/buscar'
 import type { NapiaList } from '@paila/shared/napia'
 import type { GrupoQueFalta } from '@paila/shared/faltan'
-import { DiscosQueFaltan, FaltanGrupo } from './ListaFaltan'
+import { FaltanGrupo, IrADiscosQueFaltan } from './ListaFaltan'
 import { duration, n } from './format'
 import { toast } from './toast'
 import type { PageKey } from './nav'
-import { Nota, Boton, Info, Cabecera, Rico, BuscarMusica, Aviso, ayudaGrande, textoGrande } from '@paila/diseno'
+import { Nota, Boton, Info, Cabecera, Rico, BuscarMusica, Aviso, ayudaGrande, textoGrande, Cargando } from '@paila/diseno'
 import { fecha, lista } from '@paila/shared/idioma'
 import { notasMalas } from '@paila/shared/nota-mala'
 import { useNotaDesde } from './hooks/useEstado'
@@ -53,6 +55,7 @@ const API_BUSCAR: BuscarApi = {
   marcar: (ts) => window.paila.marcarMusica(ts),
   discografia: (a) => window.paila.discografia(a),
   temasDeDisco: (d, a) => window.paila.temasDeDisco(d, a),
+  disco: (d) => window.paila.discoDeezer(d), tapasDeArtista: (a) => window.paila.tapasDeArtista(a), imagen: (url) => dirImagen('paila', url), escucha: widgetDeezer,
 }
 /** Artista entero, por discos: lo que falta de los discos elegidos va a NAPIA (PAILA no baja). */
 const discosConNapia = async (ls: NapiaList[]) => {
@@ -117,10 +120,10 @@ export default function Requests({ onGo, onOpenPlaylist, onPlaylistsChanged, ope
         </div>
       ) : <div className="row"><Boton variant="ghost" disabled={busy || !text.trim()} onClick={() => run(() => window.paila.previewRequest(text))}>{busy ? T.buscandoBib : T.verQueTengo}</Boton></div>}
 
-      {busy && <p className="muted small">{T.buscandoCada}</p>}
+      {busy && <Cargando>{T.buscandoCada}</Cargando>}
 
       <h3>{T.trajiste}</h3>
-      {past == null && <p className="muted">{T.cargando}</p>}
+      {past == null && <Cargando />}
       {past?.length === 0 && <p className="muted">{T.ninguna}</p>}
       {!!past?.length && <div className="lista-filas">{past.map((r) => (
         <div key={r.id} className={`box ${r.undone ? 'skipped' : ''}`}>
@@ -131,7 +134,7 @@ export default function Requests({ onGo, onOpenPlaylist, onPlaylistsChanged, ope
           {porClave.get(`lista:${r.id}`) && <div className="box-row" style={{ gridTemplateColumns: '1fr', cursor: 'default' }}><FaltanGrupo g={porClave.get(`lista:${r.id}`)!} /></div>}
         </div>
       ))}</div>}
-      <DiscosQueFaltan grupos={faltan} />
+      <IrADiscosQueFaltan grupos={faltan} onIr={() => onGo('sonido')} />
     </div>
   )
 }
@@ -255,11 +258,7 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
         {probables.length > 0 && !undone && <span className="muted small">{T.probablesDespues}</span>}
         {saved && !undone && <>
           {(data as RequestDetail).playlistId != null && counts.falta + counts.baja > 0 && <Boton disabled={!!grande} onClick={() => void toNapia()} title={T.bajarNapiaTip}>{T.bajarNapia(n(counts.falta + counts.baja))}</Boton>}
-          <Boton variant="ghost" onClick={() => exportAs('txt')} title={T.expFaltaTip}>{T.expFalta}</Boton>
-          <Boton variant="ghost" onClick={() => exportAs('csv')} title={T.csvPlanilla}>.csv</Boton>
-          <span className="small muted">{T.paraSockseek}<Info tip={T.sockseekInfo} />:</span>
-          <Boton variant="ghost" size="sm" onClick={() => exportAs('sockseek-txt')}>.txt</Boton>
-          <Boton variant="ghost" size="sm" onClick={() => exportAs('sockseek-csv')}>.csv</Boton>
+          <span title={T.expFaltaTip}><ExportarLista onExportar={(f) => void exportAs(f)} /></span>
           {(data as RequestDetail).playlistId != null && <Boton onClick={() => onOpenPlaylist((data as RequestDetail).playlistId!)} title={T.verPlaylistTip}>{T.verPlaylist}</Boton>}
           {counts.baja > 0 && <Boton variant="ghost" onClick={() => onGo('wishlist')}>{T.verLista}</Boton>}
           {!confirmUndo ? <Boton variant="ghost" className="push-right" onClick={() => setConfirmUndo(true)}>{T.deshacerPedido}</Boton>
@@ -278,7 +277,7 @@ function Review({ data, onClose, onSaved, onGo, onOpenPlaylist }: { data: Data; 
             return (
               <tr key={`${i.position}-${i.id}`} className={i.state === 'falta' ? 'dim' : ''}>
                 <td className="muted">{i.position}</td>
-                <td className="ellipsis" title={`${i.artist} — ${i.title}`}><b>{i.artist || '—'}</b> — {i.title}<span className="muted small">{i.duration ? ` · ${duration(i.duration)}` : ''}</span></td>
+                <td className="ellipsis" title={artistaYTitulo(i.artist, i.title, ' — ')}>{i.artist ? <><b>{i.artist}</b> — </> : null}{i.title}<span className="muted small">{i.duration ? ` · ${duration(i.duration)}` : ''}</span></td>
                 <td>
                   {/* un renglón con lo que hay y otro con el porqué, cortados con "…": el texto entero, al pasar el mouse */}
                   <div className="ellipsis" title={i.file?.rel}>

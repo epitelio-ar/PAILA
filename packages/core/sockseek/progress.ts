@@ -3,6 +3,10 @@
 //   download_progress (solo trae el tamaño, por eso se busca el tema por el tamaño del archivo) y track_state (cómo terminó).
 //   download_start dice de qué usuario se baja (`fuente`): si el archivo resulta trucho, se le pide otra fuente (calidad.ts); y
 //   cómo se llama allá (`archivo`): con ese nombre queda el pedazo a medio bajar, que se revisa mientras baja (muestra.ts).
+//   Desde sockseek 3.1.0-napia.3 trae además lo que ese usuario anuncia del archivo (kbps, duración, frecuencia, bits, lugar
+//   libre, velocidad y cola): queda en `anuncio`, con la nota que se espera (`notaAnticipada`; anuncio.ts). Y se cuenta cuánto
+//   tardó en bajar (`msBajada`): con eso NAPIA aprende de cada usuario (fama.ts).
+//   Desde la 3.1.0-napia.5 (13/12), los primeros 20 resultados de cada tema y cada intento fallido van a `alEvento` (intento.ts).
 // - Por la de errores (stderr), el registro de siempre: la cuenta, "Kicked from server" (otra sesión con la misma cuenta,
 //   por ejemplo SoulseekQt abierto), la pausa de búsquedas de Soulseek y los cortes con otros usuarios, que son normales.
 // - El patrón "no se conecta con nadie": encuentra los temas pero ninguna conexión sale ("Failed to establish a direct or
@@ -13,6 +17,8 @@
 //   el 08/12 con la beta.7 en modo simulado.
 import type { ProblemKind, RunStatus, TrackProgress, TrackState } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
+import { anuncioDe, notaAnticipada } from './anuncio'
+import { candidatosDe, falloDeDatos, type EventoIntento } from './intento'
 
 // Lo que se ve en la pantalla de NAPIA. Los patrones de abajo (en inglés) son lo que escribe sockseek: no se traducen.
 const T = textos({
@@ -85,6 +91,8 @@ export function fraseEn(texto: string, frases: string[]): string | null {
   return frases.find((f) => f.trim() && t.includes(f.toLowerCase().trim())) ?? null
 }
 
+export { falloDe, type Candidato, type EventoIntento, type FalloIntento } from './intento'
+
 export const isEstablishError =(line: string) => /failed to establish a direct or indirect (transfer|message) connection/i.test(line)
 /** Cuántas conexiones fallidas sin ninguna bajada hacen el patrón (mientras baja; al terminar alcanza con 3). */
 const NADIE_DURANTE = 8, NADIE_AL_FINAL = 3
@@ -107,6 +115,7 @@ export class Progress {
   problem: RunStatus['problem'] = null
   log: string[] = []
   summary: { ok: number; failed: number } | null = null
+  alEvento: ((e: EventoIntento) => void) | null = null // quien quiere saber de cada intento (intento.ts)
 
   /** `rows`: las filas de la lista; si ya son temas con su estado (los tramos de core/sockseek/tramos.ts), se usan esos mismos. */
   constructor(rows: (Row | TrackProgress)[]) {
@@ -114,10 +123,14 @@ export class Progress {
     for (const r of this.rows) {
       if (!this.byKey.has(keyOf(r.artist, r.title))) this.byKey.set(keyOf(r.artist, r.title), r)
       if (!this.sinFeat.has(keySinFeat(r.artist, r.title))) this.sinFeat.set(keySinFeat(r.artist, r.title), r)
+      // el que va derecho a un archivo ya mirado: sockseek lo informa con el nombre del archivo (mirado.ts)
+      if (r.alias) this.byKey.set(keyOf('', r.alias), r)
     }
   }
   /** Los mismos temas sin el "feat.": con --remove-ft (args.ts), sockseek los nombra así y no hay que sumarlos como otro tema. */
   private sinFeat = new Map<string, TrackProgress>()
+  /** Cuándo empezó a bajar cada tema de su fuente de ahora (para `msBajada`). */
+  private desde = new WeakMap<TrackProgress, number>()
   /** sockseek 4.0: cada tema tiene su número (jobId) desde el primer aviso. */
   private porJob = new Map<string, TrackProgress>()
 
@@ -174,9 +187,14 @@ export class Progress {
         if (!t) return false
         t.state = 'bajando'; t.percent = 0; t.format = d.extension ?? null; t.fuente = d.username ?? null; t.archivo = d.filename ?? null
         t.bytes = 0; t.total = typeof d.size === 'number' ? d.size : null
+        t.anuncio = anuncioDe(d); t.notaAnticipada = notaAnticipada(t.anuncio); t.msBajada = null
+        this.desde.set(t, Date.now())
         if (typeof d.size === 'number') this.bySize.set(d.size, t)
+        if (this.alEvento && t.fuente) this.avisar({ tipo: 'inicio', tema: t, usuario: t.fuente, archivo: t.archivo ?? '', anuncio: t.anuncio, candidatos: candidatosDe(d) })
         return true
       }
+      // sockseek 3.1.0-napia.5: un intento que falló (después prueba con el resultado siguiente)
+      case 'download_failed': { const t = this.track(d); const e = t && falloDeDatos(t, d); if (e) this.avisar(e); return false }
       case 'download_progress': {
         const t = (typeof d.jobId === 'string' ? this.porJob.get(d.jobId) : undefined) ?? (typeof d.totalBytes === 'number' ? this.bySize.get(d.totalBytes) : undefined)
         if (!t || t.state !== 'bajando' || typeof d.percent !== 'number') return false
@@ -196,12 +214,22 @@ export class Progress {
     }
   }
 
+  /** Le pasa un evento a quien escucha; si falla, sigue (las notas no pueden frenar la bajada). */
+  private avisar(e: EventoIntento) { try { this.alEvento?.(e) } catch { /* nada */ } }
+
   private trackState(d: Record<string, unknown>): boolean {
     const t = this.track(d as { artist?: string; title?: string })
     if (!t) return false
+    const r = this.trackStateDe(t, d)
+    if (r && ['bajado', 'yaEstaba', 'noEncontrado', 'fallo', 'cancelado'].includes(t.state)) this.avisar({ tipo: 'fin', tema: t })
+    return r
+  }
+
+  private trackStateDe(t: TrackProgress, d: Record<string, unknown>): boolean {
     const outcome = String(d.terminalOutcome ?? 'None'), phase = String(d.activityPhase ?? 'None')
     const kbps = typeof d.bitRate === 'number' && d.bitRate > 0 ? ` ${d.bitRate} kbps` : ''
-    if (outcome === 'Succeeded') { t.state = 'bajado'; t.percent = 100; t.path = (d.downloadPath as string) ?? null; t.format = d.extension ? `${d.extension}${kbps}` : t.format; t.detail = null }
+    if (outcome === 'Succeeded') { const desde = this.desde.get(t); t.msBajada = desde != null ? Date.now() - desde : null
+      t.state = 'bajado'; t.percent = 100; t.path = (d.downloadPath as string) ?? null; t.format = d.extension ? `${d.extension}${kbps}` : t.format; t.detail = null }
     else if (outcome === 'Skipped') {
       const reason = String(d.skipReason ?? '')
       if (/NotFound/i.test(reason)) { t.state = 'noEncontrado'; t.detail = T.vezAnterior }
@@ -269,7 +297,7 @@ export class Progress {
 const PROBLEMS: [RegExp, ProblemKind & keyof typeof T][] = [
   [/login failed.*missing .*(username|password)/i, 'sinCuenta'],
   [/(invalid ?pass|wrong password|incorrect password|INVALIDPASS)/i, 'claveMal'],
-  [/kicked from server/i, 'echado'],
+  [/kicked from server|server kicked this client/i, 'echado'], // la segunda, del modo servidor (la conexión única)
   // el servidor de Soulseek (server.slsknet.org) no contesta: caído, o algo en el camino lo bloquea
   [/(?:slsknet\.org|soulseek server|to (?:the )?server).{0,80}(?:fail|refused|timed? ?out|unreachable|reset|no such host)|(?:fail(?:ed)?|unable|could not|couldn't) (?:to )?(?:connect|reach)(?: to)? (?:the )?(?:soulseek )?server/i, 'caido'],
   [/login failed|could not log ?in|failed to log ?in/i, 'login'],

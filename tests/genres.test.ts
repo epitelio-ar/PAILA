@@ -1,6 +1,6 @@
 // Tests de los géneros desde internet (MASTERPLAN-3, punto 4): el vocabulario (core/genrewords.ts), la decisión por tema
-// (core/genres.ts), las propuestas con la base (core/genres-find.ts), la búsqueda (core/genres-run.ts) y Last.fm
-// (core/online/lastfm.ts). Discogs y Last.fm: respuestas armadas a mano, sin internet.
+// (core/genres.ts), las propuestas con la base (core/genres-find.ts) y la búsqueda (core/genres-run.ts). Discogs: respuestas
+// armadas a mano, sin internet. Last.fm salió de PAILA el 14/12/2026 (D213): lo que había guardado ya no propone nada.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -8,16 +8,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { openDb, type Db } from '@paila/core/db'
 import { canonGenre, isJunkGenre } from '@paila/core/genrewords'
 import { decideGenre } from '@paila/core/genres'
-import { genreReport, lastfmArtistKey, lastfmTrackKey } from '@paila/core/genres-find'
+import { genreReport } from '@paila/core/genres-find'
 import { GenreSearch } from '@paila/core/genres-run'
 import { recKey, type NameRow } from '@paila/core/official-findings'
-import { KeyError, OnlineCache, type FetchFn, type HttpRes } from '@paila/core/online/http'
-import { LastFm } from '@paila/core/online/lastfm'
+import { OnlineCache, type FetchFn, type HttpRes } from '@paila/core/online/http'
+import { soltarLastfm } from '@paila/core/online/limpiar'
 import type { RecHit } from '@paila/core/online/hits'
 
 const res = (status: number, body: unknown): HttpRes => ({ ok: status < 400, status, json: async () => body })
 const rel = (artist: string, styles: string[], genres?: string[]): RecHit => ({ source: 'discogs', title: 'x', titleFromQuery: true, length: null, credit: [{ name: artist, join: '' }], styles, ...(genres ? { genres } : {}) })
-const tags = (...t: [string, number][]) => t.map(([name, count]) => ({ name, count }))
 
 describe('vocabulario de géneros', () => {
   it('reconoce las formas de escribir un género y deja afuera lo que no es un género', () => {
@@ -33,7 +32,7 @@ describe('vocabulario de géneros', () => {
       expect(canonGenre(junk, true), junk).toBeNull()
   })
 
-  it('las palabras dudosas valen desde Discogs pero no desde Last.fm ("romantic" es un ánimo, no el período)', () => {
+  it('las palabras dudosas valen desde Discogs pero no como etiqueta libre ("romantic" es un ánimo, no el período)', () => {
     expect(canonGenre('Romantic')?.name).toBe('Romantic')
     expect(canonGenre('romantic', true)).toBeNull()
     expect(canonGenre('Ballad', true)).toBeNull()
@@ -56,17 +55,12 @@ describe('decidir el género de un tema', () => {
     expect(decideGenre({ discogs: [{ styles: ['Cumbia'] }] })).toMatchObject({ genre: 'Cumbia', conf: 'media' })
   })
 
-  it('las etiquetas que no son géneros no cuentan aunque sean las más usadas', () => {
-    const p = decideGenre({ lastfmTrack: tags(['seen live', 100], ['favorites', 90], ['rock nacional', 60], ['argentina', 55]) })
-    expect(p?.genre).toBe('Rock Nacional')
+  it('un solo disco de Discogs con MusicBrainz de acuerdo sigue en media (MusicBrainz solo suma)', () => {
+    expect(decideGenre({ discogs: [{ styles: ['Techno'] }], musicbrainz: 'techno' })).toMatchObject({ genre: 'Techno', conf: 'media', sources: ['discogs', 'musicbrainz'] })
   })
 
-  it('Discogs y Last.fm de acuerdo: alta, aunque sea un solo disco', () => {
-    expect(decideGenre({ discogs: [{ styles: ['Techno'] }], lastfmTrack: tags(['techno', 100]) })).toMatchObject({ genre: 'Techno', conf: 'alta', sources: ['discogs', 'lastfm'] })
-  })
-
-  it('"electronic" a secas pierde contra un estilo con peso: es más preciso', () => {
-    expect(decideGenre({ lastfmTrack: tags(['electronic', 100], ['deep house', 60]) })?.genre).toBe('Deep House')
+  it('"Electronic" a secas pierde contra un estilo con peso: es más preciso', () => {
+    expect(decideGenre({ discogs: [{ styles: ['Electronic', 'Deep House'] }, { styles: ['Electronic', 'Deep House'] }] })?.genre).toBe('Deep House')
   })
 
   it('en un empate gana el género que más se usa en la biblioteca, no el primero en orden alfabético', () => {
@@ -78,16 +72,15 @@ describe('decidir el género de un tema', () => {
     expect(decideGenre({ discogs: [{ styles: ['Cumbia'] }, { styles: ['Cumbia', 'Rumba'] }] }, 'estilo', (g) => (g === 'Rumba' ? 99 : 0))?.genre).toBe('Cumbia')
   })
 
-  it('un hit de pop que Discogs tiene como "Electronic, Pop" y House (los simples con remixes) queda en media sin Last.fm', () => {
+  it('un hit de pop que Discogs tiene como "Electronic, Pop" y House (los simples con remixes) queda en media', () => {
     const pop = { discogs: [1, 2, 3].map(() => ({ styles: ['House'], genres: ['Electronic', 'Pop'] })) }
     expect(decideGenre(pop)).toMatchObject({ genre: 'House', conf: 'media' })
-    expect(decideGenre({ ...pop, lastfmTrack: tags(['house', 100]) })?.conf).toBe('alta')
     expect(decideGenre({ discogs: [1, 2, 3].map(() => ({ styles: ['Techno'], genres: ['Electronic'] })) })?.conf).toBe('alta')
   })
 
   it('con el nivel general propone el género grande', () => {
     expect(decideGenre({ discogs: [{ styles: ['Deep House'] }, { styles: ['Tech House'] }] }, 'general')?.genre).toBe('Electronic')
-    expect(decideGenre({ lastfmTrack: tags(['cumbia', 100]) }, 'general')?.genre).toBe('Latin')
+    expect(decideGenre({ discogs: [{ styles: ['Cumbia'] }] }, 'general')?.genre).toBe('Latin')
   })
 
   it('un estilo de dos familias usa el género que Discogs le puso al disco', () => {
@@ -100,9 +93,7 @@ describe('decidir el género de un tema', () => {
     expect(p?.others.length).toBe(1)
   })
 
-  it('solo con lo del artista propone con confianza media; MusicBrainz solo, una etiqueta floja o nada, no', () => {
-    expect(decideGenre({ lastfmArtist: tags(['pop', 100]) })).toMatchObject({ genre: 'Pop', conf: 'media' })
-    expect(decideGenre({ lastfmArtist: tags(['seen live', 100], ['pop', 40]) })).toBeNull()
+  it('MusicBrainz solo o nada, no propone', () => {
     expect(decideGenre({})).toBeNull()
     // corrida supervisada del 23/10: la etiqueta de MusicBrainz sola daba "Comfortably Numb" → Electronic
     expect(decideGenre({ musicbrainz: 'Electronic' })).toBeNull()
@@ -135,13 +126,20 @@ describe('propuestas con la base', () => {
     const b = add('b.mp3', 'Soda Stereo', 'De Música Ligera', 'Other')
     const c = add('c.mp3', 'Soda Stereo', 'Té Para Tres', 'Pop')
     const d = add('d.mp3', 'Soda Stereo', 'En La Ciudad De La Furia')
-    for (const t of ['Persiana Americana', 'De Música Ligera', 'Té Para Tres', 'En La Ciudad De La Furia']) cache.put('lastfm', lastfmTrackKey('Soda Stereo', t), 'ok', tags(['rock nacional', 100], ['seen live', 80]))
+    for (const t of ['Persiana Americana', 'De Música Ligera', 'Té Para Tres', 'En La Ciudad De La Furia']) cache.put('discogs', recKey('Soda Stereo', t), 'ok', [rel('Soda Stereo', ['Rock Nacional'])])
     // "d" lo vació el usuario a mano en PAILA: no se le propone nada
     db.prepare("INSERT INTO journal (batch_id, file_id, rel_path, field, before, after, applied_at) VALUES (1, ?, 'd.mp3', 'genre', 'Rock', NULL, '')").run(d)
     const r = genreReport(db, rowsOf())
     expect(r.proposals.map((p) => [p.fileId, p.genre, p.current])).toEqual([[a, 'Rock Nacional', null], [b, 'Rock Nacional', 'Other']])
     expect(r.proposals.some((p) => p.fileId === c)).toBe(false)
     expect(r).toMatchObject({ empty: 3, handTouched: 1, withGenre: 1 })
+  })
+
+  it('lo que había guardado de Last.fm (antes del 14/12) ya no propone nada, y al abrir se borra', () => {
+    const id = add('a.mp3', 'Soda Stereo', 'Persiana Americana')
+    db.prepare("INSERT INTO online_cache (source, query, status, data, looked_at) VALUES ('lastfm', 't:soda stereo|persiana americana', 'ok', ?, '2026-12-13T12:00:00.000Z')").run(JSON.stringify([{ name: 'rock nacional', count: 100 }]))
+    expect(genreReport(db, rowsOf()).proposals.some((p) => p.fileId === id && p.genre)).toBe(false)
+    expect(soltarLastfm(db)).toBe(1)
   })
 
   it('usa la forma de escribir de la biblioteca ("Drum & Bass" si así lo tenés)', () => {
@@ -160,14 +158,14 @@ describe('propuestas con la base', () => {
   it('el disco manda: si los otros temas del disco ya tienen un género parejo, propone ese', () => {
     for (const t of ['Uno', 'Dos', 'Tres']) add(`Disco/${t}.mp3`, 'Dj X', t, 'Minimal', 'El Disco')
     const id = add('Disco/Cuatro.mp3', 'Dj X', 'Cuatro', null, 'El Disco')
-    new OnlineCache(db).put('lastfm', lastfmTrackKey('Dj X', 'Cuatro'), 'ok', tags(['techno', 100]))
+    new OnlineCache(db).put('discogs', recKey('Dj X', 'Cuatro'), 'ok', [rel('Dj X', ['Techno'])])
     expect(genreReport(db, rowsOf()).proposals.find((p) => p.fileId === id)).toMatchObject({ genre: 'Minimal', conf: 'alta', sources: ['disco'] })
   })
 
   it('un álbum que no es un disco ("album", "Álbum desconocido") no manda: El Bordo, repaso de criterios del 24/10', () => {
     for (const t of ['Uno', 'Dos', 'Tres']) add(`Rock/El Bordo/${t}.mp3`, 'El Bordo', t, 'Cumbia', 'album')
     const id = add('Rock/El Bordo/Cuatro.mp3', 'El Bordo', 'Cuatro', null, 'album')
-    new OnlineCache(db).put('lastfm', lastfmTrackKey('El Bordo', 'Cuatro'), 'ok', tags(['rock nacional', 100]))
+    new OnlineCache(db).put('discogs', recKey('El Bordo', 'Cuatro'), 'ok', [rel('El Bordo', ['Rock Nacional'])])
     expect(genreReport(db, rowsOf()).proposals.find((p) => p.fileId === id)).toMatchObject({ genre: 'Rock Nacional' })
   })
 
@@ -249,7 +247,7 @@ describe('propuestas con la base', () => {
   it('un solo género por tema, aunque las fuentes digan varios (los otros quedan para mirar en "También")', () => {
     const id = add('a.mp3', 'Dj Z', 'Mezcla')
     new OnlineCache(db).put('discogs', recKey('Dj Z', 'Mezcla'), 'ok', [1, 2, 3].map(() => rel('Dj Z', ['Deep House', 'Tech House', 'Minimal', 'Electro'], ['Electronic', 'Funk / Soul'])))
-    new OnlineCache(db).put('lastfm', lastfmTrackKey('Dj Z', 'Mezcla'), 'ok', tags(['electronic', 100], ['deep house', 90], ['latin', 40]))
+    new OnlineCache(db).put('musicbrainz', 'x', 'ok', null) // otra fuente guardada no cambia nada
     for (const level of ['biblioteca', 'estilo', 'general'] as const) {
       const props = genreReport(db, rowsOf(), level).proposals.filter((p) => p.fileId === id)
       expect(props, level).toHaveLength(1)
@@ -261,61 +259,26 @@ describe('propuestas con la base', () => {
 })
 
 describe('buscar géneros', () => {
-  const lastfmBody = (url: string) => (url.includes('artist.gettoptags') ? { toptags: { tag: [{ name: 'electronic', count: 100 }] } } : url.includes('Nadie') ? { error: 6, message: 'Track not found' } : { toptags: { tag: [{ name: 'techno', count: 100 }, { name: 'seen live', count: 40 }] } })
-  const fake = (log: string[], lastfm: (url: string) => HttpRes = (u) => res(200, lastfmBody(u))): FetchFn => async (url) => {
+  const fake = (log: string[]): FetchFn => async (url) => {
     log.push(url)
-    if (url.includes('audioscrobbler')) return lastfm(url)
     return res(200, { results: [{ title: 'Dj X - Algo', style: ['Techno'], genre: ['Electronic'] }] })
   }
 
-  it('pregunta solo por los temas sin género, a Discogs y a Last.fm, y lo guarda para no repetir', async () => {
+  it('pregunta solo por los temas sin género, solo a Discogs, y lo guarda para no repetir', async () => {
     const a = add('a.mp3', 'Dj X', 'Algo')
     add('b.mp3', 'Dj X', 'Con Genero', 'Techno')
     add('c.mp3', 'Dj X', 'Nadie')
     const log: string[] = []
-    const s = new GenreSearch(db, { ua: 't', keys: () => ({ discogs: { token: 'abcdefgh' }, lastfm: 'k'.repeat(32) }), fetchFn: fake(log), gapMs: { discogs: 0, lastfm: 0 } })
-    expect(s.todo(rowsOf())).toEqual({ tracks: 2, discogs: 2, lastfm: 3 })
+    const s = new GenreSearch(db, { ua: 't', keys: () => ({ discogs: { token: 'abcdefgh' } }), fetchFn: fake(log), gapMs: { discogs: 0 } })
+    expect(s.todo(rowsOf())).toEqual({ tracks: 2, discogs: 2 })
     const p = await s.run(rowsOf(), () => {}, () => false)
-    expect(p.done).toBe(5)
+    expect(p.done).toBe(2)
     expect(log.some((u) => u.includes('Con%20Genero'))).toBe(false)
-    expect(new OnlineCache(db).get('lastfm', lastfmArtistKey('Dj X'))?.data).toEqual([{ name: 'electronic', count: 100 }])
-    expect(new OnlineCache(db).get('lastfm', lastfmTrackKey('Dj X', 'Nadie'))?.data).toEqual([])
+    expect(log.every((u) => u.includes('api.discogs.com'))).toBe(true)
     // Discogs guarda el disco (para reconocer los de remixes) y sus géneros generales
     expect(new OnlineCache(db).get<RecHit[]>('discogs', recKey('Dj X', 'Algo'))?.data?.[0]).toMatchObject({ styles: ['Techno'], genres: ['Electronic'], release: 'Dj X - Algo' })
-    expect(s.todo(rowsOf())).toEqual({ tracks: 2, discogs: 0, lastfm: 0 })
-    expect(genreReport(db, rowsOf()).proposals.find((x) => x.fileId === a)).toMatchObject({ genre: 'Techno', conf: 'alta' })
-  })
-
-  it('sin clave de Last.fm anda solo con Discogs', async () => {
-    add('a.mp3', 'Dj X', 'Algo')
-    const log: string[] = []
-    const s = new GenreSearch(db, { ua: 't', keys: () => ({ discogs: { token: 'abcdefgh' } }), fetchFn: fake(log), gapMs: { discogs: 0 } })
-    await s.run(rowsOf(), () => {}, () => false)
-    expect(log.every((u) => u.includes('api.discogs.com'))).toBe(true)
-    expect(genreReport(db, rowsOf()).proposals[0]).toMatchObject({ genre: 'Techno', conf: 'media', sources: ['discogs'] })
-  })
-
-  it('con la clave de Last.fm mala, Last.fm para solo y Discogs sigue', async () => {
-    add('a.mp3', 'Dj X', 'Algo'); add('b.mp3', 'Dj X', 'Otro')
-    const log: string[] = []
-    const s = new GenreSearch(db, { ua: 't', keys: () => ({ discogs: { token: 'abcdefgh' }, lastfm: 'mala' }), fetchFn: fake(log, () => res(403, { error: 10, message: 'Invalid API key' })), gapMs: { discogs: 0, lastfm: 0 } })
-    const p = await s.run(rowsOf(), () => {}, () => false)
-    expect(p.bySource.lastfm?.stopped).toBe('Last.fm no aceptó la clave')
-    expect(p.bySource.discogs).toMatchObject({ done: 2, total: 2 })
-  })
-
-  // El autor, 05/12: desde el 01/12/2026 Last.fm solo atiende cuentas Pro; salía "Se cortó: Last.fm: Pro Required" como problema
-  it('Last.fm sin Pro: se deja de lado en silencio (no es un problema), Discogs sigue y la próxima no le pregunta', async () => {
-    add('a.mp3', 'Dj X', 'Algo'); add('b.mp3', 'Dj X', 'Otro')
-    const log: string[] = []
-    const clave = 'p'.repeat(32)
-    const sinPro = () => res(403, { error: 26, message: 'Pro Required - The owner of this API key must have an active Pro subscription to call this method' })
-    const s = new GenreSearch(db, { ua: 't', keys: () => ({ discogs: { token: 'abcdefgh' }, lastfm: clave }), fetchFn: fake(log, sinPro), gapMs: { discogs: 0, lastfm: 0 } })
-    const p = await s.run(rowsOf(), () => {}, () => false)
-    expect(p.bySource.lastfm).toBeUndefined()
-    expect(p.bySource.discogs).toMatchObject({ done: 2, total: 2 })
-    expect(p).toMatchObject({ done: 2, total: 2 })
-    expect(s.todo(rowsOf()).lastfm).toBe(0)
+    expect(s.todo(rowsOf())).toEqual({ tracks: 2, discogs: 0 })
+    expect(genreReport(db, rowsOf()).proposals.find((x) => x.fileId === a)).toMatchObject({ genre: 'Techno', conf: 'media', sources: ['discogs'] })
   })
 
   // prueba de usabilidad del 27/10 (interrupciones): el wifi se corta en medio de una búsqueda larga
@@ -333,14 +296,5 @@ describe('buscar géneros', () => {
     expect(despues).toBe(antes - 3) // y lo que ya trajo (3) no se vuelve a pedir
     const p = await new GenreSearch(db, { ua: 't', keys: () => ({ discogs: { token: 'abcdefgh' } }), fetchFn: fake(log), gapMs: { discogs: 0 } }).run(rowsOf(), () => {}, () => false)
     expect(p.bySource.discogs?.done).toBe(despues)
-  })
-})
-
-describe('Last.fm', () => {
-  it('lee una sola etiqueta (viene como objeto, no lista), "no lo encontré" y la clave mala', async () => {
-    const lf = (body: unknown, status = 200) => new LastFm('k', 't', async () => res(status, body), 0)
-    expect(await lf({ toptags: { tag: { name: 'cumbia', count: '100' } } }).trackTags('A', 'B')).toEqual([{ name: 'cumbia', count: 100 }])
-    expect(await lf({ error: 6, message: 'Track not found' }, 404).trackTags('A', 'B')).toEqual([])
-    await expect(lf({ error: 10, message: 'Invalid API key' }, 403).test()).rejects.toBeInstanceOf(KeyError)
   })
 })

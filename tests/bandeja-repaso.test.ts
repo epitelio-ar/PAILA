@@ -88,7 +88,7 @@ describe('repaso de criterios: la Bandeja no cambia un tema limpio por uno con h
   })
   it('un 320 con 3 cortes no reemplaza a tu 128 limpio; si el tuyo también tiene, sí', () => {
     const old = { grade: 'D', duration: 200, clipEvents: 0, lufs: -9, flags: 'low_bitrate' }
-    expect(verify(old, cand({ flags: ['gaps'] })).problemsEs.join()).toMatch(/cortes/)
+    expect(verify(old, cand({ flags: ['gaps'] })).problemsEs!.join()).toMatch(/cortes/)
     expect(verify({ ...old, flags: 'low_bitrate,gaps' }, cand({ flags: ['gaps'] })).ok).toBe(true)
     expect(verify(old, cand({})).ok).toBe(true)
   })
@@ -98,11 +98,11 @@ describe('repaso de criterios: la Bandeja no cambia un tema limpio por uno con h
   it('con la misma nota, solo si suena con más calidad real y se lee entero', () => {
     const old = { grade: 'B', duration: 200, clipEvents: 0, lufs: -9, flags: null, effKbps: 256 }
     expect(verify(old, cand({ effKbps: 320 })).ok).toBe(true)
-    expect(verify(old, cand({ effKbps: 256 })).problemsEs.join()).toMatch(/misma nota.*no suena con más calidad \(256 kbps reales contra 256\)/)
-    expect(verify(old, cand({ effKbps: 320, flags: ['damaged'] })).problemsEs.join()).toMatch(/dañado.*partes que no se pueden leer/)
+    expect(verify(old, cand({ effKbps: 256 })).problemsEs!.join()).toMatch(/misma nota.*no suena con más calidad \(256 kbps reales contra 256\)/)
+    expect(verify(old, cand({ effKbps: 320, flags: ['damaged'] })).problemsEs!.join()).toMatch(/dañado.*partes que no se pueden leer/)
     expect(verify({ ...old, flags: 'gaps' }, cand({ effKbps: 320, flags: ['gaps'] })).ok).toBe(false) // los dos con cortes: no gana
     expect(verify({ ...old, effKbps: null }, cand({ effKbps: 320 })).ok).toBe(false) // sin saber cuánto suena el tuyo, no
-    expect(verify(old, cand({ grade: 'C', effKbps: 320 })).problemsEs.join()).toMatch(/No es mejor: el nuevo tiene nota C/)
+    expect(verify(old, cand({ grade: 'C', effKbps: 320 })).problemsEs!.join()).toMatch(/No es mejor: el nuevo tiene nota C/)
   })
 })
 

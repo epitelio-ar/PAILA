@@ -1,0 +1,272 @@
+diff --git a/sockseek/Sockseek.Api/Client/SockseekApiClient.cs b/sockseek/Sockseek.Api/Client/SockseekApiClient.cs
+index b33738c..ee46114 100644
+--- a/sockseek/Sockseek.Api/Client/SockseekApiClient.cs
++++ b/sockseek/Sockseek.Api/Client/SockseekApiClient.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-13 by Bllly Shears for NAPIA: the daemon key (X-Sockseek-Key from SOCKSEEK_REMOTE_API_KEY) goes with every request.
+ using System.Net;
+ using System.Net.Http.Json;
+ using System.Text.Json;
+@@ -42,9 +43,22 @@ public sealed class SockseekApiClient
+         return builder.Uri;
+     }
+ 
+-    /// <summary>Creates an <see cref="HttpClient"/> with a normalized daemon base address.</summary>
++    /// <summary>NAPIA patch: the header with the daemon key, and where each side reads it from.</summary>
++    public const string ApiKeyHeader = "X-Sockseek-Key";
++    /// <summary>The daemon requires this key (NAPIA patch; see ServerHost.RequireNapiaApiKey).</summary>
++    public const string ApiKeyEnvironmentVariable = "SOCKSEEK_DAEMON_API_KEY";
++    /// <summary>The key a <c>--remote</c> client sends (from the environment, so it is not visible in the command line).</summary>
++    public const string RemoteApiKeyEnvironmentVariable = "SOCKSEEK_REMOTE_API_KEY";
++    public static string? RemoteApiKey => Environment.GetEnvironmentVariable(RemoteApiKeyEnvironmentVariable) is { Length: > 0 } k ? k : null;
++
++    /// <summary>Creates an <see cref="HttpClient"/> with a normalized daemon base address (and the daemon key, if there is one).</summary>
+     public static HttpClient CreateHttpClient(string serverUrl)
+-        => new() { BaseAddress = NormalizeServerUrl(serverUrl) };
++    {
++        var http = new HttpClient { BaseAddress = NormalizeServerUrl(serverUrl) };
++        if (RemoteApiKey is { } key)
++            http.DefaultRequestHeaders.Add(ApiKeyHeader, key);
++        return http;
++    }
+ 
+     public async Task<JobSummaryDto> SubmitExtractJobAsync(SubmitExtractJobRequestDto request, CancellationToken ct = default)
+         => await PostJobAsync("api/jobs/extract", request, ct);
+diff --git a/sockseek/Sockseek.Cli.Tests/NapiaApiKeyTests.cs b/sockseek/Sockseek.Cli.Tests/NapiaApiKeyTests.cs
+new file mode 100644
+index 0000000..97e5dd9
+--- /dev/null
++++ b/sockseek/Sockseek.Cli.Tests/NapiaApiKeyTests.cs
+@@ -0,0 +1,127 @@
++// Added 2026-12-13 by Bllly Shears for NAPIA: the daemon key (SOCKSEEK_DAEMON_API_KEY / SOCKSEEK_REMOTE_API_KEY, header
++// X-Sockseek-Key) and SOCKSEEK_DAEMON_NO_ACTIONS (the daemon never runs on-complete commands, whoever sends them).
++using System.Net;
++using Microsoft.VisualStudio.TestTools.UnitTesting;
++using Sockseek.Api;
++using Sockseek.Core.Settings;
++using Sockseek.Server;
++
++namespace Tests.Cli;
++
++[TestClass]
++[DoNotParallelize] // environment variables and Program.Main are process-wide
++public class NapiaApiKeyTests
++{
++    private const string Key = "napia-test-key-0123456789";
++
++    private static async Task<Microsoft.AspNetCore.Builder.WebApplication> StartAsync(string root, string? key)
++    {
++        var library = Directory.CreateDirectory(Path.Combine(root, "library", "user", "Artist")).FullName;
++        File.WriteAllBytes(Path.Combine(library, "Artist - Song.mp3"), new byte[2048]);
++        Environment.SetEnvironmentVariable(SockseekApiClient.ApiKeyEnvironmentVariable, key);
++        try
++        {
++            var app = TestServerHost.Build([], new ServerOptions
++            {
++                Engine = new EngineSettings { MockFilesDir = Path.Combine(root, "library"), MockFilesReadTags = false },
++                DefaultDownload = new DownloadSettings { Output = { ParentDir = Path.Combine(root, "output") } },
++            }, "http://127.0.0.1:0");
++            await app.StartAsync();
++            return app;
++        }
++        finally
++        {
++            Environment.SetEnvironmentVariable(SockseekApiClient.ApiKeyEnvironmentVariable, null);
++        }
++    }
++
++    private static async Task<int> RemoteAsync(string url, string? remoteKey, params string[] extra)
++    {
++        var originalOut = Console.Out;
++        var originalError = Console.Error;
++        Environment.SetEnvironmentVariable(SockseekApiClient.RemoteApiKeyEnvironmentVariable, remoteKey);
++        try
++        {
++            Console.SetOut(new StringWriter());
++            Console.SetError(new StringWriter());
++            return await Sockseek.Cli.Program.Main(["Artist - Song", "--input-type", "string", "--song", "--no-config",
++                "--remote", url, "--workflow-id", Guid.NewGuid().ToString(), "--no-progress", .. extra]).WaitAsync(TimeSpan.FromSeconds(30));
++        }
++        finally
++        {
++            Console.SetOut(originalOut);
++            Console.SetError(originalError);
++            Environment.SetEnvironmentVariable(SockseekApiClient.RemoteApiKeyEnvironmentVariable, null);
++        }
++    }
++
++    [TestMethod]
++    public async Task Daemon_WithKey_RejectsRequestsWithoutIt()
++    {
++        var root = Path.Combine(Path.GetTempPath(), "sockseek-napia-key-" + Guid.NewGuid());
++        await using var app = await StartAsync(root, Key);
++        try
++        {
++            var url = app.Urls.Single();
++            using var bare = new HttpClient { BaseAddress = new Uri(url) };
++            Assert.AreEqual(HttpStatusCode.Unauthorized, (await bare.GetAsync("api/server/info")).StatusCode);
++            Assert.AreEqual(HttpStatusCode.Unauthorized, (await bare.PostAsync($"api/workflows/{Guid.NewGuid()}/cancel", null)).StatusCode);
++            using var wrong = new HttpRequestMessage(HttpMethod.Get, "api/server/info");
++            wrong.Headers.Add(SockseekApiClient.ApiKeyHeader, Key + "x");
++            Assert.AreEqual(HttpStatusCode.Unauthorized, (await bare.SendAsync(wrong)).StatusCode);
++            using var right = new HttpRequestMessage(HttpMethod.Get, "api/server/info");
++            right.Headers.Add(SockseekApiClient.ApiKeyHeader, Key);
++            Assert.AreEqual(HttpStatusCode.OK, (await bare.SendAsync(right)).StatusCode);
++
++            // --remote without the key does not get a job in; with it (from the environment), it does
++            Assert.AreNotEqual((int)Sockseek.Cli.Program.CliExitCode.Success, await RemoteAsync(url, null, "--print", "json-all"));
++            Assert.AreEqual((int)Sockseek.Cli.Program.CliExitCode.Success, await RemoteAsync(url, Key, "--print", "json-all"));
++        }
++        finally
++        {
++            try { Directory.Delete(root, true); } catch { }
++        }
++    }
++
++    [TestMethod]
++    public async Task Daemon_WithoutKey_WorksAsBefore()
++    {
++        var root = Path.Combine(Path.GetTempPath(), "sockseek-napia-key-" + Guid.NewGuid());
++        await using var app = await StartAsync(root, null);
++        try
++        {
++            using var bare = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
++            Assert.AreEqual(HttpStatusCode.OK, (await bare.GetAsync("api/server/info")).StatusCode);
++        }
++        finally
++        {
++            try { Directory.Delete(root, true); } catch { }
++        }
++    }
++
++    [TestMethod]
++    public async Task Daemon_WithNoActions_NeverRunsOnComplete()
++    {
++        if (!OperatingSystem.IsWindows())
++            Assert.Inconclusive("The marker command is for Windows.");
++        foreach (var noActions in new[] { false, true })
++        {
++            var root = Path.Combine(Path.GetTempPath(), "sockseek-napia-actions-" + Guid.NewGuid());
++            var marker = Path.Combine(root, "ran");
++            Environment.SetEnvironmentVariable("SOCKSEEK_DAEMON_NO_ACTIONS", noActions ? "1" : null);
++            try
++            {
++                await using var app = await StartAsync(root, null);
++                var exit = await RemoteAsync(app.Urls.Single(), null, "--on-complete", $"when=success scope=track hidden -- cmd /c mkdir \"{marker}\"");
++                Assert.AreEqual((int)Sockseek.Cli.Program.CliExitCode.Success, exit);
++                // without the switch the command runs (so the test can see it); with it, never
++                Assert.AreEqual(!noActions, Directory.Exists(marker), noActions ? "The daemon ran a command with SOCKSEEK_DAEMON_NO_ACTIONS=1." : "The control run did not run the command.");
++            }
++            finally
++            {
++                Environment.SetEnvironmentVariable("SOCKSEEK_DAEMON_NO_ACTIONS", null);
++                try { Directory.Delete(root, true); } catch { }
++            }
++        }
++    }
++}
+diff --git a/sockseek/Sockseek.Cli/Services/RemoteCliBackend.cs b/sockseek/Sockseek.Cli/Services/RemoteCliBackend.cs
+index cd71f08..84762bf 100644
+--- a/sockseek/Sockseek.Cli/Services/RemoteCliBackend.cs
++++ b/sockseek/Sockseek.Cli/Services/RemoteCliBackend.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-13 by Bllly Shears for NAPIA: the daemon key goes with every request and with the events connection.
+ using System.Text.Json;
+ using System.Collections.Concurrent;
+ using Microsoft.AspNetCore.SignalR.Client;
+@@ -26,12 +27,16 @@ internal sealed class RemoteCliBackend : ICliBackend, IAsyncDisposable
+     public RemoteCliBackend(string serverUrl)
+     {
+         var baseUri = SockseekApiClient.NormalizeServerUrl(serverUrl);
+-        http = new HttpClient { BaseAddress = baseUri };
++        http = SockseekApiClient.CreateHttpClient(serverUrl);
+         jsonOptions = CreateJsonOptions();
+         api = new SockseekApiClient(http, jsonOptions);
+ 
+         connection = new HubConnectionBuilder()
+-            .WithUrl(new Uri(baseUri, "api/events"))
++            .WithUrl(new Uri(baseUri, "api/events"), options =>
++            {
++                if (SockseekApiClient.RemoteApiKey is { } key)
++                    options.Headers[SockseekApiClient.ApiKeyHeader] = key;
++            })
+             .AddJsonProtocol(options =>
+             {
+                 options.PayloadSerializerOptions.PropertyNameCaseInsensitive = true;
+diff --git a/sockseek/Sockseek.Core/Transfers/Downloads/Completion/OnCompleteExecutor.cs b/sockseek/Sockseek.Core/Transfers/Downloads/Completion/OnCompleteExecutor.cs
+index cdda7bc..eeba183 100644
+--- a/sockseek/Sockseek.Core/Transfers/Downloads/Completion/OnCompleteExecutor.cs
++++ b/sockseek/Sockseek.Core/Transfers/Downloads/Completion/OnCompleteExecutor.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-13 by Bllly Shears for NAPIA: with SOCKSEEK_DAEMON_NO_ACTIONS=1 no on-complete command is run.
+ using System.Diagnostics;
+ using System.Text;
+ using Sockseek.Core.Jobs;
+@@ -9,6 +10,8 @@ namespace Sockseek.Core.Services;
+ 
+ public static class OnCompleteExecutor
+ {
++    /// <summary>NAPIA patch: SOCKSEEK_DAEMON_NO_ACTIONS=1 turns every on-complete command off.</summary>
++    public static bool ActionsDisabled => Environment.GetEnvironmentVariable("SOCKSEEK_DAEMON_NO_ACTIONS") == "1";
+     private const int MaxLoggedCommandOutputChars = 600;
+     private const int MaxCapturedCommandOutputChars = 64 * 1024;
+     private static readonly SemaphoreSlim _lockingSemaphore = new(1, 1);
+@@ -79,6 +82,12 @@ public static class OnCompleteExecutor
+     {
+         if (!job.Config.HasOnComplete || job.Config.Output.OnComplete == null)
+             return outcome;
++        // NAPIA patch: a daemon started with SOCKSEEK_DAEMON_NO_ACTIONS=1 never runs commands, whoever sent them.
++        if (ActionsDisabled)
++        {
++            SockseekLog.Warn("on-complete actions are disabled in this daemon (SOCKSEEK_DAEMON_NO_ACTIONS): not run");
++            return outcome;
++        }
+ 
+         bool isAlbumOnComplete = IsAlbumOnComplete(job, song);
+ 
+diff --git a/sockseek/Sockseek.Server/ServerHost.cs b/sockseek/Sockseek.Server/ServerHost.cs
+index 1f14010..229af5c 100644
+--- a/sockseek/Sockseek.Server/ServerHost.cs
++++ b/sockseek/Sockseek.Server/ServerHost.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-13 by Bllly Shears for NAPIA: with SOCKSEEK_DAEMON_API_KEY set, every request must carry that key (RequireNapiaApiKey).
+ using System.Reflection;
+ using System.Text.Json.Serialization;
+ using Microsoft.AspNetCore.OpenApi;
+@@ -69,6 +70,7 @@ public static class ServerHost
+         builder.Services.AddHostedService<EngineRuntimeHostedService>();
+ 
+         var app = builder.Build();
++        RequireNapiaApiKey(app);
+         if (logToConsole)
+             CoreLoggerBridge.Configure(app.Services, (options ?? app.Services.GetRequiredService<IOptions<ServerOptions>>().Value).Engine.LogLevel);
+         _ = app.Services.GetRequiredService<ServerEventBroadcaster>();
+@@ -79,6 +81,28 @@ public static class ServerHost
+         return app;
+     }
+ 
++    /// <summary>
++    /// NAPIA patch: with SOCKSEEK_DAEMON_API_KEY set, every request (API and events) must carry that key in the
++    /// X-Sockseek-Key header; anything else gets 401. NAPIA makes up a new key each time it starts the daemon.
++    /// </summary>
++    internal static void RequireNapiaApiKey(WebApplication app)
++    {
++        var key = Environment.GetEnvironmentVariable(SockseekApiClient.ApiKeyEnvironmentVariable);
++        if (string.IsNullOrEmpty(key))
++            return;
++        var expected = System.Text.Encoding.UTF8.GetBytes(key);
++        app.Use(async (context, next) =>
++        {
++            var given = System.Text.Encoding.UTF8.GetBytes(context.Request.Headers[SockseekApiClient.ApiKeyHeader].ToString());
++            if (!System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(given, expected))
++            {
++                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
++                return;
++            }
++            await next();
++        });
++    }
++
+     private static string GetOpenApiVersion()
+     {
+         var assembly = typeof(ServerHost).Assembly;

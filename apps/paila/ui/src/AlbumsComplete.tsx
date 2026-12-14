@@ -9,6 +9,7 @@ import { toast } from './toast'
 import { Boton, Info, Pildora, Rico } from '@paila/diseno'
 import { textos, cant } from '@paila/shared/idioma'
 import { conTeclado } from './conTeclado'
+import Atribucion from './Atribucion'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const T = textos({
@@ -44,11 +45,11 @@ const T = textos({
   buscarDeNuevoTip: { es: 'Vuelve a buscar todos los discos (por ejemplo, después de cargar la clave de Discogs, o si cambiaste los tags)', en: 'Searches all the albums again (for example after adding your Discogs key, or if you changed the tags)' },
   mandarFaltan: { es: (c: string) => (c === '1' ? 'Anotar el que falta para conseguirlo' : `Anotar los ${c} que faltan para conseguirlos`), en: (c: string) => (c === '1' ? 'Note down the missing track to get it' : `Note down the ${c} missing tracks to get them`) },
   mandarFaltanTip: { es: "Anota cada tema que falta para conseguirlo, con el motivo 'falta del disco'. Aparece en Sonido de un vistazo, en «Te faltan», y desde ahí se lo mandás a NAPIA.", en: "Notes down each missing track so you can get it, with the reason 'missing from the album'. It shows up in Sound at a glance, under «You're missing», and from there you send it to NAPIA." },
-  irLista: { es: 'Ver lo que te falta', en: "See what you're missing" },
+  irLista: { es: 'Ver lo que te falta (Sonido → Te faltan)', en: "See what you're missing (Sound → You're missing)" },
   sumados: { es: (c: string) => `${c} ${c === '1' ? 'tema anotado' : 'temas anotados'} para conseguir (motivo: falta del disco).`, en: (c: string) => `${c} ${c === '1' ? 'track' : 'tracks'} noted down to get (reason: missing from the album).` },
   yaEstaban: { es: 'Esos temas ya estaban anotados para conseguir.', en: 'Those tracks were already noted down to get.' },
   sinEstado: { es: 'No hay discos con ese estado.', en: 'No albums with that status.' },
-  sinDiscos: { es: 'No se encontraron discos: hace falta que los temas tengan el álbum en el tag (podés completarlo en "Arreglar nombres y tags").', en: 'No albums found: the tracks need the album in their tag (you can fill it in under "Fix names and tags").' },
+  sinDiscos: { es: 'No se encontraron discos: hace falta que los temas tengan el álbum en el tag (podés completarlo en "Nombres y tags").', en: 'No albums found: the tracks need the album in their tag (you can fill it in under "Names and tags").' },
   repetidoTip: { es: 'El mismo tema del disco en dos archivos o más. Duplicados te ayuda a quedarte con el mejor.', en: 'The same album track in two or more files. Duplicates helps you keep the best one.' },
   repetido: { es: (c: number) => cant(c, 'duplicado', 'duplicados'), en: (c: number) => cant(c, 'duplicate', 'duplicates') },
   temasDir: { es: (c: string, d: string) => `${c} ${c === '1' ? 'tema' : 'temas'} · ${d}`, en: (c: string, d: string) => `${c} ${c === '1' ? 'track' : 'tracks'} · ${d}` },
@@ -140,7 +141,7 @@ export default function AlbumsComplete({ onGo }: { onGo: (p: PageKey) => void })
       {(job?.running || pending > 0) && <Boton disabled={!!job?.running || !sum} onClick={() => run(false)}>{job?.running ? T.buscando : pending < (sum?.reports.length ?? 0) ? T.seguir(n(pending)) : T.buscarListas}</Boton>}
       {sum && pending < sum.reports.length && <Boton variant="ghost" disabled={!!job?.running} onClick={() => run(true)} title={T.buscarDeNuevoTip}>{T.buscarDeNuevo}</Boton>}
       {missingCount > 0 && <Boton variant="ghost" onClick={() => toWanted(withMissing.map((r) => r.key))} title={T.mandarFaltanTip}>{T.mandarFaltan(n(missingCount))}</Boton>}
-      <button className="link small" onClick={() => onGo('requests')}>{T.irLista}</button>
+      <button className="link small" onClick={() => onGo('sonido')}>{T.irLista}</button>
     </div>
     {sum && shown.length === 0 && <p className="muted">{sum.reports.length ? T.sinEstado : T.sinDiscos}</p>}
     {shown.length > 0 && <div className="lista-filas">{shown.map((r) => <AlbumBox key={`${r.key}|${r.dir}`} r={r} open={open === `${r.key}|${r.dir}`} onToggle={() => setOpen(open === `${r.key}|${r.dir}` ? null : `${r.key}|${r.dir}`)} onChoose={(c) => choose(r, c)} onWanted={() => toWanted([r.key])} />)}</div>}
@@ -164,6 +165,7 @@ function AlbumBox({ r, open, onToggle, onChoose, onWanted }: { r: AlbumReport; o
             {T.edicionDe}<b>{e.title}</b>{e.note ? ` · ${e.note}` : ''} · {[e.date, e.country, e.format].filter(Boolean).join(' · ')}{T.temasCoinciden(e.tracks, e.matched)}
             {r.manual ? T.porVos : ''} <span className="muted">({e.source === 'discogs' ? 'Discogs' : e.source === 'deezer' ? 'Deezer' : 'MusicBrainz'})</span>
           </span>}
+          {e?.source === 'discogs' && <Atribucion discogs={{ release: e.ref.slice('discogs:'.length) }} />}
           {r.bigger && <span className="muted small">{T.existe(r.bigger.more)}{r.bigger.edition.title}{r.bigger.edition.note ? `, ${r.bigger.edition.note}` : ''}{r.bigger.edition.country ? `, ${r.bigger.edition.country}` : ''}{T.existeFin}</span>}
           {r.missing.length > 0 && <div className="small">
             <b>{T.teFaltan}</b>

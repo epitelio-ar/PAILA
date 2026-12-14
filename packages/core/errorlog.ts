@@ -1,6 +1,6 @@
 // Registro de errores (Fase H): una línea JSON por error en `<datos>/registro/errores.log`, con tope de tamaño (el viejo
 // pasa a errores.1.log). Lo lee "Exportar diagnóstico", siempre pasado por `scrub`, que saca rutas, nombres de temas,
-// usuario de Windows, correos y cosas con forma de clave. Escribir nunca falla hacia afuera: si no se puede, se pierde.
+// usuario de Windows, el nombre de la PC, caminos de celular («Equipo › Carpeta»), correos y cosas con forma de clave. Escribir nunca falla hacia afuera: si no se puede, se pierde.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -11,8 +11,9 @@ const MAX_BYTES = 512 * 1024
 
 /**
  * Saca de un texto todo lo que puede ser personal: rutas (C:\…, \\servidor\…, /Users/…), lo que va entre comillas o «»
- * (nombres de temas, carpetas, playlists), nombres de archivo de audio, el usuario de Windows, correos, direcciones con
- * datos y cadenas largas con forma de clave. Lo que queda: el tipo de error y los números.
+ * (nombres de temas, carpetas, playlists), nombres de archivo de audio, el usuario de Windows, el nombre de la PC, lo que sigue a
+ * un «›» (las carpetas de un celular: el nombre del equipo lo pasa `extra`), correos, direcciones con datos y cadenas largas con
+ * forma de clave. Lo que queda: el tipo de error y los números.
  */
 export function scrub(text: string, extra: string[] = []): string {
   let t = String(text)
@@ -24,6 +25,8 @@ export function scrub(text: string, extra: string[] = []): string {
     .replace(/(?:[A-Za-z]:|\\\\[^\\\s]+)[\\/][^\n"'«»<>|]*/g, '<ruta>')
     .replace(/(?<![\w.])\/(?:Users|home|mnt|media|Volumes|tmp|var)\/[^\n"'«»<>|]*/g, '<ruta>')
     .replace(/file:\/\/\S+/g, '<ruta>')
+    // las carpetas de un celular van con «›» (S25 de Ana › Almacenamiento interno › Music › Playlist): hasta el fin del renglón o los «:»
+    .replace(/(?:\s*›\s*[^\n"'«»<>|:›]+)+/g, ' › <ruta>')
     .replace(/«[^»\n]*»/g, '«…»')
     .replace(/"[^"\n]{1,300}"/g, '"…"')
     .replace(/(^|[\s(\[:=])'[^'\n]{1,300}'/g, '$1\'…\'')
@@ -31,7 +34,10 @@ export function scrub(text: string, extra: string[] = []): string {
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '<correo>')
     .replace(/https?:\/\/[^\s?#]+\?\S*/g, (u) => `${u.split('?')[0]}?<datos>`)
     .replace(/\b[A-Za-z0-9_\-+/=]{28,}\b/g, '<dato>')
-  if (user.length > 2) t = t.replace(new RegExp(user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '<usuario>')
+  const pc = (() => { try { return os.hostname() } catch { return '' } })()
+  const esc = (s: string) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+  if (user.length > 2) t = t.replace(esc(user), '<usuario>')
+  if (pc.length > 2) t = t.replace(esc(pc), '<pc>')
   return t
 }
 

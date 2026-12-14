@@ -11,7 +11,7 @@ import { GRADE_HELP } from './problems'
 import { JobPanel, useJob } from './jobs'
 import { ABPlayer } from './ABPlayer'
 import { toast } from './toast'
-import { Nota, Aviso, Boton, Info, Cabecera, Pildora } from '@paila/diseno'
+import { Nota, Aviso, Boton, Info, Cabecera, Pildora, Pestanas } from '@paila/diseno'
 import { useAlCambiarCambios } from './hooks/useChanges'
 import { cuando } from './ChangesBar'
 import { TemaFicha } from './ficha'
@@ -145,13 +145,7 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
 
       {groups && vivos.length > 0 && (
         <>
-          <div className="tabs">
-            {TABS.map((t) => (
-              <button key={t.key} className={`tab ${tab === t.key ? 'on' : ''}`} title={t.help} onClick={() => { setTab(t.key); setShown(PAGE); setListening(null) }}>
-                {t.label} ({n(count(t.key))})
-              </button>
-            ))}
-          </div>
+          <Pestanas items={TABS.map((t) => ({ key: t.key, label: t.label, title: t.help, count: n(count(t.key)) }))} value={tab} onChange={(k) => { setTab(k); setShown(PAGE); setListening(null) }} />
           <div className="actionbar">
             {/* con todo ya en la lista, el botón no ofrece lo que ya pasó */}
             {plan.cambia === 0 ? (plan.ids.length > 0 && <span className="small">{T.yaSumados(plan.ids.length)}</span>)
@@ -203,10 +197,12 @@ function GroupCard({ g, skipped, keep, sobran, onKeep, onSobra, onSkip, onDejar,
         <span className="push-right" />
         {listening && <Boton variant="ghost" size="sm" onClick={() => onListen(false)}>{T.cerrarEscucha}</Boton>}
         {(g.propuesto != null || g.todas) && !skipped && <Pildora tone="ok">{T.paraAplicar}</Pildora>}
-        {todas ? <span className="small dup-a-papelera">{T.seBorranTodas} <button className="link small" onClick={() => onKeep(null)} title={T.volverTip}>{T.ninguna2}</button></span>
-          : <Boton variant="ghost" size="sm" onClick={() => onKeep(TODAS)} title={T.borrarTodasTip}>{T.borrarTodas(items.length)}</Boton>}
         {!isVersion && <label className="small"><input type="checkbox" checked={skipped} onChange={(e) => onSkip(e.target.checked)} />{T.noTocarGrupo}</label>}
-        <Boton variant="ghost" size="sm" onClick={onDejar} title={T.dejarTip}>{T.dejar}</Boton>
+        {/* lo que no borra va primero y como botón; «Borrar las dos» después y más chico: en un grupo de versiones (que el título dice que
+            no son duplicados) el primer botón era borrarlas (pasada de diseño 13/12, P8) */}
+        <Boton variant="ghost" size="sm" onClick={onDejar} title={isVersion ? T.dejarVersionesTip : T.dejarTip}>{isVersion ? T.dejarVersiones(items.length) : T.dejar}</Boton>
+        {todas ? <span className="small dup-a-papelera">{T.seBorranTodas} <button className="link small" onClick={() => onKeep(null)} title={T.volverTip}>{T.ninguna2}</button></span>
+          : <button className="link small dup-borrar-todas" onClick={() => onKeep(TODAS)} title={T.borrarTodasTip}>{T.borrarTodas(items.length)}</button>}
       </div>
       {g.warning && <div className="warn-inline dup-warning"><Icon name="alert" size={13} className="ic-inline" /> {g.warning} <MissingButtons items={g.items} /></div>}
       {listening && (
@@ -214,7 +210,7 @@ function GroupCard({ g, skipped, keep, sobran, onKeep, onSobra, onSkip, onDejar,
           hint={isVersion ? T.hintVersiones : T.hintCopias} />
       )}
       <table className="dup-filas">
-        <colgroup><col style={{ width: 34 }} /><col /><col style={{ width: 70 }} /><col style={{ width: 132 }} /><col style={{ width: 84 }} /><col style={{ width: 84 }} /><col className="dup-col-pl" style={{ width: 150 }} /><col style={{ width: 268 }} /></colgroup>
+        <colgroup><col style={{ width: 34 }} /><col /><col style={{ width: 86 }} /><col style={{ width: 132 }} /><col style={{ width: 84 }} /><col style={{ width: 84 }} /><col className="dup-col-pl" style={{ width: 150 }} /><col style={{ width: 268 }} /></colgroup>
         <thead>
           <tr>
             <th />
@@ -248,7 +244,7 @@ ${tags}`}><b>{base(it.rel)}</b></TemaFicha>
                 <td className="num">{bytes(it.size)}</td>
                 <td className="ellipsis" title={it.playlists.join('\n')}>{it.playlists.length ? `${it.playlists.slice(0, 2).join(', ')}${it.playlists.length > 2 ? T.yMas(it.playlists.length - 2) : ''}` : <span className="muted">{T.ninguna}</span>}</td>
                 <td className="dup-acciones">
-                  <Boton variant="ghost" size="sm" onClick={() => escuchar(k)} title={T.escucharTip}><Icon name="play" size={12} className="ic-inline" /> {T.escuchar}</Boton>
+                  <Boton variant="ghost" size="sm" onClick={() => escuchar(k)} title={T.escucharTip}><Icon name="play" size={12} className="ic-inline" /><span className="dup-escuchar-texto"> {T.escuchar}</span></Boton>
                   {todas ? <span className="small dup-a-papelera">{T.aLaPapelera}</span>
                     : isVersion && keep == null ? <Boton size="sm" variant="ghost" onClick={() => onKeep(it.id)} title={T.meQuedoVersionTip}>{T.meQuedo}</Boton>
                     : isVersion && queda ? <span className="dup-queda"><Icon name="check" size={12} className="ic-inline" />{T.seQueda} <button className="link small" onClick={() => onKeep(null)} title={T.ningunaTip}>{T.ninguna2}</button></span>

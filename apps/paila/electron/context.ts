@@ -94,15 +94,20 @@ export interface Ctx {
   /** Un valor guardado en la tabla `settings`. */
   setting: (key: string) => string | null
   setSetting: (key: string, value: string) => void
-  /** Pide analizar lo pendiente / escanear y analizar (los maneja main.ts). */
-  analyze: () => Promise<void>
-  scanThenAnalyze: () => Promise<void>
+  /**
+   * Pide analizar lo pendiente / escanear y analizar (los maneja main.ts). Sin decir nada, en segundo plano (`solo`: de a poco,
+   * y no arranca si se apagó en Configuración); `{ solo: false }` es lo que pidió la persona (Escanear).
+   */
+  analyze: (o?: { solo?: boolean }) => Promise<void>
+  scanThenAnalyze: (o?: { solo?: boolean }) => Promise<void>
   /** La tabla de bibliotecas grandes (filtra y pagina en un hilo aparte, ver core/tableindex.ts). */
   table: TableServer
   /** Intensidad del análisis (Tranqui / Normal / A fondo). */
   intensity: IntensityControl
   /** Claves de internet y si se usa Deezer (las pone electron/ipc/online.ts; las usa la pantalla Discos). */
   onlineKeys?: () => OnlineKeys
+  /** Termina cuando las claves de internet ya se abrieron (se descifran una vez al arrancar, electron/ipc/online.ts). */
+  clavesListas?: Promise<void>
   useDeezer?: () => boolean
   /** Lo que dice «Discos completos» de cada disco (lo pone electron/ipc/albums.ts): la referencia de qué le falta a un disco. */
   discosSegunInternet?: () => AlbumReport[]

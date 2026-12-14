@@ -93,12 +93,6 @@ label { cursor: pointer; }
 .panel { border: 1px solid var(--line); background: var(--panel); border-radius: var(--r-md); padding: var(--sp-3); margin-bottom: var(--sp-3); display: flex; flex-direction: column; gap: 6px; }
 .panel .row { margin: 0; gap: 6px; }
 
-/* pestañas */
-.tabs { display: flex; gap: var(--sp-1); margin: var(--sp-3) 0 var(--sp-4); border-bottom: 1px solid var(--line); }
-.tab { background: none; border: 0; color: var(--muted); padding: 8px 14px; cursor: pointer; border-bottom: 2px solid transparent; font: inherit; margin-bottom: -1px; }
-.tab:hover { color: var(--text); }
-.tab.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 650; }
-
 /* ventanas */
 .drop-overlay { position: fixed; inset: 0; z-index: 100; background: var(--accent-soft); border: 4px dashed var(--accent); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 650; pointer-events: none; }
 .drop-zone { border: 2px dashed var(--line); border-radius: var(--r-lg); padding: 14px; text-align: center; color: var(--muted); margin: var(--sp-3) 0; }
@@ -141,6 +135,12 @@ kbd { background: var(--panel-3); border: 1px solid var(--line); border-radius: 
 @media (prefers-reduced-motion: reduce) { .job-tema { animation: none; } }
 .job-summary { font-size: var(--fs-md); padding-top: 2px; }
 .job-ok { color: var(--ok); } .job-bad { color: var(--warn); }
+/* un renglón por fuente (Buscar nombres oficiales, Buscar géneros): nombre, barra, cuánto lleva y cuánto le falta */
+.job-fuentes { display: grid; gap: 4px; font-size: var(--fs-sm); }
+.job-fuente { display: grid; grid-template-columns: 9.5em minmax(60px, 160px) 9em 1fr; gap: 12px; align-items: center; }
+.job-fuente .bar { width: 100%; }
+.job-fuente.lista { color: var(--muted); }
+.job-fuente .jf-va { font-variant-numeric: tabular-nums; }
 .jobs-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 280px; background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: 16px; padding: 4px 12px; color: var(--text); cursor: pointer; font-size: var(--fs-sm); }
 .jobs-chip:hover { background: var(--acento-linea); }
 .job > .btn, .job > .link { align-self: flex-start; }

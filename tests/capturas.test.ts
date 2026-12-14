@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { comparar, escribirPng, leerPng, type Imagen } from '../scripts/png'
 import { compararCarpetas, laminaHtml, listarPng, resumenTexto } from '../scripts/capturas-comparar'
 import { MODOS, nombreFecha } from '../scripts/capturas'
-// @ts-expect-error el script es .mjs; sus tipos están en app-ruta.d.mts
 import { rutaApp, rutaElectron } from '../scripts/app-ruta.mjs'
 
 const dirs: string[] = []

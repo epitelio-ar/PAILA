@@ -12,35 +12,54 @@ describe('pestañas', () => {
       expect(en, p).toBe(HERRAMIENTAS.includes(p) ? 0 : 1)
     }
   })
-  it('la poda de la etapa 6: Análisis es detalle de Inicio, las herramientas sueltas salen de las pestañas y Traer una lista va con las playlists', () => {
-    expect(HERRAMIENTAS).toEqual(['stats', 'space', 'comprimidos'])
+  it('la poda de la etapa 6: la pantalla Análisis ya no existe (M1), las herramientas sueltas salen de las pestañas y Traer una lista va con las playlists', () => {
+    expect(HERRAMIENTAS).toEqual(['tracklist', 'separar', 'stats', 'comprimidos']) // Espacio pasó a Ordenar (D191); Track ID y Separar voz, a la vista de todos (D200)
+    expect(seccionDe('space')!.id).toBe('ordenar')
     for (const h of HERRAMIENTAS) expect(seccionDe(h), h).toBeNull()
-    expect(seccionDe('progress')!.id).toBe('inicio')
-    expect(SECCIONES.find((s) => s.id === 'inicio')!.partes).toEqual(['home', 'problemas'])
-    expect(seccionDe('requests')!.id).toBe('musica')
-    expect(seccionDe('folderpl')!.id).toBe('musica')
-    expect(seccionDe('tracklist')!.id).toBe('dj')
-    expect(SECCIONES.find((s) => s.id === 'llevar')!.partes).toEqual(['carry'])
+    expect(seccionDe('progress' as never)).toBeNull() // la pantalla Análisis se sacó del todo (M1, 13/12)
+    expect(SECCIONES.find((s) => s.id === 'inicio')!.partes).toEqual(['home']) // el Centro de problemas se abre desde cada renglón del Inicio (D190, 12/12)
+    // barra A (D200, 13/12): la pestaña 3 es «Playlists»: armar (tus playlists, traer una lista, armar un set) y llevar
+    expect(seccionDe('requests')!.id).toBe('llevar')
+    expect(seccionDe('folderpl')!.id).toBe('llevar')
+    expect(seccionDe('playlists')!.id).toBe('llevar')
+    expect(seccionDe('tracklist')).toBeNull()
+    expect(SECCIONES.find((s) => s.id === 'llevar')!.partes).toEqual(['playlists', 'requests', 'setbuilder', 'carry', 'rekordbox'])
+    expect(SECCIONES.find((s) => s.id === 'musica')!.partes).toEqual(['library', 'escuchando'])
   })
-  it('el orden: Inicio · Tu música · Ordenar · Sonido · Llevar · DJ, con Ordenar todo primero', () => {
-    expect(SECCIONES.map((s) => s.id)).toEqual(['inicio', 'musica', 'ordenar', 'sonido', 'llevar', 'dj'])
+  it('el orden: Inicio · Tu música · Ordenar · Sonido · Playlists, con Ordenar todo primero', () => {
+    expect(SECCIONES.map((s) => s.id)).toEqual(['inicio', 'musica', 'ordenar', 'sonido', 'llevar'])
+    expect(SECCIONES.find((s) => s.id === 'llevar')!.label).toBe('Playlists')
     expect(SECCIONES.find((s) => s.id === 'ordenar')!.partes[0]).toBe('ordenar')
     expect(SECCIONES.find((s) => s.id === 'sonido')!.partes[0]).toBe('sonido') // Sonido de un vistazo (MASTERPLAN-5, etapa 5)
-    expect(seccionDe('online')!.partes.indexOf('online')).toBeLessThan(seccionDe('tidy')!.partes.indexOf('tidy'))
+    expect(SECCIONES.find((s) => s.id === 'ordenar')!.partes).toEqual(['ordenar', 'dups', 'tidy', 'generos', 'albums', 'organize', 'space']) // por lo que se arregla (D189)
     expect(seccionDe('ficha')!.id).toBe('musica')
     expect(seccionDe('settings')).toBeNull()
   })
-  it('la pestaña DJ, solo con las herramientas para DJ', () => {
+  it('DJ ya no es pestaña: la Vista de DJ hace aparecer «Armar un set» y «Programas de DJ» dentro de Playlists (D200)', () => {
     expect(pestanasVisibles(false).map((s) => s.id)).toEqual(['inicio', 'musica', 'ordenar', 'sonido', 'llevar'])
-    expect(pestanasVisibles(true).map((s) => s.id)).toContain('dj')
-    const dj = SECCIONES.find((s) => s.id === 'dj')!
-    expect(partesDe(dj, false)).toEqual([])
-    expect(partesDe(dj, true)).toEqual(['rekordbox', 'setbuilder', 'separar', 'tracklist'])
+    expect(pestanasVisibles(true).map((s) => s.id)).toEqual(['inicio', 'musica', 'ordenar', 'sonido', 'llevar'])
+    const pl = SECCIONES.find((s) => s.id === 'llevar')!
+    expect(partesDe(pl, false)).toEqual(['playlists', 'requests', 'carry'])
+    expect(partesDe(pl, true)).toEqual(['playlists', 'requests', 'setbuilder', 'carry', 'rekordbox'])
   })
   it('una pestaña está hecha cuando todas sus partes del estado lo están; sin partes, nunca', () => {
     const ord = SECCIONES.find((s) => s.id === 'ordenar')!
     expect(hecha(ord, new Set(['repetidos', 'internet', 'nombres', 'tapas']))).toBe(false)
     expect(hecha(ord, new Set(['repetidos', 'internet', 'nombres', 'tapas', 'carpetas']))).toBe(true)
     expect(hecha(SECCIONES.find((s) => s.id === 'llevar')!, new Set())).toBe(false)
+  })
+})
+
+describe('M1: la pantalla Análisis ya no existe', () => {
+  it('ni en la barra, ni en los atajos, ni en el código: nada lleva a «progress»', async () => {
+    const fs = await import('node:fs'), path = await import('node:path')
+    const ui = path.join(__dirname, '..', 'apps', 'paila', 'ui', 'src')
+    expect(fs.existsSync(path.join(ui, 'Progress.tsx'))).toBe(false)
+    expect([...NAV_TOP, ...NAV_GROUPS.flatMap((g) => g.items)].map((i) => i.page as string)).not.toContain('progress')
+    for (const f of fs.readdirSync(ui).filter((x) => /\.tsx?$/.test(x))) expect(fs.readFileSync(path.join(ui, f), 'utf8'), f).not.toMatch(/['"]progress['"]/)
+  })
+  it('lo que sirve de ella sigue a mano: la intensidad del análisis, en Configuración', async () => {
+    const { CONFIG_SECCIONES } = await import('../apps/paila/ui/src/nav')
+    expect(CONFIG_SECCIONES.map((s) => s.id)).toContain('cfg-analisis')
   })
 })

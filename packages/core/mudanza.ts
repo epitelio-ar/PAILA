@@ -6,13 +6,12 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { MudanzaCarpeta, MudanzaConteos, MudanzaResumen } from '@paila/shared/types/mudanza'
 import { MIGRATIONS } from './migrations'
-import type { Db } from './db'
+import { listed, type Db } from './db'
+import { ajustesQueEmpiezan, borrarAjustesQueEmpiezan, leerAjuste } from './datos/ajustes'
 
 export const MUDANZA_EXT = 'paila'
 /** Versión del formato del archivo (si cambia lo que lleva adentro, sube). */
 export const MUDANZA_FORMATO = 1
-/** Las claves de los servicios: cifradas con la cuenta de esta compu, en otra no se podrían abrir. Cada uno las vuelve a pegar. */
-export const CLAVES = "key LIKE 'claves.%'"
 /** Ajustes con una ruta de esta compu (la carpeta de la Bandeja, la de los modelos): al traer, solo quedan si la ruta existe. */
 export const AJUSTES_CON_RUTA = ['inbox_dir', 'models_dir', 'backup_dir']
 
@@ -34,11 +33,11 @@ const hay = (db: DatabaseSync | Db, tabla: string) => n(db, `SELECT COUNT(*) AS 
 /** Cuánto hay en una base (la de PAILA o un archivo exportado). */
 export function contar(db: DatabaseSync | Db): MudanzaConteos {
   const lotes = (t: string, c: string) => (hay(db, t) ? n(db, `SELECT COUNT(DISTINCT ${c}) AS n FROM ${t}`) : 0)
-  const vistas = (db.prepare("SELECT value FROM settings WHERE key = 'tabla.vistas'").get() as { value: string } | undefined)?.value
+  const vistas = leerAjuste(db, 'tabla.vistas')
   let nVistas = 0
   try { nVistas = vistas ? (JSON.parse(vistas) as unknown[]).length : 0 } catch { /* vistas ilegibles: 0 */ }
   return {
-    temas: n(db, 'SELECT COUNT(*) AS n FROM files WHERE trashed_at IS NULL AND excluded_at IS NULL'),
+    temas: n(db, `SELECT COUNT(*) AS n FROM files WHERE ${listed()}`),
     analizados: n(db, 'SELECT COUNT(*) AS n FROM analysis WHERE error IS NULL'),
     huellas: n(db, 'SELECT COUNT(*) AS n FROM analysis WHERE audio_md5 IS NOT NULL OR chromaprint IS NOT NULL'),
     playlists: n(db, 'SELECT COUNT(*) AS n FROM playlists'),
@@ -53,7 +52,7 @@ export function contar(db: DatabaseSync | Db): MudanzaConteos {
 /** Las carpetas de música de una base, con la ruta que tenían en su compu. */
 export function carpetasDe(db: DatabaseSync | Db): Omit<MudanzaCarpeta, 'sugerida'>[] {
   const rows = db.prepare(`SELECT r.id, r.rel_path AS rel, v.label, v.last_mount AS mount,
-      (SELECT COUNT(*) FROM files f WHERE f.root_id = r.id AND f.trashed_at IS NULL AND f.excluded_at IS NULL) AS temas
+      (SELECT COUNT(*) FROM files f WHERE f.root_id = r.id AND ${listed('f')}) AS temas
     FROM roots r JOIN volumes v ON v.id = r.volume_id WHERE r.removed_at IS NULL ORDER BY r.id`).all() as { id: number; rel: string; label: string; mount: string; temas: number }[]
   return rows.map((r) => {
     const sep = r.mount.includes('\\') || /^[a-z]:/i.test(r.mount) ? '\\' : '/'
@@ -84,9 +83,9 @@ export function exportarTodo(db: Db, out: string, extras: MudanzaExtras): { arch
   let clavesQuitadas: string[] = []
   try {
     copia.exec('PRAGMA journal_mode = DELETE; PRAGMA secure_delete = ON;')
-    clavesQuitadas = (copia.prepare(`SELECT key FROM settings WHERE ${CLAVES} AND key NOT LIKE 'claves.prueba.%'`).all() as { key: string }[]).map((r) => r.key.slice('claves.'.length))
+    clavesQuitadas = ajustesQueEmpiezan(copia, 'claves.').filter((r) => !/^claves\.prueba\./i.test(r.key)).map((r) => r.key.slice('claves.'.length))
     copia.exec('BEGIN')
-    copia.exec(`DELETE FROM settings WHERE ${CLAVES}`)
+    borrarAjustesQueEmpiezan(copia, 'claves.') // cifradas con la cuenta de esta compu: en otra no se podrían abrir, cada uno las vuelve a pegar
     copia.exec('DELETE FROM op_journal WHERE recovered_at IS NULL')
     copia.exec('DELETE FROM inbox_items')
     copia.exec('CREATE TABLE mudanza (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE mudanza_tapas (rel TEXT PRIMARY KEY, data BLOB NOT NULL);')

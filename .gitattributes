@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.png binary
 *.ico binary
+# al unir ramas, las filas de la lista de pendientes se juntan y sus números se recalculan solos (scripts/pendientes-unir.ts;
+# el driver lo anota `npm run unir`; sin él, git une como siempre y queda `npm run pendientes -- --arreglar`)
+docs/PENDIENTES.md merge=pendientes

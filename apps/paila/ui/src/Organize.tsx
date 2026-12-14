@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { OrganizePlan, PendingChange } from '@paila/shared/types'
 import type { LibraryStats } from '@paila/shared/tableview'
 import { n } from './format'
-import { Aviso, Boton, Cabecera, Rico } from '@paila/diseno'
+import { Aviso, Boton, Cabecera, Rico, Cargando } from '@paila/diseno'
 import { textos } from '@paila/shared/idioma'
 import { useEstado } from './hooks/useEstado'
 import { convieneAntes, renglones } from './Estado.lista'
@@ -21,19 +21,19 @@ import { useAvanzado } from './avanzado'
 import { TemaFicha } from './ficha'
 
 const T = textos({
-  r1: { es: 'Artista / Año - Álbum / N.º - Título', en: 'Artist / Year - Album / No. - Title' },
-  r2: { es: 'Artista / Álbum / N.º - Título', en: 'Artist / Album / No. - Title' },
+  r1: { es: 'Artista / Año - Disco / N.º - Título', en: 'Artist / Year - Album / No. - Title' },
+  r2: { es: 'Artista / Disco / N.º - Título', en: 'Artist / Album / No. - Title' },
   r3: { es: 'Género / Artista / Título', en: 'Genre / Artist / Title' },
   r4: { es: 'Artista - Título (todo en la misma carpeta)', en: 'Artist - Title (all in the same folder)' },
-  titulo: { es: 'Organizar carpetas', en: 'Organize folders' },
+  titulo: { es: 'Carpetas', en: 'Folders' }, // el mismo nombre que en la barra (Ordenar → 5 Carpetas)
   futuro: {
     es: (k: string) => `Ya cuenta los cambios de nombre de ${k} ${k === '1' ? 'tema que está' : 'temas que están'} para aplicar: al apretar Aplicar, primero se escriben los nombres y después se mueve.`,
     en: (k: string) => `It already counts the name changes of ${k} ${k === '1' ? 'track that is' : 'tracks that are'} waiting to be applied: when you press Apply, the names are written first and then things move.`,
   },
   sub: { es: 'Acomoda tu Música en carpetas según los tags, con vista previa.', en: 'Arranges your Music into folders based on its tags, with a preview.' },
   ayuda: {
-    es: 'Acomoda los temas de tu **Música** en carpetas según sus tags. Primero ves la vista previa de dónde iría cada uno; lo sumás a lo que vas a aplicar y recién cuando apretás Aplicar (arriba) se mueven los archivos (dentro del mismo disco), y se puede deshacer todo. Los sample packs, inéditos y sets **no se tocan**, y los temas largos que son un set o un enganchado tampoco (pasalos a "Sets y en vivo" desde Arreglar nombres y tags). Los temas sin título o sin artista se saltean: arreglalos primero con el editor de tags.',
-    en: 'Arranges the tracks in your **Music** into folders based on their tags. First you see a preview of where each one would go; you add it to what you are going to apply, and the files only move when you press Apply (at the top, within the same disk), and everything can be undone. Sample packs, unreleased tracks and sets **are not touched**, and neither are long tracks that are a set or a mix (move them to "Sets and live" from Fix names and tags). Tracks with no title or no artist are skipped: fix them first with the tag editor.',
+    es: 'Acomoda los temas de tu **Música** en carpetas según sus tags. Primero ves la vista previa de dónde iría cada uno; lo sumás a lo que vas a aplicar y recién cuando apretás Aplicar (arriba) se mueven los archivos (dentro del mismo disco), y se puede deshacer todo. Los sample packs, inéditos y sets **no se tocan**, y los temas largos que son un set o un enganchado tampoco (pasalos a "Sets y en vivo" desde Nombres y tags). Los temas sin título o sin artista se saltean: arreglalos primero con el editor de tags.',
+    en: 'Arranges the tracks in your **Music** into folders based on their tags. First you see a preview of where each one would go; you add it to what you are going to apply, and the files only move when you press Apply (at the top, within the same disk), and everything can be undone. Sample packs, unreleased tracks and sets **are not touched**, and neither are long tracks that are a set or a mix (move them to "Sets and live" from Names and tags). Tracks with no title or no artist are skipped: fix them first with the tag editor.',
   },
   regla: { es: 'Regla de carpetas', en: 'Folder rule' },
   personalizada: { es: 'Personalizada', en: 'Custom' },
@@ -56,6 +56,9 @@ const T = textos({
   sumar: { es: (k: string) => `Sumar ${k} ${k === '1' ? 'tema' : 'temas'} a lo que vas a aplicar`, en: (k: string) => `Add ${k} ${k === '1' ? 'track' : 'tracks'} to what you are going to apply` },
   sumados: { es: (k: string) => `${k} ${k === '1' ? 'tema quedó' : 'temas quedaron'} para aplicar: se ${k === '1' ? 'mueve' : 'mueven'} cuando apretás Aplicar, arriba.`, en: (k: string) => `${k} ${k === '1' ? 'track is' : 'tracks are'} ready to apply: ${k === '1' ? 'it moves' : 'they move'} when you press Apply, at the top.` },
   yaSumados: { es: (k: string) => `Ya está en lo que vas a aplicar (${k} ${k === '1' ? 'tema' : 'temas'}): se ${k === '1' ? 'mueve' : 'mueven'} cuando apretás Aplicar, arriba.`, en: (k: string) => `It is already in what you are going to apply (${k} ${k === '1' ? 'track' : 'tracks'}): ${k === '1' ? 'it moves' : 'they move'} when you press Apply, at the top.` },
+  // lo propuso PAILA sola en «Ordenar todo» (nadie lo sumó): arriba no hay un Aplicar, dice «Revisar en Ordenar» (pasada de diseño, 13/12)
+  yaEnOrdenar: { es: (k: string) => `Ya está en lo que propone «Ordenar todo» (${k} ${k === '1' ? 'tema' : 'temas'}): se ${k === '1' ? 'mueve' : 'mueven'} cuando apretás Aplicar ahí.`, en: (k: string) => `It is already in what "Organize everything" suggests (${k} ${k === '1' ? 'track' : 'tracks'}): ${k === '1' ? 'it moves' : 'they move'} when you press Apply there.` },
+  irOrdenar: { es: 'Ir a Ordenar todo', en: 'Go to Organize everything' },
   probando: { es: 'Estás probando otra forma de carpetas. El Inicio y Ordenar siguen contando con la que tenías hasta que sumes esto a lo que vas a aplicar.', en: 'You are trying a different folder layout. Home and Tidy up keep counting with the one you had until you add this to what you are going to apply.' },
   otraRegla: { es: (k: string) => `En lo que vas a aplicar hay ${k} ${k === '1' ? 'tema' : 'temas'} con otra forma de carpetas: al sumar, se cambia por la de esta pantalla.`, en: (k: string) => `What you are going to apply has ${k} ${k === '1' ? 'track' : 'tracks'} with a different folder layout: adding replaces it with the one on this screen.` },
   sacar: { es: 'Sacarlos de lo que vas a aplicar', en: 'Take them off what you are going to apply' },
@@ -93,7 +96,7 @@ const carpetaDe = (rel: string) => rel.replace(/\/[^/]*$/, '').toLowerCase()
  * carpeta de lo que solo cambia de nombre, se puede ordenar sin renombrar los archivos, la regla con códigos queda en
  * "Personalizar", y al terminar queda un solo resultado.
  */
-export default function Organize({ stats, onGo, pending, onStaged }: { stats: LibraryStats; onGo: (page: 'dups') => void
+export default function Organize({ stats, onGo, pending, onStaged }: { stats: LibraryStats; onGo: (page: 'dups' | 'ordenar') => void
   /** La lista única de arriba (lo que ya se va a mover y los nombres que van a cambiar) y avisarle que se sumó algo. */
   pending: PendingChange[]; onStaged: () => void }) {
   const estado = useEstado(stats)
@@ -141,7 +144,8 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
 
   // lo que ya está en la lista para mover, y los temas con un cambio de nombre o tags que ya cuenta la vista previa
   const enLista = pending.filter((p) => p.field === 'mover' && !p.error).length
-  const nombresFuturos = new Set(pending.filter((p) => !p.error && !['mover', 'papelera', 'cover', 'folderCover', 'replaygain', 'trim', 'comment', 'serato', 'bpm', 'key'].includes(p.field)).map((p) => p.fileId)).size
+  const deOrdenar = enLista > 0 && pending.every((p) => p.field !== 'mover' || p.error || p.sola)
+  const nombresFuturos = new Set(pending.filter((p) => !p.error && !['mover', 'papelera', 'limpieza', 'comprimido', 'cover', 'folderCover', 'replaygain', 'trim', 'comment', 'serato', 'bpm', 'key'].includes(p.field)).map((p) => p.fileId)).size
   const choques = new Set((plan?.clashes ?? []).map((c) => c.fileId))
   const paraSumar = (plan?.moves ?? []).filter((m) => conChoques || !choques.has(m.fileId))
   const aSumar = paraSumar.length
@@ -209,7 +213,7 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
 
       {msg && <Aviso>{msg}</Aviso>}
 
-      {!plan && calculando && <p className="muted">{T.calculando}</p>}
+      {!plan && calculando && <Cargando>{T.calculando}</Cargando>}
       {plan && (
         <div className={`plan${calculando ? ' calculando' : ''}`}>
           <div className="callout">
@@ -239,7 +243,9 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
             {/* sumar no toca nada: sin pregunta. Con todo ya en la lista, el botón no ofrece lo que ya pasó */}
             <div className="actionrow">
               {sumado
-                ? <><span className="muted small">{T.yaSumados(n(enLista))}</span><button className="link small" onClick={sacar}>{T.sacar}</button></>
+                ? deOrdenar
+                  ? <><span className="muted small">{T.yaEnOrdenar(n(enLista))}</span><button className="link small" onClick={() => onGo('ordenar')}>{T.irOrdenar}</button></>
+                  : <><span className="muted small">{T.yaSumados(n(enLista))}</span><button className="link small" onClick={sacar}>{T.sacar}</button></>
                 : aSumar > 0 && <Boton disabled={busy || calculando} onClick={sumar}>{T.sumar(n(aSumar))}</Boton>}
               {!sumado && enLista > 0 && aSumar > 0 && <span className="muted small">{T.otraRegla(n(enLista))}</span>}
             </div>

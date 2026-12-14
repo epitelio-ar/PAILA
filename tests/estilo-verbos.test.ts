@@ -8,13 +8,10 @@ import path from 'node:path'
 const UI = path.join(__dirname, '..', 'apps', 'paila', 'ui', 'src')
 const VIEJOS = /^\s*(Proponer\b|Pasar\b.*Cambios pendientes|Mandar\b.*papelera|Aplicar: )|Cambios pendientes/i
 /**
- * Lo que todavía aplica aparte, con su motivo: no son temas de tu Música que se repiten o se mueven (archivos que no son música en
- * Espacio, un comprimido ya abierto). Entran a la lista única con la revisión (etapa 3).
+ * Lo que todavía aplica aparte, con su motivo. Vacía desde M18: Espacio (lo que no es música) y ZIP/RAR (el comprimido ya abierto)
+ * también suman a la lista única (core/propuestas-rutas.ts). Si algo nuevo tiene que aplicar aparte, va acá con su porqué.
  */
-const APARTE: Record<string, string[]> = {
-  'Space.tsx': ['mandar'],
-  'Comprimidos.tsx': ['mandarComprimido', 'mandarPapelera'],
-}
+const APARTE: Record<string, string[]> = {}
 
 /** El texto en castellano de cada clave de textos() de un archivo (y de su .textos.ts al lado). */
 function textosDe(file: string): Map<string, string> {

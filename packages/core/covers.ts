@@ -1,16 +1,22 @@
-// "Tapas para todo": una tapa en buena resolución por disco (Cover Art Archive con la edición de MusicBrainz, Deezer o
-// iTunes, sin clave), embebida en los temas y como cover.jpg en la carpeta. Solo propone: todo pasa por Cambios pendientes.
-// Nunca pisa una tapa buena con una peor. Solo se manda el artista y el nombre del disco.
+// "Tapas para todo": una tapa en buena resolución por disco (Cover Art Archive con la edición de MusicBrainz, sin clave),
+// embebida en los temas y como cover.jpg en la carpeta. Solo propone: todo pasa por Cambios pendientes. Nunca pisa una tapa
+// buena con una peor. Solo se manda el artista y el nombre del disco.
+// Deezer e iTunes ya no dan tapas (13/12/2026): sus condiciones no dejan guardarlas ni ponerlas en los archivos de cada uno
+// (docs/pruebas/2026-12-13-condiciones-de-uso.md; Deezer, decisión del autor en docs/DECISIONES.md). Lo que se había
+// encontrado ahí no se propone más, y sus imágenes guardadas se sueltan (`soltarTapasDeOtrosServicios`).
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Db } from './db'
 import { albumGroups, type AlbumGroup } from './albums'
-import { albumBase, pickCandidates, titleKey } from './albumcheck'
+import { albumBase, albumNumber, pickCandidates, titleKey } from './albumcheck'
 import type { AlbumCheck } from './albumrun'
 import type { Changes } from './changes'
 import { imageInfo, side, type CoverStore } from './coverstore'
 import { FOLDER_NAMES, findFile } from './foldercover'
-import { OnlineCache, Polite, realFetch, type FetchFn } from './online/http'
+import { ERR, OnlineCache, Polite, realFetch, type FetchFn } from './online/http'
+import { Cancelado, Seguidas, conCorte, motivoDeCorte } from './online/motor'
+import type { Avance } from './online/avance'
+import { anotarFalla } from './fallas'
 import { fold, loose } from './names'
 import { similarity } from './online/hits'
 import { readCover } from './tagio'
@@ -18,8 +24,7 @@ import { findFfmpeg } from './probe'
 import { sameCover } from './coversimilar'
 import type { CoverProposal } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
-import { ERR } from './online/http'
-import { guardarTapas } from './covers-guardadas'
+import { DE_OTROS, guardarTapas } from './covers-guardadas'
 
 // por qué se propone (o no) una tapa: se ve en Discos y tapas
 const T = textos({
@@ -39,25 +44,10 @@ const MIN_SIDE = 500
 const NO_EMBED = new Set(['wma', 'wmv', 'asf'])
 /** De varios discos de Deezer con el mismo nombre, cuántos se comparan (cada uno es un pedido más). */
 const MAX_CANDIDATES = 5
-const enc = encodeURIComponent
 
 interface Found { sha: string; width: number; height: number; bytes: number; source: string }
-type Bin = { ok: boolean; status: number; arrayBuffer(): Promise<ArrayBuffer>; json(): Promise<unknown> }
 
-const ROMAN: Record<string, number> = { i: 1, v: 5, x: 10 }
-/** El número con que termina el nombre de un disco ("Led Zeppelin II" → 2, "Vol. 3" → 3, "Thriller" → null). */
-export function albumNumber(title: string): number | null {
-  const w = fold(title).trim().split(/[^\p{L}\p{N}]+/u).filter(Boolean).pop() ?? ''
-  if (/^\d{1,4}$/.test(w)) return Number(w)
-  if (!/^(?:x{0,3})(?:ix|iv|v?i{0,3})$/i.test(w) || !w) return null
-  let n = 0
-  for (let k = 0; k < w.length; k++) { const v = ROMAN[w[k].toLowerCase()], next = ROMAN[w[k + 1]?.toLowerCase() ?? ''] ?? 0; n += v < next ? -v : v }
-  return n
-}
-/**
- * Dos nombres de disco parecidos pero con otro número al final son discos distintos: "Led Zeppelin I" no es "Led Zeppelin II"
- * (al comparar sin espacios se parecen un 95 % y la tapa de iTunes era la del II; ensayo general del punto 1, 23/10).
- */
+export { albumNumber } // vive en albumcheck.ts; se sigue ofreciendo desde acá
 export const sameNumber = (a: string, b: string) => albumNumber(a) === albumNumber(b)
 
 /**
@@ -115,38 +105,36 @@ export async function pickByTracks(g: AlbumGroup, cands: DeezerAlbum[], info: (i
 
 export class Covers {
   private cache: OnlineCache
-  private caa: Polite; private dz: Polite; private it: Polite
+  private caa: Polite
   last: CoverProposal[] = []
   /** El lado de la tapa embebida de cada tema, de la última revisión (0 = sin tapa). Se guarda con lo encontrado (covers-guardadas.ts). */
   sides = new Map<number, number>()
   constructor(private db: Db, private changes: Changes, private pathOf: (id: number) => string | null, private albums: AlbumCheck,
-    private opts: { ua: string; useDeezer: () => boolean; fetchFn?: FetchFn; gapMs?: number; ffmpeg?: string | null }) {
+    private opts: { ua: string; fetchFn?: FetchFn; gapMs?: number; ffmpeg?: string | null }) {
     this.cache = new OnlineCache(db)
-    const f = opts.fetchFn ?? realFetch, g = opts.gapMs
-    this.caa = new Polite('Cover Art Archive', g ?? 500, f, opts.ua)
-    this.dz = new Polite('Deezer', g ?? 400, f, opts.ua)
-    this.it = new Polite('iTunes', g ?? 3000, f, opts.ua) // iTunes pide no más de 20 por minuto
+    // el ritmo de cada servicio: online/ritmo.ts (`gapMs` solo lo pasan los tests)
+    this.caa = new Polite('Cover Art Archive', opts.gapMs, opts.fetchFn ?? realFetch, opts.ua)
   }
   private get store(): CoverStore { return this.changes.covers }
 
   /** Baja una imagen y la guarda; null si no hay (404) o no es una imagen. */
   private async image(http: Polite, url: string, source: string): Promise<Found | null> {
-    const res = (await http.get(url, { Accept: 'image/*' })) as unknown as Bin
+    const res = await http.get(url, { Accept: 'image/*' })
     if (res.status === 404) return null
     if (!res.ok) throw new Error(ERR.respondio(http.name, res.status))
-    const bytes = new Uint8Array(await res.arrayBuffer())
+    const bytes = new Uint8Array(await res.arrayBuffer!())
     const info = imageInfo(bytes)
     if (!info || info.mime !== 'image/jpeg') return null // el cover.jpg tiene que ser JPG
     return { sha: this.store.put(bytes), width: info.width, height: info.height, bytes: bytes.length, source }
   }
-
 
   /** La mejor tapa de internet para un disco (guardada en la caché: no se vuelve a buscar). */
   async find(g: AlbumGroup, mb: { id: string; groupId: string | null } | null): Promise<Found | null> {
     // los compilados se buscan una vez más con la regla nueva (temas o año): lo guardado antes pudo ser la tapa de otro que se llama igual
     const key = g.various ? `tapa|varios2|${g.key}` : `tapa|${g.key}`
     const hit = this.cache.get<Found | null>('tapas', key)
-    if (hit?.status === 'ok' && (!hit.data || this.store.path(hit.data.sha))) return hit.data
+    // una tapa encontrada antes en Deezer o iTunes no vale: se busca de nuevo en las fuentes que sí lo permiten
+    if (hit?.status === 'ok' && (!hit.data || (!DE_OTROS.has(hit.data.source) && this.store.path(hit.data.sha)))) return hit.data
     const tries: (() => Promise<Found | null>)[] = []
     let release = mb
     if (!release) {
@@ -158,34 +146,15 @@ export class Covers {
       tries.push(() => this.image(this.caa, `https://coverartarchive.org/release/${release!.id}/front-1200`, 'Cover Art Archive'))
       if (release.groupId) tries.push(() => this.image(this.caa, `https://coverartarchive.org/release-group/${release!.groupId}/front-1200`, 'Cover Art Archive'))
     }
-    if (this.opts.useDeezer()) tries.push(async () => {
-      const q = g.various ? `album:"${g.album}"` : `artist:"${g.artist}" album:"${g.album}"`
-      const j = await this.dz.json<{ data?: DeezerAlbum[] }>(`https://api.deezer.com/search/album?q=${enc(q)}&limit=8`)
-      const all = (j.data ?? []).filter((d) => d.cover_xl)
-      const cands = all.filter((d) => albumMatch(g, d.artist?.name ?? '', d.title))
-      // un compilado con nombre genérico ("Varios Artistas — Reggaeton Classics" traía la tapa del de Jam and Suppose): con el nombre
-      // no alcanza, tiene que tener alguno de tus temas o ser de tu año (punto 1 real del 24/10); si no, queda sin tapa nueva
-      const unsure = new Set(cands.filter((d) => g.various || albumMatch(g, d.artist?.name ?? '', d.title) === 'quizas'))
-      const m = cands.length > 1 || unsure.size ? await this.byTracks(g, cands, unsure) : cands[0]
-      return m ? this.image(this.dz, m.cover_xl!, 'Deezer') : null
-    })
-    tries.push(async () => {
-      const j = await this.it.json<{ results?: { collectionName: string; artistName: string; artworkUrl100?: string; releaseDate?: string }[] }>(`https://itunes.apple.com/search?term=${enc(`${g.various ? '' : g.artist} ${g.album}`.trim())}&entity=album&limit=10`)
-      const m = (j.results ?? []).find((r) => r.artworkUrl100 && sameAlbum(g, r.artistName, r.collectionName) && (!g.various || sameYear(g, r.releaseDate)))
-      return m ? this.image(this.it, m.artworkUrl100!.replace(/\/\d+x\d+bb\./, '/1200x1200bb.'), 'iTunes') : null
-    })
     let best: Found | null = null
     for (const t of tries) {
       const f = await t()
       if (f && side(f) >= MIN_SIDE && (!best || side(f) > side(best))) best = f
       if (best && side(best) >= GOOD_SIDE) break
     }
+    // una consulta que falla corta la búsqueda (find tira): "no hay tapa" se guarda solo si se preguntó todo
     this.cache.put('tapas', key, 'ok', best)
     return best
-  }
-
-  private byTracks(g: AlbumGroup, cands: DeezerAlbum[], unsure: Set<DeezerAlbum>): Promise<DeezerAlbum | undefined> {
-    return pickByTracks(g, cands, (id) => this.dz.json<DeezerAlbumInfo>(`https://api.deezer.com/album/${id}`).catch(() => null), unsure)
   }
 
   /** Cómo está cada disco hoy: la tapa más chica entre sus temas, cuántos no tienen y la de la carpeta. */
@@ -195,7 +164,7 @@ export class Covers {
       const p = this.pathOf(t.id)
       if (!p || NO_EMBED.has(t.ext.toLowerCase())) continue
       let info: { width: number; height: number } | null = null
-      try { const c = readCover(p); info = c ? imageInfo(Buffer.from((JSON.parse(c) as { data: string }).data, 'base64')) : null } catch { continue } // la librería de tags no lo puede abrir: no se toca
+      try { const c = readCover(p); info = c ? imageInfo(Buffer.from((JSON.parse(c) as { data: string }).data, 'base64')) : null } catch (e) { anotarFalla('leer la tapa de adentro del archivo', e); continue } // la librería de tags no lo puede abrir: no se toca
       this.sides.set(t.id, side(info))
       if (!info) { without++; continue }
       if (!min || side(info) < side(min)) min = { width: info.width, height: info.height, trackId: t.id }
@@ -214,11 +183,16 @@ export class Covers {
   }
 
   /** Propuestas para todos los discos (con 2 temas o más): lee cómo están y busca lo que falta en internet. */
-  async scan(onProgress: (p: { done: number; total: number; current: string; found: number; errors: number }) => void, isCancelled: () => boolean): Promise<CoverProposal[]> {
+  scan(onProgress: (p: Avance) => void, isCancelled: () => boolean): Promise<CoverProposal[]> {
+    return conCorte(isCancelled, [this.caa, this.albums.sources], () => this.revisar(onProgress, isCancelled))
+  }
+  private async revisar(onProgress: (p: Avance) => void, isCancelled: () => boolean): Promise<CoverProposal[]> {
     const groups = albumGroups(this.db, 2)
     const mb = this.albums.mbReleases()
     const out: CoverProposal[] = []
-    let done = 0, found = 0, errors = 0, inARow = 0
+    // va disco por disco (una cadena de intentos, no una lista de pedidos), con el ritmo, el corte y la regla de fallas del motor común
+    let done = 0, found = 0, errors = 0
+    const seguidas = new Seguidas()
     for (const g of groups) {
       if (isCancelled()) break
       onProgress({ done, total: groups.length, current: `${g.artist} - ${g.album}`, found, errors })
@@ -233,11 +207,12 @@ export class Covers {
       try {
         // la carpeta ya tiene una buena (un Front.jpg de 1200) y los temas una chica adentro: se usa esa, sin ir a internet
         f = this.fromFolder(g, l) ?? await this.find(g, mb.get(g.key) ?? null)
-        inARow = 0
+        seguidas.ok()
       } catch (e) {
-        errors++; inARow++
+        if (e instanceof Cancelado) break
+        errors++
         out.push({ ...base, why: T.noSePudo((e as Error).message) }); done++
-        if (inARow >= 5) throw new Error(ERR.seCorto((e as Error).message))
+        if (seguidas.falla(e)) throw new Error(motivoDeCorte(e))
         continue
       }
       out.push(this.anotar(this.decide(g, base, l, f)))
@@ -304,6 +279,7 @@ export class Covers {
     return g.tracks.filter((t) => !NO_EMBED.has(t.ext.toLowerCase()) && this.sides.has(t.id) && this.sides.get(t.id)! < bar).map((t) => t.id)
   }
 
+  armados: { id: number; field: string }[] = [] // lo que armó el último `stage`, para anotarlo como elegido a mano (ipc/albums.ts)
   /** Arma los Cambios pendientes de los discos elegidos: la tapa en los temas que la tienen peor y el cover.jpg. */
   stage(keys: string[]): { tracks: number; folders: number } {
     const want = new Set(keys)
@@ -332,8 +308,8 @@ export class Covers {
       }
     }
     this.changes.stageMany(items)
-    // lo que ya se mandó no se vuelve a ofrecer: antes la pestaña seguía diciendo "Proponer las N tildadas" hasta buscar de nuevo
-    for (const p of done) p.staged = true
+    for (const p of done) p.staged = true // lo que ya se mandó no se vuelve a ofrecer (antes seguía diciendo "Proponer las N tildadas")
+    this.armados = items.map((i) => ({ id: i.id, field: i.field }))
     return { tracks: items.filter((i) => i.field === 'cover').length, folders }
   }
 }

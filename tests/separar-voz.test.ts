@@ -1,7 +1,7 @@
 // Tests de Separar voz, lo que toca archivos (core/stems/separar.ts y correr.ts): a dónde va (adentro de tu Música, nunca en
 // _PAILA), cómo se llaman (el BPM y el tono en el nombre, que es de donde los lee Producción), que el original quede igual, que
 // la carpeta pase a Producción, el Historial con deshacer a la papelera, el modo "solo mirar", un corte en el medio, el
-// buscador y la espera de una versión mejor. Con un modelo de mentira (el de UVR se baja aparte) y audio sintético.
+// buscador y la espera de una versión mejor. Con modelos de mentira (los de verdad se bajan aparte) y audio sintético.
 import crypto from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
@@ -9,12 +9,14 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { DEMUCS_N, demucsBagSeparate, demucsChunks, demucsSeparate, type DemucsBag, type DemucsModel } from '@paila/core/stems/demucs'
+import type { ScnetModel } from '@paila/core/stems/scnet'
+import type { RoformerModel } from '@paila/core/stems/roformer'
+import { RESTO } from '@paila/shared/stems-nombres'
 import { Library } from '@paila/core/library'
 import { findFfprobe } from '@paila/core/probe'
-import { STEMS4_FOLDER, STEMS_FOLDER, STEMS_STAGING, StemsSeparate, bajaCalidad } from '@paila/core/stems/separar'
+import { COMENTARIO, STEMS4_FOLDER, STEMS_FOLDER, STEMS_STAGING, StemsSeparate, bajaCalidad } from '@paila/core/stems/separar'
 import { decodeStereo, separarArchivo } from '@paila/core/stems/correr'
-import { sdr, type MdxModel } from '@paila/core/analysis/stems'
+import { sdr, type Stereo } from '@paila/core/analysis/stems'
 import { djFromName } from '@paila/core/analysis/dj'
 import { History, type HistoryDeps } from '@paila/core/history'
 import { OpJournal } from '@paila/core/journal'
@@ -68,9 +70,9 @@ describe('a dónde va', () => {
     const t = { id, name: 'Sumo - Mejor no hablar', duration: 180, grade: null, bpm: 94.6, musicKey: 'Am' }
     const n = s.names(t, s.destination())
     expect(n.acapella).toBe(`${STEMS_FOLDER}/Sumo - Mejor no hablar (Acapella) 95 BPM Am.flac`)
-    expect(djFromName(path.posix.basename(n.acapella))).toMatchObject({ bpm: 95, key: 'Am' })
+    expect(djFromName(path.posix.basename(n.acapella!))).toMatchObject({ bpm: 95, key: 'Am' })
     fs.mkdirSync(path.join(M, STEMS_FOLDER), { recursive: true })
-    fs.writeFileSync(path.join(M, ...n.instrumental.split('/')), 'ocupado')
+    fs.writeFileSync(path.join(M, ...n.instrumental!.split('/')), 'ocupado')
     expect(s.names(t, s.destination()).instrumental).toBe(`${STEMS_FOLDER}/Sumo - Mejor no hablar (Instrumental) 95 BPM Am (2).flac`)
     fs.rmSync(path.join(M, STEMS_FOLDER), { recursive: true })
   })
@@ -148,6 +150,36 @@ describe('guardar lo separado', () => {
   })
 })
 
+describe('separar en 4: cada tema en su subcarpeta', () => {
+  it('«Artista - Título» con sus cuatro archivos (la cuarta parte se llama «Instrumentales»); si ya hay una, «(2)»', () => {
+    const t = { id, name: 'Sumo - Mejor no hablar', duration: 180, grade: null, bpm: 94.6, musicKey: 'Am' }
+    const partes = ['acapella', 'bateria', 'bajo', 'resto'] as const
+    const n = s.names(t, s.destination(true), partes)
+    expect(RESTO.es).toBe('Instrumentales')
+    expect(n.resto).toBe(`${STEMS4_FOLDER}/Sumo - Mejor no hablar/Sumo - Mejor no hablar (Instrumentales) 95 BPM Am.flac`)
+    expect(n.bateria).toBe(`${STEMS4_FOLDER}/Sumo - Mejor no hablar/Sumo - Mejor no hablar (Batería) 95 BPM Am.flac`)
+    fs.mkdirSync(path.join(M, STEMS4_FOLDER, 'Sumo - Mejor no hablar'), { recursive: true })
+    expect(s.names(t, s.destination(true), partes).acapella).toBe(`${STEMS4_FOLDER}/Sumo - Mejor no hablar (2)/Sumo - Mejor no hablar (Acapella) 95 BPM Am.flac`)
+    fs.rmSync(path.join(M, STEMS4_FOLDER), { recursive: true })
+    // voz e instrumental siguen sueltos en su carpeta
+    expect(s.names(t, s.destination()).acapella).toBe(`${STEMS_FOLDER}/Sumo - Mejor no hablar (Acapella) 95 BPM Am.flac`)
+  })
+  it('se guarda ahí, el Historial lo dice en 4 y deshacer saca también la subcarpeta vacía', async () => {
+    const st = s.staging(s.destination(true))
+    const staged = Object.fromEntries((['acapella', 'bateria', 'bajo', 'resto'] as const).map((p, i) => [p, path.join(st, `${p}.flac`)]))
+    Object.values(staged).forEach((f, i) => sine(f, 220 * (i + 1)))
+    const r = await s.place(id, staged, 'cuatro')
+    s.dropStaging(st)
+    expect(r.done).toBe(4)
+    expect(new Set(r.rels.map((x) => path.posix.dirname(x)))).toEqual(new Set([`${STEMS4_FOLDER}/Sumo - Mejor no hablar (de ciertas cosas)`]))
+    expect(readComment(path.join(M, ...r.rels[0].split('/')))).toBe(COMENTARIO.cuatro)
+    const e = hist.list().find((h) => h.kind === 'separar' && h.id === r.batch)!
+    expect(e.summary).toMatch(/voz, batería, bajo e instrumentales/)
+    expect((await hist.undo('separar', r.batch)).done).toBe(4)
+    expect(fs.readdirSync(path.join(M, STEMS4_FOLDER))).toEqual([])
+  })
+})
+
 describe('elegir temas', () => {
   it('el buscador encuentra sin acentos ni mayúsculas, y no busca en Producción', () => {
     expect(s.buscar('MEJOR hablar').map((t) => t.name)).toEqual(['Sumo - Mejor no hablar (de ciertas cosas)'])
@@ -175,28 +207,60 @@ describe('el aviso de baja calidad', () => {
   })
 })
 
-describe('el trabajo pesado (con un modelo de mentira)', () => {
-  it('lee el tema, lo pasa por el modelo y escribe dos FLAC: con un modelo que devuelve todo, el instrumental es el tema', async () => {
+/** SCNet de mentira: la STFT de entrada [1, 4, F, T] va a las partes de `reparto` (batería, bajo, resto, voz), multiplicada por su peso. */
+const scnetFalso = (reparto: number[]): ScnetModel => async (spec) => {
+  const o = new Float32Array(4 * spec.length)
+  reparto.forEach((w, p) => { for (let i = 0; i < spec.length; i++) o[p * spec.length + i] = spec[i] * w })
+  return o
+}
+/** BS-RoFormer de mentira: devuelve la STFT de entrada como la voz (todo es voz). */
+const roformerFalso: RoformerModel = async (spec) => Float32Array.from(spec)
+const sumaDe = (partes: Stereo[], n: number) => [0, 1].map((ch) => { const s = new Float32Array(n); for (const p of partes) for (let i = 0; i < n; i++) s[i] += p[ch][i]; return s }) as Stereo
+const corte = (x: Stereo, n: number): Stereo => [x[0].subarray(0, n), x[1].subarray(0, n)]
+
+describe('el trabajo pesado (con modelos de mentira)', () => {
+  it('Separar voz (SCNet): la acapella es la voz y el instrumental, batería + bajo + resto; juntos dan el tema, en FLAC de 24 bits', async () => {
     const out = path.join(dir, 'salida')
-    const igual: MdxModel = async (spec) => spec
-    const r = await separarArchivo({ file: tema, modo: 'voz', salidas: { acapella: path.join(out, 'v.flac'), instrumental: path.join(out, 'i.flac') }, dir: '', ffmpeg, threads: 1 }, igual)
+    const salidas = { acapella: path.join(out, 'v.flac'), instrumental: path.join(out, 'i.flac') }
+    const r = await separarArchivo({ file: tema, modo: 'voz', salidas, dir: '', ffmpeg, threads: 1 }, scnetFalso([0.1, 0.2, 0.3, 0.4]))
     expect(r.seconds).toBeGreaterThan(2.9)
-    const [orig, inst] = [await decodeStereo(ffmpeg, tema), await decodeStereo(ffmpeg, path.join(out, 'i.flac'))]
-    const n = Math.min(orig[0].length, inst[0].length)
-    expect(sdr([orig[0].subarray(0, n), orig[1].subarray(0, n)], [inst[0].subarray(0, n), inst[1].subarray(0, n)])).toBeGreaterThan(25)
-    expect(execFileSync(ffprobe, ['-v', 'error', '-show_entries', 'stream=codec_name,bits_per_raw_sample', '-of', 'csv=p=0', path.join(out, 'v.flac')], { encoding: 'utf8' }).trim()).toBe('flac,24')
+    const [orig, voz, inst] = await Promise.all([tema, salidas.acapella, salidas.instrumental].map((f) => decodeStereo(ffmpeg, f)))
+    const n = Math.min(orig[0].length, voz[0].length, inst[0].length)
+    expect(sdr(corte(orig, n), sumaDe([voz, inst], n))).toBeGreaterThan(25)
+    // el instrumental es 6/10 del tema (batería, bajo y resto), la voz 4/10
+    const e = (x: Float32Array) => x.subarray(0, n).reduce((t, v) => t + v * v, 0)
+    expect(Math.sqrt(e(inst[0]) / e(orig[0]))).toBeCloseTo(0.6, 1)
+    expect(execFileSync(ffprobe, ['-v', 'error', '-show_entries', 'stream=codec_name,bits_per_raw_sample', '-of', 'csv=p=0', salidas.acapella], { encoding: 'utf8' }).trim()).toBe('flac,24')
   })
-  it('en 4 (HT-Demucs): escribe voz, batería, bajo y resto; con un modelo que reparte el tema en 4 cuartos, sumados dan el tema', async () => {
+  it('la opción lenta (BS-RoFormer): con un modelo que dice que todo es voz, la acapella es el tema y el instrumental, silencio', async () => {
+    const out = path.join(dir, 'salida-lenta')
+    const salidas = { acapella: path.join(out, 'v.flac'), instrumental: path.join(out, 'i.flac') }
+    await separarArchivo({ file: tema, modo: 'vozmax', salidas, dir: '', ffmpeg, threads: 1 }, roformerFalso)
+    const [orig, voz, inst] = await Promise.all([tema, salidas.acapella, salidas.instrumental].map((f) => decodeStereo(ffmpeg, f)))
+    const n = Math.min(orig[0].length, voz[0].length)
+    expect(sdr(corte(orig, n), corte(voz, n))).toBeGreaterThan(25)
+    expect(inst[0].subarray(0, n).reduce((m, v) => Math.max(m, Math.abs(v)), 0)).toBeLessThan(0.01)
+  })
+  it('en 4 (SCNet): escribe voz, batería, bajo e instrumentales; con la limpieza del bajo (prendida de fábrica) la suma sigue dando el tema', async () => {
     const out = path.join(dir, 'salida4')
-    // de mentira: cada parte es un cuarto del pedazo (la suma de las 4, el pedazo)
-    const cuartos: DemucsModel = async (mix) => { const r = new Float32Array(4 * mix.length); for (let p = 0; p < 4; p++) for (let i = 0; i < mix.length; i++) r[p * mix.length + i] = mix[i] / 4; return r }
     const salidas = { acapella: path.join(out, 'voz.flac'), bateria: path.join(out, 'bat.flac'), bajo: path.join(out, 'bajo.flac'), resto: path.join(out, 'resto.flac') }
-    await separarArchivo({ file: tema, modo: 'cuatro', salidas, dir: '', ffmpeg, threads: 1 }, cuartos)
+    await separarArchivo({ file: tema, modo: 'cuatro', salidas, dir: '', ffmpeg, threads: 1 }, scnetFalso([0.25, 0.25, 0.25, 0.25]))
     const orig = await decodeStereo(ffmpeg, tema)
     const partes = await Promise.all(Object.values(salidas).map((f) => decodeStereo(ffmpeg, f)))
     const n = Math.min(orig[0].length, ...partes.map((p) => p[0].length))
-    const suma = [0, 1].map((ch) => { const s = new Float32Array(n); for (const p of partes) for (let i = 0; i < n; i++) s[i] += p[ch][i]; return s }) as [Float32Array, Float32Array]
-    expect(sdr([orig[0].subarray(0, n), orig[1].subarray(0, n)], suma)).toBeGreaterThan(25)
+    expect(sdr(corte(orig, n), sumaDe(partes, n))).toBeGreaterThan(25)
+    // el tema es un tono de 440 Hz, cerca del corte (800 Hz): el bajo pierde un poco y el resto («instrumentales») lo gana
+    const e = (x: Float32Array) => x.reduce((t, v) => t + v * v, 0)
+    expect(e(partes[2][0]) / e(partes[1][0])).toBeLessThan(0.99)
+    expect(e(partes[3][0])).toBeGreaterThan(e(partes[1][0]))
+  })
+  it('en 4 sin la limpieza: las cuatro partes salen como las da el modelo', async () => {
+    const out = path.join(dir, 'salida4s')
+    const salidas = { acapella: path.join(out, 'voz.flac'), bateria: path.join(out, 'bat.flac'), bajo: path.join(out, 'bajo.flac'), resto: path.join(out, 'resto.flac') }
+    await separarArchivo({ file: tema, modo: 'cuatro', salidas, dir: '', ffmpeg, threads: 1, limpiarBajo: false }, scnetFalso([0.25, 0.25, 0.25, 0.25]))
+    const partes = await Promise.all(Object.values(salidas).map((f) => decodeStereo(ffmpeg, f)))
+    const e = (x: Float32Array) => x.reduce((t, v) => t + v * v, 0)
+    expect(e(partes[2][0]) / e(partes[1][0])).toBeCloseTo(1, 2)
   })
 })
 
@@ -207,33 +271,5 @@ describe('a dónde va lo separado con dos carpetas de música', () => {
     expect(st.destination(false, 2)).toMatchObject({ rootId: 2, available: true, rel: STEMS_FOLDER })
     expect(st.destination(true)).toMatchObject({ rootId: 2, available: true, rel: STEMS4_FOLDER })
     expect(st.destination(false, 1)).toMatchObject({ rootId: 2, available: true })
-  })
-})
-
-describe('separar en 4: los pedazos de 7,8 s', () => {
-  it('se pisan y se juntan sin costuras: un tema de 20 s pasa entero, también el principio y el final', async () => {
-    const n = 44100 * 20, L = new Float32Array(n), R = new Float32Array(n)
-    for (let i = 0; i < n; i++) { L[i] = Math.sin(i / 30); R[i] = Math.cos(i / 50) }
-    const pedidos: number[] = []
-    const r = await demucsSeparate(async (mix) => { pedidos.push(mix.length); const o = new Float32Array(4 * mix.length); o.set(mix, 3 * mix.length); return o }, L, R)
-    expect(pedidos.length).toBe(demucsChunks(n))
-    let maxErr = 0
-    for (let i = 0; i < n; i++) maxErr = Math.max(maxErr, Math.abs(r.voz[0][i] - L[i]), Math.abs(r.voz[1][i] - R[i]))
-    expect(maxErr).toBeLessThan(1e-5) // la voz es el tema (el modelo de mentira lo pone en la cuarta parte), sin fundidos de más
-    expect(Math.max(...r.bateria[0].subarray(0, 1000))).toBe(0)
-  })
-  it('máxima calidad: carga cada especialista de a uno, toma solo su parte y lo suelta', async () => {
-    const n = 44100 * 10, L = new Float32Array(n).fill(0.5), R = new Float32Array(n).fill(0.25)
-    const log: string[] = []
-    // de mentira: el especialista i devuelve el tema multiplicado por i+1 en las 4 filas (así se ve de cuál salió cada parte)
-    const bag: DemucsBag = { cargar: async (i) => { log.push(`carga ${i}`); return { run: async (mix) => { const o = new Float32Array(4 * mix.length); for (let k = 0; k < o.length; k++) o[k] = mix[k % mix.length] * (i + 1); return o }, soltar: async () => { log.push(`suelta ${i}`) } } } }
-    const avance: number[] = []
-    const r = await demucsBagSeparate(bag, L, R, { onChunk: (d, t) => avance.push(d / t) })
-    expect(log).toEqual(['carga 0', 'suelta 0', 'carga 1', 'suelta 1', 'carga 2', 'suelta 2', 'carga 3', 'suelta 3'])
-    expect([r.bateria[0][5000], r.bajo[0][5000], r.resto[0][5000], r.voz[1][5000]]).toEqual([0.5, 1, 1.5, 1])
-    expect(avance.at(-1)).toBe(1)
-  })
-  it('un tema más corto que un pedazo va en uno solo', () => {
-    expect([demucsChunks(44100 * 5), demucsChunks(DEMUCS_N), demucsChunks(DEMUCS_N + 1)]).toEqual([1, 1, 2])
   })
 })

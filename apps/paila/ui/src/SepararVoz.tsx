@@ -5,8 +5,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { pausarReproductor } from './pausarReproductor'
 import type { StemsHecho, StemsInfo, StemsModo, StemsParte, StemsTema } from '@paila/shared/types'
-import { Aviso, Boton, Cabecera, Icon, Info, Nota, Rico } from '@paila/diseno'
-import { fecha, lista } from '@paila/shared/idioma'
+import { Aviso, Boton, Cabecera, Icon, Info, Nota, Rico, Cargando } from '@paila/diseno'
+import { fecha, lista, num } from '@paila/shared/idioma'
+import { VECES_MAS_LENTA } from '@paila/shared/stems-nombres'
 import { T } from './SepararVoz.textos'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
 import { JobPanel, useJob, CancelarTrabajo } from './jobs'
@@ -20,7 +21,8 @@ const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remo
 const GRID = { display: 'grid', gridTemplateColumns: '1fr 44px 64px 92px 110px', gap: 8, alignItems: 'center' } as const
 const NOMBRE: Record<StemsParte, () => string> = { acapella: () => T.acapella, instrumental: () => T.instrumental, bateria: () => T.bateria, bajo: () => T.bajo, resto: () => T.resto }
 const MODO = 'paila.separar-modo'
-const modoGuardado = (): StemsModo => { try { const m = localStorage.getItem(MODO); return m === 'cuatro' || m === 'max' ? m : 'voz' } catch { return 'voz' } }
+// ('max', la máxima calidad en 4 que hubo hasta el 13/12, pasa a 'cuatro')
+const modoGuardado = (): StemsModo => { try { const m = localStorage.getItem(MODO); return m === 'cuatro' || m === 'max' ? 'cuatro' : m === 'vozmax' ? 'vozmax' : 'voz' } catch { return 'voz' } }
 
 export default function SepararVoz({ onPlay }: { onPlay?: (id: number) => void }) {
   const [info, setInfo] = useState<StemsInfo | null>(null)
@@ -73,13 +75,14 @@ export default function SepararVoz({ onPlay }: { onPlay?: (id: number) => void }
     try { a.src = await window.paila.stemsPlay(file); await a.play(); setPlaying(file) } catch (e) { toast(clean(e), 'error') }
   }
 
-  if (!info) return <div className="page"><Cabecera nivel={2} titulo={T.titulo} /><div className="spinner" /></div>
+  if (!info) return <div className="page"><Cabecera nivel={2} titulo={T.titulo} sub={T.sub} /><Cargando /></div>
   const enCola = new Set(info.cola.filter((t) => t.modo === modo).map((t) => t.id))
-  const listo = modo === 'voz' ? info.modelo.ready : info[modo].ready
-  const destino = modo === 'voz' ? info.destino : info.destino4
-  const mb = (b: number) => `${Math.round(b / 1e6)} ${T.megas}`
-  // separar en 4 tarda ~1,2 veces lo que dura el tema (medido el 31/10); el de voz, lo que se va midiendo en esta compu
-  const minutos = (t: StemsTema & { modo?: StemsModo }) => Math.max(1, Math.round(((t.duration ?? 240) * (t.modo === 'max' ? 5.6 : t.modo === 'cuatro' ? 1.3 : info.ritmo)) / 60))
+  const m = info.modelos[modo], listo = m.ready
+  const destino = modo === 'cuatro' ? info.destino4 : info.destino
+  const mb = (b: number) => (b >= 1e9 ? `${num(b / 1e9, { maximumFractionDigits: 1 })} ${T.gigas}` : `${Math.round(b / 1e6)} ${T.megas}`)
+  // lo que se va midiendo en esta compu con Separar voz; en 4 es el mismo modelo, y la opción lenta tarda VECES_MAS_LENTA más
+  const minutos = (t: StemsTema & { modo?: StemsModo }) => Math.max(1, Math.round(((t.duration ?? 240) * info.ritmo * (t.modo === 'vozmax' ? VECES_MAS_LENTA : 1)) / 60))
+  const seBaja = T.seBaja(lista(m.archivos.map((a) => T.archivo(a.nombre, a.bytes < 5e5 ? T.menosDeUnMega : mb(a.bytes), a.licencia))))
   const fila = (t: StemsTema, accion: React.ReactNode) => (
     // la fila se ilumina al pasar el mouse: tocarla hace sonar el tema (la persona 1 y la persona 2 tocaban el nombre 29 veces y no pasaba nada)
     <div key={t.id} className="box-row" style={GRID} title={T.escucharlo} {...conTeclado(() => onPlay?.(t.id))} onClick={(e) => { if (!(e.target as HTMLElement).closest('button')) onPlay?.(t.id) }}>
@@ -93,24 +96,27 @@ export default function SepararVoz({ onPlay }: { onPlay?: (id: number) => void }
 
   return (
     <div className="page">
-      <Cabecera nivel={2} titulo={T.titulo} info={T.introTip} />
-      <p className="small"><Rico texto={T.intro} /></p>
+      <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<><Rico texto={T.intro} /> {T.introTip}</>} />
       {res && <Resultado r={res} onCerrar={() => setRes(null)} />}
 
-      {/* el modelo de cada modo: solo el que se va a usar (para separar en 4 no hace falta el de voz) */}
-      {modo === 'voz' && (info.modelo.ready
-        ? <p className="small muted"><Rico texto={T.modeloListo} partes={{ quitar: <Boton size="sm" variant="ghost" disabled={!!job?.running} onClick={() => void window.paila.stemsRemove().then(setInfo)}>{T.quitar}</Boton> }} /></p>
+      {/* el modelo del modo elegido: si falta, qué se baja y cuánto pesa (en 4 es el mismo de voz e instrumental) */}
+      {m.ready
+        ? (m.comparte ? <p className="small muted">{T.usaElMismo}</p>
+          : <p className="small muted"><Rico texto={modo === 'vozmax' ? T.listoLenta : T.modeloListo} partes={{ quitar: <Boton size="sm" variant="ghost" disabled={!!job?.running} onClick={() => void window.paila.stemsRemove(modo).then(setInfo)}>{T.quitar}</Boton> }} /></p>)
         : <Aviso tone="info">
-            {T.faltaModelo(`${Math.round(info.modelo.bytes / 1e6)} ${T.megas}`)} <Info tip={T.modeloTip} />
-            <div className="row" style={{ marginTop: 8 }}><Boton size="sm" disabled={!!bajando?.running} onClick={() => void bajar()}>{T.bajar(`${Math.round(info.modelo.bytes / 1e6)} ${T.megas}`)}</Boton></div>
-          </Aviso>)}
-      {/* separar en 4 (y en máxima calidad): opcionales, otros modelos */}
-      {modo !== 'voz' && (info[modo].ready
-        ? <p className="small muted"><Rico texto={modo === 'max' ? T.listoMax : T.listo4} partes={{ quitar: <Boton size="sm" variant="ghost" disabled={!!job?.running} onClick={() => void window.paila.stemsRemove(modo).then(setInfo)}>{T.quitar}</Boton> }} /></p>
-        : <Aviso tone="info">
-            {(modo === 'max' ? T.faltaMax : T.falta4)(mb(info[modo].bytes))} <Info tip={modo === 'max' ? T.maxTip : T.modoTip} />
-            <div className="row" style={{ marginTop: 8 }}><Boton size="sm" disabled={!!bajando?.running} onClick={() => void bajar(modo)}>{T.bajar(mb(info[modo].bytes))}</Boton></div>
-          </Aviso>)}
+            {/* qué archivos se bajan (nombres de programas, versiones, licencias) va en la ⓘ: a la vista era jerga (pasada de diseño, 13/12) */}
+            {(modo === 'vozmax' ? T.faltaLenta : T.faltaModelo)(mb(m.bytes))} <Info tip={`${modo === 'vozmax' ? T.lentaTip(VECES_MAS_LENTA) : T.modeloTip}\n\n${seBaja}`} />
+            <div className="row" style={{ marginTop: 8 }}><Boton size="sm" disabled={!!bajando?.running} onClick={() => void bajar(modo)}>{T.bajar(mb(m.bytes))}</Boton></div>
+          </Aviso>}
+      {/* los modelos de antes (HT-Demucs, Inst_HQ_3), si quedaron en la carpeta de modelos */}
+      {info.viejos && (
+        <Aviso tone="info">
+          {T.viejos(mb(info.viejos.bytes))} <Info tip={T.viejosTip} />
+          <div className="row" style={{ marginTop: 8 }}>
+            <ConfirmarBoton size="sm" variant="ghost" deshacer="nunca" disabled={!!job?.running} pregunta={T.borrarViejosPreg(mb(info.viejos.bytes))} onSi={() => void window.paila.stemsRemoveOld().then(setInfo).catch((e) => toast(clean(e), 'error'))}>{T.borrarViejos}</ConfirmarBoton>
+          </div>
+        </Aviso>
+      )}
       {bajando?.running && <JobPanel job={bajando} unit={T.megas}><CancelarTrabajo job={bajando} tipo="separar-modelo" /></JobPanel>}
 
       {/* a dónde va */}
@@ -137,7 +143,7 @@ export default function SepararVoz({ onPlay }: { onPlay?: (id: number) => void }
       {job?.running && <JobPanel job={job} unit={T.unidad}><Boton size="sm" variant="ghost" onClick={() => void window.paila.cancelJob('separar')}>{T.cortar}</Boton></JobPanel>}
       {!!info.cola.length && <>
         <h3>{T.cola}</h3>
-        <div className="box">{info.cola.map((t, i) => fila(t.modo !== 'voz' ? { ...t, name: `${t.name} · ${t.modo === 'max' ? T.enMax : T.enCuatro}` } : t, info.actual?.id === t.id && i === 0
+        <div className="box">{info.cola.map((t, i) => fila(t.modo !== 'voz' ? { ...t, name: `${t.name} · ${t.modo === 'vozmax' ? T.enLenta : T.enCuatro}` } : t, info.actual?.id === t.id && i === 0
           ? <span className="small muted">{T.ahora}{info.actual.total > 1 ? ` · ${Math.round((info.actual.done / info.actual.total) * 100)} %` : ''}</span>
           : <span className="row" style={{ gap: 6 }}><span className="small muted">{T.tarda(minutos(t))}</span><Boton size="sm" variant="ghost" onClick={() => void sacar(t.id)}>{T.sacar}</Boton></span>))}</div>
       </>}
@@ -145,11 +151,10 @@ export default function SepararVoz({ onPlay }: { onPlay?: (id: number) => void }
       {/* elegir */}
       <h3>{T.elegir}</h3>
       <div className="row small" style={{ gap: 12, flexWrap: 'wrap' }}>
-        <span>{T.separarEn}</span>
-        {([['voz', T.modoVoz], ['cuatro', T.modoCuatro], ['max', T.modoMax]] as const).map(([m, label]) => (
-          <label key={m}><input type="radio" name="separar-modo" checked={modo === m} onChange={() => setModo(m)} /> {label}</label>
+        <span>{T.separarEn} <Info tip={T.modoTip} /></span>
+        {([['voz', T.modoVoz], ['vozmax', T.modoLenta(VECES_MAS_LENTA)], ['cuatro', T.modoCuatro]] as const).map(([k, label]) => (
+          <label key={k}><input type="radio" name="separar-modo" checked={modo === k} onChange={() => setModo(k)} /> {label}{k === 'cuatro' && <> <Info tip={T.restoTip} /></>}</label>
         ))}
-        <Info tip={T.modoTip} />
       </div>
       <div className="searchbox" style={{ maxWidth: 520 }}>
         <Icon name="search" size={15} />
@@ -178,7 +183,7 @@ export default function SepararVoz({ onPlay }: { onPlay?: (id: number) => void }
             <span className="ellipsis" style={{ flex: '1 1 240px', minWidth: 0 }} title={h.source}><b>{h.source}</b> <span className="muted small">{fecha(h.at)}</span></span>
             {!h.available && <span className="small muted" title={h.quitada ? T.quitadaTip : undefined}>{h.quitada ? T.quitada : T.desconectado}</span>}
             {(Object.entries(h.partes) as [StemsParte, string | null][]).map(([k, file]) => file && (
-              <Boton key={k} size="sm" variant="ghost" disabled={!h.available} title={T.escuchar(NOMBRE[k]())} onClick={() => void play(file)}>
+              <Boton key={k} size="sm" variant="ghost" disabled={!h.available} title={k === 'resto' ? `${T.escuchar(NOMBRE[k]())}: ${T.restoTip}` : T.escuchar(NOMBRE[k]())} onClick={() => void play(file)}>
                 <Icon name={playing === file ? 'pause' : 'play'} size={14} /> {NOMBRE[k]()}
               </Boton>
             ))}

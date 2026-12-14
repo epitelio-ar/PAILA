@@ -93,8 +93,10 @@ describe('decisiones del 27/10: barra lateral, playlists, Inicio y Programas de 
     expect(rb.indexOf('<h4>{T.h4}</h4>')).toBeLessThan(rb.indexOf('<h4>{T.h6}</h4>'))
     expect(rb.indexOf('<h4>{T.h6}</h4>')).toBeLessThan(rb.indexOf('<h4>{T.h1}</h4>'))
     const tx = read('apps/paila/ui/src/Rekordbox.textos.ts')
-    expect(tx).toMatch(/h4: \{ es: '1\. Si ya usabas Rekordbox/)
-    expect(tx).toMatch(/h6: \{ es: '2\. Exportar/)
+    // sin «1. / 2. / 3.»: se confundían con los pasos de las pestañas (pasada de diseño 13/12); el orden lo da la pantalla
+    expect(tx).toMatch(/h4: \{ es: 'Si ya usabas Rekordbox/)
+    expect(tx).toMatch(/h6: \{ es: 'Exportar/)
+    expect(tx).not.toMatch(/h\d: \{ es: '\d\. /)
     // la guía de Rekordbox: lo que se repite al volver a exportar es «Importar playlist» (el paso 4)
     expect(tx).toMatch(/repetí el paso 4/)
   })

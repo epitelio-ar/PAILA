@@ -28,9 +28,10 @@ export function lineaLista(csv: string, vetados: string[] = [], pref?: string): 
 
 /**
  * Escribe la entrada de una corrida en `dir`: `<nombre>.txt` (la lista) y sus CSV (`<nombre>.csv` con los temas de siempre y
- * `<nombre> - reintento N.csv`, uno por tema pedido de nuevo). Los reintentos van primero: arrancan antes. Devuelve la lista.
+ * `<nombre> - reintento N.csv`, uno por tema pedido de nuevo). Los reintentos van primero: arrancan antes. `dirigidos`: los temas
+ * que van derecho a un archivo ya mirado (`slsk://…`, mirado.ts), al final. Devuelve la lista.
  */
-export function escribirEntrada<R extends ExportTrack>(dir: string, nombre: string, filas: R[], reintentos: Reintento<R>[]): string {
+export function escribirEntrada<R extends ExportTrack>(dir: string, nombre: string, filas: R[], reintentos: Reintento<R>[], dirigidos: string[] = []): string {
   fs.mkdirSync(dir, { recursive: true })
   // lo de una corrida anterior (los reintentos cambian de una a otra)
   for (const f of fs.readdirSync(dir)) if (f.startsWith(`${nombre} - reintento `)) fs.rmSync(path.join(dir, f), { force: true })
@@ -46,6 +47,7 @@ export function escribirEntrada<R extends ExportTrack>(dir: string, nombre: stri
     fs.writeFileSync(csv, sockseekCsv(filas))
     lineas.push(lineaLista(csv))
   }
+  for (const e of dirigidos) if (!/["\r\n]/.test(e)) lineas.push(`"${e}"`)
   const lista = path.join(dir, `${nombre}.txt`)
   fs.writeFileSync(lista, lineas.join('\r\n') + '\r\n')
   return lista

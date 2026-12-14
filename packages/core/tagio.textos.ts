@@ -16,8 +16,8 @@ export const T = textos({
   yaNoEsta: { es: 'El archivo ya no está', en: 'The file is no longer there' },
   esWebm: { es: (ext: string) => `Se llama .${ext} pero por dentro es un video WebM (como los que se bajan de YouTube): no se le pueden escribir tags; convertilo primero`, en: (ext: string) => `It is called .${ext} but inside it is a WebM video (like the ones downloaded from YouTube): tags cannot be written to it; convert it first` },
   porDentro: {
-    es: (ext: string, real: string) => `Se llama .${ext} pero por dentro es ${real}. No se tocó: corregí la extensión en "Arreglar nombres y tags" → Extensiones equivocadas, y volvé a intentar`,
-    en: (ext: string, real: string) => `It is called .${ext} but inside it is ${real}. It was not touched: fix the extension in "Fix names and tags" → Wrong extensions, and try again`,
+    es: (ext: string, real: string) => `Se llama .${ext} pero por dentro es ${real}. No se tocó: corregí la extensión en "Nombres y tags" → Extensiones equivocadas, y volvé a intentar`,
+    en: (ext: string, real: string) => `It is called .${ext} but inside it is ${real}. It was not touched: fix the extension in "Names and tags" → Wrong extensions, and try again`,
   },
   wmaCampo: { es: (k: string) => `En un WMA solo se escriben los datos de texto y el volumen parejo (no ${k}): convertilo primero`, en: (k: string) => `In a WMA only the text data and the even volume are written (not ${k}): convert it first` },
   wmaConTapa: { es: 'Este WMA trae la tapa adentro: al guardarle los tags se perdería como tapa, así que no se tocan; convertilo primero', en: 'This WMA has the cover inside: saving its tags would lose it as a cover, so they are not touched; convert it first' },

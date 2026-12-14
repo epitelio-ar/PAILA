@@ -2,9 +2,9 @@
 
 *[English](AGENTS.md) · Castellano*
 
-PAILA es una app de escritorio, libre (AGPL-3.0-or-later), para **cualquiera que tenga mucha música acumulada**: ver la calidad real de cada archivo, arreglar tags y carpetas, armar playlists, encontrar duplicados y hacer lugar. Las funciones para DJs (BPM y tono, grilla, Rekordbox) son una parte, no el centro. NAPIA es su hermana: un panel para usar sockseek (el programa que baja de Soulseek).
+PAILA es una app de escritorio, libre (AGPL-3.0-or-later), para **cualquiera que tenga mucha música acumulada**: ver la calidad real de cada archivo, arreglar tags y carpetas, armar playlists y encontrar duplicados (también muestra qué ocupa el disco, pero hacer lugar no es una de sus promesas: el autor, 12/12). Las funciones para DJs (BPM y tono, grilla, Rekordbox) son una parte, no el centro. NAPIA es su hermana: un panel para usar sockseek (el programa que baja de Soulseek).
 
-Esta guía sirve para cualquier agente (Claude Code, Codex, Copilot, Cursor…) o persona que programe. No depende de ninguna PC en particular.
+Esta guía sirve para cualquier agente de código o persona que programe. No depende de ninguna PC en particular.
 
 ## Antes de tocar nada
 - `docs/MAPA.md`: una línea por archivo. Buscá ahí y leé solo el pedazo que necesitás: **cada archivo empieza con 1–2 líneas que dicen qué hace**.
@@ -25,7 +25,7 @@ Esta guía sirve para cualquier agente (Claude Code, Codex, Copilot, Cursor…) 
 7. Privacidad: lo que sale a internet es solo artista, título, duración o la huella acústica (y 15 s de audio con AudD, que está apagado de fábrica). Las claves se guardan cifradas y nunca vuelven a la interfaz ni a los registros.
 
 ## Cómo está armado
-Electron 43 + React 19 + TypeScript (electron-vite 5), SQLite integrado de Node (`node:sqlite`), ffmpeg de `ffmpeg-static` y ffprobe del mismo armado (gyan.dev 6.1.1, `npm run ffprobe:bajar`; en Mac, `ffprobe-static`), nunca del PATH, BPM y tono con `essentia.js`. Un repositorio con npm workspaces:
+Electron 45 + React 19 + TypeScript (electron-vite 5), SQLite integrado de Node (`node:sqlite`), ffmpeg de `ffmpeg-static` y ffprobe del mismo armado (gyan.dev 6.1.1, `npm run ffprobe:bajar`; en Mac, `ffprobe-static`), nunca del PATH, BPM y tono con `essentia.js`. Un repositorio con npm workspaces:
 
 - `apps/paila`: la app (`electron/` = proceso principal, `ui/src/` = interfaz, `build/` = íconos, instalador y avisos de licencias).
 - `apps/napia`: NAPIA. El instalador de PAILA la lleva adentro (`PAILA.exe --napia`).
@@ -43,15 +43,21 @@ Los paquetes se importan por nombre (`@paila/core/db`), nunca con `../../`.
 npm install
 npx install-electron          # Electron baja su programa aparte
 npm run ffprobe:bajar         # en Windows: el ffprobe que viaja con PAILA (gyan.dev 6.1.1, revisado por huella)
-npx tsc --noEmit -p tsconfig.json
-npm test                      # incluye las reglas de estilo (tests/estilo.test.ts) y las de licencias
+npx tsc --noEmit -p tsconfig.json   # revisa también los tipos de tests/
+npm run test:rapido           # todos los tests menos los pesados (tests/pesados.ts): menos de un minuto, para correr mientras escribís
+npm test                      # todos los tests; incluye las reglas de estilo (tests/estilo.test.ts) y las de licencias
 npm run build                 # arma NAPIA y PAILA
 npm run corpus                # laboratorio de archivos difíciles (antes de unir cambios en packages/core)
-npm run verificar             # todo junto y en orden: tipos, armado, tests y laboratorio (-- --rapido: el laboratorio rápido)
+npm run verificar             # todo junto y en orden: tipos, armado, tests rápidos, tests pesados y laboratorio (-- --rapido: el laboratorio rápido)
+                              # si los tests rápidos fallan, corta ahí. Un test nuevo que usa ffmpeg se anota en tests/pesados.ts (tests/pesados.test.ts lo pide)
+                              # corre sobre una foto del último commit: lo no commiteado no entra (-- --con-cambios lo suma; -- --aca, en la carpeta misma)
+                              # si ese mismo código (árbol de git) ya pasó en los últimos 3 días, no lo repite; -- --de-nuevo lo fuerza
+npm run unir -- rama1 rama2   # une ramas sobre main en una foto fija y verifica una vez (nada, si la unión da un árbol ya verificado)
 npm run tema -- <archivo>      # todo lo que PAILA ve y decide de un tema (solo lee; --json, --base <copia.db>)
 npm run textos -- <archivo>    # los textos sueltos (sin su par en inglés) de una pantalla; sin archivo, cuántos quedan en cada una
 npm run capturas              # recorre TODAS las pantallas de PAILA y NAPIA (sobrio, historieta y cabina) en capturas/<fecha>
 npm run capturas:comparar -- <antes> <después>   # compara dos carpetas de capturas y arma una lámina (lamina.html)
+npm run recorrido             # recorre todas las pantallas y lo que se despliega, en dos tamaños, con controles automáticos e informe
 npm run turnos                # quién está usando qué (copia de la Música, medición, laboratorio, verificación)
 npm run version:subir -- X.Y.Z # sube la versión de PAILA y NAPIA (antes, su entrada en docs/NOVEDADES.md)
 npm run dist                  # instalador y portable en apps/paila/dist (no publica nada)
@@ -77,6 +83,7 @@ Variables para desarrollo y pruebas:
 ## Ver qué hace PAILA por dentro (para agentes y gente que programa)
 - **Un tema:** `npm run tema -- "<ruta, número o pedazo del nombre>"` imprime todo lo que PAILA ve y decide: tags, calidad y por qué, BPM, tono, grilla, huellas, playlists, duplicados, historial y qué propondría cada asistente. Abre la base en solo lectura (`--base <copia.db>`, o `PAILA_USER_DATA`, o la de la PC): nunca escribe. `--json` para otro programa; `--sin-asistentes` si la biblioteca es enorme. Es el mismo inspector de la app (Modo avanzado).
 - **Pantallas:** `npm run build` y después `npm run capturas` deja una captura de cada pantalla de PAILA y NAPIA, en sobrio, historieta y cabina, en `capturas/<fecha>/` (con una copia de la base y la app en modo solo mirar). Después de tocar la interfaz: una corrida antes y otra después, y `npm run capturas:comparar -- capturas/<antes> capturas/<después>` arma `lamina.html` con el antes, el después y dónde cambió cada pantalla. Opciones: `--solo paila|napia`, `--modos sobrio,cabina`, `--pantallas home,settings`, `--idiomas es,en` (de fábrica los dos; el inglés va en `<modo>.en/`).
+- **Recorrido con controles:** `npm run build` y después `npm run recorrido` abre PAILA oculta y en modo solo mirar con una copia de la base, pasa por todas las pantallas, abre cada sección plegable y cada pestaña de adentro, en 1093×574 y 1600×1000, y arma `informe.html` con las capturas y los avisos: textos sin traducir (compara con una pasada en inglés), cosas con forma de botón que no hacen nada, lo que se sale de la ventana o se corta, el mismo número distinto en dos pantallas (total de temas, tamaño, lo que hay para aplicar) y la pantalla que cambia sola. También dice qué cambió contra el recorrido anterior. No deja que arranque la búsqueda de internet (`--con-internet` la deja y espera). Opciones: `--solo home,ordenar`, `--tamanos 1600x1000`, `--sin-ingles`, `--salida <carpeta>`. Los controles que no necesitan ventana tienen test (`tests/recorrido.test.ts`).
 - **Modo avanzado (apagado de fábrica):** Configuración → Pantalla, o Ctrl+K → "Prender el modo avanzado". Suma a la barra lateral el inspector de un tema, la cola del análisis, el registro de operaciones y el muestrario de diseño; con un tema elegido, Ctrl+K ofrece "Reanalizar el tema elegido". Solo muestra: no cambia cómo trabaja PAILA.
 
 ## Probar sin romper la música de nadie

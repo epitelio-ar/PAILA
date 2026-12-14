@@ -3,6 +3,7 @@
 // difíciles) → se releen los tags → la huella del sonido tiene que ser la misma de antes → se guarda lo que cambia (respaldo
 // liviano, ops/delta.ts) → recién ahí el temporal reemplaza al original, de una vez (un solo renombre, que no queda a medias).
 // Si algo falla antes, el original quedó como estaba y el temporal se saca. Lo usa Cambios pendientes (core/changes.ts).
+import { anotarFalla } from './fallas'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Db } from './db'
@@ -88,7 +89,7 @@ export async function writeSafe(c: WriteCtx, jid: number, fileId: number, file: 
       await fs.promises.copyFile(file, w.tmp)
       const before = stored ? Promise.resolve(stored) : hashOrig()
       before.then((h) => c.journal.hash(jid, h), () => {}) // el error se informa abajo, al esperarla
-      const pre = (() => { try { return readTags(file, { exact: true }) } catch { return null } })() // ¿se pierde algo que no se tocaba? (el año de unos AIFF)
+      const pre = (() => { try { return readTags(file, { exact: true }) } catch (e) { anotarFalla('leer los tags del archivo antes de escribirlos', e); return null } })() // ¿se pierde algo que no se tocaba? (el año de unos AIFF)
       const attempt = async (keepId3v1: boolean) => {
         const tmp = w.tmp
         // M4A de YouTube "fragmentado" (DASH): la librería de tags no guarda bien en esos. Se reacomoda antes, sin recodificar

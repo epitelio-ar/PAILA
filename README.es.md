@@ -2,7 +2,7 @@
 
 *[English](README.md) · Castellano*
 
-**Ver, ordenar, mejorar y hacer lugar en tu biblioteca de música.** Para cualquiera que tenga mucha música acumulada: discos enteros, descargas de años, pendrives viejos, carpetas que nadie ordenó nunca. Las funciones para DJs y productores (BPM, tono, grillas, Rekordbox) están, pero son una parte, no el centro. Libre y de código abierto (AGPL-3.0). Habla castellano e inglés.
+**Ver, ordenar y mejorar tu biblioteca de música.** Para cualquiera que tenga mucha música acumulada: discos enteros, descargas de años, pendrives viejos, carpetas que nadie ordenó nunca. Las funciones para DJs y productores (BPM, tono, grillas, Rekordbox) están, pero son una parte, no el centro. Libre y de código abierto (AGPL-3.0). Habla castellano e inglés.
 
 <!-- capturas -->
 ![El Inicio de PAILA: cómo está tu colección y qué conviene hacer](docs/capturas/inicio.es.png)
@@ -14,11 +14,12 @@ PAILA se ordena en pestañas que van de izquierda a derecha, en el orden que con
 | | |
 |---|---|
 | **Inicio** | Cómo está tu colección de un vistazo: repetidos, nombres, carpetas, tapas y sonido, con un botón para seguir, así siempre sabés qué toca. |
-| **Tu música** | Una tabla rápida con búsqueda, la **calidad de verdad** de cada tema (una nota de A+ a F con su explicación: "dice ser un MP3 de 320, en realidad suena como uno de 128"), la ficha de cada tema con su espectrograma, un reproductor y tus playlists (comunes, carpetas e inteligentes; traer una lista de Spotify u otro lado y ver qué tenés). |
-| **Ordenar** | Una sola revisión: los repetidos idénticos a la papelera, nombres prolijos, nombres y tapas desde internet (MusicBrainz y otras fuentes) y carpetas que se arman con bloques (por disco, por artista o por género), todo junto y con un solo **Aplicar**. Lo dudoso lo decidís ahí mismo. |
+| **Tu música** | Una tabla rápida con búsqueda, la **calidad de verdad** de cada tema (una nota de A+ a F con su explicación: "dice ser un MP3 de 320, en realidad suena como uno de 128"), la ficha de cada tema con su espectrograma, un reproductor y tus playlists para escuchar. |
+| **Ordenar** | Una sola revisión: los repetidos idénticos a la papelera, nombres prolijos, nombres y tapas desde internet (MusicBrainz y otras fuentes) y carpetas que se arman con bloques (por disco, por artista o por género), todo junto y con un solo **Aplicar**. Lo dudoso lo decidís ahí mismo. O lo mismo por partes, de a una. |
 | **Sonido** | Lo que suena mal o te falta, en un solo lugar: cambiar un tema por una copia mejor (con escucha A/B), una bandeja que revisa lo que llega, volumen parejo y recortar silencios largos. |
-| **Llevar** | Al celular (en AAC o MP3, ocupa menos), al auto o a un pendrive, y a otros programas de música. |
-| **DJ y producción** | BPM, tono (Camelot), energía y grilla; exportar a pendrive para CDJ, a Rekordbox, Traktor, Serato, VirtualDJ y Engine DJ; orden armónico, armar un set y separar la voz. Se prende con un interruptor y, si no lo usás, no estorba. |
+| **Playlists** | Armarlas y arreglarlas (comunes, carpetas e inteligentes; traer una lista de Spotify u otro lado y ver qué tenés) y llevar tu música, toda o una playlist: al celular (en AAC o MP3, ocupa menos), al auto o a un pendrive, y a otros programas de música. |
+
+Con la **Vista de DJ** prendida (un interruptor; si no lo usás, no estorba) se suman BPM, tono (Camelot), energía y grilla, exportar a pendrive para CDJ, a Rekordbox, Traktor, Serato, VirtualDJ y Engine DJ, orden armónico y armar un set. Para cualquiera: **Track ID** (¿qué tema es este audio?) y separar la voz.
 
 Además: duplicados por nombre y por cómo suenan, un mapa de qué ocupa tu disco, WAV → FLAC sin perder nada (verificado), la música guardada en ZIP y RAR, y pasar PAILA entera a otra compu.
 
@@ -47,19 +48,12 @@ La 1.0, la primera versión pública, sale **sin firma digital** (la vamos a vol
 1. **SmartScreen** muestra "Windows protegió su PC" y "Editor desconocido": tocá **Más información** → **Ejecutar de todos modos**.
 2. Algunos navegadores dicen que el archivo "no se descarga habitualmente": elegí **Conservar** (en Edge, en los tres puntitos).
 
-### "Apple no pudo verificar PAILA" (Mac)
-
-La versión de Mac no está certificada por Apple (eso pide una cuenta de desarrollador paga), así que la primera vez macOS no la abre:
-
-1. Tocá **OK** (no "Trasladar a la papelera").
-2. Abrí **Ajustes del Sistema** → **Privacidad y seguridad**, bajá hasta el aviso de que se bloqueó PAILA y tocá **Abrir igualmente**. Poné tu contraseña.
-3. De ahí en más abre normal.
-
 ## Privacidad
 
 - **PAILA no manda tus datos a nadie.** No hay cuentas, ni estadísticas de uso, ni nada que "llame a casa".
 - Sale a internet solo para lo que lo necesita y cuando lo usás: completar nombres, tapas y géneros (manda artista, título, duración o la huella acústica del tema; nunca rutas ni nombres de carpetas), y la consulta de versiones nuevas a GitHub al abrir (se apaga en Configuración).
-- Las claves de servicios que pegues (Discogs, Last.fm, AudD…) se guardan cifradas en tu compu.
+- Las claves de servicios que pegues (Discogs, AcoustID, AudD…) se guardan cifradas en tu compu.
+- PAILA usa la API de Discogs, pero no tiene relación con Discogs ni Discogs la respalda (*This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs*).
 - **Exportar diagnóstico** (Configuración → Si algo anda mal) arma un zip para mandar **solo si querés**, cuando reportás un error. Antes de guardarlo te muestra todo lo que lleva: versión, sistema, cantidades y errores, con las rutas y los nombres tapados. No lleva tu música, ni nombres de temas, carpetas o playlists.
 
 ## NAPIA y Soulseek

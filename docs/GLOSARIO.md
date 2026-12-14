@@ -32,7 +32,7 @@ Mismas palabras en las dos apps. Si una pantalla dice otra cosa para lo mismo, s
 | Cuando no hay nada para hacer | "No hay nada para …" | pantallas en blanco |
 | Las estadísticas de la Música (pantalla) | **Estadísticas** | "Tu colección" (colección ya es Música, Producción, Inéditos…) |
 | La pantalla de exportar e importar con Rekordbox, Traktor, Serato, VirtualDJ y Engine DJ | **Programas de DJ** | "Rekordbox y cabina" (era de cuando solo había Rekordbox) |
-| La pestaña que se ve con las herramientas para DJ | **DJ** (adentro, "DJ y producción", igual que el interruptor "Herramientas para DJ y producción") | "Para DJs" |
+| El interruptor que muestra BPM, tono, energía, grilla y cues, y suma «Armar un set» y «Programas de DJ» en Playlists | **Vista de DJ** (D201, 13/12; ya no hay pestaña DJ) | "Para DJs", "Herramientas para DJ y producción", "DJ y producción" |
 | La pestaña de conseguir mejores versiones, el volumen y los silencios | **Sonido** | "Mejorar el sonido", "Mejorar la calidad" |
 | La colección de demos y promos propios | **Inéditos** | "Proyectos" (los proyectos de Ableton son otra cosa) |
 | Mover tus temas a carpetas ordenadas | **Organizar carpetas** (la pantalla y la acción) | "el Organizador", "Organizador de carpetas" |
@@ -78,11 +78,11 @@ El inglés sigue las mismas reglas: **de "you"**, frases cortas con verbos, sin 
 | Escanear cambios · Análisis | Scan for changes · Analysis |
 | Arreglar nombres y tags · Completar desde internet | Fix names and tags · Fill in from the internet |
 | Duplicados · Organizar carpetas · Espacio | Duplicates · Organize folders · Space |
-| Centro de problemas · Para revisar | Problem center · To review |
+| Cómo está tu colección · Para revisar | How your collection is doing · To review |
 | Escuchando · Ficha | Now playing · Track details |
 | Discos y tapas · Volumen parejo | Albums and covers · Even volume |
 | Llevar la música · Estadísticas | Take your music along · Stats |
-| Herramientas para DJ y producción · Modo cabina | DJ and production tools · Booth mode |
+| Vista de DJ · Modo cabina | DJ view · Booth mode |
 | DJ y producción · Programas de DJ · Armar un set | DJ and production · DJ software · Build a set |
 | Sonido (pestaña) · Recortar silencios | Sound · Trim silences |
 | Llevar (pestaña) · Traer una lista · pendrive | Take along · Bring in a list · USB stick |

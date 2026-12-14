@@ -79,3 +79,29 @@ export interface EnergyCalibrateResult { ok: boolean; marks: number; before: num
 /** El modelo de estilos (se baja aparte): si está, qué falta, cuánto pesa y cuánto falta escuchar. */
 /** `missing`: qué falta, para mostrar; `toDownload`: lo que falta es bajar el modelo (el botón Bajar ya lo dice). */
 export interface SoundStyleInfo { ready: boolean; missing: string | null; toDownload: boolean; bytes: number; pending: number; heard: number }
+
+// ---- La grilla a la vista (el reproductor, Escuchando y la ficha) ----
+/**
+ * La grilla y los cues de un tema para verlos, ya en el tiempo en que suena en PAILA (lo de Rekordbox y Serato se corre:
+ * core/grillaver.ts). `grilla` null = el tema no tiene. `hecha`: cuándo se calculó o se trajo (ISO).
+ */
+export interface GrillaVista {
+  grilla: { metodo: GridMethod; variable: boolean; bpm: number; hecha: string | null; tramos: { start: number; bpm: number; beat: number }[]; eleccion?: EleccionGrilla } | null
+  cues: { t: number; fin: number | null; nombre: string; color: string | null; tipo: DjCue['kind']; fuente: DjCue['source'] }[]
+}
+/**
+ * Por qué se ve una grilla y no la otra (E25, 13/12; core/analysis/gridjuez.ts): la otra cae en el contratiempo, se va corriendo
+ * porque es fija y el tema se mueve, está corrida unas decenas de ms, pone el 1 en otro golpe o cae menos en el golpe. Sin elegir:
+ * coinciden, el juez no está seguro, o todavía no se compararon.
+ */
+export type MotivoGrilla = 'contratiempo' | 'se-mueve' | 'corrida' | 'compas' | 'golpes' | 'iguales' | 'dudoso' | 'sin-juicio'
+/**
+ * El tema tiene dos grillas (la de PAILA y la de Rekordbox o Serato): cuál es la otra, si el juez eligió (`eligio`) y por qué, y
+ * qué parte de las líneas del 1 cae en el golpe con la que se ve y con la otra (0–1). Solo para verla: al exportar viaja la de siempre.
+ */
+export interface EleccionGrilla { otra: GridMethod; eligio: boolean; motivo: MotivoGrilla; usada: number | null; deLaOtra: number | null; corridaMs: number | null }
+/** Lo de la grilla a la vista para `window.paila` (preload-grilla.ts). La onda de cerca: shared/onda-fina.ts. */
+export interface GrillaApi {
+  grillaDe(trackId: number): Promise<GrillaVista>
+  ondaFina(trackId: number): Promise<{ porSeg: number; total: Uint8Array; graves: Uint8Array } | null>
+}

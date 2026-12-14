@@ -5,7 +5,8 @@
 // con la clave); a otros no les aparece ni les deja archivos. Con el modo prendido, NAPIA también anota sus tropiezos (core/tropiezos.ts).
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow } from 'electron'
+import { pedido } from './pedidos'
 import { appDataDe } from '@paila/shared/appdata'
 import { CARPETA_NOTAS, guardarNota } from '@paila/core/notasdeuso'
 import { creadorActivo } from '@paila/core/creador'
@@ -37,12 +38,12 @@ export function tropiezosDeLista(lista: string, tracks: TrackProgress[], cortada
 export function registerNotas({ win }: { win: () => BrowserWindow | null }) {
   let captura: Buffer | null = null
   const carpeta = () => carpetaDeNotas(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, app.getPath('userData'))
-  ipcMain.handle('notas:hay', () => creadorActivo(datosCreador()))
-  ipcMain.handle('notas:capturar', async () => {
+  pedido('notas:hay', () => creadorActivo(datosCreador()))
+  pedido('notas:capturar', async () => {
     captura = null
     try { captura = (await win()?.webContents.capturePage())?.toPNG() ?? null } catch { /* sin captura: la nota vale igual */ }
   })
-  ipcMain.handle('notas:guardar', (_e, n: NotaNueva) => {
+  pedido('notas:guardar', (_e, n: NotaNueva) => {
     const png = captura; captura = null
     const c = carpeta()
     if (!creadorActivo(path.dirname(c))) throw new Error('sin modo creador')

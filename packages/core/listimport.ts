@@ -5,6 +5,7 @@
 // compu, la huella del sonido. Del pendrive se pueden recuperar además la grilla, los cues, las estrellas y el color de cada
 // tema (para el rekordbox.xml que exporta PAILA), solo donde no había nada de Rekordbox. Solo cambia la base; la tanda entera
 // se deshace junta desde el Historial.
+import { anotarFalla } from './fallas'
 import fs from 'node:fs'
 import path from 'node:path'
 import { transaction, type Db } from './db'
@@ -51,7 +52,7 @@ export function findPdb(folder: string): { root: string; pdb: string } | null {
 }
 
 const readOr = (p: string): Uint8Array | null => { try { return fs.readFileSync(p) } catch { return null } }
-const anlzOf = (file: string): Anlz | null => { const b = readOr(file); if (!b) return null; try { return parseAnlz(b) } catch { return null } }
+const anlzOf = (file: string): Anlz | null => { const b = readOr(file); if (!b) return null; try { return parseAnlz(b) } catch (e) { anotarFalla('leer el análisis de Rekordbox (ANLZ) de un tema', e); return null } }
 
 /** Un pendrive armado por Rekordbox: el export.pdb y, de cada tema, su análisis (grilla y cues). Solo lee. */
 export function readPendrive(folder: string): ForeignLibrary {
@@ -156,7 +157,7 @@ export class ListImports {
     let done = 0
     for (const t of todo) {
       if (cancelled?.()) break
-      const id = await find(t.path, t.duration).catch(() => null)
+      const id = await find(t.path, t.duration).catch((e) => { anotarFalla('emparejar un tema de la lista traída', e); return null })
       const file = id != null ? this.requests.files([id]).get(id) : undefined
       if (file) {
         const i = p.items.get(t.key) ?? p.outside.get(t.key)!

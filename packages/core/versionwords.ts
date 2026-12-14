@@ -52,3 +52,25 @@ export function versionRe(groups: readonly VersionGroup[], opts: VersionOpts = {
   const src = opts.at === 'start' ? `^\\s*${alt}\\b` : opts.at === 'end' ? `\\b${alt}$` : `\\b${alt}\\b`
   return new RegExp(src, `i${opts.flags ?? ''}`)
 }
+
+// Un disco en vivo cuyo nombre no dice "vivo" ni "live" ("El Último Concierto", "MTV Unplugged", "Gira Me Verás Volver",
+// "Ao Vivo", "World Tour 2007"): lo usa la caja de búsqueda (buscar.ts) con el nombre del disco y con la versión que Deezer
+// pone aparte del título. No va en los grupos de arriba: "concierto", "gira" o "tour" en el título de un tema no dicen nada.
+const ANIO = '(?:19|20)\\d\\d'
+const LUGAR = '(?:estadio|stadium|teatro|theatre|theater|luna park|gran rex|obras|river plate|velez|wembley|royal albert hall|madison square garden|budokan|hollywood bowl|red rocks|olympia|auditorio nacional|palacio de los deportes|bbc|festival)'
+const DISCO_VIVO = new RegExp([
+  '\\b(?:live|en vivo|vivo|en directo|directo|ao vivo|dal vivo|en public|unplugged|mtv|storytellers|tiny desk|primera fila|recital|peel sessions?)\\b',
+  // "El Último Concierto", "En Concierto", "In Concert", "Concert for George"; no el "Concierto de Aranjuez" ni un "Concerto" (música clásica)
+  '\\b(?:concierto|concert|konzert)s?\\b(?!\\s+(?:de|del|para|pour|fur|no|n|op)\\b)',
+  // de gira: "Gira Me Verás Volver", "Gira 2007", "En gira"; no "El mundo gira"
+  `^gira\\b|\\ben gira\\b|\\bgira\\b.*\\b${ANIO}\\b|\\b${ANIO}\\b.*\\bgira\\b`,
+  // "World Tour", "Tour 2007", "The Tour", "Tour Edition"; no "Magical Mystery Tour" ni "Tour de France"
+  `\\b(?:world|farewell|reunion|the|us|european|latin american) tour\\b|\\btour\\b\\s*(?:edition|${ANIO})|\\b${ANIO}\\b.*\\btour\\b(?!\\s+de\\b)`,
+  // grabado en un lugar: "En el Teatro Colón", "At Wembley", "Desde el Luna Park", "BBC Sessions"
+  `\\b(?:en|desde|at|from|in)\\s+(?:el\\s+|la\\s+|the\\s+)?${LUGAR}\\b|\\bbbc\\b`,
+  '\\bacustico\\b',
+].join('|'), 'i')
+/** ¿Ese disco (o esa versión de un tema, como la escribe el catálogo) es en vivo? */
+export function discoEnVivo(nombre: string): boolean {
+  return DISCO_VIVO.test(nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
+}

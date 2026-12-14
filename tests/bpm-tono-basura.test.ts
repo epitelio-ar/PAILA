@@ -150,7 +150,7 @@ describe('el paso de Arreglar nombres', () => {
 type Fr = [string, Buffer]
 const ss = (n: number) => Buffer.from([(n >> 21) & 0x7f, (n >> 14) & 0x7f, (n >> 7) & 0x7f, n & 0x7f])
 const latin1 = (s: string) => Buffer.concat([Buffer.from([0]), Buffer.from(s, 'latin1')])
-const utf16 = (s: string) => Buffer.concat([Buffer.from([1]), Buffer.from('﻿' + s, 'utf16le')])
+const utf16 = (s: string) => Buffer.concat([Buffer.from([1]), Buffer.from('\uFEFF' + s, 'utf16le')])
 function id3(version: 3 | 4, frames: Fr[]): Buffer {
   const body = Buffer.concat(frames.map(([id, b]) => {
     const h = Buffer.alloc(10); h.write(id, 0, 'latin1')

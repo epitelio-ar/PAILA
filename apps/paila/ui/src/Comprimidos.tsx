@@ -1,17 +1,19 @@
 // Pantalla "ZIP y RAR" (masterplan 3, punto 4): los comprimidos de la biblioteca con la música que tienen adentro, sin abrirlos
 // enteros. Escuchar un tema (se saca solo ese), leer y analizar (tags, nota, BPM y tono, de a uno) y "Sacar al lado" con
-// vista previa, Historial y deshacer; y, si todo lo de adentro ya está afuera, "Mandar el comprimido a la papelera" (con vista
-// previa, Historial y restaurar). Los sample packs se ven, pero no se tocan.
+// vista previa, Historial y deshacer; y, si todo lo de adentro ya está afuera, sumar el comprimido a lo que vas a aplicar: con la
+// vista previa de lo que va, y al «Aplicar» de arriba pasa a la papelera con todo lo demás (M18; Historial y restaurar). Los sample
+// packs se ven, pero no se tocan.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { pausarReproductor } from './pausarReproductor'
-import type { ArchiveEntryRow, ArchiveExtractPlan, ArchiveSummary, ArchiveTrashPlan } from '@paila/shared/types'
-import { Aviso, Boton, Cabecera, Icon, Info, Nota, PantallaVacia, Pildora, Rico, Ventana } from '@paila/diseno'
+import type { ArchiveEntryRow, ArchiveExtractPlan, ArchiveSummary, ArchiveTrashPlan, PendingChange } from '@paila/shared/types'
+import { Aviso, Boton, Cabecera, Icon, Info, Nota, PantallaVacia, Pildora, Rico, Ventana, Cargando } from '@paila/diseno'
 import { T } from './Comprimidos.textos'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
 import { JobPanel, useJob, CancelarTrabajo } from './jobs'
 import { bytes, duration } from './format'
 import { toast } from './toast'
 import { conTeclado } from './conTeclado'
+import { useAlCambiarCambios } from './hooks/useChanges'
 
 const TIP = {
   get intro() { return T.tipIntro }, get leer() { return T.tipLeer }, get sacar() { return T.tipSacar }, get afuera() { return T.tipAfuera },
@@ -24,7 +26,8 @@ const STATUS: Record<ArchiveSummary['status'], { label: string; tone: 'ok' | 'at
 const GRID = { display: 'grid', gridTemplateColumns: '32px 1fr 64px 92px 64px 64px 48px 110px', gap: 8, alignItems: 'center' } as const
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
-export default function Comprimidos() {
+/** `pending`: lo que vas a aplicar (la lista de arriba); `onStaged`: se sumó o se sacó algo de ahí. */
+export default function Comprimidos({ pending = [], onStaged }: { pending?: PendingChange[]; onStaged?: () => void }) {
   const [list, setList] = useState<ArchiveSummary[] | null>(null)
   const [open, setOpen] = useState<number | null>(null)
   const [entries, setEntries] = useState<ArchiveEntryRow[] | null>(null)
@@ -41,6 +44,9 @@ export default function Comprimidos() {
 
   const load = () => window.paila.archives().then(setList).catch((e) => toast(clean(e), 'error'))
   useEffect(() => { void load() }, [])
+  // se aplicó o se descartó lo de arriba: el comprimido que se fue a la papelera sale de la lista
+  useAlCambiarCambios(() => { void load() })
+  const enLista = useMemo(() => new Set(pending.filter((p) => p.field === 'comprimido').map((p) => `${p.rootId}|${p.rel}`)), [pending])
   useEffect(() => { setEntries(null); stop(); if (open != null) void window.paila.archiveEntries(open).then(setEntries) }, [open])
   // al terminar de leer, se traen los datos nuevos
   useEffect(() => { if (job && !job.running) { void load(); if (open != null) void window.paila.archiveEntries(open).then(setEntries) } }, [job?.running, job?.finishedAt]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -71,17 +77,21 @@ export default function Comprimidos() {
   }
 
   const askTrash = (id: number) => window.paila.archiveTrashPlan(id).then(setTrashPlan).catch((e) => toast(clean(e), 'error'))
-  const applyTrash = async () => {
+  // sumar no toca ningún archivo: va a la lista de arriba y se aplica con «Aplicar», con todo lo demás
+  const sumarTrash = async () => {
     if (!trashPlan) return
     setBusy(true)
     try {
-      const r = await window.paila.archiveTrash(trashPlan)
-      setRes({ hechos: r.done ? T.aPapelera(r.done, bytes(r.bytes)) : T.noPapelera, fallados: r.failed, deshacer: r.done ? 'papelera' : undefined })
-      setTrashPlan(null); setOpen(null); void load()
+      await window.paila.sumarComprimido(trashPlan)
+      toast(T.sumado(trashPlan.archiveRel.split('/').pop() ?? ''), 'ok')
+      setTrashPlan(null); onStaged?.()
     } catch (e) { toast(clean(e), 'error') } finally { setBusy(false) }
   }
+  const sacarDeLista = async (id: number) => {
+    try { await window.paila.sacarComprimidos([id]); onStaged?.() } catch (e) { toast(clean(e), 'error') }
+  }
 
-  if (list && !list.length) return <div className="page">{res && <Resultado r={res} onCerrar={() => setRes(null)} />}<PantallaVacia titulo={T.vaciaTitulo}>{T.vaciaCuerpo}</PantallaVacia></div>
+  if (list && !list.length) return <div className="page"><Cabecera nivel={2} titulo={T.titulo} sub={T.sub} />{res && <Resultado r={res} onCerrar={() => setRes(null)} />}<PantallaVacia titulo={T.vaciaTitulo}>{T.vaciaCuerpo}</PantallaVacia></div>
 
   const row = (a: ArchiveSummary) => (
     <div key={a.id}>
@@ -97,6 +107,7 @@ export default function Comprimidos() {
         {a.solid && <Pildora tone="info" title={TIP.solido}>{T.solido}</Pildora>}
         {!!a.outside && <Pildora tone={a.outside === a.audio ? 'ok' : 'info'} title={TIP.afuera}>{a.outside === a.audio ? T.yaAfuera : T.nYaAfuera(a.outside)}</Pildora>}
         {a.extractedTo && <Pildora tone="acento" title={T.sacadoTip(a.extractedTo)}>{T.sacadoPil}</Pildora>}
+        {enLista.has(`${a.rootId}|${a.rel}`) && <Pildora tone="acento" title={T.paraAplicarTip}>{T.paraAplicar}</Pildora>}
         {!a.available && <Pildora tone="atencion">{T.desconectado}</Pildora>}
       </div>
       {open === a.id && (
@@ -107,12 +118,14 @@ export default function Comprimidos() {
             {!a.samplePack && a.status === 'ok' && <>
               <Boton size="sm" disabled={!a.available || !!job?.running} onClick={() => void read([a.id])}>{a.read ? T.leerFalta : T.leerAnalizar}</Boton><Info tip={TIP.leer} />
               <Boton size="sm" variant="ghost" disabled={!a.available || !!sacando?.running} onClick={() => void askPlan(a.id)}>{T.sacarAlLado}</Boton><Info tip={TIP.sacar} />
-              {!!a.audio && a.outside === a.audio && <><Boton size="sm" variant="ghost" disabled={!a.available || !!sacando?.running} onClick={() => void askTrash(a.id)}>{T.mandarComprimido}</Boton><Info tip={TIP.papelera} /></>}
+              {!!a.audio && a.outside === a.audio && (enLista.has(`${a.rootId}|${a.rel}`)
+                ? <><Boton size="sm" variant="ghost" onClick={() => void sacarDeLista(a.id)} title={T.sacarDeListaTip}>{T.sacarDeLista}</Boton><Info tip={TIP.papelera} /></>
+                : <><Boton size="sm" variant="ghost" disabled={!a.available || !!sacando?.running} onClick={() => void askTrash(a.id)}>{T.mandarComprimido}</Boton><Info tip={TIP.papelera} /></>)}
             </>}
             <Boton size="sm" variant="ghost" disabled={!a.available} onClick={() => void window.paila.archiveShow(a.id)}>{T.mostrar}</Boton>
             {a.extractedTo && <Boton size="sm" variant="ghost" onClick={() => void window.paila.archiveShow(a.id, a.extractedTo!)}>{T.abrirSacado}</Boton>}
           </div>
-          {!entries ? <div className="spinner" /> : <Entries rows={entries} playing={playing} loading={loadingPlay} canPlay={a.available} onPlay={play} />}
+          {!entries ? <Cargando /> : <Entries rows={entries} playing={playing} loading={loadingPlay} canPlay={a.available} onPlay={play} />}
         </div>
       )}
     </div>
@@ -120,32 +133,35 @@ export default function Comprimidos() {
 
   return (
     <div className="page">
-      <Cabecera nivel={2} titulo={T.titulo} info={TIP.intro} />
-      {!list ? <div className="spinner" /> : <>
+      <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={TIP.intro} />
+      {!list ? <Cargando /> : <>
         <p className="small">
           <Rico texto={T.resumen(music.length, music.reduce((s, a) => s + a.audio, 0)) + (spare.length ? T.resumenAbiertos(spare.length, bytes(spare.reduce((s, a) => s + a.size, 0))) : '') + (samples.length ? T.resumenSamples(samples.length) : '')} partes={{ info: <Info tip={TIP.afuera} /> }} />
         </p>
-        <div className="row">
-          <Boton disabled={!readable.length || !!job?.running} onClick={() => void read(readable.map((a) => a.id))}>{T.leerTodos(readable.reduce((s, a) => s + a.audio - a.read, 0))}</Boton>
-          <Info tip={TIP.leer} />
-        </div>
+        {/* sin nada para leer no hay botón: «Leer y analizar todos (0 temas)» apagado no decía qué pasaba (auditoría de diseño, 11/12) */}
+        {readable.length > 0 ? (
+          <div className="row">
+            <Boton disabled={!!job?.running} onClick={() => void read(readable.map((a) => a.id))}>{T.leerTodos(readable.reduce((s, a) => s + a.audio - a.read, 0))}</Boton>
+            <Info tip={TIP.leer} />
+          </div>
+        ) : music.some((a) => a.audio > 0) && music.every((a) => a.read >= a.audio) && <p className="small muted">{T.todoLeido}</p>}
         {res && <Resultado r={res} onCerrar={() => setRes(null)} />}
         {job && (job.running || job.finishedAt) && <JobPanel job={job} unit={T.unidadTemas} onDismiss={() => window.paila.dismissJob('comprimidos')}><CancelarTrabajo job={job} tipo="comprimidos" /></JobPanel>}
         {sacando?.running && <JobPanel job={sacando} unit={T.unidadArchivos}><CancelarTrabajo job={sacando} tipo="comprimidos-sacar" /></JobPanel>}
         <audio ref={audio} onPlay={pausarReproductor} onEnded={() => setPlaying(null)} />
-        <div className="box">{music.map(row)}</div>
+        {music.length > 0 && <div className="box">{music.map(row)}</div>}
         {!!samples.length && <>
           <Boton variant="ghost" size="sm" onClick={() => setShowSamples(!showSamples)}>{T.verSamples(showSamples, samples.length)}</Boton> <Info tip={TIP.sample} />
           {showSamples && <div className="box">{samples.map(row)}</div>}
         </>}
       </>}
       {plan && <PlanWindow plan={plan} busy={busy} onClose={() => setPlan(null)} onApply={() => void apply()} />}
-      {trashPlan && <TrashWindow plan={trashPlan} busy={busy} onClose={() => setTrashPlan(null)} onApply={() => void applyTrash()} />}
+      {trashPlan && <TrashWindow plan={trashPlan} busy={busy} onClose={() => setTrashPlan(null)} onSumar={() => void sumarTrash()} />}
     </div>
   )
 }
 
-function TrashWindow({ plan, busy, onClose, onApply }: { plan: ArchiveTrashPlan; busy: boolean; onClose: () => void; onApply: () => void }) {
+function TrashWindow({ plan, busy, onClose, onSumar }: { plan: ArchiveTrashPlan; busy: boolean; onClose: () => void; onSumar: () => void }) {
   return (
     <Ventana onClose={onClose} busy={busy}>
       <h3>{T.tTitulo(plan.archiveRel.split('/').pop() ?? '')}</h3>
@@ -155,7 +171,7 @@ function TrashWindow({ plan, busy, onClose, onApply }: { plan: ArchiveTrashPlan;
       </div>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <Boton variant="ghost" disabled={busy} onClick={onClose}>{T.cerrar}</Boton>
-        <ConfirmarBoton disabled={busy} onSi={onApply} deshacer="papelera" pregunta={T.papeleraPreg(plan.files.length)}>{busy ? T.mandando : T.mandarPapelera}</ConfirmarBoton>
+        <Boton disabled={busy} loading={busy} onClick={onSumar}>{T.sumarComprimido}</Boton>
       </div>
     </Ventana>
   )

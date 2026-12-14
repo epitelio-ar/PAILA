@@ -169,7 +169,7 @@ export const T = textos({
   pareceSet: { es: (min: S, por: S) => `Parece un set de ${min} min (${por}): lo propone para "Sets y en vivo"`, en: (min: S, por: S) => `Looks like a ${min}-min set (${por}): suggests it for "Sets and live"` },
   reglasElegidas: { es: 'Reglas elegidas', en: 'Chosen rules' },
   cambiosPropone: { es: 'Cambios que propone', en: 'Changes it suggests' },
-  asistNombres: { es: 'Asistente: Arreglar nombres y tags', en: 'Assistant: Fix names and tags' },
+  asistNombres: { es: 'Asistente: Nombres y tags', en: 'Assistant: Names and tags' },
   asistNombresAyuda: { es: 'Lo que propondría el asistente con las reglas que elegiste. Mirar no cambia nada: los cambios solo pasan si los sumás a lo que vas a aplicar y apretás Aplicar.', en: "What the assistant would suggest with the rules you chose. Looking doesn't change anything: changes only happen if you add them to what you are going to apply and press Apply." },
   nadaPropone: { es: 'No propone nada para este tema.', en: 'Nothing to suggest for this track.' },
   asistOficial: { es: 'Asistente: nombres oficiales', en: 'Assistant: official names' },

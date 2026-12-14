@@ -1,12 +1,15 @@
 // El cover.jpg de la carpeta de un disco (lo que leen muchos reproductores y servidores caseros), y el Folder.jpg chico de
 // Windows si lo hay, como un cambio pendiente más: se anota en el tema que representa al disco, se escribe sin cortes a
-// medias y se deshace. Nada se pierde: lo que había (y lo que se pone) queda guardado en "tapas" (core/coverstore.ts).
+// medias y se deshace. Nada se pierde: lo que había (y lo que se pone) queda guardado en "tapas" (core/coverstore.ts), y el
+// cover.jpg que se saca o se cambia va a la papelera de PAILA, como todo lo que se saca. Del Folder.jpg, que se cambia en su
+// lugar (para que siga oculto), va una copia de lo que tenía.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { imageInfo, side, type CoverStore } from './coverstore'
 import { num, textos } from '@paila/shared/idioma'
 import { reemplazar } from './reemplazar'
+import { moveNoClobber } from './safefs'
 
 // lo que se ve en Cambios pendientes y el Historial, y por qué no se pudo (el nombre "cover.jpg" no cambia)
 const T = textos({
@@ -53,33 +56,50 @@ export function findFile(dir: string, name: string): string | null {
  * Pone una tapa en la carpeta (`value` = la imagen { mime, ref }): el cover.jpg, y también el Folder.jpg de Windows si hay
  * uno más chico. O vuelve a como estaba (`value` = lo que devolvió esta función o `readFolderCover`; null = sin tapas).
  * Devuelve cómo estaba (para el diario). El cover.jpg se escribe a un temporal y se cambia de nombre: nunca queda a medias.
- * Lo que había antes ya está en la carpeta "tapas" de PAILA (se guardó al leerlo), así que sacarlo no pierde nada. Al deshacer una tapa
- * que puso PAILA donde no había, `quitar` la manda a la papelera de PAILA en vez de sacarla (core/restos.ts, tapaAPapelera).
+ * El cover.jpg que se saca o se cambia por otro no se borra ni se pisa: `aPapelera` lo manda a la papelera de PAILA y dice dónde
+ * quedó (core/restos.ts, tapaAPapelera). Además sigue guardado en "tapas" de PAILA, que es de donde lo vuelve a poner Deshacer.
+ * El Folder.jpg se cambia en su lugar (sigue oculto y de sistema), y lo que tenía va a la papelera como copia (C3d, 13/12).
  */
-export function writeFolderCover(trackPath: string | null, value: string | null, store: CoverStore, quitar?: (file: string) => void): string | null {
+export function writeFolderCover(trackPath: string | null, value: string | null, store: CoverStore, aPapelera: (file: string, copia?: boolean) => string): string | null {
   if (!trackPath) throw new Error(T.sinDisco)
   const dir = path.dirname(trackPath)
   if (!fs.existsSync(dir)) throw new Error(T.sinCarpeta)
   const before = readFolderCover(trackPath, store)
   const coverFile = findFile(dir, FOLDER_COVER), folderFile = findFile(dir, WINDOWS_FOLDER)
+  // el Folder.jpg: primero una copia de lo que tiene a la papelera, después se cambia en su lugar
+  const setFolder = (bytes: Buffer) => {
+    if (!folderFile || fs.readFileSync(folderFile).equals(bytes)) return
+    aPapelera(folderFile, true)
+    replaceInPlace(folderFile, bytes)
+  }
   const setCover = (bytes: Buffer | null) => {
-    if (!bytes) { if (coverFile) (quitar ?? fs.rmSync)(coverFile); return } // guardada en "tapas": deshacer la vuelve a poner
+    if (!bytes) { if (coverFile) aPapelera(coverFile); return }
+    const file = coverFile ?? path.join(dir, FOLDER_COVER)
+    if (coverFile && fs.readFileSync(coverFile).equals(bytes)) return // ya es esa: no hay nada que sacar ni que escribir
     const tmp = path.join(dir, `.${FOLDER_COVER}.paila-${crypto.randomBytes(3).toString('hex')}`)
     fs.writeFileSync(tmp, bytes)
-    try { reemplazar(tmp, coverFile ?? path.join(dir, FOLDER_COVER)) } catch (e) { fs.rmSync(tmp, { force: true }); throw e } // en Windows reemplaza de una vez
-    if (!fs.readFileSync(coverFile ?? path.join(dir, FOLDER_COVER)).equals(bytes)) throw new Error(T.coverNoQuedo)
+    let sacada: string | null = null
+    try {
+      if (coverFile) sacada = aPapelera(coverFile) // la que había, a la papelera; si la nueva no entra, vuelve a su lugar
+      reemplazar(tmp, file)
+    } catch (e) {
+      fs.rmSync(tmp, { force: true })
+      try { if (sacada && !fs.existsSync(file)) moveNoClobber(sacada, file) } catch { /* queda en la papelera */ }
+      throw e
+    }
+    if (!fs.readFileSync(file).equals(bytes)) throw new Error(T.coverNoQuedo)
   }
   const v = value ? JSON.parse(value) as { ref?: string; data?: string; cover?: object | null; folder?: object | null } : null
   if (v && ('cover' in v || 'folder' in v)) {
     // volver a como estaba
     setCover(v.cover ? store.bytesOf(JSON.stringify(v.cover)) : null)
-    if (v.folder && folderFile) replaceInPlace(folderFile, store.bytesOf(JSON.stringify(v.folder)))
+    if (v.folder) setFolder(store.bytesOf(JSON.stringify(v.folder)))
     return before
   }
   if (!v) { setCover(null); return before }
   const bytes = store.bytesOf(value!)
   setCover(bytes)
-  if (folderFile && side(imageInfo(fs.readFileSync(folderFile))) < side(imageInfo(bytes))) replaceInPlace(folderFile, bytes)
+  if (folderFile && side(imageInfo(fs.readFileSync(folderFile))) < side(imageInfo(bytes))) setFolder(bytes)
   return before
 }
 

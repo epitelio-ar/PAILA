@@ -13,6 +13,7 @@ import type { AnalysisRunner } from '../analysis/pool'
 import { extractEntries, type LibRunner } from './read'
 import type { Archives } from '../archives'
 import type { ArchiveReadResult } from '@paila/shared/types'
+import { errorLegible } from '../analysis/errores.textos'
 
 export interface ReadDeps {
   ffprobe: string
@@ -84,7 +85,7 @@ export async function readArchives(arch: Archives, ids: number[], deps: ReadDeps
 
 function mark(arch: Archives, ids: number[], error: string) {
   const st = arch.db.prepare('UPDATE archive_entries SET error = ?, read_at = ? WHERE id = ?')
-  for (const id of ids) st.run(error, new Date().toISOString(), id)
+  for (const id of ids) st.run(errorLegible(error), new Date().toISOString(), id)
 }
 
 /** Tags, nota de calidad, BPM y tono de un tema ya sacado a `file`. */

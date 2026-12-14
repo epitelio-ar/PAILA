@@ -184,9 +184,9 @@ describe('todo lo que hablaba de "D o F" sigue el ajuste', () => {
 })
 
 describe('lo que falta, en su lugar', () => {
-  it('"Te faltan" de Sonido y "Ver lo que te falta" de Discos llevan a «Traer una lista»', () => {
+  it('"Te faltan" de Sonido lleva a «Traer una lista»; "Ver lo que te falta" de Discos, a Sonido → Te faltan (donde viven los discos: P5)', () => {
     expect(read('apps/paila/ui/src/Sonido.tsx')).toContain("onVer={() => onGo('requests')}")
-    expect(read('apps/paila/ui/src/AlbumsComplete.tsx')).toContain("onClick={() => onGo('requests')}>{T.irLista}")
+    expect(read('apps/paila/ui/src/AlbumsComplete.tsx')).toContain("onClick={() => onGo('sonido')}>{T.irLista}")
   })
   it('los anotados sin lista (Duplicados, Tracklist, discos) se ven en «Mejorar calidad», plegados y apagados de fábrica', () => {
     const wl = read('apps/paila/ui/src/WantedList.tsx')

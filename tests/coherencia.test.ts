@@ -23,12 +23,12 @@ describe('coherencia de nombres y lugares', () => {
     const { NAV_GROUPS, NAV_TOP } = await import('../apps/paila/ui/src/nav')
     const grupo = (id: string) => NAV_GROUPS.find((g) => g.id === id)!
     expect(grupo('quality').title).toBe('Sonido')
-    expect(grupo('dj').title).toBe('DJ y producción')
+    expect(grupo('dj').title).toBe('Vista de DJ') // como el interruptor (D201, 13/12)
     expect(grupo('dj').items.find((i) => i.page === 'rekordbox')?.label).toBe('Programas de DJ')
     expect(NAV_TOP.find((i) => i.page === 'stats')?.label).toBe('Estadísticas')
   })
 
-  it('Recortar silencios está en la barra (y por eso en Ctrl+K), no solo detrás del Centro de problemas', async () => {
+  it('Recortar silencios está en la barra (y por eso en Ctrl+K), no solo detrás del renglón Sonido del Inicio', async () => {
     const { NAV_GROUPS } = await import('../apps/paila/ui/src/nav')
     expect(NAV_GROUPS.find((g) => g.id === 'quality')!.items.map((i) => i.page)).toContain('silencios')
   })

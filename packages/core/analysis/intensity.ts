@@ -25,13 +25,23 @@ export interface PlanInput {
   freeMb: number
   /** Workers que ya están andando (su memoria ya está descontada de `freeMb`). */
   running: number
+  /**
+   * El análisis arrancó solo, en segundo plano (core/analisis-solo.ts): va con pocos núcleos (los de Tranqui) mientras usás la
+   * compu y se pausa a batería. Si la compu está quieta (`quieta`), va al ritmo elegido.
+   */
+  solo?: boolean
+  /** Nadie toca el teclado ni el mouse hace un rato (ver `QUIETA_SEG`). */
+  quieta?: boolean
 }
+
+/** Cuántos segundos sin tocar el teclado ni el mouse para que el análisis en segundo plano vaya al ritmo elegido. */
+export const QUIETA_SEG = 300
 
 export interface Plan {
   /** El modo que se aplica: A fondo a batería pasa a Normal. */
   effective: Intensity
   workers: number
-  /** Tranqui a batería: en pausa hasta que se enchufe. */
+  /** Tranqui (o el análisis en segundo plano) a batería: en pausa hasta que se enchufe. */
   paused: boolean
   /** El procesador daría para más, pero la memoria libre no. */
   limitedByMemory: boolean
@@ -40,7 +50,8 @@ export interface Plan {
 /** Qué hacer ahora según el modo elegido, la batería y la memoria. */
 export function plan(i: PlanInput): Plan {
   const effective: Intensity = i.mode === 'fondo' && i.onBattery ? 'normal' : i.mode
-  const byCpu = threadsFor(effective, i.threads)
+  const elegido = threadsFor(effective, i.threads)
+  const byCpu = i.solo && !i.quieta ? Math.min(elegido, threadsFor('tranqui', i.threads)) : elegido
   const byMem = Math.max(1, Math.floor((i.freeMb + i.running * WORKER_MB - RESERVE_MB) / WORKER_MB))
-  return { effective, workers: Math.min(byCpu, byMem), paused: i.mode === 'tranqui' && i.onBattery, limitedByMemory: byMem < byCpu }
+  return { effective, workers: Math.min(byCpu, byMem), paused: (i.mode === 'tranqui' || !!i.solo) && i.onBattery, limitedByMemory: byMem < byCpu }
 }

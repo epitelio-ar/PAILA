@@ -15,12 +15,11 @@ import { paraHacer, type Accion } from './ParaHacer.lista'
 const T = textos({
   titulo: { es: 'Para hacer', en: 'To do' },
   sub: {
-    es: 'Lo que conviene hacer para que PAILA no junte cosas de más. Lo de tu música está en el Centro de problemas.',
-    en: "What's worth doing so PAILA doesn't pile up extra stuff. Your music's issues are in the Problem center.",
+    es: 'Lo que conviene hacer para que PAILA no junte cosas de más. Lo de tu música está arriba, en «Cómo está tu colección».',
+    en: "What's worth doing so PAILA doesn't pile up extra stuff. Your music's issues are above, in \"How your collection is doing\".",
   },
   libera: { es: (b: string) => `Podés liberar ${b}`, en: (b: string) => `You can free up ${b}` },
   revisarCambios: { es: 'Revisar', en: 'Review' },
-  verAnalisis: { es: 'Ver', en: 'See' },
   verPapelera: { es: 'Ver la papelera', en: 'See the trash' },
   vaciar: { es: 'Vaciar…', en: 'Empty…' },
   verRespaldos: { es: 'Ver los respaldos', en: 'See the backups' },
@@ -54,7 +53,6 @@ export default function ParaHacer({ pendientes, scan, onGo }: { pendientes: numb
 
   const hacer: Record<Accion, () => void> = {
     revisarCambios: verCambios,
-    verAnalisis: () => onGo('progress'),
     verPapelera: () => onGo('trash'),
     vaciar: () => { pedirVaciar(); onGo('trash') }, // la Papelera abre el panel de vaciar, que pide confirmar como siempre
     verRespaldos: () => irASeccion('cfg-respaldos', () => onGo('settings')),

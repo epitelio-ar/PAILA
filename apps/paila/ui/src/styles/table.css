@@ -3,6 +3,8 @@
 .thead { display: grid; border-bottom: 1px solid var(--line); background: var(--panel); position: relative; }
 .th { background: none; border: 0; text-align: left; padding: 8px 8px; color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .6px; font-weight: 650; cursor: pointer; white-space: nowrap; overflow: hidden; }
 .th:hover { color: var(--text); }
+/* la manito es solo de los encabezados que ordenan (botones): la celda vacía de las tapas no hace nada (recorrido del 11/12) */
+.th:not(button) { cursor: default; }
 [data-cabina] .th { letter-spacing: 0; font-size: 12px; } /* en modo cabina los encabezados entran en sus columnas */
 .th.num { text-align: right; }
 .arrow { margin-left: 4px; color: var(--accent); }
@@ -29,6 +31,9 @@
 .changes-table { width: 100%; margin-top: 8px; font-size: var(--fs-sm); border-collapse: collapse; max-height: 240px; display: block; overflow: auto; }
 .changes-table th, .changes-table td { text-align: left; padding: 3px 12px 3px 0; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .changes-table th { color: var(--muted); font-weight: 650; }
+/* por qué se propone (core/changes-nota.ts): en renglones, debajo del valor nuevo */
+.changes-table .changes-nota { white-space: normal; min-width: 180px; max-width: 360px; }
+.changes-table td:has(.changes-nota) { max-width: 380px; }
 
 /* tags de la ficha */
 .tag-row { display: grid; grid-template-columns: 110px 1fr 22px; gap: 2px 8px; align-items: center; margin-bottom: 6px; }

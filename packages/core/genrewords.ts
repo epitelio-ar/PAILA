@@ -1,5 +1,5 @@
 // Vocabulario de géneros: la lista cerrada de estilos que PAILA puede proponer (los de Discogs, más unos pocos de
-// Beatport y de acá), cada uno con su género general, y las otras formas de escribirlos (etiquetas de Last.fm).
+// Beatport y de acá), cada uno con su género general, y las otras formas de escribirlos (etiquetas libres).
 // Lo que no está en la lista no es un género para PAILA: así no se cuelan "seen live", "favorites" ni "argentina".
 
 /**
@@ -34,7 +34,7 @@ const TREE: Record<string, string> = {
 }
 
 export interface GenreInfo { name: string; parent: string }
-/** `strict`: esa forma solo vale si viene de Discogs o MusicBrainz ("Romantic" es un período de la música clásica, pero en Last.fm es un ánimo). */
+/** `strict`: esa forma solo vale si viene de Discogs o MusicBrainz ("Romantic" es un período de la música clásica, pero como etiqueta libre es un ánimo). */
 const BY_KEY = new Map<string, GenreInfo & { strict: boolean }>()
 const PARENTS = new Set(Object.keys(TREE))
 
@@ -53,7 +53,7 @@ for (const [parent, list] of Object.entries(TREE)) {
 
 /**
  * El género de la lista que es esta etiqueta, o null si no es un género ("seen live", "argentina", un año…).
- * `loose`: la etiqueta la puso cualquiera (Last.fm), así que las formas dudosas no cuentan.
+ * `loose`: la etiqueta la puso cualquiera (etiquetas libres), así que las formas dudosas no cuentan.
  */
 export function canonGenre(tag: string, loose = false): GenreInfo | null {
   const g = BY_KEY.get(genreKey(tag))
@@ -62,8 +62,6 @@ export function canonGenre(tag: string, loose = false): GenreInfo | null {
 
 /** ¿Es uno de los géneros generales (Electronic, Rock, Latin…)? */
 export const isParent = (name: string) => PARENTS.has(name)
-/** Los géneros generales, en el orden de la lista. */
-export const PARENT_GENRES = [...PARENTS]
 
 /** El género general de un nombre que da Discogs como "genre" ("Funk / Soul", "Folk, World, & Country", "Stage & Screen"). */
 export function discogsParent(g: string): string | null {

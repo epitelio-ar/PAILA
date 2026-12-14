@@ -9,6 +9,7 @@ import { setReason } from './sets'
 import { tidy } from './tidy'
 import { oneOf, row, rowsOf, show, type Rec } from './inspector-base'
 import { T } from './inspector.textos'
+import { leerAjuste } from './datos/ajustes'
 
 const LIMITE = 25
 const dia = (t: unknown) => String(t ?? '').replace('T', ' ').slice(0, 19)
@@ -44,7 +45,7 @@ export function historySections(db: Db, f: Rec): InspectSection[] {
 }
 
 function reglasGuardadas(db: Db): TidyRule[] {
-  try { const v = oneOf(db, "SELECT value FROM settings WHERE key = 'tidy.reglas'")?.value; return v ? (JSON.parse(String(v)) as TidyRule[]) : rulesOf(DEFAULT_PROFILE) } catch { return rulesOf(DEFAULT_PROFILE) }
+  try { const v = leerAjuste(db, 'tidy.reglas'); return v ? (JSON.parse(String(v)) as TidyRule[]) : rulesOf(DEFAULT_PROFILE) } catch { return rulesOf(DEFAULT_PROFILE) }
 }
 
 /** Qué propondría cada asistente para este tema, con las reglas que la persona tiene elegidas. */

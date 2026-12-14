@@ -22,7 +22,7 @@ let ch: Changes
 // ---- un ID3v2 armado a mano ----
 type Fr = [string, Buffer]
 const ss = (n: number) => Buffer.from([(n >> 21) & 0x7f, (n >> 14) & 0x7f, (n >> 7) & 0x7f, n & 0x7f])
-const txt = (s: string) => Buffer.concat([Buffer.from([1]), Buffer.from('﻿' + s, 'utf16le')]) // UTF-16 con BOM, como Picard en v2.3
+const txt = (s: string) => Buffer.concat([Buffer.from([1]), Buffer.from('\uFEFF' + s, 'utf16le')]) // UTF-16 con BOM, como Picard en v2.3
 function id3(version: 3 | 4, frames: Fr[]): Buffer {
   const body = Buffer.concat(frames.map(([id, b]) => {
     const h = Buffer.alloc(10); h.write(id, 0, 'latin1')
@@ -76,7 +76,7 @@ const RARE: Fr[] = [
   ['RVAD', Buffer.from('0310000000000000000000000000', 'hex')], // el volumen viejo de iTunes
   ['GEOB', Buffer.concat([Buffer.from([0]), Buffer.from('application/octet-stream\u0000\u0000Serato Markers2\u0000', 'latin1'), Buffer.from('0102030405060708', 'hex')])],
   ['UFID', Buffer.from('http://musicbrainz.org\u00004a7aaf8b-8413-4a37-88e0', 'latin1')],
-  ['COMM', Buffer.concat([Buffer.from([1]), Buffer.from('eng'), Buffer.from('﻿iTunNORM\u0000', 'utf16le'), Buffer.from('﻿ 000003E8 000003E8', 'utf16le')])],
+  ['COMM', Buffer.concat([Buffer.from([1]), Buffer.from('eng'), Buffer.from('\uFEFFiTunNORM\u0000', 'utf16le'), Buffer.from('\uFEFF 000003E8 000003E8', 'utf16le')])],
   ['USLT', Buffer.concat([Buffer.from([0]), Buffer.from('eng'), Buffer.from('\u0000Letra con\r\nsaltos', 'latin1')])],
   // un TXXX vacío y mal formado (solo la marca de UTF-16), como los de "TiK ToK" de Kesha: al escribir el volumen parejo se rearmaba
   ['TXXX', Buffer.from('01fffe4c0059005200490043004900530054000000fffe', 'hex')],

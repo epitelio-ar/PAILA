@@ -120,7 +120,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: apps/napia/recursos/sockseek-mac
-          key: sockseek-mac-${{ hashFiles('apps/napia/sockseek-freno/freno.patch', 'apps/napia/sockseek-freno/armar.sh') }}
+          key: sockseek-mac-${{ hashFiles('apps/napia/sockseek-freno/freno.patch', 'apps/napia/sockseek-freno/conexion.patch', 'apps/napia/sockseek-freno/compartir.patch', 'apps/napia/sockseek-freno/clave.patch', 'apps/napia/sockseek-freno/elegir.patch', 'apps/napia/sockseek-freno/armar.sh') }}
 
       - name: .NET 10 (para armar sockseek)
         if: ${{ !cancelled() && env.ARMAR == 'true' && steps.sockseek.outputs.cache-hit != 'true' }}
@@ -139,17 +139,14 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: apps/napia/recursos/sockseek-mac
-          key: sockseek-mac-${{ hashFiles('apps/napia/sockseek-freno/freno.patch', 'apps/napia/sockseek-freno/armar.sh') }}
+          key: sockseek-mac-${{ hashFiles('apps/napia/sockseek-freno/freno.patch', 'apps/napia/sockseek-freno/conexion.patch', 'apps/napia/sockseek-freno/compartir.patch', 'apps/napia/sockseek-freno/clave.patch', 'apps/napia/sockseek-freno/elegir.patch', 'apps/napia/sockseek-freno/armar.sh') }}
 
       # Sin secretos no escribe nada y PAILA se arma sin claves (cada uno pone las suyas en Configuración). Lo mismo que en
       # Windows (version.yml): hasta la 1.0.1 este paso faltaba y los .dmg salían sin claves.
       - name: Claves de aplicación (secretos de GitHub)
         if: ${{ !cancelled() && env.ARMAR == 'true' }}
         env:
-          DISCOGS_KEY: ${{ secrets.DISCOGS_KEY }}
-          DISCOGS_SECRET: ${{ secrets.DISCOGS_SECRET }}
           ACOUSTID: ${{ secrets.ACOUSTID }}
-          LASTFM: ${{ secrets.LASTFM }}
         run: node scripts/claves-ci.mjs
 
       - name: Armar los .dmg

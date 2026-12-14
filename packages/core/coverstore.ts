@@ -53,6 +53,13 @@ export class CoverStore {
     return sha
   }
 
+  /** Borra una tapa guardada (la de un servicio que ya no se usa: core/covers-guardadas.ts). false si no estaba o no se pudo. */
+  soltar(sha: string): boolean {
+    const f = this.path(sha)
+    if (!f) return false
+    try { fs.unlinkSync(f); return true } catch { return false } // en uso: queda para la próxima vez
+  }
+
   /** Dónde está guardada una tapa (null si no está). Solo huellas: nunca una ruta que venga de afuera. */
   path(sha: string): string | null {
     if (!/^[0-9a-f]{40}$/.test(sha)) return null

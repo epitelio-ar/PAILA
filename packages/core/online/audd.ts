@@ -23,7 +23,7 @@ export function audioClip(ffmpeg: string, file: string, duration: number | null)
 interface AuddRes { status: string; result?: { artist?: string; title?: string; album?: string; release_date?: string } | null; error?: { error_code?: number; error_message?: string } }
 export class AudD {
   readonly http: Polite
-  constructor(private token: string, ua: string, fetchFn: FetchFn = realFetch, gapMs = 1000) { this.http = new Polite('AudD', gapMs, fetchFn, ua) }
+  constructor(private token: string, ua: string, fetchFn: FetchFn = realFetch, gapMs?: number) { this.http = new Polite('AudD', gapMs, fetchFn, ua, { limiteMs: 40_000 }) } // sube 15 s de audio: se le da más tiempo
 
   async recognize(clip: Uint8Array): Promise<AuddResult | null> {
     const form = new FormData()

@@ -10,6 +10,7 @@ import { chunkedPrints, clock, findHits, score, silentSpans, type SetHit } from 
 import { entryPoint, type Refine, type SameAudio } from './tracklist-build'
 import type { AcoustId } from './online/sources'
 import { KeyError } from './online/http'
+import { creditText } from './online/hits'
 import type { AudD } from './online/audd'
 import type { SetTracklist, TrackInSet } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
@@ -126,7 +127,7 @@ export async function recognizeGaps(entries: TrackInSet[], fp: Uint32Array, path
           const res = await acoustid.lookup(encodeFingerprint(fp.subarray(a, b)), (b - a) / FRAMES_PER_SECOND)
           const best = res.filter((r) => r.score >= ACOUSTID_MIN && r.recordings.length).sort((x, y) => y.score - x.score)[0]
           const r = best?.recordings[0]
-          if (r) return { artist: r.credit.map((c) => c.name + c.join).join('').trim(), title: r.title, source: 'acoustid', confidence: best.score >= 0.85 ? 'alta' : 'media' }
+          if (r) return { artist: creditText(r.credit), title: r.title, source: 'acoustid', confidence: best.score >= 0.85 ? 'alta' : 'media' }
         } catch (err) { fail('AcoustID', err) }
       }
     }

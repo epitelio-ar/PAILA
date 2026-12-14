@@ -11,7 +11,7 @@ import { Playlists } from '@paila/core/playlists'
 import { Trash } from '@paila/core/trash'
 import { Space } from '@paila/core/space'
 import { findDuplicates, normalize } from '@paila/core/duplicates'
-import { purgeTandas, purgeTrash, trashUsage } from '@paila/core/purge'
+import { purgeCarpetas, purgeTrash, trashUsage } from '@paila/core/purge'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 /** ¿Está `rel` dentro de alguna tanda de la papelera? (las carpetas de tanda llevan fecha, hora y un código al azar) */
@@ -192,15 +192,22 @@ describe('vaciar papelera', () => {
   })
 
   // El autor, 05/12: «Borrar definitivo» al aplicar (lo que esa tanda manda a la papelera se borra enseguida)
-  it('borrar definitivo: solo las carpetas de esas tandas, nunca las de otra', async () => {
+  it('borrar definitivo: solo la carpeta exacta que creó esa tanda, nunca otra con el mismo número', async () => {
     const r1 = await t.trash([id('Rock/Tres.mp3')], 'Duplicados')
+    expect(r1.carpetas).toHaveLength(1)
     const antes = trashUsage(l.db, () => l.roots()).folders.length
     write(P(`2020-01-01_10-00-00_tanda-${r1.batchId}0_zzzz`, 'otro.mp3'), 'z'.repeat(10)) // tanda 10 veces más: no tiene que confundirla
-    const r = purgeTandas(l.db, () => l.roots(), [r1.batchId!])
+    write(P(`2020-01-01_10-00-00_tanda-${r1.batchId}_yyyy`, 'de-otra-base.mp3'), 'y'.repeat(10)) // el mismo número, de otra base (G1)
+    const r = purgeCarpetas(l.db, () => l.roots(), r1.carpetas!)
     expect(r).toMatchObject({ deleted: 1, folders: 1, failed: [] })
     expect(fs.existsSync(path.join(M(), 'Rock/Tres.mp3'))).toBe(false)
-    expect(trashUsage(l.db, () => l.roots()).folders.length).toBe(antes) // se fue la de la tanda; la otra (agregada) sigue
-    expect(purgeTandas(l.db, () => l.roots(), [987654])).toMatchObject({ deleted: 0, folders: 0 })
+    expect(trashUsage(l.db, () => l.roots()).folders.length).toBe(antes + 1) // se fue la de la tanda; las otras dos siguen
+    expect(fs.existsSync(path.join(P(`2020-01-01_10-00-00_tanda-${r1.batchId}_yyyy`, 'de-otra-base.mp3')))).toBe(true)
+    // un nombre que no es una carpeta de la papelera (barras, «..», otro disco) no se toca
+    const rootId = l.roots()[0].id
+    const otra = `2020-01-01_10-00-00_tanda-${r1.batchId}_yyyy`
+    expect(purgeCarpetas(l.db, () => l.roots(), [{ rootId, carpeta: '..' }, { rootId, carpeta: `a/../${otra}` }, { rootId, carpeta: `_tanda-${r1.batchId}_` }, { rootId: 987654, carpeta: otra }]))
+      .toMatchObject({ deleted: 0, folders: 0 })
   })
 })
 

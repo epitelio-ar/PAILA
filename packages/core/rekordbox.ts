@@ -2,6 +2,7 @@
 // con TrackID fijo, grilla, cue points, estrellas, color y "my tags" (core/djdata.ts); perfiles de compatibilidad con equipos
 // de DJ y registro de qué temas ya se exportaron (para avisar antes de moverlos o reemplazarlos).
 import path from 'node:path'
+import { generoPrincipal } from '@paila/shared/generos' // varios géneros: los programas de DJ reciben el principal (decisión 13/11)
 import { transaction, visible, type Db } from './db'
 import type { Playlists } from './playlists'
 import { DjData } from './djdata'
@@ -9,6 +10,7 @@ import { CopyOut, backupStamp, checkOut, keepCopy } from './ops/copy'
 import type { DeviceProfile, DjCue, PlaylistNode, RekordboxResult } from '@paila/shared/types'
 import type { GridSegment } from './analysis/grid'
 import { textos } from '@paila/shared/idioma'
+import { diaDeAlta, joinVistos, llegadaSql } from './vistos'
 
 // Lo que se ve en la pantalla (lo que va adentro del rekordbox.xml no se traduce)
 const T = textos({
@@ -82,7 +84,7 @@ export function toLocation(abs: string): string {
   return `file://localhost/${enc.replace(/^\//, '')}`
 }
 
-export interface TrackRow { id: number; rel: string; ext: string; codec: string | null; size: number; duration: number | null; sr: number | null; bits: number | null; kbps: number | null; artist: string | null; albumArtist: string | null; title: string | null; album: string | null; track: string | null; year: string | null; genre: string | null; bpm: number | null; musicKey: string | null; probedAt: string | null }
+export interface TrackRow { id: number; rel: string; ext: string; codec: string | null; size: number; duration: number | null; sr: number | null; bits: number | null; kbps: number | null; artist: string | null; albumArtist: string | null; title: string | null; album: string | null; track: string | null; year: string | null; genre: string | null; bpm: number | null; musicKey: string | null; probedAt: string | null; llegadaMs?: number | null; vistoAt?: string | null }
 
 export class Rekordbox {
   readonly dj: DjData
@@ -123,8 +125,8 @@ export class Rekordbox {
   private rows(ids?: number[]): TrackRow[] {
     const all = this.db.prepare(
       `SELECT f.id, f.rel_path AS rel, f.ext, f.codec, f.size, f.duration, f.sample_rate AS sr, f.bits, f.kbps, f.artist, f.album_artist AS albumArtist, f.title, f.album, f.track, f.year, f.genre,
-              a.bpm, a.music_key AS musicKey, f.probed_at AS probedAt
-       FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE ${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar', 'proyectos', 'sets')`,
+              a.bpm, a.music_key AS musicKey, f.probed_at AS probedAt, ${llegadaSql()} AS llegadaMs, v.at AS vistoAt
+       FROM files f LEFT JOIN analysis a ON a.file_id = f.id ${joinVistos()} WHERE ${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar', 'proyectos', 'sets')`,
     ).all() as unknown as TrackRow[]
     if (!ids) return all
     const want = new Set(ids)
@@ -196,13 +198,13 @@ export class Rekordbox {
     for (const r of tracks) {
       const abs = r.abs
       const kind = r.codec === 'alac' ? 'M4A File' : KIND[r.ext.toLowerCase()] ?? `${r.ext.toUpperCase()} File`
-      const added = (r.probedAt ?? new Date().toISOString()).slice(0, 10)
+      const added = diaDeAlta(r) // cuándo llegó a la Música (core/vistos.ts), no la última vez que PAILA lo leyó
       const body = this.trackBody(r.id, o)
       const meta = this.dj.meta(r.id)
       // el comentario vuelve con sus "my tags" al final, como los escribe Rekordbox
       const comments = [meta?.comments ?? '', meta?.myTags.length ? `/* ${meta.myTags.join(' / ')} */` : ''].filter(Boolean).join(' ')
       const colour = meta?.colour ? ` Colour="0x${meta.colour.slice(1)}"` : ''
-      const head = `    <TRACK TrackID="${rbId.get(r.id)}" Name="${xmlEsc(r.title ?? path.basename(r.rel, path.extname(r.rel)))}" Artist="${xmlEsc(r.artist)}" Composer="" Album="${xmlEsc(r.album)}" Grouping="" Genre="${xmlEsc(r.genre)}" Kind="${kind}" Size="${r.size}" TotalTime="${Math.round(r.duration ?? 0)}" DiscNumber="0" TrackNumber="${xmlEsc(r.track && Number(r.track) ? Number(r.track) : 0)}" Year="${xmlEsc(r.year && /^\d{4}/.test(r.year) ? r.year.slice(0, 4) : 0)}" AverageBpm="${(body.bpm ?? r.bpm ?? 0).toFixed(2)}" DateAdded="${added}" BitRate="${r.kbps ?? 0}" SampleRate="${r.sr ?? 0}" Comments="${xmlEsc(comments)}" PlayCount="${meta?.playCount ?? 0}" Rating="${(meta?.stars ?? 0) * 51}" Location="${xmlEsc(toLocation(abs))}" Remixer="" Tonality="${xmlEsc(r.musicKey)}" Label="" Mix=""${colour}`
+      const head = `    <TRACK TrackID="${rbId.get(r.id)}" Name="${xmlEsc(r.title ?? path.basename(r.rel, path.extname(r.rel)))}" Artist="${xmlEsc(r.artist)}" Composer="" Album="${xmlEsc(r.album)}" Grouping="" Genre="${xmlEsc(generoPrincipal(r.genre))}" Kind="${kind}" Size="${r.size}" TotalTime="${Math.round(r.duration ?? 0)}" DiscNumber="0" TrackNumber="${xmlEsc(r.track && Number(r.track) ? Number(r.track) : 0)}" Year="${xmlEsc(r.year && /^\d{4}/.test(r.year) ? r.year.slice(0, 4) : 0)}" AverageBpm="${(body.bpm ?? r.bpm ?? 0).toFixed(2)}" DateAdded="${added}" BitRate="${r.kbps ?? 0}" SampleRate="${r.sr ?? 0}" Comments="${xmlEsc(comments)}" PlayCount="${meta?.playCount ?? 0}" Rating="${(meta?.stars ?? 0) * 51}" Location="${xmlEsc(toLocation(abs))}" Remixer="" Tonality="${xmlEsc(r.musicKey)}" Label="" Mix=""${colour}`
       if (!body.lines.length) out.push(head + '/>')
       else {
         out.push(head + '>', ...body.lines, '    </TRACK>')

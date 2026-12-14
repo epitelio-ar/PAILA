@@ -254,7 +254,7 @@ MIT: 297 · Apache-2.0: 29 · ISC: 25 · BSD-3-Clause: 10 · BlueOak-1.0.0: 7 ·
 | dunder-proto | 1.0.1 | MIT |
 | duplexer2 | 0.1.4 | BSD-3-Clause |
 | ejs | 3.1.10 | Apache-2.0 |
-| electron | 43.8.4 | MIT |
+| electron | 45.7.0 | MIT |
 | electron-builder | 26.18.0 | MIT |
 | electron-builder-squirrel-windows | 26.18.0 | MIT |
 | electron-publish | 26.18.0 | MIT |

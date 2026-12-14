@@ -13,22 +13,28 @@ import { pruneEmpty } from '../archive/extract'
 import { clean, readCover, readTags, safeName, writeTags } from '../tagio'
 import { T as R } from '../recovery.textos'
 import { textos } from '@paila/shared/idioma'
-import { esMala, notasMalas, NOTA_DESDE_FABRICA, type NotaDesde } from '@paila/shared/nota-mala'
-import type { CollectionKind, HistoryDetailRow, HistoryEntry, HistoryUndoResult, RootInfo, StemsDestino, StemsHecho, StemsTema } from '@paila/shared/types'
+import { esMala, NOTA_DESDE_FABRICA, type NotaDesde } from '@paila/shared/nota-mala'
+import type { CollectionKind, HistoryDetailRow, HistoryEntry, HistoryUndoResult, RootInfo, StemsDestino, StemsHecho, StemsModo, StemsTema } from '@paila/shared/types'
+import { RESTO } from '@paila/shared/stems-nombres'
+import { borrarAjuste, guardarAjuste, leerAjuste } from '../datos/ajustes'
 
 /** Nombres que PAILA escribe en tu disco: no se traducen. */
 export const STEMS_FOLDER = 'Acapellas e instrumentales (PAILA)'
 /** Lo separado en 4 partes, de fábrica en su propia carpeta (el autor: "ordenalo como sea mejor", 31/10). */
 export const STEMS4_FOLDER = 'Stems (PAILA)'
-// en 4 partes, lo que no es voz, batería ni bajo se llama «Instrumental» (el autor, 31/10): va a su propia carpeta, así no se
-// confunde con el instrumental de Separar voz (que es todo menos la voz)
-const PARTE = { acapella: 'Acapella', instrumental: 'Instrumental', bateria: 'Batería', bajo: 'Bajo', resto: 'Instrumental' } as const
-export const STEMS_COMMENT = 'Separado por PAILA con MDX-Net Inst_HQ_3 (UVR, MIT)'
-export const STEMS_MODEL_ID = 'mdx-inst-hq3'
-export const CUATRO_COMMENT = 'Separado por PAILA con HT-Demucs v4 (Meta, MIT)'
-export const CUATRO_MODEL_ID = 'htdemucs'
-export const MAX_MODEL_ID = 'htdemucs-ft'
-export const MAX_COMMENT = 'Separado por PAILA con HT-Demucs v4 ft, máxima calidad (Meta, MIT)'
+// en 4 partes, lo que no es voz, batería ni bajo se llama «Instrumentales» (RESTO, @paila/shared/stems-nombres; hasta el 13/12,
+// «Instrumental»): así no se confunde con el instrumental de Separar voz (que es todo menos la voz)
+const PARTE = { acapella: 'Acapella', instrumental: 'Instrumental', bateria: 'Batería', bajo: 'Bajo', resto: RESTO.es } as const
+/** El comentario que queda en los tags de cada archivo separado, y el modelo que se anota en el Historial, por modo. */
+export const COMENTARIO: Record<StemsModo, string> = {
+  voz: 'Separado por PAILA con SCNet (starrytong, MIT)',
+  vozmax: 'Separado por PAILA con BS-RoFormer (anvuew, GPL-3.0)',
+  cuatro: 'Separado por PAILA con SCNet (starrytong, MIT)',
+}
+export const MODELO_ID: Record<StemsModo, string> = { voz: 'scnet', vozmax: 'bs-roformer-anvuew', cuatro: 'scnet-4' }
+/** Lo de antes del 13/12 queda anotado con su modelo: 'mdx-inst-hq3' (voz), 'htdemucs' y 'htdemucs-ft' (en 4). */
+export const STEMS_MODEL_ID = MODELO_ID.voz
+export const esEnCuatro = (model: string | null | undefined) => !!model && (model.startsWith('htdemucs') || model.endsWith('-4'))
 export const STEMS_SETTING = 'stems_dir'
 /** Carpeta de trabajo, en el mismo disco que el destino (_PAILA: el escaneo no la recorre). */
 export const STEMS_STAGING = '_PAILA/separando'
@@ -50,7 +56,8 @@ const T = textos({
   yaDeshizo: { es: 'Ya se deshizo', en: 'Already undone' },
   discoNo: { es: 'El disco no está conectado', en: "The drive isn't connected" },
   resumen: { es: (t: string) => `Se separó «${t}» en acapella e instrumental (el original quedó igual)`, en: (t: string) => `«${t}» was separated into acapella and instrumental (the original stayed the same)` },
-  resumen4: { es: (t: string) => `Se separó «${t}» en voz, batería, bajo e instrumental (el original quedó igual)`, en: (t: string) => `«${t}» was separated into vocals, drums, bass and instrumental (the original stayed the same)` },
+  resumen4: { es: (t: string) => `Se separó «${t}» en voz, batería, bajo ${/^h?[iy]/i.test(RESTO.es) ? 'e' : 'y'} ${RESTO.es.toLowerCase()} (el original quedó igual)`, en: (t: string) => `«${t}» was separated into vocals, drums, bass and ${RESTO.en.toLowerCase()} (the original stayed the same)` },
+  resumen4viejo: { es: (t: string) => `Se separó «${t}» en voz, batería, bajo e instrumental (el original quedó igual)`, en: (t: string) => `«${t}» was separated into vocals, drums, bass and instrumental (the original stayed the same)` },
   separado: { es: 'Separado de', en: 'Separated from' },
   yaPuesto: { es: (n: string) => `"${n}" ya se había guardado al separar: se terminó de anotar.`, en: (n: string) => `"${n}" had already been saved when separating: PAILA finished noting it down.` },
   noPuesto: { es: (n: string) => `"${n}" no se llegó a guardar: podés volver a separar el tema.`, en: (n: string) => `"${n}" was never saved: you can separate the track again.` },
@@ -100,7 +107,6 @@ export const publico = (t: StemsFuente): StemsTema => ({ id: t.id, name: t.name,
  * avisos sean verdaderos, el autor 08/12). Sigue "Cuenta como mala desde" solo si es más estricto: con "solo F", avisa solo en F.
  */
 export const desdeSeparar = (desde: NotaDesde): NotaDesde => (desde === 'B' || desde === 'C' ? 'D' : desde)
-export const STEMS_WARN = notasMalas(NOTA_DESDE_FABRICA)
 /** ¿Conviene conseguir una versión mejor antes de separar este tema? (sin nota todavía, no se avisa). */
 export const bajaCalidad = (grade: string | null | undefined, desde: NotaDesde = NOTA_DESDE_FABRICA) => esMala(grade, desdeSeparar(desde))
 const under = (dir: string, p: string) => { const a = path.resolve(dir).toLowerCase(), b = path.resolve(p).toLowerCase(); return b === a || b.startsWith(a + path.sep) }
@@ -124,7 +130,7 @@ export class StemsSeparate {
    * no se podía separar un tema de otra carpeta (el autor, 31/10).
    */
   destination(cuatro = false, rootId?: number): StemsDestino {
-    const raw = (this.db.prepare('SELECT value FROM settings WHERE key = ?').get(STEMS_SETTING) as { value: string } | undefined)?.value
+    const raw = leerAjuste(this.db, STEMS_SETTING)
     let chosen: { rootId: number; rel: string } | null = null
     try { chosen = raw ? JSON.parse(raw) : null } catch { /* de fábrica */ }
     const roots = this.d.roots()
@@ -136,12 +142,12 @@ export class StemsSeparate {
 
   /** Elige otra carpeta (tiene que estar adentro de una carpeta de música). null = de fábrica. */
   choose(abs: string | null): StemsDestino {
-    if (abs == null) { this.db.prepare('DELETE FROM settings WHERE key = ?').run(STEMS_SETTING); return this.destination() }
+    if (abs == null) { borrarAjuste(this.db, STEMS_SETTING); return this.destination() }
     const root = this.d.roots().filter((r) => r.available && under(r.path, abs)).sort((a, b) => b.path.length - a.path.length)[0]
     if (!root) throw new Error(T.fueraDeMusica)
     const rel = slash(path.relative(root.path, abs))
     if (rel.split('/')[0].toLowerCase() === '_paila') throw new Error(T.enPaila)
-    this.db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(STEMS_SETTING, JSON.stringify({ rootId: root.id, rel }))
+    guardarAjuste(this.db, STEMS_SETTING, JSON.stringify({ rootId: root.id, rel }))
     return this.destination()
   }
 
@@ -156,15 +162,26 @@ export class StemsSeparate {
     return { ...r, name, abs: path.join(root, ...r.rel.split('/')) }
   }
 
-  /** El nombre de cada archivo («Artista - Título (Acapella) 95 BPM Am.flac»: el BPM y el tono se leen del nombre en Producción), sin pisar nada. */
+  /**
+   * El nombre de cada archivo («Artista - Título (Acapella) 95 BPM Am.flac»: el BPM y el tono se leen del nombre en Producción),
+   * sin pisar nada. En 4 partes, cada tema va en su propia subcarpeta «Artista - Título» con sus cuatro archivos (así no se
+   * mezclan de a cuatro sueltos; el autor, 13/12): si ya hay una con ese nombre, «Artista - Título (2)». Lo separado en 4
+   * antes de eso quedó suelto en la carpeta y no se mueve.
+   */
   names(t: StemsTema, dest: StemsDestino, partes: readonly StemsPart[] = ['acapella', 'instrumental']): Partial<Record<StemsPart, string>> {
     const extra = `${t.bpm ? ` ${Math.round(t.bpm)} BPM` : ''}${t.musicKey ? ` ${t.musicKey}` : ''}`
     const base = safeName(t.name).slice(0, 150)
     const out: Partial<Record<StemsPart, string>> = {}
+    let carpeta = dest.rel!, abs = dest.abs!
+    if (partes.length > 2) {
+      let sub = base
+      for (let i = 2; fs.existsSync(path.join(dest.abs!, sub)); i++) sub = `${base} (${i})`
+      carpeta = `${dest.rel}/${sub}`; abs = path.join(dest.abs!, sub)
+    }
     for (const p of partes) {
       const stem = `${base} (${PARTE[p]})${extra}`
-      let rel = `${dest.rel}/${stem}.flac`
-      for (let i = 2; fs.existsSync(path.join(dest.abs!, path.posix.basename(rel))); i++) rel = `${dest.rel}/${stem} (${i}).flac`
+      let rel = `${carpeta}/${stem}.flac`
+      for (let i = 2; fs.existsSync(path.join(abs, path.posix.basename(rel))); i++) rel = `${carpeta}/${stem} (${i}).flac`
       out[p] = rel
     }
     return out
@@ -183,11 +200,11 @@ export class StemsSeparate {
    * Pone en su lugar lo que salió de separar `fileId` (rutas en la carpeta de trabajo). Llamar con el candado tomado: le pone
    * los tags del original («(Acapella)» en el título), lo mueve sin pisar nada y anota la tanda. La carpeta pasa a Producción.
    */
-  async place(fileId: number, staged: Partial<Record<StemsPart, string>>, modo: 'voz' | 'cuatro' | 'max' = 'voz'): Promise<{ batch: number; done: number; failed: { name: string; error: string }[]; rels: string[] }> {
+  async place(fileId: number, staged: Partial<Record<StemsPart, string>>, modo: StemsModo = 'voz'): Promise<{ batch: number; done: number; failed: { name: string; error: string }[]; rels: string[] }> {
     if (soloLectura()) throw new Error(J.soloLectura)
     const t = this.tema(fileId)
     if (!t) throw new Error(T.noEsta)
-    const cuatro = modo !== 'voz'
+    const cuatro = modo === 'cuatro'
     const dest = this.destination(cuatro, t.rootId)
     if (!dest.available || dest.rootId == null) throw new Error(dest.error ?? T.sinDisco)
     const root = this.d.rootPath(dest.rootId)!
@@ -200,12 +217,12 @@ export class StemsSeparate {
       const src = staged[p]!, rel = names[p]!
       if (fs.existsSync(src)) {
         const title = clean(t.title) ?? tags.title ?? t.name
-        writeTags(src, { ...tags, artist: clean(t.artist) ?? tags.artist, title: `${title} (${PARTE[p]})`, cover, comment: modo === 'max' ? MAX_COMMENT : cuatro ? CUATRO_COMMENT : STEMS_COMMENT })
+        writeTags(src, { ...tags, artist: clean(t.artist) ?? tags.artist, title: `${title} (${PARTE[p]})`, cover, comment: COMENTARIO[modo] })
       }
       steps.push({ kind: 'sacar', op: 'separar', rootId: null, fileId: null, src, dst: path.join(root, ...rel.split('/')),
-        data: { batch, sourceId: fileId, sourceRel: t.rel, part: p, rootId: dest.rootId, rel, model: modo === 'max' ? MAX_MODEL_ID : cuatro ? CUATRO_MODEL_ID : STEMS_MODEL_ID }, missing: T.noSalio, taken: T.mismoNombre })
+        data: { batch, sourceId: fileId, sourceRel: t.rel, part: p, rootId: dest.rootId, rel, model: MODELO_ID[modo] }, missing: T.noSalio, taken: T.mismoNombre })
     }
-    fs.mkdirSync(dest.abs!, { recursive: true })
+    fs.mkdirSync(path.dirname(path.join(root, ...names[partes[0]]!.split('/'))), { recursive: true })
     const rule = this.d.roots().find((r) => r.id === dest.rootId)?.rules.find((x) => x.rel.toLowerCase() === dest.rel!.toLowerCase())
     if (rule?.kind !== 'produccion') this.d.setRule(dest.rootId, dest.rel!, 'produccion')
     const r = await runMovesAsync<StemsData>(this.db, steps, { rootPath: this.d.rootPath, annotate: (s) => logStem(this.db, s.data, s.dst!) })
@@ -234,7 +251,7 @@ export class StemsSeparate {
     return rows.map((b) => {
       const undone = b.undone === b.n
       const whyNot = undone ? T.yaDeshizo : !this.d.rootPath(b.rootId) ? T.discoNo : null
-      return { kind: 'separar' as const, id: b.batch, at: b.at, files: b.n, undone, canUndo: !whyNot, whyNot, summary: (b.model?.startsWith(CUATRO_MODEL_ID) ? T.resumen4 : T.resumen)(path.posix.basename(b.src).replace(/\.[^.]+$/, '')), note: null }
+      return { kind: 'separar' as const, id: b.batch, at: b.at, files: b.n, undone, canUndo: !whyNot, whyNot, summary: (b.model?.startsWith('htdemucs') ? T.resumen4viejo : esEnCuatro(b.model) ? T.resumen4 : T.resumen)(path.posix.basename(b.src).replace(/\.[^.]+$/, '')), note: null }
     })
   }
 
@@ -245,7 +262,7 @@ export class StemsSeparate {
 
   /** Deshacer: lo separado (si sigue como quedó) va a la papelera de PAILA. Lo que cambiaste después, queda donde está. */
   async undo(batch: number): Promise<HistoryUndoResult> {
-    const rs = this.db.prepare('SELECT id, root_id AS rootId, rel, size, mtime FROM stems_made WHERE batch = ? AND undone_at IS NULL').all(batch) as { id: number; rootId: number; rel: string; size: number; mtime: number }[]
+    const rs = this.db.prepare('SELECT id, root_id AS rootId, rel, size, mtime, model FROM stems_made WHERE batch = ? AND undone_at IS NULL').all(batch) as { id: number; rootId: number; rel: string; size: number; mtime: number; model: string | null }[]
     const out: HistoryUndoResult = { done: 0, failed: [] }
     const folder = trashBatch(`separado-${batch}`)
     const steps: Step<StemsUndoData>[] = []
@@ -261,6 +278,8 @@ export class StemsSeparate {
         data: { id: r.id, rootId: r.rootId, rel: r.rel, trashRel }, missing: T.movido, taken: T.enPapelera })
     }
     const r = await runMovesAsync<StemsUndoData>(this.db, steps, { rootPath: this.d.rootPath, annotate: (s) => logUnstem(this.db, s.data) })
+    // en 4 partes (desde el 13/12), la subcarpeta del tema se va si quedó vacía
+    for (const s of r.done) if (rs.find((x) => x.id === s.data.id)?.model === MODELO_ID.cuatro) pruneEmpty(path.dirname(path.dirname(s.src)), path.dirname(s.src))
     out.done = r.done.length
     out.failed.push(...r.failed.map((f) => ({ rel: f.step.data.rel, error: f.error })))
     return out

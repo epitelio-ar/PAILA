@@ -136,7 +136,7 @@ describe('faltan o suenan mal', () => {
   it('exporta .txt y .csv; lo exportado queda "pedido", y lo ignorado nunca sale', () => {
     wanted.setStatus(`f${idOf('Revisar/c.mp3')}`, 'ignorar')
     const csv = wanted.export('csv')
-    const lines = csv.text.replace(/^﻿/, '').trim().split('\r\n')
+    const lines = csv.text.replace(/^\uFEFF/, '').trim().split('\r\n')
     expect(lines[0]).toBe('Artista;Título;Álbum;Duración;Calidad actual;Conviene conseguir;Estado;Lista') // Lista: la lista traída de la que viene (core/requests.ts)
     expect(lines.some((l) => l.startsWith('La Renga;Bien Alto;Detonador;0:40;MP3 96 kbps'))).toBe(true)
     expect(csv.text).not.toContain('Para Revisar')

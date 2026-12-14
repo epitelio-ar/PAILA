@@ -71,6 +71,7 @@ export const T = textos({
   yaEstabanInfo: { es: 'Se bajaron antes con esta misma lista: sockseek los saltea.', en: 'They were downloaded before with this same list: sockseek skips them.' },
   noSeEncontraron: { es: 'no se encontraron', en: 'not found' },
   noSePudieron: { es: 'no se pudieron bajar', en: "couldn't get" },
+  yLasQueNoServian: { es: 'También cuenta las que llegaron pero no servían: truchas, o no mejores que la tuya.', en: "It also counts the ones that arrived but were no use: fake quality, or no better than yours." },
   porBajar: { es: 'por bajar', en: 'to download' },
   sinTerminar: { es: 'sin terminar', en: 'unfinished' },
   cortesNormales: {

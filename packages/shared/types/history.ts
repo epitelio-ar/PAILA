@@ -69,6 +69,23 @@ export interface HistoryUndoResult {
   tandas?: number; carpetas?: number
 }
 
+/**
+ * Una fuente de un proceso que trabaja con varias a la vez, cada una a su ritmo (los servicios de internet de "Buscar nombres
+ * oficiales" y de "Buscar géneros"). El panel muestra una por renglón, con su avance y su tiempo: sumadas en un solo número,
+ * el ritmo se desplomaba cuando terminaban las rápidas y parecía que algo se había roto (el autor, 11/12).
+ */
+export interface JobFuente {
+  /** Cómo se ve: "MusicBrainz". */
+  nombre: string
+  done: number; total: number
+  /** Por qué va a ese ritmo, si es una regla del servicio que conviene explicar (se ve en su ⓘ). */
+  regla?: string
+  /** Se cortó (la clave, internet): el motivo. */
+  cortada?: string
+  /** De las que faltan, cuántas se calcula que al final no va a hacer falta hacer: solo para estimar el tiempo. */
+  sobran?: number
+}
+
 /** Un proceso largo en segundo plano (ver core/jobs.ts). */
 export interface JobState {
   kind: string; label: string; running: boolean; done: number; total: number; current: string
@@ -79,4 +96,6 @@ export interface JobState {
   problems: { name: string; error: string }[]
   /** En fila: espera a que termine `job` (su nombre), porque los dos usan `service` (MusicBrainz, Discogs). */
   waiting: { job: string; service: string } | null
+  /** Si trabaja con varias fuentes a la vez: el avance de cada una (el panel estima el tiempo con la más lenta, no con la suma). */
+  fuentes?: JobFuente[]
 }

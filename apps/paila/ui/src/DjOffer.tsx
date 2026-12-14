@@ -10,8 +10,8 @@ import { useProfile } from './profile'
 const T = textos({
   titulo: { es: '¿Pinchás o producís?', en: 'Do you DJ or produce?' },
   texto: {
-    es: (cosas: string[]) => `Parece que sí: ${lista(cosas)}. ¿Prendo las herramientas para DJ y producción (BPM y tono en la tabla, Rekordbox, armar un set)? Se apagan cuando quieras en Configuración o con Ctrl+K.`,
-    en: (cosas: string[]) => `It looks like it: ${lista(cosas)}. Want me to turn on the DJ and production tools (BPM and key in the table, Rekordbox, building a set)? You can turn them off any time in Settings or with Ctrl+K.`,
+    es: (cosas: string[]) => `Parece que sí: ${lista(cosas)}. ¿Prendo la Vista de DJ (BPM y tono en la tabla, Rekordbox, armar un set)? Se apaga cuando quieras en Configuración o con Ctrl+K.`,
+    en: (cosas: string[]) => `It looks like it: ${lista(cosas)}. Want me to turn on the DJ view (BPM and key in the table, Rekordbox, building a set)? You can turn it off any time in Settings or with Ctrl+K.`,
   },
   prender: { es: 'Prender', en: 'Turn on' },
   ahoraNo: { es: 'Ahora no', en: 'Not now' },

@@ -105,7 +105,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/ss/publicado
-          key: sockseek-win-${{ hashFiles('apps/napia/sockseek-freno/freno.patch', 'apps/napia/sockseek-freno/armar.ps1') }}
+          key: sockseek-win-${{ hashFiles('apps/napia/sockseek-freno/freno.patch', 'apps/napia/sockseek-freno/conexion.patch', 'apps/napia/sockseek-freno/compartir.patch', 'apps/napia/sockseek-freno/clave.patch', 'apps/napia/sockseek-freno/elegir.patch', 'apps/napia/sockseek-freno/armar.ps1') }}
 
       - name: .NET 10 (para armar sockseek)
         if: steps.sockseek.outputs.cache-hit != 'true'
@@ -124,20 +124,18 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ${{ runner.temp }}/ss/publicado
-          key: sockseek-win-${{ hashFiles('apps/napia/sockseek-freno/freno.patch', 'apps/napia/sockseek-freno/armar.ps1') }}
+          key: sockseek-win-${{ hashFiles('apps/napia/sockseek-freno/freno.patch', 'apps/napia/sockseek-freno/conexion.patch', 'apps/napia/sockseek-freno/compartir.patch', 'apps/napia/sockseek-freno/clave.patch', 'apps/napia/sockseek-freno/elegir.patch', 'apps/napia/sockseek-freno/armar.ps1') }}
 
       # revisa que sea el del freno ("-napia" en la versión) y lo deja en apps/napia/recursos/sockseek
       - name: Poner sockseek en su lugar
         shell: pwsh
         run: npm run sockseek:freno -- --desde "$env:RUNNER_TEMP\ss\publicado\sockseek.exe"
 
-      # Sin secretos no escribe nada y PAILA se arma sin claves (cada uno pone las suyas en Configuración).
+      # Sin secretos no escribe nada y PAILA se arma sin claves (cada uno pone las suyas en Configuración). Discogs no va: sus
+      # condiciones piden que el secreto de la aplicación no se reparta; cada uno pone su clave (13/12/2026, scripts/claves-ci.mjs).
       - name: Claves de aplicación (secretos de GitHub)
         env:
-          DISCOGS_KEY: ${{ secrets.DISCOGS_KEY }}
-          DISCOGS_SECRET: ${{ secrets.DISCOGS_SECRET }}
           ACOUSTID: ${{ secrets.ACOUSTID }}
-          LASTFM: ${{ secrets.LASTFM }}
         run: node scripts/claves-ci.mjs
 
       # 1) La carpeta del programa (dist/win-unpacked), sin instalador todavía.

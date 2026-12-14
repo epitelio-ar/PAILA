@@ -25,7 +25,7 @@ describe('la tabla a Excel', () => {
       t({ artist: 'Soda Stereo', title: 'De Música Ligera', bpm: 120.46, grade: 'A' }),
       t({ id: 2, rel: 'Sueltos/Sin tags - Tema; con punto y coma.mp3', duration: 3725, size: 999 }),
     ], cols, { sep: ';', decimal: ',' })
-    expect(csv.startsWith('﻿')).toBe(true)
+    expect(csv.startsWith('\uFEFF')).toBe(true)
     expect(csv.slice(1).split('\r\n')).toEqual([
       'Artista;Título;BPM;Duración;Tamaño (MB);Carpeta;Nota',
       'Soda Stereo;De Música Ligera;120,5;0:03:33;8,1;Rock;A',

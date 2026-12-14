@@ -6,7 +6,7 @@ import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import type { HistoryEntry } from '@paila/shared/types'
 import { ponerIdioma } from '@paila/shared/idioma'
-import { claveDe, cuando, puedeDeshacer } from '../apps/paila/ui/src/ChangesBar'
+import { claveDe, cuando, ofrecerDeshacer, puedeDeshacer } from '../apps/paila/ui/src/ChangesBar'
 import { comoDeshacer } from '../apps/paila/ui/src/History'
 
 const ROOT = path.join(__dirname, '..')
@@ -47,6 +47,14 @@ describe('Deshacer lo último', () => {
     expect(puedeDeshacer(entrada({ id: 8 }), claveDe(entrada({})))).toBe(true) // ocultar una tanda no oculta la próxima
     // con cambios pendientes no se ofrece: se confundía con descartar lo propuesto (prueba de la persona 1, 31/10)
     expect(puedeDeshacer(entrada({}), null, 5)).toBe(false)
+  })
+
+  it('con algo elegido para aplicar, «Deshacer…» pregunta qué (primero descartar); lo que Ordenar armó sola no lo tapa', () => {
+    expect(ofrecerDeshacer(entrada({}), null, 0)).toBe('suelto')
+    expect(ofrecerDeshacer(entrada({}), null, 3)).toBe('menu')
+    expect(ofrecerDeshacer(entrada({}), null, 0, 2)).toBe(null) // solo los que no se pudieron aplicar: su «Sacarlos» se confundiría
+    expect(ofrecerDeshacer(entrada({ undone: true }), null, 3)).toBe(null)
+    expect(ofrecerDeshacer(entrada({}), claveDe(entrada({})), 3)).toBe(null) // oculto: sigue en el Historial
   })
 
   it('la papelera se restaura; los tags se deshacen (lo mismo que en el Historial)', () => {

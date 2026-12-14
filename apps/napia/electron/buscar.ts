@@ -1,19 +1,23 @@
 // La caja de búsqueda de NAPIA (DECISIONES 09/12, etapa 1): le pregunta a Deezer, sin cuenta ni clave, con @paila/core/buscar.
 // Lo que ya tenés lo marca la pantalla con `napia:yaTenes` (ipc.ts), el mismo que saltea al bajar. Lo registra main.ts.
 // Los artistas de tu música (la base de PAILA, solo lectura) corrigen solos lo escrito ("Mostrando resultados de…", core/quisiste.ts).
-import { app, ipcMain } from 'electron'
-import { buscar, masEscuchado, playlistDeezer, type Pedir, type Seguir } from '@paila/core/buscar'
+// Las tapas, las fotos y la muestra de 30 segundos las pide la pantalla por `napia://img/…` y `napia://escucha/…`: las trae
+// este proceso (core/online/imagenes.ts, con su carpeta de tope fijo) y la pantalla nunca sale a internet.
+import path from 'node:path'
+import { app, protocol } from 'electron'
+import { pedido } from './pedidos'
+import { buscar, discoDeezer, masEscuchado, tapasDeArtista, playlistDeezer, type Pedir, type Seguir } from '@paila/core/buscar'
+import { CacheImagenes, responder } from '@paila/core/online/imagenes'
+import type { DiscoHallado } from '@paila/shared/buscar'
+import { pedirJson } from '@paila/core/online/pedir'
 import { pailaDbCandidates } from '@paila/core/sockseek/paila'
 import { readPailaLibrary } from '@paila/core/sockseek/yatenes'
 import { appDataDe } from '@paila/shared/appdata'
 import type { ArtistaHallado, PlaylistHallada } from '@paila/shared/buscar'
+import { agente } from '@paila/core/online/agente'
 
-const ua = () => `NAPIA/${app.getVersion()} ( https://github.com/epitelio-ar/PAILA )`
-const pedir: Pedir = async (url) => {
-  const r = await fetch(url, { headers: { 'User-Agent': ua(), Accept: 'application/json' }, signal: AbortSignal.timeout(20_000) })
-  if (!r.ok) throw new Error(`HTTP ${r.status}`)
-  return r.json()
-}
+const ua = () => agente('NAPIA', app.getVersion())
+const pedir: Pedir = pedirJson(ua)
 /** Un link corto de Deezer (link.deezer.com/s/…) lleva a la página de la playlist o el disco: solo importa adónde. */
 const seguir: Seguir = async (url) => (await fetch(url, { headers: { 'User-Agent': ua() }, redirect: 'follow', signal: AbortSignal.timeout(20_000) })).url
 
@@ -27,8 +31,21 @@ const artistasTuyos = () => {
   return tuyos.nombres
 }
 
+/** Antes de que arranque el programa: `napia:` es un protocolo propio (como `paila:` en PAILA). */
+export function esquemaNapia() {
+  protocol.registerSchemesAsPrivileged([{ scheme: 'napia', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }])
+}
+/** Con el programa ya listo: quién contesta `napia://img/…` (la muestra de 30 s suena en el reproductor de Deezer). */
+export function servirImagenes() {
+  const imagenes = new CacheImagenes(path.join(app.getPath('userData'), 'imagenes'), { ua: ua() })
+  setTimeout(() => { try { imagenes.limpiarVencidas() } catch { /* la carpeta no se puede leer: no hay nada que limpiar */ } }, 30_000).unref?.() // las de más de 24 h (Deezer)
+  protocol.handle('napia', (req) => responder(req.url, imagenes))
+}
+
 export function registerBuscar() {
-  ipcMain.handle('napia:buscar', (_e, texto: string) => buscar(String(texto), pedir, seguir, { conocidos: artistasTuyos }))
-  ipcMain.handle('napia:masEscuchado', (_e, a: ArtistaHallado, cuantos: number) => masEscuchado(a.id, a.nombre, cuantos, pedir))
-  ipcMain.handle('napia:playlistDeezer', (_e, p: PlaylistHallada) => playlistDeezer(p.id, pedir))
+  pedido('napia:buscar', (_e, texto: string) => buscar(String(texto), pedir, seguir, { conocidos: artistasTuyos, discos: true }))
+  pedido('napia:discoDeezer', (_e, d: DiscoHallado) => discoDeezer(String(d.id), pedir))
+  pedido('napia:tapasDeArtista', (_e, a: ArtistaHallado) => tapasDeArtista(String(a.id), pedir))
+  pedido('napia:masEscuchado', (_e, a: ArtistaHallado, cuantos: number) => masEscuchado(a.id, a.nombre, cuantos, pedir))
+  pedido('napia:playlistDeezer', (_e, p: PlaylistHallada) => playlistDeezer(p.id, pedir))
 }

@@ -20,7 +20,8 @@ export default function Pestanas({ page, onPage, stats }: { page: PageKey; onPag
   return (
     <nav className="pestanas" aria-label="PAILA">
       {pestanasVisibles(djTools).map((s) => {
-        const ok = !!estado && hecha(s, listos)
+        // sin música no hay nada hecho: con la carpeta vacía Ordenar salía con ✓ (pasada de diseño, 13/12)
+        const ok = !!estado && stats.music.total > 0 && hecha(s, listos)
         // cuánto falta en esta pestaña, en la ayuda (los números de verdad, no "para repasar")
         const falta = lista.filter((r) => s.pasos.includes(r.clave) && r.como === 'falta').map((r) => `${r.titulo}: ${r.texto}`)
         return (

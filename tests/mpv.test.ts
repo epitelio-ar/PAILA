@@ -5,8 +5,8 @@ import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
-import { Mpv, mpvArgs, parseDevices, parseLine, sameOut, type MpvEvent } from '@paila/core/mpv'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Mpv, Saltos, mpvArgs, parseDevices, parseLine, sameOut, type MpvEvent } from '@paila/core/mpv'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 const exe = process.env.PAILA_MPV ?? path.join(__dirname, '..', 'apps', 'paila', 'recursos', 'mpv', 'mpv.exe')
@@ -48,6 +48,137 @@ describe('mpv: opciones y lecturas', () => {
   })
 })
 
+// Error del 05/12: 26 «bp:seek error running command» en ráfaga al mover la barra con la alta fidelidad.
+describe('saltos de la barra (Saltos): esperan, se juntan y un rechazo de mpv no es un error', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  /** Un mpv de mentira: anota cada salto y rechaza los que digan `rechazar` (como hace mpv sin tema cargado). */
+  const falso = (rechazar: (s: number, n: number) => boolean = () => false) => {
+    const mandados: number[] = []
+    const mandar = vi.fn(async (s: number) => {
+      mandados.push(s)
+      if (rechazar(s, mandados.length)) throw new Error('error running command')
+    })
+    return { mandados, mandar }
+  }
+
+  it('antes de que cargue el tema no manda nada; al cargar, solo el último', async () => {
+    const m = falso()
+    const sal = new Saltos(m.mandar)
+    sal.cargando()
+    for (const s of [10, 20, 30]) sal.pedir(s)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(m.mandados).toEqual([])
+    sal.cargado()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(m.mandados).toEqual([30])
+  })
+
+  it('una ráfaga al arrastrar (50 movimientos) sale como un solo salto, al final', async () => {
+    const m = falso()
+    const sal = new Saltos(m.mandar, { respiroMs: 60 })
+    sal.cargado()
+    for (let i = 0; i <= 50; i++) sal.pedir(i) // todo en el mismo instante, como el arrastre
+    await vi.advanceTimersByTimeAsync(500)
+    expect(m.mandados).toEqual([50])
+  })
+
+  it('arrastre largo: nunca dos saltos a la vez y siempre termina en el último', async () => {
+    let enVuelo = 0, maximo = 0
+    const mandados: number[] = []
+    const sal = new Saltos(async (s) => {
+      enVuelo++; maximo = Math.max(maximo, enVuelo); mandados.push(s)
+      await new Promise((r) => setTimeout(r, 100)); enVuelo--
+    }, { respiroMs: 60 })
+    sal.cargado()
+    for (let i = 0; i < 40; i++) { sal.pedir(i); await vi.advanceTimersByTimeAsync(16) } // un movimiento por cuadro
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(maximo).toBe(1)
+    expect(mandados.length).toBeLessThan(10)
+    expect(mandados.at(-1)).toBe(39)
+  })
+
+  it('si mpv rechaza un salto, lo reintenta una vez y sale; nada sube como error', async () => {
+    const m = falso((_s, n) => n === 1) // el primero lo rechaza (todavía cargando)
+    const sal = new Saltos(m.mandar, { respiroMs: 60, reintentoMs: 300 })
+    sal.cargado()
+    expect(() => sal.pedir(42)).not.toThrow()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(m.mandados).toEqual([42])
+    await vi.advanceTimersByTimeAsync(400)
+    expect(m.mandados).toEqual([42, 42])
+    expect(sal.descartados).toBe(0)
+  })
+
+  it('el reintento no espera si mpv avisa antes que cargó', async () => {
+    const m = falso((_s, n) => n === 1)
+    const sal = new Saltos(m.mandar, { respiroMs: 60, reintentoMs: 5000 })
+    sal.cargado()
+    sal.pedir(7)
+    await vi.advanceTimersByTimeAsync(100)
+    sal.cargado() // file-loaded / playback-restart
+    await vi.advanceTimersByTimeAsync(100)
+    expect(m.mandados).toEqual([7, 7])
+  })
+
+  it('si mpv lo rechaza dos veces, se deja pasar en silencio (una sola vez de más, no una ráfaga)', async () => {
+    const m = falso(() => true) // mpv rechaza todo
+    const sal = new Saltos(m.mandar, { respiroMs: 60, reintentoMs: 300 })
+    sal.cargado()
+    for (let i = 0; i < 26; i++) sal.pedir(i)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(m.mandados).toEqual([25, 25])
+    expect(sal.descartados).toBe(1)
+  })
+
+  it('cambiar de tema tira los saltos que quedaban del anterior', async () => {
+    const m = falso()
+    const sal = new Saltos(m.mandar, { respiroMs: 60 })
+    sal.cargado()
+    sal.pedir(100)
+    sal.cargando() // bp:load de otro tema antes de que salga
+    await vi.advanceTimersByTimeAsync(500)
+    sal.cargado()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(m.mandados).toEqual([])
+  })
+
+  it('un pedido nuevo vale más que el reintento del viejo', async () => {
+    const m = falso((_s, n) => n === 1)
+    const sal = new Saltos(m.mandar, { respiroMs: 60, reintentoMs: 5000 })
+    sal.cargado()
+    sal.pedir(5)
+    await vi.advanceTimersByTimeAsync(100)
+    sal.pedir(9)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(m.mandados).toEqual([5, 9])
+  })
+
+  it('lo pedido mientras empieza el archivo nuevo no se tira (start-file / end-file del anterior)', async () => {
+    const m = falso()
+    const sal = new Saltos(m.mandar, { respiroMs: 60 })
+    sal.cargando() // bp:load
+    sal.pedir(12)
+    sal.esperar() // end-file del anterior
+    sal.esperar() // start-file del nuevo
+    await vi.advanceTimersByTimeAsync(500)
+    expect(m.mandados).toEqual([])
+    sal.cargado()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(m.mandados).toEqual([12])
+  })
+
+  it('ignora posiciones que no son números', async () => {
+    const m = falso()
+    const sal = new Saltos(m.mandar)
+    sal.cargado()
+    sal.pedir(NaN); sal.pedir(-1)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(m.mandados).toEqual([])
+  })
+})
+
 describe.skipIf(!fs.existsSync(exe))('mpv de verdad (salida nula: no suena nada)', () => {
   it('toca un WAV de 44,1 kHz y 16 bits tal cual, avisa el tiempo y el final', async () => {
     const wav = path.join(dir, 'silencio.wav')
@@ -81,6 +212,36 @@ describe.skipIf(!fs.existsSync(exe))('mpv de verdad (salida nula: no suena nada)
       await mpv.command('loadfile', wav, 'replace')
       await done
       expect(events.find((e) => e.event === 'end-file')?.reason).toBe('error')
+    } finally { await mpv.stop() }
+  }, 30_000)
+
+  it('sin tema cargado mpv rechaza el salto (la causa del error del 05/12); con Saltos, ninguno sube como error', async () => {
+    const wav = path.join(dir, 'largo.wav')
+    execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '20', '-c:a', 'pcm_s16le', wav])
+    let sal!: Saltos
+    const mpv = new Mpv(exe, (e) => {
+      if (e.event === 'file-loaded') sal.cargado()
+      else if (e.event === 'playback-restart') sal.cargado()
+      else if (e.event === 'start-file' || e.event === 'end-file') sal.esperar()
+    }, () => {})
+    const fallas: string[] = []
+    sal = new Saltos((s) => mpv.command('seek', s, 'absolute').catch((e: Error) => { fallas.push(e.message); throw e }))
+    try {
+      await mpv.start('auto', { ao: 'null' })
+      await expect(mpv.command('seek', 5, 'absolute')).rejects.toThrow(/error running command/)
+      // la pausa no tiene ese problema: sin tema la acepta igual (bp:pause la sigue mandando directo)
+      await mpv.command('set_property', 'pause', true)
+      await mpv.command('set_property', 'pause', false)
+      fallas.length = 0
+      sal.cargando()
+      for (let i = 0; i < 26; i++) sal.pedir(i / 2) // ráfaga antes de que cargue
+      await mpv.command('loadfile', wav, 'replace')
+      for (let i = 0; i < 30; i++) { sal.pedir(1 + i / 3); await new Promise((r) => setTimeout(r, 10)) } // arrastre
+      await new Promise((r) => setTimeout(r, 800))
+      expect(fallas).toEqual([])
+      expect(sal.descartados).toBe(0)
+      const pos = Number(await mpv.command('get_property', 'time-pos'))
+      expect(pos).toBeGreaterThanOrEqual(10.6) // el último pedido: 1 + 29/3
     } finally { await mpv.stop() }
   }, 30_000)
 })

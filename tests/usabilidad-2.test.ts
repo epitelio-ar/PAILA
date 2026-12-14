@@ -10,7 +10,7 @@ import { buscarComandos } from '../apps/paila/ui/src/palette-buscar'
 
 const ROOT = path.join(__dirname, '..')
 const read = (f: string) => fs.readFileSync(path.join(ROOT, f), 'utf8')
-const el = (tagName: string, extra: Record<string, unknown> = {}) => ({ tagName, isContentEditable: false, closest: () => null, ...extra })
+const el = (tagName: string, extra: Record<string, unknown> = {}) => ({ tagName, isContentEditable: false, closest: () => null, ...extra }) as unknown as Element
 
 describe('las letras que se escriben no las agarra un atajo', () => {
   it('un campo sin type (el de Ctrl+K) es de texto: la S, la R o la M no prendían el aleatorio ni se perdían', () => {
@@ -54,8 +54,8 @@ describe('solo con teclado', () => {
     expect(read('apps/paila/ui/src/atajos.ts')).toMatch(/a\.closest\('\.side, \.palette'\)\) document\.querySelector<HTMLElement>\('main\.main'\)\?\.focus/)
   })
 
-  it('los renglones que se abren con un clic también se abren con Enter (Análisis, Espacio, Discos, ZIP, Traer una lista, Armar un set)', () => {
-    for (const f of ['Progress', 'Space', 'AlbumsComplete', 'AlbumsGain', 'Comprimidos', 'Requests', 'SetBuilder']) expect(read(`apps/paila/ui/src/${f}.tsx`), f).toMatch(/\{\.\.\.conTeclado\(/)
+  it('los renglones que se abren con un clic también se abren con Enter (Espacio, Discos, ZIP, Traer una lista, Armar un set)', () => {
+    for (const f of ['Space', 'AlbumsComplete', 'AlbumsGain', 'Comprimidos', 'Requests', 'SetBuilder']) expect(read(`apps/paila/ui/src/${f}.tsx`), f).toMatch(/\{\.\.\.conTeclado\(/)
   })
 })
 
@@ -96,7 +96,7 @@ describe('Ctrl+K', () => {
   const cmds = [
     { id: 'djtools', label: 'Apagar las herramientas para DJ y producción', hint: 'Programas de DJ, Armar un set y Separar voz' },
     { id: 'avanzado', label: 'Prender el modo avanzado', hint: 'Muestra el inspector y la cola del análisis' },
-    { id: 'progress', label: 'Análisis', hint: 'Qué se está analizando' },
+    { id: 'stats', label: 'Estadísticas', hint: 'Tu música por década, género y formato' },
     { id: 'rekordbox', label: 'Programas de DJ', hint: 'Exportar a Rekordbox' },
     { id: 'organize', label: 'Organizar carpetas', hint: 'Acomoda tu Música en carpetas' },
     { id: 'folderpl', label: 'Carpetas → Playlists', hint: 'Convierte tus carpetas en playlists' },
@@ -108,8 +108,8 @@ describe('Ctrl+K', () => {
   it('el nombre exacto de una pantalla va primero: Enter ya no apaga las herramientas para DJ ni prende el modo avanzado', () => {
     expect(primero('Programas de DJ')).toBe('rekordbox')
     expect(primero('programas de dj')).toBe('rekordbox')
-    expect(primero('Análisis')).toBe('progress')
-    expect(primero('analisis')).toBe('progress')
+    expect(primero('Estadísticas')).toBe('stats')
+    expect(primero('estadisticas')).toBe('stats')
     expect(primero('Carpetas')).toBe('folderpl') // empieza así, antes que «Organizar carpetas»
   })
 

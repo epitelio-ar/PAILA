@@ -10,13 +10,14 @@ import { findFfprobe } from '@paila/core/probe'
 import { Playlists } from '@paila/core/playlists'
 import { DEVICES, Rekordbox, toLocation } from '@paila/core/rekordbox'
 import { ponerIdioma } from '@paila/shared/idioma'
+import { idDe } from './fixtures/temas'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 let dir: string
 let lib: Library
 let pl: Playlists
 let rb: Rekordbox
-const id = (n: string) => lib.tracks().find((r) => String(r[2]).endsWith(n))![0] as number
+const id = (n: string) => idDe(lib, n)
 const tone = (rel: string, extra: string[], meta: Record<string, string>) => {
   const out = path.join(dir, 'M', ...rel.split('/'))
   fs.mkdirSync(path.dirname(out), { recursive: true })

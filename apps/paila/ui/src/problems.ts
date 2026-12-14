@@ -6,6 +6,7 @@ import { GRADE_SCORE } from '@paila/shared/tableview'
 import { lista, textos } from '@paila/shared/idioma'
 import { esMala, notasMalas } from '@paila/shared/nota-mala'
 import { notaDesdeActual } from './hooks/useEstado'
+import { T as TG } from './grilla.textos'
 
 // Qué temas entran en cada problema está en shared/trackinfo.ts (también lo usa el proceso principal).
 export { GRADES, GRADE_SCORE, hasFlag, type ProblemKey }
@@ -32,6 +33,8 @@ const T = textos({
   rekordboxH: { es: 'WMA, OGG, Opus y WebM: no se cargan en Rekordbox ni en las CDJ, muchos celulares y autos tampoco los leen, y PAILA no les puede escribir tags. Conviene convertirlos.', en: "WMA, OGG, Opus and WebM: they can't be loaded in Rekordbox or on CDJs, many phones and cars can't read them either, and PAILA can't write tags to them. Best to convert them." },
   bpmL: { es: 'BPM dudoso', en: 'Doubtful BPM' },
   bpmH: { es: 'PAILA mide el BPM de dos maneras y en estos temas no coinciden (ni al doble ni a la mitad). Contra Rekordbox, en esos casos se acierta solo 1 de cada 6: conviene revisarlo a oído.', en: "PAILA measures the BPM two ways and for these tracks they don't match (not even double or half). Compared with Rekordbox, it's right only 1 time in 6 in those cases: check it by ear." },
+  fakeStereoL: { es: 'Estéreo falso', en: 'Fake stereo' },
+  fakeStereoH: { es: 'Dicen ser estéreo pero los dos canales son iguales: es un mono copiado en los dos. Suenan "angostos", sin izquierda ni derecha. Muchas grabaciones viejas salieron en mono y vienen así a propósito; si el original es estéreo, conviene conseguir otra versión.', en: 'They say they\'re stereo but both channels are the same: it\'s mono copied onto both. They sound "narrow", with no left or right. Many old recordings came out in mono and come like this on purpose; if the original is stereo, it\'s worth getting another version.' },
   silenceL: { es: 'Silencio largo al empezar o al terminar', en: 'Long silence at the start or end' },
   silenceH: { es: 'Tardan 2 segundos o más en arrancar, o quedan 5 segundos o más callados al final (más que la pausa normal entre temas de un CD). En una playlist o en aleatorio se nota como un hueco. Se pueden recortar sin perder calidad, con vista previa y deshacer.', en: 'They take 2 seconds or more to start, or stay silent for 5 seconds or more at the end (longer than the usual gap between CD tracks). In a playlist or on shuffle it feels like a hole. They can be trimmed without losing quality, with a preview and undo.' },
 })
@@ -47,12 +50,15 @@ export const PROBLEMS: Problem[] = [
   { key: 'fake_hires', label: T.fakeHiresL, quality: true, test: PROBLEM_TESTS.fake_hires, help: T.fakeHiresH },
   // las notas que entran siguen el ajuste "Cuenta como mala desde" (el autor, 09/12; de fábrica, D y F)
   { key: 'low', get label() { return T.lowL(lista(notasMalas(notaDesdeActual()))) }, quality: true, test: (t) => esMala(t.grade, notaDesdeActual()), help: T.lowH },
+  { key: 'fake_stereo', label: T.fakeStereoL, quality: true, test: PROBLEM_TESTS.fake_stereo, help: T.fakeStereoH },
   { key: 'damaged', label: T.damagedL, quality: true, test: PROBLEM_TESTS.damaged, help: T.damagedH },
   { key: 'no_tags', label: T.noTagsL, test: PROBLEM_TESTS.no_tags, help: T.noTagsH },
   { key: 'missing', label: T.missingL, test: PROBLEM_TESTS.missing, help: T.missingH },
   { key: 'rekordbox', label: T.rekordboxL, test: PROBLEM_TESTS.rekordbox, help: T.rekordboxH },
   { key: 'bpm_doubtful', label: T.bpmL, test: PROBLEM_TESTS.bpm_doubtful, help: T.bpmH },
   { key: 'silence', label: T.silenceL, test: PROBLEM_TESTS.silence, help: T.silenceH },
+  // solo con la vista de DJ (ProblemCenter.tsx, PROBLEMAS_DJ): los textos son los de la grilla a la vista
+  { key: 'no_grid', label: TG.sinGrillaL, test: PROBLEM_TESTS.no_grid, help: TG.sinGrillaH },
 ]
 
 /** Qué es cada nota, en una frase (la escala entera está en @paila/shared/frases-calidad: lo que hace core/analysis/grade.ts). */

@@ -10,6 +10,7 @@ import { sniff } from './extensions'
 import { writeSeratoTag } from './seratotag'
 import { writeDjTag } from './djtag'
 import { saveFile } from './flacfix'
+import { genresRead, genresToWrite } from './tagio-generos'
 import { tr } from '@paila/shared/idioma'
 import { T } from './tagio.textos'
 
@@ -85,7 +86,7 @@ export function readTags(file: string, opts: { exact?: boolean } = {}): Tags {
     const t = f.tag
     return {
       title: c(t.title), artist: c(t.joinedPerformers), albumArtist: c(t.joinedAlbumArtists), album: c(t.album),
-      track: t.track ? String(t.track) : null, year: t.year ? String(t.year) : null, genre: c(t.joinedGenres),
+      track: t.track ? String(t.track) : null, year: t.year ? String(t.year) : null, genre: c(genresRead(f, file)),
     }
   } finally { f.dispose() }
 }
@@ -224,7 +225,7 @@ function writeTagsRaw(file: string, changes: Partial<Record<TagField | 'cover' |
         case 'artist': t.performers = many(f, s); break
         case 'albumArtist': t.albumArtists = many(f, s); break
         case 'album': t.album = s ?? ''; break
-        case 'genre': t.genres = many(f, s); break
+        case 'genre': t.genres = genresToWrite(f, s); break
         case 'track': t.track = s ? parseInt(s, 10) || 0 : 0; break
         case 'year': t.year = s ? parseInt(s, 10) || 0 : 0; break
       }

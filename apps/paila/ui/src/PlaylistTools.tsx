@@ -1,10 +1,10 @@
 // Ventanas de una playlist: exportar a pendrive o carpeta, y mejorar los temas de baja calidad.
 import { Icon } from './icons'
 import { useEffect, useMemo, useState } from 'react'
-import type { CleanPreview, MergePreview, ExportOptions, ExportPlan, ExportResult, ImproveProposal, PlaylistNode } from '@paila/shared/types'
+import { TODA_LA_MUSICA, type CleanPreview, type MergePreview, type ExportOptions, type ExportPlan, type ExportResult, type ImproveProposal, type PlaylistNode } from '@paila/shared/types'
 import { bytes, n } from './format'
 import { JobPanel, useJob } from './jobs'
-import { Ventana, Aviso, Boton, Info, Nota, Rico } from '@paila/diseno'
+import { Ventana, Aviso, Boton, Info, Nota, Rico, Cargando } from '@paila/diseno'
 import { T } from './PlaylistTools.textos'
 import { ConfirmarBoton, Resultado } from './Confirmar'
 import { TemaFicha } from './ficha'
@@ -12,9 +12,13 @@ import { TemaFicha } from './ficha'
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const base = (rel: string) => rel.split('/').pop() ?? rel
 
-/** Playlist → pendrive o carpeta, para tocar sin Rekordbox. Copia (nunca mueve) y convierte lo que las CDJ no leen. */
+/**
+ * Playlist → pendrive o carpeta, para tocar sin Rekordbox. Copia (nunca mueve) y convierte lo que las CDJ no leen. «Toda tu música»
+ * va en carpetas por artista y disco (o, si se elige, en una sola numerada): con miles de temas una carpeta sola no sirve en el auto.
+ */
 export function ExportModal({ node, onClose }: { node: PlaylistNode; onClose: () => void }) {
-  const [opts, setOpts] = useState<ExportOptions>({ dest: '', keepFlac: false, convert: true, numbered: true, subfolder: true, fat32: true })
+  const toda = node.id === TODA_LA_MUSICA
+  const [opts, setOpts] = useState<ExportOptions>({ dest: '', keepFlac: false, convert: true, numbered: true, subfolder: true, fat32: true, carpetas: toda, auto: toda })
   const [plan, setPlan] = useState<ExportPlan | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -40,8 +44,8 @@ export function ExportModal({ node, onClose }: { node: PlaylistNode; onClose: ()
 
   return (
     <Ventana onClose={onClose} busy={busy} className="rep-modal">
-        <h2>{T.tituloExport(node.name)}</h2>
-        <p className="muted small"><Rico texto={T.introExport} partes={{ archivo: <code>playlist.m3u8</code> }} /></p>
+        <h2>{toda ? T.tituloToda(node.name) : T.tituloExport(node.name)}</h2>
+        <p className="muted small"><Rico texto={toda ? T.introToda : T.introExport} partes={{ archivo: <code>playlist.m3u8</code> }} /></p>
 
         {res ? (
           <>
@@ -60,11 +64,19 @@ export function ExportModal({ node, onClose }: { node: PlaylistNode; onClose: ()
             <Boton variant="ghost" disabled={busy} onClick={pick}>{opts.dest ? T.cambiarDestino : T.elegirDestino}</Boton>
             <span className="muted small" title={opts.dest}>{opts.dest || T.sinDestino}</span>
           </div>
+          {toda && (
+            <div className="rep-opts">
+              <b className="small">{T.comoQueda}</b>
+              <label><input type="radio" checked={!!opts.carpetas} disabled={busy} onChange={() => set({ carpetas: true })} /> {T.enCarpetas} <Info tip={T.enCarpetasTip} /></label>
+              <label><input type="radio" checked={!opts.carpetas} disabled={busy} onChange={() => set({ carpetas: false })} /> {T.enUna} <Info tip={T.enUnaTip} /></label>
+            </div>
+          )}
           <div className="rep-opts">
-            <label title={T.keepFlacTip}><input type="checkbox" checked={opts.keepFlac} disabled={busy} onChange={(e) => set({ keepFlac: e.target.checked })} /> {T.keepFlac}</label>
-            <label><input type="checkbox" checked={opts.convert} disabled={busy} onChange={(e) => set({ convert: e.target.checked })} /> {T.convertir}</label>
-            <label><input type="checkbox" checked={opts.numbered} disabled={busy} onChange={(e) => set({ numbered: e.target.checked })} /> {T.numerar}</label>
-            <label><input type="checkbox" checked={opts.subfolder} disabled={busy} onChange={(e) => set({ subfolder: e.target.checked })} /> {T.subcarpeta}</label>
+            {toda && <label><input type="checkbox" checked={!!opts.auto} disabled={busy} onChange={(e) => set({ auto: e.target.checked })} /> {T.paraAuto} <Info tip={T.paraAutoTip} /></label>}
+            <label title={T.keepFlacTip}><input type="checkbox" checked={opts.keepFlac} disabled={busy} onChange={(e) => set({ keepFlac: e.target.checked })} /> {opts.auto ? T.keepFlacAuto : T.keepFlac}</label>
+            <label><input type="checkbox" checked={opts.convert} disabled={busy} onChange={(e) => set({ convert: e.target.checked })} /> {opts.auto ? T.convertirAuto : T.convertir}</label>
+            {!opts.carpetas && <label><input type="checkbox" checked={opts.numbered} disabled={busy} onChange={(e) => set({ numbered: e.target.checked })} /> {T.numerar}</label>}
+            <label><input type="checkbox" checked={opts.subfolder} disabled={busy} onChange={(e) => set({ subfolder: e.target.checked })} /> {toda ? T.subcarpetaToda : T.subcarpeta}</label>
             <label title={T.fat32Tip}><input type="checkbox" checked={opts.fat32} disabled={busy} onChange={(e) => set({ fat32: e.target.checked })} /> {T.fat32}</label>
           </div>
 
@@ -77,7 +89,8 @@ export function ExportModal({ node, onClose }: { node: PlaylistNode; onClose: ()
               {plan.warnings.slice(0, 4).map((w, i) => <div key={i} className="warn-inline"><Icon name="alert" size={13} className="ic-inline" /> {w}</div>)}
             </div>
           )}
-          {plan && plan.items.length > 0 && (
+          {plan?.carpetas && plan.items.length > 0 && <Carpetas c={plan.carpetas} />}
+          {plan && !plan.carpetas && plan.items.length > 0 && (
             <div className="listbox" style={{ marginTop: 10 }}>
               {plan.items.slice(0, 12).map((it) => (
                 <div key={it.fileId} className="pair-row"><span className="muted" title={it.rel}>{base(it.rel)}</span><span>{it.action === 'convert' ? <Icon name="gear" size={14} className="ic-inline" /> : '→'}</span><span title={it.why ?? ''}>{it.outName}</span></div>
@@ -93,6 +106,21 @@ export function ExportModal({ node, onClose }: { node: PlaylistNode; onClose: ()
           </div>
         </>)}
     </Ventana>
+  )
+}
+
+/** Cómo quedan las carpetas en el pendrive: el total y unas de ejemplo con sus primeros temas. */
+function Carpetas({ c }: { c: NonNullable<ExportPlan['carpetas']> }) {
+  return (
+    <div className="listbox" style={{ marginTop: 10 }}>
+      <div className="small"><Rico texto={T.quedanCarpetas(c.carpetas)} /></div>
+      {c.ejemplos.map((e) => (
+        <div key={e.dir} className="small">
+          <b>{e.dir.split('/').join(' › ')}</b> <span className="muted">({T.temasN(e.temas)})</span>
+          {e.archivos.map((a) => <div key={a} className="muted ellipsis" style={{ paddingLeft: 16 }}>{a}</div>)}
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -128,7 +156,7 @@ export function ImproveModal({ node, onClose, onDone }: { node: PlaylistNode; on
         <h2>{T.tituloMejorar(node.name)}</h2>
         <p className="muted small">{T.introMejorar}</p>
         {msg && <Aviso>{msg}</Aviso>}
-        {!props && !msg && <div className="row"><div className="spinner" /> <span className="muted">{T.buscandoMejores}</span></div>}
+        {!props && !msg && <Cargando>{T.buscandoMejores}</Cargando>}
         {props && props.length === 0 && !msg && <p className="muted">{T.sinMejores}</p>}
         {props && props.length > 0 && (<>
           <div className="actionrow">
@@ -186,7 +214,7 @@ export function CleanModal({ node, onClose, onDone }: { node: PlaylistNode; onCl
       <h2>{T.tituloLimpiar(node.name)}</h2>
       <p className="muted small">{T.introLimpiar1}<Info tip={T.repetidoTip} />{T.introLimpiar2}<Info tip={T.desaparecidoTip} />{T.introLimpiar3}</p>
       {msg && <Aviso>{msg}</Aviso>}
-      {!prev && !msg && <div className="row"><div className="spinner" /> <span className="muted">{T.buscandoRepetidos}</span></div>}
+      {!prev && !msg && <Cargando>{T.buscandoRepetidos}</Cargando>}
       {prev && !dups.length && !prev.missing.length && <p className="muted">{T.nadaLimpiar}</p>}
       {prev && dups.length > 0 && (<>
         <h3 className="small">{T.repetidosTitulo(n(dups.length))}</h3>

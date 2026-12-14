@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { WishGroup, WishStatus } from '@paila/shared/types'
 import { bytes, n } from './format'
 import { BuscarEn, WantedList } from './WantedList'
-import { Nota, Cabecera, Info } from '@paila/diseno'
+import { Nota, Cabecera, Info, Pestanas } from '@paila/diseno'
 import { cant, num, textos } from '@paila/shared/idioma'
 import { NapiaArriba } from './NapiaBanda'
 
@@ -71,11 +71,9 @@ export default function Wishlist() {
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} />
       <NapiaArriba />
-      <div className="tabs">
-        <button className={`tab ${tab === 'tema' ? 'on' : ''}`} onClick={() => setTab('tema')} title={T.porTemaTip}>{T.porTema}</button>
-        <button className={`tab ${tab === 'disco' ? 'on' : ''}`} onClick={() => setTab('disco')} title={T.porDiscoTip}>{T.porDisco}</button>
+      <Pestanas items={[{ key: 'tema' as const, label: T.porTema, title: T.porTemaTip }, { key: 'disco' as const, label: T.porDisco, title: T.porDiscoTip }]} value={tab} onChange={setTab}>
         <span className="tabs-info" aria-label={T.queEs}><Info tip={tab === 'tema' ? T.introTema : T.introDisco} /></span>
-      </div>
+      </Pestanas>
       {tab === 'tema' ? <WantedList /> : <ByAlbum />}
     </div>
   )

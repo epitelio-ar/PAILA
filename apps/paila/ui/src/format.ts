@@ -3,6 +3,8 @@ import type { Track } from '@paila/shared/types'
 import { num } from '@paila/shared/idioma'
 
 export const n = (x: number) => num(x)
+/** La fecha y la hora sin los segundos, como en el Historial: Papelera, Respaldos y Espacio (pasada de diseño, 13/12). */
+export const SIN_SEGUNDOS: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }
 
 export function bytes(b: number): string {
   if (b >= 1e9) return `${num(b / 1e9, { maximumFractionDigits: 1 })} GB`

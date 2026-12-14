@@ -1,6 +1,7 @@
 // Tabla de temas para bibliotecas grandes (desde BIG_LIBRARY temas): los temas viven acá y no en la interfaz, que pide solo
 // el orden de los ids y las filas que se ven. Filtra y ordena con las mismas funciones que la interfaz (shared/tableview.ts).
 // Corre en un hilo aparte (core/tableworker.ts) para no trabar el proceso principal mientras lee 100.000 filas.
+import { FLAGS_CON_SUMA } from './flac-suma'
 import type { DatabaseSync } from 'node:sqlite'
 import { TRACK_FIELDS, type Track } from '@paila/shared/types'
 import { libraryStats, queryTracks, sortTracks, type LibraryStats, type TableQuery } from '@paila/shared/tableview'
@@ -12,10 +13,11 @@ import { listed } from './db'
 const SQL = `SELECT f.id AS id, f.root_id AS rootId, f.rel_path AS rel, f.kind AS kind, f.ext AS ext, f.codec AS codec,
   f.sample_rate AS sampleRate, f.bits AS bits, f.channels AS channels, f.kbps AS kbps, f.duration AS duration,
   f.artist AS artist, f.album_artist AS albumArtist, f.title AS title, f.album AS album, f.track AS track, f.year AS year,
-  f.genre AS genre, f.size AS size, f.mtime AS mtime, f.error AS error, a.grade AS grade, a.is_label AS isLabel, a.flags AS flags,
+  f.genre AS genre, f.size AS size, f.mtime AS mtime, f.error AS error, a.grade AS grade, a.is_label AS isLabel, ${FLAGS_CON_SUMA} AS flags,
   a.eff_kbps AS effKbps, a.cutoff AS cutoff, a.lufs AS lufs, a.bpm AS bpm, a.music_key AS musicKey, a.camelot AS camelot,
   a.energy AS energy, f.missing_at AS missing,
-  (SELECT t.lo || ',' || t.hi || ',' || g.bpm FROM dj_tempo t JOIN dj_grid g ON g.file_id = t.file_id AND g.method = t.method WHERE t.file_id = f.id ORDER BY t.method = 'beatthis' DESC LIMIT 1) AS tempo
+  (SELECT t.lo || ',' || t.hi || ',' || g.bpm FROM dj_tempo t JOIN dj_grid g ON g.file_id = t.file_id AND g.method = t.method WHERE t.file_id = f.id ORDER BY t.method = 'beatthis' DESC LIMIT 1) AS tempo,
+  (SELECT CASE WHEN COUNT(*) = 0 THEN NULL WHEN MAX(g.variable) = 1 THEN 'v' ELSE 'r' END FROM dj_grid g WHERE g.file_id = f.id) AS grid
   FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE ${listed('f')}`
 
 /** Cuántas filas van junto con el orden: más de las que entran en una pantalla grande. */

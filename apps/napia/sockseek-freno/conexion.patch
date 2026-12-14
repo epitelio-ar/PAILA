@@ -1,0 +1,268 @@
+diff --git a/sockseek/README.md b/sockseek/README.md
+index e7b01d3..0d1b4b6 100644
+--- a/sockseek/README.md
++++ b/sockseek/README.md
+@@ -1007,6 +1007,7 @@ sockseek daemon                 Start the HTTP/SignalR daemon instead of running
+ --server-port <port>            Port for the daemon HTTP API (default: 5030)
+ --remote <url>                  Use an existing daemon instead of running locally
+ --detach                        With --remote, submit and print the workflow ID without waiting
++--workflow-id <guid>            With --remote, use this workflow ID (to cancel it later through the API)
+ ```
+ 
+ #### Search Options
+diff --git a/sockseek/Sockseek.Cli/Help.Content.cs b/sockseek/Sockseek.Cli/Help.Content.cs
+index d7b0f71..6d76b73 100644
+--- a/sockseek/Sockseek.Cli/Help.Content.cs
++++ b/sockseek/Sockseek.Cli/Help.Content.cs
+@@ -83,6 +83,7 @@ public static partial class Help
+     --server-port <port>            Port for the daemon HTTP API (default: 5030)
+     --remote <url>                  Use an existing daemon instead of running locally
+     --detach                        With --remote, submit and print the workflow ID without waiting
++    --workflow-id <guid>            With --remote, use this workflow ID (to cancel it later through the API)
+ 
+   Search Options
+ 
+diff --git a/sockseek/Sockseek.Cli/Program.cs b/sockseek/Sockseek.Cli/Program.cs
+index 32407c2..69d88bd 100644
+--- a/sockseek/Sockseek.Cli/Program.cs
++++ b/sockseek/Sockseek.Cli/Program.cs
+@@ -1,4 +1,5 @@
+ // Modified 2026-12-10 by Bllly Shears for NAPIA: with --progress-json, the server's excluded search phrases are reported.
++// Modified 2026-12-13 by Bllly Shears for NAPIA: --workflow-id with --remote (RemoteSettings).
+ using Sockseek.Core;
+ using Sockseek.Core.Jobs;
+ using Sockseek.Core.Models;
+@@ -461,6 +462,18 @@ internal static partial class Program
+         CancellationTokenSource cts)
+     {
+         var submissionOptions = BuildRemoteSubmissionOptions(invocation, cliSettings);
++        // NAPIA (2026-12-13): --workflow-id, so the caller can cancel the work later (RemoteSettings).
++        Guid? chosenWorkflowId = null;
++        if (!string.IsNullOrWhiteSpace(remoteSettings.WorkflowId))
++        {
++            if (!Guid.TryParse(remoteSettings.WorkflowId, out var parsedWorkflowId))
++            {
++                SockseekLog.Error($"Input error: --workflow-id must be a GUID, got '{remoteSettings.WorkflowId}'.");
++                return CliExitCode.UsageError;
++            }
++            chosenWorkflowId = parsedWorkflowId;
++            submissionOptions = submissionOptions with { WorkflowId = parsedWorkflowId };
++        }
+         var extractRequest = BuildRemoteExtractRequest(rootSettings, submissionOptions);
+         if (string.IsNullOrWhiteSpace(extractRequest.Input) && submissionOptions.ProfileNames is not { Count: > 0 })
+         {
+@@ -511,7 +524,7 @@ internal static partial class Program
+ 
+         try
+         {
+-            Guid workflowId = Guid.NewGuid();
++            Guid workflowId = chosenWorkflowId ?? Guid.NewGuid();
+             await backend.SubscribeWorkflowAsync(workflowId, cts.Token);
+             using var terminalUpdateObserver = new WorkflowTerminalUpdateObserver(backend, workflowId);
+ 
+diff --git a/sockseek/Sockseek.Cli/Settings/RemoteSettings.cs b/sockseek/Sockseek.Cli/Settings/RemoteSettings.cs
+index fb55daf..c6806dc 100644
+--- a/sockseek/Sockseek.Cli/Settings/RemoteSettings.cs
++++ b/sockseek/Sockseek.Cli/Settings/RemoteSettings.cs
+@@ -1,3 +1,5 @@
++// Modified 2026-12-13 by Bllly Shears for NAPIA: --workflow-id, so the caller can cancel what it submitted (POST
++// /api/workflows/{id}/cancel): killing the remote CLI does not cancel the work in the daemon.
+ using Sockseek.Core.Settings;
+ 
+ namespace Sockseek.Cli;
+@@ -10,4 +12,6 @@ public class RemoteSettings
+     public bool IsEnabled => !string.IsNullOrWhiteSpace(ServerUrl);
+     [SettingOption("--detach")]
+     public bool Detach { get; set; }
++    [SettingOption("--workflow-id")]
++    public string? WorkflowId { get; set; }
+ }
+diff --git a/sockseek/Sockseek.Cli.Tests/ConfigParsingTests.cs b/sockseek/Sockseek.Cli.Tests/ConfigParsingTests.cs
+index 1c35a5d..d31d3bc 100644
+--- a/sockseek/Sockseek.Cli.Tests/ConfigParsingTests.cs
++++ b/sockseek/Sockseek.Cli.Tests/ConfigParsingTests.cs
+@@ -853,6 +853,14 @@ namespace Tests.ConfigParsingTests
+             Assert.AreEqual("http://127.0.0.1:5030", remote.ServerUrl);
+         }
+ 
++        // NAPIA (2026-12-13): --workflow-id
++        [TestMethod]
++        public void WorkflowId_SetsRemoteWorkflowId()
++        {
++            Assert.AreEqual("0b9c5a4e-1f3d-4c4b-9a64-5ad2b7f1c001", BindAll("--remote", "http://127.0.0.1:5030", "--workflow-id", "0b9c5a4e-1f3d-4c4b-9a64-5ad2b7f1c001").remote.WorkflowId);
++            Assert.IsNull(BindAll("--remote", "http://127.0.0.1:5030").remote.WorkflowId);
++        }
++
+         [TestMethod]
+         public void Detach_SetsRemoteDetach()
+         {
+diff --git a/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs b/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs
+index 23c6d76..510126e 100644
+--- a/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs
++++ b/sockseek/Sockseek.Core/Soulseek/SoulseekClientManager.cs
+@@ -3,6 +3,8 @@
+ // Modified 2026-12-10 by Bllly Shears for NAPIA: keeps the server's excluded search phrases (server message 160), logs how
+ // many arrived on each connection, hands them to the searcher (a search with one gets a wildcard up front) and raises
+ // ExcludedSearchPhrasesReceived, so the CLI can report them (--progress-json).
++// Modified 2026-12-13 by Bllly Shears for NAPIA: SOCKSEEK_RECONNECT_MAX_SECONDS raises the cap of the reconnection backoff
++// (8 s by default) and then adds up to 1 s of jitter, like slskd and Nicotine+ (about 5 minutes), for a daemon that stays up.
+ using Soulseek;
+ using System.Security.Cryptography;
+ using System.Net.Sockets;
+@@ -258,6 +260,9 @@ public class SoulseekClientManager : IDisposable
+         };
+     }
+ 
++    internal static int ReconnectMaxSeconds
++        => int.TryParse(Environment.GetEnvironmentVariable("SOCKSEEK_RECONNECT_MAX_SECONDS"), out var s) && s >= 1 ? Math.Min(s, 3600) : 8;
++
+     private async Task MonitorConnectionLoopAsync(CancellationToken ct)
+     {
+         int retryDelay = 1;
+@@ -276,7 +281,7 @@ public class SoulseekClientManager : IDisposable
+                     }
+ 
+                     SockseekLog.Soulseek.Warn($"Connection lost. Retrying in {retryDelay}s...");
+-                    await Task.Delay(retryDelay * 1000, ct);
++                    await Task.Delay(retryDelay * 1000 + (ReconnectMaxSeconds > 8 ? Random.Shared.Next(0, 1000) : 0), ct);
+                     
+                     await EnsureConnectedAndLoggedInAsync(_initialSettings, ct);
+                     retryDelay = 1; // Reset on success
+@@ -298,7 +303,7 @@ public class SoulseekClientManager : IDisposable
+                 }
+ 
+                 SockseekLog.Soulseek.Debug(SockseekLog.FormatException("Reconnection attempt failed", ex));
+-                retryDelay = Math.Min(retryDelay * 2, 8);
++                retryDelay = Math.Min(retryDelay * 2, ReconnectMaxSeconds);
+             }
+ 
+             await Task.Delay(1000, ct);
+diff --git a/sockseek/Sockseek.Core.Tests/SoulseekClientManagerTests.cs b/sockseek/Sockseek.Core.Tests/SoulseekClientManagerTests.cs
+index 7985aa2..f065762 100644
+--- a/sockseek/Sockseek.Core.Tests/SoulseekClientManagerTests.cs
++++ b/sockseek/Sockseek.Core.Tests/SoulseekClientManagerTests.cs
+@@ -173,6 +173,29 @@ public class SoulseekClientManagerTests
+         }
+     }
+ 
++    // NAPIA (2026-12-13): SOCKSEEK_RECONNECT_MAX_SECONDS
++    [TestMethod]
++    [DoNotParallelize]
++    public void ReconnectMaxSeconds_DefaultsTo8_AndCanBeRaised()
++    {
++        var before = Environment.GetEnvironmentVariable("SOCKSEEK_RECONNECT_MAX_SECONDS");
++        try
++        {
++            Environment.SetEnvironmentVariable("SOCKSEEK_RECONNECT_MAX_SECONDS", null);
++            Assert.AreEqual(8, SoulseekClientManager.ReconnectMaxSeconds);
++            Environment.SetEnvironmentVariable("SOCKSEEK_RECONNECT_MAX_SECONDS", "300");
++            Assert.AreEqual(300, SoulseekClientManager.ReconnectMaxSeconds);
++            Environment.SetEnvironmentVariable("SOCKSEEK_RECONNECT_MAX_SECONDS", "0");
++            Assert.AreEqual(8, SoulseekClientManager.ReconnectMaxSeconds);
++            Environment.SetEnvironmentVariable("SOCKSEEK_RECONNECT_MAX_SECONDS", "nada");
++            Assert.AreEqual(8, SoulseekClientManager.ReconnectMaxSeconds);
++        }
++        finally
++        {
++            Environment.SetEnvironmentVariable("SOCKSEEK_RECONNECT_MAX_SECONDS", before);
++        }
++    }
++
+     [TestMethod]
+     public void KickedFromServer_DoesNotMarkFatal_WhenAutoReconnectEnabled()
+     {
+diff --git a/sockseek/Sockseek.Server/EngineSupervisor.cs b/sockseek/Sockseek.Server/EngineSupervisor.cs
+index b29b192..e00ab33 100644
+--- a/sockseek/Sockseek.Server/EngineSupervisor.cs
++++ b/sockseek/Sockseek.Server/EngineSupervisor.cs
+@@ -1,3 +1,6 @@
++// Modified 2026-12-13 by Bllly Shears for NAPIA: with SOCKSEEK_DAEMON_KICKED_STAY_OUT=1 the daemon does not log in again by
++// itself after the server kicked it because the same account logged in elsewhere (both clients would keep kicking each
++// other out; slskd and Nicotine+ do not reconnect either).
+ using System.Collections.Concurrent;
+ using System.Threading.Channels;
+ using Microsoft.Extensions.Options;
+@@ -35,7 +38,7 @@ public sealed class EngineSupervisor
+         this.options = options.Value;
+ 
+         engineSettings = SettingsCloner.Clone(this.options.Engine);
+-        engineSettings.AutoReconnectAfterKickedFromServer = true;
++        engineSettings.AutoReconnectAfterKickedFromServer = Environment.GetEnvironmentVariable("SOCKSEEK_DAEMON_KICKED_STAY_OUT") != "1";
+         defaultDownloadSettings = SettingsCloner.Clone(this.options.DefaultDownload);
+         defaultDownloadSettings.DefaultMinSharesAggregate = engineSettings.DefaultMinSharesAggregate;
+         var pathContext = new PathVariableContext(ConfigDir: this.options.ConfigDir);
+diff --git a/sockseek/Sockseek.Cli.Tests/NapiaWorkflowIdTests.cs b/sockseek/Sockseek.Cli.Tests/NapiaWorkflowIdTests.cs
+new file mode 100644
+index 0000000..2fd8708
+--- /dev/null
++++ b/sockseek/Sockseek.Cli.Tests/NapiaWorkflowIdTests.cs
+@@ -0,0 +1,69 @@
++// Added 2026-12-13 by Bllly Shears for NAPIA: --workflow-id with --remote (the caller cancels through the API with it), and
++// SOCKSEEK_DAEMON_KICKED_STAY_OUT (the daemon does not log in again by itself after being kicked by another login).
++using Microsoft.Extensions.DependencyInjection;
++using Microsoft.VisualStudio.TestTools.UnitTesting;
++using Sockseek.Api;
++using Sockseek.Core.Settings;
++using Sockseek.Server;
++
++namespace Tests.Cli;
++
++[TestClass]
++[DoNotParallelize]
++public class NapiaWorkflowIdTests
++{
++    [TestMethod]
++    public async Task Remote_WithWorkflowId_SubmitsUnderThatId()
++    {
++        var root = Path.Combine(Path.GetTempPath(), "sockseek-napia-workflow-" + Guid.NewGuid());
++        var library = Directory.CreateDirectory(Path.Combine(root, "library", "user", "Artist")).FullName;
++        File.WriteAllBytes(Path.Combine(library, "Artist - Song.mp3"), new byte[2048]);
++        await using var app = TestServerHost.Build([], new ServerOptions
++        {
++            Engine = new EngineSettings { MockFilesDir = Path.Combine(root, "library"), MockFilesReadTags = false },
++            DefaultDownload = new DownloadSettings { Output = { ParentDir = Path.Combine(root, "output") } },
++        }, "http://127.0.0.1:0");
++        var originalOut = Console.Out;
++        var originalError = Console.Error;
++        try
++        {
++            await app.StartAsync();
++            var url = app.Urls.Single();
++            var id = Guid.NewGuid();
++            Console.SetOut(new StringWriter());
++            Console.SetError(new StringWriter());
++            var exit = await Sockseek.Cli.Program.Main(["Artist - Song", "--input-type", "string", "--song", "--no-config",
++                "--remote", url, "--workflow-id", id.ToString(), "--print", "json-all", "--no-progress"]).WaitAsync(TimeSpan.FromSeconds(20));
++            Console.SetOut(originalOut);
++            Console.SetError(originalError);
++
++            Assert.AreEqual((int)Sockseek.Cli.Program.CliExitCode.Success, exit);
++            using var http = SockseekApiClient.CreateHttpClient(url);
++            var workflow = await new SockseekApiClient(http).GetWorkflowAsync(id);
++            Assert.IsNotNull(workflow, "The workflow must be found under the ID the caller chose.");
++        }
++        finally
++        {
++            Console.SetOut(originalOut);
++            Console.SetError(originalError);
++            try { Directory.Delete(root, true); } catch { }
++        }
++    }
++
++    [TestMethod]
++    public async Task Remote_WithAWorkflowIdThatIsNotAGuid_IsAUsageError()
++    {
++        var originalError = Console.Error;
++        try
++        {
++            Console.SetError(new StringWriter());
++            var exit = await Sockseek.Cli.Program.Main(["Artist - Song", "--no-config", "--remote", "http://127.0.0.1:9",
++                "--workflow-id", "not-a-guid"]).WaitAsync(TimeSpan.FromSeconds(20));
++            Assert.AreEqual((int)Sockseek.Cli.Program.CliExitCode.UsageError, exit);
++        }
++        finally
++        {
++            Console.SetError(originalError);
++        }
++    }
++}

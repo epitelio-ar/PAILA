@@ -3,9 +3,9 @@
 // (un error que dice "disco lleno" o "base dañada", una búsqueda que se cortó porque el servicio no aceptó la clave), prueba
 // ese control y, si está mal, lo manda a la ventana con el mismo texto y arreglo (`chequeo:aviso`, uno por tema cada 15 minutos).
 // Al minuto de abrir, en segundo plano, mira lo liviano (los programas, la carpeta de datos, el lugar): solo avisa si está mal.
-import fs from 'node:fs'
 import path from 'node:path'
-import { app, ipcMain, shell } from 'electron'
+import { app, shell } from 'electron'
+import { pedido } from './pedidos'
 import { appDataDe } from '@paila/shared/appdata'
 import type { Control, ControlId } from '@paila/shared/types'
 import { CONTROLES, chequear, chequearUno, controlDelError, controlFirewall, type EntradaChequeo, type Sondas } from '@paila/core/chequeo'
@@ -13,25 +13,23 @@ import { escribir, libre, musicbrainz, responde, revisarBase } from '@paila/core
 import { soloLectura } from '@paila/core/journal'
 import type { ErrorLog } from '@paila/core/errorlog'
 import { DEFAULT_LISTEN_PORT, SOCKSEEK_EXE, findSockseek } from '@paila/core/sockseek/config'
-import { napiaJsonCandidates } from '@paila/core/sockseek/paila'
 import { isProgramOpen } from '@paila/core/sockseek/run'
 import { abrirPuerto } from '@paila/core/sockseek/router'
 import { PANTALLA_WINDOWS, arreglarFirewall, leerFirewall, routerFalso } from '@paila/core/sockseek/firewall-sistema'
 import type { Ctx } from './context'
+import { agente } from '@paila/core/online/agente'
 
 const CADA = 15 * 60_000
 const MB_JOBS = ['names', 'mb', 'albums', 'covers']
 
-/** El sockseek que usa NAPIA: el elegido en NAPIA, el que viene con ella o el de su carpeta de datos. null si no hay. */
+/** El sockseek que usa NAPIA: el que viene con ella o el de su carpeta de datos (NAPIA_SOCKSEEK, para probar). null si no hay. */
 function sockseekDeNapia(): string | null {
   const appData = appDataDe(app), portable = process.env.PORTABLE_EXECUTABLE_DIR
-  let chosen: string | null = null
-  for (const f of napiaJsonCandidates(appData, portable)) { try { const e = (JSON.parse(fs.readFileSync(f, 'utf8')) as { exe?: unknown }).exe; if (typeof e === 'string') { chosen = e; break } } catch { /* sin NAPIA */ } }
   const frenoDirs = [
     app.isPackaged ? path.join(process.resourcesPath, 'napia', 'recursos', 'sockseek') : path.join(__dirname, '../../../napia/recursos/sockseek'),
     path.join(appData, 'NAPIA', 'sockseek'), ...(portable ? [path.join(portable, 'NAPIA-datos', 'sockseek')] : []),
   ]
-  return findSockseek({ chosen, frenoDirs, localAppData: process.env.LOCALAPPDATA, pathVar: process.env.PATH })?.exe ?? null
+  return findSockseek({ prueba: process.env.NAPIA_SOCKSEEK, frenoDirs })?.exe ?? null
 }
 
 /** ¿El router deja que NAPIA abra el puerto? Lo abre dos minutos y lo cierra; si NAPIA está bajando, no se toca. */
@@ -45,11 +43,11 @@ async function routerDeNapia(): Promise<'ok' | 'dobleNat' | 'no' | 'bajando'> {
 
 /** Las búsquedas que se cortaron porque el servicio no aceptó la clave: se avisan con el control de esa clave. */
 export function avisarClaves(c: Ctx, porFuente: Partial<Record<string, { clave?: boolean } | undefined>>) {
-  for (const s of ['discogs', 'acoustid', 'lastfm'] as const) if (porFuente[s]?.clave) c.avisarControl?.(`clave-${s}`)
+  for (const s of ['discogs', 'acoustid'] as const) if (porFuente[s]?.clave) c.avisarControl?.(`clave-${s}`)
 }
 
 export function registerChequeo(c: Ctx, log: ErrorLog) {
-  const ua = `PAILA/${app.getVersion()} (https://github.com/epitelio-ar/PAILA)`
+  const ua = agente('PAILA', app.getVersion())
   const entrada = (): EntradaChequeo => ({
     ffmpeg: c.ffmpeg || null, ffprobe: c.ffprobe || null, datos: c.userData, soloMirar: soloLectura(),
     raices: c.lib.roots().map((r) => ({ path: r.path, nombre: r.path, available: r.available })),
@@ -68,16 +66,16 @@ export function registerChequeo(c: Ctx, log: ErrorLog) {
   }
 
   let corriendo: Promise<Control[]> | null = null
-  ipcMain.handle('chequeo:correr', () => (corriendo ??= chequear(entrada(), sondas, (ctl) => c.send('chequeo:control', ctl)).finally(() => { corriendo = null })))
-  ipcMain.handle('chequeo:uno', (_e, id: ControlId) => (CONTROLES.includes(id) ? chequearUno(id, entrada(), sondas) : null))
-  ipcMain.handle('chequeo:arreglarFirewall', async () => {
+  pedido('chequeo:correr', () => (corriendo ??= chequear(entrada(), sondas, (ctl) => c.send('chequeo:control', ctl)).finally(() => { corriendo = null })))
+  pedido('chequeo:uno', (_e, id: ControlId) => (CONTROLES.includes(id) ? chequearUno(id, entrada(), sondas) : null))
+  pedido('chequeo:arreglarFirewall', async () => {
     const exe = sockseekDeNapia()
     if (!exe) return { resultado: 'nada', control: null, firewall: null }
     const r = await arreglarFirewall(exe)
     return { ...r, control: controlFirewall(r.firewall) }
   })
   // solo las dos pantallas de Windows conocidas; con la red inventada (pruebas) no se abre nada
-  ipcMain.handle('chequeo:abrirWindows', (_e, que: keyof typeof PANTALLA_WINDOWS) => { if (!process.env.NAPIA_RED_FALSA && PANTALLA_WINDOWS[que]) void shell.openExternal(PANTALLA_WINDOWS[que]) })
+  pedido('chequeo:abrirWindows', (_e, que: keyof typeof PANTALLA_WINDOWS) => { if (!process.env.NAPIA_RED_FALSA && PANTALLA_WINDOWS[que]) void shell.openExternal(PANTALLA_WINDOWS[que]) })
 
   // ---- los avisos sin abrir el Chequeo ----
   // cada control se prueba como mucho una vez cada 15 minutos (mil errores de disco lleno no son mil pruebas ni mil avisos)

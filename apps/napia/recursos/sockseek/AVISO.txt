@@ -1,6 +1,6 @@
 sockseek con freno (para NAPIA) — VERSIÓN MODIFICADA, NO ES LA OFICIAL
 
-Este sockseek.exe (versión 3.1.0-napia.2) es una versión modificada de sockseek 3.1.0
+Este sockseek.exe (versión 3.1.0-napia.8) es una versión modificada de sockseek 3.1.0
 (https://github.com/fiso64/sockseek, licencia AGPL-3.0) armada con una versión modificada de
 Soulseek.NET 10.0.2 (https://github.com/jpdillingham/Soulseek.NET, licencia GPL-3.0 con términos
 adicionales). No la mantienen ni la avalan los autores de sockseek ni de Soulseek.NET.
@@ -32,8 +32,47 @@ Qué cambia además (10/12/2026, Bllly Shears, para NAPIA), en sockseek:
   les pone el comodín de entrada a las búsquedas que tienen una de esas frases y, con --progress-json,
   la avisa ("excluded_phrases").
 
-Código fuente: el de esas dos versiones más el parche apps/napia/sockseek-freno/freno.patch del
-repositorio de PAILA; apps/napia/sockseek-freno/armar.ps1 lo arma igual. Todo junto (las dos versiones,
+Qué cambia además (11/12/2026, Bllly Shears, para NAPIA), en sockseek:
+- Con --announced-check, los kbps de un archivo no pueden ser más que los que dan su peso y su
+  duración (un "320" que pesa como un 192 cuenta como 192), y lo que no cierra queda después de todo
+  lo demás: un archivo que pesa mucho menos de lo que dice, o un sin pérdida con frecuencia de video
+  (48 kHz y 16 bits, o 32 kHz).
+- Con --user-notes <archivo>, quien usa sockseek le dice qué usuarios van primero entre iguales
+  ("+nombre"), cuáles después de todos ("-nombre") y cuáles no se usan ("!nombre"); con el nombre,
+  una tabulación y la ruta de un archivo, lo mismo para ese archivo solo.
+- Con --progress-json, el aviso download_start dice lo que anunciaba el archivo (kbps, duración,
+  frecuencia, bits, lugar libre, velocidad y cola).
+
+Qué cambia además (13/12/2026, Bllly Shears, para NAPIA), en sockseek, para dejar una sola conexión
+prendida (sockseek daemon con --remote):
+- Con --remote, --workflow-id <guid> le pone ese número al trabajo, para poder cancelarlo después.
+- Con SOCKSEEK_DAEMON_KICKED_STAY_OUT=1, el servidor no vuelve a entrar solo si Soulseek lo echa
+  porque la misma cuenta entró en otro programa.
+- SOCKSEEK_RECONNECT_MAX_SECONDS: la espera más larga entre intentos de volver a entrar después de un
+  corte (de fábrica 8 segundos, como antes).
+
+Qué cambia además (13/12/2026, Bllly Shears, para NAPIA), en sockseek, para compartir una carpeta
+(versión 3.1.0-napia.6):
+- --share <carpeta>: comparte los archivos de audio de esa carpeta y sus subcarpetas (contesta búsquedas,
+  muestra la carpeta y sube lo que piden), solo para leer, sin accesos directos ni carpetas ocultas y
+  nunca una carpeta «PAILA-trabajo». Sin --share no comparte nada, como antes.
+- --upload-slots <n> (de fábrica 2) y --upload-speed-limit-kib <n> (de fábrica 500): cuántas subidas a la
+  vez y la velocidad máxima de subida. Una subida a la vez por persona.
+- --share-pause-file <archivo>: mientras exista ese archivo, las subidas esperan.
+- --share-log <archivo> (desde 3.1.0-napia.7): cada subida terminada agrega un renglón (fecha, tamaño y tema; nunca quién la pidió).
+
+Qué cambia además (13/12/2026, Bllly Shears, para NAPIA), en sockseek, para elegir entre copias del mismo tema
+(versión 3.1.0-napia.8; solo con --announced-check):
+- Entre copias que empatan en todo lo demás, un archivo sin pérdida más liviano de lo normal va después de uno
+  lleno, y lo que anuncia menos de 1 MB/s de subida (o un usuario marcado ~nombre en --user-notes) va después de lo
+  demás. Nada se descarta. El último desempate son los kbps que dan el peso y la duración del archivo.
+- Con --progress-json, el comienzo de cada bajada trae los primeros 20 resultados del tema y cada intento fallido
+  llega aparte (de quién, el intento y el tipo de error).
+
+Código fuente: el de esas dos versiones (sockseek commit baaf223f6a95545640558531ca1ef835b5918374, la
+etiqueta v3.1.0; Soulseek.NET commit 94fba7d4056796af067e6d7b2a8628099723cd26, la etiqueta 10.0.2) más
+los parches apps/napia/sockseek-freno/freno.patch, conexion.patch, compartir.patch, clave.patch y elegir.patch del repositorio de PAILA;
+apps/napia/sockseek-freno/armar.ps1 lo arma igual. Todo junto (las dos versiones,
 el parche y cómo se arma) va adjunto a cada versión de PAILA, en https://github.com/epitelio-ar/PAILA/releases
 (sockseek-napia-fuente.tar.gz). Las licencias completas
 están en esta carpeta: LICENCIA-sockseek-AGPL-3.0.txt, LICENCIA-Soulseek.NET-GPL-3.0.txt (con sus

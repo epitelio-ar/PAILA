@@ -5,7 +5,8 @@
 import { execFile, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, ipcMain, shell } from 'electron'
+import { app, shell } from 'electron'
+import { pedido } from './pedidos'
 import { checkForUpdate, cleanDownloads, downloadUpdate, novedadDeVersion, REINTENTAR_MS, tocaBuscar, type UpdateInfo } from '@paila/core/updates'
 import type { UpdateState } from '@paila/shared/types'
 import type { Ctx } from './context'
@@ -92,9 +93,9 @@ export function registerUpdates(ctx: Ctx) {
     spawn(file, ['--updated', '/S', ...(reopen ? ['--force-run'] : [])], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
   }
 
-  ipcMain.handle('updates:state', () => ({ ...st, why: whyNow() }))
-  ipcMain.handle('updates:check', () => check())
-  ipcMain.handle('updates:download', () => download())
+  pedido('updates:state', () => ({ ...st, why: whyNow() }))
+  pedido('updates:check', () => check())
+  pedido('updates:download', () => download())
   const instalarAhora = (): UpdateState => {
     if (st.phase !== 'lista') return st
     // nunca en medio de algo que escribe archivos: cerrar a la mitad dejaría trabajo para la recuperación
@@ -106,18 +107,18 @@ export function registerUpdates(ctx: Ctx) {
   }
   // el botón único del aviso (el autor, 09/12: uno solo, no "bajar" y después "instalar"): baja y, apenas termina, instala.
   // Si justo PAILA está escribiendo archivos, queda lista con su «Instalar ahora» para cuando termine.
-  ipcMain.handle('updates:actualizar', async () => { const s = st.phase === 'lista' ? st : await download(); return s.phase === 'lista' ? instalarAhora() : s })
-  ipcMain.handle('updates:install', (_e, when: 'ahora' | 'al-cerrar') => {
+  pedido('updates:actualizar', async () => { const s = st.phase === 'lista' ? st : await download(); return s.phase === 'lista' ? instalarAhora() : s })
+  pedido('updates:install', (_e, when: 'ahora' | 'al-cerrar') => {
     if (st.phase !== 'lista') return st
     if (when === 'al-cerrar') return set({ onQuit: true })
     return instalarAhora()
   })
-  ipcMain.handle('updates:skip', () => {
+  pedido('updates:skip', () => {
     if (st.available) ctx.setSetting('updates.skip', st.available.version)
     info = null
     return set({ phase: 'quieta', available: null, progress: null, onQuit: false })
   })
-  ipcMain.handle('updates:auto', (_e, on: boolean) => { ctx.setSetting('updates.auto', on ? '1' : '0'); return set({ auto: on }) })
+  pedido('updates:auto', (_e, on: boolean) => { ctx.setSetting('updates.auto', on ? '1' : '0'); return set({ auto: on }) })
 
   app.on('will-quit', () => { if (st.onQuit && st.phase === 'lista') runInstaller(false) })
   // lo bajado la vez anterior ya se instaló (o se dejó): no se guarda un instalador de 140 MB para siempre

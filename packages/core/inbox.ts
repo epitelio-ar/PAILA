@@ -1,6 +1,7 @@
 // Bandeja: archivos nuevos (de la carpeta de descargas o arrastrados a la ventana) que PAILA empareja con temas de tu
 // biblioteca: primero por cómo suenan (huella acústica, con los temas pedidos primero), después por tags o por el nombre
 // con la duración, y si no, quedan para mirar a mano. Solo mira: reemplazar es otro paso (Replace, core/inboxflow.ts).
+import { anotarFalla } from './fallas'
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -233,7 +234,7 @@ export class Inbox {
     const key = `${file}|${st.size}|${st.mtimeMs}`
     let cp = this.printCache.get(key)
     if (cp === undefined) {
-      try { cp = (await analyzePrints({ ffmpeg: this.ffmpeg, file, channels })).chromaprint } catch { cp = null }
+      try { cp = (await analyzePrints({ ffmpeg: this.ffmpeg, file, channels })).chromaprint } catch (e) { anotarFalla('Bandeja: sacar la huella del sonido de un archivo', e); cp = null }
       this.printCache.set(key, cp)
     }
     return cp

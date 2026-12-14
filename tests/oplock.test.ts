@@ -50,7 +50,7 @@ describe('el escaneo respeta el candado y las reglas se controlan al aplicar', (
     const op = lib.ops.run('moviendo archivos', () => new Promise<void>((r) => { release = r }))
     await expect(lib.scan()).rejects.toThrow(/moviendo archivos/)
     release(); await op
-    expect((await lib.scan()).phase).toMatch(/Listo/)
+    expect((await lib.scan()).phase).toMatch(/Último escaneo/)
   })
 
   it('la limpieza de Espacio no toca samples, ni _PAILA, ni rutas con ".."', async () => {

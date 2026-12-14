@@ -288,7 +288,7 @@ export class Wanted {
     else {
       const head = T.csvHead.split(';')
       const rows = items.map((i) => [i.artist, i.title, i.album ?? '', mmss(i.duration), i.quality, i.want, i.status === 'pedido' ? T.pedido : T.nuevo, i.requests.join(', ')])
-      text = '﻿' + [head, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n'
+      text = '\uFEFF' + [head, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n'
     }
     const fresh = paraBuscar.filter((i) => i.status === 'pendiente')
     const fileIds = fresh.filter((i) => i.fileId != null).map((i) => i.fileId!)

@@ -140,7 +140,7 @@ describe('buscar en internet (fuentes simuladas)', () => {
     let body = ''
     const fetchFn: FetchFn = async (url, init) => {
       if (!url.includes('acoustid')) return res(200, { artists: [], recordings: [], data: [] })
-      body = init?.body ?? ''
+      body = String(init?.body ?? '')
       return res(200, { status: 'ok', results: [{ score: 0.97, recordings: [{ title: 'De música ligera', duration: 210, artists: [{ name: 'Soda Stereo' }] }] }] })
     }
     const s = new OfficialSearch(db, { ua: 'x', keys: () => ({ acoustid: 'CLAVE1234' }), fetchFn, gapMs: { musicbrainz: 0, deezer: 0, acoustid: 0 } })
@@ -164,13 +164,14 @@ describe('buscar en internet (fuentes simuladas)', () => {
     const fetchFn: FetchFn = async (url, init) => {
       if (url.includes('acoustid')) {
         // la huella de "a" es ese tema (como lo escribe MusicBrainz); la de "b", otra versión más larga
-        return res(200, { status: 'ok', results: (init?.body ?? '').includes('AQAAHUOSA')
+        return res(200, { status: 'ok', results: String(init?.body ?? '').includes('AQAAHUOSA')
           ? [{ score: 0.96, recordings: [{ title: 'La rubia tarada', duration: 214, artists: [{ name: 'Sumo' }] }] }]
           : [{ score: 0.95, recordings: [{ title: 'Divididos por la felicidad', duration: 300, artists: [{ name: 'Sumo' }] }] }] })
       }
-      if (url.includes('/ws/2/artist/')) return res(200, { artists: [{ id: 'sumo', name: 'Sumo', score: 100, aliases: [] }] })
+      if (url.includes('/ws/2/artist/')) return res(200, { artists: [{ id: 'id-Sumo', name: 'Sumo', score: 100, aliases: [] }] })
       if (url.includes('/ws/2/recording/')) { recs.push(decodeURIComponent(url)); return res(200, { recordings: [mbRec('Sumo', 'Divididos por la felicidad', 240_000)] }) }
-      if (url.includes('api.deezer.com')) return res(200, { data: [{ title: 'La Rubia Tarada', duration: 215, artist: { name: 'Sumo' } }, { title: 'Divididos Por La Felicidad', duration: 240, artist: { name: 'Sumo' } }] })
+      // Deezer escribe "b" con otras mayúsculas: si la tuviera letra por letra igual, a MusicBrainz no haría falta preguntarle (test de abajo)
+      if (url.includes('api.deezer.com')) return res(200, { data: [{ title: 'La Rubia Tarada', duration: 215, artist: { name: 'Sumo' } }, { title: 'Divididos por la Felicidad', duration: 240, artist: { name: 'Sumo' } }] })
       return res(404, {})
     }
     const s = new OfficialSearch(db, { ua: 'x', keys: () => ({ acoustid: 'CLAVE1234' }), fetchFn, gapMs: { musicbrainz: 0, deezer: 0, acoustid: 0 } })
@@ -179,7 +180,7 @@ describe('buscar en internet (fuentes simuladas)', () => {
     const p = await s.run(rows, (x) => seen.push(x.total), () => false)
     // a MusicBrainz solo se le preguntó por "b" (la de "a" ya la trajo AcoustID) y el total se achicó al saberlo
     expect(recs).toHaveLength(1)
-    expect(recs[0]).toContain('Divididos')
+    expect(recs[0]).toContain('+divididos +por +la +felicidad')
     expect(seen[0]).toBe(7) // 1 artista + 2 temas en MusicBrainz, 2 en Deezer, 2 huellas
     expect(p.total).toBe(6)
     expect(p.done).toBe(6)

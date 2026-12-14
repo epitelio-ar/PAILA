@@ -18,6 +18,7 @@ import path from 'node:path'
 import { DESTINO as MODELOS, armar, problemas } from './modelos-beat-this.mjs'
 import { DESTINO as MPV, esMpv } from './mpv-bajar.mjs'
 import { DESTINO as FFPROBE, esFfprobe } from './ffprobe-bajar.mjs'
+import { electrones, problemaElectron } from './electron-al-dia.mjs'
 
 const raiz = path.resolve(import.meta.dirname, '..')
 const SOCKSEEK = path.join(raiz, 'apps', 'napia', 'recursos', 'sockseek')
@@ -50,9 +51,18 @@ export function fuentes(env = process.env, main = principal(), inst = instalada(
 const version = (exe) => (spawnSync(exe, ['--version'], { encoding: 'utf8', timeout: 30_000, windowsHide: true }).stdout ?? '').trim()
 /**
  * La versión del sockseek con freno que lleva el instalador: la que arma apps/napia/sockseek-freno/armar.ps1, y la que dicen
- * AVISO.txt y los avisos de licencia. Si cambia, cambia todo junto.
+ * AVISO.txt y los avisos de licencia. Si cambia, cambia todo junto (tests/sockseek-fijado.test.ts lo revisa).
  */
-export const VERSION_SOCKSEEK = '3.1.0-napia.2'
+export const VERSION_SOCKSEEK = '3.1.0-napia.8'
+/**
+ * El código de ellos sobre el que se arma, fijado por su commit y la huella (SHA-256) de lo que baja (13/12/2026): nuestra
+ * copia manda y lo de ellos entra solo revisado y probado (apps/napia/sockseek-freno/ACTUALIZAR.md). Los mismos números van
+ * en armar.ps1 y armar.sh.
+ */
+export const SOCKSEEK_FIJADO = {
+  sockseek: { repo: 'fiso64/sockseek', etiqueta: 'v3.1.0', commit: 'baaf223f6a95545640558531ca1ef835b5918374', sha256: '990688ff00fc5d3a870367626f73b64f46ddc36ecd0837a3150e6c99fa9eb96d' },
+  soulseekNet: { repo: 'jpdillingham/Soulseek.NET', etiqueta: '10.0.2', commit: '94fba7d4056796af067e6d7b2a8628099723cd26', sha256: '680de365b25377b7f37dd80a46761269bc70cb18bf9168ad39d8de84d9465cf4' },
+}
 /** ¿Es el sockseek con freno de la versión fijada? (el común no frena las conexiones y a mucha gente le traba el router) */
 export const conFreno = (exe, ver = version) => fs.existsSync(exe) && ver(exe) === VERSION_SOCKSEEK
 
@@ -122,6 +132,9 @@ export async function preparar(f = fuentes(), destinos = { sockseek: SOCKSEEK, m
 }
 
 async function main() {
+  // con otro Electron instalado, el instalador sale con ese (revisión 1.1, M4)
+  const el = problemaElectron(electrones(raiz))
+  if (el) { console.error(el); process.exit(1) }
   const { hechos, faltan } = await preparar()
   for (const h of hechos) console.log(h)
   if (faltan.length) { console.error(faltan.join('\n')); process.exit(1) }

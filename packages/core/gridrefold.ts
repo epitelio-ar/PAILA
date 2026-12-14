@@ -5,6 +5,7 @@ import { transaction, type Db } from './db'
 import { foldGridAnalysis, styleRange } from './analysis/gridfold'
 import { tempoRange, type Grid } from './analysis/grid'
 import type { BpmStyle } from './analysis/bpmrange'
+import { guardarAjuste, hayAjuste } from './datos/ajustes'
 
 /** Ya se pasaron una vez las grillas viejas (antes del 08/12 la grilla no iba al rango del género). */
 export const GRID_FOLD_SETTING = 'grid_fold_v'
@@ -35,8 +36,8 @@ export function refoldGrids(db: Db, styles?: BpmStyle[]): number {
 
 /** La primera vez (al abrir la app), las grillas guardadas antes del arreglo. Devuelve cuántas cambiaron (0 si ya se hizo). */
 export function refoldGridsOnce(db: Db, styles?: BpmStyle[]): number {
-  if (db.prepare('SELECT 1 FROM settings WHERE key = ?').get(GRID_FOLD_SETTING)) return 0
+  if (hayAjuste(db, GRID_FOLD_SETTING)) return 0
   const n = refoldGrids(db, styles)
-  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value').run(GRID_FOLD_SETTING, '1')
+  guardarAjuste(db, GRID_FOLD_SETTING, '1')
   return n
 }

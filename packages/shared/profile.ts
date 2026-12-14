@@ -14,8 +14,9 @@ export const DJ_TOOLS_OFFERED = 'dj_tools.ofrecido'
 export const LEGACY_USE_PROFILE = 'use_profile'
 export const USE_PROFILE_ASKED = 'use_profile.preguntado'
 
-export const DJ_TOOLS_NAME = tr({ es: 'Herramientas para DJ y producción', en: 'DJ and production tools' })
-export const DJ_TOOLS_HELP = tr({ es: 'Suma el BPM y el tono en la tabla y en la ficha, la pestaña DJ (programas de DJ, armar un set, qué lee tu equipo) y el rango de BPM por género. Si no pinchás ni producís, no las necesitás. Se prenden y se apagan cuando quieras.', en: "Adds BPM and key to the table and the track details, the DJ tab (DJ software, building a set, what your gear can read) and the BPM range per genre. If you don't DJ or produce, you don't need them. Turn them on and off whenever you like." })
+/** Se llama «Vista de DJ» desde el 13/12 (D201): es una forma de ver, no una pestaña. Lo guardado (`dj_tools`) no cambió. */
+export const DJ_TOOLS_NAME = tr({ es: 'Vista de DJ', en: 'DJ view' })
+export const DJ_TOOLS_HELP = tr({ es: 'Muestra el BPM, el tono, la energía, la grilla y los cue points en la tabla y en la ficha, y suma «Armar un set» y «Programas de DJ» en la pestaña Playlists. Si no pinchás ni producís, no la necesitás. Se prende y se apaga cuando quieras, acá, en las columnas de la tabla (⋯) o con Ctrl+K.', en: 'Shows BPM, key, energy, beat grid and cue points in the table and in the track details, and adds "Build a set" and "DJ software" to the Playlists tab. If you don\'t DJ or produce, you don\'t need it. Turn it on and off whenever you like, here, in the table columns (⋯) or with Ctrl+K.' })
 
 /** Lo guardado en `settings.dj_tools`: true / false, o null si todavía no se decidió. */
 export function parseDjTools(raw: string | null | undefined): boolean | null {

@@ -6,7 +6,7 @@ import { textos } from '@paila/shared/idioma'
 
 /** Cómo se llama cada operación del diario en el aviso. */
 export const OP_NAME: Readonly<Record<string, string>> = textos({
-  organizar: { es: 'Organizar carpetas', en: 'Organize folders' }, 'deshacer-organizar': { es: 'Deshacer un organizado', en: 'Undo an organize' },
+  organizar: { es: 'Acomodar carpetas', en: 'Arrange folders' }, 'deshacer-organizar': { es: 'Deshacer un organizado', en: 'Undo an organize' },
   limpieza: { es: 'Limpieza de Espacio', en: 'Space cleanup' },
   papelera: { es: 'Mandar a la papelera', en: 'Send to the trash' }, restaurar: { es: 'Restaurar de la papelera', en: 'Restore from the trash' },
   tags: { es: 'Guardar tags', en: 'Save tags' }, 'deshacer-tags': { es: 'Deshacer cambios de tags', en: 'Undo tag changes' },

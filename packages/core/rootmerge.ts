@@ -33,6 +33,8 @@ export function mergeRoot(db: Db, outerId: number, innerId: number, prefix: stri
     db.prepare(`UPDATE journal SET ${pre('rel_path')} WHERE file_id IN (${list})`).run(prefix)
   }
   db.prepare(`UPDATE moves_log SET root_id = ?, ${pre('from_rel')}, ${pre('to_rel')} WHERE root_id = ?`).run(outerId, prefix, prefix, innerId)
+  // lo que ibas a mandar a la papelera de Espacio y ZIP/RAR (core/propuestas-rutas.ts) se miró en la otra carpeta: se vuelve a sumar
+  db.prepare('DELETE FROM propuestas_rutas WHERE root_id = ?').run(innerId)
   db.prepare(`UPDATE op_journal SET root_id = ?, src_rel = CASE WHEN src_rel IS NULL THEN NULL ELSE ? || '/' || src_rel END, dst_rel = CASE WHEN dst_rel IS NULL THEN NULL ELSE ? || '/' || dst_rel END WHERE root_id = ?`).run(outerId, prefix, prefix, innerId)
   const rules = db.prepare('SELECT rel_prefix AS rel, kind FROM rules WHERE root_id = ?').all(innerId) as { rel: string; kind: string }[]
   const put = db.prepare('INSERT INTO rules (root_id, rel_prefix, kind) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET kind = excluded.kind')

@@ -1,7 +1,9 @@
 // IPC de tags: cambios pendientes, acciones masivas, tapas, acciones guardadas, asistente de nombres y completar desde internet.
+import { ajusteJsonO, guardarAjusteJson } from '@paila/core/datos/ajustes'
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, dialog, ipcMain, nativeImage } from 'electron'
+import { app, dialog, nativeImage } from 'electron'
+import { pedido } from '../pedidos'
 import { sonidoDe } from '@paila/core/sonido-mb'
 import { OnlineCache } from '@paila/core/online/http'
 import { AcoustId } from '@paila/core/online/sources'
@@ -42,8 +44,10 @@ const T = textos({
 
 import type { Ctx } from '../context'
 import { servicios } from './albums'
+import { aPanel } from '@paila/core/online/avance'
 import { registerAplicar } from './aplicar'
 import { registerOrdenar } from './ordenar'
+import { agente } from '@paila/core/online/agente'
 
 const NO_WRITE = ['wma', 'wmv', 'asf']
 
@@ -57,7 +61,7 @@ export function registerTags(c: Ctx) {
   }
 
   // ---- cambios pendientes ----
-  ipcMain.handle('changes:stage', (_e, ids: number[], field: TagField, value: string | null) => {
+  pedido('changes:stage', (_e, ids: number[], field: TagField, value: string | null) => {
     if (field === 'artist') learn(ids, value, 'edicion')
     const r = changes.stage(ids, field, value, 'mano')
     // escrito a mano y no entró nada: se dice por qué (a un WebM o a un WMA con tapa no se le escriben tags) en vez de no hacer nada
@@ -67,11 +71,11 @@ export function registerTags(c: Ctx) {
   })
   registerAplicar(c) // la lista única, descartar y aplicar todo en orden (ipc/aplicar.ts)
   registerOrdenar(c) // Ordenar, la revisión única (ipc/ordenar.ts)
-  ipcMain.handle('changes:batches', () => changes.batches())
-  ipcMain.handle('changes:undo', (_e, id: number) => c.withPaused(() => changes.undo(id)))
+  pedido('changes:batches', () => changes.batches())
+  pedido('changes:undo', (_e, id: number) => c.withPaused(() => changes.undo(id)))
 
   // ---- acciones masivas ----
-  ipcMain.handle('changes:action', (_e, ids: number[], a: TagAction) => {
+  pedido('changes:action', (_e, ids: number[], a: TagAction) => {
     const ts = changes.tracksFor(ids)
     const props = a.type === 'replace' ? replaceText(ts, a.field, a.find, a.repl, { regex: a.regex })
       : a.type === 'case' ? caseAction(ts, a.field, a.mode)
@@ -88,20 +92,21 @@ export function registerTags(c: Ctx) {
   })
 
   // ---- acciones guardadas ----
-  const savedActions = (): SavedAction[] => { try { return JSON.parse(c.setting('saved_actions') ?? '[]') } catch { return [] } }
-  const putSaved = (list: SavedAction[]) => { c.setSetting('saved_actions', JSON.stringify(list)); return list }
-  ipcMain.handle('saved:list', () => savedActions())
-  ipcMain.handle('saved:save', (_e, name: string, action: TagAction) => putSaved([...savedActions().filter((s) => s.name !== name), { name, action }]))
-  ipcMain.handle('saved:delete', (_e, name: string) => putSaved(savedActions().filter((s) => s.name !== name)))
+  const savedActions = (): SavedAction[] => ajusteJsonO(lib.db, 'saved_actions', 'leer las acciones guardadas de tags', [], Array.isArray)
+  const putSaved = (list: SavedAction[]) => { guardarAjusteJson(lib.db, 'saved_actions', list); return list }
+  pedido('saved:list', () => savedActions())
+  pedido('saved:save', (_e, name: string, action: TagAction) => putSaved([...savedActions().filter((s) => s.name !== name), { name, action }]))
+  pedido('saved:delete', (_e, name: string) => putSaved(savedActions().filter((s) => s.name !== name)))
 
   // ---- tapas ----
-  ipcMain.handle('cover:get', (_e, id: number) => {
+  pedido('cover:get', (_e, id: number) => {
     const f = lib.trackPath(id)
     if (!f || !fs.existsSync(f) || NO_WRITE.includes(path.extname(f).slice(1).toLowerCase())) return null
     try { const cv = readCover(f); if (!cv) return null; const o = JSON.parse(cv) as { mime: string; data: string }; return `data:${o.mime};base64,${o.data}` } catch { return null }
   })
-  ipcMain.handle('cover:set', async (_e, ids: number[], mode: 'pick' | 'remove') => {
-    if (mode === 'remove') { changes.stageMany(ids.map((id) => ({ id, field: 'cover' as const, value: null }))); return true }
+  pedido('cover:set', async (_e, ids: number[], mode: 'pick' | 'remove') => {
+    const aMano = () => sumadoAMano(lib.db, { cambios: ids.map((id) => ({ id, field: 'cover' })) }) // la tapa la elegiste vos, en la ficha
+    if (mode === 'remove') { changes.stageMany(ids.map((id) => ({ id, field: 'cover' as const, value: null }))); aMano(); return true }
     const r = await dialog.showOpenDialog(c.win()!, { title: T.elegiTapa, properties: ['openFile'], filters: [{ name: T.imagenes, extensions: ['jpg', 'jpeg', 'png'] }] })
     if (r.canceled || !r.filePaths[0]) return false
     let bytes: Uint8Array = fs.readFileSync(r.filePaths[0])
@@ -115,6 +120,7 @@ export function registerTags(c: Ctx) {
     }
     const cover = coverFromBytes(bytes)
     changes.stageMany(ids.map((id) => ({ id, field: 'cover' as const, value: cover })))
+    aMano()
     return true
   })
 
@@ -132,7 +138,7 @@ export function registerTags(c: Ctx) {
     await c.jobs.run('djtags', T.leyendoBpm, (h) => refreshDjTags(lib.db, pathOf, (done, total) => h.update({ done, total }), h.cancelled),
       (r) => T.leidosBpm(r.read, r.found)).catch(() => { /* ya se está leyendo (otro Analizar) o se cortó */ })
   }
-  ipcMain.handle('tidy:analyze', async (_e, rules?: TidyRule[]) => {
+  pedido('tidy:analyze', async (_e, rules?: TidyRule[]) => {
     await readDjTags()
     if (rules) { c.setSetting(RULES_SETTING, JSON.stringify(rules)); c.setSetting('tidy.reglas.dicc', '1'); c.setSetting('tidy.reglas.aprendidas', '1'); c.setSetting('tidy.reglas.vinilo', '1') }
     const chosen = rules ?? savedRules()
@@ -141,23 +147,23 @@ export function registerTags(c: Ctx) {
     return screen
   })
   // los números de los demás perfiles, en un hilo aparte (cada uno es una pasada entera); null si ya se pidió otra cosa
-  ipcMain.handle('tidy:profiles', (_e, rules: TidyRule[]) => {
+  pedido('tidy:profiles', (_e, rules: TidyRule[]) => {
     const same = lastTidy && JSON.stringify(lastTidy.rules) === JSON.stringify(rules) ? lastTidy.changes : undefined
     lastTidy = null
     const roots = Object.fromEntries(lib.roots().filter((r) => r.available).map((r) => [r.id, r.path]))
     return profiles.run({ file: path.join(c.userData, 'paila.db'), roots, idioma: idioma(), rules, changes: same })
   })
-  ipcMain.handle('tidy:stage', (_e, steps: TidyStep[], rules: TidyRule[]) => { const p = toProposals(tidy(lib.db, steps, pathOf, rules).changes); changes.stageMany(p); sumadoAMano(lib.db, { cambios: p }); return p.length })
-  ipcMain.handle('tidy:accept', (_e, items: { id: number; field: TagField | 'filename'; value: string }[]) => {
+  pedido('tidy:stage', (_e, steps: TidyStep[], rules: TidyRule[]) => { const p = toProposals(tidy(lib.db, steps, pathOf, rules).changes); changes.stageMany(p); sumadoAMano(lib.db, { cambios: p }); return p.length })
+  pedido('tidy:accept', (_e, items: { id: number; field: TagField | 'filename'; value: string }[]) => {
     for (const it of items) if (it.field === 'artist') learn([it.id], it.value, 'aceptado')
     changes.stageMany(items, 'mano') // aceptado a mano (también lo de "para mirar a mano"): manda sobre lo demás
     sumadoAMano(lib.db, { cambios: items })
     return items.length
   })
   // palabras que sobran, aprendidas de la biblioteca (core/junkwords.ts): la lista con casillas y "No es basura"
-  ipcMain.handle('learned:list', () => junkWordsOf(lib.db).report())
-  ipcMain.handle('learned:set', (_e, key: string, state: LearnedState) => { junkWordsOf(lib.db).setState(key, state); return junkWordsOf(lib.db).report() })
-  ipcMain.handle('tidy:keep', (_e, items: { id: number; field: string; from: string | null; origin?: 'oficial' }[], reset?: boolean) => {
+  pedido('learned:list', () => junkWordsOf(lib.db).report())
+  pedido('learned:set', (_e, key: string, state: LearnedState) => { junkWordsOf(lib.db).setState(key, state); return junkWordsOf(lib.db).report() })
+  pedido('tidy:keep', (_e, items: { id: number; field: string; from: string | null; origin?: 'oficial' }[], reset?: boolean) => {
     // "dejar como está" un nombre oficial que vino de internet: así está bien para todos los temas de ese artista
     for (const it of items) if (it.origin === 'oficial' && it.field === 'artist' && it.from) dict.set(mainArtist(it.from), mainArtist(it.from), 'aceptado')
     setKept(lib.db, reset ? [] : [...keptKeys(lib.db), ...items.map(keepKey)])
@@ -166,7 +172,7 @@ export function registerTags(c: Ctx) {
     for (const it of items) soltar(lib.db, it.id, it.field) // lo retenido por el orden de confianza: ya se decidió
   })
   // "Sets y en vivo": una regla por tema (no se mueve ningún archivo); volver = la colección de la carpeta de arriba
-  ipcMain.handle('tidy:sets', (_e, ids: number[], back?: boolean) => {
+  pedido('tidy:sets', (_e, ids: number[], back?: boolean) => {
     let n = 0
     for (const id of ids) {
       const f = lib.db.prepare('SELECT root_id AS rootId, rel_path AS rel FROM files WHERE id = ?').get(id) as { rootId: number; rel: string } | undefined
@@ -182,20 +188,20 @@ export function registerTags(c: Ctx) {
 
   // ---- completar desde internet (MusicBrainz) ----
   // el disco y el año, primero por el sonido: lo que AcoustID reconoce por la huella (si hay clave de AcoustID)
-  musicbrainz.sonidoDe = sonidoDe(lib.db, new OnlineCache(lib.db), () => { const k = c.onlineKeys?.()?.acoustid; return k ? new AcoustId(k, `PAILA/${app.getVersion()} (https://github.com/epitelio-ar/PAILA)`) : null })
-  ipcMain.handle('mb:status', () => {
+  musicbrainz.sonidoDe = sonidoDe(lib.db, new OnlineCache(lib.db), () => { const k = c.onlineKeys?.()?.acoustid; return k ? new AcoustId(k, agente('PAILA', app.getVersion())) : null })
+  pedido('mb:status', () => {
     const cands = musicbrainz.candidates()
     let found = 0, none = 0, errors = 0, pending = 0
     for (const t of cands) { const k = musicbrainz.cached(t.id, t); if (!k) pending++; else if (k.status === 'ok') found++; else if (k.status === 'sin_resultado') none++; else errors++ }
     return { candidates: cands.length, pending, found, none, errors }
   })
   const correrMb = (retry: boolean) => c.jobs.run('mb', T.buscandoMb,
-    (h) => musicbrainz.run((p) => h.update({ done: p.done, total: p.total, current: p.current, found: p.found }), h.cancelled, { retryFailed: retry }),
-    (r) => T.buscados(r.looked, r.found, r.errors), servicios(false))
-  ipcMain.handle('mb:run', (_e, retry: boolean) => correrMb(retry))
+    (h) => musicbrainz.run((p) => h.update(aPanel(p)), h.cancelled, { retryFailed: retry }),
+    (r) => T.buscados(r.looked, r.found, r.errors), servicios('mb', c))
+  pedido('mb:run', (_e, retry: boolean) => correrMb(retry))
   c.internet = { ...c.internet, mb: () => correrMb(false) }
-  ipcMain.handle('mb:proposals', () => musicbrainz.proposals())
-  ipcMain.handle('mb:stage', (_e, items: { fileId: number; fields: string[] }[]) => {
+  pedido('mb:proposals', () => musicbrainz.proposals())
+  pedido('mb:stage', (_e, items: { fileId: number; fields: string[] }[]) => {
     const props = new Map(musicbrainz.proposals().map((p) => [p.fileId, p]))
     const out: { id: number; field: 'album' | 'year' | 'genre' | 'track'; value: string }[] = []
     for (const it of items) for (const f of props.get(it.fileId)?.fills ?? []) if (it.fields.includes(f.field)) out.push({ id: it.fileId, field: f.field, value: f.value })

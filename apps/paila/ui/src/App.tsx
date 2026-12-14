@@ -1,7 +1,7 @@
 // Ventana principal: barra de arriba (búsqueda y escaneo), barra lateral, la página elegida, paneles de detalle y ventanas.
 // El estado vive en hooks por área (ui/src/hooks/): biblioteca, cambios pendientes, playlists, vista de la tabla,
 // selección y eventos de la ventana.
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { KINDS, type CollectionKind, type PlaylistNode, type SmartRules, type TagAction, type RootInfo, type ScanStatus, type Track } from '@paila/shared/types'
 import Wizard from './Wizard'
 import TrackTable, { useColumns } from './TrackTable'
@@ -15,16 +15,14 @@ import Detail from './Detail'
 import Player, { type PlayRequest } from './Player'
 import ChangesBar from './ChangesBar'
 import MultiEdit from './MultiEdit'
-import Progress from './Progress'
 import { Duplicates, TrashPage } from './Cleanup'
 import Organize from './Organize'; import Ordenar from './Ordenar'
 import FolderPlaylists from './FolderPlaylists'
 import RekordboxPage from './Rekordbox'
 import SetBuilder from './SetBuilder'
 import SepararVoz from './SepararVoz'
-import Tracklist from './Tracklist'
+import TrackId from './TrackId'
 import Comprimidos from './Comprimidos'
-import Tidy from './Tidy'
 import Wishlist from './Wishlist'; import Sonido from './Sonido'
 import Albums from './Albums'
 import Volume from './Volume'
@@ -32,10 +30,10 @@ import Silencios from './Silencios'
 import Requests from './Requests'
 import Inbox from './Inbox'
 import Space from './Space'
-import Online from './Online'
+import NombresYTags from './NombresYTags'
+import Genres from './Genres'
 import Settings from './Settings'
 import Stats from './Stats'
-import ProblemCenter from './ProblemCenter'
 import AtajosAyuda from './AtajosAyuda'
 import Replace from './Replace'
 import History from './History'
@@ -48,13 +46,13 @@ import { ToastHost, toast } from './toast'
 import UpdateNotice from './UpdateNotice'
 import AvisoChequeo from './AvisoChequeo'
 import { Icon } from './icons'
-import { JobsChip } from './jobs'; import Pestanas from './Pestanas'
+import { JobsChip } from './jobs'; import Pestanas from './Pestanas'; import BarraAnalisis from './BarraAnalisis'
 import logo from './assets/logo.png'
 import { PAGINA_DE_TRABAJO, alIrATrabajo, antesDe, paginaAlRecargar, type PageKey } from './nav'
-import { etaText, useEta } from './eta'
+import { useEta } from './eta'
 import { PROBLEMS } from './problems'
+import { CalcularFaltan } from './grilla'
 import { bytes, n } from './format'
-import { fechaHora } from '@paila/shared/idioma'
 import { T } from './App.textos'
 import { useLibrary } from './hooks/useLibrary'
 import { useChanges } from './hooks/useChanges'
@@ -69,13 +67,15 @@ import RegistroOps from './RegistroOps'
 import Muestrario from '@paila/diseno/muestrario'
 import { useWindowEvents } from './hooks/useWindowEvents'
 import { useIntensityNotices } from './Intensity'
-import { Barra, Boton, Info } from '@paila/diseno'
 import { useProfile } from './profile'
 import DjOffer from './DjOffer'
 import { irAlContenido, useFocoEnPantalla, useIrA } from './atajos'
 import Recorrido, { pedirRecorrido } from './Recorrido'
 import Anotar from './Anotar'
-import { pasada, textoPausa } from './pausa'; import { alBuscar, dondeBusca } from './buscarEn'; import Buscador from './Buscador'; import { conTeclado } from './conTeclado'
+import { alBuscar, dondeBusca } from './buscarEn'; import Buscador from './Buscador'
+import { seccionDe } from './secciones'
+import EmptyState from './EmptyState'
+import { mirarClicsSueltos } from './clicsSueltos'
 
 type View = { mode: 'library' } | { mode: 'add' } | { mode: 'adjust'; root: RootInfo }
 /** Escanear: si otra operación está moviendo o escribiendo archivos, PAILA dice qué y no escanea. */
@@ -89,6 +89,13 @@ export default function App() {
   const [before, setBefore] = useState<PageKey>('home')
   const setPage = (p: PageKey) => { setBefore(antesDe(before, page, p)); setPageRaw(p) }
   useIrA(setPage)
+  // con el modo creador: los clics en cosas que no son botones van al registro de tropiezos (M28, ui/src/clicsSueltos.ts)
+  const paginaActual = useRef(page); paginaActual.current = page
+  useEffect(() => {
+    let parar: (() => void) | null = null, vivo = true
+    void window.paila.creadorActivo().then((on) => { if (on && vivo) parar = mirarClicsSueltos(() => paginaActual.current, (c) => { void window.paila.creadorClicSuelto(c).catch(() => null) }) }).catch(() => null)
+    return () => { vivo = false; parar?.() }
+  }, [])
   const [playReq, setPlayReq] = useState<PlayRequest | null>(null)
   const [playingId, setPlayingId] = useState<number | null>(null)
   const [upNext, setUpNext] = useState<number[]>([])
@@ -157,7 +164,6 @@ export default function App() {
   }
 
   const s = scan || state.scan
-  const pct = s.toProbe ? Math.round((s.probed * 100) / s.toProbe) : 0
 
   // Las pantallas que son solo su componente (la ficha, el avance, el inicio y la biblioteca se arman abajo).
   const screens: Partial<Record<PageKey, () => ReactNode>> = {
@@ -166,24 +172,23 @@ export default function App() {
     inspector: () => <Inspector elegido={selected} onPlay={(id) => setPlayReq({ kind: 'play', id, ids: [id], label: T.inspeccionado, at: Date.now() })} onOpen={(id) => { setSelected(id); setPage('ficha') }} />,
     cola: () => <ColaAnalisis onInspect={(id) => { setSelected(id); setPage('inspector') }} />,
     registro: () => <RegistroOps />,
-    problemas: () => <ProblemCenter stats={stats} onGo={setPage} onProblem={(p) => { setKind('musica'); setProblem(p); setPage('library') }} />,
-    carry: () => <Carry playlists={plNodes} selection={picked ? picked.map((t) => t.id) : selected != null ? [selected] : []} onGo={setPage} />,
-    online: () => <Online onStaged={alProponer} onGo={setPage} />,
+    carry: () => <Carry playlists={plNodes} todos={counts.musica?.n ?? 0} selection={picked ? picked.map((t) => t.id) : selected != null ? [selected] : []} onGo={setPage} />,
+    generos: () => <Genres onStaged={alProponer} onGo={setPage} />,
     settings: () => <Settings onGo={setPage} />,
     stats: () => <Stats />,
-    space: () => <Space onChanged={loadTracks} />,
+    space: () => <Space onChanged={loadTracks} pending={pending} onStaged={alProponer} />,
     inbox: () => <Inbox onSonido={() => setPage('sonido')} soloDe={bandejaDe} onVerTodo={() => setBandejaDe(null)} dropped={dropped} onClearDropped={() => setDropped([])} onReplace={(id, file) => { void trackById(id).then((t) => { if (t) { setReplaceFile(file); setReplacing(t) } }) }} />,
-    sonido: () => <Sonido rastro={rastroDe} onGo={setPage} onStaged={alProponer} onApply={(ids) => asResult(() => window.paila.applyChanges(ids))} />, wishlist: () => <Wishlist />,
+    sonido: () => <Sonido sinMusica={!counts.musica?.n} rastro={rastroDe} onGo={setPage} onStaged={alProponer} onApply={(ids) => asResult(() => window.paila.applyChanges(ids))} />, wishlist: () => <Wishlist />,
     albums: () => <Albums onGo={setPage} onStaged={alProponer} />,
     volumen: () => <Volume onStaged={alProponer} />,
     silencios: () => <Silencios onStaged={alProponer} />,
     requests: () => <Requests onGo={setPage} onOpenPlaylist={openPlaylist} onPlaylistsChanged={() => reloadPlaylists()} openPath={listPath && !isXml(listPath.path) ? listPath : null} />,
-    tidy: () => <Tidy total={stats.music.total} onStaged={alProponer} onGo={setPage} />,
+    tidy: () => <NombresYTags total={stats.music.total} onStaged={alProponer} onGo={setPage} />,
     rekordbox: () => <RekordboxPage playlists={plNodes} onPlaylistsChanged={() => reloadPlaylists()} onGo={setPage} onStaged={alProponer} openXml={listPath && isXml(listPath.path) ? listPath : null} />,
     separar: () => <SepararVoz onPlay={playId} />,
     setbuilder: () => <SetBuilder playlists={plNodes} onPlay={(id) => setPlayReq({ kind: 'play', id, ids: [id], label: T.tuEnergia, at: Date.now() })} onChanged={loadTracks} />,
-    tracklist: () => <Tracklist onStaged={alProponer} />,
-    comprimidos: () => <Comprimidos />,
+    tracklist: () => <TrackId onStaged={alProponer} />,
+    comprimidos: () => <Comprimidos pending={pending} onStaged={alProponer} />,
     playlists: () => <PlaylistsPage nodes={plNodes} fijadas={uso.fijadas} recientes={uso.recientes} onFijar={uso.fijar} onOpen={openPlaylist} onPlay={playPlaylist} onMerge={setMergeFor}
       onDrop={addToPlaylist} onDelete={deletePlaylist} onImport={importPlaylist} onGo={setPage}
       onCreate={(name, k, parentId) => plAction(async () => { const t = await window.paila.createPlaylist(name, k, parentId); const mine = t.filter((x) => x.name === name).pop(); if (mine && mine.kind !== 'folder' && parentId == null) openPlaylist(mine.id); return t })} />,
@@ -194,7 +199,10 @@ export default function App() {
     trash: () => <TrashPage onChanged={loadTracks} />,
     history: () => <History onChanged={() => { loadTracks(); loadChanges() }} />,
   }
-  const screen = screens[page]
+  // sin música (base nueva o carpeta vacía), Ordenar y Sonido muestran solo el mismo aviso que el Inicio: antes cada pantalla preguntaba
+  // cosas sin temas («¿Cómo querés tus carpetas?», botones de exportar apagados): pasada de diseño 13/12, P10
+  const vacia = !s.running && (counts.todo?.n ?? 0) === 0 && ['ordenar', 'sonido'].includes(seccionDe(page)?.id ?? '')
+  const screen = vacia ? () => <div className="page"><EmptyState title={T.sinMusicaT}>{T.sinMusica}</EmptyState></div> : screens[page]
 
   return (
     <div className={`app ${(selectedTrack && page !== 'ficha') || pickedCount > 1 ? 'with-detail' : ''}`}>
@@ -204,39 +212,18 @@ export default function App() {
           donde={dondeBusca({ playlist: activeNode?.name ?? null, coleccion: kind === 'todo' ? null : KINDS[kind].label, filtro: problem ? PROBLEMS.find((p) => p.key === problem)!.label : null })} />
         <JobsChip onGo={(k) => { if (PAGINA_DE_TRABAJO[k]) { alIrATrabajo(k, page); setPage(PAGINA_DE_TRABAJO[k]) } }} />
         <Anotar page={page} />
-        <div className="scanbox">
-          {s.running ? (
-            <>
-              <div className="scan-text clickable" onClick={() => setPage('progress')} {...conTeclado(() => setPage('progress'))} title={T.verAnalizando}>
-                <b title={s.paused ? `${pasada(s)}${s.heldBy ? `. ${T.pausaSigue}` : ''}` : undefined}>{s.paused ? textoPausa(s) : s.phase}</b>
-                <span className="muted small">
-                  {s.toProbe ? `${T.avance(n(s.probed), n(s.toProbe), pct)}${s.paused ? '' : T.faltaTiempo(etaText(eta.minutes, eta.doubtful))}` : `${T.encontrados(s.found)}${s.current ? T.mirando(s.current.split(/[\/]/).slice(-2).join('/')) : ''}`}
-                </span>
-              </div>
-              <Barra value={pct} onClick={() => setPage('progress')} title={T.verAnalizando} />
-              {s.paused
-                ? <Boton onClick={() => window.paila.scanResume()}>{T.seguir}</Boton>
-                : <Boton variant="ghost" onClick={() => window.paila.scanPause()}>{T.pausar}</Boton>}
-              <Boton variant="ghost" disabled={s.stopping} onClick={() => window.paila.scanCancel()}>{s.stopping ? T.deteniendo : T.detener}</Boton>
-            </>
-          ) : (
-            <>
-              <span className="muted small" title={s.finishedAt ? fechaHora(s.finishedAt) : ''}>{s.phase}</span>
-              <Boton variant="ghost" size="sm" onClick={() => startScan()} title={T.escanearTip}>{T.escanear}</Boton><Info tip={T.escanearTip} />
-            </>
-          )}
-        </div>
+        <BarraAnalisis s={s} eta={eta} onEscanear={() => startScan()} />
       </header><Pestanas page={page} onPage={setPage} stats={stats} scan={s} />
 
       <Sidebar
-        page={page} onPage={setPage} kind={kind} activePl={activePl} onKind={showLibrary} counts={counts} droppedCount={dropped.length}
+        page={page} onPage={setPage} kind={kind} activePl={activePl} onKind={showLibrary} counts={counts} droppedCount={dropped.length} propone={pending.filter((c) => c.sola && !c.error).length}
         playlists={plNodes} onOpenPlaylist={openPlaylist} onDropToPlaylist={addToPlaylist} onDeletePlaylist={deletePlaylist} vistas={vistas} uso={uso}
         onCreatePlaylist={(name, k, parentId) => plAction(async () => { const t = await window.paila.createPlaylist(name, k, parentId); const mine = t.filter((x) => x.name === name).pop(); if (mine && mine.kind !== 'folder') openPlaylist(mine.id); return t })}
         onImportPlaylist={importPlaylist}
         roots={state.roots} onAdjust={(r) => setView({ mode: 'adjust', root: r })} onAddFolder={() => setView({ mode: 'add' })} />
 
       <main className="main" tabIndex={-1}>
-        <ChangesBar pending={pending} ultimo={ultimo} analyzing={s.running && s.job === 'analysis'}
+        <ChangesBar pending={pending} ultimo={ultimo} analyzing={s.running && s.job === 'analysis'} enOrdenar={page === 'ordenar'} sinPropone={['ordenar', 'sonido'].includes(seccionDe(page)?.id ?? '')} onOrdenar={() => setPage('ordenar')}
           avisos={[...s.warnings.slice(0, 3), ...(s.warnings.length > 3 ? [T.avisosMas(s.warnings.length - 3)] : [])]}
           onApply={(ids, o) => asResult(() => window.paila.applyChanges(ids, o))}
           onDiscard={descartar}
@@ -247,18 +234,16 @@ export default function App() {
             {selectedTrack ? <Detail grande t={selectedTrack} onReplace={() => setReplacing(selectedTrack)} onPlay={playId} onQueue={(where) => queueId(selectedTrack.id, where)} pending={pending.filter((c) => c.fileId === selectedTrack.id)} onCoverStaged={alProponer} onStage={(f, v) => stage([selectedTrack.id], f, v)} />
               : <p className="muted">{T.elegiTema}</p>}
           </div>
-        ) : screen ? screen() : page === 'progress' ? (
-          <Progress scan={s} eta={eta} onClose={() => setPage('home')} onOpenTrack={verFicha} />
-        ) : page === 'home' ? (
-          <Home stats={stats} scan={s} playlists={plNodes} pendientes={pending.length} playingId={playingId} upNext={upNext} onGo={setPage} onOpenPlaylist={openPlaylist}
+        ) : screen ? screen() : page === 'home' ? (
+          <Home stats={stats} scan={s} playlists={plNodes} pendientes={pending.filter((p) => !p.sola).length} playingId={playingId} upNext={upNext} onGo={setPage} onOpenPlaylist={openPlaylist}
             onPlayPlaylist={playPlaylist}
             onPlayAlbum={async (id, name) => { const ids = await window.paila.playerAlbum(id); setPlayReq({ kind: 'play', id: ids[0] ?? id, ids, label: T.elDisco(name), at: Date.now(), todo: true }) }}
-            onProblem={(p) => { setKind('musica'); setProblem(p); setPage('library') }} />
+            onProblem={(p) => { setKind('musica'); setProblem(p); setPage('library') }} onRevisar={() => showLibrary('revisar')} />
         ) : (<>
         {!activeNode && (
           <div className="biblio-cab">
             <span className="titulo">{query ? T.busqueda : kind === 'todo' ? T.todaBibliotecaTitulo : KINDS[kind].label}</span>
-            <span className="muted num">{query ? T.busquedaN(query, rows.ids.length) : problem ? T.busquedaN(PROBLEMS.find((p) => p.key === problem)!.label, rows.ids.length) : T.temasPeso(counts[kind]?.n ?? rows.ids.length, bytes(counts[kind]?.bytes ?? 0))}</span>
+            <span className="muted num">{query ? T.busquedaN(query, rows.ids.length) : problem ? T.busquedaN(PROBLEMS.find((p) => p.key === problem)!.label, rows.ids.length) : T.temasPeso(counts[kind]?.n ?? rows.ids.length, bytes(counts[kind]?.bytes ?? 0)) + (counts[kind]?.faltan ? T.yDesaparecidos(counts[kind].faltan) : '')}</span>
             <TablaAcciones suggested={query || (problem ? PROBLEMS.find((p) => p.key === problem)!.label : kind === 'todo' ? T.todaBibliotecaTitulo : KINDS[kind].label)} active={vistas.views.find((v) => v.id === vistas.active)?.name ?? null}
               onSave={vistas.save} onExcel={() => toExcel(rows.ids, shown, query ? T.hojaBusqueda(query) : kind === 'todo' ? T.hojaBiblioteca : KINDS[kind].label)} />
           </div>
@@ -266,7 +251,7 @@ export default function App() {
         {problem && (
           <div className="filter-bar">
             {T.mostrandoSolo} <b>{PROBLEMS.find((p) => p.key === problem)!.label}</b> {T.en} {kind === 'todo' ? T.todaBiblioteca : KINDS[kind].label}
-            <span className="muted"> · {PROBLEMS.find((p) => p.key === problem)!.help}</span>
+            <span className="muted"> · {PROBLEMS.find((p) => p.key === problem)!.help}</span>{problem === 'no_grid' && <> <CalcularFaltan /></>}
             <button className="link" onClick={() => setProblem(null)}>{T.quitarFiltro} <Icon name="close" size={14} /></button>
           </div>
         )}
@@ -293,7 +278,7 @@ export default function App() {
           onSelect={onSelect}
           onOpen={playId}
           shown={shown}
-          onToggleCol={toggleCol}
+          onToggleCol={toggleCol} sinMusica={!s.running && counts.todo.n === 0}
         />
         </>)}
       </main>
@@ -336,10 +321,11 @@ export default function App() {
         onOpenTrack={(id) => { setSelected(id); setMulti(new Set()); setPage('ficha') }} />
 
       <AtajosAyuda />
+      {/* Sin «N temas en la vista»: el título de cada lista ya dice cuántos hay, y en las pantallas sin tabla ese número no contaba
+          nada (decía «3.155 temas en la vista» en el Inicio y contradecía los 3.050 del título de Música; pasada de diseño, 13/12) */}
       <footer className="statusbar">
-        <span>{T.enLaVista(rows.ids.length)}</span>
-        <span>·</span>
-        <span>{T.bibliotecaPeso(counts.todo.n, bytes(counts.todo.bytes))}</span>
+        {/* sin archivos no se dice «0 archivos, 1 KB» (tanda 3, 14/12) */}
+        {counts.todo.n > 0 && <span title={T.bibliotecaPesoTip}>{T.bibliotecaPeso(counts.todo.n, bytes(counts.todo.bytes))}</span>}
       </footer>
     </div>
   )

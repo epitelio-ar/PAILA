@@ -89,14 +89,13 @@ export function propuestas(db: Db, tipo?: TipoPropuesta): Propuesta[] {
 }
 
 /** Saca propuestas (por número, de esos temas, de un tipo, o todas): no toca ningún archivo. */
-export function sacarPropuestas(db: Db, que: { ids?: number[]; fileIds?: number[]; tipo?: TipoPropuesta; fallidas?: boolean } = {}) {
+export function sacarPropuestas(db: Db, que: { ids?: number[]; fileIds?: number[]; tipo?: TipoPropuesta } = {}) {
   enTransaccion(db, () => {
     if (que.ids) { const st = db.prepare('DELETE FROM propuestas WHERE id = ?'); for (const id of que.ids) st.run(id) }
     else if (que.fileIds) {
       const st = db.prepare(`DELETE FROM propuestas WHERE file_id = ?${que.tipo ? ' AND tipo = ?' : ''}`)
       for (const id of que.fileIds) st.run(...(que.tipo ? [id, que.tipo] : [id]))
-    } else if (que.fallidas) db.exec('DELETE FROM propuestas WHERE error IS NOT NULL')
-    else if (que.tipo) db.prepare('DELETE FROM propuestas WHERE tipo = ?').run(que.tipo)
+    } else if (que.tipo) db.prepare('DELETE FROM propuestas WHERE tipo = ?').run(que.tipo)
     else db.exec('DELETE FROM propuestas')
   })
 }

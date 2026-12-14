@@ -18,10 +18,10 @@ const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? p
 
 /** Las pantallas, por el `data-page` de la barra lateral (las de la Biblioteca, por el texto del renglón). */
 export const PANTALLAS: { clave: string; barra?: string; biblioteca?: string }[] = [
-  { clave: 'home', barra: 'home' }, { clave: 'escuchando', barra: 'escuchando' }, { clave: 'problemas', barra: 'problemas' },
-  { clave: 'progress', barra: 'progress' }, { clave: 'stats', barra: 'stats' }, { clave: 'space', barra: 'space' },
+  { clave: 'home', barra: 'home' }, { clave: 'escuchando', barra: 'escuchando' },
+  { clave: 'stats', barra: 'stats' }, { clave: 'space', barra: 'space' },
   { clave: 'musica', biblioteca: 'Todo|All' },
-  { clave: 'tidy', barra: 'tidy' }, { clave: 'online', barra: 'online' }, { clave: 'dups', barra: 'dups' }, { clave: 'organize', barra: 'organize' },
+  { clave: 'tidy', barra: 'tidy' }, { clave: 'generos', barra: 'generos' }, { clave: 'dups', barra: 'dups' }, { clave: 'organize', barra: 'organize' },
   { clave: 'albums', barra: 'albums' }, { clave: 'comprimidos', barra: 'comprimidos' }, { clave: 'tracklist', barra: 'tracklist' },
   { clave: 'wishlist', barra: 'wishlist' }, { clave: 'inbox', barra: 'inbox' }, { clave: 'volumen', barra: 'volumen' }, { clave: 'silencios', barra: 'silencios' },
   { clave: 'requests', barra: 'requests' }, { clave: 'folderpl', barra: 'folderpl' }, { clave: 'carry', barra: 'carry' },
@@ -36,8 +36,9 @@ export const MEDIR = `(() => {
   const W = innerWidth, H = innerHeight
   const mr = main.getBoundingClientRect()
   const txt = (el) => (el.innerText || el.getAttribute('aria-label') || el.title || '').trim().replace(/\\s+/g, ' ').slice(0, 60)
-  // el botón principal: el primer botón lleno (no fantasma, no peligro, no chico) de la pantalla
-  const prim = [...main.querySelectorAll('button.btn:not(.ghost):not(.danger):not(.small)')].find(vis)
+  // el botón principal: el primer botón lleno (no fantasma, no peligro, no chico) de la pantalla que se puede tocar
+  // (uno apagado, «No queda nada por buscar» o el de una lista sin nada tildado, no es lo que hay que encontrar)
+  const prim = [...main.querySelectorAll('button.btn:not(.ghost):not(.danger):not(.small):not(:disabled)')].find(vis)
   let principal = null
   if (prim) { const r = prim.getBoundingClientRect(); principal = { texto: txt(prim), arriba: Math.round(r.top), abajo: Math.round(r.bottom), aLaVista: r.top >= mr.top && r.bottom <= Math.min(H, mr.bottom) && r.right <= W } }
   // ¿algo se sale por la derecha? (sin contar lo que está adentro de algo que se desplaza de costado a propósito, como la tabla)
@@ -58,7 +59,12 @@ export const MEDIR = `(() => {
     if ((s.overflow === 'hidden' || s.overflowX === 'hidden' || s.textOverflow === 'ellipsis') && el.scrollWidth > el.clientWidth + 2) cortados.push(txt(el))
   }
   // controles encimados: dos botones o campos que se pisan (sin que uno esté adentro del otro)
-  const ctl = [...main.querySelectorAll('button, input, select, textarea, a')].filter(vis).map((el) => ({ el, r: el.getBoundingClientRect() })).filter((x) => x.r.bottom > 0 && x.r.top < H).slice(0, 400)
+  // lo que queda escondido adentro de una lista que se desplaza no pisa nada: se mide solo el pedazo que se ve
+  const aLaVista = (el) => { let r = el.getBoundingClientRect(); let t = r.top, b = r.bottom, l = r.left, d = r.right
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const s = getComputedStyle(p); if (s.overflow === 'visible' && s.overflowY === 'visible') continue
+      const q = p.getBoundingClientRect(); t = Math.max(t, q.top); b = Math.min(b, q.bottom); l = Math.max(l, q.left); d = Math.min(d, q.right) }
+    return { top: t, bottom: b, left: l, right: d } }
+  const ctl = [...main.querySelectorAll('button, input, select, textarea, a')].filter(vis).map((el) => ({ el, r: aLaVista(el) })).filter((x) => x.r.bottom - x.r.top > 4 && x.r.right - x.r.left > 4 && x.r.bottom > 0 && x.r.top < H).slice(0, 400)
   const encimados = []
   for (let i = 0; i < ctl.length && encimados.length < 6; i++) for (let j = i + 1; j < ctl.length && encimados.length < 6; j++) {
     const a = ctl[i], b = ctl[j]

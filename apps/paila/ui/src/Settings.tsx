@@ -22,7 +22,11 @@ import PasarDeCompu from './Mudanza'
 import Respaldos from './Respaldos'
 import Chequeo from './Chequeo'
 import NotasDeUso from './NotasDeUso'
+import PlacaPrueba from './PlacaPrueba'
+import { IntensityPicker } from './Intensity'
+import AvisoAcoustid from './AvisoAcoustid'
 import { CONFIG_SECCIONES, irASeccion, type PageKey } from './nav'
+import { OpcionAnalisisSolo, OpcionFlacNoche } from './analisisSolo'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const when = (iso: string) => fechaHora(iso, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -75,7 +79,7 @@ function KeyBox({ service, status, onChange }: { service: KeyService; status: Ke
       )}
       <div className="row">
         {/* idioma-ok */}
-        <input type="password" autoComplete="off" placeholder={service === 'lastfm' ? T.phLastfm : service === 'audd' ? T.phAudd : service === 'acoustid' ? T.phAcoustid : mode === 'token' ? T.phDiscogsToken : 'Consumer Key'} value={a} onChange={(e) => setA(e.target.value)} />
+        <input type="password" autoComplete="off" placeholder={service === 'audd' ? T.phAudd : service === 'acoustid' ? T.phAcoustid : service === 'acoustidUser' ? T.phAcoustidUsuario : mode === 'token' ? T.phDiscogsToken : 'Consumer Key'} value={a} onChange={(e) => setA(e.target.value)} />
         {/* idioma-ok */}
         {service === 'discogs' && mode === 'app' && <input type="password" autoComplete="off" placeholder="Consumer Secret" value={b} onChange={(e) => setB(e.target.value)} />}
         <Boton size="sm" disabled={busy || !ready} onClick={save}>{T.guardarYProbar}</Boton>
@@ -169,6 +173,15 @@ export default function Settings({ onGo }: { onGo: (p: PageKey) => void }) {
 
       <Casilla checked={avanzado} onChange={setAvanzado} label={T.avanzado} detail={T.avanzadoDetalle}
         info={T.avanzadoTip} />
+      {/* con el modo avanzado: medir si la placa de video separaría la voz más rápido (Separar voz sigue con el procesador) */}
+      {avanzado && <PlacaPrueba />}
+
+      {/* el análisis: si lo nuevo se analiza solo, en segundo plano, y cuánto trabaja PAILA al escuchar la música (la intensidad vivía
+          en la pantalla Análisis, que se sacó: M1) */}
+      <h4 id="cfg-analisis">{T.analisis}</h4>
+      <OpcionAnalisisSolo />
+      <OpcionFlacNoche />
+      <IntensityPicker />
 
       <h4 id="cfg-reproductor">{T.reproductor} <Info tip={`${T.atajosReproductor}\n${SHORTCUTS}`} /></h4>
       <AudioOutput />
@@ -193,6 +206,8 @@ export default function Settings({ onGo }: { onGo: (p: PageKey) => void }) {
         <div className="box">
           <div className="box-head"><b>Discogs</b><Info tip={T.discogsTip} /></div>
           <KeyBox service="discogs" status={st.discogs} onChange={setSt} />
+          {!st.discogs.own && <div className="small"><button type="button" className="link" onClick={() => void window.paila.onlineAbrirSitio('discogsClave')}>{T.sacarClaveDiscogs}</button></div>}
+          <div className="muted small">{T.discogsAviso}</div>
         </div>
         <div className="box">
           <div className="box-head"><b>AudD</b><Pildora>{T.opcional}</Pildora><Info tip={T.auddTip} /></div>
@@ -202,12 +217,11 @@ export default function Settings({ onGo }: { onGo: (p: PageKey) => void }) {
         </div>
         <div className="box">
           <div className="box-head"><b>AcoustID</b><Info tip={T.acoustidTip} /></div>
+          <AvisoAcoustid antes falta={st.acoustidFalta} />
+          <div className="small rotulo">{T.acoustidUsuario} <Info tip={T.acoustidUsuarioTip} /> <button type="button" className="link" onClick={() => void window.paila.onlineAbrirSitio('acoustidClave')}>{T.sacarClaveAcoustid}</button></div>
+          <KeyBox service="acoustidUser" status={st.acoustidUser} onChange={setSt} />
+          <div className="small rotulo">{T.acoustidApp}</div>
           <KeyBox service="acoustid" status={st.acoustid} onChange={setSt} />
-        </div>
-        <div className="box">
-          <div className="box-head"><b>Last.fm</b><Pildora>{T.opcional}</Pildora><Info tip={T.lastfmTip} /></div>
-          <div className="choice-body keybox small muted">{T.lastfmDetalle}</div>
-          <KeyBox service="lastfm" status={st.lastfm} onChange={setSt} />
         </div>
       </>)}
 

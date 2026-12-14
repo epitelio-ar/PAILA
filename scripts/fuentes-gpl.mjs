@@ -12,6 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { MPV } from './mpv-bajar.mjs'
 import { MPV_MAC } from './mpv-mac.mjs'
+import { SOCKSEEK_FIJADO, VERSION_SOCKSEEK } from './preparar-instalador.mjs'
 
 const raiz = path.resolve(import.meta.dirname, '..')
 
@@ -54,10 +55,14 @@ async function sockseek(salida) {
   try {
     const dir = path.join(tmp, 'sockseek-napia-fuente')
     fs.mkdirSync(dir)
-    await bajar(codeload('fiso64/sockseek', 'refs/tags/v3.1.0'), path.join(dir, 'sockseek-3.1.0.tar.gz'))
-    await bajar(codeload('jpdillingham/Soulseek.NET', 'refs/tags/10.0.2'), path.join(dir, 'Soulseek.NET-10.0.2.tar.gz'))
+    // la versión fijada, por su commit, revisada con su huella (la misma que revisan armar.ps1 y armar.sh)
+    for (const [nombre, f] of [['sockseek-3.1.0', SOCKSEEK_FIJADO.sockseek], ['Soulseek.NET-10.0.2', SOCKSEEK_FIJADO.soulseekNet]]) {
+      const dest = path.join(dir, nombre + '.tar.gz')
+      await bajar(codeload(f.repo, f.commit), dest)
+      if (sha(dest) !== f.sha256) throw new Error(`${f.repo} ${f.commit} no es el fijado (huella ${sha(dest)}): ver apps/napia/sockseek-freno/ACTUALIZAR.md`)
+    }
     const freno = path.join(raiz, 'apps', 'napia', 'sockseek-freno')
-    for (const f of ['freno.patch', 'armar.ps1', 'armar.sh', 'LEEME.md']) fs.copyFileSync(path.join(freno, f), path.join(dir, f))
+    for (const f of ['freno.patch', 'conexion.patch', 'compartir.patch', 'clave.patch', 'elegir.patch', 'armar.ps1', 'armar.sh', 'LEEME.md', 'ACTUALIZAR.md']) fs.copyFileSync(path.join(freno, f), path.join(dir, f))
     for (const f of fs.readdirSync(path.join(raiz, 'apps', 'napia', 'recursos', 'sockseek')).filter((f) => f.endsWith('.txt'))) {
       fs.copyFileSync(path.join(raiz, 'apps', 'napia', 'recursos', 'sockseek', f), path.join(dir, f))
     }
@@ -82,8 +87,9 @@ ffmpeg-6.1.1-gyan-configuracion.txt
   versión de cada biblioteca que llevan adentro. De ${GYAN_README}
 
 sockseek-napia-fuente.tar.gz
-  El sockseek con freno de NAPIA (versión 3.1.0-napia.2): sockseek 3.1.0 y Soulseek.NET 10.0.2 sin tocar, el parche
-  freno.patch que les aplica PAILA, los scripts que lo arman (armar.ps1 en Windows, armar.sh en Mac) y sus licencias.
+  El sockseek con freno de NAPIA (versión ${VERSION_SOCKSEEK}): sockseek 3.1.0 y Soulseek.NET 10.0.2 sin tocar (commits
+  ${SOCKSEEK_FIJADO.sockseek.commit} y ${SOCKSEEK_FIJADO.soulseekNet.commit}), los parches freno.patch,
+  conexion.patch, compartir.patch, clave.patch y elegir.patch que les aplica PAILA, los scripts que lo arman (armar.ps1 en Windows, armar.sh en Mac) y sus licencias.
 
 ${SUMAS}: la huella de cada archivo.
 `

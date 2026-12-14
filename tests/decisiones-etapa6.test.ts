@@ -1,35 +1,36 @@
 // Las decisiones del autor sobre la etapa 6 (MASTERPLAN-5, 13/11/2026): una prueba por punto.
-//  7. El Tracklist de sets vive solo en la pestaña DJ.
-//  8. El grupo «Herramientas» de la barra lateral arranca cerrado.
+//  7. El Tracklist de sets vivía solo en la pestaña DJ. Reemplazada el 13/12 (D199, D200): es Track ID y lo ve todo el mundo, en Herramientas.
+//  8. El grupo «Herramientas» arrancaba cerrado. Reemplazada el 13/12 (D200): tiene Track ID y Separar voz, que van a la vista.
 //  9. «Rajatabla» pasa a llamarse «Estricto» en los textos, sin cambiar la clave guardada.
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { NAV_GROUPS } from '../apps/paila/ui/src/nav'
-import { SECCIONES, SOLO_DJ, partesDe } from '../apps/paila/ui/src/secciones'
-import { DEFAULT_PROFILE, PROFILES, rulesOf } from '../packages/shared/tidy-profiles'
+import { HERRAMIENTAS, SECCIONES, SOLO_DJ, partesDe } from '../apps/paila/ui/src/secciones'
+import { DEFAULT_PROFILE, PROFILES, perfilRecomendado, perfilesVisibles, rulesOf } from '../packages/shared/tidy-profiles'
 import { ponerIdioma } from '../packages/shared/idioma'
 
 const UI = path.join(__dirname, '..', 'apps', 'paila', 'ui', 'src')
 
-describe('etapa 6, decisión 7: el Tracklist de sets solo en DJ', () => {
-  it('está en el grupo DJ de la navegación y en ningún otro', () => {
+describe('etapa 6, decisión 7, reemplazada por D200: Track ID a la vista de todos', () => {
+  it('está en el grupo de herramientas de la navegación y en ningún otro', () => {
     const donde = NAV_GROUPS.filter((g) => g.items.some((i) => i.page === 'tracklist')).map((g) => g.id)
-    expect(donde).toEqual(['dj'])
+    expect(donde).toEqual(['sueltas'])
   })
-  it('es parte de la pestaña DJ, se ve solo con las herramientas para DJ y no está en ninguna otra pestaña', () => {
+  it('no depende de la Vista de DJ ni es parte de ninguna pestaña: vive en Herramientas', () => {
     const en = SECCIONES.filter((s) => s.partes.includes('tracklist') || s.detalle?.includes('tracklist')).map((s) => s.id)
-    expect(en).toEqual(['dj'])
-    expect(SOLO_DJ.has('tracklist')).toBe(true)
+    expect(en).toEqual([])
+    expect(SOLO_DJ.has('tracklist')).toBe(false)
+    expect(HERRAMIENTAS).toContain('tracklist')
     for (const s of SECCIONES) expect(partesDe(s, false), s.id).not.toContain('tracklist')
   })
 })
 
-describe('etapa 6, decisión 8: Herramientas arranca cerrado', () => {
+describe('etapa 6, decisión 8, reemplazada por D200: Herramientas arranca abierto', () => {
   const src = fs.readFileSync(path.join(UI, 'Sidebar.tsx'), 'utf8')
-  it('el grupo «herramientas» se declara cerrado de fábrica', () => {
+  it('el grupo «herramientas» ya no se declara cerrado de fábrica (Track ID y Separar voz quedan a la vista)', () => {
     const g = /<Group\s+id="herramientas"[^>]*>/.exec(src)?.[0] ?? ''
-    expect(g).toMatch(/\bcerradoDeFabrica\b/)
+    expect(g).not.toMatch(/\bcerradoDeFabrica\b/)
   })
   it('sin nada guardado un grupo cerradoDeFabrica arranca plegado (y recuerda lo que la persona hizo)', () => {
     expect(src).toMatch(/v == null \? cerradoDeFabrica/)
@@ -52,5 +53,22 @@ describe('etapa 6, decisión 9: Rajatabla → Estricto', () => {
       const textos = fs.readFileSync(f, 'utf8').split(/\r?\n/).filter((l) => /Rajatabla/.test(l) && !/^\s*\/\//.test(l) && !/'rajatabla'|RAJATABLA/.test(l))
       expect(textos, path.basename(f)).toEqual([])
     }
+  })
+})
+
+describe('D121b: los otros perfiles de nombres, al modo avanzado', () => {
+  it('de fábrica se ve uno solo: Oficial si ya se buscó en internet, si no Prolijo', () => {
+    expect(perfilesVisibles(true, 'oficial', false).map((p) => p.key)).toEqual(['oficial'])
+    expect(perfilesVisibles(false, 'prolijo', false).map((p) => p.key)).toEqual(['prolijo'])
+    expect(perfilRecomendado(true)).toBe('oficial')
+    expect(perfilRecomendado(false)).toBe('prolijo')
+  })
+  it('lo que la persona ya había elegido no se le esconde, y a medida (sin perfil) muestra solo el recomendado', () => {
+    expect(perfilesVisibles(false, 'rajatabla', false).map((p) => p.key)).toEqual(['prolijo', 'rajatabla'])
+    expect(perfilesVisibles(true, 'minimo', false).map((p) => p.key)).toEqual(['minimo', 'oficial'])
+    expect(perfilesVisibles(false, null, false).map((p) => p.key)).toEqual(['prolijo'])
+  })
+  it('con el modo avanzado se ven los cuatro', () => {
+    expect(perfilesVisibles(false, null, true).map((p) => p.key)).toEqual(['minimo', 'prolijo', 'rajatabla', 'oficial'])
   })
 })

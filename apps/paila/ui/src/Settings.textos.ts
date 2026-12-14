@@ -18,10 +18,18 @@ export const T = textos({
     es: "El 'token' que da Discogs en Configuración → Desarrolladores → Generar código personal. Sirve igual para buscar.",
     en: "The 'token' Discogs gives you under Settings → Developers → Generate personal access token. It works just as well for searching.",
   },
-  phLastfm: { es: 'Clave de Last.fm (API key)', en: 'Last.fm API key' },
   phAudd: { es: 'Clave de AudD', en: 'AudD key' },
   phAcoustid: { es: 'Clave de aplicación de AcoustID', en: 'AcoustID application key' },
   phDiscogsToken: { es: 'Código personal de Discogs', en: 'Discogs personal token' },
+  phAcoustidUsuario: { es: 'Tu clave personal de AcoustID', en: 'Your personal AcoustID key' },
+  acoustidApp: { es: 'Clave de aplicación', en: 'Application key' },
+  acoustidUsuario: { es: 'Tu clave personal (gratis)', en: 'Your personal key (free)' },
+  acoustidUsuarioTip: {
+    es: 'Desde el 1 de enero de 2027 AcoustID pide, además de la clave de la aplicación, la de cada persona que lo usa. Es gratis: entrá a acoustid.org/api-key con tu cuenta (de Google o de MusicBrainz), copiá «Your API key» y pegala acá. Sirve para cualquier programa. Se manda solo a AcoustID, en cada búsqueda por huella.',
+    en: 'From 1 January 2027 AcoustID asks, besides the application key, for the key of each person who uses it. It is free: go to acoustid.org/api-key with your account (Google or MusicBrainz), copy "Your API key" and paste it here. It works with any program. It is sent only to AcoustID, with each fingerprint search.',
+  },
+  sacarClaveAcoustid: { es: 'Sacar mi clave en acoustid.org', en: 'Get my key at acoustid.org' },
+  sacarClaveDiscogs: { es: 'Crear mi clave en discogs.com', en: 'Create my key at discogs.com' },
   guardarYProbar: { es: 'Guardar y probar', en: 'Save and test' },
   probando: { es: 'Probando…', en: 'Testing…' },
   probar: { es: 'Probar', en: 'Test' },
@@ -42,8 +50,8 @@ export const T = textos({
   origenImportado: { es: 'importado', en: 'imported' },
   origenAMano: { es: 'lo agregaste acá', en: 'you added it here' },
   dicIntro: {
-    es: 'Cada vez que corregís el nombre de un artista (en la tabla, en Editar varios o aceptando algo de "para mirar a mano"), PAILA se lo acuerda y el asistente **Arreglar nombres y tags** lo propone solo en los demás temas (regla "Tu diccionario de artistas"). Solo aprende correcciones del mismo nombre ("Balvin" → "J Balvin"); si cambiás a otro artista, no. Una línea "X → X" quiere decir "así está bien".',
-    en: 'Every time you correct an artist\'s name (in the table, in Edit several, or by accepting something from "to check by hand"), PAILA remembers it and the **Fix names and tags** assistant suggests it by itself on your other tracks (the "Your artist dictionary" rule). It only learns corrections of the same name ("Balvin" → "J Balvin"); if you change it to a different artist, it doesn\'t. A line "X → X" means "this is fine as it is".',
+    es: 'Cada vez que corregís el nombre de un artista (en la tabla, en Editar varios o aceptando algo de "para mirar a mano"), PAILA se lo acuerda y el asistente **Nombres y tags** lo propone solo en los demás temas (regla "Tu diccionario de artistas"). Solo aprende correcciones del mismo nombre ("Balvin" → "J Balvin"); si cambiás a otro artista, no. Una línea "X → X" quiere decir "así está bien".',
+    en: 'Every time you correct an artist\'s name (in the table, in Edit several, or by accepting something from "to check by hand"), PAILA remembers it and the **Names and tags** assistant suggests it by itself on your other tracks (the "Your artist dictionary" rule). It only learns corrections of the same name ("Balvin" → "J Balvin"); if you change it to a different artist, it doesn\'t. A line "X → X" means "this is fine as it is".',
   },
   phComoAparece: { es: 'Como aparece (Balvin)', en: 'As it appears (Balvin)' },
   phComoDebe: { es: 'Como tiene que ser (J Balvin)', en: 'How it should be (J Balvin)' },
@@ -65,16 +73,17 @@ export const T = textos({
     en: 'How it looks and in which language, the sound, backups, internet keys, your artist dictionary, moving PAILA to another computer and updates.',
   },
   indice: { es: 'Secciones de Configuración', en: 'Settings sections' },
-  prenderHerramientas: { es: 'Prender las herramientas', en: 'Turn on the tools' },
+  prenderHerramientas: { es: 'Prender la Vista de DJ', en: 'Turn on the DJ view' },
   prenderDetalle: {
-    es: 'BPM y tono en la tabla y en la ficha, la pestaña DJ (programas de DJ, armar un set, separar voz, tracklist de sets) y el rango de BPM por género. También se prenden y se apagan con Ctrl+K.',
-    en: 'BPM and key in the table and in the track details, the DJ tab (DJ software, building a set, separating vocals, set tracklists) and the BPM range per genre. You can also turn them on and off with Ctrl+K.',
+    es: 'BPM, tono, energía, grilla y cue points en la tabla y en la ficha, «Armar un set» y «Programas de DJ» en la pestaña Playlists, y el rango de BPM por género. También se prende y se apaga con Ctrl+K.',
+    en: 'BPM, key, energy, beat grid and cue points in the table and in the track details, "Build a set" and "DJ software" in the Playlists tab, and the BPM range per genre. You can also turn it on and off with Ctrl+K.',
   },
   prenderAviso: {
     es: 'Al prender o apagar, las columnas de la tabla vuelven a las de fábrica (las cambiás con el botón ⋯ de la tabla). Nada se pierde: lo que deja de verse sigue disponible con Ctrl+K.',
-    en: 'When you turn them on or off, the table columns go back to the defaults (you change them with the ⋯ button on the table). Nothing is lost: whatever gets hidden is still available with Ctrl+K.',
+    en: 'When you turn it on or off, the table columns go back to the defaults (you change them with the ⋯ button on the table). Nothing is lost: whatever gets hidden is still available with Ctrl+K.',
   },
   pantalla: { es: 'Pantalla', en: 'Display' },
+  analisis: { es: 'Análisis', en: 'Analysis' },
   estilo: { es: 'Estilo', en: 'Style' },
   estiloTip: {
     es: 'Cómo se ve PAILA (y NAPIA, que lo hereda). Los dos son oscuros y hacen lo mismo: cambia el dibujo, no lo que podés hacer.',
@@ -102,8 +111,8 @@ export const T = textos({
   },
   avanzado: { es: 'Modo avanzado', en: 'Advanced mode' },
   avanzadoDetalle: {
-    es: 'Suma a la barra lateral el inspector de un tema (los datos crudos), la cola del análisis y el registro de operaciones. Para quien programa o usa agentes de código.',
-    en: 'Adds to the sidebar the track inspector (the raw data), the analysis queue and the operations log. For people who code or use coding agents.',
+    es: 'Suma a la barra lateral el inspector de un tema (los datos crudos), la cola del análisis y el registro de operaciones, y acá abajo la prueba de la placa de video. Para quien programa o usa agentes de código.',
+    en: 'Adds to the sidebar the track inspector (the raw data), the analysis queue and the operations log, and the graphics card test right below. For people who code or use coding agents.',
   },
   avanzadoTip: {
     es: 'Solo muestra más cosas: no cambia cómo trabaja PAILA ni toca tus archivos. Viene apagado. También se prende y apaga con Ctrl+K.',
@@ -133,8 +142,13 @@ export const T = textos({
     en: 'Use Deezer to confirm names and titles (as the labels enter them). PAILA asks it a little at a time, at a relaxed pace.',
   },
   discogsTip: {
-    es: 'Lo mejor para electrónica, cumbia y vinilos. Con clave permite 60 búsquedas por minuto. La clave de aplicación (Consumer Key y Secret) se crea en discogs.com → Configuración → Desarrolladores → Crear una aplicación; el código personal, en la misma página.',
-    en: 'Best for electronic music, cumbia and vinyl. With a key it allows 60 searches per minute. The application key (Consumer Key and Secret) is created at discogs.com → Settings → Developers → Create an application; the personal token, on the same page.',
+    es: 'Lo mejor para electrónica, cumbia y vinilos. Con clave permite 60 búsquedas por minuto. Va con tu clave: PAILA ya no trae una propia, porque Discogs pide que la de cada programa no se reparta. El código personal (lo más fácil) o la clave de aplicación (Consumer Key y Secret) se crean gratis en discogs.com → Configuración → Desarrolladores. Lo que trae Discogs se guarda 6 horas, como piden sus condiciones; después se vuelve a preguntar.',
+    en: 'Best for electronic music, cumbia and vinyl. With a key it allows 60 searches per minute. It uses your key: PAILA no longer ships one, because Discogs asks that each program\'s key not be handed out. The personal token (easiest) or the application key (Consumer Key and Secret) are created for free at discogs.com → Settings → Developers. What Discogs returns is kept for 6 hours, as its terms ask; after that it is asked again.',
+  },
+  // lo pide Discogs a cada programa que usa su API, con esta frase (condiciones de uso, consultadas el 14/12/2026)
+  discogsAviso: {
+    es: 'PAILA usa la API de Discogs, pero no tiene relación con Discogs ni Discogs la respalda (This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs).',
+    en: 'This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs.',
   },
   auddTip: {
     es: "Reconocedor tipo Shazam: escucha 15 segundos del medio del tema. Solo se usa para los temas sin nombre que no reconocieron MusicBrainz, Deezer, Discogs ni AcoustID. Lo que encuentra va a 'para mirar a mano'. La clave se saca en audd.io (Dashboard); es un servicio pago por uso.",
@@ -147,14 +161,6 @@ export const T = textos({
   acoustidTip: {
     es: 'Reconoce un tema por su sonido (su huella acústica), aunque no tenga nombre ni tags. La clave de aplicación se pide gratis en acoustid.org → Applications → Register.',
     en: 'Recognizes a track by its sound (its acoustic fingerprint), even if it has no name or tags. The application key is free at acoustid.org → Applications → Register.',
-  },
-  lastfmTip: {
-    es: "Las etiquetas que la gente le pone a cada tema y a cada artista en Last.fm. PAILA las usa para proponer el género, junto con los estilos de Discogs, y solo toma las que son géneros (nada de 'seen live' o 'favorites'). Desde diciembre de 2026 Last.fm solo atiende a cuentas Pro (pagas): si tenés Pro, pedí la clave (API key) en last.fm/api/account/create y pegala acá; la 'Shared secret' no hace falta. Sin esta clave, los géneros salen solo de Discogs.",
-    en: "The tags people put on each track and each artist on Last.fm. PAILA uses them to suggest the genre, together with Discogs styles, and only takes the ones that are genres (no 'seen live' or 'favorites'). Since December 2026 Last.fm only serves Pro (paid) accounts: if you have Pro, get the key (API key) at last.fm/api/account/create and paste it here; the 'Shared secret' isn't needed. Without this key, genres come only from Discogs.",
-  },
-  lastfmDetalle: {
-    es: 'Para proponer el género de los temas que no lo tienen (Completar desde internet → Género). Se manda solo el artista y el título. Hace falta una cuenta Pro de Last.fm.',
-    en: 'To suggest the genre of tracks that have none (Fill in from the internet → Genre). Only the artist and the title are sent. It needs a Last.fm Pro account.',
   },
   dicTitulo: { es: 'Diccionario de artistas', en: 'Artist dictionary' },
   dicTip: { es: 'Tus correcciones de nombres de artistas, para que PAILA las aplique sola en los demás temas.', en: "Your corrections to artist names, so PAILA applies them by itself on your other tracks." },

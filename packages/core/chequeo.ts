@@ -9,8 +9,8 @@ import { TIP_FIREWALL, textoFirewall } from '@paila/shared/firewall'
 import { lista, num } from '@paila/shared/idioma'
 import { T } from './chequeo.textos'
 
-export type ClaveServicio = 'discogs' | 'acoustid' | 'lastfm'
-export const SERVICIO: Record<ClaveServicio, string> = { discogs: 'Discogs', acoustid: 'AcoustID', lastfm: 'Last.fm' }
+export type ClaveServicio = 'discogs' | 'acoustid'
+export const SERVICIO: Record<ClaveServicio, string> = { discogs: 'Discogs', acoustid: 'AcoustID' }
 
 export interface Sondas {
   /** ¿El programa contesta (`-version`)? */
@@ -83,7 +83,7 @@ export function controlEspacio(discos: { disco: string; libre: number | null }[]
     [{ tipo: 'ir', etiqueta: T.irEspacio, pagina: 'space' }, { tipo: 'ir', etiqueta: T.irPapelera, pagina: 'trash' }])
 }
 
-const TIP_CLAVE: Record<ClaveServicio, () => string> = { discogs: () => T.discogsTip, acoustid: () => T.acoustidTip, lastfm: () => T.lastfmTip }
+const TIP_CLAVE: Record<ClaveServicio, () => string> = { discogs: () => T.discogsTip, acoustid: () => T.acoustidTip }
 export function controlClave(s: ClaveServicio, r: Awaited<ReturnType<Sondas['clave']>>): Control {
   const n = SERVICIO[s]
   const c = (estado: Control['estado'], resumen: string, detalle: string[] = [], arreglos: ArregloControl[] = []) => control(`clave-${s}`, estado, T.clave(n), TIP_CLAVE[s](), resumen, detalle, arreglos)
@@ -142,7 +142,7 @@ export async function chequearUno(id: ControlId, e: EntradaChequeo, s: Sondas): 
       for (const d of [e.datos, ...e.raices.filter((r) => r.available).map((r) => r.path)]) if (!dirs.has(discoDe(d))) dirs.set(discoDe(d), d)
       return controlEspacio(await Promise.all([...dirs].map(async ([disco, dir]) => ({ disco, libre: await s.libre(dir) }))))
     }
-    case 'clave-discogs': case 'clave-acoustid': case 'clave-lastfm': {
+    case 'clave-discogs': case 'clave-acoustid': {
       const sv = id.slice(6) as ClaveServicio
       return controlClave(sv, await s.clave(sv))
     }
@@ -153,7 +153,7 @@ export async function chequearUno(id: ControlId, e: EntradaChequeo, s: Sondas): 
   }
 }
 
-export const CONTROLES: ControlId[] = ['programas', 'datos', 'carpetas', 'espacio', 'base', 'musicbrainz', 'clave-discogs', 'clave-acoustid', 'clave-lastfm', 'napia-firewall', 'napia-puerto']
+export const CONTROLES: ControlId[] = ['programas', 'datos', 'carpetas', 'espacio', 'base', 'musicbrainz', 'clave-discogs', 'clave-acoustid', 'napia-firewall', 'napia-puerto']
 
 /** Todos los controles a la vez, en su orden; `alTerminar` recibe cada uno apenas está (para ir mostrándolos). */
 export async function chequear(e: EntradaChequeo, s: Sondas, alTerminar?: (c: Control) => void): Promise<Control[]> {

@@ -9,6 +9,8 @@ export const T = textos({
     es: 'Temas que tenés pero suenan peor de lo que podrían: un MP3 muy comprimido (de pocos kbps), un falso sin pérdida (un "FLAC" que por dentro es un MP3) o uno inflado (guardado como si fuera mejor de lo que es). PAILA los escuchó todos; acá dice cómo suena cada uno, del que peor suena al que mejor.',
     en: "Tracks you have that sound worse than they could: a heavily compressed (low-kbps) MP3, a fake lossless (a \"FLAC\" that's really an MP3) or an inflated one (saved as if it were better than it is). PAILA listened to all of them; here it says how each one sounds, from the worst-sounding to the best.",
   },
+  // sin música, «todo está en buena calidad» era mentira (pasada de diseño, 13/12)
+  malSinMusica: { es: 'Todavía no hay música en tu carpeta para escuchar.', en: 'There is no music in your folder to listen to yet.' },
   malNada: { es: 'Nada suena mal: todo está en buena calidad.', en: 'Nothing sounds bad: everything is in good quality.' },
   mandarMal: { es: (k: number) => `Buscar mejores con NAPIA: ${k === 1 ? 'el que suena mal' : `los ${num(k)} que suenan mal`}`, en: (k: number) => `Find better ones with NAPIA: ${k === 1 ? 'the one that sounds bad' : `the ${num(k)} that sound bad`}` },
   mandarTip: {

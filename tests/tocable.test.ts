@@ -33,9 +33,6 @@ describe('buscar por nota', () => {
 })
 
 describe('las partes tocables están conectadas', () => {
-  it('Análisis: cada nota con temas es un botón que busca esa nota', () => {
-    expect(src('Progress.tsx')).toMatch(/className="gbar tocable"[^>]*onClick=\{\(\) => buscarNota\(g\)\}/)
-  })
   it('Escuchando: la tapa y el título abren la ficha; el artista y el disco, la biblioteca', () => {
     const s = src('Escuchando.tsx')
     expect(s).toMatch(/esc-figu tocable" onClick=\{ficha\}/)
@@ -76,27 +73,6 @@ describe('Organizar ya no pide aplicar los nombres primero (la vuelta 3, resuelt
   })
 })
 
-describe('Análisis: la barra grande sigue a la pasada que corre', () => {
-  it('con todo escuchado y una pasada aparte en marcha, la barra y el texto son de esa pasada (no quedan en 100 %)', () => {
-    const s = src('Progress.tsx')
-    expect(s).toMatch(/const enPasada = !!d && d\.done >= d\.total && scan\.running && scan\.job === 'analysis' && scan\.toProbe > 0/)
-    expect(s).toMatch(/const pct = enPasada \? Math\.round\(\(scan\.probed \* 100\) \/ scan\.toProbe\)/)
-    expect(s).toMatch(/enPasada \? T\.avancePasada\(/)
-  })
-})
-
-describe('Completar desde internet: secciones plegadas', () => {
-  it('abre la primera que falta; la que elegís manda; 0 = todas cerradas', async () => {
-    const { primeraAbierta } = await import('../apps/paila/ui/src/Plegable')
-    const listo = { listo: true, texto: 'listo' }, falta = { listo: false, texto: 'faltan 6 búsquedas' }
-    expect(primeraAbierta(null, [listo, falta, falta])).toBe(2)
-    expect(primeraAbierta(null, [listo, listo, listo])).toBeNull()
-    expect(primeraAbierta(null, [undefined, falta])).toBe(2)
-    expect(primeraAbierta(3, [falta, falta, falta])).toBe(3)
-    expect(primeraAbierta(0, [falta])).toBe(0)
-  })
-})
-
 describe('El pie de la barra lateral: Configuración, Historial, Papelera y tus discos', () => {
   it('los tres botones llevan su nombre, y cada disco dice cuál es y se puede expulsar si es externo', () => {
     expect(src('Sidebar.tsx')).toMatch(/<span className="side-pie-label">\{it\.label\}<\/span>/)
@@ -120,7 +96,7 @@ describe('La barra de arriba: una cosa por vez, sin cartelitos para cerrar', () 
     expect(src('styles/marco.css')).toMatch(/\.toasts \{ top: auto; bottom: calc\(80px \+ 26px \+ 14px\); \}/)
   })
   it('las pantallas que proponen se enteran cuando cambian los Cambios pendientes', () => {
-    for (const f of ['Online.tsx', 'Genres.tsx', 'OfficialNames.tsx', 'Tidy.tsx']) expect(src(f)).toMatch(/useAlCambiarCambios\(/)
+    for (const f of ['DiscoAnioPista.tsx', 'Genres.tsx', 'OfficialNames.tsx', 'Tidy.tsx']) expect(src(f)).toMatch(/useAlCambiarCambios\(/)
     expect(src('hooks/useChanges.ts')).toMatch(/window\.dispatchEvent\(new Event\(CAMBIOS\)\)/)
   })
 })

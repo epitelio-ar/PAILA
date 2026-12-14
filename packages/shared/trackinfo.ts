@@ -30,7 +30,7 @@ export const hasFlag = (t: Track, ...flags: string[]) => !!t.flags && t.flags.sp
 
 export const GRADES: Grade[] = ['A+', 'A', 'B', 'C', 'D', 'F']
 
-export type ProblemKey = 'fake_lossless' | 'as_recorded' | 'mp3like' | 'upscaled' | 'fake_hires' | 'low' | 'damaged' | 'no_tags' | 'rekordbox' | 'bpm_doubtful' | 'missing' | 'silence'
+export type ProblemKey = 'fake_lossless' | 'as_recorded' | 'mp3like' | 'upscaled' | 'fake_hires' | 'low' | 'damaged' | 'no_tags' | 'rekordbox' | 'bpm_doubtful' | 'missing' | 'silence' | 'fake_stereo' | 'no_grid'
 
 /** Un tema que desapareció del disco cuenta solo como "Desaparecido": lo que ya no está no suena mal ni se puede arreglar. */
 const esta = (f: (t: Track) => boolean) => (t: Track) => !t.missing && f(t)
@@ -51,13 +51,17 @@ export const PROBLEM_TESTS: Record<ProblemKey, (t: Track) => boolean> = {
   rekordbox: esta((t) => ['wma', 'ogg', 'oga', 'opus', 'webm'].includes(t.ext)),
   bpm_doubtful: esta((t) => hasFlag(t, 'bpm_doubtful')),
   silence: esta((t) => hasFlag(t, 'silence_start', 'silence_end')),
+  // los dos canales iguales: un mono copiado en los dos (core/analysis/grade.ts; V24h)
+  fake_stereo: esta((t) => hasFlag(t, 'fake_stereo')),
+  // sin grilla (para los programas de DJ): los que «Grilla y cues» puede calcular (sin error y de 20 s o más; core/gridrun.ts)
+  no_grid: esta((t) => !t.grid && !t.error && (t.duration ?? 0) >= 20),
 }
 
 /** El filtro de un problema; el de mala calidad sigue el ajuste "Cuenta como mala desde" (shared/nota-mala.ts). */
 export const problemTest = (k: ProblemKey, desde?: NotaDesde): ((t: Track) => boolean) =>
   k === 'low' && desde ? esta((t) => esMala(t.grade, desde)) : PROBLEM_TESTS[k]
 
-export type SortKey = 'order' | 'artist' | 'title' | 'album' | 'year' | 'genre' | 'format' | 'kbps' | 'sampleRate' | 'duration' | 'size' | 'folder' | 'grade' | 'bpm' | 'camelot' | 'energy'
+export type SortKey = 'order' | 'artist' | 'title' | 'album' | 'year' | 'genre' | 'format' | 'kbps' | 'sampleRate' | 'duration' | 'size' | 'folder' | 'grade' | 'bpm' | 'grid' | 'camelot' | 'energy'
 
 /** El valor por el que se ordena cada columna ('order' = la posición en la playlist, se ordena aparte). */
 export const SORT_VALUES: Record<Exclude<SortKey, 'order'>, (t: Track) => string | number> = {
@@ -65,6 +69,7 @@ export const SORT_VALUES: Record<Exclude<SortKey, 'order'>, (t: Track) => string
   title: (t) => display(t).title.toLowerCase(),
   grade: (t) => (t.grade ? GRADES.indexOf(t.grade) + 1 : 0),
   bpm: (t) => t.bpm || 0,
+  grid: (t) => (t.grid === 'v' ? 2 : t.grid === 'r' ? 1 : 0),
   camelot: (t) => (t.camelot ? parseInt(t.camelot) * 2 + (t.camelot.endsWith('B') ? 1 : 0) : 0),
   energy: (t) => t.energy || 0,
   album: (t) => (t.album || '').toLowerCase(),

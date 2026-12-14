@@ -4,6 +4,7 @@
 // Los que usan el mismo servicio de internet (MusicBrainz, Discogs: cada uno con su límite de pedidos) se ponen en fila
 // solos: el segundo queda "en fila" a la vista y arranca cuando termina el primero (prueba con personas, 28/10/2026).
 import { textos } from '@paila/shared/idioma'
+import type { JobFuente } from '@paila/shared/types'
 
 // Cómo terminó un proceso, como se ve en la lista (el nombre del proceso lo pone quien lo corre).
 const TXT = textos({
@@ -32,6 +33,8 @@ export interface JobState {
   problems: { name: string; error: string }[] // qué salió mal y con qué archivo
   /** En fila: espera a que termine `job` (su nombre), porque los dos usan `service`. null = ya arrancó. */
   waiting: { job: string; service: string } | null
+  /** Si trabaja con varias fuentes a la vez: el avance de cada una (ver JobFuente). */
+  fuentes?: JobFuente[]
 }
 
 export interface RunOpts {
@@ -41,7 +44,7 @@ export interface RunOpts {
 
 export interface JobHandle {
   /** Actualiza lo que muestra la interfaz (se envía como mucho unas 8 veces por segundo). */
-  update(patch: Partial<Pick<JobState, 'done' | 'parcial' | 'total' | 'current' | 'found' | 'errors' | 'problems'>>): void
+  update(patch: Partial<Pick<JobState, 'done' | 'parcial' | 'total' | 'current' | 'found' | 'errors' | 'problems' | 'fuentes'>>): void
   /** El usuario apretó Cancelar. */
   cancelled(): boolean
 }

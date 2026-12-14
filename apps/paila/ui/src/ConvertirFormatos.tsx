@@ -5,7 +5,7 @@ import type { DjTarget, Unreadable } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
 import { bytes, n } from './format'
 import { JobPanel, useJob } from './jobs'
-import { Boton, Rico } from '@paila/diseno'
+import { Boton, Rico, Cargando } from '@paila/diseno'
 import { T } from './Rekordbox.textos'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
 
@@ -43,7 +43,7 @@ export function ConvertirFormatos({ dj = false, onPlaylistsChanged }: { dj?: boo
     try { const r = await window.paila.djConvert(target); setConvRes({ hechos: T.convertidos(r.converted), fallados: r.failed, deshacer: 'historial' }); onPlaylistsChanged() } catch (e) { setMsg((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) }
   }
   return (<>
-    {!unread ? <div className="spinner" /> : !unread.length && !convJob ? <p className="muted small">{dj ? T.ninguno : C.ninguno}</p> : (
+    {!unread ? <Cargando /> : !unread.length && !convJob ? <p className="muted small">{dj ? T.ninguno : C.ninguno}</p> : (
       <div className="box">
         {unread.length > 0 && <div className="box-head"><b>{T.nTemas(unread.length)}</b><span className="muted small"> {byFormat.map(([k, c]) => `${n(c)} ${k}`).join(' · ')} · {bytes(unread.reduce((s, u) => s + u.size, 0))}</span></div>}
         <div className="box-row" style={{ gridTemplateColumns: '1fr', cursor: 'default' }}>
@@ -56,12 +56,13 @@ export function ConvertirFormatos({ dj = false, onPlaylistsChanged }: { dj?: boo
             <label><input type="radio" checked={target === 'mp3'} onChange={() => setTarget('mp3')} /> <Rico texto={dj ? T.mp3 : C.mp3} /></label>
             <label><input type="radio" checked={target === 'flac'} onChange={() => setTarget('flac')} /> <Rico texto={dj ? T.flac : C.flac} /></label>
           </div>
-          <p className="muted small">{T.convNota}</p>
         </>)}
         {convJob && <JobPanel job={convJob} unit={T.unidad} onDismiss={() => window.paila.dismissJob('djconvert')}>{convJob.running && <Boton variant="ghost" size="sm" disabled={convJob.cancelling} onClick={() => window.paila.cancelJob('djconvert')}>{T.cancelar}</Boton>}</JobPanel>}
         {convJob?.running || !unread.length ? null : (
           <div><ConfirmarBoton onSi={convert} deshacer="historial" pregunta={T.convertirPreg(unread.length, target === 'mp3' ? 'MP3 320' : 'FLAC')} aviso={<span className="small">{T.convertirAviso}</span>}>{T.convertir(unread.length)}</ConfirmarBoton></div>
         )}
+        {/* la nota va debajo del botón, que así se ve sin bajar en una notebook (recorrido del 11/12) */}
+        {unread.length > 0 && <p className="muted small">{T.convNota}</p>}
         </div>
       </div>
     )}

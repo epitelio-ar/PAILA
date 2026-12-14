@@ -61,3 +61,28 @@ describe('las cartas y los grupos', () => {
     expect(releer).not.toContain('avisar.current()')
   })
 })
+
+describe('en «Ordenar todo» hay un solo Aplicar verde', () => {
+  // dos botones verdes con números distintos (25 arriba, 512 abajo; auditoría de diseño del 11/12)
+  it('la barra de arriba, ahí, muestra solo lo que no es de Ordenar, dice qué cuenta y su botón no es el verde', () => {
+    expect(leer('App.tsx')).toMatch(/<ChangesBar[^>]*enOrdenar=\{page === 'ordenar'\}/)
+    const barra = leer('ChangesBar.tsx')
+    expect(barra).toContain('const pending = (enOrdenar ? aparteDeOrdenar(sinError) : sinError.filter((p) => !p.sola)).filter((p) => !p.sinTildar)')
+    expect(barra).toContain("variant={enOrdenar ? 'ghost' : 'aplicar'}")
+    expect(barra).toContain('onSi={() => apply(soloEsos)}')
+    expect(barra).toContain('enOrdenar ? T.aparte(n(pending.length), files + otros) : T.titulo(n(pending.length), files, otros)')
+    // y la pantalla sigue con el suyo, uno solo
+    expect(leer('Ordenar.tsx').match(/variant="aplicar"/g)).toHaveLength(1)
+  })
+})
+
+describe('fuera de Ordenar, la barra de arriba no ofrece como «Para aplicar» lo que nadie eligió', () => {
+  it('lo que Ordenar armó sola va en su renglón, con «Revisar en Ordenar» y sin Aplicar; el Inicio tampoco lo cuenta', () => {
+    const barra = leer('ChangesBar.tsx')
+    expect(barra).toContain('const propone = enOrdenar || sinPropone ? [] : sinError.filter((p) => p.sola)')
+    expect(barra).toContain('const pending = (enOrdenar ? aparteDeOrdenar(sinError) : sinError.filter((p) => !p.sola)).filter((p) => !p.sinTildar)')
+    expect(barra).toContain('const soloEsos = enOrdenar || propone.length ? pending.map((p) => p.id) : undefined')
+    expect(barra).toContain('{T.revisarEnOrdenar}')
+    expect(leer('App.tsx')).toContain('pendientes={pending.filter((p) => !p.sola).length}')
+  })
+})

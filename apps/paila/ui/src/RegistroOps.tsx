@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { avisarError } from './toast'
 import type { OpLogEntry } from '@paila/shared/types'
-import { Boton, Caja, Cabecera, Info, Pildora } from '@paila/diseno'
+import { Boton, Caja, Cabecera, Info, Pildora, Cargando } from '@paila/diseno'
 import { textos, fechaHora, cant } from '@paila/shared/idioma'
 
 const T = textos({
@@ -35,7 +35,7 @@ export default function RegistroOps() {
   const [solo, setSolo] = useState<'todo' | 'diario' | 'historial'>('todo')
   const cargar = () => window.paila.advOpLog().then(setR).catch(avisarError)
   useEffect(() => { void cargar() }, [])
-  if (!r) return <div className="page"><div className="center"><div className="spinner" /></div></div>
+  if (!r) return <div className="page"><Cabecera nivel={2} titulo={T.titulo} /><Cargando /></div>
   const ops = r.ops.filter((o) => solo === 'todo' || o.source === solo)
 
   return (

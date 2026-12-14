@@ -5,6 +5,24 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
 <!-- Para sumar una versión: una sección "## X.Y.Z · día/mes/año: título corto" arriba de todo, con puntos simples
      (sin jerga; si hace falta una palabra técnica, explicarla). Después: npm run version:subir -- X.Y.Z -->
 
+## 1.1.0 · 14/12/2026: PAILA analiza sola, NAPIA con una sola conexión y una pasada de diseño entera
+
+- **Los temas nuevos se analizan solos:** cuando llega música, PAILA la escucha de a poco, en segundo plano, sin trabar la compu. Si estás usando la compu va más despacio, con batería se pausa, y lo podés apagar en Configuración → Análisis.
+- **La mejor grilla a la vista:** si un tema tiene la grilla de Rekordbox y la de PAILA, se ve la que mejor cae en el golpe. La de PAILA también mejoró: menos líneas corridas y el 1 del compás en su lugar.
+- **NAPIA entra una sola vez a Soulseek:** busca, mira y baja por la misma conexión, sin cortes. Elige mejor de quién bajar (el FLAC entero antes que el liviano, lo lento al final) y con «Revisar la lista» podés ver tema por tema qué va a bajar antes de largar.
+- **Compartir en Soulseek, si querés:** elegís una carpeta solo de música y NAPIA la comparte con límites (2 subidas, sin saturar tu internet). Viene apagado.
+- **Separar voz, con mejores modelos:** los que se eligieron escuchando, más rápidos y más limpios, y separar en 4 partes deja cada tema en su carpeta.
+- **Track ID más preciso:** distingue instrumentales y acapellas, no confunde un loop con otro tema y les pone nombre a los temas sin nombre de tu biblioteca.
+- **Llevar toda tu música en carpetas** por artista y disco, para el pendrive, el auto o el celular.
+- **Ordenar por lo que se arregla:** Nombres y tags, Géneros y Tapas buscan en internet en el mismo lugar, con su franja de avance.
+- **Una pasada de diseño, pantalla por pantalla:** números que no se contradicen, nombres iguales a los de la barra, menos franjas arriba (lo último hecho se va solo a los 10 minutos), un solo botón para exportar una lista, los discos para completar en un solo lugar (Sonido → Te faltan), los destinos de Llevar en la barra de la izquierda, y en Duplicados lo que no borra va primero.
+- **Más seguro:** «Borrar definitivo» borra solo lo que creó ese Aplicar, y una base de una PAILA más nueva se abre solo para mirar.
+- **Más rápida:** la pantalla Ordenar aparece al instante (antes tardaba unos 7 segundos), Sonido ya no traba la ventana y NAPIA se abre enseguida.
+- **Tus FLAC, revisados de noche:** con la compu quieta y enchufada, PAILA comprueba que ningún FLAC esté dañado y te avisa si encuentra alguno. También podés revisarlos cuando quieras.
+- **El año original:** si un tema trae el año de una reedición o una recopilación (2008 en vez de 1982), PAILA te propone el año en que salió de verdad, sin tildar: decidís vos.
+- **Servicios de internet en regla:** AcoustID y Discogs con tu propia clave, guardada de forma segura, y cada dato dice de dónde salió. Last.fm se fue: sus reglas ahora piden una cuenta paga, y los géneros siguen saliendo de MusicBrainz y Discogs.
+- **Por dentro:** Electron 45, más nuevo y más seguro.
+
 ## 1.0.9 · 10/12/2026: NAPIA encuentra lo que antes daba 0, y Duplicados borra las dos
 
 - **Temas que siempre daban "nadie lo tiene":** Soulseek esconde algunas búsquedas (por ejemplo Gorillaz, o "Prince Purple Rain"). Ahora, si una búsqueda vuelve vacía, NAPIA la repite sola de otra forma y aparecen cientos de copias.

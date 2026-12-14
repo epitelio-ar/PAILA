@@ -2,9 +2,9 @@
 
 *English · [Castellano](AGENTS.es.md)*
 
-PAILA is a free desktop app (AGPL-3.0-or-later) for **anyone with a lot of music piled up**: see the real quality of each file, fix tags and folders, build playlists, find duplicates and free up space. The DJ features (BPM and key, beat grid, Rekordbox) are one part, not the center. NAPIA is its sibling: a panel for using sockseek (the program that downloads from Soulseek).
+PAILA is a free desktop app (AGPL-3.0-or-later) for **anyone with a lot of music piled up**: see the real quality of each file, fix tags and folders, build playlists and find duplicates (it also shows what takes up the disk, but freeing up space is not one of its promises: the author, 12/12). The DJ features (BPM and key, beat grid, Rekordbox) are one part, not the center. NAPIA is its sibling: a panel for using sockseek (the program that downloads from Soulseek).
 
-This guide is for any agent (Claude Code, Codex, Copilot, Cursor…) or person who writes code. It doesn't depend on any particular computer. The project's own docs, comments and code names are in Spanish (Rioplatense); the app speaks Spanish and English.
+This guide is for any coding agent or person who writes code. It doesn't depend on any particular computer. The project's own docs, comments and code names are in Spanish (Rioplatense); the app speaks Spanish and English.
 
 ## Before touching anything
 - `docs/MAPA.md`: one line per file. Look there and read only the piece you need: **every file starts with 1–2 lines saying what it does**.
@@ -25,7 +25,7 @@ This guide is for any agent (Claude Code, Codex, Copilot, Cursor…) or person w
 7. Privacy: what goes out to the internet is only artist, title, duration or the acoustic fingerprint (and 15 s of audio with AudD, which is off by default). Keys are stored encrypted and never come back to the interface or the logs.
 
 ## How it's built
-Electron 43 + React 19 + TypeScript (electron-vite 5), Node's built-in SQLite (`node:sqlite`), ffmpeg from `ffmpeg-static` and ffprobe from the same build (gyan.dev 6.1.1, `npm run ffprobe:bajar`; on Mac, `ffprobe-static`), never from the PATH, BPM and key with `essentia.js`. One repository with npm workspaces:
+Electron 45 + React 19 + TypeScript (electron-vite 5), Node's built-in SQLite (`node:sqlite`), ffmpeg from `ffmpeg-static` and ffprobe from the same build (gyan.dev 6.1.1, `npm run ffprobe:bajar`; on Mac, `ffprobe-static`), never from the PATH, BPM and key with `essentia.js`. One repository with npm workspaces:
 
 - `apps/paila`: the app (`electron/` = main process, `ui/src/` = interface, `build/` = icons, installer and license notices).
 - `apps/napia`: NAPIA. PAILA's installer carries it inside (`PAILA.exe --napia`).
@@ -43,15 +43,21 @@ Packages are imported by name (`@paila/core/db`), never with `../../`.
 npm install
 npx install-electron          # Electron downloads its binary separately
 npm run ffprobe:bajar         # on Windows: the ffprobe that ships with PAILA (gyan.dev 6.1.1, checked by hash)
-npx tsc --noEmit -p tsconfig.json
-npm test                      # includes the style rules (tests/estilo.test.ts) and the license rules
+npx tsc --noEmit -p tsconfig.json   # also checks the types of tests/
+npm run test:rapido           # every test except the heavy ones (tests/pesados.ts): under a minute, to run while you write
+npm test                      # every test; includes the style rules (tests/estilo.test.ts) and the license rules
 npm run build                 # builds NAPIA and PAILA
 npm run corpus                # lab of tricky files (before merging changes in packages/core)
-npm run verificar             # everything together and in order: types, build, tests and lab (-- --rapido: the quick lab)
+npm run verificar             # everything together and in order: types, build, quick tests, heavy tests and lab (-- --rapido: the quick lab)
+                              # if the quick tests fail, it stops there. A new test that uses ffmpeg goes in tests/pesados.ts (tests/pesados.test.ts asks for it)
+                              # runs on a snapshot of the last commit: uncommitted changes are left out (-- --con-cambios adds them; -- --aca, in the folder itself)
+                              # if the same code (git tree) already passed in the last 3 days, it isn't repeated; -- --de-nuevo forces it
+npm run unir -- branch1 branch2  # merges branches onto main in a fixed snapshot and verifies once (not at all if the merge gives an already verified tree)
 npm run tema -- <file>        # everything PAILA sees and decides about a track (read-only; --json, --base <copy.db>)
 npm run textos -- <file>      # the loose texts (without their English pair) of a screen; with no file, how many are left in each
 npm run capturas              # goes through ALL the screens of PAILA and NAPIA (studio, comic and booth) into capturas/<date>
 npm run capturas:comparar -- <before> <after>   # compares two screenshot folders and builds a sheet (lamina.html)
+npm run recorrido             # goes through every screen and everything that unfolds, in two sizes, with automatic checks and a report
 npm run turnos                # who's using what (music copy, measurement, lab, verification)
 npm run version:subir -- X.Y.Z # bumps the version of PAILA and NAPIA (first, its entry in docs/NOVEDADES.md)
 npm run dist                  # installer and portable in apps/paila/dist (publishes nothing)
@@ -78,6 +84,7 @@ Variables for development and testing:
 ## Seeing what PAILA does inside (for agents and people who code)
 - **One track:** `npm run tema -- "<path, number or part of the name>"` prints everything PAILA sees and decides: tags, quality and why, BPM, key, beat grid, fingerprints, playlists, duplicates, history and what each assistant would propose. It opens the database read-only (`--base <copy.db>`, or `PAILA_USER_DATA`, or this computer's): it never writes. `--json` for another program; `--sin-asistentes` if the library is huge. It's the same inspector as in the app (Advanced mode).
 - **Screens:** `npm run build` and then `npm run capturas` leaves a screenshot of every PAILA and NAPIA screen, in studio, comic and booth styles, in `capturas/<date>/` (with a copy of the database and the app in look-only mode). After touching the interface: one run before and one after, and `npm run capturas:comparar -- capturas/<before> capturas/<after>` builds `lamina.html` with the before, the after and where each screen changed. Options: `--solo paila|napia`, `--modos sobrio,cabina`, `--pantallas home,settings`, `--idiomas es,en` (both by default; English goes in `<mode>.en/`).
+- **Walkthrough with checks:** `npm run build` and then `npm run recorrido` opens PAILA hidden and in look-only mode with a copy of the database, goes through every screen, opens each collapsible section and each inner tab, at 1093×574 and 1600×1000, and builds `informe.html` with the screenshots and the warnings: untranslated texts (it compares with a pass in English), things shaped like a button that do nothing, whatever overflows the window or gets cut, the same number differing between two screens (total tracks, size, what's waiting to be applied) and the screen that changes by itself. It also says what changed since the previous walkthrough. It doesn't let the internet search start (`--con-internet` lets it and waits). Options: `--solo home,ordenar`, `--tamanos 1600x1000`, `--sin-ingles`, `--salida <folder>`. The checks that need no window have a test (`tests/recorrido.test.ts`).
 - **Advanced mode (off by default):** Settings → Display, or Ctrl+K → "Turn on advanced mode". Adds to the sidebar the inspector for a track, the analysis queue, the operations log and the design showcase; with a track selected, Ctrl+K offers "Re-analyze the selected track". It only shows: it doesn't change how PAILA works.
 
 ## Testing without breaking anyone's music

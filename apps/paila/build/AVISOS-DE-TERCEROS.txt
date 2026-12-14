@@ -85,7 +85,7 @@ versión de PAILA (mpv-0.41.0.tar.gz).
 1c. SOCKSEEK CON FRENO (programa aparte de NAPIA, AGPL-3.0 y GPL-3.0)
 ---------------------------------------------------------------------
 NAPIA busca y baja por Soulseek con sockseek.exe, que va en resources\napia\recursos\sockseek. Es una versión
-modificada (3.1.0-napia.2) de sockseek 3.1.0 (https://github.com/fiso64/sockseek, AGPL-3.0) armada con una versión
+modificada (3.1.0-napia.8) de sockseek 3.1.0 (https://github.com/fiso64/sockseek, AGPL-3.0) armada con una versión
 modificada de Soulseek.NET 10.0.2 (https://github.com/jpdillingham/Soulseek.NET, GPL-3.0 con términos adicionales); no la
 mantienen ni la avalan sus autores. Qué cambia, sus licencias completas y el aviso de Soulseek.NET: AVISO.txt y los demás
 .txt de esa carpeta. Código fuente: las dos versiones, el parche (apps/napia/sockseek-freno en https://github.com/epitelio-ar/PAILA) y cómo se arma
@@ -335,6 +335,42 @@ En el mismo armado vienen tres bibliotecas de compresión:
 - liblzma 5.6.4 (de XZ Utils; BSD Zero Clause), https://tukaani.org/xz/.
 - bzip2 1.0.8 (licencia tipo BSD), Copyright (C) 1996-2019 Julian R Seward, https://sourceware.org/bzip2/. Se puede
   redistribuir en forma binaria conservando este aviso; el nombre del autor no se usa para promocionar productos.
+
+
+4d. SEPARAR VOZ: LO QUE SE BAJA APARTE
+--------------------------------------
+No viene con PAILA: se baja solo si usás Separar voz, de una versión fija, y PAILA revisa su huella antes de usarlo.
+
+- SCNet (scnet.int8.onnx, 13 MB): starrytong (pesos y código); conversión a ONNX de audiojs. Licencia MIT.
+  Original: https://github.com/starrytong/SCNet
+  Se baja de: https://huggingface.co/audiojs/scnet/resolve/e71bcdb42bce1d62b7fae25ba90fcbcf90f73f46/scnet.int8.onnx
+  Huella SHA-256: 98228931494151762a1c4ab1ec7899a894b1f81fd4a509921a9d2f9bacc50845
+- BS-RoFormer ft1 (bs-roformer-anvuew-ft1.fp16.onnx, 104 MB): anvuew (pesos); conversión a ONNX hecha para PAILA. Licencia GPL-3.0.
+  Original: https://huggingface.co/anvuew/BS-RoFormer
+  Se baja de: https://github.com/epitelio-ar/PAILA/releases/download/modelos-separar-1/bs-roformer-anvuew-ft1.fp16.onnx
+  Huella SHA-256: 279e70dc16510e002472186cc354385cae2978f72fb111df8d8594f4aaebbda1
+- onnxruntime-node 1.30.0 (onnxruntime-node-1.30.0.tgz, 114 MB): Microsoft. Licencia MIT.
+  Original: https://github.com/microsoft/onnxruntime
+  Se baja de: https://registry.npmjs.org/onnxruntime-node/-/onnxruntime-node-1.30.0.tgz
+  Huella SHA-256: 6e3390d6b783e7be946fad629292799da28d0b42f84856e50d2c1b0383291e75
+- onnxruntime-common 1.30.0 (onnxruntime-common-1.30.0.tgz, 67 KB): Microsoft. Licencia MIT.
+  Original: https://github.com/microsoft/onnxruntime
+  Se baja de: https://registry.npmjs.org/onnxruntime-common/-/onnxruntime-common-1.30.0.tgz
+  Huella SHA-256: 7906c439e0d3e0f4048caa23b64cdfadc0f455c377f579ce1ab2a4b778f07d5f
+
+SCNet: Copyright (c) starrytong (https://github.com/starrytong/SCNet), licencia MIT (el texto, más arriba, es el mismo
+con este autor); su autor confirmó que los pesos y sus versiones convertidas (ONNX incluido) se reparten con esa licencia
+(https://github.com/starrytong/SCNet/issues/35). La conversión a ONNX int8 es de audiojs (https://huggingface.co/audiojs/scnet, MIT).
+
+BS-RoFormer (ft1) de anvuew: los pesos (bs_roformer_ft1_anvuew_sdr_12.55.ckpt, https://huggingface.co/anvuew/BS-RoFormer)
+son GPL-3.0 (el texto completo está en la sección 6). PAILA reparte su conversión a ONNX (fp16, hecha con export-roformer.py de
+audiojs, MIT) sin otros cambios; su código fuente es el de los pesos originales, en esa página, y cómo se convirtió va junto al
+archivo, en https://github.com/epitelio-ar/PAILA/releases/tag/modelos-separar-1.
+
+onnxruntime-node y onnxruntime-common (el motor que corre los modelos en el procesador): Microsoft, MIT (el texto, en la sección 4).
+
+Hasta diciembre de 2026, Separar voz usaba MDX-Net Inst_HQ_3 (Ultimate Vocal Remover, MIT) y HT-Demucs (Meta). PAILA ya no
+los baja ni los usa: los pesos de HT-Demucs son solo para investigación según su autor.
 
 
 5. TEXTOS DE LAS LICENCIAS DE LAS BIBLIOTECAS
@@ -2944,7 +2980,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
-6. GNU GENERAL PUBLIC LICENSE, VERSIÓN 3 (FFmpeg)
+6. GNU GENERAL PUBLIC LICENSE, VERSIÓN 3 (FFmpeg, y los pesos del BS-RoFormer de Separar voz)
 -------------------------------------------------
 
 GNU GENERAL PUBLIC LICENSE

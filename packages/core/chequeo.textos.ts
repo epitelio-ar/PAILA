@@ -73,7 +73,6 @@ export const T = textos({
   clave: { es: (s: string) => `Clave de ${s}`, en: (s: string) => `${s} key` },
   discogsTip: { es: 'Discogs: una base enorme de discos. PAILA la usa para los nombres oficiales y los géneros.', en: 'Discogs: a huge database of records. PAILA uses it for official names and genres.' },
   acoustidTip: { es: 'AcoustID: reconoce un tema por cómo suena (su huella), aunque el archivo no tenga nombre.', en: "AcoustID: recognizes a track by how it sounds (its fingerprint), even if the file has no name." },
-  lastfmTip: { es: 'Last.fm: PAILA usa sus etiquetas para proponer géneros. Es opcional.', en: 'Last.fm: PAILA uses its tags to suggest genres. It is optional.' },
   claveOk: { es: 'Responde bien.', en: 'It answers fine.' },
   sinClave: { es: (s: string) => `Sin clave (es opcional): PAILA busca sin ${s}.`, en: (s: string) => `No key (it's optional): PAILA searches without ${s}.` },
   claveMal: { es: (s: string) => `${s} no aceptó la clave.`, en: (s: string) => `${s} didn't accept the key.` },

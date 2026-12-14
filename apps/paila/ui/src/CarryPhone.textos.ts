@@ -35,8 +35,8 @@ export const T = textos({
     en: 'A single folder with the tracks numbered in playlist order, plus the playlist file. This is the simplest way to put them on your phone.',
   },
   layoutD: {
-    es: 'Carpetas Artista/Álbum, como una biblioteca. Los reproductores del celular las muestran ordenadas por artista y disco; la playlist va igual, en la carpeta de arriba.',
-    en: 'Artist/Album folders, like a library. Phone players show them sorted by artist and album; the playlist is included too, in the folder above.',
+    es: 'Carpetas Artista/Álbum, como una biblioteca, armadas igual que en Organizar: lo que no tiene disco va a «Sueltos» y los compilados que tenés juntos, a «Varios Artistas». Los reproductores del celular las muestran ordenadas por artista y disco; la playlist va igual, en la carpeta de arriba.',
+    en: 'Artist/Album folders, like a library, built the same way as in Organize: tracks without an album go to "Sueltos" and compilations you keep together go to "Varios Artistas". Phone players show them sorted by artist and album; the playlist is included too, in the folder above.',
   },
   qChica: { es: 'Ocupa poco', en: 'Small size' },
   qNormal: { es: 'Buena', en: 'Good' },
@@ -162,7 +162,9 @@ export const T = textos({
   resIntactos: { es: 'Tus archivos originales no se tocaron.', en: "Your original files weren't touched." },
   // Qué llevar
   queLlevar: { es: 'Qué llevar:', en: 'What to take:' },
-  elegiPlaylist: { es: 'Elegí una playlist…', en: 'Pick a playlist…' },
+  elegiPlaylist: { es: 'Elegí qué llevar…', en: 'Pick what to take…' },
+  toda: { es: 'Toda tu música', en: 'All your music' },
+  todaN: { es: (k: number) => `Toda tu música (${num(k)})`, en: (k: number) => `All your music (${num(k)})` },
   losElegidos: { es: (k: number) => (k === 1 ? 'El tema que elegiste en «Tu música»' : `Los ${num(k)} temas que elegiste en «Tu música»`), en: (k: number) => (k === 1 ? 'The track you picked in "Your music"' : `The ${num(k)} tracks you picked in "Your music"`) },
   nombreCarpeta: { es: 'Nombre de la carpeta:', en: 'Folder name:' },
 })

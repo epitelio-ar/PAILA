@@ -2,7 +2,7 @@
 // que mejor coincide (normal, deluxe, remaster, con bonus) y dice qué falta y qué está repetido. Ante la duda, no elige:
 // muestra las ediciones para elegir a mano.
 import { normalize } from './dupnames'
-import { cleanBase, loose } from './names'
+import { cleanBase, fold, loose } from './names'
 import { bareTitle, similarity } from './online/hits'
 import { versionRe } from './versionwords'
 import type { AlbumGroup, AlbumTrack } from './albums'
@@ -221,3 +221,18 @@ export function decide(g: AlbumGroup, lists: Tracklist[], choice: string | null,
     bigger: bigger ? { edition: editionOf(bigger), more: bigger.list.tracks.length - best.list.tracks.length } : null,
   }
 }
+
+const ROMAN: Record<string, number> = { i: 1, v: 5, x: 10 }
+/** El número con que termina el nombre de un disco ("Led Zeppelin II" → 2, "Vol. 3" → 3, "Thriller" → null). */
+export function albumNumber(title: string): number | null {
+  const w = fold(title).trim().split(/[^\p{L}\p{N}]+/u).filter(Boolean).pop() ?? ''
+  if (/^\d{1,4}$/.test(w)) return Number(w)
+  if (!/^(?:x{0,3})(?:ix|iv|v?i{0,3})$/i.test(w) || !w) return null
+  let n = 0
+  for (let k = 0; k < w.length; k++) { const v = ROMAN[w[k].toLowerCase()], next = ROMAN[w[k + 1]?.toLowerCase() ?? ''] ?? 0; n += v < next ? -v : v }
+  return n
+}
+/**
+ * Dos nombres de disco parecidos pero con otro número al final son discos distintos: "Led Zeppelin I" no es "Led Zeppelin II"
+ * (al comparar sin espacios se parecen un 95 % y la tapa de iTunes era la del II; ensayo general del punto 1, 23/10).
+ */

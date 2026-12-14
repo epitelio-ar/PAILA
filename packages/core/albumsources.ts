@@ -52,10 +52,14 @@ export class AlbumSources {
   constructor(db: import('./db').Db, private opts: { ua: string; discogs?: DiscogsKey | null; deezer?: boolean; fetchFn?: FetchFn; gapMs?: number }) {
     this.cache = new OnlineCache(db)
     const f = opts.fetchFn ?? realFetch
-    this.mb = new Polite('MusicBrainz', opts.gapMs ?? 1100, f, opts.ua)
-    this.dg = opts.discogs ? new Polite('Discogs', opts.gapMs ?? 1100, f, opts.ua) : null
-    this.dz = opts.deezer === false ? null : new Polite('Deezer', opts.gapMs ?? 400, f, opts.ua)
+    // sin `gapMs` (solo lo pasan los tests), el ritmo de cada servicio, en la fila que comparte todo el programa (online/ritmo.ts)
+    this.mb = new Polite('MusicBrainz', opts.gapMs, f, opts.ua)
+    this.dg = opts.discogs ? new Polite('Discogs', opts.gapMs, f, opts.ua) : null
+    this.dz = opts.deezer === false ? null : new Polite('Deezer', opts.gapMs, f, opts.ua)
   }
+  /** La señal de Cancelar de la búsqueda en curso: corta el pedido en camino (undefined al terminar). */
+  set corte(c: AbortSignal | undefined) { for (const p of [this.mb, this.dg, this.dz]) if (p) p.corte = c }
+  get corte() { return this.mb.corte }
   get hasDiscogs() { return !!this.dg }
   get hasDeezer() { return !!this.dz }
 

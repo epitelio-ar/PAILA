@@ -1,8 +1,7 @@
-// Decide el género de un tema juntando lo que dicen Discogs (los estilos de los discos donde está el tema), Last.fm (las
-// etiquetas del tema y, con menos peso, las del artista) y MusicBrainz. Puro: no lee la base ni pide nada a internet.
+// Decide el género de un tema juntando lo que dicen Discogs (los estilos de los discos donde está el tema) y MusicBrainz.
+// Puro: no lee la base ni pide nada a internet. (Last.fm salió de PAILA el 14/12/2026, D213: sus condiciones piden cuenta Pro.)
 // Un solo género por tema, de la lista cerrada de core/genrewords.ts, y con el nivel de detalle elegido (estilo o general).
 import { canonGenre, discogsParent, isParent, type GenreInfo } from './genrewords'
-import type { LastfmTag } from './online/lastfm'
 import type { GenreLevel, GenreSource } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
 
@@ -12,8 +11,6 @@ const T = textos({
     es: (n: number, total: number) => `Discogs: ${n} de ${total} ${total === 1 ? 'disco' : 'discos'}`,
     en: (n: number, total: number) => `Discogs: ${n} of ${total} ${total === 1 ? 'release' : 'releases'}`,
   },
-  tema: { es: 'tema', en: 'track' },
-  artista: { es: 'artista', en: 'artist' },
 })
 export type { GenreLevel, GenreSource }
 
@@ -28,8 +25,6 @@ export interface DiscogsRelease {
 const relWeight = (r: DiscogsRelease) => (r.various ? 0.5 : 1) * (r.remix ? 0.25 : 1)
 export interface GenreEvidence {
   discogs?: DiscogsRelease[]
-  lastfmTrack?: LastfmTag[]
-  lastfmArtist?: LastfmTag[]
   musicbrainz?: string | null
 }
 export interface GenrePick {
@@ -76,20 +71,6 @@ function votes(ev: GenreEvidence): Vote[] {
     const cap = rel.length === 1 ? 0.7 : 1
     for (const e of share.values()) add(e.info, (e.w / total) * cap, 'discogs', T.discogs(e.n, rel.length))
   }
-  // Last.fm: solo las etiquetas que son géneros, y solo las que usa bastante gente
-  const tags = (list: LastfmTag[] | undefined, weight: number, min: number, what: string) => {
-    let used = 0
-    const max = Math.max(1, ...(list ?? []).map((t) => t.count))
-    for (const t of list ?? []) {
-      if (used >= 6) break
-      const info = canonGenre(t.name, true)
-      if (!info || (t.count / max) * 100 < min) continue
-      used++
-      add(info, weight * (t.count / max), 'lastfm', `Last.fm (${what}): "${t.name}"`)
-    }
-  }
-  tags(ev.lastfmTrack, 0.8, 15, T.tema)
-  tags(ev.lastfmArtist, 0.45, 25, T.artista)
   // MusicBrainz guarda solo su etiqueta más votada, y a veces es cualquier cosa ("Comfortably Numb" → Electronic): acompaña, nunca decide sola
   if (ev.musicbrainz) add(canonGenre(ev.musicbrainz), 0.2, 'musicbrainz', `MusicBrainz: "${ev.musicbrainz}"`)
   return [...out.values()]
@@ -143,12 +124,12 @@ export function decideGenre(ev: GenreEvidence, level: Exclude<GenreLevel, 'bibli
   const dg = (ev.discogs ?? []).length
   const strongDiscogs = dg >= 2 && (win.by.discogs ?? 0) >= 0.6
   const close = !!rival && rival.score >= win.score * 0.85
-  // un hit de pop o latino del que Discogs tiene los simples con remixes: "Electronic, Pop" y estilo House. Sin Last.fm
-  // que lo confirme, queda en media (corrida del 23/10: "Bad Romance" y "Las de la Intuición" salían House)
+  // un hit de pop o latino del que Discogs tiene los simples con remixes: "Electronic, Pop" y estilo House: queda en media
+  // (corrida del 23/10: "Bad Romance" y "Las de la Intuición" salían House)
   const dgFamilies = new Set((ev.discogs ?? []).flatMap((r) => (r.genres ?? []).map(discogsParent)).filter(Boolean))
-  const crossover = win.info.parent === 'Electronic' && !['Synth Pop', 'New Wave', 'Electronic'].includes(win.info.name) && [...dgFamilies].some((g) => g !== 'Electronic') && !from.has('lastfm')
-  // alta: Discogs y Last.fm de acuerdo, o varios discos de Discogs que dicen lo mismo (MusicBrainz solo suma)
-  const conf: GenrePick['conf'] = !close && !crossover && ((from.has('discogs') && from.has('lastfm')) || strongDiscogs) ? 'alta' : 'media'
+  const crossover = win.info.parent === 'Electronic' && !['Synth Pop', 'New Wave', 'Electronic'].includes(win.info.name) && [...dgFamilies].some((g) => g !== 'Electronic')
+  // alta: varios discos de Discogs que dicen lo mismo (MusicBrainz solo suma)
+  const conf: GenrePick['conf'] = !close && !crossover && strongDiscogs ? 'alta' : 'media'
   // qué dijo cada fuente: lo del ganador primero y una nota por fuente ("Discogs: 4 de 4" y no también la del género general)
   const notes: string[] = [], said = new Set<string>()
   for (const v of [win, ...vs.filter((x) => x !== win && family(x))]) for (const t of v.notes) { const src = t.split(':')[0]; if (!said.has(src)) { said.add(src); notes.push(t) } }

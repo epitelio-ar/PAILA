@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { leerAjuste } from '../datos/ajustes'
 
 /**
  * Dónde puede estar la base de PAILA: la de la portable (al lado del programa) primero y la instalada después. Con `datos`
@@ -47,7 +48,7 @@ export function bandejaFolder(dbFiles: string[]): string | null {
     try {
       const db = new DatabaseSync(f, { readOnly: true })
       try {
-        const v = (db.prepare("SELECT value FROM settings WHERE key = 'inbox_dir'").get() as { value?: string } | undefined)?.value
+        const v = leerAjuste(db, 'inbox_dir')
         if (v) return v
       } finally { db.close() }
     } catch { /* base ocupada o vieja: se sigue sin la Bandeja */ }

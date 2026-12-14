@@ -1,31 +1,21 @@
 // Pedidos a los servicios de música de internet con buenos modales: un ritmo tranquilo por servicio (cada uno tiene su
-// límite), reintentos cuando el servicio pide ir más despacio (429/503) y la caché `online_cache` para no repetir pedidos.
+// límite; la fila de cada servicio es una sola para todo el programa: online/ritmo.ts), tiempo límite, corte con Cancelar,
+// reintentos cuando el servicio pide ir más despacio (429/503) y la caché `online_cache` para no repetir pedidos.
 import type { Db } from '../db'
 import { textos } from '@paila/shared/idioma'
+import { Cancelado, Ritmo, TIEMPO_LIMITE_MS, Tardo, conLimite, gapDe, ritmoDe } from './ritmo'
+import { agenteActual } from './agente'
+import { AREAS_QUE_VENCEN, vencida } from './vence'
 
-export interface HttpRes { ok: boolean; status: number; json(): Promise<unknown>; headers?: { get(name: string): string | null } }
-export type FetchFn = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string | FormData }) => Promise<HttpRes>
-/**
- * `fetch` sin Brotli: el Node que trae Electron 43 (24.22.0, con Brotli 1.2.0) tiene la falla CVE-2026-111497 en el
- * decodificador de Brotli (arreglada en Node 24.22.1). Hasta que Electron traiga ese Node, se pide solo gzip/deflate y una
- * respuesta que igual llegue en Brotli se rechaza antes de leerla.
- */
-export async function fetchSinBrotli(url: string | URL, init: RequestInit = {}): Promise<Response> {
-  const headers = new Headers(init.headers)
-  headers.set('accept-encoding', 'gzip, deflate')
-  const r = await fetch(url, { ...init, headers })
-  if (/\bbr\b/i.test(r.headers.get('content-encoding') ?? '')) {
-    try { await r.body?.cancel() } catch { /* ya cerrado */ }
-    throw new Error(ERR.brotli(new URL(String(url)).host))
-  }
-  return r
-}
-export const realFetch: FetchFn = (u, i) => fetchSinBrotli(u, i) as unknown as Promise<HttpRes>
+export interface HttpRes { ok: boolean; status: number; json(): Promise<unknown>; arrayBuffer?(): Promise<ArrayBuffer>; headers?: { get(name: string): string | null } }
+/** `signal`: el corte del pedido (tiempo límite o Cancelar). */
+export type FetchFn = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string | FormData; signal?: AbortSignal }) => Promise<HttpRes>
+export const realFetch: FetchFn = (u, i) => fetch(u, i) as unknown as Promise<HttpRes>
 
 export type Source = 'musicbrainz' | 'deezer' | 'discogs' | 'acoustid' | 'audd'
 export const SOURCE_LABEL: Record<Source, string> = { musicbrainz: 'MusicBrainz', deezer: 'Deezer', discogs: 'Discogs', acoustid: 'AcoustID', audd: 'AudD' }
-/** Lo que se guarda en la misma caché para la pantalla Discos (listas de temas y tapas) y las etiquetas de Last.fm (géneros): no cuenta como nombres oficiales. */
-export type CacheArea = Source | 'discos' | 'tapas' | 'lastfm'
+/** Lo que se guarda en la misma caché para la pantalla Discos (listas de temas y tapas): no cuenta como nombres oficiales. */
+export type CacheArea = Source | 'discos' | 'tapas'
 
 /** Error de clave (401/403 o "invalid API key"): no tiene sentido seguir pidiendo. */
 export class KeyError extends Error {}
@@ -36,6 +26,7 @@ export class KeyError extends Error {}
  * y esos temas quedaban sin buscar para siempre, salvo con "Reintentar").
  */
 export function sinConexion(e: unknown): boolean {
+  if (e instanceof Cancelado) return true // cortado con Cancelar: tampoco dice nada del tema
   const err = e as { message?: string; code?: string; cause?: { code?: string; message?: string } } | null
   const t = `${err?.code ?? ''} ${err?.cause?.code ?? ''} ${err?.message ?? ''} ${err?.cause?.message ?? ''}`
   return /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|UND_ERR_|network|socket hang up/i.test(t)
@@ -43,7 +34,6 @@ export function sinConexion(e: unknown): boolean {
 
 /** Los errores de los servicios que se ven en la pantalla (por qué se cortó una fuente), en castellano y en inglés. */
 export const ERR = textos({
-  brotli: { es: (host: string) => `${host} mandó una respuesta que PAILA no acepta (comprimida con Brotli)`, en: (host: string) => `${host} sent a reply PAILA doesn't accept (Brotli compression)` },
   respondio: { es: (name: string, status: number) => `${name} respondió ${status}`, en: (name: string, status: number) => `${name} answered ${status}` },
   /** Sin el nombre adelante ("AcoustID: respondió 500"). */
   soloRespondio: { es: (status: number) => `respondió ${status}`, en: (status: number) => `answered ${status}` },
@@ -56,28 +46,60 @@ export const ERR = textos({
 })
 
 /**
- * Un servicio con su ritmo: `gapMs` entre pedidos (MusicBrainz 1 por segundo; Deezer, Discogs con clave y AcoustID, más
- * rápido pero sin apurarse). Si responde 429 o 503 espera y reintenta (hasta 3 veces).
+ * Cuánto pide esperar un servicio que contestó "más despacio" (429/503), en ms: lo que dice su cabecera `Retry-After` (en
+ * segundos). null si no lo dice, o si pide más de `RETRY_MAX_MS` (ahí no tiene sentido quedarse esperando: se avisa).
+ */
+export function retryAfterMs(res: HttpRes): number | null {
+  const v = res.headers?.get('retry-after')?.trim()
+  if (!v || !/^\d+(\.\d+)?$/.test(v)) return null
+  const ms = Math.round(Number(v) * 1000)
+  return ms <= RETRY_MAX_MS ? ms : null
+}
+const RETRY_MAX_MS = 30_000
+/** Reintentos cuando el servicio dice cuándo volver (cada uno cuesta lo que pidió esperar) y cuando no lo dice (4, 8 y 12 s). */
+export const RETRIES_TOLD = 8, RETRIES_BLIND = 3
+
+/**
+ * Un servicio con su ritmo. Sin `gapMs`, el del servicio (online/ritmo.ts, `SERVICIOS`), en la fila que comparte todo el
+ * programa: dos búsquedas a la vez sobre MusicBrainz salen, entre las dos, a un pedido por segundo. Con `gapMs` (los tests y
+ * "probar la clave"), una fila propia. Si responde 429 o 503 espera y reintenta: lo que el servicio pide esperar
+ * (`Retry-After`) o, si no lo dice, 4, 8 y 12 s.
+ * MusicBrainz rechaza con 503 y "volvé en 1 segundo" cuando llega a su tope global (lo que le pide todo el mundo a la vez),
+ * aunque uno vaya a un pedido por segundo: medido el 11/12, 68 de 204 pedidos. Antes cada rechazo esperaba 4, 8 o 12 s y además
+ * frenaba a los demás pedidos de la fila: una búsqueda de 170 pedidos tardó 17 minutos, 14 de ellos esperando de más.
+ * Ningún pedido espera para siempre: a los `limiteMs` sin respuesta se corta (`Tardo`), y con `corte` (Cancelar) se corta ya.
  */
 export class Polite {
-  /** Cuándo puede salir el próximo pedido (se reserva el turno antes de esperar). */
-  private next = 0
-  constructor(readonly name: string, private gapMs: number, private fetchFn: FetchFn = realFetch, private ua = 'PAILA') {}
-
-  /** Espera su turno: los pedidos salen separados por `gapMs` (aunque la respuesta anterior todavía no haya llegado). */
-  private async turn(extra = 0) {
-    const at = Math.max(Date.now(), this.next) + extra
-    this.next = at + this.gapMs
-    const wait = at - Date.now()
-    if (wait > 0) await sleep(wait)
+  /** El corte de la búsqueda que lo usa (Cancelar): corta la espera del turno y el pedido en camino. */
+  corte?: AbortSignal
+  private ritmo: Ritmo
+  /** `ciegos` y `dichos`: cuántas veces reintenta cuando el servicio pide ir más despacio sin decir cuánto, o diciéndolo (lo que espera alguien mirando: 0). */
+  constructor(readonly name: string, private gapMs?: number, private fetchFn: FetchFn = realFetch, private ua = agenteActual(), private opts: { limiteMs?: number; ciegos?: number; dichos?: number } = {}) {
+    this.ritmo = gapMs == null ? ritmoDe(name) : new Ritmo()
   }
 
-  /** Pide respetando el ritmo del servicio; si pide ir más despacio (429/503), espera y reintenta. */
+  /** Un pedido, con su tiempo límite y su corte. El reloj sigue después de la respuesta: también corta un cuerpo que no termina de llegar. */
+  private pedir(url: string, init: Parameters<FetchFn>[1]): Promise<HttpRes> {
+    const limite = this.opts.limiteMs ?? TIEMPO_LIMITE_MS, corte = this.corte, c = new AbortController()
+    const alCortar = () => c.abort(new Cancelado())
+    corte?.addEventListener('abort', alCortar, { once: true })
+    const t = setTimeout(() => { corte?.removeEventListener('abort', alCortar); c.abort(new Tardo(this.name, limite)) }, limite)
+    ;(t as { unref?: () => void }).unref?.()
+    return conLimite(this.fetchFn(url, { ...init, signal: c.signal }), this.name, limite, corte)
+  }
+
+  /** Pide respetando el ritmo del servicio; si pide ir más despacio (429/503), espera lo que pide y reintenta. */
   async get(url: string, headers: Record<string, string> = {}, init: { method?: string; body?: string | FormData } = {}): Promise<HttpRes> {
-    for (let attempt = 0; ; attempt++) {
-      await this.turn(attempt && this.gapMs ? 4000 * attempt : 0)
-      const res = await this.fetchFn(url, { ...init, headers: { 'User-Agent': this.ua, Accept: 'application/json', ...headers } })
-      if ((res.status !== 429 && res.status !== 503) || attempt >= 3) return res
+    const gap = this.gapMs ?? gapDe(this.name), ciegos = this.opts.ciegos ?? RETRIES_BLIND, dichos = this.opts.dichos ?? RETRIES_TOLD
+    let blind = 0, told = 0, wait: number | null = null
+    for (;;) {
+      // `extra`: un reintento a ciegas, tanto después del próximo turno libre; `notBefore`: con la espera que pidió el servicio
+      if (wait != null) await this.ritmo.turno(gap, 0, gap ? wait : 0, this.corte)
+      else await this.ritmo.turno(gap, blind && gap ? 4000 * blind : 0, 0, this.corte)
+      const res = await this.pedir(url, { ...init, headers: { 'User-Agent': this.ua, Accept: 'application/json', ...headers } })
+      if (res.status !== 429 && res.status !== 503) return res
+      wait = retryAfterMs(res)
+      if (wait != null ? ++told > dichos : ++blind > ciegos) return res
     }
   }
 
@@ -90,12 +112,12 @@ export class Polite {
   }
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-
-export type CacheStatus = 'ok' | 'error'
+/** `skip`: no hizo falta preguntar (MusicBrainz, de un tema que Deezer tiene escrito igual: core/official-run.ts); guarda con qué se decidió. */
+export type CacheStatus = 'ok' | 'error' | 'skip'
 /** La caché de lo que respondió cada fuente: clave = fuente + búsqueda (ya normalizada). */
 export class OnlineCache {
-  constructor(private db: Db) {}
+  /** `ahora`: el reloj (para los tests). Lo de Deezer y Discogs vence (online/vence.ts): lo vencido es como si no estuviera. */
+  constructor(private db: Db, private ahora: () => number = Date.now) {}
   /** Las claves guardadas de las fuentes pedidas con `known` (para no preguntar a la base por las que no están). */
   private only = new Map<CacheArea, Set<string>>()
   /**
@@ -105,34 +127,47 @@ export class OnlineCache {
    */
   known(source: CacheArea): Set<string> {
     let s = this.only.get(source)
-    if (!s) { s = new Set((this.db.prepare('SELECT query FROM online_cache WHERE source = ?').all(source) as { query: string }[]).map((r) => r.query)); this.only.set(source, s) }
+    if (!s) {
+      const ahora = this.ahora()
+      const filas = AREAS_QUE_VENCEN.has(source)
+        ? (this.db.prepare('SELECT c.query, c.looked_at AS at, v.vence FROM online_cache c LEFT JOIN online_cache_vence v ON v.source = c.source AND v.query = c.query WHERE c.source = ?').all(source) as { query: string; at: string; vence: string | null }[])
+          .filter((r) => !vencida(source, r.query, r.at, r.vence, ahora))
+        : this.db.prepare('SELECT query FROM online_cache WHERE source = ?').all(source) as { query: string }[]
+      s = new Set(filas.map((r) => r.query)); this.only.set(source, s)
+    }
     return s
   }
   get<T>(source: CacheArea, query: string): { status: CacheStatus; data: T | null } | null {
     if (this.only.get(source)?.has(query) === false) return null
-    const r = this.db.prepare('SELECT status, data FROM online_cache WHERE source = ? AND query = ?').get(source, query) as { status: CacheStatus; data: string | null } | undefined
-    return r ? { status: r.status, data: r.data ? JSON.parse(r.data) as T : null } : null
+    const r = this.db.prepare('SELECT c.status, c.data, c.looked_at AS at, v.vence FROM online_cache c LEFT JOIN online_cache_vence v ON v.source = c.source AND v.query = c.query WHERE c.source = ? AND c.query = ?')
+      .get(source, query) as { status: CacheStatus; data: string | null; at: string; vence: string | null } | undefined
+    if (!r) return null
+    if (AREAS_QUE_VENCEN.has(source) && vencida(source, query, r.at, r.vence, this.ahora())) return null // se borra al abrir PAILA (limpiarVencidas): acá la base puede ser de solo lectura
+    return { status: r.status, data: r.data ? JSON.parse(r.data) as T : null }
   }
   /** La lista guardada, solo si la búsqueda salió bien: una con error (un 503 de MusicBrainz) guarda {error}, no una lista (punto 1 real, 24/10). */
   lista<T>(source: CacheArea, query: string): T[] {
     const r = this.get<T[]>(source, query)
     return r?.status === 'ok' && Array.isArray(r.data) ? r.data : []
   }
+  /** Lo de las áreas que vencen vale lo que dice la regla de su área (online/vence.ts). */
   put(source: CacheArea, query: string, status: CacheStatus, data: unknown) {
+    const ahora = this.ahora()
     this.db.prepare(
       'INSERT INTO online_cache (source, query, status, data, looked_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (source, query) DO UPDATE SET status = excluded.status, data = excluded.data, looked_at = excluded.looked_at',
-    ).run(source, query, status, data == null ? null : JSON.stringify(data), new Date().toISOString())
+    ).run(source, query, status, data == null ? null : JSON.stringify(data), new Date(ahora).toISOString())
+    if (AREAS_QUE_VENCEN.has(source)) this.db.prepare('DELETE FROM online_cache_vence WHERE source = ? AND query = ?').run(source, query)
     this.only.get(source)?.add(query)
   }
   /** Cuántas búsquedas hay guardadas por fuente (para la pantalla). */
   counts(): Partial<Record<Source, { ok: number; error: number }>> {
     const out: Partial<Record<Source, { ok: number; error: number }>> = {}
-    for (const r of this.db.prepare("SELECT source, status, COUNT(*) AS n FROM online_cache WHERE source NOT IN ('discos', 'tapas', 'lastfm') GROUP BY source, status").all() as { source: Source; status: CacheStatus; n: number }[]) {
+    for (const r of this.db.prepare("SELECT source, status, COUNT(*) AS n FROM online_cache WHERE source NOT IN ('discos', 'tapas') GROUP BY source, status").all() as { source: Source; status: CacheStatus; n: number }[]) {
       const e = out[r.source] ?? (out[r.source] = { ok: 0, error: 0 })
-      e[r.status] = r.n
+      if (r.status !== 'skip') e[r.status] = r.n // lo que no hizo falta preguntar no es una búsqueda
     }
     return out
   }
   /** Olvida los errores (para reintentarlos). */
-  forgetErrors() { this.db.prepare("DELETE FROM online_cache WHERE status = 'error' AND source NOT IN ('discos', 'tapas', 'lastfm')").run() }
+  forgetErrors() { this.db.prepare("DELETE FROM online_cache WHERE status = 'error' AND source NOT IN ('discos', 'tapas')").run() }
 }

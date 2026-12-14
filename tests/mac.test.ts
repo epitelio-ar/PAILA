@@ -12,8 +12,11 @@ import { DjExport, driveOf, vdjHomeOf } from '@paila/core/djexport'
 import { teclas } from '@paila/shared/teclas'
 import { abrirNapiaLabel, macMenu, type MacMenuItem } from '@paila/shared/menumac'
 import { ponerIdioma, textos, tr } from '@paila/shared/idioma'
+// @ts-expect-error el script es .mjs
 import { buscarApp, mpvMacExe } from '../scripts/mpv-mac.mjs'
+// @ts-expect-error el script es .mjs
 import { FFPROBE_MAC, archivoConfigMac, archivosMac, comprimir, configMac, esFfprobeMac, faltan, sockseekMac, urlFfprobeMac } from '../scripts/armar-mac.mjs'
+// @ts-expect-error el script es .mjs
 import { FFMPEG } from '../scripts/fuentes-gpl.mjs'
 import { createRequire } from 'node:module'
 
@@ -87,7 +90,7 @@ describe('Traktor, Serato y VirtualDJ en Mac', () => {
     expect(buildList([t('/Volumes/SSD/a/x.mp3')])).toContain('path="/Volumes/SSD/a/x.mp3"')
     expect(buildList([t('F:/a/x.mp3')])).toContain('path="F:\\a\\x.mp3"')
     // la carpeta nueva de VirtualDJ en Mac (~/Library/Application Support) gana si ya tiene su base
-    const has = (f: string) => (p: string) => p.replace(/\\/g, '/') === f
+    const has = (f: string) => (p: fs.PathLike) => String(p).replace(/\\/g, '/') === f
     expect(vdjHomeOf('/Users/yo/Library/Application Support', '/Users/yo/Documents', has('/Users/yo/Documents/VirtualDJ/database.xml')).replace(/\\/g, '/')).toBe('/Users/yo/Documents/VirtualDJ')
     expect(vdjHomeOf('/Users/yo/Library/Application Support', '/Users/yo/Documents', () => false).replace(/\\/g, '/')).toBe('/Users/yo/Library/Application Support/VirtualDJ')
   })

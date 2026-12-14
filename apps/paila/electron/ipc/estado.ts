@@ -1,7 +1,7 @@
 // IPC del estado de la colección (core/estado.ts; MASTERPLAN-5, etapa 1): un solo pedido con cuánto falta en cada parte, y
 // "Dejar como está". Cuando terminan de calcularse los repetidos (leen archivos, van aparte) avisa a la ventana con 'estado:cambio'.
 import path from 'node:path'
-import { ipcMain } from 'electron'
+import { pedido } from '../pedidos'
 import { Estado } from '@paila/core/estado'
 import { fuentesActivas, SIN_CLAVES } from '@paila/core/official-run'
 import { EstadoHilo } from '@paila/core/estado-hilo'
@@ -30,12 +30,12 @@ export function registerEstado(c: Ctx): Estado {
     fuentes,
     buscarRepetidos: () => dups.correr(base()),
   })
-  ipcMain.handle('estado:leer', () => estado.leer())
-  ipcMain.handle('estado:dejar', (_e, grupo: GrupoEstado, ids: number[] | 'todos', si?: boolean) => {
+  pedido('estado:leer', () => estado.leer())
+  pedido('estado:dejar', (_e, grupo: GrupoEstado, ids: number[] | 'todos', si?: boolean) => {
     // para la revisión de tropiezos: qué temas dijiste que no van (de Duplicados: que no son repetidos), con sus nombres
     if (si ?? true) tropiezo('noSonRepetidos', { grupo, temas: ids === 'todos' ? 'todos' : ids.slice(0, 30).map((id) => c.lib.trackPath(id) ?? id) })
     return estado.dejar(grupo, ids, si ?? true)
   })
-  ipcMain.handle('estado:regla', (_e, o: OrganizeOptions) => estado.regla(o))
+  pedido('estado:regla', (_e, o: OrganizeOptions) => estado.regla(o))
   return estado
 }

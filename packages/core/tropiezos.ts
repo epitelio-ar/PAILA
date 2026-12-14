@@ -2,7 +2,7 @@
 // vengo teniendo yo para usarlo"): solo con el modo creador prendido (core/creador.ts), PAILA y NAPIA anotan solos, sin que haya que
 // apretar nada, cada cosa que no salió: búsquedas sin resultado, tareas con errores, archivos que no se pudieron escribir, lo que se
 // deshizo y los grupos marcados "No son repetidos". Va a tropiezos/AAAA-MM-DD.jsonl, al lado de las notas de uso; nada sale de la
-// compu. Una revisión de Claude lo lee, junta lo que se repite y lo arregla (docs/TRASPASO.md, "Tropiezos").
+// compu. Una revisión periódica lo lee, junta lo que se repite y lo arregla (docs/TRASPASO.md, "Tropiezos").
 import fs from 'node:fs'
 import path from 'node:path'
 import { creadorActivo } from './creador'
@@ -19,6 +19,7 @@ export type TipoTropiezo =
   | 'disco' // NAPIA: un disco que no apareció con el nombre escrito, o la carpeta entera que no llegó
   | 'error' // un error suelto anotado en el registro
   | 'lento' // un pedido de la ventana que dejó ocupado el proceso principal (core/vigia.ts)
+  | 'clicSuelto' // un clic en algo que no es un botón: tiene la manito o se insistió (apps/paila/ui/src/clicsSueltos.ts; M28)
 
 export interface Tropiezo { tipo: TipoTropiezo; app: 'PAILA' | 'NAPIA'; detalle: Record<string, unknown> }
 

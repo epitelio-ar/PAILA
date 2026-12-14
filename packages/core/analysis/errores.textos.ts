@@ -1,8 +1,35 @@
 // Los errores de leer el audio que se ven (y se guardan con el tema, en el idioma de ese momento), en castellano y en
 // inglés (ver @paila/shared/idioma). Los usan analyze.ts, gridscan.ts, silence.ts y setprint.ts; nadie compara el texto.
-import { textos } from '@paila/shared/idioma'
+// Los mensajes técnicos que llegan de ffmpeg, ffprobe o Windows ("Invalid data found…", "JS heap out of memory") no son de
+// ningún idioma de PAILA: `errorLegible` los pasa a uno de estos pares antes de guardarlos (V44, 13/12), así se leen en el
+// idioma de la app y cambian con él (core/textosidioma.ts).
+import { enCadaIdioma, enEsteIdioma, idioma, textos, type Idioma } from '@paila/shared/idioma'
 
 export const T = textos({
   ffmpegCodigo: { es: (code: number | null) => `ffmpeg terminó con código ${code}`, en: (code: number | null) => `ffmpeg ended with code ${code}` },
   noSeLeyo: { es: 'No se pudo leer el audio', en: "Couldn't read the audio" },
+  sinMemoria: { es: 'se quedó sin memoria (pasa con archivos muy largos)', en: 'it ran out of memory (it happens with very long files)' },
+  danado: { es: (d: string) => `el archivo está dañado o incompleto (${d})`, en: (d: string) => `the file is damaged or incomplete (${d})` },
+  noEsta: { es: 'el archivo ya no está en su lugar', en: 'the file is no longer where it was' },
+  enUso: { es: 'Windows no dejó abrirlo (está en uso o sin permiso)', en: "Windows didn't let it be opened (it's in use or there's no permission)" },
 })
+
+/** Lo que dice ffmpeg cuando el archivo no es audio que se pueda leer (o le falta un pedazo). */
+const DANADO = /invalid data found|invalid argument|header missing|could not find codec parameters|failed to read frame size|end of file|moov atom not found|invalid frame header|error opening input/i
+
+/** Un mensaje técnico, como un texto de PAILA en el idioma `i`; si no se reconoce, queda como está. */
+export function errorLegible(msg: string, i: Idioma = idioma()): string {
+  const par = (f: () => string) => enCadaIdioma(f)[i]
+  // ya es un texto de PAILA (en cualquiera de los dos idiomas): solo se pasa al pedido
+  const ya = enEsteIdioma(msg, i)
+  if (ya !== msg || enEsteIdioma(msg, i === 'es' ? 'en' : 'es') !== msg) return ya
+  if (/heap out of memory|reaching memory limit|ERR_WORKER_OUT_OF_MEMORY/i.test(msg)) return par(() => T.sinMemoria)
+  if (/\bENOENT\b|no such file or directory/i.test(msg)) return par(() => T.noEsta)
+  if (/\b(?:EBUSY|EACCES|EPERM)\b|permission denied|resource busy/i.test(msg)) return par(() => T.enUso)
+  if (DANADO.test(msg)) {
+    // el detalle, sin la ruta del archivo (ffmpeg la repite al principio: "C:\…\x.mp3: Invalid data found…")
+    const d = msg.split('\n').pop()!.replace(/^.*?\.[a-z0-9]{2,5}:\s*/i, '').replace(/^\[[^\]]*\]\s*/, '').trim().slice(0, 120)
+    return par(() => T.danado(d || msg))
+  }
+  return msg
+}

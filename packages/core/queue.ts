@@ -18,6 +18,7 @@ import { stylePass } from './stylepass'
 import { calibration, recomputeEnergy } from './energiamarcas'
 import { silenceFlags } from './analysis/silence'
 import { ReadGuard } from './readguard'
+import { errorLegible } from './analysis/errores.textos'
 import { transaction, visible, type Db } from './db'
 import { toAbs } from './files'
 import type { Library } from './library'
@@ -133,10 +134,11 @@ export async function each<T>(lib: Library, items: T[], slots: Slots, fn: (item:
  * se miran por el nombre. Cada tema se lee una sola vez: de esa lectura salen la calidad, el BPM y el tono, y las dos
  * huellas (la del sonido y la acústica). Después, una pasada liviana agrega las huellas a lo que se había analizado
  * antes de que existieran, y otra rehace lo que mejoró del motor (core/reanalysis.ts). Se puede pausar y detener.
- * `limit`: cuántos temas a la vez (un número fijo, o un `Slots` que se puede cambiar mientras corre).
+ * `limit`: cuántos temas a la vez (un número fijo, o un `Slots` que se puede cambiar mientras corre). `solo`: arrancó sin que nadie
+ * lo pida, en segundo plano (core/analisis-solo.ts); el análisis es el mismo.
  */
-export async function analyzeLibrary(lib: Library, run: AnalysisRunner, ffmpeg: string, limit: number | Slots): Promise<ScanStatus> {
-  lib.begin('analysis', T.analizando)
+export async function analyzeLibrary(lib: Library, run: AnalysisRunner, ffmpeg: string, limit: number | Slots, solo = false): Promise<ScanStatus> {
+  lib.begin('analysis', T.analizando, solo)
   const slots = typeof limit === 'number' ? new Slots(limit) : limit
 
   try {
@@ -191,7 +193,7 @@ export async function analyzeLibrary(lib: Library, run: AnalysisRunner, ffmpeg: 
         const what = await guard.failed(r.id, r.root_id, file)
         if (what === 'stop') return false
         if (what === 'retry') return 'retry'
-        if (what === 'mark') { lib.status.errors++; pending.push(() => saveAnalysis(lib.db, r, { error: (e as Error).message })) }
+        if (what === 'mark') { lib.status.errors++; pending.push(() => saveAnalysis(lib.db, r, { error: errorLegible((e as Error).message) })) }
       }
       if (pending.length >= 50 || Date.now() - flushedAt > 5000) { flush(); flushedAt = Date.now() }
       lib.status.probed++

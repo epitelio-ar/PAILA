@@ -16,7 +16,7 @@ import { vigilar, type Lentitud } from '@paila/core/sockseek/lentitud'
 import { buildArgs } from '@paila/core/sockseek/args'
 import { SockseekRun } from '@paila/core/sockseek/run'
 import { sockseekCsv } from '@paila/core/listexport'
-import type { Calidad, CopiaTuya, NapiaOptions, TrackProgress } from '@paila/shared/napia'
+import type { Calidad, CopiaTuya, Pedido, NapiaOptions, TrackProgress } from '@paila/shared/napia'
 
 const require = createRequire(import.meta.url)
 export const ffmpeg: string = require('ffmpeg-static')
@@ -64,7 +64,7 @@ export async function bajarLista(base: string, calidad: Calidad, fuentes: Record
   const env = { ...process.env, FALSO_FUENTES: JSON.stringify(fuentes), FALSO_JOBS: String(o.jobs ?? 1) }
   /** Cuándo llegó cada tema de la lista (bajado de sockseek) y cuándo se cortó cada fuente lenta: para ver que nadie esperó. */
   const llego = new Map<string, number>(), cortes: { titulos: string[]; at: number; muestra: string[] }[] = []
-  const revisar = o.revisar === false ? null : (f: string, c: Calidad) => revisarArchivo(f, c, deps)
+  const revisar = o.revisar === false ? null : (f: string, c: Pedido) => revisarArchivo(f, c, deps)
   const muestras: VigiaMuestras[] = []
   const vigilarDe = (r: SockseekRun, deOtra: boolean, dir: string) => {
     if (!o.lentitud) return () => {}

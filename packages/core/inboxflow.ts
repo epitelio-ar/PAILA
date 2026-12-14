@@ -123,6 +123,8 @@ export class InboxFlow {
       res.why = t.why
       if (c && c.problems.length === t.problems.length && c.warnings.length === t.warnings.length) { c.problems = t.problems; c.warnings = t.warnings }
     }
+    // la etiqueta de la nota del archivo nuevo («Calidad CD real») también quedó guardada en el idioma de cuando se revisó
+    if (c?.newLabel) c.newLabel = enEsteIdioma(c.newLabel)
     return res
   }
 

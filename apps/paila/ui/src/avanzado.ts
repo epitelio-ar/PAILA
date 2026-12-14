@@ -1,5 +1,5 @@
-// El modo avanzado (apagado de fábrica): muestra el inspector de un tema, la cola del análisis y el registro
-// de operaciones, para quien programa, usa agentes de código o quiere ver qué hace PAILA por dentro. Se prende en Configuración →
+// El modo avanzado (apagado de fábrica): muestra el inspector de un tema, la cola del análisis, el registro
+// de operaciones y, en Configuración, "Probar la placa de video", para quien programa, usa agentes de código o quiere ver qué hace PAILA por dentro. Se prende en Configuración →
 // Pantalla o con Ctrl+K y queda guardado en esta PC. No cambia nada de cómo trabaja PAILA: solo muestra más.
 import { useEffect, useState } from 'react'
 

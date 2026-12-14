@@ -83,7 +83,7 @@ describe('lo que PAILA escribe en los archivos no cambia con el idioma', () => {
     const es = targetFor(row({}), { rule: DEFAULT_RULE, dest: '' })
     ponerIdioma('en')
     expect(targetFor(row({}), { rule: DEFAULT_RULE, dest: '' })).toBe(es)
-    expect(es.startsWith('Varios Artistas/')).toBe(true)
+    expect(es!.startsWith('Varios Artistas/')).toBe(true)
   })
 })
 

@@ -15,13 +15,14 @@ import { geobFrames, parseBeatGrid, parseMarkers2, readSerato } from '@paila/cor
 import { mp3StartPadding, readMp3Start, rekordboxMp3Shift } from '@paila/core/analysis/mp3info'
 import { SetBuilder, bpmDiff, keyRelation, transition, transitionText } from '@paila/core/setbuilder'
 import { gridPlan } from '@paila/core/gridrun'
+import { idDe } from './fixtures/temas'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 let dir: string
 let lib: Library
 let pl: Playlists
 let rb: Rekordbox
-const id = (n: string) => lib.tracks().find((r) => String(r[2]).endsWith(n))![0] as number
+const id = (n: string) => idDe(lib, n)
 
 // ---- un tag ID3v2.4 con los GEOB de Serato, armado a mano ----
 const syncsafe = (n: number) => Buffer.from([(n >> 21) & 0x7f, (n >> 14) & 0x7f, (n >> 7) & 0x7f, n & 0x7f])

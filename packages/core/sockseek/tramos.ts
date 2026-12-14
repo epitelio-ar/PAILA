@@ -2,7 +2,7 @@
 // hasta el fin de la cola"). Antes, lo trucho se buscaba en otra fuente recién cuando terminaba la lista entera: con una lista de
 // 1.000 temas, horas después. Dos sockseek a la vez no se puede (con la misma cuenta, Soulseek echa a uno), así que la lista va
 // de a tramos: cada tramo es un sockseek con esos temas y, apenas termina, las vueltas de otra fuente para lo que llegó trucho en
-// él (control.ts, buscarOtrasFuentes); después, el tramo siguiente. Lo trucho espera, como mucho, lo que tarda un tramo.
+// él (otras-fuentes.ts, buscarOtrasFuentes); después, el tramo siguiente. Lo trucho espera, como mucho, lo que tarda un tramo.
 // Todos los tramos usan el mismo CSV (la carpeta de trabajo de sockseek sale de su nombre), el mismo índice y la misma carpeta:
 // para sockseek es la misma lista, de a pedazos. Lo que el índice ya da por bajado va en el tramo sin contar (sockseek lo saltea
 // en un segundo): al retomar una tanda, los primeros tramos no son puro saltear. Los temas son los mismos objetos de punta a
@@ -11,7 +11,8 @@
 // arrancar queda cancelado. Tests: tests/napia-tramos.test.ts.
 import fs from 'node:fs'
 import { parseIndex } from './indexcsv'
-import { buscarOtrasFuentes, type ControlCalidad, type CorridaOtraFuente } from './control'
+import type { ControlCalidad } from './control'
+import { buscarOtrasFuentes, type CorridaOtraFuente } from './otras-fuentes'
 import type { RunEnd, SockseekRun } from './run'
 import type { Row } from './progress'
 import type { RunStatus, TrackProgress, TrackState } from '@paila/shared/napia'

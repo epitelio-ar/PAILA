@@ -29,8 +29,9 @@ export function pendingStyle(db: Db): number {
     .get(ANALYSIS_VERSION, STYLE_VERSION) as { n: number }).n
 }
 
+/** Cuántos temas de hoy ya escuchó el modelo (sin la papelera ni lo desaparecido: el mismo criterio que `pendingStyle`). */
 export function heardStyle(db: Db): number {
-  return (db.prepare('SELECT COUNT(*) AS n FROM sound_style WHERE styles IS NOT NULL').get() as { n: number }).n
+  return (db.prepare(`SELECT COUNT(*) AS n FROM sound_style s JOIN files f ON f.id = s.file_id WHERE s.styles IS NOT NULL AND ${visible('f')}`).get() as { n: number }).n
 }
 
 /** Guarda lo que oyó (null: no se pudo escuchar; queda anotada la versión para no reintentar en cada arranque). */

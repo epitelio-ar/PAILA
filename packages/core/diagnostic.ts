@@ -6,6 +6,7 @@ import type { Db } from './db'
 import { visible } from './db'
 import { scrub, type LogLine } from './errorlog'
 import { makeZip } from './zip'
+import { todosLosAjustes } from './datos/ajustes'
 import { cant, textos } from '@paila/shared/idioma'
 
 // Lo que dice cada archivo en la vista previa (se ve en la ventana). Lo que va ADENTRO del zip queda en castellano: es para
@@ -43,10 +44,12 @@ const rows = <T>(db: Db, sql: string, ...p: (string | number)[]) => db.prepare(s
 const one = (db: Db, sql: string) => (db.prepare(sql).get() as { n: number } | undefined)?.n ?? 0
 const tableExists = (db: Db, t: string) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)
 
-/** Textos que hay que tapar además de las rutas: las carpetas raíz y los nombres de los discos. */
+/** Textos que hay que tapar además de las rutas: las carpetas raíz, los nombres de los discos y los de los celulares adonde se copió. */
 export function privateStrings(db: Db): string[] {
   const r = rows<{ s: string }>(db, 'SELECT rel_path AS s FROM roots UNION SELECT label FROM volumes')
-  return r.flatMap((x) => [x.s, ...x.s.split(/[\\/]/)]).filter((s) => s && s.length > 2)
+  // un celular se llama como lo llamó la persona («S25 de Ana»): el destino de cada copia empieza con ese nombre
+  const celus = tableExists(db, 'copies_log') ? rows<{ s: string }>(db, "SELECT DISTINCT dest AS s FROM copies_log WHERE kind = 'celular'") : []
+  return [...r.flatMap((x) => [x.s, ...x.s.split(/[\\/]/)]), ...celus.flatMap((x) => [x.s, x.s.split(' › ')[0].trim()])].filter((s) => s && s.length > 2)
 }
 
 /** Conteos de la biblioteca: solo números y categorías que pone PAILA (formato, nota, tipo de colección). */
@@ -101,7 +104,7 @@ export function groupedErrors(db: Db, extra: string[]) {
 /** Qué ajustes hay: el valor solo de los seguros; de los demás, que existen. */
 export function settingsSummary(db: Db) {
   if (!tableExists(db, 'settings')) return {}
-  return Object.fromEntries(rows<{ key: string; value: string }>(db, 'SELECT key, value FROM settings ORDER BY key')
+  return Object.fromEntries(todosLosAjustes(db)
     .filter((r) => /^[a-z0-9_.]{1,40}$/i.test(r.key) && !/clave|key|secret|token/i.test(r.key))
     .map((r) => [r.key, SAFE_SETTINGS.has(r.key) ? r.value.slice(0, 60) : '(guardado)']))
 }

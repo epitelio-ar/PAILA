@@ -30,6 +30,7 @@ const VALUE: Record<Exclude<SortKey, 'order'>, (t: Track, f: CsvFormat) => Cell>
   title: (t) => display(t).title,
   grade: (t) => t.grade ?? '',
   bpm: (t) => (t.bpm ? Math.round(t.bpm * 10) / 10 : null),
+  grid: (t) => (t.grid === 'v' ? T.variable : t.grid === 'r' ? T.recta : ''),
   camelot: (t) => t.camelot ?? '',
   energy: (t) => t.energy ?? null,
   album: (t) => t.album ?? '',
@@ -43,7 +44,7 @@ const VALUE: Record<Exclude<SortKey, 'order'>, (t: Track, f: CsvFormat) => Cell>
   folder,
 }
 /** Las columnas que cambian de nombre en la planilla (para decir la unidad). */
-const T = textos({ tamano: { es: 'Tamaño (MB)', en: 'Size (MB)' } })
+const T = textos({ tamano: { es: 'Tamaño (MB)', en: 'Size (MB)' }, recta: { es: 'Recta', en: 'Straight' }, variable: { es: 'Variable', en: 'Variable' } })
 const LABEL: Partial<Record<SortKey, string>> = { get size() { return T.tamano } }
 
 function cell(v: Cell, f: CsvFormat): string {
@@ -64,5 +65,5 @@ export function tableCsv(tracks: Track[], columns: { key: SortKey; label: string
   const cols = columns.filter((c) => c.key !== 'order')
   const lines = [cols.map((c) => cell(LABEL[c.key] ?? c.label, f)).join(f.sep)]
   for (const t of tracks) lines.push(cols.map((c) => cell(VALUE[c.key as Exclude<SortKey, 'order'>](t, f), f)).join(f.sep))
-  return '﻿' + lines.join('\r\n') + '\r\n'
+  return '\uFEFF' + lines.join('\r\n') + '\r\n'
 }

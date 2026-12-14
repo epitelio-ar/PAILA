@@ -11,7 +11,7 @@ import { Playlists } from '@paila/core/playlists'
 import { Changes } from '@paila/core/changes'
 import { coverFromBytes, readCover, readTags } from '@paila/core/tagio'
 import { Replacer, describeCandidate } from '@paila/core/replace'
-import { analyzeFile } from '@paila/core/analysis/analyze'
+import { analyzeFile, analyzePrints } from '@paila/core/analysis/analyze'
 import { Trash } from '@paila/core/trash'
 import { purgeTrash, trashUsage } from '@paila/core/purge'
 
@@ -25,7 +25,7 @@ let lib: Library
 let rep: Replacer
 let pl: Playlists
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
-const run = { full: analyzeFile }
+const run = { full: analyzeFile, prints: analyzePrints }
 
 beforeAll(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-rep-'))

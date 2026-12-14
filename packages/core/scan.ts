@@ -1,5 +1,6 @@
 // Escaneo incremental de la biblioteca: recorre las carpetas, lee formato y tags de lo nuevo o modificado, y nunca borra
 // nada: lo que no aparece queda "desaparecido" y se reconecta solo si vuelve (movido o renombrado).
+import { anotarFalla } from './fallas'
 import path from 'node:path'
 import fs from 'node:fs'
 import type { CollectionKind, ScanStatus } from '@paila/shared/types'
@@ -9,8 +10,10 @@ import { walkAudio } from './files'
 import { findFfmpeg, probe, type ProbeResult } from './probe'
 import { pcmHash } from './audiohash'
 import type { Library } from './library'
+import { anotadorDeVistos } from './vistos'
 import { syncArchives, type FoundArchive } from './archives'
 import { cant, num, textos } from '@paila/shared/idioma'
+import { errorLegible } from './analysis/errores.textos'
 
 // Lo que se ve mientras escanea y cómo terminó (solo se muestra: lo que se compara va en `status.outcome`).
 const T = textos({
@@ -36,8 +39,8 @@ const T = textos({
     es: (n: number, de: number) => `Escaneo detenido: ${num(n)} de ${num(de)} leídos (lo leído quedó guardado)`,
     en: (n: number, de: number) => `Scan stopped: ${num(n)} of ${num(de)} read (what was read is saved)`,
   },
-  listo: { es: (n: number) => `Listo: ${cant(n, 'archivo nuevo o modificado', 'archivos nuevos o modificados')}`, en: (n: number) => `Done: ${cant(n, 'new or changed file', 'new or changed files')}` },
-  listoSinCambios: { es: 'Listo: no había cambios', en: 'Done: there were no changes' },
+  listo: { es: (n: number) => `Último escaneo: ${cant(n, 'archivo nuevo o modificado', 'archivos nuevos o modificados')}`, en: (n: number) => `Last scan: ${cant(n, 'new or changed file', 'new or changed files')}` },
+  listoSinCambios: { es: 'Último escaneo: no había cambios', en: 'Last scan: there were no changes' },
   error: { es: (m: string) => `Error: ${m}`, en: (m: string) => `Error: ${m}` },
 })
 
@@ -135,7 +138,7 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
       if (ffmpeg === undefined) ffmpeg = findFfmpeg()
       if (!ffmpeg) return null
       let md5: string
-      try { md5 = await pcmHash(ffmpeg, abs) } catch { return null }
+      try { md5 = await pcmHash(ffmpeg, abs) } catch (e) { anotarFalla('comparar el sonido de un archivo que reapareció (escaneo)', e); return null }
       const same = near.filter((c) => c.md5 === md5)
       return same.length === 1 && !taken.has(same[0].id) ? same[0].id : null
     }
@@ -156,6 +159,7 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
         album = excluded.album, track = excluded.track, year = excluded.year, genre = excluded.genre,
         error = excluded.error, probed_at = excluded.probed_at`)
 
+    const anotarVisto = anotadorDeVistos(lib.db) // la primera vez que ve cada tema (core/vistos.ts); un renombrado conserva la suya
     const relinkRenamed = lib.db.prepare('UPDATE files SET root_id = ?, rel_path = ?, missing_at = NULL WHERE id = ?')
     let pending: (() => void)[] = []
     const flush = () => {
@@ -174,7 +178,7 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
         lib.status.current = t.abs
         let m: Partial<ProbeResult> = {}
         let error: string | null = null
-        try { m = await probe(ffprobe, t.abs) } catch (e) { error = (e as Error).message; lib.status.errors++ }
+        try { m = await probe(ffprobe, t.abs) } catch (e) { error = errorLegible((e as Error).message); lib.status.errors++ }
         // ¿Es un tema desaparecido con otro nombre? Mismo tamaño exacto y misma duración: se reconecta (no se duplica).
         const twin = !known.has(`${t.rootId}|${t.rel}`) && m.duration != null
           ? (missingBySize.get(t.size) ?? []).filter((c) => !taken.has(c.id) && c.duration != null && Math.abs(c.duration - m.duration!) < 0.05)
@@ -191,6 +195,7 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
         pending.push(() => {
           if (relinkId != null) relinkRenamed.run(t.rootId, t.rel, relinkId) // así el upsert de abajo actualiza ese mismo tema
           upsert.run(...(row as never[]))
+          anotarVisto(t.rootId, t.rel, row[row.length - 1] as string)
         })
         if (pending.length >= 100) flush()
         lib.status.probed++

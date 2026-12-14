@@ -5,7 +5,8 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { app, dialog, ipcMain } from 'electron'
+import { app, dialog } from 'electron'
+import { pedido } from '../pedidos'
 import { appDataDe, carpetaDe } from '@paila/shared/appdata'
 import { DjExport, driveOf, engineDb, vdjHomeOf } from '@paila/core/djexport'
 import { macLabelOf } from '@paila/core/volumes-mac'
@@ -46,12 +47,12 @@ export function registerLlevar(c: Ctx) {
   const vdjData = mac ? appDataDe(app) : process.env.LOCALAPPDATA
   // Engine DJ, en la carpeta Música de verdad (la que Windows o la Mac tengan como tal, aunque se haya movido)
   const dj = new DjExport(c.rekordbox, os.homedir(), vdjHomeOf(vdjData, carpetaDe(app, 'documents')), mac ? macLabelOf('/') : '', path.join(carpetaDe(app, 'music'), 'Engine Library'))
-  ipcMain.handle('dj:place', async (_e, which: DjApp) => {
+  pedido('dj:place', async (_e, which: DjApp) => {
     const drive = driveOf(c.lib.roots()[0]?.path ?? os.homedir())
     const folder = which === 'serato' ? dj.seratoDir(drive) : which === 'virtualdj' ? dj.vdjDir(drive) : which === 'engine' ? dj.engineDir(drive) : null
     return { folder, running: which === 'traktor' ? false : await running(which), missing: which === 'engine' && !fs.existsSync(engineDb(dj.engineHome)) }
   })
-  ipcMain.handle('dj:export', async (_e, which: DjApp, scope: 'todo' | 'playlists', ids: number[], opts: DjExportOptions): Promise<DjExportResult | null> => {
+  pedido('dj:export', async (_e, which: DjApp, scope: 'todo' | 'playlists', ids: number[], opts: DjExportOptions): Promise<DjExportResult | null> => {
     const o = { scope, playlistIds: ids, grid: opts.grid, suggestedCues: opts.suggestedCues, pailaWhenMoving: opts.pailaWhenMoving }
     if (which === 'traktor') {
       const r = await dialog.showSaveDialog(c.win()!, { title: T.guardarTraktor, defaultPath: 'PAILA para Traktor.nml', filters: [{ name: T.coleccionTraktor, extensions: ['nml'] }] })

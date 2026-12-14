@@ -7,8 +7,9 @@
 .req-table th, .mb-head, table.simple th, .review-row.head, .changes-table th {
   font-family: var(--font-rotulo); font-stretch: 75%; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--texto-suave);
 }
-.page h4 { font-size: 11px; }
-.req-table th, .mb-head, table.simple th, .changes-table th { font-size: 10.5px; }
+/* los rótulos usan la letra más chica de la escala (--fs-xs): nada por debajo de 11 px, y en modo cabina crecen con el resto */
+.page h4 { font-size: var(--fs-xs); }
+.req-table th, .mb-head, table.simple th, .changes-table th { font-size: var(--fs-xs); }
 
 /* cajas: misma superficie, borde y radio; lisas, sin trama (la trama es solo del fondo) */
 .box, .tile, .card, .callout, .grupos-problemas, .mb-table, .tidy-profile, .tidy-hand, .cover-card, .purge, .casilla {
@@ -38,7 +39,7 @@
 
 /* filas de tablas de las pantallas: mismo alto y hover que la tabla de temas */
 .req-table td, table.simple td { border-bottom-color: #191c22; }
-.req-table tr:hover td, .hist-row:hover, .recent li:hover { background: var(--encima); }
+.req-table tr:hover td, .hist-row:hover { background: var(--encima); }
 
 /* avisos y pistas: borde izquierdo más grueso, como etiqueta pegada */
 .hint, .purge { border-left-width: 4px; }

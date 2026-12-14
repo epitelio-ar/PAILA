@@ -1,0 +1,8 @@
+// Los pedidos de la grilla a la vista (reproductor, Escuchando y ficha) para el puente (preload.ts). Aparte para que preload.ts no crezca.
+import type { IpcRenderer } from 'electron'
+import type { GrillaApi } from '@paila/shared/types'
+
+export const grillaPreload = (ipc: IpcRenderer): GrillaApi => ({
+  grillaDe: (id) => ipc.invoke('grilla:de', id),
+  ondaFina: (id) => ipc.invoke('grilla:onda', id),
+})

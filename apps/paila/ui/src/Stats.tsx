@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { avisarError } from './toast'
 import type { CollectionStats } from '@paila/shared/types'
-import { Anillo, Aviso, BarrasH, Cabecera, Columnas, PantallaVacia, Pestanas, Rico, colorNota, colorSerie } from '@paila/diseno'
+import { Anillo, Aviso, BarrasH, Cabecera, Columnas, PantallaVacia, Pestanas, Rico, colorNota, colorSerie, Cargando } from '@paila/diseno'
 import { textos, cant } from '@paila/shared/idioma'
 import { GRADES, GRADE_HELP } from './problems'
 import { bytes, n } from './format'
@@ -40,25 +40,25 @@ const T = textos({
   decada: { es: 'Por década', en: 'By decade' },
   decadaInfo: { es: 'La década sale del año que dice el tag de cada tema.', en: "The decade comes from the year in each track's tag." },
   porDecada: { es: 'Temas por década', en: 'Tracks per decade' },
-  sinAnio: { es: 'Ningún tema tiene año. Completalo en Completar desde internet.', en: 'No track has a year. Add it in Fill in from the internet.' },
+  sinAnio: { es: 'Ningún tema tiene año. Completalo en Nombres y tags → Disco, año y pista.', en: 'No track has a year. Add it in Names and tags → Album, year and track number.' },
   faltaAnio: { es: (k: number) => `${cant(k, 'tema no tiene', 'temas no tienen')} año y no ${k === 1 ? 'está' : 'están'} en el gráfico.`, en: (k: number) => `${cant(k, 'track has', 'tracks have')} no year and ${k === 1 ? "isn't" : "aren't"} in the chart.` },
   generos: { es: 'Géneros', en: 'Genres' },
   generosInfo: { es: 'El género sale del tag de cada tema. Si dos se escriben distinto (Rock y rock), se cuentan juntos.', en: "The genre comes from each track's tag. If two are written differently (Rock and rock), they're counted together." },
   porGenero: { es: 'Temas por género', en: 'Tracks per genre' },
   otrosGeneros: { es: 'Otros géneros', en: 'Other genres' },
-  sinGenero: { es: 'Ningún tema tiene género. Completalo en Completar desde internet.', en: 'No track has a genre. Add it in Fill in from the internet.' },
+  sinGenero: { es: 'Ningún tema tiene género. Completalo en Géneros.', en: 'No track has a genre. Add it in Genres.' },
   faltaGenero: { es: (k: number) => `${cant(k, 'tema no tiene', 'temas no tienen')} género y no ${k === 1 ? 'está' : 'están'} en el gráfico.`, en: (k: number) => `${cant(k, 'track has', 'tracks have')} no genre and ${k === 1 ? "isn't" : "aren't"} in the chart.` },
   masDiscos: { es: 'Artistas con más discos', en: 'Artists with the most albums' },
   masDiscosInfo: { es: 'Cuenta discos distintos (carpetas con el mismo álbum), no temas. Los compilados de Varios Artistas no cuentan para nadie.', en: "It counts different albums (folders with the same album), not tracks. Various Artists compilations don't count for anyone." },
   discosArtista: { es: 'Discos por artista', en: 'Albums per artist' },
   discos: { es: (v: number) => cant(v, 'disco', 'discos'), en: (v: number) => cant(v, 'album', 'albums') },
   detalleArtista: { es: (a: string, d: number, t: number) => `${a}: ${cant(d, 'disco', 'discos')}, ${cant(t, 'tema', 'temas')}`, en: (a: string, d: number, t: number) => `${a}: ${cant(d, 'album', 'albums')}, ${cant(t, 'track', 'tracks')}` },
-  sinArtistas: { es: 'Todavía no hay artistas con álbum en los tags. Completalo en Completar desde internet.', en: 'No artists with an album in the tags yet. Add it in Fill in from the internet.' },
+  sinArtistas: { es: 'Todavía no hay artistas con álbum en los tags. Completalo en Nombres y tags → Disco, año y pista.', en: 'No artists with an album in the tags yet. Add it in Names and tags → Album, year and track number.' },
   deDonde: { es: 'De dónde son', en: 'Where they are from' },
-  deDondeInfo: { es: 'El país de cada artista según MusicBrainz, una base de datos de música abierta. No está en tus archivos: PAILA lo trae cuando buscás los nombres oficiales en Completar desde internet, y solo lo dice si está seguro (si hay dos artistas con el mismo nombre de países distintos, no lo cuenta).', en: "Each artist's country according to MusicBrainz, an open music database. It isn't in your files: PAILA brings it in when you look up the official names in Fill in from the internet, and only says it when it's sure (if two artists with the same name come from different countries, it doesn't count it)." },
+  deDondeInfo: { es: 'El país de cada artista según MusicBrainz, una base de datos de música abierta. No está en tus archivos: PAILA lo trae cuando buscás los nombres oficiales en Nombres y tags, y solo lo dice si está seguro (si hay dos artistas con el mismo nombre de países distintos, no lo cuenta).', en: "Each artist's country according to MusicBrainz, an open music database. It isn't in your files: PAILA brings it in when you look up the official names in Names and tags, and only says it when it's sure (if two artists with the same name come from different countries, it doesn't count it)." },
   porPaisArtista: { es: 'Temas por país del artista', en: 'Tracks per artist country' },
   seSabe: { es: (a: number, c: number, t: number) => `Se sabe el país de ${cant(a, 'artista', 'artistas')} (${n(c)} de ${cant(t, 'tema', 'temas')}).`, en: (a: number, c: number, t: number) => `The country is known for ${cant(a, 'artist', 'artists')} (${n(c)} of ${cant(t, 'track', 'tracks')}).` },
-  sinPaises: { es: 'Todavía no se sabe de dónde son tus artistas. Se trae solo al buscar los nombres oficiales en **Completar desde internet** (no cambia tus archivos).', en: "We don't know yet where your artists are from. It's brought in on its own when you look up the official names in **Fill in from the internet** (it doesn't change your files)." },
+  sinPaises: { es: 'Todavía no se sabe de dónde son tus artistas. Se trae solo al buscar los nombres oficiales en **Nombres y tags** (no cambia tus archivos).', en: "We don't know yet where your artists are from. It's brought in on its own when you look up the official names in **Names and tags** (it doesn't change your files)." },
 })
 
 export default function Stats() {
@@ -66,9 +66,9 @@ export default function Stats() {
   const [tab, setTab] = useState<Tab>('calidad')
   useEffect(() => { window.paila.collectionStats().then(setS).catch(avisarError) }, [])
 
-  if (!s) return <div className="page"><div className="center"><div className="spinner" /></div></div>
+  if (!s) return <div className="page"><Cabecera nivel={2} titulo={T.titulo} sub={T.sub} /><Cargando /></div>
   if (!s.tracks) {
-    return <div className="page"><h2>{T.titulo}</h2><PantallaVacia imagen={logo} titulo={T.vacioT}>{T.vacio}</PantallaVacia></div>
+    return <div className="page"><Cabecera nivel={2} titulo={T.titulo} sub={T.sub} /><PantallaVacia imagen={logo} titulo={T.vacioT}>{T.vacio}</PantallaVacia></div>
   }
 
   const cd = s.cdOrBetter

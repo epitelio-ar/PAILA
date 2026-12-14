@@ -1,0 +1,82 @@
+// Los textos de la grilla a la vista (reproductor, Escuchando, ficha y la columna «Grilla»), en castellano y en inglés.
+import { textos } from '@paila/shared/idioma'
+
+export const T = textos({
+  grilla: { es: 'Grilla', en: 'Beat grid' },
+  queEs: {
+    es: 'La grilla son las marcas de cada golpe del tema y del 1 de cada compás, como las líneas finas sobre la onda de Rekordbox. Con ella los programas de DJ sincronizan y los loops caen justo. PAILA la guarda en su base, no en el archivo: está siempre en PAILA, se ve en la onda del reproductor y viaja sola cuando exportás a Rekordbox, Traktor, Serato, VirtualDJ o Engine DJ. Recta: el tempo es parejo. Variable: el tempo se mueve (tocado sin metrónomo) y la grilla lo sigue compás por compás.',
+    en: 'The beat grid is the marks on every beat of the track and on the 1 of each bar, like the thin lines over the waveform in Rekordbox. With it DJ software can sync and loops land right on the beat. PAILA keeps it in its own database, not in the file: it is always in PAILA, you see it on the player waveform, and it travels on its own when you export to Rekordbox, Traktor, Serato, VirtualDJ or Engine DJ. Straight: the tempo is steady. Variable: the tempo drifts (played without a click track) and the grid follows it bar by bar.',
+  },
+  recta: { es: 'Recta', en: 'Straight' },
+  variable: { es: 'Variable', en: 'Variable' },
+  falta: { es: 'Falta', en: 'Missing' },
+  rectaTip: { es: 'Tiene grilla, recta (el tempo es parejo). Se ve en la onda del reproductor y viaja al exportar.', en: 'Has a beat grid, straight (steady tempo). You see it on the player waveform and it travels when you export.' },
+  variableTip: { es: 'Tiene grilla variable (el tempo se mueve y la grilla lo sigue compás por compás). Se ve en la onda del reproductor y viaja al exportar.', en: 'Has a variable beat grid (the tempo drifts and the grid follows it bar by bar). You see it on the player waveform and it travels when you export.' },
+  faltaTip: { es: 'Todavía no tiene grilla: se calcula en Programas de DJ → Grilla y cues.', en: 'No beat grid yet: it is calculated in DJ software → Beat grid and cues.' },
+  // de dónde salió
+  de: {
+    es: (m: string, recta: boolean, fecha: string | null) => `${m === 'rekordbox' ? 'Traída de Rekordbox' : m === 'serato' ? 'Traída de Serato' : 'Hecha por PAILA'}${fecha ? ` el ${fecha}` : ''} (${recta ? 'recta' : 'variable'})`,
+    en: (m: string, recta: boolean, fecha: string | null) => `${m === 'rekordbox' ? 'Brought from Rekordbox' : m === 'serato' ? 'Brought from Serato' : 'Made by PAILA'}${fecha ? ` on ${fecha}` : ''} (${recta ? 'straight' : 'variable'})`,
+  },
+  faltaFicha: { es: 'Falta: este tema todavía no tiene grilla.', en: 'Missing: this track has no beat grid yet.' },
+  calcularFaltan: { es: 'Calcular las que faltan', en: 'Calculate the missing ones' },
+  calcularFaltanTip: { es: 'Va a Programas de DJ → Grilla y cues, con los temas de tu Música que no tienen grilla. Antes de arrancar dice cuánto tarda.', en: 'Goes to DJ software → Beat grid and cues, with the tracks in your Music that have no beat grid. It tells you how long it takes before starting.' },
+  ahora: { es: (bpm: string) => `ahora ${bpm} BPM`, en: (bpm: string) => `now ${bpm} BPM` },
+  ahoraTip: {
+    es: 'El tempo del compás que está sonando: con la grilla variable (tocado sin metrónomo) cambia a lo largo del tema, como el BPM de arriba de la onda en Rekordbox.',
+    en: 'The tempo of the bar that is playing: with a variable beat grid (played without a click track) it changes along the track, like the BPM above the waveform in Rekordbox.',
+  },
+  seGuarda: { es: 'Se guarda en PAILA y viaja al exportar.', en: 'Kept in PAILA; travels when you export.' },
+  // cuando el tema tiene dos grillas (la de PAILA y la de Rekordbox o Serato): cuál se ve y por qué (E25, 13/12)
+  eleccion: {
+    es: (otra: string, eligio: boolean) => (eligio ? `elegida en vez de la de ${otra}` : `también hay una de ${otra}`),
+    en: (otra: string, eligio: boolean) => (eligio ? `chosen over ${otra}'s` : `there is also one from ${otra}`),
+  },
+  porque: {
+    es: (motivo: string, otra: string, ms: number | null) => ({
+      contratiempo: `Se ve esta porque la de ${otra} cae en el contratiempo: el bombo pega entre sus líneas, no en ellas.`,
+      'se-mueve': `Se ve esta porque el tempo del tema se mueve (tocado sin metrónomo) y la de ${otra} es fija: se va corriendo del golpe.`,
+      corrida: `Se ve esta porque la de ${otra} está corrida${ms != null ? ` unos ${Math.abs(ms)} ms` : ''} del golpe.`,
+      compas: `Se ve esta porque las dos marcan los mismos golpes, pero en la de ${otra} el 1 del compás cae en otro golpe.`,
+      golpes: `Se ve esta porque cae en el golpe más veces que la de ${otra}.`,
+      iguales: `Las dos coinciden: se ve la de siempre.`,
+      dudoso: `Las dos caen parecido, o el tema tiene poco bombo para saber cuál es mejor: se ve la de siempre.`,
+    } as Record<string, string>)[motivo] ?? `Todavía no se compararon. Se comparan solas cuando PAILA calcula la grilla con «Escuchar también los que tienen grilla de Rekordbox o Serato» tildado (Programas de DJ → Grilla y cues).`,
+    en: (motivo: string, otra: string, ms: number | null) => ({
+      contratiempo: `This one is shown because ${otra}'s falls on the offbeat: the kick hits between its lines, not on them.`,
+      'se-mueve': `This one is shown because the tempo of the track drifts (played without a click track) and ${otra}'s is fixed: it slowly slips off the beat.`,
+      corrida: `This one is shown because ${otra}'s is shifted${ms != null ? ` about ${Math.abs(ms)} ms` : ''} off the beat.`,
+      compas: `This one is shown because both mark the same beats, but in ${otra}'s the 1 of the bar falls on another beat.`,
+      golpes: `This one is shown because it lands on the beat more often than ${otra}'s.`,
+      iguales: `Both match: the usual one is shown.`,
+      dudoso: `Both land about the same, or the track has too little kick drum to tell which is better: the usual one is shown.`,
+    } as Record<string, string>)[motivo] ?? `They haven't been compared yet. They are compared on their own when PAILA calculates the grid with "Also listen to the ones that have a Rekordbox or Serato grid" ticked (DJ software → Beat grid and cues).`,
+  },
+  cifras: {
+    es: (usada: number, otra: number, nombre: string) => `De las líneas del 1 de cada compás, el ${usada} % cae en el golpe con esta y el ${otra} % con la de ${nombre}.`,
+    en: (usada: number, otra: number, nombre: string) => `Of the lines on the 1 of each bar, ${usada}% land on the beat with this one and ${otra}% with ${nombre}'s.`,
+  },
+  noSePisa: {
+    es: 'Es para verla en PAILA: al exportar no se pisa la grilla que tenés en Rekordbox o Serato (la de PAILA viaja solo en los temas que se mueven, si tildás esa opción al exportar).',
+    en: "It's for viewing in PAILA: exporting doesn't overwrite the grid you have in Rekordbox or Serato (PAILA's only travels for the tracks that drift, if you tick that option when exporting).",
+  },
+  // Escuchando y el reproductor
+  cerca: { es: 'La onda de cerca, con la grilla', en: 'Close-up waveform, with the beat grid' },
+  cercaTip: {
+    es: 'Como la onda de arriba de Rekordbox: los segundos que rodean lo que está sonando, con una línea en cada golpe y una más marcada (roja) en el 1 de cada compás. Lo de color claro son los graves (bombo y bajo): si la grilla está bien, cada línea cae justo donde empieza un golpe. Las marcas de colores abajo son los cue points.',
+    en: 'Like the top waveform in Rekordbox: the seconds around what is playing, with a line on every beat and a stronger (red) one on the 1 of each bar. The light color is the low end (kick and bass): if the grid is right, each line falls exactly where a hit starts. The colored marks at the bottom are the cue points.',
+  },
+  sinGrillaTema: { es: 'Este tema todavía no tiene grilla.', en: 'This track has no beat grid yet.' },
+  armando: { es: 'Armando la onda de cerca…', en: 'Building the close-up waveform…' },
+  marcas: {
+    es: (f: number) => `En la onda de abajo: una línea ${f === 0 ? 'por golpe' : f === 1 ? 'por compás' : f === 2 ? 'cada 4 compases' : 'cada 8 compases (una frase)'}.`,
+    en: (f: number) => `On the waveform below: one line ${f === 0 ? 'per beat' : f === 1 ? 'per bar' : f === 2 ? 'every 4 bars' : 'every 8 bars (a phrase)'}.`,
+  },
+  // Tu música e Inicio
+  sinGrillaL: { es: 'Sin grilla', en: 'No beat grid' },
+  sinGrillaH: {
+    es: 'Temas sin grilla (las marcas de cada golpe para los programas de DJ). Se calculan en Programas de DJ → Grilla y cues; quedan guardadas en PAILA y viajan al exportar. Algunos temas no tienen un pulso parejo (algo hablado, sin batería) y se quedan sin grilla.',
+    en: 'Tracks with no beat grid (the marks on each beat for DJ software). They are calculated in DJ software → Beat grid and cues; they stay in PAILA and travel when you export. Some tracks have no steady beat (spoken word, no drums) and stay without one.',
+  },
+  calcularGrilla: { es: 'Calcular la grilla', en: 'Calculate the grid' },
+})

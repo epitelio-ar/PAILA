@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+// @ts-expect-error el script es .mjs
 import { descargas, nota, seccion } from '../scripts/notas-version.mjs'
 
 const NOV = '# Novedades\n\n<!-- cómo se escribe -->\n\n## 1.0.1 · 15/11/2026: arreglos\n\n- Uno.\n\n## 1.0.0 · 14/11/2026: la primera pública\n\n- Todo.\n- Más.\n'

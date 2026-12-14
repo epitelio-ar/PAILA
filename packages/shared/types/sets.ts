@@ -67,3 +67,21 @@ export interface ListenOptions {
 
 /** En qué formato sale el tracklist: texto con minutos, hoja .cue (reproductores) o planilla CSV. */
 export type TracklistFormat = 'txt' | 'cue' | 'csv'
+
+/** Track ID (core/trackid.ts): una propuesta de qué tema es, de dónde salió y qué tan segura. */
+/** `album`: solo con una instrumental o acapella oficial (el disco de esa edición, core/trackid.ts ajustarParte). */
+export interface TrackIdGuess { source: 'biblioteca' | 'acoustid' | 'audd'; fileId: number | null; rel?: string | null; artist: string | null; title: string; album?: string | null; confidence: 'alta' | 'media' | 'baja' }
+/** Lo que salió de escuchar un archivo: si era un set, su tracklist (`entries`); si era un tema, las propuestas. */
+export interface TrackIdResult { tipo: 'set' | 'tema'; archivo: string; seconds: number; guesses: TrackIdGuess[]; entries: TrackInSet[]; note: string | null }
+/** Un tema de la biblioteca cuyo nombre no dice qué tema es (core/trackid.ts, sinNombreUtil). */
+export interface TrackIdSinNombre { fileId: number; rel: string; seconds: number }
+/** Una tanda de temas sin nombre, cada uno con sus propuestas (vacío: no se reconoció). */
+export interface TrackIdLote { temas: (TrackIdSinNombre & { guesses: TrackIdGuess[] })[]; note: string | null }
+/** Los pedidos de Track ID (parte de PailaApi). */
+export interface TrackIdApi {
+  /** Track ID (core/trackid.ts): elegir un audio cualquiera y escucharlo (null si se canceló el diálogo); los temas sin nombre de la biblioteca, identificarlos de a muchos y mandar los aceptados a Cambios pendientes. */
+  trackidArchivo(internet: boolean): Promise<TrackIdResult | null>
+  trackidSinNombre(): Promise<TrackIdSinNombre[]>
+  trackidVarios(ids: number[]): Promise<TrackIdLote>
+  trackidAceptar(items: { fileId: number; artist: string | null; title: string; album?: string | null }[]): Promise<number>
+}

@@ -14,6 +14,9 @@
 // el nombre de la lista) y uno con «feat.» no se encuentra (para «Buscar de otra forma» dentro de la lista); --tramos: con --falso, la
 // lista de a 2 temas (lo trucho se reemplaza antes del tramo siguiente) y una fuente trucha y lentísima que corta la muestra;
 // --metricas <archivo.json>: las cuentas para comparar formas de bajar (primer tema, temas por hora, huecos, truchos: napia-metricas.ts).
+// Los datos de cada resultado (11/12, core/sockseek/anuncio.ts y fama.ts): --fuentes <archivo.json> arranca con lo que NAPIA ya
+// aprendió de cada usuario (si el archivo está) y al terminar lo deja ahí; --resultado <archivo.json> guarda qué pasó con cada
+// tema: de quién bajó, qué anunciaba, la nota que se esperaba y la real. Los dos quedan fuera del repositorio (tienen nombres de usuarios).
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -25,7 +28,7 @@ import type { CopiaTuya, EntradaHistorial, RunStatus } from '@paila/shared/napia
 const args = process.argv.slice(2)
 const opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : null)
 const falso = args.includes('--falso')
-const lista = args.find((a) => !a.startsWith('--') && a !== opt('--capturas') && a !== opt('--calidad') && a !== opt('--nota') && a !== opt('--cortar') && a !== opt('--metricas'))
+const lista = args.find((a) => !a.startsWith('--') && a !== opt('--capturas') && a !== opt('--calidad') && a !== opt('--nota') && a !== opt('--cortar') && a !== opt('--metricas') && a !== opt('--fuentes') && a !== opt('--resultado'))
 const capturas = opt('--capturas') ?? (falso ? 'falso' : 'real')
 const calidad = opt('--calidad') ?? 'buena'
 /** --nota B|A|A+: la nota mínima (sin el dato, la que pide la calidad). */
@@ -43,6 +46,8 @@ const prohibidas = ['D:\\Música', 'D:\\Soulseek'].map((p) => p.toLowerCase())
 if (prohibidas.some((p) => base.toLowerCase().startsWith(p))) throw new Error(`No se baja a ${base}`)
 const datos = path.join(base, 'datos'), destino = path.join(base, 'NAPIA')
 fs.mkdirSync(datos, { recursive: true })
+const fuentes = opt('--fuentes')
+if (fuentes && fs.existsSync(fuentes)) fs.copyFileSync(fuentes, path.join(datos, 'fuentes.json'))
 fs.writeFileSync(path.join(datos, 'napia.json'), JSON.stringify({ destino, options: { calidad, notaMinima, sacarRemaster: true, primeros: null, saltearTenes: false }, ...(process.env.NAPIA_PRUEBA_EXE ? { exe: process.env.NAPIA_PRUEBA_EXE } : {}) }))
 
 // sin Soulseek: cada tema lo "comparten" uno o más usuarios, cada uno con un archivo del laboratorio
@@ -89,10 +94,19 @@ const t0 = Date.now(), metricas = new Metricas(t0)
 try {
   await app.js(`(async () => { const l = await window.napia.parseText(${JSON.stringify(texto)}, 'Prueba calidad'); await window.napia.sumarATanda(l); await window.napia.start(); return 1 })()`)
   let s: RunStatus | null = null, vistaCaptura = false
+  // para --resultado: lo último que se supo de cada tema (el estado muestra solo la lista en curso, y NAPIA suma sola al final
+  // la de «buscar de otra forma»), cada copia que no sirvió con lo que anunciaba, y el registro entero
+  const ultimo = new Map<string, RunStatus['tracks'][number]>(), malas = new Map<string, object>(), lineas = new Set<string>()
   for (;;) {
     await espera(2000)
     s = await app.js<RunStatus>('window.napia.status()')
     metricas.ver(s)
+    for (const t of s.tracks) {
+      const k = `${t.artist} - ${t.title}`, c = t.calidad
+      ultimo.set(k, t)
+      if (c?.estado === 'trucho' && t.fuente && !malas.has(`${k}|${t.fuente}`)) malas.set(`${k}|${t.fuente}`, { tema: k, fuente: t.fuente, archivo: t.archivo ?? null, formato: t.format ?? null, anuncio: t.anuncio ?? null, notaAnticipada: t.notaAnticipada ?? null, nota: c.nota, es: c.es, motivo: c.motivo, muestra: !!c.muestra })
+    }
+    for (const l of s.log) if (l.startsWith('[napia]') || /ranked last as doubtful/.test(l)) lineas.add(l)
     const q = s.calidad
     console.log(`${Math.round((Date.now() - t0) / 1000)} s · ${s.counts.bajado} bajados · revisando ${q?.revisando ?? 0} · truchos ${q?.descartados ?? 0} · reemplazados ${q?.reemplazados ?? 0}${q?.buscandoOtra ? ' · buscando otra fuente' : ''}`)
     if (!vistaCaptura && (q?.buscandoOtra || (q?.descartados ?? 0) > 0)) { vistaCaptura = true; await app.js(alPaso3); await app.captura(path.join(CARPETA, `${capturas}-durante.png`)) }
@@ -120,6 +134,12 @@ try {
     const c = t.calidad
     console.log(`- ${t.artist} - ${t.title}: ${t.state}${t.fuente ? ` (de ${t.fuente})` : ''}${c ? ` · ${c.estado} · nota ${c.nota ?? '?'} · ${c.es ?? ''}${c.motivo ? ` · ${c.motivo}` : ''} · ${c.descartadas} descartadas, ${c.lentas ?? 0} lentas, ${c.intentos} vueltas` : ''}${t.detail ? ` · ${t.detail}` : ''}`)
   }
+  if (opt('--resultado')) {
+    fs.mkdirSync(path.dirname(path.resolve(opt('--resultado')!)), { recursive: true })
+    fs.writeFileSync(opt('--resultado')!, JSON.stringify({ lista, calidad, segundos: Math.round((Date.now() - t0) / 1000), sockseek: (await app.js<{ version: string | null; datos?: boolean }>('window.napia.info()')), fama: s.fama ?? null,
+      temas: [...ultimo.values()].map((t) => ({ artist: t.artist, title: t.title, state: t.state, fuente: t.fuente ?? null, formato: t.format ?? null, anuncio: t.anuncio ?? null, notaAnticipada: t.notaAnticipada ?? null, msBajada: t.msBajada ?? null, calidad: t.calidad ?? null, detalle: t.detail ?? null })),
+      malas: [...malas.values()], registro: [...lineas] }, null, 1))
+  }
   const h = JSON.parse(fs.readFileSync(path.join(datos, 'historial.json'), 'utf8')) as EntradaHistorial[]
   console.log('Historial:', JSON.stringify({ ...h[0], faltan: h[0].faltan.length, llegaron: h[0].llegaron.length }))
   const carpeta = s.folder!
@@ -131,6 +151,8 @@ try {
 } finally {
   await app.cerrar().catch(() => app.matar())
   await Promise.race([app.terminado, espera(20_000)])
+  // lo aprendido de cada usuario se guarda al cerrar NAPIA
+  if (fuentes && fs.existsSync(path.join(datos, 'fuentes.json'))) { fs.mkdirSync(path.dirname(path.resolve(fuentes)), { recursive: true }); fs.copyFileSync(path.join(datos, 'fuentes.json'), fuentes) }
   // Windows suelta la carpeta un rato después de que se cierran los procesos que trabajaron ahí
   for (let i = 0; !args.includes('--dejar') && fs.existsSync(base); i++) {
     try { fs.rmSync(base, { recursive: true, force: true }) } catch (e) { if (i >= 60) throw e; await espera(1000) }

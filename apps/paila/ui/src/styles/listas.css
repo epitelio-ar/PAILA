@@ -1,7 +1,7 @@
 /* Listas largas (Faltan o suenan mal, Historial, Discos, Papelera, listas traídas): una fila por cosa, columnas alineadas
    y el detalle desplegado abajo, nunca apilado de entrada. Antes cada cosa era una caja suelta de tres renglones. */
 .wl-tabla { border: 1px solid var(--borde); border-radius: var(--r-lg); overflow: clip; background: var(--superficie); margin: var(--sp-3) 0; }
-.wl-fila { display: grid; grid-template-columns: 34px minmax(0, 1fr) 170px 180px 132px 132px; gap: 12px; align-items: center; padding: 5px 14px; min-height: 48px; border-top: 1px solid var(--borde-suave); }
+.wl-fila { display: grid; grid-template-columns: 34px minmax(170px, 1fr) minmax(96px, 170px) minmax(120px, 180px) minmax(108px, 132px) minmax(108px, 132px); /* el tema nunca menos de 170 px: en una notebook las columnas fijas lo dejaban en 60 px, con la cabecera encimada (14/12) */ gap: 12px; align-items: center; padding: 5px 14px; min-height: 48px; border-top: 1px solid var(--borde-suave); }
 .wl-discos .wl-fila { grid-template-columns: 34px minmax(0, 1fr) 120px 132px 132px; }
 .wl-fila:first-child { border-top: 0; }
 .wl-fila:hover:not(.wl-cab) { background: var(--hover); }
@@ -10,7 +10,10 @@
 .wl-tema { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
 .wl-por { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .wl-por .pill { margin-left: 0; }
-.wl-fila > .num { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* lo que tenés («MP3 128 kbps (Dañado · …) · 3:22») lo escribe PAILA: baja de renglón en vez de cortarse con «…» (recorrido del 11/12) */
+.wl-fila > .num { overflow-wrap: anywhere; line-height: 1.25; }
+/* lo mismo el porqué de cada fila de la Bandeja */
+.bj-porque { overflow-wrap: anywhere; line-height: 1.3; }
 .wl-fila select { width: 100%; padding-top: 3px; padding-bottom: 3px; }
 
 .lista-filas { border: 1px solid var(--borde); border-radius: var(--r-lg); overflow: hidden; background: var(--superficie); margin: var(--sp-2) 0 var(--sp-4); }
@@ -43,6 +46,20 @@
   .dup-filas col.dup-col-pl { width: 0 !important; }
   .dup-filas th:nth-child(7), .dup-filas td:nth-child(7) { padding: 0; overflow: hidden; visibility: hidden; }
 }
+/* ventana de notebook: las columnas fijas le dejaban unos 90 px al nombre del archivo, que se partía en tres renglones (y el
+   encabezado se encimaba con «Nota»). Se aprietan las demás y «Escuchar» queda en su ícono (auditoría de diseño, 11/12). */
+@container (max-width: 900px) {
+  .dup-filas col:nth-child(3) { width: 66px !important; }
+  .dup-filas col:nth-child(4) { width: 104px !important; }
+  .dup-filas col:nth-child(5) { width: 76px !important; }
+  .dup-filas col:nth-child(6) { width: 72px !important; }
+  .dup-filas col:nth-child(8) { width: 216px !important; }
+  /* también en historieta, que le pone su propio margen a los rótulos: «NOTA» y «DURACIÓN» se cortaban (recorrido del 11/12) */
+  .dup-filas th, .dup-filas td, [data-estilo="historieta"] .dup-filas th { padding-left: 6px; padding-right: 6px; }
+  .dup-filas th, [data-estilo="historieta"] .dup-filas th { letter-spacing: 0; }
+  .dup-escuchar-texto { display: none; }
+}
+.dup-filas th { overflow: hidden; text-overflow: ellipsis; }
 .dup-archivo { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
 .dup-filas td.dup-archivo { display: table-cell; }
 .dup-archivo > * { display: block; }
@@ -115,7 +132,7 @@
 .escala-notas dt { margin-bottom: var(--sp-1); }
 .escala-notas dd { margin: 0; line-height: var(--lh-normal); color: var(--texto-suave); }
 .wl-filtros .wl-incluir > .row { margin: var(--sp-1) 0; }
-.tabs-info { align-self: center; margin-left: var(--sp-2); }
+.tabs-info { padding-left: var(--sp-2); }
 .wl-incluir summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); margin-bottom: var(--sp-2); }
 .t-leyenda { margin: 2px 0 8px; max-width: 60ch; line-height: 1.35; }
 .tidy-siguiente { margin: var(--sp-3) 0 0; }
@@ -123,9 +140,9 @@
 /* El pie de la barra lateral (SidePie.tsx): Historial, Papelera y Configuración con su nombre, y tus discos en renglones */
 .side-pie-btn { flex: 1 1 0; min-width: 0; flex-direction: column; height: auto; padding: 6px 2px 5px; gap: 3px; }
 .side-pie-label { font-size: 11px; line-height: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side-pie-btn .count { position: absolute; top: 3px; left: calc(50% + 11px); font-size: 10px; white-space: nowrap; }
+.side-pie-btn .count { position: absolute; top: 3px; left: calc(50% + 11px); font-size: var(--fs-xs); white-space: nowrap; }
 .pie-discos { position: relative; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
-.pie-rotulo { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--texto-suave); padding: 0 8px 4px; }
+.pie-rotulo { font-size: var(--fs-xs); letter-spacing: .12em; text-transform: uppercase; color: var(--texto-suave); padding: 0 8px 4px; }
 .pie-disco { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; background: none; border: 0; border-radius: var(--r-md); color: #c5cbd3; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .pie-disco:hover, .pie-disco.on { background: var(--hover); color: var(--text); }
 .pie-disco.off { opacity: .6; }
@@ -144,3 +161,10 @@
 .faltan-grupo { display: flex; flex-direction: column; gap: var(--sp-2); }
 .faltan-grupo > .row { margin: 0; }
 .faltan-temas { margin: 0; padding-left: 20px; columns: 2; column-gap: var(--sp-5); }
+
+/* «Exportar la lista ▾» (ExportarLista.tsx, P2 de la pasada de diseño 13/12) */
+.exportar-lista { position: relative; display: inline-flex; }
+.exportar-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 300px; max-width: 380px; display: flex; flex-direction: column; padding: 4px; background: var(--panel, var(--bg)); border: 1px solid var(--line, rgba(127,127,127,.3)); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.exportar-op { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.exportar-op:hover, .exportar-op:focus-visible { background: var(--hover, rgba(127,127,127,.12)); }
+.son-sub { margin: var(--sp-3) 0 var(--sp-2); font-size: var(--fs-md); }

@@ -1,15 +1,17 @@
 // "Pasar a otra compu", la vuelta: abre el archivo de "Exportar todo" en esta compu, busca cada tema en su carpeta nueva
 // (otra ruta, otro disco u otro sistema: separadores, mayúsculas y acentos escritos distinto) y arma la base. No toca
 // ningún archivo de música: solo lee las carpetas y escribe la base de PAILA. La ida está en core/mudanza.ts.
+import { anotarFalla } from './fallas'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { MudanzaEmparejado } from '@paila/shared/types/mudanza'
-import { openDb, transaction } from './db'
+import { TB, baseMasNueva, listed, openDb, transaction } from './db'
 import { walkAudio } from './files'
 import { kindFor, type Rule } from './collections'
 import { labelOf, mountOf, serialOf } from './volumes'
 import { AJUSTES_CON_RUTA, abrirMudanza, contar } from './mudanza'
+import { borrarAjuste, guardarAjustes, leerAjuste } from './datos/ajustes'
 
 export interface EnDisco { rel: string; size: number; mtime: number }
 export interface Exportado extends EnDisco { id: number; /** Ya estaba desaparecido en la otra compu. */ falta?: boolean }
@@ -75,7 +77,7 @@ export async function emparejarCarpeta(file: string, rootId: number, carpeta: st
   let exportados: Exportado[]
   let rules: Rule[]
   try {
-    exportados = (db.prepare('SELECT id, rel_path AS rel, size, mtime, missing_at IS NOT NULL AS falta FROM files WHERE root_id = ? AND trashed_at IS NULL AND excluded_at IS NULL').all(rootId) as unknown as Exportado[])
+    exportados = (db.prepare(`SELECT id, rel_path AS rel, size, mtime, missing_at IS NOT NULL AS falta FROM files WHERE root_id = ? AND ${listed()}`).all(rootId) as unknown as Exportado[])
       .map((r) => ({ id: Number(r.id), rel: r.rel, size: Number(r.size), mtime: Number(r.mtime), falta: !!Number(r.falta) }))
     rules = db.prepare('SELECT rel_prefix AS rel, kind FROM rules WHERE root_id = ? ORDER BY rel_prefix').all(rootId) as unknown as Rule[]
   } finally { db.close() }
@@ -121,6 +123,9 @@ export async function armarTraida(file: string, out: string, planes: Plan[], opt
   fs.rmSync(out, { force: true })
   fs.copyFileSync(file, out)
   const db = openDb(out) // si el archivo es de una PAILA más vieja, acá se pone al día
+  // de una más nueva no se puede traer: esta PAILA no sabe leerla entera (revisión del 13/12, M3)
+  const nueva = baseMasNueva(db)
+  if (nueva) { db.close(); fs.rmSync(out, { force: true }); throw new Error(TB.masNueva(nueva.version, nueva.conoce)) }
   try {
     const meta = new Map((db.prepare('SELECT key, value FROM mudanza').all() as { key: string; value: string }[]).map((r) => [r.key, r.value]))
     const r: Traida = { ventana: {}, estilo: meta.get('estilo') ?? null, tapas: 0, rutasQuitadas: [] }
@@ -152,16 +157,15 @@ export async function armarTraida(file: string, out: string, planes: Plan[], opt
       const vistos = new Set(enlaces.map((e) => e.id))
       const falta = db.prepare('UPDATE files SET missing_at = ? WHERE id = ? AND missing_at IS NULL')
       for (const p of planes) {
-        for (const f of db.prepare('SELECT id FROM files WHERE root_id = ? AND trashed_at IS NULL AND excluded_at IS NULL').all(p.resumen.rootId) as { id: number }[]) {
+        for (const f of db.prepare(`SELECT id FROM files WHERE root_id = ? AND ${listed()}`).all(p.resumen.rootId) as { id: number }[]) {
           if (!vistos.has(Number(f.id))) falta.run(now, f.id)
         }
       }
       for (const k of AJUSTES_CON_RUTA) {
-        const v = (db.prepare('SELECT value FROM settings WHERE key = ?').get(k) as { value: string } | undefined)?.value
-        if (v != null && !existe(v)) { db.prepare('DELETE FROM settings WHERE key = ?').run(k); r.rutasQuitadas.push(k) }
+        const v = leerAjuste(db, k)
+        if (v != null && !existe(v)) { borrarAjuste(db, k); r.rutasQuitadas.push(k) }
       }
-      const ins = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
-      for (const s of opts.conservar ?? []) ins.run(s.key, s.value)
+      guardarAjustes(db, opts.conservar ?? [])
     })
     if (opts.tapas) {
       for (const t of db.prepare('SELECT rel, data FROM mudanza_tapas').all() as { rel: string; data: Uint8Array }[]) {
@@ -205,7 +209,7 @@ export function ponerTraida(userData: string): boolean {
     }
     fs.renameSync(nueva, base)
   } catch (e) {
-    for (const [de, a] of movidos) try { fs.renameSync(a, de) } catch { /* queda en respaldos */ } // vuelve la de antes, entera
+    for (const [de, a] of movidos) try { fs.renameSync(a, de) } catch (e2) { anotarFalla('mudanza: volver una carpeta a como estaba (queda en respaldos)', e2) } // vuelve la de antes, entera
     throw e
   }
   return true

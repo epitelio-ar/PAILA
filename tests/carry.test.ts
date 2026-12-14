@@ -15,6 +15,7 @@ import { exportM3uLists, m3uText } from '@paila/core/m3uexport'
 import { folderHasAlbum, folderHasArtist, serverCheck } from '@paila/core/serverready'
 import { readCover, readTags, writeTags } from '@paila/core/tagio'
 import { ponerIdioma } from '@paila/shared/idioma'
+import { idDe } from './fixtures/temas'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 const ffprobe = findFfprobe()!
@@ -44,8 +45,8 @@ beforeAll(async () => {
   lib = new Library(path.join(dir, 'paila.db'), ffprobe)
   await lib.addRoot(M, [{ rel: '', kind: 'musica' }])
   await lib.scan()
-  const id = (n: string) => lib.tracks().find((r) => String(r[2]).endsWith(n))![0] as number
-  ids = { flac: id('.flac'), mp3hi: id('ligera.mp3'), mp3lo: id('chico.mp3'), ogg: id('raro.ogg'), wav: id('x.wav') }
+  const id = (n: string) => idDe(lib, n)
+  ids = { flac: id('Soda Stereo/Canción animal/01 - Un millón de años luz.flac'), mp3hi: id('Soda Stereo/Canción animal/02 - De música ligera.mp3'), mp3lo: id('chico.mp3'), ogg: id('raro.ogg'), wav: id('x.wav') }
   pc = new PhoneCopier(lib.db, (i) => lib.trackPath(i), ffmpeg, ffprobe, () => lib.roots().map((r) => r.path))
 }, 90_000)
 afterAll(() => { lib.close(); fs.rmSync(dir, { recursive: true, force: true }) })
@@ -93,7 +94,7 @@ describe('al celular', () => {
     expect(plan.totalBytes).toBeLessThan(plan.srcBytes)
     const albums = pc.plan('x', order(), { ...DEFAULT_PHONE, layout: 'discos', format: 'mp3', dest: path.join(dir, 'Cel') })
     expect(albums.items.map((i) => i.outRel)).toContain('Soda Stereo/Canción animal/01 - Un millón de años luz.mp3')
-    expect(albums.items.map((i) => i.outRel)).toContain('Emilia feat. TINI/Emilia feat. TINI - Chico.mp3')
+    expect(albums.items.map((i) => i.outRel)).toContain('Emilia/Chico.mp3') // la carpeta del artista principal, como en Organizar
     expect(albums.items.map((i) => i.outRel)).toContain('Artista desconocido/x.mp3')
   })
 
@@ -222,12 +223,12 @@ describe('listo para tu servidor', () => {
   it('la pantalla arma "Ir a …" y el plural con datos (goLabel, goHow, unit), no cortando el texto: igual en inglés', async () => {
     const r = await serverCheck(lib.db, { pathOf: (i) => lib.trackPath(i) })
     const by = Object.fromEntries(r.issues.map((i) => [i.id, i]))
-    expect(by.artista).toMatchObject({ label: 'Temas sin artista', unit: 'temas', goLabel: 'Arreglar nombres y tags', level: 'imprescindible' })
+    expect(by.artista).toMatchObject({ label: 'Temas sin artista', unit: 'temas', goLabel: 'Nombres y tags', level: 'imprescindible' })
     expect(by.artista.goHow).toBeUndefined()
     try {
       ponerIdioma('en')
       const en = Object.fromEntries((await serverCheck(lib.db, { pathOf: (i) => lib.trackPath(i) })).issues.map((i) => [i.id, i]))
-      expect(en.artista).toMatchObject({ label: 'Tracks with no artist', unit: 'temas', goLabel: 'Fix names and tags', level: 'imprescindible', count: by.artista.count })
+      expect(en.artista).toMatchObject({ label: 'Tracks with no artist', unit: 'temas', goLabel: 'Names and tags', level: 'imprescindible', count: by.artista.count })
       expect(Object.keys(en)).toEqual(Object.keys(by))
     } finally { ponerIdioma('es') }
   })

@@ -17,12 +17,13 @@ import { applyBpmStyles, BPM_STYLES_SETTING } from '@paila/core/reanalysis'
 import { DEFAULT_STYLES } from '@paila/core/analysis/bpmrange'
 import { SetBuilder } from '@paila/core/setbuilder'
 import { gridPass } from '@paila/core/gridrun'
+import { idDe } from './fixtures/temas'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 let dir: string
 let lib: Library
 let rb: Rekordbox
-const id = (n: string) => lib.tracks().find((r) => String(r[2]).endsWith(n))![0] as number
+const id = (n: string) => idDe(lib, n)
 const grid = (fileId: number, method: string, segments: { start: number; bpm: number; beat: number }[]) =>
   lib.db.prepare("INSERT INTO dj_grid (file_id, method, bpm, segments, error_ms, variable, made_at) VALUES (?, ?, ?, ?, 5, ?, '2026-12-01')")
     .run(fileId, method, segments[0].bpm, JSON.stringify(segments), segments.length > 1 ? 1 : 0)

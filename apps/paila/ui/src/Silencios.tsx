@@ -121,11 +121,11 @@ export default function Silencios({ onStaged }: { onStaged: () => void }) {
 
   return (
     <div className="page">
-      <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} />
-      <p className="muted small"><Rico texto={T.intro} partes={{ que: <Info tip={T.que} />, como: <Info tip={T.como} />, dj: <Info tip={T.dj} /> }} /></p>
+      {/* la explicación, en «Cómo funciona» como en las demás pantallas (pasada de diseño, 13/12) */}
+      <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<p className="muted small"><Rico texto={T.intro} partes={{ que: <Info tip={T.que} />, como: <Info tip={T.como} />, dj: <Info tip={T.dj} /> }} /></p>} />
       {job && <JobPanel job={job} unit={T.temas} onDismiss={() => window.paila.dismissJob('recortar')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('recortar')}>{T.cancelar}</Boton>}</JobPanel>}
       <div className="row">
-        <Boton disabled={!!job?.running} onClick={search} title={T.buscarTip}>
+        <Boton variant={plan ? 'ghost' : undefined} disabled={!!job?.running} onClick={search} title={T.buscarTip}>
           {job?.running ? T.buscando : plan ? T.buscarDeNuevo : T.buscar}
         </Boton>
         {plan && chosen.size > 0 && <Boton onClick={stage}>{T.pasar(n(chosen.size))}</Boton>}

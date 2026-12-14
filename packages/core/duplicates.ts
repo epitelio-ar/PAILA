@@ -1,6 +1,8 @@
 // Duplicados: el mismo archivo copiado, el mismo audio en otra calidad (por la huella acústica), versiones del mismo tema
 // (radio edit, extended, remix: se muestran juntas pero NO son duplicados) y los probables por nombre (mismos tags y duración).
 // Solo propone: mandar a la papelera lo decide el usuario. Los sample packs ("produccion") nunca entran.
+import { FLAGS_CON_SUMA } from './flac-suma'
+import { anotarFalla } from './fallas'
 import { allRows, visible, type Db } from './db'
 import { fileSha1 } from './ops/delta'
 import { buildFromDb, fingerprintOf } from './soundindex'
@@ -54,7 +56,7 @@ export async function findDuplicates(
   opts: { raiz?: number } = {},
 ): Promise<DupGroup[]> {
   const rows = allRows<Row>(db,
-    `SELECT f.id, f.rel_path AS rel, f.ext, f.size, f.kbps, f.duration, f.kind, f.artist, f.title, f.album, f.track, a.grade, a.clip_events AS clipEvents, a.lufs, a.flags, a.cutoff, a.encoder, f.sample_rate AS sampleRate,
+    `SELECT f.id, f.rel_path AS rel, f.ext, f.size, f.kbps, f.duration, f.kind, f.artist, f.title, f.album, f.track, a.grade, a.clip_events AS clipEvents, a.lufs, ${FLAGS_CON_SUMA} AS flags, a.cutoff, a.encoder, f.sample_rate AS sampleRate,
             CASE WHEN a.audio_size = f.size AND ABS(a.audio_mtime - f.mtime) < 1 THEN a.audio_md5 END AS md5,
             a.chromaprint IS NOT NULL AND a.src_size = f.size AND a.src_mtime = f.mtime AS printed
      FROM files f LEFT JOIN analysis a ON a.file_id = f.id
@@ -81,7 +83,7 @@ export async function findDuplicates(
       const p = pathOf(r.id)
       if (!p) continue
       onProgress(r.rel, hashed++, totalFiles)
-      try { const h = await fileSha1(p); byHash.set(h, [...(byHash.get(h) ?? []), r]) } catch { /* ilegible: se saltea */ }
+      try { const h = await fileSha1(p); byHash.set(h, [...(byHash.get(h) ?? []), r]) } catch (e) { anotarFalla('duplicados: leer un archivo para compararlo', e) } // ilegible: se saltea
     }
     for (const g of byHash.values()) for (let i = 1; i < g.length; i++) link(g[0].id, g[i].id, 'archivo')
   }
@@ -231,7 +233,8 @@ export async function findDuplicates(
     id: r.id, rel: r.rel, ext: r.ext, size: r.size, kbps: r.kbps, duration: r.duration, grade: r.grade, kind: r.kind,
     tagged: !!(r.artist && r.title), artist: r.artist, title: r.title, playlists: playlists(r.id), inAlbum: inAlbum(r),
     clipEvents: r.clipEvents, lufs: r.lufs, cutoff: r.cutoff, encoder: r.encoder, sampleRate: r.sampleRate,
-    gaps: (',' + (r.flags ?? '') + ',').includes(',gaps,'),
+    // un FLAC con la suma mal (core/flac-suma.ts) está dañado por dentro: pierde igual que uno con huecos
+    gaps: /,(gaps|flac_suma),/.test(',' + (r.flags ?? '') + ','),
   })
   const groups: DupGroup[] = []
   const keeperOf = new Map<number, number>() // raíz del grupo de duplicados → el que se queda

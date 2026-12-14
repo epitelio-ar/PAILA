@@ -7,7 +7,7 @@ import { transaction, type Db } from './db'
 import { kindFor, type Rule } from './collections'
 import { OpJournal } from './journal'
 import { checkOrThrow } from './ops/run'
-import type { HistoryEntry, PurgeResult, TrashFolder, TrashSummary, TrashUsage } from '@paila/shared/types'
+import type { CarpetaPapelera, HistoryEntry, PurgeResult, TrashFolder, TrashSummary, TrashUsage } from '@paila/shared/types'
 import { cant, idioma, textos } from '@paila/shared/idioma'
 
 // Lo que se muestra (Espacio → Papelera, Historial). Las carpetas de la papelera (_PAILA/papelera/…_tanda-3_…) no se traducen.
@@ -26,6 +26,7 @@ const T = textos({
   otros: { es: 'Otros archivos de la papelera', en: 'Other files in the trash' },
   separado: { es: 'Acapella e instrumental que separaste (deshecho)', en: 'Acapella and instrumental you separated (undone)' },
   tapas: { es: 'Tapas que había puesto PAILA (deshecho)', en: 'Covers PAILA had added (undone)' },
+  tapasCambiadas: { es: 'Tapas de carpeta (cover.jpg) que cambiaste o sacaste', en: 'Folder covers (cover.jpg) you changed or removed' },
   respaldos: { es: 'Respaldos que mandaste a la papelera (se recuperan desde Configuración → Respaldos)', en: 'Backups you sent to the trash (they can be recovered from Settings → Backups)' },
   noDentro: { es: 'no está dentro de la papelera de PAILA', en: "it isn't inside PAILA's trash" },
   noSeToco: { es: (m: string) => `No se tocó: ${m}`, en: (m: string) => `Not touched: ${m}` },
@@ -119,6 +120,7 @@ function folderKind(db: Db, rootId: number, trash: string, folder: string): { ki
   if (db.prepare(`SELECT 1 FROM archive_trashed WHERE root_id = ? AND ${under('trash_rel')}`).get(rootId, p, p) || /_zip-\d+_/.test(folder)) return { kind: 'comprimido', label: T.zipAbierto }
   if (/_separado-\d+_/.test(folder)) return { kind: 'otro', label: T.separado }
   if (/_tapas-deshechas_/.test(folder)) return { kind: 'otro', label: T.tapas } // core/restos.ts
+  if (/_tapas-cambiadas_/.test(folder)) return { kind: 'otro', label: T.tapasCambiadas }
   if (/(^r\d+|_reemplazo-\d+)-deshecho(_|$)/.test(folder)) return { kind: 'deshecho', label: T.deshecho }
   if (/^r\d+$|_reemplazo-\d+_/.test(folder)) return { kind: 'reemplazo', label: T.original }
   if (/^limpieza-\d+$|_limpieza-\d+_/.test(folder)) return { kind: 'limpieza', label: T.limpieza }
@@ -134,7 +136,7 @@ export const firmaPapelera = (db: Db) => JSON.stringify(db.prepare(
           (SELECT COUNT(*) || '|' || COUNT(undone_at) || '|' || COUNT(purged_at) || '|' || MAX(rowid) FROM replacements) AS r,
           (SELECT COUNT(*) || '|' || COUNT(undone_at) || '|' || COUNT(purged_at) || '|' || MAX(rowid) FROM moves_log) AS m,
           (SELECT COUNT(*) || '|' || COUNT(restored_at) || '|' || COUNT(purged_at) || '|' || MAX(rowid) FROM archive_trashed) AS a,
-          (SELECT MAX(id) FROM journal) AS j`).get())
+          (SELECT MAX(id) || '|' || COUNT(undone_at) FROM journal) AS j`).get())
 
 /** Cuánto ocupa la papelera: todas las tandas de `_PAILA/papelera` de cada carpeta de música conectada. */
 export function trashUsage(db: Db, roots: () => RootLike[]): TrashUsage {
@@ -291,12 +293,16 @@ export function purgeEntries(db: Db): HistoryEntry[] {
 }
 
 /**
- * «Borrar definitivo» al aplicar: lo que esas tandas acaban de mandar a la papelera se borra para siempre enseguida, con el
- * mismo cuidado que Vaciar papelera (solo dentro de _PAILA/papelera, con diario). Las carpetas de una tanda se llaman
- * «…_tanda-<n>_…» (core/safefs.ts).
+ * «Borrar definitivo» al aplicar: lo que ese Aplicar acaba de mandar a la papelera se borra para siempre enseguida, con el mismo
+ * cuidado que Vaciar papelera (solo dentro de _PAILA/papelera, con diario). Solo las carpetas EXACTAS que creó esa operación (su
+ * nombre completo, con fecha y 4 letras al azar, y su carpeta de música): nunca por un pedazo del nombre como «_tanda-3_», porque
+ * ese número sale de la base y otra base sobre el mismo disco (la portable, un respaldo viejo, otra compu) lo repite (revisión
+ * del 13/12, G1).
  */
-export function purgeTandas(db: Db, roots: () => RootLike[], tandas: number[]): PurgeResult {
-  const marcas = tandas.map((t) => `_tanda-${t}_`)
-  const keys = trashUsage(db, roots).folders.filter((f) => marcas.some((m) => f.folder.includes(m))).map((f) => f.key)
+export function purgeCarpetas(db: Db, roots: () => RootLike[], carpetas: CarpetaPapelera[]): PurgeResult {
+  // un nombre de carpeta, sin barras ni «..»: lo que devuelve trashBatch (core/safefs.ts)
+  const validas = carpetas.filter((c) => !!c.carpeta && !/[\\/]/.test(c.carpeta) && c.carpeta !== '.' && c.carpeta !== '..')
+  const quiero = new Set(validas.map((c) => `${c.rootId}|${c.carpeta}`))
+  const keys = quiero.size ? trashUsage(db, roots).folders.filter((f) => f.trash === TRASH_DIR && quiero.has(`${f.rootId}|${f.folder}`)).map((f) => f.key) : []
   return keys.length ? purgeTrash(db, roots, keys) : { deleted: 0, bytes: 0, folders: 0, kept: [], failed: [] }
 }

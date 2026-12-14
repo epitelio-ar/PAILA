@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { partirReemplazos, seDeshace } from './papeleraReemplazos'
 import type { BackupInfo, PurgeResult, ReplacementEntry, TrashBatch, TrashFolder, TrashItem, TrashResult, TrashUsage } from '@paila/shared/types'
-import { bytes, n } from './format'
+import { bytes, n, SIN_SEGUNDOS } from './format'
 import { Aviso, Boton, Cabecera, Info, Rico } from '@paila/diseno'
 import { textos, cant, fecha, fechaHora, lista } from '@paila/shared/idioma'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
@@ -162,7 +162,7 @@ export function TrashPage({ onChanged }: { onChanged: () => void }) {
       <label key={r.id} className={`box ${puede ? 'clicable' : ''}`} style={puede ? undefined : { cursor: 'default' }}>
         <div className="box-head">
           {puede && <input type="checkbox" checked={sel.has(r.id)} onChange={(e) => setSel((p) => { const t = new Set(p); e.target.checked ? t.add(r.id) : t.delete(r.id); return t })} />}
-          <b>{base(r.oldRel)}</b><span className="muted small"> → {base(r.newRel)} · {fechaHora(r.createdAt)}{r.undone ? T.deshecho : ''}{!r.undone && r.purgedAt ? T.yaNoSePuede(day(r.purgedAt)) : ''}</span>
+          <b>{base(r.oldRel)}</b><span className="muted small"> → {base(r.newRel)} · {fechaHora(r.createdAt, SIN_SEGUNDOS)}{r.undone ? T.deshecho : ''}{!r.undone && r.purgedAt ? T.yaNoSePuede(day(r.purgedAt)) : ''}</span>
         </div>
       </label>
     )
@@ -211,12 +211,13 @@ export function TrashPage({ onChanged }: { onChanged: () => void }) {
             <Rico texto={T.ocupa(bytes(usage.bytes), n(usage.files))} />
             <span className="info" title={`${T.tipTemas}${bytes(byKind(['temas']))}\n${T.tipOrig}${bytes(byKind(['reemplazo', 'deshecho']))}\n${T.tipLimp}${bytes(byKind(['limpieza']))}${byKind(['comprimido']) ? `\n${T.tipZip}${bytes(byKind(['comprimido']))}` : ''}${byKind(['respaldo']) ? `\n${T.tipRespaldos}${bytes(byKind(['respaldo']))}` : ''}${byKind(['otro']) ? `\n${T.tipOtros}${bytes(byKind(['otro']))}` : ''}`}>ⓘ</span>
             {/* el desglose a la vista: cuánto es de respaldos y cuánto de temas (pedido del autor, 24/10) */}
-            {desglose.length > 0 && <span className="muted small"> · <Rico texto={lista(desglose)} /></span>}
+            {/* con una sola parte el desglose repetía el total («483 MB (25 archivos) · 483 MB de temas»; 13/12) */}
+            {desglose.length > 1 && <span className="muted small"> · <Rico texto={lista(desglose)} /></span>}
             {usage.offline > 0 && <span className="muted small">{T.sinContar(n(usage.offline), usage.offline)}</span>}
           </span>
         )}
         {/* Vaciar a la vista, arriba (el autor, 05/12: era muy complicado de encontrar y de confirmar) */}
-        {usage && usage.files > 0 && !purging && <span className="push-right"><Boton size="sm" onClick={() => setPurging(true)} title={T.vaciarTip}>{T.vaciarBoton}</Boton></span>}
+        {usage && usage.files > 0 && !purging && <span className="push-right"><Boton size="sm" variant="ghost" onClick={() => setPurging(true)} title={T.vaciarTip}>{T.vaciarBoton}</Boton></span>}
       </div>
       {purging && usage && <PurgePanel usage={usage} onClose={() => setPurging(false)} onDone={purged} />}
       {msg && <Aviso>{msg}</Aviso>}
@@ -227,7 +228,7 @@ export function TrashPage({ onChanged }: { onChanged: () => void }) {
           <div className="lista-filas">{backups.map((b) => (
             <div key={b.id} className="box">
               <div className="box-head">
-                <b>{fechaHora(b.createdAt)}</b><span className="muted small"> {T.respaldoLinea(b.op === 'deshacer-tags', b.files, bytes(b.bytes))}</span>
+                <b>{fechaHora(b.createdAt, SIN_SEGUNDOS)}</b><span className="muted small"> {T.respaldoLinea(b.op === 'deshacer-tags', b.files, bytes(b.bytes))}</span>
                 <span className="push-right"><Boton size="sm" variant="ghost" onClick={() => recuperar(b.id)} title={b.trashDir ?? ''}>{T.recuperar}</Boton></span>
               </div>
             </div>
@@ -255,7 +256,7 @@ export function TrashPage({ onChanged }: { onChanged: () => void }) {
       {live.map((b) => (
         <div key={b.batchId} className="box">
           <div className="box-head">
-            <b>{fechaHora(b.createdAt)}</b>
+            <b>{fechaHora(b.createdAt, SIN_SEGUNDOS)}</b>
             <span className="muted small"> {b.reason === 'Duplicados' /* idioma-ok: así lo guarda PAILA; se muestra en el idioma de la app */ ? T.motivoDup : b.reason ?? ''} · {T.archivos(items.filter((i) => i.batchId === b.batchId).length)} · {bytes(items.filter((i) => i.batchId === b.batchId).reduce((s, i) => s + i.size, 0))}</span>
             <span className="push-right"><ConfirmarBoton size="sm" variant="ghost" onSi={() => restore(b)} deshacer="atras" pregunta={T.restaurarPreg(items.filter((i) => i.batchId === b.batchId).length)}>{T.restaurarTodo}</ConfirmarBoton></span>
           </div>

@@ -1,6 +1,7 @@
 // Tipos de la Fase C: claves de los servicios de internet, búsqueda de nombres oficiales y diccionario de artistas.
 
-export type KeyService = 'discogs' | 'acoustid' | 'audd' | 'lastfm'
+/** `acoustidUser`: la clave personal de AcoustID (desde el 1/1/2027 la piden en cada búsqueda; core/online/acoustid.ts). */
+export type KeyService = 'discogs' | 'acoustid' | 'acoustidUser' | 'audd'
 /** Resultado de la última prueba de una clave. */
 export interface KeyTest { ok: boolean; msg: string; at: string }
 /** Estado de una clave (nunca viaja la clave en sí a la interfaz). */
@@ -13,7 +14,23 @@ export interface KeyStatus {
   builtIn: boolean
   test: KeyTest | null
 }
-export interface OnlineKeysStatus { discogs: KeyStatus; acoustid: KeyStatus; audd: KeyStatus; /** Last.fm: etiquetas para los géneros (opcional) */ lastfm: KeyStatus; deezer: boolean; /** AudD (tipo Shazam) prendido: viene apagado */ auddOn: boolean; secure: boolean }
+/** Los sitios de cada servicio que la pantalla puede abrir (dónde sacar una clave, de dónde son los datos). */
+export type SitioServicio = 'acoustidClave' | 'discogsClave' | 'discogs'
+/**
+ * La página de Discogs donde están los datos que se muestran (sus condiciones piden enlazar a esa página, no a la portada):
+ * una edición (`release`, su número) o, cuando los datos salen de varias ediciones, la búsqueda de ese tema en Discogs.
+ */
+export type PaginaDiscogs = { release: string } | { buscar: string }
+export interface SitiosApi {
+  /** Abre en el navegador el sitio de un servicio (dónde sacar una clave, de dónde son los datos). Solo los de la lista. */
+  onlineAbrirSitio(sitio: SitioServicio): Promise<void>
+  /** Abre la página de Discogs de esos datos (la arma el proceso principal: nunca una dirección que venga de la pantalla). */
+  onlineAbrirDiscogs(p: PaginaDiscogs): Promise<void>
+}
+export interface OnlineKeysStatus {
+  /** La clave personal de AcoustID; `acoustidFalta`: si falta, 'ya' (es 2027 o después: AcoustID no se usa) o 'pronto'. */
+  acoustidUser: KeyStatus; acoustidFalta: 'ya' | 'pronto' | null
+  discogs: KeyStatus; acoustid: KeyStatus; audd: KeyStatus; deezer: boolean; /** AudD (tipo Shazam) prendido: viene apagado */ auddOn: boolean; secure: boolean }
 /** Lo que se pega en la configuración. null = borrar la clave propia. */
 export type DiscogsKeyInput = { key: string; secret: string } | { token: string }
 

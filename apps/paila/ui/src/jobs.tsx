@@ -1,14 +1,14 @@
 // Procesos largos en la interfaz: lista al día de lo que está corriendo, panel de avance y el indicador de la barra.
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import type { JobState } from '@paila/shared/types'
-import { EtaMeter } from '@paila/shared/eta'
-import { Barra, Boton, Pildora, Rico } from '@paila/diseno'
+import type { JobFuente, JobState } from '@paila/shared/types'
+import { EtaFuentes, EtaMeter } from '@paila/shared/eta'
+import { Barra, Boton, Info, Pildora, Rico } from '@paila/diseno'
 import { n } from './format'
 import { textos, tr } from '@paila/shared/idioma'
 
 const T = textos({
   menosDe1: { es: 'menos de 1 min', en: 'less than 1 min' },
-  unos: { es: (m: number) => `unos ${m} min`, en: (m: number) => `about ${m} min` },
+  unos: { es: (m: number) => (m <= 1 ? 'cerca de 1 min' : `unos ${m} min`), en: (m: number) => (m <= 1 ? 'about 1 min' : `about ${m} min`) },
   cancelando: { es: 'Cancelando…', en: 'Canceling…' },
   cancelar: { es: 'Cancelar', en: 'Cancel' },
   enMarcha: { es: 'En marcha', en: 'Running' },
@@ -29,6 +29,13 @@ const T = textos({
   verProblemas: { es: (a: string) => (a === '1' ? 'Ver el que tuvo problemas y por qué' : `Ver los ${a} con problemas y por qué`), en: (a: string) => (a === '1' ? 'See the one with problems and why' : `See the ${a} with problems and why`) },
   ymas: { es: (a: string) => `… y ${a} más.`, en: (a: string) => `… and ${a} more.` },
   cerrar: { es: 'Cerrar', en: 'Close' },
+  fuenteLista: { es: 'listo', en: 'done' },
+  fuenteCortada: { es: 'se cortó', en: 'stopped' },
+  fuenteVa: { es: (a: string, b: string) => `${a} de ${b}`, en: (a: string, b: string) => `${a} of ${b}` },
+  quedaUna: {
+    es: (nombre: string) => `Las demás fuentes ya terminaron: queda ${nombre}, que va a su ritmo.`,
+    en: (nombre: string) => `The other sources are done: ${nombre} is still going, at its own pace.`,
+  },
 })
 
 const JobsCtx = createContext<JobState[]>([])
@@ -49,7 +56,7 @@ export const useJob = (kind: string): JobState | null => useContext(JobsCtx).fin
 const mmss = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 
 /** Tiempo restante legible a partir del ritmo: "unos 3 min", "1 h 20 min". */
-const eta = (min: number) => (min < 1 ? T.menosDe1 : min < 60 ? T.unos(Math.round(min)) : `${Math.floor(min / 60)} h ${Math.round(min % 60)} min`)
+const cuanto = (min: number) => (min < 1 ? T.menosDe1 : min < 60 ? T.unos(Math.round(min)) : `${Math.floor(min / 60)} h ${Math.round(min % 60)} min`)
 
 /**
  * Panel de un proceso en curso: barra, cuántos van, ritmo, tiempo restante, qué está haciendo ahora y cómo terminó.
@@ -77,16 +84,19 @@ export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDi
   // internet lo ya buscado sale volando y lo nuevo va a un pedido por segundo, y el promedio prometía 10 min de algo que
   // tardó 37 (prueba del autor del 28/10)
   // en fila no se mide, y al salir de la fila se mide de cero (la espera no es ritmo)
-  const meter = useRef(new EtaMeter()), desde = useRef(job.startedAt), enFila = useRef(!!job.waiting)
+  // con varias fuentes a la vez (job.fuentes), cada una se mide aparte y lo que falta es lo que le falta a la más lenta:
+  // sumadas, el ritmo pasaba de 280 a 8 por minuto cuando terminaban las rápidas y parecía que se había trabado (el autor, 11/12)
+  const meter = useRef(new EtaMeter()), porFuente = useRef(new EtaFuentes()), desde = useRef(job.startedAt), enFila = useRef(!!job.waiting)
   useEffect(() => {
-    if (desde.current !== job.startedAt) { desde.current = job.startedAt; meter.current.reset() }
-    if (enFila.current && !job.waiting) meter.current.reset()
+    if (desde.current !== job.startedAt) { desde.current = job.startedAt; meter.current.reset(); porFuente.current.reset() }
+    if (enFila.current && !job.waiting) { meter.current.reset(); porFuente.current.reset() }
     enFila.current = !!job.waiting
-    if (job.running && !job.waiting) meter.current.add(now, job.done, job.errors)
-  }, [now, job.startedAt, job.running, job.waiting, job.done, job.errors])
+    if (job.running && !job.waiting) { meter.current.add(now, job.done, job.errors); porFuente.current.add(now, job.fuentes ?? []) }
+  }, [now, job.startedAt, job.running, job.waiting, job.done, job.errors, job.fuentes])
   const est = known && job.running && !job.waiting ? meter.current.estimate(job.total - job.done) : null
-  const perMin = est?.perMinute ?? null
-  const left = est?.minutes ?? null
+  const fuentes = job.running && !job.waiting && (job.fuentes?.length ?? 0) > 1 ? job.fuentes! : null
+  const perMin = fuentes ? null : est?.perMinute ?? null
+  const left = fuentes ? porFuente.current.falta(fuentes) : est?.minutes ?? null
 
   // terminado bien y sin problemas: una sola línea con lo que pasó (nota del autor, 24/10: "muy lleno de botones e
   // info"); la barra llena, los números y el ritmo ya no dicen nada nuevo y la pantalla de abajo muestra el resultado
@@ -114,10 +124,11 @@ export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDi
       <div className="job-stats">
         {known ? <span><Rico texto={T.avance(n(job.done), n(job.total), pct, unit)} /></span> : <span>{job.running && !job.waiting ? T.trabajando : ''}{job.done ? ` ${n(job.done)} ${unit}` : ''}</span>}
         {job.running && perMin != null && <span className="muted">{T.porMin(perMin >= 10 ? n(Math.round(perMin)) : n(Math.round(perMin * 10) / 10), unit)}</span>}
-        {job.running && left != null && <span className="muted">{T.falta(eta(left))}</span>}
+        {job.running && left != null && <span className="muted">{T.falta(cuanto(left))}</span>}
         {job.found > 0 && <span className="job-ok">{T.encontrados(n(job.found))}</span>}
         {job.errors > 0 && <button className="link job-bad" onClick={() => setVerProb(!(verProb ?? (!job.running && job.problems.length <= 3)))}>{T.conProblemas(n(job.errors))}</button>}
       </div>
+      {fuentes && <Fuentes fuentes={fuentes} eta={porFuente.current} />}
       {job.running && job.waiting && <div className="job-now muted">{T.esperando(job.waiting.job, job.waiting.service)}</div>}
       {/* el tema de ahora, con su propia clave: si tarda más que el resto, después de un segundo empieza a brillar suave y
           vuelve (el autor, 05/12); si pasa enseguida, ni se ve (styles/base.css, .job-tema) */}
@@ -132,6 +143,27 @@ export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDi
       )}
       {children}
       {!job.running && onDismiss && <button className="link" onClick={onDismiss}>{T.cerrar}</button>}
+    </div>
+  )
+}
+
+/** Un renglón por fuente: su barra, cuánto lleva y cuánto le falta; la que tiene una regla que la frena la explica en su ⓘ. */
+function Fuentes({ fuentes, eta }: { fuentes: JobFuente[]; eta: EtaFuentes }) {
+  const vivas = fuentes.filter(EtaFuentes.viva)
+  return (
+    <div className="job-fuentes">
+      {fuentes.map((f) => {
+        const lista = f.done >= f.total, m = eta.de(f)?.minutes ?? null
+        return (
+          <div key={f.nombre} className={`job-fuente${lista ? ' lista' : ''}`} title={f.cortada}>
+            <span className="jf-nombre">{f.nombre}{f.regla && <> <Info tip={f.regla} /></>}</span>
+            <Barra value={f.total ? (f.done * 100) / f.total : 100} tone={f.cortada ? 'error' : lista ? 'ok' : 'acento'} />
+            <span className="jf-va">{f.cortada ? T.fuenteCortada : lista ? T.fuenteLista : T.fuenteVa(n(f.done), n(f.total))}</span>
+            <span className="jf-falta muted">{!lista && !f.cortada && m != null ? T.falta(cuanto(m)) : ''}</span>
+          </div>
+        )
+      })}
+      {vivas.length === 1 && fuentes.length > 1 && <div className="muted small">{T.quedaUna(vivas[0].nombre)}</div>}
     </div>
   )
 }

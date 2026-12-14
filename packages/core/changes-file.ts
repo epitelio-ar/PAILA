@@ -1,6 +1,7 @@
 // Cambiar un tema de Cambios pendientes (core/changes.ts): renombrar y/o escribir los tags de forma segura
 // (core/changes-write.ts), con el diario antes de tocar nada y la base al final, en una sola transacción. Lo usan aplicar y
 // deshacer; cada archivo deja su respaldo liviano (core/ops/backup.ts) antes de reemplazarse.
+import { anotarFalla } from './fallas'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Db } from './db'
@@ -100,7 +101,7 @@ export async function changeFile(
       if (w && !(await restoreFrom(plan!.delta, w.saved.pos!, renamed ? to : from, path.join(workDir(root), workName(fileId, path.extname(to)))))) throw e
       if (renamed) moveNoClobber(to, from)
       c.journal.drop(jid)
-    } catch { /* queda anotado para la recuperación */ }
+    } catch (e2) { anotarFalla('volver atrás un cambio que falló (queda para la recuperación al abrir)', e2) }
     throw e
   }
 }

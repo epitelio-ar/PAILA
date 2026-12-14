@@ -4,17 +4,21 @@
 // Antes que nada, `buscar:local`: lo que ya tenés, al instante y sin internet (core/buscar-local.ts); va arriba en la caja.
 // Los artistas de tu música corrigen solos lo escrito ("Mostrando resultados de…", core/quisiste.ts).
 import path from 'node:path'
-import { app, ipcMain } from 'electron'
-import { buscar, masEscuchado, playlistDeezer, type Pedir, type Seguir } from '@paila/core/buscar'
+import { app } from 'electron'
+import { pedido } from '../pedidos'
+import { buscar, discoDeezer, masEscuchado, tapasDeArtista, playlistDeezer, type Pedir, type Seguir } from '@paila/core/buscar'
+import { CacheImagenes, responder } from '@paila/core/online/imagenes'
+import { pedirJson } from '@paila/core/online/pedir'
 import { buscarConArreglo, type FilaLocal } from '@paila/core/buscar-local'
 import { discografia, temasDeDisco } from '@paila/core/sockseek/discografia'
 import type { DiscoDelArtista } from '@paila/shared/discografia'
-import { listed } from '@paila/core/db'
+import { visible } from '@paila/core/db'
 import { previewInWorker } from '@paila/core/requestserver'
-import { aCsv, type ArtistaHallado, type Marca, type PlaylistHallada, type TemaHallado } from '@paila/shared/buscar'
+import { aCsv, type ArtistaHallado, type DiscoHallado, type Marca, type PlaylistHallada, type TemaHallado } from '@paila/shared/buscar'
 import type { RequestState } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
 import type { Ctx } from '../context'
+import { agente } from '@paila/core/online/agente'
 
 const T = textos({
   apagado: { es: 'Deezer está apagado en Configuración → Internet: prendelo para buscar.', en: 'Deezer is turned off in Settings → Internet: turn it on to search.' },
@@ -24,26 +28,20 @@ const T = textos({
 const MARCA: Record<RequestState, Marca> = { tenes: 'tenes', baja: 'mejorar', revisar: 'quizas', falta: 'falta' }
 
 // lo mínimo de cada tema para buscar; se vuelve a leer si pasaron unos segundos (mientras escribís, una sola lectura)
-const FILAS = `SELECT id, artist, album_artist AS albumArtist, title, album, rel_path AS rel, duration FROM files WHERE ${listed()} AND missing_at IS NULL`
+const FILAS = `SELECT id, artist, album_artist AS albumArtist, title, album, rel_path AS rel, duration FROM files WHERE ${visible()}`
 const FRESCO = 10_000
 
+/** Quién contesta `paila://img/…` y `paila://escucha/…` (las imágenes y la muestra de la caja): lo pone `registerBuscar`. */
+let servir: ((url: string) => Promise<Response>) | null = null
+export const respuestaBuscar = (req: Request): Promise<Response> | Response => servir?.(req.url) ?? new Response(null, { status: 404 })
+
 export function registerBuscar(c: Ctx) {
-  const ua = () => `PAILA/${app.getVersion()} ( https://github.com/epitelio-ar/PAILA )`
+  const ua = () => agente('PAILA', app.getVersion())
   const prendido = () => { if (c.setting('online.deezer') === '0') throw new Error(T.apagado) }
-  const pedir: Pedir = async (url) => {
-    prendido()
-    const r = await fetch(url, { headers: { 'User-Agent': ua(), Accept: 'application/json' }, signal: AbortSignal.timeout(20_000) })
-    if (!r.ok) throw new Error(`HTTP ${r.status}`)
-    return r.json()
-  }
-  // MusicBrainz pide no más de un pedido por segundo (los discos de un artista: etapa 2 de la caja)
-  let ultimoMb = 0
-  const pedirMb: Pedir = async (url) => {
-    const espera = 1100 - (Date.now() - ultimoMb)
-    if (espera > 0) await new Promise((r) => setTimeout(r, espera))
-    ultimoMb = Date.now()
-    return pedir(url)
-  }
+  // con tiempo límite; a MusicBrainz (los discos de un artista: etapa 2 de la caja), por la fila de un pedido por segundo
+  // que comparte todo el programa (core/online/pedir.ts)
+  const json = pedirJson(ua)
+  const pedir: Pedir = async (url) => { prendido(); return json(url) }
   const seguir: Seguir = async (url) => (await fetch(url, { headers: { 'User-Agent': ua() }, redirect: 'follow', signal: AbortSignal.timeout(20_000) })).url
 
   let filas: { cuando: number; lista: FilaLocal[]; artistas: string[] } | null = null
@@ -55,14 +53,20 @@ export function registerBuscar(c: Ctx) {
     return filas
   }
   const artistasTuyos = () => frescas().artistas
-  ipcMain.handle('buscar:local', (_e, texto: string) => buscarConArreglo(frescas().lista, String(texto), artistasTuyos()))
-  ipcMain.handle('buscar:texto', (_e, texto: string) => buscar(String(texto), pedir, seguir, { conocidos: artistasTuyos }))
-  ipcMain.handle('buscar:masEscuchado', (_e, a: ArtistaHallado, cuantos: number) => masEscuchado(a.id, a.nombre, cuantos, pedir))
-  ipcMain.handle('buscar:playlist', (_e, p: PlaylistHallada) => playlistDeezer(p.id, pedir))
-  ipcMain.handle('buscar:discografia', (_e, artista: string) => discografia(String(artista), pedirMb))
-  ipcMain.handle('buscar:temasDeDisco', (_e, d: DiscoDelArtista, artista: string) => temasDeDisco(d, String(artista), pedirMb))
+  pedido('buscar:local', (_e, texto: string) => buscarConArreglo(frescas().lista, String(texto), artistasTuyos()))
+  // las tapas: por este proceso, con Deezer prendido (core/online/imagenes.ts); la muestra de 30 s suena en el reproductor de Deezer
+  const imagenes = new CacheImagenes(path.join(c.userData, 'cache', 'imagenes'), { ua: ua() })
+  setTimeout(() => { try { imagenes.limpiarVencidas() } catch { /* la carpeta no se puede leer: no hay nada que limpiar */ } }, 30_000).unref?.() // las de más de 24 h (Deezer)
+  servir = async (url) => (c.setting('online.deezer') === '0' ? new Response(null, { status: 404 }) : responder(url, imagenes))
+  pedido('buscar:texto', (_e, texto: string) => buscar(String(texto), pedir, seguir, { conocidos: artistasTuyos, discos: true }))
+  pedido('buscar:disco', (_e, d: DiscoHallado) => discoDeezer(String(d.id), pedir))
+  pedido('buscar:tapasDeArtista', (_e, a: ArtistaHallado) => tapasDeArtista(String(a.id), pedir))
+  pedido('buscar:masEscuchado', (_e, a: ArtistaHallado, cuantos: number) => masEscuchado(a.id, a.nombre, cuantos, pedir))
+  pedido('buscar:playlist', (_e, p: PlaylistHallada) => playlistDeezer(p.id, pedir))
+  pedido('buscar:discografia', (_e, artista: string) => discografia(String(artista), pedir))
+  pedido('buscar:temasDeDisco', (_e, d: DiscoDelArtista, artista: string) => temasDeDisco(d, String(artista), pedir))
   // sin leer los ISRC de la biblioteca ni preguntarle a Deezer (eso lo hace «Lista» al elegir): rápido, para marcar
-  ipcMain.handle('buscar:marcar', async (_e, temas: TemaHallado[]): Promise<(Marca | null)[]> => {
+  pedido('buscar:marcar', async (_e, temas: TemaHallado[]): Promise<(Marca | null)[]> => {
     if (!temas.length) return []
     const roots = Object.fromEntries(c.lib.roots().filter((r) => r.available).map((r) => [r.id, r.path]))
     const p = await previewInWorker(path.join(__dirname, 'request-worker.js'), { file: path.join(c.userData, 'paila.db'), roots, text: aCsv(temas), fileName: 'buscar.csv' })

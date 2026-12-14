@@ -4,6 +4,7 @@
 import logo from './assets/logo.png'
 import { Icon } from './icons'
 import { useEffect, useState } from 'react'
+import { TODA_LA_MUSICA } from '@paila/shared/types'
 import type { CarrySource, PhoneDevice, PhoneOptions, PhonePlan, PhoneQuality, PhoneResult, PhoneTarget, PlaylistNode } from '@paila/shared/types'
 import { bytes, n } from './format'
 import { JobPanel, useJob } from './jobs'
@@ -19,7 +20,7 @@ const QLABEL: Record<PhoneQuality, () => string> = { chica: () => T.qChica, norm
 /** Lo que conviene elegir de un celular: el primer almacenamiento y la carpeta Music. */
 const target = (d: PhoneDevice): PhoneTarget | null => (d.storages.length ? { id: d.id, name: d.name, storage: d.storages[0].name, folder: 'Music' } : null) // idioma-ok
 
-export default function CarryPhone({ lists, selection }: { lists: PlaylistNode[]; selection: number[] }) {
+export default function CarryPhone({ lists, selection, todos }: { lists: PlaylistNode[]; selection: number[]; todos: number }) {
   const [src, setSrc] = useState<CarrySource | null>(null)
   const [opts, setOpts] = useState<PhoneOptions>({ dest: '', device: null, format: 'aac', quality: 'normal', layout: 'lista', numbered: true })
   const [mode, setMode] = useState<'cel' | 'pc'>('pc')
@@ -77,7 +78,8 @@ export default function CarryPhone({ lists, selection }: { lists: PlaylistNode[]
       <Rico texto={T.intro} partes={{ info: <Info tip={T.copiar} /> }} />
     </p>
     <Caja pad head={<b>{T.paso1}</b>}>
-      <SourcePicker lists={lists} selection={selection} value={src} onChange={setSrc} />
+      {/* «Toda tu música» va por artista y álbum: miles de temas en una carpeta no se pueden recorrer (13/12) */}
+      <SourcePicker lists={lists} selection={selection} todos={todos} value={src} onChange={(s) => { setSrc(s); if (s && 'playlistId' in s && s.playlistId === TODA_LA_MUSICA) set({ layout: 'discos' }) }} />
       <div className="row small">
         {T.adonde}
         <label><input type="radio" checked={!toCel} onChange={() => setMode('pc')} disabled={running} /> {T.aCarpeta}</label>
@@ -216,11 +218,11 @@ function Result({ res }: { res: PhoneResult }) {
 }
 
 /** El nombre de lo que se lleva: la playlist o el de la carpeta para lo elegido. */
-const fuente = (s: CarrySource, lists: PlaylistNode[]) => ('playlistId' in s ? lists.find((p) => p.id === s.playlistId)?.name ?? '' : s.name)
+const fuente = (s: CarrySource, lists: PlaylistNode[]) => ('playlistId' in s ? (s.playlistId === TODA_LA_MUSICA ? T.toda : lists.find((p) => p.id === s.playlistId)?.name ?? '') : s.name)
 
 /** Elegir de dónde salen los temas: una playlist o lo elegido en la Biblioteca. */
-function SourcePicker({ lists, selection, value, onChange }: { lists: PlaylistNode[]; selection: number[]; value: CarrySource | null; onChange: (s: CarrySource | null) => void }) {
-  const cur = value == null ? '' : 'playlistId' in value ? String(value.playlistId) : 'sel'
+function SourcePicker({ lists, selection, todos, value, onChange }: { lists: PlaylistNode[]; selection: number[]; todos: number; value: CarrySource | null; onChange: (s: CarrySource | null) => void }) {
+  const cur = value == null ? '' : 'playlistId' in value ? String(value.playlistId) : 'sel' // «Toda tu música» es la playlist TODA_LA_MUSICA
   return (
     <div className="row">
       <label className="small">{T.queLlevar}{' '}
@@ -229,6 +231,7 @@ function SourcePicker({ lists, selection, value, onChange }: { lists: PlaylistNo
           onChange(v === '' ? null : v === 'sel' ? { ids: selection, name: 'Selección' /* idioma-ok */ } : { playlistId: Number(v) })
         }}>
           <option value="">{T.elegiPlaylist}</option>
+          <option value={TODA_LA_MUSICA}>{T.todaN(todos)}</option>
           {selection.length > 0 && <option value="sel">{T.losElegidos(selection.length)}</option>}
           {lists.map((p) => <option key={p.id} value={p.id}>{p.name} ({n(p.count)})</option>)}
         </select>

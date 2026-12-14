@@ -3,13 +3,15 @@ import { resolve } from 'node:path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 
-// Claves de aplicación de PAILA (Discogs, AcoustID y, opcional, Last.fm) para el instalador: se leen de claves.local.json (en la raíz del
-// repositorio), que no se sube (.gitignore). Sin ese archivo PAILA anda igual: cada uno pega sus claves en Configuración.
-// Formato: { "discogsKey": "…", "discogsSecret": "…", "acoustid": "…", "lastfm": "…" }
+// Clave de aplicación de PAILA (AcoustID) para el instalador: se lee de claves.local.json (en la raíz del repositorio), que
+// no se sube (.gitignore). Sin ese archivo PAILA anda igual: cada uno pega sus claves en Configuración.
+// Formato: { "acoustid": "…" }. Last.fm salió de PAILA el 14/12/2026 (D213): un "lastfm" en el archivo no entra. Las de Discogs ("discogsKey", "discogsSecret") ya no entran aunque estén en el
+// archivo: sus condiciones piden que el secreto de la aplicación no se reparta (13/12/2026; cada uno pone su clave).
 const clavesPath = resolve('../../claves.local.json')
+const CLAVES_QUE_VAN = ['acoustid']
 // Los valores vacíos o que siguen diciendo "PEGAR ACÁ…" (la plantilla) no cuentan como clave.
 const leidas: Record<string, unknown> = fs.existsSync(clavesPath) ? JSON.parse(fs.readFileSync(clavesPath, 'utf8')) : {}
-const claves = Object.fromEntries(Object.entries(leidas).filter(([, v]) => typeof v === 'string' && v.trim() && !/^PEGAR/i.test(v.trim())))
+const claves = Object.fromEntries(Object.entries(leidas).filter(([k, v]) => CLAVES_QUE_VAN.includes(k) && typeof v === 'string' && v.trim() && !/^PEGAR/i.test(v.trim())))
 
 export default defineConfig({
   main: {

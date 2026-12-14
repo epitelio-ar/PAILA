@@ -4,18 +4,21 @@
 // Qué se busca: los nombres como quedan después de "Arreglar nombres y tags" (sin basura, feat. parejo, diccionario).
 // AcoustID se pregunta por todos los temas con huella acústica: los sin nombre se reconocen, y los que tienen nombre quedan
 // "identificados con seguridad" (de ahí aprende core/junkwords.ts las palabras que sobran). Lo que AcoustID reconoce con el
-// mismo artista, título y duración ya trae la grabación de MusicBrainz: ese tema no se le vuelve a preguntar (`coverByPrint`).
+// mismo artista, título y duración ya trae la grabación de MusicBrainz: ese tema no se le vuelve a preguntar. La parte de
+// MusicBrainz (qué no hace falta preguntarle y cómo se le pregunta el resto, de a varios) está en core/official-mb.ts.
 import type { Db } from './db'
 import { visible } from './db'
 import { setReason } from './sets'
 import { rulesOf, type TidyRule } from '@paila/shared/tidy-profiles'
 import { tidy } from './tidy'
-import { ERR, KeyError, OnlineCache, sinConexion, type FetchFn, type Source } from './online/http'
-import { AcoustId, Deezer, Discogs, MusicBrainzNames, type DiscogsKey } from './online/sources'
+import { OnlineCache, type FetchFn, type Polite, type Source } from './online/http'
+import { Fila, type Carril, type Pedido } from './online/motor'
+import { vigia } from './online/ritmo'
+import { AcoustId, Deezer, Discogs, MusicBrainzNames, type AcoustHit, type DiscogsKey } from './online/sources'
+import type { ClaveAcoustid } from './online/acoustid'
 import { artistKey, auddKey, mainArtist, officialFindings, printKey, recKey, type NameRow } from './official-findings'
-import { decideByPrint, relate, titleMatch } from './official'
-import type { ArtistHit, RecHit } from './online/hits'
-import type { AcoustHit } from './online/sources'
+import { decideByPrint } from './official'
+import { mbDone, mbFree, mbSettle, mbTemas } from './official-mb'
 import { AudD } from './online/audd'
 import { textos } from '@paila/shared/idioma'
 
@@ -24,11 +27,10 @@ const T = textos({
   porSonido: { es: (a: string, t: string) => `${a} - ${t} (por el sonido)`, en: (a: string, t: string) => `${a} - ${t} (by its sound)` },
   sinNombre: { es: (id: number) => `tema sin nombre (${id})`, en: (id: number) => `track with no name (${id})` },
   escuchando: { es: (id: number) => `escuchando un tema sin nombre (${id})`, en: (id: number) => `listening to a track with no name (${id})` },
-  seCorto: { es: (msg: string) => `Se cortó: ${msg}`, en: (msg: string) => `Stopped: ${msg}` },
 })
 
 /** Las claves que hay (las del usuario o las que vienen con PAILA). */
-export interface OnlineKeys { discogs?: DiscogsKey | null; acoustid?: string | null; /** solo si el usuario prendió AudD */ audd?: string | null; /** solo para géneros (core/genres-run.ts) */ lastfm?: string | null }
+export interface OnlineKeys { discogs?: DiscogsKey | null; /** la de aplicación, sola o con la personal (online/acoustid.ts) */ acoustid?: ClaveAcoustid | null; /** solo si el usuario prendió AudD */ audd?: string | null }
 export interface SearchOpts {
   ua: string; keys: () => OnlineKeys; useDeezer?: () => boolean; fetchFn?: FetchFn; gapMs?: Partial<Record<Source, number>>
   /** Los 15 s de audio de un tema, para AudD (core/online/audd.ts, audioClip). */
@@ -42,7 +44,7 @@ export const fuentesActivas = (k: OnlineKeys, deezer: boolean): FuentesActivas =
 /** Sin saber qué claves hay (tests, y el Inicio hasta que las recibe): las fuentes que no piden clave. */
 export const SIN_CLAVES: FuentesActivas = { deezer: true, discogs: false, acoustid: false, audd: false }
 /** `found`: temas distintos con algo encontrado en alguna fuente (no búsquedas: un tema se busca en varias). */
-export interface SearchProgress { done: number; total: number; current: string; found: number; bySource: Partial<Record<Source, { done: number; total: number; stopped?: string; /** Se cortó porque el servicio no aceptó la clave. */ clave?: boolean }>> }
+export interface SearchProgress { done: number; total: number; current: string; found: number; bySource: Partial<Record<Source, { done: number; total: number; stopped?: string; /** Se cortó porque el servicio no aceptó la clave. */ clave?: boolean; /** De lo que falta, cuánto se calcula que no va a hacer falta preguntar (core/official-mb.ts). */ sobran?: number }>> }
 
 /** Los temas de la Música con artista y título como los deja el asistente con estas reglas (sin "oficial", que es lo que se busca). */
 export function cleanedRows(db: Db, rules: Iterable<TidyRule> = rulesOf('oficial')): NameRow[] {
@@ -62,24 +64,38 @@ export function cleanedRows(db: Db, rules: Iterable<TidyRule> = rulesOf('oficial
   return rows.filter((r) => !setReason(r.rel, r.duration, r)).map(({ id, rel, artist, title, duration, chromaprint, hasPrint }) => ({ id, artist, title, duration, chromaprint, hasPrint: !!hasPrint, file: rel.split('/').pop() }))
 }
 
+/**
+ * Segundos por búsqueda de cada fuente, medidos el 11/12/2026 (docs/pruebas/2026-12-11-nombres-oficiales.md): 124 temas de 46
+ * artistas en 3,4 min. MusicBrainz: un artista por pedido (un pedido por segundo, y rechaza entre uno de cada tres y la mitad);
+ * los temas van de a varios y más de la mitad no hace falta preguntarlos, así que por tema pendiente sale 1 segundo o menos.
+ */
+const SEG = { mbArtist: 2, mbRec: 1, deezer: 0.8, discogs: 1.2, acoustid: 0.45 }
+type Lane = Carril
+type Work = { tracks: NameRow[]; artists: string[]; prints: NameRow[]; unnamed: NameRow[]; byKey: Map<string, NameRow[]> }
+
 export class OfficialSearch {
   readonly cache: OnlineCache
   constructor(private db: Db, private opts: SearchOpts) { this.cache = new OnlineCache(db) }
 
-  /** Qué falta preguntar a cada fuente (para la pantalla, sin internet). */
-  todo(rows: NameRow[]): Record<Source, number> & { tracks: number; artists: number; unnamed: number } {
+  /**
+   * Qué falta preguntar a cada fuente (para la pantalla, sin internet). `seconds`: cuánto va a tardar, aproximado: las fuentes
+   * trabajan a la vez, así que es lo de la más lenta (`SEG`).
+   */
+  todo(rows: NameRow[]): Record<Source, number> & { tracks: number; artists: number; unnamed: number; seconds: number } {
     const f = this.activas()
     const w = this.work(rows)
     const left = (s: Source, keys: string[]) => keys.filter((k) => !this.cache.get(s, k)).length
     const recs = w.tracks.map((t) => recKey(t.artist!, t.title!))
-    return {
-      tracks: w.tracks.length, artists: w.artists.length, unnamed: w.prints.length,
-      musicbrainz: left('musicbrainz', w.artists.map(artistKey)) + left('musicbrainz', recs),
+    const mbArtists = left('musicbrainz', w.artists.map(artistKey)), mbRecs = recs.filter((k) => this.mbLeft(k, w)).length
+    const n = {
+      musicbrainz: mbArtists + mbRecs,
       deezer: f.deezer ? left('deezer', recs) : 0,
       discogs: f.discogs ? left('discogs', recs) : 0,
       acoustid: f.acoustid ? left('acoustid', [...w.prints.map((p) => printKey(p.chromaprint!)), ...this.namedPrints(w.prints).map((p) => p.key)]) : 0,
       audd: f.audd ? left('audd', w.unnamed.filter((r) => this.unknown(r)).map(auddKey)) : 0,
     }
+    const seconds = Math.max(mbArtists * SEG.mbArtist + mbRecs * SEG.mbRec, n.deezer * SEG.deezer, n.discogs * SEG.discogs, n.acoustid * SEG.acoustid)
+    return { tracks: w.tracks.length, artists: w.artists.length, unnamed: w.prints.length, ...n, seconds }
   }
   private activas(): FuentesActivas { return this.opts.activas ?? fuentesActivas(this.opts.keys(), this.opts.useDeezer?.() !== false) }
 
@@ -90,15 +106,15 @@ export class OfficialSearch {
    */
   porBuscar(rows: NameRow[]): Set<number> {
     const f = this.activas(), w = this.work(rows), ids = new Set<number>()
-    const rec: Source[] = ['musicbrainz', ...(f.deezer ? ['deezer' as const] : []), ...(f.discogs ? ['discogs' as const] : [])]
-    for (const s of [...rec, 'acoustid', 'audd'] as const) this.cache.known(s)
+    const rec: Source[] = [...(f.deezer ? ['deezer' as const] : []), ...(f.discogs ? ['discogs' as const] : [])]
+    for (const s of [...rec, 'musicbrainz', 'acoustid', 'audd'] as const) this.cache.known(s)
     const falta = (s: Source, k: string) => !this.cache.get(s, k)
     const visto = new Map<string, boolean>()
     for (const r of rows) {
       if (!r.artist?.trim() || !r.title?.trim()) continue
       const k = recKey(r.artist, r.title), a = artistKey(mainArtist(r.artist))
       let p = visto.get(`${k}\n${a}`)
-      if (p === undefined) visto.set(`${k}\n${a}`, p = rec.some((s) => falta(s, k)) || falta('musicbrainz', a))
+      if (p === undefined) visto.set(`${k}\n${a}`, p = rec.some((s) => falta(s, k)) || this.mbLeft(k, w) || falta('musicbrainz', a))
       if (p) ids.add(r.id)
     }
     if (f.acoustid) {
@@ -109,65 +125,63 @@ export class OfficialSearch {
     return ids
   }
 
-  private work(rows: NameRow[]) {
+  private work(rows: NameRow[]): Work {
     this.rowsMemo = rows
+    this.printMemo = null
     const named = rows.filter((r) => r.artist?.trim() && r.title?.trim())
-    const seen = new Set<string>()
-    const tracks = named.filter((r) => { const k = recKey(r.artist!, r.title!); if (seen.has(k)) return false; seen.add(k); return true })
+    // todos los archivos de cada tema: la clave no distingue mayúsculas ni acentos, así que un tema puede estar escrito de dos maneras
+    const byKey = new Map<string, NameRow[]>()
+    for (const r of named) { const k = recKey(r.artist!, r.title!), g = byKey.get(k); if (g) g.push(r); else byKey.set(k, [r]) }
+    const tracks = [...byKey.values()].map((g) => g[0])
     const artists = [...new Map(named.map((r) => [artistKey(mainArtist(r.artist!)), mainArtist(r.artist!)])).values()]
     const pk = new Set<string>()
     const prints = rows.filter((r) => (!r.artist?.trim() || !r.title?.trim()) && r.chromaprint && r.duration && !pk.has(r.chromaprint) && pk.add(r.chromaprint))
     const unnamed = rows.filter((r) => (!r.artist?.trim() || !r.title?.trim()) && r.duration)
-    return { tracks, artists, prints, unnamed }
+    return { tracks, artists, prints, unnamed, byKey }
   }
 
   /**
-   * Los temas con nombre que tienen huella acústica (sin repetir huellas): la huella se lee de a una, así con 100.000 temas
-   * no se cargan todas en memoria. `skip`: las de los temas sin nombre, que ya se preguntan.
+   * La clave de la huella acústica de cada tema con nombre que la tiene (id → clave). La huella se lee de a una y se guarda
+   * solo su clave, así con 100.000 temas no quedan todas en memoria; se arma una vez por recorrida.
    */
-  private namedPrints(skip: NameRow[]): { key: string; id: number; label: string; duration: number; rec: string }[] {
-    const seen = new Set(skip.map((r) => printKey(r.chromaprint!)))
+  private printKeys(): Map<number, string> {
+    if (this.printMemo) return this.printMemo
+    const out = new Map<number, string>()
     const q = this.db.prepare('SELECT chromaprint FROM analysis WHERE file_id = ?')
-    const out: { key: string; id: number; label: string; duration: number; rec: string }[] = []
     for (const r of this.rowsMemo ?? []) {
       if (!r.hasPrint || !r.duration || !r.artist?.trim() || !r.title?.trim()) continue
       const cp = (q.get(r.id) as { chromaprint: string | null } | undefined)?.chromaprint
-      if (!cp) continue
-      const key = printKey(cp)
-      if (seen.has(key)) continue
+      if (cp) out.set(r.id, printKey(cp))
+    }
+    return this.printMemo = out
+  }
+  private printMemo: Map<number, string> | null = null
+
+  /** Los temas con nombre que tienen huella acústica (sin repetir huellas). `skip`: las de los temas sin nombre, que ya se preguntan. */
+  private namedPrints(skip: NameRow[]): { key: string; id: number; label: string; duration: number; rec: string }[] {
+    const seen = new Set(skip.map((r) => printKey(r.chromaprint!)))
+    const keys = this.printKeys()
+    const out: { key: string; id: number; label: string; duration: number; rec: string }[] = []
+    for (const r of this.rowsMemo ?? []) {
+      const key = keys.get(r.id)
+      if (!key || seen.has(key)) continue
       seen.add(key)
-      out.push({ key, id: r.id, label: T.porSonido(r.artist!, r.title!), duration: r.duration, rec: recKey(r.artist!, r.title!) })
+      out.push({ key, id: r.id, label: T.porSonido(r.artist!, r.title!), duration: r.duration!, rec: recKey(r.artist!, r.title!) })
     }
     return out
   }
   private rowsMemo: NameRow[] | null = null
 
   /**
-   * Los temas que AcoustID ya reconoció por el sonido con el mismo artista, título y duración: las grabaciones que trae
-   * AcoustID son las de MusicBrainz, así que se guardan como su respuesta y a MusicBrainz no se le pregunta ese tema. Es
-   * el servicio más lento (un pedido por segundo y, cuando está cargado, mucho menos): en la prueba con personas del 28/10
-   * se llevó 30 de los 37 minutos con 300 temas. Con la base de esa prueba: 164 de 271 temas sin preguntar, y las mismas
-   * propuestas salvo 7 (4 nuevas y 3 porque MusicBrainz escribe el mismo tema de dos maneras en discos distintos).
+   * ¿Falta preguntarle este tema a MusicBrainz? No, si ya se preguntó, o si se resuelve sin preguntar (`free`). Lo usan igual
+   * la cuenta de la pantalla, el Inicio y la búsqueda: las tres dicen lo mismo.
    */
-  private coverByPrint(tracks: NameRow[]): void {
-    const want = new Set(tracks.map((t) => recKey(t.artist!, t.title!)).filter((k) => !this.cache.get('musicbrainz', k)))
-    if (!want.size) return
-    const q = this.db.prepare('SELECT chromaprint FROM analysis WHERE file_id = ?')
-    for (const r of this.rowsMemo ?? []) {
-      if (!r.hasPrint || !r.duration || !r.artist?.trim() || !r.title?.trim()) continue
-      const key = recKey(r.artist, r.title)
-      if (!want.has(key)) continue
-      const cp = (q.get(r.id) as { chromaprint: string | null } | undefined)?.chromaprint
-      const c = cp ? this.cache.get<AcoustHit[]>('acoustid', printKey(cp)) : null
-      if (c?.status !== 'ok' || !c.data) continue
-      const lead = mainArtist(r.artist)
-      const same = c.data.filter((h) => h.score >= 0.9).flatMap((h) => h.recordings).filter((x) => titleMatch(r.title!, x.title) === 'same'
-        && x.length != null && Math.abs(x.length - r.duration!) <= 7 && x.credit.some((p) => relate(lead, p.name) === 'same'))
-      if (!same.length) continue
-      this.cache.put('musicbrainz', key, 'ok', same.map((x): RecHit => ({ ...x, source: 'musicbrainz' })))
-      want.delete(key)
-    }
+  private mbLeft(key: string, w: Work): boolean {
+    const group = w.byKey.get(key) ?? []
+    return !mbDone(this.cache, key, group) && !this.free(key, group)
   }
+
+  private free(key: string, group: NameRow[]) { return mbFree(this.cache, key, group, () => this.printKeys(), this.activas().deezer) }
 
   /** ¿Nada identificó este tema sin nombre? (AcoustID no lo reconoció o no se pudo preguntar). Solo esos van a AudD. */
   private unknown(r: NameRow): boolean {
@@ -177,8 +191,10 @@ export class OfficialSearch {
   }
 
   /**
-   * Pregunta lo que falta. Cada fuente trabaja aparte, con hasta 2 pedidos en camino (el ritmo de salida lo cuida `Polite`).
-   * Una fuente para sola si la clave no anda o si falla 5 veces seguidas (sin internet).
+   * Pregunta lo que falta. Cada fuente trabaja aparte, en su fila del motor común (online/motor.ts): hasta 2 pedidos en camino
+   * (el ritmo de salida lo cuida `Polite`), y para sola si la clave no anda o si falla 5 veces seguidas (sin internet).
+   * MusicBrainz va distinto (`musicbrainz`, abajo): es el único que tiene que ir a un pedido por segundo, así que solo se le
+   * pregunta lo que las demás no resolvieron, y de a varios temas por pedido.
    */
   async run(rows: NameRow[], onProgress: (p: SearchProgress) => void, isCancelled: () => boolean): Promise<SearchProgress> {
     const { ua, fetchFn, gapMs = {} } = this.opts
@@ -186,91 +202,97 @@ export class OfficialSearch {
     const w = this.work(rows)
     const p: SearchProgress = { done: 0, total: 0, current: '', found: 0, bySource: {} }
     const report = () => onProgress({ ...p, bySource: { ...p.bySource } })
-    // `item`: el tema que se busca (los artistas no cuentan como encontrados); un tema encontrado en tres fuentes cuenta uno
-    type Job = { key: string; label: string; ask: () => Promise<unknown>; item?: string }
+    // un tema encontrado en tres fuentes cuenta uno (`item` de cada búsqueda: el tema; los artistas no cuentan como encontrados)
     const foundItems = new Set<string>()
-    // cada fuente, en etapas: los temas de MusicBrainz se buscan entre los artistas ya encontrados (necesitan sus ids)
-    // `waits`: antes de esa etapa espera a que termine otra fuente (los temas de MusicBrainz, a AcoustID: lo que reconoce no se pregunta)
-    const lanes: { source: Source; stages: (() => Job[])[]; after?: Source; waits?: { stage: number; source: Source } }[] = []
-    const recJobs = (ask: (t: NameRow) => Promise<unknown>) => () => w.tracks.map((t) => { const key = recKey(t.artist!, t.title!); return { key, item: key, label: `${t.artist} - ${t.title}`, ask: () => ask(t) } })
-    const mb = new MusicBrainzNames(ua, fetchFn, gapMs.musicbrainz)
-    lanes.push({ source: 'musicbrainz', stages: [
-      () => w.artists.map((a) => ({ key: artistKey(a), label: a, ask: () => mb.artists(a) })),
-      recJobs((t) => mb.recordings(mainArtist(t.artist!), t.title!, this.arids(mainArtist(t.artist!)))),
-    ], waits: { stage: 1, source: 'acoustid' } })
-    if (this.opts.useDeezer?.() !== false) { const dz = new Deezer(fetchFn, gapMs.deezer); lanes.push({ source: 'deezer', stages: [recJobs((t) => dz.recordings(mainArtist(t.artist!), t.title!))] }) }
-    if (keys.discogs) { const dg = new Discogs(keys.discogs, ua, fetchFn, gapMs.discogs); lanes.push({ source: 'discogs', stages: [recJobs((t) => dg.recordings(mainArtist(t.artist!), t.title!))] }) }
+    const found = (item: string) => { if (!foundItems.has(item)) { foundItems.add(item); p.found = foundItems.size } }
+    // las fuentes se avisan entre ellas: MusicBrainz espera, tema por tema, lo que digan AcoustID y Deezer
+    let wake: (() => void)[] = []
+    const changed = () => { const ws = wake; wake = []; for (const f of ws) f() }
+    const over = new Set<Source>()
+    /** Lo que cada fuente todavía le debe a cada tema (su búsqueda no volvió): mientras, MusicBrainz no lo pregunta. */
+    const owed = new Map<Source, Map<string, number>>()
+    const owe = (s: Source, item: string, n: number) => { const m = owed.get(s) ?? new Map<string, number>(); owed.set(s, m); m.set(item, (m.get(item) ?? 0) + n) }
+    // Cancelar corta también el pedido que está en camino y las esperas (online/ritmo.ts)
+    const v = vigia(isCancelled)
+    const con = <S extends { http: Polite }>(src: S): S => { src.http.corte = v.signal; return src }
+    /** La fila de una fuente (online/motor.ts): guarda cada respuesta, cuenta y corta a las 5 fallas seguidas o si la clave no anda. */
+    const fila = (source: Source, st: Lane) => new Fila(st, {
+      cache: this.cache, tablero: p, avisar: report, vivo: () => !isCancelled(), hallado: found,
+      hecho: (j) => { if (j.item && owed.has(source)) owe(source, j.item, -1); changed() },
+    })
+    // cada fuente, en etapas; `after`: empieza cuando termina otra (AudD, después de AcoustID: solo lo que no reconoció)
+    const lanes: { source: Source; stages: (() => Pedido[])[]; after?: Source }[] = []
+    const recJobs = (area: Source, ask: (t: NameRow) => Promise<unknown>) => () => w.tracks.map((t): Pedido => { const key = recKey(t.artist!, t.title!); return { area, key, item: key, label: `${t.artist} - ${t.title}`, ask: () => ask(t) } })
+    if (this.opts.useDeezer?.() !== false) { const dz = con(new Deezer(fetchFn, gapMs.deezer, ua)); lanes.push({ source: 'deezer', stages: [recJobs('deezer', (t) => dz.recordings(mainArtist(t.artist!), t.title!))] }) }
+    if (keys.discogs) { const dg = con(new Discogs(keys.discogs, ua, fetchFn, gapMs.discogs)); lanes.push({ source: 'discogs', stages: [recJobs('discogs', (t) => dg.recordings(mainArtist(t.artist!), t.title!))] }) }
     if (keys.acoustid) {
-      const ac = new AcoustId(keys.acoustid, ua, fetchFn, gapMs.acoustid)
+      const ac = con(new AcoustId(keys.acoustid, ua, fetchFn, gapMs.acoustid))
       const printOf = (id: number) => (this.db.prepare('SELECT chromaprint FROM analysis WHERE file_id = ?').get(id) as { chromaprint: string }).chromaprint
       lanes.push({ source: 'acoustid', stages: [
-        () => w.prints.map((r) => ({ key: printKey(r.chromaprint!), item: `#${r.id}`, label: T.sinNombre(r.id), ask: () => ac.lookup(r.chromaprint!, r.duration!) })),
+        () => w.prints.map((r) => ({ area: 'acoustid', key: printKey(r.chromaprint!), item: `#${r.id}`, label: T.sinNombre(r.id), ask: () => ac.lookup(r.chromaprint!, r.duration!) })),
         // después, los que tienen nombre: no cambian el nombre, enseñan qué palabras sobran
-        () => this.namedPrints(w.prints).map((p) => ({ key: p.key, item: p.rec, label: p.label, ask: () => ac.lookup(printOf(p.id), p.duration) })),
+        () => this.namedPrints(w.prints).map((p) => ({ area: 'acoustid', key: p.key, item: p.rec, label: p.label, ask: () => ac.lookup(printOf(p.id), p.duration) })),
       ] })
     }
     if (keys.audd && this.opts.clip) {
-      const au = new AudD(keys.audd, ua, fetchFn, gapMs.audd)
+      const au = con(new AudD(keys.audd, ua, fetchFn, gapMs.audd))
       const clip = this.opts.clip
-      // después de AcoustID: solo lo que AcoustID no reconoció
-      lanes.push({ source: 'audd', after: 'acoustid', stages: [() => w.unnamed.filter((r) => this.unknown(r)).map((r) => ({ key: auddKey(r), item: `#${r.id}`, label: T.escuchando(r.id), ask: async () => { const c = await clip(r.id, r.duration); return c ? au.recognize(c) : null } }))] })
+      lanes.push({ source: 'audd', after: 'acoustid', stages: [() => w.unnamed.filter((r) => this.unknown(r)).map((r) => ({ area: 'audd', key: auddKey(r), item: `#${r.id}`, label: T.escuchando(r.id), ask: async () => { const c = await clip(r.id, r.duration); return c ? au.recognize(c) : null } }))] })
     }
-    const pending = (source: Source, jobs: Job[]) => jobs.filter((j) => !this.cache.get(source, j.key))
-    const counted = new Map<string, number>() // cuántos se contaron al empezar en cada etapa (para descontar lo que ya no hace falta)
+    const pending = (jobs: Pedido[]) => jobs.filter((j) => !this.cache.get(j.area, j.key))
     for (const l of lanes) {
-      const n = l.stages.reduce((s, st, i) => { const k = pending(l.source, st()).length; counted.set(`${l.source}:${i}`, k); return s + k }, 0)
+      const n = l.stages.reduce((s, st) => s + pending(st()).length, 0)
       p.bySource[l.source] = { done: 0, total: n }; p.total += n
     }
+    // lo que AcoustID y Deezer todavía tienen que decir de cada tema
+    for (const l of lanes) if (l.source === 'deezer' || l.source === 'acoustid') {
+      owed.set(l.source, new Map())
+      for (const st of l.stages) for (const j of pending(st())) if (j.item) owe(l.source, j.item, 1)
+    }
+    // MusicBrainz: primero los artistas (sus temas se buscan entre los artistas ya encontrados: necesitan sus ids)
+    const mb = con(new MusicBrainzNames(ua, fetchFn, gapMs.musicbrainz))
+    const artistJobs = pending(w.artists.map((a): Pedido => ({ area: 'musicbrainz', key: artistKey(a), label: a, ask: () => mb.artists(a) })))
+    const ready = (k: string) => [...owed].every(([s, m]) => over.has(s) || !((m.get(k) ?? 0) > 0))
+    const settle = (k: string) => mbSettle(this.cache, k, this.free(k, w.byKey.get(k)!), found)
+    // lo que ya se sabe desde antes (una búsqueda que se cortó con AcoustID y Deezer contestados) se guarda ya, sin contarlo
+    const left = new Map<string, NameRow>()
+    for (const t of w.tracks) {
+      const k = recKey(t.artist!, t.title!)
+      if (!mbDone(this.cache, k, w.byKey.get(k)!) && !(ready(k) && settle(k))) left.set(k, t)
+    }
+    p.bySource.musicbrainz = { done: 0, total: artistJobs.length + left.size }; p.total += artistJobs.length + left.size
     report()
+
     const running = new Map<Source, Promise<void>>()
     for (const l of lanes) running.set(l.source, (async () => {
       if (l.after) await running.get(l.after)
-      const st = p.bySource[l.source]!
-      let fails = 0
-      const stop = (msg: string) => { if (st.stopped) return; st.stopped = msg; p.total -= st.total - st.done; report() }
-      for (const [si, stage] of l.stages.entries()) {
-        if (l.waits?.stage === si) {
-          await running.get(l.waits.source)
-          if (isCancelled()) return
-          this.coverByPrint(w.tracks)
-        }
-        const jobs = pending(l.source, stage())
-        if (l.waits?.stage === si) { const less = counted.get(`${l.source}:${si}`)! - jobs.length; st.total -= less; p.total -= less; report() }
+      const st = p.bySource[l.source]!, f = fila(l.source, st)
+      for (const stage of l.stages) {
+        const jobs = pending(stage())
         // AudD se cuenta de nuevo después de AcoustID (lo que ya se reconoció no se manda)
         if (l.after && l.stages.length === 1) { p.total += jobs.length - (st.total - st.done); st.total = st.done + jobs.length }
-        let i = 0
-        await Promise.all([0, 1].map(async () => {
-          while (i < jobs.length && !st.stopped && !isCancelled()) {
-            const j = jobs[i++]
-            p.current = j.label
-            try {
-              const r = await j.ask()
-              this.cache.put(l.source, j.key, 'ok', r)
-              if (j.item && (Array.isArray(r) ? r.length : r != null) && !foundItems.has(j.item)) { foundItems.add(j.item); p.found = foundItems.size }
-              fails = 0
-            } catch (e) {
-              if (e instanceof KeyError) { st.clave = true; stop((e as Error).message); return }
-              if (!sinConexion(e)) this.cache.put(l.source, j.key, 'error', { error: (e as Error).message })
-              if (++fails >= 5) stop(sinConexion(e) ? ERR.sinInternet : T.seCorto((e as Error).message))
-            }
-            st.done++; p.done++
-            report()
-          }
-        }))
-        if (st.stopped || isCancelled()) return
+        await f.correr(jobs)
+        if (!f.viva) break
       }
-    })())
-    await Promise.all(running.values())
+    })().finally(() => { over.add(l.source); changed() }))
+
+    running.set('musicbrainz', (async () => {
+      const st = p.bySource.musicbrainz!, f = fila('musicbrainz', st)
+      const temas = mbTemas({
+        mb, cache: this.cache, left, byKey: w.byKey, st, p, report, ready, settle, found, alive: () => f.viva, changed,
+        fail: (e) => f.falla(e), ok: () => f.ok(), wait: () => new Promise<void>((r) => wake.push(r)), attempt: (j) => f.intentar({ area: 'musicbrainz', ...j }),
+      })
+      // primero los artistas; mientras, se va descontando lo que las otras fuentes resuelven
+      await f.correr(artistJobs, () => temas.sweep())
+      // y los temas, a medida que las otras fuentes van diciendo lo suyo de cada uno (antes esperaba a que AcoustID terminara todo)
+      await temas.run()
+    })().finally(() => { over.add('musicbrainz'); changed() }))
+    try { await Promise.all(running.values()) } finally { v.soltar() }
     p.current = ''
     report()
     return p
   }
 
-  /** Los artistas de MusicBrainz que pueden ser este nombre (por nombre, alias o parecido), para buscar sus temas. */
-  private arids(name: string): string[] {
-    const hits = this.cache.lista<ArtistHit>('musicbrainz', artistKey(name))
-    return hits.filter((h) => h.score >= 80 && relate(name, h.name, h.aliases)).slice(0, 3).map((h) => h.id)
-  }
 }
 
 /**

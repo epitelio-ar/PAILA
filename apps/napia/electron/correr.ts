@@ -1,24 +1,24 @@
 // Correr sockseek desde NAPIA (lo usa ipc.ts): el proceso (o, solo para ver la pantalla sin Soulseek, el sockseek de mentira de
-// los tests) y la corrida de "otra fuente": cuando algo llegó trucho (core/sockseek/control.ts), el mismo tema de nuevo, sin los
-// usuarios que lo compartían así (--banned-users), con su propia lista e índice (el índice se borra al terminar: lo que llega
-// pasa a la carpeta de la lista y el índice de la lista apunta ahí). Las dos se vigilan: una fuente muy lenta no frena la lista
+// los tests). Cada corrida se vigila: una fuente muy lenta no frena la lista
 // (core/sockseek/lentitud.ts; con NAPIA_LENTO_ESCALA=0.05, los tiempos son más cortos, para la prueba con el sockseek de mentira),
 // y lo que ya suena trucho en un pedazo mientras baja tampoco (core/sockseek/muestra.ts).
+// Con el sockseek de NAPIA 3.1.0-napia.6 (con la clave de la sesión), cada corrida va por una sola conexión a Soulseek que queda prendida
+// (core/sockseek/servidor.ts); si el servidor no arranca, lo echan o se cae, la corrida va como siempre (un sockseek propio).
 import fs from 'node:fs'
-import path from 'node:path'
 import { app } from 'electron'
-import { sockseekCsv, type ExportTrack } from '@paila/core/listexport'
-import { SockseekRun } from '@paila/core/sockseek/run'
+import { SockseekRun, type RunSpec } from '@paila/core/sockseek/run'
+import { ServidorSockseek, sinComandos, type EstadoServidor, type Motor } from '@paila/core/sockseek/servidor'
+import { aceptaConexion } from '@paila/core/sockseek/config'
+import { problemOf } from '@paila/core/sockseek/progress'
 import { LENTITUD, escalar, vigilar } from '@paila/core/sockseek/lentitud'
 import { escalarAtasco } from '@paila/core/sockseek/relevo'
 import { VigiaMuestras, sacarMuestra } from '@paila/core/sockseek/muestra'
-import { rutasTrabajo } from '@paila/core/sockseek/carpetas'
-import type { ControlCalidad, CorridaOtraFuente } from '@paila/core/sockseek/control'
+import type { ControlCalidad } from '@paila/core/sockseek/control'
 import type { Revisor } from './calidad'
 import type { Pedido } from '@paila/shared/napia'
 import type { Row } from '@paila/core/sockseek/progress'
-import type { TrackProgress } from '@paila/shared/napia'
 import { T } from './ipc.textos'
+import { alBajar, compartirArgs } from './compartir'
 
 /** Partir NAPIA_EXTRA_ARGS (solo para probar, por ejemplo con --mock-files-dir) respetando las comillas. */
 export const extraArgs = () => [...(process.env.NAPIA_EXTRA_ARGS ?? '').matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2])
@@ -49,47 +49,63 @@ export const vigilarCorrida = (r: SockseekRun, control: ControlCalidad, deOtraFu
     onCambio()
   }, (ls) => r.cortar(ls), lentitud(), muestras ?? undefined)
 
+let servidor: ServidorSockseek | null = null
+/** Las corridas que van por el servidor: si lo echan (la misma cuenta en otro programa), lo dicen igual que sin servidor. */
+const remotas = new Set<{ r: SockseekRun; onChange: () => void }>()
+const avisos = new Set<(e: EstadoServidor) => void>([(e) => {
+  if (e !== 'echado') return
+  for (const x of remotas) { x.r.progress.problem = problemOf('kicked from server'); x.onChange() }
+}])
+/** La conexión única (se crea al primer uso; al cerrar NAPIA se cierra con ella). `alCambiar`: para avisarle a la pantalla. */
+export function servidorSockseek(alCambiar?: (e: EstadoServidor) => void): ServidorSockseek {
+  if (alCambiar) avisos.add(alCambiar)
+  if (!servidor) {
+    servidor = new ServidorSockseek({ carpeta: app.getPath('userData'), avisar: (e) => { for (const f of avisos) f(e) } })
+    app.on('will-quit', () => servidor?.cerrarYa())
+  }
+  return servidor
+}
+
+/** ¿Va por la conexión única? El sockseek de NAPIA 3.1.0-napia.6 o más nuevo (con la clave de la sesión), y el servidor no quedó afuera en esta sesión. */
+export const conConexionUnica = (version: string | null) => aceptaConexion(version) && !process.env.NAPIA_SOCKSEEK_FALSO
+  && process.env.NAPIA_SIN_SERVIDOR !== '1' && !['echado', 'roto'].includes(servidorSockseek().estado)
+
+/** Lo que fija el servidor al arrancar: el puerto, cuánto a la vez y cuándo cambió la config de sockseek (la cuenta). */
+export function motorDe(exe: string, config: string | null, m: Omit<Motor, 'exe' | 'extra' | 'config'> & { version?: string | null } = {}): Motor {
+  let cambio: number | null = null
+  try { cambio = config ? fs.statSync(config).mtimeMs : null } catch { /* no hay */ }
+  const { version, ...resto } = m
+  // compartir (compartir.ts): lo fija el servidor al arrancar; si cambia, se vuelve a prender con lo nuevo
+  return { exe, ...resto, extra: [...extraArgs(), ...compartirArgs(version ?? null)], config: cambio }
+}
+
+/** Con la conexión única: esperar el servidor y mandarle el trabajo; si no hay servidor, la forma de siempre. */
+async function porServidor(exe: string, args: string[], motor: Motor, alTerminar: (f: () => void) => void): Promise<RunSpec> {
+  const cwd = app.getPath('userData'), s = servidorSockseek()
+  const base = await s.url(motor)
+  if (!base) return { command: exe, args, cwd }
+  const t = s.trabajo(base)
+  alTerminar(t.terminado)
+  // con la clave de esta sesión y sin opciones que corran comandos (revisión del 13/12, M1)
+  return { command: exe, args: [...t.args, ...sinComandos(args)], cwd, env: t.env, cancelarAntes: t.cancelar }
+}
+
 /** Corre sockseek (o, solo para ver la pantalla sin Soulseek, NAPIA_SOCKSEEK_FALSO=tests/fixtures/sockseek-falso.mjs con sus FALSO_…). */
-export const correr = (exe: string, args: string[], rows: Row[], onChange: () => void) => {
+let andando = 0
+/** Hay un sockseek de NAPIA corriendo (bajando): otro con la misma cuenta lo sacaría de Soulseek (red.ts). */
+export const sockseekAndando = () => andando > 0
+
+/** `servidor`: la versión de sockseek y lo que fija el servidor, para ir por la conexión única cuando se puede. */
+export const correr = (exe: string, args: string[], rows: Row[], onChange: () => void, srv?: { version: string | null; motor: Motor }) => {
   const falso = process.env.NAPIA_SOCKSEEK_FALSO
-  return new SockseekRun(falso
+  let terminado = () => {}
+  const r: SockseekRun = new SockseekRun(falso
     ? { command: process.execPath, args: [falso, ...args], cwd: app.getPath('userData'), env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }
-    : { command: exe, args, cwd: app.getPath('userData') }, rows, onChange)
-}
-
-export interface OtraFuente {
-  /** El nombre de la lista (la de otra fuente se llama igual, con " - otra fuente"). */
-  nombre: string
-  /** Los temas de la lista como se le pasaron a sockseek (con álbum y duración, que mejoran la búsqueda). */
-  rows: ExportTrack[]
-  /** Dónde van las listas y los índices de sockseek (en los datos de NAPIA). */
-  listas: string
-  indices: string
-  exe: string
-  /** Los argumentos de sockseek para una lista, su índice y los usuarios vetados. */
-  argsDe: (csv: string, indice: string, vetados: string[]) => string[]
-  control: ControlCalidad
-  /** Anota en el registro de la lista ("Ver el detalle"): ahí se dice cada vuelta. */
-  anotar: (l: string) => void
-  /** Los datos de NAPIA (de ahí sale la carpeta de trabajo de otra fuente, para la muestra). */
-  datos: string
-  /** El vigía de la muestra para una carpeta de trabajo (null: sin revisión). */
-  muestras: (carpeta: string) => VigiaMuestras | null
-  onCambio: () => void
-  /** Arrancó: es el sockseek que está corriendo (para cortarlo). */
-  alArrancar: (r: SockseekRun) => void
-}
-
-/** La función que corre cada vuelta de otra fuente (para buscarOtrasFuentes de core/sockseek/control.ts). */
-export const otraFuente = (o: OtraFuente) => (filas: TrackProgress[], vetados: string[], ronda: number): CorridaOtraFuente => {
-  const nombre = `${o.nombre} - otra fuente`
-  const porClave = new Map(o.rows.map((r) => [`${r.artist}|${r.title}`.toLowerCase(), r]))
-  const temas = filas.map((f) => porClave.get(`${f.artist}|${f.title}`.toLowerCase()) ?? { artist: f.artist, title: f.title, album: null, duration: null })
-  const csv = path.join(o.listas, `${nombre}.csv`), indice = path.join(o.indices, `${nombre}.csv`)
-  fs.writeFileSync(csv, sockseekCsv(temas)); fs.rmSync(indice, { force: true })
-  o.anotar(T.otraFuente(ronda, filas.length, vetados.length))
-  const r: SockseekRun = correr(o.exe, o.argsDe(csv, indice, vetados), temas, () => { o.control.verOtraFuente(r.progress.tracks); o.onCambio() })
-  o.alArrancar(r)
-  const dejar = vigilarCorrida(r, o.control, true, o.anotar, o.onCambio, o.muestras(rutasTrabajo(o.datos, nombre).carpeta))
-  return { tracks: () => r.progress.tracks, done: r.done.then((e) => { dejar(); fs.rmSync(indice, { force: true }); return e }) }
+    : srv && conConexionUnica(srv.version) ? porServidor(exe, args, srv.motor, (f) => { terminado = f; remotas.add(yo) })
+      : { command: exe, args, cwd: app.getPath('userData') }, rows, onChange)
+  const yo = { r, onChange }
+  andando++
+  alBajar(true)
+  void r.done.finally(() => { andando--; remotas.delete(yo); terminado(); if (!andando) alBajar(false) })
+  return r
 }

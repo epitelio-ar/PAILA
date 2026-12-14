@@ -8,6 +8,7 @@ import { bpmStyles } from './reanalysis'
 import { visible, type Db } from './db'
 import type { DjData } from './djdata'
 import type { GridAnalysis } from './analysis/gridscan'
+import { juzgarTema } from './grillaelegida'
 import type { GridMethod, GridPlan } from '@paila/shared/types'
 
 /**
@@ -89,13 +90,17 @@ export interface GridPassResult { done: number; failed: { rel: string; error: st
  */
 export interface GridDisk { ok(id: number): boolean; wait(id: number): Promise<boolean> }
 
-/** Pasa los temas de a uno: `runOne` calcula (en un proceso aparte en la app) y acá se guarda la grilla y los cues sugeridos. */
-export async function gridPass(db: Db, dj: DjData, todo: number[], pathOf: (id: number) => string | null, runOne: (file: string) => Promise<GridAnalysis>,
+/**
+ * Pasa los temas de a uno: `runOne` calcula (en un proceso aparte en la app) y acá se guarda la grilla y los cues sugeridos. Si el
+ * tema ya tenía grilla de Rekordbox o Serato (`judge`), el juez elige cuál se ve en PAILA (core/grillaelegida.ts).
+ */
+export async function gridPass(db: Db, dj: DjData, todo: number[], pathOf: (id: number) => string | null, runOne: (file: string, judge: boolean) => Promise<GridAnalysis>,
   onProgress: (p: { done: number; total: number; current: string }) => void, cancelled: () => boolean, disk?: GridDisk): Promise<GridPassResult> {
   const t0 = Date.now()
   const res: GridPassResult = { done: 0, failed: [], ms: 0, stages: { decode: 0, model: 0, rest: 0 } }
   const info = db.prepare('SELECT f.rel_path AS rel, f.size, f.duration, f.genre, a.bpm FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE f.id = ?')
   const styles = bpmStyles(db)
+  const theirs = db.prepare("SELECT 1 FROM dj_grid WHERE file_id = ? AND method IN ('rekordbox', 'serato')")
   // para medir (scripts/grilla-tiempos.ts): PAILA_GRID_TIEMPOS=<archivo> anota cuánto tardó cada tema y cuántos pedazos escuchó
   const log = process.env.PAILA_GRID_TIEMPOS
   for (let i = 0; i < todo.length && !cancelled(); i++) {
@@ -110,13 +115,15 @@ export async function gridPass(db: Db, dj: DjData, todo: number[], pathOf: (id: 
     try {
       // la grilla en la octava de la ficha o en el rango de BPM del género (Beat This! a veces marca el doble o la mitad)
       const range = styleRange(f.genre, f.rel, styles)
-      const g = foldGridAnalysis(await runOne(p), range.min, range.max, f.bpm)
+      const judge = !!theirs.get(id)
+      const g = foldGridAnalysis(await runOne(p, judge), range.min, range.max, f.bpm)
       // si el disco se fue mientras leía, el resultado puede estar cortado: se repite cuando vuelva
       const a = await away()
       if (a === 'back') { i--; continue }
       if (a === 'stop') break
       if (g.stages) { res.stages.decode += g.stages.decode; res.stages.model += g.stages.model; res.stages.rest += g.stages.rest }
       dj.saveGrid(id, g.method, g, f.size)
+      if (g.oido && g.grid) juzgarTema(db, dj, id, g.method, g.oido)
       if (log) fs.appendFileSync(log, JSON.stringify({ id, rel: f.rel, dur: f.duration, ms: g.ms, stages: g.stages, windows: g.windows, variable: g.grid?.variable ?? null, segments: g.grid?.segments.length ?? 0 }) + '\n')
       if (g.cues.length) dj.saveSuggested(id, g.cues)
       if (!g.grid) res.failed.push({ rel: f.rel, error: 'No tiene un pulso parejo (o es muy corto) para armarle grilla' })

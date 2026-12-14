@@ -7,4 +7,8 @@ export const aplicarPreload = (ipc: IpcRenderer): AplicarApi => ({
   sumarRepetidos: (items, grupo) => ipc.invoke('propuestas:repetidos', items, grupo),
   sumarMover: (o, conChoques) => ipc.invoke('propuestas:mover', o, conChoques),
   sacarPropuestas: (tipo, fileIds) => ipc.invoke('propuestas:sacar', tipo, fileIds),
+  sumarLimpieza: (items, mirados) => ipc.invoke('propuestas:limpieza', items, mirados),
+  tildarRestos: (ids) => ipc.invoke('propuestas:tildar', ids),
+  sumarComprimido: (plan) => ipc.invoke('propuestas:comprimido', plan),
+  sacarComprimidos: (archiveIds) => ipc.invoke('propuestas:sacar-comprimidos', archiveIds),
 })

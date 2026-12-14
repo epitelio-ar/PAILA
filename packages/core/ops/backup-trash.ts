@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Db } from '../db'
-import { trashBatch } from '../safefs'
+import { moverCarpetaSegura, trashBatch } from '../safefs'
 import { textos } from '@paila/shared/idioma'
 import type { BackupInfo } from '@paila/shared/types'
 
@@ -13,8 +13,6 @@ const T = textos({
   noEsRespaldo: { es: 'Esa carpeta no es un respaldo de PAILA: no se toca', en: "That folder isn't a PAILA backup: it isn't touched" },
   noEsta: { es: 'Ese respaldo ya no está en la lista', en: "That backup isn't on the list anymore" },
   sinDisco: { es: 'El disco de esa música no está conectado: su papelera tampoco', en: "That music's disk isn't connected: neither is its trash" },
-  ocupado: { es: (p: string) => `Ya hay algo en ${p}: PAILA no lo pisa`, en: (p: string) => `There's already something at ${p}: PAILA won't overwrite it` },
-  copiaMal: { es: 'La copia a la papelera no quedó igual: el respaldo sigue donde estaba', en: "The copy to the trash didn't come out the same: the backup stays where it was" },
   vaciada: { es: 'Ya no está: se vació la papelera', en: "It's gone: the trash was emptied" },
 })
 
@@ -44,18 +42,6 @@ export function trashedBackups(db: Db): BackupInfo[] {
   return (db.prepare(`${SELECT} WHERE b.deleted_at IS NOT NULL AND s.trash_dir IS NOT NULL ORDER BY b.deleted_at DESC`).all() as Row[]).map(info).filter((b) => b.exists)
 }
 
-/** Mueve una carpeta sin pisar nada. A otro disco: se copia, se compara archivo por archivo y recién ahí se saca de donde estaba. */
-function moveDir(from: string, to: string) {
-  if (fs.existsSync(to)) throw new Error(T.ocupado(to))
-  fs.mkdirSync(path.dirname(to), { recursive: true })
-  try { fs.renameSync(from, to); return } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e }
-  fs.cpSync(from, to, { recursive: true, errorOnExist: true, force: false })
-  const sizes = (d: string) => (fs.readdirSync(d, { recursive: true }) as string[]).map((f) => [f, fs.statSync(path.join(d, f))] as const)
-    .filter(([, st]) => st.isFile()).map(([f, st]) => `${f}|${st.size}`).sort().join('\n')
-  if (sizes(from) !== sizes(to)) { fs.rmSync(to, { recursive: true, force: true }); throw new Error(T.copiaMal) }
-  fs.rmSync(from, { recursive: true, force: true })
-}
-
 /**
  * Manda a la papelera de PAILA los respaldos que eligió la persona. `roots`: las carpetas de música conectadas (la papelera es
  * la del disco de la música del respaldo). Por seguridad, solo carpetas anotadas como respaldo, con el nombre que les pone PAILA,
@@ -82,7 +68,7 @@ export function trashBackups(db: Db, ids: number[], roots: { id: number; path: s
         // con la carpeta elegida y varios discos, la del disco se llama "<disco>-<n>": va con el nombre de la tanda
         const name = paila.test(path.basename(b.dir)) ? path.basename(b.dir) : `${path.basename(path.dirname(b.dir))}-${path.basename(b.dir)}`
         trash = path.join(root.path, '_PAILA', 'papelera', trashBatch(`respaldo-${b.op}`), name)
-        moveDir(b.dir, trash)
+        moverCarpetaSegura(b.dir, trash)
       }
       db.prepare('UPDATE backups SET deleted_at = ? WHERE id = ?').run(new Date().toISOString(), id)
       db.prepare('INSERT INTO backup_state (backup_id, kind, trash_dir) VALUES (?, ?, ?) ON CONFLICT (backup_id) DO UPDATE SET trash_dir = excluded.trash_dir')
@@ -97,7 +83,7 @@ export function trashBackups(db: Db, ids: number[], roots: { id: number; path: s
 export function restoreBackup(db: Db, id: number) {
   const b = trashedBackups(db).find((x) => x.id === id)
   if (!b?.trashDir) throw new Error(T.vaciada)
-  moveDir(b.trashDir, b.dir)
+  moverCarpetaSegura(b.trashDir, b.dir)
   try { fs.rmdirSync(path.dirname(b.trashDir)) } catch { /* la tanda de la papelera todavía tiene otras cosas */ }
   db.prepare('UPDATE backups SET deleted_at = NULL WHERE id = ?').run(id)
   db.prepare('UPDATE backup_state SET trash_dir = NULL WHERE backup_id = ?').run(id)

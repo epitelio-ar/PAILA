@@ -65,7 +65,7 @@ describe('cancelar todo al cerrar', () => {
     const names = jobs.run('names', 'Buscando nombres oficiales', () => new Promise<void>((res) => { order.push('names'); release = res }), undefined, { uses: ['MusicBrainz', 'Discogs'] })
     const genres = jobs.run('genres', 'Buscando géneros', async () => { order.push('genres'); return 'g' }, undefined, { uses: ['Discogs'] })
     const covers = jobs.run('covers', 'Buscando tapas', async () => { order.push('covers'); return 'c' }, undefined, { uses: ['MusicBrainz'] })
-    const other = jobs.run('lastfm', 'Solo Last.fm', async () => { order.push('lastfm'); return 1 }, undefined, { uses: ['Last.fm'] })
+    const other = jobs.run('isrc', 'Solo Deezer', async () => { order.push('isrc'); return 1 }, undefined, { uses: ['Deezer'] })
     await other // lo que usa otro servicio no espera
     const st = (k: string) => jobs.list().find((j) => j.kind === k)!
     expect(st('genres')).toMatchObject({ running: true, waiting: { job: 'Buscando nombres oficiales', service: 'Discogs' } })
@@ -77,7 +77,7 @@ describe('cancelar todo al cerrar', () => {
     expect(st('covers')).toMatchObject({ running: false, waiting: null, failed: false, summary: 'Cancelado antes de empezar.' })
     release(); await names
     await expect(genres).resolves.toBe('g') // y arrancó sola al terminar la primera
-    expect(order).toEqual(['names', 'lastfm', 'genres'])
+    expect(order).toEqual(['names', 'isrc', 'genres'])
     expect(st('genres').waiting).toBeNull()
   })
 })

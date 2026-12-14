@@ -37,7 +37,7 @@ const wanted = new Wanted(lib.db)
 const req = new Requests(lib.db, playlists, wanted, trackPath)
 if (process.argv.includes('--deezer')) {
   const isrcs = parseList(fs.readFileSync(list, 'utf8'), list).entries.map((e) => e.isrc).filter((x): x is string => !!x)
-  const d = await lookupIsrcs(lib.db, isrcs, new Deezer(), (n, t) => { if (n % 20 === 0 || n === t) process.stdout.write(`
+  const d = await lookupIsrcs(lib.db, isrcs, new Deezer(), ({ done: n, total: t }) => { if (n % 20 === 0 || n === t) process.stdout.write(`
 Deezer ${n}/${t}`) })
   console.log(`
 Deezer: ${d.asked} preguntados, ${d.found} encontrados`)

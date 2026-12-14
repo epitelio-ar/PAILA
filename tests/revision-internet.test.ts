@@ -51,7 +51,7 @@ afterEach(() => { b?.cerrar(); b = null })
 
 const mb = (fileId: number, confidence: 'alta' | 'media', suspicious: boolean, fills: MbProposal['fills']): MbProposal =>
   ({ fileId, rel: 'x.mp3', confidence, suspicious, fills, mbid: 'm', score: 100, artist: 'a', title: 't', album: null, year: null, releaseId: null, track: null, genre: null,
-    current: { artist: 'a', title: 't', album: null, year: null, genre: null } })
+    current: { artist: 'a', title: 't', album: null, year: null, genre: null, track: null } })
 
 describe('internet, una sola vez', () => {
   it('el OK queda guardado y suma la regla de los nombres oficiales, que el perfil de fábrica no trae', async () => {

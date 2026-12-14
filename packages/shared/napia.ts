@@ -2,15 +2,19 @@
 // NAPIA no baja nada: arma la lista, corre sockseek y muestra el avance. La cuenta de Soulseek queda en la config de sockseek.
 
 import type { CopiaTuya, CuentaCalidad, RevisionCalidad } from './napia-calidad'
+import type { Anuncio, CuentaFama } from './napia-anuncio'
 import type { NotaDeUso, NotaNueva } from './types'
 export * from './napia-calidad'
+export * from './napia-anuncio'
 export * from './napia-disco'
 export * from './napia-destino'
 export * from './napia-velocidad'
+export * from './napia-tanda'
+import type { TandaEstado, EntradaHistorial, Busqueda, Variante } from './napia-tanda'
 import type { Destino } from './napia-destino'
 import type { Velocidad } from './napia-velocidad'
-import type { DiscoNapiaApi, DiscoPedido, IntentoCarpeta } from './napia-disco'
-import type { BuscarEnDeezerApi } from './buscar'
+import type { DiscoNapiaApi, DiscoPedido } from './napia-disco'
+import type { BuscarEnDeezerApi, FaseRed, RespuestaRed } from './buscar'
 import type { DiscografiaApi } from './discografia'
 import type { CuentaNapiaApi } from './napia-cuenta'
 
@@ -24,6 +28,7 @@ export interface SockseekInfo {
   /** Es el sockseek con freno de NAPIA (no traba el router al buscar; ver apps/napia/sockseek-freno). */
   freno: boolean
   comodin?: boolean // entiende --wildcard-retry (3.1.0-napia.2): repite con comodines lo que el servidor descarta (config.ts, aceptaComodin)
+  datos?: boolean // usa los datos de cada resultado (3.1.0-napia.3): lo que no cierra al fondo y los usuarios que NAPIA conoce (config.ts, aceptaDatos)
   /** El archivo de configuración que va a usar sockseek (null: no hay ninguno). */
   config: string | null
   /** Dónde se crearía si no hay (la carpeta de sockseek en AppData). */
@@ -53,6 +58,31 @@ export type Calidad = 'cualquiera' | 'buena' | 'sinperdida'
 export type NotaMinima = 'B' | 'A' | 'A+'
 /** Lo que se pidió: la calidad sola (como antes) o con la nota mínima (las opciones de NAPIA sirven tal cual). */
 export type Pedido = Calidad | { calidad: Calidad; notaMinima?: NotaMinima | null }
+
+/** Cómo está «Compartir en Soulseek»: la carpeta (null: nada), los límites, cuántos temas, si sockseek sabe compartir y, si se
+ * eligió una carpeta que no se puede, por qué (core/sockseek/compartir.ts). */
+/** La clave personal de AcoustID en NAPIA (desde el 1/1/2027 AcoustID la pide para comparar por el sonido). */
+export interface EstadoClaveAcoustid {
+  /** NAPIA trae la clave de aplicación (sin ella no se compara por el sonido y el campo no se muestra). */
+  hayDeFabrica: boolean
+  /** Ya cargaste la tuya. */
+  propia: boolean
+  /** 'pronto': todavía anda sin ella, pero desde el 1/1/2027 no; 'ya': sin ella no se compara. */
+  falta: 'ya' | 'pronto' | null
+}
+
+export interface EstadoCompartir {
+  carpeta: string | null
+  subidas: number
+  velocidadKib: number
+  pausarAlBajar: boolean
+  temas: number | null
+  existe: boolean
+  puede: boolean
+  problema: 'raiz' | 'trabajo' | 'datos' | null
+  /** Cuántos temas se bajaron otras personas de la carpeta en los últimos 7 días. */
+  semana: number
+}
 
 export interface NapiaOptions {
   calidad: Calidad
@@ -103,6 +133,8 @@ export type TrackState = 'espera' | 'buscando' | 'bajando' | 'bajado' | 'yaEstab
 export interface TrackProgress {
   artist: string
   title: string
+  /** Va derecho a un archivo ya mirado (core/sockseek/mirado.ts): sockseek lo nombra así en el avance, sin artista. */
+  alias?: string
   state: TrackState
   /** 0–100 mientras baja. */
   percent: number | null
@@ -123,6 +155,11 @@ export interface TrackProgress {
   calidad?: RevisionCalidad | null
   /** Por qué no se pudo, como lo dice sockseek ("NoSearchResults"…): para la búsqueda a fondo (core/sockseek/otra-vuelta.ts). */
   motivo?: string | null
+  /** Lo que anunciaba el usuario de ese archivo antes de bajarlo, y la nota que se esperaba con eso (core/sockseek/anuncio.ts). */
+  anuncio?: Anuncio | null
+  notaAnticipada?: string | null
+  /** Cuánto tardó en bajar, en milisegundos (para saber qué usuarios entregan rápido: core/sockseek/fama.ts). */
+  msBajada?: number | null
 }
 
 /**
@@ -148,10 +185,12 @@ export interface PuertoInfo {
   desde: 'config' | 'sockseek'
   /** Lo que contestó el router. null: todavía no se probó (o se está probando). */
   router: null
-    | { ok: true; via: 'upnp' | 'natpmp'; nombre: string | null; confirmado: boolean; dobleNat: boolean; externalIp: string | null }
+    | { ok: true; via: 'upnp' | 'natpmp' | 'pcp'; nombre: string | null; confirmado: boolean; dobleNat: boolean; externalIp: string | null }
     | { ok: false; motivo: 'sinRouter' | 'ocupado' | 'rechazado'; detalle: string; nombre: string | null }
   /** La prueba desde internet (la del servidor de Soulseek). Solo se puede mientras sockseek está abierto. */
   afuera: 'abierto' | 'cerrado' | null
+  /** La empresa de internet comparte la conexión con otros clientes (CGNAT): el puerto no se puede abrir desde el router. */
+  compartida?: boolean
   /** El firewall de Windows para sockseek en la red de ahora (null: no se sabe todavía, u otro sistema). */
   firewall: FirewallDiag | null
   /** El router (puerta de enlace) y la IP de esta compu en la red de la casa, para abrirlo a mano. */
@@ -179,6 +218,8 @@ export interface RunStatus {
   log: string[]
   /** La revisión de la calidad real (null antes de la primera). */
   calidad: CuentaCalidad | null
+  /** Lo que NAPIA aprendió de los usuarios de Soulseek, en números (core/sockseek/fama.ts). */
+  fama?: CuentaFama | null
 }
 
 /** Lo que dice el `_index.csv` de una lista que ya se bajó antes. */
@@ -191,106 +232,17 @@ export interface IndexSummary {
   aMedias: number
 }
 
-// ---------- bajar en tanda, historial y reintento ----------
-
-/** Cómo está cada lista de la tanda. "frenada": terminó con un problema que frena las que siguen (la cuenta, el router…). */
-export type EstadoTanda = 'espera' | 'bajando' | 'terminada' | 'cortada' | 'frenada'
-
-/** Cuántos de cada cosa al terminar una lista. */
-export interface ResumenLista {
-  total: number
-  bajados: number
-  /** Ya se habían bajado antes con esta misma lista (sockseek los saltea). */
-  yaEstaban: number
-  noEncontrados: number
-  noSePudieron: number
-  /** Cortados o que no llegaron a terminar. */
-  sinTerminar: number
-  /** Ya estaban en PAILA y ni se buscaron. */
-  yaEnPaila: number
-  /** Llegaron truchos (calidad falsa): cuántos, cuántos se reemplazaron por otra fuente y cuántos solo estaban así. */
-  descartados?: number
-  reemplazados?: number
-  soloFalsa?: number
-  /** Venían a reemplazar una copia tuya y no apareció una mejor. */
-  sinMejor?: number
-}
-
-export interface TandaItem {
-  id: string
-  list: NapiaList
-  estado: EstadoTanda
-  /** Cuántos temas se van a buscar (sin lo que ya está en PAILA ni repetidos). null: no se sabe todavía. */
-  aBajar: number | null
-  /** Es un reintento de lo que no se encontró, con otra búsqueda (va a la misma carpeta de la lista). */
-  reintento: boolean
-  resumen: ResumenLista | null
-  /** Dónde quedaron sus temas (la carpeta de la lista). */
-  folder: string | null
-  /** Por qué se frenó, en castellano. */
-  problema: string | null
-  /** Un disco: cómo salió el intento de la carpeta entera (después se baja tema por tema lo que falta). */
-  carpeta?: IntentoCarpeta | null
-}
-
-export interface TandaEstado {
-  items: TandaItem[]
-  /** La tanda se paró (un problema o la cortaste): las que faltan siguen en espera hasta que aprietes "Seguir". */
-  frenada: { motivo: string } | null
-}
-
-/** Por qué no llegó un tema: nadie lo tiene, no se pudo bajar, solo se encontró en calidad falsa o no apareció uno mejor que el tuyo. */
-export type EstadoFalta = 'noEncontrado' | 'fallo' | 'soloFalsa' | 'sinMejor'
-
-/** Una lista que se bajó: lo que guarda el historial de NAPIA (historial.json en su carpeta de datos). */
-export interface EntradaHistorial {
-  id: string
-  /** La lista de la tanda de la que salió (una misma lista puede bajarse varias veces: "Otra vez"). */
-  tandaId: string
-  lista: string
-  reintento: boolean
-  inicio: string
-  fin: string
-  carpeta: string | null
-  total: number
-  bajados: number
-  yaEstaban: number
-  yaEnPaila: number
-  noEncontrados: number
-  noSePudieron: number
-  sinTerminar: number
-  /** Calidad falsa (las entradas de antes del 24/10/2026 no lo tienen). */
-  descartados?: number
-  reemplazados?: number
-  soloFalsa?: number
-  sinMejor?: number
-  cortada: boolean
-  frenada?: boolean // se frenó sola con temas sin bajar (la conexión, la cuenta); antes del 08/12/2026 no se anotaba (napia-fin.ts)
-  problema: string | null
-  /** Lo que no llegó (para reintentar con otra búsqueda). */
-  faltan: { artist: string; title: string; estado: EstadoFalta; detalle: string | null }[]
-  llegaron: { artist: string; title: string; path: string | null }[]
-}
-
-export interface Busqueda { artist: string; title: string }
-export type TipoVariante = 'limpia' | 'principal' | 'original'
-/** Otra forma de buscar un tema que no se encontró (core/sockseek/reintento.ts). */
-export interface Variante extends Busqueda {
-  tipo: TipoVariante
-  /** Cómo se llama esta forma de buscar ("Sin agregados"). */
-  etiqueta: string
-  /** Qué cambió respecto de la búsqueda de antes, en palabras ("Sin «feat. Snow»"). */
-  cambios: string[]
-}
-
 export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, BuscarEnDeezerApi, DiscografiaApi {
+  /** «Ver qué hay en la red»: la consulta a Soulseek (sin bajar), cortarla, y en qué anda cada una. */
+  enLaRed: (texto: string, o?: { deNuevo?: boolean; esperarBajada?: boolean }) => Promise<RespuestaRed>
+  cancelarRed: (texto: string) => Promise<void>
+  onRed: (cb: (texto: string, fase: FaseRed) => void) => () => void
   /** "Anotar": saca la captura de la ventana (antes de abrir la cajita) y guarda la nota en las notas de uso de PAILA. */
   notaCapturar: () => Promise<void>
   notaGuardar: (n: NotaNueva) => Promise<NotaDeUso>
   /** Si en esta PC ya existe la carpeta de notas (solo entonces se ve Anotar). */
   notaHay: () => Promise<boolean>
   info: (refresh?: boolean) => Promise<SockseekInfo>
-  chooseExe: () => Promise<SockseekInfo>
   openConfig: () => Promise<string | null>
   openSockseekPage: () => Promise<void>
   /** Elegir un archivo de lista (o leer el que se soltó en la ventana). */
@@ -305,6 +257,15 @@ export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, Bu
   destino: () => Promise<Destino>
   /** Elegir otra carpeta (queda confirmada) o, con `reset`, volver a Música\NAPIA. */
   chooseDestino: (reset?: boolean) => Promise<Destino>
+  /** «Compartir en Soulseek» (apps/napia/electron/compartir.ts). */
+  compartir: () => Promise<EstadoCompartir>
+  claveAcoustid: () => Promise<EstadoClaveAcoustid>
+  /** null la saca. `error`: 'formato' (no parece una clave), 'noAcepta' (AcoustID dijo que no: no se guarda), 'sinInternet' (se guardó sin probar). */
+  ponerClaveAcoustid: (clave: string | null) => Promise<EstadoClaveAcoustid & { ok?: boolean; error?: 'formato' | 'noAcepta' | 'sinInternet' }>
+  abrirPaginaAcoustid: () => Promise<void>
+  elegirCompartir: () => Promise<EstadoCompartir>
+  dejarDeCompartir: () => Promise<EstadoCompartir>
+  ajustarCompartir: (c: { subidas?: number; velocidadKib?: number; pausarAlBajar?: boolean }) => Promise<EstadoCompartir>
   /** "Sí, guardar acá": confirma la carpeta que se muestra (la primera vez). */
   confirmDestino: () => Promise<Destino>
   options: () => Promise<NapiaOptions>

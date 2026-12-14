@@ -8,6 +8,7 @@ import { setReason } from './sets'
 import { notaDesde } from './nota-desde'
 import { esMala, NOTA_DESDE_FABRICA } from '@paila/shared/nota-mala'
 import type { WantedCriteria, WantedReason } from '@paila/shared/types'
+import { leerAjuste } from './datos/ajustes'
 
 const FAKE_FLAGS = ['fake_lossless', 'maybe_transcoded']
 const INFLATED_FLAGS = ['upscaled', 'reencoded']
@@ -30,7 +31,7 @@ export function razones(r: { grade: string | null; flags: string | null; ext: st
 
 /** Las casillas guardadas, con la nota desde la que cuenta como mala. */
 export function criteriosGuardados(db: Db): WantedCriteria {
-  const v = (db.prepare('SELECT value FROM settings WHERE key = ?').get(CLAVE_CRITERIOS) as { value: string } | undefined)?.value
+  const v = leerAjuste(db, CLAVE_CRITERIOS)
   let guardado: Partial<WantedCriteria> = {}
   try { guardado = JSON.parse(v ?? '{}') as Partial<WantedCriteria> } catch { /* roto: las de fábrica */ }
   return { ...DEFAULT_CRITERIA, ...guardado, desde: notaDesde(db) }

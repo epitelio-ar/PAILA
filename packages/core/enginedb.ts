@@ -3,6 +3,7 @@
 // 4.0 la grilla y los cues van en Track; desde la 4.1, en PerformanceData), escribiendo solo las columnas que esa base tiene.
 // Lo tuyo en Engine queda. El formato de cada dato, en core/enginedj.ts.
 import path from 'node:path'
+import { generoPrincipal } from '@paila/shared/generos' // varios géneros: los programas de DJ reciben el principal (decisión 13/11)
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, randomUUID } from 'node:crypto'
 import type { PlaylistNode } from '@paila/shared/types'
@@ -124,7 +125,7 @@ export function writeEngine(file: string, w: EngineWrite): EngineWriteResult {
         const v: Record<string, unknown> = {
           playOrder: parseInt(t.track ?? '', 10) || null, length: Math.round(t.duration ?? 0), bpm: bpm ? Math.round(bpm) : null, year: parseInt(t.year ?? '', 10) || null,
           path: rel, filename: path.basename(t.abs), bitrate: t.kbps ? Math.round(t.kbps) : null, bpmAnalyzed: bpm, albumArtId: hasArt ? 1 : null, fileBytes: t.size,
-          title: t.title ?? path.parse(t.abs).name, artist: t.artist, album: t.album, genre: t.genre, comment: s.comment || null, key,
+          title: t.title ?? path.parse(t.abs).name, artist: t.artist, album: t.album, genre: generoPrincipal(t.genre), comment: s.comment || null, key,
           rating: Math.max(0, Math.min(100, s.stars * 20)), isPlayed: 0, fileType: t.ext.toLowerCase(),
           // sin la onda (PAILA no la tiene): Engine la dibuja al analizar; la grilla de PAILA va con candado para que no la cambie
           isAnalyzed: 0, dateCreated: secs, dateAdded: secs, isAvailable: 1, isMetadataOfPackedTrackChanged: 0, isPerfomanceDataOfPackedTrackChanged: 0,

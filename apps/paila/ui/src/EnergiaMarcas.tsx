@@ -3,7 +3,7 @@
 // también afina la energía.
 import { useEffect, useState } from 'react'
 import type { EnergyCalibrateResult, EnergyMarksState, EnergyMarkTrack, SoundStyleInfo } from '@paila/shared/types'
-import { Aviso, Boton, Cabecera, Info, Pildora, Rico } from '@paila/diseno'
+import { Aviso, Boton, Cabecera, Info, Pildora, Rico, Cargando } from '@paila/diseno'
 import { textos, num } from '@paila/shared/idioma'
 import { Icon } from './icons'
 import { CancelarTrabajo, JobPanel, useJob } from './jobs'
@@ -43,8 +43,8 @@ const T = textos({
     en: (antes: number, despues: number, cambio: number) => `Done: of your marks, PAILA was within one point ${antes}% of the time; now ${despues}% {info}. The energy of ${num(cambio)} ${cambio === 1 ? 'track' : 'tracks'} changed.`,
   },
   sinEnergia: {
-    es: 'Todavía no hay temas analizados con energía: dejá que PAILA analice tu Música (pantalla Análisis).',
-    en: 'There are no analyzed tracks with energy yet: let PAILA analyze your Music (Analysis screen).',
+    es: 'Todavía no hay temas analizados con energía: dejá que PAILA termine de analizar tu Música (lo hace sola, en segundo plano).',
+    en: 'There are no analyzed tracks with energy yet: let PAILA finish analyzing your Music (it does it by itself, in the background).',
   },
   escuchar: { es: 'Escuchar', en: 'Play' },
   escucharTema: { es: (t: string) => `Escuchar ${t}`, en: (t: string) => `Play ${t}` },
@@ -108,7 +108,7 @@ export default function EnergiaMarcas({ onPlay, onChanged }: { onPlay: (id: numb
         {!!state?.calibratedWith && <span className="muted small">{T.ajustadaCon(state.calibratedWith)}</span>}
       </div>
       {result?.ok && <Aviso tone="ok"><Rico texto={T.listo(result.before, result.after, result.changed)} partes={{ info: <Info tip={T.acierto} /> }} /></Aviso>}
-      {!cands ? <div className="spinner" /> : !shown.length ? <p className="muted small">{T.sinEnergia}</p> : (
+      {!cands ? <Cargando /> : !shown.length ? <p className="muted small">{T.sinEnergia}</p> : (
         <div className="box" style={{ marginTop: 8 }}>
           {shown.map((t) => {
             const m = markOf(t.id)

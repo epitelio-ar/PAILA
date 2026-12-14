@@ -1,5 +1,5 @@
 // Pantalla de Inicio (salto estético, 22/10): la oreja-termómetro con la limpieza de la Música, seguir escuchando,
-// lo que conviene hacer para que PAILA no junte cosas de más (Para hacer), tus playlists con sus tapas y los últimos discos que sumaste. Los gráficos están en "Estadísticas" y los problemas en su centro.
+// lo que conviene hacer para que PAILA no junte cosas de más (Para hacer), tus playlists con sus tapas y los últimos discos que sumaste. Los gráficos están en "Estadísticas" y los problemas, adentro de cada renglón de «Cómo está tu colección» (Estado.tsx).
 import { useEffect, useMemo, useState } from 'react'
 import type { PlaylistNode, RecentAlbum, ScanStatus, Track } from '@paila/shared/types'
 import type { LibraryStats } from '@paila/shared/tableview'
@@ -13,7 +13,7 @@ import { toTrack } from './hooks/useBigTable'
 import { Mosaico, Tapa } from './Tapas'
 import Termometro from './Termometro'
 import ParaHacer from './ParaHacer'
-import Estado from './Estado'
+import Estado, { type AbrirFila } from './Estado'
 import { renglones, siguiente } from './Estado.lista'
 import { useEstado } from './hooks/useEstado'
 import { NOTA_DESDE_FABRICA, notasMalas } from '@paila/shared/nota-mala'
@@ -38,11 +38,18 @@ const T = textos({
   abrirEsc: { es: 'Abrir Escuchando', en: 'Open Now playing' },
   siguiente: { es: 'A continuación', en: 'Up next' },
   oreja: { es: (nivel: string) => `Oreja: ${nivel}`, en: (nivel: string) => `Ear: ${nivel}` },
-  comoEsta: { es: (n: number) => `Cómo está tu música · ${cant(n, 'tema', 'temas')}`, en: (n: number) => `How your music is doing · ${cant(n, 'track', 'tracks')}` },
+  // «Calidad», no «Cómo está tu música»: arriba ya está «Cómo está tu colección» y las dos tarjetas se leían como la misma (13/12)
+  comoEsta: { es: (n: number) => `La calidad de tu música · ${cant(n, 'tema', 'temas')}`, en: (n: number) => `How your music sounds · ${cant(n, 'track', 'tracks')}` },
   todavia: { es: 'Todavía no hay', en: 'There are no' },
   escuchando: { es: 'PAILA está escuchando', en: 'PAILA is listening' },
   pocos: { es: (a: number, min: number, total: number) => `Ya escuchó ${num(a)} de ${cant(total, 'tema', 'temas')}. La oreja aparece cuando lleve ${num(min)}: con menos, el veredicto no sería justo.`, en: (a: number, min: number, total: number) => `It has listened to ${num(a)} of ${cant(total, 'track', 'tracks')}. The verdict shows up at ${num(min)}: with fewer, it wouldn't be fair.` },
   analizados: { es: 'temas analizados', en: 'analyzed tracks yet' },
+  // la carpeta sin música (base nueva o carpeta equivocada): decía «Todavía no hay temas analizados» y ofrecía «Mejorar calidad» (13/12)
+  sinMusica: { es: 'música en tu carpeta', en: 'music in your folder' },
+  sinMusicaTxt: {
+    es: 'PAILA no encontró temas en la carpeta que elegiste. Poné tu música ahí y tocá Escanear (arriba), o agregá otra carpeta (abajo a la izquierda, «Agregar otra carpeta»).',
+    en: 'PAILA found no tracks in the folder you picked. Put your music there and press Scan (top), or add another folder (bottom left, “Add another folder”).',
+  },
   escucha: { es: 'PAILA escucha cada tema para saber su calidad real.', en: 'PAILA listens to every track to find out its real quality.' },
   trabajando: { es: 'Ya está trabajando: la oreja aparece apenas termine los primeros.', en: "It's already working: the verdict shows up as soon as the first ones are done." },
   peores: { es: 'Las peores:', en: 'The worst:' },
@@ -65,7 +72,6 @@ const T = textos({
   nTemas: { es: (k: number) => cant(k, 'tema', 'temas'), en: (k: number) => cant(k, 'track', 'tracks') },
   llegaron: { es: 'Llegaron hace poco', en: 'Just arrived' },
   ultimos: { es: 'los últimos discos que sumaste', en: 'the latest albums you added' },
-  verDiscos: { es: 'Ver los discos', en: 'See the albums' },
   varios: { es: 'Varios', en: 'Various' },
 })
 const GRADE_VAR: Record<string, string> = { 'A+': 'var(--g-ap)', A: 'var(--g-a)', B: 'var(--g-b)', C: 'var(--g-c)', D: 'var(--g-d)', F: 'var(--g-f)' }
@@ -76,6 +82,8 @@ interface Props {
   pendientes: number
   playingId: number | null; upNext: number[]
   onProblem: (key: ProblemKey) => void; onGo: (page: PageKey) => void
+  /** Abrir la colección «Para revisar» de Tu música (desde el renglón Duplicados del estado). */
+  onRevisar: () => void
   onOpenPlaylist: (id: number) => void; onPlayPlaylist: (id: number) => void; onPlayAlbum: (trackId: number, name: string) => void
 }
 
@@ -112,7 +120,7 @@ function SeguirEscuchando({ playingId, upNext, onGo }: { playingId: number | nul
   )
 }
 
-export default function Home({ stats: all, scan, playlists, pendientes, playingId, upNext, onProblem, onGo, onOpenPlaylist, onPlayPlaylist, onPlayAlbum }: Props) {
+export default function Home({ stats: all, scan, playlists, pendientes, playingId, upNext, onProblem, onGo, onRevisar, onOpenPlaylist, onPlayPlaylist, onPlayAlbum }: Props) {
   const m = all.music
   const ore = oreja(m.byGrade)
   const nivel = NIVELES_OREJA[ore.nivel]
@@ -121,6 +129,9 @@ export default function Home({ stats: all, scan, playlists, pendientes, playingI
   const [discos, setDiscos] = useState<RecentAlbum[] | null>(null)
   useEffect(() => { void window.paila.recentAlbums(10).then(setDiscos, () => setDiscos([])) }, [total])
   const estado = useEstado(all)
+  // «Ver los problemas»: ya no hay otra pantalla; abre el renglón Sonido de «Cómo está tu colección», acá arriba (D190)
+  const [abrir, setAbrir] = useState<AbrirFila | null>(null)
+  const verProblemas = () => { setAbrir({ fila: 'sonido', at: Date.now() }); document.querySelector('.estado')?.scrollIntoView({ block: 'start' }) }
   const falta = !!estado && siguiente(renglones(estado)) != null
   // los que suenan mal desde la nota elegida (core/estado-grupos.ts, sonido): el mismo número que dice la tarjeta del estado
   const mejorables = estado?.grupos.sonido.n ?? null
@@ -134,7 +145,7 @@ export default function Home({ stats: all, scan, playlists, pendientes, playingI
       <RecoveryNotice />
 
       {/* cómo está la colección, contado de la música, con un solo botón para lo que sigue (MASTERPLAN-5, 2.3): va primero */}
-      {total > 0 && estado && <Estado e={estado} onGo={onGo} />}
+      {total > 0 && estado && <Estado e={estado} stats={all} onGo={onGo} onProblem={onProblem} onRevisar={onRevisar} abrir={abrir} />}
 
       <div className="inicio-arriba">
         <section className="heroe">
@@ -143,7 +154,10 @@ export default function Home({ stats: all, scan, playlists, pendientes, playingI
           </div>
           <div className="heroe-txt">
             <div className="rotulo">{T.comoEsta(total)}</div>
-            {ore.limpieza == null ? (<>
+            {total === 0 && !scan.running ? (<>
+              <div className="titulo heroe-titulo">{T.todavia}<br /><span className="acento">{T.sinMusica}</span></div>
+              <p className="muted">{T.sinMusicaTxt}</p>
+            </>) : ore.limpieza == null ? (<>
               <div className="titulo heroe-titulo">{T.todavia}<br /><span className="acento">{T.analizados}</span></div>
               <p className="muted">{T.escucha} {analyzing ? T.trabajando : ''}</p>
             </>) : ore.analizados < minimoParaVeredicto(total) ? (<>
@@ -161,15 +175,16 @@ export default function Home({ stats: all, scan, playlists, pendientes, playingI
               <div className="ley-notas">{GRADES.map((g) => <span key={g} title={GRADE_HELP[g]}><Nota grade={g} /> {n(m.byGrade[g] || 0)}</span>)}</div>
             </>)}
             {/* mientras falte algo, el botón principal es el de la tarjeta del estado: acá uno solo, secundario (usabilidad, 27/10/2026;
-                09/12): "N temas se pueden conseguir mejor" si hay, y si no «Ver los problemas» (el Centro también está en la barra) */}
-            <div className="heroe-botones">
+                09/12): "N temas se pueden conseguir mejor" si hay, y si no «Ver los problemas» (abre el renglón Sonido del estado) */}
+            {total > 0 && <div className="heroe-botones">
               {falta
-                ? <>{mejorables ? <Boton variant="ghost" onClick={() => onGo('wishlist')} title={T.mejorarTip}>{T.mejorar(mejorables)}</Boton> : <Boton variant="ghost" onClick={() => onGo('problemas')}>{T.verProblemas}</Boton>}</>
-                : <>{mejorables !== 0 && <Boton onClick={() => onGo('wishlist')} title={T.mejorarTip}>{mejorables ? T.mejorar(mejorables) : T.mejorarSolo}</Boton>}<Boton variant="ghost" onClick={() => onGo('problemas')}>{T.verProblemas}</Boton></>}
-            </div>
+                ? <>{mejorables ? <Boton variant="ghost" onClick={() => onGo('wishlist')} title={T.mejorarTip}>{T.mejorar(mejorables)}</Boton> : <Boton variant="ghost" onClick={verProblemas}>{T.verProblemas}</Boton>}</>
+                : <>{mejorables !== 0 && <Boton onClick={() => onGo('wishlist')} title={T.mejorarTip}>{mejorables ? T.mejorar(mejorables) : T.mejorarSolo}</Boton>}<Boton variant="ghost" onClick={verProblemas}>{T.verProblemas}</Boton></>}
+            </div>}
           </div>
         </section>
-        <SeguirEscuchando playingId={playingId} upNext={upNext} onGo={onGo} />
+        {/* sin música no hay playlist ni disco «de abajo» para elegir (tanda 3, 14/12) */}
+        {(total > 0 || playingId != null) && <SeguirEscuchando playingId={playingId} upNext={upNext} onGo={onGo} />}
       </div>
 
       <ParaHacer pendientes={pendientes} scan={scan} onGo={onGo} />
@@ -188,7 +203,8 @@ export default function Home({ stats: all, scan, playlists, pendientes, playingI
       </>)}
 
       {discos && discos.length > 0 && (<>
-        <h2 className="inicio-h"><span className="titulo">{T.llegaron}</span><span className="muted small">{T.ultimos}</span><button className="link" onClick={() => onGo('albums')}>{T.verDiscos}</button></h2>
+        <h2 className="inicio-h"><span className="titulo">{T.llegaron}</span><span className="muted small">{T.ultimos}</span></h2>
+        {/* sin «Ver los discos»: llevaba a Tapas, no a los discos que llegaron (pasada de diseño 13/12, sección 3). Cada tapa se escucha */}
         <div className="grilla-tapas discos">
           {discos.map((dsc) => (
             <div key={`${dsc.trackId}`} className="tarjeta">

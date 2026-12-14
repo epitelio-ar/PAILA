@@ -30,18 +30,33 @@ export function apagar(db: Db, claves: string[], si = true) {
 
 /** Lo destildado que ya no está en ninguna lista (se aplicó por otro lado, se descartó): sale, para que no se junte basura. */
 export function limpiarApagados(db: Db) {
-  db.exec(`DELETE FROM revision_apagados WHERE
-    NOT EXISTS (SELECT 1 FROM pending_changes p WHERE revision_apagados.clave = 'c|' || p.file_id || '|' || p.field) AND
-    NOT EXISTS (SELECT 1 FROM propuestas p WHERE revision_apagados.clave = 'p|' || p.file_id || '|' || p.tipo)`)
+  for (const t of ['revision_apagados', 'revision_a_mano']) {
+    db.exec(`DELETE FROM ${t} WHERE
+      NOT EXISTS (SELECT 1 FROM pending_changes p WHERE ${t}.clave = 'c|' || p.file_id || '|' || p.field) AND
+      NOT EXISTS (SELECT 1 FROM propuestas p WHERE ${t}.clave = 'p|' || p.file_id || '|' || p.tipo)`)
+  }
+}
+
+/**
+ * Lo que la persona eligió a mano en otra pantalla (lo anota `sumadoAMano`). Lo demás de lo que muestra Ordenar lo armó PAILA sola
+ * al entrar ahí: nadie lo eligió, y la barra de arriba no lo ofrece como «Para aplicar» (core/aplicar.ts lo marca `sola`).
+ */
+export function aMano(db: Db): Set<string> {
+  return new Set((db.prepare('SELECT clave FROM revision_a_mano').all() as { clave: string }[]).map((r) => r.clave))
 }
 
 /**
  * Lo que la persona suma a mano desde otra pantalla (Duplicados, Organizar, la ficha, Arreglar nombres…) vuelve a quedar tildado
  * aunque lo hubiera destildado en Ordenar: sin esto la pantalla decía "quedó para aplicar" y Aplicar lo salteaba (auditoría del
- * 09/12). Lo que arma Ordenar sola no pasa por acá: ahí lo destildado sigue destildado.
+ * 09/12). Lo que arma Ordenar sola no pasa por acá: ahí lo destildado sigue destildado. Y queda anotado como elegido a mano (`aMano`).
  */
 export function sumadoAMano(db: Db, que: { papelera?: number[]; mover?: number[]; cambios?: { id: number; field: string }[] }) {
   const claves = [...(que.papelera ?? []).map((id) => claveProp(id, 'papelera')), ...(que.mover ?? []).map((id) => claveProp(id, 'mover')),
     ...(que.cambios ?? []).map((c) => claveCambio(c.id, c.field))]
-  if (claves.length) apagar(db, claves, false)
+  if (!claves.length) return
+  apagar(db, claves, false)
+  const poner = db.prepare('INSERT INTO revision_a_mano (clave, at) VALUES (?, ?) ON CONFLICT (clave) DO NOTHING')
+  const at = new Date().toISOString()
+  db.exec('BEGIN')
+  try { for (const k of claves) poner.run(k, at); db.exec('COMMIT') } catch (e) { db.exec('ROLLBACK'); throw e }
 }

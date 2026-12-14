@@ -13,15 +13,15 @@ import { describe, expect, it } from 'vitest'
 import { buildArgs, CALIDAD_ARGS, RAPIDO } from '@paila/core/sockseek/args'
 import { A_FONDO } from '@paila/core/sockseek/otra-vuelta'
 import { ARGS_CARPETA, COLUMNA_CANTIDAD } from '@paila/core/sockseek/disco'
-import { aceptaComodin } from '@paila/core/sockseek/config'
+import { aceptaComodin, aceptaCompartir, aceptaRegistro, aceptaConexion, aceptaDatos } from '@paila/core/sockseek/config'
 import type { Calidad } from '@paila/shared/napia'
 
 const lista = (f: string) => new Set(fs.readFileSync(path.join(__dirname, 'fixtures', f), 'utf8').split(/\r?\n/).filter((l) => l.startsWith('--')))
 const guardadas = lista('sockseek-opciones.txt'), de306 = lista('sockseek-opciones-3.0.6.txt')
 
 /** Todos los argumentos que NAPIA puede armar: cada calidad, con todo prendido, y encima la otra vuelta o la carpeta entera. */
-const todos = (csv: string, extra: string[][] = [A_FONDO, ARGS_CARPETA]) => (Object.keys(CALIDAD_ARGS) as Calidad[]).flatMap((calidad) => extra.map((x) => [
-  ...buildArgs({ csvPath: csv, outputDir: os.tmpdir(), options: { calidad, sacarRemaster: true, primeros: null, saltearTenes: false }, listenPort: 50000, freno: true, indexPath: path.join(os.tmpdir(), 'i.csv'), sinAcciones: true, vetados: ['alguien'] }),
+const todos = (csv: string, extra: string[][] = [A_FONDO, ARGS_CARPETA], nuevo: { comodin?: boolean; datos?: boolean; notas?: string } = {}) => (Object.keys(CALIDAD_ARGS) as Calidad[]).flatMap((calidad) => extra.map((x) => [
+  ...buildArgs({ csvPath: csv, outputDir: os.tmpdir(), options: { calidad, sacarRemaster: true, primeros: null, saltearTenes: false }, listenPort: 50000, freno: true, indexPath: path.join(os.tmpdir(), 'i.csv'), sinAcciones: true, vetados: ['alguien'], ...nuevo }),
   ...x,
 ]))
 const opciones = (args: string[]) => args.filter((a) => /^--[a-z]/.test(a))
@@ -38,6 +38,11 @@ describe('NAPIA: las opciones que se le pasan a sockseek existen', () => {
       expect(opciones(args).filter((o) => !guardadas.has(o))).toEqual([])
       expect(opciones(args).filter((o) => !de306.has(o))).toEqual([]) // --fallback-level no: la 3.0.6 sale con "Unknown argument"
     }
+    // lo que solo entiende el sockseek de NAPIA más nuevo (el comodín y los datos de cada resultado) está en su lista
+    for (const args of todos('lista.csv', undefined, { comodin: true, datos: true, notas: 'notas.txt' })) {
+      expect(opciones(args)).toEqual(expect.arrayContaining(['--wildcard-retry', '--announced-check', '--user-notes', '--length-tol']))
+      expect(opciones(args).filter((o) => !guardadas.has(o))).toEqual([])
+    }
     expect(opciones([...RAPIDO, ...A_FONDO]).length).toBeGreaterThan(0)
     expect(de306.has('--fallback-level')).toBe(false)
   })
@@ -48,7 +53,14 @@ describe('NAPIA: las opciones que se le pasan a sockseek existen', () => {
     // cada lista es de su versión: se compara con la que corresponde al sockseek de esta PC
     const version = spawnSync(EXE!, ['--version'], { encoding: 'utf8', timeout: 60_000 }).stdout.trim()
     // --wildcard-retry es de la 3.1.0-napia.2: una 3.1.0-napia.1 (la de PAILA instalada antes) no lo tiene, y NAPIA no se lo pasa
-    const suya = version.startsWith('3.1.0') ? new Set([...guardadas].filter((o) => o !== '--wildcard-retry' || aceptaComodin(version)))
+    // --announced-check y --user-notes son de la 3.1.0-napia.3 (los datos de cada resultado)
+    const deDatos = ['--announced-check', '--user-notes']
+    // --workflow-id es de la 3.1.0-napia.4 (la conexión única)
+    const suya = version.startsWith('3.1.0') ? new Set([...guardadas].filter((o) => (o !== '--wildcard-retry' || aceptaComodin(version)) && (!deDatos.includes(o) || aceptaDatos(version))
+      && (o !== '--workflow-id' || aceptaConexion(version))
+      // las de compartir son de la 3.1.0-napia.5
+      && (!['--share', '--upload-slots', '--upload-speed-limit-kib', '--share-pause-file'].includes(o) || aceptaCompartir(version))
+      && (o !== '--share-log' || aceptaRegistro(version))))
       : version.startsWith('3.0.6') ? de306 : null
     for (const o of suya ?? []) expect(tiene.has(o), `${o} ya no está en la ayuda de sockseek ${version}: regenerar la lista`).toBe(true)
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'napia-opciones-'))
@@ -56,7 +68,10 @@ describe('NAPIA: las opciones que se le pasan a sockseek existen', () => {
       const csv = path.join(dir, 'lista.csv'), disco = path.join(dir, 'disco.csv')
       fs.writeFileSync(csv, 'Artist,Title,Album,Length\r\nDaft Punk,One More Time,Discovery,320\r\n')
       fs.writeFileSync(disco, `Artist,Title,Album,Length,${COLUMNA_CANTIDAD}\r\nDaft Punk,,Discovery,,14\r\n`)
-      for (const args of [...todos(csv, [A_FONDO]), ...todos(disco, [ARGS_CARPETA])]) {
+      const notas = path.join(dir, 'notas.txt')
+      fs.writeFileSync(notas, '+ana\n-beto\n!caro\n')
+      const nuevo = { comodin: aceptaComodin(version), datos: aceptaDatos(version), notas }
+      for (const args of [...todos(csv, [A_FONDO]), ...todos(disco, [ARGS_CARPETA]), ...todos(csv, [A_FONDO], nuevo), ...todos(disco, [ARGS_CARPETA], nuevo)]) {
         const r = spawnSync(EXE!, [...args.filter((a) => a !== '--progress-json'), '--no-config', '--print', 'jobs'], { encoding: 'utf8', timeout: 60_000 })
         const salida = `${r.stdout}${r.stderr}`
         expect(salida).not.toMatch(/Unknown argument|Input error/i)

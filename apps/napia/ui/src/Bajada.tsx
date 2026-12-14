@@ -14,6 +14,7 @@ import { ESTADO, TIP, n } from './textos'
 import Puerto from './Puerto'
 import { T } from './Bajada.textos'
 import { ResumenCalidad, TC, filaCalidad } from './Calidad'
+import { ResumenFuentes, subAnuncio } from './Fuentes'
 import { useSeguirAvance } from './seguirAvance'
 import { espacioTanda } from './espacio'
 
@@ -93,6 +94,8 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
   const bajados = tracks.filter((t) => t.state === 'bajado' && !falsa(t) && !enRevision(t)).length
   const faltanTemas = tracks.filter(FILTRO.faltan!)
   const faltan = faltanTemas.length
+  // «no se pudieron bajar» cuenta también las que llegaron truchas o no eran mejores: con «no se encontraron» suma lo de la pestaña «No se bajaron»
+  const noSePudo = faltan - (c?.noEncontrado ?? 0)
   const conseguidos = c ? bajados + c.yaEstaba : 0
   const filas = tracks.filter((t) => !FILTRO[filtro] || FILTRO[filtro]!(t))
   // la lista sigue sola el avance (lo ya bajado arriba); si subís a mirar algo, no te arrastra hasta que vuelvas a bajar o toques "Seguir"
@@ -190,11 +193,12 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
             <Cifra valor={n(bajados)} label={T.bajados} tone="ok" />
             <Cifra valor={n(c.yaEstaba)} label={T.yaEstaban} tone="info" info={T.yaEstabanInfo} />
             <Cifra valor={n(c.noEncontrado)} label={T.noSeEncontraron} tone={c.noEncontrado ? 'atencion' : 'neutro'} info={TIP.noEncontrado} />
-            <Cifra valor={n(c.fallo)} label={T.noSePudieron} tone={c.fallo ? 'error' : 'neutro'} info={TIP.noSePudo} />
+            <Cifra valor={n(noSePudo)} label={T.noSePudieron} tone={noSePudo ? 'error' : 'neutro'} info={noSePudo > c.fallo ? `${TIP.noSePudo} ${T.yLasQueNoServian}` : TIP.noSePudo} />
             <Cifra valor={n(c.espera + c.buscando + c.bajando)} label={running ? T.porBajar : T.sinTerminar} />
             {!!q?.descartados && <Cifra valor={n(q.descartados)} label={tracks.some((t) => t.calidad?.tuya) ? TC.cifraConTuyas : TC.cifra} tone="atencion" info={TC.tip} />}
           </div>
           {q && <ResumenCalidad cuenta={q} />}
+          <ResumenFuentes fama={status.fama} />
           {status.peerErrors > 0 && !sinConexion && <p className="muted small">{T.cortesNormales(n(status.peerErrors))}<Info tip={TIP.cortes} /></p>}
 
           {terminoBien && conseguidos > 0 && !tandaTermino && (
@@ -236,7 +240,7 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
             {filas.slice(0, MAX_FILAS).map((t, i) => {
               const k = filaCalidad(t)
               return <FilaEstado key={i} tone={k?.tone ?? ESTADO[t.state].tone} estado={k?.label ?? ESTADO[t.state].label} activo={k?.activo || t.state === 'buscando' || t.state === 'bajando'}
-                titulo={t.artist ? `${t.artist} - ${t.title}` : t.title} sub={t.detail ?? (k?.sub || t.format) ?? undefined} avance={t.state === 'bajando' ? t.percent : null}
+                titulo={t.artist ? `${t.artist} - ${t.title}` : t.title} sub={t.detail ?? (k?.sub || subAnuncio(t) || t.format) ?? undefined} avance={t.state === 'bajando' ? t.percent : null}
                 accion={accionDe(t)} />
             })}
             {!filas.length && <div className="muted small" style={{ padding: 'var(--sp-3) var(--sp-4)' }}>{T.nadaParaMostrar}</div>}
