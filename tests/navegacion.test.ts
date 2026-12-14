@@ -102,6 +102,7 @@ describe('D · Espacio a la vista, sin prometerlo (D191)', () => {
   })
   it('hacer lugar no figura entre las promesas de PAILA (README, guía y descripción del programa)', () => {
     for (const f of ['README.es.md', 'README.md', 'AGENTS.es.md', 'AGENTS.md', 'apps/paila/package.json', 'docs/publicar.md']) {
+      if (f.startsWith('docs/') && !fs.existsSync(f)) continue // el repo público no lleva docs/publicar.md
       expect(leer(f), f).not.toMatch(/mejorar y hacer lugar|improve and free up space|duplicados y hacer lugar\.|duplicates and free up space\./)
     }
   })

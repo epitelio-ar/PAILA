@@ -158,7 +158,9 @@ describe('verificado: con git de verdad', () => {
   it('el archivo es el mismo desde cualquier copia de trabajo, y la clave también', () => {
     const otra = path.join(tmp, 'otra-copia')
     git(repo, 'worktree', 'add', '-q', '--detach', otra, 'HEAD')
-    expect(path.normalize(archivoVerificados(otra)).toLowerCase()).toBe(path.normalize(archivoVerificados(repo)).toLowerCase())
+    // con la ruta larga de cada carpeta: en GitHub Actions la carpeta temporal llega corta (RUNNER~1) por un lado y larga por el otro
+    const largo = (f: string) => path.join(fs.realpathSync.native(path.dirname(f)), path.basename(f)).toLowerCase()
+    expect(largo(archivoVerificados(otra))).toBe(largo(archivoVerificados(repo)))
     expect(path.basename(archivoVerificados(repo))).toBe('paila-verificados.json')
     const lab = path.join(tmp, 'lab')
     expect(claveDe(otra, { lab })).toEqual(claveDe(repo, { lab }))
