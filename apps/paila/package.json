@@ -1,7 +1,7 @@
 {
   "name": "paila",
   "productName": "PAILA",
-  "version": "1.0.9",
+  "version": "1.1.0",
   "description": "Ver, ordenar y mejorar tu biblioteca de música. Para cualquiera con mucha música, con funciones extra para DJs.",
   "license": "AGPL-3.0-or-later",
   "private": true,
@@ -64,6 +64,7 @@
       { "from": "../napia/build/carga", "to": "napia/build/carga" },
       { "from": "recursos/modelos", "to": "modelos" }
     ],
+    "afterPack": "../../scripts/control-empaquetado.cjs",
     "asarUnpack": [
       "node_modules/ffmpeg-static/**",
       "node_modules/ffprobe-static/**"

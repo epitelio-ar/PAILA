@@ -28,6 +28,7 @@ export interface SockseekInfo {
   /** Es el sockseek con freno de NAPIA (no traba el router al buscar; ver apps/napia/sockseek-freno). */
   freno: boolean
   comodin?: boolean // entiende --wildcard-retry (3.1.0-napia.2): repite con comodines lo que el servidor descarta (config.ts, aceptaComodin)
+  repite?: boolean // entiende --retry-starved (3.1.0-napia.9): repite la búsqueda que perdió respuestas en el freno (config.ts, aceptaRepetir)
   datos?: boolean // usa los datos de cada resultado (3.1.0-napia.3): lo que no cierra al fondo y los usuarios que NAPIA conoce (config.ts, aceptaDatos)
   /** El archivo de configuración que va a usar sockseek (null: no hay ninguno). */
   config: string | null

@@ -2,6 +2,7 @@
 // suma sola (core/revision-armar.ts, ~2 s con 5.000 temas), cuenta cuánto propone
 // cada perfil (`tidyProfiles`, core/tidy.ts), o calcula los nombres limpios de la lista «Faltan o suenan mal» (`namesTidy`,
 // core/wanted-limpios.ts). Cada una es una pasada entera por la Música (~6 s con 100.000 temas): acá no traba la ventana. Uno por pedido.
+// También los nombres oficiales de esa lista (`oficiales`, core/nombres-oficiales.ts), que hacen la misma pasada.
 import path from 'node:path'
 import { parentPort, workerData } from 'node:worker_threads'
 import { DatabaseSync } from 'node:sqlite'
@@ -9,14 +10,16 @@ import { ponerIdioma } from '@paila/shared/idioma'
 import { tidyProfiles } from './tidy'
 import { proponerNombres } from './revision-armar'
 import { namesTidy } from './wanted-limpios'
-import type { ArmarJob, NamesJob, ProfilesJob } from './tidyserver'
+import { calcularOficiales } from './nombres-oficiales'
+import type { ArmarJob, NamesJob, OficialesJob, ProfilesJob } from './tidyserver'
 
-const job = workerData as ProfilesJob | NamesJob | ArmarJob
+const job = workerData as ProfilesJob | NamesJob | ArmarJob | OficialesJob
 try {
   ponerIdioma(job.idioma)
   const db = new DatabaseSync(job.file, { readOnly: true })
   let result: unknown
-  if (job.nombres) result = namesTidy(db, job.rules)
+  if ('oficiales' in job) result = [...calcularOficiales(db)]
+  else if (job.nombres) result = namesTidy(db, job.rules)
   else {
     const file = db.prepare('SELECT root_id AS root, rel_path AS rel FROM files WHERE id = ?')
     // las rutas, con la carpeta de cada raíz que mandó el proceso principal (con la letra de unidad de hoy)

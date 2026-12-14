@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { escribiendo } from '@paila/shared/teclas'
-import { officialNames } from '@paila/core/official-run'
+import { officialNames } from '@paila/core/nombres-oficiales'
 import type { Db } from '@paila/core/db'
 import { buscarComandos } from '../apps/paila/ui/src/palette-buscar'
 

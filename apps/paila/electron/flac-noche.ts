@@ -19,7 +19,27 @@ const T = textos({
     es: (n: number, mal: number) => `${cant(n, 'FLAC revisado', 'FLAC revisados')}${mal ? `: ${cant(mal, 'dañado', 'dañados')} (están en «Dañados»)` : ', todos sanos'}`,
     en: (n: number, mal: number) => `${cant(n, 'FLAC file checked', 'FLAC files checked')}${mal ? `: ${cant(mal, 'damaged', 'damaged')} (they are in “Damaged”)` : ', all intact'}`,
   },
+  nadaOcupada: {
+    es: 'No se revisó ningún FLAC: PAILA está ocupada con otra cosa (escaneando, analizando o cambiando archivos). Probá «Revisar ahora» cuando termine.',
+    en: 'No FLAC file was checked: PAILA is busy with something else (scanning, analyzing or changing files). Try “Check now” when it finishes.',
+  },
+  nadaBateria: {
+    es: 'No se revisó ningún FLAC: la compu está a batería. Enchufala y probá «Revisar ahora» de nuevo.',
+    en: 'No FLAC file was checked: the computer is on battery. Plug it in and try “Check now” again.',
+  },
+  frenoOcupada: { es: ' (se frenó porque PAILA se puso a hacer otra cosa)', en: ' (it stopped because PAILA started doing something else)' },
+  frenoBateria: { es: ' (se frenó porque la compu pasó a batería)', en: ' (it stopped because the computer switched to battery)' },
 })
+
+/** Por qué se frenó una revisión sin que nadie apretara Frenar. */
+export type Motivo = 'ocupada' | 'bateria'
+
+/** El texto del final: sin nada revisado por estar PAILA ocupada o a batería, dice eso (no «todos sanos»). */
+export function finDeLaRevision(n: number, mal: number, motivo: Motivo | null): string {
+  if (!motivo) return T.fin(n, mal)
+  if (n === 0) return motivo === 'ocupada' ? T.nadaOcupada : T.nadaBateria
+  return T.fin(n, mal) + (motivo === 'ocupada' ? T.frenoOcupada : T.frenoBateria)
+}
 
 const AJUSTE = 'flac.noche'
 const CADA_MS = 5 * 60_000
@@ -57,7 +77,14 @@ export function vigilarFlacDeNoche(o: OpcionesFlacNoche) {
     const c = new AbortController()
     cortar = c; manual = aMano
     let mal = 0
-    const seguir = () => !c.signal.aborted && !aBateria() && !otroTrabajo() && (manual || (prendido() && esDeNoche(new Date()) && quieta(SIGUE_QUIETA_SEG)))
+    // por qué se frenó (si no fue Frenar ni la noche): para no decir «todos sanos» cuando no se revisó nada (prueba en la PC, 14/12)
+    let motivo: Motivo | null = null
+    const seguir = () => {
+      if (c.signal.aborted) return false
+      if (aBateria()) { motivo = 'bateria'; return false }
+      if (otroTrabajo()) { motivo = 'ocupada'; return false }
+      return manual || (prendido() && esDeNoche(new Date()) && quieta(SIGUE_QUIETA_SEG))
+    }
     void jobs.run('flac', T.trabajo, async (h) => {
       const total = resumenFlac(lib.db, raices()).faltan
       h.update({ total })
@@ -75,7 +102,7 @@ export function vigilarFlacDeNoche(o: OpcionesFlacNoche) {
         cortar: c.signal,
       })
       return n
-    }, (n) => T.fin(n, mal)).catch((e) => console.error('[flac de noche]', e)).finally(() => { cortar = null; manual = false; ultima = new Date().toISOString() })
+    }, (n) => finDeLaRevision(n, mal, motivo)).catch((e) => console.error('[flac de noche]', e)).finally(() => { cortar = null; manual = false; ultima = new Date().toISOString() })
     // si deja de poder seguir mientras ffmpeg revisa un tema largo, se corta ese también
     const vigia = setInterval(() => { if (!cortar) clearInterval(vigia); else if (!seguir()) { c.abort(); clearInterval(vigia) } }, 5000)
   }

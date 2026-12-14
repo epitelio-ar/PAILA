@@ -67,6 +67,17 @@ export function aceptaCompartir(version: string | null): boolean {
   return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 5) && aceptaConexion(version)
 }
 
+/**
+ * Entiende `--retry-starved` (desde 3.1.0-napia.9, 14/12/2026; busquedas.patch): una búsqueda que vuelve con pocos resultados
+ * (o ninguno de lo preferido) mientras el freno descartaba respuestas (otra búsqueda muy popular al mismo tiempo, casi siempre al arrancar una lista) se repite
+ * una vez cuando el freno se pone al día. En la bajada real del 14/12, las 4 primeras búsquedas salieron juntas y volvieron con 0 o 1
+ * resultado (Gilda bajó en MP3 habiendo FLAC, Charly dio «nadie lo tiene»). Uno más viejo no arranca con una opción que no conoce.
+ */
+export function aceptaRepetir(version: string | null): boolean {
+  const m = /^3\.1\.(\d+)-napia\.(\d+)/i.exec(version ?? '')
+  return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 9)
+}
+
 /** Si sockseek anota cada subida terminada (--share-log, desde la napia.7; compartir.patch). */
 export function aceptaRegistro(version: string | null): boolean {
   const m = /^3\.1\.(\d+)-napia\.(\d+)/i.exec(version ?? '')

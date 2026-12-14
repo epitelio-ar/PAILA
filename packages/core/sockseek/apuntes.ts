@@ -120,13 +120,16 @@ export class Apuntes {
     }
   }
 
-  /** Lo que dijo la revisión de lo que llegó de ese usuario (ControlOpciones.fama), o que se cortó por lento. */
-  calidad(tema: TrackProgress | null | undefined, usuario: string, hecho: Hecho) {
+  /**
+   * Lo que dijo la revisión de lo que llegó de ese usuario (ControlOpciones.fama), o que se cortó por lento. `nota`: la de esta
+   * revisión; sin el dato, la que tenga el tema (que puede ser la de la copia anterior: por eso el control la pasa).
+   */
+  calidad(tema: TrackProgress | null | undefined, usuario: string, hecho: Hecho, nota?: string | null) {
     if (hecho.tipo === 'sinConexion') return
     const archivo = tema?.archivo ?? ('archivo' in hecho ? hecho.archivo : null) ?? null
     this.escribir({
       ev: 'calidad', tema: tema ? `${tema.artist ? `${tema.artist} - ` : ''}${tema.title}` : null, u: this.codigo(usuario),
-      c: archivo ? this.codigo(`${usuario}\u0000${carpetaDe(archivo)}`) : null, entrega: hecho.tipo, nota: tema?.calidad?.nota ?? null,
+      c: archivo ? this.codigo(`${usuario}\u0000${carpetaDe(archivo)}`) : null, entrega: hecho.tipo, nota: nota !== undefined ? nota : tema?.calidad?.nota ?? null,
     })
   }
 

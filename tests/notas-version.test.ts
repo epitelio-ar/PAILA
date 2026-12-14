@@ -31,7 +31,7 @@ describe('la nota de una versión', () => {
 
   it('arriba van los links para bajar, solo de los archivos que se suben', () => {
     const d = descargas('1.0.1')
-    expect(d.startsWith('## ⬇️ Descargar · Download')).toBe(true)
+    expect(d.startsWith('## Descargar · Download')).toBe(true)
     // los nombres son los artifactName de apps/paila/package.json: si cambian, los links se rompen
     for (const n of ['PAILA-instalador-1.0.1.exe', 'PAILA-mac-arm64-1.0.1.dmg', 'PAILA-mac-x64-1.0.1.dmg', 'PAILA-portable-1.0.1.exe']) {
       expect(d).toContain(`[${n}](https://github.com/epitelio-ar/PAILA/releases/download/v1.0.1/${n})`)

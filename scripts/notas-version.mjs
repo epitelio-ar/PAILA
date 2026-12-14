@@ -26,15 +26,15 @@ export function seccion(texto, version) {
 export function descargas(version, { repo = 'epitelio-ar/PAILA', archivos } = {}) {
   const url = (n) => `https://github.com/${repo}/releases/download/v${version}/${n}`
   // Windows primero (instalador, después portable) y después Mac; cada uno dice ahí mismo si se actualiza solo
-  const aviso = " — no se actualiza sola: PAILA avisa y la bajás de acá · doesn't update itself: PAILA lets you know and you download it here"
+  const aviso = ": no se actualiza sola: PAILA avisa y la bajás de acá · doesn't update itself: PAILA lets you know and you download it here"
   const filas = [
-    ['**Windows (instalador, recomendado · installer, recommended):**', `PAILA-instalador-${version}.exe`, ' — se actualiza sola · updates itself'],
+    ['**Windows (instalador, recomendado · installer, recommended):**', `PAILA-instalador-${version}.exe`, ': se actualiza sola · updates itself'],
     ['**Windows portable (sin instalar · no install):**', `PAILA-portable-${version}.exe`, aviso],
     ['**Mac (Apple Silicon, M1–M4):**', `PAILA-mac-arm64-${version}.dmg`, aviso],
     ['**Mac (Intel):**', `PAILA-mac-x64-${version}.dmg`, aviso],
   ].filter(([, n]) => !archivos || archivos.includes(n))
   return [
-    '## ⬇️ Descargar · Download', '',
+    '## Descargar · Download', '',
     ...filas.map(([q, n, extra]) => `- ${q} [${n}](${url(n)})${extra}`),
     '',
     "Los demás archivos son el código fuente de lo que PAILA trae adentro (por las licencias): no hacen falta para usarla · The other files are the source code of what PAILA bundles (for the licenses): you don't need them to use it.",

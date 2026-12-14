@@ -16,7 +16,7 @@ import { Fila, type Carril, type Pedido } from './online/motor'
 import { vigia } from './online/ritmo'
 import { AcoustId, Deezer, Discogs, MusicBrainzNames, type AcoustHit, type DiscogsKey } from './online/sources'
 import type { ClaveAcoustid } from './online/acoustid'
-import { artistKey, auddKey, mainArtist, officialFindings, printKey, recKey, type NameRow } from './official-findings'
+import { artistKey, auddKey, mainArtist, printKey, recKey, type NameRow } from './official-findings'
 import { decideByPrint } from './official'
 import { mbDone, mbFree, mbSettle, mbTemas } from './official-mb'
 import { AudD } from './online/audd'
@@ -293,41 +293,4 @@ export class OfficialSearch {
     return p
   }
 
-}
-
-/**
- * El nombre oficial de cada tema según lo ya buscado en internet (solo la caché y solo lo de confianza alta). Lo usa la
- * Faltan o suenan mal: así "Bien Alto - La Renga" (título "Título - Artista") no sale al revés en el .csv. Se vuelve a
- * calcular solo si cambió la biblioteca, sus tags o la caché. Eso se mira como mucho una vez por segundo: la Lista lo pide
- * tema por tema, y cada mirada recorre toda la biblioteca (74 ms con 100.000 temas: con 40.000 temas para conseguir, la app
- * quedaba trabada casi una hora; prueba de usabilidad con 100.000 temas, 27/10/2026).
- */
-export function officialNames(db: Db, cadaMs = 1000): (fileId: number) => { artist: string; title: string } | null {
-  let stamp = ''
-  let names = new Map<number, { artist: string; title: string }>()
-  let vacia = true
-  let mirado = -Infinity
-  const state = db.prepare('SELECT (SELECT COUNT(*) FROM files) AS n, (SELECT MAX(probed_at) FROM files) AS p, (SELECT MAX(id) FROM journal) AS j, (SELECT COUNT(*) FROM online_cache) AS c, (SELECT MAX(looked_at) FROM online_cache) AS l')
-  return (fileId) => {
-    const ahora = Date.now()
-    if (ahora - mirado < cadaMs) return vacia ? null : names.get(fileId) ?? null
-    mirado = ahora
-    const st = state.get() as { c: number }
-    vacia = !st.c
-    if (vacia) return null // nunca se buscó nada en internet
-    const now = JSON.stringify(st)
-    if (now !== stamp) {
-      stamp = now
-      names = new Map()
-      const rows = cleanedRows(db)
-      const found = officialFindings(db, rows)
-      for (const r of rows) {
-        const sure = (found.get(r.id) ?? []).filter((f) => f.conf === 'alta')
-        if (!sure.length) continue
-        const artist = sure.find((f) => f.field === 'artist')?.to ?? r.artist, title = sure.find((f) => f.field === 'title')?.to ?? r.title
-        if (artist?.trim() && title?.trim()) names.set(r.id, { artist, title })
-      }
-    }
-    return names.get(fileId) ?? null
-  }
 }

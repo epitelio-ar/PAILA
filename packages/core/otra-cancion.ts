@@ -11,7 +11,7 @@ import { normalize } from './duplicates'
 import { comoSeLlama } from './mb-pista'
 import type { Changes } from './changes'
 import type { MbResult } from './musicbrainz'
-import { anotarNota, type Nota } from './changes-nota'
+import { anotarNota, type Nota, type NotaOtraCancion } from './changes-nota'
 import { sumadoAMano } from './revision-apagados'
 
 /** Los datos que pone Completar desde internet desde MusicBrainz. */
@@ -212,7 +212,7 @@ export function discoOriginal(a: Pick<Afectado, 'title'>, eds: Edicion[]): { dis
 const orden = (e: Edicion) => ['Album', 'EP', 'Single'].indexOf(e.tipo ?? '')
 
 /** Lo que se propone para un dato: `valor` null = vaciarlo. */
-export interface Correccion { fileId: number; field: CampoOtra | 'cover'; ahora: string | null; valor: string | null; de: Nota['de']; nota: Nota }
+export interface Correccion { fileId: number; field: CampoOtra | 'cover'; ahora: string | null; valor: string | null; de: NotaOtraCancion['de']; nota: Nota }
 
 const igual = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && normalize(a) === normalize(b)
 
@@ -230,8 +230,8 @@ export function corregir(a: Afectado, eds: Edicion[], grupoEscrito: string | nul
   const esDisco = (s: string | null) => !!s && (eds.some((e) => igual(e.disco, s)) || (!!grupoEscrito && eds.some((e) => e.grupo === grupoEscrito)))
   const esAnio = (s: string | null) => !!s && eds.some((e) => e.anio === s)
   const out: Correccion[] = []
-  const nota = (field: CampoOtra, de: Nota['de']): Nota => ({ tipo: 'otraCancion', campo: field, cancion: a.otra.titulo, artista: a.otra.artista, de })
-  const poner = (e: Escrito, valor: string | null, de: Nota['de']) => {
+  const nota = (field: CampoOtra, de: NotaOtraCancion['de']): Nota => ({ tipo: 'otraCancion', campo: field, cancion: a.otra.titulo, artista: a.otra.artista, de })
+  const poner = (e: Escrito, valor: string | null, de: NotaOtraCancion['de']) => {
     if ((e.ahora ?? '') === (valor ?? '')) return
     out.push({ fileId: a.fileId, field: e.field, ahora: e.ahora, valor, de, nota: nota(e.field, de) })
   }
@@ -285,7 +285,7 @@ export function tapaDeOtra(db: Db, a: Afectado): TapaEscrita | null {
 export function corregirTapa(a: Afectado, tapa: TapaEscrita | null, cs: Correccion[], nueva: string | null): Correccion | null {
   if (!tapa || !cs.some((c) => c.fileId === a.fileId && c.field === 'album')) return null
   if (!tapa.antes && !nueva) return null
-  const [valor, de]: [string | null, Nota['de']] = tapa.antes ? [tapa.antes, 'antes'] : [nueva, 'musicbrainz']
+  const [valor, de]: [string | null, NotaOtraCancion['de']] = tapa.antes ? [tapa.antes, 'antes'] : [nueva, 'musicbrainz']
   return { fileId: a.fileId, field: 'cover', ahora: tapa.ahora, valor, de, nota: { tipo: 'otraCancion', campo: 'cover', cancion: a.otra.titulo, artista: a.otra.artista, de } }
 }
 

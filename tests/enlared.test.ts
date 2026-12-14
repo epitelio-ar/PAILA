@@ -39,6 +39,8 @@ describe('leer lo que imprime sockseek al buscar sin bajar', () => {
     const a = argsRed('Virus - Wadu Wadu')
     expect(a).toEqual(['Virus - Wadu Wadu', '--input-type', 'string', '--song', '--print', 'json-all', '--no-progress'])
     expect(a.some((x) => x === '-o' || x === '--path')).toBe(false)
+    // con el sockseek que lo entiende (napia.9), lo que perdió respuestas en el freno se busca otra vez: si no, «nadie» en falso
+    expect(argsRed('Gilda - No me arrepiento de este amor', true).slice(-3)).toEqual(['--search-gap', '3000', '--retry-starved'])
   })
   it('buscando un tema, cada resultado trae un solo archivo (`File`): se cuenta igual', () => {
     const salida = JSON.stringify([{ User: { Username: 'ana', HasFreeUploadSlot: true }, File: f('a.flac') }, { User: { Username: 'beto', HasFreeUploadSlot: false }, File: f('b.mp3', { Bitrate: 320 }) }])

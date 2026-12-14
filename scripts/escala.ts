@@ -28,7 +28,7 @@ import { display } from '@paila/shared/trackinfo'
 import { filterTracks, sortTracks, type TableQuery } from '@paila/shared/tableview'
 import { TrackIndex } from '@paila/core/tableindex'
 import { Wanted } from '@paila/core/wanted'
-import { officialNames } from '@paila/core/official-run'
+import { officialNames } from '@paila/core/nombres-oficiales'
 
 const arg = (k: string, d: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d }
 const N = Number(arg('--temas', '100000'))

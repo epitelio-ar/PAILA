@@ -17,5 +17,4 @@ export const PASADOS_DE_RENGLONES: Record<string, number> = {
   'packages/core/analysis/chromaprint.ts': 353,
   'packages/core/sockseek/control.ts': 352,
   'packages/shared/types/api.ts': 351,
-  'packages/core/official-run.ts': 351,
 }

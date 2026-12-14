@@ -13,7 +13,7 @@
 import dgram from 'node:dgram'
 import net from 'node:net'
 import os from 'node:os'
-import { spawnSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { textos } from '@paila/shared/idioma'
 import { abrirPor5351 } from './router-pmp'
 
@@ -108,7 +108,8 @@ export interface Red {
   udp(host: string, port: number, msg: Buffer, ms: number): Promise<Buffer | null>
   /** La IP de esta compu que se usa para llegar a `host` (la que se le dice al router). */
   localIpFor(host: string): Promise<string | null>
-  defaultGateway(): string | null
+  /** La puerta de enlace (el router); puede contestar con una promesa (la real no traba el proceso mientras corre `route`). */
+  defaultGateway(): string | null | Promise<string | null>
   /** ¿Se puede abrir una conexión TCP a host:puerto en `ms`? */
   tcp(host: string, port: number, ms: number): Promise<boolean>
 }
@@ -152,10 +153,12 @@ export const redReal: Red = {
       s.connect(9, host, () => { const a = s.address().address; s.close(); resolve(a) })
     })
   },
+  // sin esperar parado (antes spawnSync): NAPIA lo pide al abrir, y mientras `route` corría la ventana no contestaba (banco del 14/12)
   defaultGateway() {
     const cmd = process.platform === 'win32' ? ['route', ['print', '-4', '0.0.0.0']] : process.platform === 'darwin' ? ['route', ['-n', 'get', 'default']] : ['ip', ['route', 'show', 'default']]
-    const r = spawnSync(cmd[0] as string, cmd[1] as string[], { encoding: 'latin1', windowsHide: true, timeout: 5000 })
-    return parseDefaultGateway(r.stdout ?? '')
+    return new Promise<string | null>((resolve) => {
+      execFile(cmd[0] as string, cmd[1] as string[], { encoding: 'latin1', windowsHide: true, timeout: 5000 }, (_e, out) => resolve(parseDefaultGateway(out ?? '')))
+    })
   },
   tcp(host, port, ms) {
     return new Promise((resolve) => {
@@ -253,7 +256,7 @@ export async function abrirPuerto(port: number, o: { lease?: number; red?: Red; 
   }
 
   // sin UPnP: NAT-PMP y, si no, PCP (router-pmp.ts)
-  const gw = red.defaultGateway()
+  const gw = await red.defaultGateway()
   const otro = gw ? await abrirPor5351(red, gw, port, lease) : null
   if (otro) return otro
   return { ok: false, motivo: 'sinRouter', detalle: T.noContesto, router: null }
@@ -261,7 +264,7 @@ export async function abrirPuerto(port: number, o: { lease?: number; red?: Red; 
 
 /** La puerta de enlace (el router) y la IP de esta compu en la red de la casa: lo que hace falta para abrirlo a mano. */
 export async function datosDeRed(red: Red = redReal): Promise<{ gateway: string | null; ipLocal: string | null }> {
-  const gateway = red.defaultGateway()
+  const gateway = await red.defaultGateway()
   return { gateway, ipLocal: gateway ? await red.localIpFor(gateway) : null }
 }
 

@@ -10,11 +10,15 @@
 // Correr sockseek es de apps/napia/electron/red.ts. Tests: tests/enlared.test.ts.
 import type { CalidadRed, EnLaRed, FaseRed, RespuestaRed } from '@paila/shared/buscar'
 import type { Presupuesto } from './presupuesto'
+import { SEPARAR_BUSQUEDAS } from './args'
 import { calidadArchivo, candidatosRed, type Candidato } from './mirado'
 
 /** Solo buscar: lo escrito va como texto (`string`) y como un tema (`--song`: sin eso sockseek busca discos, y «Virus - Wadu
- * Wadu» contaba a todos los que tienen el disco, 42, en vez de los 5 que tienen el tema: medido el 13/12); sin barras de avance. */
-export const argsRed = (texto: string) => [texto, '--input-type', 'string', '--song', '--print', 'json-all', '--no-progress']
+ * Wadu» contaba a todos los que tienen el disco, 42, en vez de los 5 que tienen el tema: medido el 13/12); sin barras de avance.
+ * `repite` (sockseek 3.1.0-napia.9, config.ts aceptaRepetir): no sale pegada a otra búsqueda y, si mientras buscaba el freno
+ * descartó respuestas y trajo pocas, busca otra vez (si no, una consulta al lado de una bajada podía decir «nadie lo tiene» en
+ * falso: bajada real del 14/12). */
+export const argsRed = (texto: string, repite = false) => [texto, '--input-type', 'string', '--song', '--print', 'json-all', '--no-progress', ...(repite ? SEPARAR_BUSQUEDAS : [])]
 
 interface Archivo { Filename?: string; Bitrate?: number; BitDepth?: number }
 /** Un resultado: de un tema trae `File`; de un disco (como buscaba antes), `Files`. */

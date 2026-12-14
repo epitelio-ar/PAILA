@@ -23,6 +23,7 @@ import { soltar } from '@paila/core/confianza'
 import { dejarComoEsta } from '@paila/core/estado-dejar'
 import { paraAplicar } from '@paila/core/aplicar'
 import { sumadoAMano } from '@paila/core/revision-apagados'
+import { anotarNotas, notaDeFill, type PropuestaNet } from '@paila/core/revision-internet'
 import { porQueNoSeEscribe } from '@paila/core/no-se-escribe'
 import type { LearnedState } from '@paila/shared/types'
 import { cant, idioma, num, plural, textos } from '@paila/shared/idioma'
@@ -203,9 +204,10 @@ export function registerTags(c: Ctx) {
   pedido('mb:proposals', () => musicbrainz.proposals())
   pedido('mb:stage', (_e, items: { fileId: number; fields: string[] }[]) => {
     const props = new Map(musicbrainz.proposals().map((p) => [p.fileId, p]))
-    const out: { id: number; field: 'album' | 'year' | 'genre' | 'track'; value: string }[] = []
-    for (const it of items) for (const f of props.get(it.fileId)?.fills ?? []) if (it.fields.includes(f.field)) out.push({ id: it.fileId, field: f.field, value: f.value })
+    const out: (PropuestaNet & { field: 'album' | 'year' | 'genre' | 'track'; value: string })[] = []
+    for (const it of items) for (const f of props.get(it.fileId)?.fills ?? []) if (it.fields.includes(f.field)) { const nota = notaDeFill(f); out.push({ id: it.fileId, field: f.field, value: f.value, ...(nota ? { nota } : {}) }) }
     const r = changes.stageMany(out, 'internet')
+    anotarNotas(lib.db, out) // la corrección del año dice «Año original: 1982 (el tuyo dice 2008)» en Cambios pendientes (D137)
     sumadoAMano(lib.db, { cambios: out })
     return { staged: r.staged, held: r.held }
   })

@@ -60,7 +60,7 @@ export function registerDisco(d: DiscoDeps) {
       try {
         const deps: CarpetaDeps = {
           datos: app.getPath('userData'), carpeta: folder,
-          correr: (csv, trabajo, indice) => (run = correr(i.exe!, [...buildArgs({ csvPath: csv, outputDir: trabajo, options: o, freno: i.freno, comodin: i.comodin, datos: i.datos, notas: d.notas, indexPath: indice, sinAcciones: true }), ...ARGS_CARPETA, ...extraArgs()], [], () => {}, { version: i.version, motor: motorDe(i.exe!, i.config, { version: i.version }) })),
+          correr: (csv, trabajo, indice) => (run = correr(i.exe!, [...buildArgs({ csvPath: csv, outputDir: trabajo, options: o, freno: i.freno, comodin: i.comodin, repite: i.repite, datos: i.datos, notas: d.notas, indexPath: indice, sinAcciones: true }), ...ARGS_CARPETA, ...extraArgs()], [], () => {}, { version: i.version, motor: motorDe(i.exe!, i.config, { version: i.version }) })),
           revisar: d.revisor.revisar ? (f) => d.revisor.revisar!(f, o) : null,
           arreglar: o.arreglarNombres !== false ? (p, f) => arreglarArchivo(ffmpeg, p, f) : undefined,
           cortado: () => cortado,

@@ -111,11 +111,28 @@ export function routerFalso(): Apertura | undefined {
   return { ok: false, motivo: r.motivo ?? 'sinRouter', detalle: r.detalle ?? '', router: r.nombre ?? null }
 }
 
-/** El firewall de Windows para ese programa en la red de ahora. null si no se puede saber (otro sistema, o Windows no contestó). */
-export async function leerFirewall(exe: string, s: Sistema | null = sistemaActual()): Promise<FirewallDiag | null> {
-  if (!s) return null
+/** Lo mira ahora, sin juntarse con otra lectura en curso. */
+async function leerAhora(exe: string, s: Sistema): Promise<FirewallDiag | null> {
   const [texto, estado] = await Promise.all([s.reglas(exe), s.estado()])
   return diagnosticar(parseReglas(texto, exe), parseEstado(estado), exe)
+}
+// las lecturas en curso, por sistema y programa: al abrir NAPIA la pantalla y la prueba del puerto pedían lo mismo a la vez y corrían dos
+// veces netsh (~0,9 s) y PowerShell (~1,8 s de procesador; banco de velocidad del 14/12)
+const enCurso = new WeakMap<Sistema, Map<string, Promise<FirewallDiag | null>>>()
+
+/**
+ * El firewall de Windows para ese programa en la red de ahora. null si no se puede saber (otro sistema, o Windows no contestó). Dos
+ * pedidos a la vez comparten la misma lectura.
+ */
+export function leerFirewall(exe: string, s: Sistema | null = sistemaActual()): Promise<FirewallDiag | null> {
+  if (!s) return Promise.resolve(null)
+  let m = enCurso.get(s)
+  if (!m) enCurso.set(s, m = new Map())
+  const ya = m.get(exe)
+  if (ya) return ya
+  const p = leerAhora(exe, s).finally(() => { if (m.get(exe) === p) m.delete(exe) })
+  m.set(exe, p)
+  return p
 }
 
 /** "Arreglarlo": lo vuelve a mirar (pudo cambiar), corre el arreglo con el permiso de Windows y mira cómo quedó. */
@@ -123,7 +140,7 @@ export async function arreglarFirewall(exe: string, s: Sistema | null = sistemaA
   const antes = await leerFirewall(exe, s)
   if (!s || !antes?.arreglo) return { resultado: 'nada', firewall: antes }
   const code = await s.elevado(scriptArreglo(exe, antes.arreglo), antes.arreglo)
-  const despues = await leerFirewall(exe, s)
+  const despues = await leerAhora(exe, s) // después del arreglo: una lectura nueva, nunca una que empezó antes
   const anda = !!despues && (despues.caso === 'bien' || despues.caso === 'apagado')
   return { resultado: code === CANCELADO ? 'cancelado' : code === 0 && anda ? 'listo' : 'error', firewall: despues }
 }

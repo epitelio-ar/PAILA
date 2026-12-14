@@ -2,7 +2,7 @@
 // En Windows se corta el árbol entero (taskkill /T /F): sockseek puede haber lanzado acciones al terminar (on-complete).
 // También: saber si SoulseekQt está abierto (con la misma cuenta, sockseek no puede entrar). El firewall de Windows (si deja
 // entrar conexiones a sockseek en la red de ahora) está en firewall.ts.
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import readline from 'node:readline'
 import { Progress, type Row } from './progress'
 import type { TrackProgress } from '@paila/shared/napia'
@@ -115,16 +115,29 @@ export class SockseekRun {
   }
 }
 
-/** ¿Hay un programa con ese nombre abierto? (por ejemplo SoulseekQt.exe; en Mac, SoulseekQt). En otros sistemas, false. */
-export function isProgramOpen(image: string): boolean {
+/** Qué programa se corre para saber si `image` está abierto, y cómo se lee lo que contesta (null: en este sistema no se mira). */
+function mirarPrograma(image: string): { cmd: string; args: string[]; esta: (out: string) => boolean } | null {
   if (process.platform === 'darwin') {
     const want = image.replace(/\.exe$/i, '').toLowerCase()
-    const r = spawnSync('ps', ['-axo', 'comm='], { encoding: 'utf8', timeout: 15_000 })
-    return (r.stdout ?? '').split(/\r?\n/).some((l) => (l.trim().split('/').pop() ?? '').toLowerCase() === want)
+    return { cmd: 'ps', args: ['-axo', 'comm='], esta: (out) => out.split(/\r?\n/).some((l) => (l.trim().split('/').pop() ?? '').toLowerCase() === want) }
   }
-  if (process.platform !== 'win32') return false
-  const r = spawnSync('tasklist', ['/FI', `IMAGENAME eq ${image}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true })
-  return (r.stdout ?? '').toLowerCase().includes(`"${image.toLowerCase()}"`)
+  if (process.platform !== 'win32') return null
+  return { cmd: 'tasklist', args: ['/FI', `IMAGENAME eq ${image}`, '/FO', 'CSV', '/NH'], esta: (out) => out.toLowerCase().includes(`"${image.toLowerCase()}"`) }
+}
+
+/** ¿Hay un programa con ese nombre abierto? (por ejemplo SoulseekQt.exe; en Mac, SoulseekQt). En otros sistemas, false. */
+export function isProgramOpen(image: string): boolean {
+  const m = mirarPrograma(image)
+  if (!m) return false
+  const r = spawnSync(m.cmd, m.args, { encoding: 'utf8', windowsHide: true, ...(process.platform === 'darwin' ? { timeout: 15_000 } : {}) })
+  return m.esta(r.stdout ?? '')
+}
+
+/** Lo mismo sin trabar el proceso mientras corre tasklist (~0,1 s; NAPIA lo mira al abrir y cada vez que vuelve a primer plano). */
+export function programaAbierto(image: string): Promise<boolean> {
+  const m = mirarPrograma(image)
+  if (!m) return Promise.resolve(false)
+  return new Promise((ok) => execFile(m.cmd, m.args, { encoding: 'utf8', windowsHide: true, timeout: 15_000 }, (_e, out) => ok(m.esta(out ?? ''))))
 }
 
 /** ¿Hay una ventana con ese título abierta? (para no abrir PAILA dos veces). Solo Windows. */

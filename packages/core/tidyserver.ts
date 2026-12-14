@@ -19,6 +19,8 @@ export interface ProfilesJob { file: string; roots: Record<number, string>; idio
 export interface NamesJob { file: string; idioma: Idioma; rules?: TidyRule[]; nombres: true }
 /** Ordenar (core/revision-armar.ts): los nombres que proponen las reglas elegidas, listos para Cambios pendientes. */
 export interface ArmarJob { file: string; roots: Record<number, string>; idioma: Idioma; rules: TidyRule[]; armar: true; nombres?: false }
+/** Los nombres oficiales de la lista «Mejorar calidad» (core/nombres-oficiales.ts): id → artista y título. */
+export interface OficialesJob { file: string; idioma: Idioma; oficiales: true; nombres?: false }
 
 class TidyRunner<J, R> {
   private current: { worker: Worker; stop: () => void } | null = null

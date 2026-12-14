@@ -1,6 +1,6 @@
 sockseek con freno (para NAPIA) — VERSIÓN MODIFICADA, NO ES LA OFICIAL
 
-Este sockseek.exe (versión 3.1.0-napia.8) es una versión modificada de sockseek 3.1.0
+Este sockseek.exe (versión 3.1.0-napia.9) es una versión modificada de sockseek 3.1.0
 (https://github.com/fiso64/sockseek, licencia AGPL-3.0) armada con una versión modificada de
 Soulseek.NET 10.0.2 (https://github.com/jpdillingham/Soulseek.NET, licencia GPL-3.0 con términos
 adicionales). No la mantienen ni la avalan los autores de sockseek ni de Soulseek.NET.
@@ -69,9 +69,16 @@ Qué cambia además (13/12/2026, Bllly Shears, para NAPIA), en sockseek, para el
 - Con --progress-json, el comienzo de cada bajada trae los primeros 20 resultados del tema y cada intento fallido
   llega aparte (de quién, el intento y el tipo de error).
 
+Qué cambia además (14/12/2026, Bllly Shears, para NAPIA), para las búsquedas a la vez (versión 3.1.0-napia.9):
+- Soulseek.NET: la fila de los pedidos ConnectToPeer (tipo P) atiende primero el más nuevo (antes, el más viejo):
+  una búsqueda muy popular ya no deja sin respuestas a las que salen al mismo tiempo o unos segundos después.
+- --retry-starved: una búsqueda que vuelve con pocos resultados (o ninguno del formato preferido) mientras la fila
+  descartaba respuestas se repite una vez, sola, cuando la fila se pone al día.
+- --search-gap <ms>: dos búsquedas nunca empiezan con menos de ese tiempo entre una y otra.
+
 Código fuente: el de esas dos versiones (sockseek commit baaf223f6a95545640558531ca1ef835b5918374, la
 etiqueta v3.1.0; Soulseek.NET commit 94fba7d4056796af067e6d7b2a8628099723cd26, la etiqueta 10.0.2) más
-los parches apps/napia/sockseek-freno/freno.patch, conexion.patch, compartir.patch, clave.patch y elegir.patch del repositorio de PAILA;
+los parches apps/napia/sockseek-freno/freno.patch, conexion.patch, compartir.patch, clave.patch, elegir.patch y busquedas.patch del repositorio de PAILA;
 apps/napia/sockseek-freno/armar.ps1 lo arma igual. Todo junto (las dos versiones,
 el parche y cómo se arma) va adjunto a cada versión de PAILA, en https://github.com/epitelio-ar/PAILA/releases
 (sockseek-napia-fuente.tar.gz). Las licencias completas

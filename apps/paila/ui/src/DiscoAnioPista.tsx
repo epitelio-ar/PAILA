@@ -1,6 +1,7 @@
 // «Disco, año y pista», la segunda pestaña de Nombres y tags (D189, 13/12; antes, la tercera sección de «Completar desde internet»):
 // con MusicBrainz, el álbum, el año, el género y el número de pista que le faltan a cada tema. Arriba, la franja de internet; abajo,
-// lo encontrado (lo seguro tildado, lo dudoso sin tildar). Solo completa lo vacío. Todo se propone como cambios pendientes.
+// lo encontrado (lo seguro tildado, lo dudoso sin tildar). Solo completa lo vacío; la excepción es el año original de un tema que ya
+// tiene uno más nuevo (una reedición), que se ofrece como corrección sin tildar (D137). Todo se propone como cambios pendientes.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ocultosTildados, useTope } from './ListaLarga'
 import type { MbProposal, MbStatus } from '@paila/shared/types'
@@ -9,7 +10,8 @@ import { useAlCambiarCambios } from './hooks/useChanges'
 import { useJob } from './jobs'
 import { n } from './format'
 import { toast } from './toast'
-import { Aviso, Boton, Pildora } from '@paila/diseno'
+import { Aviso, Boton, Info, Pildora } from '@paila/diseno'
+import { partesAnioOriginal, tipAnioOriginal } from '@paila/shared/anio-original'
 import { FranjaInternet } from './FranjaInternet'
 import { textos } from '@paila/shared/idioma'
 import { TemaFicha } from './ficha'
@@ -25,6 +27,8 @@ const T = textos({
   noSeAgregaTip: { es: 'No se va a agregar. Tildá para agregarlo.', en: 'It will not be added. Tick to add it.' },
   seAgrega: { es: 'se agrega', en: 'will add' },
   yaTieneTip: { es: 'Ya lo tenía: no se toca', en: 'It already had it: left alone' },
+  seCorrigeTip: { es: 'Se va a cambiar el año por el original. Destildá para dejar el tuyo.', en: 'The year will be changed to the original one. Untick to keep yours.' },
+  noSeCorrigeTip: { es: 'Queda tu año. Tildá para cambiarlo por el original.', en: 'Your year stays. Tick to change it to the original one.' },
   yaTiene: { es: 'ya tiene', en: 'already has' },
   propusieron: { es: (k: string) => `${k} ${k === '1' ? 'cambio quedó' : 'cambios quedaron'} para aplicar: ${k === '1' ? 'revisalo' : 'revisalos'} arriba y apretá Aplicar.`, en: (k: string) => `${k} ${k === '1' ? 'change is' : 'changes are'} ready to apply: review ${k === '1' ? 'it' : 'them'} at the top and press Apply.` },
   retenidos: {
@@ -33,8 +37,8 @@ const T = textos({
   },
   que: { es: 'Disco, año y pista', en: 'Album, year and track number' },
   info: {
-    es: 'PAILA consulta MusicBrainz (una base de datos musical abierta) para completar el álbum, el año, el género y el número de pista de los temas que ya tienen artista y título. Solo se envía el artista, el título y la duración de cada tema. Solo completa lo que está vacío: nunca pisa un tag.',
-    en: 'PAILA checks MusicBrainz (an open music database) to fill in the album, the year, the genre and the track number of tracks that already have an artist and a title. Only the artist, the title and the length of each track are sent. It only fills in what is empty: it never overwrites a tag.',
+    es: 'PAILA consulta MusicBrainz (una base de datos musical abierta) para completar el álbum, el año, el género y el número de pista de los temas que ya tienen artista y título. Solo se envía el artista, el título y la duración de cada tema. Completa lo que está vacío; si el año que tiene un tema es de una reedición, ofrece el original sin tildar. Nunca pisa un tag sin que lo tildes.',
+    en: 'PAILA checks MusicBrainz (an open music database) to fill in the album, the year, the genre and the track number of tracks that already have an artist and a title. Only the artist, the title and the length of each track are sent. It fills in what is empty; if a track\'s year is from a reissue, it offers the original one unticked. It never overwrites a tag unless you tick it.',
   },
   unosMin: { es: (m: number) => ` (unos ${m} min; podés cambiar de pantalla, cancelar y retomar)`, en: (m: number) => ` (about ${m} min; you can switch screens, cancel and pick it up again)` },
   fuenteMb: { es: 'Un pedido por segundo, sin clave. Lo ya buscado no se vuelve a pedir.', en: 'One request per second, no key needed. What was already searched is not asked for again.' },
@@ -83,8 +87,8 @@ const T = textos({
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 type Field = 'album' | 'year' | 'genre' | 'track'
 const FIELDS: { key: Field; label: string; tip?: string }[] = [{ key: 'album', label: T.album }, { key: 'year', label: T.year }, { key: 'genre', label: T.genre }, { key: 'track', label: T.track, tip: T.trackTip }]
-/** Lo que entra tildado solo (con «Tildar lo seguro»): sin el género ni el número de pista dudoso. */
-const seguro = (f: MbProposal['fills'][number]) => f.field !== 'genre' && !f.dudoso
+/** Lo que entra tildado solo (con «Tildar lo seguro»): sin el género, el número de pista dudoso ni la corrección del año (D137). */
+const seguro = (f: MbProposal['fills'][number]) => f.field !== 'genre' && !f.dudoso && !f.corrige
 
 const CONF: Record<string, string> = { get alta() { return T.alta }, get media() { return T.media }, get baja() { return T.baja } }
 
@@ -92,6 +96,19 @@ const CONF: Record<string, string> = { get alta() { return T.alta }, get media()
 function Cell({ p, field, on, onToggle }: { p: MbProposal; field: Field; on: boolean; onToggle: (v: boolean) => void }) {
   const fill = p.fills.find((f) => f.field === field)
   const have = p.current[field]
+  // el año original de un tema que ya tiene uno más nuevo (D137): una corrección, nunca tildada sola
+  if (fill?.corrige) {
+    const t = partesAnioOriginal(fill.value, fill.corrige)
+    return (
+      <span className="mb-corrige">
+        <label className={`mb-new ${on ? 'on' : ''}`} title={on ? T.seCorrigeTip : T.noSeCorrigeTip}>
+          <input type="checkbox" checked={on} onChange={(e) => onToggle(e.target.checked)} />
+          <span><i>{t.etiqueta}</i>{t.valor}</span>
+        </label>
+        <Info tip={tipAnioOriginal()} />
+      </span>
+    )
+  }
   if (fill) {
     return (
       <label className={`mb-new ${on ? 'on' : ''}`} title={fill.dudoso ? T.dudosoTip : on ? T.seAgregaTip : T.noSeAgregaTip}>

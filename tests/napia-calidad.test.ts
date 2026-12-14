@@ -169,6 +169,24 @@ describe('el reparto con revisión', () => {
     expect(corregirIndice(path.join(base, 'no-hay.csv'), movidos)).toBe(0)
   }, 60_000)
 
+  it('a la ficha del usuario (y a los apuntes) le llega la nota de esta revisión, no la de la copia anterior (bajada real 14/12)', async () => {
+    const base = path.join(dir, 'nota-nueva')
+    const trabajo = path.join(base, 'trabajo'), carpeta = path.join(base, 'Lista')
+    fs.mkdirSync(path.join(trabajo, 'Lista'), { recursive: true })
+    const f = path.join(trabajo, 'Lista', 'b.mp3')
+    fs.copyFileSync(a('m320.mp3'), f)
+    const avisos: { usuario: string; tipo: string; nota: string | null | undefined; delTema: string | null | undefined }[] = []
+    const control = new ControlCalidad({ trabajo, carpeta, calidad: 'buena', revisar: (x, c) => revisarArchivo(x, c, deps),
+      fama: (usuario, hecho, tema, nota) => avisos.push({ usuario, tipo: hecho.tipo, nota, delTema: tema?.calidad?.nota }) })
+    // la copia anterior era un FLAC falso (nota F); esta, de otra persona, es un MP3 de 320 de verdad
+    const t: TrackProgress = { artist: 'A', title: 'b', state: 'bajado', percent: 100, detail: null, path: f, format: 'mp3', fuente: 'beto',
+      calidad: { estado: 'otraFuente', nota: 'F', es: null, motivo: 'sinPerdidaFalso', descartadas: 1, intentos: 1, tuya: null } }
+    control.ver([t])
+    await control.vacio()
+    expect(avisos).toEqual([{ usuario: 'beto', tipo: 'buena', nota: 'B', delTema: 'F' }])
+    expect(t.calidad).toMatchObject({ nota: 'B', estado: 'reemplazado' })
+  }, 60_000)
+
   it('a sockseek se le pasan los usuarios vetados', () => {
     const args = buildArgs({ csvPath: 'x.csv', outputDir: null, options: OPCIONES('buena'), vetados: ['ana', 'beto'] })
     expect(args.slice(args.indexOf('--banned-users'), args.indexOf('--banned-users') + 2)).toEqual(['--banned-users', 'ana,beto'])

@@ -77,8 +77,8 @@ export interface ControlOpciones {
    * esperado, no un motivo para apartarla. Que sea otro tema, sí.
    */
   buscaEstudio?: (fila: { artist: string; title: string }) => boolean
-  /** Lo que pasó con un usuario (un archivo bueno, uno trucho, uno dañado, una fuente lenta): para aprender de él (fama.ts). */
-  fama?: (usuario: string, hecho: Hecho, tema?: TrackProgress) => void
+  /** Lo que pasó con un usuario (bueno, trucho, dañado, lento): para aprender de él (fama.ts). `nota`: la de esta revisión (el tema todavía tiene la de antes: 14/12). */
+  fama?: (usuario: string, hecho: Hecho, tema?: TrackProgress, nota?: string | null) => void
 }
 
 export class ControlCalidad {
@@ -139,7 +139,7 @@ export class ControlCalidad {
     // lo anunciado contra lo medido, para la ficha de ese usuario (antes de mirar tu copia: que no sea mejor no es culpa suya)
     if (r && archivo.fuente) {
       const entrega = cumplio(archivo.notaAnticipada, r)
-      this.o.fama?.(archivo.fuente, entrega === 'buena' ? { tipo: 'buena', bytes: archivo.total, ms: archivo.msBajada } : { tipo: entrega, archivo: archivo.archivo }, archivo)
+      this.o.fama?.(archivo.fuente, entrega === 'buena' ? { tipo: 'buena', bytes: archivo.total, ms: archivo.msBajada } : { tipo: entrega, archivo: archivo.archivo }, archivo, r.nota ?? null)
     }
     // viene a reemplazar tu copia: si no es claramente mejor, no sirve (aunque sea buena)
     if (r && !r.motivo && c.tuya && !esMejor(r, c.tuya)) r = { ...r, motivo: 'noEsMejor' }
@@ -206,7 +206,7 @@ export class ControlCalidad {
    * el tema espera otra fuente. `deOtraFuente`: la fila es de la corrida de otra fuente (si no, de la lista).
    */
   lenta(t: TrackProgress, deOtraFuente = false) {
-    if (t.fuente) this.o.fama?.(t.fuente, { tipo: 'lenta' }, t)
+    if (t.fuente) this.o.fama?.(t.fuente, { tipo: 'lenta' }, t, null)
     this.cortada(t, deOtraFuente, (c) => ({ lentas: (c.lentas ?? 0) + 1, motivo: 'lenta' }))
   }
 
@@ -215,7 +215,7 @@ export class ControlCalidad {
    * usuario vetado), pero con lo que se vio en el pedazo. No va a descartados: no llegó ningún archivo entero.
    */
   porMuestra(t: TrackProgress, m: Pick<RevisionCalidad, 'nota' | 'es'> & { motivo: MotivoTrucho }, deOtraFuente = false) {
-    if (t.fuente && (m.motivo === 'inflado' || m.motivo === 'sinPerdidaFalso')) this.o.fama?.(t.fuente, { tipo: 'trucha', archivo: t.archivo }, t)
+    if (t.fuente && (m.motivo === 'inflado' || m.motivo === 'sinPerdidaFalso')) this.o.fama?.(t.fuente, { tipo: 'trucha', archivo: t.archivo }, t, m.nota ?? null)
     this.cortada(t, deOtraFuente, (c) => ({ enMuestra: (c.enMuestra ?? 0) + 1, motivo: m.motivo, nota: m.nota, es: m.es, muestra: true }))
   }
 

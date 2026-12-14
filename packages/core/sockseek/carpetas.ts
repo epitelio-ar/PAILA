@@ -234,10 +234,25 @@ export function infoDisco(carpeta: string): Disco {
 export async function infoDiscoLuego(carpeta: string): Promise<Disco> {
   const letra = /^([a-z]):/i.exec(path.parse(path.resolve(carpeta)).root)?.[1]?.toUpperCase()
   if (letra && process.platform === 'win32' && !cache.has(letra)) {
-    const ps = `$v = Get-Volume -DriveLetter ${letra} -ErrorAction SilentlyContinue; $d = Get-Partition -DriveLetter ${letra} -ErrorAction SilentlyContinue | Get-Disk -ErrorAction SilentlyContinue; "$($d.BusType)|$($v.DriveType)|$($v.FileSystemLabel)"`
-    const out = await new Promise<string>((r) => execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8', windowsHide: true, timeout: 15_000 }, (_e, o) => r(String(o ?? ''))))
-    const [bus = '', tipo = '', etiqueta = ''] = out.trim().split('|')
-    cache.set(letra, { etiqueta: etiqueta.trim() || null, externo: esExterno(bus.trim(), tipo.trim()) })
+    // dos pedidos a la vez del mismo disco (NAPIA al abrir: por detrás y la pantalla) esperan la misma respuesta
+    let p = preguntando.get(letra)
+    if (!p) {
+      const ps = `$v = Get-Volume -DriveLetter ${letra} -ErrorAction SilentlyContinue; $d = Get-Partition -DriveLetter ${letra} -ErrorAction SilentlyContinue | Get-Disk -ErrorAction SilentlyContinue; "$($d.BusType)|$($v.DriveType)|$($v.FileSystemLabel)"`
+      p = new Promise<void>((r) => execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8', windowsHide: true, timeout: 15_000 }, (_e, o) => {
+        const [bus = '', tipo = '', etiqueta = ''] = String(o ?? '').trim().split('|')
+        cache.set(letra, { etiqueta: etiqueta.trim() || null, externo: esExterno(bus.trim(), tipo.trim()) })
+        r()
+      })).finally(() => preguntando.delete(letra))
+      preguntando.set(letra, p)
+    }
+    await p
   }
   return infoDisco(carpeta)
+}
+const preguntando = new Map<string, Promise<void>>()
+
+/** ¿Se le está preguntando a Windows por el disco de esa carpeta (`infoDiscoLuego`)? Mientras, `infoDisco` lo preguntaría otra vez, parado. */
+export function discoPreguntando(carpeta: string): boolean {
+  const letra = /^([a-z]):/i.exec(path.parse(path.resolve(carpeta)).root)?.[1]?.toUpperCase()
+  return !!letra && preguntando.has(letra)
 }

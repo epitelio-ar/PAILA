@@ -19,6 +19,7 @@ export const POR_TIEMPO: Record<string, number> = {
   'tests/inspector.test.ts': 7,
   'tests/napia-carpetas.test.ts': 9,
   'tests/napia-opciones.test.ts': 14,
+  'tests/separar-modelos.test.ts': 36, // medido el 14/12 con la PC cargada
 }
 
 /** Todos los pesados, en orden alfabético (rutas desde la raíz del proyecto, como las quiere vitest). */
@@ -28,7 +29,7 @@ export const PESADOS: string[] = [
   'tests/calidad-corte.test.ts', 'tests/calidad-repaso.test.ts', 'tests/calidad-restos.test.ts', 'tests/carry-celular.test.ts',
   'tests/carry.test.ts', 'tests/changes-antes.test.ts', 'tests/changes.test.ts', 'tests/chequeo.test.ts',
   'tests/choques.test.ts', 'tests/chromaprint.test.ts', 'tests/comprimidos-papelera.test.ts', 'tests/comprimidos.test.ts',
-  'tests/convert.test.ts', 'tests/core.test.ts', 'tests/deshacer-cadena.test.ts', 'tests/deshacer-mayusculas.test.ts',
+  'tests/control-empaquetado.test.ts', 'tests/convert.test.ts', 'tests/core.test.ts', 'tests/deshacer-cadena.test.ts', 'tests/deshacer-mayusculas.test.ts',
   'tests/desorden.test.ts', 'tests/disco-desconectado.test.ts', 'tests/dj-memoria.test.ts', 'tests/djexport.test.ts',
   'tests/duplicados-ninguna.test.ts', 'tests/duplicados-pedazos.test.ts', 'tests/duplicados-sonido.test.ts',
   'tests/dups-trampa.test.ts', 'tests/energia-estilo.test.ts', 'tests/enginedj.test.ts', 'tests/errores-conocidos.test.ts',
@@ -48,7 +49,7 @@ export const PESADOS: string[] = [
   'tests/queue.test.ts', 'tests/reanalysis.test.ts', 'tests/recortar-archivo.test.ts', 'tests/recortar-silencios.test.ts',
   'tests/recovery.test.ts', 'tests/rekordbox-pro.test.ts', 'tests/rekordbox.test.ts', 'tests/replace.test.ts',
   'tests/respaldo-liviano.test.ts', 'tests/restos-organizar.test.ts', 'tests/revision-internet.test.ts', 'tests/revision.test.ts', 'tests/roots.test.ts',
-  'tests/separar-voz.test.ts', 'tests/silencios.test.ts', 'tests/sonido-reemplazos.test.ts', 'tests/space.test.ts',
+  'tests/separar-modelos.test.ts', 'tests/separar-voz.test.ts', 'tests/silencios.test.ts', 'tests/sonido-reemplazos.test.ts', 'tests/space.test.ts',
   'tests/tags-formats.test.ts', 'tests/tags-varios-valores.test.ts', 'tests/tapas-volumen.test.ts',
   'tests/textosidioma.test.ts', 'tests/tidy-pendrive.test.ts', 'tests/tidy-supervisada.test.ts', 'tests/tidy.test.ts',
   'tests/trackid.test.ts', 'tests/trackinfo.test.ts', 'tests/tracklist-base.test.ts', 'tests/trash.test.ts', 'tests/usabilidad-2b.test.ts',

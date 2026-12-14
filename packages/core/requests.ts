@@ -25,6 +25,7 @@ import { syncArrived } from './requests-sync'
 import { notaDesde } from './nota-desde'
 import { addVersion, dropVersion, othersUse, sameName, updateItems, versionOf, versionPairs } from './requests-update'
 import { Q } from './wanted.textos'
+import { marcaBase } from './marca-base'
 
 const LOSSLESS = new Set(['flac', 'wav', 'aiff', 'aif', 'alac', 'ape', 'wv', 'tta'])
 /** Lo seguro (entra solo): mismo ISRC, misma ruta, mismo archivo en otra carpeta, la misma huella, mismos artistas y título (exacto) o llegó por la Bandeja. */
@@ -273,10 +274,18 @@ export class Requests {
 
   // ---------- lo que llega por la Bandeja ----------
 
-  /** Lo que faltaba y llegó por la Bandeja entra solo a la playlist del pedido (core/requests-sync.ts). Devuelve cuántos entraron. */
+  /**
+   * Lo que faltaba y llegó por la Bandeja entra solo a la playlist del pedido (core/requests-sync.ts). Devuelve cuántos entraron. Si la
+   * base no cambió desde la última vez (y pasó menos de un minuto), revisar de nuevo no encuentra nada: Sonido lo pedía en cada entrada
+   * y costaba ~0,4 s con lo que llegó sin pareja (banco de velocidad del 14/12).
+   */
   sync(): number {
-    return syncArrived(this.db, { rows: () => this.rows(), saved: (id) => this.saved(id), matcher: () => this.matcher([]), settle: (s) => this.settle(s) })
+    if (this.revisado && this.revisado.marca === marcaBase(this.db) && Date.now() - this.revisado.at < 60_000) return 0
+    const n = syncArrived(this.db, { rows: () => this.rows(), saved: (id) => this.saved(id), matcher: () => this.matcher([]), settle: (s) => this.settle(s) })
+    this.revisado = { marca: marcaBase(this.db), at: Date.now() }
+    return n
   }
+  private revisado: { marca: string; at: number } | null = null
 
   // ---------- leer, deshacer, Historial ----------
 

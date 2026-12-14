@@ -5,7 +5,11 @@
 // (core/tidyworker.ts) y la cuenta de las carpetas se hace una sola vez por pedido.
 // Tildar, decidir y elegir la regla trababan ~0,9 s por clic recalculando las carpetas (08/12): ahora el plan va en otro hilo
 // (electron/plan-hilo.ts); la lista contesta ya con el plan de antes y, cuando llega el nuevo, avisa ('ordenar:listo') y se relee.
+// Entrar a Ordenar tardaba 6,7 s en mostrar algo, también la segunda vez (banco de velocidad del 14/12): leer no calcula las carpetas
+// (la pantalla muestra lo guardado mientras arma) y, si la base no cambió desde la última vez, armar no rehace nada.
 import { anotarFalla } from '@paila/core/fallas'
+import { marcaBase } from '@paila/core/marca-base'
+import { UltimoArmado } from '@paila/core/ultimo-armado'
 import path from 'node:path'
 import { pedido } from '../pedidos'
 import { leerRevision } from '@paila/core/revision'
@@ -36,10 +40,11 @@ export function registerOrdenar(c: Ctx) {
   }
   // el último plan de carpetas, con la marca de la base cuando se calculó: si la base cambió, sirve igual mientras llega el nuevo
   const planes = planEnHilo(c)
-  const firma = () => `${(db.prepare('SELECT total_changes() AS t').get() as { t: number }).t}|${(db.prepare('SELECT data_version AS v FROM pragma_data_version').get() as { v: number }).v}`
+  const firma = () => marcaBase(db)
   let cache: { firma: string; plan: OrganizePlan } | null = null
   const planGuardado = () => {
-    if (!cache || modoCarpetas(db) !== 'regla') return undefined // la primera vez se calcula acá
+    if (modoCarpetas(db) !== 'regla') return undefined
+    if (!cache) return null // todavía no se armó: sin la cuenta (la trae armar, en el hilo; antes se hacía acá y trababa ~1 s)
     if (cache.firma !== firma() && !calc) void recalcular(false)
     return cache.plan
   }
@@ -78,14 +83,20 @@ export function registerOrdenar(c: Ctx) {
   }
   // dos pedidos de armar a la vez (entrar y volver a entrar rápido) esperan al mismo
   let armando: Promise<RevisionOrdenar> | null = null
+  // lo último armado (core/ultimo-armado.ts): si la base, las carpetas conectadas y el idioma no cambiaron, armar de nuevo da lo mismo
+  const armado = new UltimoArmado<OrganizePlan | null>(() => `${firma()}|${lib.roots().map((r) => `${r.id}${r.available ? '+' : '-'}`).join(',')}|${idioma()}`)
   const armar = () => (armando ??= (async () => {
+    const ya = armado.vigente()
+    if (ya) return leer(ya.plan)
     armarRepetidos(db)
     const p = await nombres()
     sumarNombres(deps(), p)
     await respirar()
     const plan = cerrarArmado(deps(), modoCarpetas(db) === 'regla' ? await planNuevo() : undefined)
     await respirar()
-    return leer(plan)
+    const r = leer(plan)
+    armado.anotar(plan)
+    return r
   })().finally(() => { armando = null }))
   const net = internetDeOrdenar(c, armar, () => c.send('ordenar:listo', null))
 
@@ -95,7 +106,8 @@ export function registerOrdenar(c: Ctx) {
     let r = await armar()
     if (!net.corriendo()) net.correr(true)
     // armada entera y sin nada para mostrar: lo que llegó ya está ordenado y deja de contar como nuevo (core/ordenar-nuevos.ts)
-    if (revisionAlDia(r) && !net.corriendo()) { marcarOrdenado(db); r = { ...r, nuevos: 0 } }
+    // la marca de «ya ordenaste» no cambia lo que se arma: lo armado sigue valiendo
+    if (revisionAlDia(r) && !net.corriendo()) { armado.sinCambiar(() => marcarOrdenado(db)); r = { ...r, nuevos: 0 } }
     return { ...r, internet: { ...r.internet, buscando: net.corriendo() } }
   })
   // destildar un nombre cambia adónde va el tema: las carpetas se vuelven a calcular

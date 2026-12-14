@@ -36,7 +36,7 @@ async function correr(i: SockseekInfo, exe: string, texto: string, corte: AbortS
   if (corte.aborted) { t?.terminado(); return '' }
   return new Promise((listo) => {
     // por el servidor: con la clave de esta sesión (en el ambiente) y sin opciones que corran comandos (revisión del 13/12, M1)
-    const p = spawn(exe, [...(t?.args ?? []), ...(t ? sinComandos(argsRed(texto)) : argsRed(texto)), ...extraArgs()], { cwd: app.getPath('userData'), env: t?.env ?? process.env, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
+    const p = spawn(exe, [...(t?.args ?? []), ...(t ? sinComandos(argsRed(texto, !!i.repite)) : argsRed(texto, !!i.repite)), ...extraArgs()], { cwd: app.getPath('userData'), env: t?.env ?? process.env, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
     let salida = ''
     const matar = () => { void (t ? Promise.race([t.cancelar(), new Promise((r) => setTimeout(r, 5_000))]) : Promise.resolve()).then(() => { if (p.pid) killTree(p.pid) }) }
     const reloj = setTimeout(matar, TOPE)

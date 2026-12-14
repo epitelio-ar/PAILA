@@ -16,6 +16,9 @@ import net from 'node:net'
 import path from 'node:path'
 import readline from 'node:readline'
 import { killTree } from './run'
+import { adentroDe, hechoDe, type EstadoApi } from './servidor-estado'
+
+export { adentroDe, hechoDe }
 
 export type EstadoServidor = 'apagado' | 'arrancando' | 'listo' | 'echado' | 'roto'
 
@@ -49,31 +52,6 @@ export interface ServidorDeps {
    * red», que no pide puerto) antes de usar el servidor como está (ms). Revisión del 13/12, m3.
    */
   esperaLibre?: number
-}
-
-/** Un renglón del registro del servidor: «2026-12-13 18:59:14 [error] [soulseek] mensaje» (la fecha puede faltar). */
-const RENGLON = /^(?:\d{4}-\d\d-\d\d \d\d:\d\d:\d\d )?\[(trace|debug|info|warn|error|critical)\] \[([a-z.]+)\] (.*)$/
-/** Lo que se reconoce: de qué parte del servidor viene y cómo EMPIEZA el mensaje (los de sockseek: SoulseekClientManager.cs y EngineSupervisor.cs). */
-const HECHOS: [Exclude<ReturnType<typeof hechoDe>, null>, string, RegExp][] = [
-  ['echado', 'soulseek', /^Soulseek server kicked this client\b/],
-  ['corte', 'soulseek', /^Connection lost\. Retrying in /],
-  ['reconecto', 'soulseek', /^Reconnected successfully\./],
-  ['entra', 'soulseek', /^Logging in as /],
-  ['permanente', 'soulseek', /^Permanent Soulseek error\b/],
-  ['motor', 'daemon', /^Engine instance failed\b/],
-  ['limite', 'soulseek', /^Search rate limit\b/i],
-  ['limite', 'jobs', /^Search rate limit\b/i],
-]
-/**
- * Qué dice una línea del registro del servidor (las mismas que cuenta scripts/conexion-larga.ts). Solo un renglón con la forma del
- * registro y el mensaje que EMPIEZA con la frase de sockseek: nunca por una frase en cualquier lado del renglón, que podría venir
- * de afuera (el nombre de un archivo o de un usuario de Soulseek; revisión del 13/12, M5).
- */
-export function hechoDe(linea: string): 'echado' | 'corte' | 'reconecto' | 'entra' | 'motor' | 'permanente' | 'limite' | null {
-  const m = RENGLON.exec(linea.trimEnd())
-  if (!m) return null
-  const [, , parte, mensaje] = m
-  return HECHOS.find(([, p, re]) => p === parte && re.test(mensaje))?.[0] ?? null
 }
 
 /** Los argumentos del servidor (sin el puerto de la API). */
@@ -143,6 +121,8 @@ export class ServidorSockseek {
   private arranque: Promise<string | null> | null = null
   private caidas = 0
   private apagando = false
+  /** Estuvo adentro de Soulseek desde que se prendió (adentroDe). */
+  private yaEntro = false
   private reloj: ReturnType<typeof setTimeout> | null = null
   /** Los trabajos que están andando (su número). */
   private readonly activos = new Set<string>()
@@ -183,7 +163,7 @@ export class ServidorSockseek {
     try {
       const puerto = await puertoLibre()
       const clave = claveNueva()
-      this.clave = clave
+      this.clave = clave; this.yaEntro = false
       const hijo = this.d.spawn(m.exe, ['daemon', '--server-port', String(puerto), ...argsMotor(m)], { cwd: this.d.carpeta, env: ambiente(process.env, clave), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
       this.hijo = hijo; this.apagando = false
       if (hijo.pid) fs.writeFileSync(this.pidArchivo, String(hijo.pid))
@@ -220,7 +200,7 @@ export class ServidorSockseek {
   private async confirmar(h: 'echado' | 'permanente' | 'motor') {
     const base = this.base, hijo = this.hijo
     if (base) {
-      const st = await this.api(base, '/api/server/status') as { soulseekClient?: { isReady?: boolean }; SoulseekClient?: { IsReady?: boolean } } | null
+      const st = await this.api(base, '/api/server/status') as EstadoApi
       if (st && (st.soulseekClient?.isReady ?? st.SoulseekClient?.IsReady) === true) return
     }
     if (this.hijo !== hijo) return // ya es otro servidor
@@ -255,6 +235,20 @@ export class ServidorSockseek {
       const r = await this.d.fetch(base + ruta, { method: metodo, headers, signal: AbortSignal.timeout(5_000) })
       return r.ok ? await r.json().catch(() => ({})) : null
     } catch { return null }
+  }
+
+  /**
+   * ¿Hay conexión con Soulseek? Con el servidor prendido, lo dice su estado (adentroDe): no hace falta abrir otra conexión para
+   * saberlo. `'sinServidor'`: no está prendido (o no contesta): quien pregunta lo averigua como antes (router.ts, hayConexion).
+   */
+  async conexion(): Promise<boolean | null | 'sinServidor'> {
+    const base = this.base
+    if (this.estado !== 'listo' || !base) return 'sinServidor'
+    const st = await this.api(base, '/api/server/status') as EstadoApi
+    if (!st || this.base !== base) return 'sinServidor'
+    const r = adentroDe(st, this.yaEntro)
+    if (r) this.yaEntro = true
+    return r
   }
 
   /** Apagarlo cuando lleva un rato sin trabajos: suelta la cuenta (por si se abre Soulseek en otro programa) y la memoria. */

@@ -18,7 +18,7 @@ import { findDuplicates } from '@paila/core/duplicates'
 import { Organizer, DEFAULT_RULE } from '@paila/core/organizer'
 import { Replacer } from '@paila/core/replace'
 import { Wanted } from '@paila/core/wanted'
-import { officialNames } from '@paila/core/official-run'
+import { officialNames } from '@paila/core/nombres-oficiales'
 import { tidy } from '@paila/core/tidy'
 import { artistParts, isSeparator, nameList } from '@paila/core/artists'
 

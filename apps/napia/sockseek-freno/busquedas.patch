@@ -1,0 +1,751 @@
+diff --git a/Soulseek.NET/src/Network/SolicitedConnectionThrottle.cs b/Soulseek.NET/src/Network/SolicitedConnectionThrottle.cs
+index c9f8628..063f9bd 100644
+--- a/Soulseek.NET/src/Network/SolicitedConnectionThrottle.cs
++++ b/Soulseek.NET/src/Network/SolicitedConnectionThrottle.cs
+@@ -24,6 +24,7 @@
+ namespace Soulseek.Network
+ {
+     using System;
++    using System.Collections.Generic;
+     using System.Threading;
+     using System.Threading.Tasks;
+ 
+@@ -38,16 +39,15 @@ namespace Soulseek.Network
+     ///     too long (losing some search results, never a download). Tunable with environment variables:
+     ///     SOULSEEK_SOLICITED_MAX (in flight, default 48), SOULSEEK_SOLICITED_PER_SECOND (default 25) and
+     ///     SOULSEEK_SOLICITED_WAIT_MS (max wait in the queue, default 6000). SOULSEEK_SOLICITED_MAX=0 turns it off.
++    ///     Since 3.1.0-napia.9 the newest request goes first (SolicitedConnectionQueue).
+     /// </remarks>
+     internal static class SolicitedConnectionThrottle
+     {
+         private static readonly int Max = Read("SOULSEEK_SOLICITED_MAX", 48);
+-        private static readonly int PerSecond = Math.Max(1, Read("SOULSEEK_SOLICITED_PER_SECOND", 25));
+-        private static readonly TimeSpan MaxWait = TimeSpan.FromMilliseconds(Read("SOULSEEK_SOLICITED_WAIT_MS", 6000));
+-        private static readonly SemaphoreSlim InFlight = new SemaphoreSlim(Math.Max(1, Max));
+-        private static readonly object SpacingLock = new object();
+-        private static DateTime nextStart = DateTime.MinValue;
+-        private static long dropped;
++        private static readonly SolicitedConnectionQueue Queue = new SolicitedConnectionQueue(
++            Math.Max(1, Max),
++            Math.Max(1, Read("SOULSEEK_SOLICITED_PER_SECOND", 25)),
++            TimeSpan.FromMilliseconds(Read("SOULSEEK_SOLICITED_WAIT_MS", 6000)));
+ 
+         /// <summary>
+         ///     Gets a value indicating whether the throttle is on.
+@@ -57,7 +57,12 @@ namespace Soulseek.Network
+         /// <summary>
+         ///     Gets how many requests were dropped since the start.
+         /// </summary>
+-        public static long Dropped => Interlocked.Read(ref dropped);
++        public static long Dropped => Queue.Dropped;
++
++        /// <summary>
++        ///     Gets how many requests are waiting for their turn.
++        /// </summary>
++        public static int Waiting => Queue.Waiting;
+ 
+         /// <summary>
+         ///     Runs <paramref name="connect"/> when there's room, or returns false if it would wait longer than allowed.
+@@ -72,50 +77,178 @@ namespace Soulseek.Network
+                 return true;
+             }
+ 
+-            var deadline = DateTime.UtcNow + MaxWait;
++            return await Queue.RunAsync(connect).ConfigureAwait(false);
++        }
+ 
+-            // spacing: reserve the next start slot; if it's past the deadline, drop without reserving it
+-            TimeSpan delay;
+-            lock (SpacingLock)
+-            {
+-                var now = DateTime.UtcNow;
+-                var start = nextStart > now ? nextStart : now;
++        private static int Read(string name, int fallback)
++            => int.TryParse(Environment.GetEnvironmentVariable(name), out var value) && value >= 0 ? value : fallback;
++    }
++
++    /// <summary>
++    ///     The queue behind <see cref="SolicitedConnectionThrottle"/>: at most <c>max</c> in flight, starts spaced to
++    ///     <c>perSecond</c>, the newest request first, and the ones that waited longer than <c>maxWait</c> dropped.
++    /// </summary>
++    /// <remarks>
++    ///     The newest first (3.1.0-napia.9): with the oldest first, a popular search (thousands of requests in its first
++    ///     seconds) booked the whole queue, and every request that came after it was dropped: the searches that went out at
++    ///     the same time, or a few seconds later, came back with one result or none (measured on 14/12/2026: "Soda Stereo - De
++    ///     Musica Ligera" found 23 people alone and 1 starting 3 s after "Daft Punk - One More Time"). Newest first, the
++    ///     backlog of the popular search is what waits, and what gets dropped is what already waited too long. It also starts
++    ///     the requests whose peer is most likely still waiting for us.
++    /// </remarks>
++    internal sealed class SolicitedConnectionQueue
++    {
++        private readonly object gate = new object();
++
++        // the newest first
++        private readonly LinkedList<Pending> waiting = new LinkedList<Pending>();
++        private readonly SemaphoreSlim inFlight;
++        private readonly TimeSpan spacing;
++        private readonly TimeSpan maxWait;
++        private readonly Func<DateTime> now;
++        private bool pumping;
++        private DateTime nextStart = DateTime.MinValue;
++        private long dropped;
++
++        /// <summary>
++        ///     Initializes a new instance of the <see cref="SolicitedConnectionQueue"/> class.
++        /// </summary>
++        /// <param name="max">How many in flight at most.</param>
++        /// <param name="perSecond">How many starts per second at most.</param>
++        /// <param name="maxWait">How long a request can wait for its turn.</param>
++        /// <param name="now">The clock (for tests).</param>
++        public SolicitedConnectionQueue(int max, int perSecond, TimeSpan maxWait, Func<DateTime> now = null)
++        {
++            inFlight = new SemaphoreSlim(Math.Max(1, max));
++            spacing = TimeSpan.FromSeconds(1.0 / Math.Max(1, perSecond));
++            this.maxWait = maxWait;
++            this.now = now ?? (() => DateTime.UtcNow);
++        }
+ 
+-                if (start > deadline)
++        /// <summary>
++        ///     Gets how many requests were dropped since the start.
++        /// </summary>
++        public long Dropped => Interlocked.Read(ref dropped);
++
++        /// <summary>
++        ///     Gets how many requests are waiting for their turn.
++        /// </summary>
++        public int Waiting
++        {
++            get
++            {
++                lock (gate)
+                 {
+-                    Interlocked.Increment(ref dropped);
+-                    return false;
++                    return waiting.Count;
+                 }
++            }
++        }
++
++        /// <summary>
++        ///     Runs <paramref name="connect"/> when its turn comes, or returns false if it waited longer than allowed.
++        /// </summary>
++        /// <param name="connect">The connection attempt.</param>
++        /// <returns>False if the request was dropped.</returns>
++        public Task<bool> RunAsync(Func<Task> connect)
++        {
++            var pending = new Pending(connect, now());
++            bool start;
+ 
+-                nextStart = start + TimeSpan.FromSeconds(1.0 / PerSecond);
+-                delay = start - now;
++            lock (gate)
++            {
++                waiting.AddFirst(pending);
++                start = !pumping;
++                pumping = true;
+             }
+ 
+-            if (delay > TimeSpan.Zero)
++            if (start)
+             {
+-                await Task.Delay(delay).ConfigureAwait(false);
++                _ = Task.Run(PumpAsync);
+             }
+ 
+-            var remaining = deadline - DateTime.UtcNow;
++            return pending.Done.Task;
++        }
+ 
+-            if (!await InFlight.WaitAsync(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero).ConfigureAwait(false))
++        private async Task PumpAsync()
++        {
++            while (true)
+             {
+-                Interlocked.Increment(ref dropped);
+-                return false;
++                var wait = nextStart - now();
++
++                if (wait > TimeSpan.Zero)
++                {
++                    await Task.Delay(wait).ConfigureAwait(false);
++                }
++
++                await inFlight.WaitAsync().ConfigureAwait(false);
++                Pending next;
++
++                lock (gate)
++                {
++                    DropExpired();
++
++                    if (waiting.Count == 0)
++                    {
++                        pumping = false;
++                        inFlight.Release();
++                        return;
++                    }
++
++                    next = waiting.First.Value;
++                    waiting.RemoveFirst();
++                }
++
++                // keeps the average when the timer fires late, without a burst after a quiet while
++                var started = now();
++                nextStart = started - nextStart > spacing ? started + spacing : nextStart + spacing;
++                _ = RunOneAsync(next);
+             }
++        }
+ 
++        private async Task RunOneAsync(Pending pending)
++        {
+             try
+             {
+-                await connect().ConfigureAwait(false);
+-                return true;
++                await pending.Connect().ConfigureAwait(false);
++                pending.Done.TrySetResult(true);
++            }
++            catch (Exception ex)
++            {
++                pending.Done.TrySetException(ex);
+             }
+             finally
+             {
+-                InFlight.Release();
++                inFlight.Release();
+             }
+         }
+ 
+-        private static int Read(string name, int fallback)
+-            => int.TryParse(Environment.GetEnvironmentVariable(name), out var value) && value >= 0 ? value : fallback;
++        // the oldest are at the end
++        private void DropExpired()
++        {
++            var limit = now() - maxWait;
++
++            while (waiting.Last != null && waiting.Last.Value.Arrived < limit)
++            {
++                var old = waiting.Last.Value;
++                waiting.RemoveLast();
++                Interlocked.Increment(ref dropped);
++                old.Done.TrySetResult(false);
++            }
++        }
++
++        private sealed class Pending
++        {
++            public Pending(Func<Task> connect, DateTime arrived)
++            {
++                Connect = connect;
++                Arrived = arrived;
++            }
++
++            public Func<Task> Connect { get; }
++
++            public DateTime Arrived { get; }
++
++            public TaskCompletionSource<bool> Done { get; } = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
++        }
+     }
+ }
+diff --git a/Soulseek.NET/src/SolicitedConnections.cs b/Soulseek.NET/src/SolicitedConnections.cs
+new file mode 100644
+index 0000000..e1ecd1b
+--- /dev/null
++++ b/Soulseek.NET/src/SolicitedConnections.cs
+@@ -0,0 +1,44 @@
++// <copyright file="SolicitedConnections.cs" company="Bllly Shears">
++//     Copyright (c) 2026 Bllly Shears.
++//
++//     This program is free software: you can redistribute it and/or modify
++//     it under the terms of the GNU General Public License as published by
++//     the Free Software Foundation, version 3.
++//
++//     This program is distributed in the hope that it will be useful,
++//     but WITHOUT ANY WARRANTY; without even the implied warranty of
++//     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++//     GNU General Public License for more details.
++//
++//     You should have received a copy of the GNU General Public License
++//     along with this program.  If not, see https://www.gnu.org/licenses/.
++//
++//     This program is distributed with Additional Terms pursuant to Section 7
++//     of the GPLv3.  See the LICENSE file in the root directory of this
++//     project for the complete terms and conditions.
++//
++//     SPDX-FileCopyrightText: Bllly Shears
++//     SPDX-License-Identifier: GPL-3.0-only
++// </copyright>
++
++namespace Soulseek
++{
++    using Soulseek.Network;
++
++    /// <summary>
++    ///     NAPIA patch (3.1.0-napia.9): what the throttle of server-solicited peer connections has dropped and has waiting, so a
++    ///     search can tell results that were lost to it from people who do not have the file.
++    /// </summary>
++    public static class SolicitedConnections
++    {
++        /// <summary>
++        ///     Gets how many peers' requests to connect (mostly search results) were dropped since the start.
++        /// </summary>
++        public static long Dropped => SolicitedConnectionThrottle.Dropped;
++
++        /// <summary>
++        ///     Gets how many of those requests are waiting for their turn.
++        /// </summary>
++        public static int Waiting => SolicitedConnectionThrottle.Waiting;
++    }
++}
+diff --git a/Soulseek.NET/tests/Soulseek.Tests.Unit/Network/SolicitedConnectionQueueTests.cs b/Soulseek.NET/tests/Soulseek.Tests.Unit/Network/SolicitedConnectionQueueTests.cs
+new file mode 100644
+index 0000000..6389ade
+--- /dev/null
++++ b/Soulseek.NET/tests/Soulseek.Tests.Unit/Network/SolicitedConnectionQueueTests.cs
+@@ -0,0 +1,89 @@
++// <copyright file="SolicitedConnectionQueueTests.cs" company="Bllly Shears">
++//     Copyright (c) 2026 Bllly Shears.
++//
++//     This program is free software: you can redistribute it and/or modify
++//     it under the terms of the GNU General Public License as published by
++//     the Free Software Foundation, version 3.
++//
++//     This program is distributed in the hope that it will be useful,
++//     but WITHOUT ANY WARRANTY; without even the implied warranty of
++//     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++//     GNU General Public License for more details.
++//
++//     You should have received a copy of the GNU General Public License
++//     along with this program.  If not, see https://www.gnu.org/licenses/.
++//
++//     This program is distributed with Additional Terms pursuant to Section 7
++//     of the GPLv3.  See the LICENSE file in the root directory of this
++//     project for the complete terms and conditions.
++//
++//     SPDX-FileCopyrightText: Bllly Shears
++//     SPDX-License-Identifier: GPL-3.0-only
++// </copyright>
++
++namespace Soulseek.Tests.Unit
++{
++    using System;
++    using System.Collections.Generic;
++    using System.Threading.Tasks;
++    using Soulseek.Network;
++    using Xunit;
++
++    public class SolicitedConnectionQueueTests
++    {
++        [Trait("Category", "SolicitedConnectionQueue")]
++        [Fact(DisplayName = "The newest request goes first (NAPIA patch, 3.1.0-napia.9)")]
++        public async Task Newest_Request_Goes_First()
++        {
++            var queue = new SolicitedConnectionQueue(max: 1, perSecond: 1000, maxWait: TimeSpan.FromSeconds(30));
++            var hold = new TaskCompletionSource<bool>();
++            var order = new List<string>();
++
++            // the first takes the only slot; the rest wait
++            var first = queue.RunAsync(() => hold.Task);
++            await WaitUntil(() => queue.Waiting == 0);
++            var rest = new List<Task<bool>>();
++            foreach (var name in new[] { "old", "middle", "new" })
++            {
++                rest.Add(queue.RunAsync(() => { lock (order) { order.Add(name); } return Task.CompletedTask; }));
++            }
++
++            Assert.Equal(3, queue.Waiting);
++            hold.SetResult(true);
++            Assert.True(await first);
++            Assert.All(await Task.WhenAll(rest), Assert.True);
++            Assert.Equal(new[] { "new", "middle", "old" }, order);
++            Assert.Equal(0, queue.Dropped);
++        }
++
++        [Trait("Category", "SolicitedConnectionQueue")]
++        [Fact(DisplayName = "What waited longer than allowed is dropped, not started")]
++        public async Task Expired_Request_Is_Dropped()
++        {
++            var now = new DateTime(2026, 12, 14, 4, 0, 0, DateTimeKind.Utc);
++            var queue = new SolicitedConnectionQueue(max: 1, perSecond: 1000, maxWait: TimeSpan.FromSeconds(6), now: () => now);
++            var hold = new TaskCompletionSource<bool>();
++            var started = false;
++
++            var first = queue.RunAsync(() => hold.Task);
++            await WaitUntil(() => queue.Waiting == 0);
++            var late = queue.RunAsync(() => { started = true; return Task.CompletedTask; });
++
++            now = now.AddSeconds(7);
++            hold.SetResult(true);
++
++            Assert.True(await first);
++            Assert.False(await late);
++            Assert.False(started);
++            Assert.Equal(1, queue.Dropped);
++        }
++
++        private static async Task WaitUntil(Func<bool> condition)
++        {
++            for (var i = 0; i < 200 && !condition(); i++)
++            {
++                await Task.Delay(10);
++            }
++        }
++    }
++}
+diff --git a/sockseek/README.md b/sockseek/README.md
+index aa7d62b..e642a64 100644
+--- a/sockseek/README.md
++++ b/sockseek/README.md
+@@ -1048,6 +1048,13 @@ sockseek daemon                 Start the HTTP/SignalR daemon instead of running
+ --wildcard-retry                If a search finds nothing at all, retry it once with a
+                                 wildcard on every word (*rince *urple *ain): the server
+                                 drops searches with some words (NAPIA build)
++--retry-starved                 If a search comes back with few results (or none
++                                preferred) while
++                                answers were being dropped (another search's flood),
++                                search it again once they catch up (NAPIA build)
++--search-gap <ms>               Least time between the starts of two searches, so a
++                                popular one does not leave the rest without answers
++                                (NAPIA build; default: 0)
+ --announced-check               Check what each result announces before choosing: a lossy
+                                 file counts at the bitrate its size and length allow, and
+                                 results whose data do not add up (cut short, lossless at a
+diff --git a/sockseek/Sockseek.Cli/Help.Content.cs b/sockseek/Sockseek.Cli/Help.Content.cs
+index 73d32a6..aa4f5c6 100644
+--- a/sockseek/Sockseek.Cli/Help.Content.cs
++++ b/sockseek/Sockseek.Cli/Help.Content.cs
+@@ -122,6 +122,13 @@ public static partial class Help
+     --wildcard-retry                If a search finds nothing at all, retry it once with a
+                                     wildcard on every word (*rince *urple *ain): the server
+                                     drops searches with some words (NAPIA build)
++    --retry-starved                 If a search comes back with few results (or none
++                                    preferred) while
++                                    answers were being dropped (another search's flood),
++                                    search it again once they catch up (NAPIA build)
++    --search-gap <ms>               Least time between the starts of two searches, so a
++                                    popular one does not leave the rest without answers
++                                    (NAPIA build; default: 0)
+     --announced-check               Check what each result announces before choosing: a lossy
+                                     file counts at the bitrate its size and length allow, and
+                                     results whose data do not add up (cut short, lossless at a
+diff --git a/sockseek/Sockseek.Core/Search/Searcher.cs b/sockseek/Sockseek.Core/Search/Searcher.cs
+index 849d7ce..5965e65 100644
+--- a/sockseek/Sockseek.Core/Search/Searcher.cs
++++ b/sockseek/Sockseek.Core/Search/Searcher.cs
+@@ -1,3 +1,6 @@
++// Modified 2026-12-14 by Bllly Shears for NAPIA: with --retry-starved, a search that comes back with few results while the
++// throttle of solicited connections was dropping peers' requests is searched again once (StarvedResults, ThrottleDropped), one
++// such retry at a time, alone (no other search starts meanwhile) and when the throttle is quiet; with --search-gap, two searches never start closer than that (SearchGap).
+ // Modified 2026-12-11 by Bllly Shears for NAPIA: users the notes file says to ignore are dropped as they answer, and the song search logs how many
+ // results went last as doubtful (AnnouncedData).
+ // Modified 2026-12-10 by Bllly Shears for NAPIA: with --wildcard-retry, a search that finds nothing at all is retried once with a
+@@ -594,7 +597,7 @@ public partial class Searcher : IDisposable
+             responseHandler(response);
+         }
+ 
+-        bool wildcardTried = false;
++        bool wildcardTried = false, starvedTried = false;
+         for (int i = 0; i < batches.Count; i++)
+         {
+             // TODO: Gotta think about advancing when raw results exist but none
+@@ -603,10 +606,43 @@ public partial class Searcher : IDisposable
+                 break;
+ 
+             int before = Volatile.Read(ref rawFiles);
++            long droppedBefore = ThrottleDropped();
+             await Task.WhenAll(batches[i].Select(attempt => DoSearch(
+                 attempt.Query,
+                 getSearchOptions(attempt.Timeout, attempt.Conditions, search.PreferredCond),
+-                Counting, ct, onSearch, ownerJob)));
++                Counting, ct, onSearch, ownerJob, search.SearchGapMs)));
++
++            // NAPIA: few results while the throttle was dropping the requests of peers that had answered (another search's
++            // flood: several searches at once, often at the start of a list). Those are results lost, not people without the
++            // song: searched again once, when the throttle has caught up (--retry-starved; measured on 14/12/2026).
++            // One such retry at a time and alone: no other search of this process starts until it ends (several starved
++            // searches retried together, or next to new ones, lost their answers again: measured on 14/12/2026), and only
++            // when the throttle has been quiet for a moment. Also with more results, when none of them is what is preferred (a
++            // song few people have in FLAC, answering among a popular search's flood, came back with MP3s only: 14/12/2026).
++            if (search.RetryStarved && !starvedTried && ThrottleDropped() > droppedBefore
++                && (results.Count < StarvedResults || !results.Values.Any(x => ConditionSatisfactionPolicy.SearchFileSatisfies(search.PreferredCond, x.Item1, x.Item2, query, search))))
++            {
++                starvedTried = true;
++                var token = ct ?? CancellationToken.None;
++                await StarvedRetries.WaitAsync(token);
++                var alone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++                lock (SoloLock) soloRetry = alone;
++                try
++                {
++                    await WaitForThrottle(token);
++                    SockseekLog.Soulseek.Info($"{results.Count} results (few, or none preferred) for '{batches[i][0].Query.SearchText}' while answers were being dropped: searching again");
++                    await Task.WhenAll(batches[i].Select(attempt => DoSearch(
++                        attempt.Query,
++                        getSearchOptions(attempt.Timeout, attempt.Conditions, search.PreferredCond),
++                        Counting, ct, onSearch, ownerJob, search.SearchGapMs, retryAlone: true)));
++                }
++                finally
++                {
++                    lock (SoloLock) soloRetry = null;
++                    alone.TrySetResult();
++                    StarvedRetries.Release();
++                }
++            }
+ 
+             // NAPIA: not a single file came back. For a song people share, that is the server dropping the search because of
+             // some word in it: the same words with a wildcard ("*orillaz *eel *ood inc") get through. Once per song (--wildcard-retry).
+@@ -623,7 +659,59 @@ public partial class Searcher : IDisposable
+             await Task.WhenAll(retry.Select(x => DoSearch(
+                 SearchQuery.FromText(x.text),
+                 getSearchOptions(x.attempt.Timeout, x.attempt.Conditions, search.PreferredCond),
+-                Counting, ct, onSearch, ownerJob)));
++                Counting, ct, onSearch, ownerJob, search.SearchGapMs)));
++        }
++    }
++
++    /// <summary>
++    ///     NAPIA: under this many results (or with none preferred), a search that lost answers to the throttle is searched again (--retry-starved).
++    /// </summary>
++    internal const int StarvedResults = 10;
++
++    /// <summary>
++    ///     NAPIA: how many peers' requests the throttle of solicited connections has dropped, and how many are waiting (Soulseek.NET
++    ///     with the NAPIA patch). Replaceable for tests.
++    /// </summary>
++    internal Func<long> ThrottleDropped { get; set; } = () => SolicitedConnections.Dropped;
++    internal Func<int> ThrottleWaiting { get; set; } = () => SolicitedConnections.Waiting;
++
++    /// <summary>NAPIA: how long a starved search waits for the throttle to catch up before searching again (ms).</summary>
++    internal int StarvedWaitMs { get; set; } = 8000;
++
++    /// <summary>NAPIA: one starved retry at a time, in the whole process (the throttle is one for every search).</summary>
++    private static readonly SemaphoreSlim StarvedRetries = new(1, 1);
++
++    /// <summary>NAPIA: while a starved retry runs, the other searches wait to start (DoSearch).</summary>
++    private static readonly object SoloLock = new();
++    private static TaskCompletionSource? soloRetry;
++
++    // quiet: nothing waiting in the throttle and nothing dropped for a second (or StarvedWaitMs, whichever comes first)
++    private async Task WaitForThrottle(CancellationToken ct)
++    {
++        var until = DateTime.UtcNow.AddMilliseconds(StarvedWaitMs);
++        long dropped = ThrottleDropped();
++        var quietSince = DateTime.UtcNow;
++        while (DateTime.UtcNow < until)
++        {
++            long now = ThrottleDropped();
++            if (now != dropped || ThrottleWaiting() > 0) { dropped = now; quietSince = DateTime.UtcNow; }
++            else if (DateTime.UtcNow - quietSince >= TimeSpan.FromSeconds(1)) return;
++            await Task.Delay(100, ct);
++        }
++    }
++
++    /// <summary>NAPIA (--search-gap): when the next search of this process may start (one gate for every search: the throttle is one).</summary>
++    private static readonly object SearchGapLock = new();
++    private static DateTime nextSearchStart = DateTime.MinValue;
++
++    internal static TimeSpan SearchGap(int gapMs, DateTime now)
++    {
++        if (gapMs <= 0) return TimeSpan.Zero;
++        lock (SearchGapLock)
++        {
++            var start = nextSearchStart > now ? nextSearchStart : now;
++            nextSearchStart = start.AddMilliseconds(gapMs);
++            return start - now;
+         }
+     }
+ 
+@@ -638,8 +726,13 @@ public partial class Searcher : IDisposable
+             .Select(term => term.Length >= 3 && term[0] != '*' && term[0] != '-' ? "*" + term[1..] : term));
+ 
+     private async Task DoSearch(SearchQuery query, SearchOptions opts, Action<SearchResponse> rHandler,
+-        CancellationToken? ct = null, Action? onSearch = null, Job? ownerJob = null)
++        CancellationToken? ct = null, Action? onSearch = null, Job? ownerJob = null, int gapMs = 0, bool retryAlone = false)
+     {
++        // NAPIA (--retry-starved): a starved search is being retried alone; this one starts after it (before taking its place in the rate limit)
++        Task? solo;
++        lock (SoloLock) solo = retryAlone ? null : soloRetry?.Task;
++        if (solo != null)
++            await solo.WaitAsync(ct ?? CancellationToken.None);
+         await rateSemaphore.WaitAsync(
+             () =>
+             {
+@@ -653,6 +746,10 @@ public partial class Searcher : IDisposable
+                 searchEvents.RaiseSearchResumed();
+             },
+             ct ?? CancellationToken.None);
++        // NAPIA (--search-gap): never two searches starting together
++        var gap = SearchGap(gapMs, DateTime.UtcNow);
++        if (gap > TimeSpan.Zero)
++            await Task.Delay(gap, ct ?? CancellationToken.None);
+         ownerJob?.UpdateActivity(JobActivityPhase.Searching);
+         onSearch?.Invoke();
+         await SoulseekSearchRunner.RunAsync(client, query, opts, rHandler, ct ?? CancellationToken.None);
+diff --git a/sockseek/Sockseek.Core/Settings/SearchSettings.cs b/sockseek/Sockseek.Core/Settings/SearchSettings.cs
+index 2a05094..fd87fd0 100644
+--- a/sockseek/Sockseek.Core/Settings/SearchSettings.cs
++++ b/sockseek/Sockseek.Core/Settings/SearchSettings.cs
+@@ -1,4 +1,5 @@
+ // Modified 2026-12-10 by Bllly Shears for NAPIA: --wildcard-retry (WildcardRetry).
++// Modified 2026-12-14 by Bllly Shears for NAPIA: --retry-starved (RetryStarved) and --search-gap (SearchGapMs).
+ // Modified 2026-12-11 by Bllly Shears for NAPIA: --announced-check (AnnouncedCheck) and --user-notes (UserNotes).
+ using System.ComponentModel.DataAnnotations;
+ using Sockseek.Core.Services;
+@@ -175,6 +176,16 @@ public class SearchSettings
+     [SettingOption("--wcr", "--wildcard-retry")]
+     public bool WildcardRetry { get; set; }
+ 
++    /// NAPIA: a search that comes back with few results while the throttle of solicited connections was dropping peers'
++    /// requests (another search's flood) is searched again once, when the throttle catches up (Searcher.RunSearches).
++    [SettingOption("--retry-starved")]
++    public bool RetryStarved { get; set; }
++
++    /// NAPIA: the least time between the starts of two searches of this process, in ms (0: none). Searches that start together
++    /// share the throttle of solicited connections and a popular one leaves the others without answers (Searcher.DoSearch).
++    [SettingOption("--search-gap")]
++    public int SearchGapMs { get; set; }
++
+     /// NAPIA: check what each result announces (size against bitrate and length, sample rate) before choosing it (AnnouncedData).
+     [SettingOption("--announced-check")]
+     public bool AnnouncedCheck { get; set; }
+diff --git a/sockseek/Sockseek.Core.Tests/SearchFallbackTests.cs b/sockseek/Sockseek.Core.Tests/SearchFallbackTests.cs
+index 6ce9d7d..aba52ea 100644
+--- a/sockseek/Sockseek.Core.Tests/SearchFallbackTests.cs
++++ b/sockseek/Sockseek.Core.Tests/SearchFallbackTests.cs
+@@ -508,4 +508,136 @@ public class SearchFallbackTests
+         CollectionAssert.AreEqual(new[] { "xyzband some song" }, queries);
+         Assert.AreEqual(0, song.Candidates?.Count ?? 0);
+     }
++
++    // NAPIA (--retry-starved, 14/12/2026): few results while the throttle of solicited connections dropped answers
++    private static async Task<(List<string> Queries, SongJob Song)> SearchStarved(bool retry, long droppedOnFirst, int firstAnswers, string? preferFormat = null)
++    {
++        var song = (SongJob)await new StringExtractor().GetTracks("Queen - Some Song", new ExtractionSettings { RequestedMode = ExtractionMode.Song });
++        long dropped = 0;
++        var queries = new List<string>();
++        var client = new MockSoulseekClient(new List<SearchResponse>())
++        {
++            SearchHandler = (query, callback, options, ct) =>
++            {
++                int call;
++                lock (queries) { queries.Add(query.SearchText); call = queries.Count; }
++                // the first search loses answers to the throttle; the second gets them all
++                int answers = call == 1 ? firstAnswers : 12;
++                if (call == 1) Interlocked.Add(ref dropped, droppedOnFirst);
++                for (int u = 0; u < answers; u++) callback(Response("Queen", user: $"User{u}"));
++                return Task.FromResult(new Search(query, new SearchScope(SearchScopeType.Network), call, SearchStates.Completed, answers, answers, 0));
++            },
++        };
++        using var searcher = CreateSearcher(client);
++        searcher.ThrottleDropped = () => Interlocked.Read(ref dropped);
++        searcher.ThrottleWaiting = () => 0;
++        var settings = new SearchSettings { RetryStarved = retry };
++        if (preferFormat != null) settings.PreferredCond.Formats = [preferFormat];
++        await searcher.SearchSong(song, settings, new ResponseData(), CancellationToken.None);
++        return (queries, song);
++    }
++
++    [TestMethod]
++    public async Task StarvedSearch_IsSearchedAgainOnce_AndKeepsEveryAnswer()
++    {
++        var (queries, song) = await SearchStarved(retry: true, droppedOnFirst: 40, firstAnswers: 1);
++
++        CollectionAssert.AreEqual(new[] { "queen some song", "queen some song" }, queries);
++        Assert.AreEqual(12, song.Candidates?.Count);
++    }
++
++    [TestMethod]
++    public async Task FewResults_WithNothingDropped_AreWhatThereIs()
++    {
++        var (queries, song) = await SearchStarved(retry: true, droppedOnFirst: 0, firstAnswers: 1);
++
++        CollectionAssert.AreEqual(new[] { "queen some song" }, queries);
++        Assert.AreEqual(1, song.Candidates?.Count);
++    }
++
++    [TestMethod]
++    public async Task EnoughResults_AreNotSearchedAgain_EvenWithDrops()
++    {
++        var (queries, _) = await SearchStarved(retry: true, droppedOnFirst: 40, firstAnswers: Searcher.StarvedResults);
++
++        Assert.AreEqual(1, queries.Count);
++    }
++
++    [TestMethod]
++    public async Task EnoughResults_NonePreferred_WithDrops_AreSearchedAgain()
++    {
++        // all the answers that got through are MP3 and FLAC is preferred: the FLAC ones may be among those dropped
++        var (queries, _) = await SearchStarved(retry: true, droppedOnFirst: 40, firstAnswers: Searcher.StarvedResults + 3, preferFormat: "flac");
++        Assert.AreEqual(2, queries.Count);
++
++        var (withoutDrops, _) = await SearchStarved(retry: true, droppedOnFirst: 0, firstAnswers: Searcher.StarvedResults + 3, preferFormat: "flac");
++        Assert.AreEqual(1, withoutDrops.Count);
++    }
++
++    [TestMethod]
++    public async Task WithoutRetryStarved_SockseekSearchesAsBefore()
++    {
++        var (queries, song) = await SearchStarved(retry: false, droppedOnFirst: 40, firstAnswers: 1);
++
++        Assert.AreEqual(1, queries.Count);
++        Assert.AreEqual(1, song.Candidates?.Count);
++    }
++
++    [TestMethod]
++    public void SearchGap_SearchesNeverStartTogether()
++    {
++        // far in the future: the gate is one for the whole process
++        var t0 = new DateTime(2100, 1, 1, 0, 0, 0, DateTimeKind.Utc);
++        Assert.AreEqual(TimeSpan.Zero, Searcher.SearchGap(3000, t0));
++        Assert.AreEqual(TimeSpan.FromSeconds(3), Searcher.SearchGap(3000, t0));
++        Assert.AreEqual(TimeSpan.FromSeconds(5), Searcher.SearchGap(3000, t0.AddSeconds(1)));
++        Assert.AreEqual(TimeSpan.Zero, Searcher.SearchGap(3000, t0.AddSeconds(60)));
++        Assert.AreEqual(TimeSpan.Zero, Searcher.SearchGap(0, t0.AddSeconds(60))); // without --search-gap, as before
++    }
++
++    [TestMethod]
++    public async Task StarvedRetry_RunsAlone_OtherSearchesStartAfterIt()
++    {
++        long dropped = 0;
++        var retryEntered = new TaskCompletionSource();
++        var releaseRetry = new TaskCompletionSource();
++        var otherEntered = new TaskCompletionSource();
++        int queenCalls = 0;
++        var client = new MockSoulseekClient(new List<SearchResponse>())
++        {
++            SearchHandler = async (query, callback, options, ct) =>
++            {
++                if (query.SearchText.Contains("queen"))
++                {
++                    int call = Interlocked.Increment(ref queenCalls);
++                    if (call == 1) { Interlocked.Add(ref dropped, 40); callback(Response("Queen", user: "Only")); }
++                    else { retryEntered.TrySetResult(); await releaseRetry.Task; for (int u = 0; u < 12; u++) callback(Response("Queen", user: $"User{u}")); }
++                }
++                else
++                {
++                    otherEntered.TrySetResult();
++                    callback(Response("Abba", user: "Other"));
++                }
++                return new Search(query, new SearchScope(SearchScopeType.Network), 1, SearchStates.Completed, 1, 1, 0);
++            },
++        };
++        using var searcher = CreateSearcher(client);
++        searcher.ThrottleDropped = () => Interlocked.Read(ref dropped);
++        searcher.ThrottleWaiting = () => 0;
++        searcher.StarvedWaitMs = 50;
++        var settings = new SearchSettings { RetryStarved = true };
++        var queen = (SongJob)await new StringExtractor().GetTracks("Queen - Some Song", new ExtractionSettings { RequestedMode = ExtractionMode.Song });
++        var abba = (SongJob)await new StringExtractor().GetTracks("Abba - Some Song", new ExtractionSettings { RequestedMode = ExtractionMode.Song });
++
++        var first = searcher.SearchSong(queen, settings, new ResponseData(), CancellationToken.None);
++        await retryEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
++        var second = searcher.SearchSong(abba, settings, new ResponseData(), CancellationToken.None);
++        await Task.Delay(200);
++        Assert.IsFalse(otherEntered.Task.IsCompleted, "another search started while the starved one was being retried");
++
++        releaseRetry.SetResult();
++        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10));
++        Assert.IsTrue(otherEntered.Task.IsCompleted);
++        Assert.AreEqual(13, queen.Candidates?.Count); // the one from the first try and the 12 from the retry
++    }
+ }

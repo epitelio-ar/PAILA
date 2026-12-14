@@ -7,7 +7,7 @@ import type { ApplyOptions, ApplyResult, BackupPlan, HistoryEntry, HistoryUndoRe
 import { JobPanel, useJob } from './jobs'
 import { bytes, n } from './format'
 import { toast } from './toast'
-import { Boton, Rico } from '@paila/diseno'
+import { Boton, Info, Rico } from '@paila/diseno'
 import { formato, idioma } from '@paila/shared/idioma'
 import { T } from './ChangesBar.textos'
 import { comoDeshacer } from './History'
@@ -266,7 +266,7 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
             {pending.slice(0, 200).map((p) => (
               <tr key={p.id}>
                 <td>{p.fileId > 0 ? <TemaFicha id={p.fileId} title={p.rel}>{p.rel.split(/[\\/]/).pop()}</TemaFicha> : <span title={p.rel}>{p.rel.split(/[\\/]/).pop()}</span>}</td><td>{LABEL[p.field]}</td>
-                <td className="muted">{p.before || T.vacio}</td><td><b>{p.after || T.vacio}</b>{p.nota && <div className="muted small changes-nota">{p.nota}</div>}</td>
+                <td className="muted">{p.before || T.vacio}</td><td><b>{p.after || T.vacio}</b>{p.nota && <div className="muted small changes-nota">{p.nota}{p.notaTip && <> <Info tip={p.notaTip} /></>}</div>}</td>
               </tr>
             ))}
           </tbody>

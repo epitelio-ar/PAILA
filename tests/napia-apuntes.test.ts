@@ -92,6 +92,16 @@ describe('las notas de cada elección', () => {
     expect(calidad).toMatchObject({ ev: 'calidad', entrega: 'buena', u: res[1].u })
   })
 
+  it('la calidad se anota con la nota que se le pasa (la de esta revisión), no con la que tenía el tema', () => {
+    const carpeta = path.join(dir, 'nota')
+    const ap = new Apuntes({ carpeta, contexto: () => ({ puerto: null, servidor: null }) })
+    const t = { artist: 'Charly García', title: 'Demoliendo Hoteles', state: 'bajado', percent: 100, detail: null, calidad: { estado: 'otraFuente', nota: 'F', es: null, motivo: 'sinPerdidaFalso', descartadas: 1, intentos: 1, tuya: null } } as TrackProgress
+    ap.calidad(t, 'beto_secreto', { tipo: 'buena' }, 'B')
+    ap.calidad(t, 'beto_secreto', { tipo: 'lenta' }, null)
+    ap.calidad(t, 'beto_secreto', { tipo: 'buena' }) // sin el dato: la del tema, como antes
+    expect(leer(carpeta).map((f) => [f.entrega, f.nota])).toEqual([['buena', 'B'], ['lenta', null], ['buena', 'F']])
+  })
+
   it('el mismo usuario da el mismo código en esta compu (la sal se guarda), y otro en otra compu', () => {
     const a = new Apuntes({ carpeta: path.join(dir, 'sal') }), b = new Apuntes({ carpeta: path.join(dir, 'sal') })
     expect(a.codigo('ana')).toBe(b.codigo('ana'))

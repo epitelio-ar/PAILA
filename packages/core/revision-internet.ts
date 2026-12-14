@@ -3,7 +3,8 @@
 // (nombres oficiales, MusicBrainz, tapas: ipc/ordenar-internet.ts) y lo seguro se suma a la lista tildado. Lo dudoso también se
 // suma, pero sin tildar: queda a la vista en "De internet", no se aplica si no lo tildás y se acepta de una por tipo. Lo que casi
 // siempre está mal (el disco y el año de una recopilación) no se propone (`criterioMb`). El género de MusicBrainz entra si llena
-// uno vacío (el autor, 13/11). Nada de esto toca archivos: escribe Aplicar.
+// uno vacío (el autor, 13/11). El año original de un tema que ya tiene uno más nuevo (una reedición) se ofrece como corrección, sin
+// tildar y con la nota «Año original: 1982 (el tuyo dice 2008)» (D137, 14/12). Nada de esto toca archivos: escribe Aplicar.
 import type { Db } from './db'
 import type { Changes } from './changes'
 import { enLetrasLatinas, type MbFill, type MbProposal } from './musicbrainz'
@@ -12,6 +13,7 @@ import type { TidyReview } from '@paila/shared/types'
 import type { TidyRule } from '@paila/shared/tidy-profiles'
 import { CLAVE_REGLAS_NOMBRES, reglasGuardadas } from './tidy-reglas'
 import { apagar, claveCambio } from './revision-apagados'
+import { anotarNota, type Nota } from './changes-nota'
 import { guardarAjuste, leerAjuste } from './datos/ajustes'
 
 const CLAVE = 'ordenar.internet'
@@ -67,7 +69,8 @@ export function criterioMb(p: Pick<MbProposal, 'confidence' | 'suspicious' | 'al
   // el género sale de los tags del tema en MusicBrainz, no del disco: un vivo o una recopilación no lo cambian. Llena uno vacío
   // (MusicBrainz nunca pisa): con confianza alta, tildado (el autor, 13/11); media, sin tildar
   if (campo === 'genre') return p.confidence === 'alta' ? 'tildar' : 'dudoso'
-  // el año en que salió el tema (no el de la recopilación): sin tildar hasta que una muestra diga que acierta (el autor, 13/11)
+  // el año en que salió el tema (no el de la recopilación): sin tildar hasta que una muestra diga que acierta (el autor, 13/11). Lo
+  // mismo cuando corrige un año que el tema ya tiene (D137: nunca pisa nada sin que la persona lo tilde)
   if (campo === 'year' && original) return 'dudoso'
   if (p.suspicious || pareceRecopilacion(p.album)) return 'descartar'
   // si la única edición está en otro alfabeto (la japonesa), su disco y su año no entran tildados aunque la confianza sea alta
@@ -85,15 +88,30 @@ export function criterioPista(p: Pick<MbProposal, 'confidence' | 'suspicious' | 
   return base === 'tildar' && f.dudoso ? 'dudoso' : base
 }
 
+/** Un cambio de internet, con su nota si la lleva (la corrección del año: core/changes-nota.ts). */
+export type PropuestaNet = Proposal & { nota?: Nota }
+
+/** La nota de una corrección del año (D137): «Año original: 1982 (el tuyo dice 2008)». */
+export const notaDeFill = (f: Pick<MbFill, 'field' | 'value' | 'corrige'>): Nota | undefined =>
+  f.field === 'year' && f.corrige ? { tipo: 'anioOriginal', original: f.value, tuyo: f.corrige } : undefined
+
 /** Lo que trae MusicBrainz, repartido con el criterio: seguro (tildado), dudoso (sin tildar) y lo que no se propone. */
-export function deMusicBrainz(props: MbProposal[]): { seguros: Proposal[]; dudosos: Proposal[]; descartados: Proposal[] } {
-  const out = { seguros: [] as Proposal[], dudosos: [] as Proposal[], descartados: [] as Proposal[] }
+export function deMusicBrainz(props: MbProposal[]): { seguros: PropuestaNet[]; dudosos: PropuestaNet[]; descartados: PropuestaNet[] } {
+  const out = { seguros: [] as PropuestaNet[], dudosos: [] as PropuestaNet[], descartados: [] as PropuestaNet[] }
   const lista = { tildar: out.seguros, dudoso: out.dudosos, descartar: out.descartados }
   for (const p of props) for (const f of p.fills) {
     const q = f.field === 'track' ? criterioPista(p, f) : criterioMb(p, f.field, !!f.original)
-    lista[q === 'tildar' && f.dudoso ? 'dudoso' : q].push({ id: p.fileId, field: f.field, value: f.value, source: 'internet' })
+    const nota = notaDeFill(f)
+    // una corrección (D137) nunca va tildada, diga lo que diga el criterio
+    lista[q === 'tildar' && (f.dudoso || f.corrige) ? 'dudoso' : q].push({ id: p.fileId, field: f.field, value: f.value, source: 'internet', ...(nota ? { nota } : {}) })
   }
   return out
+}
+
+/** Anota la nota de cada cambio que la lleva y quedó armado igual a lo propuesto (después de armarlo: armarlo de nuevo la borra). */
+export function anotarNotas(db: Db, items: PropuestaNet[]) {
+  const ya = db.prepare('SELECT after FROM pending_changes WHERE file_id = ? AND field = ?')
+  for (const i of items) if (i.nota && (ya.get(i.id, i.field) as { after: string | null } | undefined)?.after === i.value) anotarNota(db, i.id, i.field, i.nota)
 }
 
 /**
@@ -101,10 +119,11 @@ export function deMusicBrainz(props: MbProposal[]): { seguros: Proposal[]; dudos
  * la lista. Solo lo destildado que sigue igual a lo que dijo MusicBrainz: si lo tildaste o lo cambiaste, es tuyo y no se toca.
  * `cache(id)` es lo que MusicBrainz contestó por ese tema (musicbrainz.ts, cached). Devuelve cuántos sacó.
  */
-export function limpiarDescartados(db: Db, changes: Changes, cache: (id: number) => Pick<MbProposal, 'confidence' | 'suspicious' | 'album' | 'year'> | null): number {
+export function limpiarDescartados(db: Db, changes: Changes, cache: (id: number) => (Pick<MbProposal, 'confidence' | 'suspicious' | 'album' | 'year'> & { anioOriginal?: string | null }) | null): number {
   const filas = db.prepare(`SELECT p.id, p.file_id AS fileId, p.field, p.after FROM pending_changes p JOIN pending_meta m ON m.file_id = p.file_id AND m.field = p.field
     WHERE m.source = 'internet' AND p.field IN ('album', 'year') AND EXISTS (SELECT 1 FROM revision_apagados ra WHERE ra.clave = 'c|' || p.file_id || '|' || p.field)`).all() as { id: number; fileId: number; field: 'album' | 'year'; after: string | null }[]
-  const sacar = filas.filter((f) => { const r = cache(f.fileId); return !!r && r[f.field] === f.after && criterioMb(r, f.field) === 'descartar' }).map((f) => f.id)
+  // el año original (el de un disco sospechoso, o la corrección de D137) va con otro criterio: no se saca aunque coincida con el del disco
+  const sacar = filas.filter((f) => { const r = cache(f.fileId); return !!r && r[f.field] === f.after && !(f.field === 'year' && r.anioOriginal === f.after) && criterioMb(r, f.field) === 'descartar' }).map((f) => f.id)
   if (sacar.length) changes.discard(sacar)
   return sacar.length
 }
@@ -133,12 +152,13 @@ export function repartirOficiales(review: TidyReview[]): { seguros: Proposal[]; 
  * Suma lo dudoso sin tildar. Solo lo que todavía no está en la lista: si ya está (tildado o no), lo decidió la persona o vino por
  * otro lado, y no se toca. Devuelve cuántos sumó.
  */
-export function sumarSinTildar(db: Db, changes: Changes, items: Proposal[]): number {
+export function sumarSinTildar(db: Db, changes: Changes, items: PropuestaNet[]): number {
   const ya = db.prepare('SELECT 1 FROM pending_changes WHERE file_id = ? AND field = ?')
   const nuevos = items.filter((i) => !ya.get(i.id, i.field))
   if (!nuevos.length) return 0
   changes.stageMany(nuevos, 'internet') // lo que no dice de dónde vino, cuenta como de internet (va a su grupo)
   const puestos = nuevos.filter((i) => ya.get(i.id, i.field))
+  anotarNotas(db, puestos)
   apagar(db, puestos.map((i) => claveCambio(i.id, i.field)))
   return puestos.length
 }

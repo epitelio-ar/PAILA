@@ -28,6 +28,8 @@ export interface FilaRevision {
   error?: string
   /** Por qué se propone, en palabras, si lo dice (core/changes-nota.ts). */
   nota?: string
+  /** La explicación de la nota (el ⓘ), si la lleva. */
+  notaTip?: string
 }
 
 export interface ItemPar { id: number; rel: string; kbps: number | null; duration: number | null; grade: string | null }

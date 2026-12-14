@@ -31,6 +31,7 @@ function Fila({ f, onTildar, tema }: { f: FilaRevision; onTildar: (claves: strin
       {f.campo !== 'papelera' && f.campo !== 'mover' && <span className="ord-campo">{campo(f.campo)}</span>}
       <span className="muted ord-antes">{antes}</span><span className="ord-flecha">→</span><span className="ord-despues">{despues}</span>
       {f.nota && !f.error && <span className="muted ord-nota" title={f.nota}>{f.nota}</span>}
+      {f.nota && f.notaTip && !f.error && <Info tip={f.notaTip} />}
       {f.error && <span className="ord-error" title={f.error}>{T.noSePudo} {f.error}</span>}
     </label>
   )
@@ -78,11 +79,15 @@ function Grupo({ g, filas, abierto, onAbrir, onTildar, enRekordbox, otroDice, pi
   )
 }
 
-/** Lo dudoso sin tildar, aceptado de una por tipo ("Tildar los 3 de año"), no de a uno (docs/pruebas/mp5-internet-dudoso.md). */
+/**
+ * Lo dudoso sin tildar, aceptado de una por tipo ("Tildar los 3 de año"), no de a uno (docs/pruebas/mp5-internet-dudoso.md). Las
+ * correcciones del año (un año que el tema ya tenía: D137) van aparte, así llenar los años vacíos no pisa de paso los que había.
+ */
+const CORRIGE = 'year:corrige'
 function PorTipo({ filas, onTildar }: { filas: FilaRevision[]; onTildar: (claves: string[], on: boolean) => void }) {
   const tipos = new Map<string, string[]>()
-  for (const f of filas) if (!f.on && !f.error) tipos.set(f.campo, [...(tipos.get(f.campo) ?? []), f.clave])
-  return <span className="row ord-por-tipo"><span className="muted">{T.sinTildar}</span>{[...tipos].map(([c, ks]) => <button key={c} className="link" onClick={() => onTildar(ks, true)}>{T.tildarTipo(ks.length, campo(c))}</button>)}</span>
+  for (const f of filas) if (!f.on && !f.error) { const k = f.campo === 'year' && f.antes ? CORRIGE : f.campo; tipos.set(k, [...(tipos.get(k) ?? []), f.clave]) }
+  return <span className="row ord-por-tipo"><span className="muted">{T.sinTildar}</span>{[...tipos].map(([c, ks]) => <button key={c} className="link" onClick={() => onTildar(ks, true)}>{c === CORRIGE ? T.tildarCorrecciones(ks.length) : T.tildarTipo(ks.length, campo(c))}</button>)}</span>
 }
 
 export function GruposOrdenar({ rev, onTildar, onCambiarCarpetas, discos }: { rev: RevisionOrdenar; onTildar: (claves: string[], on: boolean) => void; onCambiarCarpetas: () => void

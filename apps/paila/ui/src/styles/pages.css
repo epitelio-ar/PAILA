@@ -117,7 +117,7 @@
 
 /* ---------- Completar desde internet: tabla de propuestas ---------- */
 .mb-table { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--panel); }
-.mb-row { display: grid; grid-template-columns: 30px minmax(150px, 1.6fr) minmax(100px, 1.3fr) 110px minmax(100px, 1fr) 118px 150px; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line-soft); }
+.mb-row { display: grid; grid-template-columns: 30px minmax(150px, 1.6fr) minmax(100px, 1.3fr) minmax(110px, 1fr) minmax(100px, 1fr) 118px 150px; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line-soft); }
 .mb-row:last-child { border-bottom: 0; }
 .mb-row.gen-row { grid-template-columns: 30px minmax(180px, 1.6fr) 100px minmax(120px, 1fr) minmax(140px, 1.4fr) 100px; }
 /* los otros géneros que trajo internet, para sumar al tema (varios géneros por tema) */
@@ -130,6 +130,12 @@
 .mb-new:not(.on) { background: transparent; border: 1px dashed var(--line); color: var(--muted); text-decoration: line-through; }
 .mb-new span, .mb-have { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mb-new i, .mb-have i { display: block; font-style: normal; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .6px; opacity: .75; text-decoration: none; }
+/* la corrección del año (D137): el texto entero, en renglones, y sin tachar cuando no está tildada (queda tu año, no se pierde nada) */
+.mb-corrige { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.mb-corrige .mb-new { flex: 1; }
+.mb-corrige .mb-new input { flex: none; }
+.mb-corrige .mb-new span { white-space: normal; }
+.mb-corrige .mb-new:not(.on) { text-decoration: none; }
 .mb-have { background: var(--panel-3); color: var(--muted); flex-direction: column; align-items: flex-start; gap: 0; }
 .mb-key { padding: 0 6px; border-radius: 4px; font-weight: 600; }
 .mb-key.new { background: var(--ok-soft); color: var(--ok); } .mb-key.have { background: var(--panel-3); color: var(--muted); }

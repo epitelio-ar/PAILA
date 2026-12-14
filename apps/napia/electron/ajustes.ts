@@ -3,7 +3,7 @@
 // de PAILA, lo que ya se bajó de una lista y abrir PAILA (o su Bandeja). Lo guarda en napia.json (su carpeta de datos), nunca la cuenta de Soulseek
 // (la clave personal de AcoustID sí, cifrada: huellas.ts).
 // La corrida, el puerto y la tanda están en ipc.ts.
-import { spawn, spawnSync } from 'node:child_process'
+import { execFile, spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -13,11 +13,11 @@ import { registerCompartir } from './compartir'
 import { registerClaveAcoustid } from './huellas'
 import { appDataDe, carpetaDe } from '@paila/shared/appdata'
 import { parseList } from '@paila/core/listparse'
-import { CONFIG_TEMPLATE, configCandidates, configConCuenta, cuentaAlAzar, cuentaValida, findSockseek, ponerCuenta, readConfig, tieneFreno, aceptaComodin, aceptaDatos, type FindEnv } from '@paila/core/sockseek/config'
+import { CONFIG_TEMPLATE, configCandidates, configConCuenta, cuentaAlAzar, cuentaValida, findSockseek, ponerCuenta, readConfig, tieneFreno, aceptaComodin, aceptaDatos, aceptaRepetir, type FindEnv } from '@paila/core/sockseek/config'
 import { randomBytes } from 'node:crypto'
 import { resumenIndice } from '@paila/core/sockseek/indexcsv'
-import { infoDisco, rutasTrabajo } from '@paila/core/sockseek/carpetas'
-import { isProgramOpen, isWindowOpen } from '@paila/core/sockseek/run'
+import { discoPreguntando, infoDisco, infoDiscoLuego, rutasTrabajo } from '@paila/core/sockseek/carpetas'
+import { isProgramOpen, isWindowOpen, programaAbierto } from '@paila/core/sockseek/run'
 import { bandejaFolder, pailaDbCandidates } from '@paila/core/sockseek/paila'
 import { guardarArchivoJson, leerArchivoJson } from '@paila/core/datos/ajustes'
 import { readPailaLibrary } from '@paila/core/sockseek/yatenes'
@@ -88,6 +88,28 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     }
     return versions.get(exe) ?? null
   }
+  // Al abrir, NAPIA preguntaba parada `sockseek --version` y si SoulseekQt estaba abierto (tasklist): mientras, la ventana no recibía
+  // nada (banco de velocidad del 14/12: 10,5 s hasta verse). Ahora se mira en segundo plano y `info()` usa lo mirado (o lo mira parado,
+  // como antes, si todavía no está).
+  const enCamino = new Map<string, Promise<void>>()
+  const versionEnFondo = (exe: string) => {
+    if (versions.has(exe)) return Promise.resolve()
+    let p = enCamino.get(exe)
+    if (!p) {
+      p = new Promise<void>((ok) => execFile(exe, ['--version'], { encoding: 'utf8', timeout: 15_000, windowsHide: true }, (e, out) => {
+        const v = (out ?? '').trim().match(/^\d+(?:\.\d+)+\S*/m)?.[0] ?? null
+        // como arriba: si no contestó (no arrancó o se pasó del tiempo) no se recuerda; si contestó con otro código, sí
+        if (v || !e || (typeof e.code === 'number' && !e.killed)) versions.set(exe, v)
+        ok()
+      })).finally(() => enCamino.delete(exe))
+      enCamino.set(exe, p)
+    }
+    return p
+  }
+  let qt: { abierto: boolean; at: number } | null = null
+  const qtEnFondo = () => programaAbierto('SoulseekQt.exe').then((abierto) => { qt = { abierto, at: Date.now() } })
+  const sockseekEnFondo = () => { const f = findSockseek(env()); return f ? versionEnFondo(f.exe) : Promise.resolve() }
+  void sockseekEnFondo() // apenas arranca: cuando la pantalla pida la info, ya está
 
   function info(): SockseekInfo {
     const e = env()
@@ -109,7 +131,8 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
       } catch { /* sin permiso para escribir: queda la pantalla para ponerla a mano */ }
     }
     const v = exe ? version(exe) : null
-    return { exe, exeFrom: found?.from ?? null, version: v, freno: tieneFreno(v), comodin: aceptaComodin(v), datos: aceptaDatos(v), config, configDefault: cands[1] ?? cands[0], ...conf, cuentaAuto: !!load().cuentaAuto, soulseekQtOpen: isProgramOpen('SoulseekQt.exe') }
+    return { exe, exeFrom: found?.from ?? null, version: v, freno: tieneFreno(v), comodin: aceptaComodin(v), repite: aceptaRepetir(v), datos: aceptaDatos(v), config, configDefault: cands[1] ?? cands[0], ...conf, cuentaAuto: !!load().cuentaAuto,
+      soulseekQtOpen: qt && Date.now() - qt.at < 3000 ? qt.abierto : isProgramOpen('SoulseekQt.exe') }
   }
 
   // en la prueba con personas (PAILA_PRUEBA), lo bajado queda dentro de la carpeta de la prueba
@@ -120,11 +143,16 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     const saved = load().destino ?? null
     const folder = saved ?? porDefecto()
     let disco = null
-    try { disco = infoDisco(folder) } catch { /* sin datos del disco */ }
+    // mientras se pregunta por detrás, sin el disco: el que lo muestra (`napia:destino`) espera la respuesta; los demás solo miran la carpeta
+    try { disco = discoPreguntando(folder) ? null : infoDisco(folder) } catch { /* sin datos del disco */ }
     return { folder, porDefecto: same(folder, porDefecto()), confirmado: !!saved, bandeja, disco }
   }
+  // la etiqueta del disco y si es externo los contesta PowerShell (~1 s la primera vez): al abrir, `napia:destino` lo esperaba parado y
+  // la ventana no contestaba (banco del 14/12). Ahora se pregunta por detrás y después va de la memoria (core/sockseek/carpetas.ts).
+  const discoEnFondo = () => infoDiscoLuego(load().destino ?? porDefecto()).then(() => {}, () => {})
+  void discoEnFondo()
 
-  pedido('napia:info', () => info())
+  pedido('napia:info', async () => { await Promise.all([sockseekEnFondo(), qtEnFondo()]); return info() })
   pedido('napia:openConfig', () => {
     const i = info()
     const f = i.config ?? i.configDefault
@@ -170,7 +198,7 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
   })
   pedido('napia:parseText', (_e, text: string, name: string) => toList(parseList(text), name))
   pedido('napia:initialList', () => (initialList && fs.existsSync(initialList) ? readListFile(initialList) : null))
-  pedido('napia:destino', () => destino())
+  pedido('napia:destino', async () => { await discoEnFondo(); return destino() })
   pedido('napia:confirmDestino', () => { save({ ...load(), destino: destino().folder }); return destino() })
   pedido('napia:chooseDestino', async (_e, reset?: boolean) => {
     if (reset) { save({ ...load(), destino: porDefecto() }); return destino() }

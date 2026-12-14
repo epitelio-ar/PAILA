@@ -6,6 +6,7 @@ import path from 'node:path'
 import { visible, type Db } from './db'
 import { setReason } from './sets'
 import { NombresLimpios } from './wanted-limpios'
+import type { NombresOficiales } from './nombres-oficiales'
 import { normalize } from './dupnames'
 import { nameGuess } from './inbox'
 import { cleanBase, dropOpenParen, loose } from './names'
@@ -29,7 +30,8 @@ const LOSSLESS = new Set(['flac', 'wav', 'aiff', 'aif', 'alac', 'ape', 'wv', 'tt
 export { DEFAULT_CRITERIA }
 
 /** Nombre oficial de un tema (de la Fase C: MusicBrainz, Discogs…), si lo hay. */
-export type OfficialName = (fileId: number) => { artist: string; title: string } | null
+/** El nombre oficial de un tema (core/nombres-oficiales.ts); en la app, con `alDia` para calcularlo en un hilo aparte. */
+export type OfficialName = ((fileId: number) => { artist: string; title: string } | null) & Partial<Pick<NombresOficiales, 'enHilo' | 'alDia'>>
 
 interface Row {
   id: number; rel: string; ext: string; kind: string; kbps: number | null; duration: number | null
@@ -79,7 +81,7 @@ const csvCell = (v: string) => (/[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"
 export class Wanted {
   /** Lo que propondría "Arreglar nombres" (core/wanted-limpios.ts): en la app, en un hilo aparte (`limpios.enHilo`). */
   readonly limpios: NombresLimpios
-  constructor(private db: Db, private official: OfficialName | null = null) { this.limpios = new NombresLimpios(db) }
+  constructor(private db: Db, readonly official: OfficialName | null = null) { this.limpios = new NombresLimpios(db) }
 
   /** Por qué conviene conseguir este tema (core/por-mejorar.ts: lo mismo que cuenta el estado). */
   private reasons(r: Row, c: WantedCriteria): WantedReason[] { return razones(r, c) }
@@ -91,14 +93,16 @@ export class Wanted {
     ).all() as unknown as Row[]).filter((r) => !setReason(r.rel, r.duration, r)) // los sets y enganchados no se consiguen "en mejor calidad"
   }
 
+  // lo de los pedidos de cada fila, juntado una vez (no hay índice por wanted_id: dos subconsultas por fila eran ~0,5 s con 2.000 filas
+  // en cada «Sonido», banco de velocidad del 14/12)
   private saved(): Saved[] {
     return this.db.prepare(
       `SELECT w.id, w.file_id AS fileId, w.ref_file_id AS refFileId, w.artist, w.title, w.status, w.reason, w.note, w.album, w.arrived_path AS arrived,
-              w.replacement_id AS repId, r.undone_at IS NOT NULL AS repUndone, rf.rel_path AS refRel,
-              (SELECT MAX(i.duration) FROM request_items i WHERE i.wanted_id = w.id) AS reqDuration,
-              EXISTS (SELECT 1 FROM request_items i LEFT JOIN request_versions v ON v.item_id = i.id
-                      WHERE i.wanted_id = w.id AND ((i.decision = 'no' AND i.file_id IS NOT NULL) OR v.item_id IS NOT NULL)) AS otraVersion
-       FROM wanted w LEFT JOIN replacements r ON r.id = w.replacement_id LEFT JOIN files rf ON rf.id = w.ref_file_id`,
+              w.replacement_id AS repId, r.undone_at IS NOT NULL AS repUndone, rf.rel_path AS refRel, q.reqDuration, COALESCE(q.otra, 0) AS otraVersion
+       FROM wanted w LEFT JOIN replacements r ON r.id = w.replacement_id LEFT JOIN files rf ON rf.id = w.ref_file_id
+       LEFT JOIN (SELECT i.wanted_id AS wid, MAX(i.duration) AS reqDuration,
+                         MAX((i.decision = 'no' AND i.file_id IS NOT NULL) OR EXISTS (SELECT 1 FROM request_versions v WHERE v.item_id = i.id)) AS otra
+                  FROM request_items i WHERE i.wanted_id IS NOT NULL GROUP BY i.wanted_id) q ON q.wid = w.id ORDER BY w.id`,
     ).all() as unknown as Saved[]
   }
 

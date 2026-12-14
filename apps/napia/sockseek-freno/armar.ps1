@@ -1,7 +1,7 @@
-# Arma "sockseek con freno" (sockseek 3.1.0 + Soulseek.NET 10.0.2 + freno.patch + conexion.patch + compartir.patch + clave.patch + elegir.patch) en una carpeta de trabajo.
+# Arma "sockseek con freno" (sockseek 3.1.0 + Soulseek.NET 10.0.2 + freno.patch + conexion.patch + compartir.patch + clave.patch + elegir.patch + busquedas.patch) en una carpeta de trabajo.
 # Uso: powershell -ExecutionPolicy Bypass -File armar.ps1 [-Trabajo C:\carpeta]
 # Necesita el SDK de .NET 10 (winget install Microsoft.DotNet.SDK.10) y git (para aplicar el parche).
-# Deja sockseek.exe (3.1.0-napia.8) en <Trabajo>\publicado. Ver LEEME.md.
+# Deja sockseek.exe (3.1.0-napia.9) en <Trabajo>\publicado. Ver LEEME.md.
 # (una carpeta de ruta corta: con más de 260 caracteres el armado de .NET falla)
 param([string]$Trabajo = (Join-Path $env:USERPROFILE 'sockseek-freno'))
 $ErrorActionPreference = 'Stop'
@@ -14,6 +14,8 @@ $compartir = Join-Path $PSScriptRoot 'compartir.patch'
 $clave = Join-Path $PSScriptRoot 'clave.patch'
 # elegir entre copias del mismo tema (13/12/2026): el FLAC lleno antes que el liviano, lo muy lento al fondo, la nota ~ y lo que cuenta de cada intento
 $elegir = Join-Path $PSScriptRoot 'elegir.patch'
+# las búsquedas a la vez (14/12/2026): el freno atiende primero lo más nuevo y --retry-starved repite la que perdió respuestas
+$busquedas = Join-Path $PSScriptRoot 'busquedas.patch'
 New-Item -ItemType Directory -Force $Trabajo | Out-Null
 Set-Location $Trabajo
 
@@ -43,15 +45,17 @@ git apply --ignore-whitespace --whitespace=nowarn $clave
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo aplicar clave.patch' }
 git apply --ignore-whitespace --whitespace=nowarn $elegir
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo aplicar elegir.patch' }
+git apply --ignore-whitespace --whitespace=nowarn $busquedas
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo aplicar busquedas.patch' }
 # dentro de una carpeta de git, git apply saltea sin avisar lo que no está debajo de la carpeta actual (pasó el 08/12)
-if (-not (Test-Path 'Soulseek.NET/src/Network/SolicitedConnectionThrottle.cs') -or -not (Select-String -Quiet -Path 'sockseek/Sockseek.Core/Matching/Conditions/FileConditions.cs' -Pattern 'NAPIA patch') -or -not (Select-String -Quiet -Path 'sockseek/Sockseek.Cli/Settings/RemoteSettings.cs' -Pattern 'workflow-id') -or -not (Test-Path 'sockseek/Sockseek.Core/Soulseek/NapiaShare.cs') -or -not (Select-String -Quiet -Path 'sockseek/Sockseek.Server/ServerHost.cs' -Pattern 'RequireNapiaApiKey') -or -not (Test-Path 'sockseek/Sockseek.Core/Search/SearchProjection/CopyChoice.cs')) {
-  throw 'freno.patch, conexion.patch, compartir.patch, clave.patch o elegir.patch no quedó aplicado: usá una carpeta de trabajo fuera de cualquier repositorio de git'
+if (-not (Test-Path 'Soulseek.NET/src/Network/SolicitedConnectionThrottle.cs') -or -not (Select-String -Quiet -Path 'sockseek/Sockseek.Core/Matching/Conditions/FileConditions.cs' -Pattern 'NAPIA patch') -or -not (Select-String -Quiet -Path 'sockseek/Sockseek.Cli/Settings/RemoteSettings.cs' -Pattern 'workflow-id') -or -not (Test-Path 'sockseek/Sockseek.Core/Soulseek/NapiaShare.cs') -or -not (Select-String -Quiet -Path 'sockseek/Sockseek.Server/ServerHost.cs' -Pattern 'RequireNapiaApiKey') -or -not (Test-Path 'sockseek/Sockseek.Core/Search/SearchProjection/CopyChoice.cs') -or -not (Test-Path 'Soulseek.NET/src/SolicitedConnections.cs')) {
+  throw 'freno.patch, conexion.patch, compartir.patch, clave.patch, elegir.patch o busquedas.patch no quedó aplicado: usá una carpeta de trabajo fuera de cualquier repositorio de git'
 }
 
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'; $env:DOTNET_NOLOGO = '1'
 dotnet restore sockseek/Sockseek.HelpGenerator/Sockseek.HelpGenerator.csproj
 dotnet publish sockseek/Sockseek.Cli/Sockseek.Cli.csproj -c Release -f net10.0 -r win-x64 -o publicado `
-  -p:VersionSuffix=napia.8 -p:PublishSingleFile=true -p:PublishTrimmed=false -p:DebugType=embedded `
+  -p:VersionSuffix=napia.9 -p:PublishSingleFile=true -p:PublishTrimmed=false -p:DebugType=embedded `
   -p:IncludeSymbolsInSingleFile=false -p:OpenApiGenerateDocuments=false --self-contained=true
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo armar sockseek' }
 & (Join-Path $Trabajo 'publicado\sockseek.exe') --version

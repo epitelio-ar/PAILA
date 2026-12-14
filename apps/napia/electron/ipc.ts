@@ -32,7 +32,7 @@ import { T, problemas } from './ipc.textos'
 import { registerAjustes } from './ajustes'
 import { registerNotas, tropiezosDeLista } from './notas'
 import { revisorDeCalidad } from './calidad'
-import { atasco, correr, extraArgs, lentitud, motorDe, muestrasDe } from './correr'
+import { atasco, correr, extraArgs, lentitud, motorDe, muestrasDe, servidorSockseek } from './correr'
 import { apuntesDe, escuchaDeLista, fuentesDe } from './fuentes'
 
 /** El mapeo dura una hora y se renueva cada 20 minutos: si NAPIA se cae, el router lo cierra solo. */
@@ -176,7 +176,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     fs.mkdirSync(trabajo.trabajo, { recursive: true }); fs.mkdirSync(path.dirname(trabajo.indice), { recursive: true })
     const p = puertoBase(i), vel = velocidadDe(options.velocidad)
     // la entrada es una lista de sockseek (core/sockseek/entrada.ts); cada corrida recibe las búsquedas que quedan (presupuesto.ts)
-    const argsDe = (lista: string, busquedas: number, aFondo = false) => [...buildArgs({ csvPath: lista, outputDir: trabajo.trabajo, options, listenPort: p.port, freno: i.freno, comodin: i.comodin, datos: i.datos, notas: fuentes.notas, indexPath: trabajo.indice, sinAcciones: true, lista: true, jobs: vel.descargas, juntas: vel.busquedas, busquedas, v4: /^4./.test(i.version ?? '') }), ...extraArgs(), ...(item.reintento || aFondo ? A_FONDO : [])]
+    const argsDe = (lista: string, busquedas: number, aFondo = false) => [...buildArgs({ csvPath: lista, outputDir: trabajo.trabajo, options, listenPort: p.port, freno: i.freno, comodin: i.comodin, repite: i.repite, datos: i.datos, notas: fuentes.notas, indexPath: trabajo.indice, sinAcciones: true, lista: true, jobs: vel.descargas, juntas: vel.busquedas, busquedas, v4: /^4./.test(i.version ?? '') }), ...extraArgs(), ...(item.reintento || aFondo ? A_FONDO : [])]
     // cada tema terminado se revisa (la calidad real) y pasa de la carpeta de trabajo a la de la lista, o a descartados
     // lo que viene a reemplazar una copia tuya (desde la lista «Faltan o suenan mal») tiene que ser claramente mejor que esa
     const tuyas = new Map(rows.filter((r) => r.reemplaza).map((r) => [`${r.artist}|${r.title}`.toLowerCase(), r.reemplaza!]))
@@ -221,13 +221,13 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
       push()
     }, PRUEBA_AFUERA)
     // el router trabado: dos pruebas seguidas sin conexión mientras sockseek trabaja; si vuelve, deja de estarlo (con una sola
-    // corrida por lista, un tropiezo de 10 s frenaba todas las vueltas del final: 08/12)
+    // corrida por lista, un tropiezo de 10 s frenaba todas las vueltas del final: 08/12). Con el servidor, su estado (sin abrir conexiones: 14/12)
     const conexion = vigiaConexion()
     if (vigilar) clearInterval(vigilar)
     vigilar = setInterval(async () => {
       if (id !== runId || current.finished) return
-      const ok = await hayConexion()
-      if (id !== runId || current.finished) return
+      const delServidor = await servidorSockseek().conexion(), ok = delServidor === 'sinServidor' ? await hayConexion() : delServidor
+      if (id !== runId || current.finished || ok === null) return
       const cambio = conexion.anotar(ok)
       if (cambio) { current.trabado = cambio === 'trabado'; lista.anotar(cambio === 'trabado' ? T.trabado : T.volvio); push() }
     }, VIGILAR)

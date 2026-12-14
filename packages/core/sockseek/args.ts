@@ -110,6 +110,12 @@ export interface ArgsInput {
   /** El sockseek entiende --wildcard-retry (config.ts, aceptaComodin): lo que vuelve sin ni un archivo se busca otra vez con comodines. */
   comodin?: boolean
   /**
+   * El sockseek entiende --search-gap y --retry-starved (config.ts, aceptaRepetir; SEPARAR_BUSQUEDAS): las búsquedas salen
+   * separadas y la que vuelve con pocos resultados mientras el freno descartaba respuestas se repite una vez. Sin esto, la primera
+   * tanda de búsquedas de una lista salía casi vacía (bajada real del 14/12).
+   */
+  repite?: boolean
+  /**
    * El sockseek usa los datos de cada resultado (config.ts, aceptaDatos): revisa lo que anuncia cada archivo antes de elegirlo
    * y descarta lo que dura muy distinto del tema pedido (DURACION_MAX).
    */
@@ -141,6 +147,14 @@ export interface ArgsInput {
  * bien elegido duraba 18 s más, y el remix de «Besame» que se coló, 101 s más (docs/pruebas/napia-a-fondo-2026-12-08.md).
  */
 export const DURACION_MAX = 30
+/**
+ * Las búsquedas a la vez (sockseek 3.1.0-napia.9, config.ts aceptaRepetir; bajada real del 14/12): dos búsquedas nunca salen con
+ * menos de 3 s entre una y otra (--search-gap: las que salían juntas, o una 3 s después de otra muy popular, volvían casi vacías) y la
+ * que igual perdió respuestas en el freno y trajo poco, o nada de lo preferido, se repite una vez, sola (--retry-starved). Con 34
+ * búsquedas cada 220 s (una cada 6,5 s en promedio) la pausa no frena el ritmo: solo separa las que salían en el mismo segundo.
+ */
+export const SEPARAR_BUSQUEDAS = ['--search-gap', '3000', '--retry-starved']
+
 /** Lo que se le pide al sockseek que usa los datos de cada resultado (config.ts, aceptaDatos; anuncio.ts). */
 export const DATOS = ['--announced-check', '--length-tol', String(DURACION_MAX)]
 
@@ -153,7 +167,7 @@ export const ACCION_VACIA_4 = ACCION_VACIA.replace('scope=track', 'scope=file')
  * Los argumentos de sockseek. `--progress-json` da el avance tema por tema en líneas JSON (lo lee core/sockseek/progress.ts).
  * La cuenta nunca va acá: la toma sockseek de su config.
  */
-export function buildArgs({ csvPath, outputDir, options, listenPort, freno, comodin, datos, notas, indexPath, sinAcciones, vetados, lista, jobs, busquedas, juntas, v4 }: ArgsInput): string[] {
+export function buildArgs({ csvPath, outputDir, options, listenPort, freno, comodin, repite, datos, notas, indexPath, sinAcciones, vetados, lista, jobs, busquedas, juntas, v4 }: ArgsInput): string[] {
   return [
     csvPath, '--input-type', lista ? 'list' : 'csv',
     ...(outputDir ? ['-o', outputDir] : []),
@@ -161,6 +175,7 @@ export function buildArgs({ csvPath, outputDir, options, listenPort, freno, como
     ...(listenPort ? ['--listen-port', String(listenPort)] : []),
     ...(freno ? ['--search-timeout', '8000'] : []),
     ...(comodin ? ['--wildcard-retry'] : []),
+    ...(repite ? SEPARAR_BUSQUEDAS : []),
     ...(datos ? [...DATOS, ...(notas ? ['--user-notes', notas] : [])] : []),
     ...(indexPath ? ['--index-path', indexPath] : []),
     ...(sinAcciones ? ['--on-complete', v4 ? ACCION_VACIA_4 : ACCION_VACIA] : []),

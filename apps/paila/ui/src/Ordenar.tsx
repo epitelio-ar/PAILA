@@ -55,16 +55,24 @@ export default function Ordenar({ onApply, onStaged, onGo, onPlay }: {
   // la ventana pasa una función nueva en cada dibujo: se guarda aparte para no volver a armar la lista cada vez
   const avisar = useRef(onStaged); avisar.current = onStaged
 
+  // lo que se toca mientras PAILA arma (la lista guardada ya se ve) espera a que termine: si no, armar lo pisaba con la cuenta de antes
+  const armado = useRef<Promise<void> | null>(null)
   const correr = useCallback(async (f: () => Promise<RevisionOrdenar>) => {
     setMsg(null)
     try { setRev(await f()); alDia.current = true; avisar.current() } catch (e) { setMsg(limpio(e)) }
   }, [])
-  const armar = useCallback(async () => {
+  const tras = (f: () => Promise<RevisionOrdenar>) => (armado.current ?? Promise.resolve()).then(() => correr(f))
+  const armar = useCallback(() => (armado.current = (async () => {
     ocupado.current = true; setArmando(true)
     await correr(() => window.paila.armarRevision())
     setArmando(false); ocupado.current = false
-  }, [correr])
-  useEffect(() => { void armar() }, [armar])
+  })()), [correr])
+  // al entrar: lo guardado se ve enseguida y armar (unos segundos la primera vez) lo pone al día (banco de velocidad del 14/12: 6,7 s
+  // con la ruedita, también la segunda vez)
+  useEffect(() => {
+    void window.paila.revision().then((r) => setRev((x) => x ?? r), () => {})
+    void armar()
+  }, [armar])
   // si algo cambió por otro lado (otra pantalla, deshacer en el Historial), la lista se pone al día. Releer NO avisa a la barra de
   // arriba: avisarle vuelve a disparar este mismo aviso, y quedaban releyendo sin fin (la app no contestaba, 13/11).
   useAlCambiarCambios(() => {
@@ -74,15 +82,15 @@ export default function Ordenar({ onApply, onStaged, onGo, onPlay }: {
   // internet sumó algo: se le avisa a la barra de arriba, y su aviso relee la lista (una vez)
   useEffect(() => window.paila.onRevisionLista(() => avisar.current()), [])
 
-  const tildar = (claves: string[], on: boolean) => { setRev((r) => r && conTildes(r, claves, on)); return correr(() => window.paila.tildarRevision(claves, on)) }
-  const decidir = (clave: string, e: EleccionRevision) => correr(() => window.paila.decidirRevision(clave, e))
-  const decidirVarias = (lista: [string, EleccionRevision][]) => correr(() => window.paila.decidirVarias(lista))
+  const tildar = (claves: string[], on: boolean) => { setRev((r) => r && conTildes(r, claves, on)); return tras(() => window.paila.tildarRevision(claves, on)) }
+  const decidir = (clave: string, e: EleccionRevision) => tras(() => window.paila.decidirRevision(clave, e))
+  const decidirVarias = (lista: [string, EleccionRevision][]) => tras(() => window.paila.decidirVarias(lista))
   const carpetas = async (o: OrganizeOptions | null) => {
     setFase('revision'); setEligiendo(true)
-    await correr(() => window.paila.carpetasRevision(o))
+    await tras(() => window.paila.carpetasRevision(o))
     setEligiendo(false)
   }
-  const internet = (si: boolean) => correr(() => window.paila.internetRevision(si))
+  const internet = (si: boolean) => tras(() => window.paila.internetRevision(si))
   const aPapelera = rev ? Object.values(rev.grupos).flat().filter((f) => f.on && f.campo === 'papelera').length : 0
   const aplicar = async () => {
     ocupado.current = true; setAplicando(true)

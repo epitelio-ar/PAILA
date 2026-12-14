@@ -11,6 +11,8 @@ import { openDb, type Db } from '@paila/core/db'
 import { Changes } from '@paila/core/changes'
 import { apagar, claveCambio } from '@paila/core/revision-apagados'
 import { enLetrasLatinas, MusicBrainz, pickRelease } from '@paila/core/musicbrainz'
+import { correccionDeAnio, mismoArtista } from '@paila/core/mb-anio'
+import { ponerIdioma } from '@paila/shared/idioma'
 import { criterioMb, deMusicBrainz, limpiarDescartados, pareceRecopilacion, repartirOficiales, soloAcentosYSignos, sumarSinTildar } from '@paila/core/revision-internet'
 import type { TidyReview } from '@paila/shared/types'
 
@@ -129,5 +131,81 @@ describe('las ediciones en otro alfabeto (13/11)', () => {
     expect(criterioMb(caso('alta', false, 'クロマティカ'), 'album')).toBe('dudoso')
     expect(criterioMb(caso('alta', false, 'クロマティカ'), 'year')).toBe('dudoso')
     expect(criterioMb(caso('alta', false, 'Chromatica'), 'album')).toBe('tildar')
+  })
+})
+
+describe('D137: el año original para un tema que ya tiene año (el autor, 14/12: «decidí vos»)', () => {
+  const r = (anioOriginal: string | null, artist = 'Michael Jackson') => ({ artist, anioOriginal })
+  const tema = (year: string | null, artist = 'Michael Jackson') => ({ artist, year })
+
+  it('con un año posterior al original: corrección (el año original, con el que tenía); igual o anterior, nada', () => {
+    expect(correccionDeAnio(tema('2008'), r('1982'), 'igual')).toEqual({ field: 'year', value: '1982', original: true, corrige: '2008' })
+    expect(correccionDeAnio(tema('2008-02-08'), r('1982'), 'igual')?.corrige).toBe('2008-02-08') // se ve el año de antes tal cual
+    expect(correccionDeAnio(tema('1982'), r('1982'), 'igual')).toBeNull()
+    // el tema dice un año anterior al de MusicBrainz: en la corrida del 14/12 casi siempre era un vivo o una recopilación posterior
+    expect(correccionDeAnio(tema('1975'), r('1982'), 'igual')).toBeNull()
+    // sin año no es una corrección (ese caso es el de siempre: proposals lo ofrece sin tildar)
+    expect(correccionDeAnio(tema(null), r('1982'), 'igual')).toBeNull()
+    expect(correccionDeAnio(tema('2008'), r(null), 'igual')).toBeNull()
+    expect(correccionDeAnio(tema('sin fecha'), r('1982'), 'igual')).toBeNull()
+  })
+
+  it('solo si la grabación es este tema: el mismo nombre y el mismo artista (corrida del 14/12)', () => {
+    // un remix sale después que el original: "Return to Oz (ARTBAT Remix)" 2019 no es de 2018
+    expect(correccionDeAnio(tema('2019', 'Monolink'), r('2018', 'Monolink'), 'parecido')).toBeNull()
+    // el sonido trajo otra canción con el mismo nombre: "Bad Blood" de Bastille (2012) por la de Taylor Swift (2014)
+    expect(correccionDeAnio(tema('2014', 'Taylor Swift'), r('2012', 'Bastille'), 'igual')).toBeNull()
+    // los artistas que MusicBrainz junta sin separar siguen siendo el mismo
+    expect(mismoArtista('Fergie feat. will.i.am', 'Fergiewill.i.am')).toBe(true)
+    expect(mismoArtista('Daft Punk', 'Daft PunkJulian Casablancas')).toBe(true)
+    expect(mismoArtista('Rage Against The Machine', 'Rage Against the Machine')).toBe(true)
+    expect(mismoArtista('Donna Summer', 'DJ Miko')).toBe(false)
+  })
+
+  function base() {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-d137-'))
+    const d = openDb(path.join(dir, 'paila.db')); db = d
+    d.prepare("INSERT INTO volumes (id, serial, label, last_mount) VALUES (1, 'X', '', ?)").run(dir)
+    d.prepare("INSERT INTO roots (id, volume_id, rel_path, added_at) VALUES (1, 1, 'M', '')").run()
+    const ins = d.prepare("INSERT INTO files (root_id, rel_path, size, mtime, kind, ext, artist, title, year, album, genre, track) VALUES (1, ?, 1, 1, 'musica', 'mp3', 'Michael Jackson', ?, ?, ?, ?, ?)")
+    const mb = d.prepare("INSERT INTO mb_lookup (file_id, status, result, looked_at) VALUES (?, 'ok', ?, '')")
+    const res = (title: string, suspicious: boolean) => JSON.stringify({ mbid: 'm', score: 100, confidence: 'alta', artist: 'Michael Jackson', title, album: suspicious ? 'Thriller 25' : null, year: suspicious ? '2008' : null, releaseId: null, track: null, genre: null, suspicious, anioOriginal: '1982', todas: true })
+    const tema = (title: string, year: string | null, completo = false) => {
+      const id = Number(ins.run(`x/${title}.mp3`, title, year, completo ? 'Thriller' : null, completo ? 'Pop' : null, completo ? '1' : null).lastInsertRowid)
+      mb.run(id, res(title, true)); return id
+    }
+    return { d, ids: { sinAnio: tema('Thriller', null), posterior: tema('Beat It', '2008'), igual: tema('Billie Jean', '1982'), anterior: tema('Wanna Be Startin', '1975'), completo: tema('Human Nature', '2008', true) } }
+  }
+
+  it('sin año: el original, sin tildar; con año posterior: corrección sin tildar; igual o anterior: nada (también en un tema completo)', () => {
+    const { d, ids } = base()
+    const props = new MusicBrainz(d, 'prueba', async () => { throw new Error('sin internet') }).proposals()
+    const anio = (id: number) => props.find((p) => p.fileId === id)?.fills.find((f) => f.field === 'year')
+    expect(anio(ids.sinAnio)).toEqual({ field: 'year', value: '1982', original: true })
+    expect(anio(ids.posterior)).toEqual({ field: 'year', value: '1982', original: true, corrige: '2008' })
+    expect(anio(ids.completo)).toEqual({ field: 'year', value: '1982', original: true, corrige: '2008' })
+    expect([anio(ids.igual), anio(ids.anterior)]).toEqual([undefined, undefined])
+    // nada de esto entra tildado, aunque la confianza sea alta
+    const r = deMusicBrainz(props)
+    expect(r.seguros.filter((x) => x.field === 'year')).toEqual([])
+    expect(r.dudosos.filter((x) => x.field === 'year').map((x) => [x.id, x.value, x.nota?.tipo ?? null]).sort()).toEqual([[ids.sinAnio, '1982', null], [ids.posterior, '1982', 'anioOriginal'], [ids.completo, '1982', 'anioOriginal']].sort())
+  })
+
+  it('la corrección pasa por Cambios pendientes: sin tildar, con el año de antes y la nota con su ⓘ', () => {
+    const { d, ids } = base()
+    const changes = new Changes(d, () => null, 'ffmpeg-no-se-usa', path.join(dir, 'resguardo'))
+    const { dudosos } = deMusicBrainz(new MusicBrainz(d, 'prueba', async () => { throw new Error('sin internet') }).proposals())
+    sumarSinTildar(d, changes, dudosos.filter((x) => x.field === 'year'))
+    const fila = changes.list().find((c) => c.fileId === ids.posterior && c.field === 'year')!
+    expect([fila.before, fila.after, fila.nota]).toEqual(['2008', '1982', 'Año original: 1982 (el tuyo dice 2008)'])
+    expect(fila.notaTip).toContain('MusicBrainz')
+    // sin tildar: queda apagada en Ordenar (no se aplica hasta que la persona la tilde)
+    expect(d.prepare('SELECT 1 FROM revision_apagados WHERE clave = ?').get(claveCambio(ids.posterior, 'year'))).toBeTruthy()
+    // y la nota también en inglés
+    ponerIdioma('en')
+    try { expect(changes.list().find((c) => c.fileId === ids.posterior && c.field === 'year')!.nota).toBe('Original year: 1982 (yours says 2008)') } finally { ponerIdioma('es') }
+    // el año original de un disco sospechoso no se saca al limpiar lo descartado, aunque coincida con el año del disco
+    const cache = () => ({ ...caso('alta', true, 'Thriller 25', '1982'), anioOriginal: '1982' })
+    expect(limpiarDescartados(d, changes, cache)).toBe(0)
   })
 })

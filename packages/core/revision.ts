@@ -23,7 +23,11 @@ const DE_INTERNET = new Set(['internet', 'oficial'])
 /** Cuántas cartas de cada tipo se muestran de una (las demás aparecen al resolver estas). */
 const TOPE_CARTAS = 60
 
-/** `plan`: la cuenta de las carpetas que se acaba de hacer al armar (así no se hace dos veces: ~1 s con 5.000 temas). */
+/**
+ * `plan`: la cuenta de las carpetas que se acaba de hacer al armar (así no se hace dos veces: ~1 s con 5.000 temas). Sin `plan` se
+ * hace acá; con `null`, no se hace: lo que depende de ella (dos que irían al mismo lugar) llega con la próxima lectura (Ordenar se
+ * muestra con lo guardado mientras arma: banco de velocidad del 14/12).
+ */
 export function leerRevision(db: Db, changes: Changes, organizer: Organizer, plan?: OrganizePlan | null): RevisionOrdenar {
   const off = apagados(db)
   const grupos = Object.fromEntries(GRUPOS_REVISION.map((g) => [g, [] as FilaRevision[]])) as Record<GrupoRevision, FilaRevision[]>
@@ -42,7 +46,7 @@ export function leerRevision(db: Db, changes: Changes, organizer: Organizer, pla
     const g: GrupoRevision | null = TAPAS_ORDENAR.has(c.field) ? 'tap' : !NOMBRES_ORDENAR.has(c.field) ? null : DE_INTERNET.has(origen.get(c.id) ?? '') ? 'net' : 'nom'
     if (!g) continue
     const clave = claveCambio(c.fileId, c.field)
-    grupos[g].push({ clave, id: c.id, fileId: c.fileId, rel: c.rel, campo: c.field, antes: c.before, despues: c.after, on: !off.has(clave), ...(c.error ? { error: c.error } : {}), ...(c.nota ? { nota: c.nota } : {}) })
+    grupos[g].push({ clave, id: c.id, fileId: c.fileId, rel: c.rel, campo: c.field, antes: c.before, despues: c.after, on: !off.has(clave), ...(c.error ? { error: c.error } : {}), ...(c.nota ? { nota: c.nota } : {}), ...(c.notaTip ? { notaTip: c.notaTip } : {}) })
   }
 
   const carpetas = modoCarpetas(db)
@@ -53,7 +57,7 @@ export function leerRevision(db: Db, changes: Changes, organizer: Organizer, pla
   // dos que irían al mismo lugar y ya están como "¿son el mismo tema?": se pregunta una vez (al decidir el par se resuelve el choque)
   const enPar = new Set(pares.flatMap((c) => (c.tipo === 'par' ? c.items.map((i) => c.clave + '|' + i.id) : [])))
   const yaPreguntado = (c: CartaRevision) => c.tipo === 'choque' && c.conId != null && pares.some((p) => enPar.has(p.clave + '|' + c.fileId) && enPar.has(p.clave + '|' + c.conId))
-  const cuenta = carpetas === 'regla' ? plan ?? planOrdenar({ db, organizer }) : null
+  const cuenta = carpetas === 'regla' ? (plan === undefined ? planOrdenar({ db, organizer }) : plan) : null
   const choques = cuenta ? cartasChoque(db, cuenta).filter((c) => !yaPreguntado(c)) : []
   const decidir = [...pares, ...choques, ...cartasQuien(db, cuenta)]
   const listos = GRUPOS_REVISION.reduce((n, g) => n + grupos[g].filter((f) => f.on && !f.error).length, 0)

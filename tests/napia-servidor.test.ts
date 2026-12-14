@@ -9,7 +9,7 @@ import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import { spawnSync, type ChildProcess } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
-import { ServidorSockseek, ambiente, argsMotor, hechoDe, sinComandos, type EstadoServidor } from '@paila/core/sockseek/servidor'
+import { ServidorSockseek, adentroDe, ambiente, argsMotor, hechoDe, sinComandos, type EstadoServidor } from '@paila/core/sockseek/servidor'
 import { SockseekRun } from '@paila/core/sockseek/run'
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'napia-servidor-'))
@@ -17,9 +17,9 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'napia-servidor-'))
 /**
  * Un servidor de mentira: cada proceso abierto, lo que se le pidió por la red y cómo se lo mató. Como el sockseek con clave.patch,
  * rechaza lo que no trae la clave con la que se lo prendió (`pideClave: false`: uno viejo, que no la pide). `adentro`: qué dice
- * /api/server/status de la conexión con Soulseek.
+ * /api/server/status de la conexión con Soulseek (`estado`: lo que contesta entero, para ver cada estado de la conexión; undefined: un error).
  */
-function mentira(o: { contesta?: boolean; pideClave?: boolean; adentro?: boolean } = {}) {
+function mentira(o: { contesta?: boolean; pideClave?: boolean; adentro?: boolean; estado?: () => unknown } = {}) {
   const hijos: (ChildProcess & { stdout: PassThrough })[] = [], pedidos: string[] = [], muertos: number[] = [], avisos: EstadoServidor[] = [], claves: (string | undefined)[] = []
   let pid = 1000
   const spawn = ((_exe: string, args: string[], opts: { env?: NodeJS.ProcessEnv }) => {
@@ -33,7 +33,10 @@ function mentira(o: { contesta?: boolean; pideClave?: boolean; adentro?: boolean
     if (o.contesta === false) throw new Error('no contesta')
     const esperada = (hijos.at(-1) as unknown as { env?: NodeJS.ProcessEnv } | undefined)?.env?.SOCKSEEK_DAEMON_API_KEY
     if (o.pideClave !== false && clave !== esperada) return { ok: false, status: 401, json: async () => ({}) }
-    if (new URL(url).pathname === '/api/server/status') return { ok: true, json: async () => ({ soulseekClient: { isReady: !!o.adentro } }) }
+    if (new URL(url).pathname === '/api/server/status') {
+      const e = o.estado ? o.estado() : { soulseekClient: { isReady: !!o.adentro } }
+      return e === undefined ? { ok: false, status: 500, json: async () => ({}) } : { ok: true, json: async () => e }
+    }
     return { ok: true, json: async () => ({}) }
   }) as never
   const matar = (p: number) => { muertos.push(p); const h = hijos.find((x) => x.pid === p); if (h) setImmediate(() => h.emit('close', 1)) }
@@ -212,6 +215,35 @@ describe('el servidor de sockseek de NAPIA', () => {
     fs.writeFileSync(path.join(carpeta, 'sockseek-servidor.pid'), '4343')
     await s.url(MOTOR)
     expect(m.muertos).not.toContain(4343) // ese número ya es de otro programa
+  })
+
+  // bajada real del 14/12: el vigía del router trabado abría una conexión a Soulseek cada 5 s (~720 por hora)
+  it('el vigía de la conexión usa el estado del servidor, sin abrir conexiones; sin servidor, lo dice para mirar como antes', async () => {
+    // lo que contesta sockseek (EngineSupervisor.GetStatus): el estado, sus partes y si está listo
+    const est = (state: string, isReady = false) => ({ soulseekClient: { state, flags: state === 'None' ? [] : state.split(', '), isReady } })
+    let ahora: unknown = est('None')
+    const m = mentira({ estado: () => ahora }), s = new ServidorSockseek({ carpeta: tmp(), ...m.deps })
+    expect(await s.conexion()).toBe('sinServidor') // apagado: el vigía prueba como antes
+    await s.url(MOTOR)
+    expect(await s.conexion()).toBeNull() // todavía no entró (entra con el primer trabajo): esa vuelta no cuenta
+    ahora = est('Connecting'); expect(await s.conexion()).toBeNull() // entrando por primera vez
+    ahora = est('Connected, LoggedIn', true); expect(await s.conexion()).toBe(true)
+    ahora = est('Disconnected'); expect(await s.conexion()).toBe(false) // se cortó
+    ahora = est('Connecting'); expect(await s.conexion()).toBe(false) // volviendo a entrar después de haber estado adentro
+    ahora = est('Connected, LoggedIn', true); expect(await s.conexion()).toBe(true)
+    expect(m.pedidos.filter((p) => p === 'GET /api/server/status')).toHaveLength(6)
+    await s.apagar()
+    expect(await s.conexion()).toBe('sinServidor')
+  })
+
+  it('un servidor que no contesta el estado no cuenta como «sin conexión»: se mira como antes', async () => {
+    const m = mentira({ estado: () => undefined }), s = new ServidorSockseek({ carpeta: tmp(), ...m.deps })
+    await s.url(MOTOR)
+    expect(await s.conexion()).toBe('sinServidor')
+    // y la forma vieja del estado (con mayúscula) también se entiende
+    expect(adentroDe({ SoulseekClient: { IsReady: true } }, false)).toBe(true)
+    expect(adentroDe({ SoulseekClient: { State: 'Disconnected' } }, true)).toBe(false)
+    expect(adentroDe(null, true)).toBeNull()
   })
 
   it('quieto un rato, se apaga solo (suelta la cuenta)', async () => {

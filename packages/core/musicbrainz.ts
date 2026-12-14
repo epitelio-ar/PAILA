@@ -1,7 +1,7 @@
 // Completar tags desde MusicBrainz (y tapas desde Cover Art Archive). Solo se envían artista y título (y la duración) del tema.
 // Respeta el límite de MusicBrainz (1 pedido por segundo, en la fila que comparte todo el programa: online/ritmo.ts) y solo
-// completa lo que está vacío: nunca pisa un tag. Va tema por tema (primero por el sonido, después por el nombre) y guarda en
-// `mb_lookup`: no es una lista de pedidos del motor común, pero usa su ritmo, su tiempo límite, su corte y su regla de fallas.
+// completa lo vacío: nunca pisa un tag (un año de una reedición, sin tildar: mb-anio.ts). Va tema por tema (primero por el sonido,
+// después por el nombre) y guarda en `mb_lookup`: no es una lista del motor común, pero usa su ritmo, su tiempo límite y su corte.
 import { visible, type Db } from './db'
 import { normalize } from './duplicates'
 import { ERR, Polite, realFetch, sinConexion, type FetchFn, type HttpRes } from './online/http'
@@ -10,6 +10,7 @@ import { TIEMPO_LIMITE_MS, conLimite } from './online/ritmo'
 import type { Avance } from './online/avance'
 import { anotarFalla } from './fallas'
 import { discoPorCarpeta, type DiscoCandidato } from './mb-carpeta'
+import { LE_FALTA, correccionDeAnio, correccionesDeCompletos } from './mb-anio'
 import { carpetaDe, comoSeLlama, marcarChoques, pistaPara, pistasDe, sinNumero, type Pista, type PistaPropuesta, type ReleaseConPista } from './mb-pista'
 
 export type Confidence = 'alta' | 'media'
@@ -38,6 +39,7 @@ export interface MbResult {
 export interface MbProposal extends MbResult { fileId: number; rel: string; /** lo que el tema ya tiene hoy */ current: { artist: string; title: string; album: string | null; year: string | null; genre: string | null; track: string | null }; fills: MbFill[] }
 export interface MbFill {
   field: 'album' | 'year' | 'genre' | 'track'; value: string; /** el año original del tema (de un disco sospechoso) */ original?: true
+  /** D137: el año que el tema ya tiene y MusicBrainz dice que salió antes (una reedición o una recopilación): nunca entra tildado */ corrige?: string
   /** número de pista: salió del tag de álbum que ya tenía; o puede estar mal (caja, otra edición, choca con otro tema) */ desdeTag?: true; dudoso?: true
 }
 export type MbStatus = 'ok' | 'sin_resultado' | 'error'
@@ -120,7 +122,7 @@ export class MusicBrainz {
     return this.db.prepare(
       `SELECT id, rel_path AS rel, artist, title, duration, album, year, genre, track FROM files
        WHERE ${visible()} AND error IS NULL AND kind = 'musica' AND artist IS NOT NULL AND artist != '' AND title IS NOT NULL AND title != ''
-         AND (album IS NULL OR album = '' OR year IS NULL OR year = '' OR genre IS NULL OR genre = '' OR track IS NULL OR CAST(track AS INTEGER) <= 0)`,
+         AND ${LE_FALTA}`,
     ).all() as unknown as Candidato[]
   }
 
@@ -201,7 +203,7 @@ export class MusicBrainz {
     return { looked: done, found, errors }
   }
 
-  /** Propuestas a partir de la caché: solo completa lo vacío. */
+  /** Propuestas a partir de la caché: completa lo vacío, y corrige sin tildar un año que es de una reedición (mb-anio.ts). */
   proposals(): MbProposal[] {
     const out: MbProposal[] = []
     // lo que ya está propuesto (en Cambios pendientes) no se vuelve a ofrecer: después de proponer seguía el mismo "Proponer 2
@@ -223,6 +225,9 @@ export class MusicBrainz {
       if (!c.year && !yaPropuesto.has(`${c.id}:year`)) {
         if (r.suspicious && r.anioOriginal) fills.push({ field: 'year', value: r.anioOriginal, original: true })
         else if (r.year) fills.push({ field: 'year', value: r.year })
+      } else if (!yaPropuesto.has(`${c.id}:year`)) {
+        // con año: si MusicBrainz dice que el tema salió antes, se ofrece como corrección, sin tildar (D137)
+        fills.push(...[correccionDeAnio(c, k.result, nombre)].filter((f) => f !== null))
       }
       if (!c.genre && r.genre && !yaPropuesto.has(`${c.id}:genre`)) fills.push({ field: 'genre', value: r.genre })
       const p = yaPropuesto.has(`${c.id}:track`) ? null : pistaPara(c, r)
@@ -236,6 +241,8 @@ export class MusicBrainz {
     }
     marcarChoques(pistas, this.numerosPorCarpeta())
     for (const x of pistas) if (x.p.dudoso) x.fill.dudoso = true
+    // los temas completos no se buscan, pero si ya tienen respuesta guardada, su año también se puede corregir (D137)
+    out.push(...correccionesDeCompletos(this.db, (id, c) => this.cached(id, c), yaPropuesto))
     return out.sort((a, b) => (a.confidence === b.confidence ? 0 : a.confidence === 'alta' ? -1 : 1) || a.rel.localeCompare(b.rel))
   }
 
@@ -248,7 +255,7 @@ export class MusicBrainz {
   }
 }
 
-type Candidato = { id: number; rel: string; artist: string; title: string; duration: number | null; album: string | null; year: string | null; genre: string | null; track: string | null }
+export type Candidato = { id: number; rel: string; artist: string; title: string; duration: number | null; album: string | null; year: string | null; genre: string | null; track: string | null }
 
 interface MbRelease extends ReleaseConPista { id: string; title: string; date?: string; status?: string; 'track-count'?: number; 'release-group'?: { id?: string; 'primary-type'?: string; 'secondary-types'?: string[] } }
 interface MbRecording {

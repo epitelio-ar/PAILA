@@ -20,6 +20,8 @@ export interface PendingChange {
   error?: string
   /** Por qué se propone, en palabras, cuando hace falta decirlo al lado del antes y el después (core/changes-nota.ts). */
   nota?: string
+  /** La explicación de la nota (el ⓘ), si la lleva: la del año original (D137). */
+  notaTip?: string
   /** Un resto de Organizar que no es seguro basura (un video, un PDF, una lista): se ve, pero Aplicar no lo incluye hasta que lo tildes. */
   sinTildar?: boolean
 }
@@ -84,5 +86,6 @@ export interface TidyReport {
   respetados?: number
 }
 
-export interface MbProposal { fileId: number; rel: string; current: { artist: string; title: string; album: string | null; year: string | null; genre: string | null; track: string | null }; mbid: string; score: number; confidence: 'alta' | 'media'; artist: string; title: string; album: string | null; year: string | null; genre: string | null; releaseId: string | null; suspicious: boolean; fills: { field: 'album' | 'year' | 'genre' | 'track'; value: string; /** número de pista que puede estar mal: no se tilda solo */ dudoso?: true }[] }
+export interface MbProposal { fileId: number; rel: string; current: { artist: string; title: string; album: string | null; year: string | null; genre: string | null; track: string | null }; mbid: string; score: number; confidence: 'alta' | 'media'; artist: string; title: string; album: string | null; year: string | null; genre: string | null; releaseId: string | null; suspicious: boolean; fills: { field: 'album' | 'year' | 'genre' | 'track'; value: string; /** número de pista que puede estar mal: no se tilda solo */ dudoso?: true
+  /** el año en que salió el tema por primera vez */ original?: true; /** D137: el año que el tema ya tiene (MusicBrainz dice que salió antes): nunca se tilda solo */ corrige?: string }[] }
 export interface MbStatus { candidates: number; pending: number; found: number; none: number; errors: number }

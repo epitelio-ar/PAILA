@@ -19,7 +19,7 @@ export function pendingRows(db: Db): Pending[] {
      ORDER BY f.rel_path, p.id`,
   ).all() as unknown as (Pending & { error: string | null; nota: string | null })[]).map(({ error, nota: json, ...c }) => {
     const nota = leerNota(json)
-    return { ...c, ...(error ? { error } : {}), ...(nota ? { nota } : {}) }
+    return { ...c, ...(error ? { error } : {}), ...(nota ? { nota: nota.texto, ...(nota.tip ? { notaTip: nota.tip } : {}) } : {}) }
   })
 }
 

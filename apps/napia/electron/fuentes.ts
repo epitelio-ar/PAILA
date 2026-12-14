@@ -66,7 +66,7 @@ export function escuchaDeLista(f: Fuentes, ap: Apuntes, nombre: string, rows: { 
   const duraciones = new Map(rows.map((r) => [clave(r), r.duration ?? null]))
   const alControl = f.alControl(decir), escuchar = ap.escuchar(nombre, (t) => duraciones.get(clave(t)) ?? null)
   return {
-    fama: (usuario: string, hecho: Hecho, tema?: TrackProgress) => { ap.calidad(tema, usuario, hecho); alControl(usuario, hecho) },
+    fama: (usuario: string, hecho: Hecho, tema?: TrackProgress, nota?: string | null) => { ap.calidad(tema, usuario, hecho, nota); alControl(usuario, hecho) },
     alEvento: (servidorCaido: () => boolean) => (e: EventoIntento) => {
       escuchar(e)
       if (e.tipo === 'fallo' && esSinConexion(e, servidorCaido()) && f.anotar(e.usuario, { tipo: 'sinConexion' }) === 'dudoso') decir('sinConexion')

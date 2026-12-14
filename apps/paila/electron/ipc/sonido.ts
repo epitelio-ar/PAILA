@@ -2,8 +2,13 @@
 // verifica) → aplicar, sin cambiar de ventana. El estado de NAPIA sale de su enlace (enlacenapia.ts, cada 3 s) y se le manda a la pantalla
 // cuando cambia; "Buscar con NAPIA" abre NAPIA con `--bajar` (baja sola, minimizada); lo que llega y es mejor queda propuesto en el Aplicar
 // único (core/sonido-reemplazos.ts). Lo registra ipc/inbox.ts, que tiene la Bandeja.
+// El resumen trababa la ventana 2,3 s al entrar (banco de velocidad del 14/12): los nombres oficiales de la lista se calculan en un
+// hilo aparte y el resumen los espera sin trabar (core/nombres-oficiales.ts).
 import path from 'node:path'
 import { pedido } from '../pedidos'
+import { Hilo } from '@paila/core/hilo'
+import type { NombreOficial } from '@paila/core/nombres-oficiales'
+import type { OficialesJob } from '@paila/core/tidyserver'
 import { ENLACE_VENCE_MS, vigente, type EnlaceNapia } from '@paila/core/sockseek/enlace'
 import { aplicarReemplazos, proponerDeLaBandeja } from '@paila/core/sonido-reemplazos'
 import type { InboxFlow } from '@paila/core/inboxflow'
@@ -14,7 +19,7 @@ import { fraseCalidad, fraseLlegada, fraseNoEsta, fraseOtraCopia, fraseTrucho } 
 import type { EjemploSonido, EstadoNapia, InboxResult, InboxWatchState, QueMandar, ResumenSonido, WantedItem } from '@paila/shared/types'
 import { abrirNapia } from '../abrirnapia'
 import type { Ctx } from '../context'
-import { textos } from '@paila/shared/idioma'
+import { idioma, textos } from '@paila/shared/idioma'
 
 const T = textos({
   llego: { es: 'Llegó: la Bandeja lo revisa', en: 'Arrived: the Inbox checks it' },
@@ -86,7 +91,9 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
     }
   }
 
-  pedido('sonido:resumen', () => resumen())
+  const oficiales = new Hilo<OficialesJob, [number, NombreOficial][]>(path.join(__dirname, 'tidy-worker.js'), false)
+  c.wanted.official?.enHilo?.(() => oficiales.correr({ file: path.join(c.userData, 'paila.db'), idioma: idioma(), oficiales: true }))
+  pedido('sonido:resumen', async () => { await c.wanted.official?.alDia?.(); return resumen() })
   pedido('sonido:napia', () => ultimo)
   pedido('sonido:mandar', async (_e, que: QueMandar) => {
     const l = await d.lista(que)
