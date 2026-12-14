@@ -41,7 +41,7 @@ export const PESADOS: string[] = [
   'tests/listas.test.ts', 'tests/llevar-carpetas.test.ts', 'tests/missing.test.ts', 'tests/mp3-raros.test.ts', 'tests/mp5-etapa3-aplicar-400.test.ts',
   'tests/mpv.test.ts', 'tests/mudanza.test.ts', 'tests/musicbrainz.test.ts', 'tests/napia-apuntes.test.ts', 'tests/napia-calidad.test.ts',
   'tests/napia-carpetas.test.ts', 'tests/napia-continua.test.ts', 'tests/napia-fama.test.ts', 'tests/napia-lentitud.test.ts',
-  'tests/napia-muestra.test.ts', 'tests/napia-nota-minima.test.ts', 'tests/napia-opciones.test.ts',
+  'tests/napia-muestra.test.ts', 'tests/napia-nadie-lo-tiene.test.ts', 'tests/napia-nota-minima.test.ts', 'tests/napia-opciones.test.ts',
   'tests/napia-reemplazo.test.ts', 'tests/napia-tramos.test.ts', 'tests/napia-uso-real.test.ts',
   'tests/nombres-ensayo.test.ts', 'tests/oplock.test.ts', 'tests/ops-copia.test.ts', 'tests/ops-respaldo.test.ts',
   'tests/ops.test.ts', 'tests/organizar-letras.test.ts', 'tests/organizer.test.ts', 'tests/papelera-lugar.test.ts',

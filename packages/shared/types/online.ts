@@ -44,6 +44,8 @@ export interface NamesStatus {
   done: Partial<Record<NameSource, { ok: number; error: number }>>
   /** Minutos que faltan, aproximado (las fuentes trabajan a la vez). */
   minutes: number
+  /** De qué fuente depende ese tiempo: la más lenta de las que tienen algo para preguntar (null: nada que preguntar). */
+  limita?: Exclude<NameSource, 'audd'> | null
   /** Temas con algo para revisar (un nombre oficial distinto del que tienen): lo que se ve en "Arreglar nombres y tags". */
   proposals: number
 }

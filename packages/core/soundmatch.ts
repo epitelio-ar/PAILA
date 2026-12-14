@@ -196,6 +196,15 @@ export function soundsAlike(al: Alignment, lenA: number, lenB: number): boolean 
 }
 
 /**
+ * El mismo audio aunque uno dure unos segundos más (closeLength: ±10 s o 4 %): suenan igual en todo lo que se superpone y la
+ * diferencia es silencio, aplausos, la intro de un video o un fundido más largo. Una sola vara para Duplicados ("igual, pero
+ * uno dura más"), la Bandeja (printmatch.ts) y NAPIA (sockseek/huella.ts): antes la Bandeja y NAPIA lo trataban como otra
+ * versión, o decían «el mismo audio» y lo descartaban por durar 2 s más (Chica Brasileña, 14/12).
+ */
+export const sameAudioLonger = (al: Alignment, durA: number | null, durB: number | null, lenA: number, lenB: number) =>
+  soundsAlike(al, lenA, lenB) && closeLength(durA, durB)
+
+/**
  * Pedazo mínimo "que dice algo" (`Alignment.shared`) para mostrar dos temas juntos como versiones: una intro, un sample, el
  * estribillo de un remix. Corrida del 23/10 con la biblioteca real: los pedazos de verdad dieron de 9,8 a 13,6 s (Bad Blood
  * y su REBASSED, Intro y Outro de un disco, dos Supernature de Cerrone) y los pares de temas distintos, 0 s.

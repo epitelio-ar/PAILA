@@ -101,8 +101,8 @@ describe('en inglés', () => {
     const cand = { path: 'x.flac', ext: 'flac', codec: 'flac', kbps: 900, sampleRate: 44100, bits: 16, duration: 230, size: 1, grade: 'D', label: 'x', says: '', why: [],
       lufs: -9, cutoff: 22000, artist: null, title: null, album: null, flags: ['damaged'], clipEvents: 0, spectrum: [] } satisfies CandidateInfo
     const r = verify({ grade: 'D', duration: 200, clipEvents: 0, lufs: -9 }, cand)
-    expect(r.problems.join(' ')).toMatch(/damaged.*isn't better.*Different length/)
-    expect(r.problemsEs!.join(' ')).toMatch(/dañado.*No es mejor.*Dura distinto/)
+    expect(r.problems.join(' ')).toMatch(/damaged.*isn't better.*quite a bit longer.*another, longer version/)
+    expect(r.problemsEs!.join(' ')).toMatch(/dañado.*No es mejor.*Dura bastante más.*otra versión, más larga/)
     // "sin analizar" se reconoce por el dato, no por el texto (que cambia con el idioma)
     expect(verify({ grade: null, duration: 230, clipEvents: 0, lufs: -9 }, { ...cand, flags: [] })).toMatchObject({ ok: false, notAnalyzed: true })
   })

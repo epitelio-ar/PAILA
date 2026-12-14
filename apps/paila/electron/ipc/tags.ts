@@ -11,7 +11,10 @@ import type { SavedAction, TagAction } from '@paila/shared/types'
 import { coverFromBytes, readCover, type TagField } from '@paila/core/tagio'
 import { caseAction, fileNameToTags, folderToTags, mojibakeAction, numberTracks, replaceText, tagsToFileName, youtubeClean } from '@paila/core/tagactions'
 import { keepKey, keptKeys, setKept, tidy, tidyFirst, toProposals, type TidyChange, type TidyStep } from '@paila/core/tidy'
-import { TidyProfilesRunner } from '@paila/core/tidyserver'
+import { TidyProfilesRunner, type AprendidasJob, type TidyJob } from '@paila/core/tidyserver'
+import { Hilo } from '@paila/core/hilo'
+import { PorMarca } from '@paila/core/estado-nombres'
+import { marcaBase } from '@paila/core/marca-base'
 import { kindFor } from '@paila/core/collections'
 import type { TidyRule } from '@paila/shared/tidy-profiles'
 import { CLAVE_REGLAS_NOMBRES as RULES_SETTING, reglasGuardadas } from '@paila/core/tidy-reglas'
@@ -25,7 +28,7 @@ import { paraAplicar } from '@paila/core/aplicar'
 import { sumadoAMano } from '@paila/core/revision-apagados'
 import { anotarNotas, notaDeFill, type PropuestaNet } from '@paila/core/revision-internet'
 import { porQueNoSeEscribe } from '@paila/core/no-se-escribe'
-import type { LearnedState } from '@paila/shared/types'
+import type { LearnedReport, LearnedState } from '@paila/shared/types'
 import { cant, idioma, num, plural, textos } from '@paila/shared/idioma'
 
 const T = textos({
@@ -139,11 +142,26 @@ export function registerTags(c: Ctx) {
     await c.jobs.run('djtags', T.leyendoBpm, (h) => refreshDjTags(lib.db, pathOf, (done, total) => h.update({ done, total }), h.cancelled),
       (r) => T.leidosBpm(r.read, r.found)).catch(() => { /* ya se está leyendo (otro Analizar) o se cortó */ })
   }
+  // Arreglar nombres recorre toda la Música (con los nombres oficiales y las palabras aprendidas, ~1 s con 5.000 temas, más mientras se
+  // buscan los nombres oficiales): se calcula en el hilo de Arreglar nombres (core/tidyworker.ts), de a uno y en orden; si el hilo
+  // falla, acá como antes. Trababa la ventana hasta 1,1 s al sumar a Cambios pendientes (tropiezos del 14/12).
+  const hiloTidy = new Hilo<TidyJob, unknown>(path.join(__dirname, 'tidy-worker.js'), false)
+  let filaTidy: Promise<unknown> = Promise.resolve()
+  const enHilo = <R>(job: Pick<TidyJob, 'tidy' | 'rules' | 'steps'>, aca: () => R): Promise<R> => {
+    const correr = async (): Promise<R> => {
+      const roots = Object.fromEntries(lib.roots().filter((r) => r.available).map((r) => [r.id, r.path]))
+      try { const r = await hiloTidy.correr({ file: path.join(c.userData, 'paila.db'), roots, idioma: idioma(), ...job }); if (r) return r as R } catch { /* acá, como antes */ }
+      return aca()
+    }
+    const p = filaTidy.then(correr, correr)
+    filaTidy = p.catch(() => {})
+    return p
+  }
   pedido('tidy:analyze', async (_e, rules?: TidyRule[]) => {
     await readDjTags()
     if (rules) { c.setSetting(RULES_SETTING, JSON.stringify(rules)); c.setSetting('tidy.reglas.dicc', '1'); c.setSetting('tidy.reglas.aprendidas', '1'); c.setSetting('tidy.reglas.vinilo', '1') }
     const chosen = rules ?? savedRules()
-    const { screen, changes: ch } = tidyFirst(lib.db, pathOf, chosen)
+    const { screen, changes: ch } = await enHilo({ tidy: 'primero', rules: chosen }, () => tidyFirst(lib.db, pathOf, chosen))
     lastTidy = { rules: chosen, changes: ch }
     return screen
   })
@@ -154,7 +172,10 @@ export function registerTags(c: Ctx) {
     const roots = Object.fromEntries(lib.roots().filter((r) => r.available).map((r) => [r.id, r.path]))
     return profiles.run({ file: path.join(c.userData, 'paila.db'), roots, idioma: idioma(), rules, changes: same })
   })
-  pedido('tidy:stage', (_e, steps: TidyStep[], rules: TidyRule[]) => { const p = toProposals(tidy(lib.db, steps, pathOf, rules).changes); changes.stageMany(p); sumadoAMano(lib.db, { cambios: p }); return p.length })
+  pedido('tidy:stage', async (_e, steps: TidyStep[], rules: TidyRule[]) => {
+    const p = await enHilo({ tidy: 'sumar', steps, rules }, () => toProposals(tidy(lib.db, steps, pathOf, rules).changes))
+    changes.stageMany(p); sumadoAMano(lib.db, { cambios: p }); return p.length
+  })
   pedido('tidy:accept', (_e, items: { id: number; field: TagField | 'filename'; value: string }[]) => {
     for (const it of items) if (it.field === 'artist') learn([it.id], it.value, 'aceptado')
     changes.stageMany(items, 'mano') // aceptado a mano (también lo de "para mirar a mano"): manda sobre lo demás
@@ -162,8 +183,14 @@ export function registerTags(c: Ctx) {
     return items.length
   })
   // palabras que sobran, aprendidas de la biblioteca (core/junkwords.ts): la lista con casillas y "No es basura"
-  pedido('learned:list', () => junkWordsOf(lib.db).report())
-  pedido('learned:set', (_e, key: string, state: LearnedState) => { junkWordsOf(lib.db).setState(key, state); return junkWordsOf(lib.db).report() })
+  // (en el hilo de Arreglar nombres: aprender recorre todo lo buscado en internet y, mientras se busca, cambia a cada rato; trababa 0,7 s)
+  const hiloAprendidas = new Hilo<AprendidasJob, LearnedReport>(path.join(__dirname, 'tidy-worker.js'), false)
+  const aprendidas = new PorMarca<LearnedReport>(() => marcaBase(lib.db), async () => {
+    try { const r = await hiloAprendidas.correr({ file: path.join(c.userData, 'paila.db'), idioma: idioma(), aprendidas: true }); if (r) return r } catch { /* acá, como antes */ }
+    return junkWordsOf(lib.db).report()
+  })
+  pedido('learned:list', () => aprendidas.pedir(true))
+  pedido('learned:set', (_e, key: string, state: LearnedState) => { junkWordsOf(lib.db).setState(key, state); return aprendidas.pedir(true) })
   pedido('tidy:keep', (_e, items: { id: number; field: string; from: string | null; origin?: 'oficial' }[], reset?: boolean) => {
     // "dejar como está" un nombre oficial que vino de internet: así está bien para todos los temas de ese artista
     for (const it of items) if (it.origin === 'oficial' && it.field === 'artist' && it.from) dict.set(mainArtist(it.from), mainArtist(it.from), 'aceptado')

@@ -166,6 +166,19 @@
 @media (max-width: 1500px) { .grilla-tapas { grid-template-columns: repeat(6, minmax(0, 1fr)); } .grilla-tapas.discos { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
 /* el corte cuenta la barra lateral (~236 px): con 1200, a 150 % (1268 de ancho) el título de la oreja se partía en cuatro renglones */
 @media (max-width: 1360px) { .inicio-arriba { grid-template-columns: 1fr; } }
+/* Con el estado de la colección: el estado a la izquierda (va primero, con su botón) y la oreja a la derecha, arriba y entera. Abajo
+   del estado quedaba cortada por el borde de la ventana al abrir el Inicio (nota del autor en la 1.1.0, 14/12). «Seguir
+   escuchando» va debajo del estado. Desde una notebook (1093 px de ventana a 125 %) para arriba. */
+@media (min-width: 1000px) {
+  .inicio-arriba.con-estado { grid-template-columns: minmax(0, 1fr) clamp(250px, 28%, 380px); grid-template-areas: "estado heroe" "seguir heroe"; grid-template-rows: auto 1fr; align-items: start; }
+  .inicio-arriba.con-estado > .estado { grid-area: estado; margin-bottom: 0; }
+  .inicio-arriba.con-estado > .seguir { grid-area: seguir; }
+  .inicio-arriba.con-estado > .heroe { grid-area: heroe; align-self: stretch; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 14px 18px; }
+  .inicio-arriba.con-estado .heroe-botones .btn { max-width: 100%; white-space: normal; text-align: left; }
+  .inicio-arriba.con-estado .heroe-oreja img { width: auto; height: 150px; max-height: 150px; max-width: 100%; }
+  .inicio-arriba.con-estado .heroe-titulo { font-size: clamp(26px, 2.4vw, 36px); }
+  .inicio-arriba.con-estado .heroe-txt { padding-top: 0; }
+}
 
 /* ---------- tabla de temas: densa como una consola, con tapita, tono en color y energía en barritas ---------- */
 .th { font-family: var(--font-rotulo); font-stretch: 75%; font-weight: 600; font-size: var(--fs-xs); letter-spacing: .12em; padding: 9px 8px; }
@@ -227,6 +240,10 @@
 .espectro-linea span { position: absolute; right: 4px; bottom: 3px; font: 600 var(--fs-xs) var(--font); background: rgba(0, 0, 0, .78); padding: 1px 5px; border-radius: 3px; white-space: nowrap; color: #fff; }
 .espectro-linea.mal span { color: var(--nota-f); }
 .espectro-linea.ref span { color: #7dd3fc; bottom: auto; top: 3px; }
+/* línea pegada al borde de arriba (llega hasta ~22 kHz): el rótulo va abajo de la línea, si no se cortaba (Detail.tsx, rotuloAbajo) */
+.espectro-linea.abajo span { bottom: auto; top: 3px; }
+/* la ficha y Escuchando, sin grilla: «Calcular la de este tema» y «Calcular las que faltan…» (grilla.tsx) */
+.grilla-calcular { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 [data-cabina] .ficha-titulo { font-size: 30px; }
 [data-cabina] .lecturas b { font-size: 19px; }
 

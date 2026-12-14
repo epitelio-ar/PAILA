@@ -81,8 +81,9 @@ export const T = textos({
   leyendo: { es: 'Leyendo…', en: 'Reading…' },
   desdeXml: { es: 'Desde mi rekordbox.xml…', en: 'From my rekordbox.xml…' },
   desdePendrive: { es: 'Desde un pendrive de CDJ…', en: 'From a CDJ USB stick…' },
-  hayPendrive: { es: (d: string) => `Hay un pendrive de Rekordbox en ${d}`, en: (d: string) => `There is a Rekordbox USB stick at ${d}` },
-  pendriveDe: { es: (d: string) => `Pendrive ${d}`, en: (d: string) => `USB stick ${d}` },
+  // una unidad conectada con un export de Rekordbox (carpeta PIONEER), con su nombre de verdad: «SSD EXTERNO (F:)», no «Pendrive F:»
+  hayExport: { es: (d: string) => `${d} tiene un export de Rekordbox para las CDJ (la carpeta PIONEER): traer sus playlists de ahí`, en: (d: string) => `${d} has a Rekordbox export for CDJs (the PIONEER folder): bring its playlists from there` },
+  desdeUnidad: { es: (d: string) => `Desde ${d}`, en: (d: string) => `From ${d}` },
   deTuXml: { es: 'De tu rekordbox.xml', en: 'From your rekordbox.xml' },
   delPendrive: { es: (resto: string) => `Del pendrive${resto}`, en: (resto: string) => `From the USB stick${resto}` },
   delOtro: { es: (l: string) => `Del ${l}`, en: (l: string) => `From ${l}` },

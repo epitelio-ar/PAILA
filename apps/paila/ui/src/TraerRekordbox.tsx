@@ -98,7 +98,7 @@ export function TraerSection({ onPlaylistsChanged, onGo, openXml }: { onPlaylist
         <Boton disabled={!!busy} onClick={() => pick('xml')}>{busy === 'xml' ? T.leyendo : T.desdeXml}</Boton>
         <Info tip={TRAER_TIPS.xml} />
         <Boton variant="ghost" disabled={!!busy} onClick={() => pick('pendrive')}>{busy === 'pendrive' ? T.leyendo : T.desdePendrive}</Boton>
-        {drives.map((d) => <Boton key={d.root} variant="ghost" size="sm" disabled={!!busy} onClick={() => pick('pendrive', d.root)} title={T.hayPendrive(d.label)}>{busy === d.root ? T.leyendo : T.pendriveDe(d.label)}</Boton>)}
+        {drives.map((d) => <Boton key={d.root} variant="ghost" size="sm" disabled={!!busy} onClick={() => pick('pendrive', d.root)} title={T.hayExport(d.label)}>{busy === d.root ? T.leyendo : T.desdeUnidad(d.label)}</Boton>)}
         <Info tip={TRAER_TIPS.pendrive} />
       </div>
       {prev && (

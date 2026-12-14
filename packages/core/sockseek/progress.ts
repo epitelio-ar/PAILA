@@ -7,6 +7,7 @@
 //   libre, velocidad y cola): queda en `anuncio`, con la nota que se espera (`notaAnticipada`; anuncio.ts). Y se cuenta cuánto
 //   tardó en bajar (`msBajada`): con eso NAPIA aprende de cada usuario (fama.ts).
 //   Desde la 3.1.0-napia.5 (13/12), los primeros 20 resultados de cada tema y cada intento fallido van a `alEvento` (intento.ts).
+// - «Nadie lo tiene» solo si la búsqueda llegó entera (busqueda-valida.ts; `busquedaDudosa`).
 // - Por la de errores (stderr), el registro de siempre: la cuenta, "Kicked from server" (otra sesión con la misma cuenta,
 //   por ejemplo SoulseekQt abierto), la pausa de búsquedas de Soulseek y los cortes con otros usuarios, que son normales.
 // - El patrón "no se conecta con nadie": encuentra los temas pero ninguna conexión sale ("Failed to establish a direct or
@@ -19,25 +20,16 @@ import type { ProblemKind, RunStatus, TrackProgress, TrackState } from '@paila/s
 import { textos } from '@paila/shared/idioma'
 import { anuncioDe, notaAnticipada } from './anuncio'
 import { candidatosDe, falloDeDatos, type EventoIntento } from './intento'
+import { terminoSinBajar } from './busqueda-valida'
+export { fraseEn } from './busqueda-valida'
 
 // Lo que se ve en la pantalla de NAPIA. Los patrones de abajo (en inglés) son lo que escribe sockseek: no se traducen.
 const T = textos({
-  nadieLoTiene: { es: 'Nadie lo tiene compartido (o con otro nombre).', en: 'Nobody is sharing it (or it has another name).' },
-  otraCalidad: { es: 'Lo tienen, pero no en la calidad pedida o con otra duración.', en: 'Someone has it, but not in the quality you asked for, or with a different length.' },
-  nombreMalo: { es: 'El nombre no sirve para buscar: revisalo en la lista.', en: 'The name doesn\'t work for searching: check it in the list.' },
-  nadieConecta: { es: 'Lo encontró, pero no se pudo conectar con ninguno de los que lo tienen.', en: 'Found it, but couldn\'t connect to anyone who has it.' },
-  seCorto: { es: 'Lo encontró, pero se cortó varias veces. Probá más tarde.', en: 'Found it, but the download dropped several times. Try again later.' },
   vezAnterior: { es: 'No se encontró la vez anterior.', en: 'Not found last time.' },
-  pideNoCompartir: {
-    es: (f: string) => `Soulseek pide no compartir lo que dice «${f}», y algunos lo esconden.`,
-    en: (f: string) => `Soulseek asks people not to share anything that says “${f}”, and some hide it.`,
-  },
   frases: {
     es: (f: string[]) => `Soulseek pide no compartir lo que tenga ${f.length === 1 ? 'esta frase' : `estas ${f.length} frases`}: ${f.join(', ') || '(ninguna)'}.`,
     en: (f: string[]) => `Soulseek asks people not to share anything with ${f.length === 1 ? 'this phrase' : `these ${f.length} phrases`}: ${f.join(', ') || '(none)'}.`,
   },
-  noSePudo: { es: 'No se pudo bajar.', en: 'Couldn\'t download it.' },
-  sockseekDice: { es: (r: string) => `No se pudo bajar (sockseek dice: ${r}).`, en: (r: string) => `Couldn't download it (sockseek says: ${r}).` },
   sinCuenta: { es: 'Falta la cuenta de Soulseek: ponela arriba, en «Falta tu cuenta de Soulseek».', en: 'The Soulseek account is missing: enter it above, under “Your Soulseek account is missing”.' },
   claveMal: { es: 'Soulseek no aceptó la contraseña. Si pusiste tu cuenta, revisala en «Cuenta de Soulseek», arriba.', en: "Soulseek didn't accept the password. If you entered your own account, check it under “Soulseek account”, at the top." },
   echado: {
@@ -68,29 +60,7 @@ const keySinFeat = (artist: string, title: string) => keyOf(sacarFeat(artist), s
 const consulta = (q: string) => q.toLowerCase().replace(/\s+/g, ' ').trim()
 const sinParentesis = (q: string) => q.replace(/\s*[([][^)\]]*[)\]]/g, '')
 
-/** Por qué no se pudo, como lo dice sockseek (failureReason) → en el idioma de la pantalla y si cuenta como "no se encontró". */
-const FAILURES: Record<string, [TrackState, () => string]> = {
-  NoSearchResults: ['noEncontrado', () => T.nadieLoTiene],
-  NoSuitableFileFound: ['noEncontrado', () => T.otraCalidad],
-  NoMatchingResults: ['noEncontrado', () => T.otraCalidad], // lo mismo, como lo dice sockseek 4.0
-  InvalidSearchString: ['noEncontrado', () => T.nombreMalo],
-  AllDownloadsFailed: ['fallo', () => T.nadieConecta],
-  OutOfDownloadRetries: ['fallo', () => T.seCorto],
-}
-
 /** No se pudo hacer ni la conexión directa ni la indirecta con otro usuario (con el router trabado, pasa con todos). */
-/**
- * La frase de la lista del servidor (aviso excluded_phrases) que está en el nombre del tema, o null. Se compara como los programas
- * que la respetan: sin mayúsculas, la frase dentro del texto. El 10/12 eran 6 ("bryan adams", "village people"…) y no frenan
- * mucho (muchos usuarios igual muestran esos archivos): solo se avisa en el tema que no se consiguió, no se deja de buscarlo.
- * Lo que de verdad deja en cero ("gorillaz", "prince" con "purple rain") lo descarta el servidor sin decirlo: eso lo arregla el
- * comodín de sockseek (--wildcard-retry, args.ts).
- */
-export function fraseEn(texto: string, frases: string[]): string | null {
-  const t = texto.toLowerCase()
-  return frases.find((f) => f.trim() && t.includes(f.toLowerCase().trim())) ?? null
-}
-
 export { falloDe, type Candidato, type EventoIntento, type FalloIntento } from './intento'
 
 export const isEstablishError =(line: string) => /failed to establish a direct or indirect (transfer|message) connection/i.test(line)
@@ -129,6 +99,9 @@ export class Progress {
   }
   /** Los mismos temas sin el "feat.": con --remove-ft (args.ts), sockseek los nombra así y no hay que sumarlos como otro tema. */
   private sinFeat = new Map<string, TrackProgress>()
+  /** Lo que se estaba buscando cuando se cortó la conexión o Soulseek pidió esperar: si vuelve vacío, se reintenta. */
+  private dudosas = new WeakSet<TrackProgress>()
+  busquedaDudosa() { for (const t of this.rows) if (t.state === 'buscando') this.dudosas.add(t) }
   /** Cuándo empezó a bajar cada tema de su fuente de ahora (para `msBajada`). */
   private desde = new WeakMap<TrackProgress, number>()
   /** sockseek 4.0: cada tema tiene su número (jobId) desde el primer aviso. */
@@ -236,12 +209,7 @@ export class Progress {
       else { t.state = 'yaEstaba'; t.path = (d.downloadPath as string) ?? null; t.detail = null }
       t.percent = null
     } else if (outcome === 'Failed') {
-      const reason = String(d.failureReason ?? '')
-      const known = FAILURES[reason]
-      t.state = known?.[0] ?? 'fallo'; t.percent = null; t.motivo = reason || null
-      t.detail = known ? known[1]() : reason && reason !== 'None' ? T.sockseekDice(reason) : T.noSePudo
-      const frase = fraseEn(`${t.artist} ${t.title}`, this.frasesBloqueadas)
-      if (frase) t.detail = `${t.detail} ${T.pideNoCompartir(frase)}`
+      terminoSinBajar(t, String(d.failureReason ?? ''), this.dudosas.has(t), this.frasesBloqueadas)
     } else if (outcome === 'Cancelled') { t.state = 'cancelado'; t.percent = null }
     else if (/download/i.test(phase)) { t.state = 'bajando'; t.percent ??= 0 }
     else if (/search|queue|wait/i.test(phase) && t.state === 'espera') t.state = 'buscando'
@@ -256,7 +224,7 @@ export class Progress {
     this.addLog(s)
     if (this.completo(s)) return true
     const p = problemOf(s)
-    if (p) { if (!this.problem || p.kind !== 'pausaBusquedas') this.problem = p; return true }
+    if (p) { if (!this.problem || p.kind !== 'pausaBusquedas') this.problem = p; this.busquedaDudosa(); return true }
     if (isEstablishError(s)) this.establishErrors++
     if (isPeerError(s)) { this.peerErrors++; return true }
     return false

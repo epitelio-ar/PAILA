@@ -4,6 +4,7 @@ import path from 'node:path'
 import { dialog, shell } from 'electron'
 import { pedido } from '../pedidos'
 import { describeCandidate } from '@paila/core/replace'
+import { compararDuracion } from '@paila/core/better'
 import { WorkerPool } from '@paila/core/analysis/pool'
 import type { WishStatus } from '@paila/core/wishlist'
 import { spectrogram } from '../media'
@@ -14,9 +15,14 @@ import { textos } from '@paila/shared/idioma'
 const T = textos({
   elegi: { es: 'Elegí el archivo nuevo', en: 'Choose the new file' },
   noDisponible: { es: 'El tema no está disponible', en: "The track isn't available" },
-  duracion: {
-    es: (a: number, b: number) => `La duración es distinta (${a} s el actual, ${b} s el nuevo): puede ser otra versión o un tema distinto.`,
-    en: (a: number, b: number) => `The length is different (${a} s now, ${b} s the new one): it may be another version or a different track.`,
+  // con dirección (14/12): «cortado» solo si el nuevo es más corto; «otra versión, más larga» si es más largo
+  duracionMenos: {
+    es: (a: number, b: number) => `El nuevo dura menos (${b} s contra ${a} s el actual): puede estar cortado o ser otra versión.`,
+    en: (a: number, b: number) => `The new one is shorter (${b} s versus ${a} s now): it may be cut short or another version.`,
+  },
+  duracionMas: {
+    es: (a: number, b: number) => `El nuevo dura más (${b} s contra ${a} s el actual): puede ser otra versión, más larga, o tener silencio de más.`,
+    en: (a: number, b: number) => `The new one is longer (${b} s versus ${a} s now): it may be another, longer version, or have extra silence.`,
   },
   noMejora: { es: 'El archivo nuevo no tiene mejor nota que el actual: no parece una mejora.', en: "The new file doesn't have a better grade than the current one: it doesn't look like an improvement." },
   volumen: {
@@ -51,7 +57,9 @@ export function registerQuality(c: Ctx) {
       const cst = fs.statSync(candidate)
       const [specCur, specNew] = await Promise.all([side(cur, id, curDur), side({ path: candidate, size: cst.size, mtime: cst.mtimeMs, ext: cand.ext, codec: cand.codec }, -1, cand.duration)])
       const warnings: string[] = []
-      if (curDur && cand.duration && Math.abs(curDur - cand.duration) > 5) warnings.push(T.duracion(Math.round(curDur), Math.round(cand.duration)))
+      // la misma vara de duración que la Bandeja y NAPIA (core/better.ts): ±3 s o 2 %
+      const largo = compararDuracion(cand.duration || null, curDur || null)
+      if (largo.tipo !== 'igual') warnings.push((largo.tipo === 'corta' ? T.duracionMenos : T.duracionMas)(Math.round(curDur!), Math.round(cand.duration!)))
       if (a?.grade && (RANK[cand.grade] ?? 9) >= (RANK[a.grade] ?? 9)) warnings.push(T.noMejora)
       if (a?.lufs != null && cand.lufs != null && Math.abs(a.lufs - cand.lufs) >= 2) warnings.push(T.volumen(Math.abs(a.lufs - cand.lufs).toFixed(1)))
       return {

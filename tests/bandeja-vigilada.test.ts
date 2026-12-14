@@ -160,8 +160,8 @@ describe('verificación', () => {
     expect(verify(old, cand({})).ok).toBe(true)
     expect(verify(old, cand({ grade: 'F', label: 'MP3 de ~128 kbps disfrazado', flags: ['fake_lossless'] })).problems.join()).toMatch(/disfrazado/)
     expect(verify(old, cand({ grade: 'D' })).problems.join()).toMatch(/No es mejor/)
-    expect(verify(old, cand({ duration: 203 })).problems.join()).toMatch(/Dura distinto/)
-    expect(verify(old, cand({ duration: 201.5 })).ok).toBe(true) // ±2 s
+    expect(verify(old, cand({ duration: 206 })).problems.join()).toMatch(/Dura bastante más.*otra versión, más larga/)
+    expect(verify(old, cand({ duration: 203 })).ok).toBe(true) // ±3 s o 2 % (sameLength); más casos en tests/llego-no-sirve.test.ts
     expect(verify(old, cand({ flags: ['damaged'] })).ok).toBe(false)
     expect(verify(old, cand({ clipEvents: 120, lufs: -7 })).problems.join()).toMatch(/más fuerte y con más recortes/)
     expect(verify({ ...old, clipEvents: 118 }, cand({ clipEvents: 120 })).ok).toBe(true)

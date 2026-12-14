@@ -166,7 +166,7 @@ function ResultRow({ r, onReplace, onIgnore, onRecheck }: { r: InboxResult; onRe
             <Pildora>{KIND_LABEL[m.kind]}</Pildora><span className="info" title={KIND_HELP[m.kind]}>ⓘ</span>{' '}
             «<TemaFicha id={m.fileId} title={m.rel}>{base(m.rel)}</TemaFicha>» <span className="muted">({fmt(m)})</span> <Grade g={m.grade} />
             {r.check && <> → <Grade g={r.check.newGrade} /> <span className="muted">({r.check.newLabel})</span></>}
-            {r.check?.warnings.map((w) => <span key={w} className="pill pill-amber" title={w}>{T.otroMaster}</span>)}
+            {r.check?.warnings.map((w, i) => <span key={w} className="pill pill-amber" title={w}>{r.check!.warningKinds?.[i] === 'duracion' ? T.duraPoco : T.otroMaster}</span>)}
           </span>
         )}
         <span className="muted small bj-porque">{r.why}</span>

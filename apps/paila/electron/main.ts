@@ -275,7 +275,7 @@ app.whenReady().then(async () => {
   const registrado = registrarPedidos(ctx, { errorLog, arranqueUi: () => arranque.ui ?? null, dir: __dirname })
   gridEngine = registrado.gridEngine
   stopBitPerfect = registrado.stopBitPerfect
-  afterScan = () => { if (services.requests.sync()) sendUi('requests:changed', null) }
+  afterScan = () => { void services.requests.syncLuego().then((n) => { if (n) sendUi('requests:changed', null) }, () => { /* se revisa en la próxima */ }) }
   // paila://tapa/<huella> = una tapa guardada (pantalla Discos); lo demás, paila://audio/<id>
   // paila://modelo/… = la página y el modelo de Beat This! para la placa de video (electron/beatgpu.ts)
   protocol.handle('paila', (req) => { const u = new URL(req.url); return u.host === 'tapa' ? coverResponse(req, ctx) : u.host === 'img' || u.host === 'escucha' ? respuestaBuscar(req) : u.host === 'modelo' ? gridEngine!.gpu.serve(u) : audioResponse(req, lib, ffmpeg, path.join(userData, 'cache'), candidates) })

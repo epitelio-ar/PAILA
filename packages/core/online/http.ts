@@ -137,6 +137,16 @@ export class OnlineCache {
     }
     return s
   }
+  /** Lee de nuevo qué claves hay guardadas de esas fuentes (`known`): al empezar una búsqueda, por lo que otra pudo haber guardado mientras. */
+  releer(...sources: CacheArea[]) { for (const s of sources) { this.only.delete(s); this.known(s) } }
+  /** Solo cómo salió la búsqueda guardada (sin leer la respuesta): para saber si ya se preguntó, que con miles de temas leer todo tarda. */
+  estado(source: CacheArea, query: string): CacheStatus | null {
+    if (this.only.get(source)?.has(query) === false) return null
+    if (AREAS_QUE_VENCEN.has(source)) return this.get(source, query)?.status ?? null
+    return (this.db.prepare('SELECT status FROM online_cache WHERE source = ? AND query = ?').get(source, query) as { status: CacheStatus } | undefined)?.status ?? null
+  }
+  /** ¿Hay algo guardado? Con las claves leídas (`known`, `releer`) no pregunta a la base: lo de la lectura más lo guardado desde acá. */
+  hay(source: CacheArea, query: string): boolean { return this.only.get(source)?.has(query) ?? this.estado(source, query) != null }
   get<T>(source: CacheArea, query: string): { status: CacheStatus; data: T | null } | null {
     if (this.only.get(source)?.has(query) === false) return null
     const r = this.db.prepare('SELECT c.status, c.data, c.looked_at AS at, v.vence FROM online_cache c LEFT JOIN online_cache_vence v ON v.source = c.source AND v.query = c.query WHERE c.source = ? AND c.query = ?')
@@ -169,5 +179,5 @@ export class OnlineCache {
     return out
   }
   /** Olvida los errores (para reintentarlos). */
-  forgetErrors() { this.db.prepare("DELETE FROM online_cache WHERE status = 'error' AND source NOT IN ('discos', 'tapas')").run() }
+  forgetErrors() { this.only.clear(); this.db.prepare("DELETE FROM online_cache WHERE status = 'error' AND source NOT IN ('discos', 'tapas')").run() }
 }

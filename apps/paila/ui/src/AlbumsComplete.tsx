@@ -93,6 +93,7 @@ export default function AlbumsComplete({ onGo }: { onGo: (p: PageKey) => void })
     window.paila.albumsPending().then(setPending).catch(() => {})
   }, [])
   useEffect(() => { load() }, [load])
+  const lista = useRef<HTMLDivElement>(null)
   const was = useRef(false)
   useEffect(() => { if (was.current && !job?.running) load(); was.current = !!job?.running }, [job?.running, load])
 
@@ -136,7 +137,7 @@ export default function AlbumsComplete({ onGo }: { onGo: (p: PageKey) => void })
         </div>
       </div>
     )}
-    {job && <JobPanel job={job} unit={T.unidad} onDismiss={() => window.paila.dismissJob('albums')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('albums')}>{T.cancelar}</Boton>}</JobPanel>}
+    {job && <JobPanel job={job} unit={T.unidad} onResumen={() => { setFilter('todos'); lista.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} onDismiss={() => window.paila.dismissJob('albums')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('albums')}>{T.cancelar}</Boton>}</JobPanel>}
     <div className="row">
       {(job?.running || pending > 0) && <Boton disabled={!!job?.running || !sum} onClick={() => run(false)}>{job?.running ? T.buscando : pending < (sum?.reports.length ?? 0) ? T.seguir(n(pending)) : T.buscarListas}</Boton>}
       {sum && pending < sum.reports.length && <Boton variant="ghost" disabled={!!job?.running} onClick={() => run(true)} title={T.buscarDeNuevoTip}>{T.buscarDeNuevo}</Boton>}
@@ -144,7 +145,7 @@ export default function AlbumsComplete({ onGo }: { onGo: (p: PageKey) => void })
       <button className="link small" onClick={() => onGo('sonido')}>{T.irLista}</button>
     </div>
     {sum && shown.length === 0 && <p className="muted">{sum.reports.length ? T.sinEstado : T.sinDiscos}</p>}
-    {shown.length > 0 && <div className="lista-filas">{shown.map((r) => <AlbumBox key={`${r.key}|${r.dir}`} r={r} open={open === `${r.key}|${r.dir}`} onToggle={() => setOpen(open === `${r.key}|${r.dir}` ? null : `${r.key}|${r.dir}`)} onChoose={(c) => choose(r, c)} onWanted={() => toWanted([r.key])} />)}</div>}
+    {shown.length > 0 && <div className="lista-filas" ref={lista}>{shown.map((r) => <AlbumBox key={`${r.key}|${r.dir}`} r={r} open={open === `${r.key}|${r.dir}`} onToggle={() => setOpen(open === `${r.key}|${r.dir}` ? null : `${r.key}|${r.dir}`)} onChoose={(c) => choose(r, c)} onWanted={() => toWanted([r.key])} />)}</div>}
   </>)
 }
 

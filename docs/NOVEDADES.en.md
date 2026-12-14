@@ -6,6 +6,19 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
      header (the date stays day/month/year). Simple points: short sentences that say what changed and what it's for, no jargon
      and no bold. Leave out what changes nothing for the person using PAILA. npm run version:subir checks both. -->
 
+## 1.1.1 · 14/12/2026: lighter while it works
+
+- Finding official names takes about 20 minutes instead of an hour: Discogs and Deezer only get the tracks the other sources didn't solve. The screen no longer freezes while it searches.
+- The strip of a running job can be clicked: it shows each source, how much is left, its pace and when it will finish, with Cancel.
+- The Inbox compares incoming tracks without freezing the window, even when many arrive together. Finding covers, Take and What's missing don't freeze it either.
+- A copy with the same audio as yours is no longer rejected for a few extra seconds of silence at the start or end. The same rule applies to the Inbox, Duplicates, NAPIA and Better quality.
+- NAPIA says "Shared, but not in the quality you asked for" instead of "Nobody has it" when that's the case. If a search didn't come back whole, it says so and repeats it.
+- The beat grid can be calculated for one track, several or an album, from the track panel or by right-clicking in Your music, without making a playlist.
+- In How your collection is doing, each row says what's happening; "done" only shows when nothing is left.
+- Clicking the summary of a finished job ("New covers for 21 albums") takes you to those albums.
+- The ear on Home shows whole, the spectrogram label isn't cut off, and a 24-bit FLAC that reaches the top no longer shows as cut.
+- Bringing lists from a CDJ USB stick shows the real name of each drive that has Rekordbox.
+
 ## 1.1.0 · 14/12/2026: background analysis and NAPIA on a single connection
 
 - PAILA analyzes new tracks on its own, in the background. It goes slower while you use the computer and pauses on battery. You can turn it off in Settings → Analysis.

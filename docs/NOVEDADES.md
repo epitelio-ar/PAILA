@@ -6,6 +6,19 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
      frases cortas que digan qué cambió y para qué sirve, sin jerga ni negritas (si hace falta una palabra técnica,
      explicarla). Lo que no le cambia nada a quien usa PAILA no va. Después: npm run version:subir -- X.Y.Z -->
 
+## 1.1.1 · 14/12/2026: más liviana mientras trabaja
+
+- Buscar nombres oficiales tarda unos 20 minutos en vez de una hora: Discogs y Deezer solo reciben los temas que las otras fuentes no resolvieron. La pantalla ya no se traba mientras busca.
+- La franja de un trabajo en marcha se puede tocar: muestra cada fuente, cuánto le falta, a qué ritmo va y a qué hora termina, y tiene Cancelar.
+- La Bandeja compara los temas que llegan sin trabar la ventana, aunque lleguen muchos juntos. Buscar tapas, Llevar y Lo que falta tampoco la traban.
+- Una copia con el mismo audio que la tuya ya no se descarta por unos segundos de silencio de más al principio o al final. La misma regla vale para la Bandeja, Duplicados, NAPIA y Mejorar calidad.
+- NAPIA dice "Lo tienen, pero no en la calidad pedida" en vez de "Nadie lo tiene" cuando corresponde. Si una búsqueda no llegó entera, lo dice y la repite sola.
+- La grilla se puede calcular de un tema, de varios o de un disco, desde la ficha o con el clic derecho en Tu música, sin armar una playlist.
+- En Cómo está tu colección, cada fila dice lo que está pasando; "listo" sale solo cuando no queda nada por hacer.
+- Tocar el resumen de un trabajo terminado ("Tapas nuevas para 21 discos") lleva a esos discos.
+- La oreja del Inicio se ve entera, el texto del espectrograma no sale cortado, y un FLAC de 24 bits que llega hasta arriba ya no aparece como cortado.
+- Traer de un pendrive de CDJ muestra el nombre real de cada unidad con Rekordbox.
+
 ## 1.1.0 · 14/12/2026: análisis en segundo plano y NAPIA con una sola conexión
 
 - PAILA analiza sola los temas nuevos, en segundo plano. Va más despacio si estás usando la compu y se pausa con batería. Se apaga en Configuración → Análisis.

@@ -86,9 +86,14 @@ export interface InboxCheck {
   problemsEs?: string[]
   /** El único problema es que el tema de tu biblioteca todavía no se analizó (no se decide: se mira a mano). */
   notAnalyzed?: boolean
-  /** Pasa, pero con aviso (otro master). */
+  /** Pasa, pero con aviso (otro master, o el mismo audio con unos segundos de diferencia). Con aviso no se reemplaza solo. */
   warnings: string[]
+  /** De qué es cada aviso, en el mismo orden (para la etiqueta de la pantalla). Sin el dato (revisado antes del 14/12): otro master. */
+  warningKinds?: InboxAviso[]
 }
+
+/** De qué es un aviso de la Bandeja: otro master (cambia el volumen) o la duración (el mismo audio, unos segundos más o menos). */
+export type InboxAviso = 'master' | 'duracion'
 
 export interface InboxResult {
   path: string; name: string; ext: string; size: number; kbps: number | null; duration: number | null; codec: string | null

@@ -21,11 +21,10 @@ import type { Wanted } from './wanted'
 import type { HistoryDetailRow, HistoryEntry, RequestCounts, RequestDecision, RequestDetail, RequestFile, RequestItem, RequestMatchKind, RequestPreview, RequestState, RequestSummary } from '@paila/shared/types'
 import { idioma } from '@paila/shared/idioma'
 import { T } from './requests.textos'
-import { syncArrived } from './requests-sync'
+import { RevisionBandeja, type Llegado } from './requests-sync'
 import { notaDesde } from './nota-desde'
 import { addVersion, dropVersion, othersUse, sameName, updateItems, versionOf, versionPairs } from './requests-update'
 import { Q } from './wanted.textos'
-import { marcaBase } from './marca-base'
 
 const LOSSLESS = new Set(['flac', 'wav', 'aiff', 'aif', 'alac', 'ape', 'wv', 'tta'])
 /** Lo seguro (entra solo): mismo ISRC, misma ruta, mismo archivo en otra carpeta, la misma huella, mismos artistas y título (exacto) o llegó por la Bandeja. */
@@ -53,7 +52,11 @@ export type NewItem = Pick<RequestItem, 'position' | 'artist' | 'title' | 'album
 export interface Saved { id: number; requestId: number; position: number; artist: string; title: string; album: string | null; duration: number | null; isrc: string | null; kind: RequestMatchKind; fileId: number | null; decision: RequestDecision | null; why: string; wantedId: number | null; wantedCreated: number }
 
 export class Requests {
-  constructor(private db: Db, private playlists: Playlists, private wanted: Wanted, private pathOf: (id: number) => string | null) {}
+  /** Lo que llegó por la Bandeja (core/requests-sync.ts). */
+  readonly bandeja: RevisionBandeja
+  constructor(private db: Db, private playlists: Playlists, private wanted: Wanted, private pathOf: (id: number) => string | null) {
+    this.bandeja = new RevisionBandeja(db, { rows: (ids) => this.rows(ids), saved: (id) => this.saved(id), matcher: () => this.matcher([]), settle: (s) => this.settle(s) })
+  }
 
   // ---------- la biblioteca, como la mira el emparejador ----------
 
@@ -279,13 +282,11 @@ export class Requests {
    * base no cambió desde la última vez (y pasó menos de un minuto), revisar de nuevo no encuentra nada: Sonido lo pedía en cada entrada
    * y costaba ~0,4 s con lo que llegó sin pareja (banco de velocidad del 14/12).
    */
-  sync(): number {
-    if (this.revisado && this.revisado.marca === marcaBase(this.db) && Date.now() - this.revisado.at < 60_000) return 0
-    const n = syncArrived(this.db, { rows: () => this.rows(), saved: (id) => this.saved(id), matcher: () => this.matcher([]), settle: (s) => this.settle(s) })
-    this.revisado = { marca: marcaBase(this.db), at: Date.now() }
-    return n
-  }
-  private revisado: { marca: string; at: number } | null = null
+  sync(): number { return this.bandeja.sync() }
+  /** Lo mismo que `sync`, con lo que tarda buscado en otro hilo (`bandeja.buscarFuera`): la ventana no se traba (banco del 14/12). */
+  syncLuego(): Promise<number> { return this.bandeja.luego() }
+  /** La parte que tarda de `sync` (solo lee la base): la corre el hilo de core/syncworker.ts. */
+  buscarLlegados(): Llegado[] { return this.bandeja.buscar() }
 
   // ---------- leer, deshacer, Historial ----------
 

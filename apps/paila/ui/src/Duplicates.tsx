@@ -56,6 +56,7 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
   // los grupos marcados "No son repetidos": salen de la pantalla al toque, sin esperar a la base (antes clavaba la ventana un segundo)
   const [ocultos, setOcultos] = useState<Set<string>>(new Set())
   const elegido = useRef({ grupos: groups, keep, skip })
+  const lista = useRef<HTMLDivElement>(null)
   elegido.current = { grupos: groups, keep, skip }
 
   useEffect(() => { window.paila.analysisInsights().then((x) => setFaltan(x.prints ?? 0)).catch(() => {}) }, [])
@@ -141,7 +142,7 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
       </div>
       {msg && <Aviso>{msg}</Aviso>}
       {ultima && ultima.cambiaron > 0 && <p className="muted small">{T.cambiaron(ultima.cambiaron)}</p>}
-      {job && <JobPanel job={job} unit={T.archivos} onDismiss={() => window.paila.dismissJob('dups')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('dups')}>{T.cancelar}</Boton>}{job.running && <span className="muted small">{T.primeroTamanos}</span>}</JobPanel>}
+      {job && <JobPanel job={job} unit={T.archivos} onResumen={groups && vivos.length ? () => lista.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : undefined} onDismiss={() => window.paila.dismissJob('dups')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('dups')}>{T.cancelar}</Boton>}{job.running && <span className="muted small">{T.primeroTamanos}</span>}</JobPanel>}
 
       {groups && vivos.length > 0 && (
         <>
@@ -154,7 +155,7 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
             {inRb > 0 && <span className="warn-inline"><Icon name="alert" size={13} className="ic-inline" />{T.enRekordbox(inRb)}</span>}
           </div>
           {tab !== 'todo' && <p className="muted small">{TABS.find((t) => t.key === tab)!.help}</p>}
-          <div className="box-list">
+          <div className="box-list" ref={lista}>
             {visible.slice(0, shown).map(({ g, i }) => (
               <GroupCard key={i} g={g} skipped={skip.has(i)} keep={keep.get(i) ?? (g.level === 'version' ? null : g.keep)} onDejar={() => dejar(g)}
                 sobran={sobran.get(claveGrupo(g)) ?? new Set(g.items.filter((it) => enLista.has(it.id)).map((it) => it.id))}

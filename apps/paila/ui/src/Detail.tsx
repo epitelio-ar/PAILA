@@ -26,14 +26,29 @@ const dec = (x: number, d = 1) => num(x, { maximumFractionDigits: d })
 /** Hasta dónde llega el sonido en un MP3 de verdad de esos kbps (aprox., encoder LAME): la referencia del espectrograma. */
 const CORTE_ESPERADO: [number, number][] = [[96, 15000], [128, 16000], [160, 17000], [192, 19000], [256, 19500], [320, 20000]]
 const corteEsperado = (kbps: number) => [...CORTE_ESPERADO].reverse().find(([k]) => kbps >= k)?.[1] ?? null
+/** A qué altura va una línea del espectrograma: % desde arriba (0 = la frecuencia más alta que entra en el archivo). */
+export const alturaEspectro = (hz: number, nyq: number) => Math.max(0, Math.min(100, (1 - hz / nyq) * 100))
+/**
+ * El rótulo de una línea va arriba de ella; si la línea está pegada al borde de arriba (el sonido llega hasta casi todo, como un
+ * CD), arriba no entra y se cortaba (nota del autor en la 1.1.0, 14/12): va abajo de la línea.
+ */
+export const rotuloAbajo = (pct: number) => pct < 15
+/**
+ * «Se corta en X kHz: suena como ~N kbps» (en rojo) solo si de verdad se corta antes del tope del archivo: un FLAC de 24 bits y
+ * 44,1 kHz que llega hasta arriba de todo pesa más de 1411 kbps y salía en rojo «se corta en 22 kHz» sin cortarse en nada. Un
+ * 24 bits / 48 kHz que llega a 22 kHz (sonido de CD en un archivo más grande, como Migajas en la captura del autor del 14/12)
+ * y un FLAC armado de un MP3 (se corta en 16 kHz) siguen en rojo.
+ */
+export const seCortaDeVerdad = (effKbps: number | null | undefined, kbps: number | null | undefined, cutoff: number | null | undefined, nyq: number) =>
+  effKbps != null && kbps != null && effKbps < kbps * 0.85 && (cutoff == null || cutoff < nyq * 0.95)
 
 /** Espectrograma con la escala de kHz y la línea donde se corta el sonido; si el archivo dice más de lo que suena, también
  *  hasta dónde llegaría uno de verdad. */
 function Espectro({ src, t, a }: { src: string; t: Track; a: AnalysisDetail | null }) {
   const nyq = (t.sampleRate || 44100) / 2
-  const y = (hz: number) => `${Math.max(0, Math.min(100, (1 - hz / nyq) * 100))}%`
+  const y = (hz: number) => `${alturaEspectro(hz, nyq)}%`
   const lossy = !['flac', 'wav', 'aiff', 'aif', 'alac'].includes(t.ext.toLowerCase())
-  const inflado = a?.effKbps != null && t.kbps != null && a.effKbps < t.kbps * 0.85
+  const inflado = seCortaDeVerdad(a?.effKbps, t.kbps, a?.cutoff, nyq)
   const esperado = lossy && inflado && t.kbps ? corteEsperado(t.kbps) : null
   const marcas = [5000, 10000, 15000, 20000].filter((hz) => hz < nyq)
   const son = useEspectroSonando(t.id, t.duration ?? null)
@@ -45,8 +60,8 @@ function Espectro({ src, t, a }: { src: string; t: Track; a: AnalysisDetail | nu
         <div className="espectro-linea ref" style={{ top: y(esperado) }}><span>{T.refVerdad(t.kbps!, dec(esperado / 1000))}</span></div>
       )}
       {a?.cutoff != null && (
-        <div className={`espectro-linea${inflado ? ' mal' : ''}`} style={{ top: y(a.cutoff) }}>
-          <span>{inflado ? T.seCorta(dec(a.cutoff / 1000), Math.round(a.effKbps!)) : T.llegaHasta(dec(a.cutoff / 1000))}</span>
+        <div className={`espectro-linea${inflado ? ' mal' : ''}${rotuloAbajo(alturaEspectro(a.cutoff, nyq)) ? ' abajo' : ''}`} style={{ top: y(a.cutoff) }}>
+          <span>{inflado && a.effKbps != null ? T.seCorta(dec(a.cutoff / 1000), Math.round(a.effKbps)) : T.llegaHasta(dec(a.cutoff / 1000))}</span>
         </div>
       )}
     </div>
@@ -232,7 +247,7 @@ ${T.tocarTitulo}`} disabled={!!t.missing} onClick={() => onPlay(t.id)}>{d.title}
             {a.bpmSource !== 'nombre' && <div><dt><Term label={T.pasada} help={T.pasadaTip} /></dt>
               <dd>{a.flags.includes('dj_precise') ? T.hecha : <span className="muted">{T.pendiente}</span>}</dd></div>}
             {a.energy != null && <div><dt><Term label={T.energia} help={T.energiaTip} /></dt><dd>{a.energy}/10</dd></div>}
-            {forDj && <FichaGrilla id={t.id} />}
+            {forDj && <FichaGrilla id={t.id} nombre={t.title ?? undefined} />}
           </dl>
         </section>
       )}

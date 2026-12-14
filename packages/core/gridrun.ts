@@ -9,7 +9,7 @@ import { visible, type Db } from './db'
 import type { DjData } from './djdata'
 import type { GridAnalysis } from './analysis/gridscan'
 import { juzgarTema } from './grillaelegida'
-import type { GridMethod, GridPlan } from '@paila/shared/types'
+import type { GridMethod, GridPlan, GridTarget } from '@paila/shared/types'
 
 /**
  * Cuánto tarda, medido en una notebook de uso diario (docs/archivo/pruebas/2026-10-21-rekordbox-pro.md y 2026-10-22-silencios-y-grillas.md):
@@ -62,6 +62,25 @@ export function gridCandidates(db: Db, ids: number[] | null): number[] {
 /** Cuántos Sets deja afuera la pasada de toda la Música (para decirlo en pantalla). */
 export const setsLeftOut = (db: Db, ids: number[] | null): number =>
   ids ? 0 : (db.prepare(`SELECT COUNT(*) AS n FROM files f WHERE ${PASABLES} AND f.kind = 'sets'`).get() as { n: number }).n
+
+/**
+ * Los temas de un pedido de grilla (shared/types/dj.ts, GridTarget): toda la Música (null), la colección Música, una playlist o unos
+ * temas sueltos (un tema, un disco o lo seleccionado en Tu música, sin armar playlist). Sin repetidos y solo números.
+ */
+export function idsDeGrilla(target: GridTarget, musica: () => number[], playlist: (id: number) => number[]): number[] | null {
+  if (target == null) return null
+  if (target === 'musica') return musica()
+  if (typeof target === 'number') return playlist(target)
+  return [...new Set(target.ids.filter((x) => Number.isInteger(x)))]
+}
+
+/** Qué se está calculando, para el título de la tanda: el nombre de la lista, «tu Música» o el de los temas sueltos (null: toda la Música). */
+export function nombreDeGrilla(target: GridTarget, musica: string, playlist: (id: number) => string | null): string | null {
+  if (target == null) return null
+  if (target === 'musica') return musica
+  if (typeof target === 'number') return playlist(target)
+  return target.nombre
+}
 
 /**
  * Cuánto va a tardar. No se cuentan los que ya tienen grilla de ese método (salvo `force`) ni los que tienen una de

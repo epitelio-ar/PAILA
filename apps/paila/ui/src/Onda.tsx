@@ -14,12 +14,14 @@ interface Props {
   time: number
   total: number
   label: string
+  /** El nombre del tema (para el título de la tanda si se calcula su grilla desde acá). */
+  nombre?: string
   /** Lo que marca el reproductor ahora, leído en cada cuadro (para que la onda de cerca corra suave). */
   ahora: () => number
   onSeek: (s: number) => void
 }
 
-export default function Onda({ grande, id, onda, time, total, label, ahora, onSeek }: Props) {
+export default function Onda({ grande, id, onda, time, total, label, nombre, ahora, onSeek }: Props) {
   const { djTools } = useProfile()
   const vista = useGrilla(id)
   const caja = useRef<HTMLDivElement>(null)
@@ -38,7 +40,7 @@ export default function Onda({ grande, id, onda, time, total, label, ahora, onSe
   if (!grande || !djTools || id == null) return barra
   return (
     <>
-      <GrillaEstado vista={vista} total={total} ancho={ancho} time={time} />
+      <GrillaEstado id={id} nombre={nombre} vista={vista} total={total} ancho={ancho} time={time} />
       {vista?.grilla && <GrillaZoom id={id} vista={vista} ahora={ahora} time={time} total={total} />}
       {barra}
     </>

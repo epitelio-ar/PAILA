@@ -1,8 +1,11 @@
 // Cuándo un archivo que llega es claramente mejor que la copia que ya tenés del mismo tema (el autor, 24/10; docs/DECISIONES.md):
 // mejor nota, o la misma nota con más calidad real y sin errores al leerlo; y uno con cortes nunca reemplaza a uno limpio. Además
-// no satura más que el tuyo ni dura distinto. Es una sola vara para la Bandeja de PAILA (inboxflow.ts, verify) y para NAPIA cuando
+// no satura más que el tuyo ni dura distinto (compararDuracion: si la huella dice que es el mismo audio, unos segundos de más o
+// de menos no lo descartan). Es una sola vara para la Bandeja de PAILA (inboxflow.ts, verify) y para NAPIA cuando
 // baja algo para reemplazar una copia tuya (sockseek/calidad.ts, esMejor), así lo que NAPIA trae como mejor la Bandeja no lo
 // rechaza después. Tests: tests/bandeja-repaso.test.ts y tests/napia-reemplazo.test.ts.
+
+import { closeLength, sameLength } from './soundmatch'
 
 const ORDER = ['F', 'D', 'C', 'B', 'A', 'A+']
 
@@ -31,6 +34,12 @@ export function beatsOnQuality(nueva: Copy, tuya: Copy): boolean {
   return clean && tuya.effKbps != null && nueva.effKbps != null && nueva.effKbps > tuya.effKbps
 }
 
+/** ¿La nota de la nueva es más alta que la de la tuya? (Para que un «no sirve» no calle que la nota sube: inboxflow.textos.ts.) */
+export const mejorNota = (nueva: string | null, tuya: string | null): boolean => {
+  const v = ORDER.indexOf(tuya ?? '')
+  return v >= 0 && ORDER.indexOf(nueva ?? '') > v
+}
+
 /** ¿Es claramente mejor que la tuya? */
 export const clearlyBetter = (nueva: Copy, tuya: Copy): boolean => !gapsOverClean(nueva, tuya) && beatsOnQuality(nueva, tuya)
 
@@ -45,9 +54,6 @@ export const CLIP_NOISE = 20
  * libertad" en FLAC daba 207 contra 56 con 0,2 dB de diferencia.
  */
 export const LOUDER_DB = 1
-/** Diferencia de duración que se tolera (plan aprobado el 20/10): más es otra versión, o una copia cortada. */
-export const DURATION_SECONDS = 2
-
 /** El volumen de una copia: tramos con la señal aplastada contra el techo (3 muestras seguidas al máximo) y LUFS. */
 export interface Volumen { clipEvents: number | null; lufs: number | null }
 
@@ -58,6 +64,26 @@ export function saturaMas(nueva: Volumen, tuya: Volumen): boolean {
   return nc >= CLIP_NOISE && nc > oc + Math.max(5, oc * 0.1) && louder
 }
 
-/** ¿Dura distinto que la tuya (más de 2 s)? Sin una de las dos duraciones, no se sabe: no. */
-export const duraDistinto = (nueva: number | null | undefined, tuya: number | null | undefined): boolean =>
-  nueva != null && tuya != null && Math.abs(nueva - tuya) > DURATION_SECONDS
+/**
+ * Cómo dura la nueva al lado de la tuya (`dif`: segundos de más; negativo, de menos):
+ * - `igual`: lo mismo, ±3 s o 2 % (sameLength, la vara de toda PAILA: Duplicados, la Bandeja, NAPIA), o no se sabe.
+ * - `casi`: la huella dice que es el mismo audio y difieren hasta ±10 s o 4 % (closeLength, la vara de Duplicados para "igual,
+ *   pero uno dura más"): silencio, aplausos, la intro de un video, un fundido. Sirve, con aviso (no se reemplaza solo).
+ * - `larga` / `corta`: más que eso (o sin la huella): bastante más larga puede ser otra versión; bastante más corta, estar
+ *   cortada. No sirve para reemplazar.
+ * Antes eran ±2 s para todo y la Bandeja decía «es el mismo audio, pero no sirve: dura distinto» de un FLAC que duraba 2 s
+ * más que tu MP3 (Chica Brasileña, F → A; 14/12).
+ */
+export function compararDuracion(nueva: number | null | undefined, tuya: number | null | undefined, mismoAudio = false): { tipo: 'igual' | 'casi' | 'larga' | 'corta'; dif: number } {
+  if (nueva == null || tuya == null) return { tipo: 'igual', dif: 0 }
+  const dif = nueva - tuya
+  if (sameLength(nueva, tuya)) return { tipo: 'igual', dif }
+  if (mismoAudio && closeLength(nueva, tuya)) return { tipo: 'casi', dif }
+  return { tipo: dif > 0 ? 'larga' : 'corta', dif }
+}
+
+/** ¿Dura distinto que la tuya, tanto que no sirve para reemplazarla? (compararDuracion: `larga` o `corta`.) */
+export const duraDistinto = (nueva: number | null | undefined, tuya: number | null | undefined, mismoAudio = false): boolean => {
+  const t = compararDuracion(nueva, tuya, mismoAudio).tipo
+  return t === 'larga' || t === 'corta'
+}

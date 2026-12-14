@@ -11,10 +11,13 @@ import { DEFAULT_CRITERIA } from '@paila/core/wanted'
 import { previewInWorker } from '@paila/core/requestserver'
 import { sameName } from '@paila/core/requests-update'
 import { faltanPorGrupo } from '@paila/core/faltan-grupos'
+import { Hilo } from '@paila/core/hilo'
+import type { Llegado } from '@paila/core/requests-sync'
+import type { SyncJob } from '@paila/core/syncworker'
 import { registerBuscar } from './buscar'
 import type { RequestDecision, RequestItem, RequestPreview, WantedFormat } from '@paila/shared/types'
 import type { Ctx } from '../context'
-import { cant, num, textos } from '@paila/shared/idioma'
+import { cant, idioma, num, textos } from '@paila/shared/idioma'
 
 /** Lo que se ve (tareas, ventanas de elegir y guardar). Los nombres de archivo que se proponen ("… - para conseguir") no se traducen. */
 const T = textos({
@@ -87,9 +90,12 @@ export function registerRequests(c: Ctx) {
   pedido('req:update', (_e, id: number, items: RequestItem[]) => requests.update(id, items.map((i) => ({ ...i, fileId: i.file?.id ?? null }))))
   pedido('req:named', (_e, name: string) => sameName(c.lib.db, name))
   pedido('req:decide', (_e, itemId: number, d: RequestDecision | null) => requests.decide(itemId, d))
-  pedido('req:list', () => { requests.sync(); return requests.list() })
+  // lo que llegó por la Bandeja se busca en otro hilo (~1 s con la Música entera): la lista sale ya y, si algo entró, la ventana se entera por 'requests:changed'
+  requests.bandeja.buscarFuera = () => new Hilo<SyncJob, Llegado[]>(path.join(__dirname, 'sync-worker.js'), false).correr({ file: path.join(c.userData, 'paila.db'), idioma: idioma() })
+  const alDia = () => { void requests.syncLuego().then((n) => { if (n) c.win()?.webContents.send('requests:changed', null) }, () => { /* se revisa en la próxima */ }) }
+  pedido('req:list', () => { alDia(); return requests.list() })
   // lo que falta, con su lista: de cada lista traída y de cada disco que pediste completar (core/faltan-grupos.ts)
-  pedido('req:faltan', () => { requests.sync(); return faltanPorGrupo(c.lib.db, requests, c.discosSegunInternet?.()) })
+  pedido('req:faltan', async () => { alDia(); return faltanPorGrupo(c.lib.db, requests, await c.discosSegunInternetLuego?.()) })
   pedido('req:detail', (_e, id: number) => requests.detail(id))
   pedido('req:undo', (_e, id: number) => requests.undo(id))
   pedido('req:export', async (_e, id: number, format: WantedFormat) => {

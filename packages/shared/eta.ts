@@ -110,6 +110,19 @@ export class EtaFuentes {
    * ritmo. Una fuente con ritmo pero sin tiempo (le falta menos de un minuto y el medidor todavía no se anima a decirlo) cuenta
    * con ese ritmo: no es la más lenta, y callar por ella dejaba el panel sin tiempo justo cuando ya se sabía el de las demás.
    */
+  /** La fuente que sigue y le falta más (de la que depende el tiempo total); null si de alguna todavía no se sabe el ritmo. */
+  lenta(fuentes: AvanceFuente[]): AvanceFuente | null {
+    let max: { f: AvanceFuente; m: number } | null = null
+    for (const f of fuentes) {
+      if (!EtaFuentes.viva(f)) continue
+      const e = this.de(f)
+      const m = e?.minutes ?? (e?.perMinute && !e.doubtful ? resta(f) / e.perMinute : null)
+      if (m == null) return null
+      if (!max || m > max.m) max = { f, m }
+    }
+    return max?.f ?? null
+  }
+
   falta(fuentes: AvanceFuente[]): number | null {
     let max: number | null = null
     for (const f of fuentes) {

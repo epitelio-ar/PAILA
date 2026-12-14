@@ -4,6 +4,7 @@
 import type { JobFuente } from '@paila/shared/types'
 import type { Carril } from './motor'
 import { textos } from '@paila/shared/idioma'
+import { ritmoDe } from '@paila/shared/ritmo-fuentes'
 
 // por qué una fuente va más lento que las otras (se ve en su ⓘ, mientras busca)
 const REGLA = textos({
@@ -27,7 +28,8 @@ export function fuentesDe(porFuente: Partial<Record<string, { done: number; tota
     const v = porFuente[s]
     if (!v || (!v.total && !v.stopped)) continue
     const regla = s === 'musicbrainz' ? REGLA.musicbrainz : s === 'discogs' ? REGLA.discogs : undefined
-    out.push({ nombre: NOMBRE[s], done: v.done, total: v.total, ...(regla ? { regla } : {}), ...(v.stopped ? { cortada: v.stopped } : {}), ...(v.sobran ? { sobran: v.sobran } : {}) })
+    const ritmo = s === 'musicbrainz' || s === 'discogs' ? ritmoDe(s) : null // las que tienen una regla; las demás, lo medido (ui/src/jobs.tsx)
+    out.push({ nombre: NOMBRE[s], done: v.done, total: v.total, ...(regla ? { regla } : {}), ...(ritmo ? { ritmo } : {}), ...(v.stopped ? { cortada: v.stopped } : {}), ...(v.sobran ? { sobran: v.sobran } : {}) })
   }
   return out
 }

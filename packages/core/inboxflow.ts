@@ -11,9 +11,9 @@ import { breather, runMovesAsync } from './ops/run'
 import type { CandidateInfo, Replacer } from './replace'
 import type { InboxAdd } from './inboxadd'
 import type { Wanted } from './wanted'
-import type { DupItem, InboxAddPlan, InboxAddResult, InboxApplyResult, InboxCheck, InboxMotivo, InboxPlan, InboxResult } from '@paila/shared/types'
+import type { DupItem, InboxAddPlan, InboxAddResult, InboxApplyResult, InboxAviso, InboxCheck, InboxMotivo, InboxPlan, InboxResult } from '@paila/shared/types'
 import { pickKeeper } from './dupkeeper'
-import { beatsOnQuality, duraDistinto, flagList, gapsOverClean, saturaMas, type Copy } from './better'
+import { beatsOnQuality, compararDuracion, flagList, gapsOverClean, mejorNota, saturaMas, type Copy } from './better'
 import { enCadaIdioma, enEsteIdioma, idioma } from '@paila/shared/idioma'
 import { P, T } from './inboxflow.textos'
 
@@ -57,14 +57,15 @@ function band(sp: number[], from: number, to: number): number {
 }
 
 /**
- * ¿El archivo nuevo es mejor de verdad? Mejor nota, o la misma con más calidad real y entero (core/better.ts, la misma vara
- * que NAPIA); un FLAC falso no pasa; duración ±2 s, no dañado y sin más recortes de volumen que el original. Si el volumen
- * cambia 2 dB o más es otro master: pasa con aviso.
+ * ¿El archivo nuevo es mejor de verdad? Mejor nota, o la misma con más calidad real y entero (core/better.ts, la misma vara que
+ * NAPIA); un FLAC falso no pasa; la misma duración (compararDuracion: si la huella dice que es el mismo audio, `mismoAudio`, unos
+ * segundos más o menos pasan con aviso), no dañado y sin más recortes que el original. Otro master (2 dB o más): pasa con aviso.
  */
-export function verify(old: OldSide, c: CandidateInfo): InboxCheck {
-  const problems: string[] = [], problemsEs: string[] = [], warnings: string[] = []
+export function verify(old: OldSide, c: CandidateInfo, opts: { mismoAudio?: boolean } = {}): InboxCheck {
+  const problems: string[] = [], problemsEs: string[] = [], avisos: [string, InboxAviso][] = []
   // cada motivo, en el idioma de la pantalla y en castellano (para no-sirvió/motivos.txt)
   const no = (p: { es: string; en: string }) => { problems.push(p[idioma()]); problemsEs.push(p.es) }
+  const aviso = (w: string, k: InboxAviso) => avisos.push([w, k])
   // "mejor" con la misma vara que NAPIA cuando baja algo para reemplazar el tuyo (core/better.ts)
   const nueva: Copy = { grade: c.grade, effKbps: c.effKbps ?? null, flags: c.flags }, tuya: Copy = { grade: old.grade, effKbps: old.effKbps ?? null, flags: flagList(old.flags) }
   if (c.flags.includes('damaged')) no(P.danado())
@@ -75,9 +76,10 @@ export function verify(old: OldSide, c: CandidateInfo): InboxCheck {
   else if (!beatsOnQuality(nueva, tuya)) {
     no(c.grade === old.grade ? P.mismaNota(c.grade, c.effKbps ?? null, old.effKbps ?? null) : P.noEsMejor(c.grade, c.label, old.grade))
   }
-  if (old.duration != null && c.duration != null && duraDistinto(c.duration, old.duration)) {
-    no(P.duraDistinto(Math.round(old.duration), Math.round(c.duration)))
-  }
+  // la duración, con dirección (corto: cortado; largo: otra versión) y sin descartar el mismo audio por unos segundos (14/12)
+  const largo = compararDuracion(c.duration, old.duration, !!opts.mismoAudio), o = Math.round(old.duration ?? 0), n = Math.round(c.duration ?? 0)
+  if (largo.tipo === 'casi') aviso(T.duraCasi(o, n), 'duracion')
+  else if (largo.tipo !== 'igual') no(largo.tipo === 'corta' ? P.duraMenos(o, n) : P.duraMas(o, n))
   // ¿suma agudos donde el tuyo corta? (solo si el tuyo tiene una pared, el nuevo dice llegar más arriba y no se delató solo)
   const cut = old.cutoff ?? NYQUIST
   if (old.spectrum?.length && c.spectrum?.length && cut < NYQUIST - 1500 && (c.cutoff ?? 0) > cut + 500 && !c.flags.some((f) => FAKE.includes(f))) {
@@ -86,10 +88,8 @@ export function verify(old: OldSide, c: CandidateInfo): InboxCheck {
     if (wall >= WALL_DB && gain < MIN_GAIN_DB) no(P.hechoDelTuyo(cut))
   }
   if (saturaMas(c, old)) no(P.masFuerte(c.clipEvents ?? 0, old.clipEvents ?? 0))
-  if (old.lufs != null && c.lufs != null && Math.abs(old.lufs - c.lufs) >= MASTER_DB) {
-    warnings.push(T.otroMaster(Math.abs(old.lufs - c.lufs)))
-  }
-  return { ok: problems.length === 0, newGrade: c.grade, newLabel: c.label, oldGrade: old.grade, problems, problemsEs, notAnalyzed: !old.grade, warnings }
+  if (old.lufs != null && c.lufs != null && Math.abs(old.lufs - c.lufs) >= MASTER_DB) aviso(T.otroMaster(Math.abs(old.lufs - c.lufs)), 'master')
+  return { ok: problems.length === 0, newGrade: c.grade, newLabel: c.label, oldGrade: old.grade, problems, problemsEs, notAnalyzed: !old.grade, warnings: avisos.map((a) => a[0]), warningKinds: avisos.map((a) => a[1]) }
 }
 
 export interface FlowDeps {
@@ -135,7 +135,7 @@ export class InboxFlow {
     const base = { path: file, name: path.basename(file), ext: path.extname(file).slice(1).toLowerCase(), size: st.size, checkedAt: new Date().toISOString() }
     let res: InboxResult
     // lo que hace falta para volver a armar el motivo en el otro idioma
-    let comparado: { old: OldSide; cand: CandidateInfo } | null = null, nota: string | null = null, error: string | null = null
+    let comparado: { old: OldSide; cand: CandidateInfo; mismoAudio: boolean } | null = null, nota: string | null = null, error: string | null = null
     try {
       const m = await probe(this.deps.ffprobe, file)
       const id = await this.inbox.identify(file, m)
@@ -153,8 +153,8 @@ export class InboxFlow {
           const o = this.db.prepare('SELECT f.duration, a.grade, a.clip_events AS clipEvents, a.lufs, a.cutoff, a.spectrum, a.flags, a.eff_kbps AS effKbps FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE f.id = ?').get(id.match.fileId) as unknown as OldSide & { spectrum: string | null }
           const old: OldSide = { ...o, spectrum: o.spectrum ? JSON.parse(o.spectrum) as number[] : null }
           const cand = await this.deps.describe(file)
-          res.check = verify(old, cand)
-          comparado = { old, cand }
+          comparado = { old, cand, mismoAudio: id.match.kind === 'mismo' && id.match.by === 'sonido' } // por la huella (verify)
+          res.check = verify(old, cand, comparado)
           res.sound = { clipEvents: cand.clipEvents, lufs: cand.lufs, cutoff: cand.cutoff, encoder: cand.encoder ?? null, sampleRate: cand.sampleRate, gaps: cand.flags.includes('gaps') }
         }
         res.decision = id.match.kind !== 'mismo' ? 'mirar' : res.check?.ok ? 'reemplazar' : onlyNotAnalyzed(res.check) ? 'mirar' : 'no-sirve'
@@ -173,8 +173,8 @@ export class InboxFlow {
   }
 
   /** El motivo de `r` en el idioma de ahora (enCadaIdioma lo arma en los dos): lo mismo que se calculó al revisar. */
-  private motivo(r: InboxResult, v: { old: OldSide; cand: CandidateInfo } | null, note: string | null, error: string | null): InboxMotivo {
-    const check = v ? verify(v.old, v.cand) : null
+  private motivo(r: InboxResult, v: { old: OldSide; cand: CandidateInfo; mismoAudio: boolean } | null, note: string | null, error: string | null): InboxMotivo {
+    const check = v ? verify(v.old, v.cand, v) : null
     const n = note && enEsteIdioma(note)
     const m = r.missing
     const why = error != null ? T.noLeer(error)
@@ -189,7 +189,7 @@ export class InboxFlow {
     const c = r.check
     switch (r.decision) {
       case 'reemplazar': return T.reemplazar(name, c!.oldGrade, c!.newGrade, c!.warnings.join(' '))
-      case 'no-sirve': return T.noSirve(name, c!.problems.join(' '))
+      case 'no-sirve': return T.noSirve(name, c!.problems.join(' '), mejorNota(c!.newGrade, c!.oldGrade))
       default:
         if (r.match!.kind === 'probable') return T.probable(r.match!.by === 'tags', name, c && !c.ok ? c.problems.join(' ') : '')
         if (r.match!.kind === 'mismo') return T.mismo(name, c!.problems.join(' '))

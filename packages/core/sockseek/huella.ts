@@ -7,15 +7,16 @@
 // - si es un tema que no tenés, se le pregunta a AcoustID qué tema es, y tiene que ser ese artista y ese título.
 // Si no, se trata como un trucho: a descartados y otra fuente.
 import { decodeFingerprint } from '../analysis/chromaprint'
-import { FRAMES_PER_SECOND, bestAlignment, soundRelation, type Alignment } from '../soundmatch'
+import { FRAMES_PER_SECOND, bestAlignment, sameAudioLonger, soundRelation, type Alignment } from '../soundmatch'
 import { normalize } from '../dupnames'
 import type { AcoustHit } from '../online/sources'
 
 export type Parecido = 'mismo' | 'version' | 'otro'
 
 /**
- * Cómo suena lo bajado al lado de tu copia: el mismo audio, otra versión (comparten un pedazo largo: en vivo, remix, otro
- * master) u otro tema. null: no alcanza para decir (huellas de menos de 10 s o rotas).
+ * Cómo suena lo bajado al lado de tu copia: el mismo audio (aunque dure unos segundos más o menos: silencio, aplausos, un
+ * fundido; soundmatch.ts, sameAudioLonger, la misma vara que la Bandeja y Duplicados), otra versión (comparten un pedazo
+ * largo: en vivo, remix, otro master) u otro tema. null: no alcanza para decir (huellas de menos de 10 s o rotas).
  */
 export function compararHuellas(nueva: string | Uint32Array, durNueva: number | null, tuya: string | Uint32Array, durTuya: number | null): Parecido | null {
   let a: Uint32Array, b: Uint32Array
@@ -25,7 +26,7 @@ export function compararHuellas(nueva: string | Uint32Array, durNueva: number | 
   let al: Alignment = bestAlignment(a, b, 0)
   for (let o = -80; o <= 80; o += 4) { const x = bestAlignment(a, b, o); if (x.matched > al.matched || (x.matched === al.matched && x.sim > al.sim)) al = x }
   const rel = soundRelation(al, durNueva, durTuya, a.length, b.length)
-  return rel === 'same' ? 'mismo' : rel === 'version' ? 'version' : 'otro'
+  return rel === 'same' || sameAudioLonger(al, durNueva, durTuya, a.length, b.length) ? 'mismo' : rel === 'version' ? 'version' : 'otro'
 }
 
 const limpio = (s: string) => normalize(s).replace(/\s+/g, ' ').trim()

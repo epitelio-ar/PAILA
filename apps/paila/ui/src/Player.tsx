@@ -249,7 +249,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
 
   const ahora = useCallback(() => motor()?.currentTime ?? 0, []) // eslint-disable-line react-hooks/exhaustive-deps -- motor() lee refs
   /** La forma de onda es la barra de avance (Onda.tsx; con la vista de DJ, con la grilla encima). */
-  const ondaBar = (grande: boolean) => <Onda grande={grande} id={currentId} onda={onda} time={time} total={total} label={T.avance} ahora={ahora} onSeek={(s) => { const a = motor(); if (a) a.currentTime = s }} />
+  const ondaBar = (grande: boolean) => <Onda grande={grande} id={currentId} onda={onda} time={time} total={total} label={T.avance} nombre={d ? d.title : undefined} ahora={ahora} onSeek={(s) => { const a = motor(); if (a) a.currentTime = s }} />
   const calidad = track?.grade && (
     <span className="pil" title={`${track.isLabel || ''}. ${GRADE_HELP[track.grade]}`}>
       <Nota grade={track.grade} /> {inflado ? <>{T.suenaComo(Math.round(track.effKbps!))}</> : <span className={`fmt fmt-${format(track).toLowerCase()}`}>{format(track)}</span>}

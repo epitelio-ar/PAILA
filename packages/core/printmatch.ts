@@ -3,11 +3,12 @@
 import { decodeFingerprint } from './analysis/chromaprint'
 import type { Db } from './db'
 import { libraryPrints } from './soundindex'
-import { DIFFERENT_SIM, FRAMES_PER_SECOND, bestAlignment, soundRelation, type Alignment } from './soundmatch'
+import { DIFFERENT_SIM, FRAMES_PER_SECOND, bestAlignment, sameAudioLonger, soundRelation, type Alignment } from './soundmatch'
 
 /**
  * - `mismo`: el mismo audio (otra calidad, otro formato, otro nombre): suenan igual en todo lo que se superpone y duran lo
- *   mismo (±3 s o 2 %). Es el único que sirve para reemplazar.
+ *   mismo (±3 s o 2 %) o casi (±10 s o 4 %: silencio, aplausos, un fundido; soundmatch.ts, sameAudioLonger, la vara de
+ *   Duplicados). Es el único que sirve para reemplazar; con unos segundos de diferencia, la verificación lo avisa (inboxflow.ts).
  * - `version`: comparten un pedazo largo (≥ 15 s) pero no son el mismo audio: radio edit / extended, remix, otro master,
  *   en vivo. Nunca reemplazar solo.
  * - `dudoso`: algo se parece (la huella lo encontró, o es un tema pedido) pero no alcanza para decir que es el mismo ni una
@@ -73,7 +74,8 @@ export async function matchByPrint(db: Db, print: string | Uint32Array, opts: Ma
     const dur = lib.duration(id)
     const rel = soundRelation(al, opts.duration ?? null, dur, fp.length, other.length)
     const shared = al.matched / FRAMES_PER_SECOND
-    const kind: PrintKind | null = rel === 'same' ? 'mismo' : rel === 'version' ? 'version'
+    const same = rel === 'same' || sameAudioLonger(al, opts.duration ?? null, dur, fp.length, other.length)
+    const kind: PrintKind | null = same ? 'mismo' : rel === 'version' ? 'version'
       : al.sim >= DIFFERENT_SIM && (al.contrast >= DOUBT_CONTRAST || shared >= DOUBT_SECONDS) ? 'dudoso' : null
     if (!kind) continue
     out.push({

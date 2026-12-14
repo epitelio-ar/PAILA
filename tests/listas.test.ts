@@ -237,7 +237,7 @@ describe('el pedido en la base', () => {
     expect(wanted.export('sockseek-txt', undefined, { request: '80s Mood' }).text).toContain('s:"Kim Carnes - Bette Davis Eyes"')
   })
 
-  it('lo que llega por la Bandeja y se copia a la Música entra solo a la playlist, en su lugar', () => {
+  it('lo que llega por la Bandeja y se copia a la Música entra solo a la playlist, en su lugar', async () => {
     const d = req.list()[0]
     const missing = wanted.list().find((x) => x.title === 'Bette Davis Eyes')!
     // la Bandeja lo encontró…
@@ -245,7 +245,9 @@ describe('el pedido en la base', () => {
     db.prepare("INSERT INTO inbox_items (path, size, mtime, result, checked_at) VALUES (?, 4321, 1, '{}', 'x')").run('C:\\Bandeja\\Kim Carnes - Bette Davis Eyes.mp3')
     expect(req.sync()).toBe(0) // …pero todavía no está en la Música
     const id = add('Nuevos/Kim Carnes - Bette Davis Eyes.mp3', 'Kim Carnes', 'Bette Davis Eyes', 228, 'A', 4321)
-    expect(req.sync()).toBe(1)
+    req.bandeja.buscarFuera = async () => req.buscarLlegados() // lo que tarda lo busca otro hilo (core/syncworker.ts); acá solo entra lo encontrado
+    expect(await req.syncLuego()).toBe(1)
+    req.bandeja.buscarFuera = null
     const after = req.detail(d.id)!
     expect(pl.trackIds(after.playlistId!)[2]).toBe(id) // después de Africa, antes de Save a Prayer y Elton
     expect(after.items.find((i) => i.title === 'Bette Davis Eyes')).toMatchObject({ kind: 'llego', state: 'tenes' })

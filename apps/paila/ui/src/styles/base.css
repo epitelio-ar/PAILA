@@ -125,6 +125,8 @@ kbd { background: var(--panel-3); border: 1px solid var(--line); border-radius: 
 .job.compacto { flex-direction: row; align-items: center; gap: 10px; padding: 6px var(--sp-4); }
 .job.compacto .pill { margin-left: 0; flex: none; }
 .job.compacto > .link { align-self: center; flex: none; }
+/* el resumen que se toca para ir a lo que encontró (JobPanel `onResumen`): se recorta con puntos suspensivos como el que no se toca */
+.job.compacto > .link.resumen-tocable { flex: 0 1 auto; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .job-head { display: flex; align-items: center; gap: 8px; }
 .job-head .pill { margin-left: 0; }
 .job-stats { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: var(--fs-md); }
@@ -137,6 +139,9 @@ kbd { background: var(--panel-3); border: 1px solid var(--line); border-radius: 
 .job-ok { color: var(--ok); } .job-bad { color: var(--warn); }
 /* un renglón por fuente (Buscar nombres oficiales, Buscar géneros): nombre, barra, cuánto lleva y cuánto le falta */
 .job-fuentes { display: grid; gap: 4px; font-size: var(--fs-sm); }
+/* el panel que corre se toca para ver el detalle (jobs.tsx): cada fuente, cuánto le falta y a qué ritmo, a qué hora termina */
+.job.tocable { cursor: pointer; }
+.job-detalle { display: grid; gap: 6px; padding-top: 2px; border-top: 1px solid var(--line); }
 .job-fuente { display: grid; grid-template-columns: 9.5em minmax(60px, 160px) 9em 1fr; gap: 12px; align-items: center; }
 .job-fuente .bar { width: 100%; }
 .job-fuente.lista { color: var(--muted); }

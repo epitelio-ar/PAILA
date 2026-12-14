@@ -1,6 +1,6 @@
 sockseek con freno (para NAPIA) — VERSIÓN MODIFICADA, NO ES LA OFICIAL
 
-Este sockseek.exe (versión 3.1.0-napia.9) es una versión modificada de sockseek 3.1.0
+Este sockseek.exe (versión 3.1.0-napia.10) es una versión modificada de sockseek 3.1.0
 (https://github.com/fiso64/sockseek, licencia AGPL-3.0) armada con una versión modificada de
 Soulseek.NET 10.0.2 (https://github.com/jpdillingham/Soulseek.NET, licencia GPL-3.0 con términos
 adicionales). No la mantienen ni la avalan los autores de sockseek ni de Soulseek.NET.
@@ -75,6 +75,12 @@ Qué cambia además (14/12/2026, Bllly Shears, para NAPIA), para las búsquedas 
 - --retry-starved: una búsqueda que vuelve con pocos resultados (o ninguno del formato preferido) mientras la fila
   descartaba respuestas se repite una vez, sola, cuando la fila se pone al día.
 - --search-gap <ms>: dos búsquedas nunca empiezan con menos de ese tiempo entre una y otra.
+
+Qué cambia además (14/12/2026, Bllly Shears, para NAPIA), para no decir «nadie lo tiene» en falso (versión 3.1.0-napia.10):
+- Si una búsqueda de un tema no trae nada que sirva pero alguien contestó con archivos que no cumplen las condiciones
+  (otra calidad, otra duración), termina como NoMatchingResults («lo tienen, pero no así»), no como NoSearchResults.
+- Si no trae nada y mientras buscaba la fila descartaba respuestas (también en la repetición) o se cortó la entrada a
+  Soulseek, termina como SearchIncomplete («no se pudo buscar del todo»): no cuenta como no encontrado y se vuelve a buscar.
 
 Código fuente: el de esas dos versiones (sockseek commit baaf223f6a95545640558531ca1ef835b5918374, la
 etiqueta v3.1.0; Soulseek.NET commit 94fba7d4056796af067e6d7b2a8628099723cd26, la etiqueta 10.0.2) más

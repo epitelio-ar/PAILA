@@ -80,6 +80,8 @@ export interface JobFuente {
   done: number; total: number
   /** Por qué va a ese ritmo, si es una regla del servicio que conviene explicar (se ve en su ⓘ). */
   regla?: string
+  /** Su ritmo en una frase corta, si es una regla del servicio («Discogs deja 60 por minuto»): se dice cuando el tiempo es largo. */
+  ritmo?: string
   /** Se cortó (la clave, internet): el motivo. */
   cortada?: string
   /** De las que faltan, cuántas se calcula que al final no va a hacer falta hacer: solo para estimar el tiempo. */

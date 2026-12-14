@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { revisarArchivo } from '@paila/core/sockseek/calidad'
 import { ControlCalidad } from '@paila/core/sockseek/control'
-import { ListaContinua, VUELTAS, type ContinuaOpciones } from '@paila/core/sockseek/continua'
+import { ListaContinua, VUELTAS, type ContinuaOpciones, type Rebuscar } from '@paila/core/sockseek/continua'
 import { A_FONDO } from '@paila/core/sockseek/otra-vuelta'
 import { escribirEntrada } from '@paila/core/sockseek/entrada'
 import { VigiaMuestras, sacarMuestra } from '@paila/core/sockseek/muestra'
@@ -30,16 +30,18 @@ type Fuente = [string, string] | [string, string, 'lenta' | 'muda' | 'titulo' | 
  * un pedazo mientras baja. `limite`: el presupuesto de búsquedas. `demora`: cuánto tarda en revisarse un archivo (ms, por ruta).
  * `fama`: lo que NAPIA sabe de cada usuario (fama.ts): se le anota lo que pasa y sockseek lee sus notas, como en NAPIA
  * (apps/napia/electron/fuentes.ts); `anuncio`: lo que anuncia cada usuario de su archivo (FALSO_ANUNCIO).
+ * `rebuscar`: la espera y las veces de lo que no se pudo buscar; `sinConexion`: lo que ve quien corre la lista (el router trabado);
+ * `env`: más variables para el sockseek de mentira (FALSO_INCOMPLETA).
  * Devuelve cuándo llegó cada tema, cuándo arrancó cada corrida y los relevos.
  */
-export async function bajarContinua(base: string, calidad: Calidad, fuentes: Record<string, Fuente[]>, o: { jobs?: number; pausa?: number; lentitud: Lentitud; atasco: Atasco; muestra?: boolean; limite?: Limite; frenar?: () => boolean; dirigir?: ContinuaOpciones<{ artist: string; title: string; album: null; duration: null }>['dirigir']; demora?: (f: string) => number; fama?: Fama; anuncio?: Record<string, Record<string, unknown>>; alEvento?: (e: EventoIntento) => void }) {
+export async function bajarContinua(base: string, calidad: Calidad, fuentes: Record<string, Fuente[]>, o: { jobs?: number; pausa?: number; lentitud: Lentitud; atasco: Atasco; muestra?: boolean; limite?: Limite; frenar?: ContinuaOpciones<{ artist: string; title: string; album: null; duration: null }>['frenar']; dirigir?: ContinuaOpciones<{ artist: string; title: string; album: null; duration: null }>['dirigir']; demora?: (f: string) => number; fama?: Fama; anuncio?: Record<string, Record<string, unknown>>; alEvento?: (e: EventoIntento) => void; rebuscar?: Rebuscar; sinConexion?: () => boolean; env?: Record<string, string> }) {
   const datos = path.join(base, 'datos'), destino = path.join(base, 'NAPIA')
   const trabajo = rutasTrabajo(datos, 'Lista')
   const carpeta = path.join(destino, carpetaLista('Lista'))
   const argsLog = path.join(base, 'args.jsonl')
   fs.mkdirSync(base, { recursive: true }); fs.rmSync(argsLog, { force: true })
   const rows = Object.keys(fuentes).map((title) => ({ artist: 'A', title, album: null, duration: null }))
-  const env = { ...process.env, FALSO_FUENTES: JSON.stringify(fuentes), FALSO_JOBS: String(o.jobs ?? 3), FALSO_PAUSA: String(o.pausa ?? 0), FALSO_ARGS: argsLog, ...(o.anuncio ? { FALSO_ANUNCIO: JSON.stringify(o.anuncio) } : {}) }
+  const env = { ...process.env, FALSO_FUENTES: JSON.stringify(fuentes), FALSO_JOBS: String(o.jobs ?? 3), FALSO_PAUSA: String(o.pausa ?? 0), FALSO_ARGS: argsLog, ...(o.anuncio ? { FALSO_ANUNCIO: JSON.stringify(o.anuncio) } : {}), ...o.env }
   const notas = path.join(base, 'notas.txt')
   const escribirNotas = () => { if (o.fama) fs.writeFileSync(notas, o.fama.notas()) }
   escribirNotas()
@@ -51,7 +53,7 @@ export async function bajarContinua(base: string, calidad: Calidad, fuentes: Rec
   const t0 = Date.now()
   const lista: ListaContinua<(typeof rows)[number]> = new ListaContinua({
     rows, indice: trabajo.indice, control, dirigir: o.dirigir, frenar: o.frenar ?? (() => false), lentitud: o.lentitud, atasco: o.atasco, lugares: o.jobs ?? 3, otroFormato: OTRO_FORMATO[calidad],
-    presupuesto: new Presupuesto(o.limite),
+    presupuesto: new Presupuesto(o.limite), rebuscar: o.rebuscar, sinConexion: o.sinConexion,
     muestreo: () => (o.muestra ? new VigiaMuestras({ carpeta: trabajo.carpeta, sacar: (f, ext) => sacarMuestra(ffmpeg, f, ext, path.join(base, 'muestras')), revisar: (f) => revisar(f, calidad), umbral: { fraccion: 0.3, minimo: 0 } }) : null),
     correr: (c) => {
       inicios.push(Date.now() - t0)

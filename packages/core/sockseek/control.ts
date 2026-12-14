@@ -22,7 +22,7 @@ import type { CopiaTuya, CuentaCalidad, MotivoTrucho, RevisionCalidad, TrackProg
 import { Reparto } from './carpetas'
 import { esMejor, type Revision } from './calidad'
 import { otraVersion } from './otraversion'
-import { compararHuellas } from './huella'
+import { compararHuellas, type Parecido } from './huella'
 import { cumplio } from './anuncio'
 import type { Hecho } from './fama'
 import { textos } from '@paila/shared/idioma'
@@ -141,10 +141,14 @@ export class ControlCalidad {
       const entrega = cumplio(archivo.notaAnticipada, r)
       this.o.fama?.(archivo.fuente, entrega === 'buena' ? { tipo: 'buena', bytes: archivo.total, ms: archivo.msBajada } : { tipo: entrega, archivo: archivo.archivo }, archivo, r.nota ?? null)
     }
+    // cómo suena al lado de tu copia (huella.ts; undefined: no hay con qué comparar): si es el mismo audio, unos segundos de
+    // diferencia no la descartan (esMejor, la misma vara que la Bandeja)
+    const huellaTuya = r?.huella && c.tuya?.id != null ? this.o.huellaTuya?.(c.tuya.id) ?? null : null
+    const parecido = r?.huella && huellaTuya ? compararHuellas(r.huella, r.duracion, huellaTuya, c.tuya!.duracion ?? null) : undefined
     // viene a reemplazar tu copia: si no es claramente mejor, no sirve (aunque sea buena)
-    if (r && !r.motivo && c.tuya && !esMejor(r, c.tuya)) r = { ...r, motivo: 'noEsMejor' }
+    if (r && !r.motivo && c.tuya && !esMejor(r, c.tuya, parecido === 'mismo')) r = { ...r, motivo: 'noEsMejor' }
     // otra versión que no pediste (la acapella en vez del tema): no sirve, aunque la calidad esté bien
-    const otra = otraVersion(fila, file, archivo.archivo) ?? (r && !r.motivo ? await this.porSonido(fila, r, c) : null)
+    const otra = otraVersion(fila, file, archivo.archivo) ?? (r && !r.motivo ? await this.porSonido(fila, r, c, parecido) : null)
     const motivo = otra ? 'otraVersion' as const : r?.motivo ?? null
     const deOtraFuente = archivo !== fila
     // pedido de nuevo en la misma corrida (continua.ts): la misma fila, pero ya es otra fuente
@@ -183,13 +187,9 @@ export class ControlCalidad {
    * ¿Es otra versión u otro tema, por cómo suena? (huella.ts) Con copia tuya, su huella contra la tuya; sin copia, AcoustID.
    * Devuelve el porqué (va como "otra versión": a descartados y otra fuente) o null si sirve o no se puede saber.
    */
-  private async porSonido(fila: TrackProgress, r: Revision, c: { tuya?: CopiaTuya | null }): Promise<string | null> {
+  private async porSonido(fila: TrackProgress, r: Revision, c: { tuya?: CopiaTuya | null }, p: Parecido | null | undefined): Promise<string | null> {
     if (!r.huella) return null
-    const tuya = c.tuya?.id != null ? this.o.huellaTuya?.(c.tuya.id) ?? null : null
-    if (tuya) {
-      const p = compararHuellas(r.huella, r.duracion, tuya, c.tuya!.duracion ?? null)
-      return p === 'version' && !this.o.buscaEstudio?.(fila) ? T.suenaOtra : p === 'otro' ? T.esOtroTema : null
-    }
+    if (p !== undefined) return p === 'version' && !this.o.buscaEstudio?.(fila) ? T.suenaOtra : p === 'otro' ? T.esOtroTema : null
     if (c.tuya || !this.o.reconocer || !r.duracion) return null
     let ok: boolean | null = null
     try { ok = await this.o.reconocer(r.huella, r.duracion, fila) } catch { ok = null }

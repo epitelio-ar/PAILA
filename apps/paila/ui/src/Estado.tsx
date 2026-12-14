@@ -7,10 +7,11 @@ import { useEffect, useState } from 'react'
 import type { LibraryStats } from '@paila/shared/tableview'
 import { Boton, Caja, Info } from '@paila/diseno'
 import { cant, num, textos } from '@paila/shared/idioma'
-import type { EstadoColeccion, GrupoEstado } from '@paila/shared/types'
+import type { EstadoColeccion, GrupoEstado, ScanStatus } from '@paila/shared/types'
 import { Icon } from './icons'
 import type { PageKey } from './nav'
-import { juntarNombres, renglones, renglonEspacio, siguiente, type ClaveEstado, type Renglon } from './Estado.lista'
+import { alDia, juntarNombres, renglones, renglonEspacio, siguiente, type ClaveEstado, type Renglon, type Trabajando } from './Estado.lista'
+import { useJob } from './jobs'
 import Problemas, { problemasDe, type FilaInicio } from './ProblemCenter'
 import type { ProblemKey } from './problems'
 import { espacioEn } from './Space'
@@ -51,6 +52,11 @@ const T = textos({
   },
   verPapelera: { es: 'Ver la papelera', en: 'See the trash' },
   verTemas: { es: 'Ver los temas', en: 'See the tracks' },
+  // lo que se dice en un renglón mientras un trabajo de PAILA le está cambiando el número (no «todas puestas» buscando tapas)
+  buscandoTapas: { es: 'buscando tapas…', en: 'looking for covers…' },
+  buscandoInternet: { es: 'buscando en internet…', en: 'looking it up on the internet…' },
+  buscandoRepetidos: { es: 'buscando duplicados…', en: 'looking for duplicates…' },
+  aplicando: { es: 'aplicando cambios…', en: 'applying changes…' },
   espacioTip: {
     es: 'Cuánto lugar se puede hacer sin perder calidad: pasar los WAV y AIFF a FLAC (el mismo sonido, alrededor de 45 % menos) y vaciar la papelera. No es un pendiente: lo hacés si te hace falta el lugar.',
     en: 'How much room you can make without losing quality: turning WAV and AIFF into FLAC (the same sound, about 45% smaller) and emptying the trash. It is not a to-do: you do it if you need the room.',
@@ -88,13 +94,32 @@ interface Props {
   /** Abrir la colección «Para revisar» de Tu música. */
   onRevisar: () => void
   abrir?: AbrirFila | null
+  /** La barra de arriba: con el análisis andando, «Análisis» dice cuántos le faltan (no «listo»). */
+  scan?: ScanStatus | null
 }
 
-export default function Estado({ e, stats, onGo, onProblem, onRevisar, abrir }: Props) {
+/** Lo que PAILA está haciendo ahora y cambia algún renglón (el análisis de la barra de arriba y los trabajos en curso). */
+function useTrabajando(scan: ScanStatus | null | undefined): Trabajando {
+  // un useJob por tipo, siempre en el mismo orden (son hooks)
+  const tapas = useJob('covers')?.running
+  const names = useJob('names')?.running, mb = useJob('mb')?.running
+  const dups = useJob('dups')?.running
+  const apply = useJob('apply')?.running, inbox = useJob('inbox')?.running
+  const analizando = scan?.running && scan.job === 'analysis' && !scan.paused ? Math.max(0, scan.toProbe - scan.probed) : null
+  const grupos: Trabajando['grupos'] = {}
+  if (tapas) grupos.tapas = T.buscandoTapas
+  if (names || mb) grupos.internet = T.buscandoInternet
+  if (dups) grupos.repetidos = T.buscandoRepetidos
+  if (apply || inbox) grupos.carpetas = T.aplicando
+  return { analizando, grupos }
+}
+
+export default function Estado({ e, stats, onGo, onProblem, onRevisar, abrir, scan }: Props) {
   const { djTools } = useProfile()
   const [abierto, setAbierto] = useState<FilaInicio | null>(null)
   useEffect(() => { if (abrir) setAbierto(abrir.fila) }, [abrir])
-  const todas = renglones(e)
+  const trabajando = useTrabajando(scan)
+  const todas = renglones(e, trabajando)
   const sig0 = siguiente(todas)
   // en el Inicio, «Nombres oficiales» y «Nombres» van juntos (P3): «Seguir» y la marca de lo que toca apuntan al renglón junto
   const lista = juntarNombres(todas)
@@ -155,7 +180,7 @@ export default function Estado({ e, stats, onGo, onProblem, onRevisar, abrir }: 
         </li>
         {adentro('espacio', false)}
       </ul>
-      {!sig && <div className="estado-pie"><span className="muted">{T.alDia}</span></div>}
+      {!sig && alDia(lista) && <div className="estado-pie"><span className="muted">{T.alDia}</span></div>}
     </Caja>
   )
 }

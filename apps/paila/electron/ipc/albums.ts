@@ -2,7 +2,8 @@
 // Lo que cambia archivos solo se arma en Cambios pendientes: se aplica y se deshace desde ahí.
 import { app } from 'electron'
 import { pedido } from '../pedidos'
-import { guardarPorMarca } from '@paila/core/marca-base'
+import { guardarPorMarca, guardarPorMarcaLuego } from '@paila/core/marca-base'
+import { breather } from '@paila/core/ops/run'
 import { AlbumSources } from '@paila/core/albumsources'
 import { AlbumCheck } from '@paila/core/albumrun'
 import { Covers } from '@paila/core/covers'
@@ -57,6 +58,7 @@ export function registerAlbums(c: Ctx) {
   // ---- discos completos ----
   // lo que le falta a cada disco, para «Lo que falta» de Sonido (~0,4 s): se guarda mientras la base no cambie (banco del 14/12)
   c.discosSegunInternet = guardarPorMarca(c.lib.db, () => check().report().reports, { vigencia: 60_000, extra: () => `${!!c.onlineKeys?.().discogs}|${c.useDeezer?.() ?? true}` })
+  c.discosSegunInternetLuego = guardarPorMarcaLuego(c.lib.db, async () => (await check().reportLuego(breather(30))).reports, { vigencia: 60_000, extra: () => `${!!c.onlineKeys?.().discogs}|${c.useDeezer?.() ?? true}` })
   pedido('albums:report', () => check().report())
   pedido('albums:pending', () => check().pending())
   pedido('albums:run', (_e, retry: boolean) => {

@@ -2,9 +2,10 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { JobFuente, JobState } from '@paila/shared/types'
 import { EtaFuentes, EtaMeter } from '@paila/shared/eta'
+import { LARGO_MIN } from '@paila/shared/ritmo-fuentes'
 import { Barra, Boton, Info, Pildora, Rico } from '@paila/diseno'
 import { n } from './format'
-import { textos, tr } from '@paila/shared/idioma'
+import { fechaHora, textos, tr } from '@paila/shared/idioma'
 
 const T = textos({
   menosDe1: { es: 'menos de 1 min', en: 'less than 1 min' },
@@ -29,9 +30,17 @@ const T = textos({
   verProblemas: { es: (a: string) => (a === '1' ? 'Ver el que tuvo problemas y por qué' : `Ver los ${a} con problemas y por qué`), en: (a: string) => (a === '1' ? 'See the one with problems and why' : `See the ${a} with problems and why`) },
   ymas: { es: (a: string) => `… y ${a} más.`, en: (a: string) => `… and ${a} more.` },
   cerrar: { es: 'Cerrar', en: 'Close' },
+  verResultado: { es: 'Tocá para ir a lo que encontró', en: 'Click to go to what it found' },
   fuenteLista: { es: 'listo', en: 'done' },
   fuenteCortada: { es: 'se cortó', en: 'stopped' },
-  fuenteVa: { es: (a: string, b: string) => `${a} de ${b}`, en: (a: string, b: string) => `${a} of ${b}` },
+  fuenteFaltan: { es: (a: string) => `faltan ${a}`, en: (a: string) => `${a} left` },
+  vaA: { es: (nombre: string, r: string) => `${nombre} va a unos ${r} por minuto`, en: (nombre: string, r: string) => `${nombre} goes at about ${r} per minute` },
+  depende: { es: (t: string, ritmo: string) => `falta ${t}: ${ritmo}`, en: (t: string, ritmo: string) => `${t} left: ${ritmo}` },
+  verDetalle: { es: 'Ver qué está haciendo', en: 'See what it is doing' },
+  ocultarDetalle: { es: 'Ocultar el detalle', en: 'Hide the details' },
+  detalleTip: { es: 'Tocá el panel para ver o esconder el detalle: cada fuente, cuánto le falta y a qué ritmo va.', en: 'Click the panel to show or hide the details: each source, how much it has left and how fast it goes.' },
+  empezo: { es: (h: string) => `Empezó a las ${h}`, en: (h: string) => `Started at ${h}` },
+  terminaCerca: { es: (h: string) => `termina cerca de las ${h}`, en: (h: string) => `should finish around ${h}` },
   quedaUna: {
     es: (nombre: string) => `Las demás fuentes ya terminaron: queda ${nombre}, que va a su ritmo.`,
     en: (nombre: string) => `The other sources are done: ${nombre} is still going, at its own pace.`,
@@ -71,10 +80,17 @@ export function CancelarTrabajo({ job, tipo }: { job: JobState; tipo: string }) 
   return <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => void window.paila.cancelJob(tipo)}>{job.cancelling ? T.cancelando : T.cancelar}</Boton>
 }
 
-export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDismiss, children }: { job: JobState; unit?: string; onDismiss?: () => void; children?: React.ReactNode }) {
+/**
+ * `onResumen`: lo que pasa al tocar el resumen de un trabajo que terminó bien («Tapas nuevas para 21 discos (de 246)»): ir a lo que
+ * encontró. Sin él, el resumen es solo un texto (el autor lo tocaba y no pasaba nada: tropiezo del 14/12).
+ */
+export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDismiss, onResumen, abierto = false, children }: { job: JobState; unit?: string; onDismiss?: () => void; onResumen?: () => void; /** el detalle abierto de entrada (tests) */ abierto?: boolean; children?: React.ReactNode }) {
   const [now, setNow] = useState(Date.now())
   // los problemas se abren solos si son pocos; tocar el «N con problemas» los abre o los cierra
   const [verProb, setVerProb] = useState<boolean | null>(null)
+  // tocar el panel mientras corre abre el detalle (cada fuente, cuánto le falta y a qué ritmo, a qué hora termina); el autor tocaba
+  // la franja de los nombres oficiales y no pasaba nada (tropiezos del 14/12)
+  const [detalle, setDetalle] = useState(abierto)
   useEffect(() => { if (!job.running) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [job.running])
   const end = job.finishedAt ?? now
   const elapsed = end - job.startedAt
@@ -97,13 +113,21 @@ export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDi
   const fuentes = job.running && !job.waiting && (job.fuentes?.length ?? 0) > 1 ? job.fuentes! : null
   const perMin = fuentes ? null : est?.perMinute ?? null
   const left = fuentes ? porFuente.current.falta(fuentes) : est?.minutes ?? null
+  // cuando falta mucho, de qué depende: la fuente más lenta y su ritmo (la regla del servicio o lo medido)
+  const lenta = fuentes && left != null && left >= LARGO_MIN ? porFuente.current.lenta(fuentes) : null
+  const ritmoDe = (f: JobFuente) => { const r = porFuente.current.de(f)?.perMinute; return f.ritmo ?? (r ? T.vaA(f.nombre, n(Math.round(r))) : null) }
+  const depende = lenta ? ritmoDe(lenta) : null
+  const hora = (t: number) => fechaHora(t, { hour: '2-digit', minute: '2-digit' })
+  const tocar = (e: React.MouseEvent) => { if (job.running && !(e.target as HTMLElement).closest('button, a, summary, details, input')) setDetalle((d) => !d) }
 
   // terminado bien y sin problemas: una sola línea con lo que pasó (nota del autor, 24/10: "muy lleno de botones e
   // info"); la barra llena, los números y el ritmo ya no dicen nada nuevo y la pantalla de abajo muestra el resultado
   if (!job.running && !job.failed && !job.problems.length) return (
     <div className="job finished compacto">
       <Pildora tone="ok">{T.termino}</Pildora>
-      <span className="ellipsis">{job.summary ?? (known ? T.avance(n(job.done), n(job.total), pct, unit).replace(/\*\*/g, '') : '')}</span>
+      {onResumen && job.summary
+        ? <button className="link resumen-tocable" title={T.verResultado} onClick={onResumen}>{job.summary}</button>
+        : <span className="ellipsis">{job.summary ?? (known ? T.avance(n(job.done), n(job.total), pct, unit).replace(/\*\*/g, '') : '')}</span>}
       <span className="muted small push-right">{mmss(elapsed)}</span>
       {children}
       {onDismiss && <button className="link" onClick={onDismiss}>{T.cerrar}</button>}
@@ -111,7 +135,7 @@ export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDi
   )
 
   return (
-    <div className={`job ${job.running ? 'running' : job.failed ? 'failed' : 'finished'}`}>
+    <div className={`job ${job.running ? 'running' : job.failed ? 'failed' : 'finished'}${job.running ? ' tocable' : ''}`} onClick={tocar} title={job.running ? T.detalleTip : undefined}>
       <div className="job-head">
         <b>{job.label}</b>
         <Pildora tone={job.running ? (job.cancelling ? 'atencion' : 'info') : job.failed ? 'atencion' : 'ok'}>
@@ -124,11 +148,17 @@ export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDi
       <div className="job-stats">
         {known ? <span><Rico texto={T.avance(n(job.done), n(job.total), pct, unit)} /></span> : <span>{job.running && !job.waiting ? T.trabajando : ''}{job.done ? ` ${n(job.done)} ${unit}` : ''}</span>}
         {job.running && perMin != null && <span className="muted">{T.porMin(perMin >= 10 ? n(Math.round(perMin)) : n(Math.round(perMin * 10) / 10), unit)}</span>}
-        {job.running && left != null && <span className="muted">{T.falta(cuanto(left))}</span>}
+        {job.running && left != null && <span className="muted">{depende ? T.depende(cuanto(left), depende) : T.falta(cuanto(left))}</span>}
         {job.found > 0 && <span className="job-ok">{T.encontrados(n(job.found))}</span>}
         {job.errors > 0 && <button className="link job-bad" onClick={() => setVerProb(!(verProb ?? (!job.running && job.problems.length <= 3)))}>{T.conProblemas(n(job.errors))}</button>}
+        {job.running && <button className="link push-right" aria-expanded={detalle} onClick={() => setDetalle(!detalle)}>{detalle ? T.ocultarDetalle : T.verDetalle}</button>}
       </div>
-      {fuentes && <Fuentes fuentes={fuentes} eta={porFuente.current} />}
+      {job.running && detalle && (
+        <div className="job-detalle">
+          {fuentes && <Fuentes fuentes={fuentes} eta={porFuente.current} ritmoDe={ritmoDe} />}
+          <div className="muted small">{T.empezo(hora(job.startedAt))}{left != null && !job.waiting ? ` · ${T.terminaCerca(hora(now + left * 60_000))}` : ''}</div>
+        </div>
+      )}
       {job.running && job.waiting && <div className="job-now muted">{T.esperando(job.waiting.job, job.waiting.service)}</div>}
       {/* el tema de ahora, con su propia clave: si tarda más que el resto, después de un segundo empieza a brillar suave y
           vuelve (el autor, 05/12); si pasa enseguida, ni se ve (styles/base.css, .job-tema) */}
@@ -148,7 +178,7 @@ export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDi
 }
 
 /** Un renglón por fuente: su barra, cuánto lleva y cuánto le falta; la que tiene una regla que la frena la explica en su ⓘ. */
-function Fuentes({ fuentes, eta }: { fuentes: JobFuente[]; eta: EtaFuentes }) {
+function Fuentes({ fuentes, eta, ritmoDe }: { fuentes: JobFuente[]; eta: EtaFuentes; ritmoDe: (f: JobFuente) => string | null }) {
   const vivas = fuentes.filter(EtaFuentes.viva)
   return (
     <div className="job-fuentes">
@@ -158,8 +188,8 @@ function Fuentes({ fuentes, eta }: { fuentes: JobFuente[]; eta: EtaFuentes }) {
           <div key={f.nombre} className={`job-fuente${lista ? ' lista' : ''}`} title={f.cortada}>
             <span className="jf-nombre">{f.nombre}{f.regla && <> <Info tip={f.regla} /></>}</span>
             <Barra value={f.total ? (f.done * 100) / f.total : 100} tone={f.cortada ? 'error' : lista ? 'ok' : 'acento'} />
-            <span className="jf-va">{f.cortada ? T.fuenteCortada : lista ? T.fuenteLista : T.fuenteVa(n(f.done), n(f.total))}</span>
-            <span className="jf-falta muted">{!lista && !f.cortada && m != null ? T.falta(cuanto(m)) : ''}</span>
+            <span className="jf-va">{f.cortada ? T.fuenteCortada : lista ? T.fuenteLista : T.fuenteFaltan(n(f.total - f.done))}</span>
+            <span className="jf-falta muted">{!lista && !f.cortada ? [m != null ? T.falta(cuanto(m)) : null, ritmoDe(f)].filter(Boolean).join(' · ') : ''}</span>
           </div>
         )
       })}

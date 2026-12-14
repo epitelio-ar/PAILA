@@ -8,6 +8,7 @@ import { useJob } from './jobs'
 import { n } from './format'
 import { Aviso, Boton } from '@paila/diseno'
 import { textos } from '@paila/shared/idioma'
+import { LARGO_MIN, ritmoDe } from '@paila/shared/ritmo-fuentes'
 import { FranjaInternet, type FuenteFranja } from './FranjaInternet'
 import AvisoAcoustid from './AvisoAcoustid'
 import Atribucion from './Atribucion'
@@ -31,6 +32,7 @@ const T = textos({
   conError: { es: (k: string) => ` (${k} con error)`, en: (k: string) => ` (${k} with errors)` },
   falta: { es: ' · faltan: ', en: ' · left: ' },
   unos: { es: (m: number) => ` (unos ${m} min; las fuentes buscan a la vez y podés cambiar de pantalla)`, en: (m: number) => ` (about ${m} min; the sources search at the same time and you can switch screens)` },
+  unosPor: { es: (m: number, ritmo: string) => ` (unos ${m} min: ${ritmo}; las demás buscan a la vez y podés cambiar de pantalla)`, en: (m: number, ritmo: string) => ` (about ${m} min: ${ritmo}; the others search at the same time and you can switch screens)` },
   apagado: { es: 'apagado', en: 'off' },
   nadaReconocer: { es: 'nada que reconocer', en: 'nothing to recognize' },
   apagadoSinClave: { es: 'apagado o sin clave', en: 'off or no key' },
@@ -60,6 +62,8 @@ export default function OfficialNames({ onGo, onVer }: { onGo: (p: PageKey) => v
   const [msg, setMsg] = useState<string | null>(null)
   const refresh = useCallback(() => { window.paila.namesStatus().then(setSt).catch((e) => setMsg(clean(e))) }, [])
   useEffect(() => { refresh() }, [refresh])
+  // la cuenta se calcula por detrás (ipc/online.ts): lo nuevo llega solo
+  useEffect(() => window.paila.onNamesStatus(setSt), [])
   useAlCambiarCambios(refresh)
   const was = useRef(false)
   useEffect(() => { if (was.current && !job?.running) refresh(); was.current = !!job?.running }, [job?.running, refresh])
@@ -77,7 +81,7 @@ export default function OfficialNames({ onGo, onVer }: { onGo: (p: PageKey) => v
     {msg && <Aviso>{msg}</Aviso>}
     <AvisoAcoustid />
     <FranjaInternet id="internet-nombres" que={T.que} info={T.info} job={job ?? undefined} jobKey="names" unidad={T.busquedas} fuentes={fuentes}
-      resumen={st && <><b>{T.temasBuscar(n(st.tracks), n(st.artists))}</b>{st.unnamed ? T.sinNombre(n(st.unnamed)) : ''}{T.yaBuscado}<b>{n(asked)}</b>{errors ? T.conError(n(errors)) : ''}{T.falta}<b>{n(left)}</b>{left > 0 ? T.unos(st.minutes) : ''}</>}
+      resumen={st && <><b>{T.temasBuscar(n(st.tracks), n(st.artists))}</b>{st.unnamed ? T.sinNombre(n(st.unnamed)) : ''}{T.yaBuscado}<b>{n(asked)}</b>{errors ? T.conError(n(errors)) : ''}{T.falta}<b>{n(left)}</b>{left > 0 ? (st.limita && st.minutes >= LARGO_MIN && ritmoDe(st.limita) ? T.unosPor(st.minutes, ritmoDe(st.limita)!) : T.unos(st.minutes)) : ''}</>}
       buscar={{ texto: job?.running ? T.buscando : st && left === 0 ? T.nadaPorBuscar : asked ? T.seguir(n(left)) : T.buscar, deshabilitado: !st || left === 0, onClick: () => run(false) }}
       errores={errors} onReintentar={() => run(true)} onClaves={() => onGo('settings')}>
       {st && st.proposals > 0 && asked > 0 && !job?.running && (

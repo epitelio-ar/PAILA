@@ -13,7 +13,7 @@ import { GRADE_HELP, hasFlag } from './problems'
 import { Boton, Info, Nota, filaAlto, useCabina } from '@paila/diseno'
 import { defaultColumns } from '@paila/shared/profile'
 import { useProfile } from './profile'
-import { MenuTema, VistaDj } from './temaAcciones'
+import { MenuTema, VistaDj, type MenuTemaPedido } from './temaAcciones'
 import { useDensidad } from './hooks/useDensidad'
 import { camelotColor } from './camelot'
 import { colorDe, iniciales, useThumb } from './thumbs'
@@ -223,7 +223,7 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
   const [editing, setEditing] = useState<{ id: number; key: SortKey } | null>(null)
   const lastClick = useRef({ id: -1, t: 0 })
   const [colsOpen, setColsOpen] = useState(false)
-  const [menu, setMenu] = useState<{ x: number; y: number; ids: number[] } | null>(null) // clic derecho sobre un tema
+  const [menu, setMenu] = useState<MenuTemaPedido | null>(null) // clic derecho sobre un tema
   const [tapas, setTapas] = useTapas()
   const cols = useMemo(() => temaUnido(COLUMNS.filter((c) => shown.has(c.key)), compacta), [shown, compacta])
   const tapaW = compacta ? (cabina ? 34 : 26) : (cabina ? 50 : 40)
@@ -298,7 +298,7 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
                 draggable={!editing}
                 onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(dragIds(t.id))); e.dataTransfer.effectAllowed = 'copy' }}
                 onDoubleClick={() => { setEditing(null); onOpen(t.id) }}
-                onContextMenu={(e) => { if (t.missing) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, ids: dragIds(t.id) }) }}
+                onContextMenu={(e) => { if (t.missing) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, ids: dragIds(t.id), tema: { id: t.id, titulo: t.title, disco: t.album } }) }}
               >
                 {tapas && <div className="td td-tapa"><TapaFila t={t} /></div>}
                 {cols.map((c) => {

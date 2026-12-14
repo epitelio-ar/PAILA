@@ -6,8 +6,8 @@ import { pedido } from '../pedidos'
 import { DEVICES } from '@paila/core/rekordbox'
 import { convertForDj, djUnreadable, type DjTarget } from '@paila/core/convert'
 import type { Ctx } from '../context'
-import type { BpmStyle, RekordboxExportOptions } from '@paila/shared/types'
-import { gridPass, gridPlan } from '@paila/core/gridrun'
+import type { BpmStyle, GridTarget, RekordboxExportOptions } from '@paila/shared/types'
+import { gridPass, gridPlan, idsDeGrilla, nombreDeGrilla } from '@paila/core/gridrun'
 import { diskReason, waitUntil } from '@paila/core/readguard'
 import { SetBuilder, combinan } from '@paila/core/setbuilder'
 import { GridEngine, MODELS_SETTING, gridWorkerScript, modelsFolder } from '../gridengine'
@@ -47,9 +47,8 @@ export function registerDj(c: Ctx, workerDir: string): GridEngine {
   const dj = rekordbox.dj
   const sets = new SetBuilder(c.lib.db)
   const engine = new GridEngine(gridWorkerScript(workerDir), c.ffmpeg, () => modelsFolder(c.setting(MODELS_SETTING)))
-  // 'musica': los de la colección Música (los mismos que cuenta «Sin grilla» en Tu música y en el Inicio)
-  const idsOf = (playlistId: number | 'musica' | null) => (playlistId == null ? null : playlistId === 'musica'
-    ? (c.lib.db.prepare(`SELECT id FROM files WHERE ${visible()} AND kind = 'musica'`).all() as { id: number }[]).map((r) => r.id) : playlists.trackIds(playlistId))
+  // 'musica': los de la colección Música (los mismos que cuenta «Sin grilla» en Tu música y en el Inicio); { ids }: unos temas sueltos
+  const idsOf = (target: GridTarget) => idsDeGrilla(target, () => (c.lib.db.prepare(`SELECT id FROM files WHERE ${visible()} AND kind = 'musica'`).all() as { id: number }[]).map((r) => r.id), (id) => playlists.trackIds(id))
   pedido('rb:import', async () => {
     const r = await dialog.showOpenDialog(c.win()!, { title: T.elegirXml, filters: [{ name: 'Rekordbox XML', extensions: ['xml'] }], properties: ['openFile'] })
     if (r.canceled || !r.filePaths[0]) return null
@@ -72,17 +71,17 @@ export function registerDj(c: Ctx, workerDir: string): GridEngine {
     if (!f || !c.ffmpeg) return null
     try { return await ondaFina(c.ffmpeg, path.join(c.userData, 'onda-fina'), id, f) } catch { return null }
   })
-  pedido('grid:plan', async (_e, playlistId: number | 'musica' | null, force: boolean, theirs = false) => {
+  pedido('grid:plan', async (_e, target: GridTarget, force: boolean, theirs = false) => {
     await engine.info(true)
-    const { todo: _todo, ...plan } = gridPlan(c.lib.db, dj, idsOf(playlistId), engine.kind(), force, theirs)
+    const { todo: _todo, ...plan } = gridPlan(c.lib.db, dj, idsOf(target), engine.kind(), force, theirs)
     return plan
   })
-  pedido('grid:run', (_e, playlistId: number | 'musica' | null, force: boolean, theirs = false) => {
-    const label = T.grilla(playlistId == null ? null : playlistId === 'musica' ? T.musica : (c.lib.db.prepare('SELECT name FROM playlists WHERE id = ?').get(playlistId) as { name: string } | undefined)?.name ?? null)
+  pedido('grid:run', (_e, target: GridTarget, force: boolean, theirs = false) => {
+    const label = T.grilla(nombreDeGrilla(target, T.musica, (id) => (c.lib.db.prepare('SELECT name FROM playlists WHERE id = ?').get(id) as { name: string } | undefined)?.name ?? null))
     return c.jobs.run('grid', label, async (h) => {
       await engine.info(true)
       const kind = engine.kind()
-      const plan = gridPlan(c.lib.db, dj, idsOf(playlistId), kind, force, theirs)
+      const plan = gridPlan(c.lib.db, dj, idsOf(target), kind, force, theirs)
       h.update({ total: plan.todo.length })
       // No escribe archivos, pero los lee un buen rato: lo que mueve archivos espera a que termine (y si algo se está moviendo,
       // espera ella; core/oplock.ts). Pausa el análisis mientras dura para no pelearse por el procesador, y lo prende recién

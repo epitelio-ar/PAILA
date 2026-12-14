@@ -9,7 +9,7 @@ import type { ApplyOptions, ApplyResult, EditableField, JournalBatch, MbProposal
 import type { CleanPreview, MergePreview, ExportOptions, ExportPlan, ExportResult, FolderProposal, ImproveProposal, PlaylistKind, PlaylistNode, SmartRules } from './playlists'
 import type { DupGroup, JunkReport, OrganizeBatch, OrganizeOptions, OrganizePlan, OrganizeResult, PurgeResult, SavingsReport, ShrinkResult, SpaceNode, TrashBatch, TrashItem, TrashResult, TrashSummary, TrashUsage } from './cleanup'
 import type { InboxItem, ReplaceCompare, ReplaceOptions, ReplaceUndoResult, ReplacementEntry, WishGroup, WishStatus } from './quality'
-import type { BpmStyle, Combina, CompatReport, ConvertResult, DeviceProfile, DjImportResult, DjTarget, GridEngineInfo, GridPlan, GrillaApi, NextSuggestion, RekordboxExportOptions, RekordboxResult, SetCurve, Unreadable } from './dj'
+import type { BpmStyle, Combina, CompatReport, ConvertResult, DeviceProfile, DjImportResult, DjTarget, GridEngineInfo, GridPlan, GridTarget, GrillaApi, NextSuggestion, RekordboxExportOptions, RekordboxResult, SetCurve, Unreadable } from './dj'
 import type { InboxAddPlan, InboxAddResult, InboxApplyResult, InboxPlan, InboxResult, InboxWatchState, WantedCriteria, WantedFormat, WantedItem, WantedQue, WantedStatus } from './wanted'
 import type { LibraryStats, TableQuery } from '../tableview'
 import type { HistoryDetail, HistoryEntry, HistoryKind, HistoryUndoResult, JobState, RecoveryReport } from './history'
@@ -145,10 +145,10 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   gridEngine(probe: boolean): Promise<GridEngineInfo>
   /** Elegir la carpeta de modelos (beat-this/ y npm/). null = se canceló. */
   gridChooseModels(): Promise<GridEngineInfo | null>
-  /** Cuánto tardaría la grilla de una playlist (null = toda la Música). */
-  gridPlan(playlistId: number | 'musica' | null, force: boolean, theirs?: boolean): Promise<GridPlan>
+  /** Cuánto tardaría la grilla de una playlist, de unos temas sueltos o de toda la Música (null). */
+  gridPlan(target: GridTarget, force: boolean, theirs?: boolean): Promise<GridPlan>
   /** Calcula la grilla y los cues sugeridos (proceso en segundo plano 'grid'); `gridSkip`: «Saltear este» (el tema en curso queda sin grilla y sigue el próximo; false si no había ninguno). */
-  gridRun(playlistId: number | 'musica' | null, force: boolean, theirs?: boolean): Promise<{ done: number; failed: number; seconds: number }>; gridSkip(): Promise<boolean>
+  gridRun(target: GridTarget, force: boolean, theirs?: boolean): Promise<{ done: number; failed: number; seconds: number }>; gridSkip(): Promise<boolean>
   /** Armado de set: la curva de una playlist y qué tema poner después de uno. */
   setCurve(playlistId: number): Promise<SetCurve>
   setNext(fromId: number, playlistId: number | null, energy: number): Promise<NextSuggestion[]>
@@ -265,8 +265,8 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   onlineSetDeezer(on: boolean): Promise<OnlineKeysStatus>
   /** AudD (reconocedor tipo Shazam): apagado de fábrica; manda 15 s de audio de los temas que nada más reconoció. */
   onlineSetAudd(on: boolean): Promise<OnlineKeysStatus>
-  /** Buscar nombres oficiales (MusicBrainz, Deezer y, con clave, Discogs y AcoustID). Lo encontrado se ve en el perfil Oficial. */
-  namesStatus(): Promise<NamesStatus>
+  /** Buscar nombres oficiales (MusicBrainz, Deezer y, con clave, Discogs y AcoustID). Lo encontrado se ve en el perfil Oficial. La cuenta se calcula por detrás: `namesStatus` da la última y lo nuevo llega por `onNamesStatus`. */
+  namesStatus(): Promise<NamesStatus>; onNamesStatus(cb: (s: NamesStatus) => void): () => void
   namesRun(retryErrors: boolean): Promise<unknown>
   /** Diccionario de artistas propio. */
   dictList(): Promise<DictEntry[]>

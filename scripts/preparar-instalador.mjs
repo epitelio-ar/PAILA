@@ -53,7 +53,7 @@ const version = (exe) => (spawnSync(exe, ['--version'], { encoding: 'utf8', time
  * La versión del sockseek con freno que lleva el instalador: la que arma apps/napia/sockseek-freno/armar.ps1, y la que dicen
  * AVISO.txt y los avisos de licencia. Si cambia, cambia todo junto (tests/sockseek-fijado.test.ts lo revisa).
  */
-export const VERSION_SOCKSEEK = '3.1.0-napia.9'
+export const VERSION_SOCKSEEK = '3.1.0-napia.10'
 /**
  * El código de ellos sobre el que se arma, fijado por su commit y la huella (SHA-256) de lo que baja (13/12/2026): nuestra
  * copia manda y lo de ellos entra solo revisado y probado (apps/napia/sockseek-freno/ACTUALIZAR.md). Los mismos números van

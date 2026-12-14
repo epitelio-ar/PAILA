@@ -21,7 +21,7 @@ describe('grilla: una sola estimación a la vista', () => {
   })
 
   it('el selector y su estimación solo se dibujan cuando se puede elegir', () => {
-    expect(ui).toMatch(/\{elegir && <div className="row"[^]*?<select value=\{String\(target\)\}/)
+    expect(ui).toMatch(/\{elegir && <div className="row"[^]*?<select value=\{valorSelect\(target\)\}/)
     expect(ui).toMatch(/\{elegir && plan && \(/)
     // y no se pide la estimación mientras corre
     expect(ui).toMatch(/if \(!elegir\) return\n\s*window\.paila\.gridPlan\(/)
@@ -32,7 +32,7 @@ describe('grilla: una sola estimación a la vista', () => {
     expect(ui).toContain("cuandoTermine: { es: 'Cuando termine esta tanda podés elegir otra lista.', en: 'When this batch finishes you can choose another list.' }")
     expect(dj).toMatch(/grilla: \{ es: \(lista: string \| null\) => \(lista \? `Calculando grilla y cues: \$\{lista\}` : 'Calculando grilla y cues de toda la Música'\), en: \(lista: string \| null\) =>/)
     // el título se arma una vez: lo usa la barra del proceso y el renglón "espera a que termine" (core/oplock.ts)
-    expect(dj).toMatch(/const label = T\.grilla\(playlistId == null \? null : /)
+    expect(dj).toMatch(/const label = T\.grilla\(nombreDeGrilla\(target, T\.musica, /)
     expect(dj).toMatch(/c\.jobs\.run\('grid', label, /)
   })
 })

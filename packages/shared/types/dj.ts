@@ -59,6 +59,12 @@ export interface DjExportResult {
 export interface GridEngineInfo { beatThis: boolean; gpu: string | null; missing: string | null; modelsDir: string | null; secondsPerTrack: number }
 /** `setsOut`: cuántos Sets (mixes enteros) quedan afuera de la pasada de toda la Música. */
 export interface GridPlan { tracks: number; already: number; seconds: number; engine: 'gpu' | 'cpu' | 'degara'; setsOut?: number }
+/**
+ * De qué temas se calcula la grilla: una playlist (su número), la colección Música, toda la Música (null) o unos temas sueltos sin
+ * armar playlist (un tema desde su ficha, un disco o lo seleccionado en Tu música; nota del autor en la 1.1.0, 14/12). `nombre`
+ * es lo que se ve: «Migajas», «el disco Fuerza natural», «5 temas elegidos».
+ */
+export type GridTarget = number | 'musica' | null | { ids: number[]; nombre: string }
 
 // ---- Armado de set ----
 export interface SetTrack { id: number; artist: string; title: string; bpm: number | null; camelot: string | null; energy: number | null; duration: number | null }

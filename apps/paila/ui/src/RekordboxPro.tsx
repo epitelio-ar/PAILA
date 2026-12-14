@@ -1,12 +1,12 @@
 // Rekordbox nivel pro (Fase F), dos secciones de la pantalla Programas de DJ: traer lo que ya hiciste en Rekordbox y
 // Serato (solo leyendo), y calcular la grilla y los cues sugeridos por playlist, con el tiempo estimado antes de arrancar.
 import { useEffect, useRef, useState } from 'react'
-import type { DjImportResult, GridEngineInfo, GridPlan, PlaylistNode } from '@paila/shared/types'
+import type { DjImportResult, GridEngineInfo, GridPlan, GridTarget, PlaylistNode } from '@paila/shared/types'
 import { textos, num, plural } from '@paila/shared/idioma'
 import { n } from './format'
 import { JobPanel, useJob } from './jobs'
 import { Aviso, Boton, Info, Rico } from '@paila/diseno'
-import { alPedirGrilla, tomarGrillaFaltan } from './grillaPedida'
+import { alPedirGrilla, tomarPedidoGrilla } from './grillaPedida'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
@@ -181,17 +181,35 @@ export function ImportSection() {
  */
 export const sePuedeElegir = (job: { running: boolean } | null) => !job?.running
 
+/** Unos temas sueltos (un disco o lo seleccionado en Tu música) con su nombre. */
+type Sueltos = Exclude<GridTarget, null | number | 'musica'>
+/** Lo que se puede elegir en el selector: una playlist, la colección Música, toda la Música o los temas sueltos que llegaron. */
+type Elegible = number | 'todo' | 'musica' | Sueltos
+const SUELTOS = 'sueltos'
+/** El valor de la opción elegida en el selector. */
+export const valorSelect = (t: Elegible): string => (typeof t === 'object' ? SUELTOS : String(t))
+/** Lo elegido en el selector (con los temas sueltos que llegaron, si se volvió a ellos). */
+export const elegido = (v: string, sueltos: Sueltos | null): Elegible => (v === SUELTOS && sueltos ? sueltos : v === 'todo' || v === 'musica' ? v : Number(v))
+/** Lo que se le pide a la grilla (toda la Música es null). */
+export const pedidoDe = (t: Elegible): GridTarget => (t === 'todo' ? null : t)
+
 const mins = (s: number) => (s < 90 ? `${Math.max(1, Math.round(s))} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${num(s / 3600, { maximumFractionDigits: 1 })} h`)
 
 /** Grilla y cues sugeridos, por playlist o (con aviso del tiempo) toda la Música. */
 export function GridSection({ playlists }: { playlists: PlaylistNode[] }) {
   const lists = playlists.filter((p) => p.kind !== 'folder')
   const [engine, setEngine] = useState<GridEngineInfo | null>(null)
-  // «Calcular las que faltan» (Tu música, el Inicio, la ficha, Escuchando) llega con la colección Música elegida y la muestra
-  const [target, setTarget] = useState<number | 'todo' | 'musica'>(() => (tomarGrillaFaltan() ? 'musica' : lists[0]?.id ?? 'todo'))
+  // «Calcular las que faltan…» (Tu música, el Inicio, la ficha, Escuchando) llega con la colección Música elegida y la muestra;
+  // «Calcular la grilla…» del clic derecho, con un disco o lo seleccionado (sin armar playlist: nota del autor, 14/12)
+  const [target, setTarget] = useState<Elegible>(() => tomarPedidoGrilla() ?? lists[0]?.id ?? 'todo')
+  // los temas sueltos que llegaron quedan en el selector aunque se elija otra lista
+  const [sueltos, setSueltos] = useState<Sueltos | null>(() => (typeof target === 'object' ? target : null))
   const caja = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (target === 'musica') caja.current?.scrollIntoView({ block: 'start' }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => alPedirGrilla(() => { if (tomarGrillaFaltan()) { setTarget('musica'); caja.current?.scrollIntoView({ block: 'start' }) } }), [])
+  // llegó un pedido: se muestra la caja, y otra vez cuando llega su estimación (lo de arriba carga después y la corría para abajo)
+  const verCaja = useRef(typeof target === 'object' || target === 'musica' ? Date.now() : 0)
+  const mostrar = () => caja.current?.scrollIntoView({ block: 'start' })
+  useEffect(() => { if (verCaja.current) mostrar() }, [])
+  useEffect(() => alPedirGrilla(() => { const p = tomarPedidoGrilla(); if (p) { if (typeof p === 'object') setSueltos(p); setTarget(p); verCaja.current = Date.now(); mostrar() } }), [])
   const [force, setForce] = useState(false)
   const [theirs, setTheirs] = useState(false)
   const [plan, setPlan] = useState<GridPlan | null>(null)
@@ -204,11 +222,12 @@ export function GridSection({ playlists }: { playlists: PlaylistNode[] }) {
   useEffect(() => {
     setPlan(null); setConfirm(false)
     if (!elegir) return
-    window.paila.gridPlan(target === 'todo' ? null : target, force, theirs).then(setPlan).catch((e) => setMsg(clean(e)))
+    window.paila.gridPlan(pedidoDe(target), force, theirs).then(setPlan).catch((e) => setMsg(clean(e)))
   }, [target, force, theirs, engine?.gpu, engine?.beatThis, job?.running])
 
+  useEffect(() => { if (plan && verCaja.current && Date.now() - verCaja.current < 10_000) { verCaja.current = 0; setTimeout(mostrar, 300) } }, [plan])
   const chooseModels = async () => { try { const r = await window.paila.gridChooseModels(); if (r) setEngine(r) } catch (e) { setMsg(clean(e)) } }
-  const start = async () => { setConfirm(false); setMsg(null); try { await window.paila.gridRun(target === 'todo' ? null : target, force, theirs) } catch (e) { setMsg(clean(e)) } }
+  const start = async () => { setConfirm(false); setMsg(null); try { await window.paila.gridRun(pedidoDe(target), force, theirs) } catch (e) { setMsg(clean(e)) } }
   const bt = <Info tip={TIPS.beatthis} />
   const how = !engine ? '…' : engine.gpu ? <Rico texto={T.conGpu} partes={{ bt, gpu: <Info tip={TIPS.gpu} />, nombre: engine.gpu }} /> : engine.beatThis ? <Rico texto={T.conCpu} partes={{ bt }} /> : <Rico texto={T.metodoRapido} partes={{ degara: <Info tip={TIPS.degara} /> }} />
   const big = !!plan && plan.seconds > 20 * 60
@@ -228,7 +247,8 @@ export function GridSection({ playlists }: { playlists: PlaylistNode[] }) {
         </div>
       )}
       {elegir && <div className="row" style={{ marginTop: 8 }}>
-        <select value={String(target)} onChange={(e) => setTarget(e.target.value === 'todo' || e.target.value === 'musica' ? e.target.value : Number(e.target.value))}>
+        <select value={valorSelect(target)} onChange={(e) => setTarget(elegido(e.target.value, sueltos))}>
+          {sueltos && <option value={SUELTOS}>{sueltos.nombre} ({n(sueltos.ids.length)})</option>}
           {lists.map((p) => <option key={p.id} value={p.id}>{p.name} ({n(p.count)})</option>)}
           <option value="musica">{T.coleccionMusica}</option>
           <option value="todo">{T.toda}</option>

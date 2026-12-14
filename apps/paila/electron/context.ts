@@ -112,6 +112,8 @@ export interface Ctx {
   useDeezer?: () => boolean
   /** Lo que dice «Discos completos» de cada disco (lo pone electron/ipc/albums.ts): la referencia de qué le falta a un disco. */
   discosSegunInternet?: () => AlbumReport[]
+  /** Lo mismo, de a poco y sin trabar la ventana (lo usan los pedidos que no están en medio de otro cálculo). */
+  discosSegunInternetLuego?: () => Promise<AlbumReport[]>
   /** Prueba un control del Chequeo y, si está mal, lo avisa en la ventana con su arreglo (lo pone electron/chequeo.ts). */
   avisarControl?: (id: ControlId) => void
   /** La prueba de una clave de internet, sin su valor (la pone electron/ipc/online.ts; la usa el Chequeo). */

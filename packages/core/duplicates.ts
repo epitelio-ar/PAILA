@@ -6,7 +6,7 @@ import { anotarFalla } from './fallas'
 import { allRows, visible, type Db } from './db'
 import { fileSha1 } from './ops/delta'
 import { buildFromDb, fingerprintOf } from './soundindex'
-import { DIFFERENT_SIM, FRAMES_PER_SECOND, VERSION_SECONDS, bestAlignment, closeLength, sameLength, soundRelation, soundsAlike, withShared, type Alignment } from './soundmatch'
+import { DIFFERENT_SIM, FRAMES_PER_SECOND, VERSION_SECONDS, bestAlignment, closeLength, sameAudioLonger, sameLength, soundRelation, withShared, type Alignment } from './soundmatch'
 import { GENERIC_TITLES, namesSayDifferent, normalize, otherRecording, stripAlbumPrefix, titleCore, titlesDisagree } from './dupnames'
 import { setReason } from './sets'
 import { pickKeeper } from './dupkeeper'
@@ -145,7 +145,7 @@ export async function findDuplicates(
     let best: Alignment | null = null
     for (let off = -80; off <= 80; off += 4) { const x = bestAlignment(fa, fb, off, 2); if (!best || x.matched > best.matched || (x.matched === best.matched && x.sim > best.sim)) best = x }
     if (soundRelation(best!, a.duration, b.duration, fa.length, fb.length) === 'same') return 'same'
-    if (soundsAlike(best!, fa.length, fb.length) && closeLength(a.duration, b.duration)) return 'longer' // igual, pero uno dura más
+    if (sameAudioLonger(best!, a.duration, b.duration, fa.length, fb.length)) return 'longer' // igual, pero uno dura más
     // "distinto" solo si no se parecen en ningún corrimiento; si se parecen pero no alcanza (otro master, techno que se
     // parece a todo), la huella no decide y queda lo que dicen los tags
     return best!.sim < DIFFERENT_SIM ? 'different' : 'unknown'

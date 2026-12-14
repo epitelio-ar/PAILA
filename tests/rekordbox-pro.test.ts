@@ -14,7 +14,7 @@ import { locationToPath, parseRbXml, splitMyTags } from '@paila/core/rbxml'
 import { geobFrames, parseBeatGrid, parseMarkers2, readSerato } from '@paila/core/serato'
 import { mp3StartPadding, readMp3Start, rekordboxMp3Shift } from '@paila/core/analysis/mp3info'
 import { SetBuilder, bpmDiff, keyRelation, transition, transitionText } from '@paila/core/setbuilder'
-import { gridPlan } from '@paila/core/gridrun'
+import { gridPlan, idsDeGrilla } from '@paila/core/gridrun'
 import { idDe } from './fixtures/temas'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
@@ -239,6 +239,17 @@ describe('importar y exportar sin perder nada', () => {
     // "volver a calcular" es solo lo de PAILA; los de Rekordbox o Serato, si se pide escucharlos también (grilla variable)
     expect(gridPlan(lib.db, rb.dj, null, 'gpu', true).todo).toEqual([id('sano.flac')])
     expect(gridPlan(lib.db, rb.dj, null, 'gpu', false, true).todo).toHaveLength(3)
+  })
+
+  // nota del autor en la 1.1.0 (14/12): «no me deja analizar grilla de un tema o álbum sin crear playlist»
+  it('la grilla de unos temas sueltos (un tema, un disco o lo seleccionado), sin armar playlist', () => {
+    const nada = () => { throw new Error('no se pide la Música ni una playlist') }
+    const uno = idsDeGrilla({ ids: [id('sano.flac')], nombre: 'Sin pérdida' }, nada, nada)
+    expect(gridPlan(lib.db, rb.dj, uno, 'gpu').todo).toEqual([id('sano.flac')])
+    // lo seleccionado: los que ya tienen la de Rekordbox o Serato no cuentan, como en una playlist
+    const sel = idsDeGrilla({ ids: [id('sano.flac'), id('lame.mp3'), id('sano.flac')], nombre: '3 temas elegidos' }, nada, nada)
+    expect(sel).toEqual([id('sano.flac'), id('lame.mp3')])
+    expect(gridPlan(lib.db, rb.dj, sel, 'gpu')).toMatchObject({ tracks: 2, already: 1, todo: [id('sano.flac')] })
   })
 })
 

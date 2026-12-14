@@ -33,9 +33,15 @@ export const P = {
       en: `It isn't better: it has the same grade as yours (${grade})${more ? " and, though it sounds better, some parts of it can't be read" : both ? ` and doesn't sound better (${kbps} real kbps versus ${old})` : ''}.`,
     }
   },
-  duraDistinto: (old: number, nuevo: number): Par => ({
-    es: `Dura distinto: ${old} s el tuyo y ${nuevo} s el nuevo (puede ser otra versión o estar cortado).`,
-    en: `Different length: ${old} s yours and ${nuevo} s the new one (it may be another version or cut short).`,
+  /** Bastante más corto que el tuyo (más que ±3 s o 2 %, o sin la huella para decir que es el mismo audio). */
+  duraMenos: (old: number, nuevo: number): Par => ({
+    es: `Dura bastante menos que el tuyo: ${nuevo} s contra ${old} s. Puede estar cortado.`,
+    en: `It's quite a bit shorter than yours: ${nuevo} s versus ${old} s. It may be cut short.`,
+  }),
+  /** Bastante más largo que el tuyo: no "cortado" (el autor, 14/12: el nuevo era más largo y el texto decía «o estar cortado»). */
+  duraMas: (old: number, nuevo: number): Par => ({
+    es: `Dura bastante más que el tuyo: ${nuevo} s contra ${old} s. Puede ser otra versión, más larga.`,
+    en: `It's quite a bit longer than yours: ${nuevo} s versus ${old} s. It may be another, longer version.`,
   }),
   hechoDelTuyo: (cut: number): Par => ({
     es: `Parece hecho a partir de un archivo como el tuyo: arriba de ${(cut / 1000).toFixed(1).replace('.', ',')} kHz, donde el tuyo se corta, casi no suma sonido. No es mejor de verdad.`,
@@ -65,9 +71,19 @@ export const T = textos({
     es: (name: string, old: string | null, nuevo: string, avisos: string) => `Es el mismo audio que «${name}» y es mejor de verdad (nota ${old} → ${nuevo}).${avisos ? ` ${avisos}` : ''}`,
     en: (name: string, old: string | null, nuevo: string, avisos: string) => `It's the same audio as «${name}» and it's really better (grade ${old} → ${nuevo}).${avisos ? ` ${avisos}` : ''}`,
   },
+  /** `subeNota`: la nota del nuevo es más alta (F → A) y aun así no sirve: se dice, para que no parezca un error. */
   noSirve: {
-    es: (name: string, problemas: string) => `Es el mismo audio que «${name}», pero no sirve: ${problemas}`,
-    en: (name: string, problemas: string) => `It's the same audio as «${name}», but it doesn't qualify: ${problemas}`,
+    es: (name: string, problemas: string, subeNota = false) => `Es el mismo audio que «${name}»${subeNota ? ' y tiene mejor nota, pero no conviene reemplazarlo' : ', pero no sirve'}: ${problemas}`,
+    en: (name: string, problemas: string, subeNota = false) => `It's the same audio as «${name}»${subeNota ? " and has a better grade, but it isn't worth replacing yours" : ", but it doesn't qualify"}: ${problemas}`,
+  },
+  /** El mismo audio según la huella, con unos segundos de diferencia (core/better.ts, compararDuracion): pasa con aviso. */
+  duraCasi: {
+    es: (old: number, nuevo: number) => nuevo > old
+      ? `Dura ${nuevo - old} s más que el tuyo (${nuevo} s contra ${old}): por cómo suena es el mismo audio, y lo de más suele ser silencio, aplausos o un fundido más largo.`
+      : `Dura ${old - nuevo} s menos que el tuyo (${nuevo} s contra ${old}): por cómo suena es el mismo audio y suele ser silencio o un fundido más corto, pero escuchá el final por las dudas.`,
+    en: (old: number, nuevo: number) => nuevo > old
+      ? `It's ${nuevo - old} s longer than yours (${nuevo} s versus ${old}): by how it sounds it's the same audio, and the extra is usually silence, applause or a longer fade.`
+      : `It's ${old - nuevo} s shorter than yours (${nuevo} s versus ${old}): by how it sounds it's the same audio and it's usually silence or a shorter fade, but listen to the ending just in case.`,
   },
   probable: {
     es: (porTag: boolean, name: string, ojo: string) => `Por el ${porTag ? 'tag' : 'nombre del archivo'} y la duración parece «${name}», pero no se pudo comparar cómo suena: comparalo escuchando antes de reemplazar.${ojo ? ` Ojo: ${ojo}` : ''}`,

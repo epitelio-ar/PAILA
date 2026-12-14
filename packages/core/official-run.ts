@@ -1,11 +1,10 @@
-// "Buscar nombres oficiales": pregunta a cada fuente de internet por los artistas y temas de la Música y guarda las
-// respuestas en `online_cache` (core/official-findings.ts decide después, sin internet). Las fuentes trabajan a la vez,
-// cada una con su ritmo; lo ya preguntado no se vuelve a pedir, así que se puede cancelar y retomar.
+// "Buscar nombres oficiales": pregunta a cada fuente de internet por los artistas y temas de la Música y guarda las respuestas en
+// `online_cache` (core/official-findings.ts decide después). Las fuentes van a la vez, cada una a su ritmo; lo ya preguntado no se repite.
 // Qué se busca: los nombres como quedan después de "Arreglar nombres y tags" (sin basura, feat. parejo, diccionario).
 // AcoustID se pregunta por todos los temas con huella acústica: los sin nombre se reconocen, y los que tienen nombre quedan
 // "identificados con seguridad" (de ahí aprende core/junkwords.ts las palabras que sobran). Lo que AcoustID reconoce con el
-// mismo artista, título y duración ya trae la grabación de MusicBrainz: ese tema no se le vuelve a preguntar. La parte de
-// MusicBrainz (qué no hace falta preguntarle y cómo se le pregunta el resto, de a varios) está en core/official-mb.ts.
+// mismo artista, título y duración ya trae la grabación de MusicBrainz: no se le vuelve a preguntar (core/official-mb.ts). A Deezer
+// y a Discogs, solo lo que las demás no resolvieron (core/official-discogs.ts).
 import type { Db } from './db'
 import { visible } from './db'
 import { setReason } from './sets'
@@ -19,6 +18,7 @@ import type { ClaveAcoustid } from './online/acoustid'
 import { artistKey, auddKey, mainArtist, printKey, recKey, type NameRow } from './official-findings'
 import { decideByPrint } from './official'
 import { mbDone, mbFree, mbSettle, mbTemas } from './official-mb'
+import { dgTemas, resueltoPorMb, resueltoSinDiscogs, sacarLoQueSobra } from './official-discogs'
 import { AudD } from './online/audd'
 import { textos } from '@paila/shared/idioma'
 
@@ -70,6 +70,8 @@ export function cleanedRows(db: Db, rules: Iterable<TidyRule> = rulesOf('oficial
  * los temas van de a varios y más de la mitad no hace falta preguntarlos, así que por tema pendiente sale 1 segundo o menos.
  */
 const SEG = { mbArtist: 2, mbRec: 1, deezer: 0.8, discogs: 1.2, acoustid: 0.45 }
+/** La fuente de la que depende cuánto tarda (la más lenta de las que tienen algo para preguntar). */
+export type Limita = 'musicbrainz' | 'deezer' | 'discogs' | 'acoustid'
 type Lane = Carril
 type Work = { tracks: NameRow[]; artists: string[]; prints: NameRow[]; unnamed: NameRow[]; byKey: Map<string, NameRow[]> }
 
@@ -81,7 +83,7 @@ export class OfficialSearch {
    * Qué falta preguntar a cada fuente (para la pantalla, sin internet). `seconds`: cuánto va a tardar, aproximado: las fuentes
    * trabajan a la vez, así que es lo de la más lenta (`SEG`).
    */
-  todo(rows: NameRow[]): Record<Source, number> & { tracks: number; artists: number; unnamed: number; seconds: number } {
+  todo(rows: NameRow[]): Record<Source, number> & { tracks: number; artists: number; unnamed: number; seconds: number; limita: Limita | null } {
     const f = this.activas()
     const w = this.work(rows)
     const left = (s: Source, keys: string[]) => keys.filter((k) => !this.cache.get(s, k)).length
@@ -89,13 +91,15 @@ export class OfficialSearch {
     const mbArtists = left('musicbrainz', w.artists.map(artistKey)), mbRecs = recs.filter((k) => this.mbLeft(k, w)).length
     const n = {
       musicbrainz: mbArtists + mbRecs,
-      deezer: f.deezer ? left('deezer', recs) : 0,
-      discogs: f.discogs ? left('discogs', recs) : 0,
+      // Deezer y Discogs: lo que las demás no dejaron resuelto (lo que Deezer todavía no contestó cuenta para Discogs)
+      deezer: f.deezer ? recs.filter((k) => this.dzLeft(k, w)).length : 0,
+      discogs: f.discogs ? recs.filter((k) => this.dgLeft(k, w)).length : 0,
       acoustid: f.acoustid ? left('acoustid', [...w.prints.map((p) => printKey(p.chromaprint!)), ...this.namedPrints(w.prints).map((p) => p.key)]) : 0,
       audd: f.audd ? left('audd', w.unnamed.filter((r) => this.unknown(r)).map(auddKey)) : 0,
     }
-    const seconds = Math.max(mbArtists * SEG.mbArtist + mbRecs * SEG.mbRec, n.deezer * SEG.deezer, n.discogs * SEG.discogs, n.acoustid * SEG.acoustid)
-    return { tracks: w.tracks.length, artists: w.artists.length, unnamed: w.prints.length, ...n, seconds }
+    const por: [Limita, number][] = [['musicbrainz', mbArtists * SEG.mbArtist + mbRecs * SEG.mbRec], ['deezer', n.deezer * SEG.deezer], ['discogs', n.discogs * SEG.discogs], ['acoustid', n.acoustid * SEG.acoustid]]
+    const mas = por.reduce((a, b) => (b[1] > a[1] ? b : a))
+    return { tracks: w.tracks.length, artists: w.artists.length, unnamed: w.prints.length, ...n, seconds: mas[1], limita: mas[1] > 0 ? mas[0] : null }
   }
   private activas(): FuentesActivas { return this.opts.activas ?? fuentesActivas(this.opts.keys(), this.opts.useDeezer?.() !== false) }
 
@@ -106,15 +110,14 @@ export class OfficialSearch {
    */
   porBuscar(rows: NameRow[]): Set<number> {
     const f = this.activas(), w = this.work(rows), ids = new Set<number>()
-    const rec: Source[] = [...(f.deezer ? ['deezer' as const] : []), ...(f.discogs ? ['discogs' as const] : [])]
-    for (const s of [...rec, 'musicbrainz', 'acoustid', 'audd'] as const) this.cache.known(s)
+    for (const s of ['deezer', 'discogs', 'musicbrainz', 'acoustid', 'audd'] as const) this.cache.known(s)
     const falta = (s: Source, k: string) => !this.cache.get(s, k)
     const visto = new Map<string, boolean>()
     for (const r of rows) {
       if (!r.artist?.trim() || !r.title?.trim()) continue
       const k = recKey(r.artist, r.title), a = artistKey(mainArtist(r.artist))
       let p = visto.get(`${k}\n${a}`)
-      if (p === undefined) visto.set(`${k}\n${a}`, p = rec.some((s) => falta(s, k)) || this.mbLeft(k, w) || falta('musicbrainz', a))
+      if (p === undefined) visto.set(`${k}\n${a}`, p = (f.deezer && this.dzLeft(k, w)) || (f.discogs && this.dgLeft(k, w)) || this.mbLeft(k, w) || falta('musicbrainz', a))
       if (p) ids.add(r.id)
     }
     if (f.acoustid) {
@@ -181,6 +184,12 @@ export class OfficialSearch {
     return !mbDone(this.cache, key, group) && !this.free(key, group)
   }
 
+  /** ¿Falta preguntarle este tema a Deezer o a Discogs? Sí, si no se le preguntó y las otras fuentes no lo dejaron resuelto (`cover`:
+   * lo que AcoustID ya reconoció y todavía no quedó guardado como respuesta de MusicBrainz, que se guarda al buscar). */
+  private dzLeft(key: string, w: Work): boolean { const g = w.byKey.get(key) ?? []; return !this.cache.hay('deezer', key) && !resueltoPorMb(this.cache, key, g, this.cover(key, g)) }
+  private dgLeft(key: string, w: Work): boolean { const g = w.byKey.get(key) ?? []; return !this.cache.hay('discogs', key) && !resueltoSinDiscogs(this.cache, key, g, this.cover(key, g)) }
+  private cover(key: string, g: NameRow[]) { const fr = this.cache.hay('musicbrainz', key) ? null : this.free(key, g); return fr && 'cover' in fr ? fr.cover : [] }
+
   private free(key: string, group: NameRow[]) { return mbFree(this.cache, key, group, () => this.printKeys(), this.activas().deezer) }
 
   /** ¿Nada identificó este tema sin nombre? (AcoustID no lo reconoció o no se pudo preguntar). Solo esos van a AudD. */
@@ -194,12 +203,13 @@ export class OfficialSearch {
    * Pregunta lo que falta. Cada fuente trabaja aparte, en su fila del motor común (online/motor.ts): hasta 2 pedidos en camino
    * (el ritmo de salida lo cuida `Polite`), y para sola si la clave no anda o si falla 5 veces seguidas (sin internet).
    * MusicBrainz va distinto (`musicbrainz`, abajo): es el único que tiene que ir a un pedido por segundo, así que solo se le
-   * pregunta lo que las demás no resolvieron, y de a varios temas por pedido.
+   * pregunta lo que las demás no resolvieron, de a varios temas por pedido. A Discogs, lo que las otras tres no resolvieron.
    */
   async run(rows: NameRow[], onProgress: (p: SearchProgress) => void, isCancelled: () => boolean): Promise<SearchProgress> {
     const { ua, fetchFn, gapMs = {} } = this.opts
     const keys = this.opts.keys()
     const w = this.work(rows)
+    this.cache.releer('musicbrainz', 'deezer', 'discogs', 'acoustid', 'audd') // qué falta, sin leer la base de a una clave (2 s con 3.000)
     const p: SearchProgress = { done: 0, total: 0, current: '', found: 0, bySource: {} }
     const report = () => onProgress({ ...p, bySource: { ...p.bySource } })
     // un tema encontrado en tres fuentes cuenta uno (`item` de cada búsqueda: el tema; los artistas no cuentan como encontrados)
@@ -221,10 +231,9 @@ export class OfficialSearch {
       hecho: (j) => { if (j.item && owed.has(source)) owe(source, j.item, -1); changed() },
     })
     // cada fuente, en etapas; `after`: empieza cuando termina otra (AudD, después de AcoustID: solo lo que no reconoció)
-    const lanes: { source: Source; stages: (() => Pedido[])[]; after?: Source }[] = []
+    const lanes: { source: Source; stages: (() => Pedido[])[]; after?: Source; /** lo que no hace falta preguntar */ sobra?: (j: Pedido) => boolean }[] = []
     const recJobs = (area: Source, ask: (t: NameRow) => Promise<unknown>) => () => w.tracks.map((t): Pedido => { const key = recKey(t.artist!, t.title!); return { area, key, item: key, label: `${t.artist} - ${t.title}`, ask: () => ask(t) } })
-    if (this.opts.useDeezer?.() !== false) { const dz = con(new Deezer(fetchFn, gapMs.deezer, ua)); lanes.push({ source: 'deezer', stages: [recJobs('deezer', (t) => dz.recordings(mainArtist(t.artist!), t.title!))] }) }
-    if (keys.discogs) { const dg = con(new Discogs(keys.discogs, ua, fetchFn, gapMs.discogs)); lanes.push({ source: 'discogs', stages: [recJobs('discogs', (t) => dg.recordings(mainArtist(t.artist!), t.title!))] }) }
+    if (this.opts.useDeezer?.() !== false) { const dz = con(new Deezer(fetchFn, gapMs.deezer, ua)); lanes.push({ source: 'deezer', stages: [recJobs('deezer', (t) => dz.recordings(mainArtist(t.artist!), t.title!))], sobra: (j) => !this.dzLeft(j.key, w) }) }
     if (keys.acoustid) {
       const ac = con(new AcoustId(keys.acoustid, ua, fetchFn, gapMs.acoustid))
       const printOf = (id: number) => (this.db.prepare('SELECT chromaprint FROM analysis WHERE file_id = ?').get(id) as { chromaprint: string }).chromaprint
@@ -239,7 +248,7 @@ export class OfficialSearch {
       const clip = this.opts.clip
       lanes.push({ source: 'audd', after: 'acoustid', stages: [() => w.unnamed.filter((r) => this.unknown(r)).map((r) => ({ area: 'audd', key: auddKey(r), item: `#${r.id}`, label: T.escuchando(r.id), ask: async () => { const c = await clip(r.id, r.duration); return c ? au.recognize(c) : null } }))] })
     }
-    const pending = (jobs: Pedido[]) => jobs.filter((j) => !this.cache.get(j.area, j.key))
+    const pending = (jobs: Pedido[]) => jobs.filter((j) => !this.cache.hay(j.area, j.key))
     for (const l of lanes) {
       const n = l.stages.reduce((s, st) => s + pending(st()).length, 0)
       p.bySource[l.source] = { done: 0, total: n }; p.total += n
@@ -261,6 +270,12 @@ export class OfficialSearch {
       if (!mbDone(this.cache, k, w.byKey.get(k)!) && !(ready(k) && settle(k))) left.set(k, t)
     }
     p.bySource.musicbrainz = { done: 0, total: artistJobs.length + left.size }; p.total += artistJobs.length + left.size
+    // Discogs: los temas que no tiene contestados; los que las otras ya resolvieron salen de la cuenta apenas se sabe
+    const dgLeft = new Map<string, NameRow>()
+    if (keys.discogs) {
+      for (const t of w.tracks) { const k = recKey(t.artist!, t.title!); if (!this.cache.hay('discogs', k)) dgLeft.set(k, t) }
+      p.bySource.discogs = { done: 0, total: dgLeft.size }; p.total += dgLeft.size
+    }
     report()
 
     const running = new Map<Source, Promise<void>>()
@@ -268,7 +283,8 @@ export class OfficialSearch {
       if (l.after) await running.get(l.after)
       const st = p.bySource[l.source]!, f = fila(l.source, st)
       for (const stage of l.stages) {
-        const jobs = pending(stage())
+        let jobs = pending(stage())
+        if (l.sobra) jobs = await sacarLoQueSobra(jobs, l.sobra, { st, p, deber: (i) => owe(l.source, i, -1), avisar: () => { changed(); report() } })
         // AudD se cuenta de nuevo después de AcoustID (lo que ya se reconoció no se manda)
         if (l.after && l.stages.length === 1) { p.total += jobs.length - (st.total - st.done); st.total = st.done + jobs.length }
         await f.correr(jobs)
@@ -287,6 +303,20 @@ export class OfficialSearch {
       // y los temas, a medida que las otras fuentes van diciendo lo suyo de cada uno (antes esperaba a que AcoustID terminara todo)
       await temas.run()
     })().finally(() => { over.add('musicbrainz'); changed() }))
+    if (keys.discogs) {
+      const dg = con(new Discogs(keys.discogs, ua, fetchFn, gapMs.discogs))
+      // listo para Discogs: Deezer y AcoustID ya contestaron (`ready`) y MusicBrainz ya no lo tiene pendiente
+      const dgReady = (k: string) => ready(k) && (over.has('musicbrainz') || !left.has(k))
+      running.set('discogs', (async () => {
+        const st = p.bySource.discogs!, f = fila('discogs', st)
+        const temas = dgTemas({
+          cache: this.cache, left: dgLeft, byKey: w.byKey, st, p, report, ready: dgReady, alive: () => f.viva,
+          wait: () => new Promise<void>((r) => wake.push(r)),
+          ask: (key, t) => f.intentar({ area: 'discogs', key, item: key, label: `${t.artist} - ${t.title}`, ask: () => dg.recordings(mainArtist(t.artist!), t.title!) }),
+        })
+        await temas.run()
+      })().finally(() => { over.add('discogs'); changed() }))
+    }
     try { await Promise.all(running.values()) } finally { v.soltar() }
     p.current = ''
     report()

@@ -144,10 +144,10 @@ export default function Home({ stats: all, scan, playlists, pendientes, playingI
     <div className="home inicio">
       <RecoveryNotice />
 
-      {/* cómo está la colección, contado de la música, con un solo botón para lo que sigue (MASTERPLAN-5, 2.3): va primero */}
-      {total > 0 && estado && <Estado e={estado} stats={all} onGo={onGo} onProblem={onProblem} onRevisar={onRevisar} abrir={abrir} />}
-
-      <div className="inicio-arriba">
+      {/* cómo está la colección, contado de la música, con un solo botón para lo que sigue (MASTERPLAN-5, 2.3): va primero. En una
+          pantalla grande la oreja va al lado, arriba, entera: abajo del estado quedaba cortada al abrir (nota del autor, 14/12) */}
+      <div className={`inicio-arriba${total > 0 && estado ? ' con-estado' : ''}`}>
+        {total > 0 && estado && <Estado e={estado} stats={all} onGo={onGo} onProblem={onProblem} onRevisar={onRevisar} abrir={abrir} scan={scan} />}
         <section className="heroe">
           <div className="heroe-oreja">
             <img src={OREJAS[ore.nivel]} alt={T.oreja(nivel.nombre.toLowerCase())} />

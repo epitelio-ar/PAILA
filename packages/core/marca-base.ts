@@ -36,3 +36,28 @@ export function guardarPorMarca<T>(db: Db, calcular: () => T, o: { extra?: () =>
   f.olvidar = () => { g = null }
   return f
 }
+
+export interface GuardadoLuego<T> {
+  /** Lo guardado si la base no cambió (ni `extra`) y no venció; si no, lo calcula de nuevo, sin dejar parada la ventana. Dos pedidos a la vez esperan el mismo cálculo. */
+  (): Promise<T>
+  olvidar(): void
+}
+
+/**
+ * Lo mismo que `guardarPorMarca` para un cálculo que se hace de a poco (soltando el proceso entre pasos): la marca se toma ANTES de
+ * calcular, porque mientras tanto la base puede cambiar, y entonces lo calculado ya no vale para la marca de después.
+ */
+export function guardarPorMarcaLuego<T>(db: Db, calcular: () => Promise<T>, o: { extra?: () => string; vigencia?: number; ahora?: () => number } = {}): GuardadoLuego<T> {
+  const ahora = o.ahora ?? Date.now
+  let g: { marca: string; at: number; valor: T } | null = null
+  let enCurso: Promise<T> | null = null
+  const marca = () => `${marcaBase(db)}|${o.extra?.() ?? ''}`
+  const f = (() => {
+    if (g && g.marca === marca() && (o.vigencia == null || ahora() - g.at < o.vigencia)) return Promise.resolve(g.valor)
+    const m = marca()
+    enCurso ??= calcular().then((valor) => { g = { marca: m, at: ahora(), valor }; return valor }).finally(() => { enCurso = null })
+    return enCurso
+  }) as GuardadoLuego<T>
+  f.olvidar = () => { g = null }
+  return f
+}

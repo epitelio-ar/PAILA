@@ -16,6 +16,10 @@ const T = textos({
   sonido: { es: 'Sonido', en: 'Sound' },
   escuchados: { es: (h: number, t: number) => `${num(h)} de ${num(t)} temas`, en: (h: number, t: number) => `${num(h)} of ${num(t)} tracks` },
   listo: { es: 'listo', en: 'done' },
+  // con el análisis corriendo no se dice «listo» (nota del autor en la 1.1.0, 14/12: «Análisis listo» con «Analizando 15 de 16» arriba)
+  analizando: { es: (k: number) => `analizando ${cant(k, 'tema nuevo', 'temas nuevos')}`, en: (k: number) => `analyzing ${cant(k, 'new track', 'new tracks')}` },
+  analizandoDe: { es: (h: number, t: number) => `analizando: ${num(h)} de ${num(t)} temas`, en: (h: number, t: number) => `analyzing: ${num(h)} of ${num(t)} tracks` },
+  porAhora: { es: (ok: string, k: number) => `${ok} por ahora: falta escuchar ${cant(k, 'tema', 'temas')}`, en: (ok: string, k: number) => `${ok} so far: ${cant(k, 'track', 'tracks')} still to listen to` },
   esperaEscuchar: { es: 'cuando PAILA termine de escuchar', en: 'once PAILA is done listening' },
   calculando: { es: 'contando…', en: 'counting…' },
   noSePudo: { es: (x: string) => `no se pudo contar: ${x}`, en: (x: string) => `couldn't count it: ${x}` },
@@ -53,7 +57,18 @@ export interface Renglon {
 }
 
 export const PAGINA: Record<ClaveEstado, PageKey> = { escuchar: 'home', repetidos: 'dups', internet: 'tidy', nombres: 'tidy', tapas: 'albums', carpetas: 'organize', sonido: 'wishlist' }
-export const TITULO: Record<ClaveEstado, string> = { escuchar: T.escuchar, repetidos: T.repetidos, internet: T.internet, nombres: T.nombres, tapas: T.tapas, carpetas: T.carpetas, sonido: T.sonido }
+export const TITULO: Record<ClaveEstado, string> = { get escuchar() { return T.escuchar }, get repetidos() { return T.repetidos }, get internet() { return T.internet }, get nombres() { return T.nombres }, get tapas() { return T.tapas }, get carpetas() { return T.carpetas }, get sonido() { return T.sonido } }
+
+/**
+ * Lo que PAILA está haciendo ahora y cambia algún número (lo arma Estado.tsx con la barra de arriba y los trabajos en curso).
+ * Con algo de esto andando, ningún renglón dice «listo» o «todas puestas»: dice qué está pasando.
+ */
+export interface Trabajando {
+  /** El análisis está corriendo: cuántos temas le faltan (los de la barra de arriba, «15 de 16»). Null o sin dato: no corre. */
+  analizando?: number | null
+  /** Las partes con un trabajo de PAILA en marcha que les cambia el número, con lo que se dice mientras («buscando tapas…»). */
+  grupos?: Partial<Record<GrupoEstado, string>>
+}
 
 /** La música está escuchada: falta como mucho el 2 % (como core/estado.ts). */
 const escuchada = (e: EstadoColeccion) => e.total > 0 && e.escuchados >= Math.floor(e.total * 0.98)
@@ -70,11 +85,26 @@ function cuanto(g: GrupoEstado, n: number, aparte: number): string {
   }[g]
   return partes.filter(Boolean).join(T.y)
 }
-const OK: Record<GrupoEstado, string> = { repetidos: T.repOk, internet: T.intOk, nombres: T.nomOk, tapas: T.tapOk, carpetas: T.carOk, sonido: T.sonOk }
+// con getters: en el idioma de ahora (armado al cargar quedaba en castellano aunque se cambiara a inglés)
+const OK: Record<GrupoEstado, string> = { get repetidos() { return T.repOk }, get internet() { return T.intOk }, get nombres() { return T.nomOk }, get tapas() { return T.tapOk }, get carpetas() { return T.carOk }, get sonido() { return T.sonOk } }
 
-export function renglones(e: EstadoColeccion): Renglon[] {
+/** El renglón «Análisis»: «listo» solo sin nada por escuchar; con el análisis andando, cuántos le faltan. */
+function renglonEscuchar(e: EstadoColeccion, t: Trabajando): Renglon {
   const oido = escuchada(e)
-  const out: Renglon[] = [{ clave: 'escuchar', titulo: T.escuchar, texto: oido ? T.listo : T.escuchados(e.escuchados, e.total), page: PAGINA.escuchar, como: oido ? 'hecho' : 'falta', lista: false }]
+  const faltan = Math.max(0, e.total - e.escuchados)
+  const base = { clave: 'escuchar' as const, titulo: T.escuchar, page: PAGINA.escuchar, lista: false }
+  if (t.analizando != null) return { ...base, como: 'espera', texto: oido ? T.analizando(Math.max(1, t.analizando || faltan)) : T.analizandoDe(e.escuchados, e.total) }
+  if (faltan === 0) return { ...base, como: 'hecho', texto: T.listo }
+  // casi todo escuchado (lo que no se puede leer no traba): va el número de verdad, no «listo»
+  return { ...base, como: oido ? 'hecho' : 'falta', texto: T.escuchados(e.escuchados, e.total) }
+}
+
+/** Las partes cuyo número sale de lo que PAILA escuchó: con el análisis andando, su «0» es provisorio. */
+const DEL_ANALISIS: ReadonlySet<GrupoEstado> = new Set(['repetidos', 'sonido'])
+
+export function renglones(e: EstadoColeccion, t: Trabajando = {}): Renglon[] {
+  const out: Renglon[] = [renglonEscuchar(e, t)]
+  const faltanEscuchar = t.analizando != null ? Math.max(1, t.analizando || e.total - e.escuchados) : 0
   for (const g of GRUPOS_ESTADO) {
     const c = e.grupos[g]
     const n = c.n
@@ -83,7 +113,11 @@ export function renglones(e: EstadoColeccion): Renglon[] {
     // los repetidos "para decidir vos" se muestran, pero no son pendiente de PAILA: los decide la persona escuchándolos
     const aparte = g === 'repetidos' ? c.aparte ?? 0 : Math.min(c.aparte ?? 0, n)
     const hay = n > 0 || (g === 'repetidos' && aparte > 0)
-    out.push({ clave: g, titulo: TITULO[g], texto: (hay ? cuanto(g, n, aparte) : OK[g]) + extra, page: PAGINA[g], como: n > 0 ? 'falta' : 'hecho', lista: c.filas.length > 0 || c.dejados > 0 }) // con todo «dejado como está» igual se abre: ahí está «Volver a contar»
+    const lista = c.filas.length > 0 || c.dejados > 0 // con todo «dejado como está» igual se abre: ahí está «Volver a contar»
+    // un «0» con un trabajo andando que lo puede cambiar no es «hecho»: se dice qué está pasando
+    const trabajo = !hay ? t.grupos?.[g] ?? (DEL_ANALISIS.has(g) && faltanEscuchar ? T.porAhora(OK[g], faltanEscuchar) : null) : null
+    if (trabajo) { out.push({ clave: g, titulo: TITULO[g], texto: trabajo + extra, page: PAGINA[g], como: 'espera', lista }); continue }
+    out.push({ clave: g, titulo: TITULO[g], texto: (hay ? cuanto(g, n, aparte) : OK[g]) + extra, page: PAGINA[g], como: n > 0 ? 'falta' : 'hecho', lista })
   }
   return out
 }
@@ -102,6 +136,9 @@ export function juntarNombres(r: Renglon[]): (Renglon & { tambien?: ClaveEstado 
   const junto: Renglon & { tambien?: ClaveEstado } = { clave: 'nombres', tambien: 'internet', titulo: T.nombresYTags, texto: textos.length ? textos.join(T.y) : T.nomOk, page: b.page, como, lista: a.lista || b.lista }
   return r.filter((x) => x !== a).map((x) => (x === b ? junto : x))
 }
+
+/** «Está todo al día»: nada para hacer y nada contándose ni andando (si no, sería un «listo» con trabajo pendiente). */
+export const alDia = (r: Renglon[]) => r.every((x) => x.como === 'hecho' || (x.clave === 'escuchar' && x.como !== 'espera'))
 
 /** Lo que sigue: la primera parte con algo para hacer (escuchar no: PAILA lo hace sola). Null = todo al día. */
 export const siguiente = (r: Renglon[]) => r.find((x) => x.clave !== 'escuchar' && x.como === 'falta') ?? null

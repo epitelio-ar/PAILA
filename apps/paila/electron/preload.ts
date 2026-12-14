@@ -1,6 +1,6 @@
 // Puente entre la interfaz y el proceso principal: expone `window.paila` con las funciones que la pantalla puede pedir.
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { Control, UpdateState, InboxWatchState, IntensityInfo, JobState, PailaApi, RecoveryReport, RootInfo, ScanStatus, StemsInfo, NotasApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi, GrillaApi, AnalisisSoloApi, FlacNocheApi } from '@paila/shared/types'
+import type { Control, UpdateState, InboxWatchState, IntensityInfo, JobState, PailaApi, RecoveryReport, RootInfo, ScanStatus, StemsInfo, NotasApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi, GrillaApi, AnalisisSoloApi, FlacNocheApi, NamesStatus } from '@paila/shared/types'
 import type { BuscarPailaApi } from '@paila/shared/buscar'; import type { FaltanApi } from '@paila/shared/faltan'
 import { notasPreload } from './preload-notas'
 import { grillaPreload } from './preload-grilla'
@@ -168,11 +168,7 @@ const api: Omit<PailaApi, keyof AnalisisSoloApi | keyof FlacNocheApi | keyof Not
   inboxAddPlan: () => ipcRenderer.invoke('inbox:addPlan'),
   inboxAddApply: (plan, chosen) => ipcRenderer.invoke('inbox:addApply', plan, chosen),
   inboxReveal: (p) => ipcRenderer.invoke('inbox:reveal', p),
-  onInboxUpdate: (cb) => {
-    const l = (_e: unknown, s: InboxWatchState) => cb(s)
-    ipcRenderer.on('inbox:update', l)
-    return () => { ipcRenderer.removeListener('inbox:update', l) }
-  },
+  onInboxUpdate: (cb) => { const l = (_e: unknown, s: InboxWatchState) => cb(s); ipcRenderer.on('inbox:update', l); return () => { ipcRenderer.removeListener('inbox:update', l) } },
   bandejaPedida: () => ipcRenderer.invoke('inbox:pedida'),
   rekordboxPedido: () => ipcRenderer.invoke('traer:pedido'),
   onIrBandeja: (cb) => { const l = (_e: unknown, f: string) => cb(f); ipcRenderer.on('inbox:ir', l); return () => { ipcRenderer.removeListener('inbox:ir', l) } },
@@ -199,11 +195,7 @@ const api: Omit<PailaApi, keyof AnalisisSoloApi | keyof FlacNocheApi | keyof Not
   requestDetail: (id) => ipcRenderer.invoke('req:detail', id),
   undoRequest: (id) => ipcRenderer.invoke('req:undo', id),
   exportRequest: (id, f) => ipcRenderer.invoke('req:export', id, f),
-  onRequestsChanged: (cb) => {
-    const l = () => cb()
-    ipcRenderer.on('requests:changed', l)
-    return () => { ipcRenderer.removeListener('requests:changed', l) }
-  },
+  onRequestsChanged: (cb) => { const l = () => cb(); ipcRenderer.on('requests:changed', l); return () => { ipcRenderer.removeListener('requests:changed', l) } },
   learnedWords: () => ipcRenderer.invoke('learned:list'),
   setLearnedWord: (k, s) => ipcRenderer.invoke('learned:set', k, s),
   inboxInspect: (p) => ipcRenderer.invoke('inbox:inspect', p),
@@ -233,6 +225,7 @@ const api: Omit<PailaApi, keyof AnalisisSoloApi | keyof FlacNocheApi | keyof Not
   onChequeoControl: (cb) => { const l = (_e: unknown, x: Control) => cb(x); ipcRenderer.on('chequeo:control', l); return () => { ipcRenderer.removeListener('chequeo:control', l) } },
   onChequeoAviso: (cb) => { const l = (_e: unknown, x: Control) => cb(x); ipcRenderer.on('chequeo:aviso', l); return () => { ipcRenderer.removeListener('chequeo:aviso', l) } },
   namesStatus: () => ipcRenderer.invoke('names:status'),
+  onNamesStatus: (cb) => { const l = (_e: unknown, x: NamesStatus) => cb(x); ipcRenderer.on('names:estado', l); return () => { ipcRenderer.removeListener('names:estado', l) } },
   namesRun: (retry) => ipcRenderer.invoke('names:run', retry),
   mudanzaExportar: () => ipcRenderer.invoke('mudanza:exportar'),
   mudanzaAbrir: () => ipcRenderer.invoke('mudanza:abrir'),

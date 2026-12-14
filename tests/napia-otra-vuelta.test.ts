@@ -61,7 +61,7 @@ describe('NAPIA: la otra vuelta sola', () => {
     expect(sinConexion(tracks, 'pausaBusquedas')).toBe(0) // la pausa de búsquedas no corta la conexión
     expect(tracks[0].state).toBe('noEncontrado')
     expect(sinConexion(tracks, 'caido')).toBe(2)
-    expect(tracks.slice(0, 2).map((t) => [t.state, t.motivo])).toEqual([['fallo', 'SinConexion'], ['fallo', 'SinConexion']])
+    expect(tracks.slice(0, 2).map((t) => [t.state, t.motivo])).toEqual([['fallo', 'NoSePudoBuscar'], ['fallo', 'NoSePudoBuscar']])
     expect(tracks[3].state).toBe('noEncontrado') // se encontró en otra calidad: eso sí pasó
     // y ya no van a la otra vuelta (se buscaría sin conexión otra vez)
     expect(otraVuelta(tracks, [])).toEqual([])

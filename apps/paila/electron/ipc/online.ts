@@ -2,13 +2,17 @@
 // prueba de cada clave, la búsqueda de nombres oficiales (proceso largo) y el diccionario de artistas.
 // La clave de aplicación de PAILA puede venir incluida al armar el instalador (claves.local.json, que no se sube al repo).
 import fs from 'node:fs'
+import path from 'node:path'
 import { app, dialog, safeStorage, shell } from 'electron'
 import { pedido } from '../pedidos'
 import type { DictImport, DiscogsKeyInput, KeyService, KeyStatus, KeyTest, NamesStatus, OnlineKeysStatus, PaginaDiscogs, SitioServicio } from '@paila/shared/types'
 import { ArtistDict } from '@paila/core/artistdict'
-import { cleanedRows, OfficialSearch, type OnlineKeys } from '@paila/core/official-run'
+import { cleanedRows, fuentesActivas, OfficialSearch, type OnlineKeys } from '@paila/core/official-run'
 import type { NameRow } from '@paila/core/official-findings'
-import { oficialesParaRevisar } from '@paila/core/tidy-official'
+import { estadoNombres, PorMarca } from '@paila/core/estado-nombres'
+import { marcaBase } from '@paila/core/marca-base'
+import { Hilo } from '@paila/core/hilo'
+import type { EstadoNombresJob, FilasNombresJob } from '@paila/core/tidyserver'
 import { reglasGuardadas } from '@paila/core/tidy-reglas'
 import { AcoustId, Discogs, paginaDiscogs, type DiscogsKey } from '@paila/core/online/sources'
 import { DONDE_CLAVE_USUARIO, claveParaBuscar, faltaClaveUsuario } from '@paila/core/online/acoustid'
@@ -18,7 +22,7 @@ import type { TidyRule } from '@paila/shared/tidy-profiles'
 import type { Ctx } from '../context'
 import { servicios } from './albums'
 import { avisarClaves } from '../chequeo'
-import { cant, plural, textos } from '@paila/shared/idioma'
+import { cant, idioma, plural, textos } from '@paila/shared/idioma'
 import { borrarAjuste } from '@paila/core/datos/ajustes'
 import { agente } from '@paila/core/online/agente'
 import { abrir, sellar, sePuedeCifrar } from '@paila/core/datos/cofre'
@@ -164,29 +168,36 @@ export function registerOnline(c: Ctx) {
   let rowsMemo: { at: number; rows: NameRow[] } | null = null
   // las reglas que eligió (si nunca eligió, las de fábrica): antes, sin elegir, se contaba con Oficial (08/12)
   const savedRules = (): TidyRule[] => reglasGuardadas((k) => c.setting(k))
-  const rows = () => {
-    if (!rowsMemo || Date.now() - rowsMemo.at > 60_000) rowsMemo = { at: Date.now(), rows: cleanedRows(c.lib.db, savedRules()) }
+  // armarlos lleva unos segundos (2,4 s con los 3.000 temas del autor): se arman en el hilo de Arreglar nombres, y si falla, acá
+  const hiloFilas = new Hilo<FilasNombresJob, NameRow[]>(path.join(__dirname, 'tidy-worker.js'), false)
+  const rows = async (): Promise<NameRow[]> => {
+    if (rowsMemo && Date.now() - rowsMemo.at <= 60_000) return rowsMemo.rows
+    const rules = savedRules()
+    let r: NameRow[] | null = null
+    try { r = await hiloFilas.correr({ file: path.join(c.userData, 'paila.db'), idioma: idioma(), filasNombres: true, rules }) } catch { /* acá, como antes */ }
+    rowsMemo = { at: Date.now(), rows: r ?? cleanedRows(c.lib.db, rules) }
     return rowsMemo.rows
   }
-  // cuántos temas tienen algo que Arreglar nombres va a mostrar de verdad (sin las mayúsculas que no se proponen; nada si su perfil
-  // no usa los nombres oficiales): se recalcula solo si cambió lo buscado o los temas
-  let propMemo: { stamp: string; n: number } | null = null
-  const proposals = (): number => {
-    const r = rows(), stamp = `${rowsMemo?.at}|${savedRules().join()}|${JSON.stringify(search.cache.counts())}`
-    if (propMemo?.stamp !== stamp) propMemo = { stamp, n: savedRules().includes('oficial') ? oficialesParaRevisar(c.lib.db, r) : 0 }
-    return propMemo.n
-  }
-  pedido('names:status', (): NamesStatus => {
-    const t = search.todo(rows())
-    const minutes = Math.ceil(t.seconds / 60) // lo de la fuente más lenta (core/official-run.ts, SEG)
-    return { tracks: t.tracks, artists: t.artists, unnamed: t.unnamed, left: { musicbrainz: t.musicbrainz, deezer: t.deezer, discogs: t.discogs, acoustid: t.acoustid, audd: t.audd }, done: search.cache.counts(), minutes, proposals: proposals() }
-  })
+  // la franja (cuánto falta de cada fuente, cuánto tarda y de qué depende, cuántas propuestas): se calcula en el hilo de Arreglar nombres
+  // y la ventana recibe al instante lo último calculado; si la base cambió, lo nuevo llega por 'names:estado' (core/estado-nombres.ts).
+  // Antes se calculaba acá y, mientras buscaba, trababa la ventana de 1 a 3,5 s varias veces por minuto (tropiezos del 14/12).
+  const hiloEstado = new Hilo<EstadoNombresJob, NamesStatus>(path.join(__dirname, 'tidy-worker.js'), false)
+  const activas = () => fuentesActivas(keys(), useDeezer())
+  const estado = new PorMarca<NamesStatus>(
+    () => `${marcaBase(c.lib.db)}|${savedRules().join()}|${JSON.stringify(activas())}`,
+    async () => {
+      const rules = savedRules(), a = activas()
+      try { const r = await hiloEstado.correr({ file: path.join(c.userData, 'paila.db'), idioma: idioma(), estadoNombres: true, rules, activas: a }); if (r) return r } catch { /* el hilo falló: acá, como antes */ }
+      return estadoNombres(c.lib.db, rules, a)
+    },
+    (st) => c.send('names:estado', st))
+  pedido('names:status', async (): Promise<NamesStatus> => { await listo; return estado.pedir() })
   // MusicBrainz permite un pedido por segundo en total y Discogs 60 por minuto: con otra búsqueda que los usa, espera en fila
   const correr = (retry: boolean) => c.jobs.run('names', T.buscando,
     async (h) => {
       if (retry) search.cache.forgetErrors()
       rowsMemo = null
-      const r = await search.run(rows(), (p) => h.update(aPanel(p)), h.cancelled)
+      const r = await search.run(await rows(), (p) => h.update(aPanel(p)), h.cancelled)
       const stopped = Object.entries(r.bySource).filter(([, v]) => v?.stopped).map(([, v]) => v!.stopped!)
       if (stopped.length) h.update({ problems: stopped.map((m) => ({ name: T.aviso, error: m })) })
       avisarClaves(c, r.bySource)

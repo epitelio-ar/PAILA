@@ -14,6 +14,7 @@ import { ORIGEN_A_FONDO } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
 import { loose } from '../names'
 import { sugerida, variantes } from './reintento'
+import { NO_SE_PUDO_BUSCAR } from './busqueda-valida'
 
 /**
  * sockseek a fondo, solo para las búsquedas de otra vuelta (la lista normal sigue precisa y rápida). Probado con los temas que
@@ -100,13 +101,14 @@ const SIN_CONEXION: ProblemKind[] = ['caido', 'login', 'echado', 'noConecta', 'r
  * real (05/12) toda la discografía de El Bordo (38), La Mancha de Rolando (30) e Indio Solari (17) quedó como "nadie lo tiene"
  * en listas que terminaron con "No se pudo entrar a Soulseek", y PAILA los marcó «No está en Soulseek». Ahora quedan como
  * "no se pudo buscar" (no van a esa marca ni a la otra vuelta) y la próxima vez se vuelven a buscar. Devuelve cuántos cambió.
+ * El motivo es el mismo que el de una búsqueda que no llegó entera (progress.ts, NO_SE_PUDO_BUSCAR; antes, 'SinConexion').
  */
 export function sinConexion(tracks: TrackProgress[], problema: ProblemKind | null | undefined): number {
   if (!problema || !SIN_CONEXION.includes(problema)) return 0
   let n = 0
   for (const t of tracks) {
     if (t.state !== 'noEncontrado' || (t.motivo != null && t.motivo !== 'NoSearchResults')) continue
-    Object.assign(t, { state: 'fallo', motivo: 'SinConexion', detail: T.sinConexion }); n++
+    Object.assign(t, { state: 'fallo', motivo: NO_SE_PUDO_BUSCAR, detail: T.sinConexion }); n++
   }
   return n
 }

@@ -1,7 +1,7 @@
 {
   "name": "paila",
   "productName": "PAILA",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Ver, ordenar y mejorar tu biblioteca de música. Para cualquiera con mucha música, con funciones extra para DJs.",
   "license": "AGPL-3.0-or-later",
   "private": true,

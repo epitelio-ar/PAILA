@@ -2,6 +2,7 @@
 // (mismo artista y título, duración parecida, mejor nota o sin pérdida) y la cambia en la lista. No toca archivos.
 import { transaction, visible, type Db } from './db'
 import { normalize, pickKeeper } from './duplicates'
+import { sameLength } from './soundmatch'
 import type { DupItem, ImproveProposal } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
 
@@ -50,7 +51,9 @@ export class Improver {
       const cur = byId.get(id)
       if (!cur || !cur.artist || !cur.title) continue
       const same = (byKey.get(`${normalize(cur.artist)}|${normalize(cur.title)}`) ?? [])
-        .filter((c) => c.id !== id && Math.abs((c.duration ?? 0) - (cur.duration ?? 0)) <= 3 && isBetter(cur, c))
+        // duración parecida con la vara de toda PAILA (soundmatch.ts, sameLength: ±3 s o 2 %, como Duplicados por nombre, la Bandeja
+        // y NAPIA); antes, ±3 s fijos. Sin la duración de ninguno de los dos, como antes: cuenta como igual
+        .filter((c) => c.id !== id && ((c.duration == null && cur.duration == null) || sameLength(c.duration, cur.duration)) && isBetter(cur, c))
       if (!same.length) continue
       const bestId = pickKeeper(same.map(toItem))
       const better = byId.get(bestId)!

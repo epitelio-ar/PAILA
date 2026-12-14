@@ -6,9 +6,9 @@ import path from 'node:path'
 import { dialog } from 'electron'
 import { pedido } from '../pedidos'
 import { findPdb, readPendrive, readRbXml, type ForeignLibrary } from '@paila/core/listimport'
+import { unidadesConRekordbox } from '@paila/core/unidades-rekordbox'
 import { matchInWorker } from '@paila/core/requestserver'
 import { analyzePrints } from '@paila/core/analysis/analyze'
-import { matchByPrint } from '@paila/core/printmatch'
 import type { ImportPreview, ImportSourceKind, RequestDecision } from '@paila/shared/types'
 import type { Ctx } from '../context'
 import { cant, num, textos } from '@paila/shared/idioma'
@@ -34,15 +34,8 @@ export function registerImports(c: Ctx) {
   const preview = (lib: ForeignLibrary): Promise<ImportPreview> => imports.preview(lib, (entries) =>
     matchInWorker(path.join(__dirname, 'request-worker.js'), { file: path.join(c.userData, 'paila.db'), roots: roots(), entries }))
 
-  /** Los pendrives (o discos) conectados que tienen un export de Rekordbox. */
-  pedido('traer:pendrives', () => {
-    const out: { root: string; label: string }[] = []
-    for (const l of 'DEFGHIJKLMNOPQRSTUVWXYZ') {
-      const root = `${l}:\\`
-      try { if (fs.existsSync(path.join(root, 'PIONEER', 'rekordbox', 'export.pdb'))) out.push({ root, label: `${l}:` }) } catch { /* sin disco */ }
-    }
-    return out
-  })
+  /** Los pendrives (o discos) conectados que tienen un export de Rekordbox, con su nombre de verdad («SSD EXTERNO (F:)»). */
+  pedido('traer:pendrives', () => (process.platform === 'win32' ? unidadesConRekordbox() : []))
 
   pedido('traer:pick', async (_e, kind: ImportSourceKind, folder?: string) => {
     if (kind === 'xml' && folder) {
@@ -71,7 +64,7 @@ export function registerImports(c: Ctx) {
       h.update({ current: path.basename(file) })
       const p = await analyzePrints({ ffmpeg: c.ffmpeg, file, channels: null })
       if (!p.chromaprint) return null
-      const best = (await matchByPrint(c.lib.db, p.chromaprint, { duration, limit: 3 }))[0]
+      const best = (await c.inbox.porHuella(p.chromaprint, { duration, limit: 3 }))[0] // en el hilo de la Bandeja
       return best?.kind === 'mismo' ? best.fileId : null
     }, (done, total) => h.update({ done, total }), h.cancelled),
     (r) => T.encontrados(r.how.huella)))

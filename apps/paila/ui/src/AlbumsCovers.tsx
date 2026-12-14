@@ -50,6 +50,9 @@ export default function AlbumsCovers({ onStaged }: { onStaged: () => void }) {
   const [skip, setSkip] = useState<Set<string>>(() => new Set(saltadas))
   useEffect(() => { saltadas.clear(); for (const k of skip) saltadas.add(k) }, [skip])
   const [showAll, setShowAll] = useState(false)
+  const grilla = useRef<HTMLDivElement>(null)
+  // tocar «Tapas nuevas para N discos»: deja a la vista solo esos discos y baja hasta ellos
+  const verNuevas = () => { setShowAll(false); grilla.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
   useEffect(() => { window.paila.coversLast().then(setProps).catch(() => {}) }, [])
   const was = useRef(false)
   useEffect(() => { if (was.current && !job?.running) window.paila.coversLast().then(setProps); was.current = !!job?.running }, [job?.running])
@@ -74,14 +77,14 @@ export default function AlbumsCovers({ onStaged }: { onStaged: () => void }) {
     <p className="muted small">
       <Rico texto={T.intro} partes={{ res: <Info tip={T.res} />, carpeta: <Info tip={T.folder} /> }} />
     </p>
-    {job && <JobPanel job={job} unit={T.unidad} onDismiss={() => window.paila.dismissJob('covers')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('covers')}>{T.cancelar}</Boton>}</JobPanel>}
+    {job && <JobPanel job={job} unit={T.unidad} onResumen={withNew.length ? verNuevas : undefined} onDismiss={() => window.paila.dismissJob('covers')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('covers')}>{T.cancelar}</Boton>}</JobPanel>}
     <div className="row">
       <Boton variant={props ? 'ghost' : undefined} disabled={!!job?.running} onClick={scan}>{job?.running ? T.buscando : props ? T.buscarDeNuevo : T.buscar}</Boton>
       {chosen.length > 0 && <Boton onClick={stage}>{T.proponer(n(chosen.length))}</Boton>}
       {props && <label className="small"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />{T.mostrarTodos(n(props.length - withNew.length))}</label>}
     </div>
     {props && !withNew.length && <p className="muted">{staged ? T.yaTodas(n(staged)) : T.ninguno(props.length > 0)}</p>}
-    <div className="cover-grid">
+    <div className="cover-grid" ref={grilla}>
       {shown.map((p) => { const nueva = !!p.proposed && !p.staged && !p.puesta; return ( // solo lo que tiene tapa nueva para poner se tilda (y tiene manito)
         <label key={`${p.key}|${p.dir}`} className={`cover-card ${nueva && !skip.has(p.key) ? 'on' : ''}`} style={nueva ? undefined : { cursor: 'default' }} title={p.dir}>
           <div className="cover-pair">

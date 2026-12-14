@@ -45,7 +45,18 @@ export class AlbumCheck {
   report(): AlbumsSummary {
     const { check, skipped } = this.groups()
     const ch = this.choices()
-    const reports = check.map((g) => { const c = ch.get(g.key) ?? null; const { lists, searched } = this.cachedLists(g, c); return decide(g, lists, c, searched) })
+    return this.armar(check.map((g) => this.informe(g, ch)), skipped)
+  }
+  /** Lo mismo que `report`, de a un disco y soltando el proceso entre uno y otro (`ceder`): con la Música entera son ~0,4 s seguidos que dejaban la ventana sin respuesta (banco del 14/12). */
+  async reportLuego(ceder: () => Promise<void>): Promise<AlbumsSummary> {
+    const { check, skipped } = this.groups()
+    const ch = this.choices()
+    const reports: AlbumReport[] = []
+    for (const g of check) { await ceder(); reports.push(this.informe(g, ch)) }
+    return this.armar(reports, skipped)
+  }
+  private informe(g: AlbumGroup, ch: Map<string, string>): AlbumReport { const c = ch.get(g.key) ?? null; const { lists, searched } = this.cachedLists(g, c); return decide(g, lists, c, searched) }
+  private armar(reports: AlbumReport[], skipped: number): AlbumsSummary {
     const order: Record<AlbumReport['status'], number> = { elegir: 0, faltan: 1, no_encontrado: 2, sin_buscar: 3, completo: 4, ignorado: 5 }
     reports.sort((a, b) => order[a.status] - order[b.status] || a.artist.localeCompare(b.artist, 'es') || a.album.localeCompare(b.album, 'es'))
     return { reports, skipped, discogs: this.sources.hasDiscogs, deezer: this.sources.hasDeezer }
@@ -64,11 +75,20 @@ export class AlbumCheck {
   /** La edición de MusicBrainz ya decidida de cada disco (para buscar su tapa en Cover Art Archive). */
   mbReleases(): Map<string, { id: string; groupId: string | null }> {
     const out = new Map<string, { id: string; groupId: string | null }>()
-    for (const r of this.report().reports) {
-      if (!r.edition || r.edition.source !== 'musicbrainz' || r.status === 'elegir' || r.status === 'ignorado') continue
-      const l = this.sources.cachedTracklist({ source: 'musicbrainz', id: r.edition.ref.slice('musicbrainz:'.length) })
-      if (l) out.set(r.key, { id: l.id, groupId: l.groupId })
-    }
+    for (const r of this.report().reports) this.mbDe(r, out)
+    return out
+  }
+  private mbDe(r: AlbumReport, out: Map<string, { id: string; groupId: string | null }>) {
+    if (!r.edition || r.edition.source !== 'musicbrainz' || r.status === 'elegir' || r.status === 'ignorado') return
+    const l = this.sources.cachedTracklist({ source: 'musicbrainz', id: r.edition.ref.slice('musicbrainz:'.length) })
+    if (l) out.set(r.key, { id: l.id, groupId: l.groupId })
+  }
+  /** Lo mismo que `mbReleases`, pero de a un disco y soltando el proceso entre uno y otro (`ceder`): con la Música entera son ~0,4 s seguidos que dejaban la ventana sin respuesta. */
+  async mbReleasesLuego(ceder: () => Promise<void>): Promise<Map<string, { id: string; groupId: string | null }>> {
+    const out = new Map<string, { id: string; groupId: string | null }>()
+    const { check } = this.groups()
+    const ch = this.choices()
+    for (const g of check) { await ceder(); this.mbDe(this.informe(g, ch), out) }
     return out
   }
 

@@ -63,9 +63,11 @@ export function settled(t: OfficialTrack, hits: RecHit[], artists: ArtistHit[]):
  * igual y sigue igual: si después aparece otro archivo del mismo tema escrito distinto, vuelve a hacer falta preguntar.
  */
 export function mbDone(cache: OnlineCache, key: string, group: NameRow[]): boolean {
+  const st = cache.estado('musicbrainz', key) // la respuesta se lee solo si hace falta (al arrancar se mira por todos los temas)
+  if (!st) return false
+  if (st !== 'skip') return true
   const c = cache.get<unknown>('musicbrainz', key)
-  if (!c) return false
-  return c.status !== 'skip' || group.every((g) => stillVerbatim({ artist: g.artist!, title: g.title! }, c.data as Verbatim | null))
+  return !!c && group.every((g) => stillVerbatim({ artist: g.artist!, title: g.title! }, c.data as Verbatim | null))
 }
 
 /**

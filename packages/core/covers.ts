@@ -18,6 +18,7 @@ import { Cancelado, Seguidas, conCorte, motivoDeCorte } from './online/motor'
 import type { Avance } from './online/avance'
 import { anotarFalla } from './fallas'
 import { fold, loose } from './names'
+import { breather } from './ops/run'
 import { similarity } from './online/hits'
 import { readCover } from './tagio'
 import { findFfmpeg } from './probe'
@@ -187,13 +188,19 @@ export class Covers {
     return conCorte(isCancelled, [this.caa, this.albums.sources], () => this.revisar(onProgress, isCancelled))
   }
   private async revisar(onProgress: (p: Avance) => void, isCancelled: () => boolean): Promise<CoverProposal[]> {
+    // nada de lo que sigue deja la ventana sin respuesta más de unos ms seguidos (banco del 14/12: el pedido trababa 0,46 s): primero
+    // se suelta el proceso para que el pedido conteste, y después cada vuelta cede cuando pasaron ~30 ms
+    const ceder = breather(30)
+    await new Promise((r) => setImmediate(r))
     const groups = albumGroups(this.db, 2)
-    const mb = this.albums.mbReleases()
+    await new Promise((r) => setImmediate(r))
+    const mb = await this.albums.mbReleasesLuego(ceder)
     const out: CoverProposal[] = []
     // va disco por disco (una cadena de intentos, no una lista de pedidos), con el ritmo, el corte y la regla de fallas del motor común
     let done = 0, found = 0, errors = 0
     const seguidas = new Seguidas()
     for (const g of groups) {
+      await ceder()
       if (isCancelled()) break
       onProgress({ done, total: groups.length, current: `${g.artist} - ${g.album}`, found, errors })
       const l = this.local(g)

@@ -50,14 +50,15 @@ export function juzgar(pedido: Pedido, v: Pick<Verdict, 'grade' | 'flags'>, loss
  * ¿Es claramente mejor que la copia que ya tenés? (cuando la bajada viene a reemplazarla: Faltan o suenan mal). La misma vara que
  * la Bandeja de PAILA (core/better.ts e inboxflow.verify), así lo que NAPIA trae como mejor la Bandeja no lo rechaza después:
  * mejor nota, o la misma con más calidad real y entera (sin huecos ni daño); una con huecos no reemplaza a una limpia; y no puede
- * saturar más que la tuya ni durar distinto. Si no, va a descartados y se busca otra fuente. Para reemplazar no alcanza con que
- * sea buena (el autor, 24/10; docs/DECISIONES.md).
+ * saturar más que la tuya ni durar distinto (`mismoAudio`: la huella dice que es el mismo audio que tu copia; entonces unos
+ * segundos de más o de menos no la descartan, como en la Bandeja: better.ts, compararDuracion). Si no, va a descartados y se
+ * busca otra fuente. Para reemplazar no alcanza con que sea buena (el autor, 24/10; docs/DECISIONES.md).
  */
-export function esMejor(r: Pick<Revision, 'nota' | 'effKbps' | 'marcas' | 'recortes' | 'lufs' | 'duracion'>, tuya: CopiaTuya): boolean {
+export function esMejor(r: Pick<Revision, 'nota' | 'effKbps' | 'marcas' | 'recortes' | 'lufs' | 'duracion'>, tuya: CopiaTuya, mismoAudio = false): boolean {
   const nueva: Copy = { grade: r.nota, effKbps: r.effKbps, flags: r.marcas }
   const vieja: Copy = { grade: tuya.nota, effKbps: tuya.kbps, flags: tuya.marcas ?? [] }
   return clearlyBetter(nueva, vieja) && !saturaMas({ clipEvents: r.recortes, lufs: r.lufs }, { clipEvents: tuya.recortes ?? null, lufs: tuya.lufs ?? null })
-    && !duraDistinto(r.duracion, tuya.duracion)
+    && !duraDistinto(r.duracion, tuya.duracion, mismoAudio)
 }
 
 /** Lo que dice la revisión de un archivo. */

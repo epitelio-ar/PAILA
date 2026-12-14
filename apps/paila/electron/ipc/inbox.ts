@@ -13,6 +13,8 @@ import { CLAVE_CRITERIOS, criteriosGuardados } from '@paila/core/por-mejorar'
 import { guardarNotaDesde, notaDesde } from '@paila/core/nota-desde'
 import type { NotaDesde } from '@paila/shared/nota-mala'
 import { TidyNamesRunner } from '@paila/core/tidyserver'
+import { HuellasHilo } from '@paila/core/huellas-hilo'
+import { matchByPrint } from '@paila/core/printmatch'
 import { bandejaCubre, bandejaTapaRaiz, napiaFolder, napiaJsonCandidates } from '@paila/core/sockseek/paila'
 import { saveOpts } from './requests'
 import { abrirNapia } from '../abrirnapia'
@@ -70,6 +72,9 @@ const POOL_IDLE_MS = 60_000
 
 export function registerInbox(c: Ctx) {
   const { lib, inbox, wanted, replacer } = c
+  // comparar por la huella, en un hilo aparte (core/huellas-hilo.ts); si el hilo falla, acá como antes
+  const huellas = new HuellasHilo(path.join(__dirname, 'huellas-worker.js'), path.join(c.userData, 'paila.db'))
+  inbox.porHuella = (p, o) => huellas.buscar(p, o).catch(() => matchByPrint(lib.db, p, o))
   const rules = (): TidyRule[] | undefined => { try { const v = c.setting('tidy.reglas'); return v ? JSON.parse(v) as TidyRule[] : undefined } catch { return undefined } }
   // las casillas guardadas, con desde qué nota cuenta como mala: esa es una sola para toda la app (core/nota-desde.ts)
   const conNota = (x: WantedCriteria): WantedCriteria => ({ ...x, desde: notaDesde(lib.db) })

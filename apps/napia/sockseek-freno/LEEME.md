@@ -1,6 +1,6 @@
 # sockseek con freno (para NAPIA)
 
-**Nuestra copia manda** (13/12/2026). El sockseek de NAPIA se arma sobre un commit exacto de sockseek (v3.1.0) y de Soulseek.NET (10.0.2), revisado con su huella, más nuestros parches; el instalador lleva solo esa versión (`3.1.0-napia.9`). Lo que cambian ellos entra solo revisado y probado: cómo se hace, en `ACTUALIZAR.md`.
+**Nuestra copia manda** (13/12/2026). El sockseek de NAPIA se arma sobre un commit exacto de sockseek (v3.1.0) y de Soulseek.NET (10.0.2), revisado con su huella, más nuestros parches; el instalador lleva solo esa versión (`3.1.0-napia.10`). Lo que cambian ellos entra solo revisado y probado: cómo se hace, en `ACTUALIZAR.md`.
 
 **El problema.** Con el puerto de escucha cerrado (lo normal en una casa: el router no deja entrar conexiones), cada usuario de Soulseek que tiene lo que buscás le pide al servidor que lo llames vos. sockseek (con la librería Soulseek.NET) los llama **a todos a la vez**: con un tema popular, unas 5.000 conexiones en 3 segundos. Muchos routers de casa se llenan y dejan de dejar pasar conexiones nuevas (ni internet) por segundos o minutos, y las descargas no arrancan. Medido el 21/10/2026 en una PC hogareña, con el router común que da un proveedor de internet: 0 de 3 temas bajados, internet cortado hasta 2 minutos.
 
@@ -44,6 +44,11 @@ Sin esas variables y sin `--workflow-id`, sockseek se porta igual que la napia.3
 - **`--search-gap <ms>`.** Dos búsquedas del mismo sockseek nunca empiezan con menos de ese tiempo entre una y otra (NAPIA pide 3000). Con el más nuevo primero, la que sale 3 s después de una popular ya trae lo suyo (20 personas en vez de 1); las que salían en el mismo segundo seguían perdiendo.
 - **`--retry-starved`.** Una búsqueda que vuelve con menos de 10 resultados, o sin ninguno de lo preferido (todo MP3 cuando se prefiere FLAC), mientras el freno descartaba respuestas se repite una vez, cuando la fila está quieta un segundo (hasta 8 s), de a una por vez y sola: mientras se repite, no arranca ninguna otra búsqueda (tres repetidas juntas, o al lado de búsquedas nuevas, se volvían a quitar las respuestas). Lo de «ninguno preferido» salió de la segunda bajada real: Gilda, que pocos tienen en FLAC, volvió con 13 MP3 porque una búsqueda popular salió 3 s después. Cuenta como una búsqueda más (el límite de 34 cada 220 s la incluye). Sin descartes, pocos resultados son los que hay: no se repite. Soulseek.NET avisa cuántos descartó y cuántos esperan (`Soulseek.SolicitedConnections`, público).
 
+**«Nadie lo tiene» solo si la búsqueda llegó entera** (14/12/2026, `3.1.0-napia.10`; en el mismo `busquedas.patch`; la prueba en `docs/pruebas/napia-nadie-lo-tiene-2026-12-14.md`, tests en `Sockseek.Core.Tests/SearchFallbackTests.cs`). Con NAPIA 1.1.0, el autor vio «nadie lo tiene» en 5 temas y desconfió. Esos 5 de verdad no estaban, pero buscándolos aparecieron dos maneras de decirlo en falso:
+- **Lo tienen en otra calidad.** sockseek cuenta solo los archivos que pasan las condiciones (`--min-bitrate 320`…): «Les Elgart - Marcando El Compas», que una persona tiene en MP3, daba NoSearchResults. Ahora cuenta también lo que contestaron antes de filtrar (`ResponseData.heardCount`): si alguien contestó y nada sirvió, es NoMatchingResults («lo tienen, pero no así»).
+- **La búsqueda no llegó entera.** Si vuelve vacía y mientras corría su último intento (la búsqueda, su repetición o el comodín) el freno descartó pedidos de conexión, o la sesión no estaba conectada, termina con un motivo nuevo, `SearchIncomplete` (también en el modo servidor, `ServerJobFailureReason`). NAPIA lo muestra como «No se pudo buscar ahora» y lo vuelve a buscar (`packages/core/sockseek/busqueda-valida.ts`).
+- Las tildes no eran: la primera tanda ya busca también sin tildes («compás» y «compas»; test `WithAccents_IsAlsoSearchedWithoutThem`), y el cupo de búsquedas tampoco: sockseek espera su turno, no devuelve vacío.
+
 **Para la 4.0 (beta, solo pruebas).** `freno-4.patch` es el mismo freno acomodado a sockseek 4.0.0-beta.7: las partes de Soulseek.NET son idénticas; cambian solo las líneas de alrededor en el `.csproj` y en `SoulseekClientManager.cs`. Revisado el 08/12 con `git apply --check` sobre el código de la beta.7. No va al instalador mientras la 4.0 sea beta.
 
 **Armarlo.** Hace falta el SDK de .NET 10 (`winget install Microsoft.DotNet.SDK.10`) y git:
@@ -52,7 +57,7 @@ Sin esas variables y sin `--workflow-id`, sockseek se porta igual que la napia.3
 powershell -ExecutionPolicy Bypass -File armar.ps1 -Trabajo C:\sockseek-freno
 ```
 
-Baja sockseek v3.1.0 y Soulseek.NET 10.0.2 de GitHub por su commit, revisa la huella de cada uno (frena si no es la fijada: `ACTUALIZAR.md`), aplica los seis parches y deja `publicado\sockseek.exe` (versión `3.1.0-napia.9`, unos 116 MB, no necesita instalar .NET). Usá una carpeta de ruta corta: con más de 260 caracteres, el armado de .NET falla.
+Baja sockseek v3.1.0 y Soulseek.NET 10.0.2 de GitHub por su commit, revisa la huella de cada uno (frena si no es la fijada: `ACTUALIZAR.md`), aplica los seis parches y deja `publicado\sockseek.exe` (versión `3.1.0-napia.10`, unos 116 MB, no necesita instalar .NET). Usá una carpeta de ruta corta: con más de 260 caracteres, el armado de .NET falla.
 
 Más fácil, desde la raíz del repositorio: `npm run sockseek:freno` lo arma y lo deja en `apps/napia/recursos/sockseek/sockseek.exe` (o `npm run sockseek:freno -- --desde <exe>` copia uno ya armado). El `.exe` no va al repositorio.
 

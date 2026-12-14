@@ -19,8 +19,15 @@ export const T = textos({
     en: (m: string, recta: boolean, fecha: string | null) => `${m === 'rekordbox' ? 'Brought from Rekordbox' : m === 'serato' ? 'Brought from Serato' : 'Made by PAILA'}${fecha ? ` on ${fecha}` : ''} (${recta ? 'straight' : 'variable'})`,
   },
   faltaFicha: { es: 'Falta: este tema todavía no tiene grilla.', en: 'Missing: this track has no beat grid yet.' },
-  calcularFaltan: { es: 'Calcular las que faltan', en: 'Calculate the missing ones' },
+  // los puntos suspensivos: abre Programas de DJ y ahí, antes de arrancar, dice cuánto tarda (no calcula al apretarlo)
+  calcularFaltan: { es: 'Calcular las que faltan…', en: 'Calculate the missing ones…' },
   calcularFaltanTip: { es: 'Va a Programas de DJ → Grilla y cues, con los temas de tu Música que no tienen grilla. Antes de arrancar dice cuánto tarda.', en: 'Goes to DJ software → Beat grid and cues, with the tracks in your Music that have no beat grid. It tells you how long it takes before starting.' },
+  // la de un solo tema se calcula ahí mismo, sin armar playlist (nota del autor en la 1.1.0, 14/12)
+  calcularEste: { es: 'Calcular la de este tema', en: 'Calculate this track\'s grid' },
+  calcularEsteTip: { es: 'Calcula ahora la grilla y los cues sugeridos de este tema solo (unos segundos). Mientras tanto el análisis se pausa.', en: 'Works out the beat grid and suggested cues for this track only, right now (a few seconds). Meanwhile the analysis pauses.' },
+  calculandoEste: { es: 'Calculando…', en: 'Calculating…' },
+  otraTanda: { es: 'Ya se está calculando otra tanda de grillas: cuando termine, se puede calcular esta.', en: 'Another batch of beat grids is being worked out: once it finishes, this one can be calculated.' },
+  esteTema: { es: 'este tema', en: 'this track' },
   ahora: { es: (bpm: string) => `ahora ${bpm} BPM`, en: (bpm: string) => `now ${bpm} BPM` },
   ahoraTip: {
     es: 'El tempo del compás que está sonando: con la grilla variable (tocado sin metrónomo) cambia a lo largo del tema, como el BPM de arriba de la onda en Rekordbox.',

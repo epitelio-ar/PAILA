@@ -9,7 +9,7 @@ import { PhoneCopier } from '@paila/core/carry'
 import { fuenteDe } from '@paila/core/todalamusica'
 import { sendToDevice } from '@paila/core/carrydevice'
 import { CopyOut } from '@paila/core/ops/copy'
-import { MtpBridge } from '@paila/core/mtp'
+import { MtpEnHilo } from '@paila/core/mtp-hilo'
 import { exportM3uLists } from '@paila/core/m3uexport'
 import { serverCheck } from '@paila/core/serverready'
 import type { CarrySource, M3uOptions, PhoneDevice, PhoneOptions, PhonePlan } from '@paila/shared/types'
@@ -51,7 +51,7 @@ function fakePhone(): PhoneDevice[] {
 export function registerCarry(c: Ctx) {
   const { lib, playlists } = c
   const phone = new PhoneCopier(lib.db, (id) => lib.trackPath(id), c.ffmpeg, c.ffprobe, () => lib.roots().filter((r) => r.available).map((r) => r.path))
-  const mtp = new MtpBridge()
+  const mtp = new MtpEnHilo(path.join(__dirname, 'mtp-worker.js')) // el PowerShell del celular, en otro hilo (core/mtp-hilo.ts)
   app.on('will-quit', () => mtp.close())
   const source = (s: CarrySource) => {
     if ('playlistId' in s) return fuenteDe(lib.db, playlists, s.playlistId) // una playlist o «Toda tu música»

@@ -8,7 +8,7 @@ import path from 'node:path'
 import { visible, type Db } from './db'
 import { analyzePrints } from './analysis/analyze'
 import { normalize } from './duplicates'
-import { matchByPrint } from './printmatch'
+import { matchByPrint, type MatchOptions, type PrintCandidate } from './printmatch'
 import { sameLength } from './soundmatch'
 import { fingerprintOf } from './soundindex'
 import { AUDIO_EXT } from './files'
@@ -87,6 +87,12 @@ type LibRow = { id: number; rel: string; ext: string; kbps: number | null; durat
 export class Inbox {
   /** ffmpeg: para sacar la huella acústica (sin él, no se intenta). wanted: los pedidos van primero y los que faltan se reconocen. */
   constructor(private db: Db, private ffprobe: string, readonly workDir: string, private ffmpeg: string | null = null, private wanted: WantedInfo | null = null) {}
+
+  /**
+   * Con qué temas de la biblioteca suena igual una huella (core/printmatch.ts). La app la cambia por la del hilo aparte
+   * (core/huellas-hilo.ts): en el proceso principal trababa la ventana segundos seguidos cuando llegaban muchos archivos.
+   */
+  porHuella: (print: string, opts: MatchOptions) => Promise<PrintCandidate[]> = (print, opts) => matchByPrint(this.db, print, opts)
 
   /** Huellas ya calculadas (ruta|tamaño|fecha), para no volver a decodificar cada vez que se abre la Bandeja. */
   private printCache = new Map<string, string | null>()
@@ -188,7 +194,7 @@ export class Inbox {
       ({ fileId: r.id, rel: r.rel, ext: r.ext, kbps: r.kbps, grade: r.grade, duration: r.duration, by: how, kind, sharedSeconds: shared })
     if (cp) {
       const requested = new Set(this.wanted?.requested() ?? [])
-      const found = (await matchByPrint(this.db, cp, { duration: m.duration ?? null, prefer: [...requested, ...(named ? [named.id] : [])] }))
+      const found = (await this.porHuella(cp, { duration: m.duration ?? null, prefer: [...requested, ...(named ? [named.id] : [])] }))
         .map((c) => ({ c, r: this.row(c.fileId) })).filter((x): x is { c: typeof x.c; r: LibRow } => !!x.r)
       const same = found.filter((x) => x.c.kind === 'mismo')
       if (same.length) {

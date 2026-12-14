@@ -64,6 +64,7 @@ export default function AlbumsGain({ onStaged }: { onStaged: () => void }) {
   const [plan, setPlan] = useState<GainPlan | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   useEffect(() => { window.paila.gainLast().then(setPlan).catch(() => {}) }, [])
+  const resultado = useRef<HTMLDivElement>(null)
   const was = useRef(false)
   useEffect(() => { if (was.current && !job?.running) window.paila.gainLast().then(setPlan); was.current = !!job?.running }, [job?.running])
   const calc = () => window.paila.gainPlan().catch((e) => toast(clean(e), 'error'))
@@ -72,14 +73,14 @@ export default function AlbumsGain({ onStaged }: { onStaged: () => void }) {
   }
 
   return (<>
-    {job && <JobPanel job={job} unit={T.unidad} onDismiss={() => window.paila.dismissJob('gain')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('gain')}>{T.cancelar}</Boton>}</JobPanel>}
+    {job && <JobPanel job={job} unit={T.unidad} onResumen={plan ? () => resultado.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : undefined} onDismiss={() => window.paila.dismissJob('gain')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('gain')}>{T.cancelar}</Boton>}</JobPanel>}
     <div className="row">
       <Boton variant={plan ? 'ghost' : undefined} disabled={!!job?.running} onClick={calc}>{job?.running ? T.calculando : plan ? T.calcularDeNuevo : T.calcular}</Boton>
       {plan && plan.ready > 0 && <Boton onClick={() => stage()}>{T.proponer(n(plan.ready))}</Boton>}
       {plan && plan.wrong > 0 && <Boton variant="ghost" onClick={() => stage(true)} title={T.wrong}>{T.arreglarMal(n(plan.wrong))}</Boton>}
     </div>
     {plan && (
-      <div className="callout">
+      <div className="callout" ref={resultado}>
         {T.listos}<b>{n(plan.ready)}</b>{plan.wrong ? <span title={T.wrong}>{T.deEsos(n(plan.wrong))}</span> : null}{T.yaIgual}{n(plan.same)}{plan.other ? <span title={T.other}>{T.otroBien(n(plan.other))}</span> : null}
         {plan.notAnalyzed ? <span title={T.faltaAnalizarTip}>{T.faltaAnalizar(n(plan.notAnalyzed))}</span> : null}
         {plan.cantWrite ? <span title={T.noEscribirTip}>{T.noEscribir(n(plan.cantWrite))}</span> : null}

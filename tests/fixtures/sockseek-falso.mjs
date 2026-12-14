@@ -25,6 +25,9 @@
 // Como la 3.1.0-napia.5: download_start trae los primeros 20 resultados (`candidates`, en el orden en que se eligen, con lo que
 // anuncia cada uno), «~ana» en las notas va después de los demás (antes de los «-»), y un tercer dato "noConecta": con ese
 // usuario no se puede conectar (download_start y enseguida download_failed, y se prueba con el siguiente).
+// Búsquedas que no llegan enteras (3.1.0-napia.10): título con "Incompleta" → SearchIncomplete (se perdieron respuestas); con
+// "Cortada" → mientras busca, Soulseek corta la conexión ("Kicked from server") y vuelve vacía (NoSearchResults). Con
+// FALSO_INCOMPLETA=<archivo con un número>, solo esas veces (cada búsqueda así resta una); después, como cualquier tema.
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -35,6 +38,14 @@ const out = args.includes('-o') ? args[args.indexOf('-o') + 1] : process.cwd()
 const ev = (type, data) => process.stdout.write(JSON.stringify({ type, timestamp: new Date().toISOString(), data }) + '\n')
 const log = (s) => process.stderr.write(s + '\n')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+/** ¿Esta búsqueda «Incompleta» o «Cortada» todavía falla? (FALSO_INCOMPLETA: cuántas veces más; sin eso, siempre) */
+function quedaIncompleta() {
+  const f = process.env.FALSO_INCOMPLETA
+  if (!f) return true
+  const n = Number(fs.readFileSync(f, 'utf8').trim() || 0)
+  if (n <= 0) return false
+  fs.writeFileSync(f, String(n - 1)); return true
+}
 
 log('[cli] Starting CLI session in local mode')
 if (process.env.FALSO_SIN_CUENTA) { log('[error] [cli] Soulseek login failed: Missing Soulseek username and password. Provide --user and --pass, or configure username/password.'); process.exit(1) }
@@ -138,6 +149,13 @@ async function uno(r) {
   if (sinConectar) {
     ev('track_state', { artist: r.artist, title: r.title, lifecycleState: 'Terminal', terminalOutcome: 'Failed', failureReason: 'AllDownloadsFailed' })
     anotar(['', r.artist, r.album, r.title, r.length || -1, 0, 2, 4]); failed++; return
+  }
+  if (/Incompleta|Cortada/.test(r.title) && quedaIncompleta()) {
+    if (/Cortada/.test(r.title)) log('[error] [cli] Kicked from server')
+    await sleep(50)
+    const motivo = /Cortada/.test(r.title) ? 'NoSearchResults' : 'SearchIncomplete'
+    ev('track_state', { artist: r.artist, title: r.title, lifecycleState: 'Terminal', terminalOutcome: 'Failed', failureReason: motivo })
+    anotar(['', r.artist, r.album, r.title, r.length || -1, 0, 2, motivo === 'SearchIncomplete' ? 11 : 9]); failed++; return
   }
   if (/Inexistente/.test(r.title) || ((fuentes?.[r.title] || r.fija !== undefined) && !fuente) || (process.env.FALSO_NO_ENCUENTRA && new RegExp(process.env.FALSO_NO_ENCUENTRA, 'i').test(`${r.artist} - ${r.title}`))) {
     ev('track_state', { artist: r.artist, title: r.title, lifecycleState: 'Terminal', terminalOutcome: 'Failed', failureReason: 'NoSearchResults' })
