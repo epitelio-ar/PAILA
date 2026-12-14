@@ -16,6 +16,8 @@ const T = textos({
   sonido: { es: 'Sonido', en: 'Sound' },
   escuchados: { es: (h: number, t: number) => `${num(h)} de ${num(t)} temas`, en: (h: number, t: number) => `${num(h)} of ${num(t)} tracks` },
   listo: { es: 'listo', en: 'done' },
+  // el análisis terminó pero no pudo leer algunos: el renglón no lleva tilde ni dice «listo» (el autor, 14/12)
+  noLeidos: { es: (k: number) => `${k === 1 ? 'falta' : 'faltan'} escuchar ${num(k)}`, en: (k: number) => `${num(k)} still to listen to` },
   // con el análisis corriendo no se dice «listo» (nota del autor en la 1.1.0, 14/12: «Análisis listo» con «Analizando 15 de 16» arriba)
   analizando: { es: (k: number) => `analizando ${cant(k, 'tema nuevo', 'temas nuevos')}`, en: (k: number) => `analyzing ${cant(k, 'new track', 'new tracks')}` },
   analizandoDe: { es: (h: number, t: number) => `analizando: ${num(h)} de ${num(t)} temas`, en: (h: number, t: number) => `analyzing: ${num(h)} of ${num(t)} tracks` },
@@ -95,8 +97,8 @@ function renglonEscuchar(e: EstadoColeccion, t: Trabajando): Renglon {
   const base = { clave: 'escuchar' as const, titulo: T.escuchar, page: PAGINA.escuchar, lista: false }
   if (t.analizando != null) return { ...base, como: 'espera', texto: oido ? T.analizando(Math.max(1, t.analizando || faltan)) : T.analizandoDe(e.escuchados, e.total) }
   if (faltan === 0) return { ...base, como: 'hecho', texto: T.listo }
-  // casi todo escuchado (lo que no se puede leer no traba): va el número de verdad, no «listo»
-  return { ...base, como: oido ? 'hecho' : 'falta', texto: T.escuchados(e.escuchados, e.total) }
+  // casi todo escuchado (lo que no se puede leer no traba, ni cuenta en «Seguir»): va el número y cuántos faltan, sin tilde
+  return { ...base, como: 'falta', texto: oido ? `${T.escuchados(e.escuchados, e.total)} · ${T.noLeidos(faltan)}` : T.escuchados(e.escuchados, e.total) }
 }
 
 /** Las partes cuyo número sale de lo que PAILA escuchó: con el análisis andando, su «0» es provisorio. */

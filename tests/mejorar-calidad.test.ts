@@ -173,8 +173,8 @@ describe('todo lo que hablaba de "D o F" sigue el ajuste', () => {
     const home = read('apps/paila/ui/src/Home.tsx')
     expect(home).toContain('const malas = notasMalas(estado?.notaDesde ?? NOTA_DESDE_FABRICA)')
     expect(home).not.toMatch(/<Nota grade="D" \/>|byGrade\.D/)
-    const conFalta = home.match(/\{falta\s*\?\s*<>([^]*?)<\/>\s*:/)?.[1] ?? ''
-    expect(conFalta).toMatch(/mejorables \? <Boton variant="ghost"[^]*: <Boton variant="ghost"/)
+    // mientras falte algo no hay botón secundario: ya está el «Seguir» del estado y el renglón Sonido (orden del Inicio, 14/12)
+    expect(home).toMatch(/\{total > 0 && !falta && <div className="heroe-botones">/)
   })
   it('ningún texto de la interfaz dice "D o F" fijo', () => {
     const fijo = /D o F|D or F|nota D\/F/

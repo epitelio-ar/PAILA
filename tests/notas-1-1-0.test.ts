@@ -35,11 +35,11 @@ describe('1. la oreja del Inicio se ve entera al abrir', () => {
     expect(bloque).not.toBeNull()
     expect(Number(bloque![1])).toBeLessThanOrEqual(1093)
     expect(bloque![2]).toContain('grid-template-areas: "estado heroe" "seguir heroe"')
-    expect(bloque![2]).toMatch(/\.inicio-arriba\.con-estado > \.heroe \{ grid-area: heroe;[^}]*grid-template-columns: minmax\(0, 1fr\)/)
-    // la oreja tiene un alto fijo (entra entera desde el primer dibujo, aunque la imagen todavía no haya llegado)
-    expect(bloque![2]).toMatch(/\.heroe-oreja img \{[^}]*height: 150px;[^}]*max-height: 150px/)
+    expect(bloque![2]).toMatch(/\.inicio-arriba\.con-estado > \.heroe \{ grid-area: heroe;/)
+    // la calidad es compacta (orden del Inicio, 14/12): la oreja chica con alto fijo (entra entera desde el primer dibujo) al lado del título
+    expect(css).toMatch(/\.inicio-arriba\.con-estado \.heroe-oreja img \{[^}]*height: 84px;[^}]*max-height: 84px/)
     // el botón de abajo de la oreja se parte en renglones en vez de salirse (en la notebook la ventana se corría de costado)
-    expect(bloque![2]).toMatch(/\.heroe-botones \.btn \{[^}]*white-space: normal/)
+    expect(css).toMatch(/\.inicio-arriba\.con-estado \.heroe-botones \.btn \{[^}]*white-space: normal/)
   })
 })
 
@@ -106,7 +106,7 @@ describe('3. ningún «listo» con trabajo pendiente en «Cómo está tu colecci
   })
   it('sin el análisis andando, «listo» solo si no falta ninguno; si falta alguno, el número de verdad', () => {
     expect(renglones(estado({}, { escuchados: 3111 }))[0]).toMatchObject({ como: 'hecho', texto: 'listo' })
-    expect(renglones(estado())[0]).toMatchObject({ como: 'hecho', texto: '3.110 de 3.111 temas' })
+    expect(renglones(estado())[0]).toMatchObject({ como: 'falta', texto: '3.110 de 3.111 temas · falta escuchar 1' }) // sin tilde: falta uno
   })
   it('Duplicados y Sonido salen de lo escuchado: con el análisis andando, su «0» es «por ahora»', () => {
     const r = renglones(estado(), { analizando: 1 })

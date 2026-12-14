@@ -170,15 +170,27 @@
    del estado quedaba cortada por el borde de la ventana al abrir el Inicio (nota del autor en la 1.1.0, 14/12). «Seguir
    escuchando» va debajo del estado. Desde una notebook (1093 px de ventana a 125 %) para arriba. */
 @media (min-width: 1000px) {
-  .inicio-arriba.con-estado { grid-template-columns: minmax(0, 1fr) clamp(250px, 28%, 380px); grid-template-areas: "estado heroe" "seguir heroe"; grid-template-rows: auto 1fr; align-items: start; }
+  .inicio-arriba.con-estado { grid-template-columns: minmax(0, 1fr) clamp(290px, 31%, 380px); grid-template-areas: "estado heroe" "seguir heroe"; grid-template-rows: auto 1fr; align-items: start; }
   .inicio-arriba.con-estado > .estado { grid-area: estado; margin-bottom: 0; }
   .inicio-arriba.con-estado > .seguir { grid-area: seguir; }
-  .inicio-arriba.con-estado > .heroe { grid-area: heroe; align-self: stretch; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 14px 18px; }
-  .inicio-arriba.con-estado .heroe-botones .btn { max-width: 100%; white-space: normal; text-align: left; }
-  .inicio-arriba.con-estado .heroe-oreja img { width: auto; height: 150px; max-height: 150px; max-width: 100%; }
-  .inicio-arriba.con-estado .heroe-titulo { font-size: clamp(26px, 2.4vw, 36px); }
-  .inicio-arriba.con-estado .heroe-txt { padding-top: 0; }
+  .inicio-arriba.con-estado > .heroe { grid-area: heroe; align-self: start; }
 }
+/* La calidad, una sola vez y compacta (orden del Inicio, 14/12): la oreja chica al lado del título, la escala, las notas en una
+   línea y «Las peores» con su «Ver cuáles». La leyenda larga queda en el ⓘ del termómetro. */
+.inicio-arriba.con-estado > .heroe { grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; padding: 14px 18px; align-content: start; }
+.inicio-arriba.con-estado .heroe-txt { display: contents; }
+.inicio-arriba.con-estado .heroe-txt > * { grid-column: 1 / -1; }
+.inicio-arriba.con-estado .heroe-txt > .rotulo, .inicio-arriba.con-estado .heroe-txt > .heroe-titulo { grid-column: 2; }
+.inicio-arriba.con-estado .heroe-oreja { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
+.inicio-arriba.con-estado .heroe-oreja img { width: auto; height: 84px; max-height: 84px; max-width: 100%; margin: 0; }
+.inicio-arriba.con-estado .heroe-titulo { font-size: clamp(19px, 1.7vw, 28px); margin-top: 4px; }
+.inicio-arriba.con-estado .heroe-botones .btn { max-width: 100%; white-space: normal; text-align: left; }
+.inicio-arriba.con-estado .termometro { margin: 10px 0 4px; }
+.inicio-arriba.con-estado .t-leyenda { display: none; }
+.inicio-arriba.con-estado .t-dato b { font-size: 26px; }
+.inicio-arriba.con-estado .ley-notas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; margin-top: 10px; font-size: 11px; text-align: center; }
+.inicio-arriba.con-estado .ley-notas span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.inicio-arriba.con-estado .heroe-peores { margin-top: 6px; gap: 6px; font-size: 13px; }
 
 /* ---------- tabla de temas: densa como una consola, con tapita, tono en color y energía en barritas ---------- */
 .th { font-family: var(--font-rotulo); font-stretch: 75%; font-weight: 600; font-size: var(--fs-xs); letter-spacing: .12em; padding: 9px 8px; }

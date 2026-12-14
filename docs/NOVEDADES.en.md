@@ -6,6 +6,13 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
      header (the date stays day/month/year). Simple points: short sentences that say what changed and what it's for, no jargon
      and no bold. Leave out what changes nothing for the person using PAILA. npm run version:subir checks both. -->
 
+## 1.1.3 · 14/12/2026: a tidier Home
+
+- Home shows the quality of your music once and in little space, next to the state of your collection. "Keep listening" only shows when something is playing.
+- When PAILA opens, Home shows the counts from last time while it redoes them, instead of "counting…".
+- Analysis no longer shows the done check when tracks are missing: it says how many are still to listen to.
+- The update bar moves along with the download.
+
 ## 1.1.2 · 14/12/2026: the Inbox and NAPIA albums
 
 - In the Inbox, new music is grouped by album ("New: Artist - Album · 9 tracks"), with one button to move the whole album. You can use it while it keeps comparing what arrived.

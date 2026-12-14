@@ -81,9 +81,9 @@ describe('decisiones del 27/10: barra lateral, playlists, Inicio y Programas de 
   it('Inicio: con algo pendiente en el estado queda un solo botón principal (los de acá, "N temas se pueden conseguir mejor" y «Ver los problemas», secundarios)', () => {
     const home = read('apps/paila/ui/src/Home.tsx')
     expect(home).toContain('const falta = ')
+    // desde el 14/12 (Inicio ordenado), con algo pendiente la tarjeta de la calidad no suma botones: el único principal es «Seguir: …»
     const conFalta = home.match(/\{falta\s*\?\s*<>([^]*?)<\/>\s*:/)?.[1] ?? ''
-    expect(conFalta).toMatch(/T\.verProblemas/)
-    expect(conFalta.match(/<Boton /g)?.length).toBe(conFalta.match(/<Boton variant="ghost"/g)?.length)
+    expect(conFalta.match(/<Boton (?!variant="ghost")/g) ?? []).toHaveLength(0)
     expect(read('apps/paila/ui/src/Termometro.tsx')).toMatch(/leyenda: \{ es: 'Cera: /)
   })
 

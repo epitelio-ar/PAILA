@@ -74,7 +74,6 @@ const T = textos({
   ultimos: { es: 'los últimos discos que sumaste', en: 'the latest albums you added' },
   varios: { es: 'Varios', en: 'Various' },
 })
-const GRADE_VAR: Record<string, string> = { 'A+': 'var(--g-ap)', A: 'var(--g-a)', B: 'var(--g-b)', C: 'var(--g-c)', D: 'var(--g-d)', F: 'var(--g-f)' }
 
 interface Props {
   stats: LibraryStats; scan: ScanStatus; playlists: PlaylistNode[]
@@ -166,25 +165,23 @@ export default function Home({ stats: all, scan, playlists, pendientes, playingI
             </>) : (<>
               <div className="titulo heroe-titulo">{TITULO[ore.nivel][0]}<br /><span className="acento">{TITULO[ore.nivel][1]}</span></div>
               <Termometro limpieza={ore.limpieza} nivel={ore.nivel} analizados={ore.analizados} analizando={analyzing} />
-              {peores > 0 && (
-                <div className="heroe-peores">{T.peores} {malas.map((g) => <span key={g}><Nota grade={g} /> {n(m.byGrade[g] ?? 0)} </span>)}<button className="link" onClick={() => onProblem('low')}>{T.verCuales}</button></div>
-              )}
-              <div className="barra-notas" role="img" aria-label={T.temasPorNota}>
-                {GRADES.map((g) => <i key={g} style={{ flex: m.byGrade[g] || 0, background: GRADE_VAR[g] }} title={T.notaTip(g, m.byGrade[g] || 0, GRADE_HELP[g])} />)}
+              {/* la calidad una sola vez: la escala de arriba, las notas en una línea y el detalle detrás de «Ver cuáles» */}
+              <div className="ley-notas" role="img" aria-label={T.temasPorNota}>
+                {GRADES.map((g) => <span key={g} title={T.notaTip(g, m.byGrade[g] || 0, GRADE_HELP[g])}><Nota grade={g} /> {n(m.byGrade[g] || 0)}</span>)}
               </div>
-              <div className="ley-notas">{GRADES.map((g) => <span key={g} title={GRADE_HELP[g]}><Nota grade={g} /> {n(m.byGrade[g] || 0)}</span>)}</div>
+              {peores > 0 && (
+                <div className="heroe-peores">{T.peores} {malas.map((g) => <Nota key={g} grade={g} />)}<button className="link" onClick={() => onProblem('low')}>{T.verCuales}</button></div>
+              )}
             </>)}
-            {/* mientras falte algo, el botón principal es el de la tarjeta del estado: acá uno solo, secundario (usabilidad, 27/10/2026;
-                09/12): "N temas se pueden conseguir mejor" si hay, y si no «Ver los problemas» (abre el renglón Sonido del estado) */}
-            {total > 0 && <div className="heroe-botones">
-              {falta
-                ? <>{mejorables ? <Boton variant="ghost" onClick={() => onGo('wishlist')} title={T.mejorarTip}>{T.mejorar(mejorables)}</Boton> : <Boton variant="ghost" onClick={verProblemas}>{T.verProblemas}</Boton>}</>
-                : <>{mejorables !== 0 && <Boton onClick={() => onGo('wishlist')} title={T.mejorarTip}>{mejorables ? T.mejorar(mejorables) : T.mejorarSolo}</Boton>}<Boton variant="ghost" onClick={verProblemas}>{T.verProblemas}</Boton></>}
+            {/* mientras falte algo, el botón es el «Seguir» del estado y el renglón Sonido dice lo mismo: acá no se repite (orden del Inicio, 14/12) */}
+            {total > 0 && !falta && <div className="heroe-botones">
+              {mejorables !== 0 && <Boton onClick={() => onGo('wishlist')} title={T.mejorarTip}>{mejorables ? T.mejorar(mejorables) : T.mejorarSolo}</Boton>}<Boton variant="ghost" onClick={verProblemas}>{T.verProblemas}</Boton>
             </div>}
           </div>
         </section>
         {/* sin música no hay playlist ni disco «de abajo» para elegir (tanda 3, 14/12) */}
-        {(total > 0 || playingId != null) && <SeguirEscuchando playingId={playingId} upNext={upNext} onGo={onGo} />}
+        {/* solo si hay algo para seguir: vacío no ocupa lugar (orden del Inicio, 14/12) */}
+        {playingId != null && <SeguirEscuchando playingId={playingId} upNext={upNext} onGo={onGo} />}
       </div>
 
       <ParaHacer pendientes={pendientes} scan={scan} onGo={onGo} />

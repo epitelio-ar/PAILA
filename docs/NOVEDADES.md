@@ -6,6 +6,13 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
      frases cortas que digan qué cambió y para qué sirve, sin jerga ni negritas (si hace falta una palabra técnica,
      explicarla). Lo que no le cambia nada a quien usa PAILA no va. Después: npm run version:subir -- X.Y.Z -->
 
+## 1.1.3 · 14/12/2026: un Inicio más ordenado
+
+- El Inicio muestra la calidad de tu música una sola vez y en poco espacio, al lado del estado de la colección. "Seguir escuchando" aparece solo si algo está sonando.
+- Al abrir PAILA, el Inicio muestra las cuentas de la vez anterior mientras las rehace, en vez de "contando…".
+- Análisis ya no muestra el tilde de listo cuando faltan temas: dice cuántos faltan escuchar.
+- La barra de la actualización avanza al ritmo de lo que baja.
+
 ## 1.1.2 · 14/12/2026: la Bandeja y los discos de NAPIA
 
 - En la Bandeja, la música nueva se ve agrupada por disco ("Nuevo: Artista - Disco · 9 temas"), con un botón para pasarlo entero. Se puede usar mientras sigue comparando lo que llegó.

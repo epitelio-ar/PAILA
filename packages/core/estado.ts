@@ -2,6 +2,8 @@
 // rotos, discos con tapa para poner, temas fuera de su carpeta y lo que suena mal. Sale de la base tal como está (no de marcas): si
 // deshacés Organizar, vuelve a decir "N temas fuera de su carpeta". Hecho quiere decir 0. Las cuentas están en core/estado-grupos.ts
 // y "Dejar como está", en core/estado-dejar.ts. Los repetidos necesitan leer archivos: se calculan aparte, con el análisis terminado.
+import fs from 'node:fs'
+import path from 'node:path'
 import { visible, type Db } from './db'
 import { findDuplicates } from './duplicates'
 import { guardarRepetidos } from './repetidos-guardados'
@@ -157,9 +159,11 @@ export class Estado {
   private pesada(g: keyof Pesadas, firma: string): GrupoCuenta {
     if (this.pes?.firma !== firma && this.pesCalc !== firma) {
       this.pesCalc = firma
-      void this.deps.pesadas!().then((r) => { if (r) this.pes = { firma, r } }, () => { /* queda lo último */ })
+      void this.deps.pesadas!().then((r) => { if (r) { this.pes = { firma, r }; guardarCuentas(this.db, r) } }, () => { /* queda lo último */ })
         .finally(() => { if (this.pesCalc === firma) { this.pesCalc = null; this.reciente = null; this.deps.onCambio?.() } })
     }
+    // al abrir PAILA, las cuentas de la vez anterior mientras se rehacen (decía «contando…» en todo el Inicio: el autor, 14/12)
+    if (!this.pes) { const prev = cuentasGuardadas(this.db); if (prev) this.pes = { firma: '', r: prev } }
     return this.pes ? ajustar(this.pes.r[g], dejadosDe(this.db, g)) : esperando('calculando')
   }
 
@@ -219,3 +223,20 @@ function ajustar(c: GrupoCuenta, dejados: ReadonlySet<number>): GrupoCuenta {
 
 /** El que sigue: la primera parte con algo para hacer, en el orden de GRUPOS_ESTADO. Null si está todo al día (o esperando). */
 export const siguienteGrupo = (e: EstadoColeccion): GrupoEstado | null => GRUPOS_ESTADO.find((g) => (e.grupos[g].n ?? 0) > 0) ?? null
+
+// En un archivo al lado de la base y no en la base: escribir en la base cambia su marca (core/marca-base.ts) y Ordenar se rearmaría.
+function archivoCuentas(db: Db): string | null {
+  try {
+    const f = (db.prepare("SELECT file FROM pragma_database_list WHERE name = 'main'").get() as { file: string } | undefined)?.file
+    return f ? path.join(path.dirname(f), 'ultimas-cuentas.json') : null
+  } catch { return null }
+}
+/** Las últimas cuentas pesadas, para mostrarlas al abrir mientras se rehacen. */
+export function cuentasGuardadas(db: Db): Pesadas | null {
+  const f = archivoCuentas(db)
+  try { return f ? (JSON.parse(fs.readFileSync(f, 'utf8')) as Pesadas) : null } catch { return null }
+}
+export function guardarCuentas(db: Db, r: Pesadas): void {
+  const f = archivoCuentas(db)
+  try { if (f) fs.writeFileSync(f, JSON.stringify(r)) } catch { /* no se guarda: la próxima vez dice «contando…» */ }
+}

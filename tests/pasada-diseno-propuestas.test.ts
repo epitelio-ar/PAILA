@@ -124,6 +124,6 @@ describe('detalles de las capturas de la tanda 3 (14/12)', () => {
   })
   it('sin música: abajo no dice «0 archivos» y el Inicio no ofrece elegir «de abajo»', () => {
     expect(ui('App.tsx')).toMatch(/counts\.todo\.n > 0 && <span title=\{T\.bibliotecaPesoTip\}>/)
-    expect(ui('Home.tsx')).toMatch(/\(total > 0 \|\| playingId != null\) && <SeguirEscuchando/)
+    expect(ui('Home.tsx')).toMatch(/\{playingId != null && <SeguirEscuchando/)
   })
 })

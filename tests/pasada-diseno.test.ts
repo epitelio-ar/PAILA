@@ -110,7 +110,7 @@ describe('la base nueva, con la carpeta vacía', () => {
   it('el Inicio dice que no hay música en la carpeta (no «temas analizados») y no ofrece «Mejorar calidad»', () => {
     const h = sinComentarios(leer('Home.tsx'))
     expect(h).toMatch(/\{total === 0 && !scan\.running \? \(<>[\s\S]{0,200}T\.sinMusica/)
-    expect(h).toMatch(/\{total > 0 && <div className="heroe-botones">/)
+    expect(h).toMatch(/\{total > 0 && !falta && <div className="heroe-botones">/)
   })
   it('Tu música vacía dice que la carpeta no tiene música, no «Probá con otra búsqueda»', () => {
     expect(leer('App.tsx')).toMatch(/sinMusica=\{!s\.running && counts\.todo\.n === 0\}/)

@@ -93,6 +93,16 @@ describe('el estado de la colección no traba (core/estado.ts con `pesadas`)', (
     expect(estado.leer().grupos.internet.n).toBe(2)
     estado.dejar('nombres', [5], false)
   })
+
+  it('al abrir PAILA de nuevo, mientras el hilo cuenta van las cuentas de la vez anterior, no «contando…» (el autor, 14/12)', async () => {
+    const a = new Estado(db, { pathOf: () => null, organizer: {} as Organizer, pesadas: async () => ({ internet: cuenta(4), carpetas: cuenta(4), nombres: cuenta(4), tapas: cuenta(4) }) })
+    a.dejar('nombres', [6]); await new Promise((r) => setTimeout(r, 0)); a.dejar('nombres', [6], false); await new Promise((r) => setTimeout(r, 0))
+    // otra PAILA sobre la misma base, con el hilo que todavía no contestó
+    const b = new Estado(db, { pathOf: () => null, organizer: {} as Organizer, pesadas: () => new Promise(() => {}) })
+    const e = b.leer()
+    expect(e.grupos.internet.espera).toBeUndefined()
+    expect(e.grupos.internet.n).toBe(4)
+  })
 })
 
 describe('los repetidos se buscan en otro hilo, de a una búsqueda por vez', () => {

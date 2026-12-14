@@ -57,7 +57,7 @@ export function VersionNueva({ st, setSt, onOcultar }: { st: UpdateState; setSt:
         <Boton size="sm" variant="ghost" onClick={() => act(window.paila.updatesSkip())} title={T.noAvisarTip}>{T.noAvisar}</Boton>
       </div>
     </>)}
-    {st.phase === 'bajando' && (<><Barra value={st.progress ?? 0} /><p className="small muted">{T.bajando(Math.round((st.progress ?? 0) * 100))}</p></>)}
+    {st.phase === 'bajando' && (<><Barra value={(st.progress ?? 0) * 100} /><p className="small muted">{T.bajando(Math.round((st.progress ?? 0) * 100))}</p></>)}
     {/* solo se llega acá si al terminar de bajar PAILA estaba escribiendo archivos: queda lista, con un botón */}
     {st.phase === 'lista' && (<>
       <p className="small muted">{st.onQuit ? T.alCerrar : T.lista}</p>
