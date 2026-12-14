@@ -52,6 +52,28 @@ export function logAdded(db: Db, d: AddData) {
   db.prepare('DELETE FROM inbox_items WHERE path = ?').run(d.file)
 }
 
+/** Una carpeta de Windows no puede llamarse así: se cambian los caracteres que no van y los puntos o espacios del final. */
+const nombreCarpeta = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim()
+
+/**
+ * Las carpetas de adentro de la Bandeja con dos temas nuevos o más (lo que llegó junto, como un disco): carpeta → el nombre de la
+ * carpeta en Recibidos. Lo que está suelto en la Bandeja, o solo en su carpeta, va suelto a Recibidos como siempre.
+ */
+export function carpetasJuntas(files: string[], bandeja?: string | null): Map<string, string> {
+  const out = new Map<string, string>()
+  if (!bandeja) return out
+  const raiz = path.resolve(bandeja).toLowerCase()
+  const cuantos = new Map<string, number>()
+  for (const f of files) { const d = path.dirname(f); cuantos.set(d, (cuantos.get(d) ?? 0) + 1) }
+  for (const [d, n] of cuantos) {
+    const abs = path.resolve(d).toLowerCase()
+    if (n < 2 || abs === raiz || !abs.startsWith(raiz + path.sep)) continue
+    const nombre = nombreCarpeta(path.basename(d))
+    if (nombre) out.set(d, nombre)
+  }
+  return out
+}
+
 export class InboxAdd {
   constructor(private db: Db, private deps: InboxAddDeps) {}
 
@@ -68,18 +90,24 @@ export class InboxAdd {
     return roots.some((r) => path.resolve(file).toLowerCase().startsWith(path.resolve(r).toLowerCase() + path.sep))
   }
 
-  /** La vista previa: qué temas de la Bandeja no tenías y adónde irían. Nada se toca. */
-  plan(results: InboxResult[]): InboxAddPlan {
+  /**
+   * La vista previa: qué temas de la Bandeja no tenías y adónde irían. Nada se toca. `bandeja`: la carpeta de la Bandeja. Lo que
+   * llegó junto en una carpeta de adentro (un disco que bajó NAPIA: «Almafuerte - Toro y Pampa») va junto a `Recibidos/<esa
+   * carpeta>`: suelto en Recibidos, entre lo demás, Ordenar lo separaba según el tag de disco de cada tema (el autor, 14/12).
+   */
+  plan(results: InboxResult[], bandeja?: string | null): InboxAddPlan {
     const root = this.musicRoot()
     const items: InboxAddPlan['items'] = []
     const taken = new Set<string>()
-    for (const r of results) {
-      if (r.decision !== 'falta' && r.decision !== 'sin-pareja') continue
-      if (!fs.existsSync(r.path) || this.inAnyRoot(r.path)) continue // ya está en tu Música (la Bandeja adentro de la biblioteca)
-      let rel = `${RECEIVED_DIR}/${r.name}`
+    const nuevos = results.filter((r): r is InboxResult & { decision: 'falta' | 'sin-pareja' } => (r.decision === 'falta' || r.decision === 'sin-pareja') && fs.existsSync(r.path) && !this.inAnyRoot(r.path))
+    const juntos = carpetasJuntas(nuevos.map((r) => r.path), bandeja)
+    for (const r of nuevos) {
+      const sub = juntos.get(path.dirname(r.path))
+      const dir = sub ? `${RECEIVED_DIR}/${sub}` : RECEIVED_DIR
+      let rel = `${dir}/${r.name}`
       if (root) {
         const ext = path.extname(r.name), stem = r.name.slice(0, r.name.length - ext.length)
-        for (let i = 2; taken.has(rel.toLowerCase()) || fs.existsSync(path.join(root.path, ...rel.split('/'))); i++) rel = `${RECEIVED_DIR}/${stem} (${i})${ext}`
+        for (let i = 2; taken.has(rel.toLowerCase()) || fs.existsSync(path.join(root.path, ...rel.split('/'))); i++) rel = `${dir}/${stem} (${i})${ext}`
       }
       taken.add(rel.toLowerCase())
       items.push({ path: r.path, name: r.name, rel, decision: r.decision, artist: r.missing?.artist ?? r.artist, title: r.missing?.title ?? r.title, why: r.why })
@@ -105,7 +133,7 @@ export class InboxAdd {
       return { kind: 'sacar' as const, op: 'bandeja' as const, rootId: null, fileId: null, src: x.path, dst: dest, data, bytes,
         missing: T.yaNoEnBandeja, taken: T.yaHayEnRecibidos }
     })
-    fs.mkdirSync(path.join(root.path, RECEIVED_DIR), { recursive: true })
+    for (const s of steps) fs.mkdirSync(path.dirname(s.dst), { recursive: true })
     const r = await runMovesAsync<AddData>(this.db, steps, { rootPath: this.deps.rootPath, annotate: (s) => logAdded(this.db, s.data) },
       { onStep: (done, total, s) => on.progress?.(done, total, path.basename(s.src)), isCancelled: on.cancelled })
     return { added: r.done.length, failed: r.failed.map((f) => ({ name: path.basename(f.step.src), error: f.error })), batch, folder: path.join(root.path, RECEIVED_DIR) }

@@ -94,12 +94,18 @@ const volume = (p: string) => mountOf(p).toLowerCase() // en Mac, "/Volumes/SSD"
 interface Group { rootId: number; root: string; dir: string; files: number; bytes: number; biggest: number; free: number | null; rootFree: number | null }
 
 /** Cuánto ocuparía: los metadatos de cada archivo (con muchos, una muestra pareja) y los cover.jpg enteros. */
-function estimate(db: Db, items: BackupItem[], deps: BackupDeps, name: string): { groups: Group[]; fatal: string | null } {
+/**
+ * Cuántos archivos se leen para estimar sus metadatos. Al empezar, hasta 1.500 (lo que se compara con el lugar libre); en la vista
+ * previa alcanza con 64: con una tanda de 450 temas, leer cada uno dejaba la ventana trabada 0,8 s (el autor, 14/12, respaldos:plan).
+ */
+const MUESTRA_INICIO = 1500, MUESTRA_VISTA = 64
+
+function estimate(db: Db, items: BackupItem[], deps: BackupDeps, name: string, muestra = MUESTRA_INICIO): { groups: Group[]; fatal: string | null } {
   const byRoot = new Map<number, Group & { metas: number[]; sampled: number; seen: number }>()
   const seen = new Set<string>()
   const rootIds = new Set(items.map((i) => i.rootId))
   const all = items.filter((it) => { const k = `${it.rootId}|${it.rel.toLowerCase()}`; if (seen.has(k)) return false; seen.add(k); return true })
-  const step = Math.max(1, Math.ceil(all.filter((i) => !i.whole).length / 1500))
+  const step = Math.max(1, Math.ceil(all.filter((i) => !i.whole).length / muestra))
   for (const it of all) {
     let g = byRoot.get(it.rootId)
     if (!g) {
@@ -137,7 +143,7 @@ function judge(g: Group, parallel: number): { problem: string | null; warning: s
 
 /** La vista previa: cuántos archivos, cuánto va a ocupar el respaldo y dónde va. No toca nada. */
 export function planBackup(db: Db, items: BackupItem[], deps: BackupDeps, op = 'tags', parallel = 4): BackupPlan {
-  const { groups, fatal } = estimate(db, items, deps, `${op}-${backupStamp()}`)
+  const { groups, fatal } = estimate(db, items, deps, `${op}-${backupStamp()}`, MUESTRA_VISTA)
   let problem = fatal, warning: string | null = null
   for (const g of groups) {
     const j = judge(g, parallel)

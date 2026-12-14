@@ -193,7 +193,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     const id = ++runId; puerto = p
     // una sola corrida; lo trucho o lento, en vueltas al final, cada una de otra forma; solo un atasco relanza antes (continua.ts)
     const lista: ListaContinua<ExportTrack> = principal = new ListaContinua<ExportTrack>({ rows, indice: trabajo.indice, control: ctl, presupuesto, lugares: vel.descargas, otroFormato: otroFormato(options.calidad, options.notaMinima), dirigir: (t) => miradoPara(t, options), porBusqueda: item.reintento ? 4 : 1,
-      lentitud: lentitud(), atasco: atasco(vel.atascoMin), muestreo: () => (ctl.activa ? muestrasDe(trabajo.carpeta, ffmpeg, revisor, options) : null), frenar: () => current.cortado || frenaLaTanda(status().problem?.kind), sinConexion: () => current.trabado,
+      lentitud: lentitud(), atasco: atasco(vel.atascoMin), muestreo: () => (ctl.activa ? muestrasDe(trabajo.carpeta, ffmpeg, revisor, options) : null), frenar: () => current.cortado || frenaLaTanda(status().problem?.kind), sinConexion: () => current.trabado, alCambiar: () => push(),
       correr: (c) => {
         const args = argsDe(escribirEntrada(path.dirname(csv), name, c.filas, c.reintentos, c.dirigidos), c.busquedas, c.aFondo)
         const r: SockseekRun = run = correr(i.exe!, args, c.tracks, () => { conElDisco(lista.tracks); ctl.ver(lista.tracks); push() }, { version: i.version, motor: motorDe(i.exe!, i.config, { listenPort: p.port, descargas: vel.descargas, busquedas: vel.busquedas, version: i.version }) })

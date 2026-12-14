@@ -15,6 +15,7 @@ import { fechaHora } from '@paila/shared/idioma'
 import { T } from './Inbox.textos'
 import { NapiaArriba } from './NapiaBanda'
 import { TemaFicha } from './ficha'
+import { agruparNuevos, faltanComparar, nombreDe, type DiscoNuevo } from './bandejaDiscos'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const fmt = (x: { ext: string; kbps: number | null }) => `${x.ext.toUpperCase()}${x.kbps ? ` ${x.kbps} kbps` : ''}`
@@ -44,7 +45,8 @@ export default function Inbox({ dropped, onClearDropped, onReplace, soloDe, onVe
   useEffect(() => { void window.paila.napiaFolder().then(setNapia) }, [st?.folder])
   const [results, setResults] = useState<InboxResult[]>([])
   const [planning, setPlanning] = useState(false)
-  const [adding, setAdding] = useState(false)
+  // «Pasar a tu Música»: todo lo nuevo (true) o solo esos archivos (un disco)
+  const [adding, setAdding] = useState<boolean | string[]>(false)
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const [res, setRes] = useState<ResultadoTanda | null>(null)
   const job = useJob('inbox')
@@ -68,6 +70,9 @@ export default function Inbox({ dropped, onClearDropped, onReplace, soloDe, onVe
   const rejects = todos.filter((r) => r.decision === 'no-sirve').length
   const fresh = todos.filter((r) => r.decision === 'falta' || r.decision === 'sin-pareja').length
   const dropShown = dropped.filter((d) => !hidden.has(d.path))
+  // el caso común: un disco nuevo, junto y con un solo botón; lo que todavía se compara, aparte (lo de arriba ya se puede usar)
+  const { discos, sueltos } = agruparNuevos(shown, st?.folder ?? null, st?.porRevisar ?? [])
+  const comparando = faltanComparar(st?.porRevisar ?? [], results, hidden, soloDe)
 
   return (
     <div className="page">
@@ -120,9 +125,15 @@ export default function Inbox({ dropped, onClearDropped, onReplace, soloDe, onVe
       {job && <JobPanel job={job} unit={T.unidad} onDismiss={() => window.paila.dismissJob('inbox')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('inbox')}>{T.cancelar}</Boton>}</JobPanel>}
       {res && <Resultado r={res} onCerrar={() => setRes(null)} />}
 
-      {st?.folder && shown.length === 0 && <p className="muted">{T.sinArchivos}</p>}
+      {st?.folder && shown.length === 0 && !comparando.length && <p className="muted">{T.sinArchivos}</p>}
+      {discos.length > 0 && (
+        <div>
+          <h4>{T.secNuevos} ({n(discos.length)})<Info tip={T.secNuevosH} /></h4>
+          {discos.map((d) => <DiscoFila key={d.carpeta} d={d} onPasar={() => setAdding(d.temas.map((t) => t.path))} />)}
+        </div>
+      )}
       {SECTIONS.map((s) => {
-        const items = shown.filter((r) => s.key.includes(r.decision))
+        const items = sueltos.filter((r) => s.key.includes(r.decision))
         if (!items.length) return null
         return (
           <div key={s.title}>
@@ -132,12 +143,23 @@ export default function Inbox({ dropped, onClearDropped, onReplace, soloDe, onVe
         )
       })}
 
+      {comparando.length > 0 && (
+        <div>
+          <h4>{T.secComparando(comparando.length)}<Info tip={T.secComparandoH} /></h4>
+          <p className="small muted">{T.comparandoNota}</p>
+          <ul className="small muted bj-comparando">
+            {comparando.slice(0, 8).map((p) => <li key={p} className="ellipsis" title={p}>{nombreDe(p)}</li>)}
+            {comparando.length > 8 && <li>{T.yMas(comparando.length - 8)}</li>}
+          </ul>
+        </div>
+      )}
+
       <div className="drop-zone">{T.soltar}</div>
       {dropShown.length > 0 && <h4>{T.arrastraste(n(dropShown.length))}</h4>}
       {dropShown.length > 0 && <div className="bj-tabla" role="table"><Cabeza />{dropShown.map((it) => <DroppedRow key={it.path} it={it} onReplace={onReplace} onIgnore={() => ignore(it.path)} />)}</div>}
 
       {planning && <InboxPlanModal onClose={() => setPlanning(false)} onDone={(r) => { setPlanning(false); setRes(r); load() }} />}
-      {adding && <InboxAddModal onClose={() => setAdding(false)} onDone={(r) => { setAdding(false); setRes(r); load() }} />}
+      {adding && <InboxAddModal solo={Array.isArray(adding) ? adding : undefined} onClose={() => setAdding(false)} onDone={(r) => { setAdding(false); setRes(r); load() }} />}
     </div>
   )
 }
@@ -169,7 +191,9 @@ function ResultRow({ r, onReplace, onIgnore, onRecheck }: { r: InboxResult; onRe
             {r.check?.warnings.map((w, i) => <span key={w} className="pill pill-amber" title={w}>{r.check!.warningKinds?.[i] === 'duracion' ? T.duraPoco : T.otroMaster}</span>)}
           </span>
         )}
-        <span className="muted small bj-porque">{r.why}</span>
+        {/* el motivo lleva al tema emparejado, como su nombre (el autor, 14/12: «Es el mismo audio que…» se tocaba y no pasaba nada) */}
+        {m ? <TemaFicha id={m.fileId} className="muted small bj-porque" title={m.rel}>{r.why}</TemaFicha>
+          : <span className="muted small bj-porque">{r.decision === 'sin-pareja' ? T.nuevoPorque : r.why}</span>}
       </span>
       <span className="bj-acciones">
         {m && r.decision !== 'no-sirve' && <Boton size="sm" onClick={() => onReplace(m.fileId, r.path)} title={T.compararTip}>{T.comparar}</Boton>}
@@ -177,6 +201,34 @@ function ResultRow({ r, onReplace, onIgnore, onRecheck }: { r: InboxResult; onRe
         <Boton variant="ghost" size="sm" onClick={() => window.paila.inboxReveal(r.path)} title={T.mostrarTip}>{T.mostrar}</Boton>
         {r.decision !== 'reemplazar' && <Boton variant="ghost" size="sm" onClick={onIgnore} title={T.ignorarTip}>{T.ignorar}</Boton>}
       </span>
+    </div>
+  )
+}
+
+/** Un disco nuevo (lo que llegó junto en una carpeta y no tenías): uno solo, con un botón para pasarlo entero. */
+function DiscoFila({ d, onPasar }: { d: DiscoNuevo; onPasar: () => void }) {
+  const [abierto, setAbierto] = useState(false)
+  return (
+    <div className="bj-tabla bj-disco">
+      <div className="bj-fila" role="row">
+        <span className="bj-col" title={d.carpeta}>
+          <b className="ellipsis">{T.discoNuevo(d.nombre)}</b>
+          <span className="muted small">{T.discoTemas(d.temas.length)}{d.porRevisar > 0 ? ` · ${T.discoComparando(d.porRevisar)}` : ''}</span>
+        </span>
+        <span className="bj-col small muted">{T.discoPorque}</span>
+        <span className="bj-acciones">
+          <Boton size="sm" onClick={onPasar} title={T.pasarDiscoTip}>{T.pasarDisco}</Boton>
+          <Boton variant="ghost" size="sm" onClick={() => window.paila.inboxReveal(d.temas[0].path)} title={T.mostrarTip}>{T.mostrar}</Boton>
+          <Boton variant="ghost" size="sm" onClick={() => setAbierto(!abierto)} aria-expanded={abierto}>{abierto ? T.ocultarTemas : T.verTemas}</Boton>
+        </span>
+      </div>
+      {abierto && d.temas.map((t) => (
+        <div key={t.path} className="bj-fila bj-disco-tema" role="row">
+          <span className="bj-col" title={t.path}><span className="ellipsis small">{t.name}</span></span>
+          <span className="bj-col muted small ellipsis">{fmt(t)} · {bytes(t.size)}{t.decision === 'falta' ? ` · ${T.teFaltaba}` : ''}</span>
+          <span />
+        </div>
+      ))}
     </div>
   )
 }

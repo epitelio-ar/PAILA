@@ -12,6 +12,11 @@ const T = textos({
     es: (d: Duda) => ({ cortado: 'pesa mucho menos de lo que dice: puede estar cortado', liviano: 'pesa muy poco para ser sin pérdida: puede estar cortado', deVideo: 'por su frecuencia, suele ser el audio de un video' })[d],
     en: (d: Duda) => ({ cortado: 'much lighter than it claims: it may be cut short', liviano: 'very light for a lossless file: it may be cut short', deVideo: 'by its sample rate, it is usually the audio of a video' })[d],
   },
+  enCola: {
+    es: (c: number) => `en la cola de quien lo tiene (${c === 1 ? '1 antes' : `${n(c)} antes`}): todavía no empezó a mandarlo`,
+    en: (c: number) => `in the queue of whoever has it (${c === 1 ? '1 ahead' : `${n(c)} ahead`}): it hasn't started sending yet`,
+  },
+  conectando: { es: 'conectando con quien lo tiene', en: 'connecting to whoever has it' },
   unica: { es: 'no había otra copia', en: 'there was no other copy' },
   conoce: {
     es: (c: number, p: number, d: number, v: number) => {
@@ -33,9 +38,12 @@ const T = textos({
 export function subAnuncio(t: TrackProgress): string {
   const a = t.anuncio
   if (t.state !== 'bajando' || !a?.ext) return ''
-  if (a.duda) return `${a.ext.toUpperCase()} · ${T.duda(a.duda)} (${T.unica})`
-  if (!t.notaAnticipada) return ''
-  return [a.ext.toUpperCase(), a.kbps ? T.kbps(n(a.kbps)) : '', T.espera(t.notaAnticipada)].filter(Boolean).join(' · ')
+  // sin un byte todavía: en qué está (el autor, 14/12: «se clava la búsqueda» era esperar la cola del único que lo tenía)
+  const antes = t.bytes || t.percent ? '' : a.libre === false && a.cola ? T.enCola(a.cola) : T.conectando
+  const sube = (x: string) => x.charAt(0).toUpperCase() + x.slice(1)
+  if (a.duda) return [`${a.ext.toUpperCase()} · ${T.duda(a.duda)} (${T.unica})`, antes].filter(Boolean).join(' · ')
+  if (!t.notaAnticipada) return antes ? sube(antes) : ''
+  return [a.ext.toUpperCase(), a.kbps ? T.kbps(n(a.kbps)) : '', T.espera(t.notaAnticipada), antes].filter(Boolean).join(' · ')
 }
 
 /** Lo que NAPIA aprendió de los usuarios, en una frase ('' hasta que le bajó a alguno), y su explicación. */

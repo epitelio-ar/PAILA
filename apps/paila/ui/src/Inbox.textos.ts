@@ -18,7 +18,7 @@ export const T = textos({
   secMirarH: { es: 'Otra versión (remix, edit, en vivo), algo que se parece pero no alcanza para decir que es el mismo audio, o un tema emparejado solo por el nombre. Nunca se reemplazan solos: comparalos escuchando.', en: "Another version (remix, edit, live), something similar that isn't enough to call it the same audio, or a track matched only by name. They are never replaced on their own: compare them by listening." },
   secNoSirve: { es: 'No sirven', en: "Don't qualify" },
   secNoSirveH: { es: 'Son el mismo tema, pero no son mejores: no tienen mejor nota, son un falso sin pérdida (como un FLAC hecho con un MP3), están dañados o saturan más. Si la nota sube y aun así no sirve, el motivo lo explica. Con "Apartar los que no sirven" pasan a la carpeta no-sirvió, con el motivo anotado. No se borra nada.', en: 'They are the same track, but not better: no better grade, a fake lossless (like a FLAC made from an MP3), damaged or more clipped. If the grade goes up and it still doesn\'t qualify, the reason explains why. With "Set aside" they move to the no-sirvió folder, with the reason noted. Nothing is deleted.' },
-  secSinPareja: { es: 'Sin pareja', en: 'No match' },
+  secSinPareja: { es: 'Nuevos', en: 'New' },
   secSinParejaH: { es: 'No se parecen a ningún tema de tu biblioteca (de Música o Para revisar): son temas que no tenías. Con "Pasar a tu Música" van a la carpeta Recibidos de tu Música (con vista previa y deshacer).', en: 'They don\'t look like any track in your library (in Music or To review): they\'re tracks you didn\'t have. With "Move to your Music" they go to the Recibidos folder in your Music (with preview and undo).' },
   // carpeta vigilada
   cambiarCarpeta: { es: 'Cambiar carpeta vigilada…', en: 'Change watched folder…' },
@@ -91,4 +91,24 @@ export const T = textos({
   porNombre: { es: 'el nombre del archivo', en: 'the file name' },
   sinParecido: { es: 'No hay un tema parecido en tu biblioteca.', en: "There's no similar track in your library." },
   compararReemplazar: { es: 'Comparar y reemplazar…', en: 'Compare and replace…' },
+  // lo nuevo, por disco, y lo que todavía se compara (14/12)
+  nuevoPorque: { es: 'Nuevo: no lo tenías.', en: "New: you didn't have it." },
+  secNuevos: { es: 'Discos nuevos', en: 'New albums' },
+  secNuevosH: {
+    es: 'Temas que llegaron juntos en una carpeta (como un disco que bajó NAPIA) y que no tenías. No es un problema: es música nueva. Con "Pasar el disco" van juntos a la carpeta Recibidos de tu Música, en una carpeta con el nombre del disco (con vista previa y deshacer).',
+    en: "Tracks that arrived together in a folder (like an album NAPIA downloaded) and that you didn't have. It's not a problem: it's new music. With \"Move the album\" they go together to the Recibidos folder in your Music, in a folder named after the album (with preview and undo).",
+  },
+  discoNuevo: { es: (d: string) => `Nuevo: ${d}`, en: (d: string) => `New: ${d}` },
+  discoTemas: { es: (k: number) => cant(k, 'tema', 'temas'), en: (k: number) => cant(k, 'track', 'tracks') },
+  discoComparando: { es: (k: number) => `${cant(k, 'tema más', 'temas más')} todavía comparándose`, en: (k: number) => `${cant(k, 'more track', 'more tracks')} still being compared` },
+  discoPorque: { es: 'No los tenías: es música nueva.', en: "You didn't have them: it's new music." },
+  pasarDisco: { es: 'Pasar el disco…', en: 'Move the album…' },
+  pasarDiscoTip: { es: 'Pasa estos temas juntos a tu Música: primero ves adónde va cada uno (nada se toca hasta que confirmes)', en: 'Moves these tracks together to your Music: first you see where each one goes (nothing is touched until you confirm)' },
+  verTemas: { es: 'Ver temas', en: 'See tracks' },
+  ocultarTemas: { es: 'Ocultar temas', en: 'Hide tracks' },
+  teFaltaba: { es: 'te faltaba', en: 'you were missing it' },
+  secComparando: { es: (k: number) => `Comparando con tu música: ${k === 1 ? 'falta' : 'faltan'} ${num(k)}`, en: (k: number) => `Comparing with your music: ${num(k)} to go` },
+  secComparandoH: { es: 'PAILA compara cada archivo que llega con tu biblioteca por cómo suena (unos segundos cada uno). Lo que ya se comparó aparece arriba y ya lo podés usar: no hace falta esperar a que termine todo.', en: "PAILA compares each file that arrives with your library by how it sounds (a few seconds each). What has already been compared shows up above and you can use it now: no need to wait for everything to finish." },
+  comparandoNota: { es: 'Lo de arriba ya se puede usar.', en: 'What is above can already be used.' },
+  yMas: { es: (k: number) => `y ${num(k)} más`, en: (k: number) => `and ${num(k)} more` },
 })

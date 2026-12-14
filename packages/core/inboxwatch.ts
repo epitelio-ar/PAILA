@@ -83,6 +83,18 @@ export class InboxWatcher {
   }
 
   get watching() { return !!this.watcher }
+  /**
+   * Los archivos que todavía no se revisaron (el que se revisa, los que esperan turno y los que se están bajando), como mucho
+   * `tope`: la Bandeja los muestra aparte, con su avance, y deja usar lo ya revisado (el autor, 14/12: «hace esperar hasta que se
+   * escanean todos»).
+   */
+  porRevisar(tope = 300): string[] {
+    const out: string[] = []
+    for (const f of this.queued) { if (out.length >= tope) return out; out.push(f) }
+    for (const f of this.settling.keys()) { if (out.length >= tope) return out; if (!this.queued.has(f)) out.push(f) }
+    return out
+  }
+
   /** Cuántos archivos esperan turno (los que se están bajando también cuentan). */
   get pending() { return this.queue.length + this.settling.size + this.debounce.size + (this.running ? 1 : 0) }
 

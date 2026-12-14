@@ -86,7 +86,7 @@ describe('las frases que escribe PAILA no se cortan con «…»', () => {
     const css = leer('apps/paila/ui/src/styles/listas.css')
     expect(css).toContain('.wl-fila > .num { overflow-wrap: anywhere; line-height: 1.25; }')
     expect(css).not.toMatch(/\.wl-fila > \.num \{[^}]*ellipsis/)
-    expect(ui('Inbox.tsx')).toContain('<span className="muted small bj-porque">{r.why}</span>')
+    expect(ui('Inbox.tsx')).toContain('className="muted small bj-porque"') // el porqué, también cuando abre la ficha del tema emparejado
   })
 })
 

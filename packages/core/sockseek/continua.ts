@@ -46,6 +46,14 @@ const T = textos({
     es: 'No se pudo buscar ahora (se cortó la conexión o se perdieron respuestas): no es que nadie lo tenga. Se vuelve a buscar la próxima vez.',
     en: "Couldn't search right now (the connection dropped or answers were lost): it doesn't mean nobody has it. It will be searched again next time.",
   },
+  turno: {
+    es: (s: number) => `Esperando turno de Soulseek (deja hacer pocas búsquedas por minuto): ${s} s.`,
+    en: (s: number) => `Waiting for a turn on Soulseek (it allows few searches per minute): ${s} s.`,
+  },
+  rebuscarEn: {
+    es: (s: number) => `No se pudo buscar bien (se cortó la conexión o se perdieron respuestas): se busca de nuevo en ${s} s.`,
+    en: (s: number) => `Couldn't search properly (the connection dropped or answers were lost): searching again in ${s} s.`,
+  },
   espera: {
     es: (s: number) => `[napia] Espero ${s} s antes de buscar más, para no pasarme del límite de búsquedas de Soulseek.`,
     en: (s: number) => `[napia] Waiting ${s} s before searching more, to stay within Soulseek's search limit.`,
@@ -97,6 +105,8 @@ export interface ContinuaOpciones<R extends ExportTrack> {
   porBusqueda?: number
   /** Lo que no se pudo buscar de verdad: espera y veces (de fábrica, REBUSCAR). */
   rebuscar?: Rebuscar
+  /** Algo que se ve cambió sin que sockseek dijera nada (los segundos de una espera): para avisarle a la pantalla. */
+  alCambiar?: () => void
   /** No hay conexión ahora (por ejemplo, el router trabado que ve quien corre la lista): lo que se está buscando es dudoso. */
   sinConexion?: () => boolean
 }
@@ -156,27 +166,43 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
 
   private dormir(ms: number) { return new Promise<void>((r) => { setTimeout(r, ms) }) }
 
-  /** Espera `ms` de a poco, mirando si hay que frenar. Devuelve false si hay que frenar. */
-  private async esperar(ms: number): Promise<boolean> {
+  /** Espera `ms` de a poco, mirando si hay que frenar. Devuelve false si hay que frenar. `quedan`: cada segundo, cuántos faltan. */
+  private async esperar(ms: number, quedan?: (s: number) => void): Promise<boolean> {
     for (const hasta = Date.now() + ms; Date.now() < hasta;) {
       if (this.o.frenar(this.problem)) return false
+      quedan?.(Math.ceil((hasta - Date.now()) / 1000))
       await this.dormir(Math.min(1000, hasta - Date.now()))
     }
     return !this.o.frenar(this.problem)
   }
 
   /**
+   * Lo que se lee en cada tema mientras espera (el autor, 14/12: «se clava la búsqueda por uno o dos minutos»): la espera y los
+   * segundos que faltan. Devuelve cómo sacarlo (solo a los que siguen con ese mismo texto).
+   */
+  private mostrar(temas: TrackProgress[], texto: (s: number) => string) {
+    const puestos = new Map<TrackProgress, string>()
+    return {
+      quedan: (s: number) => { for (const t of temas) if (t.state === 'espera' || noSePudoBuscar(t)) { t.detail = texto(s); puestos.set(t, t.detail) }; this.o.alCambiar?.() },
+      sacar: () => { for (const [t, d] of puestos) if (t.detail === d) t.detail = null },
+    }
+  }
+
+  /**
    * Espera el cupo de búsquedas para una corrida de `temas` temas (cada uno puede hacer hasta 3 búsquedas: sockseek 3.1 prueba
    * más simple si no encuentra nada). Devuelve cuántas puede hacer (null: hay que frenar).
    */
-  private async cupo(temas: number): Promise<number | null> {
-    for (;;) {
-      if (this.o.frenar(this.problem)) return null
-      const p = this.presupuesto.paraCorrida(Date.now(), temas * (this.o.porBusqueda ?? 1) * 3)
-      if (!p.espera) return p.busquedas
-      this.anotar(T.espera(Math.ceil(p.espera / 1000)))
-      await this.dormir(p.espera)
-    }
+  private async cupo(temas: TrackProgress[]): Promise<number | null> {
+    const m = this.mostrar(temas, T.turno)
+    try {
+      for (;;) {
+        if (this.o.frenar(this.problem)) return null
+        const p = this.presupuesto.paraCorrida(Date.now(), temas.length * (this.o.porBusqueda ?? 1) * 3)
+        if (!p.espera) return p.busquedas
+        this.anotar(T.espera(Math.ceil(p.espera / 1000)))
+        if (!await this.esperar(p.espera, m.quedan)) return null
+      }
+    } finally { m.sacar() }
   }
 
   /** Una corrida de sockseek: la mira hasta que termina y junta su registro. Devuelve si se relanzó por atasco y cómo terminó. */
@@ -202,7 +228,7 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
     for (let primera = true; ; primera = false) {
       const resto = this.base.filter((t) => t.state === 'espera' || (t.state === 'cancelado' && this.aRetomar.has(t)))
       if (!resto.length) break
-      const busquedas = await this.cupo(resto.length)
+      const busquedas = await this.cupo(resto)
       if (busquedas == null) { frenada = true; break }
       for (const t of resto) if (t.state === 'cancelado') Object.assign(t, { state: 'espera', percent: null })
       this.aRetomar.clear()
@@ -224,8 +250,11 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
       const pend = this.base.filter(noSePudoBuscar)
       if (!pend.length) break
       this.anotar(T.rebuscar(pend.length, Math.round(reb.espera / 1000)))
-      if (!await this.esperar(reb.espera)) { frenada = true; break }
-      const busquedas = await this.cupo(pend.length)
+      const m = this.mostrar(pend, T.rebuscarEn)
+      const sigue = await this.esperar(reb.espera, m.quedan)
+      m.sacar()
+      if (!sigue) { frenada = true; break }
+      const busquedas = await this.cupo(pend)
       if (busquedas == null) { frenada = true; break }
       try { olvidarEnIndice(this.o.indice, pend) } catch { /* sin permiso: lo saltearía */ }
       for (const t of pend) Object.assign(t, { state: 'espera', percent: null, detail: null, motivo: null })
@@ -240,7 +269,7 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
       await control.vacio()
       const pend = control.reintentos()
       if (!pend.length) break
-      const busquedas = await this.cupo(pend.length)
+      const busquedas = await this.cupo(pend)
       if (busquedas == null) { frenada = true; break }
       const forma = formas[v]
       control.reabrir(pend)

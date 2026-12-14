@@ -17,6 +17,10 @@ const T = textos({
   otraCalidad: { es: 'Lo tienen, pero no en la calidad pedida o con otra duración.', en: 'Someone has it, but not in the quality you asked for, or with a different length.' },
   nombreMalo: { es: 'El nombre no sirve para buscar: revisalo en la lista.', en: 'The name doesn\'t work for searching: check it in the list.' },
   nadieConecta: { es: 'Lo encontró, pero no se pudo conectar con ninguno de los que lo tienen.', en: 'Found it, but couldn\'t connect to anyone who has it.' },
+  enCola: {
+    es: (n: number) => n > 1 ? `Lo encontró en ${n} personas, pero ninguna empezó a mandarlo: tienen gente en cola antes. Probá más tarde.` : 'Lo encontró, pero quien lo tiene no empezó a mandarlo: tiene gente en cola antes. Probá más tarde.',
+    en: (n: number) => n > 1 ? `Found it with ${n} people, but none of them started sending it: they have others queued first. Try again later.` : "Found it, but the person who has it didn't start sending it: they have others queued first. Try again later.",
+  },
   seCorto: { es: 'Lo encontró, pero se cortó varias veces. Probá más tarde.', en: 'Found it, but the download dropped several times. Try again later.' },
   pideNoCompartir: {
     es: (f: string) => `Soulseek pide no compartir lo que dice «${f}», y algunos lo esconden.`,
@@ -64,14 +68,23 @@ export function fraseEn(texto: string, frases: string[]): string | null {
 }
 
 /**
+ * Lo que pasó con los intentos de un tema (progress.ts, de los download_failed): `cola`, de quiénes no llegó a empezar nada
+ * (StaleDownloadException: el otro lo tenía en su cola y no empezó a mandarlo); `otros`, cuántos intentos fallaron de otra forma.
+ * Con todo en cola, «no se pudo conectar» era mentira (Los Gardelitos, 14/12: una sola persona, 20 en cola, sin lugar libre).
+ */
+export interface FallosTema { cola: Set<string>; otros: number }
+export const esCola = (error: string) => /stale/i.test(error)
+
+/**
  * Cómo termina un tema que sockseek dio por fallido (`reason`: su failureReason): el estado, el motivo y lo que se lee en la
  * pantalla, con el aviso si su nombre tiene una frase que Soulseek pide no compartir (`frases`). `dudosa`: como arriba.
  */
-export function terminoSinBajar(t: TrackProgress, reason: string, dudosa: boolean, frases: string[]) {
+export function terminoSinBajar(t: TrackProgress, reason: string, dudosa: boolean, frases: string[], fallos?: FallosTema) {
   if (sinBusquedaValida(t, reason, dudosa)) return
   const known = FAILURES[reason]
   t.state = known?.[0] ?? 'fallo'; t.percent = null; t.motivo = reason || null
   t.detail = known ? known[1]() : reason && reason !== 'None' ? T.sockseekDice(reason) : T.noSePudo
+  if (reason === 'AllDownloadsFailed' && fallos?.cola.size && !fallos.otros) t.detail = T.enCola(fallos.cola.size)
   const frase = fraseEn(`${t.artist} ${t.title}`, frases)
   if (frase) t.detail = `${t.detail} ${T.pideNoCompartir(frase)}`
 }

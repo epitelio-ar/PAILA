@@ -47,6 +47,27 @@ const ORDER: Record<PrintKind, number> = { mismo: 0, version: 1, dudoso: 2 }
 const DOUBT_CONTRAST = 0.04
 const DOUBT_SECONDS = 5
 
+/** Menos de 10 s de huella no alcanzan para afirmar nada (ni de un lado ni del otro). */
+const MIN_PRINT = 10 * FRAMES_PER_SECOND
+
+/**
+ * Qué relación tiene un archivo con un tema de la biblioteca según su huella alineada (null: ninguna que mostrar). Un audio de
+ * WhatsApp de 10 s no puede ser «dudoso» de un tema de 3 min (el autor, 14/12: la Bandeja le ofrecía «La Máquina de Picar Carne»
+ * de Almafuerte contra un audio de WhatsApp pedido, con 0 s en común): sin segundos que suenen igual, «dudoso» pide al menos que
+ * los dos duren algo parecido (la mitad o más) y que la huella de cada uno tenga 10 s.
+ */
+export function tipoPorHuella(al: Alignment, durA: number | null, durB: number | null, lenA: number, lenB: number): PrintKind | null {
+  if (lenA < MIN_PRINT || lenB < MIN_PRINT) return null
+  const rel = soundRelation(al, durA, durB, lenA, lenB)
+  if (rel === 'same' || sameAudioLonger(al, durA, durB, lenA, lenB)) return 'mismo'
+  if (rel === 'version') return 'version'
+  if (al.sim < DIFFERENT_SIM) return null
+  const shared = al.matched / FRAMES_PER_SECOND
+  if (shared >= DOUBT_SECONDS) return 'dudoso'
+  const parecidas = durA == null || durB == null || Math.min(durA, durB) >= 0.5 * Math.max(durA, durB)
+  return al.contrast >= DOUBT_CONTRAST && parecidas ? 'dudoso' : null
+}
+
 /**
  * Los temas de la biblioteca que suenan como `print` (la huella comprimida de AcoustID, o ya decodificada). Usa el índice de
  * toda la biblioteca (se arma una vez y queda guardado mientras la biblioteca no cambie: anda con 100.000 temas) y compara
@@ -55,7 +76,7 @@ const DOUBT_SECONDS = 5
  */
 export async function matchByPrint(db: Db, print: string | Uint32Array, opts: MatchOptions = {}): Promise<PrintCandidate[]> {
   const fp = typeof print === 'string' ? decodeFingerprint(print) : print
-  if (fp.length < 10 * FRAMES_PER_SECOND) return [] // menos de 10 s de huella: no se puede afirmar nada
+  if (fp.length < MIN_PRINT) return [] // menos de 10 s de huella: no se puede afirmar nada
   const lib = await libraryPrints(db)
   const prefer = new Set(opts.prefer ?? [])
   const tried = new Map<number, number | null>() // tema → corrimiento que sugirió el índice (null = probar varios)
@@ -72,12 +93,9 @@ export async function matchByPrint(db: Db, print: string | Uint32Array, opts: Ma
       for (let o = -80; o <= 80; o += 4) { const x = bestAlignment(fp, other, o); if (x.matched > al.matched || (x.matched === al.matched && x.sim > al.sim)) al = x }
     }
     const dur = lib.duration(id)
-    const rel = soundRelation(al, opts.duration ?? null, dur, fp.length, other.length)
-    const shared = al.matched / FRAMES_PER_SECOND
-    const same = rel === 'same' || sameAudioLonger(al, opts.duration ?? null, dur, fp.length, other.length)
-    const kind: PrintKind | null = same ? 'mismo' : rel === 'version' ? 'version'
-      : al.sim >= DIFFERENT_SIM && (al.contrast >= DOUBT_CONTRAST || shared >= DOUBT_SECONDS) ? 'dudoso' : null
+    const kind = tipoPorHuella(al, opts.duration ?? null, dur, fp.length, other.length)
     if (!kind) continue
+    const shared = al.matched / FRAMES_PER_SECOND
     out.push({
       fileId: id, kind, similarity: al.sim, contrast: al.contrast, sharedSeconds: Math.round(shared), offsetSeconds: Math.round((al.offset / FRAMES_PER_SECOND) * 10) / 10,
       durationDiff: dur != null && opts.duration != null ? Math.round((dur - opts.duration) * 10) / 10 : null, preferred: prefer.has(id),

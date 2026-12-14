@@ -160,7 +160,14 @@ export class AlbumCheck {
    * Manda los temas que faltan de esos discos a la lista «Faltan o suenan mal» (motivo "falta del disco"). Devuelve cuántos sumó.
    * `reports`: de dónde salen los discos (de fábrica, los de «Discos completos»; Ordenar pasa los que va a juntar).
    */
-  toWanted(wanted: Wanted, keys: string[], reports: AlbumReport[] = this.report().reports): number {
+  /** El informe solo de esos discos (anotar unos pocos no arma el de toda la Música: 0,86 s con la del autor, 14/12). */
+  reportDe(keys: Iterable<string>): AlbumReport[] {
+    const want = new Set(keys)
+    const ch = this.choices()
+    return this.groups().check.filter((g) => want.has(g.key)).map((g) => this.informe(g, ch))
+  }
+
+  toWanted(wanted: Wanted, keys: string[], reports: AlbumReport[] = this.reportDe(keys)): number {
     const want = new Set(keys)
     const before = (this.db.prepare('SELECT COUNT(*) AS n FROM wanted').get() as { n: number }).n
     for (const r of reports) {

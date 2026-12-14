@@ -185,7 +185,8 @@ describe('releases sospechosos y reintentos', () => {
     const pedidos: string[] = []
     const f = async (url: string) => {
       pedidos.push(url)
-      const body = url.includes('/recording/grab-estudio?') ? rec('Embrolos, fatos y paquetes', 'La Renga', 0, [estudio], { id: 'grab-estudio', 'first-release-date': '1991-01-01' })
+      // por el sonido, de a muchos temas en un pedido: rid:(grab-estudio OR …)
+      const body = decodeURIComponent(url).includes('rid:(grab-estudio') ? { recordings: [rec('Embrolos, fatos y paquetes', 'La Renga', 0, [estudio], { id: 'grab-estudio', 'first-release-date': '1991-01-01' })] }
         : { recordings: [rec('Embrolos, fatos y paquetes', 'La Renga', 100, [vivo], { id: 'grab-vivo' })] }
       return { ok: true, status: 200, json: async () => body, arrayBuffer: async () => new ArrayBuffer(0) }
     }

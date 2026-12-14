@@ -102,7 +102,7 @@ export function registerInbox(c: Ctx) {
   let autoHechos = 0
   const state = (): InboxWatchState => ({
     folder: c.setting('inbox_dir'), watching: watcher.watching, queue: watcher.pending, current: watcher.current, lastFullScan: watcher.lastFullScan, auto: auto(), error: tapada ? T.tapaMusica : watcher.error, processed, autoHechos,
-  })
+    porRevisar: watcher.porRevisar().filter((p) => { try { return !inbox.ignored(p) } catch { return false } }) }) // sin lo ignorado
   let pushTimer: ReturnType<typeof setTimeout> | null = null
   const push = () => { if (!pushTimer) pushTimer = setTimeout(() => { pushTimer = null; c.send('inbox:update', state()) }, 300) }
 
@@ -209,7 +209,7 @@ export function registerInbox(c: Ctx) {
   })
   // "Pasar a tu Música": lo que llegó y no tenías (core/inboxadd.ts). Mueve archivos: candado y análisis en pausa; después
   // escanea (así aparecen en la biblioteca) y analiza.
-  pedido('inbox:addPlan', () => { const d = folder(); return c.inboxAdd.plan(d ? flow.results(d).filter((r) => { try { return !inbox.ignored(r.path) } catch { return false } }) : []) })
+  pedido('inbox:addPlan', () => { const d = folder(); return c.inboxAdd.plan(d ? flow.results(d).filter((r) => { try { return !inbox.ignored(r.path) } catch { return false } }) : [], d) })
   pedido('inbox:addApply', async (_e, plan: InboxAddPlan, chosen: string[]) => {
     // con la Bandeja elegida, también saca los ZIP que quedaron sin temas (core/inboxflow.ts, addToMusic)
     const r = await c.withPaused(() => { const d = folder(); return d ? flow.addToMusic(d, c.inboxAdd, plan, chosen) : c.inboxAdd.apply(plan, chosen) })
@@ -227,7 +227,9 @@ export function registerInbox(c: Ctx) {
   const nombres = new TidyNamesRunner(path.join(__dirname, 'tidy-worker.js'))
   wanted.limpios.enHilo((r) => nombres.run({ file: path.join(c.userData, 'paila.db'), idioma: idioma(), rules: r, nombres: true }), (l) => c.send('want:limpios', l))
   pedido('want:criteria', () => criteria())
-  pedido('want:list', (_e, crit?: WantedCriteria, playlistId?: number | null) => {
+  // los nombres oficiales, en el hilo: armarlos acá trababa 2,6 s al entrar a Mejorar calidad (14/12)
+  pedido('want:list', async (_e, crit?: WantedCriteria, playlistId?: number | null) => {
+    await wanted.official?.alDia?.()
     if (crit) {
       const { desde: _, ...casillas } = crit, nuevas = JSON.stringify(casillas)
       // cambian lo que cuenta el estado (el botón del Inicio): que la ventana lo pida de nuevo

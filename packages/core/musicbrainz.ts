@@ -1,17 +1,23 @@
 // Completar tags desde MusicBrainz (y tapas desde Cover Art Archive). Solo se envían artista y título (y la duración) del tema.
 // Respeta el límite de MusicBrainz (1 pedido por segundo, en la fila que comparte todo el programa: online/ritmo.ts) y solo
-// completa lo vacío: nunca pisa un tag (un año de una reedición, sin tildar: mb-anio.ts). Va tema por tema (primero por el sonido,
-// después por el nombre) y guarda en `mb_lookup`: no es una lista del motor común, pero usa su ritmo, su tiempo límite y su corte.
+// completa lo vacío: nunca pisa un tag (un año de una reedición, sin tildar: mb-anio.ts). Va de a tandas de LOTE temas: primero el
+// sonido de cada uno (AcoustID), después las grabaciones reconocidas de toda la tanda en un solo pedido a MusicBrainz, y por el
+// nombre, de a uno, solo lo que el sonido no resolvió (el autor, 14/12: iba a 11 temas por minuto, «falta 1 h»: eran hasta 3
+// pedidos por tema, de a uno). Guarda en `mb_lookup`: no es una lista del motor común, pero usa su ritmo, su tiempo límite y su corte.
 import { visible, type Db } from './db'
 import { normalize } from './duplicates'
-import { ERR, Polite, realFetch, sinConexion, type FetchFn, type HttpRes } from './online/http'
+import { ERR, OnlineCache, Polite, realFetch, sinConexion, type FetchFn, type HttpRes } from './online/http'
 import { Cancelado, Seguidas, conCorte, motivoDeCorte } from './online/motor'
 import { TIEMPO_LIMITE_MS, conLimite } from './online/ritmo'
 import type { Avance } from './online/avance'
 import { anotarFalla } from './fallas'
 import { discoPorCarpeta, type DiscoCandidato } from './mb-carpeta'
 import { LE_FALTA, correccionDeAnio, correccionesDeCompletos } from './mb-anio'
-import { carpetaDe, comoSeLlama, marcarChoques, pistaPara, pistasDe, sinNumero, type Pista, type PistaPropuesta, type ReleaseConPista } from './mb-pista'
+import { carpetasDesparejas, coincidenPorNombre, enLetrasLatinas, pickRelease, resultadoDe, yaSinGrabacion, type MbRecording } from './mb-resultado'
+import { recKey } from './official-findings'
+import type { RecHit } from './online/hits'
+export { enLetrasLatinas, pickRelease }
+import { carpetaDe, comoSeLlama, marcarChoques, pistaPara, sinNumero, type Pista, type PistaPropuesta } from './mb-pista'
 
 export type Confidence = 'alta' | 'media'
 export interface MbResult {
@@ -47,9 +53,6 @@ export type MbStatus = 'ok' | 'sin_resultado' | 'error'
 /** El servicio pidió ir más despacio y no aflojó (ya se esperó y se reintentó: online/http.ts). */
 const despacio = (res: HttpRes) => res.status === 503 || res.status === 429
 
-const GENERIC_TAGS = new Set(['seen live', 'favorites', 'favourite', 'love', 'argentina', 'argentine', 'spanish', 'latin', 'english', 'male vocalists', 'female vocalists', '90s', '80s', '00s', '2000s', '2010s', '70s', 'chill', 'party', 'dance'])
-const LIVEISH = /\b(live|en vivo|vivo|concert|concierto|unplugged|ac[uú]stic[oa]?|session(s)?|bootleg|tribute|tributo|karaoke|remix(es)?|best of|greatest hits|grandes [eé]xitos|hits|recopilaci[oó]n|estadio|club|\d{1,2} de [a-z]+,? \d{4}|\d{2}\/\d{2}\/\d{2,4})\b/i
-const titleCase = (s: string) => s.replace(/\b\p{L}/gu, (c) => c.toUpperCase())
 
 /** Con qué nombre se preguntó (para saber si después cambió). */
 const consulta = (t: { artist: string; title: string }) => `${normalize(t.artist)}|${normalize(t.title)}`
@@ -79,14 +82,7 @@ export class MusicBrainz {
     const res = await this.get(`https://musicbrainz.org/ws/2/recording/?query=${encodeURIComponent(q)}&fmt=json&limit=${limite}`)
     if (!res.ok) throw new Error(despacio(res) ? ERR.despacio('MusicBrainz') : ERR.respondio('MusicBrainz', res.status))
     const data = (await res.json()) as { recordings?: MbRecording[] }
-    const wantA = normalize(artist), wantT = normalize(title)
-    const good = (data.recordings ?? []).filter((r) => {
-      const a = (r['artist-credit'] ?? []).map((c) => c.name ?? c.artist?.name ?? '').join(' ')
-      const sameT = normalize(r.title) === wantT
-      const sameA = normalize(a) === wantA || normalize((r['artist-credit'] ?? [])[0]?.artist?.name ?? '') === wantA || wantA.includes(normalize((r['artist-credit'] ?? [])[0]?.artist?.name ?? '~~'))
-      const lenOk = durationSec == null || r.length == null || Math.abs(r.length / 1000 - durationSec) <= 6
-      return sameT && sameA && lenOk && (r.score ?? 0) >= 80
-    })
+    const good = coincidenPorNombre(data.recordings ?? [], artist, title, durationSec)
     return good.length ? resultadoDe(good) : null
   }
 
@@ -96,14 +92,29 @@ export class MusicBrainz {
    * ninguna se pudo leer.
    */
   async porSonido(ids: string[]): Promise<MbResult | null> {
-    const recs: MbRecording[] = []
-    for (const id of ids.slice(0, 3)) {
-      const res = await this.get(`https://musicbrainz.org/ws/2/recording/${encodeURIComponent(id)}?inc=releases+release-groups+artist-credits+tags+media&fmt=json`)
-      if (res.status === 404) continue
+    return (await this.porSonidoMuchos([ids]))[0]
+  }
+
+  /**
+   * Lo mismo para varios temas en un solo pedido: el buscador de MusicBrainz acepta «esta grabación O aquella» (rid:(a OR b…))
+   * y devuelve cada una con sus discos, sus lugares en cada disco y sus etiquetas, como la búsqueda por nombre (`lookup`). Hasta
+   * POR_PEDIDO grabaciones por pedido (3 por tema, como antes); un pedido por segundo igual, pero de a muchos temas.
+   */
+  async porSonidoMuchos(grupos: string[][]): Promise<(MbResult | null)[]> {
+    const usar = grupos.map((ids) => ids.slice(0, 3))
+    const todas = [...new Set(usar.flat())]
+    const de = new Map<string, MbRecording>()
+    for (let i = 0; i < todas.length; i += POR_PEDIDO) {
+      const parte = todas.slice(i, i + POR_PEDIDO)
+      const q = `rid:(${parte.join(' OR ')})`
+      const res = await this.get(`https://musicbrainz.org/ws/2/recording/?query=${encodeURIComponent(q)}&fmt=json&limit=${POR_PEDIDO}`)
       if (!res.ok) throw new Error(despacio(res) ? ERR.despacio('MusicBrainz') : ERR.respondio('MusicBrainz', res.status))
-      recs.push({ ...(await res.json() as MbRecording), score: 100 })
+      for (const r of ((await res.json()) as { recordings?: MbRecording[] }).recordings ?? []) if (parte.includes(r.id)) de.set(r.id, { ...r, score: 100 })
     }
-    return recs.length ? { ...resultadoDe(recs), sonido: true } : null
+    return usar.map((ids) => {
+      const recs = ids.map((id) => de.get(id)).filter((r): r is MbRecording => !!r)
+      return recs.length ? { ...resultadoDe(recs), sonido: true } : null
+    })
   }
 
   /** Tapa frontal de un release (500 px). null si no hay. */
@@ -167,14 +178,36 @@ export class MusicBrainz {
     // tema, pero se usaban las primeras: "Billie Jean" → "Vietnam"): se pregunta una vez, ahora con las que se llaman como el tema
     const otraVieja = (c: Candidato, k: { status: MbStatus; result: MbResult | null }) => k.status === 'ok' && !!k.result?.sonido && !k.result.porTema && comoSeLlama(c.title, k.result.title) === 'otro'
     const todo = this.candidates().filter((c) => { const k = this.cached(c.id, c); return !k || (opts.retryFailed && k.status === 'error') || sinOriginal(c, k) || sospechosaVieja(k) || sinDiscos(c, k) || sinPistas(c, k) || otraVieja(c, k) || this.sinSonido(c.id) })
-    let done = 0, found = 0, errors = 0, sonidoCaido = 0
+    let done = 0, found = 0, errors = 0, sonidoCaido = 0, mbHechos = 0, sonidoHechos = 0
     const seguidas = new Seguidas()
     const put = this.db.prepare('INSERT INTO mb_lookup (file_id, status, result, looked_at) VALUES (?, ?, ?, ?) ON CONFLICT (file_id) DO UPDATE SET status = excluded.status, result = excluded.result, looked_at = excluded.looked_at')
-    for (const c of todo) {
-      if (isCancelled()) break
-      onProgress({ done, total: todo.length, current: `${c.artist} - ${c.title}`, found })
-      try {
-        // primero por el sonido (la grabación que de verdad es tu archivo); si no lo reconoce, por el nombre
+    // la franja dice de qué depende (online/avance.ts): AcoustID, un tema por pedido; MusicBrainz, de a muchos por el sonido y de a
+    // uno por el nombre. Lo de MusicBrainz se cuenta en pedidos; lo que queda por el nombre se sabe recién después del sonido.
+    const conSonido = !!this.sonidoDe
+    const cache = new OnlineCache(this.db)
+    let mbTotal = Math.ceil(todo.length / LOTE)
+    const avisar = (current: string) => onProgress({ done, total: todo.length, current, found, errors,
+      bySource: { ...(conSonido ? { acoustid: { done: sonidoHechos, total: todo.length } } : {}), musicbrainz: { done: mbHechos, total: Math.max(mbTotal, mbHechos) } } })
+    const anotar = (c: Candidato, r: MbResult | null, falloSonido: boolean) => {
+      // con el nombre con que se preguntó (`q`): si después cambia, se vuelve a preguntar (cached)
+      put.run(c.id, r ? 'ok' : 'sin_resultado', JSON.stringify({ ...r, q: consulta(c), ...(falloSonido ? { sinSonido: true } : {}) }), new Date().toISOString())
+      if (r) found++
+      seguidas.ok()
+    }
+    const fallo = (c: Candidato, e: unknown) => {
+      errors++
+      // sin internet no dice nada del tema: no se anota, y la próxima búsqueda lo pregunta sola (como las demás fuentes)
+      if (!sinConexion(e)) put.run(c.id, 'error', JSON.stringify({ error: (e as Error).message, q: consulta(c) }), new Date().toISOString())
+      if (seguidas.falla(e)) throw new Error(motivoDeCorte(e)) // probablemente sin internet o bloqueados
+    }
+    // 1. el sonido de cada tema de una tanda (AcoustID, a su ritmo; lo ya preguntado sale de online_cache)
+    type Sonido = { c: Candidato; ids: string[]; falloSonido: boolean; saltear: boolean; contado?: true }
+    let parar = false
+    const sonidoDeLote = async (lote: Candidato[]): Promise<Sonido[]> => {
+      const sonido: Sonido[] = []
+      for (const c of lote) {
+        if (parar || isCancelled()) break
+        avisar(`${c.artist} - ${c.title}`)
         // si el reconocimiento por sonido falla, se busca por el nombre y queda marcado: la próxima búsqueda prueba el sonido de nuevo
         let falloSonido = !!this.sonidoDe && sonidoCaido >= 5
         const ids = this.sonidoDe && !falloSonido ? await conLimite(this.sonidoDe(c.id), 'AcoustID', 2 * TIEMPO_LIMITE_MS, corte).then((x) => { sonidoCaido = 0; return x }, (e) => {
@@ -182,24 +215,59 @@ export class MusicBrainz {
           falloSonido = true; sonidoCaido++
           if (!sinConexion(e)) anotarFalla('reconocer el tema por el sonido (AcoustID)', e)
           return [] as string[]
-        }) : []
-        if (falloSonido && this.cached(c.id, c) && this.sinSonido(c.id)) { done++; continue } // ya se buscó por el nombre y el sonido sigue sin andar: queda como estaba
-        const porSonido = ids.length ? await this.porSonido(ids) : null
-        const r = porSonido ? { ...porSonido, porTema: true as const } : await this.lookup(c.artist, c.title, c.duration)
-        // con el nombre con que se preguntó (`q`): si después cambia, se vuelve a preguntar (cached)
-        put.run(c.id, r ? 'ok' : 'sin_resultado', JSON.stringify({ ...r, q: consulta(c), ...(falloSonido ? { sinSonido: true } : {}) }), new Date().toISOString())
-        if (r) found++
-        seguidas.ok()
-      } catch (e) {
-        if (e instanceof Cancelado) break
-        errors++
-        // sin internet no dice nada del tema: no se anota, y la próxima búsqueda lo pregunta sola (como las demás fuentes)
-        if (!sinConexion(e)) put.run(c.id, 'error', JSON.stringify({ error: (e as Error).message, q: consulta(c) }), new Date().toISOString())
-        if (seguidas.falla(e)) throw new Error(motivoDeCorte(e)) // probablemente sin internet o bloqueados
+        }).catch((e) => { if (e instanceof Cancelado) return null; throw e }) : []
+        if (ids === null) break
+        sonidoHechos++
+        // ya se buscó por el nombre y el sonido sigue sin andar: queda como estaba
+        sonido.push({ c, ids, falloSonido, saltear: falloSonido && !!this.cached(c.id, c) && this.sinSonido(c.id) })
       }
-      done++
+      return sonido
     }
-    onProgress({ done, total: todo.length, current: '', found })
+    let siguiente: Promise<Sonido[]> | null = todo.length ? sonidoDeLote(todo.slice(0, LOTE)) : null
+    try {
+    for (let i = 0; siguiente && !isCancelled(); i += LOTE) {
+      const sonido = await siguiente
+      // el sonido de la tanda siguiente mientras MusicBrainz contesta esta: son servicios distintos, cada uno a su ritmo
+      siguiente = i + LOTE < todo.length ? sonidoDeLote(todo.slice(i + LOTE, i + 2 * LOTE)) : null
+      siguiente?.catch(() => {}) // si esta tanda corta la búsqueda, la siguiente no queda como error suelto
+      if (isCancelled()) break
+      // 2. las grabaciones reconocidas de toda la tanda, en un pedido (o pocos)
+      const conIds = sonido.filter((x) => !x.saltear && x.ids.length)
+      let porSonido = new Map<Candidato, MbResult | null>()
+      if (conIds.length) {
+        avisar('')
+        try {
+          const rs = await this.porSonidoMuchos(conIds.map((x) => x.ids))
+          porSonido = new Map(conIds.map((x, k) => [x.c, rs[k]]))
+          mbHechos += Math.ceil(new Set(conIds.flatMap((x) => x.ids.slice(0, 3))).size / POR_PEDIDO)
+        } catch (e) {
+          if (e instanceof Cancelado) break
+          for (const x of conIds) { fallo(x.c, e); x.saltear = true; x.contado = true; done++ }
+        }
+      }
+      // 3. por el nombre, de a uno, solo lo que el sonido no resolvió
+      // lo que Nombres oficiales ya le preguntó a MusicBrainz sin que viniera una grabación así no se pregunta de nuevo
+      const guardado = (c: Candidato) => { const g = cache.get<RecHit[]>('musicbrainz', recKey(c.artist, c.title)); return g?.status === 'ok' && Array.isArray(g.data) ? g.data : null }
+      for (const x of sonido) if (!x.saltear && !porSonido.get(x.c) && yaSinGrabacion(guardado(x.c), x.c.title, x.c.duration)) { anotar(x.c, null, x.falloSonido); x.saltear = true; x.contado = true; done++ }
+      const porNombre = sonido.filter((x) => !x.saltear && !porSonido.get(x.c))
+      mbTotal += porNombre.length
+      let cortado = false
+      for (const x of sonido) {
+        if (isCancelled()) { cortado = true; break }
+        if (x.saltear) { if (!x.contado) done++; continue }
+        const ya = porSonido.get(x.c)
+        if (ya) { anotar(x.c, { ...ya, porTema: true }, x.falloSonido); done++; avisar(''); continue }
+        avisar(`${x.c.artist} - ${x.c.title}`)
+        try { anotar(x.c, await this.lookup(x.c.artist, x.c.title, x.c.duration), x.falloSonido) } catch (e) {
+          if (e instanceof Cancelado) { cortado = true; break }
+          fallo(x.c, e)
+        }
+        mbHechos++; done++
+      }
+      if (cortado) break
+    }
+    } finally { parar = true }
+    avisar('')
     return { looked: done, found, errors }
   }
 
@@ -255,88 +323,7 @@ export class MusicBrainz {
   }
 }
 
+/** Cuántos temas por tanda (el sonido de cada uno, y sus grabaciones de a muchas en un pedido) y cuántas grabaciones por pedido. */
+export const LOTE = 30, POR_PEDIDO = 90
+
 export type Candidato = { id: number; rel: string; artist: string; title: string; duration: number | null; album: string | null; year: string | null; genre: string | null; track: string | null }
-
-interface MbRelease extends ReleaseConPista { id: string; title: string; date?: string; status?: string; 'track-count'?: number; 'release-group'?: { id?: string; 'primary-type'?: string; 'secondary-types'?: string[] } }
-interface MbRecording {
-  id: string; title: string; score?: number; length?: number; 'first-release-date'?: string
-  'artist-credit'?: { name?: string; artist?: { name?: string } }[]; releases?: MbRelease[]; tags?: { name: string; count: number }[]
-}
-
-/** El release más "normal": oficial, álbum o sencillo (no recopilación ni bootleg), el más antiguo. */
-/**
- * ¿Todas las letras del título son latinas? ("WHEN WE ALL FALL ASLEEP…" sí, "Björk" sí, la edición japonesa "ホエン・ウィー…" no). Se
- * prefiere la edición en letras latinas, y un dato en otro alfabeto no entra tildado (revision-internet.ts, criterioMb; 13/11).
- */
-export const enLetrasLatinas = (s: string | null | undefined) => !s || ![...s].some((ch) => /\p{L}/u.test(ch) && !/\p{Script=Latin}/u.test(ch))
-
-export function pickRelease(rs: MbRelease[]): MbRelease | null {
-  if (!rs.length) return null
-  const score = (r: MbRelease) => {
-    let s = 0
-    if (r.status === 'Official') s += 10
-    if (r.status === 'Bootleg') s -= 10
-    const t = r['release-group']?.['primary-type']
-    if (t === 'Album') s += 6; else if (t === 'EP' || t === 'Single') s += 4
-    if ((r['release-group']?.['secondary-types'] ?? []).some((x) => ['Compilation', 'Live', 'Remix', 'DJ-mix', 'Soundtrack'].includes(x))) s -= 6
-    if (LIVEISH.test(r.title)) s -= 7
-    if (enLetrasLatinas(r.title)) s += 8 // antes que la misma edición en otro alfabeto ("bury a friend", Billie Eilish)
-    return s
-  }
-  return [...rs].sort((a, b) => score(b) - score(a) || (a.date ?? '9999').localeCompare(b.date ?? '9999'))[0]
-}
-
-/** De las grabaciones que coinciden (por el nombre o por el sonido): el disco más "normal" entre todas, el año más viejo y el género. */
-function resultadoDe(good: MbRecording[]): MbResult {
-  good.sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-  // el disco se elige entre los de TODAS las grabaciones que coinciden, no solo la mejor puntuada: de un tema de La Renga la
-  // mejor puntuada era la del vivo "Bailando en una pata" (1995) y el de estudio, Esquivando charcos (1991), estaba en otra
-  // (el autor, 05/12). Con puntajes parejos MusicBrainz no ordena por nada útil; las muy por debajo no cuentan.
-  const top = good[0].score ?? 0
-  const parejas = good.filter((r) => (r.score ?? 0) >= top - 5)
-  const rel = pickRelease(parejas.flatMap((r) => r.releases ?? []))
-  const best = (rel && parejas.find((r) => r.releases?.includes(rel))) || good[0]
-  const year = (rel?.date ?? best['first-release-date'] ?? '').slice(0, 4)
-  // el más viejo entre todas las grabaciones que coinciden: cada remasterización es otra grabación con su fecha ("Personal Jesus"
-  // salía 2023 con la de la mejor puntuada; medición del 13/11)
-  const primero = good.map((r) => (r['first-release-date'] ?? '').slice(0, 4)).filter((y) => /^\d{4}$/.test(y)).sort()[0] ?? ''
-  const discos = discosDe(parejas)
-  const tags = (best.tags ?? []).filter((t) => !GENERIC_TAGS.has(t.name.toLowerCase())).sort((a, b) => b.count - a.count)
-  return {
-    mbid: best.id, score: best.score ?? 0, confidence: (best.score ?? 0) >= 95 && good.length >= 1 ? 'alta' : 'media',
-    artist: (best['artist-credit'] ?? []).map((c) => c.name ?? c.artist?.name).join(''), title: best.title,
-    album: rel?.title ?? null, year: /^\d{4}$/.test(year) ? year : null, releaseId: rel?.id ?? null, track: null,
-    genre: tags[0] && tags[0].count >= 1 ? titleCase(tags[0].name) : null,
-    anioOriginal: /^\d{4}$/.test(primero) ? primero : null, todas: true, discos,
-    pistas: pistasDe(parejas.flatMap((r) => (r.releases ?? []).map((x) => ({ ...x, titulo: r.title }))), [rel?.id, ...discos.map((d) => d.id)]),
-    suspicious: !rel || LIVEISH.test(rel.title) || (rel['release-group']?.['secondary-types'] ?? []).some((x) => ['Live', 'Compilation', 'Remix', 'DJ-mix', 'Bootleg'].includes(x)),
-  }
-}
-
-const esRaro = (r: MbRelease) => r.status === 'Bootleg' || LIVEISH.test(r.title) || (r['release-group']?.['secondary-types'] ?? []).some((x) => ['Live', 'Compilation', 'Remix', 'DJ-mix', 'Bootleg'].includes(x))
-/** Los discos de las grabaciones que coinciden, uno por disco (el grupo de ediciones de MusicBrainz), hasta 30. */
-function discosDe(recs: MbRecording[]): DiscoCandidato[] {
-  const vistos = new Map<string, DiscoCandidato>()
-  for (const r of recs.flatMap((x) => x.releases ?? [])) {
-    const grupo = r['release-group']?.id ?? null
-    const d: DiscoCandidato = { id: r.id, titulo: r.title, anio: /^\d{4}/.test(r.date ?? '') ? r.date!.slice(0, 4) : null, grupo, normal: r.status === 'Official' && !esRaro(r) }
-    const k = grupo ?? `${r.title}|${r.id}`
-    const antes = vistos.get(k)
-    // del mismo disco queda la edición oficial más vieja
-    if (!antes || (d.normal && !antes.normal) || (d.normal === antes.normal && (d.anio ?? '9999') < (antes.anio ?? '9999'))) vistos.set(k, d)
-    if (vistos.size >= 30) break
-  }
-  return [...vistos.values()]
-}
-
-/** Carpetas de 3 temas o más, con respuestas guardadas que no dicen todas el mismo disco. */
-function carpetasDesparejas(xs: { c: { rel: string }; k: { status: MbStatus; result: MbResult | null } | null }[]): Set<string> {
-  const discos = new Map<string, { n: number; albums: Set<string> }>()
-  for (const { c, k } of xs) {
-    const d = discos.get(carpetaDe(c.rel)) ?? { n: 0, albums: new Set() }
-    d.n++
-    if (k?.status === 'ok' && k.result?.album) d.albums.add(normalize(k.result.album))
-    discos.set(carpetaDe(c.rel), d)
-  }
-  return new Set([...discos].filter(([, d]) => d.n >= 3 && d.albums.size > 1).map(([k]) => k))
-}

@@ -4,7 +4,7 @@
 // con el lector de listas de @paila/core, el mismo de "Traer una lista" de PAILA.
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Aviso, Barra, Boton, BuscarMusica, Campo, Info, Paso, Pestanas, Pildora, SenalRed, ZonaSoltar, type TonoPildora } from '@paila/diseno'
-import type { Calidad, NapiaList, RunStatus, TandaEstado, TandaItem } from '@paila/shared/napia'
+import type { Calidad, FaseCarpeta, NapiaList, RunStatus, TandaEstado, TandaItem } from '@paila/shared/napia'
 import { esAFondo } from '@paila/shared/napia'
 import { dirImagen, widgetDeezer, type BuscarApi, type ListaHallada, type Marca } from '@paila/shared/buscar'
 import type { ParaReintentar } from './Reintentar'
@@ -68,6 +68,13 @@ const T = textos({
   pegarTexto: { es: 'Pegar texto', en: 'Paste text' },
   unDisco: { es: 'Un disco', en: 'An album' },
   carpetaEntera: { es: (l: string, d: string, t: number) => ` · carpeta entera: ${l} de ${d}${t ? `, ${cant(t, 'trucho', 'truchos')}` : ''}`, en: (l: string, d: string, t: number) => ` · whole folder: ${l} of ${d}${t ? `, ${t} bogus` : ''}` },
+  faseBuscando: { es: (a: string, otro: boolean) => otro ? ` (buscándola como «${a}»)` : ' (buscándola)', en: (a: string, otro: boolean) => otro ? ` (searching for it as “${a}”)` : ' (searching for it)' },
+  faseTurno: { es: ' (esperando turno de Soulseek para buscar)', en: ' (waiting for a turn on Soulseek to search)' },
+  faseCola: {
+    es: (c: string | null) => c ? ` (la encontró: en la cola de quien la tiene, ${c} antes; todavía no empezó a mandarla)` : ' (la encontró: conectando con quien la tiene)',
+    en: (c: string | null) => c ? ` (found it: in the queue of whoever has it, ${c} ahead; it hasn't started sending yet)` : ' (found it: connecting to whoever has it)',
+  },
+  faseBajando: { es: (a: number, p: string) => ` (bajando ${cant(a, 'archivo', 'archivos')}, ${p} %)`, en: (a: number, p: string) => ` (downloading ${a} ${a === 1 ? 'file' : 'files'}, ${p}%)` },
   noSumar: { es: 'No sumar otra', en: "Don't add another" },
   soltaAca: { es: 'Soltá acá tu lista', en: 'Drop your list here' },
   tocaElegir: { es: 'o tocá para elegirla', en: 'or click to choose it' },
@@ -190,6 +197,15 @@ const ESTADO: Record<TandaItem['estado'], { label: string; tone: TonoPildora }> 
   frenada: { get label() { return T.frenada }, tone: 'error' },
 }
 
+/** En qué está el intento de la carpeta entera (core/sockseek/disco-correr.ts, faseDeCorrida). */
+function fraseFase(f: FaseCarpeta | null | undefined): string {
+  if (!f) return ''
+  if (f.tipo === 'buscando') return T.faseBuscando(f.artista, f.otroNombre)
+  if (f.tipo === 'turno') return T.faseTurno
+  if (f.tipo === 'enCola') return T.faseCola(f.cola ? n(f.cola) : null)
+  return T.faseBajando(f.archivos, n(f.porcentaje))
+}
+
 /** Una lista de la tanda: nombre (se puede cambiar mientras espera), cuántos temas, cómo va y sus botones. */
 function FilaTanda({ it, n: num, status, primeraEnEspera, ultimaEnEspera, onTanda, onReintentar }: { it: TandaItem; n: number; status: RunStatus | null; primeraEnEspera: boolean; ultimaEnEspera: boolean; onTanda: (t: TandaEstado) => void; onReintentar: (p: ParaReintentar) => void }) {
   const r = it.resumen
@@ -208,7 +224,7 @@ function FilaTanda({ it, n: num, status, primeraEnEspera, ultimaEnEspera, onTand
           ? <Nombre it={it} onTanda={onTanda} />
           : <b className="ellipsis" title={it.folder ?? undefined}>{it.list.name}</b>}
         <span className="muted small">
-          {temas}{it.reintento ? T.otraBusquedaMin : esAFondo(it.list.source) ? T.aFondoMin : ''}{it.carpeta ? T.carpetaEntera(n(it.carpeta.llegaron), n(it.carpeta.de), it.carpeta.truchos) : ''}
+          {temas}{it.reintento ? T.otraBusquedaMin : esAFondo(it.list.source) ? T.aFondoMin : ''}{it.carpeta ? T.carpetaEntera(n(it.carpeta.llegaron), n(it.carpeta.de), it.carpeta.truchos) + (it.estado === 'bajando' ? fraseFase(it.carpeta.fase) : '') : ''}
           {r && <> · {n(r.bajados)} {T.bajados(r.bajados)}{r.yaEstaban ? `, ${n(r.yaEstaban)} ${T.yaEstaban(r.yaEstaban)}` : ''}{r.yaEnPaila ? `, ${n(r.yaEnPaila)} ${T.yaEnPaila}` : ''}{r.noEncontrados ? `, ${n(r.noEncontrados)} ${T.noEncontrados(r.noEncontrados)}` : ''}{r.noSePudieron ? `, ${n(r.noSePudieron)} ${T.noSePudieron(r.noSePudieron)}` : ''}</>}
           {it.problema && <> · {it.problema}</>}
         </span>

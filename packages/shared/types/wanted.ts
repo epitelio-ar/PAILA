@@ -131,6 +131,8 @@ export interface InboxWatchState {
   processed: number
   /** Cuántos reemplazó solo el modo automático desde que se abrió PAILA. */
   autoHechos: number
+  /** Los archivos que todavía no se revisaron (ruta entera; hasta 300): la Bandeja los muestra aparte mientras compara. */
+  porRevisar?: string[]
 }
 
 export interface InboxPlanItem { path: string; name: string; fileId: number; rel: string; newRel: string; oldGrade: string | null; newGrade: string; inRekordbox: boolean; warnings: string[] }

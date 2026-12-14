@@ -128,7 +128,10 @@ export default function App() {
     const ir = (f: string) => { if (f.startsWith('#')) { setRastroDe({ id: f.slice(1), at: Date.now() }); setPageRaw('sonido') } else if (f.startsWith('?')) { setKind('todo'); setProblem(null); setActivePl(null); setQuery(f.slice(1)); setPageRaw('library') } else { setBandejaDe(f); setPageRaw('inbox') } }
     void window.paila.bandejaPedida().then((f) => { if (f) ir(f) })
     void window.paila.rekordboxPedido().then((f) => { if (f) { setListPath({ path: f, at: Date.now() }); setPageRaw('rekordbox') } })
-    const sinBuscar = alBuscar((q) => ir(`?${q}`)), sinIr = window.paila.onIrBandeja(ir); return () => { sinBuscar(); sinIr() }
+    // desde la pantalla misma (el aviso «NAPIA terminó…»): `detail` es la carpeta, o '' para toda la Bandeja
+    const irDe = (e: Event) => ir((e as CustomEvent<string>).detail ?? '')
+    window.addEventListener('paila:ir-bandeja', irDe)
+    const sinBuscar = alBuscar((q) => ir(`?${q}`)), sinIr = window.paila.onIrBandeja(ir); return () => { sinBuscar(); sinIr(); window.removeEventListener('paila:ir-bandeja', irDe) }
   }, [])
   const eta = useEta(scan || ({ running: false, paused: false, job: null, phase: '', toProbe: 0, probed: 0, startedAt: null } as ScanStatus))
 

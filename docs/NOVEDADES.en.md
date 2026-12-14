@@ -6,6 +6,16 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
      header (the date stays day/month/year). Simple points: short sentences that say what changed and what it's for, no jargon
      and no bold. Leave out what changes nothing for the person using PAILA. npm run version:subir checks both. -->
 
+## 1.1.2 · 14/12/2026: the Inbox and NAPIA albums
+
+- In the Inbox, new music is grouped by album ("New: Artist - Album · 9 tracks"), with one button to move the whole album. You can use it while it keeps comparing what arrived.
+- A whole downloaded album stays together: it goes into your Music in its own folder, and Tidy up doesn't split one track from the rest of the album.
+- The Inbox no longer pairs a track with a short audio clip that has nothing in common with it.
+- NAPIA says what each track is doing: searching, waiting its turn, in the queue of whoever has it, or downloading. If whoever has it doesn't start sending it, it says so instead of "couldn't connect".
+- "Album, year and track" takes about 10 to 15 minutes instead of an hour: it asks MusicBrainz about many tracks at once.
+- "Same audio as…" in the Inbox opens that track, and "NAPIA finished…" takes you to what arrived.
+- The requests and albums screens no longer freeze when they open.
+
 ## 1.1.1 · 14/12/2026: lighter while it works
 
 - Finding official names takes about 20 minutes instead of an hour: Discogs and Deezer only get the tracks the other sources didn't solve. The screen no longer freezes while it searches.

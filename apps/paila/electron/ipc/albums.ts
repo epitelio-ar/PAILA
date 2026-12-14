@@ -59,13 +59,14 @@ export function registerAlbums(c: Ctx) {
   // lo que le falta a cada disco, para «Lo que falta» de Sonido (~0,4 s): se guarda mientras la base no cambie (banco del 14/12)
   c.discosSegunInternet = guardarPorMarca(c.lib.db, () => check().report().reports, { vigencia: 60_000, extra: () => `${!!c.onlineKeys?.().discogs}|${c.useDeezer?.() ?? true}` })
   c.discosSegunInternetLuego = guardarPorMarcaLuego(c.lib.db, async () => (await check().reportLuego(breather(30))).reports, { vigencia: 60_000, extra: () => `${!!c.onlineKeys?.().discogs}|${c.useDeezer?.() ?? true}` })
-  pedido('albums:report', () => check().report())
+  // de a un disco, soltando el proceso entre uno y otro: armado de una vez eran 0,4–0,7 s con la ventana trabada (el autor, 14/12)
+  pedido('albums:report', () => check().reportLuego(breather(30)))
   pedido('albums:pending', () => check().pending())
   pedido('albums:run', (_e, retry: boolean) => {
     return c.jobs.run('albums', T.buscandoListas, async (h) => check().run((p) => h.update(aPanel(p)), h.cancelled, { retry }),
       (r) => T.revisados(r.looked, r.found, r.errors), servicios('albums', c))
   })
-  pedido('albums:choose', (_e, key: string, choice: string | null) => { check().choose(key, choice); return check().report() })
+  pedido('albums:choose', (_e, key: string, choice: string | null) => { check().choose(key, choice); return check().reportLuego(breather(30)) })
   pedido('albums:toWanted', (_e, keys: string[]) => check().toWanted(c.wanted, keys))
   // Ordenar: los discos que va a juntar y les faltan temas (V64; core/ordenar-discos.ts). Buscar es la misma tarea, solo con esos
   pedido('ordenar:discos', () => discosAlOrdenar(c.lib.db, check()))

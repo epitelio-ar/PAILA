@@ -36,6 +36,7 @@ const T = textos({
   fCarpeta: { es: 'que confirmes dónde guardar lo que baja', en: 'you to confirm where to save what it downloads' },
   abrir: { es: 'Abrir NAPIA', en: 'Open NAPIA' },
   ver: { es: 'Ver en NAPIA', en: 'See in NAPIA' },
+  verLlegoTip: { es: 'Ver en la Bandeja lo que llegó de esta lista', en: 'See in the Inbox what arrived from this list' },
   verTip: { es: 'Trae NAPIA adelante, por si querés ver cada tema o parar la bajada', en: 'Brings NAPIA to the front, in case you want to see each track or stop the download' },
 })
 
@@ -80,7 +81,18 @@ export default function NapiaBanda({ e }: { e: EstadoNapia | null }) {
       </div>
     )
   }
-  if (e?.fin) return <div className="son-banda son-quieta small" role="status"><span>{e.fin.cortada ? T.cortada(e.fin.lista) : T.termino(e.fin.lista, e.fin.bajados, e.fin.noConseguidos)}<Info tip={T.napiaTip} /></span></div>
+  // tocarlo lleva a lo que llegó: la Bandeja con esa carpeta (el autor, 14/12: lo tocaba y no pasaba nada)
+  if (e?.fin) {
+    const fin = e.fin, verLlego = () => window.dispatchEvent(new CustomEvent('paila:ir-bandeja', { detail: fin.carpeta ?? '' }))
+    return (
+      <div className="son-banda son-quieta small" role="status">
+        <span>
+          <button className="link" onClick={verLlego} title={T.verLlegoTip}>{fin.cortada ? T.cortada(fin.lista) : T.termino(fin.lista, fin.bajados, fin.noConseguidos)}</button>
+          <Info tip={T.napiaTip} />
+        </span>
+      </div>
+    )
+  }
   return <div className="son-banda son-quieta small muted" role="status"><span>{T.sinNada}<Info tip={T.napiaTip} /></span></div>
 }
 

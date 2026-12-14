@@ -168,3 +168,7 @@
 .exportar-op { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
 .exportar-op:hover, .exportar-op:focus-visible { background: var(--hover, rgba(127,127,127,.12)); }
 .son-sub { margin: var(--sp-3) 0 var(--sp-2); font-size: var(--fs-md); }
+/* Bandeja: un disco nuevo (lo que llegó junto) y lo que todavía se compara (14/12) */
+.bj-disco { margin: var(--sp-2) 0; }
+.bj-disco-tema { min-height: 0; padding: 3px 14px 3px 28px; }
+.bj-comparando { margin: 0 0 var(--sp-4); padding-left: 18px; }

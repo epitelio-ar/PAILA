@@ -23,7 +23,8 @@ export interface EstadoNapia {
   falta: 'sockseek' | 'cuenta' | 'carpeta' | null
   ultimos: UltimoNapiaVista[]
   /** Cómo terminó la última lista. */
-  fin: { lista: string; bajados: number; noConseguidos: number; hora: number; cortada: boolean } | null
+  /** `carpeta`: donde quedó lo que bajó esa lista (para ir a verlo en la Bandeja), si existe. */
+  fin: { lista: string; bajados: number; noConseguidos: number; hora: number; cortada: boolean; carpeta?: string | null } | null
   /** Un problema que frena a NAPIA (Soulseek no contesta, la cuenta, el router), en palabras. */
   problema?: string | null
 }

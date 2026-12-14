@@ -6,6 +6,16 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
      frases cortas que digan qué cambió y para qué sirve, sin jerga ni negritas (si hace falta una palabra técnica,
      explicarla). Lo que no le cambia nada a quien usa PAILA no va. Después: npm run version:subir -- X.Y.Z -->
 
+## 1.1.2 · 14/12/2026: la Bandeja y los discos de NAPIA
+
+- En la Bandeja, la música nueva se ve agrupada por disco ("Nuevo: Artista - Disco · 9 temas"), con un botón para pasarlo entero. Se puede usar mientras sigue comparando lo que llegó.
+- Un disco bajado entero queda junto: pasa a tu Música en su carpeta, y Ordenar no separa un tema suelto del resto del disco.
+- La Bandeja ya no empareja un tema con un audio cortito que no tiene nada en común.
+- NAPIA dice en qué está cada tema: buscando, esperando turno, en la cola de quien lo tiene o bajando. Si quien lo tiene no empieza a mandarlo, lo dice en vez de "no se pudo conectar".
+- "Disco, año y pista" tarda unos 10 a 15 minutos en vez de una hora: le pregunta a MusicBrainz de a muchos temas juntos.
+- "Es el mismo audio que…" en la Bandeja abre ese tema, y "NAPIA terminó…" lleva a lo que llegó.
+- La pantalla de pedidos y la de discos ya no se traban al abrir.
+
 ## 1.1.1 · 14/12/2026: más liviana mientras trabaja
 
 - Buscar nombres oficiales tarda unos 20 minutos en vez de una hora: Discogs y Deezer solo reciben los temas que las otras fuentes no resolvieron. La pantalla ya no se traba mientras busca.

@@ -20,7 +20,7 @@ import type { ProblemKind, RunStatus, TrackProgress, TrackState } from '@paila/s
 import { textos } from '@paila/shared/idioma'
 import { anuncioDe, notaAnticipada } from './anuncio'
 import { candidatosDe, falloDeDatos, type EventoIntento } from './intento'
-import { terminoSinBajar } from './busqueda-valida'
+import { esCola, terminoSinBajar, type FallosTema } from './busqueda-valida'
 export { fraseEn } from './busqueda-valida'
 
 // Lo que se ve en la pantalla de NAPIA. Los patrones de abajo (en inglés) son lo que escribe sockseek: no se traducen.
@@ -102,6 +102,8 @@ export class Progress {
   /** Lo que se estaba buscando cuando se cortó la conexión o Soulseek pidió esperar: si vuelve vacío, se reintenta. */
   private dudosas = new WeakSet<TrackProgress>()
   busquedaDudosa() { for (const t of this.rows) if (t.state === 'buscando') this.dudosas.add(t) }
+  /** Los intentos fallidos de cada tema: si todos quedaron en la cola del otro, lo dice así (busqueda-valida.ts, FallosTema). */
+  private fallos = new WeakMap<TrackProgress, FallosTema>()
   /** Cuándo empezó a bajar cada tema de su fuente de ahora (para `msBajada`). */
   private desde = new WeakMap<TrackProgress, number>()
   /** sockseek 4.0: cada tema tiene su número (jobId) desde el primer aviso. */
@@ -167,7 +169,16 @@ export class Progress {
         return true
       }
       // sockseek 3.1.0-napia.5: un intento que falló (después prueba con el resultado siguiente)
-      case 'download_failed': { const t = this.track(d); const e = t && falloDeDatos(t, d); if (e) this.avisar(e); return false }
+      case 'download_failed': {
+        const t = this.track(d); const e = t && falloDeDatos(t, d)
+        if (t && e?.tipo === 'fallo') {
+          const f = this.fallos.get(t) ?? { cola: new Set<string>(), otros: 0 }
+          if (esCola(e.error)) f.cola.add(e.usuario); else f.otros++
+          this.fallos.set(t, f)
+        }
+        if (e) this.avisar(e)
+        return false
+      }
       case 'download_progress': {
         const t = (typeof d.jobId === 'string' ? this.porJob.get(d.jobId) : undefined) ?? (typeof d.totalBytes === 'number' ? this.bySize.get(d.totalBytes) : undefined)
         if (!t || t.state !== 'bajando' || typeof d.percent !== 'number') return false
@@ -209,7 +220,7 @@ export class Progress {
       else { t.state = 'yaEstaba'; t.path = (d.downloadPath as string) ?? null; t.detail = null }
       t.percent = null
     } else if (outcome === 'Failed') {
-      terminoSinBajar(t, String(d.failureReason ?? ''), this.dudosas.has(t), this.frasesBloqueadas)
+      terminoSinBajar(t, String(d.failureReason ?? ''), this.dudosas.has(t), this.frasesBloqueadas, this.fallos.get(t))
     } else if (outcome === 'Cancelled') { t.state = 'cancelado'; t.percent = null }
     else if (/download/i.test(phase)) { t.state = 'bajando'; t.percent ??= 0 }
     else if (/search|queue|wait/i.test(phase) && t.state === 'espera') t.state = 'buscando'

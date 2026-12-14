@@ -38,7 +38,19 @@ export interface DiscoPedido { artista: string; titulo: string; edicion: Edicion
 /** Cómo salió el primer intento (la carpeta entera de una persona). */
 export interface IntentoCarpeta { llegaron: number; truchos: number; de: number
   /** Los temas que llegaron con la carpeta entera ("artista|título" en minúscula): en la lista se ven como bajados, no "ya estaba". */
-  temas?: string[] }
+  temas?: string[]
+  /** En qué está mientras corre (core/sockseek/disco-correr.ts, faseDeCorrida); sin esto, «carpeta entera: 0 de 12» parecía clavado. */
+  fase?: FaseCarpeta | null }
+
+/**
+ * Lo que está haciendo el intento de la carpeta entera: buscándola (con qué nombre de artista), esperando turno de Soulseek,
+ * en la cola de quien la tiene (cuántos antes) o bajándola (cuántos archivos van y el avance).
+ */
+export type FaseCarpeta =
+  | { tipo: 'buscando'; artista: string; otroNombre: boolean }
+  | { tipo: 'turno' }
+  | { tipo: 'enCola'; cola: number | null }
+  | { tipo: 'bajando'; archivos: number; porcentaje: number }
 
 /** Lo que encontró la búsqueda. `sinMusicbrainz`: MusicBrainz no contestó, así que puede haber más ediciones (no se elige sola). */
 export interface BusquedaDisco { ediciones: EdicionDisco[]; sinMusicbrainz: boolean }

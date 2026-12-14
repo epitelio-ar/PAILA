@@ -91,11 +91,16 @@ export function InboxPlanModal({ onClose, onDone }: { onClose: () => void; onDon
  * vista previa (adónde va cada uno, en la carpeta Recibidos de tu Música); al confirmar se mueven, quedan en el Historial
  * y se pueden deshacer (vuelven a la Bandeja). Después PAILA los escanea y los analiza como a cualquier tema.
  */
-export function InboxAddModal({ onClose, onDone }: { onClose: () => void; onDone: (r: ResultadoTanda) => void }) {
+/** `solo`: solo esos archivos (un disco de la Bandeja, con su botón «Pasar el disco»); sin `solo`, todo lo nuevo. */
+export function InboxAddModal({ onClose, onDone, solo }: { onClose: () => void; onDone: (r: ResultadoTanda) => void; solo?: string[] }) {
   const [plan, setPlan] = useState<InboxAddPlan | null>(null)
   const [off, setOff] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
-  useEffect(() => { window.paila.inboxAddPlan().then(setPlan).catch((e) => { toast(clean(e), 'error'); onClose() }) }, [onClose])
+  const soloClave = solo?.join('\n')
+  useEffect(() => {
+    const quiero = soloClave ? new Set(soloClave.split('\n')) : null
+    window.paila.inboxAddPlan().then((p) => setPlan(quiero ? { ...p, items: p.items.filter((x) => quiero.has(x.path)) } : p)).catch((e) => { toast(clean(e), 'error'); onClose() })
+  }, [onClose, soloClave])
   const chosen = plan ? plan.items.filter((x) => !off.has(x.path)) : []
   const flip = (p: string) => setOff((s) => { const o = new Set(s); if (o.has(p)) o.delete(p); else o.add(p); return o })
 

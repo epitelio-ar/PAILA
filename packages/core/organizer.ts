@@ -15,6 +15,7 @@ import type { OrganizeBatch, OrganizeOptions, OrganizePlan, OrganizeResult } fro
 import { textos } from '@paila/shared/idioma'; import { generoPrincipal } from '@paila/shared/generos'
 import { extrasFor } from './organizer-extras'
 import { unificarCarpetas } from './organizer-unificar'
+import { discoJunto } from './organizer-disco-junto'
 import { inRekordbox } from './rbmoving'
 import { anioDe, anioPorDisco, carpetaSegura, numeroDe, firstOfList, officialSpelling, wholeNames } from './organizer-names'
 import { dejadosDe } from './estado-dejar'; import { conFuturo } from './organizer-futuro'; import { carpetasDelDisco, clave } from './mayusculas-disco'; import { anotarCreadas, faltanPorDisco, podar, vaciarOrigen } from './restos'; import { ahora } from './reloj'
@@ -153,6 +154,7 @@ export class Organizer {
     const dejados = dejadosDe(this.db, 'carpetas') // "Dejar como está" (core/estado.ts): no se mueve, pero su lugar sigue ocupado
     const whole = wholeNames(this.db, rows); for (const r of rows) r.whole = whole // "Earth, Wind & Fire" no se corta en la coma
     unificarCarpetas(rows, whole, officialSpelling(this.db, rows)) // una carpeta por artista y por disco (organizer-unificar.ts)
+    discoJunto(rows, (r) => !!setReason(r.rel, r.duration, r) || !!quietos?.has(r.id)) // un disco que llegó junto queda junto (organizer-disco-junto.ts)
     const taken = new Set(rows.map((r) => `${r.rootId}|${r.rel.toLowerCase()}`)) // destinos ocupados (por otro tema o por el mismo)
     const planned = new Set<string>()
     // quién va a cada destino: para avisar antes con quién choca un "(2)" (casi siempre es el mismo tema repetido)
