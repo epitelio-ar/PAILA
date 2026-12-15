@@ -61,6 +61,8 @@
     "tar": "$tar",
     "minimatch@^10.0.0": "$minimatch",
     "minimatch@^9.0.0": "$minimatch",
-    "@electron/asar": "$@electron/asar"
+    "@electron/asar": "$@electron/asar",
+    "semver@^6.0.0": "^6.3.2",
+    "semver@^7.0.0": "^7.8.6"
   }
 }

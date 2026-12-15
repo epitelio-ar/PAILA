@@ -382,7 +382,7 @@ MIT: 297 · Apache-2.0: 29 · ISC: 25 · BSD-3-Clause: 10 · BlueOak-1.0.0: 7 ·
 | rollup | 4.64.9 | MIT |
 | sanitize-filename | 1.6.5 | WTFPL OR ISC |
 | sax | 1.6.1 | BlueOak-1.0.0 |
-| semver | 6.3.1 | ISC |
+| semver | 7.8.6 | ISC |
 | semver-compare | 1.0.0 | MIT |
 | serialize-error | 7.0.1 | MIT |
 | shebang-command | 2.0.0 | MIT |
