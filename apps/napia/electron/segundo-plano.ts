@@ -74,12 +74,8 @@ export function prepararSegundoPlano({ abrir, info, opciones }: { abrir: () => v
   // mientras se comparta, la conexión no se apaga por quieta (servidor.ts, `fijo`)
   mantenerPrendida(() => sp.quedaPrendida)
   // el ícono sigue a la conexión: la echaron (la misma cuenta en otro programa) o se cayó
-  servidorSockseek((e: EstadoServidor) => {
-    if (!sp.enBandeja) return
-    const c: Conexion = e === 'listo' ? 'ok' : e === 'arrancando' ? 'conectando' : 'sin'
-    if (e !== 'apagado') tray?.setToolTip(c === 'ok' ? T.compartiendo : c === 'sin' ? T.sin : T.conectando)
-    conexion = c
-  })
+  // con la ventana abierta o cerrada: el ícono está mientras se comparte (iconoVisible) y dice cómo está la conexión
+  servidorSockseek((e: EstadoServidor) => sp.alCambiarConexion(e === 'listo' ? 'ok' : e === 'arrancando' ? 'conectando' : 'sin'))
   const arranque = () => {
     // en la instalada con --napia, el mismo motor abre PAILA: hay que pasarle también --napia; la portable no se registra (su carpeta es temporal)
     if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return
@@ -90,6 +86,7 @@ export function prepararSegundoPlano({ abrir, info, opciones }: { abrir: () => v
   // cambió lo que se comparte con la ventana abierta: el arranque con Windows, y si se dejó de compartir se suelta la conexión
   siCambiaCompartir(() => {
     arranque()
+    sp.alCambiarCompartir()
     if (!sp.quedaPrendida) servidorSockseek().programarQuieto()
   })
   return sp

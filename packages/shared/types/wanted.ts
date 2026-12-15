@@ -61,7 +61,7 @@ export interface WantedItem {
   otraVersion?: boolean
 }
 
-export interface WantedExport { text: string; count: number; marked: number }
+export interface WantedExport { text: string; count: number; marked: number; /** los que no se mandaron solos (core/no-se-manda.ts) */ afuera?: number }
 /**
  * txt y csv: para vos (una planilla); sockseek-txt y sockseek-csv: para sockseek (el que baja de Soulseek); napia-csv: el de
  * sockseek con la nota de tu copia, para que NAPIA se quede solo con una claramente mejor ("Bajar con NAPIA").

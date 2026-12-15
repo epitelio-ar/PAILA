@@ -88,12 +88,18 @@
 
 
 .side-foot { border-top: 1px solid var(--line); padding: var(--sp-2); background: var(--panel); }
-/* Ventana baja (pantallas al 150 % o más, o una laptop): la parte de abajo fija se comía casi toda la altura y arriba quedaba un
-   cuadradito con scroll de cinco renglones (la Biblioteca ni se veía). Ahí la barra entera scrollea junta. */
+/* Ventana baja (una notebook, o la pantalla al 150 %): el pie es un solo renglón (Historial, Papelera, Configuración) y queda fijo;
+   los renglones se aprietan un poco para que la barra entre sin scroll (barraLateral.ts, TOPE_BARRA). Antes la barra entera
+   scrolleaba junta y el pie se iba de la vista (14/12). */
 @media (max-height: 760px) {
-  .side { overflow-y: auto; overflow-x: hidden; }
-  .side-scroll { flex: none; overflow: visible; }
+  .side .side-item { min-height: 22px; padding-top: 1px; padding-bottom: 1px; line-height: 1.3; } /* .side: gana a marco.css */
+  .side .side-group { margin-top: 2px; }
+  .side .side-group-title { padding-top: 2px; padding-bottom: 2px; }
+  .side-scroll { padding-top: var(--sp-1); padding-bottom: var(--sp-1); }
+  .side-porpartes { margin-top: var(--sp-1); padding-top: var(--sp-1); }
 }
+/* el primer título de grupo de una pestaña (Armar) no lleva raya arriba: no separa nada */
+.side-seccion > .side-porpartes:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
 .status { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .status.ok { background: var(--ok); }
 .status.off { background: var(--k-excluir); }

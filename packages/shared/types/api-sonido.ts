@@ -54,11 +54,14 @@ export interface ResumenSonido {
     /** Archivos esperando que la Bandeja los revise. */
     revisando: number
   }
+  /** Lo de «Suenan mal» que no se manda solo a NAPIA (no se puede conseguir así), por motivo. Se puede mandar a mano (`calidadAfuera`). */
+  noSeMandan: { n: number; grupos: { motivo: string; temas: { key: string; artist: string; title: string }[] }[] }
   /** La carpeta que vigila la Bandeja (null: ninguna). */
   bandeja: string | null
 }
 
-export type QueMandar = 'calidad' | 'faltan'
+/** `calidadAfuera`: lo de «Suenan mal» que PAILA no manda solo (no-se-manda.ts), a mano igual. */
+export type QueMandar = 'calidad' | 'faltan' | 'calidadAfuera'
 
 export interface SonidoApi {
   sonidoResumen(): Promise<ResumenSonido>

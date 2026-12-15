@@ -26,10 +26,16 @@ export interface DepsSegundoPlano {
   bandeja: (visible: boolean, conexion: Conexion) => void
 }
 
+/** El ícono de la bandeja está mientras se comparte, con la ventana abierta o cerrada (como Discord o Spotify; el autor, 1.1.4:
+ * «el ícono se desaparece cuando abrís NAPIA»). Saliendo, nunca. */
+export const iconoVisible = (comparte: boolean, saliendo: boolean): boolean => comparte && !saliendo
+
 export class SegundoPlano {
-  /** Sin ventana, compartiendo (el ícono de la bandeja está puesto). */
+  /** Sin ventana, compartiendo (sigue en segundo plano). */
   enBandeja = false
   private saliendo = false
+  /** Cómo está la conexión, para el ícono (con la ventana abierta también). */
+  private conexion: Conexion = 'conectando'
   private prendiendo: Promise<boolean> | null = null
 
   constructor(private readonly d: DepsSegundoPlano) {}
@@ -41,10 +47,19 @@ export class SegundoPlano {
   }
 
   private async conectar() {
-    this.d.bandeja(true, 'conectando')
+    this.conexion = 'conectando'; this.icono()
     const ok = await this.asegurar()
-    if (this.enBandeja && !this.saliendo) this.d.bandeja(true, ok ? 'ok' : 'sin')
+    if (this.enBandeja && !this.saliendo) { this.conexion = ok ? 'ok' : 'sin'; this.icono() }
   }
+
+  /** Pone o saca el ícono según la regla (iconoVisible): una sola llamada por cambio; quien dibuja no crea dos. */
+  icono() { this.d.bandeja(iconoVisible(this.d.comparte(), this.saliendo), this.conexion) }
+
+  /** Cambió la conexión (la ventana abierta usa la misma): el ícono lo dice. */
+  alCambiarConexion(c: Conexion) { this.conexion = c; this.icono() }
+
+  /** Cambió lo que se comparte (empezar o dejar de compartir con la ventana abierta): el ícono aparece o se va. */
+  alCambiarCompartir() { this.icono() }
 
   /** Se cerró la última ventana: 'bandeja' si hay algo que compartir (sigue en segundo plano), si no 'salir'. */
   alCerrarVentana(): 'bandeja' | 'salir' {
@@ -59,25 +74,27 @@ export class SegundoPlano {
     return this.alCerrarVentana()
   }
 
-  /** Se abrió la ventana (desde la bandeja o abriendo NAPIA de nuevo): usa la misma conexión; el ícono sobra. */
+  /** Se abrió la ventana (al arrancar, desde la bandeja o abriendo NAPIA de nuevo): usa la misma conexión; el ícono queda si se comparte. */
   alAbrirVentana() {
-    if (!this.enBandeja) return
+    const estaba = this.enBandeja
     this.enBandeja = false
-    this.d.bandeja(false, 'ok')
+    // venía de la bandeja: el ícono ya estaba y se queda (sin preguntar de nuevo); al arrancar, lo pone el programa después de dibujar (icono())
+    if (estaba) this.icono()
   }
 
   /** Cambió lo que se comparte con la ventana abierta: si ya no hay nada, no se queda en segundo plano. */
   get quedaPrendida(): boolean { return this.d.comparte() }
 
-  /** «Dejar de compartir» desde la bandeja: se cierra la conexión y el programa (no queda nada para hacer sin ventana). */
-  async dejarDeCompartir() { await this.salir() }
+  /** «Dejar de compartir» desde la bandeja: sin ventana se cierra la conexión y el programa (no queda nada para hacer); con la
+   * ventana abierta, NAPIA sigue y el ícono se va (alCambiarCompartir, cuando se guarda que ya no se comparte). */
+  async dejarDeCompartir() { if (this.enBandeja) await this.salir(); else this.icono() }
 
   /** «Salir»: cierra limpio la conexión y el programa. */
   async salir() {
     if (this.saliendo) return
     this.saliendo = true
     this.enBandeja = false
-    this.d.bandeja(false, 'ok')
+    this.icono()
     try { await this.d.apagar() } catch { /* el programa se cierra igual: will-quit mata lo que quede */ }
     this.d.salir()
   }

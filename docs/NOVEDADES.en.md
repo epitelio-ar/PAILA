@@ -6,6 +6,20 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
      header (the date stays day/month/year). Simple points: short sentences that say what changed and what it's for, no jargon
      and no bold. Leave out what changes nothing for the person using PAILA. npm run version:subir checks both. -->
 
+## 1.1.5 · 14/12/2026: tidier Settings, redesigned NAPIA and a table that fits on a laptop
+
+- Settings is organized in seven categories, with a search box. The left bar fits whole on a laptop screen, no scrolling.
+- The track table fits whole on a laptop: every column in view, no sideways bar. Artist and title take the spare room.
+- In a track's details, "See the grid full size" opens it in Now playing, paused on the first beat.
+- In Now playing, the close-up waveform shows as soon as it's ready, also on long mixes and with the track paused.
+- Cut-off titles (for example "…on Bike Day" instead of "…on Bicycle Day") are proposed in full in Official names.
+- Improve quality no longer offers the impossible: what is already at the top of its format stays out, with "Send to NAPIA anyway" if you want it.
+- NAPIA has five sections on the left: Search, Downloading, History, Sharing and Settings. The download progress shows from any of them.
+- Sharing in NAPIA has simple levels (Little, Normal, A lot or Custom), and it can be changed while downloading: it applies when it finishes.
+- NAPIA's History shows each batch folded, with what arrived, what couldn't be found and how to search for it another way.
+- NAPIA remembers for two weeks what nobody had on Soulseek, and downloading a whole album adds the complete folder.
+- NAPIA checks for new versions when it opens, shows the download right away and tries up to four simpler searches when a track doesn't show up.
+
 ## 1.1.4 · 14/12/2026: smoother, new grid and always sharing
 
 - PAILA runs smoother: Home, Genres, History, Organize and the collection check no longer freeze the window.

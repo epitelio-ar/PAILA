@@ -245,9 +245,6 @@ kbd { font: inherit; font-size: var(--fs-sm); background: var(--panel-3); border
 .energia-marcar .chip:hover { background: var(--hover); }
 .energia-marcar .chip.on { background: var(--acento); border-color: var(--acento); color: var(--acento-texto); }
 
-/* Configuración: el índice de secciones (lleva a cada una) y las anclas, con aire arriba al llegar */
-.cfg-indice { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 2px 0 var(--sp-4); font-size: var(--fs-sm); }
-.page h4[id^="cfg-"], .cfg-ancla { scroll-margin-top: 14px; }
 /* Chequeo (Chequeo.tsx): un renglón por control, con su ícono de estado; el aviso que aparece solo (AvisoChequeo.tsx) usa la tarjeta de versión nueva */
 .chq-lista { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 14px; max-width: 860px; }
 .chq-fila { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--borde); border-radius: var(--r-md); background: var(--superficie-2); }
@@ -286,19 +283,3 @@ kbd { font: inherit; font-size: var(--fs-sm); background: var(--panel-3); border
 .trackid-fila.set { grid-template-columns: 64px 1fr 110px 86px; }
 .trackid-sets { display: flex; flex-direction: column; gap: 12px; }
 .cols-menu .cols-vista-dj { margin-bottom: 6px; }
-
-/* Configuración: barra fija con el filtro y el índice, y secciones que se pliegan */
-.cfg { scroll-padding-top: 96px; }
-.cfg-barra { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: 0 calc(-1 * var(--sp-6)) var(--sp-3); padding: var(--sp-2) var(--sp-6) var(--sp-2); border-bottom: 1px solid var(--line); }
-.cfg-filtro input { flex: 1; max-width: 360px; }
-.cfg-barra .cfg-indice { margin: var(--sp-1) 0 0; }
-.cfg-sec { border-bottom: 1px solid var(--line-soft); scroll-margin-top: 90px; }
-.cfg-sec > summary { cursor: pointer; padding: var(--sp-3) 0; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 700; }
-.cfg-sec[open] > summary { color: var(--text); }
-.cfg-sec .cfg-cuerpo { padding-bottom: var(--sp-4); }
-/* el título ya está en el renglón de la sección: el de adentro no se repite */
-.cfg-sec .cfg-cuerpo > h4:first-child, .cfg-sec .cfg-cuerpo > :first-child > h4:first-child { display: none; }
-.cfg-sec[hidden] { display: none; }
-@media (max-height: 640px) { .cfg-barra .cfg-indice { flex-wrap: nowrap; overflow-x: auto; } }
-.cfg-barra .cfg-indice .link { white-space: nowrap; }
-.cfg-barra .cfg-filtro { margin: 0; }

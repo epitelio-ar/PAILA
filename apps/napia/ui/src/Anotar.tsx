@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Boton, Cabecera, Ventana } from '@paila/diseno'
 import { textos } from '@paila/shared/idioma'
+import { SECCIONES, type Seccion } from './secciones'
 
 const T = textos({
   anotar: { es: 'Anotar', en: 'Note' },
@@ -15,18 +16,16 @@ const T = textos({
   cancelar: { es: 'Cancelar', en: 'Cancel' },
   guardada: { es: 'Nota guardada', en: 'Note saved' },
   noSePudo: { es: 'No se pudo guardar la nota', en: "The note couldn't be saved" },
-  bajar: { es: 'Bajar', en: 'Download' },
-  historial: { es: 'Historial', en: 'History' },
 })
 
-export default function Anotar({ vista }: { vista: 'bajar' | 'historial' }) {
+export default function Anotar({ vista }: { vista: Seccion }) {
   const [abierta, setAbierta] = useState(false)
   const [texto, setTexto] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
   const ocupada = useRef(false)
   const pantalla = useRef('')
-  pantalla.current = vista === 'historial' ? T.historial : T.bajar
+  pantalla.current = SECCIONES.find((s) => s.key === vista)?.label ?? ''
 
   // la captura se saca antes de abrir la cajita, para que no salga tapada por ella
   const abrir = async () => {

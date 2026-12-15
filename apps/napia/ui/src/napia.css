@@ -2,16 +2,11 @@
 @import '@paila/diseno/estilos.css';
 @import '@paila/diseno/base.css';
 
-.napia { height: 100%; display: flex; flex-direction: column; }
-.napia-cab { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--borde); background: var(--trama), var(--superficie); }
-.napia-cab img { width: 46px; height: 46px; transform: rotate(-5deg); filter: drop-shadow(2px 2px 0 #000); }
 /* la nariz de la pantalla vacía (Historial, assets/nariz.png): 800 px de alto, mostrada a 300, así al 125 % no se ve pixelada (08/12) */
 /* la pantalla vacía (PantallaVacia) acomodada como en PAILA: dibujo, título y texto uno abajo del otro, al centro */
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px 24px; text-align: center; color: var(--texto-tenue); }
 .empty-state b { color: var(--texto); font-size: var(--fs-lg); }
 .empty-state img { height: 300px; width: auto; max-width: 60%; }
-.napia-cab h1 { font: 32px/1 var(--font-titulo); letter-spacing: .04em; color: var(--acento); -webkit-text-stroke: 1px #000; paint-order: stroke fill; text-shadow: 2px 2px 0 #000; }
-.napia-main { flex: 1; overflow: auto; padding: var(--sp-4) var(--sp-5) var(--sp-6); width: 100%; max-width: 980px; margin: 0 auto; }
 
 .preparar p { margin: 0 0 var(--sp-2); line-height: var(--lh-suelto); }
 .pasos-cortos { margin: var(--sp-2) 0 var(--sp-3); padding-left: 20px; line-height: var(--lh-suelto); }
@@ -40,15 +35,13 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 .fin { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
 .fin .row { margin-top: var(--sp-1); }
 .filas { max-height: 460px; overflow: auto; margin-top: 0; }
-/* "Buscar de otra forma" pegado arriba de la lista de temas, cuando alguno no llegó */
-.faltan-barra { display: flex; align-items: center; gap: var(--sp-3); justify-content: space-between; padding: var(--sp-2) var(--sp-3); margin: var(--sp-1) 0; border: 1px dashed var(--borde); border-radius: var(--r-md); background: var(--superficie-2); }
 .detalle { margin-top: var(--sp-3); }
 .puerto .guia { margin-top: var(--sp-3); }
 .puerto .firewall p { margin: var(--sp-2) 0; line-height: var(--lh-suelto); }
 .comando { background: var(--superficie-2); border: 1px solid var(--borde); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); margin: 0 0 var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-xs); white-space: pre-wrap; word-break: break-all; user-select: all; }
 .registro { max-height: 260px; overflow: auto; background: var(--superficie-2); border: 1px solid var(--borde); border-radius: var(--r-md); padding: var(--sp-3); font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--texto-suave); white-space: pre-wrap; word-break: break-all; }
 
-/* la tanda (paso 1): una fila por lista */
+/* la tanda (Bajando): una fila por lista */
 .tanda { border: 1px solid var(--borde); border-radius: var(--r-md); background: var(--superficie-2); }
 .tanda-fila { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--borde-suave); }
 .tanda-fila:last-child { border-bottom: 0; }
@@ -56,23 +49,12 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 .tanda-nombre input { max-width: 360px; }
 .tanda-barra { margin-top: 4px; }
 .tanda-acciones { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; justify-content: flex-end; }
-.sumar-otra { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px dashed var(--borde); }
 .tanda-total { margin-top: var(--sp-3); }
 .tanda-total .avance-cab { margin-top: var(--sp-2); margin-bottom: var(--sp-1); }
-
-/* historial */
-.historial { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-3); }
-.historial-nombre { font-size: var(--fs-md); }
-.historial-cifras { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin-top: var(--sp-2); }
-.historial-atencion b { color: var(--atencion); }
-.historial-error b { color: var(--error); }
-.historial-detalle { margin-top: var(--sp-2); max-height: 240px; overflow: auto; }
-.historial-detalle ul { margin: var(--sp-1) 0 var(--sp-2); padding-left: var(--sp-4); }
 
 /* buscar de otra forma */
 .modal.reintentar { width: min(860px, 94vw); }
 .reintentar h2 { margin-top: 0; }
-.reintentar-todos { margin: var(--sp-2) 0; }
 /* la ventana "Cuenta de Soulseek" (Cuenta.tsx) */
 .modal.cuenta { width: min(620px, 94vw); }
 .cuenta h2 { margin-top: 0; }
@@ -81,37 +63,127 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 .reintentar-filas { max-height: 52vh; overflow: auto; border: 1px solid var(--borde); border-radius: var(--r-md); }
 .reintentar-fila { padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--borde-suave); display: flex; flex-direction: column; gap: 2px; }
 .reintentar-fila:last-child { border-bottom: 0; }
-.reintentar-fila select { min-width: 220px; }
-
-/* historieta (dos columnas, packages/diseno/historieta.css): el historial va de lado a lado; con una tanda, el paso 1 también */
-@media (min-width: 1040px) {
-  [data-estilo="historieta"] .napia-main.vista-historial { display: block; }
-  [data-estilo="historieta"] .napia-main.con-tanda > section:nth-of-type(1) { grid-column: 1 / -1; grid-row: 2; }
-  [data-estilo="historieta"] .napia-main.con-tanda > section:nth-of-type(2) { grid-column: 1; grid-row: 3; }
-  /* mientras baja, el paso 3 va abajo a todo el ancho: el 2 también, así no queda un hueco al lado */
-  [data-estilo="historieta"] .napia-main.con-tanda:has(.avance-cab) > section:nth-of-type(2) { grid-column: 1 / -1; }
-}
-.historial .historial-entrada { margin: 0; }
-
-/* El encabezado y el paso 1, apretados: para que en una notebook los resultados de la caja de búsqueda se vean sin bajar (13/12). */
-.napia-cab { padding: 5px var(--sp-5); gap: var(--sp-2); }
-.napia-cab img { width: 28px; height: 28px; }
-.napia-cab h1 { font-size: 22px; }
-.napia-cab > div:first-of-type { display: flex; align-items: baseline; gap: var(--sp-3); }
-.napia-main { padding-top: var(--sp-2); }
-.napia-arriba .pestanas, .napia-arriba [role="tablist"] { margin-bottom: 0; }
-.napia-main .paso { margin: var(--sp-2) 0; }
-.napia-main .paso-cab { padding: 6px var(--sp-4); }
-.napia-main .paso-cuerpo { padding-left: var(--sp-4); }
-.napia-arriba .tabs { margin: 0 0 var(--sp-1); }
-/* el logo y el nombre llevan al inicio */
-.napia-logo { all: unset; cursor: pointer; display: inline-flex; border-radius: var(--r-md); }
-.napia-logo:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
-.napia-buscador { margin-bottom: var(--sp-4); }
-.mas-formas { margin-top: var(--sp-3); }
-.mas-formas > summary { cursor: pointer; color: var(--texto-suave); font-size: var(--fs-sm); }
-.mas-formas[open] > summary { margin-bottom: var(--sp-2); }
+.reintentar-fila.hecha { opacity: .7; }
+.reintentar-campo { margin-top: var(--sp-1); flex-wrap: nowrap; }
+.reintentar-campo input { flex: 1; min-width: 0; }
+.reintentar-sugerencias { flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); margin-top: 2px; }
 
 /* Scroll: lo de adentro no empuja a la página (la rueda no rebota al llegar al borde de una lista) y la lista de la bajada nunca es más alta que la ventana. */
-.registro, .historial-detalle, .reintentar-filas { overscroll-behavior: contain; }
+.registro, .hist-temas, .reintentar-filas, .napia-secciones { overscroll-behavior: contain; }
 .filas { max-height: min(460px, 55vh); }
+
+/* El aviso de versión nueva (VersionNueva.tsx): una franja chica arriba de la sección */
+.napia-version { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-5); border-bottom: 1px solid var(--borde); border-left: 4px solid var(--acento); background: var(--superficie-3); }
+.napia-version p { margin: 0; }
+.napia-version-fila { flex-wrap: wrap; gap: var(--sp-3); align-items: center; }
+.napia-version .enlace { background: none; border: 0; padding: 0; color: var(--acento); cursor: pointer; text-decoration: underline; font: inherit; }
+.napia-version-trae { max-height: 200px; overflow-y: auto; margin: 0; }
+
+/* ---------- La barra lateral y las secciones (rediseño del 14/12: un lugar fijo para cada cosa) ---------- */
+.napia { height: 100%; display: grid; grid-template-columns: 216px minmax(0, 1fr); }
+.napia-barra { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 0; padding: var(--sp-3) var(--sp-2); border-right: 1px solid var(--borde); background: var(--trama), var(--superficie); }
+.napia-marca { display: flex; flex-direction: column; gap: 2px; padding: 0 var(--sp-2); }
+.napia-logo { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: var(--sp-2); border-radius: var(--r-md); }
+.napia-logo:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.napia-logo img { width: 34px; height: 34px; transform: rotate(-5deg); filter: drop-shadow(2px 2px 0 #000); }
+.napia-nombre { font: 26px/1 var(--font-titulo); letter-spacing: .04em; color: var(--acento); -webkit-text-stroke: 1px #000; paint-order: stroke fill; text-shadow: 2px 2px 0 #000; }
+.napia-lema { line-height: 1.3; }
+.napia-secciones { display: flex; flex-direction: column; gap: 2px; overflow: auto; }
+.napia-sec { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: 7px var(--sp-3); border-radius: var(--r-md); cursor: pointer; color: var(--texto-suave); font-weight: 600; }
+.napia-sec:hover { background: var(--superficie-2); color: var(--texto); }
+.napia-sec:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+.napia-sec.on { color: var(--texto); box-shadow: inset 3px 0 0 var(--acento); }
+.napia-sec-nombre { flex: 1; }
+.napia-sec-cuenta { font-size: var(--fs-xs, 11px); padding: 1px 7px; border-radius: 999px; background: var(--superficie-2); border: 1px solid var(--borde); color: var(--texto); }
+.napia-sec.on .napia-sec-cuenta { background: var(--acento); color: var(--acento-texto); border-color: transparent; }
+.napia-sec-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--ok, #34d399); box-shadow: 0 0 0 2px var(--superficie); }
+.napia-barra-pie { margin-top: auto; display: flex; flex-direction: column; gap: var(--sp-2); align-items: stretch; }
+.napia-indicador { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--borde); border-left: 4px solid var(--acento); border-radius: var(--r-md); background: var(--superficie-2); cursor: pointer; min-width: 0; }
+.napia-indicador:hover { border-color: var(--acento); }
+.napia-indicador:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.napia-indicador.termino { border-left-color: var(--ok, #34d399); }
+.napia-indicador .bar { width: 100%; }
+.napia-main { overflow: auto; min-width: 0; padding: var(--sp-3) var(--sp-5) var(--sp-6); }
+.napia-main > * { max-width: 1040px; margin-left: auto; margin-right: auto; }
+.napia-seccion { display: flex; flex-direction: column; gap: var(--sp-3); }
+.napia-seccion-titulo { display: flex; align-items: center; gap: var(--sp-1); margin: 0; font: 400 24px/1.1 var(--font-titulo); letter-spacing: .03em; }
+.napia-bloque { display: flex; flex-direction: column; gap: var(--sp-2); }
+.napia-bloque + .napia-bloque { padding-top: var(--sp-3); border-top: 1px solid var(--borde-suave); }
+.napia-bloque-titulo, .napia-bloque-cab h3 { display: flex; align-items: center; gap: var(--sp-1); margin: 0; font-size: var(--fs-md); }
+.napia-bloque-cab { display: flex; align-items: center; gap: var(--sp-2); }
+.napia-sub { margin-top: var(--sp-1); }
+/* Buscar: el aviso de lo que se sumó, y las otras formas de traer una lista */
+.napia-buscar { display: flex; flex-direction: column; gap: var(--sp-3); }
+.napia-otras { padding-top: var(--sp-3); border-top: 1px dashed var(--borde); }
+.napia-otras-cab { justify-content: space-between; flex-wrap: wrap; margin-bottom: var(--sp-2); }
+/* Bajando: adónde va en un renglón, los avisos de la lista, los temas (solo lo que baja o espera) y los plegados */
+.napia-destino-corto { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.napia-destino-corto bdi { min-width: 0; }
+.napia-bajada .avance-cab { margin: var(--sp-2) 0; }
+.temas { display: flex; flex-direction: column; gap: var(--sp-2); }
+.temas-plegado > summary, .temas-disco > summary, .hist-motivo > summary { cursor: pointer; padding: var(--sp-1) 0; }
+.temas-plegado[open] > summary, .temas-disco[open] > summary { margin-bottom: var(--sp-1); }
+.temas-malos > summary b { color: var(--atencion); }
+.temas-otra { margin-top: calc(var(--sp-1) * -1); }
+/* Historial: resumen, filtros y una tanda por renglón (plegada) */
+.hist-resumen { margin: 0; color: var(--texto-suave); }
+.hist-filtros { flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.hist-filtros .tabs { margin: 0; }
+.hist-buscar { width: 240px; max-width: 100%; }
+.hist-tanda { border: 1px solid var(--borde); border-radius: var(--r-md); background: var(--superficie); }
+.hist-tanda[open] { background: var(--superficie-2); }
+.hist-cab { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); cursor: pointer; min-width: 0; }
+.hist-fecha { white-space: nowrap; }
+.hist-nombre { min-width: 0; }
+.hist-cifras { white-space: nowrap; }
+.hist-ok { color: var(--ok, #34d399); }
+.hist-mal { color: var(--atencion); }
+.hist-cuerpo { padding: 0 var(--sp-3) var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); }
+.hist-acciones { flex-wrap: wrap; gap: var(--sp-2); }
+.hist-temas { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow: auto; border: 1px solid var(--borde-suave); border-radius: var(--r-md); }
+.hist-temas li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 48px; gap: var(--sp-2); padding: 3px var(--sp-3); font-size: var(--fs-sm); border-bottom: 1px solid var(--borde-suave); }
+.hist-temas li:last-child { border-bottom: 0; }
+.hist-temas li > :last-child { text-align: right; }
+.hist-motivo > summary { display: flex; align-items: center; gap: var(--sp-2); }
+/* Compartir */
+.compartir-linea { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.compartir-punto { width: 10px; height: 10px; border-radius: 50%; background: var(--ok, #34d399); }
+.compartido-vista { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-3); margin-top: var(--sp-3); }
+/* Ajustes: el renglón de comparar por el sonido */
+.ajuste-renglon { display: flex; flex-direction: column; gap: var(--sp-1); }
+
+/* notebook: la barra se angosta a solo íconos (el nombre queda en el título al pasar el mouse) */
+@media (max-width: 900px) {
+  .napia { grid-template-columns: 64px minmax(0, 1fr); }
+  .napia-barra { padding: var(--sp-2) 6px; align-items: center; }
+  .napia-lema, .napia-nombre, .napia-sec-nombre { display: none; }
+  .napia-sec { justify-content: center; padding: 8px; position: relative; }
+  .napia-sec-cuenta { position: absolute; top: -2px; right: -4px; font-size: 11px; padding: 0 4px; }
+  .napia-sec-punto { position: absolute; bottom: 4px; right: 6px; }
+  .napia-indicador { padding: 6px; }
+  .napia-indicador > :not(.bar) { display: none; }
+  .napia-barra-pie .btn { display: none; }
+}
+/* Compartir: los cuatro niveles en una fila */
+@media (min-width: 900px) { .napia-compartir .calidades { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* los números de la bajada, en un renglón (14/12: antes cinco cajas grandes) */
+.cifras-fila { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-5); margin: 0 0 var(--sp-2); color: var(--texto-suave); }
+.cifras-fila b { font-size: var(--fs-lg); color: var(--texto); margin-right: 2px; }
+.cifras-fila .cf-ok b { color: var(--ok); } .cifras-fila .cf-info b { color: var(--info); } .cifras-fila .cf-atencion b { color: var(--atencion); }
+.napia-bajada .avance-cab { flex-wrap: wrap; }
+
+/* ---------- La trama de puntos va solo en los fondos (regla del autor, 14/12) ----------
+   Todo lo que está encima es liso: lo traslúcido (lo elegido, lo apagado) se pinta sobre un color pleno, así no deja ver los puntos
+   del fondo. tests/napia-menu-secciones.test.tsx lo controla. */
+[data-app="napia"] :is(.casilla.on, .btn.ghost.on, .pill-accent, .zona-soltar.encima, .tema-fila.elegido) { background: linear-gradient(var(--acento-suave), var(--acento-suave)), var(--superficie); }
+[data-app="napia"] .napia-sec.on { background: linear-gradient(var(--elegido), var(--elegido)), var(--superficie); }
+[data-app="napia"] .sello-mal { background: linear-gradient(rgba(248, 113, 113, .12), rgba(248, 113, 113, .12)), var(--superficie); }
+[data-app="napia"] .sello-bien { background: linear-gradient(rgba(52, 211, 153, .12), rgba(52, 211, 153, .12)), var(--superficie); }
+[data-app="napia"] .sello-info { background: linear-gradient(rgba(125, 211, 252, .12), rgba(125, 211, 252, .12)), var(--superficie); }
+[data-app="napia"] .sello-violeta { background: linear-gradient(rgba(167, 139, 250, .14), rgba(167, 139, 250, .14)), var(--superficie); }
+[data-app="napia"] .sello-atencion { background: linear-gradient(rgba(250, 204, 21, .12), rgba(250, 204, 21, .12)), var(--superficie); }
+[data-app="napia"] .zona-soltar { background: var(--superficie); }
+/* apagado: se ve apagado sin volverse transparente */
+[data-app="napia"] .btn:disabled { opacity: 1; filter: saturate(.35) brightness(.7); }
+[data-app="napia"] .casilla.off { opacity: 1; }
+[data-app="napia"] .casilla.off > * { opacity: .5; }

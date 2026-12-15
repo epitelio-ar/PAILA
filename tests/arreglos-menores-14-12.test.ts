@@ -2,25 +2,27 @@
 // y Configuración que se encuentra rápido. Sin reloj: miran el código y la lógica pura.
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { coincide, ABIERTAS } from '../apps/paila/ui/src/cfg-filtro'
+import { coincide } from '../apps/paila/ui/src/cfg-filtro'
 import { CONFIG_SECCIONES } from '../apps/paila/ui/src/nav'
 import { scrollParaSeguir } from '../apps/napia/ui/src/seguirAvance'
 
 const leer = (p: string) => readFileSync(p, 'utf8')
 
 describe('NAPIA: Bajar', () => {
-  const entrada = leer('apps/napia/ui/src/Entrada.tsx'), app = leer('apps/napia/ui/src/App.tsx')
+  // desde el 14/12 el buscador es la sección Buscar (Buscar.tsx) y el logo está en la barra lateral (BarraLateral.tsx)
+  const entrada = leer('apps/napia/ui/src/Entrada.tsx'), buscar = leer('apps/napia/ui/src/Buscar.tsx'), app = leer('apps/napia/ui/src/App.tsx'), barra = leer('apps/napia/ui/src/BarraLateral.tsx')
   it('el buscador está siempre arriba y con el cursor, sin «Sumar otra lista» como paso', () => {
-    expect(entrada).not.toMatch(/setSumando|sumarOtra/)
-    expect(entrada).toMatch(/<BuscarMusica foco /)
-    expect(entrada).toMatch(/\{arriba\}<Paso/) // con la tanda armada, el buscador va antes que ella
+    expect(entrada + buscar).not.toMatch(/setSumando|sumarOtra|<Paso/)
+    expect(buscar).toMatch(/<BuscarMusica foco /)
+    expect(app).toMatch(/vista === 'buscar' && <Buscar /) // una sección propia, siempre en el mismo lugar
   })
   it('lo que se suma avisa qué entró y se puede deshacer', () => {
-    expect(entrada).toMatch(/T\.sumadaA\(/)
-    expect(entrada).toMatch(/sacarDeTanda\(sumada\.id\)/)
+    expect(buscar).toMatch(/T\.sumadaA\(/)
+    expect(buscar).toMatch(/sacarDeTanda\(sumada\.id\)/)
   })
-  it('el logo lleva al inicio: Bajar, arriba de todo, con foco en el buscador', () => {
-    expect(app).toMatch(/className="napia-logo" onClick=\{irAlInicio\}/)
+  it('el logo lleva al inicio: Buscar, arriba de todo, con foco en el buscador', () => {
+    expect(barra).toMatch(/className="napia-logo" onClick=\{onInicio\}/)
+    expect(app).toMatch(/onInicio=\{irAlInicio\}/)
     expect(app).toMatch(/scrollTo\(\{ top: 0 \}\)/)
     expect(app).toMatch(/buscar-caja input/)
   })
@@ -51,18 +53,14 @@ describe('Configuración se encuentra rápido', () => {
     expect(coincide('lo que sea', '   ')).toBe(true)
     expect(coincide('Análisis de fondo', 'analisis')).toBe(true)
   })
-  it('cada sección del índice es una sección plegable, con su ancla', () => {
-    for (const s of CONFIG_SECCIONES) expect(ajustes).toContain(`<Seccion id="${s.id}"`)
+  // las secciones plegables de una sola página se reemplazaron por categorías el mismo 14/12 (tests/config-y-menu.test.ts)
+  it('cada sección del índice de Ctrl+K es un bloque de Configuración, con su ancla', () => {
+    for (const s of CONFIG_SECCIONES) expect(ajustes).toContain(`<Bloque id="${s.id}"`)
   })
-  it('arrancan abiertas las que más se tocan, y el índice y el filtro quedan fijos', () => {
-    expect([...ABIERTAS]).toEqual(['cfg-pantalla', 'cfg-dj', 'cfg-analisis'])
-    expect(leer('apps/paila/ui/src/styles/pages.css')).toMatch(/\.cfg-barra \{ position: sticky;/)
-  })
-  it('llegar a una sección plegada la abre', () => { expect(leer('apps/paila/ui/src/nav.ts')).toMatch(/el\.open = true/) })
 })
 
 describe('Tabla de temas: las columnas se reparten el ancho', () => {
-  const tabla = leer('apps/paila/ui/src/TrackTable.tsx'), css = leer('apps/paila/ui/src/styles/table.css')
+  const tabla = leer('apps/paila/ui/src/columnasTabla.tsx'), css = leer('apps/paila/ui/src/styles/table.css')
   it('Tema y Álbum son elásticos con mínimo corto; las numéricas, de ancho fijo y justo', () => {
     expect(tabla).toMatch(/key: 'title', label: T\.tema, width: 'minmax\(1[0-9]0px, [0-9.]+fr\)'/)
     expect(tabla).toMatch(/key: 'album', label: T\.album, width: 'minmax\(\d+px, [0-9.]+fr\)'/)
@@ -75,6 +73,7 @@ describe('Tabla de temas: las columnas se reparten el ancho', () => {
   it('lo corto no se recorta con puntos suspensivos y el sello no empuja de más', () => {
     expect(css).toMatch(/\.td\.num, \.td:has\(\.camelot\), \.td:has\(\.fmt\) \{ text-overflow: clip; \}/)
     expect(css).toMatch(/\.td \.sello \{ font-size: 11px;/)
-    expect(tabla).toMatch(/c\.key === 'kbps' \? '156px'/)
+    // desde la noche del 14/12 el ancho de kbps se mide con el sello más largo (tests/columnas-reparto.test.ts)
+    expect(leer('apps/paila/ui/src/columnasMedir.tsx')).toMatch(/kbps: \[\n\s+\{ ext: 'aiff', kbps: 1411, grade: 'A' \}/)
   })
 })

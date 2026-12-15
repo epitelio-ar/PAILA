@@ -13,8 +13,9 @@ const err = (code: string) => Object.assign(new Error(`${code}: algo, open 'C:\\
 describe('se encuentra sin buscar', () => {
   it('las herramientas están en las pestañas y las playlists solo en «Tu música»: ninguna empuja a la otra (con 66 playlists quedaban a 2.400 px)', () => {
     const side = read('apps/paila/ui/src/Sidebar.tsx')
-    expect(side.indexOf("sec.id !== 'musica'")).toBeGreaterThan(0)
-    expect(side.indexOf("sec.id === 'musica'")).toBeLessThan(side.indexOf('<Group id="pl"'))
+    // desde el 14/12 la barra elige qué mostrar en barraLateral.ts: las partes de la pestaña o tu biblioteca, nunca las dos
+    expect(side.indexOf('{sec && barra1 && (')).toBeGreaterThan(0)
+    expect(side.indexOf("vista.tipo === 'biblioteca'")).toBeLessThan(side.indexOf('<Group id="pl"'))
   })
 
   it('en el Inicio, el estado de la colección va antes que el héroe (antes quedaba abajo, casi fuera de la vista)', () => {

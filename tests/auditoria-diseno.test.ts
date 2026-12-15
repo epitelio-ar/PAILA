@@ -93,7 +93,7 @@ describe('lo que encontró el recorrido automático del 11/12', () => {
     expect(estado).toMatch(/head=\{<>[\s\S]*\{sig && <span className="push-right"><Boton size="sm" onClick=\{\(\) => ir\(sig\)\}>\{T\.seguir\(sig\.titulo\)\}<\/Boton><\/span>\}/)
     expect(estado.match(/T\.seguir\(/g)).toHaveLength(1)
     // «NOTA ⓘ» entra en su columna (Tu música) y «NOTA» y «DURACIÓN» en la tabla de Duplicados con la ventana angosta
-    expect(ui('TrackTable.tsx')).toContain("key: 'grade', label: T.nota, width: '66px'")
+    expect(ui('columnasTabla.tsx')).toContain("key: 'grade', label: T.nota, width: '66px'")
     const listas = leer('apps/paila/ui/src/styles/listas.css')
     expect(listas).toContain('.dup-filas col:nth-child(3) { width: 66px !important; }')
     expect(listas).toContain('.dup-filas col:nth-child(5) { width: 76px !important; }')

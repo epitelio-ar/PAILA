@@ -1,7 +1,7 @@
 // NAPIA compartiendo con la ventana cerrada (core/sockseek/segundo-plano.ts) y «Qué compartís y a quién»
 // (core/sockseek/compartido-vista.ts). Sin reloj, sin Electron y sin Soulseek: las dependencias son de mentira.
 import { describe, expect, it } from 'vitest'
-import { SegundoPlano, comparteAhora, type Conexion } from '@paila/core/sockseek/segundo-plano'
+import { SegundoPlano, comparteAhora, iconoVisible, type Conexion } from '@paila/core/sockseek/segundo-plano'
 import { armarVista, subiendoDe } from '@paila/core/sockseek/compartido-vista'
 import { compartirDe } from '@paila/core/sockseek/compartir'
 import { ServidorSockseek, sirve } from '@paila/core/sockseek/servidor'
@@ -46,10 +46,33 @@ describe('NAPIA en segundo plano', () => {
     expect(a.e.prendidas).toBe(1)
     a.sp.alAbrirVentana() // abrir NAPIA no prende nada
     expect(a.e.prendidas).toBe(1)
-    expect(a.e.bandeja.at(-1)![0]).toBe(false)
+    expect(a.e.bandeja.at(-1)![0]).toBe(true) // y el ícono queda: se sigue compartiendo (1.1.4)
     a.sp.alCerrarVentana(); await asentar()
     expect(a.e.prendidas).toBe(1) // ya estaba prendida
     expect(a.e.apagadas).toBe(0)
+  })
+
+  it('el ícono está si y solo si se comparte, con la ventana abierta o cerrada (el autor, 1.1.4: «se desaparece cuando abrís NAPIA»)', async () => {
+    expect([iconoVisible(true, false), iconoVisible(false, false), iconoVisible(true, true)]).toEqual([true, false, false])
+    // abierta desde el arranque, compartiendo: el programa pone el ícono después de dibujar
+    const a = mundo({ comparte: true })
+    a.sp.alAbrirVentana(); a.sp.icono()
+    expect(a.e.bandeja.at(-1)![0]).toBe(true)
+    // cerrar y volver a abrir: el ícono nunca se saca en el medio, y quien dibuja recibe «visible» (no crea uno nuevo si ya está)
+    a.sp.alCerrarVentana(); await asentar(); a.sp.alAbrirVentana()
+    expect(a.e.bandeja.every(([v]) => v)).toBe(true)
+    // dejar de compartir con la ventana abierta: se va; volver a compartir: vuelve
+    a.e.comparte = false; a.sp.alCambiarCompartir()
+    expect(a.e.bandeja.at(-1)![0]).toBe(false)
+    a.e.comparte = true; a.sp.alCambiarCompartir()
+    expect(a.e.bandeja.at(-1)![0]).toBe(true)
+    // la conexión cambia con la ventana abierta: el ícono lo dice
+    a.sp.alCambiarConexion('sin')
+    expect(a.e.bandeja.at(-1)).toEqual([true, 'sin'])
+    // sin compartir, ni con la ventana abierta ni cerrada
+    const b = mundo({ comparte: false })
+    b.sp.alAbrirVentana(); b.sp.icono(); b.sp.alCambiarConexion('ok')
+    expect(b.e.bandeja.every(([v]) => !v)).toBe(true)
   })
 
   it('arrancar con Windows: a la bandeja si comparte; si no, se cierra', () => {

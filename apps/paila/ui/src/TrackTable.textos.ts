@@ -28,7 +28,7 @@ export const T = textos({
   formato: { es: 'Formato', en: 'Format' },
   formatoHelp: { es: 'El tipo de archivo. FLAC, WAV, AIFF y ALAC guardan el audio sin pérdida; MP3, AAC, Opus y OGG lo comprimen con pérdida.', en: 'The file type. FLAC, WAV, AIFF and ALAC keep the audio lossless; MP3, AAC, Opus and OGG compress it with loss.' },
   diceKbps: { es: (kbps: number, real: number) => `Dice ${kbps} kbps, pero el sonido es de unos ${real}`, en: (kbps: number, real: number) => `It says ${kbps} kbps, but the sound is about ${real}` },
-  kbpsHelp: { es: 'Kilobits por segundo: cuánta información por segundo dice guardar el archivo. Si dice «→ ~128», el sonido es de menos kbps que lo que dice el archivo (lo mide el análisis de calidad).', en: 'Kilobits per second: how much information per second the file claims to store. If it says "→ ~128", the sound is lower in kbps than what the file says (the quality analysis measures it).' },
+  kbpsHelp: { es: 'Kilobits por segundo: cuánta información por segundo dice guardar el archivo. Si dice «→ ~128», el sonido es de menos kbps que lo que dice el archivo (lo mide el análisis de calidad). En el estilo historieta, un sello dice qué es de verdad (SIN PÉRDIDA, SUENA A ~128, FALSO…); con la tabla angosta va corto (un tilde, ~128, FALSO): pasá el mouse para leerlo entero.', en: 'Kilobits per second: how much information per second the file claims to store. If it says "→ ~128", the sound is lower in kbps than what the file says (the quality analysis measures it). In the comic style, a stamp says what it really is (LOSSLESS, SOUNDS LIKE ~128, FAKE…); when the table is narrow it is short (a check mark, ~128, FAKE): hover over it to read it in full.' },
   muestreo: { es: 'Muestreo', en: 'Sample rate' },
   muestreoHelp: { es: 'Frecuencia de muestreo y bits. 44,1 kHz / 16 bits es calidad CD. Más que eso es "Hi-Res".', en: 'Sample rate and bits. 44.1 kHz / 16 bits is CD quality. More than that is "Hi-Res".' },
   duracion: { es: 'Duración', en: 'Length' },
@@ -37,6 +37,10 @@ export const T = textos({
   // menú de columnas y tabla
   elegirCols: { es: 'Elegir qué columnas se ven', en: 'Choose which columns to show' },
   columnas: { es: 'Columnas', en: 'Columns' },
+  // columnas que no entran en el ancho de la ventana (columnasReparto.ts)
+  ocultas: { es: (n: number) => `+${n} oculta${n === 1 ? '' : 's'}`, en: (n: number) => `+${n} hidden` },
+  ocultasTip: { es: (cuales: string) => `No entran en este ancho: ${cuales}. Tocá para elegir qué columnas ver.`, en: (cuales: string) => `They don't fit at this width: ${cuales}. Click to choose which columns to show.` },
+  noEntra: { es: 'no entra', en: "doesn't fit" },
   densidad: { es: 'Densidad', en: 'Density' },
   densidadTip: { es: 'Cómoda: tema y artista en dos renglones. Compacta: un renglón por tema, para ver muchos a la vez (atajo: Ctrl+Mayús+D).', en: 'Comfortable: track and artist on two lines. Compact: one line per track, to see many at once (shortcut: Ctrl+Shift+D).' },
   comoda: { es: 'Cómoda', en: 'Comfortable' },

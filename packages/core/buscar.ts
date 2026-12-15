@@ -282,5 +282,5 @@ async function deLink(que: 'playlist' | 'album' | 'track' | 'artist', id: string
   const d = await dz<{ title: string; cover_medium?: string; artist?: { name: string }; tracks?: DzLista<DzTrack> }>(pedir, `/album/${id}`)
   const titulo = sinRemaster(d.title)
   // del disco, cada tema con el nombre del disco (aunque parezca compilado: es lo que se pidió)
-  return { nombre: `${d.artist?.name ?? ''} - ${titulo}`.replace(/^ - /, ''), fuente: T.discoDe, temas: (d.tracks?.data ?? []).map((x) => ({ ...tema(x), album: titulo, ...(d.cover_medium ? { tapa: d.cover_medium } : {}) })) }
+  return { nombre: `${d.artist?.name ?? ''} - ${titulo}`.replace(/^ - /, ''), fuente: T.discoDe, ...(d.artist?.name ? { disco: { id, artista: d.artist.name, titulo } } : {}), temas: (d.tracks?.data ?? []).map((x) => ({ ...tema(x), album: titulo, ...(d.cover_medium ? { tapa: d.cover_medium } : {}) })) }
 }

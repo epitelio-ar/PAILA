@@ -1,14 +1,36 @@
-// Una sección de Configuración que se pliega (Configuración era una página larga: «es re molesto bajar y encontrar las cosas»).
-// Lleva el ancla del índice (`id`); el título es el del índice. Lo de adentro conserva su estado al plegar y al filtrar.
+// Las piezas de Configuración (14/12): el bloque de ajustes con su título y su ⓘ (lleva el ancla de siempre, `cfg-…`), cada
+// categoría (se ve solo la elegida) y la lista de categorías que va en la barra lateral cuando estás en Configuración.
 import type { ReactNode } from 'react'
 import { Info } from '@paila/diseno'
-import { ABIERTAS } from './cfg-filtro'
+import { Icon } from './icons'
+import { bloque, CATEGORIAS, elegirCategoria, useCategoria, type CategoriaId } from './cfg-categorias'
 
-export function Seccion({ id, titulo, info, children }: { id: string; titulo: string; info?: string; children: ReactNode }) {
+/** Un bloque: el título sale de cfg-categorias.ts (el mismo que encuentra el buscador y Ctrl+K). */
+export function Bloque({ id, info, children }: { id: string; info?: string; children: ReactNode }) {
   return (
-    <details className="cfg-sec" id={id} open={ABIERTAS.has(id)}>
-      <summary><span className="cfg-sec-titulo">{titulo}</span>{info && <Info tip={info} />}</summary>
+    <section className="cfg-bloque" id={id} data-bloque={id}>
+      <h3 className="cfg-bloque-titulo">{bloque(id)?.label ?? id}{info && <Info tip={info} />}</h3>
       <div className="cfg-cuerpo">{children}</div>
-    </details>
+    </section>
+  )
+}
+
+/** Una categoría: lo de adentro queda armado aunque no se vea (conserva lo escrito y el buscador lee su texto). */
+export function Categoria({ id, actual, children }: { id: CategoriaId; actual: CategoriaId | null; children: ReactNode }) {
+  return <div className="cfg-cat" data-cat={id} hidden={actual !== id}>{children}</div>
+}
+
+/** La lista de categorías de la barra lateral: ícono y nombre, la elegida marcada. */
+export function CategoriasBarra({ onPage }: { onPage: () => void }) {
+  const actual = useCategoria()
+  return (
+    <div className="side-seccion cfg-categorias">
+      {CATEGORIAS.map((c) => (
+        <button key={c.id} type="button" data-cat={c.id} className={`side-item ${actual === c.id ? 'on' : ''}`} title={c.help} aria-current={actual === c.id ? 'page' : undefined}
+          onClick={() => { elegirCategoria(c.id); onPage() }}>
+          <Icon name={c.icon} className="side-ico" /><span className="side-label">{c.label}</span>
+        </button>
+      ))}
+    </div>
   )
 }

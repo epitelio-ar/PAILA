@@ -13,6 +13,7 @@ import { useProfile } from './profile'
 import { irACalcularGrilla } from './grillaPedida'
 import { T } from './grilla.textos'
 import { tempoGrilla } from './tempo'
+import { verGrillaEnGrande } from './verGrilla'
 
 /** La grilla y los cues de un tema (null mientras llega). Se vuelve a pedir al terminar una tanda de «Grilla y cues». */
 export function useGrilla(id: number | null): GrillaVista | null {
@@ -110,11 +111,15 @@ export function FichaGrilla({ id, nombre }: { id: number; nombre?: string }) {
   if (!v) return null
   return (
     <div><dt><span title={T.queEs}>{T.grilla} <span className="info">ⓘ</span></span></dt>
-      <dd>{v.grilla ? <>{textoGrilla(v.grilla)}{v.grilla.eleccion ? <div className="small"><Eleccion g={v.grilla} /></div> : <div className="muted small">{T.seGuarda}</div>}</>
+      <dd>{v.grilla ? <>{textoGrilla(v.grilla)}{v.grilla.eleccion ? <div className="small"><Eleccion g={v.grilla} /></div> : <div className="muted small">{T.seGuarda}</div>}<div><BotonVerGrilla id={id} desde={v.grilla.tramos[0]?.start ?? 0} /></div></>
         : <>{T.faltaFicha}<div className="grilla-calcular"><CalcularEste id={id} nombre={nombre} /> <CalcularFaltan /></div></>}</dd>
     </div>
   )
 }
+
+/** «Ver la grilla en grande»: abre el tema en Escuchando, en el primer golpe (verGrilla.ts). Solo con grilla. */
+export const BotonVerGrilla = ({ id, desde }: { id: number; desde: number }) =>
+  <Boton variant="ghost" size="sm" onClick={() => verGrillaEnGrande(id, desde)} title={T.verGrandeTip}>{T.verGrande}</Boton>
 
 /**
  * «Calcular la de este tema»: la grilla de un tema solo, ahí mismo y sin armar playlist (es la misma tanda «Grilla y cues» de

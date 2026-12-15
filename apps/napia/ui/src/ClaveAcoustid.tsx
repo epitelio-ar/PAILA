@@ -1,7 +1,7 @@
-// NAPIA, «Comparar por el sonido»: la clave personal de AcoustID. NAPIA compara la huella de lo que baja con el tema pedido
-// (electron/huellas.ts) y, desde el 1/1/2027, AcoustID pide también la clave de cada persona (gratis, con su cuenta). Sin ella
-// NAPIA baja igual, solo que no confirma por el sonido. Solo se muestra si NAPIA trae la clave de aplicación; con la clave ya
-// cargada queda en una línea (pendiente D209b, 14/12/2026).
+// NAPIA, «Comparar por el sonido» (Ajustes › Avanzado): un renglón chico, nunca un recuadro en la pantalla principal (el autor,
+// 14/12: «es raro e incómodo ahí»). NAPIA compara la huella de lo que baja con el tema pedido (electron/huellas.ts) y usa sola las
+// claves de AcoustID que ya tiene PAILA; solo si no hay ninguna personal (desde el 1/1/2027 AcoustID la pide) se puede cargar acá,
+// al desplegar. Sin ella NAPIA baja igual, solo que no confirma por el sonido. El valor de la clave nunca se muestra.
 import { useEffect, useState } from 'react'
 import { Aviso, Boton, Campo, Info } from '@paila/diseno'
 import type { EstadoClaveAcoustid } from '@paila/shared/napia'
@@ -13,14 +13,6 @@ const T = textos({
     es: 'NAPIA escucha lo que baja y le pregunta a AcoustID (una base libre de huellas de sonido) si de verdad es el tema que pediste. Solo manda la huella, nunca el audio.',
     en: 'NAPIA listens to what it downloads and asks AcoustID (a free sound-fingerprint database) whether it really is the track you asked for. It only sends the fingerprint, never the audio.',
   },
-  pronto: {
-    es: 'Desde el 1 de enero de 2027, AcoustID pide además tu clave personal (gratis). Sin ella NAPIA baja igual, pero no puede confirmar por el sonido.',
-    en: 'From January 1, 2027, AcoustID also asks for your personal key (free). Without it NAPIA still downloads, but cannot confirm by sound.',
-  },
-  ya: {
-    es: 'AcoustID ahora pide tu clave personal (gratis). Sin ella NAPIA baja igual, pero no confirma por el sonido.',
-    en: 'AcoustID now asks for your personal key (free). Without it NAPIA still downloads, but does not confirm by sound.',
-  },
   sacar: { es: 'Sacar mi clave (gratis)', en: 'Get my key (free)' },
   sacarTip: {
     es: 'Se abre acoustid.org/api-key: entrás con tu cuenta (o creás una, gratis), copiás la clave y la pegás acá.',
@@ -31,7 +23,14 @@ const T = textos({
   cargada: { es: 'Tu clave de AcoustID está cargada.', en: 'Your AcoustID key is saved.' },
   cargadaTip: { es: 'Se guarda cifrada con tu cuenta de la compu. NAPIA nunca la muestra.', en: 'It is saved encrypted with your computer account. NAPIA never shows it.' },
   cambiar: { es: 'Cambiar', en: 'Change' },
+  conPaila: { es: 'Con la clave de PAILA.', en: "With PAILA's key." },
+  conPailaTip: { es: 'NAPIA usa sola la clave personal de AcoustID que ya cargaste en PAILA: no hace falta nada más.', en: 'NAPIA uses on its own the personal AcoustID key you already added in PAILA: nothing else is needed.' },
+  anda: { es: 'Anda.', en: 'Working.' },
+  noDisponible: { es: 'No disponible en esta copia: NAPIA baja igual, sin confirmar por el sonido.', en: 'Not available in this copy: NAPIA still downloads, without confirming by sound.' },
+  faltaCorta: { es: 'Falta tu clave personal (gratis): NAPIA baja igual, sin confirmar por el sonido.', en: 'Your personal key (free) is missing: NAPIA still downloads, without confirming by sound.' },
+  cargar: { es: 'Cargarla', en: 'Add it' },
   quitar: { es: 'Quitar', en: 'Remove' },
+  cancelar: { es: 'Cancelar', en: 'Cancel' },
   formato: { es: 'Esa no parece la clave: son unas 10 letras y números, sin espacios.', en: 'That does not look like the key: it is about 10 letters and numbers, no spaces.' },
   noAcepta: { es: 'AcoustID no aceptó esa clave: copiala de nuevo de acoustid.org/api-key.', en: 'AcoustID did not accept that key: copy it again from acoustid.org/api-key.' },
   sinInternet: { es: 'Se guardó, pero no se pudo probar (no hay internet). Se prueba sola la próxima vez que NAPIA compare.', en: 'It was saved, but could not be tested (no internet). It gets tested on its own next time NAPIA compares.' },
@@ -44,7 +43,7 @@ export function ClaveAcoustid({ disabled }: { disabled?: boolean }) {
   const [aviso, setAviso] = useState<'formato' | 'noAcepta' | 'sinInternet' | null>(null)
   const [ocupado, setOcupado] = useState(false)
   useEffect(() => { void window.napia.claveAcoustid().then(setE).catch(() => {}) }, [])
-  if (!e?.hayDeFabrica) return null
+  if (!e) return null
   const guardar = async (v: string | null) => {
     setOcupado(true); setAviso(null)
     try {
@@ -54,29 +53,25 @@ export function ClaveAcoustid({ disabled }: { disabled?: boolean }) {
       if (r.ok || v == null) { setTexto(''); setEditando(false) }
     } finally { setOcupado(false) }
   }
-
-  if (e.propia && !editando) {
-    return (
-      <p className="small muted" style={{ margin: 'var(--sp-3) 0 0' }}>
-        {T.cargada}<Info tip={T.cargadaTip} />{' '}
-        <button className="link small" disabled={disabled || ocupado} onClick={() => setEditando(true)}>{T.cambiar}</button>{' · '}
-        <button className="link small" disabled={disabled || ocupado} onClick={() => void guardar(null)}>{T.quitar}</button>
-        {aviso === 'sinInternet' && <><br />{T.sinInternet}</>}
-      </p>
-    )
-  }
+  const estado = !e.hayDeFabrica ? T.noDisponible : e.propia ? T.cargada : e.dePaila ? T.conPaila : e.falta ? T.faltaCorta : T.anda
   return (
-    <section style={{ marginTop: 'var(--sp-4)' }}>
-      <h3 className="small" style={{ margin: 0 }}>{T.titulo}<Info tip={T.tip} /></h3>
-      {e.falta && <p className="small muted" style={{ margin: 'var(--sp-1) 0 var(--sp-2)' }}>{e.falta === 'ya' ? T.ya : T.pronto}</p>}
-      <div className="row" style={{ gap: 'var(--sp-2)', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <Campo label={T.campo}>
-          <input type="text" value={texto} disabled={disabled || ocupado} spellCheck={false} autoComplete="off" onChange={(x) => setTexto(x.target.value)} onKeyDown={(x) => { if (x.key === 'Enter' && texto.trim()) void guardar(texto) }} style={{ width: 180 }} />
-        </Campo>
-        <Boton size="sm" disabled={disabled || ocupado || !texto.trim()} onClick={() => void guardar(texto)}>{T.guardar}</Boton>
-        <span className="row" style={{ gap: 'var(--sp-1)' }}><Boton size="sm" variant="ghost" onClick={() => void window.napia.abrirPaginaAcoustid()}>{T.sacar}</Boton><Info tip={T.sacarTip} /></span>
-      </div>
+    <div className="ajuste-renglon">
+      <span><b>{T.titulo}</b><Info tip={T.tip} /> <span className="muted">{estado}</span>{e.dePaila && !e.propia && <Info tip={T.conPailaTip} />}{e.propia && <Info tip={T.cargadaTip} />}
+        {e.hayDeFabrica && !editando && (e.propia || (e.falta && !e.dePaila)) && <>{' '}<button className="link small" disabled={disabled || ocupado} onClick={() => setEditando(true)}>{e.propia ? T.cambiar : T.cargar}</button></>}
+        {e.propia && !editando && <>{' · '}<button className="link small" disabled={disabled || ocupado} onClick={() => void guardar(null)}>{T.quitar}</button></>}
+      </span>
+      {aviso === 'sinInternet' && <p className="small muted" style={{ margin: 'var(--sp-1) 0 0' }}>{T.sinInternet}</p>}
+      {editando && (
+        <div className="row" style={{ gap: 'var(--sp-2)', flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 'var(--sp-2)' }}>
+          <Campo label={T.campo}>
+            <input type="text" value={texto} disabled={disabled || ocupado} spellCheck={false} autoComplete="off" onChange={(x) => setTexto(x.target.value)} onKeyDown={(x) => { if (x.key === 'Enter' && texto.trim()) void guardar(texto) }} style={{ width: 180 }} />
+          </Campo>
+          <Boton size="sm" disabled={disabled || ocupado || !texto.trim()} onClick={() => void guardar(texto)}>{T.guardar}</Boton>
+          <span className="row" style={{ gap: 'var(--sp-1)' }}><Boton size="sm" variant="ghost" onClick={() => void window.napia.abrirPaginaAcoustid()}>{T.sacar}</Boton><Info tip={T.sacarTip} /></span>
+          <Boton size="sm" variant="ghost" onClick={() => { setEditando(false); setTexto('') }}>{T.cancelar}</Boton>
+        </div>
+      )}
       {aviso && aviso !== 'sinInternet' && <Aviso tone="atencion" style={{ marginTop: 'var(--sp-2)' }}>{T[aviso]}</Aviso>}
-    </section>
+    </div>
   )
 }

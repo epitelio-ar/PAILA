@@ -18,6 +18,8 @@ import { peorPrimero } from '@paila/core/peor-primero'
 import { apagados, apagar, claveProp } from '@paila/core/revision-apagados'
 import { fraseCalidad, fraseLlegada, fraseNoEsta, fraseOtraCopia, fraseTrucho } from '@paila/shared/frases-calidad'
 import type { EjemploSonido, EstadoNapia, InboxResult, InboxWatchState, QueMandar, ResumenSonido, WantedItem } from '@paila/shared/types'
+import { artistasDe } from '@paila/core/buscable'
+import { MOTIVOS, partirLista } from '@paila/core/no-se-manda'
 import { abrirNapia } from '../abrirnapia'
 import type { Ctx } from '../context'
 import { idioma, textos } from '@paila/shared/idioma'
@@ -75,6 +77,7 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
     const res = d.resultados()
     const llegada = (r: InboxResult) => ({ path: r.path, name: r.name, decision: r.decision, frase: fraseLlegada(r), artist: r.artist, title: r.title })
     const b = d.bandeja()
+    const afuera = noSeMandan(mal)
     const otros = res.filter((r) => r.decision === 'no-sirve' || r.decision === 'mirar' || r.decision === 'error')
     return {
       suenanMal: { n: mal.length, ejemplos: mal.slice(0, EJEMPLOS).map((i) => ejemplo(i, kbps)) },
@@ -88,8 +91,16 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
           frase: p.error ?? p.dato.frase ?? '', artist: null, title: null, fileId: p.fileId, rel: p.rel })),
         revisando: b.queue,
       },
+      noSeMandan: afuera,
       bandeja: b.folder,
     }
+  }
+  /** Lo que PAILA no manda solo a NAPIA (core/no-se-manda.ts), agrupado por por qué; con el artista de la biblioteca para deducir el que viene en el título. */
+  function noSeMandan(mal: WantedItem[]): ResumenSonido['noSeMandan'] {
+    const por = new Map<string, { key: string; artist: string; title: string }[]>()
+    for (const a of partirLista(mal, mal.length ? artistasDe(db) : null).afuera) por.set(MOTIVOS[a.motivo], [...(por.get(MOTIVOS[a.motivo]) ?? []), { key: a.item.key, artist: a.item.artist, title: a.item.title }])
+    const grupos = [...por].map(([motivo, temas]) => ({ motivo, temas })).sort((x, y) => y.temas.length - x.temas.length)
+    return { n: grupos.reduce((s, g) => s + g.temas.length, 0), grupos }
   }
 
   const oficiales = new Hilo<OficialesJob, [number, NombreOficial][]>(path.join(__dirname, 'tidy-worker.js'), false)

@@ -62,7 +62,6 @@ const unSolo = (ts: TemaHallado[]) => ts.length > 1 && new Set(ts.map((t) => pla
 /** Abrir el disco de un tema (si Deezer dio su número y la caja sabe abrir discos); si no, undefined. */
 export const abrirDisco = (v: Pick<VistaBuscar, 'onDisco'>, t: TemaHallado): (() => void) | undefined =>
   v.onDisco && t.albumId && t.album ? () => v.onDisco!({ id: t.albumId!, titulo: t.album!, artista: t.artist, temas: 0, tapa: t.tapa ?? null }) : undefined
-const Tecla = () => <kbd className="bv-tecla" title={T.enterTip}>Enter</kbd>
 
 /** «Tal como lo escribiste»: siempre a la vista, igual de grande que lo del catálogo, con su dibujo. Se puede corregir a mano. */
 function Escrito({ v, primero, lado }: { v: VistaBuscar; primero: boolean; lado: number }) {
@@ -79,7 +78,7 @@ function Escrito({ v, primero, lado }: { v: VistaBuscar; primero: boolean; lado:
           : <b className="bv-titulo ellipsis" title={v.buscado}>{t.artist ? `${t.artist} - ${t.title}` : t.title}</b>}
         <span className="muted small">{T.talCualSub}</span>
         <div className="row bv-botones">
-          <Boton disabled={v.ocupado || (edit != null && !edit.trim())} onClick={bajar}>{v.etiqueta}</Boton>{primero && edit == null && <Tecla />}
+          <Boton disabled={v.ocupado || (edit != null && !edit.trim())} onClick={bajar}>{v.etiqueta}</Boton>
           <button className="link small" title={T.cambiarTip} onClick={() => setEdit(edit == null ? (t.artist ? `${t.artist} - ${t.title}` : t.title) : null)}>{edit == null ? T.cambiar : T.comoEstaba}</button>
         </div>
         <EnLaRedBoton red={v.api.red} exige={v.exige} texto={t.artist ? `${t.artist} - ${t.title}` : t.title} />
@@ -103,7 +102,7 @@ function Mejor({ v, a, lado, escucha }: { v: VistaBuscar; a: Extract<Arriba, { t
         {a.tipo === 'artista' && <span className="muted small">{T.artistaFans(num(a.artista.fans))}</span>}
         <div className="row bv-botones">
           {t && v.pildora(t)}
-          {!(t && v.sinBoton(t)) && <><Boton variant="primary" disabled={v.ocupado} onClick={v.onBajarArriba}>{a.tipo === 'artista' ? T.bajarLos(v.etiqueta, a.cuantos) : v.etiqueta}</Boton><Tecla /></>}
+          {!(t && v.sinBoton(t)) && <><Boton variant="primary" disabled={v.ocupado} onClick={v.onBajarArriba}>{a.tipo === 'artista' ? T.bajarLos(v.etiqueta, a.cuantos) : v.etiqueta}</Boton></>}
           {t?.id && t.escucha && escucha.hay && !escucha.noHay.has(t.id) && <Boton size="sm" variant="ghost" onClick={() => escucha.tocar(t.id!)}><Icon name={suena ? 'pause' : 'play'} size={14} /> {suena ? T.parar : T.escuchar}</Boton>}
           {a.tipo === 'artista' && <>
             <select aria-label={T.cuantos} title={T.cuantos} value={v.cuantos} onChange={(e) => v.onCuantos(Number(e.target.value))}>{[10, 25, 50].map((k) => <option key={k} value={k}>{k}</option>)}</select>

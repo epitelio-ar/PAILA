@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { NAV_GROUPS } from '../apps/paila/ui/src/nav'
 import { HERRAMIENTAS, SECCIONES, SOLO_DJ, partesDe } from '../apps/paila/ui/src/secciones'
+import { HERRAMIENTAS_PLEGADAS } from '../apps/paila/ui/src/barraLateral'
 import { DEFAULT_PROFILE, PROFILES, perfilRecomendado, perfilesVisibles, rulesOf } from '../packages/shared/tidy-profiles'
 import { ponerIdioma } from '../packages/shared/idioma'
 
@@ -28,9 +29,16 @@ describe('etapa 6, decisión 7, reemplazada por D200: Track ID a la vista de tod
 
 describe('etapa 6, decisión 8, reemplazada por D200: Herramientas arranca abierto', () => {
   const src = fs.readFileSync(path.join(UI, 'Sidebar.tsx'), 'utf8')
-  it('el grupo «herramientas» ya no se declara cerrado de fábrica (Track ID y Separar voz quedan a la vista)', () => {
+  // 14/12: abierto en una pantalla normal; plegado solo en una ventana baja (notebook), para que la barra entre sin scroll
+  it('el grupo «herramientas» arranca abierto salvo en una ventana baja (Track ID y Separar voz quedan a la vista)', () => {
     const g = /<Group\s+id="herramientas"[^>]*>/.exec(src)?.[0] ?? ''
-    expect(g).not.toMatch(/\bcerradoDeFabrica\b/)
+    expect(g).toMatch(/cerradoDeFabrica=\{HERRAMIENTAS_PLEGADAS\(\)\}/)
+    const w = globalThis as unknown as { window?: { innerHeight: number } }
+    w.window = { innerHeight: 1000 }
+    expect(HERRAMIENTAS_PLEGADAS()).toBe(false)
+    w.window = { innerHeight: 574 }
+    expect(HERRAMIENTAS_PLEGADAS()).toBe(true)
+    delete w.window
   })
   it('sin nada guardado un grupo cerradoDeFabrica arranca plegado (y recuerda lo que la persona hizo)', () => {
     expect(src).toMatch(/v == null \? cerradoDeFabrica/)

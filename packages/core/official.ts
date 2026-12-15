@@ -46,7 +46,11 @@ export function relate(p: string, name: string, aliases: string[] = []): Relatio
 }
 
 /** Cómo coincide el título: igual (salvo signos y acentos), cortado en 30 letras, o solo la base (sin paréntesis). */
-export type TitleMatch = 'same' | 'cut' | 'base'
+export type TitleMatch = 'same' | 'cut' | 'short' | 'base'
+/** Un título propio más corto que esto no cuenta como «cortado» ("Love" es un tema, no el comienzo de "Love Me Do"). */
+const PREFIJO_MIN = 12
+/** Lo que sigue es una versión ("Club" + " Remix"), no el resto de un título cortado. */
+const VERSION = /^\s*(?:remix|mix|live|edit|version|versi[oó]n|remaster|instrumental|acoustic|ac[uú]stic|demo|en vivo|feat|ft)\b/i
 const noParens = (s: string) => s.replace(/\s*[([][^)\]]*[)\]]/g, '').trim()
 /** Lo que el oficial tiene después de la parte que el usuario ya tiene (comparando sin signos ni acentos). */
 function restAfter(mine: string, official: string): string {
@@ -55,7 +59,8 @@ function restAfter(mine: string, official: string): string {
   while (i < official.length && loose(official.slice(0, i)).length < want) i++
   return official.slice(i)
 }
-export function titleMatch(t: string, official: string): TitleMatch | null {
+/** `prefijo`: también vale un título que es solo el comienzo del oficial (tag cortado a cualquier largo): 'short'. */
+export function titleMatch(t: string, official: string, prefijo = false): TitleMatch | null {
   const o = bareTitle(official)
   const lt = loose(t), lo = loose(o)
   if (!lt || !lo) return null
@@ -66,6 +71,8 @@ export function titleMatch(t: string, official: string): TitleMatch | null {
   // lo que falta sigue la palabra cortada o empieza otra; no es un ")" ni un paréntesis nuevo ("(Part II)" + " (Pt. 2)")
   if (len >= 29 && len <= 30 && !/[)\]]$/.test(t.trim()) && lo.startsWith(lt) && lo.length > lt.length && /^(?:[\p{L}\p{N}]|\s+[\p{L}\p{N}])/u.test(restAfter(t, o))) return 'cut'
   if (loose(noParens(t)) && loose(noParens(t)) === loose(noParens(o))) return 'base'
+  // el tag quedó cortado a otro largo ("…el Día de la Bici" → "…de la Bicicleta"): lo que falta sigue la palabra o empieza otra
+  if (prefijo && lt.length >= PREFIJO_MIN && !/[)\]]$/.test(t.trim()) && lo.startsWith(lt) && lo.length > lt.length && /^(?:[\p{L}\p{N}]|\s+[\p{L}\p{N}])/u.test(restAfter(t, o)) && !VERSION.test(restAfter(t, o))) return 'short'
   return null
 }
 
@@ -145,10 +152,10 @@ export function bestRec(t: OfficialTrack, hits: RecHit[], artistHits: ArtistHit[
   const aliasesOf = (name: string) => artistHits.filter((a) => loose(a.name) === loose(name)).flatMap((a) => a.aliases)
   let best: Pick | null = null
   for (const hit of hits) {
-    const tm = hit.titleFromQuery ? 'base' : titleMatch(t.title, hit.title)
+    const tm = hit.titleFromQuery ? 'base' : titleMatch(t.title, hit.title, true)
     if (!tm) continue
     const durOk = t.duration != null && hit.length != null ? Math.abs(t.duration - hit.length) <= 7 : null
-    if (durOk === false) continue
+    if (durOk === false || (tm === 'short' && !durOk)) continue // un comienzo de título solo se completa con la duración confirmada
     let rel: Relation | null = null, idx = -1, lead = ''
     for (const l of ls) {
       hit.credit.forEach((c, i) => { const r = relate(l, c.name, aliasesOf(c.name)); if (r && (!rel || REL_RANK[r] < REL_RANK[rel])) { rel = r; idx = i } })
@@ -158,7 +165,7 @@ export function bestRec(t: OfficialTrack, hits: RecHit[], artistHits: ArtistHit[
     const credited = hit.credit[idx].name
     const mb = artistHits.find((a) => a.source === 'musicbrainz' && loose(a.name) === loose(credited))
     const cand: Pick = { hit, source: hit.source, rel, idx, lead, tm, durOk, name: mb?.name ?? credited, mbName: !!mb || hit.source === 'musicbrainz' }
-    const score = (p: Pick) => REL_RANK[p.rel] * 10 + (p.tm === 'base' ? 3 : 0) + (p.durOk ? 0 : 2) + (p.hit.odd ? 1 : 0)
+    const score = (p: Pick) => REL_RANK[p.rel] * 10 + (p.tm === 'base' ? 3 : p.tm === 'short' ? 1 : 0) + (p.durOk ? 0 : 2) + (p.hit.odd ? 1 : 0)
     if (!best || score(cand) < score(best)) best = cand
   }
   return best
@@ -255,9 +262,10 @@ export function decideTrack(t: OfficialTrack, ev: Evidence): TrackDecision {
     const otherSays = other ? bareTitle(other.hit.title) : null
     const squash = (s: string) => s.replace(/\s+/g, '').replace(/\[/g, '(').replace(/\]/g, ')')
     const punct = (s: string) => (s.match(/[^\p{L}\p{N}\s]/gu) ?? []).length
-    if (tp.tm === 'cut') {
+    if (tp.tm === 'short' && picks.some((p) => p.tm === 'same')) { /* otra fuente tiene el título tal cual: no está cortado */ }
+    else if (tp.tm === 'cut' || tp.tm === 'short') {
       const to = completeCut(t.title, o, fromMb)
-      if (to !== t.title) out.push({ field: 'title', to, conf: tp.durOk ? 'alta' : 'media', sources: [tp.source], why: T.cortado(t.title.length, list([tp.source])) })
+      if (to !== t.title) out.push({ field: 'title', to, conf: tp.tm === 'cut' && tp.durOk ? 'alta' : 'media', sources: [tp.source], why: tp.tm === 'cut' ? T.cortado(t.title.length, list([tp.source])) : T.parececortado(list([tp.source])) })
     } else if (o !== mine && !dropsMarks(mine, o) && punct(o) >= punct(mine) && squash(o).toLowerCase() !== squash(mine).toLowerCase() || (fromMb && caseOnly(o, mine))) {
       // letras y acentos (alineados uno a uno): seguro si la duración coincide y la otra fuente no lo escribe distinto
       const aligned = transferMarks(mine, o)

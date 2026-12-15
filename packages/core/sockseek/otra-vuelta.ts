@@ -13,7 +13,7 @@ import type { Busqueda, NapiaList, ProblemKind, TrackProgress } from '@paila/sha
 import { ORIGEN_A_FONDO } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
 import { loose } from '../names'
-import { sugerida, variantes } from './reintento'
+import { nombres, sugerida, variantes } from './reintento'
 import { NO_SE_PUDO_BUSCAR } from './busqueda-valida'
 
 /**
@@ -69,24 +69,84 @@ export function busquedaLimpia(t: Busqueda): Busqueda {
   return { artist, title }
 }
 
+/** Sin tildes ni signos (se conservan las letras, los números y las mayúsculas): en Soulseek casi nadie escribe «Día» ni «Don't». */
+const plano = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
+/** Palabras que no distinguen un título de otro. */
+const VACIAS = new Set('el la los las un una unos unas de del al en y e o a con por para que se su sus mi tu lo the of in on at to and or for my your is it'.split(' '))
+/** Las 3 o 4 palabras que más distinguen al título («El tío Alberto en el Día de la Bici» → «tio Alberto Dia Bici»): sin las vacías y, si sobran, las más largas. */
+export function palabrasClave(titulo: string): string {
+  const ws = plano(titulo).split(' ').filter((w) => w.length > 1 && !VACIAS.has(w.toLowerCase()))
+  if (ws.length <= 4) return ws.join(' ')
+  const largas = new Set([...ws].sort((a, b) => b.length - a.length).slice(0, 4).map((w) => ws.indexOf(w)))
+  return ws.filter((_, i) => largas.has(i)).join(' ')
+}
+/** El primer artista: sin «feat./ft./x/vs/&/+/coma» ni el segundo (una banda con coma, «Earth, Wind & Fire», queda entera). */
+export function primerArtista(a: string): string {
+  const n = nombres(artistaLimpio(a))[0] ?? a
+  return (n.includes(',') ? n : n.split(/\s+&\s+|\s*\+\s*/)[0]).trim() || a.trim()
+}
+
+/**
+ * Las búsquedas para un tema que «nadie tiene», de la más parecida a la más simple, sin repetir (el autor, 14/12: en Soulseek los
+ * archivos tienen nombres más sencillos que los oficiales). Cada una es una ronda de la otra vuelta (`otraVuelta`), no cambia de versión:
+ * 0. la limpia: sin paréntesis de relleno (Remastered, Original Mix, Prod. by…), sin «feat.» y con el artista en su forma corta;
+ * 1. el primer artista solo (sin «&», «x», «feat.» ni el segundo) y el título sin paréntesis;
+ * 2. lo mismo sin tildes ni signos;
+ * 3. el primer artista y las 3 o 4 palabras que más distinguen al título (sin tildes).
+ * Cada una cuesta una búsqueda del cupo de Soulseek (34 cada 3,5 min: el presupuesto de continua.ts); la duración y el disco del pedido
+ * viajan igual, y la revisión de calidad (huella y duración) sigue descartando lo que sea otro tema.
+ */
+export function consultasPorRonda(t: Busqueda): (Busqueda | null)[] {
+  const vs = variantes(t), prin = vs.find((v) => v.tipo === 'principal') ?? vs.find((v) => v.tipo === 'limpia')
+  const limpia = busquedaLimpia(t)
+  const uno = { artist: artistaCorto(primerArtista(prin?.artist ?? t.artist)), title: (prin?.title ?? limpia.title).trim() }
+  const sinTildes = { artist: plano(uno.artist), title: plano(uno.title) }
+  const clave = { artist: sinTildes.artist, title: palabrasClave(uno.title) }
+  const vistas = new Set<string>()
+  // la ronda que repetiría una anterior queda vacía (no se busca dos veces lo mismo); cada ronda conserva su lugar
+  return [limpia, uno, sinTildes, clave].map((b) => { const k = `${b.artist}|${b.title}`.toLowerCase(); if (!b.title || vistas.has(k)) return null; vistas.add(k); return b })
+}
+/** Las búsquedas distintas de un tema, en orden. */
+export const consultasSimples = (t: Busqueda): Busqueda[] => consultasPorRonda(t).filter((b): b is Busqueda => !!b)
+/** Cuántas rondas de otra vuelta hay como mucho por tema. */
+export const RONDAS = 4
+
+/** La ronda en la que ya no se usa `--strict-title`: el título corto de las palabras clave no está entero en el nombre del archivo. */
+export const RONDA_CLAVE = RONDAS - 1
+/** Las opciones de sockseek de una ronda (la de las palabras clave no pide el título entero). */
+export const aFondoDe = (ronda: number | undefined) => (ronda != null && ronda >= RONDA_CLAVE ? A_FONDO.filter((a) => a !== '--strict-title') : A_FONDO)
+
 /**
  * Lo que vale la pena buscar de nuevo al terminar una lista: lo que dio "nadie lo tiene" (no lo que se encontró en mala calidad,
  * otra versión o sin conexión con quien lo tenía: eso no se arregla cambiando la búsqueda). Conserva el disco y la duración del
  * pedido (sockseek los usa para elegir), sin repetidos y con tope.
  */
-export function otraVuelta(tracks: TrackProgress[], pedidos: NapiaList['tracks'], max = MAX_OTRA_VUELTA): NapiaList['tracks'] {
+export function otraVuelta(tracks: TrackProgress[], pedidos: NapiaList['tracks'], max = MAX_OTRA_VUELTA, ronda = 0): NapiaList['tracks'] {
   const dePedido = new Map(pedidos.map((p) => [loose(`${p.artist}|${p.title}`), p]))
   const out: NapiaList['tracks'] = [], vistas = new Set<string>()
   for (const t of tracks) {
     if (t.state !== 'noEncontrado' || !SIN_RESULTADOS.has(t.motivo ?? '')) continue
-    const b = busquedaLimpia(t), k = loose(`${b.artist}|${b.title}`)
-    if (!b.title || vistas.has(k)) continue
+    // las rondas de después parten del tema original (no de la búsqueda simplificada de la vuelta anterior)
+    const p = dePedido.get(loose(`${t.artist}|${t.title}`)), origen = p?.origen ?? { artist: t.artist, title: t.title }
+    const b = consultasPorRonda(origen)[ronda]
+    if (!b) continue
+    const k = loose(`${b.artist}|${b.title}`)
+    if (vistas.has(k)) continue
     vistas.add(k)
-    const p = dePedido.get(loose(`${t.artist}|${t.title}`))
-    out.push({ artist: b.artist, title: b.title, album: p?.album ?? null, duration: p?.duration ?? null, ...(p?.reemplaza ? { reemplaza: p.reemplaza } : {}) })
+    out.push({ artist: b.artist, title: b.title, album: p?.album ?? null, duration: p?.duration ?? null, origen, ...(p?.reemplaza ? { reemplaza: p.reemplaza } : {}) })
     if (out.length >= max) break
   }
   return out
+}
+
+/**
+ * La ronda de otra vuelta que sigue al terminar una lista: la primera tras una lista normal y, tras una ronda, la próxima búsqueda más
+ * simple que no repita otra (consultasPorRonda). null: no corresponde (un reintento a mano) o ya no queda qué probar.
+ */
+export function siguienteRonda(item: { reintento: boolean; ronda?: number }, tracks: TrackProgress[], pedidos: NapiaList['tracks']): { tracks: NapiaList['tracks']; ronda: number } | null {
+  if (item.reintento && item.ronda == null) return null
+  for (let r = item.ronda == null ? 0 : item.ronda + 1; r < RONDAS; r++) { const t = otraVuelta(tracks, pedidos, MAX_OTRA_VUELTA, r); if (t.length) return { tracks: t, ronda: r } }
+  return null
 }
 
 const T = textos({

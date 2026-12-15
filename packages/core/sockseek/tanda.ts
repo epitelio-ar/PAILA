@@ -48,9 +48,9 @@ export class Tanda {
   frenada: { motivo: string } | null = null
 
   /** Suma una lista al final. `aBajar`: cuántos temas se van a buscar (sin lo que ya tenés en PAILA), si se sabe. */
-  sumar(list: NapiaList, extra: { aBajar?: number | null; reintento?: boolean } = {}): TandaItem {
+  sumar(list: NapiaList, extra: { aBajar?: number | null; reintento?: boolean; ronda?: number } = {}): TandaItem {
     anotarCarpeta(list)
-    const it: TandaItem = { id: nuevoId(), list, estado: 'espera', aBajar: extra.aBajar ?? null, reintento: !!extra.reintento, resumen: null, folder: null, problema: null }
+    const it: TandaItem = { id: nuevoId(), list, estado: 'espera', aBajar: extra.aBajar ?? null, reintento: !!extra.reintento, ...(extra.ronda != null ? { ronda: extra.ronda } : {}), resumen: null, folder: null, problema: null }
     this.items.push(it)
     return it
   }
@@ -125,6 +125,9 @@ export class Tanda {
   /** Saca de la vista las que ya terminaron. */
   limpiar() { this.items = this.items.filter((i) => i.estado === 'espera' || i.estado === 'bajando') }
 }
+
+/** El orden de la tanda y lo que nadie tenía hace poco (orden-tanda.ts). */
+export { archivoNadie, leerNadie, ordenarTanda, recordarNadie } from './orden-tanda'
 
 // ---------- historial ----------
 

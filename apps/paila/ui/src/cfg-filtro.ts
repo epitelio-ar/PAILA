@@ -13,6 +13,3 @@ export function coincide(texto: string, q: string): boolean {
   const t = plano(texto)
   return ws.every((w) => t.includes(w))
 }
-
-/** Las secciones que arrancan abiertas: lo que más se toca (pantalla e idioma, DJ, análisis). El resto, plegado hasta que se lo busque. */
-export const ABIERTAS = new Set(['cfg-pantalla', 'cfg-dj', 'cfg-analisis'])

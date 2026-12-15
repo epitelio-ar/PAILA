@@ -69,11 +69,24 @@ export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: {
         <h3>{T.malTitulo(r?.suenanMal.n ?? 0)}<Info tip={T.malTip} /></h3>
         {r && !r.suenanMal.n && <p className="muted">{sinMusica ? T.malSinMusica : T.malNada}</p>}
         {/* el botón va arriba de los ejemplos: en una notebook quedaba fuera de la vista (recorrido del 11/12) */}
-        {!!r?.suenanMal.n && <div className="row">
-          <Boton disabled={!!mandando} onClick={() => mandar('calidad')} title={T.mandarTip}>{mandando === 'calidad' ? T.mandando : T.mandarMal(r.suenanMal.n)}</Boton>
+        {!!r && r.suenanMal.n - r.noSeMandan.n > 0 && <div className="row">
+          <Boton disabled={!!mandando} onClick={() => mandar('calidad')} title={T.mandarTip}>{mandando === 'calidad' ? T.mandando : T.mandarMal(r.suenanMal.n - r.noSeMandan.n)}</Boton>
           {bajando && <span className="small muted">{T.seSuma}</span>}
         </div>}
         <Ejemplos xs={r?.suenanMal.ejemplos ?? []} mas={(r?.suenanMal.n ?? 0) - (r?.suenanMal.ejemplos.length ?? 0)} onVer={() => onGo('wishlist')} />
+        {!!r?.noSeMandan.n && (
+          <details className="son-otros">
+            <summary>{T.noSeMandan(r.noSeMandan.n)}<Info tip={T.noSeMandanTip} /></summary>
+            {r.noSeMandan.grupos.map((g) => (
+              <div key={g.motivo}>
+                <p className="small"><b>{g.motivo}</b> · {n(g.temas.length)}</p>
+                <ul className="son-lista">{g.temas.slice(0, 30).map((x) => <li key={x.key}><b className="ellipsis">{artistaYTitulo(x.artist, x.title, ' — ')}</b></li>)}</ul>
+                {g.temas.length > 30 && <p className="muted small">{T.masAfuera(g.temas.length - 30)}</p>}
+              </div>
+            ))}
+            <Boton variant="ghost" disabled={!!mandando} onClick={() => mandar('calidadAfuera')}>{mandando === 'calidadAfuera' ? T.mandando : T.mandarIgual(r.noSeMandan.n)}</Boton>
+          </details>
+        )}
       </section>
 
       <section className="son-parte">

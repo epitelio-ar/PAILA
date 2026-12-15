@@ -1,17 +1,14 @@
-// Paso 2, dónde y cómo: la carpeta de NAPIA (Música\NAPIA o la que elijas; una subcarpeta por lista), en qué disco está,
-// cuánto espacio queda y si es externo; la primera vez pregunta si está bien. Si la Bandeja de PAILA lo va a recibir, la
-// calidad (una sola elección; la nota mínima quedó en la ⓘ) y las opciones. Avisa si esta misma lista ya se bajó antes.
-import { artistaYTitulo } from '@paila/shared/nombre-tema'
-import { Aviso, Boton, Casilla, Info, Paso, Ruta } from '@paila/diseno'
-import type { Calidad, Destino, Disco, IndexSummary, NapiaOptions, YaTenes } from '@paila/shared/napia'
+// Ajustes › Dónde y con qué calidad (antes «Paso 2»): la carpeta de NAPIA (Música\NAPIA o la que elijas; una subcarpeta por lista),
+// en qué disco está, cuánto espacio queda y si es externo; la primera vez pregunta si está bien. Si la Bandeja de PAILA lo va a
+// recibir, la calidad (una sola elección; la nota mínima quedó en la ⓘ) y las opciones. Lo de cada lista (lo que ya tenés, si ya
+// se bajó antes) está en Bajando (AvisosLista.tsx).
+import { Aviso, Boton, Casilla, Info, Ruta } from '@paila/diseno'
+import type { Calidad, Destino, Disco, NapiaOptions } from '@paila/shared/napia'
 import { num, textos } from '@paila/shared/idioma'
-import { TIP, n } from './textos'
-import { Velocidad } from './Velocidad'
-import { Compartir } from './Compartir'
-import { ClaveAcoustid } from './ClaveAcoustid'
+import { TIP } from './textos'
 
 const T = textos({
-  titulo: { es: 'Dónde y cómo', en: 'Where and how' },
+  calidadTitulo: { es: 'Calidad y opciones', en: 'Quality and options' },
   dondeSeGuarda: { es: 'Dónde se guarda lo que baje', en: 'Where your downloads are saved' },
   elegirOtra: { es: 'Elegir otra', en: 'Choose another' },
   volverA: { es: 'Volver a Música\\NAPIA', en: 'Back to Music\\NAPIA' },
@@ -65,21 +62,6 @@ const T = textos({
   estudioDetalle: { es: 'Si dice «en vivo», «acústico» o «demo», busca la de estudio.', en: 'If it says “live”, “acoustic” or “demo”, it looks for the studio one.' },
   probar: { es: 'Probar con los primeros 5', en: 'Try with the first 5' },
   probarDetalle: { es: 'Para ver que encuentra bien antes de bajar todo.', en: 'To check it finds them well before downloading everything.' },
-  mejorar: {
-    es: (m: number) => `${n(m)} ${m === 1 ? 'lo tenés' : 'los tenés'} en mala calidad: se ${m === 1 ? 'baja' : 'bajan'} para reemplazar${m === 1 ? 'lo' : 'los'} (solo si llega uno claramente mejor).`,
-    en: (m: number) => `You have ${n(m)} in poor quality: ${m === 1 ? 'it is' : 'they are'} downloaded to replace ${m === 1 ? 'it' : 'them'} (only if a clearly better one arrives).`,
-  },
-  yaTenes: {
-    es: (t: number, f: number) => `${n(t)} ${t === 1 ? 'tema ya está' : 'temas ya están'} en PAILA y se ${t === 1 ? 'saltea' : 'saltean'}; se ${f === 1 ? 'baja' : 'bajan'} ${n(f)}.`,
-    en: (t: number, f: number) => `${n(t)} ${t === 1 ? 'track is' : 'tracks are'} already in PAILA and ${t === 1 ? 'is' : 'are'} skipped; ${n(f)} will be downloaded.`,
-  },
-  verCuales: { es: 'Ver cuáles', en: 'See which' },
-  notaDe: { es: (g: string) => `nota ${g}: se reemplaza`, en: (g: string) => `grade ${g}: gets replaced` },
-  yaSeBajo: { es: 'Esta lista ya se bajó antes: ', en: 'This list was downloaded before: ' },
-  yaEstan: { es: (k: number): string => (k === 1 ? ' ya está (se saltea), ' : ' ya están (se saltean), '), en: (k: number): string => (k === 1 ? ' is already there (skipped), ' : ' are already there (skipped), ') },
-  noSeEncontraron: { es: (k: number): string => (k === 1 ? ' no se encontró (se vuelve a buscar)' : ' no se encontraron (se vuelven a buscar)'), en: (k: number): string => (k === 1 ? " wasn't found (it's searched for again)" : " weren't found (they're searched for again)") },
-  noLlegaron: { es: (k: number): string => (k === 1 ? ' no llegó a terminar' : ' no llegaron a terminar'), en: (): string => " didn't finish" },
-  aMedias: { es: (k: number): string => (k === 1 ? ' quedó a medio bajar' : ' quedaron a medio bajar'), en: (k: number): string => (k === 1 ? ' was left half-downloaded' : ' were left half-downloaded') },
   libres: { es: (d: string) => `: hay ${d} libres`, en: (d: string) => `: ${d} free` },
   queda: {
     es: (nombre: string, tipo: string, libre: string) => `Queda en ${nombre}${tipo}${libre}.`,
@@ -114,27 +96,25 @@ interface Props {
   onDestino: (d: Destino) => void
   options: NapiaOptions | null
   onOptions: (o: NapiaOptions) => void
-  previous: IndexSummary | null
-  yaTenes: YaTenes | null
   disabled: boolean
-  apagado: boolean
 }
 
-export default function Opciones({ destino, onDestino, options, onOptions, previous, yaTenes, disabled, apagado }: Props) {
-  if (!destino || !options) return null
+/** Dónde se guarda lo que baje. */
+export function DondeSeGuarda({ destino, onDestino, disabled }: Pick<Props, 'destino' | 'onDestino' | 'disabled'>) {
+  if (!destino) return null
   const final = destino.folder
   const bandejaOk = dentroDe(final, destino.bandeja)
   const d = destino.disco
   return (
-    <Paso n={2} titulo={T.titulo} apagado={apagado}>
-      <div className="campo-label">{T.dondeSeGuarda}</div>
+    <section className="napia-bloque">
+      <h3 className="napia-bloque-titulo">{T.dondeSeGuarda}<Info tip={TIP.carpeta} /></h3>
       <Ruta ruta={destino.folder} acciones={<>
         {/* la primera vez, «Elegir otra» va en la pregunta de abajo: salía dos veces (P9, 13/12) */}
         {destino.confirmado && <Boton size="sm" variant="ghost" disabled={disabled} onClick={async () => onDestino(await window.napia.chooseDestino())}>{T.elegirOtra}</Boton>}
         {!destino.porDefecto && <Boton size="sm" variant="ghost" disabled={disabled} onClick={async () => onDestino(await window.napia.chooseDestino(true))}>{T.volverA}</Boton>}
         <Boton size="sm" variant="ghost" onClick={() => window.napia.openFolder(destino.folder)}>{T.abrir}</Boton>
       </>} />
-      <p className="muted small" style={{ margin: '6px 0 0' }}>{d && textoDisco(d)}{T.cadaLista}<Info tip={TIP.carpeta} /></p>
+      <p className="muted small" style={{ margin: '6px 0 0' }}>{d && textoDisco(d)}{T.cadaLista}</p>
       {d?.externo && <Aviso tone="atencion" style={{ marginTop: 'var(--sp-2)' }}>{T.externo}</Aviso>}
       {d?.libre != null && d.libre < POCO_ESPACIO && <Aviso tone="atencion" style={{ marginTop: 'var(--sp-2)' }}>{T.pocoEspacio(gb(d.libre))}</Aviso>}
       {!destino.confirmado && (
@@ -151,10 +131,19 @@ export default function Opciones({ destino, onDestino, options, onOptions, previ
         : destino.bandeja
           ? <Aviso tone="atencion" style={{ marginTop: 'var(--sp-2)' }}>{T.laBandeja}<Info tip={TIP.bandeja} />{T.vigilaOtra(destino.bandeja)}</Aviso>
           : <Aviso style={{ marginTop: 'var(--sp-2)' }}>{T.usasPaila}<Info tip={TIP.bandeja} />{T.teVaAOfrecer}<b>{final}</b>{T.asiRevisa}</Aviso>}
+    </section>
+  )
+}
 
+/** La calidad que se acepta y las opciones de cómo se baja. */
+export function CalidadYOpciones({ options, onOptions, disabled }: Pick<Props, 'options' | 'onOptions' | 'disabled'>) {
+  if (!options) return null
+  return (
+    <section className="napia-bloque">
+      <h3 className="napia-bloque-titulo">{T.calidadTitulo}</h3>
       {/* una sola elección (antes «Calidad» y «Nota mínima» decían casi lo mismo de dos maneras: pasada de diseño 13/12, P9). La nota
           va en la ⓘ; elegir una calidad saca la nota mínima que hubiera quedado de antes, para que no se pisen */}
-      <div className="campo-label" style={{ marginTop: 'var(--sp-4)' }}>{T.calidad}<Info tip={TIP.notaMinima} /></div>
+      <div className="campo-label">{T.calidad}<Info tip={TIP.notaMinima} /></div>
       <div className="calidades">
         {CALIDADES.map((c) => <Casilla key={c.key} tipo="radio" checked={options.calidad === c.key} disabled={disabled} onChange={() => onOptions({ ...options, calidad: c.key, notaMinima: null })} label={c.label} detail={c.detail} info={c.info} />)}
       </div>
@@ -168,27 +157,6 @@ export default function Opciones({ destino, onDestino, options, onOptions, previ
         <Casilla checked={options.preferirEstudio !== false} disabled={disabled} onChange={(v) => onOptions({ ...options, preferirEstudio: v })} label={T.estudio} detail={T.estudioDetalle} info={TIP.estudio} />
         <Casilla checked={options.primeros != null} disabled={disabled} onChange={(v) => onOptions({ ...options, primeros: v ? 5 : null })} label={T.probar} detail={T.probarDetalle} info={TIP.probar} />
       </div>
-      <Velocidad options={options} disabled={disabled} onOptions={onOptions} />
-      <Compartir disabled={disabled} />
-      <ClaveAcoustid disabled={disabled} />
-      {yaTenes && (yaTenes.tenes.length > 0 || yaTenes.mejorar.length > 0) && (
-        <Aviso style={{ marginTop: 'var(--sp-3)' }}>
-          {yaTenes.tenes.length > 0 && T.yaTenes(yaTenes.tenes.length, yaTenes.faltan.length)}
-          {yaTenes.mejorar.length > 0 && <>{yaTenes.tenes.length > 0 ? ' ' : ''}{T.mejorar(yaTenes.mejorar.length)}</>}
-          <details style={{ marginTop: 'var(--sp-2)' }}>
-            <summary>{T.verCuales}</summary>
-            <ul className="small" style={{ margin: 'var(--sp-2) 0 0', paddingLeft: 'var(--sp-4)', maxHeight: 180, overflow: 'auto' }}>
-              {yaTenes.tenes.map((t, i) => <li key={i}>{artistaYTitulo(t.artist, t.title)} <span className="muted">({t.enPaila})</span></li>)}
-              {yaTenes.mejorar.map((t, i) => <li key={`m${i}`}>{artistaYTitulo(t.artist, t.title)} <span className="muted">({T.notaDe(t.nota)} · {t.enPaila})</span></li>)}
-            </ul>
-          </details>
-        </Aviso>
-      )}
-      {previous && previous.bajados + previous.noEncontrados + previous.pendientes > 0 && (
-        <Aviso style={{ marginTop: 'var(--sp-3)' }}>
-          {T.yaSeBajo}{n(previous.bajados)}{T.yaEstan(previous.bajados)}{n(previous.noEncontrados)}{T.noSeEncontraron(previous.noEncontrados)}{previous.pendientes ? `, ${n(previous.pendientes)}${T.noLlegaron(previous.pendientes)}` : ''}{previous.aMedias ? <>, {n(previous.aMedias)}{T.aMedias(previous.aMedias)}<Info tip={TIP.aMedias} /></> : ''}.
-        </Aviso>
-      )}
-    </Paso>
+    </section>
   )
 }

@@ -1,27 +1,20 @@
-// Paso 1, qué bajar: una lista o una tanda de varias, que NAPIA baja una detrás de otra (cada una en su carpeta). Se suman
-// soltando o eligiendo un archivo (CSV de Exportify, Chosic, TuneMyMusic o Spotify; .txt; lo que exporta PAILA desde
-// «Mejorar calidad» o una lista traída) o pegando un texto con un "Artista - Tema" por renglón; también mientras otra está bajando. Se leen
-// con el lector de listas de @paila/core, el mismo de "Traer una lista" de PAILA.
+// Bajando, las listas de la tanda (rediseño del 14/12: sin «Paso 1»): una lista sola en espera se ve entera (su nombre, «Revisar
+// la lista» y los primeros temas); con varias, una fila por lista (nombre, cuántos temas, cómo va, subir o bajar, revisar, sacar). La
+// tanda vive en el proceso principal: sigue aunque la pantalla se recargue. Lo que se suma viene de la sección Buscar (Buscar.tsx).
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { createPortal } from 'react-dom'
-import { Aviso, Barra, Boton, BuscarMusica, Campo, Info, Paso, Pestanas, Pildora, SenalRed, ZonaSoltar, type TonoPildora } from '@paila/diseno'
-import type { Calidad, FaseCarpeta, NapiaList, RunStatus, TandaEstado, TandaItem } from '@paila/shared/napia'
+import { Aviso, Barra, Boton, Campo, Info, Pildora, SenalRed, type TonoPildora } from '@paila/diseno'
+import type { FaseCarpeta, NapiaList, RunStatus, TandaEstado, TandaItem } from '@paila/shared/napia'
 import { esAFondo } from '@paila/shared/napia'
-import { dirImagen, widgetDeezer, type BuscarApi, type ListaHallada, type Marca } from '@paila/shared/buscar'
 import type { ParaReintentar } from './Reintentar'
 import { cant, plural, textos } from '@paila/shared/idioma'
 import { TIP, mmss, n } from './textos'
-import UnDisco from './UnDisco'
 import { RevisarBoton, RevisarEstado, useExige, useRevision } from './Revisar'
 
 const T = textos({
-  queBajar: { es: 'Qué bajar', en: 'What to download' },
-  queBajarTanda: { es: (c: string) => `Qué bajar: una tanda de ${c} listas`, en: (c: string) => `What to download: a batch of ${c} lists` },
-  sumadaA: { es: (n: string) => `Se sumó «${n}» a la tanda.`, en: (n: string) => `"${n}" was added to the batch.` },
-  deshacer: { es: 'Deshacer', en: 'Undo' },
-  deshacerTip: { es: 'La saca de la tanda otra vez', en: 'Takes it out of the batch again' },
-  masFormas: { es: 'Traer una lista de un archivo, pegar texto o buscar un disco', en: 'Bring a list from a file, paste text or look up an album' },
-  masFormasTip: { es: 'Cualquier cosa que busques o traigas se suma sola a la tanda: no hace falta apretar nada antes.', en: 'Anything you search for or bring in is added to the batch by itself: you do not need to press anything first.' },
+  laLista: { es: 'La lista', en: 'The list' },
+  tanda: { es: (c: string) => `La tanda: ${c} listas`, en: (c: string) => `The batch: ${c} lists` },
+  sacarLista: { es: 'Sacarla', en: 'Remove it' },
+  sacarListaTip: { es: 'La saca de la tanda: para elegir otra, andá a Buscar', en: 'Takes it out of the batch: to choose another one, go to Search' },
   sacarTerminadas: { es: 'Sacar las terminadas', en: 'Remove finished ones' },
   cambiarLista: { es: 'Cambiar la lista', en: 'Change the list' },
   nombreLista: { es: 'Nombre de la lista', en: 'List name' },
@@ -67,11 +60,6 @@ const T = textos({
     es: (nombre: string) => `No encontramos temas en "${nombre}". Fijate que tenga columnas de artista y título, o un "Artista - Tema" por renglón.`,
     en: (nombre: string) => `We didn't find any tracks in "${nombre}". Make sure it has artist and title columns, or one "Artist - Track" per line.`,
   },
-  noSePudoLeer: { es: (m: string) => `No se pudo leer la lista: ${m}`, en: (m: string) => `Couldn't read the list: ${m}` },
-  deDonde: { es: 'De dónde viene la lista', en: 'Where the list comes from' },
-  unArchivo: { es: 'Un archivo', en: 'A file' },
-  pegarTexto: { es: 'Pegar texto', en: 'Paste text' },
-  unDisco: { es: 'Un disco', en: 'An album' },
   carpetaEntera: { es: (l: string, d: string, t: number) => ` · carpeta entera: ${l} de ${d}${t ? `, ${cant(t, 'trucho', 'truchos')}` : ''}`, en: (l: string, d: string, t: number) => ` · whole folder: ${l} of ${d}${t ? `, ${t} bogus` : ''}` },
   faseBuscando: { es: (a: string, otro: boolean) => otro ? ` (buscándola como «${a}»)` : ' (buscándola)', en: (a: string, otro: boolean) => otro ? ` (searching for it as “${a}”)` : ' (searching for it)' },
   faseTurno: { es: ' (esperando turno de Soulseek para buscar)', en: ' (waiting for a turn on Soulseek to search)' },
@@ -80,8 +68,6 @@ const T = textos({
     en: (c: string | null) => c ? ` (found it: in the queue of whoever has it, ${c} ahead; it hasn't started sending yet)` : ' (found it: connecting to whoever has it)',
   },
   faseBajando: { es: (a: number, p: string) => ` (bajando ${cant(a, 'archivo', 'archivos')}, ${p} %)`, en: (a: number, p: string) => ` (downloading ${a} ${a === 1 ? 'file' : 'files'}, ${p}%)` },
-  soltaAca: { es: 'Soltá acá tu lista', en: 'Drop your list here' },
-  tocaElegir: { es: 'o tocá para elegirla', en: 'or click to choose it' },
   formatos: {
     es: 'CSV de Exportify, Chosic, TuneMyMusic o Spotify · un .txt con un "Artista - Tema" por renglón · lo que exporta PAILA desde «Mejorar calidad» o desde una lista que trajiste',
     en: 'CSV from Exportify, Chosic, TuneMyMusic or Spotify · a .txt with one "Artist - Track" per line · what PAILA exports from "Improve quality" or from a list you brought in',
@@ -90,39 +76,11 @@ const T = textos({
     es: 'Un tema por renglón, por ejemplo:\nSoda Stereo - De Música Ligera\nVirus - Wadu Wadu',
     en: 'One track per line, for example:\nSoda Stereo - De Música Ligera\nVirus - Wadu Wadu',
   },
-  usarTexto: { es: 'Usar este texto', en: 'Use this text' },
-  sumarTanda: { es: 'Sumar a la tanda', en: 'Add to the batch' },
-  bajar: { es: 'Bajar', en: 'Download' },
-  oTenes: { es: '¿Ya tenés la lista? Traela de un archivo, pegala o buscá un disco', en: 'Already have the list? Bring it from a file, paste it or look up an album' },
 })
-
-/** La caja le pregunta a Deezer por el proceso principal; lo que ya tenés en PAILA, con el mismo control que saltea al bajar. */
-const API_BUSCAR: BuscarApi = {
-  buscar: (t) => window.napia.buscarMusica(t),
-  masEscuchado: (a, n) => window.napia.masEscuchado(a, n),
-  playlist: (p) => window.napia.playlistDeezer(p),
-  discografia: (a) => window.napia.discografia(a),
-  temasDeDisco: (d, a) => window.napia.temasDeDisco(d, a),
-  // un disco de Deezer, y las imágenes y la muestra por el programa (napia://), nunca directo a internet
-  disco: (d) => window.napia.discoDeezer(d), tapasDeArtista: (a) => window.napia.tapasDeArtista(a),
-  imagen: (url) => dirImagen('napia', url),
-  red: { ver: (t, o) => window.napia.enLaRed(t, o), cancelar: (t) => void window.napia.cancelarRed(t), onFase: (cb) => window.napia.onRed(cb) },
-  escucha: widgetDeezer,
-  marcar: async (temas) => {
-    const ya = await window.napia.yaTenes({ name: '', source: '', skipped: [], tracks: temas.map((t) => ({ artist: t.artist, title: t.title, album: t.album, duration: t.duration })) })
-    const k = (x: { artist: string; title: string }) => `${x.artist}|${x.title}`
-    const tenes = new Set(ya.tenes.map(k)), mejorar = new Set(ya.mejorar.map(k))
-    return temas.map((t): Marca => (tenes.has(k(t)) ? 'tenes' : mejorar.has(k(t)) ? 'mejorar' : 'falta'))
-  },
-}
-/** Lo elegido en la caja, como cualquier lista de la tanda. */
-const aLista = (l: ListaHallada): NapiaList => ({ name: l.nombre, source: l.fuente, skipped: [], tracks: l.temas.map((t) => ({ artist: t.artist, title: t.title, album: t.album, duration: t.duration })) })
 
 const VISTA = 8
 
 interface Props {
-  /** El lugar, arriba de todo, donde va el buscador. */
-  hueco: HTMLElement | null
   tanda: TandaEstado
   running: boolean
   status: RunStatus | null
@@ -130,66 +88,42 @@ interface Props {
   onReintentar: (p: ParaReintentar) => void
 }
 
-export default function Entrada({ hueco, tanda, running, status, onTanda, onReintentar }: Props) {
-  const [sumada, setSumada] = useState<{ id: string; nombre: string } | null>(null)
+export default function Entrada({ tanda, running, status, onTanda, onReintentar }: Props) {
   const items = tanda.items
-  // lo que se busca o trae se suma solo a la tanda; el aviso dice qué entró y se puede deshacer (se va solo a los 10 s)
-  const avisar = (antes: TandaEstado, ahora: TandaEstado) => {
-    const nuevo = ahora.items.find((i) => !antes.items.some((a) => a.id === i.id))
-    setSumada(nuevo ? { id: nuevo.id, nombre: nuevo.list.name } : null)
-  }
-  useEffect(() => { if (!sumada) return; const t = setTimeout(() => setSumada(null), 10000); return () => clearTimeout(t) }, [sumada])
-  const sumar = async (l: NapiaList) => { const t = await window.napia.sumarATanda(l); avisar(tanda, t); onTanda(t) }
-  // artista entero: una lista por disco, cada una en su carpeta "Artista/Disco"
-  const sumarVarias = async (ls: NapiaList[]) => { let t: TandaEstado | null = null; for (const l of ls) t = await window.napia.sumarATanda(l); if (t) { avisar(tanda, t); onTanda(t) } }
-  // la línea de arriba de la caja (y Enter): suma y arranca, en un paso
-  const bajarYa = async (l: NapiaList) => {
-    let t = await window.napia.sumarATanda(l)
-    if (!running) { await window.napia.start(); t = await window.napia.tanda() }
-    onTanda(t)
-  }
-  // el buscador va siempre arriba de todo y con el cursor adentro: no hace falta «Sumar otra lista» para buscar o pegar otra
-  const buscador = <NuevaLista onList={sumar} onBajar={bajarYa} onListas={sumarVarias} plegado={items.length > 0} />
-  const aviso = sumada && items.some((i) => i.id === sumada.id) && (
-    <Aviso tone="ok" style={{ marginBottom: 'var(--sp-3)' }}><span className="row">{T.sumadaA(sumada.nombre)}
-      <Boton size="sm" variant="ghost" title={T.deshacerTip} onClick={async () => { onTanda(await window.napia.sacarDeTanda(sumada.id)); setSumada(null) }}>{T.deshacer}</Boton></span></Aviso>
-  )
-
-  if (!items.length) return <Paso n={1} titulo={T.queBajar} info={TIP.lista}>{buscador}</Paso>
-
+  if (!items.length) return null
   const sola = items.length === 1 && items[0].estado === 'espera' && !running ? items[0] : null
   const otra = items.some((i) => i.estado !== 'espera' && i.estado !== 'bajando')
-    ? <div className="row" style={{ marginTop: 'var(--sp-3)' }}><Boton size="sm" variant="ghost" onClick={async () => onTanda(await window.napia.limpiarTanda())}>{T.sacarTerminadas}</Boton></div>
+    ? <Boton size="sm" variant="ghost" onClick={async () => onTanda(await window.napia.limpiarTanda())}>{T.sacarTerminadas}</Boton>
     : null
-  const caja = <div className="napia-buscador">{buscador}{aviso}</div>
-  const arriba = hueco ? createPortal(caja, hueco) : caja
 
   if (sola) {
     const list = sola.list
     return (
-      <>{arriba}<Paso n={1} hecho titulo={T.queBajar} info={TIP.lista} acciones={<Boton size="sm" variant="ghost" onClick={async () => onTanda(await window.napia.sacarDeTanda(sola.id))}>{T.cambiarLista}</Boton>}>
+      <section className="napia-bloque">
+        <header className="napia-bloque-cab"><h3>{T.laLista}<Info tip={TIP.lista} /></h3>
+          <Boton size="sm" variant="ghost" className="push-right" title={T.sacarListaTip} onClick={async () => onTanda(await window.napia.sacarDeTanda(sola.id))}>{T.sacarLista}</Boton></header>
         <ListaRevisable key={sola.id} list={list}>
           <Campo label={T.nombreLista} info={TIP.nombre}>
-            <Nombre it={sola} onTanda={onTanda} style={{ width: 320 }} />
+            <Nombre it={sola} onTanda={onTanda} style={{ width: 320, maxWidth: '100%' }} />
           </Campo>
           <span><b className="num">{n(list.tracks.length)}</b> {T.tema(list.tracks.length)} <Pildora>{sola.reintento ? T.otraBusqueda : esAFondo(list.source) ? T.aFondo : list.source}</Pildora></span>
         </ListaRevisable>
         {list.skipped.length > 0 && <Aviso tone="atencion" style={{ marginTop: 'var(--sp-3)' }}>{T.renglones(list.skipped.length, list.skipped.slice(0, 3).map((s) => `«${s}»`).join(', '), list.skipped.length > 3)}</Aviso>}
-        {otra}
-      </Paso></>
+      </section>
     )
   }
 
   const enEspera = items.filter((i) => i.estado === 'espera')
   return (
-    <>{arriba}<Paso n={1} hecho titulo={items.length > 1 ? T.queBajarTanda(n(items.length)) : T.queBajar} info={TIP.tanda}>
+    <section className="napia-bloque">
+      <header className="napia-bloque-cab"><h3>{items.length > 1 ? T.tanda(n(items.length)) : T.laLista}<Info tip={TIP.tanda} /></h3><span className="push-right">{otra}</span></header>
       <div className="tanda" role="table" aria-label={T.listasTanda}>
         {items.map((it, i) => <FilaTanda key={it.id} it={it} n={i + 1} status={status} primeraEnEspera={enEspera[0]?.id === it.id} ultimaEnEspera={enEspera[enEspera.length - 1]?.id === it.id} onTanda={onTanda} onReintentar={onReintentar} />)}
       </div>
-      {otra}
-    </Paso></>
+    </section>
   )
 }
+
 
 /** La lista sola: su cabecera, «Revisar la lista» (Revisar.tsx) y los primeros temas, cada uno con su señal si se revisó. */
 function ListaRevisable({ list, children }: { list: NapiaList; children: React.ReactNode }) {
@@ -242,7 +176,7 @@ function FilaTanda({ it, n: num, status, primeraEnEspera, ultimaEnEspera, onTand
           : <b className="ellipsis" title={it.folder ?? undefined}>{it.list.name}</b>}
         <span className="muted small">
           {temas}{it.reintento ? T.otraBusquedaMin : esAFondo(it.list.source) ? T.aFondoMin : ''}{it.carpeta ? T.carpetaEntera(n(it.carpeta.llegaron), n(it.carpeta.de), it.carpeta.truchos) + (it.estado === 'bajando' ? fraseFase(it.carpeta.fase) : '') : ''}
-          {r && <> · {n(r.bajados)} {T.bajados(r.bajados)}{r.yaEstaban ? `, ${n(r.yaEstaban)} ${T.yaEstaban(r.yaEstaban)}` : ''}{r.yaEnPaila ? `, ${n(r.yaEnPaila)} ${T.yaEnPaila}` : ''}{r.noEncontrados ? `, ${n(r.noEncontrados)} ${T.noEncontrados(r.noEncontrados)}` : ''}{r.noSePudieron ? `, ${n(r.noSePudieron)} ${T.noSePudieron(r.noSePudieron)}` : ''}</>}
+          {r && <> · {cifrasLista(r)}</>}
           {it.problema && <> · {it.problema}</>}
         </span>
         {vivo && <Barra value={vivo.tracks.length ? (hechos / vivo.tracks.length) * 100 : null} className="tanda-barra" />}
@@ -275,50 +209,14 @@ function Nombre({ it, onTanda, style }: { it: TandaItem; onTanda: (t: TandaEstad
     onFocus={() => { editando.current = true }} onBlur={() => { editando.current = false }} onChange={(e) => { setV(e.target.value); guardar(e.target.value) }} />
 }
 
-/** Elegir o soltar una lista, o pegar un texto. */
-function NuevaLista({ onList, onBajar, onListas, plegado }: { onList: (l: NapiaList) => void; onBajar: (l: NapiaList) => Promise<void>; onListas: (ls: NapiaList[]) => Promise<void>; plegado?: boolean }) {
-  const [tab, setTab] = useState<'archivo' | 'texto' | 'disco'>('archivo')
-  const [text, setText] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [calidad, setCalidad] = useState<Calidad>('buena')
-  const [exige, setExige] = useState<Calidad>('buena') // lo que se exige al bajar, con la nota mínima (para «Ver qué hay en la red»)
-  useEffect(() => { void window.napia.options().then((o) => { setCalidad(o.calidad); setExige(o.notaMinima === 'A' || o.notaMinima === 'A+' ? 'sinperdida' : o.notaMinima === 'B' && o.calidad === 'cualquiera' ? 'buena' : o.calidad) }).catch(() => {}) }, [])
-  const take = (l: NapiaList | null) => {
-    if (!l) return
-    if (!l.tracks.length) { setError(T.sinTemas(l.name)); return }
-    setError(null); onList(l)
-  }
-  // el nombre de la lista pegada es el de su carpeta: se escribe siempre igual, en cualquier idioma
-  // idioma-ok
-  const nombrePegada = () => `Lista pegada ${new Date().toLocaleDateString('es-AR').replace(/\//g, '-')}`
-  const open = async (path?: string) => { try { take(await window.napia.openList(path)) } catch (e) { setError(T.noSePudoLeer((e as Error).message)) } }
-  const formas = (<>
-      <div className="row">
-        <Pestanas label={T.deDonde} value={tab} onChange={setTab} items={[{ key: 'archivo', label: T.unArchivo }, { key: 'texto', label: T.pegarTexto }, { key: 'disco', label: T.unDisco }]} />
-      </div>
-      {tab === 'disco' ? <UnDisco onList={take} /> : tab === 'archivo' ? (
-        <ZonaSoltar onElegir={() => void open()} onSoltar={(f) => void open(window.napia.pathForFile(f))}>
-          <b>{T.soltaAca}</b>
-          <span className="small">{T.tocaElegir}</span>
-          <span className="small muted">{T.formatos}</span>
-        </ZonaSoltar>
-      ) : (
-        <>
-          <textarea className="pegar" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={T.placeholder} />
-          <div className="row" style={{ marginTop: 'var(--sp-2)' }}>
-            <Boton disabled={!text.trim()} onClick={async () => { take(await window.napia.parseText(text, nombrePegada())); setText('') }}>{T.usarTexto}</Boton>
-          </div>
-        </>
-      )}
-  </>)
-  return (
-    <>
-      <BuscarMusica foco api={API_BUSCAR} accion={T.sumarTanda} avisarGrande calidad={calidad} onElegir={(l) => take(aLista(l))}
-        bajar={{ etiqueta: T.bajar, fn: (l) => onBajar(aLista(l)) }} discos={{ accion: T.sumarTanda, onListas }} exige={exige} />
-      {plegado
-        ? <details className="mas-formas"><summary>{T.masFormas}<Info tip={T.masFormasTip} /></summary>{formas}</details>
-        : <><p className="muted small" style={{ marginTop: 'var(--sp-4)' }}>{T.oTenes}</p>{formas}</>}
-      {error && <Aviso tone="error" style={{ marginTop: 'var(--sp-3)' }}>{error}</Aviso>}
-    </>
-  )
+/** Lo que pasó con una lista terminada, sin ceros de relleno («0 bajados, 2 no se encontraron» → «2 no se encontraron»). */
+export function cifrasLista(r: { bajados: number; yaEstaban?: number; yaEnPaila?: number; noEncontrados?: number; noSePudieron?: number }): string {
+  const partes = [
+    r.bajados ? `${n(r.bajados)} ${T.bajados(r.bajados)}` : '',
+    r.yaEstaban ? `${n(r.yaEstaban)} ${T.yaEstaban(r.yaEstaban)}` : '',
+    r.yaEnPaila ? `${n(r.yaEnPaila)} ${T.yaEnPaila}` : '',
+    r.noEncontrados ? `${n(r.noEncontrados)} ${T.noEncontrados(r.noEncontrados)}` : '',
+    r.noSePudieron ? `${n(r.noSePudieron)} ${T.noSePudieron(r.noSePudieron)}` : '',
+  ].filter(Boolean)
+  return partes.length ? partes.join(', ') : `0 ${T.bajados(0)}`
 }

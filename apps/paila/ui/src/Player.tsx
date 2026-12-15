@@ -95,13 +95,14 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
   ), [])
 
   // pedidos de la tabla: sonar ya o sumar a la cola
-  const lastReq = useRef(0)
+  const lastReq = useRef(0), inicio = useRef<{ id: number; desde: number; pausado: boolean } | null>(null) // dónde y cómo arranca el tema pedido
   useEffect(() => {
     if (!request || request.at === lastReq.current) return
     lastReq.current = request.at
     void (async () => {
       if (request.kind === 'play') {
         source.current = { ids: request.ids ?? [], label: request.label ?? '' }
+        inicio.current = request.desde != null || request.pausado ? { id: request.id, desde: request.desde ?? 0, pausado: !!request.pausado } : null
         setLabel(request.label ?? '')
         const items = await colaDelPedido(request, () => itemsFor(readFollow(), request.id, request.ids ?? []))
         setQ((p) => start(p, items, request.id))
@@ -137,7 +138,10 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
     else window.paila.audioUrl(currentId).then((url) => {
       if (cancelled) return
       a.src = url
-      a.play().catch(() => {})
+      const i = inicio.current?.id === currentId ? inicio.current : null
+      inicio.current = null
+      if (i) a.currentTime = i.desde
+      if (!i?.pausado) a.play().catch(() => {})
     })
     setCover(null); setOnda(null)
     window.paila.getCover(currentId).then((x) => { if (!cancelled) setCover(x) })

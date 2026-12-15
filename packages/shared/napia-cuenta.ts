@@ -3,7 +3,7 @@
 import type { SockseekInfo } from './napia'
 
 /** Lo que pide el menú de arriba de NAPIA (apps/napia/electron/menu.ts) y hace la pantalla. */
-export type AccionMenu = 'abrirLista' | 'carpeta' | 'cuenta' | 'abrirPaila' | 'bajar' | 'historial' | 'sockseek'
+export type AccionMenu = 'abrirLista' | 'carpeta' | 'cuenta' | 'abrirPaila' | 'buscar' | 'bajando' | 'historial' | 'compartir' | 'ajustes' | 'sockseek'
 
 export interface CuentaNapiaApi {
   /** "Usar otra cuenta": pone ese usuario y esa contraseña de Soulseek en la config de sockseek. */

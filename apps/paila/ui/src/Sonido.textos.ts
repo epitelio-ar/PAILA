@@ -17,6 +17,13 @@ export const T = textos({
     es: 'NAPIA empieza a bajar sola, minimizada, del que peor suena al que mejor: el avance se ve acá arriba y, al terminar, queda minimizada. Solo se queda con copias claramente mejores que la tuya; lo trucho lo aparta.',
     en: 'NAPIA starts downloading on its own, minimized, from the worst-sounding to the best: the progress shows up here at the top and, when it finishes, it stays minimized. It only keeps copies clearly better than yours; fakes are set aside.',
   },
+  noSeMandan: { es: (k: number) => `No se mandan a NAPIA: ${num(k)} · por qué`, en: (k: number) => `Not sent to NAPIA: ${num(k)} · why` },
+  noSeMandanTip: {
+    es: 'Temas que no se pueden conseguir buscándolos así: sin artista, con un título genérico («Pista 12»), con un artista que no es uno («Efectos de Sonido», un género), producciones tuyas o karaokes. NAPIA los buscaba mal y tardaba en empezar a bajar lo demás. Si igual querés probar, mandalos a mano.',
+    en: "Tracks that can't be found by searching them like this: no artist, a generic title (\"Track 12\"), an \"artist\" that isn't one (\"Sound Effects\", a genre), your own productions or karaokes. NAPIA searched for them badly and took longer to start downloading the rest. If you still want to try, send them by hand.",
+  },
+  masAfuera: { es: (k: number) => `… y ${num(k)} más.`, en: (k: number) => `… and ${num(k)} more.` },
+  mandarIgual: { es: (k: number) => `Mandar a NAPIA igual: ${num(k)}`, en: (k: number) => `Send to NAPIA anyway: ${num(k)}` },
   mandando: { es: 'Mandando a NAPIA…', en: 'Sending to NAPIA…' },
   mandado: { es: (k: number) => `${cant(k, 'tema', 'temas')} para NAPIA: ya está bajando.`, en: (k: number) => `${cant(k, 'track', 'tracks')} for NAPIA: it's already downloading.` },
   bandeja: { es: ' La Bandeja vigila lo que baja.', en: ' The Inbox watches what it downloads.' },

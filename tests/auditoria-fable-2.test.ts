@@ -139,7 +139,7 @@ describe('playlists, tabla y teclado', () => {
   })
   it('tabla cómoda: tocar el artista edita el artista (editaba el título)', () => {
     const s = src('TrackTable.tsx')
-    expect(s).toContain('<div className="t2" data-col="artist">')
+    expect(src('columnasTabla.tsx')).toContain('<div className="t2" data-col="artist">')
     expect(s).toContain("c === TEMA && editing.key === 'artist' ? CELL_FIELD.artist")
     expect(s).toContain('onEdit(t.id, ef[0], v.trim() || null)')
   })

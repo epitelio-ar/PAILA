@@ -6,6 +6,20 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
      frases cortas que digan qué cambió y para qué sirve, sin jerga ni negritas (si hace falta una palabra técnica,
      explicarla). Lo que no le cambia nada a quien usa PAILA no va. Después: npm run version:subir -- X.Y.Z -->
 
+## 1.1.5 · 14/12/2026: Configuración ordenada, NAPIA rediseñada y tabla que entra en la notebook
+
+- Configuración está ordenada en siete categorías, con buscador. La barra de la izquierda entra entera en una notebook, sin mover nada.
+- La tabla de temas entra entera en una notebook: todas las columnas a la vista, sin barra para el costado. Artista y título se llevan el lugar que sobra.
+- En la ficha de un tema, «Ver la grilla en grande» lo abre en Escuchando, en pausa y en el primer golpe.
+- En Escuchando, la onda de cerca aparece apenas está lista, también en mezclas largas y con el tema en pausa.
+- Los títulos cortados (por ejemplo «…en el Día de la Bici» en vez de «…de la Bicicleta») se proponen completos en Nombres oficiales.
+- Mejorar calidad no te ofrece lo imposible: lo que ya está al máximo de su formato queda afuera, con «Mandar a NAPIA igual» si lo querés.
+- NAPIA tiene cinco secciones a la izquierda: Buscar, Bajando, Historial, Compartir y Ajustes. El avance de la bajada se ve desde cualquiera.
+- Compartir en NAPIA tiene niveles simples (Poco, Normal, Mucho o A medida), y se puede cambiar mientras baja: se aplica al terminar.
+- El Historial de NAPIA muestra cada tanda plegada, con qué llegó, qué no se consiguió y cómo buscarlo de otra forma.
+- Lo que nadie tenía en Soulseek NAPIA lo recuerda dos semanas, y si bajás un disco entero se suma la carpeta completa.
+- NAPIA busca versiones nuevas al abrirse, muestra la bajada al instante y prueba hasta cuatro búsquedas más simples cuando un tema no aparece.
+
 ## 1.1.4 · 14/12/2026: más fluida, grilla nueva y compartir siempre
 
 - PAILA anda más fluida: el Inicio, Géneros, el Historial, Organizar y el chequeo de la colección ya no frenan la ventana.

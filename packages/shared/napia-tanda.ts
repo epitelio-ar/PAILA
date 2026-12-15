@@ -35,6 +35,8 @@ export interface TandaItem {
   aBajar: number | null
   /** Es un reintento de lo que no se encontró, con otra búsqueda (va a la misma carpeta de la lista). */
   reintento: boolean
+  /** Es una ronda de la otra vuelta sola (0, 1, 2…): cada una prueba una búsqueda más simple (core/sockseek/otra-vuelta.ts). */
+  ronda?: number
   resumen: ResumenLista | null
   /** Dónde quedaron sus temas (la carpeta de la lista). */
   folder: string | null
@@ -84,6 +86,29 @@ export interface EntradaHistorial {
 }
 
 export interface Busqueda { artist: string; title: string }
+
+// «Buscar de otra forma» con formas concretas (core/sockseek/formas-de-buscar.ts, 14/12)
+/** Lo escrito en el campo de «Buscar de otra forma», como pedido: «Artista - Tema» se separa; sin guion, todo va como título (Soulseek busca las palabras). */
+export function deLoEscrito(s: string): Busqueda {
+  const x = s.replace(/\s+/g, ' ').trim()
+  const m = x.match(/^(.+?)\s+[-–—]\s+(.+)$/)
+  return m ? { artist: m[1], title: m[2] } : { artist: '', title: x }
+}
+/** Una búsqueda de un clic: qué ronda es y cómo se llama. */
+export interface Sugerencia extends Busqueda { ronda: number; etiqueta: string }
+
+export interface FormasDeBuscar {
+  /** La búsqueda escrita, para cambiarla a mano: la más simple de las rondas. */
+  armada: string
+  /** Hasta 3 búsquedas distintas de la de antes, de la más parecida a la más simple. */
+  sugerencias: Sugerencia[]
+  /** Quedó algo en «descartados» (llegó trucho, no mejor que el tuyo u otra versión): se puede mirar y elegir uno a mano. */
+  verLoQueAparecio: boolean
+  /** El disco del tema, para buscarlo entero (null si no se sabe). */
+  discoEntero: Busqueda | null
+}
+
+export interface Falta extends Busqueda { estado: EstadoFalta; detalle?: string | null; album?: string | null }
 export type TipoVariante = 'limpia' | 'principal' | 'original'
 /** Otra forma de buscar un tema que no se encontró (core/sockseek/reintento.ts). */
 export interface Variante extends Busqueda {

@@ -1,12 +1,12 @@
 // La caja de búsqueda de NAPIA y de PAILA (DECISIONES 09/12, diseño final): una sola caja para un tema, un artista o una playlist
-// de Deezer (por link o por nombre). Busca sola mientras escribís; arriba, en grande, lo mejor con lo que se va a bajar, y Enter
-// lo baja: si escribiste mal, se corrige solo; si los catálogos no lo tienen, se baja tal como lo escribiste.
+// de Deezer (por link o por nombre). Busca sola mientras escribís; arriba, en grande, lo mejor con su botón para bajar o sumar.
+// Enter solo busca; nada se suma sin apretar un botón (salvo el link de una playlist, con `linkSuma`). Si escribiste mal, se corrige solo; si los catálogos no lo tienen, se ofrece buscarlo tal cual en Soulseek.
 // Abajo, el resto (otros temas, versiones, artistas, playlists), por si no era ese. Lo que ya tenés sale marcado. De dónde baja
 // solo se dice en la ⓘ. La búsqueda la hace el programa (`api`, con @paila/core/buscar). En PAILA, `antes` pone primero lo de
 // tu música (al instante, sin internet); sin conexión, la caja lo dice en una línea y lo tuyo anda igual.
 // Los resultados se dibujan en BuscarVista.tsx (tapas, el mejor resultado grande, escuchar 30 segundos).
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { arribaDe, estimar, queBaja, type ArtistaHallado, type BuscarApi, type Estimacion, type Hallazgo, type ListaHallada, type Marca, type PlaylistHallada, type TemaHallado } from '@paila/shared/buscar'
+import { arribaDe, estimar, literal, pareceArtista, queBaja, type ArtistaHallado, type BuscarApi, type Estimacion, type Hallazgo, type ListaHallada, type Marca, type PlaylistHallada, type TemaHallado } from '@paila/shared/buscar'
 import type { Calidad, NapiaList } from '@paila/shared/napia'
 import { cant, num, textos } from '@paila/shared/idioma'
 import { Boton } from './Boton'
@@ -23,8 +23,8 @@ const T = textos({
   buscando: { es: 'Buscando…', en: 'Searching…' },
   cargando: { es: 'Trayendo la lista…', en: 'Fetching the list…' },
   cajaTip: {
-    es: 'Escribí un tema, un artista o pegá el link de una playlist de Deezer: arriba aparece lo mejor y Enter lo baja. Los nombres se buscan en Deezer y MusicBrainz, sin cuenta; lo que se baja sale de Soulseek, una red donde la gente comparte su música.',
-    en: 'Type a track, an artist or paste a Deezer playlist link: the best match shows up on top and Enter downloads it. Names are looked up on Deezer and MusicBrainz, no account needed; downloads come from Soulseek, a network where people share their music.',
+    es: 'Escribí un tema, un artista o pegá el link de una playlist de Deezer: arriba aparece lo mejor, con su botón. Los nombres se buscan en Deezer y MusicBrainz, sin cuenta; lo que se baja sale de Soulseek, una red donde la gente comparte su música.',
+    en: 'Type a track, an artist or paste a Deezer playlist link: the best match shows up on top, with its button. Names are looked up on Deezer and MusicBrainz, no account needed; downloads come from Soulseek, a network where people share their music.',
   },
   cajaTipTuya: {
     es: 'Primero busca en tu música, al instante y sin internet. Después en Deezer y MusicBrainz, sin cuenta: arriba, lo mejor, con si ya lo tenés. Si no, "Bajar con NAPIA" se lo manda a NAPIA, que lo baja de Soulseek (una red donde la gente comparte su música).',
@@ -51,6 +51,12 @@ const T = textos({
   enInternet: { es: 'En internet', en: 'On the internet' },
   enInternetTip: { es: 'Lo que encontró Deezer, con lo que ya tenés marcado. Lo que te falta se puede pedir.', en: 'What Deezer found, with what you already have marked. What you are missing can be requested.' },
   escrito: { es: 'Escrito a mano', en: 'Typed by hand' },
+  noEsta: { es: (q: string) => `No encontré a «${q}» en Deezer.`, en: (q: string) => `I didn't find "${q}" on Deezer.` },
+  noEstaSub: {
+    es: 'Mucha música está en Soulseek y no en Deezer: podés pedirla igual como búsqueda libre. Se baja lo que aparezca con ese nombre, y NAPIA revisa cada tema antes de dejártelo.',
+    en: 'A lot of music is on Soulseek and not on Deezer: you can still request it as a free search. Whatever shows up under that name is downloaded, and NAPIA checks each track before handing it over.',
+  },
+  directo: { es: (q: string) => `Buscar «${q}» directo en Soulseek`, en: (q: string) => `Search "${q}" directly on Soulseek` },
 })
 
 // el nombre de la fuente no se traduce
@@ -85,7 +91,7 @@ export interface BuscarMusicaProps {
   /** El botón de lo elegido abajo: "Sumar a la tanda" (NAPIA), "Ver qué tengo" (PAILA). */
   accion: string
   onElegir: Bajar
-  /** La línea de arriba (y Enter): "Bajar" (NAPIA: suma y arranca) o "Bajar con NAPIA" (PAILA). `noSiLoTenes`: lo que ya tenés no se ofrece. */
+  /** La línea de arriba: "Sumar" (NAPIA: suma y arranca) o "Bajar con NAPIA" (PAILA). `noSiLoTenes`: lo que ya tenés no se ofrece. */
   bajar: { etiqueta: string; fn: Bajar; noSiLoTenes?: boolean }
   /** Avisar antes de algo grande (NAPIA, que baja). */
   avisarGrande?: boolean
@@ -98,11 +104,15 @@ export interface BuscarMusicaProps {
   discos?: { accion: string; onListas: (ls: NapiaList[]) => void | Promise<void> }
   /** NAPIA: la calidad que se exige al bajar (con la nota mínima), para «Ver qué hay en la red». */
   exige?: Calidad
+  /** Pegar el link de una playlist de Deezer la suma sola (es una lista explícita; NAPIA, con «Deshacer»). */
+  linkSuma?: boolean
   /** La caja arranca con el cursor adentro (NAPIA: se puede escribir o pegar apenas se entra). */
   foco?: boolean
+  /** Busca esto apenas llega (NAPIA: «Buscar el disco entero» desde «Buscar de otra forma»); `n` distinto busca de nuevo. */
+  inicial?: { texto: string; n: number }
 }
 
-export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calidad, spotify, antes, discos, exige, foco }: BuscarMusicaProps) {
+export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calidad, spotify, antes, discos, exige, foco, linkSuma, inicial }: BuscarMusicaProps) {
   const [discosDe, setDiscosDe] = useState<ArtistaHallado | null>(null)
   const [texto, setTexto] = useState('')
   const [buscado, setBuscado] = useState('')
@@ -115,8 +125,8 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
   const [verVersiones, setVerVersiones] = useState(false)
   const [cuantos, setCuantos] = useState(10)
   const [confirmar, setConfirmar] = useState<{ e: Estimacion; l: ListaHallada; fn: Bajar } | null>(null)
-  // la búsqueda que vale es la última; Enter antes de que llegue baja apenas llega
-  const vuelta = useRef(0), enCurso = useRef(''), enterCon = useRef<string | null>(null), marcasYa = useRef(marcas)
+  // la búsqueda que vale es la última
+  const vuelta = useRef(0), enCurso = useRef(''), marcasYa = useRef(marcas)
   marcasYa.current = marcas
   const limpio = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
@@ -142,7 +152,7 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
   // el nombre de una lista de temas sueltos es el de su carpeta: se escribe siempre igual, en cualquier idioma
   // idioma-ok
   const nombreSueltos = () => `Temas sueltos ${new Date().toLocaleDateString('es-AR').replace(/\//g, '-')}`
-  /** La línea de arriba: lo que baja Enter (o lo cambiado a mano). */
+  /** La línea de arriba: lo que baja su botón (o lo cambiado a mano). */
   const bajarArriba = async (h: Hallazgo | null, q: string, cambiado?: TemaHallado) => {
     const a = arribaDe(h, q, cuantos)
     const loTenes = !!bajar.noSiLoTenes && a?.tipo === 'tema' && marcasYa.current.get(clave(a.tema)) === 'tenes'
@@ -160,9 +170,11 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
       if (n !== vuelta.current) return
       setHallazgo(h); setBuscado(q); setDiscosDe(null); setElegida(h.tipo === 'lista' ? h.lista : null); setSueltos(new Set()); setVerVersiones(false)
       if (h.tipo === 'resultados') await marcar([...h.temas, ...h.versiones])
-      if (n === vuelta.current && enterCon.current === q) { enterCon.current = null; await bajarArriba(h, q) }
+      // el link de una playlist es una lista explícita: se suma sola (con «Deshacer» en el programa)
+      if (n === vuelta.current && h.tipo === 'lista' && linkSuma) await elegir(h.lista, bajar.fn)
     } catch (e) { if (n === vuelta.current) setError(limpio(e)) } finally { if (n === vuelta.current) { setOcupado(null); enCurso.current = '' } }
   }
+  useEffect(() => { if (inicial?.texto) { setTexto(inicial.texto); void buscar(inicial.texto) } }, [inicial?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   // busca sola un rato después de la última tecla
   useEffect(() => {
     const q = texto.trim()
@@ -170,12 +182,10 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
     const t = setTimeout(() => void buscar(q), ESPERA)
     return () => clearTimeout(t)
   }, [texto]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Enter solo busca (el autor, 14/12): sumar a la tanda es siempre un botón de un resultado
   const enter = () => {
     const q = texto.trim()
-    if (!q) return
-    if (hallazgo && buscado === q && !ocupado) { void bajarArriba(hallazgo, q); return }
-    enterCon.current = q
-    if (enCurso.current !== q) void buscar(q)
+    if (q && q !== buscado && enCurso.current !== q) void buscar(q)
   }
   const verArtista = (a: ArtistaHallado) => trabajar('cargando', async () => { setElegida(await api.masEscuchado(a, cuantos)) })
   const verPlaylist = (p: PlaylistHallada) => trabajar('cargando', async () => { setElegida(await api.playlist(p)) })
@@ -183,6 +193,8 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
 
   const r = hallazgo?.tipo === 'resultados' ? hallazgo : null
   const arriba = arribaDe(hallazgo, buscado, cuantos)
+  // lo escrito parece un artista y Deezer no lo tiene: se dice, con la salida directa a Soulseek
+  const sinArtista = !ocupado && !elegida && arriba?.tipo === 'literal' && pareceArtista(buscado)
   const delMejor = r?.mejor?.tipo === 'tema' ? clave(r.mejor.tema) : null
   const temasVisibles = r ? [...r.temas, ...(verVersiones ? r.versiones : [])].filter((t) => clave(t) !== delMejor) : []
   const aviso = (de: 'arriba' | 'abajo') => confirmar && (confirmar.fn === bajar.fn) === (de === 'arriba') && (
@@ -220,6 +232,11 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
       {antes?.(texto)}
       {hallazgo?.tipo === 'sinConexion' && <Aviso tone="atencion">{T.sinConexion}{antes ? ` ${T.loTuyo}` : ''}</Aviso>}
       {error && <Aviso tone="error">{error}</Aviso>}
+      {sinArtista && (
+        <Aviso tone="atencion"><b>{T.noEsta(buscado)}</b> <span className="small">{T.noEstaSub}</span>
+          <div className="row" style={{ marginTop: 'var(--sp-2)' }}><Boton size="sm" disabled={!!ocupado} onClick={() => void bajarArriba(hallazgo, buscado, literal(buscado))}>{T.directo(buscado)}</Boton></div>
+        </Aviso>
+      )}
       {hallazgo?.tipo === 'spotify' && <Aviso tone="info">{T.spotify}{spotify && <div className="row" style={{ marginTop: 'var(--sp-2)' }}>{spotify(hallazgo.link)}</div>}</Aviso>}
       {hallazgo?.tipo === 'otroLink' && <Aviso tone="info">{T.otroLink(hallazgo.sitio)}</Aviso>}
       {arriba && antes && <h3>{T.enInternet}<Info tip={T.enInternetTip} /></h3>}

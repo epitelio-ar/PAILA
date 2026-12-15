@@ -13,6 +13,8 @@ import { registerCompartir } from './compartir'
 import { registerClaveAcoustid } from './huellas'
 import { appDataDe, carpetaDe } from '@paila/shared/appdata'
 import { parseList } from '@paila/core/listparse'
+import { variantes } from '@paila/core/sockseek/reintento'
+import { formasDeBuscar } from '@paila/core/sockseek/formas-de-buscar'
 import { CONFIG_TEMPLATE, configCandidates, configConCuenta, cuentaAlAzar, cuentaValida, findSockseek, ponerCuenta, readConfig, tieneFreno, aceptaComodin, aceptaDatos, aceptaRepetir, type FindEnv } from '@paila/core/sockseek/config'
 import { randomBytes } from 'node:crypto'
 import { resumenIndice } from '@paila/core/sockseek/indexcsv'
@@ -21,7 +23,7 @@ import { isProgramOpen, isWindowOpen, programaAbierto } from '@paila/core/sockse
 import { bandejaFolder, pailaDbCandidates } from '@paila/core/sockseek/paila'
 import { guardarArchivoJson, leerArchivoJson } from '@paila/core/datos/ajustes'
 import { readPailaLibrary } from '@paila/core/sockseek/yatenes'
-import type { Destino, NapiaList, NapiaOptions, SockseekInfo } from '@paila/shared/napia'
+import type { Busqueda, Destino, Falta, NapiaList, NapiaOptions, SockseekInfo } from '@paila/shared/napia'
 import type { Compartir } from '@paila/core/sockseek/compartir'
 import { esIdioma, idiomaDelSistema, ponerIdioma, textos, type Idioma } from '@paila/shared/idioma'
 
@@ -197,6 +199,9 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     return readListFile(f)
   })
   pedido('napia:parseText', (_e, text: string, name: string) => toList(parseList(text), name))
+  // «Buscar de otra forma»: las búsquedas nuevas de cada tema (sin red)
+  pedido('napia:variantes', (_e, temas: Busqueda[]) => temas.map((t) => variantes(t)))
+  pedido('napia:formasDeBuscar', (_e, temas: Falta[]) => temas.map((t) => formasDeBuscar(t)))
   pedido('napia:initialList', () => (initialList && fs.existsSync(initialList) ? readListFile(initialList) : null))
   pedido('napia:destino', async () => { await discoEnFondo(); return destino() })
   pedido('napia:confirmDestino', () => { save({ ...load(), destino: destino().folder }); return destino() })

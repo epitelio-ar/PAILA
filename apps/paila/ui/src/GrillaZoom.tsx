@@ -26,8 +26,10 @@ export function useOndaFina(id: number | null, activo: boolean): OndaFina | null
 /**
  * Pinta con un cuadro por pantalla mientras cambia lo que marca el reproductor (o se pide con `sucio`), y una vez con cada
  * aviso del reproductor (con la ventana oculta no hay cuadros). Devuelve el «pedí un cuadro» para cuando cambia otra cosa.
+ * `datos` es lo que se dibuja (la onda, los golpes, los cues): si cambia, se pinta al toque aunque esté en pausa. Sin esto, la
+ * onda de cerca que llegaba después del primer cuadro (un mix largo tarda unos segundos en armarse) quedaba vacía hasta darle play.
  */
-function useCuadros(ahora: () => number, time: number, listo: boolean, pintar: (t: number) => void, el: React.RefObject<HTMLElement | null>) {
+function useCuadros(ahora: () => number, time: number, listo: boolean, pintar: (t: number) => void, el: React.RefObject<HTMLElement | null>, datos: readonly unknown[]) {
   const sucio = useRef(true), ult = useRef(-1), f = useRef(pintar)
   f.current = pintar
   useEffect(() => { // si cambia el tamaño, se vuelve a pintar aunque esté en pausa
@@ -38,6 +40,8 @@ function useCuadros(ahora: () => number, time: number, listo: boolean, pintar: (
     return () => ro.disconnect()
   }, [listo, ahora, el])
   useEffect(() => { if (listo) { sucio.current = false; ult.current = ahora(); f.current(ult.current) } }, [time, listo, ahora])
+  const [d0, d1, d2] = datos
+  useEffect(() => { if (listo) { sucio.current = false; f.current(ahora()) } }, [d0, d1, d2, listo, ahora])
   useEffect(() => {
     if (!listo) return
     let pedido = 0
@@ -74,7 +78,7 @@ export function GrillaZoom({ vista, onda, ahora, time, total, onSeek }: { vista:
   const p = usePaleta(lienzo)
   const pedir = useCuadros(ahora, time, !!p, (t) => {
     if (lienzo.current && p) dibujarZoom(lienzo.current, { t: arrastre.current?.t ?? t, ventana: ventana.current, onda: typeof onda === 'object' ? onda : null, gs, cues, p })
-  }, lienzo)
+  }, lienzo, [onda, gs, cues])
   // la rueda acerca y aleja solo con el mouse encima; sin esto la página se movería a la vez (por eso preventDefault, y no pasivo)
   useEffect(() => {
     const el = caja.current
@@ -104,6 +108,7 @@ export function GrillaZoom({ vista, onda, ahora, time, total, onSeek }: { vista:
     <div ref={caja} className="grilla-zoom" onPointerDown={abajo} onPointerMove={mueve} onPointerUp={suelta} onPointerCancel={suelta}>
       <canvas ref={lienzo} aria-label={T.cerca} />
       {onda === 'cargando' && <span className="gz-aviso muted small">{T.armando}</span>}
+      {onda === null && <span className="gz-aviso muted small">{T.sinOndaCerca}</span>}
       <span className="gz-info"><Info tip={T.cercaTip} /></span>
     </div>
   )
@@ -118,6 +123,6 @@ export function OndaBajo({ vista, onda, ahora, time, total }: { vista: GrillaVis
   useEffect(() => { cols.current = undefined }, [onda, total])
   useCuadros(ahora, time, !!p, (t) => {
     if (lienzo.current && p) cols.current = dibujarBajo(lienzo.current, { t, total, onda, gs, cues, p, cols: cols.current })
-  }, lienzo)
+  }, lienzo, [onda, gs, cues])
   return <canvas ref={lienzo} className="onda-canvas" title={T.bajoTip} aria-hidden />
 }

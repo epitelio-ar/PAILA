@@ -1,4 +1,6 @@
-// El pie de la barra lateral: Historial, Papelera y Configuración con su nombre, y tus discos en renglones ("el autor SSD · F:",
+// Tus discos ("el autor SSD · F:", conectado o no): en la barra de estado de abajo (`enBarra`, desde el 14/12: al pie de la barra
+// lateral eran tres renglones que en notebook se iban de la vista) y en Configuración → Tu música. Antes:
+// el pie de la barra lateral: Historial, Papelera y Configuración con su nombre, y tus discos en renglones ("el autor SSD · F:",
 // conectado o no). Tocar un disco abre un menú que dice cuál es y qué se puede hacer: ajustar qué hay en esa carpeta, abrirla en
 // el Explorador y, si es externo, expulsarlo sin riesgo (ipc/discos.ts). Antes eran íconos sueltos: el de Configuración parecía
 // el brillo y los discos no decían cuál era cuál ni dejaban desconectarlos (el autor, 01/11).
@@ -28,7 +30,7 @@ const T = textos({
   cerrar: { es: 'Cerrar', en: 'Close' },
 })
 
-export function DiscosPie({ roots, onAdjust, onAddFolder }: { roots: RootInfo[]; onAdjust: (r: RootInfo) => void; onAddFolder: () => void }) {
+export function DiscosPie({ roots, onAdjust, onAddFolder, enBarra }: { roots: RootInfo[]; onAdjust: (r: RootInfo) => void; onAddFolder: () => void; /** en la barra de estado: en fila, sin rótulo */ enBarra?: boolean }) {
   const [discos, setDiscos] = useState<DiscoRaiz[]>([])
   const [abierto, setAbierto] = useState<number | null>(null)
   const [expulsando, setExpulsando] = useState(false)
@@ -52,8 +54,8 @@ export function DiscosPie({ roots, onAdjust, onAddFolder }: { roots: RootInfo[];
   const root = roots.find((r) => r.id === abierto)
 
   return (
-    <div className="pie-discos" ref={caja}>
-      <div className="pie-rotulo">{T.discos}</div>
+    <div className={`pie-discos${enBarra ? ' barra-discos' : ''}`} ref={caja} role={enBarra ? 'group' : undefined} aria-label={T.discos}>
+      {!enBarra && <div className="pie-rotulo">{T.discos}</div>}
       {roots.map((r) => {
         const d = discos.find((x) => x.rootId === r.id)
         return (
@@ -65,7 +67,7 @@ export function DiscosPie({ roots, onAdjust, onAddFolder }: { roots: RootInfo[];
           </button>
         )
       })}
-      <button type="button" className="pie-disco pie-agregar" onClick={onAddFolder}><Icon name="plus" size={15} /><span>{T.agregar}</span></button>
+      <button type="button" className="pie-disco pie-agregar" onClick={onAddFolder} title={T.agregar} aria-label={T.agregar}><Icon name="plus" size={15} />{!enBarra && <span>{T.agregar}</span>}</button>
 
       {sel && root && (
         <div className="pie-menu" role="dialog" aria-label={sel.nombre}>

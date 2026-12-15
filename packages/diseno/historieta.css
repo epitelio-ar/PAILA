@@ -157,18 +157,10 @@
 [data-estilo="historieta"] .pl-menu { border: 2.5px solid #000; box-shadow: var(--sombra-chica); background: var(--superficie); }
 [data-estilo="historieta"][data-cabina] .pl-tapa { transform: none; }
 
-/* ---------- NAPIA: dos columnas (qué bajar | dónde, cómo y bajar); mientras baja, la bajada va a todo el ancho ---------- */
+/* ---------- NAPIA: barra lateral y una columna (14/12; antes, dos columnas de pasos) ---------- */
 [data-estilo="historieta"][data-app="napia"] { --elegido: rgba(167, 139, 250, .2); }
-@media (min-width: 1040px) {
-  /* la fila 4 (1fr) se queda con lo que sobra del paso 1, que es largo: así los pasos 2 y 3 quedan pegados */
-  [data-estilo="historieta"] .napia-main { max-width: 1320px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 28px; align-items: start; align-content: start; }
-  [data-estilo="historieta"] .napia-main > :not(section) { grid-column: 1 / -1; grid-row: 1; }
-  [data-estilo="historieta"] .napia-main > section:nth-of-type(1) { grid-column: 1; grid-row: 2 / span 3; }
-  [data-estilo="historieta"] .napia-main > section:nth-of-type(2) { grid-column: 2; grid-row: 2; }
-  [data-estilo="historieta"] .napia-main > section:nth-of-type(3) { grid-column: 2; grid-row: 3; }
-  [data-estilo="historieta"] .napia-main > section:nth-of-type(3):has(.avance-cab) { grid-column: 1 / -1; grid-row: 5; }
-}
-[data-estilo="historieta"] .napia-cab { border-bottom: 3px solid var(--tinta); }
+[data-estilo="historieta"] .napia-barra { border-right: 3px solid var(--tinta); }
+[data-estilo="historieta"] .napia-indicador { border: 2.5px solid #000; border-left-width: 6px; border-left-color: var(--acento); box-shadow: var(--sombra-chica); }
 [data-estilo="historieta"] .paso-cab h3 { font: 400 24px/1 var(--font-titulo); letter-spacing: .03em; text-transform: uppercase; }
 [data-estilo="historieta"] .paso-n { border-radius: 6px; background: var(--acento); color: var(--acento-texto); border: 2.5px solid #000; box-shadow: var(--sombra-chica); transform: rotate(-4deg); }
 [data-estilo="historieta"] .paso.hecho .paso-n { background: #34d399; color: #04130c; border-color: #000; }
@@ -193,3 +185,5 @@
    además los puntos quedaban quietos mientras el texto pasaba por encima. Es el mismo problema que explica layout.css
    (.side-scroll, fondo sólido), que la trama de historieta había vuelto a traer (23/10). Se ve igual. */
 [data-estilo="historieta"] :is(.side, .side-scroll, .page, .home, .esc-cola) { background-attachment: local; } /* .side: scrollea entera en ventanas bajas (layout.css) */
+/* la trama de puntos va solo en los fondos: las filas de la tabla y sus sellos, lisos (el autor, 14/12) */
+[data-estilo="historieta"] .table .tr, [data-estilo="historieta"] .table .sello { background-image: none; }

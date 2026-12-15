@@ -2,6 +2,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { NapiaApi, RunStatus, TandaEstado } from '@paila/shared/napia'
 import type { AccionMenu } from '@paila/shared/napia-cuenta'
+import type { UpdateState } from '@paila/shared/types'
 
 const api: NapiaApi = {
   info: () => ipcRenderer.invoke('napia:info'),
@@ -32,6 +33,14 @@ const api: NapiaApi = {
     const fn = (_e: unknown, texto: string, fase: Parameters<typeof cb>[1]) => cb(texto, fase)
     ipcRenderer.on('napia:red', fn)
     return () => { ipcRenderer.removeListener('napia:red', fn) }
+  },
+  updates: () => ipcRenderer.invoke('napia:updates'),
+  updatesActualizar: () => ipcRenderer.invoke('napia:updatesActualizar'),
+  updatesInstalar: () => ipcRenderer.invoke('napia:updatesInstalar'),
+  onUpdates: (cb) => {
+    const fn = (_e: unknown, s: UpdateState) => cb(s)
+    ipcRenderer.on('napia:updates', fn)
+    return () => { ipcRenderer.removeListener('napia:updates', fn) }
   },
   estilo: () => ipcRenderer.invoke('napia:estilo'),
   onEstilo: (cb) => {
@@ -74,6 +83,7 @@ const api: NapiaApi = {
   historial: () => ipcRenderer.invoke('napia:historial'),
   sacarDelHistorial: (id) => ipcRenderer.invoke('napia:sacarDelHistorial', id),
   variantes: (temas) => ipcRenderer.invoke('napia:variantes', temas),
+  formasDeBuscar: (temas) => ipcRenderer.invoke('napia:formasDeBuscar', temas),
   verEnPaila: (folder, tema, rastro) => ipcRenderer.invoke('napia:verEnPaila', folder, tema, rastro),
   status: () => ipcRenderer.invoke('napia:status'),
   onStatus: (cb) => {

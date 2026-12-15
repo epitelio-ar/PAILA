@@ -1,10 +1,12 @@
 // Los sellos de calidad del estilo historieta: una palabra estampada que dice qué es el archivo de verdad
 // (SUENA A ~128, FALSO SIN PÉRDIDA, SIN PÉRDIDA, COMO FUE GRABADO, PUEDE VENIR DE UN MP3). En el estilo sobrio no se ven (la tabla muestra «→ ~128»).
+// Cada uno tiene una versión corta (FALSO, ~128, un tilde…) para cuando la tabla no tiene lugar (columnasReparto.ts): nunca se corta por el borde.
 import { porQueFalsoSinPerdida } from '@paila/shared/frases-calidad'
 import type { Track } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
 import { hasFlag } from './problems'
 import { format } from './format'
+import { Icon } from './icons'
 
 const T = textos({
   falso: { es: 'Falso sin pérdida', en: 'Fake lossless' },
@@ -20,26 +22,32 @@ const T = textos({
     en: "It sounds complete, but the highs cut off sharply at 19.5 kHz, right where a very good MP3 (about 256 kbps) cuts them. It may be the master (some CDs come like that) or an MP3 someone converted to FLAC: there's no other trace of MP3. It's fine for listening. If you want the lossless original, look for it with NAPIA or the Inbox.",
   },
   sinPerdida: { es: 'Sin pérdida', en: 'Lossless' },
+  // las versiones cortas (la tabla angosta): la ayuda completa sigue en el cartelito
+  falsoCorto: { es: 'Falso', en: 'Fake' },
+  hiresCorto: { es: 'Trucho', en: 'Bogus' },
+  grabadoCorto: { es: 'Original', en: 'Original' },
+  mp3Corto: { es: '¿MP3?', en: 'MP3?' },
   sinPerdidaAyuda: { es: 'Sin pérdida de verdad: calidad de CD o mejor.', en: 'Truly lossless: CD quality or better.' },
 })
 
 const LOSSLESS = ['FLAC', 'WAV', 'AIFF', 'ALAC']
 
-/** El sello de un tema, o null si no hay nada que decir (la mayoría: MP3 de buena calidad). */
-export function selloDe(t: Track): { texto: string; tono: 'mal' | 'bien' | 'info'; ayuda: string } | null {
-  if (hasFlag(t, 'fake_lossless', 'maybe_transcoded')) return { texto: T.falso, tono: 'mal', ayuda: porQueFalsoSinPerdida() }
-  if (hasFlag(t, 'fake_hires')) return { texto: T.hiresTrucho, tono: 'mal', ayuda: T.hiresAyuda }
+/** El sello de un tema, o null si no hay nada que decir (la mayoría: MP3 de buena calidad). Con `corto` vacío, la versión corta es un tilde. */
+export function selloDe(t: Track): { texto: string; corto: string; tono: 'mal' | 'bien' | 'info'; ayuda: string } | null {
+  if (hasFlag(t, 'fake_lossless', 'maybe_transcoded')) return { texto: T.falso, corto: T.falsoCorto, tono: 'mal', ayuda: porQueFalsoSinPerdida() }
+  if (hasFlag(t, 'fake_hires')) return { texto: T.hiresTrucho, corto: T.hiresCorto, tono: 'mal', ayuda: T.hiresAyuda }
   // en un sin pérdida los kbps dependen de la música: no dicen nada de la calidad
-  if (!LOSSLESS.includes(format(t)) && t.kbps != null && t.effKbps != null && t.effKbps < t.kbps * 0.85) return { texto: T.suena(Math.round(t.effKbps)), tono: 'mal', ayuda: T.suenaAyuda(t.kbps, Math.round(t.effKbps)) }
+  if (!LOSSLESS.includes(format(t)) && t.kbps != null && t.effKbps != null && t.effKbps < t.kbps * 0.85) return { texto: T.suena(Math.round(t.effKbps)), corto: `~${Math.round(t.effKbps)}`, tono: 'mal', ayuda: T.suenaAyuda(t.kbps, Math.round(t.effKbps)) }
   // el corte de golpe en 20 kHz, en tres casos (decisión del 23/10/2026): con evidencia del disco, "como fue grabado"; en seco donde
   // corta un MP3 de ~256, "puede venir de un MP3"; en otra frecuencia, sin sello (B "Suena completo" ya alcanza)
-  if (hasFlag(t, 'as_recorded', 'cut20_trusted')) return { texto: T.grabado, tono: 'info', ayuda: T.grabadoAyuda }
-  if (hasFlag(t, 'cut20_mp3like')) return { texto: T.mp3, tono: 'info', ayuda: T.mp3Ayuda }
-  if (LOSSLESS.includes(format(t)) && (t.grade === 'A' || t.grade === 'A+')) return { texto: T.sinPerdida, tono: 'bien', ayuda: T.sinPerdidaAyuda }
+  if (hasFlag(t, 'as_recorded', 'cut20_trusted')) return { texto: T.grabado, corto: T.grabadoCorto, tono: 'info', ayuda: T.grabadoAyuda }
+  if (hasFlag(t, 'cut20_mp3like')) return { texto: T.mp3, corto: T.mp3Corto, tono: 'info', ayuda: T.mp3Ayuda }
+  if (LOSSLESS.includes(format(t)) && (t.grade === 'A' || t.grade === 'A+')) return { texto: T.sinPerdida, corto: '', tono: 'bien', ayuda: T.sinPerdidaAyuda }
   return null
 }
 
 export function Sello({ t }: { t: Track }) {
   const s = selloDe(t)
-  return s ? <span className={`sello sello-${s.tono} solo-historieta`} title={s.ayuda}>{s.texto}</span> : null
+  // las dos versiones: la tabla muestra una u otra según el lugar (.sellos-cortos en table.css)
+  return s ? <span className={`sello sello-${s.tono} solo-historieta`} title={`${s.texto}: ${s.ayuda}`}><span className="sello-largo">{s.texto}</span><span className="sello-corto">{s.corto || <Icon name="check" size={11} className="ic-inline" />}</span></span> : null
 }

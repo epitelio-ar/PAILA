@@ -21,6 +21,7 @@ import { Q, T } from './wanted.textos'
 import { peorPrimero } from './peor-primero'
 import { DEFAULT_CRITERIA, razones } from './por-mejorar'
 import { alDerecho, artistasDe, sePuedeBuscar } from './buscable'
+import { partirLista } from './no-se-manda'
 import { dejadosDe, dejarComoEsta } from './estado-dejar'
 export { sePuedeBuscar }
 
@@ -276,14 +277,18 @@ export class Wanted {
    * pendiente y lo pedido (o solo lo pendiente); lo reemplazado y lo ignorado nunca. Lo exportado queda "pedido".
    * También en los formatos de sockseek (core/listexport.ts): `s:"Artista - Tema"` por línea, o Artist,Title,Album,Length.
    */
-  export(format: WantedFormat, c: WantedCriteria = DEFAULT_CRITERIA, opts: { onlyNew?: boolean; rules?: Iterable<TidyRule>; /** solo lo de este pedido (lista traída) */ request?: string; /** solo lo de esta playlist (ver dePlaylist) */ playlistId?: number | null; /** qué parte (ver soloQue) */ que?: WantedQue } = {}): WantedExport {
+  export(format: WantedFormat, c: WantedCriteria = DEFAULT_CRITERIA, opts: { onlyNew?: boolean; rules?: Iterable<TidyRule>; /** solo lo de este pedido (lista traída) */ request?: string; /** solo lo de esta playlist (ver dePlaylist) */ playlistId?: number | null; /** qué parte (ver soloQue) */ que?: WantedQue; /** 'solo': nada más lo que no se manda solo (no-se-manda.ts), para mandarlo a mano */ afuera?: 'solo' } = {}): WantedExport {
     // en el idioma de la app: el .csv lo lee una persona (decidido el 23/10); "Traer una lista" lo vuelve a leer en los dos
     const items = this.dePlaylist(this.build(c, opts.rules, idioma()), opts.playlistId).filter((i) => (i.status === 'pendiente' || (!opts.onlyNew && i.status === 'pedido')) && (!opts.request || i.requests.includes(opts.request)) && soloQue(i, opts.que)).sort(peorPrimero)
     const line = (i: WantedItem) => (i.artist ? `${i.artist} - ${i.title}` : i.title)
-    // a sockseek y a NAPIA no van los que no se pueden buscar ("AudioTrack 08" sin artista: en la prueba de la persona 1, 31/10)
-    const paraBuscar = format === 'napia-csv' || format === 'sockseek-txt' || format === 'sockseek-csv' ? items.filter(sePuedeBuscar) : items
+    // a sockseek y a NAPIA no van los que no se pueden buscar ("AudioTrack 08" sin artista, un karaoke: core/no-se-manda.ts); con
+    // `afuera: 'solo'`, nada más que esos, para mandarlos a mano. Los que traen el artista adentro del título van con el artista separado
+    const buscar = format === 'napia-csv' || format === 'sockseek-txt' || format === 'sockseek-csv'
+    const spell = buscar ? artistasDe(this.db) : null
+    const parte = buscar ? partirLista(items, spell) : null
     // y dados vuelta si vienen al revés ("Anabel - Los Gardelitos"): solo lo que se busca, la lista de PAILA queda igual
-    const spell = paraBuscar === items ? null : artistasDe(this.db), derecho = spell ? paraBuscar.map((i) => alDerecho(i, spell)) : paraBuscar
+    const paraBuscar = opts.afuera === 'solo' ? (parte?.afuera ?? []).map((a) => a.item).filter((i) => i.title.trim()) : parte ? parte.van : items
+    const derecho = spell && opts.afuera !== 'solo' ? paraBuscar.map((i) => alDerecho(i, spell)) : paraBuscar
     let text: string
     if (format === 'sockseek-txt') text = sockseekTxt(derecho)
     else if (format === 'sockseek-csv') text = sockseekCsv(derecho)
@@ -301,7 +306,7 @@ export class Wanted {
     const byFile = this.db.prepare("UPDATE wanted SET status = 'pedido', updated_at = ? WHERE file_id = ? AND status = 'pendiente'")
     const byId = this.db.prepare("UPDATE wanted SET status = 'pedido', updated_at = ? WHERE id = ? AND status = 'pendiente'")
     for (const i of fresh) if (i.fileId != null) byFile.run(now, i.fileId); else byId.run(now, Number(i.key.slice(1)))
-    return { text, count: paraBuscar.length, marked: fresh.length }
+    return { text, count: paraBuscar.length, marked: fresh.length, afuera: parte?.afuera.length ?? 0 }
   }
 
   /** Los temas pedidos (o que ya llegaron): la Bandeja los compara primero. */

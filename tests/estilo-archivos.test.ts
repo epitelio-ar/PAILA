@@ -23,10 +23,10 @@ const MOTOR = [
 /** Solo sacan sus propios temporales (la copia de trabajo de un archivo que después entra por el motor, o que se descarta). */
 const TEMPORALES = ['asftags.ts', 'mp3fix.ts', 'tagio.ts', 'trim.ts', 'trimfile.ts', 'convert.ts', 'space.ts', 'inboxflow.ts', 'carrydevice.ts',
   'archive/analyze.ts', 'archive/libarchive.ts', 'archive/zipread.ts', 'archives.ts', 'chequeo-sondas.ts']
-/** Datos de PAILA, no la música: respaldos de la base, tapas guardadas, las imágenes de la caja de búsqueda, registros, modelos, actualizaciones, la mudanza. */
-const DATOS_PROPIOS = ['backup.ts', 'coverstore.ts', 'creador.ts', 'errorlog.ts', 'mudanza.ts', 'mudanza-traer.ts', 'online/imagenes.ts', 'stems/modelo.ts', 'updates.ts']
+/** Datos de PAILA, no la música: respaldos de la base, tapas guardadas, las imágenes de la caja de búsqueda, registros, modelos, actualizaciones (el instalador bajado y los avisos entre PAILA y NAPIA, 14/12), la mudanza. */
+const DATOS_PROPIOS = ['backup.ts', 'coverstore.ts', 'creador.ts', 'errorlog.ts', 'mudanza.ts', 'mudanza-traer.ts', 'online/imagenes.ts', 'stems/modelo.ts', 'updates.ts', 'actualizador.ts', 'actualizar-compartido.ts']
 // ondafina.ts: solo poda su propio guardado de ondas de cerca (onda-fina/ en los datos de PAILA), nunca la música
-const EN_LA_APP = ['ipc/energia.ts', 'ipc/mudanza.ts', 'media.ts', 'ondafina.ts', 'updates.ts']
+const EN_LA_APP = ['ipc/energia.ts', 'ipc/mudanza.ts', 'media.ts', 'ondafina.ts']
 
 const PERMITIDOS = [...[...MOTOR, ...TEMPORALES, ...DATOS_PROPIOS].map((f) => `packages/core/${f}`), ...EN_LA_APP.map((f) => `apps/paila/electron/${f}`)].sort()
 

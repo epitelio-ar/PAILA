@@ -2,6 +2,7 @@
 import { tr } from '@paila/shared/idioma'
 import type { IconName } from './icons'
 import { pedirPestanaNombres, pedirTapas, pestanaDe, pestanaNombresDe } from './albumsPestana'
+import { BLOQUES, irABloque } from './cfg-categorias'
 
 export type PageKey =
   | 'home' | 'escuchando' | 'library' | 'stats'
@@ -87,7 +88,7 @@ export const NAV_GROUPS: { id: string; title: string; items: NavItem[] }[] = [
 export const NAV_PLAYLISTS: NavItem = { page: 'playlists', label: tr({ es: 'Tus playlists', en: 'Your playlists' }), icon: 'list', help: tr({ es: 'Todas tus playlists con sus tapas, para arreglarlas: buscar, ordenar, fijar las que más usás, fusionar y borrar', en: 'All your playlists with their covers: search, sort, pin the ones you use most, merge and delete' }) }
 export const NAV_TRASH: NavItem = { page: 'trash', label: tr({ es: 'Papelera', en: 'Trash' }), icon: 'trash', help: tr({ es: 'Lo que mandaste a la papelera: se puede restaurar', en: 'What you sent to the trash: you can restore it' }) }
 export const NAV_HISTORY: NavItem = { page: 'history', label: tr({ es: 'Historial', en: 'History' }), icon: 'history', help: tr({ es: 'Todo lo que PAILA hizo en tus archivos, del más nuevo al más viejo, con Deshacer en cada tanda', en: 'Everything PAILA did to your files, newest first, with Undo on each batch' }) }
-export const NAV_SETTINGS: NavItem = { page: 'settings', label: tr({ es: 'Configuración', en: 'Settings' }), icon: 'gear', help: tr({ es: 'La Vista de DJ, el estilo y el idioma, el sonido (alta fidelidad), los respaldos, las claves de internet, tu diccionario de artistas, pasar PAILA a otra compu y las actualizaciones', en: 'The DJ view, style and language, the sound (high fidelity), backups, internet keys, your artist dictionary, moving PAILA to another computer and updates' }) }
+export const NAV_SETTINGS: NavItem = { page: 'settings', label: tr({ es: 'Configuración', en: 'Settings' }), icon: 'gear', help: tr({ es: 'General (idioma, estilo, actualizaciones), tu música (discos, respaldos, papelera), análisis y sonido, internet, DJ, avanzado y qué hacer si algo anda mal', en: 'General (language, style, updates), your music (disks, backups, trash), analysis and sound, internet, DJ, advanced and what to do if something goes wrong' }) }
 
 /** Lo que suma el modo avanzado (apagado de fábrica): se ve en la barra lateral y en Ctrl+K solo si está prendido. */
 export const NAV_AVANZADO: NavItem[] = [
@@ -96,32 +97,20 @@ export const NAV_AVANZADO: NavItem[] = [
   { page: 'registro', label: tr({ es: 'Registro de operaciones', en: 'Operations log' }), icon: 'history', help: tr({ es: 'El diario de lo que PAILA hizo (o dejó a medias) sobre tus archivos, y los últimos errores', en: 'The log of what PAILA did (or left half-done) to your files, and the latest errors' }) },
 ]
 
-/** Las secciones de Configuración: el índice de arriba de esa pantalla y Ctrl+K llevan directo a cada una (repaso del 24/10:
- * Idioma, Respaldos o Pasar a otra compu quedaban al fondo de una página larga, sin otra forma de llegar). `id` es el ancla en
- * Settings.tsx; `soloDj`, la sección que se ve solo con las herramientas para DJ prendidas. */
-export const CONFIG_SECCIONES: { id: string; label: string; help: string; soloDj?: boolean }[] = [
-  { id: 'cfg-dj', label: tr({ es: 'Vista de DJ', en: 'DJ view' }), help: tr({ es: 'Prender o apagar el BPM, el tono, los programas de DJ y armar un set', en: 'Turn BPM, key, DJ software and set building on or off' }) },
-  { id: 'cfg-pantalla', label: tr({ es: 'Pantalla', en: 'Display' }), help: tr({ es: 'El estilo (historieta o sobrio), el idioma, el modo cabina y el recorrido', en: 'The style (Comic or Studio), the language, Booth mode and the tour' }) },
-  { id: 'cfg-analisis', label: tr({ es: 'Análisis', en: 'Analysis' }), help: tr({ es: 'Cuánto trabaja PAILA al escuchar tu música (Tranqui, Normal o A fondo) y si analiza sola, en segundo plano, los temas nuevos', en: 'How hard PAILA works while listening to your music (Easy, Normal or Full power) and whether it analyzes new tracks by itself, in the background' }) },
-  { id: 'cfg-reproductor', label: tr({ es: 'Reproductor', en: 'Player' }), help: tr({ es: 'Por dónde sale el sonido y la alta fidelidad (el sonido llega a tu equipo sin que la compu lo cambie)', en: 'Where the sound goes and high fidelity (the sound reaches your gear without the computer changing it)' }) },
-  { id: 'cfg-respaldos', label: tr({ es: 'Respaldos', en: 'Backups' }), help: tr({ es: 'Lo que PAILA guarda antes de cambiar tus archivos, para poder volver atrás', en: 'What PAILA saves before changing your files, so you can go back' }) },
-  { id: 'cfg-internet', label: tr({ es: 'Servicios de internet', en: 'Internet services' }), help: tr({ es: 'Las claves de Discogs, AcoustID y AudD', en: 'The keys for Discogs, AcoustID and AudD' }) },
-  { id: 'cfg-diccionario', label: tr({ es: 'Diccionario de artistas', en: 'Artist dictionary' }), help: tr({ es: 'Cómo se escribe cada artista (Balvin → J Balvin)', en: 'How each artist is spelled (Balvin → J Balvin)' }) },
-  { id: 'cfg-bpm', label: tr({ es: 'Rango de BPM por género', en: 'BPM range per genre' }), help: tr({ es: 'Entre qué BPM va cada género, para corregir el doble o la mitad', en: 'Which BPM each genre sits between, to fix double or half tempo' }), soloDj: true },
-  { id: 'cfg-mudanza', label: tr({ es: 'Pasar a otra compu', en: 'Move to another computer' }), help: tr({ es: 'Llevar PAILA entero a otra compu o de Windows a Mac', en: 'Take all of PAILA to another computer, or from Windows to Mac' }) },
-  { id: 'cfg-actualizaciones', label: tr({ es: 'Actualizaciones', en: 'Updates' }), help: tr({ es: 'Qué versión tenés, qué hay de nuevo y buscar la próxima', en: "Which version you have, what's new and looking for the next one" }) },
-  { id: 'cfg-chequeo', label: tr({ es: 'Chequeo', en: 'Health check' }), help: tr({ es: 'Revisar lo que le puede impedir andar a PAILA, con el arreglo de cada cosa', en: 'Check what can keep PAILA from working, with the fix for each thing' }) },
-  { id: 'cfg-diagnostico', label: tr({ es: 'Si algo anda mal', en: 'If something goes wrong' }), help: tr({ es: 'Exportar el diagnóstico para mandárselo a quien te ayuda', en: 'Export the diagnostics to send to whoever helps you' }) },
-]
+/** Los bloques de Configuración, para Ctrl+K y los avisos que llevan a un ajuste (cfg-categorias.ts los reparte en categorías).
+ * `id` es el ancla del bloque en Settings.tsx; `soloDj`, el que se ve solo con la Vista de DJ prendida. */
+export const CONFIG_SECCIONES: { id: string; label: string; help: string; soloDj?: boolean }[] = BLOQUES.map(({ id, label, help, soloDj }) => ({ id, label, help, soloDj }))
 
-/** Lleva a una sección de Configuración (desde Ctrl+K o el índice). `irA` cambia de pantalla si hace falta; después salta hasta el
- * ancla, sin animación (el desplazamiento suave no avanza con la ventana oculta y molesta a quien apagó las animaciones). */
+/** Lleva a un bloque de Configuración (desde Ctrl+K, el Chequeo o un aviso): elige su categoría, cambia de pantalla si hace falta
+ * (`irA`), salta hasta el bloque sin animación (el desplazamiento suave no avanza con la ventana oculta) y lo resalta un momento. */
 export function irASeccion(id: string, irA?: () => void) {
+  irABloque(id)
   irA?.()
   setTimeout(() => {
     const el = document.getElementById(id)
-    if (el instanceof HTMLDetailsElement) el.open = true // las secciones de Configuración se pliegan: al llegar, se abre
     el?.scrollIntoView({ block: 'start' })
+    el?.classList.add('cfg-resaltado')
+    setTimeout(() => el?.classList.remove('cfg-resaltado'), 2400)
   }, irA ? 200 : 0)
 }
 

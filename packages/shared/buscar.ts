@@ -39,6 +39,8 @@ export interface ListaHallada {
   temas: TemaHallado[]
   /** Era más larga que el tope y se trajo hasta ahí. */
   cortada?: boolean
+  /** Es un disco entero de Deezer: al sumarlo a la tanda va como pedido de disco (carpeta entera primero), no tema por tema. */
+  disco?: { id: string; artista: string; titulo: string }
 }
 
 /** Lo que devuelve la caja según lo que se escribió o pegó. */
@@ -87,6 +89,13 @@ const igual = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
 /** Un disco por su nombre, para juntar el de MusicBrainz con la tapa de Deezer: sin lo que va entre paréntesis ni la edición ("Signos Remastered"). */
 const EDICION = /\b(?:\d{4} )?(?:remaster(?:ed)?|remasterizad[oa]|deluxe|expanded|edition|edicion|version)\b(?: \d{4})?/g
 export const claveDisco = (titulo: string) => igual(igual(titulo.replace(/[([][^)\]]*[)\]]/g, ' ')).replace(EDICION, ' ')) || igual(titulo)
+/** Palabras de un edit, remix o versión: con ellas lo escrito es un tema que se pide tal cual, no un artista. */
+const DE_VERSION = /\b(?:edit|remix|rmx|mix|bootleg|rework|version|live|vivo|cover|dub|vip|mashup|instrumental|acapella)\b/
+/** ¿Lo escrito parece el nombre de un artista (y no un tema)? Sin guion, de una a tres palabras, sin números ni paréntesis ni palabras de versión. */
+export const pareceArtista = (texto: string) => {
+  const t = texto.trim(), w = igual(t).split(' ').filter(Boolean)
+  return w.length >= 1 && w.length <= 3 && !/[-–—()[\]\d]/.test(t) && !DE_VERSION.test(igual(t))
+}
 /**
  * Si lo escrito ya es el mejor resultado ("Soda Stereo" y el artista Soda Stereo; "virus wadu wadu" y «Virus - Wadu Wadu»): ahí
  * «Tal como lo escribiste» sobra. Con algo distinto (un edit, un remix, un título más largo) no: sigue a la vista.
@@ -222,4 +231,17 @@ export function estimar(temas: { duration: number | null }[], calidad: Calidad =
   const seg = temas.reduce((a, t) => a + (t.duration && t.duration > 0 ? t.duration : DURACION), 0)
   const bytes = Math.round(seg * POR_SEGUNDO[calidad])
   return { temas: temas.length, bytes, segundos: temas.length * POR_TEMA, grande: temas.length > GRANDE.temas || bytes > GRANDE.bytes }
+}
+
+/**
+ * Lo elegido en la caja, como lista de la tanda de NAPIA. Un disco entero de Deezer entra como pedido de disco (`disco`): primero la carpeta
+ * entera de una persona, con la cantidad exacta de temas, y recién si no llega, tema por tema (core/sockseek/disco-correr.ts). Sumarlo como
+ * temas sueltos hacía una búsqueda por tema (el autor, 14/12: «Sumar este disco» quedó tema por tema).
+ */
+export function listaDeHallada(l: ListaHallada): NapiaList {
+  const tracks = l.temas.map((t) => ({ artist: t.artist, title: t.title, album: t.album, duration: t.duration }))
+  const lista: NapiaList = { name: l.nombre, source: l.fuente, skipped: [], tracks }
+  const d = l.disco
+  if (!d || tracks.length < 2) return lista
+  return { ...lista, disco: { artista: d.artista, titulo: d.titulo, edicion: { fuente: 'deezer', id: d.id, artista: d.artista, titulo: d.titulo, anio: null, pais: null, formato: null, temas: tracks.length, tipo: 'Album' } } }
 }

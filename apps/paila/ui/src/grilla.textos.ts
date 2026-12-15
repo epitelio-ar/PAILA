@@ -79,7 +79,10 @@ export const T = textos({
   },
   
   sinGrillaTema: { es: 'Este tema todavía no tiene grilla.', en: 'This track has no beat grid yet.' },
+  verGrande: { es: 'Ver la grilla en grande', en: 'See the grid full size' },
+  verGrandeTip: { es: 'Abre este tema en Escuchando, con la onda de cerca y cada golpe de la grilla; queda en el primer golpe, sin empezar a sonar', en: 'Opens this track in Now playing, with the close-up waveform and every beat of the grid; it waits at the first beat without starting to play' },
   armando: { es: 'Armando la onda de cerca…', en: 'Building the close-up waveform…' },
+  sinOndaCerca: { es: 'No se pudo armar la onda de cerca de este tema: se ven solo los golpes.', en: "Couldn't build this track's close-up waveform: only the beats are shown." },
   marcas: {
     es: (f: number) => `En la onda de abajo: una línea ${f === 0 ? 'por golpe' : f === 1 ? 'por compás' : f === 2 ? 'cada 4 compases' : 'cada 8 compases (una frase)'}.`,
     en: (f: number) => `On the waveform below: one line ${f === 0 ? 'per beat' : f === 1 ? 'per bar' : f === 2 ? 'every 4 bars' : 'every 8 bars (a phrase)'}.`,

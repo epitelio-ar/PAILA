@@ -32,9 +32,20 @@ const T = textos({
   seAbrioMac: { es: 'Se abrió en TextEdit. Cuando guardes, tocá "Ya la puse".', en: 'It opened in TextEdit. When you save, click "I set it up".' },
 })
 
-export default function Preparar({ info, onChange, onRefresh }: { info: SockseekInfo | null; onChange: (i: SockseekInfo) => void; onRefresh: () => void }) {
+/** `enAjustes`: solo «¿Ya tenés cuenta?» (cuando NAPIA armó una sola); arriba de la sección, solo lo que falta para poder bajar. */
+export default function Preparar({ info, onChange, onRefresh, enAjustes }: { info: SockseekInfo | null; onChange: (i: SockseekInfo) => void; onRefresh: () => void; enAjustes?: boolean }) {
   const [opened, setOpened] = useState<string | null>(null)
   if (!info) return null
+  if (enAjustes) {
+    if (!info.exe || !info.hasUser || !info.hasPass || !info.cuentaAuto) return null
+    return (
+      <details className="small muted">
+        <summary>{T.tengoCuenta}</summary>
+        <p style={{ margin: 'var(--sp-2) 0' }}>{T.tengoCuentaDetalle}</p>
+        <MiCuenta onChange={onChange} boton={T.usarLaMia} lista={T.cuentaLista} />
+      </details>
+    )
+  }
 
   if (!info.exe) {
     return (
@@ -45,16 +56,7 @@ export default function Preparar({ info, onChange, onRefresh }: { info: Sockseek
     )
   }
 
-  if (info.hasUser && info.hasPass) {
-    if (!info.cuentaAuto) return null
-    return (
-      <details className="small muted" style={{ marginBottom: 'var(--sp-3)' }}>
-        <summary>{T.tengoCuenta}</summary>
-        <p style={{ margin: 'var(--sp-2) 0' }}>{T.tengoCuentaDetalle}</p>
-        <MiCuenta onChange={onChange} boton={T.usarLaMia} lista={T.cuentaLista} />
-      </details>
-    )
-  }
+  if (info.hasUser && info.hasPass) return null
   return (
     <Caja pad className="preparar" head={<b>{T.faltaCuenta}<Info tip={TIP.soulseek} /></b>}>
       <p>{T.ponela}</p>

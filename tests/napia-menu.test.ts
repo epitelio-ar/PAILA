@@ -38,7 +38,7 @@ describe('el menú de arriba de NAPIA', () => {
   it('cada renglón propio le pasa su pedido a la pantalla', () => {
     const { m, pedidos, acerca } = armar()
     for (const x of todos(m)) x.click?.()
-    expect(pedidos).toEqual(['abrirLista', 'carpeta', 'cuenta', 'abrirPaila', 'bajar', 'historial', 'sockseek'])
+    expect(pedidos).toEqual(['abrirLista', 'carpeta', 'cuenta', 'abrirPaila', 'buscar', 'bajando', 'historial', 'compartir', 'ajustes', 'sockseek'])
     expect(acerca()).toBe(1)
   })
   it('en Mac: primero el menú del programa, y Salir y Acerca de quedan ahí (no repetidos)', () => {

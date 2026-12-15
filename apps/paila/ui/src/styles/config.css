@@ -1,0 +1,32 @@
+/* Configuración (14/12): la categoría elegida a la derecha, en bloques cortos; las categorías van en la barra lateral
+   (SettingsSecciones.tsx). El buscador arriba, con los resultados de todas las categorías. */
+.cfg { max-width: 1040px; }
+.cfg-cab { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-1); }
+.cfg-titulos { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cfg-titulos h2 { margin: 0; font-size: 24px; }
+.cfg-buscar { flex: 0 1 360px; min-width: 220px; margin: 0; }
+.cfg-buscar input { flex: 1; min-width: 0; }
+.cfg-ayuda { margin: 0 0 var(--sp-3); max-width: 78ch; }
+.cfg-cat[hidden], .cfg-cats[hidden] { display: none; }
+.cfg-bloque { padding: var(--sp-3) 0 var(--sp-4); border-top: 1px solid var(--line-soft); scroll-margin-top: 12px; border-radius: var(--r-md); }
+.cfg-bloque-titulo { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--sp-2); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 1px; color: var(--text); font-weight: 700; }
+/* el título ya está arriba del bloque: el de adentro de cada componente no se repite */
+.cfg-bloque .cfg-cuerpo > h4:first-child, .cfg-bloque .cfg-cuerpo > :first-child > h4:first-child { display: none; }
+/* al llegar desde el buscador, Ctrl+K o un aviso: el bloque se marca un momento */
+.cfg-bloque.cfg-resaltado { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); padding-left: var(--sp-3); padding-right: var(--sp-3); }
+.cfg-resultados { display: flex; flex-direction: column; gap: 4px; margin-top: var(--sp-2); }
+.cfg-resultado { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-md); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.cfg-resultado:hover, .cfg-resultado:focus-visible { border-color: var(--accent); }
+.cfg-resultado > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* los discos dentro de Configuración: el menú de cada uno se abre debajo, no flotando */
+.cfg .pie-discos { margin-top: 0; padding-top: 0; border-top: 0; max-width: 460px; }
+.cfg .pie-menu { position: static; margin-top: var(--sp-2); box-shadow: none; }
+.cfg-categorias { padding-top: var(--sp-2); }
+
+/* Los discos en la barra de estado (App.tsx): en fila, a la derecha; el menú de cada uno se abre hacia arriba */
+.statusbar { overflow: visible; }
+.statusbar > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.barra-discos { display: flex; align-items: center; gap: 2px; margin: 0 0 0 auto; padding: 0; border-top: 0; flex: none; }
+.barra-discos .pie-disco { width: auto; padding: 1px 8px; font-size: 12px; max-width: 220px; }
+.barra-discos .pie-menu { left: auto; right: 0; width: 320px; bottom: calc(100% + 6px); }
+.cfg .pie-rotulo { display: none; }

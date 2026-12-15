@@ -171,7 +171,7 @@ export function registerInbox(c: Ctx) {
   // Sonido, una sola historia (ipc/sonido.ts): el estado de NAPIA arriba, mandarle lo que falta y lo que llega al Aplicar único
   const resultados = () => { const d = folder(); return d ? flow.results(d).filter((r) => { try { return !inbox.ignored(r.path) } catch { return false } }) : [] }
   const sonido = registerSonido(c, { flow, carpeta: folder, bandeja: state, resultados, wanted: () => wanted.list(criteria(), rules()),
-    lista: async (que) => { const l = await listaParaNapia(false, null, que); return l && { path: l.path, count: l.count, bandeja: l.bandeja } } })
+    lista: async (que) => { const l = await listaParaNapia(false, null, que === 'calidadAfuera' ? 'calidad' : que, que === 'calidadAfuera' ? 'mejorar calidad (a mano)' : undefined, que === 'calidadAfuera'); return l && { path: l.path, count: l.count, bandeja: l.bandeja } } })
   // el enlace con NAPIA: su bajada en la barra de trabajos, la Bandeja que sigue su carpeta y lo que no consiguió (enlacenapia.ts)
   const dejar = vigilarNapia({ jobs: c.jobs, db: lib.db, carpetasNapia: () => carpetasDe(napiaJsonCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA)),
     setting: (k) => c.setting(k), setSetting: (k, v) => c.setSetting(k, v), raices: () => lib.roots().map((r) => r.path), alMirar: (e) => sonido.enlace(e),
@@ -308,9 +308,9 @@ export function registerInbox(c: Ctx) {
     restart()
     return bandeja
   }
-  async function listaParaNapia(onlyNew: boolean, playlistId: number | null | undefined, que: WantedQue, nombre?: string) {
+  async function listaParaNapia(onlyNew: boolean, playlistId: number | null | undefined, que: WantedQue, nombre?: string, aMano = false) {
     await wanted.limpios.limpiar(rules())
-    const out = wanted.export('napia-csv', criteria(), { onlyNew, rules: rules(), playlistId, que })
+    const out = wanted.export('napia-csv', criteria(), { onlyNew, rules: rules(), playlistId, que, ...(aMano ? { afuera: 'solo' as const } : {}) })
     if (!out.count) return null
     // cada parte con su nombre: en NAPIA es otra lista (y otra carpeta), y se puede bajar una antes que la otra
     const file = archivoParaNapia(nombre?.trim() || (que === 'calidad' ? 'mejorar calidad' : que === 'faltan' ? 'lo que falta' : 'para conseguir'), out.text)

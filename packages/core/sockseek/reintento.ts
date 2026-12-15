@@ -80,7 +80,7 @@ function partes(title: string): { base: string; grupos: Grupo[] } {
 
 const armar = (base: string, grupos: Grupo[]) => [base, ...grupos.map((g) => (g.texto.startsWith('- ') ? g.texto : `(${g.dentro.trim()})`))].join(' ').trim()
 const comillas = (s: string) => `«${s}»`
-function nombres(artist: string): string[] {
+export function nombres(artist: string): string[] {
   const banda = artist.trim().match(BANDA_CON_COMA)?.[0] ?? ''
   const resto = artist.trim().slice(banda.length).replace(/^\s*(?:[,;&]|and\s|y\s)\s*/i, '')
   return [...(banda ? [banda] : []), ...(resto ? resto.split(SEP_ARTISTAS) : [])].map((s) => s.trim()).filter(Boolean)

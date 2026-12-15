@@ -1,11 +1,12 @@
-// Pantalla Configuración: claves de los servicios de internet (con botón de prueba), el diccionario de artistas propio,
-// pasar a otra compu (Mudanza.tsx), actualizaciones, el Chequeo (Chequeo.tsx) y "Exportar diagnóstico" (SettingsShare.tsx).
+// Pantalla Configuración (14/12): 7 categorías por tarea (cfg-categorias.ts; la lista va en la barra lateral) y a la derecha solo la
+// elegida, en bloques cortos. El buscador busca en todas y lleva al bloque resaltado. Acá viven también las claves de internet (con
+// botón de prueba) y el diccionario de artistas; lo demás es de cada componente (Mudanza, Chequeo, SettingsShare…).
 import { Icon } from './icons'
 import { useEffect, useRef, useState } from 'react'
-import type { DictEntry, KeyService, KeyStatus, OnlineKeysStatus } from '@paila/shared/types'
+import type { DictEntry, KeyService, KeyStatus, OnlineKeysStatus, RootInfo } from '@paila/shared/types'
 import { avisarError, toast } from './toast'
 import BpmRanges from './BpmRanges'
-import { Aviso, Boton, Casilla, Info, Pildora, useCabina, Cabecera, Rico } from '@paila/diseno'
+import { Aviso, Boton, Casilla, Info, Pildora, useCabina, Rico } from '@paila/diseno'
 import { fechaHora } from '@paila/shared/idioma'
 import { T } from './Settings.textos'
 import EstiloChooser from './EstiloChooser'
@@ -15,7 +16,7 @@ import AudioOutput from './audioout'
 import { SHORTCUTS } from './Player'
 import { useProfile } from './profile'
 import { IR_A, useAtajoG } from './atajos'
-import { DJ_TOOLS_HELP, DJ_TOOLS_NAME } from '@paila/shared/profile'
+import { DJ_TOOLS_HELP } from '@paila/shared/profile'
 import { DiagnosticSettings, UpdatesSettings } from './SettingsShare'
 import { useAvanzado } from './avanzado'
 import PasarDeCompu from './Mudanza'
@@ -25,10 +26,11 @@ import NotasDeUso from './NotasDeUso'
 import PlacaPrueba from './PlacaPrueba'
 import { IntensityPicker } from './Intensity'
 import AvisoAcoustid from './AvisoAcoustid'
-import { CONFIG_SECCIONES, irASeccion, type PageKey } from './nav'
+import { irASeccion, type PageKey } from './nav'
 import { OpcionAnalisisSolo, OpcionFlacNoche } from './analisisSolo'
-import { Seccion } from './SettingsSecciones'
-import { coincide } from './cfg-filtro'
+import { Bloque, Categoria } from './SettingsSecciones'
+import { buscarAjustes, categoria, useCategoria, type Bloque as BloqueCfg } from './cfg-categorias'
+import { DiscosPie } from './SidePie'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const when = (iso: string) => fechaHora(iso, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -141,80 +143,80 @@ function Dictionary() {
   </>)
 }
 
-export default function Settings({ onGo }: { onGo: (p: PageKey) => void }) {
+export default function Settings({ onGo, roots, onAdjust, onAddFolder }: { onGo: (p: PageKey) => void; roots: RootInfo[]; onAdjust: (r: RootInfo) => void; onAddFolder: () => void }) {
   const [st, setSt] = useState<OnlineKeysStatus | null>(null)
   const profile = useProfile()
   const [cabina, setCabina] = useCabina()
   const [atajoG, setAtajoG] = useAtajoG()
   const [avanzado, setAvanzado] = useAvanzado()
+  const cat = useCategoria()
   const [q, setQ] = useState('')
-  const [visibles, setVisibles] = useState<number | null>(null)
+  const [hallados, setHallados] = useState<BloqueCfg[]>([])
   const raiz = useRef<HTMLDivElement>(null)
   useEffect(() => { window.paila.onlineKeys().then(setSt).catch(avisarError) }, [])
-  // el filtro: cada sección se oculta si no tiene la palabra, y las que la tienen se abren (se mira su texto, esté o no plegada)
+  // el buscador mira el nombre, la ayuda y las palabras de cada bloque, y también lo que dice adentro (esté o no a la vista)
   useEffect(() => {
-    const secs = Array.from(raiz.current?.querySelectorAll<HTMLDetailsElement>('details.cfg-sec') ?? [])
-    let ok = 0
-    for (const d of secs) {
-      const hit = coincide(d.textContent ?? '', q)
-      d.hidden = !hit
-      if (hit) ok++
-      if (hit && q.trim()) d.open = true
-    }
-    setVisibles(q.trim() ? ok : null)
+    const texto = (id: string) => raiz.current?.querySelector(`[data-bloque="${id}"]`)?.textContent ?? ''
+    setHallados(buscarAjustes(q, profile.djTools, texto))
   }, [q, st, profile.djTools, avanzado])
-  const sec = (id: string) => CONFIG_SECCIONES.find((x) => x.id === id)!.label
+  const ir = (b: BloqueCfg) => { setQ(''); irASeccion(b.id) }
+  const buscando = q.trim() !== ''
+  const c = categoria(cat)
   return (
     <div className="page cfg" ref={raiz}>
-      <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} />
-      {/* índice fijo arriba (no se va al bajar) y filtro por palabra: la página es larga y las cosas quedaban al fondo */}
-      <div className="cfg-barra">
-        <div className="row cfg-filtro">
+      <div className="cfg-cab">
+        <div className="cfg-titulos"><span className="rotulo">{T.titulo}</span><h2>{buscando ? T.buscarTitulo : c.label}</h2></div>
+        <div className="row cfg-buscar">
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={T.filtrar} aria-label={T.filtrar} />
           <Info tip={T.filtrarTip} />
-          {visibles != null && <span className="muted small">{visibles ? T.seccionesQue(visibles) : T.nadaConfig}</span>}
         </div>
-        <nav className="cfg-indice" aria-label={T.indice}>
-          {CONFIG_SECCIONES.filter((x) => !x.soloDj || profile.djTools).map((x) => <button key={x.id} type="button" className="link" title={x.help} onClick={() => irASeccion(x.id)}>{x.label}</button>)}
-        </nav>
       </div>
+      {buscando ? (
+        <div className="cfg-resultados" role="list" aria-label={T.resultados(hallados.length)}>
+          <p className="muted small">{hallados.length ? T.resultados(hallados.length) : T.nadaConfig}</p>
+          {hallados.map((b) => (
+            <button key={b.id} type="button" role="listitem" className="cfg-resultado" onClick={() => ir(b)}>
+              <Icon name={categoria(b.cat).icon} className="side-ico" />
+              <span><b>{categoria(b.cat).label} › {b.label}</b><span className="muted small">{b.help}</span></span>
+            </button>
+          ))}
+        </div>
+      ) : <p className="muted cfg-ayuda">{c.help}</p>}
 
-      <Seccion id="cfg-pantalla" titulo={sec('cfg-pantalla')}>
-        <div className="rotulo" style={{ margin: '4px 0 6px' }}>{T.estilo} <Info tip={T.estiloTip} /></div>
-        <EstiloChooser />
-        <IdiomaChooser />
-        <div className="row" style={{ margin: '8px 0 12px' }}><Boton variant="ghost" size="sm" onClick={verRecorrido}>{T.verRecorrido}</Boton><span className="muted small">{T.recorridoDetalle}</span></div>
-        <Casilla checked={cabina} onChange={setCabina} label={T.cabina} detail={T.cabinaDetalle} info={T.cabinaTip} />
-        <Casilla checked={atajoG} onChange={setAtajoG} label={T.atajoG}
-          detail={T.atajoGDetalle(IR_A.slice(0, 4).map((x) => `${x.tecla} ${x.nombre}`).join(', '))}
-          info={T.atajoGTip} />
-        <Casilla checked={avanzado} onChange={setAvanzado} label={T.avanzado} detail={T.avanzadoDetalle} info={T.avanzadoTip} />
-        {/* con el modo avanzado: medir si la placa de video separaría la voz más rápido (Separar voz sigue con el procesador) */}
-        {avanzado && <PlacaPrueba />}
-      </Seccion>
+      <div className="cfg-cats" hidden={buscando}>
+      <Categoria id="general" actual={cat}>
+        <Bloque id="cfg-pantalla">
+          <IdiomaChooser />
+          <div className="rotulo" style={{ margin: '10px 0 6px' }}>{T.estilo} <Info tip={T.estiloTip} /></div>
+          <EstiloChooser />
+          <Casilla checked={cabina} onChange={setCabina} label={T.cabina} detail={T.cabinaDetalle} info={T.cabinaTip} />
+          <div className="row" style={{ margin: '8px 0 0' }}><Boton variant="ghost" size="sm" onClick={verRecorrido}>{T.verRecorrido}</Boton><span className="muted small">{T.recorridoDetalle}</span></div>
+        </Bloque>
+        <Bloque id="cfg-actualizaciones"><UpdatesSettings /></Bloque>
+      </Categoria>
 
-      <Seccion id="cfg-dj" titulo={DJ_TOOLS_NAME}>
-        <Casilla checked={profile.djTools} onChange={(on) => { void profile.setDjTools(on) }} label={T.prenderHerramientas}
-          detail={T.prenderDetalle}
-          info={DJ_TOOLS_HELP} />
-        <Aviso>{T.prenderAviso}</Aviso>
-      </Seccion>
+      <Categoria id="musica" actual={cat}>
+        <Bloque id="cfg-discos"><DiscosPie roots={roots} onAdjust={onAdjust} onAddFolder={onAddFolder} /></Bloque>
+        <Bloque id="cfg-respaldos"><Respaldos /></Bloque>
+        <Bloque id="cfg-papelera">
+          <p className="muted small">{T.papeleraTexto}</p>
+          <Boton variant="ghost" size="sm" onClick={() => onGo('trash')}>{T.abrirPapelera}</Boton>
+        </Bloque>
+        <Bloque id="cfg-mudanza"><PasarDeCompu /></Bloque>
+      </Categoria>
 
-      {/* el análisis: si lo nuevo se analiza solo, en segundo plano, y cuánto trabaja PAILA al escuchar la música (la intensidad vivía
-          en la pantalla Análisis, que se sacó: M1) */}
-      <Seccion id="cfg-analisis" titulo={T.analisis}>
-        <OpcionAnalisisSolo />
-        <OpcionFlacNoche />
-        <IntensityPicker />
-      </Seccion>
+      {/* el análisis: si lo nuevo se analiza solo, en segundo plano, y cuánto trabaja PAILA al escuchar la música (M1) */}
+      <Categoria id="sonido" actual={cat}>
+        <Bloque id="cfg-analisis">
+          <OpcionAnalisisSolo />
+          <OpcionFlacNoche />
+          <IntensityPicker />
+        </Bloque>
+        <Bloque id="cfg-reproductor" info={`${T.atajosReproductor}\n${SHORTCUTS}`}><AudioOutput /></Bloque>
+      </Categoria>
 
-      <Seccion id="cfg-reproductor" titulo={T.reproductor} info={`${T.atajosReproductor}\n${SHORTCUTS}`}>
-        <AudioOutput />
-      </Seccion>
-
-      <Seccion id="cfg-respaldos" titulo={sec('cfg-respaldos')}><Respaldos /></Seccion>
-
-      <Seccion id="cfg-internet" titulo={T.servicios} info={T.serviciosTip}>
+      <Categoria id="internet" actual={cat}>
+      <Bloque id="cfg-internet" info={T.serviciosTip}>
         <p className="muted small">
           <Rico texto={T.clavesIntro} partes={{ noCifra: st && !st.secure ? T.noCifra : '' }} />
         </p>
@@ -249,19 +251,45 @@ export default function Settings({ onGo }: { onGo: (p: PageKey) => void }) {
           <KeyBox service="acoustid" status={st.acoustid} onChange={setSt} />
         </div>
       </>)}
-      </Seccion>
+      </Bloque>
+      </Categoria>
 
-      <Seccion id="cfg-diccionario" titulo={T.dicTitulo} info={T.dicTip}><Dictionary /></Seccion>
+      <Categoria id="dj" actual={cat}>
+        <Bloque id="cfg-dj" info={DJ_TOOLS_HELP}>
+          <Casilla checked={profile.djTools} onChange={(on) => { void profile.setDjTools(on) }} label={T.prenderHerramientas}
+            detail={T.prenderDetalle}
+            info={DJ_TOOLS_HELP} />
+          <Aviso>{T.prenderAviso}</Aviso>
+        </Bloque>
+        {profile.djTools && (<>
+          <Bloque id="cfg-bpm" info={T.bpmTip}><BpmRanges /></Bloque>
+          <Bloque id="cfg-programas-dj">
+            <p className="muted small">{T.programasDjTexto}</p>
+            <Boton variant="ghost" size="sm" onClick={() => onGo('rekordbox')}>{T.irProgramasDj}</Boton>
+          </Bloque>
+        </>)}
+      </Categoria>
 
-      {profile.djTools && (
-        <Seccion id="cfg-bpm" titulo={T.bpmTitulo} info={T.bpmTip}><BpmRanges /></Seccion>
-      )}
+      <Categoria id="avanzado" actual={cat}>
+        <Bloque id="cfg-diccionario" info={T.dicTip}><Dictionary /></Bloque>
+        <Bloque id="cfg-teclas">
+          <Casilla checked={atajoG} onChange={setAtajoG} label={T.atajoG}
+            detail={T.atajoGDetalle(IR_A.slice(0, 4).map((x) => `${x.tecla} ${x.nombre}`).join(', '))}
+            info={T.atajoGTip} />
+        </Bloque>
+        <Bloque id="cfg-avanzado">
+          <Casilla checked={avanzado} onChange={setAvanzado} label={T.avanzado} detail={T.avanzadoDetalle} info={T.avanzadoTip} />
+          {/* con el modo avanzado: medir si la placa de video separaría la voz más rápido (Separar voz sigue con el procesador) */}
+          {avanzado && <PlacaPrueba />}
+        </Bloque>
+        <Bloque id="cfg-notas"><NotasDeUso /></Bloque>
+      </Categoria>
 
-      <Seccion id="cfg-mudanza" titulo={sec('cfg-mudanza')}><PasarDeCompu /></Seccion>
-      <Seccion id="cfg-actualizaciones" titulo={sec('cfg-actualizaciones')}><UpdatesSettings /></Seccion>
-      <Seccion id="cfg-chequeo" titulo={sec('cfg-chequeo')}><Chequeo onGo={onGo} /></Seccion>
-      <Seccion id="cfg-notas" titulo={T.notas}><NotasDeUso /></Seccion>
-      <Seccion id="cfg-diagnostico" titulo={sec('cfg-diagnostico')}><DiagnosticSettings /></Seccion>
+      <Categoria id="ayuda" actual={cat}>
+        <Bloque id="cfg-chequeo"><Chequeo onGo={onGo} /></Bloque>
+        <Bloque id="cfg-diagnostico"><DiagnosticSettings /></Bloque>
+      </Categoria>
+      </div>
     </div>
   )
 }

@@ -172,3 +172,6 @@
 .bj-disco { margin: var(--sp-2) 0; }
 .bj-disco-tema { min-height: 0; padding: 3px 14px 3px 28px; }
 .bj-comparando { margin: 0 0 var(--sp-4); padding-left: 18px; }
+/* la regla de historieta de arriba (padding 8px 10px) venía después del apretado de notebook y lo pisaba: «NOTA ⓘ» salía «NOTA …»
+   en Duplicados a 1093 px (14/12 noche). Va al final para ganar. */
+@container (max-width: 900px) { [data-estilo="historieta"] .dup-filas th { padding-left: 6px; padding-right: 6px; letter-spacing: 0; } }

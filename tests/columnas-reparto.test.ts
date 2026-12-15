@@ -1,0 +1,98 @@
+// El reparto del ancho de la tabla de temas (el autor, 14/12: «el scroll horizontal al pedo, los recuadros recortados y las
+// columnas mal repartidas» en la notebook; «¿¿esconderse?? ¡entran!»). Sin reloj: la regla pura con las medidas que tomó la app
+// en una notebook (1093×574, historieta, compacta: el cuerpo de la tabla deja 834 px) y en pantalla grande.
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { CRECE, INTOCABLE, PRIORIDAD, PRIORIDAD_A_MANO, repartir, type ColMedida } from '../apps/paila/ui/src/columnasReparto'
+
+const leer = (p: string) => readFileSync(p, 'utf8')
+
+/** Lo que midió la app el 14/12 (px, con el margen de la celda): el encabezado o el contenido más ancho, lo que sea mayor. */
+const MEDIDO: Record<string, { min: number; corto?: number }> = {
+  artist: { min: 108 }, title: { min: 108 }, grade: { min: 58 }, bpm: { min: 78 }, grid: { min: 67 }, camelot: { min: 59 },
+  album: { min: 65 }, year: { min: 39 }, format: { min: 82 }, kbps: { min: 170, corto: 100 },
+  genre: { min: 52 }, duration: { min: 70 }, size: { min: 76 }, folder: { min: 70 }, sampleRate: { min: 120 }, energy: { min: 66 },
+}
+/** Los caracteres de Artista y Título: el mínimo (108 px) son 17 caracteres más 12 de margen. */
+const PX_POR_LETRA = (108 - 12) / 17
+const FABRICA_DJ = ['artist', 'title', 'grade', 'bpm', 'grid', 'camelot', 'album', 'year', 'format', 'kbps']
+const FABRICA = ['artist', 'title', 'grade', 'album', 'year', 'format', 'kbps']
+const TAPA = 26, MENU = 30, AVISO = 77
+
+const specs = (keys: string[], aMano: string[] = []): ColMedida[] => keys.map((key) => ({
+  key, min: MEDIDO[key].min, minCorto: MEDIDO[key].corto, crece: CRECE[key] ?? 0,
+  prioridad: aMano.includes(key) ? Math.max(PRIORIDAD_A_MANO, PRIORIDAD[key]) : PRIORIDAD[key],
+}))
+const total = (r: ReturnType<typeof repartir>, tapa = TAPA) => [...r.anchos.values()].reduce((a, b) => a + b, 0) + tapa + MENU + (r.ocultas.length ? AVISO - MENU : 0)
+
+describe('a 1093 px entran todas las columnas de fábrica', () => {
+  for (const [nombre, cols] of [['con las de DJ', FABRICA_DJ], ['sin las de DJ', FABRICA]] as const) {
+    it(`${nombre}: todas a la vista, sin desplazarse de costado, Artista y Título con 16 caracteres o más`, () => {
+      const r = repartir(specs([...cols]), 834, TAPA + MENU, AVISO - MENU)
+      expect(r.ocultas).toEqual([])
+      expect(r.desborda).toBe(false)
+      expect(total(r)).toBeLessThanOrEqual(834)
+      for (const k of ['artist', 'title']) expect((r.anchos.get(k)! - 12) / PX_POR_LETRA).toBeGreaterThanOrEqual(16)
+    })
+  }
+  it('el sello de calidad va corto cuando el largo no entra, y largo en pantalla grande', () => {
+    expect(repartir(specs(FABRICA_DJ), 834, TAPA + MENU, AVISO - MENU).corto).toBe(true)
+    expect(repartir(specs(FABRICA_DJ), 1276, 40 + MENU, AVISO - MENU).corto).toBe(false)
+  })
+  it('tabla cómoda (Tema y Artista en una columna): el sello largo no le saca a Tema lo que le falta', () => {
+    const r = repartir(specs(FABRICA_DJ.filter((k) => k !== 'artist')), 834, 40 + MENU, AVISO - MENU)
+    expect(r.corto).toBe(true)
+    expect(r.anchos.get('title')!).toBeGreaterThan(MEDIDO.title.min + 40)
+  })
+  it('lo que sobra va a Artista, Título y Álbum (más a Título y Artista); las de números y chips quedan justas', () => {
+    const r = repartir(specs(FABRICA_DJ), 1276, 40 + MENU, AVISO - MENU)
+    for (const k of ['grade', 'bpm', 'grid', 'camelot', 'year', 'format']) expect(r.anchos.get(k)).toBe(MEDIDO[k].min)
+    expect(r.anchos.get('kbps')).toBe(MEDIDO.kbps.min)
+    const extra = (k: string) => r.anchos.get(k)! - MEDIDO[k].min
+    expect(extra('title')).toBeGreaterThan(extra('artist'))
+    expect(extra('artist')).toBeGreaterThan(extra('album'))
+    expect(extra('album')).toBeGreaterThan(0)
+    expect(total(r, 40)).toBe(1276) // justo el ancho: ni sobra a la derecha ni se desplaza
+  })
+})
+
+describe('esconder es el último recurso', () => {
+  it('en una ventana de menos de ~1000 px se esconden primero las de menor prioridad, nunca Artista ni Título, y entra', () => {
+    const r = repartir(specs(FABRICA_DJ), 640, TAPA + MENU, AVISO - MENU)
+    expect(r.ocultas.length).toBeGreaterThan(0)
+    expect(r.ocultas[0]).toBe('grid')
+    expect(r.ocultas).not.toContain('artist')
+    expect(r.ocultas).not.toContain('title')
+    expect(r.desborda).toBe(false)
+    expect(total(r)).toBeLessThanOrEqual(640)
+  })
+  it('una columna agregada a mano pasa adelante: se esconde una de fábrica de menor prioridad, no la recién tildada', () => {
+    const r = repartir(specs([...FABRICA_DJ, 'folder'], ['folder']), 834, TAPA + MENU, AVISO - MENU)
+    expect(r.anchos.has('folder')).toBe(true)
+    expect(r.ocultas.length).toBeGreaterThan(0)
+    expect(total(r)).toBeLessThanOrEqual(834)
+  })
+  it('Artista y Título no se esconden nunca: si ni ellas entran, recién ahí la tabla se desplaza de costado', () => {
+    expect(PRIORIDAD.artist).toBeGreaterThanOrEqual(INTOCABLE)
+    expect(PRIORIDAD.title).toBeGreaterThanOrEqual(INTOCABLE)
+    const r = repartir(specs(FABRICA_DJ), 200, TAPA + MENU, AVISO - MENU)
+    expect([...r.anchos.keys()]).toEqual(['artist', 'title'])
+    expect(r.desborda).toBe(true)
+  })
+})
+
+describe('la tabla usa el reparto', () => {
+  const tabla = leer('apps/paila/ui/src/TrackTable.tsx'), css = leer('apps/paila/ui/src/styles/table.css')
+  it('mide y reparte; el aviso «+N ocultas» abre el elegidor de columnas', () => {
+    expect(tabla).toContain('useAnchoColumnas(elegidas,')
+    expect(tabla).toMatch(/cols-aviso" onClick=\{\(\) => setColsOpen/)
+    expect(tabla).toContain("ancho.reparto?.corto ? ' sellos-cortos' : ''")
+  })
+  it('el sello tiene versión larga y corta; la tabla muestra una sola', () => {
+    expect(leer('apps/paila/ui/src/sellos.tsx')).toMatch(/<span className="sello-largo">\{s\.texto\}<\/span><span className="sello-corto">\{s\.corto \|\| <Icon name="check"/)
+    expect(css).toContain('.sello-corto, .sellos-cortos .sello-largo { display: none; }')
+  })
+  it('las columnas de números y chips no crecen', () => {
+    for (const k of ['grade', 'bpm', 'grid', 'camelot', 'year', 'format', 'kbps', 'energy', 'duration', 'size', 'sampleRate']) expect(CRECE[k]).toBeUndefined()
+  })
+})

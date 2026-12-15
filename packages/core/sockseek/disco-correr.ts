@@ -99,7 +99,8 @@ export function discosDeLista(tracks: { artist: string; title: string; album: st
     if (!t.album?.trim() || !t.artist.trim() || /^various|^varios/i.test(t.artist)) continue
     // el artista principal: "Ariana Grande feat. Missy Elliott" es del disco de Ariana Grande
     const artista = t.artist.split(/\s+(?:feat\.?|ft\.?|featuring|con|with|x|&)\s+|\s*,\s*/i)[0].trim() || t.artist
-    const k = `${loose(artista)}|${loose(t.album)}`
+    // el mismo disco aunque unos temas digan «(Deluxe)», «(Remastered 2011)» o «[Expanded]»: sin eso, se partía en grupos de menos de `minimo`
+    const k = `${loose(artista)}|${loose(t.album.replace(/\s*[([].*$/, '')) || loose(t.album)}`
     const g = grupos.get(k) ?? { artista, titulo: t.album, temas: [], cantidad: 0 }
     g.temas.push({ n: g.temas.length + 1, artist: t.artist, title: t.title, duration: t.duration })
     grupos.set(k, g)

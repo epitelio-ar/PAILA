@@ -12,6 +12,7 @@ import { useSavedViews } from './hooks/useSavedViews'
 const isXml = (p: string) => /\.xml$/i.test(p)
 import Home from './Home'
 import Detail from './Detail'
+import { useVerGrilla } from './verGrilla'
 import Player, { type PlayRequest } from './Player'
 import ChangesBar from './ChangesBar'
 import MultiEdit from './MultiEdit'
@@ -41,6 +42,7 @@ import { CleanModal, ExportModal, ImproveModal, MergeModal } from './PlaylistToo
 import Carry from './Carry'
 import { AddToPlaylist, PlaylistBar } from './Playlists'
 import Sidebar from './Sidebar'
+import { DiscosPie } from './SidePie'
 import CommandPalette from './CommandPalette'
 import { ToastHost, toast } from './toast'
 import UpdateNotice from './UpdateNotice'
@@ -142,6 +144,7 @@ export default function App() {
   // reproducir: la lista de la que sigue es la que se está viendo (búsqueda, colección o playlist)
   const viewLabel = activeNode ? T.laPlaylist(activeNode.name) : query ? T.tuBusqueda(query) : kind === 'todo' ? T.todaBiblioteca : KINDS[kind].label
   const playId = (id: number) => setPlayReq({ kind: 'play', id, ids: rows.ids, label: viewLabel, at: Date.now() })
+  useVerGrilla(playingId, rows.ids, viewLabel, setPlayReq, setPage)
   const queueId = (id: number, where: 'next' | 'end') => { setPlayReq({ kind: where, id, at: Date.now() }); if (playingId != null) toast(where === 'next' ? T.suenaLuego : T.alFinal, 'ok') }
   const note = (m: string | null, kind: 'ok' | 'info' | 'error' = 'ok') => { if (m) toast(m, kind) }
   useFocoEnPantalla(page)
@@ -177,7 +180,7 @@ export default function App() {
     registro: () => <RegistroOps />,
     carry: () => <Carry playlists={plNodes} todos={counts.musica?.n ?? 0} selection={picked ? picked.map((t) => t.id) : selected != null ? [selected] : []} onGo={setPage} />,
     generos: () => <Genres onStaged={alProponer} onGo={setPage} />,
-    settings: () => <Settings onGo={setPage} />,
+    settings: () => <Settings onGo={setPage} roots={state.roots} onAdjust={(r) => setView({ mode: 'adjust', root: r })} onAddFolder={() => setView({ mode: 'add' })} />,
     stats: () => <Stats />,
     space: () => <Space onChanged={loadTracks} pending={pending} onStaged={alProponer} />,
     inbox: () => <Inbox onSonido={() => setPage('sonido')} soloDe={bandejaDe} onVerTodo={() => setBandejaDe(null)} dropped={dropped} onClearDropped={() => setDropped([])} onReplace={(id, file) => { void trackById(id).then((t) => { if (t) { setReplaceFile(file); setReplacing(t) } }) }} />,
@@ -222,8 +225,7 @@ export default function App() {
         page={page} onPage={setPage} kind={kind} activePl={activePl} onKind={showLibrary} counts={counts} droppedCount={dropped.length} propone={pending.filter((c) => c.sola && !c.error).length}
         playlists={plNodes} onOpenPlaylist={openPlaylist} onDropToPlaylist={addToPlaylist} onDeletePlaylist={deletePlaylist} vistas={vistas} uso={uso}
         onCreatePlaylist={(name, k, parentId) => plAction(async () => { const t = await window.paila.createPlaylist(name, k, parentId); const mine = t.filter((x) => x.name === name).pop(); if (mine && mine.kind !== 'folder') openPlaylist(mine.id); return t })}
-        onImportPlaylist={importPlaylist}
-        roots={state.roots} onAdjust={(r) => setView({ mode: 'adjust', root: r })} onAddFolder={() => setView({ mode: 'add' })} />
+        onImportPlaylist={importPlaylist} />
 
       <main className="main" tabIndex={-1}>
         <ChangesBar pending={pending} ultimo={ultimo} analyzing={s.running && s.job === 'analysis'} enOrdenar={page === 'ordenar'} sinPropone={['ordenar', 'sonido'].includes(seccionDe(page)?.id ?? '')} onOrdenar={() => setPage('ordenar')}
@@ -329,6 +331,8 @@ export default function App() {
       <footer className="statusbar">
         {/* sin archivos no se dice «0 archivos, 1 KB» (tanda 3, 14/12) */}
         {counts.todo.n > 0 && <span title={T.bibliotecaPesoTip}>{T.bibliotecaPeso(counts.todo.n, bytes(counts.todo.bytes))}</span>}
+        {/* los discos, a la derecha (antes, tres renglones al pie de la barra lateral que en notebook se iban de la vista: 14/12) */}
+        <DiscosPie enBarra roots={state.roots} onAdjust={(r) => setView({ mode: 'adjust', root: r })} onAddFolder={() => setView({ mode: 'add' })} />
       </footer>
     </div>
   )

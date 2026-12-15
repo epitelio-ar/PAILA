@@ -21,6 +21,10 @@ export const T = textos({
     es: (n: number, src: string) => `el título estaba cortado en ${n} letras (tags viejos); completo según ${src}`,
     en: (n: number, src: string) => `the title was cut off at ${n} letters (old tags); complete according to ${src}`,
   },
+  parececortado: {
+    es: (src: string) => `el título parece cortado; completo según ${src}`,
+    en: (src: string) => `the title looks cut off; complete according to ${src}`,
+  },
   loEscribe: { es: (src: string, x: string) => ` (${src} lo escribe "${x}")`, en: (src: string, x: string) => ` (${src} writes it "${x}")` },
   signos: { es: (src: string, x: string) => `${src} lo escribe "${x}" (cambian signos: miralo)`, en: (src: string, x: string) => `${src} writes it "${x}" (the symbols change: take a look)` },
   acoustid: {

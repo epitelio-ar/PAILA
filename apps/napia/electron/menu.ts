@@ -22,8 +22,11 @@ const T = textos({
   pegar: { es: 'Pegar', en: 'Paste' },
   todo: { es: 'Seleccionar todo', en: 'Select all' },
   ver: { es: 'Ver', en: 'View' },
-  bajar: { es: 'Bajar', en: 'Download' },
+  buscar: { es: 'Buscar', en: 'Search' },
+  bajando: { es: 'Bajando', en: 'Downloading' },
   historial: { es: 'Historial', en: 'History' },
+  compartir: { es: 'Compartir', en: 'Share' },
+  ajustes: { es: 'Ajustes', en: 'Settings' },
   normal: { es: 'Letra normal', en: 'Normal text size' },
   grande: { es: 'Letra más grande', en: 'Bigger text' },
   chico: { es: 'Letra más chica', en: 'Smaller text' },
@@ -78,8 +81,12 @@ export function menuNapia({ mac, desarrollo, enviar, acercaDe }: OpcionesMenu): 
     {
       label: T.ver,
       submenu: [
-        ir(T.bajar, 'bajar', 'CmdOrCtrl+1'),
-        ir(T.historial, 'historial', 'CmdOrCtrl+2'),
+        // las cinco secciones de la barra lateral (14/12), en el mismo orden
+        ir(T.buscar, 'buscar', 'CmdOrCtrl+1'),
+        ir(T.bajando, 'bajando', 'CmdOrCtrl+2'),
+        ir(T.historial, 'historial', 'CmdOrCtrl+3'),
+        ir(T.compartir, 'compartir', 'CmdOrCtrl+4'),
+        ir(T.ajustes, 'ajustes', 'CmdOrCtrl+5'),
         sep,
         { role: 'resetZoom', label: T.normal },
         { role: 'zoomIn', label: T.grande },

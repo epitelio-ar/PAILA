@@ -1,5 +1,5 @@
 // Lo que trae una versión de PAILA (una entrada de docs/NOVEDADES.md, ya leída con @paila/shared/novedades): el título, los
-// renglones sueltos y la lista. La muestran Configuración → Actualizaciones (la instalada) y el aviso de versión nueva (la nueva).
+// renglones sueltos y la lista. La muestran (también NAPIA) Configuración → Actualizaciones (la instalada) y el aviso de versión nueva (la nueva).
 import { negritas, type Novedad } from '@paila/shared/novedades'
 
 const Texto = ({ t }: { t: string }) => <>{negritas(t).map((p, i) => (p.negrita ? <b key={i}>{p.texto}</b> : p.texto))}</>

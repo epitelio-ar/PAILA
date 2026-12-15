@@ -90,3 +90,17 @@
 .td.num, .td:has(.camelot), .td:has(.fmt) { text-overflow: clip; }
 .td .sello { font-size: 11px; padding: 2px 5px 1px; }
 .sin-analizar { display: inline-flex; align-items: center; opacity: .6; }
+
+/* Reparto del ancho (columnasMedir.tsx, 14/12 noche): cada columna mide lo que necesita; menos margen entre columnas para que a
+   1093 px entren todas las de fábrica. El dibujo para medir no se ve ni ocupa lugar. */
+.table { position: relative; }
+.table .th, .table .td:not(.td-tapa) { padding-left: 6px; padding-right: 6px; }
+.medir-cols { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.medir-cols > * { position: absolute; left: 0; top: 0; width: max-content; overflow: visible; }
+/* el sello de calidad en sus dos versiones: la corta cuando la tabla no tiene lugar para la larga */
+.sello-corto, .sellos-cortos .sello-largo { display: none; }
+.sellos-cortos .sello-corto { display: inline; }
+/* «+3 ocultas»: abre el elegidor de columnas */
+.cols-aviso { width: auto; padding: 8px 8px; font-size: var(--fs-xs); color: var(--accent); white-space: nowrap; }
+.medir-cols .m-largo .sello-largo, .medir-cols .m-corto .sello-corto { display: inline; }
+.medir-cols .m-largo .sello-corto, .medir-cols .m-corto .sello-largo { display: none; }

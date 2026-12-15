@@ -10,13 +10,14 @@ export * from './napia-disco'
 export * from './napia-destino'
 export * from './napia-velocidad'
 export * from './napia-tanda'
-import type { TandaEstado, EntradaHistorial, Busqueda, Variante } from './napia-tanda'
+import type { TandaEstado, EntradaHistorial, Busqueda, Variante, Falta, FormasDeBuscar } from './napia-tanda'
 import type { Destino } from './napia-destino'
 import type { Velocidad } from './napia-velocidad'
 import type { DiscoNapiaApi, DiscoPedido } from './napia-disco'
 import type { BuscarEnDeezerApi, FaseRed, RespuestaRed } from './buscar'
 import type { DiscografiaApi } from './discografia'
 import type { CuentaNapiaApi } from './napia-cuenta'
+import type { ActualizarNapiaApi } from './napia-actualizar'
 
 /** Cómo está sockseek en esta compu. Nunca trae la cuenta: solo si está puesta. */
 export interface SockseekInfo {
@@ -68,6 +69,8 @@ export interface EstadoClaveAcoustid {
   hayDeFabrica: boolean
   /** Ya cargaste la tuya. */
   propia: boolean
+  /** NAPIA usa la clave personal que ya tiene PAILA (no hace falta cargar nada). */
+  dePaila?: boolean
   /** 'pronto': todavía anda sin ella, pero desde el 1/1/2027 no; 'ya': sin ella no se compara. */
   falta: 'ya' | 'pronto' | null
 }
@@ -131,7 +134,9 @@ export interface NapiaList {
   source: string
   /** `reemplaza`: la copia que ya tenés y se quiere cambiar por una mejor (solo desde la lista «Faltan o suenan mal»). */
   /** `otraVersion`: en la lista «Faltan o suenan mal» dijiste que la copia parecida "No es" (otra versión): no se saltea aunque se parezca. */
-  tracks: { artist: string; title: string; album: string | null; duration: number | null; reemplaza?: CopiaTuya | null; otraVersion?: boolean }[]
+  tracks: { artist: string; title: string; album: string | null; duration: number | null; reemplaza?: CopiaTuya | null; otraVersion?: boolean
+    /** Solo en las rondas de la otra vuelta: el tema como se pidió (las rondas siguientes parten de ahí, no de la búsqueda simplificada). */
+    origen?: { artist: string; title: string } }[]
   skipped: string[]
   /** Un disco entero ("Un disco"): primero se busca la carpeta entera de una persona. */
   disco?: DiscoPedido
@@ -212,6 +217,8 @@ export interface PuertoInfo {
 
 export interface RunStatus {
   running: boolean
+  /** Empezó la lista pero sockseek todavía no arrancó (se abre el puerto, se arma la búsqueda): «Preparando…». */
+  preparando?: boolean
   /** La lista de la tanda que está bajando (o la última que bajó). */
   tandaId: string | null
   listName: string | null
@@ -243,7 +250,7 @@ export interface IndexSummary {
   aMedias: number
 }
 
-export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, BuscarEnDeezerApi, DiscografiaApi {
+export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, BuscarEnDeezerApi, DiscografiaApi, ActualizarNapiaApi {
   /** «Ver qué hay en la red»: la consulta a Soulseek (sin bajar), cortarla, y en qué anda cada una. */
   enLaRed: (texto: string, o?: { deNuevo?: boolean; esperarBajada?: boolean }) => Promise<RespuestaRed>
   cancelarRed: (texto: string) => Promise<void>
@@ -306,6 +313,8 @@ export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, Bu
   sacarDelHistorial: (id: string) => Promise<EntradaHistorial[]>
   /** Otras formas de buscar cada tema (en el mismo orden). */
   variantes: (temas: Busqueda[]) => Promise<Variante[][]>
+  /** Las formas concretas de buscar lo que no se consiguió (sin red). */
+  formasDeBuscar: (temas: Falta[]) => Promise<FormasDeBuscar[]>
   /** Abre PAILA en su Bandeja con lo que llegó a esa carpeta (`tema`: tu copia en la Biblioteca; `rastro`: dónde quedó lo de esa lista). */
   verEnPaila: (folder: string, tema?: string, rastro?: string) => Promise<'abierto' | 'noEsta'>
   status: () => Promise<RunStatus>

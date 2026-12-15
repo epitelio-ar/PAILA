@@ -20,6 +20,7 @@ import { mirarVentana } from '@paila/core/prueba-espia'
 import { mostrarCuandoEste } from '@paila/core/ventana'
 import { fijarAgente } from '@paila/core/online/agente'
 import { prepararSegundoPlano } from './segundo-plano'
+import { registrarActualizaciones } from './actualizar'
 
 // El aviso al cerrar mientras baja (el idioma lo pone ajustes.ts al arrancar).
 const T = textos({
@@ -71,6 +72,8 @@ else {
   esquemaNapia() // napia://img y napia://escucha: las imágenes y la muestra de la caja, por este proceso
   registerBuscar() // la caja de búsqueda (Deezer)
   const napia = registerNapia({ win: () => win, initialList: bajarSola(process.argv) ? null : listArg(process.argv) })
+  // avisa de una versión nueva de PAILA y NAPIA (el mismo instalador) y se cierra si PAILA instala: actualizar.ts
+  const actualizaciones = registrarActualizaciones({ win: () => win, ocupada: () => napia.running(), cerrar: () => { void napia.cancel().finally(() => app.quit()) } })
   /** Una lista de PAILA para bajar sola: true si NAPIA tiene que mostrarse (le falta algo para bajar). */
   const desdePaila = (f: string) => { try { return !!napia.desdePaila(readListFile(f)) } catch { return true } }
   // sin ventana y compartiendo (segundo-plano.ts): abrir NAPIA de nuevo la abre acá, con la misma conexión a Soulseek (nunca dos)
@@ -96,6 +99,8 @@ else {
   /** Abre la ventana (al arrancar, o desde la bandeja / otra vez NAPIA): usa la misma conexión a Soulseek que ya esté prendida. */
   const crearVentana = (cerrarCarga?: () => void) => {
     segundo.alAbrirVentana()
+    // busca versiones nuevas solo con la ventana a la vista de la persona: ni oculta, ni bajando sola desde PAILA, ni en pruebas
+    if (!snapshot && !oculta && !bajarSola(process.argv)) actualizaciones.alAbrirVentana()
     win = new BrowserWindow({
       show: !snapshot && !oculta && !bajarSola(process.argv) && !cerrarCarga, width: Number(process.env.PAILA_SNAPSHOT_SIZE?.split('x')[0]) || 1120, height: Number(process.env.PAILA_SNAPSHOT_SIZE?.split('x')[1]) || 860, minWidth: 760, minHeight: 560,
       title: 'NAPIA', icon: path.join(__dirname, '../../build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), // en Windows, el .ico (cada medida dibujada aparte)
@@ -120,6 +125,8 @@ else {
       else void napia.cancel()
     })
     win.on('closed', () => { win = null })
+    // el ícono de la bandeja también con la ventana abierta, si se comparte (después de dibujar: preguntar la versión de sockseek no frena la ventana)
+    if (!snapshot) win.webContents.once('did-finish-load', () => segundo.icono())
     // abierta desde una PAILA en prueba con personas: anota en el mismo registro, como pantalla "NAPIA" (antes no se veía qué
     // hacía acá: en la prueba de la persona 1 quedó como 4.301 s quieto en Configuración, 31/10)
     if (process.env.PAILA_PRUEBA_REGISTRO) {

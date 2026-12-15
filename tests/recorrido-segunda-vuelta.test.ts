@@ -54,15 +54,17 @@ describe('el botón principal se ve sin bajar', () => {
   })
 })
 
-describe('NAPIA: las cifras de arriba suman lo de la pestaña «No se bajaron»', () => {
-  it('«no se pudieron bajar» es lo de la pestaña menos «no se encontraron» (cuenta también las que llegaron y no servían)', () => {
-    const b = leer('apps/napia/ui/src/Bajada.tsx')
-    expect(b).toContain("faltan: (t) => t.state === 'noEncontrado' || t.state === 'fallo' || falsa(t),")
+describe('NAPIA: las cifras de arriba suman lo del renglón «no se consiguieron»', () => {
+  it('«no se pudieron bajar» es lo que no se consiguió menos «no se encontraron» (cuenta también las que llegaron y no servían)', () => {
+    const b = leer('apps/napia/ui/src/Bajada.tsx'), g = leer('apps/napia/ui/src/grupos.ts'), temas = leer('apps/napia/ui/src/Temas.tsx')
+    expect(g).toContain("faltan: (t: TrackProgress) => t.state === 'noEncontrado' || t.state === 'fallo' || falsa(t),")
+    expect(b).toContain('const faltanTemas = tracks.filter(FILTRO.faltan)')
     expect(b).toContain('const noSePudo = faltan - (c?.noEncontrado ?? 0)')
-    expect(b).toContain('<Cifra valor={n(c.noEncontrado)} label={T.noSeEncontraron}')
-    expect(b).toContain('<Cifra valor={n(noSePudo)} label={T.noSePudieron}')
-    expect(b).not.toContain('<Cifra valor={n(c.fallo)}')
-    expect(b).toContain("{ key: 'faltan', label: T.noSeBajaron, count: n(faltan) }")
+    // desde el 14/12 es un renglón: «no se consiguieron» = todo lo que faltó; la ⓘ separa nadie lo tenía / no se pudieron
+    expect(b).toContain('<b className="num">{n(faltan)}</b> {T.noConseguidos(faltan)}<Info tip={T.noConseguidosTip(n(c.noEncontrado), n(noSePudo))} />')
+    expect(b).not.toMatch(/<Cifra /)
+    // desde el 14/12 no hay pestañas: lo que no se consiguió va en un renglón plegado de Temas.tsx
+    expect(temas).toContain('{T.noConseguidos(malos.length)}')
   })
 })
 

@@ -62,7 +62,7 @@ describe('solo con teclado', () => {
 describe('pantallas chicas', () => {
   it('las herramientas ya no compiten con la Biblioteca en la barra: van en las pestañas, y «Tu música» muestra la Biblioteca abierta (01/11)', () => {
     const s = read('apps/paila/ui/src/Sidebar.tsx')
-    expect(s).toContain('<Group id="biblioteca" title={T.biblioteca}>')
+    expect(s).toContain('<Group id="biblioteca" title={T.biblioteca}')
     expect(s).not.toContain('NAV_GROUPS.filter')
   })
 

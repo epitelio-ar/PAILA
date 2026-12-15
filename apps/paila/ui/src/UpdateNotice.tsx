@@ -6,7 +6,7 @@ import type { UpdateState } from '@paila/shared/types'
 import { Barra, Boton, Info } from '@paila/diseno'
 import { textos } from '@paila/shared/idioma'
 import { Icon } from './icons'
-import { CuerpoNovedad } from './Novedad'
+import { CuerpoNovedad } from '@paila/diseno'
 
 const T = textos({
   hay: { es: (v: string) => `Hay una versión nueva de PAILA: ${v}`, en: (v: string) => `There's a new version of PAILA: ${v}` },

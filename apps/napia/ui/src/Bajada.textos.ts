@@ -1,8 +1,7 @@
-// Los textos de Bajada (paso 3), en castellano y en inglés (ver @paila/shared/idioma).
+// Los textos de Bajada (sección Bajando), en castellano y en inglés (ver @paila/shared/idioma).
 import { cant, num, textos } from '@paila/shared/idioma'
 
 export const T = textos({
-  titulo: { es: 'Bajar', en: 'Download' },
   sinFreno: { es: 'Este sockseek no es el que trae NAPIA', en: "This sockseek isn't the one that comes with NAPIA" },
   sinFrenoResto: {
     es: ': al buscar satura el router (por un rato no anda ni internet), así que casi nada baja.',
@@ -28,19 +27,19 @@ export const T = textos({
     en: 'What was downloaded stays, and anything half-done resumes the next time you download this list',
   },
   noEntra: {
-    es: (ocupa: string, libre: string, disco: string) => `Esto puede ocupar hasta unos ${ocupa} y en ${disco} quedan ${libre}. Elegí otra carpeta en el paso 2 (por ejemplo, en un disco externo), o bajá menos temas.`,
-    en: (ocupa: string, libre: string, disco: string) => `This could take up to about ${ocupa}, and ${disco} has ${libre} left. Choose another folder in step 2 (an external drive, for example), or download fewer tracks.`,
+    es: (ocupa: string, libre: string, disco: string) => `Esto puede ocupar hasta unos ${ocupa} y en ${disco} quedan ${libre}. Elegí otra carpeta en Ajustes (por ejemplo, en un disco externo), o bajá menos temas.`,
+    en: (ocupa: string, libre: string, disco: string) => `This could take up to about ${ocupa}, and ${disco} has ${libre} left. Choose another folder in Settings (an external drive, for example), or download fewer tracks.`,
   },
   saltear: { es: 'Saltear esta lista', en: 'Skip this list' },
   saltearTip: { es: 'Para solo la lista que está bajando y sigue con la próxima', en: 'Stops only the list being downloaded and moves on to the next one' },
-  primeroElegi: { es: 'Primero elegí qué bajar (paso 1).', en: 'First choose what to download (step 1).' },
-  faltaPreparar: { es: 'Falta preparar sockseek (arriba).', en: 'sockseek still needs to be set up (above).' },
+  primeroElegi: { es: 'Primero buscá qué bajar, en Buscar.', en: 'First find what to download, in Search.' },
+  faltaPreparar: { es: 'Falta preparar sockseek (arriba de todo).', en: 'sockseek still needs to be set up (at the very top).' },
   yaEstanTodos: {
     es: (varias: boolean) => `Todos los temas ${varias ? 'de estas listas' : 'de esta lista'} ya están en PAILA: no hay nada para bajar.`,
     en: (varias: boolean) => `All the tracks ${varias ? 'in these lists' : 'in this list'} are already in PAILA: there's nothing to download.`,
   },
-  faltaConfirmar: { es: 'Falta confirmar dónde guardar (paso 2).', en: 'You still need to confirm where to save (step 2).' },
-  esnifando: { es: 'Esnifando archivos…', en: 'Sniffing out files…' },
+  faltaConfirmar: { es: 'Falta confirmar dónde guardar (arriba: «Sí, guardar acá»).', en: 'You still need to confirm where to save (above: “Yes, save here”).' },
+  esnifando: { es: 'Revisando los archivos…', en: 'Checking the files…' },
   minimizar: { es: 'Podés minimizar NAPIA: sigue sola.', en: 'You can minimize NAPIA: it keeps going on its own.' },
   noArranco: { es: 'No se pudo arrancar sockseek: ', en: "Couldn't start sockseek: " },
   tandaFrenada: {
@@ -48,13 +47,7 @@ export const T = textos({
     en: (motivo: string, quedan: number) => `The batch stopped: ${motivo} ${quedan === 1 ? '1 list is still waiting' : `${cant(quedan, 'list', 'lists')} are still waiting`}: whenever you want, press “Continue the batch”.`,
   },
   de: { es: (a: string, b: string) => `${a} de ${b}`, en: (a: string, b: string) => `${a} of ${b}` },
-  enTotal: { es: (h: string, t: string) => `${h} de ${t} en total`, en: (h: string, t: string) => `${h} of ${t} in total` },
-  tandaVa: { es: (a: string, b: string) => `La tanda: lista ${a} de ${b}.`, en: (a: string, b: string) => `The batch: list ${a} of ${b}.` },
-  tandaTerminadas: { es: (a: string, b: string) => `La tanda: ${a} de ${b} listas terminadas.`, en: (a: string, b: string) => `The batch: ${a} of ${b} lists finished.` },
-  abajoDetalle: {
-    es: (viva: boolean) => ` Abajo, el detalle de ${viva ? 'la que está bajando' : 'la última'}`,
-    en: (viva: boolean) => ` Below, the details of ${viva ? 'the one being downloaded' : 'the last one'}`,
-  },
+  tandaVa: { es: (a: string, b: string, h: string, t: string) => `lista ${a} de ${b} · ${h} de ${t} en total`, en: (a: string, b: string, h: string, t: string) => `list ${a} of ${b} · ${h} of ${t} in total` },
   festejoTanda: {
     es: (b: number, l: string) => (b ? `Listo: la tanda bajó ${cant(b, 'tema', 'temas')} en ${l} listas.` : 'La tanda terminó, pero no bajó nada.'),
     en: (b: number, l: string) => (b ? `Done: the batch downloaded ${cant(b, 'track', 'tracks')} in ${l} lists.` : "The batch finished, but didn't download anything."),
@@ -62,16 +55,19 @@ export const T = textos({
   abrirPaila: { es: 'Abrir PAILA', en: 'Open PAILA' },
   verHistorial: { es: 'Ver el historial', en: 'See the history' },
   cadaCarpeta: {
-    es: 'Cada lista quedó en su carpeta (arriba, «Abrir la carpeta»). Lo que no se encontró lo podés probar con «Buscar de otra forma…».',
-    en: "Each list ended up in its own folder (above, “Open folder”). What wasn't found you can try with “Search another way…”.",
+    es: 'Cada lista quedó en su carpeta (arriba, «Abrir la carpeta»). Lo que no se consiguió está en Historial, con «Buscar de otra forma…».',
+    en: "Each list ended up in its own folder (above, “Open folder”). What couldn't be found is in History, with “Search another way…”.",
   },
   abrirConfig: { es: 'Abrir la configuración', en: 'Open the settings' },
-  bajados: { es: 'bajados', en: 'downloaded' },
-  yaEstaban: { es: 'ya estaban', en: 'already had' },
+  // los rótulos de las cifras van con el número (1 bajado, 2 bajados; 1 no se consiguió)
+  bajados: { es: (c: number): string => (c === 1 ? 'bajado' : 'bajados'), en: (_c: number): string => 'downloaded' },
+  yaEstaban: { es: (c: number): string => (c === 1 ? 'ya estaba' : 'ya estaban'), en: (_c: number): string => 'already had' },
   yaEstabanInfo: { es: 'Se bajaron antes con esta misma lista: sockseek los saltea.', en: 'They were downloaded before with this same list: sockseek skips them.' },
-  noSeEncontraron: { es: 'no se encontraron', en: 'not found' },
-  noSePudieron: { es: 'no se pudieron bajar', en: "couldn't get" },
-  yLasQueNoServian: { es: 'También cuenta las que llegaron pero no servían: truchas, o no mejores que la tuya.', en: "It also counts the ones that arrived but were no use: fake quality, or no better than yours." },
+  noConseguidos: { es: (c: number): string => (c === 1 ? 'no se consiguió' : 'no se consiguieron'), en: (_c: number): string => "couldn't be found" },
+  noConseguidosTip: {
+    es: (a: string, b: string) => `${a} nadie lo tenía; ${b} no se pudieron bajar o llegaron y no servían (truchas, o no mejores que la tuya). Abajo, «ver por qué».`,
+    en: (a: string, b: string) => `${a} nobody had; ${b} couldn't be downloaded or arrived and were no use (fake quality, or no better than yours). Below, “see why”.`,
+  },
   porBajar: { es: 'por bajar', en: 'to download' },
   sinTerminar: { es: 'sin terminar', en: 'unfinished' },
   cortesNormales: {
@@ -107,26 +103,11 @@ export const T = textos({
     es: 'Paraste la bajada. Lo que estaba a medio bajar se retoma la próxima vez que bajes la misma lista.',
     en: 'You stopped the download. What was half-downloaded resumes the next time you download the same list.',
   },
-  queTemasVer: { es: 'Qué temas ver', en: 'Which tracks to show' },
-  todos: { es: 'Todos', en: 'All' },
-  enCurso: { es: 'En curso', en: 'In progress' },
-  noSeBajaron: { es: 'No se bajaron', en: "Didn't download" },
-  bajadosTab: { es: 'Bajados', en: 'Downloaded' },
-  nadaParaMostrar: { es: 'No hay nada para mostrar acá.', en: 'Nothing to show here.' },
-  seguir: { es: 'Seguir lo que pasa', en: 'Follow what is happening' },
-  seguirTip: { es: 'La lista te muestra sola lo que está pasando (bajando, revisando, esperando), con lo ya bajado arriba. Subiste a mirar otra cosa y no te arrastra; tocá acá, o bajá hasta el final, para que vuelva a seguir.', en: "The list shows you what is happening on its own (downloading, checking, waiting), with what's already downloaded above. You scrolled up to look at something, so it won't drag you; click here, or scroll to the bottom, to have it follow again." },
-  ymas: { es: (c: string) => `y ${c} más`, en: (c: string) => `and ${c} more` },
   ocultarDetalle: { es: 'Ocultar el detalle', en: 'Hide the details' },
   verDetalle: { es: 'Ver el detalle (la conexión y lo que dice sockseek)', en: 'See the details (the connection and what sockseek says)' },
   verConexion: { es: 'Ver cómo está la conexión', en: 'See how the connection is doing' },
   guardarFaltan: { es: (c: string) => (c === '1' ? 'Guardar el que no se bajó' : `Guardar los ${c} que no se bajaron`), en: (c: string) => (c === '1' ? "Save the one that wasn't downloaded" : `Save the ${c} that weren't downloaded`) },
   otraBusqueda: { es: (c: string) => (c === '1' ? 'Buscar de otra forma el que falta…' : `Buscar de otra forma los ${c} que faltan…`), en: (c: string) => (c === '1' ? 'Search for the missing one another way…' : `Search for the ${c} missing ones another way…`) },
-  faltanBarra: {
-    es: (c: number, s: string) => `${c === 1 ? 'Uno no llegó' : `${s} no llegaron`}: en Soulseek casi nunca se llaman como en la lista. Probá otra búsqueda (sin el «feat.», solo el artista principal, la versión original…).`,
-    en: (c: number, s: string) => `${c === 1 ? "One didn't arrive" : `${s} didn't arrive`}: on Soulseek they're almost never named like in the list. Try another search (without the “feat.”, only the main artist, the original version…).`,
-  },
-  faltanMientras: { es: ' Se busca cuando termine lo que está bajando.', en: " It's searched for when what's downloading finishes." },
-  otraBusquedaCorto: { es: 'Buscar de otra forma…', en: 'Search another way…' },
   otraBusquedaTip: {
     es: 'Sin el feat., sin (Remastered…), solo título y artista principal o la versión original: vos elegís',
     en: 'Without the feat., without (Remastered…), only title and main artist, or the original version: you choose',

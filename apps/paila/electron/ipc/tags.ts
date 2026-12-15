@@ -14,7 +14,8 @@ import { keepKey, keptKeys, setKept, tidy, tidyFirst, toProposals, type TidyChan
 import { TidyProfilesRunner, type AprendidasJob, type TidyJob } from '@paila/core/tidyserver'
 import { Hilo } from '@paila/core/hilo'
 import { PorMarca } from '@paila/core/estado-nombres'
-import { guardarPorMarca, marcaBase } from '@paila/core/marca-base'
+import { marcaBase } from '@paila/core/marca-base'
+import { propuestasEnHilo } from '@paila/core/mb-hilo'
 import { kindFor } from '@paila/core/collections'
 import type { TidyRule } from '@paila/shared/tidy-profiles'
 import { CLAVE_REGLAS_NOMBRES as RULES_SETTING, reglasGuardadas } from '@paila/core/tidy-reglas'
@@ -228,11 +229,11 @@ export function registerTags(c: Ctx) {
     (r) => T.buscados(r.looked, r.found, r.errors), servicios('mb', c))
   pedido('mb:run', (_e, retry: boolean) => correrMb(retry))
   c.internet = { ...c.internet, mb: () => correrMb(false) }
-  // armar las propuestas son ~1,6 s: se guardan mientras la base no cambie (mb:stage las pide de nuevo justo después; 14/12)
-  const propuestas = guardarPorMarca(lib.db, () => musicbrainz.proposals(), { vigencia: 60_000 })
+  // armar las propuestas son ~1,6 s: se arman en un hilo aparte (core/mbworker.ts) y se guardan mientras la base no cambie (mb:stage las pide de nuevo justo después; 14/12)
+  const propuestas = propuestasEnHilo(lib.db, path.join(__dirname, 'mb-worker.js'), path.join(c.userData, 'paila.db'), () => musicbrainz.proposals())
   pedido('mb:proposals', () => propuestas())
-  pedido('mb:stage', (_e, items: { fileId: number; fields: string[] }[]) => {
-    const props = new Map(propuestas().map((p) => [p.fileId, p]))
+  pedido('mb:stage', async (_e, items: { fileId: number; fields: string[] }[]) => {
+    const props = new Map((await propuestas()).map((p) => [p.fileId, p]))
     const out: (PropuestaNet & { field: 'album' | 'year' | 'genre' | 'track'; value: string })[] = []
     for (const it of items) for (const f of props.get(it.fileId)?.fills ?? []) if (it.fields.includes(f.field)) { const nota = notaDeFill(f); out.push({ id: it.fileId, field: f.field, value: f.value, ...(nota ? { nota } : {}) }) }
     const r = changes.stageMany(out, 'internet')
