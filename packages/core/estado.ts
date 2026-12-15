@@ -232,8 +232,8 @@ export class Estado {
 function ajustar(c: GrupoCuenta, dejados: ReadonlySet<number>): GrupoCuenta {
   if (c.n == null || !dejados.size) return c
   const quedan = c.filas.filter((f) => !f.ids.every((id) => dejados.has(id)))
-  const sacadas = c.filas.length - quedan.length
-  return sacadas ? { ...c, n: c.n - sacadas, filas: quedan, dejados: c.dejados + sacadas } : c
+  const sacadas = c.filas.filter((f) => f.ids.every((id) => dejados.has(id)))
+  return sacadas.length ? { ...c, n: c.n - sacadas.length, filas: quedan, dejados: c.dejados + sacadas.length, dejadas: [...sacadas, ...(c.dejadas ?? [])] } : c
 }
 
 /** El que sigue: la primera parte con algo para hacer, en el orden de GRUPOS_ESTADO. Null si está todo al día (o esperando). */

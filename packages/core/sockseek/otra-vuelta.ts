@@ -10,7 +10,7 @@
 // fondo (A_FONDO): si no hay resultados, prueba con cada artista y solo con el título, y prefiere los archivos que tienen el
 // artista en la carpeta o el nombre. Lo que llega así va a la misma carpeta de la lista, como "Búsqueda a fondo".
 import type { Busqueda, NapiaList, ProblemKind, TrackProgress } from '@paila/shared/napia'
-import { ORIGEN_A_FONDO } from '@paila/shared/napia'
+import { ORIGEN_A_FONDO, RONDA_PALABRAS } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
 import { loose } from '../names'
 import { nombres, sugerida, variantes } from './reintento'
@@ -113,6 +113,7 @@ export const RONDAS = 4
 
 /** La ronda en la que ya no se usa `--strict-title`: el título corto de las palabras clave no está entero en el nombre del archivo. */
 export const RONDA_CLAVE = RONDAS - 1
+if (RONDA_CLAVE !== RONDA_PALABRAS) throw new Error('otra-vuelta: RONDA_CLAVE y RONDA_PALABRAS (napia-tanda.ts) tienen que ser la misma')
 /** Las opciones de sockseek de una ronda (la de las palabras clave no pide el título entero). */
 export const aFondoDe = (ronda: number | undefined) => (ronda != null && ronda >= RONDA_CLAVE ? A_FONDO.filter((a) => a !== '--strict-title') : A_FONDO)
 

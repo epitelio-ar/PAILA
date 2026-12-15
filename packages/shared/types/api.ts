@@ -7,7 +7,7 @@ import type { CollectionStats, RecentAlbum } from './stats'
 import type { AnalisisSoloApi, FlacNocheApi, AnalysisDetail, AnalysisInsights, AppState, CollectionKind, FolderAnalysis, Intensity, IntensityInfo, RootInfo, ScanStatus, TrackExtras, TrackField } from './library'
 import type { ApplyOptions, ApplyResult, EditableField, JournalBatch, MbProposal, MbStatus, PendingChange, SavedAction, TagAction, TidyProfileCount, TidyReport, TidyStep } from './tags'
 import type { CleanPreview, MergePreview, ExportOptions, ExportPlan, ExportResult, FolderProposal, ImproveProposal, PlaylistKind, PlaylistNode, SmartRules } from './playlists'
-import type { DupGroup, JunkReport, OrganizeBatch, OrganizeOptions, OrganizePlan, OrganizeResult, PurgeResult, SavingsReport, ShrinkResult, SpaceNode, TrashBatch, TrashItem, TrashResult, TrashSummary, TrashUsage } from './cleanup'
+import type { DupGroup, OrganizeBatch, OrganizeOptions, OrganizePlan, OrganizeResult, PurgeResult, TrashBatch, TrashItem, TrashResult, TrashSummary, TrashUsage } from './cleanup'
 import type { InboxItem, ReplaceCompare, ReplaceOptions, ReplaceUndoResult, ReplacementEntry, WishGroup, WishStatus } from './quality'
 import type { BpmStyle, Combina, CompatReport, ConvertResult, DeviceProfile, DjImportResult, DjTarget, GridEngineInfo, GridPlan, GridTarget, GrillaApi, NextSuggestion, RekordboxExportOptions, RekordboxResult, SetCurve, Unreadable } from './dj'
 import type { InboxAddPlan, InboxAddResult, InboxApplyResult, InboxPlan, InboxResult, InboxWatchState, WantedCriteria, WantedFormat, WantedItem, WantedQue, WantedStatus } from './wanted'
@@ -19,6 +19,7 @@ import type { RequestDecision, RequestDetail, RequestItem, RequestPreview, Reque
 import type { TablaApi, TraerApi } from './api-traer'
 import type { LlevarApi } from './api-llevar'
 import type { ArchivosApi } from './api-archivos'
+import type { EspacioApi } from './api-espacio'
 import type { GenerosApi } from './api-generos'
 import type { EnergiaApi } from './api-energia'; import type { DiscosApi } from './api-discos'
 import type { RecortarApi } from './api-recortar'
@@ -35,7 +36,7 @@ import type { LearnedReport, LearnedState } from './junk'
 import type { DiagnosticPreviewFile } from './share'
 import type { DictEntry, DictImport, DiscogsKeyInput, KeyService, KeyTest, NamesStatus, OnlineKeysStatus, SitiosApi } from './online'
 import type { ListenOptions, SetCandidate, SetTracklist, TrackIdApi, TrackInSet, TracklistFormat } from './sets'
-export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, DiscosApi, TablaApi, TraerApi, LlevarApi, ArchivosApi, GenerosApi, EnergiaApi, PantallaApi, MudanzaApi, RecortarApi, RespaldosApi, ChequeoApi, SepararApi, NotasApi, TrackIdApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi, BuscarPailaApi, FaltanApi, ActualizacionesApi, GrillaApi {
+export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, DiscosApi, TablaApi, TraerApi, LlevarApi, ArchivosApi, EspacioApi, GenerosApi, EnergiaApi, PantallaApi, MudanzaApi, RecortarApi, RespaldosApi, ChequeoApi, SepararApi, NotasApi, TrackIdApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi, BuscarPailaApi, FaltanApi, ActualizacionesApi, GrillaApi {
   getState(): Promise<AppState>
   /** Avisa que la biblioteca ya se ve (cuánto tardó en abrir: Exportar diagnóstico y scripts/arranque.ts). */
   uiLista(marcas: Record<string, number>): void
@@ -247,12 +248,6 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   inboxInspect(paths: string[]): Promise<InboxItem[]>
   inboxIgnore(path: string): Promise<void>
   pathForFile(file: File): string
-  spaceTree(): Promise<SpaceNode>
-  spaceJunk(): Promise<JunkReport>
-  spaceEmpty(items: { rootId: number; rel: string }[]): Promise<{ batch: number | null; removed: number; failed: { rel: string; error: string }[] }>
-  spaceSavings(): Promise<SavingsReport>
-  spaceDuplicateSavings(): Promise<{ groups: number; bytes: number }>
-  spaceShrink(): Promise<ShrinkResult>
   mbStatus(): Promise<MbStatus>
   mbRun(retryFailed: boolean): Promise<{ looked: number; found: number; errors: number }>
   mbProposals(): Promise<MbProposal[]>

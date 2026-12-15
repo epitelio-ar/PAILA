@@ -2,6 +2,7 @@
 // lo que baje y con qué calidad (Opciones.tsx), cuánto puede usar de tu internet (Velocidad.tsx), la cuenta de Soulseek (la ventana
 // Cuenta.tsx, y «¿Ya tenés cuenta?» si NAPIA armó una sola), «Al prender la compu» y, en Avanzado, comparar por el sonido
 // (ClaveAcoustid.tsx: NAPIA usa sola las claves de PAILA; solo pide una si no hay ninguna). Nada de esto ocupa las otras secciones.
+// Al final, «Hecho con»: el crédito a sockseek y Soulseek.NET, con qué está hecha NAPIA (el autor, 15/12; electron/creditos.ts).
 import { Boton, Casilla, Info, Pildora } from '@paila/diseno'
 import type { Destino, EstadoCompartir, NapiaOptions, SockseekInfo } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
@@ -29,6 +30,13 @@ const T = textos({
   sinCompartir: { es: 'Primero elegí qué compartir, en la sección Compartir: sin una carpeta compartida, NAPIA no tiene nada que hacer al prender la compu.', en: 'First choose what to share, in the Share section: without a shared folder, NAPIA has nothing to do when the computer starts.' },
   irCompartir: { es: 'Ir a Compartir', en: 'Go to Share' },
   avanzado: { es: 'Avanzado', en: 'Advanced' },
+  hechoCon: { es: 'Hecho con', en: 'Made with' },
+  creditos: {
+    es: 'NAPIA busca y baja por Soulseek con sockseek, de fiso64, y la librería Soulseek.NET, de jpdillingham. Usa una versión modificada de los dos, armada para NAPIA: no la mantienen ni la avalan sus autores. Gracias a los dos.',
+    en: 'NAPIA searches and downloads on Soulseek with sockseek, by fiso64, and the Soulseek.NET library, by jpdillingham. It uses a modified version of both, built for NAPIA: their authors don’t maintain or endorse it. Thanks to both.',
+  },
+  verSockseek: { es: 'sockseek (GitHub)', en: 'sockseek (GitHub)' },
+  verSoulseekNet: { es: 'Soulseek.NET (GitHub)', en: 'Soulseek.NET (GitHub)' },
 })
 
 interface Props {
@@ -81,6 +89,14 @@ export default function Ajustes({ info, onInfo, onRefresh, onCuenta, destino, on
       <section className="napia-bloque">
         <h3 className="napia-bloque-titulo">{T.avanzado}</h3>
         <ClaveAcoustid disabled={running} />
+      </section>
+      <section className="napia-bloque">
+        <h3 className="napia-bloque-titulo">{T.hechoCon}</h3>
+        <p className="small" style={{ margin: '0 0 var(--sp-2)' }}>{T.creditos}</p>
+        <div className="row">
+          <Boton size="sm" variant="ghost" onClick={() => void window.napia.abrirCredito('sockseek')}>{T.verSockseek}</Boton>
+          <Boton size="sm" variant="ghost" onClick={() => void window.napia.abrirCredito('soulseekNet')}>{T.verSoulseekNet}</Boton>
+        </div>
       </section>
     </div>
   )

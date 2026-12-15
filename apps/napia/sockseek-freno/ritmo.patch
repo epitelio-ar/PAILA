@@ -1,0 +1,434 @@
+diff --git a/sockseek/README.md b/sockseek/README.md
+index 7e6515c..c42247c 100644
+--- a/sockseek/README.md
++++ b/sockseek/README.md
+@@ -1089,6 +1089,9 @@ sockseek daemon                 Start the HTTP/SignalR daemon instead of running
+                                 30-minute bans, see `--help notes`. (default: 34)
+ --searches-renew-time <sec>     Controls how often available searches are replenished.
+                                 See `--help notes`. (default: 220)
++--search-ledger <file>          Count the search limit over the last --searches-renew-time
++                                seconds (a sliding window) and keep each search start in
++                                this file, so the next run knows the searches made before it.
+ ```
+ 
+ #### Spotify Options
+diff --git a/sockseek/Sockseek.Cli/Help.Content.cs b/sockseek/Sockseek.Cli/Help.Content.cs
+index 2126d07..a1ef292 100644
+--- a/sockseek/Sockseek.Cli/Help.Content.cs
++++ b/sockseek/Sockseek.Cli/Help.Content.cs
+@@ -163,6 +163,9 @@ public static partial class Help
+                                     30-minute bans, see `--help notes`. (default: 34)
+     --searches-renew-time <sec>     Controls how often available searches are replenished.
+                                     See `--help notes`. (default: 220)
++    --search-ledger <file>          Count the search limit over the last --searches-renew-time
++                                    seconds (a sliding window) and keep each search start in
++                                    this file, so the next run knows the searches made before it.
+ 
+   Spotify Options
+ 
+diff --git a/sockseek/Sockseek.Core.Tests/SearchWindowTests.cs b/sockseek/Sockseek.Core.Tests/SearchWindowTests.cs
+new file mode 100644
+index 0000000..cd6095c
+--- /dev/null
++++ b/sockseek/Sockseek.Core.Tests/SearchWindowTests.cs
+@@ -0,0 +1,120 @@
++// Added 2026-12-15 by Bllly Shears for NAPIA: --search-ledger (SearchWindow).
++using Microsoft.VisualStudio.TestTools.UnitTesting;
++using Sockseek.Core;
++using System;
++using System.IO;
++using System.Linq;
++using System.Threading;
++using System.Threading.Tasks;
++
++namespace Tests.Core;
++
++[TestClass]
++public class SearchWindowTests
++{
++    private static readonly DateTimeOffset T0 = new(2026, 12, 15, 4, 0, 0, TimeSpan.Zero);
++    private static readonly TimeSpan Span = TimeSpan.FromSeconds(220);
++
++    private static string TempLedger() => Path.Combine(Path.GetTempPath(), "sockseek-ledger-" + Guid.NewGuid().ToString("N"), "busquedas.txt");
++
++    [TestMethod]
++    public void SlidingWindow_NeverMoreThanTheLimitInAnySpan()
++    {
++        // 34 searches, then the 35th waits for the first to leave the window: never 68 around a refill
++        using var w = new SearchWindow(34, Span, null, T0);
++        for (int i = 0; i < 34; i++)
++            Assert.AreEqual(TimeSpan.Zero, w.TryTake(T0.AddSeconds(i)));
++        Assert.AreEqual(TimeSpan.FromSeconds(220 - 40), w.TryTake(T0.AddSeconds(40)));
++        // when the first leaves, exactly one place opens
++        Assert.AreEqual(TimeSpan.Zero, w.TryTake(T0.AddSeconds(220.001)));
++        Assert.AreEqual(TimeSpan.FromSeconds(1) - TimeSpan.FromMilliseconds(1), w.TryTake(T0.AddSeconds(220.001)));
++        Assert.AreEqual(34, w.Used(T0.AddSeconds(220.5)));
++    }
++
++    [TestMethod]
++    public void WithRoom_ASearchNeverWaits()
++    {
++        // the old fixed window gave a new run only what was left until its own refill; here 10 searches 200 s ago leave 24 now
++        using var w = new SearchWindow(34, Span, null, T0);
++        for (int i = 0; i < 10; i++)
++            w.TryTake(T0);
++        var later = T0.AddSeconds(200);
++        for (int i = 0; i < 24; i++)
++            Assert.AreEqual(TimeSpan.Zero, w.TryTake(later));
++        Assert.AreEqual(TimeSpan.FromSeconds(20), w.TryTake(later));
++    }
++
++    [TestMethod]
++    public void Ledger_TheNextProcessKnowsTheSearchesBeforeIt()
++    {
++        var ledger = TempLedger();
++        try
++        {
++            using (var first = new SearchWindow(34, Span, ledger, T0))
++            {
++                for (int i = 0; i < 30; i++)
++                    first.TryTake(T0.AddSeconds(i));
++            }
++            // a new process 60 s later: 4 places left, and the 5th waits for the oldest
++            using var second = new SearchWindow(34, Span, ledger, T0.AddSeconds(60));
++            Assert.AreEqual(30, second.Used(T0.AddSeconds(60)));
++            for (int i = 0; i < 4; i++)
++                Assert.AreEqual(TimeSpan.Zero, second.TryTake(T0.AddSeconds(60)));
++            Assert.AreEqual(TimeSpan.FromSeconds(160), second.TryTake(T0.AddSeconds(60)));
++            // and much later the file keeps only what is still in the window
++            using var third = new SearchWindow(34, Span, ledger, T0.AddSeconds(250));
++            Assert.AreEqual(4, third.Used(T0.AddSeconds(250)));
++            Assert.AreEqual(4, File.ReadAllLines(ledger).Count(l => l.Length > 0));
++        }
++        finally
++        {
++            Directory.Delete(Path.GetDirectoryName(ledger)!, true);
++        }
++    }
++
++    [TestMethod]
++    public void Ledger_BadLinesAndTimesAheadOfNow()
++    {
++        var ledger = TempLedger();
++        Directory.CreateDirectory(Path.GetDirectoryName(ledger)!);
++        try
++        {
++            // garbage is skipped; a time ahead of now (the clock moved back) still counts, as now
++            File.WriteAllLines(ledger, ["hola", "", T0.AddSeconds(500).ToUnixTimeMilliseconds().ToString(), T0.AddSeconds(-10).ToUnixTimeMilliseconds().ToString()]);
++            using var w = new SearchWindow(2, Span, ledger, T0);
++            Assert.AreEqual(2, w.Used(T0));
++            Assert.AreEqual(TimeSpan.FromSeconds(210), w.TryTake(T0));
++        }
++        finally
++        {
++            Directory.Delete(Path.GetDirectoryName(ledger)!, true);
++        }
++    }
++
++    [TestMethod]
++    public async Task WaitAsync_WaitsItsTurnAndCanBeCancelled()
++    {
++        using var w = new SearchWindow(1, TimeSpan.FromSeconds(30));
++        await w.WaitAsync();
++        bool waiting = false;
++        using var cts = new CancellationTokenSource();
++        var next = w.WaitAsync(onWaiting: () => waiting = true, cancellationToken: cts.Token);
++        await Task.Delay(50);
++        Assert.IsFalse(next.IsCompleted, "the second search waits while the window is full");
++        Assert.IsTrue(waiting);
++        cts.Cancel();
++        await Assert.ThrowsAsync<OperationCanceledException>(async () => await next);
++    }
++
++    [TestMethod]
++    public async Task WaitAsync_GoesOnWhenThePlaceOpens()
++    {
++        using var w = new SearchWindow(1, TimeSpan.FromMilliseconds(300));
++        await w.WaitAsync();
++        bool resumed = false;
++        var started = DateTimeOffset.UtcNow;
++        await w.WaitAsync(onResumed: () => resumed = true).WaitAsync(TimeSpan.FromSeconds(5));
++        Assert.IsTrue(resumed);
++        Assert.IsTrue(DateTimeOffset.UtcNow - started >= TimeSpan.FromMilliseconds(200));
++    }
++}
+diff --git a/sockseek/Sockseek.Core/Search/SearchWindow.cs b/sockseek/Sockseek.Core/Search/SearchWindow.cs
+new file mode 100644
+index 0000000..5279897
+--- /dev/null
++++ b/sockseek/Sockseek.Core/Search/SearchWindow.cs
+@@ -0,0 +1,154 @@
++// Added 2026-12-15 by Bllly Shears for NAPIA (--search-ledger).
++namespace Sockseek.Core;
++
++/// <summary>
++///     NAPIA (--search-ledger): the Soulseek search limit counted the way the server counts it, over the last
++///     <c>span</c> (a sliding window), instead of a fixed window that refills all at once (<see cref="RateLimitedSemaphore"/>).
++///     The fixed window lets up to twice the limit through around a refill (the whole quota at the end of one window, the whole
++///     quota again at the start of the next), and every new process starts counting from zero. Here every search start is also
++///     written to a file (one Unix time in milliseconds per line) and the window starts from what that file says, so a new
++///     process, or the daemon started again, knows about the searches made just before it. One process uses the file at a time
++///     (one Soulseek account, one connection).
++/// </summary>
++public sealed class SearchWindow : IDisposable
++{
++    private readonly int maxCount;
++    private readonly TimeSpan span;
++    private readonly string? ledger;
++    private readonly Queue<DateTimeOffset> starts = new();
++    private readonly object sync = new();
++    private readonly SemaphoreSlim gate = new(1, 1);
++
++    public SearchWindow(int maxCount, TimeSpan span, string? ledger = null, DateTimeOffset? now = null)
++    {
++        this.maxCount = Math.Max(1, maxCount);
++        this.span = span;
++        this.ledger = string.IsNullOrWhiteSpace(ledger) ? null : ledger;
++        Load(now ?? DateTimeOffset.UtcNow);
++    }
++
++    /// <summary>How many searches started within the window.</summary>
++    public int Used(DateTimeOffset now)
++    {
++        lock (sync)
++        {
++            Prune(now);
++            return starts.Count;
++        }
++    }
++
++    /// <summary>When the next search may start (now, if there is room).</summary>
++    public DateTimeOffset NextFree(DateTimeOffset now)
++    {
++        lock (sync)
++        {
++            Prune(now);
++            return starts.Count < maxCount ? now : starts.Peek() + span;
++        }
++    }
++
++    public DateTimeOffset NextResetTime => NextFree(DateTimeOffset.UtcNow);
++
++    /// <summary>
++    ///     Takes a place for a search starting now and returns <see cref="TimeSpan.Zero"/>, or, when the window is full, takes
++    ///     nothing and returns how long until the oldest search leaves it.
++    /// </summary>
++    public TimeSpan TryTake(DateTimeOffset now)
++    {
++        lock (sync)
++        {
++            Prune(now);
++            if (starts.Count >= maxCount)
++                return starts.Peek() + span - now;
++            starts.Enqueue(now);
++            Append(now);
++            return TimeSpan.Zero;
++        }
++    }
++
++    public async Task WaitAsync(Action? onWaiting = null, Action? onResumed = null, CancellationToken cancellationToken = default)
++    {
++        // one waiter at a time, in turn: the window gives its places in the order the searches asked for them
++        await gate.WaitAsync(cancellationToken);
++        try
++        {
++            bool waited = false;
++            while (true)
++            {
++                var wait = TryTake(DateTimeOffset.UtcNow);
++                if (wait <= TimeSpan.Zero)
++                    break;
++                if (!waited)
++                {
++                    waited = true;
++                    onWaiting?.Invoke();
++                }
++                await Task.Delay(wait < TimeSpan.FromMilliseconds(20) ? TimeSpan.FromMilliseconds(20) : wait, cancellationToken);
++            }
++            if (waited)
++                onResumed?.Invoke();
++        }
++        finally
++        {
++            gate.Release();
++        }
++    }
++
++    private void Prune(DateTimeOffset now)
++    {
++        while (starts.Count > 0 && starts.Peek() <= now - span)
++            starts.Dequeue();
++    }
++
++    /// <summary>The searches of the file still inside the window; the file is written again with only those.</summary>
++    private void Load(DateTimeOffset now)
++    {
++        if (ledger == null)
++            return;
++        var kept = new List<DateTimeOffset>();
++        try
++        {
++            if (File.Exists(ledger))
++            {
++                foreach (var line in File.ReadAllLines(ledger))
++                {
++                    if (!long.TryParse(line.Trim(), out var ms))
++                        continue;
++                    var t = DateTimeOffset.FromUnixTimeMilliseconds(ms);
++                    // a time ahead of now (a clock that moved back) counts as now: never fewer searches than really were made
++                    if (t > now)
++                        t = now;
++                    if (t > now - span)
++                        kept.Add(t);
++                }
++            }
++            kept.Sort();
++            foreach (var t in kept)
++                starts.Enqueue(t);
++            var dir = Path.GetDirectoryName(Path.GetFullPath(ledger));
++            if (!string.IsNullOrEmpty(dir))
++                Directory.CreateDirectory(dir);
++            File.WriteAllLines(ledger, kept.Select(t => t.ToUnixTimeMilliseconds().ToString()));
++        }
++        catch (IOException) { }
++        catch (UnauthorizedAccessException) { }
++    }
++
++    private void Append(DateTimeOffset t)
++    {
++        if (ledger == null)
++            return;
++        try
++        {
++            File.AppendAllText(ledger, t.ToUnixTimeMilliseconds() + Environment.NewLine);
++        }
++        catch (IOException) { }
++        catch (UnauthorizedAccessException) { }
++    }
++
++    public void Dispose()
++    {
++        gate.Dispose();
++        GC.SuppressFinalize(this);
++    }
++}
+diff --git a/sockseek/Sockseek.Core/Search/Searcher.cs b/sockseek/Sockseek.Core/Search/Searcher.cs
+index 308120b..67d3cba 100644
+--- a/sockseek/Sockseek.Core/Search/Searcher.cs
++++ b/sockseek/Sockseek.Core/Search/Searcher.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-15 (3.1.0-napia.11) by Bllly Shears for NAPIA: with --search-ledger the search limit is a sliding window kept in a file (SearchWindow).
+ // Modified 2026-12-14 (3.1.0-napia.10) by Bllly Shears for NAPIA: a song search counts what peers answered before the file
+ // conditions (ResponseData.heardCount) and says whether its last attempt lost answers to the throttle or ran logged out
+ // (RunSearches returns it: ResponseData.answersLost), so "nobody has it" is only said when the search got through and nobody answered.
+@@ -33,26 +34,31 @@ public partial class Searcher : IDisposable
+     private readonly IUserSuccessStats userStats;
+     private readonly DownloadEvents downloadEvents;
+     private readonly SearchEvents searchEvents;
+-    private readonly RateLimitedSemaphore rateSemaphore;
++    private readonly RateLimitedSemaphore? rateSemaphore;
++    private readonly SearchWindow? searchWindow; // NAPIA: --search-ledger
+     private readonly SemaphoreSlim concurrencySemaphore;
+ 
+     public Searcher(ISoulseekClient client,
+                     IUserSuccessStats userStats,
+                     DownloadEvents downloadEvents,
+                     int searchesPerTime, int searchRenewTime, int concurrentSearches = 2,
+-                    SearchEvents? searchEvents = null)
++                    SearchEvents? searchEvents = null, string? searchLedger = null)
+     {
+         this.client = client;
+         this.userStats = userStats;
+         this.downloadEvents = downloadEvents;
+         this.searchEvents = searchEvents ?? new SearchEvents();
+-        rateSemaphore = new RateLimitedSemaphore(searchesPerTime, TimeSpan.FromSeconds(searchRenewTime));
++        if (string.IsNullOrWhiteSpace(searchLedger))
++            rateSemaphore = new RateLimitedSemaphore(searchesPerTime, TimeSpan.FromSeconds(searchRenewTime));
++        else
++            searchWindow = new SearchWindow(searchesPerTime, TimeSpan.FromSeconds(searchRenewTime), searchLedger);
+         concurrencySemaphore = new SemaphoreSlim(concurrentSearches);
+     }
+ 
+     public void Dispose()
+     {
+-        rateSemaphore.Dispose();
++        rateSemaphore?.Dispose();
++        searchWindow?.Dispose();
+         concurrencySemaphore.Dispose();
+         GC.SuppressFinalize(this);
+     }
+@@ -769,19 +775,22 @@ public partial class Searcher : IDisposable
+         lock (SoloLock) solo = retryAlone ? null : soloRetry?.Task;
+         if (solo != null)
+             await solo.WaitAsync(ct ?? CancellationToken.None);
+-        await rateSemaphore.WaitAsync(
+-            () =>
+-            {
+-                ownerJob?.UpdateActivity(JobActivityPhase.SearchRateLimited, rateSemaphore.NextResetTime);
+-                searchEvents.RaiseSearchRateLimited(rateSemaphore.NextResetTime);
+-            },
+-            () =>
+-            {
+-                if (ownerJob?.ActivityPhase == JobActivityPhase.SearchRateLimited)
+-                    ownerJob.UpdateActivity(JobActivityPhase.Searching);
+-                searchEvents.RaiseSearchResumed();
+-            },
+-            ct ?? CancellationToken.None);
++        Action onWaiting = () =>
++        {
++            var next = searchWindow?.NextResetTime ?? rateSemaphore!.NextResetTime;
++            ownerJob?.UpdateActivity(JobActivityPhase.SearchRateLimited, next);
++            searchEvents.RaiseSearchRateLimited(next);
++        };
++        Action onResumed = () =>
++        {
++            if (ownerJob?.ActivityPhase == JobActivityPhase.SearchRateLimited)
++                ownerJob.UpdateActivity(JobActivityPhase.Searching);
++            searchEvents.RaiseSearchResumed();
++        };
++        if (searchWindow != null)
++            await searchWindow.WaitAsync(onWaiting, onResumed, ct ?? CancellationToken.None);
++        else
++            await rateSemaphore!.WaitAsync(onWaiting, onResumed, ct ?? CancellationToken.None);
+         // NAPIA (--search-gap): never two searches starting together
+         var gap = SearchGap(gapMs, DateTime.UtcNow);
+         if (gap > TimeSpan.Zero)
+diff --git a/sockseek/Sockseek.Core/Settings/EngineSettings.cs b/sockseek/Sockseek.Core/Settings/EngineSettings.cs
+index 461191d..53e1305 100644
+--- a/sockseek/Sockseek.Core/Settings/EngineSettings.cs
++++ b/sockseek/Sockseek.Core/Settings/EngineSettings.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-15 by Bllly Shears for NAPIA: --search-ledger (SearchLedger).
+ using Sockseek.Core;
+ 
+ namespace Sockseek.Core.Settings;
+@@ -90,6 +91,11 @@ public class EngineSettings
+     [SettingOption("--srt", "--searches-renew-time")]
+     public int SearchRenewTime { get; set; } = 220;
+ 
++    /// NAPIA: count the search limit over the last --searches-renew-time seconds (a sliding window) and keep every search start
++    /// in this file, so the next process (or the daemon started again) knows the searches made just before it (SearchWindow).
++    [SettingOption("--search-ledger")]
++    public string? SearchLedger { get; set; }
++
+     // ── Logging ───────────────────────────────────────────────────────────────
+ 
+     /// Verbosity level for the engine's own log output.
+diff --git a/sockseek/Sockseek.Core/Transfers/Downloads/Runtime/DownloadRunScope.cs b/sockseek/Sockseek.Core/Transfers/Downloads/Runtime/DownloadRunScope.cs
+index b7ed28c..de00f97 100644
+--- a/sockseek/Sockseek.Core/Transfers/Downloads/Runtime/DownloadRunScope.cs
++++ b/sockseek/Sockseek.Core/Transfers/Downloads/Runtime/DownloadRunScope.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-12-15 by Bllly Shears for NAPIA: the Searcher gets --search-ledger.
+ using Sockseek.Core.Models;
+ using Sockseek.Core.Services;
+ using Sockseek.Core.Settings;
+@@ -76,7 +77,7 @@ internal sealed class DownloadRunScope : IDisposable, IAsyncDisposable
+ 
+         await clientManager.WaitUntilReadyAsync(ct);
+         var client = clientManager.Client ?? throw new InvalidOperationException("Soulseek client is not available after login.");
+-        searcher = new Searcher(client, userSuccesses, events, settings.SearchesPerTime, settings.SearchRenewTime, settings.ConcurrentSearches, searchEvents);
++        searcher = new Searcher(client, userSuccesses, events, settings.SearchesPerTime, settings.SearchRenewTime, settings.ConcurrentSearches, searchEvents, settings.SearchLedger);
+         downloader = new Downloader(client, clientManager, activeDownloads, downloadedFiles, events, staleDownloads);
+ 
+         if (automaticStaleChecksEnabled)

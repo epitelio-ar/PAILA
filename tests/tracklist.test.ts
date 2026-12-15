@@ -2,7 +2,8 @@
 // inventadas: un set armado con pedazos de temas de una biblioteca chica, con la respuesta conocida. Sin audio: rápidos.
 import { describe, expect, it } from 'vitest'
 import { encodeFingerprint } from '@paila/core/analysis/chromaprint'
-import { SoundIndex, indexParams, type LibraryPrints } from '@paila/core/soundindex'
+import { SoundIndex, indexParams } from '@paila/core/soundindex'
+import type { LibraryPrints } from '@paila/core/soundindex-base'
 import { FRAMES_PER_SECOND } from '@paila/core/soundmatch'
 import { clock, findHits, rateGrid, silentSpans, stretchPrint } from '@paila/core/tracklist'
 import { buildTracklist, entryPoint } from '@paila/core/tracklist-build'

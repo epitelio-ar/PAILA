@@ -5,10 +5,12 @@
 // Con el sockseek de NAPIA 3.1.0-napia.6 (con la clave de la sesión), cada corrida va por una sola conexión a Soulseek que queda prendida
 // (core/sockseek/servidor.ts); si el servidor no arranca, lo echan o se cae, la corrida va como siempre (un sockseek propio).
 import fs from 'node:fs'
+import path from 'node:path'
 import { app } from 'electron'
 import { SockseekRun, type RunSpec } from '@paila/core/sockseek/run'
 import { ServidorSockseek, sinComandos, type EstadoServidor, type Motor } from '@paila/core/sockseek/servidor'
-import { aceptaConexion } from '@paila/core/sockseek/config'
+import { aceptaConexion, aceptaVentana } from '@paila/core/sockseek/config'
+import { RegistroFlujo } from '@paila/core/sockseek/registro-flujo'
 import { problemOf } from '@paila/core/sockseek/progress'
 import { LENTITUD, escalar, vigilar } from '@paila/core/sockseek/lentitud'
 import { escalarAtasco } from '@paila/core/sockseek/relevo'
@@ -73,13 +75,31 @@ export function servidorSockseek(alCambiar?: (e: EstadoServidor) => void): Servi
 export const conConexionUnica = (version: string | null) => aceptaConexion(version) && !process.env.NAPIA_SOCKSEEK_FALSO
   && process.env.NAPIA_SIN_SERVIDOR !== '1' && !['echado', 'roto'].includes(servidorSockseek().estado)
 
+/**
+ * Dónde anota sockseek cada búsqueda para contar las de los últimos 220 s, también de una corrida a la otra (--search-ledger,
+ * 3.1.0-napia.11): null si ese sockseek no lo entiende (ahí NAPIA espera el cupo él mismo: presupuesto.ts).
+ */
+export const ventanaDe = (version: string | null): string | undefined =>
+  aceptaVentana(version) ? path.join(app.getPath('userData'), 'busquedas-soulseek.txt') : undefined
+
+/**
+ * El registro del flujo de una lista (core/sockseek/registro-flujo.ts), en <datos de NAPIA>/registro-bajadas; anota también lo que
+ * trajo la carpeta entera, si se intentó antes de la lista.
+ */
+export function registroDe(lista: string, carpeta?: { llegaron: number; truchos: number; de: number } | null): RegistroFlujo {
+  const r = new RegistroFlujo(path.join(app.getPath('userData'), 'registro-bajadas'), lista)
+  if (carpeta) r.napia('carpetaEntera', { llegaron: carpeta.llegaron, truchos: carpeta.truchos, de: carpeta.de })
+  return r
+}
+
 /** Lo que fija el servidor al arrancar: el puerto, cuánto a la vez y cuándo cambió la config de sockseek (la cuenta). */
 export function motorDe(exe: string, config: string | null, m: Omit<Motor, 'exe' | 'extra' | 'config'> & { version?: string | null } = {}): Motor {
   let cambio: number | null = null
   try { cambio = config ? fs.statSync(config).mtimeMs : null } catch { /* no hay */ }
   const { version, ...resto } = m
   // compartir (compartir.ts): lo fija el servidor al arrancar; si cambia, se vuelve a prender con lo nuevo
-  return { exe, ...resto, extra: [...extraArgs(), ...compartirArgs(version ?? null)], config: cambio }
+  const ventana = ventanaDe(version ?? null)
+  return { exe, ...resto, extra: [...extraArgs(), ...compartirArgs(version ?? null), ...(ventana ? ['--search-ledger', ventana] : [])], config: cambio }
 }
 
 /** Con la conexión única: esperar el servidor y mandarle el trabajo; si no hay servidor, la forma de siempre. */
@@ -90,7 +110,7 @@ async function porServidor(exe: string, args: string[], motor: Motor, alTerminar
   const t = s.trabajo(base)
   alTerminar(t.terminado)
   // con la clave de esta sesión y sin opciones que corran comandos (revisión del 13/12, M1)
-  return { command: exe, args: [...t.args, ...sinComandos(args)], cwd, env: t.env, cancelarAntes: t.cancelar }
+  return { command: exe, args: [...t.args, ...sinComandos(args)], cwd, env: t.env, cancelarAntes: t.cancelar, tema: t.tema }
 }
 
 /** Corre sockseek (o, solo para ver la pantalla sin Soulseek, NAPIA_SOCKSEEK_FALSO=tests/fixtures/sockseek-falso.mjs con sus FALSO_…). */

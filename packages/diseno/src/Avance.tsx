@@ -7,9 +7,15 @@ import { Icon, type IconName } from './Icono'
 import { Info } from './Info'
 import { Pildora, type TonoPildora } from './Nota'
 
-/** Un número grande con lo que cuenta abajo ("12 · bajados"). El color dice la función, el texto siempre acompaña. */
-export function Cifra({ valor, label, tone = 'neutro', info }: { valor: ReactNode; label: string; tone?: TonoPildora; info?: string }) {
-  return <div className={`cifra cifra-${tone}`}><b className="num">{valor}</b><span>{label}{info && <Info tip={info} />}</span></div>
+/**
+ * Un número grande con lo que cuenta abajo ("12 · bajados"). El color dice la función, el texto siempre acompaña. Con `onClick`
+ * es un botón que filtra lo de abajo (NAPIA, Bajando: tocar «No se consiguieron» muestra esos); `activo`: el filtro elegido.
+ * `sub`: una línea chica más ("20 ya estaban").
+ */
+export function Cifra({ valor, label, tone = 'neutro', info, sub, onClick, activo }: { valor: ReactNode; label: string; tone?: TonoPildora; info?: string; sub?: ReactNode; onClick?: () => void; activo?: boolean }) {
+  const dentro = <><b className="num">{valor}</b><span>{label}{info && <Info tip={info} />}</span>{sub && <small className="cifra-sub">{sub}</small>}</>
+  if (!onClick) return <div className={`cifra cifra-${tone}`}>{dentro}</div>
+  return <button type="button" className={`cifra cifra-${tone} cifra-boton${activo ? ' on' : ''}`} aria-pressed={!!activo} onClick={onClick}>{dentro}</button>
 }
 
 const ICONO: Record<TonoPildora, IconName> = { neutro: 'dot', acento: 'down', ok: 'check', info: 'info', atencion: 'alert', error: 'close' }

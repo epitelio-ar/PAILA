@@ -9,14 +9,24 @@ import { cleanedRows, OfficialSearch, SIN_CLAVES, type FuentesActivas } from './
 import type { Organizer } from './organizer'
 import { temasPorMejorar } from './por-mejorar'
 import { quietosPorPares } from './revision-armar'
+import { listaDejados } from './estado-dejar'
 import type { DupGroup, FilaEstado, GrupoCuenta, OrganizeOptions } from '@paila/shared/types'
 
 /** Hasta cuántos renglones se mandan para "Ver cuáles" (el número de arriba es el total). */
 export const MAX_FILAS = 300
+// un relleno («[unknown]») no es un nombre: sale el del archivo (prueba en su PC del 15/12: «[unknown] - night-rider»)
+const sirve = (v: string | null) => (v?.trim() && !isPlaceholder(v) ? v.trim() : '')
 const nombre = (r: { artist: string | null; title: string | null; rel: string }) =>
-  r.artist?.trim() && r.title?.trim() ? `${r.artist.trim()} - ${r.title.trim()}` : r.rel.split('/').pop() ?? r.rel
-const cuenta = (filas: FilaEstado[], dejados: number, aparte?: number): GrupoCuenta =>
-  ({ n: filas.length, filas: filas.slice(0, MAX_FILAS), dejados, ...(aparte != null ? { aparte } : {}) })
+  sirve(r.artist) && sirve(r.title) ? `${sirve(r.artist)} - ${sirve(r.title)}` : r.rel.split('/').pop() ?? r.rel
+/** `dejadas`: lo que contaría y dejaste como está, con el mismo renglón que tendría (E49): el número y la lista dicen lo mismo. */
+const cuenta = (filas: FilaEstado[], dejadas: FilaEstado[], aparte?: number): GrupoCuenta =>
+  ({ n: filas.length, filas: filas.slice(0, MAX_FILAS), dejados: dejadas.length, dejadas: dejadas.slice(0, MAX_FILAS), ...(aparte != null ? { aparte } : {}) })
+/** Separa los renglones en los que cuentan y los dejados (un renglón es dejado si todos sus temas lo están). */
+const partir = (todas: FilaEstado[], dejar: ReadonlySet<number>) => {
+  const filas: FilaEstado[] = [], dejadas: FilaEstado[] = []
+  for (const f of todas) (f.ids.length && f.ids.every((id) => dejar.has(id)) ? dejadas : filas).push(f)
+  return { filas, dejadas }
+}
 
 interface Tema { id: number; rel: string; artist: string | null; title: string | null; duration: number | null }
 const temas = (db: Db) => allRows<Tema>(db,
@@ -28,8 +38,8 @@ const roto = (v: string | null) => !v?.trim() || isPlaceholder(v) || isSite(v) |
 /** Nombres rotos o sin artista: los sets largos no cuentan (no tienen "Artista - Título"). */
 export function nombres(db: Db, dejar: ReadonlySet<number>): GrupoCuenta {
   const malos = temas(db).filter((r) => !setReason(r.rel, r.duration, r) && (roto(r.artist) || roto(r.title)))
-  const filas = malos.filter((r) => !dejar.has(r.id)).map((r) => ({ ids: [r.id], texto: nombre(r), detalle: r.rel }))
-  return cuenta(filas, malos.length - filas.length)
+  const { filas, dejadas } = partir(malos.map((r) => ({ ids: [r.id], texto: nombre(r), detalle: r.rel })), dejar)
+  return cuenta(filas, dejadas)
 }
 
 /**
@@ -43,8 +53,8 @@ export function internet(db: Db, dejar: ReadonlySet<number>, fuentes: FuentesAct
   const ids = new OfficialSearch(db, { ua: '', keys: sinClaves, activas: fuentes }).porBuscar(rows)
   const rels = new Map(temas(db).map((t) => [t.id, t]))
   const falta = rows.filter((r) => ids.has(r.id))
-  const filas = falta.filter((r) => !dejar.has(r.id)).map((r) => ({ ids: [r.id], texto: r.artist?.trim() && r.title?.trim() ? `${r.artist} - ${r.title}` : r.file ?? '', detalle: rels.get(r.id)?.rel }))
-  return cuenta(filas, falta.length - filas.length)
+  const { filas, dejadas } = partir(falta.map((r) => ({ ids: [r.id], texto: r.artist?.trim() && r.title?.trim() ? `${r.artist} - ${r.title}` : r.file ?? '', detalle: rels.get(r.id)?.rel })), dejar)
+  return cuenta(filas, dejadas)
 }
 
 /**
@@ -57,16 +67,18 @@ export function tapas(db: Db, dejar: ReadonlySet<number>): GrupoCuenta {
     .map((r) => [r.query.slice('veredicto|'.length), { poner: !!(JSON.parse(r.data ?? 'null') as { poner?: boolean } | null)?.poner, at: r.at }]))
   const puesta = db.prepare(`SELECT 1 FROM journal WHERE file_id = ? AND field IN ('cover', 'folderCover') AND undone_at IS NULL AND applied_at >= ? LIMIT 1`)
   const filas: FilaEstado[] = []
-  let dejados = 0, sinRevisar = 0
+  const dejadas: FilaEstado[] = []
+  let sinRevisar = 0
   for (const g of albumGroups(db, 2)) {
     const v = veredictos.get(g.key)
     const falta = !v || (v.poner && !g.tracks.some((t) => puesta.get(t.id, v.at)))
     if (!falta) continue
-    if (g.tracks.every((t) => dejar.has(t.id))) { dejados++; continue }
+    const fila = { ids: g.tracks.map((t) => t.id), texto: `${g.artist} - ${g.album}`, detalle: g.dir }
+    if (g.tracks.every((t) => dejar.has(t.id))) { dejadas.push(fila); continue }
     if (!v) sinRevisar++
-    filas.push({ ids: g.tracks.map((t) => t.id), texto: `${g.artist} - ${g.album}`, detalle: g.dir })
+    filas.push(fila)
   }
-  return cuenta(filas, dejados, sinRevisar)
+  return cuenta(filas, dejadas, sinRevisar)
 }
 
 /**
@@ -81,8 +93,9 @@ export function carpetas(db: Db, organizer: Organizer, regla: OrganizeOptions): 
   const rels = new Map(temas(db).map((t) => [t.id, t]))
   const filas = plan.moves.filter((m) => m.fileId != null).map((m) => { const t = rels.get(m.fileId!); return { ids: [m.fileId!], texto: t ? nombre(t) : m.from, detalle: `${m.from} → ${m.to}` } })
   const soloNombre = plan.moves.filter((m) => carpeta(m.from) === carpeta(m.to)).length
-  const dejados = (db.prepare("SELECT COUNT(*) AS n FROM dejar_como_esta WHERE grupo = 'carpetas'").get() as { n: number }).n
-  return cuenta(filas, dejados, soloNombre)
+  // Organizar ya saltea los dejados (no tienen destino que mostrar): van con su lugar de hoy
+  const dejadas = listaDejados(db, 'carpetas').map((f) => ({ ...f, texto: rels.has(f.ids[0]) ? nombre(rels.get(f.ids[0])!) : f.texto }))
+  return cuenta(filas, dejadas, soloNombre)
 }
 
 /**
@@ -91,8 +104,8 @@ export function carpetas(db: Db, organizer: Organizer, regla: OrganizeOptions): 
  */
 export function sonido(db: Db, dejar: ReadonlySet<number>): GrupoCuenta {
   const malos = temasPorMejorar(db)
-  const filas = malos.filter((r) => !dejar.has(r.id)).map((r) => ({ ids: [r.id], texto: nombre(r), detalle: r.grade ?? undefined }))
-  return cuenta(filas, malos.length - filas.length)
+  const { filas, dejadas } = partir(malos.map((r) => ({ ids: [r.id], texto: nombre(r), detalle: r.grade ?? undefined })), dejar)
+  return cuenta(filas, dejadas)
 }
 
 /**
@@ -101,16 +114,17 @@ export function sonido(db: Db, dejar: ReadonlySet<number>): GrupoCuenta {
  */
 export function repetidos(grupos: DupGroup[], dejar: ReadonlySet<number>): GrupoCuenta {
   const filas: FilaEstado[] = []
-  let dejados = 0, aparte = 0
+  const dejadas: FilaEstado[] = []
+  let aparte = 0
   for (const g of grupos) {
     if (g.level === 'version') continue
     if (g.decidir || g.keep == null || g.level === 'probable') { if (!g.items.every((i) => dejar.has(i.id))) aparte++; continue }
     const keep = g.items.find((i) => i.id === g.keep)
     for (const i of g.items) {
       if (i.id === g.keep) continue
-      if (dejar.has(i.id)) { dejados++; continue }
-      filas.push({ ids: [i.id], texto: i.rel.split('/').pop() ?? i.rel, detalle: keep ? `${i.rel} = ${keep.rel}` : i.rel })
+      const fila = { ids: [i.id], texto: i.rel.split('/').pop() ?? i.rel, detalle: keep ? `${i.rel} = ${keep.rel}` : i.rel }
+      ;(dejar.has(i.id) ? dejadas : filas).push(fila)
     }
   }
-  return cuenta(filas, dejados, aparte)
+  return cuenta(filas, dejadas, aparte)
 }

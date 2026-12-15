@@ -11,6 +11,7 @@ import { appDataDe, asegurarAppData } from '@paila/shared/appdata'
 import { menuNapia } from './menu'
 import { textos } from '@paila/shared/idioma'
 import { registerNapia } from './ipc'
+import { registrarCreditos } from './creditos'
 import { esquemaNapia, registerBuscar, servirImagenes } from './buscar'
 import { abrirCarga } from './splash'
 import { cargaPermitida } from '@paila/shared/carga'
@@ -71,6 +72,7 @@ if (!snapshot && !app.requestSingleInstanceLock()) app.quit()
 else {
   esquemaNapia() // napia://img y napia://escucha: las imágenes y la muestra de la caja, por este proceso
   registerBuscar() // la caja de búsqueda (Deezer)
+  registrarCreditos()
   const napia = registerNapia({ win: () => win, initialList: bajarSola(process.argv) ? null : listArg(process.argv) })
   // avisa de una versión nueva de PAILA y NAPIA (el mismo instalador) y se cierra si PAILA instala: actualizar.ts
   const actualizaciones = registrarActualizaciones({ win: () => win, ocupada: () => napia.running(), cerrar: () => { void napia.cancel().finally(() => app.quit()) } })

@@ -72,7 +72,7 @@ const api: NapiaApi = {
     ipcRenderer.on('napia:tanda', fn)
     return () => { ipcRenderer.removeListener('napia:tanda', fn) }
   },
-  sumarATanda: (list, reintento) => ipcRenderer.invoke('napia:sumarATanda', list, reintento),
+  sumarATanda: (list, reintento, ronda) => ipcRenderer.invoke('napia:sumarATanda', list, reintento, ronda),
   sacarDeTanda: (id) => ipcRenderer.invoke('napia:sacarDeTanda', id),
   renombrarEnTanda: (id, name) => ipcRenderer.invoke('napia:renombrarEnTanda', id, name),
   moverEnTanda: (id, delta) => ipcRenderer.invoke('napia:moverEnTanda', id, delta),
@@ -82,6 +82,9 @@ const api: NapiaApi = {
   cancel: (saltear) => ipcRenderer.invoke('napia:cancel', saltear),
   historial: () => ipcRenderer.invoke('napia:historial'),
   sacarDelHistorial: (id) => ipcRenderer.invoke('napia:sacarDelHistorial', id),
+  vaciarHistorial: () => ipcRenderer.invoke('napia:vaciarHistorial'),
+  sacarTema: (artist: string, title: string) => ipcRenderer.invoke('napia:sacarTema', artist, title),
+  abrirCredito: (que: 'sockseek' | 'soulseekNet') => ipcRenderer.invoke('napia:abrirCredito', que),
   variantes: (temas) => ipcRenderer.invoke('napia:variantes', temas),
   formasDeBuscar: (temas) => ipcRenderer.invoke('napia:formasDeBuscar', temas),
   verEnPaila: (folder, tema, rastro) => ipcRenderer.invoke('napia:verEnPaila', folder, tema, rastro),

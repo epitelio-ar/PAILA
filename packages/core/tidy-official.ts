@@ -63,7 +63,8 @@ export function applyOfficial(c: TidyCtx) {
   const rows: NameRow[] = c.rows.filter((r) => !c.isSet.has(r.id)).map((r) => {
     const artist = c.val(r.id, 'artist'), title = c.val(r.id, 'title')
     const chromaprint = !artist?.trim() || !title?.trim() ? ((print.get(r.id) as { chromaprint: string | null } | undefined)?.chromaprint ?? null) : null
-    return { id: r.id, artist, title, duration: r.duration, chromaprint, file: r.rel.split('/').pop() }
+    // hasPrint: la huella de un tema con nombre se lee solo si ninguna fuente lo confirmó (official-findings.ts, official-huella.ts)
+    return { id: r.id, artist, title, duration: r.duration, chromaprint, hasPrint: true, file: r.rel.split('/').pop() }
   })
   const byId = new Map(c.rows.map((r) => [r.id, r]))
   const pub = mayusculasPublicadas(c.db, rows)

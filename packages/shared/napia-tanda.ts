@@ -96,10 +96,27 @@ export function deLoEscrito(s: string): Busqueda {
 }
 /** Una búsqueda de un clic: qué ronda es y cómo se llama. */
 export interface Sugerencia extends Busqueda { ronda: number; etiqueta: string }
+/** La ronda de las palabras clave (core/sockseek/otra-vuelta.ts, RONDA_CLAVE): sin pedir el título entero en el nombre del archivo. */
+export const RONDA_PALABRAS = 3
+/**
+ * Con qué ronda va un pedido de «Buscar de otra forma» (decide las opciones de sockseek: otra-vuelta.ts, aFondoDe). Una sugerencia,
+ * la suya; la búsqueda armada sin tocar, la de su ronda; palabras sueltas (sin artista), la de las palabras clave. Hasta el 15/12
+ * todo iba como un título entero: «Luis Miguel Sera amas HOUSE REMIX» tenía que estar así en el nombre del archivo, y la vuelta
+ * de esa mañana trajo 0 de 93 (revisión diaria de tropiezos). Lo escrito a mano con guion: como siempre (undefined).
+ */
+export function rondaDe(b: Busqueda & { ronda?: number }, armada?: { texto: string; ronda: number }): number | undefined {
+  if (typeof b.ronda === 'number') return b.ronda
+  if (armada && enUnaLinea(b) === armada.texto) return armada.ronda
+  return b.artist.trim() ? undefined : RONDA_PALABRAS
+}
+/** Una búsqueda escrita como en el campo: «Artista - Tema» (o solo el tema). */
+export const enUnaLinea = (b: Busqueda) => (b.artist.trim() ? `${b.artist.trim()} - ${b.title.trim()}` : b.title.trim()).replace(/\s+/g, ' ')
 
 export interface FormasDeBuscar {
-  /** La búsqueda escrita, para cambiarla a mano: la más simple de las rondas. */
+  /** La búsqueda escrita, para cambiarla a mano: la más simple de las rondas, como «Artista - Tema» (`enUnaLinea`). */
   armada: string
+  /** De qué ronda es la armada (rondaDe). */
+  armadaRonda: number
   /** Hasta 3 búsquedas distintas de la de antes, de la más parecida a la más simple. */
   sugerencias: Sugerencia[]
   /** Quedó algo en «descartados» (llegó trucho, no mejor que el tuyo u otra versión): se puede mirar y elegir uno a mano. */

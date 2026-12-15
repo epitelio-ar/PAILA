@@ -57,7 +57,8 @@ describe('las partes tocables están conectadas', () => {
   it('NAPIA: cada fila tiene qué hacer (tu copia, buscarlo de otra forma o verlo en PAILA)', () => {
     // desde el 14/12 las filas están en Temas.tsx y Bajada le pasa qué hacer con cada una
     const s = fs.readFileSync('apps/napia/ui/src/Bajada.tsx', 'utf8'), temas = fs.readFileSync('apps/napia/ui/src/Temas.tsx', 'utf8')
-    expect(temas).toMatch(/accion=\{accionDe\(t\)\}/)
+    // desde el 15/12 (1.1.6) al lado va la X para sacar de la lista lo que todavía no empezó
+    expect(temas).toMatch(/accion=\{<>\{accionDe\(t\)\}/)
     expect(s).toMatch(/accionDe=\{accionDe\}/)
     expect(s).toMatch(/reintentar\(\[t\]\)/)
     expect(s).toMatch(/verEnPaila\(status\.folder!\)/)

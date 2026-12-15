@@ -17,6 +17,8 @@ export interface GrupoCuenta {
   filas: FilaEstado[]
   /** Los que la persona dejó como están: no cuentan ni vuelven a aparecer. */
   dejados: number
+  /** Esos mismos, con el renglón que tendrían (hasta 300), para verlos y volverlos de a uno (E49). */
+  dejadas?: FilaEstado[]
   /** Por qué no hay número: PAILA sigue escuchando la música, lo está calculando, o no se pudo contar (`error` dice qué pasó). */
   espera?: 'escuchando' | 'calculando' | 'error'
   error?: string

@@ -30,7 +30,8 @@ export const frenaLaTanda = (p: ProblemKind | null | undefined) => !!p && FRENAN
 const noSirvio = (t: Pick<TrackProgress, 'calidad'>) => t.calidad?.estado === 'soloFalsa' || t.calidad?.estado === 'sinMejor'
 
 /** Cuántos de cada cosa, del avance de sockseek (y de la revisión de calidad). */
-export function resumir(tracks: Pick<TrackProgress, 'state' | 'calidad'>[], yaEnPaila = 0): ResumenLista {
+export function resumir(todos: Pick<TrackProgress, 'state' | 'calidad' | 'sacado'>[], yaEnPaila = 0): ResumenLista {
+  const tracks = todos.filter((t) => !t.sacado) // lo que sacaste de la lista con la X no cuenta (ni como sin terminar)
   const c = (s: TrackProgress['state'][]) => tracks.filter((t) => s.includes(t.state) && !noSirvio(t)).length
   const q = (fn: (t: Pick<TrackProgress, 'calidad'>) => boolean) => tracks.filter(fn).length
   return {
@@ -156,6 +157,13 @@ export function sacarDelHistorial(file: string, id: string): EntradaHistorial[] 
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, JSON.stringify(todo, null, 1))
   return todo
+}
+
+/** Borra todo el historial (el autor, 14/12: «todavía no hay botón para borrar todo el historial»). No toca lo bajado. */
+export function vaciarHistorial(file: string): EntradaHistorial[] {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, '[]')
+  return []
 }
 
 /** La entrada del historial de una lista que terminó. null si no llegó a pasar nada (se cortó antes de empezar). */

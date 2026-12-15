@@ -2,7 +2,6 @@
 // pasarlo por el modelo de su modo (onnxruntime-node de la carpeta bajada, en el procesador) y escribir lo que sale en FLAC de
 // 24 bits: la acapella y el instrumental (modo 'voz', SCNet; 'vozmax', el BS-RoFormer de anvuew) o voz, batería, bajo e instrumentales
 // (modo 'cuatro', SCNet con la limpieza del bajo). No toca la Música: escribe donde le digan (la carpeta de trabajo de stems/separar.ts).
-import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
@@ -12,6 +11,7 @@ import { MODELO_DE } from './modelo'
 import { LIMPIAR_BAJO, limpiarBajo } from './limpieza'
 import { scnetSeparate } from './scnet'
 import { roformerSeparate } from './roformer'
+import { FlacEnVivo } from './flac-en-vivo'
 import { textos } from '@paila/shared/idioma'
 import type { StemsModo } from '@paila/shared/types'
 
@@ -40,6 +40,10 @@ export interface StemsJob {
   dir: string
   ffmpeg: string
   threads: number
+  /** Cuánto dura el tema (s), si se sabe: solo para que el avance de un tema largo, de a tramos, sea parejo. */
+  segundos?: number
+  /** Largo de cada tramo (s) para los temas largos: de fábrica TRAMO_S. Los tests lo achican para no armar un audio de minutos. */
+  tramoS?: number
   /** Separar en 4: pasar el bajo por un pasa-bajos suave y mandar lo de arriba al resto (stems/limpieza.ts). De fábrica, LIMPIAR_BAJO. */
   limpiarBajo?: boolean
 }
@@ -60,10 +64,14 @@ export async function loadModelo(dir: string, modo: StemsModo, threads: number):
   return Object.assign(run, { soltar: () => s.release() })
 }
 
-/** El tema entero en estéreo a 44,1 kHz (un tema mono sale igual en los dos canales). */
-export function decodeStereo(ffmpeg: string, file: string): Promise<Stereo> {
+/**
+ * El tema en estéreo a 44,1 kHz (un tema mono sale igual en los dos canales): entero, o con `tramo` solo `dur` segundos desde
+ * `desde` (lo que usan los temas largos, de a tramos).
+ */
+export function decodeStereo(ffmpeg: string, file: string, tramo?: { desde: number; dur: number }): Promise<Stereo> {
   return new Promise((ok, mal) => {
-    const p = spawn(ffmpeg, ['-v', 'error', '-i', file, '-map', '0:a:0', '-f', 'f32le', '-ac', '2', '-ar', String(STEMS_RATE), '-'], { windowsHide: true })
+    const corte = tramo ? ['-ss', String(tramo.desde), '-t', String(tramo.dur)] : []
+    const p = spawn(ffmpeg, ['-v', 'error', ...corte, '-i', file, '-map', '0:a:0', '-f', 'f32le', '-ac', '2', '-ar', String(STEMS_RATE), '-'], { windowsHide: true })
     lowPriority(p.pid)
     const partes: Buffer[] = []
     let err = ''
@@ -81,52 +89,79 @@ export function decodeStereo(ffmpeg: string, file: string): Promise<Stereo> {
   })
 }
 
-/** Escribe [L, R] en FLAC de 24 bits (ffmpeg lee las muestras por la entrada). */
-export function writeFlac(ffmpeg: string, [L, R]: Stereo, out: string): Promise<void> {
-  return new Promise((ok, mal) => {
-    fs.mkdirSync(path.dirname(out), { recursive: true })
-    const p = spawn(ffmpeg, ['-v', 'error', '-y', '-f', 'f32le', '-ac', '2', '-ar', String(STEMS_RATE), '-i', '-', '-c:a', 'flac', '-sample_fmt', 's32', '-bits_per_raw_sample', '24', out], { windowsHide: true })
-    lowPriority(p.pid)
-    let err = ''
-    p.stderr.on('data', (d: Buffer) => { err += d })
-    p.on('error', (e) => mal(new Error(T.noSeEscribe(e.message))))
-    p.on('close', (c) => (c ? mal(new Error(T.noSeEscribe(err.trim().split('\n').pop() || String(c)))) : ok()))
-    p.stdin.on('error', () => { /* lo dice el 'close' */ })
-    // de a pedazos de ~1 MB, sin armar el tema entero intercalado en memoria
-    const step = 131072
-    let i = 0
-    const next = () => {
-      while (i < L.length) {
-        const n = Math.min(step, L.length - i), f = new Float32Array(n * 2)
-        for (let k = 0; k < n; k++) { f[2 * k] = L[i + k]; f[2 * k + 1] = R[i + k] }
-        i += n
-        if (!p.stdin.write(Buffer.from(f.buffer))) { p.stdin.once('drain', next); return }
-      }
-      p.stdin.end()
-    }
-    next()
-  })
+/** Escribe [L, R] en FLAC de 24 bits (ffmpeg lee las muestras por la entrada, de a pedazos: stems/flac-en-vivo.ts). */
+export async function writeFlac(ffmpeg: string, [L, R]: Stereo, out: string): Promise<void> {
+  const f = new FlacEnVivo(ffmpeg, out)
+  try { await f.escribir(L, R); await f.cerrar() } catch (e) { f.cortar(); throw e }
+}
+
+type Salida = Partial<Record<StemsSalida, Stereo>>
+type AlAvanzar = { onChunk?: (done: number, total: number) => void; cancelled?: () => boolean }
+
+/** Pasa un pedazo de audio por el modelo de su modo: lo que sale de cada parte, del mismo largo. */
+async function separarTramo(job: StemsJob, model: StemsModel, L: Float32Array, R: Float32Array, on: AlAvanzar): Promise<Salida> {
+  if (job.modo === 'vozmax') {
+    const r = await roformerSeparate(model, L, R, on)
+    return { acapella: r.voz, instrumental: r.instrumental }
+  }
+  const r = await scnetSeparate(model, L, R, on)
+  if (job.modo === 'cuatro') {
+    const { bajo, resto } = (job.limpiarBajo ?? LIMPIAR_BAJO) ? limpiarBajo(r.bajo, r.resto) : r
+    return { acapella: r.voz, bateria: r.bateria, bajo, resto }
+  }
+  // Separar voz: la voz, y el instrumental armado con las otras tres partes
+  const inst = [0, 1].map((c) => { const o = new Float32Array(L.length); for (let i = 0; i < o.length; i++) o[i] = r.bateria[c][i] + r.bajo[c][i] + r.resto[c][i]; return o }) as Stereo
+  return { acapella: r.voz, instrumental: inst }
+}
+
+/**
+ * Los temas largos se separan de a tramos de TRAMO_S segundos que se pisan SOLAPE_S (revisión del código del 13/12, m11): antes el
+ * tema entero y sus 4 partes iban juntos a la memoria, y un set de una hora en «Separar en 4» eran varios GB y el proceso se cerraba
+ * («El proceso de separar se cerró»). En lo que se pisan, un tramo entra de a poco sobre el anterior (sin costura). Un tema de menos
+ * de un tramo se separa entero, igual que siempre.
+ */
+export const TRAMO_S = 300, SOLAPE_S = 4
+
+/** Mezcla `cola` (el final del tramo anterior) sobre el comienzo de `x`, de a poco: en el primer renglón manda la cola, en el último `x`. */
+export function fundir(x: Float32Array, cola: Float32Array): void {
+  const n = Math.min(x.length, cola.length)
+  for (let i = 0; i < n; i++) { const w = (i + 0.5) / n; x[i] = cola[i] * (1 - w) + x[i] * w }
 }
 
 /** Separa un tema: lee, corre el modelo de su modo y escribe un archivo por parte. Devuelve cuánto duraba (s). */
-export async function separarArchivo(job: StemsJob, model: StemsModel, on: { onChunk?: (done: number, total: number) => void; cancelled?: () => boolean } = {}): Promise<{ seconds: number }> {
-  const [L, R] = await decodeStereo(job.ffmpeg, job.file)
+export async function separarArchivo(job: StemsJob, model: StemsModel, on: AlAvanzar = {}): Promise<{ seconds: number }> {
+  const tramoS = job.tramoS ?? TRAMO_S, largo = (tramoS + SOLAPE_S) * STEMS_RATE, paso = tramoS * STEMS_RATE, solape = SOLAPE_S * STEMS_RATE
+  let [L, R] = await decodeStereo(job.ffmpeg, job.file, { desde: 0, dur: tramoS + SOLAPE_S })
   if (L.length < STEMS_RATE) throw new Error(T.corto)
-  const sale: Partial<Record<StemsSalida, Stereo>> = {}
-  if (job.modo === 'vozmax') {
-    const r = await roformerSeparate(model, L, R, on)
-    Object.assign(sale, { acapella: r.voz, instrumental: r.instrumental })
-  } else {
-    const r = await scnetSeparate(model, L, R, on)
-    if (job.modo === 'cuatro') {
-      const { bajo, resto } = (job.limpiarBajo ?? LIMPIAR_BAJO) ? limpiarBajo(r.bajo, r.resto) : r
-      Object.assign(sale, { acapella: r.voz, bateria: r.bateria, bajo, resto })
-    } else {
-      // Separar voz: la voz, y el instrumental armado con las otras tres partes
-      const inst = [0, 1].map((c) => { const o = new Float32Array(L.length); for (let i = 0; i < o.length; i++) o[i] = r.bateria[c][i] + r.bajo[c][i] + r.resto[c][i]; return o }) as Stereo
-      Object.assign(sale, { acapella: r.voz, instrumental: inst })
-    }
+  const partes = PARTES_DE[job.modo]
+  if (L.length < largo) { // entra en un tramo: entero, como siempre
+    const sale = await separarTramo(job, model, L, R, on)
+    for (const p of partes) await writeFlac(job.ffmpeg, sale[p]!, job.salidas[p]!)
+    return { seconds: L.length / STEMS_RATE }
   }
-  for (const p of PARTES_DE[job.modo]) await writeFlac(job.ffmpeg, sale[p]!, job.salidas[p]!)
-  return { seconds: L.length / STEMS_RATE }
+  const tramos = Math.max(2, Math.ceil((job.segundos ?? 0) / tramoS))
+  const salidas = partes.map((p) => new FlacEnVivo(job.ffmpeg, job.salidas[p]!))
+  try {
+    let k = 0, escritas = 0, cola: Salida | null = null
+    for (;;) {
+      const sale = await separarTramo(job, model, L, R, { cancelled: on.cancelled, onChunk: (d, t) => on.onChunk?.(Math.round((Math.min(k, tramos - 1) + d / t) * 1000), tramos * 1000) })
+      const ultimo = L.length < largo, hasta = ultimo ? L.length : paso
+      for (const [i, p] of partes.entries()) {
+        const s = sale[p]!
+        if (cola) for (const c of [0, 1]) fundir(s[c], cola[p]![c])
+        await salidas[i].escribir(s[0].subarray(0, hasta), s[1].subarray(0, hasta))
+      }
+      escritas += hasta
+      if (ultimo) break
+      cola = Object.fromEntries(partes.map((p) => [p, [sale[p]![0].slice(paso, paso + solape), sale[p]![1].slice(paso, paso + solape)]]))
+      k++
+      ;[L, R] = await decodeStereo(job.ffmpeg, job.file, { desde: k * tramoS, dur: tramoS + SOLAPE_S })
+      if (!L.length) break // el tramo anterior ya llegaba justo al final
+    }
+    await Promise.all(salidas.map((x) => x.cerrar()))
+    return { seconds: escritas / STEMS_RATE }
+  } catch (e) {
+    salidas.forEach((x) => x.cortar())
+    throw e
+  }
 }

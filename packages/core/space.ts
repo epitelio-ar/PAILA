@@ -27,6 +27,11 @@ const T = textos({
   basura: { es: 'Archivo auxiliar o temporal', en: 'Helper or temporary file' },
   lista: { es: 'Playlist vieja: las de PAILA reemplazan a esta', en: "Old playlist: PAILA's playlists replace this one" },
   imagen: { es: 'Imagen suelta (las tapas llamadas cover/folder se dejan)', en: 'Loose image (covers named cover/folder are kept)' },
+  tapaSola: {
+    es: 'Imagen de una carpeta que ya no tiene ningún tema: puede ser la tapa de un disco que se fue o una imagen que elegiste para la carpeta',
+    en: 'Picture in a folder with no tracks left: it may be the cover of an album that moved, or a picture you chose for the folder',
+  },
+  miniatura: { es: 'Miniatura que arma solo el Reproductor de Windows, en una carpeta sin temas', en: 'Thumbnail made by Windows Media Player on its own, in a folder with no tracks' },
   noPcm: { es: 'No es un WAV o AIFF común: no se convierte', en: "It isn't a regular WAV or AIFF: it isn't converted" },
   noCoincide: { es: 'La verificación del audio no coincide: no se reemplaza', en: "The audio check doesn't match: it isn't replaced" },
   noAhorra: { es: 'El FLAC no ocupa menos: no vale la pena', en: "The FLAC doesn't take up less space: it isn't worth it" },
@@ -74,6 +79,10 @@ const VIDEO = new Set(['mp4', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'm4v', 'webm_vi
 const ARCH = new Set(['zip', 'rar', '7z', 'tar', 'gz'])
 const TRASH = new Set(['tmp', 'temp', 'nfo', 'db', 'ini', 'url', 'bak', 'crdownload', 'part', 'ds_store'])
 const IMG = new Set(['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'])
+/** Las tapas de un disco: cover.jpg, Folder.jpg, front.jpg y las miniaturas del Reproductor de Windows (AlbumArt…). */
+const TAPA = /^(cover|folder|front|album ?art\w*|albumart_\{[0-9a-f-]+\}_(small|large))\./i
+/** Las que arma solo el Reproductor de Windows («AlbumArtSmall.jpg», «AlbumArt_{…}_Large.jpg»): las vuelve a hacer donde haga falta. */
+const MINIATURA = /^albumart(small|_\{[0-9a-f-]+\}_(small|large))\./i
 const LISTS = new Set(['m3u', 'm3u8', 'pls'])
 const PROJ = new Set(['asd', 'sfk', 'es1', 'reapeaks', 'pkf'])
 
@@ -89,41 +98,75 @@ export class Space {
     const audio = new Set(['mp3', 'flac', 'wav', 'aif', 'aiff', 'm4a', 'aac', 'alac', 'ogg', 'oga', 'opus', 'webm', 'wma', 'ape', 'wv', 'mka', 'tta', 'dsf', 'dff'])
     for (const root of this.roots()) {
       if (!root.available) continue
-      const walk = (rel: string): boolean => {
+      // Cada carpeta dice si tiene algo (si no, es vacía) y si tiene música en algún lado de adentro. Las tapas (cover, folder,
+      // front, las miniaturas del Reproductor de Windows) se dejan donde hay música, pero en una carpeta sin ningún tema son de un
+      // disco que ya se fue: antes contaban como «algo» y la carpeta no salía ni vacía ni con restos (repaso del 15/12: en la Música de
+      // El autor, unas 40 carpetas viejas con solo su Folder.jpg después de Organizar, que parecían «mucha música afuera»).
+      const walk = (rel: string): { contenido: boolean; musica: boolean } => {
         const abs = rel ? path.join(root.path, ...rel.split('/')) : root.path
         let entries: fs.Dirent[]
-        try { entries = fs.readdirSync(abs, { withFileTypes: true }) } catch { return false }
+        try { entries = fs.readdirSync(abs, { withFileTypes: true }) } catch { return { contenido: false, musica: false } }
         // el export de Rekordbox y un proyecto de Ableton (sus carpetas vacías son parte del proyecto): cuentan como llenos
-        if (rel && untouchable(path.posix.basename(rel), entries.map((e) => e.name))) return true
-        let hasContent = false
+        if (rel && untouchable(path.posix.basename(rel), entries.map((e) => e.name))) return { contenido: true, musica: true }
+        let hasContent = false, musica = false
+        const tapas: JunkFile[] = []
         for (const e of entries) {
           const childRel = rel ? `${rel}/${e.name}` : e.name
           if (e.isDirectory()) {
-            if (isSystemDir(e.name)) { hasContent = true; continue }
+            if (isSystemDir(e.name)) { hasContent = true; musica = true; continue }
             const kind = kindFor(childRel, root.rules as never)
-            if (kind === 'excluir' || kind === 'produccion' || kind === 'proyectos' || kind === 'sets') { hasContent = true; continue }
-            if (walk(childRel)) hasContent = true
+            if (kind === 'excluir' || kind === 'produccion' || kind === 'proyectos' || kind === 'sets') { hasContent = true; musica = true; continue }
+            const dentro = walk(childRel)
+            if (dentro.contenido) hasContent = true
             else rep.emptyDirs.push({ rootId: root.id, rel: childRel })
+            if (dentro.musica) musica = true
           } else if (e.isFile()) {
             hasContent = true
             const ext = path.extname(e.name).slice(1).toLowerCase()
+            // un comprimido puede tener un disco adentro: cuenta como música para la carpeta
+            if (audio.has(ext) || ARCH.has(ext)) musica = true
             if (audio.has(ext) || e.name.startsWith('._')) continue
             let size = 0
             try { size = fs.statSync(path.join(abs, e.name)).size } catch { continue }
             const lower = e.name.toLowerCase()
+            // las miniaturas que arma solo el Reproductor de Windows son auxiliares (van tildadas); Folder.jpg, cover.jpg o front.jpg pueden
+            // ser imágenes que elegiste para ver la carpeta en el Explorador: se muestran, sin tildar (el autor, 15/12: «¿pensaste bien?»)
+            if (IMG.has(ext) && TAPA.test(lower)) { tapas.push(MINIATURA.test(lower) ? { rel: childRel, rootId: root.id, size, kind: 'basura', why: T.miniatura } : { rel: childRel, rootId: root.id, size, kind: 'tapaSola', why: T.tapaSola }); continue }
             if (VIDEO.has(ext)) add({ rel: childRel, rootId: root.id, size, kind: 'video', why: T.video })
             else if (ARCH.has(ext)) add({ rel: childRel, rootId: root.id, size, kind: 'comprimido', why: T.comprimido })
             else if (PROJ.has(ext)) add({ rel: childRel, rootId: root.id, size, kind: 'proyecto', why: T.proyecto })
             else if (TRASH.has(ext) || lower === 'thumbs.db' || lower === 'desktop.ini' || lower === '.ds_store') add({ rel: childRel, rootId: root.id, size, kind: 'basura', why: T.basura })
             else if (LISTS.has(ext)) add({ rel: childRel, rootId: root.id, size, kind: 'lista', why: T.lista })
-            else if (IMG.has(ext) && !/^(cover|folder|front|album ?art\w*)\./i.test(lower)) add({ rel: childRel, rootId: root.id, size, kind: 'imagen', why: T.imagen })
+            else if (IMG.has(ext)) add({ rel: childRel, rootId: root.id, size, kind: 'imagen', why: T.imagen })
           }
         }
-        return hasContent
+        // sin un solo tema en toda la carpeta (ni en las de adentro), sus tapas también son restos; nunca en la carpeta de música misma
+        if (!musica && rel) for (const t of tapas) add(t)
+        return { contenido: hasContent, musica }
       }
       walk('')
     }
     return rep
+  }
+
+  /**
+   * Una imagen de la Música como dirección data: (para ver la tapa que quedó en una carpeta sin música antes de sacarla). Solo
+   * imágenes de hasta 3 MB, dentro de una carpeta de música conectada; si no, null. Solo lee.
+   */
+  imagen(rootId: number, rel: string): string | null {
+    const abs = this.dentro(rootId, rel), ext = path.extname(rel).slice(1).toLowerCase()
+    if (!abs || !IMG.has(ext)) return null
+    try {
+      if (fs.statSync(abs).size > 3 * 1024 * 1024) return null
+      return `data:image/${ext === 'jpg' ? 'jpeg' : ext};base64,${fs.readFileSync(abs).toString('base64')}`
+    } catch { return null }
+  }
+
+  /** La ruta completa de `rel` si está dentro de esa carpeta de música (conectada) y no se escapa con «..»; si no, null. */
+  dentro(rootId: number, rel: string): string | null {
+    const root = this.roots().find((r) => r.id === rootId && r.available)
+    if (!root || typeof rel !== 'string' || !rel || path.isAbsolute(rel) || rel.split(/[\\/]/).includes('..')) return null
+    return path.join(root.path, ...rel.split('/'))
   }
 
   // ---------- calculadora de ahorro ----------

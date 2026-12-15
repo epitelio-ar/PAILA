@@ -49,6 +49,10 @@ Sin esas variables y sin `--workflow-id`, sockseek se porta igual que la napia.3
 - **La búsqueda no llegó entera.** Si vuelve vacía y mientras corría su último intento (la búsqueda, su repetición o el comodín) el freno descartó pedidos de conexión, o la sesión no estaba conectada, termina con un motivo nuevo, `SearchIncomplete` (también en el modo servidor, `ServerJobFailureReason`). NAPIA lo muestra como «No se pudo buscar ahora» y lo vuelve a buscar (`packages/core/sockseek/busqueda-valida.ts`).
 - Las tildes no eran: la primera tanda ya busca también sin tildes («compás» y «compas»; test `WithAccents_IsAlsoSearchedWithoutThem`), y el cupo de búsquedas tampoco: sockseek espera su turno, no devuelve vacío.
 
+**La ventana de búsquedas que se recuerda** (15/12/2026, `3.1.0-napia.11`; `ritmo.patch` va último, después de `busquedas.patch`; tests en `Sockseek.Core.Tests/SearchWindowTests.cs`). Soulseek castiga 30 minutos a quien hace más de 34 búsquedas en 220 s. sockseek lo cuidaba con un cupo que se renueva entero cada 220 s desde que arranca (`RateLimitedSemaphore`): alrededor de una renovación pueden salir hasta 68 en pocos segundos, y cada sockseek nuevo empieza de cero sin saber lo que hizo el anterior. Por eso NAPIA llevaba su propia cuenta y, entre una lista y la siguiente, esperaba hasta 2 minutos a que se liberara el cupo (el autor, 15/12: «si ponés tandas seguidas te corta por más de 120 segundos»).
+- **`--search-ledger <archivo>`.** El límite (`--searches-per-time` en `--searches-renew-time`) se cuenta sobre los últimos 220 s de verdad, una ventana que corre (`SearchWindow`): nunca más de 34 en ningún tramo de 220 s, y una búsqueda espera solo hasta que la más vieja sale de la ventana. Cada búsqueda que empieza (también las repetidas y las del comodín) se anota en el archivo, un renglón con la hora; al arrancar, sockseek lee las que siguen en la ventana. Así la corrida siguiente, o el servidor prendido de nuevo, sabe cuántas se hicieron justo antes. Las búsquedas esperan su turno en orden.
+- Va en el motor (con el servidor de la conexión única, una sola ventana para todos los trabajos). NAPIA lo pasa solo a este sockseek (`aceptaVentana` en `packages/core/sockseek/config.ts`) y, con él, ya no espera el cupo antes de cada lista (`ventanaPropia` en `continua.ts`). Sin la opción, sockseek cuenta como antes.
+
 **Para la 4.0 (beta, solo pruebas).** `freno-4.patch` es el mismo freno acomodado a sockseek 4.0.0-beta.7: las partes de Soulseek.NET son idénticas; cambian solo las líneas de alrededor en el `.csproj` y en `SoulseekClientManager.cs`. Revisado el 08/12 con `git apply --check` sobre el código de la beta.7. No va al instalador mientras la 4.0 sea beta.
 
 **Armarlo.** Hace falta el SDK de .NET 10 (`winget install Microsoft.DotNet.SDK.10`) y git:
@@ -57,7 +61,7 @@ Sin esas variables y sin `--workflow-id`, sockseek se porta igual que la napia.3
 powershell -ExecutionPolicy Bypass -File armar.ps1 -Trabajo C:\sockseek-freno
 ```
 
-Baja sockseek v3.1.0 y Soulseek.NET 10.0.2 de GitHub por su commit, revisa la huella de cada uno (frena si no es la fijada: `ACTUALIZAR.md`), aplica los seis parches y deja `publicado\sockseek.exe` (versión `3.1.0-napia.10`, unos 116 MB, no necesita instalar .NET). Usá una carpeta de ruta corta: con más de 260 caracteres, el armado de .NET falla.
+Baja sockseek v3.1.0 y Soulseek.NET 10.0.2 de GitHub por su commit, revisa la huella de cada uno (frena si no es la fijada: `ACTUALIZAR.md`), aplica los siete parches y deja `publicado\sockseek.exe` (versión `3.1.0-napia.11`, unos 116 MB, no necesita instalar .NET). Usá una carpeta de ruta corta: con más de 260 caracteres, el armado de .NET falla.
 
 Más fácil, desde la raíz del repositorio: `npm run sockseek:freno` lo arma y lo deja en `apps/napia/recursos/sockseek/sockseek.exe` (o `npm run sockseek:freno -- --desde <exe>` copia uno ya armado). El `.exe` no va al repositorio.
 

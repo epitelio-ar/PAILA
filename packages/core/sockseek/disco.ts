@@ -5,6 +5,7 @@
 // - `temasDe`: la lista oficial de una edición, con la duración (mejora la búsqueda en Soulseek).
 // - `filaCarpeta`: el pedido a sockseek de la carpeta entera ("rows without a title are album downloads", con la cantidad exacta de temas).
 // - `emparejar`: qué archivo de la carpeta que llegó es cada tema de la lista oficial (por el título, sin número ni artista adelante).
+import { temasDiscoDeezer } from '../online/deezer-disco'
 import path from 'node:path'
 import { loose } from '../names'
 import { listFileName } from './args'
@@ -113,8 +114,11 @@ export async function temasDe(e: EdicionDisco, pedir: Pedir): Promise<TemaDisco[
     const ts = (r.media ?? []).flatMap((m) => m.tracks ?? [])
     return ts.map((t, i) => ({ n: i + 1, artist: t['artist-credit']?.map((a) => a.name).join(' & ') || e.artista, title: sinRemaster(t.title), duration: t.length ? Math.round(t.length / 1000) : null }))
   }
-  const r = await pedir(`${DZ}/album/${e.id}`) as { tracks?: { data?: { title: string; duration?: number; artist?: { name: string } }[] } }
-  return (r.tracks?.data ?? []).map((t, i) => ({ n: i + 1, artist: t.artist?.name ?? e.artista, title: sinRemaster(t.title), duration: t.duration ?? null }))
+  type DzTema = { title: string; duration?: number; artist?: { name: string } }
+  const r = await pedir(`${DZ}/album/${e.id}`) as { nb_tracks?: number; tracks?: { data?: DzTema[] } }
+  // todos los temas: adentro vienen solo los primeros 25 (online/deezer-disco.ts)
+  const todos = await temasDiscoDeezer(e.id, r, (ruta) => pedir(`${DZ}${ruta}`) as Promise<{ data?: DzTema[] }>)
+  return todos.map((t, i) => ({ n: i + 1, artist: t.artist?.name ?? e.artista, title: sinRemaster(t.title), duration: t.duration ?? null }))
 }
 
 /** El nombre de la lista y de su carpeta: "Plan B - Love and Sex". */

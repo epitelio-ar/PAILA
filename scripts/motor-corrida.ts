@@ -39,6 +39,7 @@ import { DjExport } from '@paila/core/djexport'
 import { purgeTrash, trashUsage } from '@paila/core/purge'
 import { createServices } from '../apps/paila/electron/context'
 import { comparar, respaldos } from './motor-comparar'
+import { controlar } from './motor-controlar'
 import { arg, count, count0, datos, dbFile, fail, log, mode, open, unknownFiles, visibles, type Antes } from './corte-base'
 
 const corridaFile = datos && path.join(datos, 'corrida.json')
@@ -268,28 +269,6 @@ async function paso() {
   })
   log(`Anotaciones del diario sin resolver después del corte: ${count0(db, 'SELECT COUNT(*) AS n FROM op_journal WHERE recovered_at IS NULL')}`)
   db.close()
-}
-
-/** Lo que tiene que valer después de cada paso: cada tema una vez y donde la base dice, nada de más, playlists intactas, diario vacío. */
-function controlar(lib: ReturnType<typeof open>['lib'], root: string, antes: Antes, original: boolean): string[] {
-  const bad: string[] = []
-  const now = new Map((lib.db.prepare('SELECT id, rel_path AS rel, trashed_at AS trashed FROM files').all() as { id: number; rel: string; trashed: string | null }[]).map((f) => [f.id, f]))
-  for (const f of antes.files) {
-    const n = now.get(f.id)
-    if (!n) { bad.push(`falta el tema ${f.id} (${f.rel})`); continue }
-    if (n.trashed && !original) continue // en la papelera: lo controla su registro
-    if (!fs.existsSync(path.join(root, ...n.rel.split('/')))) bad.push(`la base dice ${n.rel} y ahí no hay archivo`)
-    if (original && (n.rel !== f.rel || n.trashed)) bad.push(`${f.rel} no volvió a su lugar (está en ${n.trashed ? 'la papelera' : n.rel})`)
-  }
-  const before = new Set(antes.unknown)
-  for (const rel of unknownFiles(lib, root)) if (!before.has(rel)) bad.push(`archivo que la base no conoce: ${rel}`)
-  const pl = count(lib, 'SELECT COUNT(*) AS n FROM playlist_items')
-  if (pl !== antes.playlistItems) bad.push(`lugares en playlists: ${antes.playlistItems} → ${pl}`)
-  const op = count(lib, 'SELECT COUNT(*) AS n FROM op_journal WHERE recovered_at IS NULL')
-  if (op) bad.push(`${op} anotaciones del diario sin resolver`)
-  // lo que quedó de una copia cortada afuera (pendrive, celular, programas): ninguna copia temporal suelta
-  if (fs.existsSync(salidas)) for (const f of fs.readdirSync(salidas, { recursive: true }) as string[]) if (/\.paila-tmp/.test(f)) bad.push(`copia temporal suelta: ${f}`)
-  return bad
 }
 
 async function revisar() {

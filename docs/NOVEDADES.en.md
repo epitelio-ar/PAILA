@@ -6,6 +6,25 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
      header (the date stays day/month/year). Simple points: short sentences that say what changed and what it's for, no jargon
      and no bold. Leave out what changes nothing for the person using PAILA. npm run version:subir checks both. -->
 
+## 1.1.6 · 15/12/2026: faster, clearer NAPIA, and names fixed by fingerprint
+
+- NAPIA no longer waits two minutes between one list and the next: it searches as soon as it can, without going over Soulseek's limit.
+- Downloading shows everything at a glance: big numbers that filter (in progress, to download, arrived, not found) and every track of the list in view.
+- A track waiting its turn can be removed from the list with an X.
+- If someone keeps a track in their queue for a minute without sending it, NAPIA tries another person without stopping the list.
+- Improve quality is no longer treated as an album, and downloading an album's whole folder has a 2-minute cap.
+- What couldn't be found last time goes to the end of the list.
+- A single fake file no longer sends everything that person shares to the back, and the quiet start of a long track no longer makes it look fake.
+- NAPIA's History can be cleared.
+- “Search another way” searches the artist and the track's keywords, without requiring the whole title in the file name.
+- NAPIA notes how each download went (how long finding, queueing and downloading took), to improve what takes longest.
+- NAPIA's Settings have “Made with”: credit to sockseek and Soulseek.NET, the free programs it uses.
+- In PAILA, a FLAC made from an MP3 just like yours no longer shows as an upgrade: it shows your file's grade and why.
+- Official names uses the sound fingerprint to fix wrong names: artist and title swapped, the title stuck inside the artist, or a misspelled title.
+- The track table squeezes text before hiding a column, and in booth mode keeps Grid, BPM, key and grade in view.
+- On Home, the tracks you left as they are show in each section and can be brought back one by one.
+- Fillers like “[unknown]” show as empty everywhere in PAILA, and folders left with only their cover show up for cleaning.
+
 ## 1.1.5 · 14/12/2026: tidier Settings, redesigned NAPIA and a table that fits on a laptop
 
 - Settings is organized in seven categories, with a search box. The left bar fits whole on a laptop screen, no scrolling.

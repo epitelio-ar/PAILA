@@ -38,7 +38,7 @@ describe('preparar el instalador', () => {
     expect(prepararSockseek([path.join(tmp(), 'no-esta.exe'), comun, viejo, freno], destino, ver)).toBe(`copiado de ${freno}`)
     expect(ver(path.join(destino, 'sockseek.exe'))).toBe(VERSION_SOCKSEEK)
     // la segunda vez ya está: no toca nada
-    expect(prepararSockseek([exe('3.1.0-napia.10')], destino, ver)).toBe('ya estaba')
+    expect(prepararSockseek([exe(VERSION_SOCKSEEK)], destino, ver)).toBe('ya estaba')
     expect(ver(path.join(destino, 'sockseek.exe'))).toBe(VERSION_SOCKSEEK)
   })
 
@@ -89,7 +89,7 @@ describe('preparar el instalador', () => {
     expect(r.faltan).toHaveLength(4)
     expect(r.faltan[3]).toMatch(/^Falta ffprobe .*npm run ffprobe:bajar.*PAILA_FFPROBE/)
     expect(r.faltan[2]).toMatch(/^Falta mpv .*npm run mpv:bajar.*PAILA_MPV/)
-    expect(r.faltan[0]).toMatch(/^Falta el sockseek con freno 3.1.0-napia.10: .*npm run sockseek:freno.*PAILA_SOCKSEEK/)
+    expect(r.faltan[0]).toMatch(/^Falta el sockseek con freno 3.1.0-napia.11: .*npm run sockseek:freno.*PAILA_SOCKSEEK/)
     expect(r.faltan[1]).toMatch(/^Falta Beat This!: .*npm run modelos:armar -- --desde .*PAILA_MODELOS/)
     for (const l of r.faltan) expect(l).not.toContain('\n')
   })

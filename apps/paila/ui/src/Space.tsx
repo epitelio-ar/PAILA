@@ -2,6 +2,7 @@
 import { porQueFalsoSinPerdida } from '@paila/shared/frases-calidad'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ocultosTildados, tildadosPrimero, useTope } from './ListaLarga'
+import { MiniTapa, etiquetaResto, vaTildado } from './espacioRestos'
 import type { JunkReport, OrganizeBatch, PendingChange, SavingsReport, ShrinkResult, SpaceNode } from '@paila/shared/types'
 import { bytes, n, SIN_SEGUNDOS } from './format'
 import { squarify } from './treemap'
@@ -38,7 +39,7 @@ const T = textos({
   pintar: { es: 'Pintar por ', en: 'Paint by ' },
   pintarNota: { es: 'Nota de calidad', en: 'Quality grade' },
   pintarFormato: { es: 'Formato', en: 'Format' },
-  limpiezaIntro: { es: 'Busca en tu Música lo que **no es música**: videos, comprimidos, archivos temporales, imágenes sueltas. Lo que elijas se suma a lo que vas a aplicar y, con **Aplicar** (arriba), va a la **papelera** de PAILA: se puede restaurar hasta que la vacíes. No mira los sample packs, inéditos ni sets, y las tapas llamadas cover o folder se dejan.', en: "Looks in your Music for what **isn't music**: videos, compressed files, temporary files, loose images. What you pick is added to what you are going to apply and, with **Apply** (at the top), it goes to PAILA's **trash**: you can restore it until you empty it. It skips sample packs, unreleased tracks and sets, and covers named cover or folder are left alone." },
+  limpiezaIntro: { es: 'Busca en tu Música lo que **no es música**: videos, comprimidos, archivos temporales, imágenes sueltas. Lo que elijas se suma a lo que vas a aplicar y, con **Aplicar** (arriba), va a la **papelera** de PAILA: se puede restaurar hasta que la vacíes. No mira los sample packs, inéditos ni sets, y las tapas llamadas cover o folder se dejan donde hay música.', en: "Looks in your Music for what **isn't music**: videos, compressed files, temporary files, loose images. What you pick is added to what you are going to apply and, with **Apply** (at the top), it goes to PAILA's **trash**: you can restore it until you empty it. It skips sample packs, unreleased tracks and sets, and covers named cover or folder are left alone wherever there is music." },
   buscando: { es: 'Buscando…', en: 'Searching…' },
   buscarDeNuevo: { es: 'Buscar de nuevo', en: 'Search again' },
   buscar: { es: 'Buscar archivos que no son música', en: "Search for files that aren't music" },
@@ -83,12 +84,6 @@ const T = textos({
   falsosSub: { es: ' dicen ser sin pérdida, pero adentro hay un audio comprimido', en: ' they claim to be lossless, but the audio inside is compressed' },
   falsosLinea: { es: 'Archivos: {k} ({b}). Si los pasaras a MP3 320, que alcanza de sobra para lo que tienen, se liberarían **{a}** sin perder nada audible.', en: 'Files: {k} ({b}). If you turned them into MP3 320, which is more than enough for what they have, you would free up **{a}** without losing anything you can hear.' },
   falsosNota: { es: 'Esto es solo un cálculo: PAILA no los convierte sola. Mirá "Falsos sin pérdida" en el Inicio (renglón Sonido) para decidir caso por caso.', en: 'This is only an estimate: PAILA does not convert them by itself. Look at "Fake lossless" on Home (the Sound row) to decide case by case.' },
-  kBasura: { es: 'Archivos auxiliares y temporales', en: 'Helper and temporary files' },
-  kLista: { es: 'Playlists viejas (.m3u)', en: 'Old playlists (.m3u)' },
-  kImagen: { es: 'Imágenes sueltas', en: 'Loose images' },
-  kProyecto: { es: 'Análisis de otros programas (.asd…)', en: 'Analysis files from other programs (.asd…)' },
-  kVideo: { es: 'Videos', en: 'Videos' },
-  kComprimido: { es: 'Comprimidos sin abrir', en: 'Unopened compressed files' },
   restauraron: { es: (k: string) => (k === '1' ? 'Se restauró 1 archivo.' : `Se restauraron ${k} archivos.`), en: (k: string) => (k === '1' ? '1 file was restored.' : `${k} files were restored.`) },
 })
 
@@ -186,7 +181,7 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
       const j = await window.paila.spaceJunk(); setJunk(j)
       // tildado: lo que ya sumaste; si no sumaste nada, la basura (como antes)
       const ya = j.files.map((f) => `${f.rootId}|${f.rel}`).filter((k) => enListaRef.current.has(k))
-      setPicked(new Set(ya.length ? ya : j.files.filter((f) => f.kind === 'basura').map((f) => `${f.rootId}|${f.rel}`)))
+      setPicked(new Set(ya.length ? ya : j.files.filter(vaTildado).map((f) => `${f.rootId}|${f.rel}`)))
     } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
   }
   // se aplicó o se descartó algo de lo sumado: se busca de nuevo (lo que se fue a la papelera ya no está). Lo que sacaste vos al
@@ -222,11 +217,10 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
   }
 
   const { tope, Mas } = useTope()
-  const basuraPrimero = useMemo(() => tildadosPrimero([...(junk?.files ?? [])].sort((a, b) => b.size - a.size), (f) => f.kind === 'basura'), [junk])
+  const basuraPrimero = useMemo(() => tildadosPrimero([...(junk?.files ?? [])].sort((a, b) => b.size - a.size), vaTildado), [junk])
   const pickedBytes = (junk?.files ?? []).filter((f) => picked.has(`${f.rootId}|${f.rel}`)).reduce((s, f) => s + f.size, 0)
   // lo tildado es lo mismo que ya está en la lista: no hay nada para sumar
   const mismos = picked.size === enLista.size && [...picked].every((k) => enLista.has(k))
-  const KIND_LABEL: Record<string, string> = { basura: T.kBasura, lista: T.kLista, imagen: T.kImagen, proyecto: T.kProyecto, video: T.kVideo, comprimido: T.kComprimido }
 
   return (
     <div className="page">
@@ -245,7 +239,7 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
         <div className="row"><Boton disabled={busy} onClick={scanJunk}>{busy && !junk ? T.buscando : junk ? T.buscarDeNuevo : T.buscar}</Boton></div>
         {junk && (<>
           <div className="callout">
-            {Object.entries(junk.byKind).length === 0 ? T.nada : Object.entries(junk.byKind).sort((a, b) => b[1].bytes - a[1].bytes).map(([k, v]) => <div key={k}>• <Rico texto={T.porTipo(KIND_LABEL[k] ?? k, n(v.count), bytes(v.bytes))} /></div>)}
+            {Object.entries(junk.byKind).length === 0 ? T.nada : Object.entries(junk.byKind).sort((a, b) => b[1].bytes - a[1].bytes).map(([k, v]) => <div key={k}>• <Rico texto={T.porTipo(etiquetaResto(k), n(v.count), bytes(v.bytes))} /></div>)}
             {junk.emptyDirs.length > 0 && <div className="muted small">{T.vacias(n(junk.emptyDirs.length))} <Boton size="sm" variant="ghost" onClick={() => setVerVacias((v) => !v)}>{verVacias ? T.ocultarVacias : T.verVacias}</Boton></div>}
           </div>
           {junk.emptyDirs.length > 0 && (<>
@@ -264,7 +258,7 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
               {basuraPrimero.slice(0, tope).map((f) => {
                 const k = `${f.rootId}|${f.rel}`
                 return (
-                  <label key={k} className="listbox-row"><span title={f.why}><input type="checkbox" checked={picked.has(k)} onChange={(e) => setPicked((s) => { const t = new Set(s); e.target.checked ? t.add(k) : t.delete(k); return t })} /> {f.rel} <span className="muted small">({KIND_LABEL[f.kind] ?? f.kind}){enLista.has(k) ? T.enLista : ''}</span></span><span className="muted">{bytes(f.size)}</span></label>
+                  <label key={k} className="listbox-row"><span title={f.why}><input type="checkbox" checked={picked.has(k)} onChange={(e) => setPicked((s) => { const t = new Set(s); e.target.checked ? t.add(k) : t.delete(k); return t })} /> {f.rel} <span className="muted small">({etiquetaResto(f.kind)}){enLista.has(k) ? T.enLista : ''}</span>{f.kind === 'tapaSola' && <> <MiniTapa f={f} /></>}</span><span className="muted">{bytes(f.size)}</span></label>
                 )
               })}
               <Mas total={basuraPrimero.length} tildados={ocultosTildados(basuraPrimero, tope, (f) => picked.has(`${f.rootId}|${f.rel}`))} />

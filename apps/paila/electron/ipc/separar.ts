@@ -124,7 +124,7 @@ export function registerSeparar(c: Ctx, dir: string) {
         try {
           const t0 = Date.now()
           const cancel = setInterval(() => { if (h.cancelled()) proc.cortar() }, 500)
-          const seconds = await proc.run({ file: t.abs, modo, salidas: staged, dir: modelDir, ffmpeg: c.ffmpeg, threads },
+          const seconds = await proc.run({ file: t.abs, modo, salidas: staged, dir: modelDir, ffmpeg: c.ffmpeg, threads, segundos: t.duration ?? undefined },
             (done, total) => { actual = { id, done, total }; h.update({ done, total }); c.send('separar:cambio', { ...info(), actual }) }).finally(() => clearInterval(cancel))
           if (seconds > 30 && modo === 'voz') c.setSetting('stems_ritmo_scnet', String(Math.round((ritmo() * 0.5 + ((Date.now() - t0) / 1000 / seconds) * 0.5) * 100) / 100))
           h.update({ current: T.esperandoCandado })

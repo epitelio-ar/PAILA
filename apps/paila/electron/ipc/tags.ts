@@ -24,7 +24,7 @@ import { mainArtist } from '@paila/core/official-findings'
 import { junkWordsOf } from '@paila/core/tidy-learned'
 import { pendingDjTags, refreshDjTags } from '@paila/core/djtag'
 import { soltar } from '@paila/core/confianza'
-import { dejarComoEsta } from '@paila/core/estado-dejar'
+import { dejarNombres } from '@paila/core/estado-dejar'
 import { paraAplicar } from '@paila/core/aplicar'
 import { sumadoAMano } from '@paila/core/revision-apagados'
 import { anotarNotas, notaDeFill, type PropuestaNet } from '@paila/core/revision-internet'
@@ -197,7 +197,8 @@ export function registerTags(c: Ctx) {
     for (const it of items) if (it.origin === 'oficial' && it.field === 'artist' && it.from) dict.set(mainArtist(it.from), mainArtist(it.from), 'aceptado')
     setKept(lib.db, reset ? [] : [...keptKeys(lib.db), ...items.map(keepKey)])
     // y cuenta para el estado de la colección y las demás pantallas: el nombre de ese tema queda como está (core/estado-dejar.ts)
-    if (reset) dejarComoEsta(lib.db, 'nombres', 'todos', false); else dejarComoEsta(lib.db, 'nombres', [...new Set(items.map((it) => it.id))])
+    // (salvo decirle que no a un nombre para un tema que no tiene: ese sigue sin nombre y tiene que seguir apareciendo)
+    dejarNombres(lib.db, items, reset)
     for (const it of items) soltar(lib.db, it.id, it.field) // lo retenido por el orden de confianza: ya se decidió
   })
   // "Sets y en vivo": una regla por tema (no se mueve ningún archivo); volver = la colección de la carpeta de arriba

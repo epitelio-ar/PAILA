@@ -20,6 +20,7 @@ const SIN_TEMA_FICHA: Record<string, string> = {
   'Comprimidos.tsx': 'archivos adentro de un ZIP o RAR, todavía no son temas de tu Música',
   'Confirmar.tsx': 'la lista de lo que no se pudo hacer, al terminar',
   'Detail.tsx': 'es la ficha',
+  'espacioRestos.tsx': 'archivos de la Música que no son temas (tapas que quedaron solas, auxiliares): se ven en su carpeta',
   'ExportarDj.tsx': 'la lista de lo que no se pudo exportar, al terminar',
   'Home.tsx': 'tarjetas de discos (tocarlas los hace sonar)',
   'InboxPlan.tsx': 'archivos que llegan a la Bandeja: todavía no están en tu Música',

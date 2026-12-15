@@ -3,7 +3,7 @@
 // por internet (AcoustID con la huella del tramo; el reconocedor opcional con un fragmento). No toca la base.
 import { spawn } from 'node:child_process'
 import { encodeFingerprint } from './analysis/chromaprint'
-import type { LibraryPrints } from './soundindex'
+import type { LibraryPrints } from './soundindex-base'
 import { FRAMES_PER_SECOND, MIN_CONTRAST, bestAlignment } from './soundmatch'
 import { titleCore } from './dupnames'
 import { chunkedPrints, clock, findHits, score, silentSpans, type SetHit } from './tracklist'

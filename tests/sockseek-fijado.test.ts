@@ -28,11 +28,19 @@ describe('sockseek fijado', () => {
         expect(t, `${f}: ${p.repo}`).toMatch(new RegExp(`${p.repo.replace('.', '\\.')}'? '?${p.commit}'? '?${p.sha256}`))
       }
       expect(t, f).not.toMatch(/refs\/tags/)
-      for (const parche of ['freno.patch', 'conexion.patch', 'compartir.patch', 'clave.patch', 'elegir.patch', 'busquedas.patch']) {
+      for (const parche of ['freno.patch', 'conexion.patch', 'compartir.patch', 'clave.patch', 'elegir.patch', 'busquedas.patch', 'ritmo.patch']) {
         expect(t, f).toContain(parche)
         expect(fs.existsSync(path.join(process.cwd(), 'apps', 'napia', 'sockseek-freno', parche)), parche).toBe(true)
       }
       expect(t, f).toContain(`VersionSuffix=${VERSION_SOCKSEEK.split('-')[1]}`)
+    }
+  })
+
+  it('el sockseek guardado en GitHub se vuelve a armar cuando cambia cualquier parche (15/12: la clave no contaba busquedas.patch ni ritmo.patch)', () => {
+    for (const [wf, armar] of [['version.yml', 'armar.ps1'], ['mac.yml', 'armar.sh']]) {
+      const claves = leer('.github', 'workflows', wf).match(/key: sockseek-[^\n]*/g) ?? []
+      expect(claves.length, wf).toBe(2)
+      for (const k of claves) expect(k, wf).toContain(`hashFiles('apps/napia/sockseek-freno/*.patch', 'apps/napia/sockseek-freno/${armar}')`)
     }
   })
 

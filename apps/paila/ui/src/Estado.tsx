@@ -34,7 +34,11 @@ const T = textos({
     es: 'Este no se toca: deja de contar y no vuelve a aparecer acá. Queda guardado en PAILA (viaja con "Pasar a otra compu") y se puede volver a contar.',
     en: 'This one stays untouched: it stops counting and won\'t show up here again. It is saved in PAILA (it travels with "Move to another computer") and you can count it again.',
   },
-  volver: { es: 'Volver a contar los dejados', en: 'Count the ones left again' },
+  volver: { es: 'Volver a contar todos los dejados', en: 'Count all the ones left again' },
+  verDejados: { es: (k: number) => `Ver los dejados como están (${num(k)})`, en: (k: number) => `See the ones left as they are (${num(k)})` },
+  ocultarDejados: { es: 'Ocultar los dejados', en: 'Hide the ones left' },
+  volverUno: { es: 'Volver a contarlo', en: 'Count it again' },
+  volverUnoTip: { es: 'Vuelve a aparecer en esta parte (y en Ordenar todo, si le falta algo). No cambia nada en el archivo.', en: 'It shows up again in this part (and in Organize all, if something is missing). Nothing changes in the file.' },
   nuevos: {
     es: (k: number) => `${k === 1 ? 'Llegó 1 tema nuevo' : `Llegaron ${num(k)} temas nuevos`} desde la última vez que ordenaste.`,
     en: (k: number) => `${k === 1 ? '1 new track arrived' : `${num(k)} new tracks arrived`} since you last organized.`,
@@ -68,6 +72,8 @@ function Cuales({ e, grupo }: { e: EstadoColeccion; grupo: GrupoEstado }) {
   const c = e.grupos[grupo]
   const [ocupado, setOcupado] = useState(false)
   const dejar = async (ids: number[] | 'todos', si = true) => { setOcupado(true); try { await dejarComoEsta(grupo, ids, si) } finally { setOcupado(false) } }
+  const [verDejadas, setVerDejadas] = useState(false)
+  const lista = verDejadas ? c.dejadas ?? [] : null
   return (
     <div className="estado-cuales">
       <ul>
@@ -79,7 +85,16 @@ function Cuales({ e, grupo }: { e: EstadoColeccion; grupo: GrupoEstado }) {
         ))}
       </ul>
       {(c.n ?? 0) > c.filas.length && <p className="muted small">{T.hayMas((c.n ?? 0) - c.filas.length)}</p>}
-      {c.dejados > 0 && <button className="link small" disabled={ocupado} onClick={() => dejar('todos', false)}>{T.volver}</button>}
+      {/* lo dejado como está se ve y vuelve de a uno: antes solo se podía volver todo junto sin saber qué era (E49, 15/12) */}
+      {c.dejados > 0 && <p className="small"><button className="link small" onClick={() => setVerDejadas(!verDejadas)}>{verDejadas ? T.ocultarDejados : T.verDejados(c.dejados)}</button> · <button className="link small" disabled={ocupado} onClick={() => { setVerDejadas(false); void dejar('todos', false) }}>{T.volver}</button></p>}
+      {lista && lista.length > 0 && <ul>
+        {lista.map((f) => (
+          <li key={f.ids.join()}>
+            <span className="estado-cual muted" title={f.detalle}><TemaFicha id={f.ids.length === 1 ? f.ids[0] : null}>{f.texto}</TemaFicha>{f.detalle && <span className="small"> · {f.detalle}</span>}</span>
+            <Boton size="sm" variant="ghost" disabled={ocupado} title={T.volverUnoTip} onClick={() => void dejar(f.ids, false)}>{T.volverUno}</Boton>
+          </li>
+        ))}
+      </ul>}
     </div>
   )
 }

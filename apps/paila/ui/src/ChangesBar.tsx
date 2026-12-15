@@ -167,8 +167,8 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
       {(pending.length > 0 || canUndo) && <div className="changes-head">
         {pending.length > 0 && (
           <>
-            <b title={enOrdenar ? T.aparteTip : undefined}>{enOrdenar ? T.aparte(n(pending.length), files + otros) : T.titulo(n(pending.length), files, otros)}</b>
-            <span className="muted small">{T.nadaEscrito}</span>
+            <b title={enOrdenar ? T.aparteTip : T.nadaEscrito.replace(/^ · /, '')}>{enOrdenar ? T.aparte(n(pending.length), files + otros) : T.titulo(n(pending.length), files, otros)}</b>
+            <span className="muted small changes-nada">{T.nadaEscrito}</span>
             <button className="link" onClick={() => setOpen(!open)}>{open ? T.ocultar : T.verAntes}</button>
             <span className="push-right" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               {elegirDeshacer && ultimo && como ? (

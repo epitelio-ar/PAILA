@@ -176,6 +176,11 @@ select.k-musica, select.k-produccion, select.k-proyectos, select.k-sets, select.
 .cifra span { font-size: var(--fs-sm); color: var(--texto-suave); }
 .cifra-ok b { color: var(--ok); } .cifra-info b { color: var(--info); } .cifra-atencion b { color: var(--atencion); }
 .cifra-error b { color: var(--error); } .cifra-acento b { color: var(--acento); }
+.cifra-sub { font-size: var(--fs-xs); color: var(--texto-suave); }
+/* la cifra que filtra (NAPIA, Bajando): se toca como una pestaña; la elegida, con el borde del acento */
+.cifra-boton { font: inherit; text-align: left; cursor: pointer; color: inherit; }
+.cifra-boton:hover { border-color: var(--borde-fuerte); }
+.cifra-boton.on { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); }
 .fila-estado { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: var(--sp-3); align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--borde-suave); min-height: 40px; }
 .fila-estado:last-child { border-bottom: 0; }
 .fila-estado .pill { margin-left: 0; justify-self: end; white-space: nowrap; }

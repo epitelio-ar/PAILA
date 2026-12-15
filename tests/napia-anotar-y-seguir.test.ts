@@ -53,7 +53,8 @@ describe('la lista de la bajada sigue sola el avance', () => {
     expect(h).toContain('Date.now() - propio.current < 150') // el scroll que hace la lista sola no cuenta como "subiste"
     // desde el 14/12 la lista de temas de la bajada es Temas.tsx
     const b = leer('apps/napia/ui/src/Temas.tsx')
-    expect(b).toContain('useSeguirAvance(cajaRef, primeraEnCurso, filas.length, running)')
+    // desde el 15/12 (1.1.6) sigue al primero en curso de lo que se ve (con un filtro puesto, el de ese filtro)
+    expect(b).toContain('useSeguirAvance(cajaRef, foco < 0 ? -1 : foco + (desde > 0 ? 1 : 0), filas.length, running)')
     expect(b).toContain('{running && !sigue &&') // el botón "Seguir" solo mientras corre y no se la sigue
   })
 })

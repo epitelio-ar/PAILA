@@ -17,7 +17,7 @@ import { Library } from '@paila/core/library'
 import { findFfmpeg } from '@paila/core/probe'
 import { decodeFingerprint, encodeFingerprint } from '@paila/core/analysis/chromaprint'
 import { setPrint } from '@paila/core/analysis/setprint'
-import { libraryPrints } from '@paila/core/soundindex'
+import { libraryPrints } from '@paila/core/soundindex-base'
 import { setReason } from '@paila/core/sets'
 import { clock, type TracklistEntry } from '@paila/core/tracklist'
 import { buildTracklist } from '@paila/core/tracklist-build'
@@ -57,7 +57,8 @@ if (setId) {
   if (!root) { console.error('Falta --raiz <copia de la carpeta raíz>'); process.exit(2) }
   const sl = new SetLists(db, (id) => path.join(root, row(id).rel), ffmpeg)
   const t0 = performance.now()
-  const t = await sl.listen(setId, { speeds: disc, onProgress: (p) => process.stdout.write(`${p.current.slice(0, 60).padEnd(60)} ${p.total ? `${p.done}/${p.total}` : ''}   `) })
+  const t = await sl.listen(setId, { speeds: disc, onProgress: (p) => process.stdout.write(`
+${p.current.slice(0, 60).padEnd(60)} ${p.total ? `${p.done}/${p.total}` : ''}   `) })
   process.stdout.write('\n')
   const lines = [`# Tracklist de ${t.rel.split('/').pop()}`, '',
     `${clock(t.seconds)} de set · huella ${t.printKb} KB · leer ${t.took?.read} s · buscar ${t.took?.search} s · todo ${((performance.now() - t0) / 1000).toFixed(1)} s${disc ? ' (con la pasada de disco)' : ''} · temas de la carpeta escuchados enteros: ${sl.neighbors(setId).length}`, '',

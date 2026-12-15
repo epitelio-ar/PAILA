@@ -40,6 +40,8 @@ describe('el botón principal se ve sin bajar', () => {
   it('Espacio: «Convertir a FLAC…» va antes de la explicación, y en Formatos difíciles la nota va después del botón', () => {
     expect(antes(ui('Space.tsx'), '{T.convertirBtn}</ConfirmarBoton>', '<Rico texto={T.wavExplica} />')).toBe(true)
     expect(antes(ui('ConvertirFormatos.tsx'), '{T.convertir(unread.length)}</ConfirmarBoton>', '{T.convNota}')).toBe(true)
+    // y en la cabecera de la caja, antes de las dos opciones: abajo lo tapaba el reproductor con la barra «Para aplicar» (15/12)
+    expect(antes(ui('ConvertirFormatos.tsx'), '{T.convertir(unread.length)}</ConfirmarBoton>', '<div className="rep-opts">')).toBe(true)
   })
   it('Sonido: el botón de cada parte va debajo del título, antes de los ejemplos', () => {
     const s = ui('Sonido.tsx')
@@ -60,11 +62,10 @@ describe('NAPIA: las cifras de arriba suman lo del renglón «no se consiguieron
     expect(g).toContain("faltan: (t: TrackProgress) => t.state === 'noEncontrado' || t.state === 'fallo' || falsa(t),")
     expect(b).toContain('const faltanTemas = tracks.filter(FILTRO.faltan)')
     expect(b).toContain('const noSePudo = faltan - (c?.noEncontrado ?? 0)')
-    // desde el 14/12 es un renglón: «no se consiguieron» = todo lo que faltó; la ⓘ separa nadie lo tenía / no se pudieron
-    expect(b).toContain('<b className="num">{n(faltan)}</b> {T.noConseguidos(faltan)}<Info tip={T.noConseguidosTip(n(c.noEncontrado), n(noSePudo))} />')
-    expect(b).not.toMatch(/<Cifra /)
-    // desde el 14/12 no hay pestañas: lo que no se consiguió va en un renglón plegado de Temas.tsx
-    expect(temas).toContain('{T.noConseguidos(malos.length)}')
+    // desde el 15/12 (1.1.6) es una cifra grande de Temas.tsx que filtra: «no se consiguieron» = todo lo que faltó; la ⓘ separa
+    // nadie lo tenía / no se pudieron, y Bajada se la pasa armada
+    expect(b).toContain('faltaInfo={T.noConseguidosTip(n(c.noEncontrado), n(noSePudo))}')
+    expect(temas).toContain("cifra('falta', c.falta, T.noConseguidos(c.falta), c.falta ? 'atencion' : 'neutro', { info: c.falta ? faltaInfo : undefined")
   })
 })
 

@@ -36,6 +36,13 @@ describe('qué se cree de un pedazo', () => {
     expect(truchaEn(r([]), 'mp3')).toBeNull()
   })
 
+  it('un pedazo muy bajo (el principio tranquilo de un tema largo) no dice nada: lo decide el archivo entero (15/12)', () => {
+    expect(truchaEn({ ...r(['upscaled']), lufs: -42 }, 'mp3')).toBeNull()
+    expect(truchaEn({ ...r(['fake_lossless']), lufs: -35 }, 'flac')).toBeNull()
+    expect(truchaEn({ ...r(['upscaled']), lufs: -12 }, 'mp3')).toMatchObject({ motivo: 'inflado' })
+    expect(truchaEn({ ...r(['upscaled']), lufs: null }, 'mp3')).toMatchObject({ motivo: 'inflado' }) // sin medir: como antes
+  })
+
   it('alcanza con un 30 % y por lo menos 1 MB', () => {
     expect(alcanza(bajando(3 * MB, 10 * MB))).toBe(true)
     expect(alcanza(bajando(2 * MB, 10 * MB))).toBe(false)

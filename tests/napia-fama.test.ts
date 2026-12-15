@@ -1,16 +1,12 @@
 // NAPIA aprende de cada usuario de Soulseek (core/sockseek/fama.ts; DECISIONES 09/12): a quién evitar porque reparte truchos
 // o va lento, y a quién preferir porque entrega bien y rápido. Acá: las reglas (uno solo no veta, las buenas pesan, la lentitud
 // se olvida), el archivo de notas que lee sockseek, que se guarda y se vuelve a leer, y de punta a punta con el sockseek de
-// mentira: lo aprendido en una lista sirve en la siguiente, sin bajar de nuevo el trucho.
+// mentira, en tests/napia-fama-punta.test.ts.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { BUENAS_POR_TRUCHA, Fama, LENTO_TIPICO, MAX_ARCHIVOS, MAX_USUARIOS, MEDIA_VIDA_VEL_MS, OLVIDO_CONEXION_MS, RAPIDO, SIN_CONEXION_MS, VETO_TRUCHAS, claseDe, esLento, velocidadDe, velocidadTipica, type Ficha, type Hecho } from '@paila/core/sockseek/fama'
-import { LENTITUD, escalar } from '@paila/core/sockseek/lentitud'
-import { resumir } from '@paila/core/sockseek/tanda'
-import { hacerAudios } from './fixtures/napia-lista'
-import { bajarContinua } from './fixtures/napia-continua'
 
 const BUENA: Hecho = { tipo: 'buena', bytes: 19_200_000, ms: 20_000 } // 960 kB por segundo
 const con = (hechos: Hecho[], cuando = new Date('2026-12-11T12:00:00Z')) => { const f = new Fama(); for (const h of hechos) f.anotar('ana', h, cuando); return f }
@@ -30,12 +26,14 @@ describe('a quién prefiere y a quién evita', () => {
     expect(RAPIDO).toBe(100_000)
   })
 
-  it('un trucho solo no veta a nadie: queda dudoso, y con bastantes buenas vuelve a ser uno más', () => {
-    expect(con([{ tipo: 'trucha' }]).clase('ana', AHORA)).toBe('dudoso')
+  it('un trucho solo no lo manda al fondo (15/12); con dos queda dudoso, y con bastantes buenas vuelve a ser uno más', () => {
+    // El autor, 15/12: «no creo que un usuario que tenga un archivo malo, aunque entregue rápido, signifique que no va a tener buenos»
+    expect(con([{ tipo: 'trucha' }]).clase('ana', AHORA)).toBeNull()
+    expect(con([{ tipo: 'trucha' }, BUENA]).clase('ana', AHORA)).toBeNull() // tampoco preferido
     expect(con([{ tipo: 'trucha' }, { tipo: 'trucha' }]).clase('ana', AHORA)).toBe('dudoso')
-    // una biblioteca grande con un trucho perdido: 1 de 5 ya no es dudoso, pero tampoco preferido
-    expect(con([{ tipo: 'trucha' }, ...veces(BUENAS_POR_TRUCHA - 1, BUENA)]).clase('ana', AHORA)).toBe('dudoso')
-    expect(con([{ tipo: 'trucha' }, ...veces(BUENAS_POR_TRUCHA, BUENA)]).clase('ana', AHORA)).toBeNull()
+    // una biblioteca grande con dos truchos perdidos: 2 de 10 ya no es dudoso, pero tampoco preferido
+    expect(con([{ tipo: 'trucha' }, { tipo: 'trucha' }, ...veces(2 * BUENAS_POR_TRUCHA - 1, BUENA)]).clase('ana', AHORA)).toBe('dudoso')
+    expect(con([{ tipo: 'trucha' }, { tipo: 'trucha' }, ...veces(2 * BUENAS_POR_TRUCHA, BUENA)]).clase('ana', AHORA)).toBeNull()
   })
 
   it('tres truchos y ninguna buena: no se le baja más; con una buena, solo queda al fondo', () => {
@@ -55,7 +53,7 @@ describe('a quién prefiere y a quién evita', () => {
     expect(muchas.lento('ana', AHORA)).toBe(false)
     expect(muchas.clase('ana', AHORA)).toBe('preferido')
     // los truchos no se olvidan
-    expect(con([{ tipo: 'trucha' }]).clase('ana', AHORA + 10 * OLVIDO_CONEXION_MS)).toBe('dudoso')
+    expect(con([{ tipo: 'trucha' }, { tipo: 'trucha' }]).clase('ana', AHORA + 10 * OLVIDO_CONEXION_MS)).toBe('dudoso')
   })
 
   it('un archivo dañado puede ser del viaje: recién con dos (y más que buenas) va al fondo', () => {
@@ -68,12 +66,13 @@ describe('a quién prefiere y a quién evita', () => {
     const f = new Fama()
     expect(f.anotar('ana', BUENA)).toBe('preferido')
     expect(f.anotar('ana', BUENA)).toBeUndefined()
-    expect(f.anotar('ana', { tipo: 'trucha' })).toBe('dudoso') // 1 trucho y 2 buenas
-    expect(f.anotar('ana', BUENA)).toBeUndefined()
-    expect(f.anotar('ana', BUENA)).toBeNull() // 4 buenas por el trucho: vuelve a ser uno más
+    expect(f.anotar('ana', { tipo: 'trucha' })).toBeNull() // 1 trucho y 2 buenas: deja de ser preferido, no va al fondo
+    expect(f.anotar('ana', { tipo: 'trucha' })).toBe('dudoso') // 2 truchos y 2 buenas
+    for (let i = 0; i < 5; i++) expect(f.anotar('ana', BUENA)).toBeUndefined()
+    expect(f.anotar('ana', BUENA)).toBeNull() // 8 buenas por los dos truchos: vuelve a ser uno más
     expect(f.anotar(null, BUENA)).toBeUndefined()
     expect(f.anotar('', BUENA)).toBeUndefined()
-    expect(f.version).toBe(3)
+    expect(f.version).toBe(4)
   })
 })
 
@@ -106,7 +105,7 @@ describe('la memoria de servicio: si contesta y a qué velocidad (13/12, estrate
   it('si cambia el puerto se olvida todo lo de conexiones (no lo de calidad)', () => {
     const f = new Fama()
     f.anotar('ana', { tipo: 'sinConexion' }, en(0)); f.anotar('ana', { tipo: 'sinConexion' }, en(0))
-    f.anotar('beto', { tipo: 'trucha' }, en(0))
+    f.anotar('beto', { tipo: 'trucha' }, en(0)); f.anotar('beto', { tipo: 'trucha' }, en(0))
     const v = f.version
     expect(f.olvidarConexiones()).toBe(true)
     expect(f.version).toBeGreaterThan(v)
@@ -141,9 +140,11 @@ describe('la memoria de servicio: si contesta y a qué velocidad (13/12, estrate
     expect(f.cuenta(AHORA)).toMatchObject({ preferidos: 0, dudosos: 0, vetados: 0 })
     // a los 28 días sin saber nada más, se olvida
     expect(esLento(f.ficha('ana')!, AHORA + 29 * 24 * 3600_000)).toBe(false)
-    // un dudoso lento sigue siendo «-» (va más al fondo), y el archivo trucho se recuerda igual
+    // un trucho solo no cambia su signo («~»: lento), pero ese archivo se recuerda; con dos es dudoso, «-» (va más al fondo)
     f.anotar('ana', { tipo: 'trucha', archivo: 'x\\a.flac' }, en(0))
-    expect(f.notas(AHORA).split('\n')).toEqual(['-ana', '!ana\tx\\a.flac', ''])
+    expect(f.notas(AHORA).split('\n')).toEqual(['~ana', '!ana\tx\\a.flac', ''])
+    f.anotar('ana', { tipo: 'trucha', archivo: 'x\\b.flac' }, en(0))
+    expect(f.notas(AHORA).split('\n')).toEqual(['-ana', '!ana\tx\\a.flac', '!ana\tx\\b.flac', ''])
   })
 
   it('se guarda y se vuelve a leer, con lo de conexiones y la velocidad típica', () => {
@@ -174,13 +175,13 @@ describe('las notas para sockseek y lo que se guarda', () => {
   it('un usuario por renglón con su signo; los que no dicen nada no van', () => {
     const f = new Fama()
     f.anotar('buena onda', BUENA)
-    f.anotar('trucho1', { tipo: 'trucha' })
+    f.anotar('trucho1', { tipo: 'trucha' }); f.anotar('trucho1', { tipo: 'trucha' })
     for (let i = 0; i < 3; i++) f.anotar('peor', { tipo: 'trucha' })
     f.anotar('nadie', { tipo: 'lenta' })
     f.anotar('raro\nnombre', { tipo: 'trucha' }) // no se puede anotar en un archivo de renglones
     expect(f.notas().split('\n').filter(Boolean).sort()).toEqual(['!peor', '+buena onda', '-trucho1'])
     expect(new Fama().notas()).toBe('')
-    expect(f.cuenta()).toEqual({ conocidos: 5, preferidos: 1, dudosos: 2, vetados: 1 })
+    expect(f.cuenta()).toEqual({ conocidos: 5, preferidos: 1, dudosos: 1, vetados: 1 }) // «raro\nnombre», con un trucho solo, no es dudoso
   })
 
   it('el archivo que ya se bajó y era trucho se recuerda aparte: no se vuelve a bajar, aunque su usuario siga siendo bueno', () => {
@@ -195,10 +196,10 @@ describe('las notas para sockseek y lo que se guarda', () => {
     // el mismo archivo otra vez no se repite; uno dudoso lleva su signo y sus archivos
     f.anotar('biblioteca grande', { tipo: 'trucha', archivo: '@@abc\\Música\\Soda Stereo\\De Música Ligera.flac' })
     expect(f.ficha('biblioteca grande')!.archivos).toHaveLength(1)
-    f.anotar('chico', { tipo: 'trucha', archivo: 'x\\uno.mp3' })
-    expect(f.notas().split('\n')).toEqual(expect.arrayContaining(['-chico', '!chico\tx\\uno.mp3']))
+    f.anotar('chico', { tipo: 'trucha', archivo: 'x\\uno.mp3' }); f.anotar('chico', { tipo: 'trucha', archivo: 'x\\dos.mp3' })
+    expect(f.notas().split('\n')).toEqual(expect.arrayContaining(['-chico', '!chico\tx\\uno.mp3', '!chico\tx\\dos.mp3']))
     // del vetado no hace falta: no se le baja nada
-    for (const a of ['x\\dos.mp3', 'x\\tres.mp3']) f.anotar('chico', { tipo: 'trucha', archivo: a })
+    for (const a of ['x\\tres.mp3']) f.anotar('chico', { tipo: 'trucha', archivo: a })
     expect(f.clase('chico')).toBe('vetado')
     expect(f.notas().split('\n').filter((l) => l.includes('chico'))).toEqual(['!chico'])
     // un nombre de archivo con tabulación o salto de línea no se puede anotar; sin archivo (un sockseek viejo), nada
@@ -238,7 +239,7 @@ describe('las notas para sockseek y lo que se guarda', () => {
   it('no crece sin fin: se quedan los que dicen algo y los más recientes', () => {
     const archivo = path.join(dir, 'muchos.json')
     const fichas: [string, Ficha][] = Array.from({ length: MAX_USUARIOS + 50 }, (_, i) => [`u${i}`, { buenas: 0, truchas: 0, danadas: 0, lentas: 1, bytes: 0, ms: 0, visto: new Date(AHORA + i * 1000).toISOString() }])
-    const f = new Fama([...fichas, ['trucho', { buenas: 0, truchas: 1, danadas: 0, lentas: 0, bytes: 0, ms: 0, visto: '2020-01-01T00:00:00.000Z' }]])
+    const f = new Fama([...fichas, ['trucho', { buenas: 0, truchas: 2, danadas: 0, lentas: 0, bytes: 0, ms: 0, visto: '2020-01-01T00:00:00.000Z' }]])
     f.guardar(archivo)
     const g = Fama.leer(archivo)
     expect(g.cuenta().conocidos).toBe(MAX_USUARIOS)
@@ -247,83 +248,4 @@ describe('las notas para sockseek y lo que se guarda', () => {
     expect(g.ficha(`u${MAX_USUARIOS + 49}`)).not.toBeNull()
     expect(claseDe(fichas[0][1])).toBeNull()
   })
-})
-
-describe('de punta a punta: lo aprendido en una lista sirve en la siguiente', () => {
-  let dir: string
-  let a: (n: string) => string
-  const lentitud = escalar(LENTITUD, 0.02), atasco = { espera: 1500 }
-  beforeAll(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'napia-fama-e2e-')); a = hacerAudios(dir) }, 120_000)
-  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
-
-  it('el que mandó un trucho queda anotado, y en la lista siguiente su archivo ya no se baja primero', async () => {
-    const fama = new Fama()
-    // ana anuncia un 320 que pesa lo que dice, pero está inflado: eso no se ve antes de bajar
-    const anuncio = { ana: { bitRate: 320, length: 30 }, beto: { bitRate: 320, length: 30 } }
-    const uno = await bajarContinua(path.join(dir, 'uno'), 'buena', { Uno: [['ana', a('inflado.mp3')], ['beto', a('m320.mp3')]] }, { jobs: 2, lentitud, atasco, fama, anuncio })
-    expect(resumir(uno.tracks)).toMatchObject({ bajados: 1, descartados: 1, reemplazados: 1 })
-    expect(uno.porTitulo('Uno').notaAnticipada).toBe('B')
-    expect(fama.clase('ana')).toBe('dudoso')
-    expect(fama.clase('beto')).toBe('preferido')
-    expect(fama.ficha('beto')!.bytes).toBeGreaterThan(0)
-    // a sockseek se le pidió usar los datos y se le dio el archivo de notas
-    expect(uno.corridas[0]).toEqual(expect.arrayContaining(['--announced-check', '--user-notes']))
-    // otra lista, otro tema: ana vuelve a ser la primera que aparece, pero ahora va al fondo → baja directo de beto, sin trucho
-    const dos = await bajarContinua(path.join(dir, 'dos'), 'buena', { Dos: [['ana', a('inflado.mp3')], ['beto', a('m320.mp3')]], Tres: [['ana', a('m320.mp3')]] }, { jobs: 2, lentitud, atasco, fama, anuncio })
-    expect(resumir(dos.tracks)).toMatchObject({ bajados: 2, descartados: 0, reemplazados: 0 })
-    expect(dos.porTitulo('Dos').fuente).toBe('beto')
-    expect(dos.corridas).toHaveLength(1) // sin vuelta de otra fuente
-    // lo que solo tiene ana se baja igual (dudoso no es vetado), y como estaba bien, le suma
-    expect(dos.porTitulo('Tres').fuente).toBe('ana')
-    expect(fama.ficha('ana')).toMatchObject({ truchas: 1, buenas: 1 })
-  }, 120_000)
-
-  it('lo aprendido en un tema vale para los que siguen en la misma lista (sockseek relee las notas)', async () => {
-    const fama = new Fama()
-    // de a uno, con búsquedas largas: cuando se busca «Dos», el trucho de «Uno» ya se revisó y ana ya está anotada
-    const r = await bajarContinua(path.join(dir, 'misma'), 'buena', {
-      Uno: [['ana', a('inflado.mp3')], ['beto', a('m320.mp3')]],
-      Relleno: [['zoe', a('m320.mp3')]],
-      Dos: [['ana', a('inflado.mp3')], ['beto', a('m320.mp3')]],
-    }, { jobs: 1, pausa: 2500, lentitud, atasco, fama })
-    expect(r.porTitulo('Dos').fuente).toBe('beto')
-    expect(r.porTitulo('Dos').calidad?.descartadas ?? 0).toBe(0) // no llegó a bajarle el segundo trucho
-    expect(resumir(r.tracks)).toMatchObject({ bajados: 3, descartados: 1 })
-    expect(fama.ficha('ana')).toMatchObject({ truchas: 1 })
-    expect(fs.readFileSync(path.join(dir, 'misma', 'notas.txt'), 'utf8')).toContain('-ana')
-  }, 120_000)
-
-  it('al que ya mandó tres truchos y ninguno bueno no se le baja nada, aunque sea el único que lo tiene', async () => {
-    const fama = new Fama()
-    for (let i = 0; i < 3; i++) fama.anotar('ana', { tipo: 'trucha' })
-    expect(fama.clase('ana')).toBe('vetado')
-    const r = await bajarContinua(path.join(dir, 'vetada'), 'buena', { Uno: [['ana', a('m320.mp3')]], Dos: [['ana', a('m320.mp3')], ['beto', a('m320.mp3')]] }, { jobs: 1, lentitud, atasco, fama })
-    expect(r.porTitulo('Uno').state).not.toBe('bajado')
-    expect(r.porTitulo('Dos').fuente).toBe('beto')
-    expect(fama.ficha('ana')).toMatchObject({ truchas: 3, buenas: 0 })
-  }, 120_000)
-
-  it('el trucho de un usuario con muchas buenas: ese archivo no se vuelve a bajar, y lo demás de ese usuario sí', async () => {
-    const fama = new Fama()
-    for (let i = 0; i < 8; i++) fama.anotar('zoe', { tipo: 'buena', bytes: 19_200_000, ms: 20_000 })
-    const fuentes = { Uno: [['zoe', a('inflado.mp3')], ['beto', a('m320.mp3')]] as [string, string][], Dos: [['zoe', a('m320.mp3')]] as [string, string][] }
-    const uno = await bajarContinua(path.join(dir, 'grande-1'), 'buena', fuentes, { jobs: 1, lentitud, atasco, fama })
-    expect(resumir(uno.tracks)).toMatchObject({ bajados: 2, descartados: 1, reemplazados: 1 })
-    expect(fama.clase('zoe')).toBeNull() // 9 buenas y 1 trucho: ni dudosa ni preferida
-    expect(fama.ficha('zoe')!.archivos).toEqual(['x\\A - Uno.mp3'])
-    // la misma lista otra vez (como al volver a pedir lo que faltó): «Uno» ya no se le baja a zoe; «Dos», sí
-    const dos = await bajarContinua(path.join(dir, 'grande-2'), 'buena', fuentes, { jobs: 1, lentitud, atasco, fama })
-    expect(resumir(dos.tracks)).toMatchObject({ bajados: 2, descartados: 0, reemplazados: 0 })
-    expect(dos.porTitulo('Uno').fuente).toBe('beto')
-    expect(dos.porTitulo('Dos').fuente).toBe('zoe')
-    expect(dos.corridas).toHaveLength(1)
-  }, 120_000)
-
-  it('una fuente cortada por lenta queda anotada', async () => {
-    const fama = new Fama()
-    const r = await bajarContinua(path.join(dir, 'lenta'), 'buena', { Uno: [['ana', a('m320.mp3'), 'lenta'], ['beto', a('m320.mp3')]] }, { jobs: 1, lentitud, atasco, fama })
-    expect(r.porTitulo('Uno').fuente).toBe('beto')
-    expect(fama.ficha('ana')).toMatchObject({ lentas: 1, buenas: 0 })
-    expect(fama.clase('ana')).toBeNull() // una vez sola no alcanza
-  }, 120_000)
 })

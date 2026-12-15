@@ -33,8 +33,17 @@ export const alcanza = (t: TrackProgress, u: Umbral = MUESTRA) =>
 
 const SIN_PERDIDA = new Set(['flac', 'wav', 'aiff', 'aif', 'alac', 'ape', 'wv'])
 
-/** Si el pedazo suena trucho: solo lo que se ve claro en el espectro (inflado, sin pérdida falso). */
-export function truchaEn(r: Pick<Revision, 'marcas' | 'nota' | 'es'>, ext: string): Trucha | null {
+/**
+ * Por debajo de este volumen (LUFS) el pedazo no dice nada: un tema largo que arranca con un colchón, un silencio largo o muy
+ * bajo casi no tiene agudos en ese tramo, y el espectro podría parecer el de un MP3 cortado (el autor, 15/12: «habría que revisar
+ * si el test de los primeros segundos no trae complicaciones en canciones largas que arranquen con mucho silencio o volúmenes
+ * bajos»). Un tema mezclado anda entre -14 y -9; un principio tranquilo de verdad, por debajo de -30. Lo decide el archivo entero.
+ */
+export const MUESTRA_LUFS_MIN = -30
+
+/** Si el pedazo suena trucho: solo lo que se ve claro en el espectro (inflado, sin pérdida falso), y solo si el pedazo suena. */
+export function truchaEn(r: Pick<Revision, 'marcas' | 'nota' | 'es'> & { lufs?: number | null }, ext: string): Trucha | null {
+  if (r.lufs != null && r.lufs < MUESTRA_LUFS_MIN) return null
   if (r.marcas.includes('upscaled')) return { motivo: 'inflado', nota: r.nota, es: r.es }
   if (SIN_PERDIDA.has(ext.toLowerCase()) && r.marcas.includes('fake_lossless')) return { motivo: 'sinPerdidaFalso', nota: r.nota, es: r.es }
   return null

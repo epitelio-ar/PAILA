@@ -7,6 +7,7 @@ import readline from 'node:readline'
 import { Progress, type Row } from './progress'
 import type { TrackProgress } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
+import type { AccionTema } from './servidor-temas'
 
 const T = textos({
   noAbre: { es: (m: string) => `No se pudo abrir sockseek: ${m}`, en: (m: string) => `Couldn't open sockseek: ${m}` },
@@ -22,6 +23,8 @@ export interface RunSpec {
    * matarlo, se le pide al servidor que lo cancele.
    */
   cancelarAntes?: () => Promise<void>
+  /** Con la conexión única: sacar un tema de la lista o hacerlo probar con otra copia, sin cortar la lista (servidor-temas.ts). */
+  tema?: (artist: string, title: string, accion: AccionTema) => Promise<boolean>
 }
 
 export interface RunEnd { exitCode: number | null; cancelled: boolean }
@@ -42,6 +45,7 @@ export class SockseekRun {
   readonly done: Promise<RunEnd>
 
   private cancelarAntes?: () => Promise<void>
+  private temaSpec?: RunSpec['tema']
   /** Todavía no arrancó (con la conexión única, primero se espera al servidor). */
   private esperando = true
 
@@ -58,6 +62,7 @@ export class SockseekRun {
   private lanzar(spec: RunSpec, onChange: () => void): Promise<RunEnd> {
     this.esperando = false
     this.cancelarAntes = spec.cancelarAntes
+    this.temaSpec = spec.tema
     if (this.cancelled || this.cortada) {
       this.progress.cancelPending(this.cortada ?? undefined)
       void spec.cancelarAntes?.().catch(() => {})
@@ -88,6 +93,15 @@ export class SockseekRun {
   }
 
   get pid() { return this.child?.pid ?? null }
+
+  /** ¿Se puede actuar sobre un tema sin cortar la lista? Solo por la conexión única (y una vez que arrancó). */
+  get porTema() { return !!this.temaSpec }
+
+  /** Saca un tema de la lista (aunque espere su turno) o lo hace probar con otra copia. false: no se pudo (no va por el servidor, ya terminó). */
+  async tema(artist: string, title: string, accion: AccionTema): Promise<boolean> {
+    if (!this.temaSpec || this.cancelled) return false
+    return this.temaSpec(artist, title, accion).catch(() => false)
+  }
 
   /** Corta sockseek y lo que haya lanzado. Lo que estaba a medio bajar queda como .incomplete y se retoma la próxima vez. */
   async cancel(): Promise<RunEnd> {

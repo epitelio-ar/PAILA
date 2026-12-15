@@ -5,6 +5,7 @@
 //   (salvo que se pidan); los artistas, solo los que se llaman como lo escrito (Deezer suma parecidos: "virus" traía a Soda Stereo).
 // - `masEscuchado`, `playlistDeezer`: las listas. El disco de un tema, sin los compilados ("Me Verás Volver (Hits & Más)"):
 //   en Soulseek se busca mejor sin eso. Sin "Remasterizado 2007" pegado al título.
+import { temasDiscoDeezer } from './online/deezer-disco'
 import { loose } from './names'
 import { spotifyLink } from './listparse'
 import { sinRemaster } from './sockseek/disco'
@@ -279,8 +280,10 @@ async function deLink(que: 'playlist' | 'album' | 'track' | 'artist', id: string
   if (que === 'playlist') return playlistDeezer(id, pedir)
   if (que === 'artist') { const a = await dz<DzArtist>(pedir, `/artist/${id}`); return masEscuchado(id, a.name, 25, pedir) }
   if (que === 'track') { const t = await dz<DzTrack>(pedir, `/track/${id}`); const x = tema(t); return { nombre: `${x.artist} - ${x.title}`, fuente: T.temaDe, temas: [x] } }
-  const d = await dz<{ title: string; cover_medium?: string; artist?: { name: string }; tracks?: DzLista<DzTrack> }>(pedir, `/album/${id}`)
+  const d = await dz<{ title: string; cover_medium?: string; nb_tracks?: number; artist?: { name: string }; tracks?: DzLista<DzTrack> }>(pedir, `/album/${id}`)
   const titulo = sinRemaster(d.title)
+  // todos los temas (adentro vienen solo los primeros 25)
+  const todos = await temasDiscoDeezer(id, d, (ruta) => dz<DzLista<DzTrack>>(pedir, ruta))
   // del disco, cada tema con el nombre del disco (aunque parezca compilado: es lo que se pidió)
-  return { nombre: `${d.artist?.name ?? ''} - ${titulo}`.replace(/^ - /, ''), fuente: T.discoDe, ...(d.artist?.name ? { disco: { id, artista: d.artist.name, titulo } } : {}), temas: (d.tracks?.data ?? []).map((x) => ({ ...tema(x), album: titulo, ...(d.cover_medium ? { tapa: d.cover_medium } : {}) })) }
+  return { nombre: `${d.artist?.name ?? ''} - ${titulo}`.replace(/^ - /, ''), fuente: T.discoDe, ...(d.artist?.name ? { disco: { id, artista: d.artist.name, titulo } } : {}), temas: todos.map((x) => ({ ...tema(x), album: titulo, ...(d.cover_medium ? { tapa: d.cover_medium } : {}) })) }
 }

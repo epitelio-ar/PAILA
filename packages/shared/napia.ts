@@ -176,6 +176,8 @@ export interface TrackProgress {
   notaAnticipada?: string | null
   /** Cuánto tardó en bajar, en milisegundos (para saber qué usuarios entregan rápido: core/sockseek/fama.ts). */
   msBajada?: number | null
+  /** Lo sacaste de la lista con la X mientras esperaba (core/sockseek/continua.ts, `sacar`): no se busca más y no se muestra. */
+  sacado?: boolean
 }
 
 /**
@@ -238,6 +240,8 @@ export interface RunStatus {
   calidad: CuentaCalidad | null
   /** Lo que NAPIA aprendió de los usuarios de Soulseek, en números (core/sockseek/fama.ts). */
   fama?: CuentaFama | null
+  /** Se puede sacar un tema de la lista sin cortarla (la X; solo por la conexión única). */
+  sacar?: boolean
 }
 
 /** Lo que dice el `_index.csv` de una lista que ya se bajó antes. */
@@ -297,7 +301,8 @@ export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, Bu
   tanda: () => Promise<TandaEstado>
   onTanda: (cb: (t: TandaEstado) => void) => () => void
   /** Suma una lista al final de la tanda (también mientras baja otra). */
-  sumarATanda: (list: NapiaList, reintento?: boolean) => Promise<TandaEstado>
+  /** `ronda`: de «Buscar de otra forma», con qué ronda de otra-vuelta.ts va (rondaDe, napia-tanda.ts). */
+  sumarATanda: (list: NapiaList, reintento?: boolean, ronda?: number) => Promise<TandaEstado>
   sacarDeTanda: (id: string) => Promise<TandaEstado>
   renombrarEnTanda: (id: string, name: string) => Promise<TandaEstado>
   moverEnTanda: (id: string, delta: number) => Promise<TandaEstado>
@@ -311,6 +316,12 @@ export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, Bu
   cancel: (saltear?: boolean) => Promise<RunStatus>
   historial: () => Promise<EntradaHistorial[]>
   sacarDelHistorial: (id: string) => Promise<EntradaHistorial[]>
+  /** Borra todo el historial (no toca lo bajado). */
+  vaciarHistorial: () => Promise<EntradaHistorial[]>
+  /** Saca un tema de la lista que está bajando (la X): no se busca más. false: no se pudo (ya terminó, o no va por la conexión única). */
+  sacarTema: (artist: string, title: string) => Promise<boolean>
+  /** «Hecho con» (Ajustes): abre la página de sockseek o de Soulseek.NET (solo esas dos). */
+  abrirCredito: (que: 'sockseek' | 'soulseekNet') => Promise<void>
   /** Otras formas de buscar cada tema (en el mismo orden). */
   variantes: (temas: Busqueda[]) => Promise<Variante[][]>
   /** Las formas concretas de buscar lo que no se consiguió (sin red). */

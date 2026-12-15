@@ -33,6 +33,7 @@
     "textos": "node scripts/run-ts.mjs scripts/textos.ts",
     "turnos": "node scripts/turnos.mjs",
     "pendientes": "node scripts/run-ts.mjs scripts/pendientes.ts",
+    "flujo": "node scripts/run-ts.mjs scripts/flujo.ts",
     "unir": "node scripts/run-ts.mjs scripts/unir.ts",
     "recorrido": "node scripts/run-ts.mjs scripts/recorrido.ts",
     "velocidad": "node scripts/run-ts.mjs scripts/velocidad-banco.ts",

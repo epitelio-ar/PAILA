@@ -45,24 +45,23 @@ export function ConvertirFormatos({ dj = false, onPlaylistsChanged }: { dj?: boo
   return (<>
     {!unread ? <Cargando /> : !unread.length && !convJob ? <p className="muted small">{dj ? T.ninguno : C.ninguno}</p> : (
       <div className="box">
-        {unread.length > 0 && <div className="box-head"><b>{T.nTemas(unread.length)}</b><span className="muted small"> {byFormat.map(([k, c]) => `${n(c)} ${k}`).join(' · ')} · {bytes(unread.reduce((s, u) => s + u.size, 0))}</span></div>}
+        {/* el botón va en la cabecera de la caja: abajo de las dos opciones, en una notebook con la barra «Para aplicar» arriba,
+            quedaba tapado por el reproductor (prueba en su PC del 15/12) */}
+        {unread.length > 0 && <div className="box-head" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><b>{T.nTemas(unread.length)}</b><span className="muted small"> {byFormat.map(([k, c]) => `${n(c)} ${k}`).join(' · ')} · {bytes(unread.reduce((s, u) => s + u.size, 0))}</span>
+          {!convJob?.running && <span className="push-right"><ConfirmarBoton onSi={convert} deshacer="historial" pregunta={T.convertirPreg(unread.length, target === 'mp3' ? 'MP3 320' : 'FLAC')} aviso={<span className="small">{T.convertirAviso}</span>}>{T.convertir(unread.length)}</ConfirmarBoton></span>}</div>}
         <div className="box-row" style={{ gridTemplateColumns: '1fr', cursor: 'default' }}>
         {unread.length > 0 && (<>
-          <p className="muted small">
-            <Rico texto={dj ? T.convIntro : C.convIntro} />
-            {unread.some((u) => u.lossless) && <Rico texto={T.convWma} />}
-          </p>
           <div className="rep-opts">
             <label><input type="radio" checked={target === 'mp3'} onChange={() => setTarget('mp3')} /> <Rico texto={dj ? T.mp3 : C.mp3} /></label>
             <label><input type="radio" checked={target === 'flac'} onChange={() => setTarget('flac')} /> <Rico texto={dj ? T.flac : C.flac} /></label>
           </div>
         </>)}
         {convJob && <JobPanel job={convJob} unit={T.unidad} onDismiss={() => window.paila.dismissJob('djconvert')}>{convJob.running && <Boton variant="ghost" size="sm" disabled={convJob.cancelling} onClick={() => window.paila.cancelJob('djconvert')}>{T.cancelar}</Boton>}</JobPanel>}
-        {convJob?.running || !unread.length ? null : (
-          <div><ConfirmarBoton onSi={convert} deshacer="historial" pregunta={T.convertirPreg(unread.length, target === 'mp3' ? 'MP3 320' : 'FLAC')} aviso={<span className="small">{T.convertirAviso}</span>}>{T.convertir(unread.length)}</ConfirmarBoton></div>
-        )}
-        {/* la nota va debajo del botón, que así se ve sin bajar en una notebook (recorrido del 11/12) */}
-        {unread.length > 0 && <p className="muted small">{T.convNota}</p>}
+        {/* la explicación y la nota van abajo de todo (recorrido del 11/12, capturas del 14/12) */}
+        {unread.length > 0 && (<p className="muted small">
+          <Rico texto={dj ? T.convIntro : C.convIntro} />
+          {unread.some((u) => u.lossless) && <Rico texto={T.convWma} />} {T.convNota}
+        </p>)}
         </div>
       </div>
     )}

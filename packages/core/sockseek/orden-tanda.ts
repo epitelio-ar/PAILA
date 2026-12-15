@@ -1,7 +1,9 @@
 // NAPIA: el orden de la tanda y la memoria de lo que nadie tenía (el autor, 14/12: «ahora me tengo que fumar como 50 archivos que va a
 // buscar mal hasta empezar a descargar»). sockseek busca los temas en el orden de la lista y las búsquedas son pocas por minuto (presupuesto.ts):
 // con los difíciles primero, la bajada tardaba en arrancar. Ahora:
-// 1. primero los de artista y título limpios, después los que no lo son, y al final lo que dio «Nadie lo tiene» en los últimos 14 días;
+// 1. primero los de artista y título limpios, después los que no lo son, y al final lo que no se consiguió en los últimos 14 días
+//    (el autor, 15/12: «arrancaba con los que ya había fallado uno tras otro» al mandar mejorar calidad desde PAILA): nadie lo
+//    tenía, no se pudo bajar (cola, sin conexión con quien lo tiene) o solo llegó trucho o no mejor que el tuyo;
 // 2. esa memoria es por tema (artista y título normalizados), en un archivo de los datos de NAPIA; un tema que después llega, se olvida;
 // 3. buscar y bajar ya corren a la vez (una sola corrida de sockseek, continua.ts): los difíciles solo dejan de estorbar al principio.
 // Todo recibe el reloj (`ahora`) y el archivo: sin red ni tiempo real. Tests: tests/napia-orden.test.ts.
@@ -30,12 +32,19 @@ export function leerNadie(file: string, ahora: number): MemoriaNadie {
   } catch { return {} }
 }
 
-/** Al terminar una lista: lo que nadie tenía se recuerda; lo que llegó (o ya estaba) se olvida. Devuelve la memoria nueva. */
-export function recordarNadie(file: string, tracks: { artist: string; title: string; state: string }[], ahora: number): MemoriaNadie {
+/** Lo que llegó pero no sirvió (calidad falsa, no mejor que el tuyo, trucho esperando otra fuente que no llegó): no se consiguió. */
+const NO_SIRVIO = new Set(['soloFalsa', 'sinMejor', 'trucho'])
+
+/** ¿Terminó sin conseguirse? Nadie lo tenía, no se pudo bajar, o lo que llegó no servía. */
+export const noSeConsiguio = (t: { state: string; calidad?: { estado?: string } | null }) =>
+  t.state === 'noEncontrado' || t.state === 'fallo' || NO_SIRVIO.has(t.calidad?.estado ?? '')
+
+/** Al terminar una lista: lo que no se consiguió se recuerda; lo que llegó bien (o ya estaba) se olvida. Devuelve la memoria nueva. */
+export function recordarNadie(file: string, tracks: { artist: string; title: string; state: string; calidad?: { estado?: string } | null }[], ahora: number): MemoriaNadie {
   const m = leerNadie(file, ahora)
   for (const t of tracks) {
     const k = claveTema(t.artist, t.title)
-    if (t.state === 'noEncontrado') m[k] = ahora
+    if (noSeConsiguio(t)) m[k] = ahora
     else if (t.state === 'bajado' || t.state === 'yaEstaba') delete m[k]
   }
   try {
@@ -46,7 +55,7 @@ export function recordarNadie(file: string, tracks: { artist: string; title: str
   return m
 }
 
-/** 0: limpio · 1: dudoso (sin artista claro, título raro) · 2 y 3: lo mismo, pero nadie lo tenía hace poco (van al final). */
+/** 0: limpio · 1: dudoso (sin artista claro, título raro) · 2 y 3: lo mismo, pero no se consiguió hace poco (van al final). */
 export function puesto(t: { artist: string; title: string }, memoria: MemoriaNadie, spell: ArtistSpelling | null = null): number {
   const c = clasificar(t, spell)
   const limpioYDirecto = 'manda' in c && c.manda.artist === t.artist.trim() && c.manda.title === t.title.trim()

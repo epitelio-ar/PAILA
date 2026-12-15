@@ -1,6 +1,6 @@
 // NAPIA con barra lateral (rediseño del 14/12, el autor: «mejoraste el menú superficialmente nomás»). Sin reloj ni Electron:
 // (1) cada función de antes sigue alcanzable desde alguna sección; (2) el indicador de la bajada está en el marco, en todas;
-// (3) Bajando muestra solo lo que baja o espera (los truchos y lo que no se consiguió, plegado) y un disco entero es un renglón;
+// (3) Bajando (15/12, «como antes pero mejor»): cifras que filtran, todos los temas a la vista, y la carpeta entera no los esconde;
 // (4) Compartir en palabras (Poco · Normal · Mucho · A medida); (5) «Buscar de otra forma» trae formas concretas por motivo;
 // (6) el Historial agrupa lo que faltó por motivo.
 import fs from 'node:fs'
@@ -8,13 +8,14 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { RunStatus, TandaEstado, TrackProgress } from '@paila/shared/napia'
-import { deLoEscrito } from '@paila/shared/napia'
+import { RONDA_PALABRAS, deLoEscrito, rondaDe } from '@paila/shared/napia'
+import { aFondoDe } from '@paila/core/sockseek/otra-vuelta'
 import { formasDeBuscar } from '@paila/core/sockseek/formas-de-buscar'
 import { SECCIONES, contadorBajando, estadoBajada, seccionInicial, type Seccion } from '../apps/napia/ui/src/secciones'
 import BarraLateral from '../apps/napia/ui/src/BarraLateral'
 import Temas from '../apps/napia/ui/src/Temas'
 import { NIVELES, nivelDe } from '../apps/napia/ui/src/nivelCompartir'
-import { aLaVista, grupoDe } from '../apps/napia/ui/src/grupos'
+import { contar, filtrar, grupoDe, ventana } from '../apps/napia/ui/src/grupos'
 import { formato, motivoDe, porMotivo } from '../apps/napia/ui/src/HistorialTanda'
 
 const UI = 'apps/napia/ui/src'
@@ -98,28 +99,49 @@ describe('el indicador de la bajada, desde cualquier sección', () => {
   })
 })
 
-describe('Bajando: solo lo que baja o espera', () => {
+describe('Bajando: cifras que filtran y todos los temas a la vista (15/12)', () => {
   const truchoEspera = pista('Trucho', 'bajado', { calidad: { estado: 'trucho' } as TrackProgress['calidad'] })
   const ts = [pista('Llegó', 'bajado'), pista('Nadie', 'noEncontrado'), truchoEspera, pista('Bajando', 'bajando', { percent: 10 }), pista('Espera', 'espera'), pista('Falla', 'fallo')]
-  it('lo trucho que espera otra fuente y lo terminado mal van a «no se consiguieron»; lo que llegó, aparte', () => {
+  it('cada tema va a un grupo; lo trucho que espera otra fuente cuenta con lo que no se consiguió', () => {
     expect(ts.map(grupoDe)).toEqual(['listo', 'falta', 'falta', 'curso', 'espera', 'falta'])
-    expect(aLaVista(ts).map((t) => t.title)).toEqual(['Bajando', 'Espera'])
+    expect(contar(ts)).toEqual({ curso: 1, espera: 1, listo: 1, falta: 3 })
+    expect(filtrar(ts, 'todos').map((t) => t.title)).toEqual(ts.map((t) => t.title)) // en el orden de la lista
+    expect(filtrar(ts, 'falta').map((t) => t.title)).toEqual(['Nadie', 'Trucho', 'Falla'])
   })
-  it('la lista a la vista no tiene los no conseguidos; están en un renglón plegado', () => {
+  it('sin desplegables: todos los temas en la lista y las cinco cifras son botones', () => {
     const html = renderToStaticMarkup(<Temas status={status(ts)} running accionDe={() => null} onReintentar={() => {}} />)
-    const vista = html.slice(0, html.indexOf('temas-malos'))
-    expect(vista).toContain('Bajando'); expect(vista).toContain('Espera')
-    expect(vista).not.toContain('Nadie'); expect(vista).not.toContain('Trucho'); expect(vista).not.toContain('Llegó')
-    expect(html).toMatch(/<details class="temas-plegado temas-malos">/)
-    expect(html).toContain('3 no se consiguieron')
-    expect(html).toMatch(/<details class="temas-plegado temas-listos">/)
+    for (const x of ['Llegó', 'Nadie', 'Trucho', 'Bajando', 'Espera', 'Falla']) expect(html).toContain(x)
+    expect(html).not.toContain('<details')
+    expect(html.match(/<button type="button" class="cifra /g)).toHaveLength(5)
+    expect(html).toMatch(/aria-pressed="true"[^>]*>.*?todos/) // de entrada, Todos
+    expect(html).toContain('Buscar de otra forma') // dos no se consiguieron y ya no se buscan solos
   })
-  it('un disco pedido entero es un solo renglón: «bajando la carpeta… 3 de 12», y si pasa a tema por tema, «buscando los que faltan (N)»', () => {
+  it('la carpeta entera es un renglón arriba y no esconde los temas; solo dice «disco entero» si es un disco', () => {
     const doce = Array.from({ length: 12 }, (_, i) => pista(`T${i}`, i < 3 ? 'bajado' : 'espera'))
-    const con = (fase: boolean) => renderToStaticMarkup(<Temas status={status(doce)} running carpeta={{ llegaron: 3, truchos: 0, de: 12, fase: fase ? { tipo: 'bajando', archivos: 3, porcentaje: 25 } : null }} accionDe={() => null} onReintentar={() => {}} />)
-    expect(con(true)).toMatch(/<details class="temas-disco">/)
-    expect(con(true)).toContain('3 de 12')
-    expect(con(false)).toContain('buscando los que faltan (9)')
+    const con = (fase: boolean, esDisco: boolean) => renderToStaticMarkup(<Temas status={status(doce)} running esDisco={esDisco} carpeta={{ llegaron: 3, truchos: 0, de: 12, fase: fase ? { tipo: 'bajando', archivos: 3, porcentaje: 25 } : null }} accionDe={() => null} onReintentar={() => {}} />)
+    for (const h of [con(true, true), con(true, false), con(false, false)]) for (let i = 0; i < 12; i++) expect(h).toContain(`T${i}`)
+    expect(con(true, true)).toContain('el disco entero de una sola persona')
+    expect(con(true, false)).not.toContain('disco entero')
+    expect(con(true, false)).toContain('3 de 12 llegaron')
+    expect(con(false, false)).toContain('La carpeta entera trajo 3 de 12')
+  })
+  it('la X saca lo que todavía no bajó (solo mientras baja y por la conexión única); lo sacado deja de verse', () => {
+    const lista = [pista('Llegó', 'bajado'), pista('Espera', 'espera'), pista('Cola', 'bajando', { bytes: 0 }), pista('Baja', 'bajando', { bytes: 5000, percent: 30 }), pista('Fuera', 'cancelado', { sacado: true })]
+    const x = (h: string) => (h.match(/aria-label="Sacar de la lista"/g) ?? []).length
+    const con = renderToStaticMarkup(<Temas status={{ ...status(lista), sacar: true }} running accionDe={() => null} onReintentar={() => {}} onSacar={() => {}} />)
+    expect(x(con)).toBe(2) // la que espera y la que espera su turno en la cola; ni la que llegó ni la que ya está bajando
+    expect(con).not.toContain('Fuera')
+    expect(con).toContain('Sacaste un tema de la lista.')
+    expect(con).toMatch(/aria-pressed="true"[^>]*>(?:<[^>]+>)*4</) // Todos cuenta 4: lo sacado no
+    expect(x(renderToStaticMarkup(<Temas status={{ ...status(lista), sacar: false }} running accionDe={() => null} onReintentar={() => {}} onSacar={() => {}} />))).toBe(0)
+    expect(x(renderToStaticMarkup(<Temas status={{ ...status(lista), sacar: true }} running={false} accionDe={() => null} onReintentar={() => {}} onSacar={() => {}} />))).toBe(0)
+  })
+  it('una lista de 800: se dibuja la parte donde está pasando algo, no las primeras 400', () => {
+    const largo = Array.from({ length: 800 }, (_, i) => pista(`T${i}`, i < 600 ? 'bajado' : i === 650 ? 'bajando' : 'espera'))
+    const v = ventana(largo, 500)
+    expect(v.filas[v.foco].title).toBe('T650')
+    expect(v.desde).toBeGreaterThan(0)
+    expect(ventana(largo.slice(0, 10), 500)).toMatchObject({ desde: 0, foco: -1 })
   })
 })
 
@@ -152,7 +174,8 @@ describe('«Buscar de otra forma» con formas concretas, por motivo', () => {
   const t = { artist: 'Indio Solari y los Fundamentalistas del Aire Acondicionado', title: 'El tío Alberto en el Día de la Bici (Remastered 2020)' }
   it('nadie lo tenía: la búsqueda armada y editable, y hasta 3 de un clic distintas de la de antes', () => {
     const f = formasDeBuscar({ ...t, estado: 'noEncontrado' })
-    expect(f.armada).toBe('Indio Solari tio Alberto Dia Bici')
+    // con guion: el artista sigue aparte y, por ser la de palabras clave, va sin pedir el título entero (15/12: «0 de 93»)
+    expect(f).toMatchObject({ armada: 'Indio Solari - tio Alberto Dia Bici', armadaRonda: 3 })
     expect(f.sugerencias.length).toBeGreaterThanOrEqual(2)
     expect(f.sugerencias.length).toBeLessThanOrEqual(3)
     expect(f.sugerencias[0]).toMatchObject({ artist: 'Indio Solari', title: 'El tío Alberto en el Día de la Bici' })
@@ -172,6 +195,14 @@ describe('«Buscar de otra forma» con formas concretas, por motivo', () => {
   it('lo escrito en el campo: con guion separa artista y tema; sin guion, son palabras', () => {
     expect(deLoEscrito('Virus - Wadu Wadu')).toEqual({ artist: 'Virus', title: 'Wadu Wadu' })
     expect(deLoEscrito('  indio solari  tio alberto bici ')).toEqual({ artist: '', title: 'indio solari tio alberto bici' })
+  })
+  it('cada pedido va con su ronda: la armada sin tocar, la suya; palabras sueltas, sin pedir el título entero; con guion a mano, como siempre', () => {
+    const armada = { texto: 'Indio Solari - tio Alberto Dia Bici', ronda: 3 }
+    expect(rondaDe(deLoEscrito('Indio Solari - tio Alberto Dia Bici'), armada)).toBe(3)
+    expect(rondaDe(deLoEscrito('Luis Miguel Sera amas HOUSE REMIX'), armada)).toBe(RONDA_PALABRAS)
+    expect(rondaDe(deLoEscrito('Indio Solari - El tío Alberto'), armada)).toBeUndefined()
+    expect(rondaDe({ artist: 'Indio Solari', title: 'El tío Alberto en el Día de la Bici', ronda: 1 }, armada)).toBe(1)
+    expect(aFondoDe(RONDA_PALABRAS)).not.toContain('--strict-title')
   })
   it('ningún texto dice «probá de otra forma» sin dar la forma', () => {
     const core = fs.readFileSync('packages/core/sockseek/control.ts', 'utf8')

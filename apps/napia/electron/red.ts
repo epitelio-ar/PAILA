@@ -18,7 +18,7 @@ import { killTree } from '@paila/core/sockseek/run'
 import { sinComandos } from '@paila/core/sockseek/servidor'
 import { elegirMirado, enlaceDe, nombreDe } from '@paila/core/sockseek/mirado'
 import type { Pedido, SockseekInfo } from '@paila/shared/napia'
-import { conConexionUnica, extraArgs, motorDe, servidorSockseek, sockseekAndando } from './correr'
+import { conConexionUnica, extraArgs, motorDe, servidorSockseek, sockseekAndando, ventanaDe } from './correr'
 import { pedido } from './pedidos'
 
 const TOPE = 45_000
@@ -30,13 +30,16 @@ const dormir = (ms: number, corte: AbortSignal) => new Promise<void>((listo, fal
   corte.addEventListener('abort', fin, { once: true })
 })
 
+/** La búsqueda también se anota en el registro de sockseek (--search-ledger), así la cuenta la bajada que sigue. */
+const ledger = (v: string | null) => { const f = ventanaDe(v); return f ? ['--search-ledger', f] : [] }
+
 async function correr(i: SockseekInfo, exe: string, texto: string, corte: AbortSignal): Promise<string> {
   const base = conConexionUnica(i.version) ? await servidorSockseek().url(motorDe(exe, i.config, { version: i.version })) : null
   const t = base ? servidorSockseek().trabajo(base) : null
   if (corte.aborted) { t?.terminado(); return '' }
   return new Promise((listo) => {
     // por el servidor: con la clave de esta sesión (en el ambiente) y sin opciones que corran comandos (revisión del 13/12, M1)
-    const p = spawn(exe, [...(t?.args ?? []), ...(t ? sinComandos(argsRed(texto, !!i.repite)) : argsRed(texto, !!i.repite)), ...extraArgs()], { cwd: app.getPath('userData'), env: t?.env ?? process.env, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
+    const p = spawn(exe, [...(t?.args ?? []), ...(t ? sinComandos(argsRed(texto, !!i.repite)) : argsRed(texto, !!i.repite)), ...extraArgs(), ...ledger(i.version)], { cwd: app.getPath('userData'), env: t?.env ?? process.env, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
     let salida = ''
     const matar = () => { void (t ? Promise.race([t.cancelar(), new Promise((r) => setTimeout(r, 5_000))]) : Promise.resolve()).then(() => { if (p.pid) killTree(p.pid) }) }
     const reloj = setTimeout(matar, TOPE)

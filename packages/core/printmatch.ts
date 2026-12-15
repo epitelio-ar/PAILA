@@ -2,7 +2,7 @@
 // Devuelve los temas candidatos ordenados y clasificados: el mismo audio (sirve para reemplazar), una versión o dudoso.
 import { decodeFingerprint } from './analysis/chromaprint'
 import type { Db } from './db'
-import { libraryPrints } from './soundindex'
+import { libraryPrints } from './soundindex-base'
 import { DIFFERENT_SIM, FRAMES_PER_SECOND, bestAlignment, sameAudioLonger, soundRelation, type Alignment } from './soundmatch'
 
 /**

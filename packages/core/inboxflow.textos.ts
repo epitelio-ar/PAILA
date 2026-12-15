@@ -54,6 +54,8 @@ export const P = {
 }
 
 export const T = textos({
+  /** La etiqueta del nuevo cuando está hecho de un archivo como el tuyo: su nota no puede ser mejor que la del tuyo (E55). */
+  hechoDelTuyoEtiqueta: { es: 'hecho de un archivo como el tuyo', en: 'made from a file like yours' },
   otroMaster: {
     es: (x: number) => `Es otro master (otra versión final de la grabación): el volumen cambia ${x.toFixed(1).replace('.', ',')} dB. Es el mismo tema, pero no suena idéntico.`,
     en: (x: number) => `It's another master (another final version of the recording): the volume changes by ${dB(x)} dB. It's the same track, but it doesn't sound identical.`,

@@ -1,9 +1,9 @@
 // Historial de NAPIA (rediseño del 14/12, el autor: «el historial me abruma»): arriba un resumen de todo (cuántas listas, cuántos
 // temas bajaste, cuántos no se consiguieron), los filtros Todo / Bajados / No conseguidos y una búsqueda por nombre; abajo una tanda
 // por renglón, plegada (la última, abierta): HistorialTanda.tsx. Lo guarda el proceso principal en historial.json
-// (core/sockseek/tanda.ts); sacar una entrada no toca lo bajado.
+// (core/sockseek/tanda.ts); sacar una entrada, o borrar todo el historial (con confirmación, 15/12), no toca lo bajado.
 import { useState } from 'react'
-import { Info, PantallaVacia, Pestanas } from '@paila/diseno'
+import { Aviso, Boton, Info, PantallaVacia, Pestanas } from '@paila/diseno'
 import type { EntradaHistorial, TandaEstado } from '@paila/shared/napia'
 // la nariz sin el borde de figurita, con el brillo del puente que el recorte se había comido (rellenado del dibujo original, 08/12)
 import nariz from './assets/nariz.png'
@@ -27,6 +27,13 @@ const T = textos({
   faltan: { es: 'No conseguidos', en: 'Not found' },
   buscar: { es: 'Buscar un tema o una lista', en: 'Search a track or a list' },
   nada: { es: 'Nada con eso.', en: 'Nothing matches.' },
+  borrar: { es: 'Borrar el historial', en: 'Clear the history' },
+  seguro: {
+    es: (l: number) => `¿Borrar el historial de ${cant(l, 'lista', 'listas')}? Lo que bajaste queda donde está; solo se borra esta lista de lo que pasó.`,
+    en: (l: number) => `Clear the history of ${l} ${l === 1 ? 'list' : 'lists'}? What you downloaded stays where it is; only this record of what happened is cleared.`,
+  },
+  siBorrar: { es: 'Sí, borrar', en: 'Yes, clear it' },
+  noBorrar: { es: 'No', en: 'No' },
 })
 
 interface Props {
@@ -47,6 +54,7 @@ const coincide = (e: EntradaHistorial, b: string) => !b || e.lista.toLowerCase()
 export default function Historial({ items, tanda, running, ...p }: Props) {
   const [filtro, setFiltro] = useState<Filtro>('todo')
   const [texto, setTexto] = useState('')
+  const [seguro, setSeguro] = useState(false)
   if (!items.length) return <PantallaVacia imagen={nariz} titulo={T.vacioTitulo}>{T.vacio}</PantallaVacia>
   const busca = texto.trim().toLowerCase()
   const totalBajados = items.reduce((s, e) => s + e.bajados, 0), totalFaltan = items.reduce((s, e) => s + noConseguidos(e), 0)
@@ -54,7 +62,15 @@ export default function Historial({ items, tanda, running, ...p }: Props) {
   return (
     <div className="napia-seccion historial">
       <h2 className="napia-seccion-titulo">{T.titulo}<Info tip={TIP.historial} /></h2>
-      <p className="hist-resumen">{T.resumen(items.length, T.temas(totalBajados), totalFaltan)}</p>
+      <div className="row hist-cabeza">
+        <p className="hist-resumen">{T.resumen(items.length, T.temas(totalBajados), totalFaltan)}</p>
+        {!seguro && <Boton size="sm" variant="ghost" className="push-right" onClick={() => setSeguro(true)}>{T.borrar}</Boton>}
+      </div>
+      {seguro && <Aviso tone="atencion" style={{ marginBottom: 'var(--sp-3)' }}>{T.seguro(items.length)}
+        <div className="row" style={{ marginTop: 'var(--sp-2)' }}>
+          <Boton size="sm" variant="danger" onClick={async () => { setSeguro(false); p.onCambio(await window.napia.vaciarHistorial()) }}>{T.siBorrar}</Boton>
+          <Boton size="sm" variant="ghost" onClick={() => setSeguro(false)}>{T.noBorrar}</Boton>
+        </div></Aviso>}
       <div className="row hist-filtros">
         <Pestanas label={T.filtro} value={filtro} onChange={setFiltro} items={[
           { key: 'todo', label: T.todo },

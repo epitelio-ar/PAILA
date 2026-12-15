@@ -105,7 +105,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/ss/publicado
-          key: sockseek-win-${{ hashFiles('apps/napia/sockseek-freno/freno.patch', 'apps/napia/sockseek-freno/conexion.patch', 'apps/napia/sockseek-freno/compartir.patch', 'apps/napia/sockseek-freno/clave.patch', 'apps/napia/sockseek-freno/elegir.patch', 'apps/napia/sockseek-freno/armar.ps1') }}
+          key: sockseek-win-${{ hashFiles('apps/napia/sockseek-freno/*.patch', 'apps/napia/sockseek-freno/armar.ps1') }}
 
       - name: .NET 10 (para armar sockseek)
         if: steps.sockseek.outputs.cache-hit != 'true'
@@ -124,7 +124,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ${{ runner.temp }}/ss/publicado
-          key: sockseek-win-${{ hashFiles('apps/napia/sockseek-freno/freno.patch', 'apps/napia/sockseek-freno/conexion.patch', 'apps/napia/sockseek-freno/compartir.patch', 'apps/napia/sockseek-freno/clave.patch', 'apps/napia/sockseek-freno/elegir.patch', 'apps/napia/sockseek-freno/armar.ps1') }}
+          key: sockseek-win-${{ hashFiles('apps/napia/sockseek-freno/*.patch', 'apps/napia/sockseek-freno/armar.ps1') }}
 
       # revisa que sea el del freno ("-napia" en la versión) y lo deja en apps/napia/recursos/sockseek
       - name: Poner sockseek en su lugar

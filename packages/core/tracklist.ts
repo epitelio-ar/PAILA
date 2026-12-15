@@ -7,7 +7,8 @@
 // Los tramos que nadie reconoce quedan "sin reconocer" (para AcoustID o el reconocedor opcional).
 // Puro (sin ffmpeg ni archivos): lo de leer el set está en analysis/setprint.ts y lo de la base, en setlists.ts.
 import { encodeFingerprint } from './analysis/chromaprint'
-import { SoundIndex, indexParams, type LibraryPrints } from './soundindex'
+import { SoundIndex, indexParams } from './soundindex'
+import type { LibraryPrints } from './soundindex-base'
 import { FRAMES_PER_SECOND, MIN_CONTRAST, bestAlignment } from './soundmatch'
 
 /** Largo de cada ventana del set (~30 s) y cada cuánto empieza una (~10 s), en cuadros de la huella. */

@@ -19,17 +19,20 @@
 // tests/napia-continua.test.ts (con el sockseek de mentira: fuentes lentas, truchas, que no contestan).
 import { olvidarEnIndice, type Reintento } from './entrada'
 import { LIMITE, Presupuesto, contador } from './presupuesto'
-import { ATASCO, FORMAS, sinAvance, type Atasco, type Forma, type Motivo } from './relevo'
-import { LENTITUD, VigiaLentitud, type Lentitud } from './lentitud'
+import { ATASCO, sinAvance, type Forma } from './relevo'
+import { LENTITUD, VigiaLentitud } from './lentitud'
+import { VigiaCola } from './cola'
 import { noSePudoBuscar } from './busqueda-valida'
-import type { ControlCalidad } from './control'
-import type { VigiaMuestras } from './muestra'
 import type { RunEnd, SockseekRun } from './run'
 import type { ExportTrack } from '../listexport'
 import type { RunStatus, TrackProgress, TrackState } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
+import { REBUSCAR, VUELTAS, type ContinuaOpciones, type Corrida, type Relevado } from './continua-tipos'
+export * from './continua-tipos'
 
 const T = textos({
+  sacado: { es: 'La sacaste de la lista.', en: 'You took it off the list.' },
+  cola: { es: (t: string) => `[napia] ${t}: hace rato que espera en la cola de alguien sin recibir nada; pruebo otra copia.`, en: (t: string) => `[napia] ${t}: it's been waiting in someone's queue for a while without receiving anything; trying another copy.` },
   atasco: {
     es: (lentas: number, siguen: number) => `[napia] Nada avanzaba: vuelvo a arrancar. ${lentas === 1 ? '1 tema queda' : `${lentas} temas quedan`} para el final, ${siguen} ${siguen === 1 ? 'sigue' : 'siguen'} ya.`,
     en: (lentas: number, siguen: number) => `[napia] Nothing was moving: restarting. ${lentas === 1 ? '1 track is left' : `${lentas} tracks are left`} for the end, ${siguen} ${siguen === 1 ? 'carries' : 'carry'} on now.`,
@@ -63,63 +66,6 @@ const T = textos({
 const LOG = 300
 const enMarcha = (t: TrackProgress) => t.state === 'espera' || t.state === 'buscando' || t.state === 'bajando'
 
-export interface Corrida<R extends ExportTrack> {
-  /** Los temas de siempre (en el orden de la lista) y los que se piden de nuevo, con sus vetados (van primero). */
-  filas: R[]
-  reintentos: Reintento<R>[]
-  /** Los que van derecho a un archivo ya mirado (`slsk://…`, mirado.ts): no se buscan. */
-  dirigidos?: string[]
-  /** Los temas de la lista de esta corrida (los mismos objetos: Progress los usa tal cual). */
-  tracks: TrackProgress[]
-  /** Cuántas búsquedas puede hacer (--searches-per-time) y el número de corrida. */
-  busquedas: number
-  n: number
-  /** La vuelta «a fondo»: quien corre sockseek le suma la búsqueda a fondo (otra-vuelta.ts, A_FONDO). */
-  aFondo?: boolean
-}
-
-export interface ContinuaOpciones<R extends ExportTrack> {
-  rows: R[]
-  /** El índice de sockseek de la lista (de ahí se saca lo trucho antes de pedirlo de nuevo). */
-  indice: string
-  control: ControlCalidad
-  /** Arma la entrada (entrada.ts) y corre sockseek. */
-  correr: (c: Corrida<R>) => SockseekRun
-  /** Hay que frenar: lo cortaste, o un problema que va a pasar igual con la corrida siguiente. */
-  frenar: (problema: RunStatus['problem']) => boolean
-  /** Lo que suena trucho en un pedazo mientras baja (muestra.ts), para cada corrida. */
-  muestreo?: (r: SockseekRun) => VigiaMuestras | null
-  lentitud?: Lentitud
-  atasco?: Atasco
-  /** Las vueltas de lo pendiente, en orden (de fábrica, todas: VUELTAS). */
-  formas?: readonly Forma[]
-  /** «Bajar lo ya mirado» (mirado.ts): el archivo al que va derecho ese tema, si se miró hace poco. Solo en la primera corrida. */
-  dirigir?: (t: TrackProgress) => { enlace: string; nombre: string } | null
-  /** La preferencia de la vuelta «otro formato» (args.ts, OTRO_FORMATO, según la calidad). */
-  otroFormato?: string
-  /** Compartido entre listas (las búsquedas de una cuentan para la siguiente). */
-  presupuesto?: Presupuesto
-  /** Cuántos temas baja cada sockseek a la vez (--concurrent-jobs). */
-  lugares?: number
-  /** Cuántas búsquedas cuenta cada tema (con --desperate, sockseek hace varias por tema). */
-  porBusqueda?: number
-  /** Lo que no se pudo buscar de verdad: espera y veces (de fábrica, REBUSCAR). */
-  rebuscar?: Rebuscar
-  /** Algo que se ve cambió sin que sockseek dijera nada (los segundos de una espera): para avisarle a la pantalla. */
-  alCambiar?: () => void
-  /** No hay conexión ahora (por ejemplo, el router trabado que ve quien corre la lista): lo que se está buscando es dudoso. */
-  sinConexion?: () => boolean
-}
-
-export interface Relevado { motivo: Motivo; at: number; malas: string[]; siguen: string[] }
-
-/** Lo que no se pudo buscar de verdad: cuánto se espera antes de buscarlo de nuevo y cuántas veces (continua.ts, paso 5). */
-export interface Rebuscar { espera: number; veces: number }
-export const REBUSCAR: Rebuscar = { espera: 45_000, veces: 2 }
-
-/** De fábrica: todas las vueltas (la cantidad va también al control de calidad: maxFuentes). */
-export const VUELTAS: readonly Forma[] = FORMAS
-
 export class ListaContinua<R extends ExportTrack = ExportTrack> {
   private readonly base: TrackProgress[]
   private readonly enBase: Set<TrackProgress>
@@ -130,6 +76,8 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
   private readonly propio: string[] = []
   private readonly presupuesto: Presupuesto
   actual: SockseekRun | null = null
+  /** Los temas de la corrida de ahora (para saber si sacar uno pasa por sockseek). */
+  private enActual = new Set<TrackProgress>()
   private ultima: SockseekRun | null = null
   private n = 0
   /** Cada relanzamiento (para el registro, las mediciones y los tests). */
@@ -193,6 +141,7 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
    * más simple si no encuentra nada). Devuelve cuántas puede hacer (null: hay que frenar).
    */
   private async cupo(temas: TrackProgress[]): Promise<number | null> {
+    if (this.o.ventanaPropia) return this.o.frenar(this.problem) ? null : LIMITE.busquedas
     const m = this.mostrar(temas, T.turno)
     try {
       for (;;) {
@@ -208,15 +157,36 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
   /** Una corrida de sockseek: la mira hasta que termina y junta su registro. Devuelve si se relanzó por atasco y cómo terminó. */
   private async una(c: Omit<Corrida<R>, 'n'>): Promise<{ atasco: boolean; end: RunEnd }> {
     const r = this.o.correr({ ...c, n: this.n++ })
-    this.actual = r; this.corridas.push(r)
+    this.actual = r; this.corridas.push(r); this.enActual = new Set(c.tracks)
+    if (this.o.registro) { r.progress.registro = this.o.registro.aviso; this.o.registro.napia('corrida', { n: this.n - 1, temas: c.tracks.length, aFondo: !!c.aFondo }) }
     const atasco = await this.vigilar(r, c.tracks)
     const end = await r.done
     for (const l of r.progress.log) this.anotar(l)
-    this.actual = null; this.ultima = r
+    this.actual = null; this.ultima = r; this.enActual = new Set()
     // terminó sola: lo que sockseek dejó sin terminar no se repite (si no, una corrida que no arranca daría vueltas para siempre)
     if (!atasco && !end.cancelled) for (const t of c.tracks) if (enMarcha(t)) Object.assign(t, { state: 'cancelado', percent: null })
     this.o.control.ver(this.tracks)
     return { atasco, end }
+  }
+
+  /** ¿Se puede sacar un tema que ya está en la corrida de ahora? Solo por la conexión única (sockseek lo cancela sin cortar la lista). */
+  get sacaPorTema(): boolean { return !this.actual || this.actual.porTema }
+
+  /**
+   * Saca un tema de la lista (el autor, 15/12: «sacar de los siguientes de la lista con una x»): si está en la corrida de ahora,
+   * se lo pide a sockseek (servidor-temas.ts) y el resto sigue; si espera una vuelta, ya no entra. No se busca más en esta lista.
+   * false: ya terminó, o está en una corrida que no va por la conexión única (no se lo puede sacar sin cortar todo).
+   */
+  async sacar(t: TrackProgress): Promise<boolean> {
+    if (t.sacado) return true
+    if (['bajado', 'yaEstaba', 'noEncontrado', 'fallo'].includes(t.state) && !(t.calidad && ['trucho', 'otraFuente'].includes(t.calidad.estado))) return false
+    if (this.actual && this.enActual.has(t) && enMarcha(t)) {
+      if (!await this.actual.tema(t.artist, t.title, 'sacar')) return false
+    }
+    Object.assign(t, { sacado: true, state: 'cancelado', percent: null, detail: T.sacado })
+    this.aRetomar.delete(t); this.o.registro?.napia('sacada', { tema: `${t.artist} - ${t.title}` })
+    this.o.alCambiar?.()
+    return true
   }
 
   /** Baja la lista entera: la corrida principal (relanzada solo si se atasca) y después las vueltas de lo pendiente. */
@@ -226,7 +196,7 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
     let frenada = false
     // la corrida principal: toda la lista de una vez
     for (let primera = true; ; primera = false) {
-      const resto = this.base.filter((t) => t.state === 'espera' || (t.state === 'cancelado' && this.aRetomar.has(t)))
+      const resto = this.base.filter((t) => !t.sacado && (t.state === 'espera' || (t.state === 'cancelado' && this.aRetomar.has(t))))
       if (!resto.length) break
       const busquedas = await this.cupo(resto)
       if (busquedas == null) { frenada = true; break }
@@ -247,7 +217,7 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
     // lo que no se pudo buscar de verdad (sin conexión, respuestas perdidas) se busca de nuevo, después de una espera
     const reb = this.o.rebuscar ?? REBUSCAR
     for (let i = 0; !frenada && i < reb.veces; i++) {
-      const pend = this.base.filter(noSePudoBuscar)
+      const pend = this.base.filter((t) => noSePudoBuscar(t) && !t.sacado)
       if (!pend.length) break
       this.anotar(T.rebuscar(pend.length, Math.round(reb.espera / 1000)))
       const m = this.mostrar(pend, T.rebuscarEn)
@@ -267,14 +237,14 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
     const formas = this.o.formas ?? VUELTAS
     for (let v = 0; !frenada && v < formas.length; v++) {
       await control.vacio()
-      const pend = control.reintentos()
+      const pend = control.reintentos().filter((t) => !t.sacado)
       if (!pend.length) break
       const busquedas = await this.cupo(pend)
       if (busquedas == null) { frenada = true; break }
       const forma = formas[v]
       control.reabrir(pend)
       try { olvidarEnIndice(this.o.indice, pend) } catch { /* sin permiso: lo saltearía */ }
-      this.anotar(T.vuelta(v + 1, forma, pend.length))
+      this.anotar(T.vuelta(v + 1, forma, pend.length)); this.o.registro?.napia('vuelta', { n: v + 1, forma, temas: pend.length })
       const reintentos: Reintento<R>[] = pend.map((t) => ({ fila: this.fila.get(t)!, vetados: control.vetadosDe(t), pref: forma === 'otroFormato' ? this.o.otroFormato : undefined, soloTitulo: forma === 'soloTitulo' }))
       const u = await this.una({ filas: [], reintentos, tracks: pend, busquedas, aFondo: forma === 'aFondo' })
       end = u.end
@@ -285,6 +255,7 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
     if (frenada) for (const t of this.base) if (enMarcha(t)) Object.assign(t, { state: 'cancelado', percent: null })
     await control.vacio()
     control.terminar()
+    this.o.registro?.napia('fin', { frenada, ...this.counts() })
     return { exitCode: end.exitCode, cancelled: end.cancelled }
   }
 
@@ -296,7 +267,7 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
     const { control } = this.o
     const l = this.o.lentitud ?? LENTITUD
     const espera = (this.o.atasco ?? ATASCO).espera
-    const v = new VigiaLentitud(l)
+    const v = new VigiaLentitud(l), cola = new VigiaCola(this.o.cola)
     const m = this.o.muestreo?.(r) ?? null
     const cuenta = contador(this.presupuesto, this.o.porBusqueda ?? 1)
     let desde: number | null = null
@@ -307,6 +278,8 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
         if (this.o.sinConexion?.()) r.progress.busquedaDudosa()
         if (this.o.frenar(r.progress.problem)) return
         v.anotar(tracks, ahora); m?.mirar(tracks)
+        // un tema clavado en la cola de alguien prueba otra copia, sin cortar la lista (cola.ts; solo por la conexión única)
+        if (r.porTema) for (const t of cola.aOtraCopia(tracks, ahora)) void r.tema(t.artist, t.title, 'otraFuente').then((ok) => { if (ok) { this.anotar(T.cola(`${t.artist} - ${t.title}`)); this.o.registro?.napia('otraCopia', { tema: `${t.artist} - ${t.title}`, de: t.fuente }) } })
         const marcha = tracks.filter(enMarcha)
         const malas = marcha.filter((t) => v.lenta(t, ahora) || (t.state === 'bajando' && !!m?.trucho(t)))
         if (!sinAvance(marcha, malas)) { desde = null; return }
@@ -317,7 +290,7 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
         const siguen = marcha.filter((t) => !malas.includes(t))
         for (const t of siguen) this.aRetomar.add(t)
         this.relevos.push({ motivo: 'atasco', at: ahora, malas: malas.map((t) => t.title), siguen: siguen.map((t) => t.title) })
-        this.anotar(T.atasco(malas.length, siguen.length))
+        this.anotar(T.atasco(malas.length, siguen.length)); this.o.registro?.napia('atasco', { malas: malas.map((t) => t.title), siguen: siguen.length })
         r.cortar(malas)
         resolve(true)
       }, l.cada)

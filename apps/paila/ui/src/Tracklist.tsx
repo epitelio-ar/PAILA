@@ -188,6 +188,9 @@ export default function Tracklist({ onStaged, embebido }: { onStaged: () => void
           <select value={id ?? ''} onChange={(e) => setId(Number(e.target.value))} style={{ maxWidth: 520 }}>
             {sets.map((s) => <option key={s.fileId} value={s.fileId}>{T.opcion(s.rel.split('/').pop() ?? '', s.minutes, s.madeAt ? s.found : null)}</option>)}
           </select>
+          {/* el botón al lado del set elegido: abajo de las casillas quedaba fuera de la vista en una notebook (pasada de diseño del
+              13/12, §4; seguía así en las capturas del 14/12). Las casillas valen igual: se leen al apretar */}
+          <Boton variant={t ? 'ghost' : undefined} disabled={id == null || !!job?.running} onClick={listen}>{t ? T.escucharDeNuevo : T.escucharSet}</Boton>
           {cur && <span className="muted small ellipsis" title={cur.rel}>{cur.why}</span>}
         </div>
       )}
@@ -197,10 +200,7 @@ export default function Tracklist({ onStaged, embebido }: { onStaged: () => void
         <Casilla checked={internet && can.acoustid} disabled={!can.acoustid} onChange={setInternet} label={T.buscarInternet}
           detail={can.acoustid ? T.acoustidDetalle(can.audd) : T.necesitaClave} info={T.internet} />
       </div>
-      <div className="row">
-        <Boton variant={t ? 'ghost' : undefined} disabled={id == null || !!job?.running} onClick={listen}>{t ? T.escucharDeNuevo : T.escucharSet}</Boton>
-        <span className="muted small">{T.unaHora} <Info tip={T.carpeta} /></span>
-      </div>
+      <p className="muted small">{T.unaHora} <Info tip={T.carpeta} /></p>
       {job && (job.running || !t) && <JobPanel job={job} unit="%"><CancelarTrabajo job={job} tipo="tracklist" /></JobPanel>}
       <audio ref={audio} onPlay={pausarReproductor} onEnded={() => setPlaying(null)} />
       {t && (

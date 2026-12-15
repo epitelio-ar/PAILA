@@ -11,6 +11,8 @@ import type { AcoustHit } from './online/sources'
 import type { AuddResult } from './online/audd'
 import { decideByAudd, decideByPrint, decideTrack, leads, relate, replaceLead, type Found, type OfficialTrack } from './official'
 import { cant, textos } from '@paila/shared/idioma'
+import { elegirGrabaciones } from './trackid-nombres'
+import { corregirPorHuella } from './official-huella'
 
 // los motivos que se ven en "para mirar a mano" (después de "Nombre oficial:" o "Internet:")
 const T = textos({
@@ -46,6 +48,13 @@ export function officialFindings(db: Db, rows: NameRow[]): Map<number, Found[]> 
   // se pregunta a la base solo por lo que está guardado (con muchos temas y poco buscado, casi nada)
   for (const s of [...REC_SOURCES, 'acoustid', 'audd'] as const) cache.known(s)
   const out = new Map<number, Found[]>()
+  const printDe = db.prepare('SELECT chromaprint FROM analysis WHERE file_id = ?')
+  const huella = (r: NameRow): Found[] => {
+    const cp = r.chromaprint ?? (r.hasPrint ? (printDe.get(r.id) as { chromaprint: string | null } | undefined)?.chromaprint : null)
+    const hits = cp && r.duration ? cache.get<AcoustHit[]>('acoustid', printKey(cp)) : null
+    const g = hits?.status === 'ok' && hits.data ? elegirGrabaciones(hits.data, r.duration!)[0] : undefined
+    return g?.artist && g.confidence === 'alta' ? corregirPorHuella({ artist: r.artist!, title: r.title! }, { artist: g.artist, title: g.title })?.found ?? [] : []
+  }
   const artistsOf = new Map<string, ArtistHit[]>()
   const artistHits = (name: string) => {
     const k = artistKey(name)
@@ -76,7 +85,9 @@ export function officialFindings(db: Db, rows: NameRow[]): Map<number, Found[]> 
     for (const s of REC_SOURCES) { const c = cache.get<RecHit[]>(s, recKey(r.artist, r.title)); if (c?.status === 'ok' && c.data) recs[s] = c.data }
     const artists = artistHits(mainArtist(r.artist))
     const d = decideTrack(t, { artists, recs })
-    if (d.found.length) out.set(r.id, d.found)
+    // lo que ninguna fuente confirmó por el nombre: la huella lo corrige si lo que suena también está en lo que dice (official-huella.ts)
+    const porSonido = d.confirmed ? [] : huella(r).filter((f) => !d.found.some((x) => x.field === f.field))
+    if (d.found.length || porSonido.length) out.set(r.id, [...d.found, ...porSonido])
     if (d.alias?.as) published.set(loose(d.alias.mb), d.alias.as)
     // lo que Deezer devolvió buscando este artista también dice cómo lo publica, aunque el título no coincida ("Gorgeus")
     for (const h of recs.deezer ?? []) for (const c of h.credit) {

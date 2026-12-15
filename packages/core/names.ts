@@ -4,6 +4,7 @@
 import { changeCase, stripJunk } from './tagactions'
 import { versionRe } from './versionwords'
 import { textos } from '@paila/shared/idioma'
+import { isPlaceholder } from '@paila/shared/relleno'
 
 // Los mismos nombres (artistas, carpetas) se comparan cientos de miles de veces en una biblioteca grande: se recuerdan.
 const folded = new Map<string, string>()
@@ -44,15 +45,13 @@ export const isSite = (v: string) =>
 /** ¿Es un código de catálogo de un sello ("AL046", "FUN007")? Va adelante en algunos nombres y no es el artista. */
 export const isCatalog = (v: string) => /^[A-Z]{2,6}\d{2,4}$/.test(v.trim())
 /**
- * Lo que pone un programa cuando no sabe ("Unknown Artist", "Álbum desconocido", "Album", "Untitled"). El Reproductor de Windows le
+ * Lo que pone un programa cuando no sabe ("Unknown Artist", "Álbum desconocido", "Album", "Untitled", "[unknown]"). El Reproductor de Windows le
  * pega la fecha, a veces cortada: "Álbum desconocido (03/05/2006 16:34:34)", "Álbum desconocido (14/12/2005". También cuenta
  * (punto 1 real del 24/10: Organizar armaba "El Bordo/2006 - Álbum desconocido (03_05_2006 16_34_34)/"). Lo usa también
  * core/albums.ts (realAlbum: Tapas, Discos completos, Duplicados y Géneros).
  */
-export const isPlaceholder = (v: string) =>
-  // "Track11", "Pista 12": un título que es un "no sé" (corrida supervisada de Ordenar, 13/11)
-  /^\s*(?:<?unknown(?: artist| album)?>?|(?:artista?|[áa]lbum) (?:desconocid[oa]|sconosciuto)|desconocid[oa]|artista sconosciuto|album|untitled|sin t[íi]tulo|track\s*\d{1,3}|pista\s*\d{1,3})\s*(?:\(.*)?$/i.test(v)
-  || /^\s*(?:unknown (?:artist|album)|(?:artista?|[áa]lbum) (?:desconocid[oa]|sconosciuto))\b/i.test(v) // con lo que venga después
+// los rellenos («[unknown]», «Unknown Artist», «-»…) viven en shared: la tabla y la ficha también los tratan como vacíos
+export { isPlaceholder } from '@paila/shared/relleno'
 
 /**
  * Limpia el nombre de un archivo (sin carpeta ni extensión) antes de leerle artista y título:

@@ -6,6 +6,25 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
      frases cortas que digan qué cambió y para qué sirve, sin jerga ni negritas (si hace falta una palabra técnica,
      explicarla). Lo que no le cambia nada a quien usa PAILA no va. Después: npm run version:subir -- X.Y.Z -->
 
+## 1.1.6 · 15/12/2026: NAPIA más rápida y más clara, y nombres corregidos por la huella
+
+- NAPIA ya no espera dos minutos entre una lista y otra: busca apenas puede, sin pasarse del límite de Soulseek.
+- Bajando muestra todo de un vistazo: cifras grandes que filtran (en curso, por bajar, llegaron, no se consiguieron) y todos los temas de la lista a la vista.
+- Un tema que espera su turno se puede sacar de la lista con una X.
+- Si alguien tiene a un tema en su cola un minuto sin empezar a mandarlo, NAPIA prueba con otra persona sin cortar la lista.
+- Mejorar calidad ya no se toma como un disco, y bajar la carpeta entera de un disco tiene un tope de 2 minutos.
+- Lo que no se pudo conseguir la vez anterior va al final de la lista.
+- Un solo archivo trucho ya no manda al fondo a todo lo que comparte esa persona, y el principio tranquilo de un tema largo no lo hace parecer trucho.
+- El Historial de NAPIA se puede borrar.
+- «Buscar de otra forma» busca el artista y las palabras clave del tema, sin exigir el título entero en el nombre del archivo.
+- NAPIA anota cómo fue cada bajada (cuánto tardó en encontrar, en la cola y bajando), para mejorar lo que más demora.
+- Los Ajustes de NAPIA tienen «Hecho con»: el crédito a sockseek y a Soulseek.NET, los programas libres que usa.
+- En PAILA, un FLAC hecho a partir de un MP3 igual al tuyo ya no figura como mejora: muestra la nota del tuyo y por qué.
+- Nombres oficiales usa la huella del sonido para corregir nombres mal puestos: artista y título al revés, el título metido dentro del artista o el título mal escrito.
+- La tabla de temas aprieta el texto antes de esconder una columna, y en modo cabina deja a la vista Grilla, BPM, tono y nota.
+- En Inicio, los temas que dejaste como están se ven en cada parte y se pueden devolver de a uno.
+- Los rellenos como «[unknown]» se ven vacíos en toda PAILA, y las carpetas que quedaron solo con la tapa aparecen para limpiar.
+
 ## 1.1.5 · 14/12/2026: Configuración ordenada, NAPIA rediseñada y tabla que entra en la notebook
 
 - Configuración está ordenada en siete categorías, con buscador. La barra de la izquierda entra entera en una notebook, sin mover nada.

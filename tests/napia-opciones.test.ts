@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
 import { buildArgs, CALIDAD_ARGS, RAPIDO } from '@paila/core/sockseek/args'
 import { A_FONDO } from '@paila/core/sockseek/otra-vuelta'
 import { ARGS_CARPETA, COLUMNA_CANTIDAD } from '@paila/core/sockseek/disco'
-import { aceptaComodin, aceptaCompartir, aceptaRegistro, aceptaConexion, aceptaDatos, aceptaRepetir } from '@paila/core/sockseek/config'
+import { aceptaComodin, aceptaCompartir, aceptaRegistro, aceptaConexion, aceptaDatos, aceptaRepetir, aceptaVentana } from '@paila/core/sockseek/config'
 import type { Calidad } from '@paila/shared/napia'
 
 const lista = (f: string) => new Set(fs.readFileSync(path.join(__dirname, 'fixtures', f), 'utf8').split(/\r?\n/).filter((l) => l.startsWith('--')))
@@ -62,7 +62,9 @@ describe('NAPIA: las opciones que se le pasan a sockseek existen', () => {
       && (!['--share', '--upload-slots', '--upload-speed-limit-kib', '--share-pause-file'].includes(o) || aceptaCompartir(version))
       && (o !== '--share-log' || aceptaRegistro(version))
       // --retry-starved y --search-gap son de la 3.1.0-napia.9 (las búsquedas a la vez)
-      && (!['--retry-starved', '--search-gap'].includes(o) || aceptaRepetir(version))))
+      && (!['--retry-starved', '--search-gap'].includes(o) || aceptaRepetir(version))
+      // --search-ledger es de la 3.1.0-napia.11 (la ventana de búsquedas que se recuerda)
+      && (o !== '--search-ledger' || aceptaVentana(version))))
       : version.startsWith('3.0.6') ? de306 : null
     for (const o of suya ?? []) expect(tiene.has(o), `${o} ya no está en la ayuda de sockseek ${version}: regenerar la lista`).toBe(true)
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'napia-opciones-'))

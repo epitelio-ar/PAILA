@@ -15,7 +15,7 @@ import { findFfmpeg } from '@paila/core/probe'
 import type { SockseekRun } from '@paila/core/sockseek/run'
 import type { Destino, EdicionDisco, IntentoCarpeta, NapiaList, NapiaOptions, SockseekInfo, TandaItem } from '@paila/shared/napia'
 import type { Revisor } from './calidad'
-import { correr, extraArgs, motorDe } from './correr'
+import { correr, extraArgs, motorDe, ventanaDe } from './correr'
 import path from 'node:path'
 import { tropiezoNapia } from './notas'
 import { agente } from '@paila/core/online/agente'
@@ -46,7 +46,8 @@ export function registerDisco(d: DiscoDeps) {
   pedido('napia:discografia', (_e, artista: string) => discografia(String(artista), pedir))
   pedido('napia:temasDeDisco', (_e, d: DiscoDelArtista, artista: string) => temasDeDisco(d, String(artista), pedir))
   let run: SockseekRun | null = null, cortado = false
-  // los discos de una lista común de los que hay que bajar varios temas (core/sockseek/disco-correr.ts, discosDeLista)
+  // los discos de una lista común de los que hay que bajar varios temas (core/sockseek/disco-correr.ts, discosDeLista; sin los que
+  // vienen a reemplazar una copia tuya)
   const discos = (it: TandaItem) => { if (it.list.disco) return []; try { return discosDeLista(d.filas(it.list), MINIMO_DISCO) } catch { return [] } }
   return {
     /** ¿Es un disco al que todavía no se le probó la carpeta entera? */
@@ -61,7 +62,7 @@ export function registerDisco(d: DiscoDeps) {
         const deps: CarpetaDeps = {
           datos: app.getPath('userData'), carpeta: folder,
           // `avance`: lo que va contando sockseek, para que la lista diga en qué está (disco-correr.ts, faseDeCorrida)
-          correr: (csv, trabajo, indice, avance) => (run = correr(i.exe!, [...buildArgs({ csvPath: csv, outputDir: trabajo, options: o, freno: i.freno, comodin: i.comodin, repite: i.repite, datos: i.datos, notas: d.notas, indexPath: indice, sinAcciones: true }), ...ARGS_CARPETA, ...extraArgs()], [], () => { if (run) avance?.(run.progress) }, { version: i.version, motor: motorDe(i.exe!, i.config, { version: i.version }) })),
+          correr: (csv, trabajo, indice, avance) => (run = correr(i.exe!, [...buildArgs({ csvPath: csv, outputDir: trabajo, options: o, freno: i.freno, comodin: i.comodin, repite: i.repite, datos: i.datos, notas: d.notas, indexPath: indice, sinAcciones: true, ventana: ventanaDe(i.version) }), ...ARGS_CARPETA, ...extraArgs()], [], () => { if (run) avance?.(run.progress) }, { version: i.version, motor: motorDe(i.exe!, i.config, { version: i.version }) })),
           revisar: d.revisor.revisar ? (f) => d.revisor.revisar!(f, o) : null,
           arreglar: o.arreglarNombres !== false ? (p, f) => arreglarArchivo(ffmpeg, p, f) : undefined,
           cortado: () => cortado,

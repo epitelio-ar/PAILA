@@ -31,7 +31,18 @@ export interface CarpetaDeps {
   cortado?: () => boolean
   /** Lo que se va viendo ("Buscando la carpeta entera…", "3 de 12 llegaron"). */
   onCambio?: (i: IntentoCarpeta) => void
+  /** Cuánto se espera a que alguien empiece a mandar la carpeta (ESPERA_CARPETA_MS; los tests lo achican). */
+  esperaMs?: number
 }
+
+/**
+ * Cuánto se espera a que alguien empiece a mandar la carpeta entera. Pasado eso, se deja y la lista sigue tema por tema (el autor,
+ * 15/12: «se clava en uno o dos»: era la cola de quien tenía el disco, 21.747 antes, y en los tropiezos del 14 y 15/12 la carpeta
+ * entera no trajo nada ni una vez). Buscar y que empiece a llegar, cuando hay alguien libre, tarda menos de un minuto.
+ */
+export const ESPERA_CARPETA_MS = 120_000
+/** En una lista común, después de tantos discos seguidos sin que llegue nada, el resto va directo tema por tema. */
+export const CARPETAS_SIN_SUERTE = 2
 
 /** Lo que cuenta la corrida de sockseek de la carpeta (su Progress). */
 export interface AvanceCarpeta { tracks: TrackProgress[]; problem: RunStatus['problem'] }
@@ -93,10 +104,14 @@ export async function bajarCarpetaEntera(list: NapiaList, d: CarpetaDeps): Promi
  * búsqueda en vez de una por tema, y todos salen de la misma edición (no se mezcla el original con un remaster o un vivo). Lo que no
  * está en la carpeta, o llega trucho, se baja después tema por tema, como siempre.
  */
-export function discosDeLista(tracks: { artist: string; title: string; album: string | null; duration: number | null }[], minimo = 4): PedidoCarpeta[] {
+export function discosDeLista(tracks: { artist: string; title: string; album: string | null; duration: number | null; reemplaza?: unknown }[], minimo = 4): PedidoCarpeta[] {
   const grupos = new Map<string, PedidoCarpeta>()
   for (const t of tracks) {
     if (!t.album?.trim() || !t.artist.trim() || /^various|^varios/i.test(t.artist)) continue
+    // el que viene a reemplazar una copia tuya (la lista de mejorar calidad de PAILA) es un tema suelto con su copia a superar: la
+    // carpeta de su disco no hace falta, y con 800 temas eran decenas de discos que frenaban la lista entera (el autor, 15/12: «toma
+    // como disco entero la lista de PAILA mejorar calidad», «se clava en uno o dos»)
+    if (t.reemplaza) continue
     // el artista principal: "Ariana Grande feat. Missy Elliott" es del disco de Ariana Grande
     const artista = t.artist.split(/\s+(?:feat\.?|ft\.?|featuring|con|with|x|&)\s+|\s*,\s*/i)[0].trim() || t.artist
     // el mismo disco aunque unos temas digan «(Deluxe)», «(Remastered 2011)» o «[Expanded]»: sin eso, se partía en grupos de menos de `minimo`
@@ -113,9 +128,12 @@ export function discosDeLista(tracks: { artist: string; title: string; album: st
 export async function bajarCarpetasDeLista(list: NapiaList, discos: PedidoCarpeta[], d: CarpetaDeps): Promise<IntentoCarpeta> {
   const intento: IntentoCarpeta = { llegaron: 0, truchos: 0, de: discos.reduce((a, g) => a + g.temas.length, 0) }
   d.onCambio?.(intento)
+  let seguidas = 0
   for (const g of discos) {
-    if (d.cortado?.()) break
+    if (d.cortado?.() || seguidas >= CARPETAS_SIN_SUERTE) break
+    const antes = intento.llegaron
     await unaCarpeta(list.name, g, d, intento)
+    seguidas = intento.llegaron > antes ? 0 : seguidas + 1
   }
   return intento
 }
@@ -133,23 +151,27 @@ async function unaCarpeta(lista: string, g: PedidoCarpeta, d: CarpetaDeps, inten
   } finally { delete intento.fase; d.onCambio?.({ ...intento }) }
 }
 
-async function unNombre(lista: string, g: PedidoCarpeta, d: CarpetaDeps, intento: IntentoCarpeta, otroNombre = false): Promise<'cortada' | 'vacia' | 'encontrada' | 'llego'> {
+async function unNombre(lista: string, g: PedidoCarpeta, d: CarpetaDeps, intento: IntentoCarpeta, otroNombre = false): Promise<'cortada' | 'vacia' | 'encontrada' | 'llego' | 'tarde'> {
   const nombre = `${nombreDisco(g.artista, g.titulo)} - carpeta entera`
   const rt = rutasTrabajo(d.datos, nombre)
   fs.mkdirSync(rt.carpeta, { recursive: true }); fs.mkdirSync(path.dirname(rt.indice), { recursive: true })
   const csv = path.join(d.datos, 'listas', `${nombre}.csv`)
   fs.mkdirSync(path.dirname(csv), { recursive: true })
   fs.writeFileSync(csv, filaCarpeta(g.artista, g.titulo, g.cantidad))
-  let encontrada = false
+  let encontrada = false, empezo = false, tarde = false
   const fase = (p: AvanceCarpeta | null) => {
     if (p?.tracks.some((t) => t.fuente || t.state === 'bajando')) encontrada = true
     const f = faseDeCorrida(p, g.artista, otroNombre)
+    if (f.tipo === 'bajando') empezo = true
     if (!igual(intento.fase, f)) { intento.fase = f; d.onCambio?.({ ...intento }) }
   }
   fase(null)
   const r = d.correr(csv, rt.trabajo, rt.indice, fase)
-  const fin = await r.done
+  // si en ESPERA_CARPETA_MS nadie empezó a mandarla (la cola de quien la tiene, el turno para buscar), se deja: sigue tema por tema
+  const reloj = setTimeout(() => { if (!empezo) { tarde = true; void r.cancel() } }, d.esperaMs ?? ESPERA_CARPETA_MS)
+  const fin = await r.done.finally(() => clearTimeout(reloj))
   try {
+    if (tarde && !d.cortado?.()) { for (const x of [rt.carpeta, rt.indice, csv]) fs.rmSync(x, { recursive: true, force: true }); return 'tarde' }
     if (fin.cancelled || d.cortado?.()) return 'cortada'
     const llegados = audios(rt.carpeta)
     if (!llegados.length) return encontrada ? 'encontrada' : 'vacia'

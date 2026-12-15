@@ -18,10 +18,13 @@ describe('lo que nadie tenía se recuerda 14 días', () => {
     expect(Object.keys(leerNadie(f, HOY + 13 * DIA))).toEqual(['malpaso|simple'])
     expect(leerNadie(f, HOY + OLVIDAR_DIAS * DIA)).toEqual({})
   })
-  it('si después llega, se olvida; y «fallo» (no se pudo buscar) no cuenta como nadie lo tiene', () => {
+  it('si después llega, se olvida; lo que no se pudo bajar o llegó sin servir también va al final (15/12)', () => {
     const f = archivo()
-    recordarNadie(f, [t('Malpaso', 'Simple'), t('Malpaso', 'Avanzar', 'fallo')], HOY)
-    expect(Object.keys(leerNadie(f, HOY))).toEqual(['malpaso|simple'])
+    // El autor, 15/12: al mandar mejorar calidad desde PAILA, «arrancaba con los que ya había fallado uno tras otro»
+    const trucho = { ...t('Malpaso', 'Falso', 'bajado'), calidad: { estado: 'soloFalsa' } }
+    recordarNadie(f, [t('Malpaso', 'Simple'), t('Malpaso', 'Avanzar', 'fallo'), trucho, t('Malpaso', 'Bien', 'bajado')], HOY)
+    expect(Object.keys(leerNadie(f, HOY)).sort()).toEqual(['malpaso|avanzar', 'malpaso|falso', 'malpaso|simple'])
+    recordarNadie(f, [t('Malpaso', 'Avanzar', 'bajado'), t('Malpaso', 'Falso', 'bajado')], HOY + DIA)
     recordarNadie(f, [t('Malpaso', 'Simple', 'bajado')], HOY + DIA)
     expect(leerNadie(f, HOY + DIA)).toEqual({})
   })

@@ -62,7 +62,7 @@ async function sockseek(salida) {
       if (sha(dest) !== f.sha256) throw new Error(`${f.repo} ${f.commit} no es el fijado (huella ${sha(dest)}): ver apps/napia/sockseek-freno/ACTUALIZAR.md`)
     }
     const freno = path.join(raiz, 'apps', 'napia', 'sockseek-freno')
-    for (const f of ['freno.patch', 'conexion.patch', 'compartir.patch', 'clave.patch', 'elegir.patch', 'busquedas.patch', 'armar.ps1', 'armar.sh', 'LEEME.md', 'ACTUALIZAR.md']) fs.copyFileSync(path.join(freno, f), path.join(dir, f))
+    for (const f of ['freno.patch', 'conexion.patch', 'compartir.patch', 'clave.patch', 'elegir.patch', 'busquedas.patch', 'ritmo.patch', 'armar.ps1', 'armar.sh', 'LEEME.md', 'ACTUALIZAR.md']) fs.copyFileSync(path.join(freno, f), path.join(dir, f))
     for (const f of fs.readdirSync(path.join(raiz, 'apps', 'napia', 'recursos', 'sockseek')).filter((f) => f.endsWith('.txt'))) {
       fs.copyFileSync(path.join(raiz, 'apps', 'napia', 'recursos', 'sockseek', f), path.join(dir, f))
     }
@@ -89,7 +89,7 @@ ffmpeg-6.1.1-gyan-configuracion.txt
 sockseek-napia-fuente.tar.gz
   El sockseek con freno de NAPIA (versión ${VERSION_SOCKSEEK}): sockseek 3.1.0 y Soulseek.NET 10.0.2 sin tocar (commits
   ${SOCKSEEK_FIJADO.sockseek.commit} y ${SOCKSEEK_FIJADO.soulseekNet.commit}), los parches freno.patch,
-  conexion.patch, compartir.patch, clave.patch, elegir.patch y busquedas.patch que les aplica PAILA, los scripts que lo arman (armar.ps1 en Windows, armar.sh en Mac) y sus licencias.
+  conexion.patch, compartir.patch, clave.patch, elegir.patch, busquedas.patch y ritmo.patch que les aplica PAILA, los scripts que lo arman (armar.ps1 en Windows, armar.sh en Mac) y sus licencias.
 
 ${SUMAS}: la huella de cada archivo.
 `

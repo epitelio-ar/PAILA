@@ -38,7 +38,8 @@ const cortar = Number(opt('--cortar')) || 0
 const CARPETA = path.join('docs', 'pruebas', `napia-calidad-${new Date().toISOString().slice(0, 10)}`)
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** Que se vea el paso 3 (las cifras y los temas), no el principio de la pantalla. */
-const alPaso3 = "document.querySelector('.cifras')?.scrollIntoView({ block: 'start' }); 0"
+// desde el 14/12 la bajada está en la sección Bajando del menú
+const alPaso3 = "[...document.querySelectorAll('nav button, .napia-menu button, button')].find((b) => /^\\s*(Bajando|Downloading)(?!\\p{L})/u.test(b.textContent ?? ''))?.click(); 0"
 
 const raiz = process.env.PAILA_TRABAJO ?? 'D:\\PAILA-trabajo'
 const base = path.join(raiz, `napia-calidad-${Date.now().toString(36)}`)
@@ -109,7 +110,7 @@ try {
     for (const l of s.log) if (l.startsWith('[napia]') || /ranked last as doubtful/.test(l)) lineas.add(l)
     const q = s.calidad
     console.log(`${Math.round((Date.now() - t0) / 1000)} s · ${s.counts.bajado} bajados · revisando ${q?.revisando ?? 0} · truchos ${q?.descartados ?? 0} · reemplazados ${q?.reemplazados ?? 0}${q?.buscandoOtra ? ' · buscando otra fuente' : ''}`)
-    if (!vistaCaptura && (q?.buscandoOtra || (q?.descartados ?? 0) > 0)) { vistaCaptura = true; await app.js(alPaso3); await app.captura(path.join(CARPETA, `${capturas}-durante.png`)) }
+    if (!vistaCaptura && (q?.buscandoOtra || (q?.descartados ?? 0) > 0)) { vistaCaptura = true; await app.js(alPaso3); await espera(600); await app.captura(path.join(CARPETA, `${capturas}-durante.png`)) }
     if (s.finished && !s.running) break
     if (Date.now() - t0 > 40 * 60_000) { console.log('Más de 40 minutos: se corta.'); await app.js('window.napia.cancel()'); }
     // --cortar: como «Cortar» a los N segundos; la respuesta tiene que llegar con la lista ya cerrada (revisión e historial incluidos)
@@ -121,6 +122,7 @@ try {
   if (opt('--metricas')) console.log('Métricas:', JSON.stringify(metricas.guardar(opt('--metricas')!, s, { lista: lista ?? 'falso' })))
   await espera(1500)
   await app.js(alPaso3)
+  await espera(600)
   await app.captura(path.join(CARPETA, `${capturas}-bajada.png`))
   // --uso-real: también las opciones (la casilla de los nombres y la de saltear, con su texto nuevo)
   if (args.includes('--uso-real')) { await app.js("document.querySelector('.calidades')?.scrollIntoView({ block: 'center' }); 0"); await espera(500); await app.captura(path.join(CARPETA, `${capturas}-opciones.png`)) }

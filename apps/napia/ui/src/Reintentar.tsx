@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react'
 import { Boton, Info, Pildora, Ventana, Cargando } from '@paila/diseno'
 import type { Busqueda, EntradaHistorial, FormasDeBuscar, TandaEstado, Variante } from '@paila/shared/napia'
-import { deLoEscrito } from '@paila/shared/napia'
+import { deLoEscrito, rondaDe } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
 import { TIP, n } from './textos'
 import { TC } from './Calidad'
@@ -63,16 +63,22 @@ export default function Reintentar({ para, running, onClose, onListo, onDisco }:
     void window.napia.variantes(temas.map((t) => ({ artist: t.artist, title: t.title }))).then((v) => setOriginales(v.map((o) => o.find((x) => x.tipo === 'original') ?? null)))
   }, [para])
 
-  const sumar = async (bs: { i: number; b: Busqueda }[]) => {
+  const sumar = async (bs: { i: number; b: Busqueda & { ronda?: number } }[]) => {
     if (!bs.length) return
     setOcupado(true); setError(null)
     try {
-      const tracks = bs.map(({ b }) => ({ artist: b.artist, title: b.title, album: null, duration: null }))
-      // idioma-ok (dato que va al proceso principal, no se muestra así)
-      let t = await window.napia.sumarATanda({ name: para.nombre, source: 'Otra búsqueda', tracks, skipped: [] }, true)
+      // de a una lista por ronda: cada ronda va con sus opciones de sockseek (rondaDe: palabras sueltas, sin pedir el título entero)
+      const porRonda = new Map<number | undefined, typeof bs>()
+      for (const x of bs) { const f = formas?.[x.i], r = rondaDe(x.b, f ? { texto: f.armada, ronda: f.armadaRonda } : undefined); porRonda.set(r, [...(porRonda.get(r) ?? []), x]) }
+      let t: TandaEstado | null = null
+      for (const [ronda, grupo] of porRonda) {
+        const tracks = grupo.map(({ b }) => ({ artist: b.artist, title: b.title, album: null, duration: null }))
+        // idioma-ok (dato que va al proceso principal, no se muestra así)
+        t = await window.napia.sumarATanda({ name: para.nombre, source: 'Otra búsqueda', tracks, skipped: [] }, true, ronda)
+      }
       if (!running) { await window.napia.start(); t = await window.napia.tanda() }
       setSumados((s) => new Set([...s, ...bs.map((x) => x.i)]))
-      if (sumados.size + bs.length >= para.faltan.length) onListo(t)
+      if (t && sumados.size + bs.length >= para.faltan.length) onListo(t)
     } catch (e) { setError((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) }
     setOcupado(false)
   }

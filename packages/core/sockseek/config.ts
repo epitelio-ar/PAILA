@@ -78,6 +78,17 @@ export function aceptaRepetir(version: string | null): boolean {
   return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 9)
 }
 
+/**
+ * Cuenta el límite de búsquedas de Soulseek como lo cuenta el servidor y lo recuerda entre corridas (`--search-ledger <archivo>`,
+ * desde 3.1.0-napia.11, 15/12/2026; ritmo.patch): las últimas 34 en los últimos 220 s, anotadas en un archivo. Con eso NAPIA no
+ * tiene que esperar el cupo antes de cada lista (presupuesto.ts): hasta la 1.1.5 esperaba hasta 2 minutos entre listas seguidas
+ * porque cada sockseek empezaba a contar de cero y renovaba su cupo de golpe.
+ */
+export function aceptaVentana(version: string | null): boolean {
+  const m = /^3\.1\.(\d+)-napia\.(\d+)/i.exec(version ?? '')
+  return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 11)
+}
+
 /** Si sockseek anota cada subida terminada (--share-log, desde la napia.7; compartir.patch). */
 export function aceptaRegistro(version: string | null): boolean {
   const m = /^3\.1\.(\d+)-napia\.(\d+)/i.exec(version ?? '')

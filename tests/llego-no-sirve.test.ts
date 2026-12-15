@@ -1,10 +1,12 @@
 // «Lo que llegó» (Bandeja) sin sinsentidos (el autor, 14/12): decía «es el mismo audio que Chica Brasileña.mp3, pero no sirve:
 // dura distinto, 146 s el tuyo y 148 s el nuevo (puede ser otra versión o estar cortado)» de un FLAC F → A que era justo lo que
 // quería reemplazar. Una sola vara de duración (core/better.ts, compararDuracion) para la Bandeja, NAPIA, Duplicados, «Mejorar
-// esta playlist» y la comparación a mano; textos con dirección; y un «no sirve» con la nota que sube lo dice.
+// esta playlist» y la comparación a mano; textos con dirección; y un «no sirve» con la nota que sube lo dice. El 15/12: un FLAC
+// hecho de tu MP3 mostraba «F → A (Calidad CD real)»: su nota es la del tuyo (core/inbox-verificar.ts).
 import { describe, expect, it } from 'vitest'
 import { compararDuracion, duraDistinto, mejorNota } from '@paila/core/better'
 import { verify } from '@paila/core/inboxflow'
+import { hechoDelTuyo } from '@paila/core/inbox-verificar'
 import { T } from '@paila/core/inboxflow.textos'
 import { esMejor } from '@paila/core/sockseek/calidad'
 import { compararHuellas } from '@paila/core/sockseek/huella'
@@ -88,6 +90,17 @@ describe('Bandeja: un «no sirve» con la nota que sube lo explica', () => {
     const why = T.noSirve('Chica Brasileña.mp3', r.problems.join(' '), mejorNota(r.newGrade, r.oldGrade))
     expect(why).toMatch(/^Es el mismo audio que «Chica Brasileña\.mp3» y tiene mejor nota, pero no conviene reemplazarlo: El archivo nuevo tiene cortes/)
     expect(T.noSirve('x.mp3', 'No es mejor: …', false)).toMatch(/^Es el mismo audio que «x\.mp3», pero no sirve: /)
+  })
+  it('hecho de un archivo como el tuyo: la nota del nuevo es la del tuyo, no la «A» del análisis (el autor, 15/12: «¿la A se equivoca o qué?»)', () => {
+    // espectros de 128 puntos (0–22 kHz): el tuyo corta en 18,2 kHz y el nuevo suma casi nada arriba (como «Cruz diablo», 20/10)
+    const mp3 = Array.from({ length: 128 }, (_, i) => (i < 106 ? -60 : -150))
+    const r = verify({ ...old(), cutoff: 18249, spectrum: mp3 }, cand({ spectrum: mp3.map((x, i) => (i < 106 ? x : -122)) }), { mismoAudio: true })
+    expect(r).toMatchObject({ ok: false, newGrade: 'F', oldGrade: 'F', newLabel: 'hecho de un archivo como el tuyo' })
+    expect(T.noSirve('x.mp3', r.problems.join(' '), mejorNota(r.newGrade, r.oldGrade))).toMatch(/pero no sirve: Parece hecho a partir de un archivo como el tuyo/)
+    // lo revisado antes guardó la «A»: se corrige al leerlo
+    const viejo = { ...r, newGrade: 'A', newLabel: 'Calidad CD real' }
+    hechoDelTuyo(viejo)
+    expect(viejo).toMatchObject({ newGrade: 'F', newLabel: 'hecho de un archivo como el tuyo' })
   })
 })
 

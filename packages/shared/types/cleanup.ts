@@ -66,7 +66,7 @@ export interface DupItem { id: number; rel: string; ext: string; size: number; k
   cutoff?: number | null; encoder?: string | null; sampleRate?: number | null }
 
 export interface SpaceNode { n: string; b: number; c: number; g: Record<string, number>; f: Record<string, number>; id?: number; ch?: SpaceNode[] }
-export interface JunkFile { rel: string; rootId: number; size: number; kind: 'video' | 'comprimido' | 'basura' | 'imagen' | 'lista' | 'proyecto'; why: string }
+export interface JunkFile { rel: string; rootId: number; size: number; kind: 'video' | 'comprimido' | 'basura' | 'imagen' | 'tapaSola' | 'lista' | 'proyecto'; why: string }
 /** `emptyDirs`: las carpetas vacías, de la más adentro a la de afuera (se pueden sacar: core/emptydirs.ts). */
 export interface JunkReport { files: JunkFile[]; emptyDirs: { rootId: number; rel: string }[]; byKind: Record<string, { count: number; bytes: number }> }
 /** `wavAiff.inRekordbox`: cuántos de esos están en Rekordbox (pasar a FLAC les cambia la extensión: lo avisa Espacio). */

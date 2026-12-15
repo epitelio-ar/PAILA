@@ -3,19 +3,26 @@
 import type { Grade, Track } from './types'
 import { generoPrincipal } from './generos'
 import { esMala, type NotaDesde } from './nota-mala'
+import { isPlaceholder } from './relleno'
 
 export const fileName = (t: Track) => t.rel.slice(t.rel.lastIndexOf('/') + 1)
 export const folder = (t: Track) => (t.rel.includes('/') ? t.rel.slice(0, t.rel.lastIndexOf('/')) : '')
 const baseName = (t: Track) => fileName(t).replace(/\.[^.]+$/, '')
 
-/** Título y artista a mostrar. Si faltan tags, se usan del nombre del archivo (y se avisa). */
+/** Un tag que es un relleno («[unknown]», «Unknown Artist», «-») se muestra como vacío. */
+const sirve = (v: string | null | undefined) => (v && !isPlaceholder(v) ? v : '')
+
+/** Título y artista a mostrar. Si faltan tags (o son rellenos), se usan del nombre del archivo (y se avisa). */
 export function display(t: Track): { artist: string; title: string; fromName: boolean } {
-  const artist = t.artist || t.albumArtist || ''
-  if (t.title && artist) return { artist, title: t.title, fromName: false }
+  const artist = sirve(t.artist) || sirve(t.albumArtist)
+  const title = sirve(t.title)
+  if (title && artist) return { artist, title, fromName: false }
   const s = baseName(t).replace(/_/g, ' ').replace(/^\(?\d{1,3}\)?\s*[-.)]?\s*/, '')
   const m = s.match(/^(.+?)\s+-\s+(.+)$/)
-  if (m && !artist) return { artist: m[1], title: t.title || m[2], fromName: true }
-  return { artist, title: t.title || s, fromName: !t.title }
+  if (m && !artist) return { artist: m[1], title: title || m[2], fromName: true }
+  // falta solo el título y el nombre es «Artista - Título» con el mismo artista: el título es lo de después del guion
+  if (m && !title && m[1].trim().toLowerCase() === artist.trim().toLowerCase()) return { artist, title: m[2], fromName: true }
+  return { artist, title: title || s, fromName: !title }
 }
 
 export function format(t: Track): string {

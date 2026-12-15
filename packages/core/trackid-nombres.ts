@@ -13,7 +13,7 @@ import type { TrackIdGuess } from '@paila/shared/types'
 export const ACOUSTID_MIN = 0.6
 
 /** Un artista que no dice nada (vacío, «Unknown Artist», «[unknown]» de MusicBrainz, «Various Artists»). */
-const artistaVacio = (a: string | null) => !a?.trim() || isPlaceholder(a) || /^\[unknown\]$/i.test(a.trim()) || isVarious(a)
+const artistaVacio = (a: string | null) => !a?.trim() || isPlaceholder(a) || isVarious(a)
 /**
  * ¿El nombre que tiene en la base NO dice qué tema es? Sin título o con uno de relleno («Track 5», «Pista 12», «Unknown»),
  * o sin un artista de verdad («Unknown Artist - I Wish», «[unknown] - Sometimes»). «Las Pastillas del Abuelo - Track 5»

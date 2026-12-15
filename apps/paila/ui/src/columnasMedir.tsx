@@ -7,7 +7,7 @@ import type { Track } from '@paila/shared/types'
 import type { SortKey } from '@paila/shared/trackinfo'
 import { Icon } from './icons'
 import { TEMA, type Column } from './columnasTabla'
-import { CARACTERES_MIN, CRECE, PRIORIDAD, PRIORIDAD_A_MANO, repartir, type Reparto } from './columnasReparto'
+import { CARACTERES_APRETADO, CARACTERES_MIN, CRECE, PRIORIDAD, PRIORIDAD_A_MANO, PRIORIDAD_CLAVE, repartir, type Reparto } from './columnasReparto'
 import { T } from './TrackTable.textos'
 
 const BASE: Track = {
@@ -65,6 +65,8 @@ interface Opciones {
   ordenadaPor: SortKey
   /** Las columnas de fábrica (las demás las agregó la persona: pasan adelante al esconder). */
   deFabrica: Set<SortKey>
+  /** Las columnas clave del modo (cabina o no): se esconden al final. */
+  claves: readonly string[]
   /** Lo que cambia la letra o los textos: estilo, cabina, densidad, idioma. */
   clave: string
 }
@@ -136,13 +138,16 @@ export function useAnchoColumnas(cols: Column[], o: Opciones): Ancho {
       const flecha = c.key === o.ordenadaPor || (c === TEMA && o.ordenadaPor === 'artist') ? mins.arrow : 0
       const cab = (mins.cab.get(c.key) ?? 0) + flecha
       const medido = mins.cont.get(c.key) ?? { min: 0, corto: 0 }
+      const k = c === TEMA ? 'title' : c.key, min = Math.max(cab, medido.min)
+      const apretado = CARACTERES_APRETADO[k] && CARACTERES_MIN[k] ? Math.max(cab, Math.round((medido.min * CARACTERES_APRETADO[k]) / CARACTERES_MIN[k])) : undefined
+      const base = o.deFabrica.has(c.key) ? PRIORIDAD[c.key] ?? 50 : Math.max(PRIORIDAD_A_MANO, PRIORIDAD[c.key] ?? 0)
       return {
-        key: c.key, min: Math.max(cab, medido.min), minCorto: medido.corto < medido.min ? Math.max(cab, medido.corto) : undefined,
-        crece: CRECE[c.key] ?? 0, prioridad: o.deFabrica.has(c.key) ? PRIORIDAD[c.key] ?? 50 : Math.max(PRIORIDAD_A_MANO, PRIORIDAD[c.key] ?? 0),
+        key: c.key, min, minCorto: medido.corto < medido.min ? Math.max(cab, medido.corto) : undefined, minApretado: apretado != null && apretado < min ? apretado : undefined,
+        crece: CRECE[c.key] ?? 0, prioridad: o.claves.includes(c.key) ? Math.max(base, PRIORIDAD_CLAVE) : base,
       }
     })
     return repartir(specs, lugar, o.tapaW + 30, mins.aviso - 30)
-  }, [mins, lugar, cols, o.ordenadaPor, o.deFabrica, o.tapaW])
+  }, [mins, lugar, cols, o.ordenadaPor, o.deFabrica, o.tapaW, o.claves])
 
   const molde = reparto ? cols.filter((c) => reparto.anchos.has(c.key)).map((c) => `${reparto.anchos.get(c.key)}px`).join(' ') : null
   return { molde, reparto, medir: <div className="medir-cols" ref={caja} aria-hidden><Medidas cols={cols} /></div> }

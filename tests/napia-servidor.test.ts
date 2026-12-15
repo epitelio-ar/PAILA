@@ -1,13 +1,12 @@
 // La conexión única de NAPIA (core/sockseek/servidor.ts): prende `sockseek daemon` una vez, le da a cada trabajo su número,
-// lo cancela en el servidor, y si no arranca, lo echan o se cae dos veces, devuelve null (la forma de siempre). Primero con un
-// servidor de mentira (sin procesos); después, si está el sockseek de NAPIA 3.1.0-napia.4, de verdad en modo simulado
-// (--mock-files-dir: archivos de la PC en vez de Soulseek, sin cuenta ni internet).
+// lo cancela en el servidor, y si no arranca, lo echan o se cae dos veces, devuelve null (la forma de siempre). Con un
+// servidor de mentira (sin procesos). De verdad, en modo simulado: tests/napia-servidor-real.test.ts.
 import { EventEmitter } from 'node:events'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
-import { spawnSync, type ChildProcess } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { ServidorSockseek, adentroDe, ambiente, argsMotor, hechoDe, sinComandos, type EstadoServidor } from '@paila/core/sockseek/servidor'
 import { SockseekRun } from '@paila/core/sockseek/run'
@@ -19,7 +18,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'napia-servidor-'))
  * rechaza lo que no trae la clave con la que se lo prendió (`pideClave: false`: uno viejo, que no la pide). `adentro`: qué dice
  * /api/server/status de la conexión con Soulseek (`estado`: lo que contesta entero, para ver cada estado de la conexión; undefined: un error).
  */
-function mentira(o: { contesta?: boolean; pideClave?: boolean; adentro?: boolean; estado?: () => unknown } = {}) {
+function mentira(o: { contesta?: boolean; pideClave?: boolean; adentro?: boolean; estado?: () => unknown; jobs?: unknown[] } = {}) {
   const hijos: (ChildProcess & { stdout: PassThrough })[] = [], pedidos: string[] = [], muertos: number[] = [], avisos: EstadoServidor[] = [], claves: (string | undefined)[] = []
   let pid = 1000
   const spawn = ((_exe: string, args: string[], opts: { env?: NodeJS.ProcessEnv }) => {
@@ -37,6 +36,8 @@ function mentira(o: { contesta?: boolean; pideClave?: boolean; adentro?: boolean
       const e = o.estado ? o.estado() : { soulseekClient: { isReady: !!o.adentro } }
       return e === undefined ? { ok: false, status: 500, json: async () => ({}) } : { ok: true, json: async () => e }
     }
+    if (new URL(url).pathname === '/api/jobs' && o.jobs) return { ok: true, json: async () => o.jobs }
+    if (/^\/api\/jobs\/[^/]+\/(cancel|next-candidate)$/.test(new URL(url).pathname) && !(o.jobs ?? []).some((j) => new URL(url).pathname.includes((j as { jobId: string }).jobId))) return { ok: false, status: 404, json: async () => ({}) }
     return { ok: true, json: async () => ({}) }
   }) as never
   const matar = (p: number) => { muertos.push(p); const h = hijos.find((x) => x.pid === p); if (h) setImmediate(() => h.emit('close', 1)) }
@@ -256,38 +257,6 @@ describe('el servidor de sockseek de NAPIA', () => {
   })
 })
 
-// el sockseek de NAPIA con la conexión única, si está en esta PC (lo arma apps/napia/sockseek-freno/armar.ps1)
-const EXE = process.platform !== 'win32' ? null : [
-  process.env.NAPIA_SOCKSEEK,
-  path.join(__dirname, '..', 'apps', 'napia', 'recursos', 'sockseek', 'sockseek.exe'),
-].find((f): f is string => !!f && fs.existsSync(f) && /-napia\.([6-9]|\d\d)/.test(spawnSync(f, ['--version'], { encoding: 'utf8', timeout: 60_000 }).stdout ?? '')) ?? null
-
-describe.skipIf(!EXE)('de verdad, en modo simulado', () => {
-  it('baja una lista por el servidor, la cancela y lo apaga sin dejar procesos', async () => {
-    const carpeta = tmp(), musica = path.join(carpeta, 'red', 'alguien'), salida = path.join(carpeta, 'bajadas')
-    fs.mkdirSync(musica, { recursive: true })
-    for (const t of ['Uno', 'Dos']) fs.writeFileSync(path.join(musica, `Prueba - ${t}.mp3`), Buffer.alloc(200_000, 1))
-    const s = new ServidorSockseek({ carpeta })
-    const base = await s.url({ exe: EXE!, extra: ['--no-config', '--mock-files-dir', path.join(carpeta, 'red')] })
-    expect(base).not.toBeNull()
-    try {
-      const lista = path.join(carpeta, 'lista.csv')
-      fs.writeFileSync(lista, 'artist,title\nPrueba,Uno\n')
-      const t = s.trabajo(base!)
-      const r = new SockseekRun({ command: EXE!, args: [...t.args, '--no-config', lista, '-o', salida, '--progress-json'], env: t.env, cancelarAntes: t.cancelar }, [{ artist: 'Prueba', title: 'Uno' }], () => {})
-      const fin = await r.done
-      t.terminado()
-      expect(fin.exitCode).toBe(0)
-      expect(r.progress.tracks[0].state).toBe('bajado')
-    } finally {
-      const pid = (s as unknown as { hijo: ChildProcess | null }).hijo?.pid
-      await s.apagar()
-      await new Promise((r) => setTimeout(r, 1500))
-      if (pid) expect(spawnSync('tasklist', ['/FI', `PID eq ${pid}`, '/NH'], { encoding: 'utf8' }).stdout).not.toMatch(/sockseek/i)
-    }
-  }, 120_000)
-})
-
 describe('lo que va alrededor del servidor', () => {
   it('el servidor prendido sirve si es el mismo sockseek y la misma cuenta; el puerto y la velocidad, solo si se piden', async () => {
     const { sirve } = await import('@paila/core/sockseek/servidor')
@@ -320,5 +289,29 @@ describe('lo que va alrededor del servidor', () => {
     const { problemOf } = await import('@paila/core/sockseek/progress')
     expect(problemOf('Kicked from server')?.kind).toBe('echado')
     expect(problemOf('[error] Soulseek server kicked this client, probably because the same account logged in elsewhere.')?.kind).toBe('echado')
+  })
+})
+
+describe('un tema de la lista, sin cortarla (la X y otra fuente, 15/12)', () => {
+  const jobs = [
+    { jobId: 'l1', kind: 'job-list', lifecycleState: 'Running', queryText: 'lista' },
+    { jobId: 'j1', kind: 'song', lifecycleState: 'Terminal', queryText: 'Prueba - Uno' },
+    { jobId: 'j2', kind: 'song', lifecycleState: 'Pending', queryText: 'Prueba - Dos' },
+    { jobId: 'j3', kind: 'song', lifecycleState: 'Running', queryText: 'Prueba - Tres' },
+  ]
+  it('busca el trabajo del tema en la lista y le pide al servidor cancelarlo o probar otra copia', async () => {
+    const m = mentira({ jobs }), s = new ServidorSockseek({ carpeta: tmp(), ...m.deps })
+    const a = await s.url(MOTOR), t = s.trabajo(a!)
+    expect(await t.tema('Prueba', 'Dos', 'sacar')).toBe(true)
+    expect(m.pedidos).toContain('POST /api/jobs/j2/cancel')
+    expect(await t.tema('Prueba', 'Tres', 'otraFuente')).toBe(true)
+    expect(m.pedidos).toContain('POST /api/jobs/j3/next-candidate')
+    // uno ya terminado, o que no está, no se toca
+    expect(await t.tema('Prueba', 'Uno', 'sacar')).toBe(false)
+    expect(await t.tema('Otro', 'Tema', 'sacar')).toBe(false)
+    t.terminado()
+    expect(await t.tema('Prueba', 'Dos', 'sacar')).toBe(false) // la lista ya terminó
+    expect(m.pedidos.filter((p) => p.startsWith('POST /api/jobs/'))).toHaveLength(2)
+    await s.apagar(false)
   })
 })

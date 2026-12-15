@@ -3,11 +3,12 @@
 // tanda vive en el proceso principal: sigue aunque la pantalla se recargue. Lo que se suma viene de la sección Buscar (Buscar.tsx).
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Aviso, Barra, Boton, Campo, Info, Pildora, SenalRed, type TonoPildora } from '@paila/diseno'
-import type { FaseCarpeta, NapiaList, RunStatus, TandaEstado, TandaItem } from '@paila/shared/napia'
+import type { NapiaList, RunStatus, TandaEstado, TandaItem } from '@paila/shared/napia'
 import { esAFondo } from '@paila/shared/napia'
 import type { ParaReintentar } from './Reintentar'
 import { cant, plural, textos } from '@paila/shared/idioma'
 import { TIP, mmss, n } from './textos'
+import { fraseFase } from './fase'
 import { RevisarBoton, RevisarEstado, useExige, useRevision } from './Revisar'
 
 const T = textos({
@@ -61,13 +62,6 @@ const T = textos({
     en: (nombre: string) => `We didn't find any tracks in "${nombre}". Make sure it has artist and title columns, or one "Artist - Track" per line.`,
   },
   carpetaEntera: { es: (l: string, d: string, t: number) => ` · carpeta entera: ${l} de ${d}${t ? `, ${cant(t, 'trucho', 'truchos')}` : ''}`, en: (l: string, d: string, t: number) => ` · whole folder: ${l} of ${d}${t ? `, ${t} bogus` : ''}` },
-  faseBuscando: { es: (a: string, otro: boolean) => otro ? ` (buscándola como «${a}»)` : ' (buscándola)', en: (a: string, otro: boolean) => otro ? ` (searching for it as “${a}”)` : ' (searching for it)' },
-  faseTurno: { es: ' (esperando turno de Soulseek para buscar)', en: ' (waiting for a turn on Soulseek to search)' },
-  faseCola: {
-    es: (c: string | null) => c ? ` (la encontró: en la cola de quien la tiene, ${c} antes; todavía no empezó a mandarla)` : ' (la encontró: conectando con quien la tiene)',
-    en: (c: string | null) => c ? ` (found it: in the queue of whoever has it, ${c} ahead; it hasn't started sending yet)` : ' (found it: connecting to whoever has it)',
-  },
-  faseBajando: { es: (a: number, p: string) => ` (bajando ${cant(a, 'archivo', 'archivos')}, ${p} %)`, en: (a: number, p: string) => ` (downloading ${a} ${a === 1 ? 'file' : 'files'}, ${p}%)` },
   formatos: {
     es: 'CSV de Exportify, Chosic, TuneMyMusic o Spotify · un .txt con un "Artista - Tema" por renglón · lo que exporta PAILA desde «Mejorar calidad» o desde una lista que trajiste',
     en: 'CSV from Exportify, Chosic, TuneMyMusic or Spotify · a .txt with one "Artist - Track" per line · what PAILA exports from "Improve quality" or from a list you brought in',
@@ -146,15 +140,6 @@ const ESTADO: Record<TandaItem['estado'], { label: string; tone: TonoPildora }> 
   terminada: { get label() { return T.terminada }, tone: 'ok' },
   cortada: { get label() { return T.cortada }, tone: 'neutro' },
   frenada: { get label() { return T.frenada }, tone: 'error' },
-}
-
-/** En qué está el intento de la carpeta entera (core/sockseek/disco-correr.ts, faseDeCorrida). */
-function fraseFase(f: FaseCarpeta | null | undefined): string {
-  if (!f) return ''
-  if (f.tipo === 'buscando') return T.faseBuscando(f.artista, f.otroNombre)
-  if (f.tipo === 'turno') return T.faseTurno
-  if (f.tipo === 'enCola') return T.faseCola(f.cola ? n(f.cola) : null)
-  return T.faseBajando(f.archivos, n(f.porcentaje))
 }
 
 /** Una lista de la tanda: nombre (se puede cambiar mientras espera), cuántos temas, cómo va y sus botones. */

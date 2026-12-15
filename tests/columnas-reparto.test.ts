@@ -96,3 +96,44 @@ describe('la tabla usa el reparto', () => {
     for (const k of ['grade', 'bpm', 'grid', 'camelot', 'year', 'format', 'kbps', 'energy', 'duration', 'size', 'sampleRate']) expect(CRECE[k]).toBeUndefined()
   })
 })
+
+// El autor, 14/12: «Grilla siempre» en modo cabina (letra más grande), aunque se achiquen otras columnas. La clase entera:
+// antes de esconder nada se aprietan las columnas de texto, y las columnas clave del modo se esconden después de todas las demás.
+import { CARACTERES_APRETADO, CARACTERES_MIN, CLAVES_CABINA, CLAVES_NORMAL, PRIORIDAD_CLAVE } from '../apps/paila/ui/src/columnasReparto'
+describe('columnas clave y texto apretado antes de esconder', () => {
+  const CABINA = 1.25 // la letra del modo cabina
+  const specsModo = (keys: string[], claves: string[], escala = 1): ColMedida[] => specs(keys).map((c) => {
+    const min = Math.round(c.min * escala), corto = c.minCorto ? Math.round(c.minCorto * escala) : undefined
+    const ap = CARACTERES_APRETADO[c.key] ? Math.round((min * CARACTERES_APRETADO[c.key]) / CARACTERES_MIN[c.key]) : undefined
+    return { ...c, min, minCorto: corto, minApretado: ap, prioridad: claves.includes(c.key) ? Math.max(c.prioridad, PRIORIDAD_CLAVE) : c.prioridad }
+  })
+  it('modo cabina a 1093 px: Grilla, BPM, tono y nota quedan; si algo se esconde, es otra', () => {
+    const r = repartir(specsModo(FABRICA_DJ, CLAVES_CABINA, CABINA), 834, TAPA + MENU, AVISO - MENU)
+    for (const k of CLAVES_CABINA) expect(r.ocultas, k).not.toContain(k)
+    expect(r.desborda).toBe(false)
+  })
+  it('antes de esconder, el texto se aprieta (hasta ~11 letras en Artista y Título)', () => {
+    const cols = specsModo(FABRICA_DJ, CLAVES_CABINA)
+    const necesita = cols.reduce((a, c) => a + (c.minCorto ?? c.min), 0)
+    const r = repartir(cols, necesita - 60, 0, 0) // falta un poco: alcanza con apretar
+    expect(r.ocultas).toEqual([])
+    expect(r.apretado).toBe(true)
+    expect(r.anchos.get('artist')!).toBeLessThan(108)
+    expect(r.anchos.get('artist')!).toBeGreaterThanOrEqual(Math.round((108 * 11) / 17))
+  })
+  it('una ventana muy angosta: las clave son las últimas en irse (después de las agregadas a mano)', () => {
+    const cols = specsModo([...FABRICA_DJ, 'genre'], CLAVES_CABINA, CABINA).map((c) => (c.key === 'genre' ? { ...c, prioridad: PRIORIDAD_A_MANO } : c))
+    const r = repartir(cols, 640, TAPA + MENU, AVISO - MENU)
+    const primeraClave = r.ocultas.findIndex((k) => CLAVES_CABINA.includes(k))
+    if (primeraClave >= 0) for (const k of r.ocultas.slice(0, primeraClave)) expect(CLAVES_CABINA).not.toContain(k)
+    expect(r.ocultas.indexOf('genre')).toBeLessThan(primeraClave < 0 ? Infinity : primeraClave)
+  })
+  it('sin la vista de DJ, las clave son nota, formato y kbps', () => {
+    expect(CLAVES_NORMAL).toEqual(['grade', 'format', 'kbps'])
+    const r = repartir(specsModo(FABRICA, CLAVES_NORMAL, CABINA), 700, TAPA + MENU, AVISO - MENU)
+    for (const k of CLAVES_NORMAL) expect(r.ocultas, k).not.toContain(k)
+  })
+  it('la tabla le pasa las clave del modo', () => {
+    expect(leer('apps/paila/ui/src/TrackTable.tsx')).toMatch(/claves: djTools \? CLAVES_CABINA : CLAVES_NORMAL/)
+  })
+})

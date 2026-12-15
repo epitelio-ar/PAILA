@@ -136,6 +136,8 @@ export interface ArgsInput {
   busquedas?: number
   /** Cuántas búsquedas a la vez (--concurrent-searches; sockseek trae 2). */
   juntas?: number
+  /** El archivo donde sockseek anota cada búsqueda y cuenta las de los últimos 220 s (--search-ledger; config.ts, aceptaVentana). */
+  ventana?: string
   /** sockseek 4.0 (beta): no tiene --concurrent-jobs (baja lo que encuentra; lo frenan las búsquedas a la vez). */
   v4?: boolean
 }
@@ -167,7 +169,7 @@ export const ACCION_VACIA_4 = ACCION_VACIA.replace('scope=track', 'scope=file')
  * Los argumentos de sockseek. `--progress-json` da el avance tema por tema en líneas JSON (lo lee core/sockseek/progress.ts).
  * La cuenta nunca va acá: la toma sockseek de su config.
  */
-export function buildArgs({ csvPath, outputDir, options, listenPort, freno, comodin, repite, datos, notas, indexPath, sinAcciones, vetados, lista, jobs, busquedas, juntas, v4 }: ArgsInput): string[] {
+export function buildArgs({ csvPath, outputDir, options, listenPort, freno, comodin, repite, datos, notas, indexPath, sinAcciones, vetados, lista, jobs, busquedas, juntas, ventana, v4 }: ArgsInput): string[] {
   return [
     csvPath, '--input-type', lista ? 'list' : 'csv',
     ...(outputDir ? ['-o', outputDir] : []),
@@ -183,6 +185,7 @@ export function buildArgs({ csvPath, outputDir, options, listenPort, freno, como
     ...(jobs && !v4 ? ['--concurrent-jobs', String(jobs)] : []),
     ...(busquedas ? ['--searches-per-time', String(busquedas)] : []),
     ...(juntas ? ['--concurrent-searches', String(juntas)] : []),
+    ...(ventana ? ['--search-ledger', ventana] : []),
     ...RAPIDO,
     '--progress-json',
   ]

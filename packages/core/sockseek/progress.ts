@@ -76,6 +76,8 @@ export class Progress {
   peerErrors = 0
   /** Las frases que el servidor de Soulseek pide no compartir (aviso excluded_phrases, sockseek 3.1.0-napia.2). */
   frasesBloqueadas: string[] = []
+  /** Cada aviso de sockseek, para el registro del flujo de la lista (registro-flujo.ts). */
+  registro?: (tipo: string, d: Record<string, unknown>) => void
   /** Cuántas búsquedas arrancó (avisos search_start): para el presupuesto de Soulseek (presupuesto.ts). */
   busquedas = 0
   /** Conexiones con otros usuarios que no se pudieron hacer ni directa ni indirectamente. */
@@ -147,6 +149,7 @@ export class Progress {
     let ev: { type?: string; data?: Record<string, unknown> }
     try { ev = JSON.parse(s) } catch { this.addLog(s); return false }
     const d = (ev.data ?? {}) as Record<string, never>
+    try { this.registro?.(ev.type ?? '', d) } catch { /* el registro no frena la bajada */ }
     switch (ev.type) {
       case 'track_list': {
         // lo que ya estaba (o no se encontró la vez anterior) sockseek lo dice solo acá, ya terminado: no manda track_state

@@ -17,6 +17,7 @@ import { useEstilo } from '@paila/diseno'
 import { T } from './TrackTable.textos'
 import { COLUMNS, TEMA, columnasDeFabrica, temaUnido } from './columnasTabla'
 import { useAnchoColumnas } from './columnasMedir'
+import { CLAVES_CABINA, CLAVES_NORMAL } from './columnasReparto'
 
 export { COLUMNS, useColumns } from './columnasTabla'
 export type { SortKey }
@@ -88,7 +89,7 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
   const [estilo] = useEstilo()
   const { djTools } = useProfile()
   const deFabrica = useMemo(() => columnasDeFabrica(djTools), [djTools])
-  const ancho = useAnchoColumnas(elegidas, { cuerpo: scrollRef, tapaW: tapas ? tapaW : 0, ordenadaPor: sort.key, deFabrica, clave: `${estilo}${cabina}${compacta}` })
+  const ancho = useAnchoColumnas(elegidas, { cuerpo: scrollRef, tapaW: tapas ? tapaW : 0, ordenadaPor: sort.key, deFabrica, claves: djTools ? CLAVES_CABINA : CLAVES_NORMAL, clave: `${estilo}${cabina}${compacta}` })
   const ocultas = ancho.reparto?.ocultas ?? []
   const cols = useMemo(() => elegidas.filter((c) => !ocultas.includes(c.key)), [elegidas, ocultas.join()]) // eslint-disable-line react-hooks/exhaustive-deps
   const style = useMemo(() => {

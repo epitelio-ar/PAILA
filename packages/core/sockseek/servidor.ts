@@ -17,6 +17,7 @@ import path from 'node:path'
 import readline from 'node:readline'
 import { killTree } from './run'
 import { adentroDe, hechoDe, type EstadoApi } from './servidor-estado'
+import { actuarSobreTema, type AccionTema } from './servidor-temas'
 
 export { adentroDe, hechoDe }
 
@@ -279,7 +280,7 @@ export class ServidorSockseek {
    * por `sinComandos`), el ambiente con la clave (SOCKSEEK_REMOTE_API_KEY), cómo cancelarlo en el servidor y avisar que terminó. Con
    * `url()` en null no se llama: se usa la forma de siempre.
    */
-  trabajo(base: string): { args: string[]; env: NodeJS.ProcessEnv; cancelar: () => Promise<void>; terminado: () => void } {
+  trabajo(base: string): { args: string[]; env: NodeJS.ProcessEnv; cancelar: () => Promise<void>; terminado: () => void; tema: (artist: string, title: string, accion: AccionTema) => Promise<boolean> } {
     const id = randomUUID()
     this.activos.add(id)
     this.programarQuieto()
@@ -289,6 +290,8 @@ export class ServidorSockseek {
       env: { ...process.env, SOCKSEEK_REMOTE_API_KEY: this.clave ?? '' },
       cancelar: async () => { if (!listo && this.base === base) await this.api(base, `/api/workflows/${id}/cancel`, 'POST') },
       terminado: () => { listo = true; this.activos.delete(id); this.liberar(); this.programarQuieto() },
+      // un tema de la lista, sin cortar la lista: sacarlo (aunque todavía espere su turno) o que pruebe con otra copia (servidor-temas.ts)
+      tema: async (artist, title, accion) => !listo && this.base === base && actuarSobreTema((r, m) => this.api(base, r, m), id, artist, title, accion),
     }
   }
 

@@ -9,7 +9,7 @@
 // - `!usuario` vetado: no se le baja nada;
 // - `!usuario<tab>archivo`: ese archivo ya se bajó y era trucho: no se vuelve a bajar, pase lo que pase con el resto de ese usuario.
 // Un usuario con una biblioteca grande puede tener algún trucho sin saberlo (en la prueba del 11/12, uno con 29 buenas y 1
-// trucho): por eso uno solo no lo veta y las buenas pesan; lo que sí se recuerda siempre es el archivo trucho.
+// trucho): por eso uno solo no lo veta ni lo manda al fondo, y las buenas pesan; lo que sí se recuerda siempre es el archivo trucho.
 // La memoria de servicio (13/12, estrategia 2 del informe «de quién bajar»; docs/pruebas/2026-12-13-napia-elegir-copia.md) no
 // juzga la calidad sino si contesta y a qué velocidad, que es lo que de verdad se repite en cada persona:
 // - `~usuario` lento: su velocidad típica (la real, de sus últimas bajadas, con olvido: lo de hace dos semanas pesa la mitad) anda
@@ -55,6 +55,11 @@ export interface Ficha {
 export const VETO_TRUCHAS = 3
 /** Más de un trucho cada cuatro buenas: sus archivos van al fondo. */
 export const BUENAS_POR_TRUCHA = 4
+/**
+ * Desde cuántos truchos cuenta esa proporción. Con uno solo no se lo manda al fondo (el autor, 15/12: «no creo que un usuario que
+ * tenga un archivo malo, aunque entregue rápido, signifique que no va a tener buenos»): ese archivo sí queda vetado para siempre.
+ */
+export const TRUCHAS_PARA_DUDAR = 2
 /** Dos veces dañado y más veces que buenas: al fondo. */
 export const VECES_LENTO = 2
 /** Lo viejo de las conexiones se olvida al mes. */
@@ -124,7 +129,7 @@ export function esLento(f: Ficha, ahora: number = Date.now()): boolean {
 /** Qué hacer con los archivos de un usuario, por su ficha (null: nada especial). */
 export function claseDe(f: Ficha, ahora: number = Date.now()): ClaseUsuario | null {
   if (f.truchas >= VETO_TRUCHAS && f.buenas === 0) return 'vetado'
-  if (f.truchas > 0 && f.truchas * BUENAS_POR_TRUCHA > f.buenas) return 'dudoso'
+  if (f.truchas >= TRUCHAS_PARA_DUDAR && f.truchas * BUENAS_POR_TRUCHA > f.buenas) return 'dudoso'
   if (f.danadas >= VECES_LENTO && f.danadas > f.buenas) return 'dudoso'
   if (noContesta(f, ahora)) return 'dudoso'
   const t = velocidadTipica(f, ahora)

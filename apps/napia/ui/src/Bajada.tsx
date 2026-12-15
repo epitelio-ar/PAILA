@@ -91,7 +91,8 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
   const p = status?.puerto ?? (running ? null : puerto)
   const guardar = faltan > 0 && <Boton variant="ghost" onClick={async () => setSaved(await window.napia.saveMissing())}>{T.guardarFaltan(n(faltan))}</Boton>
   // el disco de cada tema (de la lista pedida), para «Buscar el disco entero»
-  const pedidos = items.find((i) => i.id === status?.tandaId)?.list.tracks ?? []
+  const itemVivo = items.find((i) => i.id === status?.tandaId) ?? null
+  const pedidos = itemVivo?.list.tracks ?? []
   const albumDe = (t: TrackProgress) => pedidos.find((x) => x.artist === t.artist && x.title === t.title)?.album ?? null
   const reintentar = (ts = faltanTemas) => status && onReintentar({ nombre: status.listName ?? '', carpeta: status.folder, faltan: ts.map((t) => ({ artist: t.artist, title: t.title, album: albumDe(t), ...faltaDe(t) })) })
   // cada fila tiene algo para hacer (la persona 2, 01/11: tocó 55 veces filas que no hacían nada): tu copia, buscarlo de otra forma o verlo en PAILA
@@ -159,44 +160,37 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
             <span className="num muted">{T.de(n(terminados), n(total))}</span>
             {enTanda && running && nLista > 0 && <span className="muted small">{T.tandaVa(n(nLista), n(items.length), n(tot.hechos), n(tot.total))}</span>}
           </div>
-          <div className="cifras-fila small">
-            <span className="cf-ok"><b className="num">{n(bajados)}</b> {T.bajados(bajados)}</span>
-            <span className="cf-info"><b className="num">{n(c.yaEstaba)}</b> {T.yaEstaban(c.yaEstaba)}<Info tip={T.yaEstabanInfo} /></span>
-            <span className={faltan ? 'cf-atencion' : ''}><b className="num">{n(faltan)}</b> {T.noConseguidos(faltan)}<Info tip={T.noConseguidosTip(n(c.noEncontrado), n(noSePudo))} /></span>
-            <span><b className="num">{n(c.espera + c.buscando + c.bajando)}</b> {running ? T.porBajar : T.sinTerminar}</span>
-            {status.peerErrors > 0 && !sinConexion && <Info tip={`${T.cortesNormales(n(status.peerErrors))} ${TIP.cortes}`} />}
-          </div>
-          {q && <ResumenCalidad cuenta={q} />}
-          <ResumenFuentes fama={status.fama} />
-
-          {terminoBien && conseguidos > 0 && !tandaTermino && (
-            <Festejo imagen={logo} titulo={T.festejo(bajados, c.yaEstaba)}
-              acciones={<>
-                {/* lo resaltado es ver lo bajado en PAILA, no abrirla sin más (el autor, 04/12) */}
-                {status.folder && <Boton onClick={() => onVerEnPaila(status.folder!)} title={T.verEnPailaTip}>{T.verEnPaila}</Boton>}
-                <Boton variant={status.folder ? 'ghost' : undefined} onClick={onOpenPaila}>{T.abrirPaila}</Boton>
-                {status.folder && <Boton variant="ghost" onClick={() => window.napia.openFolder(status.folder!)}>{T.abrirCarpeta}</Boton>}
-                {otraBusqueda}
-                {guardar}
-              </>}>
-              {status.folder && <span>{T.quedaronEn}<b>{status.folder}</b>. </span>}
-              {vigila(destino?.bandeja, status.folder)
-                ? <span>{T.laBandeja}<Info tip={TIP.bandeja} />{T.loRevisa}</span>
-                : <span>{T.abriPaila}<Info tip={TIP.bandeja} />{T.teOfrece}</span>}
-              {saved && <div className="small">{T.guardada(saved)}</div>}
-            </Festejo>
-          )}
-          {fin && !fin.cancelled && conseguidos === 0 && !sinConexion && (
-            <Aviso tone="atencion" style={{ marginTop: 'var(--sp-3)' }}>
-              <b>{T.noBajoNada}</b>{' '}
-              {c.fallo ? (c.fallo === 1 ? T.encontro1 : T.encontroVarios(n(c.fallo))) + T.motivoCadaUno : c.noEncontrado ? T.noEncontroNinguno : T.miraDetalle}
-              {(guardar || otraBusqueda) && <div className="row" style={{ marginTop: 'var(--sp-2)' }}>{otraBusqueda}{guardar}</div>}
-              {saved && <div className="small">{T.guardada(saved)}</div>}
-            </Aviso>
-          )}
-          {fin?.cancelled && <Aviso style={{ marginTop: 'var(--sp-3)' }}>{T.cortasteBajada}</Aviso>}
-
-          <Temas status={status} running={running} carpeta={items.find((i) => i.id === status.tandaId)?.carpeta} accionDe={accionDe} onReintentar={(ts) => reintentar(ts?.filter(FILTRO.faltan))} />
+          <Temas status={status} running={running} carpeta={itemVivo?.carpeta} esDisco={!!itemVivo?.list.disco} accionDe={accionDe} faltaInfo={T.noConseguidosTip(n(c.noEncontrado), n(noSePudo))} onReintentar={(ts) => reintentar(ts?.filter(FILTRO.faltan))} onSacar={(t) => void window.napia.sacarTema(t.artist, t.title)}>
+            {q && <ResumenCalidad cuenta={q} />}
+            <ResumenFuentes fama={status.fama} />
+            {status.peerErrors > 0 && !sinConexion && <p className="muted small">{T.cortesNormales(n(status.peerErrors))}<Info tip={TIP.cortes} /></p>}
+            {terminoBien && conseguidos > 0 && !tandaTermino && (
+              <Festejo imagen={logo} titulo={T.festejo(bajados, c.yaEstaba)}
+                acciones={<>
+                  {/* lo resaltado es ver lo bajado en PAILA, no abrirla sin más (el autor, 04/12) */}
+                  {status.folder && <Boton onClick={() => onVerEnPaila(status.folder!)} title={T.verEnPailaTip}>{T.verEnPaila}</Boton>}
+                  <Boton variant={status.folder ? 'ghost' : undefined} onClick={onOpenPaila}>{T.abrirPaila}</Boton>
+                  {status.folder && <Boton variant="ghost" onClick={() => window.napia.openFolder(status.folder!)}>{T.abrirCarpeta}</Boton>}
+                  {otraBusqueda}
+                  {guardar}
+                </>}>
+                {status.folder && <span>{T.quedaronEn}<b>{status.folder}</b>. </span>}
+                {vigila(destino?.bandeja, status.folder)
+                  ? <span>{T.laBandeja}<Info tip={TIP.bandeja} />{T.loRevisa}</span>
+                  : <span>{T.abriPaila}<Info tip={TIP.bandeja} />{T.teOfrece}</span>}
+                {saved && <div className="small">{T.guardada(saved)}</div>}
+              </Festejo>
+            )}
+            {fin && !fin.cancelled && conseguidos === 0 && !sinConexion && (
+              <Aviso tone="atencion" style={{ marginTop: 'var(--sp-3)' }}>
+                <b>{T.noBajoNada}</b>{' '}
+                {c.fallo ? (c.fallo === 1 ? T.encontro1 : T.encontroVarios(n(c.fallo))) + T.motivoCadaUno : c.noEncontrado ? T.noEncontroNinguno : T.miraDetalle}
+                {(guardar || otraBusqueda) && <div className="row" style={{ marginTop: 'var(--sp-2)' }}>{otraBusqueda}{guardar}</div>}
+                {saved && <div className="small">{T.guardada(saved)}</div>}
+              </Aviso>
+            )}
+            {fin?.cancelled && <Aviso style={{ marginTop: 'var(--sp-3)' }}>{T.cortasteBajada}</Aviso>}
+          </Temas>
         </>
       )}
 

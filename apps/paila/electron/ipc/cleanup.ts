@@ -1,6 +1,7 @@
 // IPC de orden y limpieza: duplicados, papelera, organizador de carpetas, espacio. Mandar a la papelera y mover se suman a la lista
 // única y se aplican con todo lo demás (ipc/aplicar.ts).
 import path from 'node:path'
+import { shell } from 'electron'
 import { pedido } from '../pedidos'
 import { findDuplicates } from '@paila/core/duplicates'
 import { spaceTree } from '@paila/core/space'
@@ -85,6 +86,8 @@ export function registerCleanup(c: Ctx) {
   // Espacio
   pedido('space:tree', () => spaceTree(lib.db))
   pedido('space:junk', () => space.junk())
+  pedido('space:imagen', (_e, rootId: number, rel: string) => space.imagen(rootId, rel))
+  pedido('space:mostrar', (_e, rootId: number, rel: string) => { const abs = space.dentro(rootId, rel); if (abs) shell.showItemInFolder(abs) })
   pedido('space:empty', (_e, items: { rootId: number; rel: string }[]) => space.empty.remove(items))
   pedido('space:savings', () => space.savings())
   pedido('space:dups', () => space.duplicateSavings((id) => lib.trackPath(id)))
