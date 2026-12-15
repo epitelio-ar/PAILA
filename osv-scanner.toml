@@ -1,8 +1,10 @@
 # Excepciones de la revisión de dependencias (OSV-Scanner, .github/workflows/check.yml). Cada una con motivo y vencimiento:
 # al vencer, la revisión vuelve a marcarla y hay que mirarla de nuevo.
+# Antes de sumar una: probar si se arregla con "overrides" en package.json (así se arreglaron tar, minimatch y cross-spawn).
+# Una excepción solo vale para algo que se usa al programar o armar y no viaja con la app (en package-lock.json, "dev": true).
 
 
 [[IgnoredVulns]]
-id = "GHSA-fc5q-39xc-vjpf"
-ignoreUntil = 2027-01-17
-reason = "picomatch: solo vite/vitest para programar y armar; no viaja con la app; sin versión corregida al 17/11/2026."
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-02-15
+reason = "glob 7.2.3: solo lo trae el armador de instaladores Squirrel (electron-builder-squirrel-windows -> electron-winstaller -> temp 0.9.4 -> rimraf 2.6 -> glob 7), que npm instala porque electron-builder lo pide, pero PAILA arma NSIS y portable: nunca corre y no viaja con la app. La falla es con patrones 'ignore' absolutos y llaves en la carpeta, que rimraf 2 no usa. Sin arreglo posible: temp y rimraf 2 no aceptan glob 14 (15/12/2026)."
