@@ -158,7 +158,7 @@ describe('tocar la franja que busca abre el detalle', () => {
 
   it('cerrado: lo justo y cómo abrirlo; el panel entero se puede tocar', () => {
     const html = renderToStaticMarkup(<JobPanel job={job} unit="búsquedas" />)
-    expect(html).toContain('job running tocable')
+    expect(html).toContain('job running abre-detalle')
     expect(texto(html)).toContain('Ver qué está haciendo')
     expect(texto(html)).not.toContain('faltan 1.136')
   })
