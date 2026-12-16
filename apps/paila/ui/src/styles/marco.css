@@ -383,5 +383,18 @@
   .changes-bar { padding-top: 5px; padding-bottom: 5px; }
 }
 /* los avisos, abajo a la derecha (arriba del reproductor): arriba tapaban Aplicar y Descartar de la barra de cambios (el autor, 01/11) */
-.toasts { top: auto; bottom: calc(80px + 26px + 14px); }
-[data-cabina] .toasts { bottom: calc(96px + 26px + 14px); }
+/* Los avisos flotantes (cartelitos, actualización, chequeo, vista de DJ) en una sola columna, abajo a la derecha y arriba del
+   reproductor: antes cada uno tenía su lugar fijo y se tapaban entre sí, y con la ficha abierta le tapaban la parte de abajo.
+   Con la ficha al costado, la columna se corre a su izquierda (el autor, 16/12: «se abre la cola y tapa la ficha»). */
+.avisos-lado { position: fixed; right: 16px; bottom: calc(80px + 26px + 14px); z-index: var(--z-aviso); display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px; max-height: calc(100vh - 200px); pointer-events: none; }
+[data-cabina] .avisos-lado { bottom: calc(96px + 26px + 14px); }
+.app.with-detail .avisos-lado { right: calc(var(--detail-w) + 16px); }
+.avisos-lado > * { pointer-events: auto; }
+.avisos-lado .toasts, .avisos-lado .update-notice { position: static; }
+.avisos-lado .toasts:empty { display: none; }
+.avisos-lado > .toasts, .avisos-lado > .update-notice { flex: none; }
+/* la cola y la salida del reproductor van abajo de la columna (Player.tsx, useLugarDePaneles): los avisos se apilan arriba y la
+   cola se achica si hace falta lugar, en vez de quedar tapada por un cartelito (prueba del 16/12, pantalla grande) */
+.lugar-paneles { display: flex; flex-direction: column; align-items: flex-end; min-height: 0; flex: 0 1 auto; }
+.lugar-paneles:empty { display: none; }
+.lugar-paneles .player-pop { position: static; max-height: min(70vh, 100%); min-height: 160px; }

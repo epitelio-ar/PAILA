@@ -6,7 +6,7 @@
 export const PASADOS_DE_RENGLONES: Record<string, number> = {
   'apps/paila/ui/src/App.tsx': 420,
   'apps/napia/electron/ipc.ts': 414,
-  'apps/paila/ui/src/Player.tsx': 390,
+  'apps/paila/ui/src/Player.tsx': 370,
   'packages/core/tagio.ts': 370,
   'tests/bandeja-vigilada.test.ts': 358,
   'packages/core/analysis/chromaprint.ts': 353,

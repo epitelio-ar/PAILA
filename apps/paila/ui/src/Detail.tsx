@@ -10,16 +10,17 @@ import { GRADE_HELP } from './problems'
 import { Icon } from './icons'
 import { Nota, Aviso, Boton, Info, Rico } from '@paila/diseno'
 import { AccionesTema } from './temaAcciones'
+import { menuDebajo } from './pedidosTema'
 import { camelotColor } from './camelot'
 import { useProfile } from './profile'
-import { colorDe, iniciales } from './thumbs'
+import { colorDe, iniciales, tapaGrande } from './thumbs'
 import { selloDe } from './sellos'
 import { bpmShown } from './tempo'
 import { FichaGrilla } from './grilla'
 import { num } from '@paila/shared/idioma'
 import { TOPE_MEDIDO, llegaHastaArriba, seCortaDeVerdad } from '@paila/shared/corte'
 import { T } from './Detail.textos'
-import { buscarEnBiblioteca } from './buscarEn'
+import { irAlArtista, irAlDisco } from './buscarEn'
 import { useEspectroSonando } from './EspectroSonando'
 
 const dec = (x: number, d = 1) => num(x, { maximumFractionDigits: d })
@@ -133,7 +134,7 @@ export default function Detail({ t, onPlay, onQueue, onReplace, pending, onStage
   useEffect(() => {
     let alive = true
     setCover(null)
-    if (!t.missing) window.paila.getCover(t.id).then((x) => { if (alive) setCover(x) })
+    if (!t.missing) void tapaGrande(t.id).then((x) => { if (alive) setCover(x) })
     return () => { alive = false }
   }, [t.id, t.size, t.missing])
 
@@ -165,13 +166,15 @@ export default function Detail({ t, onPlay, onQueue, onReplace, pending, onStage
         {/* lo que se ve tocable hace algo (la persona 2, 01/11): el título lo hace sonar; el artista y el disco, la biblioteca con esa búsqueda */}
         <button type="button" className={`tocable titulo ficha-titulo${d.title.length > 34 ? ' largo' : ''}`} title={`${d.title}
 ${T.tocarTitulo}`} disabled={!!t.missing} onClick={() => onPlay(t.id)}>{d.title}</button>
-        <div className="ficha-artista">{d.artist && <button type="button" className="tocable" title={T.delArtista(d.artist)} onClick={() => buscarEnBiblioteca(d.artist)}>{d.artist}</button>}</div>
-        {(t.album || t.year) && <div className="muted small">{t.album && <button type="button" className="tocable" title={T.delDisco(t.album)} onClick={() => buscarEnBiblioteca(t.album!)}>{t.album}</button>}{t.album && t.year ? ' · ' : ''}{t.year}</div>}
+        <div className="ficha-artista">{d.artist && <button type="button" className="tocable" title={T.delArtista(d.artist)} onClick={() => irAlArtista(d.artist)}>{d.artist}</button>}</div>
+        {(t.album || t.year) && <div className="muted small">{t.album && <button type="button" className="tocable" title={T.delDisco(t.album)} onClick={() => irAlDisco(t.album!, t.albumArtist)}>{t.album}</button>}{t.album && t.year ? ' · ' : ''}{t.year}</div>}
         <div className="ficha-botones">
           <Boton disabled={!!t.missing} title={t.missing ? T.noPlay : undefined} onClick={() => onPlay(t.id)}><Icon name="play" size={14} /> {T.reproducir}</Boton>
           <Boton variant="ghost" size="sm" disabled={!!t.missing} onClick={() => onQueue('next')} title={T.aContinuacionTip}>{T.aContinuacion}</Boton>
           <Boton variant="ghost" size="sm" disabled={!!t.missing} onClick={() => onQueue('end')} title={T.aLaColaTip}>{T.aLaCola}</Boton>
           {onGrande && <Boton variant="ghost" size="sm" onClick={onGrande} title={T.enGrandeTip}><Icon name="expand" size={13} /> {T.enGrande}</Boton>}
+          {/* el resto de lo que se hace con el tema (escuchar el disco, una playlist, la carpeta…), el mismo menú que en Tu música */}
+          {!t.missing && <Boton variant="ghost" size="sm" onClick={(e) => menuDebajo(e.currentTarget, [t.id], 'ficha')} title={T.masTip} aria-label={T.masTip}>⋯</Boton>}
         </div>
         <div className="lecturas">
           <div><span className="rotulo">{T.calidadReal}</span><b className="num">{seCortaDeVerdad(a?.effKbps, t.kbps, a?.cutoff, t.sampleRate, t.grade) ? <><span className="muted">{t.kbps} →</span> <span className="kbps-real">~{Math.round(a!.effKbps!)}</span></> : <span className={`fmt fmt-${format(t).toLowerCase()}`}>{format(t)}{t.kbps ? ` ${t.kbps}` : ''}</span>}</b></div>

@@ -140,6 +140,10 @@ export const T = textos({
     es: (c: string, kbps: number | null, d: number) => `${c} rinde más que MP3: ${kbps} kbps suenan como un MP3 de ~${d}.`,
     en: (c: string, kbps: number | null, d: number) => `${c} is more efficient than MP3: ${kbps} kbps sounds like a ~${d} kbps MP3.`,
   },
+  vbr: {
+    es: (c: string, kbps: number | null, d: number) => `Es un ${c} de calidad variable (VBR): los ${kbps} kbps son un promedio, y por hasta dónde llega el sonido suena como un MP3 de ~${d}.`,
+    en: (c: string, kbps: number | null, d: number) => `It's a variable bitrate (VBR) ${c}: the ${kbps} kbps is an average, and by how high the sound goes it sounds like a ~${d} kbps MP3.`,
+  },
   conPerdida: { es: (c: string, d: number) => `${c} de ~${d} kbps`, en: (c: string, d: number) => `${c} at ~${d} kbps` },
   formatoSinAgudos: {
     es: (sr: string, k: string) => `Es un archivo de ${sr}: no tiene agudos arriba de ${k} por el formato, no porque esté inflado.`,

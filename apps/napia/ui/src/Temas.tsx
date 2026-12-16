@@ -5,7 +5,7 @@
 // forma». El intento de la carpeta entera de un disco es un renglón arriba de la lista y no esconde los temas (en la 1.1.5 los
 // metía todos en un desplegable cerrado: «dice bajando pero no me muestra las bajadas»). Lo que todavía no empezó a bajar se
 // puede sacar de la lista con la X («sacar de los siguientes de la lista con una x»): no se busca más y deja de verse.
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Boton, Caja, Cifra, FilaEstado, Icon, Info } from '@paila/diseno'
 import type { IntentoCarpeta, RunStatus, TrackProgress } from '@paila/shared/napia'
 import { cant, textos } from '@paila/shared/idioma'
@@ -83,11 +83,15 @@ interface Props {
 export const sacable = (t: TrackProgress) => !t.sacado && (t.state === 'espera' || t.state === 'buscando' || (t.state === 'bajando' && !t.bytes) || truchoEsperando(t))
 
 export default function Temas({ status, running, carpeta, esDisco, accionDe, onReintentar, faltaInfo, children, onSacar }: Props) {
-  const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [elegido, setFiltro] = useState<Filtro>('todos')
   const tracks = status.tracks.filter((t) => !t.sacado)
   const sacados = status.tracks.length - tracks.length
   const conX = running && !!status.sacar && !!onSacar
   const c = contar(tracks)
+  // terminada la lista, una cifra que quedó en 0 («en curso») vuelve a Todos: no «Nada para mostrar» con la lista llena (15/12)
+  const vacia = elegido !== 'todos' && c[elegido] === 0 && !running
+  const filtro: Filtro = vacia ? 'todos' : elegido
+  useEffect(() => { if (vacia) setFiltro('todos') }, [vacia])
   const yaEstaban = tracks.filter((t) => t.state === 'yaEstaba' && grupoDe(t) === 'listo').length
   const esperan = tracks.filter(truchoEsperando).length
   const todas = filtrar(tracks, filtro)
@@ -96,7 +100,7 @@ export default function Temas({ status, running, carpeta, esDisco, accionDe, onR
   // la primera fila es «N más arriba» cuando la ventana no empieza en el primero
   const { sigue, seguir } = useSeguirAvance(cajaRef, foco < 0 ? -1 : foco + (desde > 0 ? 1 : 0), filas.length, running)
   const cifra = (k: Filtro, valor: number, label: string, tone: Parameters<typeof Cifra>[0]['tone'], extra?: { info?: string; sub?: ReactNode }) => (
-    <Cifra valor={n(valor)} label={label} tone={tone} {...extra} activo={filtro === k} onClick={() => setFiltro(filtro === k && k !== 'todos' ? 'todos' : k)} />
+    <Cifra valor={n(valor)} label={label} tone={tone} {...extra} activo={filtro === k} onClick={() => setFiltro(filtro === k || !valor ? 'todos' : k)} />
   )
   const fila = (t: TrackProgress, i: number) => {
     const k = filaCalidad(t)

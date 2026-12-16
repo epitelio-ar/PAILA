@@ -6,6 +6,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { TRACK_FIELDS, type Track } from '@paila/shared/types'
 import { libraryStats, queryTracks, sortTracks, type LibraryStats, type TableQuery } from '@paila/shared/tableview'
 import { SORT_VALUES } from '@paila/shared/trackinfo'
+import { ordenDeDiscos } from '@paila/shared/orden-discos'
 import { listed } from './db'
 
 // Las mismas filas que Library.tracks(), ya con los nombres de Track (leer objetos así es ~2 veces más rápido que
@@ -34,7 +35,8 @@ export class TrackIndex {
 
   /** Vuelve a leer todos los temas (cuando algo cambió: escaneo, análisis, tags…). */
   load(db: DatabaseSync): TableLoad {
-    this.tracks = db.prepare(SQL).all() as unknown as Track[]
+    // en el orden de los discos: lo que empata en la columna elegida queda por disco y número de pista (shared/orden-discos.ts)
+    this.tracks = ordenDeDiscos(db.prepare(SQL).all() as unknown as Track[])
     this.byId = new Map(this.tracks.map((t) => [t.id, t]))
     this.last = null
     this.sorted.clear()

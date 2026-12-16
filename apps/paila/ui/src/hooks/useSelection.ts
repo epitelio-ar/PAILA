@@ -15,7 +15,8 @@ export function useSelection(rows: TableRows) {
   varios.current = multi.size > 1
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || !document.querySelector('aside.detail') || document.querySelector('.modal-back')) return
+      // con el menú de un tema, la cola o la salida abiertos, Esc cierra eso primero (la ficha queda)
+      if (e.key !== 'Escape' || e.defaultPrevented || !document.querySelector('aside.detail') || document.querySelector('.modal-back, .menu-tema, .player-pop')) return
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')) return
       if (varios.current) setMulti(new Set()); else setSelected(null)
     }

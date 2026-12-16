@@ -68,6 +68,8 @@ const DISCO_VIVO = new RegExp([
   `\\b(?:world|farewell|reunion|the|us|european|latin american) tour\\b|\\btour\\b\\s*(?:edition|${ANIO})|\\b${ANIO}\\b.*\\btour\\b(?!\\s+de\\b)`,
   // grabado en un lugar: "En el Teatro Colón", "At Wembley", "Desde el Luna Park", "BBC Sessions"
   `\\b(?:en|desde|at|from|in)\\s+(?:el\\s+|la\\s+|the\\s+)?${LUGAR}\\b|\\bbbc\\b`,
+  // un estadio o un teatro con el año, sin "en": "Estadio Chateau Carreras 2001" (o la carpeta "2001 - Estadio…") (los Redondos, tropiezos del 15/12)
+  `^(?:${ANIO}\\s*-\\s*)?${LUGAR}\\b.*\\b${ANIO}\\b`,
   '\\bacustico\\b',
 ].join('|'), 'i')
 /** ¿Ese disco (o esa versión de un tema, como la escribe el catálogo) es en vivo? */

@@ -4,9 +4,10 @@
 // Cada pantalla que muestra temas usa <TemaFicha>: tests/ficha-en-todas.test.ts falla si una nueva se olvida.
 import { useEffect, useRef, type ReactNode } from 'react'
 import { textos } from '@paila/shared/idioma'
+import { abrirMenuTema } from './pedidosTema'
 
 const T = textos({
-  verFicha: { es: 'Clic: ver y editar la ficha del tema', en: 'Click: see and edit the track details' },
+  verFicha: { es: 'Clic: ver y editar la ficha del tema · Clic derecho: reproducir, la cola y más', en: 'Click: see and edit the track details · Right-click: play, queue and more' },
 })
 const EVENTO = 'paila:ficha'
 
@@ -32,6 +33,8 @@ export function TemaFicha({ id, children, className, title }: { id: number | nul
   if (id == null) return <span className={className} title={title}>{children}</span>
   return (
     <button type="button" className={`tema-ficha ${className ?? ''}`} title={title ? `${title}\n${T.verFicha}` : T.verFicha}
-      onClick={(e) => { e.stopPropagation(); abrirFicha(id) }}>{children}</button>
+      onClick={(e) => { e.stopPropagation(); abrirFicha(id) }}
+      // el clic derecho abre el mismo menú del tema que en Tu música (que suene, la cola, el disco, una playlist…: MenuTema.tsx)
+      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); abrirMenuTema({ x: e.clientX, y: e.clientY, ids: [id], desde: 'pantalla', de: e.currentTarget }) }}>{children}</button>
   )
 }

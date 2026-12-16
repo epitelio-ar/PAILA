@@ -224,7 +224,7 @@ export async function trimToFile(ffmpeg: string, src: string, ext: string, from:
       const { sampleRate, bits, samples } = flacInfo(b)
       const s0 = Math.round(from * sampleRate), s1 = Number.isFinite(to) && (!samples || to * sampleRate < samples) ? Math.round(to * sampleRate) : null
       const fmt = bits <= 16 ? ['-sample_fmt', 's16'] : ['-sample_fmt', 's32', '-bits_per_raw_sample', String(bits)]
-      await ffmpegRun(ffmpeg, ['-y', '-threads', '1', '-i', src, '-map', '0:a:0', '-map_metadata', '-1', '-af', atrim(s0, s1), '-c:a', 'flac', '-compression_level', '8', ...fmt, out])
+      await ffmpegRun(ffmpeg, ['-y', '-threads', '1', '-i', src, '-map', '0:a:0', '-map_metadata', '-1', '-fflags', '+bitexact', '-af', atrim(s0, s1), '-c:a', 'flac', '-compression_level', '8', ...fmt, out])
       fs.writeFileSync(out, spliceFlac(b, new Uint8Array(fs.readFileSync(out)), s0 > 0))
       if (await pcmMd5(ffmpeg, out) !== await pcmMd5(ffmpeg, src, [s0, s1])) throw new Error(T.noSuenaIgual('FLAC'))
       return { keptFrom: s0 / sampleRate, keptTo: (s1 ?? samples) / sampleRate }

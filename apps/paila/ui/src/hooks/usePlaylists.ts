@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import type { PlaylistNode } from '@paila/shared/types'
 import { toast } from '../toast'
+import { nombreDelTema } from '../pedidosTema'
 import { tr, cant } from '@paila/shared/idioma'
 
 const errorText = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
@@ -27,9 +28,11 @@ export function usePlaylists(version: number) {
     const n = await window.paila.addToPlaylist(plId, ids)
     setPlNodes(await window.paila.playlists())
     const name = plNodes.find((p) => p.id === plId)?.name
+    // con un tema solo, el aviso lo nombra (antes decía «1 tema» y no se sabía cuál: prueba del 16/12)
+    const titulo = ids.length === 1 ? await nombreDelTema(ids[0]) : null
     toast(tr({
-      es: n === 0 ? `No se agregó nada a "${name}": ${ids.length === 1 ? 'ya estaba' : 'ya estaban'}.` : `${n === 1 ? 'Se agregó' : 'Se agregaron'} ${cant(n, 'tema', 'temas')} a "${name}"${n < ids.length ? ` (${cant(ids.length - n, 'ya estaba', 'ya estaban')})` : ''}.`,
-      en: n === 0 ? `Nothing added to "${name}": already there.` : `${cant(n, 'track', 'tracks')} added to "${name}"${n < ids.length ? ` (${ids.length - n} already there)` : ''}.`,
+      es: n === 0 ? `No se agregó nada a «${name}»: ${titulo ? `«${titulo}» ya estaba` : ids.length === 1 ? 'ya estaba' : 'ya estaban'}.` : `${n === 1 ? 'Se agregó' : 'Se agregaron'} ${titulo ? `«${titulo}»` : cant(n, 'tema', 'temas')} a «${name}»${n < ids.length ? ` (${cant(ids.length - n, 'ya estaba', 'ya estaban')})` : ''}.`,
+      en: n === 0 ? `Nothing added to "${name}": ${titulo ? `"${titulo}" was already there` : 'already there'}.` : `${titulo ? `"${titulo}"` : cant(n, 'track', 'tracks')} added to "${name}"${n < ids.length ? ` (${ids.length - n} already there)` : ''}.`,
     }), 'ok')
   }
   /** Corre un cambio de playlists y muestra el árbol nuevo (o el error). */

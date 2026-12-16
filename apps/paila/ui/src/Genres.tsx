@@ -91,10 +91,10 @@ const T = textos({
   tambienMay: { es: 'También', en: 'Also' },
   tambien: { es: 'también', en: 'also' },
   sumarOtroTip: {
-    es: (g: string) => `Sumar "${g}" a este tema, después del principal. En la lista de temas, las carpetas y los programas de DJ se ve el principal; todos, en la ficha del tema.`,
+    es: (g: string) => `Sumar «${g}» a este tema, después del principal. En la lista de temas, las carpetas y los programas de DJ se ve el principal; todos, en la ficha del tema.`,
     en: (g: string) => `Add "${g}" to this track, after the main one. The track list, the folders and DJ programs show the main one; all of them show in the track details.`,
   },
-  sacarOtroTip: { es: (g: string) => `Sacar "${g}": queda solo lo demás`, en: (g: string) => `Remove "${g}": only the rest stays` },
+  sacarOtroTip: { es: (g: string) => `Sacar «${g}»: queda solo lo demás`, en: (g: string) => `Remove "${g}": only the rest stays` },
   conOtros: { es: 'Sumar los otros géneros', en: 'Add the other genres' },
   conOtrosTip: {
     es: 'A cada tema tildado le suma los otros géneros que trajo internet, después del principal (el que se ve en la lista).',

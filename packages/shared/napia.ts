@@ -4,6 +4,7 @@
 import type { CopiaTuya, CuentaCalidad, RevisionCalidad } from './napia-calidad'
 import type { Anuncio, CuentaFama } from './napia-anuncio'
 import type { NotaDeUso, NotaNueva } from './types'
+import type { EventoUso } from './uso'
 export * from './napia-calidad'
 export * from './napia-anuncio'
 export * from './napia-disco'
@@ -264,6 +265,8 @@ export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, Bu
   notaGuardar: (n: NotaNueva) => Promise<NotaDeUso>
   /** Si en esta PC ya existe la carpeta de notas (solo entonces se ve Anotar). */
   notaHay: () => Promise<boolean>
+  /** Con el modo creador: un clic o un tramo de scroll al registro de uso (core/uso.ts). */
+  notaUso: (e: EventoUso) => Promise<void>
   info: (refresh?: boolean) => Promise<SockseekInfo>
   openConfig: () => Promise<string | null>
   openSockseekPage: () => Promise<void>

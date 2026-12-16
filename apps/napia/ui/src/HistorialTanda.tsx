@@ -90,7 +90,7 @@ export function HistorialTanda({ e, abierta, filtro, busca, seguir, ...p }: Prop
     <details className="hist-tanda" open={abierta}>
       <summary className="hist-cab">
         <span className="hist-fecha muted small num">{cuando(e.inicio)}</span>
-        <b className="hist-nombre ellipsis" title={e.lista}>{e.lista}</b>
+        <b className="hist-nombre dos-renglones" title={e.lista}>{e.lista}</b>
         {e.reintento && <Pildora>{T.otraBusqueda}</Pildora>}
         {e.cortada && <Pildora>{T.cortada}</Pildora>}
         {!e.cortada && (e.problema || fin.como === 'frenada') && <Pildora tone="error">{T.seFreno}</Pildora>}
@@ -109,7 +109,7 @@ export function HistorialTanda({ e, abierta, filtro, busca, seguir, ...p }: Prop
         {llegaron.length > 0 && (
           <ul className="hist-temas">
             {llegaron.slice(0, MAX).map((t, i) => (
-              <li key={i} title={t.path ?? undefined}><span className="ellipsis">{t.title}</span><span className="muted ellipsis">{t.artist}</span><span className="muted small">{formato(t.path)}</span></li>
+              <li key={i} title={t.path ?? undefined}><span className="dos-renglones">{t.title}</span><span className="muted dos-renglones">{t.artist}</span><span className="muted small">{formato(t.path)}</span></li>
             ))}
             {llegaron.length > MAX && <li className="muted small">{T.ymas(n(llegaron.length - MAX))}</li>}
           </ul>
@@ -119,7 +119,7 @@ export function HistorialTanda({ e, abierta, filtro, busca, seguir, ...p }: Prop
             <summary><b className="hist-mal">{T[g.motivo](g.temas.length)}</b>
               <Boton size="sm" variant="ghost" title={T.buscarEstosTip} onClick={(x) => { x.preventDefault(); p.onReintentar({ nombre: e.lista, faltan: g.temas }) }}>{T.buscarEstos}</Boton></summary>
             <ul className="hist-temas">
-              {g.temas.slice(0, MAX).map((t, i) => <li key={i} title={t.detalle ?? undefined}><span className="ellipsis">{t.title}</span><span className="muted ellipsis">{t.artist}</span><span /></li>)}
+              {g.temas.slice(0, MAX).map((t, i) => <li key={i} title={t.detalle ?? undefined}><span className="dos-renglones">{t.title}</span><span className="muted dos-renglones">{t.artist}</span><span /></li>)}
               {g.temas.length > MAX && <li className="muted small">{T.ymas(n(g.temas.length - MAX))}</li>}
             </ul>
           </details>

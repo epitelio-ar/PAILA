@@ -33,7 +33,7 @@ import { registerAjustes } from './ajustes'
 import { registerNotas, tropiezosDeLista } from './notas'
 import { revisorDeCalidad } from './calidad'
 import { sacarDeLista } from './sacar'; import { registrarHistorial } from './historial'
-import { atasco, correr, extraArgs, lentitud, motorDe, muestrasDe, registroDe, servidorSockseek, ventanaDe } from './correr'; import { enMarcha, preparando } from './corriendo'
+import { atasco, correr, extraArgs, lentitud, motorDe, muestrasDe, registroDe, servidorSockseek, ventanaDe } from './correr'; import { cero, enMarcha, preparando, problemaVivo } from './corriendo'
 import { apuntesDe, escuchaDeLista, fuentesDe } from './fuentes'
 
 /** El mapeo dura una hora y se renueva cada 20 minutos: si NAPIA se cae, el router lo cierra solo. */
@@ -90,16 +90,14 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
   const historialFile = () => path.join(app.getPath('userData'), 'historial.json')
   const tandaEstado = (): TandaEstado => ({ items: tanda.items, frenada: tanda.frenada })
   const pushTanda = () => { guardarTanda(tandaFile, tanda); win()?.webContents.send('napia:tanda', tandaEstado()) }
-  const disco = registerDisco({ info, destino, opciones, revisor, notas: fuentes.notas, onCambio: pushTanda, filas: (l) => listRows(yaTenes(l).faltan, opciones()) }) // Un disco: primero la carpeta entera de una persona
-  const status = (): RunStatus => {
+  const disco = registerDisco({ info, destino, opciones, revisor, notas: fuentes.notas, onCambio: () => { pushTanda(); push() }, fama: () => fuentes.cuenta(), filas: (l) => listRows(yaTenes(l).faltan, opciones()) }) // Un disco: primero la carpeta entera de una persona
+  const status = (): RunStatus => disco.vivo() ?? statusLista() // la carpeta entera de un disco también es «en marcha» (corriendo.ts, enCarpeta)
+  const statusLista = (): RunStatus => {
     const p = principal
-    // con nombre y solución: el router trabado (visto en vivo) o "no se conecta con nadie" (el patrón del registro)
-    const nadie = !!p && p.nadieConecta(!!current.finished)
-    const problem = p?.problem ?? (current.trabado ? { kind: 'routerTrabado' as const, text: problemas.routerTrabado(current.freno) }
-      : nadie ? { kind: 'noConecta' as const, text: problemas.noConecta(current.freno) } : null)
+    const problem = problemaVivo(p?.problem, !!p && p.nadieConecta(!!current.finished), !!current.trabado, { routerTrabado: () => problemas.routerTrabado(current.freno), noConecta: () => problemas.noConecta(current.freno) })
     return {
       running: enMarcha(current), preparando: preparando(current, principal), tandaId: current.id, listName: current.name || null, folder: current.folder,
-      tracks: p?.tracks ?? [], counts: p?.counts() ?? { espera: 0, buscando: 0, bajando: 0, bajado: 0, yaEstaba: 0, noEncontrado: 0, fallo: 0, cancelado: 0 },
+      tracks: p?.tracks ?? [], counts: p?.counts() ?? cero(),
       peerErrors: p?.peerErrors ?? 0, problem,
       puerto: run ? puerto : null, finished: current.finished, log: [...(p?.log ?? []), ...(run && p && !p.esTramo(run) ? run.progress.log : [])].slice(-200),
       calidad: control?.cuenta() ?? null, fama: fuentes.cuenta(), sacar: !!p && enMarcha(current) && p.sacaPorTema,
@@ -264,10 +262,10 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
 
   /** La próxima de la tanda, si hay y no está frenada. Si no puede arrancar (sin sockseek, sin carpeta), se frena con el motivo. */
   function seguir() {
-    if (enMarcha(current)) return
+    if (enMarcha(current) || disco.vivo()) return
     const next = tanda.siguiente()
     if (!next) return
-    if (disco.pendiente(next)) { void disco.correr(next, (folder) => { tanda.empezar(next.id, folder); pushTanda() }).then((sigue) => { if (sigue) seguirSolo() }); return }
+    if (disco.pendiente(next)) { void disco.correr(next, (folder) => { tanda.empezar(next.id, folder); pushTanda() }).then((r) => { if (r === 'salteada') tanda.alFinal(next.id); if (r !== 'cortada') seguirSolo() }); return } // salteada: espera al final y sigue la próxima
     try { bajar(next) } catch (e) {
       tanda.frenada = { motivo: (e as Error).message }
       pushTanda()
@@ -280,7 +278,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
   if (retomar) setTimeout(() => { contarTanda(); seguirSolo() }, 4000)
 
   pedido('napia:start', () => {
-    reanudar.cancelar(); if (enMarcha(current)) return status()
+    reanudar.cancelar(); if (enMarcha(current) || disco.vivo()) return status()
     tanda.seguir()
     contarTanda()
     seguir()
@@ -289,7 +287,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
   // "Cortar" frena la tanda (lo que falta queda en espera); "Saltear esta lista" corta la actual y sigue con la próxima
   pedido('napia:cancel', async (_e, saltear?: boolean) => {
     reanudar.cancelar(); if (enMarcha(current)) { current.saltear = !!saltear; current.cortado = true }
-    await disco.cortar(); await run?.cancel(); await cerrandoLista; await closing
+    await disco.cortar(!!saltear); await run?.cancel(); await cerrandoLista; await closing
     return status()
   })
   // ---------- la tanda ----------
@@ -337,7 +335,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
       pushTanda()
       return falta
     },
-    running: () => enMarcha(current), ajustes: { info, opciones }, // ajustes: para el segundo plano (segundo-plano.ts)
+    running: () => enMarcha(current) || !!disco.vivo(), ajustes: { info, opciones }, // ajustes: para el segundo plano (segundo-plano.ts)
     cancel: async () => { reanudar.cancelar(); congelarTanda(tandaFile, tanda); tanda.frenada = { motivo: T.seCerro }; current.cortado = true; await run?.cancel(); await cerrandoLista; await closing; await revisor.cerrar(); fuentes.cerrar() },
     /** Al salir de golpe (sin pasar por cerrar la ventana): corta sockseek ya, sin esperar (el puerto vence solo en una hora). */
     killNow: () => { if (run?.pid && !current.finished) killTree(run.pid); void cerrarPuerto(); void revisor.cerrar(); fuentes.cerrar() },

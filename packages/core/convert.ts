@@ -85,7 +85,8 @@ export async function convertForDj(
         : u.lossless ? ['-c:a', 'flac', '-compression_level', '8']
           // de con pérdida a FLAC: 24 bits para no recortar nada del audio decodificado
           : ['-c:a', 'flac', '-compression_level', '8', '-sample_fmt', 's32', '-bits_per_raw_sample', '24']
-      await run(ffmpeg, ['-v', 'error', '-nostdin', '-y', '-threads', '1', '-i', src, '-map', '0:a:0', '-vn', ...codec, tmp])
+      // +bitexact: sin la marca «Lavf» de ffmpeg, que la nota de calidad lee como rastro de una descarga (auditoría del 15/12)
+      await run(ffmpeg, ['-v', 'error', '-nostdin', '-y', '-threads', '1', '-i', src, '-map', '0:a:0', '-vn', '-fflags', '+bitexact', ...codec, tmp])
       if (u.lossless) {
         // Sin pérdida → sin pérdida: tiene que sonar idéntico, bit a bit.
         const [a, b] = await Promise.all([pcmHash(ffmpeg, src), pcmHash(ffmpeg, tmp)])

@@ -8,11 +8,28 @@ const cola: { id: number; ok: (s: string | null) => void }[] = []
 let andando = 0
 const A_LA_VEZ = 3
 
+/**
+ * La imagen, si el navegador la puede abrir; si no, null (y se muestran las iniciales). Una tapa guardada rota dentro del archivo
+ * salía como un cuadro de imagen rota en el reproductor («Pink Kink», prueba del 16/12) y en la tabla.
+ */
+export function seAbre(src: string | null | undefined): Promise<string | null> {
+  if (!src) return Promise.resolve(null)
+  return new Promise((ok) => { const im = new Image(); im.onload = () => ok(im.naturalWidth > 0 ? src : null); im.onerror = () => ok(null); im.src = src })
+}
+
+/**
+ * La tapa grande de un tema para el reproductor, la ficha y Tapas; si la guardada no abre, la chica (que se rehace aparte y suele
+ * abrir): «Pink Kink» mostraba iniciales en el reproductor y la tapa en la tabla (segunda prueba del 16/12).
+ */
+export async function tapaGrande(id: number): Promise<string | null> {
+  return (await seAbre(await window.paila.getCover(id).catch(() => null))) ?? (await thumb(id, true))
+}
+
 function seguir() {
   while (andando < A_LA_VEZ && cola.length) {
     const { id, ok } = cola.shift()!
     andando++
-    window.paila.coverThumb(id).catch(() => null).then((s) => { listo.set(id, s); ok(s) }).finally(() => { andando--; seguir() })
+    window.paila.coverThumb(id).catch(() => null).then(seAbre).then((s) => { listo.set(id, s); ok(s) }).finally(() => { andando--; seguir() })
   }
 }
 

@@ -139,7 +139,7 @@ function Cosa({ src, nombre, redonda, sub, onAbrir, apagado, extra }: { src: str
     <div className="bv-cosa">
       <button type="button" className="bv-cosa-abrir" disabled={apagado || !onAbrir} onClick={onAbrir} title={nombre}>
         <Tapa src={src} nombre={nombre} lado={112} redonda={redonda} />
-        <b className="ellipsis">{nombre}</b><span className="muted small ellipsis">{sub}</span>
+        <b className="dos-renglones">{nombre}</b><span className="muted small dos-renglones">{sub}</span>
       </button>
       {extra}
     </div>

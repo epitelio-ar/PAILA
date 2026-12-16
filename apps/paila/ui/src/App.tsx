@@ -12,9 +12,13 @@ import { useSavedViews } from './hooks/useSavedViews'
 const isXml = (p: string) => /\.xml$/i.test(p)
 import Home from './Home'
 import Detail from './Detail'
+import MenuTema from './MenuTema'
+import { useReproducir } from './hooks/useReproducir'
+import { ElegidosSuenan } from './ElegidosSuenan'
 import { useVerGrilla } from './verGrilla'
-import Player, { type PlayRequest } from './Player'
+import Player from './Player'
 import ChangesBar from './ChangesBar'
+import { mirarUso } from '@paila/diseno'
 import MultiEdit from './MultiEdit'
 import { Duplicates, TrashPage } from './Cleanup'
 import Organize from './Organize'; import Ordenar from './Ordenar'
@@ -77,7 +81,6 @@ import Anotar from './Anotar'
 import { alBuscar, dondeBusca } from './buscarEn'; import Buscador from './Buscador'
 import { seccionDe } from './secciones'
 import EmptyState from './EmptyState'
-import { mirarClicsSueltos } from './clicsSueltos'
 
 type View = { mode: 'library' } | { mode: 'add' } | { mode: 'adjust'; root: RootInfo }
 /** Escanear: si otra operación está moviendo o escribiendo archivos, PAILA dice qué y no escanea. */
@@ -91,15 +94,13 @@ export default function App() {
   const [before, setBefore] = useState<PageKey>('home')
   const setPage = (p: PageKey) => { setBefore(antesDe(before, page, p)); setPageRaw(p) }
   useIrA(setPage)
-  // con el modo creador: los clics en cosas que no son botones van al registro de tropiezos (M28, ui/src/clicsSueltos.ts)
+  // con el modo creador: cada clic y cada tramo de scroll van al registro de uso (@paila/diseno uso.ts; `npm run uso`)
   const paginaActual = useRef(page); paginaActual.current = page
   useEffect(() => {
     let parar: (() => void) | null = null, vivo = true
-    void window.paila.creadorActivo().then((on) => { if (on && vivo) parar = mirarClicsSueltos(() => paginaActual.current, (c) => { void window.paila.creadorClicSuelto(c).catch(() => null) }) }).catch(() => null)
+    void window.paila.creadorActivo().then((on) => { if (on && vivo) parar = mirarUso(() => paginaActual.current, (e) => { void window.paila.creadorUso(e).catch(() => null) }) }).catch(() => null)
     return () => { vivo = false; parar?.() }
   }, [])
-  const [playReq, setPlayReq] = useState<PlayRequest | null>(null)
-  const [playingId, setPlayingId] = useState<number | null>(null)
   const [upNext, setUpNext] = useState<number[]>([])
   const [usbFor, setUsbFor] = useState<PlaylistNode | null>(null)
   const [improveFor, setImproveFor] = useState<PlaylistNode | null>(null)
@@ -133,19 +134,18 @@ export default function App() {
     // desde la pantalla misma (el aviso «NAPIA terminó…»): `detail` es la carpeta, o '' para toda la Bandeja
     const irDe = (e: Event) => ir((e as CustomEvent<string>).detail ?? '')
     window.addEventListener('paila:ir-bandeja', irDe)
-    const sinBuscar = alBuscar((q) => ir(`?${q}`)), sinIr = window.paila.onIrBandeja(ir); return () => { sinBuscar(); sinIr(); window.removeEventListener('paila:ir-bandeja', irDe) }
+    const sinBuscar = alBuscar(({ q, sort }) => { ir(`?${q}`); if (sort) setSort(sort) }), sinIr = window.paila.onIrBandeja(ir); return () => { sinBuscar(); sinIr(); window.removeEventListener('paila:ir-bandeja', irDe) }
   }, [])
   const eta = useEta(scan || ({ running: false, paused: false, job: null, phase: '', toProbe: 0, probed: 0, startedAt: null } as ScanStatus))
 
   const pendingMap = useMemo(() => new Map(pending.map((c) => [`${c.fileId}:${c.field}`, c.after])), [pending])
+  // reproducir: la lista de la que sigue es la que se está viendo (búsqueda, colección o playlist), si el tema sale de Tu música
+  const viewLabel = activeNode ? T.laPlaylist(activeNode.name) : query ? T.tuBusqueda(query) : kind === 'todo' ? T.todaBiblioteca : KINDS[kind].label
+  const { playReq, setPlayReq, playingId, setPlayingId, playId, queueIds } = useReproducir({ ids: rows.ids, label: viewLabel, enTuMusica: page === 'library' || page === 'ficha' })
   // el tema elegido y el que suena pueden no estar a la vista (en una biblioteca grande se piden aparte)
   useEffect(() => { const want = [selected, playingId].filter((x): x is number => x != null); if (want.length) rows.need(want) }, [selected, playingId, rows]); useSigueLoQueSuena(playingId, selected, setSelected)
   const selectedTrack = (selected != null && rows.get(selected)) || null
-  // reproducir: la lista de la que sigue es la que se está viendo (búsqueda, colección o playlist)
-  const viewLabel = activeNode ? T.laPlaylist(activeNode.name) : query ? T.tuBusqueda(query) : kind === 'todo' ? T.todaBiblioteca : KINDS[kind].label
-  const playId = (id: number) => setPlayReq({ kind: 'play', id, ids: rows.ids, label: viewLabel, at: Date.now() })
   useVerGrilla(playingId, rows.ids, viewLabel, setPlayReq, setPage)
-  const queueId = (id: number, where: 'next' | 'end') => { setPlayReq({ kind: where, id, at: Date.now() }); if (playingId != null) toast(where === 'next' ? T.suenaLuego : T.alFinal, 'ok') }
   const note = (m: string | null, kind: 'ok' | 'info' | 'error' = 'ok') => { if (m) toast(m, kind) }
   useFocoEnPantalla(page)
   const showLibrary = (k: CollectionKind | 'todo') => { setKind(k); setProblem(null); setActivePl(null); setSort((s) => (s.key === 'order' ? { key: 'artist', dir: 1 } : s)); setPage('library') }
@@ -160,6 +160,9 @@ export default function App() {
     if (activePl != null && !t.some((n) => n.id === activePl)) { setActivePl(null); setSort({ key: 'artist', dir: 1 }) }
     return t
   })
+
+  // la ficha (o lo elegido) va al costado salvo en la ficha grande y en Escuchando, que ocupa todo el centro y la tapaba
+  const alCostado = page !== 'ficha' && page !== 'escuchando'
 
   if (!state) return <div className="wizard center"><div className="spinner" /></div>
   if (view.mode === 'add' || !state.roots.length) {
@@ -211,7 +214,7 @@ export default function App() {
   const screen = vacia ? () => <div className="page"><EmptyState title={T.sinMusicaT}>{T.sinMusica}</EmptyState></div> : screens[page]
 
   return (
-    <div className={`app ${(selectedTrack && page !== 'ficha') || pickedCount > 1 ? 'with-detail' : ''}`}>
+    <div className={`app ${alCostado && (selectedTrack || pickedCount > 1) ? 'with-detail' : ''}`}>
       <header className="top"><button className="saltar" onClick={irAlContenido}>{T.saltar}</button>
         <button type="button" className="brand" title={T.irInicio} onClick={() => setPage('home')}><img src={logo} alt="" /><span className="brand-name">PAILA</span></button>
         <Buscador query={query} onQuery={(q) => { setQuery(q); setPage('library') }} onTodo={() => showLibrary('todo')}
@@ -236,7 +239,7 @@ export default function App() {
         {page === 'ficha' ? (
           <div className="page ficha-page">
             <button className="link" onClick={() => setPage(before === 'ficha' ? 'library' : before)}><Icon name="chevron" size={13} className="vuelta" /> {T.volver}</button>
-            {selectedTrack ? <Detail grande t={selectedTrack} onReplace={() => setReplacing(selectedTrack)} onPlay={playId} onQueue={(where) => queueId(selectedTrack.id, where)} pending={pending.filter((c) => c.fileId === selectedTrack.id)} onCoverStaged={alProponer} onStage={(f, v) => stage([selectedTrack.id], f, v)} />
+            {selectedTrack ? <Detail grande t={selectedTrack} onReplace={() => setReplacing(selectedTrack)} onPlay={playId} onQueue={(where) => queueIds([selectedTrack.id], where)} pending={pending.filter((c) => c.fileId === selectedTrack.id)} onCoverStaged={alProponer} onStage={(f, v) => stage([selectedTrack.id], f, v)} />
               : <p className="muted">{T.elegiTema}</p>}
           </div>
         ) : screen ? screen() : page === 'home' ? (
@@ -288,10 +291,11 @@ export default function App() {
         </>)}
       </main>
 
-      {pickedCount > 1 && (
+      {alCostado && pickedCount > 1 && (
         <aside className="detail">
           <button className="close" onClick={() => setMulti(new Set())} title={T.cerrar}><Icon name="close" size={14} /></button>
           {!picked ? <div className="center"><div className="spinner" /><p className="muted small">{T.cargando(n(pickedCount))}</p></div> : (<>
+          <ElegidosSuenan ids={picked.map((t) => t.id)} />
           <AddToPlaylist nodes={plNodes} onAdd={(id) => addToPlaylist(id, picked.map((t) => t.id))} />
           <MultiEdit tracks={picked} pending={pending} onClose={() => setMulti(new Set())}
             onStage={stage}
@@ -299,11 +303,11 @@ export default function App() {
           </>)}
         </aside>
       )}
-      {pickedCount <= 1 && selectedTrack && page !== 'ficha' && (
+      {alCostado && pickedCount <= 1 && selectedTrack && (
         <aside className="detail">
           <button className="close" onClick={() => setSelected(null)} title={T.cerrar}><Icon name="close" size={14} /></button>
           <AddToPlaylist nodes={plNodes} onAdd={(id) => addToPlaylist(id, [selectedTrack.id])} />
-          <Detail t={selectedTrack} onReplace={() => setReplacing(selectedTrack)} onPlay={playId} onQueue={(where) => queueId(selectedTrack.id, where)} pending={pending.filter((c) => c.fileId === selectedTrack.id)} onCoverStaged={alProponer} onStage={(f, v) => stage([selectedTrack.id], f, v)} onGrande={() => setPage('ficha')} />
+          <Detail t={selectedTrack} onReplace={() => setReplacing(selectedTrack)} onPlay={playId} onQueue={(where) => queueIds([selectedTrack.id], where)} pending={pending.filter((c) => c.fileId === selectedTrack.id)} onCoverStaged={alProponer} onStage={(f, v) => stage([selectedTrack.id], f, v)} onGrande={() => setPage('ficha')} />
         </aside>
       )}
 
@@ -311,16 +315,15 @@ export default function App() {
       {cleanFor && <CleanModal node={cleanFor} onClose={() => setCleanFor(null)} onDone={() => { reloadPlaylists(); void window.paila.playlistTracks(cleanFor.id).then(setPlIds) }} />}
       {mergeFor && <MergeModal node={mergeFor} all={plNodes} onClose={() => setMergeFor(null)} onDone={(id) => { reloadPlaylists(); setActivePl(id) }} />}
       {improveFor && <ImproveModal node={improveFor} onClose={() => setImproveFor(null)} onDone={() => reloadPlaylists()} />}
-      <ToastHost />
-      <UpdateNotice />
-      <AvisoChequeo onGo={setPage} />
-      <DjOffer />
+      {/* los avisos flotantes, en una sola columna (antes se apilaban uno encima del otro) y a la izquierda de la ficha, sin taparla */}
+      <div className="avisos-lado"><div id="lugar-paneles" className="lugar-paneles" /><ToastHost /><UpdateNotice /><AvisoChequeo onGo={setPage} /><DjOffer /></div>
+      <MenuTema playlists={plNodes} primero={[...uso.fijadas, ...uso.recientes]} onAddToPlaylist={addToPlaylist} />
       <Recorrido listo={!s.running && counts.todo.n > 0} onPage={setPage} />
       {palette && <CommandPalette playlists={plNodes} scanning={s.running} onClose={() => setPalette(false)} onPage={(p) => { setPage(p); }} onPlaylist={openPlaylist} onScan={() => startScan()} onReanalyze={selected != null ? () => { void window.paila.advReanalyze(selected).then((m) => toast(m, 'ok')) } : undefined} />}
       {dragging && <div className="drop-overlay">{T.soltar}</div>}
       {replacing && <Replace track={replacing} initialFile={replaceFile} onClose={() => { setReplacing(null); setReplaceFile(undefined) }} onDone={() => { loadTracks(); loadChanges() }} />}
 
-      <Player request={playReq} selected={selected} onPlaySelected={() => selected != null && playId(selected)} onEnqueueSelected={(where) => selected != null && queueId(selected, where)} onCurrent={setPlayingId}
+      <Player request={playReq} selected={selected} onPlaySelected={() => selected != null && playId(selected)} onEnqueueSelected={(where) => selected != null && queueIds(dragIds(selected), where)} onCurrent={setPlayingId}
         expanded={page === 'escuchando'} onExpand={(open) => setPage(open ? 'escuchando' : before)}
         onUpcoming={setUpNext}
         onOpenTrack={(id) => { setSelected(id); setMulti(new Set()); setPage('ficha') }} />

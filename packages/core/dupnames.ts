@@ -1,6 +1,6 @@
 // Reglas de nombres de Duplicados: texto comparable, el "núcleo" de un título (para juntar versiones), copias "(1)" del
 // navegador, y cuándo los nombres de archivo o los títulos dicen temas distintos aunque el resto coincida.
-import { versionRe } from './versionwords'
+import { discoEnVivo, versionRe } from './versionwords'
 import { loose } from './names'
 
 /**
@@ -112,4 +112,48 @@ function dice(a: string, b: string): number {
   let same = 0
   for (const [k, n] of x) same += Math.min(n, y.get(k) ?? 0)
   return (2 * same) / Math.max(1, a.length - 1 + b.length - 1)
+}
+
+// Lo que va entre paréntesis o corchetes y no cambia la grabación: el año, el remaster, "Single Version", el "feat." con su
+// nombre, "Clean" o "Explicit", "Official Video".
+const NO_CAMBIA = /^(?:(?:19|20)\d\d|remaster(?:ed|izad[oa])?|single|album|lp|mono|stereo|version|versi[oó]n|clean|explicit|official|oficial|video|videoclip|visualizer|music|musica|audio|lyrics?|letra|hd|hq|4k|\d{3,4}p|bonus|track|deluxe|edition|\d+)$/
+// Lo que pegan las páginas de descarga: "[www.slider.kz]", "(youtube)", "[descargar]"
+const PAGINA = /www|\.(?:com|net|org|kz|ru|to|me|io|co|ar|es|mx)\b|slider|youtu|download|descarg|mp3/i
+const CREDITO = /^\s*(?:feat|ft|featuring|with|con|prod|produced)\b/i
+// Ediciones que hacen fans o DJs sobre la misma grabación y casi nunca van entre paréntesis: "28Hzandup", "Bass Boosted",
+// "Slowed + Reverb", "Sped Up", "Nightcore", "8D".
+const EDICION = /\b(?:\d{2}\s?hz\w*|bass ?boost\w*|rebass\w*|slowed|reverb|sped up|nightcore|8d audio)\b/i
+
+/** Lo que dicen los paréntesis del título y del nombre del archivo sobre la grabación, para comparar ("cake mix", "instrumental"). */
+function agregados(r: NamedFile): string {
+  const stem = (r.rel.split('/').pop() ?? r.rel).replace(/\.[^.]+$/, '').replace(/_/g, ' ')
+  const out = new Set<string>()
+  for (const t of [r.title ?? '', stem]) {
+    for (const m of t.matchAll(/[([]([^)\]]*)[)\]]/g)) {
+      if (CREDITO.test(m[1]) || PAGINA.test(m[1])) continue
+      const ws = normalize(m[1].replace(/\(original\b/i, 'original')).split(' ').filter((w) => w && !NO_CAMBIA.test(w))
+      if (ws.length) out.add(ws.join(' '))
+    }
+    const e = t.match(EDICION)
+    if (e) out.add(normalize(e[0]))
+  }
+  return [...out].sort().join('|')
+}
+
+/** ¿Es de un disco en vivo (el disco de los tags o la carpeta)? */
+const enVivo = (r: NamedFile & { album?: string | null }) => discoEnVivo(r.album ?? '') || discoEnVivo(r.rel.split('/').slice(-2, -1)[0] ?? '')
+
+/**
+ * ¿Son otra toma del mismo tema, aunque la huella diga que suenan igual o los tags coincidan? Lo que el autor marcó «No son
+ * repetidos» en su biblioteca (tropiezos del 14-15/12, 36 grupos): uno de un disco en vivo y el otro de estudio (los
+ * Redondos del "Estadio Chateau Carreras 2001" contra sus discos), un remix, un "Cake Mix", un "Extended Version", un
+ * instrumental, "(Air Raid Vehicle)" contra "(Urban Assault Vehicle)", "(REBASSED)", "28Hzandup", y temas de artistas y
+ * títulos distintos que la huella confunde (techno, psytrance). Van a Versiones, que nunca se tiran.
+ */
+export function otraToma(a: NamedFile & { album?: string | null }, b: NamedFile & { album?: string | null }): boolean {
+  if (otherRecording(a, b) || agregados(a) !== agregados(b) || enVivo(a) !== enVivo(b)) return true
+  if (!a.artist || !b.artist || !a.title || !b.title) return false
+  const x = normalize(a.artist).replace(/ /g, ''), y = normalize(b.artist).replace(/ /g, '')
+  const artistasDistintos = !x.includes(y) && !y.includes(x) && dice(x, y) < 0.5
+  return artistasDistintos && titlesDisagree([a, b])
 }

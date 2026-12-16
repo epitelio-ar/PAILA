@@ -100,7 +100,6 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
     ? <Boton size="sm" variant="ghost" onClick={() => void window.napia.verEnPaila('', `${t.artist} ${t.title}`)} title={T.verTuyaTip}>{T.verTuya}</Boton>
     : FILTRO.faltan(t) ? <Boton size="sm" variant="ghost" onClick={() => reintentar([t])} title={T.otraBusquedaTip}>{T.otraFormaUno}</Boton>
       : (t.state === 'bajado' || t.calidad?.estado === 'reemplazado') && status?.folder ? <Boton size="sm" variant="ghost" onClick={() => void window.napia.verEnPaila(status.folder!)} title={T.verBajadoTip}>{T.verBajado}</Boton> : null
-  const otraBusqueda = faltan > 0 && !running && status && <Boton variant="ghost" onClick={() => reintentar()} title={T.otraBusquedaTip}>{T.otraBusqueda(n(faltan))}</Boton>
   // la tanda: varias listas o una que ya pasó. El total suma lo terminado, lo que está bajando y lo que espera
   const enTanda = items.length > 1
   const vivo = status?.running ? status : null
@@ -152,7 +151,9 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
       {status?.problem && <Aviso tone="error" style={{ marginTop: 'var(--sp-3)' }}>{status.problem.text}{(status.problem.kind === 'sinCuenta' || status.problem.kind === 'claveMal') && <> <button className="link" onClick={() => window.napia.openConfig()}>{T.abrirConfig}</button></>}</Aviso>}
       {list && ready && status?.problem?.kind === 'noConecta' && <div style={{ marginTop: 'var(--sp-3)' }}><Puerto puerto={p} urgente onProbar={running ? undefined : onProbarPuerto} onFirewall={onFirewall} /></div>}
 
-      {shown && c && (
+      {/* terminada una tanda de varias listas, el festejo de la tanda es el resumen: el detalle de la última lista (a veces la
+          «Búsqueda a fondo» con un tema) decía «no bajó nada» debajo de «la tanda bajó 5» (15/12); cada lista está en Historial */}
+      {shown && c && !tandaTermino && (
         <>
           {/* una sola barra: la de la lista que baja; la tanda, chico al lado (14/12) */}
           <div className="avance-cab">
@@ -171,7 +172,6 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
                   {status.folder && <Boton onClick={() => onVerEnPaila(status.folder!)} title={T.verEnPailaTip}>{T.verEnPaila}</Boton>}
                   <Boton variant={status.folder ? 'ghost' : undefined} onClick={onOpenPaila}>{T.abrirPaila}</Boton>
                   {status.folder && <Boton variant="ghost" onClick={() => window.napia.openFolder(status.folder!)}>{T.abrirCarpeta}</Boton>}
-                  {otraBusqueda}
                   {guardar}
                 </>}>
                 {status.folder && <span>{T.quedaronEn}<b>{status.folder}</b>. </span>}
@@ -185,7 +185,7 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
               <Aviso tone="atencion" style={{ marginTop: 'var(--sp-3)' }}>
                 <b>{T.noBajoNada}</b>{' '}
                 {c.fallo ? (c.fallo === 1 ? T.encontro1 : T.encontroVarios(n(c.fallo))) + T.motivoCadaUno : c.noEncontrado ? T.noEncontroNinguno : T.miraDetalle}
-                {(guardar || otraBusqueda) && <div className="row" style={{ marginTop: 'var(--sp-2)' }}>{otraBusqueda}{guardar}</div>}
+                {guardar && <div className="row" style={{ marginTop: 'var(--sp-2)' }}>{guardar}</div>}
                 {saved && <div className="small">{T.guardada(saved)}</div>}
               </Aviso>
             )}

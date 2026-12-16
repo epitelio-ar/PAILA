@@ -19,7 +19,7 @@ export type TipoTropiezo =
   | 'disco' // NAPIA: un disco que no apareció con el nombre escrito, o la carpeta entera que no llegó
   | 'error' // un error suelto anotado en el registro
   | 'lento' // un pedido de la ventana que dejó ocupado el proceso principal (core/vigia.ts)
-  | 'clicSuelto' // un clic en algo que no es un botón: tiene la manito o se insistió (apps/paila/ui/src/clicsSueltos.ts; M28)
+  | 'clicSuelto' // un clic en algo que no es un botón: tiene la manito o se insistió (@paila/diseno src/uso.ts, vía core/uso.ts; M28)
 
 export interface Tropiezo { tipo: TipoTropiezo; app: 'PAILA' | 'NAPIA'; detalle: Record<string, unknown> }
 

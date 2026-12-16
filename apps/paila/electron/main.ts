@@ -281,7 +281,9 @@ app.whenReady().then(async () => {
   protocol.handle('paila', (req) => { const u = new URL(req.url); return u.host === 'tapa' ? coverResponse(req, ctx) : u.host === 'img' || u.host === 'escucha' ? respuestaBuscar(req) : u.host === 'modelo' ? gridEngine!.gpu.serve(u) : audioResponse(req, lib, ffmpeg, path.join(userData, 'cache'), candidates) })
   marca('servicios')
   createWindow()
-  if (win) { preguntarAlCerrar(win, lib, jobs); restaurarVentana(win, userData) } // con PAILA cambiando archivos, pregunta (electron/cerrar.ts)
+  // con PAILA cambiando archivos, pregunta (electron/cerrar.ts); con PAILA_SNAPSHOT no: la ventana está oculta y la pregunta la dejaba
+  // abierta para siempre (tests/una-instancia.test.ts, 15/12)
+  if (win) { if (!snapshot) preguntarAlCerrar(win, lib, jobs); restaurarVentana(win, userData) }
   let arrancado = false; const arrancar = () => { vigiaSolo?.empezar(); flacNoche.empezar(); if (arrancado) return; let bat = false; try { bat = powerMonitor.isOnBatteryPower() } catch { /* sin dato */ } if (esperaCargador(bat)) { powerMonitor.once('on-ac', arrancar); return } arrancado = true; void recovering.then(() => { if (!masNueva && escanearAlAbrir({ carpetas: lib.roots().length, ocupada: lib.status.running || !!lib.ops.busy, snapshot: !!snapshot })) void scanThenAnalyze(); else if (!lib.status.running && (lib.pendingAnalysis() || lib.pendingPrints() || lib.pendingQuality() || lib.pendingSilence() || lib.pendingStyle() || lib.pendingPrecise())) analyze() }) }
   if (snapshot) setTimeout(arrancar, 600_000); else { despuesDeAbrir.push(() => setTimeout(arrancar, 2000)); setTimeout(arrancar, 20_000) } // al abrir: escanea solo (core/escaneo-al-abrir.ts) o sigue el análisis pendiente, con la biblioteca ya a la vista; a batería espera al cargador (04/12)
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })

@@ -1,4 +1,5 @@
 // Los pedidos de la interfaz para las Notas de uso (core/notasdeuso.ts; apps/paila/electron/ipc/notas.ts). Aparte de api.ts para que no crezca.
+import type { EventoUso } from '../uso'
 
 /** Una nota que el autor (o quien use PAILA) dejó en el momento: qué le resultó raro, en qué pantalla estaba y qué venía haciendo. */
 export interface NotaDeUso {
@@ -31,6 +32,6 @@ export interface NotasApi {
   creadorActivo(): Promise<boolean>
   creadorPrender(clave: string): Promise<boolean>
   creadorApagar(): Promise<boolean>
-  /** Con el modo creador: un clic en algo que no es un botón (ui/src/clicsSueltos.ts), al registro de tropiezos. */
-  creadorClicSuelto(c: { pantalla: string; elemento: string; como: 'parece' | 'insiste' }): Promise<void>
+  /** Con el modo creador: un clic o un tramo de scroll al registro de uso (core/uso.ts). */
+  creadorUso(e: EventoUso): Promise<void>
 }

@@ -6,6 +6,21 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
      frases cortas que digan qué cambió y para qué sirve, sin jerga ni negritas (si hace falta una palabra técnica,
      explicarla). Lo que no le cambia nada a quien usa PAILA no va. Después: npm run version:subir -- X.Y.Z -->
 
+## 1.1.7 · 16/12/2026: el menú de cada tema, una cola que no tapa nada e ir al disco
+
+- Cada tema tiene un «⋯» (y el clic derecho) con todo lo que se puede hacer: reproducir, que suene a continuación o al final de la cola, escuchar el disco, ver la ficha, ir al disco o a cada artista, agregar a una playlist, mostrar en la carpeta y las herramientas. Está en Tu música, la cola, la ficha, Escuchando y en toda pantalla que nombra un tema.
+- Sumar a la cola ya no abre la cola encima de la ficha: el botón de la cola se ilumina y un aviso dice qué tema entró.
+- La cola y los avisos se abren a la izquierda de la ficha y ya no se tapan entre sí.
+- Varios temas elegidos se pueden hacer sonar o sumar a la cola juntos, también arrastrándolos al botón de la cola. En la cola se suben y se bajan.
+- La cola saltea los temas cuyo archivo desapareció, y un tema que suena desde otra pantalla suena solo, sin seguir con una lista que no estabas mirando.
+- Tocar el disco o el artista en la tabla lleva justo a ese disco o artista, y los discos quedan en orden (también los dobles y las pistas como «2-05» o «A1»).
+- Una tapa rota se ve como la tapa chica o las iniciales, no como una imagen rota.
+- Al cerrar PAILA con un trabajo largo en curso, puede seguir en segundo plano junto al reloj, avisa al terminar y se cierra sola.
+- La nota de calidad es más justa: los MP3 de calidad variable y los OGG se miden por hasta dónde llega el sonido, una nota buena nunca dice «suena como un MP3» y lo que PAILA convierte no cuenta como bajado de internet.
+- Ordenar propone llevar los stems sueltos de otros programas a «Stems (PAILA)», cada uno a la carpeta de su canción.
+- En Duplicados, otra toma del mismo tema ya no cuenta como repetido.
+- NAPIA: Bajando muestra también la carpeta entera de un disco, con los nombres enteros en dos renglones.
+
 ## 1.1.6 · 15/12/2026: NAPIA más rápida y más clara, y nombres corregidos por la huella
 
 - NAPIA ya no espera dos minutos entre una lista y otra: busca apenas puede, sin pasarse del límite de Soulseek.

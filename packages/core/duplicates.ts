@@ -7,7 +7,7 @@ import { allRows, visible, type Db } from './db'
 import { fileSha1 } from './ops/delta'
 import { buildFromDb, fingerprintOf } from './soundindex-base'
 import { DIFFERENT_SIM, FRAMES_PER_SECOND, VERSION_SECONDS, bestAlignment, closeLength, sameAudioLonger, sameLength, soundRelation, withShared, type Alignment } from './soundmatch'
-import { GENERIC_TITLES, namesSayDifferent, normalize, otherRecording, stripAlbumPrefix, titleCore, titlesDisagree } from './dupnames'
+import { GENERIC_TITLES, namesSayDifferent, normalize, otraToma, stripAlbumPrefix, titleCore, titlesDisagree } from './dupnames'
 import { setReason } from './sets'
 import { pickKeeper } from './dupkeeper'
 import { realAlbum } from './albums'
@@ -115,8 +115,8 @@ export async function findDuplicates(
     if (!a || !b || !fa || !fb) continue
     let al = bestAlignment(fa, fb, p.offset)
     let rel = soundRelation(al, a.duration, b.duration, fa.length, fb.length)
-    // suenan igual pero el nombre dice otra grabación (un instrumental, otra letra): va a Versiones, que nunca se tiran
-    if (rel === 'same' && otherRecording(a, b)) { versionPairs.push([a.id, b.id, sharedWhy(al)]); continue }
+    // suenan igual pero el nombre dice otra toma (un instrumental, un remix, en vivo; dupnames.ts otraToma): va a Versiones, que nunca se tiran
+    if (rel === 'same' && otraToma(a, b)) { versionPairs.push([a.id, b.id, sharedWhy(al)]); continue }
     if (rel === 'same') { soundSim.set(`${Math.min(a.id, b.id)}|${Math.max(a.id, b.id)}`, al.sim); if (dup.find(a.id) !== dup.find(b.id)) link(a.id, b.id, 'sonido') }
     // un set largo "comparte" un pedazo con cada tema que tiene adentro: no es una versión de ninguno (y los encadenaría a todos)
     if (rel === 'same' || isSet(a) || isSet(b)) continue
@@ -161,8 +161,9 @@ export async function findDuplicates(
           const a = cluster[i], b = cluster[j]
           if (dup.find(a.id) === dup.find(b.id) || namesSayDifferent(a, b)) continue
           const s = soundSays(a, b)
-          if (!sameLength(a.duration ?? 0, b.duration ?? 0)) { if (s === 'longer') link(a.id, b.id, 'largo'); continue } // solo con la huella
+          if (!sameLength(a.duration ?? 0, b.duration ?? 0)) { if (s === 'longer' && !otraToma(a, b)) link(a.id, b.id, 'largo'); continue } // solo con la huella
           if (s === 'different') versionPairs.push([a.id, b.id, T.suenanDistinto])
+          else if (otraToma(a, b)) versionPairs.push([a.id, b.id, T.otraVersion]) // en vivo contra estudio, otra mezcla
           else link(a.id, b.id, s === 'same' ? 'sonido' : 'nombre')
         }
       }

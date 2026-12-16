@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { Info } from '@paila/diseno'
 import type { EnTuMusica } from '@paila/shared/buscar'
 import { cant, num, textos } from '@paila/shared/idioma'
-import { buscarEnBiblioteca } from './buscarEn'
+import { buscarEnBiblioteca, irAlArtista, irAlDisco } from './buscarEn'
 import { TemaFicha } from './ficha'
 
 const T = textos({
@@ -48,7 +48,7 @@ export function TuMusicaCaja({ texto }: { texto: string }) {
       {artistas.length > 0 && <section><h4>{T.artistas}</h4>
         {artistas.map((a) => (
           <div key={a.nombre} className="row buscar-item">
-            <button type="button" className="tocable" title={T.enTuMusica(a.nombre)} onClick={() => buscarEnBiblioteca(a.nombre)}><b>{a.nombre}</b></button>
+            <button type="button" className="tocable" title={T.enTuMusica(a.nombre)} onClick={() => irAlArtista(a.nombre)}><b>{a.nombre}</b></button>
             <span className="muted small">{T.nTemas(a.temas)}</span>
           </div>
         ))}
@@ -56,7 +56,7 @@ export function TuMusicaCaja({ texto }: { texto: string }) {
       {discos.length > 0 && <section><h4>{T.discos}</h4>
         {discos.map((d) => (
           <div key={`${d.nombre}|${d.artista ?? ''}`} className="row buscar-item">
-            <button type="button" className="tocable ellipsis" title={T.enTuMusica(d.nombre)} onClick={() => buscarEnBiblioteca(d.nombre)}><b>{d.nombre}</b></button>
+            <button type="button" className="tocable ellipsis" title={T.enTuMusica(d.nombre)} onClick={() => irAlDisco(d.nombre)}><b>{d.nombre}</b></button>
             <span className="muted small ellipsis">{[d.artista, T.nTemas(d.temas)].filter(Boolean).join(' · ')}</span>
           </div>
         ))}

@@ -13,11 +13,12 @@ import type { DiscoDelArtista } from '@paila/shared/discografia'
 import { arreglarArchivo } from '@paila/core/sockseek/nombres'
 import { findFfmpeg } from '@paila/core/probe'
 import type { SockseekRun } from '@paila/core/sockseek/run'
-import type { Destino, EdicionDisco, IntentoCarpeta, NapiaList, NapiaOptions, SockseekInfo, TandaItem } from '@paila/shared/napia'
+import type { Destino, EdicionDisco, IntentoCarpeta, NapiaList, NapiaOptions, RunStatus, SockseekInfo, TandaItem } from '@paila/shared/napia'
 import type { Revisor } from './calidad'
 import { correr, extraArgs, motorDe, ventanaDe } from './correr'
 import path from 'node:path'
 import { tropiezoNapia } from './notas'
+import { enCarpeta } from './corriendo'
 import { agente } from '@paila/core/online/agente'
 
 /** MusicBrainz pide un nombre de programa y no más de un pedido por segundo: el ritmo y el tiempo límite, los de core/online/pedir.ts. */
@@ -29,6 +30,8 @@ export interface DiscoDeps {
   notas?: string
   /** Los temas de una lista que de verdad hay que bajar (sin lo que ya tenés, como van a sockseek): de ahí salen sus discos. */
   filas: (list: NapiaList) => NapiaList['tracks']
+  /** Lo que NAPIA aprendió de los usuarios, en números (para mostrarlo mientras se prueba la carpeta). */
+  fama: () => RunStatus['fama']
 }
 
 /** Desde cuántos temas del mismo disco conviene bajar la carpeta entera en una lista común. */
@@ -45,19 +48,30 @@ export function registerDisco(d: DiscoDeps) {
   // artista entero, por discos (etapa 2 de la caja): sus discos y la edición original de cada uno, con el mismo pedido calmo
   pedido('napia:discografia', (_e, artista: string) => discografia(String(artista), pedir))
   pedido('napia:temasDeDisco', (_e, d: DiscoDelArtista, artista: string) => temasDeDisco(d, String(artista), pedir))
-  let run: SockseekRun | null = null, cortado = false
+  let run: SockseekRun | null = null, cortado = false, salteada = false
+  /** La lista cuya carpeta entera se está probando ahora (para que Bajando la muestre en marcha: corriendo.ts, enCarpeta). */
+  let vivo: { it: TandaItem; folder: string; temas: { artist: string; title: string }[] } | null = null
+  /** Se cumple cuando la carpeta entera terminó del todo (la lista ya volvió a esperar): `cortar` lo espera. */
+  let termino: Promise<void> = Promise.resolve(), listo = () => {}
   // los discos de una lista común de los que hay que bajar varios temas (core/sockseek/disco-correr.ts, discosDeLista; sin los que
   // vienen a reemplazar una copia tuya)
   const discos = (it: TandaItem) => { if (it.list.disco) return []; try { return discosDeLista(d.filas(it.list), MINIMO_DISCO) } catch { return [] } }
   return {
     /** ¿Es un disco al que todavía no se le probó la carpeta entera? */
     pendiente: (it: TandaItem) => !it.carpeta && !it.reintento && (!!it.list.disco || discos(it).length > 0),
-    /** La carpeta entera de una persona; al terminar, la lista vuelve a esperar su turno para bajar tema por tema lo que falta. false: se cortó. */
-    async correr(it: TandaItem, empezar: (folder: string) => void): Promise<boolean> {
+    /**
+     * La carpeta entera de una persona; al terminar, la lista vuelve a esperar su turno para bajar tema por tema lo que falta.
+     * 'cortada': la cortaste (la tanda para); 'salteada': «Saltear esta lista» (sigue la próxima).
+     */
+    async correr(it: TandaItem, empezar: (folder: string) => void): Promise<'sigue' | 'cortada' | 'salteada'> {
       const i = d.info(), o = d.opciones()
       const folder = path.join(d.destino().folder, carpetaLista(it.list.name, it.list.carpeta))
-      empezar(folder); cortado = false
+      // los temas, una vez (filas lee la biblioteca de PAILA: no en cada aviso)
+      let temas: { artist: string; title: string }[]
+      try { temas = d.filas(it.list) } catch { temas = it.list.tracks }
       const ffmpeg = findFfmpeg()
+      termino = new Promise((r) => { listo = r })
+      empezar(folder); cortado = false; salteada = false; vivo = { it, folder, temas }; d.onCambio()
       try {
         const deps: CarpetaDeps = {
           datos: app.getPath('userData'), carpeta: folder,
@@ -69,13 +83,18 @@ export function registerDisco(d: DiscoDeps) {
           onCambio: (x: IntentoCarpeta) => { it.carpeta = { ...x }; d.onCambio() },
         }
         it.carpeta = it.list.disco ? await bajarCarpetaEntera(it.list, deps) : await bajarCarpetasDeLista(it.list, discos(it), deps)
-      } catch { it.carpeta = { llegaron: 0, truchos: 0, de: it.list.tracks.length } } finally { run = null }
+      } catch { it.carpeta = { llegaron: 0, truchos: 0, de: it.list.tracks.length } } finally { run = null; vivo = null }
       if (cortado) it.carpeta = null // se retoma la próxima vez
       else if (it.carpeta && it.carpeta.llegaron === 0) tropiezoNapia('disco', { lista: it.list.name, carpetaEntera: 'no llegó nada', de: it.carpeta.de })
       it.estado = 'espera'
-      d.onCambio()
-      return !cortado
+      d.onCambio(); listo()
+      return !cortado ? 'sigue' : salteada ? 'salteada' : 'cortada'
     },
-    cortar: async () => { cortado = true; await run?.cancel() },
+    cortar: async (saltear = false) => { if (!vivo) return; cortado = true; salteada = saltear; await run?.cancel(); await termino },
+    /** En marcha, la lista de la carpeta entera: sus temas (los que llegaron con la carpeta, como bajados) y lo que dice sockseek. */
+    vivo: () => {
+      if (!vivo) return null
+      return enCarpeta({ id: vivo.it.id, nombre: vivo.it.list.name, folder: vivo.folder, temas: vivo.temas, llegaron: vivo.it.carpeta?.temas, log: run?.progress.log ?? [], fama: d.fama() })
+    },
   }
 }

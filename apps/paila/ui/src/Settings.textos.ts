@@ -42,7 +42,7 @@ export const T = textos({
       `${cant(agregados, 'name', 'names')} added${iguales ? `; ${iguales} you already had the same` : ''}${choques ? `; ${choques} you had differently and ${plural(choques, 'was left as you had it', 'were left as you had them')} (${ejemplos})` : ''}`,
   },
   choque: {
-    es: (de: string, mio: string, suyo: string) => `${de}: tuyo "${mio}", del archivo "${suyo}"`,
+    es: (de: string, mio: string, suyo: string) => `${de}: tuyo «${mio}», del archivo «${suyo}»`,
     en: (de: string, mio: string, suyo: string) => `${de}: yours "${mio}", from the file "${suyo}"`,
   },
   origenEdicion: { es: 'lo corregiste a mano', en: 'you corrected it by hand' },

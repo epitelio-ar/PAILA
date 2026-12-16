@@ -16,6 +16,24 @@ import { bpmShown } from './tempo'
 import { T } from './TrackTable.textos'
 import { T as TG } from './grilla.textos'
 import { celdaGrilla, conGrilla } from './grilla'
+import { irAlArtista, irAlDisco } from './buscarEn'
+
+/**
+ * El disco o el artista de una fila, tocable: lleva a Tu música con solo ese disco (en el orden del disco) o ese artista (sus
+ * discos por año, cada uno en orden). El autor, 15/12: «todavía no se puede ir al álbum apretando desde su columna». Con Ctrl o
+ * Mayúscula el clic sigue eligiendo filas; tocar el resto de la celda elige la fila como siempre (y el segundo clic la edita).
+ */
+function IrA({ titulo, onIr, className, children }: { titulo: string; onIr: () => void; className?: string; children: React.ReactNode }) {
+  return (
+    <span role="button" tabIndex={-1} className={`ir-a${className ? ` ${className}` : ''}`} title={titulo}
+      onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.stopPropagation(); onIr() }}
+      onDoubleClick={(e) => e.stopPropagation()}>{children}</span>
+  )
+}
+const celdaArtista = (t: Track, className?: string) => {
+  const d = display(t)
+  return d.artist ? <IrA titulo={T.verArtista(d.artist)} onIr={() => irAlArtista(d.artist)} className={className}>{d.artist}</IrA> : null
+}
 
 /** Temas de Música que todavía no tienen la pasada precisa (BPM y tono en gris). */
 const pending = (t: Track) => t.kind === 'musica' && !hasFlag(t, 'dj_precise')
@@ -43,7 +61,7 @@ export interface Column {
 export const COLUMNS: Column[] = [
   {
     key: 'artist', label: T.artista, width: 'minmax(80px, 1.2fr)', value: V.artist,
-    render: (t) => { const d = display(t); return <span className={d.fromName && d.artist ? 'from-name' : ''}>{d.artist}</span> },
+    render: (t) => celdaArtista(t, display(t).fromName ? 'from-name' : undefined),
   },
   {
     key: 'title', label: T.titulo, width: 'minmax(110px, 1.8fr)', value: V.title,
@@ -80,7 +98,7 @@ export const COLUMNS: Column[] = [
     help: T.energiaHelp,
     render: (t) => t.energy != null && <span className="energia" title={T.energiaDe(t.energy)} aria-label={T.energiaDe(t.energy)}>{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < t.energy! ? (i >= 7 ? 'on alta' : 'on') : ''} />)}</span>,
   },
-  { key: 'album', label: T.album, width: 'minmax(70px, 1.6fr)', value: V.album, render: (t) => t.album },
+  { key: 'album', label: T.album, width: 'minmax(70px, 1.6fr)', value: V.album, render: (t) => (t.album?.trim() ? <IrA titulo={T.verDisco(t.album)} onIr={() => irAlDisco(t.album!, t.albumArtist)}>{t.album}</IrA> : t.album) },
   { key: 'year', label: T.anio, width: '56px', num: true, value: V.year, render: (t) => t.year },
   { key: 'genre', label: T.genero, width: 'minmax(60px, .6fr)', value: V.genre, render: (t) => generoPrincipal(t.genre) }, // uno solo; todos, en la ficha
   {
@@ -110,7 +128,7 @@ export const TEMA: Column = {
     return (
       <div className="tema" title={d.fromName ? T.sinTags : undefined}>
         <div className={`t1${d.fromName ? ' from-name' : ''}`}>{d.title}</div>
-        <div className="t2" data-col="artist">{d.artist}</div>
+        <div className="t2" data-col="artist">{celdaArtista(t)}</div>
       </div>
     )
   },

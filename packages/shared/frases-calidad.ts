@@ -156,7 +156,10 @@ export function fraseCalidad(d: DatosCalidad): string {
   if (d.fileId === null || r.has('falta') || r.has('falta_disco')) return d.requests?.length ? T.deLista(d.requests[0]) : r.has('falta_disco') ? T.faltaDisco : T.falta
   const ext = nombreExt(d.ext), lossless = LOSSLESS.has((d.ext ?? '').toLowerCase())
   const real = d.effKbps && d.effKbps < 1000 ? d.effKbps : null
-  if (lossless && (r.has('lossless_falso') || real)) return T.falso(kbpsConocidos(real ?? 128), ext || 'FLAC')
+  // una nota buena (A+, A, B) nunca dice «suena como un MP3»: un FLAC B que corta en 19,5 kHz guarda 256 de calidad real, pero
+  // «suena completo» (auditoría del 15/12: Mejorar calidad le decía «suena como un MP3 de 256 aunque diga FLAC»)
+  const buena = ['A+', 'A', 'B'].includes(d.grade ?? '')
+  if (lossless && (r.has('lossless_falso') || (real && !buena))) return T.falso(kbpsConocidos(real ?? 128), ext || 'FLAC')
   // un MP3 marcado como "sin pérdida falso" es, en palabras, uno inflado
   if (r.has('inflado') || r.has('lossless_falso')) return real && d.kbps && d.kbps > real ? T.inflado(d.kbps, kbpsConocidos(real)) : T.infladoSin
   if (r.has('puede_mp3')) return T.puedeMp3

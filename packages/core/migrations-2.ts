@@ -295,4 +295,11 @@ export const MIGRATIONS_2: string[] = [
   // puede volver a correr. No depende del orden de otras migraciones (si al unir choca el número, se renumera con su test).
   `CREATE TABLE IF NOT EXISTS flac_suma (file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, size INTEGER NOT NULL, mtime REAL NOT NULL,
     estado TEXT NOT NULL, detalle TEXT, at TEXT NOT NULL);`,
+  // v69: motor de calidad 6 (auditoría del análisis, 15/12; core/reanalysis.ts). Cambia solo la nota de los MP3 VBR (`vbr_method`), los
+  // OGG y los sin pérdida que PAILA convirtió (un reemplazo vigente y la marca de «comprimido»): esos quedan en 5 y la pasada de calidad
+  // los relee de fondo; los demás pasan a 6 sin leerlos. Se puede volver a correr. Si al unir choca el número, se renumera.
+  `UPDATE analysis SET quality_v = 6 WHERE quality_v = 5
+    AND COALESCE(vbr_method, '') != 'VBR'
+    AND file_id NOT IN (SELECT id FROM files WHERE codec = 'vorbis')
+    AND NOT ((',' || COALESCE(flags, '') || ',') LIKE '%,maybe_transcoded,%' AND file_id IN (SELECT file_id FROM replacements WHERE undone_at IS NULL));`,
 ]

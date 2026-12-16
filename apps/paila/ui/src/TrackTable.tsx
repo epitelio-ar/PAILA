@@ -10,7 +10,8 @@ import EmptyState from './EmptyState'
 import type { TableRows } from './hooks/useBigTable'
 import { Boton, Info, filaAlto, useCabina } from '@paila/diseno'
 import { useProfile } from './profile'
-import { MenuTema, VistaDj, type MenuTemaPedido } from './temaAcciones'
+import { VistaDj } from './temaAcciones'
+import { abrirMenuTema, menuDebajo } from './pedidosTema'
 import { useDensidad } from './hooks/useDensidad'
 import { colorDe, iniciales, useThumb } from './thumbs'
 import { useEstilo } from '@paila/diseno'
@@ -79,7 +80,6 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
   const [editing, setEditing] = useState<{ id: number; key: SortKey } | null>(null)
   const lastClick = useRef({ id: -1, t: 0 })
   const [colsOpen, setColsOpen] = useState(false)
-  const [menu, setMenu] = useState<MenuTemaPedido | null>(null) // clic derecho sobre un tema
   const [tapas, setTapas] = useTapas()
   const elegidas = useMemo(() => temaUnido(COLUMNS.filter((c) => shown.has(c.key)), compacta), [shown, compacta])
   const tapaW = compacta ? (cabina ? 34 : 26) : (cabina ? 50 : 40)
@@ -134,6 +134,13 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
       <div className="tbody" ref={scrollRef} onScroll={(e) => { if (headRef.current) headRef.current.style.transform = `translateX(${-e.currentTarget.scrollLeft}px)` }} tabIndex={0} aria-label={T.lista} onKeyDown={(e) => {
         if (editing || (e.target as HTMLElement).tagName === 'INPUT') return
         if (e.key === 'Enter' && selected != null) { e.preventDefault(); onOpen(selected); return }
+        // la tecla de menú (o Mayús + F10) abre el menú del tema elegido, como el clic derecho
+        if ((e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) && selected != null) {
+          e.preventDefault()
+          const fila = scrollRef.current?.querySelector(`[data-id="${selected}"] .fila-mas`)
+          if (fila) menuDebajo(fila, dragIds(selected), 'tabla')
+          return
+        }
         const dir = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
         if (!dir || e.ctrlKey || e.metaKey || e.shiftKey || !rows.ids.length) return
         e.preventDefault()
@@ -150,7 +157,7 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
             if (!t) return <div key={id} data-id={id} className="tr loading-row" style={{ ...style, height: ROW_H, transform: `translateY(${v.start}px)` }}>{tapas && <div className="td" />}<div className="td muted">…</div></div>
             return (
               <div
-                key={t.id}
+                key={t.id} data-id={t.id}
                 className={`tr ${selected === t.id || multi.has(t.id) ? 'sel' : ''} ${t.error ? 'err' : ''} ${t.missing ? 'missing' : ''}`}
                 title={t.missing ? T.desaparecido : undefined}
                 style={{ ...style, height: ROW_H, transform: `translateY(${v.start}px)` }}
@@ -165,7 +172,7 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
                 draggable={!editing}
                 onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(dragIds(t.id))); e.dataTransfer.effectAllowed = 'copy' }}
                 onDoubleClick={() => { setEditing(null); onOpen(t.id) }}
-                onContextMenu={(e) => { if (t.missing) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, ids: dragIds(t.id), tema: { id: t.id, titulo: t.title, disco: t.album } }) }}
+                onContextMenu={(e) => { if (t.missing) return; e.preventDefault(); abrirMenuTema({ x: e.clientX, y: e.clientY, ids: dragIds(t.id), desde: 'tabla', de: e.currentTarget }) }}
               >
                 {tapas && <div className="td td-tapa"><TapaFila t={t} /></div>}
                 {cols.map((c) => {
@@ -190,7 +197,9 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
                     </div>
                   )
                 })}
-                <div className="td" />
+                {/* el menú del tema también con el clic izquierdo (el autor, 16/12: «con el botón izq no podés hacer tantas cosas aún») */}
+                <div className="td td-mas">{!t.missing && <button type="button" className="fila-mas" title={T.masTip} aria-label={T.mas}
+                  onClick={(e) => { e.stopPropagation(); menuDebajo(e.currentTarget, dragIds(t.id), 'tabla') }} onDoubleClick={(e) => e.stopPropagation()}>⋯</button>}</div>
               </div>
             )
           })}
@@ -198,7 +207,6 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
         {!rows.ids.length && rows.loading && <div className="center"><div className="spinner" /></div>}
         {!rows.ids.length && !rows.loading && <EmptyState title={sinMusica ? T.sinMusicaT : T.nadaT}>{sinMusica ? T.sinMusica : T.nada}</EmptyState>}
       </div>
-      <MenuTema menu={menu} onClose={() => setMenu(null)} />
     </div>
   )
 }

@@ -11,5 +11,5 @@ export const notasPreload = (ipc: IpcRenderer): NotasApi => ({
   creadorActivo: () => ipc.invoke('creador:activo'),
   creadorPrender: (clave) => ipc.invoke('creador:prender', clave),
   creadorApagar: () => ipc.invoke('creador:apagar'),
-  creadorClicSuelto: (c) => ipc.invoke('creador:clicSuelto', c),
+  creadorUso: (e) => ipc.invoke('creador:uso', e),
 })

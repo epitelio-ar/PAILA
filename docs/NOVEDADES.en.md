@@ -6,6 +6,21 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
      header (the date stays day/month/year). Simple points: short sentences that say what changed and what it's for, no jargon
      and no bold. Leave out what changes nothing for the person using PAILA. npm run version:subir checks both. -->
 
+## 1.1.7 · 16/12/2026: a menu for every track, a queue that covers nothing, and go to the album
+
+- Every track has a «⋯» (and right-click) with everything you can do: play, play next or at the end of the queue, play the album, see the details, go to the album or to each artist, add to a playlist, show in folder and the tools. It's in Your music, the queue, the details, Now playing and every screen that names a track.
+- Adding to the queue no longer opens the queue over the details: the queue button lights up and a notice says which track went in.
+- The queue and the notices open to the left of the details and no longer cover each other.
+- Several selected tracks can be played or queued together, also by dragging them onto the queue button. Tracks in the queue can be moved up and down.
+- The queue skips tracks whose file went missing, and a track played from another screen plays on its own, without continuing with a list you weren't looking at.
+- Clicking the album or the artist in the table takes you to exactly that album or artist, and albums stay in order (also double albums and tracks like “2-05” or “A1”).
+- A broken cover shows as the small cover or the initials, not as a broken image.
+- When you close PAILA with a long job running, it can keep going in the background next to the clock, tells you when it's done and closes itself.
+- The quality grade is fairer: variable-quality MP3s and OGGs are measured by how high the sound reaches, a good grade never says “sounds like an MP3”, and what PAILA converts doesn't count as downloaded.
+- Tidy suggests moving loose stems from other programs to “Stems (PAILA)”, each into its song's folder.
+- In Duplicates, another take of the same song no longer counts as a duplicate.
+- NAPIA: Downloading also shows an album's whole folder, with full names on two lines.
+
 ## 1.1.6 · 15/12/2026: faster, clearer NAPIA, and names fixed by fingerprint
 
 - NAPIA no longer waits two minutes between one list and the next: it searches as soon as it can, without going over Soulseek's limit.

@@ -238,6 +238,9 @@ export function grade(i: GradeInput, a: RawAnalysis, clues?: Clues): Verdict {
     if (factor > 1) why.push(T.rinde(CODEC_NAME[codec] || codec, i.kbps, declared))
     eff = declared
     is = T.conPerdida(CODEC_NAME[codec] || codec.toUpperCase(), declared)
+    // VBR (MP3 V0/V2, OGG): vale hasta dónde llega el sonido, no el promedio de kbps (auditoría 15/12); Opus y AAC no (rellenan agudos)
+    const vbr = codec === 'vorbis' || (codec === 'mp3' && a.mp3?.vbrMethod === 'VBR')
+    let vbrEq: number | null = null
     if (c.formatLimit) {
       why.push(T.formatoSinAgudos(khz(i.sampleRate!), khz(c.cutoff!)))
     } else if (c.cutoff != null && codec !== 'opus') {
@@ -245,6 +248,7 @@ export function grade(i: GradeInput, a: RawAnalysis, clues?: Clues): Verdict {
       const shelf = c.cutoff >= 18000 && (c.step16 ?? 0) >= STEP_STRONG
       const cut = shelf ? 16000 : c.cutoff
       const eq = cut >= FULL_BAND ? 320 : cutoffToKbps(cut)
+      if (vbr) vbrEq = eq
       const lame = a.mp3?.lowpassHz
       const soft = !shelf && softCutoff(c, null)
       if (declared >= 192 && declared >= eq * 1.4 && soft && !downloaded.length) {
@@ -267,6 +271,11 @@ export function grade(i: GradeInput, a: RawAnalysis, clues?: Clues): Verdict {
       } else if (c.cutoff >= FULL_BAND || eq >= declared * 0.8) {
         why.push(T.esperable(khz(c.cutoff), i.kbps))
       }
+    }
+    if (vbrEq != null && vbrEq > eff && !flags.includes('upscaled') && !flags.includes('reencoded')) {
+      why.push(T.vbr(CODEC_NAME[codec] || codec.toUpperCase(), i.kbps, vbrEq))
+      eff = vbrEq
+      is = T.conPerdida(CODEC_NAME[codec] || codec.toUpperCase(), eff)
     }
     if (eff >= 256 && !flags.includes('upscaled') && !flags.includes('reencoded')) g = 'B'
     else if (eff >= 192) g = 'C'

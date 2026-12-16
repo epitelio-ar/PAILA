@@ -37,8 +37,6 @@ export const T = textos({
   todaBiblioteca: { es: 'toda tu música', en: 'all your music' },
   // «Todo», como el renglón de la barra: «Toda tu música» en Llevar son los temas de Música (3.050) y acá son todos los archivos (3.976)
   todaBibliotecaTitulo: { es: 'Todo', en: 'All' },
-  suenaLuego: { es: 'Suena a continuación', en: 'Plays next' },
-  alFinal: { es: 'Sumado al final de la cola', en: 'Added to the end of the queue' },
   tuEnergia: { es: 'Tu energía', en: 'Your energy' },
   inspeccionado: { es: 'El tema que inspeccionaste', en: 'The track you inspected' },
   busqueda: { es: 'Búsqueda', en: 'Search' },

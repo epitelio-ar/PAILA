@@ -3,6 +3,7 @@
 import type { CollectionKind, Grade, Track } from './types'
 import { display, PROBLEM_TESTS, problemTest, SORT_VALUES, type ProblemKey, type SortKey } from './trackinfo'
 import { notasMalas, type NotaDesde } from './nota-mala'
+import { cumpleExactos, filtrosExactos } from './orden-discos'
 
 /** Desde cuántos temas la tabla se filtra y pagina en el proceso principal en vez de mandar todo a la interfaz. */
 export const BIG_LIBRARY = 20_000
@@ -101,13 +102,17 @@ const NOTA = /^(?:nota|grade):(a\+|[a-df])$/
 
 /** Los temas a la vista, en orden. `sort` = false: solo filtra (los temas ya vienen ordenados). */
 export function queryTracks(tracks: Track[], q: TableQuery, sort = true): Track[] {
-  const all = plano(q.query).split(/\s+/).filter(Boolean)
+  // «disco:"Revolver"» y «artista:"The Beatles"»: exactos (los enlaces de la app: tocar el disco o el artista lleva ahí)
+  const ex = filtrosExactos(q.query)
+  const exacto = ex.disco != null || ex.artista != null
+  const all = plano(ex.resto).split(/\s+/).filter(Boolean)
   // "nota:F" (o "grade:F"): solo los temas con esa nota (tocar una nota en Análisis busca así)
   const notas = all.filter((w) => NOTA.test(w)).map((w) => w.replace(NOTA, '$1').toUpperCase())
   const words = all.filter((w) => !NOTA.test(w))
   const inPl = q.plIds ? new Map(q.plIds.map((id, i) => [id, i])) : null
   const prob = q.problem ? problemTest(q.problem, q.desde) : null
-  const test = notas.length ? (t: Track) => (!prob || prob(t)) && notas.includes(t.grade ?? '') : prob
+  const conNota = notas.length ? (t: Track) => (!prob || prob(t)) && notas.includes(t.grade ?? '') : prob
+  const test = exacto ? (t: Track) => cumpleExactos(t, ex) && (!conNota || conNota(t)) : conNota
   const list = filterTracks(tracks, { words, kind: q.kind, test, inPl })
   if (!sort) return list
   if (inPl && q.sort.key === 'order') return list.sort((a, b) => (inPl.get(a.id)! - inPl.get(b.id)!) * q.sort.dir)

@@ -1,13 +1,17 @@
 // «Toda tu música» como lo que se lleva (el autor, 13/12, D200): la colección Música entera en vez de una playlist, para
-// quien carga todo en el pendrive del auto o en el celular. Va ordenada por artista, álbum y número de pista.
+// quien carga todo en el pendrive del auto o en el celular. Va en el orden de los discos (artista, año, disco y número de pista), como la tabla.
 import { visible, type Db } from './db'
+import { ordenDeDiscos } from '@paila/shared/orden-discos'
+import type { Track } from '@paila/shared/types'
 import { TODA_LA_MUSICA } from '@paila/shared/types'
 import { tr } from '@paila/shared/idioma'
 
 /** Los temas de la colección Música que están en el disco (sin la papelera, lo excluido ni lo desaparecido). */
 export function todaLaMusica(db: Db): number[] {
-  return (db.prepare(`SELECT f.id FROM files f WHERE ${visible('f')} AND f.error IS NULL AND f.kind = 'musica'
-    ORDER BY coalesce(f.album_artist, f.artist, '') COLLATE NOCASE, coalesce(f.album, '') COLLATE NOCASE, CAST(coalesce(f.track, '0') AS INTEGER), f.rel_path`).all() as { id: number }[]).map((r) => r.id)
+  // el mismo orden de discos que la tabla (shared/orden-discos.ts): artista, año, disco, CD 1 y CD 2, número de pista
+  const filas = db.prepare(`SELECT f.id, f.rel_path AS rel, f.artist, f.album_artist AS albumArtist, f.title, f.album, f.track, f.year
+    FROM files f WHERE ${visible('f')} AND f.error IS NULL AND f.kind = 'musica'`).all() as unknown as Track[]
+  return ordenDeDiscos(filas).map((r) => r.id)
 }
 
 /** El nombre y los temas de lo que se lleva: una playlist por su número, o toda la música con `TODA_LA_MUSICA`. */

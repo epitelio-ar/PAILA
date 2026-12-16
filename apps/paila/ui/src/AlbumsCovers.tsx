@@ -1,5 +1,6 @@
 // Pestaña "Tapas": busca una tapa en buena resolución para cada disco y muestra la de hoy al lado de la nueva para elegir.
 // Lo tildado va a Cambios pendientes (la tapa dentro de cada tema y el cover.jpg de la carpeta); de ahí se aplica y se deshace.
+import { tapaGrande } from './thumbs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CoverProposal } from '@paila/shared/types'
 import { JobPanel, useJob } from './jobs'
@@ -108,7 +109,7 @@ export default function AlbumsCovers({ onStaged }: { onStaged: () => void }) {
 /** La tapa de hoy (la del tema con la tapa más chica) o lo que falta. */
 function Current({ p }: { p: CoverProposal }) {
   const [src, setSrc] = useState<string | null>(null)
-  useEffect(() => { if (p.current) window.paila.getCover(p.current.trackId).then(setSrc).catch(() => {}) }, [p.current])
+  useEffect(() => { if (p.current) tapaGrande(p.current.trackId).then(setSrc).catch(() => {}) }, [p.current])
   if (!p.current) return <figure><div className="cover-none">{p.without ? T.sinTapaN(p.without) : T.sinTapa}</div><figcaption>{p.folder ? `${p.folder.name}: ${p.folder.width}×${p.folder.height}` : T.hoy}</figcaption></figure>
   return <figure>{src ? <img src={src} alt={T.tapaHoy} /> : <div className="cover-none" />}<figcaption>{p.current.width}×{p.current.height}<br />{p.without ? T.hoySin(p.without) : T.hoy}</figcaption></figure>
 }

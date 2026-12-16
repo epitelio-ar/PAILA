@@ -89,6 +89,15 @@ export function removeFromQueue(q: PlayQ, index: number): PlayQ {
   return { ...q, upNext: q.upNext.filter((_, i) => i !== index) }
 }
 
+/** Mueve un tema de la cola de `from` a `to` (subir o bajar en «En la cola»). Fuera de rango, no cambia nada. */
+export function moveInQueue(q: PlayQ, from: number, to: number): PlayQ {
+  if (from === to || from < 0 || to < 0 || from >= q.upNext.length || to >= q.upNext.length) return q
+  const upNext = [...q.upNext]
+  const [id] = upNext.splice(from, 1)
+  upNext.splice(to, 0, id)
+  return { ...q, upNext }
+}
+
 export function clearQueue(q: PlayQ): PlayQ { return { ...q, upNext: [] } }
 
 export function setShuffle(q: PlayQ, on: boolean): PlayQ {

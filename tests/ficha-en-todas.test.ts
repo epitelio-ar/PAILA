@@ -64,7 +64,8 @@ describe('la ficha desde cualquier pantalla', () => {
     const ver = /const verFicha = \(id: number\) => \{([^}]*)\}/.exec(app)?.[1] ?? ''
     expect(ver).toContain('setSelected(id)')
     expect(ver).not.toContain('setPage')
-    // y el panel de la ficha se muestra en cualquier pantalla (no solo en la biblioteca)
-    expect(app).toMatch(/pickedCount <= 1 && selectedTrack && page !== 'ficha' && \(/)
+    // y el panel de la ficha se muestra en cualquier pantalla (no solo en la biblioteca), salvo la ficha grande y Escuchando
+    expect(app).toMatch(/\{alCostado && pickedCount <= 1 && selectedTrack && \(/)
+    expect(app).toContain("const alCostado = page !== 'ficha' && page !== 'escuchando'")
   })
 })

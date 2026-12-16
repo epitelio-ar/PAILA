@@ -34,6 +34,7 @@ export const T = textos({
   aContinuacion: { es: 'A continuación', en: 'Play next' },
   aContinuacionTip: { es: 'Que suene a continuación, antes de lo que sigue (Mayús + E)', en: 'Play it next, before what comes after (Shift + E)' },
   aLaCola: { es: 'A la cola', en: 'Add to queue' },
+  masTip: { es: 'Más: escuchar el disco, agregar a una playlist, mostrar en la carpeta…', en: 'More: play the album, add to a playlist, show in folder…' },
   aLaColaTip: { es: 'Sumarlo al final de la cola (E)', en: 'Add it to the end of the queue (E)' },
   enGrande: { es: 'En grande', en: 'Full screen' },
   enGrandeTip: { es: 'La ficha en pantalla entera: la explicación de la nota, el espectrograma y los tags más grandes', en: 'The track details full screen: the grade explanation, the spectrogram and the tags, bigger' },

@@ -9,6 +9,28 @@ export interface PlayRequest { kind: 'play' | 'next' | 'end'; id: number; ids?: 
 /** Lo que entra a la cola con un pedido de «sonar»: la lista entera si se pidió escucharla toda; si no, lo que diga «Seguir con». */
 export const colaDelPedido = async (r: PlayRequest, segun: () => Promise<number[]>): Promise<number[]> => (r.todo ? (r.ids?.length ? r.ids : [r.id]) : segun())
 
+/** La lista que se ve en Tu música: de ahí sigue un tema que suena desde la tabla o su ficha. */
+export interface ListaVista { ids: number[]; label: string; enTuMusica: boolean }
+
+/**
+ * El pedido de que suene `id`: con la lista que se ve si el tema sale de Tu música y está en ella; si no, solo. Antes, un tema
+ * que sonaba desde Duplicados, la Bandeja o Separar voz seguía con «toda tu música» o con la última búsqueda, que no se veían.
+ */
+export const pedidoDeSonar = (v: ListaVista, id: number, at = Date.now()): PlayRequest => {
+  const deLaLista = v.enTuMusica && v.ids.includes(id)
+  return { kind: 'play', id, ids: deLaLista ? v.ids : [id], label: deLaLista ? v.label : undefined, at }
+}
+
+/**
+ * La lista sin los temas desaparecidos (Tu música los muestra tachados y no suenan): la cola decía «Sigue de la lista (3.214)» con
+ * 3.112 temas que suenan, y al llegar a uno saltaba con error (prueba del 16/12). El tema pedido queda siempre.
+ */
+export const sonables = async (ids: number[], id: number): Promise<number[]> => {
+  if (ids.length < 2) return ids
+  const fuera = new Set(await window.paila.playerNoSuenan().catch(() => [] as number[]))
+  return fuera.size ? ids.filter((x) => x === id || !fuera.has(x)) : ids
+}
+
 export type Follow = 'vista' | 'album' | 'tema'
 export const FOLLOW_KEY = 'paila.follow'
 export const readFollow = (): Follow => { try { const v = localStorage.getItem(FOLLOW_KEY); return v === 'album' || v === 'tema' ? v : 'vista' } catch { return 'vista' } }

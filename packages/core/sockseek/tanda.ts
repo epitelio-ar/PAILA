@@ -82,6 +82,12 @@ export class Tanda {
     ;[this.items[i], this.items[j]] = [this.items[j], this.items[i]]
   }
 
+  /** Pasa una lista en espera al final de la tanda («Saltear esta lista» mientras se prueba la carpeta entera de un disco: no se pierde, va última). */
+  alFinal(id: string) {
+    const i = this.items.findIndex((x) => x.id === id && x.estado === 'espera')
+    if (i >= 0) this.items.push(...this.items.splice(i, 1))
+  }
+
   /** La próxima para bajar (null: no queda ninguna, o la tanda está frenada). */
   siguiente(): TandaItem | null {
     if (this.frenada || this.actual) return null

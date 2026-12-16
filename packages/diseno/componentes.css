@@ -309,7 +309,7 @@ select.k-musica, select.k-produccion, select.k-proyectos, select.k-sets, select.
 .tema-dur { flex: none; width: 40px; text-align: right; font-size: var(--fs-sm); }
 /* artistas, discos y playlists en tarjetas */
 .bv-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: var(--sp-2); }
-.bv-cosa { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.bv-cosa { --renglones: 3; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .bv-cosa-abrir { all: unset; box-sizing: border-box; width: 100%; min-width: 0; cursor: pointer; display: flex; flex-direction: column; gap: 3px; padding: 8px; border-radius: var(--r-md); }
 .bv-cosa-abrir:hover, .bv-cosa-abrir:focus-visible { background: var(--superficie-2); }
 .bv-cosa-abrir .tapa { width: 100% !important; height: auto !important; aspect-ratio: 1; margin-bottom: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
@@ -320,8 +320,9 @@ select.k-musica, select.k-produccion, select.k-proyectos, select.k-sets, select.
 .bv-arriba-tarjetas { grid-template-columns: minmax(0, 1fr); }
 .bv-arriba-tarjetas .bv-tarjeta:not(.bv-escrito), .bv-arriba-tarjetas .bv-escrito.primero { align-items: flex-start; padding: var(--sp-4); }
 .bv-arriba-tarjetas .bv-tarjeta:not(.bv-escrito) .bv-titulo, .bv-arriba-tarjetas .bv-escrito.primero .bv-titulo { font-size: var(--fs-2xl); }
-/* el título entero en dos renglones: en «Robot Rock (Soulwax Remix)» lo que importa es lo del final */
-.bv-arriba-tarjetas .bv-tarjeta:not(.bv-escrito) .bv-titulo.ellipsis, .bv-arriba-tarjetas .bv-escrito.primero .bv-titulo.ellipsis { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+/* el título entero en hasta cuatro renglones, y más chico en una ventana angosta: en «Robot Rock (Soulwax Remix)» lo que importa es
+   lo del final, y «Indio Solari y los Fundamentalistas del Aire Acondicionado» quedaba en «Fundamentali…» (15/12) */
+.bv-arriba-tarjetas .bv-tarjeta:not(.bv-escrito) .bv-titulo.ellipsis, .bv-arriba-tarjetas .bv-escrito.primero .bv-titulo.ellipsis { font-size: clamp(var(--fs-lg), calc(.8rem + .9vw), var(--fs-2xl)); white-space: normal; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .bv-arriba-tarjetas .bv-escrito:not(.primero) { padding: var(--sp-2) var(--sp-3); }
 .bv-arriba-tarjetas .bv-escrito:not(.primero) .bv-titulo { font-size: var(--fs-lg); }
 .bv-arriba-tarjetas .bv-tarjeta-que { width: 100%; }

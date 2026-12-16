@@ -328,6 +328,8 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   /** Reproductor: los temas de la cola (filas de la tabla, en el orden pedido) y los del álbum de un tema, en orden. */
   playerTracks(ids: number[]): Promise<unknown[][]>
   playerAlbum(id: number): Promise<number[]>
+  /** Los temas cuyo archivo desapareció: la cola los saltea. */
+  playerNoSuenan(): Promise<number[]>
   /** Estadísticas de la colección Música (pantalla Estadísticas). */
   collectionStats(): Promise<CollectionStats>
   /** "Exportar diagnóstico": lo que va a ir en el zip (para mostrarlo antes) y guardarlo (null si se canceló). */

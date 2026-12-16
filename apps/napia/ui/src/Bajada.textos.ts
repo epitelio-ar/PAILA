@@ -107,7 +107,6 @@ export const T = textos({
   verDetalle: { es: 'Ver el detalle (la conexión y lo que dice sockseek)', en: 'See the details (the connection and what sockseek says)' },
   verConexion: { es: 'Ver cómo está la conexión', en: 'See how the connection is doing' },
   guardarFaltan: { es: (c: string) => (c === '1' ? 'Guardar el que no se bajó' : `Guardar los ${c} que no se bajaron`), en: (c: string) => (c === '1' ? "Save the one that wasn't downloaded" : `Save the ${c} that weren't downloaded`) },
-  otraBusqueda: { es: (c: string) => (c === '1' ? 'Buscar de otra forma el que falta…' : `Buscar de otra forma los ${c} que faltan…`), en: (c: string) => (c === '1' ? 'Search for the missing one another way…' : `Search for the ${c} missing ones another way…`) },
   otraBusquedaTip: {
     es: 'Sin el feat., sin (Remastered…), solo título y artista principal o la versión original: vos elegís',
     en: 'Without the feat., without (Remastered…), only title and main artist, or the original version: you choose',

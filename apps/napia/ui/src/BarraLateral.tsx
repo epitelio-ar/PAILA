@@ -73,7 +73,7 @@ export function Indicador({ e, onIr }: { e: EstadoBajada; onIr: () => void }) {
       {e.tipo === 'bajando' && <>
         <b>{e.preparando && !e.hechos ? T.preparando : T.bajando(n(e.hechos), n(e.total))}</b>
         <Barra value={e.total ? (e.hechos / e.total) * 100 : null} />
-        <span className="muted small ellipsis">«{e.lista}»{e.listas > 1 ? ` · ${T.listaDe(n(e.nLista), n(e.listas))}` : ''}</span>
+        <span className="muted small dos-renglones">«{e.lista}»{e.listas > 1 ? ` · ${T.listaDe(n(e.nLista), n(e.listas))}` : ''}</span>
       </>}
       {e.tipo === 'espera' && <>
         <b>{T.espera(e.listas)}</b>

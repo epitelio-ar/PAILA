@@ -73,5 +73,7 @@ describe('convertir lo que Rekordbox no lee', () => {
     expect(r.failed).toEqual([])
     const m = await probe(ffprobe, path.join(dir, 'M/Rock/01 Buscando.flac'))
     expect(m.codec).toBe('flac')
+    // sin la marca «Lavf» de ffmpeg: la nota de calidad la lee como rastro de una descarga (auditoría del 15/12)
+    expect(execFileSync(ffprobe, ['-v', 'error', '-show_entries', 'format_tags=encoder', '-of', 'csv=p=0', path.join(dir, 'M/Rock/01 Buscando.flac')]).toString()).not.toMatch(/Lavf/)
   })
 })

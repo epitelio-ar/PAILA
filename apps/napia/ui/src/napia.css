@@ -43,10 +43,15 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 
 /* la tanda (Bajando): una fila por lista */
 .tanda { border: 1px solid var(--borde); border-radius: var(--r-md); background: var(--superficie-2); }
-.tanda-fila { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--borde-suave); }
+/* el nombre se queda con el lugar (240 px como mínimo) y, si no entra todo, el estado y los botones bajan al renglón de abajo:
+   en una grilla con columnas «auto» los botones se comían el nombre («Prueb…», 760 px, 15/12) */
+.tanda-fila { display: flex; flex-wrap: wrap; column-gap: var(--sp-3); row-gap: var(--sp-2); align-items: center; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--borde-suave); }
+.tanda-fila > .num { flex: 0 0 28px; }
+.tanda-fila > .tanda-nombre { flex: 1 1 240px; }
+.tanda-fila > .tanda-acciones { margin-left: auto; }
 .tanda-fila:last-child { border-bottom: 0; }
 .tanda-nombre { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.tanda-nombre input { max-width: 360px; }
+.tanda-nombre input { width: 100%; } /* el nombre entero a la vista (antes cortaba en 360 px los nombres largos) */
 .tanda-barra { margin-top: 4px; }
 .tanda-acciones { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .tanda-total { margin-top: var(--sp-3); }
@@ -88,7 +93,7 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 .napia-logo img { width: 34px; height: 34px; transform: rotate(-5deg); filter: drop-shadow(2px 2px 0 #000); }
 .napia-nombre { font: 26px/1 var(--font-titulo); letter-spacing: .04em; color: var(--acento); -webkit-text-stroke: 1px #000; paint-order: stroke fill; text-shadow: 2px 2px 0 #000; }
 .napia-lema { line-height: 1.3; }
-.napia-secciones { display: flex; flex-direction: column; gap: 2px; overflow: auto; }
+.napia-secciones { display: flex; flex-direction: column; gap: 2px; overflow-x: hidden; overflow-y: auto; }
 .napia-sec { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: var(--sp-2); width: 100%; padding: 7px var(--sp-3); border-radius: var(--r-md); cursor: pointer; color: var(--texto-suave); font-weight: 600; }
 .napia-sec:hover { background: var(--superficie-2); color: var(--texto); }
 .napia-sec:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
@@ -98,7 +103,7 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 .napia-sec.on .napia-sec-cuenta { background: var(--acento); color: var(--acento-texto); border-color: transparent; }
 .napia-sec-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--ok, #34d399); box-shadow: 0 0 0 2px var(--superficie); }
 .napia-barra-pie { margin-top: auto; display: flex; flex-direction: column; gap: var(--sp-2); align-items: stretch; }
-.napia-indicador { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--borde); border-left: 4px solid var(--acento); border-radius: var(--r-md); background: var(--superficie-2); cursor: pointer; min-width: 0; }
+.napia-indicador { all: unset; --renglones: 3; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--borde); border-left: 4px solid var(--acento); border-radius: var(--r-md); background: var(--superficie-2); cursor: pointer; min-width: 0; }
 .napia-indicador:hover { border-color: var(--acento); }
 .napia-indicador:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 .napia-indicador.termino { border-left-color: var(--ok, #34d399); }
@@ -157,8 +162,9 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
   .napia { grid-template-columns: 64px minmax(0, 1fr); }
   .napia-barra { padding: var(--sp-2) 6px; align-items: center; }
   .napia-lema, .napia-nombre, .napia-sec-nombre { display: none; }
-  .napia-sec { justify-content: center; padding: 8px; position: relative; }
-  .napia-sec-cuenta { position: absolute; top: -2px; right: -4px; font-size: 11px; padding: 0 4px; }
+  /* la cuenta va debajo del ícono, adentro del botón: encima lo tapaba y se salía de la barra (15/12) */
+  .napia-sec { flex-direction: column; justify-content: center; gap: 2px; padding: 6px 2px; position: relative; }
+  .napia-sec-cuenta { font-size: var(--fs-xs, 11px); padding: 0 4px; line-height: 14px; }
   .napia-sec-punto { position: absolute; bottom: 4px; right: 6px; }
   .napia-indicador { padding: 6px; }
   .napia-indicador > :not(.bar) { display: none; }
@@ -187,3 +193,13 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 [data-app="napia"] .btn:disabled { opacity: 1; filter: saturate(.35) brightness(.7); }
 [data-app="napia"] .casilla.off { opacity: 1; }
 [data-app="napia"] .casilla.off > * { opacity: .5; }
+/* Bajando: el nombre del tema y lo que le pasó, enteros en hasta dos renglones (en uno, «Indio Solari y los Fundamentalistas…» se
+   cortaba en la notebook y el motivo de un descarte quedaba a medias; 15/12). Es .dos-renglones de base.css; Avance.tsx lo comparte
+   con PAILA, que sigue en un renglón. */
+.temas .fe-titulo.ellipsis, .temas .fe-sub.ellipsis { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+/* la carpeta de NAPIA en Ajustes, entera: en una ventana angosta se partía por el medio con «…» */
+.napia-main .ruta-texto { white-space: normal; overflow-wrap: anywhere; direction: ltr; }
+/* el permiso de Windows arriba de cada sección: un renglón; el porqué, desplegado (Firewall.tsx) */
+.firewall-arriba { margin-bottom: var(--sp-3); }
+.firewall-arriba > .row { gap: var(--sp-2) var(--sp-3); }
+.firewall-arriba p { margin: var(--sp-2) 0 0; line-height: var(--lh-suelto); }

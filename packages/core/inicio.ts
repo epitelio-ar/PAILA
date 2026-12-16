@@ -1,5 +1,6 @@
 // Consultas del Inicio: los últimos discos que sumaste a la Música (para "Llegaron hace poco"). Solo lee la base.
 import { visible, type Db } from './db'
+import { compararEnDisco } from '@paila/shared/orden-discos'
 import { joinVistos, llegadaSql } from './vistos'
 import type { RecentAlbum } from '@paila/shared/types'
 
@@ -18,7 +19,6 @@ export function recentAlbums(db: Db, limit = 12, minTracks = 3): RecentAlbum[] {
      WHERE f.kind = 'musica' AND f.album IS NOT NULL AND trim(f.album) <> '' AND ${visible('f')}`,
   ).all() as { id: number; root_id: number; rel_path: string; album: string; artist: string | null; album_artist: string | null; year: string | number | null; track: string | null; llego: number | null; grade: string | null }[]
   const dirOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '')
-  const num = (t: string | null) => { const m = (t ?? '').match(/^\s*(\d+)/); return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER }
   const groups = new Map<string, typeof rows>()
   for (const r of rows) {
     const k = `${r.root_id}|${dirOf(r.rel_path)}|${r.album.trim().toLowerCase()}`
@@ -30,7 +30,7 @@ export function recentAlbums(db: Db, limit = 12, minTracks = 3): RecentAlbum[] {
     if (g.length < minTracks) continue
     const llegadas = g.flatMap((r) => (r.llego == null ? [] : [Number(r.llego)]))
     if (!llegadas.length) continue
-    g.sort((a, b) => num(a.track) - num(b.track) || a.rel_path.localeCompare(b.rel_path, 'es', { numeric: true }))
+    g.sort((a, b) => compararEnDisco({ rel: a.rel_path, track: a.track, album: a.album }, { rel: b.rel_path, track: b.track, album: b.album }))
     const count = new Map<string, number>()
     for (const r of g) if (r.grade) count.set(r.grade, (count.get(r.grade) ?? 0) + 1)
     const grade = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null

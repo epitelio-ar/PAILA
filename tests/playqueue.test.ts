@@ -119,3 +119,29 @@ describe('álbum de un tema', () => {
     db.close()
   })
 })
+
+describe('álbum de un tema, con discos dobles y números raros (el autor, 15/12: «los discos están desordenados»)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-playerqueue2-'))
+  afterAll(() => { fs.rmSync(dir, { recursive: true, force: true }) })
+  it('CD 1 antes que CD 2, «2-05», lados de vinilo y el número del nombre del archivo', () => {
+    const db = openDb(path.join(dir, 'a.db'))
+    transaction(db, () => {
+      db.exec("INSERT INTO volumes (serial, label, last_mount) VALUES ('X', 'X', 'C:\\\\')")
+      db.exec("INSERT INTO roots (volume_id, rel_path, added_at) VALUES (1, 'M', '2026-01-01')")
+      const f = db.prepare("INSERT INTO files (root_id, rel_path, size, mtime, kind, ext, album, track) VALUES (1, ?, 1, 1, 'musica', 'mp3', ?, ?)")
+      f.run('Beatles/White Album/CD2/01 Birthday.mp3', 'The White Album', null)          // id 1
+      f.run('Beatles/White Album/CD1/02 Dear Prudence.mp3', 'The White Album', null)     // id 2
+      f.run('Beatles/White Album/CD1/01 Back in the USSR.mp3', 'The White Album', null)  // id 3
+      f.run('Beatles/Revolver/Taxman.mp3', 'Revolver', '1-01')                           // id 4
+      f.run('Beatles/Revolver/Eleanor.mp3', 'Revolver', '1-02')                          // id 5
+      f.run('Beatles/Revolver/Tomorrow.mp3', 'Revolver', '1-14')                         // id 6
+      f.run('Vinilo/B1.mp3', 'Lado', 'B1')                                               // id 7
+      f.run('Vinilo/A2.mp3', 'Lado', 'A2')                                               // id 8
+      f.run('Vinilo/A1.mp3', 'Lado', 'A1')                                               // id 9
+    })
+    expect(albumQueue(db, 1)).toEqual([3, 2, 1])
+    expect(albumQueue(db, 6)).toEqual([4, 5, 6])
+    expect(albumQueue(db, 7)).toEqual([9, 8, 7])
+    db.close()
+  })
+})

@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Library } from '@paila/core/library'
 import { transaction } from '@paila/core/db'
 import { TrackIndex } from '@paila/core/tableindex'
+import { ordenDeDiscos } from '@paila/shared/orden-discos'
 import { TableServer } from '@paila/core/tableserver'
 import { TRACK_FIELDS, type Track } from '@paila/shared/types'
 import { libraryStats, queryTracks, type TableQuery } from '@paila/shared/tableview'
@@ -69,7 +70,8 @@ describe('tabla grande', () => {
     const load = index.load(lib.db)
     expect(load.total).toBe(tracks.length)
     expect(load.stats).toEqual(libraryStats(tracks))
-    for (const q of queries()) expect(index.query(q), JSON.stringify(q)).toEqual(queryTracks(lib.tracks().map(toTrack), q).map((t) => t.id))
+    // la interfaz ordena sobre los temas en el orden de los discos (hooks/useTableView.ts), igual que el índice
+    for (const q of queries()) expect(index.query(q), JSON.stringify(q)).toEqual(queryTracks(ordenDeDiscos(lib.tracks().map(toTrack)), q).map((t) => t.id))
     // y las filas son las mismas que manda la tabla de siempre
     const some = index.query(queries()[0]).slice(0, 25)
     expect(index.rows(some)).toEqual(some.map((id) => lib.tracks(id)[0]))

@@ -7,7 +7,7 @@ import { BIG_LIBRARY, type TableQuery } from '@paila/shared/tableview'
 import { DJ_TOOLS_OFFERED, DJ_TOOLS_SETTING, LEGACY_USE_PROFILE, USE_PROFILE_ASKED, djOfferReasons, resolveDjTools } from '@paila/shared/profile'
 import { djSignals } from '@paila/core/djsignals'
 import { collectionStats } from '@paila/core/colstats'
-import { albumQueue } from '@paila/core/playerqueue'
+import { albumQueue, noSuenan } from '@paila/core/playerqueue'
 import { recentAlbums } from '@paila/core/inicio'
 import { analyzeFolder } from '@paila/core/collections'
 import { vinylOf } from '@paila/core/tidy'
@@ -108,6 +108,7 @@ export function registerLibrary(c: Ctx) {
   pedido('profile:offered', () => { c.setSetting(DJ_TOOLS_OFFERED, new Date().toISOString()) })
   pedido('player:tracks', (_e, ids: number[]) => ids.slice(0, 500).flatMap((id) => lib.tracks(id)))
   pedido('player:album', (_e, id: number) => albumQueue(lib.db, id))
+  pedido('player:no-suenan', () => noSuenan(lib.db))
   pedido('stats:collection', () => collectionStats(lib.db))
   pedido('intensity:get', () => c.intensity.info())
   pedido('intensity:set', (_e, m: Intensity) => c.intensity.set(m))

@@ -31,7 +31,7 @@ describe('las letras que se escriben no las agarra un atajo', () => {
   })
 
   it('el reproductor usa esa misma pregunta (antes miraba solo input[type=text] y compañía)', () => {
-    const p = read('apps/paila/ui/src/Player.tsx')
+    const p = read('apps/paila/ui/src/playerTeclas.ts')
     expect(p).toMatch(/if \(escribiendo\(e\.target\)\) return/)
     expect(p).not.toMatch(/input\[type=text\]/)
   })

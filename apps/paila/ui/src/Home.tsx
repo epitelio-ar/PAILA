@@ -1,6 +1,7 @@
 // Pantalla de Inicio (salto estético, 22/10): la oreja-termómetro con la limpieza de la Música, seguir escuchando,
 // lo que conviene hacer para que PAILA no junte cosas de más (Para hacer), tus playlists con sus tapas y los últimos discos que sumaste. Los gráficos están en "Estadísticas" y los problemas, adentro de cada renglón de «Cómo está tu colección» (Estado.tsx).
 import { useEffect, useMemo, useState } from 'react'
+import { irAlDisco } from './buscarEn'
 import type { PlaylistNode, RecentAlbum, ScanStatus, Track } from '@paila/shared/types'
 import type { LibraryStats } from '@paila/shared/tableview'
 import { NIVELES_OREJA, minimoParaVeredicto, oreja } from '@paila/shared/oreja'
@@ -68,6 +69,7 @@ const T = textos({
   nPlaylists: { es: (k: number) => cant(k, 'playlist', 'playlists'), en: (k: number) => cant(k, 'playlist', 'playlists') },
   abrirX: { es: (x: string) => `Abrir «${x}»`, en: (x: string) => `Open "${x}"` },
   escucharX: { es: (x: string) => `Escuchar «${x}»`, en: (x: string) => `Listen to "${x}"` },
+  verDisco: { es: (x: string) => `Ver «${x}» en Tu música, en orden`, en: (x: string) => `See "${x}" in Your music, in order` },
   escucharXAria: { es: (x: string) => `Escuchar ${x}`, en: (x: string) => `Listen to ${x}` },
   nTemas: { es: (k: number) => cant(k, 'tema', 'temas'), en: (k: number) => cant(k, 'track', 'tracks') },
   llegaron: { es: 'Llegaron hace poco', en: 'Just arrived' },
@@ -209,7 +211,7 @@ export default function Home({ stats: all, scan, playlists, pendientes, playingI
                 <Tapa id={dsc.trackId} name={dsc.artist || dsc.album} />
                 {dsc.grade && <span className="tarjeta-nota"><Nota grade={dsc.grade} title={GRADE_HELP[dsc.grade as keyof typeof GRADE_HELP]} /></span>}
               </button>
-              <b>{dsc.album}</b><span className="muted small">{dsc.artist ?? T.varios}{dsc.year ? ` · ${dsc.year}` : ''}</span>
+              <button type="button" className="tocable" title={T.verDisco(dsc.album)} onClick={() => irAlDisco(dsc.album)}><b>{dsc.album}</b></button><span className="muted small">{dsc.artist ?? T.varios}{dsc.year ? ` · ${dsc.year}` : ''}</span>
             </div>
           ))}
         </div>

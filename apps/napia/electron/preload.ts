@@ -50,6 +50,7 @@ const api: NapiaApi = {
   },
   notaCapturar: () => ipcRenderer.invoke('notas:capturar'),
   notaHay: () => ipcRenderer.invoke('notas:hay'),
+  notaUso: (e) => ipcRenderer.invoke('notas:uso', e),
   notaGuardar: (n) => ipcRenderer.invoke('notas:guardar', n),
   destino: () => ipcRenderer.invoke('napia:destino'),
   chooseDestino: (reset) => ipcRenderer.invoke('napia:chooseDestino', reset),

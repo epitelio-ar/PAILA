@@ -19,6 +19,7 @@ import type { TidyRule } from '@paila/shared/tidy-profiles'
 import type { Proposal } from './tagactions'
 import type { EleccionRevision, ModoCarpetas, OrganizeOptions, OrganizePlan } from '@paila/shared/types'
 import { guardarAjuste, leerAjuste } from './datos/ajustes'
+import { stemsSueltos } from './stems-sueltos'
 
 export interface ArmarDeps {
   db: Db; changes: Changes; organizer: Organizer
@@ -123,6 +124,9 @@ export function armarCarpetas(d: Pick<ArmarDeps, 'db' | 'organizer'>, hecho?: Or
   const choca = new Map((plan.clashes ?? []).map((c) => [c.fileId, c.with]))
   proponerMover(db, plan.moves.filter((m) => !choca.has(m.fileId) || aceptados.has(m.fileId))
     .map((m) => (choca.has(m.fileId) ? { ...m, choque: choca.get(m.fileId) } : m)))
+  // los stems sueltos de otro programa, a «Stems (PAILA)» (Organizar los saltea: no tienen artista ni título)
+  const yaVan = new Set(plan.moves.map((m) => m.fileId))
+  proponerMover(db, stemsSueltos(db).filter((m) => !yaVan.has(m.fileId)))
   return plan
 }
 

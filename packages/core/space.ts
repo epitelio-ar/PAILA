@@ -221,7 +221,7 @@ export class Space {
       try {
         // Regla: solo se pasa a FLAC lo que ya es sin pérdida (PCM entero). Nunca de con pérdida a sin pérdida.
         if (!/^pcm_/.test(row.codec ?? '') || /^pcm_f/.test(row.codec ?? '')) throw new Error(T.noPcm)
-        await run(ffmpeg, ['-v', 'error', '-nostdin', '-y', '-threads', '1', '-i', src, '-map', '0:a:0', '-map', '0:v?', '-c:v', 'copy', '-disposition:v', 'attached_pic', '-c:a', 'flac', '-compression_level', '8', tmp])
+        await run(ffmpeg, ['-v', 'error', '-nostdin', '-y', '-threads', '1', '-i', src, '-map', '0:a:0', '-map', '0:v?', '-c:v', 'copy', '-disposition:v', 'attached_pic', '-fflags', '+bitexact', '-c:a', 'flac', '-compression_level', '8', tmp])
         const [a, b] = await Promise.all([pcmHash(ffmpeg, src), pcmHash(ffmpeg, tmp)])
         if (a !== b) throw new Error(T.noCoincide)
         const newSize = fs.statSync(tmp).size

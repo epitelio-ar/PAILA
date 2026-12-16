@@ -11,6 +11,7 @@ import { appDataDe } from '@paila/shared/appdata'
 import { CARPETA_NOTAS, guardarNota } from '@paila/core/notasdeuso'
 import { creadorActivo } from '@paila/core/creador'
 import { anotarTropiezo, type Tropiezo } from '@paila/core/tropiezos'
+import { anotarUso } from '@paila/core/uso'
 import { pailaDbCandidates } from '@paila/core/sockseek/paila'
 import type { NotaNueva } from '@paila/shared/types'
 import type { TrackProgress } from '@paila/shared/napia'
@@ -39,6 +40,8 @@ export function registerNotas({ win }: { win: () => BrowserWindow | null }) {
   let captura: Buffer | null = null
   const carpeta = () => carpetaDeNotas(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, app.getPath('userData'))
   pedido('notas:hay', () => creadorActivo(datosCreador()))
+  // cada clic y cada tramo de scroll (@paila/diseno uso.ts) al registro de uso de PAILA (core/uso.ts), solo con el modo creador
+  pedido('notas:uso', (_e, x: unknown) => { anotarUso(datosCreador(), 'NAPIA', app.getVersion(), x) })
   pedido('notas:capturar', async () => {
     captura = null
     try { captura = (await win()?.webContents.capturePage())?.toPNG() ?? null } catch { /* sin captura: la nota vale igual */ }

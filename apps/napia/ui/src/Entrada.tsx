@@ -158,7 +158,7 @@ function FilaTanda({ it, n: num, status, primeraEnEspera, ultimaEnEspera, onTand
       <span className="tanda-nombre">
         {it.estado === 'espera'
           ? <Nombre it={it} onTanda={onTanda} />
-          : <b className="ellipsis" title={it.folder ?? undefined}>{it.list.name}</b>}
+          : <b className="dos-renglones" title={it.folder ?? undefined}>{it.list.name}</b>}
         <span className="muted small">
           {temas}{it.reintento ? T.otraBusquedaMin : esAFondo(it.list.source) ? T.aFondoMin : ''}{it.carpeta ? T.carpetaEntera(n(it.carpeta.llegaron), n(it.carpeta.de), it.carpeta.truchos) + (it.estado === 'bajando' ? fraseFase(it.carpeta.fase) : '') : ''}
           {r && <> · {cifrasLista(r)}</>}

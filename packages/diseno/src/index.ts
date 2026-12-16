@@ -20,3 +20,4 @@ export { BuscarMusica, textoGrande, ayudaGrande, tamano, tiempo, type BuscarMusi
 export { BuscarDiscos, type BuscarDiscosProps } from './BuscarDiscos'
 export { SenalRed } from './BuscarRed'
 export { CuerpoNovedad } from './Novedad'
+export { mirarUso, juzgarClic, describir } from './uso'

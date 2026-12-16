@@ -159,7 +159,7 @@ describe('migración v38 (restos arriba del corte, comparación con Fakin’ The
     lib = new Library(path.join(dir, 'paila.db'), findFfprobe())
     const qv = (id: number) => (lib.db.prepare('SELECT quality_v FROM analysis WHERE file_id = ?').get(id) as { quality_v: number }).quality_v
     expect(Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, qv(id)]))).toEqual({ restos: 3, sano: 4, sinEspectro: 4, flac: 3, cut20: 3 }) // los que v38 deja al día: la v44 los pasa a 5 y la v46 los vuelve a 4 (se relee toda la Música)
-    expect(QUALITY_VERSION).toBe(5)
+    expect(QUALITY_VERSION).toBe(6) // 6 = auditoría del 15/12 (la v69 solo toca los que están en 5: tests/auditoria-analisis.test.ts)
     for (const id of Object.values(ids)) { lib.db.prepare('DELETE FROM analysis WHERE file_id = ?').run(id); lib.db.prepare('DELETE FROM files WHERE id = ?').run(id) }
   })
 })

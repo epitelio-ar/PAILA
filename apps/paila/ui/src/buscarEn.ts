@@ -1,11 +1,27 @@
 // Buscar en la biblioteca desde cualquier pantalla: tocar el artista o el disco en Escuchando o en la ficha abre la biblioteca con esa búsqueda (App.tsx escucha el evento). Lo que se ve tocable tiene que hacer algo
 // (prueba con la persona 2, 01/11: tocaba el disco y el artista, y no pasaba nada).
+// Tocar un disco o un artista (en la tabla, Escuchando, la ficha, la caja de búsqueda…) lleva exactamente a ese disco o artista,
+// ordenado como se escucha: el disco por número de pista y el artista por año y disco (el autor, 15/12: «todavía no se puede ir
+// al álbum apretando desde su columna, y los discos están desordenados»). Antes era buscar el nombre como texto: «Revolver»
+// traía también cualquier tema o carpeta con esa palabra, y quedaba ordenado por la columna de antes.
+import { busquedaDeArtista, busquedaDeDisco } from '@paila/shared/orden-discos'
+import { idioma } from '@paila/shared/idioma'
+import type { SortKey } from '@paila/shared/trackinfo'
+
 const EVENTO = 'paila:buscar'
 
-export const buscarEnBiblioteca = (q: string) => window.dispatchEvent(new CustomEvent<string>(EVENTO, { detail: q }))
+export interface PedidoBuscar { q: string; sort?: { key: SortKey; dir: 1 | -1 } }
 
-export function alBuscar(f: (q: string) => void) {
-  const h = (e: Event) => f((e as CustomEvent<string>).detail)
+export const buscarEnBiblioteca = (q: string, sort?: PedidoBuscar['sort']) => window.dispatchEvent(new CustomEvent<PedidoBuscar>(EVENTO, { detail: { q, sort } }))
+
+/** Tu música con solo ese disco (de ese artista, si se sabe), en el orden del disco. */
+export const irAlDisco = (disco: string, artista?: string | null) => buscarEnBiblioteca(busquedaDeDisco(disco, artista, idioma() === 'en'), { key: 'album', dir: 1 })
+
+/** Tu música con solo ese artista, sus discos por año y cada disco en orden. */
+export const irAlArtista = (artista: string) => buscarEnBiblioteca(busquedaDeArtista(artista, idioma() === 'en'), { key: 'artist', dir: 1 })
+
+export function alBuscar(f: (p: PedidoBuscar) => void) {
+  const h = (e: Event) => f((e as CustomEvent<PedidoBuscar>).detail)
   window.addEventListener(EVENTO, h)
   return () => window.removeEventListener(EVENTO, h)
 }

@@ -6,6 +6,9 @@ import { visible, type Db } from './db'
 import { fold, isPlaceholder, loose } from './names'
 import { setReason } from './sets'
 import { isVarious } from './online/hits'
+import { albumDisc, discOf, discParent } from '@paila/shared/orden-discos'
+
+export { albumDisc } // vive en shared/orden-discos.ts (lo usa también el orden de la tabla)
 
 export interface AlbumTrack { id: number; rel: string; title: string | null; artist: string | null; track: number | null; disc: number | null; duration: number | null; ext: string }
 export interface AlbumGroup {
@@ -29,13 +32,6 @@ const GENERIC_ALBUM = /^(?:unknown(?: album)?|(?:[aá]lbum )?desconocido(?: \(.*
 // Carpetas de sueltos: aunque varios temas digan el mismo álbum, no es un disco para completar.
 // ("Sueltos", "Singles 2020", "Charly García - Sueltos"; no "Nuevos días", que puede ser un disco).
 const LOOSE_DIR = /^(?:.*\s[-–]\s)?(?:temas\s+)?(?:sueltos?|singles?|varios|misc|descargas?|downloads?|youtube|soundcloud|playlists?|enganchados?|sets?|mixes|para revisar|nuevos|recibidos)(?:\s+\(?\d{2,4}\)?)?$/i
-/** La carpeta del disco: "Disco/CD2" o "Disco/Volumen 2" es parte de "Disco" (un álbum doble). */
-const discParent = (dir: string) => dir.replace(/\/(?:cd|dis[ck]o?|vol(?:umen|ume)?\.?)\s*0*\d{1,2}(?:\s*[-–].*)?$/i, '')
-/** "Lobo suelto (CD 2)", "Estadio 2001, CD1", "Live Era Disc 2": el álbum sin el número de disco, y el número. */
-export function albumDisc(album: string): { base: string; disc: number | null } {
-  const m = album.match(/^(.*?)[\s,.\-–:]*[([]?\s*(?:cd|dis[ck]o?|disc)\s*0*(\d{1,2})\s*[)\]]?\s*$/i)
-  return m && m[1].trim() ? { base: m[1].trim(), disc: Number(m[2]) } : { base: album.trim(), disc: null }
-}
 
 const num = (v: string | null) => { const n = parseInt(v ?? '', 10); return Number.isFinite(n) && n > 0 ? n : null }
 export const albumKey = (artist: string, album: string) => `${fold(artist)}|${fold(album)}`
@@ -127,7 +123,3 @@ function mostCommon(vs: (string | null)[]): string | null {
 }
 
 /** "CD2", "Disc 2", "Volumen 2" en la carpeta del tema: el número de disco de un álbum doble. */
-function discOf(rel: string): number | null {
-  const m = rel.match(/(?:^|\/)(?:cd|dis[ck]o?|disc|vol(?:umen|ume)?\.?)\s*0*(\d{1,2})(?:\s*[-–][^/]*)?\/[^/]+$/i)
-  return m ? Number(m[1]) : null
-}

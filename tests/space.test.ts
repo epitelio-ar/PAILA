@@ -12,6 +12,7 @@ import { Replacer } from '@paila/core/replace'
 import { Organizer } from '@paila/core/organizer'
 import { readTags } from '@paila/core/tagio'
 import { purgeTrash, trashUsage } from '@paila/core/purge'
+import { conversionPropia } from '@paila/core/analysis/clues'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 const ffprobe = findFfprobe()!
@@ -92,6 +93,9 @@ describe('espacio', () => {
     const f = path.join(dir, 'M/Disco/uno.flac')
     expect(fs.existsSync(f)).toBe(true)
     expect(readTags(f)).toMatchObject({ artist: 'La Renga', title: 'Uno' }) // tags conservados
+    // sin la marca «Lavf» de ffmpeg (la nota la leía como rastro de una descarga) y reconocido como conversión de PAILA (auditoría del 15/12)
+    expect(execFileSync(ffprobe, ['-v', 'error', '-show_entries', 'format_tags=encoder:stream_tags=encoder', '-of', 'csv=p=0', f]).toString()).not.toMatch(/Lavf|Lavc/)
+    expect(conversionPropia(lib.db, conv[0].id)).toBe(true)
     expect(lib.tracks().find((t) => t[2] === 'Disco/uno.flac')).toBeTruthy()
     expect(fs.existsSync(path.join(dir, 'work/shrink-1.flac'))).toBe(false) // limpia lo temporal
     expect(space.convertibles()).toEqual([])

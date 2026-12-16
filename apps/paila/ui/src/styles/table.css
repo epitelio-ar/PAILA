@@ -15,6 +15,11 @@
 .tr.err { color: var(--danger); }
 .tr.missing { opacity: .45; font-style: italic; }
 .td { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* el «⋯» de cada fila: el menú del tema con el clic izquierdo (MenuTema.tsx); se ve al pasar el mouse o en la elegida */
+.td-mas { padding: 0; display: flex; justify-content: center; }
+.fila-mas { background: none; border: 0; color: var(--muted); font-weight: 800; letter-spacing: 1px; cursor: pointer; padding: 2px 6px; border-radius: var(--r-sm); opacity: 0; }
+.tr:hover .fila-mas, .tr.sel .fila-mas, .fila-mas:focus-visible { opacity: 1; }
+.fila-mas:hover { background: var(--accent-soft); color: var(--text); }
 .td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .td.pend { color: var(--warn); font-weight: 650; }
 .from-name { font-style: italic; color: var(--muted); }
@@ -107,3 +112,7 @@
 .cols-aviso { width: auto; padding: 8px 8px; font-size: var(--fs-xs); color: var(--accent); white-space: nowrap; }
 .medir-cols .m-largo .sello-largo, .medir-cols .m-corto .sello-corto { display: inline; }
 .medir-cols .m-largo .sello-corto, .medir-cols .m-corto .sello-largo { display: none; }
+
+/* el disco y el artista de cada fila llevan a ese disco o artista (columnasTabla.tsx, IrA): se ven tocables sin gritar */
+.td .ir-a { cursor: pointer; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
+.td .ir-a:hover { color: var(--acento); text-decoration-color: currentColor; }

@@ -15,6 +15,7 @@ import Historial from './Historial'
 import { Compartir } from './Compartir'
 import Ajustes from './Ajustes'
 import Anotar from './Anotar'
+import { mirarUso } from '@paila/diseno'
 import Cuenta from './Cuenta'
 import VersionNueva from './VersionNueva'
 import type { AccionMenu } from '@paila/shared/napia-cuenta'
@@ -46,6 +47,9 @@ export default function App() {
   // se apretó Arreglarlo: el cuadro queda (con cómo salió) aunque ya esté bien
   const [arreglado, setArreglado] = useState(false)
   const [vista, setVista] = useState<Seccion>('buscar')
+  // con el modo creador, también cada clic y cada tramo de scroll (@paila/diseno uso.ts; `npm run uso`)
+  const vistaActual = useRef(vista); vistaActual.current = vista
+  useEffect(() => (anotar ? mirarUso(() => vistaActual.current, (e) => { void window.napia.notaUso(e).catch(() => null) }) : undefined), [anotar])
   const [historial, setHistorial] = useState<EntradaHistorial[]>([])
   const [compartir, setCompartir] = useState<EstadoCompartir | null>(null)
   const [reintentar, setReintentar] = useState<ParaReintentar | null>(null)

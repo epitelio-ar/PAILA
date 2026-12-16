@@ -23,6 +23,20 @@
 .player-pop { position: absolute; bottom: calc(100% + 6px); right: var(--sp-4); width: 420px; max-width: calc(100vw - 32px); max-height: 70vh; overflow: auto; background: var(--superficie-2); border: 1px solid var(--borde-fuerte); border-radius: var(--r-lg); box-shadow: var(--sombra-3); padding: var(--sp-4); z-index: var(--z-ventana); }
 .player-pop h4 { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 700; margin: var(--sp-4) 0 var(--sp-2); display: flex; align-items: center; gap: var(--sp-2); }
 .player-pop h4:first-of-type { margin-top: 0; }
+/* algo entró a la cola: el botón se ilumina un momento (la cola ya no se abre sola) */
+.pbtn-latido { animation: pbtn-latido 1.2s ease; }
+@keyframes pbtn-latido { 0%, 100% { background: transparent; } 20%, 60% { background: var(--accent-soft); color: var(--accent); } }
+@media (prefers-reduced-motion: reduce) { .pbtn-latido { animation: none; } }
+/* mientras se arrastra un tema, el botón de la cola se marca como lugar donde soltarlo */
+.pbtn-soltable { outline: 2px dashed var(--accent); outline-offset: 2px; color: var(--accent); }
+/* los botones de cada tema de la cola: sin el subrayado de los enlaces, iguales al «⋯» de la tabla */
+.pq-btn { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 2px 5px; border-radius: var(--r-sm); display: inline-flex; align-items: center; }
+.pq-btn:hover:not(:disabled) { background: var(--accent-soft); color: var(--text); }
+.pq-row.con-menu, .tr.con-menu { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.pq-row .pq-mover, .pq-row .pq-mas { opacity: .55; }
+.pq-row:hover .pq-mover, .pq-row:hover .pq-mas, .pq-row :focus-visible { opacity: 1; }
+.pq-row .pq-mover:disabled { opacity: .2; cursor: default; }
+.pq-mas { font-weight: 700; letter-spacing: 1px; }
 .pq .tabs { margin: var(--sp-2) 0; }
 .pq .tab { padding: 6px 10px; font-size: var(--fs-sm); }
 .pq-row { display: flex; align-items: center; gap: var(--sp-2); padding: 5px 8px; border-radius: var(--r-sm); font-size: var(--fs-sm); }

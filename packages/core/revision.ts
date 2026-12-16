@@ -15,6 +15,8 @@ import { delNombre, idPorLugar, modoCarpetas, parPendiente, planOrdenar } from '
 import { inRekordbox } from './rbmoving'
 import { internetElegido } from './revision-internet'
 import { temasNuevos } from './ordenar-nuevos'
+// los stems sueltos de otro programa no son temas para preguntar de quién son: Ordenar los lleva a «Stems (PAILA)» (stems-sueltos.ts)
+import { STEM_SUELTO } from './stems-sueltos'
 import { GRUPOS_REVISION, NOMBRES_ORDENAR, TAPAS_ORDENAR, type CartaRevision, type FilaRevision, type GrupoRevision, type OrganizePlan, type RevisionOrdenar } from '@paila/shared/types'
 
 /** Lo que vino de internet (MusicBrainz, nombres oficiales): su propio grupo, para verlo aparte. */
@@ -85,8 +87,6 @@ function cartasChoque(db: Db, plan: OrganizePlan): CartaRevision[] {
     .map((c) => ({ tipo: 'choque', clave: `choque|${c.fileId}`, fileId: c.fileId, rel: c.from, conId: idPorLugar(db, c.with), con: c.with, destino: c.to }))
 }
 
-/** Los stems sueltos de otro programa ("VOCALS_130BPM_CMajor_DEM4_….mp3", de Demucs): no son temas para preguntar de quién son. */
-const STEM = /^(?:no_)?(?:vocals|drums|bass|other|instrumental|acapella|piano|guitar)_\d{2,3}bpm_/i
 /** Un artista o título que no sirve: vacío, "Unknown Artist", "Track11" o una página ("y2mate.com"), como para Organizar. */
 const noSirve = (v: string | null) => !v?.trim() || isSite(v) || isPlaceholder(v)
 
@@ -101,7 +101,7 @@ function cartasQuien(db: Db, cuenta: OrganizePlan | null): CartaRevision[] {
       AND NOT EXISTS (SELECT 1 FROM pending_changes p WHERE p.file_id = f.id AND p.field IN ('artist', 'title'))
       AND NOT EXISTS (SELECT 1 FROM propuestas p WHERE p.file_id = f.id AND p.tipo = 'papelera')
     ORDER BY f.rel_path`).all() as { id: number; rel: string; artist: string | null; title: string | null }[]
-  return filas.filter((f) => !dejados.has(f.id) && !STEM.test(f.rel.slice(f.rel.lastIndexOf('/') + 1)) && (noSirve(f.artist) || noSirve(f.title) || mismos.has(f.id)))
+  return filas.filter((f) => !dejados.has(f.id) && !STEM_SUELTO.test(f.rel.slice(f.rel.lastIndexOf('/') + 1)) && (noSirve(f.artist) || noSirve(f.title) || mismos.has(f.id)))
     .slice(0, TOPE_CARTAS)
     .map((f) => ({ tipo: 'quien', clave: `quien|${f.id}`, fileId: f.id, rel: f.rel, sugerido: delNombre(f.rel) }))
 }

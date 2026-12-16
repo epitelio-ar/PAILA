@@ -28,7 +28,16 @@ const T = textos({
  * Lo que se sabe de un archivo fuera del sonido: los nombres (`from`: el del archivo hoy, los de sus tags o uno que tuvo
  * antes) y el año. Las etiquetas del archivo vienen aparte, con la lectura del sonido (`RawAnalysis.meta`).
  */
-export interface Clues { names: { text: string; from: 'archivo' | 'tags' | 'antes' }[]; year: number | null }
+export interface Clues {
+  names: { text: string; from: 'archivo' | 'tags' | 'antes' }[]
+  year: number | null
+  /**
+   * Lo pasó a este formato PAILA misma, de un archivo sin pérdida y verificando que suene igual (Espacio WAV/AIFF → FLAC,
+   * Programas de DJ): la marca de ffmpeg que quedó adentro es de PAILA, no de una descarga (auditoría del 15/12). Desde la 1.1.6
+   * PAILA ya no la deja (`-fflags +bitexact`); esto es para lo que convirtió antes.
+   */
+  propia?: boolean
+}
 
 /** Una pista encontrada, con la frase para el usuario. */
 export interface Clue { kind: 'youtube' | 'site' | 'converter' | 'ripper' | 'store'; what: string }
@@ -68,7 +77,7 @@ export function readClues(clues: Clues | undefined, meta: Record<string, string>
   for (const [k, v] of tags) {
     if (YT_URL.test(v) && !TRUSTED_SITE.test(v)) add({ kind: 'youtube', what: T.etiquetaYoutube(k) })
     for (const [re, name] of SITES) if (re.test(v)) add({ kind: 'site', what: T.etiquetaSitio(k, name()) })
-    if (/^(?:encoder|encoded_by|encoded by|software|tsse|isft|encoding_tool)$/i.test(k) && CONVERTER.test(v)) add({ kind: 'converter', what: T.ffmpeg(v.trim()) })
+    if (/^(?:encoder|encoded_by|encoded by|software|tsse|isft|encoding_tool)$/i.test(k) && CONVERTER.test(v) && !clues?.propia) add({ kind: 'converter', what: T.ffmpeg(v.trim()) })
     if (RIPPERS.test(v)) add({ kind: 'ripper', what: T.ripper(v.match(RIPPERS)![0]) })
     if (/^(?:encoder|encoded_by|encoded by|publisher|organization|copyright|comment|description|purl|url|www|wxxx)$/i.test(k) && STORES.test(v)) add({ kind: 'store', what: T.tienda(v.match(STORES)![0]) })
   }
@@ -102,5 +111,25 @@ export function cluesFor(db: Db, fileId: number): Clues {
   for (const r of db.prepare(`SELECT before FROM journal WHERE file_id = ? AND field IN ('title', 'artist', 'album', 'filename') AND before IS NOT NULL`).all(fileId) as { before: string }[]) names.push({ text: r.before, from: 'antes' })
   const seen = new Set<string>()
   const y = Number((f.year ?? '').slice(0, 4))
-  return { names: names.filter((n) => !seen.has(n.text) && !!seen.add(n.text)), year: y >= 1900 && y <= 2100 ? y : null }
+  return { names: names.filter((n) => !seen.has(n.text) && !!seen.add(n.text)), year: y >= 1900 && y <= 2100 ? y : null, propia: conversionPropia(db, fileId) }
+}
+
+const SIN_PERDIDA = (codec: string | null, ext: string) => /^pcm_(?!f)/.test(codec ?? '') || ['flac', 'alac', 'ape', 'wavpack', 'tta'].includes(codec ?? '') || (!codec && ['wav', 'aif', 'aiff', 'flac'].includes(ext))
+const sinExt = (rel: string) => rel.replace(/\.[^./]*$/, '')
+
+/**
+ * ¿El archivo de hoy lo hizo PAILA a partir de uno sin pérdida? El último reemplazo vigente del tema tiene el mismo nombre con
+ * otra extensión, salió de un sin pérdida y quedó sin pérdida, y no es de una tanda (la Bandeja y Sonido traen archivos de afuera;
+ * Silencios recorta sin cambiar las etiquetas del original, así que lo que tenían sigue valiendo). Así reconoce las conversiones
+ * también el Historial (core/history-replace.ts).
+ */
+export function conversionPropia(db: Db, fileId: number): boolean {
+  const r = db.prepare('SELECT old_row AS oldRow, new_rel AS newRel, batch FROM replacements WHERE file_id = ? AND undone_at IS NULL ORDER BY id DESC LIMIT 1')
+    .get(fileId) as { oldRow: string; newRel: string; batch: string | null } | undefined
+  if (!r || r.batch) return false
+  let old: { rel_path?: string; codec?: string | null; ext?: string } = {}
+  try { old = JSON.parse(r.oldRow) } catch { return false }
+  if (!old.rel_path || old.rel_path === r.newRel || sinExt(old.rel_path) !== sinExt(r.newRel)) return false
+  const nueva = (r.newRel.match(/\.([^./]*)$/)?.[1] ?? '').toLowerCase()
+  return SIN_PERDIDA(old.codec ?? null, (old.ext ?? '').toLowerCase()) && ['flac', 'wav', 'aif', 'aiff'].includes(nueva)
 }

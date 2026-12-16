@@ -81,11 +81,11 @@ describe('2. la grilla de un tema, un disco o lo seleccionado, sin armar playlis
     expect(TG.calcularEste).toBe('Calcular la de este tema')
   })
   it('el clic derecho de Tu música ofrece la grilla de lo seleccionado y la del disco (con la vista de DJ)', () => {
-    const acc = ui('temaAcciones.tsx')
-    expect(acc).toMatch(/\{djTools && <button role="menuitem" title=\{T\.grillaTip\} onClick=\{\(\) => \{ onClose\(\); irACalcularGrillaDe\(menu\.ids, nombreElegidos\(menu\.ids, menu\.tema\)\) \}\}>/)
-    expect(acc).toMatch(/\{djTools && menu\.tema\?\.disco\?\.trim\(\) && <button role="menuitem" title=\{T\.grillaDiscoTip\} onClick=\{\(\) => \{ onClose\(\); void grillaDelDisco\(menu\.tema!\) \}\}>/)
-    expect(acc).toContain('const ids = await window.paila.playerAlbum(tema.id)')
-    expect(ui('TrackTable.tsx')).toContain('tema: { id: t.id, titulo: t.title, disco: t.album }')
+    const menu = ui('MenuTema.tsx')
+    expect(menu).toContain('{djTools && <button role="menuitem" title={A.grillaTip} onClick={hacer(() => irACalcularGrillaDe(ids, nombreElegidos(ids, tema ? { id: tema.id, titulo: tema.title } : undefined)))}>')
+    expect(menu).toContain('{djTools && uno && tema && disco && <button role="menuitem" title={A.grillaDiscoTip} onClick={hacer(() => void grillaDelDisco({ id: tema.id, titulo: tema.title, disco }))}>')
+    expect(ui('temaAcciones.tsx')).toContain('const ids = await window.paila.playerAlbum(tema.id)')
+    expect(ui('TrackTable.tsx')).toContain("abrirMenuTema({ x: e.clientX, y: e.clientY, ids: dragIds(t.id), desde: 'tabla', de: e.currentTarget })")
     // Programas de DJ toma el pedido (los temas sueltos o la colección Música) al abrirse o si ya estaba abierta
     expect(ui('RekordboxPro.tsx')).toContain('useState<Elegible>(() => tomarPedidoGrilla() ?? lists[0]?.id ?? \'todo\')')
   })

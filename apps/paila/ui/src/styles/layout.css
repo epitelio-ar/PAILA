@@ -131,6 +131,8 @@
 .path-box { background: var(--panel-2); border-radius: var(--r-md); padding: 8px 10px; margin-bottom: var(--sp-3); word-break: break-all; }
 .add-pl { padding: var(--sp-3) var(--sp-4) 0; }
 .add-pl select { width: 100%; }
+/* la X de cerrar el panel de la derecha va arriba a la derecha: el selector deja su lugar (en notebook le tapaba la flecha) */
+.detail > .add-pl { padding-right: 44px; }
 
 /* ---------- reproductor y barra de estado ---------- */
 .player { grid-area: player; display: flex; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-4); background: var(--panel); border-top: 1px solid var(--line); }

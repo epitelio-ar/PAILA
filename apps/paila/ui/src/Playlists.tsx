@@ -18,7 +18,7 @@ const T = textos({
   nombreCarpeta: { es: 'Nombre de la carpeta', en: 'Folder name' },
   nombreInteligente: { es: 'Nombre (después elegís las reglas)', en: 'Name (you pick the rules afterwards)' },
   nombrePlaylist: { es: 'Nombre de la playlist', en: 'Playlist name' },
-  creaDentro: { es: (nombre: string) => `Se crea dentro de "${nombre}". `, en: (nombre: string) => `It will be created inside "${nombre}". ` },
+  creaDentro: { es: (nombre: string) => `Se crea dentro de «${nombre}». `, en: (nombre: string) => `It will be created inside "${nombre}". ` },
   enterCrear: { es: 'Enter para crear, Esc para cancelar.', en: 'Enter to create, Esc to cancel.' },
   tituloInteligente: { es: 'Playlist inteligente: se llena sola con reglas', en: 'Smart playlist: it fills itself using rules' },
   tituloCarpeta: { es: 'Carpeta de playlists', en: 'Playlist folder' },

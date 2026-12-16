@@ -36,7 +36,7 @@ export function buscarComandos<C extends Buscable>(todos: C[], q: string, max = 
 }
 
 /** Los discos que ya tenés (de `buscarLocal`) como renglones de Ctrl+K: tocar uno lleva a ese disco en Tu música. Como mucho 4. */
-export function discosComoComandos(discos: { nombre: string; artista: string | null; temas: number }[], hint: (h: string) => string, ir: (q: string) => void) {
+export function discosComoComandos(discos: { nombre: string; artista: string | null; temas: number }[], hint: (h: string) => string, ir: (disco: string) => void) {
   return discos.slice(0, 4).map((d) => ({
     id: `disco:${d.nombre}|${d.artista ?? ''}`, label: d.nombre, hint: hint([d.artista, `${d.temas}`].filter(Boolean).join(' · ')), icon: 'disc' as const,
     run: () => ir(d.nombre),

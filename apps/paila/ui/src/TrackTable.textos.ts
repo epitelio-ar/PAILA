@@ -10,6 +10,8 @@ export const T = textos({
   revisado: { es: 'Revisado por la pasada precisa (sin confirmar del todo)', en: 'Checked by the precise pass (not fully confirmed)' },
   keyDudoso: { es: 'Dudoso: los otros perfiles dan otro tono', en: 'Doubtful: the other profiles give a different key' },
   // columnas
+  verDisco: { es: (d: string) => `Ver el disco «${d}» entero, en orden`, en: (d: string) => `See the whole album “${d}”, in order` },
+  verArtista: { es: (a: string) => `Ver todo lo de ${a}, disco por disco`, en: (a: string) => `See everything by ${a}, album by album` },
   artista: { es: 'Artista', en: 'Artist' },
   titulo: { es: 'Título', en: 'Title' },
   tema: { es: 'Tema', en: 'Track' },
@@ -35,6 +37,8 @@ export const T = textos({
   tamanio: { es: 'Tamaño', en: 'Size' },
   carpeta: { es: 'Carpeta', en: 'Folder' },
   // menú de columnas y tabla
+  mas: { es: 'Qué hacer con este tema', en: 'What to do with this track' },
+  masTip: { es: 'Reproducir, la cola, el disco, la ficha, una playlist y más (también con el clic derecho)', en: 'Play, the queue, the album, details, a playlist and more (also with right-click)' },
   elegirCols: { es: 'Elegir qué columnas se ven', en: 'Choose which columns to show' },
   columnas: { es: 'Columnas', en: 'Columns' },
   // columnas que no entran en el ancho de la ventana (columnasReparto.ts)

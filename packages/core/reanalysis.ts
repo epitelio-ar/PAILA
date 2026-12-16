@@ -32,9 +32,11 @@ const T = textos({ nuevo: { es: 'Revisando con el motor nuevo: la calidad, y el 
  * golpe en 20 kHz (cut20_trusted, cut20_mp3like, decisión del 23/10/2026). 5 = "Dañado" cuenta tropiezos y no palabras de error,
  * ni las de los tags, y los cortes se miden con dónde están (repaso de criterios del 24/10/2026): la v44 (0.5.4) relee solo
  * los "Dañado" y la v46 (0.5.5) toda la Música, con los que decían "Dañado" primero. Si se corta retoma sola: cada tema queda
- * en 5 recién cuando se guarda lo que se leyó.
+ * en 5 recién cuando se guarda lo que se leyó. 6 = auditoría del 15/12: los MP3 VBR y los OGG por hasta dónde llega el sonido y no
+ * por el promedio de kbps, y lo que PAILA misma pasó a FLAC sin la marca de ffmpeg como pista de descarga. La v69 deja al día a
+ * todos los demás sin volver a leerlos: se releen solo los VBR, los OGG y los sin pérdida reemplazados con nota de «comprimido».
  */
-export const QUALITY_VERSION = 5
+export const QUALITY_VERSION = 6
 /** Versión del motor de BPM y tono. Subirla los vuelve a calcular en Música (y completa los que faltan). */
 export const DJ_VERSION = 2 // 2 = Fase E: BPM con dos métodos combinados (sin segunda pasada) y tono con el perfil edmm
 

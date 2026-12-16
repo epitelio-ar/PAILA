@@ -8,12 +8,14 @@ import { Boton } from '@paila/diseno'
 import { textos } from '@paila/shared/idioma'
 import { display, duration } from './format'
 import { colorDe, iniciales } from './thumbs'
-import { buscarEnBiblioteca } from './buscarEn'
+import { irAlArtista, irAlDisco } from './buscarEn'
+import { menuDebajo } from './pedidosTema'
 
 const T = textos({
   escuchando: { es: 'Escuchando', en: 'Now playing' },
   numero: { es: 'N.º', en: 'No.' },
   verFicha: { es: 'Ver la ficha', en: 'See track details' },
+  mas: { es: 'Más: la cola, escuchar el disco, una playlist, la carpeta…', en: 'More: the queue, play the album, a playlist, the folder…' },
   verFichaTip: { es: 'Ver la ficha de este tema', en: 'See this track’s details' },
   delArtista: { es: (a: string) => `Ver en «Tu música» los temas de ${a}`, en: (a: string) => `See ${a}’s tracks in “Your music”` },
   delDisco: { es: (a: string) => `Ver en «Tu música» los temas de «${a}»`, en: (a: string) => `See the tracks of “${a}” in “Your music”` },
@@ -45,8 +47,8 @@ export default function Escuchando({ track, cover, desde, time, total, calidad, 
               {/* los títulos largos van más chicos: en letra gigante tapaban media pantalla */}
               <button type="button" className={`tocable titulo esc-titulo${d.title.length > 60 ? ' muy-largo' : d.title.length > 28 ? ' largo' : ''}`} title={`${d.title}\n${T.verFichaTip}`} onClick={ficha}>{d.title}</button>
               <div className="esc-artista">
-                {d.artist && <button type="button" className="tocable" title={T.delArtista(d.artist)} onClick={() => buscarEnBiblioteca(d.artist)}>{d.artist}</button>}
-                {track.album && <span className="muted"> · <button type="button" className="tocable" title={T.delDisco(track.album)} onClick={() => buscarEnBiblioteca(track.album!)}>{track.album}</button></span>}
+                {d.artist && <button type="button" className="tocable" title={T.delArtista(d.artist)} onClick={() => irAlArtista(d.artist)}>{d.artist}</button>}
+                {track.album && <span className="muted"> · <button type="button" className="tocable" title={T.delDisco(track.album)} onClick={() => irAlDisco(track.album!, track.albumArtist)}>{track.album}</button></span>}
               </div>
               <div className="esc-pils">{calidad}{pulso}</div>
             </div>
@@ -58,6 +60,7 @@ export default function Escuchando({ track, cover, desde, time, total, calidad, 
           {botones}
           <div className="esc-acciones">
             <Boton variant="ghost" size="sm" onClick={ficha}>{T.verFicha}</Boton>
+            <Boton variant="ghost" size="sm" onClick={(e) => menuDebajo(e.currentTarget, [track.id], 'pantalla')} title={T.mas} aria-label={T.mas}>⋯</Boton>
             {volumen}
           </div>
         </>) : (

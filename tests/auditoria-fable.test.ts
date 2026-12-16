@@ -234,7 +234,7 @@ describe('la barra espaciadora: del control al que llegaste con Tab, o del repro
     expect(espacioEsDelControl(null)).toBe(false)
   })
   it('el reproductor pregunta antes de quedarse con la tecla', () => {
-    expect(src('Player.tsx')).toMatch(/if \(e\.code === 'Space' && !ctrl && !e\.altKey\) \{ if \(espacioEsDelControl\(e\.target\)\) return; act\(/)
+    expect(src('playerTeclas.ts')).toMatch(/if \(e\.code === 'Space' && !ctrl && !e\.altKey\) \{ if \(espacioEsDelControl\(e\.target\)\) return; act\(/)
   })
 })
 

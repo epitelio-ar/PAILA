@@ -287,6 +287,7 @@ const api: Omit<PailaApi, keyof AnalisisSoloApi | keyof FlacNocheApi | keyof Not
   djToolsOffered: () => ipcRenderer.invoke('profile:offered'),
   playerTracks: (ids) => ipcRenderer.invoke('player:tracks', ids),
   playerAlbum: (id) => ipcRenderer.invoke('player:album', id),
+  playerNoSuenan: () => ipcRenderer.invoke('player:no-suenan'),
   collectionStats: () => ipcRenderer.invoke('stats:collection'),
   updates: () => ipcRenderer.invoke('updates:state'),
   updatesCheck: () => ipcRenderer.invoke('updates:check'),

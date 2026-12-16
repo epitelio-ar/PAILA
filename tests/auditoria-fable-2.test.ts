@@ -145,9 +145,10 @@ describe('playlists, tabla y teclado', () => {
   })
   it('Esc cierra la ficha del costado, salvo con una ventana abierta o escribiendo; y con Ctrl+K abierto no saca de Escuchando', () => {
     const s = src('hooks/useSelection.ts')
-    expect(s).toContain("e.key !== 'Escape' || e.defaultPrevented || !document.querySelector('aside.detail') || document.querySelector('.modal-back')")
+    expect(s).toContain("e.key !== 'Escape' || e.defaultPrevented || !document.querySelector('aside.detail') || document.querySelector('.modal-back, .menu-tema, .player-pop')")
     expect(s).toContain('if (varios.current) setMulti(new Set()); else setSelected(null)')
-    expect(src('Player.tsx')).toContain("e.key === 'Escape' && expanded && !document.querySelector('.modal-back')")
+    expect(src('playerTeclas.ts')).toContain("const otroSeLlevaEsc = () => !!document.querySelector('.modal-back, .menu-tema')")
+    expect(src('playerTeclas.ts')).toContain('else if (expanded) onExpand?.(false)')
   })
 })
 

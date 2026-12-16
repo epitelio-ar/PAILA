@@ -4,6 +4,7 @@ import type { Grade, Track } from './types'
 import { generoPrincipal } from './generos'
 import { esMala, type NotaDesde } from './nota-mala'
 import { isPlaceholder } from './relleno'
+import { claveArtista, plano, sinEdicion } from './claves-disco'
 
 export const fileName = (t: Track) => t.rel.slice(t.rel.lastIndexOf('/') + 1)
 export const folder = (t: Track) => (t.rel.includes('/') ? t.rel.slice(0, t.rel.lastIndexOf('/')) : '')
@@ -72,14 +73,14 @@ export type SortKey = 'order' | 'artist' | 'title' | 'album' | 'year' | 'genre' 
 
 /** El valor por el que se ordena cada columna ('order' = la posición en la playlist, se ordena aparte). */
 export const SORT_VALUES: Record<Exclude<SortKey, 'order'>, (t: Track) => string | number> = {
-  artist: (t) => display(t).artist.toLowerCase(),
+  artist: (t) => claveArtista(display(t).artist), // «Beatles» y «The Beatles» empatan: después, el orden de los discos (16/12)
   title: (t) => display(t).title.toLowerCase(),
   grade: (t) => (t.grade ? GRADES.indexOf(t.grade) + 1 : 0),
   bpm: (t) => t.bpm || 0,
   grid: (t) => (t.grid === 'v' ? 2 : t.grid === 'r' ? 1 : 0),
   camelot: (t) => (t.camelot ? parseInt(t.camelot) * 2 + (t.camelot.endsWith('B') ? 1 : 0) : 0),
   energy: (t) => t.energy || 0,
-  album: (t) => (t.album || '').toLowerCase(),
+  album: (t) => (t.album ? plano(sinEdicion(t.album)) : ''), // «Revolver (2022 Mix)» empata con «Revolver»; los CD 1 y CD 2, por el orden de los discos
   year: (t) => t.year || '',
   genre: (t) => (generoPrincipal(t.genre) ?? '').toLowerCase(), // el principal, como la columna (shared/generos.ts)
   format,

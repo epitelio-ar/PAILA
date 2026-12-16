@@ -95,7 +95,7 @@ describe('repaso de criterios: los huecos, medidos (pedido del autor, 24/10)', (
     const again = new Library(path.join(dir, 'v46.db'), null)
     try {
       const qv = (id: number) => (again.db.prepare('SELECT quality_v FROM analysis WHERE file_id = ?').get(id) as { quality_v: number }).quality_v
-      expect(Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, qv(id)]))).toEqual({ sinLeer: 4, sinNada: 4, releidoDanado: 5, releidoConCortes: 5, faltaReleer: 4 })
+      expect(Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, qv(id)]))).toEqual({ sinLeer: 4, sinNada: 4, releidoDanado: 6, releidoConCortes: 6, faltaReleer: 4 }) // la v69 pasa a 6 los que ya estaban en 5 (MP3 CBR)
     } finally { again.close() }
   })
 

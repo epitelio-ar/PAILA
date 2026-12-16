@@ -12,7 +12,7 @@ import { CONFIG_SECCIONES, irASeccion, NAV_AVANZADO, NAV_GROUPS, NAV_HISTORY, NA
 import { leerAvanzado, ponerAvanzado } from './avanzado'
 import { textos, cant } from '@paila/shared/idioma'
 import { buscarComandos, discosComoComandos } from './palette-buscar'
-import { buscarEnBiblioteca } from './buscarEn'
+import { irAlDisco } from './buscarEn'
 import type { EnTuMusica } from '@paila/shared/buscar'
 
 const T = textos({
@@ -88,7 +88,7 @@ export default function CommandPalette({ playlists, scanning, onPage, onPlaylist
     const h = setTimeout(() => { window.paila.buscarLocal(t).then((r) => { if (vale) setDiscos(r.discos) }).catch(() => { if (vale) setDiscos([]) }) }, 150)
     return () => { vale = false; clearTimeout(h) }
   }, [q])
-  const shown = useMemo(() => [...buscarComandos(all, q), ...discosComoComandos(discos, T.deDisco, buscarEnBiblioteca)], [all, q, discos])
+  const shown = useMemo(() => [...buscarComandos(all, q), ...discosComoComandos(discos, T.deDisco, (d) => irAlDisco(d))], [all, q, discos])
 
   useEffect(() => setSel(0), [q])
   // solo al moverse con el teclado: con el mouse, subir la fila bajo el puntero cambiaba la elegida y la lista rebotaba

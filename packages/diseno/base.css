@@ -20,6 +20,10 @@ a { color: var(--acento); }
 .small { font-size: var(--fs-sm); }
 .push-right { margin-left: auto; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* un nombre que tiene que leerse entero (un tema, un disco, una lista): hasta dos renglones y recién ahí «…»; en uno solo, «El Ruiseñor,
+   el Am…» o «Prueb…» se cortaban aun con la ventana grande (el autor, 15/12: «se recortan recuadros»). Va en lugar de .ellipsis.
+   Donde el lugar es muy angosto (una tarjeta, la barra de costado), --renglones: 3. */
+.dos-renglones { overflow: hidden; white-space: normal; display: -webkit-box; -webkit-line-clamp: var(--renglones, 2); -webkit-box-orient: vertical; overflow-wrap: anywhere; min-width: 0; }
 .row { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
 
 input, select, textarea { font: inherit; color: var(--texto); background: var(--superficie-2); border: 1px solid var(--borde); border-radius: var(--r-md); padding: 6px 10px; min-width: 0; }

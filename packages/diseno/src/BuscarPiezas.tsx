@@ -120,8 +120,8 @@ export function FilaTema({ t, n, tapa, sinArtista, marca, onAlbum, escucha, eleg
         {puede && <button type="button" className="tema-play" title={suena ? T.parar : T.escuchar} aria-label={suena ? T.parar : T.escuchar} onClick={() => escucha.tocar(t.id!)}><Icon name={suena ? 'pause' : 'play'} size={16} /></button>}
       </span>
       <span className="tema-que">
-        <b className="ellipsis">{t.title}</b>
-        {gris && <span className="muted small ellipsis">{onAlbum && t.album ? <>{sinArtista ? '' : `${t.artist} · `}<button type="button" className="link bv-disco-link" title={t.album} onClick={onAlbum}>{t.album}</button></> : gris}</span>}
+        <b className="dos-renglones">{t.title}</b>
+        {gris && <span className="muted small dos-renglones">{onAlbum && t.album ? <>{sinArtista ? '' : `${t.artist} · `}<button type="button" className="link bv-disco-link" title={t.album} onClick={onAlbum}>{t.album}</button></> : gris}</span>}
       </span>
       {marca}
       <span className="tema-acciones">

@@ -36,8 +36,9 @@ describe('las partes tocables están conectadas', () => {
   it('Escuchando: la tapa y el título abren la ficha; el artista y el disco, la biblioteca', () => {
     const s = src('Escuchando.tsx')
     expect(s).toMatch(/esc-figu tocable" onClick=\{ficha\}/)
-    expect(s).toMatch(/buscarEnBiblioteca\(d\.artist\)/)
-    expect(s).toMatch(/buscarEnBiblioteca\(track\.album!\)/)
+    // desde el 15/12 llevan exacto a ese artista o disco, en orden (buscarEn.ts)
+    expect(s).toMatch(/irAlArtista\(d\.artist\)/)
+    expect(s).toMatch(/irAlDisco\(track\.album!, track\.albumArtist\)/)
   })
   it('la cola: lo que suena abre su ficha', () => {
     expect(src('PlayerQueue.tsx')).toMatch(/<Row id=\{q\.current\}[^>]*onClick=\{onOpenTrack/)
@@ -64,7 +65,15 @@ describe('las partes tocables están conectadas', () => {
     expect(s).toMatch(/verEnPaila\(status\.folder!\)/)
   })
   it('App escucha las búsquedas que piden las otras pantallas', () => {
-    expect(src('App.tsx')).toMatch(/alBuscar\(\(q\) => ir\(`\?\$\{q\}`\)\)/)
+    expect(src('App.tsx')).toMatch(/alBuscar\(\(\{ q, sort \}\) => \{ ir\(`\?\$\{q\}`\); if \(sort\) setSort\(sort\) \}\)/)
+  })
+  it('la tabla: el disco y el artista de cada fila llevan a ese disco o artista (el autor, 15/12)', () => {
+    const s = src('columnasTabla.tsx')
+    expect(s).toMatch(/onIr=\{\(\) => irAlDisco\(t\.album!, t\.albumArtist\)\}/)
+    expect(s).toMatch(/onIr=\{\(\) => irAlArtista\(d\.artist\)\}/)
+    expect(s).toMatch(/<div className="t2" data-col="artist">\{celdaArtista\(t\)\}<\/div>/)
+    expect(src('Detail.tsx')).toMatch(/irAlDisco\(t\.album!, t\.albumArtist\)/)
+    expect(src('Home.tsx')).toMatch(/irAlDisco\(dsc\.album\)/)
   })
 })
 
@@ -96,7 +105,7 @@ describe('La barra de arriba: una cosa por vez, sin cartelitos para cerrar', () 
     expect(s).toMatch(/if \(job && !job\.running && !job\.failed && !job\.problems\.length\) void window\.paila\.dismissJob\('apply'\)/)
   })
   it('los avisos van abajo, arriba del reproductor (no tapan Aplicar)', () => {
-    expect(src('styles/marco.css')).toMatch(/\.toasts \{ top: auto; bottom: calc\(80px \+ 26px \+ 14px\); \}/)
+    expect(src('styles/marco.css')).toMatch(/\.avisos-lado \{ position: fixed; right: 16px; bottom: calc\(80px \+ 26px \+ 14px\)/)
   })
   it('las pantallas que proponen se enteran cuando cambian los Cambios pendientes', () => {
     for (const f of ['DiscoAnioPista.tsx', 'Genres.tsx', 'OfficialNames.tsx', 'Tidy.tsx']) expect(src(f)).toMatch(/useAlCambiarCambios\(/)

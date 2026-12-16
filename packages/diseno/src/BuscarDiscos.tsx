@@ -150,7 +150,7 @@ export function BuscarDiscos({ artista, api, accion, onListas, onVolver, avisarG
                 <label key={d.id} className="bv-cosa bd-disco" title={d.titulo}>
                   <input type="checkbox" checked={tildados.has(d.id)} onChange={(x) => tildar(d.id, x.target.checked)} />
                   <Tapa src={src(tapas[claveDisco(d.titulo)])} nombre={d.titulo} lado={112} />
-                  <span className="tema-que"><b className="ellipsis">{d.titulo}</b><span className="muted small">{d.anio ?? ''}</span></span>
+                  <span className="tema-que"><b className="dos-renglones">{d.titulo}</b><span className="muted small">{d.anio ?? ''}</span></span>
                   <span className="row bd-estado">{estado(d)}</span>
                 </label>
               ))}</div>
