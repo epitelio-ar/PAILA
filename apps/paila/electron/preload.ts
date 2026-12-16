@@ -237,7 +237,7 @@ const api: Omit<PailaApi, keyof AnalisisSoloApi | keyof FlacNocheApi | keyof Not
   albumsToWanted: (keys) => ipcRenderer.invoke('albums:toWanted', keys),
   coversLast: () => ipcRenderer.invoke('covers:last'),
   coversScan: () => ipcRenderer.invoke('covers:scan'),
-  coversStage: (keys) => ipcRenderer.invoke('covers:stage', keys),
+  coversStage: (keys, modos) => ipcRenderer.invoke('covers:stage', keys, modos),
   gainLast: () => ipcRenderer.invoke('gain:last'),
   gainPlan: () => ipcRenderer.invoke('gain:plan'),
   gainStage: (onlyWrong) => ipcRenderer.invoke('gain:stage', onlyWrong),

@@ -2,7 +2,7 @@
 // Lo tildado va a Cambios pendientes (la tapa dentro de cada tema y el cover.jpg de la carpeta); de ahí se aplica y se deshace.
 import { tapaGrande } from './thumbs'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CoverProposal } from '@paila/shared/types'
+import type { CoverProposal, ModoTapa } from '@paila/shared/types'
 import { JobPanel, useJob } from './jobs'
 import { bytes, n } from './format'
 import { toast } from './toast'
@@ -39,6 +39,10 @@ const T = textos({
   hoy: { es: 'hoy', en: 'today' },
   yaPropuesta: { es: 'Ya está para aplicar', en: 'Already waiting to be applied' },
   yaTodas: { es: (c: string) => `${c === '1' ? 'La tapa de 1 disco ya está' : `Las tapas de ${c} discos ya están`} para aplicar: se ${c === '1' ? 'pone' : 'ponen'} cuando apretás Aplicar, arriba. Buscar de nuevo vuelve a mirar todo.`, en: (c: string) => `${c === '1' ? 'The cover of 1 album is' : `The covers of ${c} albums are`} already waiting to be applied: ${c === '1' ? 'it goes' : 'they go'} in when you press Apply, at the top. "Search again" checks everything once more.` },
+  modoTodos: { es: (c: number) => `La nueva en los ${c} temas`, en: (c: number) => `The new one on all ${c} tracks` },
+  modoFaltantes: { es: (c: number) => `La nueva solo en ${c === 1 ? 'el que no tiene' : `los ${c} que no tienen`}`, en: (c: number) => `The new one only on the ${c} without a cover` },
+  modoPropia: { es: (c: number) => `En ${c === 1 ? 'el que no tiene' : `los ${c} que no tienen`}, la que ya tienen los demás`, en: (c: number) => `On the ${c} without one, the cover the others already have` },
+  modoTip: { es: 'A veces la tapa que trae internet viene con otros colores. Acá elegís si va a todos los temas o solo a los que no tienen, o si a esos les ponés la que ya tienen los otros temas del disco.', en: 'Sometimes the cover from the internet comes with different colors. Here you choose whether it goes on every track or only on those without one, or whether those get the cover the other tracks of the album already have.' },
   hoySin: { es: (c: number) => `hoy (${c} sin tapa)`, en: (c: number) => `today (${c} without a cover)` },
 })
 
@@ -51,6 +55,10 @@ export default function AlbumsCovers({ onStaged }: { onStaged: () => void }) {
   const [skip, setSkip] = useState<Set<string>>(() => new Set(saltadas))
   useEffect(() => { saltadas.clear(); for (const k of skip) saltadas.add(k) }, [skip])
   const [showAll, setShowAll] = useState(false)
+  // qué hacer en los discos donde algunos temas ya tienen tapa y otros no (el autor, 16/12): de fábrica, si la propia es buena
+  // (500 px o más), esa va a los que no tienen; si no, la nueva a todos
+  const [modos, setModos] = useState<Record<string, ModoTapa>>({})
+  const modoDe = (p: CoverProposal): ModoTapa => modos[p.key] ?? (p.propia && Math.min(p.propia.width, p.propia.height) >= 500 ? 'propia' : 'todos')
   const grilla = useRef<HTMLDivElement>(null)
   // tocar «Tapas nuevas para N discos»: deja a la vista solo esos discos y baja hasta ellos
   const verNuevas = () => { setShowAll(false); grilla.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
@@ -67,7 +75,7 @@ export default function AlbumsCovers({ onStaged }: { onStaged: () => void }) {
   const dejar = async (ids: number[]) => { await window.paila.dejarComoEsta('tapas', ids); setProps(await window.paila.coversLast()) }
   const stage = async () => {
     try {
-      const r = await window.paila.coversStage(chosen.map((p) => p.key))
+      const r = await window.paila.coversStage(chosen.map((p) => p.key), Object.fromEntries(chosen.filter((p) => p.propia && p.without).map((p) => [p.key, modoDe(p)])))
       onStaged()
       toast(T.quedaron(n(r.tracks), n(r.folders)))
       setProps(await window.paila.coversLast()) // lo propuesto ya no se ofrece de nuevo
@@ -99,6 +107,13 @@ export default function AlbumsCovers({ onStaged }: { onStaged: () => void }) {
                 {T.enTemas(p.embed, p.tracks)}{p.folderFile ? ' + cover.jpg' : ''}{p.windowsFolder ? <span title={T.win}>{T.yWindows}</span> : null}
               </div>
             : <div className="small muted">{p.staged ? T.yaPropuesta : p.puesta ? T.puesta : p.why}</div>}
+          {nueva && !!p.propia && p.without > 0 && p.without < p.tracks && (
+            <select className="small" value={modoDe(p)} title={T.modoTip} onClick={(e) => e.preventDefault()} onChange={(e) => setModos({ ...modos, [p.key]: e.target.value as ModoTapa })}>
+              <option value="todos">{T.modoTodos(p.tracks)}</option>
+              <option value="faltantes">{T.modoFaltantes(p.without)}</option>
+              <option value="propia">{T.modoPropia(p.without)}</option>
+            </select>
+          )}
           {nueva && !!p.ids?.length && <button className="link small" title={T.dejarTip} onClick={(e) => { e.preventDefault(); void dejar(p.ids!) }}>{T.dejar}</button>}
         </label>
       ) })}
@@ -109,7 +124,10 @@ export default function AlbumsCovers({ onStaged }: { onStaged: () => void }) {
 /** La tapa de hoy (la del tema con la tapa más chica) o lo que falta. */
 function Current({ p }: { p: CoverProposal }) {
   const [src, setSrc] = useState<string | null>(null)
-  useEffect(() => { if (p.current) tapaGrande(p.current.trackId).then(setSrc).catch(() => {}) }, [p.current])
+  // sin tapa en todos: se muestra la que ya tienen algunos (la más grande), para compararla con la nueva
+  const de = p.current ?? p.propia ?? null
+  useEffect(() => { if (de) tapaGrande(de.trackId).then(setSrc).catch(() => {}) }, [de?.trackId])
+  if (!p.current && p.propia) return <figure>{src ? <img src={src} alt={T.tapaHoy} /> : <div className="cover-none" />}<figcaption>{p.propia.width}×{p.propia.height}<br />{T.hoySin(p.without)}</figcaption></figure>
   if (!p.current) return <figure><div className="cover-none">{p.without ? T.sinTapaN(p.without) : T.sinTapa}</div><figcaption>{p.folder ? `${p.folder.name}: ${p.folder.width}×${p.folder.height}` : T.hoy}</figcaption></figure>
   return <figure>{src ? <img src={src} alt={T.tapaHoy} /> : <div className="cover-none" />}<figcaption>{p.current.width}×{p.current.height}<br />{p.without ? T.hoySin(p.without) : T.hoy}</figcaption></figure>
 }

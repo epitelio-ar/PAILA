@@ -10,7 +10,7 @@ import { Covers } from '@paila/core/covers'
 import { tapasAlDia, tapasGuardadas } from '@paila/core/covers-guardadas'
 import { gainChanges, gainPlan } from '@paila/core/replaygain'
 import { replacedSince } from '@paila/core/replace'
-import type { GainPlan } from '@paila/shared/types'
+import type { GainPlan, ModoTapa } from '@paila/shared/types'
 import type { Ctx } from '../context'
 import { aPanel } from '@paila/core/online/avance'
 import { enFila, type Busqueda } from '@paila/core/online/servicios'
@@ -94,9 +94,9 @@ export function registerAlbums(c: Ctx) {
   pedido('covers:scan', () => buscarTapas())
   // Ordenar, con el OK de internet: busca y suma las tapas nuevas (las que esta pantalla trae tildadas)
   c.internet = { ...c.internet, tapas: async () => { const r = await buscarTapas(); return r && covers ? covers.stage(r.filter((p) => p.proposed && !p.staged && !p.puesta).map((p) => p.key)) : null } }
-  pedido('covers:stage', (_e, keys: string[]) => {
+  pedido('covers:stage', (_e, keys: string[], modos?: Record<string, ModoTapa>) => {
     if (!covers) { const g = tapasGuardadas(c.lib.db); if (!g) throw new Error(T.primeroTapas); covers = nuevas(); covers.last = g.props; covers.sides = g.sides; coversAt = g.at }
-    const r = covers.stage(keys)
+    const r = covers.stage(keys, modos)
     sumadoAMano(c.lib.db, { cambios: covers.armados }) // las elegiste en Discos y tapas: no son de las que Ordenar suma sola
     return r
   })

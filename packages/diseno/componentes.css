@@ -27,6 +27,9 @@
    no hace nada no lo lleva (prueba con la persona 2, 01/11: tocaba el disco, el artista y las notas, y no pasaba nada). */
 .tocable { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: inherit; letter-spacing: inherit; cursor: pointer; border-radius: 4px; }
 .tocable:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+/* el subrayado pasa a todo lo de adentro: en una caja (tarjeta, renglón) dejaba todos los textos y botones como links (el autor,
+   16/12, tarjeta de «Buscando tapas»). Una caja que se toca va sin subrayado. */
+div.tocable:hover, li.tocable:hover, section.tocable:hover { text-decoration: none; }
 .tocable:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 .tocable:disabled { cursor: default; text-decoration: none; }
 .close { position: absolute; top: 10px; right: 12px; background: none; border: 0; color: var(--texto-suave); cursor: pointer; font-size: 15px; line-height: 1; padding: 4px; border-radius: var(--r-sm); }

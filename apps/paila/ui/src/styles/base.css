@@ -140,7 +140,7 @@ kbd { background: var(--panel-3); border: 1px solid var(--line); border-radius: 
 /* un renglón por fuente (Buscar nombres oficiales, Buscar géneros): nombre, barra, cuánto lleva y cuánto le falta */
 .job-fuentes { display: grid; gap: 4px; font-size: var(--fs-sm); }
 /* el panel que corre se toca para ver el detalle (jobs.tsx): cada fuente, cuánto le falta y a qué ritmo, a qué hora termina */
-.job.tocable { cursor: pointer; }
+.job.abre-detalle { cursor: pointer; }
 .job-detalle { display: grid; gap: 6px; padding-top: 2px; border-top: 1px solid var(--line); }
 .job-fuente { display: grid; grid-template-columns: 9.5em minmax(60px, 160px) 9em 1fr; gap: 12px; align-items: center; }
 .job-fuente .bar { width: 100%; }

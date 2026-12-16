@@ -81,7 +81,14 @@ export interface CoverProposal {
   puesta?: boolean
   /** Los temas del disco hoy (para "Dejar como está"; core/covers-guardadas.ts). */
   ids?: number[]
+  /** La tapa más grande que ya tienen algunos temas del disco, cuando a otros les falta: se puede usar para los que no tienen en
+   *  vez de la nueva (el autor, 16/12: la de la fuente a veces viene mal de color y la propia es mejor). */
+  propia?: { width: number; height: number; trackId: number } | null
 }
+
+/** Qué hacer con la tapa de un disco al sumarla: la nueva en todos (lo de siempre), la nueva solo en los que no tienen, o en los
+ *  que no tienen la que ya tienen los demás temas del disco. */
+export type ModoTapa = 'todos' | 'faltantes' | 'propia'
 
 /** Volumen parejo de un tema. */
 /** `wrong`: el volumen parejo del tema que había puesto otro programa y no coincide con lo que se escucha (se corrige). */

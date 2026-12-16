@@ -116,7 +116,6 @@ export default function MenuTema({ playlists, primero, onAddToPlaylist }: { play
   const herramientas = (<>
     <button role="menuitem" title={A.queEsTip} onClick={hacer(() => queTemaEs(ids))}>{A.queEs}</button>
     <button role="menuitem" title={A.separarTip} onClick={hacer(() => separarTemas(ids))}>{A.separar}</button>
-    {djTools && <button role="menuitem" title={A.grillaTip} onClick={hacer(() => irACalcularGrillaDe(ids, nombreElegidos(ids, tema ? { id: tema.id, titulo: tema.title } : undefined)))}>{A.grilla(ids.length)}</button>}
     {djTools && uno && tema && disco && <button role="menuitem" title={A.grillaDiscoTip} onClick={hacer(() => void grillaDelDisco({ id: tema.id, titulo: tema.title, disco }))}>{A.grillaDisco}</button>}
   </>)
   const escucharDisco = async (t: Track) => { const albumIds = await window.paila.playerAlbum(t.id); reproducirTemas(albumIds.length ? albumIds : [t.id], T.elDisco(t.album ?? '')) }
@@ -146,6 +145,8 @@ export default function MenuTema({ playlists, primero, onAddToPlaylist }: { play
         <button role="menuitem" onClick={() => setPaso('playlist')}>{T.aPlaylist}</button>
         {uno && <button role="menuitem" onClick={hacer(() => void window.paila.reveal(ids[0]))}>{T.carpeta}</button>}
         <hr />
+        {/* la grilla, siempre a mano en el menú, también en notebook (el autor, 16/12: «analizar grilla más a mano») */}
+        {djTools && <button role="menuitem" title={A.grillaTip} onClick={hacer(() => irACalcularGrillaDe(ids, nombreElegidos(ids, tema ? { id: tema.id, titulo: tema.title } : undefined)))}>{A.grilla(ids.length)}</button>}
         {bajita ? <button role="menuitem" onClick={() => setPaso('herramientas')}>{T.herramientas}</button> : herramientas}
       </>)}
     </div>, document.body)

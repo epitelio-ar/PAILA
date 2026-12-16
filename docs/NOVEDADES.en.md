@@ -6,6 +6,12 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
      header (the date stays day/month/year). Simple points: short sentences that say what changed and what it's for, no jargon
      and no bold. Leave out what changes nothing for the person using PAILA. npm run version:subir checks both. -->
 
+## 1.1.8 · 16/12/2026: covers only where missing and the beat grid at hand
+
+- In Covers, when some tracks of an album already have a cover and others don't, you choose: the new one on all, the new one only on those without, or on those the cover the others already have. Useful when the cover from the internet comes with different colors.
+- Hovering over the card of a running job (for example, Looking for covers) no longer underlines its texts as if they were links.
+- "Calculate the beat grid" is always in each track's menu, also on small screens, for one or several tracks.
+
 ## 1.1.7 · 16/12/2026: a menu for every track, a queue that covers nothing, and go to the album
 
 - Every track has a «⋯» (and right-click) with everything you can do: play, play next or at the end of the queue, play the album, see the details, go to the album or to each artist, add to a playlist, show in folder and the tools. It's in Your music, the queue, the details, Now playing and every screen that names a track.

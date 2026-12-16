@@ -6,6 +6,12 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
      frases cortas que digan qué cambió y para qué sirve, sin jerga ni negritas (si hace falta una palabra técnica,
      explicarla). Lo que no le cambia nada a quien usa PAILA no va. Después: npm run version:subir -- X.Y.Z -->
 
+## 1.1.8 · 16/12/2026: tapas solo donde faltan y la grilla a mano
+
+- En Tapas, cuando algunos temas de un disco ya tienen tapa y otros no, elegís: la nueva en todos, la nueva solo en los que no tienen, o en esos la que ya tienen los demás. Sirve cuando la tapa de internet viene con otros colores.
+- Al pasar el mouse por la tarjeta de un trabajo en curso (por ejemplo, Buscando tapas), sus textos ya no se subrayan como si fueran enlaces.
+- «Calcular la grilla» está siempre en el menú de cada tema, también en pantallas chicas, para uno o varios temas.
+
 ## 1.1.7 · 16/12/2026: el menú de cada tema, una cola que no tapa nada e ir al disco
 
 - Cada tema tiene un «⋯» (y el clic derecho) con todo lo que se puede hacer: reproducir, que suene a continuación o al final de la cola, escuchar el disco, ver la ficha, ir al disco o a cada artista, agregar a una playlist, mostrar en la carpeta y las herramientas. Está en Tu música, la cola, la ficha, Escuchando y en toda pantalla que nombra un tema.

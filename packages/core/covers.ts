@@ -20,10 +20,10 @@ import { anotarFalla } from './fallas'
 import { fold, loose } from './names'
 import { breather } from './ops/run'
 import { similarity } from './online/hits'
-import { readCover } from './tagio'
+import { bytesDeTapa, tapaDeAdentro, unoPorCarpeta } from './tapa-adentro'
 import { findFfmpeg } from './probe'
 import { sameCover } from './coversimilar'
-import type { CoverProposal } from '@paila/shared/types'
+import type { CoverProposal, ModoTapa } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
 import { DE_OTROS, guardarTapas } from './covers-guardadas'
 
@@ -51,6 +51,7 @@ const MAX_CANDIDATES = 5
 export const cuadrada = (i: { width: number; height: number }) => Math.abs(i.width - i.height) <= Math.max(i.width, i.height) * 0.005
 /** Entre dos tapas de internet, la cuadrada gana aunque sea algo más chica. */
 const puntaje = (i: { width: number; height: number }) => side(i) * (cuadrada(i) ? 1 : 0.7)
+type Tapa = { width: number; height: number; trackId: number }
 interface Found { sha: string; width: number; height: number; bytes: number; source: string }
 
 export { albumNumber } // vive en albumcheck.ts; se sigue ofreciendo desde acá
@@ -164,16 +165,17 @@ export class Covers {
   }
 
   /** Cómo está cada disco hoy: la tapa más chica entre sus temas, cuántos no tienen y la de la carpeta. */
-  local(g: AlbumGroup) {
-    let min: { width: number; height: number; trackId: number } | null = null, without = 0
+  local(g: AlbumGroup): { min: Tapa | null; minAny: Tapa | null; max?: Tapa | null; without: number; folder: CoverProposal['folder']; win: { width: number; height: number } | null } {
+    let min: Tapa | null = null, max: Tapa | null = null, without = 0
     for (const t of g.tracks) {
       const p = this.pathOf(t.id)
       if (!p || NO_EMBED.has(t.ext.toLowerCase())) continue
       let info: { width: number; height: number } | null = null
-      try { const c = readCover(p); info = c ? imageInfo(Buffer.from((JSON.parse(c) as { data: string }).data, 'base64')) : null } catch (e) { anotarFalla('leer la tapa de adentro del archivo', e); continue } // la librería de tags no lo puede abrir: no se toca
+      try { const b = bytesDeTapa(p); info = b ? imageInfo(b) : null } catch (e) { anotarFalla('leer la tapa de adentro del archivo', e); continue } // la librería de tags no lo puede abrir: no se toca
       this.sides.set(t.id, side(info))
       if (!info) { without++; continue }
       if (!min || side(info) < side(min)) min = { width: info.width, height: info.height, trackId: t.id }
+      if (!max || side(info) > side(max)) max = { width: info.width, height: info.height, trackId: t.id }
     }
     let folder: CoverProposal['folder'] = null, win: { width: number; height: number } | null = null
     const first = g.tracks.map((t) => this.pathOf(t.id)).find(Boolean)
@@ -185,7 +187,7 @@ export class Covers {
         if (info && n === 'folder.jpg') win = info // el de Windows Media: se reemplaza si es más chico
       }
     }
-    return { min: without ? null : min, minAny: min, without, folder, win }
+    return { min: without ? null : min, minAny: min, max, without, folder, win }
   }
 
   /** Propuestas para todos los discos (con 2 temas o más): lee cómo están y busca lo que falta en internet. */
@@ -209,7 +211,7 @@ export class Covers {
       if (isCancelled()) break
       onProgress({ done, total: groups.length, current: `${g.artist} - ${g.album}`, found, errors })
       const l = this.local(g)
-      const base: CoverProposal = { key: g.key, dir: g.dir, artist: g.artist, album: g.album, tracks: g.tracks.length, current: l.min, without: l.without, folder: l.folder, proposed: null, embed: 0, folderFile: false, windowsFolder: false, why: null }
+      const base: CoverProposal = { key: g.key, dir: g.dir, artist: g.artist, album: g.album, tracks: g.tracks.length, current: l.min, without: l.without, propia: l.without ? l.max ?? null : null, folder: l.folder, proposed: null, embed: 0, folderFile: false, windowsFolder: false, why: null }
       // ya está todo bien: cada tema con una buena adentro y, si la carpeta es del disco, una buena en la carpeta
       const inside = g.tracks.filter((t) => this.sides.has(t.id))
       if (inside.every((t) => this.sides.get(t.id)! >= GOOD_SIDE) && (!g.ownFolder || (l.folder && side(l.folder) >= GOOD_SIDE && (!l.win || side(l.win) >= GOOD_SIDE)))) {
@@ -261,8 +263,7 @@ export class Covers {
   /** ¿La imagen se parece a la tapa que tiene adentro el tema? Si no se puede comparar, no (core/coversimilar.ts). */
   private likeInside(trackId: number, image: Uint8Array): boolean {
     const ffmpeg = this.opts.ffmpeg ?? findFfmpeg(), file = this.pathOf(trackId)
-    let inside: Buffer | null = null
-    try { const c = file ? readCover(file) : null; inside = c ? Buffer.from((JSON.parse(c) as { data: string }).data, 'base64') : null } catch { /* no se lee */ }
+    const inside = tapaDeAdentro(file)?.bytes ?? null
     return !!ffmpeg && !!inside && sameCover(ffmpeg, image, inside) === true
   }
 
@@ -300,7 +301,8 @@ export class Covers {
 
   armados: { id: number; field: string }[] = [] // lo que armó el último `stage`, para anotarlo como elegido a mano (ipc/albums.ts)
   /** Arma los Cambios pendientes de los discos elegidos: la tapa en los temas que la tienen peor y el cover.jpg. */
-  stage(keys: string[]): { tracks: number; folders: number } {
+  /** Suma las tapas de esos discos; `modos` por disco (shared/types/albums.ts, ModoTapa; «faltantes» no toca el cover.jpg). */
+  stage(keys: string[], modos: Record<string, ModoTapa> = {}): { tracks: number; folders: number } {
     const want = new Set(keys)
     const all = albumGroups(this.db, 2), groups = new Map(all.map((g) => [g.key + '\u0000' + g.dir, g]))
     // si Organizar lo movió después de buscar, el disco se encuentra por su clave (si hay uno solo con esa clave)
@@ -314,17 +316,20 @@ export class Covers {
       // como propuesto (choques del 27/10, C7); al volver a buscar aparece en su lugar nuevo
       const g = groups.get(p.key + '\u0000' + p.dir) ?? porClave(p.key)
       if (!g) continue
-      done.add(p)
-      const value = JSON.stringify({ mime: 'image/jpeg', ref: p.proposed.sha })
-      const bar = Math.min(GOOD_SIDE, Math.round(side(p.proposed) * 0.8))
-      for (const id of this.embedIds(g, bar, side(p.proposed))) items.push({ id, field: 'cover', value })
-      // un cover.jpg por carpeta (en un disco doble, uno en cada CD)
-      const dirs = new Set<string>()
-      for (const t of g.tracks) {
-        const file = this.pathOf(t.id)
-        if (!file || !p.folderFile || dirs.has(path.dirname(file))) continue
-        dirs.add(path.dirname(file)); items.push({ id: t.id, field: 'folderCover', value }); folders++
+      const modo = modos[p.key] ?? 'todos'
+      const sinTapa = g.tracks.filter((t) => !NO_EMBED.has(t.ext.toLowerCase()) && this.sides.get(t.id) === 0).map((t) => t.id)
+      let value = JSON.stringify({ mime: 'image/jpeg', ref: p.proposed.sha })
+      if (modo === 'propia') {
+        const propia = p.propia ? tapaDeAdentro(this.pathOf(p.propia.trackId)) : null
+        if (!propia) continue // no se pudo leer la de los otros temas: no se suma nada de este disco (se ve al volver a buscar)
+        value = JSON.stringify({ mime: propia.info.mime, ref: this.store.put(propia.bytes) })
       }
+      done.add(p)
+      const bar = Math.min(GOOD_SIDE, Math.round(side(p.proposed) * 0.8))
+      const ids = modo === 'todos' ? this.embedIds(g, bar, side(p.proposed)) : sinTapa
+      for (const id of ids) items.push({ id, field: 'cover', value })
+      if (modo === 'faltantes' || (modo === 'propia' && !value.includes('image/jpeg'))) continue // el cover.jpg tiene que ser un JPEG
+      if (p.folderFile) for (const id of unoPorCarpeta(g.tracks.map((t) => t.id), this.pathOf)) { items.push({ id, field: 'folderCover', value }); folders++ }
     }
     this.changes.stageMany(items)
     for (const p of done) p.staged = true // lo que ya se mandó no se vuelve a ofrecer (antes seguía diciendo "Proponer las N tildadas")

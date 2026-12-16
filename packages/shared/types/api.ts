@@ -281,7 +281,7 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   albumsToWanted(keys: string[]): Promise<number>
   coversLast(): Promise<CoverProposal[] | null>
   coversScan(): Promise<CoverProposal[]>
-  coversStage(keys: string[]): Promise<{ tracks: number; folders: number }>
+  coversStage(keys: string[], modos?: Record<string, import('./albums').ModoTapa>): Promise<{ tracks: number; folders: number }>
   gainLast(): Promise<GainPlan | null>
   gainPlan(): Promise<GainPlan>
   /** Los temas listos, incluidos los que tenían el de otro programa mal puesto (el que coincide no se toca). */

@@ -253,4 +253,21 @@ describe('"Dejar como está" lo respetan Duplicados, Nombres y Tapas, y lo encon
     dejarComoEsta(b.lib.db, 'tapas', disco.tracks.map((t) => t.id))
     expect(tapasAlDia(b.lib.db, [p], '2000-01-01')).toEqual([])
   }, 30_000)
+
+  it('Tapas: la nueva solo en los temas sin tapa, o la que ya tienen los demás (el autor, 16/12: la de internet venía con otros colores)', () => {
+    const disco = albumGroups(b.lib.db, 2).find((g) => g.album === 'Disco C')!
+    const [con, ...sin] = disco.tracks
+    const sha = b.changes.covers.put(jpg(b.dir))
+    const p: CoverProposal = { key: disco.key, dir: disco.dir, artist: 'Charly', album: 'Disco C', tracks: disco.tracks.length, current: null, without: disco.tracks.length - 1, folder: null,
+      propia: { width: 600, height: 600, trackId: con.id }, proposed: { sha, width: 1200, height: 1200, bytes: 1, source: 'prueba' }, embed: 2, folderFile: true, windowsFolder: false, why: null }
+    const cv = new Covers(b.lib.db, b.changes, (i) => b.lib.trackPath(i), {} as AlbumCheck, { ua: 'prueba' })
+    const fresca = () => { cv.last = [{ ...p }]; cv.sides.set(con.id, 600); for (const t of sin) cv.sides.set(t.id, 0) }
+    // de siempre: la nueva en los dos y el cover.jpg
+    fresca(); expect(cv.stage([disco.key])).toEqual({ tracks: disco.tracks.length, folders: 1 }); descartar(b.lib.db, b.changes)
+    // solo los que no tienen: uno, y el cover.jpg no se toca
+    fresca(); expect(cv.stage([disco.key], { [disco.key]: 'faltantes' })).toEqual({ tracks: sin.length, folders: 0 })
+    expect(cv.armados).toEqual(sin.map((t) => ({ id: t.id, field: 'cover' }))); descartar(b.lib.db, b.changes)
+    // la de los demás: si no se puede leer (este mp3 no tiene tapa adentro), no se suma nada de ese disco
+    fresca(); expect(cv.stage([disco.key], { [disco.key]: 'propia' })).toEqual({ tracks: 0, folders: 0 }); expect(cv.last[0].staged).toBeFalsy()
+  })
 })

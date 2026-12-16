@@ -135,7 +135,7 @@ export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDi
   )
 
   return (
-    <div className={`job ${job.running ? 'running' : job.failed ? 'failed' : 'finished'}${job.running ? ' tocable' : ''}`} onClick={tocar} title={job.running ? T.detalleTip : undefined}>
+    <div className={`job ${job.running ? 'running' : job.failed ? 'failed' : 'finished'}${job.running ? ' abre-detalle' : ''}`} onClick={tocar} title={job.running ? T.detalleTip : undefined}>
       <div className="job-head">
         <b>{job.label}</b>
         <Pildora tone={job.running ? (job.cancelling ? 'atencion' : 'info') : job.failed ? 'atencion' : 'ok'}>
