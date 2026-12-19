@@ -1,0 +1,20 @@
+/* La pantalla de un disco y de un artista (PaginaDisco.tsx). */
+.pagina-disco { max-width: 1100px; }
+.pd-cabeza { display: flex; gap: var(--sp-5); align-items: flex-end; margin: var(--sp-3) 0 var(--sp-4); }
+.pd-cabeza .pd-tapa { width: 190px; height: 190px; flex: none; border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--sombra-chica); }
+.pd-cabeza .pd-tapa.redonda { border-radius: 50%; }
+.pd-cabeza .pd-tapa .sin-tapa { font-size: 52px; }
+.pd-datos { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pd-datos h2 { margin: 0; font-size: 30px; line-height: 1.1; overflow-wrap: anywhere; }
+.pd-artista { align-self: flex-start; font-weight: var(--fw-negrita); }
+.pd-acciones { flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+.pd-lista { border: 1px solid var(--borde-suave); border-radius: var(--r-md); overflow: hidden; margin-bottom: var(--sp-5); }
+.pd-tema { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 30px 28px; gap: var(--sp-3); align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--borde-suave); }
+.pd-lista > div:last-child .pd-tema, .pd-lista > .pd-tema:last-child { border-bottom: 0; }
+.pd-tema:hover { background: var(--superficie-2); }
+.pd-tema .num { text-align: right; }
+.pd-menu { background: none; border: 0; color: var(--texto-suave); cursor: pointer; font-size: 16px; padding: 0 4px; }
+.pd-menu:hover { color: var(--texto); }
+.pd-cd { margin: 0; padding: 8px 12px 4px; font-size: var(--fs-sm); color: var(--texto-suave); background: var(--superficie-2); }
+.pagina-disco .grilla-tapas { margin-bottom: var(--sp-5); }
+@media (max-width: 1200px) { .pd-cabeza .pd-tapa { width: 140px; height: 140px; } .pd-datos h2 { font-size: 24px; } }

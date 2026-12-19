@@ -38,6 +38,9 @@
 @media (max-width: 1500px) { .changes-nada { display: none; } }
 .changes-table { width: 100%; margin-top: 8px; font-size: var(--fs-sm); border-collapse: collapse; max-height: 240px; display: block; overflow: auto; }
 .changes-table th, .changes-table td { text-align: left; padding: 3px 12px 3px 0; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.cambio-tapas { display: inline-flex; align-items: center; gap: 8px; }
+.changes-table .cambio-tapa { width: 40px; height: 40px; flex: none; border-radius: 3px; overflow: hidden; display: inline-block; object-fit: cover; background: var(--superficie-3); }
+.changes-table .cambio-tapa .sin-tapa { font-size: 13px; }
 .changes-table th { color: var(--muted); font-weight: 650; }
 /* por qué se propone (core/changes-nota.ts): en renglones, debajo del valor nuevo */
 .changes-table .changes-nota { white-space: normal; min-width: 180px; max-width: 360px; }

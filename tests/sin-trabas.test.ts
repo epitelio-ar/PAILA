@@ -159,6 +159,8 @@ describe('Duplicados y el Historial no traban', () => {
     expect(hist.list()).toBe(a)
     expect(tarda(() => hist.list())).toBeLessThan(5)
     db.prepare("INSERT INTO settings (key, value) VALUES ('prueba.trabas', '1') ON CONFLICT (key) DO UPDATE SET value = value || '1'").run()
-    expect(hist.list()).not.toBe(a) // cualquier escritura en la base: se arma de nuevo
+    expect(hist.list()).toBe(a) // lo que el Historial no muestra no lo rearma (18/12: cuelgues)
+    db.exec('PRAGMA foreign_keys = OFF'); db.prepare("INSERT INTO trash_log (batch_id, file_id, orig_rel, trash_rel, created_at) VALUES (1, 1, 'a.mp3', 'x', '')").run()
+    expect(hist.list()).not.toBe(a) // lo que sí muestra: se arma de nuevo
   })
 })

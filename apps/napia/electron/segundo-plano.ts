@@ -12,9 +12,13 @@ import { velocidadDe } from '@paila/shared/napia'
 import { cant, textos } from '@paila/shared/idioma'
 import { compartidoAhora, dejarDeCompartirYa, siCambiaCompartir, vistaCompartidoYa } from './compartir'
 import { mantenerPrendida, motorDe, servidorSockseek } from './correr'
+import { puertoDe } from './puerto'
+import { LEASE, RENOVAR, soltarPuerto, usarPuerto } from './puerto-usos'
+import type { Apertura } from '@paila/core/sockseek/router'
 
 const T = textos({
   compartiendo: { es: 'NAPIA compartiendo', en: 'NAPIA sharing' },
+  sinPuerto: { es: 'NAPIA compartiendo, pero el router no abrió el puerto: abrí NAPIA y probalo en Bajando (Puerto)', en: 'NAPIA sharing, but the router did not open the port: open NAPIA and test it in Downloading (Port)' },
   conectando: { es: 'NAPIA conectando…', en: 'NAPIA connecting…' },
   sin: { es: 'NAPIA: sin conexión a Soulseek', en: 'NAPIA: no connection to Soulseek' },
   abrir: { es: 'Abrir', en: 'Open' },
@@ -38,6 +42,8 @@ export function resumenBandeja(v: VistaCompartido): string[] {
 /** Prepara el segundo plano; `abrir`: muestra la ventana (la crea si no está). */
 export function prepararSegundoPlano({ abrir, info, opciones }: { abrir: () => void; info: () => SockseekInfo; opciones: () => NapiaOptions }): SegundoPlano {
   let tray: Tray | null = null
+  /** Qué contestó el router la última vez que se pidió el puerto para compartir. */
+  let puertoRouter: 'abierto' | 'no' | null = null
   let conexion: Conexion = 'conectando'
   const sp: SegundoPlano = new SegundoPlano({
     comparte: () => { const { c, existe, datos } = compartidoAhora(), i = info(); return comparteAhora(c, { existe, exe: i.exe, version: i.version, datos }) },
@@ -60,7 +66,7 @@ export function prepararSegundoPlano({ abrir, info, opciones }: { abrir: () => v
         // el resumen se arma al abrir el menú (con lo que sockseek informa en ese momento)
         tray.on('right-click', () => { void vistaCompartidoYa().then((v) => menu(resumenBandeja(v))).catch(() => menu([])) })
       }
-      tray.setToolTip(c === 'ok' ? T.compartiendo : c === 'sin' ? T.sin : T.conectando)
+      tray.setToolTip(c === 'ok' ? (puertoRouter === 'no' ? T.sinPuerto : T.compartiendo) : c === 'sin' ? T.sin : T.conectando)
     },
   })
   const menu = (resumen: string[]) => tray?.popUpContextMenu(Menu.buildFromTemplate([
@@ -75,7 +81,30 @@ export function prepararSegundoPlano({ abrir, info, opciones }: { abrir: () => v
   mantenerPrendida(() => sp.quedaPrendida)
   // el ícono sigue a la conexión: la echaron (la misma cuenta en otro programa) o se cayó
   // con la ventana abierta o cerrada: el ícono está mientras se comparte (iconoVisible) y dice cómo está la conexión
-  servidorSockseek((e: EstadoServidor) => sp.alCambiarConexion(e === 'listo' ? 'ok' : e === 'arrancando' ? 'conectando' : 'sin'))
+  servidorSockseek((e: EstadoServidor) => { sp.alCambiarConexion(e === 'listo' ? 'ok' : e === 'arrancando' ? 'conectando' : 'sin'); void sostenerPuerto() })
+  // E39: compartiendo (con la ventana abierta o cerrada), el puerto se le pide al router mientras la conexión está lista, y se
+  // renueva; sin eso, solo se abría al bajar una lista y a lo mejor nadie llegaba a bajarte
+  let abierto: { a: Extract<Apertura, { ok: true }>; reloj: NodeJS.Timeout } | null = null, pidiendo = false
+  const sostenerPuerto = async () => {
+    const quiere = sp.quedaPrendida && servidorSockseek().estado === 'listo'
+    if (quiere && !abierto && !pidiendo) {
+      pidiendo = true
+      try {
+        const { a } = await puertoDe(app.getPath('userData')).abrir(info().listenPort ?? DEFAULT_LISTEN_PORT, LEASE)
+        puertoRouter = a.ok ? 'abierto' : 'no'
+        if (!a.ok) return
+        if (!(sp.quedaPrendida && servidorSockseek().estado === 'listo')) { await a.cerrar(); return }
+        usarPuerto('compartir')
+        abierto = { a, reloj: setInterval(() => { void a.renovar() }, RENOVAR) }
+      } catch { /* sin router que conteste: sigue igual, como al bajar */ } finally { pidiendo = false }
+    } else if (!quiere && abierto) {
+      const x = abierto
+      abierto = null
+      clearInterval(x.reloj)
+      if (soltarPuerto('compartir')) await x.a.cerrar().catch(() => {})
+    }
+  }
+  app.on('will-quit', () => { if (abierto && soltarPuerto('compartir')) void abierto.a.cerrar().catch(() => {}) })
   const arranque = () => {
     // en la instalada con --napia, el mismo motor abre PAILA: hay que pasarle también --napia; la portable no se registra (su carpeta es temporal)
     if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return
@@ -88,6 +117,7 @@ export function prepararSegundoPlano({ abrir, info, opciones }: { abrir: () => v
     arranque()
     sp.alCambiarCompartir()
     if (!sp.quedaPrendida) servidorSockseek().programarQuieto()
+    void sostenerPuerto()
   })
   return sp
 }

@@ -13,7 +13,7 @@ describe('pestañas', () => {
     }
   })
   it('la poda de la etapa 6: la pantalla Análisis ya no existe (M1), las herramientas sueltas salen de las pestañas y Traer una lista va con las playlists', () => {
-    expect(HERRAMIENTAS).toEqual(['tracklist', 'separar', 'stats', 'comprimidos']) // Espacio pasó a Ordenar (D191); Track ID y Separar voz, a la vista de todos (D200)
+    expect(HERRAMIENTAS).toEqual(['tracklist', 'separar', 'grilla', 'stats', 'comprimidos']) // Grilla y cues con su pantalla (18/12, E69); Espacio pasó a Ordenar (D191); Track ID y Separar voz, a la vista de todos (D200)
     expect(seccionDe('space')!.id).toBe('ordenar')
     for (const h of HERRAMIENTAS) expect(seccionDe(h), h).toBeNull()
     expect(seccionDe('progress' as never)).toBeNull() // la pantalla Análisis se sacó del todo (M1, 13/12)

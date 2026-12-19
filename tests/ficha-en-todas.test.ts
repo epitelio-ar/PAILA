@@ -17,6 +17,7 @@ const SIN_TEMA_FICHA: Record<string, string> = {
   'AlbumsCovers.tsx': 'discos con su tapa, no temas sueltos',
   'Carry.tsx': 'solo el texto de "rutas relativas"',
   'Cleanup.tsx': 'la papelera: lo que está ahí no está en tu Música (se restaura primero)',
+  'ChangesBar.tsx': 'sus filas, tema por tema, están en ChangesFila.tsx, que abre la ficha',
   'Comprimidos.tsx': 'archivos adentro de un ZIP o RAR, todavía no son temas de tu Música',
   'Confirmar.tsx': 'la lista de lo que no se pudo hacer, al terminar',
   'Detail.tsx': 'es la ficha',
@@ -49,7 +50,7 @@ describe('la ficha desde cualquier pantalla', () => {
   })
 
   it('las pantallas de la tarea abren la ficha: Duplicados, Ordenar, Sonido, Faltan, Bandeja, Historial, Cambios pendientes y más', () => {
-    for (const f of ['Duplicates.tsx', 'OrdenarDecidir.tsx', 'OrdenarGrupos.tsx', 'Sonido.tsx', 'WantedList.tsx', 'Inbox.tsx', 'History.tsx', 'ChangesBar.tsx',
+    for (const f of ['Duplicates.tsx', 'OrdenarDecidir.tsx', 'OrdenarGrupos.tsx', 'Sonido.tsx', 'WantedList.tsx', 'Inbox.tsx', 'History.tsx', 'ChangesFila.tsx',
       'Organize.tsx', 'Tidy.tsx', 'TidyMano.tsx', 'DiscoAnioPista.tsx', 'Genres.tsx', 'Silencios.tsx', 'SetBuilder.tsx', 'SepararVoz.tsx', 'Tracklist.tsx', 'Requests.tsx', 'TraerRekordbox.tsx',
       'PlaylistTools.tsx', 'CarryPhone.tsx', 'Estado.tsx', 'AlbumsGain.tsx']) {
       expect(/<TemaFicha\b/.test(leer(f)), f).toBe(true)

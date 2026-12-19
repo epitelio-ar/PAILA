@@ -135,7 +135,9 @@ export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDi
   )
 
   return (
-    <div className={`job ${job.running ? 'running' : job.failed ? 'failed' : 'finished'}${job.running ? ' abre-detalle' : ''}`} onClick={tocar} title={job.running ? T.detalleTip : undefined}>
+    // en marcha, tocar la tarjeta abre el detalle (atajo con el mouse; con teclado, «Ver qué está haciendo»): data-tocable le dice al
+    // registro de uso que sí hace algo (los tropiezos del 17/12 contaban sus textos como «parece cliqueable y no hace nada»)
+    <div className={`job ${job.running ? 'running' : job.failed ? 'failed' : 'finished'}${job.running ? ' abre-detalle' : ''}`} onClick={tocar} title={job.running ? T.detalleTip : undefined} data-tocable={job.running ? '' : undefined}>
       <div className="job-head">
         <b>{job.label}</b>
         <Pildora tone={job.running ? (job.cancelling ? 'atencion' : 'info') : job.failed ? 'atencion' : 'ok'}>

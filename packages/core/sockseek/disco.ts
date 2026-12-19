@@ -140,7 +140,7 @@ export const ARGS_CARPETA = ['--album-track-count-col', COLUMNA_CANTIDAD, '--str
  * con eso adelante, todos los temas empezaban igual y se emparejaban mal (prueba real del 05/12).
  */
 export function tituloDeArchivo(archivo: string, artista: string, disco?: string): string {
-  let s = path.basename(archivo, path.extname(archivo)).trim()
+  let s = sinInvitado(path.basename(archivo, path.extname(archivo)).trim())
   const prefijos = [artista, disco].filter((x): x is string => !!x?.trim()).map((x) => x.toLowerCase())
   for (let antes = ''; antes !== s;) {
     antes = s
@@ -150,6 +150,17 @@ export function tituloDeArchivo(archivo: string, artista: string, disco?: string
   }
   return loose(s)
 }
+
+/**
+ * Sin el artista invitado, que unos escriben y otros no: «My Sins Are My Savior (feat. Stromae)» de la lista oficial es el
+ * «13 - My Sins Are My Savior.flac» de la carpeta (el autor, 16/12: el tema no se emparejaba, la carpeta lo tiraba como sobrante y
+ * llegaba después suelto, de otra persona). Entre paréntesis o corchetes: feat., ft., featuring, with, con; sin paréntesis, solo
+ * feat./ft./featuring hasta el final o hasta el guion («Madonna feat. Stromae - Tema»): «Dancing with Myself» queda entero.
+ */
+export const sinInvitado = (s: string) => s
+  .replace(/\s*[([]\s*(?:feat\.?|ft\.?|featuring|with|con)\s[^)\]]*[)\]]/gi, '')
+  .replace(/\s+(?:feat\.?|ft\.?|featuring)\s+[^-–_()[\]]*?(?=\s*[-–_]\s|$)/gi, '')
+  .trim()
 
 /** Lo que puede sobrar al final de un título sin que sea otro tema: "(Remastered 2007)", "(Album Version)", "(Bonus Track)". */
 const SOBRA = /^(?:(?:19|20)\d\d|remaster(?:ed|izad[oa])?|version|album|mono|stereo|bonus|track|digital|deluxe)*$/
@@ -165,7 +176,7 @@ export function emparejar(oficial: TemaDisco[], archivos: string[], artista: str
   for (const exacto of [true, false]) {
     for (const tema of oficial) {
       if (out.has(tema.n)) continue
-      const k = loose(tema.title)
+      const k = loose(sinInvitado(tema.title))
       const hit = t.find((x) => !usados.has(x.f) && x.k && (exacto ? x.k === k : parecido(x.k, k)))
       if (hit) { out.set(tema.n, hit.f); usados.add(hit.f) }
     }

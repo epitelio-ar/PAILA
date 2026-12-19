@@ -184,7 +184,9 @@ select.k-musica, select.k-produccion, select.k-proyectos, select.k-sets, select.
 .cifra-boton { font: inherit; text-align: left; cursor: pointer; color: inherit; }
 .cifra-boton:hover { border-color: var(--borde-fuerte); }
 .cifra-boton.on { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); }
-.fila-estado { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: var(--sp-3); align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--borde-suave); min-height: 40px; }
+/* con barra, botones y estado juntos son cinco piezas: con cuatro columnas fijas la píldora bajaba a la columna del ícono y se
+   cortaba («jando», NAPIA 16/12). Las que siguen al texto van cada una en su columna, las que sean. */
+.fila-estado { display: grid; grid-template-columns: 22px minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: auto; gap: var(--sp-3); align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--borde-suave); min-height: 40px; }
 .fila-estado:last-child { border-bottom: 0; }
 .fila-estado .pill { margin-left: 0; justify-self: end; white-space: nowrap; }
 .fe-icono { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-sm); font-weight: var(--fw-negrita); background: var(--superficie-3); color: var(--texto-suave); }

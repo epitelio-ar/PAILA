@@ -173,10 +173,11 @@ async function analyze({ solo = true }: { solo?: boolean } = {}) {
 
 /** Después de cada escaneo: lo que llegó por la Bandeja y ya está en la Música entra a la playlist de su pedido. */
 let afterScan: (() => void) | null = null
-async function scanThenAnalyze(o: { solo?: boolean } = {}) {
+async function scanThenAnalyze(o: { solo?: boolean; alEscanear?: () => void } = {}) {
   try {
     const s = await lib.scan()
     try { afterScan?.() } catch (e) { console.error('No se pudieron revisar los pedidos:', e) }
+    try { o.alEscanear?.() } catch (e) { console.error('No se pudo terminar lo de después del escaneo:', e) } // la playlist de lo que pasó de la Bandeja
     if (s.outcome === 'ok') await analyze(o) // detenido o con error: no sigue (se mira el dato, no el texto de la fase)
   } catch { /* el estado ya muestra el error */ }
 }

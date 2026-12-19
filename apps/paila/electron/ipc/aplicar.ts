@@ -1,6 +1,8 @@
 // IPC del Aplicar único (MASTERPLAN-5, etapa 2; core/aplicar.ts y core/propuestas.ts): la lista de lo que vas a aplicar (cambios de
 // tags y tapas, papelera y mover), sumarle repetidos o lo de Organizar, descartar y aplicar todo en orden. Lo registra ipc/tags.ts.
+import { nativeImage } from 'electron'
 import { pedido } from '../pedidos'
+import { tapaPendiente } from '@paila/core/changes-meta'
 import { aplicarTodo, descartar, paraAplicar } from '@paila/core/aplicar'
 import { proponerMover, proponerPapelera, sacarPropuestas } from '@paila/core/propuestas'
 import { esIdRuta, proponerComprimido, proponerLimpieza, rutaDeId, sacarRutas, tildarRutas } from '@paila/core/propuestas-rutas'
@@ -26,6 +28,8 @@ export function registerAplicar(c: Ctx) {
   const db = lib.db
   pedido('changes:list', () => paraAplicar(db, changes))
   pedido('changes:discard', (_e, ids?: number[]) => { descartar(db, changes, ids); return paraAplicar(db, changes) })
+  // la tapa nueva de un cambio, chiquita (para verla al lado de la que tiene, tema por tema)
+  pedido('changes:tapa', (_e, id: number) => { const b = tapaPendiente(db, changes.covers, id); return b ? nativeImage.createFromBuffer(b).resize({ width: 96, quality: 'good' }).toDataURL() : null })
   // un solo Aplicar: papelera → nombres y tags → mover → tapas → reemplazos (Sonido), con el análisis en pausa y el candado de operaciones tomado
   // «Borrar definitivo» (opts.borrar, el autor 05/12): lo que fue a la papelera en este Aplicar se borra para siempre enseguida
   pedido('changes:apply', (_e, ids?: number[], opts?: ApplyOptions) => c.jobs.run('apply', T.aplicando,

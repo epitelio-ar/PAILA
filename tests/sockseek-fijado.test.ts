@@ -28,7 +28,7 @@ describe('sockseek fijado', () => {
         expect(t, `${f}: ${p.repo}`).toMatch(new RegExp(`${p.repo.replace('.', '\\.')}'? '?${p.commit}'? '?${p.sha256}`))
       }
       expect(t, f).not.toMatch(/refs\/tags/)
-      for (const parche of ['freno.patch', 'conexion.patch', 'compartir.patch', 'clave.patch', 'elegir.patch', 'busquedas.patch', 'ritmo.patch']) {
+      for (const parche of ['freno.patch', 'conexion.patch', 'compartir.patch', 'clave.patch', 'elegir.patch', 'busquedas.patch', 'ritmo.patch', 'compartir-fuera.patch']) {
         expect(t, f).toContain(parche)
         expect(fs.existsSync(path.join(process.cwd(), 'apps', 'napia', 'sockseek-freno', parche)), parche).toBe(true)
       }

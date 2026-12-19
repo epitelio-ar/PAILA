@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Boton, Caja, Cifra, FilaEstado, Icon, Info } from '@paila/diseno'
 import type { IntentoCarpeta, RunStatus, TrackProgress } from '@paila/shared/napia'
 import { cant, textos } from '@paila/shared/idioma'
-import { ESTADO, TIP, n } from './textos'
+import { estadoDeTema, TIP, n } from './textos'
 import { filaCalidad } from './Calidad'
 import { subAnuncio } from './Fuentes'
 import { useSeguirAvance } from './seguirAvance'
@@ -103,9 +103,9 @@ export default function Temas({ status, running, carpeta, esDisco, accionDe, onR
     <Cifra valor={n(valor)} label={label} tone={tone} {...extra} activo={filtro === k} onClick={() => setFiltro(filtro === k || !valor ? 'todos' : k)} />
   )
   const fila = (t: TrackProgress, i: number) => {
-    const k = filaCalidad(t)
-    return <FilaEstado key={desde + i} tone={k?.tone ?? ESTADO[t.state].tone} estado={k?.label ?? (status.preparando && t.state === 'espera' ? T.preparando : ESTADO[t.state].label)} activo={k?.activo || t.state === 'buscando' || t.state === 'bajando'}
-      titulo={nombre(t)} sub={t.detail ?? (k?.sub || subAnuncio(t) || t.format) ?? undefined} avance={t.state === 'bajando' ? t.percent : null}
+    const k = filaCalidad(t), e = estadoDeTema(t)
+    return <FilaEstado key={desde + i} tone={k?.tone ?? e.tone} estado={k?.label ?? (status.preparando && t.state === 'espera' ? T.preparando : e.label)} activo={k?.activo || t.state === 'buscando' || t.state === 'bajando'}
+      titulo={nombre(t)} sub={t.detail ?? (k?.sub || subAnuncio(t) || e.sub || t.format) ?? undefined} avance={e.llegando ? t.percent : null}
       accion={<>{accionDe(t)}{conX && sacable(t) && <Boton size="sm" variant="ghost" onClick={() => onSacar!(t)} title={`${T.sacar}: ${T.sacarTip}`} aria-label={T.sacar}><Icon name="close" size={14} /></Boton>}</>} />
   }
   // lo que no se consiguió y ya no se vuelve a buscar solo: se puede buscar de otra forma (también mientras baja: entra a la tanda)

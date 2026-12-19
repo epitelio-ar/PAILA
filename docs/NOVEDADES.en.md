@@ -6,6 +6,25 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
      header (the date stays day/month/year). Simple points: short sentences that say what changed and what it's for, no jargon
      and no bold. Leave out what changes nothing for the person using PAILA. npm run version:subir checks both. -->
 
+## 1.1.9 · 18/12/2026: each album's own screen, an Inbox that keeps albums whole and a smooth waveform
+
+- Clicking an album anywhere (the table, the details, Now playing, a track's menu, Home) opens its screen: the cover, the year, the length, the grade, its tracks in order and the missing ones, with buttons to play it, queue it, make a playlist or see it in Your music.
+- Clicking an artist opens their albums as covers, sorted by year, and their loose tracks.
+- In the Inbox, an album that arrived together moves together to your Music, into its folder inside Recibidos, even if some tracks look like ones you already have. What arrives later from that album goes to the same folder.
+- Tracks marked "to check" or "don't qualify" can also be moved to your Music, one by one.
+- When moving tracks from the Inbox you can make a playlist with them.
+- The Now playing waveform runs much smoother: it is drawn once and then only moves.
+- The beat grid has its own screen in Tools, for a track, an album, a playlist or the ones missing it.
+- In «To apply» you see the cover each track has and the new one, side by side. You can leave any change as it is for a single track.
+- NAPIA: a track with a guest artist ("feat.") now arrives with the rest of the album. In Downloading, the status is no longer cut off, and it says "Queued" while the track waits its turn.
+- Some freezes are gone: the History no longer rebuilds itself with every change that doesn't concern it.
+- Some MP3s downloaded with NAPIA failed on every Apply ("MPEG audio header not found"). Not anymore.
+- An Organize move that was no longer needed failed on every Apply: now it warns once and is removed.
+- NAPIA, Sharing: PAILA's trash and backups, Ableton projects, voice notes and the folders you marked in PAILA as Unreleased, Production or Exclude are never shared. The screen says what stays out.
+- NAPIA, Sharing: a request that never started uploading no longer shows as "being downloaded from you" for hours.
+- NAPIA, Sharing: with the window closed, it also asks the router to open the port.
+- An Opus file saved as .mp3 (with an MP3 tag stuck in front) no longer passes as MP3: Fix suggests the right extension.
+
 ## 1.1.8 · 16/12/2026: covers only where missing and the beat grid at hand
 
 - In Covers, when some tracks of an album already have a cover and others don't, you choose: the new one on all, the new one only on those without, or on those the cover the others already have. Useful when the cover from the internet comes with different colors.

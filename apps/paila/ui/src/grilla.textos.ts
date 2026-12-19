@@ -12,7 +12,7 @@ export const T = textos({
   falta: { es: 'Falta', en: 'Missing' },
   rectaTip: { es: 'Tiene grilla, recta (el tempo es parejo). Se ve en la onda del reproductor y viaja al exportar.', en: 'Has a beat grid, straight (steady tempo). You see it on the player waveform and it travels when you export.' },
   variableTip: { es: 'Tiene grilla variable (el tempo se mueve y la grilla lo sigue compás por compás). Se ve en la onda del reproductor y viaja al exportar.', en: 'Has a variable beat grid (the tempo drifts and the grid follows it bar by bar). You see it on the player waveform and it travels when you export.' },
-  faltaTip: { es: 'Todavía no tiene grilla: se calcula en Programas de DJ → Grilla y cues.', en: 'No beat grid yet: it is calculated in DJ software → Beat grid and cues.' },
+  faltaTip: { es: 'Todavía no tiene grilla: se calcula en Herramientas → Grilla y cues.', en: 'No beat grid yet: it is calculated in Tools → Beat grid and cues.' },
   // de dónde salió
   de: {
     es: (m: string, recta: boolean, fecha: string | null) => `${m === 'rekordbox' ? 'Traída de Rekordbox' : m === 'serato' ? 'Traída de Serato' : 'Hecha por PAILA'}${fecha ? ` el ${fecha}` : ''} (${recta ? 'recta' : 'variable'})`,
@@ -21,7 +21,7 @@ export const T = textos({
   faltaFicha: { es: 'Falta: este tema todavía no tiene grilla.', en: 'Missing: this track has no beat grid yet.' },
   // los puntos suspensivos: abre Programas de DJ y ahí, antes de arrancar, dice cuánto tarda (no calcula al apretarlo)
   calcularFaltan: { es: 'Calcular las que faltan…', en: 'Calculate the missing ones…' },
-  calcularFaltanTip: { es: 'Va a Programas de DJ → Grilla y cues, con los temas de tu Música que no tienen grilla. Antes de arrancar dice cuánto tarda.', en: 'Goes to DJ software → Beat grid and cues, with the tracks in your Music that have no beat grid. It tells you how long it takes before starting.' },
+  calcularFaltanTip: { es: 'Va a Herramientas → Grilla y cues, con los temas de tu Música que no tienen grilla. Antes de arrancar dice cuánto tarda.', en: 'Goes to Tools → Beat grid and cues, with the tracks in your Music that have no beat grid. It tells you how long it takes before starting.' },
   // la de un solo tema se calcula ahí mismo, sin armar playlist (nota del autor en la 1.1.0, 14/12)
   calcularEste: { es: 'Calcular la de este tema', en: 'Calculate this track\'s grid' },
   calcularEsteTip: { es: 'Calcula ahora la grilla y los cues sugeridos de este tema solo (unos segundos). Mientras tanto el análisis se pausa.', en: 'Works out the beat grid and suggested cues for this track only, right now (a few seconds). Meanwhile the analysis pauses.' },
@@ -48,7 +48,7 @@ export const T = textos({
       golpes: `Se ve esta porque cae en el golpe más veces que la de ${otra}.`,
       iguales: `Las dos coinciden: se ve la de siempre.`,
       dudoso: `Las dos caen parecido, o el tema tiene poco bombo para saber cuál es mejor: se ve la de siempre.`,
-    } as Record<string, string>)[motivo] ?? `Todavía no se compararon. Se comparan solas cuando PAILA calcula la grilla con «Escuchar también los que tienen grilla de Rekordbox o Serato» tildado (Programas de DJ → Grilla y cues).`,
+    } as Record<string, string>)[motivo] ?? `Todavía no se compararon. Se comparan solas cuando PAILA calcula la grilla con «Escuchar también los que tienen grilla de Rekordbox o Serato» tildado (Herramientas → Grilla y cues).`,
     en: (motivo: string, otra: string, ms: number | null) => ({
       contratiempo: `This one is shown because ${otra}'s falls on the offbeat: the kick hits between its lines, not on them.`,
       'se-mueve': `This one is shown because the tempo of the track drifts (played without a click track) and ${otra}'s is fixed: it slowly slips off the beat.`,
@@ -57,7 +57,7 @@ export const T = textos({
       golpes: `This one is shown because it lands on the beat more often than ${otra}'s.`,
       iguales: `Both match: the usual one is shown.`,
       dudoso: `Both land about the same, or the track has too little kick drum to tell which is better: the usual one is shown.`,
-    } as Record<string, string>)[motivo] ?? `They haven't been compared yet. They are compared on their own when PAILA calculates the grid with "Also listen to the ones that have a Rekordbox or Serato grid" ticked (DJ software → Beat grid and cues).`,
+    } as Record<string, string>)[motivo] ?? `They haven't been compared yet. They are compared on their own when PAILA calculates the grid with "Also listen to the ones that have a Rekordbox or Serato grid" ticked (Tools → Beat grid and cues).`,
   },
   cifras: {
     es: (usada: number, otra: number, nombre: string) => `De las líneas del 1 de cada compás, el ${usada} % cae en el golpe con esta y el ${otra} % con la de ${nombre}.`,
@@ -91,8 +91,8 @@ export const T = textos({
   // Tu música e Inicio
   sinGrillaL: { es: 'Sin grilla', en: 'No beat grid' },
   sinGrillaH: {
-    es: 'Temas sin grilla (las marcas de cada golpe para los programas de DJ). Se calculan en Programas de DJ → Grilla y cues; quedan guardadas en PAILA y viajan al exportar. Algunos temas no tienen un pulso parejo (algo hablado, sin batería) y se quedan sin grilla.',
-    en: 'Tracks with no beat grid (the marks on each beat for DJ software). They are calculated in DJ software → Beat grid and cues; they stay in PAILA and travel when you export. Some tracks have no steady beat (spoken word, no drums) and stay without one.',
+    es: 'Temas sin grilla (las marcas de cada golpe para los programas de DJ). Se calculan en Herramientas → Grilla y cues; quedan guardadas en PAILA y viajan al exportar. Algunos temas no tienen un pulso parejo (algo hablado, sin batería) y se quedan sin grilla.',
+    en: 'Tracks with no beat grid (the marks on each beat for DJ software). They are calculated in Tools → Beat grid and cues; they stay in PAILA and travel when you export. Some tracks have no steady beat (spoken word, no drums) and stay without one.',
   },
   calcularGrilla: { es: 'Calcular la grilla', en: 'Calculate the grid' },
 })

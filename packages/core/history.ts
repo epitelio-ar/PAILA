@@ -25,6 +25,7 @@ import { moveEntries, tagEntries, trashEntries } from './history-files'
 import { repBlock, repGroups, replacementEntries } from './history-replace'
 import { copyDetail, copyEntries } from './history-copies'
 import { listBackups } from './ops/backup'
+import { consultaFirma } from './history-firma'
 import { deshacerJuntada, juntadaDetalle, juntadasHistorial } from './requests-juntar'
 
 export interface HistoryDeps {
@@ -64,7 +65,7 @@ export class History {
 
   /**
    * Todo, del más nuevo al más viejo. Armarlo tarda (150–500 ms con una biblioteca de verdad) y la ventana lo pide al cambiar de
-   * pantalla: si la base no cambió desde la última vez (ni lo que escribe PAILA, ni otro proceso, ni qué discos están conectados),
+   * pantalla: si no cambió nada de lo que muestra (core/history-firma.ts: ni lo que escribe PAILA, ni otro proceso, ni qué discos están conectados),
    * va la misma lista (el autor, 08/12: que nada trabe la ventana).
    */
   list(): HistoryEntry[] {
@@ -76,13 +77,13 @@ export class History {
     return lista
   }
   private guardada: { firma: string; lista: HistoryEntry[] } | null = null
-  /** Cambia con cada escritura en la base (de esta conexión o de otra) y con los discos que se conectan o desconectan. */
+  /** Cambia con lo que el Historial muestra (core/history-firma.ts) y con los discos que se conectan o desconectan. */
   private firmaLista(): string {
-    const { t } = this.db.prepare('SELECT total_changes() AS t').get() as { t: number }
-    const { v } = this.db.prepare('SELECT data_version AS v FROM pragma_data_version').get() as { v: number }
+    this.firmaDatos ??= consultaFirma(this.db)
     const discos = (this.db.prepare('SELECT id FROM roots').all() as { id: number }[]).map((r) => (this.deps.rootPath(r.id) ? r.id : -r.id)).join(',')
-    return `${t}|${v}|${discos}`
+    return `${this.firmaDatos()}|${discos}`
   }
+  private firmaDatos: (() => string) | null = null
 
   private armarLista(): HistoryEntry[] {
     this.online = new Map()

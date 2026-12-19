@@ -113,6 +113,5 @@ export const T = textos({
   colCampo: { es: 'Campo', en: 'Field' },
   colAntes: { es: 'Antes', en: 'Before' },
   colDespues: { es: 'Después', en: 'After' },
-  vacio: { es: '(vacío)', en: '(empty)' },
   masCambios: { es: (k: string) => `… y ${k} ${k === '1' ? 'cambio' : 'cambios'} más.`, en: (k: string) => `… and ${k} more ${k === '1' ? 'change' : 'changes'}.` },
 })

@@ -17,16 +17,17 @@ const adentro = (dir: string, bandeja: string) => norm(dir).startsWith(norm(band
 export const esNuevo = (r: InboxResult) => r.decision === 'sin-pareja' || r.decision === 'falta'
 
 /**
- * Lo nuevo, agrupado: las carpetas de adentro de la Bandeja con dos temas nuevos o más van como un disco; lo demás queda suelto
- * (y se muestra en su sección de siempre). `porRevisar`: los archivos que la Bandeja todavía no comparó (cuentan para el disco
- * de su carpeta, para decir "faltan comparar 3").
+ * Lo nuevo, agrupado: una carpeta de adentro de la Bandeja con dos temas o más, y alguno nuevo, va como un disco con TODOS sus temas
+ * (también los «para mirar», los que no mejoran el tuyo y los mejores que el tuyo: antes se iban a sus secciones y el disco quedaba
+ * partido, el autor, 18/12); lo demás queda suelto (y se muestra en su sección de siempre). `porRevisar`: los archivos que la
+ * Bandeja todavía no comparó (cuentan para el disco de su carpeta, para decir "faltan comparar 3").
  */
 export function agruparNuevos(rs: InboxResult[], bandeja: string | null, porRevisar: string[] = []): { discos: DiscoNuevo[]; sueltos: InboxResult[] } {
   const porCarpeta = new Map<string, InboxResult[]>()
-  for (const r of rs) if (esNuevo(r)) { const d = carpetaDe(r.path); porCarpeta.set(d, [...(porCarpeta.get(d) ?? []), r]) }
+  for (const r of rs) { const d = carpetaDe(r.path); porCarpeta.set(d, [...(porCarpeta.get(d) ?? []), r]) }
   const discos: DiscoNuevo[] = [], juntos = new Set<string>()
   for (const [d, temas] of porCarpeta) {
-    if (!bandeja || temas.length < 2 || !adentro(d, bandeja)) continue
+    if (!bandeja || temas.length < 2 || !temas.some(esNuevo) || !adentro(d, bandeja)) continue
     for (const t of temas) juntos.add(t.path)
     const faltan = porRevisar.filter((p) => norm(carpetaDe(p)) === norm(d)).length
     discos.push({ carpeta: d, nombre: nombreDe(d), temas: [...temas].sort((a, b) => a.name.localeCompare(b.name)), porRevisar: faltan })

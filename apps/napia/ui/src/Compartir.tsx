@@ -67,6 +67,14 @@ const T = textos({
   datos: { es: 'Ahí están los datos de NAPIA o de PAILA (la cuenta, la base): no se comparten. Elegí otra.', en: 'NAPIA’s or PAILA’s data is there (the account, the database): it isn’t shared. Choose another.' },
   viejo: { es: 'Este sockseek no sabe compartir: volvé a instalar PAILA para tener el de NAPIA.', en: 'This sockseek can’t share: reinstall PAILA to get NAPIA’s.' },
   semana: { es: (x: number) => x ? `Esta semana compartiste ${cant(x, 'tema', 'temas')}` : 'Esta semana todavía nadie se bajó nada de tu carpeta', en: (x: number) => x ? `This week you shared ${cant(x, 'track', 'tracks')}` : 'Nobody has downloaded anything from your folder this week yet' },
+  fuera: {
+    es: (n: number) => `Nunca se comparten: la papelera y los respaldos de PAILA, proyectos de Ableton, notas de voz${n ? ` y ${cant(n, 'carpeta privada', 'carpetas privadas')} de PAILA` : ''}.`,
+    en: (n: number) => `Never shared: PAILA's trash and backups, Ableton projects, voice notes${n ? ` and ${cant(n, 'private folder', 'private folders')} from PAILA` : ''}.`,
+  },
+  fueraTip: {
+    es: 'Las carpetas privadas son las que en PAILA marcaste como Inéditos, Producción (samples, stems) o Excluir. Si cambiás eso en PAILA, vale desde la próxima vez que NAPIA se conecte.',
+    en: 'Private folders are the ones you marked in PAILA as Unreleased, Production (samples, stems) or Exclude. If you change that in PAILA, it applies from the next time NAPIA connects.',
+  },
   semanaTip: {
     es: 'Cuenta los temas que otras personas terminaron de bajarse de tu carpeta en los últimos 7 días. NAPIA anota solo la fecha, el tema y el tamaño, nunca quién se lo bajó.',
     en: 'Counts the tracks other people finished downloading from your folder in the last 7 days. NAPIA only notes the date, the track and the size, never who downloaded it.',
@@ -108,7 +116,7 @@ export function Compartir({ bajando, onCambio }: { bajando?: boolean; onCambio?:
           <div className="compartir-linea" title={e.carpeta}>
             <span className="compartir-punto" aria-hidden />
             <b>{T.compartiendo(nombre)}</b>
-            <span className="muted">· {e.temas == null ? T.contando : T.temas(e.temas)} · {v?.ahora?.length ? T.suben(n(v.ahora.length)) : T.nadieAhora}</span>
+            <span className="muted">· {e.temas == null ? T.contando : T.temas(e.temas)} · {v?.ahora?.some((a) => !a.esperando) ? T.suben(n(v.ahora.filter((a) => !a.esperando).length)) : T.nadieAhora}</span>
             <Info tip={T.carpetaTip} />
           </div>
           {seguro
@@ -149,6 +157,7 @@ export function Compartir({ bajando, onCambio }: { bajando?: boolean; onCambio?:
         )}
         <div style={{ marginTop: 'var(--sp-3)' }}><Casilla checked={e.pausarAlBajar} onChange={(x) => ajustar({ pausarAlBajar: x })} label={T.pausar} detail={T.pausarDetalle} /></div>
         <p className="small muted" style={{ margin: 'var(--sp-3) 0 0' }}>{T.semana(e.semana)} <Info tip={T.semanaTip} /></p>
+        <p className="small muted" style={{ margin: 'var(--sp-2) 0 0' }}>{T.fuera(e.privadas)} <Info tip={T.fueraTip} /></p>
         <CompartidoVista v={v} onActualizar={cargarVista} />
         <p className="small muted" style={{ margin: 'var(--sp-3) 0 0' }}>{T.cuando}</p>
       </>}

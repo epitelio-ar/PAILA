@@ -75,6 +75,24 @@ describe('un disco que llegó junto a la Bandeja pasa junto a la Música', () =>
     expect(add.plan(archivos.map((f) => nuevo(f))).items.every((x) => path.posix.dirname(x.rel) === RECEIVED_DIR)).toBe(true)
   })
 
+  it('un disco no se parte (el autor, 18/12): con lo nuevo vienen los otros temas de su carpeta, y lo que llega después va con su disco', () => {
+    tmp()
+    const bandeja = path.join(dir, 'NAPIA'), disco = path.join(bandeja, 'Los Gatos - Los Gatos')
+    const f = (n: string) => path.join(disco, n)
+    for (const n of ['1.flac', '2.flac', '3.flac']) { fs.mkdirSync(disco, { recursive: true }); fs.writeFileSync(f(n), 'x') }
+    fs.mkdirSync(path.join(dir, 'M'), { recursive: true })
+    const add = new InboxAdd(base(), { rootPath: () => path.join(dir, 'M') })
+    // uno solo es nuevo: antes pasaba suelto a Recibidos y los otros dos quedaban en la Bandeja
+    const rs = [nuevo(f('1.flac')), nuevo(f('2.flac'), 'mirar'), nuevo(f('3.flac'), 'no-sirve')]
+    const plan = add.plan(rs, bandeja)
+    expect(plan.items.map((x) => [x.name, x.decision, x.disco])).toEqual([['1.flac', 'sin-pareja', 'Los Gatos - Los Gatos'], ['2.flac', 'mirar', 'Los Gatos - Los Gatos'], ['3.flac', 'no-sirve', 'Los Gatos - Los Gatos']])
+    // elegido a mano, va aunque no sea nuevo
+    expect(add.plan(rs, bandeja, [f('3.flac')]).items.map((x) => x.rel)).toEqual([`${RECEIVED_DIR}/Los Gatos - Los Gatos/3.flac`])
+    // si la carpeta del disco ya está en Recibidos (una parte pasó antes), el que llega solo va con el resto
+    fs.mkdirSync(path.join(dir, 'M', RECEIVED_DIR, 'Los Gatos - Los Gatos'), { recursive: true })
+    expect(add.plan([nuevo(f('1.flac'))], bandeja).items.map((x) => x.rel)).toEqual([`${RECEIVED_DIR}/Los Gatos - Los Gatos/1.flac`])
+  })
+
   it('al aplicar, arma la carpeta del disco adentro de Recibidos', async () => {
     tmp()
     const disco = path.join(dir, 'NAPIA', 'Disco')
@@ -86,6 +104,15 @@ describe('un disco que llegó junto a la Bandeja pasa junto a la Música', () =>
     const r = await add.apply(plan, archivos)
     expect(r.added).toBe(2)
     expect(fs.readdirSync(path.join(dir, 'M', RECEIVED_DIR, 'Disco')).sort()).toEqual(['a.flac', 'b.flac'])
+    // después del escaneo, la playlist de lo que pasó (el autor, 18/12): los temas de la tanda, en orden
+    const ins = db!.prepare("INSERT INTO files (root_id, rel_path, size, mtime, kind, ext) VALUES (1, ?, 1, 1, 'musica', 'flac')")
+    const ids = plan.items.map((x) => Number(ins.run(x.rel).lastInsertRowid))
+    const puestas: [string, number[]][] = []
+    const listas = { ponerEn: (nombre: string, x: number[]) => puestas.push([nombre, x]) }
+    expect(add.listaDeTanda(r.batch, '  ', listas)).toBe(false)
+    expect(add.listaDeTanda(r.batch, 'Disco', listas)).toBe(true)
+    expect(puestas).toEqual([['Disco', ids]])
+    expect(leer('apps/paila/electron/ipc/inbox.ts')).toMatch(/alEscanear: \(\) => c\.inboxAdd\.listaDeTanda\(r\.batch, lista, c\.playlists\)/)
   })
 })
 
@@ -116,11 +143,14 @@ describe('Ordenar no separa un disco que llegó junto', () => {
 
 describe('la Bandeja: lo nuevo por disco y lo que falta comparar aparte', () => {
   const B = 'C:\\Users\\x\\Music\\NAPIA', D = `${B}\\Almafuerte - Toro y Pampa`
-  it('lo nuevo de una carpeta con dos o más va como un disco; lo suelto y lo que no es nuevo, en su sección', () => {
+  it('una carpeta con dos o más y algo nuevo va como un disco, con todos sus temas (también los que no son nuevos); lo suelto, en su sección', () => {
     const rs = [nuevo(`${D}\\a.flac`), nuevo(`${D}\\b.flac`, 'falta'), { ...nuevo(`${D}\\c.flac`), decision: 'no-sirve' as const }, nuevo(`${B}\\suelto.flac`)]
     const { discos, sueltos } = agruparNuevos(rs, B, [`${D}\\d.flac`, `${B}\\otro.flac`])
-    expect(discos.map((d) => [d.nombre, d.temas.length, d.porRevisar])).toEqual([['Almafuerte - Toro y Pampa', 2, 1]])
-    expect(sueltos.map((r) => r.name)).toEqual(['c.flac', 'suelto.flac'])
+    expect(discos.map((d) => [d.nombre, d.temas.length, d.porRevisar])).toEqual([['Almafuerte - Toro y Pampa', 3, 1]])
+    expect(sueltos.map((r) => r.name)).toEqual(['suelto.flac'])
+    // una carpeta donde nada es nuevo no es un disco nuevo: sus temas siguen en sus secciones
+    const viejos = agruparNuevos([{ ...nuevo(`${D}\\a.flac`), decision: 'mirar' as const }, { ...nuevo(`${D}\\b.flac`), decision: 'no-sirve' as const }], B)
+    expect([viejos.discos.length, viejos.sueltos.length]).toEqual([0, 2])
   })
   it('lo que falta comparar es lo de la cola que todavía no tiene resultado (y de la carpeta pedida, si hay)', () => {
     const rs = [nuevo(`${D}\\a.flac`)]
@@ -133,7 +163,7 @@ describe('la Bandeja: lo nuevo por disco y lo que falta comparar aparte', () => 
     expect(ui).toMatch(/faltanComparar\(st\?\.porRevisar/)
     expect(ui).toMatch(/<TemaFicha id=\{m\.fileId\} className="muted small bj-porque"/)
     expect(leer('apps/paila/electron/ipc/inbox.ts')).toMatch(/porRevisar: watcher\.porRevisar\(\)/)
-    expect(leer('apps/paila/electron/ipc/inbox.ts')).toMatch(/c\.inboxAdd\.plan\(.*, d\) \}\)/)
+    expect(leer('apps/paila/electron/ipc/inbox.ts')).toMatch(/c\.inboxAdd\.plan\(.*, d, solo\) \}\)/)
   })
 })
 
@@ -178,5 +208,16 @@ describe('cuatro pedidos que trababan la ventana', () => {
     const p = planBackup(d, items, { rootPath: () => M })
     expect(p.files).toBe(300)
     expect(abiertos.mock.calls.length).toBeLessThanOrEqual(64)
+  })
+})
+
+describe('la grilla a mano (E69, el autor 16/12: «muy escondida y se confunde con un botón superior»)', () => {
+  it('tiene su pantalla en Herramientas (solo con la vista de DJ) y todo lo que la pide va ahí, no al fondo de Programas de DJ', async () => {
+    const { HERRAMIENTAS, SOLO_DJ } = await import('../apps/paila/ui/src/secciones')
+    expect(HERRAMIENTAS).toContain('grilla')
+    expect(SOLO_DJ.has('grilla')).toBe(true)
+    expect(leer('apps/paila/ui/src/grillaPedida.ts')).toMatch(/detail: 'grilla'/)
+    expect(leer('apps/paila/ui/src/Rekordbox.tsx')).not.toMatch(/<GridSection/)
+    expect(leer('apps/paila/ui/src/App.tsx')).toMatch(/grilla: \(\) => <GrillaPagina/)
   })
 })

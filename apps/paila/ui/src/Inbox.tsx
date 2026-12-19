@@ -15,7 +15,7 @@ import { fechaHora } from '@paila/shared/idioma'
 import { T } from './Inbox.textos'
 import { NapiaArriba } from './NapiaBanda'
 import { TemaFicha } from './ficha'
-import { agruparNuevos, faltanComparar, nombreDe, type DiscoNuevo } from './bandejaDiscos'
+import { agruparNuevos, esNuevo, faltanComparar, nombreDe, type DiscoNuevo } from './bandejaDiscos'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const fmt = (x: { ext: string; kbps: number | null }) => `${x.ext.toUpperCase()}${x.kbps ? ` ${x.kbps} kbps` : ''}`
@@ -129,7 +129,7 @@ export default function Inbox({ dropped, onClearDropped, onReplace, soloDe, onVe
       {discos.length > 0 && (
         <div>
           <h4>{T.secNuevos} ({n(discos.length)})<Info tip={T.secNuevosH} /></h4>
-          {discos.map((d) => <DiscoFila key={d.carpeta} d={d} onPasar={() => setAdding(d.temas.map((t) => t.path))} />)}
+          {discos.map((d) => <DiscoFila key={d.carpeta} d={d} onPasar={() => setAdding(d.temas.map((t) => t.path))} onReplace={onReplace} />)}
         </div>
       )}
       {SECTIONS.map((s) => {
@@ -138,7 +138,7 @@ export default function Inbox({ dropped, onClearDropped, onReplace, soloDe, onVe
         return (
           <div key={s.title}>
             <h4>{s.title} ({n(items.length)})<Info tip={s.help} /></h4>
-            <div className="bj-tabla" role="table"><Cabeza />{items.map((r) => <ResultRow key={r.path} r={r} onReplace={onReplace} onIgnore={() => ignore(r.path)} onRecheck={async () => { await window.paila.inboxRecheck(r.path); load() }} />)}</div>
+            <div className="bj-tabla" role="table"><Cabeza />{items.map((r) => <ResultRow key={r.path} r={r} onReplace={onReplace} onIgnore={() => ignore(r.path)} onRecheck={async () => { await window.paila.inboxRecheck(r.path); load() }} onPasar={() => setAdding([r.path])} />)}</div>
           </div>
         )
       })}
@@ -172,12 +172,12 @@ function Cabeza() {
   return <div className="bj-fila bj-cab" role="row"><span>{T.colLlego}</span><span>{T.colBiblioteca}</span><span /></div>
 }
 
-function ResultRow({ r, onReplace, onIgnore, onRecheck }: { r: InboxResult; onReplace: (id: number, file: string) => void; onIgnore: () => void; onRecheck: () => void }) {
+function ResultRow({ r, onReplace, onIgnore, onRecheck, onPasar }: { r: InboxResult; onReplace: (id: number, file: string) => void; onIgnore: () => void; onRecheck: () => void; onPasar: () => void }) {
   const m = r.match
-  // doble clic en la fila: abre la comparación, como el botón (el autor, 04/12: "los doble clic no anda")
+  // doble clic en la fila: abre la comparación, como el botón (el autor, 04/12: "los doble clic no anda"); sin manito, que promete un clic (tropiezos del 17/12)
   const comparar = m && r.decision !== 'no-sirve' ? () => onReplace(m.fileId, r.path) : undefined
   return (
-    <div className="bj-fila" role="row" onDoubleClick={comparar} style={comparar ? { cursor: 'pointer' } : undefined}>
+    <div className="bj-fila" role="row" onDoubleClick={comparar} title={comparar ? T.dobleClicTip : undefined}>
       <span className="bj-col" title={r.path}>
         <b className="ellipsis">{r.name}</b>
         <span className="ellipsis muted small">{fmt(r)} · {bytes(r.size)}{r.artist ? ` · ${r.artist}` : ''}{r.title ? ` — ${r.title}` : ''}</span>
@@ -198,6 +198,8 @@ function ResultRow({ r, onReplace, onIgnore, onRecheck }: { r: InboxResult; onRe
       <span className="bj-acciones">
         {m && r.decision !== 'no-sirve' && <Boton size="sm" onClick={() => onReplace(m.fileId, r.path)} title={T.compararTip}>{T.comparar}</Boton>}
         {r.decision === 'error' && <Boton variant="ghost" size="sm" onClick={onRecheck}>{T.probarDeNuevo}</Boton>}
+        {/* lo que no es nuevo también se puede sumar a mano (el autor, 18/12: «los que son para mirar a mano o no sirven medio que no se pueden sumar») */}
+        {!esNuevo(r) && <Boton variant="ghost" size="sm" onClick={onPasar} title={T.pasarUnoTip}>{T.pasarUno}</Boton>}
         <Boton variant="ghost" size="sm" onClick={() => window.paila.inboxReveal(r.path)} title={T.mostrarTip}>{T.mostrar}</Boton>
         {r.decision !== 'reemplazar' && <Boton variant="ghost" size="sm" onClick={onIgnore} title={T.ignorarTip}>{T.ignorar}</Boton>}
       </span>
@@ -206,8 +208,9 @@ function ResultRow({ r, onReplace, onIgnore, onRecheck }: { r: InboxResult; onRe
 }
 
 /** Un disco nuevo (lo que llegó junto en una carpeta y no tenías): uno solo, con un botón para pasarlo entero. */
-function DiscoFila({ d, onPasar }: { d: DiscoNuevo; onPasar: () => void }) {
+function DiscoFila({ d, onPasar, onReplace }: { d: DiscoNuevo; onPasar: () => void; onReplace: (id: number, file: string) => void }) {
   const [abierto, setAbierto] = useState(false)
+  const otros = d.temas.filter((t) => !esNuevo(t)).length
   return (
     <div className="bj-tabla bj-disco">
       <div className="bj-fila" role="row">
@@ -215,7 +218,7 @@ function DiscoFila({ d, onPasar }: { d: DiscoNuevo; onPasar: () => void }) {
           <b className="ellipsis">{T.discoNuevo(d.nombre)}</b>
           <span className="muted small">{T.discoTemas(d.temas.length)}{d.porRevisar > 0 ? ` · ${T.discoComparando(d.porRevisar)}` : ''}</span>
         </span>
-        <span className="bj-col small muted">{T.discoPorque}</span>
+        <span className="bj-col small muted">{otros ? T.discoMezcla(otros) : T.discoPorque}</span>
         <span className="bj-acciones">
           <Boton size="sm" onClick={onPasar} title={T.pasarDiscoTip}>{T.pasarDisco}</Boton>
           <Boton variant="ghost" size="sm" onClick={() => window.paila.inboxReveal(d.temas[0].path)} title={T.mostrarTip}>{T.mostrar}</Boton>
@@ -225,8 +228,8 @@ function DiscoFila({ d, onPasar }: { d: DiscoNuevo; onPasar: () => void }) {
       {abierto && d.temas.map((t) => (
         <div key={t.path} className="bj-fila bj-disco-tema" role="row">
           <span className="bj-col" title={t.path}><span className="ellipsis small">{t.name}</span></span>
-          <span className="bj-col muted small ellipsis">{fmt(t)} · {bytes(t.size)}{t.decision === 'falta' ? ` · ${T.teFaltaba}` : ''}</span>
-          <span />
+          <span className="bj-col muted small ellipsis" title={esNuevo(t) ? undefined : t.why}>{fmt(t)} · {bytes(t.size)}{t.decision === 'falta' ? ` · ${T.teFaltaba}` : esNuevo(t) ? '' : ` · ${t.why}`}</span>
+          <span className="bj-acciones">{!esNuevo(t) && t.match && <Boton size="sm" variant="ghost" onClick={() => onReplace(t.match!.fileId, t.path)} title={T.compararTip}>{T.comparar}</Boton>}</span>
         </div>
       ))}
     </div>
@@ -237,7 +240,7 @@ function DiscoFila({ d, onPasar }: { d: DiscoNuevo; onPasar: () => void }) {
 function DroppedRow({ it, onReplace, onIgnore }: { it: InboxItem; onReplace: (id: number, file: string) => void; onIgnore: () => void }) {
   const comparar = it.match ? () => onReplace(it.match!.fileId, it.path) : undefined
   return (
-    <div className="bj-fila" role="row" onDoubleClick={comparar} style={comparar ? { cursor: 'pointer' } : undefined}>
+    <div className="bj-fila" role="row" onDoubleClick={comparar} title={comparar ? T.dobleClicTip : undefined}>
       <span className="bj-col" title={it.path}>
         <b className="ellipsis">{it.name}</b>
         <span className="ellipsis muted small">{fmt(it)} · {bytes(it.size)}{it.artist ? ` · ${it.artist}` : ''}{it.title ? ` — ${it.title}` : ''}</span>

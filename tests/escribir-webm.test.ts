@@ -1,6 +1,7 @@
 // Un WebM (aunque se llame .mp3, como "Ella Baila Sola" del punto 1 real del 24/10) figura de entrada como "no se le pueden escribir
 // tags", como un WMA, en vez de fallar al aplicar: en Arreglar nombres va trabado a "para mirar a mano" y en Volumen parejo, a los que
-// no se escriben. Uno que trae un ID3 pegado adelante sí se escribe (core/extensions.ts). Con archivos de verdad (core/tagio.ts, cantWrite).
+// no se escriben. Uno que trae un ID3 pegado adelante se escribía como MP3; desde el 18/12 (E59, «Glock _ Nena Trampa») es un WebM
+// igual: no se le escriben tags de MP3 y Arreglar le propone la extensión .webm (tests/opus-con-id3.test.ts). Con archivos de verdad (core/tagio.ts, cantWrite).
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
@@ -37,11 +38,11 @@ beforeAll(async () => {
 afterAll(() => { lib.close(); fs.rmSync(dir, { recursive: true, force: true }) })
 
 describe('a un WebM no se le escriben tags, y se dice de entrada', () => {
-  it('la regla: WebM no; un .mp3 que por dentro es WebM, tampoco; con un ID3 adelante, sí; un .ogg, sí; un WMA, sí (core/asftags.ts)', () => {
+  it('la regla: WebM no; un .mp3 que por dentro es WebM, tampoco; con un ID3 adelante, tampoco (E59); un .ogg, sí; un WMA, sí (core/asftags.ts)', () => {
     expect(cantWrite({ ext: 'wma', codec: 'wmav2' }, null)).toBeNull()
     expect(cantWrite({ ext: 'webm', codec: 'opus' }, M('CALLEJERO FINO.webm'))).toMatch(/No se escriben tags en \.webm/)
     expect(cantWrite({ ext: 'mp3', codec: 'opus' }, M('Ella Baila Sola.mp3'))).toMatch(/por dentro es un video WebM/)
-    expect(cantWrite({ ext: 'mp3', codec: 'opus' }, M('Con ID3.mp3'))).toBeNull()
+    expect(cantWrite({ ext: 'mp3', codec: 'opus' }, M('Con ID3.mp3'))).toMatch(/por dentro es un video WebM/)
     expect(cantWrite({ ext: 'ogg', codec: 'opus' }, M('Bien.ogg'))).toBeNull()
     expect(cantWrite({ ext: 'mp3', codec: 'mp3' }, () => { throw new Error('no hace falta mirar el archivo') })).toBeNull()
   })
@@ -53,10 +54,11 @@ describe('a un WebM no se le escriben tags, y se dice de entrada', () => {
     const r = tidy(lib.db, ['junk'], pathOf, rulesOf('oficial'))
     expect(r.changes.filter((c) => c.id === ella)).toEqual([])
     expect(r.review.find((x) => x.id === ella)).toMatchObject({ field: 'title', to: 'Ella Baila Sola', blocked: true, why: expect.stringMatching(/WebM/) })
-    expect(r.changes.find((c) => c.id === id3)).toMatchObject({ field: 'title', to: 'Con ID3' }) // con el ID3 adelante, sí
+    expect(r.changes.filter((c) => c.id === id3)).toEqual([]) // con el ID3 adelante, tampoco (E59)
+    expect(r.review.find((x) => x.id === id3)).toMatchObject({ field: 'title', to: 'Con ID3', blocked: true })
     const plan = await gainPlan(lib.db, pathOf)
     const t = plan.albums.flatMap((a) => a.tracks).find((x) => x.id === ella)!
     expect(t.why).toMatch(/WebM/)
-    expect(plan.cantWrite).toBe(1)
+    expect(plan.cantWrite).toBe(2)
   })
 })

@@ -8,11 +8,12 @@ export type PageKey =
   | 'home' | 'escuchando' | 'library' | 'stats'
   | 'ordenar' | 'tidy' | 'generos' | 'dups' | 'organize'
   | 'requests' | 'inbox' | 'wishlist' | 'albums' | 'volumen' | 'space'
-  | 'playlists' | 'rekordbox' | 'setbuilder' | 'separar' | 'folderpl' | 'trash' | 'history' | 'settings'
+  | 'playlists' | 'rekordbox' | 'setbuilder' | 'separar' | 'grilla' | 'folderpl' | 'trash' | 'history' | 'settings'
   | 'carry' | 'tracklist' | 'comprimidos'
   | 'silencios'  // recortar silencios (en Sonido y desde «Cómo está tu colección»)
   | 'sonido'  // Sonido, una sola historia (MASTERPLAN-5, etapa 5): suena mal → NAPIA → llegó → aplicar
   | 'ficha'  // la ficha de un tema en grande (desde el panel o desde Escuchando)
+  | 'disco'  // la pantalla de un disco o de un artista (PaginaDisco.tsx; se abre tocando un disco o un artista en cualquier lado)
   | 'muestrario'  // pantalla oculta de desarrollo (solo con Ctrl+Mayús+M; no está en la barra ni en Ctrl+K, el autor 05/12)
   | 'inspector' | 'cola' | 'registro'  // el modo avanzado (avanzado.ts)
 
@@ -80,6 +81,7 @@ export const NAV_GROUPS: { id: string; title: string; items: NavItem[] }[] = [
     items: [
       { page: 'tracklist', label: tr({ es: 'Track ID', en: 'Track ID' }), icon: 'list', help: tr({ es: '¿Qué tema es? Elegís un audio cualquiera y PAILA te dice qué suena; también les pone nombre a los temas sin nombre de tu biblioteca. Un set, un enganchado o un recital en un solo archivo: PAILA lo escucha y dice qué temas suenan y desde qué minuto', en: 'What track is this? You pick any audio and PAILA tells you what plays; it also names the unnamed tracks in your library. A DJ set, a mix or a live show in a single file: PAILA listens to it and tells you which tracks play and from what minute' }) },
       { page: 'separar', label: tr({ es: 'Separar voz', en: 'Separate vocals' }), icon: 'layers', help: tr({ es: 'La acapella y el instrumental de uno o pocos temas, con un modelo que se baja aparte. Lo separado va a su carpeta y se puede deshacer', en: 'The acapella and the instrumental of one or a few tracks, with a model downloaded separately. What you separate goes to its own folder and can be undone' }) },
+      { page: 'grilla', label: tr({ es: 'Grilla y cues', en: 'Beat grid and cues' }), icon: 'chart', help: tr({ es: 'Las marcas de cada golpe y los cues sugeridos, para uno o varios temas, un disco, una playlist o los que no la tienen. Quedan en PAILA y viajan al exportar a los programas de DJ', en: 'The marks of every beat and the suggested cues, for one or several tracks, an album, a playlist or the ones missing it. They stay in PAILA and travel when exporting to DJ software' }) },
     ],
   },
 ]
@@ -141,7 +143,7 @@ export function paginaAlRecargar(): PageKey | null {
  * a la otra no cuenta: antes cada una anotaba a la otra y «Volver» iba y venía entre las dos sin salir (auditoría del 09/12).
  */
 export const antesDe = (antes: PageKey, de: PageKey, a: PageKey): PageKey => {
-  const encima = (p: PageKey) => p === 'escuchando' || p === 'ficha'
+  const encima = (p: PageKey) => p === 'escuchando' || p === 'ficha' || p === 'disco'
   return encima(a) && !encima(de) ? de : antes
 }
 /** Antes de ir a la pantalla de un trabajo: el de las tapas abre «Discos y tapas» en su pestaña (si no estabas ya ahí). */
@@ -154,6 +156,6 @@ export const PAGINA_DE_TRABAJO: Record<string, PageKey> = {
   mb: 'tidy', names: 'tidy', genres: 'generos', isrc: 'requests', 'isrc-deezer': 'requests',
   covers: 'albums', albums: 'albums', gain: 'volumen', recortar: 'silencios', shrink: 'space', dups: 'dups', organize: 'organize',
   inbox: 'inbox', comprimidos: 'comprimidos', 'comprimidos-sacar': 'comprimidos',
-  djconvert: 'rekordbox', djtags: 'rekordbox', grid: 'rekordbox', 'traer-huella': 'rekordbox', separar: 'separar', 'separar-modelo': 'separar',
+  djconvert: 'rekordbox', djtags: 'rekordbox', grid: 'grilla', 'traer-huella': 'rekordbox', separar: 'separar', 'separar-modelo': 'separar',
   tracklist: 'tracklist', export: 'playlists', 'carry-phone': 'carry', 'carry-server': 'carry', 'estilo-modelo': 'setbuilder',
 }

@@ -211,7 +211,7 @@ export default function Home({ stats: all, scan, playlists, pendientes, playingI
                 <Tapa id={dsc.trackId} name={dsc.artist || dsc.album} />
                 {dsc.grade && <span className="tarjeta-nota"><Nota grade={dsc.grade} title={GRADE_HELP[dsc.grade as keyof typeof GRADE_HELP]} /></span>}
               </button>
-              <button type="button" className="tocable" title={T.verDisco(dsc.album)} onClick={() => irAlDisco(dsc.album)}><b>{dsc.album}</b></button><span className="muted small">{dsc.artist ?? T.varios}{dsc.year ? ` · ${dsc.year}` : ''}</span>
+              <button type="button" className="tocable" title={T.verDisco(dsc.album)} onClick={() => irAlDisco(dsc.album, dsc.artist)}><b>{dsc.album}</b></button><span className="muted small">{dsc.artist ?? T.varios}{dsc.year ? ` · ${dsc.year}` : ''}</span>
             </div>
           ))}
         </div>

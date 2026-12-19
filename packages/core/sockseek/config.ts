@@ -95,6 +95,15 @@ export function aceptaRegistro(version: string | null): boolean {
   return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 7) && aceptaCompartir(version)
 }
 
+/**
+ * Sabe dejar afuera lo privado al compartir (desde 3.1.0-napia.12, 18/12/2026; compartir-fuera.patch): nunca «_PAILA», proyectos de
+ * Ableton ni notas de voz, y `--share-exclude <archivo>` con las carpetas que PAILA marcó Inéditos, Producción y Excluir.
+ */
+export function aceptaExcluir(version: string | null): boolean {
+  const m = /^3\.1\.(\d+)-napia\.(\d+)/i.exec(version ?? '')
+  return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 12) && aceptaCompartir(version)
+}
+
 /** Cómo se llama el programa: sockseek.exe en Windows, sockseek en Mac. */
 export const SOCKSEEK_EXE = process.platform === 'win32' ? 'sockseek.exe' : 'sockseek'
 

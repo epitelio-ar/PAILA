@@ -16,11 +16,11 @@ export const T = textos({
   queEsTip: { es: 'Track ID: PAILA lo escucha y lo busca por cómo suena, en tu biblioteca y por internet', en: 'Track ID: PAILA listens to it and looks it up by how it sounds, in your library and on the internet' },
   separar: { es: 'Separar voz', en: 'Separate vocals' },
   separarTip: { es: 'La voz por un lado y la música por el otro (para karaoke, practicar o mezclar)', en: 'Vocals on one side and the music on the other (for karaoke, practice or mixing)' },
-  // los puntos suspensivos: abre Programas de DJ → Grilla y cues con esos temas elegidos; ahí dice cuánto tarda y se arranca
+  // los puntos suspensivos: abre Herramientas → Grilla y cues con esos temas elegidos; ahí dice cuánto tarda y se arranca
   grilla: { es: (k: number) => (k === 1 ? 'Calcular la grilla de este tema…' : `Calcular la grilla de estos ${k} temas…`), en: (k: number) => (k === 1 ? 'Calculate the beat grid of this track…' : `Calculate the beat grid of these ${k} tracks…`) },
   grillaDisco: { es: 'Calcular la grilla del disco…', en: 'Calculate the beat grid of the album…' },
-  grillaTip: { es: 'Abre Programas de DJ → Grilla y cues con estos temas elegidos, sin armar una playlist. Antes de arrancar dice cuánto tarda.', en: 'Opens DJ software → Beat grid and cues with these tracks chosen, without making a playlist. It tells you how long it takes before starting.' },
-  grillaDiscoTip: { es: 'Abre Programas de DJ → Grilla y cues con todos los temas de este disco, sin armar una playlist. Antes de arrancar dice cuánto tarda.', en: 'Opens DJ software → Beat grid and cues with every track of this album, without making a playlist. It tells you how long it takes before starting.' },
+  grillaTip: { es: 'Abre Herramientas → Grilla y cues con estos temas elegidos, sin armar una playlist. Antes de arrancar dice cuánto tarda.', en: 'Opens Tools → Beat grid and cues with these tracks chosen, without making a playlist. It tells you how long it takes before starting.' },
+  grillaDiscoTip: { es: 'Abre Herramientas → Grilla y cues con todos los temas de este disco, sin armar una playlist. Antes de arrancar dice cuánto tarda.', en: 'Opens Tools → Beat grid and cues with every track of this album, without making a playlist. It tells you how long it takes before starting.' },
   // cómo se llama lo elegido en el selector de Grilla y cues y en el título de la tanda
   elegidos: { es: (k: number) => cant(k, 'tema elegido', 'temas elegidos'), en: (k: number) => cant(k, 'chosen track', 'chosen tracks') },
   elDisco: { es: (d: string) => `el disco ${d}`, en: (d: string) => `the album ${d}` },

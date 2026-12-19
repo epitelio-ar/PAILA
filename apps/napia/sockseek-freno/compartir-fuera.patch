@@ -1,0 +1,175 @@
+diff --git a/sockseek/README.md b/sockseek/README.md
+index c42247c..22a41f3 100644
+--- a/sockseek/README.md
++++ b/sockseek/README.md
+@@ -999,6 +999,7 @@ Most common flags:
+ --upload-speed-limit-kib <n>    NAPIA: total upload speed limit in KiB/s (default: 500)
+ --share-pause-file <path>       NAPIA: uploads wait while this file exists
+ --share-log <path>              NAPIA: append a line per finished upload (date, bytes, file)
++--share-exclude <path>          NAPIA: a file with one path per line never to share
+ 
+ --on-complete <command>         Run a command when a download completes. See `--help
+                                 on-complete`
+diff --git a/sockseek/Sockseek.Cli/Help.Content.cs b/sockseek/Sockseek.Cli/Help.Content.cs
+index a1ef292..6d106f8 100644
+--- a/sockseek/Sockseek.Cli/Help.Content.cs
++++ b/sockseek/Sockseek.Cli/Help.Content.cs
+@@ -77,6 +77,7 @@ public static partial class Help
+     --upload-speed-limit-kib <n>    NAPIA: total upload speed limit in KiB/s (default: 500)
+     --share-pause-file <path>       NAPIA: uploads wait while this file exists
+     --share-log <path>              NAPIA: append a line per finished upload (date, bytes, file)
++    --share-exclude <path>          NAPIA: a file with one path per line never to share
+ 
+     --on-complete <command>         Run a command when a download completes. See `--help
+                                     on-complete`
+diff --git a/sockseek/Sockseek.Core/Settings/EngineSettings.cs b/sockseek/Sockseek.Core/Settings/EngineSettings.cs
+index 53e1305..f8e9f97 100644
+--- a/sockseek/Sockseek.Core/Settings/EngineSettings.cs
++++ b/sockseek/Sockseek.Core/Settings/EngineSettings.cs
+@@ -71,6 +71,11 @@ public class EngineSettings
+     [SettingOption("--share-log")]
+     public string? ShareLog { get; set; }
+ 
++    /// Un archivo con una ruta por renglón (carpetas o archivos) que nunca se comparten aunque estén adentro de --share (NAPIA pasa
++    /// los inéditos y la producción que marcó PAILA).
++    [SettingOption("--share-exclude")]
++    public string? ShareExclude { get; set; }
++
+     // ── Concurrency ───────────────────────────────────────────────────────────
+ 
+     /// Global limit for concurrent leaf work. Counts direct song jobs, album jobs,
+diff --git a/sockseek/Sockseek.Core/Soulseek/NapiaShare.cs b/sockseek/Sockseek.Core/Soulseek/NapiaShare.cs
+index 9295aaa..fa3a5f7 100644
+--- a/sockseek/Sockseek.Core/Soulseek/NapiaShare.cs
++++ b/sockseek/Sockseek.Core/Soulseek/NapiaShare.cs
+@@ -4,6 +4,8 @@
+ // Barandas: solo archivos de audio de esa carpeta y sus subcarpetas, sin accesos directos ni carpetas ocultas o del sistema, nunca
+ // una carpeta «PAILA-trabajo»; lo que se sube sale del índice (nunca de la ruta que pide el otro) y se abre solo para leer, después
+ // de comprobar que sigue adentro de la carpeta. Un archivo de pausa (--share-pause-file) frena las subidas mientras exista.
++// Desde la napia.12 (compartir-fuera.patch, 18/12/2026): nunca la carpeta «_PAILA» (la papelera y los respaldos de PAILA), ni un
++// proyecto de Ableton, ni las notas de voz (WhatsApp y grabadores), ni lo que diga --share-exclude (los inéditos y la producción).
+ using System.Net;
+ using Soulseek;
+ using Sockseek.Core.Settings;
+@@ -23,6 +25,7 @@ public sealed class NapiaShare
+     private readonly string _username;
+     private readonly string? _pauseFile;
+     private readonly string? _log;
++    private readonly List<string> _exclude = new();
+     private static readonly object LogLock = new();
+     private readonly int _slots;
+     private readonly Dictionary<string, Entry> _byVirtual = new(StringComparer.OrdinalIgnoreCase);
+@@ -35,9 +38,10 @@ public sealed class NapiaShare
+     public int Folders { get; private set; }
+     public string RootName { get; }
+ 
+-    private NapiaShare(string root, string username, string? pauseFile, int slots, string? log = null)
++    private NapiaShare(string root, string username, string? pauseFile, int slots, string? log = null, string? exclude = null)
+     {
+         _log = log;
++        _exclude = ReadExclude(exclude);
+         _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
+         _username = username;
+         _pauseFile = pauseFile;
+@@ -54,17 +58,51 @@ public sealed class NapiaShare
+             SockseekLog.Soulseek.Warn($"Not sharing '{settings.ShareDir}': the folder does not exist or is not allowed.");
+             return null;
+         }
+-        var share = new NapiaShare(settings.ShareDir, settings.Username ?? "", settings.SharePauseFile, settings.UploadSlots, settings.ShareLog);
++        var share = new NapiaShare(settings.ShareDir, settings.Username ?? "", settings.SharePauseFile, settings.UploadSlots, settings.ShareLog, settings.ShareExclude);
+         share.Scan();
+         SockseekLog.Soulseek.Info($"Sharing {share.Files} files in {share.Folders} folders from '{share.RootName}'.");
+         return share;
+     }
+ 
+-    /// <summary>Nunca una carpeta de trabajo de PAILA (ni la raíz de un disco).</summary>
++    /// <summary>Nunca una carpeta de trabajo de PAILA, su «_PAILA» (papelera y respaldos) ni la raíz de un disco.</summary>
+     public static bool IsForbidden(string fullPath)
+     {
+         var parts = fullPath.Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries);
+-        return parts.Length < 2 || parts.Any((p) => p.Equals("PAILA-trabajo", StringComparison.OrdinalIgnoreCase));
++        return parts.Length < 2 || parts.Any((p) => p.Equals("PAILA-trabajo", StringComparison.OrdinalIgnoreCase) || p.Equals("_PAILA", StringComparison.OrdinalIgnoreCase));
++    }
++
++    /// <summary>Las notas de voz (WhatsApp, grabadores del teléfono): son charlas, no temas.</summary>
++    public static bool IsVoiceNote(string fileName)
++        => new[] { "WhatsApp ", "PTT-", "AUD-", "Nota de voz", "Grabación de voz", "Voice note", "Voice memo" }
++            .Any((p) => fileName.StartsWith(p, StringComparison.OrdinalIgnoreCase));
++
++    /// <summary>Un proyecto de Ableton (con su «Ableton Project Info» o un .als): lo grabado ahí es del proyecto, no se comparte.</summary>
++    private static bool IsAbletonProject(string dir)
++    {
++        try { return System.IO.Directory.Exists(Path.Combine(dir, "Ableton Project Info")) || System.IO.Directory.EnumerateFiles(dir, "*.als").Any(); }
++        catch { return false; }
++    }
++
++    private static List<string> ReadExclude(string? file)
++    {
++        var list = new List<string>();
++        if (string.IsNullOrWhiteSpace(file)) return list;
++        try
++        {
++            foreach (var l in System.IO.File.ReadAllLines(file))
++                if (!string.IsNullOrWhiteSpace(l)) list.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(l.Trim())));
++        }
++        catch { list.Add("*"); } // la lista no se pudo leer: no se comparte nada antes que compartir lo que no había que compartir
++        return list;
++    }
++
++    /// <summary>¿Lo dejó afuera --share-exclude? (esa ruta o algo adentro de ella)</summary>
++    private bool Excluded(string fullPath)
++    {
++        var p = Path.TrimEndingDirectorySeparator(fullPath);
++        foreach (var x in _exclude)
++            if (x == "*" || p.Equals(x, StringComparison.OrdinalIgnoreCase) || p.StartsWith(x + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return true;
++        return false;
+     }
+ 
+     private void Scan()
+@@ -81,11 +119,12 @@ public sealed class NapiaShare
+         {
+             var dir = pending.Pop();
+             bool any = false;
++            if (Excluded(dir) || IsAbletonProject(dir)) continue;
+             foreach (var sub in System.IO.Directory.EnumerateDirectories(dir, "*", options))
+                 if (!IsForbidden(sub)) pending.Push(sub);
+             foreach (var file in System.IO.Directory.EnumerateFiles(dir, "*", options))
+             {
+-                if (!Audio.Contains(Path.GetExtension(file))) continue;
++                if (!Audio.Contains(Path.GetExtension(file)) || IsVoiceNote(Path.GetFileName(file)) || Excluded(file)) continue;
+                 long size;
+                 try { size = new FileInfo(file).Length; } catch { continue; }
+                 if (size <= 0) continue;
+diff --git a/sockseek/Sockseek.Core.Tests/NapiaShareTests.cs b/sockseek/Sockseek.Core.Tests/NapiaShareTests.cs
+index 89fec9f..f12bfae 100644
+--- a/sockseek/Sockseek.Core.Tests/NapiaShareTests.cs
++++ b/sockseek/Sockseek.Core.Tests/NapiaShareTests.cs
+@@ -103,6 +103,28 @@ namespace Tests.NapiaShareTests
+             Assert.AreEqual(4096, await t.WaitAsync(TimeSpan.FromSeconds(5)));
+         }
+ 
++        [TestMethod]
++        public void NuncaLoPrivado_PapeleraAbletonNotasDeVozYLaLista()
++        {
++            Directory.CreateDirectory(Path.Combine(_dir, "_PAILA", "papelera"));
++            File.WriteAllBytes(Path.Combine(_dir, "_PAILA", "papelera", "borrado.mp3"), new byte[500]);
++            Directory.CreateDirectory(Path.Combine(_dir, "Tema Project", "Ableton Project Info"));
++            Directory.CreateDirectory(Path.Combine(_dir, "Tema Project", "Samples"));
++            File.WriteAllBytes(Path.Combine(_dir, "Tema Project", "Samples", "voz grabada.wav"), new byte[500]);
++            File.WriteAllBytes(Path.Combine(_dir, "WhatsApp Audio 2024-09-13 at 09.33.59.mp3"), new byte[500]);
++            Directory.CreateDirectory(Path.Combine(_dir, "Proyectos"));
++            File.WriteAllBytes(Path.Combine(_dir, "Proyectos", "demo.wav"), new byte[500]);
++            File.WriteAllBytes(Path.Combine(_dir, "Soda Stereo", "inedito.flac"), new byte[500]);
++            var lista = Path.Combine(Path.GetDirectoryName(_dir)!, "fuera.txt");
++            File.WriteAllLines(lista, new[] { Path.Combine(_dir, "Proyectos") + "\\", Path.Combine(_dir, "Soda Stereo", "inedito.flac"), "" });
++            var s = NapiaShare.Create(new EngineSettings { ShareDir = _dir, Username = "yo", ShareExclude = lista })!;
++            Assert.AreEqual(2, s.Files);
++            foreach (var q in new[] { "borrado", "grabada", "whatsapp", "demo", "inedito" }) Assert.AreEqual(0, s.Find(new SearchQuery(q)).Count, q);
++            Assert.IsNull(s.Resolve("Mi Musica\\_PAILA\\papelera\\borrado.mp3"));
++            // la lista no se puede leer: no se comparte nada
++            Assert.AreEqual(0, NapiaShare.Create(new EngineSettings { ShareDir = _dir, Username = "yo", ShareExclude = lista + ".no" })!.Files);
++        }
++
+         [TestMethod]
+         public void ShareLog_AppendsOneLinePerUpload_WithoutTheUser()
+         {

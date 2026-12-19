@@ -36,6 +36,18 @@ const T = textos({
   sinNuevos: { es: 'No hay temas nuevos para pasar.', en: 'There are no new tracks to move.' },
   teFaltaba: { es: 'te faltaba', en: 'you were missing it' },
   nuevo: { es: 'nuevo', en: 'new' },
+  // lo que no es nuevo: vino con su disco o se eligió a mano (el autor, 18/12: que el disco no se parta)
+  pMirar: { es: 'para mirar', en: 'to check' },
+  pNoSirve: { es: 'no mejora el tuyo', en: "doesn't beat yours" },
+  pReemplazar: { es: 'mejor que el tuyo', en: 'better than yours' },
+  pError: { es: 'no se pudo revisar', en: "couldn't be checked" },
+  conSuDisco: {
+    es: (k: number) => `${k === 1 ? 'Uno no es nuevo: viene' : `${k} no son nuevos: vienen`} con su disco para que no quede partido. Si ya tenés ese tema, después aparece en Repetidos; destildalo si no lo querés.`,
+    en: (k: number) => `${k === 1 ? "One isn't new: it comes" : `${k} aren't new: they come`} with its album so it doesn't end up split. If you already have that track, it shows up in Duplicates later; uncheck it if you don't want it.`,
+  },
+  hacerLista: { es: 'Hacer una playlist con estos temas', en: 'Make a playlist with these tracks' },
+  hacerListaTip: { es: 'Cuando PAILA termina de leerlos en tu Música, quedan juntos en una playlist con este nombre (si ya existe, se reemplaza su contenido).', en: 'Once PAILA has read them in your Music, they are put together in a playlist with this name (if it already exists, its content is replaced).' },
+  listaDe: { es: (d: string) => `Recibidos ${d}`, en: (d: string) => `Received ${d}` },
   pasando: { es: 'Pasando…', en: 'Moving…' },
   pasar: { es: (c: string, k: number) => `Pasar ${c} ${k === 1 ? 'tema' : 'temas'} a tu Música`, en: (c: string, k: number) => `Move ${c} ${k === 1 ? 'track' : 'tracks'} to your Music` },
   pasarPreg: { es: (c: string, k: number) => `¿Pasar ${c} ${k === 1 ? 'tema' : 'temas'} a tu Música?`, en: (c: string, k: number) => `Move ${c} ${k === 1 ? 'track' : 'tracks'} to your Music?` },
@@ -92,15 +104,26 @@ export function InboxPlanModal({ onClose, onDone }: { onClose: () => void; onDon
  * y se pueden deshacer (vuelven a la Bandeja). Después PAILA los escanea y los analiza como a cualquier tema.
  */
 /** `solo`: solo esos archivos (un disco de la Bandeja, con su botón «Pasar el disco»); sin `solo`, todo lo nuevo. */
+const PILDORA: Record<InboxAddPlan['items'][number]['decision'], string> = {
+  falta: T.teFaltaba, 'sin-pareja': T.nuevo, mirar: T.pMirar, 'no-sirve': T.pNoSirve, reemplazar: T.pReemplazar, error: T.pError,
+}
+
 export function InboxAddModal({ onClose, onDone, solo }: { onClose: () => void; onDone: (r: ResultadoTanda) => void; solo?: string[] }) {
   const [plan, setPlan] = useState<InboxAddPlan | null>(null)
   const [off, setOff] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
+  const [lista, setLista] = useState<string | null>(null) // null = sin playlist
   const soloClave = solo?.join('\n')
   useEffect(() => {
-    const quiero = soloClave ? new Set(soloClave.split('\n')) : null
-    window.paila.inboxAddPlan().then((p) => setPlan(quiero ? { ...p, items: p.items.filter((x) => quiero.has(x.path)) } : p)).catch((e) => { toast(clean(e), 'error'); onClose() })
+    window.paila.inboxAddPlan(soloClave ? soloClave.split('\n') : undefined).then((p) => {
+      setPlan(p)
+      // el nombre que se propone: el del disco si es uno solo, si no «Recibidos» con la fecha
+      const discos = [...new Set(p.items.map((x) => x.disco))]
+      setNombreLista(discos.length === 1 && discos[0] ? discos[0] : T.listaDe(new Date().toLocaleDateString(undefined, { day: '2-digit', month: '2-digit' })))
+    }).catch((e) => { toast(clean(e), 'error'); onClose() })
   }, [onClose, soloClave])
+  const [nombreLista, setNombreLista] = useState('')
+  const noNuevos = plan ? plan.items.filter((x) => x.decision !== 'falta' && x.decision !== 'sin-pareja').length : 0
   const chosen = plan ? plan.items.filter((x) => !off.has(x.path)) : []
   const flip = (p: string) => setOff((s) => { const o = new Set(s); if (o.has(p)) o.delete(p); else o.add(p); return o })
 
@@ -108,7 +131,7 @@ export function InboxAddModal({ onClose, onDone, solo }: { onClose: () => void; 
     if (!plan) return
     setBusy(true)
     try {
-      const r = await window.paila.inboxAddApply(plan, chosen.map((x) => x.path))
+      const r = await window.paila.inboxAddApply(plan, chosen.map((x) => x.path), lista ?? undefined)
       onDone({ hechos: T.pasaron(n(r.added), r.added, r.folder), fallados: r.failed, deshacer: 'historial' })
     } catch (e) { toast(clean(e), 'error'); setBusy(false) }
   }
@@ -128,10 +151,17 @@ export function InboxAddModal({ onClose, onDone, solo }: { onClose: () => void; 
               <label key={x.path} className="box-row" style={{ gridTemplateColumns: 'auto 1fr auto', cursor: 'pointer' }} title={x.why}>
                 <input type="checkbox" checked={!off.has(x.path)} disabled={busy} onChange={() => flip(x.path)} />
                 <span className="small"><b>{x.artist && x.title ? `${x.artist} - ${x.title}` : x.name}</b> <span className="muted">→ {x.rel}</span></span>
-                <Pildora tone={x.decision === 'falta' ? 'ok' : 'neutro'}>{x.decision === 'falta' ? T.teFaltaba : T.nuevo}</Pildora>
+                <Pildora tone={x.decision === 'falta' ? 'ok' : x.decision === 'sin-pareja' ? 'neutro' : 'atencion'}>{PILDORA[x.decision]}</Pildora>
               </label>
             ))}
           </div>
+          {noNuevos > 0 && <p className="small muted">{T.conSuDisco(noNuevos)}</p>}
+          {plan.items.length > 0 && (
+            <div className="row small" title={T.hacerListaTip}>
+              <label><input type="checkbox" checked={lista != null} disabled={busy} onChange={(e) => setLista(e.target.checked ? nombreLista : null)} />{T.hacerLista}</label>
+              {lista != null && <input className="small" value={lista} disabled={busy} onChange={(e) => setLista(e.target.value)} aria-label={T.hacerLista} />}
+            </div>
+          )}
           <div className="modal-pie">
             <ConfirmarBoton disabled={busy || !chosen.length} onSi={apply} deshacer="historial" pregunta={T.pasarPreg(n(chosen.length), chosen.length)}>{busy ? T.pasando : T.pasar(n(chosen.length), chosen.length)}</ConfirmarBoton>
             <Boton variant="ghost" disabled={busy} onClick={onClose}>{T.cerrar}</Boton>

@@ -9,7 +9,7 @@ import { VENTANA_INICIAL, VENTANA_MAX, VENTANA_MIN, zoomVentana } from '@paila/s
 import { Info } from '@paila/diseno'
 import { useGolpes } from './grilla'
 import { T } from './grilla.textos'
-import { dibujarBajo, dibujarZoom, paleta, type Cue, type PedidoBajo } from './ondaCanvas'
+import { dibujarBajo, dibujarZoom, paleta, type Cue, type PedidoBajo, type Tira } from './ondaCanvas'
 
 /** La onda de cerca de un tema: un objeto cuando está, null si no se pudo armar, «cargando» mientras tanto. */
 export function useOndaFina(id: number | null, activo: boolean): OndaFina | null | 'cargando' {
@@ -76,8 +76,9 @@ export function GrillaZoom({ vista, onda, ahora, time, total, onSeek }: { vista:
   const arrastre = useRef<{ x0: number; t0: number; t: number; enviado: number } | null>(null) // mientras se arrastra: de dónde salió y dónde va
   const cues = useMemo(() => cuesDe(vista), [vista])
   const p = usePaleta(lienzo)
+  const tira = useRef<Tira | null>(null) // la onda ya pintada: cada cuadro solo la corre (ondaCanvas.ts)
   const pedir = useCuadros(ahora, time, !!p, (t) => {
-    if (lienzo.current && p) dibujarZoom(lienzo.current, { t: arrastre.current?.t ?? t, ventana: ventana.current, onda: typeof onda === 'object' ? onda : null, gs, cues, p })
+    if (lienzo.current && p) tira.current = dibujarZoom(lienzo.current, { t: arrastre.current?.t ?? t, ventana: ventana.current, onda: typeof onda === 'object' ? onda : null, gs, cues, p, tira: tira.current })
   }, lienzo, [onda, gs, cues])
   // la rueda acerca y aleja solo con el mouse encima; sin esto la página se movería a la vez (por eso preventDefault, y no pasivo)
   useEffect(() => {

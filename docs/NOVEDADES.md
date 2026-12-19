@@ -6,6 +6,25 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
      frases cortas que digan qué cambió y para qué sirve, sin jerga ni negritas (si hace falta una palabra técnica,
      explicarla). Lo que no le cambia nada a quien usa PAILA no va. Después: npm run version:subir -- X.Y.Z -->
 
+## 1.1.9 · 18/12/2026: la pantalla de cada disco, la Bandeja sin discos partidos y una onda fluida
+
+- Tocar un disco en cualquier lado (la tabla, la ficha, Escuchando, el menú de un tema, el Inicio) abre su pantalla: la tapa, el año, la duración, la nota, sus temas en orden y las pistas que faltan, con botones para escucharlo, sumarlo a la cola, hacer una playlist o verlo en Tu música.
+- Tocar un artista abre sus discos en tapas, ordenados por año, y sus temas sueltos.
+- En la Bandeja, un disco que llegó junto pasa junto a tu Música, a su carpeta dentro de Recibidos, aunque algunos temas se parezcan a otros que ya tenés. Lo que llega después de ese disco va a la misma carpeta.
+- Los temas «para mirar» o que «no sirven» también se pueden pasar a tu Música, uno por uno.
+- Al pasar temas de la Bandeja podés hacer una playlist con ellos.
+- La onda de Escuchando corre mucho más fluida: se dibuja una vez y después solo se mueve.
+- La grilla tiene su propia pantalla en Herramientas, para un tema, un disco, una playlist o los que no la tienen.
+- En «Para aplicar» se ven la tapa que tiene cada tema y la nueva, lado a lado. Podés dejar cualquier cambio como está en un tema solo.
+- NAPIA: el tema con un artista invitado («feat.») ya llega con el resto del disco. En Bajando, el estado ya no se corta, y dice «En cola» mientras el tema espera su turno.
+- Se acabaron unos cuelgues: el Historial ya no se rearma con cada cambio que no le toca.
+- Algunos MP3 bajados con NAPIA fallaban en cada Aplicar («MPEG audio header not found»). Ya no.
+- Un movimiento de Ordenar que ya no hacía falta fallaba en cada Aplicar: ahora avisa una vez y se saca.
+- NAPIA, Compartir: nunca se comparten la papelera y los respaldos de PAILA, los proyectos de Ableton, las notas de voz ni las carpetas que en PAILA marcaste como Inéditos, Producción o Excluir. La pantalla dice qué queda afuera.
+- NAPIA, Compartir: un pedido que nunca empezó a subir ya no figura como «se están bajando de vos» por horas.
+- NAPIA, Compartir: con la ventana cerrada, también le pide al router que abra el puerto.
+- Un Opus guardado como .mp3 (con un tag de MP3 pegado adelante) ya no pasa por MP3: Arreglar propone la extensión correcta.
+
 ## 1.1.8 · 16/12/2026: tapas solo donde faltan y la grilla a mano
 
 - En Tapas, cuando algunos temas de un disco ya tienen tapa y otros no, elegís: la nueva en todos, la nueva solo en los que no tienen, o en esos la que ya tienen los demás. Sirve cuando la tapa de internet viene con otros colores.

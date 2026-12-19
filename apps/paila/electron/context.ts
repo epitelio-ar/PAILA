@@ -100,7 +100,7 @@ export interface Ctx {
    * y no arranca si se apagó en Configuración); `{ solo: false }` es lo que pidió la persona (Escanear).
    */
   analyze: (o?: { solo?: boolean }) => Promise<void>
-  scanThenAnalyze: (o?: { solo?: boolean }) => Promise<void>
+  scanThenAnalyze: (o?: { solo?: boolean; alEscanear?: () => void }) => Promise<void>
   /** La tabla de bibliotecas grandes (filtra y pagina en un hilo aparte, ver core/tableindex.ts). */
   table: TableServer
   /** Intensidad del análisis (Tranqui / Normal / A fondo). */

@@ -79,7 +79,7 @@ export interface EstadoClaveAcoustid {
 /** «Qué compartís y a quién» (core/sockseek/compartido-vista.ts): solo lo que sockseek informa; null = no disponible. */
 export interface VistaCompartido {
   carpetas: { ruta: string; temas: number | null; existe: boolean }[]
-  ahora: { tema: string; usuario: null; avance: null }[] | null
+  ahora: { tema: string; usuario: null; avance: null; desde: number | null; esperando: boolean }[] | null
   hoy: { fecha: number; bytes: number; tema: string }[]
   hoyTotal: { temas: number; bytes: number }
 }
@@ -97,6 +97,8 @@ export interface EstadoCompartir {
   problema: 'raiz' | 'trabajo' | 'datos' | null
   /** Cuántos temas se bajaron otras personas de la carpeta en los últimos 7 días. */
   semana: number
+  /** Cuántas carpetas (o archivos) de PAILA marcadas Inéditos, Producción o Excluir quedan afuera. */
+  privadas: number
 }
 
 export interface NapiaOptions {

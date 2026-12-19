@@ -178,7 +178,7 @@ describe('un MP3 que la librería de tags no abre (ceros antes del audio)', () =
   it('el volumen parejo se arma igual (antes se caía todo el armado), se aplica sin tocar el sonido y deshacer lo deja idéntico', async () => {
     // error de la corrida supervisada (24/10): leer el volumen de antes tiraba "MPEG audio header not found" y no se armaba nada
     const file = M('Ceros/relleno.mp3'), original = fs.readFileSync(file)
-    expect(() => readTags(file)).toThrow(/MPEG audio header not found/)
+    expect(readTags(file)).toBeTruthy() // la librería tiraba «MPEG audio header not found»; desde la 1.1.9 se abre directo (core/taglib-abrir.ts)
     const sound = await pcmHash(ffmpeg, file)
     const rg = JSON.stringify({ tg: -6.5, tp: 0.9, ag: null, ap: null })
     changes.stageMany([{ id: idOf('Ceros/relleno.mp3'), field: 'replaygain', value: rg }, { id: idOf('Otros/x.mp3'), field: 'replaygain', value: rg }])

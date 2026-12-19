@@ -7,7 +7,7 @@
 import type { ClicUso, EventoUso } from '@paila/shared/uso'
 
 /** Lo que sí es un control: si el clic cae adentro de uno de estos, no es un clic suelto. */
-const CONTROL = 'button, a[href], input, select, textarea, label, summary, option, [role="button"], [role="link"], [role="tab"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="option"], [role="slider"], [role="switch"], [contenteditable="true"], [tabindex]:not([tabindex="-1"])'
+const CONTROL = 'button, a[href], input, select, textarea, label, summary, option, [role="button"], [role="link"], [role="tab"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="option"], [role="slider"], [role="switch"], [contenteditable="true"], [tabindex]:not([tabindex="-1"]), [data-tocable]'
 const INSISTE_MS = 2000
 /** Menos que esto entre dos clics es un doble clic (elegir una palabra), no insistir. */
 const DOBLE_MS = 350

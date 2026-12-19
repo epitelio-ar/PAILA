@@ -7,12 +7,12 @@ import type { ApplyOptions, ApplyResult, BackupPlan, HistoryEntry, HistoryUndoRe
 import { JobPanel, useJob } from './jobs'
 import { bytes, n } from './format'
 import { toast } from './toast'
-import { Boton, Info, Rico } from '@paila/diseno'
+import { Boton, Rico } from '@paila/diseno'
 import { formato, idioma } from '@paila/shared/idioma'
 import { T } from './ChangesBar.textos'
 import { comoDeshacer } from './History'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
-import { TemaFicha } from './ficha'
+import { ChangesFila } from './ChangesFila'
 import { aparteDeOrdenar } from './ordenarAplicar'
 import { LO_ULTIMO_MS, loUltimoFresco } from './loUltimo'
 
@@ -261,15 +261,9 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
       )}
       {open && pending.length > 0 && (
         <table className="changes-table">
-          <thead><tr><th>{T.colArchivo}</th><th>{T.colCampo}</th><th>{T.colAntes}</th><th>{T.colDespues}</th></tr></thead>
-          <tbody>
-            {pending.slice(0, 200).map((p) => (
-              <tr key={p.id}>
-                <td>{p.fileId > 0 ? <TemaFicha id={p.fileId} title={p.rel}>{p.rel.split(/[\\/]/).pop()}</TemaFicha> : <span title={p.rel}>{p.rel.split(/[\\/]/).pop()}</span>}</td><td>{LABEL[p.field]}</td>
-                <td className="muted">{p.before || T.vacio}</td><td><b>{p.after || T.vacio}</b>{p.nota && <div className="muted small changes-nota">{p.nota}{p.notaTip && <> <Info tip={p.notaTip} /></>}</div>}</td>
-              </tr>
-            ))}
-          </tbody>
+          <thead><tr><th>{T.colArchivo}</th><th>{T.colCampo}</th><th>{T.colAntes}</th><th>{T.colDespues}</th><th /></tr></thead>
+          {/* tema por tema: cada fila se puede dejar como está (una tapa: quedarse con la que tiene), sin tocar las demás */}
+          <tbody>{pending.slice(0, 200).map((p) => <ChangesFila key={p.id} p={p} label={LABEL[p.field]} onDejar={() => onDiscard([p.id])} />)}</tbody>
         </table>
       )}
       {open && pending.length > 200 && <div className="muted small">{T.masCambios(n(pending.length - 200))}</div>}

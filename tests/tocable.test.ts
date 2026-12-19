@@ -73,7 +73,7 @@ describe('las partes tocables están conectadas', () => {
     expect(s).toMatch(/onIr=\{\(\) => irAlArtista\(d\.artist\)\}/)
     expect(s).toMatch(/<div className="t2" data-col="artist">\{celdaArtista\(t\)\}<\/div>/)
     expect(src('Detail.tsx')).toMatch(/irAlDisco\(t\.album!, t\.albumArtist\)/)
-    expect(src('Home.tsx')).toMatch(/irAlDisco\(dsc\.album\)/)
+    expect(src('Home.tsx')).toMatch(/irAlDisco\(dsc\.album, dsc\.artist\)/)
   })
 })
 

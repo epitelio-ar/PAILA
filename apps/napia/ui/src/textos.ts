@@ -12,6 +12,8 @@ const E = textos({
   noEncontrado: { es: 'No se encontró', en: 'Not found' },
   fallo: { es: 'No se pudo', en: "Couldn't get it" },
   cancelado: { es: 'Parado', en: 'Stopped' },
+  enCola: { es: 'En cola', en: 'Queued' },
+  enColaSub: { es: 'Esperando su turno con quien lo tiene: todavía no empezó a llegar', en: "Waiting for its turn with whoever has it: it hasn't started arriving yet" },
 })
 
 export const ESTADO: Record<TrackState, { tone: TonoPildora; label: string }> = {
@@ -23,6 +25,15 @@ export const ESTADO: Record<TrackState, { tone: TonoPildora; label: string }> = 
   noEncontrado: { tone: 'atencion', get label() { return E.noEncontrado } },
   fallo: { tone: 'error', get label() { return E.fallo } },
   cancelado: { tone: 'neutro', get label() { return E.cancelado } },
+}
+
+/**
+ * El estado que se muestra de un tema. «Bajando» recién cuando empieza a llegar: mientras espera en la cola de la otra persona
+ * (sockseek ya lo pidió pero no llegó ni un byte) es «En cola» (el autor, 16/12: decía Bajando con el tema todavía esperando).
+ */
+export function estadoDeTema(t: { state: TrackState; bytes?: number | null; percent: number | null }): { tone: TonoPildora; label: string; sub?: string; llegando: boolean } {
+  if (t.state === 'bajando' && !(t.bytes ?? 0) && !t.percent) return { tone: 'neutro', label: E.enCola, sub: E.enColaSub, llegando: false }
+  return { ...ESTADO[t.state], llegando: t.state === 'bajando' }
 }
 
 /** Lo que piden las reglas de Soulseek sobre los derechos de autor (condiciones de uso, 13/12/2026): va en la guía para empezar. */

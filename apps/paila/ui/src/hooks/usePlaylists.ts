@@ -14,6 +14,10 @@ export function usePlaylists(version: number) {
   const [plIds, setPlIds] = useState<number[]>([])
 
   useEffect(() => { window.paila.playlists().then(setPlNodes) }, [])
+  // una playlist que armó el proceso principal (la de lo que pasó de la Bandeja, después del escaneo)
+  useEffect(() => window.paila.onPlaylistsChanged(() => { void window.paila.playlists().then(setPlNodes) }), [])
+  // o una pantalla que la armó por su cuenta (la del disco: «Hacer playlist»)
+  useEffect(() => { const f = () => { void window.paila.playlists().then(setPlNodes) }; window.addEventListener('paila:playlists-cambiaron', f); return () => window.removeEventListener('paila:playlists-cambiaron', f) }, [])
   // Los temas de la playlist elegida (las inteligentes se recalculan cuando cambian las reglas o el análisis).
   useEffect(() => {
     if (activePl == null) { setPlIds([]); return }

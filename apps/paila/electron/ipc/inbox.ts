@@ -209,12 +209,12 @@ export function registerInbox(c: Ctx) {
   })
   // "Pasar a tu Música": lo que llegó y no tenías (core/inboxadd.ts). Mueve archivos: candado y análisis en pausa; después
   // escanea (así aparecen en la biblioteca) y analiza.
-  pedido('inbox:addPlan', () => { const d = folder(); return c.inboxAdd.plan(d ? flow.results(d).filter((r) => { try { return !inbox.ignored(r.path) } catch { return false } }) : [], d) })
-  pedido('inbox:addApply', async (_e, plan: InboxAddPlan, chosen: string[]) => {
+  pedido('inbox:addPlan', (_e, solo?: string[]) => { const d = folder(); return c.inboxAdd.plan(d ? flow.results(d).filter((r) => { try { return !inbox.ignored(r.path) } catch { return false } }) : [], d, solo) })
+  pedido('inbox:addApply', async (_e, plan: InboxAddPlan, chosen: string[], lista?: string) => { // lista: la playlist de lo que pasó
     // con la Bandeja elegida, también saca los ZIP que quedaron sin temas (core/inboxflow.ts, addToMusic)
     const r = await c.withPaused(() => { const d = folder(); return d ? flow.addToMusic(d, c.inboxAdd, plan, chosen) : c.inboxAdd.apply(plan, chosen) })
     push()
-    if (r.added) void c.scanThenAnalyze()
+    if (r.added) void c.scanThenAnalyze({ alEscanear: () => c.inboxAdd.listaDeTanda(r.batch, lista, c.playlists) && c.send('playlists:changed', null) })
     return r
   })
   pedido('inbox:reveal', (_e, p: string) => shell.showItemInFolder(p))

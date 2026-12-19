@@ -1,4 +1,4 @@
-# Las opciones de sockseek 3.1.0-napia.11 (el que va en el instalador), sacadas de `sockseek --help all` el 08/12/2026; el 10/12 se sumó --wildcard-retry, el 11/12 --announced-check y --user-notes, y el 13/12 --workflow-id y las de compartir (--share, --upload-slots, --upload-speed-limit-kib, --share-pause-file, --share-log), el 14/12 --retry-starved y --search-gap, y el 15/12 --search-ledger (3.1.0-napia.11).
+# Las opciones de sockseek 3.1.0-napia.12 (el que va en el instalador), sacadas de `sockseek --help all` el 08/12/2026; el 10/12 se sumó --wildcard-retry, el 11/12 --announced-check y --user-notes, y el 13/12 --workflow-id y las de compartir (--share, --upload-slots, --upload-speed-limit-kib, --share-pause-file, --share-log), el 14/12 --retry-starved y --search-gap, el 15/12 --search-ledger (3.1.0-napia.11) y el 18/12 --share-exclude (3.1.0-napia.12).
 # tests/napia-opciones.test.ts compara con esta lista cada opción que NAPIA le pasa. Si cambia sockseek, regenerarla.
 --aggregate
 --aggregate-length-tol
@@ -122,6 +122,7 @@
 --upload-speed-limit-kib
 --share-pause-file
 --share-log
+--share-exclude
 --skip-check-cond
 --skip-check-pref-cond
 --skip-mode-music-dir

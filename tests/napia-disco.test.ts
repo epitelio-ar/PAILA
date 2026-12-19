@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { ARGS_CARPETA, artistaJunto, buscarDisco, buscarEdiciones, emparejar, filaCarpeta, sinRemaster, temasDe, tituloDeArchivo, type Pedir } from '@paila/core/sockseek/disco'
+import { ARGS_CARPETA, artistaJunto, buscarDisco, buscarEdiciones, emparejar, filaCarpeta, sinInvitado, sinRemaster, temasDe, tituloDeArchivo, type Pedir } from '@paila/core/sockseek/disco'
 import { bajarCarpetaEntera, discosDeLista, listaDeDisco, otrosNombres } from '@paila/core/sockseek/disco-correr'
 import { buildArgs, listRows } from '@paila/core/sockseek/args'
 import { rutasTrabajo } from '@paila/core/sockseek/carpetas'
@@ -212,5 +212,25 @@ describe('el artista escrito de otra forma o con seudónimo', () => {
     expect(nombres).toEqual(['Casandra Lange', 'Charly García'])
     expect(r.llegaron).toBe(1)
     fs.rmSync(datos, { recursive: true, force: true })
+  })
+})
+
+describe('el tema con artista invitado (el autor, 16/12: Madonna, «My Sins Are My Savior (feat. Stromae)»)', () => {
+  const tema = (n: number, title: string) => ({ n, title, artist: 'Madonna', duration: 200 })
+  it('se empareja con el archivo de la carpeta aunque uno escriba el invitado y el otro no, de cualquier forma', () => {
+    const oficial = [tema(12, 'Fragile'), tema(13, 'My Sins Are My Savior (feat. Stromae)'), tema(14, 'Con Calma'), tema(15, 'Dancing with Myself')]
+    const archivos = ['C:/x/12 - Fragile.flac', 'C:/x/13 - My Sins Are My Savior.flac', 'C:/x/14 Madonna ft. Snow - Con Calma [with Snow].flac', 'C:/x/15 - Dancing with Myself.flac']
+    expect([...emparejar(oficial, archivos, 'Madonna', 'CONFESSIONS II').entries()]).toEqual([[12, archivos[0]], [13, archivos[1]], [14, archivos[2]], [15, archivos[3]]])
+    // al revés: el archivo lo trae y la lista no
+    expect(emparejar([tema(13, 'My Sins Are My Savior')], ['C:/x/13 My Sins Are My Savior (Feat. Stromae).flac'], 'Madonna').get(13)).toBeTruthy()
+  })
+  it('saca feat., ft., featuring, with y con entre paréntesis; sin paréntesis, solo feat./ft./featuring', () => {
+    expect(sinInvitado('Tema (feat. A)')).toBe('Tema')
+    expect(sinInvitado('Tema [ft. A & B]')).toBe('Tema')
+    expect(sinInvitado('Tema (with A)')).toBe('Tema')
+    expect(sinInvitado('Tema featuring A')).toBe('Tema')
+    expect(sinInvitado('Madonna feat. Stromae - Tema')).toBe('Madonna - Tema')
+    expect(sinInvitado('Dancing with Myself')).toBe('Dancing with Myself')
+    expect(sinInvitado('Café con leche')).toBe('Café con leche')
   })
 })

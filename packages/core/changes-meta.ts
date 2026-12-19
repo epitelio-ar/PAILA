@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import type { Db } from './db'
 import type { PendingChange } from '@paila/shared/types'
 import { leerNota } from './changes-nota'
+import type { CoverStore } from './coverstore'
 
 /** Un cambio pendiente con quién lo propuso (null = de antes del orden de confianza, o de algo que no lo cuida). */
 export type Pending = Omit<PendingChange, 'field'> & { field: Exclude<PendingChange['field'], 'papelera' | 'mover'>; source: string | null }
@@ -80,4 +81,17 @@ export function tidyMeta(db: Db) {
   db.exec('DELETE FROM pending_meta WHERE NOT EXISTS (SELECT 1 FROM pending_changes p WHERE p.file_id = pending_meta.file_id AND p.field = pending_meta.field)')
   db.exec('DELETE FROM pending_base WHERE NOT EXISTS (SELECT 1 FROM pending_changes p WHERE p.file_id = pending_base.file_id AND p.field = pending_base.field)')
   db.exec('DELETE FROM pending_nota WHERE NOT EXISTS (SELECT 1 FROM pending_changes p WHERE p.file_id = pending_nota.file_id AND p.field = pending_nota.field)')
+}
+
+/**
+ * Los bytes de la tapa nueva de un cambio pendiente, para verla al lado de la que tiene en «Para aplicar» y elegir tema por tema
+ * (el autor, 16/12: «los que ya tienen tapa es mejor que la que me proponen»). null si no es una tapa o ya no está guardada.
+ */
+export function tapaPendiente(db: Db, covers: CoverStore, id: number): Buffer | null {
+  const r = db.prepare("SELECT after FROM pending_changes WHERE id = ? AND field IN ('cover', 'folderCover')").get(id) as { after: string | null } | undefined
+  if (!r?.after) return null
+  try {
+    const v = JSON.parse(r.after) as { ref?: string; data?: string }
+    return v.ref ? covers.get(v.ref) : v.data ? Buffer.from(v.data, 'base64') : null
+  } catch { return null }
 }

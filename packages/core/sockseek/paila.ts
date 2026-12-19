@@ -42,6 +42,26 @@ export const bandejaCubre = (bandeja: string | null, carpeta: string) => !!bande
  */
 export const bandejaTapaRaiz = (bandeja: string | null, raices: string[]) => !!bandeja && raices.some((r) => bandejaCubre(bandeja, r))
 
+/**
+ * Las carpetas (o archivos) que PAILA marcó Inéditos, Producción o Excluir, con su ruta entera: NAPIA no las comparte nunca
+ * (compartir.ts, rutasPrivadas). La base se lee solo para leer; si no está, ninguna. null: está pero no se pudo leer (ahí no
+ * se comparte nada: mejor eso que compartir un inédito).
+ */
+export function privadasDePaila(dbFiles: string[]): { raiz: string | null; rel: string; kind: string }[] | null {
+  for (const f of dbFiles) {
+    if (!fs.existsSync(f)) continue
+    try {
+      const db = new DatabaseSync(f, { readOnly: true })
+      try {
+        return (db.prepare(`SELECT r.rel_prefix AS rel, r.kind AS kind, v.last_mount AS mount, ro.rel_path AS root FROM rules r
+          JOIN roots ro ON ro.id = r.root_id JOIN volumes v ON v.id = ro.volume_id`).all() as { rel: string; kind: string; mount: string | null; root: string }[])
+          .map((r) => ({ rel: r.rel, kind: r.kind, raiz: r.mount ? path.join(r.mount, r.root) : null }))
+      } finally { db.close() }
+    } catch { return null }
+  }
+  return []
+}
+
 export function bandejaFolder(dbFiles: string[]): string | null {
   for (const f of dbFiles) {
     if (!fs.existsSync(f)) continue

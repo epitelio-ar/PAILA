@@ -64,3 +64,52 @@ describe('compartir en Soulseek', () => {
     expect(podarSubidas('2026-12-13T20:00:00Z\t1\tx\n', ahora)).toBeNull()
   })
 })
+
+// El autor (18/12): «fijate si hay problemas de seguirdad o demas, al compartir archivos por ej». Compartiendo F:\Música entraban
+// «_PAILA» (papelera y respaldos), los inéditos, la producción, proyectos de Ableton y notas de voz. sockseek 3.1.0-napia.12
+// (compartir-fuera.patch) saltea lo fijo y lee --share-exclude; NAPIA le pasa las carpetas que PAILA marcó privadas.
+describe('lo que nunca se comparte', () => {
+  it('--share-exclude va solo a la napia.12 o más nueva', async () => {
+    const { aceptaExcluir } = await import('@paila/core/sockseek/config')
+    const c = compartirDe({ carpeta: 'F:\\Música' })
+    expect(argsCompartir(c, 'p', '3.1.0-napia.12', datos, 'r', 'C:\\datos\\compartir-fuera.txt').slice(-2)).toEqual(['--share-exclude', 'C:\\datos\\compartir-fuera.txt'])
+    expect(argsCompartir(c, 'p', '3.1.0-napia.11', datos, 'r', 'C:\\datos\\compartir-fuera.txt')).not.toContain('--share-exclude')
+    expect([aceptaExcluir('3.1.0-napia.12'), aceptaExcluir('3.1.0-napia.11'), aceptaExcluir(null)]).toEqual([true, false, false])
+  })
+
+  it('privadas: Inéditos, Producción y Excluir, con la ruta entera; Música y Sets se comparten', async () => {
+    const { rutasPrivadas } = await import('@paila/core/sockseek/compartir')
+    expect(rutasPrivadas([
+      { raiz: 'F:\\Música', rel: 'Proyectos', kind: 'proyectos' },
+      { raiz: 'F:\\Música', rel: 'Samples7remixes/Kit', kind: 'produccion' },
+      { raiz: 'F:\\Música', rel: 'Raro', kind: 'excluir' },
+      { raiz: 'F:\\Música', rel: 'Biblioteca/Enganchados', kind: 'sets' },
+      { raiz: 'F:\\Música', rel: 'Biblioteca', kind: 'musica' },
+      { raiz: null, rel: 'Demos', kind: 'proyectos' }, // un disco que nunca se montó: no se sabe dónde está
+    ]).map((p) => p.replace(/\//g, '\\'))).toEqual(['F:\\Música\\Proyectos', 'F:\\Música\\Samples7remixes\\Kit', 'F:\\Música\\Raro'])
+  })
+
+  it('la base de PAILA se lee solo para leer; si está y no se puede leer, null (y NAPIA no comparte nada)', async () => {
+    const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path')
+    const { openDb } = await import('@paila/core/db')
+    const { privadasDePaila } = await import('@paila/core/sockseek/paila')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-privadas-'))
+    try {
+      const db = openDb(path.join(dir, 'paila.db'))
+      db.prepare("INSERT INTO volumes (id, serial, label, last_mount) VALUES (1, 'X', '', 'F:\\')").run()
+      db.prepare("INSERT INTO roots (id, volume_id, rel_path, added_at) VALUES (1, 1, 'Música', '')").run()
+      db.prepare("INSERT INTO rules (root_id, rel_prefix, kind) VALUES (1, 'Proyectos', 'proyectos')").run()
+      db.close()
+      expect(privadasDePaila([path.join(dir, 'no.db'), path.join(dir, 'paila.db')])).toEqual([{ rel: 'Proyectos', kind: 'proyectos', raiz: path.join('F:\\', 'Música') }])
+      fs.writeFileSync(path.join(dir, 'rota.db'), 'esto no es una base')
+      expect(privadasDePaila([path.join(dir, 'rota.db')])).toBeNull()
+      expect(privadasDePaila([path.join(dir, 'nada.db')])).toEqual([])
+    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+  })
+
+  it('NAPIA escribe la lista antes de prender el servidor, y si la base no se leyó la borra', () => {
+    const t = require('node:fs').readFileSync('apps/napia/electron/compartir.ts', 'utf8') as string
+    expect(t).toMatch(/argsCompartir\(leer\(\), pausa\(\), version, datos\(\), registro\(\), escribirFuera\(\)\)/)
+    expect(t).toMatch(/if \(r\) fs\.writeFileSync\(fuera\(\)[^]*else fs\.rmSync\(fuera\(\)/)
+  })
+})

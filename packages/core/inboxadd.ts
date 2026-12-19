@@ -4,7 +4,7 @@
 // motor de operaciones (diario, verificar). Deshacer: vuelven a la Bandeja, a donde estaban. Nunca se borra nada.
 import fs from 'node:fs'
 import path from 'node:path'
-import type { Db } from './db'
+import { listed, type Db } from './db'
 import { runMovesAsync } from './ops/run'
 import type { Step } from './ops/types'
 import { sameFile } from './ops/checks'
@@ -56,10 +56,12 @@ export function logAdded(db: Db, d: AddData) {
 const nombreCarpeta = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim()
 
 /**
- * Las carpetas de adentro de la Bandeja con dos temas nuevos o más (lo que llegó junto, como un disco): carpeta → el nombre de la
- * carpeta en Recibidos. Lo que está suelto en la Bandeja, o solo en su carpeta, va suelto a Recibidos como siempre.
+ * Las carpetas de adentro de la Bandeja donde llegaron dos temas o más (lo que llegó junto, como un disco): carpeta → el nombre de
+ * la carpeta en Recibidos. Se cuenta todo lo que llegó, no solo lo que se pasa ahora: si de un disco de 12 pasaban 9 y los otros
+ * quedaban para mirar, o pasaba uno solo, iba suelto a Recibidos y el disco quedaba partido (el autor, 18/12). `yaEsta`: la
+ * carpeta de ese disco ya existe en Recibidos (una parte se pasó antes): lo que llega después va con el resto, aunque sea uno.
  */
-export function carpetasJuntas(files: string[], bandeja?: string | null): Map<string, string> {
+export function carpetasJuntas(files: string[], bandeja?: string | null, yaEsta?: (nombre: string) => boolean): Map<string, string> {
   const out = new Map<string, string>()
   if (!bandeja) return out
   const raiz = path.resolve(bandeja).toLowerCase()
@@ -67,9 +69,9 @@ export function carpetasJuntas(files: string[], bandeja?: string | null): Map<st
   for (const f of files) { const d = path.dirname(f); cuantos.set(d, (cuantos.get(d) ?? 0) + 1) }
   for (const [d, n] of cuantos) {
     const abs = path.resolve(d).toLowerCase()
-    if (n < 2 || abs === raiz || !abs.startsWith(raiz + path.sep)) continue
+    if (abs === raiz || !abs.startsWith(raiz + path.sep)) continue
     const nombre = nombreCarpeta(path.basename(d))
-    if (nombre) out.set(d, nombre)
+    if (nombre && (n >= 2 || yaEsta?.(nombre))) out.set(d, nombre)
   }
   return out
 }
@@ -94,14 +96,23 @@ export class InboxAdd {
    * La vista previa: qué temas de la Bandeja no tenías y adónde irían. Nada se toca. `bandeja`: la carpeta de la Bandeja. Lo que
    * llegó junto en una carpeta de adentro (un disco que bajó NAPIA: «Almafuerte - Toro y Pampa») va junto a `Recibidos/<esa
    * carpeta>`: suelto en Recibidos, entre lo demás, Ordenar lo separaba según el tag de disco de cada tema (el autor, 14/12).
+   * Un disco no se parte (el autor, 18/12): si pasa un tema nuevo de un disco, vienen también los otros temas de esa carpeta,
+   * aunque sean «para mirar», «no sirve» o una copia mejor de uno tuyo (cada uno dice por qué y se puede destildar). `solo`: lo
+   * que se eligió a mano (un disco entero, o temas que no son nuevos): va eso, sea cual sea la decisión.
    */
-  plan(results: InboxResult[], bandeja?: string | null): InboxAddPlan {
+  plan(results: InboxResult[], bandeja?: string | null, solo?: string[]): InboxAddPlan {
     const root = this.musicRoot()
     const items: InboxAddPlan['items'] = []
     const taken = new Set<string>()
-    const nuevos = results.filter((r): r is InboxResult & { decision: 'falta' | 'sin-pareja' } => (r.decision === 'falta' || r.decision === 'sin-pareja') && fs.existsSync(r.path) && !this.inAnyRoot(r.path))
-    const juntos = carpetasJuntas(nuevos.map((r) => r.path), bandeja)
-    for (const r of nuevos) {
+    const llegaron = results.filter((r) => fs.existsSync(r.path) && !this.inAnyRoot(r.path))
+    const enRecibidos = (nombre: string) => !!root && fs.existsSync(path.join(root.path, RECEIVED_DIR, nombre))
+    const juntos = carpetasJuntas(llegaron.map((r) => r.path), bandeja, enRecibidos)
+    const quiero = solo ? new Set(solo) : null
+    const nuevo = (r: InboxResult) => r.decision === 'falta' || r.decision === 'sin-pareja'
+    // los discos de los que pasa algo nuevo: van enteros (lo elegido a mano va tal cual: la pantalla ya manda el disco entero)
+    const discos = new Set(quiero ? [] : llegaron.filter((r) => nuevo(r) && juntos.has(path.dirname(r.path))).map((r) => path.dirname(r.path)))
+    const van = llegaron.filter((r) => (quiero ? quiero.has(r.path) : nuevo(r)) || discos.has(path.dirname(r.path)))
+    for (const r of van) {
       const sub = juntos.get(path.dirname(r.path))
       const dir = sub ? `${RECEIVED_DIR}/${sub}` : RECEIVED_DIR
       let rel = `${dir}/${r.name}`
@@ -110,7 +121,7 @@ export class InboxAdd {
         for (let i = 2; taken.has(rel.toLowerCase()) || fs.existsSync(path.join(root.path, ...rel.split('/'))); i++) rel = `${dir}/${stem} (${i})${ext}`
       }
       taken.add(rel.toLowerCase())
-      items.push({ path: r.path, name: r.name, rel, decision: r.decision, artist: r.missing?.artist ?? r.artist, title: r.missing?.title ?? r.title, why: r.why })
+      items.push({ path: r.path, name: r.name, rel, decision: r.decision, artist: r.missing?.artist ?? r.artist, title: r.missing?.title ?? r.title, why: r.why, disco: sub ?? null })
     }
     return { root: root?.path ?? null, folder: root ? path.join(root.path, RECEIVED_DIR) : null, items }
   }
@@ -137,6 +148,22 @@ export class InboxAdd {
     const r = await runMovesAsync<AddData>(this.db, steps, { rootPath: this.deps.rootPath, annotate: (s) => logAdded(this.db, s.data) },
       { onStep: (done, total, s) => on.progress?.(done, total, path.basename(s.src)), isCancelled: on.cancelled })
     return { added: r.done.length, failed: r.failed.map((f) => ({ name: path.basename(f.step.src), error: f.error })), batch, folder: path.join(root.path, RECEIVED_DIR) }
+  }
+
+  /**
+   * Los temas de una tanda que ya están en la biblioteca (después del escaneo), en el orden en que quedaron: para la playlist de lo
+   * que llegó (el autor, 18/12: «al menos poder hacer una playlist con eso»).
+   */
+  temasDeTanda(batch: number): number[] {
+    return (this.db.prepare(`SELECT f.id FROM inbox_added a JOIN files f ON f.root_id = a.root_id AND f.rel_path = a.rel
+      WHERE a.batch = ? AND a.undone_at IS NULL AND ${listed('f')} ORDER BY a.rel`).all(batch) as { id: number }[]).map((r) => r.id)
+  }
+
+  /** La playlist `nombre` con lo que pasó en la tanda (después del escaneo). Sin nombre o sin temas, nada: false. */
+  listaDeTanda(batch: number, nombre: string | undefined, listas: { ponerEn(nombre: string, ids: number[]): unknown }): boolean {
+    const ids = nombre?.trim() ? this.temasDeTanda(batch) : []
+    if (ids.length) listas.ponerEn(nombre!.trim(), ids)
+    return ids.length > 0
   }
 
   /** Las tandas, para el Historial (kind 'bandeja'). */

@@ -264,7 +264,7 @@ describe('verificación por huella del sonido', () => {
     const b = fs.readFileSync(file)
     const end = 10 + ((b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9])
     fs.writeFileSync(file, Buffer.concat([b.subarray(0, end), Buffer.alloc(1044), b.subarray(end)])) // como los dos MP3 reales
-    expect(() => readTags(file)).toThrow(/MPEG audio header not found/)
+    expect(readTags(file)).toBeTruthy() // la librería tiraba «MPEG audio header not found»; desde la 1.1.9 se abre directo (core/taglib-abrir.ts)
     await lib.scan()
     const { pcmHash } = await import('@paila/core/audiohash')
     const before = await pcmHash(ffmpeg, file)
@@ -282,7 +282,7 @@ describe('verificación por huella del sonido', () => {
     const b = fs.readFileSync(file)
     expect(b[0]).toBe(0xff) // sin tag ID3: empieza directo con el audio
     fs.writeFileSync(file, Buffer.concat([Buffer.alloc(1044), b])) // como "como si estuviera.mp3"
-    expect(() => readTags(file)).toThrow(/MPEG audio header not found/)
+    expect(readTags(file)).toBeTruthy() // la librería tiraba «MPEG audio header not found»; desde la 1.1.9 se abre directo (core/taglib-abrir.ts)
     await lib.scan()
     const { pcmHash } = await import('@paila/core/audiohash')
     const before = await pcmHash(ffmpeg, file)

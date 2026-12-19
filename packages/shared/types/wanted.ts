@@ -146,6 +146,7 @@ export interface InboxApplyResult { replaced: number; rejected: number; failed: 
 export interface InboxAddPlan {
   root: string | null
   folder: string | null
-  items: { path: string; name: string; rel: string; decision: 'falta' | 'sin-pareja'; artist: string | null; title: string | null; why: string }[]
+  /** `disco`: la carpeta de Recibidos del disco con el que llegó (null = va suelto). Lo que no es nuevo vino con su disco o se eligió a mano. */
+  items: { path: string; name: string; rel: string; decision: InboxDecision; artist: string | null; title: string | null; why: string; disco: string | null }[]
 }
 export interface InboxAddResult { added: number; failed: { name: string; error: string }[]; batch: number; folder: string }

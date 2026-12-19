@@ -133,6 +133,24 @@ describe('mover algunos temas de una carpeta (corrección del 13/12)', () => {
       expect(fs.existsSync(b.M('Biblioteca/Babasónicos/2001 - Disco/cover.jpg'))).toBe(true)
     } finally { b.cerrar() }
   }, 60_000)
+
+  it('un mover que con los nombres de ahora ya no se mueve se avisa una vez y se saca: no falla en cada Aplicar (VOCALS_…mp3, 17/12)', async () => {
+    const b = await armar([['Suelto/uno.mp3', { artist: 'Babasónicos', title: 'Uno', album: 'Disco', date: '2001', track: '1' }, 300]])
+    try {
+      guardarRegla(b.lib.db, REGLA)
+      const id = b.id('Suelto/uno.mp3')
+      proponerMover(b.lib.db, [{ fileId: id, rootId: 1, from: 'Suelto/uno.mp3', to: 'Otro/lado/uno.mp3' }])
+      const plan = b.organizer.plan(REGLA, true)
+      // que la regla ya no lo mueva: se queda donde la regla lo pondría
+      fs.mkdirSync(path.dirname(b.M(plan.moves[0].to)), { recursive: true })
+      await b.organizer.apply(plan)
+      proponerMover(b.lib.db, [{ fileId: id, rootId: 1, from: b.rel(id), to: 'Otro/lado/uno.mp3' }])
+      const r = await aplicarTodo(b.deps)
+      expect(r.failed.map((f) => f.error)).toEqual(['Con los nombres de ahora ya no se mueve: revisalo de nuevo en Ordenar'])
+      expect(propuestas(b.lib.db, 'mover')).toEqual([])
+      expect((await aplicarTodo(b.deps)).failed).toEqual([])
+    } finally { b.cerrar() }
+  }, 60_000)
 })
 
 describe('nada se aplica sobre un archivo que cambió (riesgo 2) ni con un "(2)" sin aceptar (riesgo 3)', () => {

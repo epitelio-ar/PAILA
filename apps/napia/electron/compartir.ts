@@ -7,14 +7,17 @@ import path from 'node:path'
 import { app, BrowserWindow, dialog } from 'electron'
 import { appDataDe } from '@paila/shared/appdata'
 import { textos } from '@paila/shared/idioma'
-import { pailaDbCandidates } from '@paila/core/sockseek/paila'
+import { pailaDbCandidates, privadasDePaila } from '@paila/core/sockseek/paila'
 import { armarVista } from '@paila/core/sockseek/compartido-vista'
-import { argsCompartir, compartirDe, leerSubidas, noSePuedeCompartir, podarSubidas, subidasDeLaSemana, type Compartir } from '@paila/core/sockseek/compartir'
+import { argsCompartir, rutasPrivadas, compartirDe, leerSubidas, noSePuedeCompartir, podarSubidas, subidasDeLaSemana, type Compartir } from '@paila/core/sockseek/compartir'
 import { aceptaCompartir } from '@paila/core/sockseek/config'
 import type { EstadoCompartir, VistaCompartido } from '@paila/shared/napia'
 import { pedido } from './pedidos'
+import { servidorSockseek } from './correr'
 
 const T = textos({ elegir: { es: 'Elegí la carpeta para compartir', en: 'Choose the folder to share' } })
+/** Las notas de voz que sockseek no comparte (compartir-fuera.patch, IsVoiceNote). */
+const NOTA_DE_VOZ = /^(WhatsApp |PTT-|AUD-|Nota de voz|Grabación de voz|Voice note|Voice memo)/i
 const AUDIO = /\.(mp3|flac|m4a|ogg|opus|wav|aiff?|wma|ape|wv|aac|alac)$/i
 
 type Guardado = { compartir?: Partial<Compartir> } & Record<string, unknown>
@@ -27,6 +30,8 @@ const pausa = () => path.join(app.getPath('userData'), 'compartir-pausa')
 const registro = () => path.join(app.getPath('userData'), 'compartir-subidas.log')
 /** El registro del servidor de sockseek (core/sockseek/servidor.ts): ahí están los «Upload queued / finished». */
 const registroServidor = () => path.join(app.getPath('userData'), 'sockseek-servidor.log')
+/** El registro del servidor habla de ahora solo si el servidor está prendido: si no, es de la vez anterior (quedaba «subiendo» un día entero). */
+const servidorPrendido = () => !['apagado', 'echado', 'roto'].includes(servidorSockseek().estado)
 const leerTexto = (f: string): string | null => { try { return fs.readFileSync(f, 'utf8') } catch { return null } }
 
 /** Lo que se comparte hoy, para el segundo plano (segundo-plano.ts): lo guardado y si la carpeta está. */
@@ -49,7 +54,19 @@ function semana(): number {
 }
 
 /** Lo que se le pasa al servidor de sockseek (correr.ts, motorDe). */
-export const compartirArgs = (version: string | null) => argsCompartir(leer(), pausa(), version, datos(), registro())
+export const compartirArgs = (version: string | null) => argsCompartir(leer(), pausa(), version, datos(), registro(), escribirFuera())
+
+/** Lo que nunca se comparte (--share-exclude): las carpetas de PAILA marcadas Inéditos, Producción y Excluir. */
+const fuera = () => path.join(app.getPath('userData'), 'compartir-fuera.txt')
+const dbPaila = () => pailaDbCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.PAILA_USER_DATA)
+/** Las rutas privadas de ahora (null: la base de PAILA está pero no se pudo leer). */
+const privadas = (): string[] | null => { const r = privadasDePaila(dbPaila()); return r && rutasPrivadas(r) }
+/** Escribe la lista y devuelve dónde. Si la base no se pudo leer, la borra: sockseek no encuentra la lista y no comparte nada. */
+function escribirFuera(): string {
+  const r = privadas()
+  try { if (r) fs.writeFileSync(fuera(), r.join('\n') + '\n'); else fs.rmSync(fuera(), { force: true }) } catch { /* sin permiso: sockseek no la lee y no comparte nada */ }
+  return fuera()
+}
 
 /** NAPIA empezó o terminó de bajar: con «pausar al bajar», las subidas esperan mientras baja. */
 export function alBajar(bajando: boolean) {
@@ -59,8 +76,9 @@ export function alBajar(bajando: boolean) {
   } catch { /* sin permiso: sigue compartiendo */ }
 }
 
-/** Cuántos temas hay (como sockseek: sin carpetas ocultas ni «PAILA-trabajo»), con tope para no tardar con un disco enorme. */
+/** Cuántos temas hay (como sockseek: sin carpetas ocultas, «PAILA-trabajo», «_PAILA», notas de voz ni lo privado de PAILA), con tope para no tardar con un disco enorme. */
 async function contar(dir: string, tope = 200_000): Promise<number> {
+  const fueraYa = new Set((privadas() ?? []).map((p) => path.resolve(p).toLowerCase()))
   let n = 0
   const pendientes = [dir]
   while (pendientes.length && n < tope) {
@@ -68,9 +86,9 @@ async function contar(dir: string, tope = 200_000): Promise<number> {
     let hijos: fs.Dirent[] = []
     try { hijos = await fs.promises.readdir(d, { withFileTypes: true }) } catch { continue }
     for (const h of hijos) {
-      if (h.name.startsWith('.') || h.isSymbolicLink()) continue
-      if (h.isDirectory()) { if (h.name.toLowerCase() !== 'paila-trabajo') pendientes.push(path.join(d, h.name)) }
-      else if (AUDIO.test(h.name)) n++
+      if (h.name.startsWith('.') || h.isSymbolicLink() || fueraYa.has(path.resolve(d, h.name).toLowerCase())) continue
+      if (h.isDirectory()) { if (!['paila-trabajo', '_paila'].includes(h.name.toLowerCase())) pendientes.push(path.join(d, h.name)) }
+      else if (AUDIO.test(h.name) && !NOTA_DE_VOZ.test(h.name)) n++
     }
   }
   return n
@@ -84,13 +102,13 @@ export function registerCompartir({ win, load, save, version }: { win: () => Bro
   const estado = async (): Promise<EstadoCompartir> => {
     const c = leer()
     if (c.carpeta && cuenta?.carpeta !== c.carpeta) cuenta = { carpeta: c.carpeta, temas: contar(c.carpeta) }
-    return { ...c, temas: c.carpeta ? await cuenta!.temas : null, existe: !c.carpeta || fs.existsSync(c.carpeta), puede: aceptaCompartir(version()), problema: null, semana: semana() }
+    return { ...c, temas: c.carpeta ? await cuenta!.temas : null, existe: !c.carpeta || fs.existsSync(c.carpeta), puede: aceptaCompartir(version()), problema: null, semana: semana(), privadas: c.carpeta ? (privadas() ?? []).length : 0 }
   }
   pedido('napia:compartir', estado)
   // solo lectura: la carpeta, lo que ya sockseek anotó y los renglones del servidor (compartido-vista.ts)
   vistaCompartidoYa = async () => {
     const e = await estado()
-    return armarVista({ carpeta: e.carpeta, temas: e.temas, existe: e.existe, subidas: leerTexto(registro()), registro: leerTexto(registroServidor()), ahora: Date.now() })
+    return armarVista({ carpeta: e.carpeta, temas: e.temas, existe: e.existe, subidas: leerTexto(registro()), registro: servidorPrendido() ? leerTexto(registroServidor()) : null, ahora: Date.now() })
   }
   pedido('napia:vistaCompartido', () => vistaCompartidoYa())
   pedido('napia:elegirCompartir', async (): Promise<EstadoCompartir> => {

@@ -6,6 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { File, Id3v2FrameIdentifiers, TagTypes, type Id3v2Tag, type Mpeg4AppleTag, type XiphComment } from 'node-taglib-sharp'
+import { abrirTags } from './taglib-abrir'
 import { transaction, visible, type Db } from './db'
 import { anotarFalla } from './fallas'
 import { seratoJson, type SeratoTag } from './seratotag'
@@ -51,7 +52,7 @@ export function readDjTagOf(f: File): DjTag {
 }
 
 export function readDjTag(file: string): DjTag {
-  const f = File.createFromPath(file)
+  const f = abrirTags(file)
   try { return readDjTagOf(f) } finally { f.dispose() }
 }
 

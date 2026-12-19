@@ -76,6 +76,7 @@ export const T = textos({
   otroMaster: { es: ' otro master', en: ' another master' },
   duraPoco: { es: ' dura un poco distinto', en: ' slightly different length' },
   comparar: { es: 'Comparar…', en: 'Compare…' },
+  dobleClicTip: { es: 'Doble clic: abre la comparación', en: 'Double-click: opens the comparison' },
   compararTip: { es: 'Abre la comparación: escuchás los dos (A/B), ves la calidad y recién ahí reemplazás', en: 'Opens the comparison: you listen to both (A/B), see the quality and only then replace' },
   probarDeNuevo: { es: 'Probar de nuevo', en: 'Try again' },
   mostrar: { es: 'Mostrar', en: 'Show' },
@@ -102,6 +103,13 @@ export const T = textos({
   discoTemas: { es: (k: number) => cant(k, 'tema', 'temas'), en: (k: number) => cant(k, 'track', 'tracks') },
   discoComparando: { es: (k: number) => `${cant(k, 'tema más', 'temas más')} todavía comparándose`, en: (k: number) => `${cant(k, 'more track', 'more tracks')} still being compared` },
   discoPorque: { es: 'No los tenías: es música nueva.', en: "You didn't have them: it's new music." },
+  // un disco con temas que no son nuevos: van con el disco igual (el autor, 18/12: «llegan temas de un disco que van al botón… y otros quedan ahí y se separan»)
+  pasarUno: { es: 'Pasar a tu Música…', en: 'Move to your Music…' },
+  pasarUnoTip: { es: 'Lo pasa a tu Música igual, aunque se parezca a uno tuyo: primero ves adónde va (nada se toca hasta que confirmes). Si ya lo tenés, después aparece en Repetidos.', en: 'Moves it to your Music anyway, even if it looks like one of yours: first you see where it goes (nothing is touched until you confirm). If you already have it, it shows up in Duplicates later.' },
+  discoMezcla: {
+    es: (k: number) => `${k === 1 ? '1 se parece' : `${k} se parecen`} a temas que ya tenés: ${k === 1 ? 'va' : 'van'} igual con el disco (lo ves en «Ver temas»).`,
+    en: (k: number) => `${k === 1 ? '1 looks' : `${k} look`} like tracks you already have: ${k === 1 ? 'it goes' : 'they go'} with the album anyway (see "Show tracks").`,
+  },
   pasarDisco: { es: 'Pasar el disco…', en: 'Move the album…' },
   pasarDiscoTip: { es: 'Pasa estos temas juntos a tu Música: primero ves adónde va cada uno (nada se toca hasta que confirmes)', en: 'Moves these tracks together to your Music: first you see where each one goes (nothing is touched until you confirm)' },
   verTemas: { es: 'Ver temas', en: 'See tracks' },

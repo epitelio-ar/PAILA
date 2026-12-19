@@ -11,6 +11,7 @@ import { JobPanel, useJob } from './jobs'
 import { n } from './format'
 import { toast } from './toast'
 import { TemaFicha } from './ficha'
+import { conTeclado } from './conTeclado'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const s = (x: number) => `${num(Math.round(x * 10) / 10)} s`
@@ -150,7 +151,7 @@ export default function Silencios({ onStaged }: { onStaged: () => void }) {
       )}
       {plan && plan.skipped.length > 0 && (
         <div className="box">
-          <div className="box-head" style={{ cursor: 'pointer' }} onClick={() => setShowSkipped(!showSkipped)}>
+          <div className="box-head" style={{ cursor: 'pointer' }} onClick={() => setShowSkipped(!showSkipped)} {...conTeclado(() => setShowSkipped(!showSkipped))}>
             <b>{T.noSeRecortan(n(plan.skipped.length))}</b><span className="muted small push-right">{showSkipped ? T.ocultar : T.verPorQue}</span>
           </div>
           {showSkipped && <table className="simple small"><tbody>{plan.skipped.map((k) => <tr key={k.fileId}><td><TemaFicha id={k.fileId} title={k.rel}>{k.rel.split('/').pop()}</TemaFicha></td><td className="muted">{k.why}</td></tr>)}</tbody></table>}

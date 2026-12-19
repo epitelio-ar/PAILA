@@ -26,6 +26,8 @@ import FolderPlaylists from './FolderPlaylists'
 import RekordboxPage from './Rekordbox'
 import SetBuilder from './SetBuilder'
 import SepararVoz from './SepararVoz'
+import GrillaPagina from './GrillaPagina'
+import PaginaDisco from './PaginaDisco'
 import TrackId from './TrackId'
 import Comprimidos from './Comprimidos'
 import Wishlist from './Wishlist'; import Sonido from './Sonido'
@@ -195,6 +197,8 @@ export default function App() {
     tidy: () => <NombresYTags total={stats.music.total} onStaged={alProponer} onGo={setPage} />,
     rekordbox: () => <RekordboxPage playlists={plNodes} onPlaylistsChanged={() => reloadPlaylists()} onGo={setPage} onStaged={alProponer} openXml={listPath && isXml(listPath.path) ? listPath : null} />,
     separar: () => <SepararVoz onPlay={playId} />,
+    grilla: () => <GrillaPagina playlists={plNodes} />,
+    disco: () => <PaginaDisco tracks={library.tracks} big={library.big} version={version} onSalir={() => setPage(before)} />,
     setbuilder: () => <SetBuilder playlists={plNodes} onPlay={(id) => setPlayReq({ kind: 'play', id, ids: [id], label: T.tuEnergia, at: Date.now() })} onChanged={loadTracks} />,
     tracklist: () => <TrackId onStaged={alProponer} />,
     comprimidos: () => <Comprimidos pending={pending} onStaged={alProponer} />,

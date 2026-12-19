@@ -156,5 +156,5 @@ export function conGrilla(v: SortKey[]): SortKey[] {
   return [...v, 'grid']
 }
 
-/** «Calcular las que faltan…»: va a Programas de DJ → Grilla y cues con los de tu Música sin grilla (ahí dice cuánto tarda y se arranca). */
+/** «Calcular las que faltan…»: va a Herramientas → Grilla y cues con los de tu Música sin grilla (ahí dice cuánto tarda y se arranca). */
 export const CalcularFaltan = () => <Boton variant="ghost" size="sm" onClick={irACalcularGrilla} title={T.calcularFaltanTip}>{T.calcularFaltan}</Boton>

@@ -188,7 +188,10 @@ describe('Historial y Mover (15/12)', () => {
     h.armarLista = () => { n++; escribir(d, String(n)); return [] }
     h.list(); h.list(); h.list()
     expect(n).toBe(1)
-    escribir(d, 'otro')
+    escribir(d, 'otro') // una escritura que el Historial no muestra (18/12: antes lo rearmaba, ~0,5 s cada 2-4 s)
+    h.list()
+    expect(n).toBe(1)
+    d.exec('PRAGMA foreign_keys = OFF'); d.prepare("INSERT INTO trash_log (batch_id, file_id, orig_rel, trash_rel, created_at) VALUES (1, 1, 'a.mp3', 'x', '')").run()
     h.list()
     expect(n).toBe(2)
   })

@@ -7,6 +7,7 @@
 import { busquedaDeArtista, busquedaDeDisco } from '@paila/shared/orden-discos'
 import { idioma } from '@paila/shared/idioma'
 import type { SortKey } from '@paila/shared/trackinfo'
+import { abrir } from './verDisco'
 
 const EVENTO = 'paila:buscar'
 
@@ -14,11 +15,17 @@ export interface PedidoBuscar { q: string; sort?: { key: SortKey; dir: 1 | -1 } 
 
 export const buscarEnBiblioteca = (q: string, sort?: PedidoBuscar['sort']) => window.dispatchEvent(new CustomEvent<PedidoBuscar>(EVENTO, { detail: { q, sort } }))
 
-/** Tu música con solo ese disco (de ese artista, si se sabe), en el orden del disco. */
-export const irAlDisco = (disco: string, artista?: string | null) => buscarEnBiblioteca(busquedaDeDisco(disco, artista, idioma() === 'en'), { key: 'album', dir: 1 })
+/** Tu música con solo ese disco (de ese artista, si se sabe), en el orden del disco: el botón «Ver en Tu música» de su pantalla. */
+export const buscarDisco = (disco: string, artista?: string | null) => buscarEnBiblioteca(busquedaDeDisco(disco, artista, idioma() === 'en'), { key: 'album', dir: 1 })
 
 /** Tu música con solo ese artista, sus discos por año y cada disco en orden. */
-export const irAlArtista = (artista: string) => buscarEnBiblioteca(busquedaDeArtista(artista, idioma() === 'en'), { key: 'artist', dir: 1 })
+export const buscarArtista = (artista: string) => buscarEnBiblioteca(busquedaDeArtista(artista, idioma() === 'en'), { key: 'artist', dir: 1 })
+
+/** La pantalla del disco (desde el 18/12: el autor eligió «disco + artista a medias»; antes era la búsqueda de arriba). */
+export const irAlDisco = (disco: string, artista?: string | null) => abrir({ tipo: 'disco', disco, artista: artista?.trim() || null })
+
+/** La pantalla del artista: sus discos por año y sus temas sueltos. */
+export const irAlArtista = (artista: string) => abrir({ tipo: 'artista', artista })
 
 export function alBuscar(f: (p: PedidoBuscar) => void) {
   const h = (e: Event) => f((e as CustomEvent<PedidoBuscar>).detail)

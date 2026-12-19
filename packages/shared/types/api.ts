@@ -206,9 +206,9 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   inboxPlan(): Promise<InboxPlan>
   inboxApply(plan: InboxPlan): Promise<InboxApplyResult>
   /** "Pasar a tu Música": la vista previa de los temas de la Bandeja que no tenías. */
-  inboxAddPlan(): Promise<InboxAddPlan>
+  inboxAddPlan(solo?: string[]): Promise<InboxAddPlan>
   /** Pasa a tu Música los elegidos de la vista previa (Historial y deshacer); después escanea y analiza. */
-  inboxAddApply(plan: InboxAddPlan, chosen: string[]): Promise<InboxAddResult>
+  inboxAddApply(plan: InboxAddPlan, chosen: string[], lista?: string): Promise<InboxAddResult>
   inboxReveal(path: string): Promise<void>
   onInboxUpdate(cb: (s: InboxWatchState) => void): () => void
   /** "Ver en PAILA" desde NAPIA (`--bandeja=<carpeta>`): la carpeta pedida al abrir (una sola vez) y las que llegan con PAILA abierta. */
@@ -242,6 +242,7 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   exportRequest(id: number, format: WantedFormat): Promise<{ path: string; count: number; marked: number } | null>
   /** Lo que llegó por la Bandeja entró a la playlist de un pedido. */
   onRequestsChanged(cb: () => void): () => void
+  onPlaylistsChanged(cb: () => void): () => void // el proceso principal armó una playlist (la de lo que pasó de la Bandeja)
   /** Palabras que sobran, aprendidas de la biblioteca (Arreglar nombres). */
   learnedWords(): Promise<LearnedReport>
   setLearnedWord(key: string, state: LearnedState): Promise<LearnedReport>
@@ -303,6 +304,7 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   onIntensity(cb: (i: IntensityInfo) => void): () => void
   pendingChanges(): Promise<PendingChange[]>
   discardChanges(ids?: number[]): Promise<PendingChange[]>
+  tapaPendiente(changeId: number): Promise<string | null> // la tapa nueva de un cambio, chiquita (data URL)
   applyChanges(ids?: number[], opts?: ApplyOptions): Promise<ApplyResult>
   changeBatches(): Promise<JournalBatch[]>
   undoBatch(batchId: number): Promise<ApplyResult>

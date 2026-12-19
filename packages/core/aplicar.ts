@@ -259,7 +259,8 @@ async function mover(d: AplicarDeps, movs: Propuesta[], res: ResultadoAplicar, l
   const ok: typeof plan.moves = [], de = new Map<string, Propuesta>()
   for (const p of movs) {
     const m = por.get(p.fileId)
-    if (!m) { if (p.rel === p.despues) sacarPropuestas(d.db, { ids: [p.id] }); else falla(p, T.yaNoVa); continue }
+    // ya no se mueve: la propuesta vieja se saca (se avisa una vez); si quedaba, fallaba en cada Aplicar (VOCALS_…mp3, 17/12)
+    if (!m) { sacarPropuestas(d.db, { ids: [p.id] }); if (p.rel !== p.despues) res.failed.push({ fileId: p.fileId, rel: p.rel, error: T.yaNoVa }); continue }
     if (m.to !== p.despues && !(p.dato.choque && m.to === sinNumero(p.despues ?? ''))) { falla(p, T.otroLugar); continue }
     ok.push(m); de.set(`${m.rootId}|${m.from}`, p)
   }

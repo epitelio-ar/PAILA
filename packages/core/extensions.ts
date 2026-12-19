@@ -10,6 +10,8 @@ import path from 'node:path'
  * sigue siendo "MP3": hay .mp3 que son un ID3 pegado a un WebM o a un WAV con MP3 adentro (laboratorio: Jagger, Divididos), y a
  * esos se les escribe bien el ID3 de adelante, sin tocar el sonido; con la extensión "real" ya no se podrían leer sus tags.
  */
+const CON_ID3 = new Set(['FLAC', 'WEBM', 'MKA', 'OGG'])
+
 export function sniff(file: string): string | null {
   const fd = fs.openSync(file, 'r')
   try {
@@ -24,7 +26,9 @@ export function sniff(file: string): string | null {
     const b = Buffer.alloc(64)
     fs.readSync(fd, b, 0, 64, at)
     const real = sniffBytes(b)
-    return at > 0 && real !== 'FLAC' ? 'MP3' : real
+    // con un ID3 adelante, MP3 salvo que lo de después sea otro contenedor de verdad: un FLAC, o un WebM/Ogg con Opus que alguien
+    // llamó .mp3 y le pegó un ID3 (E59, «Glock _ Nena Trampa», 18/12); un WAV con MP3 adentro sigue contando como MP3
+    return at > 0 && !CON_ID3.has(real ?? '') ? 'MP3' : real
   } finally { fs.closeSync(fd) }
 }
 

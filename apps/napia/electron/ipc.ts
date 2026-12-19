@@ -1,7 +1,7 @@
-// Pedidos de la pantalla de NAPIA: encontrar sockseek, leer listas, correr y cancelar, la tanda y su historial, y lo que no se encontró.
-// Solo conecta: la lógica está en packages/core/sockseek/ (carpetas, continua, control, lentitud, muestra, nombres, firewall, router) y acá
-// al lado (ajustes.ts, enlace.ts, disco.ts, calidad.ts, correr.ts). El puerto se abre en el router mientras baja (renovado cada 20 min) y
-// a los 25 s se prueba desde afuera; el router trabado se mira cada 5 s. napia.json guarda sockseek, la carpeta y las opciones; nunca la cuenta.
+// Pedidos de la pantalla de NAPIA: encontrar sockseek, leer listas, correr y cancelar, la tanda y su historial, y lo que no se encontró. Solo conecta: la lógica
+// está en packages/core/sockseek/ y acá al lado (ajustes, enlace, disco, calidad, correr). El puerto se abre en el router mientras baja (renovado cada 20 min; compartir
+// también lo usa: puerto-usos.ts) y a los 25 s se prueba desde afuera; el router trabado se mira cada 5 s. napia.json guarda sockseek, la carpeta y las opciones; nunca la cuenta.
+import { LEASE, puertoEnUso, RENOVAR, soltarPuerto, usarPuerto } from './puerto-usos'
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, shell } from 'electron'
@@ -37,14 +37,13 @@ import { atasco, correr, extraArgs, lentitud, motorDe, muestrasDe, registroDe, s
 import { apuntesDe, escuchaDeLista, fuentesDe } from './fuentes'
 
 /** El mapeo dura una hora y se renueva cada 20 minutos: si NAPIA se cae, el router lo cierra solo. */
-const LEASE = 3600, RENOVAR = 20 * 60_000, PRUEBA_AFUERA = 25_000, VIGILAR = 5_000
+const PRUEBA_AFUERA = 25_000, VIGILAR = 5_000
 
 export function registerNapia({ win, initialList }: { win: () => BrowserWindow | null; initialList: string | null }) {
   const { load, save, info, destino, pailaLib, opciones } = registerAjustes({ win, initialList })
   registerNotas({ win })
 
-  // ---------- el puerto ----------
-  let puerto: PuertoInfo | null = null
+  let puerto: PuertoInfo | null = null // ---------- el puerto ----------
   let apertura: Extract<Apertura, { ok: true }> | null = null
   let renovar: NodeJS.Timeout | null = null
   const puertos = puertoDe(app.getPath('userData'), {}, (r) => fuentes.verPuerto(r)) // el router y la conexión compartida (puerto.ts)
@@ -59,7 +58,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     puerto = p
     const [{ a, red, compartida }, firewall] = await Promise.all([puertos.abrir(p.port, 120), i.exe ? leerFirewall(i.exe) : null])
     // si mientras tanto arrancó una bajada, el mapeo (el mismo puerto) ya es de ella: no se borra
-    if (a.ok && !(run && !current.finished)) await a.cerrar()
+    if (a.ok && !(run && !current.finished) && !puertoEnUso()) await a.cerrar()
     if (puerto === p) puerto = { ...p, router: routerInfo(a), ...red, compartida, firewall, probando: false }
     return puerto ?? p
   }
@@ -67,7 +66,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     if (renovar) { clearInterval(renovar); renovar = null }
     const a = apertura
     apertura = null
-    if (a) await a.cerrar().catch(() => {})
+    if (a && soltarPuerto('lista')) await a.cerrar().catch(() => {}) // compartiendo, el mismo mapeo sigue (puerto-usos.ts)
   }
 
   // ---------- la corrida ----------
@@ -206,7 +205,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
       puerto = { ...(puerto ?? p), router: routerInfo(a), ...red, compartida, firewall: firewall ?? p.firewall, probando: false }
       // sockseek terminó antes de que contestara el router: se dice qué contestó, y se cierra
       if (current.finished) { if (a.ok) await a.cerrar(); push(); return }
-      if (a.ok) { apertura = a; renovar = setInterval(() => { void a.renovar() }, RENOVAR) }
+      if (a.ok) { apertura = a; usarPuerto('lista'); renovar = setInterval(() => { void a.renovar() }, RENOVAR) }
       lista.anotar(a.ok ? T.puertoAbierto(p.port, a.mapeo.via === 'upnp' ? 'UPnP' : a.mapeo.via === 'pcp' ? 'PCP' : 'NAT-PMP', a.mapeo.confirmado) : T.puertoNo(p.port, a.detalle))
       push()
     })

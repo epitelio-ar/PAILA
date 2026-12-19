@@ -3,6 +3,7 @@
 // Markers_"); en FLAC, comentarios en base64. Más el tono (TKEY) y el BPM (TBPM), que Serato muestra en su lista desde el
 // tag. El valor es un JSON con lo que hay (`m2`, `bg`, `m1` en base64, `key` y `bpm`): lo que no está, no está en el archivo. Así "antes" vuelve idéntico al deshacer.
 import { ByteVector, File, Id3v2AttachmentFrame, Id3v2FrameClassType, Id3v2FrameIdentifiers, Picture, PictureType, StringType, TagTypes, XiphComment, type Id3v2Tag } from 'node-taglib-sharp'
+import { abrirTags } from './taglib-abrir'
 import { flacValue } from './seratofmt'
 import { parseBeatGrid, parseMarkers2 } from './serato'
 import { cant, lista, num, textos } from '@paila/shared/idioma'
@@ -56,7 +57,7 @@ export function readSeratoTagOf(f: File): string | null {
 }
 
 export function readSeratoTag(file: string): string | null {
-  const f = File.createFromPath(file)
+  const f = abrirTags(file)
   try { return readSeratoTagOf(f) } finally { f.dispose() }
 }
 

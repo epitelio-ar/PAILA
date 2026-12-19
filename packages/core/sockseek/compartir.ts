@@ -4,7 +4,7 @@
 // para leer, con límites. Acá, lo que se decide sin tocar la máquina: qué carpeta se puede elegir (nunca una de trabajo de PAILA,
 // la raíz de un disco ni una carpeta de datos de NAPIA o PAILA) y qué se le pasa a sockseek. Tests: tests/napia-compartir.test.ts.
 import path from 'node:path'
-import { aceptaCompartir, aceptaRegistro } from './config'
+import { aceptaCompartir, aceptaExcluir, aceptaRegistro } from './config'
 
 export interface Compartir {
   /** La carpeta compartida; null: no se comparte nada (de fábrica). */
@@ -50,11 +50,20 @@ export function noSePuedeCompartir(carpeta: string, datos: string[]): NoSePuede 
 }
 
 /** Lo que se le pasa al servidor de sockseek (nada si no se comparte, si la carpeta no se puede o si sockseek no sabe compartir).
- * `registro`: donde sockseek anota cada subida terminada (--share-log). */
-export function argsCompartir(c: Compartir, pausa: string, version: string | null, datos: string[], registro?: string): string[] {
+ * `registro`: donde sockseek anota cada subida terminada (--share-log). `fuera`: el archivo con lo que nunca se comparte
+ * (--share-exclude, una ruta por renglón; si sockseek no lo puede leer, no comparte nada). */
+export function argsCompartir(c: Compartir, pausa: string, version: string | null, datos: string[], registro?: string, fuera?: string): string[] {
   if (!c.carpeta || !aceptaCompartir(version) || noSePuedeCompartir(c.carpeta, datos)) return []
   return ['--share', c.carpeta, '--upload-slots', String(c.subidas), '--upload-speed-limit-kib', String(c.velocidadKib), '--share-pause-file', pausa,
-    ...(registro && aceptaRegistro(version) ? ['--share-log', registro] : [])]
+    ...(registro && aceptaRegistro(version) ? ['--share-log', registro] : []), ...(fuera && aceptaExcluir(version) ? ['--share-exclude', fuera] : [])]
+}
+
+/** Los tipos de carpeta de PAILA que nunca se comparten: Inéditos (demos, promos, lo que te pasaron antes de que salga), Producción (samples, stems) y Excluir. */
+export const PRIVADAS = ['proyectos', 'produccion', 'excluir'] as const
+
+/** De las reglas de PAILA (carpeta o archivo, relativa a su raíz) y dónde está cada raíz, las rutas que nunca se comparten. */
+export function rutasPrivadas(reglas: { raiz: string | null; rel: string; kind: string }[]): string[] {
+  return reglas.filter((r) => r.raiz && (PRIVADAS as readonly string[]).includes(r.kind)).map((r) => path.join(r.raiz!, ...r.rel.split('/')))
 }
 
 /** Una subida terminada, como la anota sockseek (--share-log): fecha UTC, bytes y el tema; nunca quién se lo bajó. */

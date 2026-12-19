@@ -53,6 +53,10 @@ Sin esas variables y sin `--workflow-id`, sockseek se porta igual que la napia.3
 - **`--search-ledger <archivo>`.** El límite (`--searches-per-time` en `--searches-renew-time`) se cuenta sobre los últimos 220 s de verdad, una ventana que corre (`SearchWindow`): nunca más de 34 en ningún tramo de 220 s, y una búsqueda espera solo hasta que la más vieja sale de la ventana. Cada búsqueda que empieza (también las repetidas y las del comodín) se anota en el archivo, un renglón con la hora; al arrancar, sockseek lee las que siguen en la ventana. Así la corrida siguiente, o el servidor prendido de nuevo, sabe cuántas se hicieron justo antes. Las búsquedas esperan su turno en orden.
 - Va en el motor (con el servidor de la conexión única, una sola ventana para todos los trabajos). NAPIA lo pasa solo a este sockseek (`aceptaVentana` en `packages/core/sockseek/config.ts`) y, con él, ya no espera el cupo antes de cada lista (`ventanaPropia` en `continua.ts`). Sin la opción, sockseek cuenta como antes.
 
+**Lo que nunca se comparte** (18/12/2026, `3.1.0-napia.12`; `compartir-fuera.patch` va último; tests en `Sockseek.Core.Tests/NapiaShareTests.cs`, `NuncaLoPrivado_…`). El autor: «fijate si hay problemas de seguirdad o demas, al compartir archivos por ej». Compartiendo `D:\Música` entraban `_PAILA` (no está oculta: papelera y respaldos), los inéditos, la producción, proyectos de Ableton y notas de voz.
+- `NapiaShare` saltea siempre `_PAILA`, las carpetas de un proyecto de Ableton y las notas de voz.
+- **`--share-exclude <archivo>`**: una ruta por renglón que nunca se comparte. NAPIA escribe ahí las carpetas de PAILA marcadas Inéditos, Producción y Excluir (`apps/napia/electron/compartir.ts`). Si el archivo no se lee, no se comparte nada.
+
 **Para la 4.0 (beta, solo pruebas).** `freno-4.patch` es el mismo freno acomodado a sockseek 4.0.0-beta.7: las partes de Soulseek.NET son idénticas; cambian solo las líneas de alrededor en el `.csproj` y en `SoulseekClientManager.cs`. Revisado el 08/12 con `git apply --check` sobre el código de la beta.7. No va al instalador mientras la 4.0 sea beta.
 
 **Armarlo.** Hace falta el SDK de .NET 10 (`winget install Microsoft.DotNet.SDK.10`) y git:
@@ -61,7 +65,7 @@ Sin esas variables y sin `--workflow-id`, sockseek se porta igual que la napia.3
 powershell -ExecutionPolicy Bypass -File armar.ps1 -Trabajo C:\sockseek-freno
 ```
 
-Baja sockseek v3.1.0 y Soulseek.NET 10.0.2 de GitHub por su commit, revisa la huella de cada uno (frena si no es la fijada: `ACTUALIZAR.md`), aplica los siete parches y deja `publicado\sockseek.exe` (versión `3.1.0-napia.11`, unos 116 MB, no necesita instalar .NET). Usá una carpeta de ruta corta: con más de 260 caracteres, el armado de .NET falla.
+Baja sockseek v3.1.0 y Soulseek.NET 10.0.2 de GitHub por su commit, revisa la huella de cada uno (frena si no es la fijada: `ACTUALIZAR.md`), aplica los ocho parches y deja `publicado\sockseek.exe` (versión `3.1.0-napia.12`, unos 116 MB, no necesita instalar .NET). Usá una carpeta de ruta corta: con más de 260 caracteres, el armado de .NET falla.
 
 Más fácil, desde la raíz del repositorio: `npm run sockseek:freno` lo arma y lo deja en `apps/napia/recursos/sockseek/sockseek.exe` (o `npm run sockseek:freno -- --desde <exe>` copia uno ya armado). El `.exe` no va al repositorio.
 

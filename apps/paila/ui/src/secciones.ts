@@ -30,11 +30,11 @@ export interface Seccion {
 
 /** Las pantallas que se ven solo con la «Vista de DJ» prendida. Separar voz y Track ID salieron de acá el 13/12 (D200): le sirven
  * a cualquiera y viven en Herramientas. */
-export const SOLO_DJ: ReadonlySet<PageKey> = new Set<PageKey>(['rekordbox', 'setbuilder'])
+export const SOLO_DJ: ReadonlySet<PageKey> = new Set<PageKey>(['rekordbox', 'setbuilder', 'grilla'])
 
 /** Las herramientas sueltas (MASTERPLAN-5, etapa 6): no son parte de ningún trabajo de las pestañas. Viven en un grupo plegado
  * de la barra lateral («Herramientas») y no marcan ninguna pestaña. «Espacio» salió de acá el 12/12 (D191): es la última parte de Ordenar. */
-export const HERRAMIENTAS: readonly PageKey[] = ['tracklist', 'separar', 'stats', 'comprimidos']
+export const HERRAMIENTAS: readonly PageKey[] = ['tracklist', 'separar', 'grilla', 'stats', 'comprimidos']
 
 /** Las pestañas que se ven solo con la «Vista de DJ» prendida: ninguna desde el 13/12 (D200: DJ dejó de ser pestaña y pasó a ser una
  * forma de ver; lo de cabina aparece dentro de «Playlists»). */

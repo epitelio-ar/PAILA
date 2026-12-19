@@ -1,9 +1,9 @@
-// Leer y escribir tags y tapas en los archivos (node-taglib-sharp), con los arreglos para archivos difíciles y la
-// verificación por huella del sonido. Lo usan Cambios pendientes (core/changes.ts) y el reemplazo de temas.
+// Leer y escribir tags y tapas (node-taglib-sharp), con los arreglos para archivos difíciles y la verificación por huella del sonido. Lo usan Cambios pendientes (core/changes.ts) y el reemplazo.
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { File, ByteVector, Id3v2FrameIdentifiers as FrameIdentifiers, MpegAudioFileSettings, Picture, TagTypes, type Id3v2Tag } from 'node-taglib-sharp'
+import { abrirTags } from './taglib-abrir'
 import './id3keep' // guardar nunca borra etiquetas que PAILA no tocó (ver ahí)
 import { pcmHash } from './audiohash'
 import { sniff } from './extensions'
@@ -80,7 +80,7 @@ function many(f: File, s: string | null): string[] {
 
 /** `exact`: los textos sin recortar (para el diario y deshacer); si no, limpios. */
 export function readTags(file: string, opts: { exact?: boolean } = {}): Tags {
-  const f = File.createFromPath(file)
+  const f = abrirTags(file)
   const c = opts.exact ? exact : clean
   try {
     const t = f.tag
@@ -93,7 +93,7 @@ export function readTags(file: string, opts: { exact?: boolean } = {}): Tags {
 
 /** La tapa embebida como JSON { mime, data(base64) }, o null si no tiene. Es lo que se guarda en cambios pendientes y en el diario. */
 export function readCover(file: string): string | null {
-  const f = File.createFromPath(file)
+  const f = abrirTags(file)
   try {
     const p = f.tag.pictures[0]
     return p ? JSON.stringify({ mime: p.mimeType, data: Buffer.from(p.data.toByteArray()).toString('base64') }) : null
@@ -110,7 +110,7 @@ export function rgValue(g: ReplayGain): string | null {
 }
 /** El ReplayGain que tiene escrito el archivo (null si no tiene). */
 export function readReplayGain(file: string): string | null {
-  const f = File.createFromPath(file)
+  const f = abrirTags(file)
   try { const t = f.tag; return rgValue({ tg: t.replayGainTrackGain, tp: t.replayGainTrackPeak, ag: t.replayGainAlbumGain, ap: t.replayGainAlbumPeak }) } finally { f.dispose() }
 }
 
@@ -119,7 +119,7 @@ export function readReplayGain(file: string): string | null {
  * tracklist de un set (core/setlists.ts): Rekordbox y los reproductores lo muestran.
  */
 export function readComment(file: string): string | null {
-  const f = File.createFromPath(file)
+  const f = abrirTags(file)
   try { return exact(f.tag.comment) } finally { f.dispose() }
 }
 
@@ -193,7 +193,7 @@ export function writeTags(file: string, changes: Partial<Record<TagField | 'cove
 }
 
 function writeTagsRaw(file: string, changes: Partial<Record<TagField | 'cover' | 'replaygain' | 'comment' | 'serato' | 'bpm' | 'key', string | null>>) {
-  const f = File.createFromPath(file)
+  const f = abrirTags(file)
   try {
     dropBrokenFrames(f)
     const t = f.tag

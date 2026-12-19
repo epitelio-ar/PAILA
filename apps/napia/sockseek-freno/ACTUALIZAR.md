@@ -14,7 +14,7 @@ cero (comparación en `docs/pruebas/2026-12-13-conexion-unica.md`, sección 8).
 - Se baja **por el commit**, no por la etiqueta: una etiqueta se puede mover y un commit no. La huella es la del `.tar.gz`
   de `https://codeload.github.com/<repositorio>/tar.gz/<commit>`. `armar.ps1`, `armar.sh` y `scripts/fuentes-gpl.mjs`
   frenan si no coincide.
-- Encima van nuestros parches, en este orden: `freno.patch`, `conexion.patch`, `compartir.patch`, `clave.patch`, `elegir.patch`, `busquedas.patch` y `ritmo.patch`. El resultado es **`3.1.0-napia.11`**
+- Encima van nuestros parches, en este orden: `freno.patch`, `conexion.patch`, `compartir.patch`, `clave.patch`, `elegir.patch`, `busquedas.patch`, `ritmo.patch` y `compartir-fuera.patch`. El resultado es **`3.1.0-napia.12`**
   (`VERSION_SOCKSEEK` en `scripts/preparar-instalador.mjs`). El instalador lleva solo esa versión.
 - Los números viven en `SOCKSEEK_FIJADO` (`scripts/preparar-instalador.mjs`), y los mismos en `armar.ps1`, `armar.sh`, esta
   tabla, `AVISO.txt` y la versión que arman los dos scripts. `tests/sockseek-fijado.test.ts` revisa que coincidan.

@@ -21,8 +21,8 @@ export function alPedirGrilla(f: () => void) { window.addEventListener(EVENTO, f
 /** Lo usa la sección al abrirse (una sola vez): qué temas elegir, o undefined si nadie pidió nada. */
 export const tomarPedidoGrilla = (): Exclude<GridTarget, null | number> | undefined => { const p = pedido; pedido = undefined; return p }
 
-const irADj = () => window.dispatchEvent(new CustomEvent<PageKey>('paila:ir-a', { detail: 'rekordbox' }))
-/** Desde cualquier pantalla: deja el pedido y va a Programas de DJ (App.tsx escucha `paila:ir-a`, atajos.ts). */
+const irADj = () => window.dispatchEvent(new CustomEvent<PageKey>('paila:ir-a', { detail: 'grilla' }))
+/** Desde cualquier pantalla: deja el pedido y va a Herramientas → Grilla y cues (App.tsx escucha `paila:ir-a`, atajos.ts). */
 export function irACalcularGrilla() {
   pedirGrillaFaltan()
   irADj()

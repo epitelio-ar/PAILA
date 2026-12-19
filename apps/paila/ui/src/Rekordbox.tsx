@@ -9,7 +9,7 @@ import { toast } from './toast'
 import { Aviso, Boton, Info, Cabecera, Pestanas, Rico } from '@paila/diseno'
 import { tr } from '@paila/shared/idioma'
 import { T } from './Rekordbox.textos'
-import { GridSection, ImportSection, TIPS } from './RekordboxPro'
+import { ImportSection, TIPS } from './RekordboxPro'
 import { TraerSection } from './TraerRekordbox'
 import type { PageKey } from './nav'
 import { APPS, DjGuide, DjPlace, DjResult, TIP_DENTRO, NOT_READ, type ExportApp } from './ExportarDj'
@@ -145,8 +145,9 @@ export default function Rekordbox({ playlists, onPlaylistsChanged, onGo, onStage
       <h4>{T.h3}</h4>
       <TraerSection onPlaylistsChanged={onPlaylistsChanged} onGo={onGo} openXml={openXml} />
 
+      {/* la grilla tiene su pantalla en Herramientas (GrillaPagina.tsx): al fondo de esta quedaba escondida (el autor, 16/12) */}
       <h4>{T.h5} <Info tip={TIPS.grilla} /></h4>
-      <GridSection playlists={playlists} />
+      <p className="small">{T.grillaAparte} <Boton size="sm" variant="ghost" onClick={() => onGo('grilla')}>{T.abrirGrilla}</Boton></p>
 
     </div>
   )

@@ -1,5 +1,6 @@
 // NAPIA compartiendo con la ventana cerrada (core/sockseek/segundo-plano.ts) y «Qué compartís y a quién»
 // (core/sockseek/compartido-vista.ts). Sin reloj, sin Electron y sin Soulseek: las dependencias son de mentira.
+import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { SegundoPlano, comparteAhora, iconoVisible, type Conexion } from '@paila/core/sockseek/segundo-plano'
 import { armarVista, subiendoDe } from '@paila/core/sockseek/compartido-vista'
@@ -132,8 +133,19 @@ describe('qué compartís y a quién', () => {
   it('quién y cuánto avanzó: no disponible (null), nunca inventado; sin registro del servidor, todo «ahora» es null', () => {
     const reg = ['2026-12-14 10:00:00 [info] [soulseek] Upload queued: uno.mp3', '2026-12-14 10:00:01 [info] [soulseek] Upload queued: dos.mp3', '2026-12-14 10:01:00 [info] [soulseek] Upload finished: uno.mp3'].join('\n')
     const v = armarVista({ carpeta: 'F:\\Música', temas: null, existe: true, subidas: '', registro: reg, ahora: dia(18) })
-    expect(v.ahora).toEqual([{ tema: 'dos.mp3', usuario: null, avance: null }])
+    expect(v.ahora).toEqual([{ tema: 'dos.mp3', usuario: null, avance: null, desde: new Date(2026, 11, 14, 10, 0, 1).getTime(), esperando: true }])
     expect(armarVista({ carpeta: null, temas: null, existe: true, subidas: null, registro: null, ahora: dia(18) })).toEqual({ carpetas: [], ahora: null, hoy: [], hoyTotal: { temas: 0, bytes: 0 } })
+  })
+
+  it('un pedido que no termina en 20 minutos se ve aparte («no empezó»), no como «se están bajando de vos» por horas (Move Your Body, 17/12)', () => {
+    const reg = ['2026-12-17 14:39:44 [info] [soulseek] Upload queued: Move Your Body.flac', '2026-12-17 15:30:00 [info] [soulseek] Upload queued: Otro.flac'].join('\n')
+    const v = armarVista({ carpeta: 'F:\\M', temas: 1, existe: true, subidas: '', registro: reg, ahora: new Date(2026, 11, 17, 15, 35).getTime() })
+    expect(v.ahora!.map((a) => [a.tema, a.esperando])).toEqual([['Move Your Body.flac', true], ['Otro.flac', false]])
+    expect(v.ahora![0].desde).toBe(new Date(2026, 11, 17, 14, 39, 44).getTime())
+  })
+
+  it('con el servidor apagado no se lee su registro viejo: «ahora» no está disponible', () => {
+    expect(fs.readFileSync('apps/napia/electron/compartir.ts', 'utf8')).toMatch(/registro: servidorPrendido\(\) \? leerTexto\(registroServidor\(\)\) : null/)
   })
 
   it('una subida cortada («ended») deja de figurar como en curso', () => {

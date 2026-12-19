@@ -421,7 +421,7 @@ MIT: 297 · Apache-2.0: 29 · ISC: 25 · BSD-3-Clause: 10 · BlueOak-1.0.0: 7 ·
 | unzipper | 0.12.5 | MIT |
 | update-browserslist-db | 1.3.4 | MIT |
 | utf8-byte-length | 1.0.5 | (WTFPL OR MIT) |
-| vite | 7.3.7 | MIT |
+| vite | 7.3.8 | MIT |
 | vitest | 4.1.12 | MIT |
 | webcrypto-core | 1.9.2 | MIT |
 | which | 5.0.0 | ISC |

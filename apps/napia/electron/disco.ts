@@ -48,7 +48,7 @@ export function registerDisco(d: DiscoDeps) {
   // artista entero, por discos (etapa 2 de la caja): sus discos y la edición original de cada uno, con el mismo pedido calmo
   pedido('napia:discografia', (_e, artista: string) => discografia(String(artista), pedir))
   pedido('napia:temasDeDisco', (_e, d: DiscoDelArtista, artista: string) => temasDeDisco(d, String(artista), pedir))
-  let run: SockseekRun | null = null, cortado = false, salteada = false
+  let run: SockseekRun | null = null, cortado = false, salteada = false, fallo: string | null = null
   /** La lista cuya carpeta entera se está probando ahora (para que Bajando la muestre en marcha: corriendo.ts, enCarpeta). */
   let vivo: { it: TandaItem; folder: string; temas: { artist: string; title: string }[] } | null = null
   /** Se cumple cuando la carpeta entera terminó del todo (la lista ya volvió a esperar): `cortar` lo espera. */
@@ -73,6 +73,7 @@ export function registerDisco(d: DiscoDeps) {
       termino = new Promise((r) => { listo = r })
       empezar(folder); cortado = false; salteada = false; vivo = { it, folder, temas }; d.onCambio()
       try {
+        fallo = null
         const deps: CarpetaDeps = {
           datos: app.getPath('userData'), carpeta: folder,
           // `avance`: lo que va contando sockseek, para que la lista diga en qué está (disco-correr.ts, faseDeCorrida)
@@ -83,9 +84,9 @@ export function registerDisco(d: DiscoDeps) {
           onCambio: (x: IntentoCarpeta) => { it.carpeta = { ...x }; d.onCambio() },
         }
         it.carpeta = it.list.disco ? await bajarCarpetaEntera(it.list, deps) : await bajarCarpetasDeLista(it.list, discos(it), deps)
-      } catch { it.carpeta = { llegaron: 0, truchos: 0, de: it.list.tracks.length } } finally { run = null; vivo = null }
+      } catch (e) { fallo = String((e as Error)?.message ?? e).slice(0, 200); it.carpeta = { llegaron: 0, truchos: 0, de: it.list.tracks.length } } finally { run = null; vivo = null }
       if (cortado) it.carpeta = null // se retoma la próxima vez
-      else if (it.carpeta && it.carpeta.llegaron === 0) tropiezoNapia('disco', { lista: it.list.name, carpetaEntera: 'no llegó nada', de: it.carpeta.de })
+      else if (it.carpeta && it.carpeta.llegaron === 0) tropiezoNapia('disco', { lista: it.list.name, carpetaEntera: 'no llegó nada', de: it.carpeta.de, ...(fallo ? { fallo } : {}) }) // E58: si fue un error y no la red, se ve
       it.estado = 'espera'
       d.onCambio(); listo()
       return !cortado ? 'sigue' : salteada ? 'salteada' : 'cortada'

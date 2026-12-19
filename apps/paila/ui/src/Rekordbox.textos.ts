@@ -60,6 +60,8 @@ export const T = textos({
   h3: { es: 'Traer tus playlists de Rekordbox o de un pendrive', en: 'Import your playlists from Rekordbox or a USB stick' },
   h4: { es: 'Si ya usabas Rekordbox o Serato: traer lo que hiciste', en: 'If you already used Rekordbox or Serato: import what you did' },
   h5: { es: 'Grilla y cue points', en: 'Beat grid and cue points' },
+  grillaAparte: { es: 'Se calculan en su pantalla, en Herramientas: para uno o varios temas, un disco, una playlist o los que no la tienen.', en: 'They are calculated on their own screen, in Tools: for one or several tracks, an album, a playlist or the ones missing it.' },
+  abrirGrilla: { es: 'Abrir Grilla y cues', en: 'Open Beat grid and cues' },
   // 2. exportar
   h6: { es: 'Exportar a tu programa de DJ', en: 'Export to your DJ software' },
   programa: { es: 'Programa', en: 'Software' },

@@ -15,6 +15,11 @@ const T = textos({
     en: 'These are the tracks queued or uploading, according to sockseek’s log. It doesn’t say who is downloading them or how far along each one is.',
   },
   nadie: { es: 'Nadie, por ahora.', en: 'Nobody, for now.' },
+  esperando: { es: (h: string) => `pedido a las ${h}, no empezó a subir`, en: (h: string) => `requested at ${h}, never started uploading` },
+  esperandoTip: {
+    es: 'Lo pidieron hace más de 20 minutos y no terminó: casi seguro no se mandó nada (quien lo pidió no se pudo conectar o se fue). Sockseek no avisa cuando un pedido se abandona.',
+    en: 'It was requested more than 20 minutes ago and never finished: almost surely nothing was sent (whoever asked couldn’t connect or left). Sockseek doesn’t say when a request is abandoned.',
+  },
   sinDato: { es: 'No disponible: la conexión no está prendida.', en: 'Not available: the connection is not on.' },
   hoy: { es: 'Lo que se llevaron hoy', en: 'What was taken today' },
   hoyTotal: { es: (n: number, mb: string) => `${cant(n, 'tema', 'temas')} (${mb} MB)`, en: (n: number, mb: string) => `${cant(n, 'track', 'tracks')} (${mb} MB)` },
@@ -38,7 +43,7 @@ export function CompartidoVista({ v, onActualizar }: { v: VistaCompartido | null
       <div>
         <b>{T.ahora}</b> <Info tip={T.ahoraTip} />
         {v.ahora == null ? <div className="muted">{T.sinDato}</div>
-          : v.ahora.length ? v.ahora.map((a, i) => <div key={`${a.tema}${i}`} className="ellipsis">{a.tema}</div>)
+          : v.ahora.length ? v.ahora.map((a, i) => <div key={`${a.tema}${i}`} className="ellipsis">{a.tema}{a.esperando && a.desde != null && <span className="muted" title={T.esperandoTip}> · {T.esperando(hora(a.desde))}</span>}</div>)
             : <div className="muted">{T.nadie}</div>}
       </div>
       <div>
