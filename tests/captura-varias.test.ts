@@ -146,7 +146,7 @@ describe('varias fotos en una apertura', () => {
       if (process.platform === 'win32') mal.push([{ datos: real.toUpperCase() }, /datos de verdad/])
       const enlace = path.join(casa, 'enlace')
       fs.symlinkSync(real, enlace, 'junction')
-      mal.push([{ datos: enlace }, /datos de verdad/])
+      mal.push([{ datos: enlace }, /datos de verdad/], [{ datos: path.join(enlace, 'todavía', 'no-existe') }, /datos de verdad/])
       for (const [o, r] of mal) {
         expect(() => capturar({ ...o, salida: path.join(casa, 'x.png') }), JSON.stringify(o)).toThrow(r)
         await expect(capturarVarias({ ...o, pasos: PASOS, salida: nueva(), abrir: m.abrir }), JSON.stringify(o)).rejects.toThrow(r)

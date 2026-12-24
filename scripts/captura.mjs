@@ -54,8 +54,12 @@ export function leerArgs(argv) {
 
 export const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'pantalla'
 
-/** Con enlaces resueltos y, en Windows, sin distinguir mayúsculas. Lo que todavía no existe, tal cual. */
-const canonica = (p) => { let r = path.resolve(p); try { r = fs.realpathSync.native(r) } catch { /* no existe */ } return process.platform === 'win32' ? r.toLowerCase() : r }
+/**
+ * Con enlaces y nombres cortos de Windows (RUNNER~1) resueltos y, en Windows, sin distinguir mayúsculas. De lo que todavía no existe se resuelve
+ * la carpeta de más arriba que sí: si no, algo adentro de los datos de verdad pasaba por otro lugar.
+ */
+const resuelta = (p) => { try { return fs.realpathSync.native(p) } catch { const d = path.dirname(p); return d === p ? p : path.join(resuelta(d), path.basename(p)) } }
+const canonica = (p) => { const r = resuelta(path.resolve(p)); return process.platform === 'win32' ? r.toLowerCase() : r }
 
 /** Lo que nunca se abre para una captura: los datos de verdad (o algo adentro), y permiso para escribir sin decir sobre qué datos. */
 export function revisarFrenos({ datos, escribir }) {
