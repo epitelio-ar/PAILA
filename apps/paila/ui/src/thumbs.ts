@@ -7,6 +7,14 @@ const listo = new Map<number, string | null>()
 const cola: { id: number; ok: (s: string | null) => void }[] = []
 let andando = 0
 const A_LA_VEZ = 3
+/** Cuánto se espera para pedir de nuevo una tapa que no se pudo mirar (disco dormido, archivo ocupado): no en cada dibujo de la pantalla. */
+export const REINTENTO_MS = 5 * 60_000
+const fallo = new Map<number, number>()
+/** Si ya pasó la espera de una que falló, se olvida: el próximo que la muestre la pide de nuevo. */
+function olvidarSiToca(id: number) {
+  const t = fallo.get(id)
+  if (t !== undefined && Date.now() - t >= REINTENTO_MS) for (const m of [fallo, cache, listo]) m.delete(id)
+}
 
 /**
  * La imagen, si el navegador la puede abrir; si no, null (y se muestran las iniciales). Una tapa guardada rota dentro del archivo
@@ -29,12 +37,13 @@ function seguir() {
   while (andando < A_LA_VEZ && cola.length) {
     const { id, ok } = cola.shift()!
     andando++
-    window.paila.coverThumb(id).catch(() => null).then(seAbre).then((s) => { listo.set(id, s); ok(s) }).finally(() => { andando--; seguir() })
+    window.paila.coverThumb(id).catch(() => undefined).then((s) => { if (s === undefined) fallo.set(id, Date.now()); return seAbre(s) }).then((s) => { listo.set(id, s); ok(s) }).finally(() => { andando--; seguir() })
   }
 }
 
 /** La tapa chica de un tema (data URL) o null si el archivo no trae. `urgente` la pone primera en la fila. */
 export function thumb(id: number, urgente = false): Promise<string | null> {
+  olvidarSiToca(id)
   let p = cache.get(id)
   if (!p) {
     p = new Promise((ok) => { if (urgente) cola.unshift({ id, ok }); else cola.push({ id, ok }) })
@@ -45,7 +54,7 @@ export function thumb(id: number, urgente = false): Promise<string | null> {
 }
 
 /** Lo que ya se sabe de un tema sin esperar (undefined = todavía no se pidió o no llegó). */
-export const thumbYa = (id: number) => listo.get(id)
+export const thumbYa = (id: number) => { olvidarSiToca(id); return listo.get(id) }
 
 /** Hook: la tapa chica de un tema. Con `espera` (ms) la pide solo si sigue a la vista ese tiempo (al scrollear rápido no se piden todas). */
 export function useThumb(id: number | null, espera = 0): string | null {

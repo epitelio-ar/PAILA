@@ -1,8 +1,9 @@
-// NAPIA, «Qué compartís y a quién» (nota del autor, 14/12/2026): solo lectura, con lo que sockseek informa (core/sockseek/
-// compartido-vista.ts). Lo que sockseek no dice (quién se baja un tema y cuánto lleva) sale como «no disponible», sin inventar.
+// NAPIA, «Qué compartís y a quién» (nota del autor, 14/12/2026): lo que se están bajando de vos ahora (lo que ya se llevaron
+// está en Compartidos.tsx); solo lectura, con lo que sockseek informa (core/sockseek/compartido-vista.ts).
+// Lo que sockseek no dice (quién se baja un tema y cuánto lleva) sale como «no disponible», sin inventar.
 import { Boton, Info } from '@paila/diseno'
 import type { VistaCompartido } from '@paila/shared/napia'
-import { cant, textos } from '@paila/shared/idioma'
+import { cant, fechaHora, textos } from '@paila/shared/idioma'
 
 const T = textos({
   actualizar: { es: 'Actualizar', en: 'Refresh' },
@@ -21,15 +22,11 @@ const T = textos({
     en: 'It was requested more than 20 minutes ago and never finished: almost surely nothing was sent (whoever asked couldn’t connect or left). Sockseek doesn’t say when a request is abandoned.',
   },
   sinDato: { es: 'No disponible: la conexión no está prendida.', en: 'Not available: the connection is not on.' },
-  hoy: { es: 'Lo que se llevaron hoy', en: 'What was taken today' },
-  hoyTotal: { es: (n: number, mb: string) => `${cant(n, 'tema', 'temas')} (${mb} MB)`, en: (n: number, mb: string) => `${cant(n, 'track', 'tracks')} (${mb} MB)` },
-  nada: { es: 'Todavía nada.', en: 'Nothing yet.' },
-  hoyTip: { es: 'NAPIA anota solo la hora, el tema y el tamaño, nunca quién se lo bajó.', en: 'NAPIA only notes the time, the track and the size, never who downloaded it.' },
   noEsta: { es: '(la carpeta no está)', en: '(the folder is missing)' },
 })
 
-const hora = (f: number) => new Date(f).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-const mb = (b: number) => (b / 1_048_576).toFixed(1)
+// de 24 horas en castellano (antes salía «08:47 p.m.»)
+const hora = (f: number) => fechaHora(f, { hour: '2-digit', minute: '2-digit' })
 
 /** `v`: lo que informa sockseek (lo carga la sección Compartir); se ve siempre, sin desplegar. */
 export function CompartidoVista({ v, onActualizar }: { v: VistaCompartido | null; onActualizar: () => void }) {
@@ -45,10 +42,6 @@ export function CompartidoVista({ v, onActualizar }: { v: VistaCompartido | null
         {v.ahora == null ? <div className="muted">{T.sinDato}</div>
           : v.ahora.length ? v.ahora.map((a, i) => <div key={`${a.tema}${i}`} className="ellipsis">{a.tema}{a.esperando && a.desde != null && <span className="muted" title={T.esperandoTip}> · {T.esperando(hora(a.desde))}</span>}</div>)
             : <div className="muted">{T.nadie}</div>}
-      </div>
-      <div>
-        <b>{T.hoy}</b> <Info tip={T.hoyTip} /> {v.hoyTotal.temas > 0 && <span className="muted">· {T.hoyTotal(v.hoyTotal.temas, mb(v.hoyTotal.bytes))}</span>}
-        {v.hoy.length ? v.hoy.slice(0, 8).map((s, i) => <div key={`${s.fecha}${i}`} className="ellipsis"><span className="muted">{hora(s.fecha)}</span> {s.tema} <span className="muted">· {mb(s.bytes)} MB</span></div>) : <div className="muted">{T.nada}</div>}
       </div>
       <span><Boton size="sm" variant="ghost" onClick={onActualizar}>{T.actualizar}</Boton></span>
     </div>

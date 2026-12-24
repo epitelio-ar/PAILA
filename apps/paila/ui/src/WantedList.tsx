@@ -6,15 +6,17 @@ import { artistaYTitulo } from '@paila/shared/nombre-tema'
 import ExportarLista from './ExportarLista'
 import { porQueFalsoSinPerdida } from '@paila/shared/frases-calidad'
 import type { NotaDesde } from '@paila/shared/nota-mala'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PlaylistNode, WantedCriteria, WantedFormat, WantedItem, WantedQue, WantedReason, WantedStatus } from '@paila/shared/types'
 import { duration, n } from './format'
 import { toast } from './toast'
 import { Nota, Boton, Info, Cargando } from '@paila/diseno'
-import { cant, textos } from '@paila/shared/idioma'
+import { cant, plural, textos } from '@paila/shared/idioma'
 import { TemaFicha } from './ficha'
 import { EscalaNotas, NotaDesdeAjuste } from './NotaDesde'
 import { refrescarEstado } from './hooks/useEstado'
+import { pedidosEnOrden, useListaAlDia } from './hooks/useListaAlDia'
+import { FILTRO_DE_ENTRADA, cuantos, paraMandar, pasaFiltro, type FiltroMejorar } from './mejorarCuentas'
 
 /** Lo que se muestra: solo lo que ya tenés (lo mismo que core/wanted.ts soloQue con "calidad"). */
 const QUE: WantedQue = 'calidad'
@@ -70,7 +72,12 @@ const T = textos({
   napiaInfo: { es: 'NAPIA es el programa hermano de PAILA: le pasa la lista a sockseek, que la busca y la baja de Soulseek (PAILA no baja nada). Lo que baja queda en Música\\NAPIA; si la Bandeja vigila esa carpeta, PAILA revisa si es mejor que lo que tenés.', en: "NAPIA is PAILA's sister program: it hands the list to sockseek, which looks for it and downloads it from Soulseek (PAILA downloads nothing). What it downloads ends up in Música\\NAPIA; if the Inbox watches that folder, PAILA checks whether it's better than what you have." },
   soloNuevos: { es: ' Solo los que todavía no pediste', en: " Only the ones you haven't requested yet" },
   soloNuevosTip: { es: 'Entran los temas "pendientes" y los "pedidos" (o solo los pendientes). Los reemplazados y los ignorados nunca. Al exportar, los pendientes pasan a "pedido".', en: 'Tracks that are "pending" and "requested" are included (or only the pending ones). Replaced and ignored ones never are. When you export, the pending ones become "requested".' },
-  paraExportar: { es: (c: string) => `${c} para exportar`, en: (c: string) => `${c} to export` },
+  aNapia: { es: (v: string, t: string) => (v === t ? `A NAPIA van ${v}` : `A NAPIA van ${v} de ${t}`), en: (v: string, t: string) => (v === t ? `${v} go to NAPIA` : `${v} of ${t} go to NAPIA`) },
+  aNapiaTip: { es: (k: number) => `${plural(k, 'El otro no se puede', `Los otros ${n(k)} no se pueden`)} buscar. Por qué: en Sonido, en «No se mandan a NAPIA».`, en: (k: number) => `The other ${plural(k, 'one', n(k))} can't be searched for. Why: in Sound, under "Not sent to NAPIA".` },
+  porMejorar: { es: (c: string) => `Por mejorar (${c})`, en: (c: string) => `To improve (${c})` },
+  yaMejoraste: { es: (k: number) => `Ya cambiaste ${cant(k, 'tema', 'temas')}.`, en: (k: number) => `You've already swapped ${cant(k, 'track', 'tracks')}.` },
+  llegaron: { es: (k: number) => `${cant(k, 'llegó y no está aplicado', 'llegaron y no están aplicados')}.`, en: (k: number) => `${cant(k, 'arrived and is', 'arrived and are')} not applied yet.` },
+  ver: { es: 'Ver', en: 'See' },
   todosEstados: { es: (c: string) => `Todos los estados (${c})`, en: (c: string) => `All statuses (${c})` },
   buscarPh: { es: 'Buscar artista, título o álbum', en: 'Search artist, title or album' },
   armando: { es: 'Armando la lista…', en: 'Building the list…' },
@@ -134,7 +141,7 @@ const CRITERIA: { key: Exclude<keyof WantedCriteria, 'desde'>; label: string; he
 export function WantedList() {
   const [crit, setCrit] = useState<WantedCriteria | null>(null)
   const [items, setItems] = useState<WantedItem[] | null>(null)
-  const [filter, setFilter] = useState<WantedStatus | 'todos'>('todos')
+  const [filter, setFilter] = useState<FiltroMejorar>(FILTRO_DE_ENTRADA)
   const [q, setQ] = useState('')
   const [onlyNew, setOnlyNew] = useState(false)
   // "Solo de esta playlist": con la casilla tildada y una playlist elegida, todo (la tabla, Bajar con NAPIA y Exportar) es solo de esa
@@ -148,11 +155,15 @@ export function WantedList() {
     f(); window.addEventListener('paila:playlists', f); return () => window.removeEventListener('paila:playlists', f)
   }, [])
   useEffect(() => { window.paila.wantedCriteria().then(setCrit) }, [])
-  const load = useCallback(async (c: WantedCriteria) => { try { setItems(await window.paila.wanted(c, playlistId)) } catch (e) { toast(clean(e), 'error') } }, [playlistId])
+  const pedidos = useRef<ReturnType<typeof pedidosEnOrden> | null>(null)
+  pedidos.current ??= pedidosEnOrden()
+  const load = useCallback(async (c: WantedCriteria) => { try { const r = await pedidos.current!.pedir(() => window.paila.wanted(c, playlistId)); if (r) setItems(r.lista) } catch (e) { toast(clean(e), 'error') } }, [playlistId])
   useEffect(() => { if (crit) void load(crit) }, [crit, load])
   // la lista llega con los nombres de los tags; cuando el hilo termina de limpiarlos, se vuelve a pedir (P1, 27/10)
   const [limpiando, setLimpiando] = useState(false)
   useEffect(() => window.paila.onWantedLimpios((l) => { setLimpiando(l); if (!l && crit) void load(crit) }), [crit, load])
+  // se aplicó o se deshizo algo, o llegó algo a la Bandeja: la lista se pone al día sola
+  useListaAlDia(() => { if (crit) void load(crit) })
   // desde qué nota es mala: uno solo para toda la app (se guarda en la base y la lista se vuelve a pedir)
   const [desde, setDesde] = useState<NotaDesde | null>(null)
   useEffect(() => { void window.paila.notaDesde().then(setDesde, () => null) }, [])
@@ -162,16 +173,20 @@ export function WantedList() {
   const tuyos = useMemo(() => (items ?? []).filter(loTenes), [items])
   const anotados = useMemo(() => (items ?? []).filter(anotado), [items])
   const base = useMemo(() => (conAnotados ? [...tuyos, ...anotados] : tuyos), [tuyos, anotados, conAnotados])
-  const counts = useMemo(() => Object.fromEntries(STATUS.map((s) => [s.id, base.filter((i) => i.status === s.id).length])) as Record<WantedStatus, number>, [base])
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-    return base.filter((i) => (filter === 'todos' || i.status === filter) && words.every((w) => `${i.artist} ${i.title} ${i.album ?? ''}`.toLowerCase().includes(w)))
+    return base.filter((i) => pasaFiltro(i, filter) && words.every((w) => `${i.artist} ${i.title} ${i.album ?? ''}`.toLowerCase().includes(w)))
   }, [base, filter, q])
-  const exportable = (i: WantedItem) => i.status === 'pendiente' || (!onlyNew && i.status === 'pedido')
-  const toExport = tuyos.filter(exportable).length
+  const van = paraMandar(tuyos, onlyNew)
+  const yaMejor = cuantos(tuyos, 'reemplazado'), llegaron = cuantos(tuyos, 'llego')
   const que = QUE
 
-  const setStatus = async (i: WantedItem, s: WantedStatus) => { await window.paila.setWantedStatus(i.key, s); if (crit) load(crit) }
+  // el estado nuevo se ve al toque, sin pedir la lista entera de nuevo (rehacía el informe de todos los discos: 4 veces más lento)
+  const repetir = useRef(() => {}); repetir.current = () => { if (crit) void load(crit) }
+  const setStatus = async (i: WantedItem, s: WantedStatus) => {
+    setItems((xs) => xs && xs.map((x) => (x.key === i.key ? { ...x, status: s } : x)))
+    if (await pedidos.current!.cambiar(() => window.paila.setWantedStatus(i.key, s), (e) => toast(clean(e), 'error'))) repetir.current()
+  }
   const exportAs = async (format: WantedFormat) => {
     try {
       const r = await window.paila.exportWanted(format, onlyNew, playlistId, que)
@@ -186,8 +201,8 @@ export function WantedList() {
       const r = await window.paila.wantedToNapia(onlyNew, playlistId, que)
       if (!r) return
       toast(T.abriendoNapia(r.count) + (r.bandeja ? T.bandejaNapia(r.bandeja) : ''))
-      if (crit) load(crit)
     } catch (e) { toast(clean(e), 'error') }
+    if (crit) void load(crit) // también si NAPIA no se abrió: la lista se guardó y los temas quedaron «pedido»
   }
 
   return (
@@ -196,17 +211,18 @@ export function WantedList() {
           pestaña, para que los temas se vean sin bajar en una pantalla chica (usabilidad, 27/10/2026). Ya no hay "Lo que me
           falta" ni "Todo": la pantalla es solo lo que tenés (09/12) */}
       <div className="row wl-acciones">
-        <Boton disabled={!toExport} onClick={toNapia} title={T.bajarNapiaTip}>{T.bajarNapia}</Boton>
+        <Boton disabled={!van.napia} onClick={toNapia} title={T.bajarNapiaTip}>{T.bajarNapia}</Boton>
         <Info tip={T.napiaInfo} />
-        <ExportarLista disabled={!toExport} onExportar={(f) => void exportAs(f)} />
+        <ExportarLista disabled={!van.total} onExportar={(f) => void exportAs(f)} />
         <label className="small"><input type="checkbox" checked={onlyNew} onChange={(e) => setOnlyNew(e.target.checked)} />{T.soloNuevos}</label>
         <span className="info" title={T.soloNuevosTip}>ⓘ</span>
-        <span className="muted small">{T.paraExportar(n(toExport))}</span>
+        <span className="muted small">{T.aNapia(n(van.napia), n(van.total))}{van.total > van.napia && <> <Info tip={T.aNapiaTip(van.total - van.napia)} /></>}</span>
       </div>
       <div className="row wl-filtros">
-        <select value={filter} onChange={(e) => setFilter(e.target.value as WantedStatus | 'todos')}>
+        <select value={filter} onChange={(e) => setFilter(e.target.value as FiltroMejorar)}>
+          <option value="mejorar">{T.porMejorar(n(cuantos(base, 'mejorar')))}</option>
+          {STATUS.map((s) => <option key={s.id} value={s.id}>{s.label} ({n(cuantos(base, s.id))})</option>)}
           <option value="todos">{T.todosEstados(n(base.length))}</option>
-          {STATUS.map((s) => <option key={s.id} value={s.id}>{s.label} ({counts[s.id] ?? 0})</option>)}
         </select>
         <input type="text" style={{ minWidth: 260 }} placeholder={T.buscarPh} value={q} onChange={(e) => setQ(e.target.value)} />
         {desde && <NotaDesdeAjuste valor={desde} onCambio={cambiarDesde} />}
@@ -230,7 +246,7 @@ export function WantedList() {
           </select>}
         </div>
         <div className="row">
-          <label className="small"><input type="checkbox" checked={conAnotados} onChange={(e) => setConAnotados(e.target.checked)} /> {T.anotados(n(anotados.length))}</label>
+          <label className="small"><input type="checkbox" checked={conAnotados} onChange={(e) => setConAnotados(e.target.checked)} /> {T.anotados(n(cuantos(anotados, 'mejorar')))}</label>
           <Info tip={T.anotadosTip} />
         </div>
         </details>
@@ -238,6 +254,10 @@ export function WantedList() {
         {limpiando && <span className="muted small">{T.limpiando} <Info tip={T.limpiandoTip} /></span>}
       </div>
 
+      {(yaMejor > 0 || llegaron > 0) && <p className="muted small">
+        {yaMejor > 0 && <>{T.yaMejoraste(yaMejor)} <button className="link small" onClick={() => setFilter('reemplazado')}>{T.ver}</button></>}
+        {llegaron > 0 && <>{yaMejor > 0 && ' · '}{T.llegaron(llegaron)} <button className="link small" onClick={() => setFilter('llego')}>{T.ver}</button></>}
+      </p>}
       {items == null && <Cargando>{T.armando}</Cargando>}
       {items && shown.length === 0 && <p className="muted">{T.nada}</p>}
       {shown.length > 0 && (

@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite'
 import { MIGRATIONS } from './migrations'
+import { backupAntesDeActualizar } from './backup'
 import { textos } from '@paila/shared/idioma'
 
 /** El aviso de una base de una PAILA más nueva (revisión del 13/12, M3). */
@@ -29,6 +30,20 @@ export const visible = (alias?: string) =>
  */
 export const enPaila = (rootCol: string) => `NOT EXISTS (SELECT 1 FROM roots q WHERE q.id = ${rootCol} AND q.removed_at IS NOT NULL)`
 export const temaEnPaila = (fileCol: string) => `NOT EXISTS (SELECT 1 FROM files fq JOIN roots q ON q.id = fq.root_id WHERE fq.id = ${fileCol} AND q.removed_at IS NOT NULL)`
+
+/**
+ * ¿La huella del sonido guardada (`analysis.audio_md5`) sigue valiendo para el archivo como está hoy? Solo si el tamaño y la
+ * fecha son los mismos que cuando se sacó. `huellaVigente('a', 'f')` = analysis `a` del tema `f`.
+ */
+export const huellaVigente = (a: string, f: string) => `${a}.audio_size = ${f}.size AND ABS(${a}.audio_mtime - ${f}.mtime) < 1`
+
+/** ¿Los dos temas son la misma grabación? Solo si los dos tienen la huella del sonido vigente y es la misma. Sin huella, no se sabe: no. */
+export function mismaGrabacion(db: Db, id: number, otro: number): boolean {
+  return !!db.prepare(
+    `SELECT 1 FROM files t JOIN analysis a ON a.file_id = t.id, files x JOIN analysis o ON o.file_id = x.id
+     WHERE t.id = ? AND x.id = ? AND a.audio_md5 IS NOT NULL AND a.audio_md5 = o.audio_md5 AND ${huellaVigente('a', 't')} AND ${huellaVigente('o', 'x')}`,
+  ).get(id, otro)
+}
 
 /**
  * Como `visible`, pero con los desaparecidos: la tabla los muestra marcados, las playlists los conservan y el escaneo los
@@ -65,7 +80,7 @@ export const baseMasNueva = (db: Db) => masNuevas.get(db) ?? null
 
 const versionDe = (db: DatabaseSync) => (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version
 
-export function openDb(file: string): Db {
+export function openDb(file: string, o: { respaldos?: string } = {}): Db {
   // Primero se mira la versión sin poder escribir: una base de una PAILA más nueva no se toca (ni el modo WAL, ni las migraciones,
   // ni el cierre, que en WAL también escribe). Antes la abría callada y seguía (revisión del 13/12, M3).
   if (file !== ':memory:' && fs.existsSync(file)) {
@@ -78,6 +93,8 @@ export function openDb(file: string): Db {
       masNuevas.set(ro, { version: v, conoce: MIGRATIONS.length })
       return ro
     }
+    // de una PAILA anterior: antes de ponerla al día, una copia de cómo estaba en `respaldos` (core/backup.ts); si no se puede, abre igual
+    if (o.respaldos && v > 0 && v < MIGRATIONS.length) backupAntesDeActualizar(ro, file, o.respaldos)
     ro.close()
   }
   const db = new DatabaseSync(file)

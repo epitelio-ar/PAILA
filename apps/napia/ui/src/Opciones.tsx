@@ -58,8 +58,8 @@ const T = textos({
     es: 'Cada tema llega como «Artista - Título», como en la lista, y con esos datos guardados adentro del archivo.',
     en: 'Each track arrives as “Artist - Title”, just like in the list, with those details saved inside the file.',
   },
-  estudio: { es: 'Preferir la versión de estudio', en: 'Prefer the studio version' },
-  estudioDetalle: { es: 'Si dice «en vivo», «acústico» o «demo», busca la de estudio.', en: 'If it says “live”, “acoustic” or “demo”, it looks for the studio one.' },
+  estudio: { es: 'Buscar la de estudio en vez de la pedida', en: 'Look for the studio version instead of the one you asked for' },
+  estudioDetalle: { es: 'Cambia lo que pedís: si dice «en vivo», «acústico» o «demo», baja la de estudio.', en: 'It changes what you ask for: if it says “live”, “acoustic” or “demo”, it downloads the studio one.' },
   probar: { es: 'Probar con los primeros 5', en: 'Try with the first 5' },
   probarDetalle: { es: 'Para ver que encuentra bien antes de bajar todo.', en: 'To check it finds them well before downloading everything.' },
   libres: { es: (d: string) => `: hay ${d} libres`, en: (d: string) => `: ${d} free` },
@@ -154,7 +154,7 @@ export function CalidadYOpciones({ options, onOptions, disabled }: Pick<Props, '
         <Casilla checked={options.sacarRemaster} disabled={disabled} onChange={(v) => onOptions({ ...options, sacarRemaster: v })} label={T.remaster} detail={T.remasterDetalle} info={TIP.remaster} />
         <Casilla checked={options.saltearTenes} disabled={disabled} onChange={(v) => onOptions({ ...options, saltearTenes: v })} label={T.saltear} detail={T.saltearDetalle} info={TIP.yaTenes} />
         <Casilla checked={options.arreglarNombres !== false} disabled={disabled} onChange={(v) => onOptions({ ...options, arreglarNombres: v })} label={T.nombres} detail={T.nombresDetalle} info={TIP.nombres} />
-        <Casilla checked={options.preferirEstudio !== false} disabled={disabled} onChange={(v) => onOptions({ ...options, preferirEstudio: v })} label={T.estudio} detail={T.estudioDetalle} info={TIP.estudio} />
+        <Casilla checked={!!options.preferirEstudio} disabled={disabled} onChange={(v) => onOptions({ ...options, preferirEstudio: v })} label={T.estudio} detail={T.estudioDetalle} info={TIP.estudio} />
         <Casilla checked={options.primeros != null} disabled={disabled} onChange={(v) => onOptions({ ...options, primeros: v ? 5 : null })} label={T.probar} detail={T.probarDetalle} info={TIP.probar} />
       </div>
     </section>

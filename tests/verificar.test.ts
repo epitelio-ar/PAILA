@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import path from 'node:path'
 // @ts-expect-error el script es .mjs sin tipos
-import { avisoSinCommitear, duracion, fallas, lentos, leerLaboratorio, paso, patron, pesados, resumen } from '../scripts/verificar.mjs'
+import { avisoSinCommitear, duracion, fallas, lentos, leerLaboratorio, paso, patron, pesados, repetir, resumen } from '../scripts/verificar.mjs'
 
 const RAIZ = path.join(__dirname, '..')
 const informe = (estados: Record<string, string>) => ({
@@ -39,6 +39,23 @@ describe('verificar: tests que fallan', () => {
     expect(paso(informe({ 'MP3 cortado (ID3v1)': 'passed', anda: 'skipped' }), malos[0])).toBe(true)
     expect(paso(informe({ 'MP3 cortado (ID3v1)': 'failed' }), malos[0])).toBe(false)
     expect(paso(informe({ otro: 'passed' }), malos[0])).toBe(false) // si no corrió, no cuenta como que pasó
+  })
+
+  it('uno que depende de los anteriores no es una falla de verdad si su archivo entero pasa; si el archivo falla, sí (19/12)', async () => {
+    const falla = { archivo: 'tests/x.test.ts', nombre: 'grupo b' }
+    const con = (solo: Record<string, string>, entero: Record<string, string>) => {
+      const pedidos: (string | null)[] = []
+      return { pedidos, como: repetir(falla, async (n: string | null) => { pedidos.push(n); return informe(n ? solo : entero) }) }
+    }
+    const carga = con({ a: 'skipped', b: 'passed' }, {})
+    expect(await carga.como).toBe('solo')
+    expect(carga.pedidos).toEqual(['grupo b']) // si solo pasa, no repite de más
+    const depende = con({ a: 'skipped', b: 'failed' }, { a: 'passed', b: 'passed' })
+    expect(await depende.como).toBe('archivo')
+    expect(depende.pedidos).toEqual(['grupo b', null])
+    expect(await con({ b: 'failed' }, { a: 'passed', b: 'failed' }).como).toBe(null)
+    expect(await con({ b: 'failed' }, { a: 'failed', b: 'passed' }).como).toBe(null) // el archivo entero tiene que quedar bien
+    expect(await repetir({ ...falla, nombre: null }, async () => null)).toBe(null)
   })
 
   it('un archivo que no carga cuenta entero', () => {

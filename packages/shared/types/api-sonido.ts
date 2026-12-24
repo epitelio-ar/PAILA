@@ -27,6 +27,8 @@ export interface EstadoNapia {
   fin: { lista: string; bajados: number; noConseguidos: number; hora: number; cortada: boolean; carpeta?: string | null } | null
   /** Un problema que frena a NAPIA (Soulseek no contesta, la cuenta, el router), en palabras. */
   problema?: string | null
+  /** Temas que ya bajaron con la carpeta entera de un disco y falta revisar: todavía no cuentan en `hechos` ni en `bajados`. */
+  sinRevisar?: number
 }
 
 export interface EjemploSonido { key: string; fileId: number | null; artist: string; title: string; grade: string | null; frase: string }
@@ -37,7 +39,7 @@ export interface ResumenSonido {
   /** Temas tuyos que suenan peor de lo que podrían (sin los reemplazados, los ignorados ni los que ya llegaron). */
   suenanMal: { n: number; ejemplos: EjemploSonido[] }
   /** Los de tus listas (y los que les faltan a tus discos) que no tenés. */
-  faltan: { n: number; ejemplos: EjemploSonido[] }
+  faltan: { n: number; /** los que se mandan a NAPIA (los demás no se pueden buscar así) */ van: number; ejemplos: EjemploSonido[] }
   llegaron: {
     /** Copias mejores verificadas, ya sumadas a lo que vas a aplicar (PAILA propone). */
     enLista: number

@@ -75,9 +75,9 @@ export async function stylePass(lib: Library, run: AnalysisRunner, ffmpeg: strin
       if (was !== 'ok') return was === 'retry' ? 'retry' : false
       pending.push({ id: r.id, r: s })
       streak = 0
-    } catch {
+    } catch (e) {
       if (++streak >= 5) return false
-      const what = await guard.failed(r.id, r.root_id, file)
+      const what = await guard.failed(r.id, r.root_id, file, e)
       if (what === 'stop') return false
       if (what === 'retry') return 'retry'
       if (what === 'mark') { lib.status.errors++; pending.push({ id: r.id, r: null }) }

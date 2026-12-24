@@ -1,7 +1,7 @@
 // Silencios largos al principio y al final de un tema (masterplan 3, punto 3). Se miden en la misma lectura del análisis
 // (`SilenceMeter`) o, para los temas ya analizados, leyendo solo el principio y el final (`analyzeSilence`). Puro salvo eso.
-import { spawn } from 'node:child_process'
-import { lowPriority } from '../lowpriority'
+import { motivo } from '../freno'
+import { SinAvance, lanzarFfmpeg } from '../sinavance'
 import { T } from './errores.textos'
 
 /** Versión de la medición: subirla vuelve a medir los silencios (solo el principio y el final, es liviano). */
@@ -134,8 +134,7 @@ export function readLevels(job: SilenceJob, len: number, fromEnd: boolean): Prom
   const args = ['-threads', '1', '-v', 'error', '-nostdin', ...seek, '-i', job.file, '-map', '0:a:0', '-vn', ...(Number.isFinite(len) ? ['-t', String(len)] : []),
     '-ac', '2', '-ar', String(SR), '-f', 'f32le', 'pipe:1']
   return new Promise((resolve, reject) => {
-    const p = spawn(job.ffmpeg, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
-    lowPriority(p.pid)
+    const p = lanzarFfmpeg(job.ffmpeg, args, reject)
     const meter = new SilenceMeter()
     let leftover: Buffer = Buffer.alloc(0)
     let stderr = ''
@@ -150,7 +149,7 @@ export function readLevels(job: SilenceJob, len: number, fromEnd: boolean): Prom
     p.on('error', reject)
     p.on('close', () => {
       const b = meter.blocks()
-      if (!b.length) reject(new Error(stderr.trim().split('\n').pop() || T.noSeLeyo))
+      if (!b.length) reject(new Error(motivo(stderr, T.noSeLeyo)))
       else resolve(b)
     })
   })
@@ -165,7 +164,7 @@ export async function analyzeSilence(job: SilenceJob): Promise<SilenceResult> {
   if (dur > 0 && dur <= EDGE_SECONDS * 2) return silenceOf(await readLevels(job, Math.ceil(dur) + 1, false))
   const head = await readLevels(job, EDGE_SECONDS, false)
   // un MP3 con la duración mal anotada (dice 19 min y dura 4) no tiene "los últimos 90 s" donde ffmpeg los busca: entero
-  const tail = await readLevels(job, EDGE_SECONDS, true).catch(() => readLevels(job, Infinity, false))
+  const tail = await readLevels(job, EDGE_SECONDS, true).catch((e) => { if (e instanceof SinAvance) throw e; return readLevels(job, Infinity, false) })
   const a = silenceOf(head), b = silenceOf(tail)
   if (a.silent && b.silent) return { start: a.start, end: b.end, silent: true }
   return { start: a.start, end: b.end, silent: false }

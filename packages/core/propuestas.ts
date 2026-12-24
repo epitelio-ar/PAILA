@@ -4,6 +4,7 @@
 // También guarda lo que encontró una búsqueda larga (los grupos de repetidos, las tapas) en `resultados`, para mostrarlo de nuevo.
 import fs from 'node:fs'
 import type { Db } from './db'
+import { soltarSiCambio } from './revision-apagados'
 import type { PlannedMove } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
 
@@ -34,12 +35,16 @@ export interface Propuesta {
 
 const ahora = () => new Date().toISOString()
 
-function guardar(db: Db, tipo: TipoPropuesta, fileId: number, despues: string | null, dato: DatoPropuesta) {
+/** Escribe la propuesta de ese tema. false si no quedó en la lista: el tema no está en la base o ya está en la papelera. */
+function guardar(db: Db, tipo: TipoPropuesta, fileId: number, despues: string | null, dato: DatoPropuesta): boolean {
   // el "antes" y la versión salen de cómo está el tema en la base (lo que PAILA miró), no de lo que diga la pantalla
-  db.prepare(`INSERT INTO propuestas (tipo, file_id, antes, despues, dato, size, mtime, error, creada)
+  const r = db.prepare(`INSERT INTO propuestas (tipo, file_id, antes, despues, dato, size, mtime, error, creada)
     SELECT ?, id, rel_path, ?, ?, size, mtime, NULL, ? FROM files WHERE id = ? AND trashed_at IS NULL
     ON CONFLICT (file_id, tipo) DO UPDATE SET antes = excluded.antes, despues = excluded.despues, dato = excluded.dato,
       size = excluded.size, mtime = excluded.mtime, error = NULL, creada = excluded.creada`).run(tipo, despues, JSON.stringify(dato), ahora(), fileId)
+  // si pisó una propuesta que la persona había elegido y ahora dice otra cosa (otro lugar, otra copia que se queda), ya no es la elegida
+  soltarSiCambio(db, { fileId, tipo })
+  return Number(r.changes) > 0
 }
 
 function enTransaccion(db: Db, f: () => void) {
@@ -50,20 +55,28 @@ function enTransaccion(db: Db, f: () => void) {
 /**
  * Suma repetidos a lo que vas a aplicar: cada uno con la copia que se queda (sus playlists pasan a ella). Si después elegís otra copia
  * del mismo grupo, se vuelve a llamar con lo nuevo: `grupo` saca primero lo anterior de esos temas.
+ * Devuelve los temas que de verdad quedaron en la lista (no la copia que se queda, ni un tema que ya no está): es lo que la pantalla
+ * anota como elegido a mano (core/revision-apagados.ts, `sumadoAMano`). Anotar todo lo pedido marcaba como elegida una propuesta
+ * que PAILA tenía de antes para un tema que el pedido no sumó (revisión de E199).
  */
-export function proponerPapelera(db: Db, items: { id: number; kept: number | null }[], motivo: string, grupo: number[] = []): number {
+export function proponerPapelera(db: Db, items: { id: number; kept: number | null }[], motivo: string, grupo: number[] = []): number[] {
+  const entraron: number[] = []
   enTransaccion(db, () => {
     const sacar = db.prepare("DELETE FROM propuestas WHERE tipo = 'papelera' AND file_id = ?")
     for (const id of grupo) sacar.run(id)
-    for (const it of items) if (it.id !== it.kept) guardar(db, 'papelera', it.id, null, { kept: it.kept, motivo })
+    for (const it of items) if (it.id !== it.kept && guardar(db, 'papelera', it.id, null, { kept: it.kept, motivo })) entraron.push(it.id)
   })
-  return items.length
+  return entraron
 }
 
-/** Suma lo que mueve Organizar. Los que chocan con otro solo entran si la persona aceptó el "(2)" (`choque`): nunca en silencio. */
-export function proponerMover(db: Db, moves: (PlannedMove & { choque?: string })[]): number {
-  enTransaccion(db, () => { for (const m of moves) guardar(db, 'mover', m.fileId, m.to, { rootId: m.rootId, ...(m.choque ? { choque: m.choque } : {}) }) })
-  return moves.length
+/**
+ * Suma lo que mueve Organizar. Los que chocan con otro solo entran si la persona aceptó el "(2)" (`choque`): nunca en silencio.
+ * Devuelve los temas que de verdad quedaron en la lista, como `proponerPapelera`.
+ */
+export function proponerMover(db: Db, moves: (PlannedMove & { choque?: string })[]): number[] {
+  const entraron: number[] = []
+  enTransaccion(db, () => { for (const m of moves) if (guardar(db, 'mover', m.fileId, m.to, { rootId: m.rootId, ...(m.choque ? { choque: m.choque } : {}) })) entraron.push(m.fileId) })
+  return entraron
 }
 
 /**

@@ -262,15 +262,16 @@ describe('el disco por carpeta en las propuestas', () => {
 })
 
 describe('la huella con otra canción asociada (corrección del 13/12, docs/pruebas/2026-12-13-correccion-30.md)', () => {
-  const h = (title: string, id: string, length: number | null) => ({ source: 'acoustid' as const, id, title, credit: [], length })
+  const h = (title: string, id: string, length: number | null, de = 'Michael Jackson') => ({ source: 'acoustid' as const, id, title, credit: [{ name: de, join: '' }], length })
   it('de la huella van las grabaciones que se llaman como el tema, primero las que duran como el archivo', () => {
     // "Billie Jean": la huella trae primero "Vietnam" (Jimmy Cliff), que alguien le asoció; el disco salía de ahí
-    const hits = [{ score: 0.977, recordings: [h('Vietnam', 'v', 291), h('Billie Jean', 'corto', 214), h('Billie Jean', 'album', 294), h('The Lady in My Life', 'l', 299), h('Billie Jean', 'sin', null)] }]
-    expect(idsDeSonido(hits, { title: 'Billie Jean', duration: 294 })).toEqual(['album', 'corto', 'sin'])
+    const hits = [{ score: 0.977, recordings: [h('Vietnam', 'v', 291, 'Jimmy Cliff'), h('Billie Jean', 'corto', 214), h('Billie Jean', 'album', 294), h('The Lady in My Life', 'l', 299), h('Billie Jean', 'sin', null)] }]
+    // desde el 22/12, además: solo las del artista del tema que duran parecido (la de 214 s es otra versión; tests/otro-artista.test.ts)
+    expect(idsDeSonido(hits, { title: 'Billie Jean', duration: 294, artist: 'Michael Jackson' })).toEqual(['album', 'sin'])
     // sin el nombre del tema, como antes: todas
     expect(idsDeSonido(hits)).toEqual(['v', 'corto', 'album', 'l', 'sin'])
     // si ninguna se llama como el tema, van todas (es otra canción: Completar desde internet no propone nada de ella)
-    expect(idsDeSonido([{ score: 0.94, recordings: [h('No me dejes sin tu amor', 'n', 168)] }], { title: 'Sueño con amarte', duration: 169 })).toEqual(['n'])
+    expect(idsDeSonido([{ score: 0.94, recordings: [h('No me dejes sin tu amor', 'n', 168, 'Los Charros')] }], { title: 'Sueño con amarte', duration: 169, artist: 'Trulalá' })).toEqual(['n'])
   })
 
   it('una respuesta por el sonido que trajo otra canción, de antes del 13/12, se pregunta una vez de nuevo', async () => {

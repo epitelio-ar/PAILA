@@ -4,6 +4,7 @@
 import { cant, num, textos } from '@paila/shared/idioma'
 import { GRUPOS_ESTADO, type EstadoColeccion, type GrupoEstado } from '@paila/shared/types'
 import type { PageKey } from './nav'
+import { comoEsta, type LibrePapelera } from '@paila/shared/papelera-vaciar'
 
 const T = textos({
   escuchar: { es: 'Análisis', en: 'Analysis' },
@@ -46,6 +47,11 @@ const T = textos({
   espacio: { es: 'Espacio', en: 'Space' },
   espLiberar: { es: (b: string, k: number) => `unos ${b} menos pasando ${cant(k, 'WAV o AIFF', 'WAV y AIFF')} a FLAC, sin perder calidad`, en: (b: string, k: number) => `about ${b} less by turning ${cant(k, 'WAV or AIFF', 'WAV and AIFF files')} into FLAC, with no quality loss` },
   espPapelera: { es: (b: string) => `${b} en la papelera`, en: (b: string) => `${b} in the trash` },
+  espPapeleraParte: { es: (l: string, b: string) => `${l} de los ${b} de la papelera`, en: (l: string, b: string) => `${l} of the ${b} in the trash` },
+  espPapeleraSinCopia: {
+    es: (b: string, n: number) => `${b} en la papelera, con ${cant(n, 'archivo', 'archivos')} sin otra copia`,
+    en: (b: string, n: number) => `${b} in the trash, with ${cant(n, 'file', 'files')} that have no other copy`,
+  },
   espNada: { es: 'nada grande para liberar', en: 'nothing big to free up' },
 })
 
@@ -158,10 +164,15 @@ export function convieneAntes(r: Renglon[]): string {
 /**
  * El renglón «Espacio» (el autor, 12/12, D191): cuánto lugar se puede hacer sin perder nada. Es un dato, no un pendiente: no cuenta
  * para «Seguir» ni para «Está todo al día» (liberar espacio se ofrece, no se promete). Sale de las mismas cuentas que la pantalla
- * Espacio (WAV y AIFF → FLAC) y que la Papelera. Null = todavía no se sabe.
+ * Espacio (WAV y AIFF → FLAC) y que el panel de vaciar la Papelera (`libre`: lo que se borra sin perder nada). Null = todavía no se sabe.
  */
-export function renglonEspacio(ahorro: { count: number; saving: number } | null, papelera: number | null, peso: (b: number) => string): { titulo: string; texto: string; hay: boolean } {
+export function renglonEspacio(ahorro: { count: number; saving: number } | null, papelera: number | null, peso: (b: number) => string, libre: LibrePapelera | null = null): { titulo: string; texto: string; hay: boolean } {
   if (!ahorro) return { titulo: T.espacio, texto: T.calculando, hay: false }
-  const partes = [ahorro.count > 0 && ahorro.saving > 0 ? T.espLiberar(peso(ahorro.saving), ahorro.count) : '', papelera ? T.espPapelera(peso(papelera)) : ''].filter(Boolean)
-  return { titulo: T.espacio, texto: partes.join(T.y) || T.espNada, hay: partes.length > 0 }
+  const wav = ahorro.count > 0 && ahorro.saving > 0 ? T.espLiberar(peso(ahorro.saving), ahorro.count) : ''
+  // de la papelera, solo lo que se borra sin perder nada (E176); mientras no se sabe, cuánto ocupa
+  const como = papelera && libre ? comoEsta(libre, papelera) : 'todo'
+  const pap = !papelera ? '' : !libre || como === 'todo' ? T.espPapelera(peso(papelera))
+    : como === 'mezcla' ? T.espPapeleraParte(peso(libre.bytes), peso(papelera)) : T.espPapeleraSinCopia(peso(papelera), libre.sinCopia)
+  const texto = [wav, pap].filter(Boolean).join(T.y) || T.espNada
+  return { titulo: T.espacio, texto, hay: !!wav || (!!pap && como !== 'casiNada') }
 }

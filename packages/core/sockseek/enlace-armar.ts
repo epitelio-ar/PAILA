@@ -10,6 +10,8 @@ const MAX_ULTIMOS = 8
 /** Qué pasó con un tema, para la lista de "lo último" (null: todavía no terminó). */
 export function ultimoDe(t: TrackProgress): UltimoNapia | null {
   const c = t.calidad
+  // bajó con la carpeta entera de un disco y falta revisarlo: todavía no «llegó» (disco-correr.ts)
+  if (t.faltaRevisar) return null
   if (c && TRUCHO.has(c.estado)) return { artist: t.artist, title: t.title, estado: 'trucho', es: c.es }
   if (t.state === 'bajado' && c?.estado === 'reemplazado') return { artist: t.artist, title: t.title, estado: 'llego', otraCopia: true }
   if (t.state === 'bajado' && (!c || c.estado === 'buena' || c.estado === 'sinRevisar')) return { artist: t.artist, title: t.title, estado: 'llego' }
@@ -17,7 +19,7 @@ export function ultimoDe(t: TrackProgress): UltimoNapia | null {
   return null
 }
 
-export interface ExtraEnlace { carpeta: string | null; fin: FinLista | null; enEspera: number; falta: FaltaNapia | null; hora?: number }
+export interface ExtraEnlace { carpeta: string | null; fin: FinLista | null; anteriores?: FinLista[]; enEspera: number; falta: FaltaNapia | null; hora?: number }
 
 /** El enlace completo a partir del estado de la corrida. `orden`: los temas en el orden en que terminaron (los últimos al final). */
 export function armarEnlace(st: RunStatus, x: ExtraEnlace, orden: TrackProgress[] = st.tracks): EnlaceNapia {
@@ -25,10 +27,11 @@ export function armarEnlace(st: RunStatus, x: ExtraEnlace, orden: TrackProgress[
   const ultimos = orden.map(ultimoDe).filter((u): u is UltimoNapia => !!u).slice(-MAX_ULTIMOS).reverse()
   return {
     hora: x.hora ?? Date.now(), corriendo: st.running, lista: st.listName, hechos: k.bajado + k.yaEstaba + k.noEncontrado + k.fallo + k.cancelado,
-    total: st.tracks.length, bajados: k.bajado, carpeta: x.carpeta, fin: x.fin,
+    total: st.tracks.length, bajados: k.bajado, carpeta: x.carpeta, fin: x.fin, ...(x.anteriores?.length ? { anteriores: x.anteriores } : {}),
     truchos: st.calidad?.descartados ?? st.tracks.filter((t) => t.calidad && TRUCHO.has(t.calidad.estado)).length,
     noEncontrados: k.noEncontrado + k.fallo, enEspera: x.enEspera, falta: x.falta, ultimos,
     problema: st.problem && st.problem.kind !== 'pausaBusquedas' ? st.problem.text : null,
+    sinRevisar: st.tracks.filter((t) => t.faltaRevisar).length,
   }
 }
 

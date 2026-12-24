@@ -17,8 +17,12 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Anuncio, TrackProgress } from '@paila/shared/napia'
+import { apartarArchivo, escribirArchivo, leerArchivo } from '../datos/ajustes'
 import type { Hecho } from './fama'
 import { falloDe, type EventoIntento } from './intento'
+
+/** El código de un usuario con la sal de esta compu (también para carpetas-enteras.jsonl: apuntes-carpeta.ts). */
+export const codigoCon = (sal: string, x: string) => crypto.createHash('sha256').update(`${sal}\u0000${x}`).digest('hex').slice(0, 12)
 
 /** Cuántos resultados de cada búsqueda se anotan. */
 export const MAX_RESULTADOS = 20
@@ -55,8 +59,15 @@ const anuncioCorto = (a: Anuncio) => ({ ext: a.ext, peso: a.peso, dur: a.duracio
 
 interface Abierto { u: string; c: string; desde: number; puesto: number }
 
+/** Marca lo que hay que volver código cuando se pueda leer la sal (nunca llega al disco). */
+const SIN_CODIGO = '\u0000sin-codigo\u0000'
+/** Cuántos renglones esperan la sal como mucho (después se pierden los más viejos: son notas). */
+const MAX_ESPERAN = 2000
+
 export class Apuntes {
-  private readonly sal: string
+  private sal: string | null
+  /** Los renglones que esperan la sal: solo en memoria, porque todavía llevan los nombres. */
+  private readonly esperan: { dia: string; r: Record<string, unknown> }[] = []
   private readonly abiertos = new WeakMap<TrackProgress, Abierto>()
   /** Lo último anotado de la búsqueda de cada tema (para no repetirla en cada intento). */
   private readonly ultimaBusqueda = new WeakMap<TrackProgress, string[]>()
@@ -70,17 +81,20 @@ export class Apuntes {
     this.limpiar()
   }
 
-  /** La sal de esta compu: se crea al azar la primera vez y no sale de acá. */
-  static sal(carpeta: string): string {
-    const f = path.join(carpeta, 'sal.txt')
-    try { const s = fs.readFileSync(f, 'utf8').trim(); if (s.length >= 16) return s } catch { /* primera vez */ }
+  /**
+   * La sal de esta compu: se crea al azar la primera vez y no sale de acá. null: está, pero otro programa la tiene tomada; no se inventa
+   * otra (hasta el 23/12 sí, y los apuntes de antes ya no se podían juntar con los nuevos: E211).
+   */
+  static sal(carpeta: string): string | null {
+    const f = path.join(carpeta, 'sal.txt'), r = leerArchivo(f)
+    if (r.estado === 'tomado') return null
+    if (r.estado === 'ok' && r.valor.trim().length >= 16) return r.valor.trim()
     const s = crypto.randomBytes(16).toString('hex')
-    try { fs.mkdirSync(carpeta, { recursive: true }); fs.writeFileSync(f, s) } catch { /* sin permiso: valen por esta sesión */ }
-    return s
+    try { if (r.estado !== 'falta') apartarArchivo(f); escribirArchivo(f, s); return s } catch { return null }
   }
 
-  /** El código de un usuario o de una carpeta: el mismo siempre en esta compu, y no deja saber cuál era. */
-  codigo(x: string): string { return crypto.createHash('sha256').update(`${this.sal}\u0000${x}`).digest('hex').slice(0, 12) }
+  /** El código de un usuario o de una carpeta: el mismo siempre en esta compu, y no deja saber cuál era. Sin la sal, queda marcado para después. */
+  codigo(x: string): string { return this.sal ? codigoCon(this.sal, x) : `${SIN_CODIGO}${x}` }
 
   /** Escucha los intentos de una corrida (Progress.alEvento). `pedida`: la duración del tema en la lista (segundos). */
   escuchar(lista: string, pedida: (t: TrackProgress) => number | null = () => null): (e: EventoIntento) => void {
@@ -147,8 +161,12 @@ export class Apuntes {
     try {
       if (dia !== this.dia || ++this.escritos % 500 === 0) { this.dia = dia; this.limpiar() }
       if (this.lleno) return
+      this.esperan.push({ dia, r: { v: 1, at: ahora.toISOString(), ...r, puerto: ctx.puerto, servidor: ctx.servidor } })
+      const sal = this.sal ??= Apuntes.sal(this.o.carpeta)
+      if (!sal) { if (this.esperan.length > MAX_ESPERAN) this.esperan.shift(); return }
       fs.mkdirSync(this.o.carpeta, { recursive: true })
-      fs.appendFileSync(path.join(this.o.carpeta, `${dia}.jsonl`), JSON.stringify({ v: 1, at: ahora.toISOString(), ...r, puerto: ctx.puerto, servidor: ctx.servidor }) + '\n')
+      const codigos = (_k: string, v: unknown) => (typeof v === 'string' && v.startsWith(SIN_CODIGO) ? codigoCon(sal, v.slice(SIN_CODIGO.length)) : v)
+      for (const x of this.esperan.splice(0)) fs.appendFileSync(path.join(this.o.carpeta, `${x.dia}.jsonl`), JSON.stringify(x.r, codigos) + '\n')
     } catch { /* sin lugar o sin permiso */ }
   }
 

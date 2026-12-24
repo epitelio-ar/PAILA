@@ -5,19 +5,22 @@ import os from 'node:os'
 import path from 'node:path'
 import { temaEnPaila, transaction, type Db } from './db'
 import { OpJournal } from './journal'
+import { temasBorrados } from './borrados'
+import { deshacerTapa } from './changes-tapa'
 import type { TrackLike } from './tagactions'
 import { TAG_FIELDS, cantWrite, clean, readComment, readReplayGain, readTags, safeName, type TagField } from './tagio'
 import type { FileField, WriteCtx } from './changes-write'
 import { changeFile, type FileCtx } from './changes-file'
 import { exactRestore } from './changes-undo'
 import { valorActual } from './changes-actual'
+import { paraMostrar } from './changes-mostrar'
 import { CoverStore } from './coverstore'
-import { readSeratoTag, seratoText } from './seratotag'
-import { djOverSerato, readDjTag } from './djtag'
-import { gainText, writeFolderCover } from './foldercover'; import { tapaAPapelera } from './restos'; import { ahora } from './reloj'
+import { readSeratoTag } from './seratotag'
+import { djOverSerato, readDjTag, seratoAlDia } from './djtag'
+import { writeFolderCover } from './foldercover'; import { tapaAPapelera } from './restos'; import { ahora } from './reloj'
 import { changesBackupPlan, saveFolderCovers, startBackup } from './changes-backup'
 import { BackupFull } from './ops/backup'
-import { TRIM_BATCH, trimText } from './trim'
+import { TRIM_BATCH } from './trim'
 import type { ApplyResult, BackupPlan, JournalBatch, PendingChange } from '@paila/shared/types'
 import { T, motivo } from './changes.textos'
 import { cuidado, pisa, puesto, retener, soltar, type Origen } from './confianza'
@@ -42,14 +45,6 @@ export interface StageResult { staged: number; held: number; skipped: number }
 
 /** Cuántos archivos se guardan a la vez al aplicar cambios. */
 const APPLY_PARALLEL = Math.max(2, Math.min(4, Math.floor(os.availableParallelism() / 2)))
-
-/** Un comentario largo (un tracklist) se muestra en una línea: el principio y cuántos renglones tiene. */
-function commentText(v: string | null): string | null {
-  if (!v) return v
-  const lines = v.split(/\r?\n/).filter((l) => l.trim())
-  const first = lines[0].length > 60 ? `${lines[0].slice(0, 60)}…` : lines[0]
-  return lines.length > 1 ? T.renglones(first, lines.length) : first
-}
 
 export class Changes {
   /** Los temas con sus tags actuales, en el orden de `ids` (para las acciones). */
@@ -82,18 +77,30 @@ export class Changes {
    */
   stage(fileIds: number[], field: ChangeField, value: string | null, source?: Origen): StageResult {
     const r: StageResult = { staged: 0, held: 0, skipped: 0 }
-    transaction(this.db, () => { for (const id of fileIds) this.count(r, this.stageOne(id, field, value, source)) })
+    this.armados = []
+    transaction(this.db, () => { for (const id of fileIds) this.count(r, this.stageOne(id, field, value, source), id, field) })
     return r
   }
 
   /** Arma muchos cambios de una vez. `expect`: lo que tenía el archivo al proponerlo (el BPM o el tono); si ahora dice otra cosa, no se arma. */
   stageMany(items: { id: number; field: ChangeField; value: string | null; expect?: string | null; source?: Origen }[], source?: Origen): StageResult {
     const r: StageResult = { staged: 0, held: 0, skipped: 0 }
-    transaction(this.db, () => { for (const i of items) if (i.expect === undefined || this.current(i.id, i.field) === i.expect) this.count(r, this.stageOne(i.id, i.field, i.value, i.source ?? source)) })
+    this.armados = []
+    transaction(this.db, () => { for (const i of items) if (i.expect === undefined || this.current(i.id, i.field) === i.expect) this.count(r, this.stageOne(i.id, i.field, i.value, i.source ?? source), i.id, i.field) })
     return r
   }
 
-  private count(r: StageResult, s: 'staged' | 'held' | 'skipped' | null) { if (s) r[s]++ }
+  /**
+   * Lo que el último `stage` o `stageMany` dejó armado de verdad: no lo retenido «para mirar a mano», ni lo salteado, ni lo que ya
+   * decía eso. Es lo que una pantalla anota como elegido a mano (core/revision-apagados.ts, `sumadoAMano`): si se anotaba todo lo
+   * pedido, un cambio que PAILA tenía armado de antes para ese tema y dato pasaba por elegido sin que lo pedido hubiera entrado.
+   */
+  armados: { id: number; field: ChangeField }[] = []
+
+  private count(r: StageResult, s: 'staged' | 'held' | 'skipped' | null, id: number, field: ChangeField) {
+    if (s) r[s]++
+    if (s === 'staged') this.armados.push({ id, field })
+  }
 
   /** null si se le pueden escribir tags; si no, por qué (un WMA, un WebM que se llama .mp3). */
   private cantWriteTo(id: number): string | null {
@@ -139,14 +146,8 @@ export class Changes {
   }
 
 
-  /** Lo pendiente para mostrar: las tapas se describen con palabras, no con sus bytes. */
-  list(): PendingChange[] {
-    return this.rawList().map(({ source: _, ...c }) => c).map((c) => c.field === 'cover' || c.field === 'folderCover' ? { ...c, before: c.before ? T.conTapa : T.sinTapa, after: c.after ? T.tapaNueva : T.sinTapa }
-      : c.field === 'replaygain' ? { ...c, before: gainText(c.before), after: gainText(c.after) }
-      : c.field === 'serato' ? { ...c, before: seratoText(c.before), after: seratoText(c.after) }
-      : c.field === 'trim' ? { ...c, ...trimText(c.after) }
-      : c.field === 'comment' ? { ...c, before: commentText(c.before), after: commentText(c.after) } : c)
-  }
+  /** Lo pendiente para mostrar: las tapas se describen con palabras, no con sus bytes (core/changes-mostrar.ts). */
+  list(): PendingChange[] { return this.rawList().map(paraMostrar) }
 
   private rawList(): Pending[] { return pendingRows(this.db) }
 
@@ -183,7 +184,7 @@ export class Changes {
         if (folder) {
           if (kind === 'produccion') throw new Error(T.samplePacksTapas)
           await saveFolderCovers(this.db, this.pathOf, bk, fileId)
-          this.journalRow(batchId, fileId, rel, folder, writeFolderCover(this.pathOf(fileId), folder.after, this.covers, tapaVieja(fileId, this.pathOf(fileId) ?? '')))
+          await writeFolderCover(this.pathOf(fileId), folder.after, this.covers, tapaVieja(fileId, this.pathOf(fileId) ?? ''), (antes) => this.journalRow(batchId, fileId, rel, folder, antes))
           res.applied++; res.batchId = batchId
           cs = cs.filter((c) => c !== folder)
         }
@@ -214,16 +215,20 @@ export class Changes {
         // se vuelve a mirar al aplicar: la carpeta pudo pasar a ser de samples después de proponer el cambio
         if ((rename || ext) && kind === 'produccion') throw new Error(T.samplePacks)
         const tagCs = cs.filter((c) => !isRename(c.field as ChangeField))
-        const tags = djOverSerato(Object.fromEntries(tagCs.map((c) => [c.field, c.after])) as Partial<Record<FileField, string | null>>)
+        let tags = Object.fromEntries(tagCs.map((c) => [c.field, c.after])) as Partial<Record<FileField, string | null>>
         // El "antes" del diario es lo que el archivo tiene escrito de verdad, no la lectura de la base: un WAV con dos zonas
         // de tags, o una letra que ffprobe leyó mal ("Cada d�a"), hacían que deshacer dejara el archivo distinto (corrida
         // supervisada de la Fase C sobre la copia completa, 20/10/2026).
         let actual: Record<string, string | null> | null = null
         const p = tagCs.length ? this.pathOf(fileId) : null
         try { if (p) actual = { ...readTags(p, { exact: true }), ...('replaygain' in tags ? { replaygain: readReplayGain(p) } : {}), ...('comment' in tags ? { comment: readComment(p) } : {}), ...('serato' in tags ? { serato: readSeratoTag(p) } : {}), ...('bpm' in tags || 'key' in tags ? readDjTag(p) : {}) } as unknown as Record<string, string | null> } catch (e) { anotarFalla('leer los tags de hoy justo antes de aplicar', e); actual = null }
+        // las marcas de Serato llevan adentro el BPM y el tono: los de hoy si cambiaron desde que se armaron, y los de esta tanda si los trae
+        const serato = tagCs.find((c) => c.field === 'serato')
+        if (serato && actual && 'serato' in actual) tags.serato = seratoAlDia(serato.after, serato.before, actual.serato)
+        tags = djOverSerato(tags)
         const beforeOf = (c: PendingChange) => (actual && c.field in actual ? actual[c.field] : c.before)
         await changeFile(this.f, 'tags', fileId, rename || ext ? { base: rename?.after ?? null, ext: ext?.after ?? null } : null, tags, () => {
-          for (const c of cs) this.journalRow(batchId, fileId, rel, c, beforeOf(c))
+          for (const c of cs) this.journalRow(batchId, fileId, rel, c.field === 'serato' ? { ...c, after: tags.serato ?? null } : c, beforeOf(c)) // lo que se escribió de verdad
         }, bk)
         res.applied += cs.length
         res.batchId = batchId
@@ -265,17 +270,21 @@ export class Changes {
 
   /** La vista previa del respaldo: cuántos archivos, cuánto ocupa y dónde va (de los cambios elegidos, o de todos). */
   backupPlan(ids?: number[]): BackupPlan {
-    return changesBackupPlan(this.db, this.pathOf, this.rawList().filter((x) => !ids || ids.includes(x.id)), APPLY_PARALLEL)
+    const esos = ids && new Set(ids)
+    return changesBackupPlan(this.db, this.pathOf, this.rawList().filter((x) => !esos || esos.has(x.id)), APPLY_PARALLEL)
   }
 
   /**
    * Deshace una tanda. Si el archivo sigue como lo dejó la tanda, vuelve byte a byte a como estaba (desde su respaldo liviano:
-   * core/changes-undo.ts); si no, se vuelven a escribir los valores de antes.
+   * core/changes-undo.ts); si no, se vuelven a escribir los valores de antes. `sinCarpeta`: tapas de carpeta que no había dónde reponer.
    */
-  async undo(batchId: number): Promise<ApplyResult> {
-    const rows = this.db.prepare(`SELECT id, file_id AS fileId, rel_path AS rel, field, before, after FROM journal WHERE batch_id = ? AND undone_at IS NULL AND ${temaEnPaila('file_id')} ORDER BY id DESC`)
-      .all(batchId) as { id: number; fileId: number; rel: string; field: ChangeField; before: string | null; after: string | null }[]
-    const res: ApplyResult = { batchId, applied: 0, failed: [] }
+  async undo(batchId: number): Promise<ApplyResult & { sinCarpeta?: number }> {
+    // lo de un tema que después se borró para siempre no se deshace, y no es una falla (D229). Menos el cover.jpg de su carpeta: es de
+    // la carpeta, no del tema, y se repone igual mientras la carpeta siga (core/changes-tapa.ts)
+    const idos = temasBorrados(this.db)
+    const rows = (this.db.prepare(`SELECT id, file_id AS fileId, rel_path AS rel, field, before, after FROM journal WHERE batch_id = ? AND undone_at IS NULL AND ${temaEnPaila('file_id')} ORDER BY id DESC`)
+      .all(batchId) as { id: number; fileId: number; rel: string; field: ChangeField; before: string | null; after: string | null }[]).filter((r) => !idos.has(r.fileId) || r.field === 'folderCover')
+    const res: ApplyResult & { sinCarpeta?: number } = { batchId, applied: 0, failed: [] }
     const byFile = new Map<number, typeof rows>()
     for (const r of rows) byFile.set(r.fileId, [...(byFile.get(r.fileId) ?? []), r])
     // deshacer también vuelve a escribir los archivos: su respaldo liviano, igual que al aplicar
@@ -286,10 +295,8 @@ export class Changes {
     try {
       for (const r of rows.filter((x) => x.field === 'folderCover')) {
         try {
-          await saveFolderCovers(this.db, this.pathOf, bk, r.fileId)
-          writeFolderCover(this.pathOf(r.fileId), r.before, this.covers, quitar(r.fileId, this.pathOf(r.fileId) ?? ''))
-          this.db.prepare('UPDATE journal SET undone_at = ? WHERE id = ?').run(new Date().toISOString(), r.id)
-          res.applied++
+          if (await deshacerTapa({ db: this.db, pathOf: this.pathOf, covers: this.covers, bk, quitar, idos }, r)) res.applied++
+          else res.sinCarpeta = (res.sinCarpeta ?? 0) + 1 // la carpeta de un tema borrado ya no está: no había dónde reponerla
         } catch (e) {
           res.failed.push({ fileId: r.fileId, rel: r.rel, error: motivo(e) })
           if (e instanceof BackupFull) return res
@@ -301,7 +308,10 @@ export class Changes {
         try {
           const tagRs = rs.filter((r) => !isRename(r.field))
           const tags = Object.fromEntries(tagRs.map((r) => [r.field, r.before])) as Partial<Record<FileField, string | null>>
-          const nameBack = rs.find((r) => r.field === 'filename'), extBack = rs.find((r) => r.field === 'extension')
+          // la extensión vuelve solo si es la que dejó esta tanda: si el tema cambió de formato después (un reemplazo, una conversión),
+          // la de hoy es la del archivo de hoy y se queda (un FLAC no vuelve a llamarse .wav)
+          const hoy = path.extname(this.pathOf(fileId) ?? '').slice(1).toLowerCase()
+          const nameBack = rs.find((r) => r.field === 'filename'), extBack = rs.find((r) => r.field === 'extension' && (r.after ?? '').toLowerCase() === hoy)
           const restore = tagRs.length ? exactRestore(this.db, this.ffmpeg, this.covers, batchId, fileId, tagRs) : undefined
           await changeFile(this.f, 'deshacer-tags', fileId, nameBack || extBack ? { base: nameBack?.before ?? null, ext: extBack?.before ?? null } : null, tags, () => {
             const t = new Date().toISOString()

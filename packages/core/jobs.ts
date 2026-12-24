@@ -21,6 +21,8 @@ export interface JobState {
   done: number
   /** Cuánto va del que está en curso (0 a 1): para que la barra no avance a saltos con archivos lentos (celular). */
   parcial?: number
+  /** Qué está haciendo ahora, en palabras, si tiene pasos (core/aplicar-pasos.ts). */
+  paso?: string
   total: number // 0 = no se sabe cuántos son (barra sin porcentaje)
   current: string
   found: number // cosas encontradas o convertidas, según el proceso
@@ -44,7 +46,7 @@ export interface RunOpts {
 
 export interface JobHandle {
   /** Actualiza lo que muestra la interfaz (se envía como mucho unas 8 veces por segundo). */
-  update(patch: Partial<Pick<JobState, 'done' | 'parcial' | 'total' | 'current' | 'found' | 'errors' | 'problems' | 'fuentes'>>): void
+  update(patch: Partial<Pick<JobState, 'done' | 'parcial' | 'paso' | 'total' | 'current' | 'found' | 'errors' | 'problems' | 'fuentes'>>): void
   /** El usuario apretó Cancelar. */
   cancelled(): boolean
 }

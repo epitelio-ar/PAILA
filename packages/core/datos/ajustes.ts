@@ -2,7 +2,8 @@
 // (lo controla tests/estilo.test.ts): leer, saber si está, guardar, borrar y traer varios por el comienzo de la clave.
 // Para los que guardan JSON: `leerAjusteJson` dice si falta, si está bien o si vino roto, en vez de devolver vacío como si
 // nada. El roto se anota (core/fallas.ts) y lo que había queda aparte en `<clave>.roto`, así el próximo guardado no lo pierde.
-// `leerArchivoJson` y `guardarArchivoJson` hacen lo mismo con un ajuste que vive en un archivo (NAPIA: napia.json).
+// Y lo mismo para los datos que viven en un archivo (los de NAPIA): leer dice si falta, está bien, roto o tomado por otro programa, y
+// `modificarArchivo` no pisa nunca lo que no pudo leer (E211). Quien los usa: archivo-cuidado.ts, que además pone a esperar lo nuevo.
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Db } from '../db'
@@ -89,32 +90,70 @@ export function guardarAjusteJson(db: Db, clave: string, valor: unknown): void {
   guardarAjuste(db, clave, JSON.stringify(valor))
 }
 
-// ---- lo mismo, para un ajuste que vive en un archivo ----
+// ---- lo mismo, para lo que vive en un archivo ----
 
-/** Dónde queda la copia de un archivo de ajustes que no se pudo leer (`napia.json` → `napia.roto.json`). */
-export const archivoRoto = (archivo: string) => path.join(path.dirname(archivo), `${path.basename(archivo, path.extname(archivo))}.roto${path.extname(archivo)}`)
+/** Leer un archivo contesta cuatro cosas: no está, está bien, no se entiende, o está y no se dejó abrir (y eso puede ser por un momento). */
+export type ArchivoLeido<T> = { estado: 'falta' } | { estado: 'ok'; valor: T } | { estado: 'roto'; error: unknown } | { estado: 'tomado'; error: unknown }
 
-/** Lee un archivo de ajustes en JSON: si no existe, `falta`; si no se puede leer, `roto` (anotado y copiado aparte, una sola vez). */
-export function leerArchivoJson<T>(archivo: string, donde: string, valido?: (v: unknown) => boolean): AjusteJson<T> {
-  let crudo: string
-  try { crudo = fs.readFileSync(archivo, 'utf8') } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { estado: 'falta' }
-    anotarFalla(donde, e) // está pero no se deja leer (permisos, disco): no es lo mismo que "no hay"
-    return { estado: 'roto', crudo: '' }
-  }
-  const { error, ...r } = interpretar<T>(crudo, valido)
-  if (r.estado === 'roto') {
-    anotarFalla(donde, error)
-    try { fs.copyFileSync(archivo, archivoRoto(archivo), fs.constants.COPYFILE_EXCL) } catch { /* ya hay un rescate anterior, o no se puede escribir */ }
-  }
-  return r
+/** El texto de un archivo. Con ceros (un corte de luz a mitad de guardar) o vacío, está roto. Leer nunca escribe nada. */
+export function leerArchivo(archivo: string): ArchivoLeido<string> {
+  let texto: string
+  try { texto = fs.readFileSync(archivo, 'utf8') } catch (e) { return (e as NodeJS.ErrnoException).code === 'ENOENT' ? { estado: 'falta' } : { estado: 'tomado', error: e } }
+  return !texto.trim() || texto.includes('\0') ? { estado: 'roto', error: new Error('está vacío o con ceros') } : { estado: 'ok', valor: texto }
 }
 
-/** Guarda un archivo de ajustes en JSON; si el que estaba no se podía leer, antes lo copia aparte. */
-export function guardarArchivoJson(archivo: string, valor: unknown): void {
+/** Lo mismo, en JSON. `valido`: además de leerse, tiene que ser esto (un objeto, una lista). */
+export function leerArchivoJson<T>(archivo: string, valido?: (v: unknown) => boolean): ArchivoLeido<T> {
+  const r = leerArchivo(archivo)
+  if (r.estado !== 'ok') return r
+  const { error, ...j } = interpretar<T>(r.valor, valido)
+  return j.estado === 'ok' ? j : { estado: 'roto', error }
+}
+
+const RESPIRO = new Int32Array(new SharedArrayBuffer(4))
+/** Renombra; si en ese instante lo tiene otro programa (el antivirus, una copia de respaldo), prueba dos veces más, 40 ms después. */
+function renombrar(de: string, a: string) {
+  for (let i = 0; ; i++) {
+    try { fs.renameSync(de, a); return } catch (e) {
+      if (i === 2 || !['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e
+      Atomics.wait(RESPIRO, 0, 0, 40)
+    }
+  }
+}
+
+/** Guarda entero o nada: al lado, asegurado en el disco (un corte de luz no lo deja con ceros), y recién ahí en su lugar. */
+export function escribirArchivo(archivo: string, texto: string): void {
+  const tmp = `${archivo}.tmp`
   fs.mkdirSync(path.dirname(archivo), { recursive: true })
   try {
-    if (interpretar(fs.readFileSync(archivo, 'utf8')).estado === 'roto') fs.copyFileSync(archivo, archivoRoto(archivo), fs.constants.COPYFILE_EXCL)
-  } catch { /* no había archivo, o ya hay un rescate */ }
-  fs.writeFileSync(archivo, JSON.stringify(valor, null, 2))
+    const fd = fs.openSync(tmp, 'w')
+    try { fs.writeFileSync(fd, texto); fs.fsyncSync(fd) } finally { fs.closeSync(fd) }
+    renombrar(tmp, archivo)
+  } catch (e) { try { fs.rmSync(tmp, { force: true }) } catch { /* también tomado: el próximo guardado lo pisa */ } throw e }
+}
+
+/** Deja aparte, entero y con la fecha, un archivo que no se entiende (`x.json.roto-2026-12-23T20-15-00-000Z`). Devuelve dónde quedó. */
+export function apartarArchivo(archivo: string): string {
+  const aparte = `${archivo}.roto-${new Date().toISOString().replace(/[:.]/g, '-')}`
+  renombrar(archivo, aparte)
+  return aparte
+}
+
+export interface Modificado<T> { estado: 'guardado' | 'igual' | 'tomado'; valor?: T; aparte?: string; error?: unknown }
+/**
+ * Cambia un archivo de datos en JSON: lee, cambia y guarda, de una vez. **Si no se dejó leer, no escribe** ('tomado'; quien llama
+ * decide qué hacer con lo nuevo: archivo-cuidado.ts lo pone a esperar). Si no se entiende, primero lo deja aparte con la fecha.
+ * `fn` recibe null si no había nada que leer; si devuelve lo mismo que recibió, no se escribe.
+ */
+export function modificarArchivo<T>(archivo: string, fn: (antes: T | null) => T | null, valido?: (v: unknown) => boolean): Modificado<T> {
+  const r = leerArchivoJson<T>(archivo, valido)
+  if (r.estado === 'tomado') return { estado: 'tomado', error: r.error }
+  const antes = r.estado === 'ok' ? r.valor : null, valor = fn(antes)
+  if (valor === antes || valor === null) return { estado: 'igual', ...(antes !== null ? { valor: antes } : {}) }
+  let aparte: string | undefined
+  try {
+    if (r.estado === 'roto') aparte = apartarArchivo(archivo)
+    escribirArchivo(archivo, JSON.stringify(valor))
+  } catch (error) { return { estado: 'tomado', error, ...(aparte ? { aparte } : {}) } }
+  return { estado: 'guardado', valor, ...(aparte ? { aparte } : {}) }
 }

@@ -24,9 +24,8 @@ const T = textos({
   nada: { es: 'Ya no falta nada de acá.', en: 'Nothing is missing here anymore.' },
   si: { es: 'Sí, mandarlo a NAPIA', en: 'Yes, send it to NAPIA' },
   no: { es: 'No', en: 'No' },
-  deMas: { es: 'Son los que le faltan al disco según internet. Habías anotado otros que hoy ya no le faltan.', en: 'These are the ones the album is missing according to the internet. You had noted others it no longer needs.' },
   discos: { es: (k: number) => `Discos para completar (${num(k)})`, en: (k: number) => `Albums to complete (${num(k)})` },
-  discosTip: { es: 'Los discos que pediste completar (desde Ordenar o desde Tapas → Discos completos), con los temas que todavía les faltan. Este es el único lugar donde están.', en: 'The albums you asked to complete (from Organize or from Covers → Complete albums), with the tracks they are still missing. This is the only place they are.' },
+  discosTip: { es: 'Los discos que pediste completar (desde Ordenar o desde Tapas → Discos completos), con los temas que todavía les faltan según internet.', en: 'The albums you asked to complete (from Organize or from Covers → Complete albums), with the tracks they are still missing according to the internet.' },
   irDiscos: { es: (k: number) => `**${cant(k, 'disco', 'discos')} para completar** ${k === 1 ? 'está' : 'están'} en Sonido de un vistazo, en «Te faltan».`, en: (k: number) => `**${cant(k, 'album', 'albums')} to complete** ${k === 1 ? 'is' : 'are'} in Sound at a glance, under "You're missing".` },
   irDiscosBoton: { es: 'Ir a Te faltan', en: "Go to You're missing" },
 })
@@ -62,7 +61,6 @@ export function FaltanGrupo({ g }: { g: GrupoQueFalta }) {
         {g.temas.slice(0, VISTA).map((t, i) => <li key={i}>{t.artist ? `${t.artist} - ` : ''}{t.title}{t.version && <span className="muted"> · {T.esVersion}</span>}</li>)}
         {k > VISTA && <li className="muted">{T.yMas(num(k - VISTA))}</li>}
       </ul>}
-      {g.anotadosDeMas && <p className="muted small" style={{ margin: 0 }}>{T.deMas}</p>}
       {grande && <Aviso tone="atencion">{textoGrande(grande)} <Info tip={ayudaGrande()} />
         <div className="row" style={{ marginTop: 'var(--sp-2)' }}><Boton size="sm" onClick={() => void bajar(true)}>{T.si}</Boton><Boton size="sm" variant="ghost" onClick={() => setGrande(null)}>{T.no}</Boton></div>
       </Aviso>}

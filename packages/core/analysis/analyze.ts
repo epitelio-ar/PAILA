@@ -1,9 +1,9 @@
 // Análisis completo de un archivo. Corre dentro de un worker (es pesado).
 import { anotarFalla } from '../fallas'
-import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import type { Readable } from 'node:stream'
-import { lowPriority } from '../lowpriority'
+import { frenado } from '../freno'
+import { lanzarFfmpeg, type SinAvance } from '../sinavance'
 import { T } from './errores.textos'
 import { SpectrumAccumulator, findCutoff, type CutoffResult } from './fft'
 import { MedidorPrincipal } from './medidor'
@@ -75,13 +75,11 @@ const DJ_WINDOW_S = 90
 
 /**
  * ffmpeg con prioridad baja y un solo hilo: el análisis usa lo que sobra del CPU y nunca le gana
- * a lo que el usuario está haciendo (la interfaz, el reproductor u otros programas).
+ * a lo que el usuario está haciendo (la interfaz, el reproductor u otros programas). Si deja de avanzar, se corta y falla la
+ * lectura entera (`alCortar`): lo que alcanzó a leer no se usa, porque parecería un archivo cortado o dañado.
  */
-function spawnLow(ffmpeg: string, args: string[], extraPipes = 0) {
-  const p = spawn(ffmpeg, ['-threads', '1', ...args], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe', ...Array(extraPipes).fill('pipe')] })
-  lowPriority(p.pid)
-  return p
-}
+const spawnLow = (ffmpeg: string, args: string[], alCortar: (e: SinAvance) => void, extraPipes = 0) =>
+  lanzarFfmpeg(ffmpeg, ['-threads', '1', ...args], alCortar, { salidas: extraPipes })
 
 // Ramas que se agregan a la misma decodificación para sacar las huellas (ver `Prints`). La del MD5 convierte a PCM de
 // 32 bits igual que `pcmHash` (da exactamente el mismo número); la de Chromaprint deja el audio como lo prepara fpcalc.
@@ -136,7 +134,7 @@ function mainPass(job: AnalyzeJob, t?: Record<string, number>): Promise<Omit<Raw
     '-map', '[mo]', '-f', 'f32le', 'pipe:1', ...(withPrints ? printOutputs(3, 4) : [])]
   const st0 = statOf(job.file)
   return new Promise((resolve, reject) => {
-    const p = spawnLow(job.ffmpeg, args, withPrints ? 2 : 0)
+    const p = spawnLow(job.ffmpeg, args, reject, withPrints ? 2 : 0)
     const prints = withPrints ? collectPrints(p.stdio[3] as Readable, p.stdio[4] as Readable, t) : () => ({ audioMd5: null, chromaprint: null })
     // Ventana para BPM/tono: 90 s del medio del tema.
     const dur = job.duration || 0
@@ -191,8 +189,8 @@ function nativePass(job: AnalyzeJob): Promise<{ hires: CutoffResult | null; effB
   // Sin mezclar canales: la mezcla misma "inventaría" bits y arruinaría la prueba de 24 bits.
   const ch = Math.max(1, job.channels || 2)
   const args = ['-v', 'error', '-nostdin', '-ss', String(start), '-t', '20', '-i', job.file, '-map', '0:a:0', '-f', 's32le', 'pipe:1']
-  return new Promise((resolve) => {
-    const p = spawnLow(job.ffmpeg, args)
+  return new Promise((resolve, reject) => {
+    const p = spawnLow(job.ffmpeg, args, reject)
     const chunks: Buffer[] = []
     p.stdout.on('data', (c: Buffer) => chunks.push(c))
     p.on('error', () => resolve({ hires: null, effBits: null }))
@@ -241,7 +239,7 @@ export function inputMeta(stderr: string): Record<string, string> {
   return out
 }
 
-const lastLine = (s: string) => s.trim().split('\n').filter((l) => !/^\s*(Input|Output|Stream|Duration|Metadata|  )/.test(l)).pop() || ''
+const lastLine = (s: string) => frenado(s) ? T.noAbre : s.trim().split('\n').filter((l) => !/^\s*(Input|Output|Stream|Duration|Metadata|  )/.test(l)).pop() || ''
 
 export async function analyzeFile(job: AnalyzeJob): Promise<RawAnalysis> {
   const t0 = Date.now()
@@ -289,7 +287,7 @@ export function analyzePrints(job: PrintsJob): Promise<Prints> {
   const args = ['-v', 'error', '-nostdin', '-i', job.file, '-filter_complex', graph, ...printOutputs(1, 3)]
   const st0 = statOf(job.file)
   return new Promise((resolve, reject) => {
-    const p = spawnLow(job.ffmpeg, args, 1)
+    const p = spawnLow(job.ffmpeg, args, reject, 1)
     const prints = collectPrints(p.stdout, p.stdio[3] as Readable)
     let stderr = ''
     p.stderr.on('data', (d) => { stderr += d; if (stderr.length > 100_000) stderr = stderr.slice(-50_000) })
@@ -311,7 +309,7 @@ export function analyzePrecise(job: PreciseJob): Promise<PreciseVotes> {
     '-ac', '1', '-ar', String(SR), '-f', 'f32le', 'pipe:1']
   const m0 = MIDIENDO ? ahoraMs() : 0
   return new Promise((resolve, reject) => {
-    const p = spawnLow(job.ffmpeg, args)
+    const p = spawnLow(job.ffmpeg, args, reject)
     const chunks: Buffer[] = []
     let stderr = ''
     p.stdout.on('data', (c: Buffer) => chunks.push(c))

@@ -148,7 +148,7 @@ describe('vaciar papelera', () => {
     expect(u.folders.find((f) => f.folder === '7')!.bytes).toBe(500)
   })
 
-  it('borra solo las tandas elegidas, deja anotado cuándo y restaurar explica que ya no se puede', async () => {
+  it('borra solo las tandas elegidas, deja anotado cuándo, y al restaurar lo borrado «no vuelve» (no es una falla: D229)', async () => {
     const before = trashUsage(l.db, () => l.roots())
     const old = before.folders.filter((f) => f.ageDays >= 30) // "solo lo de más de 30 días"
     expect(old.map((f) => f.folder)).toEqual(['2020-01-01_10-00-00_tanda-99_abcd'])
@@ -164,7 +164,8 @@ describe('vaciar papelera', () => {
     expect(l.db.prepare('SELECT COUNT(*) AS n FROM trash_log WHERE purged_at IS NOT NULL').get()).toMatchObject({ n: 1 })
     expect(t.items()).toHaveLength(1) // lo vaciado ya no figura para restaurar
     const purgedBatch = (l.db.prepare('SELECT batch_id AS b FROM trash_log WHERE purged_at IS NOT NULL').get() as { b: number }).b
-    expect((await t.restore(purgedBatch)).failed[0].error).toMatch(/Ya no se puede: se vació la papelera el \d\d\/\d\d\/\d{4}/)
+    // restaurar esa tanda no falla ni trae nada: el archivo se borró para siempre y se cuenta aparte (antes salía como una falla)
+    expect(await t.restore(purgedBatch)).toMatchObject({ moved: 0, failed: [], borrados: 1 })
     expect(batch).toBeGreaterThan(0)
   })
 

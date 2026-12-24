@@ -204,7 +204,7 @@ async function main() {
 
 /** Propone N cambios de nombre (mover con otra regla), mira la vista previa, aplica solo esos y los deshace desde el Historial. */
 async function aplicarYDeshacer(m: Medidor, r: Resultado, dbFile: string, app: () => App, pid: () => number | null) {
-  const propuestos = await m.etapa('Proponer cambios de nombre', () => largo<[number, number, string][]>(app(), 'mover', `window.paila.sumarMover(${JSON.stringify(REGLA)}, false)`, "(l) => l.filter((c) => c.field === 'mover').map((c) => [c.id, c.fileId, c.rel])"),
+  const propuestos = await m.etapa('Proponer cambios de nombre', () => largo<[number, number, string, string][]>(app(), 'mover', `window.paila.sumarMover(${JSON.stringify(REGLA)}, false)`, "(l) => l.filter((c) => c.field === 'mover').map((c) => [c.id, c.fileId, c.rel, c.huella])"),
     { pid, tiempo: (x) => x.ms, extra: (x) => ({ propuestos: x.r.length }) })
   const fuera = propuestos.r.filter(([, , rel]) => !rel.startsWith(SUB)).sort((a, b) => a[1] - b[1])
   const paso = Math.max(1, Math.floor(fuera.length / APLICAR))
@@ -213,7 +213,7 @@ async function aplicarYDeshacer(m: Medidor, r: Resultado, dbFile: string, app: (
   const antes = rutasDe(dbFile, elegidos.map((x) => x[1]))
   await m.etapa('Vista previa de lo que se va a aplicar', () => largo<number>(app(), 'lista', 'window.paila.pendingChanges()', '(l) => l.length'), { pid, tiempo: (x) => x.ms, extra: (x) => ({ renglones: x.r }) })
   const desde = new Date().toISOString()
-  await m.etapa('Aplicar los cambios de nombre', () => largo(app(), 'aplicar', `window.paila.applyChanges(${JSON.stringify(elegidos.map((x) => x[0]))}, {})`, '(a) => ({ aplicados: a.applied, fallaron: a.failed.length, errores: a.failed.slice(0, 5).map((f) => f.error) })'),
+  await m.etapa('Aplicar los cambios de nombre', () => largo(app(), 'aplicar', `window.paila.applyChanges(${JSON.stringify(elegidos.map(([id, fileId, rel, huella]) => ({ id, fileId, rel, huella })))}, {})`, '(a) => ({ aplicados: a.applied, fallaron: a.failed.length, errores: a.failed.slice(0, 5).map((f) => f.error) })'),
     { pid, tiempo: (x) => x.ms, extra: (x) => ({ pedidos: elegidos.length, ...(x.r as object) }) })
   await m.etapa('Deshacer desde el Historial', async () => {
     let ms = 0, vueltas = 0

@@ -30,7 +30,7 @@ import { findFfprobe } from '@paila/core/probe'
 import { pcmHash } from '@paila/core/audiohash'
 import { readTags, writeTags } from '@paila/core/tagio'
 import { fileSha1, saveDelta } from '@paila/core/ops/delta'
-import { reemplazar } from '@paila/core/reemplazar'
+import { reemplazarEsperando, versionArchivo } from '@paila/core/reemplazar'
 import { Changes } from '@paila/core/changes'
 import type { Intensity } from '@paila/shared/types'
 
@@ -248,7 +248,7 @@ async function tags(dirDatos: string, base: string) {
         const fd = fs.openSync(tmp, 'r+'); fs.fsyncSync(fd); fs.closeSync(fd); lap('sincronizar')
         const otro = `${tmp}.final`
         fs.copyFileSync(file, otro); m = performance.now() // reemplazar sobre una copia (no se toca la copia de la tanda)
-        reemplazar(tmp, otro); lap('reemplazar')
+        await reemplazarEsperando(tmp, otro, versionArchivo(otro)); lap('reemplazar')
         fs.rmSync(otro, { force: true })
         etapasTags.push(t)
       }

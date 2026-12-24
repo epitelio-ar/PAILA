@@ -20,12 +20,12 @@ import { anotarFalla } from './fallas'
 import { fold, loose } from './names'
 import { breather } from './ops/run'
 import { similarity } from './online/hits'
-import { bytesDeTapa, tapaDeAdentro, unoPorCarpeta } from './tapa-adentro'
+import { bytesDeTapa, seParece, tapaDeAdentro } from './tapa-adentro'
+import { carpetasQueMejoran, conCarpetas, tapaParaCarpeta } from './tapa-carpeta'
 import { findFfmpeg } from './probe'
-import { sameCover } from './coversimilar'
 import type { CoverProposal, ModoTapa } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
-import { DE_OTROS, guardarTapas } from './covers-guardadas'
+import { DE_OTROS, guardarTapas, soltarLasQueArmoSola } from './covers-guardadas'
 
 // por qué se propone (o no) una tapa: se ve en Discos y tapas
 const T = textos({
@@ -123,6 +123,7 @@ export class Covers {
     this.caa = new Polite('Cover Art Archive', opts.gapMs, opts.fetchFn ?? realFetch, opts.ua)
   }
   private get store(): CoverStore { return this.changes.covers }
+  private get ffmpeg(): string | null { return this.opts.ffmpeg ?? findFfmpeg() }
 
   /** Baja una imagen y la guarda; null si no hay (404) o no es una imagen. */
   private async image(http: Polite, url: string, source: string): Promise<Found | null> {
@@ -215,7 +216,7 @@ export class Covers {
       // ya está todo bien: cada tema con una buena adentro y, si la carpeta es del disco, una buena en la carpeta
       const inside = g.tracks.filter((t) => this.sides.has(t.id))
       if (inside.every((t) => this.sides.get(t.id)! >= GOOD_SIDE) && (!g.ownFolder || (l.folder && side(l.folder) >= GOOD_SIDE && (!l.win || side(l.win) >= GOOD_SIDE)))) {
-        out.push(this.anotar(inside.length ? { ...base, why: T.yaBuena(l.minAny!.width, l.minAny!.height) } : this.decide(g, base, l, null))); done++; continue
+        out.push(this.anotar(g, inside.length ? { ...base, why: T.yaBuena(l.minAny!.width, l.minAny!.height) } : await this.decide(g, base, l, null))); done++; continue
       }
       let f: Found | null = null
       try {
@@ -229,7 +230,7 @@ export class Covers {
         if (seguidas.falla(e)) throw new Error(motivoDeCorte(e))
         continue
       }
-      out.push(this.anotar(this.decide(g, base, l, f)))
+      out.push(this.anotar(g, await this.decide(g, base, l, f, ceder)))
       if (f) found++
       done++
     }
@@ -242,8 +243,10 @@ export class Covers {
   /**
    * Lo que se decidió de cada disco queda en la base (si hay una tapa para poner o no): de ahí cuenta el estado de la colección
    * (core/estado-grupos.ts) los discos con tapa para poner y los que nunca se revisaron. Un disco que no se pudo revisar no se anota.
+   * Y lo que PAILA había sumado sola a la lista con otra imagen sale (core/covers-guardadas.ts): la pantalla ya muestra esta.
    */
-  private anotar(p: CoverProposal): CoverProposal {
+  private anotar(g: AlbumGroup, p: CoverProposal): CoverProposal {
+    soltarLasQueArmoSola(this.db, g.tracks.map((t) => t.id), p)
     this.cache.put('tapas', `veredicto|${p.key}`, 'ok', { poner: !!p.proposed })
     return p
   }
@@ -256,19 +259,12 @@ export class Covers {
     const bytes = file ? fs.readFileSync(file) : null
     if (!bytes || imageInfo(bytes)?.mime !== 'image/jpeg') return null
     // tiene que ser la misma tapa que ya tienen los temas: en "El Círculo" el folder.jpg grande era la de la edición instrumental
-    if (l.minAny && !this.likeInside(l.minAny.trackId, bytes)) return null
+    if (l.minAny && !seParece(this.pathOf(l.minAny.trackId), bytes, this.ffmpeg)) return null
     return { sha: this.store.put(bytes), width: l.folder.width, height: l.folder.height, bytes: bytes.length, source: T.carpeta(l.folder.name) }
   }
 
-  /** ¿La imagen se parece a la tapa que tiene adentro el tema? Si no se puede comparar, no (core/coversimilar.ts). */
-  private likeInside(trackId: number, image: Uint8Array): boolean {
-    const ffmpeg = this.opts.ffmpeg ?? findFfmpeg(), file = this.pathOf(trackId)
-    const inside = tapaDeAdentro(file)?.bytes ?? null
-    return !!ffmpeg && !!inside && sameCover(ffmpeg, image, inside) === true
-  }
-
   /** Qué se haría con la tapa encontrada: solo donde la de hoy es peor (o no hay). */
-  decide(g: AlbumGroup, base: CoverProposal, l: ReturnType<Covers['local']>, f: Found | null): CoverProposal {
+  async decide(g: AlbumGroup, base: CoverProposal, l: ReturnType<Covers['local']>, f: Found | null, ceder = breather(30)): Promise<CoverProposal> {
     if (!f) {
       if (!l.minAny && !l.folder && g.tracks.every((t) => NO_EMBED.has(t.ext.toLowerCase()))) return { ...base, why: T.wma }
       return { ...base, why: T.noEncontro }
@@ -278,17 +274,21 @@ export class Covers {
     const embed = this.embedIds(g, bar, side(f)).length
     const windowsFolder = g.ownFolder && !!l.win && worse(l.win)
     const folderFile = g.ownFolder && (!l.folder || worse(l.folder) || windowsFolder)
-    // solo faltaba el cover.jpg y los temas ya la tienen igual o más grande: no se trae una peor de internet (BAILAR O MORIR, 1400 → 1200: el autor, 14/12)
-    // una no cuadrada (1200×1192) suele ser un escaneo de la tapa impresa, con colores lavados: no reemplaza a una cuadrada que se ve bien (Room On Fire: el autor, 14/12)
-    if (!cuadrada(f) && l.minAny && cuadrada(l.minAny) && side(l.minAny) >= 500) return { ...base, why: T.escaneo(f.width, f.height) }
-    if (!embed && folderFile && !windowsFolder && l.minAny && side(l.minAny) >= side(f)) return { ...base, why: T.igualOMejor(l.minAny.width, l.minAny.height) }
+    const enCarpetas = (p: CoverProposal, have: { width: number; height: number } | null) => conCarpetas(p, g.tracks.map((t) => t.id), this.pathOf, this.store, T.igualOMejor(have?.width ?? 0, have?.height ?? 0))
+    // los temas ya llevan su tapa y no se tocan: la de la carpeta sale de ellos, nunca otra de internet (BAILAR O MORIR, 14/12; Eye In The Sky, 23/12). La que ya estaba en la carpeta (`fromFolder`) sigue
+    if (!embed && folderFile && l.minAny && f.source !== T.carpeta(l.folder?.name ?? '')) {
+      const files = g.tracks.filter((t) => !NO_EMBED.has(t.ext.toLowerCase())).map((t) => this.pathOf(t.id))
+      return enCarpetas({ ...base, why: T.igualOMejor(l.minAny.width, l.minAny.height), ...await tapaParaCarpeta(files, l.folder, windowsFolder, this.ffmpeg, this.store, ceder) }, l.minAny)
+    }
+    // una no cuadrada (1200×1192) suele ser un escaneo de la tapa impresa, con colores lavados: no reemplaza a una cuadrada que se ve bien (Room On Fire: el autor, 14/12). «Mide 500» mira el lado más largo: 500×499 ya cuenta como cuadrada
+    if (!cuadrada(f) && l.minAny && cuadrada(l.minAny) && Math.max(l.minAny.width, l.minAny.height) >= MIN_SIDE) return { ...base, why: T.escaneo(f.width, f.height) }
     if (!embed && !folderFile) {
       const have = l.minAny ?? l.folder
       // los WMA no llevan tapa adentro (no se les escriben tags) y su carpeta no es solo del disco: no hay dónde ponerla
       if (!have) return { ...base, why: g.tracks.every((t) => NO_EMBED.has(t.ext.toLowerCase())) ? T.wma : T.sinDisco }
       return { ...base, why: T.igualOMejor(have.width, have.height) }
     }
-    return { ...base, proposed: f, embed, folderFile, windowsFolder }
+    return enCarpetas({ ...base, proposed: f, embed, folderFile, windowsFolder }, l.folder ?? l.minAny)
   }
 
   /** Tapa en todo el disco o en ninguno: si algún tema la tiene peor (o no tiene), la nueva va a todos los que admiten tapa, salvo los que ya tienen esa misma imagen (mismo lado). Si ninguno la tiene peor, no va a ninguno. */
@@ -308,7 +308,6 @@ export class Covers {
     // si Organizar lo movió después de buscar, el disco se encuentra por su clave (si hay uno solo con esa clave)
     const porClave = (k: string) => { const gs = all.filter((g) => g.key === k); return gs.length === 1 ? gs[0] : undefined }
     const items: { id: number; field: 'cover' | 'folderCover'; value: string }[] = []
-    let folders = 0
     const done = new Set<CoverProposal>()
     for (const p of this.last) {
       if (!want.has(p.key) || !p.proposed) continue
@@ -318,22 +317,25 @@ export class Covers {
       if (!g) continue
       const modo = modos[p.key] ?? 'todos'
       const sinTapa = g.tracks.filter((t) => !NO_EMBED.has(t.ext.toLowerCase()) && this.sides.get(t.id) === 0).map((t) => t.id)
-      let value = JSON.stringify({ mime: 'image/jpeg', ref: p.proposed.sha })
+      let mime = 'image/jpeg', ref = p.proposed.sha
       if (modo === 'propia') {
         const propia = p.propia ? tapaDeAdentro(this.pathOf(p.propia.trackId)) : null
         if (!propia) continue // no se pudo leer la de los otros temas: no se suma nada de este disco (se ve al volver a buscar)
-        value = JSON.stringify({ mime: propia.info.mime, ref: this.store.put(propia.bytes) })
+        mime = propia.info.mime
+        ref = this.store.put(propia.bytes)
       }
+      const value = JSON.stringify({ mime, ref })
       done.add(p)
       const bar = Math.min(GOOD_SIDE, Math.round(side(p.proposed) * 0.8))
-      const ids = modo === 'todos' ? this.embedIds(g, bar, side(p.proposed)) : sinTapa
+      const ids = modo !== 'todos' ? sinTapa : p.embed ? this.embedIds(g, bar, side(p.proposed)) : [] // «los temas no se tocan» se cumple
       for (const id of ids) items.push({ id, field: 'cover', value })
-      if (modo === 'faltantes' || (modo === 'propia' && !value.includes('image/jpeg'))) continue // el cover.jpg tiene que ser un JPEG
-      if (p.folderFile) for (const id of unoPorCarpeta(g.tracks.map((t) => t.id), this.pathOf)) { items.push({ id, field: 'folderCover', value }); folders++ }
+      if (modo === 'faltantes' || mime !== 'image/jpeg') continue // el cover.jpg tiene que ser un JPEG
+      // en un disco doble, solo en las carpetas donde mejora lo que hay: nunca una peor sobre una mejor (revisión de E202)
+      if (p.folderFile) for (const id of carpetasQueMejoran(g.tracks.map((t) => t.id), this.pathOf, this.store, ref)) items.push({ id, field: 'folderCover', value })
     }
     this.changes.stageMany(items)
     for (const p of done) p.staged = true // lo que ya se mandó no se vuelve a ofrecer (antes seguía diciendo "Proponer las N tildadas")
-    this.armados = items.map((i) => ({ id: i.id, field: i.field }))
-    return { tracks: items.filter((i) => i.field === 'cover').length, folders }
+    this.armados = [...this.changes.armados]
+    return { tracks: items.filter((i) => i.field === 'cover').length, folders: this.armados.filter((i) => i.field === 'folderCover').length }
   }
 }

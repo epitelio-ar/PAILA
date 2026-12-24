@@ -62,6 +62,10 @@ export const T = textos({
     es: ((n, b) => `La copia de resguardo de "${n}" está incompleta: no se usó. Quedó en ${b}.`) as S2,
     en: ((n, b) => `The backup copy of "${n}" is incomplete: it wasn't used. It was left in ${b}.`) as S2,
   },
+  cambioDespues: {
+    es: ((n, b) => `"${n}" cambió después del corte: no se tocó. La copia de resguardo quedó en ${b}.`) as S2,
+    en: ((n, b) => `"${n}" changed after the cut: it wasn't touched. The backup copy is still in ${b}.`) as S2,
+  },
   copiaDistinta: {
     es: ((n, b) => `La copia de resguardo de "${n}" no coincide con el original: no se usó. Quedó en ${b}.`) as S2,
     en: ((n, b) => `The backup copy of "${n}" doesn't match the original: it wasn't used. It was left in ${b}.`) as S2,
@@ -99,6 +103,11 @@ export const T = textos({
     es: ((n) => `Se cortó mientras se reemplazaba "${n}": el tema volvió a como estaba (la copia nueva a medio hacer quedó en la papelera). Podés reemplazarlo de nuevo.`) as S,
     en: ((n) => `PAILA stopped while replacing "${n}": the track went back to how it was (the half-made new copy is in the trash). You can replace it again.`) as S,
   },
+  noEsLaCopia: { es: ((n) => ` "${n}" no es la copia que había dejado PAILA: no se tocó.`) as S, en: ((n) => ` "${n}" isn't the copy PAILA had left: it wasn't touched.`) as S },
+  lugarOcupado: {
+    es: ((n, rel) => `No se llegó a reemplazar "${n}" y en su lugar ahora hay otro archivo, que PAILA no puso: no se tocó. El original está entero en ${rel}: si lo querés, sacalo de ahí antes de vaciar la papelera.`) as S2,
+    en: ((n, rel) => `"${n}" was never replaced and there's now another file in its place, which PAILA didn't put there: it wasn't touched. The original is whole at ${rel}: if you want it, take it out of there before emptying the trash.`) as S2,
+  },
   noDeshizo: { es: ((n) => `No se llegó a deshacer el reemplazo de "${n}": quedó como estaba.`) as S, en: ((n) => `The replacement of "${n}" was never undone: it's as it was.`) as S },
   deshacerVuelto: {
     es: ((n) => `Se cortó mientras se deshacía el reemplazo de "${n}": quedó como estaba. Podés deshacerlo de nuevo desde el Historial.`) as S,
@@ -118,6 +127,10 @@ export const T = textos({
   pendiente: {
     es: ((n) => `"${n}" quedó a medias en un disco que no está conectado. Cuando lo conectes, PAILA lo termina de revisar sola (no hace falta cerrarla).`) as S,
     en: ((n) => `"${n}" was left half done on a disk that isn't connected. When you connect it, PAILA finishes checking it on its own (no need to close it).`) as S,
+  },
+  sinTerminar: {
+    es: ((n, m) => `"${n}" quedó a medias y PAILA todavía no lo pudo terminar (${m}). Vuelve a probar sola cada tanto.`) as S2,
+    en: ((n, m) => `"${n}" was left half done and PAILA hasn't been able to finish it yet (${m}). It keeps trying on its own.`) as S2,
   },
   // lo sacado de un ZIP o RAR (archive/extract.ts)
   yaSacado: { es: ((n) => `"${n}" ya se había sacado del comprimido: se terminó de anotar.`) as S, en: ((n) => `"${n}" had already been taken out of the archive: PAILA finished noting it down.`) as S },

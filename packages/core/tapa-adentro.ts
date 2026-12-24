@@ -3,6 +3,7 @@
 import path from 'node:path'
 import { readCover } from './tagio'
 import { imageInfo, type ImageInfo } from './coverstore'
+import { sameCover } from './coversimilar'
 
 /** Los bytes de la tapa de adentro; tira si la librería de tags no puede abrir el archivo. */
 export function bytesDeTapa(file: string | null): Buffer | null {
@@ -16,6 +17,12 @@ export function tapaDeAdentro(file: string | null): { bytes: Buffer; info: Image
     const bytes = bytesDeTapa(file), info = bytes ? imageInfo(bytes) : null
     return bytes && info ? { bytes, info } : null
   } catch { return null }
+}
+
+/** ¿La imagen se parece a la tapa que tiene adentro el tema? Si no se puede comparar, no (core/coversimilar.ts). */
+export function seParece(file: string | null, image: Uint8Array, ffmpeg: string | null): boolean {
+  const inside = tapaDeAdentro(file)?.bytes ?? null
+  return !!ffmpeg && !!inside && sameCover(ffmpeg, image, inside) === true
 }
 
 /** Un tema por carpeta (para el cover.jpg: en un disco doble, uno en cada CD); los que no se encuentran se saltean. */

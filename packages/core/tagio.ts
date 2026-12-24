@@ -1,11 +1,12 @@
 // Leer y escribir tags y tapas (node-taglib-sharp), con los arreglos para archivos difíciles y la verificación por huella del sonido. Lo usan Cambios pendientes (core/changes.ts) y el reemplazo.
-import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { File, ByteVector, Id3v2FrameIdentifiers as FrameIdentifiers, MpegAudioFileSettings, Picture, TagTypes, type Id3v2Tag } from 'node-taglib-sharp'
 import { abrirTags } from './taglib-abrir'
 import './id3keep' // guardar nunca borra etiquetas que PAILA no tocó (ver ahí)
 import { pcmHash } from './audiohash'
+import { correrFfmpeg, siRespondio } from './sinavance'
+import { sacarTemporal } from './safefs'
 import { sniff } from './extensions'
 import { writeSeratoTag } from './seratotag'
 import { writeDjTag } from './djtag'
@@ -281,13 +282,12 @@ function isMpegFrameHeader(b: Buffer, o: number): boolean {
  * ffmpeg copia el audio tal cual a `tmp` y eso reemplaza el contenido del archivo. La librería de tags no puede guardar en
  * los fragmentados. Quien la llama verifica después que la huella del sonido sea la misma (lo fue en el de Cerrone, 21/10/2026).
  */
-export function remuxFragmented(ffmpeg: string, file: string, tmp: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    execFile(ffmpeg, ['-v', 'error', '-nostdin', '-y', '-i', file, '-map', '0', '-c', 'copy', '-map_metadata', '0', '-movflags', '+faststart', '-f', 'mp4', tmp], { windowsHide: true }, (err, _out, stderr) => {
-      if (err) { fs.rmSync(tmp, { force: true }); reject(new Error(T.reacomodar(String(stderr).trim().split(/\r?\n/).pop() || err.message))); return }
-      try { fs.copyFileSync(tmp, file); resolve() } catch (e) { reject(e) } finally { fs.rmSync(tmp, { force: true }) }
-    })
-  })
+export async function remuxFragmented(ffmpeg: string, file: string, tmp: string): Promise<void> {
+  try {
+    await correrFfmpeg(ffmpeg, ['-v', 'error', '-nostdin', '-y', '-i', file, '-map', '0', '-c', 'copy', '-map_metadata', '0', '-movflags', '+faststart', '-f', 'mp4', tmp], (c) => `ffmpeg ${c}`)
+      .catch((e: Error) => { throw siRespondio(e, T.reacomodar(e.message)) })
+    fs.copyFileSync(tmp, file)
+  } finally { sacarTemporal(tmp, 'reacomodar un M4A') }
 }
 
 /** El sonido cambió al guardar (la huella no coincide): se reconoce por el tipo, así sirve en cualquier idioma. */
@@ -298,9 +298,7 @@ export class SoundChanged extends Error {}
  * forma de comprobar después que el audio quedó igual.
  */
 export async function hashBefore(ffmpeg: string, file: string): Promise<string> {
-  try { return await pcmHash(ffmpeg, file) } catch (e) {
-    throw new Error(T.noSeLee((e as Error).message))
-  }
+  try { return await pcmHash(ffmpeg, file) } catch (e) { throw siRespondio(e, T.noSeLee((e as Error).message)) }
 }
 
 /**
@@ -313,7 +311,7 @@ export async function hashBefore(ffmpeg: string, file: string): Promise<string> 
 export async function checkSameAudio(ffmpeg: string, file: string, before: string, what: string | { es: string; en: string }, recheck?: () => Promise<string>) {
   const doing = typeof what === 'string' ? what : tr(what)
   let after: string
-  try { after = await pcmHash(ffmpeg, file) } catch { throw new Error(T.noSeLeeDespues(doing)) }
+  try { after = await pcmHash(ffmpeg, file) } catch (e) { throw siRespondio(e, T.noSeLeeDespues(doing)) }
   if (after !== before && !(recheck && after === await recheck())) throw new SoundChanged(T.sonidoCambio(doing))
   return after
 }

@@ -1,0 +1,110 @@
+// El Inicio no invita a vaciar lo que no tiene otra copia (E176): «Para hacer» (ParaHacer.lista.ts) y el renglón Espacio
+// (Estado.lista.ts) cuentan de la papelera solo lo que el panel de vaciar trae tildado (@paila/shared/papelera-vaciar.ts
+// `librePapelera`). Cuatro casos: todo se borra sin perder nada, casi nada, mezcla y papelera vacía. La papelera se arma a mano
+// (tests/fixtures/papelera.ts), sin ffmpeg.
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { ScanStatus, TrashSummary } from '@paila/shared/types'
+import { ponerIdioma } from '@paila/shared/idioma'
+import { comoEsta, librePapelera, type LibrePapelera } from '@paila/shared/papelera-vaciar'
+import { paraHacer, type DatosParaHacer } from '../apps/paila/ui/src/ParaHacer.lista'
+import { renglonEspacio } from '../apps/paila/ui/src/Estado.lista'
+import { papelera, type Papelera } from './fixtures/papelera'
+
+const quieta: ScanStatus = { job: null, running: false, paused: false, phase: '', found: 0, toProbe: 0, probed: 0, errors: 0, removed: 0, current: '', startedAt: null, finishedAt: null, warnings: [], pauseReason: null, waitingDisk: null, stopping: false, outcome: 'ok' }
+const resumen = (bytes: number, files: number): TrashSummary => ({ bytes, files, backups: 0, tracks: bytes, other: 0, warn: true, limit: 5e9, offline: 0 })
+const fila = (p: TrashSummary, l: LibrePapelera | null) => {
+  const d: DatosParaHacer = { papelera: p, papeleraLibre: l, respaldos: [], carpetaRespaldos: 'D:/R', carpetaOk: false, pendientes: 0, scan: quieta, version: null }
+  return paraHacer(d)[0]
+}
+const peso = (b: number) => `${Math.round(b / 1e6)} MB`
+
+ponerIdioma('es')
+afterAll(() => ponerIdioma('es'))
+
+describe('librePapelera: la misma cuenta que el panel de vaciar al abrirse', () => {
+  let p: Papelera
+  beforeEach(() => { p = papelera() })
+  afterEach(() => p.cerrar())
+  // repetidos con la misma huella que la copia que se quedó: se borran sin perder nada (el panel los trae tildados)
+  const repetidos = (n: number) => { const q = p.tema('Bib/Queda.flac', { md5: 'igual' }); p.tanda(1, Array.from({ length: n }, (_, i) => ({ rel: `Viejos/T${i}.mp3`, kept: q, md5: 'igual' }))) }
+  // versiones tuyas que PAILA reemplazó con lo de NAPIA: sin otra copia
+  const reemplazos = (n: number) => { for (let k = 1; k <= n; k++) p.reemplazo(k, `Bib/A/T${k}.mp3`, `Bib/A/T${k}.flac`, 'bandeja-1') }
+
+  it('todo se borra sin perder nada', () => {
+    repetidos(3)
+    const l = librePapelera(p.usage())
+    expect(l).toEqual({ bytes: 3000, files: 3, sinCopia: 0 })
+    expect(comoEsta(l, 3000)).toBe('todo')
+  })
+  it('casi nada (el caso del dueño: 1 de 1.250)', () => {
+    reemplazos(30); repetidos(1)
+    const l = librePapelera(p.usage())
+    expect(l).toEqual({ bytes: 1000, files: 1, sinCopia: 30 })
+    expect(comoEsta(l, 31000)).toBe('casiNada')
+  })
+  it('mezcla', () => {
+    reemplazos(3); repetidos(3)
+    const l = librePapelera(p.usage())
+    expect(l).toEqual({ bytes: 3000, files: 3, sinCopia: 3 })
+    expect(comoEsta(l, 6000)).toBe('mezcla')
+  })
+  it('papelera vacía', () => {
+    expect(librePapelera(p.usage())).toEqual({ bytes: 0, files: 0, sinCopia: 0 })
+  })
+})
+
+describe('«Para hacer»: solo invita a vaciar y promete lugar con lo que no pierde nada', () => {
+  it('todo se borra sin perder nada: invita como antes', () => {
+    const r = fila(resumen(3.2e9, 1204), { bytes: 3.2e9, files: 1204, sinCopia: 0 })
+    expect(r).toMatchObject({ libera: 3.2e9, atencion: true, acciones: ['verPapelera', 'vaciar'] })
+    expect(r.texto).toBe('La papelera ocupa **3,2 GB** (1.204 archivos). Sigue ocupando lugar hasta que la vaciás. Ya es bastante: conviene revisarla y vaciarla.')
+  })
+  it('casi nada: no invita ni promete, y el botón es mirarla', () => {
+    const r = fila(resumen(14.2e9, 1250), { bytes: 5e6, files: 1, sinCopia: 1249 })
+    expect(r).toMatchObject({ libera: 0, atencion: false, acciones: ['verPapelera'] })
+    expect(r.texto).toBe('La papelera ocupa **14,2 GB** (1.250 archivos). **1.249 archivos** no tienen otra copia en tu música: si la vaciás, se pierden. Sin perder nada se puede borrar **5 MB**.')
+    expect(r.texto).not.toContain('conviene')
+    // nada que se pueda borrar sin perder: ni lo menciona
+    expect(fila(resumen(14.2e9, 1250), { bytes: 0, files: 0, sinCopia: 1250 }).texto).toBe('La papelera ocupa **14,2 GB** (1.250 archivos). **1.250 archivos** no tienen otra copia en tu música: si la vaciás, se pierden.')
+    // uno solo, en singular
+    expect(fila(resumen(6e9, 2), { bytes: 0, files: 0, sinCopia: 1 }).texto).toContain('**1 archivo** no tiene otra copia en tu música: si la vaciás, se pierde.')
+  })
+  it('mezcla: promete solo lo que no pierde nada y sigue ofreciendo el panel (que trae tildado solo eso)', () => {
+    const r = fila(resumen(10e9, 500), { bytes: 4e9, files: 200, sinCopia: 300 })
+    expect(r).toMatchObject({ libera: 4e9, atencion: true, acciones: ['verPapelera', 'vaciar'] })
+    expect(r.texto).toBe('La papelera ocupa **10 GB** (500 archivos). **300 archivos** no tienen otra copia en tu música: si la vaciás, se pierden. Sin perder nada se puede borrar **4 GB**.')
+  })
+  it('mientras no se sabe: cuánto ocupa, sin prometer nada', () => {
+    expect(fila(resumen(14.2e9, 1250), null)).toMatchObject({ texto: 'La papelera ocupa **14,2 GB** (1.250 archivos).', libera: 0, atencion: false, acciones: ['verPapelera'] })
+  })
+  it('papelera vacía: no hay renglón', () => {
+    expect(fila({ ...resumen(0, 0), warn: false }, { bytes: 0, files: 0, sinCopia: 0 })).toBeUndefined()
+  })
+  it('en inglés', () => {
+    ponerIdioma('en')
+    expect(fila(resumen(14.2e9, 1250), { bytes: 5e6, files: 1, sinCopia: 1249 }).texto).toBe('The trash takes up **14.2 GB** (1,250 files). **1,249 files** have no other copy in your music: emptying it loses them. You can delete **5 MB** without losing anything.')
+    expect(fila(resumen(6e9, 2), { bytes: 0, files: 0, sinCopia: 1 }).texto).toContain('**1 file** has no other copy in your music: emptying it loses it.')
+    ponerIdioma('es')
+  })
+})
+
+describe('el renglón Espacio de «Cómo está tu colección»', () => {
+  const sinWav = { count: 0, saving: 0 }
+  it('todo: lo que ocupa, como antes', () => {
+    expect(renglonEspacio(sinWav, 3e9, peso, { bytes: 3e9, files: 10, sinCopia: 0 })).toMatchObject({ texto: '3000 MB en la papelera', hay: true })
+  })
+  it('mezcla: solo lo que se borra sin perder nada', () => {
+    expect(renglonEspacio(sinWav, 10e9, peso, { bytes: 4e9, files: 200, sinCopia: 300 })).toMatchObject({ texto: '4000 MB de los 10000 MB de la papelera', hay: true })
+  })
+  it('casi nada: no cuenta como lugar para hacer, y dice por qué', () => {
+    expect(renglonEspacio(sinWav, 14.2e9, peso, { bytes: 5e6, files: 1, sinCopia: 1249 })).toMatchObject({ texto: '14200 MB en la papelera, con 1.249 archivos sin otra copia', hay: false })
+    ponerIdioma('en')
+    expect(renglonEspacio(sinWav, 14.2e9, peso, { bytes: 5e6, files: 1, sinCopia: 1249 }).texto).toBe('14200 MB in the trash, with 1,249 files that have no other copy')
+    expect(renglonEspacio(sinWav, 10e9, peso, { bytes: 4e9, files: 200, sinCopia: 300 }).texto).toBe('4000 MB of the 10000 MB in the trash')
+    ponerIdioma('es')
+  })
+  it('vacía o todavía sin saber', () => {
+    expect(renglonEspacio(sinWav, 0, peso, null)).toMatchObject({ texto: 'nada grande para liberar', hay: false })
+    expect(renglonEspacio(sinWav, 2e9, peso, null)).toMatchObject({ texto: '2000 MB en la papelera', hay: true })
+  })
+})

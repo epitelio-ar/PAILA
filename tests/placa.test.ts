@@ -6,8 +6,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import { afterAll, describe, expect, it } from 'vitest'
-import { STEMS_MODEL, bajarStems, directml, placaLista, type FetchLike, type StemsFile } from '@paila/core/stems/modelo'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import { STEMS_MODEL, bajarStems, directml, motorListo, placaLista, type FetchLike, type StemsFile } from '@paila/core/stems/modelo'
 import { PLACA_SEGUNDOS, errorCorto, fechaLocal, informePlaca, sinRutas, tramo, veredicto, type PlacaInforme } from '@paila/core/stems/placa'
 import { STEMS_RATE } from '@paila/core/analysis/stems'
 
@@ -123,5 +123,32 @@ describe('bajar DirectML para la prueba', () => {
     const d = path.join(dir, 'mala')
     await expect(bajarStems(d, red(), {}, files, { bytes: dll.length, sha256: '0'.repeat(64) })).rejects.toThrow(/DirectML/)
     expect(fs.existsSync(directml(d))).toBe(false)
+  })
+
+  it('si la prueba falla o no puede poner el motor nuevo, el que ya andaba queda entero', async () => {
+    const d = path.join(dir, 'ya-andaba')
+    await bajarStems(d, red(), {}, files)
+    const motor = path.join(d, 'npm', 'node_modules', 'onnxruntime-node')
+    fs.writeFileSync(path.join(motor, 'marca.txt'), 'el de antes')
+    const elDeAntes = () => motorListo(d) && fs.existsSync(path.join(motor, 'marca.txt'))
+    await expect(bajarStems(d, red(), {}, files, { bytes: dll.length, sha256: '0'.repeat(64) })).rejects.toThrow(/DirectML/)
+    expect(elDeAntes()).toBe(true)
+    // el disco no deja poner el nuevo: vuelve el que estaba
+    const renombrar = fs.renameSync
+    let fallas = 0
+    const espia = vi.spyOn(fs, 'renameSync').mockImplementation((de, a) => { if (String(a) === motor && !fallas++) throw new Error('no se pudo'); renombrar(de, a) })
+    try { await expect(bajarStems(d, red(), {}, files, { bytes: dll.length, sha256: sha(dll) })).rejects.toThrow('no se pudo') } finally { espia.mockRestore() }
+    expect(elDeAntes()).toBe(true)
+  })
+
+  it('una bajada común que termina después no le saca DirectML.dll a la de la prueba', async () => {
+    const d = path.join(dir, 'comun-despues')
+    let soltar!: () => void
+    const espera = new Promise<void>((ok) => { soltar = ok })
+    const comun = bajarStems(d, async (url) => { const r = await red()(url); if (url === 'u/ort') await espera; return r }, {}, files)
+    await bajarStems(d, red(), {}, files, { bytes: dll.length, sha256: sha(dll) })
+    soltar()
+    await comun
+    expect(placaLista(d, dll.length)).toBe(true)
   })
 })

@@ -11,6 +11,14 @@ export function comparteAhora(c: Compartir, o: { existe: boolean; version: strin
   return !!c.carpeta && o.existe && !!o.exe && aceptaCompartir(o.version) && aceptaConexion(o.version) && !noSePuedeCompartir(c.carpeta, o.datos)
 }
 
+/**
+ * ¿Esta NAPIA pone su ícono al lado del reloj? Toda la que se ve, también con otra carpeta de datos (la prueba con personas): la
+ * pantalla promete que sigue compartiendo ahí. Las ocultas o abiertas para una captura, no: cada una le dejaba un ícono al autor
+ * (23/12). `NAPIA_CON_ICONO=1` lo pide igual, para probar el ícono.
+ */
+export const llevaIcono = (env: Record<string, string | undefined>): boolean =>
+  env.NAPIA_CON_ICONO === '1' || !(env.NAPIA_OCULTA || env.NAPIA_SNAPSHOT)
+
 export type Conexion = 'conectando' | 'ok' | 'sin'
 
 export interface DepsSegundoPlano {
@@ -24,6 +32,8 @@ export interface DepsSegundoPlano {
   salir: () => void
   /** Muestra u oculta el ícono de la bandeja, con cómo está la conexión. */
   bandeja: (visible: boolean, conexion: Conexion) => void
+  /** false: una NAPIA oculta, sin ícono (llevaIcono). Tampoco sigue sin ventana: quedaría corriendo sin que se vea ni se pueda cerrar. */
+  conIcono?: boolean
 }
 
 /** El ícono de la bandeja está mientras se comparte, con la ventana abierta o cerrada (como Discord o Spotify; el autor, 1.1.4:
@@ -53,7 +63,7 @@ export class SegundoPlano {
   }
 
   /** Pone o saca el ícono según la regla (iconoVisible): una sola llamada por cambio; quien dibuja no crea dos. */
-  icono() { this.d.bandeja(iconoVisible(this.d.comparte(), this.saliendo), this.conexion) }
+  icono() { this.d.bandeja(this.d.conIcono !== false && iconoVisible(this.d.comparte(), this.saliendo), this.conexion) }
 
   /** Cambió la conexión (la ventana abierta usa la misma): el ícono lo dice. */
   alCambiarConexion(c: Conexion) { this.conexion = c; this.icono() }
@@ -61,9 +71,12 @@ export class SegundoPlano {
   /** Cambió lo que se comparte (empezar o dejar de compartir con la ventana abierta): el ícono aparece o se va. */
   alCambiarCompartir() { this.icono() }
 
+  /** Si se cierra la ventana, ¿NAPIA sigue en la bandeja? (Si no, se cierra del todo.) */
+  get seQueda(): boolean { return !this.saliendo && this.d.conIcono !== false && this.d.comparte() }
+
   /** Se cerró la última ventana: 'bandeja' si hay algo que compartir (sigue en segundo plano), si no 'salir'. */
   alCerrarVentana(): 'bandeja' | 'salir' {
-    if (this.saliendo || !this.d.comparte()) return 'salir'
+    if (!this.seQueda) return 'salir'
     this.enBandeja = true
     void this.conectar()
     return 'bandeja'

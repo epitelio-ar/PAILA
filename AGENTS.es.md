@@ -78,6 +78,7 @@ Variables para desarrollo y pruebas:
 | `PAILA_UPDATE_FEED=http://127.0.0.1:<puerto>/` | Prende las actualizaciones contra un servidor de prueba (nunca contra GitHub). |
 | `PAILA_MEDICION=1` | Para medir velocidad (ver "Trabajo pesado"). |
 | `PAILA_IDIOMA=es|en` | Abre en ese idioma sin cambiar lo guardado. |
+| `NAPIA_COFRE_DE_PRUEBA=<carpeta de datos de NAPIA>` | Solo la NAPIA instalada guarda la cuenta de Soulseek (cifrada con la cuenta de Windows). Una de desarrollo (`electron apps/napia`) o de prueba no la guarda ni toca la config de sockseek: la cuenta que pongas vale hasta cerrarla. Para probar el guardado sin instalar: esta variable con la carpeta de datos en uso, escrita entera (con otro valor no hace nada). |
 | `NAPIA_RED_FALSA=<archivo.json>` | NAPIA y el Chequeo de PAILA usan un firewall, un tipo de red y un router inventados (ver `packages/core/sockseek/firewall-sistema.ts`): "Arreglarlo" y "Abrir la configuración de red" no tocan nada. Ejemplos en `docs/pruebas/2026-10-24-chequeo/`. |
 
 ## Ver qué hace PAILA por dentro (para agentes y gente que programa)

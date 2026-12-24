@@ -139,7 +139,7 @@
 
 /* El pie de la barra lateral (SidePie.tsx): Historial, Papelera y Configuración con su nombre, y tus discos en renglones */
 .side-pie-btn { flex: 1 1 0; min-width: 0; flex-direction: column; height: auto; padding: 6px 2px 5px; gap: 3px; }
-.side-pie-label { font-size: 11px; line-height: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-pie-label { font-size: 11px; line-height: var(--lh-ajustado); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-pie-btn .count { position: absolute; top: 3px; left: calc(50% + 11px); font-size: var(--fs-xs); white-space: nowrap; }
 .pie-discos { position: relative; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 .pie-rotulo { font-size: var(--fs-xs); letter-spacing: .12em; text-transform: uppercase; color: var(--texto-suave); padding: 0 8px 4px; }

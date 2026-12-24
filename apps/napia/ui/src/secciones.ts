@@ -29,7 +29,9 @@ export const SECCIONES: { key: Seccion; icono: IconName; readonly label: string;
 
 /** Lo que pasa con la bajada, para el indicador de la barra (en todas las secciones). null: no hay nada en la tanda. */
 export type EstadoBajada =
-  | { tipo: 'bajando'; hechos: number; total: number; lista: string; nLista: number; listas: number; preparando: boolean }
+  | { tipo: 'bajando'; hechos: number; total: number; lista: string; nLista: number; listas: number; preparando: boolean
+    /** Lo que ya bajó con la carpeta entera de un disco y falta revisar: no cuenta en `hechos` (se dice aparte). */
+    sinRevisar?: number }
   | { tipo: 'espera'; listas: number; temas: number }
   | { tipo: 'termino'; bajados: number; noConseguidos: number; listas: number }
 
@@ -39,7 +41,7 @@ export function estadoBajada(tanda: TandaEstado, status: RunStatus | null): Esta
   const items = tanda.items
   if (status?.running) {
     const i = items.findIndex((x) => x.id === status.tandaId)
-    return { tipo: 'bajando', hechos: hechosDe(status), total: status.tracks.length, lista: status.listName ?? items[i]?.list.name ?? '', nLista: i + 1, listas: items.length, preparando: !!status.preparando }
+    return { tipo: 'bajando', hechos: hechosDe(status), total: status.tracks.length, lista: status.listName ?? items[i]?.list.name ?? '', nLista: i + 1, listas: items.length, preparando: !!status.preparando, sinRevisar: status.tracks.filter((t) => t.faltaRevisar).length }
   }
   const espera = items.filter((x) => x.estado === 'espera')
   if (espera.length) return { tipo: 'espera', listas: espera.length, temas: espera.reduce((s, x) => s + (x.aBajar ?? x.list.tracks.length), 0) }
@@ -62,3 +64,10 @@ export function contadorBajando(e: EstadoBajada | null): string | null {
 
 /** La sección con que abre NAPIA: Bajando si ya está bajando o le llegó una lista (desde PAILA); si no, Buscar. */
 export const seccionInicial = (bajando: boolean, conLista: boolean): Seccion => (bajando || conLista ? 'bajando' : 'buscar')
+
+/**
+ * ¿Hay que volver a leer el historial? Solo cuando NAPIA le sumó algo (`TandaEstado.historial` cambió). Antes se releía entero con
+ * cada aviso de la tanda: más de 100 veces por archivo mientras bajaba la carpeta de un disco (E177, 22/12). Sin el número (no
+ * debería pasar), se relee como antes.
+ */
+export const hayQueReleerHistorial = (visto: number | undefined, ahora: number | undefined) => ahora === undefined || ahora !== visto

@@ -1,7 +1,7 @@
 // Huella acústica de un set entero (un enganchado, un recital): la misma de Chromaprint que tiene cada tema, pero sin el
 // tope de 120 s. Una sola lectura del archivo con ffmpeg en prioridad baja; ~10 s para una hora de WAV.
-import { spawn } from 'node:child_process'
-import { lowPriority } from '../lowpriority'
+import { motivo } from '../freno'
+import { lanzarFfmpeg } from '../sinavance'
 import { T } from './errores.textos'
 import { CHROMA_SAMPLE_RATE, Chromaprinter, chromaFilter } from './chromaprint'
 
@@ -29,8 +29,7 @@ export function setPrint(job: SetPrintJob): Promise<{ fp: Uint32Array; seconds: 
     ...(job.from ? ['-ss', String(job.from)] : []), ...(job.seconds ? ['-t', String(job.seconds)] : []),
     '-i', job.file, '-filter_complex', `[0:a:0]${pre}${chromaFilter(job.channels)}[o]`, '-map', '[o]', '-f', 's16le', 'pipe:1']
   return new Promise((resolve, reject) => {
-    const p = spawn(job.ffmpeg, args, { windowsHide: true })
-    lowPriority(p.pid)
+    const p = lanzarFfmpeg(job.ffmpeg, args, reject)
     const cp = new Chromaprinter(Number.MAX_SAFE_INTEGER / CHROMA_SAMPLE_RATE)
     const expected = ((job.seconds ?? job.duration ?? 0) / speed) * CHROMA_SAMPLE_RATE
     let samples = 0, odd: number | null = null, lastTick = 0, stderr = '', cancelled = false
@@ -51,7 +50,7 @@ export function setPrint(job: SetPrintJob): Promise<{ fp: Uint32Array; seconds: 
     p.on('close', (code) => {
       if (cancelled) return reject(new Error('Cancelado'))
       const fp = cp.finish()
-      if (code !== 0 && !fp.length) return reject(new Error(stderr.trim().split('\n').pop() || T.ffmpegCodigo(code)))
+      if (code !== 0 && !fp.length) return reject(new Error(motivo(stderr, T.ffmpegCodigo(code))))
       resolve({ fp, seconds: samples / CHROMA_SAMPLE_RATE })
     })
   })

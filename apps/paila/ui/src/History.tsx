@@ -12,6 +12,7 @@ import { papeleraCambio } from './papelera'
 import { useAlCambiarCambios } from './hooks/useChanges'
 import HistoryVolver from './HistoryVolver'
 import { AvisoCadena, X, botonCadena, extraResultado, preguntaCadena } from './historialCadena'
+import { borradosAlDeshacer, soloBorrados } from './noVuelven'
 import { TemaFicha } from './ficha'
 import { T } from './History.textos'
 
@@ -58,9 +59,9 @@ const alDeshacer = (k: HistoryKind): ComoDeshacer => (k === 'reemplazo' || k ===
 const queHace = (e: HistoryEntry) => e.kind === 'aplicar' ? X.cAplicar : e.kind === 'tags' ? T.cTags(T.temas(e.files)) : e.kind === 'playlist' ? T.cPlaylist : e.kind === 'pedido' ? T.cPedido : e.kind === 'juntadas' ? T.cJuntadas : e.kind === 'traidas' ? T.cTraidas : e.kind === 'papelera' || e.kind === 'limpieza' ? T.cPapelera : e.kind === 'organizar' ? T.cOrganizar : e.kind === 'bandeja' ? T.cBandeja : e.kind === 'comprimido' ? T.cComprimido : e.kind === 'separar' ? T.cSeparar : e.kind === 'carpetas' ? T.cCarpetas : T.cOtro
 
 /** Cómo se deshace una tanda: lo mismo acá y en el "Deshacer lo último" de arriba (ChangesBar), para que pregunten igual. */
-export function comoDeshacer(e: HistoryEntry): { boton: string; si: string; pregunta: string; aviso: string; deshacer: ComoDeshacer; restaura: boolean } {
+export function comoDeshacer(e: HistoryEntry): { boton: string; si: string; pregunta: string; aviso: string; deshacer: ComoDeshacer; restaura: boolean; noVuelven: number } {
   const boton = undoLabel(e.kind)
-  return { boton, si: T.siHacer(boton), pregunta: T.pregunta(boton), aviso: queHace(e), deshacer: alDeshacer(e.kind), restaura: boton === T.restaurar }
+  return { boton, si: T.siHacer(boton), pregunta: T.pregunta(boton), aviso: queHace(e), deshacer: alDeshacer(e.kind), restaura: boton === T.restaurar, noVuelven: e.borrados ?? 0 }
 }
 
 function dayOf(iso: string): string {
@@ -145,15 +146,16 @@ export default function History({ onChanged }: { onChanged: () => void }) {
   }
   const undoElegidas = async () => {
     setBusy(true); setMsg(null); setRes(null)
-    let hechos = 0
+    let hechos = 0, borrados = 0, tapasSinCarpeta = 0
     const fallados: { rel: string; error: string }[] = []
     try {
       for (const e of aDeshacer) {
         const r = await window.paila.historyUndoCadena(e.kind, e.id)
         hechos += r.done; fallados.push(...r.failed)
+        borrados += r.borrados ?? 0; tapasSinCarpeta += r.tapasSinCarpeta ?? 0
         if (r.failed.length) break // nada a medias: las más viejas esperan
       }
-      setRes({ hechos: T.seDeshizoEn(T.temas(hechos)), fallados })
+      setRes({ hechos: T.seDeshizoEn(T.temas(hechos)) + extraResultado({ borrados, tapasSinCarpeta }), fallados })
       toast(fallados.length ? T.deshizoParte : T.deshizoListo, fallados.length ? 'info' : 'ok')
       setElegidas(new Set()); onChanged()
     } catch (err) { setMsg(clean(err)) } finally { setBusy(false); await load() }
@@ -168,7 +170,7 @@ export default function History({ onChanged }: { onChanged: () => void }) {
       {res && <Resultado r={res} />}
       {elegidas.size > 0 && (
         <div className="actionbar">
-          <ConfirmarBoton disabled={busy || !aDeshacer.length} onSi={undoElegidas} deshacer="atras" si={T.siHacer(todasRestauran ? T.restaurar : T.deshacer)}
+          <ConfirmarBoton disabled={busy || !aDeshacer.length} onSi={undoElegidas} deshacer="atras" noVuelven={borradosAlDeshacer(aDeshacer, list ?? [])} si={T.siHacer(todasRestauran ? T.restaurar : T.deshacer)}
             pregunta={T.preguntaElegidos(todasRestauran ? T.restaurar : T.deshacer)} aviso={arrastra ? <span className="small">{X.tambien(arrastra)}</span> : undefined}>{busy ? T.deshaciendo : (todasRestauran ? T.restaurarElegidos : T.deshacerElegidos)(n(aDeshacer.length))}</ConfirmarBoton>
           <button className="link small" onClick={() => setElegidas(new Set())}>{T.quitarEleccion}</button>
         </div>
@@ -189,13 +191,14 @@ export default function History({ onChanged }: { onChanged: () => void }) {
                   <span className={`pill ${KIND[e.kind].pill}`} style={{ marginLeft: 0 }} title={KIND[e.kind].help}>{KIND[e.kind].label}</span>
                   <b className="hist-sum">{e.summary}</b>
                   <span className="muted small">{/* fechaHora: en castellano, 16:39 y no «04:39 p. m.» (como en la barra de arriba; pasada de diseño, 13/12) */}{fechaHora(e.at, { hour: '2-digit', minute: '2-digit' })}</span>
-                  {e.undone && <Pildora title={T.deshechoTip}>{T.deshechoPil}</Pildora>}
+                  {e.undone && <Pildora title={e.borrados ? T.deshechoMenosTip : T.deshechoTip}>{T.deshechoPil}</Pildora>}
                   <span className="push-right" />
                   <button className="link" aria-label={open === k ? T.ocultar : T.ver} title={open === k ? T.ocultar : T.ver} onClick={() => toggle(e)}><Icon name="chevron" size={13} className={open === k ? 'abierto' : ''} /></button>
                   {!e.undone && !e.canUndo && <span className="muted small" title={e.whyNot ?? ''}>{T.noSePuede} <span className="info">ⓘ</span></span>}
                 </div>
                 {!e.undone && e.whyNot && <div className="hist-note muted small">{e.whyNot}</div>}
-                {e.note && <div className="hist-note"><span className="warn-inline small"><Icon name="alert" size={13} className="ic-inline" /> {e.note}</span></div>}
+                {/* «N archivos no vuelven», solo, es un dato: sin el triángulo de aviso (D229) */}
+                {e.note && soloBorrados(e) ? <div className="hist-note small"><Icon name="trash" size={13} className="ic-inline" /> {e.note}</div> : e.note && <div className="hist-note"><span className="warn-inline small"><Icon name="alert" size={13} className="ic-inline" /> {e.note}</span></div>}
                 {e.backups?.map((b) => (
                   <div key={b.dir} className="hist-note muted small">
                     {(b.op === 'deshacer-tags' ? T.respaldoDeshacer : b.light ? T.respaldo : T.respaldoCompleto)(bytes(b.bytes))} <span title={b.dir}>{b.dir}</span>{' '}
@@ -209,9 +212,9 @@ export default function History({ onChanged }: { onChanged: () => void }) {
                   <div className="hist-detail">
                     {!e.undone && e.canUndo && (
                       <div className="row">
-                        {e.cadena?.length ? <ConfirmarBoton variant="ghost" size="sm" disabled={busy} onSi={() => undo(e)} deshacer="atras" si={T.siHacer(T.deshacer)}
+                        {e.cadena?.length ? <ConfirmarBoton variant="ghost" size="sm" disabled={busy} onSi={() => undo(e)} deshacer="atras" noVuelven={borradosAlDeshacer([e], list ?? [])} si={T.siHacer(T.deshacer)}
                           pregunta={preguntaCadena(e)} aviso={<AvisoCadena e={e} queHace={queHace(e)} />}>{working === k ? T.deshaciendo : botonCadena(e)}</ConfirmarBoton>
-                          : <ConfirmarBoton variant="ghost" size="sm" disabled={busy} onSi={() => undo(e)} deshacer={alDeshacer(e.kind)} si={T.siHacer(undoLabel(e.kind))}
+                          : <ConfirmarBoton variant="ghost" size="sm" disabled={busy} onSi={() => undo(e)} deshacer={alDeshacer(e.kind)} noVuelven={e.borrados} si={T.siHacer(undoLabel(e.kind))}
                           pregunta={T.pregunta(undoLabel(e.kind))} aviso={<span className="small">{queHace(e)}</span>}>{working === k ? T.deshaciendo : undoLabel(e.kind)}</ConfirmarBoton>}
                       </div>
                     )}

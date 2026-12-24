@@ -76,9 +76,9 @@ export async function silencePass(lib: Library, run: AnalysisRunner, ffmpeg: str
       const was = await guard.ok(r.id, r.root_id)
       if (was !== 'ok') return was === 'retry' ? 'retry' : false
       pending.push({ id: r.id, s })
-    } catch {
+    } catch (e) {
       // disco o archivo que no está: no se marca (core/readguard.ts); un error del archivo, después de varios intentos
-      const what = await guard.failed(r.id, r.root_id, file)
+      const what = await guard.failed(r.id, r.root_id, file, e)
       if (what === 'stop') return false
       if (what === 'retry') return 'retry'
       if (what === 'mark') { lib.status.errors++; pending.push({ id: r.id, s: null }) } // se intentó: no reintentar en cada arranque

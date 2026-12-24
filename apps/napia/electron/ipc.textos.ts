@@ -17,6 +17,22 @@ export const T = textos({
   comoArreglarlo: { es: ' Abajo está cómo arreglarlo (una sola vez).', en: ' Below is how to fix it (just once).' },
   sinSockseek: { es: 'No encontramos sockseek en esta compu.', en: 'Couldn\'t find sockseek on this computer.' },
   confirmaCarpeta: { es: 'Primero confirmá dónde guardar lo que baje (paso 2).', en: 'First confirm where to save what you download (step 2).' },
+  cierreRoto: {
+    es: (causa: string) => `Hubo un problema al cerrar la lista${causa}. Si falta algo, volvé a bajarla.`,
+    en: (causa: string) => `There was a problem closing the list${causa}. If something is missing, download it again.`,
+  },
+  noArranco: {
+    es: (causa: string) => `La lista no pudo empezar${causa}. Probá de nuevo con «Otra vez».`,
+    en: (causa: string) => `The list couldn't start${causa}. Try again with “Again”.`,
+  },
+  sinLugar: { es: ': no queda lugar en el disco', en: ': the disk is full' },
+  sinPermiso: { es: ': Windows no deja escribir en la carpeta, o la tiene tomada otro programa', en: ": Windows won't allow writing to the folder, or another program is using it" },
+  sinCarpeta: { es: ': no se encuentra la carpeta o el disco', en: ": the folder or disk can't be found" },
+  sinAjustes: {
+    es: 'Otro programa tiene tomados los ajustes de NAPIA.',
+    en: "Another program is using NAPIA's settings.",
+  },
+  sigueAlLeer: { es: 'Apenas se puedan leer, sigue sola.', en: 'It will continue on its own as soon as they can be read.' },
   seCerro: { es: 'Se cerró NAPIA.', en: 'NAPIA was closed.' },
   sigoSola: { es: (min: number) => `Vuelvo a probar sola en ${min === 1 ? '1 minuto' : `${min} minutos`}.`, en: (min: number) => `I'll try again on my own in ${min === 1 ? '1 minute' : `${min} minutes`}.` },
   guardarFaltan: { es: 'Guardar lo que no se encontró', en: 'Save what wasn\'t found' },
@@ -58,4 +74,10 @@ export const T = textos({
 export const problemas = {
   routerTrabado: (freno: boolean) => `${T.seCorto} ${freno ? T.siSeRepite : T.sinFreno}`,
   noConecta: (freno: boolean) => `${T.noConecta}${freno ? T.comoArreglarlo : ` ${T.sinFreno}`}`,
+}
+
+/** La causa de un error, para la persona: lo de Node («EPERM: operation not permitted, unlink 'C:\\…'») queda solo en el registro de fallas. */
+export function causaDe(e: unknown): string {
+  const c = (e as NodeJS.ErrnoException | null)?.code
+  return c === 'ENOSPC' ? T.sinLugar : c === 'EPERM' || c === 'EACCES' || c === 'EBUSY' || c === 'EROFS' ? T.sinPermiso : c === 'ENOENT' || c === 'ENOTDIR' || c === 'EEXIST' ? T.sinCarpeta : ''
 }

@@ -268,9 +268,7 @@ const api: Omit<PailaApi, keyof AnalisisSoloApi | keyof FlacNocheApi | keyof Not
     return () => { ipcRenderer.removeListener('intensity', l) }
   },
   pendingChanges: () => ipcRenderer.invoke('changes:list'),
-  discardChanges: (ids) => ipcRenderer.invoke('changes:discard', ids),
   tapaPendiente: (id) => ipcRenderer.invoke('changes:tapa', id),
-  applyChanges: (ids, opts) => ipcRenderer.invoke('changes:apply', ids, opts),
   changeBatches: () => ipcRenderer.invoke('changes:batches'),
   undoBatch: (id) => ipcRenderer.invoke('changes:undo', id),
   history: () => ipcRenderer.invoke('history:list'),
@@ -304,6 +302,7 @@ const api: Omit<PailaApi, keyof AnalisisSoloApi | keyof FlacNocheApi | keyof Not
   },
   diagnosticPreview: () => ipcRenderer.invoke('diag:preview'),
   diagnosticSave: () => ipcRenderer.invoke('diag:save'),
+  onAudioCambio: (cb) => { const l = (_e: unknown, id: number) => cb(id); ipcRenderer.on('audio:cambio', l); return () => { ipcRenderer.removeListener('audio:cambio', l) } },
   onRoots: (cb) => { const listener = (_e: unknown, r: RootInfo[]) => cb(r); ipcRenderer.on('roots:update', listener); return () => { ipcRenderer.removeListener('roots:update', listener) } },
   onScanStatus: (cb) => {
     const listener = (_e: unknown, s: ScanStatus) => cb(s)

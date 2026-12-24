@@ -153,7 +153,7 @@ export const T = textos({
     en: (saliente: boolean, otro: S, lista: S) => `"Improve playlist" ${saliente ? 'swapped it for' : 'put it in place of'} track #${otro} in playlist ${lista}`,
   },
   historial: { es: 'Historial de cambios', en: 'Change history' },
-  historialAyuda: { es: 'Todo lo que PAILA hizo sobre este archivo. Cada cambio se puede deshacer desde el Historial.', en: 'Everything PAILA did to this file. Every change can be undone from History.' },
+  historialAyuda: { es: 'Todo lo que PAILA hizo sobre este archivo. Cada cambio se puede deshacer desde el Historial, menos borrarlo para siempre.', en: 'Everything PAILA did to this file. Every change can be undone from History, except deleting it for good.' },
   cambiosHistorial: { es: 'Cambios en el historial', en: 'Changes in History' },
   operacionesDiario: { es: 'Operaciones registradas en el diario', en: 'Operations in the journal' },
   diario: { es: (op: S, fase: S) => `diario: ${op}, fase ${fase}`, en: (op: S, fase: S) => `journal: ${op}, phase ${fase}` },

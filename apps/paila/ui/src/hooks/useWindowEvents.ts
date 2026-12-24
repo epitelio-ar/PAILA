@@ -18,9 +18,10 @@ export function useWindowEvents(onDropFiles: () => void, onDropList: (path: stri
       if (r.items.length) toast(tr({ es: 'La última vez PAILA se cerró de golpe. Revisó lo que quedó a medias: mirá el aviso en Inicio.', en: 'PAILA closed suddenly last time. It checked what was left half done: see the notice on Home.' }), r.items.some((i) => i.result === 'revisar') ? 'error' : 'info')
     }).catch(() => {})
   }, [])
-  // Volvió un disco que tenía algo a medias: PAILA lo resolvió sin cerrarse
+  // Volvió un disco que tenía algo a medias: PAILA lo resolvió sin cerrarse, o no lo pudo terminar (n = 0) y sigue probando
   useEffect(() => window.paila.onRecovery((r, n) => {
-    toast(tr({ es: `Volvió un disco que tenía algo a medias: PAILA revisó ${n === 1 ? 'una cosa' : `${n} cosas`}. Mirá el aviso en Inicio.`, en: `A disk that had something half done is back: PAILA checked ${n === 1 ? 'one thing' : `${n} things`}. See the notice on Home.` }), r.items.some((i) => i.result === 'revisar') ? 'error' : 'info')
+    if (!n) { toast(tr({ es: 'Algo quedó a medias y PAILA no lo pudo terminar. Vuelve a probar sola: mirá el motivo en Inicio.', en: "Something was left half done and PAILA couldn't finish it. It keeps trying on its own: see why on Home." }), 'error'); return }
+    toast(tr({ es: `PAILA terminó de revisar ${n === 1 ? 'algo que había quedado' : `${n} cosas que habían quedado`} a medias. Mirá el aviso en Inicio.`, en: `PAILA finished checking ${n === 1 ? 'something that was' : `${n} things that were`} left half done. See the notice on Home.` }), r.items.some((i) => i.result === 'revisar') ? 'error' : 'info')
   }), [])
 
   // Arrastrar archivos, carpetas o ZIP a la ventana: van a la Bandeja para emparejarlos con la biblioteca (una lista, a "Traer una lista").

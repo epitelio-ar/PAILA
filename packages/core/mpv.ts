@@ -187,6 +187,8 @@ export class Saltos {
     this.pendiente = s; this.esReintento = false
     this.programar(this.o.respiroMs ?? 60)
   }
+  /** Lo pedido sale ahora, sin el respiro (si mpv puede saltar). */
+  ya() { if (!this.esReintento) { this.cancelar(); void this.disparar() } }
   /** Empieza a cargar otro tema, se paró o se cerró mpv: los saltos esperan y los del tema anterior no van. */
   cargando() { this.listo = false; this.pendiente = null; this.esReintento = false; this.cancelar() }
   /** mpv no puede saltar por ahora (empezó o terminó un archivo): lo pedido espera, no se tira. */

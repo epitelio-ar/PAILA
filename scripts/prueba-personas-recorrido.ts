@@ -62,7 +62,8 @@ try {
   // que, al salir de una pantalla y volver, lo encontrado ya no estaba.
   let rehizo = 0
   const busquedas = { repetidos: 0, tapas: 0 }
-  const aplicar = async () => { await app.js('void window.paila.applyChanges().then((r) => { window.__aplicado = r })'); await esperarTrabajos(); return app.js<{ partes: Record<string, number>; failed: unknown[] }>('window.__aplicado') }
+  // la app ya no aplica «todo» sin lista: se pide la lista y se manda entera (lo que no falló ni quedó sin tildar), como una pantalla
+  const aplicar = async () => { await app.js('void window.paila.pendingChanges().then((l) => window.paila.applyChanges(l.filter((c) => !c.error && !c.sinTildar))).then((r) => { window.__aplicado = r })'); await esperarTrabajos(); return app.js<{ partes: Record<string, number>; failed: unknown[] }>('window.__aplicado') }
   const enLista = (campo: string) => app.js<number>(`window.paila.pendingChanges().then((l) => l.filter((c) => c.field === '${campo}' && !c.error).length)`)
 
   // 2. repetidos: lo que la pantalla deja tildado de fábrica (sin las Versiones ni lo "para decidir vos"), sumado a la lista
@@ -166,7 +167,7 @@ try {
   await esperarTrabajos()
   await app.js('void window.paila.gainPlan().catch(() => {})')
   await esperarTrabajos()
-  const parejo = await app.js<number>(`(async () => { const k = await window.paila.gainStage(false); if (k) void window.paila.applyChanges(); return k })()`)
+  const parejo = await app.js<number>(`(async () => { const k = await window.paila.gainStage(false); if (k) void window.paila.pendingChanges().then((l) => window.paila.applyChanges(l.filter((c) => !c.error && !c.sinTildar))); return k })()`)
   ok(parejo > 0, `volumen parejo en ${parejo} temas`)
   if (parejo > 0) await esperarTarea('volumen')
   // nada a medias antes de cerrar (si no, PAILA pregunta "¿Frenar y cerrar?")

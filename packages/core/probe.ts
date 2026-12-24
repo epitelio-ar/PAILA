@@ -1,17 +1,20 @@
 // Lectura de formato y tags con ffprobe.
-import { execFile } from 'node:child_process'
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { textos } from '@paila/shared/idioma'
+import { sondear } from './sonda'
 
-// Por qué no se pudo leer un archivo (se guarda con el tema y se ve en la tabla y la ficha).
+// Por qué no se pudo leer un archivo (se guarda con el tema y se ve en la tabla y la ficha). Los de ffprobe: core/sonda.ts.
 const T = textos({
-  fallo: { es: 'ffprobe falló', en: 'ffprobe failed' },
-  respuesta: { es: 'Respuesta inválida de ffprobe', en: 'Invalid response from ffprobe' },
   sinAudio: { es: 'El archivo no tiene audio', en: 'The file has no audio' },
 })
+
+/** El archivo se leyó bien y no trae ninguna pista de sonido: por dentro no es música. Se reconoce por el tipo, no por el texto. */
+export class SinSonido extends Error {
+  constructor() { super(T.sinAudio); this.name = 'SinSonido' }
+}
 
 const require = createRequire(import.meta.url)
 
@@ -74,35 +77,32 @@ export interface ProbeResult {
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : null }
 const str = (v: unknown) => (v == null || String(v).trim() === '' ? null : String(v).trim())
 
-export function probe(ffprobe: string, file: string): Promise<ProbeResult> {
-  const args = ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', '-select_streams', 'a:0', file]
-  return new Promise((resolve, reject) => {
-    execFile(ffprobe, args, { maxBuffer: 16 * 1024 * 1024, windowsHide: true }, (err, out, stderr) => {
-      if (err) return reject(new Error(String(stderr || err.message).trim().split('\n').pop() || T.fallo))
-      let j
-      try { j = JSON.parse(out) } catch { return reject(new Error(T.respuesta)) }
-      const s = (j.streams || [])[0]
-      if (!s) return reject(new Error(T.sinAudio))
-      const f = j.format || {}
-      const tags: Record<string, string> = {}
-      for (const src of [f.tags, s.tags]) if (src) for (const [k, v] of Object.entries(src)) tags[k.toLowerCase()] = String(v)
-      const fmtBits: Record<string, number> = { s16: 16, s16p: 16, s32: 24, s32p: 24, u8: 8 }
-      const lossy = /^(mp3|aac|vorbis|opus|wma)/.test(s.codec_name || '')
-      resolve({
-        codec: str(s.codec_name),
-        sampleRate: num(s.sample_rate),
-        bits: lossy ? null : num(s.bits_per_raw_sample) ?? num(s.bits_per_sample) ?? fmtBits[s.sample_fmt] ?? null,
-        channels: num(s.channels),
-        kbps: (() => { const b = num(s.bit_rate) ?? num(f.bit_rate); return b ? Math.round(b / 1000) : null })(),
-        duration: (() => { const d = num(s.duration) ?? num(f.duration); return d ? Math.round(d * 10) / 10 : null })(),
-        artist: str(tags.artist),
-        albumArtist: str(tags.album_artist ?? tags.albumartist ?? tags['album artist']),
-        title: str(tags.title),
-        album: str(tags.album),
-        track: str(tags.track ?? tags.tracknumber),
-        year: str((tags.date ?? tags.year ?? '').slice(0, 4)),
-        genre: str(tags.genre),
-      })
-    })
-  })
+/**
+ * Lee formato y tags. Si ffprobe deja de responder, tira `SinAvance` (core/sinavance.ts): no es un error del archivo. Si lo frenó
+ * PAILA (core/freno.ts), el error dice «por dentro no es…»; si no trae sonido, `SinSonido`.
+ */
+export async function probe(ffprobe: string, file: string): Promise<ProbeResult> {
+  const j = await sondear(ffprobe, file, ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', '-select_streams', 'a:0'], { ffmpeg: findFfmpeg })
+  const s = (j.streams || [])[0]
+  if (!s) throw new SinSonido()
+  const f = j.format || {}
+  const tags: Record<string, string> = {}
+  for (const src of [f.tags, s.tags]) if (src) for (const [k, v] of Object.entries(src)) tags[k.toLowerCase()] = String(v)
+  const fmtBits: Record<string, number> = { s16: 16, s16p: 16, s32: 24, s32p: 24, u8: 8 }
+  const lossy = /^(mp3|aac|vorbis|opus|wma)/.test(s.codec_name || '')
+  return {
+    codec: str(s.codec_name),
+    sampleRate: num(s.sample_rate),
+    bits: lossy ? null : num(s.bits_per_raw_sample) ?? num(s.bits_per_sample) ?? fmtBits[s.sample_fmt ?? ''] ?? null,
+    channels: num(s.channels),
+    kbps: (() => { const b = num(s.bit_rate) ?? num(f.bit_rate); return b ? Math.round(b / 1000) : null })(),
+    duration: (() => { const d = num(s.duration) ?? num(f.duration); return d ? Math.round(d * 10) / 10 : null })(),
+    artist: str(tags.artist),
+    albumArtist: str(tags.album_artist ?? tags.albumartist ?? tags['album artist']),
+    title: str(tags.title),
+    album: str(tags.album),
+    track: str(tags.track ?? tags.tracknumber),
+    year: str((tags.date ?? tags.year ?? '').slice(0, 4)),
+    genre: str(tags.genre),
+  }
 }

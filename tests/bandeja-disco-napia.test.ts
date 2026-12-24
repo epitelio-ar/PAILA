@@ -193,7 +193,7 @@ describe('cuatro pedidos que trababan la ventana', () => {
     albums.toWanted(new Wanted(d), [todos[0].key])
     expect(report).not.toHaveBeenCalled()
     const ipc = leer('apps/paila/electron/ipc/albums.ts')
-    expect(ipc).toMatch(/pedido\('albums:report', \(\) => check\(\)\.reportLuego\(breather\(30\)\)\)/)
+    expect(ipc).toMatch(/guardarPorMarcaLuego\(c\.lib\.db, \(\) => check\(\)\.reportLuego\(breather\(30\)\)[\s\S]*const informe = async \(\) => \{ const s = await segunInternet\(\)[\s\S]*pedido\('albums:report', informe\)/)
   })
   it('want:list espera los nombres oficiales en el hilo antes de armar la lista', () => {
     expect(leer('apps/paila/electron/ipc/inbox.ts')).toMatch(/pedido\('want:list', async \(_e[^)]*\) => \{\s*await wanted\.official\?\.alDia\?\.\(\)/)

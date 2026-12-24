@@ -1,5 +1,5 @@
 // Chequeos previos del motor de operaciones, para toda la tanda antes de tocar el primer archivo: candado, discos
-// conectados, espacio libre, sample packs, archivos que cambiaron desde la vista previa y destinos repetidos u ocupados.
+// conectados, espacio libre, sample packs, temas con algo sin terminar, archivos que cambiaron desde la vista previa y destinos repetidos u ocupados.
 // Lo que afecta a toda la tanda la frena entera; lo que afecta a un archivo lo saltea con el motivo.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -7,6 +7,7 @@ import type { Db } from '../db'
 import type { OpLock } from '../oplock'
 import { kindFor, type Rule } from '../collections'
 import { mountOf } from '../volumes'
+import { retenido } from '../journal'
 import type { Step, StepFailure } from './types'
 import { num, textos } from '@paila/shared/idioma'
 
@@ -23,6 +24,10 @@ export const T = textos({
     en: (need: string, free: string) => `Not enough space on the disk: ${need} needed and ${free} free. Nothing was touched`,
   },
   samples: { es: 'Los sample packs no se tocan', en: "Sample packs aren't touched" },
+  sinTerminar: {
+    es: 'Con este tema quedó algo a medias y PAILA lo está terminando sola: probá de nuevo en un rato',
+    en: 'Something with this track was left half done and PAILA is finishing it on its own: try again in a while',
+  },
   noEsta: { es: 'El archivo ya no está', en: "The file isn't there anymore" },
   cambio: { es: 'Cambió desde la vista previa: revisalo de nuevo', en: 'It changed since the preview: check it again' },
   mismoLugar: { es: 'Otro archivo de esta tanda va al mismo lugar', en: 'Another file in this batch goes to the same place' },
@@ -94,7 +99,7 @@ export function precheck<D>(db: Db, steps: Step<D>[], deps: CheckDeps): Checked<
     if (!r) { r = db.prepare('SELECT rel_prefix AS rel, kind FROM rules WHERE root_id = ?').all(rootId) as unknown as Rule[]; rulesOf.set(rootId, r) }
     return r
   }
-  const seen = new Set<string>()
+  const seen = new Set<string>(), ocupado = retenido(db, deps.rootPath)
   for (const s of steps) {
     const skip = (error: string) => out.failed.push({ step: s, error })
     // Regla del producto: los sample packs nunca se mueven, renombran, reemplazan ni borran, venga de donde venga el pedido
@@ -108,6 +113,8 @@ export function precheck<D>(db: Db, steps: Step<D>[], deps: CheckDeps): Checked<
       if (k === 'produccion') { skip(T.aSamples); continue }
       if (k === 'excluir') { skip(T.aExcluida); continue }
     }
+    // algo quedó a medias con este tema o con uno de estos archivos: primero se termina eso (va antes de mirar si el archivo está)
+    if (ocupado.tema(s.fileId) || ocupado.archivo(absOf(deps, s, s.src)) || (s.dst != null && ocupado.archivo(absOf(deps, s, s.dst)))) { skip(T.sinTerminar); continue }
     if (s.size != null) {
       const a = absOf(deps, s, s.src)
       let st: fs.Stats | null = null

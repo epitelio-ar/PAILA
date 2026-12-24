@@ -3,7 +3,7 @@
 // límites quedan dentro de lo razonable; y a sockseek solo se le pasa algo si sabe compartir (desde 3.1.0-napia.5).
 // Lo que hace sockseek con eso (índice, búsquedas, subidas, pausa) lo prueba compartir.patch (NapiaShareTests).
 import { describe, expect, it } from 'vitest'
-import { argsCompartir, COMPARTIR_FABRICA, compartirDe, leerSubidas, noSePuedeCompartir, podarSubidas, subidasDeLaSemana } from '@paila/core/sockseek/compartir'
+import { argsCompartir, COMPARTIR_FABRICA, compartirDe, leerSubidas, noSePuedeCompartir, subidasDeLaSemana } from '@paila/core/sockseek/compartir'
 import { aceptaCompartir } from '@paila/core/sockseek/config'
 
 const datos = ['C:\\Users\\ana\\AppData\\Roaming\\NAPIA', 'C:\\Users\\ana\\AppData\\Roaming\\PAILA']
@@ -59,13 +59,20 @@ describe('compartir en Soulseek', () => {
     expect(s).toHaveLength(4)
     expect(subidasDeLaSemana(s, ahora)).toEqual({ temas: 2, bytes: 5140530 + 2777043 })
     expect(subidasDeLaSemana([], ahora).temas).toBe(0)
-    // se achica a lo de los últimos 30 días (y saca lo roto)
-    expect(podarSubidas(texto, ahora)).toBe('2026-12-13T20:00:00Z\t5140530\tMusica\\Zamba.mp3\n2026-12-10T08:00:00Z\t2777043\tMusica\\Italy.mp3\n2026-12-01T08:00:00Z\t100\tMusica\\viejo.mp3\n')
-    expect(podarSubidas('2026-12-13T20:00:00Z\t1\tx\n', ahora)).toBeNull()
+  })
+
+  it('el registro no se achica por antigüedad (D215): renglones de 31, 90 y 400 días quedan, y la semana da lo mismo', async () => {
+    const ahora = Date.parse('2026-12-13T21:00:00Z')
+    const iso = (d: number) => new Date(ahora - d * 24 * 3600_000).toISOString().replace(/\.\d{3}Z$/, 'Z')
+    const texto = [1, 31, 90, 400].map((d, i) => `${iso(d)}\t${100 + i}\tMusica\\${i}.mp3`).join('\n') + '\n'
+    const s = leerSubidas(texto)
+    expect(s.map((x) => x.bytes)).toEqual([100, 101, 102, 103])
+    expect(subidasDeLaSemana(s, ahora)).toEqual({ temas: 1, bytes: 100 })
+    expect(await import('@paila/core/sockseek/compartir')).not.toHaveProperty('podarSubidas')
   })
 })
 
-// El autor (18/12): «fijate si hay problemas de seguirdad o demas, al compartir archivos por ej». Compartiendo F:\Música entraban
+// El autor (18/12): «fijate si hay problemas de seguirdad o demas, al compartir archivos por ej». Compartiendo toda la carpeta de música entraban
 // «_PAILA» (papelera y respaldos), los inéditos, la producción, proyectos de Ableton y notas de voz. sockseek 3.1.0-napia.12
 // (compartir-fuera.patch) saltea lo fijo y lee --share-exclude; NAPIA le pasa las carpetas que PAILA marcó privadas.
 describe('lo que nunca se comparte', () => {
@@ -110,6 +117,7 @@ describe('lo que nunca se comparte', () => {
   it('NAPIA escribe la lista antes de prender el servidor, y si la base no se leyó la borra', () => {
     const t = require('node:fs').readFileSync('apps/napia/electron/compartir.ts', 'utf8') as string
     expect(t).toMatch(/argsCompartir\(leer\(\), pausa\(\), version, datos\(\), registro\(\), escribirFuera\(\)\)/)
-    expect(t).toMatch(/if \(r\) fs\.writeFileSync\(fuera\(\)[^]*else fs\.rmSync\(fuera\(\)/)
+    const p = require('node:fs').readFileSync('apps/napia/electron/privadas.ts', 'utf8') as string // escribirFuera vive ahí desde la tercera revisión de D215
+    expect(p).toMatch(/if \(r\) fs\.writeFileSync\(fuera\(\)[^]*else fs\.rmSync\(fuera\(\)/)
   })
 })

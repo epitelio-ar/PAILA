@@ -15,6 +15,8 @@ const T = textos({
   abrirPailaTip: { es: 'Abre PAILA: su Bandeja revisa lo que baja NAPIA', en: 'Opens PAILA: its Inbox checks what NAPIA downloads' },
   bajando: { es: (h: string, t: string) => `Bajando ${h} de ${t}`, en: (h: string, t: string) => `Downloading ${h} of ${t}` },
   preparando: { es: 'Empezando…', en: 'Starting…' },
+  // la carpeta entera de un disco: lo que ya bajó y falta revisar no cuenta en «Bajando x de y» (se dice aparte)
+  sinRevisar: { es: (k: number) => (k === 1 ? '1 bajado sin revisar' : `${n(k)} bajados sin revisar`), en: (k: number) => `${n(k)} downloaded, not checked` },
   listaDe: { es: (a: string, b: string) => `lista ${a} de ${b}`, en: (a: string, b: string) => `list ${a} of ${b}` },
   espera: { es: (l: number) => `${cant(l, 'lista', 'listas')} para bajar`, en: (l: number) => `${cant(l, 'list', 'lists')} to download` },
   esperaTemas: { es: (t: number) => cant(t, 'tema', 'temas'), en: (t: number) => cant(t, 'track', 'tracks') },
@@ -73,6 +75,7 @@ export function Indicador({ e, onIr }: { e: EstadoBajada; onIr: () => void }) {
       {e.tipo === 'bajando' && <>
         <b>{e.preparando && !e.hechos ? T.preparando : T.bajando(n(e.hechos), n(e.total))}</b>
         <Barra value={e.total ? (e.hechos / e.total) * 100 : null} />
+        {!!e.sinRevisar && <span className="muted small">{T.sinRevisar(e.sinRevisar)}</span>}
         <span className="muted small dos-renglones">«{e.lista}»{e.listas > 1 ? ` · ${T.listaDe(n(e.nLista), n(e.listas))}` : ''}</span>
       </>}
       {e.tipo === 'espera' && <>

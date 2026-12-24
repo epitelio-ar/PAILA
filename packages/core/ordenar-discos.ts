@@ -7,7 +7,7 @@ import path from 'node:path'
 import { visible, type Db } from './db'
 import { albumDisc, albumKey, realAlbum, type AlbumGroup, type AlbumTrack } from './albums'
 import type { AlbumCheck } from './albumrun'
-import { normalize } from './dupnames'
+import { sinLoQueTenes, yaAnotado } from './falta-del-disco'
 import { fold } from './names'
 import { conFuturo } from './organizer-futuro'
 import { folderArtistOf, type TagRow } from './organizer'
@@ -61,18 +61,10 @@ export function discosQueSeJuntan(db: Db): AlbumGroup[] {
   return out.sort((a, b) => a.tracks.length - b.tracks.length || a.artist.localeCompare(b.artist, 'es') || a.album.localeCompare(b.album, 'es'))
 }
 
-/** Lo que ya está anotado para conseguir (o lo ignoraste): no se vuelve a ofrecer. */
-function yaAnotados(db: Db): Set<string> {
-  return new Set((db.prepare('SELECT artist, title FROM wanted WHERE file_id IS NULL').all() as { artist: string; title: string }[]).map((w) => `${normalize(w.artist)}|${normalize(w.title)}`))
-}
-
-/** El informe de cada disco que se junta, con lo que le falta sin lo ya anotado. */
+/** El informe de cada disco que se junta, con lo que le falta de verdad (core/falta-del-disco.ts) y todavía no anotaste. */
 export function informesAlOrdenar(db: Db, check: AlbumCheck, grupos = discosQueSeJuntan(db)): { grupo: AlbumGroup; r: AlbumReport }[] {
-  const anotados = yaAnotados(db)
-  return grupos.map((grupo) => {
-    const r = check.reportOf(grupo)
-    return { grupo, r: { ...r, missing: r.missing.filter((m) => !anotados.has(`${normalize(m.artist || r.artist)}|${normalize(m.title)}`)) } }
-  })
+  const anotado = yaAnotado(db)
+  return sinLoQueTenes(db, grupos.map((grupo) => check.reportOf(grupo))).map((r, i) => ({ grupo: grupos[i], r: { ...r, missing: r.missing.filter((m) => !anotado(r, m)) } }))
 }
 
 /**

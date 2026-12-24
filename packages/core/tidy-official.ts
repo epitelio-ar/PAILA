@@ -76,7 +76,7 @@ export function applyOfficial(c: TidyCtx) {
       const to = conPublicado(f.field, now, oficialPara(f, now, r.rel.slice(r.rel.lastIndexOf('/') + 1), dict), pub.get(id), dict)
       hechos.add(`${id}|${f.field}`)
       if (to == null) continue
-      if (f.conf === 'alta') {
+      if (f.conf === 'alta' && !(cambioDeLetras(now, to) && escriben(f) < 2) && !pierdeArtista(f.field, now, to)) {
         // un nombre que cambia (no solo acentos) se propone con su motivo, para que se vea en "se proponen con un aviso"
         const renamed = f.field === 'artist' && now != null && loose(now) !== loose(to)
         c.setField(r, f.field, to, 'official', renamed ? T.oficial(f.why) : undefined, 'oficial')
@@ -142,4 +142,39 @@ export function oficialesParaRevisar(db: Db, rows: NameRow[]): number {
     if ((['title', 'artist'] as const).some((f) => conPublicado(f, ahora(r, f), null, p, dict) != null)) ids.add(id)
   }
   return ids.size
+}
+
+/** Distancia de edición entre dos palabras cortas (cuántas letras hay que cambiar, sacar o poner). */
+function distancia(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    prev = cur
+  }
+  return prev[b.length]
+}
+
+/**
+ * E134 (20/12): una palabra que cambia una o dos letras («Techno» → «Tichno», «Revolucion» → «Reevolución», «Mackane» →
+ * «Makane», «Legalícenla» → «Legalizenla») casi siempre es un error de la fuente, no una corrección. Con una sola fuente no
+ * entra tildado: va a «para mirar a mano» con su motivo. Si dos fuentes lo escriben igual («Paradice» → «Paradise», «Led Zepelin»
+ * → «Led Zeppelin»), sí. Las tildes, las mayúsculas y los signos no cuentan (eso sí se propone).
+ */
+export function cambioDeLetras(now: string | null, to: string): boolean {
+  if (!now?.trim()) return false
+  const palabras = (s: string) => fold(s).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3)
+  const antes = palabras(now), despues = new Set(antes)
+  return palabras(to).some((w) => !despues.has(w) && antes.some((v) => { const d = distancia(v, w); return d >= 1 && d <= 2 }))
+}
+
+/** Cuántas fuentes escriben el nombre así (Discogs confirma qué tema o artista es, pero no cómo se escribe: official.ts). */
+export const escriben = (f: { sources: readonly string[] }) => f.sources.filter((s) => s !== 'discogs').length
+
+/** E134: el artista nuevo deja afuera a alguno de los que estaban («T78, Dino Maggiorana» → «Dino Maggiorana»). */
+export function pierdeArtista(field: string, now: string | null, to: string): boolean {
+  if (field !== 'artist' || !now?.trim()) return false
+  const partes = (s: string) => artistParts(s).filter((p) => !isSeparator(p)).map((p) => loose(p.trim())).filter(Boolean)
+  const nuevo = new Set(partes(to)), viejo = partes(now)
+  return viejo.length > 1 && viejo.some((p) => !nuevo.has(p)) && partes(to).every((p) => viejo.includes(p))
 }

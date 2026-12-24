@@ -3,6 +3,8 @@
 // los resúmenes de cada tanda. Se arman al leer la lista (no se guardan): salen en el idioma de ahora. Solo se muestran.
 import path from 'node:path'
 import { cant, idioma, lista, num as numero, textos } from '@paila/shared/idioma'
+import type { HistoryEntry } from '@paila/shared/types'
+import type { Db } from './db'
 
 /** Cómo se nombra cada campo en un resumen ("Se cambió el género de…"). */
 export const FIELD: Readonly<Record<string, string>> = textos({
@@ -76,13 +78,28 @@ export const H = textos({
     es: (n: number, nombres: string) => n === 1 ? `Uno de estos temas es de una carpeta que sacaste de PAILA (${nombres}): ese queda como está` : `Algunos de estos temas (${num(n)}) son de una carpeta que sacaste de PAILA (${nombres}): esos quedan como están`,
     en: (n: number, nombres: string) => n === 1 ? `One of these tracks is from a folder you removed from PAILA (${nombres}): it stays as it is` : `Some of these tracks (${num(n)}) are from a folder you removed from PAILA (${nombres}): those stay as they are`,
   },
+  // lo que se borró para siempre («Borrar definitivo» al aplicar, o Vaciar papelera): no vuelve, y no frena lo demás ni es una falla (D229)
+  noVuelven: {
+    es: (n: number) => n === 1 ? '1 archivo se borró para siempre: ese no vuelve' : `${num(n)} archivos se borraron para siempre: esos no vuelven`,
+    en: (n: number) => n === 1 ? "1 file was deleted for good: it won't come back" : `${num(n)} files were deleted for good: they won't come back`,
+  },
+  noVolvieron: {
+    es: (n: number) => n === 1 ? '1 archivo no volvió: se borró para siempre' : `${num(n)} archivos no volvieron: se borraron para siempre`,
+    en: (n: number) => n === 1 ? "1 file didn't come back: it was deleted for good" : `${num(n)} files didn't come back: they were deleted for good`,
+  },
+  // un tema que esta tanda había tocado (tags, moverlo, reemplazarlo) y que después se borró para siempre
+  temasBorrados: {
+    es: (n: number) => `${n === 1 ? 'Este tema se borró' : 'Estos temas se borraron'} para siempre después: ya no hay nada que deshacer`,
+    en: (n: number) => `${n === 1 ? 'This track was' : 'These tracks were'} deleted for good afterwards: there's nothing left to undo`,
+  },
+  algunosBorrados: {
+    es: (n: number) => n === 1 ? 'Uno de estos temas se borró para siempre después: ese no vuelve' : `Algunos de estos temas (${num(n)}) se borraron para siempre después: esos no vuelven`,
+    en: (n: number) => n === 1 ? "One of these tracks was deleted for good afterwards: it won't come back" : `Some of these tracks (${num(n)}) were deleted for good afterwards: they won't come back`,
+  },
+  borradoSiempre: { es: 'Borrado para siempre', en: 'Deleted for good' },
   // papelera
   mando: { es: (name: string, why: string) => `Se mandó «${name}» a la papelera${why}`, en: (name: string, why: string) => `Sent «${name}» to the trash${why}` },
   mandaron: { es: (n: number, why: string) => `Se mandaron ${temas(n)} a la papelera${why}`, en: (n: number, why: string) => `Sent ${temas(n)} to the trash${why}` },
-  noRestaurables: {
-    es: (n: number) => `${cap(temas(n))} ya no se ${n === 1 ? 'puede' : 'pueden'} restaurar: se vació la papelera`,
-    en: (n: number) => `${cap(temas(n))} can no longer be restored: the trash was emptied`,
-  },
   yaRestaurados: {
     es: (n: number) => `${cap(temas(n))} ya se ${n === 1 ? 'restauró' : 'restauraron'}`,
     en: (n: number) => `${cap(temas(n))} ${n === 1 ? 'was' : 'were'} already restored`,
@@ -134,3 +151,18 @@ export const H = textos({
     en: (n: number, why: string) => `${cap(temas(n))} can't be undone (${why}): those stay as they are`,
   },
 })
+
+// ---------- las carpetas que sacaste de PAILA (roots.removed_at) ----------
+
+/** Las carpetas que sacaste de PAILA: número → nombre ("Temas De Un Amigo"). */
+export function quitadas(db: Db): Map<number, string> {
+  const rs = db.prepare('SELECT id, rel_path AS rel FROM roots WHERE removed_at IS NOT NULL').all() as { id: number; rel: string }[]
+  return new Map(rs.map((r) => [r.id, r.rel.split(/[\\/]/).filter(Boolean).pop() ?? r.rel]))
+}
+/** "«Temas De Un Amigo»" (o varias, con "y") de los números de carpeta que se pasan. */
+export const nombres = (q: Map<number, string>, ids: Iterable<number | null>) => joinY([...new Set([...ids].filter((i): i is number => i != null && q.has(i)))].map((i) => `«${q.get(i)}»`))
+/**
+ * Lo que una parte de un Aplicar que es entera de una carpeta que sacaste de PAILA le deja dicho a su Aplicar: qué queda como está.
+ * Esa parte no frena a las demás (D229); lo anota quien arma la parte y lo lee core/history-cadena.ts.
+ */
+export const avisoDeParte = new WeakMap<HistoryEntry, string>()

@@ -1,9 +1,9 @@
 // Espacio: qué ocupa el disco (mapa de rectángulos por carpeta, coloreado por nota), archivos que no son música,
 // cuánto se puede ahorrar y conversión WAV/AIFF → FLAC verificada. Nada se borra: lo que se limpia va a la papelera.
-import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { lowPriority } from './lowpriority'
+import { correrFfmpeg } from './sinavance'
+import { sacarTemporal } from './safefs'
 import { visible, type Db } from './db'
 import { kindFor, type Rule } from './collections'
 import { findDuplicates } from './duplicates'
@@ -221,7 +221,7 @@ export class Space {
       try {
         // Regla: solo se pasa a FLAC lo que ya es sin pérdida (PCM entero). Nunca de con pérdida a sin pérdida.
         if (!/^pcm_/.test(row.codec ?? '') || /^pcm_f/.test(row.codec ?? '')) throw new Error(T.noPcm)
-        await run(ffmpeg, ['-v', 'error', '-nostdin', '-y', '-threads', '1', '-i', src, '-map', '0:a:0', '-map', '0:v?', '-c:v', 'copy', '-disposition:v', 'attached_pic', '-fflags', '+bitexact', '-c:a', 'flac', '-compression_level', '8', tmp])
+        await correrFfmpeg(ffmpeg, ['-v', 'error', '-nostdin', '-y', '-threads', '1', '-i', src, '-map', '0:a:0', '-map', '0:v?', '-c:v', 'copy', '-disposition:v', 'attached_pic', '-fflags', '+bitexact', '-c:a', 'flac', '-compression_level', '8', tmp], T.ffmpeg)
         const [a, b] = await Promise.all([pcmHash(ffmpeg, src), pcmHash(ffmpeg, tmp)])
         if (a !== b) throw new Error(T.noCoincide)
         const newSize = fs.statSync(tmp).size
@@ -230,7 +230,10 @@ export class Space {
         res.converted++; res.savedBytes += row.size - newSize
       } catch (e) {
         res.failed.push({ rel: row.rel, error: (e as Error).message })
-      } finally { fs.rmSync(tmp, { force: true }) }
+      } finally {
+        // un ffmpeg colgado puede tener tomado su archivo a medias: queda en la carpeta de trabajo, que se vacía al abrir (core/recovery.ts)
+        sacarTemporal(tmp, 'pasar a FLAC')
+      }
     }
     onProgress({ done: i, total: ids.length, current: '' })
     return res
@@ -273,17 +276,5 @@ export class Space {
     res.failed.push(...r.failed.map((x) => ({ rootId: x.step.rootId!, rel: x.step.src!, error: x.error })))
     return res
   }
-}
-
-function run(bin: string, args: string[]): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const p = spawn(bin, args, { windowsHide: true })
-    lowPriority(p.pid)
-    let out = '', err = ''
-    p.stdout.on('data', (d) => { out += d })
-    p.stderr.on('data', (d) => { err += d })
-    p.on('error', reject)
-    p.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(err.trim().split('\n').pop() || T.ffmpeg(code)))))
-  })
 }
 

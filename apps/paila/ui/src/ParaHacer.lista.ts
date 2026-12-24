@@ -3,6 +3,7 @@
 // cada cosa con su botón y cuánto lugar libera. Es del mantenimiento de PAILA: lo de la música está arriba, en «Cómo está tu colección».
 // Acá solo se decide qué renglones van y qué dicen (se prueba sin pantalla: tests/para-hacer.test.ts); los dibuja ParaHacer.tsx.
 import type { BackupInfo, ScanStatus, TrashSummary, UpdateState } from '@paila/shared/types'
+import { comoEsta, type LibrePapelera } from '@paila/shared/papelera-vaciar'
 import { cant, num, plural, textos } from '@paila/shared/idioma'
 import type { IconName } from './icons'
 import { bytes } from './format'
@@ -19,10 +20,20 @@ const T = textos({
   analizandoSolo: { es: 'PAILA está escuchando tus temas. Podés seguir usándola mientras tanto.', en: 'PAILA is listening to your tracks. You can keep using it meanwhile.' },
   pausa: { es: 'El análisis está **en pausa**: lo seguís cuando quieras.', en: 'The analysis is **paused**: pick it up whenever you like.' },
   papelera: {
-    es: (b: string, n: number) => `La papelera ocupa **${b}** (${cant(n, 'archivo', 'archivos')}). Sigue ocupando lugar hasta que la vaciás.`,
-    en: (b: string, n: number) => `The trash takes up **${b}** (${cant(n, 'file', 'files')}). It keeps taking up space until you empty it.`,
+    es: (b: string, n: number) => `La papelera ocupa **${b}** (${cant(n, 'archivo', 'archivos')}).`,
+    en: (b: string, n: number) => `The trash takes up **${b}** (${cant(n, 'file', 'files')}).`,
   },
-  papeleraMucho: { es: ' Ya es bastante: conviene revisarla y vaciarla.', en: " That's quite a lot: it's worth checking and emptying it." },
+  // todo tiene otra copia en tu música (o no es música): vaciarla no pierde nada
+  papeleraMucho: {
+    es: ' Sigue ocupando lugar hasta que la vaciás. Ya es bastante: conviene revisarla y vaciarla.',
+    en: " It keeps taking up space until you empty it. That's quite a lot: it's worth checking and emptying it.",
+  },
+  // hay archivos sin otra copia (versiones que PAILA reemplazó, reemplazos deshechos…): no se invita a vaciarla (E176)
+  sinCopia: {
+    es: (n: number) => ` **${cant(n, 'archivo', 'archivos')}** no ${plural(n, 'tiene', 'tienen')} otra copia en tu música: si la vaciás, se ${plural(n, 'pierde', 'pierden')}.`,
+    en: (n: number) => ` **${cant(n, 'file', 'files')}** ${plural(n, 'has', 'have')} no other copy in your music: emptying it loses ${plural(n, 'it', 'them')}.`,
+  },
+  sinPerder: { es: (b: string) => ` Sin perder nada se puede borrar **${b}**.`, en: (b: string) => ` You can delete **${b}** without losing anything.` },
   respaldos: {
     es: (n: number, b: string) => `**${cant(n, 'respaldo', 'respaldos')}** de hace más de un mes ${plural(n, 'ocupa', 'ocupan')} **${b}**. Si todo quedó bien, ya ${plural(n, 'lo', 'los')} podés mandar a la papelera.`,
     en: (n: number, b: string) => `**${cant(n, 'backup', 'backups')}** older than a month ${plural(n, 'takes', 'take')} up **${b}**. If everything turned out fine, you can send ${plural(n, 'it', 'them')} to the trash.`,
@@ -40,6 +51,8 @@ export type Accion = 'revisarCambios' | 'verPapelera' | 'vaciar' | 'verRespaldos
 export interface Renglon { key: string; icono: IconName; texto: string; libera: number; atencion: boolean; acciones: Accion[] }
 export interface DatosParaHacer {
   papelera: TrashSummary | null
+  /** cuánto se borra de la papelera sin perder nada (ParaHacer.tsx, papelera.ts `useLibrePapelera`); null = todavía no se sabe */
+  papeleraLibre: LibrePapelera | null
   respaldos: BackupInfo[] | null
   /** null = la de fábrica (al lado de la música); undefined = todavía no se sabe */
   carpetaRespaldos: string | null | undefined
@@ -61,6 +74,23 @@ export const VIEJO_MS = 30 * 24 * 3600_000
 export const respaldosViejos = (r: BackupInfo[], ahora = Date.now()) =>
   r.filter((b) => b.exists && !b.trashDir && ahora - Date.parse(b.createdAt) > VIEJO_MS)
 
+/**
+ * El renglón de la papelera (E176): cuánto ocupa y, de eso, cuánto se borra sin perder nada (lo que el panel de vaciar trae tildado).
+ * Solo se invita a vaciar y se cuenta en «Podés liberar» lo que no pierde nada; si casi todo es lo que no tiene otra copia, el botón
+ * es mirarla. Mientras no se sabe, dice cuánto ocupa y no promete nada.
+ */
+function renglonPapelera(p: TrashSummary, l: LibrePapelera | null): Renglon {
+  const ocupa = T.papelera(bytes(p.bytes), p.files)
+  const r = { key: 'papelera', icono: 'trash' as const }
+  if (!l) return { ...r, texto: ocupa, libera: 0, atencion: false, acciones: ['verPapelera'] }
+  const como = comoEsta(l, p.bytes)
+  if (como === 'todo') return { ...r, texto: ocupa + T.papeleraMucho, libera: l.bytes, atencion: true, acciones: ['verPapelera', 'vaciar'] }
+  const texto = ocupa + T.sinCopia(l.sinCopia) + (l.bytes > 0 ? T.sinPerder(bytes(l.bytes)) : '')
+  return como === 'casiNada'
+    ? { ...r, texto, libera: 0, atencion: false, acciones: ['verPapelera'] }
+    : { ...r, texto, libera: l.bytes, atencion: true, acciones: ['verPapelera', 'vaciar'] }
+}
+
 /** Los renglones, en el orden en que conviene hacerlos (lo que está a medias primero). Vacío: la tarjeta no se muestra. */
 export function paraHacer(d: DatosParaHacer): Renglon[] {
   const out: Renglon[] = []
@@ -73,9 +103,7 @@ export function paraHacer(d: DatosParaHacer): Renglon[] {
   const p = d.papelera
   // la papelera ya está en el renglón «Espacio» de Cómo está tu colección: acá solo cuando ya es mucho y conviene vaciarla
   // (antes salía dos veces en el Inicio: pasada de diseño 13/12, P4)
-  if (p && p.warn && (p.bytes > 0 || p.files > 0)) {
-    out.push({ key: 'papelera', icono: 'trash', texto: T.papelera(bytes(p.bytes), p.files) + (p.warn ? T.papeleraMucho : ''), libera: p.bytes, atencion: p.warn, acciones: ['verPapelera', 'vaciar'] })
-  }
+  if (p && p.warn && (p.bytes > 0 || p.files > 0)) out.push(renglonPapelera(p, d.papeleraLibre))
   const viejos = d.respaldos ? respaldosViejos(d.respaldos, d.ahora) : []
   if (viejos.length) {
     const b = viejos.reduce((a, x) => a + x.bytes, 0)

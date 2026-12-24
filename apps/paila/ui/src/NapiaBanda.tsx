@@ -7,6 +7,7 @@ import type { EstadoNapia } from '@paila/shared/types'
 import { Aviso, Barra, Boton, Info, Pildora } from '@paila/diseno'
 import { cant, textos } from '@paila/shared/idioma'
 import { n } from './format'
+import { avisarError } from './toast'
 
 const T = textos({
   sinNada: { es: 'NAPIA no está bajando nada.', en: 'NAPIA is not downloading anything.' },
@@ -21,6 +22,12 @@ const T = textos({
   truchosTip: { es: 'Llegaron con una calidad que no es la que dicen (un MP3 inflado, un falso sin pérdida, como un FLAC hecho de un MP3): NAPIA los aparta y busca otra copia, de otra persona.', en: "They arrived with a quality that isn't what they claim (an inflated MP3, a fake lossless, like a FLAC made from an MP3): NAPIA sets them aside and looks for another copy, from someone else." },
   noEstan: { es: (k: number) => cant(k, 'no está', 'no están'), en: (k: number) => `${n(k)} not found` },
   faltan: { es: (k: number) => `faltan ${n(k)}`, en: (k: number) => `${n(k)} to go` },
+  // la carpeta entera de un disco: lo que ya bajó y NAPIA todavía no revisó (no cuenta como llegado; sin esto la banda parecía frenada)
+  sinRevisar: { es: (k: number) => (k === 1 ? '1 bajado, falta revisarlo' : `${n(k)} bajados, falta revisarlos`), en: (k: number) => `${n(k)} downloaded, not checked yet` },
+  sinRevisarTip: {
+    es: 'NAPIA está bajando el disco entero de una sola persona. Estos temas ya bajaron; cuando termina de bajar la carpeta, revisa la calidad de cada uno y recién ahí cuentan como llegados.',
+    en: 'NAPIA is downloading the whole album from one person. These tracks are already downloaded; when the folder finishes, it checks the quality of each one and only then do they count as arrived.',
+  },
   enEspera: { es: (k: number) => `y ${cant(k, 'lista espera', 'listas esperan')} después`, en: (k: number) => `and ${cant(k, 'list waits', 'lists wait')} after` },
   termino: {
     es: (l: string, b: number, f: number) => `NAPIA terminó «${l}»: ${b ? cant(b, 'tema llegó', 'temas llegaron') : 'no llegó ninguno'}${f ? `, ${cant(f, 'no se consiguió', 'no se consiguieron')} (siguen en la lista)` : ''}.`,
@@ -50,7 +57,7 @@ export function useEstadoNapia() {
 }
 
 export default function NapiaBanda({ e }: { e: EstadoNapia | null }) {
-  const ver = () => void window.paila.verNapia()
+  const ver = () => void window.paila.verNapia().catch(avisarError)
   if (e?.abierta && e.falta) {
     return <Aviso tone="atencion" className="son-banda">{T.falta(QUE[e.falta])} <Boton size="sm" onClick={ver}>{T.abrir}</Boton></Aviso>
   }
@@ -59,12 +66,12 @@ export default function NapiaBanda({ e }: { e: EstadoNapia | null }) {
     return <Aviso tone="error" className="son-banda">{e.problema} <Boton size="sm" onClick={ver}>{T.abrir}</Boton></Aviso>
   }
   if (e?.corriendo) {
-    const pct = e.total ? Math.round((e.hechos / e.total) * 100) : null
+    const pct = e.total ? Math.round((e.hechos / e.total) * 100) : null, sinRevisar = e.sinRevisar ?? 0
     return (
       <div className="son-banda son-bajando" role="status">
         <div className="son-banda-fila">
           <b>{T.bajando(e.lista ?? 'NAPIA')}</b><Info tip={T.napiaTip} />
-          <span className="muted small">{T.avance(n(e.hechos), n(e.total))} · {T.faltan(Math.max(0, e.total - e.hechos))}{e.enEspera ? ` · ${T.enEspera(e.enEspera)}` : ''}</span>
+          <span className="muted small">{T.avance(n(e.hechos), n(e.total))}{sinRevisar > 0 && <span title={T.sinRevisarTip}> · {T.sinRevisar(sinRevisar)}</span>} · {T.faltan(Math.max(0, e.total - e.hechos - sinRevisar))}{e.enEspera ? ` · ${T.enEspera(e.enEspera)}` : ''}</span>
           <span className="push-right"><Boton size="sm" variant="ghost" onClick={ver} title={T.verTip}>{T.ver}</Boton></span>
         </div>
         <Barra value={pct} />

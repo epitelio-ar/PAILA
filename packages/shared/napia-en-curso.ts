@@ -43,3 +43,7 @@ export function separarEnCurso(tracks: TrackProgress[]): { siguen: TrackProgress
   const mal = [...por].map(([motivo, temas]) => ({ motivo, temas })).sort((a, b) => b.temas.length - a.temas.length)
   return { siguen, mal, nMal: mal.reduce((n, g) => n + g.temas.length, 0) }
 }
+
+/** El motivo de un tema que no se pudo buscar de verdad: no es «nadie lo tiene», se vuelve a buscar (core/sockseek/busqueda-valida.ts). */
+export const NO_SE_PUDO_BUSCAR = 'NoSePudoBuscar'
+export const noSePudoBuscar = (t: Pick<TrackProgress, 'state' | 'motivo'>) => t.state === 'fallo' && t.motivo === NO_SE_PUDO_BUSCAR

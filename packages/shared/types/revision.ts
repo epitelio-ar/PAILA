@@ -9,11 +9,15 @@ export const GRUPOS_REVISION: readonly GrupoRevision[] = ['rep', 'nom', 'net', '
 /** Las tapas y los datos que arregla Ordenar. Lo demás de la lista única (volumen, recortes, BPM, copias mejores…) no es de Ordenar. */
 export const TAPAS_ORDENAR: ReadonlySet<string> = new Set(['cover', 'folderCover'])
 export const NOMBRES_ORDENAR: ReadonlySet<string> = new Set(['artist', 'title', 'album', 'albumArtist', 'year', 'genre', 'track', 'filename', 'extension', 'comment'])
-/**
- * ¿Este renglón de la lista única (su `field`) es de los que Ordenar muestra y aplica? La misma cuenta para la pantalla
- * (core/revision.ts) y para la barra de arriba (ChangesBar.tsx): así sus dos números no se pueden contradecir.
- */
+/** ¿Ese dato es de los que arregla Ordenar? Su pantalla los muestra siempre, los haya armado PAILA o los hayas elegido vos en otra. */
 export const esDeOrdenar = (campo: string) => campo === 'papelera' || campo === 'mover' || TAPAS_ORDENAR.has(campo) || NOMBRES_ORDENAR.has(campo)
+/**
+ * ¿Este renglón de la lista única lo muestra y lo aplica la pantalla de Ordenar? Lo que es suyo por el dato y, sea el dato que
+ * sea, todo lo que PAILA armó sola (`sola`: nadie lo eligió). Lo demás lo lleva la barra de arriba. La misma cuenta para la
+ * pantalla (core/revision.ts) y para la barra (aplicarOpciones.ts): así cada renglón está en un solo lado y se ve antes de aplicarse.
+ * Antes se miraba solo el dato, y el BPM que Ordenar proponía borrar no estaba en su pantalla y la barra lo aplicaba (E206, 24/12).
+ */
+export const vaEnOrdenar = (p: { field: string; sola?: boolean }) => esDeOrdenar(p.field) || !!p.sola
 
 /** Un cambio de la lista. `on` = tildado (va en Aplicar); destildado sigue a la vista. */
 export interface FilaRevision {
@@ -24,12 +28,18 @@ export interface FilaRevision {
   campo: string
   antes: string | null; despues: string | null
   on: boolean
+  /** Lo elegiste vos en otra pantalla (no lo armó Ordenar sola): es lo que la barra de arriba cuenta en «Para aplicar». */
+  aMano?: boolean
   /** Por qué no se pudo aplicar la última vez (no entra en Aplicar hasta que se resuelva). */
   error?: string
   /** Por qué se propone, en palabras, si lo dice (core/changes-nota.ts). */
   nota?: string
   /** La explicación de la nota (el ⓘ), si la lleva. */
   notaTip?: string
+  /** Va a la papelera sin otra copia igual en tu música (core/aplicar.ts lo marca igual en la barra de arriba, E154). */
+  sinOtraCopia?: boolean
+  /** La huella del renglón en la lista única (core/lista-vista.ts): va con el número al aplicar. */
+  huella?: string
 }
 
 export interface ItemPar { id: number; rel: string; kbps: number | null; duration: number | null; grade: string | null }

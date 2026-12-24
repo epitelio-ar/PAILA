@@ -18,12 +18,15 @@ const RESULT: Record<RecoveryItem['result'], { label: string; pill: string; help
   'vuelto-atras': { label: tr({ es: 'Vuelto atrás', en: 'Rolled back' }), pill: 'pill-blue', help: tr({ es: 'Había quedado a medias: volvió a como estaba antes.', en: 'It was left half done: it went back to how it was before.' }) },
   revisar: { label: tr({ es: 'Para revisar', en: 'To review' }), pill: 'pill-amber', help: tr({ es: 'PAILA no lo pudo resolver solo: leé qué mirar.', en: "PAILA couldn't sort it out by itself: read what to look at." }) },
   pendiente: { label: tr({ es: 'Falta el disco', en: 'Disk missing' }), pill: 'pill-amber', help: tr({ es: 'Está en un disco que no está conectado: cuando lo conectes, PAILA lo revisa sola (no hace falta cerrarla).', en: "It's on a disk that isn't connected: when you connect it, PAILA checks it on its own (no need to close it)." }) },
+  'sin-terminar': { label: tr({ es: 'Sin terminar', en: 'Not finished' }), pill: 'pill-amber', help: tr({ es: 'PAILA no lo pudo terminar todavía: vuelve a probar sola.', en: "PAILA hasn't been able to finish it yet: it keeps trying on its own." }) },
 }
 
 export default function RecoveryNotice() {
   const [rep, setRep] = useState<RecoveryReport | null>(null)
   useEffect(() => { window.paila.recovery().then(setRep).catch(() => {}) }, [])
-  useEffect(() => window.paila.onRecovery((r) => setRep(r)), []) // volvió un disco con la app abierta
+  useEffect(() => window.paila.onRecovery((r) => setRep(r)), []) // volvió un disco con la app abierta, o no se pudo terminar algo
+  // se fue o volvió un disco: lo que falta terminar ahí cambia de motivo en el momento
+  useEffect(() => window.paila.onRoots(() => { window.paila.recovery().then(setRep).catch(() => {}) }), [])
   if (!rep?.items.length) return null
   const solved = rep.items.length - rep.pending
   return (

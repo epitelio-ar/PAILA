@@ -100,9 +100,9 @@ export async function qualityPass(lib: Library, run: AnalysisRunner, ffmpeg: str
         guardarOtro(lib.db, r.id, v.otro) // la nota en el otro idioma (core/textosidioma.ts)
         if (raw.silence) saveSilence(lib.db, r.id, raw.silence)
       })
-    } catch {
+    } catch (e) {
       // disco o archivo que no está: no se marca (core/readguard.ts); un error del archivo, después de varios intentos
-      const what = await guard.failed(r.id, r.root_id, file)
+      const what = await guard.failed(r.id, r.root_id, file, e)
       if (what === 'stop') return false
       if (what === 'retry') return 'retry'
       if (what === 'mark') { lib.status.errors++; pending.push(() => mark.run(QUALITY_VERSION, DJ_VERSION, r.id)) } // se intentó: no reintentar en cada arranque

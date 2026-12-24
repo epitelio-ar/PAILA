@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { imageInfo, side, type CoverStore } from './coverstore'
 import { num, textos } from '@paila/shared/idioma'
-import { reemplazar } from './reemplazar'
+import { reemplazarEsperando, versionArchivo } from './reemplazar'
 import { moveNoClobber } from './safefs'
 
 // lo que se ve en Cambios pendientes y el Historial, y por qué no se pudo (el nombre "cover.jpg" no cambia)
@@ -53,15 +53,40 @@ export function findFile(dir: string, name: string): string | null {
 }
 
 /**
+ * ¿Poner esa imagen mejora la carpeta? No, si su cover.jpg es otra igual de grande o más (se cambiaría por una peor), ni si ya hay
+ * alguna tapa así de grande. Un Folder.jpg de Windows más chico sí se mejora, aunque la buena ya esté al lado.
+ */
+export function mejoraCarpeta(dir: string, bytes: Uint8Array): boolean {
+  const nueva = side(imageInfo(bytes))
+  const hay = new Map(FOLDER_NAMES.flatMap((n) => { const f = findFile(dir, n); return f ? [[n, fs.readFileSync(f)] as const] : [] }))
+  const lado = (n: string) => { const b = hay.get(n); return b ? side(imageInfo(b)) : 0 }
+  const cover = hay.get(FOLDER_COVER)
+  if (cover && lado(FOLDER_COVER) >= nueva && !cover.equals(bytes)) return false
+  if (hay.has(WINDOWS_FOLDER) && lado(WINDOWS_FOLDER) < nueva) return true
+  return ![...hay.keys()].some((n) => lado(n) >= nueva)
+}
+
+/**
  * Pone una tapa en la carpeta (`value` = la imagen { mime, ref }): el cover.jpg, y también el Folder.jpg de Windows si hay
  * uno más chico. O vuelve a como estaba (`value` = lo que devolvió esta función o `readFolderCover`; null = sin tapas).
  * Devuelve cómo estaba (para el diario). El cover.jpg se escribe a un temporal y se cambia de nombre: nunca queda a medias.
  * El cover.jpg que se saca o se cambia por otro no se borra ni se pisa: `aPapelera` lo manda a la papelera de PAILA y dice dónde
  * quedó (core/restos.ts, tapaAPapelera). Además sigue guardado en "tapas" de PAILA, que es de donde lo vuelve a poner Deshacer.
  * El Folder.jpg se cambia en su lugar (sigue oculto y de sistema), y lo que tenía va a la papelera como copia (C3d, 13/12).
+ * De a uno por carpeta: Aplicar escribe varios temas a la vez, y dos de la misma carpeta mezclarían su «cómo estaba». `anotar` (el
+ * diario) va dentro del turno, para que los renglones queden en el orden en que se escribió: Deshacer los recorre al revés.
  */
-export function writeFolderCover(trackPath: string | null, value: string | null, store: CoverStore, aPapelera: (file: string, copia?: boolean) => string): string | null {
+export async function writeFolderCover(trackPath: string | null, value: string | null, store: CoverStore, aPapelera: (file: string, copia?: boolean) => string, anotar?: (antes: string | null) => void): Promise<string | null> {
   if (!trackPath) throw new Error(T.sinDisco)
+  const clave = path.dirname(trackPath).toLowerCase()
+  const mio = (turnos.get(clave) ?? Promise.resolve()).then(async () => { const antes = await escribirTapa(trackPath, value, store, aPapelera); anotar?.(antes); return antes })
+  const fin = mio.then(() => {}, () => {})
+  turnos.set(clave, fin)
+  try { return await mio } finally { if (turnos.get(clave) === fin) turnos.delete(clave) }
+}
+const turnos = new Map<string, Promise<void>>()
+
+async function escribirTapa(trackPath: string, value: string | null, store: CoverStore, aPapelera: (file: string, copia?: boolean) => string): Promise<string | null> {
   const dir = path.dirname(trackPath)
   if (!fs.existsSync(dir)) throw new Error(T.sinCarpeta)
   const before = readFolderCover(trackPath, store)
@@ -72,7 +97,7 @@ export function writeFolderCover(trackPath: string | null, value: string | null,
     aPapelera(folderFile, true)
     replaceInPlace(folderFile, bytes)
   }
-  const setCover = (bytes: Buffer | null) => {
+  const setCover = async (bytes: Buffer | null) => {
     if (!bytes) { if (coverFile) aPapelera(coverFile); return }
     const file = coverFile ?? path.join(dir, FOLDER_COVER)
     if (coverFile && fs.readFileSync(coverFile).equals(bytes)) return // ya es esa: no hay nada que sacar ni que escribir
@@ -81,7 +106,7 @@ export function writeFolderCover(trackPath: string | null, value: string | null,
     let sacada: string | null = null
     try {
       if (coverFile) sacada = aPapelera(coverFile) // la que había, a la papelera; si la nueva no entra, vuelve a su lugar
-      reemplazar(tmp, file)
+      await reemplazarEsperando(tmp, file, versionArchivo(file))
     } catch (e) {
       fs.rmSync(tmp, { force: true })
       try { if (sacada && !fs.existsSync(file)) moveNoClobber(sacada, file) } catch { /* queda en la papelera */ }
@@ -92,13 +117,13 @@ export function writeFolderCover(trackPath: string | null, value: string | null,
   const v = value ? JSON.parse(value) as { ref?: string; data?: string; cover?: object | null; folder?: object | null } : null
   if (v && ('cover' in v || 'folder' in v)) {
     // volver a como estaba
-    setCover(v.cover ? store.bytesOf(JSON.stringify(v.cover)) : null)
+    await setCover(v.cover ? store.bytesOf(JSON.stringify(v.cover)) : null)
     if (v.folder) setFolder(store.bytesOf(JSON.stringify(v.folder)))
     return before
   }
-  if (!v) { setCover(null); return before }
+  if (!v) { await setCover(null); return before }
   const bytes = store.bytesOf(value!)
-  setCover(bytes)
+  await setCover(bytes)
   if (folderFile && side(imageInfo(fs.readFileSync(folderFile))) < side(imageInfo(bytes))) setFolder(bytes)
   return before
 }

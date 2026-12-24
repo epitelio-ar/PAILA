@@ -27,6 +27,11 @@ export interface EnlaceNapia {
   /** Dónde guarda NAPIA lo bajado. */
   carpeta: string | null
   fin: FinLista | null
+  /**
+   * Los fines de antes de `fin`, del más viejo al más nuevo (24/12: con PAILA cerrada, si terminaban dos listas quedaba solo la última).
+   * Hasta `MAX_FINES`. Opcional, como lo de abajo: una NAPIA vieja no lo escribe y una PAILA vieja no lo mira; si no hay, no está.
+   */
+  anteriores?: FinLista[]
   // Desde la Etapa 5 (MASTERPLAN-5, 2.4: el estado de NAPIA se ve en Sonido de PAILA, sin cambiar de ventana). Opcionales: una
   // NAPIA vieja no los escribe y PAILA muestra lo de antes. Los arma enlace-armar.ts.
   /** Temas que llegaron truchos en la lista que baja (al menos una copia descartada). */
@@ -41,6 +46,11 @@ export interface EnlaceNapia {
   ultimos?: UltimoNapia[]
   /** Un problema que frena la bajada, en palabras ("Soulseek no contesta…"), para que PAILA también lo diga. */
   problema?: string | null
+  /**
+   * Temas que ya bajaron con la carpeta entera de un disco y falta revisar (E177, 22/12): no cuentan en `hechos` ni en `bajados`
+   * hasta que se revisan. Opcional como los de arriba: una NAPIA vieja no lo escribe y una PAILA vieja no lo mira.
+   */
+  sinRevisar?: number
 }
 
 export type FaltaNapia = 'sockseek' | 'cuenta' | 'carpeta'
@@ -59,10 +69,21 @@ export function escribirEnlace(carpetaDatos: string, e: EnlaceNapia) {
   fs.renameSync(tmp, f)
 }
 
-/** El enlace de la primera carpeta de datos de NAPIA que lo tenga (la portable primero), o null. */
-export function leerEnlace(carpetas: string[]): EnlaceNapia | null {
+/** Cuántos fines se guardan para una PAILA que está cerrada. */
+export const MAX_FINES = 30
+/** Todos los fines que trae, del más viejo al más nuevo. */
+export const finesDe = (e: EnlaceNapia | null): FinLista[] => [...(Array.isArray(e?.anteriores) ? e.anteriores : []), ...(e?.fin ? [e.fin] : [])].filter((f) => typeof f?.hora === 'number')
+
+/**
+ * El enlace de la primera carpeta de datos de NAPIA que lo tenga (la portable primero), o null. `visto`: hasta qué fin ya anotó PAILA;
+ * si quedan varios sin ver, `fin` es el más viejo de esos, así los toma de a uno, en orden, en vez de ver solo el último.
+ */
+export function leerEnlace(carpetas: string[], visto?: number): EnlaceNapia | null {
   for (const d of carpetas) {
-    try { return JSON.parse(fs.readFileSync(path.join(d, ARCHIVO_ENLACE), 'utf8')) as EnlaceNapia } catch { /* sin NAPIA o a medio escribir */ }
+    try {
+      const e = JSON.parse(fs.readFileSync(path.join(d, ARCHIVO_ENLACE), 'utf8')) as EnlaceNapia, falta = visto === undefined ? null : finesDe(e).find((f) => f.hora > visto)
+      return falta ? { ...e, fin: falta } : e
+    } catch { /* sin NAPIA o a medio escribir */ }
   }
   return null
 }

@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { GrillaEstado, GrillaMarcas, useGrilla } from './grilla'
 import { GrillaZoom, OndaBajo, useOndaFina } from './GrillaZoom'
+import type { Freno } from './freno'
 import { useProfile } from './profile'
 
 interface Props {
@@ -20,9 +21,11 @@ interface Props {
   /** Lo que marca el reproductor ahora, leído en cada cuadro (para que la onda de cerca corra suave). */
   ahora: () => number
   onSeek: (s: number) => void
+  /** Frena el tema mientras se arrastra la onda de cerca. */
+  freno: Freno
 }
 
-export default function Onda({ grande, id, onda, time, total, label, nombre, ahora, onSeek }: Props) {
+export default function Onda({ grande, id, onda, time, total, label, nombre, ahora, onSeek, freno }: Props) {
   const { djTools } = useProfile()
   const vista = useGrilla(id)
   const caja = useRef<HTMLDivElement>(null)
@@ -46,7 +49,7 @@ export default function Onda({ grande, id, onda, time, total, label, nombre, aho
   return (
     <>
       <GrillaEstado id={id} nombre={nombre} vista={vista} total={total} ancho={ancho} time={time} bajoCanvas={canvas} />
-      {vista?.grilla && <GrillaZoom vista={vista} onda={fina} ahora={ahora} time={time} total={total} onSeek={onSeek} />}
+      {vista?.grilla && <GrillaZoom vista={vista} onda={fina} ahora={ahora} time={time} total={total} freno={freno} />}
       {barra}
     </>
   )

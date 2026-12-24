@@ -5,7 +5,8 @@
 // carpeta `apuntes/` de los datos, sin nombres (`apuntesDe`, `escuchaDeLista`).
 import fs from 'node:fs'
 import path from 'node:path'
-import { Fama, esSinConexion, type Hecho } from '@paila/core/sockseek/fama'
+import { ArchivoCuidado } from '@paila/core/datos/archivo-cuidado'
+import { FUENTES, Fama, esSinConexion, type Hecho } from '@paila/core/sockseek/fama'
 import { Apuntes } from '@paila/core/sockseek/apuntes'
 import type { EventoIntento } from '@paila/core/sockseek/intento'
 import type { ClaseUsuario, CuentaFama, TrackProgress } from '@paila/shared/napia'
@@ -31,11 +32,14 @@ export interface Fuentes {
 }
 
 export function fuentesDe(datos: string): Fuentes {
-  const archivo = path.join(datos, 'fuentes.json'), notas = path.join(datos, 'fuentes-notas.txt')
-  const fama = Fama.leer(archivo)
+  const notas = path.join(datos, 'fuentes-notas.txt')
+  // si al abrir está tomado por otro programa no se pisa: lo de antes se suma cuando se deja leer (core/datos/archivo-cuidado.ts)
+  const disco = new ArchivoCuidado(path.join(datos, 'fuentes.json'), FUENTES, (habia) => { entera = true; fama.sumar(Fama.de(habia)); escribirNotas() })
+  const fama = Fama.de(disco.leer())
+  let entera = disco.sabido
   let timer: NodeJS.Timeout | null = null
   const escribirNotas = () => { try { fs.mkdirSync(datos, { recursive: true }); fs.writeFileSync(notas, fama.notas()) } catch { /* sin permiso: sockseek sigue con las de antes */ } }
-  const guardar = () => { timer = null; if (!fama.sucia) return; try { fama.guardar(archivo) } catch { /* sin permiso: se vuelve a aprender */ } }
+  const guardar = () => { timer = null; if (!fama.sucia) return; fama.sucia = false; disco.cambiar({ ...fama.fichas(), ...(entera ? {} : { parcial: true }) }) }
   escribirNotas()
   const anotar: Fuentes['anotar'] = (usuario, hecho) => {
     const clase = fama.anotar(usuario, hecho)

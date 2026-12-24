@@ -8,14 +8,18 @@
 //   adónde fueron y cuáles faltan (para reintentarlos con otra búsqueda: reintento.ts). Lo que solo llegó en calidad falsa
 //   (control.ts) va con lo que falta, y se cuenta cuántos llegaron truchos y cuántos se reemplazaron por otra fuente.
 import fs from 'node:fs'
-import path from 'node:path'
-import type { EntradaHistorial, EstadoTanda, NapiaList, ProblemKind, ResumenLista, TandaItem, TrackProgress } from '@paila/shared/napia'
+import type { EntradaHistorial, EstadoTanda, IntentoCarpeta, NapiaList, ProblemKind, ResumenLista, TandaItem, TrackProgress } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
+import { archivoCuidado, verArchivo, type Definicion } from '../datos/archivo-cuidado'
 import { anotarCarpeta } from './carpetas'
+import { claveTema } from './disco-avance'
+import { parseIndex } from './indexcsv'
 
 const T = textos({
   cortaste: { es: 'Paraste la bajada.', en: 'You stopped the download.' },
   soloFalsa: { es: 'Solo se encontró en calidad falsa.', en: 'Only found in fake quality.' },
+  noEsMusica: { es: 'Solo se encontró en archivos que por dentro no son música.', en: "Only found in files that aren't music inside." },
+  noSigue: { es: 'No vuelve a probar sola.', en: "It won't try again on its own." },
   sinMejor: { es: 'No se encontró una copia mejor que la tuya.', en: "Couldn't find a copy better than yours." },
 })
 
@@ -46,7 +50,7 @@ const nuevoId = () => `${Date.now().toString(36)}-${(seq++).toString(36)}`
 export class Tanda {
   items: TandaItem[] = []
   /** Se frenó por un problema (o la cortaste): no arranca la siguiente sola. */
-  frenada: { motivo: string } | null = null
+  frenada: { motivo: string; sigue?: string } | null = null
 
   /** Suma una lista al final. `aBajar`: cuántos temas se van a buscar (sin lo que ya tenés en PAILA), si se sabe. */
   sumar(list: NapiaList, extra: { aBajar?: number | null; reintento?: boolean; ronda?: number } = {}): TandaItem {
@@ -106,7 +110,7 @@ export class Tanda {
    * que frena, la tanda se para (las que faltan quedan en espera). Con un problema y temas sin bajar, la lista queda "frenada"
    * (sin terminar) aunque la tanda siga.
    */
-  terminar(id: string, r: { resumen: ResumenLista; cortada: boolean; saltear?: boolean; problema?: { kind: ProblemKind; text: string } | null }): EstadoTanda {
+  terminar(id: string, r: { resumen: ResumenLista; cortada: boolean; saltear?: boolean; problema?: { kind?: ProblemKind; text: string } | null }): EstadoTanda {
     const it = this.get(id)
     if (!it) return 'terminada'
     it.resumen = r.resumen
@@ -115,13 +119,29 @@ export class Tanda {
     // colas frenadas por la conexión quedaron en el historial como si nada, con casi mil temas sin bajar cada una)
     const quedaron = r.resumen.sinTerminar > 0 && !!r.problema
     it.estado = r.cortada ? 'cortada' : frenaLaTanda(r.problema?.kind) || quedaron ? 'frenada' : 'terminada'
-    if (r.cortada && !r.saltear) this.frenada = { motivo: T.cortaste }
+    if (r.cortada && !r.saltear) { if (this.frenada?.sigue !== id) this.frenada = { motivo: T.cortaste } } // `sigue`: la paró cerrar la ventana (pausar)
     else if (frenaLaTanda(r.problema?.kind)) this.frenada = { motivo: r.problema!.text }
     return it.estado
   }
 
-  /** Volver a arrancar después de un freno (las listas en espera siguen). */
-  seguir() { this.frenada = null }
+  /** Quedó frenada por la conexión y esa lista vuelve a probar sola: se anota, por si NAPIA se cierra antes (tanda-guardada.ts). */
+  sigueSola(id: string, aviso: string) { if (this.frenada) { this.porQue = this.frenada.motivo; this.frenada = { motivo: `${this.porQue} ${aviso}`, sigue: id } } }
+  /** El motivo del freno, sin el «Vuelvo a probar sola…». */
+  private porQue = ''
+
+  /** La paraste a mano mientras esperaba para probar de nuevo: sigue frenada, lo dice, y tampoco arranca sola al volver a abrir. */
+  noSigueSola() { if (this.frenada?.sigue) this.frenada = { motivo: `${this.porQue} ${T.noSigue}`.trim() } }
+
+  /**
+   * Se cerró la ventana y NAPIA sigue en la bandeja, compartiendo: la que baja se para, pero no la cortaste. Queda anotada como la que
+   * sigue, también en el disco (tanda-guardada.ts): al reabrir la ventana, o la próxima vez que se abra NAPIA, sigue donde quedó.
+   */
+  pausar(motivo: string) { if (this.actual) { this.porQue = motivo; this.frenada = { motivo, sigue: this.actual.id } } }
+  /** ¿Hay una lista que paró al cerrar la ventana? (La frenada por la conexión también `sigue`, pero a su hora: reanudar.ts.) */
+  get pausada() { const it = this.frenada?.sigue ? this.get(this.frenada.sigue) : null; return !!it && it.estado !== 'frenada' }
+
+  /** Volver a arrancar después de un freno (las listas en espera siguen, y la que paró al cerrar la ventana). */
+  seguir() { const s = this.frenada?.sigue; if (s && this.get(s)?.estado === 'cortada') this.deNuevo(s); this.frenada = null }
 
   /** Vuelve a poner en espera una lista que ya terminó (por ejemplo para bajar lo nuevo de la misma lista). */
   deNuevo(id: string) {
@@ -143,39 +163,65 @@ export { comoTermino } from '@paila/shared/napia-fin'
 
 const MAX_HISTORIAL = 300
 
-export function leerHistorial(file: string): EntradaHistorial[] {
-  try { const v = JSON.parse(fs.readFileSync(file, 'utf8')) as unknown; return Array.isArray(v) ? v as EntradaHistorial[] : [] } catch { return [] }
+/**
+ * Que una vez no se pueda leer no es lo mismo que vacío: hasta el 23/12, con que fallara una vez, lo siguiente que se guardaba pisaba
+ * todo lo de antes (E211). Cada cambio espera al lado si el archivo está tomado, y uno roto queda aparte (datos/archivo-cuidado.ts).
+ */
+type CambioHistorial = { suma: EntradaHistorial } | { saca: string } | { vacia: true }
+const HISTORIAL: Definicion<EntradaHistorial[], CambioHistorial> = {
+  que: 'historial', vacio: () => [], valido: Array.isArray,
+  aplicar: (h, c) => {
+    if ('suma' in c) return [c.suma, ...h.filter((x) => x.id !== c.suma.id)].slice(0, MAX_HISTORIAL)
+    if ('saca' in c) return h.some((x) => x.id === c.saca) ? h.filter((x) => x.id !== c.saca) : h
+    return []
+  },
 }
 
-/** Suma una entrada (la más nueva primero) y guarda. Se queda con las últimas 300. */
-export function sumarAlHistorial(file: string, e: EntradaHistorial): EntradaHistorial[] {
-  const todo = [e, ...leerHistorial(file).filter((x) => x.id !== e.id)].slice(0, MAX_HISTORIAL)
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  const tmp = `${file}.tmp`
-  fs.writeFileSync(tmp, JSON.stringify(todo, null, 1))
-  fs.renameSync(tmp, file)
-  return todo
-}
+/** El historial, sin tocar nada (también lo mira PAILA: rastro-napia.ts). */
+export const leerHistorial = (file: string): EntradaHistorial[] => verArchivo(file, HISTORIAL)
 
+const cambiar = (file: string, c: CambioHistorial): EntradaHistorial[] => { const h = archivoCuidado(file, HISTORIAL); h.cambiar(c); return h.leer() }
+/** El historial para la pantalla de NAPIA: si está tomado, lo último que se supo. */
+export const historialDeNapia = (file: string): EntradaHistorial[] => archivoCuidado(file, HISTORIAL).leer()
+/** Suma una entrada (la más nueva primero). Se queda con las últimas 300. */
+export const sumarAlHistorial = (file: string, e: EntradaHistorial): EntradaHistorial[] => cambiar(file, { suma: e })
 /** Saca una entrada del historial (no toca lo bajado). */
-export function sacarDelHistorial(file: string, id: string): EntradaHistorial[] {
-  const todo = leerHistorial(file).filter((x) => x.id !== id)
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, JSON.stringify(todo, null, 1))
-  return todo
-}
-
+export const sacarDelHistorial = (file: string, id: string): EntradaHistorial[] => cambiar(file, { saca: id })
 /** Borra todo el historial (el autor, 14/12: «todavía no hay botón para borrar todo el historial»). No toca lo bajado. */
-export function vaciarHistorial(file: string): EntradaHistorial[] {
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, '[]')
-  return []
+export const vaciarHistorial = (file: string): EntradaHistorial[] => cambiar(file, { vacia: true })
+
+/**
+ * Lo que trajo la carpeta entera de un disco ya está en la lista aunque la bajada se haya cortado antes de que sockseek dijera «ya
+ * estaba»: esos temas pasan de sin terminar a bajados, con su ruta (la del índice de la lista), y los que ya estaban de una vez
+ * anterior, a «ya estaba». Uno por cada uno que llegó: con dos temas del mismo nombre y uno solo que llegó, el otro sigue sin terminar.
+ * Cambia `tracks` y lo devuelve.
+ */
+export function conLaCarpeta(tracks: TrackProgress[], c: Pick<IntentoCarpeta, 'temas' | 'yaEstaban'> | null | undefined, indice: string): TrackProgress[] {
+  const antes = [...(c?.yaEstaban ?? [])], llegaron = [...antes, ...(c?.temas ?? [])]
+  if (!llegaron.length) return tracks
+  const quedan = new Map<string, number>(), rutas = new Map<string, string>()
+  for (const k of llegaron) quedan.set(k, (quedan.get(k) ?? 0) + 1)
+  try { for (const r of parseIndex(fs.readFileSync(indice, 'utf8'))) if (r.path && (r.state === 'bajado' || r.state === 'yaEstaba')) rutas.set(claveTema(r), r.path) } catch { /* sin el índice: bajados, sin la ruta */ }
+  const llego = (t: TrackProgress) => t.state === 'bajado' || t.state === 'yaEstaba'
+  for (const t of tracks) if (llego(t)) quedan.set(claveTema(t), (quedan.get(claveTema(t)) ?? 0) - 1)
+  for (const t of tracks) {
+    const k = claveTema(t)
+    if (t.sacado || llego(t) || t.state === 'noEncontrado' || t.state === 'fallo' || !((quedan.get(k) ?? 0) > 0)) continue
+    quedan.set(k, quedan.get(k)! - 1)
+    const i = antes.indexOf(k)
+    if (i >= 0) antes.splice(i, 1)
+    Object.assign(t, { state: i >= 0 ? 'yaEstaba' : 'bajado', percent: 100, detail: null, path: rutas.get(k) ?? null })
+  }
+  return tracks
 }
 
-/** La entrada del historial de una lista que terminó. null si no llegó a pasar nada (se cortó antes de empezar). */
-export function entradaDe(it: TandaItem, tracks: TrackProgress[], inicio: string, fin: string): EntradaHistorial | null {
+/**
+ * La entrada del historial de una lista que terminó, se frenó o se cortó. null si no llegó a pasar nada (se cortó antes de empezar);
+ * con `intento` (sockseek llegó a buscar algo) queda aunque no haya traído ninguno (E208: lo que cortaste también se ve).
+ */
+export function entradaDe(it: TandaItem, tracks: TrackProgress[], inicio: string, fin: string, intento = false): EntradaHistorial | null {
   const r = it.resumen ?? resumir(tracks)
-  if (r.total - r.sinTerminar === 0 && r.yaEnPaila === 0) return null
+  if (r.total - r.sinTerminar === 0 && r.yaEnPaila === 0 && !(intento && r.total)) return null
   return {
     id: `${it.id}-${Date.parse(inicio).toString(36)}`, tandaId: it.id, lista: it.list.name, reintento: !!it.reintento, inicio, fin, carpeta: it.folder,
     total: r.total, bajados: r.bajados, yaEstaban: r.yaEstaban, yaEnPaila: r.yaEnPaila, noEncontrados: r.noEncontrados, noSePudieron: r.noSePudieron, sinTerminar: r.sinTerminar,
@@ -185,7 +231,7 @@ export function entradaDe(it: TandaItem, tracks: TrackProgress[], inicio: string
       ...tracks.filter((t) => (t.state === 'noEncontrado' || t.state === 'fallo') && !noSirvio(t)).map((t) => ({ artist: t.artist, title: t.title, estado: t.state as 'noEncontrado' | 'fallo', detalle: t.detail })),
       ...tracks.filter(noSirvio).map((t) => (t.calidad?.estado === 'sinMejor'
         ? { artist: t.artist, title: t.title, estado: 'sinMejor' as const, detalle: T.sinMejor }
-        : { artist: t.artist, title: t.title, estado: 'soloFalsa' as const, detalle: T.soloFalsa })),
+        : { artist: t.artist, title: t.title, estado: 'soloFalsa' as const, detalle: t.calidad?.motivo === 'noEsMusica' ? T.noEsMusica : T.soloFalsa })),
     ],
     llegaron: tracks.filter((t) => t.state === 'bajado' && !noSirvio(t)).map((t) => ({ artist: t.artist, title: t.title, path: t.path })),
   }

@@ -20,6 +20,7 @@ import type { ProblemKind, RunStatus, TrackProgress, TrackState } from '@paila/s
 import { textos } from '@paila/shared/idioma'
 import { anuncioDe, notaAnticipada } from './anuncio'
 import { candidatosDe, falloDeDatos, type EventoIntento } from './intento'
+import type { ArchivosCarpeta } from './progress-carpeta'
 import { esCola, terminoSinBajar, type FallosTema } from './busqueda-valida'
 export { fraseEn } from './busqueda-valida'
 
@@ -76,6 +77,8 @@ export class Progress {
   peerErrors = 0
   /** Las frases que el servidor de Soulseek pide no compartir (aviso excluded_phrases, sockseek 3.1.0-napia.2). */
   frasesBloqueadas: string[] = []
+  /** La carpeta entera de un disco: cada archivo es su propio renglón, reconocido por su ruta y no por artista y título (progress-carpeta.ts). */
+  carpeta: ArchivosCarpeta | null = null
   /** Cada aviso de sockseek, para el registro del flujo de la lista (registro-flujo.ts). */
   registro?: (tipo: string, d: Record<string, unknown>) => void
   /** Cuántas búsquedas arrancó (avisos search_start): para el presupuesto de Soulseek (presupuesto.ts). */
@@ -124,10 +127,11 @@ export class Progress {
   }
 
   /** El tema del evento; si sockseek nombra uno que no estaba en la lista (otra forma de escribirlo), se suma al final. */
-  private track(d: { artist?: string; title?: string; query?: string; jobId?: string }): TrackProgress | null {
+  private track(d: { artist?: string; title?: string; query?: string; jobId?: string; filename?: string }, empieza = false): TrackProgress | null {
     const job = typeof d.jobId === 'string' ? d.jobId : null
     if (job && this.porJob.has(job)) return this.porJob.get(job)!
     if (!d.title && typeof d.query === 'string' && d.query) { const t = this.porConsulta(d.query); if (t && job) this.porJob.set(job, t); return t }
+    if (this.carpeta && (d.title || (empieza && d.filename))) return this.carpeta.tema(this.rows, d, empieza)
     if (!d.title) return null
     const k = keyOf(d.artist ?? '', d.title)
     let t = this.byKey.get(k) ?? this.sinFeat.get(keySinFeat(d.artist ?? '', d.title))
@@ -161,7 +165,7 @@ export class Progress {
       }
       case 'search_start': { this.busquedas++; const t = this.track(d); if (t && t.state === 'espera') t.state = 'buscando'; return !!t }
       case 'download_start': {
-        const t = this.track(d)
+        const t = this.track(d, true)
         if (!t) return false
         t.state = 'bajando'; t.percent = 0; t.format = d.extension ?? null; t.fuente = d.username ?? null; t.archivo = d.filename ?? null
         t.bytes = 0; t.total = typeof d.size === 'number' ? d.size : null
@@ -205,6 +209,8 @@ export class Progress {
   private avisar(e: EventoIntento) { try { this.alEvento?.(e) } catch { /* nada */ } }
 
   private trackState(d: Record<string, unknown>): boolean {
+    // el final del disco entero no nombra ningún tema: queda el motivo (si la búsqueda llegó entera o no; apuntes-carpeta.ts)
+    if (this.carpeta && !d.title && !d.filename && d.terminalOutcome === 'Failed') this.carpeta.motivo = String(d.failureReason ?? '') || null
     const t = this.track(d as { artist?: string; title?: string })
     if (!t) return false
     const r = this.trackStateDe(t, d)

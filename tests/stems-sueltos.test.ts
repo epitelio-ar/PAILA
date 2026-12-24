@@ -37,6 +37,17 @@ describe('stems sueltos', () => {
     expect(STEM_SUELTO.test('Vocals - Live.mp3')).toBe(false)
     expect(STEM_SUELTO.test('Bass_Culture_Remix.mp3')).toBe(false)
   })
+  it('sin la marca del separador es un archivo propio: no se propone', () => {
+    for (const n of ['Bass_120bpm_loop.mp3', 'Piano_90bpm_balada para mama.mp3', 'Bass_120bpm_demo_loop.mp3', 'Drums_120bpm_Am_jam.wav']) expect(STEM_SUELTO.test(n), n).toBe(false)
+  })
+  it('nunca la carpeta de otra canción porque el nombre empiece igual; si hay dos que se escriben igual, no se sabe', () => {
+    const bib = [{ artist: 'Soda Stereo', title: 'Persiana' }, { artist: 'Virus', title: 'Sé' }, { artist: 'Virus', title: 'Sí' }, { artist: 'Кино', title: 'Группа' }]
+    expect(cancionDe('VOCALS_110BPM_Am_DEM4_soda_stereo___persiana_americana.mp3', bib)).toBe('soda stereo - persiana americana')
+    expect(cancionDe('VOCALS_110BPM_Am_DEM4_soda_stereo___persiana__remix_.mp3', bib)).not.toBe('Soda Stereo - Persiana')
+    expect(cancionDe('VOCALS_110BPM_Am_DEM4_soda_stereo___persiana__official_video_.mp3', bib)).toBe('Soda Stereo - Persiana')
+    expect(cancionDe('VOCALS_110BPM_Am_DEM4_virus___s_.mp3', bib)).toBeNull()
+    expect(cancionDe('VOCALS_110BPM_Am_DEM4______________.mp3', bib)).toBeNull()
+  })
   it('la canción: la de tu biblioteca que empieza igual (la más larga), o lo que dice el nombre, legible', () => {
     const bib = [{ artist: 'Charly García', title: 'Yo ya sé' }, { artist: 'Charly García', title: 'Yo' }]
     expect(cancionDe('VOCALS_130BPM_CMajor_DEM4_charly_garc_a___yo_ya_s___official_visualizer_.mp3', bib)).toBe('Charly García - Yo ya sé')

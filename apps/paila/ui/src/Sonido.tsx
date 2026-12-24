@@ -4,7 +4,8 @@
 // sonido secundarios, Volumen parejo y Recortar silencios. Antes, «¿Dónde quedó cada tema?» (RastroBajadas.tsx). El detalle sigue en Mejorar calidad y en la Bandeja.
 import { artistaYTitulo } from '@paila/shared/nombre-tema'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ApplyResult, EjemploSonido, QueMandar, ResumenSonido } from '@paila/shared/types'
+import type { ApplyResult, EjemploSonido, QueMandar, ResumenSonido, Visto } from '@paila/shared/types'
+import { vistosDe } from './aplicarOpciones'
 import { Aviso, Boton, Cabecera, Info } from '@paila/diseno'
 import NapiaBanda, { useEstadoNapia } from './NapiaBanda'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
@@ -21,7 +22,7 @@ import type { GrupoQueFalta } from '@paila/shared/faltan'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
-export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: { sinMusica?: boolean; rastro?: { id: string; at: number } | null; onGo: (p: PageKey) => void; onStaged: () => void; onApply: (ids: number[]) => Promise<ApplyResult | string> }) {
+export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: { sinMusica?: boolean; rastro?: { id: string; at: number } | null; onGo: (p: PageKey) => void; onStaged: () => void; onApply: (vistos: Visto[]) => Promise<ApplyResult | string> }) {
   const napia = useEstadoNapia()
   const [r, setR] = useState<ResumenSonido | null>(null)
   const [mandando, setMandando] = useState<QueMandar | null>(null)
@@ -42,7 +43,7 @@ export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: {
   useEffect(() => window.paila.onInboxUpdate(() => { void cargar() }), [cargar])
   useEffect(() => { if (napia?.bajados) void cargar() }, [napia?.bajados, cargar])
   // cambió lo de aplicar desde otro lado (se aplicó, se descartó): se pide de nuevo, sin avisar de vuelta; el aviso propio no cuenta
-  useAlCambiarCambios(() => { if (Date.now() - miAviso.current < 3000) { miAviso.current = 0; return } window.paila.sonidoResumen().then(setR).catch(() => {}) })
+  useAlCambiarCambios(() => { if (Date.now() - miAviso.current < 3000) { miAviso.current = 0; return } window.paila.sonidoResumen().then(setR).catch(() => {}); window.paila.faltanGrupos().then(setDiscos, () => {}) })
 
   const mandar = async (que: QueMandar) => {
     setMandando(que)
@@ -53,8 +54,8 @@ export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: {
   }
   const tildar = async (fileId: number, on: boolean) => { setR(await window.paila.tildarReemplazos([fileId], on)); avisar() }
   const aplicar = async () => {
-    const ids = (await window.paila.pendingChanges()).filter((c) => c.field === 'reemplazo' && !c.error).map((c) => c.id)
-    const x = await onApply(ids)
+    // con la lista recién pedida, cada renglón con su huella (aplicarOpciones.ts, vistosDe)
+    const x = await onApply(vistosDe((await window.paila.pendingChanges()).filter((c) => c.field === 'reemplazo' && !c.error)))
     if (typeof x !== 'string') void cargar()
   }
 
@@ -92,8 +93,8 @@ export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: {
       <section className="son-parte">
         <h3>{T.faltanTitulo(r?.faltan.n ?? 0)}<Info tip={T.faltanTip} /></h3>
         {r && !r.faltan.n && <p className="muted">{T.faltanNada}</p>}
-        {!!r?.faltan.n && <div className="row">
-          <Boton variant="ghost" disabled={!!mandando} onClick={() => mandar('faltan')} title={T.mandarTip}>{mandando === 'faltan' ? T.mandando : T.mandarFaltan(r.faltan.n)}</Boton>
+        {!!r?.faltan.van && <div className="row">
+          <Boton variant="ghost" disabled={!!mandando} onClick={() => mandar('faltan')} title={T.mandarTip}>{mandando === 'faltan' ? T.mandando : T.mandarFaltan(r.faltan.van)}</Boton>
         </div>}
         <Ejemplos xs={r?.faltan.ejemplos ?? []} mas={(r?.faltan.n ?? 0) - (r?.faltan.ejemplos.length ?? 0)} onVer={() => onGo('requests')} />
         <DiscosQueFaltan grupos={discos} />

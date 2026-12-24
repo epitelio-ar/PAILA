@@ -80,7 +80,8 @@ describe('NAPIA abre sin %APPDATA%', () => {
     const { app } = appSinAppData()
     app.setPath('userData', path.join(tmp, 'napia-datos'))
     vi.doMock('electron', () => ({
-      app: { ...app, getPreferredSystemLanguages: () => ['es-AR'], getPath: (n: 'appData' | 'userData') => app.getPath(n) },
+      // «ready» no llega nunca en esta prueba: lo que espera a «ready» para abrir el cofre (huellas.ts, cuenta.ts; E153) no corre
+      app: { ...app, getPreferredSystemLanguages: () => ['es-AR'], getPath: (n: 'appData' | 'userData') => app.getPath(n), whenReady: () => new Promise<void>(() => {}) },
       BrowserWindow: class {}, dialog: {}, shell: {}, ipcMain: { handle: () => {}, on: () => {} },
     }))
     const { registerAjustes } = await import('../apps/napia/electron/ajustes')

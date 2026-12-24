@@ -6,6 +6,74 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
      header (the date stays day/month/year). Simple points: short sentences that say what changed and what it's for, no jargon
      and no bold. Leave out what changes nothing for the person using PAILA. npm run version:subir checks both. -->
 
+## 1.1.14 · 24/12/2026: the numbers match, NAPIA does not lose lists and the waveform moves smoothly
+
+- If you use PAILA without your own AcoustID key, from 1 January 2027 (UTC) it stops recognizing tracks by their sound. The key is free and you enter it once in Settings, under “Your personal key”.
+- “Sound bad” and “You're missing” give the same number on every screen. Before, each one did its own count.
+- “You're missing” no longer counts tracks you already have, and adds the ones that were missing without being listed. That is why the number may change.
+- “To apply” counts only what you chose. Before, opening Organize could add changes suggested by PAILA.
+- In Improve quality, what you change shows right away. If the new copy also turned out bad, the track goes back to the list.
+- Complete albums also shows the albums PAILA cannot find online, with the tracks you wrote down yourself.
+- With “High fidelity”, the waveform and the beat grid move as smoothly as with the normal output.
+- While you drag the beat grid, the track stops. When you let go it continues from there.
+- With “High fidelity”, if you jump to another point while paused you no longer have to press play twice.
+- You can apply changes to the track that is playing without PAILA getting stuck. With “High fidelity”, the music goes quiet while it lasts and comes back at the same second.
+- “See what it is doing” says which step the Apply is on and how many changes are left.
+- The picture of an album folder comes from the cover its tracks already have, and not from another edition.
+- A cover that fails once is tried again. Before, the track was left as if it had none.
+- A damaged file or a drive that does not answer no longer keeps PAILA waiting forever.
+- If PAILA cannot finish something that was left halfway, it tells you and says why. Meanwhile it does not let that track be touched, and emptying the Trash does not delete what it still needs.
+- NAPIA no longer loses a list, the history or the settings if the connection drops, it closes at the wrong moment or a file is busy.
+- A list that fails no longer stays “in progress” forever: it gives the reason and you can retry or remove it.
+- If you ask for the same track from two albums, NAPIA downloads both. The second appears in another list, with “(other album)” in its name.
+- NAPIA looks for the version you ask for. Before, it swapped live tracks or demos for the studio one without telling you. That is now an option, “Look for the studio version instead of the one you asked for”, and it comes turned off.
+- Resuming an album that was cut off no longer leaves repeated tracks in the Inbox.
+- If a file NAPIA downloaded is not music inside, it sets it aside in “descartados”, tells you and looks for another copy. If it could not check it, it says so.
+- Security: to read your music, PAILA opens only music and cover formats. A file disguised as a track can no longer make it connect to the internet. Electron, the base of the program, was updated too.
+- Before updating its data to a new version, PAILA saves a copy in the backups folder.
+
+## 1.1.13 · 23/12/2026: the top bar applies only what it shows, and undo works even after deleting for good
+
+- The top bar now applies, discards and deletes only what it shows. Before, outside Organize, the Apply button also took what Organize had suggested on its own and you had not chosen; with “Delete permanently” ticked it could delete more files than it said.
+- “Discard all” discards only what is in “To apply”. What Organize suggests, what failed and what you unticked each have their own button.
+- If the list changed between the moment you saw it and the moment you pressed Apply, or while it was being applied, PAILA leaves that row untouched and tells you to look at it again.
+- Undoing an Apply in which you deleted something for good now works: PAILA undoes everything else and first tells you how many files will not come back. Before, the History got stuck.
+- If you cancel an Apply with “Delete permanently” ticked, nothing is deleted for good: what already went to the Trash stays there and a notice tells you so.
+- The summary of each Apply says how many files were deleted for good, instead of saying they went to the Trash.
+- What you chose by hand and then discarded no longer comes back marked as chosen.
+- Duplicates, Folders, Covers, Space and ZIP and RAR say “it is already in what you are going to apply” only for what the bar will apply. What Organize suggested carries the label “Suggested by Organize” and can be added with a button.
+- What you accept in Track ID stays in “To apply”.
+- The backup notice, in the Apply question, counts only the files that Apply is going to write.
+
+## 1.1.12 · 22/12/2026: the Soulseek password encrypted, the history of what you share and progress for a whole album
+
+- NAPIA now stores the Soulseek password encrypted with your Windows account, instead of leaving it written in a file. If NAPIA created the account, it does this on its own: the first time you open it, it stores the password encrypted, and the next time it removes it from the file. If you entered your own account, it asks you once.
+- NAPIA has a new screen, “What people take from your folder”, reached from Share: the history of every track someone finished downloading, day by day, the most downloaded ones and the list of what you share right now, with a search box.
+- That history is no longer deleted over time: before, NAPIA kept deleting the oldest entries.
+- If you mark a folder as private in PAILA while NAPIA is open, NAPIA stops sharing it on its own: it pauses uploads and restarts the connection in less than a minute. If it is downloading something, it waits for that to finish, and meanwhile nobody can download anything from you. Before, it kept sharing the folder until you closed and reopened NAPIA.
+- When downloading a whole album or folder, NAPIA shows progress file by file. Before, the screen looked stuck until the end.
+- PAILA’s Home says how much space the trash takes and how many files have no other copy, and no longer invites you to empty it: the button takes you to see what is inside.
+- The notice about the personal AcoustID key now also appears in “Album, year and track number” and in the Inbox.
+- The Apply bar, in Organize, is cleaner: the button is at the top right, and the warning about files with no other copy only shows when you tick “Delete permanently”.
+
+## 1.1.11 · 22/12/2026: Complete from the internet no longer takes data from another artist
+
+- When PAILA recognises a track by its sound, it now only takes the album, year and track number from recordings by the same artist and of a similar length. Before, it could take them from a song by another artist with the same title.
+- The original year no longer comes from a song by another artist either.
+- If you had an unticked suggestion that came from a song by another artist, PAILA removes it from the pending changes by itself the next time Organize searches the internet. What you ticked or changed by hand is left alone.
+- PAILA would rather suggest nothing than suggest something that isn't yours: some tracks will get fewer suggestions than before.
+- What was already written to your files is not corrected by this version alone.
+
+## 1.1.10 · 21/12/2026: the trash tells you what's inside before you empty it
+
+- Empty trash now shows what's in it, split by where it came from: your versions that PAILA swapped for another, the tracks you removed yourself, duplicate copies and the rest, with how many files each is and how much space it takes.
+- Next to each part it says how many files have no other copy in your music. Those start unticked: nothing is deleted unless you choose it.
+- If you choose something that has no other copy, a warning says how many files are gone for good and how many History entries you'll no longer be able to undo.
+- You can empty just one part, for example the duplicate copies, and keep the rest.
+- If nothing would be lost, emptying is still a single step.
+- PAILA plays it safe: a duplicate in another format (an MP3 and a FLAC of the same track) still counts as having no other copy.
+- "Delete for good", when applying changes, also warns how many tracks have no other copy.
+
 ## 1.1.9 · 18/12/2026: each album's own screen, an Inbox that keeps albums whole and a smooth waveform
 
 - Clicking an album anywhere (the table, the details, Now playing, a track's menu, Home) opens its screen: the cover, the year, the length, the grade, its tracks in order and the missing ones, with buttons to play it, queue it, make a playlist or see it in Your music.

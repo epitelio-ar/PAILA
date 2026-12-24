@@ -10,12 +10,13 @@ import { bytes, duration, n } from './format'
 import { GRADE_HELP } from './problems'
 import { JobPanel, useJob } from './jobs'
 import { ABPlayer } from './ABPlayer'
+import { useDirecciones } from './audioCambio'
 import { toast } from './toast'
 import { Nota, Aviso, Boton, Info, Cabecera, Pildora, Pestanas } from '@paila/diseno'
 import { useAlCambiarCambios } from './hooks/useChanges'
 import { cuando } from './ChangesBar'
 import { TemaFicha } from './ficha'
-import { TODAS, sobranAlElegir, vanDelGrupo } from './duplicadosElegir'
+import { TODAS, claveGrupo, enLaLista, planDeDuplicados, sobranAlElegir } from './duplicadosElegir'
 
 import { T } from './Duplicates.textos'
 
@@ -32,9 +33,6 @@ const TABS: { key: DupLevel | 'todo'; label: string; help: string }[] = [
   { key: 'probable', label: T.tabProbable, help: T.helpProbable },
   { key: 'version', label: T.tabVersion, help: T.helpVersion },
 ]
-
-/** Un grupo se reconoce por sus archivos (el orden de la lista cambia al sacar uno). */
-const claveGrupo = (g: DupGroup) => g.items.map((i) => i.id).sort((a, b) => a - b).join(',')
 
 /** Pantalla Duplicados: busca (o muestra lo último encontrado), propone cuál conservar y suma el resto a lo que vas a aplicar. */
 export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total?: number; pending: PendingChange[]; onStaged: () => void; roots?: RootInfo[] }) {
@@ -91,19 +89,10 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
     try { await window.paila.findDuplicates(raiz ?? undefined); setShown(PAGE); setInRb(0); await cargar() } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
   }
 
-  // lo que va a la papelera según lo elegido, y cuánto cambia respecto de lo que ya está en la lista
-  const enLista = useMemo(() => new Set(pending.filter((p) => p.field === 'papelera').map((p) => p.fileId)), [pending])
-  const plan = useMemo(() => {
-    const items: [number, number | null][] = []; let size = 0, cambia = 0
-    ;(groups ?? []).forEach((g, i) => {
-      if (ocultos.has(claveGrupo(g))) return
-      const k = keep.get(i) ?? (g.level === 'version' ? null : g.keep)
-      const van = skip.has(i) ? [] : vanDelGrupo(g, k, sobran.get(claveGrupo(g)), enLista)
-      for (const it of van) { items.push([it.id, k === TODAS ? null : k]); size += it.size; if (!enLista.has(it.id) || (g.todas ? TODAS : g.propuesto) !== k) cambia++ }
-      cambia += g.items.filter((it) => enLista.has(it.id) && !van.includes(it)).length
-    })
-    return { ids: items.map((x) => x[0]), items, size, cambia }
-  }, [groups, keep, skip, enLista, sobran, ocultos])
+  // lo que va a la papelera según lo elegido, y cuánto cambia respecto de lo que la barra de arriba ya va a aplicar: lo que Ordenar
+  // propuso sola no es «ya está en lo que vas a aplicar», falta sumarlo (duplicadosElegir.ts; revisión de E200)
+  const { enLista, elegidas } = useMemo(() => enLaLista(pending), [pending])
+  const plan = useMemo(() => planDeDuplicados(groups ?? [], { keep, skip, sobran, ocultos }, pending), [groups, keep, skip, pending, sobran, ocultos])
 
   useEffect(() => { if (plan.ids.length) window.paila.inRekordbox(plan.ids).then((x) => setInRb(x.length)); else setInRb(0) }, [plan.ids])
 
@@ -157,7 +146,7 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
           {tab !== 'todo' && <p className="muted small">{TABS.find((t) => t.key === tab)!.help}</p>}
           <div className="box-list" ref={lista}>
             {visible.slice(0, shown).map(({ g, i }) => (
-              <GroupCard key={i} g={g} skipped={skip.has(i)} keep={keep.get(i) ?? (g.level === 'version' ? null : g.keep)} onDejar={() => dejar(g)}
+              <GroupCard key={i} g={g} skipped={skip.has(i)} elegido={g.items.some((it) => elegidas.has(it.id))} keep={keep.get(i) ?? (g.level === 'version' ? null : g.keep)} onDejar={() => dejar(g)}
                 sobran={sobran.get(claveGrupo(g)) ?? new Set(g.items.filter((it) => enLista.has(it.id)).map((it) => it.id))}
                 onSobra={(id, on) => setSobran((m) => { const t = new Set(m.get(claveGrupo(g)) ?? g.items.filter((it) => enLista.has(it.id)).map((it) => it.id)); on ? t.add(id) : t.delete(id); return new Map(m).set(claveGrupo(g), t) })}
                 onKeep={(id) => {
@@ -179,13 +168,15 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
  * Un grupo: una fila por copia (archivo y carpeta · nota · formato · duración · tamaño · playlists) y a la derecha
  * "Escuchar" (A/B, en el mismo segundo) y "Me quedo con esta". La que propone PAILA va marcada como recomendada.
  */
-function GroupCard({ g, skipped, keep, sobran, onKeep, onSobra, onSkip, onDejar, listening, onListen }: {
-  g: DupGroup; skipped: boolean; keep: number | null; sobran: Set<number>; onKeep: (id: number | null) => void; onSobra: (id: number, on: boolean) => void
+function GroupCard({ g, skipped, elegido: yaElegido, keep, sobran, onKeep, onSobra, onSkip, onDejar, listening, onListen }: {
+  /** `elegido`: alguna copia del grupo está en lo que la barra de arriba va a aplicar (si no, lo que hay en la lista lo propuso Ordenar sola). */
+  g: DupGroup; skipped: boolean; elegido: boolean; keep: number | null; sobran: Set<number>; onKeep: (id: number | null) => void; onSobra: (id: number, on: boolean) => void
   onSkip: (on: boolean) => void; onDejar: () => void; listening: boolean; onListen: (on: boolean) => void
 }) {
   const isVersion = g.level === 'version', todas = keep === TODAS
   const items = g.items
   const letter = (k: number) => LETTERS[k] ?? String(k + 1)
+  const urls = useDirecciones(items.slice(0, LETTERS.length).map((it) => it.id), listening)
   const [elegido, setElegido] = useState<{ lado: number; at: number } | null>(null)
   const escuchar = (k: number) => { onListen(true); setElegido({ lado: k, at: Date.now() }) }
   return (
@@ -197,7 +188,7 @@ function GroupCard({ g, skipped, keep, sobran, onKeep, onSobra, onSkip, onDejar,
         {g.similarity != null && <Info tip={T.parecenTip} />}
         <span className="push-right" />
         {listening && <Boton variant="ghost" size="sm" onClick={() => onListen(false)}>{T.cerrarEscucha}</Boton>}
-        {(g.propuesto != null || g.todas) && !skipped && <Pildora tone="ok">{T.paraAplicar}</Pildora>}
+        {(g.propuesto != null || g.todas) && !skipped && (yaElegido ? <Pildora tone="ok">{T.paraAplicar}</Pildora> : <span title={T.proponeOrdenarTip}><Pildora tone="neutro">{T.proponeOrdenar}</Pildora></span>)}
         {!isVersion && <label className="small"><input type="checkbox" checked={skipped} onChange={(e) => onSkip(e.target.checked)} />{T.noTocarGrupo}</label>}
         {/* lo que no borra va primero y como botón; «Borrar las dos» después y más chico: en un grupo de versiones (que el título dice que
             no son duplicados) el primer botón era borrarlas (pasada de diseño 13/12, P8) */}
@@ -206,8 +197,8 @@ function GroupCard({ g, skipped, keep, sobran, onKeep, onSobra, onSkip, onDejar,
           : <button className="link small dup-borrar-todas" onClick={() => onKeep(TODAS)} title={T.borrarTodasTip}>{T.borrarTodas(items.length)}</button>}
       </div>
       {g.warning && <div className="warn-inline dup-warning"><Icon name="alert" size={13} className="ic-inline" /> {g.warning} <MissingButtons items={g.items} /></div>}
-      {listening && (
-        <ABPlayer elegido={elegido} sources={items.slice(0, LETTERS.length).map((it, k) => ({ label: letter(k), url: `paila://audio/${it.id}`, title: it.rel }))}
+      {listening && urls && (
+        <ABPlayer elegido={elegido} sources={items.slice(0, LETTERS.length).map((it, k) => ({ label: letter(k), url: urls[k], title: it.rel }))}
           hint={isVersion ? T.hintVersiones : T.hintCopias} />
       )}
       <table className="dup-filas">

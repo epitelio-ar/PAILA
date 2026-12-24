@@ -3,7 +3,19 @@
 // lista tildado y lo dudoso sin tildar. Cada trabajo se ve en su panel como siempre y se puede cancelar; la pantalla Ordenar
 // muestra "Internet: X de Y buscados". Lo usa ipc/ordenar.ts.
 import { anotarBusqueda, deMusicBrainz, limpiarDescartados, sumarSinTildar, tocaBuscar } from '@paila/core/revision-internet'
+import { anotarFalla } from '@paila/core/fallas'
+import { cant, textos } from '@paila/shared/idioma'
 import type { Ctx } from '../context'
+
+// El renglón que queda en el registro (se ve en Modo avanzado → Registro de operaciones → «Últimos errores» y en «Exportar
+// diagnóstico», detrás de «falla:»): que diga primero que no es un error.
+const T = textos({
+  aviso: { es: 'Aviso, no es un error', en: 'Notice, not an error' },
+  sacados: {
+    es: (n: number) => `Ordenar sacó de la lista ${cant(n, 'cambio', 'cambios')} sin tildar porque ${n === 1 ? 'salía' : 'salían'} de una canción de otro artista`,
+    en: (n: number) => `Organize removed ${cant(n, 'unticked change', 'unticked changes')} from the list because ${n === 1 ? 'it' : 'they'} came from a song by another artist`,
+  },
+})
 
 export function internetDeOrdenar(c: Ctx, rearmar: () => Promise<unknown>, avisar: () => void) {
   let corriendo: Promise<void> | null = null
@@ -20,8 +32,10 @@ export function internetDeOrdenar(c: Ctx, rearmar: () => Promise<unknown>, avisa
     const { seguros, dudosos } = deMusicBrainz(c.musicbrainz.proposals())
     if (seguros.length) c.changes.stageMany(seguros, 'internet')
     sumarSinTildar(c.lib.db, c.changes, dudosos)
-    // lo que la versión anterior sumó sin tildar y hoy no se propone (discos y años de recopilaciones) sale de la lista
-    limpiarDescartados(c.lib.db, c.changes, (id) => c.musicbrainz.cached(id)?.result ?? null)
+    // lo que la versión anterior sumó sin tildar y hoy no se propone (discos y años de recopilaciones, y lo que salió de una canción
+    // de otro artista) sale de la lista. De lo de otro artista queda un renglón en el registro (errores.log): cuántos se sacaron.
+    // No hay otro registro que persista, por eso va con las fallas
+    limpiarDescartados(c.lib.db, c.changes, (id) => c.musicbrainz.cached(id)?.result ?? null, (n) => anotarFalla(T.aviso, T.sacados(n)))
     await rearmar(); avisar()
     // 3. tapas: al final, así la tapa va a la carpeta nueva (Aplicar pone las tapas después de mover)
     await paso(t.tapas)

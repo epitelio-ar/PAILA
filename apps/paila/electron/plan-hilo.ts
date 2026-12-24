@@ -4,11 +4,12 @@
 import path from 'node:path'
 import { Hilo } from '@paila/core/hilo'
 import type { PlanJob } from '@paila/core/planworker'
+import type { Futuro } from '@paila/core/organizer-futuro'
 import { idioma } from '@paila/shared/idioma'
 import type { OrganizeOptions, OrganizePlan } from '@paila/shared/types'
 import type { Ctx } from './context'
 
-export type PlanEnHilo = (opts: OrganizeOptions, futuro: boolean, quietos?: Set<number>) => Promise<OrganizePlan>
+export type PlanEnHilo = (opts: OrganizeOptions, futuro: Futuro, quietos?: Set<number>) => Promise<OrganizePlan>
 
 export function planEnHilo(c: Ctx): PlanEnHilo {
   // sin cortar: cada pedido espera el suyo (Ordenar ya los pone en fila)

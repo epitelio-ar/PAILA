@@ -73,6 +73,7 @@ describe('cada control', () => {
     expect(controlPuerto('ok')?.estado).toBe('ok')
     expect(controlPuerto('no')?.estado).toBe('info')
     expect(controlPuerto('bajando')?.estado).toBe('ok')
+    expect(controlPuerto('noSeSabe')).toMatchObject({ estado: 'nose', resumen: 'No se pudo saber si NAPIA está bajando ahora. Por las dudas, el puerto no se probó.' })
     expect(controlPuerto(null)).toBeNull()
   })
   it('en inglés también', () => {

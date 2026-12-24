@@ -21,6 +21,22 @@ export function napiaJsonCandidates(appData: string | undefined, portableDir?: s
   return [portableDir && path.join(portableDir, 'NAPIA-datos', 'napia.json'), appData && path.join(appData, 'NAPIA', 'napia.json')].filter((x): x is string => !!x)
 }
 
+type Ambiente = Record<string, string | undefined>
+/** Una PAILA de prueba (PAILA_PRUEBA, o PAILA_USER_DATA: otra carpeta de datos, por ejemplo una copia de la base): esa carpeta. null: la de siempre. */
+export const carpetaDePrueba = (env: Ambiente): string | null => (env.PAILA_PRUEBA ? path.resolve(env.PAILA_PRUEBA) : env.PAILA_USER_DATA ? path.resolve(env.PAILA_USER_DATA) : null)
+
+/**
+ * La carpeta de datos de la NAPIA de esta PAILA: la elegida (NAPIA_USER_DATA) o, si la PAILA es de prueba, una adentro de la suya
+ * (`napia-datos`). undefined: la de siempre. **Una sola cuenta para los dos lados**: con qué carpeta PAILA abre a NAPIA
+ * (apps/paila/electron/abrirnapia.ts) y dónde le lee el napia.json para la Bandeja (ipc/inbox.ts); si no, una PAILA de prueba
+ * abriría una NAPIA de prueba y miraría la de verdad.
+ */
+export function datosDeNapia(env: Ambiente): string | undefined {
+  if (env.NAPIA_USER_DATA) return env.NAPIA_USER_DATA
+  const prueba = carpetaDePrueba(env)
+  return prueba ? path.join(prueba, 'napia-datos') : undefined
+}
+
 /** La carpeta donde NAPIA guarda lo bajado, si se confirmó (null si NAPIA no está o todavía no la eligió). */
 export function napiaFolder(files: string[]): string | null {
   for (const f of files) {
@@ -41,6 +57,16 @@ export const bandejaCubre = (bandeja: string | null, carpeta: string) => !!bande
  * se trababa. Una Bandeja DENTRO de la biblioteca (la subcarpeta de una lista de NAPIA) sí se puede: es chica.
  */
 export const bandejaTapaRaiz = (bandeja: string | null, raices: string[]) => !!bandeja && raices.some((r) => bandejaCubre(bandeja, r))
+/**
+ * Crea la carpeta de la Bandeja si hace falta. Una PAILA de prueba no crea carpetas fuera de la suya (sería la Bandeja de verdad):
+ * ahí, false si no está (y no se usa); si ya está, se puede mirar.
+ */
+export function crearBandeja(env: Ambiente, carpeta: string): boolean {
+  const prueba = carpetaDePrueba(env)
+  if (prueba && !bandejaCubre(prueba, carpeta)) return fs.existsSync(carpeta)
+  fs.mkdirSync(carpeta, { recursive: true })
+  return true
+}
 
 /**
  * Las carpetas (o archivos) que PAILA marcó Inéditos, Producción o Excluir, con su ruta entera: NAPIA no las comparte nunca

@@ -12,6 +12,9 @@
 // usuario (`lenta`). Si solo hubo fuentes lentas, termina como "no se pudo".
 // Otra versión que no pediste (una acapella, un remix, en vivo: otraversion.ts) tampoco sirve, aunque suene bien: se aparta igual
 // y se busca en otro usuario; si solo aparece así, termina como "no se encontró" (para buscarlo de otra forma).
+// Lo que por dentro no es música (noesmusica.ts, D235) se aparta igual que un trucho, con su motivo. Si la revisión falla por otra
+// cosa, el archivo se entrega «sin revisar» y se dice por qué (`noRevisado`): si no se llegó a él (en uso, todavía no está), antes se
+// vuelve a mirar unas veces; si empieza como música y no se pudo leer (dañado, a medio bajar), llega como siempre.
 // Antes de pasar a la carpeta de la lista, con `arreglar` (nombres.ts) el archivo toma el nombre y los tags de la lista.
 // La lista baja en tramos (tramos.ts): la otra fuente se busca al terminar cada tramo, no al final de la lista. Y un tema que,
 // mientras baja, ya suena trucho en un pedazo (muestra.ts) se corta igual que una fuente lenta (`porMuestra`).
@@ -25,22 +28,8 @@ import { otraVersion } from './otraversion'
 import { compararHuellas, type Parecido } from './huella'
 import { cumplio } from './anuncio'
 import type { Hecho } from './fama'
-import { textos } from '@paila/shared/idioma'
-
-const T = textos({
-  soloLentas: { es: 'Solo se encontró en fuentes muy lentas. Probá más tarde.', en: 'Only found from very slow sources. Try again later.' },
-  soloMuestra: {
-    es: 'Solo se encontró trucho: mientras bajaba, ya sonaba mal, y se paró. «Buscar de otra forma» te propone búsquedas más simples.',
-    en: 'Only found bogus: it already sounded bad while downloading, so it was stopped. “Search another way” suggests simpler searches.',
-  },
-  suenaOtra: { es: 'suena distinto a la tuya: en vivo, remix u otro master', en: 'sounds different from yours: live, remix or another master' },
-  esOtroTema: { es: 'por el sonido, es otro tema', en: 'by its sound, it is another track' },
-  esOtra: { es: (v: string) => `Es otra versión (${v}), no la que pediste`, en: (v: string) => `It's another version (${v}), not the one you asked for` },
-  soloOtra: {
-    es: (v: string) => `Solo se encontró otra versión (${v}): quedó en «descartados». «Buscar de otra forma» te deja verla o buscar más simple.`,
-    en: (v: string) => `Only another version was found (${v}): it was left in “descartados”. “Search another way” lets you see it or search more simply.`,
-  },
-})
+import { mirar } from './noesmusica'
+import { T } from './control.textos'
 
 /** Cuántas veces se busca otra fuente para un tema trucho. */
 export const MAX_FUENTES = 3
@@ -79,6 +68,8 @@ export interface ControlOpciones {
   buscaEstudio?: (fila: { artist: string; title: string }) => boolean
   /** Lo que pasó con un usuario (bueno, trucho, dañado, lento): para aprender de él (fama.ts). `nota`: la de esta revisión (el tema todavía tiene la de antes: 14/12). */
   fama?: (usuario: string, hecho: Hecho, tema?: TrackProgress, nota?: string | null) => void
+  /** Cuánto se espera para volver a mirar un archivo al que no se llegó (noesmusica.ts, ESPERA_MIRAR; los tests lo achican). */
+  esperaMirar?: number
 }
 
 export class ControlCalidad {
@@ -134,13 +125,16 @@ export class ControlCalidad {
   private async revisarUno({ fila, archivo }: Pedido) {
     const c = fila.calidad ??= nueva(this.o.tuya?.(fila) ?? null)
     const file = archivo.path!
-    let r: Revision | null = null
-    try { r = await this.o.revisar!(file, this.o.calidad) } catch { r = null }
+    // si no se llegó al archivo se vuelve a mirar; lo que por dentro no es música no trae revisión (noesmusica.ts)
+    const { noEsMusica, fallo, ...visto } = await mirar(() => this.o.revisar!(file, this.o.calidad), this.o.esperaMirar)
+    let r = visto.r
     // lo anunciado contra lo medido, para la ficha de ese usuario (antes de mirar tu copia: que no sea mejor no es culpa suya)
     if (r && archivo.fuente) {
       const entrega = cumplio(archivo.notaAnticipada, r)
       this.o.fama?.(archivo.fuente, entrega === 'buena' ? { tipo: 'buena', bytes: archivo.total, ms: archivo.msBajada } : { tipo: entrega, archivo: archivo.archivo }, archivo, r.nota ?? null)
     }
+    // mandó algo que no se puede usar: pesa como uno dañado (puede no ser a propósito: un formato que PAILA no abre)
+    if (noEsMusica && archivo.fuente) this.o.fama?.(archivo.fuente, { tipo: 'danada', archivo: archivo.archivo }, archivo, null)
     // cómo suena al lado de tu copia (huella.ts; undefined: no hay con qué comparar): si es el mismo audio, unos segundos de
     // diferencia no la descartan (esMejor, la misma vara que la Bandeja)
     const huellaTuya = r?.huella && c.tuya?.id != null ? this.o.huellaTuya?.(c.tuya.id) ?? null : null
@@ -148,8 +142,8 @@ export class ControlCalidad {
     // viene a reemplazar tu copia: si no es claramente mejor, no sirve (aunque sea buena)
     if (r && !r.motivo && c.tuya && !esMejor(r, c.tuya, parecido === 'mismo')) r = { ...r, motivo: 'noEsMejor' }
     // otra versión que no pediste (la acapella en vez del tema): no sirve, aunque la calidad esté bien
-    const otra = otraVersion(fila, file, archivo.archivo) ?? (r && !r.motivo ? await this.porSonido(fila, r, c, parecido) : null)
-    const motivo = otra ? 'otraVersion' as const : r?.motivo ?? null
+    const otra = noEsMusica ? null : otraVersion(fila, file, archivo.archivo) ?? (r && !r.motivo ? await this.porSonido(fila, r, c, parecido) : null)
+    const motivo = noEsMusica ? 'noEsMusica' as const : otra ? 'otraVersion' as const : r?.motivo ?? null
     const deOtraFuente = archivo !== fila
     // pedido de nuevo en la misma corrida (continua.ts): la misma fila, pero ya es otra fuente
     const reintento = deOtraFuente || c.intentos > 0
@@ -167,17 +161,18 @@ export class ControlCalidad {
         else this.rescatados.push(fila)
       }
       c.avance = null
-      // de otra fuente: "reemplazado" si antes llegó una trucha; si solo se cortaron fuentes lentas, llegó y listo
-      c.estado = reintento && (c.descartadas || c.enMuestra) ? 'reemplazado' : r ? 'buena' : 'sinRevisar'
+      // de otra fuente: "reemplazado" si antes llegó una trucha; si solo se cortaron fuentes lentas, llegó y listo. Lo que no se
+      // pudo revisar no se da por bueno, tampoco si viene a reemplazar una trucha (hasta la 1.1.13 decía «reemplazado»)
+      c.estado = !r ? 'sinRevisar' : reintento && (c.descartadas || c.enMuestra) ? 'reemplazado' : 'buena'
       // sin revisar: lo que decía de la copia anterior (trucha u otra versión) ya no vale
-      if (r) { c.nota = r.nota; c.es = r.es } else { c.nota = null; c.es = null }
+      if (r) { c.nota = r.nota; c.es = r.es; c.noRevisado = undefined } else { c.nota = null; c.es = null; c.noRevisado = fallo }
       c.muestra = false
     } else {
       if (!deOtraFuente && !this.origen.has(fila)) this.origen.set(fila, file)
       await paciencia(() => this.reparto.apartar(archivo))
       if (deOtraFuente) fila.path = archivo.path
       this.vetar(fila, archivo.fuente)
-      Object.assign(c, { nota: r?.nota ?? null, es: otra ? T.esOtra(otra) : r?.es ?? null, motivo, otra: otra ?? undefined, descartadas: c.descartadas + 1, avance: null, estado: 'trucho', muestra: false })
+      Object.assign(c, { nota: r?.nota ?? null, es: noEsMusica ? T.noEsMusica : otra ? T.esOtra(otra) : r?.es ?? null, motivo, otra: otra ?? undefined, descartadas: c.descartadas + 1, avance: null, estado: 'trucho', muestra: false })
       if (c.intentos >= this.max) this.rendirse(fila)
     }
     this.o.onCambio?.()

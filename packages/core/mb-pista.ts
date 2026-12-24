@@ -1,8 +1,10 @@
 // El número de pista desde MusicBrainz (D130b, 13/12): en qué lugar del disco está la grabación que coincide con el tema. Sale de
 // lo mismo que ya se pide (la búsqueda trae, por cada disco, el lugar de esa grabación): no suma pedidos. Solo para temas sin
 // número, y solo del disco que se propone (o del que ya dice su tag de álbum). Lo que puede estar mal va sin tildar.
+import { visible, type Db } from './db'
 import { normalize, titlesDisagree } from './dupnames'
 import type { DiscoCandidato } from './mb-carpeta'
+import { mismoArtista } from './mismo-artista'
 
 /** Dónde está la grabación en un disco: número, en qué disco de la caja y si todas las ediciones de ese disco dicen lo mismo. */
 export interface Pista {
@@ -92,8 +94,28 @@ export function comoSeLlama(tema: string | null | undefined, grabacion: string |
   return normalize(tema) === normalize(grabacion) ? 'igual' : 'parecido'
 }
 
+/**
+ * Lo mismo, mirando también de quién es: una grabación que se llama como el tema pero es de otro artista es otra canción ("So
+ * Good" de Anfisa Letyago no es la de Fade, de 1995; medición del 21/12). Sin respuesta no hay nada que decir: igual.
+ */
+export function esEsteTema(tema: { artist: string | null; title: string | null }, r: { artist?: string | null; title?: string | null } | null | undefined): 'igual' | 'parecido' | 'otro' {
+  if (!r) return 'igual'
+  return mismoArtista(tema.artist, r.artist) ? comoSeLlama(tema.title, r.title) : 'otro'
+}
+
 /** La carpeta de un tema ("La Renga/Esquivando charcos/07 - x.mp3" → "La Renga/Esquivando charcos"). */
 export const carpetaDe = (rel: string) => (rel.includes('/') ? rel.replace(/\/[^/]*$/, '') : '')
+
+/** Los números de pista que ya tienen los temas, por carpeta y disco (para no proponer uno repetido): los `ocupados` de marcarChoques. */
+export function numerosPorCarpeta(db: Db): Map<string, Set<number>> {
+  const m = new Map<string, Set<number>>()
+  const filas = db.prepare(`SELECT rel_path AS rel, album, track FROM files WHERE ${visible()} AND album IS NOT NULL AND album != '' AND CAST(track AS INTEGER) > 0`).all() as { rel: string; album: string; track: string }[]
+  for (const f of filas) {
+    const k = `${carpetaDe(f.rel)}|${normalize(f.album)}`
+    m.set(k, (m.get(k) ?? new Set()).add(Number.parseInt(f.track, 10)))
+  }
+  return m
+}
 
 /**
  * Dos temas de la misma carpeta y el mismo disco con el mismo número, o un número que ya tiene otro tema del disco en la carpeta:

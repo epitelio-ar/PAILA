@@ -5,6 +5,7 @@
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
+import { conFreno } from '../freno'
 import { STEMS_RATE, sdr, type Stereo } from '../analysis/stems'
 import { scnetSeparate } from './scnet'
 import { STEMS_MODEL } from './modelo'
@@ -32,7 +33,7 @@ type Ort = { Tensor: new (t: string, d: Float32Array, s: number[]) => unknown; I
 export function tramo(ffmpeg: string, file: string | null): Promise<Stereo> {
   if (!file) return Promise.resolve(sonidoDePrueba())
   const leer = (desde: number) => new Promise<Stereo>((ok, mal) => {
-    const p = spawn(ffmpeg, ['-v', 'error', '-ss', String(desde), '-t', String(PLACA_SEGUNDOS), '-i', file, '-map', '0:a:0', '-f', 'f32le', '-ac', '2', '-ar', String(STEMS_RATE), '-'], { windowsHide: true })
+    const p = spawn(ffmpeg, conFreno(['-v', 'error', '-ss', String(desde), '-t', String(PLACA_SEGUNDOS), '-i', file, '-map', '0:a:0', '-f', 'f32le', '-ac', '2', '-ar', String(STEMS_RATE), '-']), { windowsHide: true })
     const partes: Buffer[] = []
     p.stdout.on('data', (d: Buffer) => partes.push(d))
     p.on('error', mal)

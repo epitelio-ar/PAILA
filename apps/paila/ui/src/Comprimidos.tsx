@@ -14,6 +14,7 @@ import { bytes, duration } from './format'
 import { toast } from './toast'
 import { conTeclado } from './conTeclado'
 import { useAlCambiarCambios } from './hooks/useChanges'
+import { rutasEnLista } from './aplicarOpciones'
 
 const TIP = {
   get intro() { return T.tipIntro }, get leer() { return T.tipLeer }, get sacar() { return T.tipSacar }, get afuera() { return T.tipAfuera },
@@ -46,7 +47,8 @@ export default function Comprimidos({ pending = [], onStaged }: { pending?: Pend
   useEffect(() => { void load() }, [])
   // se aplicó o se descartó lo de arriba: el comprimido que se fue a la papelera sale de la lista
   useAlCambiarCambios(() => { void load() })
-  const enLista = useMemo(() => new Set(pending.filter((p) => p.field === 'comprimido').map((p) => `${p.rootId}|${p.rel}`)), [pending])
+  // `elegidas`: lo que la barra de arriba va a aplicar; lo que falló sigue en la lista (se puede sacar), pero no es «para aplicar»
+  const { enLista, elegidas } = useMemo(() => rutasEnLista(pending, 'comprimido'), [pending])
   useEffect(() => { setEntries(null); stop(); if (open != null) void window.paila.archiveEntries(open).then(setEntries) }, [open])
   // al terminar de leer, se traen los datos nuevos
   useEffect(() => { if (job && !job.running) { void load(); if (open != null) void window.paila.archiveEntries(open).then(setEntries) } }, [job?.running, job?.finishedAt]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -107,7 +109,7 @@ export default function Comprimidos({ pending = [], onStaged }: { pending?: Pend
         {a.solid && <Pildora tone="info" title={TIP.solido}>{T.solido}</Pildora>}
         {!!a.outside && <Pildora tone={a.outside === a.audio ? 'ok' : 'info'} title={TIP.afuera}>{a.outside === a.audio ? T.yaAfuera : T.nYaAfuera(a.outside)}</Pildora>}
         {a.extractedTo && <Pildora tone="acento" title={T.sacadoTip(a.extractedTo)}>{T.sacadoPil}</Pildora>}
-        {enLista.has(`${a.rootId}|${a.rel}`) && <Pildora tone="acento" title={T.paraAplicarTip}>{T.paraAplicar}</Pildora>}
+        {elegidas.has(`${a.rootId}|${a.rel}`) ? <Pildora tone="acento" title={T.paraAplicarTip}>{T.paraAplicar}</Pildora> : enLista.has(`${a.rootId}|${a.rel}`) && <Pildora tone="atencion" title={T.noSePudoTip}>{T.noSePudo}</Pildora>}
         {!a.available && <Pildora tone="atencion">{T.desconectado}</Pildora>}
       </div>
       {open === a.id && (

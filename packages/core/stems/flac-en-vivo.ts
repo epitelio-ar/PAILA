@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { conFreno } from '../freno'
 import { STEMS_RATE } from '../analysis/stems'
 import { lowPriority } from '../lowpriority'
 import { textos } from '@paila/shared/idioma'
@@ -18,7 +19,7 @@ export class FlacEnVivo {
 
   constructor(ffmpeg: string, out: string) {
     fs.mkdirSync(path.dirname(out), { recursive: true })
-    this.p = spawn(ffmpeg, ['-v', 'error', '-y', '-f', 'f32le', '-ac', '2', '-ar', String(STEMS_RATE), '-i', '-', '-c:a', 'flac', '-sample_fmt', 's32', '-bits_per_raw_sample', '24', out], { windowsHide: true })
+    this.p = spawn(ffmpeg, conFreno(['-v', 'error', '-y', '-f', 'f32le', '-ac', '2', '-ar', String(STEMS_RATE), '-i', '-', '-c:a', 'flac', '-sample_fmt', 's32', '-bits_per_raw_sample', '24', out]), { windowsHide: true })
     lowPriority(this.p.pid)
     this.p.stderr.on('data', (d: Buffer) => { this.err += d })
     this.p.stdin.on('error', () => { /* lo dice el 'close' */ })

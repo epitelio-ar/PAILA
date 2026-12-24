@@ -22,6 +22,10 @@ const T = textos({
   guardar: { es: 'Guardar', en: 'Save' },
   cargada: { es: 'Tu clave de AcoustID está cargada.', en: 'Your AcoustID key is saved.' },
   cargadaTip: { es: 'Se guarda cifrada con tu cuenta de la compu. NAPIA nunca la muestra.', en: 'It is saved encrypted with your computer account. NAPIA never shows it.' },
+  sinGuardar: {
+    es: 'En esta compu no se pudo cifrar, así que no se guardó: vale hasta que cierres NAPIA y la próxima vez hay que cargarla de nuevo.',
+    en: 'On this computer it could not be encrypted, so it was not saved: it lasts until you close NAPIA and next time you have to enter it again.',
+  },
   cambiar: { es: 'Cambiar', en: 'Change' },
   conPaila: { es: 'Con la clave de PAILA.', en: "With PAILA's key." },
   conPailaTip: { es: 'NAPIA usa sola la clave personal de AcoustID que ya cargaste en PAILA: no hace falta nada más.', en: 'NAPIA uses on its own the personal AcoustID key you already added in PAILA: nothing else is needed.' },
@@ -56,10 +60,11 @@ export function ClaveAcoustid({ disabled }: { disabled?: boolean }) {
   const estado = !e.hayDeFabrica ? T.noDisponible : e.propia ? T.cargada : e.dePaila ? T.conPaila : e.falta ? T.faltaCorta : T.anda
   return (
     <div className="ajuste-renglon">
-      <span><b>{T.titulo}</b><Info tip={T.tip} /> <span className="muted">{estado}</span>{e.dePaila && !e.propia && <Info tip={T.conPailaTip} />}{e.propia && <Info tip={T.cargadaTip} />}
+      <span><b>{T.titulo}</b><Info tip={T.tip} /> <span className="muted">{estado}</span>{e.dePaila && !e.propia && <Info tip={T.conPailaTip} />}{e.propia && !e.sinGuardar && <Info tip={T.cargadaTip} />}
         {e.hayDeFabrica && !editando && (e.propia || (e.falta && !e.dePaila)) && <>{' '}<button className="link small" disabled={disabled || ocupado} onClick={() => setEditando(true)}>{e.propia ? T.cambiar : T.cargar}</button></>}
         {e.propia && !editando && <>{' · '}<button className="link small" disabled={disabled || ocupado} onClick={() => void guardar(null)}>{T.quitar}</button></>}
       </span>
+      {e.propia && e.sinGuardar && <p className="small muted" style={{ margin: 'var(--sp-1) 0 0' }}>{T.sinGuardar}</p>}
       {aviso === 'sinInternet' && <p className="small muted" style={{ margin: 'var(--sp-1) 0 0' }}>{T.sinInternet}</p>}
       {editando && (
         <div className="row" style={{ gap: 'var(--sp-2)', flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 'var(--sp-2)' }}>

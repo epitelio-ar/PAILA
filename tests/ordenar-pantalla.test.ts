@@ -67,7 +67,9 @@ describe('en «Ordenar todo» hay un solo Aplicar verde', () => {
   it('la barra de arriba, ahí, muestra solo lo que no es de Ordenar, dice qué cuenta y su botón no es el verde', () => {
     expect(leer('App.tsx')).toMatch(/<ChangesBar[^>]*enOrdenar=\{page === 'ordenar'\}/)
     const barra = leer('ChangesBar.tsx')
-    expect(barra).toContain('const pending = (enOrdenar ? aparteDeOrdenar(sinError) : sinError.filter((p) => !p.sola)).filter((p) => !p.sinTildar)')
+    // la cuenta es una sola función, la misma que usan las pantallas (aplicarOpciones.ts; apretada en tests/duplicados-barra.test.ts)
+    expect(barra).toContain('const pending = loQueAplicaLaBarra(all, enOrdenar)')
+    expect(leer('aplicarOpciones.ts')).toContain('!p.error && !p.sinTildar && (enOrdenar ? !vaEnOrdenar(p) : !p.sola)')
     expect(barra).toContain("variant={enOrdenar ? 'ghost' : 'aplicar'}")
     expect(barra).toContain('onSi={() => apply(soloEsos)}')
     expect(barra).toContain('enOrdenar ? T.aparte(n(pending.length), files + otros) : T.titulo(n(pending.length), files, otros)')
@@ -80,9 +82,13 @@ describe('fuera de Ordenar, la barra de arriba no ofrece como «Para aplicar» l
   it('lo que Ordenar armó sola va en su renglón, con «Revisar en Ordenar» y sin Aplicar; el Inicio tampoco lo cuenta', () => {
     const barra = leer('ChangesBar.tsx')
     expect(barra).toContain('const propone = enOrdenar || sinPropone ? [] : sinError.filter((p) => p.sola)')
-    expect(barra).toContain('const pending = (enOrdenar ? aparteDeOrdenar(sinError) : sinError.filter((p) => !p.sola)).filter((p) => !p.sinTildar)')
-    expect(barra).toContain('const soloEsos = enOrdenar || propone.length ? pending.map((p) => p.id) : undefined')
+    // la cuenta es una sola función, la misma que usan las pantallas (aplicarOpciones.ts; apretada en tests/duplicados-barra.test.ts)
+    expect(barra).toContain('const pending = loQueAplicaLaBarra(all, enOrdenar)')
+    expect(leer('aplicarOpciones.ts')).toContain('!p.error && !p.sinTildar && (enOrdenar ? !vaEnOrdenar(p) : !p.sola)')
+    // sus botones van siempre con los números de lo que muestra, nunca «todo» (E200): apretados, en tests/barra-aplica-lo-que-dice.test.tsx
+    expect(barra).toContain('const soloEsos = pending.map((p) => p.id)')
     expect(barra).toContain('{T.revisarEnOrdenar}')
-    expect(leer('App.tsx')).toContain('pendientes={pending.filter((p) => !p.sola).length}')
+    // el Inicio, con la misma función que la barra (E206; el número, en tests/barra-aplica-lo-que-dice.test.tsx)
+    expect(leer('Home.tsx')).toContain('pendientes={loQueAplicaLaBarra(pendientes).length}')
   })
 })

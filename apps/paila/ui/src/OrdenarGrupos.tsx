@@ -7,6 +7,7 @@ import { GRUPOS_REVISION, type FilaRevision, type GrupoRevision, type RevisionOr
 import { Icon, Info } from '@paila/diseno'
 import { AvisoRekordbox } from './AvisoRekordbox'
 import { T } from './OrdenarGrupos.textos'
+import { T as BARRA } from './ChangesBar.textos'
 import { n } from './format'
 import { TemaFicha } from './ficha'
 
@@ -18,7 +19,9 @@ const DICE: Record<GrupoRevision, [() => string, () => string, () => string]> = 
   tap: [() => T.tap, () => T.tapDice, () => T.tapTip],
   mov: [() => T.mov, () => T.movDice, () => T.movTip],
 }
-const campo = (c: string) => (T as unknown as Record<string, string | undefined>)[c] ?? c
+// el nombre del dato: el de acá o, si Ordenar propone uno que no es de los suyos (el BPM o el tono del tag), el de la barra de arriba
+const nombres = (t: unknown) => t as Record<string, string | undefined>
+const campo = (c: string) => nombres(T)[c] ?? nombres(BARRA)[c] ?? c
 const base = (rel: string) => rel.split('/').pop() ?? rel
 
 function Fila({ f, onTildar, tema }: { f: FilaRevision; onTildar: (claves: string[], on: boolean) => void; tema?: boolean }) {
@@ -55,7 +58,7 @@ function Grupo({ g, filas, abierto, onAbrir, onTildar, enRekordbox, otroDice, pi
           onChange={() => onTildar(filas.map((f) => f.clave), !todos)} />}
         <button className="ord-grupo-boton" onClick={onAbrir} aria-expanded={abierto}>
           <span className="ord-grupo-texto"><b>{nombre()}</b> <span className="muted small">{dice()}</span></span>
-          <span className="ord-grupo-n">{n(on)}{on !== filas.length && <span className="muted small"> · {T.destildados(filas.length - on)}</span>}</span>
+          <span className="ord-grupo-n" title={on !== filas.length ? T.destildados(filas.length - on) : undefined}>{n(on)}{on !== filas.length && <span className="muted small"> {T.deTotal(n(filas.length))}</span>}</span>
           <Icon name="chevron" size={14} className={`ord-chevron${abierto ? ' abierto' : ''}`} />
         </button>
         <Info tip={tip()} />

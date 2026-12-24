@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import type { Db } from './db'
 import type { PendingChange } from '@paila/shared/types'
 import { leerNota } from './changes-nota'
+import { soltarSiCambio } from './revision-apagados'
 import type { CoverStore } from './coverstore'
 
 /** Un cambio pendiente con quién lo propuso (null = de antes del orden de confianza, o de algo que no lo cuida). */
@@ -48,6 +49,8 @@ export function saveRow(db: Db, id: number, field: string, before: string | null
     `INSERT INTO pending_changes (file_id, field, before, after, created_at) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT (file_id, field) DO UPDATE SET after = excluded.after, before = excluded.before, created_at = excluded.created_at`,
   ).run(id, field, before, after, new Date().toISOString())
+  // si pisó un cambio que la persona había elegido a mano y ahora dice otra cosa, ya no es el elegido (core/revision-apagados.ts)
+  soltarSiCambio(db, { fileId: id, field })
   db.prepare(`INSERT INTO pending_meta (file_id, field, source, error, error_at) VALUES (?, ?, ?, NULL, NULL)
     ON CONFLICT (file_id, field) DO UPDATE SET source = excluded.source, error = NULL, error_at = NULL`).run(id, field, source)
   // es otra propuesta: la nota de la anterior ya no vale (quien la arma la vuelve a anotar después: core/changes-nota.ts)

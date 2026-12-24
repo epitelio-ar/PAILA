@@ -136,10 +136,14 @@ export const T = textos({
     en: 'PAILA looks up official names, albums and covers in music databases. It only sends the artist, title and length of each track (or its acoustic fingerprint, a kind of signature of how it sounds): never your files or your folders.',
   },
   clavesIntro: {
-    es: 'Las claves son gratis y las sacás vos en la página de cada servicio. Se guardan **cifradas con tu usuario de la compu**{noCifra} y no se muestran nunca más.',
-    en: 'The keys are free and you get them yourself on each service\'s website. They are stored **encrypted with your computer user account**{noCifra} and are never shown again.',
+    es: 'Las claves son gratis y las sacás vos en la página de cada servicio. Se guardan **cifradas con tu usuario de la compu** y no se muestran nunca más.',
+    en: 'The keys are free and you get them yourself on each service\'s website. They are stored **encrypted with your computer user account** and are never shown again.',
   },
-  noCifra: { es: ' (en esta compu no se pudo cifrar: quedan sin cifrar en la base de datos de PAILA)', en: " (on this computer they couldn't be encrypted: they stay unencrypted in PAILA's database)" },
+  // sin cifrado del sistema (raro): la clave no se escribe en ningún lado (E153, 22/12)
+  clavesSinCifrar: {
+    es: 'Las claves son gratis y las sacás vos en la página de cada servicio. **En esta compu no se pudieron cifrar, así que no se guardan:** valen hasta que cierres PAILA y la próxima vez hay que cargarlas de nuevo. No se muestran nunca más.',
+    en: 'The keys are free and you get them yourself on each service\'s website. **On this computer they could not be encrypted, so they are not saved:** they last until you close PAILA and next time you have to enter them again. They are never shown again.',
+  },
   sinClaveP: { es: 'no necesita clave', en: 'no key needed' },
   opcional: { es: 'opcional', en: 'optional' },
   mbDetalle: {

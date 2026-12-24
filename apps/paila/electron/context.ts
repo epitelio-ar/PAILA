@@ -110,9 +110,7 @@ export interface Ctx {
   /** Termina cuando las claves de internet ya se abrieron (se descifran una vez al arrancar, electron/ipc/online.ts). */
   clavesListas?: Promise<void>
   useDeezer?: () => boolean
-  /** Lo que dice «Discos completos» de cada disco (lo pone electron/ipc/albums.ts): la referencia de qué le falta a un disco. */
-  discosSegunInternet?: () => AlbumReport[]
-  /** Lo mismo, de a poco y sin trabar la ventana (lo usan los pedidos que no están en medio de otro cálculo). */
+  /** Lo que dice internet de cada disco (lo pone electron/ipc/albums.ts): la referencia de qué le falta. De a poco, sin trabar la ventana. */
   discosSegunInternetLuego?: () => Promise<AlbumReport[]>
   /** Prueba un control del Chequeo y, si está mal, lo avisa en la ventana con su arreglo (lo pone electron/chequeo.ts). */
   avisarControl?: (id: ControlId) => void
@@ -122,7 +120,8 @@ export interface Ctx {
   internet?: { nombres?: () => Promise<unknown>; mb?: () => Promise<unknown>; tapas?: () => Promise<unknown> }
   /** Archivos "candidatos" (para la escucha A/B): ids negativos que el protocolo `paila://` sabe servir. */
   candidates: Map<number, string>
-  registerCandidate: (path: string) => number
+  /** Suma un archivo de afuera a los que se pueden escuchar y devuelve su dirección. */
+  urlCandidato: (path: string) => string
 }
 
 export function createServices(base: { lib: Library; ffprobe: string; ffmpeg: string; userData: string; version: string }) {

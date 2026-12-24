@@ -35,13 +35,15 @@ export function mpvExe(): string {
   return app.isPackaged ? path.join(process.resourcesPath, 'mpv', 'mpv.exe') : path.join(__dirname, '../../recursos/mpv/mpv.exe')
 }
 
-const OBSERVE = ['time-pos', 'duration', 'pause', 'audio-params', 'audio-out-params'] as const
+const OBSERVE = ['time-pos', 'duration', 'pause', 'core-idle', 'audio-params', 'audio-out-params'] as const
 
 /** Registra los pedidos. Devuelve con qué cerrar mpv al salir. */
 export function registerBitPerfect(c: Ctx): () => Promise<void> {
   const exe = mpvExe()
   let device: string | null = null
-  let lastTime = 0
+  let lugar = 0 // por dónde va, según mpv
+  let avisado: number | null = null // lo último que se le pasó a la pantalla (null: lo próximo va sí o sí)
+  let porAvisar = false
   let params: { in: AudioParams | null; out: AudioParams | null } = { in: null, out: null }
   let stopping = false
   let sonando: number | null = null // el tema cargado en mpv (para soltarlo y retomarlo al aplicar cambios)
@@ -49,18 +51,23 @@ export function registerBitPerfect(c: Ctx): () => Promise<void> {
   const send = (e: BitPerfectEvent) => c.win()?.webContents.send('bp:evento', e)
   const sendFormat = () => send({ type: 'format', in: params.in, out: params.out, same: sameOut(params.in, params.out) })
 
+  const avisarLugar = () => { porAvisar = false; if (lugar !== avisado) { avisado = lugar; send({ type: 'time', time: lugar, at: Date.now() }) } }
+
   const onEvent = (e: MpvEvent) => {
     if (e.event === 'property-change') {
       const d = e.data as never
       if (e.name === 'time-pos' && typeof d === 'number') {
-        // unas 5 veces por segundo alcanza para la barra
-        if (Math.abs(d - lastTime) >= 0.2 || d < lastTime) { lastTime = d; send({ type: 'time', time: d }) }
+        // unas 5 veces por segundo alcanza: en el medio la pantalla lo calcula con el reloj (shared/reloj-mpv.ts). Si se juntaron
+        // varios (PAILA estuvo ocupada), va solo el último: los otros ya son viejos.
+        lugar = d
+        if (!porAvisar && (avisado == null || Math.abs(lugar - avisado) >= 0.2 || lugar < avisado)) { porAvisar = true; queueMicrotask(avisarLugar) }
       } else if (e.name === 'duration' && typeof d === 'number') send({ type: 'duration', duration: d })
-      else if (e.name === 'pause' && typeof d === 'boolean') { pausado = d; send({ type: 'pause', paused: d }) }
+      else if (e.name === 'pause' && typeof d === 'boolean') { pausado = d; if (!d) avisado = null; send({ type: 'pause', paused: d }) }
+      else if (e.name === 'core-idle' && typeof d === 'boolean') send({ type: 'running', running: !d, at: Date.now() })
       else if (e.name === 'audio-params') { params = { ...params, in: d ?? null }; sendFormat() }
       else if (e.name === 'audio-out-params') { params = { ...params, out: d ?? null }; sendFormat() }
     } else if (e.event === 'file-loaded') saltos.cargado()
-    else if (e.event === 'playback-restart') { saltos.cargado(); send({ type: 'playing' }) }
+    else if (e.event === 'playback-restart') { saltos.cargado(); send({ type: 'playing', paused: pausado }); avisado = null; avisarLugar(); avisado = null } // de dónde arranca; y lo que sigue, apenas llegue
     else if (e.event === 'start-file') saltos.esperar()
     else if (e.event === 'end-file') {
       saltos.esperar()
@@ -69,8 +76,8 @@ export function registerBitPerfect(c: Ctx): () => Promise<void> {
     }
   }
   const mpv = new Mpv(exe, onEvent, () => {
+    if (stopping) return // lo cerramos nosotros: los saltos ya los ordenó quien lo cerró
     saltos.cargando()
-    if (stopping) return
     device = null
     send({ type: 'lost', message: T.seCorto })
   })
@@ -99,22 +106,28 @@ export function registerBitPerfect(c: Ctx): () => Promise<void> {
   pedido('bp:load', async (_e, fileId: number, dev: string, at?: number) => {
     const file = c.lib.trackPath(fileId)
     if (!file || !fs.existsSync(file)) throw new Error(T.sinArchivo)
+    saltos.cargando() // antes de esperar a mpv: un salto pedido mientras arranca es de este tema, y va cuando cargue
     await ensure(dev)
-    lastTime = 0
+    lugar = at ?? 0
+    avisado = null
     params = { in: null, out: null }
     sonando = fileId
-    saltos.cargando()
     await (at ? mpv.command('loadfile', file, 'replace', -1, `start=${at}`) : mpv.command('loadfile', file, 'replace'))
     await mpv.command('set_property', 'pause', false)
   })
-  pedido('bp:pause', (_e, paused: boolean) => (mpv.running ? mpv.command('set_property', 'pause', paused) : null))
+  pedido('bp:pause', (_e, paused: boolean) => {
+    if (!mpv.running) return null
+    if (!paused) saltos.ya() // si saltó en pausa, primero el salto: si no, se oye un instante del lugar viejo
+    return mpv.command('set_property', 'pause', paused)
+  })
   // la pausa y cambiar de tema mpv los acepta siempre (con tema o sin él); el volumen no se le manda (queda al 100 %)
-  pedido('bp:seek', (_e, s: number) => { if (mpv.running) saltos.pedir(s) })
+  pedido('bp:seek', (_e, s: number) => saltos.pedir(s))
   const stop = async () => { stopping = true; device = null; sonando = null; saltos.cargando(); await mpv.stop(); stopping = false }
-  // soltar el archivo que suena para que se pueda renombrar o escribir, y volver a ponerlo (con su nombre nuevo) donde iba
+  // soltar el archivo que suena para que se pueda renombrar o escribir, y volver a ponerlo (con su nombre nuevo) donde iba. La pausa no
+  // se toca: mpv la conserva, y así vale lo que se pida en el medio (soltar la onda que lo frenaba, o la barra espaciadora)
   c.soltarReproductor = async () => {
     if (!mpv.running || sonando == null) return null
-    const id = sonando, at = lastTime, estabaPausado = pausado
+    const id = sonando, at = lugar
     saltos.cargando()
     await mpv.command('stop')
     return async () => {
@@ -122,7 +135,6 @@ export function registerBitPerfect(c: Ctx): () => Promise<void> {
       if (!mpv.running || sonando !== id || !file || !fs.existsSync(file)) return
       saltos.cargando()
       await mpv.command('loadfile', file, 'replace', -1, `start=${at}`)
-      await mpv.command('set_property', 'pause', estabaPausado)
     }
   }
   pedido('bp:stop', stop)

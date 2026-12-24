@@ -10,7 +10,9 @@ import { grade } from './analysis/grade'
 import { isLossless } from './queue'
 import type { AnalysisRunner } from './analysis/pool'
 import { transplantTags } from './tagio'
-import { moveNoClobber, trashBatch } from './safefs'
+import { moveNoClobber, sacarTemporal, trashBatch } from './safefs'
+import { anotarFalla } from './fallas'
+import { SinAvance } from './sinavance'
 import { fecha, purgedMsg } from './purge'
 import type { ReplaceOptions, ReplacementEntry } from '@paila/shared/types'
 import { textos, fecha as fechaIdioma } from '@paila/shared/idioma'
@@ -25,6 +27,10 @@ const T = textos({
   actualNoEsta: { es: 'El archivo actual ya no está', en: 'The current file is gone' },
   yaExiste: { es: (n: string) => `Ya existe un archivo llamado ${n} en esa carpeta`, en: (n: string) => `There's already a file called ${n} in that folder` },
   copiaDistinta: { es: 'La copia del archivo nuevo no quedó igual: no se reemplazó', en: "The copy of the new file didn't come out the same: nothing was replaced" },
+  vuelveSolo: {
+    es: (m: string) => `${m}. El original está entero y a salvo en la papelera de PAILA: todavía no se lo pudo devolver a su lugar, y PAILA vuelve a probar sola`,
+    en: (m: string) => `${m}. The original is whole and safe in PAILA's trash: it couldn't be put back in its place yet, and PAILA keeps trying on its own`,
+  },
   noEncontrado: { es: 'No se encontró ese reemplazo', en: "Couldn't find that replacement" },
   yaDeshecho: { es: 'Ese reemplazo ya se deshizo', en: 'That replacement was already undone' },
   sinOriginal: { es: (msg: string) => `${msg}: el archivo original ya no existe`, en: (msg: string) => `${msg}: the original file no longer exists` },
@@ -152,6 +158,19 @@ export function replacedSince(db: Db, since: string): Set<number> {
   return new Set((db.prepare('SELECT file_id AS id FROM replacements WHERE created_at > ? AND undone_at IS NULL').all(since) as { id: number }[]).map((r) => r.id))
 }
 
+/** Cómo es un archivo ahora (tamaño y fecha), o null si no está. */
+const huellaDe = (p: string) => { try { const st = fs.statSync(p); return { size: st.size, mtime: st.mtimeMs } } catch { return null } }
+/**
+ * La copia nueva que un reemplazo no pudo sacar, anotada en el diario: null = no quedó ninguna; sin el dato (PAILA se cortó de
+ * golpe) no se sabe, y lo que haya en ese lugar se toma por la copia a medio hacer.
+ */
+export type Sobra = ReturnType<typeof huellaDe> | undefined
+/** ¿Lo que hay en `p` es la copia que dejó aquel reemplazo? (la persona pudo haber puesto otra cosa mientras tanto) */
+export function esLaSobra(p: string, sobra: Sobra): boolean {
+  const hay = huellaDe(p)
+  return !!hay && (sobra === undefined || (!!sobra && hay.size === sobra.size && Math.abs(hay.mtime - sobra.mtime) <= 2000))
+}
+
 export class Replacer {
   private journal: OpJournal
   constructor(private db: Db, private rootPath: (rootId: number) => string | null, private ffprobe: string, private ffmpeg: string) { this.journal = new OpJournal(db) }
@@ -165,7 +184,6 @@ export class Replacer {
     if (!fs.existsSync(candidate)) throw new Error(T.nuevoNoExiste)
     const oldRel = old.rel_path as string
     const oldAbs = path.join(root, ...oldRel.split('/'))
-    if (!fs.existsSync(oldAbs)) throw new Error(T.actualNoEsta)
     const newExt = path.extname(candidate).slice(1).toLowerCase()
     const dirRel = path.posix.dirname(oldRel) === '.' ? '' : path.posix.dirname(oldRel)
     const baseName = opts.sameName ? path.posix.basename(oldRel, path.posix.extname(oldRel)) : path.basename(candidate, path.extname(candidate))
@@ -174,11 +192,13 @@ export class Replacer {
     const oldExt = path.posix.extname(oldRel).slice(1)
     const newRel = (dirRel ? dirRel + '/' : '') + `${baseName}.${opts.sameName && oldExt.toLowerCase() === newExt ? oldExt : newExt}`
     const newAbs = path.join(root, ...newRel.split('/'))
-    if (newRel !== oldRel && fs.existsSync(newAbs)) throw new Error(T.yaExiste(path.basename(newRel)))
 
-    // chequeos centrales del motor de operaciones: candado, disco, espacio libre para la copia nueva, sample packs
+    // chequeos centrales del motor de operaciones: candado, disco, espacio libre para la copia nueva, sample packs, algo sin terminar
+    // con este tema (antes de mirar los archivos: si no, el motivo sería «ya no está» o «ya existe»)
     const candSize = fs.statSync(candidate).size
     checkOrThrow(this.db, { kind: 'reemplazar', op: 'reemplazo', rootId: old.root_id as number, fileId, src: oldRel, dst: newRel, data: null, bytes: candSize }, { rootPath: this.rootPath })
+    if (!fs.existsSync(oldAbs)) throw new Error(T.actualNoEsta)
+    if (newRel !== oldRel && fs.existsSync(newAbs)) throw new Error(T.yaExiste(path.basename(newRel)))
     const id = (this.db.prepare('SELECT COALESCE(MAX(id), 0) + 1 AS n FROM replacements').get() as { n: number }).n
     const oldTrashRel = `_PAILA/papelera/${trashBatch(`reemplazo-${id}`)}/${oldRel}`
     const oldTrashAbs = path.join(root, ...oldTrashRel.split('/'))
@@ -217,10 +237,18 @@ export class Replacer {
       })
       return { replacementId: id, newRel }
     } catch (e) {
-      // algo falló: se deshace todo lo hecho
-      fs.rmSync(newAbs, { force: true })
-      moveNoClobber(oldTrashAbs, oldAbs)
-      this.journal.drop(jid)
+      // algo falló: se deshace todo lo hecho. Si algo no se deja (un programa colgado tiene tomada la copia nueva), el original vuelve
+      // igual si su lugar está libre, y lo que falte lo termina la recuperación con la anotación abierta (core/recoverywatch.ts)
+      const sobra = sacarTemporal(newAbs, 'reemplazar') ? null : huellaDe(newAbs)
+      const quedaAbierta = () => { try { this.journal.dato(jid, 'sobra', sobra) } catch (e2) { anotarFalla('reemplazar: anotar qué copia quedó', e2) } }
+      try { moveNoClobber(oldTrashAbs, oldAbs) } catch (e2) {
+        anotarFalla('reemplazar: devolver el original a su lugar', e2)
+        quedaAbierta()
+        const m = T.vuelveSolo((e as Error).message)
+        throw e instanceof SinAvance ? new SinAvance(m) : new Error(m, { cause: e })
+      }
+      if (sobra) quedaAbierta()
+      else try { this.journal.drop(jid) } catch (e2) { anotarFalla('reemplazar: anotar que se volvió atrás', e2) }
       throw e
     }
   }

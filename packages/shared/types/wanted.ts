@@ -6,6 +6,8 @@ import type { NotaDesde } from '../nota-mala'
 
 /** pendiente → pedido (se exportó) → llegó (la Bandeja lo encontró) → reemplazado; o ignorar. */
 export type WantedStatus = 'pendiente' | 'pedido' | 'llego' | 'reemplazado' | 'ignorar'
+/** ¿Falta conseguirlo? Pendiente o pedido. Lo que llegó ya tiene su copia (Sonido → Llegaron): contarlo acá era contarlo dos veces (E206). */
+export const siguePorMejorar = (s: WantedStatus): boolean => s === 'pendiente' || s === 'pedido'
 /**
  * Por qué conviene conseguirlo. `falta`: un tema que no tenés (por ejemplo, un archivo con su título suena como otro);
  * `falta_disco`: un tema que le falta a un disco tuyo (Discos completos). `puede_mp3`: un sin pérdida que se corta en seco donde
@@ -57,6 +59,8 @@ export interface WantedItem {
   arrivedPath: string | null
   /** Los pedidos de los que viene (listas traídas de otro lado: «80s Mood»). */
   requests: string[]
+  /** No se le manda a NAPIA porque así no se puede buscar (core/no-se-manda.ts). Lo pone la app en lo que sigue por mejorar. */
+  noSeManda?: boolean
   /** De una lista traída: dijiste "No es" a la copia que se parecía (otra versión). NAPIA lo baja aunque se parezca a lo que tenés. */
   otraVersion?: boolean
 }
@@ -114,6 +118,8 @@ export interface InboxResult {
    * volver a revisar el archivo. Lo guardado antes no lo tiene: queda en el idioma de cuando se revisó.
    */
   idiomas?: Record<'es' | 'en', InboxMotivo>
+  /** No se pudo leer a tiempo (el archivo o el disco dejó de responder): vale un rato y después se vuelve a revisar solo. */
+  aDestiempo?: boolean
 }
 /** Lo que se lee de un archivo de la Bandeja, en un idioma. */
 export interface InboxMotivo { why: string; problems: string[]; warnings: string[] }

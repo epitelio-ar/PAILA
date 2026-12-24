@@ -22,6 +22,7 @@ import { usePublicarSonando } from './sonando'
 import { toast } from './toast'
 import { num } from '@paila/shared/idioma'
 import { seCortaDeVerdad } from '@paila/shared/corte'
+import { useFreno } from './freno'
 import { useTeclasReproductor } from './playerTeclas'
 import { T } from './Player.textos'
 import { FOLLOW_KEY, SHORTCUTS, colaDelPedido, sonables, readFollow, readVolume, type Follow, type PlayRequest } from './playerprefs'
@@ -75,12 +76,12 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
   const goNextRef = useRef<(manual: boolean) => void>(() => {})
   // mpv cuenta solo con bit perfect prendido (como el <audio> solo apagado): un aviso tardío vaciaba la barra (la persona 1, 31/10)
   const siBp = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { if (bpRef.current.active) f(...a) }, mpv = useMpvMotor({
-    play: siBp(() => setPlaying(true)), pause: siBp(() => setPlaying(false)), ended: siBp(() => goNextRef.current(false)), time: siBp(setTime), playing: siBp(() => setState('idle')), error: siBp(() => setState('error')),
+    play: siBp(() => alDia()), pause: siBp(() => alDia()), ended: siBp(() => goNextRef.current(false)), time: siBp(() => setTime(freno.ahora())), playing: siBp(() => setState('idle')), error: siBp(() => setState('error')),
     duration: siBp((d: number) => { if (Number.isFinite(d)) setTotal(d) }), format: setFmt,
     lost: (m) => { toast(m, 'error'); saveBp({ on: false, device: bpRef.current.device }) },
   })
-  /** Lo que suena ahora: mpv o el <audio> (los dos se manejan igual). */
-  const motor = () => (bpRef.current.active ? mpv : audio.current)
+  /** Lo que suena ahora: mpv o el <audio> (los dos se manejan igual), o el freno mientras se arrastra la onda (freno.ts). */
+  const { freno, motor, alDia } = useFreno(() => (bpRef.current.active ? mpv : audio.current), () => qRef.current.current, setPlaying, setTime)
   const track = q.current != null ? info.get(q.current) ?? null : null
 
   // los datos de los temas que se ven en el reproductor y en la cola (se piden de a tandas)
@@ -155,8 +156,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
     return () => { cancelled = true }
   }, [currentId, ensure, mpv])
   // prender o apagar "bit perfect" mientras suena: sigue en el mismo lugar, por la otra salida
-  const bpKey = bp.active ? bp.device : null
-  const lastBp = useRef(bpKey)
+  const bpKey = bp.active ? bp.device : null, lastBp = useRef(bpKey)
   useEffect(() => {
     if (lastBp.current === bpKey) return
     lastBp.current = bpKey
@@ -185,7 +185,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
     if (r.id == null) { setPlaying(false); motor()?.pause(); return }
     setQ(r.q)
     // repetir un tema (mpv ya lo soltó al terminar: se vuelve a cargar)
-    if (r.q === qRef.current || r.id === qRef.current.current) { if (bpRef.current.active) mpv.load(r.id, bpRef.current.device!); else { const a = audio.current; if (a) { a.currentTime = 0; void a.play().catch(() => {}) } } }
+    if (r.q === qRef.current || r.id === qRef.current.current) { const a = freno.dejar(); if (bpRef.current.active) mpv.load(r.id, bpRef.current.device!); else if (a) { a.currentTime = 0; void a.play().catch(() => {}) } }
   }, [mpv])
   goNextRef.current = goNext
   const goBack = useCallback(() => {
@@ -234,9 +234,8 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
   const inflado = !!track && track.kbps != null && track.effKbps != null && seCortaDeVerdad(track.effKbps, track.kbps, track.cutoff, track.sampleRate, track.grade)
   const desde = label ? T.desde(label) : ''
 
-  const ahora = useCallback(() => motor()?.currentTime ?? 0, []) // eslint-disable-line react-hooks/exhaustive-deps -- motor() lee refs
   /** La forma de onda es la barra de avance (Onda.tsx; con la vista de DJ, con la grilla encima). */
-  const ondaBar = (grande: boolean) => <Onda grande={grande} id={currentId} onda={onda} time={time} total={total} label={T.avance} nombre={d ? d.title : undefined} ahora={ahora} onSeek={(s) => { const a = motor(); if (a) a.currentTime = s }} />
+  const ondaBar = (grande: boolean) => <Onda grande={grande} id={currentId} onda={onda} time={time} total={total} label={T.avance} nombre={d ? d.title : undefined} ahora={freno.ahora} freno={freno} onSeek={(s) => { const a = motor(); if (a) a.currentTime = s }} />
   const calidad = track?.grade && (
     <span className="pil" title={`${track.isLabel || ''}. ${GRADE_HELP[track.grade]}`}>
       <Nota grade={track.grade} /> {inflado ? <>{T.suenaComo(Math.round(track.effKbps!))}</> : <span className={`fmt fmt-${format(track).toLowerCase()}`}>{format(track)}</span>}
@@ -280,11 +279,11 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
       <audio
         ref={audio}
         // con "bit perfect" prendido suena mpv: lo que avise este <audio> (apagado) no cuenta
-        onPlay={() => !bp.active && setPlaying(true)}
-        onPause={() => !bp.active && setPlaying(false)}
+        onPlay={() => !bp.active && alDia()}
+        onPause={() => !bp.active && alDia()}
         onEnded={() => !bp.active && goNext(false)}
         onTimeUpdate={(e) => !bp.active && setTime(e.currentTarget.currentTime)}
-        onLoadedMetadata={(e) => { if (!bp.active && Number.isFinite(e.currentTarget.duration)) setTotal(e.currentTarget.duration) }}
+        onLoadedMetadata={(e) => { if (bp.active) return; if (Number.isFinite(e.currentTarget.duration)) setTotal(e.currentTarget.duration); setState((s) => (s === 'error' ? 'idle' : s)) }}
         onPlaying={() => !bp.active && setState('idle')}
         onError={() => !bp.active && setState('error')}
       />

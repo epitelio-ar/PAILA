@@ -1,8 +1,9 @@
 // Pestaña "Tapas": busca una tapa en buena resolución para cada disco y muestra la de hoy al lado de la nueva para elegir.
 // Lo tildado va a Cambios pendientes (la tapa dentro de cada tema y el cover.jpg de la carpeta); de ahí se aplica y se deshace.
+// «Ya está para aplicar» es solo lo que la barra de arriba aplica: una tapa que sumó «Ordenar todo» sola sigue acá para elegirla.
 import { tapaGrande } from './thumbs'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CoverProposal, ModoTapa } from '@paila/shared/types'
+import type { CoverProposal, ModoTapa, Visto } from '@paila/shared/types'
 import { JobPanel, useJob } from './jobs'
 import { bytes, n } from './format'
 import { toast } from './toast'
@@ -33,11 +34,21 @@ const T = textos({
   tapaNueva: { es: 'Tapa nueva', en: 'New cover' },
   tapaHoy: { es: 'Tapa de hoy', en: "Today's cover" },
   enTemas: { es: (e: number, t: number) => `En ${e} de ${t} tema${t > 1 ? 's' : ''}`, en: (e: number, t: number) => `In ${e} of ${t} track${t > 1 ? 's' : ''}` },
+  masCarpeta: { es: (c: number) => (c > 1 ? ` + cover.jpg en ${c} carpetas` : ' + cover.jpg'), en: (c: number) => (c > 1 ? ` + cover.jpg in ${c} folders` : ' + cover.jpg') },
+  soloCarpeta: { es: (c: number) => `Los temas no se tocan: solo cover.jpg en ${c > 1 ? `${c} carpetas` : 'la carpeta'}`, en: (c: number) => `The tracks are not touched: only cover.jpg in ${c > 1 ? `${c} folders` : 'the folder'}` },
+  // lo que ya está para aplicar cuando es otra imagen que la que se propone ahora: se muestra esa, y se puede sacar
+  vaEn: { es: (t: number, c: number) => [t && `en ${t} ${t === 1 ? 'tema' : 'temas'}`, c && `cover.jpg en ${c > 1 ? `${c} carpetas` : 'la carpeta'}`].filter(Boolean).join(' + '), en: (t: number, c: number) => [t && `in ${t} ${t === 1 ? 'track' : 'tracks'}`, c && `cover.jpg in ${c > 1 ? `${c} folders` : 'the folder'}`].filter(Boolean).join(' + ') },
+  vaEsta: { es: 'Ya está para aplicar: es la que elegiste antes', en: 'Already waiting to be applied: it is the one you picked before' },
+  sacar: { es: 'Sacarla de lo que vas a aplicar', en: 'Take it out of what you are going to apply' },
+  sacarTip: { es: 'No toca ningún archivo. Si PAILA encontró otra tapa para este disco, te la vuelve a ofrecer.', en: "It doesn't touch any file. If PAILA found another cover for this album, it offers it again." },
   yWindows: { es: ' (y el Folder.jpg de Windows) ⓘ', en: ' (and the Windows Folder.jpg) ⓘ' },
   sinTapaN: { es: (c: number) => `${c} sin tapa`, en: (c: number) => `${c} without a cover` },
   sinTapa: { es: 'Sin tapa', en: 'No cover' },
   hoy: { es: 'hoy', en: 'today' },
   yaPropuesta: { es: 'Ya está para aplicar', en: 'Already waiting to be applied' },
+  // la sumó «Ordenar todo» sola (o la destildaste ahí, o falló): el Aplicar de arriba no la incluye hasta que la sumes acá
+  sinElegir: { es: ' · la propone Ordenar, todavía no la elegiste', en: " · suggested by Organize, you haven't picked it yet" },
+  sinElegirTip: { es: 'Está en lo que propone «Ordenar todo», pero el Aplicar de arriba no la incluye. Dejala tildada y sumala con el botón de arriba, o aplicala desde Ordenar.', en: 'It is in what "Organize everything" suggests, but the Apply at the top doesn\'t include it. Leave it checked and add it with the button above, or apply it from Organize.' },
   yaTodas: { es: (c: string) => `${c === '1' ? 'La tapa de 1 disco ya está' : `Las tapas de ${c} discos ya están`} para aplicar: se ${c === '1' ? 'pone' : 'ponen'} cuando apretás Aplicar, arriba. Buscar de nuevo vuelve a mirar todo.`, en: (c: string) => `${c === '1' ? 'The cover of 1 album is' : `The covers of ${c} albums are`} already waiting to be applied: ${c === '1' ? 'it goes' : 'they go'} in when you press Apply, at the top. "Search again" checks everything once more.` },
   modoTodos: { es: (c: number) => `La nueva en los ${c} temas`, en: (c: number) => `The new one on all ${c} tracks` },
   modoFaltantes: { es: (c: number) => `La nueva solo en ${c === 1 ? 'el que no tiene' : `los ${c} que no tienen`}`, en: (c: number) => `The new one only on the ${c} without a cover` },
@@ -46,10 +57,13 @@ const T = textos({
   hoySin: { es: (c: number) => `hoy (${c} sin tapa)`, en: (c: number) => `today (${c} without a cover)` },
 })
 
+/** Una tapa nueva para poner que la barra de arriba todavía no va a aplicar: sin sumar, o sumada por Ordenar sola (`sinElegir`). */
+export const esNueva = (p: CoverProposal): boolean => !!p.proposed && !p.puesta && (!p.staged || !!p.sinElegir)
+
 /** Los discos que destildaste, mientras la app esté abierta: salir y volver a la pantalla no los tilda de nuevo (auditoría del 09/12). */
 const saltadas = new Set<string>()
 
-export default function AlbumsCovers({ onStaged }: { onStaged: () => void }) {
+export default function AlbumsCovers({ onStaged, onDescartar }: { onStaged: () => void; onDescartar: (vistos: Visto[]) => Promise<void> }) {
   const job = useJob('covers')
   const [props, setProps] = useState<CoverProposal[] | null>(null)
   const [skip, setSkip] = useState<Set<string>>(() => new Set(saltadas))
@@ -66,13 +80,23 @@ export default function AlbumsCovers({ onStaged }: { onStaged: () => void }) {
   const was = useRef(false)
   useEffect(() => { if (was.current && !job?.running) window.paila.coversLast().then(setProps); was.current = !!job?.running }, [job?.running])
 
-  const withNew = useMemo(() => (props ?? []).filter((p) => p.proposed && !p.staged && !p.puesta), [props])
-  const staged = (props ?? []).filter((p) => p.staged).length
+  // lo que está en la lista sin elegir (lo sumó Ordenar sola) se ofrece como una tapa nueva más: la barra de arriba no lo aplica
+  const withNew = useMemo(() => (props ?? []).filter(esNueva), [props])
+  const staged = (props ?? []).filter((p) => p.staged && !p.sinElegir).length
   const chosen = withNew.filter((p) => !skip.has(p.key))
-  const shown = showAll ? props ?? [] : withNew
+  // también los que tienen para aplicar otra imagen que la de ahora: que se vea y se pueda sacar (no los de «la que ya tienen los demás», recién sumados a propósito)
+  const aLaVista = (props ?? []).filter((p) => esNueva(p) || (!!p.enLista && !p.propia))
+  const shown = showAll ? props ?? [] : aLaVista
   const scan = () => window.paila.coversScan().catch((e) => toast(clean(e), 'error'))
   // "Dejar como está": el disco se queda con su tapa, no vuelve a aparecer ni a contar (core/estado-dejar.ts)
   const dejar = async (ids: number[]) => { await window.paila.dejarComoEsta('tapas', ids); setProps(await window.paila.coversLast()) }
+  // sacar de lo que se va a aplicar justo lo que mostró la tarjeta: por el mismo camino que «Descartar» (hooks/useChanges.ts)
+  const sacar = async (vistos: Visto[]) => {
+    try {
+      await onDescartar(vistos)
+      setProps(await window.paila.coversLast())
+    } catch (e) { toast(clean(e), 'error') }
+  }
   const stage = async () => {
     try {
       const r = await window.paila.coversStage(chosen.map((p) => p.key), Object.fromEntries(chosen.filter((p) => p.propia && p.without).map((p) => [p.key, modoDe(p)])))
@@ -90,35 +114,46 @@ export default function AlbumsCovers({ onStaged }: { onStaged: () => void }) {
     <div className="row">
       <Boton variant={props ? 'ghost' : undefined} disabled={!!job?.running} onClick={scan}>{job?.running ? T.buscando : props ? T.buscarDeNuevo : T.buscar}</Boton>
       {chosen.length > 0 && <Boton onClick={stage}>{T.proponer(n(chosen.length))}</Boton>}
-      {props && <label className="small"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />{T.mostrarTodos(n(props.length - withNew.length))}</label>}
+      {props && <label className="small"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />{T.mostrarTodos(n(props.length - aLaVista.length))}</label>}
     </div>
     {props && !withNew.length && <p className="muted">{staged ? T.yaTodas(n(staged)) : T.ninguno(props.length > 0)}</p>}
     <div className="cover-grid" ref={grilla}>
-      {shown.map((p) => { const nueva = !!p.proposed && !p.staged && !p.puesta; return ( // solo lo que tiene tapa nueva para poner se tilda (y tiene manito)
-        <label key={`${p.key}|${p.dir}`} className={`cover-card ${nueva && !skip.has(p.key) ? 'on' : ''}`} style={nueva ? undefined : { cursor: 'default' }} title={p.dir}>
-          <div className="cover-pair">
-            <Current p={p} />
-            {p.proposed && <><span className="cover-arrow">→</span><figure><img src={`paila://tapa/${p.proposed.sha}`} alt={T.tapaNueva} /><figcaption>{p.proposed.width}×{p.proposed.height} · {bytes(p.proposed.bytes)}<br />{p.proposed.source}</figcaption></figure></>}
-          </div>
-          <div className="small"><b>{p.artist}</b> — {p.album}</div>
-          {nueva
-            ? <div className="small muted">
-                <input type="checkbox" checked={!skip.has(p.key)} onChange={(e) => { const s = new Set(skip); if (e.target.checked) s.delete(p.key); else s.add(p.key); setSkip(s) }} />{' '}
-                {T.enTemas(p.embed, p.tracks)}{p.folderFile ? ' + cover.jpg' : ''}{p.windowsFolder ? <span title={T.win}>{T.yWindows}</span> : null}
-              </div>
-            : <div className="small muted">{p.staged ? T.yaPropuesta : p.puesta ? T.puesta : p.why}</div>}
-          {nueva && !!p.propia && p.without > 0 && p.without < p.tracks && (
-            <select className="small" value={modoDe(p)} title={T.modoTip} onClick={(e) => e.preventDefault()} onChange={(e) => setModos({ ...modos, [p.key]: e.target.value as ModoTapa })}>
-              <option value="todos">{T.modoTodos(p.tracks)}</option>
-              <option value="faltantes">{T.modoFaltantes(p.without)}</option>
-              <option value="propia">{T.modoPropia(p.without)}</option>
-            </select>
-          )}
-          {nueva && !!p.ids?.length && <button className="link small" title={T.dejarTip} onClick={(e) => { e.preventDefault(); void dejar(p.ids!) }}>{T.dejar}</button>}
-        </label>
-      ) })}
+      {shown.map((p) => <Tarjeta key={`${p.key}|${p.dir}`} p={p} tildada={!skip.has(p.key)} modo={modoDe(p)} onDejar={dejar} onSacar={sacar}
+        onTildar={(si) => { const s = new Set(skip); if (si) s.delete(p.key); else s.add(p.key); setSkip(s) }} onModo={(m) => setModos({ ...modos, [p.key]: m })} />)}
     </div>
   </>)
+}
+
+/** Un disco: la tapa de hoy, la que se va a poner y qué se haría. Solo lo que tiene tapa nueva para poner se tilda (y tiene manito). */
+export function Tarjeta({ p, tildada, modo, onTildar, onModo, onDejar, onSacar }: { p: CoverProposal; tildada: boolean; modo: ModoTapa; onTildar: (si: boolean) => void; onModo: (m: ModoTapa) => void; onDejar: (ids: number[]) => void; onSacar: (vistos: Visto[]) => void }) {
+  const nueva = esNueva(p)
+  return (
+    <label className={`cover-card ${nueva && tildada ? 'on' : ''}`} style={nueva ? undefined : { cursor: 'default' }} title={p.dir}>
+      <div className="cover-pair">
+        <Current p={p} />
+        {/* si lo que se va a aplicar es otra imagen, se ve esa y no la propuesta: nunca se muestra una y se aplica otra */}
+        {p.enLista
+          ? <><span className="cover-arrow">→</span>{p.enLista.map((x) => <figure key={x.sha ?? ''}>{x.sha ? <img src={`paila://tapa/${x.sha}`} alt={T.tapaNueva} /> : <div className="cover-none">{T.sinTapa}</div>}<figcaption>{x.width ? <>{x.width}×{x.height}<br /></> : null}{T.vaEn(x.temas, x.carpetas)}</figcaption></figure>)}</>
+          : p.proposed && <><span className="cover-arrow">→</span><figure><img src={`paila://tapa/${p.proposed.sha}`} alt={T.tapaNueva} /><figcaption>{p.proposed.width}×{p.proposed.height} · {bytes(p.proposed.bytes)}<br />{p.proposed.source}</figcaption></figure></>}
+      </div>
+      <div className="small"><b>{p.artist}</b> — {p.album}</div>
+      {nueva
+        ? <div className="small muted">
+            <input type="checkbox" checked={tildada} onChange={(e) => onTildar(e.target.checked)} />{' '}
+            {p.embed ? `${T.enTemas(p.embed, p.tracks)}${p.folderFile ? T.masCarpeta(p.carpetas ?? 1) : ''}` : T.soloCarpeta(p.carpetas ?? 1)}{p.windowsFolder ? <span title={T.win}>{T.yWindows}</span> : null}{p.sinElegir ? <span title={T.sinElegirTip}>{T.sinElegir}</span> : null}
+          </div>
+        : <div className="small muted">{p.enLista ? T.vaEsta : p.staged ? T.yaPropuesta : p.puesta ? T.puesta : p.why}</div>}
+      {nueva && !!p.propia && p.without > 0 && p.without < p.tracks && (
+        <select className="small" value={modo} title={T.modoTip} onClick={(e) => e.preventDefault()} onChange={(e) => onModo(e.target.value as ModoTapa)}>
+          <option value="todos">{T.modoTodos(p.tracks)}</option>
+          <option value="faltantes">{T.modoFaltantes(p.without)}</option>
+          <option value="propia">{T.modoPropia(p.without)}</option>
+        </select>
+      )}
+      {nueva && !!p.ids?.length && <button className="link small" title={T.dejarTip} onClick={(e) => { e.preventDefault(); onDejar(p.ids!) }}>{T.dejar}</button>}
+      {!!p.enLista && <button className="link small" title={T.sacarTip} onClick={(e) => { e.preventDefault(); onSacar(p.enLista!.flatMap((x) => x.vistos)) }}>{T.sacar}</button>}
+    </label>
+  )
 }
 
 /** La tapa de hoy (la del tema con la tapa más chica) o lo que falta. */

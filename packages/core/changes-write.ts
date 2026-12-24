@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Db } from './db'
 import { isFragmentedMp4 } from './extensions'
+import { sacarTemporal } from './safefs'
 import type { OpJournal } from './journal'
 import { writeAsfTags } from './asftags'
 import { absorbJunkBeforeAudio } from './mp3fix'
@@ -18,7 +19,7 @@ import { readSeratoTag } from './seratotag'
 import { readDjTag } from './djtag'
 import { fileSha1, rebuild, readDelta, saveDelta } from './ops/delta'
 import { savedOf, type SavedFile } from './ops/backup'
-import { reemplazar as replace } from './reemplazar'
+import { reemplazarEsperando, versionArchivo } from './reemplazar'
 
 export type FileField = TagField | 'cover' | 'replaygain' | 'comment' | 'serato' | 'bpm' | 'key'
 /** Lo que necesita la escritura de Cambios pendientes. */
@@ -71,6 +72,7 @@ export async function writeSafe(c: WriteCtx, jid: number, fileId: number, file: 
   const ext = path.extname(file).slice(1).toLowerCase()
   // las tapas guardadas como referencia (core/coverstore.ts) se escriben con la imagen entera
   const change = 'cover' in stagedChange ? { ...stagedChange, cover: c.covers.expand(clean(stagedChange.cover)) } : stagedChange
+  const visto = versionArchivo(file) // antes de leer nada: si otro programa lo guarda de acá en más, no se lo pisa
   const stored = storedHash(c.db, fileId, file)
   fs.mkdirSync(path.dirname(w.tmp), { recursive: true })
   let fromOrig: Promise<string> | null = null
@@ -145,12 +147,13 @@ export async function writeSafe(c: WriteCtx, jid: number, fileId: number, file: 
     if (!r) r = await respaldo()
     c.journal.phase(jid, 'respaldo', { pos: r.pos })
     sync(w.tmp)
-    replace(w.tmp, file) // nunca queda un archivo a medias
+    await reemplazarEsperando(w.tmp, file, visto) // nunca queda un archivo a medias
     replaced = true
     return { st: fs.statSync(file), md5, saved: savedOf(w.delta, r.pos, r.bytes, r.header), exact: exactly }
   } catch (e) {
     // el temporal es de PAILA; lo que se haya llegado a guardar en cambios.paila queda ahí sin usar (no se anota)
-    if (!replaced) fs.rmSync(w.tmp, { force: true })
+    // si no se deja, se saca al abrir (core/recovery.ts): el motivo que se informa es el de la falla
+    if (!replaced) sacarTemporal(w.tmp, 'guardar tags')
     throw e
   } finally {
     await (fromOrig as Promise<string> | null)?.catch(() => {}) // que ffmpeg suelte el original
@@ -163,14 +166,14 @@ export async function writeSafe(c: WriteCtx, jid: number, fileId: number, file: 
  * el que dejó esa escritura, no toca nada y devuelve false.
  */
 export async function restoreFrom(delta: string, pos: number, file: string, tmp: string): Promise<boolean> {
-  const { header } = readDelta(delta, pos)
+  const visto = versionArchivo(file), { header } = readDelta(delta, pos)
   if (fs.statSync(file).size !== header.new.size && !header.entero) return false
   fs.mkdirSync(path.dirname(tmp), { recursive: true })
   try {
     if (await rebuild(delta, file, tmp, pos) !== header.old.sha1) { fs.rmSync(tmp, { force: true }); return false }
-    replace(tmp, file)
+    await reemplazarEsperando(tmp, file, visto)
     return true
-  } catch (e) { fs.rmSync(tmp, { force: true }); throw e }
+  } catch (e) { sacarTemporal(tmp, 'volver un archivo a como estaba'); throw e }
 }
 
 /** ¿Es este archivo, byte a byte, el que quedó después de esa escritura (o el de antes)? Para la recuperación al abrir. */

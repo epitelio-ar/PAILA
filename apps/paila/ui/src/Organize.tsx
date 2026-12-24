@@ -16,7 +16,7 @@ import { toast } from './toast'
 import { useAlCambiarCambios } from './hooks/useChanges'
 import { BloquesForma } from './OrdenarCarpetas'
 import { aRegla, deRegla } from './ordenarRegla'
-import { yaSumado } from './organizarSumado'
+import { moverEnLista } from './organizarSumado'
 import { useAvanzado } from './avanzado'
 import { TemaFicha } from './ficha'
 
@@ -142,15 +142,13 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
     return () => { vivo = false; clearTimeout(t) }
   }, [rule, dest, soloCarpetas, vuelta])
 
-  // lo que ya está en la lista para mover, y los temas con un cambio de nombre o tags que ya cuenta la vista previa
-  const enLista = pending.filter((p) => p.field === 'mover' && !p.error).length
-  const deOrdenar = enLista > 0 && pending.every((p) => p.field !== 'mover' || p.error || p.sola)
-  const nombresFuturos = new Set(pending.filter((p) => !p.error && !['mover', 'papelera', 'limpieza', 'comprimido', 'cover', 'folderCover', 'replaygain', 'trim', 'comment', 'serato', 'bpm', 'key'].includes(p.field)).map((p) => p.fileId)).size
   const choques = new Set((plan?.clashes ?? []).map((c) => c.fileId))
   const paraSumar = (plan?.moves ?? []).filter((m) => conChoques || !choques.has(m.fileId))
   const aSumar = paraSumar.length
-  // «ya está en la lista» solo si son los mismos temas a los mismos lugares (con otra regla el número es igual y los lugares no)
-  const sumado = yaSumado(pending, paraSumar)
+  // «ya está en la lista» solo si son los mismos temas a los mismos lugares (con otra regla el número es igual y los lugares no),
+  // y contando como la barra de arriba: lo elegido, aparte de lo que propuso «Ordenar todo» sola (organizarSumado.ts)
+  const enLista = moverEnLista(pending, paraSumar)
+  const sumado = enLista.sumado
   const sumar = async () => {
     setBusy(true); setMsg(null)
     try {
@@ -185,7 +183,7 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<Rico texto={T.ayuda} />} />
       {antes && <Aviso tone="atencion" className="conviene-antes">{antes}</Aviso>}
-      {nombresFuturos > 0 && <p className="muted small">{T.futuro(n(nombresFuturos))}</p>}
+      {enLista.nombres > 0 && <p className="muted small">{T.futuro(n(enLista.nombres))}</p>}
 
       <h4>{T.comoQueres}</h4>
       <div className="form-row">
@@ -242,12 +240,12 @@ export default function Organize({ stats, onGo, pending, onStaged }: { stats: Li
             <AvisoRekordbox n={plan.inRekordbox} que="lugar" />
             {/* sumar no toca nada: sin pregunta. Con todo ya en la lista, el botón no ofrece lo que ya pasó */}
             <div className="actionrow">
-              {sumado
-                ? deOrdenar
-                  ? <><span className="muted small">{T.yaEnOrdenar(n(enLista))}</span><button className="link small" onClick={() => onGo('ordenar')}>{T.irOrdenar}</button></>
-                  : <><span className="muted small">{T.yaSumados(n(enLista))}</span><button className="link small" onClick={sacar}>{T.sacar}</button></>
-                : aSumar > 0 && <Boton disabled={busy || calculando} onClick={sumar}>{T.sumar(n(aSumar))}</Boton>}
-              {!sumado && enLista > 0 && aSumar > 0 && <span className="muted small">{T.otraRegla(n(enLista))}</span>}
+              {sumado === 'ordenar'
+                ? <><span className="muted small">{T.yaEnOrdenar(n(enLista.deOrdenar))}</span><button className="link small" onClick={() => onGo('ordenar')}>{T.irOrdenar}</button></>
+                : sumado === 'elegido'
+                  ? <><span className="muted small">{T.yaSumados(n(enLista.elegidos))}</span><button className="link small" onClick={sacar}>{T.sacar}</button></>
+                  : aSumar > 0 && <Boton disabled={busy || calculando} onClick={sumar}>{T.sumar(n(aSumar))}</Boton>}
+              {!sumado && enLista.otraForma > 0 && aSumar > 0 && <span className="muted small">{T.otraRegla(n(enLista.otraForma))}</span>}
             </div>
             {mudan.length > 0 && (<>
               <h4>{T.cambianCarpeta(n(mudan.length))}</h4>

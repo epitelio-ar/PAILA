@@ -48,7 +48,7 @@ export const T = textos({
   },
   sinTildarTip: { es: 'No es seguro que sean basura: puede ser el video del disco, el librito en PDF o la lista del CD. Miralos antes.', en: "It isn't certain they're junk: it may be the album's video, the PDF booklet or the CD's list. Look at them first." },
   tildarlos: { es: 'Tildarlos para la papelera', en: 'Tick them for the trash' },
-  tildarlosTip: { es: 'Pasan a lo que vas a aplicar, para la papelera (se deshace desde el Historial)', en: "They go into what you're going to apply, for the trash (it can be undone from History)" },
+  tildarlosTip: { es: 'Pasan a lo que vas a aplicar, para la papelera (se deshace desde el Historial, salvo que los borres definitivo)', en: "They go into what you're going to apply, for the trash (it can be undone from History, unless you delete them for good)" },
   dejarlos: { es: 'Dejarlos donde están', en: 'Leave them where they are' },
   dejarlosTip: { es: 'Los saca de la lista sin tocar ningún archivo', en: 'Removes them from the list without touching any file' },
   verCuales: { es: 'Ver cuáles', en: 'See which' },
@@ -80,9 +80,26 @@ export const T = textos({
   probarTip: { es: 'Por si ya se arregló lo que pasaba (por ejemplo, conectaste el disco)', en: 'In case what was wrong is fixed now (for example, you connected the drive)' },
   motivo: { es: (k: string, por: string) => `${k} · ${por}`, en: (k: string, por: string) => `${k} · ${por}` },
   aplicarTip: { es: 'Hace todo lo de la lista en tus archivos, en orden (con verificación y deshacer)', en: 'Does everything on the list to your files, in order (with checking and undo)' },
+  aplicarBorraTip: { es: 'Hace todo lo de la lista en tus archivos, en orden y con verificación. Lo que borres definitivo no vuelve. Lo demás (tags, nombres, carpetas) se puede deshacer desde el Historial, que te dice cuántos archivos no vuelven.', en: "Does everything on the list to your files, in order and with checking. What you delete for good doesn't come back. The rest (tags, names, folders) can be undone from History, which tells you how many files won't come back." },
   aplicar: { es: 'Aplicar', en: 'Apply' },
-  borrarDef: { es: (k: number) => `Borrar definitivo ${k === 1 ? 'lo que iba' : `los ${n(k)} que iban`} a la papelera (libera el lugar ya, no se puede deshacer)`, en: (k: number) => `Delete for good ${k === 1 ? 'what was' : `the ${n(k)} that were`} going to the trash (frees the space now, can't be undone)` },
+  borrarDef: { es: (k: number) => `Borrar definitivo ${k === 1 ? 'lo que iba' : `los ${n(k)} que iban`} a la papelera (libera el lugar ya; ${k === 1 ? 'ese archivo no vuelve' : 'esos archivos no vuelven'})`, en: (k: number) => `Delete for good ${k === 1 ? 'what was' : `the ${n(k)} that were`} going to the trash (frees the space now; ${k === 1 ? "that file doesn't" : "those files don't"} come back)` },
+  borrarSinCopia: { es: (k: number) => ` Ojo: ${k === 1 ? '1 no tiene' : `${n(k)} no tienen`} otra copia igual en tu música y no ${k === 1 ? 'vuelve' : 'vuelven'} más.`, en: (k: number) => ` Careful: ${k === 1 ? '1 has' : `${n(k)} have`} no identical copy in your music and won't come back.` },
   borrados: { es: (k: number, b: string) => `${plural(k, 'Se borró', 'Se borraron')} para siempre ${cant(k, 'archivo', 'archivos')} (${b}).`, en: (k: number, b: string) => `${cant(k, 'file was', 'files were')} deleted for good (${b}).` },
+  // la lista cambió por atrás entre que se mostró y el Aplicar: esos renglones no se tocaron (core/lista-vista.ts)
+  cambiaron: {
+    es: (k: number) => `${cant(k, 'cambio no se aplicó', 'cambios no se aplicaron')} porque la lista cambió desde que la viste. Ya está al día: mirala de nuevo.`,
+    en: (k: number) => `${cant(k, "change wasn't applied", "changes weren't applied")} because the list changed since you saw it. It's up to date now: look at it again.`,
+  },
+  // lo mismo al apretar «Tildarlos»: el resto que ya no es el que se mostró no se tilda
+  noSeTildaron: {
+    es: (k: number) => `${cant(k, 'archivo no se tildó', 'archivos no se tildaron')} porque la lista cambió desde que la viste. Ya está al día: mirala de nuevo.`,
+    en: (k: number) => `${cant(k, "file wasn't ticked", "files weren't ticked")} because the list changed since you saw it. It's up to date now: look at it again.`,
+  },
+  // se canceló un Aplicar con «Borrar definitivo» tildado: no se borra nada, y hay que decirlo (core/aplicar-borrar.ts, `sinBorrar`)
+  sinBorrar: {
+    es: (k: number) => `Cancelaste: ${k === 1 ? 'el archivo que fue a la papelera no se borró, sigue ahí' : `los ${n(k)} archivos que fueron a la papelera no se borraron, siguen ahí`}.`,
+    en: (k: number) => `You canceled: ${k === 1 ? "the file that went to the trash wasn't deleted, it's still there" : `the ${n(k)} files that went to the trash weren't deleted, they're still there`}.`,
+  },
   respaldo: {
     es: (k: number, b: string, d: string) => `Respaldo: de ${cant(k, 'archivo', 'archivos')}, PAILA guarda solo lo que cambia (unos ${b}) en ${d}. Con eso, deshacer deja cada archivo idéntico a como estaba.`,
     en: (k: number, b: string, d: string) => `Backup: for ${cant(k, 'file', 'files')}, PAILA saves only what changes (about ${b}) in ${d}. With that, undo puts every file back exactly as it was.`,
@@ -106,9 +123,10 @@ export const T = textos({
   seDeshizo: { es: (k: number) => `Listo, se deshizo (${cant(k, 'tema', 'temas')}).`, en: (k: number) => `Done, it was undone (${cant(k, 'track', 'tracks')}).` },
   ocultarTip: { es: 'Saca este botón. Lo podés deshacer igual desde el Historial.', en: 'Removes this button. You can still undo it from History.' },
   pausa: { es: 'El análisis se pausa solo mientras se aplican los cambios y sigue después.', en: 'The analysis pauses by itself while the changes are applied, and carries on afterwards.' },
-  archivos: { es: 'archivos', en: 'files' },
+  unidadCambios: { es: 'cambios', en: 'changes' }, // el avance cuenta cambios: un tema puede tener varios
   cancelar: { es: 'Cancelar', en: 'Cancel' },
-  avanceNota: { es: 'Cada archivo se escribe primero en una copia aparte, se verifica (el sonido tiene que quedar idéntico) y recién ahí reemplaza al original. Si cancelás, lo ya aplicado queda aplicado (y se puede deshacer).', en: "Each file is first written to a separate copy, checked (the sound has to stay identical) and only then replaces the original. If you cancel, what was already applied stays applied (and can be undone)." },
+  // si se cancela un Aplicar con «Borrar definitivo» tildado no se borra nada (core/aplicar-borrar.ts): antes decía «menos lo que borres definitivo»
+  avanceNota: { es: 'Cada archivo se escribe primero en una copia aparte, se verifica (el sonido tiene que quedar idéntico) y recién ahí reemplaza al original. Si cancelás, lo ya aplicado queda aplicado y se puede deshacer; no se borra nada para siempre.', en: "Each file is first written to a separate copy, checked (the sound has to stay identical) and only then replaces the original. If you cancel, what was already applied stays applied and can be undone; nothing is deleted for good." },
   colArchivo: { es: 'Archivo', en: 'File' },
   colCampo: { es: 'Campo', en: 'Field' },
   colAntes: { es: 'Antes', en: 'Before' },

@@ -3,7 +3,7 @@
 // Solo propone: mandar a la papelera lo decide el usuario. Los sample packs ("produccion") nunca entran.
 import { FLAGS_CON_SUMA } from './flac-suma'
 import { anotarFalla } from './fallas'
-import { allRows, visible, type Db } from './db'
+import { allRows, huellaVigente, visible, type Db } from './db'
 import { fileSha1 } from './ops/delta'
 import { buildFromDb, fingerprintOf } from './soundindex-base'
 import { DIFFERENT_SIM, FRAMES_PER_SECOND, VERSION_SECONDS, bestAlignment, closeLength, sameAudioLonger, sameLength, soundRelation, withShared, type Alignment } from './soundmatch'
@@ -57,7 +57,7 @@ export async function findDuplicates(
 ): Promise<DupGroup[]> {
   const rows = allRows<Row>(db,
     `SELECT f.id, f.rel_path AS rel, f.ext, f.size, f.kbps, f.duration, f.kind, f.artist, f.title, f.album, f.track, a.grade, a.clip_events AS clipEvents, a.lufs, ${FLAGS_CON_SUMA} AS flags, a.cutoff, a.encoder, f.sample_rate AS sampleRate,
-            CASE WHEN a.audio_size = f.size AND ABS(a.audio_mtime - f.mtime) < 1 THEN a.audio_md5 END AS md5,
+            CASE WHEN ${huellaVigente('a', 'f')} THEN a.audio_md5 END AS md5,
             a.chromaprint IS NOT NULL AND a.src_size = f.size AND a.src_mtime = f.mtime AS printed
      FROM files f LEFT JOIN analysis a ON a.file_id = f.id
      WHERE ${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar')${opts.raiz != null ? ` AND f.root_id = ${Math.trunc(opts.raiz)}` : ''}`)

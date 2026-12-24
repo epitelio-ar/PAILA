@@ -1,6 +1,6 @@
 sockseek con freno (para NAPIA) — VERSIÓN MODIFICADA, NO ES LA OFICIAL
 
-Este sockseek.exe (versión 3.1.0-napia.12) es una versión modificada de sockseek 3.1.0
+Este sockseek.exe (versión 3.1.0-napia.13) es una versión modificada de sockseek 3.1.0
 (https://github.com/fiso64/sockseek, licencia AGPL-3.0) armada con una versión modificada de
 Soulseek.NET 10.0.2 (https://github.com/jpdillingham/Soulseek.NET, licencia GPL-3.0 con términos
 adicionales). No la mantienen ni la avalan los autores de sockseek ni de Soulseek.NET.
@@ -93,9 +93,14 @@ Qué cambia además (18/12/2026, Bllly Shears, para NAPIA), para no compartir lo
 - --share-exclude <archivo>: una ruta por renglón (carpetas o archivos) que nunca se comparten. Si el archivo no se
   puede leer, no se comparte nada.
 
+Qué cambia además (22/12/2026, Bllly Shears, para NAPIA), para no dejar la contraseña de Soulseek escrita sin cifrar (versión 3.1.0-napia.13):
+- Si están las dos variables de ambiente SOCKSEEK_USERNAME y SOCKSEEK_PASSWORD, la cuenta de Soulseek sale de ahí y no del
+  archivo de configuración ni de --user/--pass. Apenas las lee, sockseek las borra de su proceso: ningún comando que corra
+  (--on-complete) las hereda. Sin las dos variables, todo sigue como antes.
+
 Código fuente: el de esas dos versiones (sockseek commit baaf223f6a95545640558531ca1ef835b5918374, la
 etiqueta v3.1.0; Soulseek.NET commit 94fba7d4056796af067e6d7b2a8628099723cd26, la etiqueta 10.0.2) más
-los parches apps/napia/sockseek-freno/freno.patch, conexion.patch, compartir.patch, clave.patch, elegir.patch, busquedas.patch, ritmo.patch y compartir-fuera.patch del repositorio de PAILA;
+los parches apps/napia/sockseek-freno/freno.patch, conexion.patch, compartir.patch, clave.patch, elegir.patch, busquedas.patch, ritmo.patch, compartir-fuera.patch y cuenta.patch del repositorio de PAILA;
 apps/napia/sockseek-freno/armar.ps1 lo arma igual. Todo junto (las dos versiones,
 el parche y cómo se arma) va adjunto a cada versión de PAILA, en https://github.com/epitelio-ar/PAILA/releases
 (sockseek-napia-fuente.tar.gz). Las licencias completas

@@ -29,6 +29,8 @@ describe('la calidad en una frase', () => {
   })
   it('los kbps se redondean a los que conoce cualquiera', () => {
     expect([kbpsConocidos(131), kbpsConocidos(250), kbpsConocidos(300)]).toEqual(['128 kbps', '256 kbps', '320 kbps'])
+    // uno de 32 decía «MP3 de 64 kbps» en Sonido y «MP3 32 kbps» en Mejorar calidad (E206)
+    expect(fraseCalidad({ ext: 'mp3', kbps: 32, effKbps: 32, grade: 'F', reasons: ['nota'] })).toContain('MP3 de 32 kbps')
   })
   it('lo que llegó: mejor, no mejor, te faltaba, trucho', () => {
     expect(fraseLlegada({ decision: 'reemplazar', ext: 'flac', check: { ok: true, newGrade: 'A', newLabel: 'FLAC calidad CD', oldGrade: 'D', problems: [], warnings: [] } })).toBe('Llegó una copia mejor (FLAC calidad CD): reemplaza a la tuya')

@@ -65,11 +65,11 @@ const API_BUSCAR: BuscarApi = {
 const aLista = listaDeHallada // un disco entero va con su edición: se baja la carpeta completa
 
 export default function Buscar({ tanda, onTanda, onBajando, inicial }: { tanda: TandaEstado; onTanda: (t: TandaEstado) => void; onBajando: () => void; inicial?: { texto: string; n: number } }) {
-  const [sumada, setSumada] = useState<{ id: string; nombre: string; temas: number } | null>(null)
+  const [sumada, setSumada] = useState<{ ids: string[]; nombre: string; temas: number } | null>(null)
   // lo que se busca o trae se suma solo a la tanda; el aviso dice qué entró y se puede deshacer (se va solo a los 10 s)
   const avisar = (antes: TandaEstado, ahora: TandaEstado) => {
-    const nuevo = ahora.items.find((i) => !antes.items.some((a) => a.id === i.id))
-    setSumada(nuevo ? { id: nuevo.id, nombre: nuevo.list.name, temas: nuevo.list.tracks.length } : null)
+    const nuevas = ahora.items.filter((i) => !antes.items.some((a) => a.id === i.id)) // pueden ser varias: varios discos, o el mismo tema de dos (otro-disco.ts)
+    setSumada(nuevas.length ? { ids: nuevas.map((i) => i.id), nombre: nuevas[0].list.name, temas: nuevas.reduce((n, i) => n + i.list.tracks.length, 0) } : null)
   }
   useEffect(() => { if (!sumada) return; const t = setTimeout(() => setSumada(null), 10000); return () => clearTimeout(t) }, [sumada])
   const sumar = async (l: NapiaList) => { const t = await window.napia.sumarATanda(l); avisar(tanda, t); onTanda(t) }
@@ -77,10 +77,10 @@ export default function Buscar({ tanda, onTanda, onBajando, inicial }: { tanda: 
   const sumarVarias = async (ls: NapiaList[]) => { let t: TandaEstado | null = null; for (const l of ls) t = await window.napia.sumarATanda(l); if (t) { avisar(tanda, t); onTanda(t) } }
   return (
     <div className="napia-buscar">
-      {sumada && tanda.items.some((i) => i.id === sumada.id) && (
+      {sumada && tanda.items.some((i) => sumada.ids.includes(i.id)) && (
         <Aviso tone="ok" className="napia-sumada"><span className="row">{T.sumadaA(sumada.nombre, sumada.temas)}
           <Boton size="sm" onClick={onBajando} title={T.irBajandoTip}>{T.irBajando}</Boton>
-          <Boton size="sm" variant="ghost" title={T.deshacerTip} onClick={async () => { onTanda(await window.napia.sacarDeTanda(sumada.id)); setSumada(null) }}>{T.deshacer}</Boton></span></Aviso>
+          <Boton size="sm" variant="ghost" title={T.deshacerTip} onClick={async () => { for (const id of sumada.ids) onTanda(await window.napia.sacarDeTanda(id)); setSumada(null) }}>{T.deshacer}</Boton></span></Aviso>
       )}
       <NuevaLista onList={sumar} onListas={sumarVarias} inicial={inicial} />
     </div>

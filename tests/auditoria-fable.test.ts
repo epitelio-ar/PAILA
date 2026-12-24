@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { conNotaDesde, libraryStats, queryTracks, type TableQuery } from '@paila/shared/tableview'
 import type { FilaRevision, PendingChange, RevisionOrdenar, Track } from '@paila/shared/types'
-import { idsDeOrdenar } from '../apps/paila/ui/src/ordenarAplicar'
+import { idsDeOrdenar, vistosDeOrdenar } from '../apps/paila/ui/src/ordenarAplicar'
 import { reglaArmada } from '../apps/paila/ui/src/ordenarRegla'
 import { yaSumado } from '../apps/paila/ui/src/organizarSumado'
 import { ocultosTildados, tildadosPrimero } from '../apps/paila/ui/src/ListaLarga'
@@ -66,12 +66,15 @@ describe('Ordenar: el botón «Aplicar N cambios» aplica esos N', () => {
   const rev = { grupos: { rep: [fila(-3), fila(-4, false)], nom: [fila(10), fila(11, true, 'cambió')], net: [fila(12)], tap: [], mov: [fila(-7)] } } as unknown as RevisionOrdenar
   it('manda solo lo tildado y sin error de sus grupos (lo mismo que cuenta el botón)', () => {
     expect(idsDeOrdenar(rev).sort((a, b) => a - b)).toEqual([-7, -3, 10, 12])
+    // y cada uno va como se mostró (con su huella): core/lista-vista.ts saltea el que cambió por atrás
+    expect(vistosDeOrdenar(rev).map((v) => v.id).sort((a, b) => a - b)).toEqual([-7, -3, 10, 12])
   })
-  it('la pantalla aplica con esos números, y con «Borrar definitivo» pregunta antes', () => {
+  it('la pantalla aplica con esos renglones, y con «Borrar definitivo» pregunta antes', () => {
     const s = src('Ordenar.tsx')
-    expect(s).toMatch(/onApply\(idsDeOrdenar\(rev\), borrar \? \{ borrar: true \} : undefined\)/)
+    // apretado de verdad, con y sin la casilla: tests/ordenar-aplicar.test.tsx
+    expect(s).toContain('onApply(...pedidoDeOrdenar(rev, borrar))')
     expect(s).toMatch(/<ConfirmarBoton deshacer="borrado"[^>]*onSi=\{\(\) => void aplicar\(\)\}/)
-    expect(src('App.tsx')).toMatch(/<Ordenar onApply=\{\(ids, o\) => asResult\(\(\) => window\.paila\.applyChanges\(ids, o\)\)\}/)
+    expect(src('App.tsx')).toMatch(/<Ordenar onApply=\{\(vistos, o\) => asResult\(\(\) => window\.paila\.applyChanges\(vistos, o\)\)\}/)
   })
 })
 
@@ -115,7 +118,7 @@ describe('Organizar carpetas: «Ya está en lo que vas a aplicar» mira adónde 
     expect(yaSumado([enLista(1, 'Biblioteca/Sumo/Uno.mp3', 'chocó')], [{ fileId: 1, to: 'Biblioteca/Sumo/Uno.mp3' }])).toBe(false)
   })
   it('la pantalla decide con eso', () => {
-    expect(src('Organize.tsx')).toMatch(/const sumado = yaSumado\(pending, paraSumar\)/)
+    expect(src('Organize.tsx')).toContain('const enLista = moverEnLista(pending, paraSumar)')
   })
 })
 
@@ -159,7 +162,7 @@ describe('lo que se muestra de una cosa no se queda con lo de la anterior', () =
 describe('las pantallas se enteran de lo que pasa en la barra de arriba', () => {
   it('«Descartar todo» y «Sacarlos» avisan a las pantallas que proponen (Arreglar nombres quedaba en «0 cambios», Ordenar con la lista vieja)', () => {
     const h = fs.readFileSync('apps/paila/ui/src/hooks/useChanges.ts', 'utf8')
-    expect(h).toMatch(/const descartar = useCallback\(async \(ids\?: number\[\]\) => \{ setPending\(await window\.paila\.discardChanges\(ids\)\); window\.dispatchEvent\(new Event\(CAMBIOS\)\) \}/)
+    expect(h).toMatch(/const descartar = useCallback\(async \(vistos: Visto\[\]\) => \{\n\s+const r = await window\.paila\.discardChanges\(vistos\)\n\s+setPending\(r\.pendientes\); window\.dispatchEvent\(new Event\(CAMBIOS\)\)/)
     expect(src('App.tsx')).toMatch(/onDiscard=\{descartar\}/)
   })
   it('la Papelera y el Historial abiertos se ponen al día cuando se aplica o se deshace algo', () => {
@@ -187,7 +190,8 @@ describe('Duplicados → Versiones: «es la misma» queda en su grupo', () => {
   it('lo tildado se guarda por la clave del grupo, no por su lugar en la lista (al recargar se corría al grupo siguiente)', () => {
     const s = src('Duplicates.tsx')
     expect(s).toMatch(/useState<Map<string, Set<number>>>\(new Map\(\)\)/)
-    expect(s).toMatch(/vanDelGrupo\(g, k, sobran\.get\(claveGrupo\(g\)\), enLista\)/)
+    // la cuenta se mudó a duplicadosElegir.ts (`planDeDuplicados`), para poder probarla sin dibujar la pantalla
+    expect(fs.readFileSync('apps/paila/ui/src/duplicadosElegir.ts', 'utf8')).toMatch(/vanDelGrupo\(g, k, e\.sobran\.get\(claveGrupo\(g\)\), enLista\)/)
     expect(s).not.toMatch(/sobran\.get\(i\)|t\.set\(i, sobranAlElegir/)
     expect(s).toMatch(/t\.set\(claveGrupo\(g\), sobranAlElegir\(g, id\)\)/)
   })

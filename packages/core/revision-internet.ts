@@ -8,6 +8,7 @@
 import type { Db } from './db'
 import type { Changes } from './changes'
 import { enLetrasLatinas, type MbFill, type MbProposal } from './musicbrainz'
+import { mismoArtista } from './mismo-artista'
 import type { Proposal } from './tagactions'
 import type { TidyReview } from '@paila/shared/types'
 import type { TidyRule } from '@paila/shared/tidy-profiles'
@@ -114,18 +115,37 @@ export function anotarNotas(db: Db, items: PropuestaNet[]) {
   for (const i of items) if (i.nota && (ya.get(i.id, i.field) as { after: string | null } | undefined)?.after === i.value) anotarNota(db, i.id, i.field, i.nota)
 }
 
+/** Lo que hace falta de lo que MusicBrainz contestó por un tema para saber si un cambio pendiente salió de ahí. */
+type Contestado = Pick<MbProposal, 'confidence' | 'suspicious' | 'album' | 'year'> & Partial<Pick<MbProposal, 'artist' | 'genre' | 'pistas'>> & { anioOriginal?: string | null }
 /**
- * Lo que una versión anterior sumó sin tildar y con el criterio de hoy no se propone (los discos y años de recopilaciones): sale de
- * la lista. Solo lo destildado que sigue igual a lo que dijo MusicBrainz: si lo tildaste o lo cambiaste, es tuyo y no se toca.
- * `cache(id)` es lo que MusicBrainz contestó por ese tema (musicbrainz.ts, cached). Devuelve cuántos sacó.
+ * Lo que una versión anterior sumó sin tildar y con el criterio de hoy no se propone: sale de la lista. Son los discos y años de
+ * recopilaciones y, desde el 22/12, todo lo que salió de una respuesta que es de otro artista (el disco, el año, el género y el
+ * número de una canción de otro que se llama igual: medición del 21/12). Solo lo destildado que sigue igual a lo que dijo
+ * MusicBrainz: si lo tildaste o lo cambiaste, es tuyo y no se toca. `cache(id)` es lo que MusicBrainz contestó por ese tema
+ * (musicbrainz.ts, cached). Devuelve cuántos sacó; `deOtroArtista` recibe cuántos de esos eran de otro artista (para el registro).
  */
-export function limpiarDescartados(db: Db, changes: Changes, cache: (id: number) => (Pick<MbProposal, 'confidence' | 'suspicious' | 'album' | 'year'> & { anioOriginal?: string | null }) | null): number {
-  const filas = db.prepare(`SELECT p.id, p.file_id AS fileId, p.field, p.after FROM pending_changes p JOIN pending_meta m ON m.file_id = p.file_id AND m.field = p.field
-    WHERE m.source = 'internet' AND p.field IN ('album', 'year') AND EXISTS (SELECT 1 FROM revision_apagados ra WHERE ra.clave = 'c|' || p.file_id || '|' || p.field)`).all() as { id: number; fileId: number; field: 'album' | 'year'; after: string | null }[]
-  // el año original (el de un disco sospechoso, o la corrección de D137) va con otro criterio: no se saca aunque coincida con el del disco
-  const sacar = filas.filter((f) => { const r = cache(f.fileId); return !!r && r[f.field] === f.after && !(f.field === 'year' && r.anioOriginal === f.after) && criterioMb(r, f.field) === 'descartar' }).map((f) => f.id)
-  if (sacar.length) changes.discard(sacar)
-  return sacar.length
+export function limpiarDescartados(db: Db, changes: Changes, cache: (id: number) => Contestado | null, deOtroArtista?: (cuantos: number) => void): number {
+  const filas = db.prepare(`SELECT p.id, p.file_id AS fileId, p.field, p.after, f.artist FROM pending_changes p JOIN pending_meta m ON m.file_id = p.file_id AND m.field = p.field
+    JOIN files f ON f.id = p.file_id
+    WHERE m.source = 'internet' AND p.field IN ('album', 'year', 'genre', 'track') AND EXISTS (SELECT 1 FROM revision_apagados ra WHERE ra.clave = 'c|' || p.file_id || '|' || p.field)`).all() as { id: number; fileId: number; field: 'album' | 'year' | 'genre' | 'track'; after: string | null; artist: string | null }[]
+  // lo que dijo esa respuesta para ese dato: el número de pista está en el lugar de la grabación en cada disco (mb-pista.ts). Un
+  // cambio que vacía el dato no lo dijo ninguna respuesta (así corrige core/otra-cancion.ts lo que quedó escrito): no se saca
+  const loDijo = (r: Contestado, f: (typeof filas)[number]) => !!f.after && (f.field === 'track' ? Object.values(r.pistas ?? {}).some((p) => String(p.n) === f.after)
+    : f.field === 'year' ? [r.year, r.anioOriginal].includes(f.after) : r[f.field] === f.after)
+  const ajenos: number[] = [], viejos: number[] = []
+  for (const f of filas) {
+    const r = cache(f.fileId)
+    if (!r) continue
+    if (typeof r.artist === 'string' && !mismoArtista(f.artist, r.artist)) {
+      if (loDijo(r, f)) ajenos.push(f.id)
+      continue
+    }
+    // el año original (el de un disco sospechoso, o la corrección de D137) va con otro criterio: no se saca aunque coincida con el del disco
+    if ((f.field === 'album' || f.field === 'year') && r[f.field] === f.after && !(f.field === 'year' && r.anioOriginal === f.after) && criterioMb(r, f.field) === 'descartar') viejos.push(f.id)
+  }
+  if (ajenos.length + viejos.length) changes.discard([...ajenos, ...viejos])
+  if (ajenos.length) deOtroArtista?.(ajenos.length)
+  return ajenos.length + viejos.length
 }
 
 /** Los nombres oficiales con confianza media o baja (lo que Arreglar nombres deja "para mirar a mano"). */

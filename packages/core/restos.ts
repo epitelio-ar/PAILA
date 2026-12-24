@@ -9,6 +9,7 @@ import type { Db } from './db'
 import { isSystemDir } from './files'
 import { moveNoClobber, trashBatch } from './safefs'
 import { EmptyDirs } from './emptydirs'
+import { mismaRuta } from './mayusculas-disco'
 import { textos } from '@paila/shared/idioma'
 
 const T = textos({
@@ -145,14 +146,18 @@ export function podarPapelera(root: string, relDir: string) {
  * por tanda (se pide la primera vez). Si en la tanda ya salió otro de la misma carpeta, va como "cover (2).jpg". Devuelve dónde
  * quedó. Si no se sabe de qué disco es, va a la papelera más cercana hacia arriba; si no hay ninguna, no se toca. Nunca se borra.
  * Con `copia`, queda donde está y va una copia (el Folder.jpg oculto de Windows Media, que se cambia en su lugar: C3d, 13/12).
+ * `raiz`: la carpeta de música, cuando ya se sabe (la tapa de un tema que se borró: su ruta de hoy es la de la papelera, core/changes-tapa.ts).
+ * EL SEGURO (revisión de E192): nunca se crea un `_PAILA` fuera de una carpeta de música. La carpeta sale de `raiz`, o de la ruta del
+ * tema comprobada contra la de la base (`raizDe`), o es una que ya tiene su `_PAILA`; y la tapa tiene que estar adentro de ella. Si
+ * algo de eso no cierra, no se toca nada y se dice.
  */
 export function tapaAPapelera(db: Db, que: 'tapas-cambiadas' | 'tapas-deshechas' = 'tapas-deshechas') {
   let carpeta: string | null = null
-  return (fileId: number, trackPath: string) => (cover: string, copia = false): string => {
+  return (fileId: number, trackPath: string, raiz?: string | null) => (cover: string, copia = false): string => {
     const rel = (db.prepare('SELECT rel_path AS r FROM files WHERE id = ?').get(fileId) as { r: string } | undefined)?.r
-    const parts = rel?.split('/') ?? []
-    const root = (parts.length && trackPath ? path.resolve(trackPath, ...parts.map(() => '..')) : null) ?? discoDe(cover)
-    if (!root) throw new Error(T.sinPapelera)
+    // con la ruta del tema y la de la base, la carpeta de música es la que da esa cuenta o ninguna: no se busca otra hacia arriba
+    const root = raiz ?? (rel && trackPath ? raizDe(trackPath, rel) : discoDe(cover))
+    if (!root || !adentro(root, cover)) throw new Error(T.sinPapelera)
     carpeta ??= trashBatch(que)
     const destino = path.join(root, ...TRASH, carpeta, ...path.relative(root, cover).split(path.sep))
     const ext = path.extname(destino), base = destino.slice(0, destino.length - ext.length)
@@ -167,6 +172,24 @@ export function tapaAPapelera(db: Db, que: 'tapas-cambiadas' | 'tapas-deshechas'
     if (!fs.readFileSync(libre).equals(bytes)) throw new Error(T.copiaNoQuedo)
     return libre
   }
+}
+
+/**
+ * La carpeta de música de un tema: su ruta entera menos su ruta en la base (`rel`). null si la ruta entera no termina igual que la
+ * de la base: subir «una carpeta por cada parte» desde otra ruta da una carpeta de más arriba, que no es de música (en una prueba
+ * de la revisión de E192, así se crearon papeleras en la carpeta personal).
+ */
+export function raizDe(trackPath: string, rel: string): string | null {
+  const parts = rel.split('/').filter(Boolean)
+  if (!trackPath || !parts.length) return null
+  const raiz = path.resolve(trackPath, ...parts.map(() => '..'))
+  return mismaRuta(path.resolve(raiz, ...parts), path.resolve(trackPath)) ? raiz : null
+}
+
+/** ¿`file` está adentro de `dir` (y no es la misma)? */
+function adentro(dir: string, file: string): boolean {
+  const r = path.relative(path.resolve(dir), path.resolve(file))
+  return !!r && !r.startsWith('..') && !path.isAbsolute(r)
 }
 
 /** La carpeta más cercana hacia arriba que ya tiene su _PAILA (una carpeta de música, o una que se unió con otra). */

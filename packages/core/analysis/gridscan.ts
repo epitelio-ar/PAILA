@@ -2,7 +2,8 @@
 // está la carpeta de modelos) y arma la grilla (core/analysis/grid.ts), la energía por compás y los cue points sugeridos
 // (core/analysis/cues.ts). Corre en un worker: es pesado.
 import fs from 'node:fs'
-import { spawn } from 'node:child_process'
+import { motivo } from '../freno'
+import { lanzarFfmpeg } from '../sinavance'
 import { getFft } from './fft'
 import { T } from './errores.textos'
 import { free } from './dj'
@@ -24,7 +25,7 @@ export function decodeMono(ffmpeg: string, file: string, rate = SR, from?: numbe
   const args = ['-threads', '1', '-v', 'error', '-nostdin', ...(from != null ? ['-ss', String(from)] : []), ...(seconds != null ? ['-t', String(seconds)] : []),
     '-i', file, '-map', '0:a:0', '-vn', ...mix, '-ar', String(rate), '-f', 'f32le', 'pipe:1']
   return new Promise((resolve, reject) => {
-    const p = spawn(ffmpeg, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const p = lanzarFfmpeg(ffmpeg, args, reject)
     const chunks: Buffer[] = []
     let err = ''
     p.stdout.on('data', (c: Buffer) => chunks.push(c))
@@ -33,7 +34,7 @@ export function decodeMono(ffmpeg: string, file: string, rate = SR, from?: numbe
     p.on('close', () => {
       // una sola copia: los pedazos van derecho al resultado (un mix de 77 minutos son 400 MB; antes se copiaba tres veces)
       const bytes = chunks.reduce((s, c) => s + c.length, 0)
-      if (bytes < rate * 4 * 5) return reject(new Error(err.trim().split('\n').pop() || T.noSeLeyo))
+      if (bytes < rate * 4 * 5) return reject(new Error(motivo(err, T.noSeLeyo)))
       const out = new Float32Array(Math.floor(bytes / 4))
       const view = new Uint8Array(out.buffer)
       let at = 0

@@ -11,10 +11,14 @@ export interface BitPerfectInfo {
 
 /** Lo que avisa mpv mientras suena. `out` y `in`: cómo sale y cómo está grabado (frecuencia y formato). */
 export type BitPerfectEvent =
-  | { type: 'time'; time: number }
+  /** Por dónde va, y a qué hora (Date.now) lo dijo mpv: entre aviso y aviso lo calcula la pantalla (shared/reloj-mpv.ts). */
+  | { type: 'time'; time: number; at: number }
   | { type: 'duration'; duration: number }
   | { type: 'pause'; paused: boolean }
-  | { type: 'playing' }
+  /** Está sonando de verdad (false: en pausa, cargando, saltando, sin datos o sin tema), y a qué hora lo dijo mpv. */
+  | { type: 'running'; running: boolean; at: number }
+  /** Ya está listo para sonar (cargó, o terminó un salto); `paused`: pero está en pausa. */
+  | { type: 'playing'; paused: boolean }
   | { type: 'ended' }
   | { type: 'error'; message: string }
   | { type: 'format'; in: { samplerate: number; format: string } | null; out: { samplerate: number; format: string } | null; same: boolean | null }

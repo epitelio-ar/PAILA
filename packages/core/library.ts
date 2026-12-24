@@ -58,9 +58,10 @@ export class Library extends LibraryJob {
   /** Dónde está el modelo de estilos (la app, si se bajó; en los tests, nada: la pasada no corre). */
   styleModels: (() => StyleModels | null) | null = null
 
-  constructor(dbFile: string, private ffprobe: string | null, onStatus?: (s: ScanStatus) => void) {
+  /** `respaldos`: dónde guardar una copia de la base antes de ponerla al día, si es de una PAILA anterior (core/backup.ts). */
+  constructor(dbFile: string, private ffprobe: string | null, onStatus?: (s: ScanStatus) => void, respaldos?: string) {
     super(onStatus)
-    this.db = openDb(dbFile)
+    this.db = openDb(dbFile, { respaldos })
   }
 
   // ---------- carpetas raíz ----------

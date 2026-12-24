@@ -1,5 +1,5 @@
 // El contrato de NAPIA (el panel de control para sockseek): lo que se pasan el proceso principal y la interfaz.
-// NAPIA no baja nada: arma la lista, corre sockseek y muestra el avance. La cuenta de Soulseek queda en la config de sockseek.
+// NAPIA no baja nada: arma la lista, corre sockseek y muestra el avance. De la cuenta de Soulseek la pantalla solo sabe si está puesta (napia-cuenta.ts).
 
 import type { CopiaTuya, CuentaCalidad, RevisionCalidad } from './napia-calidad'
 import type { Anuncio, CuentaFama } from './napia-anuncio'
@@ -17,11 +17,11 @@ import type { Velocidad } from './napia-velocidad'
 import type { DiscoNapiaApi, DiscoPedido } from './napia-disco'
 import type { BuscarEnDeezerApi, FaseRed, RespuestaRed } from './buscar'
 import type { DiscografiaApi } from './discografia'
-import type { CuentaNapiaApi } from './napia-cuenta'
+import type { CuentaNapiaApi, EstadoCuenta } from './napia-cuenta'
 import type { ActualizarNapiaApi } from './napia-actualizar'
 
 /** Cómo está sockseek en esta compu. Nunca trae la cuenta: solo si está puesta. */
-export interface SockseekInfo {
+export interface SockseekInfo extends EstadoCuenta {
   /** Dónde está sockseek.exe, o null si no se encontró. */
   exe: string | null
   /** De dónde salió: elegido a mano, la carpeta de programas, el PATH… */
@@ -36,8 +36,6 @@ export interface SockseekInfo {
   config: string | null
   /** Dónde se crearía si no hay (la carpeta de sockseek en AppData). */
   configDefault: string
-  hasUser: boolean
-  hasPass: boolean
   /** La carpeta de destino que dice la config (output-dir), si tiene. */
   outputDir: string | null
   /** La config tiene acciones al terminar (on-complete): por ejemplo mover lo bajado a otra carpeta. */
@@ -46,10 +44,8 @@ export interface SockseekInfo {
   moveTo: string[]
   /** El puerto de escucha que dice la config (listen-port), si dice. */
   listenPort: number | null
-  /** SoulseekQt está abierto: con la misma cuenta, sockseek no puede entrar. */
-  soulseekQtOpen: boolean
-  /** La cuenta de Soulseek la inventó NAPIA (nadie más la usa: SoulseekQt abierto no molesta). */
-  cuentaAuto: boolean
+  /** SoulseekQt está abierto: con la misma cuenta, sockseek no puede entrar. null: todavía no se sabe (no se pudo mirar). */
+  soulseekQtOpen: boolean | null
 }
 
 export type Calidad = 'cualquiera' | 'buena' | 'sinperdida'
@@ -70,6 +66,8 @@ export interface EstadoClaveAcoustid {
   hayDeFabrica: boolean
   /** Ya cargaste la tuya. */
   propia: boolean
+  /** La tuya no se pudo cifrar en esta compu: no se guardó, vale hasta cerrar NAPIA. */
+  sinGuardar?: boolean
   /** NAPIA usa la clave personal que ya tiene PAILA (no hace falta cargar nada). */
   dePaila?: boolean
   /** 'pronto': todavía anda sin ella, pero desde el 1/1/2027 no; 'ya': sin ella no se compara. */
@@ -84,7 +82,7 @@ export interface VistaCompartido {
   hoyTotal: { temas: number; bytes: number }
 }
 
-export interface EstadoCompartir {
+export interface EstadoCompartir extends CompartirAhora {
   carpeta: string | null
   subidas: number
   velocidadKib: number
@@ -115,7 +113,7 @@ export interface NapiaOptions {
   /** Al terminar una lista, volver a buscar solo y a fondo lo que "nadie tenía" con ese nombre (core/sockseek/otra-vuelta.ts). Sin el dato: sí. */
   otraVuelta?: boolean
   arreglarNombres?: boolean
-  /** Si en la lista dice "en vivo", "acústico", "demo"…, buscar la versión de estudio (core/sockseek/args.ts, deEstudio). Sin el dato: sí. */
+  /** Si en la lista dice "en vivo", "acústico", "demo"…, buscar la versión de estudio (core/sockseek/args.ts, deEstudio). Cambia lo pedido: la prende la persona. Sin el dato: no (D233). */
   preferirEstudio?: boolean
   /** Cuántos temas y búsquedas a la vez, y cuánto se espera un atasco (napia-velocidad.ts). Sin el dato: lo de fábrica. */
   velocidad?: Velocidad
@@ -181,6 +179,8 @@ export interface TrackProgress {
   msBajada?: number | null
   /** Lo sacaste de la lista con la X mientras esperaba (core/sockseek/continua.ts, `sacar`): no se busca más y no se muestra. */
   sacado?: boolean
+  /** Bajó con la carpeta entera de un disco y todavía no se revisó ni pasó a la lista (se hace al terminar la carpeta: disco-correr.ts). */
+  faltaRevisar?: boolean // bajó, no «llegó»: la pantalla lo cuenta aparte (E177, 22/12)
 }
 
 /**
@@ -194,6 +194,7 @@ export const esAFondo = (source: string | null | undefined) => source === ORIGEN
 export type ProblemKind = 'sinCuenta' | 'claveMal' | 'caido' | 'login' | 'echado' | 'pausaBusquedas' | 'noArranco' | 'noConecta' | 'routerTrabado'
 
 import type { FirewallApi, FirewallDiag } from './firewall-tipos'
+import type { CompartidosApi, CompartirAhora } from './napia-compartidos'
 export type { CasoFirewall, FirewallApi, FirewallDiag, PerfilRed, ResultadoArreglo } from './firewall-tipos'
 /**
  * El puerto por el que los demás usuarios de Soulseek se conectan con sockseek. Cerrado igual se baja (sockseek los llama a
@@ -257,7 +258,7 @@ export interface IndexSummary {
   aMedias: number
 }
 
-export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, BuscarEnDeezerApi, DiscografiaApi, ActualizarNapiaApi {
+export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, BuscarEnDeezerApi, DiscografiaApi, ActualizarNapiaApi, CompartidosApi {
   /** «Ver qué hay en la red»: la consulta a Soulseek (sin bajar), cortarla, y en qué anda cada una. */
   enLaRed: (texto: string, o?: { deNuevo?: boolean; esperarBajada?: boolean }) => Promise<RespuestaRed>
   cancelarRed: (texto: string) => Promise<void>
@@ -270,7 +271,6 @@ export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, Bu
   /** Con el modo creador: un clic o un tramo de scroll al registro de uso (core/uso.ts). */
   notaUso: (e: EventoUso) => Promise<void>
   info: (refresh?: boolean) => Promise<SockseekInfo>
-  openConfig: () => Promise<string | null>
   openSockseekPage: () => Promise<void>
   /** Elegir un archivo de lista (o leer el que se soltó en la ventana). */
   openList: (path?: string) => Promise<NapiaList | null>

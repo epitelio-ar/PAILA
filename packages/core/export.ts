@@ -1,10 +1,9 @@
 // Playlist → pendrive o carpeta: copia los archivos en el orden de la playlist, con nombres numerados y un .m3u8,
 // para tocar en CDJ o computadoras sin Rekordbox. Convierte lo que las CDJ no leen. Copia, nunca mueve ni toca la biblioteca.
 // Con `carpetas` («Toda tu música» al auto): Artista/Disco/«NN - Título» en vez de una carpeta numerada (core/llevar-carpetas.ts).
-import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { lowPriority } from './lowpriority'
+import { correrFfmpeg } from './sinavance'
 import { precheck } from './ops/checks'
 import { CopyOut, copyStep } from './ops/copy'
 import { type Db } from './db'
@@ -208,18 +207,11 @@ export class Exporter {
     return Object.entries(map).filter(([k]) => r[k]).flatMap(([k, ff]) => ['-metadata', `${ff}=${r[k]}`])
   }
 
-  private convert(src: string, out: string, ext: string, tags: string[]): Promise<void> {
+  private async convert(src: string, out: string, ext: string, tags: string[]): Promise<void> {
     const args = ['-v', 'error', '-nostdin', '-y', '-threads', '1', '-i', src, '-map', '0:a:0', '-map', '0:v?', '-map_metadata', '0', ...tags, '-c:v', 'copy', '-disposition:v', 'attached_pic']
     if (ext === 'mp3') args.push('-c:a', 'libmp3lame', '-b:a', '320k', '-id3v2_version', '3', '-f', 'mp3')
     else args.push('-c:a', 'pcm_s16be', '-write_id3v2', '1', '-f', 'aiff')
     args.push(out)
-    return new Promise((resolve, reject) => {
-      const p = spawn(this.ffmpeg, args, { windowsHide: true })
-      lowPriority(p.pid)
-      let err = ''
-      p.stderr.on('data', (d) => { err += d })
-      p.on('error', reject)
-      p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(err.trim().split('\n').pop() || T.noConvirtio(code)))))
-    })
+    await correrFfmpeg(this.ffmpeg, args, T.noConvirtio)
   }
 }

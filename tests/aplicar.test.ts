@@ -22,6 +22,7 @@ import { tidy } from '@paila/core/tidy'
 import { dejarComoEsta, guardarRegla } from '@paila/core/estado-dejar'
 import { proponerMover, proponerPapelera, propuestas, T as TP } from '@paila/core/propuestas'
 import { aplicarTodo, descartar, paraAplicar } from '@paila/core/aplicar'
+import { armarCarpetas, elegirCarpetas } from '@paila/core/revision-armar'
 import { guardarRepetidos, repetidosAlDia } from '@paila/core/repetidos-guardados'
 import type { CoverProposal, DupGroup } from '@paila/shared/types'
 
@@ -149,6 +150,46 @@ describe('mover algunos temas de una carpeta (corrección del 13/12)', () => {
       expect(r.failed.map((f) => f.error)).toEqual(['Con los nombres de ahora ya no se mueve: revisalo de nuevo en Ordenar'])
       expect(propuestas(b.lib.db, 'mover')).toEqual([])
       expect((await aplicarTodo(b.deps)).failed).toEqual([])
+    } finally { b.cerrar() }
+  }, 60_000)
+})
+
+describe('los stems sueltos de otro programa (VOCALS_…mp3: «2 no se pudieron» en cada Aplicar, 17, 19 y 22/12)', () => {
+  const STEM = 'VOCALS_130BPM_CMajor_DEM4_charly_garc_a___yo_ya_s_.mp3'
+  it('lo que propone Ordenar se aplica: van a «Stems (PAILA)», no se vuelven a proponer, y se deshace', async () => {
+    const b = await armar([
+      [STEM, {}, 300],
+      ['VOCALS_90BPM_Am_DEM4_otra_cancion.mp3', {}, 400],
+      ['Suelto/uno.mp3', { artist: 'charly garcía', title: 'yo ya sé' }, 500],
+    ])
+    try {
+      elegirCarpetas(b.deps, REGLA) // Ordenar arma sus carpetas: la regla y los stems
+      const stem = b.id(STEM), uno = b.id('uno.mp3')
+      const lugar = propuestas(b.lib.db, 'mover').find((p) => p.fileId === stem)!.despues!
+      expect(lugar).toBe(`Stems (PAILA)/charly garcía - yo ya sé/${STEM}`)
+      // en el mismo Aplicar cambia el nombre de su canción: el stem va igual adonde se vio
+      b.changes.stageMany([{ id: uno, field: 'title', value: 'Yo Ya No Sé' }])
+      armarCarpetas(b.deps)
+      const r = await aplicarTodo(b.deps)
+      expect(r).toMatchObject({ failed: [], partes: { mover: 3 } })
+      expect([b.rel(stem), fs.existsSync(b.M(lugar)), b.rel(b.id('otra_cancion.mp3'))]).toEqual([lugar, true, 'Stems (PAILA)/otra cancion/VOCALS_90BPM_Am_DEM4_otra_cancion.mp3'])
+      // Ordenar no los propone de nuevo: el Aplicar siguiente no tiene nada que fallar
+      armarCarpetas(b.deps)
+      expect(propuestas(b.lib.db, 'mover')).toEqual([])
+      expect((await aplicarTodo(b.deps)).failed).toEqual([])
+      expect((await b.organizer.undo(b.organizer.batches()[0].batchId)).failed).toEqual([])
+      expect(b.rel(stem)).toBe(STEM)
+    } finally { b.cerrar() }
+  }, 60_000)
+
+  it('el lugar se ocupó en el medio: falla con el motivo y no pisa nada', async () => {
+    const b = await armar([[STEM, {}, 300]])
+    try {
+      elegirCarpetas(b.deps, REGLA)
+      const id = b.id(STEM), lugar = propuestas(b.lib.db, 'mover')[0].despues!
+      fs.mkdirSync(path.dirname(b.M(lugar)), { recursive: true }); fs.writeFileSync(b.M(lugar), 'otro')
+      const r = await aplicarTodo(b.deps)
+      expect([r.failed.length, b.rel(id), fs.readFileSync(b.M(lugar), 'utf8')]).toEqual([1, STEM, 'otro'])
     } finally { b.cerrar() }
   }, 60_000)
 })

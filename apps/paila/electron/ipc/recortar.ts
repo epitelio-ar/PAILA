@@ -7,6 +7,7 @@ import type { TrimPlan } from '@paila/shared/types'
 import { applyTrim, planTrims, trimValue } from '@paila/core/trim'
 import { replacedSince } from '@paila/core/replace'
 import { paraAplicar } from '@paila/core/aplicar'
+import { sumadoAMano } from '@paila/core/revision-apagados'
 import { cant, textos } from '@paila/shared/idioma'
 
 const T = textos({
@@ -31,6 +32,7 @@ export function registerRecortar(c: Ctx) {
     const gone = replacedSince(db, lastAt)
     const want = new Set(ids.filter((id) => !gone.has(id)))
     c.changes.stageMany((last?.items ?? []).filter((p) => want.has(p.fileId)).map((p) => ({ id: p.fileId, field: 'trim' as const, value: trimValue(p) })))
+    sumadoAMano(db, { cambios: c.changes.armados }) // los elegiste vos acá: van en la barra de arriba
     return paraAplicar(db, c.changes)
   })
 }

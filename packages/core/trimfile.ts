@@ -6,7 +6,10 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import type { Readable } from 'node:stream'
+import { conFreno } from './freno'
 import { lowPriority } from './lowpriority'
+import { AVISA_CADA_CUADRO, correrFfmpeg, esperarSalida, vigilarAvance, type Vigia } from './sinavance'
+import { sacarTemporal } from './safefs'
 import { cutMp3 } from './trimmp3'
 import { T } from './trim.textos'
 
@@ -140,19 +143,9 @@ export function spliceFlac(original: Uint8Array, encoded: Uint8Array, cutStart: 
   return out
 }
 
-function ffmpegRun(ffmpeg: string, args: string[], out?: (s: Readable) => void): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const p = spawn(ffmpeg, ['-v', 'error', '-nostdin', ...args], { windowsHide: true })
-    lowPriority(p.pid)
-    let stdout = '', err = ''
-    if (out) out(p.stdout); else p.stdout.on('data', (d) => { stdout += d })
-    p.stderr.on('data', (d) => { if (err.length < 20_000) err += d })
-    p.on('error', reject)
-    p.on('close', (code) => (code === 0 ? resolve(stdout) : reject(new Error(err.trim().split(/\r?\n/).pop() || T.ffmpeg(code)))))
-  })
-}
+const ffmpegRun = (ffmpeg: string, args: string[]) => correrFfmpeg(ffmpeg, ['-v', 'error', '-nostdin', ...args], T.ffmpeg)
 /** El filtro de ffmpeg que deja las muestras `from`…`to` (sin `to`: hasta el final). */
-const atrim = (from: number, to: number | null) => `atrim=start_sample=${from}${to != null ? `:end_sample=${to}` : ''}`
+const atrim = (from: number, to: number | null) => `${from ? `${AVISA_CADA_CUADRO},` : ''}atrim=start_sample=${from}${to != null ? `:end_sample=${to}` : ''}`
 /** MD5 del audio decodificado (PCM de 32 bits), de todo o de las muestras `from`…`to`. */
 async function pcmMd5(ffmpeg: string, file: string, range?: [number, number | null]): Promise<string> {
   const af = range ? ['-af', atrim(range[0], range[1])] : []
@@ -161,12 +154,12 @@ async function pcmMd5(ffmpeg: string, file: string, range?: [number, number | nu
   return md5
 }
 
-/** Lee un stream de a pedazos del tamaño pedido (menos al final). */
-function reader(s: Readable): (n: number) => Promise<Buffer> {
+/** Lee un stream de a pedazos del tamaño pedido (menos al final). Lo que llega es la señal de vida; si se cortó, tira ese motivo. */
+function reader(s: Readable, v: Vigia): (n: number) => Promise<Buffer> {
   const it = s[Symbol.asyncIterator]()
   let buf: Buffer = Buffer.alloc(0), done = false
   return async (n) => {
-    while (buf.length < n && !done) { const r = await it.next(); if (r.done) done = true; else buf = buf.length ? Buffer.concat([buf, r.value as Buffer]) : (r.value as Buffer) }
+    while (buf.length < n && !done) { const r = await it.next(); if (v.corte) throw v.corte; v.avanzo(); if (r.done) done = true; else buf = buf.length ? Buffer.concat([buf, r.value as Buffer]) : (r.value as Buffer) }
     const out = buf.subarray(0, n); buf = buf.subarray(n); return out
   }
 }
@@ -179,9 +172,12 @@ function reader(s: Readable): (n: number) => Promise<Buffer> {
  */
 async function sameMp3Audio(ffmpeg: string, orig: string, trimmed: string, offset: number, warm: number, tail: number): Promise<number> {
   const args = (f: string) => ['-v', 'error', '-nostdin', '-i', f, '-map', '0:a:0', '-ac', '2', '-f', 's16le', '-']
-  const pa = spawn(ffmpeg, args(orig), { windowsHide: true }), pb = spawn(ffmpeg, args(trimmed), { windowsHide: true })
+  const pa = spawn(ffmpeg, conFreno(args(orig)), { windowsHide: true }), pb = spawn(ffmpeg, conFreno(args(trimmed)), { windowsHide: true })
   lowPriority(pa.pid); lowPriority(pb.pid)
-  const ra = reader(pa.stdout), rb = reader(pb.stdout)
+  // los dos van juntos: mientras se saltea el principio de uno, el otro espera con la salida llena y no está colgado
+  for (const p of [pa, pb]) p.stdout.on('error', () => {}) // el que todavía no se empezó a leer no tiene quien escuche el corte
+  const v = vigilarAvance([pa, pb], (e) => { pa.stdout.destroy(e); pb.stdout.destroy(e) })
+  const ra = reader(pa.stdout, v), rb = reader(pb.stdout, v)
   const CHUNK = 1 << 16
   try {
     for (let skip = Math.max(0, offset) * 4; skip > 0;) { const x = await ra(Math.min(skip, CHUNK)); if (!x.length) break; skip -= x.length }
@@ -203,7 +199,7 @@ async function sameMp3Audio(ffmpeg: string, orig: string, trimmed: string, offse
     // hay que esperar a que se cierren: si no, en Windows el original sigue abierto un instante y moverlo a la papelera falla
     // ("EBUSY", visto al correr los tests con la PC cargada)
     // (se espera la salida, no el cierre: lo que quedó sin leer se descarta)
-    await Promise.all([pa, pb].map((p) => new Promise<void>((r) => { p.stdout.resume(); if (p.exitCode != null || p.signalCode != null) r(); else { p.once('exit', () => r()); p.kill() } })))
+    await Promise.all([pa, pb].map((p) => { p.stdout.resume(); p.kill(); return esperarSalida(p) }))
   }
 }
 
@@ -237,5 +233,9 @@ export async function trimToFile(ffmpeg: string, src: string, ext: string, from:
       return { keptFrom: c.keptFrom / c.sampleRate, keptTo: (c.keptFrom + total) / c.sampleRate }
     }
     throw new Error(T.noFormato(ext))
-  } catch (e) { fs.rmSync(out, { force: true }); throw e }
+  } catch (e) {
+    // un ffmpeg colgado puede tenerlo tomado: el motivo que importa es el de la falla, y el temporal se vacía al abrir
+    sacarTemporal(out, 'recortar')
+    throw e
+  }
 }

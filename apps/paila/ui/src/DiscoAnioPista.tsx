@@ -15,6 +15,7 @@ import { partesAnioOriginal, tipAnioOriginal } from '@paila/shared/anio-original
 import { FranjaInternet } from './FranjaInternet'
 import { textos } from '@paila/shared/idioma'
 import { TemaFicha } from './ficha'
+import AvisoAcoustid from './AvisoAcoustid'
 
 const T = textos({
   album: { es: 'Álbum', en: 'Album' },
@@ -185,6 +186,7 @@ export default function DiscoAnioPista({ onStaged, onGo }: { onStaged: () => voi
   return (
     <>
       {msg && <Aviso>{msg}</Aviso>}
+      <AvisoAcoustid antes que="nombre" />
       <FranjaInternet que={T.que} info={T.info} job={mb ?? undefined} jobKey="mb" unidad={T.temasUnit}
         fuentes={st ? [{ nombre: 'MusicBrainz', texto: st.pending ? T.faltanF(n(st.pending)) : T.listoF, como: st.pending ? 'falta' : 'listo', tip: T.fuenteMb }] : []}
         resumen={st && <><b>{n(st.candidates)}</b>{T.tienenArtista}<b>{n(st.found + st.none + st.errors)}</b>{st.errors ? T.conError(n(st.errors)) : ''}{T.pendientes}<b>{n(st.pending)}</b>{st.pending > 0 && <span className="muted">{T.unosMin(mins)}</span>}</>}

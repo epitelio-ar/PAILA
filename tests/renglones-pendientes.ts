@@ -10,5 +10,4 @@ export const PASADOS_DE_RENGLONES: Record<string, number> = {
   'packages/core/tagio.ts': 370,
   'tests/bandeja-vigilada.test.ts': 358,
   'packages/core/analysis/chromaprint.ts': 353,
-  'packages/core/sockseek/control.ts': 352,
 }

@@ -104,6 +104,8 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
   get problem(): RunStatus['problem'] { return (this.actual ?? this.ultima)?.progress.problem ?? null }
   get peerErrors() { return this.corridas.reduce((n, c) => n + c.progress.peerErrors, 0) }
   get log(): string[] { return this.actual ? [...this.propio, ...this.actual.progress.log] : this.propio }
+  /** ¿Sockseek llegó a buscar o a pedir algo? (para el historial: una lista cortada sin nada bajado también se anota). */
+  get intento() { return this.corridas.some((c) => c.progress.busquedas > 0 || c.progress.tracks.some((t) => !!t.fuente)) }
   /** Es una de las corridas de la lista (su registro ya está en `log`). */
   esTramo = (r: SockseekRun) => this.corridas.includes(r)
   anotar = (linea: string) => { this.propio.push(linea); if (this.propio.length > LOG) this.propio.splice(0, this.propio.length - LOG) }

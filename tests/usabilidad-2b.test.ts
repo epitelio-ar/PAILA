@@ -72,7 +72,7 @@ describe('P1. Faltan o suenan mal: los nombres se limpian en un hilo aparte', ()
     } finally { lib.db.prepare("UPDATE analysis SET grade = 'A' WHERE file_id = 1").run(); lib.db.prepare('DELETE FROM wanted').run() }
     const ipc = read('apps/paila/electron/ipc/inbox.ts')
     expect(ipc).toMatch(/wanted\.limpios\.enHilo\(/)
-    expect(ipc.match(/await wanted\.limpios\.limpiar\(rules\(\)\)/g)).toHaveLength(3) // estado, exportar y NAPIA
+    expect((ipc + read('apps/paila/electron/ipc/mejorar.ts')).match(/await (c\.)?wanted\.limpios\.limpiar\(rules\(\)\)/g)).toHaveLength(3) // estado, exportar y NAPIA
   })
 
   it('si el hilo falla, se calcula acá (no queda pidiéndolo en un círculo)', async () => {

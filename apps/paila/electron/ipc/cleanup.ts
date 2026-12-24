@@ -5,7 +5,8 @@ import { shell } from 'electron'
 import { pedido } from '../pedidos'
 import { findDuplicates } from '@paila/core/duplicates'
 import { spaceTree } from '@paila/core/space'
-import { firmaPapelera, purgeTrash, trashSummary, trashUsage } from '@paila/core/purge'
+import { firmaPapelera, purgeTrash, trashSummary } from '@paila/core/purge'
+import { tandasPapelera } from '@paila/core/papelera-pierde'
 import type { Ctx } from '../context'
 import { planEnHilo } from '../plan-hilo'
 import { Hilo } from '@paila/core/hilo'
@@ -13,8 +14,8 @@ import type { PapeleraJob } from '@paila/core/papeleraworker'
 import { registerEstado } from './estado'
 import { guardarRepetidos, repetidosAlDia } from '@paila/core/repetidos-guardados'
 import { quietosPorPares } from '@paila/core/revision-armar'
-import type { OrganizeOptions, TrashSummary } from '@paila/shared/types'
-import { cant, textos } from '@paila/shared/idioma'
+import type { OrganizeOptions, TrashSummary, TrashUsage } from '@paila/shared/types'
+import { cant, idioma, textos } from '@paila/shared/idioma'
 
 // Nombres de las tareas y lo que dicen al terminar (se ven en la barra de tareas). Se leen al correr cada una.
 const T = textos({
@@ -58,19 +59,27 @@ export function registerCleanup(c: Ctx) {
   pedido('trash:items', () => trash.items())
   pedido('trash:restore', (_e, id: number) => c.withPaused(() => trash.restore(id)))
   // Vaciar papelera: lo único que borra de verdad. Se borran solo las tandas que el usuario vio y confirmó (se recalcula acá).
-  pedido('trash:usage', () => trashUsage(lib.db, () => lib.roots()))
   // cuánto ocupa, de qué, y si conviene avisar (barra lateral, Inicio): que nadie junte GB sin darse cuenta
   // en otro hilo, y una sola vez mientras no cambie nada de la papelera (con el disco frío llegó a trabar la ventana 16 s, 08/12)
   const papelera = new Hilo<PapeleraJob, TrashSummary>(path.join(__dirname, 'papelera-worker.js'), false)
   let resumen: { firma: string; at: number; r: Promise<TrashSummary> } | null = null
   pedido('trash:summary', () => {
-    const firma = firmaPapelera(lib.db) + JSON.stringify(lib.roots().map((r) => [r.id, r.available]))
+    const firma = firmaPapelera(lib.db) + JSON.stringify(lib.roots().map((r) => [r.id, r.available])) + idioma()
     if (resumen?.firma === firma && Date.now() - resumen.at < 60_000) return resumen.r
     const roots = lib.roots().map(({ id, path: p, available, rules }) => ({ id, path: p, available, rules: rules.map(({ rel, kind }) => ({ rel, kind })) }))
-    const r = papelera.correr({ file: path.join(c.userData, 'paila.db'), roots }).then((x) => x ?? trashSummary(lib.db, () => lib.roots()), () => trashSummary(lib.db, () => lib.roots()))
+    const r = papelera.correr({ file: path.join(c.userData, 'paila.db'), roots, idioma: idioma() }).then((x) => x ?? trashSummary(lib.db, () => lib.roots()), () => trashSummary(lib.db, () => lib.roots()))
     resumen = { firma, at: Date.now(), r }
     void r.catch(() => { resumen = null })
     return r
+  })
+  // las tandas con lo que se pierde si se vacía cada una (de dónde vino, sin otra copia, qué ya no se deshace: E154), en el mismo hilo
+  // que el resumen: mira cada «otra copia» en el disco y con una papelera grande trababa la ventana. Si el hilo falla, acá mismo.
+  const tandas = new Hilo<PapeleraJob, TrashUsage>(path.join(__dirname, 'papelera-worker.js'), false)
+  const raices = () => lib.roots().map(({ id, path: p, available, rules }) => ({ id, path: p, available, rules: rules.map(({ rel, kind }) => ({ rel, kind })) }))
+  pedido('trash:usage', () => {
+    const i = idioma() // el mismo en el hilo y, si el hilo falla, acá
+    const aca = () => tandasPapelera(lib.db, () => lib.roots(), i)
+    return tandas.correr({ file: path.join(c.userData, 'paila.db'), roots: raices(), idioma: i, que: 'tandas' }).then((x) => x ?? aca(), aca)
   })
   pedido('trash:purge', (_e, keys: string[]) => c.withPaused(() => purgeTrash(lib.db, () => lib.roots(), keys)))
 
@@ -78,8 +87,9 @@ export function registerCleanup(c: Ctx) {
   // (core/organizer-futuro.ts). Lo que mueve se suma a la lista única y se aplica con todo lo demás (ipc/aplicar.ts).
   // en un hilo aparte: con 5.000 temas tarda ~1 s y trababa la ventana al abrir Organizar (08/12)
   const planes = planEnHilo(c)
-  // sin los temas de un «¿son el mismo?» sin contestar, que al aplicar no se mueven: así la vista previa cuenta lo mismo que Ordenar y el Inicio
-  pedido('org:plan', (_e, o: OrganizeOptions) => planes(o, true, quietosPorPares(lib.db)))
+  // sin los temas de un «¿son el mismo?» sin contestar, que al aplicar no se mueven (como Ordenar y el Inicio). Y sobre cómo van a
+  // quedar los temas con lo que la barra de arriba va a aplicar: los nombres que Ordenar armó sola no cuentan (revisión de E200)
+  pedido('org:plan', (_e, o: OrganizeOptions) => planes(o, 'elegido', quietosPorPares(lib.db)))
   pedido('org:batches', () => organizer.batches())
   pedido('org:undo', (_e, id: number) => c.withPaused(() => organizer.undo(id)))
 

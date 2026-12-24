@@ -1,10 +1,10 @@
 // Convertir los formatos que Rekordbox y las CDJ no leen (WMA, OGG, Opus) a uno que sí, sin perder lo ordenado:
 // el tema conserva tags, tapa, nombre y playlists (usa el Reemplazo), y el original va a la papelera (se puede deshacer).
-import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { lowPriority } from './lowpriority'
+import { sacarTemporal } from './safefs'
+import { correrFfmpeg } from './sinavance'
 import { visible, type Db } from './db'
 import { pcmHash } from './audiohash'
 import { probe } from './probe'
@@ -44,18 +44,6 @@ export function djUnreadable(db: Db): Unreadable[] {
   return rows.filter((r) => LOSSY.includes(r.codec ?? '') || LOSSLESS.includes(r.codec ?? '')).map((r) => ({ ...r, lossless: LOSSLESS.includes(r.codec ?? '') }))
 }
 
-function run(bin: string, args: string[]): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const p = spawn(bin, args, { windowsHide: true })
-    lowPriority(p.pid)
-    let err = ''
-    p.stderr.on('data', (d) => { err += d })
-    p.on('error', reject)
-    p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(err.trim().split(/\r?\n/).pop() || E.ffmpegCodigo(code)))))
-  })
-}
-
-
 /** Cuántos temas se convierten a la vez: la mitad de los núcleos, entre 1 y 4 (`PAILA_CONVERTIR_DE_A` para cambiarlo). */
 export const nucleosParaConvertir = () => Math.max(1, Math.min(4, Number(process.env.PAILA_CONVERTIR_DE_A) || Math.floor(os.cpus().length / 2)))
 
@@ -86,7 +74,7 @@ export async function convertForDj(
           // de con pérdida a FLAC: 24 bits para no recortar nada del audio decodificado
           : ['-c:a', 'flac', '-compression_level', '8', '-sample_fmt', 's32', '-bits_per_raw_sample', '24']
       // +bitexact: sin la marca «Lavf» de ffmpeg, que la nota de calidad lee como rastro de una descarga (auditoría del 15/12)
-      await run(ffmpeg, ['-v', 'error', '-nostdin', '-y', '-threads', '1', '-i', src, '-map', '0:a:0', '-vn', '-fflags', '+bitexact', ...codec, tmp])
+      await correrFfmpeg(ffmpeg, ['-v', 'error', '-nostdin', '-y', '-threads', '1', '-i', src, '-map', '0:a:0', '-vn', '-fflags', '+bitexact', ...codec, tmp], E.ffmpegCodigo)
       if (u.lossless) {
         // Sin pérdida → sin pérdida: tiene que sonar idéntico, bit a bit.
         const [a, b] = await Promise.all([pcmHash(ffmpeg, src), pcmHash(ffmpeg, tmp)])
@@ -104,7 +92,11 @@ export async function convertForDj(
       res.converted++; res.trashedBytes += u.size
     } catch (e) {
       res.failed.push({ rel: u.rel, error: (e as Error).message })
-    } finally { fs.rmSync(tmp, { force: true }); i++ }
+    } finally {
+      // un ffmpeg colgado puede tener tomado su archivo a medias: queda en la carpeta de trabajo, que se vacía al abrir (core/recovery.ts)
+      sacarTemporal(tmp, 'convertir')
+      i++
+    }
   }
   const obrero = async () => { while (!isCancelled() && siguiente < ids.length) await uno(ids[siguiente++]) }
   await Promise.all(Array.from({ length: Math.min(ids.length, nucleosParaConvertir()) }, obrero))

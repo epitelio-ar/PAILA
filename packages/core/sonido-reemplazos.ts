@@ -69,3 +69,13 @@ export async function aplicarReemplazos(d: ReemplazarDeps, props: Propuesta[], a
   }
   return out
 }
+
+/**
+ * El «Reemplazar» a mano (la ficha del tema, con un archivo que elegiste vos). Se anota en «Mejorar calidad» igual que uno de la Bandeja:
+ * sin esto el tema seguía «Pedido» y NAPIA lo volvía a buscar aunque ya lo hubieras cambiado (E206).
+ */
+export async function reemplazarAMano(d: Pick<ReemplazarDeps, 'replacer' | 'wanted'>, id: number, archivo: string, o: Parameters<Replacer['replace']>[2]) {
+  const r = await d.replacer.replace(id, archivo, o)
+  d.wanted.replaced(id, r.replacementId, archivo)
+  return r
+}

@@ -33,6 +33,7 @@
     "textos": "node scripts/run-ts.mjs scripts/textos.ts",
     "turnos": "node scripts/turnos.mjs",
     "pendientes": "node scripts/run-ts.mjs scripts/pendientes.ts",
+    "foto-mensual": "node scripts/run-ts.mjs scripts/foto-mensual.ts",
     "flujo": "node scripts/run-ts.mjs scripts/flujo.ts",
     "uso": "node scripts/run-ts.mjs scripts/uso.ts",
     "unir": "node scripts/run-ts.mjs scripts/unir.ts",

@@ -21,6 +21,7 @@ import { mirarVentana } from '@paila/core/prueba-espia'
 import { mostrarCuandoEste } from '@paila/core/ventana'
 import { fijarAgente } from '@paila/core/online/agente'
 import { prepararSegundoPlano } from './segundo-plano'
+import { cuentaNoAbrio } from './cuenta'
 import { registrarActualizaciones } from './actualizar'
 
 // El aviso al cerrar mientras baja (el idioma lo pone ajustes.ts al arrancar).
@@ -100,7 +101,7 @@ else {
 
   /** Abre la ventana (al arrancar, o desde la bandeja / otra vez NAPIA): usa la misma conexión a Soulseek que ya esté prendida. */
   const crearVentana = (cerrarCarga?: () => void) => {
-    segundo.alAbrirVentana()
+    segundo.alAbrirVentana(); napia.alAbrirVentana() // si al cerrar la ventana paró una lista, sigue
     // busca versiones nuevas solo con la ventana a la vista de la persona: ni oculta, ni bajando sola desde PAILA, ni en pruebas
     if (!snapshot && !oculta && !bajarSola(process.argv)) actualizaciones.alAbrirVentana()
     win = new BrowserWindow({
@@ -124,7 +125,7 @@ else {
       if (!napia.running() || snapshot) return
       const r = dialog.showMessageBoxSync(win!, { type: 'question', buttons: [T.cortarYCerrar, T.seguirBajando], defaultId: 1, cancelId: 1, title: 'NAPIA', message: T.todaviaBaja, detail: T.siCerras })
       if (r === 1) e.preventDefault()
-      else void napia.cancel()
+      else void (segundo.seQueda ? napia.pausar() : napia.cancel()) // en la bandeja sigue guardando la tanda: apagarlo es solo al salir del todo
     })
     win.on('closed', () => { win = null })
     // el ícono de la bandeja también con la ventana abierta, si se comparte (después de dibujar: preguntar la versión de sockseek no frena la ventana)
@@ -167,7 +168,12 @@ else {
       },
     }) as never))
     // arrancó con Windows: sin ventana; si no hay nada que compartir, no queda nada que hacer
-    if (enBandeja(process.argv) && !snapshot) { if (segundo.alArrancarOculta() === 'salir') app.quit(); return }
+    if (enBandeja(process.argv) && !snapshot) {
+      if (segundo.alArrancarOculta() === 'salir') { app.quit(); return }
+      // compartir no entra a Soulseek si la cuenta guardada no abrió: la ventana lo dice (si el cofre tarda, se lo sigue esperando, sin ventana)
+      void cuentaNoAbrio(() => napia.ajustes.info()).then((no) => { if (no && !win) crearVentana() })
+      return
+    }
     crearVentana(cerrarCarga)
   })
 

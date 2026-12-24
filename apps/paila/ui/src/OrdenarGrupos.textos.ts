@@ -4,10 +4,10 @@ import { cant, textos } from '@paila/shared/idioma'
 export const T = textos({
   rep: { es: 'Duplicados', en: 'Duplicates' },
   repDice: { es: 'Copias de más del mismo tema: van a la papelera y se queda la mejor.', en: 'Extra copies of the same track: they go to the trash and the best one stays.' },
-  repTip: { es: 'Solo lo comprobado: el mismo archivo, el mismo audio o el mismo sonido. Lo que se parece solo por el nombre va a Para decidir vos. Lo que va a la papelera de PAILA se puede restaurar.', en: 'Only what is confirmed: the same file, the same audio or the same sound. What only looks alike by name goes to For you to decide. What goes to PAILA’s trash can be restored.' },
+  repTip: { es: 'Solo lo comprobado: el mismo archivo, el mismo audio o el mismo sonido. Lo que se parece solo por el nombre va a Para decidir vos. Lo que va a la papelera de PAILA se puede restaurar, salvo que lo borres definitivo.', en: 'Only what is confirmed: the same file, the same audio or the same sound. What only looks alike by name goes to For you to decide. What goes to PAILA’s trash can be restored, unless you delete it for good.' },
   nom: { es: 'Nombres y datos', en: 'Names and info' },
   nomDice: { es: 'Artista, título, disco y año bien escritos, según tus reglas.', en: 'Artist, title, album and year spelled right, by your rules.' },
-  nomTip: { es: 'Lo que cambia son los datos que van adentro del archivo (los tags) y su nombre. Lo que escribiste a mano no se pisa.', en: 'What changes is the info inside the file (the tags) and its name. What you typed by hand is never overwritten.' },
+  nomTip: { es: 'Lo que cambia son los datos que van adentro del archivo (los tags) y su nombre. Lo que escribiste a mano no se pisa. Un BPM o un tono que no puede ser (0, «?») se borra del tag: PAILA no escribe otro.', en: 'What changes is the info inside the file (the tags) and its name. What you typed by hand is never overwritten. A BPM or key that cannot be right (0, "?") is removed from the tag: PAILA does not write another one.' },
   net: { es: 'De internet', en: 'From the internet' },
   netDice: { es: 'El nombre oficial, el disco o el año que faltaba (o el año original, si el tuyo es de una reedición).', en: 'The official name, the album or the year that was missing (or the original year, if yours is from a reissue).' },
   netTip: { es: 'Sale de MusicBrainz, Deezer y otras bases de datos de música. PAILA no baja música ni manda tus archivos.', en: 'It comes from MusicBrainz, Deezer and other music databases. PAILA doesn’t download music or send your files.' },
@@ -34,6 +34,8 @@ export const T = textos({
   vacio: { es: '(vacío)', en: '(empty)' },
   yMas: { es: (k: number) => `… y ${cant(k, 'tema más', 'temas más')}`, en: (k: number) => `… and ${cant(k, 'more track', 'more tracks')}` },
   noSePudo: { es: 'No se pudo la última vez:', en: "Didn't work last time:" },
+  // «0 de 17» al lado del grupo (antes «0 · 17 destildados»: dos números sin decir cuál es cuál); los destildados van en el globito
+  deTotal: { es: (k: string) => `de ${k}`, en: (k: string) => `of ${k}` },
   destildados: { es: (k: number) => `${cant(k, 'destildado', 'destildados')}`, en: (k: number) => `${k} unticked` },
   // los campos
   artist: { es: 'Artista', en: 'Artist' },
@@ -61,7 +63,7 @@ export const T = textos({
   choquesDice: { es: 'Dos temas distintos terminarían con el mismo nombre en la misma carpeta.', en: 'Two different tracks would end up with the same name in the same folder.' },
   quienesTitulo: { es: (k: number) => `Sin artista o sin título (${k})`, en: (k: number) => `No artist or no title (${k})` },
   quedarme: { es: 'Quedarme con este', en: 'Keep this one' },
-  quedarmeTip: { es: 'El otro va a la papelera de PAILA cuando apretás Aplicar. Se puede restaurar desde ahí.', en: 'The other one goes to PAILA’s trash when you press Apply. You can restore it from there.' },
+  quedarmeTip: { es: 'El otro va a la papelera de PAILA cuando apretás Aplicar. Se puede restaurar desde ahí, salvo que lo borres definitivo.', en: 'The other one goes to PAILA’s trash when you press Apply. You can restore it from there, unless you delete it for good.' },
   sonDistintos: { es: 'Son distintos', en: "They're different" },
   choqueTitulo: { es: (d: string) => `Estos dos irían al mismo lugar: ${d}`, en: (d: string) => `These two would go to the same place: ${d}` },
   choqueDice: { es: 'Ninguno se mueve hasta que elijas. Si te quedás con uno, el otro va a la papelera.', en: 'Neither moves until you choose. If you keep one, the other goes to the trash.' },

@@ -9,6 +9,7 @@ import { VENTANA_INICIAL, VENTANA_MAX, VENTANA_MIN, zoomVentana } from '@paila/s
 import { Info } from '@paila/diseno'
 import { useGolpes } from './grilla'
 import { T } from './grilla.textos'
+import { useArrastre, type Freno } from './freno'
 import { dibujarBajo, dibujarZoom, paleta, type Cue, type PedidoBajo, type Tira } from './ondaCanvas'
 
 /** La onda de cerca de un tema: un objeto cuando está, null si no se pudo armar, «cargando» mientras tanto. */
@@ -68,17 +69,24 @@ const cuesDe = (v: GrillaVista | null): Cue[] => v?.cues.map((c) => ({ t: c.t, n
 const GUARDADO = 'paila.zoomGrilla'
 const ventanaGuardada = () => { const n = Number(localStorage.getItem(GUARDADO)); return n >= VENTANA_MIN && n <= VENTANA_MAX ? n : VENTANA_INICIAL }
 
+/**
+ * La ⓘ de la onda de cerca. Apretarla no empieza el arrastre: la caja se quedaba con el mouse (setPointerCapture), el clic no llegaba a
+ * la ⓘ y su ayuda se cerraba justo al tocarla (13 clics del autor, 22/12).
+ */
+export function AyudaZoom() {
+  return <span className="gz-info" onPointerDown={(e) => e.stopPropagation()}><Info tip={T.cercaTip} /></span>
+}
+
 /** La onda de cerca, como la de arriba de Rekordbox: los segundos alrededor de lo que suena, con cada golpe y los cues. */
-export function GrillaZoom({ vista, onda, ahora, time, total, onSeek }: { vista: GrillaVista | null; onda: OndaFina | null | 'cargando'; ahora: () => number; time: number; total: number; onSeek: (s: number) => void }) {
+export function GrillaZoom({ vista, onda, ahora, time, total, freno }: { vista: GrillaVista | null; onda: OndaFina | null | 'cargando'; ahora: () => number; time: number; total: number; freno: Freno }) {
   const gs: Golpe[] = useGolpes(vista, total)
   const caja = useRef<HTMLDivElement>(null), lienzo = useRef<HTMLCanvasElement>(null)
   const ventana = useRef(ventanaGuardada())
-  const arrastre = useRef<{ x0: number; t0: number; t: number; enviado: number } | null>(null) // mientras se arrastra: de dónde salió y dónde va
   const cues = useMemo(() => cuesDe(vista), [vista])
   const p = usePaleta(lienzo)
   const tira = useRef<Tira | null>(null) // la onda ya pintada: cada cuadro solo la corre (ondaCanvas.ts)
   const pedir = useCuadros(ahora, time, !!p, (t) => {
-    if (lienzo.current && p) tira.current = dibujarZoom(lienzo.current, { t: arrastre.current?.t ?? t, ventana: ventana.current, onda: typeof onda === 'object' ? onda : null, gs, cues, p, tira: tira.current })
+    if (lienzo.current && p) tira.current = dibujarZoom(lienzo.current, { t, ventana: ventana.current, onda: typeof onda === 'object' ? onda : null, gs, cues, p, tira: tira.current })
   }, lienzo, [onda, gs, cues])
   // la rueda acerca y aleja solo con el mouse encima; sin esto la página se movería a la vez (por eso preventDefault, y no pasivo)
   useEffect(() => {
@@ -92,25 +100,14 @@ export function GrillaZoom({ vista, onda, ahora, time, total, onSeek }: { vista:
     el.addEventListener('wheel', rueda, { passive: false })
     return () => el.removeEventListener('wheel', rueda)
   })
-  // arrastrar la onda con el mouse mueve el tema (a la izquierda adelanta, como en Rekordbox); al soltar sigue sonando desde ahí
-  const abajo = (e: React.PointerEvent) => {
-    if (e.button !== 0 || !(total > 0)) return
-    e.currentTarget.setPointerCapture(e.pointerId)
-    const t = ahora(); arrastre.current = { x0: e.clientX, t0: t, t, enviado: 0 }; pedir()
-  }
-  const mueve = (e: React.PointerEvent) => {
-    const a = arrastre.current, w = caja.current?.clientWidth
-    if (!a || !w) return
-    a.t = Math.min(total, Math.max(0, a.t0 - ((e.clientX - a.x0) / w) * ventana.current)); pedir()
-    if (Date.now() - a.enviado > 80) { a.enviado = Date.now(); onSeek(a.t) }
-  }
-  const suelta = () => { const a = arrastre.current; arrastre.current = null; if (a) onSeek(a.t); pedir() }
+  // apretada, el tema frena y la onda sigue la mano (`ahora()` da ese lugar); al soltar sigue desde ahí (freno.ts)
+  const arrastre = useArrastre(freno, total, () => ventana.current / (caja.current?.clientWidth || Infinity))
   return (
-    <div ref={caja} className="grilla-zoom" onPointerDown={abajo} onPointerMove={mueve} onPointerUp={suelta} onPointerCancel={suelta}>
+    <div ref={caja} className="grilla-zoom" {...arrastre}>
       <canvas ref={lienzo} aria-label={T.cerca} />
       {onda === 'cargando' && <span className="gz-aviso muted small">{T.armando}</span>}
       {onda === null && <span className="gz-aviso muted small">{T.sinOndaCerca}</span>}
-      <span className="gz-info"><Info tip={T.cercaTip} /></span>
+      <AyudaZoom />
     </div>
   )
 }

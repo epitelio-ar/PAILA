@@ -114,7 +114,8 @@ describe('pedidos de afuera y filtros que no quedan pegados', () => {
   })
   it('Tapas: solo las tarjetas con tapa nueva para poner se tildan y tienen manito (una ya puesta salía tildada)', () => {
     const s = src('AlbumsCovers.tsx')
-    expect(s).toContain('const nueva = !!p.proposed && !p.staged && !p.puesta')
+    expect(s).toContain('const nueva = esNueva(p)')
+    expect(s).toContain('export const esNueva = (p: CoverProposal): boolean => !!p.proposed && !p.puesta && (!p.staged || !!p.sinElegir)')
     expect(s).toContain("style={nueva ? undefined : { cursor: 'default' }}")
     expect(s).toMatch(/\{nueva\n\s+\? <div className="small muted">\n\s+<input type="checkbox"/)
   })
@@ -205,8 +206,10 @@ describe('carpetas: una sola regla para el Inicio, Ordenar y Organizar (el autor
     const ipc = (f: string) => fs.readFileSync(`apps/paila/electron/ipc/${f}`, 'utf8')
     expect(core('estado-grupos.ts')).toContain('organizer.plan(regla, true, quietosPorPares(db))') // el Inicio
     expect(core('revision-armar.ts')).toContain('d.organizer.plan(reglaElegida(d.db), true, quietosPorPares(d.db))') // Ordenar
-    expect(ipc('cleanup.ts')).toContain("planes(o, true, quietosPorPares(lib.db))") // la vista previa de Organizar
-    expect(ipc('aplicar.ts')).toContain('planes(o, true, quietosPorPares(db))') // lo que Organizar suma a la lista
+    // Organizar cuenta con lo que la barra de arriba va a aplicar ('elegido': sin lo que Ordenar armó sola, que esa barra no escribe;
+    // revisión de E200, tests/organizar-barra.test.ts): es la que aplica lo que Organizar suma. El Inicio y Ordenar, con todo
+    expect(ipc('cleanup.ts')).toContain("planes(o, 'elegido', quietosPorPares(lib.db))") // la vista previa de Organizar
+    expect(ipc('aplicar.ts')).toContain("planes(o, 'elegido', quietosPorPares(db))") // lo que Organizar suma a la lista
   })
 })
 

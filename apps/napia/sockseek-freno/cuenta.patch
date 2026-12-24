@@ -1,0 +1,250 @@
+diff --git a/sockseek/README.md b/sockseek/README.md
+index 22a41f3..a566767 100644
+--- a/sockseek/README.md
++++ b/sockseek/README.md
+@@ -945,6 +945,10 @@ Most common flags:
+                                 Can also be passed with -i, --input <input>
+ --user <username>               Soulseek username
+ --pass <password>               Soulseek password
++                                NAPIA build: if the environment variables SOCKSEEK_USERNAME
++                                and SOCKSEEK_PASSWORD are both set, they are used instead of
++                                the config file and of these options, and removed from the
++                                process (no command it runs inherits them)
+ ```
+ 
+ #### General Options
+diff --git a/sockseek/Sockseek.Cli.Tests/NapiaAccountTests.cs b/sockseek/Sockseek.Cli.Tests/NapiaAccountTests.cs
+new file mode 100644
+index 0000000..c15b07c
+--- /dev/null
++++ b/sockseek/Sockseek.Cli.Tests/NapiaAccountTests.cs
+@@ -0,0 +1,132 @@
++// Added 2026-12-22 by Bllly Shears for NAPIA: the Soulseek account from the environment (SOCKSEEK_USERNAME / SOCKSEEK_PASSWORD):
++// it wins over the config file, without the variables nothing changes, and the variables do not stay in the process (so an
++// --on-complete command never sees them).
++using Microsoft.VisualStudio.TestTools.UnitTesting;
++using Sockseek.Cli;
++
++namespace Tests.Cli;
++
++[TestClass]
++[DoNotParallelize] // environment variables and Program.Main are process-wide
++public class NapiaAccountTests
++{
++    private const string FileUser = "user-from-file";
++    private const string FilePass = "pass-from-file";
++    private const string EnvUser = "user-from-environment";
++    private const string EnvPass = "pass-from-environment";
++
++    private static void SetEnvironment(string? username, string? password)
++    {
++        Environment.SetEnvironmentVariable(NapiaAccount.UsernameEnvironmentVariable, username);
++        Environment.SetEnvironmentVariable(NapiaAccount.PasswordEnvironmentVariable, password);
++    }
++
++    /// <summary>What Program.MainCore does: load the config, bind it, and put the account from the environment on top.</summary>
++    private static (string? Username, string? Password) BindWithConfigFile()
++    {
++        var path = Path.Combine(Path.GetTempPath(), $"napia-account-test-{Guid.NewGuid():N}.conf");
++        try
++        {
++            File.WriteAllText(path, $"username = {FileUser}\npassword = {FilePass}\n");
++            var account = NapiaAccount.TakeFromEnvironment();
++            var (engine, _, _) = ConfigManager.Bind(ConfigManager.Load(path), ["input"]);
++            account?.ApplyTo(engine);
++            return (engine.Username, engine.Password);
++        }
++        finally
++        {
++            File.Delete(path);
++        }
++    }
++
++    [TestMethod]
++    public void Environment_WinsOverTheConfigFile_AndDoesNotStayInTheProcess()
++    {
++        try
++        {
++            SetEnvironment(EnvUser, EnvPass);
++            Assert.AreEqual((EnvUser, EnvPass), BindWithConfigFile());
++            Assert.IsNull(Environment.GetEnvironmentVariable(NapiaAccount.UsernameEnvironmentVariable));
++            Assert.IsNull(Environment.GetEnvironmentVariable(NapiaAccount.PasswordEnvironmentVariable));
++        }
++        finally
++        {
++            SetEnvironment(null, null);
++        }
++    }
++
++    [TestMethod]
++    public void WithoutTheVariables_TheConfigFileIsUsedAsBefore()
++    {
++        SetEnvironment(null, null);
++        Assert.IsNull(NapiaAccount.TakeFromEnvironment());
++        Assert.AreEqual((FileUser, FilePass), BindWithConfigFile());
++    }
++
++    [TestMethod]
++    public void WithOnlyOneVariable_NothingChanges_AndItIsRemovedAnyway()
++    {
++        try
++        {
++            SetEnvironment(EnvUser, null);
++            Assert.AreEqual((FileUser, FilePass), BindWithConfigFile());
++            Assert.IsNull(Environment.GetEnvironmentVariable(NapiaAccount.UsernameEnvironmentVariable));
++
++            SetEnvironment("", EnvPass);
++            Assert.AreEqual((FileUser, FilePass), BindWithConfigFile());
++            Assert.IsNull(Environment.GetEnvironmentVariable(NapiaAccount.PasswordEnvironmentVariable));
++        }
++        finally
++        {
++            SetEnvironment(null, null);
++        }
++    }
++
++    [TestMethod]
++    public async Task Main_RemovesTheVariables_BeforeAnyOnCompleteCommandRuns()
++    {
++        if (!OperatingSystem.IsWindows())
++            Assert.Inconclusive("The marker command is for Windows.");
++
++        const string control = "SOCKSEEK_NAPIA_ACCOUNT_TEST";
++        var root = Path.Combine(Path.GetTempPath(), "napia-account-test-" + Guid.NewGuid());
++        var music = Directory.CreateDirectory(Path.Combine(root, "music")).FullName;
++        var seen = Path.Combine(root, "environment.txt");
++        File.WriteAllBytes(Path.Combine(music, "Artist - Song.mp3"), [1, 2, 3, 4]);
++        var originalOut = Console.Out;
++        var originalError = Console.Error;
++        try
++        {
++            SetEnvironment(EnvUser, EnvPass);
++            Environment.SetEnvironmentVariable(control, "inherited");
++            Console.SetOut(new StringWriter());
++            Console.SetError(new StringWriter());
++
++            // the command writes every SOCKSEEK_ variable of its own environment to a file
++            var exit = await Sockseek.Cli.Program.Main([
++                "Artist - Song", "--song", "--mock-files-dir", music, "--mock-files-no-read-tags", "--no-config", "--no-progress",
++                "--path", Path.Combine(root, "out"),
++                "--on-complete", $"when=success scope=track hidden -- cmd /c set SOCKSEEK_ > \"{seen}\"",
++            ]).WaitAsync(TimeSpan.FromSeconds(60));
++
++            Assert.AreEqual((int)Sockseek.Cli.Program.CliExitCode.Success, exit);
++            Assert.IsTrue(File.Exists(seen), "The on-complete command did not run.");
++            var environment = File.ReadAllText(seen);
++            // the control variable shows that the command does inherit this process's environment
++            StringAssert.Contains(environment, control + "=inherited");
++            Assert.IsFalse(environment.Contains(NapiaAccount.UsernameEnvironmentVariable, StringComparison.OrdinalIgnoreCase), "The on-complete command saw the username variable.");
++            Assert.IsFalse(environment.Contains(NapiaAccount.PasswordEnvironmentVariable, StringComparison.OrdinalIgnoreCase), "The on-complete command saw the password variable.");
++            Assert.IsFalse(environment.Contains(EnvPass, StringComparison.Ordinal), "The on-complete command saw the password.");
++            Assert.IsNull(Environment.GetEnvironmentVariable(NapiaAccount.UsernameEnvironmentVariable));
++            Assert.IsNull(Environment.GetEnvironmentVariable(NapiaAccount.PasswordEnvironmentVariable));
++        }
++        finally
++        {
++            Console.SetOut(originalOut);
++            Console.SetError(originalError);
++            SetEnvironment(null, null);
++            Environment.SetEnvironmentVariable(control, null);
++            try { Directory.Delete(root, true); } catch { }
++        }
++    }
++}
+diff --git a/sockseek/Sockseek.Cli/Help.Content.cs b/sockseek/Sockseek.Cli/Help.Content.cs
+index 6d106f8..015cc6f 100644
+--- a/sockseek/Sockseek.Cli/Help.Content.cs
++++ b/sockseek/Sockseek.Cli/Help.Content.cs
+@@ -25,6 +25,10 @@ public static partial class Help
+                                     Can also be passed with -i, --input <input>
+     --user <username>               Soulseek username
+     --pass <password>               Soulseek password
++                                    NAPIA build: if the environment variables SOCKSEEK_USERNAME
++                                    and SOCKSEEK_PASSWORD are both set, they are used instead of
++                                    the config file and of these options, and removed from the
++                                    process (no command it runs inherits them)
+ 
+   General Options
+ 
+diff --git a/sockseek/Sockseek.Cli/Program.cs b/sockseek/Sockseek.Cli/Program.cs
+index 69d88bd..f4d720b 100644
+--- a/sockseek/Sockseek.Cli/Program.cs
++++ b/sockseek/Sockseek.Cli/Program.cs
+@@ -1,5 +1,6 @@
+ // Modified 2026-12-10 by Bllly Shears for NAPIA: with --progress-json, the server's excluded search phrases are reported.
+ // Modified 2026-12-13 by Bllly Shears for NAPIA: --workflow-id with --remote (RemoteSettings).
++// Modified 2026-12-22 by Bllly Shears for NAPIA: the Soulseek account from the environment (NapiaAccount).
+ using Sockseek.Core;
+ using Sockseek.Core.Jobs;
+ using Sockseek.Core.Models;
+@@ -52,6 +53,8 @@ internal static partial class Program
+     {
+         bool daemonMode = args.Length > 0 && string.Equals(args[0], "daemon", StringComparison.OrdinalIgnoreCase);
+         var bindArgs = daemonMode ? args.Skip(1).ToArray() : args;
++        // NAPIA patch: SOCKSEEK_USERNAME / SOCKSEEK_PASSWORD, taken out of the environment before anything else runs.
++        var napiaAccount = NapiaAccount.TakeFromEnvironment();
+ 
+         string configPath;
+         ParsedInvocation invocation;
+@@ -72,6 +75,7 @@ internal static partial class Program
+             configPath = ConfigManager.GetConfigPath(invocation);
+             configFile = ConfigManager.Load(configPath);
+             (engineSettings, rootSettings, cliSettings, daemonSettings, remoteSettings) = ConfigManager.BindAll(configFile, invocation);
++            napiaAccount?.ApplyTo(engineSettings);
+             ConfigManager.ApplyAutoProfileCliSettings(configFile, rootSettings, cliSettings);
+         }
+         catch (Exception ex) when (ex is ArgumentException || ex.Message.StartsWith("Input error:"))
+diff --git a/sockseek/Sockseek.Cli/Services/NapiaAccount.cs b/sockseek/Sockseek.Cli/Services/NapiaAccount.cs
+new file mode 100644
+index 0000000..2a36273
+--- /dev/null
++++ b/sockseek/Sockseek.Cli/Services/NapiaAccount.cs
+@@ -0,0 +1,48 @@
++// Added 2026-12-22 by Bllly Shears for NAPIA: the Soulseek account can come from the environment (SOCKSEEK_USERNAME and
++// SOCKSEEK_PASSWORD) instead of the config file or the command line, so the password is neither written to disk in the clear
++// nor visible in the process list. Both variables are removed from this process as soon as they are read, so no command this
++// process starts (--on-complete) inherits them.
++using Sockseek.Core.Settings;
++
++namespace Sockseek.Cli;
++
++internal sealed class NapiaAccount
++{
++    public const string UsernameEnvironmentVariable = "SOCKSEEK_USERNAME";
++    public const string PasswordEnvironmentVariable = "SOCKSEEK_PASSWORD";
++
++    private readonly string username;
++    private readonly string password;
++
++    private NapiaAccount(string username, string password)
++    {
++        this.username = username;
++        this.password = password;
++    }
++
++    /// <summary>
++    /// Reads the account from the environment and removes both variables from this process, whatever they held.
++    /// Returns null unless both are set (non-empty): with only one, nothing changes.
++    /// </summary>
++    public static NapiaAccount? TakeFromEnvironment()
++    {
++        var username = Take(UsernameEnvironmentVariable);
++        var password = Take(PasswordEnvironmentVariable);
++        return string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password) ? null : new NapiaAccount(username, password);
++    }
++
++    /// <summary>The account from the environment wins over the config file and over --user/--pass.</summary>
++    public void ApplyTo(EngineSettings engine)
++    {
++        engine.Username = username;
++        engine.Password = password;
++    }
++
++    private static string? Take(string name)
++    {
++        var value = Environment.GetEnvironmentVariable(name);
++        if (value != null)
++            Environment.SetEnvironmentVariable(name, null);
++        return value;
++    }
++}

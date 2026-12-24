@@ -9,6 +9,7 @@ import { app, dialog } from 'electron'
 import { pedido } from '../pedidos'
 import { appDataDe, carpetaDe } from '@paila/shared/appdata'
 import { DjExport, driveOf, engineDb, vdjHomeOf } from '@paila/core/djexport'
+import { sumadoAMano } from '@paila/core/revision-apagados'
 import { macLabelOf } from '@paila/core/volumes-mac'
 import type { DjApp, DjExportOptions, DjExportResult } from '@paila/shared/types'
 import type { Ctx } from '../context'
@@ -68,6 +69,7 @@ export function registerLlevar(c: Ctx) {
     if (opts.intoFiles) {
       const ch = dj.seratoChanges(o)
       c.changes.stageMany(ch.items.map((i) => ({ id: i.id, field: 'serato' as const, value: i.value })))
+      sumadoAMano(c.lib.db, { cambios: c.changes.armados }) // lo pediste vos al exportar: va en la barra de arriba
       res.staged = ch.items.length
       res.alreadyIn = ch.alreadyIn
       res.skipped.push(...ch.unreadable)

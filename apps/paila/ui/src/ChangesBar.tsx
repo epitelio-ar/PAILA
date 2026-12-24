@@ -2,8 +2,9 @@
 // (la última tanda del Historial, de cualquier tipo), diciendo qué es y cuándo fue. Desde la etapa 2 del MASTERPLAN-5 es la lista única:
 // también lo que va a la papelera y lo que se mueve, con un solo Aplicar que lo hace en orden (core/aplicar.ts). En «Ordenar todo»
 // muestra solo lo que no es de Ordenar, sin botón verde: el Aplicar de esa pantalla es el de la pantalla (ordenarAplicar.ts).
+// Sus botones mandan siempre los números de lo que la barra cuenta y muestra, nunca «todo» (E200; tests/barra-aplica-lo-que-dice.test.tsx).
 import { useEffect, useState } from 'react'
-import type { ApplyOptions, ApplyResult, BackupPlan, HistoryEntry, HistoryUndoResult, PendingChange } from '@paila/shared/types'
+import type { ApplyOptions, ApplyResult, BackupPlan, HistoryEntry, HistoryUndoResult, PendingChange, Visto } from '@paila/shared/types'
 import { JobPanel, useJob } from './jobs'
 import { bytes, n } from './format'
 import { toast } from './toast'
@@ -13,7 +14,8 @@ import { T } from './ChangesBar.textos'
 import { comoDeshacer } from './History'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
 import { ChangesFila } from './ChangesFila'
-import { aparteDeOrdenar } from './ordenarAplicar'
+import { avisosDeAplicar, comoQuedo, idsConRespaldo, loQueAplicaLaBarra, opcionesAplicar, vaALaPapelera, vistosDe } from './aplicarOpciones'
+import { noVolvieron } from './noVuelven'
 import { LO_ULTIMO_MS, loUltimoFresco } from './loUltimo'
 
 
@@ -66,7 +68,8 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
   onOrdenar?: () => void
   /** Los avisos del escaneo, ya cortados y con su "y N más": van en esta misma barra (una sola arriba, repaso del 27/10) */
   avisos?: string[]
-  onApply: (ids?: number[], opts?: ApplyOptions) => Promise<ApplyResult | string>; onDiscard: (ids?: number[]) => void; onUndo: (e: HistoryEntry) => Promise<HistoryUndoResult | string>
+  /** Siempre con los números de lo que se aplica o se descarta: esta barra nunca pide «todo» (sin números es todo lo que haya en la base). */
+  onApply: (vistos: Visto[], opts?: ApplyOptions) => Promise<ApplyResult | string>; onDiscard: (vistos: Visto[]) => void; onUndo: (e: HistoryEntry) => Promise<HistoryUndoResult | string>
 }) {
   // lo que falló al aplicar queda aparte, con su motivo: "Aplicar" cuenta solo lo que sí se puede (choques del 27/10, C4)
   const malos = all.filter((p) => p.error)
@@ -76,9 +79,10 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
   const propone = enOrdenar || sinPropone ? [] : sinError.filter((p) => p.sola)
   // los restos de las carpetas viejas que no son seguro basura: se ven aparte, sin tildar, y Aplicar no los incluye (revisión del 13/12, M2)
   const sinTildar = sinError.filter((p) => p.sinTildar)
-  const pending = (enOrdenar ? aparteDeOrdenar(sinError) : sinError.filter((p) => !p.sola)).filter((p) => !p.sinTildar)
+  const pending = loQueAplicaLaBarra(all, enOrdenar) // la misma cuenta que usan las pantallas (aplicarOpciones.ts)
   const [verSinTildar, setVerSinTildar] = useState(false)
-  const tildar = async (ids: number[]) => { await window.paila.tildarRestos(ids); window.dispatchEvent(new Event('paila:papelera')) }
+  // también con lo que se mostró, cada renglón con su huella: el que ya no es ese no se tilda, y se dice (core/lista-vista.ts)
+  const tildar = async (ps: PendingChange[]) => { const r = await window.paila.tildarRestos(vistosDe(ps)); window.dispatchEvent(new Event('paila:papelera')); if (r.cambiaron) toast(T.noSeTildaron(r.cambiaron), 'info') }
   const [verMalos, setVerMalos] = useState(false)
   const [open, setOpen] = useState(false)
   useEffect(() => { const f = () => setOpen(true); window.addEventListener(VER, f); return () => window.removeEventListener(VER, f) }, [])
@@ -86,14 +90,16 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
   // con algo para aplicar, «Deshacer…» pregunta qué: primero descartar lo no aplicado (MASTERPLAN-5, 4.6; M26)
   const [elegirDeshacer, setElegirDeshacer] = useState(false)
   const [res, setRes] = useState<ResultadoTanda | null>(null)
-  // el respaldo de lo que se va a escribir (ops/backup.ts): cuánto ocupa y dónde va, para decirlo antes de aplicar
+  // el respaldo de lo que se va a escribir (ops/backup.ts): cuánto ocupa y dónde va, para decirlo antes de aplicar. Solo de lo que
+  // este Aplicar escribe: sin lista contaba también lo que Ordenar armó sola y lo que falló («de 3 archivos» y se escribía 1)
   const [bk, setBk] = useState<BackupPlan | null>(null)
   useEffect(() => {
-    if (!pending.length) { setBk(null); return }
+    const conRespaldo = idsConRespaldo(pending)
+    if (!conRespaldo.length) { setBk(null); return }
     let vivo = true
-    window.paila.backupPlan().then((p) => { if (vivo) setBk(p) }, () => { /* sin vista previa del respaldo: lo dice al aplicar */ })
+    window.paila.backupPlan(conRespaldo).then((p) => { if (vivo) setBk(p) }, () => { /* sin vista previa del respaldo: lo dice al aplicar */ })
     return () => { vivo = false }
-  }, [all])
+  }, [all, enOrdenar])
   // "Deshacer lo último" se puede ocultar (decidido el 22/10): sigue en el Historial. Se recuerda por tanda: vuelve con la próxima.
   const [hidden, setHidden] = useState<string | null>(() => { try { return localStorage.getItem(OCULTO) } catch { return null } })
   const hide = (k: string) => { setHidden(k); try { localStorage.setItem(OCULTO, k) } catch { /* sin almacenamiento: se oculta hasta cerrar */ } }
@@ -113,12 +119,19 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
   }
   // el avance de Aplicar se ve mientras corre; al terminar bien se va solo (antes quedaba "Terminó" con su propia cruz)
   useEffect(() => { if (job && !job.running && !job.failed && !job.problems.length) void window.paila.dismissJob('apply') }, [job])
-  const apply = async (ids?: number[]) => {
-    const trims = (ids ? all.filter((p) => ids.includes(p.id)) : pending).some((p) => p.field === 'trim')
+  // `reintento`: «Probar de nuevo» lo que falló. Ese nunca borra; el botón Aplicar sí, con o sin lista de cambios elegidos (E190)
+  const apply = async (ids: number[], reintento = false) => {
+    const esos = new Set(ids)
+    const van = all.filter((p) => esos.has(p.id))
+    const trims = van.some((p) => p.field === 'trim')
     setRes(null)
-    const r = await onApply(ids, borrar && !ids ? { borrar: true } : undefined)
-    report(T.seAplicaron, r, 'historial')
-    if (typeof r !== 'string' && r.borrado?.deleted) toast(T.borrados(r.borrado.deleted, bytes(r.borrado.bytes)), 'ok')
+    // cada renglón va como se mostró, con su huella: si la lista cambió por atrás, ese no se aplica y vuelve como falla (core/lista-vista.ts)
+    const r = await onApply(vistosDe(van), opcionesAplicar(borrar, reintento))
+    // lo que se borró para siempre se dice con su cuenta: en el resultado si algo falló; si no, en el cartelito. Y si se canceló con la
+    // casilla tildada, que no se borró nada (aplicarOpciones.ts, avisosDeAplicar: lo mismo dice el botón de Ordenar)
+    const { borrados, sinBorrar, cambiaron } = avisosDeAplicar(r)
+    report((k) => [cambiaron && !k ? '' : T.seAplicaron(k), borrados, sinBorrar, cambiaron].filter(Boolean).join(' '), r, typeof r === 'string' ? undefined : comoQuedo(r, van))
+    if (typeof r !== 'string' && !r.failed.length) { if (borrados) toast(borrados, 'ok'); else if (sinBorrar) toast(sinBorrar, 'info') }
     setBorrar(false)
     // los recortes cambian el audio: el original queda en la papelera y se deshacen como cualquier tanda del Historial
     if (trims && typeof r !== 'string') toast(T.recortesHistorial)
@@ -139,18 +152,25 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
     setRes(null)
     const r = await onUndo(ultimo)
     if (typeof r === 'string') return toast(r, 'error')
-    if (r.failed.length) setRes({ hechos: (como.restaura ? T.seRestauraron : T.seDeshizo)(r.done), fallados: r.failed })
-    else toast((como.restaura ? T.seRestauraron : T.seDeshizo)(r.done), 'ok')
+    const hechos = (como.restaura ? T.seRestauraron : T.seDeshizo)(r.done) + noVolvieron(r)
+    if (r.failed.length) setRes({ hechos, fallados: r.failed })
+    else toast(hechos, 'ok')
   }
 
   // lo que no es un tema (Espacio, ZIP/RAR) no tiene ficha (fileId 0): se cuenta aparte, como archivos
   const files = new Set(pending.filter((p) => p.fileId > 0).map((p) => p.fileId)).size
   const otros = pending.filter((p) => p.fileId <= 0).length
   const cuantos = (f: (p: PendingChange) => boolean) => pending.filter(f).length
-  const aPapelera = cuantos((p) => p.field === 'papelera' || p.field === 'limpieza' || p.field === 'comprimido')
+  const aPapelera = cuantos(vaALaPapelera)
+  const sinCopia = cuantos((p) => p.field === 'papelera' && !!p.sinOtraCopia) // con «Borrar definitivo» no vuelven más (E154)
   const partes = T.partes(cuantos((p) => p.field === 'papelera'), cuantos((p) => !['papelera', 'limpieza', 'comprimido', 'mover', 'cover', 'folderCover', 'reemplazo'].includes(p.field)), cuantos((p) => p.field === 'mover'), cuantos((p) => p.field === 'cover' || p.field === 'folderCover'), cuantos((p) => p.field === 'reemplazo'), cuantos((p) => p.field === 'limpieza'), cuantos((p) => p.field === 'comprimido'))
-  // en Ordenar, Aplicar y Descartar de esta barra van solo sobre lo que muestra (lo de Ordenar no se toca desde acá)
-  const soloEsos = enOrdenar || propone.length ? pending.map((p) => p.id) : undefined
+  // Aplicar, Descartar y «Borrar definitivo» de esta barra van siempre, en todas las pantallas, sobre lo que la barra cuenta y muestra
+  // («Para aplicar: N»), con sus números: nunca sobre «todo». Antes, donde no va el renglón «Ordenar propone…» (Duplicados, Arreglar
+  // nombres, Géneros, Tapas, Organizar, Espacio, Sonido) iban sin números: la barra decía «1 cambio» y aplicaba además lo que Ordenar
+  // había armado sola, repetidos a la papelera incluidos, y con la casilla tildada los borraba para siempre (E200, 23/12).
+  const soloEsos = pending.map((p) => p.id)
+  // descartar también manda lo que se mostró, renglón por renglón (nunca «todo»)
+  const descartar = (ps: PendingChange[]) => onDiscard(vistosDe(ps))
   const clave = ultimo ? claveDe(ultimo) : null
   const recienVale = recien && !pending.length && !malos.length && !!ultimo && !ultimo.undone && ultimo.canUndo
   // con lo elegido para aplicar, Deshacer no va suelto (la persona 1, 31/10): «Deshacer…» pregunta qué, y lo primero es descartar
@@ -174,25 +194,25 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
               {elegirDeshacer && ultimo && como ? (
                 <>
                   <span className="small">{T.queDeshacer}</span>
-                  <Boton size="sm" onClick={() => { setElegirDeshacer(false); if (pending.length > 20) setConfirmDiscard(true); else onDiscard(soloEsos) }} title={T.descartarTip}>{T.descartarNoAplicado(n(pending.length))}</Boton>
+                  <Boton size="sm" onClick={() => { setElegirDeshacer(false); if (pending.length > 20) setConfirmDiscard(true); else descartar(pending) }} title={T.descartarTip}>{T.descartarNoAplicado(n(pending.length))}</Boton>
                   <span title={ultimo.summary}>
-                    <ConfirmarBoton variant="ghost" size="sm" onSi={() => { setElegirDeshacer(false); void undo() }} deshacer={como.deshacer} si={como.si} pregunta={como.pregunta} aviso={<span className="small">{ultimo.summary}. {como.aviso}</span>}>{T.deshacerAplicado(cuando(ultimo.at))}</ConfirmarBoton>
+                    <ConfirmarBoton variant="ghost" size="sm" onSi={() => { setElegirDeshacer(false); void undo() }} deshacer={como.deshacer} noVuelven={como.noVuelven} si={como.si} pregunta={como.pregunta} aviso={<span className="small">{ultimo.summary}. {como.aviso}</span>}>{T.deshacerAplicado(cuando(ultimo.at))}</ConfirmarBoton>
                   </span>
                   <Boton variant="ghost" size="sm" onClick={() => setElegirDeshacer(false)}>{T.no}</Boton>
                 </>
               ) : confirmDiscard ? (
                 <>
                   <span className="small">{T.descartarPreg(n(pending.length))}</span>
-                  <Boton size="sm" onClick={() => { setConfirmDiscard(false); onDiscard(soloEsos) }}>{T.siDescartar}</Boton>
+                  <Boton size="sm" onClick={() => { setConfirmDiscard(false); descartar(pending) }}>{T.siDescartar}</Boton>
                   <Boton variant="ghost" size="sm" onClick={() => setConfirmDiscard(false)}>{T.no}</Boton>
                 </>
               ) : (
                 <>
                   {conMenu && <Boton variant="ghost" onClick={() => setElegirDeshacer(true)} title={T.deshacerMenuTip}>{T.deshacerMenu}</Boton>}
-                  <Boton variant="ghost" disabled={working} onClick={() => (pending.length > 20 ? setConfirmDiscard(true) : onDiscard(soloEsos))} title={working ? T.descartarTipOcupado : T.descartarTip}>{enOrdenar ? T.descartarEsos : T.descartar}</Boton>
-                  <span title={T.aplicarTip}>
+                  <Boton variant="ghost" disabled={working} onClick={() => (pending.length > 20 ? setConfirmDiscard(true) : descartar(pending))} title={working ? T.descartarTipOcupado : T.descartarTip}>{enOrdenar ? T.descartarEsos : T.descartar}</Boton>
+                  <span title={borrar && aPapelera > 0 ? T.aplicarBorraTip : T.aplicarTip}>
                     <ConfirmarBoton variant={enOrdenar ? 'ghost' : 'aplicar'} disabled={working} onSi={() => apply(soloEsos)} deshacer={borrar && aPapelera > 0 ? 'borrado' : 'historial'} pregunta={T.aplicarPreg(pending.length, files, otros)}
-                      aviso={<span className="small"><b>{partes}</b>. {T.orden}{aPapelera > 0 && <label className="borrar-def"><input type="checkbox" checked={borrar} onChange={(e) => setBorrar(e.target.checked)} /> {T.borrarDef(aPapelera)}</label>}{!enOrdenar && bk && (bk.problem || bk.files) ? <span className={bk.problem || bk.warning ? 'warn-inline' : 'muted'}> {bk.problem ?? <>{T.respaldo(bk.files, bytes(bk.bytes), bk.dirs.join(', '))}{bk.warning && <> {bk.warning}</>}</>}</span> : null}</span>}>{enOrdenar ? T.aplicarEsos(pending.length) : T.aplicar}</ConfirmarBoton>
+                      aviso={<span className="small"><b>{partes}</b>. {T.orden}{aPapelera > 0 && <label className="borrar-def"><input type="checkbox" checked={borrar} onChange={(e) => setBorrar(e.target.checked)} /> {T.borrarDef(aPapelera)}{sinCopia > 0 && <b className="danger-text">{T.borrarSinCopia(sinCopia)}</b>}</label>}{!enOrdenar && bk && (bk.problem || bk.files) ? <span className={bk.problem || bk.warning ? 'warn-inline' : 'muted'}> {bk.problem ?? <>{T.respaldo(bk.files, bytes(bk.bytes), bk.dirs.join(', '))}{bk.warning && <> {bk.warning}</>}</>}</span> : null}</span>}>{enOrdenar ? T.aplicarEsos(pending.length) : T.aplicar}</ConfirmarBoton>
                   </span>
                 </>
               )}
@@ -204,7 +224,7 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
             {/* el resumen se puede cortar si es largo; el cuándo no, que es lo que dice si es lo de hoy o algo viejo */}
             <span className="small ultimo-que" title={ultimo.summary}><Rico texto={recien ? T.listo(ultimo.summary) : T.ultimo(ultimo.summary)} /></span>
             <span className="small muted ultimo-cuando">{cuando(ultimo.at)}</span>
-            <ConfirmarBoton variant="ghost" onSi={undo} deshacer={como.deshacer} si={como.si} pregunta={como.pregunta} aviso={<span className="small">{ultimo.summary}. {como.aviso}</span>}>{como.boton}</ConfirmarBoton>
+            <ConfirmarBoton variant="ghost" onSi={undo} deshacer={como.deshacer} noVuelven={como.noVuelven} si={como.si} pregunta={como.pregunta} aviso={<span className="small">{ultimo.summary}. {como.aviso}</span>}>{como.boton}</ConfirmarBoton>
           </span>
         )}
         {canUndo && !working && !pending.length && clave && (
@@ -222,8 +242,8 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
           <span className="small" title={T.sinTildarTip}><Rico texto={T.sinTildar(sinTildar.length)} /></span>
           <button className="link small" onClick={() => setVerSinTildar(!verSinTildar)}>{verSinTildar ? T.ocultar : T.verCuales}</button>
           <span className="push-right" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <Boton variant="ghost" size="sm" onClick={() => void tildar(sinTildar.map((p) => p.id))} title={T.tildarlosTip}>{T.tildarlos}</Boton>
-            <Boton variant="ghost" size="sm" onClick={() => onDiscard(sinTildar.map((p) => p.id))} title={T.dejarlosTip}>{T.dejarlos}</Boton>
+            <Boton variant="ghost" size="sm" onClick={() => void tildar(sinTildar)} title={T.tildarlosTip}>{T.tildarlos}</Boton>
+            <Boton variant="ghost" size="sm" onClick={() => descartar(sinTildar)} title={T.dejarlosTip}>{T.dejarlos}</Boton>
           </span>
         </div>
       )}
@@ -231,7 +251,7 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
         <ul className="small" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
           {sinTildar.slice(0, 50).map((p) => (
             <li key={p.id}>
-              <label><input type="checkbox" checked={false} onChange={() => void tildar([p.id])} /> <span title={p.rel}>{p.rel}</span> <span className="muted">· {p.after}</span></label>
+              <label><input type="checkbox" checked={false} onChange={() => void tildar([p])} /> <span title={p.rel}>{p.rel}</span> <span className="muted">· {p.after}</span></label>
             </li>
           ))}
         </ul>
@@ -241,8 +261,8 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
           <span className="warn-inline small" title={T.noSePuedenTip}>{T.noSePueden(n(malos.length))}</span>
           <button className="link small" onClick={() => setVerMalos(!verMalos)}>{verMalos ? T.ocultar : T.verPorQue}</button>
           <span className="push-right" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <Boton variant="ghost" size="sm" onClick={() => apply(malos.map((p) => p.id))} title={T.probarTip}>{T.probar}</Boton>
-            <Boton variant="ghost" size="sm" onClick={() => onDiscard(malos.map((p) => p.id))} title={T.sacarlosTip}>{T.sacarlos}</Boton>
+            <Boton variant="ghost" size="sm" onClick={() => apply(malos.map((p) => p.id), true)} title={T.probarTip}>{T.probar}</Boton>
+            <Boton variant="ghost" size="sm" onClick={() => descartar(malos)} title={T.sacarlosTip}>{T.sacarlos}</Boton>
           </span>
         </div>
       )}
@@ -254,7 +274,7 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
       {res && <Resultado r={res} onCerrar={() => setRes(null)} />}
       {analyzing && pending.length > 0 && !working && <div className="muted small" style={{ marginTop: 4 }}>{T.pausa}</div>}
       {job && (job.running || job.failed || job.problems.length > 0) && (
-        <JobPanel job={job} unit={T.archivos} onDismiss={() => window.paila.dismissJob('apply')}>
+        <JobPanel job={job} unit={T.unidadCambios} onDismiss={() => window.paila.dismissJob('apply')}>
           {job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('apply')}>{T.cancelar}</Boton>}
           {job.running && <span className="muted small">{T.avanceNota}</span>}
         </JobPanel>
@@ -263,7 +283,7 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
         <table className="changes-table">
           <thead><tr><th>{T.colArchivo}</th><th>{T.colCampo}</th><th>{T.colAntes}</th><th>{T.colDespues}</th><th /></tr></thead>
           {/* tema por tema: cada fila se puede dejar como está (una tapa: quedarse con la que tiene), sin tocar las demás */}
-          <tbody>{pending.slice(0, 200).map((p) => <ChangesFila key={p.id} p={p} label={LABEL[p.field]} onDejar={() => onDiscard([p.id])} />)}</tbody>
+          <tbody>{pending.slice(0, 200).map((p) => <ChangesFila key={p.id} p={p} label={LABEL[p.field]} onDejar={() => descartar([p])} />)}</tbody>
         </table>
       )}
       {open && pending.length > 200 && <div className="muted small">{T.masCambios(n(pending.length - 200))}</div>}

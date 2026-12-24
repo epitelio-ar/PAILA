@@ -8,7 +8,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Db } from '../db'
 import { OpJournal, copyDurable } from '../journal'
-import { moveNoClobber } from '../safefs'
+import { moveNoClobber, sacarTemporal } from '../safefs'
+import { anotarFalla } from '../fallas'
 import { discoPresente } from '../volumes'
 import type { Step } from './types'
 import { precheck } from './checks'
@@ -18,12 +19,13 @@ import { textos } from '@paila/shared/idioma'
 export type CopyKind = 'pendrive' | 'celular' | 'traktor' | 'serato' | 'virtualdj' | 'engine' | 'rekordbox' | 'listas'
 
 /** Lo que guarda el diario de cada copia (y la recuperación necesita). */
-export interface CopyData { batch: number; kind: CopyKind; dest: string; tmp: string; backup: string | null }
+export interface CopyData { batch: number; kind: CopyKind; dest: string; tmp: string; backup: string | null; /** No se hizo, y su copia temporal no se dejó sacar. */ fallo?: boolean }
 
 // Por qué no se pudo copiar un archivo: se muestra en el resumen de cada pantalla. Nada lo compara.
 const T = textos({
   vacia: { es: 'La copia quedó vacía', en: 'The copy came out empty' },
   distinta: { es: 'La copia no quedó igual', en: "The copy didn't come out the same" },
+  tomada: { es: 'Quedó a medias de la vez anterior y otro programa la tiene tomada: PAILA la saca sola cuando la suelte', en: 'Left half done last time and another program is holding it: PAILA removes it on its own once released' },
   ocupado: { es: 'Ya hay un archivo con ese nombre: PAILA no lo pisa', en: "There's already a file with that name: PAILA won't overwrite it" },
 })
 
@@ -90,7 +92,7 @@ export class CopyOut {
   private start(o: CopyOne) {
     const tmp = tmpOf(o.dst)
     fs.mkdirSync(path.dirname(o.dst), { recursive: true })
-    fs.rmSync(tmp, { force: true }) // lo que quedó de una vez anterior: es de PAILA
+    if (!sacarTemporal(tmp, 'copiar afuera')) throw new Error(T.tomada) // lo que quedó de una vez anterior: es de PAILA
     if (!o.replace && fs.existsSync(o.dst)) throw new Error(T.ocupado)
     const data: CopyData = { batch: this.batch, kind: this.kind, dest: this.dest, tmp, backup: o.backup ?? null }
     const jid = this.journal.begin({ op: 'copia', fileId: o.fileId ?? null, src: o.src ?? null, dst: o.dst, data })
@@ -106,9 +108,9 @@ export class CopyOut {
     else moveNoClobber(tmp, o.dst)
   }
 
+  /** Si la copia temporal no se deja sacar, la anotación queda abierta: la recuperación la saca cuando la sueltan (core/recoverywatch.ts). */
   private fail(jid: number, tmp: string) {
-    fs.rmSync(tmp, { force: true })
-    this.journal.drop(jid)
+    try { if (sacarTemporal(tmp, 'copiar afuera')) this.journal.drop(jid); else this.journal.dato(jid, 'fallo', true) } catch (e) { anotarFalla('copiar afuera: anotar que no se hizo', e) }
   }
 
   private done(jid: number, o: CopyOne): number {
@@ -171,7 +173,7 @@ export function recoverCopy(db: Db, e: { fileId: number | null; src: string | nu
   const d = e.data as CopyData
   if (!discoPresente(e.dst)) return null // el disco de destino no está: la próxima vez
   const name = path.basename(e.dst)
-  if (d?.tmp && fs.existsSync(d.tmp)) { fs.rmSync(d.tmp, { force: true }); return { result: 'no-hecho', message: R.aMedias(name) } }
+  if (d?.tmp && (d.fallo || fs.existsSync(d.tmp))) { fs.rmSync(d.tmp, { force: true }); return { result: 'no-hecho', message: R.aMedias(name) } }
   let st: fs.Stats | null = null
   try { st = fs.statSync(e.dst) } catch { /* no está */ }
   // copiar un archivo en Windows conserva su fecha: la que cambia al ponerlo en su lugar es la de creación o la del cambio

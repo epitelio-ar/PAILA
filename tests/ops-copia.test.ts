@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Library } from '@paila/core/library'
 import { findFfprobe } from '@paila/core/probe'
 import { OpLock } from '@paila/core/oplock'
@@ -124,6 +124,21 @@ describe('copiar afuera: diario → copia temporal → verificar → a su lugar 
     await expect(out.file({ src, dst }, (tmp) => fs.writeFileSync(tmp, 'otra cosa'))).rejects.toThrow(/no lo pisa/)
     expect(fs.readFileSync(dst).equals(fs.readFileSync(src))).toBe(true)
     expect(openRows()).toBe(0)
+  })
+  it('si la copia temporal no se deja sacar, se dice por qué falló de verdad, y PAILA la saca cuando la sueltan', async () => {
+    const out = new CopyOut(lib.db, 'pendrive', OUT('')), dst = OUT('Prueba/trabada.mp3'), antes = logged().length
+    const rm = fs.rmSync
+    const espia = vi.spyOn(fs, 'rmSync').mockImplementation((p, o) => { if (String(p) === tmpOf(dst) && fs.existsSync(p)) throw Object.assign(new Error('EPERM: operation not permitted, unlink'), { code: 'EPERM' }); rm(p, o) })
+    try {
+      await expect(out.file({ src: null, dst }, (tmp) => { fs.writeFileSync(tmp, 'a medias'); throw new Error('no se pudo leer a tiempo') })).rejects.toThrow('no se pudo leer a tiempo')
+      expect([fs.existsSync(tmpOf(dst)), openRows()]).toEqual([true, 1])
+      expect((await recover(lib.db, { rootPath, ffmpeg })).items.at(-1)).toMatchObject({ result: 'sin-terminar' }) // sigue tomada
+      expect(openRows()).toBe(1)
+      expect(() => out.write({ src: null, dst }, 'x')).toThrow(/tiene tomada/)
+    } finally { espia.mockRestore() }
+    expect((await recover(lib.db, { rootPath, ffmpeg })).items.at(-1)).toMatchObject({ result: 'no-hecho' })
+    expect([fs.existsSync(tmpOf(dst)), fs.existsSync(dst), openRows(), logged().length]).toEqual([false, false, 0, antes])
+    lib.db.exec('DELETE FROM op_journal')
   })
   it('si la copia no queda igual o falla en el medio, no queda nada a medias', async () => {
     const out = new CopyOut(lib.db, 'pendrive', OUT(''))

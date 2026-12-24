@@ -39,18 +39,35 @@ export interface DiscoPedido { artista: string; titulo: string; edicion: Edicion
 export interface IntentoCarpeta { llegaron: number; truchos: number; de: number
   /** Los temas que llegaron con la carpeta entera ("artista|título" en minúscula): en la lista se ven como bajados, no "ya estaba". */
   temas?: string[]
+  /** Los que ya estaban en la lista de una vez anterior (la cortaste y la retomaste): no se piden ni se cuentan en `de` y `llegaron`. */
+  yaEstaban?: string[]
+  /** Temas que se vieron bajar con la carpeta pero al final ningún archivo se reconoció como ese tema: se buscan sueltos después. */
+  sinReconocer?: number
+  /** Cuántas carpetas empezaron a llegar, dejaron de avanzar y NAPIA cortó (core/sockseek/carpeta-quieta.ts): se quedó con lo entero. */
+  frenadas?: number
+  /** Temas que ya habían llegado y al ir a guardarlos el archivo no estaba más (sockseek los movió): se buscan sueltos. */
+  perdidos?: number
+  /** La carpeta entera se cortó por un error (no es que nadie la mandó): lo que ya había llegado, quedó. */
+  error?: boolean
   /** En qué está mientras corre (core/sockseek/disco-correr.ts, faseDeCorrida); sin esto, «carpeta entera: 0 de 12» parecía clavado. */
   fase?: FaseCarpeta | null }
 
 /**
  * Lo que está haciendo el intento de la carpeta entera: buscándola (con qué nombre de artista), esperando turno de Soulseek,
- * en la cola de quien la tiene (cuántos antes) o bajándola (cuántos archivos van y el avance).
+ * en la cola de quien la tiene (cuántos antes), bajándola o, ya bajada, revisando cada tema para pasarlo a la lista.
+ * En la cola: `archivos`, cuántos archivos de audio ya pidió (sockseek los pide todos juntos y esperan en la cola de esa persona).
+ * `otra`: se cortó un archivo y sockseek dejó esa carpeta: sigue desde el principio con la de otra `persona` o con otra `carpeta` (de la misma persona, o no se sabe de quién); el avance vuelve a empezar, y se dice.
+ * Bajando (E177, 22/12): `archivos` son los que llegan a la vez; `va`, el número del archivo que está llegando; `de`, cuántos tiene la
+ * carpeta, y entonces `porcentaje` es del disco ENTERO y no retrocede. Con `de` en null no se sabe cuántos tiene (los discos de una
+ * lista común se piden «5 o más») y `porcentaje` es solo de lo que llega ahora: no se muestra como «del disco». Sin `va`: una fase
+ * guardada por una versión anterior. `quieta`: hace un rato que no llega nada (E203); si sigue así, NAPIA la corta.
  */
 export type FaseCarpeta =
   | { tipo: 'buscando'; artista: string; otroNombre: boolean }
   | { tipo: 'turno' }
-  | { tipo: 'enCola'; cola: number | null }
-  | { tipo: 'bajando'; archivos: number; porcentaje: number }
+  | { tipo: 'enCola'; cola: number | null; archivos?: number; otra?: 'persona' | 'carpeta' }
+  | { tipo: 'bajando'; archivos: number; porcentaje: number; va?: number; de?: number | null; otra?: 'persona' | 'carpeta'; quieta?: boolean }
+  | { tipo: 'revisando'; va: number; de: number }
 
 /** Lo que encontró la búsqueda. `sinMusicbrainz`: MusicBrainz no contestó, así que puede haber más ediciones (no se elige sola). */
 export interface BusquedaDisco { ediciones: EdicionDisco[]; sinMusicbrainz: boolean }

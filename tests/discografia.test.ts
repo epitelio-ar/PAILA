@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { discografia, original, temasDeDisco, tipoDe } from '@paila/core/sockseek/discografia'
 import { carpetaLista } from '@paila/core/sockseek/carpetas'
 import { Tanda } from '@paila/core/sockseek/tanda'
-import { guardarTanda, retomarTanda } from '@paila/core/sockseek/tanda-guardada'
+import { TandaGuardada } from '@paila/core/sockseek/tanda-guardada'
 import { listasDeDiscos, OCULTO, TILDADO, type DiscoConTemas } from '@paila/shared/discografia'
 import type { Pedir } from '@paila/core/sockseek/disco'
 
@@ -137,8 +137,8 @@ describe('lo que va a NAPIA', () => {
     const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'paila-disc-')), 'tanda.json')
     const g2 = new Tanda()
     g2.sumar({ name: 'Charly García - Clics Modernos', source: 'MusicBrainz', skipped: [], tracks: [{ artist: 'Charly García', title: 'Nos Siguen Pegando Abajo', album: 'Clics Modernos', duration: 200 }], carpeta: ['Charly García', 'Clics Modernos'] })
-    guardarTanda(f, g2)
-    expect(retomarTanda(new Tanda(), f)).toBe(false)
+    new TandaGuardada(f, g2).guardar()
+    expect(new TandaGuardada(f, new Tanda()).retomar()).toBe(false)
     expect(carpetaLista('Charly García - Clics Modernos')).toBe(path.join('Charly García', 'Clics Modernos'))
   })
 })

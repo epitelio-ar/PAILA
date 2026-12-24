@@ -10,10 +10,12 @@ import { JobPanel, useJob } from './jobs'
 import { Aviso, Boton, SERIE, Cabecera, Rico, Info, Cargando, Pestanas } from '@paila/diseno'
 import { textos, cant, fechaHora, fecha } from '@paila/shared/idioma'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
+import { noVolvieron } from './noVuelven'
 import { AvisoRekordbox } from './AvisoRekordbox'
 import { conTeclado } from './conTeclado'
 import { ConvertirFormatos } from './ConvertirFormatos'
 import { abrirFicha } from './ficha'
+import { rutasEnLista } from './aplicarOpciones'
 
 type Pestana = 'mapa' | 'limpieza' | 'ahorro' | 'formatos'
 let abrirEn: Pestana | null = null
@@ -39,7 +41,7 @@ const T = textos({
   pintar: { es: 'Pintar por ', en: 'Paint by ' },
   pintarNota: { es: 'Nota de calidad', en: 'Quality grade' },
   pintarFormato: { es: 'Formato', en: 'Format' },
-  limpiezaIntro: { es: 'Busca en tu Música lo que **no es música**: videos, comprimidos, archivos temporales, imágenes sueltas. Lo que elijas se suma a lo que vas a aplicar y, con **Aplicar** (arriba), va a la **papelera** de PAILA: se puede restaurar hasta que la vacíes. No mira los sample packs, inéditos ni sets, y las tapas llamadas cover o folder se dejan donde hay música.', en: "Looks in your Music for what **isn't music**: videos, compressed files, temporary files, loose images. What you pick is added to what you are going to apply and, with **Apply** (at the top), it goes to PAILA's **trash**: you can restore it until you empty it. It skips sample packs, unreleased tracks and sets, and covers named cover or folder are left alone wherever there is music." },
+  limpiezaIntro: { es: 'Busca en tu Música lo que **no es música**: videos, comprimidos, archivos temporales, imágenes sueltas. Lo que elijas se suma a lo que vas a aplicar y, con **Aplicar** (arriba), va a la **papelera** de PAILA: se puede restaurar hasta que la vacíes, salvo que elijas borrar definitivo. No mira los sample packs, inéditos ni sets, y las tapas llamadas cover o folder se dejan donde hay música.', en: "Looks in your Music for what **isn't music**: videos, compressed files, temporary files, loose images. What you pick is added to what you are going to apply and, with **Apply** (at the top), it goes to PAILA's **trash**: you can restore it until you empty it, unless you choose to delete for good. It skips sample packs, unreleased tracks and sets, and covers named cover or folder are left alone wherever there is music." },
   buscando: { es: 'Buscando…', en: 'Searching…' },
   buscarDeNuevo: { es: 'Buscar de nuevo', en: 'Search again' },
   buscar: { es: 'Buscar archivos que no son música', en: "Search for files that aren't music" },
@@ -57,6 +59,9 @@ const T = textos({
   sumarTip: { es: 'No toca ningún archivo: va a la lista de arriba y pasa a la papelera con «Aplicar», junto con todo lo demás', en: 'It doesn\'t touch any file: it goes to the list at the top and to the trash with "Apply", along with everything else' },
   yaSumados: { es: (k: string) => `${k === '1' ? 'Ese archivo ya está' : `Esos ${k} archivos ya están`} en lo que vas a aplicar: pasa${k === '1' ? '' : 'n'} a la papelera con **Aplicar**, arriba.`, en: (k: string) => `${k === '1' ? 'That file is' : `Those ${k} files are`} already in what you are going to apply: ${k === '1' ? 'it goes' : 'they go'} to the trash with **Apply**, at the top.` },
   enLista: { es: ' · para aplicar', en: ' · to apply' },
+  // está en la lista de arriba pero falló al aplicar: el Aplicar de arriba no lo incluye (va aparte, con «Probar de nuevo»)
+  enListaFallo: { es: ' · no se pudo (mirá arriba)', en: " · couldn't be done (see the top)" },
+  fallaron: { es: (k: string) => (k === '1' ? 'Hay 1 archivo que no se pudo mandar a la papelera: está arriba, con el motivo y «Probar de nuevo».' : `Hay ${k} archivos que no se pudieron mandar a la papelera: están arriba, con el motivo y «Probar de nuevo».`), en: (k: string) => (k === '1' ? "There is 1 file that couldn't be sent to the trash: it is at the top, with the reason and \"Try again\"." : `There are ${k} files that couldn't be sent to the trash: they are at the top, with the reason and "Try again".`) },
   sumados: { es: (k: string) => (k === '1' ? 'Se sumó 1 archivo a lo que vas a aplicar.' : `Se sumaron ${k} archivos a lo que vas a aplicar.`), en: (k: string) => (k === '1' ? '1 file was added to what you are going to apply.' : `${k} files were added to what you are going to apply.`) },
   anteriores: { es: 'Limpiezas anteriores', en: 'Previous clean-ups' },
   restaurados: { es: ' · restaurados', en: ' · restored' },
@@ -173,7 +178,8 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
 
   // lo que ya está en la lista de arriba (sumado antes, también desde otra visita a Espacio)
   // (sin los restos de Organizar que quedaron sin tildar: acá también se ven sin tildar)
-  const enLista = useMemo(() => new Set(pending.filter((p) => p.field === 'limpieza' && !p.sinTildar).map((p) => `${p.rootId}|${p.rel}`)), [pending])
+  // `elegidas`: de eso, lo que la barra de arriba va a aplicar (lo que falló está en la lista, pero aparte): «ya está…» cuenta eso
+  const { enLista, elegidas } = useMemo(() => rutasEnLista(pending, 'limpieza'), [pending])
   const enListaRef = useRef(enLista); enListaRef.current = enLista
   const scanJunk = async () => {
     setBusy(true); setMsg(null); setRes(null)
@@ -194,7 +200,7 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
     try {
       // con lo que se mostró acá: los restos de Organizar que no están en esta lista siguen en la de arriba (revisión del 13/12, m5)
       const r = await window.paila.sumarLimpieza([...picked].map((k) => ({ rootId: Number(k.split('|')[0]), rel: k.slice(k.indexOf('|') + 1) })), (junk?.files ?? []).map((f) => `${f.rootId}|${f.rel}`))
-      visto.current = new Set(r.pendientes.filter((p) => p.field === 'limpieza' && !p.sinTildar).map((p) => `${p.rootId}|${p.rel}`))
+      visto.current = rutasEnLista(r.pendientes, 'limpieza').enLista
       setRes(r.failed.length ? { hechos: T.sumados(n(picked.size - r.failed.length)), fallados: r.failed } : null)
       onStaged?.()
     } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
@@ -209,7 +215,7 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
     } catch (e) { setMsg(clean(e)); setBusy(false) }
   }
   const undo = async (b: OrganizeBatch) => {
-    try { const r = await window.paila.organizeUndo(b.batchId); setMsg(null); setRes({ hechos: T.restauraron(n(r.extras)), fallados: r.failed }); setBatches((await window.paila.organizeBatches()).filter((x) => x.files === 0)) } catch (e) { setMsg(clean(e)) }
+    try { const r = await window.paila.organizeUndo(b.batchId); setMsg(null); setRes({ hechos: T.restauraron(n(r.extras)) + noVolvieron(r), fallados: r.failed }); setBatches((await window.paila.organizeBatches()).filter((x) => x.files === 0)) } catch (e) { setMsg(clean(e)) }
   }
   const doShrink = async () => {
     setBusy(true); setShrink(null); setMsg(null)
@@ -248,7 +254,7 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
           </>)}
           {junk.files.length > 0 && (<>
             <div className="actionbar">
-              {mismos && enLista.size ? <span className="small"><Rico texto={T.yaSumados(n(enLista.size))} /></span>
+              {mismos && enLista.size ? <span className="small">{elegidas.size > 0 && <Rico texto={T.yaSumados(n(elegidas.size))} />}{enLista.size > elegidas.size && <> {T.fallaron(n(enLista.size - elegidas.size))}</>}</span>
                 : picked.size ? <Boton disabled={busy} onClick={sumarJunk} title={T.sumarTip}>{T.sumar(n(picked.size), bytes(pickedBytes))}</Boton>
                 : enLista.size ? <Boton variant="ghost" disabled={busy} onClick={sumarJunk} title={T.sumarTip}>{T.sacarDeLista}</Boton>
                 : <Boton disabled>{T.sumar('0', bytes(0))}</Boton>}
@@ -258,7 +264,7 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
               {basuraPrimero.slice(0, tope).map((f) => {
                 const k = `${f.rootId}|${f.rel}`
                 return (
-                  <label key={k} className="listbox-row"><span title={f.why}><input type="checkbox" checked={picked.has(k)} onChange={(e) => setPicked((s) => { const t = new Set(s); e.target.checked ? t.add(k) : t.delete(k); return t })} /> {f.rel} <span className="muted small">({etiquetaResto(f.kind)}){enLista.has(k) ? T.enLista : ''}</span>{f.kind === 'tapaSola' && <> <MiniTapa f={f} /></>}</span><span className="muted">{bytes(f.size)}</span></label>
+                  <label key={k} className="listbox-row"><span title={f.why}><input type="checkbox" checked={picked.has(k)} onChange={(e) => setPicked((s) => { const t = new Set(s); e.target.checked ? t.add(k) : t.delete(k); return t })} /> {f.rel} <span className="muted small">({etiquetaResto(f.kind)}){elegidas.has(k) ? T.enLista : enLista.has(k) ? T.enListaFallo : ''}</span>{f.kind === 'tapaSola' && <> <MiniTapa f={f} /></>}</span><span className="muted">{bytes(f.size)}</span></label>
                 )
               })}
               <Mas total={basuraPrimero.length} tildados={ocultosTildados(basuraPrimero, tope, (f) => picked.has(`${f.rootId}|${f.rel}`))} />

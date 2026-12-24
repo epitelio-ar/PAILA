@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { AUDIO_EXT } from './files'
-import { INBOX_DONE_DIRS, INBOX_SKIP_DIRS } from './inbox'
+import { INBOX_DONE_DIRS, INBOX_SKIP_DIRS, ListaIncompleta } from './inbox'
 import { textos } from '@paila/shared/idioma'
 
 /** Lo que se ve si la vigilancia se corta (en la pantalla de la Bandeja). */
@@ -134,16 +134,26 @@ export class InboxWatcher {
     this.deps.onState?.()
   }
 
+  /** Los audios de `p`. Un ZIP que no se pudo abrir no frena a los demás: queda dicho en `error`. */
+  private async listar(p: string): Promise<{ archivos: string[]; error: string | null }> {
+    try { return { archivos: await this.deps.list([p]), error: null } } catch (e) {
+      if (!(e instanceof ListaIncompleta)) throw e
+      this.error = e.message
+      this.deps.onState?.()
+      return { archivos: e.archivos, error: e.message }
+    }
+  }
+
   /** Revisión completa de la carpeta (al arrancar, cada pocos minutos y cuando el sistema no dice qué cambió). */
   async rescan() {
     const folder = this.folder
     if (!folder) return
     try {
       if (!fs.existsSync(folder)) { this.error = T.noEsta; this.deps.onState?.(); return }
-      const files = await this.deps.list([folder])
-      for (const f of files) void this.consider(f)
+      const { archivos, error } = await this.listar(folder)
+      for (const f of archivos) void this.consider(f)
       this.lastFullScan = new Date().toISOString()
-      if (this.watcher) this.error = null
+      if (this.watcher) this.error = error
     } catch (e) { this.error = (e as Error).message }
     this.deps.onState?.()
   }
@@ -154,7 +164,7 @@ export class InboxWatcher {
     let st: fs.Stats
     try { st = fs.statSync(file) } catch { return } // se borró o se renombró (el .part que pasó a .mp3 llega por su lado)
     if (st.isDirectory()) { // una carpeta que se movió adentro entera
-      if (watchable(this.folder, path.join(file, 'x.mp3'))) for (const f of await this.deps.list([file])) void this.consider(f)
+      if (watchable(this.folder, path.join(file, 'x.mp3'))) for (const f of (await this.listar(file)).archivos) void this.consider(f)
       return
     }
     // lo de un ZIP abierto en la carpeta de trabajo ya terminó de bajarse
@@ -170,7 +180,7 @@ export class InboxWatcher {
   /** Ya terminó de bajarse: a la cola (un ZIP, cada tema de adentro). */
   private async ready(file: string) {
     if (path.extname(file).toLowerCase() !== '.zip') { this.enqueue(file); return }
-    try { for (const f of await this.deps.list([file])) this.enqueue(f) } catch (e) { this.error = (e as Error).message; this.deps.onState?.() }
+    try { for (const f of (await this.listar(file)).archivos) this.enqueue(f) } catch (e) { this.error = (e as Error).message; this.deps.onState?.() }
   }
 
   /** Anota tamaño y fecha; si no cambian durante `stableMs` y se puede abrir, va a la cola. */

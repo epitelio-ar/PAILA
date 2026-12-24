@@ -3,6 +3,7 @@
 import { Cabecera, Rico, Pestanas } from '@paila/diseno'
 import { textos } from '@paila/shared/idioma'
 import { useState } from 'react'
+import type { Visto } from '@paila/shared/types'
 import type { PageKey } from './nav'
 import AlbumsComplete from './AlbumsComplete'
 import AlbumsCovers from './AlbumsCovers'
@@ -28,14 +29,14 @@ const TABS: { id: Tab; label: string; help: string }[] = [
   { id: 'completos', get label() { return T.completos }, get help() { return T.completosAyuda } },
 ]
 
-export default function Albums({ onGo, onStaged }: { onGo: (p: PageKey) => void; onStaged: () => void }) {
+export default function Albums({ onGo, onStaged, onDescartar }: { onGo: (p: PageKey) => void; onStaged: () => void; onDescartar: (vistos: Visto[]) => Promise<void> }) {
   const [tab, setTab] = useState<Tab>(() => tomarPestana() ?? 'tapas') // abre en Tapas (lo que se arregla); Discos completos es la otra
   return (
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<Rico texto={T.ayuda} />} />
       <Pestanas items={TABS.map((t) => ({ key: t.id, label: t.label, title: t.help }))} value={tab} onChange={setTab} />
       {tab === 'completos' && <AlbumsComplete onGo={onGo} />}
-      {tab === 'tapas' && <AlbumsCovers onStaged={onStaged} />}
+      {tab === 'tapas' && <AlbumsCovers onStaged={onStaged} onDescartar={onDescartar} />}
     </div>
   )
 }

@@ -5,13 +5,14 @@
 import path from 'node:path'
 import { app, Menu, nativeImage, Tray } from 'electron'
 import { DEFAULT_LISTEN_PORT } from '@paila/core/sockseek/config'
-import { SegundoPlano, comparteAhora, type Conexion } from '@paila/core/sockseek/segundo-plano'
+import { SegundoPlano, comparteAhora, llevaIcono, type Conexion } from '@paila/core/sockseek/segundo-plano'
 import type { EstadoServidor } from '@paila/core/sockseek/servidor'
 import type { SockseekInfo, NapiaOptions, VistaCompartido } from '@paila/shared/napia'
 import { velocidadDe } from '@paila/shared/napia'
 import { cant, textos } from '@paila/shared/idioma'
 import { compartidoAhora, dejarDeCompartirYa, siCambiaCompartir, vistaCompartidoYa } from './compartir'
-import { mantenerPrendida, motorDe, servidorSockseek } from './correr'
+import { mantenerPrendida, motorDe, servidorSockseek, urlServidor } from './correr'
+import { cuentaNoAbrio } from './cuenta'
 import { puertoDe } from './puerto'
 import { LEASE, RENOVAR, soltarPuerto, usarPuerto } from './puerto-usos'
 import type { Apertura } from '@paila/core/sockseek/router'
@@ -39,6 +40,18 @@ export function resumenBandeja(v: VistaCompartido): string[] {
   return [c ? T.carpeta(nombreDe(c.ruta), T.temas(c.temas)) : '', v.ahora ? T.ahora(v.ahora.length) : T.ahoraNo, T.hoy(v.hoyTotal.temas)].filter(Boolean)
 }
 
+/**
+ * Prende la conexión única para compartir con la ventana cerrada. Con la cuenta ya abierta, espere lo que espere el cofre (sin
+ * tope: cuando contesta, se prende): si la guardada no abrió, compartir no puede entrar a Soulseek y **no se prende un servidor
+ * sin cuenta** (ni con la vieja de la config). Arrancando en la bandeja, main.ts muestra entonces la ventana, que lo dice.
+ */
+export async function prenderCompartir(info: () => SockseekInfo, opciones: () => NapiaOptions): Promise<boolean> {
+  if (await cuentaNoAbrio(info)) return false
+  const i = info(), vel = velocidadDe(opciones().velocidad)
+  if (!i.exe) return false
+  return !!(await urlServidor(motorDe(i.exe, i.config, { listenPort: i.listenPort ?? DEFAULT_LISTEN_PORT, descargas: vel.descargas, busquedas: vel.busquedas, version: i.version })))
+}
+
 /** Prepara el segundo plano; `abrir`: muestra la ventana (la crea si no está). */
 export function prepararSegundoPlano({ abrir, info, opciones }: { abrir: () => void; info: () => SockseekInfo; opciones: () => NapiaOptions }): SegundoPlano {
   let tray: Tray | null = null
@@ -47,14 +60,10 @@ export function prepararSegundoPlano({ abrir, info, opciones }: { abrir: () => v
   let conexion: Conexion = 'conectando'
   const sp: SegundoPlano = new SegundoPlano({
     comparte: () => { const { c, existe, datos } = compartidoAhora(), i = info(); return comparteAhora(c, { existe, exe: i.exe, version: i.version, datos }) },
-    prender: async () => {
-      const i = info(), vel = velocidadDe(opciones().velocidad)
-      if (!i.exe) return false
-      const base = await servidorSockseek().url(motorDe(i.exe, i.config, { listenPort: i.listenPort ?? DEFAULT_LISTEN_PORT, descargas: vel.descargas, busquedas: vel.busquedas, version: i.version }))
-      return !!base
-    },
+    prender: () => prenderCompartir(info, opciones),
     apagar: () => servidorSockseek().apagar(),
     salir: () => app.quit(),
+    conIcono: llevaIcono(process.env), // las ocultas y las de capturas, sin ícono ni bandeja
     bandeja: (visible, c) => {
       conexion = c
       if (!visible) { tray?.destroy(); tray = null; return }

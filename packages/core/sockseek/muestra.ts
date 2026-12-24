@@ -12,6 +12,7 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { conFreno } from '../freno'
 import { incompleteFiles } from './indexcsv'
 import type { Revision } from './calidad'
 import type { MotivoTrucho, TrackProgress } from '@paila/shared/napia'
@@ -69,7 +70,7 @@ export function sacarMuestra(ffmpeg: string, incompleto: string, ext: string, di
   const out = path.join(dir, `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext || 'mp3'}`)
   const f = FORMATO[ext.toLowerCase()]
   return new Promise((resolve) => {
-    execFile(ffmpeg, ['-v', 'error', '-y', ...(f ? ['-f', f] : []), '-i', incompleto, '-map', '0:a:0', '-c', 'copy', out], { windowsHide: true, timeout: 60_000 }, () => {
+    execFile(ffmpeg, conFreno(['-v', 'error', '-y', ...(f ? ['-f', f] : []), '-i', incompleto, '-map', '0:a:0', '-c', 'copy', out]), { windowsHide: true, timeout: 60_000 }, () => {
       // lo que llegó cortado a la mitad del último cuadro hace que ffmpeg se queje: alcanza con que haya escrito algo
       try { if (fs.statSync(out).size > 0) return resolve(out) } catch { /* no escribió nada */ }
       fs.rmSync(out, { force: true }); resolve(null)

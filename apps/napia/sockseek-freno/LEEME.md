@@ -1,6 +1,6 @@
 # sockseek con freno (para NAPIA)
 
-**Nuestra copia manda** (13/12/2026). El sockseek de NAPIA se arma sobre un commit exacto de sockseek (v3.1.0) y de Soulseek.NET (10.0.2), revisado con su huella, más nuestros parches; el instalador lleva solo esa versión (`3.1.0-napia.10`). Lo que cambian ellos entra solo revisado y probado: cómo se hace, en `ACTUALIZAR.md`.
+**Nuestra copia manda** (13/12/2026). El sockseek de NAPIA se arma sobre un commit exacto de sockseek (v3.1.0) y de Soulseek.NET (10.0.2), revisado con su huella, más nuestros parches; el instalador lleva solo esa versión (`3.1.0-napia.13`). Lo que cambian ellos entra solo revisado y probado: cómo se hace, en `ACTUALIZAR.md`.
 
 **El problema.** Con el puerto de escucha cerrado (lo normal en una casa: el router no deja entrar conexiones), cada usuario de Soulseek que tiene lo que buscás le pide al servidor que lo llames vos. sockseek (con la librería Soulseek.NET) los llama **a todos a la vez**: con un tema popular, unas 5.000 conexiones en 3 segundos. Muchos routers de casa se llenan y dejan de dejar pasar conexiones nuevas (ni internet) por segundos o minutos, y las descargas no arrancan. Medido el 21/10/2026 en una PC hogareña, con el router común que da un proveedor de internet: 0 de 3 temas bajados, internet cortado hasta 2 minutos.
 
@@ -57,6 +57,12 @@ Sin esas variables y sin `--workflow-id`, sockseek se porta igual que la napia.3
 - `NapiaShare` saltea siempre `_PAILA`, las carpetas de un proyecto de Ableton y las notas de voz.
 - **`--share-exclude <archivo>`**: una ruta por renglón que nunca se comparte. NAPIA escribe ahí las carpetas de PAILA marcadas Inéditos, Producción y Excluir (`apps/napia/electron/compartir.ts`). Si el archivo no se lee, no se comparte nada.
 
+**La cuenta de Soulseek por el ambiente** (22/12/2026, `3.1.0-napia.13`; `cuenta.patch` va último; tests en `Sockseek.Cli.Tests/NapiaAccountTests.cs`). sockseek solo aceptaba la cuenta escrita en `sockseek.conf` (sin cifrar, en la carpeta del usuario) o por `--user`/`--pass` (a la vista de cualquier programa de la PC, en la lista de procesos). NAPIA guardaba la contraseña tal cual en ese archivo (E153).
+- Si están las **dos** variables de ambiente `SOCKSEEK_USERNAME` y `SOCKSEEK_PASSWORD`, pisan la cuenta del `.conf` y la de los argumentos. Con una sola, o vacías, no cambia nada.
+- sockseek las **borra de su proceso** apenas arranca (también si vino una sola): ningún comando de `--on-complete` las hereda (test `Main_RemovesTheVariables_BeforeAnyOnCompleteCommandRuns`, que corre un comando de verdad y mira su ambiente).
+- Se leen en un solo lugar, `Sockseek.Cli/Program.cs`, antes de armar la configuración (`NapiaAccount`), así que vale igual para una corrida suelta y para el modo servidor. El cliente `--remote` no la necesita: NAPIA no se la pasa.
+- NAPIA guarda la contraseña cifrada con la cuenta de Windows (`apps/napia/electron/cuenta.ts`, `packages/core/sockseek/cuenta.ts`) y se la pasa así solo a este sockseek (`aceptaCuenta` en `packages/core/sockseek/config.ts`). Con uno más viejo, en Mac y en la portable, la cuenta sigue en el `.conf`. Mientras el `.conf` tenga esa misma cuenta entera, NAPIA no pasa nada por el ambiente: manda el `.conf` (la línea de la contraseña sale en un arranque posterior al que la selló). Solo la NAPIA instalada usa el cofre: una de prueba o de desarrollo (otra carpeta de datos, o sin empaquetar) no escribe nunca el `.conf`.
+
 **Para la 4.0 (beta, solo pruebas).** `freno-4.patch` es el mismo freno acomodado a sockseek 4.0.0-beta.7: las partes de Soulseek.NET son idénticas; cambian solo las líneas de alrededor en el `.csproj` y en `SoulseekClientManager.cs`. Revisado el 08/12 con `git apply --check` sobre el código de la beta.7. No va al instalador mientras la 4.0 sea beta.
 
 **Armarlo.** Hace falta el SDK de .NET 10 (`winget install Microsoft.DotNet.SDK.10`) y git:
@@ -65,7 +71,7 @@ Sin esas variables y sin `--workflow-id`, sockseek se porta igual que la napia.3
 powershell -ExecutionPolicy Bypass -File armar.ps1 -Trabajo C:\sockseek-freno
 ```
 
-Baja sockseek v3.1.0 y Soulseek.NET 10.0.2 de GitHub por su commit, revisa la huella de cada uno (frena si no es la fijada: `ACTUALIZAR.md`), aplica los ocho parches y deja `publicado\sockseek.exe` (versión `3.1.0-napia.12`, unos 116 MB, no necesita instalar .NET). Usá una carpeta de ruta corta: con más de 260 caracteres, el armado de .NET falla.
+Baja sockseek v3.1.0 y Soulseek.NET 10.0.2 de GitHub por su commit, revisa la huella de cada uno (frena si no es la fijada: `ACTUALIZAR.md`), aplica los nueve parches y deja `publicado\sockseek.exe` (versión `3.1.0-napia.13`, unos 116 MB, no necesita instalar .NET). Usá una carpeta de ruta corta: con más de 260 caracteres, el armado de .NET falla.
 
 Más fácil, desde la raíz del repositorio: `npm run sockseek:freno` lo arma y lo deja en `apps/napia/recursos/sockseek/sockseek.exe` (o `npm run sockseek:freno -- --desde <exe>` copia uno ya armado). El `.exe` no va al repositorio.
 

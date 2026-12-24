@@ -53,10 +53,6 @@ export const TIP = textos({
     es: 'Una red donde la gente comparte su música, compu a compu. Se entra con una cuenta (usuario y contraseña). Sus reglas piden compartir y bajar solo lo que uno puede compartir y bajar legalmente.',
     en: 'A network where people share their music, computer to computer. You sign in with an account (username and password). Its rules ask you to share and download only what you are legally allowed to share and download.',
   },
-  config: {
-    es: 'El archivo donde sockseek guarda tu cuenta de Soulseek y sus preferencias (sockseek.conf). NAPIA no lee ni guarda tu contraseña: solo mira si está puesta.',
-    en: "The file where sockseek keeps your Soulseek account and its preferences (sockseek.conf). NAPIA doesn't read or store your password: it only checks whether one is set.",
-  },
   lista: {
     es: 'Una lista de temas: un CSV bajado de Exportify, Chosic o TuneMyMusic (por ejemplo de una playlist de Spotify), un texto con un "Artista - Tema" por renglón, o lo que exporta PAILA (desde «Mejorar calidad» o desde una lista que trajiste).',
     en: 'A list of tracks: a CSV from Exportify, Chosic or TuneMyMusic (for example from a Spotify playlist), a text with one "Artist - Track" per line, or what PAILA exports (from "Improve quality" or from a list you brought in).',
@@ -106,8 +102,8 @@ export const TIP = textos({
     en: "On Soulseek files are named any old way and the details inside them (artist, title) come empty or broken. With this, what arrives is named like in the list and carries that artist and title inside the file (the sound is checked to stay identical). If the file says it's another version (“Extended Mix”), it's left as it came. The rest (capitals, album, cover) PAILA fixes from the Inbox.",
   },
   estudio: {
-    es: 'Si en la lista dice «En vivo», «Acústico», «Unplugged» o «Demo» (por ejemplo, porque tu copia es en vivo y la querés cambiar), NAPIA busca la de estudio y aparta lo que llegue en vivo. Solo mira lo que está entre paréntesis o después de un guion: «Live Forever» queda igual. Si querés justo la versión en vivo, sacá la marca.',
-    en: 'If the list says “Live”, “Acoustic”, “Unplugged” or “Demo” (for example, because your copy is live and you want to swap it), NAPIA looks for the studio one and sets aside anything that arrives live. It only looks at what is in brackets or after a dash: “Live Forever” stays as is. If you want the live version on purpose, untick this.',
+    es: 'Apagada, NAPIA busca lo que dice la lista. Prendida, si dice «En vivo», «Acústico», «Unplugged» o «Demo», busca la de estudio y aparta lo que llegue en vivo. Solo mira lo que está entre paréntesis o después de un guion: «Live Forever» queda igual.',
+    en: 'Off, NAPIA looks for what the list says. On, if it says “Live”, “Acoustic”, “Unplugged” or “Demo”, it looks for the studio one and sets aside anything that arrives live. It only looks at what is in brackets or after a dash: “Live Forever” stays as is.',
   },
   probar: {
     es: 'Baja solo los primeros 5 para ver que encuentra bien. Después bajá la lista entera: lo que ya bajó lo saltea.',

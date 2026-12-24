@@ -120,6 +120,19 @@ export function lentos(informe, tope = LENTO) {
     .filter((f) => f.ms >= tope).sort((a, b) => b.ms - a.ms)
 }
 
+/**
+ * ¿Falla de verdad, o era la carga de la PC? Repite el test solo; si tampoco pasa, el archivo entero: hay tests que siguen a los
+ * anteriores de su archivo y solos no pasan nunca (19/12/2026: «después de vaciar la papelera…», tests/history.test.ts, frenó una
+ * unión sana). Solo es carga si el archivo entero pasa, no ese test nada más. `correrlo(nombre | null)` da el informe de vitest.
+ */
+export async function repetir(falla, correrlo) {
+  const solo = await correrlo(falla.nombre)
+  if (solo && paso(solo, falla)) return 'solo'
+  if (falla.nombre === null) return null
+  const entero = await correrlo(null)
+  return entero && !fallas(entero).length && paso(entero, falla) ? 'archivo' : null
+}
+
 /** Corre un grupo de tests (`rapidos` o `pesados`, vitest.config.ts) y repite solos los que fallan. */
 async function tests(grupo) {
   const f = tmpJson(grupo)
@@ -137,14 +150,17 @@ async function tests(grupo) {
   for (const [i, m] of malos.entries()) {
     const quien = `${m.archivo}${m.nombre ? ` › ${m.nombre}` : ''}`
     if (i >= MAX) { deVerdad.push(m); detalle.push(`${quien}: no lo repetí (son muchos)`); continue }
-    const g = tmpJson(`solo-${i}`)
-    await correr(VITEST, ['run', m.archivo, ...(m.nombre ? ['-t', patron(m.nombre)] : []), '--reporter=json', `--outputFile.json=${g}`])
-    const solo = leerInforme(g)
-    if (solo && paso(solo, m)) detalle.push(`${quien}: pasó solo (falló por la carga de la PC)`)
-    else { deVerdad.push(m); detalle.push(`${quien}: FALLA DE VERDAD (también solo)`) }
+    const como = await repetir(m, async (nombre) => {
+      const g = tmpJson(`solo-${i}${nombre ? '' : '-archivo'}`)
+      await correr(VITEST, ['run', m.archivo, ...(nombre ? ['-t', patron(nombre)] : []), '--reporter=json', `--outputFile.json=${g}`])
+      return leerInforme(g)
+    })
+    if (como === 'solo') detalle.push(`${quien}: pasó solo (falló por la carga de la PC)`)
+    else if (como) detalle.push(`${quien}: pasó con su archivo entero (depende de los tests anteriores; falló por la carga de la PC)`)
+    else { deVerdad.push(m); detalle.push(`${quien}: FALLA DE VERDAD (también solo${m.nombre ? ' y con su archivo entero' : ''})`) }
   }
   const porCarga = malos.length - deVerdad.length
-  const resumen = `${total - malos.length} de ${total} pasan${porCarga ? `; ${porCarga} fallaron por carga y pasaron solos` : ''}${deVerdad.length ? `; ${deVerdad.length} fallan de verdad` : ''}`
+  const resumen = `${total - malos.length} de ${total} pasan${porCarga ? `; ${porCarga} fallaron por carga y pasaron al repetirlos` : ''}${deVerdad.length ? `; ${deVerdad.length} fallan de verdad` : ''}`
   return { ...r, bien: !deVerdad.length, total, resumen, detalle }
 }
 

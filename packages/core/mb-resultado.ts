@@ -5,6 +5,7 @@ import { normalize } from './duplicates'
 import type { DiscoCandidato } from './mb-carpeta'
 import type { RecHit } from './online/hits'
 import { carpetaDe, pistasDe, type ReleaseConPista } from './mb-pista'
+import { mismoArtista } from './mismo-artista'
 
 const GENERIC_TAGS = new Set(['seen live', 'favorites', 'favourite', 'love', 'argentina', 'argentine', 'spanish', 'latin', 'english', 'male vocalists', 'female vocalists', '90s', '80s', '00s', '2000s', '2010s', '70s', 'chill', 'party', 'dance'])
 export const LIVEISH = /\b(live|en vivo|vivo|concert|concierto|unplugged|ac[uú]stic[oa]?|session(s)?|bootleg|tribute|tributo|karaoke|remix(es)?|best of|greatest hits|grandes [eé]xitos|hits|recopilaci[oó]n|estadio|club|\d{1,2} de [a-z]+,? \d{4}|\d{2}\/\d{2}\/\d{2,4})\b/i
@@ -39,6 +40,11 @@ export function pickRelease(rs: MbRelease[]): MbRelease | null {
   return [...rs].sort((a, b) => score(b) - score(a) || (a.date ?? '9999').localeCompare(b.date ?? '9999'))[0]
 }
 
+/** El crédito de una grabación, con los artistas pegados ("ShakiraMaluma"): así se guarda en `mb_lookup` desde siempre. */
+const credito = (r: MbRecording) => (r['artist-credit'] ?? []).map((c) => c.name ?? c.artist?.name).join('')
+/** El mismo crédito con los artistas separados, para comparar: mismo-artista.ts mira palabras enteras. */
+const quienes = (r: MbRecording) => (r['artist-credit'] ?? []).map((c) => c.name ?? c.artist?.name).filter(Boolean).join(' & ')
+
 /** De las grabaciones que coinciden (por el nombre o por el sonido): el disco más "normal" entre todas, el año más viejo y el género. */
 export function resultadoDe(good: MbRecording[]): MbResult {
   good.sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
@@ -51,13 +57,15 @@ export function resultadoDe(good: MbRecording[]): MbResult {
   const best = (rel && parejas.find((r) => r.releases?.includes(rel))) || good[0]
   const year = (rel?.date ?? best['first-release-date'] ?? '').slice(0, 4)
   // el más viejo entre todas las grabaciones que coinciden: cada remasterización es otra grabación con su fecha ("Personal Jesus"
-  // salía 2023 con la de la mejor puntuada; medición del 13/11)
-  const primero = good.map((r) => (r['first-release-date'] ?? '').slice(0, 4)).filter((y) => /^\d{4}$/.test(y)).sort()[0] ?? ''
+  // salía 2023 con la de la mejor puntuada; medición del 13/11). Solo las del artista de la elegida: por el sonido llegan canciones
+  // de otro con el mismo título, y "Sign of the Times" de Harry Styles salía con 1983 (medición del 21/12)
+  const deQuien = credito(best)
+  const primero = good.filter((r) => r === best || mismoArtista(quienes(best), quienes(r))).map((r) => (r['first-release-date'] ?? '').slice(0, 4)).filter((y) => /^\d{4}$/.test(y)).sort()[0] ?? ''
   const discos = discosDe(parejas)
   const tags = (best.tags ?? []).filter((t) => !GENERIC_TAGS.has(t.name.toLowerCase())).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)) // empatadas: por nombre, como las da la consulta de a una (la búsqueda las da en cualquier orden)
   return {
     mbid: best.id, score: best.score ?? 0, confidence: (best.score ?? 0) >= 95 && good.length >= 1 ? 'alta' : 'media',
-    artist: (best['artist-credit'] ?? []).map((c) => c.name ?? c.artist?.name).join(''), title: best.title,
+    artist: deQuien, title: best.title,
     album: rel?.title ?? null, year: /^\d{4}$/.test(year) ? year : null, releaseId: rel?.id ?? null, track: null,
     genre: tags[0] && tags[0].count >= 1 ? titleCase(tags[0].name) : null,
     anioOriginal: /^\d{4}$/.test(primero) ? primero : null, todas: true, discos,

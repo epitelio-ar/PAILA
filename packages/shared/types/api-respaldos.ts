@@ -3,7 +3,8 @@ import type { BackupInfo, BackupPlan } from './cleanup'
 
 export interface RespaldosApi {
   /** Cuánto ocupa y dónde va el respaldo de aplicar estos cambios pendientes (o todos). No toca nada. */
-  backupPlan(changeIds?: number[]): Promise<BackupPlan>
+  /** El respaldo de esos cambios de la lista (los que se van a aplicar): sin lista no hay «todos». */
+  backupPlan(changeIds: number[]): Promise<BackupPlan>
   /** Los respaldos hechos (sin los que están en la papelera), del más nuevo al más viejo. */
   backups(): Promise<BackupInfo[]>
   /** Manda los respaldos elegidos a la papelera de PAILA (a mano: PAILA nunca lo hace sola). Se borra al vaciarla. */

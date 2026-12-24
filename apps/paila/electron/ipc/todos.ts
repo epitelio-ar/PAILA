@@ -62,7 +62,7 @@ export function registrarPedidos(ctx: Ctx, o: ParaRegistrar): { gridEngine: Grid
   })
   // en Mac, el menú de arriba (Edición para copiar y pegar, Salir) con "Abrir NAPIA": no hay acceso directo como en Windows.
   // Va después de registerIdioma, para salir en el idioma elegido (si se cambia, se ve al volver a abrir PAILA)
-  if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate(macMenu('PAILA', { label: abrirNapiaLabel(), click: () => { try { abrirNapia() } catch (e) { dialog.showErrorBox('NAPIA', (e as Error).message) } } }) as never))
+  if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate(macMenu('PAILA', { label: abrirNapiaLabel(), click: () => { abrirNapia().catch((e: Error) => dialog.showErrorBox('NAPIA', e.message)) } }) as never))
   registerTags(ctx)
   registerPlaylists(ctx)
   registerCleanup(ctx)

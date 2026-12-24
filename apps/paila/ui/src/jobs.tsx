@@ -5,6 +5,7 @@ import { EtaFuentes, EtaMeter } from '@paila/shared/eta'
 import { LARGO_MIN } from '@paila/shared/ritmo-fuentes'
 import { Barra, Boton, Info, Pildora, Rico } from '@paila/diseno'
 import { n } from './format'
+import { avisarError } from './toast'
 import { fechaHora, textos, tr } from '@paila/shared/idioma'
 
 const T = textos({
@@ -38,7 +39,8 @@ const T = textos({
   depende: { es: (t: string, ritmo: string) => `falta ${t}: ${ritmo}`, en: (t: string, ritmo: string) => `${t} left: ${ritmo}` },
   verDetalle: { es: 'Ver qué está haciendo', en: 'See what it is doing' },
   ocultarDetalle: { es: 'Ocultar el detalle', en: 'Hide the details' },
-  detalleTip: { es: 'Tocá el panel para ver o esconder el detalle: cada fuente, cuánto le falta y a qué ritmo va.', en: 'Click the panel to show or hide the details: each source, how much it has left and how fast it goes.' },
+  detalleTip: { es: 'Tocá el panel para ver o esconder qué está haciendo y cuánto falta.', en: 'Click the panel to show or hide what it is doing and how much is left.' },
+  faltanDe: { es: (a: string, b: string, unit: string) => `faltan **${a}** de ${b} ${unit}`, en: (a: string, b: string, unit: string) => `**${a}** of ${b} ${unit} left` },
   empezo: { es: (h: string) => `Empezó a las ${h}`, en: (h: string) => `Started at ${h}` },
   terminaCerca: { es: (h: string) => `termina cerca de las ${h}`, en: (h: string) => `should finish around ${h}` },
   quedaUna: {
@@ -158,6 +160,7 @@ export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDi
       {job.running && detalle && (
         <div className="job-detalle">
           {fuentes && <Fuentes fuentes={fuentes} eta={porFuente.current} ritmoDe={ritmoDe} />}
+          {(job.paso || (known && !fuentes && !job.waiting)) && <div className="small"><Rico texto={[job.paso, known ? T.faltanDe(n(Math.max(0, job.total - job.done)), n(job.total), unit) : ''].filter(Boolean).join(' · ')} /></div>}
           <div className="muted small">{T.empezo(hora(job.startedAt))}{left != null && !job.waiting ? ` · ${T.terminaCerca(hora(now + left * 60_000))}` : ''}</div>
         </div>
       )}
@@ -207,7 +210,7 @@ export function JobsChip({ onGo }: { onGo?: (kind: string) => void }) {
   const j = running.find((x) => !x.waiting) ?? running[0] // primero el que trabaja, no el que espera en fila
   const pct = j.total > 0 ? Math.min(100, Math.round(((j.done + (j.parcial ?? 0)) * 100) / j.total)) : null
   return (
-    <button className="jobs-chip" onClick={() => j.kind === 'napia' ? void window.paila.traerNapia() : onGo?.(j.kind)} title={`${j.label}${j.current ? ` · ${j.current}` : ''}`}>
+    <button className="jobs-chip" onClick={() => j.kind === 'napia' ? void window.paila.traerNapia().catch(avisarError) : onGo?.(j.kind)} title={`${j.label}${j.current ? ` · ${j.current}` : ''}`}>
       <span className="spinner mini" />
       <span className="ellipsis">{j.label}{running.length > 1 ? ` (+${running.length - 1})` : ''}</span>
       {pct != null && <b>{pct}%</b>}

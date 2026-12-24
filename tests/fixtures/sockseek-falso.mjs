@@ -14,6 +14,16 @@
 // "format=mp3" en el renglón de la lista, se elige primero un usuario con ese formato (como sockseek: la preferida del renglón gana).
 // Un disco (una fila sin título: la carpeta entera de una persona): FALSO_DISCOS=<json> da, por disco, los archivos de la carpeta de
 // alguien ({"Love and Sex": ["C:/x/01 - Uno.flac", …]}): se copian a <destino>/<lista>/<Artista - Disco>/. Sin el disco, nadie lo tiene.
+// La carpeta se cuenta como el sockseek de verdad (v3.1.0, RunAlbumDownloads): un download_start por archivo, TODOS JUNTOS al
+// empezar (la tapa y el .cue también), con la ruta entera en la compu del otro y el artista y el título sacados del nombre del
+// archivo (sin el número de pista); después llegan de a uno (esperan en la cola del otro), con un download_progress cada
+// FALSO_PROGRESO_CADA=<ms> como mucho EN TOTAL (500 si no se dice; trae jobId y el tamaño, no el nombre), y un track_state por
+// archivo al terminar, con `filename`. FALSO_DISCO_PASOS=<n> y FALSO_PAUSA_PASO=<ms>: cada archivo tarda n pausas; FALSO_DISCO_COLA=<ms>:
+// lo que esperan todos en la cola del otro antes del primer byte. Los archivos
+// en subcarpetas («Mono/01 - X.flac», «Stereo/01 - X.flac») conservan su subcarpeta. FALSO_DISCO_FALLA=<expresión>: con la primera
+// persona («ana») ese archivo falla; sockseek deja esa carpeta (sin avisar de los demás) y baja la de otra persona («beto»); lo que ya había
+// bajado entero de la que dejó pasa a <destino>/failed/<lista>/, como el de verdad (--incomplete-album-action, de fábrica «move»).
+// FALSO_DISCO_SOLA=1: no hay otra persona. FALSO_DISCO_TRABA=<expresión>: ese archivo llega hasta la mitad y no se mueve más.
 // FALSO_JOBS=<n>: baja n temas a la vez, como el sockseek de verdad (sin esto, de a uno). El índice se escribe tema por tema.
 // Con --input-type list (la lista continua, core/sockseek/entrada.ts): cada renglón es un CSV entre comillas y, si hay, sus usuarios
 // vetados ("banned-users=ana,beto"), solo para ese CSV; lo de cada CSV queda en <destino>/<lista>/<nombre del CSV>/, como en sockseek.
@@ -105,7 +115,54 @@ async function disco(r) {
   if (!archivos) { ev('track_state', { artist: r.artist, album: r.album, lifecycleState: 'Terminal', terminalOutcome: 'Failed', failureReason: 'NoSearchResults' }); failed++; return }
   const carpeta = path.join(dir, `${r.artist} - ${r.album}`)
   fs.mkdirSync(carpeta, { recursive: true })
-  for (const a of archivos) fs.copyFileSync(a, path.join(carpeta, path.basename(a)))
+  const pasos = Number(process.env.FALSO_DISCO_PASOS) || 1, cada = Number(process.env.FALSO_PROGRESO_CADA ?? 500)
+  const traba = process.env.FALSO_DISCO_TRABA ? new RegExp(process.env.FALSO_DISCO_TRABA, 'i') : null
+  const falla = process.env.FALSO_DISCO_FALLA ? new RegExp(process.env.FALSO_DISCO_FALLA, 'i') : null
+  // la carpeta de cada uno: lo que tienen en común las rutas es la carpeta del disco; lo demás, sus subcarpetas
+  const partes = archivos.map((a) => path.dirname(path.resolve(a)).split(path.sep))
+  const comun = partes.reduce((c, x) => c.slice(0, c.findIndex((y, i) => y !== x[i]) < 0 ? c.length : c.findIndex((y, i) => y !== x[i])))
+  const titulo = (a) => path.basename(a, path.extname(a)).replace(/^\s*\d{1,3}[\s.\-_)]+/, '').trim()
+  let ultimo = 0
+  let completa = false
+  for (const usuario of process.env.FALSO_DISCO_SOLA ? ['ana'] : ['ana', 'beto']) {
+    // el tamaño lleva su número para ser único (el avance se reconoce por el tamaño)
+    const de = archivos.map((a, i) => {
+      const rel = path.relative(comun.join(path.sep), path.resolve(a)), t = titulo(a), k = t.indexOf(' - ')
+      return { a, rel, size: fs.statSync(a).size + 1000 + i, job: `${usuario}-${i}`, artist: k > 0 ? t.slice(0, k) : r.artist, title: k > 0 ? t.slice(k + 3) : t,
+        filename: `@@${usuario}\\Musica\\${r.artist} - ${r.album}\\${rel.split(path.sep).join('\\')}`, ext: path.extname(a).slice(1) }
+    })
+    for (const x of de) ev('download_start', { artist: x.artist, title: x.title, username: usuario, filename: x.filename, size: x.size, extension: x.ext })
+    if (process.env.FALSO_DISCO_COLA) await sleep(Number(process.env.FALSO_DISCO_COLA))
+    let fallo = false
+    for (const x of de) {
+      if (usuario === 'ana' && falla?.test(x.rel)) {
+        ev('download_failed', { artist: x.artist, title: x.title, username: usuario, filename: x.filename, error: 'Soulseek.TransferException', message: 'cortado' })
+        ev('track_state', { artist: x.artist, title: x.title, lifecycleState: 'Terminal', terminalOutcome: 'Failed', failureReason: 'AllDownloadsFailed' })
+        fallo = true; break // de los demás de esta carpeta no avisa: se cancelan con ella
+      }
+      if (traba?.test(x.rel)) {
+        ev('download_progress', { jobId: x.job, bytesTransferred: Math.round(x.size / 2), totalBytes: x.size, percent: 50 })
+        fs.writeFileSync(path.join(carpeta, path.basename(x.rel)) + '.incomplete', 'medio')
+        for (;;) await sleep(1000)
+      }
+      for (let p = 1; p <= pasos; p++) {
+        if (process.env.FALSO_PAUSA_PASO) await sleep(Number(process.env.FALSO_PAUSA_PASO))
+        if (Date.now() - ultimo < cada) continue
+        ultimo = Date.now()
+        ev('download_progress', { jobId: x.job, bytesTransferred: Math.round((x.size * p) / pasos), totalBytes: x.size, percent: Math.round((1000 * p) / pasos) / 10 })
+      }
+      const destino = path.join(carpeta, x.rel)
+      fs.mkdirSync(path.dirname(destino), { recursive: true })
+      fs.copyFileSync(x.a, destino)
+      ev('track_state', { artist: x.artist, title: x.title, filename: x.filename, lifecycleState: 'Terminal', terminalOutcome: 'Succeeded', downloadPath: destino, extension: x.ext })
+    }
+    if (!fallo) { completa = true; break }
+    const apartada = path.join(out, 'failed', name)
+    fs.mkdirSync(apartada, { recursive: true })
+    fs.renameSync(carpeta, path.join(apartada, path.basename(carpeta)))
+    fs.mkdirSync(carpeta, { recursive: true })
+  }
+  if (!completa) { ev('track_state', { artist: r.artist, album: r.album, lifecycleState: 'Terminal', terminalOutcome: 'Failed', failureReason: 'AllDownloadsFailed' }); failed++; return }
   ev('track_state', { artist: r.artist, album: r.album, lifecycleState: 'Terminal', terminalOutcome: 'Succeeded', downloadPath: carpeta }); ok++
 }
 

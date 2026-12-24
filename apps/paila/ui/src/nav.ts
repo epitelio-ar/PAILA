@@ -89,7 +89,7 @@ export const NAV_GROUPS: { id: string; title: string; items: NavItem[] }[] = [
 /** Todas las playlists con sus tapas: se entra desde «Ver todas» de la barra lateral (no es un renglón de la barra). */
 export const NAV_PLAYLISTS: NavItem = { page: 'playlists', label: tr({ es: 'Tus playlists', en: 'Your playlists' }), icon: 'list', help: tr({ es: 'Todas tus playlists con sus tapas, para arreglarlas: buscar, ordenar, fijar las que más usás, fusionar y borrar', en: 'All your playlists with their covers: search, sort, pin the ones you use most, merge and delete' }) }
 export const NAV_TRASH: NavItem = { page: 'trash', label: tr({ es: 'Papelera', en: 'Trash' }), icon: 'trash', help: tr({ es: 'Lo que mandaste a la papelera: se puede restaurar', en: 'What you sent to the trash: you can restore it' }) }
-export const NAV_HISTORY: NavItem = { page: 'history', label: tr({ es: 'Historial', en: 'History' }), icon: 'history', help: tr({ es: 'Todo lo que PAILA hizo en tus archivos, del más nuevo al más viejo, con Deshacer en cada tanda', en: 'Everything PAILA did to your files, newest first, with Undo on each batch' }) }
+export const NAV_HISTORY: NavItem = { page: 'history', label: tr({ es: 'Historial', en: 'History' }), icon: 'history', help: tr({ es: 'Todo lo que PAILA hizo en tus archivos, del más nuevo al más viejo, con Deshacer (lo borrado para siempre no vuelve)', en: "Everything PAILA did to your files, newest first, with Undo (what was deleted for good doesn't come back)" }) }
 export const NAV_SETTINGS: NavItem = { page: 'settings', label: tr({ es: 'Configuración', en: 'Settings' }), icon: 'gear', help: tr({ es: 'General (idioma, estilo, actualizaciones), tu música (discos, respaldos, papelera), análisis y sonido, internet, DJ, avanzado y qué hacer si algo anda mal', en: 'General (language, style, updates), your music (disks, backups, trash), analysis and sound, internet, DJ, advanced and what to do if something goes wrong' }) }
 
 /** Lo que suma el modo avanzado (apagado de fábrica): se ve en la barra lateral y en Ctrl+K solo si está prendido. */
@@ -121,7 +121,7 @@ export function irASeccion(id: string, irA?: () => void) {
  * anota la pantalla y la sección y, al volver, PAILA abre ahí. Antes mandaba al Inicio (prueba de la persona 1, 31/10). Vale unos
  * segundos: un arranque de verdad, más tarde, empieza en el Inicio como siempre.
  */
-const VOLVER = 'paila.volverA'
+export const VOLVER = 'paila.volverA'
 export function recargarEn(page: PageKey, seccion?: string) {
   try { sessionStorage.setItem(VOLVER, JSON.stringify({ page, seccion, at: Date.now() })) } catch { /* sin almacenamiento: va al Inicio */ }
   location.reload()

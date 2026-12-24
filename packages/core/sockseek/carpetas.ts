@@ -10,7 +10,7 @@ import path from 'node:path'
 import { execFile, spawnSync } from 'node:child_process'
 import { csvRows } from '../listparse'
 import { listFileName } from './args'
-import { incompleteFiles } from './indexcsv'
+import { incompleteFiles, parseIndex } from './indexcsv'
 import { mountOf } from '../volumes'
 import { moverSeguro } from '../safefs'
 import type { Disco } from '@paila/shared/napia'
@@ -109,6 +109,34 @@ export function anotarBajados(indice: string, temas: { artist: string; title: st
   }
   fs.writeFileSync(indice, rows.map((r) => r.map(cell).join(',')).join('\n') + '\n')
   return temas.length
+}
+
+const CABEZA = 'filepath,artist,album,title,length,tracktype,state,failurereason\n'
+/** Lo mismo con un tema solo, y si la lista todavía no tiene índice (no corrió nunca) lo empieza: la carpeta entera de un disco. */
+export function anotarEnLista(indice: string, tema: Parameters<typeof anotarBajados>[1][number]) {
+  fs.mkdirSync(path.dirname(indice), { recursive: true })
+  if (!fs.existsSync(indice)) fs.writeFileSync(indice, CABEZA)
+  anotarBajados(indice, [tema])
+}
+
+/** «01 - Taxman (2).flac» → «taxman»: el nombre sin el número de pista, la extensión ni el «(2)» de `nombreLibre`. */
+const sinNumeros = (f: string) => path.basename(f, path.extname(f)).replace(/^\s*\d{1,3}[\s.\-_)]+/, '').replace(/ \(\d+\)$/, '').trim().toLowerCase()
+
+/**
+ * Cuáles de esos temas (por su número) ya se entregaron en la lista: están anotados como bajados en su índice y el archivo sigue ahí. Es
+ * lo que evita que una carpeta entera cortada y retomada deje todo de nuevo con «(2)» (E205, 23/12). El índice tiene un solo renglón por
+ * artista y título: si la lista pide dos iguales (la mezcla mono y la estéreo), vale por cuántos hay en la carpeta con ese nombre.
+ */
+export function yaEntregados(indice: string, temas: { n: number; artist: string; title: string }[]): Set<number> {
+  const clave = (t: { artist: string; title: string }) => `${t.artist}|${t.title}`.toLowerCase(), rutas = new Map<string, string>(), out = new Set<number>()
+  try { for (const r of parseIndex(fs.readFileSync(indice, 'utf8'))) if (r.path && (r.state === 'bajado' || r.state === 'yaEstaba') && fs.existsSync(r.path)) rutas.set(clave(r), r.path) } catch { return out }
+  for (const [k, ruta] of rutas) {
+    const iguales = temas.filter((t) => clave(t) === k)
+    let hay = 1
+    if (iguales.length > 1) { try { hay = Math.max(1, fs.readdirSync(path.dirname(ruta)).filter((f) => sinNumeros(f) === sinNumeros(ruta)).length) } catch { /* uno */ } }
+    for (const t of iguales.slice(0, hay)) out.add(t.n)
+  }
+  return out
 }
 
 const dentro = (f: string, dir: string) => path.resolve(f).toLowerCase().startsWith(path.resolve(dir).toLowerCase() + path.sep)

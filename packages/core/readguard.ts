@@ -1,12 +1,14 @@
 // Qué hacer cuando una pasada de análisis no puede leer un tema (core/queue.ts, reanalysis.ts, precise.ts): si se fue el
 // disco (o la carpeta), el análisis se pausa solo, avisa y sigue cuando vuelve, sin marcar nada; si el archivo ya no está
 // en su lugar, se saltea (lo ubica el próximo escaneo); solo un error del archivo mismo (ilegible, dañado) cuenta como
-// intentado, y recién después de MAX_TRIES intentos. Salió de un caso real del 21/10/2026: se desenchufó el SSD con el análisis
+// intentado, y recién después de MAX_TRIES intentos. Si la lectura se cortó porque dejó de responder (core/sinavance.ts), tampoco
+// se marca: queda pendiente para el próximo análisis. Salió de un caso real del 21/10/2026: se desenchufó el SSD con el análisis
 // andando y la pasada precisa marcó 946 temas como hechos sin leer ninguno (docs/archivo/pruebas/2026-10-21-disco-y-precisa.md).
 import fs from 'node:fs'
 import path from 'node:path'
 import { cant, textos } from '@paila/shared/idioma'
 import { mountOf } from './volumes'
+import { SinAvance } from './sinavance'
 
 // Los avisos de la pausa por el disco y de los temas que no estaban (solo se muestran; la pausa se reconoce por el mismo texto
 // que se puso, dentro de la misma pasada).
@@ -24,6 +26,10 @@ const T = textos({
     es: (n: number) => `${n === 1 ? '1 tema no estaba' : `${n} temas no estaban`} en su carpeta (se movió o se borró por fuera de PAILA): no se analizó y queda pendiente. El próximo escaneo lo ubica.`,
     en: (n: number) => `${cant(n, 'track was', 'tracks were')} not in ${n === 1 ? 'its' : 'their'} folder (moved or deleted outside PAILA): ${n === 1 ? "it wasn't" : "they weren't"} analyzed and ${n === 1 ? 'stays' : 'stay'} pending. The next scan will find ${n === 1 ? 'it' : 'them'}.`,
   },
+  aDestiempo: {
+    es: (n: number) => `${n === 1 ? '1 tema no se pudo leer a tiempo' : `${n} temas no se pudieron leer a tiempo`} (el archivo o el disco dejó de responder): ${n === 1 ? 'queda pendiente' : 'quedan pendientes'} para el próximo análisis.`,
+    en: (n: number) => `${cant(n, 'track', 'tracks')} couldn't be read in time (the file or the drive stopped responding): ${n === 1 ? 'it stays' : 'they stay'} pending for the next analysis.`,
+  },
 })
 
 /** Cuántas veces se prueba un tema con un error del archivo antes de anotarlo como intentado (con error). */
@@ -34,7 +40,7 @@ export const DISK_POLL_MS = 2000
 
 /**
  * Lo que la pasada tiene que hacer con un tema que falló: `retry` = el disco no estaba (ya volvió: repetirlo);
- * `skip` = no marcarlo (el archivo no está, o le quedan intentos: se vuelve a probar al final de la pasada);
+ * `skip` = no marcarlo (el archivo no está, o dejó de responder: queda pendiente);
  * `mark` = error real con los intentos agotados: anotarlo como intentado; `stop` = se detuvo el análisis.
  */
 export type Outcome = 'retry' | 'skip' | 'mark' | 'stop'
@@ -86,6 +92,8 @@ export class ReadGuard {
   private waiting: Promise<boolean> | null = null
   /** Temas que no estaban en su lugar (se saltearon sin marcar). */
   gone = 0
+  /** Temas que dejaron de responder mientras se leían (se saltearon sin marcar). */
+  aDestiempo = 0
 
   constructor(private lib: GuardLib, private bases: Map<number, string>, private everyMs = DISK_POLL_MS) {}
 
@@ -105,11 +113,13 @@ export class ReadGuard {
     return 'ok'
   }
 
-  /** Una lectura falló: decide (ver Outcome). Si el disco no está, espera acá a que vuelva (con el análisis en pausa). */
-  async failed(fileId: number, rootId: number, file: string): Promise<Outcome> {
+  /** Una lectura falló con `err`: decide (ver Outcome). Si el disco no está, espera acá a que vuelva (con el análisis en pausa). */
+  async failed(fileId: number, rootId: number, file: string, err: unknown): Promise<Outcome> {
     if (this.lib.cancel) return 'stop'
     if (!this.rootOk(rootId)) return (await this.waitFor(rootId)) ? 'retry' : 'stop'
     if (!exists(file)) { this.gone++; return 'skip' }
+    // no se insiste en la misma pasada: cada intento es otra espera larga
+    if (err instanceof SinAvance) { this.aDestiempo++; return 'skip' }
     const n = (this.tries.get(fileId) ?? 0) + 1
     this.tries.set(fileId, n)
     if (n < MAX_TRIES) return 'retry'
@@ -117,10 +127,13 @@ export class ReadGuard {
     return 'mark'
   }
 
-  /** Al terminar la pasada: si se saltearon temas que no estaban, se avisa (los ubica el próximo escaneo). */
+  /** Al terminar la pasada: si se saltearon temas que no estaban (los ubica el próximo escaneo) o que no respondieron, se avisa. */
   finish() {
-    if (this.gone) this.lib.status.warnings.push(T.noEstaban(this.gone))
-    this.gone = 0
+    const avisos = this.lib.status.warnings
+    if (this.gone) avisos.push(T.noEstaban(this.gone))
+    // el mismo tema puede fallar en más de una pasada del mismo análisis: un solo aviso
+    if (this.aDestiempo && !avisos.includes(T.aDestiempo(this.aDestiempo))) avisos.push(T.aDestiempo(this.aDestiempo))
+    this.gone = this.aDestiempo = 0
   }
 
   /**

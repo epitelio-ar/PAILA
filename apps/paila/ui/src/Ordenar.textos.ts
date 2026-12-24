@@ -5,16 +5,20 @@ export const T = textos({
   titulo: { es: 'Ordenar todo', en: 'Organize everything' },
   sub: { es: 'Todo lo que PAILA propone para tu música, en un solo lugar y con un solo Aplicar.', en: 'Everything PAILA suggests for your music, in one place and with a single Apply.' },
   ayuda: {
-    es: 'PAILA arma esta lista sola: los **duplicados** comprobados, los **nombres** que arreglan tus reglas, lo que trajo **internet**, las **tapas** y cada tema **a su carpeta**. Lo seguro ya viene tildado; lo dudoso queda arriba, en **Para decidir vos**. Destildá lo que no quieras: queda a la vista y no se aplica. Nada se toca hasta que apretás **Aplicar**, y todo se puede deshacer desde el Historial.',
-    en: 'PAILA builds this list on its own: confirmed **duplicates**, the **names** your rules fix, what came from the **internet**, the **covers** and each track **into its folder**. The safe things come ticked; the doubtful ones stay on top, in **For you to decide**. Untick what you don’t want: it stays in view and isn’t applied. Nothing is touched until you press **Apply**, and everything can be undone from History.',
+    es: 'PAILA arma esta lista sola: los **duplicados** comprobados, los **nombres** que arreglan tus reglas, lo que trajo **internet**, las **tapas** y cada tema **a su carpeta**. Lo seguro ya viene tildado; lo dudoso queda arriba, en **Para decidir vos**. Destildá lo que no quieras: queda a la vista y no se aplica. Nada se toca hasta que apretás **Aplicar**, y todo se puede deshacer desde el Historial, menos lo que borres definitivo.',
+    en: 'PAILA builds this list on its own: confirmed **duplicates**, the **names** your rules fix, what came from the **internet**, the **covers** and each track **into its folder**. The safe things come ticked; the doubtful ones stay on top, in **For you to decide**. Untick what you don’t want: it stays in view and isn’t applied. Nothing is touched until you press **Apply**, and everything can be undone from History, except what you delete for good.',
   },
   preparando: { es: 'Armando la lista: PAILA mira tus duplicados, tus nombres y adónde va cada tema…', en: 'Building the list: PAILA is checking your duplicates, your names and where each track goes…' },
   calculando: { es: 'Calculando adónde va cada tema con esa forma…', en: 'Working out where each track goes with that layout…' },
   reArmando: { es: 'Poniendo la lista al día…', en: 'Bringing the list up to date…' },
-  nadaSeToca: { es: 'Nada se toca hasta que apretás Aplicar, y después se puede deshacer.', en: 'Nothing is touched until you press Apply, and it can be undone afterwards.' },
+  nadaSeToca: { es: 'Nada se toca hasta que apretás Aplicar. Se puede deshacer.', en: 'Nothing is touched until you press Apply. It can be undone.' },
+  // con «Borrar definitivo» tildado: lo borrado no vuelve y no traba lo demás, que se deshace (D229, core/history-cadena.ts).
+  // Dicen lo mismo: esta y su globito, `aplicarBorraTip` (ChangesBar.textos.ts) y `borrado` (Confirmar.tsx); cambian juntas
+  nadaSeTocaBorra: { es: 'Nada se toca hasta que apretás Aplicar. Lo que borres definitivo no vuelve. Lo demás (tags, nombres, carpetas) se puede deshacer desde el Historial.', en: "Nothing is touched until you press Apply. What you delete for good doesn't come back. The rest (tags, names, folders) can be undone from History." },
   borrarDef: { es: (k: number) => `Borrar definitivo ${k === 1 ? 'el tema que iba' : `los ${k} temas que iban`} a la papelera`, en: (k: number) => `Delete ${k === 1 ? 'the track' : `the ${k} tracks`} going to the trash for good` },
-  borrarDefTip: { es: 'En vez de ir a la papelera de PAILA, se borran para siempre: libera el lugar enseguida y no se puede deshacer.', en: "Instead of going to PAILA's trash, they're deleted for good: the space is freed right away and it can't be undone." },
-  deshacerTip: { es: 'Todo lo que hace Aplicar queda en el Historial como una tanda, y se deshace entera. Lo que va a la papelera de PAILA se puede restaurar.', en: 'Everything Apply does goes into History as one batch, and it can be undone whole. What goes to PAILA’s trash can be restored.' },
+  borrarDefTip: { es: 'En vez de ir a la papelera de PAILA, se borran para siempre: libera el lugar enseguida y esos archivos no vuelven. Lo demás de este Aplicar se puede deshacer.', en: "Instead of going to PAILA's trash, they're deleted for good: the space is freed right away and those files don't come back. The rest of this Apply can be undone." },
+  deshacerTip: { es: 'Todo lo que hace Aplicar queda en el Historial como una tanda, y se deshace entera. Lo que va a la papelera de PAILA se puede restaurar hasta que la vacíes.', en: 'Everything Apply does goes into History as one batch, and it can be undone whole. What goes to PAILA’s trash can be restored until you empty it.' },
+  deshacerBorraTip: { es: 'Todo lo que hace Aplicar queda en el Historial como una tanda. Lo que borres definitivo no vuelve. Lo demás (tags, nombres, carpetas) se puede deshacer desde el Historial, que te dice cuántos archivos no vuelven.', en: "Everything Apply does goes into History as one batch. What you delete for good doesn't come back. The rest (tags, names, folders) can be undone from History, which tells you how many files won't come back." },
   // la pregunta de las carpetas
   comoCarpetas: { es: '¿Cómo querés tus carpetas?', en: 'How do you want your folders?' },
   comoCarpetasSub: { es: 'Te lo pregunto una sola vez. Elegí una forma: abajo ves cómo quedan dos temas tuyos. Todavía no se mueve nada.', en: 'I ask only once. Pick a way: below you see how two of your tracks end up. Nothing moves yet.' },
@@ -58,6 +62,9 @@ export const T = textos({
   // la revisión
   propone: { es: (k: number) => `PAILA propone **${cant(k, 'cambio', 'cambios')}**`, en: (k: number) => `PAILA suggests **${cant(k, 'change', 'changes')}**` },
   proponePorAhora: { es: (k: number) => `Por ahora PAILA propone **${cant(k, 'cambio', 'cambios')}**: cuando termine de buscar en internet se suman más`, en: (k: number) => `For now PAILA suggests **${cant(k, 'change', 'changes')}**: more will be added when the internet search finishes` },
+  // lo que sumaste vos desde otra pantalla va aparte: «propone» cuenta solo lo que armó PAILA (el mismo número que la barra)
+  masElegidos: { es: (k: number) => `. Aparte, **${cant(k, 'cambio', 'cambios')}** que elegiste vos en otra pantalla`, en: (k: number) => `. Plus **${cant(k, 'change', 'changes')}** you picked on another screen` },
+  soloElegidos: { es: (k: number) => `Hay **${cant(k, 'cambio', 'cambios')}** que elegiste vos en otra pantalla`, en: (k: number) => `${k === 1 ? 'There is' : 'There are'} **${cant(k, 'change', 'changes')}** you picked on another screen` },
   nuevos: {
     es: (k: number) => `${k === 1 ? 'Llegó 1 tema nuevo' : `Llegaron ${num(k)} temas nuevos`} desde la última vez que ordenaste: ya ${k === 1 ? 'está' : 'están'} en esta lista.`,
     en: (k: number) => `${k === 1 ? '1 new track arrived' : `${num(k)} new tracks arrived`} since you last organized: ${k === 1 ? "it's" : "they're"} already in this list.`,
@@ -65,6 +72,7 @@ export const T = textos({
   todoAlDia: { es: 'Tu música está ordenada: no hay nada para aplicar.', en: 'Your music is organized: there is nothing to apply.' },
   aplicar: { es: (k: number) => `Aplicar ${cant(k, 'cambio', 'cambios')}`, en: (k: number) => `Apply ${cant(k, 'change', 'changes')}` },
   aplicando: { es: 'Aplicando…', en: 'Applying…' },
+  borrarSinCopia: { es: (k: number) => ` Ojo: ${k === 1 ? '1 no tiene' : `${num(k)} no tienen`} otra copia igual en tu música y no ${k === 1 ? 'vuelve' : 'vuelven'} más.`, en: (k: number) => ` Careful: ${k === 1 ? '1 has' : `${num(k)} have`} no identical copy in your music and won't come back.` },
   borrarPreg: { es: (k: number) => `¿Aplicar y borrar para siempre ${k === 1 ? 'el tema que iba' : `los ${k} temas que iban`} a la papelera?`, en: (k: number) => `Apply and delete for good ${k === 1 ? 'the track' : `the ${k} tracks`} going to the trash?` },
   noSePudieron: { es: (k: number) => `${cant(k, 'cambio quedó marcado', 'cambios quedaron marcados')} en la lista con el motivo. Lo demás se aplicó.`, en: (k: number) => `${cant(k, 'change is', 'changes are')} marked in the list with the reason. The rest was applied.` },
   carpetasCon: { es: (r: string) => `Carpetas: ${r}`, en: (r: string) => `Folders: ${r}` },

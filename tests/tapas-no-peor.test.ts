@@ -16,17 +16,26 @@ const tiene = (w: number, h = w) => ({ min: { width: w, height: h, trackId: 999 
 const web = (w: number, h = w) => ({ sha: 'x', width: w, height: h, bytes: 1, source: 'Cover Art Archive' })
 
 describe('una tapa de internet peor no se propone', () => {
-  it('sin cover.jpg pero con la de adentro más grande: queda la que tiene (BAILAR O MORIR)', () => {
-    const p = covers.decide(g, base, tiene(1400), web(1200))
+  it('sin cover.jpg pero con la de adentro más grande: queda la que tiene (BAILAR O MORIR)', async () => {
+    const p = await covers.decide(g, base, tiene(1400), web(1200))
     expect([p.proposed, p.why]).toEqual([null, 'La que tiene ya es igual o mejor (1400×1400)'])
   })
-  it('una no cuadrada (escaneo) no reemplaza a una cuadrada que se ve bien (Room On Fire); una cuadrada más grande sí', () => {
+  it('una no cuadrada (escaneo) no reemplaza a una cuadrada que se ve bien (Room On Fire); una cuadrada más grande sí', async () => {
+    covers.sides.set(999, 800) // como lo deja la revisión: el tema tiene una de 800, así que la nueva iría adentro
     expect(cuadrada({ width: 1200, height: 1192 })).toBe(false)
     expect(cuadrada({ width: 1200, height: 1200 })).toBe(true)
-    const p = covers.decide(g, base, tiene(800), web(1200, 1192))
+    const p = await covers.decide(g, base, tiene(800), web(1200, 1192))
     expect(p.proposed).toBeNull()
     expect(p.why).toMatch(/no es cuadrada/)
-    expect(covers.decide(g, base, tiene(800), web(1200)).proposed).not.toBeNull()
+    expect((await covers.decide(g, base, tiene(800), web(1200))).proposed).not.toBeNull()
+  })
+  it('una de 500×499 cuenta como «mide 500»: un escaneo tampoco la reemplaza (Eye In The Sky, 23/12); una de 400 sí se cambia', async () => {
+    covers.sides.set(999, 499)
+    const p = await covers.decide(g, base, tiene(500, 499), web(1200, 1192))
+    expect(p.proposed).toBeNull()
+    expect(p.why).toMatch(/no es cuadrada/)
+    covers.sides.set(999, 400)
+    expect((await covers.decide(g, base, tiene(400), web(1200, 1192))).proposed).not.toBeNull()
   })
 })
 

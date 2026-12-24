@@ -3,9 +3,11 @@
 /**
  * Recuperación tras un corte (core/recovery.ts): lo que PAILA encontró a medias al abrir y qué hizo con cada cosa.
  * completado = ya se había hecho, se terminó de anotar; no-hecho = no se llegó a tocar; vuelto-atras = quedó a medias y
- * volvió a como estaba; revisar = no se pudo resolver solo; pendiente = está en un disco que no está conectado.
+ * volvió a como estaba; revisar = no se pudo resolver solo; pendiente = está en un disco que no está conectado;
+ * sin-terminar = el disco está, pero terminarlo falló (el motivo va en `message`): PAILA vuelve a probar sola.
  */
-export interface RecoveryItem { id: number; op: string; result: 'completado' | 'no-hecho' | 'vuelto-atras' | 'revisar' | 'pendiente'; message: string; startedAt: string }
+export interface RecoveryItem { id: number; op: string; result: 'completado' | 'no-hecho' | 'vuelto-atras' | 'revisar' | 'pendiente' | 'sin-terminar'; message: string; startedAt: string }
+/** `pending`: lo que todavía no está resuelto (pendiente o sin-terminar). */
 export interface RecoveryReport { items: RecoveryItem[]; pending: number }
 
 /**
@@ -49,6 +51,17 @@ export interface HistoryEntry {
    * más nueva a la más vieja, de una (MASTERPLAN-5, 3.4). Vacío o ausente: se deshace sola.
    */
   cadena?: (HistoryRef & { summary: string; at: string; files: number })[]
+  /**
+   * Cuántos archivos que esta tanda mandó a la papelera (o reemplazó) se borraron para siempre después, con «Borrar definitivo» o al
+   * vaciar la papelera: esos no vuelven al deshacer. No frena nada ni cuenta como falla: se deshace lo demás y se dice (D229).
+   */
+  borrados?: number
+  /**
+   * Acá no queda nada por deshacer y nunca se deshizo nada: todo lo que faltaba se borró para siempre, o es de una carpeta que sacaste
+   * de PAILA (eso queda como está). No se puede deshacer (no hay qué traer; `whyNot` lo dice) y no frena a nadie: ni a su Aplicar, ni
+   * a una cadena, ni a «Volver a como estaba».
+   */
+  agotada?: boolean
 }
 export interface HistoryRef { kind: HistoryKind; id: number }
 /**
@@ -59,12 +72,18 @@ export interface HistoryPunto {
   tanda: number; at: string; summary: string
   entradas: (HistoryRef & { summary: string; at: string; files: number })[]
   canUndo: boolean; whyNot: string | null
+  /** Cuántos archivos no vuelven al volver a este punto: se borraron para siempre (D229). Se avisa antes; no frena. */
+  borrados?: number
 }
 /** `fileId`: el tema, si sigue en tu Música (el nombre abre su ficha). */
 export interface HistoryDetailRow { name: string; folder: string; what: string; before: string | null; after: string | null; undone: boolean; fileId?: number }
 export interface HistoryDetail { rows: HistoryDetailRow[]; total: number }
 export interface HistoryUndoResult {
   done: number; failed: { rel: string; error: string }[]
+  /** Archivos de lo deshecho que no volvieron porque se borraron para siempre (D229): no es una falla, se dice aparte. */
+  borrados?: number
+  /** Tapas de carpeta (cover.jpg) que no volvieron: el tema desde el que se pusieron se borró para siempre y su carpeta ya no está. Tampoco es una falla. */
+  tapasSinCarpeta?: number
   /** Deshacer en cadena o volver a un punto: cuántas tandas se deshicieron, y las carpetas vacías que había creado PAILA y se sacaron. */
   tandas?: number; carpetas?: number
 }
@@ -93,6 +112,8 @@ export interface JobState {
   kind: string; label: string; running: boolean; done: number; total: number; current: string
   /** Cuánto va del que está en curso (0 a 1): la barra avanza de a poco con archivos lentos (celular). */
   parcial?: number
+  /** Qué está haciendo ahora, en palabras («Moviendo a su carpeta»), si el proceso tiene pasos (core/aplicar-pasos.ts). */
+  paso?: string
   found: number; errors: number; startedAt: number; finishedAt: number | null; summary: string | null; cancelling: boolean; failed: boolean
   /** Qué archivos tuvieron problemas y por qué. */
   problems: { name: string; error: string }[]

@@ -1,27 +1,29 @@
 // La revisión única, "Ordenar" (MASTERPLAN-5, 2.2 y etapa 3): lee todo lo que está para aplicar y lo junta en grupos (repetidos,
 // nombres y datos, de internet, tapas, a su carpeta), con lo destildado a la vista, y arma "Para decidir vos": los repetidos que se
 // parecen solo por el nombre, los que irían al mismo lugar y los temas sin artista o título. Solo lee: lo suma core/revision-armar.ts.
-import { visible, type Db } from './db'
+import { mismaGrabacion, visible, type Db } from './db'
 import { isPlaceholder, isSite } from './names'
 import type { Changes } from './changes'
 import type { Organizer } from './organizer'
 import { pendingRows } from './changes-meta'
 import { propuestas } from './propuestas'
+import { huellaProp, huellasDeCambios } from './lista-vista'
 import { repetidosAlDia } from './repetidos-guardados'
 import { dejadosDe, hayRegla, reglaElegida } from './estado-dejar'
 import { formaDeLaBiblioteca, REGLA_ORDENAR } from './forma-actual'
-import { apagados, claveCambio, claveProp } from './revision-apagados'
+import { aMano, apagados, armadoSola, claveCambio, claveProp } from './revision-apagados'
 import { delNombre, idPorLugar, modoCarpetas, parPendiente, planOrdenar } from './revision-armar'
 import { inRekordbox } from './rbmoving'
 import { internetElegido } from './revision-internet'
 import { temasNuevos } from './ordenar-nuevos'
 // los stems sueltos de otro programa no son temas para preguntar de quién son: Ordenar los lleva a «Stems (PAILA)» (stems-sueltos.ts)
 import { STEM_SUELTO } from './stems-sueltos'
-import { GRUPOS_REVISION, NOMBRES_ORDENAR, TAPAS_ORDENAR, type CartaRevision, type FilaRevision, type GrupoRevision, type OrganizePlan, type RevisionOrdenar } from '@paila/shared/types'
+import { GRUPOS_REVISION, TAPAS_ORDENAR, vaEnOrdenar, type CartaRevision, type FilaRevision, type GrupoRevision, type OrganizePlan, type RevisionOrdenar } from '@paila/shared/types'
 
 /** Lo que vino de internet (MusicBrainz, nombres oficiales): su propio grupo, para verlo aparte. */
 const DE_INTERNET = new Set(['internet', 'oficial'])
-// Lo que no es de Ordenar (volumen, recortes, BPM…) sigue en la barra de arriba, pero no en estos grupos: `esDeOrdenar`, de shared.
+// Lo que no es de Ordenar y elegiste vos en otra pantalla (volumen, recortes, BPM…) sigue en la barra de arriba, no en estos grupos:
+// `vaEnOrdenar`, de shared. Lo que PAILA armó sola va siempre acá, sea el dato que sea: así se ve y se puede destildar.
 /** Cuántas cartas de cada tipo se muestran de una (las demás aparecen al resolver estas). */
 const TOPE_CARTAS = 60
 
@@ -32,6 +34,9 @@ const TOPE_CARTAS = 60
  */
 export function leerRevision(db: Db, changes: Changes, organizer: Organizer, plan?: OrganizePlan | null): RevisionOrdenar {
   const off = apagados(db)
+  // lo que la persona eligió en otra pantalla: la página lo cuenta aparte de lo que propone PAILA (así dice el mismo número que la barra)
+  const mano = aMano(db)
+  const elegida = (clave: string) => (mano.has(clave) ? { aMano: true } : {})
   const grupos = Object.fromEntries(GRUPOS_REVISION.map((g) => [g, [] as FilaRevision[]])) as Record<GrupoRevision, FilaRevision[]>
   const rel = db.prepare('SELECT rel_path AS r FROM files WHERE id = ?')
 
@@ -39,16 +44,19 @@ export function leerRevision(db: Db, changes: Changes, organizer: Organizer, pla
     if (p.tipo === 'reemplazo') continue // las copias mejores (Sonido) van en la barra de arriba y en Sonido, no en estos grupos
     const clave = claveProp(p.fileId, p.tipo)
     const queda = p.dato.kept != null ? (rel.get(p.dato.kept) as { r: string } | undefined)?.r ?? null : null
-    grupos[p.tipo === 'papelera' ? 'rep' : 'mov'].push({ clave, id: -p.id, fileId: p.fileId, rel: p.rel, campo: p.tipo, antes: p.tipo === 'mover' ? p.rel : queda,
-      despues: p.despues, on: !off.has(clave), ...(p.error ? { error: p.error } : {}) })
+    grupos[p.tipo === 'papelera' ? 'rep' : 'mov'].push({ clave, id: -p.id, huella: huellaProp(p), fileId: p.fileId, rel: p.rel, campo: p.tipo, antes: p.tipo === 'mover' ? p.rel : queda,
+      despues: p.despues, on: !off.has(clave), ...elegida(clave), ...(p.error ? { error: p.error } : {}),
+      // sin otra copia igual (ninguna queda, o la que queda no es la misma grabación): con «Borrar definitivo» no vuelve (E154)
+      ...(p.tipo === 'papelera' && (p.dato.kept == null || !mismaGrabacion(db, p.fileId, p.dato.kept)) ? { sinOtraCopia: true } : {}) })
   }
   // los cambios de tags: el texto de la lista (las tapas, en palabras) y de dónde vino cada uno
   const origen = new Map(pendingRows(db).map((r) => [r.id, r.source]))
+  const huellas = huellasDeCambios(db) // la misma huella que lleva la lista única (core/aplicar.ts): va con el número al aplicar
   for (const c of changes.list()) {
-    const g: GrupoRevision | null = TAPAS_ORDENAR.has(c.field) ? 'tap' : !NOMBRES_ORDENAR.has(c.field) ? null : DE_INTERNET.has(origen.get(c.id) ?? '') ? 'net' : 'nom'
-    if (!g) continue
     const clave = claveCambio(c.fileId, c.field)
-    grupos[g].push({ clave, id: c.id, fileId: c.fileId, rel: c.rel, campo: c.field, antes: c.before, despues: c.after, on: !off.has(clave), ...(c.error ? { error: c.error } : {}), ...(c.nota ? { nota: c.nota } : {}), ...(c.notaTip ? { notaTip: c.notaTip } : {}) })
+    if (!vaEnOrdenar({ field: c.field, sola: armadoSola(mano, clave) })) continue
+    const g: GrupoRevision = TAPAS_ORDENAR.has(c.field) ? 'tap' : DE_INTERNET.has(origen.get(c.id) ?? '') ? 'net' : 'nom'
+    grupos[g].push({ clave, id: c.id, huella: huellas.get(c.id), fileId: c.fileId, rel: c.rel, campo: c.field, antes: c.before, despues: c.after, on: !off.has(clave), ...elegida(clave), ...(c.error ? { error: c.error } : {}), ...(c.nota ? { nota: c.nota } : {}), ...(c.notaTip ? { notaTip: c.notaTip } : {}) })
   }
 
   const carpetas = modoCarpetas(db)

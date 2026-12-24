@@ -125,6 +125,7 @@ describe('espacio', () => {
     expect(() => rep.undo(rep.list()[0].id)).toThrow(/se vació la papelera el/)
     const org = new Organizer(lib.db, (rid) => lib.roots().find((x) => x.id === rid)?.path ?? null)
     expect(org.batches().find((b) => b.batchId === t.batchId)!.purgedAt).toEqual(expect.any(String))
-    expect((await org.undo(t.batchId!)).failed[0].error).toMatch(/Ya no se puede: se vació la papelera el/)
+    // deshacer esa limpieza no falla ni trae nada: el archivo se borró para siempre y se cuenta aparte (D229)
+    expect(await org.undo(t.batchId!)).toMatchObject({ moved: 0, extras: 0, failed: [], borrados: 1 })
   })
 })

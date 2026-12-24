@@ -3,26 +3,26 @@
 // la usás vos donde quieras. Los temas que faltan (de una lista traída o de completar un disco) siguen acá, en la base y en la
 // exportación para NAPIA (`soloQue`); la pantalla muestra solo lo que tenés (WantedList.tsx). Desde qué nota entra: `desde`.
 import path from 'node:path'
-import { visible, type Db } from './db'
+import type { Db } from './db'
 import { setReason } from './sets'
 import { NombresLimpios } from './wanted-limpios'
 import type { NombresOficiales } from './nombres-oficiales'
-import { normalize } from './dupnames'
 import { nameGuess } from './inbox'
 import { cleanBase, dropOpenParen, loose } from './names'
 import { stripJunk } from './tagactions'
 import { versionRe } from './versionwords'
 import { napiaCsv, sockseekCsv, sockseekTxt } from './listexport'
 import { flagList } from './better'
-import type { TidyRule, WantedCriteria, WantedExport, WantedFormat, WantedItem, WantedQue, WantedReason, WantedStatus } from '@paila/shared/types'
+import { siguePorMejorar, type TidyRule, type WantedCriteria, type WantedExport, type WantedFormat, type WantedItem, type WantedQue, type WantedReason, type WantedStatus } from '@paila/shared/types'
 import { idioma, type Idioma } from '@paila/shared/idioma'
 import type { CopiaTuya } from '@paila/shared/napia'
 import { Q, T } from './wanted.textos'
 import { peorPrimero } from './peor-primero'
-import { DEFAULT_CRITERIA, razones } from './por-mejorar'
+import { DEFAULT_CRITERIA, buscarIgual, estadoDeHoy, razones, temasMejorables } from './por-mejorar'
 import { alDerecho, artistasDe, sePuedeBuscar } from './buscable'
 import { partirLista } from './no-se-manda'
 import { dejadosDe, dejarComoEsta } from './estado-dejar'
+import { filaParaAnotar, limpio } from './falta-del-disco'
 export { sePuedeBuscar }
 
 const STATUSES: WantedStatus[] = ['pendiente', 'pedido', 'llego', 'reemplazado', 'ignorar']
@@ -87,12 +87,7 @@ export class Wanted {
   /** Por qué conviene conseguir este tema (core/por-mejorar.ts: lo mismo que cuenta el estado). */
   private reasons(r: Row, c: WantedCriteria): WantedReason[] { return razones(r, c) }
 
-  private rows(): Row[] {
-    return (this.db.prepare(
-      `SELECT f.id, f.rel_path AS rel, f.ext, f.kind, f.kbps, f.duration, f.artist, f.title, f.album, a.grade, a.flags, a.is_label AS label, a.eff_kbps AS effKbps, a.clip_events AS clipEvents, a.lufs
-       FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE ${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar')`,
-    ).all() as unknown as Row[]).filter((r) => !setReason(r.rel, r.duration, r)) // los sets y enganchados no se consiguen "en mejor calidad"
-  }
+  private rows(): Row[] { return temasMejorables<Row>(this.db, 'f.kind, f.kbps, f.album, a.is_label AS label, a.eff_kbps AS effKbps, a.clip_events AS clipEvents, a.lufs').filter((r) => !setReason(r.rel, r.duration, r)) }
 
   // lo de los pedidos de cada fila, juntado una vez (no hay índice por wanted_id: dos subconsultas por fila eran ~0,5 s con 2.000 filas
   // en cada «Sonido», banco de velocidad del 14/12)
@@ -165,14 +160,15 @@ export class Wanted {
     const reqs = this.requestNames()
     // «Dejar como está» del Inicio (parte Sonido) vale acá como «Ignorar»: si no, el tema seguía en la lista y se mandaba a pedir
     const dejados = dejadosDe(this.db, 'sonido')
-    const estado = (id: number, e: WantedStatus): WantedStatus => (e === 'pendiente' && dejados.has(id) ? 'ignorar' : e)
     for (const { r, why } of picked) {
       const s = savedByFile.get(r.id)
       const n = s ? { artist: s.artist, title: s.title } : names.get(r.id)!
-      const rs = why.length ? why : ((s?.reason.split(',').filter(Boolean) ?? []) as WantedReason[])
+      const status = estadoDeHoy(r, s ? { status: s.status, reason: s.reason, cambiado: s.repId != null, deshecho: s.repId != null && !!s.repUndone } : null, dejados.has(r.id))
+      // el motivo de hoy. El guardado vale mientras se busca (cambiaste las casillas); en uno ya reemplazado decía «mala nota» con la copia buena puesta
+      const rs = why.length || status === 'reemplazado' ? why : ((s?.reason.split(',').filter(Boolean) ?? []) as WantedReason[])
       out.push({
         key: `f${r.id}`, fileId: r.id, rel: r.rel, refRel: null, artist: n.artist, title: n.title, album: r.album, duration: r.duration, ext: r.ext, grade: r.grade, effKbps: r.effKbps, flags: r.flags, clipEvents: r.clipEvents, lufs: r.lufs,
-        quality: this.quality(r, lang), want: this.wantText(r, rs, lang), reasons: rs, status: estado(r.id, s ? this.effective(s) : 'pendiente'), note: s?.note ?? '', arrivedPath: s?.arrived ?? null, requests: s ? reqs.get(s.id) ?? [] : [],
+        quality: this.quality(r, lang), want: this.wantText(r, rs, lang), reasons: rs, status, note: s?.note ?? '', arrivedPath: s?.arrived ?? null, requests: s ? reqs.get(s.id) ?? [] : [],
       })
     }
     for (const s of saved) {
@@ -228,6 +224,7 @@ export class Wanted {
     if (!Number.isInteger(fileId)) throw new Error(T.temaDesconocido)
     this.ensure([fileId], undefined, rules)
     this.db.prepare('UPDATE wanted SET status = ?, note = COALESCE(?, note), updated_at = ? WHERE file_id = ?').run(status, note ?? null, now, fileId)
+    if (siguePorMejorar(status)) buscarIgual(this.db, fileId)
     // sacarle el «Ignorar» acá también le saca el «Dejar como está» del Inicio: son la misma decisión
     if (status !== 'ignorar') dejarComoEsta(this.db, 'sonido', [fileId], false)
   }
@@ -256,7 +253,7 @@ export class Wanted {
    */
   addMissing(artist: string, title: string, refFileId: number | null = null, album: string | null = null): string {
     if (!title.trim()) throw new Error(T.faltaTitulo)
-    const same = this.findMissing(artist, title)
+    const same = album ? filaParaAnotar(this.db, artist, title, album) : this.findMissing(artist, title)
     if (same) return same
     const now = new Date().toISOString()
     const r = this.db.prepare("INSERT INTO wanted (file_id, ref_file_id, artist, title, status, reason, album, added_at, updated_at) VALUES (NULL, ?, ?, ?, 'pendiente', ?, ?, ?, ?)")
@@ -266,9 +263,9 @@ export class Wanted {
 
   /** La fila de un tema que falta con este nombre (`w<id>`), si ya está en la lista. */
   findMissing(artist: string, title: string): string | null {
-    const key = `${normalize(artist)}|${normalize(title)}`
+    const key = `${limpio(artist)}|${limpio(title)}`
     const same = (this.db.prepare('SELECT id, artist, title FROM wanted WHERE file_id IS NULL').all() as { id: number; artist: string; title: string }[])
-      .find((w) => `${normalize(w.artist)}|${normalize(w.title)}` === key)
+      .find((w) => `${limpio(w.artist)}|${limpio(w.title)}` === key)
     return same ? `w${same.id}` : null
   }
 
@@ -277,9 +274,9 @@ export class Wanted {
    * pendiente y lo pedido (o solo lo pendiente); lo reemplazado y lo ignorado nunca. Lo exportado queda "pedido".
    * También en los formatos de sockseek (core/listexport.ts): `s:"Artista - Tema"` por línea, o Artist,Title,Album,Length.
    */
-  export(format: WantedFormat, c: WantedCriteria = DEFAULT_CRITERIA, opts: { onlyNew?: boolean; rules?: Iterable<TidyRule>; /** solo lo de este pedido (lista traída) */ request?: string; /** solo lo de esta playlist (ver dePlaylist) */ playlistId?: number | null; /** qué parte (ver soloQue) */ que?: WantedQue; /** 'solo': nada más lo que no se manda solo (no-se-manda.ts), para mandarlo a mano */ afuera?: 'solo' } = {}): WantedExport {
+  export(format: WantedFormat, c: WantedCriteria = DEFAULT_CRITERIA, opts: { onlyNew?: boolean; rules?: Iterable<TidyRule>; /** solo lo de este pedido (lista traída) */ request?: string; /** solo lo de esta playlist (ver dePlaylist) */ playlistId?: number | null; /** qué parte (ver soloQue) */ que?: WantedQue; /** 'solo': nada más lo que no se manda solo (no-se-manda.ts), para mandarlo a mano */ afuera?: 'solo'; /** nada más estos (core/lo-que-falta.ts) */ claves?: ReadonlySet<string>; /** escribe la lista: si falla, no se marca nada (guardar-lista.ts) */ guardar?: (texto: string, cuantos: number) => void } = {}): WantedExport {
     // en el idioma de la app: el .csv lo lee una persona (decidido el 23/10); "Traer una lista" lo vuelve a leer en los dos
-    const items = this.dePlaylist(this.build(c, opts.rules, idioma()), opts.playlistId).filter((i) => (i.status === 'pendiente' || (!opts.onlyNew && i.status === 'pedido')) && (!opts.request || i.requests.includes(opts.request)) && soloQue(i, opts.que)).sort(peorPrimero)
+    const items = this.dePlaylist(this.build(c, opts.rules, idioma()), opts.playlistId).filter((i) => (i.status === 'pendiente' || (!opts.onlyNew && i.status === 'pedido')) && (!opts.request || i.requests.includes(opts.request)) && (!opts.claves || opts.claves.has(i.key)) && soloQue(i, opts.que)).sort(peorPrimero)
     const line = (i: WantedItem) => (i.artist ? `${i.artist} - ${i.title}` : i.title)
     // a sockseek y a NAPIA no van los que no se pueden buscar ("AudioTrack 08" sin artista, un karaoke: core/no-se-manda.ts); con
     // `afuera: 'solo'`, nada más que esos, para mandarlos a mano. Los que traen el artista adentro del título van con el artista separado
@@ -299,9 +296,9 @@ export class Wanted {
       const rows = items.map((i) => [i.artist, i.title, i.album ?? '', mmss(i.duration), i.quality, i.want, i.status === 'pedido' ? T.pedido : T.nuevo, i.requests.join(', ')])
       text = '\uFEFF' + [head, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n'
     }
+    opts.guardar?.(text, paraBuscar.length) // antes de marcar: sin archivo no hay pedido (E211)
     const fresh = paraBuscar.filter((i) => i.status === 'pendiente')
-    const fileIds = fresh.filter((i) => i.fileId != null).map((i) => i.fileId!)
-    this.ensure(fileIds, c, opts.rules)
+    this.ensure(fresh.filter((i) => i.fileId != null).map((i) => i.fileId!), c, opts.rules)
     const now = new Date().toISOString()
     const byFile = this.db.prepare("UPDATE wanted SET status = 'pedido', updated_at = ? WHERE file_id = ? AND status = 'pendiente'")
     const byId = this.db.prepare("UPDATE wanted SET status = 'pedido', updated_at = ? WHERE id = ? AND status = 'pendiente'")
@@ -328,7 +325,7 @@ export class Wanted {
     const now = new Date().toISOString()
     if (target.fileId != null) {
       this.ensure([target.fileId])
-      this.db.prepare("UPDATE wanted SET status = 'llego', arrived_path = ?, updated_at = ? WHERE file_id = ? AND status IN ('pendiente', 'pedido', 'llego')").run(file, now, target.fileId)
+      this.db.prepare("UPDATE wanted SET status = 'llego', arrived_path = ?1, updated_at = ?2 WHERE file_id = ?3 AND (status IN ('pendiente', 'pedido', 'llego') OR (status = 'reemplazado' AND (SELECT grade FROM analysis WHERE file_id = ?3) IN ('D', 'F')))").run(file, now, target.fileId) // el que quedó en D se busca de nuevo (por-mejorar.ts)
     } else if (target.wantedId != null) {
       this.db.prepare("UPDATE wanted SET status = 'llego', arrived_path = ?, updated_at = ? WHERE id = ? AND status IN ('pendiente', 'pedido', 'llego')").run(file, now, target.wantedId)
     }
@@ -344,5 +341,3 @@ export class Wanted {
 /** ¿Entra en esa parte de la lista? "calidad": un tema que ya tenés y conviene mejorar; "faltan": uno que no tenés (el autor, 1/11:
  *  quería bajar primero lo que mejora lo que ya tiene, sin los temas que les faltan a los discos). */
 export const soloQue = (i: { fileId: number | null }, que: WantedQue = 'todo') => que === 'todo' || (que === 'calidad') === (i.fileId != null)
-
-

@@ -16,7 +16,9 @@ import { runMoves, runMovesAsync } from '@paila/core/ops/run'
 import type { Step } from '@paila/core/ops/types'
 import { Organizer, logMove, type MoveData } from '@paila/core/organizer'
 import { RecoveryWatch } from '@paila/core/recoverywatch'
-import { recover } from '@paila/core/recovery'
+import { recover, report } from '@paila/core/recovery'
+import { fallasHacia } from '@paila/core/fallas'
+import type { RecoveryReport } from '@paila/shared/types'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 let dir: string, lib: Library
@@ -123,6 +125,57 @@ describe('recuperación con la app abierta (vuelve un disco)', () => {
     expect(lib.db.prepare('SELECT COUNT(*) AS n FROM moves_log WHERE batch_id = 50').get()).toEqual({ n: 1 })
     expect(fs.existsSync(path.join(work, 'a-medio-convertir.flac'))).toBe(true)
     expect(await watch.check()).toBe(0) // nada más que hacer
+  })
+  it('si terminarlo falla, se anota con el motivo y se avisa una sola vez; sigue probando y, cuando se puede, lo termina', async () => {
+    const id = idOf('Sueltos/b.mp3')
+    const data: MoveData = { batchId: 51, rootId: 1, fileId: id, from: 'Sueltos/b.mp3', to: 'Fulano/b.mp3' }
+    new OpJournal(lib.db).begin({ op: 'organizar', rootId: 1, fileId: id, src: data.from, dst: data.to, data })
+    fs.renameSync(M('Sueltos/b.mp3'), M('Fulano/b.mp3'))
+    lib.db.exec("CREATE TEMP TRIGGER falla BEFORE UPDATE OF recovered_at ON op_journal BEGIN SELECT RAISE(ABORT, 'database is locked'); END")
+    const anotadas: string[] = [], avisos: [RecoveryReport, number][] = []
+    fallasHacia((donde, msg) => anotadas.push(`${donde}: ${msg}`))
+    const lock = new OpLock()
+    const watch = new RecoveryWatch(lib.db, { rootPath, ffmpeg, lock, onResolved: (r, n) => avisos.push([r, n]) })
+    const luego = () => new Date(Date.now() + 1000).toISOString()
+    try {
+      // el primer intento es al abrir PAILA: Inicio ya dice por qué, no que falte el disco
+      await recover(lib.db, { rootPath, ffmpeg })
+      const item = expect.objectContaining({ result: 'sin-terminar', message: expect.stringMatching(/b\.mp3.*los datos de PAILA estaban ocupados/) })
+      expect(report(lib.db, luego()).items).toEqual(expect.arrayContaining([item]))
+      for (let i = 0; i < 3; i++) expect(await watch.check()).toBe(0)
+      expect(new Set(anotadas).size).toBe(1)
+      expect(anotadas[0]).toMatch(/a medias.*database is locked/)
+      expect(avisos).toHaveLength(1)
+      expect(avisos[0][1]).toBe(0)
+      expect(avisos[0][0]).toMatchObject({ items: expect.arrayContaining([item]), pending: 1 })
+      lib.db.exec('DROP TRIGGER falla')
+      expect(await watch.check()).toBe(1)
+      expect(avisos.map(([, n]) => n)).toEqual([0, 1])
+      expect(report(lib.db, luego()).pending).toBe(0)
+      expect(lib.db.prepare('SELECT rel_path AS rel FROM files WHERE id = ?').get(id)).toEqual({ rel: 'Fulano/b.mp3' })
+    } finally { fallasHacia(null); lib.db.exec('DROP TRIGGER IF EXISTS falla') }
+  })
+  it('una que no se puede terminar no frena a las otras ni les pone su motivo; si se va el disco, lo dice enseguida', async () => {
+    const id = idOf('Fulano/b.mp3'), j = new OpJournal(lib.db), lock = new OpLock()
+    lib.db.exec('DELETE FROM op_journal')
+    const mover = (from: string, to: string) => j.begin({ op: 'organizar', rootId: 1, fileId: id, src: from, dst: to, data: { batchId: 52, rootId: 1, fileId: id, from, to } as MoveData })
+    const trabada = mover('Fulano/b.mp3', 'X/b.mp3'), sana = mover('Fulano/a.mp3', 'X/a.mp3')
+    lib.db.exec(`CREATE TEMP TRIGGER falla BEFORE UPDATE OF recovered_at ON op_journal WHEN NEW.id = ${trabada} BEGIN SELECT RAISE(ABORT, 'database is locked'); END`)
+    let esta = true
+    const donde = (r: number) => (esta ? rootPath(r) : null), avisos: number[] = []
+    const watch = new RecoveryWatch(lib.db, { rootPath: donde, ffmpeg, lock, onResolved: (_r, n) => avisos.push(n) })
+    const como = () => Object.fromEntries(report(lib.db, new Date(Date.now() + 1000).toISOString()).items.map((i) => [i.id, i.result]))
+    try {
+      expect(await watch.check()).toBe(1)
+      expect(como()).toEqual({ [trabada]: 'sin-terminar', [sana]: 'no-hecho' })
+      esta = false
+      expect(como()[trabada]).toBe('pendiente') // sin esperar a otra vuelta
+      esta = true
+      expect(await watch.check()).toBe(0)
+      expect(avisos).toEqual([1])
+      lib.db.exec('DROP TRIGGER falla')
+      expect(await watch.check()).toBe(1)
+    } finally { lib.db.exec('DROP TRIGGER IF EXISTS falla') }
   })
   it('Organizar entero con el motor y su deshacer, en la misma biblioteca', async () => {
     const org = new Organizer(lib.db, rootPath)

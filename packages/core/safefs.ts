@@ -6,8 +6,10 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { textos } from '@paila/shared/idioma'
+import { anotarFalla } from './fallas'
 
 const T = textos({
+  archivoPorCarpeta: { es: (d: string) => `Tiene que ir a la carpeta ${d}, pero ahí hay un archivo con ese nombre: PAILA no lo toca`, en: (d: string) => `It should go to the folder ${d}, but there's a file with that name there: PAILA leaves it alone` },
   ocupado: { es: (to: string) => `Ya hay un archivo en ${to}: PAILA no lo pisa`, en: (to: string) => `There's already a file at ${to}: PAILA won't overwrite it` },
   copiaDistinta: {
     es: (n: string) => `La copia de "${n}" en el otro disco no quedó igual al original: se sacó la copia y el original quedó donde estaba`,
@@ -15,15 +17,36 @@ const T = textos({
   },
 })
 
+/** Crea la carpeta de `to`. Si en el camino hay un archivo con el nombre de una carpeta, lo dice en palabras. */
+function carpetaPara(to: string) {
+  try { fs.mkdirSync(path.dirname(to), { recursive: true }) } catch (e) {
+    if (!['EEXIST', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e
+    let d = path.dirname(to)
+    while (!fs.existsSync(d) && path.dirname(d) !== d) d = path.dirname(d)
+    throw new Error(T.archivoPorCarpeta(d))
+  }
+}
+
 /** Mueve `from` a `to` creando las carpetas que falten. Si en `to` ya hay algo, no mueve y avisa. */
 export function moveNoClobber(from: string, to: string) {
   // mismo archivo con otras mayúsculas (Windows no distingue): no es pisar nada
   if (fs.existsSync(to) && path.resolve(from).toLowerCase() !== path.resolve(to).toLowerCase()) {
     throw new Error(T.ocupado(to))
   }
-  fs.mkdirSync(path.dirname(to), { recursive: true })
+  carpetaPara(to)
   fs.renameSync(from, to)
 }
+
+/**
+ * Saca un archivo (o carpeta) de trabajo de PAILA. Si no se deja (un programa colgado lo tiene tomado), lo anota y devuelve false en vez
+ * de tirar: se llama cuando algo ya falló, y el motivo que importa es ese. Quien llama deja algo que lo saque después.
+ */
+export function sacarTemporal(p: string, donde: string): boolean {
+  try { fs.rmSync(p, { recursive: true, force: true }); return true } catch (e) { anotarFalla(`${donde}: sacar un archivo a medio hacer`, e); return false }
+}
+
+/** ¿Falló porque otro programa lo tiene tomado? (Windows no lo deja mover, cambiar ni borrar.) Se arregla solo cuando lo suelta. */
+export const estaTomado = (e: unknown) => ['EBUSY', 'EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException)?.code ?? '')
 
 /**
  * Nombre de carpeta único para una tanda de la papelera: fecha y hora + qué fue + 4 letras al azar

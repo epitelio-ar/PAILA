@@ -31,8 +31,11 @@ export interface RunEnd { exitCode: number | null; cancelled: boolean }
 
 /** Corta un proceso y todos los que lanzó. */
 export function killTree(pid: number) {
-  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' })
-  else { try { process.kill(-pid, 'SIGTERM') } catch { try { process.kill(pid, 'SIGTERM') } catch { /* ya terminó */ } } }
+  if (process.platform === 'win32') {
+    const r = spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: TOPE_PARADA })
+    // taskkill se trabó: por lo menos se corta el proceso mismo, sin otro programa en el medio
+    if (r.error) { try { process.kill(pid) } catch { /* ya terminó */ } }
+  } else { try { process.kill(-pid, 'SIGTERM') } catch { try { process.kill(pid, 'SIGTERM') } catch { /* ya terminó */ } } }
 }
 
 export class SockseekRun {
@@ -139,24 +142,26 @@ function mirarPrograma(image: string): { cmd: string; args: string[]; esta: (out
   return { cmd: 'tasklist', args: ['/FI', `IMAGENAME eq ${image}`, '/FO', 'CSV', '/NH'], esta: (out) => out.toLowerCase().includes(`"${image.toLowerCase()}"`) }
 }
 
-/** ¿Hay un programa con ese nombre abierto? (por ejemplo SoulseekQt.exe; en Mac, SoulseekQt). En otros sistemas, false. */
-export function isProgramOpen(image: string): boolean {
-  const m = mirarPrograma(image)
-  if (!m) return false
-  const r = spawnSync(m.cmd, m.args, { encoding: 'utf8', windowsHide: true, ...(process.platform === 'darwin' ? { timeout: 15_000 } : {}) })
-  return m.esta(r.stdout ?? '')
-}
+/** Lo más que se espera a tasklist, ps o taskkill: si Windows o el antivirus los traban, NAPIA no se queda parada con ellos. */
+const TOPE_MIRAR = 15_000, TOPE_PARADA = 5_000
 
-/** Lo mismo sin trabar el proceso mientras corre tasklist (~0,1 s; NAPIA lo mira al abrir y cada vez que vuelve a primer plano). */
-export function programaAbierto(image: string): Promise<boolean> {
+/**
+ * ¿Hay un programa con ese nombre abierto? (por ejemplo SoulseekQt.exe; en Mac, SoulseekQt). No traba el proceso mientras mira
+ * (~0,1 s; NAPIA lo mira al abrir y cada vez que vuelve a primer plano). null: no contestó a tiempo, no se sabe. Siempre termina,
+ * también si ni siquiera se lo puede cortar. En un sistema donde no se mira, false.
+ */
+export function programaAbierto(image: string): Promise<boolean | null> {
   const m = mirarPrograma(image)
   if (!m) return Promise.resolve(false)
-  return new Promise((ok) => execFile(m.cmd, m.args, { encoding: 'utf8', windowsHide: true, timeout: 15_000 }, (_e, out) => ok(m.esta(out ?? ''))))
+  return new Promise((ok) => {
+    const reloj = setTimeout(() => ok(null), TOPE_MIRAR + 1_000)
+    execFile(m.cmd, m.args, { encoding: 'utf8', windowsHide: true, timeout: TOPE_MIRAR }, (e, out) => { clearTimeout(reloj); ok(e ? null : m.esta(out ?? '')) })
+  })
 }
 
 /** ¿Hay una ventana con ese título abierta? (para no abrir PAILA dos veces). Solo Windows. */
 export function isWindowOpen(title: string): boolean {
   if (process.platform !== 'win32') return false
-  const r = spawnSync('tasklist', ['/FI', `WINDOWTITLE eq ${title}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true })
+  const r = spawnSync('tasklist', ['/FI', `WINDOWTITLE eq ${title}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true, timeout: TOPE_PARADA })
   return /^"/m.test(r.stdout ?? '')
 }

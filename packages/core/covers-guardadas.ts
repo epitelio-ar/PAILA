@@ -1,6 +1,10 @@
 // Lo que encontró "Buscar tapas" (core/covers.ts) queda en la base (MASTERPLAN-5, 3.2): salís de la pestaña, volvés o cerrás PAILA, y
 // las tapas encontradas siguen ahí, sin buscar de nuevo. Al leerlas se ponen al día con la música de hoy: lo que ya está para aplicar,
 // lo que ya se puso, los discos que se movieron (Organizar) y los que dejaste como están ("Dejar como está", core/estado-dejar.ts).
+// «Ya está para aplicar» es solo lo que la barra de arriba va a aplicar: la tapa que sumó Ordenar sola (con internet), la destildada
+// ahí o la que falló están en la lista pero sin elegir (`sinElegir`), y la pantalla las deja elegir (revisión de E200).
+// La pantalla nunca muestra una imagen y aplica otra (revisión de E202): si lo elegido para aplicar no es lo que se propone ahora, va
+// en `enLista` tal como se va a poner. Lo que PAILA había sumado sola, en cambio, sale al buscar de nuevo (`soltarLasQueArmoSola`).
 // Deezer e iTunes ya no dan tapas (13/12/2026, core/covers.ts): lo encontrado ahí antes no se propone, lo que estaba para aplicar
 // se saca de la lista y sus imágenes guardadas se borran (`soltarTapasDeOtrosServicios`, al abrir PAILA).
 import { transaction, type Db } from './db'
@@ -8,7 +12,9 @@ import { albumGroups } from './albums'
 import { dejadosDe } from './estado-dejar'
 import { guardarResultado, leerResultado } from './propuestas'
 import { dropRow } from './changes-meta'
-import type { CoverStore } from './coverstore'
+import { aMano, apagados, armadoSola, claveCambio } from './revision-apagados'
+import { imageInfo, type CoverStore } from './coverstore'
+import { huellaCambio } from './lista-vista'
 import type { CoverProposal } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
 
@@ -57,6 +63,40 @@ export function soltarTapasDeOtrosServicios(db: Db, store: CoverStore): number {
   return borradas
 }
 
+/** Qué imagen pone un cambio de tapa pendiente (su huella en "tapas"), o null si la saca. */
+function imagenDe(after: string | null): string | null {
+  try { return after ? (JSON.parse(after) as { ref?: string }).ref ?? null : null } catch { return null }
+}
+
+/**
+ * Se acaba de decidir la tapa de un disco: lo que PAILA había sumado sola con otra imagen (Ordenar, en una versión anterior) sale de la
+ * lista. Lo que eligió la persona queda, y se ve. Las que llevan nota son de otra herramienta (core/otra-cancion.ts): no se tocan.
+ */
+export function soltarLasQueArmoSola(db: Db, ids: number[], p: Pick<CoverProposal, 'proposed'>) {
+  const st = db.prepare(`SELECT p.field, p.after FROM pending_changes p WHERE p.file_id = ? AND p.field IN ('cover', 'folderCover')
+    AND NOT EXISTS (SELECT 1 FROM pending_nota n WHERE n.file_id = p.file_id AND n.field = p.field)`)
+  const otras = ids.flatMap((id) => (st.all(id) as { field: string; after: string | null }[]).map((c) => ({ id, field: c.field, sha: imagenDe(c.after) })))
+    .filter((c) => c.sha && c.sha !== p.proposed?.sha)
+  if (!otras.length) return
+  const mano = aMano(db)
+  for (const c of otras) if (armadoSola(mano, claveCambio(c.id, c.field))) dropRow(db, c.id, c.field)
+}
+
+interface CambioDeTapa { id: number; fileId: number; rel: string; field: string; after: string | null; error: string | null }
+/** Las imágenes que se van a poner en un disco, con en cuántos temas y en cuántas carpetas va cada una, y sus renglones para poder sacarlas. */
+function resumir(cambios: CambioDeTapa[], store?: Pick<CoverStore, 'get'>): NonNullable<CoverProposal['enLista']> {
+  const out = new Map<string | null, NonNullable<CoverProposal['enLista']>[number]>()
+  for (const c of cambios) {
+    const sha = imagenDe(c.after), bytes = sha && !out.has(sha) ? store?.get(sha) : null, info = bytes ? imageInfo(bytes) : null
+    const x = out.get(sha) ?? { sha, width: info?.width ?? 0, height: info?.height ?? 0, temas: 0, carpetas: 0, vistos: [] }
+    x.vistos.push({ id: c.id, huella: huellaCambio(c), fileId: c.fileId, rel: c.rel })
+    if (c.field === 'cover') x.temas++
+    else x.carpetas++
+    out.set(sha, x)
+  }
+  return [...out.values()]
+}
+
 interface Guardadas { props: CoverProposal[]; sides: [number, number][] }
 
 export function guardarTapas(db: Db, props: CoverProposal[], sides: Map<number, number>) {
@@ -71,20 +111,29 @@ export function tapasGuardadas(db: Db): { props: CoverProposal[]; sides: Map<num
 
 /**
  * Las tapas encontradas, al día: cada disco con sus temas de hoy (aunque Organizar lo haya movido), si ya está para aplicar o ya se
- * puso después de buscar, y sin los discos que dejaste como están.
+ * puso después de buscar, y sin los discos que dejaste como están. `store`: para decir el tamaño de lo que hay para aplicar.
  */
-export function tapasAlDia(db: Db, props: CoverProposal[], desde: string): CoverProposal[] {
+export function tapasAlDia(db: Db, props: CoverProposal[], desde: string, store?: Pick<CoverStore, 'get'>): CoverProposal[] {
   const temas = new Map<string, number[]>()
   for (const g of albumGroups(db, 2)) temas.set(g.key, [...(temas.get(g.key) ?? []), ...g.tracks.map((t) => t.id)])
   const dejados = dejadosDe(db, 'tapas')
-  const pendiente = db.prepare("SELECT 1 FROM pending_changes WHERE file_id = ? AND field IN ('cover', 'folderCover') LIMIT 1")
+  const pendientes = db.prepare(`SELECT p.id, p.file_id AS fileId, f.rel_path AS rel, p.field, p.after, m.error FROM pending_changes p JOIN files f ON f.id = p.file_id LEFT JOIN pending_meta m ON m.file_id = p.file_id AND m.field = p.field
+    WHERE p.file_id = ? AND p.field IN ('cover', 'folderCover')`)
+  // lo que la barra de arriba aplica (core/aplicar.ts, `paraAplicar`): elegido a mano, sin destildar en Ordenar y sin falla
+  const mano = aMano(db), off = apagados(db)
+  const laAplicaLaBarra = (c: CambioDeTapa) => !c.error && !armadoSola(mano, claveCambio(c.fileId, c.field)) && !off.has(claveCambio(c.fileId, c.field))
   const puesta = db.prepare("SELECT 1 FROM journal WHERE file_id = ? AND field IN ('cover', 'folderCover') AND undone_at IS NULL AND applied_at >= ? LIMIT 1")
   const out: CoverProposal[] = []
   for (const p of props) {
     const ids = temas.get(p.key) ?? []
     if (ids.length && ids.every((id) => dejados.has(id))) continue
-    const staged = !!p.proposed && ids.some((id) => pendiente.get(id))
-    out.push({ ...p, ids, staged, puesta: !!p.proposed && !staged && ids.some((id) => puesta.get(id, desde)) })
+    const cambios = ids.flatMap((id) => pendientes.all(id) as unknown as CambioDeTapa[])
+    const laBarra = cambios.filter(laAplicaLaBarra)
+    // lo que se va a aplicar es otra imagen (la elegiste antes de buscar de nuevo, o «la que ya tienen los demás»): se muestra esa
+    const otra = laBarra.some((c) => imagenDe(c.after) !== p.proposed?.sha)
+    const staged = otra || (!!p.proposed && cambios.length > 0)
+    const sinElegir = staged && !otra && laBarra.length < cambios.length
+    out.push({ ...p, ids, staged, ...(sinElegir ? { sinElegir } : {}), ...(otra ? { enLista: resumir(laBarra, store) } : {}), puesta: !!p.proposed && !staged && ids.some((id) => puesta.get(id, desde)) })
   }
   return out
 }

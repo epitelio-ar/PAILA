@@ -4,10 +4,11 @@ import path from 'node:path'
 import { dialog, shell } from 'electron'
 import { pedido } from '../pedidos'
 import { describeCandidate } from '@paila/core/replace'
+import { reemplazarAMano } from '@paila/core/sonido-reemplazos'
 import { compararDuracion } from '@paila/core/better'
 import { WorkerPool } from '@paila/core/analysis/pool'
 import type { WishStatus } from '@paila/core/wishlist'
-import { spectrogram } from '../media'
+import { audioUrl, spectrogram } from '../media'
 import type { Ctx } from '../context'
 import { textos } from '@paila/shared/idioma'
 
@@ -66,12 +67,12 @@ export function registerQuality(c: Ctx) {
         current: { ext: cur.ext, codec: cur.codec, kbps: row[9] as number | null, sampleRate: row[6] as number | null, bits: row[7] as number | null, duration: curDur, size: cur.size, grade: a?.grade ?? null, label: a?.isLabel ?? null, lufs: a?.lufs ?? null, cutoff: a?.cutoff ?? null, why: a?.why ?? [], spectrogram: specCur },
         candidate: { path: candidate, ext: cand.ext, codec: cand.codec, kbps: cand.kbps, sampleRate: cand.sampleRate, bits: cand.bits, duration: cand.duration, size: cand.size, grade: cand.grade, label: cand.label, lufs: cand.lufs, cutoff: cand.cutoff, why: cand.why, spectrogram: specNew, artist: cand.artist, title: cand.title },
         warnings,
-        audio: { current: `paila://audio/${id}`, candidate: `paila://audio/${c.registerCandidate(candidate)}` },
+        audio: { current: audioUrl(lib, id), candidate: c.urlCandidato(candidate) },
       }
     } finally { await tmp.close() }
   })
   pedido('rep:apply', async (_e, id: number, candidate: string, o: { keepTags: boolean; keepCover: boolean; sameName: boolean }) => {
-    return c.withPaused(async () => (await replacer.replace(id, candidate, o)).newRel)
+    return c.withPaused(async () => (await reemplazarAMano({ replacer, wanted: c.wanted }, id, candidate, o)).newRel)
   })
   pedido('rep:list', () => replacer.list())
   pedido('rep:undo', (_e, id: number) => c.withPaused(() => replacer.undo(id)))

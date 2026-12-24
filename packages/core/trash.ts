@@ -8,7 +8,6 @@ import path from 'node:path'
 import { runMovesAsync } from './ops/run'
 import type { Step } from './ops/types'
 import type { Membership, Playlists } from './playlists'
-import { purgedMsg } from './purge'
 import { inheritDj, returnDj } from './trash-dj'
 import type { TrashBatch, TrashResult } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
@@ -93,7 +92,10 @@ export class Trash {
     ).all() as unknown as { id: number; batchId: number; rel: string; size: number; reason: string | null }[]
   }
 
-  /** Restaura una tanda entera (o solo `fileIds`): vuelve cada archivo a su lugar original y a sus playlists. */
+  /**
+   * Restaura una tanda entera (o solo `fileIds`): vuelve cada archivo a su lugar original y a sus playlists. Lo que se borró para
+   * siempre (se vació la papelera) no vuelve: se cuenta en `borrados`, aparte de las fallas.
+   */
   async restore(batchId: number, fileIds?: number[]): Promise<TrashResult> {
     const res: TrashResult = { batchId, moved: 0, failed: [] }
     const rows = this.db.prepare(
@@ -104,7 +106,7 @@ export class Trash {
     const steps: Step<D>[] = []
     for (const r of rows) {
       if (fileIds && !fileIds.includes(r.fileId)) continue
-      if (r.purgedAt) { res.failed.push({ fileId: r.fileId, rel: r.origRel, error: purgedMsg(r.purgedAt) }); continue }
+      if (r.purgedAt) { res.borrados = (res.borrados ?? 0) + 1; continue } // se vació la papelera: ese no vuelve, y no es una falla (D229)
       steps.push({
         kind: 'mover', op: 'restaurar', rootId: r.rootId, fileId: r.fileId, src: r.trashRel, dst: r.origRel, data: { logId: r.id, fileId: r.fileId, moves: r.moves ? JSON.parse(r.moves) : [] },
         missing: T.noEsta, taken: T.ocupado,

@@ -28,13 +28,14 @@ export interface CopiaTuya {
  * Cómo va la revisión de la calidad real de un tema bajado: `revisando`; `buena` (es lo que dice); `trucho` (inflado, sin
  * pérdida falso, dañado o mucho peor que lo pedido: quedó en "descartados" y espera otra fuente); `otraFuente` (bajando de
  * otro usuario); `reemplazado` (llegó uno bueno de otra fuente); `soloFalsa` (ninguna fuente sirvió); `sinMejor` (venía a
- * reemplazar una copia tuya y ninguna fuente la superó); `sinRevisar` (no se pudo analizar: se entrega igual).
+ * reemplazar una copia tuya y ninguna fuente la superó); `sinRevisar` (no se pudo analizar: se entrega igual, y `es` dice por qué).
  */
 export type EstadoCalidad = 'revisando' | 'buena' | 'trucho' | 'otraFuente' | 'reemplazado' | 'soloFalsa' | 'sinMejor' | 'sinRevisar'
 /** `noEsMejor`: está bien, pero no es claramente mejor que la copia que ya tenés (cuando viene a reemplazarla). */
 /** `lenta`: no llegó a bajar: la fuente iba tan lenta que se cortó para probar otra (core/sockseek/lentitud.ts). */
 /** `otraVersion`: es otra versión que la que pediste (una acapella, un remix, en vivo: core/sockseek/otraversion.ts). */
-export type MotivoTrucho = 'inflado' | 'sinPerdidaFalso' | 'danado' | 'peorQuePedido' | 'noEsMejor' | 'lenta' | 'otraVersion'
+/** `noEsMusica`: por dentro no es música (un programa o un comprimido con nombre de tema, o un formato que PAILA no abre: core/sockseek/noesmusica.ts). */
+export type MotivoTrucho = 'inflado' | 'sinPerdidaFalso' | 'danado' | 'peorQuePedido' | 'noEsMejor' | 'lenta' | 'otraVersion' | 'noEsMusica'
 
 export interface RevisionCalidad {
   estado: EstadoCalidad
@@ -60,6 +61,8 @@ export interface RevisionCalidad {
   tuya?: CopiaTuya | null
   /** Con `otraVersion`: cuál llegó ("acapella", "remix"). */
   otra?: string
+  /** Con `sinRevisar`: por qué no se pudo revisar, en palabras ("el archivo está dañado o incompleto…", "Windows no dejó abrirlo…"). */
+  noRevisado?: string | null
 }
 
 /** La revisión de calidad de la lista que está bajando: cuántos se descartaron, se reemplazaron o solo estaban truchos. */

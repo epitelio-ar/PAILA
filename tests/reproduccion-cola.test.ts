@@ -69,7 +69,7 @@ describe('nada se abre solo tapando la ficha', () => {
     expect(ui('styles/layout.css')).toContain('.detail > .add-pl { padding-right: 44px; }')
   })
   it('una tapa rota no sale como imagen rota: se ven las iniciales (reproductor, ficha, tabla, Inicio, Tapas)', () => {
-    expect(ui('thumbs.ts')).toContain('window.paila.coverThumb(id).catch(() => null).then(seAbre)')
+    expect(ui('thumbs.ts')).toMatch(/window\.paila\.coverThumb\(id\)\.catch\(\(\) => undefined\)\.then\(.*return seAbre\(s\)/)
     for (const f of ['Player.tsx', 'Detail.tsx', 'AlbumsCovers.tsx']) expect(ui(f), f).toMatch(/tapaGrande\(/)
     // si la grande no abre, la chica (la de la tabla): que no muestren cosas distintas
     expect(ui('thumbs.ts')).toContain('return (await seAbre(await window.paila.getCover(id).catch(() => null))) ?? (await thumb(id, true))')

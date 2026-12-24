@@ -32,6 +32,8 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 .avance-cab { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-4) 0 var(--sp-3); }
 .avance-cab .bar { flex: 1; }
 .cifras { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-2); }
+/* mientras baja la carpeta entera de un disco hay una cifra más: «bajados sin revisar» (Temas.tsx) */
+.cifras.cifras-seis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .fin { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
 .fin .row { margin-top: var(--sp-1); }
 .filas { max-height: 460px; overflow: auto; margin-top: 0; }
@@ -153,7 +155,21 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 /* Compartir */
 .compartir-linea { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .compartir-punto { width: 10px; height: 10px; border-radius: 50%; background: var(--ok, #34d399); }
+.compartir-punto.apagado { background: var(--texto-suave); }
 .compartido-vista { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-3); margin-top: var(--sp-3); }
+/* «Qué se llevan de tu carpeta» (Compartidos.tsx): las listas largas dibujan solo lo que se ve (ListaLarga.tsx), renglones de una línea */
+.compartidos { margin-top: var(--sp-4); }
+.compartidos .hist-filtros { margin-bottom: var(--sp-2); }
+.cmp-nota { margin: 0 0 var(--sp-2); }
+.lista-larga { overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--borde); border-radius: var(--r-md); background: var(--superficie); }
+.lista-larga-fila { position: absolute; left: 0; right: 0; }
+.cmp-fila { display: flex; align-items: center; gap: var(--sp-2); height: 100%; padding: 0 var(--sp-3); font-size: var(--fs-sm); border-bottom: 1px solid var(--borde-suave); min-width: 0; }
+.cmp-fila > :not(.cmp-tema) { white-space: nowrap; flex-shrink: 0; }
+.cmp-tema { flex: 1; }
+.cmp-cabeza { background: var(--superficie-2); gap: var(--sp-3); }
+.cmp-archivo { padding-left: var(--sp-5); }
+.cmp-hora { min-width: 3.2em; }
+.cmp-puesto { min-width: 2.5em; text-align: right; }
 /* Ajustes: el renglón de comparar por el sonido */
 .ajuste-renglon { display: flex; flex-direction: column; gap: var(--sp-1); }
 

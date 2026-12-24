@@ -217,7 +217,7 @@ export function decide(g: AlbumGroup, lists: Tracklist[], choice: string | null,
   const bigger = !best.missing.length ? good.filter((o) => o.distinct === best.distinct && o.list.tracks.length > best.list.tracks.length).sort((a, b) => b.list.tracks.length - a.list.tracks.length)[0] : undefined
   return {
     ...base, status: doubt ? 'elegir' : best.missing.length ? 'faltan' : 'completo', edition: editionOf(best), manual: !!chosen,
-    missing: missingOf(best, g), repeated: best.repeated, extra: best.extra.map((t) => t.rel), options: (good.length ? good : [best]).map(editionOf),
+    missing: missingOf(best, g), lista: best.list.tracks.map((t) => t.title), repeated: best.repeated, extra: best.extra.map((t) => t.rel), options: (good.length ? good : [best]).map(editionOf),
     bigger: bigger ? { edition: editionOf(bigger), more: bigger.list.tracks.length - best.list.tracks.length } : null,
   }
 }

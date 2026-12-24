@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { transaction, type Db } from './db'
 import { kindFor, type Rule } from './collections'
-import { OpJournal } from './journal'
+import { OpJournal, retenido } from './journal'
 import { checkOrThrow } from './ops/run'
 import type { CarpetaPapelera, HistoryEntry, PurgeResult, TrashFolder, TrashSummary, TrashUsage } from '@paila/shared/types'
 import { cant, idioma, textos } from '@paila/shared/idioma'
@@ -30,6 +30,10 @@ const T = textos({
   respaldos: { es: 'Respaldos que mandaste a la papelera (se recuperan desde Configuración → Respaldos)', en: 'Backups you sent to the trash (they can be recovered from Settings → Backups)' },
   noDentro: { es: 'no está dentro de la papelera de PAILA', en: "it isn't inside PAILA's trash" },
   noSeToco: { es: (m: string) => `No se tocó: ${m}`, en: (m: string) => `Not touched: ${m}` },
+  sinTerminar: {
+    es: 'PAILA lo necesita para terminar algo que quedó a medias: vas a poder vaciarlo cuando termine',
+    en: 'PAILA needs it to finish something that was left half done: you can empty it once that is finished',
+  },
   samplePack: { es: 'Es de un sample pack: PAILA no lo borra', en: "It's from a sample pack: PAILA doesn't delete it" },
   fuera: { es: 'fuera de la papelera', en: 'outside the trash' },
   temaPapelera: { es: 'Tema de la papelera', en: 'Track from the trash' },
@@ -43,7 +47,7 @@ const T = textos({
 
 type TrashFolderKind = TrashFolder['kind']
 
-interface RootLike { id: number; path: string; available: boolean; rules: { rel: string; kind: string }[] }
+export interface RootLike { id: number; path: string; available: boolean; rules: { rel: string; kind: string }[] }
 
 const TRASH_DIR = '_PAILA/papelera'
 
@@ -200,14 +204,14 @@ export function markPurged(db: Db, rootId: number, rels: string[], at = new Date
 
 /**
  * Borra DE VERDAD las tandas elegidas (`keys` de `trashUsage`). Se recalcula todo acá: solo se borra lo que sigue estando
- * dentro de `_PAILA/papelera`, archivo por archivo, y nunca algo que sea de un sample pack.
+ * dentro de `_PAILA/papelera`, archivo por archivo, y nunca algo que sea de un sample pack o que haga falta para terminar algo a medias.
  */
 export function purgeTrash(db: Db, roots: () => RootLike[], keys: string[]): PurgeResult {
   const res: PurgeResult = { deleted: 0, bytes: 0, folders: 0, kept: [], failed: [] }
   const wanted = new Set(keys)
   const now = new Date().toISOString()
   const byId = new Map(roots().map((r) => [r.id, r]))
-  const journal = new OpJournal(db)
+  const journal = new OpJournal(db), ocupado = retenido(db, (id) => byId.get(id)?.path ?? null)
   for (const f of trashUsage(db, roots).folders) {
     if (!wanted.has(f.key)) continue
     const root = byId.get(f.rootId)!
@@ -236,6 +240,7 @@ export function purgeTrash(db: Db, roots: () => RootLike[], keys: string[]): Pur
         !!db.prepare("SELECT 1 FROM trash_log t JOIN files x ON x.id = t.file_id WHERE x.root_id = ? AND t.trash_rel = ? AND x.kind = 'produccion'").get(root.id, trashRel)
       if (sample) { res.kept.push({ rel: trashRel, why: T.samplePack }); continue }
       const abs = path.join(dir, ...file.rel.split('/'))
+      if (ocupado.archivo(abs)) { res.kept.push({ rel: trashRel, why: T.sinTerminar }); continue }
       try {
         if (!inside(dir, abs) || fs.lstatSync(abs).isSymbolicLink()) throw new Error(T.fuera)
         fs.unlinkSync(abs)

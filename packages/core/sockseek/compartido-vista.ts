@@ -53,14 +53,16 @@ export function pedidosDe(registro: string): { tema: string; desde: number | nul
 }
 export const subiendoDe = (registro: string): string[] => pedidosDe(registro).map((x) => x.tema)
 
-const mismoDia = (a: number, b: number) => { const x = new Date(a), y = new Date(b); return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate() }
+/** El principio y el final del día de la PC de `ahora` (se calcula una vez: el registro puede tener 100.000 renglones). */
+const diaDe = (ahora: number) => { const d = new Date(ahora); return [new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()] }
 
 /**
- * Arma la vista. `subidas`: el texto de compartir-subidas.log (null: no se pudo leer); `registro`: el de sockseek-servidor.log, solo si el
+ * Arma la vista. `subidas`: el texto de compartir-subidas.log, o ya leído (null: no se pudo leer); `registro`: el de sockseek-servidor.log, solo si el
  * servidor está prendido (null: no hay; el archivo queda de la vez anterior y no dice nada de ahora). `max`: cuántas subidas de hoy se listan (el total cuenta todas).
  */
-export function armarVista(o: { carpeta: string | null; temas: number | null; existe: boolean; subidas: string | null; registro: string | null; ahora: number; max?: number }): VistaCompartido {
-  const deHoy = leerSubidas(o.subidas ?? '').filter((s) => mismoDia(s.fecha, o.ahora) && s.fecha <= o.ahora + 60_000).sort((a, b) => b.fecha - a.fecha)
+export function armarVista(o: { carpeta: string | null; temas: number | null; existe: boolean; subidas: string | Subida[] | null; registro: string | null; ahora: number; max?: number }): VistaCompartido {
+  const [desde, hasta] = diaDe(o.ahora)
+  const deHoy = (Array.isArray(o.subidas) ? o.subidas : leerSubidas(o.subidas ?? '')).filter((s) => s.fecha >= desde && s.fecha < hasta && s.fecha <= o.ahora + 60_000).sort((a, b) => b.fecha - a.fecha)
   return {
     carpetas: o.carpeta ? [{ ruta: o.carpeta, temas: o.temas, existe: o.existe }] : [],
     ahora: o.registro == null ? null : pedidosDe(o.registro).map(({ tema, desde }) => ({ tema, usuario: null, avance: null, desde, esperando: desde != null && o.ahora - desde > ESPERA })),

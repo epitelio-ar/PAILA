@@ -6,6 +6,74 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
      frases cortas que digan qué cambió y para qué sirve, sin jerga ni negritas (si hace falta una palabra técnica,
      explicarla). Lo que no le cambia nada a quien usa PAILA no va. Después: npm run version:subir -- X.Y.Z -->
 
+## 1.1.14 · 24/12/2026: los números coinciden, NAPIA no pierde listas y la onda se ve fluida
+
+- Si usás PAILA sin tu propia clave de AcoustID, desde el 31 de diciembre a las 21 (hora de Argentina) deja de reconocer temas por el sonido. La clave es gratis y se carga una sola vez en Configuración, en «Tu clave personal».
+- «Suenan mal» y «Te faltan» dan el mismo número en todas las pantallas. Antes cada una hacía su propia cuenta.
+- «Te faltan» ya no cuenta temas que tenés, y suma los que faltaban sin estar anotados. Por eso el número puede cambiar.
+- «Para aplicar» cuenta solo lo que elegiste vos. Antes, entrar a Ordenar podía sumarle cambios que propone PAILA.
+- En Mejorar calidad, lo que cambiás se ve al instante. Si la copia nueva también salió mala, el tema vuelve a la lista.
+- Discos completos muestra también los discos que PAILA no encuentra en internet, con los temas que anotaste vos.
+- Con «Alta fidelidad», la onda y la grilla se mueven tan fluidas como con la salida normal.
+- Mientras arrastrás la grilla, el tema se frena. Al soltarla sigue desde ahí.
+- Con «Alta fidelidad», si saltás a otra parte en pausa ya no hay que apretar play dos veces.
+- Se pueden aplicar cambios al tema que está sonando sin que PAILA se trabe. Con «Alta fidelidad», la música se calla mientras dura y vuelve en el mismo segundo.
+- «Ver qué está haciendo» dice en qué paso va el Aplicar y cuántos cambios faltan.
+- La imagen de la carpeta de un disco sale de la tapa que ya tienen sus temas, y no de otra edición.
+- Una tapa que falla una vez se vuelve a probar. Antes el tema quedaba como si no tuviera.
+- Un archivo dañado o un disco que no responde ya no dejan a PAILA esperando para siempre.
+- Si PAILA no puede terminar algo que quedó a medias, te avisa y dice por qué. Mientras tanto no deja tocar ese tema, y vaciar la papelera no borra lo que todavía necesita.
+- NAPIA ya no pierde una lista, el historial ni los ajustes si se corta la conexión, se cierra en el momento justo o un archivo está ocupado.
+- Una lista que falla ya no queda «en curso» para siempre: dice el motivo y se puede reintentar o sacar.
+- Si pedís el mismo tema de dos discos, NAPIA baja los dos. El segundo aparece en otra lista, con «(otro disco)» en el nombre.
+- NAPIA busca la versión que pedís. Antes cambiaba los temas en vivo o demos por la de estudio sin avisar. Ahora eso es una opción, «Buscar la de estudio en vez de la pedida», y viene apagada.
+- Retomar un disco que se había cortado ya no deja temas repetidos en la Bandeja.
+- Si un archivo que bajó NAPIA por dentro no es música, lo aparta en «descartados», te avisa y busca otra copia. Si no lo pudo revisar, lo dice.
+- Seguridad: para leer tu música, PAILA abre solo formatos de música y tapas. Un archivo disfrazado de tema ya no puede hacer que se conecte a internet. También se actualizó Electron, la base del programa.
+- Antes de actualizar sus datos a una versión nueva, PAILA guarda una copia en la carpeta de respaldos.
+
+## 1.1.13 · 23/12/2026: la barra de arriba aplica solo lo que muestra, y deshacer anda aunque hayas borrado para siempre
+
+- La barra de arriba ahora aplica, descarta y borra solo lo que muestra. Antes, fuera de Ordenar, el botón Aplicar se llevaba también lo que Ordenar había propuesto sola y vos no habías elegido; con «Borrar definitivo» tildado podía borrar más archivos de los que decía.
+- «Descartar todo» descarta solo lo que está en «Para aplicar». Lo que propone Ordenar, lo que falló y lo que destildaste tienen cada uno su botón.
+- Si la lista cambió entre que la viste y que apretaste Aplicar, o mientras se aplicaba, PAILA no toca ese renglón y te avisa para que lo mires de nuevo.
+- Deshacer un Aplicar en el que borraste algo para siempre ahora anda: PAILA deshace todo lo demás y antes te dice cuántos archivos no vuelven. Antes el Historial quedaba trabado.
+- Si cancelás un Aplicar con «Borrar definitivo» tildado, no se borra nada para siempre: lo que ya fue a la papelera queda ahí y un cartel te lo dice.
+- El resumen de cada Aplicar dice cuántos archivos se borraron para siempre, en vez de decir que fueron a la papelera.
+- Lo que elegiste a mano y después descartaste ya no vuelve a aparecer como elegido.
+- Duplicados, Carpetas, Tapas, Espacio y ZIP y RAR dicen «ya está en lo que vas a aplicar» solo de lo que la barra va a aplicar. Lo que propuso Ordenar lleva la etiqueta «Lo propone Ordenar» y se puede sumar con un botón.
+- Lo que aceptás en Track ID queda en «Para aplicar».
+- El aviso del respaldo, en la pregunta de Aplicar, cuenta solo los archivos que ese Aplicar va a escribir.
+
+## 1.1.12 · 22/12/2026: la contraseña de Soulseek cifrada, el historial de lo que compartís y el avance de un disco entero
+
+- NAPIA ahora guarda la contraseña de Soulseek cifrada con tu cuenta de Windows, en vez de dejarla escrita en un archivo. Si la cuenta la creó NAPIA, lo hace sola: la primera vez que la abrís la guarda cifrada y la vez siguiente la saca del archivo. Si pusiste tu propia cuenta, te pregunta una sola vez.
+- NAPIA tiene una pantalla nueva, «Qué se llevan de tu carpeta», a la que se entra desde Compartir: el historial de cada tema que alguien terminó de bajarse, día por día, los más bajados y la lista de lo que compartís ahora, con buscador.
+- Ese historial ya no se borra con el tiempo: antes NAPIA iba borrando lo más viejo.
+- Si marcás una carpeta como privada en PAILA con NAPIA abierta, NAPIA deja de compartirla sola: pausa las subidas y reinicia la conexión en menos de un minuto. Si está bajando algo, espera a que termine, y mientras tanto nadie puede bajarse nada tuyo. Antes la seguía compartiendo hasta que cerrabas y abrías NAPIA.
+- Al bajar un disco o una carpeta entera, NAPIA muestra el avance archivo por archivo. Antes la pantalla parecía frenada hasta el final.
+- El Inicio de PAILA dice cuánto ocupa la papelera y cuántos archivos no tienen otra copia, y ya no invita a vaciarla: el botón lleva a ver qué hay adentro.
+- El aviso de la clave personal de AcoustID aparece también en «Disco, año y pista» y en la Bandeja.
+- La barra de Aplicar, en Ordenar, quedó más limpia: el botón arriba a la derecha, y el aviso de lo que no tiene otra copia sale solo cuando tildás «Borrar definitivo».
+
+## 1.1.11 · 22/12/2026: Completar desde internet ya no toma datos de otro artista
+
+- Cuando PAILA reconoce un tema por el sonido, ahora solo toma el disco, el año y el número de pista de grabaciones del mismo artista y que duren parecido. Antes podía tomar los de una canción de otro artista que se llama igual.
+- El año original tampoco sale ya de una canción de otro artista.
+- Si te había quedado una propuesta sin tildar que venía de una canción de otro artista, PAILA la saca sola de los cambios pendientes la próxima vez que Ordenar busque en internet. Lo que tildaste o cambiaste a mano no se toca.
+- PAILA prefiere no proponer antes que proponer algo ajeno: a algunos temas les va a proponer menos que antes.
+- Lo que ya quedó escrito en tus archivos no se corrige solo con esta versión.
+
+## 1.1.10 · 21/12/2026: la papelera te dice qué hay adentro antes de vaciarla
+
+- Vaciar papelera ahora muestra qué hay, separado por de dónde vino: las versiones tuyas que PAILA cambió por otra, los temas que sacaste vos, las copias repetidas y lo demás, con cuántos archivos son y cuánto ocupan.
+- Al lado de cada parte dice cuántos archivos no tienen ninguna otra copia en tu música. Eso arranca sin tildar: no se borra si no lo elegís.
+- Si elegís algo que no tiene otra copia, un aviso dice cuántos archivos no vuelven más y cuántos renglones del Historial ya no vas a poder deshacer.
+- Podés vaciar solo una parte, por ejemplo las copias repetidas, y dejar el resto.
+- Si no hay nada que se pierda, vaciar sigue siendo un solo paso.
+- PAILA es cauta: una copia repetida en otro formato (un MP3 y un FLAC del mismo tema) todavía cuenta como sin otra copia.
+- «Borrar definitivo», al aplicar cambios, también avisa cuántos temas no tienen otra copia.
+
 ## 1.1.9 · 18/12/2026: la pantalla de cada disco, la Bandeja sin discos partidos y una onda fluida
 
 - Tocar un disco en cualquier lado (la tabla, la ficha, Escuchando, el menú de un tema, el Inicio) abre su pantalla: la tapa, el año, la duración, la nota, sus temas en orden y las pistas que faltan, con botones para escucharlo, sumarlo a la cola, hacer una playlist o verlo en Tu música.

@@ -5,7 +5,10 @@
 // PAILA ya tiene en su base (el autor, 14/12: «el recuadro es raro e incómodo ahí»), si se pueden abrir; si no, la que cargues en
 // Ajustes › Avanzado (ui/src/ClaveAcoustid.tsx: un renglón, nunca un recuadro en la pantalla principal), cifrada con la cuenta del
 // sistema (core/datos/cofre.ts) en napia.json. Sin ninguna, desde esa fecha no se le pregunta y se sigue como sin clave (D209b).
-// El valor de una clave nunca se muestra ni se anota.
+// El valor de una clave nunca se muestra ni se anota, y nunca se escribe sin cifrar: si el sistema no deja cifrar, vale hasta
+// cerrar NAPIA y la pantalla lo dice (`sinGuardar`; E153, 22/12).
+// Las claves se abren después de «ready»: antes, Electron contesta que no se puede cifrar y abrir falla (probado el 22/12: la
+// clave personal se veía como si no estuviera durante toda la sesión).
 import { app, safeStorage, shell } from 'electron'
 import { appDataDe } from '@paila/shared/appdata'
 import { DatabaseSync } from 'node:sqlite'
@@ -13,10 +16,11 @@ import fs from 'node:fs'
 import { pailaDbCandidates } from '@paila/core/sockseek/paila'
 import { AcoustId } from '@paila/core/online/sources'
 import { DONDE_CLAVE_USUARIO, claveParaBuscar, faltaClaveUsuario } from '@paila/core/online/acoustid'
-import { abrir, sellar } from '@paila/core/datos/cofre'
+import { abrir, abrirGuardado, guardarSellado, type LugarSellado } from '@paila/core/datos/cofre'
 import { leerAjuste } from '@paila/core/datos/ajustes'
 import type { Db } from '@paila/core/db'
 import type { EstadoClaveAcoustid } from '@paila/shared/napia'
+import type { Ajustes } from './ajustes'
 import { pedido } from './pedidos'
 import { esElPedido } from '@paila/core/sockseek/huella'
 import { agente } from '@paila/core/online/agente'
@@ -40,6 +44,8 @@ export function huellaTuya(id: number): string | null {
 
 /** La clave personal de AcoustID, ya abierta (null: no hay). La abre `registerClaveAcoustid` al arrancar. */
 let usuario: string | null = null
+/** La clave personal vale solo en memoria: no se pudo cifrar, así que no está en napia.json. */
+let sinGuardar = false
 /** Las claves de AcoustID que PAILA ya tiene (su base, solo lectura; las mismas claves que usa ella). null: no hay o no se pudieron abrir. */
 let dePaila: { app: string | null; usuario: string | null } = { app: null, usuario: null }
 async function clavesDePaila(): Promise<typeof dePaila> {
@@ -65,22 +71,22 @@ export async function reconocer(huella: string, duracion: number, fila: { artist
   return esElPedido(await ac.cliente.lookup(huella, duracion), fila.artist, fila.title)
 }
 
-type Guardado = Record<string, unknown> & { acoustidUsuario?: string }
+type Guardado = { acoustidUsuario?: string | null }
 /** El campo de la clave personal de AcoustID: guardar, sacar, probar y abrir la página donde se saca (gratis). */
-export function registerClaveAcoustid({ load, save }: { load: () => Guardado; save: (s: Guardado) => void }) {
-  listo = (async () => {
-    try {
-      const r = await abrir(safeStorage, load().acoustidUsuario)
-      usuario = r.valor
-      if (r.guardarDeNuevo) save({ ...load(), acoustidUsuario: r.guardarDeNuevo })
-    } catch { usuario = null }
+export function registerClaveAcoustid({ load, cambiar }: Ajustes): { releer: () => void } {
+  const lugar: LugarSellado = { leer: () => (load() as Guardado).acoustidUsuario, guardar: (s) => cambiar({ acoustidUsuario: s }), sacar: () => cambiar({ acoustidUsuario: null }) }
+  // después de «ready»: antes, safeStorage no abre nada (registerClaveAcoustid corre antes: main.ts)
+  const abrirla = async () => {
+    // lo que estaba sin cifrar y no se puede cifrar sale de napia.json y vale por esta vez (cofre.ts)
+    try { const r = await abrirGuardado(safeStorage, lugar); usuario = r.valor; sinGuardar = r.soloMemoria } catch { usuario = null }
     dePaila = await clavesDePaila().catch(() => ({ app: null, usuario: null }))
-  })()
-  const estado = async (): Promise<EstadoClaveAcoustid> => { await listo; return { hayDeFabrica: !!appKey(), propia: !!usuario, dePaila: !!dePaila.usuario, falta: faltaClaveUsuario(appKey(), userKey()) } }
+  }
+  listo = app.whenReady().then(abrirla)
+  const estado = async (): Promise<EstadoClaveAcoustid> => { await listo; return { hayDeFabrica: !!appKey(), propia: !!usuario, dePaila: !!dePaila.usuario, falta: faltaClaveUsuario(appKey(), userKey()), ...(usuario && sinGuardar ? { sinGuardar: true } : {}) } }
   pedido('napia:claveAcoustid', estado)
   pedido('napia:ponerClaveAcoustid', async (_e, v: string | null): Promise<EstadoClaveAcoustid & { ok?: boolean; error?: 'formato' | 'noAcepta' | 'sinInternet' }> => {
     await listo
-    if (v == null) { const s = load(); delete s.acoustidUsuario; save(s); usuario = null; return estado() }
+    if (v == null) { lugar.sacar(); usuario = null; sinGuardar = false; return estado() }
     const k = String(v).trim()
     if (!/^[\w-]{6,64}$/.test(k)) return { ...(await estado()), ok: false, error: 'formato' }
     // se prueba antes de guardar: si AcoustID no la acepta, no se guarda (sin internet, se guarda igual y se avisa)
@@ -91,9 +97,11 @@ export function registerClaveAcoustid({ load, save }: { load: () => Guardado; sa
       catch (e) { error = /fetch failed|ENOTFOUND|ECONN|network|timeout/i.test((e as Error).message) ? 'sinInternet' : 'noAcepta' }
     }
     if (error === 'noAcepta') return { ...(await estado()), ok: false, error }
-    save({ ...load(), acoustidUsuario: await sellar(safeStorage, k) })
+    // sin cifrado no se guarda nada, y tampoco queda la de antes (volvería sola al abrir NAPIA de nuevo)
+    sinGuardar = !(await guardarSellado(safeStorage, lugar, k))
     usuario = k
     return { ...(await estado()), ok: true, ...(error ? { error } : {}) }
   })
   pedido('napia:abrirPaginaAcoustid', () => { void shell.openExternal(DONDE_CLAVE_USUARIO) })
+  return { releer: () => { listo = listo.then(abrirla) } } // los ajustes estaban tomados al abrir y recién ahora se leyeron
 }

@@ -3,7 +3,8 @@
 // userData/onda-fina/ (unos 150 kB por tema) y se arma de a uno: tarda un par de segundos la primera vez.
 import fs from 'node:fs'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
+import { motivo } from '@paila/core/freno'
+import { lanzarFfmpeg } from '@paila/core/sinavance'
 import { picosDe, type OndaFina } from '@paila/shared/onda-fina'
 
 const SR = 11025 // alcanza para separar los agudos (hasta 5 kHz); a 4 kHz solo había graves y total
@@ -15,14 +16,14 @@ const deAUno = <T>(f: () => Promise<T>): Promise<T> => { const p = cola.then(f, 
 /** El audio en mono a 11 kHz, como enteros de 16 bits (por stdout, sin archivo intermedio). */
 function pcm(ffmpeg: string, file: string): Promise<Int16Array> {
   return new Promise((resolve, reject) => {
-    const p = spawn(ffmpeg, ['-v', 'error', '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', String(SR), '-f', 's16le', 'pipe:1'], { windowsHide: true })
+    const p = lanzarFfmpeg(ffmpeg, ['-v', 'error', '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', String(SR), '-f', 's16le', 'pipe:1'], reject, { apuro: true })
     const partes: Buffer[] = []
     let err = ''
     p.stdout.on('data', (b: Buffer) => partes.push(b))
     p.stderr.on('data', (b: Buffer) => { err += b.toString() })
     p.on('error', reject)
     p.on('close', (code) => {
-      if (code !== 0) return reject(new Error(err.trim().split('\n').pop() || `ffmpeg ${code}`))
+      if (code !== 0) return reject(new Error(motivo(err, `ffmpeg ${code}`)))
       const todo = Buffer.concat(partes)
       resolve(new Int16Array(todo.buffer.slice(todo.byteOffset, todo.byteOffset + (todo.length & ~1))))
     })

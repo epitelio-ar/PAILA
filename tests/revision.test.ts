@@ -17,11 +17,16 @@ import { Playlists } from '@paila/core/playlists'
 import { guardarRepetidos } from '@paila/core/repetidos-guardados'
 import { aplicarTodo, paraAplicar } from '@paila/core/aplicar'
 import { leerRevision } from '@paila/core/revision'
-import { armarCarpetas, armarRepetidos, decidir, delNombre, elegirCarpetas, modoCarpetas } from '@paila/core/revision-armar'
+import { armarCarpetas, armarRepetidos, armarRevision, decidir, delNombre, elegirCarpetas, modoCarpetas } from '@paila/core/revision-armar'
 import { apagar, claveCambio, claveProp, sumadoAMano } from '@paila/core/revision-apagados'
 import { proponerMover, proponerPapelera } from '@paila/core/propuestas'
-import { esDeOrdenar, type DupGroup, type DupItem } from '@paila/shared/types'
-import { aparteDeOrdenar, idsDeOrdenar } from '../apps/paila/ui/src/ordenarAplicar'
+import { vaEnOrdenar, type DupGroup, type DupItem } from '@paila/shared/types'
+import { aparteDeOrdenar, elegidosEnOrdenar, idsDeOrdenar } from '../apps/paila/ui/src/ordenarAplicar'
+import { loQueAplicaLaBarra } from '../apps/paila/ui/src/aplicarOpciones'
+import { refreshDjTags } from '@paila/core/djtag'
+import { writeTags } from '@paila/core/tagio'
+import { tidy, toProposals } from '@paila/core/tidy'
+import { DEFAULT_PROFILE, rulesOf } from '@paila/shared/tidy-profiles'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 const REGLA = { rule: '%artista%/%año% - %album%/%n% - %titulo%', dest: 'Biblioteca' } // idioma-ok: la regla y la carpeta de fábrica
@@ -164,10 +169,13 @@ describe('lo destildado en Ordenar y sumado a mano desde otra pantalla', () => {
 
   it('las pantallas que suman a mano lo avisan (Duplicados, Organizar, la ficha, acciones, Arreglar nombres, internet y géneros)', () => {
     const ipc = (f: string) => fs.readFileSync(`apps/paila/electron/ipc/${f}`, 'utf8')
-    expect(ipc('aplicar.ts')).toMatch(/proponerPapelera\(db, items[^\n]*\n\s*sumadoAMano\(db, \{ papelera:/)
-    expect(ipc('aplicar.ts')).toMatch(/sumadoAMano\(db, \{ mover:/)
+    // Duplicados y Organizar, lo que devolvió proponer (lo que entró a la lista): tests/elegido-lo-que-entro.test.ts
+    expect(ipc('aplicar.ts')).toMatch(/const entraron = proponerPapelera\(db, items[^\n]*\n\s*sumadoAMano\(db, \{ papelera: entraron \}\)/)
+    expect(ipc('aplicar.ts')).toMatch(/const entraron = proponerMover\(db, [^\n]*\n\s*sumadoAMano\(db, \{ mover: entraron \}\)/)
     expect(ipc('tags.ts').match(/sumadoAMano\(lib\.db, \{ cambios:/g)?.length).toBe(6)
-    expect(ipc('genres.ts')).toMatch(/sumadoAMano\(c\.lib\.db, \{ cambios: items \}\)/)
+    expect(ipc('genres.ts')).toMatch(/sumadoAMano\(c\.lib\.db, \{ cambios: c\.changes\.armados \}\)/)
+    // y anotan lo que de verdad quedó armado, no todo lo pedido: lo retenido o salteado no se elige (tests/elegido-a-mano.test.ts)
+    expect(ipc('tags.ts').match(/sumadoAMano\(lib\.db, \{ cambios: changes\.armados \}\)/g)?.length).toBe(6)
   })
 })
 
@@ -232,10 +240,11 @@ describe('los dos números de «Ordenar todo»: el de la pantalla y el de la bar
     b.changes.stage([dos], 'title', 'Dos (vivo)')
     b.changes.stage([tres], 'title', 'Tres!')
     apagar(b.lib.db, [claveCambio(tres, 'title')]) // destildado: no lo cuenta ninguno de los dos
-    // lo que no es de Ordenar (viene de Sonido y de las herramientas de DJ): el BPM y el tono del tag
+    // lo que no es de Ordenar y la persona eligió en otra pantalla (Arreglar nombres, las herramientas de DJ): el BPM y el tono del tag
     const otro = b.lib.db.prepare('INSERT INTO pending_changes (file_id, field, before, after, created_at) VALUES (?, ?, ?, ?, ?)')
     otro.run(uno, 'bpm', '120', '128', new Date().toISOString())
     otro.run(dos, 'key', null, '8A', new Date().toISOString())
+    sumadoAMano(b.lib.db, { cambios: [{ id: uno, field: 'bpm' }, { id: dos, field: 'key' }] })
 
     const barra = paraAplicar(b.lib.db, b.changes).filter((c) => !c.error)
     const pantalla = b.leer()
@@ -244,13 +253,63 @@ describe('los dos números de «Ordenar todo»: el de la pantalla y el de la bar
     expect(aparte.map((c) => c.field).sort()).toEqual(['bpm', 'key'])
     expect(barra).toHaveLength(pantalla.listos + aparte.length)
     // el botón de la pantalla aplica justo lo que la barra deja de mostrar ahí
-    expect(barra.filter((c) => esDeOrdenar(c.field)).map((c) => c.id).sort()).toEqual(idsDeOrdenar(pantalla).sort())
+    expect(barra.filter((c) => vaEnOrdenar(c)).map((c) => c.id).sort()).toEqual(idsDeOrdenar(pantalla).sort())
   }, 60_000)
+})
+
+describe('pasar por Ordenar no cambia «Para aplicar» (E206, recorrido del 24/12)', () => {
+  // La barra decía 16 (todo elegido a mano) y, con solo entrar y salir de Ordenar, pasó a 25: los 9 de más eran BPM «0» que el paso
+  // de tags de DJ de los nombres propone borrar. Ordenar no los mostraba en ningún grupo y la barra los contaba como elegidos.
+  it('el BPM imposible que Ordenar propone borrar va con lo de Ordenar, a la vista y tildable; la barra sigue con lo elegido', async () => {
+    b = await armar([
+      ['A/uno.mp3', { artist: 'La Renga', title: 'Uno' }, 300],
+      ['A/dos.mp3', { artist: 'La Renga', title: 'Dos' }, 500],
+      ['A/tres.mp3', { artist: 'La Renga', title: 'Tres' }, 700],
+    ])
+    const { lib, changes, organizer } = b, db = lib.db
+    const [uno, dos, tres] = [b.id('A/uno.mp3'), b.id('A/dos.mp3'), b.id('A/tres.mp3')]
+    const pathOf = (i: number) => lib.trackPath(i)
+    writeTags(pathOf(uno)!, { bpm: '0' }); writeTags(pathOf(dos)!, { key: '?' })
+    await lib.scan()
+    await refreshDjTags(db, pathOf)
+    // lo que la persona eligió: un género, en la ficha
+    changes.stage([tres], 'genre', 'Rock', 'mano')
+    sumadoAMano(db, { cambios: changes.armados })
+    const lista = () => paraAplicar(db, changes)
+    const barra = () => loQueAplicaLaBarra(lista()).map((p) => `${p.field} ${p.rel}`).sort()
+    expect(barra()).toEqual(['genre A/tres.mp3'])
+
+    // entra a Ordenar: PAILA arma sola lo que puede (ipc/ordenar.ts), con el paso que borra el BPM y el tono imposibles
+    const entrar = () => armarRevision({ db, changes, organizer, pathOf, reglas: rulesOf(DEFAULT_PROFILE) })
+    entrar()
+    const dj = lista().filter((p) => p.field === 'bpm' || p.field === 'key')
+    expect(dj.map((p) => `${p.sola ? 'sola' : 'elegido'} ${p.field} ${p.before}→${p.after ?? '∅'}`).sort()).toEqual(['sola bpm 0→∅', 'sola key ?→∅'])
+    expect(barra()).toEqual(['genre A/tres.mp3']) // la barra no cambia sola
+    // y Ordenar los muestra, tildados, y los cuenta en lo que propone: el mismo número que «Ordenar propone N» de las barras
+    const r = b.leer(), filas = Object.values(r.grupos).flat()
+    expect(r.grupos.nom.filter((f) => f.campo === 'bpm' || f.campo === 'key').map((f) => [f.campo, f.on, f.aMano ?? false]).sort()).toEqual([['bpm', true, false], ['key', true, false]])
+    expect(r.listos - elegidosEnOrdenar(r)).toBe(lista().filter((p) => p.sola && !p.error).length)
+    // todo renglón de la lista está en un solo lado: lo que aplica el botón de Ordenar o lo que lleva la barra ahí; nada se aplica sin verse
+    const aparte = aparteDeOrdenar(lista())
+    expect([...idsDeOrdenar(r), ...aparte.map((p) => p.id)].sort()).toEqual(lista().map((p) => p.id).sort())
+    expect(lista().filter((p) => p.sola).every((p) => filas.some((f) => f.id === p.id))).toBe(true)
+    // destildarlo en Ordenar lo saca de lo que se aplica, como cualquier otro
+    apagar(db, [claveCambio(uno, 'bpm')])
+    expect(b.leer().grupos.nom.find((f) => f.campo === 'bpm')?.on).toBe(false)
+    apagar(db, [claveCambio(uno, 'bpm')], false)
+
+    // si la persona lo pide en Arreglar nombres (ipc/tags.ts, tidy:stage), ya es suyo: pasa a la barra y se queda aunque vuelva a Ordenar
+    changes.stageMany(toProposals(tidy(db, ['djtags'], pathOf).changes))
+    sumadoAMano(db, { cambios: changes.armados })
+    expect(barra()).toEqual(['bpm A/uno.mp3', 'genre A/tres.mp3', 'key A/dos.mp3'])
+    entrar()
+    expect(barra()).toEqual(['bpm A/uno.mp3', 'genre A/tres.mp3', 'key A/dos.mp3'])
+  }, 90_000)
 })
 
 describe('lo que Ordenar arma sola no es «Para aplicar» (recorrido del 11/12)', () => {
   // Con solo entrar a Ordenar, todas las pantallas pasaban a decir «Para aplicar: 487 en 487 temas» sin que nadie eligiera nada.
-  it('va marcado `sola` hasta que la persona lo elige a mano en otra pantalla; lo que no es de Ordenar nunca', async () => {
+  it('va marcado `sola` hasta que la persona lo elige a mano en otra pantalla, sea el dato que sea', async () => {
     b = await armar([
       ['A/uno.mp3', { artist: 'La Renga', title: 'Uno' }, 300],
       ['B/dos.mp3', { artist: 'La Renga', title: 'Dos' }, 500],
@@ -262,11 +321,17 @@ describe('lo que Ordenar arma sola no es «Para aplicar» (recorrido del 11/12)'
     b.changes.stageMany([{ id: dos, field: 'title', value: 'Dos (vivo)' }])
     b.lib.db.prepare('INSERT INTO pending_changes (file_id, field, before, after, created_at) VALUES (?, ?, ?, ?, ?)').run(uno, 'bpm', '120', '128', new Date().toISOString())
     const lista = () => Object.fromEntries(paraAplicar(b!.lib.db, b!.changes).map((c) => [c.field, c.sola === true]))
-    expect(lista()).toEqual({ papelera: true, mover: true, title: true, bpm: false })
+    // el BPM no es un dato «de Ordenar», pero nadie lo eligió: también es de lo que propone PAILA, y Ordenar lo muestra (E206)
+    expect(lista()).toEqual({ papelera: true, mover: true, title: true, bpm: true })
+    expect(b.leer().listos).toBe(4)
     // la persona lo elige en Duplicados y en Arreglar nombres: ya es suyo
     sumadoAMano(b.lib.db, { papelera: [copia], cambios: [{ id: dos, field: 'title' }] })
-    expect(lista()).toEqual({ papelera: false, mover: true, title: false, bpm: false })
+    expect(lista()).toEqual({ papelera: false, mover: true, title: false, bpm: true })
     // la pantalla de Ordenar sigue contando todo lo suyo, lo haya elegido alguien o no
+    expect(b.leer().listos).toBe(4)
+    // y el BPM, cuando lo elige en su pantalla, pasa a la barra de arriba y sale de la de Ordenar
+    sumadoAMano(b.lib.db, { cambios: [{ id: uno, field: 'bpm' }] })
+    expect(lista()).toEqual({ papelera: false, mover: true, title: false, bpm: false })
     expect(b.leer().listos).toBe(3)
   }, 60_000)
 })

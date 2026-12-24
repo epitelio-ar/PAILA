@@ -4,11 +4,12 @@ import { anotarFalla } from './fallas'
 import path from 'node:path'
 import fs from 'node:fs'
 import type { CollectionKind, ScanStatus } from '@paila/shared/types'
-import { listed, transaction } from './db'
+import { huellaVigente, listed, transaction } from './db'
 import { kindFor } from './collections'
 import { walkAudio } from './files'
 import { findFfmpeg, probe, type ProbeResult } from './probe'
 import { pcmHash } from './audiohash'
+import { SinAvance } from './sinavance'
 import type { Library } from './library'
 import { anotadorDeVistos } from './vistos'
 import { syncArchives, type FoundArchive } from './archives'
@@ -34,6 +35,10 @@ const T = textos({
   ilegibles: {
     es: 'hubo carpetas que no se pudieron leer: ahí no se marcó nada como desaparecido',
     en: "some folders couldn't be read: nothing in them was marked as missing",
+  },
+  aDestiempo: {
+    es: (n: number, uno: string) => `${n === 1 ? `«${uno}» no se pudo leer a tiempo` : `${num(n)} archivos no se pudieron leer a tiempo (entre ellos «${uno}»)`}: el archivo o el disco dejó de responder. PAILA vuelve a probar en el próximo escaneo.`,
+    en: (n: number, uno: string) => `${n === 1 ? `«${uno}»` : `${num(n)} files (one of them «${uno}»)`} couldn't be read in time: the file or the drive stopped responding. PAILA tries again on the next scan.`,
   },
   detenido: {
     es: (n: number, de: number) => `Escaneo detenido: ${num(n)} de ${num(de)} leídos (lo leído quedó guardado)`,
@@ -125,20 +130,20 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
     const missingBySize = new Map<number, { id: number; duration: number | null }[]>()
     const missingSound: { id: number; duration: number; md5: string }[] = []
     for (const r of lib.db.prepare(`SELECT f.id, f.size, f.duration,
-        CASE WHEN a.audio_size = f.size AND ABS(a.audio_mtime - f.mtime) < 1 THEN a.audio_md5 END AS md5
+        CASE WHEN ${huellaVigente('a', 'f')} THEN a.audio_md5 END AS md5
         FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE f.missing_at IS NOT NULL AND f.trashed_at IS NULL`).all() as { id: number; size: number; duration: number | null; md5: string | null }[]) {
       missingBySize.set(r.size, [...(missingBySize.get(r.size) ?? []), r])
       if (r.md5 && r.duration != null) missingSound.push({ id: r.id, duration: r.duration, md5: r.md5 })
     }
     let ffmpeg: string | null | undefined
-    /** ¿Es un desaparecido con otro tamaño? Misma duración (±0,05 s) y el mismo audio decodificado. */
+    /** ¿Es un desaparecido con otro tamaño? Misma duración (±0,05 s) y el mismo audio decodificado. Tira `SinAvance` si dejó de responder. */
     const soundTwin = async (abs: string, duration: number): Promise<number | null> => {
       const near = missingSound.filter((c) => !taken.has(c.id) && Math.abs(c.duration - duration) < 0.05)
       if (!near.length) return null
       if (ffmpeg === undefined) ffmpeg = findFfmpeg()
       if (!ffmpeg) return null
       let md5: string
-      try { md5 = await pcmHash(ffmpeg, abs) } catch (e) { anotarFalla('comparar el sonido de un archivo que reapareció (escaneo)', e); return null }
+      try { md5 = await pcmHash(ffmpeg, abs) } catch (e) { if (e instanceof SinAvance) throw e; anotarFalla('comparar el sonido de un archivo que reapareció (escaneo)', e); return null }
       const same = near.filter((c) => c.md5 === md5)
       return same.length === 1 && !taken.has(same[0].id) ? same[0].id : null
     }
@@ -169,6 +174,9 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
       transaction(lib.db, () => { for (const save of batch) save() })
     }
 
+    // Lo que dejó de responder mientras se leía (core/sinavance.ts) no se anota: ni con error ni como un tema nuevo (podría ser uno
+    // desaparecido que no se llegó a comparar). El próximo escaneo lo encuentra igual que ahora y lo vuelve a leer.
+    const aDestiempo: string[] = []
     let next = 0
     const worker = async () => {
       while (next < todo.length && !lib.cancel) {
@@ -178,13 +186,15 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
         lib.status.current = t.abs
         let m: Partial<ProbeResult> = {}
         let error: string | null = null
-        try { m = await probe(ffprobe, t.abs) } catch (e) { error = errorLegible((e as Error).message); lib.status.errors++ }
+        try { m = await probe(ffprobe, t.abs) } catch (e) { if (e instanceof SinAvance) { aDestiempo.push(t.rel); continue }; error = errorLegible((e as Error).message); lib.status.errors++ }
         // ¿Es un tema desaparecido con otro nombre? Mismo tamaño exacto y misma duración: se reconecta (no se duplica).
         const twin = !known.has(`${t.rootId}|${t.rel}`) && m.duration != null
           ? (missingBySize.get(t.size) ?? []).filter((c) => !taken.has(c.id) && c.duration != null && Math.abs(c.duration - m.duration!) < 0.05)
           : []
         let relinkId = twin.length === 1 ? twin[0].id : null
-        if (relinkId == null && !known.has(`${t.rootId}|${t.rel}`) && m.duration != null && missingSound.length) relinkId = await soundTwin(t.abs, m.duration)
+        if (relinkId == null && !known.has(`${t.rootId}|${t.rel}`) && m.duration != null && missingSound.length) {
+          try { relinkId = await soundTwin(t.abs, m.duration) } catch (e) { if (e instanceof SinAvance) { aDestiempo.push(t.rel); continue }; throw e }
+        }
         if (relinkId != null) { taken.add(relinkId); movedBack++ }
         const row = [
           t.rootId, t.rel, t.size, t.mtime, t.kind, path.extname(t.rel).slice(1).toLowerCase(),
@@ -204,6 +214,7 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
     }
     await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(1, todo.length)) }, worker))
     flush()
+    if (aDestiempo.length) lib.status.warnings.push(T.aDestiempo(aDestiempo.length, path.posix.basename(aDestiempo[0])))
     if (!lib.cancel) {
       lib.status.phase = T.comprimidos
       lib.emit()

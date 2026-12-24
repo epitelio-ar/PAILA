@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react'
 import { Aviso, Boton } from '@paila/diseno'
 import { Icon } from './icons'
 import { n } from './format'
+import { NoVuelven } from './noVuelven'
 import { textos } from '@paila/shared/idioma'
 
 const T = textos({
@@ -15,7 +16,8 @@ const T = textos({
   papelera: { es: 'Van a la papelera de PAILA: se pueden restaurar desde Papelera o el Historial.', en: "They go to PAILA's trash: they can be restored from Trash or History." },
   copias: { es: 'Son copias: tu Música no se toca.', en: "They're copies: your Music isn't touched." },
   nunca: { es: 'Esto no se puede deshacer.', en: 'This cannot be undone.' },
-  borrado: { es: 'Lo borrado definitivo no vuelve. Lo demás se puede deshacer desde el Historial.', en: 'What is deleted for good does not come back. The rest can be undone from History.' },
+  borrado: { es: 'Lo que borres definitivo no vuelve. Lo demás (tags, nombres, carpetas) se puede deshacer desde el Historial, que te dice cuántos archivos no vuelven.', en: "What you delete for good doesn't come back. The rest (tags, names, folders) can be undone from History, which tells you how many files won't come back." },
+  resto: { es: 'Lo demás se puede deshacer desde el Historial.', en: 'The rest can be undone from History.' },
   respaldos: { es: 'Van a la papelera de PAILA: se recuperan desde Configuración → Respaldos hasta que la vacíes. El lugar se libera al vaciarla.', en: "They go to PAILA's trash: they can be recovered from Settings → Backups until you empty it. The space is freed when you empty it." },
   atras: { es: 'Cada archivo vuelve a como estaba antes de esa tanda.', en: 'Each file goes back to how it was before that batch.' },
   escribi: { es: (w: string) => `Para seguir, escribí ${w}`, en: (w: string) => `To go on, type ${w}` },
@@ -30,9 +32,10 @@ const T = textos({
 
 /**
  * Cómo se vuelve atrás lo que se va a hacer (lo dice la pregunta y el resultado). 'atras': es deshacer o restaurar (desde el
- * Historial mismo no tiene sentido decir «se deshace desde el Historial»).
+ * Historial mismo no tiene sentido decir «se deshace desde el Historial»). 'borrado': se va a borrar algo para siempre; eso no vuelve
+ * y lo demás sí se deshace (D229). 'resto': lo mismo en el resultado, cuando ya se dijo cuántos se borraron.
  */
-export type ComoDeshacer = 'historial' | 'papelera' | 'copias' | 'nunca' | 'atras' | 'respaldos' | 'borrado'
+export type ComoDeshacer = 'historial' | 'papelera' | 'copias' | 'nunca' | 'atras' | 'respaldos' | 'borrado' | 'resto'
 
 /** Lo que no se pudo, venga de donde venga (cada pantalla trae su forma: rel, name o nombre). */
 export interface Falla { rel?: string; name?: string; error: string }
@@ -41,15 +44,17 @@ const nombre = (f: Falla) => (f.rel ?? f.name ?? '').split(/[\\/]/).pop() || '�
 /**
  * El botón que toca archivos. Al apretarlo no hace nada todavía: se vuelve la pregunta «¿<pregunta>?» con cómo se deshace,
  * «Sí, hacerlo» y «Cancelar». `palabra`: hay que escribirla para seguir (Vaciar papelera). `aviso`: algo más para leer antes
- * (temas que están en Rekordbox, nombres que van a chocar…).
+ * (temas que están en Rekordbox, nombres que van a chocar…). `noVuelven`: al deshacer o restaurar, cuántos archivos se borraron para
+ * siempre: va arriba del «Sí», no abajo con los detalles.
  */
-export function ConfirmarBoton({ children, pregunta, deshacer, onSi, disabled, aviso, palabra, si, size, variant }: {
+export function ConfirmarBoton({ children, pregunta, deshacer, onSi, disabled, aviso, noVuelven = 0, palabra, si, size, variant }: {
   children: ReactNode
   pregunta: ReactNode
   deshacer: ComoDeshacer
   onSi: () => void
   disabled?: boolean
   aviso?: ReactNode
+  noVuelven?: number
   palabra?: string
   /** El texto del «Sí» (si no, «Sí, hacerlo»). */
   si?: string
@@ -67,7 +72,9 @@ export function ConfirmarBoton({ children, pregunta, deshacer, onSi, disabled, a
   return (
     <div className="confirmar" role="group">
       <span className="confirmar-pregunta">{pregunta}</span>
-      <span className={peligro ? 'confirmar-deshacer peligro' : 'confirmar-deshacer'}>{T[deshacer]}</span>
+      {/* con algo que no vuelve, «cada archivo vuelve a como estaba» no es verdad: lo dice entero el aviso */}
+      {!(noVuelven > 0 && deshacer === 'atras') && <span className={`confirmar-deshacer${deshacer === 'nunca' ? ' peligro' : deshacer === 'borrado' ? ' firme' : ''}`}>{T[deshacer]}</span>}
+      {noVuelven > 0 && <NoVuelven n={noVuelven} />}
       {aviso && <div className="confirmar-aviso">{aviso}</div>}
       {palabra && <input autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={palabra} aria-label={T.escribi(palabra)} title={T.escribi(palabra)} />}
       <Boton variant={peligro ? 'danger' : variant === 'aplicar' ? 'aplicar' : 'primary'} size={size} disabled={disabled || !listo} onClick={() => { setAbierto(false); onSi() }}>{si ?? T.si}</Boton>

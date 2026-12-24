@@ -4,6 +4,7 @@
 // la tapa de adentro dan menos de 6 en 156 de 166 discos cuando son la misma (casi todas menos de 4), y 21 o más cuando es otra
 // (El Círculo, 23,6). Lo usa core/covers.ts.
 import { spawnSync } from 'node:child_process'
+import { conFreno } from './freno'
 
 const SIDE = 16
 /** Hasta cuánto se parecen dos tapas que son la misma (la misma imagen en otro tamaño o con otra compresión). */
@@ -11,7 +12,7 @@ export const SAME_COVER = 12
 
 /** La imagen achicada a 16×16 en color (768 bytes), o null si ffmpeg no la pudo leer. */
 export function thumb(ffmpeg: string, image: Uint8Array): Buffer | null {
-  const r = spawnSync(ffmpeg, ['-v', 'error', '-i', 'pipe:0', '-vf', `scale=${SIDE}:${SIDE}:flags=area`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'],
+  const r = spawnSync(ffmpeg, conFreno(['-v', 'error', '-i', 'pipe:0', '-vf', `scale=${SIDE}:${SIDE}:flags=area`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'], true),
     { input: image, maxBuffer: 1 << 22, windowsHide: true })
   return r.status === 0 && r.stdout?.length === SIDE * SIDE * 3 ? r.stdout : null
 }

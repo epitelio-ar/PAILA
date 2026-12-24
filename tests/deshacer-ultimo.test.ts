@@ -8,6 +8,7 @@ import type { HistoryEntry } from '@paila/shared/types'
 import { ponerIdioma } from '@paila/shared/idioma'
 import { claveDe, cuando, ofrecerDeshacer, puedeDeshacer } from '../apps/paila/ui/src/ChangesBar'
 import { comoDeshacer } from '../apps/paila/ui/src/History'
+import { loUltimoDe } from '../apps/paila/ui/src/loUltimo'
 
 const ROOT = path.join(__dirname, '..')
 const entrada = (e: Partial<HistoryEntry>): HistoryEntry => ({ kind: 'tags', id: 7, at: '2026-10-23T18:05:00', files: 2, summary: 'Se cambió la tapa de 2 temas', undone: false, canUndo: true, whyNot: null, ...e } as HistoryEntry)
@@ -55,6 +56,26 @@ describe('Deshacer lo último', () => {
     expect(ofrecerDeshacer(entrada({}), null, 0, 2)).toBe(null) // solo los que no se pudieron aplicar: su «Sacarlos» se confundiría
     expect(ofrecerDeshacer(entrada({ undone: true }), null, 3)).toBe(null)
     expect(ofrecerDeshacer(entrada({}), claveDe(entrada({})), 3)).toBe(null) // oculto: sigue en el Historial
+  })
+
+  it('después de aplicar con «Borrar definitivo» se ofrece deshacer ese Aplicar; si vaciaste a mano, nada más viejo (D229)', () => {
+    const vaciado = entrada({ kind: 'vaciado', id: 900, canUndo: false }), otro = entrada({ kind: 'aplicar', id: 7 }), aplicar = entrada({ kind: 'aplicar', id: 8, borrados: 1 })
+    // lo borró ese mismo Aplicar: el renglón de arriba es suyo y no lo tapa
+    expect(loUltimoDe([vaciado, aplicar, otro], 8)).toBe(aplicar)
+    expect(puedeDeshacer(loUltimoDe([vaciado, aplicar, otro], 8), null)).toBe(true)
+    // se vació a mano (nadie borró al aplicar, o fue otro Aplicar, más viejo): lo último es eso
+    expect(loUltimoDe([vaciado, aplicar, otro], null)).toBe(vaciado)
+    expect(loUltimoDe([vaciado, aplicar, otro], 7)).toBe(vaciado)
+    // borró al aplicar y DESPUÉS vació a mano: hay dos vaciados arriba, y tampoco se ofrece
+    expect(loUltimoDe([entrada({ kind: 'vaciado', id: 901, canUndo: false }), vaciado, aplicar], 8)?.id).toBe(901)
+    // el Aplicar solo borró: no hay nada que deshacer y no se ofrece
+    expect(puedeDeshacer(loUltimoDe([vaciado, entrada({ kind: 'aplicar', id: 8, canUndo: false })], 8), null)).toBe(false)
+    expect(loUltimoDe([otro, vaciado], 8)).toBe(otro)
+    expect(loUltimoDe([], 8)).toBe(null)
+    // quién borró lo sabe el que aplica, y lo anota antes de volver a leer el Historial
+    const hook = fs.readFileSync(path.join(ROOT, 'apps/paila/ui/src/hooks/useChanges.ts'), 'utf8')
+    expect(hook.indexOf('borro.current = a.batchId')).toBeGreaterThan(0)
+    expect(hook.indexOf('borro.current = a.batchId')).toBeLessThan(hook.indexOf('Promise.all([loadChanges(), afterApply()])'))
   })
 
   it('la papelera se restaura; los tags se deshacen (lo mismo que en el Historial)', () => {

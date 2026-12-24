@@ -98,8 +98,9 @@ describe('lo que ocupaba lugar sin decir nada', () => {
   })
   it('en Carpetas, lo que propuso Ordenar todo lleva a Ordenar todo (arriba no hay un Aplicar)', () => {
     const o = leer('Organize.tsx')
-    expect(o).toMatch(/const deOrdenar = enLista > 0 && pending\.every\(\(p\) => p\.field !== 'mover' \|\| p\.error \|\| p\.sola\)/)
-    expect(o).toMatch(/onGo\('ordenar'\)/)
+    // la cuenta salió a organizarSumado.ts (moverEnLista; probada en tests/organizar-sumado.test.ts): «ordenar» = todo lo que se mueve lo propuso Ordenar sola
+    expect(o).toContain("sumado === 'ordenar'")
+    expect(o).toMatch(/T\.yaEnOrdenar\(n\(enLista\.deOrdenar\)\)[\s\S]{0,80}onGo\('ordenar'\)/)
   })
   it('en una herramienta, la barra trae a la vista el renglón marcado', () => {
     expect(leer('Sidebar.tsx')).toMatch(/if \(!HERRAMIENTAS\.includes\(p\.page\)\) return[\s\S]{0,200}scrollIntoView/)

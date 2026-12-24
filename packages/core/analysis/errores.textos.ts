@@ -10,12 +10,19 @@ export const T = textos({
   noSeLeyo: { es: 'No se pudo leer el audio', en: "Couldn't read the audio" },
   sinMemoria: { es: 'se quedó sin memoria (pasa con archivos muy largos)', en: 'it ran out of memory (it happens with very long files)' },
   danado: { es: (d: string) => `el archivo está dañado o incompleto (${d})`, en: (d: string) => `the file is damaged or incomplete (${d})` },
+  noAbre: { es: 'no se pudo leer: por dentro no es un formato de música que PAILA abra', en: "couldn't be read: inside, it isn't a music format PAILA opens" },
   noEsta: { es: 'el archivo ya no está en su lugar', en: 'the file is no longer where it was' },
+  baseOcupada: { es: 'los datos de PAILA estaban ocupados', en: "PAILA's data was busy" },
   enUso: { es: 'Windows no dejó abrirlo (está en uso o sin permiso)', en: "Windows didn't let it be opened (it's in use or there's no permission)" },
 })
 
 /** Lo que dice ffmpeg cuando el archivo no es audio que se pueda leer (o le falta un pedazo). */
 const DANADO = /invalid data found|invalid argument|header missing|could not find codec parameters|failed to read frame size|end of file|moov atom not found|invalid frame header|error opening input/i
+
+const NO_ESTA = /\bENOENT\b|no such file or directory/i
+const EN_USO = /\b(?:EBUSY|EACCES|EPERM)\b|permission denied|resource busy/i
+/** ¿El mensaje dice que ahora no se llega al archivo (ya no está, o alguien lo tiene tomado)? No dice nada de lo que hay adentro. */
+export const sinAcceso = (msg: string): boolean => NO_ESTA.test(msg) || EN_USO.test(msg)
 
 /** Un mensaje técnico, como un texto de PAILA en el idioma `i`; si no se reconoce, queda como está. */
 export function errorLegible(msg: string, i: Idioma = idioma()): string {
@@ -24,8 +31,11 @@ export function errorLegible(msg: string, i: Idioma = idioma()): string {
   const ya = enEsteIdioma(msg, i)
   if (ya !== msg || enEsteIdioma(msg, i === 'es' ? 'en' : 'es') !== msg) return ya
   if (/heap out of memory|reaching memory limit|ERR_WORKER_OUT_OF_MEMORY/i.test(msg)) return par(() => T.sinMemoria)
-  if (/\bENOENT\b|no such file or directory/i.test(msg)) return par(() => T.noEsta)
-  if (/\b(?:EBUSY|EACCES|EPERM)\b|permission denied|resource busy/i.test(msg)) return par(() => T.enUso)
+  if (NO_ESTA.test(msg)) return par(() => T.noEsta)
+  if (EN_USO.test(msg)) return par(() => T.enUso)
+  if (/database is locked/i.test(msg)) return par(() => T.baseOcupada)
+  // PAILA no lo dejó abrir (core/freno.ts): no está dañado
+  if (/not on whitelist/i.test(msg)) return par(() => T.noAbre)
   if (DANADO.test(msg)) {
     // el detalle, sin la ruta del archivo (ffmpeg la repite al principio: "C:\…\x.mp3: Invalid data found…")
     const d = msg.split('\n').pop()!.replace(/^.*?\.[a-z0-9]{2,5}:\s*/i, '').replace(/^\[[^\]]*\]\s*/, '').trim().slice(0, 120)

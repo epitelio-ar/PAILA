@@ -14,6 +14,7 @@ import { Aviso, Boton, Info, Nota, Pildora, Cabecera, PantallaVacia, Rico } from
 import { fechaHora } from '@paila/shared/idioma'
 import { T } from './Inbox.textos'
 import { NapiaArriba } from './NapiaBanda'
+import AvisoAcoustid from './AvisoAcoustid'
 import { TemaFicha } from './ficha'
 import { agruparNuevos, esNuevo, faltanComparar, nombreDe, type DiscoNuevo } from './bandejaDiscos'
 
@@ -78,6 +79,7 @@ export default function Inbox({ dropped, onClearDropped, onReplace, soloDe, onVe
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<Rico texto={T.ayuda} />} />
       <NapiaArriba />
+      <AvisoAcoustid antes que="bandeja" />
       <div className="row">
         <Boton variant="ghost" onClick={pick}>{st?.folder ? T.cambiarCarpeta : T.elegirCarpeta}</Boton>
         <span className="muted small" title={st?.folder ?? ''}>{st?.folder ?? T.sinCarpeta}</span>

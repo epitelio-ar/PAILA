@@ -153,6 +153,19 @@ describe('el servidor de sockseek de NAPIA', () => {
       .toEqual(['lista.csv', '-o', 'x', '--progress-json'])
   })
 
+  it('lo privado (D215): misma config y otra huella de compartir-fuera.txt, se rearma; la misma huella, no', async () => {
+    const m = mentira(), s = new ServidorSockseek({ carpeta: tmp(), ...m.deps })
+    await s.url({ ...MOTOR, config: 1, fuera: 'aaaa' })
+    await s.url({ ...MOTOR, config: 1, fuera: 'aaaa' })
+    expect(m.hijos).toHaveLength(1)
+    expect(s.prendido?.motor.fuera).toBe('aaaa')
+    await s.url({ ...MOTOR, config: 1, fuera: 'bbbb' }, true) // marcaron algo privado: sockseek lee la lista solo al prender
+    expect(m.hijos).toHaveLength(2)
+    expect(m.muertos).toEqual([m.hijos[0].pid])
+    expect(s.prendido?.motor.fuera).toBe('bbbb')
+    await s.apagar()
+  })
+
   it('dos pedidos a la vez con otro motor prenden un solo servidor nuevo', async () => {
     const m = mentira(), s = new ServidorSockseek({ carpeta: tmp(), ...m.deps })
     await s.url(MOTOR)

@@ -193,15 +193,15 @@ describe('tapas', () => {
     fs.rmSync(path.join(dir, 'M', 'Kase.O'), { recursive: true, force: true }); await lib.scan() // las cuentas de abajo no lo esperan
   })
 
-  it('una tapa de internet más chica que la que hay no se propone', () => {
+  it('una tapa de internet más chica que la que hay no se propone', async () => {
     const covers = new Covers(lib.db, ch, (i) => lib.trackPath(i), new AlbumCheck(lib.db, new AlbumSources(lib.db, { ua: 't' })), { ua: 't' })
     const g = { key: 'k', dir: 'd', artist: 'X', album: 'Y', year: null, ownFolder: true, checkable: true, various: false, tracks: [{ id: 999, rel: 'd/a.mp3', title: 'a', artist: 'X', track: 1, disc: null, duration: 2, ext: 'mp3' }] }
     const base = { key: 'k', dir: 'd', artist: 'X', album: 'Y', tracks: 1, current: null, without: 0, folder: null, proposed: null, embed: 0, folderFile: false, windowsFolder: false, why: null }
-    const p = covers.decide(g, base, { min: { width: 1000, height: 1000, trackId: 999 }, minAny: { width: 1000, height: 1000, trackId: 999 }, without: 0, folder: { name: 'folder.jpg', width: 1000, height: 1000 }, win: null }, { sha: 'x', width: 600, height: 600, bytes: 1, source: 'iTunes' })
+    const p = await covers.decide(g, base, { min: { width: 1000, height: 1000, trackId: 999 }, minAny: { width: 1000, height: 1000, trackId: 999 }, without: 0, folder: { name: 'folder.jpg', width: 1000, height: 1000 }, win: null }, { sha: 'x', width: 600, height: 600, bytes: 1, source: 'iTunes' })
     expect([p.proposed, p.why]).toEqual([null, 'La que tiene ya es igual o mejor (1000×1000)'])
     // un disco de WMA (La esquina del infinito): no "undefined×undefined" (corrida supervisada del 20/10)
     const wma = { ...g, ownFolder: false, tracks: [{ ...g.tracks[0], id: 998, ext: 'wma' }] }
-    const w = covers.decide(wma, base, { min: null, minAny: null, without: 0, folder: null, win: null }, { sha: 'x', width: 1200, height: 1200, bytes: 1, source: 'iTunes' })
+    const w = await covers.decide(wma, base, { min: null, minAny: null, without: 0, folder: null, win: null }, { sha: 'x', width: 1200, height: 1200, bytes: 1, source: 'iTunes' })
     expect(w.why).toMatch(/^Son WMA/)
   })
 })

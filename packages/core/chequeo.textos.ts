@@ -128,6 +128,7 @@ export const T = textos({
   },
   puertoOk: { es: 'Tu router deja que NAPIA lo abra sola mientras baja.', en: 'Your router lets NAPIA open it on its own while downloading.' },
   puertoBajando: { es: 'NAPIA está bajando ahora: el puerto lo maneja ella.', en: "NAPIA is downloading right now: it's handling the port." },
+  puertoNoSeSabe: { es: 'No se pudo saber si NAPIA está bajando ahora. Por las dudas, el puerto no se probó.', en: "Couldn't tell if NAPIA is downloading right now. Just in case, the port wasn't tested." },
   puertoDobleNat: { es: 'Hay otro aparato entre tu router e internet: abrir el puerto no alcanza.', en: "There's another device between your router and the internet: opening the port isn't enough." },
   puertoNo: { es: 'Tu router no deja que NAPIA abra el puerto sola.', en: "Your router won't let NAPIA open the port on its own." },
   puertoPorQue: {

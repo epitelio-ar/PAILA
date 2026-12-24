@@ -205,6 +205,6 @@ export function registerSeparar(c: Ctx, dir: string) {
   pedido('separar:deFabrica', () => { s.choose(null); return info() })
   // solo lo que separó PAILA (no cualquier ruta que llegue de la pantalla)
   const propio = (file: string) => { if (!s.made().some((m) => Object.values(m.partes).includes(file))) throw new Error(T.noEsPropio); return file }
-  pedido('separar:escuchar', (_e, file: string) => `paila://audio/${c.registerCandidate(propio(file))}`)
+  pedido('separar:escuchar', (_e, file: string) => c.urlCandidato(propio(file)))
   pedido('separar:mostrar', (_e, file: string) => shell.showItemInFolder(propio(file)))
 }

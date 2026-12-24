@@ -218,7 +218,7 @@ export default function Settings({ onGo, roots, onAdjust, onAddFolder }: { onGo:
       <Categoria id="internet" actual={cat}>
       <Bloque id="cfg-internet" info={T.serviciosTip}>
         <p className="muted small">
-          <Rico texto={T.clavesIntro} partes={{ noCifra: st && !st.secure ? T.noCifra : '' }} />
+          <Rico texto={st && !st.secure ? T.clavesSinCifrar : T.clavesIntro} />
         </p>
       {st && (<>
         <div className="box">

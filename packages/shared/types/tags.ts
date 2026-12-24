@@ -24,11 +24,27 @@ export interface PendingChange {
   notaTip?: string
   /** Un resto de Organizar que no es seguro basura (un video, un PDF, una lista): se ve, pero Aplicar no lo incluye hasta que lo tildes. */
   sinTildar?: boolean
+  /** Va a la papelera sin dejar otra copia igual en tu música («Borrar las dos», o la que queda es otra versión o no hay huella para
+   * comparar): con «Borrar definitivo» no vuelve más (E154). */
+  sinOtraCopia?: boolean
+  /** La huella de lo que dice el renglón (core/lista-vista.ts): la pantalla la devuelve con el número al aplicar o descartar. */
+  huella?: string
 }
+/**
+ * Un renglón de la lista tal como lo mostró la pantalla: su número y su huella (qué tema, qué dato, qué valor). Es lo que se manda a
+ * aplicar o a descartar: si al llegar la lista ya dice otra cosa en ese número, ese renglón se saltea y se avisa (core/lista-vista.ts).
+ * `fileId` y `rel` son solo para decir cuál era.
+ */
+export interface Visto { id: number; huella: string; fileId: number; rel: string }
 export interface ApplyResult {
   batchId: number | null; applied: number; failed: { fileId: number; rel: string; error: string }[]
   /** Con «Borrar definitivo»: lo que iba a la papelera se borró para siempre (archivos y bytes). */
   borrado?: { deleted: number; bytes: number }
+  /** Con «Borrar definitivo» y el Aplicar cancelado: NO se borró nada. Cuántas cosas (temas, archivos que no son música, comprimidos)
+   * llegaron a la papelera y siguen ahí (core/aplicar-borrar.ts). */
+  sinBorrar?: number
+  /** Cuántos renglones se saltearon porque la lista cambió desde que la pantalla la mostró (van también en `failed`, con el motivo). */
+  cambiaron?: number
   /** Lo que no es música y quedó en las carpetas viejas al mover: lo del sistema se sumó tildado a lo que vas a aplicar (V55). */
   /** `sinTildar`: los que quedaron en la lista sin tildar (no es seguro que sean basura). */
   restos?: { archivos: number; carpetas: number; bytes: number; sinTildar?: number }

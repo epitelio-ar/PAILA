@@ -67,7 +67,7 @@ export function ABPlayer({ sources, hint, elegido }: { sources: ABSource[]; hint
         <audio key={s.url} ref={(el) => { refs.current[i] = el }} src={s.url} muted={i !== side}
           onTimeUpdate={(e) => { if (i === side) setT(e.currentTarget.currentTime) }}
           onLoadedMetadata={(e) => { const d = e.currentTarget.duration; setDurs((ds) => { const t2 = [...ds]; t2[i] = d; return t2 }) }}
-          onEnded={() => { if (i === side) parar() }} />
+          onEnded={() => { if (i === side) parar() }} onError={() => { if (i === side) parar() }} />
       ))}
       <Boton size="sm" onClick={toggle}>{playing ? <><Icon name="pause" size={13} className="ic-inline" /> {T.pausa}</> : <><Icon name="play" size={13} className="ic-inline" /> {T.escuchar}</>}</Boton>
       <div className="ab-switch">

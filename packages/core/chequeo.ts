@@ -26,7 +26,7 @@ export interface Sondas {
   /** PRAGMA quick_check: los problemas (vacío = sana). null si no se pudo correr, con el motivo. */
   base: () => Promise<{ problemas: string[] } | { error: string }>
   /** NAPIA, si está (null: no hay sockseek de NAPIA en esta compu). */
-  napia: () => Promise<null | { firewall: FirewallDiag | null; router: 'ok' | 'dobleNat' | 'no' | 'bajando' | null }>
+  napia: () => Promise<null | { firewall: FirewallDiag | null; router: EstadoPuerto | null }>
 }
 
 export interface EntradaChequeo {
@@ -118,8 +118,11 @@ export function controlFirewall(d: FirewallDiag | null): Control {
   return { ...control('napia-firewall', t.tono === 'ok' ? 'ok' : 'atencion', T.napiaFirewall, TIP_FIREWALL.info, t.titulo, detalle, arreglos, nota), aMano: d.aMano }
 }
 
-export function controlPuerto(r: 'ok' | 'dobleNat' | 'no' | 'bajando' | null): Control | null {
+/** Qué pasó al probar el puerto de NAPIA. `noSeSabe`: no se pudo saber si está bajando, así que no se probó. */
+export type EstadoPuerto = 'ok' | 'dobleNat' | 'no' | 'bajando' | 'noSeSabe'
+export function controlPuerto(r: EstadoPuerto | null): Control | null {
   if (r == null) return null
+  if (r === 'noSeSabe') return control('napia-puerto', 'nose', T.napiaPuerto, T.napiaPuertoTip, T.puertoNoSeSabe, [], [repetir()])
   if (r === 'ok' || r === 'bajando') return control('napia-puerto', 'ok', T.napiaPuerto, T.napiaPuertoTip, r === 'ok' ? T.puertoOk : T.puertoBajando)
   return control('napia-puerto', 'info', T.napiaPuerto, T.napiaPuertoTip, r === 'dobleNat' ? T.puertoDobleNat : T.puertoNo, [T.puertoPorQue], [repetir()])
 }

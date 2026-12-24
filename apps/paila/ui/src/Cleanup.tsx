@@ -1,13 +1,15 @@
 // Pantalla Papelera: lo que PAILA sacó de la biblioteca, restaurarlo o vaciarla. (Duplicados está en Duplicates.tsx.)
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { partirReemplazos, seDeshace } from './papeleraReemplazos'
 import type { BackupInfo, PurgeResult, ReplacementEntry, TrashBatch, TrashFolder, TrashItem, TrashResult, TrashUsage } from '@paila/shared/types'
 import { bytes, n, SIN_SEGUNDOS } from './format'
 import { Aviso, Boton, Cabecera, Info, Rico } from '@paila/diseno'
 import { textos, cant, fecha, fechaHora, lista } from '@paila/shared/idioma'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
+import { noVolvieron } from './noVuelven'
 import { papeleraCambio, tomarPedidoVaciar } from './papelera'
 import { useAlCambiarCambios } from './hooks/useChanges'
+import { VaciarPapelera } from './VaciarPapelera'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const base = (rel: string) => rel.split('/').pop() ?? rel
@@ -22,20 +24,6 @@ export { Duplicates } from './Duplicates'
 const day = (iso: string) => fecha(iso)
 
 const T = textos({
-  vaciar: { es: 'Vaciar papelera', en: 'Empty trash' },
-  vaciarAviso: { es: 'Esto {rojo} los archivos de la papelera: después ya no se pueden restaurar ni deshacer.', en: 'This {rojo} the files in the trash: afterwards they can no longer be restored or undone.' },
-  borraDeVerdad: { es: 'borra de verdad', en: 'permanently deletes' },
-  todo: { es: 'Todo', en: 'Everything' },
-  soloViejo1: { es: 'Solo lo que está en la papelera hace más de ', en: 'Only what has been in the trash for more than ' },
-  soloViejo2: { es: ' días', en: ' days' },
-  nadaBorrar: { es: 'No hay nada para borrar con esa elección.', en: 'Nothing to delete with that choice.' },
-  masTandas: { es: (k: string) => `… y ${k} ${k === '1' ? 'tanda' : 'tandas'} más`, en: (k: string) => `… and ${k} more ${k === '1' ? 'batch' : 'batches'}` },
-  seBorran: { es: (f: string, t: string) => `${f === '1' ? 'Se va a borrar **1 archivo**' : `Se van a borrar **${f} archivos**`} y se liberan **${t}**.`, en: (f: string, t: string) => `**${f} ${f === '1' ? 'file' : 'files'}** will be deleted and **${t}** freed up.` },
-  cancelar: { es: 'Cancelar', en: 'Cancel' },
-  borrarPreg: { es: (f: string, t: string) => `¿Borrar para siempre ${f} ${f === '1' ? 'archivo' : 'archivos'} (${t})?`, en: (f: string, t: string) => `Delete ${f} ${f === '1' ? 'file' : 'files'} (${t}) for good?` },
-  tandasAviso: { es: 'Los reemplazos y conversiones cuyo original esté en esas tandas tampoco se van a poder deshacer.', en: 'Replacements and conversions whose original is in those batches can no longer be undone either.' },
-  borrando: { es: 'Borrando…', en: 'Deleting…' },
-  borrar: { es: (t: string) => `Borrar ${t} para siempre`, en: (t: string) => `Delete ${t} for good` },
   motivoDup: { es: 'Duplicados', en: 'Duplicates' },
   archivos: { es: (k: number) => cant(k, 'archivo', 'archivos'), en: (k: number) => cant(k, 'file', 'files') },
   reempHecho: { es: (rel: string) => `Se deshizo el reemplazo. Como el tema se había movido o renombrado después, el archivo anterior volvió a ese lugar: ${rel}.`, en: (rel: string) => `The replacement was undone. Since the track had been moved or renamed afterwards, the previous file went back to this place: ${rel}.` },
@@ -86,55 +74,6 @@ const T = textos({
   masArchivos: { es: (k: number) => `… y ${cant(k, 'archivo', 'archivos')} más. «Restaurar todo» los trae a todos.`, en: (k: number) => `… and ${cant(k, 'more file', 'more files')}. “Restore all” brings them all back.` },
 })
 
-/**
- * Vaciar papelera: primero la lista de lo que se va (con tamaños y cuánto se libera), después un Sí. Sin escribir ninguna
- * palabra (el autor, 20/11 y 05/12).
- */
-function PurgePanel({ usage, onClose, onDone }: { usage: TrashUsage; onClose: () => void; onDone: (r: PurgeResult) => void }) {
-  // de fábrica, todo (el autor, 05/12: con «solo lo de más de 30 días» casi nunca había nada para borrar)
-  const [mode, setMode] = useState<'todo' | 'viejo'>('todo')
-  const [days, setDays] = useState(30)
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
-  const chosen = useMemo(() => usage.folders.filter((f) => f.files > 0 && (mode === 'todo' || f.ageDays >= days)), [usage, mode, days])
-  const total = chosen.reduce((s, f) => s + f.bytes, 0), files = chosen.reduce((s, f) => s + f.files, 0)
-  const go = async () => {
-    setBusy(true); setErr(null)
-    try { onDone(await window.paila.purgeTrash(chosen.map((f) => f.key))) } catch (e) { setErr(clean(e)); setBusy(false) }
-  }
-  return (
-    <div className="purge">
-      <b>{T.vaciar}</b>
-      <span className="small"><Rico texto={T.vaciarAviso} partes={{ rojo: <b className="danger-text">{T.borraDeVerdad}</b> }} /></span>
-      <div className="row small">
-        <label><input type="radio" checked={mode === 'todo'} onChange={() => setMode('todo')} /> {T.todo}</label>
-        <label><input type="radio" checked={mode === 'viejo'} onChange={() => setMode('viejo')} /> {T.soloViejo1}<input type="number" min={1} max={3650} value={days} style={{ width: 64 }} onChange={(e) => { setMode('viejo'); setDays(Math.max(1, Number(e.target.value) || 1)) }} />{T.soloViejo2}</label>
-      </div>
-      {chosen.length === 0 ? <span className="muted small">{T.nadaBorrar}</span> : (<>
-        <div className="listbox" style={{ maxHeight: 320 }}>
-          {chosen.slice(0, 200).map((f) => (
-            <div key={f.key} className="listbox-row" title={`${f.rootPath}/${f.trash}/${f.folder}`}>
-              <span className="ellipsis"><b>{day(f.createdAt)}</b> · {f.label} <span className="muted small">({T.archivos(f.files)}{usage.folders.some((x) => x.rootId !== f.rootId) ? ` · ${f.rootPath}` : ''})</span></span>
-              <span className="muted">{bytes(f.bytes)}</span>
-            </div>
-          ))}
-          {chosen.length > 200 && <div className="listbox-row muted small">{T.masTandas(n(chosen.length - 200))}</div>}
-        </div>
-        <span><Rico texto={T.seBorran(n(files), bytes(total))} /></span>
-      </>)}
-      {err && <span className="warn-inline">{err}</span>}
-      <div className="actionrow" style={{ padding: 0 }}>
-        {chosen.length > 0 && (
-          <ConfirmarBoton disabled={busy} onSi={go} deshacer="nunca" pregunta={T.borrarPreg(n(files), bytes(total))} aviso={<span className="small">{T.tandasAviso}</span>}>
-            {busy ? T.borrando : T.borrar(bytes(total))}
-          </ConfirmarBoton>
-        )}
-        <Boton variant="ghost" disabled={busy} onClick={onClose}>{T.cancelar}</Boton>
-      </div>
-    </div>
-  )
-}
-
 /** Pantalla Papelera: lo que PAILA sacó de la biblioteca (temas, originales de reemplazos, limpiezas). Se restaura, o se vacía a mano. */
 export function TrashPage({ onChanged }: { onChanged: () => void }) {
   const [batches, setBatches] = useState<TrashBatch[]>([])
@@ -183,7 +122,7 @@ export function TrashPage({ onChanged }: { onChanged: () => void }) {
   const restore = async (b: TrashBatch) => {
     try {
       const r: TrashResult = await window.paila.restoreTrash(b.batchId)
-      setMsg(null); setRes({ hechos: T.restauraron(n(r.moved)), fallados: r.failed })
+      setMsg(null); setRes({ hechos: T.restauraron(n(r.moved)) + noVolvieron(r), fallados: r.failed })
       onChanged(); await load(); papeleraCambio()
     } catch (e) { setMsg(clean(e)) }
   }
@@ -219,7 +158,7 @@ export function TrashPage({ onChanged }: { onChanged: () => void }) {
         {/* Vaciar a la vista, arriba (el autor, 05/12: era muy complicado de encontrar y de confirmar) */}
         {usage && usage.files > 0 && !purging && <span className="push-right"><Boton size="sm" variant="ghost" onClick={() => setPurging(true)} title={T.vaciarTip}>{T.vaciarBoton}</Boton></span>}
       </div>
-      {purging && usage && <PurgePanel usage={usage} onClose={() => setPurging(false)} onDone={purged} />}
+      {purging && usage && <VaciarPapelera usage={usage} onClose={() => setPurging(false)} onDone={purged} />}
       {msg && <Aviso>{msg}</Aviso>}
       {res && <Resultado r={res} />}
       {backups.length > 0 && (

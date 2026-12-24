@@ -2,12 +2,12 @@
 // (core/sockseek/compartido-vista.ts). Sin reloj, sin Electron y sin Soulseek: las dependencias son de mentira.
 import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { SegundoPlano, comparteAhora, iconoVisible, type Conexion } from '@paila/core/sockseek/segundo-plano'
+import { SegundoPlano, comparteAhora, iconoVisible, llevaIcono, type Conexion } from '@paila/core/sockseek/segundo-plano'
 import { armarVista, subiendoDe } from '@paila/core/sockseek/compartido-vista'
 import { compartirDe } from '@paila/core/sockseek/compartir'
 import { ServidorSockseek, sirve } from '@paila/core/sockseek/servidor'
 
-function mundo(o: { comparte?: boolean; prende?: boolean } = {}) {
+function mundo(o: { comparte?: boolean; prende?: boolean; conIcono?: boolean } = {}) {
   const e = { comparte: o.comparte ?? true, prendidas: 0, apagadas: 0, salidas: 0, bandeja: [] as [boolean, Conexion][], conexion: false }
   const sp = new SegundoPlano({
     comparte: () => e.comparte,
@@ -15,6 +15,7 @@ function mundo(o: { comparte?: boolean; prende?: boolean } = {}) {
     apagar: async () => { e.apagadas++; e.conexion = false },
     salir: () => { e.salidas++ },
     bandeja: (v, c) => e.bandeja.push([v, c]),
+    conIcono: o.conIcono,
   })
   return { e, sp }
 }
@@ -74,6 +75,28 @@ describe('NAPIA en segundo plano', () => {
     const b = mundo({ comparte: false })
     b.sp.alAbrirVentana(); b.sp.icono(); b.sp.alCambiarConexion('ok')
     expect(b.e.bandeja.every(([v]) => !v)).toBe(true)
+  })
+
+  it('una NAPIA oculta no pone ícono al lado del reloj, y sin ícono no sigue corriendo al cerrar la ventana (23/12)', async () => {
+    // toda la que se ve lo pone: la instalada, la portable y la de la prueba con personas (prueba.ts le da otra carpeta de datos)
+    expect(llevaIcono({})).toBe(true)
+    expect(llevaIcono({ PORTABLE_EXECUTABLE_DIR: 'E:\\' })).toBe(true)
+    expect(llevaIcono({ PAILA_PRUEBA: 'C:\\prueba', PAILA_USER_DATA: 'C:\\prueba\\datos', NAPIA_USER_DATA: 'C:\\prueba\\napia-datos' })).toBe(true)
+    const p = mundo({ comparte: true, conIcono: llevaIcono({ NAPIA_USER_DATA: 'C:\\prueba\\napia-datos' }) })
+    expect(p.sp.alCerrarVentana()).toBe('bandeja')
+    for (const k of ['NAPIA_OCULTA', 'NAPIA_SNAPSHOT']) {
+      expect(llevaIcono({ [k]: 'x' }), k).toBe(false)
+      expect(llevaIcono({ [k]: 'x', NAPIA_CON_ICONO: '1' }), k).toBe(true)
+    }
+    const a = mundo({ comparte: true, conIcono: false })
+    a.sp.alAbrirVentana(); a.sp.icono(); a.sp.alCambiarConexion('ok'); a.sp.alCambiarCompartir()
+    expect(a.e.bandeja.every(([v]) => !v)).toBe(true)
+    expect(a.sp.alCerrarVentana()).toBe('salir')
+    expect(a.sp.alArrancarOculta()).toBe('salir')
+    await asentar()
+    expect(a.e.prendidas).toBe(0)
+    // y la pieza de Electron usa esa regla
+    expect(fs.readFileSync('apps/napia/electron/segundo-plano.ts', 'utf8')).toMatch(/conIcono: llevaIcono\(process\.env\)/)
   })
 
   it('arrancar con Windows: a la bandeja si comparte; si no, se cierra', () => {

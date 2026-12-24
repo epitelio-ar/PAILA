@@ -5,15 +5,18 @@ import path from 'node:path'
 import { BrowserWindow, Notification } from 'electron'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Jobs } from '@paila/core/jobs'
-import { leerEnlace, vigente, type EnlaceNapia } from '@paila/core/sockseek/enlace'
+import { leerEnlace, vigente, type EnlaceNapia, type FinLista } from '@paila/core/sockseek/enlace'
 import { bandejaCubre } from '@paila/core/sockseek/paila'
 import { marcarNoConseguidos } from '@paila/core/wanted-napia'
 import { cant, num, textos } from '@paila/shared/idioma'
 import { fechaLocal } from '@paila/core/notasdeuso'
+import { transaction } from '@paila/core/db'
+import { anotarFalla } from '@paila/core/fallas'
 
 const T = textos({
   bajando: { es: (l: string) => `NAPIA bajando «${l}»`, en: (l: string) => `NAPIA downloading «${l}»` },
   bajados: { es: (n: number) => cant(n, 'bajado', 'bajados'), en: (n: number) => `${num(n)} downloaded` },
+  sinRevisar: { es: (n: number) => (n === 1 ? '1 bajado, falta revisarlo' : `${num(n)} bajados, falta revisarlos`), en: (n: number) => `${num(n)} downloaded, not checked yet` },
   termino: { es: (l: string) => `NAPIA terminó «${l}»`, en: (l: string) => `NAPIA finished «${l}»` },
   resumen: {
     es: (b: number, f: number) => `${cant(b, 'bajado', 'bajados')}${f ? `, ${cant(f, 'no se consiguió (queda marcado', 'no se consiguieron (quedan marcados')} como «No está en Soulseek»)` : ''}. Lo bajado está en la Bandeja.`,
@@ -42,13 +45,15 @@ export interface EnlaceOpts {
 
 export function vigilarNapia(o: EnlaceOpts): () => void {
   let desde: number | null = null
+  // NAPIA deja solo el último fin: los que todavía no se pudieron anotar esperan acá, en orden, aunque termine otra lista
+  const porAnotar: FinLista[] = []
   const mirar = () => {
-    const e = leerEnlace(o.carpetasNapia())
+    const e = leerEnlace(o.carpetasNapia(), Number(o.setting(FIN_VISTO) ?? 0)) // si terminaron varias con PAILA cerrada, una por vuelta
     o.alMirar?.(e)
     // 1) la bajada, en la barra de trabajos
     if (vigente(e)) {
       desde ??= Date.now()
-      o.jobs.externo('napia', T.bajando(e!.lista ?? 'NAPIA'), { done: e!.hechos, total: e!.total, current: T.bajados(e!.bajados), found: e!.bajados, startedAt: desde })
+      o.jobs.externo('napia', T.bajando(e!.lista ?? 'NAPIA'), { done: e!.hechos, total: e!.total, current: e!.sinRevisar ? T.sinRevisar(e!.sinRevisar) : T.bajados(e!.bajados), found: e!.bajados, startedAt: desde })
     } else { desde = null; o.jobs.externo('napia', '', null) }
     if (!e) return
     // 2) la Bandeja sigue la carpeta de NAPIA (si la puso NAPIA: una elegida a mano no se toca)
@@ -56,15 +61,29 @@ export function vigilarNapia(o: EnlaceOpts): () => void {
     if (e.carpeta && o.setting(SIGUE_NAPIA) === '1' && !bandejaCubre(bandeja, e.carpeta) && !o.raices().some((r) => bandejaCubre(r, e.carpeta!))) o.cambiarBandeja(e.carpeta)
     // 3) terminó una lista: se anota lo que no se consiguió y se avisa (una vez por cada fin)
     const f = e.fin
-    if (!f || f.hora <= Number(o.setting(FIN_VISTO) ?? 0)) return
-    o.setSetting(FIN_VISTO, String(f.hora))
+    if (f && f.hora > Math.max(Number(o.setting(FIN_VISTO) ?? 0), porAnotar.at(-1)?.hora ?? 0)) porAnotar.push(f)
+    while (porAnotar.length && anotarFin(porAnotar[0])) porAnotar.shift()
+  }
+  /** Anota y avisa un fin de lista. false: no se pudo anotar, queda para la vuelta siguiente. */
+  const anotarFin = (f: FinLista): boolean => {
+    // un renglón mal escrito no frena a los demás ni se reintenta para siempre
+    const pares = (Array.isArray(f.noConseguidos) ? f.noConseguidos : []).filter((p) => typeof p?.artist === 'string' && typeof p.title === 'string')
+    // visto y anotado van juntos: si la base está ocupada no queda ninguno de los dos, y en la próxima vuelta se prueba de nuevo.
+    // El aviso sale recién con todo anotado: ni antes de tiempo ni dos veces
     let marcados = 0
-    try { marcados = marcarNoConseguidos(o.db, f.noConseguidos, fechaLocal(new Date(f.hora))) } catch { /* la base ocupada: queda sin marcar */ }
+    try {
+      marcados = transaction(o.db, () => {
+        const n = marcarNoConseguidos(o.db, pares, fechaLocal(new Date(f.hora)))
+        o.setSetting(FIN_VISTO, String(f.hora))
+        return n
+      })
+    } catch (e) { anotarFalla('anotar lo que NAPIA no consiguió (se vuelve a probar)', e); return false }
     if (marcados) o.cambioLista()
-    if (!Notification.isSupported()) return
-    const n = new Notification({ title: T.termino(f.lista), body: T.resumen(f.bajados, f.noConseguidos.length) })
+    if (!Notification.isSupported()) return true
+    const n = new Notification({ title: T.termino(f.lista), body: T.resumen(f.bajados, pares.length) })
     n.on('click', () => { const w = BrowserWindow.getAllWindows()[0]; w?.show(); w?.focus() })
     n.show()
+    return true
   }
   // el primer fin que se ve al abrir PAILA cuenta (NAPIA pudo terminar con PAILA cerrada); el primer mirar, apenas abre
   const t = setInterval(mirar, 3000)

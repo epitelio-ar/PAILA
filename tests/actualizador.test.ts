@@ -169,7 +169,8 @@ describe('cableado de NAPIA', () => {
     const main = leer('apps/napia/electron/main.ts')
     expect(main.match(/actualizaciones\.alAbrirVentana\(\)/g)).toHaveLength(1)
     expect(main).toMatch(/if \(!snapshot && !oculta && !bajarSola\(process\.argv\)\) actualizaciones\.alAbrirVentana\(\)/)
-    // el arranque en la bandeja no pasa por crearVentana
-    expect(main).toMatch(/enBandeja\(process\.argv\) && !snapshot\) \{ if \(segundo\.alArrancarOculta\(\) === 'salir'\) app\.quit\(\); return \}\n    crearVentana/)
+    // el arranque en la bandeja no pasa por crearVentana: sale antes. La única vez que abre la ventana es para avisar que la
+    // cuenta de Soulseek no abrió (E153): ahí la persona la ve, y buscar una versión nueva es lo de siempre
+    expect(main).toMatch(/enBandeja\(process\.argv\) && !snapshot\) \{\n      if \(segundo\.alArrancarOculta\(\) === 'salir'\) \{ app\.quit\(\); return \}\n[^\n]*\n      void cuentaNoAbrio\(\(\) => napia\.ajustes\.info\(\)\)\.then\(\(no\) => \{ if \(no && !win\) crearVentana\(\) \}\)\n      return\n    \}\n    crearVentana/)
   })
 })

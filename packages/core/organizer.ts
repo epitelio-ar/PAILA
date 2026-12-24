@@ -9,7 +9,7 @@ import { enPaila, visible, type Db } from './db'
 import { runMovesAsync } from './ops/run'
 import type { Step } from './ops/types'
 import { isPlaceholder, isSite, loose } from './names'
-import { purgedMsg } from './purge'
+import { temasBorrados } from './borrados'
 import { setReason } from './sets'
 import type { OrganizeBatch, OrganizeOptions, OrganizePlan, OrganizeResult } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'; import { generoPrincipal } from '@paila/shared/generos'
@@ -18,7 +18,7 @@ import { unificarCarpetas } from './organizer-unificar'
 import { discoJunto } from './organizer-disco-junto'
 import { inRekordbox } from './rbmoving'
 import { anioDe, anioPorDisco, carpetaSegura, numeroDe, firstOfList, officialSpelling, wholeNames } from './organizer-names'
-import { dejadosDe } from './estado-dejar'; import { conFuturo } from './organizer-futuro'; import { carpetasDelDisco, clave } from './mayusculas-disco'; import { anotarCreadas, faltanPorDisco, podar, vaciarOrigen } from './restos'; import { ahora } from './reloj'
+import { dejadosDe } from './estado-dejar'; import { conFuturo, type Futuro } from './organizer-futuro'; import { carpetasDelDisco, clave } from './mayusculas-disco'; import { anotarCreadas, faltanPorDisco, podar, vaciarOrigen } from './restos'; import { ahora } from './reloj'
 
 // Lo que se muestra en la vista previa. Las carpetas que arma ("Varios Artistas", "Desconocido", "Sin género") NO van acá:
 // son nombres que se escriben en el disco y quedan iguales en los dos idiomas.
@@ -143,9 +143,9 @@ export const sameButExtension = (a: string, b: string) => a !== b && clave(a).re
 export class Organizer {
   constructor(private db: Db, private rootPath: (rootId: number) => string | null) {}
 
-  // futuro: con lo que está para aplicar (core/organizer-futuro.ts). quietos: los temas de una carta "¿Son el mismo?" sin contestar
+  // futuro: con lo que está para aplicar, todo o solo lo elegido (core/organizer-futuro.ts). quietos: los temas de una carta "¿Son el mismo?" sin contestar
   // (Ordenar): no se mueven ni cuentan para armar la carpeta de un disco, y su lugar sigue ocupado (corrida supervisada, 13/11)
-  plan(opts: OrganizeOptions, futuro = false, quietos?: ReadonlySet<number>): OrganizePlan {
+  plan(opts: OrganizeOptions, futuro: Futuro = false, quietos?: ReadonlySet<number>): OrganizePlan {
     const rows = conFuturo(this.db, this.db.prepare(
       `SELECT id, root_id AS rootId, rel_path AS rel, ext, kind, artist, album_artist AS albumArtist, title, album, track, year, genre, duration
        FROM files WHERE ${visible()} AND error IS NULL AND kind = 'musica' ORDER BY root_id, rel_path`,
@@ -283,9 +283,12 @@ export class Organizer {
        FROM moves_log m LEFT JOIN files f ON f.id = m.file_id WHERE m.batch_id = ? AND m.undone_at IS NULL AND ${enPaila('m.root_id')} ORDER BY m.id DESC`,
     ).all(batchId) as unknown as { id: number; rootId: number; fileId: number | null; fromRel: string; toRel: string; purgedAt: string | null; nowRel: string | null; trashed: number }[]
     type U = { logId: number; fileId: number | null; fromRel: string; toRel: string }
-    const steps: Step<U>[] = []
+    const steps: Step<U>[] = [], idos = temasBorrados(this.db)
     for (const r of rows) {
-      if (r.purgedAt) { res.failed.push({ rel: r.toRel, error: purgedMsg(r.purgedAt) }); continue } // limpiezas de Espacio: la papelera ya se vació
+      // lo que se borró para siempre no vuelve, y no es una falla (D229): lo de Espacio que se vació de la papelera se cuenta; el tema
+      // que después se borró, no (lo cuenta la tanda que lo mandó a la papelera)
+      if (r.purgedAt) { res.borrados = (res.borrados ?? 0) + 1; continue }
+      if (r.fileId != null && idos.has(r.fileId)) continue
       // el tema de hoy: si después se reemplazó o convirtió (otra extensión), vuelve con la extensión de hoy; si cambió de
       // lugar, de nombre o está en la papelera, queda donde está (lo avisa el Historial)
       let src = r.toRel, dst = r.fromRel

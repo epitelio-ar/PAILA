@@ -78,6 +78,7 @@ Variables for development and testing:
 | `PAILA_UPDATE_FEED=http://127.0.0.1:<port>/` | Turns on updates against a test server (never against GitHub). |
 | `PAILA_MEDICION=1` | For speed measurements (see "Heavy work"). |
 | `PAILA_IDIOMA=es\|en` | Opens in that language without changing the saved one. |
+| `NAPIA_COFRE_DE_PRUEBA=<NAPIA data folder>` | Only the installed NAPIA saves the Soulseek account (encrypted with the Windows account). A development one (`electron apps/napia`) or a test one doesn't save it or touch the sockseek config: the account you enter works until you close it. To test saving without installing: this variable set to the data folder in use, written in full (any other value does nothing). |
 | `NAPIA_RED_FALSA=<file.json>` | NAPIA and PAILA's health check use a made-up firewall, network type and router (see `packages/core/sockseek/firewall-sistema.ts`): "Fix it" and "Open network settings" touch nothing. Examples in `docs/pruebas/2026-10-24-chequeo/`. |
 | `PAILA_ELEGIR=<path>;<path>` | The "Move to another computer" dialogs pick these paths, in order, without asking (tests that drive the app from outside). |
 

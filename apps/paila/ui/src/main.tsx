@@ -7,10 +7,12 @@ import { ProfileProvider } from './profile'
 import { iniciarCabina, iniciarEstilo, leerEstilo } from '@paila/diseno'
 import './styles/index.css'
 import { marcaArranque } from './arranque'
+import { vigilarAudios } from './audioCambio'
 import { adelantarPedidos } from './hooks/useLibrary'
 
 marcaArranque('js') // el código de la interfaz ya cargó
 adelantarPedidos()
+vigilarAudios() // todos los reproductores: si lo que suena cambió o ya no está
 
 iniciarCabina() // el modo cabina, como quedó la última vez
 iniciarEstilo() // el estilo (actual o historieta), y se lo deja a NAPIA

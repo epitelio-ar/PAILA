@@ -5,6 +5,7 @@ import { app, clipboard, dialog } from 'electron'
 import { pedido } from '../pedidos'
 import { SetLists } from '@paila/core/setlists'
 import { TrackId } from '@paila/core/trackid'
+import { aceptarComentario, aceptarNombres, type NombreAceptado } from '@paila/core/trackid-aceptar'
 import { AUDIO_EXT } from '@paila/core/files'
 import { AcoustId } from '@paila/core/online/sources'
 import { AudD } from '@paila/core/online/audd'
@@ -59,15 +60,8 @@ export function registerSets(c: Ctx) {
   pedido('trackid:varios', (_e, ids: number[]) => c.jobs.run('tracklist', T.identificando,
     (h) => trackid.varios(ids, { recognizers: recognizers(), onProgress: (p) => h.update(p), isCancelled: h.cancelled }),
     (t) => T.conNombre(t.temas.filter((x) => x.guesses.length).length, t.temas.length)))
-  pedido('trackid:aceptar', (_e, items: { fileId: number; artist: string | null; title: string; album?: string | null }[]) => {
-    let n = 0
-    for (const it of items) {
-      if (it.artist) c.changes.stage([it.fileId], 'artist', it.artist)
-      if (it.album) c.changes.stage([it.fileId], 'album', it.album) // el disco de la edición instrumental o acapella oficial
-      n += c.changes.stage([it.fileId], 'title', it.title).staged
-    }
-    return n
-  })
+  // lo aceptado queda elegido a mano: es lo que la barra de arriba ofrece como «Para aplicar» (core/trackid-aceptar.ts)
+  pedido('trackid:aceptar', (_e, items: NombreAceptado[]) => aceptarNombres(c.lib.db, c.changes, items))
   pedido('sets:list', () => sets.candidates())
   pedido('sets:get', (_e, id: number) => withCues(sets.saved(id)))
   pedido('sets:internet', () => { const k = c.onlineKeys?.() ?? {}; return { acoustid: !!k.acoustid, audd: !!k.audd } })
@@ -92,7 +86,7 @@ export function registerSets(c: Ctx) {
     if (!p || !fs.existsSync(p)) throw new Error(T.sinDisco)
     const value = sets.commentFor(id, readComment(p))
     if (!value) throw new Error(T.sinTemas)
-    c.changes.stage([id], 'comment', value)
+    aceptarComentario(c.lib.db, c.changes, id, value)
     return 1
   })
   pedido('sets:cues', (_e, id: number, on: boolean) => (on ? sets.saveCues(id) : sets.clearCues(id)))

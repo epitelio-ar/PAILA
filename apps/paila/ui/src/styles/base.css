@@ -82,6 +82,9 @@ label { cursor: pointer; }
 .confirmar-pregunta { font-weight: 600; }
 .confirmar-deshacer { color: var(--muted); font-size: var(--fs-sm); }
 .confirmar-deshacer.peligro { color: var(--danger); }
+.confirmar-deshacer.firme { color: var(--text); } /* «Borrar definitivo»: qué no vuelve y qué sí; el rojo queda para el botón */
+/* cuántos archivos no vuelven al deshacer: su propio renglón, antes del «Sí», en letra normal (noVuelven.tsx) */
+.confirmar > .no-vuelven { flex-basis: 100%; font-size: var(--fs-md); }
 .confirmar input:not([type="checkbox"]) { width: 110px; } /* la palabra a escribir; la casilla «Borrar definitivo» queda chica, al lado de su texto */
 .confirmar-aviso { flex-basis: 100%; order: 10; }
 .resultado ul { margin: 4px 0; padding-left: 18px; }

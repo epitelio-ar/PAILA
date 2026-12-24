@@ -5,7 +5,8 @@
 // tanda se arma en su archivo: history-files.ts (tags, papelera, organizador) y history-replace.ts (reemplazos y
 // conversiones); los textos comunes, en history-text.ts. Las partes de cada Aplicar van juntas y cada tanda sabe qué vino después y la
 // toca: deshacerla deshace antes eso, de lo más nuevo a lo más viejo, y al final se sacan las carpetas vacías que había creado PAILA
-// (core/history-cadena.ts, core/restos.ts). "Volver a como estaba": un punto por cada Aplicar (`puntos`, `volver`).
+// (core/history-cadena.ts, core/restos.ts). "Volver a como estaba": un punto por cada Aplicar (`puntos`, `volver`). Lo que se borró
+// para siempre no frena ni es una falla: se deshace lo demás y el resultado dice cuántos archivos no volvieron (D229).
 import { enPaila, temaEnPaila, type Db } from './db'
 import type { Changes } from './changes'
 import type { Trash } from './trash'
@@ -17,6 +18,7 @@ import type { HistoryDetail, HistoryDetailRow, HistoryEntry, HistoryKind, Histor
 import { agrupar, encadenar, huellasAlDia, puntos, tandasAplicar } from './history-cadena'
 import { C } from './history-cadena.textos'
 import { sacarCreadas } from './restos'
+import { temasBorrados } from './borrados'
 import { EmptyDirs } from './emptydirs'
 import { gainText } from './foldercover'
 import { seratoText } from './seratotag'
@@ -88,8 +90,8 @@ export class History {
   private armarLista(): HistoryEntry[] {
     this.online = new Map()
     try {
-      const { db } = this, on = this.connected
-      const all = [...tagEntries(db, on), ...trashEntries(db, on), ...moveEntries(db, on), ...replacementEntries(db, on), ...this.playlists(), ...(this.deps.listas?.entries() ?? []), ...(this.deps.requests?.history() ?? []), ...(this.deps.requests ? juntadasHistorial(db) : []), ...(this.deps.imports?.history() ?? []), ...(this.deps.added?.history() ?? []), ...(this.deps.archives?.history() ?? []), ...(this.deps.archiveTrash?.history() ?? []), ...(this.deps.separar?.history() ?? []), ...(this.deps.carpetas?.history() ?? []), ...purgeEntries(this.db), ...copyEntries(this.db)]
+      const { db } = this, on = this.connected, idos = temasBorrados(db)
+      const all = [...tagEntries(db, on, idos), ...trashEntries(db, on), ...moveEntries(db, on, idos), ...replacementEntries(db, on, idos), ...this.playlists(), ...(this.deps.listas?.entries() ?? []), ...(this.deps.requests?.history() ?? []), ...(this.deps.requests ? juntadasHistorial(db) : []), ...(this.deps.imports?.history() ?? []), ...(this.deps.added?.history() ?? []), ...(this.deps.archives?.history() ?? []), ...(this.deps.archiveTrash?.history() ?? []), ...(this.deps.separar?.history() ?? []), ...(this.deps.carpetas?.history() ?? []), ...purgeEntries(this.db), ...copyEntries(this.db)]
       // dónde quedó el respaldo de los archivos de cada tanda de Cambios pendientes (ops/backup.ts)
       const bks = listBackups(db)
       for (const e of all) {
@@ -123,11 +125,14 @@ export class History {
    * que la toca, solo con `cadena`: se deshace eso antes, de lo más nuevo a lo más viejo (nunca a medias).
    */
   async undo(kind: HistoryKind, id: number, opts: { cadena?: boolean } = {}): Promise<HistoryUndoResult> {
-    const e = this.list().find((x) => x.kind === kind && x.id === id)
+    const lista = this.list()
+    const e = lista.find((x) => x.kind === kind && x.id === id)
     if (!e) throw new Error(H.noEsta)
     if (!e.canUndo) throw new Error(e.whyNot ?? H.noSePuede)
     if (e.cadena?.length && !opts.cadena) throw new Error(C.hayCadena(e.cadena.length))
-    return this.enOrden([...(e.cadena ?? []), e])
+    // lo que ella y su cadena mandaron a la papelera y se borró para siempre: no vuelve, y se dice
+    const borrados = (e.borrados ?? 0) + (e.cadena ?? []).reduce((a, c) => a + (lista.find((x) => x.kind === c.kind && x.id === c.id)?.borrados ?? 0), 0)
+    return this.enOrden([...(e.cadena ?? []), e], borrados)
   }
 
   /** Los puntos de "Volver a como estaba": uno por cada Aplicar, con lo que deshace. */
@@ -138,17 +143,21 @@ export class History {
     const p = this.puntos().find((x) => x.tanda === tanda)
     if (!p) throw new Error(C.noEsPunto)
     if (!p.canUndo) throw new Error(p.whyNot ?? H.noSePuede)
-    return this.enOrden(p.entradas)
+    return this.enOrden(p.entradas, p.borrados ?? 0)
   }
 
-  /** Deshace en ese orden. Si una falla en algo, las más viejas esperan (nada a medias). Al final, las carpetas vacías que creó PAILA. */
-  private async enOrden(refs: HistoryRef[]): Promise<HistoryUndoResult> {
-    const out: HistoryUndoResult = { done: 0, failed: [] }
+  /**
+   * Deshace en ese orden. Si una falla en algo, las más viejas esperan (nada a medias). Al final, las carpetas vacías que creó PAILA.
+   * `borrados`: los archivos de esas tandas que se borraron para siempre. No vuelven y no son una falla: no cortan nada (D229).
+   */
+  private async enOrden(refs: HistoryRef[], borrados = 0): Promise<HistoryUndoResult> {
+    const out: HistoryUndoResult = { done: 0, failed: [], ...(borrados ? { borrados } : {}) }
     let tandas = 0
     try {
       for (const r of refs) {
         const x = await this.uno(r.kind, r.id)
         out.done += x.done; out.failed.push(...x.failed); tandas++
+        if (x.tapasSinCarpeta) out.tapasSinCarpeta = (out.tapasSinCarpeta ?? 0) + x.tapasSinCarpeta
         if (x.failed.length) break
       }
     } finally {
@@ -159,18 +168,30 @@ export class History {
     return out
   }
 
-  /** Un Aplicar: sus partes al revés (reemplazos → tapas → mover → tags → papelera), las que no se deshicieron todavía. */
+  /**
+   * Un Aplicar: sus partes al revés (reemplazos → tapas → mover → tags → papelera), las que todavía tienen algo para deshacer. La que
+   * ya se deshizo o solo tiene cosas borradas para siempre se saltea: no frena a las demás (D229).
+   */
   private async aplicar(id: number): Promise<HistoryUndoResult> {
     const t = tandasAplicar(this.db).find((x) => x.id === id)
     if (!t) throw new Error(C.sinPartes)
     const out: HistoryUndoResult = { done: 0, failed: [] }
-    const viva: Record<string, string> = { tags: 'journal WHERE batch_id = ? AND undone_at IS NULL', papelera: 'trash_log WHERE batch_id = ? AND restored_at IS NULL', organizar: 'moves_log WHERE batch_id = ? AND undone_at IS NULL', carpetas: `empty_dirs_log WHERE batch = ? AND restored_at IS NULL AND ${enPaila('root_id')}`,
-      reemplazo: 'replacements WHERE batch = (SELECT batch FROM replacements WHERE id = ?) AND undone_at IS NULL', // las copias mejores de Sonido
-      limpieza: 'moves_log WHERE batch_id = ? AND undone_at IS NULL', 'comprimido-papelera': 'archive_trashed WHERE batch = ? AND restored_at IS NULL' } // Espacio y ZIP/RAR
+    // qué le queda a cada parte: lo que no se deshizo ni se vació de la papelera (y de qué tema es, donde hay uno; el cover.jpg de una
+    // carpeta es de la carpeta, no del tema: core/changes-tapa.ts)…
+    const viva: Record<string, [tema: string, donde: string]> = {
+      tags: ["CASE WHEN field = 'folderCover' THEN NULL ELSE file_id END", 'journal WHERE batch_id = ? AND undone_at IS NULL'], papelera: ['NULL', 'trash_log WHERE batch_id = ? AND restored_at IS NULL AND purged_at IS NULL'],
+      organizar: ['file_id', 'moves_log WHERE batch_id = ? AND undone_at IS NULL AND purged_at IS NULL'], carpetas: ['NULL', `empty_dirs_log WHERE batch = ? AND restored_at IS NULL AND ${enPaila('root_id')}`],
+      reemplazo: ['file_id', 'replacements WHERE batch = (SELECT batch FROM replacements WHERE id = ?) AND undone_at IS NULL AND purged_at IS NULL'], // las copias mejores de Sonido
+      limpieza: ['NULL', 'moves_log WHERE batch_id = ? AND undone_at IS NULL AND purged_at IS NULL'], 'comprimido-papelera': ['NULL', 'archive_trashed WHERE batch = ? AND restored_at IS NULL AND purged_at IS NULL'], // Espacio y ZIP/RAR
+    }
+    // …ni es de un tema que después se borró para siempre
+    const idos = temasBorrados(this.db)
+    const queda = (p: HistoryRef) => (this.db.prepare(`SELECT DISTINCT ${viva[p.kind][0]} AS f FROM ${viva[p.kind][1]}`).all(p.id) as { f: number | null }[]).some((r) => r.f == null || !idos.has(r.f))
     for (const p of [...t.partes].reverse()) {
-      if (!this.db.prepare(`SELECT 1 FROM ${viva[p.kind]} LIMIT 1`).get(p.id)) continue
+      if (!queda(p)) continue
       const x = await this.uno(p.kind, p.id)
       out.done += x.done; out.failed.push(...x.failed)
+      if (x.tapasSinCarpeta) out.tapasSinCarpeta = (out.tapasSinCarpeta ?? 0) + x.tapasSinCarpeta
       if (x.failed.length) break
     }
     return out
@@ -181,9 +202,15 @@ export class History {
     switch (kind) {
       case 'aplicar': return this.aplicar(id)
       case 'tags': {
-        const pending = (this.db.prepare(`SELECT COUNT(DISTINCT file_id) AS n FROM journal WHERE batch_id = ? AND undone_at IS NULL AND ${temaEnPaila('file_id')}`).get(id) as { n: number }).n
+        // lo de un tema que después se borró para siempre no se deshace ni cuenta (menos el cover.jpg de su carpeta: core/changes-tapa.ts)
+        const idos = temasBorrados(this.db)
+        const porDeshacer = () => new Set((this.db.prepare(`SELECT file_id AS f, field FROM journal WHERE batch_id = ? AND undone_at IS NULL AND ${temaEnPaila('file_id')}`).all(id) as { f: number; field: string }[])
+          .filter((r) => !idos.has(r.f) || r.field === 'folderCover').map((r) => r.f))
+        const pending = porDeshacer()
         const r = await changes.undo(id)
-        return { done: pending - r.failed.length, failed: r.failed.map((f) => ({ rel: f.rel, error: f.error })) }
+        // hechos: los temas que tenían algo para deshacer y ya no (el que falló no cuenta; la tapa de una carpeta que ya no está, tampoco)
+        const quedan = porDeshacer()
+        return { done: [...pending].filter((f) => !quedan.has(f)).length - (r.sinCarpeta ?? 0), failed: r.failed.map((f) => ({ rel: f.rel, error: f.error })), ...(r.sinCarpeta ? { tapasSinCarpeta: r.sinCarpeta } : {}) }
       }
       case 'papelera': { const r = await trash.restore(id); return { done: r.moved, failed: r.failed.map((f) => ({ rel: f.rel, error: f.error })) } }
       case 'organizar': case 'limpieza': {
@@ -241,15 +268,15 @@ export class History {
         })
       }
       case 'papelera': {
-        const rs = this.db.prepare('SELECT file_id AS fileId, orig_rel AS rel, reason, restored_at IS NOT NULL AS undone FROM trash_log WHERE batch_id = ? ORDER BY orig_rel').all(id) as { fileId: number | null; rel: string; reason: string | null; undone: number }[]
-        // lo que sigue en la papelera no tiene ficha: solo lo que volvió
-        return rs.map((r) => row(r.rel, H.aLaPapelera, null, null, !!r.undone, r.undone ? r.fileId : null))
+        const rs = this.db.prepare('SELECT file_id AS fileId, orig_rel AS rel, reason, restored_at IS NOT NULL AS undone, restored_at IS NULL AND purged_at IS NOT NULL AS ido FROM trash_log WHERE batch_id = ? ORDER BY orig_rel').all(id) as { fileId: number | null; rel: string; reason: string | null; undone: number; ido: number }[]
+        // lo que sigue en la papelera no tiene ficha: solo lo que volvió. Lo que se vació de la papelera lo dice
+        return rs.map((r) => row(r.rel, r.ido ? H.borradoSiempre : H.aLaPapelera, null, null, !!r.undone, r.undone ? r.fileId : null))
       }
       case 'organizar': case 'limpieza': {
-        const rs = this.db.prepare('SELECT from_rel AS fromRel, to_rel AS toRel, file_id AS fileId, undone_at IS NOT NULL AS undone FROM moves_log WHERE batch_id = ? ORDER BY from_rel').all(id) as
-          { fromRel: string; toRel: string; fileId: number | null; undone: number }[]
+        const rs = this.db.prepare('SELECT from_rel AS fromRel, to_rel AS toRel, file_id AS fileId, undone_at IS NOT NULL AS undone, undone_at IS NULL AND purged_at IS NOT NULL AS ido FROM moves_log WHERE batch_id = ? ORDER BY from_rel').all(id) as
+          { fromRel: string; toRel: string; fileId: number | null; undone: number; ido: number }[]
         return rs.map((r) => kind === 'limpieza'
-          ? row(r.fromRel, H.aLaPapelera, null, null, !!r.undone)
+          ? row(r.fromRel, r.ido ? H.borradoSiempre : H.aLaPapelera, null, null, !!r.undone)
           // la carpeta de origen ya va en "antes": no se repite al lado del nombre
           : { ...row(r.fromRel, r.fileId == null ? H.acompana : H.movido, dirOf(r.fromRel) || H.raiz,
             base(r.toRel) !== base(r.fromRel) ? r.toRel : dirOf(r.toRel) || H.raiz, !!r.undone, r.fileId), folder: '' })

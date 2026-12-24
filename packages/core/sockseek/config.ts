@@ -1,6 +1,7 @@
 // NAPIA: encontrar sockseek (el programa que baja de Soulseek) y leer su configuración, sin mostrar nunca la cuenta.
 // sockseek busca su sockseek.conf en ~/.config/sockseek, %APPDATA%\sockseek y al lado del .exe (en ese orden, como dice
-// `sockseek --help config`). NAPIA no pide ni guarda la cuenta de Soulseek: solo mira si está puesta.
+// `sockseek --help config`). De ese archivo NAPIA mira si la cuenta está puesta, nunca la muestra. La contraseña la guarda NAPIA
+// cifrada, aparte (cuenta.ts, E153); queda escrita acá solo en Mac, en la portable, con un sockseek viejo o si elegiste dejarla.
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -104,6 +105,16 @@ export function aceptaExcluir(version: string | null): boolean {
   return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 12) && aceptaCompartir(version)
 }
 
+/**
+ * Recibe la cuenta de Soulseek por el ambiente (`SOCKSEEK_USERNAME` y `SOCKSEEK_PASSWORD`, desde 3.1.0-napia.13, 22/12/2026;
+ * cuenta.patch): pisan la de la config y sockseek las borra de su proceso. Con eso NAPIA guarda la contraseña cifrada y no la deja
+ * escrita en `sockseek.conf` (cuenta.ts). A uno más viejo no se le pasa nada: la cuenta sigue en la config, como siempre.
+ */
+export function aceptaCuenta(version: string | null): boolean {
+  const m = /^3\.1\.(\d+)-napia\.(\d+)/i.exec(version ?? '')
+  return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 13)
+}
+
 /** Cómo se llama el programa: sockseek.exe en Windows, sockseek en Mac. */
 export const SOCKSEEK_EXE = process.platform === 'win32' ? 'sockseek.exe' : 'sockseek'
 
@@ -178,21 +189,11 @@ export function readConfig(text: string, home = ''): ConfigSummary {
   return { hasUser: !!user, hasPass: !!pass, outputDir, onComplete, moveTo: [...moveTo], listenPort }
 }
 
-/** Una config nueva para completar a mano (si no hay ninguna). La cuenta queda vacía: la escribe cada uno. */
-export const CONFIG_TEMPLATE = [
-  '# Configuración de sockseek (la armó NAPIA para que completes tu cuenta de Soulseek).',
-  '# Escribí tu usuario y tu contraseña después del "=", guardá el archivo y volvé a NAPIA.',
-  '# NAPIA no lee ni guarda tu contraseña: queda solo acá, en tu compu.',
-  'username = ',
-  'password = ',
-  '',
-].join('\r\n')
-
 // ---------- la cuenta automática (el autor, 05/12) ----------
 // Antes había que abrir sockseek.conf en el Bloc de notas y escribir usuario y contraseña. Ahora, si no hay cuenta, NAPIA inventa
 // una sola, en silencio, la primera vez (Soulseek crea la cuenta la primera vez que alguien entra con un usuario nuevo): nadie la
-// usa fuera de NAPIA, así que no hace falta un botón. Si ya tenés cuenta, se pone en dos casillas. La contraseña queda solo en la
-// config de sockseek, en tu compu; NAPIA nunca la muestra ni la manda a ningún lado.
+// usa fuera de NAPIA, así que no hace falta un botón. Si ya tenés cuenta, se pone en dos casillas. La contraseña queda solo en tu
+// compu (cifrada por NAPIA, o en la config de sockseek: cuenta.ts); NAPIA nunca la muestra ni la manda a ningún lado.
 
 const LETRAS = 'abcdefghijkmnpqrstuvwxyz23456789'
 const LETRAS_CLAVE = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'

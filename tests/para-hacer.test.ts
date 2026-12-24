@@ -10,7 +10,7 @@ const quieta: ScanStatus = { job: null, running: false, paused: false, phase: ''
 const vacia: TrashSummary = { bytes: 0, files: 0, backups: 0, tracks: 0, other: 0, warn: false, limit: 5e9, offline: 0 }
 const respaldo = (dias: number, bytes: number, extra: Partial<BackupInfo> = {}): BackupInfo => ({ id: Math.round(dias * 1000 + bytes), op: 'tags', ref: 1, rootId: 1, dir: 'x', files: 3, bytes, createdAt: new Date(AHORA - dias * 24 * 3600_000).toISOString(), complete: true, exists: true, light: true, trashDir: null, ...extra })
 const version = (phase: UpdateState['phase'], v: string | null): UpdateState => ({ enabled: true, why: null, auto: true, portable: false, current: '0.5.3', phase, available: v ? { version: v, releaseDate: null } : null, progress: null, onQuit: false, error: null, lastCheck: null })
-const base = (d: Partial<DatosParaHacer> = {}): DatosParaHacer => ({ papelera: vacia, respaldos: [], carpetaRespaldos: 'D:/Respaldos', carpetaOk: false, pendientes: 0, scan: quieta, version: version('quieta', null), ahora: AHORA, ...d })
+const base = (d: Partial<DatosParaHacer> = {}): DatosParaHacer => ({ papelera: vacia, papeleraLibre: null, respaldos: [], carpetaRespaldos: 'D:/Respaldos', carpetaOk: false, pendientes: 0, scan: quieta, version: version('quieta', null), ahora: AHORA, ...d })
 const claves = (d: Partial<DatosParaHacer>) => paraHacer(base(d)).map((r) => r.key)
 
 ponerIdioma('es')
@@ -25,11 +25,12 @@ describe('Para hacer', () => {
 
   it('la papelera, solo si ya es mucho (si no, está en el renglón Espacio: P4), con cuánto ocupa y cuánto se libera', () => {
     expect(paraHacer(base({ papelera: { ...vacia, bytes: 483e6, files: 25, warn: false } }))).toEqual([])
-    const [r] = paraHacer(base({ papelera: { ...vacia, bytes: 3.2e9, files: 1204, warn: true } }))
+    // todo se borra sin perder nada (E176: el caso de la papelera mezclada está en tests/inicio-papelera.test.ts)
+    const [r] = paraHacer(base({ papelera: { ...vacia, bytes: 3.2e9, files: 1204, warn: true }, papeleraLibre: { bytes: 3.2e9, files: 1204, sinCopia: 0 } }))
     expect(r).toMatchObject({ key: 'papelera', libera: 3.2e9, atencion: true, acciones: ['verPapelera', 'vaciar'] })
     expect(r.texto).toContain('1.204 archivos')
     expect(r.texto).toContain('ocupando lugar hasta que la vaciás')
-    expect(paraHacer(base({ papelera: { ...vacia, bytes: 9e9, files: 3, warn: true } }))[0]).toMatchObject({ atencion: true })
+    expect(paraHacer(base({ papelera: { ...vacia, bytes: 9e9, files: 3, warn: true }, papeleraLibre: { bytes: 9e9, files: 3, sinCopia: 0 } }))[0]).toMatchObject({ atencion: true })
   })
 
   it('los respaldos viejos (más de un mes, en su lugar), sumando lo que ocupan; los que se cortaron a la mitad también', () => {
@@ -69,7 +70,7 @@ describe('Para hacer', () => {
 
   it('en inglés', () => {
     ponerIdioma('en')
-    const [r] = paraHacer(base({ papelera: { ...vacia, bytes: 3.2e9, files: 1204, warn: true } }))
+    const [r] = paraHacer(base({ papelera: { ...vacia, bytes: 3.2e9, files: 1204, warn: true }, papeleraLibre: { bytes: 3.2e9, files: 1204, sinCopia: 0 } }))
     expect(r.texto).toContain('1,204 files')
     expect(r.texto).toContain('taking up space until you empty it')
     ponerIdioma('es')

@@ -2,17 +2,19 @@
 // (PAILA_USER_DATA) y el puerto de depuración de Chromium, y por ese puerto aprieta botones, lee la pantalla y saca capturas.
 // Lo usan las pruebas de corte real (scripts/corte.ts app|abrir|historial) y de Vaciar papelera (scripts/vaciar.ts).
 // `matar()` hace taskkill /F sobre ESE proceso y sus hijos (nunca sobre otros Electron abiertos).
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
+import net from 'node:net'
 import path from 'node:path'
 import { rutaApp, rutaElectron } from './app-ruta.mjs'
+import { matarArbol } from './matar.mjs'
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export interface App {
   pid: number
-  /** Evalúa JavaScript en la ventana (con await) y devuelve el resultado. */
-  js<T = unknown>(expr: string): Promise<T>
+  /** Evalúa JavaScript en la ventana (con await) y devuelve el resultado. `ms`: cuánto se espera como mucho (60 s de fábrica). */
+  js<T = unknown>(expr: string, ms?: number): Promise<T>
   /** Aprieta el botón (o enlace) cuyo texto es `texto` (o empieza así). Falla si no está. */
   clic(texto: string, opciones?: { dentroDe?: string }): Promise<void>
   /** Escribe en un campo (como si se tipeara: React se entera). */
@@ -33,28 +35,48 @@ export interface App {
   consola: string[]
 }
 
+/** Un puerto que nadie está usando: con uno fijo, dos sesiones a la vez terminarían manejando la ventana de la otra. */
+export const puertoLibre = () => new Promise<number>((res, rej) => {
+  const s = net.createServer()
+  s.once('error', rej)
+  s.listen(0, '127.0.0.1', () => { const { port } = s.address() as net.AddressInfo; s.close(() => res(port)) })
+})
+
 /**
  * `napia`: abre NAPIA (el mismo motor con --napia) en vez de PAILA. `soloLectura`: PAILA_SOLO_LECTURA, para una copia de la base que
  * apunta a la Música de verdad (ningún Aplicar o Deshacer toca archivos). `tamano`: "1600x1000". `argumentos`: de más (NAPIA: una lista).
+ * `env`: variables de más. Si la ventana no llega a aparecer, el proceso se mata antes de fallar: nunca queda abierto.
+ * `alNacer`: recibe cómo matarla apenas arranca el proceso, antes de que haya ventana (para un Ctrl+C mientras abre).
  */
-export async function abrirApp(datos: string, opciones: { puerto?: number; log?: string; napia?: boolean; soloLectura?: boolean; tamano?: string; argumentos?: string[] } = {}): Promise<App> {
+export async function abrirApp(datos: string, opciones: { puerto?: number; log?: string; napia?: boolean; soloLectura?: boolean; tamano?: string; argumentos?: string[]; env?: Record<string, string>; alNacer?: (matar: () => void) => void } = {}): Promise<App> {
   // se comprueba antes de abrir nada: con una ruta mala Electron muestra una ventana de error
   const ELECTRON = rutaElectron(), APP = rutaApp()
   const puerto = opciones.puerto ?? 9339
   const salida = opciones.log ? fs.openSync(opciones.log, 'a') : 'ignore'
-  const hijo: ChildProcess = spawn(ELECTRON, [`--remote-debugging-port=${puerto}`, APP, ...(opciones.napia ? ['--napia'] : []), ...(opciones.argumentos ?? [])], {
+  const desde = Date.now(), hijo: ChildProcess = spawn(ELECTRON, [`--remote-debugging-port=${puerto}`, APP, ...(opciones.napia ? ['--napia'] : []), ...(opciones.argumentos ?? [])], {
     env: {
       ...process.env, PAILA_USER_DATA: datos, PAILA_OCULTA: '1', ELECTRON_RENDERER_URL: '',
-      ...(opciones.napia ? { NAPIA_USER_DATA: datos, NAPIA_OCULTA: '1' } : {}), ...(opciones.soloLectura ? { PAILA_SOLO_LECTURA: '1' } : {}), ...(opciones.tamano ? { PAILA_SNAPSHOT_SIZE: opciones.tamano } : {}),
+      ...(opciones.napia ? { NAPIA_USER_DATA: datos, NAPIA_OCULTA: '1' } : {}), ...(opciones.soloLectura ? { PAILA_SOLO_LECTURA: '1' } : {}), ...(opciones.tamano ? { PAILA_SNAPSHOT_SIZE: opciones.tamano } : {}), ...opciones.env,
     },
     stdio: ['ignore', salida, salida],
   })
+  opciones.alNacer?.(() => matarArbol(hijo, desde))
+  return conectarOMatar(hijo, puerto, desde)
+}
+
+/** Espera la ventana del proceso recién abierto y se conecta (`desde`: cuándo se lo abrió); si no aparece en `ventanaMs`, lo mata y falla. */
+export async function conectarOMatar(hijo: ChildProcess, puerto: number, desde: number, ventanaMs = 60_000): Promise<App> {
+  try { return await conectar(hijo, puerto, desde, ventanaMs) } catch (e) { matarArbol(hijo, desde); throw e }
+}
+
+/** Espera la ventana de la app recién abierta y se conecta a ella por el puerto de depuración. */
+async function conectar(hijo: ChildProcess, puerto: number, desde: number, ventanaMs: number): Promise<App> {
   const terminado = new Promise<number | null>((r) => hijo.on('exit', (c) => r(c)))
   let vivo = true
   void terminado.then(() => { vivo = false })
   // la ventana aparece en la lista del puerto de depuración cuando cargó la interfaz
   let ws: WebSocket | null = null
-  for (let i = 0; i < 300 && !ws; i++) {
+  for (const t0 = Date.now(); !ws && Date.now() - t0 < ventanaMs;) {
     if (!vivo) throw new Error('La app se cerró al abrir')
     try {
       const pages = await (await fetch(`http://127.0.0.1:${puerto}/json/list`)).json() as { type: string; url: string; webSocketDebuggerUrl: string }[]
@@ -78,22 +100,26 @@ export async function abrirApp(datos: string, opciones: { puerto?: number; log?:
     else if (m.method === 'Page.frameNavigated' && !m.params.frame.parentId) consola.push(`(la ventana cargó de nuevo: ${m.params.frame.url})`)
     pend.get(m.id)?.(m); pend.delete(m.id)
   }
+  // la ventana se cerró con un pedido sin contestar: falla ya. Esperando su minuto, el comando no terminaba aunque la app ya no estuviera
+  ws.onclose = () => { for (const p of [...pend.values()]) p({ error: { message: 'La ventana se cerró' } }); pend.clear() }
   const cdp = (method: string, params: object = {}, ms = 60_000) => new Promise<any>((res, rej) => {
+    // después del cierre, mandar por la conexión no da error y la respuesta no llega nunca: cada pedido esperaba su minuto
+    if (ws!.readyState !== WebSocket.OPEN) { rej(new Error('La ventana se cerró')); return }
     const n = ++id
     // un pedido que nunca vuelve (ventana que no dibuja, app colgada) falla en vez de dejar todo esperando
     const t = setTimeout(() => { pend.delete(n); rej(new Error(`La ventana no contestó ${method} en ${ms / 1000} s`)) }, ms)
     pend.set(n, (m) => { clearTimeout(t); m.error ? rej(new Error(m.error.message)) : res(m.result) })
     ws!.send(JSON.stringify({ id: n, method, params }))
   })
-  const js = async <T>(expr: string): Promise<T> => {
-    const r = await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })
+  const js = async <T>(expr: string, ms?: number): Promise<T> => {
+    const r = await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }, ms)
     if (r.exceptionDetails) throw new Error(`En la ventana: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`)
     return r.result.value as T
   }
   const texto = () => js<string>('document.body.innerText')
   const esperarTexto = async (t: string | RegExp, ms = 30_000) => {
     const t0 = Date.now()
-    while (Date.now() - t0 < ms) {
+    while (Date.now() - t0 < ms && ws!.readyState === WebSocket.OPEN) {
       const s = await texto().catch(() => '')
       if (typeof t === 'string' ? s.toLowerCase().includes(t.toLowerCase()) : t.test(s)) return
       await espera(150)
@@ -104,7 +130,7 @@ export async function abrirApp(datos: string, opciones: { puerto?: number; log?:
   // oculta, la ventana no tiene el foco y el teclado no le llega (ni se ve el contorno del foco): se le hace creer que sí
   await cdp('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => { /* Electron viejo */ })
   // la interfaz tiene que haber arrancado (React montado)
-  for (let i = 0; i < 100; i++) { if ((await texto().catch(() => '')).length > 20) break; await espera(200) }
+  for (let i = 0; i < 100 && vivo; i++) { if ((await texto().catch(() => '')).length > 20) break; await espera(200) }
   // sin animaciones: las capturas salen enteras
   await js(`document.head.insertAdjacentHTML('beforeend','<style>*{animation:none!important;transition:none!important}</style>')`)
   return {
@@ -141,11 +167,13 @@ export async function abrirApp(datos: string, opciones: { puerto?: number; log?:
       await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, modifiers })
     },
     async captura(archivo) {
-      // una ventana oculta que no cambia no dibuja cuadros nuevos y la captura se queda esperando: antes de cada intento se le fuerza uno
+      // una ventana oculta que no cambia no dibuja cuadros nuevos y la captura se queda esperando: antes de cada intento se le fuerza uno.
+      // Igual, uno de cada dos o tres pedidos no vuelve nunca y el siguiente sí (medido el 23/12): los primeros se cortan rápido (con 4 s
+      // fijos, cada foto perdía 4 s) y los demás esperan cada vez más, por si la PC está cargada
       let r: { data: string } | null = null
       for (let intento = 0; !r; intento++) {
         await js(`document.documentElement.style.outlineOffset = '${intento % 2}px'; document.documentElement.getBoundingClientRect(); 0`)
-        try { r = await cdp('Page.captureScreenshot', { format: 'png' }, 4_000) } catch (e) { if (intento >= 8) throw e }
+        try { r = await cdp('Page.captureScreenshot', { format: 'png' }, Math.min(1_500 + intento * 1_000, 6_000)) } catch (e) { if (intento >= 8) throw e }
       }
       fs.mkdirSync(path.dirname(archivo), { recursive: true })
       fs.writeFileSync(archivo, Buffer.from(r.data, 'base64'))
@@ -154,17 +182,13 @@ export async function abrirApp(datos: string, opciones: { puerto?: number; log?:
       // sin esperar la respuesta: la ventana se cierra antes de contestar, y una promesa que nunca vuelve dejaba a Node
       // terminar callado (sin correr lo que seguía)
       void js('window.close()').catch(() => { /* ya se cerró */ })
-      const t = await Promise.race([terminado, espera(60_000).then(() => 'tarde')])
+      // el reloj se apaga al terminar: prendido, dejaba el comando esperando un minuto de más después de cerrar
+      let reloj: NodeJS.Timeout | undefined
+      const t = await Promise.race([terminado, new Promise<string>((r) => { reloj = setTimeout(() => r('tarde'), 60_000) })])
+      clearTimeout(reloj)
       if (t === 'tarde') throw new Error('La app no se cerró en 60 s')
     },
-    matar() {
-      // primero el proceso principal, al instante (TerminateProcess, lo mismo que taskkill /F): es el que mueve los archivos.
-      // taskkill /T tarda unos 200 ms en armar el árbol, y en ese tiempo Organizar mueve decenas de temas más.
-      try { process.kill(hijo.pid!, 'SIGKILL') } catch { /* ya terminó */ }
-      // después, sus hijos (ventana, placa de video, análisis): siguen anotados con el padre muerto
-      const ps = `function k($p){Get-CimInstance Win32_Process -Filter "ParentProcessId=$p" | ForEach-Object { k $_.ProcessId; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}; k ${hijo.pid}`
-      try { execFileSync('powershell', ['-NoProfile', '-Command', ps], { stdio: 'ignore', timeout: 30_000 }) } catch { /* ya no estaban */ }
-    },
+    matar: () => matarArbol(hijo, desde),
     terminado,
     consola,
   }

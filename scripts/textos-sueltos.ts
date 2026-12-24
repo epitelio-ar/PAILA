@@ -97,7 +97,7 @@ export function textosSueltos(codigo: string, archivo = 'x.tsx'): Suelto[] {
   return out.filter((x) => { const k = `${x.linea}|${x.texto}`; if (vistos.has(k)) return false; vistos.add(k); return true }).sort((a, b) => a.linea - b.linea)
 }
 
-/** Carpetas de pantallas que revisa la regla (las dos apps y el diseño compartido). */
+/** Carpetas de pantallas que revisa la regla (las dos apps, el diseño compartido y la galería, que muestra lo que la app generaría). */
 export const PANTALLAS = ['apps/paila/ui/src', 'apps/napia/ui/src', 'packages/diseno/src']
 
 /** Todos los archivos de pantalla, con ruta relativa con "/". */

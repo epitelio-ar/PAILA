@@ -18,9 +18,10 @@ import Anotar from './Anotar'
 import { mirarUso } from '@paila/diseno'
 import Cuenta from './Cuenta'
 import VersionNueva from './VersionNueva'
+import { AvisosDeDatos } from './AvisosDeDatos'
 import type { AccionMenu } from '@paila/shared/napia-cuenta'
 import Reintentar, { type ParaReintentar } from './Reintentar'
-import { estadoBajada, seccionInicial, type Seccion } from './secciones'
+import { estadoBajada, hayQueReleerHistorial, seccionInicial, type Seccion } from './secciones'
 import { textos } from '@paila/shared/idioma'
 
 const T = textos({
@@ -72,18 +73,24 @@ export default function App() {
     cargarHistorial()
     void window.napia.options().then(setOptions)
     void window.napia.compartir().then(setCompartir).catch(() => {})
+    const conexion = setInterval(() => void window.napia.compartir().then(setCompartir).catch(() => {}), 30_000) // el punto de Compartir sigue a la conexión
     // abre en Bajando si ya está bajando o hay algo esperando; si no, en Buscar
     void Promise.all([window.napia.status(), window.napia.tanda()]).then(([s, t]) => { setStatus(s); setTanda(t); setVista(seccionInicial(!!s?.running, t.items.some((i) => i.estado === 'espera'))) })
     // la lista con la que se abrió NAPIA (por ejemplo desde PAILA) entra a la tanda, si no estaba ya, y se ve en Bajando
     void window.napia.initialList().then(async (l) => { if (l) { setVista('bajando'); const t = await window.napia.tanda(); if (!t.items.some((i) => i.list.name === l.name)) setTanda(await window.napia.sumarATanda(l)) } })
     const offStatus = window.napia.onStatus(setStatus)
-    const offTanda = window.napia.onTanda((t) => { setTanda(t); cargarHistorial() })
+    // el historial se relee solo si cambió (no con cada aviso de la tanda: secciones.ts)
+    let historialVisto: number | undefined
+    const offTanda = window.napia.onTanda((t) => { setTanda(t); if (hayQueReleerHistorial(historialVisto, t.historial)) { historialVisto = t.historial; cargarHistorial() } })
     const onFocus = () => refresh()
     const onList = (e: Event) => { void window.napia.openList((e as CustomEvent<string>).detail).then(async (l) => { if (l) { setTanda(await window.napia.sumarATanda(l)); setVista('bajando') } }) }
     window.addEventListener('focus', onFocus)
     window.addEventListener('napia:list', onList)
-    return () => { offStatus(); offTanda(); window.removeEventListener('focus', onFocus); window.removeEventListener('napia:list', onList) }
+    return () => { offStatus(); offTanda(); clearInterval(conexion); window.removeEventListener('focus', onFocus); window.removeEventListener('napia:list', onList) }
   }, [refresh, cargarHistorial])
+
+  // los ajustes estaban tomados al abrir y recién ahora se leyeron: lo que se veía era lo de fábrica
+  useEffect(() => { if (tanda.ajustes) { refresh(); void window.napia.options().then(setOptions); void window.napia.compartir().then(setCompartir).catch(() => {}) } }, [tanda.ajustes, refresh])
 
   const running = !!status?.running
   const ready = !!info?.exe && info.hasUser && info.hasPass
@@ -129,23 +136,24 @@ export default function App() {
   return (
     <div className="napia">
       <BarraLateral seccion={vista} onSeccion={irA} onInicio={irAlInicio} bajada={estadoBajada(tanda, status)} historial={historial.length}
-        compartiendo={!!compartir?.carpeta && compartir.existe} onAbrirPaila={openPaila}
+        compartiendo={!!compartir?.carpeta && compartir.existe && compartir.conectada !== false} onAbrirPaila={openPaila}
         pie={<>{paila && <span className="muted small">{paila}</span>}{anotar && <Anotar vista={vista} />}</>} />
       <main ref={principal} className="napia-main" data-vista={vista}>
         <VersionNueva />
+        <AvisosDeDatos datos={tanda.datos} />
         {/* lo que falta para poder bajar va arriba de la sección, solo si falta algo */}
-        <Preparar info={info} onChange={setInfo} onRefresh={refresh} />
+        <Preparar info={info} onChange={setInfo} />
         {firewall && exe && (firewallMal(firewall) || arreglado) && <Firewall firewall={firewall} onCambio={onFirewall} />}
         {vista === 'buscar' && <Buscar tanda={tanda} onTanda={setTanda} onBajando={() => irA('bajando')} inicial={buscarCon} />}
         {vista === 'bajando' && (
           <Bajando tanda={tanda} onTanda={setTanda} options={options} onDestino={setDestino} onIr={irA}
             ready={ready} info={info} status={status} onStatus={setStatus} onOpenPaila={openPaila} onVerEnPaila={verEnPaila} onRefresh={refresh} puerto={puerto} onProbarPuerto={probarPuerto} onFirewall={onFirewall} destino={destino}
-            onReintentar={setReintentar} onHistorial={() => irA('historial')} />
+            onReintentar={setReintentar} onHistorial={() => irA('historial')} onCuenta={() => setCuenta(true)} />
         )}
         {vista === 'historial' && <Historial items={historial} onCambio={setHistorial} onVerEnPaila={verEnPaila} onReintentar={setReintentar} tanda={tanda} running={running} onSeguir={seguir} onVerRastro={verRastro} />}
         {vista === 'compartir' && <Compartir bajando={running} onCambio={setCompartir} />}
         {vista === 'ajustes' && (
-          <Ajustes info={info} onInfo={setInfo} onRefresh={refresh} onCuenta={() => setCuenta(true)} destino={destino} onDestino={setDestino}
+          <Ajustes info={info} onInfo={setInfo} onCuenta={() => setCuenta(true)} destino={destino} onDestino={setDestino}
             options={options} onOptions={cambiarOpciones} compartir={compartir} onCompartir={setCompartir} onIr={irA} running={running} />
         )}
       </main>

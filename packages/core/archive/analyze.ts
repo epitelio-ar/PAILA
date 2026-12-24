@@ -14,6 +14,7 @@ import { extractEntries, type LibRunner } from './read'
 import type { Archives } from '../archives'
 import type { ArchiveReadResult } from '@paila/shared/types'
 import { errorLegible } from '../analysis/errores.textos'
+import { SinAvance } from '../sinavance'
 
 export interface ReadDeps {
   ffprobe: string
@@ -73,7 +74,8 @@ export async function readArchives(arch: Archives, ids: number[], deps: ReadDeps
             if (out[k].error) throw new Error(out[k].error!)
             await readOne(arch, d.e.id, d.dest, d.e.name, deps)
             res.read++
-          } catch (e) { res.errors++; mark(arch, [d.e.id], (e as Error).message) } finally { fs.rmSync(d.dest, { force: true }) }
+            // si dejó de responder no se anota: queda sin leer para la próxima
+          } catch (e) { res.errors++; if (!(e instanceof SinAvance)) mark(arch, [d.e.id], (e as Error).message) } finally { fs.rmSync(d.dest, { force: true }) }
           done++
         }
       }

@@ -12,12 +12,13 @@ import { TIEMPO_LIMITE_MS, conLimite } from './online/ritmo'
 import type { Avance } from './online/avance'
 import { anotarFalla } from './fallas'
 import { discoPorCarpeta, type DiscoCandidato } from './mb-carpeta'
-import { LE_FALTA, correccionDeAnio, correccionesDeCompletos } from './mb-anio'
+import { LE_FALTA, correccionDeAnio, anioParaVacio, correccionesDeCompletos, unificarAnioOriginal } from './mb-anio'
 import { carpetasDesparejas, coincidenPorNombre, enLetrasLatinas, pickRelease, resultadoDe, yaSinGrabacion, type MbRecording } from './mb-resultado'
 import { recKey } from './official-findings'
+import { sinAnioAjeno } from './mb-guardadas'
 import type { RecHit } from './online/hits'
 export { enLetrasLatinas, pickRelease }
-import { carpetaDe, comoSeLlama, marcarChoques, pistaPara, sinNumero, type Pista, type PistaPropuesta } from './mb-pista'
+import { carpetaDe, comoSeLlama, esEsteTema, marcarChoques, numerosPorCarpeta, pistaPara, sinNumero, type Pista, type PistaPropuesta } from './mb-pista'
 
 export type Confidence = 'alta' | 'media'
 export interface MbResult {
@@ -35,6 +36,8 @@ export interface MbResult {
   sonido?: true
   /** Se preguntó con las grabaciones de la huella que se llaman como el tema (desde el 13/12: sonido-mb.ts, idsDeSonido). */
   porTema?: true
+  /** Y solo con las de su artista que duran parecido (desde el 22/12): las de antes pueden traer el año de otro (mb-guardadas.ts). */
+  porArtista?: true
   /** Los discos donde aparece (para elegir el mismo disco para toda la carpeta, mb-carpeta.ts; desde el 05/12). */
   discos?: DiscoCandidato[]
   /** El disco se eligió por la carpeta: cuántos de sus temas están en él (y cuántos tiene la carpeta). */
@@ -52,7 +55,6 @@ export type MbStatus = 'ok' | 'sin_resultado' | 'error'
 
 /** El servicio pidió ir más despacio y no aflojó (ya se esperó y se reintentó: online/http.ts). */
 const despacio = (res: HttpRes) => res.status === 503 || res.status === 429
-
 
 /** Con qué nombre se preguntó (para saber si después cambió). */
 const consulta = (t: { artist: string; title: string }) => `${normalize(t.artist)}|${normalize(t.title)}`
@@ -256,7 +258,7 @@ export class MusicBrainz {
         if (isCancelled()) { cortado = true; break }
         if (x.saltear) { if (!x.contado) done++; continue }
         const ya = porSonido.get(x.c)
-        if (ya) { anotar(x.c, { ...ya, porTema: true }, x.falloSonido); done++; avisar(''); continue }
+        if (ya) { anotar(x.c, { ...ya, porTema: true, porArtista: true }, x.falloSonido); done++; avisar(''); continue }
         avisar(`${x.c.artist} - ${x.c.title}`)
         try { anotar(x.c, await this.lookup(x.c.artist, x.c.title, x.c.duration), x.falloSonido) } catch (e) {
           if (e instanceof Cancelado) { cortado = true; break }
@@ -278,8 +280,11 @@ export class MusicBrainz {
     // cambios" (el autor, 01/11)
     const yaPropuesto = new Set((this.db.prepare("SELECT file_id AS id, field FROM pending_changes WHERE field IN ('album', 'year', 'genre', 'track')").all() as { id: number; field: string }[]).map((r) => `${r.id}:${r.field}`))
     // la grabación encontrada tiene que ser este tema: si es otra canción (el sonido a veces trae otra del mismo disco), su disco,
-    // su año y su género no son del tema y no se proponen; si se llama parecido, van sin tildar (mb-pista.ts, comoSeLlama)
-    const cands = this.candidates().map((c) => { const k = this.cached(c.id, c); return { c, k, nombre: comoSeLlama(c.title, k?.result?.title) } })
+    // su año y su género no son del tema y no se proponen; si se llama parecido, van sin tildar (mb-pista.ts, comoSeLlama). Lo mismo
+    // si se llama igual pero es de otro artista (mismo-artista.ts): vale también para las respuestas guardadas antes del 22/12,
+    // que además pueden traer el año original de otro (mb-guardadas.ts)
+    const limpiar = sinAnioAjeno(this.db), guardada = (id: number, c: Candidato) => limpiar(c, this.cached(id, c))
+    const cands = this.candidates().map((c) => { const k = guardada(c.id, c); return { c, k, nombre: esEsteTema(c, k?.result) } })
     // el disco entero por carpeta: el que comparten más temas de la carpeta, el mismo nombre y año para todos (mb-carpeta.ts)
     const elegidos = discoPorCarpeta(cands.filter(({ k, nombre }) => k?.status === 'ok' && k.result?.discos?.length && nombre !== 'otro').map(({ c, k }) => ({ fileId: c.id, carpeta: carpetaDe(c.rel), discos: k!.result!.discos!, albumHoy: c.album })))
     const pistas: { rel: string; album: string; p: PistaPropuesta; fill: MbFill }[] = []
@@ -292,7 +297,7 @@ export class MusicBrainz {
       // de un disco sospechoso, el año del disco es el de la recopilación: se ofrece el original, si lo hay
       if (!c.year && !yaPropuesto.has(`${c.id}:year`)) {
         if (r.suspicious && r.anioOriginal) fills.push({ field: 'year', value: r.anioOriginal, original: true })
-        else if (r.year) fills.push({ field: 'year', value: r.year })
+        else if (r.year) fills.push(anioParaVacio(c, r, nombre))
       } else if (!yaPropuesto.has(`${c.id}:year`)) {
         // con año: si MusicBrainz dice que el tema salió antes, se ofrece como corrección, sin tildar (D137)
         fills.push(...[correccionDeAnio(c, k.result, nombre)].filter((f) => f !== null))
@@ -305,21 +310,15 @@ export class MusicBrainz {
         pistas.push({ rel: c.rel, album: (p.desdeTag ? c.album : r.album) ?? '', p, fill })
       }
       if (nombre === 'parecido') for (const f of fills) f.dudoso = true
+      // sin el año original (pudo venir de otro artista) no se sabe si el año del disco es el de una reedición: sin tildar
+      if (k.sinAnio) for (const f of fills) if (f.field === 'year') f.dudoso = true
       if (fills.length) out.push({ ...r, fileId: c.id, rel: c.rel, current: { artist: c.artist, title: c.title, album: c.album, year: c.year, genre: c.genre, track: c.track }, fills })
     }
-    marcarChoques(pistas, this.numerosPorCarpeta())
+    marcarChoques(pistas, numerosPorCarpeta(this.db))
     for (const x of pistas) if (x.p.dudoso) x.fill.dudoso = true
     // los temas completos no se buscan, pero si ya tienen respuesta guardada, su año también se puede corregir (D137)
-    out.push(...correccionesDeCompletos(this.db, (id, c) => this.cached(id, c), yaPropuesto))
-    return out.sort((a, b) => (a.confidence === b.confidence ? 0 : a.confidence === 'alta' ? -1 : 1) || a.rel.localeCompare(b.rel))
-  }
-
-  /** Los números de pista que ya tienen los temas, por carpeta y disco (para no proponer uno repetido). */
-  private numerosPorCarpeta(): Map<string, Set<number>> {
-    const m = new Map<string, Set<number>>()
-    const filas = this.db.prepare(`SELECT rel_path AS rel, album, track FROM files WHERE ${visible()} AND album IS NOT NULL AND album != '' AND CAST(track AS INTEGER) > 0`).all() as { rel: string; album: string; track: string }[]
-    for (const f of filas) { const k = `${carpetaDe(f.rel)}|${normalize(f.album)}`; m.set(k, (m.get(k) ?? new Set()).add(Number.parseInt(f.track, 10))) }
-    return m
+    out.push(...correccionesDeCompletos(this.db, guardada, yaPropuesto))
+    return unificarAnioOriginal(out).sort((a, b) => (a.confidence === b.confidence ? 0 : a.confidence === 'alta' ? -1 : 1) || a.rel.localeCompare(b.rel))
   }
 }
 

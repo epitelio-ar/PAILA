@@ -37,8 +37,9 @@ function alcanzables(): Set<string> {
 }
 
 describe('cada función de antes sigue alcanzable', () => {
-  // lo que la interfaz de NAPIA le pedía al programa antes del rediseño (commit 2f892606)
-  const ANTES = 'abrirPaginaAcoustid abrirWindows ajustarCompartir arreglarFirewall buscarDisco buscarMusica cancel cancelarRed chooseDestino claveAcoustid compartir confirmDestino cuentaAparte deNuevoEnTanda dejarDeCompartir destino discoDeezer discografia elegirCompartir enLaRed estilo firewall historial info initialList limpiarTanda masEscuchado moverEnTanda notaCapturar notaGuardar notaHay onEstilo onMenu onRed onStatus onTanda onUpdates openConfig openFolder openList openPaila openRouter openSockseekPage options parseText pathForFile playlistDeezer ponerClaveAcoustid ponerCuenta previous puerto renombrarEnTanda sacarDeTanda sacarDelHistorial saveMissing setOptions start status sumarATanda tanda tapasDeArtista temasDeDisco temasDisco updates updatesActualizar updatesInstalar variantes verEnPaila vistaCompartido yaTenes'.split(' ')
+  // lo que la interfaz de NAPIA le pedía al programa antes del rediseño (commit 2f892606). `openConfig` («Abrir la configuración»,
+  // para escribir la cuenta de Soulseek en el Bloc de notas) se sacó a propósito el 22/12 (E153): la cuenta va en las dos casillas
+  const ANTES = 'abrirPaginaAcoustid abrirWindows ajustarCompartir arreglarFirewall buscarDisco buscarMusica cancel cancelarRed chooseDestino claveAcoustid compartir confirmDestino cuentaAparte deNuevoEnTanda dejarDeCompartir destino discoDeezer discografia elegirCompartir enLaRed estilo firewall historial info initialList limpiarTanda masEscuchado moverEnTanda notaCapturar notaGuardar notaHay onEstilo onMenu onRed onStatus onTanda onUpdates openFolder openList openPaila openRouter openSockseekPage options parseText pathForFile playlistDeezer ponerClaveAcoustid ponerCuenta previous puerto renombrarEnTanda sacarDeTanda sacarDelHistorial saveMissing setOptions start status sumarATanda tanda tapasDeArtista temasDeDisco temasDisco updates updatesActualizar updatesInstalar variantes verEnPaila vistaCompartido yaTenes'.split(' ')
   it('cada pedido de antes lo hace algún archivo que se dibuja desde App', () => {
     const todo = [...alcanzables()].map(leer).join('\n') + leer('main.tsx')
     const faltan = ANTES.filter((a) => !todo.includes(`window.napia.${a}`) && !todo.includes(`napia.${a}(`))
@@ -104,7 +105,7 @@ describe('Bajando: cifras que filtran y todos los temas a la vista (15/12)', () 
   const ts = [pista('Llegó', 'bajado'), pista('Nadie', 'noEncontrado'), truchoEspera, pista('Bajando', 'bajando', { percent: 10 }), pista('Espera', 'espera'), pista('Falla', 'fallo')]
   it('cada tema va a un grupo; lo trucho que espera otra fuente cuenta con lo que no se consiguió', () => {
     expect(ts.map(grupoDe)).toEqual(['listo', 'falta', 'falta', 'curso', 'espera', 'falta'])
-    expect(contar(ts)).toEqual({ curso: 1, espera: 1, listo: 1, falta: 3 })
+    expect(contar(ts)).toEqual({ curso: 1, espera: 1, revisar: 0, listo: 1, falta: 3 })
     expect(filtrar(ts, 'todos').map((t) => t.title)).toEqual(ts.map((t) => t.title)) // en el orden de la lista
     expect(filtrar(ts, 'falta').map((t) => t.title)).toEqual(['Nadie', 'Trucho', 'Falla'])
   })
@@ -162,11 +163,11 @@ describe('Compartir en palabras', () => {
     expect(c).toMatch(/setSeguro\(false\); void window\.napia\.dejarDeCompartir\(\)/)
     expect(c).toContain('NAPIA no midió cuánto sube tu conexión')
   })
-  it('mientras baja se puede cambiar igual: nada apagado por la bajada, y un renglón dice que se aplica al terminar', () => {
+  it('mientras baja se puede cambiar igual: nada apagado por la bajada, y un renglón dice que se guarda sin frenarla', () => {
     const c = leer('Compartir.tsx')
     expect(c).not.toMatch(/disabled=\{(disabled|bajando)/)
     expect(c).toMatch(/\{bajando && <Aviso>\{T\.mientrasBaja\}<\/Aviso>\}/)
-    expect(c).toContain('Se aplica cuando termine la bajada')
+    expect(c).toContain('se guarda sin frenar la bajada')
   })
 })
 
@@ -260,5 +261,14 @@ describe('NAPIA: el renglón de una lista terminada, sin ceros de relleno', () =
     expect(cifrasLista({ bajados: 8, noEncontrados: 2 })).toBe('8 bajados, 2 no se encontraron')
     expect(cifrasLista({ bajados: 1 })).toBe('1 bajado')
     expect(cifrasLista({ bajados: 0 })).toBe('0 bajados')
+  })
+})
+
+describe('la cuenta de Soulseek ya no se carga abriendo la config de sockseek (E153)', () => {
+  it('ni la pantalla ni el programa ofrecen «Abrir la configuración»; lo que la pedía ahora lleva a «Cuenta de Soulseek»', () => {
+    const todo = [...alcanzables()].map(leer).join('\n')
+    expect(todo).not.toContain('openConfig')
+    expect(fs.readFileSync(path.join(UI, '../../electron/preload.ts'), 'utf8')).not.toContain('openConfig')
+    expect(leer('Bajada.tsx')).toMatch(/kind === 'claveMal'\) && <> <button className="link" onClick=\{onCuenta\}>/)
   })
 })

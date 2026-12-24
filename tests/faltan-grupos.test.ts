@@ -61,7 +61,7 @@ describe('lo que falta, por lista y por disco', () => {
     // Nada Personal: hoy está completo. No aparece, aunque quede un tema anotado
     const nada = { artist: 'Soda Stereo', album: 'Nada Personal', status: 'completo' as const, missing: [] }
     const d = discosQueFaltan(db, [signos, nada])
-    expect(d.map((g) => [g.nombre, g.temas.map((t) => `${t.artist} - ${t.title}`), g.anotadosDeMas ?? false])).toEqual([['Signos', ['Soda Stereo - Prófugos'], true]])
+    expect(d.map((g) => [g.nombre, g.temas.map((t) => `${t.artist} - ${t.title}`)])).toEqual([['Signos', ['Soda Stereo - Prófugos']]])
     // el mismo número que muestra Discos y tapas para ese disco
     expect(d[0].temas.length).toBe(signos.missing.length)
     // un disco sin lista con qué comparar (no se buscó, falta elegir edición): vale lo anotado

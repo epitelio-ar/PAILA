@@ -7,9 +7,9 @@
 // 2. esa memoria es por tema (artista y título normalizados), en un archivo de los datos de NAPIA; un tema que después llega, se olvida;
 // 3. buscar y bajar ya corren a la vez (una sola corrida de sockseek, continua.ts): los difíciles solo dejan de estorbar al principio.
 // Todo recibe el reloj (`ahora`) y el archivo: sin red ni tiempo real. Tests: tests/napia-orden.test.ts.
-import fs from 'node:fs'
 import path from 'node:path'
 import type { ArtistSpelling } from '../artists'
+import { archivoCuidado, type Definicion } from '../datos/archivo-cuidado'
 import { clasificar } from '../no-se-manda'
 
 /** Cuánto se recuerda que nadie lo tenía (días). */
@@ -23,14 +23,14 @@ export type MemoriaNadie = Record<string, number>
 const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 export const claveTema = (artist: string, title: string) => `${norm(artist)}|${norm(title)}`
 
-/** Lo recordado, sin lo que ya pasó de los 14 días. */
-export function leerNadie(file: string, ahora: number): MemoriaNadie {
-  try {
-    const v = JSON.parse(fs.readFileSync(file, 'utf8')) as unknown
-    if (!v || typeof v !== 'object') return {}
-    return Object.fromEntries(Object.entries(v as MemoriaNadie).filter(([, t]) => typeof t === 'number' && ahora - t < OLVIDAR_DIAS * DIA))
-  } catch { return {} }
+/** Lo de una lista: cuándo no se consiguió cada tema (null: llegó, se olvida). Con el archivo tomado, espera (datos/archivo-cuidado.ts). */
+const NADIE: Definicion<MemoriaNadie, { ahora: number; temas: Record<string, number | null> }> = {
+  que: 'memoria', vacio: () => ({}), valido: (v) => !!v && typeof v === 'object' && !Array.isArray(v),
+  aplicar: (m, { ahora, temas }) => Object.fromEntries(Object.entries({ ...m, ...temas }).filter(([, t]) => typeof t === 'number' && ahora - t < OLVIDAR_DIAS * DIA)) as MemoriaNadie,
 }
+
+/** Lo recordado, sin lo que ya pasó de los 14 días. */
+export const leerNadie = (file: string, ahora: number): MemoriaNadie => NADIE.aplicar(archivoCuidado(file, NADIE).leer(), { ahora, temas: {} })
 
 /** Lo que llegó pero no sirvió (calidad falsa, no mejor que el tuyo, trucho esperando otra fuente que no llegó): no se consiguió. */
 const NO_SIRVIO = new Set(['soloFalsa', 'sinMejor', 'trucho'])
@@ -41,18 +41,14 @@ export const noSeConsiguio = (t: { state: string; calidad?: { estado?: string } 
 
 /** Al terminar una lista: lo que no se consiguió se recuerda; lo que llegó bien (o ya estaba) se olvida. Devuelve la memoria nueva. */
 export function recordarNadie(file: string, tracks: { artist: string; title: string; state: string; calidad?: { estado?: string } | null }[], ahora: number): MemoriaNadie {
-  const m = leerNadie(file, ahora)
+  const temas: Record<string, number | null> = {}
   for (const t of tracks) {
     const k = claveTema(t.artist, t.title)
-    if (noSeConsiguio(t)) m[k] = ahora
-    else if (t.state === 'bajado' || t.state === 'yaEstaba') delete m[k]
+    if (noSeConsiguio(t)) temas[k] = ahora
+    else if (t.state === 'bajado' || t.state === 'yaEstaba') temas[k] = null
   }
-  try {
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    const tmp = `${file}.tmp`
-    fs.writeFileSync(tmp, JSON.stringify(m)); fs.renameSync(tmp, file)
-  } catch { /* sin permiso: no se recuerda */ }
-  return m
+  archivoCuidado(file, NADIE).cambiar({ ahora, temas })
+  return leerNadie(file, ahora)
 }
 
 /** 0: limpio · 1: dudoso (sin artista claro, título raro) · 2 y 3: lo mismo, pero no se consiguió hace poco (van al final). */

@@ -4,6 +4,7 @@ import { Worker } from 'node:worker_threads'
 import { fork } from 'node:child_process'
 import os from 'node:os'
 import { lowPriority } from '../lowpriority'
+import { SinAvance } from '../sinavance'
 import type { AnalyzeJob, PreciseJob, Prints, PrintsJob, RawAnalysis } from './analyze'
 import type { PreciseVotes } from './dj'
 import type { SilenceJob, SilenceResult } from './silence'
@@ -12,8 +13,9 @@ import { threadsFor } from './intensity'
 
 export type WorkerMsg = { type: 'full'; job: AnalyzeJob } | { type: 'prints'; job: PrintsJob } | { type: 'precise'; job: PreciseJob }
   | { type: 'silence'; job: SilenceJob } | { type: 'style'; job: StyleJob }
+/** `sinAvance`: no es un error del archivo, dejó de responder (core/sinavance.ts): el tipo del error no cruza solo entre procesos. */
 /** `mb`: memoria del worker al terminar (si pasa de RECYCLE_MB, se reemplaza por uno nuevo). */
-type Reply = { ok: boolean; result?: unknown; error?: string; mb?: number }
+type Reply = { ok: boolean; result?: unknown; error?: string; sinAvance?: boolean; mb?: number }
 
 /**
  * Tope de memoria de un worker: si al terminar un tema usa más, se cierra y arranca otro limpio. Red de seguridad por si
@@ -113,7 +115,7 @@ export class WorkerPool implements AnalysisRunner {
     w.onMessage((m) => {
       const p = this.pending.get(w)
       this.pending.delete(w)
-      if (p) m.ok ? p.resolve(m.result) : p.reject(new Error(m.error))
+      if (p) m.ok ? p.resolve(m.result) : p.reject(m.sinAvance ? new SinAvance(m.error) : new Error(m.error))
       if ((m.mb ?? 0) > RECYCLE_MB && this.all.has(w)) { this.retire(w); this.serve() } else this.release(w)
     })
     // Si un worker se cae (o se cerró), lo que estaba haciendo falla y la cola sigue con otro.

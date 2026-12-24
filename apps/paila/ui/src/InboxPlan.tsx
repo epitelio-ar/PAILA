@@ -1,7 +1,7 @@
 // Ventanas de la Bandeja. "Apartar los que no sirven": primero la vista previa de lo que va a no-sirvió, y recién al confirmar se mueve.
 // Las copias mejores ya no se reemplazan desde acá: se proponen solo en Sonido de un vistazo y en la barra de arriba (el autor, 13/11).
 import { Icon } from './icons'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { InboxAddPlan, InboxPlan } from '@paila/shared/types'
 import { n } from './format'
 import { toast } from './toast'
@@ -57,13 +57,25 @@ const T = textos({
   },
 })
 
+/**
+ * Cerrar la ventana si la vista previa no se pudo armar. La Bandeja y Sonido pasan un `onClose` nuevo cada vez que se redibujan (y la
+ * Bandeja se redibuja con cada archivo que llega): si el efecto que pide la vista previa dependiera de él, la pediría de nuevo cada vez.
+ * Pasó el 19/12 con 498 temas: 396 pedidos en 5 minutos, con la ventana trabada.
+ */
+function useCerrar(onClose: () => void) {
+  const cerrar = useRef(onClose)
+  cerrar.current = onClose
+  return cerrar
+}
+
 /** Lo que se aparta desde la Bandeja: solo lo que no sirve. Las copias mejores se proponen en Sonido y en la barra de arriba (13/11). */
 export const soloApartar = (p: InboxPlan): InboxPlan => ({ ...p, replace: [], rekordbox: 0 })
 
 export function InboxPlanModal({ onClose, onDone }: { onClose: () => void; onDone: (r: ResultadoTanda) => void }) {
   const [plan, setPlan] = useState<InboxPlan | null>(null)
   const [busy, setBusy] = useState(false)
-  useEffect(() => { window.paila.inboxPlan().then((p) => setPlan(soloApartar(p))).catch((e) => { toast(clean(e), 'error'); onClose() }) }, [onClose])
+  const cerrar = useCerrar(onClose)
+  useEffect(() => { window.paila.inboxPlan().then((p) => setPlan(soloApartar(p))).catch((e) => { toast(clean(e), 'error'); cerrar.current() }) }, [cerrar])
 
   const apply = async () => {
     if (!plan) return
@@ -114,14 +126,15 @@ export function InboxAddModal({ onClose, onDone, solo }: { onClose: () => void; 
   const [busy, setBusy] = useState(false)
   const [lista, setLista] = useState<string | null>(null) // null = sin playlist
   const soloClave = solo?.join('\n')
+  const cerrar = useCerrar(onClose)
   useEffect(() => {
     window.paila.inboxAddPlan(soloClave ? soloClave.split('\n') : undefined).then((p) => {
       setPlan(p)
       // el nombre que se propone: el del disco si es uno solo, si no «Recibidos» con la fecha
       const discos = [...new Set(p.items.map((x) => x.disco))]
       setNombreLista(discos.length === 1 && discos[0] ? discos[0] : T.listaDe(new Date().toLocaleDateString(undefined, { day: '2-digit', month: '2-digit' })))
-    }).catch((e) => { toast(clean(e), 'error'); onClose() })
-  }, [onClose, soloClave])
+    }).catch((e) => { toast(clean(e), 'error'); cerrar.current() })
+  }, [cerrar, soloClave])
   const [nombreLista, setNombreLista] = useState('')
   const noNuevos = plan ? plan.items.filter((x) => x.decision !== 'falta' && x.decision !== 'sin-pareja').length : 0
   const chosen = plan ? plan.items.filter((x) => !off.has(x.path)) : []

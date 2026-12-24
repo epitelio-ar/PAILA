@@ -22,6 +22,27 @@ const files = DIRS.flatMap((d) => fs.readdirSync(path.join(ROOT, d), { recursive
   .filter((f) => /\.(ts|tsx|mjs)$/.test(f) && !f.split(path.sep).includes('node_modules')).map((f) => path.join(d, f).split(path.sep).join('/')))
 const read = (f: string) => fs.readFileSync(path.join(ROOT, f), 'utf8')
 
+/** Los de NAPIA que escriben archivos por su cuenta: cuántas veces y por qué no pierden nada (ninguno lee, cambia y pisa un dato que no pudo leer). */
+const ESCRIBEN_SOLOS: Record<string, [number, string]> = {
+  'apps/napia/electron/compartir.ts': [1, 'la pausa de las subidas: un archivo vacío, vale que exista'],
+  'apps/napia/electron/cuenta.ts': [2, 'la cuenta cifrada: ya distingue no poder leer de no tener, y guarda con temporal y fsync'],
+  'apps/napia/electron/faltan.ts': [1, 'el texto que la persona pide guardar'],
+  'apps/napia/electron/fuentes.ts': [1, 'las notas para sockseek: se rehacen enteras de fuentes.json'],
+  'apps/napia/electron/main.ts': [1, 'la captura de pantalla de las pruebas'],
+  'apps/napia/electron/privadas.ts': [1, 'lo que no se comparte: se rehace de la base de PAILA'],
+  'apps/napia/electron/red.ts': [1, 'la respuesta grabada para las pruebas'],
+  'packages/core/sockseek/apuntes.ts': [1, 'suma renglones al final'],
+  'packages/core/sockseek/apuntes-carpeta.ts': [3, 'suma renglones al final y acorta los viejos; si no puede leer, tira'],
+  'packages/core/sockseek/carpetas.ts': [3, 'el índice de sockseek: si no lo puede leer, no escribe'],
+  'packages/core/sockseek/cgnat.ts': [1, 'lo último que se midió de la conexión: se mide de nuevo'],
+  'packages/core/sockseek/disco-correr.ts': [1, 'el pedido de una corrida'],
+  'packages/core/sockseek/enlace.ts': [2, 'en qué anda NAPIA ahora, para PAILA: se rehace cada 2 s'],
+  'packages/core/sockseek/entrada.ts': [4, 'el pedido de una corrida; el índice, solo si lo pudo leer'],
+  'packages/core/sockseek/nombres.ts': [2, 'el tema que llegó, con sus datos puestos: trabaja sobre una copia'],
+  'packages/core/sockseek/registro-flujo.ts': [1, 'suma renglones al final'],
+  'packages/core/sockseek/servidor.ts': [2, 'el número de proceso y el registro de esta vez'],
+}
+
 describe('estilo', () => {
   it('cada archivo de código empieza con un comentario que dice qué hace', () => {
     expect(files.filter((f) => !/^\/\/ \S/.test(read(f)))).toEqual([])
@@ -68,6 +89,13 @@ describe('estilo', () => {
     const fuera = files.filter((f) => /^(packages|apps)\//.test(f) && f !== `${CORE}datos/ajustes.ts` && consulta.test(read(f)))
     expect(fuera.filter((f) => !EXCEPCIONES.includes(f))).toEqual([])
     expect(EXCEPCIONES.filter((f) => !fuera.includes(f))).toEqual([]) // la lista solo se achica
+  })
+
+  it('los datos de NAPIA se guardan con datos/archivo-cuidado.ts: nadie los escribe por su cuenta (un archivo tomado un instante se tomaba por vacío y el guardado siguiente lo pisaba: E211)', () => {
+    const escribe = /\bfs\.(promises\.)?(writeFile|appendFile|rename|copyFile|createWriteStream)(Sync)?\(/g
+    const cuenta = files.filter((f) => /^(apps\/napia\/electron|packages\/core\/sockseek)\//.test(f)).map((f) => [f, read(f).match(escribe)?.length ?? 0] as const).filter(([, n]) => n)
+    // una escritura nueva: si es un dato que tiene que durar, va por ArchivoCuidado; si no, se suma acá con el motivo
+    expect(Object.fromEntries(cuenta)).toEqual(Object.fromEntries(Object.entries(ESCRIBEN_SOLOS).map(([f, [n]]) => [f, n])))
   })
 
   it('ningún texto suelto en las pantallas: cada uno va en un par castellano/inglés con textos() (npm run textos -- <archivo>)', () => {

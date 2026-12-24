@@ -197,6 +197,6 @@ describe('Historial y Mover (15/12)', () => {
   })
   it('propuestas:mover calcula el plan en el hilo, no en el proceso principal', async () => {
     const fs2 = await import('node:fs')
-    expect(fs2.readFileSync('apps/paila/electron/ipc/aplicar.ts', 'utf8')).toMatch(/await planes\(o, true/)
+    expect(fs2.readFileSync('apps/paila/electron/ipc/aplicar.ts', 'utf8')).toMatch(/await planes\(o, 'elegido'/)
   })
 })

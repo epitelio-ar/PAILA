@@ -302,4 +302,36 @@ export const MIGRATIONS_2: string[] = [
     AND COALESCE(vbr_method, '') != 'VBR'
     AND file_id NOT IN (SELECT id FROM files WHERE codec = 'vorbis')
     AND NOT ((',' || COALESCE(flags, '') || ',') LIKE '%,maybe_transcoded,%' AND file_id IN (SELECT file_id FROM replacements WHERE undone_at IS NULL));`,
+  // v70: «esto lo eligió la persona», atado a la propuesta concreta (core/revision-apagados.ts; 23/12). `revision_a_mano` (v62) guardaba
+  // la marca suelta, por tema y tipo: descartabas lo elegido, PAILA lo volvía a proponer sola y la marca vieja lo mostraba como «Para
+  // aplicar». Acá la marca apunta al renglón de la propuesta o del cambio de tags (se borra con él) y guarda lo que decía (`valor`: si
+  // cambia, deja de valer). De las marcas viejas pasan solo las que se hicieron sobre la propuesta que está hoy (la marca no es
+  // anterior a ella); las demás quedan como «lo propone Ordenar»: de la lista no se pierde nada. `revision_a_mano` queda sin usar.
+  // Se puede volver a correr. Lee `revision_a_mano`, `propuestas` y `pending_changes`: depende de que estén (es la primera de las que
+  // se repiten que lee otras tablas). Por eso crea primero `revision_a_mano` si falta (igual que la v62): a una base que quedó sin
+  // esa tabla por un choque de números (el del 13/12) la arreglaba el repaso de core/db.ts, pero el repaso corre DESPUÉS de las
+  // migraciones, y esta fallaba antes con «no such table»: PAILA no abría. Si al unir choca el número, se renumera.
+  `CREATE TABLE IF NOT EXISTS revision_a_mano (clave TEXT PRIMARY KEY, at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS elegido_a_mano (propuesta INTEGER UNIQUE REFERENCES propuestas(id) ON DELETE CASCADE,
+    cambio INTEGER UNIQUE REFERENCES pending_changes(id) ON DELETE CASCADE, valor TEXT, at TEXT NOT NULL);
+  INSERT OR IGNORE INTO elegido_a_mano (propuesta, valor, at)
+    SELECT p.id, COALESCE(p.despues, '') || '|' || COALESCE(p.dato, ''), m.at FROM propuestas p
+    JOIN revision_a_mano m ON m.clave = 'p|' || p.file_id || '|' || p.tipo WHERE m.at >= p.creada;
+  INSERT OR IGNORE INTO elegido_a_mano (cambio, valor, at)
+    SELECT c.id, c.after, m.at FROM pending_changes c
+    JOIN revision_a_mano m ON m.clave = 'c|' || c.file_id || '|' || c.field WHERE m.at >= c.created_at;`,
+  // v71: «lo eligió la persona» pasa a valer para todos los datos (core/revision-apagados.ts, `armadoSola`; E206, 24/12). Hasta acá, lo
+  // que no era «de Ordenar» (`esDeOrdenar`, shared/types/revision.ts) iba siempre a la barra de arriba, sin marca. De eso, lo único que
+  // Ordenar sumaba sola era el BPM y el tono imposibles que propone borrar del tag; lo demás (volumen parejo, recortes, marcas de
+  // Serato) solo entraba a la lista porque la persona lo pedía en su pantalla: lo que ya está en la lista queda marcado como elegido
+  // y sigue en la barra. El BPM y el tono sin marca quedan como «lo propone Ordenar»: no se puede saber quién los puso (los que se
+  // pidieron en Arreglar nombres tienen la suya, salvo que Ordenar los haya vuelto a proponer antes de la v70: ahí la marca se
+  // perdió, igual que la de los nombres). Siguen en la lista, tildados, y se ven y se aplican en Ordenar. De la lista no se pierde
+  // nada. La lista de datos está escrita acá a propósito (es la de ese día: tests/barra-elegido.test.ts la compara con el código).
+  // Se puede volver a correr. Crea `elegido_a_mano` si falta, como la v70 (misma razón). Si al unir choca el número, se renumera.
+  `CREATE TABLE IF NOT EXISTS elegido_a_mano (propuesta INTEGER UNIQUE REFERENCES propuestas(id) ON DELETE CASCADE,
+    cambio INTEGER UNIQUE REFERENCES pending_changes(id) ON DELETE CASCADE, valor TEXT, at TEXT NOT NULL);
+  INSERT OR IGNORE INTO elegido_a_mano (cambio, valor, at)
+    SELECT c.id, c.after, c.created_at FROM pending_changes c WHERE c.field NOT IN ('artist', 'title', 'album', 'albumArtist', 'year',
+      'genre', 'track', 'filename', 'extension', 'comment', 'cover', 'folderCover', 'bpm', 'key');`,
 ]

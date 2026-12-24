@@ -86,10 +86,10 @@ export async function precisePass(lib: Library, run: AnalysisRunner, ffmpeg: str
         try { dz = (await deezerBpm(online.dz, r.artist, r.title, r.duration, online.cache))?.bpm ?? null } catch (e) { if (!sinConexion(e)) anotarFalla('BPM de Deezer como segunda opinión', e); online = null }
       }
       pending.push([preciseFlags(r, v.beatsBpm, v.keys, dz).join(','), PRECISE_VERSION, r.id])
-    } catch {
+    } catch (e) {
       // Disco o archivo que no está: no se marca nada (antes se marcaba "para no reintentar" y un SSD desenchufado dejó
       // 946 temas como hechos sin leerlos, 21/10/2026). Solo un error del archivo, después de varios intentos.
-      const what = await guard.failed(r.id, r.root_id, file)
+      const what = await guard.failed(r.id, r.root_id, file, e)
       if (what === 'stop') return false
       if (what === 'retry') return 'retry'
       if (what === 'mark') { lib.status.errors++; pending.push([r.flags, PRECISE_VERSION, r.id]) } // se intentó: no reintentar en cada arranque

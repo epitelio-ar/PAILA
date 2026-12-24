@@ -158,6 +158,8 @@
 .hist-note { padding: 6px 14px 0; }
 .hist-note:last-child { padding-bottom: 8px; }
 .hist-detail { max-height: 320px; overflow: auto; border-top: 1px solid var(--line-soft); }
+/* el botón de deshacer y su pregunta, alineados con la nota y los temas (iban pegados al borde) */
+.hist-detail > .row { padding: 8px 14px; }
 .hist-row { display: grid; grid-template-columns: minmax(0, 2fr) 120px minmax(0, 3fr); gap: 10px; align-items: center; padding: 5px 14px; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-sm); }
 .hist-row:last-child { border-bottom: 0; }
 .hist-row.is-undone { opacity: .55; }
@@ -170,7 +172,12 @@
 
 /* Papelera: vaciar (lo único que borra de verdad) */
 .purge { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--danger); border-radius: var(--r-md); padding: 12px 14px; margin: 10px 0; display: flex; flex-direction: column; gap: 10px; }
-.purge .danger-text { color: var(--danger); }
+.danger-text { color: var(--danger); }
+/* Vaciar papelera: una casilla por de dónde vino (E154), con lo que no tiene otra copia en rojo */
+.vaciar-partes { display: grid; gap: 6px; }
+.vaciar-parte { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; cursor: pointer; }
+.vaciar-parte input { margin-top: 3px; }
+.vaciar-sub { display: block; }
 /* «Vaciar papelera…» es lo único que borra de verdad: abajo de todo, chico y separado */
 .purge input[type=text] { width: 140px; text-transform: uppercase; }
 

@@ -189,8 +189,8 @@ export default function App() {
     stats: () => <Stats />,
     space: () => <Space onChanged={loadTracks} pending={pending} onStaged={alProponer} />,
     inbox: () => <Inbox onSonido={() => setPage('sonido')} soloDe={bandejaDe} onVerTodo={() => setBandejaDe(null)} dropped={dropped} onClearDropped={() => setDropped([])} onReplace={(id, file) => { void trackById(id).then((t) => { if (t) { setReplaceFile(file); setReplacing(t) } }) }} />,
-    sonido: () => <Sonido sinMusica={!counts.musica?.n} rastro={rastroDe} onGo={setPage} onStaged={alProponer} onApply={(ids) => asResult(() => window.paila.applyChanges(ids))} />, wishlist: () => <Wishlist />,
-    albums: () => <Albums onGo={setPage} onStaged={alProponer} />,
+    sonido: () => <Sonido sinMusica={!counts.musica?.n} rastro={rastroDe} onGo={setPage} onStaged={alProponer} onApply={(vistos) => asResult(() => window.paila.applyChanges(vistos))} />, wishlist: () => <Wishlist />,
+    albums: () => <Albums onGo={setPage} onStaged={alProponer} onDescartar={descartar} />,
     volumen: () => <Volume onStaged={alProponer} />,
     silencios: () => <Silencios onStaged={alProponer} />,
     requests: () => <Requests onGo={setPage} onOpenPlaylist={openPlaylist} onPlaylistsChanged={() => reloadPlaylists()} openPath={listPath && !isXml(listPath.path) ? listPath : null} />,
@@ -206,7 +206,7 @@ export default function App() {
       onDrop={addToPlaylist} onDelete={deletePlaylist} onImport={importPlaylist} onGo={setPage}
       onCreate={(name, k, parentId) => plAction(async () => { const t = await window.paila.createPlaylist(name, k, parentId); const mine = t.filter((x) => x.name === name).pop(); if (mine && mine.kind !== 'folder' && parentId == null) openPlaylist(mine.id); return t })} />,
     folderpl: () => <FolderPlaylists onCreated={() => reloadPlaylists()} />,
-    ordenar: () => <Ordenar onApply={(ids, o) => asResult(() => window.paila.applyChanges(ids, o))} onStaged={alProponer} onGo={setPage} onPlay={playId} />,
+    ordenar: () => <Ordenar onApply={(vistos, o) => asResult(() => window.paila.applyChanges(vistos, o))} onStaged={alProponer} onGo={setPage} onPlay={playId} />,
     organize: () => <Organize stats={stats} onGo={setPage} pending={pending} onStaged={alProponer} />,
     dups: () => <Duplicates total={stats.music.total} pending={pending} onStaged={alProponer} roots={state.roots} />,
     trash: () => <TrashPage onChanged={loadTracks} />,
@@ -237,7 +237,7 @@ export default function App() {
       <main className="main" tabIndex={-1}>
         <ChangesBar pending={pending} ultimo={ultimo} analyzing={s.running && s.job === 'analysis'} enOrdenar={page === 'ordenar'} sinPropone={['ordenar', 'sonido'].includes(seccionDe(page)?.id ?? '')} onOrdenar={() => setPage('ordenar')}
           avisos={[...s.warnings.slice(0, 3), ...(s.warnings.length > 3 ? [T.avisosMas(s.warnings.length - 3)] : [])]}
-          onApply={(ids, o) => asResult(() => window.paila.applyChanges(ids, o))}
+          onApply={(vistos, o) => asResult(() => window.paila.applyChanges(vistos, o))}
           onDiscard={descartar}
           onUndo={(e) => asResult(() => window.paila.historyUndo(e.kind, e.id))} />
         {page === 'ficha' ? (
@@ -247,7 +247,7 @@ export default function App() {
               : <p className="muted">{T.elegiTema}</p>}
           </div>
         ) : screen ? screen() : page === 'home' ? (
-          <Home stats={stats} scan={s} playlists={plNodes} pendientes={pending.filter((p) => !p.sola).length} playingId={playingId} upNext={upNext} onGo={setPage} onOpenPlaylist={openPlaylist}
+          <Home stats={stats} scan={s} playlists={plNodes} pendientes={pending} playingId={playingId} upNext={upNext} onGo={setPage} onOpenPlaylist={openPlaylist}
             onPlayPlaylist={playPlaylist}
             onPlayAlbum={async (id, name) => { const ids = await window.paila.playerAlbum(id); setPlayReq({ kind: 'play', id: ids[0] ?? id, ids, label: T.elDisco(name), at: Date.now(), todo: true }) }}
             onProblem={(p) => { setKind('musica'); setProblem(p); setPage('library') }} onRevisar={() => showLibrary('revisar')} />

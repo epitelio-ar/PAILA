@@ -2,7 +2,8 @@
 // lo que conviene hacer para que PAILA no junte cosas de más (Para hacer), tus playlists con sus tapas y los últimos discos que sumaste. Los gráficos están en "Estadísticas" y los problemas, adentro de cada renglón de «Cómo está tu colección» (Estado.tsx).
 import { useEffect, useMemo, useState } from 'react'
 import { irAlDisco } from './buscarEn'
-import type { PlaylistNode, RecentAlbum, ScanStatus, Track } from '@paila/shared/types'
+import type { PendingChange, PlaylistNode, RecentAlbum, ScanStatus, Track } from '@paila/shared/types'
+import { loQueAplicaLaBarra } from './aplicarOpciones'
 import type { LibraryStats } from '@paila/shared/tableview'
 import { NIVELES_OREJA, minimoParaVeredicto, oreja } from '@paila/shared/oreja'
 import { GRADE_HELP, GRADES, type ProblemKey } from './problems'
@@ -79,8 +80,8 @@ const T = textos({
 
 interface Props {
   stats: LibraryStats; scan: ScanStatus; playlists: PlaylistNode[]
-  /** Cambios pendientes sin aplicar (para "Para hacer") */
-  pendientes: number
+  /** La lista de cambios sin aplicar. «Para hacer» cuenta los que aplica la barra de arriba (E206). */
+  pendientes: PendingChange[]
   playingId: number | null; upNext: number[]
   onProblem: (key: ProblemKey) => void; onGo: (page: PageKey) => void
   /** Abrir la colección «Para revisar» de Tu música (desde el renglón Duplicados del estado). */
@@ -186,7 +187,7 @@ export default function Home({ stats: all, scan, playlists, pendientes, playingI
         {playingId != null && <SeguirEscuchando playingId={playingId} upNext={upNext} onGo={onGo} />}
       </div>
 
-      <ParaHacer pendientes={pendientes} scan={scan} onGo={onGo} />
+      <ParaHacer pendientes={loQueAplicaLaBarra(pendientes).length} scan={scan} onGo={onGo} />
 
       {pls.length > 0 && (<>
         <h2 className="inicio-h"><span className="titulo">{T.tusPlaylists}</span><span className="muted small">{T.nPlaylists(playlists.filter((p) => p.kind !== 'folder').length)}</span></h2>

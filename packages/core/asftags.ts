@@ -5,10 +5,11 @@
 // Solo los datos de texto y el volumen parejo, con las claves que lee la librería ("WM/Year", "ReplayGain/Track"…). Un WMA con la
 // tapa adentro no: ffmpeg la reescribe como un "video" dentro del archivo (tagio.ts, cantWrite). Lo usa core/changes-write.ts
 // dentro del motor de siempre: temporal, verificación de tags y de la huella, respaldo y deshacer.
-import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import { readCover, type ReplayGain } from './tagio'
 import { T } from './tagio.textos'
+import { correrFfmpeg, siRespondio } from './sinavance'
+import { sacarTemporal } from './safefs'
 
 /** Lo que se le puede escribir a un WMA. */
 export const ASF_FIELDS = new Set(['title', 'artist', 'albumArtist', 'album', 'genre', 'track', 'year', 'comment', 'replaygain'])
@@ -58,10 +59,8 @@ export async function writeAsfTags(ffmpeg: string, file: string, changes: Partia
   if (size) args.push('-packet_size', String(size))
   const out = `${file}.reempaquetado.wma`
   args.push(...metadataArgs(changes), '-f', 'asf', out)
-  return new Promise((resolve, reject) => {
-    execFile(ffmpeg, args, { windowsHide: true }, (err, _o, stderr) => {
-      if (err) { fs.rmSync(out, { force: true }); reject(new Error(T.wmaFfmpeg(String(stderr).trim().split(/\r?\n/).pop() || err.message))); return }
-      try { fs.copyFileSync(out, file); resolve() } catch (e) { reject(e) } finally { fs.rmSync(out, { force: true }) }
-    })
-  })
+  try {
+    await correrFfmpeg(ffmpeg, args, (c) => `ffmpeg ${c}`).catch((e: Error) => { throw siRespondio(e, T.wmaFfmpeg(e.message)) })
+    fs.copyFileSync(out, file)
+  } finally { sacarTemporal(out, 'guardar los tags de un WMA') }
 }

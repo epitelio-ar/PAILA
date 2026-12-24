@@ -25,10 +25,11 @@ describe('la carpeta entera de un disco ya es «en marcha»', () => {
   it('el estado de NAPIA mira primero la carpeta entera, y empezar o seguir no arrancan otra mientras corre', () => {
     const ipc = fs.readFileSync('apps/napia/electron/ipc.ts', 'utf8')
     expect(ipc).toMatch(/const status = \(\): RunStatus => disco\.vivo\(\) \?\? statusLista\(\)/)
-    expect(ipc).toMatch(/function seguir\(\) \{\n\s+if \(enMarcha\(current\) \|\| disco\.vivo\(\)\) return/)
+    expect(ipc).toMatch(/crearSeguir\(\{[^\n]*ocupada: \(\) => enMarcha\(current\) \|\| !!disco\.vivo\(\)/)
+    expect(fs.readFileSync('apps/napia/electron/arranque.ts', 'utf8')).toMatch(/const seguir = \(\) => \{\n\s+if \(d\.ocupada\(\)\) return/)
     expect(ipc).toMatch(/'napia:start'[^]*?if \(enMarcha\(current\) \|\| disco\.vivo\(\)\) return status\(\)/)
-    // cada paso de la carpeta avisa a la pantalla (no solo a la tanda)
-    expect(ipc).toMatch(/onCambio: \(\) => \{ pushTanda\(\); push\(\) \}/)
+    // cada paso de la carpeta avisa a la pantalla (no solo a la tanda); la tanda, espaciada (tests/napia-disco-pantalla.test.tsx)
+    expect(ipc).toMatch(/onTanda: pushTanda, onTemas: \(\) => push\(\)/)
   })
 })
 

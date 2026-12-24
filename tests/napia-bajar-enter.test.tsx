@@ -39,7 +39,7 @@ describe('el panel de la bajada al empezar', () => {
     counts: { espera: 2, buscando: 0, bajando: 0, bajado: 0, yaEstaba: 0, noEncontrado: 0, fallo: 0, cancelado: 0 }, peerErrors: 0, problem: null, puerto: null, finished: null, log: [], calidad: null, ...extra,
   })
   const pantalla = (s: RunStatus) => renderToStaticMarkup(<Bajada tanda={tanda} ready info={null} status={s} onStatus={() => {}} onOpenPaila={() => {}} onVerEnPaila={() => {}} onRefresh={() => {}} puerto={null}
-    onProbarPuerto={() => {}} onFirewall={() => {}} destino={null} onReintentar={() => {}} onHistorial={() => {}} />).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    onProbarPuerto={() => {}} onFirewall={() => {}} destino={null} onReintentar={() => {}} onHistorial={() => {}} onCuenta={() => {}} />).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
   it('con la lista en marcha y sockseek sin arrancar, ya están los temas, «Preparando…»', () => {
     const t = pantalla(status({}))

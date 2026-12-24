@@ -116,7 +116,7 @@ try {
   await hasta('PAILA terminó de escuchar lo nuevo', async () => !(await enMarcha()), 300)
   await app.clic('Volumen parejo'); await espera(1500)
   await app.js('void window.paila.gainPlan().catch(() => {})'); await espera(1500); await hasta('midió el volumen', async () => !(await enMarcha()), 300)
-  const parejo = await app.js<number>(`(async () => { const k = await window.paila.gainStage(false); if (k) await window.paila.applyChanges(); return k })()`)
+  const parejo = await app.js<number>(`(async () => { const k = await window.paila.gainStage(false); if (k) await window.paila.pendingChanges().then((l) => window.paila.applyChanges(l.filter((c) => !c.error && !c.sinTildar))); return k })()`)
   await hasta('Aplicar del volumen terminó', async () => !(await enMarcha()), 120)
   ok(parejo >= 5, `tarea 9: volumen parejo en ${parejo} temas (${seg()} s desde que abrió)`)
   // el registro de la prueba la anota sola cuando la ve cumplida en la base (core/prueba.ts, VigiaTareas)

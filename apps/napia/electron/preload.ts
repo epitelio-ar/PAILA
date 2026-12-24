@@ -6,9 +6,9 @@ import type { UpdateState } from '@paila/shared/types'
 
 const api: NapiaApi = {
   info: () => ipcRenderer.invoke('napia:info'),
-  openConfig: () => ipcRenderer.invoke('napia:openConfig'),
   ponerCuenta: (usuario, clave) => ipcRenderer.invoke('napia:ponerCuenta', usuario, clave),
   cuentaAparte: () => ipcRenderer.invoke('napia:cuentaAparte'),
+  elegirCuenta: (que) => ipcRenderer.invoke('napia:elegirCuenta', que),
   onMenu: (cb) => {
     const fn = (_e: unknown, a: AccionMenu) => cb(a)
     ipcRenderer.on('napia:menu', fn)
@@ -56,6 +56,8 @@ const api: NapiaApi = {
   chooseDestino: (reset) => ipcRenderer.invoke('napia:chooseDestino', reset),
   compartir: () => ipcRenderer.invoke('napia:compartir'),
   vistaCompartido: () => ipcRenderer.invoke('napia:vistaCompartido'),
+  historialCompartido: () => ipcRenderer.invoke('napia:historialCompartido'),
+  listaCompartida: (deNuevo?: boolean) => ipcRenderer.invoke('napia:listaCompartida', deNuevo),
   claveAcoustid: () => ipcRenderer.invoke('napia:claveAcoustid'),
   ponerClaveAcoustid: (clave) => ipcRenderer.invoke('napia:ponerClaveAcoustid', clave),
   abrirPaginaAcoustid: () => ipcRenderer.invoke('napia:abrirPaginaAcoustid'),

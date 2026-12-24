@@ -18,9 +18,9 @@ export interface GrupoQueFalta {
   artista: string | null
   /** La playlist de la lista traída: "Bajar con NAPIA" manda lo que le falta (null en un disco). */
   playlistId: number | null
+  /** Un disco sin su lista de internet: lo que falta es lo que anotaste. */
+  segunAnotado?: true
   temas: TemaQueFalta[]
-  /** En un disco: habías anotado temas que el disco, como está hoy según internet, ya no pide (cambió la edición, o ya los tenés). */
-  anotadosDeMas?: boolean
 }
 
 /** Lo que agrega «Lista» a `window.paila`. */

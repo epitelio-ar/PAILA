@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom'
 import { Icon } from './icons'
 import type { Track } from '@paila/shared/types'
 import { upcoming, type PlayQ } from '@paila/shared/playqueue'
-import { Boton, Info, Pestanas, Rico } from '@paila/diseno'
+import { Boton, Info, Pestanas } from '@paila/diseno'
 import { display, duration } from './format'
 import { n } from './format'
 import { conTeclado } from './conTeclado'
@@ -36,7 +36,7 @@ const T = textos({
   suenaAhora: { es: 'Suena ahora', en: 'Playing now' },
   enLaCola: { es: 'En la cola', en: 'In the queue' },
   vaciar: { es: 'Vaciar', en: 'Clear' },
-  vacia: { es: 'Vacía. Sumá temas con el **⋯** o el clic derecho de cada tema, arrastrándolos hasta acá, o con el tema elegido: **E** al final, **Mayús + E** a continuación.', en: 'Empty. Add tracks with each track’s **⋯** or right-click, by dragging them here, or with the selected track: **E** to the end, **Shift + E** next.' },
+  vacia: { es: 'Vacía. Sumá temas con el ⋯ o el clic derecho de cada tema, o arrastrándolos hasta acá. Con el teclado, en un tema elegido de la tabla: la tecla E lo pone al final; Mayús + E, a continuación.', en: 'Empty. Add tracks with each track’s ⋯ or right-click, or by dragging them here. With the keyboard, on a track selected in the table: the E key adds it to the end; Shift + E, next.' },
   tocar: { es: 'Tocá para que suene ya', en: 'Click to play it now' },
   verFicha: { es: 'Ver la ficha de este tema', en: 'See this track’s details' },
   sigueLista: { es: 'Sigue de la lista', en: 'Next from the list' },
@@ -120,7 +120,7 @@ export default function PlayerQueue({ q, info, follow, label, onFollow, onJump, 
         {q.upNext.length > 0 && <Boton size="sm" variant="ghost" onClick={onClear}>{T.vaciar}</Boton>}
       </h4>
       {q.upNext.length === 0
-        ? <p className="muted small"><Rico texto={T.vacia} /></p>
+        ? <p className="muted small">{T.vacia}</p>
         : q.upNext.map((id, i) => <Row key={`${id}-${i}`} id={id} t={info.get(id)} onClick={() => onJump(id)} onRemove={() => onRemove(i)} hint={T.tocar}
             onUp={i > 0 ? () => onMove(i, i - 1) : null} onDown={i < q.upNext.length - 1 ? () => onMove(i, i + 1) : null} />)}
 

@@ -25,7 +25,7 @@ import { mostrarCuandoEste } from '@paila/core/ventana'
 import { IntensityControl, utilitySpawner } from './intensity'
 import { TableServer } from '@paila/core/tableserver'
 import { createServices, type Ctx } from './context'
-import { audioResponse } from './media'
+import { audioResponse, audioUrl } from './media'
 import { abrirCarga } from './splash'
 import { cargaPermitida } from '@paila/shared/carga'
 import { leerIdioma } from './ipc/idioma'
@@ -45,6 +45,7 @@ import { limpiarLoDeInternet } from '@paila/core/online/limpiar'
 import { vigilarAnalisisSolo, type VigiaSolo } from './analisis-solo'
 import { vigilarFlacDeNoche } from './flac-noche'
 import { preguntarAlCerrar } from './cerrar'
+import { trasEscanear } from './tras-escanear'
 
 let win: BrowserWindow | null = null
 /** Cierra la pantalla de carga (la ventanita con la oreja): se llama cuando la ventana principal ya se muestra. */
@@ -171,8 +172,7 @@ async function analyze({ solo = true }: { solo?: boolean } = {}) {
   try { await lib.analyze(mine, ffmpeg, slots, solo) } finally { intensity.detach(); lib.onAbort = null; await pool?.close(); pool = null; vigiaSolo?.termino(lib.status.outcome) }
 }
 
-/** Después de cada escaneo: lo que llegó por la Bandeja y ya está en la Música entra a la playlist de su pedido. */
-let afterScan: (() => void) | null = null
+let afterScan: (() => void) | null = null // lo de después de cada escaneo (electron/tras-escanear.ts)
 async function scanThenAnalyze(o: { solo?: boolean; alEscanear?: () => void } = {}) {
   try {
     const s = await lib.scan()
@@ -194,7 +194,7 @@ app.whenReady().then(async () => {
   const userData = app.getPath('userData')
   fs.mkdirSync(userData, { recursive: true })
   ponerLoTraido(userData) // lo traído de otra compu (Configuración → Pasar a otra compu) va a su lugar antes de abrir la base
-  lib = new Library(path.join(userData, 'paila.db'), ffprobe, (s) => sendUi('scan:status', s))
+  lib = new Library(path.join(userData, 'paila.db'), ffprobe, (s) => sendUi('scan:status', s), path.join(userData, 'respaldos')) // de una versión anterior: antes de ponerla al día, una copia
   // una base de una PAILA más nueva: abierta solo para leer (core/db.ts); no se toca ningún archivo ni se escanea, y se avisa (M3)
   const masNueva = baseMasNueva(lib.db)
   if (masNueva) { process.env.PAILA_SOLO_LECTURA = '1'; void dialog.showMessageBox({ type: 'warning', title: 'PAILA', message: TB.masNueva(masNueva.version, masNueva.conoce), noLink: true }) } // idioma-ok: el nombre de la app
@@ -269,17 +269,17 @@ app.whenReady().then(async () => {
     setSetting,
     analyze, scanThenAnalyze, intensity, table,
     candidates,
-    registerCandidate: (p) => { const id = -(++candidateSeq); candidates.set(id, p); return id },
+    urlCandidato: (p) => { const id = -(++candidateSeq); candidates.set(id, p); return audioUrl(lib, id, candidates) },
   }
 
   // todos los pedidos de la ventana, un `register…` por área (ipc/todos.ts)
   const registrado = registrarPedidos(ctx, { errorLog, arranqueUi: () => arranque.ui ?? null, dir: __dirname })
   gridEngine = registrado.gridEngine
   stopBitPerfect = registrado.stopBitPerfect
-  afterScan = () => { void services.requests.syncLuego().then((n) => { if (n) sendUi('requests:changed', null) }, () => { /* se revisa en la próxima */ }) }
+  afterScan = trasEscanear(lib, services, sendUi)
   // paila://tapa/<huella> = una tapa guardada (pantalla Discos); lo demás, paila://audio/<id>
   // paila://modelo/… = la página y el modelo de Beat This! para la placa de video (electron/beatgpu.ts)
-  protocol.handle('paila', (req) => { const u = new URL(req.url); return u.host === 'tapa' ? coverResponse(req, ctx) : u.host === 'img' || u.host === 'escucha' ? respuestaBuscar(req) : u.host === 'modelo' ? gridEngine!.gpu.serve(u) : audioResponse(req, lib, ffmpeg, path.join(userData, 'cache'), candidates) })
+  protocol.handle('paila', (req) => { const u = new URL(req.url); return u.host === 'tapa' ? coverResponse(req, ctx) : u.host === 'img' || u.host === 'escucha' ? respuestaBuscar(req) : u.host === 'modelo' ? gridEngine!.gpu.serve(u) : audioResponse(req, lib, ffmpeg, path.join(userData, 'cache'), candidates, (id) => sendUi('audio:cambio', id)) })
   marca('servicios')
   createWindow()
   // con PAILA cambiando archivos, pregunta (electron/cerrar.ts); con PAILA_SNAPSHOT no: la ventana está oculta y la pregunta la dejaba

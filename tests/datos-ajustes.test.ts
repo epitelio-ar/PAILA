@@ -1,14 +1,14 @@
 // Los ajustes guardados (packages/core/datos/ajustes.ts): leer, guardar y borrar, y que un JSON roto no vuelva como
 // "vacío": se avisa, queda aparte en `<clave>.roto` y el próximo guardado no lo pierde. Lo mismo para el archivo de NAPIA.
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { openDb } from '@paila/core/db'
 import { fallasCalladas, fallasHacia } from '@paila/core/fallas'
 import {
-  ajusteJsonO, ajustesQueEmpiezan, archivoRoto, borrarAjuste, borrarAjustesQueEmpiezan, claveRoto, guardarAjuste, guardarAjusteJson,
-  guardarAjustes, guardarArchivoJson, hayAjuste, leerAjuste, leerAjusteJson, leerArchivoJson, todosLosAjustes,
+  ajusteJsonO, ajustesQueEmpiezan, borrarAjuste, borrarAjustesQueEmpiezan, claveRoto, escribirArchivo, guardarAjuste, guardarAjusteJson,
+  guardarAjustes, hayAjuste, leerAjuste, leerAjusteJson, leerArchivoJson, modificarArchivo, todosLosAjustes,
 } from '@paila/core/datos/ajustes'
 import { Views } from '@paila/core/views'
 import { keptKeys, setKept } from '@paila/core/tidy'
@@ -130,31 +130,45 @@ describe('los que antes pisaban con vacío', () => {
   })
 })
 
-describe('un ajuste que vive en un archivo (napia.json)', () => {
-  it('no está, está bien o vino roto; el roto se copia aparte y guardar encima no lo pierde', () => {
-    escuchar()
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-ajustes-'))
-    const f = path.join(dir, 'datos', 'napia.json')
-    const esObjeto = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v)
-    expect(leerArchivoJson(f, 'leer napia.json')).toEqual({ estado: 'falta' })
-    expect(notas).toEqual([]) // que no exista es lo normal la primera vez
-    guardarArchivoJson(f, { destino: 'D:/Bajadas' })
-    expect(leerArchivoJson(f, 'leer napia.json', esObjeto)).toEqual({ estado: 'ok', valor: { destino: 'D:/Bajadas' } })
-    expect(fs.existsSync(archivoRoto(f))).toBe(false)
+describe('lo que vive en un archivo (los datos de NAPIA)', () => {
+  const esObjeto = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v)
+  it('leer dice si falta, está bien, está roto o está tomado, y no escribe nada', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-ajustes-')), f = path.join(dir, 'datos', 'napia.json')
+    expect(leerArchivoJson(f)).toEqual({ estado: 'falta' })
+    escribirArchivo(f, '{"destino":"D:/Bajadas"}')
+    expect(leerArchivoJson(f, esObjeto)).toEqual({ estado: 'ok', valor: { destino: 'D:/Bajadas' } })
+    // a mitad de guardar, con ceros por un corte de luz, vacío, o algo que se lee pero no es un objeto
+    for (const x of ['{"destino":"D:/Baj', '\0\0\0\0', '', 'null', '[]']) { fs.writeFileSync(f, x); expect(leerArchivoJson(f, esObjeto).estado).toBe('roto') }
+    fs.rmSync(f); fs.mkdirSync(f) // está, pero no se deja abrir
+    expect(leerArchivoJson(f).estado).toBe('tomado')
+    expect(fs.readdirSync(path.dirname(f))).toEqual(['napia.json'])
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+  it('modificar: tomado no escribe; roto queda aparte con la fecha y empieza otro; si nada cambia no guarda', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-ajustes-')), f = path.join(dir, 'napia.json')
+    const sumar = () => modificarArchivo<Record<string, number>>(f, (antes) => ({ ...antes, n: (antes?.n ?? 0) + 1 }), esObjeto)
+    expect(sumar()).toEqual({ estado: 'guardado', valor: { n: 1 } })
+    expect(modificarArchivo(f, (antes) => antes)).toEqual({ estado: 'igual', valor: { n: 1 } })
+    const leer = vi.spyOn(fs, 'readFileSync').mockImplementation(() => { throw Object.assign(new Error('tomado'), { code: 'EBUSY' }) })
+    try { expect(sumar().estado).toBe('tomado') } finally { leer.mockRestore() }
+    expect(fs.readFileSync(f, 'utf8')).toBe('{"n":1}')
 
-    fs.writeFileSync(f, '{"destino":"D:/Baj') // se cortó la luz a mitad de guardar
-    expect(leerArchivoJson(f, 'leer napia.json', esObjeto).estado).toBe('roto')
-    expect(notas).toEqual(['leer napia.json'])
-    expect(path.basename(archivoRoto(f))).toBe('napia.roto.json')
-    expect(fs.readFileSync(archivoRoto(f), 'utf8')).toBe('{"destino":"D:/Baj')
-
-    fs.rmSync(archivoRoto(f))
-    guardarArchivoJson(f, { cuentaAuto: true }) // guardar sin haber leído: igual lo aparta
-    expect(fs.readFileSync(archivoRoto(f), 'utf8')).toBe('{"destino":"D:/Baj')
-    expect(leerArchivoJson(f, 'leer napia.json', esObjeto)).toEqual({ estado: 'ok', valor: { cuentaAuto: true } })
-
-    fs.writeFileSync(f, 'null') // se lee, pero no es un objeto
-    expect(leerArchivoJson(f, 'leer napia.json', esObjeto).estado).toBe('roto')
+    fs.writeFileSync(f, '{"destino":"D:/Baj')
+    const r = sumar()
+    expect(r).toMatchObject({ estado: 'guardado', valor: { n: 1 } })
+    expect(path.basename(r.aparte!)).toMatch(/^napia\.json\.roto-\d{4}-\d\d-\d\dT[\d-]+Z$/)
+    expect(fs.readFileSync(r.aparte!, 'utf8')).toBe('{"destino":"D:/Baj')
+    expect(fs.readdirSync(dir)).toHaveLength(2) // sin temporales
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+  it('guardar asegura en el disco antes de renombrar, y si el nombre está tomado un instante, insiste', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-ajustes-')), f = path.join(dir, 'x.json'), orden: string[] = []
+    const renombrar = fs.renameSync, asegurar = fs.fsyncSync
+    const a = vi.spyOn(fs, 'fsyncSync').mockImplementation((fd) => { orden.push('fsync'); asegurar(fd) })
+    const b = vi.spyOn(fs, 'renameSync').mockImplementation((x, y) => { orden.push('renombrar'); if (orden.length === 2) throw Object.assign(new Error('tomado'), { code: 'EPERM' }); renombrar(x, y) })
+    try { escribirArchivo(f, 'hola') } finally { a.mockRestore(); b.mockRestore() }
+    expect(orden).toEqual(['fsync', 'renombrar', 'renombrar'])
+    expect(fs.readFileSync(f, 'utf8')).toBe('hola')
     fs.rmSync(dir, { recursive: true, force: true })
   })
 })

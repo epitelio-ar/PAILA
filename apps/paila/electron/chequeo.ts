@@ -8,7 +8,7 @@ import { app, shell } from 'electron'
 import { pedido } from './pedidos'
 import { appDataDe } from '@paila/shared/appdata'
 import type { Control, ControlId } from '@paila/shared/types'
-import { CONTROLES, chequear, chequearUno, controlDelError, controlFirewall, type EntradaChequeo, type Sondas } from '@paila/core/chequeo'
+import { CONTROLES, chequear, chequearUno, controlDelError, controlFirewall, type EntradaChequeo, type EstadoPuerto, type Sondas } from '@paila/core/chequeo'
 import { escribir, libre, musicbrainz, responde, revisarBase } from '@paila/core/chequeo-sondas'
 import { soloLectura } from '@paila/core/journal'
 import type { ErrorLog } from '@paila/core/errorlog'
@@ -32,9 +32,10 @@ function sockseekDeNapia(): string | null {
   return findSockseek({ prueba: process.env.NAPIA_SOCKSEEK, frenoDirs })?.exe ?? null
 }
 
-/** ¿El router deja que NAPIA abra el puerto? Lo abre dos minutos y lo cierra; si NAPIA está bajando, no se toca. */
-async function routerDeNapia(): Promise<'ok' | 'dobleNat' | 'no' | 'bajando'> {
-  if (await programaAbierto(SOCKSEEK_EXE)) return 'bajando'
+/** ¿El router deja que NAPIA abra el puerto? Lo abre dos minutos y lo cierra; si NAPIA está bajando, o no se pudo saber, no se toca. */
+export async function routerDeNapia(): Promise<EstadoPuerto> {
+  const abierto = await programaAbierto(SOCKSEEK_EXE)
+  if (abierto !== false) return abierto ? 'bajando' : 'noSeSabe'
   const a = routerFalso() ?? await abrirPuerto(DEFAULT_LISTEN_PORT, { lease: 120 })
   if (!a.ok) return 'no'
   await a.cerrar().catch(() => {})

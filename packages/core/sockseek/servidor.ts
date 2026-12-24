@@ -34,6 +34,8 @@ export interface Motor {
   extra?: string[]
   /** Cuándo cambió la config de sockseek (la cuenta): si cambia, el servidor se rearma. */
   config?: number | null
+  fuera?: string | null // la huella de lo privado (compartir-fuera.txt): sockseek lo lee solo al prender; si cambia, se rearma (D215)
+  cuenta?: { marca: string; ambiente: Record<string, string> } | null // la cuenta que guarda NAPIA (cuenta.ts): va por el ambiente; si cambia la marca, se rearma
 }
 
 export interface ServidorDeps {
@@ -93,13 +95,11 @@ export function sinComandos(args: string[]): string[] {
   return out
 }
 
-/**
- * ¿El servidor prendido con `actual` sirve para lo que se pide? El mismo sockseek, la misma config y lo de prueba; el puerto y
- * cuánto a la vez, solo si se piden (una carpeta entera no pide nada: usa el que esté).
- */
+/** ¿El servidor prendido con `actual` sirve para lo que se pide? El mismo sockseek, la misma config, la misma cuenta, lo de prueba y
+ *  lo privado; el puerto y cuánto a la vez, solo si se piden (una carpeta entera no pide nada: usa el que esté). */
 export const sirve = (actual: Motor, m: Motor) => actual.exe === m.exe && (actual.config ?? null) === (m.config ?? null)
-  && (actual.extra ?? []).join('\0') === (m.extra ?? []).join('\0') // compartir y lo de prueba también se fijan al prender
-  && JSON.stringify(actual.extra ?? []) === JSON.stringify(m.extra ?? [])
+  && (actual.cuenta?.marca ?? null) === (m.cuenta?.marca ?? null) && (actual.fuera ?? null) === (m.fuera ?? null)
+  && JSON.stringify(actual.extra ?? []) === JSON.stringify(m.extra ?? []) // compartir y lo de prueba también se fijan al prender
   && (['listenPort', 'descargas', 'busquedas'] as const).every((k) => m[k] == null || m[k] === actual[k])
 
 export function puertoLibre(): Promise<number> {
@@ -138,6 +138,7 @@ export class ServidorSockseek {
     this.d = { fijo: () => false, spawn: spawnReal, fetch: globalThis.fetch, esSockseek: esSockseekReal, matar: killTree, esperaArranque: 30_000, quieto: 10 * 60_000, esperaLibre: 120_000, ...deps }
   }
 
+  get prendido(): { motor: Motor; ocupado: boolean } | null { return this.estado === 'listo' && this.base && this.motor ? { motor: this.motor, ocupado: this.activos.size > 0 } : null } // con qué se prendió y si tiene trabajos andando
   private get pidArchivo() { return path.join(this.d.carpeta, 'sockseek-servidor.pid') }
   private poner(e: EstadoServidor) { if (this.estado !== e) { this.estado = e; this.d.avisar?.(e) } }
 
@@ -168,7 +169,7 @@ export class ServidorSockseek {
       const puerto = await puertoLibre()
       const clave = claveNueva()
       this.clave = clave; this.yaEntro = false
-      const hijo = this.d.spawn(m.exe, ['daemon', '--server-port', String(puerto), ...argsMotor(m)], { cwd: this.d.carpeta, env: ambiente(process.env, clave), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+      const hijo = this.d.spawn(m.exe, ['daemon', '--server-port', String(puerto), ...argsMotor(m)], { cwd: this.d.carpeta, env: { ...ambiente(process.env, clave), ...m.cuenta?.ambiente }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
       this.hijo = hijo; this.apagando = false
       if (hijo.pid) fs.writeFileSync(this.pidArchivo, String(hijo.pid))
       const registro = fs.createWriteStream(path.join(this.d.carpeta, 'sockseek-servidor.log'), { flags: 'w' })

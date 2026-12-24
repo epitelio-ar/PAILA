@@ -6,7 +6,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { BUENAS_POR_TRUCHA, Fama, LENTO_TIPICO, MAX_ARCHIVOS, MAX_USUARIOS, MEDIA_VIDA_VEL_MS, OLVIDO_CONEXION_MS, RAPIDO, SIN_CONEXION_MS, VETO_TRUCHAS, claseDe, esLento, velocidadDe, velocidadTipica, type Ficha, type Hecho } from '@paila/core/sockseek/fama'
+import { ArchivoCuidado } from '@paila/core/datos/archivo-cuidado'
+import { BUENAS_POR_TRUCHA, FUENTES, Fama, LENTO_TIPICO, MAX_ARCHIVOS, MAX_USUARIOS, MEDIA_VIDA_VEL_MS, OLVIDO_CONEXION_MS, RAPIDO, SIN_CONEXION_MS, VETO_TRUCHAS, claseDe, esLento, velocidadDe, velocidadTipica, type Ficha, type Hecho } from '@paila/core/sockseek/fama'
+
+const disco = (archivo: string) => new ArchivoCuidado(archivo, FUENTES)
+const leer = (archivo: string) => Fama.de(disco(archivo).leer())
+const guardar = (archivo: string, f: Fama) => { disco(archivo).cambiar(f.fichas()) }
 
 const BUENA: Hecho = { tipo: 'buena', bytes: 19_200_000, ms: 20_000 } // 960 kB por segundo
 const con = (hechos: Hecho[], cuando = new Date('2026-12-11T12:00:00Z')) => { const f = new Fama(); for (const h of hechos) f.anotar('ana', h, cuando); return f }
@@ -154,15 +159,15 @@ describe('la memoria de servicio: si contesta y a qué velocidad (13/12, estrate
       f.anotar('ana', { tipo: 'sinConexion' }, en(0)); f.anotar('ana', { tipo: 'sinConexion' }, en(0))
       f.anotar('beto', lenta(300), en(0)); f.anotar('beto', lenta(300), en(0))
       const archivo = path.join(dir, 'fuentes.json')
-      f.guardar(archivo)
-      const g = Fama.leer(archivo)
+      guardar(archivo, f)
+      const g = leer(archivo)
       expect(g.ficha('ana')).toEqual(f.ficha('ana'))
       expect(g.ficha('beto')).toEqual(f.ficha('beto'))
       expect(g.notas(AHORA)).toBe(f.notas(AHORA))
       // datos raros no rompen nada
       fs.writeFileSync(archivo, JSON.stringify({ usuarios: { ana: { sinConexion: ['ayer', 3], vel: { log: 'x' } } } }))
-      expect(Fama.leer(archivo).ficha('ana')).not.toHaveProperty('vel')
-      expect(Fama.leer(archivo).ficha('ana')!.sinConexion).toEqual([])
+      expect(leer(archivo).ficha('ana')).not.toHaveProperty('vel')
+      expect(leer(archivo).ficha('ana')!.sinConexion).toEqual([])
     } finally { fs.rmSync(dir, { recursive: true, force: true }) }
   })
 })
@@ -212,8 +217,8 @@ describe('las notas para sockseek y lo que se guarda', () => {
     expect(g.ficha('ana')!.archivos![0]).toBe('x\\5.mp3')
     // y vuelven al leer
     const archivo = path.join(dir, 'con-archivos.json')
-    f.guardar(archivo)
-    expect(Fama.leer(archivo).notas()).toBe(f.notas())
+    guardar(archivo, f)
+    expect(leer(archivo).notas()).toBe(f.notas())
   })
 
   it('se guarda y se vuelve a leer igual; un archivo roto o que no está empieza de cero', () => {
@@ -221,27 +226,26 @@ describe('las notas para sockseek y lo que se guarda', () => {
     const f = new Fama()
     f.anotar('ana', BUENA); f.anotar('beto', { tipo: 'trucha' }); f.anotar('caro', { tipo: 'lenta' })
     expect(f.sucia).toBe(true)
-    f.guardar(archivo)
-    expect(f.sucia).toBe(false)
-    const g = Fama.leer(archivo)
+    guardar(archivo, f)
+    const g = leer(archivo)
     expect(g.ficha('ana')).toEqual(f.ficha('ana'))
     expect(g.ficha('caro')).toEqual(f.ficha('caro'))
     expect(g.notas()).toBe(f.notas())
     expect(fs.existsSync(archivo + '.tmp')).toBe(false)
     fs.writeFileSync(archivo, '{ roto')
-    expect(Fama.leer(archivo).cuenta().conocidos).toBe(0)
-    expect(Fama.leer(path.join(dir, 'no-hay.json')).cuenta().conocidos).toBe(0)
+    expect(leer(archivo).cuenta().conocidos).toBe(0)
+    expect(leer(path.join(dir, 'no-hay.json')).cuenta().conocidos).toBe(0)
     // datos raros en el archivo no rompen nada
     fs.writeFileSync(archivo, JSON.stringify({ usuarios: { ana: { buenas: 'muchas', truchas: -3 }, beto: null } }))
-    expect(Fama.leer(archivo).ficha('ana')).toMatchObject({ buenas: 0, truchas: 0 })
+    expect(leer(archivo).ficha('ana')).toMatchObject({ buenas: 0, truchas: 0 })
   })
 
   it('no crece sin fin: se quedan los que dicen algo y los más recientes', () => {
     const archivo = path.join(dir, 'muchos.json')
     const fichas: [string, Ficha][] = Array.from({ length: MAX_USUARIOS + 50 }, (_, i) => [`u${i}`, { buenas: 0, truchas: 0, danadas: 0, lentas: 1, bytes: 0, ms: 0, visto: new Date(AHORA + i * 1000).toISOString() }])
     const f = new Fama([...fichas, ['trucho', { buenas: 0, truchas: 2, danadas: 0, lentas: 0, bytes: 0, ms: 0, visto: '2020-01-01T00:00:00.000Z' }]])
-    f.guardar(archivo)
-    const g = Fama.leer(archivo)
+    guardar(archivo, f)
+    const g = leer(archivo)
     expect(g.cuenta().conocidos).toBe(MAX_USUARIOS)
     expect(g.clase('trucho')).toBe('dudoso') // viejo, pero dice algo
     expect(g.ficha('u0')).toBeNull() // el más viejo de los que no dicen nada

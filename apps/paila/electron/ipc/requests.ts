@@ -15,6 +15,7 @@ import { Hilo } from '@paila/core/hilo'
 import type { Llegado } from '@paila/core/requests-sync'
 import type { SyncJob } from '@paila/core/syncworker'
 import { registerBuscar } from './buscar'
+import { guardarLista } from '@paila/core/guardar-lista'
 import type { RequestDecision, RequestItem, RequestPreview, WantedFormat } from '@paila/shared/types'
 import type { Ctx } from '../context'
 import { cant, idioma, num, textos } from '@paila/shared/idioma'
@@ -103,8 +104,7 @@ export function registerRequests(c: Ctx) {
     if (!req) throw new Error(T.pedidoNoEsta)
     const r = await dialog.showSaveDialog(c.win()!, saveOpts(T.guardarFalta, `${req.name} - para conseguir`, format))
     if (r.canceled || !r.filePath) return null
-    const out = wanted.export(format, { ...DEFAULT_CRITERIA, desde: 'C' }, { request: req.name })
-    fs.writeFileSync(r.filePath, out.text, 'utf8')
+    const out = wanted.export(format, { ...DEFAULT_CRITERIA, desde: 'C' }, { request: req.name, guardar: (texto) => guardarLista(r.filePath, texto) })
     return { path: r.filePath, count: out.count, marked: out.marked }
   })
 }

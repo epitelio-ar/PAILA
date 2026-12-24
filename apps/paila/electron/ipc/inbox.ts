@@ -10,27 +10,28 @@ import { WorkerPool } from '@paila/core/analysis/pool'
 import { InboxFlow, autoBatch } from '@paila/core/inboxflow'
 import { InboxWatcher } from '@paila/core/inboxwatch'
 import { CLAVE_CRITERIOS, criteriosGuardados } from '@paila/core/por-mejorar'
-import { guardarNotaDesde, notaDesde } from '@paila/core/nota-desde'
-import type { NotaDesde } from '@paila/shared/nota-mala'
+import { notaDesde } from '@paila/core/nota-desde'
 import { TidyNamesRunner } from '@paila/core/tidyserver'
 import { HuellasHilo } from '@paila/core/huellas-hilo'
 import { matchByPrint } from '@paila/core/printmatch'
-import { bandejaCubre, bandejaTapaRaiz, napiaFolder, napiaJsonCandidates } from '@paila/core/sockseek/paila'
-import { saveOpts } from './requests'
+import { bandejaCubre, bandejaTapaRaiz, crearBandeja, datosDeNapia, napiaFolder, napiaJsonCandidates } from '@paila/core/sockseek/paila'
 import { abrirNapia } from '../abrirnapia'
 import { listaParaMejorar } from '@paila/core/wanted-napia'
 import { discosQueFaltan } from '@paila/core/faltan-grupos'
+import { guardarLista } from '@paila/core/guardar-lista'
+import { anotarLoQueFalta, sinLoQueYaNoFalta } from '@paila/core/lo-que-falta'
 import { napiaCsv } from '@paila/core/listexport'
+import { marcarLoQueNoVa } from '@paila/core/no-se-manda'
 import { listFileName } from '@paila/core/sockseek/args'
 import { SIGUE_NAPIA, carpetasDe, vigilarNapia } from '../enlacenapia'
 import { registerSonido } from './sonido'
 import { registerRastro } from './rastro'
+import { registerMejorar } from './mejorar'
 import { fueraDeLaPrueba } from '@paila/core/prueba'
-import type { InboxAddPlan, InboxPlan, InboxWatchState, TidyRule, WantedCriteria, WantedFormat, WantedQue, WantedStatus } from '@paila/shared/types'
+import type { InboxAddPlan, InboxPlan, InboxWatchState, TidyRule, WantedCriteria, WantedQue } from '@paila/shared/types'
 import type { Ctx } from '../context'
 import type { NapiaList } from '@paila/shared/napia'
 import { cant, idioma, textos } from '@paila/shared/idioma'
-import { fechaLocal } from '@paila/core/notasdeuso'
 
 /**
  * Lo que se ve: la notificación de Windows, la ventana de elegir carpeta, la tarea de reemplazar. NO se traducen los nombres
@@ -62,7 +63,6 @@ const T = textos({
     es: (rep: number, rej: number, fail: number) => `${cant(rep, 'reemplazado', 'reemplazados')}${rej ? `, ${rej} a «no-sirvió»` : ''}${fail ? `, ${cant(fail, 'no se pudo', 'no se pudieron')}` : ''}`,
     en: (rep: number, rej: number, fail: number) => `${cant(rep, 'replaced', 'replaced')}${rej ? `, ${rej} to «no-sirvió»` : ''}${fail ? `, ${fail} couldn't be done` : ''}`,
   },
-  guardarLista: { es: 'Guardar la lista «Mejorar calidad»', en: 'Save the "Improve quality" list' },
 })
 
 const CRITERIA_SETTING = CLAVE_CRITERIOS
@@ -157,39 +157,37 @@ export function registerInbox(c: Ctx) {
     restart()
     return r.filePaths[0]
   })
+  const jsonDeNapia = () => napiaJsonCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, datosDeNapia(process.env)) // una PAILA de prueba mira a la NAPIA que ella abre (abrirnapia.ts), no a la de verdad
   // la carpeta de NAPIA, para ofrecerla como Bandeja (solo si la Bandeja todavía no la cubre)
-  const napia = () => napiaFolder(napiaJsonCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA))
+  const napia = () => napiaFolder(jsonDeNapia())
   pedido('inbox:napia', () => { const n = napia(); return n && !bandejaTapaRaiz(n, raices()) && (tapada || !bandejaCubre(c.setting('inbox_dir'), n)) ? n : null })
   pedido('inbox:useNapia', () => {
     const n = napia()
-    if (!n || bandejaTapaRaiz(n, raices())) return null
-    fs.mkdirSync(n, { recursive: true })
+    if (!n || bandejaTapaRaiz(n, raices()) || !crearBandeja(process.env, n)) return null
     c.setSetting('inbox_dir', n); c.setSetting(SIGUE_NAPIA, '1')
     restart()
     return n
   })
   // Sonido, una sola historia (ipc/sonido.ts): el estado de NAPIA arriba, mandarle lo que falta y lo que llega al Aplicar único
+  const discosFaltan = async () => discosQueFaltan(lib.db, await c.discosSegunInternetLuego?.())
   const resultados = () => { const d = folder(); return d ? flow.results(d).filter((r) => { try { return !inbox.ignored(r.path) } catch { return false } }) : [] }
-  const sonido = registerSonido(c, { flow, carpeta: folder, bandeja: state, resultados, wanted: () => wanted.list(criteria(), rules()),
+  const sonido = registerSonido(c, { flow, carpeta: folder, bandeja: state, resultados, discosFaltan, wanted: () => wanted.list(criteria(), rules()),
     lista: async (que) => { const l = await listaParaNapia(false, null, que === 'calidadAfuera' ? 'calidad' : que, que === 'calidadAfuera' ? 'mejorar calidad (a mano)' : undefined, que === 'calidadAfuera'); return l && { path: l.path, count: l.count, bandeja: l.bandeja } } })
   // el enlace con NAPIA: su bajada en la barra de trabajos, la Bandeja que sigue su carpeta y lo que no consiguió (enlacenapia.ts)
-  const dejar = vigilarNapia({ jobs: c.jobs, db: lib.db, carpetasNapia: () => carpetasDe(napiaJsonCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA)),
+  const dejar = vigilarNapia({ jobs: c.jobs, db: lib.db, carpetasNapia: () => carpetasDe(jsonDeNapia()),
     setting: (k) => c.setting(k), setSetting: (k, v) => c.setSetting(k, v), raices: () => lib.roots().map((r) => r.path), alMirar: (e) => sonido.enlace(e),
-    cambiarBandeja: (d) => { fs.mkdirSync(d, { recursive: true }); c.setSetting('inbox_dir', d); restart() }, cambioLista: () => c.send('want:limpios', false) })
+    cambiarBandeja: (d) => { if (!crearBandeja(process.env, d)) return; c.setSetting('inbox_dir', d); restart() }, cambioLista: () => c.send('want:limpios', false) })
   app.once('will-quit', dejar)
   // «¿Dónde quedó cada tema?» (Sonido) y lo que volvió a faltar (ipc/rastro.ts)
-  const datosNapia = () => carpetasDe(napiaJsonCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA))
+  const datosNapia = () => carpetasDe(jsonDeNapia())
   registerRastro(c, { carpetasNapia: datosNapia, cambioLista: () => c.send('want:limpios', false),
-    bandejas: () => [c.setting('inbox_dir'), napiaFolder(napiaJsonCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, process.env.NAPIA_USER_DATA))].filter((x): x is string => !!x) })
+    bandejas: () => [c.setting('inbox_dir'), napia()].filter((x): x is string => !!x) })
   pedido('napia:traer', () => abrirNapia())
   // "Buscar mejor copia con NAPIA" desde un tema o una selección: esos temas, con la copia que ya tenés, como una lista aparte
-  pedido('napia:mejorar', (_e, ids: number[]) => {
+  pedido('napia:mejorar', async (_e, ids: number[]) => {
     const text = listaParaMejorar(lib.db, ids)
     if (!text.trim()) return 0
-    const file = path.join(app.getPath('userData'), 'napia', 'PAILA - mejorar estos temas.csv')
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, text, 'utf8')
-    abrirNapia([file])
+    await abrirNapia([archivoParaNapia('mejorar estos temas', text)])
     return text.trim().split(/\r?\n/).length - 1
   })
   pedido('inbox:state', () => state())
@@ -227,6 +225,7 @@ export function registerInbox(c: Ctx) {
   const nombres = new TidyNamesRunner(path.join(__dirname, 'tidy-worker.js'))
   wanted.limpios.enHilo((r) => nombres.run({ file: path.join(c.userData, 'paila.db'), idioma: idioma(), rules: r, nombres: true }), (l) => c.send('want:limpios', l))
   pedido('want:criteria', () => criteria())
+  registerMejorar(c, { criteria, rules }) // la nota mala, el estado de cada tema y exportar (ipc/mejorar.ts)
   // los nombres oficiales, en el hilo: armarlos acá trababa 2,6 s al entrar a Mejorar calidad (14/12)
   pedido('want:list', async (_e, crit?: WantedCriteria, playlistId?: number | null) => {
     await wanted.official?.alDia?.()
@@ -235,23 +234,7 @@ export function registerInbox(c: Ctx) {
       // cambian lo que cuenta el estado (el botón del Inicio): que la ventana lo pida de nuevo
       if (nuevas !== c.setting(CRITERIA_SETTING)) { c.setSetting(CRITERIA_SETTING, nuevas); c.send('estado:cambio', null) }
     }
-    return wanted.list(crit ? conNota(crit) : criteria(), rules(), playlistId)
-  })
-  // desde qué nota cuenta como mala: la lista, el estado (Inicio), Sonido y la exportación la leen de la base
-  pedido('calidad:desde', () => notaDesde(lib.db))
-  // (y el Inicio vuelve a contar)
-  pedido('calidad:setDesde', (_e, d: NotaDesde) => { guardarNotaDesde(lib.db, d); c.send('estado:cambio', null) })
-  // el tema se guarda con su nombre limpio: se espera al hilo (si ya terminó, no espera nada)
-  pedido('want:status', async (_e, key: string, s: WantedStatus, note?: string) => { await wanted.limpios.limpiar(rules()); wanted.setStatus(key, s, note, rules()) })
-  pedido('want:missing', (_e, artist: string, title: string, refFileId: number | null) => wanted.addMissing(artist, title, refFileId))
-  pedido('want:export', async (_e, format: WantedFormat, onlyNew: boolean, playlistId?: number | null, que?: WantedQue) => {
-    const day = fechaLocal(new Date()) // el día de la compu (m8)
-    const r = await dialog.showSaveDialog(c.win()!, saveOpts(T.guardarLista, `Mejorar calidad ${day}`, format))
-    if (r.canceled || !r.filePath) return null
-    await wanted.limpios.limpiar(rules())
-    const out = wanted.export(format, criteria(), { onlyNew, rules: rules(), playlistId, que })
-    fs.writeFileSync(r.filePath, out.text, 'utf8')
-    return { path: r.filePath, count: out.count, marked: out.marked }
+    return marcarLoQueNoVa(lib.db, sinLoQueYaNoFalta(wanted.list(crit ? conNota(crit) : criteria(), rules(), playlistId), await discosFaltan()))
   })
   // "Bajar con NAPIA": la misma lista para sockseek, en los datos de PAILA, y NAPIA abierta con ella (si ya estaba abierta,
   // la recibe y la carga). Siempre el mismo archivo: NAPIA guarda en "Música\NAPIA\PAILA - para conseguir" y, la próxima
@@ -260,41 +243,40 @@ export function registerInbox(c: Ctx) {
   // `nombre`: lo que le falta a una lista traída ("de Fiesta te faltan 8", en «Lista»): en NAPIA es la lista "PAILA - Fiesta"
   pedido('want:napia', async (_e, onlyNew: boolean, playlistId?: number | null, que: WantedQue = 'todo', nombre?: string) => {
     const l = await listaParaNapia(onlyNew, playlistId, que, nombre)
-    if (l) abrirNapia([l.path])
+    if (l) await abrirNapia([l.path])
     return l
   })
   // lo que le falta a un disco que pediste completar ("de Signos te faltan 3 temas", en «Lista»): la lista "PAILA - Soda Stereo - Signos"
-  pedido('faltan:discoANapia', (_e, clave: string) => {
-    const g = discosQueFaltan(c.lib.db, c.discosSegunInternet?.()).find((x) => x.clave === clave)
+  pedido('faltan:discoANapia', async (_e, clave: string) => {
+    const g = (await discosFaltan()).find((x) => x.clave === clave)
     if (!g?.temas.length) return null
     const file = archivoParaNapia(`${g.artista ? `${g.artista} - ` : ''}${g.nombre}`, napiaCsv(g.temas))
     const bandeja = vigilarNapiaSiHaceFalta()
-    abrirNapia([file])
+    await abrirNapia([file])
     return { count: g.temas.length, bandeja }
   })
   // la caja de «Lista»: "Bajar con NAPIA" un tema (el mejor resultado o lo escrito tal cual), con su artista y título (PAILA no baja)
-  pedido('buscar:temaConNapia', (_e, x: { artist: string; title: string }) => {
+  pedido('buscar:temaConNapia', async (_e, x: { artist: string; title: string }) => {
     const artist = String(x.artist ?? '').trim(), title = String(x.title ?? '').trim()
     if (!title) throw new Error(T.sinTema)
     const file = archivoParaNapia(artist ? `${artist} - ${title}` : title, napiaCsv([{ artist, title, album: null, duration: null }]))
     const bandeja = vigilarNapiaSiHaceFalta()
-    abrirNapia([file])
+    await abrirNapia([file])
     return { bandeja }
   })
   // artista entero, por discos (la caja de «Lista»): lo que falta de cada disco elegido, en una lista con el disco de cada tema
-  pedido('buscar:discosConNapia', (_e, artista: string, listas: NapiaList[]) => {
+  pedido('buscar:discosConNapia', async (_e, artista: string, listas: NapiaList[]) => {
     const temas = (Array.isArray(listas) ? listas : []).flatMap((l) => l.tracks ?? []).filter((t) => t?.title)
     if (!temas.length) throw new Error(T.sinTema)
     const file = archivoParaNapia(`${String(artista).trim()} (discos)`, napiaCsv(temas.map((t) => ({ artist: t.artist, title: t.title, album: t.album, duration: t.duration }))))
     const bandeja = vigilarNapiaSiHaceFalta()
-    abrirNapia([file])
+    await abrirNapia([file])
     return { count: temas.length, bandeja }
   })
   /** La lista para NAPIA, en los datos de PAILA: "PAILA - <nombre>.csv" (el nombre de su carpeta en NAPIA). */
   function archivoParaNapia(nombre: string, texto: string) {
     const file = path.join(app.getPath('userData'), 'napia', `PAILA - ${listFileName(nombre)}.csv`)
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, texto, 'utf8')
+    guardarLista(file, texto, { carpeta: true })
     return file
   }
   // si la Bandeja todavía no vigila ninguna carpeta, vigila la de NAPIA: si no, lo bajado se queda ahí y nunca llega a la
@@ -303,17 +285,20 @@ export function registerInbox(c: Ctx) {
     const deNapia = napia()
     if (folder() || (deNapia && bandejaTapaRaiz(deNapia, raices()))) return null
     const bandeja = deNapia ?? (process.env.PAILA_PRUEBA ? path.join(process.env.PAILA_PRUEBA, 'Descargas NAPIA') : path.join(carpetaDe(app, 'music'), 'NAPIA'))
-    fs.mkdirSync(bandeja, { recursive: true })
+    if (!crearBandeja(process.env, bandeja)) return null
     c.setSetting('inbox_dir', bandeja); c.setSetting(SIGUE_NAPIA, '1')
     restart()
     return bandeja
   }
   async function listaParaNapia(onlyNew: boolean, playlistId: number | null | undefined, que: WantedQue, nombre?: string, aMano = false) {
     await wanted.limpios.limpiar(rules())
-    const out = wanted.export('napia-csv', criteria(), { onlyNew, rules: rules(), playlistId, que, ...(aMano ? { afuera: 'solo' as const } : {}) })
-    if (!out.count) return null
+    // todo lo que te falta: lo mismo que dice el botón de Sonido (core/lo-que-falta.ts), con lo que los discos piden y no estaba anotado
+    const claves = que === 'faltan' && playlistId == null ? anotarLoQueFalta(wanted, await discosFaltan()) : undefined
     // cada parte con su nombre: en NAPIA es otra lista (y otra carpeta), y se puede bajar una antes que la otra
-    const file = archivoParaNapia(nombre?.trim() || (que === 'calidad' ? 'mejorar calidad' : que === 'faltan' ? 'lo que falta' : 'para conseguir'), out.text)
+    const lista = nombre?.trim() || (que === 'calidad' ? 'mejorar calidad' : que === 'faltan' ? 'lo que falta' : 'para conseguir')
+    let file = ''
+    const out = wanted.export('napia-csv', criteria(), { onlyNew, rules: rules(), playlistId, que, claves, guardar: (texto, n) => { if (n) file = archivoParaNapia(lista, texto) }, ...(aMano ? { afuera: 'solo' as const } : {}) })
+    if (!out.count) return null
     return { path: file, count: out.count, marked: out.marked, bandeja: vigilarNapiaSiHaceFalta() }
   }
 }

@@ -104,10 +104,10 @@ describe('la lista y los argumentos', () => {
     expect(deEstudio(t('Live Forever'))).toEqual(t('Live Forever'))
     expect(deEstudio(t('Sobredosis de TV', 'Soda Stereo'))).toEqual(t('Sobredosis de TV', 'Soda Stereo'))
     expect(deEstudio(t('Prófugos (Remix)'))).toEqual(t('Prófugos (Remix)'))
-    // en la lista: con la opción (sin el dato, sí) o sin ella
+    // en la lista: con la opción o sin ella (sin el dato, no: D233)
     const lista = [t('Zoom (En Vivo)')]
-    expect(listRows(lista, { sacarRemaster: true, primeros: null })[0].title).toBe('Zoom')
-    expect(listRows(lista, { sacarRemaster: true, primeros: null, preferirEstudio: false })[0].title).toBe('Zoom (En Vivo)')
+    expect(listRows(lista, { sacarRemaster: true, primeros: null, preferirEstudio: true })[0].title).toBe('Zoom')
+    for (const o of [{}, { preferirEstudio: false }]) expect(listRows(lista, { sacarRemaster: true, primeros: null, ...o })[0].title).toBe('Zoom (En Vivo)')
   })
   it('discos enteros en una lista común: desde 3 temas del mismo disco, una carpeta de una persona', () => {
     const t = (artist: string, title: string, album: string | null) => ({ artist, title, album, duration: 200 })

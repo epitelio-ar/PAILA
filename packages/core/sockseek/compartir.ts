@@ -5,6 +5,7 @@
 // la raíz de un disco ni una carpeta de datos de NAPIA o PAILA) y qué se le pasa a sockseek. Tests: tests/napia-compartir.test.ts.
 import path from 'node:path'
 import { aceptaCompartir, aceptaExcluir, aceptaRegistro } from './config'
+import { leerRegistroSubidas } from './compartidos'
 
 export interface Compartir {
   /** La carpeta compartida; null: no se comparte nada (de fábrica). */
@@ -58,6 +59,16 @@ export function argsCompartir(c: Compartir, pausa: string, version: string | nul
     ...(registro && aceptaRegistro(version) ? ['--share-log', registro] : []), ...(fuera && aceptaExcluir(version) ? ['--share-exclude', fuera] : [])]
 }
 
+/**
+ * ¿El servidor prendido con `extra` (sus argumentos) comparte otra cosa que lo guardado? sockseek toma la carpeta y los límites solo al
+ * prenderse: hasta que NAPIA se vuelva a conectar valen los de antes, y la pantalla lo tiene que decir (E208).
+ */
+export function faltaAplicar(extra: string[] | undefined, c: Compartir): boolean {
+  if (!c.carpeta || !extra) return false
+  const de = (k: string) => { const i = extra.indexOf(k); return i < 0 ? null : extra[i + 1] }
+  return de('--share') !== c.carpeta || de('--upload-slots') !== String(c.subidas) || de('--upload-speed-limit-kib') !== String(c.velocidadKib)
+}
+
 /** Los tipos de carpeta de PAILA que nunca se comparten: Inéditos (demos, promos, lo que te pasaron antes de que salga), Producción (samples, stems) y Excluir. */
 export const PRIVADAS = ['proyectos', 'produccion', 'excluir'] as const
 
@@ -69,16 +80,8 @@ export function rutasPrivadas(reglas: { raiz: string | null; rel: string; kind: 
 /** Una subida terminada, como la anota sockseek (--share-log): fecha UTC, bytes y el tema; nunca quién se lo bajó. */
 export interface Subida { fecha: number; bytes: number; tema: string }
 
-/** Los renglones del registro de subidas (los que no tienen la forma esperada se saltean). */
-export function leerSubidas(texto: string): Subida[] {
-  const out: Subida[] = []
-  for (const l of texto.split(/\r?\n/)) {
-    const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)\t(\d+)\t(.+)$/.exec(l)
-    const fecha = m ? Date.parse(m[1]) : NaN
-    if (m && Number.isFinite(fecha)) out.push({ fecha, bytes: Number(m[2]), tema: m[3] })
-  }
-  return out
-}
+/** Los renglones del registro de subidas (los que no tienen la forma esperada se saltean; cuántos son: compartidos.ts). */
+export const leerSubidas = (texto: string): Subida[] => leerRegistroSubidas(texto).subidas
 
 export const SEMANA_MS = 7 * 24 * 3600_000
 
@@ -86,11 +89,4 @@ export const SEMANA_MS = 7 * 24 * 3600_000
 export function subidasDeLaSemana(subidas: Subida[], ahora: number): { temas: number; bytes: number } {
   const recientes = subidas.filter((s) => s.fecha > ahora - SEMANA_MS && s.fecha <= ahora + 60_000)
   return { temas: recientes.length, bytes: recientes.reduce((a, s) => a + s.bytes, 0) }
-}
-
-/** El registro, achicado a lo de los últimos 30 días (para que no crezca sin fin); null si no hace falta achicarlo. */
-export function podarSubidas(texto: string, ahora: number): string | null {
-  const todas = leerSubidas(texto), quedan = todas.filter((s) => s.fecha > ahora - 30 * 24 * 3600_000)
-  if (quedan.length === todas.length && todas.length === texto.split(/\r?\n/).filter(Boolean).length) return null
-  return quedan.map((s) => `${new Date(s.fecha).toISOString().replace(/\.\d{3}Z$/, 'Z')}\t${s.bytes}\t${s.tema}\n`).join('')
 }

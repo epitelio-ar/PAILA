@@ -50,7 +50,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { Tanda } from '@paila/core/sockseek/tanda'
-import { congelarTanda, guardarTanda, retomarTanda } from '@paila/core/sockseek/tanda-guardada'
+import { TandaGuardada } from '@paila/core/sockseek/tanda-guardada'
 describe('NAPIA retoma la tanda al volver a abrirse', () => {
   const lista = (name: string) => ({ name, tracks: [{ artist: 'a', title: 'b' }] }) as never
   const archivo = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tanda-')), 'tanda.json')
@@ -58,20 +58,21 @@ describe('NAPIA retoma la tanda al volver a abrirse', () => {
     const f = archivo(), t = new Tanda()
     const a = t.sumar(lista('A')); t.sumar(lista('B')); const c = t.sumar(lista('C'))
     t.empezar(a.id, 'x'); t.terminar(a.id, { resumen: { total: 1 } as never, cortada: false }); t.empezar(c.id, 'y')
-    congelarTanda(f, t)
+    const g = new TandaGuardada(f, t)
+    g.retomar(); g.congelar()
     t.terminar(c.id, { resumen: { total: 1 } as never, cortada: true }) // cerrar corta la lista: no se guarda
-    guardarTanda(f, t)
+    g.guardar()
     const n = new Tanda()
-    expect(retomarTanda(n, f)).toBe(true)
+    expect(new TandaGuardada(f, n).retomar()).toBe(true)
     expect(n.items.map((i) => [i.list.name, i.estado])).toEqual([['C', 'espera'], ['B', 'espera']])
   })
   it('frenada con Parar: vuelve la tanda, pero no arranca sola', () => {
     const f = archivo(), t = new Tanda()
     const a = t.sumar(lista('A')); t.sumar(lista('B'))
     t.empezar(a.id, 'x'); t.terminar(a.id, { resumen: { total: 1 } as never, cortada: true })
-    guardarTanda(f, t)
+    new TandaGuardada(f, t).guardar()
     const n = new Tanda()
-    expect(retomarTanda(n, f)).toBe(false)
+    expect(new TandaGuardada(f, n).retomar()).toBe(false)
     expect(n.items.map((i) => i.list.name)).toEqual(['B'])
     expect(n.frenada).not.toBeNull()
   })

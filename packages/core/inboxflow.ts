@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { visible, type Db } from './db'
 import { probe } from './probe'
+import { SinAvance } from './sinavance'
 import { INBOX_DONE_DIRS, type Inbox } from './inbox'
 import { AUDIO_EXT } from './files'
 import { breather, runMovesAsync } from './ops/run'
@@ -25,6 +26,8 @@ export const REASONS_FILE = 'motivos.txt'
 /** La tanda del Historial de lo que el modo automático reemplazó ese día (se deshace junta). */
 export const autoBatch = (d = new Date()) => `${AUTO_BATCH}${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const AUTO_BATCH = 'bandeja-auto-'
+/** Cada cuánto se vuelve a probar solo un archivo que no se pudo leer a tiempo: si sigue colgado, no frena la cola a cada rato. */
+const REINTENTO_MS = 30 * 60_000
 
 /** Un archivo que llegó, como copia de Duplicados (`id`: su lugar en la lista), para elegir entre dos para el mismo tema. */
 const candidateItem = (id: number, r: InboxResult): DupItem => ({
@@ -69,9 +72,12 @@ export class InboxFlow {
     return res
   }
 
-  /** Revisa un archivo: emparejar, verificar y decidir. Lo guarda (mientras no cambie, no se vuelve a analizar). */
+  /**
+   * Revisa un archivo: emparejar, verificar y decidir. Lo guarda (mientras no cambie, no se vuelve a analizar). Si el archivo dejó de
+   * responder, se guarda para mostrarlo pero vale un rato: después se vuelve a probar solo.
+   */
   async evaluate(file: string, opts: { force?: boolean } = {}): Promise<InboxResult> {
-    if (!opts.force) { const c = this.cached(file); if (c) return c }
+    if (!opts.force) { const c = this.cached(file); if (c && !(c.aDestiempo && Date.now() - Date.parse(c.checkedAt) > REINTENTO_MS)) return c }
     const st = fs.statSync(file)
     const base = { path: file, name: path.basename(file), ext: path.extname(file).slice(1).toLowerCase(), size: st.size, checkedAt: new Date().toISOString() }
     let res: InboxResult
@@ -104,7 +110,7 @@ export class InboxFlow {
       }
     } catch (e) {
       error = (e as Error).message
-      res = { ...base, kbps: null, duration: null, codec: null, artist: null, title: null, match: null, missing: null, check: null, decision: 'error', why: T.noLeer((e as Error).message), libStamp: null }
+      res = { ...base, kbps: null, duration: null, codec: null, artist: null, title: null, match: null, missing: null, check: null, decision: 'error', why: T.noLeer((e as Error).message), libStamp: null, ...(e instanceof SinAvance ? { aDestiempo: true } : {}) }
     }
     const r = res
     r.idiomas = enCadaIdioma(() => this.motivo(r, comparado, nota, error))

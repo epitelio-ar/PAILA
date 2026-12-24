@@ -32,7 +32,7 @@ export function registerArchives(c: Ctx) {
 
   pedido('zip:list', () => c.archives.list())
   pedido('zip:entries', (_e, id: number) => c.archives.entries(id))
-  pedido('zip:play', async (_e, entryId: number) => `paila://audio/${c.registerCandidate(await c.archives.prepare(entryId, cacheDir, runner))}`)
+  pedido('zip:play', async (_e, entryId: number) => c.urlCandidato(await c.archives.prepare(entryId, cacheDir, runner)))
   pedido('zip:read', (_e, ids: number[], again?: boolean) => c.jobs.run('comprimidos', T.leyendo, async (h) => {
     // un solo worker del análisis (en un proceso aparte, con prioridad baja): no compite con el análisis de la biblioteca
     const pool = new WorkerPool(utilitySpawner(path.join(__dirname, 'analysis-worker.js')), 1)

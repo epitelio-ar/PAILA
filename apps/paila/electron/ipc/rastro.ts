@@ -6,6 +6,7 @@ import { pedido } from '../pedidos'
 import { TODAS, detalleRastro, historialNapia, listasRastro } from '@paila/core/rastro-napia'
 import { faltanQueVuelven, faltasQueVolvieron } from '@paila/core/faltan-vuelven'
 import type { OpcionesRastro } from '@paila/core/rastro-bajadas'
+import { H } from '@paila/core/history-text'
 import type { ResultadoRastro } from '@paila/shared/types'
 import type { Ctx } from '../context'
 
@@ -44,6 +45,8 @@ export function registerRastro(c: Ctx, d: RastroDeps) {
         const res = await c.trash.restore(batch, ids)
         r.hechos += res.moved
         r.fallas.push(...res.failed.map((f) => ({ rel: f.rel, error: f.error })))
+        // acá se pidió recuperar esa versión: si justo se vació la papelera, hay que decirlo (restaurar ya no lo da como falla: D229)
+        if (res.borrados) r.fallas.push({ rel: '', error: H.noVolvieron(res.borrados) })
       } catch (e) { r.fallas.push(...ids.map(() => ({ rel: '', error: (e as Error).message }))) }
     }
     return r

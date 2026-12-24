@@ -86,7 +86,7 @@ export function registerGenres(c: Ctx) {
       ...rep.spelling.filter((s) => from.has(s.from)).flatMap((s) => s.ids.map((id) => ({ id, field: 'genre' as const, value: s.to, source: 'reglas' as const }))),
     ]
     const r = c.changes.stageMany(items)
-    sumadoAMano(c.lib.db, { cambios: items })
+    sumadoAMano(c.lib.db, { cambios: c.changes.armados }) // solo lo que entró: lo retenido «para mirar a mano» no es lo que elegiste
     return { staged: r.staged, held: r.held }
   })
 }

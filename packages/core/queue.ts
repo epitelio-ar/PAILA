@@ -190,7 +190,7 @@ export async function analyzeLibrary(lib: Library, run: AnalysisRunner, ffmpeg: 
         })
       } catch (e) {
         // lo cortó el usuario: el tema queda pendiente, no con error; si se fue el disco, se espera y se repite (core/readguard.ts)
-        const what = await guard.failed(r.id, r.root_id, file)
+        const what = await guard.failed(r.id, r.root_id, file, e)
         if (what === 'stop') return false
         if (what === 'retry') return 'retry'
         if (what === 'mark') { lib.status.errors++; pending.push(() => saveAnalysis(lib.db, r, { error: errorLegible((e as Error).message) })) }
@@ -255,9 +255,9 @@ async function printsPass(lib: Library, run: AnalysisRunner, ffmpeg: string, bas
       c = printCols(await run.prints({ ffmpeg, file, channels: r.channels }))
       const was = await guard.ok(r.id, r.root_id)
       if (was !== 'ok') return was === 'retry' ? 'retry' : false
-    } catch {
+    } catch (e) {
       // disco que no está: se espera y se repite; archivo que no está: no se anota (core/readguard.ts)
-      const what = await guard.failed(r.id, r.root_id, file)
+      const what = await guard.failed(r.id, r.root_id, file, e)
       if (what === 'stop') return false
       if (what === 'retry') return 'retry'
       if (what === 'skip') { lib.status.probed++; lib.emit(false); return }

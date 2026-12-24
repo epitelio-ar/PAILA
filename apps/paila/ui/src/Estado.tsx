@@ -15,7 +15,7 @@ import { useJob } from './jobs'
 import Problemas, { problemasDe, type FilaInicio } from './ProblemCenter'
 import type { ProblemKey } from './problems'
 import { espacioEn } from './Space'
-import { usePapelera } from './papelera'
+import { useLibrePapelera, usePapelera } from './papelera'
 import { useProfile } from './profile'
 import { bytes } from './format'
 import { dejarComoEsta } from './hooks/useEstado'
@@ -62,8 +62,8 @@ const T = textos({
   buscandoRepetidos: { es: 'buscando duplicados…', en: 'looking for duplicates…' },
   aplicando: { es: 'aplicando cambios…', en: 'applying changes…' },
   espacioTip: {
-    es: 'Cuánto lugar se puede hacer sin perder calidad: pasar los WAV y AIFF a FLAC (el mismo sonido, alrededor de 45 % menos) y vaciar la papelera. No es un pendiente: lo hacés si te hace falta el lugar.',
-    en: 'How much room you can make without losing quality: turning WAV and AIFF into FLAC (the same sound, about 45% smaller) and emptying the trash. It is not a to-do: you do it if you need the room.',
+    es: 'Cuánto lugar se puede hacer sin perder calidad: pasar los WAV y AIFF a FLAC (el mismo sonido, alrededor de 45 % menos) y borrar de la papelera lo que tiene otra copia en tu música o no es música. No es un pendiente: lo hacés si te hace falta el lugar.',
+    en: 'How much room you can make without losing quality: turning WAV and AIFF into FLAC (the same sound, about 45% smaller) and deleting from the trash what has another copy in your music or is not music. It is not a to-do: you do it if you need the room.',
   },
 })
 
@@ -143,7 +143,8 @@ export default function Estado({ e, stats, onGo, onProblem, onRevisar, abrir, sc
   const [ahorro, setAhorro] = useState<{ count: number; saving: number } | null>(null)
   useEffect(() => { let vivo = true; void window.paila.spaceSavings().then((r) => { if (vivo) setAhorro(r.wavAiff) }, () => { if (vivo) setAhorro({ count: 0, saving: 0 }) }); return () => { vivo = false } }, [e.total])
   const pap = usePapelera(e.total)
-  const esp = renglonEspacio(ahorro, pap ? pap.bytes : null, bytes)
+  const libre = useLibrePapelera(pap) // la misma cuenta que «Para hacer» (una sola vez por estado de la papelera)
+  const esp = renglonEspacio(ahorro, pap ? pap.bytes : null, bytes, libre)
   const revisar = stats.counts.revisar?.n ?? 0
   // «Tapas» abre Discos y tapas en la pestaña de las tapas (no en «Discos completos»)
   const ir = (r: Renglon) => { if (pestanaDe(r.clave) === 'tapas') pedirTapas(); onGo(r.page) }

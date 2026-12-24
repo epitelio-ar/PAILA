@@ -1,7 +1,6 @@
 // "Llevar la música" al celular: copia una playlist (o los temas elegidos) a una carpeta, convirtiendo a AAC o MP3 lo que
 // ocupa mucho o el celular no lee, con tags y tapa. Lo que ya es chico y compatible se copia tal cual (reconvertirlo solo
 // lo empeora). Los originales nunca se tocan: se lee de la biblioteca y se escribe solo en el destino. Reanudable.
-import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -11,7 +10,7 @@ import { checkSameAudio, hashBefore, readCover, writeTags, type TagField } from 
 import { FOLDER_NAMES, findFile } from './foldercover'
 import { imageInfo } from './coverstore'
 import crypto from 'node:crypto'
-import { lowPriority } from './lowpriority'
+import { correrFfmpeg, lanzarFfmpeg } from './sinavance'
 import { precheck } from './ops/checks'
 import { CopyOut, copyStep } from './ops/copy'
 import type { PhoneOptions, PhonePlan, PhoneItem, PhoneResult, PhoneQuality, PhoneFormat, PhoneTarget } from '@paila/shared/types'
@@ -249,7 +248,7 @@ export class PhoneCopier {
     if ((sr.channels ?? 2) > 2) args.push('-ac', '2')
     if (tmp.endsWith('.m4a')) args.push('-c:a', 'aac', '-b:a', `${it.kbps}k`, '-movflags', '+faststart', '-f', 'mp4')
     else args.push('-c:a', 'libmp3lame', '-b:a', `${it.kbps}k`, '-id3v2_version', '3', '-f', 'mp3')
-    await ffmpegRun(this.ffmpeg, [...args, tmp])
+    await correrFfmpeg(this.ffmpeg, [...args, tmp], T.noConvirtio)
     // tags y tapa con la librería de tags (ffmpeg no siempre los pasa entre formatos distintos)
     const change: Partial<Record<TagField | 'cover', string | null>> = this.known(it.fileId)
     const c = this.cover(src)
@@ -306,9 +305,8 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).
 
 /** Cuánto se puede escuchar de verdad: decodifica el archivo entero y lee hasta dónde llegó. */
 function decodedSeconds(bin: string, file: string): Promise<number | null> {
-  return new Promise((resolve) => {
-    const p = spawn(bin, ['-nostdin', '-hide_banner', '-threads', '1', '-i', file, '-map', '0:a:0', '-f', 'null', '-'], { windowsHide: true })
-    lowPriority(p.pid)
+  return new Promise((resolve, reject) => {
+    const p = lanzarFfmpeg(bin, ['-nostdin', '-hide_banner', '-threads', '1', '-i', file, '-map', '0:a:0', '-f', 'null', '-'], reject)
     let err = ''
     p.stderr.on('data', (d) => { err = (err + d).slice(-4000) })
     p.on('error', () => resolve(null))
@@ -316,16 +314,5 @@ function decodedSeconds(bin: string, file: string): Promise<number | null> {
       const m = [...err.matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)].pop()
       resolve(m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null)
     })
-  })
-}
-
-function ffmpegRun(bin: string, args: string[]): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const p = spawn(bin, args, { windowsHide: true })
-    lowPriority(p.pid)
-    let err = ''
-    p.stderr.on('data', (d) => { err += d })
-    p.on('error', reject)
-    p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(err.trim().split(/\r?\n/).pop() || T.noConvirtio(code)))))
   })
 }

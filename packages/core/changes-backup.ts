@@ -12,16 +12,20 @@ import type { BackupPlan } from '@paila/shared/types'
  */
 const inFile = (f: string) => f !== 'filename' && f !== 'extension' && f !== 'trim'
 
+/** Las tapas (cover.jpg, folder.jpg) que hay hoy en una carpeta (`dir`; `relDir`, adentro de la carpeta de música). */
+function coversIn(rootId: number, dir: string, relDir: string): BackupItem[] {
+  return FOLDER_NAMES.slice(0, 2).flatMap((name) => {
+    const hit = findFile(dir, name)
+    return hit ? [{ rootId, rel: relDir === '.' ? path.basename(hit) : `${relDir}/${path.basename(hit)}`, whole: true }] : []
+  })
+}
+
 /** Las tapas de la carpeta del tema (cover.jpg, folder.jpg) que hay hoy, con su ruta relativa a la carpeta de música. */
 function folderCovers(db: Db, pathOf: (id: number) => string | null, fileId: number): BackupItem[] {
   const row = db.prepare('SELECT root_id AS rootId, rel_path AS rel FROM files WHERE id = ?').get(fileId) as { rootId: number; rel: string } | undefined
   const abs = pathOf(fileId)
   if (!row || !abs) return []
-  const relDir = path.posix.dirname(row.rel)
-  return FOLDER_NAMES.slice(0, 2).flatMap((name) => {
-    const hit = findFile(path.dirname(abs), name)
-    return hit ? [{ rootId: row.rootId, rel: relDir === '.' ? path.basename(hit) : `${relDir}/${path.basename(hit)}`, whole: true }] : []
-  })
+  return coversIn(row.rootId, path.dirname(abs), path.posix.dirname(row.rel))
 }
 
 /** Qué archivos de la tanda cambian por dentro: el tema si cambia algo de adentro, y la tapa de la carpeta si se cambia esa. */
@@ -37,13 +41,18 @@ function backupItems(db: Db, pathOf: (id: number) => string | null, files: { fil
   return out
 }
 
-/** La carpeta de música de cada disco (sale de la ruta de hoy de un tema de ese disco). */
+/**
+ * La carpeta de música de cada disco (sale de la ruta de hoy de un tema de ese disco). Si no le queda ningún tema fuera de la
+ * papelera, de uno de la papelera (su ruta de hoy también cuelga de la carpeta de música): hace falta para reponer la tapa de una
+ * carpeta cuyos temas se borraron todos (core/changes-tapa.ts).
+ */
 export function rootsOf(db: Db, pathOf: (id: number) => string | null) {
   const roots = new Map<number, string | null>()
   const q = db.prepare('SELECT id, rel_path AS rel FROM files WHERE root_id = ? AND trashed_at IS NULL LIMIT 1')
+  const enPapelera = db.prepare('SELECT id, rel_path AS rel FROM files WHERE root_id = ? LIMIT 1')
   return (rootId: number) => {
     if (!roots.has(rootId)) {
-      const r = q.get(rootId) as { id: number; rel: string } | undefined
+      const r = (q.get(rootId) ?? enPapelera.get(rootId)) as { id: number; rel: string } | undefined
       const abs = r ? pathOf(r.id) : null
       roots.set(rootId, abs ? abs.slice(0, abs.length - r!.rel.length - 1) : null)
     }
@@ -63,7 +72,11 @@ export function startBackup(db: Db, pathOf: (id: number) => string | null, op: s
   return StepBackup.start(db, op, ref, backupItems(db, pathOf, files), { rootPath: rootsOf(db, pathOf) }, parallel)
 }
 
-/** El cover.jpg y el folder.jpg de la carpeta del tema, copiados enteros y verificados antes de cambiarlos. */
-export async function saveFolderCovers(db: Db, pathOf: (id: number) => string | null, bk: StepBackup, fileId: number) {
-  for (const it of folderCovers(db, pathOf, fileId)) await bk.saveWhole(it.rootId, it.rel, fileId)
+/**
+ * El cover.jpg y el folder.jpg de la carpeta del tema, copiados enteros y verificados antes de cambiarlos. `en`: la carpeta, cuando no
+ * es la del tema de hoy (el tema se borró para siempre y la tapa se repone donde estaba: core/changes-tapa.ts).
+ */
+export async function saveFolderCovers(db: Db, pathOf: (id: number) => string | null, bk: StepBackup, fileId: number, en?: { rootId: number; raiz: string; relDir: string } | null) {
+  const items = en ? coversIn(en.rootId, path.join(en.raiz, ...en.relDir.split('/')), en.relDir) : folderCovers(db, pathOf, fileId)
+  for (const it of items) await bk.saveWhole(it.rootId, it.rel, fileId)
 }

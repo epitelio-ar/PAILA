@@ -21,7 +21,8 @@ const T = textos({
 export function registerRespaldos(c: Ctx) {
   const db = c.lib.db
   const roots = () => c.lib.roots().map((r) => r.path)
-  pedido('respaldos:plan', (_e, ids?: number[]) => c.changes.backupPlan(ids))
+  // de los cambios que la barra va a aplicar (los manda ella); sin lista, de ninguno: «todo lo pendiente» no es lo que se aplica
+  pedido('respaldos:plan', (_e, ids: number[]) => c.changes.backupPlan(Array.isArray(ids) ? ids : []))
   pedido('respaldos:lista', () => listBackups(db))
   // "borrar" los manda a la papelera de PAILA (lo único que borra es Vaciar papelera); con el candado, para que nada esté
   // usando esas carpetas mientras tanto

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Aviso, Boton, Campo, Casilla } from '@paila/diseno'
 import type { BitPerfectEvent, BitPerfectInfo } from '@paila/shared/types'
 import { textos, num } from '@paila/shared/idioma'
+import { RelojMpv } from '@paila/shared/reloj-mpv'
 
 const T = textos({
   tip: { es: 'El tema le llega a tu placa de sonido o DAC (el aparato que convierte lo digital en sonido) tal como está grabado, bit por bit (en audio se llama «bit perfect»), sin pasar por el mezclador de Windows (que puede cambiarle la frecuencia o el volumen). Vale la pena con un equipo de audio bueno; con parlantes comunes no se nota. Mientras está prendida, PAILA usa ese aparato para ella sola: los demás sonidos de la compu no salen por ahí, el volumen se sube y se baja desde tu equipo (no desde PAILA) y cambiarle el nombre al tema que suena lo corta un segundo.', en: "The track reaches your sound card or DAC (the device that turns digital audio into sound) exactly as recorded, bit for bit (in audio this is called “bit perfect”), without going through the Windows mixer (which can change the sample rate or the volume). Worth it with good audio gear; with regular speakers you won't notice. While it's on: only PAILA plays through that device, volume is set on your gear (not in PAILA) and renaming the track that's playing cuts it for a second." },
@@ -45,36 +46,46 @@ export class MpvMotor extends EventTarget {
   duration = NaN
   volume = 1
   muted = false
-  private time = 0
+  /** mpv avisa por dónde va unas 5 veces por segundo; el reloj lo calcula en cada cuadro (la onda se veía a saltos). */
+  private reloj = new RelojMpv()
   /** Cómo está grabado y cómo sale lo que suena (null mientras no se sabe). */
   format: Extract<BitPerfectEvent, { type: 'format' }> | null = null
 
-  get currentTime() { return this.time }
-  set currentTime(t: number) { this.time = t; void window.paila.bitPerfectSeek(t).catch(() => {}) }
+  get currentTime() { return this.reloj.leer() }
+  set currentTime(t: number) { this.reloj.mover(t); this.emit('timeupdate'); void window.paila.bitPerfectSeek(t).catch(() => {}) }
 
   load(id: number, device: string, at = 0) {
-    this.paused = false; this.time = at; this.duration = NaN; this.format = null
+    this.paused = false; this.reloj.cargar(at); this.duration = NaN; this.format = null
     window.paila.bitPerfectLoad(id, device, at).catch((e) => this.lost((e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')))
   }
   play() { this.paused = false; this.emit('play'); return window.paila.bitPerfectPause(false).then(() => {}) }
   pause() { this.paused = true; this.emit('pause'); void window.paila.bitPerfectPause(true).catch(() => {}) }
-  release() { this.paused = true; void window.paila.bitPerfectStop() }
+  release() { this.parar(); void window.paila.bitPerfectStop() }
 
   /** Lo que avisa mpv. */
   handle(e: BitPerfectEvent) {
-    if (e.type === 'time') { this.time = e.time; this.emit('timeupdate') }
-    else if (e.type === 'duration') { this.duration = e.duration; this.emit('loadedmetadata') }
-    else if (e.type === 'pause') { if (e.paused !== this.paused) { this.paused = e.paused; this.emit(e.paused ? 'pause' : 'play') } }
-    else if (e.type === 'playing') { this.paused = false; this.emit('play'); this.emit('playing') }
+    if (e.type === 'time') { if (this.reloj.aviso(e.time, edad(e.at))) this.emit('timeupdate') }
+    else if (e.type === 'duration') { this.duration = e.duration; this.reloj.dura(e.duration); this.emit('loadedmetadata') }
+    else if (e.type === 'pause') { this.paused = e.paused; this.emit(e.paused ? 'pause' : 'play') }
+    else if (e.type === 'running') this.reloj.marcha(e.running, edad(e.at))
+    else if (e.type === 'playing') { // también después de saltar en pausa: ahí no arrancó nada (el botón quedaba como si sonara)
+      this.reloj.arranco()
+      if (!e.paused) { this.paused = false; this.emit('play') }
+      this.emit('playing')
+    }
     else if (e.type === 'ended') { this.paused = true; this.emit('ended') }
     else if (e.type === 'error') this.emit('error')
     else if (e.type === 'format') { this.format = e; this.emit('format') }
     else if (e.type === 'lost') this.lost(e.message)
   }
   /** El aparato no está o mpv se cerró: el reproductor vuelve a la salida normal (escucha "lost"). */
-  lost(message: string) { this.paused = true; this.dispatchEvent(new CustomEvent('lost', { detail: message })) }
+  lost(message: string) { this.parar(); this.dispatchEvent(new CustomEvent('lost', { detail: message })) }
+  private parar() { this.paused = true; this.reloj.marcha(false) }
   private emit(type: string) { this.dispatchEvent(new Event(type)) }
 }
+
+/** Hace cuántos ms salió un aviso del otro proceso (si la compu cambió la hora en el medio, como mucho 1 s). */
+const edad = (at: number) => Math.min(1000, Math.max(0, Date.now() - at))
 
 export interface MotorHandlers { play(): void; pause(): void; ended(): void; time(t: number): void; duration(d: number): void; playing(): void; error(): void; lost(message: string): void; format(text: string | null): void }
 

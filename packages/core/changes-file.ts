@@ -14,6 +14,8 @@ import { workName, type SavedFile, type StepBackup } from './ops/backup'
 import { T } from './changes.textos'
 import { followDjTag } from './djtag'
 import { reestampar } from './propuestas'
+import { exigirEscribible } from './reemplazar'
+import { dePaso } from './de-paso'
 import { fechaDe, fechaTrasEscribir } from './fechas'
 
 export interface FileCtx { db: Db; pathOf: (fileId: number) => string | null; journal: OpJournal; w: WriteCtx }
@@ -57,6 +59,7 @@ export async function changeFile(
       checkWritable(from, from)
       tagsFirst = true
     }
+    exigirEscribible(from) // solo lectura o sin permiso: falla acá, antes de mover, copiar y verificar
   }
   const sep = row.rel.includes('\\') ? '\\' : '/'
   const newRel = (row.rel.includes(sep) ? row.rel.slice(0, row.rel.lastIndexOf(sep) + 1) : '') + path.basename(to)
@@ -73,7 +76,7 @@ export async function changeFile(
   let w: Awaited<ReturnType<typeof writeSafe>> | null = null
   try {
     if (tagsFirst) w = await writeSafe(c.w, jid, fileId, from, tags, plan!)
-    if (to !== from) { moveNoClobber(from, to); renamed = true }
+    if (to !== from) { moveNoClobber(from, to); renamed = true; dePaso.set(fileId, to) }
     if (hasTags && !tagsFirst) w = await writeSafe(c.w, jid, fileId, to, tags, plan!)
     const saved: SavedFile | null = w?.saved ?? null
     c.journal.done(jid, () => {
@@ -103,5 +106,5 @@ export async function changeFile(
       c.journal.drop(jid)
     } catch (e2) { anotarFalla('volver atrás un cambio que falló (queda para la recuperación al abrir)', e2) }
     throw e
-  }
+  } finally { dePaso.delete(fileId) }
 }

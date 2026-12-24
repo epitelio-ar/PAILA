@@ -71,7 +71,7 @@ export function registerTags(c: Ctx) {
     const r = changes.stage(ids, field, value, 'mano')
     // escrito a mano y no entró nada: se dice por qué (a un WebM o a un WMA con tapa no se le escriben tags) en vez de no hacer nada
     if (!r.staged && !r.held && r.skipped) { const no = ids.map((id) => porQueNoSeEscribe(lib.db, (i) => lib.trackPath(i), id, field)).find(Boolean); if (no) throw new Error(no) }
-    sumadoAMano(lib.db, { cambios: ids.map((id) => ({ id, field })) }) // escrito a mano: entra aunque estuviera destildado en Ordenar
+    sumadoAMano(lib.db, { cambios: changes.armados }) // escrito a mano: entra aunque estuviera destildado en Ordenar
     return paraAplicar(lib.db, changes)
   })
   registerAplicar(c) // la lista única, descartar y aplicar todo en orden (ipc/aplicar.ts)
@@ -92,7 +92,7 @@ export function registerTags(c: Ctx) {
       : a.type === 'refresh' ? []
       : folderToTags(ts)
     changes.stageMany(props, 'mano') // una acción que eligió la persona sobre los temas que marcó
-    sumadoAMano(lib.db, { cambios: props })
+    sumadoAMano(lib.db, { cambios: changes.armados })
     return props.length
   })
 
@@ -110,7 +110,7 @@ export function registerTags(c: Ctx) {
     try { const cv = readCover(f); if (!cv) return null; const o = JSON.parse(cv) as { mime: string; data: string }; return `data:${o.mime};base64,${o.data}` } catch { return null }
   })
   pedido('cover:set', async (_e, ids: number[], mode: 'pick' | 'remove') => {
-    const aMano = () => sumadoAMano(lib.db, { cambios: ids.map((id) => ({ id, field: 'cover' })) }) // la tapa la elegiste vos, en la ficha
+    const aMano = () => sumadoAMano(lib.db, { cambios: changes.armados }) // la tapa la elegiste vos, en la ficha
     if (mode === 'remove') { changes.stageMany(ids.map((id) => ({ id, field: 'cover' as const, value: null }))); aMano(); return true }
     const r = await dialog.showOpenDialog(c.win()!, { title: T.elegiTapa, properties: ['openFile'], filters: [{ name: T.imagenes, extensions: ['jpg', 'jpeg', 'png'] }] })
     if (r.canceled || !r.filePaths[0]) return false
@@ -175,12 +175,12 @@ export function registerTags(c: Ctx) {
   })
   pedido('tidy:stage', async (_e, steps: TidyStep[], rules: TidyRule[]) => {
     const p = await enHilo({ tidy: 'sumar', steps, rules }, () => toProposals(tidy(lib.db, steps, pathOf, rules).changes))
-    changes.stageMany(p); sumadoAMano(lib.db, { cambios: p }); return p.length
+    changes.stageMany(p); sumadoAMano(lib.db, { cambios: changes.armados }); return p.length
   })
   pedido('tidy:accept', (_e, items: { id: number; field: TagField | 'filename'; value: string }[]) => {
     for (const it of items) if (it.field === 'artist') learn([it.id], it.value, 'aceptado')
     changes.stageMany(items, 'mano') // aceptado a mano (también lo de "para mirar a mano"): manda sobre lo demás
-    sumadoAMano(lib.db, { cambios: items })
+    sumadoAMano(lib.db, { cambios: changes.armados })
     return items.length
   })
   // palabras que sobran, aprendidas de la biblioteca (core/junkwords.ts): la lista con casillas y "No es basura"
@@ -239,7 +239,7 @@ export function registerTags(c: Ctx) {
     for (const it of items) for (const f of props.get(it.fileId)?.fills ?? []) if (it.fields.includes(f.field)) { const nota = notaDeFill(f); out.push({ id: it.fileId, field: f.field, value: f.value, ...(nota ? { nota } : {}) }) }
     const r = changes.stageMany(out, 'internet')
     anotarNotas(lib.db, out) // la corrección del año dice «Año original: 1982 (el tuyo dice 2008)» en Cambios pendientes (D137)
-    sumadoAMano(lib.db, { cambios: out })
+    sumadoAMano(lib.db, { cambios: changes.armados })
     return { staged: r.staged, held: r.held }
   })
 }

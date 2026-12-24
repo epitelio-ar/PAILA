@@ -22,10 +22,24 @@ export interface TrashItem { id: number; batchId: number; rel: string; size: num
 /** Una carpeta que una operación creó en la papelera, con su nombre exacto («2026-12-13_10-00-00_tanda-3_k9x2»): lo único que
  * «Borrar definitivo» puede borrar (core/purge.ts, purgeCarpetas). Nunca se busca por un pedazo del nombre. */
 export interface CarpetaPapelera { rootId: number; carpeta: string }
-export interface TrashResult { batchId: number | null; moved: number; failed: { fileId: number; rel: string; error: string }[]; carpetas?: CarpetaPapelera[] }
+/** `borrados`: al restaurar, los que no volvieron porque se borraron para siempre (se vació la papelera). No es una falla (D229). */
+export interface TrashResult { batchId: number | null; moved: number; failed: { fileId: number; rel: string; error: string }[]; carpetas?: CarpetaPapelera[]; borrados?: number }
 /** Una tanda de la papelera (carpeta dentro de _PAILA/papelera). key = "rootId|carpeta"; ageDays = días desde que se creó. */
 /** `trash`: la papelera donde está ("_PAILA/papelera", o "Rock/_PAILA/papelera" si la carpeta se unió con otra). */
-export interface TrashFolder { key: string; rootId: number; rootPath: string; trash: string; folder: string; createdAt: string; ageDays: number; kind: 'temas' | 'reemplazo' | 'deshecho' | 'limpieza' | 'comprimido' | 'respaldo' | 'otro'; label: string; files: number; bytes: number }
+export interface TrashFolder {
+  key: string; rootId: number; rootPath: string; trash: string; folder: string; createdAt: string; ageDays: number; kind: 'temas' | 'reemplazo' | 'deshecho' | 'limpieza' | 'comprimido' | 'respaldo' | 'otro'; label: string; files: number; bytes: number
+  /** Qué se pierde si se vacía (core/papelera-pierde.ts, E154): de dónde vino, cuántos archivos no tienen otra copia segura en tu
+   * música, qué renglones del Historial dejan de poder deshacerse (sus claves, para no contar dos veces uno repartido en varias
+   * carpetas) y cuántos archivos de esos renglones; en «Lo demás», qué es (`detalle`). `otraVersion`: de los sin otra copia, cuántos
+   * tienen en tu música la que se quedó en Duplicados, pero no es seguro que sea la misma grabación (otra versión, o sin huella). */
+  origen?: OrigenPapelera; sinOtraCopia?: number; otraVersion?: number; cambios?: string[]; deshacen?: number; detalle?: DetallePapelera
+}
+/** De dónde vino lo que está en la papelera: versiones tuyas que PAILA cambió por otra (reemplazos y conversiones), la copia nueva
+ * de un reemplazo que deshiciste, temas que sacaste sin quedarte con otra copia, lo que PAILA no tiene anotado (otra base, un
+ * vaciado cortado), copias repetidas (queda otra) y lo demás (lo que no es música, comprimidos, respaldos…). */
+export type OrigenPapelera = 'reemplazos' | 'deshechos' | 'aMano' | 'desconocido' | 'repetidos' | 'resto'
+/** Qué hay en «Lo demás». */
+export type DetallePapelera = 'limpieza' | 'comprimido' | 'respaldo' | 'tapas' | 'separado'
 /**
  * Cuánto ocupa la papelera de PAILA (core/purge.ts `trashSummary`), para la barra lateral, el aviso del Inicio y la pantalla
  * Papelera: de respaldos, de temas (los mandados y los originales de reemplazos) y lo demás. `warn`: en algún disco pasa de
@@ -53,6 +67,8 @@ export interface OrganizeResult {
   batchId: number | null; moved: number; extras: number; failed: { rel: string; error: string; rootId?: number }[]; cancelled?: boolean
   /** Las carpetas que quedaron vacías al mover y se sacaron: su tanda de "Carpetas vacías" (core/emptydirs.ts), o null. */
   carpetas?: number | null
+  /** Al deshacer una limpieza de Espacio: los que no volvieron porque se borraron para siempre. No es una falla (D229). */
+  borrados?: number
 }
 
 export interface DupItem { id: number; rel: string; ext: string; size: number; kbps: number | null; duration: number | null; grade: string | null; kind: string; tagged: boolean; artist: string | null; title: string | null; playlists: string[]

@@ -1,7 +1,7 @@
 // NAPIA: sus ajustes y lo que se lee sin bajar nada: dónde está sockseek y su config (sin la cuenta), las listas (archivo o
 // texto pegado), la carpeta donde guarda (MúsicaNAPIA o la que elijas; la primera vez se confirma), las opciones, el estilo
 // de PAILA, lo que ya se bajó de una lista y abrir PAILA (o su Bandeja). Lo guarda en napia.json (su carpeta de datos), nunca la cuenta de Soulseek
-// (la clave personal de AcoustID sí, cifrada: huellas.ts).
+// (va aparte, con la contraseña cifrada: cuenta.ts; la clave personal de AcoustID sí, cifrada: huellas.ts).
 // La corrida, el puerto y la tanda están en ipc.ts.
 import { execFile, spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -11,23 +11,23 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { pedido } from './pedidos'
 import { registerCompartir } from './compartir'
 import { registerClaveAcoustid } from './huellas'
+import { cuentaLista, registerCuenta } from './cuenta'
 import { appDataDe, carpetaDe } from '@paila/shared/appdata'
 import { parseList } from '@paila/core/listparse'
 import { variantes } from '@paila/core/sockseek/reintento'
 import { formasDeBuscar } from '@paila/core/sockseek/formas-de-buscar'
-import { CONFIG_TEMPLATE, configCandidates, configConCuenta, cuentaAlAzar, cuentaValida, findSockseek, ponerCuenta, readConfig, tieneFreno, aceptaComodin, aceptaDatos, aceptaRepetir, type FindEnv } from '@paila/core/sockseek/config'
-import { randomBytes } from 'node:crypto'
+import { configCandidates, findSockseek, readConfig, tieneFreno, aceptaComodin, aceptaDatos, aceptaRepetir, type FindEnv } from '@paila/core/sockseek/config'
 import { resumenIndice } from '@paila/core/sockseek/indexcsv'
 import { discoPreguntando, infoDisco, infoDiscoLuego, rutasTrabajo } from '@paila/core/sockseek/carpetas'
-import { isProgramOpen, isWindowOpen, programaAbierto } from '@paila/core/sockseek/run'
+import { isWindowOpen, programaAbierto } from '@paila/core/sockseek/run'
 import { bandejaFolder, pailaDbCandidates } from '@paila/core/sockseek/paila'
-import { guardarArchivoJson, leerArchivoJson } from '@paila/core/datos/ajustes'
+import { ArchivoCuidado, avisosDeDatos, type Definicion } from '@paila/core/datos/archivo-cuidado'
 import { readPailaLibrary } from '@paila/core/sockseek/yatenes'
-import type { Busqueda, Destino, Falta, NapiaList, NapiaOptions, SockseekInfo } from '@paila/shared/napia'
+import type { AvisoDatos, Busqueda, Destino, Falta, NapiaList, NapiaOptions, SockseekInfo } from '@paila/shared/napia'
 import type { Compartir } from '@paila/core/sockseek/compartir'
 import { esIdioma, idiomaDelSistema, ponerIdioma, textos, type Idioma } from '@paila/shared/idioma'
 
-// Los títulos de las ventanas de elegir archivo o carpeta. El sockseek.conf que arma NAPIA (CONFIG_TEMPLATE) no se traduce.
+// Los títulos de las ventanas de elegir archivo o carpeta. El sockseek.conf que arma NAPIA (configConCuenta) no se traduce.
 const T = textos({
   elegiLista: { es: 'Elegí la lista', en: 'Choose the list' },
   listas: { es: 'Listas (CSV, texto, m3u)', en: 'Lists (CSV, text, m3u)' },
@@ -36,13 +36,37 @@ const T = textos({
 
 const SOCKSEEK_PAGE = 'https://github.com/fiso64/sockseek/releases'
 interface Saved { exe?: string | null; destino?: string | null; options?: NapiaOptions
-  /** La cuenta de Soulseek la inventó NAPIA (true) o la pusiste vos (false). La cuenta en sí está solo en la config de sockseek. */
+  /** La cuenta de Soulseek la inventó NAPIA (true) o la pusiste vos (false). La cuenta en sí no está acá: la guarda cuenta.ts. */
   cuentaAuto?: boolean
   /** «Compartir en Soulseek» (compartir.ts): la carpeta y los límites. */
   compartir?: Partial<Compartir>
-  /** La clave personal de AcoustID, cifrada con la cuenta del sistema (huellas.ts, core/datos/cofre.ts). */
-  acoustidUsuario?: string }
-const DEFAULTS: NapiaOptions = { calidad: 'buena', sacarRemaster: true, primeros: null, saltearTenes: true, arreglarNombres: true, preferirEstudio: true }
+  /** La clave personal de AcoustID, cifrada con la cuenta del sistema (huellas.ts, core/datos/cofre.ts). null: sacarla. */
+  acoustidUsuario?: string | null
+  /** Guardado después de apagar «Buscar la de estudio en vez de la pedida» (sinEstudioDeFabrica): vale lo que marcó la persona. */
+  estudioApagado?: boolean }
+/**
+ * Hasta el 23/12 «Preferir la versión de estudio» venía prendida y quedaba guardada así sin que nadie la eligiera: lo guardado sin la
+ * marca se lee apagado, sin tocar lo demás. Al primer guardado queda la marca y desde ahí vale lo que marque la persona (D233).
+ */
+const sinEstudioDeFabrica = (s: Saved): Saved => (s.options && !s.estudioApagado ? { ...s, options: { ...s.options, preferirEstudio: false } } : s)
+
+/**
+ * Los ajustes se cambian de a poco: cada cambio dice solo lo suyo y se pone sobre lo que hay en napia.json. Hasta el 23/12 se guardaba
+ * todo encima, y si el archivo no se había podido leer se perdía la carpeta, lo compartido y la clave (E211; core/datos/archivo-cuidado.ts).
+ */
+const AJUSTES: Definicion<Saved, Saved> = {
+  que: 'ajustes', vacio: () => ({}), valido: (v) => !!v && typeof v === 'object' && !Array.isArray(v),
+  aplicar: (antes, c) => {
+    const a = sinEstudioDeFabrica(antes), { acoustidUsuario, ...todo }: Saved = { ...a, ...c, estudioApagado: true } // la marca de sinEstudioDeFabrica
+    if (c.options) todo.options = { ...a.options, ...c.options }
+    if (c.compartir) todo.compartir = { ...a.compartir, ...c.compartir }
+    return acoustidUsuario ? { ...todo, acoustidUsuario } : todo
+  },
+}
+/** Lo que un ajuste le pide a los demás: leer y cambiar solo lo suyo. */
+export interface Ajustes { load: () => Record<string, unknown>; cambiar: (c: Record<string, unknown>) => void }
+
+const DEFAULTS: NapiaOptions = { calidad: 'buena', sacarRemaster: true, primeros: null, saltearTenes: true, arreglarNombres: true, preferirEstudio: false }
 
 const same = (a: string, b: string) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase()
 
@@ -69,10 +93,12 @@ export function idiomaNapia(): Idioma {
 }
 
 export function registerAjustes({ win, initialList }: { win: () => BrowserWindow | null; initialList: string | null }) {
-  const savedFile = () => path.join(app.getPath('userData'), 'napia.json')
-  // si napia.json vino roto no se pisa sin copia: queda aparte en napia.roto.json (core/datos/ajustes.ts)
-  const load = (): Saved => { const r = leerArchivoJson<Saved>(savedFile(), 'leer los ajustes de NAPIA (napia.json)', (v) => !!v && typeof v === 'object' && !Array.isArray(v)); return r.estado === 'ok' ? r.valor : {} }
-  const save = (s: Saved) => guardarArchivoJson(savedFile(), s)
+  /** Cuántas veces los ajustes se pudieron leer recién después de abrir: la pantalla los vuelve a pedir. */
+  let tarde = 0
+  const alLeer = new Set<() => void>()
+  const disco = new ArchivoCuidado(path.join(app.getPath('userData'), 'napia.json'), AJUSTES, () => { tarde++; for (const f of [...alLeer]) f() })
+  const load = (): Saved => sinEstudioDeFabrica(disco.leer())
+  const cambiar = (c: Saved) => { disco.cambiar(c) }
   // el sockseek con freno: el que viene con NAPIA (apps/napia/recursos/sockseek; instalado, resources/napia/recursos/sockseek,
   // si el instalador lo lleva) y, si no, uno copiado en su carpeta de datos. Lo deja ahí `npm run sockseek:freno`.
   const frenoDirs = () => [path.join(__dirname, '../../recursos/sockseek'), path.join(app.getPath('userData'), 'sockseek')]
@@ -91,8 +117,8 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     return versions.get(exe) ?? null
   }
   // Al abrir, NAPIA preguntaba parada `sockseek --version` y si SoulseekQt estaba abierto (tasklist): mientras, la ventana no recibía
-  // nada (banco de velocidad del 14/12: 10,5 s hasta verse). Ahora se mira en segundo plano y `info()` usa lo mirado (o lo mira parado,
-  // como antes, si todavía no está).
+  // nada (banco de velocidad del 14/12: 10,5 s hasta verse). Ahora se mira en segundo plano y `info()` usa lo mirado (la versión, si
+  // todavía no está, la pregunta parado con tope; SoulseekQt, nunca).
   const enCamino = new Map<string, Promise<void>>()
   const versionEnFondo = (exe: string) => {
     if (versions.has(exe)) return Promise.resolve()
@@ -109,9 +135,29 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     return p
   }
   let qt: { abierto: boolean; at: number } | null = null
-  const qtEnFondo = () => programaAbierto('SoulseekQt.exe').then((abierto) => { qt = { abierto, at: Date.now() } })
+  let mirandoQt: Promise<void> | null = null
+  // una mirada a la vez. Si no contestó (null), vale lo último que se supo: no se da por cerrado
+  const qtEnFondo = () => (mirandoQt ??= programaAbierto('SoulseekQt.exe').then((abierto) => { if (abierto !== null) qt = { abierto, at: Date.now() } }).finally(() => { mirandoQt = null }))
+  // lo último que se supo, ya, y se mira de nuevo por detrás si es viejo. Mirarlo parado (tasklist sin tope) podía congelar la ventana
+  // al apretar «Bajar». `napia:info` (al abrir y al volver a la ventana) espera la mirada antes de contestar; lo que devuelve la cuenta
+  // al cambiarla (cuenta.ts) no la espera: trae lo último que se supo, y se corrige en el próximo `napia:info`
+  const qtAbierto = (): boolean | null => { if (!qt || Date.now() - qt.at >= 3000) void qtEnFondo(); return qt?.abierto ?? null }
   const sockseekEnFondo = () => { const f = findSockseek(env()); return f ? versionEnFondo(f.exe) : Promise.resolve() }
   void sockseekEnFondo() // apenas arranca: cuando la pantalla pida la info, ya está
+
+  // La cuenta de Soulseek (cuenta.ts): dónde queda guardada, pasar la que estaba escrita en la config y, si no hay ninguna, inventar
+  // una, en silencio, una sola vez (cuentaAlAzar). Eso último lo hacía `info()` parado; ahora va con `cuentaLista()`, que
+  // espera «ready» porque abre el cofre del sistema: lo llama `napia:info` antes de contestar (con tope: si el cofre no contesta
+  // en 5 s, la pantalla sigue), una vez al arrancar, y todo lo que lanza sockseek (correr.ts).
+  const cuenta = registerCuenta({
+    // la config que usa sockseek (la primera que existe) o, si no hay, dónde se crearía
+    config: () => { const e = env(), c = configCandidates(e, findSockseek(e)?.exe ?? null); return c.find((f) => fs.existsSync(f)) ?? c[1] ?? c[0] ?? null },
+    // la versión ya mirada, sin preguntarla de nuevo: si sockseek no contestó, no se lo vuelve a esperar parado por la cuenta
+    version: () => { const f = findSockseek(env()); return f ? versions.get(f.exe) ?? null : null },
+    antes: () => sockseekEnFondo(),
+    auto: { leer: () => !!load().cuentaAuto, poner: (v) => cambiar({ cuentaAuto: v }) },
+    info: () => info(),
+  })
 
   function info(): SockseekInfo {
     const e = env()
@@ -121,21 +167,12 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     const config = cands.find((f) => fs.existsSync(f)) ?? null
     let conf = { hasUser: false, hasPass: false, outputDir: null as string | null, onComplete: false, moveTo: [] as string[], listenPort: null as number | null }
     if (config) { try { conf = readConfig(fs.readFileSync(config, 'utf8'), os.homedir()) } catch { /* sin permiso: se ve como vacía */ } }
-    // sin cuenta (ni usuario ni contraseña): NAPIA inventa una, en silencio, una sola vez (core/sockseek/config.ts, cuentaAlAzar)
-    const f = config ?? cands[1] ?? cands[0]
-    if (exe && f && !conf.hasUser && !conf.hasPass && !process.env.NAPIA_SIN_CUENTA_AUTO) {
-      try {
-        const c = cuentaAlAzar((n) => randomBytes(n))
-        fs.mkdirSync(path.dirname(f), { recursive: true })
-        fs.writeFileSync(f, config ? ponerCuenta(fs.readFileSync(f, 'utf8'), c.usuario, c.clave) : configConCuenta(c.usuario, c.clave))
-        save({ ...load(), cuentaAuto: true })
-        return info()
-      } catch { /* sin permiso para escribir: queda la pantalla para ponerla a mano */ }
-    }
     const v = exe ? version(exe) : null
-    return { exe, exeFrom: found?.from ?? null, version: v, freno: tieneFreno(v), comodin: aceptaComodin(v), repite: aceptaRepetir(v), datos: aceptaDatos(v), config, configDefault: cands[1] ?? cands[0], ...conf, cuentaAuto: !!load().cuentaAuto,
-      soulseekQtOpen: qt && Date.now() - qt.at < 3000 ? qt.abierto : isProgramOpen('SoulseekQt.exe') }
+    // la cuenta: guardada por NAPIA (cifrada) o escrita en la config; a la pantalla va solo si está, nunca cuál es
+    return { exe, exeFrom: found?.from ?? null, version: v, freno: tieneFreno(v), comodin: aceptaComodin(v), repite: aceptaRepetir(v), datos: aceptaDatos(v), config, configDefault: cands[1] ?? cands[0], ...conf, ...cuenta.estado(conf),
+      soulseekQtOpen: qtAbierto() }
   }
+  void cuentaLista()
 
   // en la prueba con personas (PAILA_PRUEBA), lo bajado queda dentro de la carpeta de la prueba
   const porDefecto = () => process.env.PAILA_PRUEBA ? path.join(process.env.PAILA_PRUEBA, 'Descargas NAPIA') : path.join(carpetaDe(app, 'music'), 'NAPIA')
@@ -154,39 +191,7 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
   const discoEnFondo = () => infoDiscoLuego(load().destino ?? porDefecto()).then(() => {}, () => {})
   void discoEnFondo()
 
-  pedido('napia:info', async () => { await Promise.all([sockseekEnFondo(), qtEnFondo()]); return info() })
-  pedido('napia:openConfig', () => {
-    const i = info()
-    const f = i.config ?? i.configDefault
-    if (!f) return null
-    if (!fs.existsSync(f)) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, CONFIG_TEMPLATE) }
-    // el Bloc de notas: los .conf no tienen programa asociado en Windows
-    if (process.platform === 'win32') spawn('notepad.exe', [f], { detached: true, stdio: 'ignore' }).unref()
-    // en Mac, con TextEdit (open -t): un .conf tampoco tiene programa asociado
-    else if (process.platform === 'darwin') spawn('open', ['-t', f], { detached: true, stdio: 'ignore' }).unref()
-    else void shell.openPath(f)
-    return f
-  })
-  /** Pone la cuenta en la config de sockseek (la contraseña no vuelve nunca a la pantalla ni se anota en ningún lado). */
-  const escribirCuenta = (usuario: string, clave: string, auto: boolean) => {
-    const i = info()
-    const f = i.config ?? i.configDefault
-    fs.mkdirSync(path.dirname(f), { recursive: true })
-    fs.writeFileSync(f, ponerCuenta(fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '', usuario, clave))
-    save({ ...load(), cuentaAuto: auto })
-    return info()
-  }
-  // "Usar otra cuenta": la tuya (o una que inventás), escrita en dos casillas
-  pedido('napia:ponerCuenta', (_e, usuario: string, clave: string) => {
-    if (!cuentaValida(usuario) || !cuentaValida(clave)) throw new Error('cuenta')
-    return escribirCuenta(usuario, clave, false)
-  })
-  // "Usar una cuenta aparte, hecha por NAPIA": una nueva al azar, para tener SoulseekQt abierto con la tuya al mismo tiempo
-  // (el autor, 08/12). Esa cuenta no comparte música: la pantalla lo avisa.
-  pedido('napia:cuentaAparte', () => {
-    const c = cuentaAlAzar((n) => randomBytes(n))
-    return escribirCuenta(c.usuario, c.clave, true)
-  })
+  pedido('napia:info', async () => { await Promise.all([sockseekEnFondo(), qtEnFondo()]); await cuentaLista(5_000); return info() })
   pedido('napia:openSockseekPage', () => shell.openExternal(SOCKSEEK_PAGE))
   pedido('napia:openList', async (_e, given?: string) => {
     let f = given
@@ -204,12 +209,12 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
   pedido('napia:formasDeBuscar', (_e, temas: Falta[]) => temas.map((t) => formasDeBuscar(t)))
   pedido('napia:initialList', () => (initialList && fs.existsSync(initialList) ? readListFile(initialList) : null))
   pedido('napia:destino', async () => { await discoEnFondo(); return destino() })
-  pedido('napia:confirmDestino', () => { save({ ...load(), destino: destino().folder }); return destino() })
+  pedido('napia:confirmDestino', () => { cambiar({ destino: destino().folder }); return destino() })
   pedido('napia:chooseDestino', async (_e, reset?: boolean) => {
-    if (reset) { save({ ...load(), destino: porDefecto() }); return destino() }
+    if (reset) { cambiar({ destino: porDefecto() }); return destino() }
     const w = win(), d = destino()
     const r = w ? await dialog.showOpenDialog(w, { title: T.dondeGuardar, defaultPath: fs.existsSync(d.folder) ? d.folder : path.dirname(d.folder), properties: ['openDirectory', 'createDirectory'] }) : null
-    if (r && !r.canceled && r.filePaths[0]) save({ ...load(), destino: r.filePaths[0] })
+    if (r && !r.canceled && r.filePaths[0]) cambiar({ destino: r.filePaths[0] })
     return destino()
   })
   pedido('napia:options', () => ({ ...DEFAULTS, ...load().options }))
@@ -261,7 +266,21 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
     return 'abierto'
   })
 
-  registerCompartir({ win, load: () => load() as Record<string, unknown>, save: (s) => save(s as Saved), version: () => info().version })
-  registerClaveAcoustid({ load: () => load() as Record<string, unknown>, save: (s) => save(s as Saved) })
-  return { load, save, info, destino, pailaLib, opciones: (): NapiaOptions => ({ ...DEFAULTS, ...load().options }) }
+  const ajustes: Ajustes = { load: () => load() as Record<string, unknown>, cambiar }
+  registerCompartir({ win, ...ajustes, version: () => info().version })
+  alLeer.add(registerClaveAcoustid(ajustes).releer)
+  const opciones = (): NapiaOptions => ({ ...DEFAULTS, ...load().options })
+  return {
+    load, cambiar, info, destino, pailaLib, opciones,
+    /** Lo que mandó la pantalla: se guarda solo lo que cambió (el resto puede ser lo de fábrica, si los ajustes todavía no se pudieron leer). */
+    guardarOpciones: (o: NapiaOptions) => {
+      const antes = opciones() as unknown as Record<string, unknown>, nuevo = o as unknown as Record<string, unknown>
+      const cambio = Object.fromEntries([...new Set([...Object.keys(antes), ...Object.keys(nuevo)])].filter((k) => JSON.stringify(antes[k]) !== JSON.stringify(nuevo[k])).map((k) => [k, nuevo[k] ?? null]))
+      if (Object.keys(cambio).length) cambiar({ options: cambio as unknown as NapiaOptions })
+    },
+    /** ¿Ya se pudieron leer? Si no, `cuando` corre (una vez) apenas se pueda. */
+    leidos: (cuando: () => void) => { load(); if (disco.sabido) return true; const una = () => { alLeer.delete(una); cuando() }; alLeer.add(una); return false },
+    /** Lo que la pantalla tiene que saber de los datos de NAPIA: va con la tanda. */
+    datos: (): { datos: AvisoDatos[]; ajustes: number } => ({ datos: avisosDeDatos(), ajustes: tarde }),
+  }
 }

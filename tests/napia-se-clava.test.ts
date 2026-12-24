@@ -43,9 +43,10 @@ describe('la carpeta entera dice en qué está', () => {
   it('buscando, esperando turno, en la cola, bajando', () => {
     expect(faseDeCorrida(null, 'Los Gardelitos', false)).toEqual({ tipo: 'buscando', artista: 'Los Gardelitos', otroNombre: false })
     expect(faseDeCorrida({ tracks: [], problem: { kind: 'pausaBusquedas', text: '' } }, 'X', false)).toEqual({ tipo: 'turno' })
-    expect(faseDeCorrida({ tracks: [tema({ state: 'bajando', percent: 0, bytes: 0, anuncio: enCola })], problem: null }, 'X', false)).toEqual({ tipo: 'enCola', cola: 20 })
+    expect(faseDeCorrida({ tracks: [tema({ state: 'bajando', percent: 0, bytes: 0, anuncio: enCola })], problem: null }, 'X', false)).toEqual({ tipo: 'enCola', cola: 20, archivos: 1 })
     const b = [tema({ state: 'bajando', bytes: 50, total: 100 }), tema({ state: 'bajando', bytes: 25, total: 100 }), tema({ state: 'bajando', bytes: 0, total: 100 })]
-    expect(faseDeCorrida({ tracks: b, problem: null }, 'X', false)).toEqual({ tipo: 'bajando', archivos: 2, porcentaje: 38 })
+    // sin saber cuántos archivos tiene la carpeta: el porcentaje es de lo que llega ahora, y dice por qué archivo va (tests/napia-disco-avance.test.ts)
+    expect(faseDeCorrida({ tracks: b, problem: null }, 'X', false)).toEqual({ tipo: 'bajando', archivos: 2, porcentaje: 38, va: 1, de: null })
   })
 
   it('la encontró pero no llegó nada: no la busca de nuevo con otro nombre, y al terminar no queda ninguna fase', async () => {
@@ -66,7 +67,7 @@ describe('la carpeta entera dice en qué está', () => {
     })
     expect(nombres).toEqual(['Los Gardelitos']) // no «LosGardelitos»: era la misma cola
     expect(fases).toContainEqual({ tipo: 'buscando', artista: 'Los Gardelitos', otroNombre: false })
-    expect(fases).toContainEqual({ tipo: 'enCola', cola: 20 })
+    expect(fases).toContainEqual({ tipo: 'enCola', cola: 20, archivos: 1 })
     expect(ultimo!.fase).toBeUndefined()
     expect(r.llegaron).toBe(0)
     fs.rmSync(datos, { recursive: true, force: true })

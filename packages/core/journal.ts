@@ -3,6 +3,7 @@
 // el resultado en la base. Si PAILA se corta en el medio (luz, cuelgue, cierre forzado), la fila queda: al abrir,
 // core/recovery.ts mira dónde quedó el archivo y lo termina o lo vuelve atrás.
 import fs from 'node:fs'
+import path from 'node:path'
 import { inTransaction, transaction, type Db } from './db'
 import { textos } from '@paila/shared/idioma'
 
@@ -75,13 +76,18 @@ export class OpJournal {
    * guardado en el cambios.paila de la tanda, en la posición `pos`, que se suma a los datos: recién ahí se reemplaza el archivo).
    */
   phase(id: number, phase: string, extra: { origSize?: number; pos?: number } = {}) {
-    durable(this.db, () => this.db.prepare("UPDATE op_journal SET phase = ?, orig_size = COALESCE(?, orig_size), data = CASE WHEN ? IS NULL THEN data ELSE json_set(COALESCE(data, '{}'), '$.pos', ?) END WHERE id = ?")
+    durable(this.db, () => this.db.prepare("UPDATE op_journal SET phase = ?, orig_size = COALESCE(?, orig_size), data = CASE WHEN ? IS NULL THEN data ELSE json_set(CASE json_type(data) WHEN 'object' THEN data ELSE '{}' END, '$.pos', ?) END WHERE id = ?")
       .run(phase, extra.origSize ?? null, extra.pos ?? null, extra.pos ?? null, id))
   }
 
   /** Guarda la huella del sonido del original (sirve para verificar la copia de resguardo si hay que restaurarla). */
   hash(id: number, hash: string) {
     this.db.prepare('UPDATE op_journal SET hash = ? WHERE id = ?').run(hash, id)
+  }
+
+  /** Suma un dato a lo anotado (lo que la recuperación necesita saber de cómo quedó). */
+  dato(id: number, clave: string, valor: unknown) {
+    durable(this.db, () => this.db.prepare("UPDATE op_journal SET data = json_set(CASE json_type(data) WHEN 'object' THEN data ELSE '{}' END, '$.' || ?, json(?)) WHERE id = ?").run(clave, JSON.stringify(valor), id))
   }
 
   /** Terminó bien: guarda el resultado (`annotate`) y borra la anotación, todo junto (o nada). */
@@ -124,6 +130,27 @@ export class OpJournal {
  * revisar = no se pudo resolver solo (se explica qué mirar).
  */
 export type RecoveryResult = 'completado' | 'no-hecho' | 'vuelto-atras' | 'revisar'
+
+/** Lo que retienen las operaciones que quedaron a medias: los temas (por número) y los archivos (rutas completas). */
+export interface Retenido { tema: (fileId: number | null) => boolean; archivo: (p: string | null) => boolean }
+
+/**
+ * Qué temas y archivos necesita PAILA para terminar lo que quedó a medias (las anotaciones abiertas). Mientras tanto nadie más los
+ * toca: otra operación encima haría que al terminar la primera se deshaga la segunda, y vaciar la papelera podría llevarse el único
+ * original (E211). Lo miran los chequeos de toda operación (ops/checks.ts) y el vaciado (purge.ts). `copia` y `vaciar` no retienen
+ * nada: una no toca el tema, y la otra solo termina de anotar lo ya borrado.
+ */
+export function retenido(db: Db, rootPath: (rootId: number) => string | null): Retenido {
+  const rows = db.prepare(`SELECT root_id AS r, file_id AS f, src_rel AS a, dst_rel AS b, json_extract(data, '$.oldTrashRel') AS c, json_extract(data, '$.newTrashRel') AS d
+    FROM op_journal WHERE recovered_at IS NULL AND op NOT IN ('copia', 'vaciar')`).all() as { r: number | null; f: number | null; a: string | null; b: string | null; c: string | null; d: string | null }[]
+  const clave = (p: string) => path.resolve(p).toLowerCase()
+  const temas = new Set(rows.map((x) => x.f)), archivos = new Set<string>()
+  for (const x of rows) {
+    const root = x.r != null ? rootPath(x.r) : ''
+    if (root != null) for (const rel of [x.a, x.b, x.c, x.d]) if (rel) archivos.add(clave(path.join(root, rel)))
+  }
+  return { tema: (id) => id != null && temas.has(id), archivo: (p) => !!p && archivos.has(clave(p)) }
+}
 
 /** Copia `from` a `to` y se asegura de que la copia quede escrita en el disco (no solo en la memoria de Windows). */
 export function copyDurable(from: string, to: string) {

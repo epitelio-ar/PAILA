@@ -132,7 +132,7 @@ const T = textos({
 })
 
 const LOSSLESS = new Set(['flac', 'wav', 'aif', 'aiff', 'alac', 'ape', 'wv'])
-const PASOS = [64, 96, 128, 160, 192, 224, 256, 320]
+const PASOS = [32, 40, 48, 56, 64, 96, 128, 160, 192, 224, 256, 320]
 /** 131 → "128 kbps": el más cercano de los que se conocen. */
 export const kbpsConocidos = (k: number) => `${PASOS.reduce((a, b) => (Math.abs(b - k) < Math.abs(a - k) ? b : a))} kbps`
 const nombreExt = (ext: string | null) => (ext ?? '').toUpperCase().replace(/^AIF$/, 'AIFF')

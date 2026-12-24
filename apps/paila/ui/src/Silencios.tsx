@@ -68,19 +68,22 @@ const T = textos({
 
 /** Escuchar un pedazo de un tema (de `from` a `to` segundos): para comparar el antes y el después de cada corte. */
 function useSnippet() {
-  const audio = useRef<HTMLAudioElement | null>(null)
+  const audio = useRef<HTMLAudioElement | null>(null), pedido = useRef(0)
   const [playing, setPlaying] = useState<string | null>(null)
   useEffect(() => () => audio.current?.pause(), [])
-  const play = (key: string, id: number, from: number, to: number) => {
-    const a = audio.current ?? (audio.current = new Audio())
+  const play = async (key: string, id: number, from: number, to: number) => {
+    const a = audio.current, este = ++pedido.current
+    if (!a) return
     if (playing === key) { a.pause(); setPlaying(null); return }
+    const url = await window.paila.audioUrl(id)
+    if (este !== pedido.current) return // tocó otro mientras tanto
     a.ontimeupdate = () => { if (a.currentTime >= to) { a.pause(); setPlaying(null) } }
     a.onended = () => setPlaying(null)
-    const start = () => { pausarReproductor(); a.currentTime = Math.max(0, from); a.play().then(() => setPlaying(key)).catch(() => setPlaying(null)) }
-    if (a.src.endsWith(`/audio/${id}`)) start()
-    else { a.src = `paila://audio/${id}`; a.onloadedmetadata = start }
+    const start = () => { a.onloadedmetadata = null; pausarReproductor(); a.currentTime = Math.max(0, from); a.play().then(() => setPlaying(key)).catch(() => setPlaying(null)) }
+    if (a.getAttribute('src') === url && a.readyState > 0) start()
+    else { a.onloadedmetadata = start; a.src = url }
   }
-  return { playing, play }
+  return { playing, play, audio: <audio ref={audio} onError={() => setPlaying(null)} /> }
 }
 
 /** Lo que destildaste, mientras la app esté abierta: salir y volver a la pantalla ya no lo tilda de nuevo (auditoría del 09/12). */
@@ -122,6 +125,7 @@ export default function Silencios({ onStaged }: { onStaged: () => void }) {
 
   return (
     <div className="page">
+      {snip.audio}
       {/* la explicación, en «Cómo funciona» como en las demás pantallas (pasada de diseño, 13/12) */}
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<p className="muted small"><Rico texto={T.intro} partes={{ que: <Info tip={T.que} />, como: <Info tip={T.como} />, dj: <Info tip={T.dj} /> }} /></p>} />
       {job && <JobPanel job={job} unit={T.temas} onDismiss={() => window.paila.dismissJob('recortar')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('recortar')}>{T.cancelar}</Boton>}</JobPanel>}

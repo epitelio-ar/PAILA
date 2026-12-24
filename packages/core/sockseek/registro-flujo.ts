@@ -4,6 +4,8 @@
 // había, cola, lugar libre y velocidad que anunciaba), cuándo llegó el primer byte, cada intento que falló, cómo terminó cada
 // tema, y lo que hace NAPIA (otra copia por una cola larga, sacar un tema, cortar una corrida, las vueltas). Del avance, solo el
 // primer byte de cada copia: el resto se ve en cómo termina. Con esto se miden los tiempos de espera con datos (`npm run flujo`).
+// La carpeta entera de un disco tiene su propio archivo («Carpeta entera - <lista>», desde el 22/12, E177): cada archivo de la carpeta
+// con los mismos renglones que un tema suelto, más los de NAPIA (`carpeta`, `carpetaFase`, `carpetaTema`, `carpetaFin`: disco-correr.ts).
 // Se guardan los últimos MAX_ARCHIVOS. Nunca frena la bajada: si no puede escribir, sigue sin registro. Tests: tests/napia-1-1-6.test.ts.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -15,7 +17,9 @@ export interface Paso { t: number; que: string; tema?: string; [k: string]: unkn
 
 const nombre = (d: Record<string, unknown>) => {
   if (typeof d.title === 'string') return d.artist ? `${d.artist} - ${d.title}` : d.title
-  return typeof d.query === 'string' ? d.query : undefined
+  if (typeof d.query === 'string') return d.query
+  // la carpeta entera de un disco (una fila sin título): la búsqueda y el final nombran el disco
+  return typeof d.album === 'string' && d.album ? `${d.artist ? `${d.artist} - ` : ''}${d.album} (disco entero)` : undefined
 }
 const num = (x: unknown) => (typeof x === 'number' ? x : undefined)
 

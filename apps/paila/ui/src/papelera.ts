@@ -3,8 +3,10 @@
 // cuando algo avisa que cambió (`papeleraCambio`). Trae el total, cuánto es de respaldos, de temas y de otros archivos, y `warn`
 // si pasa del tope (5 GB, o el 5 % del disco si es chico). Lo usan la barra lateral ("Papelera · 3,2 GB") y la tarjeta de
 // mantenimiento del Inicio; "Vaciar…" desde afuera: `pedirVaciar()` y abrir la pantalla Papelera (pide confirmar, como siempre).
+// `useLibrePapelera`: cuánto de eso se borra sin perder nada (E176), calculado una vez por cada estado de la papelera.
 import { useEffect, useState } from 'react'
 import type { TrashSummary } from '@paila/shared/types'
+import { librePapelera, type LibrePapelera } from '@paila/shared/papelera-vaciar'
 import { bytes } from './format'
 import { textos } from '@paila/shared/idioma'
 
@@ -41,6 +43,30 @@ export function usePapelera(dep?: unknown): TrashSummary | null {
     return () => { vivo = false; clearInterval(t); window.removeEventListener(EVENTO, pedir); window.removeEventListener('focus', pedir) }
   }, [dep])
   return s
+}
+
+// una sola cuenta para todo el Inicio («Para hacer» y Espacio) mientras la papelera no cambie: con ~1.250 archivos tarda ~0,6 s
+// (mide en el disco cada «otra copia», en el hilo de la papelera), así que no se repite en cada dibujo ni cada minuto
+let libre: { clave: string; r: Promise<LibrePapelera> } | null = null
+/**
+ * Lo que se puede borrar de la papelera sin perder nada: lo que el panel de vaciar trae tildado (@paila/shared/papelera-vaciar.ts).
+ * null = todavía no se sabe (o la papelera está vacía): mientras tanto, el Inicio dice cuánto ocupa y no promete lugar.
+ */
+export function useLibrePapelera(s: TrashSummary | null): LibrePapelera | null {
+  const clave = s && (s.bytes > 0 || s.files > 0) ? `${s.bytes}|${s.files}|${s.offline}` : null
+  const [v, setV] = useState<{ clave: string; l: LibrePapelera } | null>(null)
+  useEffect(() => {
+    if (!clave) return
+    let vivo = true
+    if (libre?.clave !== clave) {
+      const r = window.paila.trashUsage().then(librePapelera)
+      libre = { clave, r }
+      r.catch(() => { if (libre?.r === r) libre = null }) // sin dato: se pide de nuevo la próxima vez
+    }
+    libre.r.then((l) => { if (vivo) setV({ clave, l }) }, () => { /* sin dato: no se promete nada */ })
+    return () => { vivo = false }
+  }, [clave])
+  return clave && v?.clave === clave ? v.l : null
 }
 
 /** "(8 GB de respaldos, 4 GB de temas)", o nada si no hay de ninguno. */

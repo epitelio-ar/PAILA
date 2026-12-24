@@ -42,9 +42,10 @@ export const T = textos({
   esnifando: { es: 'Revisando los archivos…', en: 'Checking the files…' },
   minimizar: { es: 'Podés minimizar NAPIA: sigue sola.', en: 'You can minimize NAPIA: it keeps going on its own.' },
   noArranco: { es: 'No se pudo arrancar sockseek: ', en: "Couldn't start sockseek: " },
+  noProbarMas: { es: 'No probar más', en: 'Stop trying' },
   tandaFrenada: {
-    es: (motivo: string, quedan: number) => `La tanda se frenó: ${motivo} ${quedan === 1 ? 'Queda 1 lista en espera' : `Quedan ${cant(quedan, 'lista', 'listas')} en espera`}: cuando quieras, apretá «Seguir con la tanda».`,
-    en: (motivo: string, quedan: number) => `The batch stopped: ${motivo} ${quedan === 1 ? '1 list is still waiting' : `${cant(quedan, 'list', 'lists')} are still waiting`}: whenever you want, press “Continue the batch”.`,
+    es: (motivo: string, quedan: number) => !quedan ? `La tanda se frenó: ${motivo}` : `La tanda se frenó: ${motivo} ${quedan === 1 ? 'Queda 1 lista en espera' : `Quedan ${cant(quedan, 'lista', 'listas')} en espera`}: cuando quieras, apretá «Seguir con la tanda».`,
+    en: (motivo: string, quedan: number) => !quedan ? `The batch stopped: ${motivo}` : `The batch stopped: ${motivo} ${quedan === 1 ? '1 list is still waiting' : `${cant(quedan, 'list', 'lists')} are still waiting`}: whenever you want, press “Continue the batch”.`,
   },
   de: { es: (a: string, b: string) => `${a} de ${b}`, en: (a: string, b: string) => `${a} of ${b}` },
   tandaVa: { es: (a: string, b: string, h: string, t: string) => `lista ${a} de ${b} · ${h} de ${t} en total`, en: (a: string, b: string, h: string, t: string) => `list ${a} of ${b} · ${h} of ${t} in total` },
@@ -58,7 +59,7 @@ export const T = textos({
     es: 'Cada lista quedó en su carpeta (arriba, «Abrir la carpeta»). Lo que no se consiguió está en Historial, con «Buscar de otra forma…».',
     en: "Each list ended up in its own folder (above, “Open folder”). What couldn't be found is in History, with “Search another way…”.",
   },
-  abrirConfig: { es: 'Abrir la configuración', en: 'Open the settings' },
+  abrirCuenta: { es: 'Abrir «Cuenta de Soulseek»', en: 'Open “Soulseek account”' },
   // los rótulos de las cifras van con el número (1 bajado, 2 bajados; 1 no se consiguió)
   bajados: { es: (c: number): string => (c === 1 ? 'bajado' : 'bajados'), en: (_c: number): string => 'downloaded' },
   yaEstaban: { es: (c: number): string => (c === 1 ? 'ya estaba' : 'ya estaban'), en: (_c: number): string => 'already had' },

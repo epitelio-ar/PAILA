@@ -276,4 +276,53 @@ describe('aplicar y deshacer, en cada formato', () => {
     expect(readDjTag(F('v24.mp3'))).toEqual({ bpm: '19188', key: '13A' })
     expect(readSeratoTag(F('v24.mp3'))).toBe(JSON.stringify({ key: '13A', bpm: '19188' }))
   }, 60_000)
+  // Las marcas de Serato elegidas van en la barra y el BPM imposible que propone borrar Ordenar se aplica en Ordenar: dos tandas, en
+  // el orden que quiera la persona. Las marcas llevan adentro el BPM y el tono que el tag tenía al armarlas: aplicadas después,
+  // volvían a escribir el «0» que Ordenar acababa de borrar (revisión de E206, 24/12).
+  const marcas = Buffer.from('marcas').toString('base64')
+  const idDe = (n: string) => (flib.db.prepare('SELECT id FROM files WHERE rel_path = ?').get(n) as { id: number }).id
+  /** Como las arma «Llevar a Serato» (core/djexport.ts): el BPM y el tono que ya tiene el archivo se quedan; si no tiene, los de PAILA. */
+  const armarMarcas = (n: string, paila: { bpm?: string; key?: string } = {}) => { const d = readDjTag(F(n)); fch.stage([idDe(n)], 'serato', JSON.stringify({ m2: marcas, key: d.key ?? paila.key, bpm: d.bpm ?? paila.bpm })) }
+  const borrarBasura = (n: string) => fch.stageMany(toProposals(tidy(flib.db, ['djtags']).changes.filter((c) => c.rel === n)))
+  const aplicar = async (n: string, cuales: 'marcas' | 'bpm y tono') => {
+    const r = await fch.apply(fch.list().filter((c) => c.fileId === idDe(n) && (c.field === 'serato') === (cuales === 'marcas')).map((c) => c.id))
+    expect(r.failed).toEqual([])
+    return r.batchId!
+  }
+  const enElArchivo = (n: string) => ({ ...readDjTag(F(n)), serato: JSON.parse(readSeratoTag(F(n)) ?? '{}') as unknown })
+
+  it('con las marcas de Serato en otra tanda, en los dos órdenes: el BPM y el tono borrados no vuelven', async () => {
+    for (const n of ['v23.mp3', 'a.flac']) { armarMarcas(n); borrarBasura(n) }
+    // primero el BPM y el tono, después las marcas
+    await aplicar('v23.mp3', 'bpm y tono')
+    expect(enElArchivo('v23.mp3')).toEqual({ bpm: null, key: null, serato: {} })
+    const tanda = await aplicar('v23.mp3', 'marcas')
+    expect(enElArchivo('v23.mp3')).toEqual({ bpm: null, key: null, serato: { m2: marcas } }) // antes volvían el «0000» y el «?»
+    // el diario dice lo que se escribió de verdad, y deshacer deja el archivo como estaba justo antes: sin marcas y sin BPM
+    expect(flib.db.prepare("SELECT before, after FROM journal WHERE batch_id = ? AND field = 'serato'").get(tanda)).toEqual({ before: null, after: JSON.stringify({ m2: marcas }) })
+    expect((await fch.undo(tanda)).failed).toEqual([])
+    expect(enElArchivo('v23.mp3')).toEqual({ bpm: null, key: null, serato: {} })
+    // al revés: primero las marcas (el archivo sigue con lo suyo), después el BPM y el tono
+    await aplicar('a.flac', 'marcas')
+    expect(enElArchivo('a.flac')).toEqual({ bpm: '0', key: '-', serato: { m2: marcas, key: '-', bpm: '0' } })
+    await aplicar('a.flac', 'bpm y tono')
+    expect(enElArchivo('a.flac')).toEqual({ bpm: null, key: null, serato: { m2: marcas } })
+  }, 120_000)
+
+  it('…y si el BPM cambió por otro camino después de armarlas (un deshacer), vale el que el archivo tiene ahora', async () => {
+    // a.wav tiene BPM «11»: se borra; ya sin BPM, las marcas se arman con el de PAILA; y la persona deshace el borrado
+    borrarBasura('a.wav')
+    const borrado = await aplicar('a.wav', 'bpm y tono')
+    armarMarcas('a.wav', { bpm: '120.00', key: '8A' })
+    expect((await fch.undo(borrado)).failed).toEqual([])
+    expect(readDjTag(F('a.wav'))).toEqual({ bpm: '11', key: null })
+    await aplicar('a.wav', 'marcas')
+    expect(enElArchivo('a.wav')).toEqual({ bpm: '11', key: '8A', serato: { m2: marcas, key: '8A', bpm: '11' } }) // no «120.00»: el suyo se queda
+    // sin nada en el medio, va lo que se armó: el BPM y el tono de PAILA en un archivo que no tenía
+    borrarBasura('a.aiff')
+    await aplicar('a.aiff', 'bpm y tono')
+    armarMarcas('a.aiff', { bpm: '120.00', key: '8A' })
+    await aplicar('a.aiff', 'marcas')
+    expect(enElArchivo('a.aiff')).toEqual({ bpm: '120.00', key: '8A', serato: { m2: marcas, key: '8A', bpm: '120.00' } })
+  }, 120_000)
 })

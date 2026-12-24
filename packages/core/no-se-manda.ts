@@ -3,9 +3,11 @@
 // clases: sin artista («Oriental Voice Soundscape»), títulos genéricos («Pista 12», «Track11»), artista falso («Efectos de Sonido»,
 // «Cumbia y Cuarteto», un usuario), producciones propias («type beat», «Mastered with Aurora») y karaokes. Los que quedan afuera se
 // muestran aparte y se pueden mandar a mano igual. Tests: tests/no-se-manda.test.ts.
+import type { DatabaseSync } from 'node:sqlite'
 import { textos } from '@paila/shared/idioma'
+import type { WantedItem } from '@paila/shared/types'
 import type { ArtistSpelling } from './artists'
-import { sePuedeBuscar } from './buscable'
+import { artistasDe, sePuedeBuscar } from './buscable'
 
 export type MotivoAfuera = 'coleccion' | 'sinArtista' | 'artistaGenerico' | 'artistaFalso' | 'tituloGenerico' | 'propio' | 'karaoke'
 
@@ -85,6 +87,13 @@ export function clasificar(i: { artist: string | null; title: string | null }, s
   }
   const s = separarArtista(t, spell)
   return s && s.title && !artistaGenerico(s.artist) ? { manda: s } : { afuera: 'sinArtista' }
+}
+
+/** La lista con `noSeManda` puesto en lo que NAPIA no va a recibir: así «Mejorar calidad» y Sonido dicen el mismo número (E206).
+ *  En todos, estén como estén: si le cambiás el estado a uno, la pantalla ya sabe si va. */
+export function marcarLoQueNoVa(db: DatabaseSync, items: WantedItem[]): WantedItem[] {
+  const no = new Set(partirLista(items, artistasDe(db)).afuera.map((a) => a.item.key))
+  return items.map((i) => (no.has(i.key) ? { ...i, noSeManda: true } : i))
 }
 
 /** Parte una lista: lo que va (con el artista separado si hacía falta) y lo que queda afuera con su motivo. */

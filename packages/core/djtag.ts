@@ -90,6 +90,19 @@ export function djOverSerato<T extends Partial<Record<string, string | null>>>(t
   return { ...tags, serato: seratoJson(t) }
 }
 
+/**
+ * Las marcas de Serato se arman con el BPM y el tono que el tag tenía en ese momento (core/djexport.ts, `seratoChanges`: «los que ya
+ * tenía el archivo se quedan»). Si PAILA los cambió después por otro camino (otra tanda, un deshacer), al aplicar vale lo que el
+ * archivo tiene ahora y no esa foto vieja: `antes` es lo que tenía al armarlas y `hoy`, lo que tiene justo antes de escribir. Pasó
+ * con un BPM «0»: Ordenar lo borraba, y las marcas de Serato, aplicadas después desde la barra, lo volvían a escribir (E206, 24/12).
+ */
+export function seratoAlDia(serato: string | null, antes: string | null, hoy: string | null): string | null {
+  if (!serato) return serato
+  const t = JSON.parse(serato) as SeratoTag, a = (antes ? JSON.parse(antes) : {}) as SeratoTag, h = (hoy ? JSON.parse(hoy) : {}) as SeratoTag
+  for (const k of DJ_FIELDS) if (h[k] !== a[k]) { if (h[k]) t[k] = h[k]; else delete t[k] }
+  return seratoJson(t)
+}
+
 // ---- lo ya leído (`file_djtag`) ----
 
 /** Los que no se pudieron abrir en esta sesión (tema, tamaño y fecha): no se guardan como "sin BPM ni tono" y se prueban de nuevo al abrir PAILA. */

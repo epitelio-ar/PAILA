@@ -1,11 +1,15 @@
 // Los pedidos del Aplicar único (MASTERPLAN-5, etapa 2): lo último que encontró Duplicados (guardado en la base) y sumar a la lista
-// de lo que vas a aplicar las copias de más y lo que mueve Organizar. La lista, descartar y aplicar son `pendingChanges`,
-// `discardChanges` y `applyChanges` (api.ts): ahí van también la papelera y mover.
+// de lo que vas a aplicar las copias de más y lo que mueve Organizar, y aplicar o descartar lo que la pantalla mostró (`applyChanges`,
+// `discardChanges`: siempre con la lista de renglones vistos, nunca «todo»). La lista es `pendingChanges` (api.ts).
 import type { DupGroup, OrganizeOptions } from './cleanup'
 import type { ArchiveTrashPlan } from './archives'
-import type { PendingChange } from './tags'
+import type { ApplyOptions, ApplyResult, PendingChange, Visto } from './tags'
 
 export interface AplicarApi {
+  /** Aplica esos renglones tal como se vieron: los que cambiaron por atrás se saltean y vuelven en `failed` (y en `cambiaron`). */
+  applyChanges(vistos: Visto[], opts?: ApplyOptions): Promise<ApplyResult>
+  /** Descarta esos renglones tal como se vieron: los que ya no son lo que se vio no se tocan y se cuentan en `cambiaron`. */
+  discardChanges(vistos: Visto[]): Promise<{ pendientes: PendingChange[]; cambiaron: number }>
   /** Lo último que encontró Duplicados, al día con la música de hoy (sin buscar de nuevo); null si nunca se buscó. */
   repetidosUltimo(): Promise<{ grupos: DupGroup[]; at: string; cambiaron: number } | null>
   /** Suma las copias de más ([tema, copia que se queda]); `grupo`: los temas de esos grupos (lo sumado antes de ellos se reemplaza). */
@@ -21,10 +25,10 @@ export interface AplicarApi {
    */
   sumarLimpieza(items: { rootId: number; rel: string }[], mirados?: string[]): Promise<{ pendientes: PendingChange[]; failed: { rel: string; error: string }[] }>
   /**
-   * Tilda los restos de Organizar que quedaron sin tildar (`ids`: los de la lista única): desde ahí, Aplicar los manda a la papelera.
-   * Lo demás no cambia. No toca ningún archivo.
+   * Tilda los restos de Organizar que quedaron sin tildar, tal como se vieron: desde ahí, Aplicar los manda a la papelera. El que ya
+   * no es lo que se vio no se tilda y se cuenta en `cambiaron`. Lo demás no cambia. No toca ningún archivo.
    */
-  tildarRestos(ids: number[]): Promise<PendingChange[]>
+  tildarRestos(vistos: Visto[]): Promise<{ pendientes: PendingChange[]; cambiaron: number }>
   /** ZIP/RAR: suma el comprimido ya abierto afuera, con la vista previa que se vio (si cambió desde entonces, error). */
   sumarComprimido(plan: ArchiveTrashPlan): Promise<PendingChange[]>
   /** Saca esos comprimidos de lo que vas a aplicar: no toca ningún archivo. */

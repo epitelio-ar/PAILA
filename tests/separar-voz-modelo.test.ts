@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { STEMS_MODEL, bajarStems, quitarStems, sacarTgz, stemsToDownload, type FetchLike, type StemsFile } from '@paila/core/stems/modelo'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-separar-modelo-'))
@@ -56,6 +56,7 @@ describe('abrir un .tgz', () => {
 })
 
 describe('bajar', () => {
+  afterEach(() => { vi.restoreAllMocks() })
   const modelo = Buffer.alloc(4096, 7)
   const ort = tgz([
     entrada('package/package.json', Buffer.from('{"name":"onnxruntime-node","main":"dist/index.js"}')),
@@ -131,6 +132,51 @@ describe('bajar', () => {
     await Promise.all([primera, segunda])
     expect(fs.statSync(path.join(d, STEMS_MODEL)).size).toBe(modelo.length)
     expect(bajandoDe(d)).toEqual([])
+  })
+
+  // Verificación del 23/12: las dos abrían el motor en la misma carpeta instalada, y una borraba lo que la otra acababa de abrir
+  // («todavía no anda en este sistema»). Cada una trae acá su propio motor, para ver que lo instalado sea entero de una sola: la
+  // segunda termina de bajar justo cuando la primera abre el suyo, y tarda en llegar al binario del suyo.
+  it('dos que abren el motor a la vez: ninguna falla y queda un motor entero, de una sola', async () => {
+    const relleno = entrada('package/lib/relleno.ts', crypto.randomBytes(3_000_000)) // no se guarda: solo demora
+    const motor = (quien: string, antes: Buffer[]) => tgz([
+      entrada('package/package.json', Buffer.from(`{"name":"onnxruntime-node","de":"${quien}"}`)), ...antes,
+      entrada('package/dist/index.js', Buffer.from(quien)), entrada(`${NAPI}/onnxruntime_binding.node`, Buffer.from(quien)),
+    ])
+    const juego = (t: Buffer) => files().map((f) => (f.paquete === 'onnxruntime-node' ? { ...f, bytes: t.length, sha256: sha(t) } : f))
+    const una = motor('una', []), otra = motor('otra', [relleno])
+    const d = path.join(dir, 'motor-a-la-vez')
+    let abrio!: () => void
+    const abierto = new Promise<void>((ok) => { abrio = ok })
+    const abrir = fs.openSync
+    vi.spyOn(fs, 'openSync').mockImplementation((...a: Parameters<typeof fs.openSync>) => { if (String(a[0]).endsWith('onnxruntime_binding.node')) abrio(); return abrir(...a) })
+    let pidio!: () => void
+    const pedido = new Promise<void>((ok) => { pidio = ok })
+    // la segunda ya tiene todo su motor bajado y espera el "terminó" hasta que la primera abra el suyo
+    const conEspera: FetchLike = async (url) => url !== 'u/ort' ? red(todo)(url) : { ok: true, status: 200, body: new ReadableStream<Uint8Array>({
+      start: (c) => { c.enqueue(new Uint8Array(otra)); pidio(); void abierto.then(() => c.close()) },
+    }) }
+    const segunda = bajarStems(d, conEspera, {}, juego(otra))
+    await pedido
+    const primera = bajarStems(d, red({ ...todo, 'u/ort': una }), {}, juego(una))
+    expect((await Promise.allSettled([primera, segunda])).map((r) => (r.status === 'rejected' ? String(r.reason) : 'bien'))).toEqual(['bien', 'bien'])
+    const n = path.join(d, 'npm', 'node_modules', 'onnxruntime-node')
+    const deQuien = [JSON.parse(fs.readFileSync(path.join(n, 'package.json'), 'utf8')).de, fs.readFileSync(path.join(n, 'dist', 'index.js'), 'utf8'), fs.readFileSync(path.join(n, ...NAPI.replace('package/', '').split('/'), 'onnxruntime_binding.node'), 'utf8')]
+    expect(new Set(deQuien).size).toBe(1)
+    expect(stemsToDownload(d, files())).toBe(false)
+    expect(bajandoDe(d)).toEqual([])
+  })
+
+  it('si se corta al abrir el motor (disco lleno), el lugar del motor no queda a medias', async () => {
+    const d = path.join(dir, 'corte-al-abrir')
+    const abrir = fs.openSync
+    vi.spyOn(fs, 'openSync').mockImplementation((...a: Parameters<typeof fs.openSync>) => { if (String(a[0]).endsWith('onnxruntime_binding.node')) throw new Error('ENOSPC'); return abrir(...a) })
+    await expect(bajarStems(d, red(todo), {}, files())).rejects.toThrow('ENOSPC')
+    expect(fs.existsSync(path.join(d, 'npm', 'node_modules', 'onnxruntime-node'))).toBe(false)
+    expect(bajandoDe(d)).toEqual([])
+    vi.restoreAllMocks()
+    await bajarStems(d, red(todo), {}, files())
+    expect(stemsToDownload(d, files())).toBe(false)
   })
 
   it('quitar saca también lo que quedó de una bajada cortada (de antes y de ahora)', () => {

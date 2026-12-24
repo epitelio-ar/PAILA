@@ -19,7 +19,7 @@
 //   fallidos sin perder ni una bajada buena. Los cortes con el servidor no cuentan (lo decide quien anota) y si cambia el puerto
 //   (por ejemplo, si se abre en el router) se olvida todo lo de conexiones (`olvidarConexiones`).
 // Tests: tests/napia-fama.test.ts.
-import fs from 'node:fs'
+import type { Definicion } from '../datos/archivo-cuidado'
 import type { ClaseUsuario, CuentaFama } from '@paila/shared/napia'
 import type { Entrega } from './anuncio'
 import { falloDe, type EventoIntento } from './intento'
@@ -146,6 +146,14 @@ export function claseDe(f: Ficha, ahora: number = Date.now()): ClaseUsuario | nu
 export const esSinConexion = (e: EventoIntento, servidorCaido: boolean) =>
   e.tipo === 'fallo' && !servidorCaido && e.intento <= 1 && e.maxIntentos <= 1 && falloDe(e.error, e.mensaje) === 'sinConexion'
 
+/** Lo que hay en fuentes.json. */
+export interface FichasGuardadas { v?: number; puerto?: unknown; usuarios?: Record<string, Partial<Ficha>> }
+/** Cómo se guarda: una foto de todo lo que se sabe. `parcial`: se sacó sin haber podido leer lo de antes, así que se suma. */
+export const FUENTES: Definicion<FichasGuardadas, FichasGuardadas & { parcial?: boolean }> = {
+  que: 'memoria', foto: true, vacio: () => ({}), valido: (v) => !!v && typeof v === 'object' && !Array.isArray(v),
+  aplicar: (antes, { parcial, ...foto }) => { if (!parcial) return foto; const f = Fama.de(foto); f.sumar(Fama.de(antes)); return f.fichas() },
+}
+
 const SIGNO: Record<ClaseUsuario, string> = { preferido: '+', dudoso: '-', vetado: '!' }
 /** Lo que se escribe para sockseek: la clase y, si no es dudoso ni vetado, si es lento. */
 const signoDe = (f: Ficha, ahora: number) => { const c = claseDe(f, ahora); return c === 'dudoso' || c === 'vetado' ? SIGNO[c] : esLento(f, ahora) ? '~' : c ? SIGNO[c] : null }
@@ -162,24 +170,33 @@ export class Fama {
 
   constructor(inicial?: Iterable<[string, Ficha]>) { for (const [u, f] of inicial ?? []) this.usuarios.set(u, f) }
 
-  /** Lee las fichas guardadas. Si el archivo no está o está roto, empieza de cero (no es grave: se vuelve a aprender). */
-  static leer(archivo: string): Fama {
-    try {
-      const j = JSON.parse(fs.readFileSync(archivo, 'utf8')) as { usuarios?: Record<string, Partial<Ficha>>; puerto?: unknown }
-      const fama = new Fama(Object.entries(j.usuarios ?? {}).filter(([u, f]) => u && f && typeof f === 'object').map(([u, f]) => [u, {
-        buenas: entero(f.buenas), truchas: entero(f.truchas), danadas: entero(f.danadas), lentas: entero(f.lentas), bytes: entero(f.bytes), ms: entero(f.ms),
-        visto: typeof f.visto === 'string' ? f.visto : '', ...(typeof f.lenta === 'string' ? { lenta: f.lenta } : {}),
-        ...(Array.isArray(f.archivos) ? { archivos: f.archivos.filter((a): a is string => typeof a === 'string' && !!a).slice(-MAX_ARCHIVOS) } : {}),
-        ...(Array.isArray(f.sinConexion) ? { sinConexion: f.sinConexion.filter((d): d is string => typeof d === 'string' && Number.isFinite(Date.parse(d))).slice(-MAX_SIN_CONEXION) } : {}),
-        ...(f.vel && typeof f.vel === 'object' && Number.isFinite(f.vel.log) && f.vel.peso > 0 && typeof f.vel.at === 'string' ? { vel: { log: f.vel.log, peso: f.vel.peso, at: f.vel.at, n: entero(f.vel.n) || 1 } } : {}),
-      }]))
-      if (j.puerto === 'abierto' || j.puerto === 'cerrado') fama.puerto = j.puerto
-      return fama
-    } catch { return new Fama() }
+  /** Las fichas de lo guardado (fuentes.json; lo lee y lo guarda apps/napia/electron/fuentes.ts). */
+  static de(j: FichasGuardadas): Fama {
+    const fama = new Fama(Object.entries(j.usuarios ?? {}).filter(([u, f]) => u && f && typeof f === 'object').map(([u, f]) => [u, {
+      buenas: entero(f.buenas), truchas: entero(f.truchas), danadas: entero(f.danadas), lentas: entero(f.lentas), bytes: entero(f.bytes), ms: entero(f.ms),
+      visto: typeof f.visto === 'string' ? f.visto : '', ...(typeof f.lenta === 'string' ? { lenta: f.lenta } : {}),
+      ...(Array.isArray(f.archivos) ? { archivos: f.archivos.filter((a): a is string => typeof a === 'string' && !!a).slice(-MAX_ARCHIVOS) } : {}),
+      ...(Array.isArray(f.sinConexion) ? { sinConexion: f.sinConexion.filter((d): d is string => typeof d === 'string' && Number.isFinite(Date.parse(d))).slice(-MAX_SIN_CONEXION) } : {}),
+      ...(f.vel && typeof f.vel === 'object' && Number.isFinite(f.vel.log) && f.vel.peso > 0 && typeof f.vel.at === 'string' ? { vel: { log: f.vel.log, peso: f.vel.peso, at: f.vel.at, n: entero(f.vel.n) || 1 } } : {}),
+    }]))
+    if (j.puerto === 'abierto' || j.puerto === 'cerrado') fama.puerto = j.puerto
+    return fama
   }
 
-  /** Guarda las fichas (primero en un archivo al lado, así un corte de luz no deja el archivo por la mitad). */
-  guardar(archivo: string) {
+  /** Suma lo que se sabía de antes (el archivo se pudo leer recién ahora): de quien está en los dos, se juntan las cuentas. */
+  sumar(otra: Fama) {
+    for (const [u, a] of otra.usuarios) {
+      const f = this.usuarios.get(u)
+      this.usuarios.set(u, !f ? a : { ...a, ...f, buenas: a.buenas + f.buenas, truchas: a.truchas + f.truchas, danadas: a.danadas + f.danadas, lentas: a.lentas + f.lentas, bytes: a.bytes + f.bytes, ms: a.ms + f.ms,
+        ...(a.archivos || f.archivos ? { archivos: [...new Set([...(a.archivos ?? []), ...(f.archivos ?? [])])].slice(-MAX_ARCHIVOS) } : {}),
+        ...(a.sinConexion || f.sinConexion ? { sinConexion: [...(a.sinConexion ?? []), ...(f.sinConexion ?? [])].slice(-MAX_SIN_CONEXION) } : {}) })
+    }
+    this.puerto ??= otra.puerto
+    this.version++
+  }
+
+  /** Las fichas para guardar. */
+  fichas(): FichasGuardadas {
     let filas = [...this.usuarios]
     if (filas.length > MAX_USUARIOS) {
       // se quedan los que dicen algo; del resto, los que aparecieron hace menos
@@ -187,10 +204,7 @@ export class Fama {
       const dicen = filas.filter(([, f]) => dice(f)), callan = filas.filter(([, f]) => !dice(f)).sort((a, b) => b[1].visto.localeCompare(a[1].visto))
       filas = [...dicen, ...callan].slice(0, MAX_USUARIOS)
     }
-    const tmp = `${archivo}.tmp`
-    fs.writeFileSync(tmp, JSON.stringify({ v: 1, ...(this.puerto ? { puerto: this.puerto } : {}), usuarios: Object.fromEntries(filas) }))
-    fs.renameSync(tmp, archivo)
-    this.sucia = false
+    return { v: 1, ...(this.puerto ? { puerto: this.puerto } : {}), usuarios: Object.fromEntries(filas) }
   }
 
   ficha(usuario: string): Ficha | null { return this.usuarios.get(usuario) ?? null }

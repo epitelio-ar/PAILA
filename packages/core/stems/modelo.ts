@@ -14,6 +14,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { textos } from '@paila/shared/idioma'
 import type { StemsModo } from '@paila/shared/types'
+import { reemplazar } from '../reemplazar'
 
 export const STEMS_DIR = 'separar-voz'
 const ORT = 'onnxruntime-node'
@@ -183,21 +184,33 @@ export async function sacarTgz(file: string, dest: string, keep: (entry: string)
 export type FetchLike = (url: string) => Promise<{ ok: boolean; status: number; body: ReadableStream<Uint8Array> | null }>
 
 /**
+ * Deja un paquete ya abierto y revisado en su lugar, de una vez (dos renombres seguidos, en el mismo disco): el lugar tiene siempre
+ * un paquete entero o ninguno. El que estaba pasa a `viejo` y, si el nuevo no se puede poner, vuelve.
+ */
+function poner(nuevo: string, lugar: string, viejo: string) {
+  fs.mkdirSync(path.dirname(lugar), { recursive: true })
+  const habia = fs.existsSync(lugar)
+  if (habia) reemplazar(lugar, viejo)
+  try { reemplazar(nuevo, lugar) } catch (e) { if (habia) reemplazar(viejo, lugar); throw e }
+}
+
+/**
  * Baja lo que falta a `dir`, de a un archivo, verificando tamaño y huella antes de usarlo (a una carpeta "-bajando-…" al lado,
  * propia de esta llamada: dos bajadas a la vez ya no se borran el archivo a medio bajar una a la otra; revisión del 13/12, M6;
- * a su lugar recién cuando está bien). Lo que ya está bien no se vuelve a bajar. Con `placa` (la prueba de la placa de
+ * a su lugar recién cuando está bien). Los paquetes también se abren y se revisan ahí: antes se abrían en su lugar, y una bajada
+ * borraba lo que la otra acababa de abrir (23/12). Lo que ya está bien no se vuelve a bajar. Con `placa` (la prueba de la placa de
  * video), el motor se vuelve a abrir con DirectML.dll si no la tenía, y DirectML.dll se verifica por su huella.
  */
 export async function bajarStems(dir: string, fetch: FetchLike, on: { progress?: (bytes: number, total: number) => void; cancelled?: () => boolean } = {}, files: StemsFile[] = STEMS_FILES, placa: { bytes: number; sha256: string } | null = null): Promise<void> {
   const total = files.reduce((s, f) => s + f.bytes, 0)
   fs.mkdirSync(dir, { recursive: true })
   const tmp = fs.mkdtempSync(`${dir}-bajando-`)
+  const listo = (f: StemsFile) => f.paquete ? fs.existsSync(path.join(dir, 'npm', 'node_modules', f.paquete, 'package.json')) && (f.paquete !== ORT || (fs.existsSync(binding(dir)) && (!placa || placaLista(dir, placa.bytes))))
+    : (() => { try { return fs.statSync(path.join(dir, f.file)).size === f.bytes } catch { return false } })()
   let hecho = 0
   try {
     for (const f of files) {
-      const listo = f.paquete ? fs.existsSync(path.join(dir, 'npm', 'node_modules', f.paquete, 'package.json')) && (f.paquete !== ORT || (fs.existsSync(binding(dir)) && (!placa || placaLista(dir, placa.bytes))))
-        : (() => { try { return fs.statSync(path.join(dir, f.file)).size === f.bytes } catch { return false } })()
-      if (listo) { hecho += f.bytes; on.progress?.(hecho, total); continue }
+      if (listo(f)) { hecho += f.bytes; on.progress?.(hecho, total); continue }
       const r = await fetch(f.url)
       if (!r.ok || !r.body) throw new Error(T.noSePudo(f.file, r.status))
       const part = path.join(tmp, f.file)
@@ -215,23 +228,25 @@ export async function bajarStems(dir: string, fetch: FetchLike, on: { progress?:
       } finally { fs.closeSync(fd) }
       if (n !== f.bytes || hash.digest('hex') !== f.sha256) { fs.rmSync(part, { force: true }); throw new Error(T.distinto(f.file)) }
       if (f.paquete) {
-        const to = path.join(dir, 'npm', 'node_modules', f.paquete)
-        fs.rmSync(to, { recursive: true, force: true })
-        await sacarTgz(part, to, (e) => guardar(f.paquete!, e, !!placa))
+        const abierto = path.join(tmp, 'npm', 'node_modules', f.paquete)
+        await sacarTgz(part, abierto, (e) => guardar(f.paquete!, e, !!placa))
         fs.rmSync(part, { force: true })
-        if (f.paquete === ORT && !fs.existsSync(binding(dir))) throw new Error(T.sinSistema)
+        if (f.paquete === ORT && !fs.existsSync(binding(tmp))) throw new Error(T.sinSistema)
         if (f.paquete === ORT && placa) {
-          const dll = fs.existsSync(directml(dir)) ? fs.readFileSync(directml(dir)) : null
+          const dll = fs.existsSync(directml(tmp)) ? fs.readFileSync(directml(tmp)) : null
           if (!dll) throw new Error(T.sinSistema)
-          if (dll.length !== placa.bytes || crypto.createHash('sha256').update(dll).digest('hex') !== placa.sha256) { fs.rmSync(directml(dir), { force: true }); throw new Error(T.distinto(DIRECTML.file)) }
+          if (dll.length !== placa.bytes || crypto.createHash('sha256').update(dll).digest('hex') !== placa.sha256) throw new Error(T.distinto(DIRECTML.file))
         }
-      } else fs.renameSync(part, path.join(dir, f.file))
+        // si mientras tanto lo dejó listo otra bajada, queda el de ella (puede tener DirectML.dll, y este no)
+        if (!listo(f)) poner(abierto, path.join(dir, 'npm', 'node_modules', f.paquete), path.join(tmp, `viejo-${f.paquete}`))
+      } else if (!listo(f)) reemplazar(part, path.join(dir, f.file))
       hecho += f.bytes
     }
     // para que createRequire encuentre los paquetes desde esta carpeta
-    fs.writeFileSync(path.join(dir, 'npm', 'package.json'), '{"name":"paila-separar-voz","private":true}\n')
+    fs.writeFileSync(path.join(tmp, 'package.json'), '{"name":"paila-separar-voz","private":true}\n')
+    if (!fs.existsSync(path.join(dir, 'npm', 'package.json'))) reemplazar(path.join(tmp, 'package.json'), path.join(dir, 'npm', 'package.json'))
   } finally {
-    fs.rmSync(tmp, { recursive: true, force: true })
+    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 })
   }
 }
 

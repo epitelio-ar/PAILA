@@ -158,18 +158,27 @@ describe('Espacio y ZIP/RAR suman a la lista única', () => {
     descartar(b.lib.db, b.changes)
   })
 
-  it('«Borrar definitivo» alcanza lo de Espacio y ZIP/RAR de ese Aplicar', async () => {
+  it('«Borrar definitivo» alcanza lo de Espacio y ZIP/RAR de ese Aplicar, y lo demás de ese Aplicar se deshace igual (D229)', async () => {
     await b.lib.scan()
+    const antes = fs.readFileSync(b.M('Descargas/uno.mp3'))
     proponerLimpieza(b.lib.db, [{ rootId: b.rootId, rel: 'Descargas/clip.mp4' }], b.rootPath, b.controlar)
     proponerComprimido(b.lib.db, b.archiveTrash.plan(b.zip()!.id))
+    b.changes.stage([b.id('Descargas/uno.mp3')], 'genre', 'Cumbia')
     const r = await aplicarTodo(b.deps)
-    expect(r.partes).toMatchObject({ limpieza: 1, comprimidos: 1 })
+    expect(r.partes).toMatchObject({ limpieza: 1, comprimidos: 1, tags: 1 })
     const p = purgeCarpetas(b.lib.db, () => b.lib.roots(), r.papeleraCarpetas ?? [])
     expect(p.failed).toEqual([])
     expect(p.deleted).toBe(2)
     const papelera = b.M('_PAILA/papelera')
     const quedan = fs.existsSync(papelera) ? fs.readdirSync(papelera).filter((n) => r.papeleraCarpetas!.some((c) => c.carpeta === n)) : []
     expect(quedan).toEqual([])
+    // el video y el ZIP no vuelven (2 archivos); el género, sí, y el tema queda byte a byte como antes
+    expect(b.hist.list().find((x) => x.kind === 'aplicar' && x.id === r.tanda)).toMatchObject({ canUndo: true, undone: false, borrados: 2, note: '2 archivos se borraron para siempre: esos no vuelven' })
+    expect(fs.readFileSync(b.M('Descargas/uno.mp3')).equals(antes)).toBe(false)
+    expect(await b.hist.undo('aplicar', r.tanda!)).toMatchObject({ done: 1, failed: [], borrados: 2 })
+    expect(fs.readFileSync(b.M('Descargas/uno.mp3')).equals(antes)).toBe(true)
+    for (const rel of ['Descargas/clip.mp4', 'Discos/Abierto.zip']) expect(fs.existsSync(b.M(rel))).toBe(false)
+    expect(b.hist.list().find((x) => x.kind === 'aplicar' && x.id === r.tanda)).toMatchObject({ undone: true, borrados: 2, note: '2 archivos no volvieron: se borraron para siempre' })
   })
 
   it('sin las herramientas de Espacio o ZIP/RAR, eso no se aplica y vuelve con el motivo (no se toca nada)', async () => {

@@ -25,6 +25,7 @@ import { aplicarTodo } from '@paila/core/aplicar'
 import { C } from '@paila/core/history-cadena.textos'
 import { ahora } from '@paila/core/reloj'
 import { podarPapelera } from '@paila/core/restos'
+import { purgeCarpetas } from '@paila/core/purge'
 import type { HistoryEntry } from '@paila/shared/types'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
@@ -257,5 +258,39 @@ describe('la cadena: lo que no se toca no se encadena, y lo que no se puede desh
     const r = await b.hist.volver(m)
     expect(r.failed).toEqual([])
     expect(fs.existsSync(b.M('Descargas/uno.mp3'))).toBe(true)
+  }, 60_000)
+})
+
+// Lo borrado para siempre no traba el deshacer (D229, E192): una parte que no vuelve ya no traba el Aplicar entero (core/history-cadena.ts,
+// «cada Aplicar, de sus partes»). Se deshace lo demás y el resultado dice cuántos archivos no volvieron. Más casos: tests/deshacer-borrado.test.ts.
+// Los textos de pantalla que todavía dicen lo de antes (tests/ordenar-se-deshace.test.tsx: Ordenar.textos.ts, ChangesBar.textos.ts y
+// Confirmar.tsx) cambian aparte, con la pantalla.
+describe('un Aplicar con «Borrar definitivo» y otro cambio', () => {
+  let b: Bib
+  beforeAll(async () => { b = await armar(TEMAS, [['Descargas/uno.mp3', 'Descargas/uno (1).mp3']]) }, 60_000)
+  afterAll(() => b.cerrar())
+
+  it('se deshace lo demás: el género vuelve, y dice que 1 archivo no volvió', async () => {
+    const dos = b.id('dos.mp3')
+    const genero = () => (b.lib.db.prepare('SELECT genre FROM files WHERE id = ?').get(dos) as { genre: string | null }).genre
+    const original = foto(b.M()), generoAntes = genero()
+    proponerPapelera(b.lib.db, [{ id: b.id('uno (1).mp3'), kept: b.id('Descargas/uno.mp3') }], 'Duplicados')
+    b.changes.stage([dos], 'genre', 'Rock')
+    const r = await aplicarTodo(b.deps)
+    expect(r.failed).toEqual([])
+    expect(genero()).toBe('Rock')
+    expect(entrada(b, r.tanda!).canUndo).toBe(true) // mientras está en la papelera, vuelve todo
+    expect(purgeCarpetas(b.lib.db, () => b.lib.roots(), r.papeleraCarpetas!).deleted).toBe(1)
+    const e = entrada(b, r.tanda!)
+    expect(e).toMatchObject({ canUndo: true, borrados: 1 }) // lo borrado no vuelve, y no traba lo demás
+    expect(e.partes!.map((p) => p.kind).sort()).toEqual(['papelera', 'tags'])
+    expect(await b.hist.undo('aplicar', r.tanda!)).toMatchObject({ failed: [], borrados: 1 })
+    expect(genero()).toBe(generoAntes)
+    expect(generoAntes).not.toBe('Rock')
+    expect(entrada(b, r.tanda!)).toMatchObject({ undone: true, canUndo: false })
+    // la carpeta, igual que al principio menos el repetido que se borró para siempre
+    const resto = { ...original.archivos }
+    delete resto['Descargas/uno (1).mp3']
+    expect(foto(b.M())).toEqual({ archivos: resto, carpetas: original.carpetas })
   }, 60_000)
 })

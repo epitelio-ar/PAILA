@@ -12,12 +12,15 @@
 // Con "cualquier calidad", solo lo que miente (inflado, sin pérdida falso) o está dañado.
 // Si viene a reemplazar una copia que ya tenés (la lista «Faltan o suenan mal» manda su nota), además tiene que ser claramente mejor
 // que esa (esMejor); si no, se trata igual que un trucho: a descartados y otra fuente.
+// Y lo que por dentro no es música (un programa o un comprimido con nombre de tema, un video sin sonido, un formato que PAILA no
+// abre) no se puede revisar: `revisarArchivo` falla con `NoEsMusica` (noesmusica.ts) y se aparta igual (`noEsMusica`).
 import path from 'node:path'
 import { analyzeFile, type AnalyzeJob, type RawAnalysis } from '../analysis/analyze'
 import { grade, isLossless, type Grade, type Verdict } from '../analysis/grade'
 import type { Clues } from '../analysis/clues'
 import { probe } from '../probe'
 import { clearlyBetter, duraDistinto, saturaMas, type Copy } from '../better'
+import { NoEsMusica, queFallo } from './noesmusica'
 import type { Calidad, CopiaTuya, MotivoTrucho, Pedido } from '@paila/shared/napia'
 
 const ORDEN: Grade[] = ['F', 'D', 'C', 'B', 'A', 'A+']
@@ -36,7 +39,7 @@ export function notaExigida(pedido: Pedido): Grade | null {
 export const soloSinPerdida = (pedido: Pedido) => { const p = pedidoDe(pedido); return p.calidad === 'sinperdida' || p.notaMinima === 'A' || p.notaMinima === 'A+' }
 
 /** Por qué es trucho, o null si sirve. */
-export function juzgar(pedido: Pedido, v: Pick<Verdict, 'grade' | 'flags'>, lossless: boolean): MotivoTrucho | null {
+export function juzgar(pedido: Pedido, v: Pick<Verdict, 'grade' | 'flags'>, lossless: boolean): Exclude<MotivoTrucho, 'noEsMusica'> | null {
   if (v.flags.includes('damaged')) return 'danado'
   if (v.flags.includes('upscaled')) return 'inflado'
   if (lossless && (v.flags.includes('fake_lossless') || v.flags.includes('maybe_transcoded'))) return 'sinPerdidaFalso'
@@ -88,8 +91,18 @@ export interface RevisarDeps {
   full?: (job: AnalyzeJob) => Promise<RawAnalysis>
 }
 
-/** Analiza un archivo bajado (solo el espectro y la nota) y dice si es trucho para la calidad pedida. */
+/**
+ * Analiza un archivo bajado (solo el espectro y la nota) y dice si es trucho para la calidad pedida. Si no se pudo porque por
+ * dentro no es música, falla con `NoEsMusica`; cualquier otra falla (no se pudo mirar ahora, está dañado) sale como llegó.
+ */
 export async function revisarArchivo(file: string, pedido: Pedido, deps: RevisarDeps): Promise<Revision> {
+  try { return await revisar(file, pedido, deps) } catch (e) {
+    if (queFallo(e, file) === 'noEsMusica') throw new NoEsMusica(String((e as Error)?.message ?? e))
+    throw e
+  }
+}
+
+async function revisar(file: string, pedido: Pedido, deps: RevisarDeps): Promise<Revision> {
   const t0 = Date.now()
   const m = await probe(deps.ffprobe, file)
   const ext = path.extname(file).slice(1).toLowerCase()

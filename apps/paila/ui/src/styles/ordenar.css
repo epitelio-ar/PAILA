@@ -18,10 +18,20 @@
 
 .ord-carpetas { display: flex; gap: var(--sp-2); align-items: baseline; margin-bottom: var(--sp-2); }
 .ord-nuevos { margin: 0 0 var(--sp-2); padding-left: var(--sp-2); border-left: 3px solid var(--acento); }
-.ord-barra { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3);
-  padding: var(--sp-3); margin-bottom: var(--sp-3); border: 1px solid var(--borde); border-radius: var(--r-md); background: var(--superficie); }
-.ord-barra-texto { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 2px; }
-.ord-vistas { gap: var(--sp-1); }
+/* La barra de Aplicar (repaso del 22/12): un renglón con qué propone, las dos vistas y el botón verde a la derecha; «Borrar definitivo»
+   abajo, chico y sin rojo. Antes el botón caía solo en un renglón aparte y la barra fija tapaba media lista en la notebook (E99).
+   top negativo = el aire de arriba de .page: con top 0, la lista se veía pasar por encima de la barra al bajar (como .pie-fijo). */
+.ord-barra { position: sticky; top: calc(-1 * var(--sp-5)); z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center; column-gap: var(--sp-4); row-gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-3); border: 1px solid var(--borde); border-radius: var(--r-md); background: var(--superficie); }
+@media (max-height: 640px) { :root:not([data-cabina]) .ord-barra { top: calc(-1 * var(--sp-3)); } }
+.ord-barra-texto { grid-column: 1; grid-row: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ord-vistas { grid-column: 2; grid-row: 1; gap: var(--sp-1); }
+.ord-aplicar { grid-column: 3; grid-row: 1; justify-self: end; }
+.ord-barra .ord-borrar { grid-column: 1 / -1; grid-row: 2; margin: 0; color: var(--muted); align-items: center; }
+.ord-barra .ord-borrar:has(input:checked) { color: var(--texto); }
+/* la pregunta de «Borrar definitivo» es más ancha que el botón: ocupa el renglón entero */
+.ord-aplicar:has(.confirmar) { grid-column: 1 / -1; grid-row: 3; justify-self: stretch; }
 .ord-armando { color: var(--texto-tenue); }
 .ord-internet { margin: 0 0 var(--sp-3); }
 .ord-buscando { display: flex; align-items: center; gap: var(--sp-3); font-size: 13px; margin: 0 0 var(--sp-3); color: var(--texto-tenue); }

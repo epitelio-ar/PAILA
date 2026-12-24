@@ -42,7 +42,6 @@ const T = textos({
 interface Props {
   info: SockseekInfo | null
   onInfo: (i: SockseekInfo) => void
-  onRefresh: () => void
   onCuenta: () => void
   destino: Destino | null
   onDestino: (d: Destino) => void
@@ -54,7 +53,7 @@ interface Props {
   running: boolean
 }
 
-export default function Ajustes({ info, onInfo, onRefresh, onCuenta, destino, onDestino, options, onOptions, compartir, onCompartir, onIr, running }: Props) {
+export default function Ajustes({ info, onInfo, onCuenta, destino, onDestino, options, onOptions, compartir, onCompartir, onIr, running }: Props) {
   return (
     <div className="napia-seccion napia-ajustes">
       <h2 className="napia-seccion-titulo">{T.titulo}</h2>
@@ -75,7 +74,7 @@ export default function Ajustes({ info, onInfo, onRefresh, onCuenta, destino, on
             <Pildora tone="acento" title={`${info.exe}${info.version ? ` (${info.version})` : ''}`}>{info.freno ? T.modificado : <>sockseek {info.version ?? ''}</>}</Pildora>
             {info.freno && <Info tip={TIP.modificada} />}
           </div>
-          <div style={{ marginTop: 'var(--sp-2)' }}><Preparar enAjustes info={info} onChange={onInfo} onRefresh={onRefresh} /></div>
+          <div style={{ marginTop: 'var(--sp-2)' }}><Preparar enAjustes info={info} onChange={onInfo} /></div>
         </section>
       )}
       {compartir && (

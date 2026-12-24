@@ -3,12 +3,13 @@
 // previa, Historial y restaurar. Nada se borra de verdad. Un rar partido va entero (todas sus partes). Nunca un sample pack.
 import fs from 'node:fs'
 import path from 'node:path'
-import type { Db } from '../db'
+import { enPaila, type Db } from '../db'
 import { runMovesAsync } from '../ops/run'
 import type { Step } from '../ops/types'
 import { trashBatch } from '../safefs'
 import { soloLectura, T as J } from '../journal'
 import { purgedMsg } from '../purge'
+import { H, avisoDeParte, nombres, quitadas } from '../history-text'
 import { pruneEmpty } from './extract'
 import type { Archives } from '../archives'
 import { T as R } from '../recovery.textos'
@@ -34,6 +35,12 @@ const P = textos({
   enPapelera: { es: 'Ya hay algo en la papelera con ese nombre', en: 'There is already something in the trash with that name' },
   yaRestauro: { es: 'Ya se restauró', en: 'Already restored' },
   discoNo: { es: 'El disco no está conectado', en: "The disk isn't connected" },
+  // una carpeta que sacaste de PAILA: lo de ahí ya no se toca, y no frena lo demás
+  carpetaQuitada: { es: (nombres: string) => `Está en una carpeta que sacaste de PAILA (${nombres}): ya no se toca`, en: (nombres: string) => `It's in a folder you removed from PAILA (${nombres}): it isn't touched anymore` },
+  quedanFuera: {
+    es: (k: number, nombres: string) => k === 1 ? `Un comprimido está en una carpeta que sacaste de PAILA (${nombres}): ese queda como está` : `${num(k)} comprimidos están en una carpeta que sacaste de PAILA (${nombres}): esos quedan como están`,
+    en: (k: number, nombres: string) => k === 1 ? `One archive is in a folder you removed from PAILA (${nombres}): it stays as it is` : `${num(k)} archives are in a folder you removed from PAILA (${nombres}): those stay as they are`,
+  },
   resumen: {
     es: (name: string, others: number, mb: string) => `«${name}»${others > 0 ? ` (y sus otras ${others} partes)` : ''} ya estaba abierto afuera: se mandó a la papelera de PAILA (${mb})`,
     en: (name: string, others: number, mb: string) => `«${name}»${others > 0 ? ` (and its other ${others} ${others === 1 ? 'part' : 'parts'})` : ''} was already opened outside: it was sent to PAILA's trash (${mb})`,
@@ -159,36 +166,50 @@ export class ArchiveTrash {
   /** Las tandas, para el Historial (kind 'comprimido-papelera'). */
   history(): HistoryEntry[] {
     // todas las carpetas de música de la tanda (de las que falta restaurar): con comprimidos de dos discos, antes miraba una sola (m12)
-    const rows = this.db.prepare(`SELECT batch, GROUP_CONCAT(DISTINCT CASE WHEN restored_at IS NULL THEN root_id END) AS roots, MIN(rel) AS rel, MIN(at) AS at, COUNT(*) AS n,
-      COUNT(DISTINCT archive_id) AS k, SUM(size) AS bytes, SUM(restored_at IS NOT NULL) AS restored, MIN(purged_at) AS purged FROM archive_trashed GROUP BY batch ORDER BY batch`).all() as
-      { batch: number; roots: string | null; rel: string; at: string; n: number; k: number; bytes: number; restored: number; purged: string | null }[]
+    // lo de una carpeta que sacaste de PAILA es «de afuera» también si después se borró para siempre: no se cuenta como borrado (`idos`
+    // es solo de las carpetas que siguen), igual que un tema de la papelera (core/history-files.ts; revisión de E192)
+    const sinVolver = 'restored_at IS NULL', dentro = enPaila('root_id'), quitada = `${sinVolver} AND NOT ${dentro}`
+    const rows = this.db.prepare(`SELECT batch, GROUP_CONCAT(DISTINCT CASE WHEN ${sinVolver} AND purged_at IS NULL AND ${dentro} THEN root_id END) AS roots, MIN(rel) AS rel, MIN(at) AS at, COUNT(*) AS n,
+      COUNT(DISTINCT archive_id) AS k, SUM(size) AS bytes, SUM(restored_at IS NOT NULL) AS restored, MIN(CASE WHEN ${sinVolver} AND ${dentro} THEN purged_at END) AS purged,
+      SUM(${sinVolver} AND purged_at IS NOT NULL AND ${dentro}) AS idos, SUM(${quitada}) AS fuera, COUNT(DISTINCT CASE WHEN ${quitada} THEN archive_id END) AS kFuera,
+      GROUP_CONCAT(DISTINCT CASE WHEN ${quitada} THEN root_id END) AS rootsFuera FROM archive_trashed GROUP BY batch ORDER BY batch`).all() as
+      { batch: number; roots: string | null; rel: string; at: string; n: number; k: number; bytes: number; restored: number; purged: string | null; idos: number; fuera: number; kFuera: number; rootsFuera: string | null }[]
+    const q = quitadas(this.db)
     return rows.map((b) => {
-      const undone = b.restored === b.n
+      // lo que se borró para siempre (se vació la papelera) no vuelve ni frena lo demás (D229), y lo de una carpeta que sacaste de PAILA
+      // queda como está: `vivos` es lo que se puede traer
+      const vivos = b.n - b.restored - b.idos - b.fuera
+      const agotada = vivos === 0 && b.restored === 0 // nunca volvió nada, y lo que quedaba se borró o es de la carpeta quitada
+      const undone = vivos === 0 && !agotada
       const alguno = (b.roots ?? '').split(',').filter(Boolean).some((id) => !!this.rootPath(Number(id)))
-      const whyNot = undone ? P.yaRestauro : b.purged ? purgedMsg(b.purged) : !alguno ? P.discoNo : null
-      const name = path.posix.basename(b.rel)
-      return { kind: 'comprimido-papelera' as const, id: b.batch, at: b.at, files: b.n, undone, canUndo: !whyNot, whyNot,
-        summary: b.k > 1 ? P.resumenVarios(b.k, MB(b.bytes)) : P.resumen(name, b.n - 1, MB(b.bytes)), note: null }
+      const lasQuitadas = nombres(q, (b.rootsFuera ?? '').split(',').filter(Boolean).map(Number))
+      const whyNot = undone ? P.yaRestauro : agotada ? (b.idos ? purgedMsg(b.purged!) : P.carpetaQuitada(lasQuitadas)) : !alguno ? P.discoNo : null
+      const name = path.posix.basename(b.rel), aviso = b.fuera ? P.quedanFuera(b.kFuera, lasQuitadas) : null
+      const e: HistoryEntry = { kind: 'comprimido-papelera', id: b.batch, at: b.at, files: b.n, undone, canUndo: !whyNot, whyNot,
+        summary: b.k > 1 ? P.resumenVarios(b.k, MB(b.bytes)) : P.resumen(name, b.n - 1, MB(b.bytes)), note: agotada ? null : aviso,
+        ...(b.idos ? { borrados: b.idos } : {}), ...(agotada ? { agotada } : {}) }
+      if (aviso && agotada) avisoDeParte.set(e, aviso)
+      return e
     })
   }
 
   historyDetail(batch: number): HistoryDetailRow[] {
-    const rs = this.db.prepare('SELECT rel, restored_at IS NOT NULL AS restored FROM archive_trashed WHERE batch = ? ORDER BY rel').all(batch) as { rel: string; restored: number }[]
-    return rs.map((r) => ({ name: path.posix.basename(r.rel), folder: path.posix.dirname(r.rel), what: P.aLaPapelera, before: null, after: null, undone: !!r.restored }))
+    const rs = this.db.prepare('SELECT rel, restored_at IS NOT NULL AS restored, restored_at IS NULL AND purged_at IS NOT NULL AS ido FROM archive_trashed WHERE batch = ? ORDER BY rel').all(batch) as { rel: string; restored: number; ido: number }[]
+    return rs.map((r) => ({ name: path.posix.basename(r.rel), folder: path.posix.dirname(r.rel), what: r.ido ? H.borradoSiempre : P.aLaPapelera, before: null, after: null, undone: !!r.restored }))
   }
 
   /** Restaurar: cada archivo vuelve a su lugar (de la tanda, o solo de esos comprimidos). Si ya hay otro ahí, no se pisa nada. */
   async undo(batch: number, archiveIds?: number[]): Promise<HistoryUndoResult> {
     const solo = archiveIds ? ` AND archive_id IN (${archiveIds.map(Number).join(',') || '-1'})` : ''
-    const rs = this.db.prepare(`SELECT id, archive_id AS archiveId, root_id AS rootId, rel, trash_rel AS trashRel, purged_at AS purged FROM archive_trashed WHERE batch = ? AND restored_at IS NULL${solo}`).all(batch) as
+    const rs = this.db.prepare(`SELECT id, archive_id AS archiveId, root_id AS rootId, rel, trash_rel AS trashRel, purged_at AS purged FROM archive_trashed WHERE batch = ? AND restored_at IS NULL AND ${enPaila('root_id')}${solo}`).all(batch) as
       { id: number; archiveId: number | null; rootId: number; rel: string; trashRel: string; purged: string | null }[]
     const out: HistoryUndoResult = { done: 0, failed: [] }
     const steps: Step<RestoredData>[] = []
     const raiz = new Map<number, string>() // de cada uno, su carpeta de música: hasta dónde sacar carpetas vacías de la papelera (m12)
     for (const r of rs) {
+      if (r.purged) { out.borrados = (out.borrados ?? 0) + 1; continue } // se borró para siempre: no vuelve, y no es una falla (D229)
       const root = this.rootPath(r.rootId)
       if (!root) { out.failed.push({ rel: r.rel, error: P.discoNo }); continue }
-      if (r.purged) { out.failed.push({ rel: r.rel, error: purgedMsg(r.purged) }); continue }
       raiz.set(r.id, root)
       steps.push({ kind: 'sacar', op: 'zip-restaurar', rootId: null, fileId: null, src: path.join(root, ...r.trashRel.split('/')), dst: path.join(root, ...r.rel.split('/')),
         data: { id: r.id, archiveId: r.archiveId }, missing: P.noEstaPapelera, taken: P.ocupado })

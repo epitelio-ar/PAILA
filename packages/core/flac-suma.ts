@@ -7,6 +7,7 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
+import { conFreno, frenado } from './freno'
 import { visible, type Db } from './db'
 
 /** Cada cuánto se vuelve a revisar un FLAC que dio bien (lo que se daña con el tiempo, aparece en la vuelta siguiente). */
@@ -62,7 +63,7 @@ export function revisarFlac(ffmpeg: string, archivo: string, cortar?: AbortSigna
   const fmt = formatoDeLaSuma(g.bits)
   if (!fmt) return Promise.resolve({ estado: 'noSe' }) // 12 o 20 bits: casi no existen y FLAC los suma distinto
   return new Promise((resolve) => {
-    const p = spawn(ffmpeg, ['-v', 'error', '-nostdin', '-threads', '1', '-i', archivo, '-map', '0:a:0', '-c:a', `pcm_${fmt}`, '-f', 'hash', '-hash', 'md5', '-'],
+    const p = spawn(ffmpeg, conFreno(['-v', 'error', '-nostdin', '-threads', '1', '-i', archivo, '-map', '0:a:0', '-c:a', `pcm_${fmt}`, '-f', 'hash', '-hash', 'md5', '-']),
       { windowsHide: true, ...(cortar ? { signal: cortar } : {}) })
     try { if (p.pid) os.setPriority(p.pid, os.constants.priority.PRIORITY_LOW) } catch { /* sin permiso: sigue con la normal */ }
     let out = '', err = ''
@@ -76,7 +77,7 @@ export function revisarFlac(ffmpeg: string, archivo: string, cortar?: AbortSigna
       if (md5 && md5 === g.md5) return resolve({ estado: 'bien' })
       if (md5) return resolve({ estado: 'mal', ...(linea ? { detalle: linea } : {}) })
       // no llegó a terminar: si ffmpeg dijo que el audio tiene errores, está dañado; si no, no se sabe
-      resolve(code !== 0 && linea && /invalid|error|corrupt|crc|mismatch/i.test(linea) ? { estado: 'mal', detalle: linea } : { estado: 'noSe' })
+      resolve(code !== 0 && !frenado(err) && linea && /invalid|error|corrupt|crc|mismatch/i.test(linea) ? { estado: 'mal', detalle: linea } : { estado: 'noSe' })
     })
   })
 }

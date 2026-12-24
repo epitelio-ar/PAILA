@@ -17,9 +17,11 @@ import { propuestas } from '@paila/core/propuestas'
 import { peorPrimero } from '@paila/core/peor-primero'
 import { apagados, apagar, claveProp } from '@paila/core/revision-apagados'
 import { fraseCalidad, fraseLlegada, fraseNoEsta, fraseOtraCopia, fraseTrucho } from '@paila/shared/frases-calidad'
-import type { EjemploSonido, EstadoNapia, InboxResult, InboxWatchState, QueMandar, ResumenSonido, WantedItem } from '@paila/shared/types'
+import { siguePorMejorar, type EjemploSonido, type EstadoNapia, type InboxResult, type InboxWatchState, type QueMandar, type ResumenSonido, type WantedItem } from '@paila/shared/types'
 import { artistasDe } from '@paila/core/buscable'
-import { MOTIVOS, partirLista } from '@paila/core/no-se-manda'
+import { MOTIVOS, partirLista, type MotivoAfuera } from '@paila/core/no-se-manda'
+import { loQueFalta } from '@paila/core/lo-que-falta'
+import type { GrupoQueFalta } from '@paila/shared/faltan'
 import { abrirNapia } from '../abrirnapia'
 import type { Ctx } from '../context'
 import { idioma, textos } from '@paila/shared/idioma'
@@ -29,15 +31,13 @@ const T = textos({
 })
 
 const EJEMPLOS = 6
-// lo que llegó ("llego") ya está en Llegaron: no se cuenta dos veces
-const fuera = new Set(['reemplazado', 'ignorar', 'llego'])
 
 /** Lo que dijo NAPIA, para la pantalla (null: NAPIA nunca escribió nada). */
 export function estadoDe(e: EnlaceNapia | null, ahora = Date.now()): EstadoNapia | null {
   if (!e) return null
   return {
     abierta: ahora - e.hora < ENLACE_VENCE_MS, corriendo: vigente(e, ahora), lista: e.lista, hechos: e.hechos, total: e.total, bajados: e.bajados,
-    truchos: e.truchos ?? 0, noEncontrados: e.noEncontrados ?? 0, enEspera: e.enEspera ?? 0, falta: e.falta ?? null, problema: e.problema ?? null,
+    truchos: e.truchos ?? 0, noEncontrados: e.noEncontrados ?? 0, enEspera: e.enEspera ?? 0, falta: e.falta ?? null, problema: e.problema ?? null, sinRevisar: e.sinRevisar ?? 0,
     ultimos: (e.ultimos ?? []).map((u) => ({ artist: u.artist, title: u.title, estado: u.estado, frase: u.estado === 'trucho' ? fraseTrucho(u.es) : u.estado === 'noEsta' ? fraseNoEsta() : u.otraCopia ? fraseOtraCopia() : T.llego })),
     fin: e.fin ? { lista: e.fin.lista, bajados: e.fin.bajados, noConseguidos: e.fin.noConseguidos.length, hora: e.fin.hora, cortada: e.fin.cortada, carpeta: carpetaDeLista(e.carpeta, e.fin.lista) } : null,
   }
@@ -52,6 +52,8 @@ export interface SonidoDeps {
   lista: (que: QueMandar) => Promise<{ path: string; count: number; bandeja: string | null } | null>
   /** «Mejorar calidad» (la lista entera, con los que faltan), con las casillas de siempre y desde qué nota es mala. */
   wanted: () => WantedItem[]
+  /** Lo que le falta a cada disco que pediste completar. */
+  discosFaltan: () => Promise<GrupoQueFalta[]>
   /** Los resultados de la Bandeja, sin lo ignorado. */
   resultados: () => InboxResult[]
 }
@@ -64,11 +66,13 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
 
   const ejemplo = (i: WantedItem, kbps: Map<number, number | null>): EjemploSonido => ({ key: i.key, fileId: i.fileId, artist: i.artist, title: i.title, grade: i.grade,
     frase: fraseCalidad({ ext: i.ext, kbps: i.fileId != null ? kbps.get(i.fileId) ?? null : null, effKbps: i.effKbps, grade: i.grade, reasons: i.reasons, requests: i.requests, fileId: i.fileId }) })
-  function resumen(): ResumenSonido {
-    const ws = d.wanted().filter((i) => !fuera.has(i.status))
+  async function resumen(): Promise<ResumenSonido> {
+    const discos = await d.discosFaltan(), todos = d.wanted()
     // de peor a mejor sonido (el autor, 13/11), sin mirar si ya se había pedido
-    const mal = ws.filter((i) => i.fileId != null).sort(peorPrimero), faltan = ws.filter((i) => i.fileId == null)
-    const ids = mal.slice(0, EJEMPLOS).map((i) => i.fileId!)
+    const mal = todos.filter((i) => siguePorMejorar(i.status) && i.fileId != null).sort(peorPrimero), faltan = loQueFalta(todos, discos)
+    // los ejemplos, de los que se buscan: los que no se mandan están aparte, con su motivo
+    const spell = artistasDe(db), partidos = partirLista(mal, spell), muestra = partidos.van.slice(0, EJEMPLOS)
+    const ids = muestra.map((i) => i.fileId!)
     const kbps = new Map(ids.map((id) => [id, (db.prepare('SELECT kbps FROM files WHERE id = ?').get(id) as { kbps: number | null } | undefined)?.kbps ?? null]))
     // PAILA propone: lo que llegó y es mejor queda en lo que vas a aplicar
     try { proponerDeLaBandeja(db, d.flow, d.carpeta()) } catch { /* la Bandeja se está moviendo: la próxima vez */ }
@@ -77,11 +81,11 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
     const res = d.resultados()
     const llegada = (r: InboxResult) => ({ path: r.path, name: r.name, decision: r.decision, frase: fraseLlegada(r), artist: r.artist, title: r.title })
     const b = d.bandeja()
-    const afuera = noSeMandan(mal)
+    const afuera = noSeMandan(partidos.afuera)
     const otros = res.filter((r) => r.decision === 'no-sirve' || r.decision === 'mirar' || r.decision === 'error')
     return {
-      suenanMal: { n: mal.length, ejemplos: mal.slice(0, EJEMPLOS).map((i) => ejemplo(i, kbps)) },
-      faltan: { n: faltan.length, ejemplos: faltan.slice(0, EJEMPLOS).map((i) => ejemplo(i, kbps)) },
+      suenanMal: { n: mal.length, ejemplos: muestra.map((i) => ejemplo(i, kbps)) },
+      faltan: { n: faltan.n, van: partirLista([...faltan.anotados, ...faltan.sinAnotar], spell).van.length, ejemplos: faltan.anotados.slice(0, EJEMPLOS).map((i) => ejemplo(i, kbps)) },
       llegaron: {
         enLista: reps.filter((p) => !p.error && !off.has(claveProp(p.fileId, 'reemplazo'))).length,
         apagadas: reps.filter((p) => p.error || off.has(claveProp(p.fileId, 'reemplazo'))).length,
@@ -95,10 +99,10 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
       bandeja: b.folder,
     }
   }
-  /** Lo que PAILA no manda solo a NAPIA (core/no-se-manda.ts), agrupado por por qué; con el artista de la biblioteca para deducir el que viene en el título. */
-  function noSeMandan(mal: WantedItem[]): ResumenSonido['noSeMandan'] {
+  /** Lo que PAILA no manda solo a NAPIA (core/no-se-manda.ts), agrupado por por qué. */
+  function noSeMandan(afuera: { item: WantedItem; motivo: MotivoAfuera }[]): ResumenSonido['noSeMandan'] {
     const por = new Map<string, { key: string; artist: string; title: string }[]>()
-    for (const a of partirLista(mal, mal.length ? artistasDe(db) : null).afuera) por.set(MOTIVOS[a.motivo], [...(por.get(MOTIVOS[a.motivo]) ?? []), { key: a.item.key, artist: a.item.artist, title: a.item.title }])
+    for (const a of afuera) por.set(MOTIVOS[a.motivo], [...(por.get(MOTIVOS[a.motivo]) ?? []), { key: a.item.key, artist: a.item.artist, title: a.item.title }])
     const grupos = [...por].map(([motivo, temas]) => ({ motivo, temas })).sort((x, y) => y.temas.length - x.temas.length)
     return { n: grupos.reduce((s, g) => s + g.temas.length, 0), grupos }
   }
@@ -110,7 +114,7 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
   pedido('sonido:mandar', async (_e, que: QueMandar) => {
     const l = await d.lista(que)
     if (!l) return null
-    abrirNapia([l.path, '--bajar'])
+    await abrirNapia([l.path, '--bajar'])
     return { count: l.count, bandeja: l.bandeja }
   })
   pedido('sonido:verNapia', () => abrirNapia())

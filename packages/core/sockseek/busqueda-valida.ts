@@ -10,6 +10,7 @@
 // Acá está también cómo termina cualquier tema que no bajó, según lo que dice sockseek (FAILURES, `terminoSinBajar`; lo usa
 // progress.ts). Tests: tests/napia-nadie-lo-tiene.test.ts.
 import type { TrackProgress, TrackState } from '@paila/shared/napia'
+import { NO_SE_PUDO_BUSCAR, noSePudoBuscar } from '@paila/shared/napia-en-curso'
 import { textos } from '@paila/shared/idioma'
 
 const T = textos({
@@ -31,9 +32,7 @@ const T = textos({
   noSePudoBuscar: { es: 'No se pudo buscar ahora (se cortó la conexión o se perdieron respuestas): se reintenta.', en: "Couldn't search right now (the connection dropped or answers were lost): it will be retried." },
 })
 
-/** El motivo de un tema que no se pudo buscar de verdad: no es «nadie lo tiene», se vuelve a buscar. */
-export const NO_SE_PUDO_BUSCAR = 'NoSePudoBuscar'
-export const noSePudoBuscar = (t: TrackProgress) => t.state === 'fallo' && t.motivo === NO_SE_PUDO_BUSCAR
+export { NO_SE_PUDO_BUSCAR, noSePudoBuscar }
 
 /**
  * Si una búsqueda que terminó con `reason` (el failureReason de sockseek) no vale como respuesta, deja el tema «No se pudo buscar

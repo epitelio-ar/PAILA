@@ -2,7 +2,7 @@
 // Lo que cambia archivos solo se arma en Cambios pendientes: se aplica y se deshace desde ahí.
 import { app } from 'electron'
 import { pedido } from '../pedidos'
-import { guardarPorMarca, guardarPorMarcaLuego } from '@paila/core/marca-base'
+import { guardarPorMarcaLuego } from '@paila/core/marca-base'
 import { breather } from '@paila/core/ops/run'
 import { AlbumSources } from '@paila/core/albumsources'
 import { AlbumCheck } from '@paila/core/albumrun'
@@ -17,6 +17,8 @@ import { enFila, type Busqueda } from '@paila/core/online/servicios'
 import { sumadoAMano } from '@paila/core/revision-apagados'
 import { cant, num, plural, textos } from '@paila/shared/idioma'
 import { anotarAlOrdenar, discosAlOrdenar, informesAlOrdenar } from '@paila/core/ordenar-discos'
+import { porAnotar } from '@paila/core/lo-que-falta'
+import { discosConLoQueFalta } from '@paila/core/faltan-grupos'
 import { agente } from '@paila/core/online/agente'
 
 // los nombres de las tareas, cómo terminaron y los avisos
@@ -56,18 +58,20 @@ export function registerAlbums(c: Ctx) {
   let plan: GainPlan | null = null, planAt = ''
 
   // ---- discos completos ----
-  // lo que le falta a cada disco, para «Lo que falta» de Sonido (~0,4 s): se guarda mientras la base no cambie (banco del 14/12)
-  c.discosSegunInternet = guardarPorMarca(c.lib.db, () => check().report().reports, { vigencia: 60_000, extra: () => `${!!c.onlineKeys?.().discogs}|${c.useDeezer?.() ?? true}` })
-  c.discosSegunInternetLuego = guardarPorMarcaLuego(c.lib.db, async () => (await check().reportLuego(breather(30))).reports, { vigencia: 60_000, extra: () => `${!!c.onlineKeys?.().discogs}|${c.useDeezer?.() ?? true}` })
-  // de a un disco, soltando el proceso entre uno y otro: armado de una vez eran 0,4–0,7 s con la ventana trabada (el autor, 14/12)
-  pedido('albums:report', () => check().reportLuego(breather(30)))
+  // el informe de los discos, uno solo para Discos completos, Sonido y NAPIA: se guarda mientras la base no cambie (banco del 14/12), y se arma
+  // de a un disco, soltando el proceso entre uno y otro: de una vez eran 0,4–0,7 s con la ventana trabada (el autor, 14/12)
+  const segunInternet = guardarPorMarcaLuego(c.lib.db, () => check().reportLuego(breather(30)), { vigencia: 60_000, extra: () => `${!!c.onlineKeys?.().discogs}|${c.useDeezer?.() ?? true}` })
+  c.discosSegunInternetLuego = async () => (await segunInternet()).reports
+  // lo que falta de verdad, de la misma cuenta que Sonido (core/faltan-grupos.ts), y cuánto de eso no anotaste
+  const informe = async () => { const s = await segunInternet(), reports = discosConLoQueFalta(c.lib.db, s.reports); return { ...s, reports, porAnotar: porAnotar(c.lib.db, reports) } }
+  pedido('albums:report', informe)
   pedido('albums:pending', () => check().pending())
   pedido('albums:run', (_e, retry: boolean) => {
     return c.jobs.run('albums', T.buscandoListas, async (h) => check().run((p) => h.update(aPanel(p)), h.cancelled, { retry }),
       (r) => T.revisados(r.looked, r.found, r.errors), servicios('albums', c))
   })
-  pedido('albums:choose', (_e, key: string, choice: string | null) => { check().choose(key, choice); return check().reportLuego(breather(30)) })
-  pedido('albums:toWanted', (_e, keys: string[]) => check().toWanted(c.wanted, keys))
+  pedido('albums:choose', (_e, key: string, choice: string | null) => { check().choose(key, choice); return informe() })
+  pedido('albums:toWanted', async (_e, keys: string[]) => check().toWanted(c.wanted, keys, (await segunInternet()).reports)) // con todos: dos discos con la misma edición se reparten los temas
   // Ordenar: los discos que va a juntar y les faltan temas (V64; core/ordenar-discos.ts). Buscar es la misma tarea, solo con esos
   pedido('ordenar:discos', () => discosAlOrdenar(c.lib.db, check()))
   pedido('ordenar:discosBuscar', () => {
@@ -83,7 +87,7 @@ export function registerAlbums(c: Ctx) {
   // lo encontrado la última vez sale de la base (core/covers-guardadas.ts): salís, volvés o cerrás PAILA, y sigue ahí, al día
   pedido('covers:last', () => {
     if (!covers) { const g = tapasGuardadas(c.lib.db); if (!g) return null; covers = nuevas(); covers.last = g.props; covers.sides = g.sides; coversAt = g.at }
-    return tapasAlDia(c.lib.db, covers.last, coversAt)
+    return tapasAlDia(c.lib.db, covers.last, coversAt, c.changes.covers)
   })
   const buscarTapas = () => {
     const cv = nuevas(), desde = new Date().toISOString()
@@ -115,6 +119,7 @@ export function registerAlbums(c: Ctx) {
     const gone = replacedSince(c.lib.db, planAt)
     const items = gainChanges(plan).filter((c) => (!onlyWrong || wrong.has(c.id)) && !gone.has(c.id))
     c.changes.stageMany(items)
+    sumadoAMano(c.lib.db, { cambios: c.changes.armados }) // lo pediste vos en Volumen parejo: va en la barra de arriba
     return items.length
   })
 }

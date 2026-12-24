@@ -2,6 +2,7 @@
 // usuario, solo para los temas que no se identificaron por datos, MusicBrainz, Deezer, Discogs ni AcoustID. Manda 15
 // segundos de audio del medio del tema (en MP3 chico), nada más. Lo encontrado va a "para mirar a mano".
 import { spawn } from 'node:child_process'
+import { conFreno } from '../freno'
 import { ERR, KeyError, Polite, realFetch, type FetchFn } from './http'
 import { plainPunct } from './hits'
 
@@ -12,7 +13,7 @@ export interface AuddResult { artist: string; title: string; album: string | nul
 export function audioClip(ffmpeg: string, file: string, duration: number | null): Promise<Uint8Array | null> {
   const start = duration && duration > CLIP_SECONDS * 2 ? Math.floor(duration / 2 - CLIP_SECONDS / 2) : 0
   return new Promise((resolve) => {
-    const p = spawn(ffmpeg, ['-v', 'error', '-nostdin', '-ss', String(start), '-t', String(CLIP_SECONDS), '-i', file, '-vn', '-ac', '1', '-ar', '22050', '-b:a', '64k', '-f', 'mp3', 'pipe:1'], { windowsHide: true })
+    const p = spawn(ffmpeg, conFreno(['-v', 'error', '-nostdin', '-ss', String(start), '-t', String(CLIP_SECONDS), '-i', file, '-vn', '-ac', '1', '-ar', '22050', '-b:a', '64k', '-f', 'mp3', 'pipe:1']), { windowsHide: true })
     const chunks: Buffer[] = []
     p.stdout.on('data', (c: Buffer) => chunks.push(c))
     p.on('error', () => resolve(null))

@@ -5,7 +5,7 @@ import type { NotaDesde } from '../nota-mala'
 import type { AdvInspectResult, AnalysisQueueView, OpLogEntry } from './avanzado'
 import type { CollectionStats, RecentAlbum } from './stats'
 import type { AnalisisSoloApi, FlacNocheApi, AnalysisDetail, AnalysisInsights, AppState, CollectionKind, FolderAnalysis, Intensity, IntensityInfo, RootInfo, ScanStatus, TrackExtras, TrackField } from './library'
-import type { ApplyOptions, ApplyResult, EditableField, JournalBatch, MbProposal, MbStatus, PendingChange, SavedAction, TagAction, TidyProfileCount, TidyReport, TidyStep } from './tags'
+import type { ApplyResult, EditableField, JournalBatch, MbProposal, MbStatus, PendingChange, SavedAction, TagAction, TidyProfileCount, TidyReport, TidyStep } from './tags'
 import type { CleanPreview, MergePreview, ExportOptions, ExportPlan, ExportResult, FolderProposal, ImproveProposal, PlaylistKind, PlaylistNode, SmartRules } from './playlists'
 import type { DupGroup, OrganizeBatch, OrganizeOptions, OrganizePlan, OrganizeResult, PurgeResult, TrashBatch, TrashItem, TrashResult, TrashSummary, TrashUsage } from './cleanup'
 import type { InboxItem, ReplaceCompare, ReplaceOptions, ReplaceUndoResult, ReplacementEntry, WishGroup, WishStatus } from './quality'
@@ -67,10 +67,12 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   /** Forma de onda del tema (PNG blanco sobre transparente, como data URL): la barra de avance del reproductor. */
   waveform(trackId: number): Promise<string | null>
   /** Tapa chica (240 px, JPG como data URL) para mostrar muchas a la vez; null si el archivo no trae tapa. */
-  coverThumb(trackId: number): Promise<string | null>
+  coverThumb(trackId: number): Promise<string | null | undefined> // null: no trae tapa; undefined: no se pudo saber, se prueba más adelante
   /** Los últimos discos que sumaste a la Música (Inicio). */
   recentAlbums(limit: number): Promise<RecentAlbum[]>
   audioUrl(trackId: number): Promise<string>
+  /** PAILA cambió por dentro (tags, tapa) el tema que está sonando: hay que volver a cargarlo donde iba. */
+  onAudioCambio(cb: (trackId: number) => void): () => void
   /** Cambios pendientes de tags (ver core/changes.ts). Nada se escribe hasta applyChanges. */
   stageChange(trackIds: number[], field: EditableField, value: string | null): Promise<PendingChange[]>
   /** Corre una acción sobre estos temas (en este orden) y devuelve cuántos cambios propuso. */
@@ -303,9 +305,7 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   setIntensity(mode: Intensity): Promise<IntensityInfo>
   onIntensity(cb: (i: IntensityInfo) => void): () => void
   pendingChanges(): Promise<PendingChange[]>
-  discardChanges(ids?: number[]): Promise<PendingChange[]>
   tapaPendiente(changeId: number): Promise<string | null> // la tapa nueva de un cambio, chiquita (data URL)
-  applyChanges(ids?: number[], opts?: ApplyOptions): Promise<ApplyResult>
   changeBatches(): Promise<JournalBatch[]>
   undoBatch(batchId: number): Promise<ApplyResult>
   /** Historial único: todo lo que PAILA hizo sobre archivos, del más nuevo al más viejo. */

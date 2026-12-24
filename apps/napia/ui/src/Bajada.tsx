@@ -17,12 +17,13 @@ import { ResumenCalidad, TC } from './Calidad'
 import { ResumenFuentes } from './Fuentes'
 import { espacioTanda } from './espacio'
 import { FILTRO, falsa } from './grupos'
+import { ahoraFase } from './fase'
 import Temas from './Temas'
 
 /** Cómo se lleva un tema que no se bajó a «Buscar de otra forma». */
 const faltaDe = (t: TrackProgress): Pick<ParaReintentar['faltan'][number], 'estado' | 'detalle'> => t.calidad?.estado === 'sinMejor'
   ? { estado: 'sinMejor', detalle: TC.sinMejorSub(t.calidad.tuya?.que ?? t.calidad.tuya?.nota ?? '') }
-  : falsa(t) ? { estado: 'soloFalsa', detalle: TC.soloFalsaSub } : { estado: t.state as 'noEncontrado' | 'fallo', detalle: t.detail }
+  : falsa(t) ? { estado: 'soloFalsa', detalle: t.calidad?.motivo === 'noEsMusica' ? TC.soloNoMusicaSub : TC.soloFalsaSub } : { estado: t.state as 'noEncontrado' | 'fallo', detalle: t.detail }
 
 interface Props {
   tanda: TandaEstado
@@ -35,6 +36,8 @@ interface Props {
   onVerEnPaila: (folder: string) => void
   onReintentar: (p: ParaReintentar) => void
   onHistorial: () => void
+  /** Abre la ventana «Cuenta de Soulseek» (si Soulseek no aceptó la cuenta, o falta). */
+  onCuenta: () => void
   onRefresh: () => void
   /** El puerto según la última prueba (antes de bajar). */
   puerto: PuertoInfo | null
@@ -49,7 +52,7 @@ const gb = (b: number) => `${num(b / 1e9, { maximumFractionDigits: b < 1e10 ? 1 
 const norm = (p: string) => p.replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase()
 const vigila = (bandeja: string | null | undefined, folder: string | null | undefined) => !!bandeja && !!folder && (norm(folder) === norm(bandeja) || norm(folder).startsWith(norm(bandeja) + '/'))
 
-export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPaila, onVerEnPaila, onRefresh, puerto, onProbarPuerto, onFirewall, destino, onReintentar, onHistorial }: Props) {
+export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPaila, onVerEnPaila, onRefresh, puerto, onProbarPuerto, onFirewall, destino, onReintentar, onHistorial, onCuenta }: Props) {
   const confirmado = !!destino?.confirmado
   const [detalle, setDetalle] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -59,6 +62,8 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
   const items = tanda.items
   const list = items.length ? items : null
   const espera = items.filter((i) => i.estado === 'espera')
+  // con una sola lista su renglón ya dice el motivo: se repite solo si agrega algo (prueba de nuevo sola, o ya no)
+  const frenadaDiceAlgo = espera.length > 0 || !!tanda.frenada?.sigue || items.some((i) => i.estado === 'frenada' && i.problema !== tanda.frenada?.motivo)
   const terminadas = items.filter((i) => i.estado !== 'espera' && i.estado !== 'bajando')
   // cuántos temas se van a buscar: sin lo que ya está en PAILA (null: todavía no se sabe)
   const aBajar = espera.reduce((s, i) => s + (i.aBajar ?? i.list.tracks.length), 0)
@@ -99,7 +104,7 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
   const accionDe = (t: TrackProgress) => t.calidad?.tuya && t.calidad.estado !== 'reemplazado'
     ? <Boton size="sm" variant="ghost" onClick={() => void window.napia.verEnPaila('', `${t.artist} ${t.title}`)} title={T.verTuyaTip}>{T.verTuya}</Boton>
     : FILTRO.faltan(t) ? <Boton size="sm" variant="ghost" onClick={() => reintentar([t])} title={T.otraBusquedaTip}>{T.otraFormaUno}</Boton>
-      : (t.state === 'bajado' || t.calidad?.estado === 'reemplazado') && status?.folder ? <Boton size="sm" variant="ghost" onClick={() => void window.napia.verEnPaila(status.folder!)} title={T.verBajadoTip}>{T.verBajado}</Boton> : null
+      : ((t.state === 'bajado' && !t.faltaRevisar) || t.calidad?.estado === 'reemplazado') && status?.folder ? <Boton size="sm" variant="ghost" onClick={() => void window.napia.verEnPaila(status.folder!)} title={T.verBajadoTip}>{T.verBajado}</Boton> : null
   // la tanda: varias listas o una que ya pasó. El total suma lo terminado, lo que está bajando y lo que espera
   const enTanda = items.length > 1
   const vivo = status?.running ? status : null
@@ -135,11 +140,14 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
         {list && !ready && !running && <span className="muted">{T.faltaPreparar}</span>}
         {list && ready && nada && !running && <span className="muted">{T.yaEstanTodos(espera.length > 1)}</span>}
         {list && ready && !confirmado && !running && <span className="muted">{T.faltaConfirmar}</span>}
-        {running && <span><b>{T.esnifando}</b> <span className="muted">{T.minimizar}</span></span>}
+        {running && <span><b>{itemVivo?.carpeta?.fase ? ahoraFase(itemVivo.carpeta.fase) : T.esnifando}</b> <span className="muted">{T.minimizar}</span></span>}
       </div>
       {!running && espacio.noEntra && destino?.disco && <Aviso tone="atencion" style={{ marginTop: 'var(--sp-3)' }}>{T.noEntra(gb(espacio.ocupa), gb(destino.disco.libre!), destino.disco.raiz)}</Aviso>}
       {error && <Aviso tone="error" style={{ marginTop: 'var(--sp-3)' }}>{T.noArranco}{error}</Aviso>}
-      {tanda.frenada && !running && espera.length > 0 && <Aviso tone="atencion" style={{ marginTop: 'var(--sp-3)' }}>{T.tandaFrenada(tanda.frenada.motivo, espera.length)}</Aviso>}
+      {tanda.frenada && !running && frenadaDiceAlgo && <Aviso tone="atencion" style={{ marginTop: 'var(--sp-3)' }}>
+        {T.tandaFrenada(tanda.frenada.motivo, espera.length)}
+        {tanda.frenada.sigue && <> <button className="link" onClick={async () => onStatus(await window.napia.cancel())}>{T.noProbarMas}</button></>}
+      </Aviso>}
 
       {tandaTermino && (
         <Festejo imagen={logo} titulo={T.festejoTanda(bajadosTanda, n(items.length))}
@@ -148,7 +156,7 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
         </Festejo>
       )}
 
-      {status?.problem && <Aviso tone="error" style={{ marginTop: 'var(--sp-3)' }}>{status.problem.text}{(status.problem.kind === 'sinCuenta' || status.problem.kind === 'claveMal') && <> <button className="link" onClick={() => window.napia.openConfig()}>{T.abrirConfig}</button></>}</Aviso>}
+      {status?.problem && <Aviso tone="error" style={{ marginTop: 'var(--sp-3)' }}>{status.problem.text}{(status.problem.kind === 'sinCuenta' || status.problem.kind === 'claveMal') && <> <button className="link" onClick={onCuenta}>{T.abrirCuenta}</button></>}</Aviso>}
       {list && ready && status?.problem?.kind === 'noConecta' && <div style={{ marginTop: 'var(--sp-3)' }}><Puerto puerto={p} urgente onProbar={running ? undefined : onProbarPuerto} onFirewall={onFirewall} /></div>}
 
       {/* terminada una tanda de varias listas, el festejo de la tanda es el resumen: el detalle de la última lista (a veces la

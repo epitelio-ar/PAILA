@@ -18,7 +18,7 @@ describe('NAPIA: Bajar', () => {
   })
   it('lo que se suma avisa qué entró y se puede deshacer', () => {
     expect(buscar).toMatch(/T\.sumadaA\(/)
-    expect(buscar).toMatch(/sacarDeTanda\(sumada\.id\)/)
+    expect(buscar).toMatch(/for \(const id of sumada\.ids\) onTanda\(await window\.napia\.sacarDeTanda\(id\)\)/) // todas las que entraron, no solo la primera
   })
   it('el logo lleva al inicio: Buscar, arriba de todo, con foco en el buscador', () => {
     expect(barra).toMatch(/className="napia-logo" onClick=\{onInicio\}/)

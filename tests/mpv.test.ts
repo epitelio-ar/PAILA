@@ -244,4 +244,21 @@ describe.skipIf(!fs.existsSync(exe))('mpv de verdad (salida nula: no suena nada)
       expect(pos).toBeGreaterThanOrEqual(10.6) // el último pedido: 1 + 29/3
     } finally { await mpv.stop() }
   }, 30_000)
+
+  it('la pausa se conserva al soltar el archivo y volver a cargarlo, y la que se pide en el medio vale (soltarReproductor cuenta con eso)', async () => {
+    const wav = path.join(dir, 'pausa.wav')
+    execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '60', '-c:a', 'pcm_s16le', wav])
+    let listo = () => {}
+    const mpv = new Mpv(exe, (e) => { if (e.event === 'playback-restart') listo() }, () => {})
+    const cargar = async (...mas: unknown[]) => { const p = new Promise<void>((r) => { listo = r }); await mpv.command('loadfile', wav, 'replace', ...mas); await p }
+    const estado = async () => ({ pausa: await mpv.command('get_property', 'pause'), quieto: await mpv.command('get_property', 'core-idle') })
+    try {
+      await mpv.start('auto', { ao: 'null' })
+      await cargar(); await mpv.command('set_property', 'pause', true)
+      await mpv.command('stop'); await cargar(-1, 'start=20')
+      expect(await estado()).toEqual({ pausa: true, quieto: true })
+      await mpv.command('stop'); await mpv.command('set_property', 'pause', false); await cargar(-1, 'start=20')
+      expect(await estado()).toEqual({ pausa: false, quieto: false })
+    } finally { await mpv.stop() }
+  }, 30_000)
 })

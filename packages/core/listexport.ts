@@ -11,9 +11,9 @@ export interface ExportTrack { artist: string; title: string; album?: string | n
 /** Las comillas de adentro rompen el `s:"…"`: pasan a comillas simples. */
 const q = (s: string) => s.replace(/"/g, "'").replace(/\s+/g, ' ').trim()
 const cell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
-const unique = <T extends ExportTrack>(items: T[]) => {
+const unique = <T extends ExportTrack>(items: T[], porDisco = false) => {
   const seen = new Set<string>()
-  return items.filter((i) => { const k = `${i.artist}|${i.title}`.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true })
+  return items.filter((i) => { const k = `${i.artist}|${i.title}${porDisco ? `|${i.album ?? ''}` : ''}`.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true })
 }
 
 export function sockseekTxt(items: ExportTrack[]): string {
@@ -23,7 +23,9 @@ export function sockseekTxt(items: ExportTrack[]): string {
 
 /** Sin ninguna duración, sin la columna Length: con la celda vacía sockseek avisa "Couldn't parse track length" (y 0 o -1 filtran mal). */
 export function sockseekCsv(items: ExportTrack[]): string {
-  const list = unique(items).filter((i) => i.title.trim())
+  return filasCsv(unique(items).filter((i) => i.title.trim()))
+}
+function filasCsv(list: ExportTrack[]): string {
   const length = list.some((i) => i.duration != null)
   const rows = list.map((i) => [i.artist, i.title, i.album ?? '', ...(length ? [i.duration != null ? String(Math.round(i.duration)) : ''] : [])])
   return [['Artist', 'Title', 'Album', ...(length ? ['Length'] : [])], ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
@@ -40,14 +42,15 @@ export const OTRA_VERSION_COL = 'Other Version'
 /**
  * El CSV para NAPIA ("Bajar con NAPIA" de la lista «Faltan o suenan mal»): el de sockseek más la copia que ya tenés de cada tema que
  * viene a reemplazarse, para que NAPIA se quede solo con una claramente mejor (core/sockseek/calidad.ts). NAPIA lo lee y le
- * arma a sockseek su propio CSV; las celdas vacías son temas que no tenés.
+ * arma a sockseek su propio CSV; las celdas vacías son temas que no tenés. El mismo título de dos discos va dos veces: el del vivo no es el
+ * de estudio (D233).
  */
 const num = (v: number | null | undefined) => (v != null ? String(v) : '')
 
 export function napiaCsv(items: (ExportTrack & { tuya?: CopiaTuya | null; otraVersion?: boolean })[]): string {
-  const list = unique(items).filter((i) => i.title.trim())
+  const list = unique(items, true).filter((i) => i.title.trim())
   const otras = list.some((i) => i.otraVersion)
-  if (!list.some((i) => i.tuya) && !otras) return sockseekCsv(list)
+  if (!list.some((i) => i.tuya) && !otras) return filasCsv(list)
   const length = list.some((i) => i.duration != null)
   const rows = list.map((i) => [i.artist, i.title, i.album ?? '', ...(length ? [i.duration != null ? String(Math.round(i.duration)) : ''] : []),
     i.tuya?.nota ?? '', num(i.tuya?.kbps), i.tuya?.que ?? '', (i.tuya?.marcas ?? []).join(' '), num(i.tuya?.recortes), num(i.tuya?.lufs), num(i.tuya?.id), ...(otras ? [i.otraVersion ? 'yes' : ''] : [])])

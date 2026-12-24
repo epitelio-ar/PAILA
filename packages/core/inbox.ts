@@ -7,6 +7,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { visible, type Db } from './db'
 import { analyzePrints } from './analysis/analyze'
+import { SinAvance, vigilarAvance } from './sinavance'
+import { estaTomado, moveNoClobber, sacarTemporal } from './safefs'
 import { normalize } from './duplicates'
 import { matchByPrint, type MatchOptions, type PrintCandidate } from './printmatch'
 import { sameLength } from './soundmatch'
@@ -74,6 +76,20 @@ export interface WantedInfo {
   missing(): { id: number; artist: string; title: string; refRel: string | null; duration?: number | null }[]
 }
 
+/** Cada cuánto se vuelve a probar un ZIP que no se pudo abrir (roto, o su disco dejó de responder), si no cambió. */
+const ZIP_DE_NUEVO_MS = 30 * 60_000
+/** Lo que lleva abierto un ZIP: mientras crece, el tar no está colgado. */
+async function pesoDe(dir: string): Promise<string> {
+  const n = await fs.promises.readdir(dir, { recursive: true })
+  const pesos = await Promise.all(n.map(async (f) => (await fs.promises.stat(path.join(dir, f))).size))
+  return `${n.length}|${pesos.reduce((a, b) => a + b, 0)}`
+}
+
+/** Se listó todo menos los ZIP que no se pudieron abrir: `archivos` es el resto, que se usa igual. */
+export class ListaIncompleta extends Error {
+  constructor(readonly archivos: string[], readonly zips: { ruta: string; motivo: string }[]) { super(zips.map((z) => `${path.basename(z.ruta)}: ${z.motivo}`).join(' · ')) }
+}
+
 export type Match = InboxMatch & { kind: InboxMatchKind; sharedSeconds: number | null }
 export interface Identified {
   artist: string | null; title: string | null
@@ -99,9 +115,34 @@ export class Inbox {
 
   // ---------- qué archivos mirar ----------
 
-  /** Carpetas → sus audios (hasta 3 niveles, sin `usados/` ni `no-sirvió/`), ZIP → se abren en una carpeta de trabajo, archivos → tal cual. */
+  /** Los ZIP que se están abriendo (si se piden dos veces, se espera al mismo) y los que no se pudieron. */
+  private abriendo = new Map<string, Promise<void>>()
+  private noAbren = new Map<string, { hasta: number; motivo: string }>()
+
+  /**
+   * Abre un ZIP en `dest`. Se abre en otra carpeta al lado, que recién con todo afuera pasa a llamarse `dest`: si se corta o el ZIP está
+   * roto, `dest` no existe y nadie toma por completo lo que quedó a medias (faltarían temas sin que nada lo diga).
+   */
+  private async abrirZip(zip: string, dest: string): Promise<void> {
+    const parcial = `${dest}.abriendo`
+    try {
+      fs.rmSync(parcial, { recursive: true, force: true })
+      fs.mkdirSync(parcial, { recursive: true })
+      await new Promise<void>((resolve, reject) => {
+        const p = execFile(TAR, ['-xf', zip, '-C', parcial], { windowsHide: true }, (e, _o, err) => (v.corte ? reject(v.corte) : e ? reject(new Error(err.trim().split(/\r?\n/).pop() || e.message)) : resolve()))
+        const v = vigilarAvance(p, reject, () => pesoDe(parcial))
+      })
+      // recién escrita, el antivirus puede tenerla un instante
+      for (let i = 0; ; i++) try { moveNoClobber(parcial, dest); break } catch (e) { if (i >= 20 || !estaTomado(e)) throw e; await new Promise((r) => setTimeout(r, 100)) }
+    } catch (e) { sacarTemporal(parcial, 'abrir un ZIP de la Bandeja'); throw new Error(T.noZip((e as Error).message), { cause: e }) }
+  }
+
+  /**
+   * Carpetas → sus audios (hasta 3 niveles, sin `usados/` ni `no-sirvió/`), ZIP → se abren en una carpeta de trabajo, archivos → tal cual.
+   * Un ZIP que no se puede abrir no frena al resto: al final tira `ListaIncompleta`, con lo demás.
+   */
   async expand(paths: string[]): Promise<string[]> {
-    const out: string[] = []
+    const out: string[] = [], fallaron: { ruta: string; motivo: string }[] = []
     const visit = async (p: string, depth: number) => {
       if (out.length >= 800) return
       let st: fs.Stats
@@ -113,13 +154,22 @@ export class Inbox {
       } else if (path.extname(p).toLowerCase() === '.zip') {
         const dest = this.zipDir(p, st.size)
         if (!fs.existsSync(dest)) {
-          fs.mkdirSync(dest, { recursive: true })
-          await new Promise<void>((resolve, reject) => execFile(TAR, ['-xf', p, '-C', dest], { windowsHide: true }, (e) => (e ? reject(new Error(T.noZip(e.message))) : resolve())))
+          const clave = `${dest}|${st.mtimeMs}`, antes = this.noAbren.get(clave)
+          if (antes && Date.now() < antes.hasta) { fallaron.push({ ruta: p, motivo: antes.motivo }); return }
+          let yendo = this.abriendo.get(dest)
+          if (!yendo) this.abriendo.set(dest, yendo = this.abrirZip(p, dest).finally(() => this.abriendo.delete(dest)))
+          try { await yendo } catch (e) {
+            const motivo = (e as Error).message
+            this.noAbren.set(clave, { hasta: Date.now() + ZIP_DE_NUEVO_MS, motivo })
+            fallaron.push({ ruta: p, motivo })
+            return
+          }
         }
         await visit(dest, depth + 1)
       } else if (AUDIO_EXT.has(path.extname(p).slice(1).toLowerCase()) && !path.basename(p).startsWith('._')) out.push(p)
     }
     for (const p of paths) await visit(p, 0)
+    if (fallaron.length) throw new ListaIncompleta(out, fallaron)
     return out
   }
 
@@ -143,15 +193,26 @@ export class Inbox {
 
   /** El vistazo rápido (sin analizar la calidad): para lo arrastrado a la ventana. */
   async inspect(paths: string[], opts: { includeIgnored?: boolean } = {}): Promise<InboxItem[]> {
-    const files = (await this.expand(paths)).filter((f) => opts.includeIgnored || !this.ignored(f))
     const out: InboxItem[] = []
+    const lista = await this.expand(paths).catch((e: unknown) => {
+      if (!(e instanceof ListaIncompleta) || !e.archivos.length) throw e
+      for (const z of e.zips) out.push({ path: z.ruta, name: path.basename(z.ruta), ext: 'zip', size: fs.statSync(z.ruta, { throwIfNoEntry: false })?.size ?? 0, kbps: null, sampleRate: null, duration: null, codec: null, artist: null, title: null, match: null, looksBetter: null, note: z.motivo })
+      return e.archivos
+    })
+    const files = lista.filter((f) => opts.includeIgnored || !this.ignored(f))
     let sounded = 0
     for (const file of files) {
       const ext = path.extname(file).slice(1).toLowerCase()
       let m: ProbeResult | null = null
       let note: string | null = null
-      try { m = await probe(this.ffprobe, file) } catch (e) { note = T.noLeer((e as Error).message) }
-      const id = m ? await this.identify(file, m, { bySound: sounded++ < MAX_BY_SOUND }) : null
+      let id: Identified | null = null
+      try {
+        m = await probe(this.ffprobe, file)
+        id = await this.identify(file, m, { bySound: sounded++ < MAX_BY_SOUND })
+      } catch (e) {
+        if (m && !(e instanceof SinAvance)) throw e // leído bien: lo que falló es otra cosa
+        note = T.noLeer((e as Error).message)
+      }
       // lo que no es el mismo audio ni "probable" no se ofrece para reemplazar desde acá: queda la nota
       const match = id?.match && (id.match.kind === 'mismo' || id.match.kind === 'probable') ? id.match : null
       const item: InboxItem = {
@@ -233,14 +294,14 @@ export class Inbox {
     return hits.sort((a, b) => (RANK[b.grade ?? ''] ?? 6) - (RANK[a.grade ?? ''] ?? 6))[0]
   }
 
-  /** La huella acústica de un archivo de afuera (la pasada liviana, ~0,3 s; guardada mientras no cambie), o null. */
+  /** La huella acústica de un archivo de afuera (la pasada liviana, ~0,3 s; guardada mientras no cambie), o null. Tira `SinAvance` si dejó de responder. */
   private async printOf(file: string, channels: number | null): Promise<string | null> {
     if (!this.ffmpeg) return null
     const st = fs.statSync(file)
     const key = `${file}|${st.size}|${st.mtimeMs}`
     let cp = this.printCache.get(key)
     if (cp === undefined) {
-      try { cp = (await analyzePrints({ ffmpeg: this.ffmpeg, file, channels })).chromaprint } catch (e) { anotarFalla('Bandeja: sacar la huella del sonido de un archivo', e); cp = null }
+      try { cp = (await analyzePrints({ ffmpeg: this.ffmpeg, file, channels })).chromaprint } catch (e) { if (e instanceof SinAvance) throw e; anotarFalla('Bandeja: sacar la huella del sonido de un archivo', e); cp = null }
       this.printCache.set(key, cp)
     }
     return cp

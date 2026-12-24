@@ -117,16 +117,22 @@ export function armarRepetidos(db: Db) {
  */
 export function armarCarpetas(d: Pick<ArmarDeps, 'db' | 'organizer'>, hecho?: OrganizePlan): OrganizePlan | null {
   const { db } = d
-  const aceptados = new Map(propuestas(db, 'mover').filter((p) => p.dato.choque).map((p) => [p.fileId, p.dato.choque!]))
-  sacarPropuestas(db, { tipo: 'mover' })
-  if (modoCarpetas(db) !== 'regla') return null
+  const habia = propuestas(db, 'mover')
+  const aceptados = new Map(habia.filter((p) => p.dato.choque).map((p) => [p.fileId, p.dato.choque!]))
+  if (modoCarpetas(db) !== 'regla') { sacarPropuestas(db, { tipo: 'mover' }); return null }
   const plan = hecho ?? planOrdenar(d)
   const choca = new Map((plan.clashes ?? []).map((c) => [c.fileId, c.with]))
-  proponerMover(db, plan.moves.filter((m) => !choca.has(m.fileId) || aceptados.has(m.fileId))
-    .map((m) => (choca.has(m.fileId) ? { ...m, choque: choca.get(m.fileId) } : m)))
+  const van: Parameters<typeof proponerMover>[1] = plan.moves.filter((m) => !choca.has(m.fileId) || aceptados.has(m.fileId))
+    .map((m) => (choca.has(m.fileId) ? { ...m, choque: choca.get(m.fileId) } : m))
   // los stems sueltos de otro programa, a «Stems (PAILA)» (Organizar los saltea: no tienen artista ni título)
   const yaVan = new Set(plan.moves.map((m) => m.fileId))
-  proponerMover(db, stemsSueltos(db).filter((m) => !yaVan.has(m.fileId)))
+  van.push(...stemsSueltos(db).filter((m) => !yaVan.has(m.fileId)))
+  // Lo que ya no se mueve sale; lo demás se anota sobre su mismo renglón. Antes se borraba todo y se anotaba de nuevo: ahora que lo
+  // elegido a mano va atado al renglón (core/revision-apagados.ts), eso le sacaba la marca a lo sumado en Organizar con solo pasar
+  // por Ordenar. Así la conserva lo que sigue yendo al mismo lugar, y la pierde lo que cambió de lugar (ya no es lo que se eligió).
+  const siguen = new Set(van.map((m) => m.fileId))
+  sacarPropuestas(db, { ids: habia.filter((p) => !siguen.has(p.fileId)).map((p) => p.id) })
+  proponerMover(db, van)
   return plan
 }
 

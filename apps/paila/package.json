@@ -1,7 +1,7 @@
 {
   "name": "paila",
   "productName": "PAILA",
-  "version": "1.1.9",
+  "version": "1.1.14",
   "description": "Ver, ordenar y mejorar tu biblioteca de música. Para cualquiera con mucha música, con funciones extra para DJs.",
   "license": "AGPL-3.0-or-later",
   "private": true,
@@ -28,7 +28,7 @@
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.6",
     "@vitejs/plugin-react": "5.2.0",
-    "electron": "45.7.0",
+    "electron": "45.8.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "5.0.0",
     "react": "19.3.0",

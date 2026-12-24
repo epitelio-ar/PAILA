@@ -7,9 +7,10 @@ import { ponerIdioma, type Idioma } from '@paila/shared/idioma'
 import type { OrganizeOptions } from '@paila/shared/types'
 import type { Db } from './db'
 import { Organizer } from './organizer'
+import type { Futuro } from './organizer-futuro'
 
 /** La base, la carpeta de cada raíz conectada (por id), el idioma, la regla, si va sobre cómo van a quedar y los que no se mueven. */
-export interface PlanJob { file: string; roots: Record<number, string>; idioma: Idioma; opts: OrganizeOptions; futuro: boolean; quietos?: number[] }
+export interface PlanJob { file: string; roots: Record<number, string>; idioma: Idioma; opts: OrganizeOptions; futuro: Futuro; quietos?: number[] }
 
 const job = workerData as PlanJob
 try {

@@ -2,6 +2,7 @@
 // pasada a otras velocidades donde no reconoce nada, el segundo de entrada de cada tema y lo que no está en la biblioteca
 // por internet (AcoustID con la huella del tramo; el reconocedor opcional con un fragmento). No toca la base.
 import { spawn } from 'node:child_process'
+import { conFreno } from './freno'
 import { encodeFingerprint } from './analysis/chromaprint'
 import type { LibraryPrints } from './soundindex-base'
 import { FRAMES_PER_SECOND, MIN_CONTRAST, bestAlignment } from './soundmatch'
@@ -172,7 +173,7 @@ export async function recognizeGaps(entries: TrackInSet[], fp: Uint32Array, path
 /** 15 s del set desde el segundo `start`, en MP3 mono chico (para el reconocedor). */
 export function clipAt(ffmpeg: string, file: string, start: number): Promise<Uint8Array | null> {
   return new Promise((resolve) => {
-    const p = spawn(ffmpeg, ['-v', 'error', '-nostdin', '-ss', String(Math.max(0, Math.floor(start))), '-t', '15', '-i', file, '-vn', '-ac', '1', '-ar', '22050', '-b:a', '64k', '-f', 'mp3', 'pipe:1'], { windowsHide: true })
+    const p = spawn(ffmpeg, conFreno(['-v', 'error', '-nostdin', '-ss', String(Math.max(0, Math.floor(start))), '-t', '15', '-i', file, '-vn', '-ac', '1', '-ar', '22050', '-b:a', '64k', '-f', 'mp3', 'pipe:1']), { windowsHide: true })
     const chunks: Buffer[] = []
     p.stdout.on('data', (c: Buffer) => chunks.push(c))
     p.on('error', () => resolve(null))

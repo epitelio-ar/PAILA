@@ -1,5 +1,5 @@
 // La tarjeta "Para hacer" del Inicio: lo que conviene hacer para que PAILA no junte cosas de más (qué renglones van: ParaHacer.lista.ts).
-// Cada renglón con su botón de un clic y, arriba, cuánto lugar se liberaría. Si no hay nada, no se muestra.
+// Cada renglón con su botón de un clic y, arriba, cuánto lugar se liberaría sin perder nada. Si no hay nada, no se muestra.
 import { useEffect, useState } from 'react'
 import type { BackupInfo, ScanStatus, UpdateState } from '@paila/shared/types'
 import { Boton, Caja, Pildora, Rico } from '@paila/diseno'
@@ -8,7 +8,7 @@ import { Icon } from './icons'
 import { bytes } from './format'
 import { irASeccion, type PageKey } from './nav'
 import { verVersionNueva } from './UpdateNotice'
-import { pedirVaciar, usePapelera } from './papelera'
+import { pedirVaciar, useLibrePapelera, usePapelera } from './papelera'
 import { verCambios } from './ChangesBar'
 import { paraHacer, type Accion } from './ParaHacer.lista'
 
@@ -33,6 +33,7 @@ const leerCarpetaOk = () => { try { return localStorage.getItem(CARPETA_OK) === 
 
 export default function ParaHacer({ pendientes, scan, onGo }: { pendientes: number; scan: ScanStatus; onGo: (p: PageKey) => void }) {
   const papelera = usePapelera()
+  const papeleraLibre = useLibrePapelera(papelera) // lo que se borra sin perder nada: se calcula una vez por estado de la papelera
   const [respaldos, setRespaldos] = useState<BackupInfo[] | null>(null)
   const [carpeta, setCarpeta] = useState<string | null | undefined>(undefined)
   const [version, setVersion] = useState<UpdateState | null>(null)
@@ -47,7 +48,7 @@ export default function ParaHacer({ pendientes, scan, onGo }: { pendientes: numb
     return window.paila.onUpdates(setVersion)
   }, [])
 
-  const filas = paraHacer({ papelera, respaldos, carpetaRespaldos: carpeta, carpetaOk, pendientes, scan, version })
+  const filas = paraHacer({ papelera, papeleraLibre, respaldos, carpetaRespaldos: carpeta, carpetaOk, pendientes, scan, version })
   if (!filas.length) return null
   const libera = filas.reduce((a, f) => a + f.libera, 0)
 

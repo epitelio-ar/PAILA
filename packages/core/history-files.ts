@@ -1,27 +1,25 @@
 // Las tandas del Historial (core/history.ts) que salen de los registros de cada módulo: tags, nombres, extensiones y
 // tapas (journal), la papelera (trash_log) y el organizador con la limpieza de Espacio (moves_log). Solo lectura. Lo de una carpeta que
-// sacaste de PAILA queda afuera: no frena el resto (antes decía "el disco no está conectado") y deshacer lo deja como está.
+// sacaste de PAILA queda afuera: no frena el resto (antes decía "el disco no está conectado") y deshacer lo deja como está. La tanda
+// que es ENTERA de esa carpeta no se puede deshacer (lo dice) y es `agotada`: no frena a su Aplicar ni a «Volver a como estaba».
+// Lo que se borró para siempre tampoco frena ni es una falla (D229): lo que la tanda mandó a la papelera y se vació se cuenta en
+// `borrados`; lo de un tema que se borró después no vuelve (menos el cover.jpg de su carpeta, que es de la carpeta y no del tema:
+// core/changes-tapa.ts); y la tanda a la que no le queda otra cosa es `agotada`.
 import type { Db } from './db'
+import { temasBorrados } from './borrados'
 import { sameButExtension } from './organizer'
 import { purgedMsg } from './purge'
 import { commonDir } from './files'
-import { FIELD, FIELD_ORDER, H, archivos, bare, base, dirOf, joinY, temas, type Connected } from './history-text'
+import { FIELD, FIELD_ORDER, H, archivos, avisoDeParte, bare, base, dirOf, joinY, nombres, quitadas, temas, type Connected } from './history-text'
 import type { HistoryEntry } from '@paila/shared/types'
 import { movidosDespues } from './history-cadena'
 
-/** Las carpetas que sacaste de PAILA: número → nombre ("Temas De Un Amigo"). */
-export function quitadas(db: Db): Map<number, string> {
-  const rs = db.prepare('SELECT id, rel_path AS rel FROM roots WHERE removed_at IS NOT NULL').all() as { id: number; rel: string }[]
-  return new Map(rs.map((r) => [r.id, r.rel.split(/[\\/]/).filter(Boolean).pop() ?? r.rel]))
-}
-/** "«Temas De Un Amigo»" (o varias, con "y") de los números de carpeta que se pasan. */
-const nombres = (q: Map<number, string>, ids: Iterable<number | null>) => joinY([...new Set([...ids].filter((i): i is number => i != null && q.has(i)))].map((i) => `«${q.get(i)}»`))
 /** Los avisos, juntos (sin repetir). */
 const juntar = (...ns: (string | null)[]) => [...new Set(ns.filter((x): x is string => !!x))].join(' · ') || null
 
 // ---------- tags, nombres, extensiones y tapas (journal) ----------
 
-export function tagEntries(db: Db, connected: Connected): HistoryEntry[] {
+export function tagEntries(db: Db, connected: Connected, idos = temasBorrados(db)): HistoryEntry[] {
   const rows = db.prepare(
     `SELECT j.batch_id AS b, j.file_id AS fileId, j.rel_path AS rel, j.field, j.applied_at AS at, j.undone_at IS NOT NULL AS undone, f.root_id AS rootId
      FROM journal j LEFT JOIN files f ON f.id = j.file_id ORDER BY j.batch_id, j.id`,
@@ -44,18 +42,29 @@ export function tagEntries(db: Db, connected: Connected): HistoryEntry[] {
     else if (fields.length <= 3) summary = H.cambiaron(joinY(fields.map((f) => FIELD[f])), who)
     else summary = H.datos(fields.length, fields.slice(0, 3).map((f) => bare(FIELD[f])).join(', '), who)
 
-    const vivas = rs.filter((r) => !r.undone), fuera = vivas.filter((r) => r.rootId != null && q.has(r.rootId))
-    const live = vivas.filter((r) => !fuera.includes(r))
-    const soloFuera = !live.length && fuera.length > 0 && vivas.length === rs.length // nunca se deshizo nada: todo es de la carpeta quitada
-    const undone = live.length === 0 && !soloFuera
+    const esFuera = (r: (typeof rs)[number]) => r.rootId != null && q.has(r.rootId)
+    const vivas = rs.filter((r) => !r.undone), fuera = vivas.filter(esFuera)
+    // lo de un tema que después se borró para siempre no vuelve, y no frena lo de los demás (D229). El cover.jpg de su carpeta sí
+    // cuenta: es de la carpeta, no del tema, y deshacer lo repone ahí (core/changes-tapa.ts)
+    const ido = (r: (typeof rs)[number]) => idos.has(r.fileId) && r.field !== 'folderCover'
+    const borr = vivas.filter((r) => !esFuera(r) && ido(r))
+    const live = vivas.filter((r) => !esFuera(r) && !ido(r))
+    const hecho = vivas.length < rs.length // algo de la tanda ya se deshizo
+    const soloFuera = !live.length && !borr.length && fuera.length > 0 && !hecho // nunca se deshizo nada: todo es de la carpeta quitada
+    const agotada = !live.length && borr.length > 0 && !hecho // nunca se deshizo nada y lo que queda se borró para siempre
+    const undone = !live.length && !soloFuera && !agotada
+    const nb = new Set(borr.map((r) => r.fileId)).size
     let whyNot: string | null = null
     if (undone) whyNot = H.yaDeshizo
     else if (soloFuera) whyNot = H.carpetaQuitada(nombres(q, fuera.map((r) => r.rootId)))
+    else if (agotada) whyNot = H.temasBorrados(nb)
     else if (live.some((r) => r.rootId == null)) whyNot = H.yaNoEstan
     else if (live.some((r) => !connected(r.rootId!))) whyNot = H.discoTemas
     const n = new Set(fuera.map((r) => r.fileId)).size
-    const note = juntar(!undone && vivas.length < rs.length ? H.parteDeshecha : null, n && !soloFuera ? H.quedanFuera(n, nombres(q, fuera.map((r) => r.rootId))) : null)
-    out.push({ kind: 'tags', id: b, at: rs[0].at, files: files.size, summary, undone, canUndo: !whyNot, whyNot, note })
+    const note = juntar(!undone && hecho ? H.parteDeshecha : null, n && !soloFuera ? H.quedanFuera(n, nombres(q, fuera.map((r) => r.rootId))) : null, nb && !agotada ? H.algunosBorrados(nb) : null)
+    const e: HistoryEntry = { kind: 'tags', id: b, at: rs[0].at, files: files.size, summary, undone, canUndo: !whyNot, whyNot, note, ...(agotada || soloFuera ? { agotada: true } : {}) }
+    if (soloFuera) avisoDeParte.set(e, H.quedanFuera(n, nombres(q, fuera.map((r) => r.rootId))))
+    out.push(e)
   }
   return out
 }
@@ -65,7 +74,7 @@ export function tagEntries(db: Db, connected: Connected): HistoryEntry[] {
 export function trashEntries(db: Db, connected: Connected): HistoryEntry[] {
   const rows = db.prepare(
     `SELECT t.batch_id AS b, MIN(t.created_at) AS at, MIN(t.reason) AS reason, COUNT(*) AS n, SUM(t.restored_at IS NOT NULL) AS restored, SUM(t.restored_at IS NULL AND t.purged_at IS NOT NULL AND q.removed_at IS NULL) AS purged, MAX(t.purged_at) AS purgedAt,
-            MIN(t.orig_rel) AS rel, GROUP_CONCAT(DISTINCT CASE WHEN t.restored_at IS NULL AND q.removed_at IS NULL THEN f.root_id END) AS roots,
+            MIN(t.orig_rel) AS rel, GROUP_CONCAT(DISTINCT CASE WHEN t.restored_at IS NULL AND t.purged_at IS NULL AND q.removed_at IS NULL THEN f.root_id END) AS roots,
             SUM(t.restored_at IS NULL AND q.removed_at IS NOT NULL) AS fuera,
             GROUP_CONCAT(DISTINCT CASE WHEN t.restored_at IS NULL AND q.removed_at IS NOT NULL THEN f.root_id END) AS rootsFuera
      FROM trash_log t JOIN files f ON f.id = t.file_id LEFT JOIN roots q ON q.id = f.root_id GROUP BY t.batch_id`,
@@ -76,21 +85,24 @@ export function trashEntries(db: Db, connected: Connected): HistoryEntry[] {
   return rows.map((r) => {
     const why = r.reason ? ` (${r.reason.toLowerCase()})` : ''
     const summary = r.n === 1 ? H.mando(base(r.rel), why) : H.mandaron(r.n, why)
-    // lo de una carpeta quitada no cuenta: ni para restaurar ni para frenar el resto
-    const quedan = r.n - r.restored - r.fuera
+    // lo de una carpeta quitada no cuenta: ni para restaurar ni para frenar el resto. Y lo que se borró para siempre (se vació la
+    // papelera) tampoco: `vivos` es lo que todavía se puede traer (D229)
+    const quedan = r.n - r.restored - r.fuera, vivos = quedan - r.purged
     const soloFuera = r.fuera > 0 && quedan === 0 && r.restored === 0
-    const undone = r.restored === r.n || (r.fuera > 0 && quedan === 0 && !soloFuera)
+    const agotada = r.purged > 0 && vivos === 0 && r.restored === 0 // nunca volvió nada y lo que quedaba se borró para siempre
+    const undone = vivos === 0 && !soloFuera && !agotada // volvió todo, o todo menos lo borrado y lo de la carpeta quitada
     const lasQuitadas = nombres(q, (r.rootsFuera ?? '').split(',').filter(Boolean).map(Number))
-    const whyNot = undone ? H.yaRestauro : soloFuera ? H.carpetaQuitada(lasQuitadas) : r.purged >= quedan ? purgedMsg(r.purgedAt!) : offline(r.roots) ? H.discoTemas : null
-    const note = juntar(!undone && r.purged > 0 && r.purged < quedan ? H.noRestaurables(r.purged) : !undone && r.restored > 0 ? H.yaRestaurados(r.restored) : null,
-      r.fuera && !soloFuera ? H.quedanFuera(r.fuera, lasQuitadas) : null)
-    return { kind: 'papelera' as const, id: r.b, at: r.at, files: r.n, summary, undone, canUndo: !whyNot, whyNot, note }
+    const whyNot = undone ? H.yaRestauro : soloFuera ? H.carpetaQuitada(lasQuitadas) : agotada ? purgedMsg(r.purgedAt!) : offline(r.roots) ? H.discoTemas : null
+    const note = juntar(!undone && r.restored > 0 ? H.yaRestaurados(r.restored) : null, r.fuera && !soloFuera ? H.quedanFuera(r.fuera, lasQuitadas) : null)
+    const e: HistoryEntry = { kind: 'papelera', id: r.b, at: r.at, files: r.n, summary, undone, canUndo: !whyNot, whyNot, note, ...(r.purged ? { borrados: r.purged } : {}), ...(agotada || soloFuera ? { agotada: true } : {}) }
+    if (soloFuera) avisoDeParte.set(e, H.quedanFuera(r.fuera, lasQuitadas))
+    return e
   })
 }
 
 // ---------- organizador y limpieza de Espacio (moves_log) ----------
 
-export function moveEntries(db: Db, connected: Connected): HistoryEntry[] {
+export function moveEntries(db: Db, connected: Connected, idos = temasBorrados(db)): HistoryEntry[] {
   const rows = db.prepare(
     `SELECT m.batch_id AS b, m.root_id AS rootId, m.file_id AS fileId, m.from_rel AS fromRel, m.to_rel AS toRel, m.created_at AS at, m.undone_at IS NOT NULL AS undone, m.purged_at AS purgedAt,
             f.rel_path AS nowRel, f.trashed_at IS NOT NULL AS trashed
@@ -113,22 +125,32 @@ export function moveEntries(db: Db, connected: Connected): HistoryEntry[] {
       if (extras) summary += H.acompanan(extras)
     }
     const vivas = rs.filter((r) => !r.undone), fuera = vivas.filter((r) => q.has(r.rootId))
-    const live = vivas.filter((r) => !q.has(r.rootId))
-    const soloFuera = !live.length && fuera.length > 0 && vivas.length === rs.length
-    const undone = live.length === 0 && !soloFuera
+    // lo que se borró para siempre no vuelve ni frena lo demás (D229): lo de Espacio que se vació de la papelera (`purgados`, lo
+    // borrado de esta tanda) y el tema que esta tanda movió y después se borró (`temasIdos`)
+    const temaIdo = (r: (typeof rs)[number]) => !r.purgedAt && r.fileId != null && idos.has(r.fileId)
+    const purgados = vivas.filter((r) => !q.has(r.rootId) && r.purgedAt), temasIdos = vivas.filter((r) => !q.has(r.rootId) && temaIdo(r))
+    const live = vivas.filter((r) => !q.has(r.rootId) && !r.purgedAt && !temaIdo(r))
+    const hecho = vivas.length < rs.length, nIdos = purgados.length + temasIdos.length
+    const soloFuera = !live.length && !nIdos && fuera.length > 0 && !hecho
+    const agotada = !live.length && nIdos > 0 && !hecho // nunca se deshizo nada y lo que queda se borró para siempre
+    const undone = !live.length && !soloFuera && !agotada
     // temas que después cambiaron de lugar o de nombre, o se mandaron a la papelera: esos quedan donde están
     const movidos = live.filter((r) => r.fileId != null && (r.nowRel == null || (r.nowRel !== r.toRel && !sameButExtension(r.nowRel, r.toRel)) || r.trashed))
     const moved = movidos.length
     let whyNot: string | null = null, note: string | null = null
     if (undone) whyNot = H.yaDeshizo
     else if (soloFuera) whyNot = H.carpetaQuitada(nombres(q, fuera.map((r) => r.rootId)))
-    else if (live.every((r) => r.purgedAt)) whyNot = purgedMsg(live[0].purgedAt!)
+    else if (agotada) whyNot = purgados.length ? purgedMsg(purgados[0].purgedAt!) : H.temasBorrados(temasIdos.length)
     else if (live.some((r) => !connected(r.rootId))) whyNot = H.discoArchivos
     else if (moved && moved === live.length) whyNot = H.todosCambiaron
     if (!whyNot && moved) note = H.algunosCambiaron(moved)
-    else if (!undone && vivas.length < rs.length) note = H.parteDeshecha
-    if (fuera.length && !soloFuera) note = juntar(note, H.quedanFuera(fuera.filter((r) => r.fileId != null).length || fuera.length, nombres(q, fuera.map((r) => r.rootId))))
-    const e: HistoryEntry = { kind: cleanup ? 'limpieza' : 'organizar', id: b, at: rs[0].at, files: rs.length, summary, undone, canUndo: !whyNot, whyNot, note }
+    else if (!undone && hecho) note = H.parteDeshecha
+    const aviso = fuera.length ? H.quedanFuera(fuera.filter((r) => r.fileId != null).length || fuera.length, nombres(q, fuera.map((r) => r.rootId))) : null
+    if (aviso && !soloFuera) note = juntar(note, aviso)
+    if (temasIdos.length && !agotada) note = juntar(note, H.algunosBorrados(temasIdos.length))
+    const e: HistoryEntry = { kind: cleanup ? 'limpieza' : 'organizar', id: b, at: rs[0].at, files: rs.length, summary, undone, canUndo: !whyNot, whyNot, note,
+      ...(purgados.length ? { borrados: purgados.length } : {}), ...(agotada || soloFuera ? { agotada: true } : {}) }
+    if (aviso && soloFuera) avisoDeParte.set(e, aviso)
     if (moved) movidosDespues.set(e, movidos.map((r) => r.fileId!)) // si los cambió una tanda de la cadena, vuelven antes (core/history-cadena.ts)
     out.push(e)
   }

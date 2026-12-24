@@ -3,10 +3,10 @@
 // 24 bits: la acapella y el instrumental (modo 'voz', SCNet; 'vozmax', el BS-RoFormer de anvuew) o voz, batería, bajo e instrumentales
 // (modo 'cuatro', SCNet con la limpieza del bajo). No toca la Música: escribe donde le digan (la carpeta de trabajo de stems/separar.ts).
 import path from 'node:path'
-import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { STEMS_RATE, type Stereo } from '../analysis/stems'
-import { lowPriority } from '../lowpriority'
+import { motivo } from '../freno'
+import { lanzarFfmpeg } from '../sinavance'
 import { MODELO_DE } from './modelo'
 import { LIMPIAR_BAJO, limpiarBajo } from './limpieza'
 import { scnetSeparate } from './scnet'
@@ -71,15 +71,14 @@ export async function loadModelo(dir: string, modo: StemsModo, threads: number):
 export function decodeStereo(ffmpeg: string, file: string, tramo?: { desde: number; dur: number }): Promise<Stereo> {
   return new Promise((ok, mal) => {
     const corte = tramo ? ['-ss', String(tramo.desde), '-t', String(tramo.dur)] : []
-    const p = spawn(ffmpeg, ['-v', 'error', ...corte, '-i', file, '-map', '0:a:0', '-f', 'f32le', '-ac', '2', '-ar', String(STEMS_RATE), '-'], { windowsHide: true })
-    lowPriority(p.pid)
+    const p = lanzarFfmpeg(ffmpeg, ['-v', 'error', ...corte, '-i', file, '-map', '0:a:0', '-f', 'f32le', '-ac', '2', '-ar', String(STEMS_RATE), '-'], mal)
     const partes: Buffer[] = []
     let err = ''
     p.stdout.on('data', (d: Buffer) => partes.push(d))
     p.stderr.on('data', (d: Buffer) => { err += d })
     p.on('error', (e) => mal(new Error(T.noSeLee(e.message))))
     p.on('close', (c) => {
-      if (c) return mal(new Error(T.noSeLee(err.trim().split('\n').pop() || String(c))))
+      if (c) return mal(new Error(T.noSeLee(motivo(err, String(c)))))
       const b = Buffer.concat(partes), n = Math.floor(b.length / 8)
       const f = new Float32Array(b.buffer, b.byteOffset, n * 2)
       const L = new Float32Array(n), R = new Float32Array(n)

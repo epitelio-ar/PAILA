@@ -49,8 +49,24 @@ export interface TandaItem {
 export interface TandaEstado {
   items: TandaItem[]
   /** La tanda se paró (un problema o la cortaste): las que faltan siguen en espera hasta que aprietes "Seguir". */
-  frenada: { motivo: string } | null
+  /** `sigue`: la lista que va a volver a probar sola al rato (se frenó por la conexión: reanudar.ts). */
+  frenada: { motivo: string; sigue?: string } | null
+  /**
+   * Cuántas veces NAPIA le sumó algo al historial desde que abrió: la pantalla lo vuelve a leer solo cuando este número cambia
+   * (antes lo releía entero con cada aviso de la tanda, casi 1 MB en una PC con mucho bajado: E177, 22/12).
+   */
+  historial?: number
+  /** Los datos de NAPIA que ahora no se dejan leer o guardar, para decirlo arriba (sin el dato o vacío: todo bien). */
+  datos?: AvisoDatos[]
+  /** Cambia si los ajustes estaban tomados al abrir y recién ahora se leyeron: la pantalla los vuelve a pedir. */
+  ajustes?: number
 }
+
+/**
+ * Qué pasa con unos datos de NAPIA (core/datos/archivo-cuidado.ts). `espera`: otro programa los tiene tomados y lo nuevo espera al
+ * lado; `sinGuardar`: lo nuevo tampoco se pudo dejar al lado; `roto`: no se entendían, quedaron en `aparte` y se empezó de nuevo.
+ */
+export interface AvisoDatos { que: 'ajustes' | 'listas' | 'historial' | 'memoria'; pasa: 'espera' | 'sinGuardar' | 'roto'; aparte?: string }
 
 /** Por qué no llegó un tema: nadie lo tiene, no se pudo bajar, solo se encontró en calidad falsa o no apareció uno mejor que el tuyo. */
 export type EstadoFalta = 'noEncontrado' | 'fallo' | 'soloFalsa' | 'sinMejor'

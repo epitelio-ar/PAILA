@@ -5,13 +5,19 @@ import { albumGroups, type AlbumGroup } from './albums'
 import { AlbumSources, type Edition, type Tracklist } from './albumsources'
 import { decide, evaluate, pickCandidates } from './albumcheck'
 import type { Wanted } from './wanted'
-import type { AlbumReport, AlbumsSummary } from '@paila/shared/types'
+import { sinLoQueTenes } from './falta-del-disco'
+import { leFaltanTemas, type AlbumReport, type AlbumsSummary } from '@paila/shared/types'
 import { Cancelado, Seguidas, conCorte, motivoDeCorte } from './online/motor'
 import type { Avance } from './online/avance'
 import { tr } from '@paila/shared/idioma'
 
 /** Para revisar si un disco está completo hacen falta por lo menos 3 temas juntos. */
 export const MIN_CHECK = 3
+
+const ORDEN: Record<AlbumReport['status'], number> = { elegir: 0, faltan: 1, no_encontrado: 2, sin_buscar: 3, completo: 4, ignorado: 5 }
+const orden = (r: AlbumReport) => (leFaltanTemas(r) ? Math.min(ORDEN[r.status], ORDEN.faltan) : ORDEN[r.status])
+/** Primero lo que pide algo de vos: elegir la edición y los que les faltan temas. */
+export const porEstado = (a: AlbumReport, b: AlbumReport): number => orden(a) - orden(b) || a.artist.localeCompare(b.artist, 'es') || a.album.localeCompare(b.album, 'es')
 
 export class AlbumCheck {
   constructor(private db: Db, readonly sources: AlbumSources) {}
@@ -57,8 +63,7 @@ export class AlbumCheck {
   }
   private informe(g: AlbumGroup, ch: Map<string, string>): AlbumReport { const c = ch.get(g.key) ?? null; const { lists, searched } = this.cachedLists(g, c); return decide(g, lists, c, searched) }
   private armar(reports: AlbumReport[], skipped: number): AlbumsSummary {
-    const order: Record<AlbumReport['status'], number> = { elegir: 0, faltan: 1, no_encontrado: 2, sin_buscar: 3, completo: 4, ignorado: 5 }
-    reports.sort((a, b) => order[a.status] - order[b.status] || a.artist.localeCompare(b.artist, 'es') || a.album.localeCompare(b.album, 'es'))
+    reports.sort(porEstado)
     return { reports, skipped, discogs: this.sources.hasDiscogs, deezer: this.sources.hasDeezer }
   }
 
@@ -169,11 +174,12 @@ export class AlbumCheck {
 
   toWanted(wanted: Wanted, keys: string[], reports: AlbumReport[] = this.reportDe(keys)): number {
     const want = new Set(keys)
-    const before = (this.db.prepare('SELECT COUNT(*) AS n FROM wanted').get() as { n: number }).n
-    for (const r of reports) {
+    const abiertos = () => (this.db.prepare("SELECT COUNT(*) AS n FROM wanted WHERE status IN ('pendiente', 'pedido')").get() as { n: number }).n
+    const before = abiertos()
+    for (const r of sinLoQueTenes(this.db, reports)) {
       if (!want.has(r.key) || r.status !== 'faltan') continue
       for (const m of r.missing) wanted.addMissing(m.artist || r.artist, m.title, null, r.album)
     }
-    return (this.db.prepare('SELECT COUNT(*) AS n FROM wanted').get() as { n: number }).n - before
+    return abiertos() - before
   }
 }

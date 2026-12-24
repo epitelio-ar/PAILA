@@ -25,7 +25,7 @@ import { avisarClaves } from '../chequeo'
 import { cant, idioma, plural, textos } from '@paila/shared/idioma'
 import { borrarAjuste } from '@paila/core/datos/ajustes'
 import { agente } from '@paila/core/online/agente'
-import { abrir, sellar, sePuedeCifrar } from '@paila/core/datos/cofre'
+import { abrirGuardado, guardarSellado, sePuedeCifrar, type LugarSellado } from '@paila/core/datos/cofre'
 
 // lo que se ve: avisos de las claves, el nombre de la tarea y los títulos de las ventanas de archivos. El nombre del archivo
 // que se exporta ("diccionario-de-artistas.json") queda igual: lo crea PAILA.
@@ -63,23 +63,35 @@ export function registerOnline(c: Ctx) {
   const ua = agente('PAILA', app.getVersion())
   const dict = new ArtistDict(c.lib.db)
 
-  // ---- claves: cifradas con la cuenta del sistema (safeStorage, con las funciones nuevas: core/datos/cofre.ts); si no se puede
-  // cifrar, se guardan tal cual en la base local. Se abren una vez al arrancar y quedan en memoria: las pantallas y las tareas
-  // las piden sin esperar. `c.clavesListas` dice cuándo terminó de abrirlas.
+  // ---- claves: cifradas con la cuenta del sistema (safeStorage, con las funciones nuevas: core/datos/cofre.ts). Se abren una vez
+  // al arrancar y quedan en memoria: las pantallas y las tareas las piden sin esperar. `c.clavesListas` dice cuándo terminó.
+  // Nunca se escriben sin cifrar (E153, 22/12): si el sistema no deja cifrar, la clave no va a la base (ni a sus respaldos), vale
+  // hasta cerrar PAILA y la pantalla lo dice (`secure` en false). Una que quedó sin cifrar de antes se saca de la base al abrirla.
   const abiertas = new Map<string, string | null>()
+  /** Las claves que en esta sesión valen solo en memoria: no se pudieron cifrar. */
+  const soloMemoria = new Set<string>()
   let cifra = false
   const SERVICIOS = ['discogs', 'acoustid', 'acoustidUser', 'audd'] as const
+  const lugar = (k: string): LugarSellado => ({ leer: () => c.setting(k), guardar: (s) => c.setSetting(k, s), sacar: () => borrarAjuste(c.lib.db, k) })
   const cargar = async () => {
     cifra = await sePuedeCifrar(safeStorage)
     for (const s of SERVICIOS) {
-      const r = await abrir(safeStorage, c.setting(K[s]))
-      abiertas.set(K[s], r.valor)
-      if (r.guardarDeNuevo) c.setSetting(K[s], r.guardarDeNuevo) // cambió la llave del sistema o antes no se podía cifrar
+      // lo que cambió de llave se vuelve a guardar; lo que estaba sin cifrar y no se puede cifrar sale de la base (cofre.ts)
+      // de a una: si una no se pudo leer o abrir, las demás se cargan igual
+      try {
+        const r = await abrirGuardado(safeStorage, lugar(K[s]))
+        abiertas.set(K[s], r.valor)
+        if (r.soloMemoria) soloMemoria.add(K[s])
+      } catch { abiertas.set(K[s], null) }
     }
   }
   const listo = cargar().catch(() => { /* sin claves: como si no hubiera ninguna */ })
   c.clavesListas = listo
-  const guardar = async (k: string, v: string) => { c.setSetting(k, await sellar(safeStorage, v)); abiertas.set(k, v) }
+  const guardar = async (k: string, v: string) => {
+    // sin cifrado no se guarda nada, y tampoco queda la de antes
+    if (await guardarSellado(safeStorage, lugar(k), v)) soloMemoria.delete(k); else soloMemoria.add(k)
+    abiertas.set(k, v)
+  }
   const open = (k: string): string | null => abiertas.get(k) ?? null
   const own = {
     discogs: (): DiscogsKey | null => { const v = open(K.discogs); try { return v ? JSON.parse(v) as DiscogsKey : null } catch { return null } },
@@ -106,7 +118,7 @@ export function registerOnline(c: Ctx) {
     const acoustid: KeyStatus = { own: !!own.acoustid(), builtIn: !!BUILT_IN.acoustid, test: lastTest('acoustid') }
     const acoustidUser: KeyStatus = { own: !!own.acoustidUser(), builtIn: false, test: lastTest('acoustidUser') }
     const audd: KeyStatus = { own: !!own.audd(), builtIn: false, test: lastTest('audd') }
-    return { discogs, acoustid, acoustidUser, acoustidFalta: faltaClaveUsuario(appAcoustid(), own.acoustidUser()), audd, deezer: useDeezer(), auddOn: useAudd(), secure: cifra }
+    return { discogs, acoustid, acoustidUser, acoustidFalta: faltaClaveUsuario(appAcoustid(), own.acoustidUser()), audd, deezer: useDeezer(), auddOn: useAudd(), secure: cifra && !soloMemoria.size }
   }
   const clearTest = (s: KeyService) => borrarAjuste(c.lib.db, K.test(s))
 
@@ -114,7 +126,7 @@ export function registerOnline(c: Ctx) {
   pedido('online:setKey', async (_e, s: KeyService, v: DiscogsKeyInput | string | null) => {
     await listo
     clearTest(s)
-    if (v == null) { borrarAjuste(c.lib.db, K[s]); abiertas.set(K[s], null); return status() }
+    if (v == null) { borrarAjuste(c.lib.db, K[s]); abiertas.set(K[s], null); soloMemoria.delete(K[s]); return status() }
     if (s === 'acoustid' || s === 'acoustidUser' || s === 'audd') {
       const k = String(v).trim()
       if (!/^[\w-]{6,64}$/.test(k)) throw new Error(s === 'audd' ? T.claveAudd : s === 'acoustidUser' ? T.claveAcoustidUsuario : T.claveAcoustid)

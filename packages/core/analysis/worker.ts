@@ -2,6 +2,7 @@
 // (mediciones) o como proceso de Electron (la app, con prioridad baja): ver core/analysis/pool.ts.
 import { parentPort } from 'node:worker_threads'
 import { analyzeFile, analyzePrecise, analyzePrints } from './analyze'
+import { SinAvance } from '../sinavance'
 import { analyzeSilence } from './silence'
 import { analyzeStyle } from './effnetrun'
 import type { WorkerMsg } from './pool'
@@ -20,7 +21,7 @@ async function handle(m: WorkerMsg, reply: (r: unknown) => void) {
       : m.type === 'silence' ? await analyzeSilence(m.job) : m.type === 'style' ? await analyzeStyle(m.job) : await analyzeFile(m.job)
     reply({ ok: true, result, mb: mb() })
   } catch (e) {
-    reply({ ok: false, error: (e as Error).message, mb: mb() })
+    reply({ ok: false, error: (e as Error).message, sinAvance: e instanceof SinAvance, mb: mb() })
   }
 }
 

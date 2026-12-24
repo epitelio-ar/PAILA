@@ -2,17 +2,18 @@
 // tanda ("Después, se cambió la tapa de 17 temas. ¿Deshago las dos?"), y el resultado. Lo usan History.tsx y HistoryVolver.tsx.
 import type { HistoryEntry, HistoryUndoResult } from '@paila/shared/types'
 import { cant, fechaHora, lista, num, textos } from '@paila/shared/idioma'
+import { noVolvieron } from './noVuelven'
 
 export const X = textos({
   // la etiqueta de la tanda en el Historial: «Aplicar» en verde parecía un botón al lado de «Aplicaste…» (pasada de diseño, 13/12)
   aplicar: { es: 'Aplicado', en: 'Applied' },
   aplicarAyuda: {
-    es: 'Todo lo que aplicaste junto con el botón Aplicar: lo que fue a la papelera, los nombres y tags, lo movido y las tapas. Se deshace todo junto, al revés de como se aplicó',
-    en: 'Everything you applied together with the Apply button: what went to the trash, names and tags, what was moved and the covers. It is undone all together, in reverse order',
+    es: 'Todo lo que aplicaste junto con el botón Aplicar: lo que fue a la papelera, los nombres y tags, lo movido y las tapas. Se deshace todo junto, al revés de como se aplicó. Lo que se haya borrado para siempre no vuelve',
+    en: "Everything you applied together with the Apply button: what went to the trash, names and tags, what was moved and the covers. It is undone all together, in reverse order. Whatever was deleted for good doesn't come back",
   },
   cAplicar: {
-    es: 'Se deshace todo junto, al revés de como se aplicó: las tapas, lo movido, los nombres y tags y lo que fue a la papelera. Las carpetas que creó PAILA y quedan vacías se sacan, y la tapa que puso va a la papelera.',
-    en: 'It is all undone together, in reverse order: the covers, what was moved, names and tags and what went to the trash. The folders PAILA created that end up empty are removed, and the cover it added goes to the trash.',
+    es: 'Se deshace todo junto, al revés de como se aplicó: las tapas, lo movido, los nombres y tags y lo que siga en la papelera. Las carpetas que creó PAILA y quedan vacías se sacan, y la tapa que puso va a la papelera.',
+    en: 'It is all undone together, in reverse order: the covers, what was moved, names and tags and what is still in the trash. The folders PAILA created that end up empty are removed, and the cover it added goes to the trash.',
   },
   deshacerCon: { es: (k: number) => `Deshacer esta y ${k === 1 ? 'la que vino después' : `las ${num(k)} que vinieron después`}`, en: (k: number) => `Undo this one and ${k === 1 ? 'the one after it' : `the ${num(k)} after it`}` },
   pregunta: {
@@ -43,5 +44,5 @@ export function AvisoCadena({ e, queHace }: { e: HistoryEntry; queHace: string }
   )
 }
 
-/** Lo que se agrega al resultado: cuántas tandas y las carpetas vacías que se sacaron. */
-export const extraResultado = (r: HistoryUndoResult) => `${r.tandas && r.tandas > 1 ? X.tandas(r.tandas) : ''}${r.carpetas ? X.carpetas(r.carpetas) : ''}`
+/** Lo que se agrega al resultado: cuántas tandas, las carpetas vacías que se sacaron y lo que no volvió (se borró para siempre). */
+export const extraResultado = (r: Pick<HistoryUndoResult, 'tandas' | 'carpetas' | 'borrados' | 'tapasSinCarpeta'>) => `${r.tandas && r.tandas > 1 ? X.tandas(r.tandas) : ''}${r.carpetas ? X.carpetas(r.carpetas) : ''}${noVolvieron(r)}`

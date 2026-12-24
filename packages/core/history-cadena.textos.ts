@@ -12,6 +12,8 @@ export const C = textos({
   pPapelera: { es: (n: number) => `${num(n)} a la papelera`, en: (n: number) => `${num(n)} to the trash` },
   pLimpieza: { es: (n: number) => `${cant(n, 'archivo que no es música', 'archivos que no son música')} a la papelera`, en: (n: number) => `${cant(n, "file that isn't music", "files that aren't music")} to the trash` },
   pComprimidos: { es: (n: number) => `${cant(n, 'comprimido ya abierto', 'comprimidos ya abiertos')} a la papelera`, en: (n: number) => `${cant(n, 'already opened archive', 'already opened archives')} to the trash` },
+  // lo que fue a la papelera en ese Aplicar y ya se borró para siempre (temas, archivos que no son música o comprimidos)
+  pBorrados: { es: (n: number) => `${cant(n, 'borrado', 'borrados')} para siempre`, en: (n: number) => `${num(n)} deleted for good` },
   pTags: { es: (n: number) => `${num(n)} de nombres y tags`, en: (n: number) => `${num(n)} names and tags` },
   pMover: { es: (n: number) => `${cant(n, 'tema movido', 'temas movidos')}`, en: (n: number) => `${cant(n, 'track moved', 'tracks moved')}` },
   pTapas: { es: (n: number) => `${cant(n, 'tapa', 'tapas')}`, en: (n: number) => `${cant(n, 'cover', 'covers')}` },
