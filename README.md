@@ -37,7 +37,7 @@ Also: duplicates by name and by how they sound, a map of what takes up your disk
 ## Download
 
 - **Windows 10 or 11** (64-bit): the installer or the portable version, in [Releases](https://github.com/epitelio-ar/PAILA/releases). The download is about 320 MB and the installed program takes about 1 GB (it brings its own ffmpeg, a player and the beat-grid model). It works offline; the internet is only for the features that need it.
-- **Mac** with an Apple chip (M1 or later) and macOS 13 or newer, **as a test version**: the `.dmg`, in [Releases](https://github.com/epitelio-ar/PAILA/releases). You need to allow it the first time ([how](#on-mac-the-first-time)).
+- **Mac** with macOS 13 or newer, **as a test version**: the `arm64` `.dmg` is for Apple chips (M1 or later) and the `x64` one is for Intel. They are in [Releases](https://github.com/epitelio-ar/PAILA/releases). You need to allow it the first time ([how](#on-mac-the-first-time)).
 - The first analysis (quality, BPM and key) runs little by little while you use the app: with a big library it can take hours, but it doesn't block anything.
 - PAILA lets you know when there's a new version and only installs it if you ask (you can turn this off in Settings → Updates). The portable and Mac versions don't replace themselves: they open the download page.
 

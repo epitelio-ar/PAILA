@@ -25,11 +25,12 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { rutaApp, rutaElectron } from './app-ruta.mjs'
 import { matarHijos } from './matar.mjs'
 
 const FALSO = ['tests', 'fixtures', 'sockseek-falso.mjs']
-const RAIZ = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..')
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 export function leerArgs(argv) {
   const o = { pantalla: null, salida: null, cabina: false, tamano: '1600x1000', js: '', espera: 3500, datos: process.env.PAILA_USER_DATA ?? null, napia: false }
@@ -168,7 +169,7 @@ export function capturar(opciones) {
   return salida
 }
 
-if (process.argv[1] && path.basename(process.argv[1]) === 'captura.mjs' && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1'))) {
+if (process.argv[1] && path.basename(process.argv[1]) === 'captura.mjs' && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   const o = leerArgs(process.argv.slice(2))
   if (o.guion) process.exitCode = spawnSync(process.execPath, [path.join(RAIZ, 'scripts', 'run-ts.mjs'), path.join(RAIZ, 'scripts', 'captura-varias.ts'), ...process.argv.slice(2)], { stdio: 'inherit', cwd: RAIZ, env: { ...process.env, CAPTURA_DESDE: process.cwd() } }).status ?? 1
   else console.log('Listo:', capturar(o))

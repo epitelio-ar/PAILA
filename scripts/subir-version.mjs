@@ -2,8 +2,9 @@
 // Antes hay que escribir lo nuevo en docs/NOVEDADES.md ("## 0.3.0 · fecha: título") y en inglés en docs/NOVEDADES.en.md: si falta, no sube nada.
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const RAIZ = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..')
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const APPS = ['apps/paila', 'apps/napia']
 
 const leer = (raiz, f) => JSON.parse(fs.readFileSync(path.join(raiz, f), 'utf8'))

@@ -24,6 +24,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { rutaModulo } from './app-ruta.mjs'
 import { electrones, problemaElectron } from './electron-al-dia.mjs'
 import { crearCopia, sacarCopia, sinCommitear } from './copia-fija.mjs'
@@ -33,7 +34,7 @@ import { controlDeSenas } from './senas.mjs'
 import { MEDICION, VERIFICANDO, cargaCpu, duracion, leerAvisos, pesados, procesosAhora, queFrena, quienSoy, tomarAviso, tomarTurnoAjeno } from './turnos.mjs'
 
 export { MEDICION, duracion, pesados }
-const RAIZ = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..')
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 // en una copia de trabajo, verificar mira SU código y no el de la carpeta principal (scripts/enlaces-paquetes.mjs)
 asegurarEnlaces(RAIZ)
 

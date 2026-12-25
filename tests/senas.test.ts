@@ -10,10 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-expect-error el script es .mjs
 import { CONOCIDAS, buscarEnGit, buscarSueltas, cartel, clasificar, controlDeSenas, huella } from '../scripts/senas.mjs'
 // @ts-expect-error el script es .mjs
-import { buscarPrograma, fueraDelProyecto, git as gitQuieto } from '../scripts/programas.mjs'
+import { buscarPrograma, fueraDelProyecto, git as gitQuieto, rutaGit } from '../scripts/programas.mjs'
 
 interface Hallazgo { ruta: string; nivel: 'sena' | 'cambio'; porque: string }
 const RAIZ = path.resolve(import.meta.dirname, '..')
+const GIT = rutaGit(RAIZ) // el git de estos tests, por su ruta entera: con uno plantado en la carpeta, Windows correría ese
 const GANCHO = JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node .github/setup.js' }] }] } })
 const nivel = (ruta: string, texto: string | null = '', conocidas?: unknown) => clasificar(ruta, texto, conocidas)?.nivel ?? null
 
@@ -71,7 +72,7 @@ describe('señas: qué es cada archivo', () => {
 
 describe('señas: buscando en una carpeta de verdad', () => {
   let tmp = '', repo = '', casa = ''
-  const git = (...a: string[]) => execFileSync('git', ['-c', 'user.name=x', '-c', 'user.email=x@x', '-c', 'core.hooksPath=/dev/null', ...a], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+  const git = (...a: string[]) => execFileSync(GIT, ['-c', 'user.name=x', '-c', 'user.email=x@x', '-c', 'core.hooksPath=/dev/null', ...a], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
   const poner = (rel: string, texto: string, base = repo) => { const f = path.join(base, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, texto) }
   const sueltas = (conocidas: unknown[] = []) => buscarSueltas(repo, { casa, conocidas })
   const rutas = (r: { hallazgos: Hallazgo[] }, n: string) => r.hallazgos.filter((h) => h.nivel === n).map((h) => h.ruta)
@@ -238,7 +239,7 @@ describe('señas: este proyecto', () => {
 
 describe('señas: verificar y check.yml frenan', () => {
   let tmp = '', repo = ''
-  const git = (...a: string[]) => execFileSync('git', ['-c', 'user.name=x', '-c', 'user.email=x@x', '-c', 'core.hooksPath=/dev/null', ...a], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+  const git = (...a: string[]) => execFileSync(GIT, ['-c', 'user.name=x', '-c', 'user.email=x@x', '-c', 'core.hooksPath=/dev/null', ...a], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
   const poner = (rel: string, texto: string) => { const f = path.join(repo, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, texto) }
   const correr = (...a: string[]) => { const r = spawnSync(process.execPath, a, { cwd: repo, encoding: 'utf8', timeout: 60_000, env: { ...process.env, PAILA_FOTO: '' } }); return { code: r.status, salida: r.stdout + r.stderr } }
   const verificar = () => { fs.rmSync(path.join(repo, 'corrio'), { force: true }); return { ...correr('scripts/verificar.mjs', '--aca', '--sin-esperar'), siguio: fs.existsSync(path.join(repo, 'corrio')) } }

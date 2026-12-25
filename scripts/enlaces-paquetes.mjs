@@ -5,6 +5,7 @@
 // Lo llaman `npm run verificar`, `npm run build` y los tests (vitest.config.ts). Solo toca node_modules de la copia.
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const PAQUETES = ['core', 'shared', 'diseno']
 const real = (p) => { try { return fs.realpathSync(p) } catch { return null } }
@@ -28,7 +29,7 @@ export function asegurarEnlaces(raiz) {
 }
 
 if (process.argv[1]?.endsWith('enlaces-paquetes.mjs')) {
-  const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..')
+  const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   const t = asegurarEnlaces(raiz)
   if (t.length) console.log(`[enlaces] Esta copia ahora usa sus propios paquetes: @paila/${t.join(', @paila/')}`)
 }

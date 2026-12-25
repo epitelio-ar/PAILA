@@ -9,9 +9,9 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const RAIZ = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..')
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 // sin animaciones: con la ventana oculta no corren y la pantalla queda en la transparencia del "aparecer" (AGENTS.es.md)
 const QUIETA = `document.head.insertAdjacentHTML('beforeend','<style>*{animation:none!important;transition:none!important}</style>');`
 const PESTANA = `const pestana=async(id)=>{document.querySelector('.pestana[data-seccion="'+id+'"]')?.click();await esperar(2000)};`

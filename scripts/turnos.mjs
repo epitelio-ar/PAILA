@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { rutaGit } from './programas.mjs'
 
 export const MEDICION = path.join(os.tmpdir(), 'paila-medicion.lock')
@@ -276,7 +277,7 @@ export function pantallaTurnos(avisos, { esperar = [], avisar = [] } = {}) {
   return lineas.join('\n')
 }
 
-if (process.argv[1] && path.basename(process.argv[1]) === 'turnos.mjs' && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1'))) {
+if (process.argv[1] && path.basename(process.argv[1]) === 'turnos.mjs' && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   const { esperar, avisar } = pesados(procesosAhora(), new Set([process.pid, process.ppid]))
   console.log(pantallaTurnos(leerAvisos(), { esperar, avisar }))
 }

@@ -86,7 +86,7 @@ describe('nadie pasa a texto los pedazos de a uno', () => {
   const SIN_LEER = ['v.avanzo']
 
   function sueltos(rel: string): string[] {
-    const s = fs.readFileSync(path.join(RAIZ, rel), 'utf8'), mal: string[] = []
+    const s = fs.readFileSync(path.resolve(RAIZ, rel), 'utf8'), mal: string[] = []
     for (const m of s.matchAll(/\.(?:on|once|addListener)\(\s*['"]data['"]\s*,\s*/g)) {
       const antes = s.slice(Math.max(0, m.index - 60), m.index), resto = s.slice(m.index + m[0].length)
       const renglon = s.slice(0, m.index).split('\n').length

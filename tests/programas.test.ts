@@ -8,14 +8,15 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // @ts-expect-error el script es .mjs
-import { buscarPrograma, git as gitQuieto } from '../scripts/programas.mjs'
+import { buscarPrograma, git as gitQuieto, rutaGit } from '../scripts/programas.mjs'
 
 const RAIZ = path.resolve(import.meta.dirname, '..'), WIN = process.platform === 'win32'
 const exe = (n: string) => (WIN ? `${n}.exe` : n)
 
 let tmp = '', repo = ''
 const marca = () => path.join(tmp, 'corrio'), corrio = () => { const si = fs.existsSync(marca()); fs.rmSync(marca(), { force: true }); return si }
-const git = (...a: string[]) => execFileSync('git', ['-c', 'user.name=x', '-c', 'user.email=x@x', ...a], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+const GIT = rutaGit(RAIZ) // por su ruta entera: con uno plantado en la carpeta, Windows correría ese
+const git = (...a: string[]) => execFileSync(GIT, ['-c', 'user.name=x', '-c', 'user.email=x@x', ...a], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
 const poner = (rel: string, texto: string) => { const f = path.join(repo, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, texto); return f }
 const marcar = () => marca().split(path.sep).join('/')
 const nombrePath = Object.keys(process.env).find((k) => k.toLowerCase() === 'path')!
