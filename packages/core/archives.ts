@@ -11,6 +11,7 @@ import { isAudioName, isCompanion, isJunk } from './archive/names'
 import type { ArchiveEntryRow, ArchiveStatus, ArchiveSummary, CollectionKind } from '@paila/shared/types'
 import { T as A } from './archive/textos'
 import { textos } from '@paila/shared/idioma'
+import { sacarTemporal } from './safefs'
 
 // Lo que se muestra de cada comprimido (la nota se guarda en la base al leerlo, en el idioma de ese momento; nada la compara:
 // la pantalla mira `status` y `samplePack`). Las palabras que reconocen un sample pack son datos: no se traducen.
@@ -193,7 +194,7 @@ export class Archives {
     fs.mkdirSync(cacheDir, { recursive: true })
     const tmp = out + '.tmp'
     const [r] = await extractEntries(listing, [{ index: e.idx, dest: tmp }], { runner })
-    if (r.error) { fs.rmSync(tmp, { force: true }); throw new Error(r.error) }
+    if (r.error) { sacarTemporal(tmp, 'escuchar de un comprimido'); throw new Error(r.error) }
     fs.renameSync(tmp, out)
     const old = fs.readdirSync(cacheDir).filter((n) => !n.endsWith('.tmp')).map((n) => ({ n, t: fs.statSync(path.join(cacheDir, n)).mtimeMs })).sort((x, y) => y.t - x.t)
     for (const o of old.slice(12)) fs.rmSync(path.join(cacheDir, o.n), { force: true })

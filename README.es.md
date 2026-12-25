@@ -37,9 +37,9 @@ Además: duplicados por nombre y por cómo suenan, un mapa de qué ocupa tu disc
 ## Bajarla
 
 - **Windows 10 u 11** (64 bits): el instalador o la versión portable, en [Releases](https://github.com/epitelio-ar/PAILA/releases). La descarga pesa unos 320 MB y el programa instalado ocupa cerca de 1 GB (trae su propio ffmpeg, un reproductor y el modelo de la grilla). Anda sin internet; internet hace falta solo para lo que lo usa.
-- **Mac:** muy pronto.
+- **Mac** con chip Apple (M1 en adelante) y macOS 13 o más nuevo, **en prueba**: el `.dmg`, en [Releases](https://github.com/epitelio-ar/PAILA/releases). La primera vez hay que permitirla ([cómo](#en-mac-la-primera-vez)).
 - El primer análisis (calidad, BPM y tono) corre de a poco mientras usás la app: con una biblioteca grande puede llevar horas, pero no frena nada.
-- PAILA avisa cuando hay una versión nueva y la instala solo si se lo pedís (se puede apagar en Configuración → Actualizaciones). La portable no se reemplaza sola: abre la página para bajarla.
+- PAILA avisa cuando hay una versión nueva y la instala solo si se lo pedís (se puede apagar en Configuración → Actualizaciones). La portable y la de Mac no se reemplazan solas: abren la página para bajarla.
 
 ### "Windows protegió su PC"
 
@@ -47,6 +47,16 @@ La 1.0, la primera versión pública, sale **sin firma digital** (la vamos a vol
 
 1. **SmartScreen** muestra "Windows protegió su PC" y "Editor desconocido": tocá **Más información** → **Ejecutar de todos modos**.
 2. Algunos navegadores dicen que el archivo "no se descarga habitualmente": elegí **Conservar** (en Edge, en los tres puntitos).
+
+### En Mac, la primera vez
+
+La versión de Mac todavía **no tiene la firma de Apple**, así que la Mac no la deja abrir de entrada:
+
+1. Abrí el `.dmg` y arrastrá PAILA a Aplicaciones.
+2. Abrila. La Mac va a decir que no pudo comprobarla: cerrá ese cartel, sin mandarla a la papelera.
+3. Andá a **Ajustes del Sistema → Privacidad y seguridad**, bajá hasta donde nombra a PAILA y tocá **Abrir igualmente**.
+
+Se hace una vez por cada versión que bajes. Bajala solo de la página de Releases de acá.
 
 ## Privacidad
 
@@ -61,7 +71,7 @@ La 1.0, la primera versión pública, sale **sin firma digital** (la vamos a vol
 **NAPIA** es la hermana de PAILA: un panel aparte para usar [sockseek](https://github.com/fiso64/sockseek), un programa libre que busca y baja de la red **Soulseek**, sin escribir comandos. Le das una lista (por ejemplo, lo que PAILA anotó en la lista «Mejorar calidad»), elegís la calidad, y NAPIA le arma el pedido a sockseek y muestra cómo va. Viene en la misma descarga que PAILA, pero es **opcional**: es una casilla del instalador que podés destildar (o sumar después, reinstalando). PAILA no la necesita para nada.
 
 - **Para qué sirve:** conseguir una copia mejor de la música que ya tenés, o los temas que faltan de tus propias listas. Soulseek es una red entre personas que existe desde 2002, donde muchos comparten su propia música, ediciones agotadas y grabaciones que no están en ninguna tienda. NAPIA no trae música ni listas de nadie: solo busca lo que le pedís.
-- La cuenta de Soulseek es tuya. NAPIA te la pide (o inventa una aparte) y la guarda solo en tu compu: en Windows, con la contraseña cifrada con tu cuenta de Windows; en Mac y en la versión portable, en la configuración de sockseek. No la manda a ningún lado más que a Soulseek.
+- La cuenta de Soulseek es tuya. NAPIA te la pide (o inventa una aparte) y la guarda solo en tu compu: en Windows, con la contraseña cifrada con tu cuenta de Windows; en Mac, en un archivo de NAPIA que solo lee tu usuario, sin cifrar (o en el Llavero, si lo elegís); en la versión portable, en la configuración de sockseek. No la manda a ningún lado más que a Soulseek.
 - NAPIA usa una versión de sockseek con un freno de conexiones para que no se trabe el router de tu casa (el cambio y su código están en [`apps/napia/sockseek-freno/`](apps/napia/sockseek-freno/)).
 - **Lo que se baja de Soulseek es responsabilidad de quien lo baja.** Soulseek es una red entre personas: PAILA y NAPIA no alojan, no ofrecen ni eligen ningún archivo. Respetá los derechos de autor y las leyes de tu país.
 
@@ -83,7 +93,7 @@ La 1.0, la primera versión pública, sale **sin firma digital** (la vamos a vol
 
 ## Para programar
 
-Requisitos: Node.js 22.12 o más nuevo y Windows (la Mac está en prueba).
+Requisitos: Node.js 22.12 o más nuevo y Windows o Mac (la de Mac está en prueba).
 
 ```bash
 npm install

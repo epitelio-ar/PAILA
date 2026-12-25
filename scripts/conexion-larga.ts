@@ -99,8 +99,8 @@ function cliente(exe: string, args: string[], cwd: string, topeMs: number, cance
   return new Promise((res) => {
     const p = spawn(exe, args, { cwd, windowsHide: true }), lineas: string[] = []
     let resto = '', cortado = false
-    const leer = (b: Buffer) => { resto += b.toString('utf8'); const ls = resto.split(/\r?\n/); resto = ls.pop() ?? ''; lineas.push(...ls) }
-    p.stdout.on('data', leer); p.stderr.on('data', () => {})
+    const leer = (b: string) => { resto += b; const ls = resto.split(/\r?\n/); resto = ls.pop() ?? ''; lineas.push(...ls) }
+    p.stdout.setEncoding('utf8').on('data', leer); p.stderr.on('data', () => {})
     const tope = setTimeout(() => { cortado = true; void cancelar().finally(() => { if (p.pid) spawnSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { windowsHide: true }) }) }, topeMs)
     p.on('close', (c) => { clearTimeout(tope); if (resto) lineas.push(resto); res({ lineas, salida: c, cortado }) })
   })
@@ -122,12 +122,12 @@ async function prueba(carpeta: string, exe: string, opciones: string[]) {
   fs.writeFileSync(path.join(carpeta, 'servidor.json'), JSON.stringify({ pid, puerto, exe, inicio: Date.now(), horas, simulado: !!simulado }, null, 1))
   const log = fs.createWriteStream(path.join(carpeta, 'servidor.log'), { flags: 'a' })
   let restoLog = ''
-  const leerLog = (b: Buffer) => {
-    log.write(b); restoLog += b.toString('utf8')
+  const leerLog = (b: string) => {
+    log.write(b); restoLog += b
     const ls = restoLog.split(/\r?\n/); restoLog = ls.pop() ?? ''
     for (const l of ls) { const h = hechoDe(l); if (h) { anotar('hechos.jsonl', { hecho: h, linea: l.slice(0, 300) }); console.log(`${hora(Date.now())} ${h}: ${l.slice(0, 160)}`) } }
   }
-  daemon.stdout!.on('data', leerLog); daemon.stderr!.on('data', leerLog)
+  daemon.stdout!.setEncoding('utf8').on('data', leerLog); daemon.stderr!.setEncoding('utf8').on('data', leerLog)
   let vivo = true
   daemon.on('close', (c) => { vivo = false; anotar('hechos.jsonl', { hecho: 'servidor-cerrado', codigo: c }) })
   const apagar = () => { if (vivo) spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }) }

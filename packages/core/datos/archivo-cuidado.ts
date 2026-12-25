@@ -36,6 +36,17 @@ export function verArchivo<T, C>(archivo: string, d: Definicion<T, C>): T {
   return (p.estado === 'ok' ? p.valor : []).reduce(d.aplicar, r.estado === 'ok' ? r.valor : d.vacio())
 }
 
+/**
+ * Lo mismo, para quien no puede tomar «no se dejó leer» por «no hay nada»: null si el archivo o lo que espera al lado están tomados
+ * (se prueba después), undefined si no hay ninguno de los dos.
+ */
+export function verSiSeDeja<T, C>(archivo: string, d: Definicion<T, C>): T | null | undefined {
+  const r = leerArchivoJson<T>(archivo, d.valido), p = leerArchivoJson<C[]>(pendienteDe(archivo), lista)
+  if (r.estado === 'tomado' || p.estado === 'tomado') return null
+  if (r.estado !== 'ok' && p.estado !== 'ok') return undefined
+  return (p.estado === 'ok' ? p.valor : []).reduce(d.aplicar, r.estado === 'ok' ? r.valor : d.vacio())
+}
+
 // ---------- lo que ve la persona ----------
 const avisos = new Map<string, AvisoDatos>()
 let alAvisar: () => void = () => {}

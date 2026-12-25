@@ -9,11 +9,10 @@ import { Deezer } from '@paila/core/online/sources'
 import { OnlineCache } from '@paila/core/online/http'
 import { Library } from '@paila/core/library'
 import { escanearAlAbrir, esperaCargador } from '@paila/core/escaneo-al-abrir'
-import { markSeen, pendingRoots, recover, report } from '@paila/core/recovery'
-import { RecoveryWatch } from '@paila/core/recoverywatch'
+import { pendingRoots } from '@paila/core/recovery'
+import { registrarRecuperacion } from './recuperacion'
 import { RootsWatch } from '@paila/core/rootswatch'
 import { guardWith } from '@paila/core/ops/checks'
-import type { RecoveryReport } from '@paila/shared/types'
 import { Jobs } from '@paila/core/jobs'
 import { backupDaily } from '@paila/core/backup'
 import { findFfmpeg, findFfprobe } from '@paila/core/probe'
@@ -45,6 +44,8 @@ import { limpiarLoDeInternet } from '@paila/core/online/limpiar'
 import { vigilarAnalisisSolo, type VigiaSolo } from './analisis-solo'
 import { vigilarFlacDeNoche } from './flac-noche'
 import { preguntarAlCerrar } from './cerrar'
+import { alSalir } from './salir'
+import { conTodoSuelto } from './sueltos'
 import { trasEscanear } from './tras-escanear'
 
 let win: BrowserWindow | null = null
@@ -223,19 +224,8 @@ app.whenReady().then(async () => {
   const dzCache = new OnlineCache(lib.db)
   despuesDeAbrir.push(() => limpiarLoDeInternet(lib.db, services.changes.covers)) // lo vencido y las tapas de Deezer e iTunes (core/online/limpiar.ts)
   lib.secondOpinion = () => (leerAjuste(lib.db, 'online.deezer') === '0' ? null : { dz, cache: dzCache })
-  // Antes de escanear, analizar o tocar cualquier archivo: ¿quedó algo a medias de la vez anterior (corte de luz, cuelgue,
-  // cierre forzado)? Se resuelve con el candado tomado, así nada más arranca mientras tanto (ver core/recovery.ts).
-  const bootAt = new Date().toISOString()
-  const recoveryDeps = {
-    rootPath: services.rootPath, ffmpeg: ffmpeg!, backupDir: path.join(userData, 'resguardo'),
-    // carpetas de trabajo de convertir, achicar y recortar silencios: lo que quede ahí al abrir es de una corrida cortada
-    workDirs: [path.join(userData, 'shrink'), path.join(userData, 'convert'), path.join(userData, 'recortes')], inboxWork: path.join(userData, 'inbox-zip'),
-  }
-  const recovering: Promise<RecoveryReport> = lib.ops.run(T.revisando, () => recover(lib.db, recoveryDeps))
-    .catch((e) => { console.error('No se pudo revisar el diario:', e); return { items: [], pending: 0 } })
-  // Con la app abierta: si quedó algo a medias en un disco que no estaba, se resuelve cuando vuelve (core/recoverywatch.ts)
-  const recoveryWatch = new RecoveryWatch(lib.db, { ...recoveryDeps, lock: lib.ops, onResolved: (r, n) => win?.webContents.send('recovery:update', { report: r, resolved: n }) })
-  void recovering.then(() => recoveryWatch.start())
+  // antes de escanear, analizar o tocar cualquier archivo: ¿quedó algo a medias de la vez anterior? (electron/recuperacion.ts)
+  const { recovering, watch: recoveryWatch } = registrarRecuperacion({ lib, rootPath: services.rootPath, ffmpeg: ffmpeg!, userData, send: sendUi, revisando: T.revisando })
   // El puntito de cada disco en la barra lateral, en el momento en que se desconecta o vuelve (core/rootswatch.ts). Si
   // vuelve uno: se termina lo que quedó a medias ahí y, si había análisis pendiente, sigue solo.
   rootsWatch = new RootsWatch(() => lib.roots(), (roots, back) => {
@@ -245,8 +235,6 @@ app.whenReady().then(async () => {
     void recovering.then(() => { if (!lib.status.running && (lib.pendingAnalysis() || lib.pendingPrints() || lib.pendingQuality() || lib.pendingSilence() || lib.pendingStyle() || lib.pendingPrecise())) analyze() })
   })
   rootsWatch.start()
-  pedido('recovery:get', async () => { await recovering; return report(lib.db, bootAt) })
-  pedido('recovery:seen', async () => { await recovering; markSeen(lib.db); return report(lib.db, bootAt) })
   const setting = (k: string) => leerAjuste(lib.db, k), setSetting = (k: string, v: string) => guardarAjuste(lib.db, k, v)
   table = new TableServer(path.join(__dirname, 'table-worker.js'), path.join(userData, 'paila.db'))
   intensity = new IntensityControl(lib, setting, setSetting, (i) => sendUi('intensity', i))
@@ -259,12 +247,8 @@ app.whenReady().then(async () => {
     // Todo lo que mueve o escribe archivos pasa por acá: toma el candado de operaciones (nunca dos a la vez, ni durante
     // un escaneo) y pausa el análisis mientras dura.
     recoveryCheck: () => recoveryWatch.check(),
-    withPaused: (fn, wait) => lib.ops.run(T.cambiando, async () => {
-      const release = lib.hold(T.cambiando) // pausa el análisis hasta que terminen todos (libraryjob.ts `hold`)
-      // los temas que ya se estaban leyendo terminan solos: se espera a que suelten los archivos
-      const volver = await ctx.soltarReproductor?.().catch(() => null) // bit perfect: mpv suelta el tema que suena y lo retoma
-      try { await lib.idle(); return await fn() } finally { release(); await volver?.().catch(() => null) }
-    }, { wait }),
+    // lo que hace alrededor de cada operación (pausar el análisis, que mpv y el ffmpeg del scratch suelten los temas): sueltos.ts
+    withPaused: (fn, wait) => lib.ops.run(T.cambiando, () => conTodoSuelto(ctx, { hold: () => lib.hold(T.cambiando), idle: () => lib.idle() }, fn), { wait }),
     setting,
     setSetting,
     analyze, scanThenAnalyze, intensity, table,
@@ -290,8 +274,7 @@ app.whenReady().then(async () => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
 })
 
-app.on('window-all-closed', () => {
-  if (!first) return
+if (first) alSalir(app, () => {
   rootsWatch?.stop()
   gridEngine?.close()
   void stopBitPerfect?.()
@@ -299,6 +282,4 @@ app.on('window-all-closed', () => {
   pool?.close()
   void table?.close()
   lib?.close()
-  // también en Mac: la base ya se cerró, así que PAILA no puede quedar abierta sin ventana (como hacen otros programas de Mac)
-  app.quit()
 })

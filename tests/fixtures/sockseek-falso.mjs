@@ -243,6 +243,9 @@ async function uno(r) {
     ev('track_state', { artist: r.artist, title: r.title, lifecycleState: 'Terminal', terminalOutcome: 'Failed', failureReason: 'AllDownloadsFailed' })
     anotar(['', r.artist, r.album, r.title, r.length || -1, 0, 2, 4]); failed++; return
   }
+  // una bajada de verdad nunca tarda cero: sin esto el principio y el final llegaban juntos, NAPIA medía 0 ms y no anotaba la velocidad
+  // de ese usuario (así fallaba a veces tests/napia-fama-punta.test.ts, 25/12/2026)
+  await sleep(40)
   if (fuente) { fs.rmSync(file + '.incomplete'); fs.copyFileSync(fuente[1], file) } else fs.renameSync(file + '.incomplete', file)
   ev('track_state', { artist: r.artist, title: r.title, lifecycleState: 'Terminal', terminalOutcome: 'Succeeded', downloadPath: file, extension: ext, bitRate: 320 })
   anotar([file.replace(/\\/g, "/"), r.artist, r.album, r.title, r.length || -1, 0, 1, 0]); ok++

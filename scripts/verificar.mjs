@@ -1,6 +1,7 @@
 // `npm run verificar`: todo lo que hay que mirar antes de unir una rama, de una vez y en orden: tipos (con los de tests/), armado,
 // tests rápidos, tests pesados (la lista de tests/pesados.ts) y laboratorio. Si los rápidos fallan de verdad, corta ahí: lo
 // pesado no se corre hasta arreglarlos.
+// Antes que nada busca en lo que sigue git las señas de un programa que arranca solo (scripts/senas.mjs): con una, no corre nada más.
 // Antes de arrancar mira si otra sesión está haciendo algo pesado (tests, laboratorio, ffmpeg) y espera avisando qué espera.
 // Si un test falla, lo repite una vez solo, para separar los que fallan por la carga de la PC de los que fallan de verdad.
 //
@@ -28,6 +29,7 @@ import { electrones, problemaElectron } from './electron-al-dia.mjs'
 import { crearCopia, sacarCopia, sinCommitear } from './copia-fija.mjs'
 import { asegurarEnlaces } from './enlaces-paquetes.mjs'
 import { archivoVerificados, avisoYaPaso, buscarVerificado, claveDe, claveDelEnv, envClave, guardarVerificado, leerVerificados } from './verificado.mjs'
+import { controlDeSenas } from './senas.mjs'
 import { MEDICION, VERIFICANDO, cargaCpu, duracion, leerAvisos, pesados, procesosAhora, queFrena, quienSoy, tomarAviso, tomarTurnoAjeno } from './turnos.mjs'
 
 export { MEDICION, duracion, pesados }
@@ -82,7 +84,7 @@ function correr(cmd, args) {
     const node = cmd === VITEST || cmd === TSC
     const p = node ? spawn(process.execPath, [cmd, ...args], { cwd: RAIZ, env: process.env }) : spawn(cmd, args, { cwd: RAIZ, shell: true, env: process.env })
     const tee = (dest) => (c) => { salida += c; dest.write(c) }
-    p.stdout.on('data', tee(process.stdout)); p.stderr.on('data', tee(process.stderr))
+    p.stdout.setEncoding('utf8').on('data', tee(process.stdout)); p.stderr.setEncoding('utf8').on('data', tee(process.stderr))
     p.on('close', (code) => ok({ code: code ?? 1, salida, ms: Date.now() - t0 }))
   })
 }
@@ -188,8 +190,10 @@ export function resumen(pasos, { espera = 0, rapido = false, foto = '' } = {}) {
     for (const d of p.detalle ?? []) lineas.push(`  ${''.padEnd(ancho)}    · ${d}`)
   }
   const total = pasos.reduce((s, p) => s + p.ms, 0) + espera
-  const malos = pasos.filter((p) => !p.bien && !p.salteado).map((p) => p.nombre.toLowerCase())
-  lineas.push(`  Total ${duracion(total)}. ${malos.length ? `Falló: ${malos.join(', ')}. El detalle está más arriba.` : 'Todo bien: se puede unir.'}`)
+  const nombres = (xs) => xs.map((p) => p.nombre.toLowerCase()).join(', ')
+  const malos = pasos.filter((p) => !p.bien && !p.salteado), sinMirar = pasos.filter((p) => !p.bien && p.salteado)
+  const final = malos.length ? `Falló: ${nombres(malos)}. El detalle está más arriba.` : sinMirar.length ? `No alcanza para unir: no se pudo mirar ${nombres(sinMirar)}.` : 'Todo bien: se puede unir.'
+  lineas.push(`  Total ${duracion(total)}. ${final}`)
   return lineas.join('\n')
 }
 
@@ -250,6 +254,9 @@ async function enFotoFija(args) {
 async function main() {
   const args = process.argv.slice(2)
   const rapido = args.includes('--rapido')
+  // una seña de un programa plantado frena acá, antes de armar la foto o correr nada del proyecto (y de nuevo adentro de la foto)
+  const s = controlDeSenas(RAIZ)
+  if (s.frena) { console.error(s.texto); process.exitCode = 1; return }
   if (!args.includes('--aca') && !process.env.PAILA_FOTO && (await enFotoFija(args))) return
   // la clave para guardar el resultado: la que pasó la foto (verificar o unir), o, con --aca, la de esta carpeta si no tiene nada
   // sin commitear (y entonces también se mira si ya pasó)
@@ -264,7 +271,7 @@ async function main() {
   const el = problemaElectron(electrones(RAIZ))
   if (el) { console.error(el); process.exitCode = 1; return }
   const espera = args.includes('--sin-esperar') ? 0 : await esperarTurno(rapido)
-  const pasos = []
+  const pasos = [{ nombre: 'Señas', bien: !s.error, salteado: !!s.error, ms: 0, resumen: s.texto, detalle: s.avisos }]
   const titulo = (t) => console.log(`\n━━ ${t} ━━`)
 
   titulo('Tipos')

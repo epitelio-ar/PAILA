@@ -24,8 +24,9 @@ import { entradaDe, resumir, Tanda } from '@paila/core/sockseek/tanda'
 import { ponerIdioma } from '@paila/shared/idioma'
 import type { NapiaOptions, TrackProgress } from '@paila/shared/napia'
 import { filaCalidad } from '../apps/napia/ui/src/Calidad'
-import { apeCallado, dff, dsf } from './archivos-raros'
+import { amr, apeCallado, dff, dsf, sabeEscribir } from './archivos-raros'
 import { bajarLista, deps, ffmpeg, hacerAudios } from './fixtures/napia-lista'
+import { textoSegunSistema } from '@paila/shared/teclas'
 
 let dir: string
 let a: (n: string) => string
@@ -61,8 +62,9 @@ afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
 describe('qué es «por dentro no es música»', () => {
   it('cada formato de música que PAILA abre empieza como música; un programa, un comprimido, una página o un archivo vacío, no', () => {
     const hechos: [string, string[]][] = [['mp3', ['-c:a', 'libmp3lame', '-id3v2_version', '0']], ['flac', []], ['wav', []], ['m4a', ['-c:a', 'aac']], ['ogg', ['-c:a', 'libvorbis']], ['opus', ['-c:a', 'libopus']], ['aiff', []],
-      ['wma', ['-c:a', 'wmav2']], ['mka', ['-c:a', 'flac']], ['webm', ['-c:a', 'libopus']], ['wv', []], ['tta', ['-ac', '2']], ['aac', ['-c:a', 'aac']], ['amr', ['-ar', '8000', '-ac', '1']], ['w64', []]]
+      ['wma', ['-c:a', 'wmav2']], ['mka', ['-c:a', 'flac']], ['webm', ['-c:a', 'libopus']], ['wv', []], ['tta', ['-ac', '2']], ['aac', ['-c:a', 'aac']], ...(sabeEscribir(ffmpeg, 'libopencore_amrnb') ? [['amr', ['-ar', '8000', '-ac', '1']] as [string, string[]]] : []), ['w64', []]]
     for (const [ext, c] of hechos) { ff(...tono, ...c, a(`f.${ext}`)); expect(empiezaComoMusica(a(`f.${ext}`)), ext).toBe(true) }
+    if (!fs.existsSync(a('f.amr'))) { fs.writeFileSync(a('f.amr'), amr(3)); expect(empiezaComoMusica(a('f.amr'))).toBe(true) } // el ffmpeg de Mac no lo escribe
     ff(...tono, '-rf64', 'always', a('rf64.wav'))
     fs.writeFileSync(a('f.dsf'), dsf(1)); fs.writeFileSync(a('f.dff'), dff(1)); fs.writeFileSync(a('f.ape'), apeCallado(1))
     for (const n of ['rf64.wav', 'f.dsf', 'f.dff', 'f.ape', 'm320.mp3', 'cabeza.mp3', 'cabeza.flac', 'medio.m4a']) expect(empiezaComoMusica(a(n)), n).toBe(true)
@@ -153,7 +155,7 @@ describe('una lista en la que llega algo que no es música', () => {
       expect(fila({ ...base, estado: 'trucho', motivo: 'noEsMusica' })).toMatchObject({ label: 'No es música', sub: 'Por dentro no era música (quedó en «descartados»): cuando termine la lista, se busca otra fuente.' })
       expect(fila({ ...base, estado: 'otraFuente', motivo: 'noEsMusica', intentos: 1 })!.sub).toMatch(/^Por dentro no era música .*probando la 2\.ª fuente/)
       expect(fila({ ...base, estado: 'soloFalsa', motivo: 'noEsMusica' })).toMatchObject({ tone: 'error', label: 'No es música', sub: 'Solo se encontró en archivos que por dentro no son música: quedaron en «descartados»' })
-      expect(fila({ ...base, descartadas: 0, estado: 'sinRevisar', motivo: null, noRevisado: 'Windows no dejó abrirlo (está en uso o sin permiso)' })).toEqual({ sub: 'Llegó sin revisar: Windows no dejó abrirlo (está en uso o sin permiso)', activo: false })
+      expect(fila({ ...base, descartadas: 0, estado: 'sinRevisar', motivo: null, noRevisado: textoSegunSistema('Windows no dejó abrirlo (está en uso o sin permiso)') })).toEqual({ sub: textoSegunSistema('Llegó sin revisar: Windows no dejó abrirlo (está en uso o sin permiso)'), activo: false })
       // una entrada vieja del historial, sin el porqué: como antes
       expect(fila({ ...base, descartadas: 0, estado: 'sinRevisar', motivo: null })).toBeNull()
       ponerIdioma('en')
@@ -192,7 +194,7 @@ describe('lo que no se pudo mirar no se aparta', () => {
     const x = armar('en-uso-siempre', 'programa.mp3', enUso)
     await x.mirar()
     expect(x.veces()).toBe(VECES_MIRAR)
-    expect(x.t.calidad).toMatchObject({ estado: 'sinRevisar', descartadas: 0, motivo: null, noRevisado: 'Windows no dejó abrirlo (está en uso o sin permiso)' })
+    expect(x.t.calidad).toMatchObject({ estado: 'sinRevisar', descartadas: 0, motivo: null, noRevisado: textoSegunSistema('Windows no dejó abrirlo (está en uso o sin permiso)') })
     expect(path.dirname(x.t.path!)).toBe(x.carpeta)
     expect(fs.existsSync(path.join(x.carpeta, DESCARTADOS))).toBe(false)
     expect(x.hechos).toEqual([])
@@ -257,9 +259,11 @@ describe('la carpeta entera de un disco', () => {
       revisar: (f) => revisarArchivo(f, 'cualquiera', deps),
       registro: (que, datos) => { if (que === 'carpetaTema') anotado.push(datos!) },
     })
-    // el bueno llega; el que está a medio bajar, también, como antes; el programa, no
+    // el bueno llega; el que está a medio bajar, también, sin revisar; el programa, no
     expect(intento).toMatchObject({ llegaron: 2, truchos: 1, de: 3 })
-    expect(anotado.map((x) => [x.tema, x.como, x.motivo ?? null])).toEqual([['Plan B - Love and Sex', 'llego', null], ['Plan B - Candy', 'trucho', 'noEsMusica'], ['Plan B - Si No Le Contesto', 'llego', null]])
+    expect(anotado.map((x) => [x.tema, x.como, x.motivo ?? null])).toEqual([['Plan B - Love and Sex', 'llego', null], ['Plan B - Candy', 'trucho', 'noEsMusica'], ['Plan B - Si No Le Contesto', 'sinRevisar', null]])
+    // y se dice, como en una lista (E211): hasta el 25/12 era uno más que «llegó»
+    expect(intento.sinRevisar?.['plan b|si no le contesto']).toMatch(/dañado o incompleto/)
     expect(fs.readdirSync(path.join(destino, DESCARTADOS))).toEqual(['02 - Candy.mp3'])
     expect(fs.statSync(path.join(destino, DESCARTADOS, '02 - Candy.mp3')).size).toBe(fs.statSync(a('programa.mp3')).size)
     expect(fs.readdirSync(destino).filter((f) => /\.(?:lrc|png|nfo|cue)$/.test(f))).toEqual([])

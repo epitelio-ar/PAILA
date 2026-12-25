@@ -46,7 +46,7 @@ function userTask() {
   const code = "setInterval(()=>{const t=performance.now();let x=0;for(let i=0;i<3e7;i++)x+=Math.sqrt(i);process.stdout.write(String(performance.now()-t)+'\\n')},2000)"
   const p = spawn(process.execPath, ['-e', code], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true })
   const ms: number[] = []
-  p.stdout.on('data', (b) => { for (const l of String(b).split('\n')) if (l.trim()) ms.push(Number(l)) })
+  p.stdout.setEncoding('utf8').on('data', (b: string) => { for (const l of b.split('\n')) if (l.trim()) ms.push(Number(l)) })
   return { take: () => ms.splice(0), stop: () => p.kill() }
 }
 const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : NaN }

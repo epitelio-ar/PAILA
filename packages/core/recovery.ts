@@ -12,13 +12,15 @@ import { esLaSobra, logReplaceUndo, type ReplaceUndoData, type Sobra } from './r
 import { markPurged } from './purge'
 import { discoPresente } from './volumes'
 import { anotarFalla } from './fallas'
-import { errorLegible } from './analysis/errores.textos'
+import { causaDe, esPasajera, fraseDe, type Causa } from './causas'
+import { seRinde } from './reintento'
+import { anotarIntento, fallasDe } from './sin-terminar'
+import { dondeQuedo, fileName } from './recovery-cierre'
 import { logAdded, type AddData } from './inboxadd'
 import { recoverExtract } from './archive/extract'
 import { recoverArchiveTrash } from './archive/papelera'
 import { recoverStems } from './stems/separar'
-import { estaTomado, moveNoClobber, sacarTemporal, trashBatch } from './safefs'
-import { SinAvance } from './sinavance'
+import { moveNoClobber, sacarTemporal, trashBatch } from './safefs'
 import { Playlists } from './playlists'
 import type { Db } from './db'
 import { OP_KIND } from './ops/types'
@@ -40,9 +42,6 @@ export interface RecoveryDeps {
   /** Donde la Bandeja abre los ZIP: lo que quede ahí es una copia de PAILA (no se vacía al abrir: la Bandeja la sigue usando). */
   inboxWork?: string
 }
-
-/** El nombre del archivo de una ruta relativa ("/") o completa de Windows ("\\"). */
-const fileName = (p: string | null) => (p ?? '').split(/[\\/]/).pop() ?? ''
 
 /** ¿Existe exactamente con ese nombre? (Windows no distingue mayúsculas: "a.mp3" y "A.mp3" serían el mismo archivo.) */
 function existsExact(p: string): boolean {
@@ -69,22 +68,29 @@ export interface RecoverOpts {
   /**
    * Con la app abierta (cuando vuelve un disco): solo las anotaciones de estos discos (y las de la Bandeja, que no son de
    * ningún disco de la biblioteca), y sin vaciar las carpetas de trabajo ni las copias de resguardo, que una operación en
-   * segundo plano podría estar usando. Tiene que correr con el candado de operaciones tomado.
+   * segundo plano podría estar usando. Tiene que correr con el candado de operaciones tomado. `sin`: las que no se prueban esta vez.
    */
-  live?: { roots: number[] }
+  live?: { roots: number[]; sin?: ReadonlySet<number> }
 }
 
-/** Lo que no se pudo terminar aunque su disco está: por qué, y si el disco sigue estando ahora. En la memoria: puede fallar justo la base. */
-const fallos = new WeakMap<Db, Map<number, { motivo: string; presente: () => boolean }>>()
-const fallosDe = (db: Db) => { let m = fallos.get(db); if (!m) fallos.set(db, m = new Map()); return m }
-/** Los motivos por los que la última vez algo no se pudo terminar (sin lo que está en un disco que ya no está). */
-export const motivosSinTerminar = (db: Db) => [...new Set([...fallosDe(db).values()].filter((f) => f.presente()).map((f) => f.motivo))]
+/** ¿Está el disco de esta anotación? (Lo de afuera de tu Música guarda rutas completas; de una copia se mira solo el destino.) */
+const suDisco = (e: JournalEntry, deps: RecoveryDeps) => {
+  const afuera = e.rootId != null ? [] : e.op === 'copia' ? [e.dst] : [e.src, e.dst]
+  return () => (e.rootId == null || deps.rootPath(e.rootId) != null) && afuera.every((p) => !p || discoPresente(p))
+}
+
+/**
+ * Queda abierta para la próxima vez. Lo demás se confirma antes de cerrarlo: un tropiezo de la red, de un cable o del antivirus dice lo mismo que
+ * una falla de verdad. Un nombre que Windows no acepta y un disco protegido no cambian por probar de nuevo.
+ */
+const seSigueProbando = (causa: Causa, antes: number) => esPasajera(causa) || (causa !== 'nombre' && causa !== 'solo-lectura' && !seRinde(causa, antes + 1))
 
 /**
  * Revisa el diario y resuelve lo que quedó a medias. Correr al abrir, antes de escanear o analizar, o con la app abierta
  * cuando vuelve un disco (`opts.live`), siempre sin ninguna operación en marcha. Devuelve el aviso para la persona.
- * Cada anotación va por su lado: si una no se puede terminar (la base ocupada, el archivo tomado por otro programa o que dejó de
- * responder), queda abierta con su motivo para la próxima vez, y se sigue con las demás.
+ * Cada anotación va por su lado: si una no se puede terminar por algo que se arregla solo (causas.ts: la base ocupada, el archivo tomado por
+ * otro programa o que dejó de responder, el disco lleno o que se fue), queda abierta con su motivo para la próxima vez, y se sigue con las
+ * demás (cuántas veces: core/sin-terminar.ts). Lo que no se va a arreglar solo se cierra «para revisar», diciendo dónde quedó cada cosa.
  */
 export async function recover(db: Db, deps: RecoveryDeps, opts: RecoverOpts = {}): Promise<RecoveryReport> {
   const bootAt = new Date().toISOString()
@@ -92,24 +98,29 @@ export async function recover(db: Db, deps: RecoveryDeps, opts: RecoverOpts = {}
   const journal = new OpJournal(db)
   const playlists = new Playlists(db, () => null)
   const live = opts.live ? new Set(opts.live.roots) : null
-  const sinTerminar = fallosDe(db)
   for (const e of journal.open()) {
-    if (live && e.rootId != null && !live.has(e.rootId)) continue
+    if (live && ((e.rootId != null && !live.has(e.rootId)) || opts.live!.sin?.has(e.id))) continue
     let out: Outcome | null
+    const presente = suDisco(e, deps)
     try {
-      try { out = await resolveOne(db, deps, playlists, journal, e) } catch (err) {
-        if (err instanceof SinAvance || estaTomado(err)) throw err // se arregla solo: no es para revisar a mano
-        out = { result: 'revisar', message: T.noResuelto(fileName(e.dst ?? e.src), (err as Error).message) }
+      try {
+        out = await resolveOne(db, deps, playlists, journal, e)
+        if (out) journal.resolve(e.id, out.result, out.message, out.annotate)
+      } catch (err) {
+        if (!db.isOpen || !presente()) throw err
+        const causa = causaDe(err)
+        if (seSigueProbando(causa, fallasDe(db).get(e.id)?.veces ?? 0)) throw err
+        anotarFalla('terminar lo que quedó a medias (queda para revisar)', err)
+        out = { result: 'revisar', message: T.noResuelto(fileName(e.dst ?? e.src), fraseDe(err, causa)) + dondeQuedo(e, deps.rootPath) }
+        journal.resolve(e.id, out.result, out.message)
       }
-      if (out) journal.resolve(e.id, out.result, out.message, out.annotate)
     } catch (err) {
       if (!db.isOpen) throw err // PAILA se cerró en el medio: se revisa al abrir
       anotarFalla('terminar lo que quedó a medias (se vuelve a probar)', err)
-      const { rootId, dst } = e
-      sinTerminar.set(e.id, { motivo: errorLegible((err as Error).message), presente: () => (rootId != null ? deps.rootPath(rootId) != null : !dst || discoPresente(dst)) })
+      anotarIntento(db, e.id, err, causaDe(err), presente, e.rootId != null ? deps.rootPath(e.rootId) : e.dst && path.dirname(e.dst))
       continue
     }
-    sinTerminar.delete(e.id)
+    fallasDe(db).delete(e.id)
     try { out?.after?.() } catch { /* era solo limpieza */ } // sin `out`: el disco no está, se vuelve a mirar la próxima vez
   }
   if (!live) try { cleanLeftovers(db, deps) } catch (err) { anotarFalla('limpiar lo que quedó de una corrida cortada', err) }
@@ -118,10 +129,10 @@ export async function recover(db: Db, deps: RecoveryDeps, opts: RecoverOpts = {}
 
 /**
  * Los discos (carpetas de música) que tienen algo a medias sin resolver, y si hay algo a medias de la Bandeja cuyo disco
- * ya está (lo de la Bandeja guarda rutas completas: alcanza con mirar si está la unidad).
+ * ya está (lo de la Bandeja guarda rutas completas: alcanza con mirar si está la unidad). `sin`: las anotaciones que no cuentan.
  */
-export function pendingRoots(db: Db): { roots: number[]; outside: boolean } {
-  const rows = db.prepare('SELECT op, root_id AS r, src_rel AS src, dst_rel AS dst FROM op_journal WHERE recovered_at IS NULL').all() as { op: string; r: number | null; src: string | null; dst: string | null }[]
+export function pendingRoots(db: Db, sin?: ReadonlySet<number>): { roots: number[]; outside: boolean } {
+  const rows = (db.prepare('SELECT id, op, root_id AS r, src_rel AS src, dst_rel AS dst FROM op_journal WHERE recovered_at IS NULL').all() as { id: number; op: string; r: number | null; src: string | null; dst: string | null }[]).filter((x) => !sin?.has(x.id))
   const drive = (p: string | null) => !!p && discoPresente(p)
   // una copia hacia afuera se resuelve con solo mirar el destino (el tema de origen no se tocó)
   return { roots: [...new Set(rows.filter((x) => x.r != null).map((x) => x.r!))], outside: rows.some((x) => x.r == null && (x.op === 'copia' || drive(x.src)) && drive(x.dst)) }
@@ -192,8 +203,8 @@ async function resolveOne(db: Db, deps: RecoveryDeps, playlists: Playlists, jour
       }
       // A medias: el original está en la papelera y la copia nueva (si llegó a copiarse) puede estar incompleta. Se vuelve atrás:
       // la copia nueva va a la papelera (nunca se borra) y el original vuelve a su lugar. El archivo elegido sigue donde estaba.
-      if (otro && mismoLugar) return { result: 'revisar', message: T.lugarOcupado(n, d.oldTrashRel) }
       if (sobra) aLaPapelera(d)
+      if (fs.existsSync(lugar)) return { result: 'revisar', message: T.lugarOcupado(n, d.oldTrashRel) }
       moveNoClobber(abs(d.oldTrashRel), lugar)
       return { result: 'vuelto-atras', message: sobra ? T.reemplazoVuelto(n) : T.noReemplazo(n) + aviso }
     }
@@ -247,32 +258,36 @@ function cleanLeftovers(db: Db, deps: RecoveryDeps) {
   }
 }
 
+/** Qué puede hacer la persona con lo que PAILA dejó de probar cada rato. */
+const consejo = (c: Causa) => (c === 'tomado' ? T.sueltalo : c === 'sin-lugar' ? T.haceLugar : c === 'sin-respuesta' ? T.miraElDisco : T.probaVos)
+
 /**
  * Lo que la persona todavía no vio: lo resuelto (sin "Entendido") y lo que sigue pendiente porque falta un disco.
  * `bootAt`: cuándo se abrió PAILA; lo empezado después es una operación en marcha ahora, no algo a medias (salvo lo que ya se sabe que
  * quedó sin terminar). Si el disco está o no se mira en el momento.
  */
 export function report(db: Db, bootAt: string): RecoveryReport {
-  const sinTerminar = fallosDe(db)
+  const sinTerminar = fallasDe(db)
   const rows = db.prepare(
     `SELECT id, op, src_rel AS src, dst_rel AS dst, started_at AS startedAt, recovered_at AS recoveredAt, result, message
      FROM op_journal WHERE seen_at IS NULL ORDER BY id`,
   ).all() as { id: number; op: string; src: string | null; dst: string | null; startedAt: string; recoveredAt: string | null; result: RecoveryResult | null; message: string | null }[]
-  const motivo = (id: number) => { const f = sinTerminar.get(id); return f?.presente() ? f.motivo : null }
-  const items: RecoveryItem[] = rows.filter((r) => r.recoveredAt || r.startedAt < bootAt || sinTerminar.has(r.id)).map((r) => (r.recoveredAt
-    ? { id: r.id, op: OP_NAME[r.op] ?? r.op, result: r.result!, message: r.message ?? '', startedAt: r.startedAt }
-    : {
-      id: r.id, op: OP_NAME[r.op] ?? r.op, startedAt: r.startedAt,
-      ...(motivo(r.id)
-        ? { result: 'sin-terminar' as const, message: T.sinTerminar(fileName(r.src ?? r.dst), motivo(r.id)!) }
-        : { result: 'pendiente' as const, message: T.pendiente(fileName(r.src ?? r.dst)) }),
-    }))
-  return { items, pending: items.filter((i) => i.result === 'pendiente' || i.result === 'sin-terminar').length }
+  const items: RecoveryItem[] = rows.filter((r) => r.recoveredAt || r.startedAt < bootAt || sinTerminar.has(r.id)).map((r) => {
+    const base = { id: r.id, op: OP_NAME[r.op] ?? r.op, startedAt: r.startedAt }, n = fileName(r.src ?? r.dst), f = sinTerminar.get(r.id)
+    if (r.recoveredAt) return { ...base, result: r.result!, message: r.message ?? '' }
+    if (!f?.presente()) return { ...base, result: 'pendiente', message: T.pendiente(n) }
+    return f.dejada ? { ...base, result: 'dejado', message: T.dejado(n, f.motivo, consejo(f.causa)) } : { ...base, result: 'sin-terminar', message: T.sinTerminar(n, f.motivo) }
+  })
+  return { items, pending: items.filter((i) => i.result === 'pendiente' || i.result === 'sin-terminar' || i.result === 'dejado').length }
 }
 
-/** "Entendido": el aviso no se vuelve a mostrar (lo pendiente por falta de disco sigue apareciendo hasta resolverse). */
-export function markSeen(db: Db) {
-  db.prepare('UPDATE op_journal SET seen_at = ? WHERE recovered_at IS NOT NULL AND seen_at IS NULL').run(new Date().toISOString())
+/**
+ * "Entendido": lo que mostró ese aviso (`ids`) no se vuelve a mostrar, y se deja de cuidar. Nada más: lo que se resolvió después de que la
+ * persona lo leyó no lo vio. Lo pendiente sigue apareciendo hasta resolverse.
+ */
+export function markSeen(db: Db, ids: number[]) {
+  const visto = db.prepare('UPDATE op_journal SET seen_at = ? WHERE id = ? AND recovered_at IS NOT NULL AND seen_at IS NULL'), ahora = new Date().toISOString()
+  for (const id of ids) visto.run(ahora, id)
   // Lo ya visto no hace falta guardarlo: la historia de cada cosa está en sus propios registros. Lo que quedó "para revisar"
   // se guarda (su copia de resguardo también).
   db.prepare("DELETE FROM op_journal WHERE seen_at IS NOT NULL AND result != 'revisar'").run()

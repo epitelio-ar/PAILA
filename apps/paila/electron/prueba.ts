@@ -61,6 +61,8 @@ export function registerPrueba(c: Ctx) {
   const trampas = (() => { try { return JSON.parse(fs.readFileSync(path.join(carpeta, 'trampas.json'), 'utf8')) as string[] } catch { return [] } })()
   const vigia = new VigiaTareas(c.lib.db, registro, trampas)
   const cada = setInterval(() => { try { vigia.revisar() } catch { /* la base ocupada: la próxima vuelta */ } }, 3000)
-  // antes que el de main.ts, que cierra la base
-  app.prependOnceListener('window-all-closed', () => { clearInterval(cada); try { vigia.revisar(true) } catch { /* base ya cerrada */ } registro.anotar({ tipo: 'fin' }) })
+  // antes que lo de main.ts, que cierra la base (se salga por la ventana o no: salir.ts)
+  let anotado = false
+  const fin = () => { if (anotado) return; anotado = true; clearInterval(cada); try { vigia.revisar(true) } catch { /* base ya cerrada */ } registro!.anotar({ tipo: 'fin' }) }
+  app.prependOnceListener('window-all-closed', fin); app.prependOnceListener('will-quit', fin)
 }

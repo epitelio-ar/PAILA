@@ -21,13 +21,27 @@ describe('compartir en Soulseek', () => {
   })
 
   it('nunca un disco entero, una carpeta de trabajo de PAILA ni una de datos', () => {
-    expect(noSePuedeCompartir('F:\\', datos)).toBe('raiz')
-    expect(noSePuedeCompartir('D:\\PAILA-trabajo', datos)).toBe('trabajo')
-    expect(noSePuedeCompartir('D:\\PAILA-trabajo\\Música-copia', datos)).toBe('trabajo')
-    expect(noSePuedeCompartir('C:\\Users\\ana\\AppData\\Roaming\\NAPIA\\sockseek', datos)).toBe('datos')
-    expect(noSePuedeCompartir('C:\\Users\\ana\\AppData', datos)).toBe('datos') // la contiene
-    expect(noSePuedeCompartir('F:\\Música', datos)).toBeNull()
-    expect(noSePuedeCompartir('C:\\Users\\ana\\Music', datos)).toBeNull()
+    const no = (c: string) => noSePuedeCompartir(c, datos, { plataforma: 'win32' })
+    expect(no('F:\\')).toBe('raiz')
+    expect(no('D:\\PAILA-trabajo')).toBe('trabajo')
+    expect(no('D:\\PAILA-trabajo\\Música-copia')).toBe('trabajo')
+    expect(no('C:\\Users\\ana\\AppData\\Roaming\\NAPIA\\sockseek')).toBe('datos')
+    expect(no('C:\\Users\\ana\\AppData')).toBe('datos') // la contiene
+    expect(no('F:\\Música')).toBeNull()
+    expect(no('C:\\Users\\ana\\Music')).toBeNull()
+  })
+
+  it('en Mac: nunca un disco entero (están en /Volumes, sin letra), la carpeta personal, ni un enlace que lleve ahí (25/12)', () => {
+    const soporte = '/Users/ana/Library/Application Support', suyos = [`${soporte}/NAPIA`, `${soporte}/PAILA`]
+    const real = (p: string) => p.replace(/^\/Volumes\/Macintosh HD(?=\/|$)/, '').replace('/Users/ana/Music/atajo', '/Volumes/MiDisco') || '/'
+    const no = (c: string) => noSePuedeCompartir(c, suyos, { plataforma: 'darwin', casa: '/Users/ana', real, esDisco: (p) => p === '/Users/ana/montado' })
+    for (const c of ['/', '/Volumes', '/Volumes/MiDisco', '/Volumes/MiDisco/', '/volumes/midisco', '/Volumes/Macintosh HD', '/System/Volumes/Data', '/Users', '/Users/ana/montado', '/Users/ana/Music/atajo']) expect(no(c), c).toBe('raiz')
+    for (const c of ['/Users/ana', '/Users/ana/', '/users/ANA', '/Users/otra', '/Volumes/Macintosh HD/Users/ana']) expect(no(c), c).toBe('casa')
+    expect(no('/Volumes/MiDisco/PAILA-trabajo/copia')).toBe('trabajo')
+    for (const c of [`${soporte}/NAPIA/sockseek`, soporte, '/Users/ana/Library', `/Volumes/Macintosh HD${soporte}`]) expect(no(c), c).toBe('datos')
+    for (const c of ['/Volumes/MiDisco/Música', '/Users/ana/Music', '/Users/ana/Music/NAPIA', '/Volumes/Macintosh HD/Users/ana/Music']) expect(no(c), c).toBeNull()
+    // una carpeta personal en otro disco, y lo que la contiene
+    expect(noSePuedeCompartir('/Volumes/Otro/casas', [], { plataforma: 'darwin', casa: '/Volumes/Otro/casas/ana', real: (p) => p, esDisco: () => false })).toBe('casa')
   })
 
   it('a sockseek: la carpeta y los límites, solo si sabe compartir y la carpeta se puede', () => {

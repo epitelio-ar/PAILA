@@ -15,6 +15,7 @@ import zlib from 'node:zlib'
 import { textos } from '@paila/shared/idioma'
 import type { StemsModo } from '@paila/shared/types'
 import { reemplazar } from '../reemplazar'
+import { sacarTemporal } from '../safefs'
 
 export const STEMS_DIR = 'separar-voz'
 const ORT = 'onnxruntime-node'
@@ -226,11 +227,11 @@ export async function bajarStems(dir: string, fetch: FetchLike, on: { progress?:
           on.progress?.(hecho + n, total)
         }
       } finally { fs.closeSync(fd) }
-      if (n !== f.bytes || hash.digest('hex') !== f.sha256) { fs.rmSync(part, { force: true }); throw new Error(T.distinto(f.file)) }
+      if (n !== f.bytes || hash.digest('hex') !== f.sha256) { sacarTemporal(part, 'bajar el modelo'); throw new Error(T.distinto(f.file)) }
       if (f.paquete) {
         const abierto = path.join(tmp, 'npm', 'node_modules', f.paquete)
         await sacarTgz(part, abierto, (e) => guardar(f.paquete!, e, !!placa))
-        fs.rmSync(part, { force: true })
+        sacarTemporal(part, 'bajar el modelo')
         if (f.paquete === ORT && !fs.existsSync(binding(tmp))) throw new Error(T.sinSistema)
         if (f.paquete === ORT && placa) {
           const dll = fs.existsSync(directml(tmp)) ? fs.readFileSync(directml(tmp)) : null
@@ -246,7 +247,7 @@ export async function bajarStems(dir: string, fetch: FetchLike, on: { progress?:
     fs.writeFileSync(path.join(tmp, 'package.json'), '{"name":"paila-separar-voz","private":true}\n')
     if (!fs.existsSync(path.join(dir, 'npm', 'package.json'))) reemplazar(path.join(tmp, 'package.json'), path.join(dir, 'npm', 'package.json'))
   } finally {
-    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 })
+    sacarTemporal(tmp, 'bajar el modelo', 5)
   }
 }
 

@@ -92,6 +92,11 @@ export interface Ctx {
    * Lo suelta antes de tocar archivos y devuelve con qué volver a ponerlo donde iba (lo llena bitperfect.ts; null si no sonaba nada).
    */
   soltarReproductor?: () => Promise<(() => Promise<void>) | null>
+  /**
+   * Lo mismo con el sonido del scratch: mientras ffmpeg saca un tramo para arrastrar la onda de cerca, tiene tomado ese tema. Lo corta,
+   * espera a que lo suelte y no saca otro hasta que se llame a lo que devuelve (lo llena ipc/dj.ts con core/tramo.ts).
+   */
+  soltarTramo?: () => Promise<() => void>
   /** Un valor guardado en la tabla `settings`. */
   setting: (key: string) => string | null
   setSetting: (key: string, value: string) => void

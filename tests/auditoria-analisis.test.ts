@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { RawAnalysis } from '@paila/core/analysis/analyze'
+import { kbpsDichos, type RawAnalysis } from '@paila/core/analysis/analyze'
 import { grade, type GradeInput } from '@paila/core/analysis/grade'
 import { conversionPropia, cluesFor, readClues } from '@paila/core/analysis/clues'
 import { openDb, type Db } from '@paila/core/db'
@@ -54,6 +54,32 @@ describe('MP3 VBR y OGG: la calidad no es el promedio de kbps', () => {
   })
   it('un OGG q6 (192 kbps de promedio) que llega hasta arriba es B (antes C)', () => {
     expect(grade(ogg(192), raw({ cutoff: 22050 })).grade).toBe('B')
+  })
+  // Desde la 1.1.15 los kbps de un OGG en la lista son el promedio medido (core/tasa.ts), no los que el archivo dice (los que se le
+  // pidieron al codificador). La nota sigue comparando lo que DICE con cómo suena: no cambia por eso.
+  it('un OGG q6 hecho de un MP3 de 128 (dice 192, promedia 121, corta en 16 kHz): la misma nota con el promedio medido que con lo dicho', () => {
+    const corte = { cutoff: 16000, drop: 60, sharp: 40, fall: 70 }
+    const antes = grade(ogg(192), raw(corte)), ahora = grade(ogg(121), raw(corte, { dice: 192 }))
+    expect(antes.flags).toContain('upscaled')
+    expect([ahora.grade, ahora.effKbps, ahora.flags, ahora.why]).toEqual([antes.grade, antes.effKbps, antes.flags, antes.why])
+    // si el archivo no dice nada, vale el promedio (como siempre que faltó ese dato)
+    expect(grade(ogg(121), raw(corte)).flags).not.toContain('upscaled')
+  })
+  it('un OGG q5 que llega hasta arriba: B con lo dicho (160) y con el promedio medido (95); la frase habla del promedio de verdad', () => {
+    const antes = grade(ogg(160), raw({ cutoff: 22050 })), ahora = grade(ogg(95), raw({ cutoff: 22050 }, { dice: 160 }))
+    expect([ahora.grade, ahora.effKbps]).toEqual([antes.grade, antes.effKbps])
+    expect(ahora.grade).toBe('B')
+    expect(ahora.why.join(' ')).toMatch(/los 95 kbps son un promedio/)
+  })
+  it('un MP3 no mira ese dato: sus kbps son los de la lista', () => {
+    expect(grade(mp3(128), raw({ cutoff: 16850, drop: 60, sharp: 40, fall: 70 }, { mp3: CBR, dice: 320 })).effKbps).toBe(128)
+  })
+  it('lo que el archivo dice se lee del encabezado de ffmpeg: la primera pista de sonido de la entrada, no la salida', () => {
+    const cab = (pista: string) => `Input #0, ogg, from 'tema.ogg':\n  Duration: 00:00:30.00, start: 0.000000, bitrate: 96 kb/s\n  Stream #0:0: ${pista}\n      Metadata:\n        encoder         : Lavc\nStream mapping:\n  Stream #0:0 -> #0:0 (vorbis (native) -> pcm_f32le (native))\nOutput #0, f32le, to 'pipe:1':\n  Stream #0:0: Audio: pcm_f32le, 44100 Hz, stereo, flt, 2822 kb/s\n`
+    expect(kbpsDichos(cab('Audio: vorbis, 44100 Hz, stereo, fltp, 160 kb/s'))).toBe(160)
+    expect(kbpsDichos(cab('Audio: vorbis, 44100 Hz, stereo, fltp'))).toBeNull()
+    expect(kbpsDichos(`Input #0, matroska,webm, from 'a.mka':\n  Duration: 00:00:30.00, start: 0.000000, bitrate: 900 kb/s\n  Stream #0:0: Video: mjpeg, yuvj420p, 600x600, 90k tbr (attached pic)\n  Stream #0:1(eng): Audio: vorbis, 48000 Hz, stereo, fltp, 192 kb/s (default)\nOutput #0, f32le, to 'pipe:1':\n`)).toBe(192)
+    expect(kbpsDichos('')).toBeNull()
   })
   it('un OGG de 64 kbps que corta en 14,5 kHz sigue siendo F', () => {
     expect(grade(ogg(64), raw({ cutoff: 14500, drop: 50, sharp: 30, fall: 60 })).grade).toBe('F')

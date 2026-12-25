@@ -274,7 +274,7 @@ describe('recuperación tras un corte', () => {
     let rep = await reopen(env)
     expect(rep.items.map((i) => i.result)).toEqual(['completado'])
     expect(env.lib.db.prepare('SELECT file_id, from_rel FROM moves_log').all()).toEqual([{ file_id: null, from_rel: 'clip.mp4' }])
-    markSeen(env.lib.db)
+    markSeen(env.lib.db, rep.items.map((i) => i.id))
 
     // vaciar: se borra todo pero se corta antes de anotarlo
     cutBeforeAnnotate()
@@ -303,7 +303,7 @@ describe('recuperación tras un corte', () => {
     rep = await reopen(env)
     expect(rep.items.map((i) => i.result)).toEqual(['completado'])
     expect(relOf(env.lib, id)).toBe('Tres.mp3')
-    markSeen(env.lib.db)
+    markSeen(env.lib.db, rep.items.map((i) => i.id))
     expect(report(env.lib.db, new Date().toISOString()).items).toEqual([])
     expect((env.lib.db.prepare('SELECT COUNT(*) AS n FROM op_journal').get() as { n: number }).n).toBe(0)
   })

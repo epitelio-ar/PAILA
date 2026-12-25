@@ -7,7 +7,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { reemplazarEsperando, versionArchivo } from '@paila/core/reemplazar'
 import { dePaso } from '@paila/core/de-paso'
-import { recargarAudios } from '../apps/paila/ui/src/audioCambio'
+import { cargarAudio, recargarAudios } from '../apps/paila/ui/src/audioCambio'
 import { audioResponse, audioUrl } from '../apps/paila/electron/media'
 
 let dir: string, donde: string
@@ -116,6 +116,19 @@ describe('la pantalla: un solo lugar para todos los reproductores', () => {
   it('si ya no está, no le deja al tema que sigue el segundo por donde iba', () => {
     const a = audio('paila://audio/8?v=1', false, 450)
     expect([recargarAudios([a] as never, 8, 'paila://audio/8'), a.currentTime]).toEqual([1, 0])
+  })
+  it('si lo que suena queda vacío, el tema que sigue arranca del principio (o donde se pidió), no por donde iba', () => {
+    // como Chromium: el segundo pedido antes de que cargue queda guardado, aunque esa carga falle, y cambiar de tema no lo borra
+    const a = { ...audio('paila://audio/8?v=1', false, 303) }
+    Object.defineProperty(a, 'src', { set(v: string) { this.src_ = v } })
+    recargarAudios([a] as never, 8, 'paila://audio/8?v=0-2')
+    expect(a.currentTime).toBe(303)
+    cargarAudio(a as never, 'paila://audio/9?v=1')
+    expect([a.src_, a.currentTime]).toEqual(['paila://audio/9?v=1', 0])
+    cargarAudio(a as never, 'paila://audio/10?v=1', 12)
+    expect(a.currentTime).toBe(12)
+    // el reproductor de abajo carga siempre por ahí
+    expect(fs.readFileSync(path.resolve('apps/paila/ui/src/Player.tsx'), 'utf8')).not.toMatch(/\ba\.src = /)
   })
   it('ninguna pantalla arma la dirección a mano ni suena por fuera de la página', () => {
     const archivos = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? archivos(path.join(d, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(d, e.name)] : []))

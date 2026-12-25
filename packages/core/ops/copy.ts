@@ -25,7 +25,7 @@ export interface CopyData { batch: number; kind: CopyKind; dest: string; tmp: st
 const T = textos({
   vacia: { es: 'La copia quedó vacía', en: 'The copy came out empty' },
   distinta: { es: 'La copia no quedó igual', en: "The copy didn't come out the same" },
-  tomada: { es: 'Quedó a medias de la vez anterior y otro programa la tiene tomada: PAILA la saca sola cuando la suelte', en: 'Left half done last time and another program is holding it: PAILA removes it on its own once released' },
+  tomada: { es: 'Quedó a medias de la vez anterior y otro programa la tiene tomada: cerrá ese programa y probá de nuevo', en: 'Left half done last time and another program is holding it: close that program and try again' },
   ocupado: { es: 'Ya hay un archivo con ese nombre: PAILA no lo pisa', en: "There's already a file with that name: PAILA won't overwrite it" },
 })
 

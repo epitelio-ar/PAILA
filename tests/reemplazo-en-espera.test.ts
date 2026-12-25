@@ -1,5 +1,5 @@
 // Un reemplazo quedó a medias y PAILA espera para terminarlo sola (E211, segunda mirada). La copia nueva la tiene tomada DE VERDAD otro
-// programa (un ffmpeg que la lee despacio). Mientras espera: nada más toca ese tema, vaciar la papelera no se lleva el original, y al
+// programa (un ffmpeg que la lee despacio; en Mac, bloqueada). Mientras espera: nada más toca ese tema, vaciar la papelera no se lleva el original, y al
 // terminar saca solo la copia que dejó aquel intento, nunca otro archivo que la persona haya puesto ahí.
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { createRequire } from 'node:module'
@@ -7,20 +7,25 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { bloquearEnMac } from './archivo-tomado'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
-const otroPrograma = vi.hoisted(() => ({ toma: null as string | null, procesos: [] as import('node:child_process').ChildProcess[] }))
+const otroPrograma = vi.hoisted(() => ({ toma: null as string | null, procesos: [] as import('node:child_process').ChildProcess[], bloqueos: [] as (() => void)[] }))
 vi.mock('@paila/core/probe', async (importar) => {
   const real = await importar<typeof import('@paila/core/probe')>()
   const { SinAvance } = await import('@paila/core/sinavance')
   return { ...real, probe: async (f: string, p: string) => {
     if (p !== otroPrograma.toma) return real.probe(f, p)
-    otroPrograma.procesos.push(spawn(ffmpeg, ['-v', 'error', '-re', '-i', p, '-f', 'null', '-'], { windowsHide: true }))
-    // hasta que de verdad la tenga abierta (Windows no deja cambiarle el nombre)
-    for (let i = 0; i < 100; i++) {
-      await new Promise((r) => setTimeout(r, 100))
-      try { fs.renameSync(p, `${p}.x`); fs.renameSync(`${p}.x`, p) } catch { break }
-    }
+    if (process.platform === 'darwin') { otroPrograma.bloqueos.push(bloquearEnMac(p)); throw new SinAvance() }
+    const otro = spawn(ffmpeg, ['-nostdin', '-nostats', '-v', 'info', '-re', '-i', p, '-f', 'null', '-'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
+    otroPrograma.procesos.push(otro)
+    // hasta que lo diga él («Input #0»: ya la tiene abierta). Antes se miraba cambiándole el nombre un instante: si ffmpeg la buscaba
+    // justo ahí, no la encontraba, se iba, y la prueba seguía con el archivo libre (pasó el 25/12, con la PC cargada)
+    await new Promise<void>((r, no) => {
+      let dicho = ''
+      otro.stderr.on('data', (d) => { dicho = (dicho + d).slice(-4000); if (dicho.includes('Input #0')) r() })
+      otro.once('error', no); otro.once('exit', () => no(new Error(`el otro programa se fue sin tomar el archivo: ${dicho}`)))
+    })
     throw new SinAvance()
   } }
 })
@@ -39,6 +44,7 @@ let base: string
 const libs: InstanceType<typeof Library>[] = []
 const soltar = async () => {
   otroPrograma.toma = null
+  for (const f of otroPrograma.bloqueos.splice(0)) f()
   await Promise.all(otroPrograma.procesos.splice(0).map((p: ChildProcess) => new Promise<void>((r) => { if (p.exitCode != null || p.signalCode != null) r(); else { p.once('exit', () => r()); p.kill() } })))
 }
 const tono = (hz: number, seg: number, out: string) => execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `sine=frequency=${hz}:duration=${seg}`, '-metadata', 'artist=Fulano', '-metadata', `title=T${hz}`, out])

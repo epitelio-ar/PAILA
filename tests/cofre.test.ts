@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
-import { abrir, abrirGuardado, guardarSellado, sellar, sePuedeCifrar, type CajaDelSistema, type LugarSellado } from '@paila/core/datos/cofre'
+import { abrir, abrirGuardado, cifraAlArrancar, guardarSellado, sellar, sePuedeCifrar, type CajaDelSistema, type LugarSellado } from '@paila/core/datos/cofre'
 import { openDb } from '@paila/core/db'
 import { borrarAjuste, guardarAjuste, hayAjuste, leerAjuste } from '@paila/core/datos/ajustes'
 
@@ -126,6 +126,17 @@ describe('el cofre y el disco: una clave nunca queda escrita sin cifrar', () => 
     // PAILA abre sus claves de a una, cada una con su propio cuidado (electron/ipc/online.ts)
     const online = fs.readFileSync(path.join(__dirname, '..', 'apps/paila/electron/ipc/online.ts'), 'utf8')
     expect(online).toMatch(/for \(const s of SERVICIOS\) \{\n(\s+\/\/[^\n]*\n)*\s+try \{\n\s+const r = await abrirGuardado\(safeStorage, lugar\(K\[s\]\)\)/)
+  })
+  it('en Mac, al arrancar sin claves guardadas no se toca el Llavero (salía un cartel); con una, sí. En Windows, como siempre (25/12)', async () => {
+    let veces = 0
+    const c = (puede: boolean): CajaDelSistema => ({ ...caja({ puede }), isAsyncEncryptionAvailable: async () => { veces++; return puede } })
+    expect(await cifraAlArrancar(c(false), [null, undefined, ''], 'darwin')).toBe(true)
+    for (const vacio of [null, undefined]) expect(await abrirGuardado(c(false), { leer: () => vacio, guardar: () => {}, sacar: () => {} })).toEqual({ valor: null, soloMemoria: false })
+    expect(veces).toBe(0)
+    expect(await cifraAlArrancar(c(false), [null, 'dpapi:eA=='], 'darwin')).toBe(false)
+    expect(await cifraAlArrancar(c(true), [null, 'dpapi:eA=='], 'darwin')).toBe(true)
+    expect(await cifraAlArrancar(c(false), [null], 'win32')).toBe(false)
+    expect(veces).toBe(3)
   })
   it('NAPIA abre el cofre después de «ready» (antes, Electron no abre nada y la clave se vería como ausente)', () => {
     // registerNapia corre antes de app.whenReady() (apps/napia/electron/main.ts): quien use safeStorage ahí tiene que esperarlo

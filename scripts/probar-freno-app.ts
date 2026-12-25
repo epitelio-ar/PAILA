@@ -6,18 +6,7 @@
 // No molesta: ventana fuera de los monitores, música inventada y sin sonido (scripts/medir-onda/preparar.ts). Sale con 1 si algo falla.
 import path from 'node:path'
 import { puertoLibre, type App } from './conducir'
-import { espera, oirMpv, preparar } from './medir-onda/preparar'
-
-/** El mouse de Chromium por el puerto de depuración: pasa por la captura del puntero, a diferencia de un evento armado a mano. */
-async function mouse(puerto: number) {
-  const p = (await (await fetch(`http://127.0.0.1:${puerto}/json/list`)).json() as { type: string; url: string; webSocketDebuggerUrl: string }[]).find((x) => x.type === 'page' && /index\.html/.test(x.url))!
-  const ws = new WebSocket(p.webSocketDebuggerUrl), pend = new Map<number, () => void>()
-  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no })
-  ws.onmessage = (e) => { const { id } = JSON.parse(String(e.data)); pend.get(id)?.(); pend.delete(id) }
-  let n = 0
-  const ev = (type: string, x: number, y: number, buttons: number) => new Promise<void>((ok) => { pend.set(++n, ok); ws.send(JSON.stringify({ id: n, method: 'Input.dispatchMouseEvent', params: { type, x, y, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: 1 } })) })
-  return { aprieta: (x: number, y: number) => ev('mousePressed', x, y, 1), mueve: (x: number, y: number) => ev('mouseMoved', x, y, 1), suelta: (x: number, y: number) => ev('mouseReleased', x, y, 0), cerrar: () => ws.close() }
-}
+import { espera, mouse, oirMpv, preparar } from './medir-onda/preparar'
 
 const AYUDANTE = `(() => {
   let f = document.querySelector('.grilla-zoom canvas'); f = f[Object.keys(f).find((k) => k.startsWith('__reactFiber'))]

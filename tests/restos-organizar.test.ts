@@ -3,6 +3,7 @@
 // tildado; lo demás (videos, PDF, listas), sin tildar y con lo que es (revisión del 13/12, M2). Al
 // aplicarlo, las carpetas que quedan vacías se sacan; deshacer devuelve todo. Una carpeta que todavía tiene música, un sample pack o
 // algo que no se toca no se mira. Solo archivos sintéticos.
+import { textoSegunSistema } from '@paila/shared/teclas'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
@@ -73,7 +74,7 @@ describe('los restos de las carpetas viejas', () => {
       ['Viejo/Disco/AlbumArtSmall.jpg', 'sistema', false], ['Viejo/Disco/Thumbs.db', 'sistema', false], ['Viejo/Disco/clip.mp4', 'video', true], ['Viejo/sitio.url', 'documento', true]])
     const lista = paraAplicar(lib.db, deps.changes).filter((p) => p.field === 'limpieza')
     expect(lista.find((p) => p.rel === 'Viejo/Disco/clip.mp4')).toMatchObject({ sinTildar: true, after: expect.stringMatching(/^Sin tildar: es un video/) })
-    expect(lista.find((p) => p.rel === 'Viejo/Disco/Thumbs.db')).toMatchObject({ after: 'A la papelera (archivo que arma Windows solo)' })
+    expect(lista.find((p) => p.rel === 'Viejo/Disco/Thumbs.db')).toMatchObject({ after: textoSegunSistema('A la papelera (archivo que arma Windows solo)') })
     expect(lista.find((p) => p.rel === 'Viejo/Disco/Thumbs.db')!.sinTildar).toBeUndefined()
     // sumar no saca lo que ya estaba en la lista
     proponerLimpieza(lib.db, [{ rootId, rel: 'Mixto/Thumbs.db' }], rootPath, (it) => deps.space!.controlar(it), { sumar: true })

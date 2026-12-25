@@ -30,7 +30,12 @@ jobs:
           node-version: 24
           cache: npm
 
-      # npm solo corre los scripts de instalación aprobados en "allowScripts" (package.json);
+      # antes de instalar o correr nada: ¿hay en git un archivo que arranca un programa solo al abrir la carpeta? (no usa internet)
+      - name: Señas de programas que arrancan solos
+        run: node scripts/senas.mjs
+
+      # npm por su cuenta solo avisa si una pieza trae un instalador sin aprobar, y lo corre igual. Lo que frena es
+      # strict-allow-scripts (.npmrc): con una que no está decidida en "allowScripts" (package.json), no instala nada.
       # Electron baja su programa aparte.
       - name: Instalar dependencias
         run: |

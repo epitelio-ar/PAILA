@@ -10,17 +10,21 @@
 import fs from 'node:fs'
 import type { EntradaHistorial, EstadoTanda, IntentoCarpeta, NapiaList, ProblemKind, ResumenLista, TandaItem, TrackProgress } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
+import { detalleNoMusica, faltaPasar } from '@paila/shared/napia-en-curso'
 import { archivoCuidado, verArchivo, type Definicion } from '../datos/archivo-cuidado'
 import { anotarCarpeta } from './carpetas'
-import { claveTema } from './disco-avance'
+import { claveTema, sinRevisarDe } from './disco-avance'
+import { T as TC } from './control.textos'
+import { cuentaCalidad } from './control-partes'
 import { parseIndex } from './indexcsv'
 
 const T = textos({
   cortaste: { es: 'Paraste la bajada.', en: 'You stopped the download.' },
   soloFalsa: { es: 'Solo se encontró en calidad falsa.', en: 'Only found in fake quality.' },
-  noEsMusica: { es: 'Solo se encontró en archivos que por dentro no son música.', en: "Only found in files that aren't music inside." },
   noSigue: { es: 'No vuelve a probar sola.', en: "It won't try again on its own." },
   sinMejor: { es: 'No se encontró una copia mejor que la tuya.', en: "Couldn't find a copy better than yours." },
+  // con copia tuya, que lo último que apareció sea otra versión también termina «sin mejora»: que se sepa por qué
+  yOtra: { es: (v: string) => ` Apareció otra versión${v ? ` (${v})` : ''}.`, en: (v: string) => ` Another version turned up${v ? ` (${v})` : ''}.` },
 })
 
 /** Problemas que no dependen de la lista: si pasan con una, van a pasar con la siguiente. La pausa de búsquedas no frena. */
@@ -33,15 +37,27 @@ export const frenaLaTanda = (p: ProblemKind | null | undefined) => !!p && FRENAN
  */
 const noSirvio = (t: Pick<TrackProgress, 'calidad'>) => t.calidad?.estado === 'soloFalsa' || t.calidad?.estado === 'sinMejor'
 
+/**
+ * Cómo terminó, para contarlo: lo que bajó (o «ya estaba» en la carpeta de trabajo) y no se pudo pasar a tu carpeta (`sinPasar`: carpetas.ts, Reparto) no llegó, no se pudo.
+ * Al cerrar la lista ya queda así; esto es por si se cuenta antes (una lista que se cierra con un error).
+ */
+const estadoDe = (t: Pick<TrackProgress, 'state' | 'sinPasar'>): TrackProgress['state'] => (faltaPasar(t) ? 'fallo' : t.state)
+
 /** Cuántos de cada cosa, del avance de sockseek (y de la revisión de calidad). */
-export function resumir(todos: Pick<TrackProgress, 'state' | 'calidad' | 'sacado'>[], yaEnPaila = 0): ResumenLista {
+export function resumir(todos: Pick<TrackProgress, 'state' | 'calidad' | 'sacado' | 'sinPasar'>[], yaEnPaila = 0): ResumenLista {
   const tracks = todos.filter((t) => !t.sacado) // lo que sacaste de la lista con la X no cuenta (ni como sin terminar)
-  const c = (s: TrackProgress['state'][]) => tracks.filter((t) => s.includes(t.state) && !noSirvio(t)).length
-  const q = (fn: (t: Pick<TrackProgress, 'calidad'>) => boolean) => tracks.filter(fn).length
+  const c = (s: TrackProgress['state'][]) => tracks.filter((t) => s.includes(estadoDe(t)) && !noSirvio(t)).length
+  const q = cuentaCalidad(tracks.map((t) => ({ ...t, state: estadoDe(t) })))
   return {
     total: tracks.length, bajados: c(['bajado']), yaEstaban: c(['yaEstaba']), noEncontrados: c(['noEncontrado']), noSePudieron: c(['fallo']), sinTerminar: c(['espera', 'buscando', 'bajando', 'cancelado']), yaEnPaila,
-    descartados: q((t) => (t.calidad?.descartadas ?? 0) > 0), reemplazados: q((t) => t.calidad?.estado === 'reemplazado'), soloFalsa: q((t) => t.calidad?.estado === 'soloFalsa'), sinMejor: q((t) => t.calidad?.estado === 'sinMejor'),
+    descartados: q.descartados, reemplazados: q.reemplazados, soloFalsa: q.soloFalsa, sinMejor: q.sinMejor, sinRevisar: q.sinRevisar,
   }
+}
+
+/** Con la tanda en marcha, la que tiene que arrancar al volver a abrir NAPIA va como «bajando» (tanda-guardada.ts, `cargar`). */
+export function conPrimera(items: TandaItem[]): TandaItem[] {
+  const i = items.some((x) => x.estado === 'bajando') ? -1 : items.findIndex((x) => x.estado === 'espera')
+  return i < 0 ? items : items.map((x, j) => (j === i ? { ...x, estado: 'bajando' } : x))
 }
 
 let seq = 0
@@ -51,6 +67,10 @@ export class Tanda {
   items: TandaItem[] = []
   /** Se frenó por un problema (o la cortaste): no arranca la siguiente sola. */
   frenada: { motivo: string; sigue?: string } | null = null
+  /** La que estás cortando: hasta que cierra sigue «bajando». `vuelve`: probaba la carpeta entera de un disco y no se pierde, vuelve a esperar. */
+  private cortando: { id: string; saltear: boolean; vuelve: boolean } | null = null
+  /** Está en marcha: al terminar una lista arranca la próxima sola (también en el rato entre una y otra). */
+  private corre = false
 
   /** Suma una lista al final. `aBajar`: cuántos temas se van a buscar (sin lo que ya tenés en PAILA), si se sabe. */
   sumar(list: NapiaList, extra: { aBajar?: number | null; reintento?: boolean; ronda?: number } = {}): TandaItem {
@@ -103,6 +123,25 @@ export class Tanda {
     const it = this.get(id)
     if (!it) return
     it.estado = 'bajando'; it.folder = folder; it.resumen = null; it.problema = null
+    this.cortando = null; this.corre = true
+  }
+
+  /** «Cortar» o «Saltear esta lista» sobre la que baja: todavía tarda en cerrar, pero desde ahora cuenta como cortada (`paraGuardar`). */
+  cortar(saltear: boolean, vuelve = false) { if (this.actual) { this.cortando = { id: this.actual.id, saltear, vuelve }; this.corre = saltear } }
+  /** No quedó ninguna para arrancar. */
+  quieta() { this.corre = false }
+
+  /**
+   * Lo que falta, como tiene que volver si NAPIA se cierra ahora, de golpe o no: la que baja (o la que está por arrancar) queda
+   * «bajando» y sigue sola; la que estás cortando, no: hasta el 24/12, si NAPIA se cerraba en ese momento, revivía.
+   */
+  paraGuardar(): { items: TandaItem[]; frenada: Tanda['frenada'] } {
+    const c = this.cortando?.id === this.actual?.id ? this.cortando : null, espera = (i: TandaItem): TandaItem => ({ ...i, estado: 'espera', carpeta: null })
+    let items = this.items.filter((i) => i.estado === 'espera' || i.estado === 'bajando' || i.estado === 'frenada' || i.id === this.frenada?.sigue)
+    if (c && !c.saltear && c.vuelve) items = items.map((i) => (i.id === c.id ? espera(i) : i))
+    else if (c) items = [...items.filter((i) => i.id !== c.id), ...(c.vuelve ? [espera(this.actual!)] : [])]
+    const frenada = this.frenada ?? (c && !c.saltear && !c.vuelve ? { motivo: T.cortaste } : null)
+    return { items: this.corre && !frenada ? conPrimera(items) : items, frenada }
   }
 
   /**
@@ -136,7 +175,12 @@ export class Tanda {
    * Se cerró la ventana y NAPIA sigue en la bandeja, compartiendo: la que baja se para, pero no la cortaste. Queda anotada como la que
    * sigue, también en el disco (tanda-guardada.ts): al reabrir la ventana, o la próxima vez que se abra NAPIA, sigue donde quedó.
    */
-  pausar(motivo: string) { if (this.actual) { this.porQue = motivo; this.frenada = { motivo, sigue: this.actual.id } } }
+  pausar(motivo: string) {
+    // si la estabas cortando, esa no sigue: cortada, tampoco las demás; salteada, sigue la próxima. Entre una lista y otra, la próxima
+    const c = this.cortando?.id === this.actual?.id ? this.cortando : null
+    const it = !c ? this.actual ?? (this.corre && !this.frenada ? this.enEspera[0] : null) : !c.saltear ? null : this.enEspera[0] ?? (c.vuelve ? this.actual : null)
+    if (it) { this.porQue = motivo; this.frenada = { motivo, sigue: it.id } }
+  }
   /** ¿Hay una lista que paró al cerrar la ventana? (La frenada por la conexión también `sigue`, pero a su hora: reanudar.ts.) */
   get pausada() { const it = this.frenada?.sigue ? this.get(this.frenada.sigue) : null; return !!it && it.estado !== 'frenada' }
 
@@ -196,7 +240,7 @@ export const vaciarHistorial = (file: string): EntradaHistorial[] => cambiar(fil
  * anterior, a «ya estaba». Uno por cada uno que llegó: con dos temas del mismo nombre y uno solo que llegó, el otro sigue sin terminar.
  * Cambia `tracks` y lo devuelve.
  */
-export function conLaCarpeta(tracks: TrackProgress[], c: Pick<IntentoCarpeta, 'temas' | 'yaEstaban'> | null | undefined, indice: string): TrackProgress[] {
+export function conLaCarpeta(tracks: TrackProgress[], c: Pick<IntentoCarpeta, 'temas' | 'yaEstaban' | 'sinRevisar'> | null | undefined, indice: string): TrackProgress[] {
   const antes = [...(c?.yaEstaban ?? [])], llegaron = [...antes, ...(c?.temas ?? [])]
   if (!llegaron.length) return tracks
   const quedan = new Map<string, number>(), rutas = new Map<string, string>()
@@ -210,7 +254,8 @@ export function conLaCarpeta(tracks: TrackProgress[], c: Pick<IntentoCarpeta, 't
     quedan.set(k, quedan.get(k)! - 1)
     const i = antes.indexOf(k)
     if (i >= 0) antes.splice(i, 1)
-    Object.assign(t, { state: i >= 0 ? 'yaEstaba' : 'bajado', percent: 100, detail: null, path: rutas.get(k) ?? null })
+    const sr = i >= 0 ? null : sinRevisarDe(c, k)
+    Object.assign(t, { state: i >= 0 ? 'yaEstaba' : 'bajado', percent: 100, detail: null, path: rutas.get(k) ?? null, ...(sr ? { calidad: sr } : {}) })
   }
   return tracks
 }
@@ -225,14 +270,14 @@ export function entradaDe(it: TandaItem, tracks: TrackProgress[], inicio: string
   return {
     id: `${it.id}-${Date.parse(inicio).toString(36)}`, tandaId: it.id, lista: it.list.name, reintento: !!it.reintento, inicio, fin, carpeta: it.folder,
     total: r.total, bajados: r.bajados, yaEstaban: r.yaEstaban, yaEnPaila: r.yaEnPaila, noEncontrados: r.noEncontrados, noSePudieron: r.noSePudieron, sinTerminar: r.sinTerminar,
-    descartados: r.descartados ?? 0, reemplazados: r.reemplazados ?? 0, soloFalsa: r.soloFalsa ?? 0, sinMejor: r.sinMejor ?? 0,
+    descartados: r.descartados ?? 0, reemplazados: r.reemplazados ?? 0, soloFalsa: r.soloFalsa ?? 0, sinMejor: r.sinMejor ?? 0, sinRevisar: r.sinRevisar ?? 0,
     cortada: it.estado === 'cortada', frenada: it.estado === 'frenada', problema: it.problema,
     faltan: [
-      ...tracks.filter((t) => (t.state === 'noEncontrado' || t.state === 'fallo') && !noSirvio(t)).map((t) => ({ artist: t.artist, title: t.title, estado: t.state as 'noEncontrado' | 'fallo', detalle: t.detail })),
+      ...tracks.filter((t) => (estadoDe(t) === 'noEncontrado' || estadoDe(t) === 'fallo') && !noSirvio(t)).map((t) => ({ artist: t.artist, title: t.title, estado: estadoDe(t) as 'noEncontrado' | 'fallo', detalle: t.sinPasar ? TC.noPaso : t.detail })),
       ...tracks.filter(noSirvio).map((t) => (t.calidad?.estado === 'sinMejor'
-        ? { artist: t.artist, title: t.title, estado: 'sinMejor' as const, detalle: T.sinMejor }
-        : { artist: t.artist, title: t.title, estado: 'soloFalsa' as const, detalle: t.calidad?.motivo === 'noEsMusica' ? T.noEsMusica : T.soloFalsa })),
+        ? { artist: t.artist, title: t.title, estado: 'sinMejor' as const, detalle: `${T.sinMejor}${t.calidad.motivo === 'otraVersion' ? T.yOtra(t.calidad.otra ?? '') : ''}` }
+        : { artist: t.artist, title: t.title, estado: 'soloFalsa' as const, detalle: t.calidad?.motivo === 'noEsMusica' ? detalleNoMusica() : t.calidad?.motivo === 'otraVersion' ? TC.soloOtra(t.calidad.otra ?? '') : T.soloFalsa, ...(t.calidad?.motivo ? { motivo: t.calidad.motivo } : {}) })),
     ],
-    llegaron: tracks.filter((t) => t.state === 'bajado' && !noSirvio(t)).map((t) => ({ artist: t.artist, title: t.title, path: t.path })),
+    llegaron: tracks.filter((t) => estadoDe(t) === 'bajado' && !noSirvio(t)).map((t) => ({ artist: t.artist, title: t.title, path: t.path })),
   }
 }

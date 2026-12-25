@@ -74,7 +74,7 @@ export async function bajarContinua(base: string, calidad: Calidad, fuentes: Rec
     },
   })
   await lista.bajar()
-  control.reparto.cerrar(lista.tracks, trabajo.indice)
+  control.cerrar(lista.tracks, trabajo.indice)
   const corridas = (fs.existsSync(argsLog) ? fs.readFileSync(argsLog, 'utf8') : '').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as string[])
   const porTitulo = (t: string) => lista.tracks.find((x) => x.title === t)!
   // los relevos, con la hora desde que arrancó la lista (como `llego`)

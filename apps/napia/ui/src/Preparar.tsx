@@ -12,7 +12,7 @@ import { Aviso, Boton, Caja, Info } from '@paila/diseno'
 import type { SockseekInfo } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
 import { LEGAL, TIP } from './textos'
-import { DondeQueda, MiCuenta, NoAbre } from './Cuenta'
+import { DondeQueda, MiCuenta, NoAbre, SinGuardar } from './Cuenta'
 
 const T = textos({
   noEncontramos: { es: 'Falta el sockseek de NAPIA', en: "NAPIA's sockseek is missing" },
@@ -99,10 +99,10 @@ function CuentaNoAbre({ info, onChange }: { info: SockseekInfo; onChange: (i: So
   const crear = async () => { try { onChange(await window.napia.cuentaAparte()) } catch { setFallo(true) } }
   return (
     <Caja pad className="preparar" head={<b>{T.noAbreTitulo}</b>}>
-      <NoAbre onChange={onChange} />
+      <NoAbre info={info} onChange={onChange} />
       <p><b>{T.ponerMia}</b></p>
       <DondeQueda info={info} />
-      <MiCuenta onChange={onChange} boton={T.usarLaMia} lista={T.cuentaLista} />
+      <MiCuenta info={info} onChange={onChange} boton={T.usarLaMia} lista={T.cuentaLista} />
       <p style={{ marginTop: 'var(--sp-3)' }}>{T.crearDetalle}</p>
       <Boton size="sm" variant="ghost" onClick={crear}>{T.crearNueva}</Boton>
       {fallo && <Aviso tone="error" style={{ marginTop: 'var(--sp-2)' }}>{T.noSePudoCrear}</Aviso>}
@@ -121,7 +121,7 @@ export default function Preparar({ info, onChange, enAjustes }: { info: Sockseek
         <summary>{T.tengoCuenta}</summary>
         <p style={{ margin: 'var(--sp-2) 0' }}>{T.tengoCuentaDetalle}</p>
         <DondeQueda info={info} />
-        <MiCuenta onChange={onChange} boton={T.usarLaMia} lista={T.cuentaLista} />
+        <MiCuenta info={info} onChange={onChange} boton={T.usarLaMia} lista={T.cuentaLista} />
       </details>
     )
   }
@@ -135,13 +135,14 @@ export default function Preparar({ info, onChange, enAjustes }: { info: Sockseek
     )
   }
 
+  if (info.cuentaEnMac && info.cuentaSinGuardar) return <SinGuardar />
   if (info.hasUser && info.hasPass) return <PreguntaCuenta info={info} onChange={onChange} />
   if (info.cuentaNoAbre) return <CuentaNoAbre info={info} onChange={onChange} />
   return (
     <Caja pad className="preparar" head={<b>{T.faltaCuenta}<Info tip={TIP.soulseek} /></b>}>
       <p>{T.ponela}</p>
       <DondeQueda info={info} />
-      <MiCuenta onChange={onChange} boton={T.usarLaMia} lista={T.cuentaLista} />
+      <MiCuenta info={info} onChange={onChange} boton={T.usarLaMia} lista={T.cuentaLista} />
     </Caja>
   )
 }

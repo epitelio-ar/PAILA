@@ -37,9 +37,9 @@ Also: duplicates by name and by how they sound, a map of what takes up your disk
 ## Download
 
 - **Windows 10 or 11** (64-bit): the installer or the portable version, in [Releases](https://github.com/epitelio-ar/PAILA/releases). The download is about 320 MB and the installed program takes about 1 GB (it brings its own ffmpeg, a player and the beat-grid model). It works offline; the internet is only for the features that need it.
-- **Mac:** coming soon.
+- **Mac** with an Apple chip (M1 or later) and macOS 13 or newer, **as a test version**: the `.dmg`, in [Releases](https://github.com/epitelio-ar/PAILA/releases). You need to allow it the first time ([how](#on-mac-the-first-time)).
 - The first analysis (quality, BPM and key) runs little by little while you use the app: with a big library it can take hours, but it doesn't block anything.
-- PAILA lets you know when there's a new version and only installs it if you ask (you can turn this off in Settings → Updates). The portable version doesn't replace itself: it opens the download page.
+- PAILA lets you know when there's a new version and only installs it if you ask (you can turn this off in Settings → Updates). The portable and Mac versions don't replace themselves: they open the download page.
 
 ### "Windows protected your PC"
 
@@ -47,6 +47,16 @@ Version 1.0, the first public one, ships **without a digital signature** (we'll 
 
 1. **SmartScreen** shows "Windows protected your PC" and "Unknown publisher": click **More info** → **Run anyway**.
 2. Some browsers say the file "isn't commonly downloaded": choose **Keep** (in Edge, under the three dots).
+
+### On Mac, the first time
+
+The Mac version **isn't signed by Apple yet**, so your Mac won't open it right away:
+
+1. Open the `.dmg` and drag PAILA to Applications.
+2. Open it. Your Mac will say it couldn't verify it: close that message without moving it to the Trash.
+3. Go to **System Settings → Privacy & Security**, scroll down to where it mentions PAILA and click **Open Anyway**.
+
+You do this once for each version you download. Only download it from the Releases page here.
 
 ## Privacy
 
@@ -61,7 +71,7 @@ Version 1.0, the first public one, ships **without a digital signature** (we'll 
 **NAPIA** is PAILA's sibling: a separate panel for using [sockseek](https://github.com/fiso64/sockseek), a free program that searches and downloads from the **Soulseek** network, without typing commands. You give it a list (for example, what PAILA noted down in the "Improve quality" list), choose the quality, and NAPIA builds the request for sockseek and shows how it's going. It comes in the same download as PAILA, but it's **optional**: a checkbox in the installer that you can untick (or add later by reinstalling). PAILA doesn't need it for anything.
 
 - **What it's for:** finding a better copy of music you already have, or the tracks missing from your own lists. Soulseek is a network between people that has existed since 2002, where many share their own music, out-of-print releases and recordings that aren't in any store. NAPIA brings no music and no lists from anyone: it only searches what you ask for.
-- The Soulseek account is yours. NAPIA asks for it (or makes up a separate one) and keeps it only on your computer: on Windows, with the password encrypted with your Windows account; on Mac and in the portable version, in sockseek's settings. It is sent nowhere but to Soulseek.
+- The Soulseek account is yours. NAPIA asks for it (or makes up a separate one) and keeps it only on your computer: on Windows, with the password encrypted with your Windows account; on Mac, in a NAPIA file only your user can read, not encrypted (or in the Keychain, if you choose it); in the portable version, in sockseek's settings. It is sent nowhere but to Soulseek.
 - NAPIA uses a version of sockseek with a connection brake so your home router doesn't freeze (the change and its code are in [`apps/napia/sockseek-freno/`](apps/napia/sockseek-freno/)).
 - **Whatever is downloaded from Soulseek is the responsibility of whoever downloads it.** Soulseek is a network between people: PAILA and NAPIA don't host, offer or choose any file. Respect copyright and the laws of your country.
 
@@ -81,7 +91,7 @@ Version 1.0, the first public one, ships **without a digital signature** (we'll 
 
 ## Development
 
-Requirements: Node.js 22.12 or newer and Windows (Mac is being tested).
+Requirements: Node.js 22.12 or newer and Windows or Mac (the Mac version is being tested).
 
 ```bash
 npm install

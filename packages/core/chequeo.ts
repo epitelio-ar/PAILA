@@ -30,6 +30,8 @@ export interface Sondas {
 }
 
 export interface EntradaChequeo {
+  /** El sistema (process.platform si no se dice): el permiso de NAPIA es del firewall de Windows. */
+  plataforma?: string
   ffmpeg: string | null
   ffprobe: string | null
   /** Las carpetas de la biblioteca (con su nombre para mostrar). */
@@ -151,7 +153,10 @@ export async function chequearUno(id: ControlId, e: EntradaChequeo, s: Sondas): 
     }
     case 'musicbrainz': return controlMusicBrainz(await s.musicbrainz())
     case 'base': return controlBase(await s.base())
-    case 'napia-firewall': { const n = await s.napia(); return n ? controlFirewall(n.firewall) : null }
+    case 'napia-firewall': { // el permiso es del firewall de Windows: en Mac no hay nada que mirar
+      const n = await s.napia()
+      return n && (n.firewall || (e.plataforma ?? process.platform) === 'win32') ? controlFirewall(n.firewall) : null
+    }
     case 'napia-puerto': { const n = await s.napia(); return n ? controlPuerto(n.router) : null }
   }
 }

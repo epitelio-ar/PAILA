@@ -9,6 +9,8 @@ import path from 'node:path'
 import { rutaApp, rutaElectron } from './app-ruta.mjs'
 import { matarArbol } from './matar.mjs'
 
+/** En Mac, un Llavero de mentira: con el de verdad, cada app que abre un guion pide permiso con un cartel a quien está usando la compu. */
+const SIN_LLAVERO = process.platform === 'darwin' ? ['--use-mock-keychain'] : []
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export interface App {
@@ -24,8 +26,8 @@ export interface App {
   /** El texto visible de la pantalla. */
   texto(): Promise<string>
   captura(archivo: string): Promise<void>
-  /** Aprieta una tecla de verdad (como el teclado: llega a lo que tiene el foco), con Ctrl, Mayús o Alt si se piden. */
-  tecla(key: string, mods?: { ctrl?: boolean; shift?: boolean; alt?: boolean }): Promise<void>
+  /** Aprieta una tecla de verdad (como el teclado: llega a lo que tiene el foco), con Ctrl, Mayús, Alt o Cmd (Mac) si se piden. */
+  tecla(key: string, mods?: { ctrl?: boolean; shift?: boolean; alt?: boolean; cmd?: boolean }): Promise<void>
   /** Cierra como el usuario (cierra la ventana) y espera a que termine el proceso. */
   cerrar(): Promise<void>
   /** Corte: mata el proceso y sus hijos sin dejarlo hacer nada más. */
@@ -50,10 +52,11 @@ export const puertoLibre = () => new Promise<number>((res, rej) => {
  */
 export async function abrirApp(datos: string, opciones: { puerto?: number; log?: string; napia?: boolean; soloLectura?: boolean; tamano?: string; argumentos?: string[]; env?: Record<string, string>; alNacer?: (matar: () => void) => void } = {}): Promise<App> {
   // se comprueba antes de abrir nada: con una ruta mala Electron muestra una ventana de error
-  const ELECTRON = rutaElectron(), APP = rutaApp()
+  // PAILA_ARMADA: el programa ya empaquetado (PAILA.exe, o PAILA.app/Contents/MacOS/PAILA) en vez de la copia compilada
+  const armada = process.env.PAILA_ARMADA, [ELECTRON, APP] = armada ? [armada, []] : [rutaElectron(), [rutaApp()]]
   const puerto = opciones.puerto ?? 9339
   const salida = opciones.log ? fs.openSync(opciones.log, 'a') : 'ignore'
-  const desde = Date.now(), hijo: ChildProcess = spawn(ELECTRON, [`--remote-debugging-port=${puerto}`, APP, ...(opciones.napia ? ['--napia'] : []), ...(opciones.argumentos ?? [])], {
+  const desde = Date.now(), hijo: ChildProcess = spawn(ELECTRON, [`--remote-debugging-port=${puerto}`, ...SIN_LLAVERO, ...APP, ...(opciones.napia ? ['--napia'] : []), ...(opciones.argumentos ?? [])], {
     env: {
       ...process.env, PAILA_USER_DATA: datos, PAILA_OCULTA: '1', ELECTRON_RENDERER_URL: '',
       ...(opciones.napia ? { NAPIA_USER_DATA: datos, NAPIA_OCULTA: '1' } : {}), ...(opciones.soloLectura ? { PAILA_SOLO_LECTURA: '1' } : {}), ...(opciones.tamano ? { PAILA_SNAPSHOT_SIZE: opciones.tamano } : {}), ...opciones.env,
@@ -161,8 +164,8 @@ async function conectar(hijo: ChildProcess, puerto: number, desde: number, venta
     async tecla(key, mods = {}) {
       const especiales: Record<string, [string, number]> = { Tab: ['Tab', 9], Enter: ['Enter', 13], Escape: ['Escape', 27], ' ': ['Space', 32], ArrowDown: ['ArrowDown', 40], ArrowUp: ['ArrowUp', 38], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39], Delete: ['Delete', 46], Home: ['Home', 36], End: ['End', 35] }
       const [code, vk] = especiales[key] ?? [/^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : '', key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0]
-      const modifiers = (mods.alt ? 1 : 0) | (mods.ctrl ? 2 : 0) | (mods.shift ? 8 : 0)
-      const texto = key === 'Enter' ? '\r' : key.length === 1 && !mods.ctrl && !mods.alt ? key : undefined
+      const modifiers = (mods.alt ? 1 : 0) | (mods.ctrl ? 2 : 0) | (mods.cmd ? 4 : 0) | (mods.shift ? 8 : 0)
+      const texto = key === 'Enter' ? '\r' : key.length === 1 && !mods.ctrl && !mods.cmd && !mods.alt ? key : undefined
       await cdp('Input.dispatchKeyEvent', { type: texto ? 'keyDown' : 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, modifiers, ...(texto ? { text: texto } : {}) })
       await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, modifiers })
     },

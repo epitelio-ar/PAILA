@@ -2,12 +2,12 @@
 // publicadas (core/updates.ts), bajar el instalador de a un programa (core/actualizar-compartido.ts), instalar cerrando a los dos.
 // Sin Electron: lo que depende del programa (ajustes, el instalador, salir, la firma) entra por `deps`. Sin reloj: el tiempo y los
 // procesos vivos también entran por parámetro, así se prueba sin esperar (tests/actualizador.test.ts).
-import fs from 'node:fs'
 import path from 'node:path'
 import { checkForUpdate, cleanDownloads, downloadUpdate, novedadDeVersion, REINTENTAR_MS, tocaBuscar, type UpdateInfo } from './updates'
 import { avisarInstalacion, bajandoOtro, ocupacionDe, soltarTurno, tomarTurno, type Quien, type Reloj } from './actualizar-compartido'
 import type { UpdateState } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
+import { sacarTemporal } from './safefs'
 
 const T = textos({
   firma: { es: 'El instalador nuevo no tiene la misma firma que este PAILA: no se instala.', en: "The new installer doesn't have the same signature as this PAILA: it won't be installed." },
@@ -85,7 +85,7 @@ export function crearActualizador(d: DepsActualizador) {
       cleanDownloads(d.dir, path.basename(file))
       // si este programa está firmado, el instalador nuevo tiene que estar firmado por el mismo
       const mia = d.miFirma ? await d.miFirma() : null
-      if (mia && d.firma && await d.firma(file) !== mia) { fs.rmSync(file, { force: true }); file = null; return set({ phase: 'error', progress: null, error: T.firma }) }
+      if (mia && d.firma && await d.firma(file) !== mia) { sacarTemporal(file, 'bajar la versión nueva'); file = null; return set({ phase: 'error', progress: null, error: T.firma }) }
       return set({ phase: 'lista', progress: 1 })
     } catch (e) { return set({ phase: 'error', progress: null, error: (e as Error).message }) } finally { soltarTurno(d.compartida, d.pid) }
   }

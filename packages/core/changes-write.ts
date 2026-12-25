@@ -170,7 +170,7 @@ export async function restoreFrom(delta: string, pos: number, file: string, tmp:
   if (fs.statSync(file).size !== header.new.size && !header.entero) return false
   fs.mkdirSync(path.dirname(tmp), { recursive: true })
   try {
-    if (await rebuild(delta, file, tmp, pos) !== header.old.sha1) { fs.rmSync(tmp, { force: true }); return false }
+    if (await rebuild(delta, file, tmp, pos) !== header.old.sha1) { sacarTemporal(tmp, 'volver un archivo a como estaba'); return false }
     await reemplazarEsperando(tmp, file, visto)
     return true
   } catch (e) { sacarTemporal(tmp, 'volver un archivo a como estaba'); throw e }

@@ -3,6 +3,7 @@
 
 import type { NapiaList } from './napia'
 import type { IntentoCarpeta } from './napia-disco'
+import type { MotivoTrucho } from './napia-calidad'
 
 /** Cómo está cada lista de la tanda. "frenada": terminó con un problema que frena las que siguen (la cuenta, el router…). */
 export type EstadoTanda = 'espera' | 'bajando' | 'terminada' | 'cortada' | 'frenada'
@@ -25,6 +26,8 @@ export interface ResumenLista {
   soloFalsa?: number
   /** Venían a reemplazar una copia tuya y no apareció una mejor. */
   sinMejor?: number
+  /** De los bajados, cuántos llegaron sin que se pudiera revisar su calidad (antes del 25/12/2026 no se contaba). */
+  sinRevisar?: number
 }
 
 export interface TandaItem {
@@ -66,7 +69,7 @@ export interface TandaEstado {
  * Qué pasa con unos datos de NAPIA (core/datos/archivo-cuidado.ts). `espera`: otro programa los tiene tomados y lo nuevo espera al
  * lado; `sinGuardar`: lo nuevo tampoco se pudo dejar al lado; `roto`: no se entendían, quedaron en `aparte` y se empezó de nuevo.
  */
-export interface AvisoDatos { que: 'ajustes' | 'listas' | 'historial' | 'memoria'; pasa: 'espera' | 'sinGuardar' | 'roto'; aparte?: string }
+export interface AvisoDatos { que: 'ajustes' | 'listas' | 'historial' | 'memoria' | 'avisos'; pasa: 'espera' | 'sinGuardar' | 'roto'; aparte?: string }
 
 /** Por qué no llegó un tema: nadie lo tiene, no se pudo bajar, solo se encontró en calidad falsa o no apareció uno mejor que el tuyo. */
 export type EstadoFalta = 'noEncontrado' | 'fallo' | 'soloFalsa' | 'sinMejor'
@@ -93,11 +96,14 @@ export interface EntradaHistorial {
   reemplazados?: number
   soloFalsa?: number
   sinMejor?: number
+  /** De los bajados, cuántos llegaron sin poder revisarse (las entradas de antes del 25/12/2026 no lo tienen). */
+  sinRevisar?: number
   cortada: boolean
   frenada?: boolean // se frenó sola con temas sin bajar (la conexión, la cuenta); antes del 08/12/2026 no se anotaba (napia-fin.ts)
   problema: string | null
   /** Lo que no llegó (para reintentar con otra búsqueda). */
-  faltan: { artist: string; title: string; estado: EstadoFalta; detalle: string | null }[]
+  /** `motivo`, con `soloFalsa`: por qué no sirvió lo que llegó (lo de antes del 25/12/2026 no lo trae: se reconoce por el detalle). */
+  faltan: { artist: string; title: string; estado: EstadoFalta; detalle: string | null; motivo?: MotivoTrucho }[]
   llegaron: { artist: string; title: string; path: string | null }[]
 }
 

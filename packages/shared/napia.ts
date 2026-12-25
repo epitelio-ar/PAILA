@@ -92,7 +92,7 @@ export interface EstadoCompartir extends CompartirAhora {
   temas: number | null
   existe: boolean
   puede: boolean
-  problema: 'raiz' | 'trabajo' | 'datos' | null
+  problema: 'raiz' | 'casa' | 'trabajo' | 'datos' | null
   /** Cuántos temas se bajaron otras personas de la carpeta en los últimos 7 días. */
   semana: number
   /** Cuántas carpetas (o archivos) de PAILA marcadas Inéditos, Producción o Excluir quedan afuera. */
@@ -181,6 +181,8 @@ export interface TrackProgress {
   sacado?: boolean
   /** Bajó con la carpeta entera de un disco y todavía no se revisó ni pasó a la lista (se hace al terminar la carpeta: disco-correr.ts). */
   faltaRevisar?: boolean // bajó, no «llegó»: la pantalla lo cuenta aparte (E177, 22/12)
+  /** Bajó y sirve, pero todavía no se pudo pasar a tu carpeta (core/sockseek/carpetas.ts, Reparto: prueba de nuevo con cada aviso). No «llegó» (E211). */
+  sinPasar?: boolean
 }
 
 /**

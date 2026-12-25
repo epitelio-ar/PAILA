@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import type { Readable } from 'node:stream'
 import { frenado } from '../freno'
 import { lanzarFfmpeg, type SinAvance } from '../sinavance'
-import { T } from './errores.textos'
+import { noEsMotivo, T } from './errores.textos'
 import { SpectrumAccumulator, findCutoff, type CutoffResult } from './fft'
 import { MedidorPrincipal } from './medidor'
 import type { SilenceResult } from './silence'
@@ -47,6 +47,8 @@ export interface RawAnalysis {
   /** Las etiquetas del archivo como las muestra ffmpeg al abrirlo (claves en minúscula): el programa que lo armó, el link de
    *  donde se bajó… Son pistas para la nota de calidad (core/analysis/clues.ts). */
   meta: Record<string, string>
+  /** Los kbps que el archivo DICE de su sonido (en Vorbis, los que se le pidieron al codificador): la nota compara eso con cómo suena. Los de la biblioteca son los medidos (core/tasa.ts). */
+  dice?: number | null
   mp3: Mp3Info | null
   dj: DjResult | null
   prints: Prints
@@ -90,7 +92,7 @@ const printOutputs = (md5Pipe: number, chromaPipe: number) => ['-map', '[pho]', 
 /** Junta lo que sale por las ramas de huellas. `done(ok)` las cierra: sin ok (ffmpeg falló) la huella del sonido no vale. */
 function collectPrints(md5Out: Readable, chromaOut: Readable, t?: Record<string, number>) {
   let md5Text = ''
-  md5Out.on('data', (d) => { md5Text += d })
+  md5Out.setEncoding('utf8').on('data', (d: string) => { md5Text += d })
   const cp = new Chromaprinter()
   let odd: number | null = null
   chromaOut.on('data', (chunk: Buffer) => {
@@ -150,7 +152,7 @@ function mainPass(job: AnalyzeJob, t?: Record<string, number>): Promise<Omit<Raw
     })
     let stderr = ''
     let head = '' // el principio, con las etiquetas (el resto se recorta si es muy largo)
-    p.stderr.on('data', (d) => { if (head.length < 40_000) head += d; stderr += d; if (stderr.length > 200_000) stderr = stderr.slice(-100_000) })
+    p.stderr.setEncoding('utf8').on('data', (d: string) => { if (head.length < 40_000) head += d; stderr += d; if (stderr.length > 200_000) stderr = stderr.slice(-100_000) })
     p.on('error', reject)
     p.on('close', (code) => {
       const { acc, flicker, silence, sLL, sRR, sLR, sSide, sMid, peak, clipEvents, n } = med
@@ -175,6 +177,7 @@ function mainPass(job: AnalyzeJob, t?: Record<string, number>): Promise<Omit<Raw
         dropped: countDropped(stderr),
         silence: silence.result(),
         meta: inputMeta(head),
+        dice: kbpsDichos(head),
         mono: med.mono(),
         prints: stamp(prints(code === 0), st0, job.file),
       })
@@ -219,6 +222,9 @@ function nativePass(job: AnalyzeJob): Promise<{ hires: CutoffResult | null; effB
   })
 }
 
+/** Los kbps que declara la primera pista de sonido de la entrada, del mismo encabezado («Stream #0:0: Audio: vorbis, …, 160 kb/s»). */
+export const kbpsDichos = (stderr: string): number | null => Number(stderr.split(/\n(?:Output #0|Stream mapping)/)[0].match(/\n\s*Stream #0[^\n]*: Audio: [^\n]*?(\d+) kb\/s/)?.[1]) || null
+
 /**
  * Las etiquetas del archivo de entrada, del encabezado que escribe ffmpeg ("Input #0 … Metadata: encoder : Lavf58…"), del
  * archivo y de su pista de audio. Los valores de varias líneas siguen con ": " sin clave.
@@ -239,7 +245,7 @@ export function inputMeta(stderr: string): Record<string, string> {
   return out
 }
 
-const lastLine = (s: string) => frenado(s) ? T.noAbre : s.trim().split('\n').filter((l) => !/^\s*(Input|Output|Stream|Duration|Metadata|  )/.test(l)).pop() || ''
+const lastLine = (s: string) => frenado(s) ? T.noAbre : s.trim().split('\n').filter((l) => !/^\s*(Input|Output|Stream|Duration|Metadata|  )/.test(l) && !noEsMotivo(l)).pop() || ''
 
 export async function analyzeFile(job: AnalyzeJob): Promise<RawAnalysis> {
   const t0 = Date.now()
@@ -290,7 +296,7 @@ export function analyzePrints(job: PrintsJob): Promise<Prints> {
     const p = spawnLow(job.ffmpeg, args, reject, 1)
     const prints = collectPrints(p.stdout, p.stdio[3] as Readable)
     let stderr = ''
-    p.stderr.on('data', (d) => { stderr += d; if (stderr.length > 100_000) stderr = stderr.slice(-50_000) })
+    p.stderr.setEncoding('utf8').on('data', (d: string) => { stderr += d; if (stderr.length > 100_000) stderr = stderr.slice(-50_000) })
     p.on('error', reject)
     p.on('close', (code) => {
       const r = stamp(prints(code === 0), st0, job.file)
@@ -313,7 +319,7 @@ export function analyzePrecise(job: PreciseJob): Promise<PreciseVotes> {
     const chunks: Buffer[] = []
     let stderr = ''
     p.stdout.on('data', (c: Buffer) => chunks.push(c))
-    p.stderr.on('data', (d) => { stderr += d })
+    p.stderr.setEncoding('utf8').on('data', (d: string) => { stderr += d })
     p.on('error', reject)
     p.on('close', () => {
       const buf = Buffer.concat(chunks)

@@ -20,7 +20,7 @@ function pcm(ffmpeg: string, file: string): Promise<Int16Array> {
     const partes: Buffer[] = []
     let err = ''
     p.stdout.on('data', (b: Buffer) => partes.push(b))
-    p.stderr.on('data', (b: Buffer) => { err += b.toString() })
+    p.stderr.setEncoding('utf8').on('data', (b: string) => { err += b })
     p.on('error', reject)
     p.on('close', (code) => {
       if (code !== 0) return reject(new Error(motivo(err, `ffmpeg ${code}`)))

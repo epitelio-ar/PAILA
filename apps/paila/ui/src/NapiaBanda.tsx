@@ -18,8 +18,13 @@ const T = textos({
   bajando: { es: (l: string) => `NAPIA está bajando «${l}»`, en: (l: string) => `NAPIA is downloading «${l}»` },
   avance: { es: (h: string, t: string) => `${h} de ${t}`, en: (h: string, t: string) => `${h} of ${t}` },
   llegaron: { es: (k: number) => cant(k, 'llegó', 'llegaron'), en: (k: number) => `${n(k)} arrived` },
-  truchos: { es: (k: number) => `${cant(k, 'trucho', 'truchos')} (busca otra copia)`, en: (k: number) => `${cant(k, 'fake', 'fakes')} (looking for another copy)` },
-  truchosTip: { es: 'Llegaron con una calidad que no es la que dicen (un MP3 inflado, un falso sin pérdida, como un FLAC hecho de un MP3): NAPIA los aparta y busca otra copia, de otra persona.', en: "They arrived with a quality that isn't what they claim (an inflated MP3, a fake lossless, like a FLAC made from an MP3): NAPIA sets them aside and looks for another copy, from someone else." },
+  // temas con al menos una copia que no sirvió (cuentaCalidad, en core/sockseek/control-partes.ts): algunos ya se reemplazaron y de otros
+  // no hay más copias, así que no dice que eran todos truchos ni que se sigue buscando (E211)
+  truchos: { es: (k: number) => `${n(k)} con una copia que no servía`, en: (k: number) => `${n(k)} with a copy that was no good` },
+  truchosTip: {
+    es: 'Temas de los que una copia no servía: trucha (un MP3 inflado, o un falso sin pérdida, como un FLAC hecho de un MP3), otra versión que la pedida, o un archivo que no era música. NAPIA no la usa y prueba con otra, de otra persona.',
+    en: "Tracks where one copy was no good: bogus (an inflated MP3, or a fake lossless, like a FLAC made from an MP3), another version than the one requested, or a file that wasn't music. NAPIA doesn't use it and tries another one, from someone else.",
+  },
   noEstan: { es: (k: number) => cant(k, 'no está', 'no están'), en: (k: number) => `${n(k)} not found` },
   faltan: { es: (k: number) => `faltan ${n(k)}`, en: (k: number) => `${n(k)} to go` },
   // la carpeta entera de un disco: lo que ya bajó y NAPIA todavía no revisó (no cuenta como llegado; sin esto la banda parecía frenada)

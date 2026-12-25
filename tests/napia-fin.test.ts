@@ -66,8 +66,8 @@ it('si con la base ocupada termina otra lista, no se pierde la primera; y un ren
     expect([anotados(), avisos.length]).toEqual([[], 0])
     db.exec('DROP TRIGGER ocupada')
     vi.advanceTimersByTime(3000)
-    expect([anotados(), avisos.length, visto]).toEqual([['Uno', 'Dos'], 2, '2000'])
+    expect([anotados(), avisos.length, visto]).toEqual([['Uno', 'Dos'], 1, '2000']) // un aviso por las dos
     termina(3000, 'cualquier cosa'); vi.advanceTimersByTime(9000)
-    expect([avisos.length, visto]).toEqual([3, '3000'])
+    expect([avisos.length, visto]).toEqual([2, '3000'])
   } finally { parar(); db.close(); fs.rmSync(dir, { recursive: true, force: true }) }
 })

@@ -17,7 +17,7 @@ import { alFrenar, apunteDe, cuentaNueva, type ApunteCarpeta, type ComoTermino, 
 import { audios, CARPETA_QUIETA_MS, LoEntero, sacar, VigiaQuieta } from './carpeta-quieta'
 import { archivosDeCarpeta, avanceDeDisco, claveTema, LoQueBaja, paresVivos, temasVivos, type TemaVivo } from './disco-avance'
 import type { EventoIntento } from './intento'
-import { NoEsMusica } from './noesmusica'
+import { mirar } from './noesmusica'
 import { ArchivosCarpeta } from './progress-carpeta'
 import type { NapiaList, IntentoCarpeta, TemaDisco, FaseCarpeta, RunStatus, TrackProgress } from '@paila/shared/napia'
 
@@ -37,8 +37,14 @@ export interface CarpetaDeps {
    * `avance`: cada vez que sockseek cuenta algo, sus temas y su problema (el Progress de la corrida), para decir en qué está.
    */
   correr: (csv: string, trabajo: string, indice: string, avance?: (p: AvanceCarpeta) => void) => CorridaCarpeta
-  /** La revisión de la calidad (null: sin ffmpeg, pasa sin revisar). `motivo`: por qué es trucho, o null si sirve. Si falla con `NoEsMusica` (noesmusica.ts), se aparta igual. */
+  /**
+   * La revisión de la calidad (null: sin ffmpeg, pasa sin revisar). `motivo`: por qué es trucho, o null si sirve. Si falla, como en una
+   * lista (noesmusica.ts, `mirar`): con `NoEsMusica` se aparta igual; si no se llegó al archivo se vuelve a mirar; y si no se pudo, llega
+   * «sin revisar» y se dice por qué (`IntentoCarpeta.sinRevisar`). Hasta el 25/12 una revisión que fallaba contaba como «llegó» (E211).
+   */
   revisar?: ((archivo: string) => Promise<{ motivo: string | null }>) | null
+  /** Cuánto se espera para volver a mirar un archivo al que no se llegó (ESPERA_MIRAR; los tests lo achican). */
+  esperaMirar?: number
   /** El nombre con que llega (los tags de la lista): core/sockseek/nombres.ts. */
   arreglar?: (pedido: { artist: string; title: string }, archivo: string) => Promise<string | null>
   /** Cortar: si vuelve true, no sigue. */
@@ -257,7 +263,11 @@ async function unNombre(lista: string, g: PedidoCarpeta, d: CarpetaDeps, intento
       if (!f || d.cortado?.()) continue
       mirando = tema.n; poner({ tipo: 'revisando', va: ++va, de: aRevisar })
       const desde = Date.now(), nombre = `${tema.artist} - ${tema.title}`
-      const rev = await entero.con(f, (a) => d.revisar ? d.revisar(a).catch((e) => ({ motivo: e instanceof NoEsMusica ? 'noEsMusica' : null })) : { motivo: null })
+      const rev = await entero.con(f, async (a) => {
+        if (!d.revisar) return { motivo: null, fallo: null }
+        const m = await mirar(() => d.revisar!(a), d.esperaMirar)
+        return { motivo: m.noEsMusica ? 'noEsMusica' : m.r?.motivo ?? null, fallo: m.fallo }
+      })
       if (!rev) { perdido(tema); continue }
       if (rev.r.motivo) {
         if (!await entero.con(f, (a) => entregar(a, path.join(d.carpeta, DESCARTADOS)), true)) { perdido(tema); continue }
@@ -269,7 +279,8 @@ async function unNombre(lista: string, g: PedidoCarpeta, d: CarpetaDeps, intento
       if (!queda) { perdido(tema); continue }
       anotado(tema, queda.r)
       intento.llegaron++; intento.temas = [...(intento.temas ?? []), claveTema(tema)]; revisados.set(tema.n, true)
-      d.registro?.('carpetaTema', { tema: nombre, como: 'llego', ms: Date.now() - desde }); d.onCambio?.({ ...intento })
+      if (rev.r.fallo) intento.sinRevisar = { ...intento.sinRevisar, [claveTema(tema)]: rev.r.fallo }
+      d.registro?.('carpetaTema', { tema: nombre, como: rev.r.fallo ? 'sinRevisar' : 'llego', ms: Date.now() - desde }); d.onCambio?.({ ...intento })
     }
     // los archivos de audio que no eran ningún tema de la lista (un bonus, o un título que no se pudo emparejar): para medirlo después
     const sinTema = llegados.filter((f) => !usados.has(f)).map((f) => path.basename(f))

@@ -80,8 +80,8 @@ describe('pasar la cuenta de la config de sockseek al cofre, en dos tiempos', ()
     expect(cuentaDe(d)).toEqual({ usuario: 'pepita', clave: 'Cambiada2' })
   })
 
-  it('con un sockseek viejo, en Mac y en la portable no se pasa nada ni se toca el cofre: todo sigue en la config', async () => {
-    for (const [que, o] of [['napia.12', { version: '3.1.0-napia.12' }], ['el oficial', { version: '3.1.0' }], ['sin versión', { version: null }], ['Mac', { plataforma: 'darwin' }], ['Linux', { plataforma: 'linux' }], ['portable', { portable: true }]] as [string, Mundo][]) {
+  it('con un sockseek viejo (también en Mac) y en la portable no se pasa nada ni se toca el cofre: todo sigue en la config', async () => {
+    for (const [que, o] of [['napia.12', { version: '3.1.0-napia.12' }], ['el oficial', { version: '3.1.0' }], ['sin versión', { version: null }], ['Mac con uno viejo', { plataforma: 'darwin', version: '3.1.0' }], ['Linux', { plataforma: 'linux' }], ['portable', { portable: true }]] as [string, Mundo][]) {
       for (const auto of [true, false]) {
         const m = mundo({ conf: CONF, auto, caja: cajaProhibida, ...o })
         await m.abrir()
@@ -165,9 +165,9 @@ describe('de ahora en más, la cuenta nueva va al cofre', () => {
     // otra vez: la misma, no una nueva en cada arranque
     expect(cuentaDe(await m.abrir())).toEqual(cuentaDe(c))
 
-    const mac = mundo({ plataforma: 'darwin', caja: cajaProhibida }), e = await mac.abrir()
-    expect(readConfig(mac.disco.conf!)).toMatchObject({ hasUser: true, hasPass: true })
-    expect(mac.disco).toMatchObject({ guardada: null, auto: true })
+    const portable = mundo({ portable: true, caja: cajaProhibida }), e = await portable.abrir()
+    expect(readConfig(portable.disco.conf!)).toMatchObject({ hasUser: true, hasPass: true })
+    expect(portable.disco).toMatchObject({ guardada: null, auto: true })
     expect(e.paraMotor()).toBeNull()
     // sin sockseek (o con NAPIA_SIN_CUENTA_AUTO) no se inventa nada
     const sin = mundo({ inventar: false })

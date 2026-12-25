@@ -2,7 +2,7 @@
 // fechas y plurales salen con `num`, `fecha`, `cant`. Sirve en la interfaz, en el proceso principal y en el núcleo.
 // Lo que PAILA escribe en los archivos (tags, carpetas como "Instrumentales y Acapellas") NO pasa por acá: no cambia.
 // En Mac, los atajos de los textos se leen con Cmd en vez de Ctrl (teclas.ts).
-import { esMac, teclas } from './teclas'
+import { esMac, textoSegunSistema } from './teclas'
 
 export type Idioma = 'es' | 'en'
 /** Cómo se llama cada idioma, en su propio idioma (así lo encuentra quien no entiende el otro). */
@@ -143,14 +143,14 @@ export function enCadaIdioma<T>(f: () => T): Record<Idioma, T> {
 export const tr = <T>(par: { es: T; en: T }): T => conTeclas(par[idioma()])
 
 /**
- * Los atajos en Mac: "Ctrl+K" se lee "Cmd+K" (teclas.ts). Pasa acá, en un solo lugar, para todo texto en pares
+ * Los atajos en Mac: "Ctrl+K" se lee "Cmd+K", y el Explorador es el Finder (teclas.ts). Pasa acá, en un solo lugar, para todo texto en pares
  * (también los que llevan datos y las listas de renglones); en Windows queda igual.
  */
 function conTeclas<T>(v: T): T {
   if (!esMac) return v
-  if (typeof v === 'string') return teclas(v) as T
+  if (typeof v === 'string') return textoSegunSistema(v) as T
   if (typeof v === 'function') return ((...a: never[]) => conTeclas((v as (...a: never[]) => unknown)(...a))) as T
-  if (Array.isArray(v)) return v.map((x) => (typeof x === 'string' ? teclas(x) : x)) as T
+  if (Array.isArray(v)) return v.map((x) => (typeof x === 'string' ? textoSegunSistema(x) : x)) as T
   return v
 }
 

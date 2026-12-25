@@ -24,12 +24,15 @@ export function aLaPapeleraDeOrdenar(r: RevisionOrdenar): { aPapelera: number; s
 /**
  * Qué dice Ordenar después de su Aplicar. `msg`: lo que no se pudo (queda marcado en la lista con su motivo) o el error entero.
  * `carteles`: los mismos de la barra de arriba (aplicarOpciones.ts): cuánto se borró para siempre, que no se borró nada si se canceló
- * con «Borrar definitivo» tildado, y lo que no se tocó porque la lista cambió (eso no queda marcado: la lista ya está al día).
+ * con «Borrar definitivo» tildado, lo que no se tocó porque la lista cambió (eso no queda marcado: la lista ya está al día) y, si
+ * hace falta, cómo terminó cada cambio.
  */
 export function trasAplicarOrdenar(r: ApplyResult | string | null): { msg: string | null; carteles: { texto: string; tipo: 'ok' | 'info' }[] } {
   if (r == null || typeof r === 'string') return { msg: r, carteles: [] }
-  const a = avisosDeAplicar(r), marcados = r.failed.length - (r.cambiaron ?? 0)
-  const carteles = [{ texto: a.borrados, tipo: 'ok' as const }, { texto: a.sinBorrar, tipo: 'info' as const }, { texto: a.cambiaron, tipo: 'info' as const }].filter((c) => c.texto)
+  // en cambios, como lo dice el texto, y solo los que de verdad quedaron marcados: dos cambios de un tema que falla son dos
+  // (`failed` trae uno por tema), y el mover que ya no va salió de la lista (lo dice la cuenta entera, igual que en la barra)
+  const a = avisosDeAplicar(r), marcados = r.cuenta ? r.cuenta.fallaron : r.failed.length - (r.cambiaron ?? 0)
+  const carteles = [{ texto: a.borrados, tipo: 'ok' as const }, { texto: a.sinBorrar, tipo: 'info' as const }, { texto: a.cambiaron, tipo: 'info' as const }, { texto: a.cuenta, tipo: 'info' as const }].filter((c) => c.texto)
   return { msg: marcados > 0 ? T.noSePudieron(marcados) : null, carteles }
 }
 

@@ -9,6 +9,7 @@ import type { CarrySource, PhoneDevice, PhoneOptions, PhonePlan, PhoneQuality, P
 import { bytes, n } from './format'
 import { JobPanel, useJob } from './jobs'
 import { Aviso, Boton, Caja, Info, Festejo, Rico } from '@paila/diseno'
+import { esMac } from '@paila/shared/teclas'
 import { T } from './CarryPhone.textos'
 import { ConfirmarBoton, Resultado } from './Confirmar'
 import { TemaFicha } from './ficha'
@@ -46,7 +47,7 @@ export default function CarryPhone({ lists, selection, todos }: { lists: Playlis
       })
     } catch (e) { setErr(clean(e)); setDevs([]) } finally { setSearching(false) }
   }
-  useEffect(() => { void search() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!esMac) void search() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const eff: PhoneOptions = mode === 'cel' ? { ...opts, dest: '' } : { ...opts, device: null }
   const ready = mode === 'cel' ? !!opts.device : !!opts.dest
@@ -80,11 +81,12 @@ export default function CarryPhone({ lists, selection, todos }: { lists: Playlis
     <Caja pad head={<b>{T.paso1}</b>}>
       {/* «Toda tu música» va por artista y álbum: miles de temas en una carpeta no se pueden recorrer (13/12) */}
       <SourcePicker lists={lists} selection={selection} todos={todos} value={src} onChange={(s) => { setSrc(s); if (s && 'playlistId' in s && s.playlistId === TODA_LA_MUSICA) set({ layout: 'discos' }) }} />
-      <div className="row small">
+      {/* por cable solo en Windows (core/mtp.ts): en Mac queda la carpeta, sin nada que elegir */}
+      {!esMac && <div className="row small">
         {T.adonde}
         <label><input type="radio" checked={!toCel} onChange={() => setMode('pc')} disabled={running} /> {T.aCarpeta}</label>
         <label><input type="radio" checked={toCel} onChange={() => setMode('cel')} disabled={running} /> {T.alCelular} <Info tip={T.mtp} /></label>
-      </div>
+      </div>}
       {toCel ? (<>
         {usable.length > 0 && (
           <div className="row small">

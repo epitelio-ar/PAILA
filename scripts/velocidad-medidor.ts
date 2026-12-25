@@ -99,8 +99,8 @@ export class Medidor {
     const guion = `while ($true) { $d = Get-CimInstance Win32_PerfRawData_PerfDisk_LogicalDisk -Filter "${filtro}" | Select-Object Name,DiskReadBytesPersec,DiskWriteBytesPersec,PercentIdleTime,Timestamp_Sys100NS; [Console]::Out.WriteLine((@{t=[DateTimeOffset]::Now.ToUnixTimeMilliseconds(); d=@($d)} | ConvertTo-Json -Compress -Depth 3)); [Console]::Out.Flush(); Start-Sleep -Milliseconds 1000 }`
     this.ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', guion], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
     let resto = ''
-    this.ps.stdout!.on('data', (b: Buffer) => {
-      resto += b.toString('utf8')
+    this.ps.stdout!.setEncoding('utf8').on('data', (b: string) => {
+      resto += b
       const lineas = resto.split(/\r?\n/)
       resto = lineas.pop() ?? ''
       for (const l of lineas) {

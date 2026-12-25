@@ -11,10 +11,10 @@ import { SockseekRun } from '@paila/core/sockseek/run'
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'napia-servidor-'))
 
-// el sockseek de NAPIA con la conexión única, si está en esta PC (lo arma apps/napia/sockseek-freno/armar.ps1)
-const EXE = process.platform !== 'win32' ? null : [
+// el sockseek de NAPIA con la conexión única, si está en esta PC (lo arma apps/napia/sockseek-freno/armar.ps1; en Mac, armar.sh)
+const EXE = [
   process.env.NAPIA_SOCKSEEK,
-  path.join(__dirname, '..', 'apps', 'napia', 'recursos', 'sockseek', 'sockseek.exe'),
+  path.join(__dirname, '..', 'apps', 'napia', 'recursos', ...(process.platform === 'win32' ? ['sockseek', 'sockseek.exe'] : ['sockseek-mac', process.arch, 'sockseek'])),
 ].find((f): f is string => !!f && fs.existsSync(f) && /-napia\.([6-9]|\d\d)/.test(spawnSync(f, ['--version'], { encoding: 'utf8', timeout: 60_000 }).stdout ?? '')) ?? null
 
 describe.skipIf(!EXE)('de verdad, en modo simulado', () => {
@@ -38,7 +38,8 @@ describe.skipIf(!EXE)('de verdad, en modo simulado', () => {
       const pid = (s as unknown as { hijo: ChildProcess | null }).hijo?.pid
       await s.apagar()
       await new Promise((r) => setTimeout(r, 1500))
-      if (pid) expect(spawnSync('tasklist', ['/FI', `PID eq ${pid}`, '/NH'], { encoding: 'utf8' }).stdout).not.toMatch(/sockseek/i)
+      if (pid && process.platform !== 'win32') expect(() => process.kill(pid, 0)).toThrow() // en Mac: ese proceso ya no existe
+      else if (pid) expect(spawnSync('tasklist', ['/FI', `PID eq ${pid}`, '/NH'], { encoding: 'utf8' }).stdout).not.toMatch(/sockseek/i)
     }
   }, 120_000)
 })

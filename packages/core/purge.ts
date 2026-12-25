@@ -5,7 +5,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { transaction, type Db } from './db'
 import { kindFor, type Rule } from './collections'
-import { OpJournal, retenido } from './journal'
+import { OpJournal, retenido, sinRevisar } from './journal'
+import { dejada } from './sin-terminar'
 import { checkOrThrow } from './ops/run'
 import type { CarpetaPapelera, HistoryEntry, PurgeResult, TrashFolder, TrashSummary, TrashUsage } from '@paila/shared/types'
 import { cant, idioma, textos } from '@paila/shared/idioma'
@@ -22,6 +23,8 @@ const T = textos({
   zipAbierto: { es: 'ZIP o RAR que ya estaba abierto afuera', en: 'ZIP or RAR that was already opened outside' },
   deshecho: { es: 'Archivo nuevo de un reemplazo que deshiciste', en: 'New file from a replacement you undid' },
   original: { es: 'Original de un reemplazo o una conversión', en: 'Original of a replacement or a conversion' },
+  sinResolver: { es: 'Original de un reemplazo que no se pudo terminar: miralo antes de vaciarlo', en: "Original of a replacement that couldn't be finished: take a look before emptying it" },
+  revisar: { es: 'Es el original de algo que PAILA no pudo resolver sola: mirá el aviso de Inicio y, cuando toques «Entendido», vas a poder vaciarlo', en: "It's the original of something PAILA couldn't sort out on its own: check the notice on Home and, once you press «Got it», you can empty it" },
   limpieza: { es: 'Limpieza de Espacio', en: 'Space cleanup' },
   otros: { es: 'Otros archivos de la papelera', en: 'Other files in the trash' },
   separado: { es: 'Acapella e instrumental que separaste (deshecho)', en: 'Acapella and instrumental you separated (undone)' },
@@ -33,6 +36,10 @@ const T = textos({
   sinTerminar: {
     es: 'PAILA lo necesita para terminar algo que quedó a medias: vas a poder vaciarlo cuando termine',
     en: 'PAILA needs it to finish something that was left half done: you can empty it once that is finished',
+  },
+  dejado: {
+    es: 'PAILA lo necesita para algo que quedó a medias y no pudo terminar: en Inicio está el motivo y el botón para probar de nuevo',
+    en: "PAILA needs it for something that was left half done and it couldn't finish: Home has the reason and the button to try again",
   },
   samplePack: { es: 'Es de un sample pack: PAILA no lo borra', en: "It's from a sample pack: PAILA doesn't delete it" },
   fuera: { es: 'fuera de la papelera', en: 'outside the trash' },
@@ -126,6 +133,7 @@ function folderKind(db: Db, rootId: number, trash: string, folder: string): { ki
   if (/_tapas-deshechas_/.test(folder)) return { kind: 'otro', label: T.tapas } // core/restos.ts
   if (/_tapas-cambiadas_/.test(folder)) return { kind: 'otro', label: T.tapasCambiadas }
   if (/(^r\d+|_reemplazo-\d+)-deshecho(_|$)/.test(folder)) return { kind: 'deshecho', label: T.deshecho }
+  if (db.prepare(`SELECT 1 FROM op_journal WHERE root_id = ? AND result = 'revisar' AND ${under("json_extract(data, '$.oldTrashRel')")}`).get(rootId, p, p)) return { kind: 'reemplazo', label: T.sinResolver }
   if (/^r\d+$|_reemplazo-\d+_/.test(folder)) return { kind: 'reemplazo', label: T.original }
   if (/^limpieza-\d+$|_limpieza-\d+_/.test(folder)) return { kind: 'limpieza', label: T.limpieza }
   if (/_respaldo-[a-z-]+_/.test(folder)) return { kind: 'respaldo', label: T.respaldos } // core/ops/backup-trash.ts
@@ -211,7 +219,7 @@ export function purgeTrash(db: Db, roots: () => RootLike[], keys: string[]): Pur
   const wanted = new Set(keys)
   const now = new Date().toISOString()
   const byId = new Map(roots().map((r) => [r.id, r]))
-  const journal = new OpJournal(db), ocupado = retenido(db, (id) => byId.get(id)?.path ?? null)
+  const journal = new OpJournal(db), rootPath = (id: number) => byId.get(id)?.path ?? null, ocupado = retenido(db, rootPath), revisar = sinRevisar(db, rootPath)
   for (const f of trashUsage(db, roots).folders) {
     if (!wanted.has(f.key)) continue
     const root = byId.get(f.rootId)!
@@ -225,7 +233,7 @@ export function purgeTrash(db: Db, roots: () => RootLike[], keys: string[]): Pur
       }
     } catch (e) { res.failed.push({ rel: f.folder, error: T.noSeToco((e as Error).message) }); continue }
     // chequeos centrales del motor de operaciones (candado de operaciones, disco conectado)
-    try { checkOrThrow(db, { kind: 'borrar', op: 'vaciar', rootId: root.id, fileId: null, src: `${f.trash}/${f.folder}`, dst: null, data: null }, { rootPath: (id) => byId.get(id)?.path ?? null }) }
+    try { checkOrThrow(db, { kind: 'borrar', op: 'vaciar', rootId: root.id, fileId: null, src: `${f.trash}/${f.folder}`, dst: null, data: null }, { rootPath }) }
     catch (e) { res.failed.push({ rel: f.folder, error: T.noSeToco((e as Error).message) }); continue }
     const files: { rel: string; size: number }[] = []
     walk(dir, '', files)
@@ -240,7 +248,9 @@ export function purgeTrash(db: Db, roots: () => RootLike[], keys: string[]): Pur
         !!db.prepare("SELECT 1 FROM trash_log t JOIN files x ON x.id = t.file_id WHERE x.root_id = ? AND t.trash_rel = ? AND x.kind = 'produccion'").get(root.id, trashRel)
       if (sample) { res.kept.push({ rel: trashRel, why: T.samplePack }); continue }
       const abs = path.join(dir, ...file.rel.split('/'))
-      if (ocupado.archivo(abs)) { res.kept.push({ rel: trashRel, why: T.sinTerminar }); continue }
+      const espera = ocupado.archivo(abs)
+      if (espera != null) { res.kept.push({ rel: trashRel, why: dejada(db, espera) ? T.dejado : T.sinTerminar }); continue }
+      if (revisar(abs)) { res.kept.push({ rel: trashRel, why: T.revisar }); continue }
       try {
         if (!inside(dir, abs) || fs.lstatSync(abs).isSymbolicLink()) throw new Error(T.fuera)
         fs.unlinkSync(abs)

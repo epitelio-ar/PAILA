@@ -6,6 +6,8 @@
 //   analizarla): tiene que ser el mismo audio, como pide la Bandeja para reemplazar;
 // - si es un tema que no tenés, se le pregunta a AcoustID qué tema es, y tiene que ser ese artista y ese título.
 // Si no, se trata como un trucho: a descartados y otra fuente.
+// Lo que contesta AcoustID no se tira (E211, 25/12): `preguntar` se lo pasa entero a quien lo quiera anotar (NAPIA, en sus apuntes), sin
+// cambiar qué se acepta. Hasta entonces, para saber por qué se había apartado un tema había que volver a preguntar.
 import { decodeFingerprint } from '../analysis/chromaprint'
 import { FRAMES_PER_SECOND, bestAlignment, sameAudioLonger, soundRelation, type Alignment } from '../soundmatch'
 import { normalize } from '../dupnames'
@@ -43,4 +45,20 @@ export function esElPedido(hits: AcoustHit[], artist: string, title: string): bo
   if (!seguros.length) return null
   const coincide = seguros.some((h) => h.recordings.some((r) => contiene(r.title, title) && (!artist.trim() || r.credit.some((c) => contiene(c.name, artist)))))
   return coincide
+}
+
+/** Lo que pasó al preguntarle a AcoustID por un archivo: lo que contestó (null: no contestó, y `error` dice qué clase de falla) y qué se decidió con eso. */
+export interface RespuestaAcoustid { hits: AcoustHit[] | null; dijo: boolean | null; error?: string }
+
+/**
+ * Le pregunta a AcoustID (`buscar`) y decide con `esElPedido`, igual que siempre. Lo que contestó va también a `anotar`, tal cual;
+ * anotar no cambia la decisión, ni si falla. Si AcoustID no contesta, la falla sale como antes (quien llama la toma como «no sabe»).
+ */
+export async function preguntar(buscar: () => Promise<AcoustHit[]>, fila: { artist: string; title: string }, anotar?: (r: RespuestaAcoustid) => void): Promise<boolean | null> {
+  const avisar = (r: RespuestaAcoustid) => { try { anotar?.(r) } catch { /* las notas no frenan nada */ } }
+  let hits: AcoustHit[]
+  try { hits = await buscar() } catch (e) { avisar({ hits: null, dijo: null, error: (e as Error)?.name || 'Error' }); throw e }
+  const dijo = esElPedido(hits, fila.artist, fila.title)
+  avisar({ hits, dijo })
+  return dijo
 }

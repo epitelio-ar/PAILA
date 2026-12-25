@@ -38,7 +38,7 @@ function once(out: string, make: () => Promise<void>): Promise<void> {
   if (!p) {
     const tmp = out + '.tmp' + path.extname(out)
     p = fs.promises.access(out).then(() => undefined, () => make()
-      .then(() => fs.promises.rename(tmp, out), async (e) => { await fs.promises.rm(tmp, { force: true }); throw e }))
+      .then(() => fs.promises.rename(tmp, out), async (e) => { await fs.promises.rm(tmp, { force: true }).catch(() => {}); throw e }))
       .finally(() => inFlight.delete(out))
     inFlight.set(out, p)
   }

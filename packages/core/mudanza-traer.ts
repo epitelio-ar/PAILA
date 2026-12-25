@@ -12,6 +12,7 @@ import { kindFor, type Rule } from './collections'
 import { labelOf, mountOf, serialOf } from './volumes'
 import { AJUSTES_CON_RUTA, abrirMudanza, contar } from './mudanza'
 import { borrarAjuste, guardarAjustes, leerAjuste } from './datos/ajustes'
+import { sacarTemporal } from './safefs'
 
 export interface EnDisco { rel: string; size: number; mtime: number }
 export interface Exportado extends EnDisco { id: number; /** Ya estaba desaparecido en la otra compu. */ falta?: boolean }
@@ -125,7 +126,7 @@ export async function armarTraida(file: string, out: string, planes: Plan[], opt
   const db = openDb(out) // si el archivo es de una PAILA más vieja, acá se pone al día
   // de una más nueva no se puede traer: esta PAILA no sabe leerla entera (revisión del 13/12, M3)
   const nueva = baseMasNueva(db)
-  if (nueva) { db.close(); fs.rmSync(out, { force: true }); throw new Error(TB.masNueva(nueva.version, nueva.conoce)) }
+  if (nueva) { db.close(); sacarTemporal(out, 'traer de otra compu'); throw new Error(TB.masNueva(nueva.version, nueva.conoce)) }
   try {
     const meta = new Map((db.prepare('SELECT key, value FROM mudanza').all() as { key: string; value: string }[]).map((r) => [r.key, r.value]))
     const r: Traida = { ventana: {}, estilo: meta.get('estilo') ?? null, tapas: 0, rutasQuitadas: [] }

@@ -36,7 +36,7 @@ function base(temas: [string, string | null][] = []) {
 }
 
 const nuevo = (p: string, decision: InboxResult['decision'] = 'sin-pareja'): InboxResult => ({
-  path: p, name: path.basename(p), ext: 'flac', size: 1, kbps: 1000, duration: 200, codec: 'flac', artist: 'Almafuerte', title: path.basename(p, '.flac'),
+  path: p, name: path.win32.basename(p), ext: 'flac', size: 1, kbps: 1000, duration: 200, codec: 'flac', artist: 'Almafuerte', title: path.win32.basename(p, '.flac'),
   match: null, missing: null, check: null, decision, why: '', libStamp: null, checkedAt: '',
 } as InboxResult)
 

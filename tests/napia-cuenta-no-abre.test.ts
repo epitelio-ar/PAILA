@@ -180,9 +180,9 @@ describe('una config que no se puede escribir o leer, o que NAPIA no lee igual q
     expect(m.disco.guardada).not.toHaveProperty('manda')
     expect(cuentaDe(e)).toEqual({ usuario: 'mia', clave: 'Propia7' })
     // donde no hay cofre, inventar la cuenta sin poder escribirla no rompe nada: queda sin cuenta y se pide
-    const mac = mundo({ plataforma: 'darwin' })
-    mac.disco.confSoloLectura = true
-    expect(mac.estado(await mac.abrir())).toMatchObject({ hasUser: false, hasPass: false })
+    const portable = mundo({ portable: true })
+    portable.disco.confSoloLectura = true
+    expect(portable.estado(await portable.abrir())).toMatchObject({ hasUser: false, hasPass: false })
   })
 
   it('una que sockseek entiende y NAPIA no: NAPIA sabe que hay cuenta, no inventa, no la mueve y no pasa nada por el ambiente', async () => {

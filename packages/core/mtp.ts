@@ -171,8 +171,7 @@ export class MtpBridge {
     if (this.p) return this.p
     const encoded = Buffer.from(SCRIPT, 'utf16le').toString('base64')
     const p = spawn(this.exe, ['-NoProfile', '-NonInteractive', '-Sta', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], { windowsHide: true })
-    p.stdout.setEncoding('ascii')
-    p.stdout.on('data', (d: string) => {
+    p.stdout.setEncoding('ascii').on('data', (d: string) => {
       this.buf += d
       let i: number
       while ((i = this.buf.indexOf('\n')) >= 0) {

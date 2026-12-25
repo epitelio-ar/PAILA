@@ -101,7 +101,7 @@ describe('otra versión que no pediste', () => {
     expect(otraVersion({ artist: 'X', title: 'Tema - Live' }, 'C:/t/X - Tema (en vivo).mp3')).toBeNull()
   })
 
-  it('al bajar: la acapella se aparta y se busca en otro usuario; si solo hay acapellas, "no se encontró"', async () => {
+  it('al bajar: la acapella se aparta y se busca en otro usuario; si solo hay acapellas, «solo apareció otra versión» (no «no se encontró»)', async () => {
     const r = await bajarLista(path.join(dir, 'acapella'), 'buena', {
       Salgo: [['ana', a('m320.mp3'), 'como:A - Salgo (Acapella).mp3'], ['beto', a('m320.mp3')]],
       Otro: [['caro', a('m320.mp3'), 'como:A - Otro (Instrumental).mp3'], ['dani', a('m320.mp3'), 'como:A - Otro (Acapella).mp3']],
@@ -111,11 +111,13 @@ describe('otra versión que no pediste', () => {
     expect(salgo.calidad).toMatchObject({ estado: 'reemplazado', descartadas: 1, motivo: 'otraVersion', nota: 'B' })
     expect(salgo.calidad?.es).not.toMatch(/otra versión/)
     expect(path.dirname(salgo.path!)).toBe(r.carpeta)
-    // solo otras versiones (y después nadie más lo tiene): no se encontró, para buscarlo de otra forma
-    expect(otro).toMatchObject({ state: 'noEncontrado', calidad: null })
-    expect(otro.detail).toMatch(/otra versión/)
+    // solo otras versiones (y después nadie más lo tiene): se encontró y se apartó. Queda para buscarlo de otra forma como lo demás que
+    // llegó y no sirvió, con sus dos copias contadas; hasta el 25/12 pasaba a «no encontrado» y se le borraba la revisión (E211)
+    expect(otro.state).toBe('bajado')
+    expect(otro.calidad).toMatchObject({ estado: 'soloFalsa', motivo: 'otraVersion', descartadas: 2 })
+    expect(otro.calidad?.otra).toMatch(/acapella|instrumental/)
     expect(fs.readdirSync(path.join(r.carpeta, DESCARTADOS)).sort()).toEqual(['A - Otro (Acapella).mp3', 'A - Otro (Instrumental).mp3', 'A - Salgo (Acapella).mp3'])
-    expect(resumir(r.tracks)).toMatchObject({ bajados: 1, noEncontrados: 1 })
+    expect(resumir(r.tracks)).toMatchObject({ bajados: 1, noEncontrados: 0, soloFalsa: 1, descartados: 2 })
   }, 120_000)
 })
 

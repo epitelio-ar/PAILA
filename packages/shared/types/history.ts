@@ -4,10 +4,11 @@
  * Recuperación tras un corte (core/recovery.ts): lo que PAILA encontró a medias al abrir y qué hizo con cada cosa.
  * completado = ya se había hecho, se terminó de anotar; no-hecho = no se llegó a tocar; vuelto-atras = quedó a medias y
  * volvió a como estaba; revisar = no se pudo resolver solo; pendiente = está en un disco que no está conectado;
- * sin-terminar = el disco está, pero terminarlo falló (el motivo va en `message`): PAILA vuelve a probar sola.
+ * sin-terminar = el disco está, pero terminarlo falló (el motivo va en `message`): PAILA vuelve a probar sola;
+ * dejado = lo mismo, pero ya probó muchas veces y no prueba cada rato: espera a que se vaya lo que lo frena o a que la persona lo pida (`recoveryRetry`).
  */
-export interface RecoveryItem { id: number; op: string; result: 'completado' | 'no-hecho' | 'vuelto-atras' | 'revisar' | 'pendiente' | 'sin-terminar'; message: string; startedAt: string }
-/** `pending`: lo que todavía no está resuelto (pendiente o sin-terminar). */
+export interface RecoveryItem { id: number; op: string; result: 'completado' | 'no-hecho' | 'vuelto-atras' | 'revisar' | 'pendiente' | 'sin-terminar' | 'dejado'; message: string; startedAt: string }
+/** `pending`: lo que todavía no está resuelto (pendiente, sin-terminar o dejado). */
 export interface RecoveryReport { items: RecoveryItem[]; pending: number }
 
 /**

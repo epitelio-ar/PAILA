@@ -41,7 +41,7 @@ export function saltosHastaSoulseek(max = 3, ms = 20_000): Promise<(string | nul
     let p: ReturnType<typeof spawn>
     try { p = spawn(cmd, args, { windowsHide: true }) } catch { ok(null); return }
     const t = setTimeout(() => { p.kill(); ok(null) }, ms)
-    p.stdout?.on('data', (d: Buffer) => { out += d.toString('latin1') })
+    p.stdout?.setEncoding('latin1').on('data', (d: string) => { out += d })
     p.on('error', () => { clearTimeout(t); ok(null) })
     p.on('close', () => { clearTimeout(t); const s = parseSaltos(out); ok(s.length ? s : null) })
   })

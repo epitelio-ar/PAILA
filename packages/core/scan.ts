@@ -10,6 +10,7 @@ import { walkAudio } from './files'
 import { findFfmpeg, probe, type ProbeResult } from './probe'
 import { pcmHash } from './audiohash'
 import { SinAvance } from './sinavance'
+import { NoAhora } from './sonda'
 import type { Library } from './library'
 import { anotadorDeVistos } from './vistos'
 import { syncArchives, type FoundArchive } from './archives'
@@ -39,6 +40,10 @@ const T = textos({
   aDestiempo: {
     es: (n: number, uno: string) => `${n === 1 ? `«${uno}» no se pudo leer a tiempo` : `${num(n)} archivos no se pudieron leer a tiempo (entre ellos «${uno}»)`}: el archivo o el disco dejó de responder. PAILA vuelve a probar en el próximo escaneo.`,
     en: (n: number, uno: string) => `${n === 1 ? `«${uno}»` : `${num(n)} files (one of them «${uno}»)`} couldn't be read in time: the file or the drive stopped responding. PAILA tries again on the next scan.`,
+  },
+  paraDespues: {
+    es: (n: number, uno: string, porque: string) => `${n === 1 ? `«${uno}» no se pudo leer en este escaneo: ${porque}` : `${num(n)} archivos no se pudieron leer en este escaneo (entre ellos «${uno}»: ${porque})`}. PAILA vuelve a probar en el próximo.`,
+    en: (n: number, uno: string, porque: string) => `${n === 1 ? `«${uno}» couldn't be read in this scan: ${porque}` : `${num(n)} files couldn't be read in this scan (one of them «${uno}»: ${porque})`}. PAILA tries again on the next one.`,
   },
   detenido: {
     es: (n: number, de: number) => `Escaneo detenido: ${num(n)} de ${num(de)} leídos (lo leído quedó guardado)`,
@@ -175,8 +180,12 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
     }
 
     // Lo que dejó de responder mientras se leía (core/sinavance.ts) no se anota: ni con error ni como un tema nuevo (podría ser uno
-    // desaparecido que no se llegó a comparar). El próximo escaneo lo encuentra igual que ahora y lo vuelve a leer.
-    const aDestiempo: string[] = []
+    // desaparecido que no se llegó a comparar). El próximo escaneo lo encuentra igual que ahora y lo vuelve a leer. Lo mismo lo que
+    // no se pudo leer por algo del momento (`NoAhora`, core/sonda.ts): anotado como error quedaba así para siempre, porque un
+    // archivo solo se vuelve a leer si cambia de tamaño o de fecha.
+    const aDestiempo: string[] = [], paraDespues: NoAhora[] = []
+    let primero = ''
+    const dejar = (e: SinAvance, rel: string) => { if (e instanceof NoAhora) { if (!paraDespues.length) primero = rel; paraDespues.push(e) } else aDestiempo.push(rel) }
     let next = 0
     const worker = async () => {
       while (next < todo.length && !lib.cancel) {
@@ -186,14 +195,14 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
         lib.status.current = t.abs
         let m: Partial<ProbeResult> = {}
         let error: string | null = null
-        try { m = await probe(ffprobe, t.abs) } catch (e) { if (e instanceof SinAvance) { aDestiempo.push(t.rel); continue }; error = errorLegible((e as Error).message); lib.status.errors++ }
+        try { m = await probe(ffprobe, t.abs) } catch (e) { if (e instanceof SinAvance) { dejar(e, t.rel); continue }; error = errorLegible((e as Error).message); lib.status.errors++ }
         // ¿Es un tema desaparecido con otro nombre? Mismo tamaño exacto y misma duración: se reconecta (no se duplica).
         const twin = !known.has(`${t.rootId}|${t.rel}`) && m.duration != null
           ? (missingBySize.get(t.size) ?? []).filter((c) => !taken.has(c.id) && c.duration != null && Math.abs(c.duration - m.duration!) < 0.05)
           : []
         let relinkId = twin.length === 1 ? twin[0].id : null
         if (relinkId == null && !known.has(`${t.rootId}|${t.rel}`) && m.duration != null && missingSound.length) {
-          try { relinkId = await soundTwin(t.abs, m.duration) } catch (e) { if (e instanceof SinAvance) { aDestiempo.push(t.rel); continue }; throw e }
+          try { relinkId = await soundTwin(t.abs, m.duration) } catch (e) { if (e instanceof SinAvance) { dejar(e, t.rel); continue }; throw e }
         }
         if (relinkId != null) { taken.add(relinkId); movedBack++ }
         const row = [
@@ -215,6 +224,7 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
     await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(1, todo.length)) }, worker))
     flush()
     if (aDestiempo.length) lib.status.warnings.push(T.aDestiempo(aDestiempo.length, path.posix.basename(aDestiempo[0])))
+    if (paraDespues.length) lib.status.warnings.push(T.paraDespues(paraDespues.length, path.posix.basename(primero), paraDespues[0].porque))
     if (!lib.cancel) {
       lib.status.phase = T.comprimidos
       lib.emit()

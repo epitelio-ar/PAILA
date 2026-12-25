@@ -27,6 +27,15 @@ export async function sePuedeCifrar(caja: CajaDelSistema): Promise<boolean> {
 }
 
 /**
+ * ¿Se puede cifrar?, al arrancar. En Mac preguntarlo ya abre el Llavero, y con una versión nueva de PAILA la Mac muestra un cartel
+ * pidiendo permiso (sin contestarlo, PAILA no terminaba de cerrar: 25/12/2026). Sin nada guardado no se pregunta y se da por bueno:
+ * si al guardar una clave no se puede cifrar, `guardarSellado` lo dice. En Windows se pregunta siempre: no muestra nada.
+ */
+export async function cifraAlArrancar(caja: CajaDelSistema, guardado: (string | null | undefined)[], plataforma: string = process.platform): Promise<boolean> {
+  return plataforma === 'darwin' && !guardado.some(Boolean) ? true : sePuedeCifrar(caja)
+}
+
+/**
  * Cómo se guarda un texto: cifrado. null: no se pudo cifrar (el sistema no deja, o falló): **no hay nada para guardar**, y quien
  * llama borra lo que hubiera guardado de antes y se queda con el texto solo en memoria.
  */

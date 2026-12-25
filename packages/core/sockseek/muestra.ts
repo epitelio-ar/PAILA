@@ -16,6 +16,7 @@ import { conFreno } from '../freno'
 import { incompleteFiles } from './indexcsv'
 import type { Revision } from './calidad'
 import type { MotivoTrucho, TrackProgress } from '@paila/shared/napia'
+import { sacarTemporal } from '../safefs'
 
 export interface Umbral {
   /** Qué parte del archivo tiene que haber bajado. */
@@ -73,7 +74,7 @@ export function sacarMuestra(ffmpeg: string, incompleto: string, ext: string, di
     execFile(ffmpeg, conFreno(['-v', 'error', '-y', ...(f ? ['-f', f] : []), '-i', incompleto, '-map', '0:a:0', '-c', 'copy', out]), { windowsHide: true, timeout: 60_000 }, () => {
       // lo que llegó cortado a la mitad del último cuadro hace que ffmpeg se queje: alcanza con que haya escrito algo
       try { if (fs.statSync(out).size > 0) return resolve(out) } catch { /* no escribió nada */ }
-      fs.rmSync(out, { force: true }); resolve(null)
+      sacarTemporal(out, 'mirar un pedazo'); resolve(null)
     })
   })
 }
@@ -123,7 +124,7 @@ export class VigiaMuestras {
       this.revisadas++
       const v = this.vistos.get(t)
       if (r && v?.de === de) v.trucha = truchaEn(r, ext)
-    } finally { fs.rmSync(tmp, { force: true }) }
+    } finally { sacarTemporal(tmp, 'mirar un pedazo') }
   }
 
   /** Lo que se vio en el pedazo de lo que baja ahora (null: sirve, o todavía no se miró). */

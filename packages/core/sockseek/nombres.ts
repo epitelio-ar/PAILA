@@ -16,6 +16,7 @@ import { versionRe } from '../versionwords'
 import { cantWrite, checkSameAudio, hashBefore, readTags, safeName, writeTags } from '../tagio'
 import { fold } from '../names'
 import { textos } from '@paila/shared/idioma'
+import { sacarTemporal } from '../safefs'
 
 /** Las palabras de versión (las de Duplicados y la lista «Faltan o suenan mal», core/versionwords.ts), sin "original". */
 const VERSION = versionRe(['mezcla', 'vivo', 'grabacion'], { flags: 'g' })
@@ -56,6 +57,6 @@ export async function arreglarArchivo(ffmpeg: string | null, pedido: { artist: s
     writeTags(tmp, { ...(n.artist ? { artist: n.artist } : {}), title: n.title })
     await checkSameAudio(ffmpeg, tmp, antes, T.escribir)
     fs.renameSync(tmp, archivo)
-  } catch { /* el sonido cambió o no se pudo escribir: llega con los tags como vinieron */ } finally { fs.rmSync(tmp, { force: true }) }
+  } catch { /* el sonido cambió o no se pudo escribir: llega con los tags como vinieron */ } finally { sacarTemporal(tmp, 'poner el artista y el título') }
   return n.nombre
 }

@@ -22,6 +22,7 @@ export const T = textos({
   elegi: { es: 'Elegí un tema y dale play (doble clic o barra espaciadora).', en: 'Pick a track and hit play (double-click or Space).' },
   cargando: { es: 'Cargando…', en: 'Loading…' },
   noSePudo: { es: 'No se pudo reproducir este archivo: sigue con el que viene.', en: "Couldn't play this file: moving on to the next one." },
+  noSePudoQuieto: { es: 'No se pudo reproducir este archivo.', en: "Couldn't play this file." },
   salida: { es: 'Salida de audio', en: 'Audio output' },
   cola: { es: 'La cola (Q)', en: 'The queue (Q)' },
   colaAria: { es: 'La cola', en: 'The queue' },

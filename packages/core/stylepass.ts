@@ -66,6 +66,7 @@ export async function stylePass(lib: Library, run: AnalysisRunner, ffmpeg: strin
   // si el modelo no carga (archivo roto), fallan todos: se corta sin marcar nada en vez de dar por escuchada la Música entera
   let streak = 0
   await each(lib, rows, slots, async (r) => {
+    if (streak >= 5) return false // ya se vio que no carga: los que iban a la vez tampoco siguen probando (con 12 núcleos probaban todos)
     if (!stillThere(lib, r)) return
     const file = toAbs(bases.get(r.root_id)!, r.rel_path)
     lib.status.current = file

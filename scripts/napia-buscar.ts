@@ -74,12 +74,12 @@ async function correrTanda(filas: { t: Tema; v: NonNullable<ReturnType<typeof co
     const p = spawn(EXE, args, { windowsHide: true })
     let texto = '', hechos = 0
     // cada tema que termina se anota al momento: con la vuelta a fondo una tanda tarda ~10 min y sin esto parecía trabada
-    p.stdout.on('data', (d) => {
+    p.stdout.setEncoding('utf8').on('data', (d: string) => {
       texto += d
       const n = (texto.match(/"lifecycleState":"Terminal"/g) ?? []).length
       if (n > hechos) { hechos = n; console.log(`  · ${res.length + n}/${total} (${Math.round((Date.now() - t0) / 60000)} min)`) }
     })
-    p.stderr.on('data', (d) => (texto += d))
+    p.stderr.setEncoding('utf8').on('data', (d: string) => (texto += d))
     // tope por tanda (3 min por tema): si sockseek se queda sin contestar, se corta solo y la tanda cuenta como no encontrada
     const tope = setTimeout(() => { try { execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F']) } catch { /* ya terminó */ } }, (5 + 3 * filas.length) * 60_000)
     p.on('close', (code) => { clearTimeout(tope); resolve({ code, texto }) })

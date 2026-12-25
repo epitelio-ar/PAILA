@@ -8,6 +8,7 @@ import type { OpLock } from '../oplock'
 import { kindFor, type Rule } from '../collections'
 import { mountOf } from '../volumes'
 import { retenido } from '../journal'
+import { dejada } from '../sin-terminar'
 import type { Step, StepFailure } from './types'
 import { num, textos } from '@paila/shared/idioma'
 
@@ -27,6 +28,10 @@ export const T = textos({
   sinTerminar: {
     es: 'Con este tema quedó algo a medias y PAILA lo está terminando sola: probá de nuevo en un rato',
     en: 'Something with this track was left half done and PAILA is finishing it on its own: try again in a while',
+  },
+  dejado: {
+    es: 'Con este tema quedó algo a medias y PAILA no lo pudo terminar: en Inicio está el motivo y el botón para probar de nuevo',
+    en: "Something with this track was left half done and PAILA couldn't finish it: Home has the reason and the button to try again",
   },
   noEsta: { es: 'El archivo ya no está', en: "The file isn't there anymore" },
   cambio: { es: 'Cambió desde la vista previa: revisalo de nuevo', en: 'It changed since the preview: check it again' },
@@ -114,7 +119,8 @@ export function precheck<D>(db: Db, steps: Step<D>[], deps: CheckDeps): Checked<
       if (k === 'excluir') { skip(T.aExcluida); continue }
     }
     // algo quedó a medias con este tema o con uno de estos archivos: primero se termina eso (va antes de mirar si el archivo está)
-    if (ocupado.tema(s.fileId) || ocupado.archivo(absOf(deps, s, s.src)) || (s.dst != null && ocupado.archivo(absOf(deps, s, s.dst)))) { skip(T.sinTerminar); continue }
+    const espera = ocupado.tema(s.fileId) ?? ocupado.archivo(absOf(deps, s, s.src)) ?? (s.dst != null ? ocupado.archivo(absOf(deps, s, s.dst)) : null)
+    if (espera != null) { skip(dejada(db, espera) ? T.dejado : T.sinTerminar); continue }
     if (s.size != null) {
       const a = absOf(deps, s, s.src)
       let st: fs.Stats | null = null

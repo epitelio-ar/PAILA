@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { textos } from '@paila/shared/idioma'
 import { novedadDe, type Novedad } from '@paila/shared/novedades'
+import { sacarTemporal } from './safefs'
 
 // Lo que se ve si algo sale mal al buscar o bajar la versión nueva (Configuración → Actualizaciones).
 const T = textos({
@@ -104,9 +105,9 @@ export async function downloadUpdate(feed: string, info: UpdateInfo, dir: string
       opts.onProgress?.(done, total)
     }
     await new Promise<void>((res, rej) => out.end((e?: Error | null) => (e ? rej(e) : res())))
-  } catch (e) { out.destroy(); fs.rmSync(part, { force: true }); throw e }
+  } catch (e) { out.destroy(); sacarTemporal(part, 'bajar la versión nueva'); throw e }
   if (hash.digest('base64') !== info.sha512) {
-    fs.rmSync(part, { force: true })
+    sacarTemporal(part, 'bajar la versión nueva')
     throw new Error(T.huella)
   }
   fs.rmSync(dest, { force: true })

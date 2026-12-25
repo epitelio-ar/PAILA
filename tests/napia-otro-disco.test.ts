@@ -27,6 +27,13 @@ describe('el mismo tema, de dos discos', () => {
       expect(van(l)).toEqual([['Sonido', `De Música Ligera · ${a}`]])
     }
   })
+  it('de tres, y de uno no se sabe el disco: los dos que se saben van, en cualquier orden', () => {
+    const [a, b, sin] = [t('Zoom', 'A'), t('Zoom', 'B'), t('Zoom', null)]
+    for (const orden of [[a, sin, b], [a, b, sin], [b, sin, a], [sin, a, b], [sin, sin, a, b, sin, a]]) {
+      const [uno, otro] = orden.filter((x) => x.album).map((x) => x.album)
+      expect(van(lista(...orden))).toEqual([['Sonido', `Zoom · ${uno}`], ['Sonido (otro disco)', `Zoom · ${otro}`]]) // el que no se sabe no agrega un pedido
+    }
+  })
   it('no se pierde la copia que cada uno viene a reemplazar, ni se usa la carpeta de la primera', () => {
     const tuya = (path: string) => ({ path }) as never
     const l = { ...lista({ ...t('Zoom', 'A'), reemplaza: tuya('a') }, { ...t('Zoom', 'B'), reemplaza: tuya('b') }), carpeta: ['Soda', 'A'] }

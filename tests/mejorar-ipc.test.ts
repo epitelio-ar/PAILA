@@ -14,7 +14,7 @@ import { leFaltanTemas, type AlbumsSummary, type ResumenSonido, type WantedItem 
 import type { GrupoQueFalta } from '@paila/shared/faltan'
 import type { Ctx } from '../apps/paila/electron/context'
 
-const h = vi.hoisted(() => ({ pedidos: new Map<string, (...a: unknown[]) => unknown>(), datos: '', abiertas: [] as { args: string[]; lista: string | null }[], leer: (_: string): string | null => null }))
+const h = vi.hoisted(() => ({ pedidos: new Map<string, (...a: unknown[]) => unknown>(), datos: '', zips: 0, abiertas: [] as { args: string[]; lista: string | null }[], leer: (_: string): string | null => null }))
 vi.mock('electron', () => ({ app: { getPath: () => h.datos, getVersion: () => '0', once: () => {}, on: () => {}, isPackaged: false }, BrowserWindow: { getAllWindows: () => [] }, Notification: { isSupported: () => false }, dialog: {}, shell: {}, ipcMain: { handle: () => {} } }))
 vi.mock('../apps/paila/electron/pedidos', () => ({ pedido: (n: string, f: (...a: unknown[]) => unknown) => { h.pedidos.set(n, f) } }))
 // NAPIA no se abre: queda anotado con qué, y qué decía la lista en ese momento
@@ -54,11 +54,17 @@ describe('Mejorar calidad, Sonido y Discos completos: los pedidos de verdad', ()
       tracks: TEMAS.map(([title, length], i) => ({ disc: 1, pos: i + 1, title, artist: 'La Banda', length })) } as never)
     const ajustes = new Map<string, string>()
     const c = { lib: { db, roots: () => [], ops: { busy: false } }, wanted, userData: dir, send: () => {}, win: () => null, setting: (k: string) => ajustes.get(k) ?? null, setSetting: (k: string, v: string) => { ajustes.set(k, v) },
-      inbox: { ignored: () => false, expand: () => [] }, replacer: {}, inboxAdd: {}, jobs: {}, rekordbox: {}, changes: {}, requests: new Requests(db, new Playlists(db, () => null), wanted, () => null), isrc: {}, withPaused: (f: () => unknown) => f() } as unknown as Ctx
+      inbox: { ignored: () => false, expand: () => [], probarZipsDeNuevo: () => { h.zips++ } }, replacer: {}, inboxAdd: {}, jobs: {}, rekordbox: {}, changes: {}, requests: new Requests(db, new Playlists(db, () => null), wanted, () => null), isrc: {}, withPaused: (f: () => unknown) => f() } as unknown as Ctx
     registerAlbums(c); registerInbox(c); registerRequests(c)
     vi.spyOn(wanted.limpios, 'limpiar').mockResolvedValue(undefined as never)
   })
   afterEach(() => { vi.restoreAllMocks(); db.close(); fs.rmSync(dir, { recursive: true, force: true }) })
+
+  it('«Revisar ahora» y «Probar de nuevo» de la Bandeja: también los ZIP que PAILA había dejado de probar', async () => {
+    h.zips = 0
+    await pedir('inbox:rescan')
+    expect(h.zips).toBe(1)
+  })
 
   it('un solo número: Discos completos, «Te faltan» de Sonido y la lista de Mejorar calidad', async () => {
     for (const t of ['Cuatro', 'Cinco']) wanted.addMissing('La Banda', t, null, 'El Disco')

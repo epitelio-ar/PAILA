@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { AUDIO_EXT } from './files'
 import { INBOX_DONE_DIRS, INBOX_SKIP_DIRS, ListaIncompleta } from './inbox'
+import { fraseDe } from './causas'
 import { textos } from '@paila/shared/idioma'
 
 /** Lo que se ve si la vigilancia se corta (en la pantalla de la Bandeja). */
@@ -76,6 +77,8 @@ export class InboxWatcher {
   current: string | null = null
   lastFullScan: string | null = null
   error: string | null = null
+  /** Lo de `error` es un ZIP que PAILA ya no prueba cada rato: la pantalla ofrece probar de nuevo. */
+  dejado = false
   private o: Required<WatchOptions>
 
   constructor(private deps: WatchDeps, opts: WatchOptions = {}) {
@@ -102,15 +105,15 @@ export class InboxWatcher {
   start(folder: string) {
     this.stop()
     this.folder = folder
-    this.error = null
+    this.decir(null)
     try {
       this.watcher = fs.watch(folder, { recursive: true }, (_ev, name) => {
         if (!this.folder) return
         if (!name) { void this.rescan(); return } // el sistema no dijo qué cambió: se mira todo
         this.poke(path.join(this.folder, name.toString()))
       })
-      this.watcher.on('error', (e) => { this.error = T.dejo(e.message); this.watcher?.close(); this.watcher = null; this.deps.onState?.() })
-    } catch (e) { this.error = T.noPuede((e as Error).message) }
+      this.watcher.on('error', (e) => { this.decir(fs.existsSync(folder) ? T.dejo(fraseDe(e)) : T.noEsta); this.watcher?.close(); this.watcher = null; this.deps.onState?.() })
+    } catch (e) { this.decir(fs.existsSync(folder) ? T.noPuede(fraseDe(e)) : T.noEsta) }
     this.rescanTimer = setInterval(() => void this.rescan(), this.o.rescanMs)
     void this.rescan()
     this.deps.onState?.()
@@ -134,13 +137,16 @@ export class InboxWatcher {
     this.deps.onState?.()
   }
 
+  private decir(error: string | null, dejado = false) { this.error = error; this.dejado = dejado }
+
   /** Los audios de `p`. Un ZIP que no se pudo abrir no frena a los demás: queda dicho en `error`. */
-  private async listar(p: string): Promise<{ archivos: string[]; error: string | null }> {
-    try { return { archivos: await this.deps.list([p]), error: null } } catch (e) {
+  private async listar(p: string): Promise<{ archivos: string[]; error: string | null; dejado: boolean }> {
+    try { return { archivos: await this.deps.list([p]), error: null, dejado: false } } catch (e) {
       if (!(e instanceof ListaIncompleta)) throw e
-      this.error = e.message
+      const dejado = e.zips.some((z) => z.dejado)
+      this.decir(e.message, dejado)
       this.deps.onState?.()
-      return { archivos: e.archivos, error: e.message }
+      return { archivos: e.archivos, error: e.message, dejado }
     }
   }
 
@@ -149,12 +155,12 @@ export class InboxWatcher {
     const folder = this.folder
     if (!folder) return
     try {
-      if (!fs.existsSync(folder)) { this.error = T.noEsta; this.deps.onState?.(); return }
-      const { archivos, error } = await this.listar(folder)
+      if (!fs.existsSync(folder)) { this.decir(T.noEsta); this.deps.onState?.(); return }
+      const { archivos, error, dejado } = await this.listar(folder)
       for (const f of archivos) void this.consider(f)
       this.lastFullScan = new Date().toISOString()
-      if (this.watcher) this.error = error
-    } catch (e) { this.error = (e as Error).message }
+      if (this.watcher) this.decir(error, dejado)
+    } catch (e) { this.decir(fs.existsSync(folder) ? fraseDe(e) : T.noEsta) }
     this.deps.onState?.()
   }
 
@@ -180,7 +186,7 @@ export class InboxWatcher {
   /** Ya terminó de bajarse: a la cola (un ZIP, cada tema de adentro). */
   private async ready(file: string) {
     if (path.extname(file).toLowerCase() !== '.zip') { this.enqueue(file); return }
-    try { for (const f of (await this.listar(file)).archivos) this.enqueue(f) } catch (e) { this.error = (e as Error).message; this.deps.onState?.() }
+    try { for (const f of (await this.listar(file)).archivos) this.enqueue(f) } catch (e) { this.decir(fraseDe(e)); this.deps.onState?.() }
   }
 
   /** Anota tamaño y fecha; si no cambian durante `stableMs` y se puede abrir, va a la cola. */
@@ -223,7 +229,7 @@ export class InboxWatcher {
         const file = this.queue.shift()!
         this.current = path.basename(file)
         this.deps.onState?.()
-        try { if (fs.existsSync(file)) await this.deps.handle(file) } catch (e) { this.error = `${path.basename(file)}: ${(e as Error).message}` }
+        try { if (fs.existsSync(file)) await this.deps.handle(file) } catch (e) { this.decir(`${path.basename(file)}: ${fraseDe(e)}`) }
         this.queued.delete(file)
       }
     } finally {

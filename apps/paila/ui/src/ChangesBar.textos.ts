@@ -1,5 +1,6 @@
 // Los textos de la barra de cambios (ChangesBar.tsx), en castellano y en inglés (ver @paila/shared/idioma).
 import { textos, cant, plural } from '@paila/shared/idioma'
+import type { CuentaDeAplicar } from '@paila/shared/types'
 import { n } from './format'
 
 export const T = textos({
@@ -26,6 +27,23 @@ export const T = textos({
   year: { es: 'Año', en: 'Year' },
   genre: { es: 'Género', en: 'Genre' },
   seAplicaron: { es: (k: number) => `${plural(k, 'Se aplicó', 'Se aplicaron')} ${cant(k, 'cambio', 'cambios')}.`, en: (k: number) => `${cant(k, 'change was', 'changes were')} applied.` },
+  // cuando lo aplicado y las fallas de abajo (que van por tema) no explican todo lo que decía la barra: cómo terminó cada cambio
+  cuenta: {
+    es: (c: CuentaDeAplicar) => `De los ${n(c.pedidos)} que había para aplicar: ${[cant(c.aplicados, 'aplicado', 'aplicados'), c.fallaron && cant(c.fallaron, 'no se pudo', 'no se pudieron'),
+      c.yaNoVan && cant(c.yaNoVan, 'ya no se mueve con los nombres de ahora', 'ya no se mueven con los nombres de ahora'),
+      c.cambiaron && cant(c.cambiaron, 'cambió desde que lo miraste y no se tocó', 'cambiaron desde que los miraste y no se tocaron'),
+      c.destildados && cant(c.destildados, 'está sin tildar', 'están sin tildar'), c.sinTocar && cant(c.sinTocar, 'quedó sin tocar', 'quedaron sin tocar'),
+      c.conSuTema && cant(c.conSuTema, 'ya no hacía falta porque su tema fue a la papelera', 'ya no hacían falta porque su tema fue a la papelera'),
+      c.yaEstaban && cant(c.yaEstaban, 'ya estaba en su lugar', 'ya estaban en su lugar'),
+      c.sinExplicar && cant(c.sinExplicar, 'quedó sin un resultado claro (mirá la lista)', 'quedaron sin un resultado claro (mirá la lista)')].filter(Boolean).join(', ')}.`,
+    en: (c: CuentaDeAplicar) => `Of the ${n(c.pedidos)} there were to apply: ${[`${n(c.aplicados)} applied`, c.fallaron && `${n(c.fallaron)} couldn't be applied`,
+      c.yaNoVan && cant(c.yaNoVan, 'no longer moves with the names it has now', 'no longer move with the names they have now'),
+      c.cambiaron && cant(c.cambiaron, 'changed since you looked at it and was left alone', 'changed since you looked at them and were left alone'),
+      c.destildados && cant(c.destildados, 'is unticked', 'are unticked'), c.sinTocar && `${n(c.sinTocar)} left untouched`,
+      c.conSuTema && cant(c.conSuTema, 'was no longer needed because its track went to the trash', 'were no longer needed because their track went to the trash'),
+      c.yaEstaban && cant(c.yaEstaban, 'was already in place', 'were already in place'),
+      c.sinExplicar && cant(c.sinExplicar, 'ended without a clear result (check the list)', 'ended without a clear result (check the list)')].filter(Boolean).join(', ')}.`,
+  },
   recortesHistorial: { es: 'Los silencios recortados se deshacen desde el Historial: el original quedó en la papelera de PAILA.', en: 'Trimmed silences are undone from History: the original is in the PAILA trash.' },
   // otros: lo que no es un tema (los archivos que no son música de Espacio, los comprimidos de ZIP/RAR)
   titulo: {

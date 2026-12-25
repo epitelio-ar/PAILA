@@ -145,7 +145,7 @@ export function readLevels(job: SilenceJob, len: number, fromEnd: boolean): Prom
       for (let o = 0; o < f.length; o += 2) meter.push(f[o], f[o + 1])
       leftover = buf.subarray(usable)
     })
-    p.stderr.on('data', (d) => { if (stderr.length < 20_000) stderr += d })
+    p.stderr.setEncoding('utf8').on('data', (d: string) => { if (stderr.length < 20_000) stderr += d })
     p.on('error', reject)
     p.on('close', () => {
       const b = meter.blocks()

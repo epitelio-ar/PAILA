@@ -1,6 +1,6 @@
 // Puente entre la interfaz y el proceso principal: expone `window.paila` con las funciones que la pantalla puede pedir.
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { Control, UpdateState, InboxWatchState, IntensityInfo, JobState, PailaApi, RecoveryReport, RootInfo, ScanStatus, StemsInfo, NotasApi, EspacioApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi, GrillaApi, AnalisisSoloApi, FlacNocheApi, NamesStatus } from '@paila/shared/types'
+import type { Control, UpdateState, InboxWatchState, IntensityInfo, JobState, PailaApi, RootInfo, ScanStatus, StemsInfo, NotasApi, EspacioApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi, GrillaApi, AnalisisSoloApi, FlacNocheApi, NamesStatus } from '@paila/shared/types'
 import type { BuscarPailaApi } from '@paila/shared/buscar'; import type { FaltanApi } from '@paila/shared/faltan'
 import { notasPreload } from './preload-notas'
 import { espacioPreload } from './preload-espacio'
@@ -274,13 +274,6 @@ const api: Omit<PailaApi, keyof AnalisisSoloApi | keyof FlacNocheApi | keyof Not
   history: () => ipcRenderer.invoke('history:list'),
   historyDetail: (k, id) => ipcRenderer.invoke('history:detail', k, id),
   historyUndo: (k, id) => ipcRenderer.invoke('history:undo', k, id),
-  recovery: () => ipcRenderer.invoke('recovery:get'),
-  recoverySeen: () => ipcRenderer.invoke('recovery:seen'),
-  onRecovery: (cb) => {
-    const l = (_e: unknown, u: { report: RecoveryReport; resolved: number }) => cb(u.report, u.resolved)
-    ipcRenderer.on('recovery:update', l)
-    return () => { ipcRenderer.removeListener('recovery:update', l) }
-  },
   djTools: () => ipcRenderer.invoke('profile:get'),
   setDjTools: (on) => ipcRenderer.invoke('profile:set', on),
   djToolsOffer: () => ipcRenderer.invoke('profile:offer'),

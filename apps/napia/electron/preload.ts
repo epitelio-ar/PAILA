@@ -6,7 +6,7 @@ import type { UpdateState } from '@paila/shared/types'
 
 const api: NapiaApi = {
   info: () => ipcRenderer.invoke('napia:info'),
-  ponerCuenta: (usuario, clave) => ipcRenderer.invoke('napia:ponerCuenta', usuario, clave),
+  ponerCuenta: (usuario, clave, llavero) => ipcRenderer.invoke('napia:ponerCuenta', usuario, clave, llavero),
   cuentaAparte: () => ipcRenderer.invoke('napia:cuentaAparte'),
   elegirCuenta: (que) => ipcRenderer.invoke('napia:elegirCuenta', que),
   onMenu: (cb) => {

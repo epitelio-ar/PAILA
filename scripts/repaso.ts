@@ -133,7 +133,7 @@ async function danados(a: Abierta) {
     const p = spawn(a.ffmpeg, ['-hide_banner', '-nostats', '-nostdin', '-i', file, '-f', 'null', '-'], { windowsHide: true })
     lowPriority(p.pid)
     let e = ''
-    p.stderr.on('data', (d) => { e += d; if (e.length > 200_000) e = e.slice(-100_000) })
+    p.stderr.setEncoding('utf8').on('data', (d: string) => { e += d; if (e.length > 200_000) e = e.slice(-100_000) })
     p.on('close', () => res(e)); p.on('error', () => res(''))
   })
   const base = `FROM files f JOIN analysis a ON a.file_id = f.id WHERE ${visible('f')} AND f.kind != 'produccion' AND f.error IS NULL`

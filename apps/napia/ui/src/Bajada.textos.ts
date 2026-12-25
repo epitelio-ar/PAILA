@@ -66,8 +66,8 @@ export const T = textos({
   yaEstabanInfo: { es: 'Se bajaron antes con esta misma lista: sockseek los saltea.', en: 'They were downloaded before with this same list: sockseek skips them.' },
   noConseguidos: { es: (c: number): string => (c === 1 ? 'no se consiguió' : 'no se consiguieron'), en: (_c: number): string => "couldn't be found" },
   noConseguidosTip: {
-    es: (a: string, b: string) => `${a} nadie lo tenía; ${b} no se pudieron bajar o llegaron y no servían (truchas, o no mejores que la tuya). Abajo, «ver por qué».`,
-    en: (a: string, b: string) => `${a} nobody had; ${b} couldn't be downloaded or arrived and were no use (fake quality, or no better than yours). Below, “see why”.`,
+    es: (a: string, b: string) => `${a} nadie lo tenía; ${b} no se pudieron bajar o llegaron y no servían (truchas, otra versión, o no mejores que la tuya). Abajo, «ver por qué».`,
+    en: (a: string, b: string) => `${a} nobody had; ${b} couldn't be downloaded or arrived and were no use (fake quality, another version, or no better than yours). Below, “see why”.`,
   },
   porBajar: { es: 'por bajar', en: 'to download' },
   sinTerminar: { es: 'sin terminar', en: 'unfinished' },

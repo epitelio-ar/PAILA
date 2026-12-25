@@ -25,7 +25,7 @@ const read = (f: string) => fs.readFileSync(path.join(ROOT, f), 'utf8')
 /** Los de NAPIA que escriben archivos por su cuenta: cuántas veces y por qué no pierden nada (ninguno lee, cambia y pisa un dato que no pudo leer). */
 const ESCRIBEN_SOLOS: Record<string, [number, string]> = {
   'apps/napia/electron/compartir.ts': [1, 'la pausa de las subidas: un archivo vacío, vale que exista'],
-  'apps/napia/electron/cuenta.ts': [2, 'la cuenta cifrada: ya distingue no poder leer de no tener, y guarda con temporal y fsync'],
+  'apps/napia/electron/cuenta.ts': [3, 'la cuenta: ya distingue no poder leer de no tener, y guarda con temporal, fsync y renombrado (tres: escribir el temporal, ponerlo en su lugar y apartar la vieja)'],
   'apps/napia/electron/faltan.ts': [1, 'el texto que la persona pide guardar'],
   'apps/napia/electron/fuentes.ts': [1, 'las notas para sockseek: se rehacen enteras de fuentes.json'],
   'apps/napia/electron/main.ts': [1, 'la captura de pantalla de las pruebas'],

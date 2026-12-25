@@ -45,7 +45,7 @@ export function setPrint(job: SetPrintJob): Promise<{ fp: Uint32Array; seconds: 
       samples += s.length
       if (expected > 0 && samples - lastTick > CHROMA_SAMPLE_RATE * 30) { lastTick = samples; job.onProgress?.(Math.min(1, samples / expected)) }
     })
-    p.stderr.on('data', (d) => { stderr += d; if (stderr.length > 20_000) stderr = stderr.slice(-10_000) })
+    p.stderr.setEncoding('utf8').on('data', (d: string) => { stderr += d; if (stderr.length > 20_000) stderr = stderr.slice(-10_000) })
     p.on('error', reject)
     p.on('close', (code) => {
       if (cancelled) return reject(new Error('Cancelado'))

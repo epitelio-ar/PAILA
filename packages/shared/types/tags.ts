@@ -45,10 +45,24 @@ export interface ApplyResult {
   sinBorrar?: number
   /** Cuántos renglones se saltearon porque la lista cambió desde que la pantalla la mostró (van también en `failed`, con el motivo). */
   cambiaron?: number
+  /** Cómo terminó cada renglón que se mandó a aplicar (`failed` va por tema, no por renglón): ver `CuentaDeAplicar`. */
+  cuenta?: CuentaDeAplicar
   /** Lo que no es música y quedó en las carpetas viejas al mover: lo del sistema se sumó tildado a lo que vas a aplicar (V55). */
   /** `sinTildar`: los que quedaron en la lista sin tildar (no es seguro que sean basura). */
   restos?: { archivos: number; carpetas: number; bytes: number; sinTildar?: number }
 }
+/**
+ * Cómo puede terminar un renglón que se mandó a aplicar. Cada renglón termina en UNO solo, con nombre (core/lista-vista.ts, `Cuenta`):
+ * `aplicados`; `fallaron` (siguen en la lista con su motivo); `yaNoVan` (un mover que con los nombres de ahora ya no se mueve:
+ * sale de la lista y se avisa); `cambiaron` (ya no eran lo que la pantalla mostraba: no se tocan); `destildados` (están en la lista
+ * pero sin tildar: no se aplican ni pidiéndolos); `sinTocar` (se canceló antes de llegar); `conSuTema` (su tema fue a la papelera
+ * en esa misma tanda); `yaEstaban` (un mover cuyo tema ya está en su lugar). `sinExplicar` es la alarma: un renglón que no cayó en
+ * ninguno de los otros. Tiene que dar 0 siempre (tests/barra-cuenta-caminos.test.ts).
+ */
+export const RESULTADOS_DE_APLICAR = ['aplicados', 'fallaron', 'yaNoVan', 'cambiaron', 'destildados', 'sinTocar', 'conSuTema', 'yaEstaban', 'sinExplicar'] as const
+export type ResultadoDeAplicar = (typeof RESULTADOS_DE_APLICAR)[number]
+/** Cuántos renglones terminaron de cada forma; `pedidos` es la suma: lo que decía la barra («Para aplicar: N»). */
+export type CuentaDeAplicar = Record<ResultadoDeAplicar, number> & { pedidos: number }
 /** Opciones de Aplicar. `borrar`: lo que va a la papelera se borra para siempre enseguida (no se puede deshacer). */
 export interface ApplyOptions { borrar?: boolean }
 export interface JournalBatch { batchId: number; appliedAt: string; files: number; changes: number; undone: boolean }

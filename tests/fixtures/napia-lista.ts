@@ -106,7 +106,7 @@ export async function bajarLista(base: string, calidad: Calidad, fuentes: Record
     },
   })
   await lista.bajar()
-  control.reparto.cerrar(lista.tracks, trabajo.indice)
+  control.cerrar(lista.tracks, trabajo.indice)
   anotarBajados(trabajo.indice, control.rescatados.map((f) => ({ artist: f.artist, title: f.title, path: f.path! })))
   const porTitulo = (t: string) => lista.tracks.find((x) => x.title === t)!
   return { control, lista, tracks: lista.tracks, porTitulo, carpeta, destino, trabajo, vetadosPorRonda, llego, cortes, alArrancar, muestras }

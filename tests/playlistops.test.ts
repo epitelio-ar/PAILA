@@ -109,6 +109,29 @@ describe('limpiar una playlist', () => {
     expect(ops.undo(r.batchId!)).toBe(0) // ya está deshecho
   })
 
+  // E211: era lo único de las playlists que no se podía deshacer (el botón «Sacar de la playlist» borraba y listo)
+  it('sacar temas a mano queda en el Historial y se deshace: vuelven a su lugar, y lo agregado después queda al final', () => {
+    const l = pl.create('A mano')
+    pl.addTracks(l, [id('a.mp3'), id('b.mp3'), id('c.mp3'), id('d.mp3')])
+    const antes = ops.batches().length
+    // lo que no está en la playlist no se anota
+    expect(ops.sacar(l, [id('a.flac')])).toEqual({ batchId: null, removed: 0 })
+    const r = ops.sacar(l, [id('b.mp3'), id('d.mp3'), id('a.flac')])
+    expect(r.removed).toBe(2)
+    expect(names(pl.trackIds(l))).toEqual(['a.mp3', 'c.mp3'])
+    expect(ops.batches().length).toBe(antes + 1)
+    expect(ops.entries()[0]).toMatchObject({ kind: 'listas', id: r.batchId, files: 2, summary: 'De la playlist «A mano» sacaste 2 temas', canUndo: true, undone: false })
+    expect(ops.detail(r.batchId!).map((x) => [x.before, x.what, x.after])).toEqual([['b.mp3', 'Sacado a mano', null], ['d.mp3', 'Sacado a mano', null]])
+    pl.addTracks(l, [id('a.flac')]) // después de sacar
+    expect(ops.undo(r.batchId!)).toBe(2)
+    expect(names(pl.trackIds(l))).toEqual(['a.mp3', 'b.mp3', 'c.mp3', 'd.mp3', 'a.flac'])
+    expect(ops.entries()[0]).toMatchObject({ undone: true, canUndo: false })
+    expect(ops.undo(r.batchId!)).toBe(0)
+    // una playlist inteligente no tiene temas puestos a mano: nada que sacar ni que anotar
+    const s = pl.create('Sola', 'smart', null, {})
+    expect(ops.sacar(s, [id('a.mp3')])).toEqual({ batchId: null, removed: 0 })
+  })
+
   it('los desaparecidos hace más de 30 días se ofrecen aparte (no cuentan los recientes)', () => {
     const l = pl.create('Viejos')
     pl.addTracks(l, [id('c.mp3'), id('d.mp3'), id('b.mp3')])

@@ -83,3 +83,10 @@ export function enConf(text: string | null): CuentaEnConf {
     rara: suya.azar || suya.usuario !== mia.usuario || suya.clave !== mia.clave,
   }
 }
+
+// En Mac la contraseña va sin cifrar en el archivo de la cuenta, en los datos de NAPIA (el autor, 25/12/2026: sin carteles del Llavero).
+// Lleva una marca, así nunca se confunde con una sellada (`dpapi:…`, datos/cofre.ts) ni se la quiere abrir como si lo fuera.
+const EN_CLARO = 'texto:'
+export const enClaro = (clave: string): string => EN_CLARO + clave
+/** null: no está en claro (la selló otro sistema, o se rompió). */
+export const deClaro = (guardada: string): string | null => (guardada.startsWith(EN_CLARO) ? guardada.slice(EN_CLARO.length) || null : null)

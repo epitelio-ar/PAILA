@@ -21,7 +21,7 @@ import { leerIsrc } from '@paila/core/isrc'
 import { findFfprobe, probe, SinSonido } from '@paila/core/probe'
 import { soloSonido } from '@paila/core/sonda'
 import { coverThumb, spectrogram, waveform } from '../apps/paila/electron/media'
-import { apeCallado, dff, dsf } from './archivos-raros'
+import { apeCallado, dff, dsf, hecho } from './archivos-raros'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 const ffprobe = findFfprobe()!
@@ -30,6 +30,9 @@ let dir: string
 const en = (n: string) => path.join(dir, n)
 const ff = (...a: string[]) => execFileSync(ffmpeg, ['-v', 'error', '-y', ...a])
 const tono = (seg = 6) => ['-f', 'lavfi', '-i', `sine=frequency=440:duration=${seg}`]
+/** El sonido con el codificador `c[0]`: [lo que entra, cómo se escribe]. El ffmpeg de Mac no escribe AMR, GSM ni Speex: entra uno armado a mano. */
+const sonido = (seg: number, c: string[]): [string[], string[]] => { const f = hecho(ffmpeg, c[0], seg, dir); return f ? [['-i', f], ['-c:a', 'copy']] : [tono(seg), ['-c:a', ...c]] }
+const AMR = ['libopencore_amrnb', '-ar', '8000', '-ac', '1', '-b:a', '12.2k']
 const job = (file: string) => ({ ffmpeg, file, ext: path.extname(file).slice(1), lossless: false, sampleRate: 44100, bits: 16, channels: 2, duration: 6, withDj: false })
 const tema = (f: string) => ({ path: f, ext: path.extname(f).slice(1), codec: null, size: fs.statSync(f).size, mtime: fs.statSync(f).mtimeMs })
 const NO_ABRE = /por dentro no es un formato de música/
@@ -47,12 +50,12 @@ describe('todo formato que PAILA admite sigue abriendo', () => {
     tta: () => ff(...tono(), '-ac', '2', '-c:a', 'tta', en('t.tta')),
     ape: () => fs.writeFileSync(en('t.ape'), apeCallado(6)), dsf: () => fs.writeFileSync(en('t.dsf'), dsf(6)), dff: () => fs.writeFileSync(en('t.dff'), dff(6)),
     // los que suman los sets (apps/paila/electron/ipc/sets.ts)
-    amr: () => ff(...tono(), '-ar', '8000', '-ac', '1', '-c:a', 'libopencore_amrnb', '-b:a', '12.2k', en('t.amr')),
+    amr: () => ff(...sonido(6, AMR).flat(), en('t.amr')),
     mp4: () => ff(...tono(), '-f', 'lavfi', '-i', 'testsrc=duration=6:size=160x120:rate=5', '-c:v', 'libx264', '-c:a', 'aac', en('t.mp4')),
     mkv: () => ff(...tono(), '-f', 'lavfi', '-i', 'testsrc=duration=6:size=160x120:rate=5', '-c:v', 'libx264', '-c:a', 'ac3', en('t.mkv')),
     mov: () => ff(...tono(), '-f', 'lavfi', '-i', 'testsrc=duration=6:size=160x120:rate=5', '-c:v', 'mpeg4', '-c:a', 'pcm_s16le', en('t.mov')),
     ogv: () => ff(...tono(), '-f', 'lavfi', '-i', 'testsrc=duration=6:size=160x120:rate=5', '-c:v', 'libtheora', '-c:a', 'libvorbis', en('t.ogv')),
-    '3gp': () => ff(...tono(), '-ar', '8000', '-ac', '1', '-c:a', 'libopencore_amrnb', '-b:a', '12.2k', en('t.3gp')),
+    '3gp': () => ff(...sonido(6, AMR).flat(), en('t.3gp')),
   }
   it('la lista de acá es la de la app', () => {
     const sets = fs.readFileSync(path.join(RAIZ, 'apps/paila/electron/ipc/sets.ts'), 'utf8').match(/\[\.\.\.AUDIO_EXT, ([^\]]+)\]/)![1].match(/\w+/g)!
@@ -84,7 +87,7 @@ describe('todo formato que PAILA admite sigue abriendo', () => {
   ]
   it.each(ADENTRO)('un %s con %j adentro', async (ext, c) => {
     const f = en(`adentro-${c.join('').replace(/\W/g, '')}.${ext}`)
-    ff(...tono(3), '-c:a', ...c, f)
+    ff(...sonido(3, c).flat(), f)
     const m = await probe(ffprobe, f)
     expect(m.codec).toBeTruthy()
     const suelto = execFileSync(ffmpeg, ['-v', 'error', '-i', f, '-map', '0:a:0', '-c:a', 'pcm_s32le', '-f', 'md5', '-']).toString().match(/MD5=(\w+)/)![1]
@@ -103,7 +106,8 @@ describe('todo formato que PAILA admite sigue abriendo', () => {
   ]
   it.each(VIDEO)('un set en %s con video %j y sonido %j', async (ext, v, a) => {
     const f = en(`set-${v[0]}-${a[0]}.${ext}`)
-    ff(...tono(2), '-f', 'lavfi', '-i', 'testsrc=duration=2:size=176x144:rate=25', ...(v.includes('-pix_fmt') || v[0] === 'prores_ks' || v[0] === 'mjpeg' ? [] : ['-pix_fmt', 'yuv420p']), '-c:v', ...v, ...(v[0] === 'libaom-av1' ? ['-cpu-used', '8'] : []), ...(v[0] === 'libx265' ? ['-x265-params', 'log-level=error'] : []), '-c:a', ...a, f)
+    const [entra, escribe] = sonido(2, a)
+    ff(...entra, '-f', 'lavfi', '-i', 'testsrc=duration=2:size=176x144:rate=25', ...(v.includes('-pix_fmt') || v[0] === 'prores_ks' || v[0] === 'mjpeg' ? [] : ['-pix_fmt', 'yuv420p']), '-c:v', ...v, ...(v[0] === 'libaom-av1' ? ['-cpu-used', '8'] : []), ...(v[0] === 'libx265' ? ['-x265-params', 'log-level=error'] : []), ...escribe, f)
     expect((await probe(ffprobe, f)).codec).toBeTruthy()
     const suelto = execFileSync(ffmpeg, ['-v', 'error', '-i', f, '-map', '0:a:0', '-c:a', 'pcm_s32le', '-f', 'md5', '-']).toString().match(/MD5=(\w+)/)![1]
     expect(await pcmHash(ffmpeg, f)).toBe(suelto)
@@ -269,7 +273,9 @@ describe('lo que no es música, aunque se llame .mp3', () => {
     await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r))
     try {
       const f = en('lista.mp3'), url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/`
-      fs.writeFileSync(f, `<?xml version="1.0"?>\n<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT10S" minBufferTime="PT2S" profiles="urn:mpeg:dash:profile:isoff-on-demand:2011"><Period><AdaptationSet mimeType="audio/mp4" contentType="audio"><Representation id="1" bandwidth="128000" codecs="mp4a.40.2"><BaseURL>${url}a.mp4</BaseURL><SegmentBase indexRange="0-100"/></Representation></AdaptationSet></Period></MPD>\n`)
+      // el ffprobe de Mac no trae las listas DASH: ahí va una HLS, que también lleva la dirección adentro
+      const dash = / dash /.test(execFileSync(ffprobe, ['-v', 'error', '-demuxers'], { encoding: 'utf8' }))
+      fs.writeFileSync(f, !dash ? `#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\n${url}a.ts\n#EXT-X-ENDLIST\n` : `<?xml version="1.0"?>\n<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT10S" minBufferTime="PT2S" profiles="urn:mpeg:dash:profile:isoff-on-demand:2011"><Period><AdaptationSet mimeType="audio/mp4" contentType="audio"><Representation id="1" bandwidth="128000" codecs="mp4a.40.2"><BaseURL>${url}a.mp4</BaseURL><SegmentBase indexRange="0-100"/></Representation></AdaptationSet></Period></MPD>\n`)
       // sin el freno se conecta (si no, esta prueba no diría nada)
       await new Promise<void>((r) => execFile(ffprobe, ['-v', 'error', '-protocol_whitelist', 'file,http,tcp', f], { timeout: 20_000 }, () => r()))
       expect(pedidos).toBeGreaterThan(0)

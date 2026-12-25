@@ -25,7 +25,7 @@ import { avisarClaves } from '../chequeo'
 import { cant, idioma, plural, textos } from '@paila/shared/idioma'
 import { borrarAjuste } from '@paila/core/datos/ajustes'
 import { agente } from '@paila/core/online/agente'
-import { abrirGuardado, guardarSellado, sePuedeCifrar, type LugarSellado } from '@paila/core/datos/cofre'
+import { abrirGuardado, cifraAlArrancar, guardarSellado, type LugarSellado } from '@paila/core/datos/cofre'
 
 // lo que se ve: avisos de las claves, el nombre de la tarea y los títulos de las ventanas de archivos. El nombre del archivo
 // que se exporta ("diccionario-de-artistas.json") queda igual: lo crea PAILA.
@@ -74,7 +74,7 @@ export function registerOnline(c: Ctx) {
   const SERVICIOS = ['discogs', 'acoustid', 'acoustidUser', 'audd'] as const
   const lugar = (k: string): LugarSellado => ({ leer: () => c.setting(k), guardar: (s) => c.setSetting(k, s), sacar: () => borrarAjuste(c.lib.db, k) })
   const cargar = async () => {
-    cifra = await sePuedeCifrar(safeStorage)
+    cifra = await cifraAlArrancar(safeStorage, SERVICIOS.map((s) => c.setting(K[s]))) // en Mac, sin claves no toca el Llavero
     for (const s of SERVICIOS) {
       // lo que cambió de llave se vuelve a guardar; lo que estaba sin cifrar y no se puede cifrar sale de la base (cofre.ts)
       // de a una: si una no se pudo leer o abrir, las demás se cargan igual

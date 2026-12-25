@@ -1,11 +1,17 @@
 // NAPIA: la cuenta de Soulseek sin dejar la contraseña escrita a la vista (E153, 22/12/2026). Hasta la 1.1.11 NAPIA la escribía
 // tal cual en `sockseek.conf`, que cualquier programa de la PC puede leer y que va a los respaldos de la carpeta del usuario.
-// Tres formas, según dónde corre (`donde`, que se mira una vez por operación):
+// Cuatro formas, según dónde corre (`donde`, que se mira una vez por operación):
 // - «cofre»: en Windows, con NAPIA instalada y un sockseek que recibe la cuenta por el ambiente (aceptaCuenta, config.ts). El
 //   usuario queda en claro y la contraseña sellada con la cuenta de Windows (datos/cofre.ts) en un archivo propio de los datos de
 //   NAPIA; se abre una vez, después de «ready», y queda en memoria. A sockseek se le pasa por el ambiente (`paraMotor`), nunca
 //   por argumentos (se ven en la lista de procesos) ni a un registro.
-// - «archivo»: en Mac, en la portable, con un sockseek más viejo o si la persona eligió dejarla: todo como antes, en la config.
+// - «propio»: en Mac, con un sockseek que recibe la cuenta por el ambiente. El mismo archivo de los datos de NAPIA, con la contraseña
+//   **sin cifrar** (`enClaro`) y permiso solo para el usuario: el Llavero no se toca, porque sin firma de Apple muestra un cartel con
+//   cada versión. La config de sockseek se lee y nunca se escribe: si ya tenía una cuenta, sigue valiendo esa, y queda donde está.
+//   Quien quiera puede pasar la suya al Llavero (`llavero`; apagado de fábrica, y nunca la que inventó NAPIA): va sellada en el mismo
+//   archivo, y el Llavero se toca al guardarla y al ir a bajar o compartir (`alDia(true)`), no al abrir NAPIA. Si la Mac no deja o
+//   nadie contesta el cartel, no se guarda sin cifrar: vale hasta cerrar.
+// - «archivo»: en la portable, con un sockseek más viejo o si la persona eligió dejarla: todo como antes, en la config.
 // - «prestada»: una NAPIA de prueba (otra carpeta de datos: NAPIA_USER_DATA, PAILA_PRUEBA). La config de sockseek que ve es la de
 //   verdad de la persona: **no se escribe nunca** (ni pasar, ni sacar la línea, ni inventar) y el cofre no se toca. Una cuenta
 //   cargada en las dos casillas vale en memoria hasta cerrarla.
@@ -22,47 +28,17 @@
 // viejo se aparta (no se borra). Sin excepciones: ninguna cuenta se reemplaza callada.
 // No importa Electron ni toca el disco por su cuenta: recibe la caja y los lugares (tests/napia-cuenta-cofre.test.ts).
 import { createHmac, randomBytes } from 'node:crypto'
-import { sellar, abrir, sePuedeCifrar, type CajaDelSistema } from '../datos/cofre'
+import { sellar, abrir, sePuedeCifrar, type Abierto } from '../datos/cofre'
 import type { EstadoCuenta } from '@paila/shared/napia-cuenta'
 import { aceptaCuenta, configConCuenta, cuentaAlAzar, ponerCuenta } from './config'
-import { enConf, sacarClave, type CuentaEnConf } from './cuenta-texto'
+import { deClaro, enClaro, enConf, sacarClave, type CuentaEnConf } from './cuenta-texto'
+import { conTope, igual, modoDe, type Como, type Cuenta, type CuentaGuardada, type DepsCuenta, type Donde } from './cuenta-partes'
 
 export { leerCuenta, sacarClave } from './cuenta-texto'
-
-export interface Cuenta { usuario: string; clave: string }
+export type { Cuenta, CuentaGuardada, DepsCuenta } from './cuenta-partes'
 
 /** Las variables con las que sockseek recibe la cuenta (cuenta.patch): las lee y las borra de su proceso. */
 export const VAR_USUARIO = 'SOCKSEEK_USERNAME', VAR_CLAVE = 'SOCKSEEK_PASSWORD'
-
-/**
- * Lo que queda en el archivo de la cuenta: el usuario en claro, la contraseña sellada (`dpapi:…`), si eligió dejarla en la config,
- * y `manda`: la cuenta se puso desde NAPIA y la config todavía tiene la contraseña vieja (sale en el arranque siguiente), así que
- * vale la de NAPIA. Lo demás que traiga el archivo no se mira ni se vuelve a escribir.
- */
-export interface CuentaGuardada { usuario?: string; clave?: string; dejar?: boolean; manda?: boolean }
-
-export interface DepsCuenta {
-  /** `safeStorage` de Electron. Solo se usa en modo «cofre», y siempre después de «ready» (lo cuida quien llama a `alDia`). */
-  caja: CajaDelSistema
-  /**
-   * El archivo de la cuenta, en los datos de NAPIA. `leer`: null si no existe; **tira** si existe y no se pudo leer (eso nunca
-   * cuenta como vacío). `apartar`: deja una copia de lo que hay en un archivo aparte, antes de reemplazarlo.
-   */
-  lugar: { leer(): CuentaGuardada | null; guardar(c: CuentaGuardada): void; apartar(): void }
-  /** El sockseek.conf que usa NAPIA: su texto (null: no hay archivo; tira si no se pudo leer) y cómo escribirlo. */
-  conf: { leer(): string | null; escribir(texto: string): void }
-  /** `cuentaAuto` de napia.json: la cuenta la inventó NAPIA (true) o la puso la persona. */
-  auto: { leer(): boolean; poner(v: boolean): void }
-  /**
-   * Dónde corre: el sistema, si es la portable, la versión del sockseek en uso, si se puede inventar una cuenta (hay sockseek) y
-   * `prestada`: la carpeta de datos no es la normal de la NAPIA instalada (una de prueba).
-   */
-  donde(): { plataforma: string; portable: boolean; version: string | null; inventar: boolean; prestada?: boolean }
-  azar(n: number): Uint8Array
-}
-
-interface Donde { modo: 'cofre' | 'archivo' | 'prestada'; version: string | null; inventar: boolean }
-const igual = (a: Cuenta | null, b: { usuario: string | null; clave: string | null }) => !!a && a.usuario === b.usuario && a.clave === b.clave
 
 export class CuentaNapia {
   private g: CuentaGuardada | null = null
@@ -101,8 +77,7 @@ export class CuentaNapia {
   /** Dónde corre, mirado una sola vez por operación (la versión de sockseek puede llegar en el medio). */
   private donde(): Donde {
     const d = this.d.donde()
-    const modo = d.prestada ? 'prestada' : d.plataforma === 'win32' && !d.portable && aceptaCuenta(d.version) && !this.guardada().dejar ? 'cofre' : 'archivo'
-    return { modo, version: d.version, inventar: d.inventar }
+    return { modo: modoDe(d, () => !!this.guardada().dejar), version: d.version, inventar: d.inventar }
   }
 
   /** La config de sockseek: su texto y la cuenta que dice. `ilegible`: está y no se pudo leer (no se inventa ni se escribe encima). */
@@ -125,21 +100,24 @@ export class CuentaNapia {
    * cofre, «hay cuenta» si el archivo tiene una guardada (todavía no se sabe si abre).
    */
   estado(conf: { hasUser: boolean; hasPass: boolean }): EstadoCuenta {
-    const { modo } = this.donde(), k = this.conf().c, g = this.guardada(), auto = this.autoMem ?? this.d.auto.leer(), cofre = modo === 'cofre'
+    const { modo } = this.donde(), k = this.conf().c, g = this.guardada(), auto = this.autoMem ?? this.d.auto.leer(), cofre = modo === 'cofre', suya = cofre || modo === 'propio'
     // la de NAPIA se puso después que la de la config y no abrió: la de la config es la vieja, no cuenta como «hay cuenta»
-    const vieja = cofre && this.noAbrio && !this.mem && !!g.manda
+    const vieja = suya && this.noAbrio && !this.mem && !!g.manda
     const hayUsuario = !vieja && (conf.hasUser || k.hayUsuario), hayClave = !vieja && (conf.hasPass || k.hayClave), entera = hayUsuario && hayClave
-    const mia = cofre && !this.abierta ? !entera && !this.ilegible && !!(g.usuario && g.clave) : !!this.mia(modo, { ...k, hayUsuario, hayClave })
+    const mia = suya && !this.abierta ? !entera && !this.ilegible && !!(g.usuario && g.clave) : !!this.mia(modo, { ...k, hayUsuario, hayClave })
     const preguntar = cofre && this.abierta && this.cifra && !auto && this.porPasar(k)
     const escrita = cofre && this.abierta && !!this.mem && !this.sinGuardar && !k.rara && !!k.clave && (!!g.manda || igual(this.mem, k))
+    // la cuenta en uso la guardó NAPIA en esta Mac y es de la persona: se puede pasar al Llavero o sacarla de ahí
+    const movible = modo === 'propio' && !auto && !this.sinGuardar && !!(g.usuario && g.clave) && (!!g.manda || !entera)
     return {
-      hasUser: hayUsuario || mia, hasPass: hayClave || mia, cuentaAuto: auto, cuentaEnArchivo: modo === 'archivo', cuentaDePrueba: modo === 'prestada',
+      hasUser: hayUsuario || mia, hasPass: hayClave || mia, cuentaAuto: auto, cuentaEnArchivo: modo === 'archivo', ...(modo === 'propio' ? { cuentaEnMac: true } : {}), ...(movible ? { cuentaLlavero: !!g.llavero } : {}), cuentaDePrueba: modo === 'prestada',
       preguntarCuenta: preguntar, cuentaOtraGuardada: preguntar && this.hayGuardada(),
-      cuentaSinGuardar: mia && this.sinGuardar, cuentaNoAbre: cofre && this.noAbrio && !mia && !entera, cuentaNoCifra: cofre && this.abierta && !this.cifra,
+      cuentaSinGuardar: mia && this.sinGuardar, cuentaNoAbre: suya && this.noAbrio && !mia && !entera, cuentaNoCifra: cofre && this.abierta && !this.cifra,
       // ya está sellada y la config todavía tiene una contraseña escrita, que sale en el próximo arranque (los dos tiempos)…
       cuentaViejaEnArchivo: escrita && !this.noSalio,
       // …o que no va a salir sola: NAPIA no pudo escribir la config, o está escrita de una forma que NAPIA no toca
-      cuentaViejaQueda: !cofre || !this.abierta ? undefined : k.rara && k.claveEscrita ? 'rara' : escrita && this.noSalio ? 'fija' : undefined,
+      // …o, en Mac, que NAPIA no toca nunca: manda la que se puso en NAPIA y la de antes sigue escrita en la config
+      cuentaViejaQueda: modo === 'propio' ? ((g.manda || this.forzada) && k.claveEscrita ? 'queda' : undefined) : !cofre || !this.abierta ? undefined : k.rara && k.claveEscrita ? 'rara' : escrita && this.noSalio ? 'fija' : undefined,
     }
   }
 
@@ -154,9 +132,12 @@ export class CuentaNapia {
     return { marca: createHmac('sha256', this.sal).update(`${c.usuario}\0${c.clave}`).digest('hex'), ambiente: { [VAR_USUARIO]: c.usuario, [VAR_CLAVE]: c.clave } }
   }
 
-  /** Abre el cofre (una vez), pasa lo viejo a lo nuevo si se puede hacer en silencio e inventa una cuenta si no hay ninguna. De a una. */
-  alDia(): Promise<void> {
-    return this.enFila(() => this.ponerAlDia()).catch(() => { /* sin permiso para escribir: queda la pantalla para ponerla a mano */ })
+  /**
+   * Abre el cofre (una vez), pasa lo viejo a lo nuevo si se puede hacer en silencio e inventa una cuenta si no hay ninguna. De a una.
+   * `usar`: se va a entrar a Soulseek. Recién ahí se abre lo que está en el Llavero de la Mac.
+   */
+  alDia(usar = false): Promise<void> {
+    return this.enFila(() => this.ponerAlDia(usar)).catch(() => { /* sin permiso para escribir: queda la pantalla para ponerla a mano */ })
   }
 
   /** Lo que cambia la cuenta va de a uno: abrir, pasar, inventar, poner y responder no se pisan entre sí. */
@@ -166,27 +147,42 @@ export class CuentaNapia {
     return r
   }
 
-  private async ponerAlDia(): Promise<void> {
+  /** En Mac: la cuenta está en el Llavero y no abrió (la Mac no dejó, o nadie contestó). No se puede entrar a Soulseek. */
+  get llaveroCerrado(): boolean { return this.donde().modo === 'propio' && !!this.guardada().llavero && this.noAbrio && !this.mem }
+
+  // Lo que pide la persona (bajar) vuelve a preguntar si la Mac no había dejado abrir el Llavero: se abre de nuevo cuando haga falta, una vez.
+  // Lo que corre solo (compartir sin ventana, las listas que siguen) no pasa por acá: no llena de carteles.
+  volverAPreguntar(): void { if (this.llaveroCerrado) { this.abierta = false; this.noAbrio = false } }
+
+  private async ponerAlDia(usar = false): Promise<void> {
     const d = this.donde()
     if (d.modo === 'prestada') return
-    if (d.modo === 'cofre') { await this.abrirCofre(); await this.pasar() }
+    if (d.modo !== 'archivo') await this.abrirCofre(d.modo, usar)
+    if (d.modo === 'cofre') await this.pasar()
     const k = this.conf()
     if (!d.inventar || k.ilegible) return
     // en el archivo, como siempre: solo si no hay ni usuario ni contraseña (y tampoco una cuenta guardada por NAPIA: pasa si
     // todavía no se sabe la versión de sockseek). En el cofre: con el cofre ya abierto, si no hay contraseña en ningún lado y la
     // cuenta era de NAPIA o no hay nada de nada. Una guardada que no abrió no se pisa nunca
-    const falta = d.modo === 'cofre' ? this.abierta && !this.noAbrio && !this.mem && !k.c.hayClave && (this.d.auto.leer() || !k.c.hayUsuario)
+    const falta = d.modo !== 'archivo' ? this.abierta && !this.noAbrio && !this.mem && !k.c.hayClave && (this.d.auto.leer() || !k.c.hayUsuario)
       : !k.c.hayUsuario && !k.c.hayClave && !this.hayGuardada()
     if (falta) await this.ponerYa(cuentaAlAzar(this.d.azar), true, d)
   }
 
-  private async abrirCofre(): Promise<void> {
+  /** Abre lo guardado, una vez. En «propio» no hay cofre: se lee del archivo y el Llavero no se toca. */
+  private async abrirCofre(modo: Donde['modo'], usar = false): Promise<void> {
     if (this.abierta) return
-    this.cifra = await sePuedeCifrar(this.d.caja)
+    const propio = modo === 'propio', llavero = propio && !!this.guardada().llavero
+    if (llavero) {
+      // si manda la cuenta de la config de sockseek, la del Llavero no hace falta: tampoco se abre
+      const k = this.conf().c
+      if (!usar || (k.hayUsuario && k.hayClave && !this.guardada().manda)) return
+    }
+    this.cifra = propio || (await sePuedeCifrar(this.d.caja))
     const g = this.guardada()
     if (this.ilegible) this.noAbrio = true
     else if (g.usuario && g.clave) {
-      const { usuario, clave } = g, r = await abrir(this.d.caja, clave)
+      const { usuario, clave } = g, r: Abierto = llavero ? (await conTope(abrir(this.d.caja, clave), this.d.tope)) ?? { valor: null } : propio ? { valor: deClaro(clave) } : await abrir(this.d.caja, clave)
       if (r.valor) {
         this.mem = { usuario, clave: r.valor }; this.sinGuardar = false
         // el sistema pidió volver a cifrar (cambió la llave): lo re-sellado se reabre antes de guardarlo y, como eso nuevo todavía
@@ -200,25 +196,43 @@ export class CuentaNapia {
 
   private async reSellar(sellado: string, valor: string): Promise<void> {
     const g = this.guardada()
-    try { if ((await abrir(this.d.caja, sellado)).valor === valor) this.guardar({ usuario: g.usuario, clave: sellado, ...(g.manda ? { manda: true } : {}) }) } catch { /* queda la de antes, que abre */ }
+    // con el Llavero, con tope: si la Mac no contesta, lo que venga después (poner otra cuenta, reintentar) no queda esperando atrás
+    const abre = (): Promise<Abierto | null> => (g.llavero ? conTope(abrir(this.d.caja, sellado), this.d.tope) : abrir(this.d.caja, sellado))
+    try { if ((await abre())?.valor === valor) this.guardar({ usuario: g.usuario, clave: sellado, ...(g.manda ? { manda: true } : {}), ...(g.llavero ? { llavero: true } : {}) }) } catch { /* queda la de antes, que abre */ }
   }
 
   /**
    * Sella la contraseña, la vuelve a abrir y compara; la guarda y relee el archivo: recién ahí vale. false: no quedó guardada (y
    * lo que había sigue en su lugar). `apartar`: si había otra cuenta guardada, queda una copia aparte antes de reemplazarla.
-   * `manda`: va escrito junto con lo sellado, en la misma escritura (la config tiene la contraseña de otra cuenta).
+   * `como`: con «llavero» no se espera para siempre a que alguien conteste el cartel. `manda`: va escrito junto con lo sellado, en la misma escritura (la config tiene la contraseña de otra cuenta).
    */
-  private async sellarComprobando(c: Cuenta, apartar: boolean, manda = false): Promise<boolean> {
+  private async sellarComprobando(c: Cuenta, apartar: boolean, manda = false, como: Como = 'cofre'): Promise<boolean> {
     try {
-      const s = await sellar(this.d.caja, c.clave)
-      if (!s || (await abrir(this.d.caja, s)).valor !== c.clave) return false
+      const espera = <R>(p: Promise<R>) => (como === 'llavero' ? conTope(p, this.d.tope) : p)
+      const s = como === 'claro' ? enClaro(c.clave) : await espera(sellar(this.d.caja, c.clave))
+      if (!s || (como !== 'claro' && (await espera(abrir(this.d.caja, s)))?.valor !== c.clave)) return false
       if (apartar && this.hayGuardada()) this.d.lugar.apartar()
-      this.guardar({ usuario: c.usuario, clave: s, ...(manda ? { manda } : {}) })
+      this.guardar({ usuario: c.usuario, clave: s, ...(manda ? { manda } : {}), ...(como === 'llavero' ? { llavero: true } : {}) })
       const leido = this.d.lugar.leer()
       if (leido?.usuario === c.usuario && leido.clave === s) return true
     } catch { /* no se pudo cifrar, apartar, escribir o releer */ }
     this.g = null // lo que valga es lo que diga el disco
     return false
+  }
+
+  /**
+   * En Mac, pasa la cuenta que la persona ya tiene guardada al Llavero, o de vuelta al archivo sin cifrar. Se comprueba lo nuevo antes de
+   * reemplazar lo de antes, en una sola escritura: la contraseña está en un solo lugar. false: no se pudo, y queda como estaba.
+   */
+  mover(alLlavero: boolean): Promise<boolean> {
+    return this.enFila(async () => {
+      const { modo } = this.donde()
+      if (modo !== 'propio' || this.d.auto.leer() || this.sinGuardar) return false
+      await this.abrirCofre(modo, true)
+      const g = this.guardada()
+      if (!this.mem || !g.usuario || !g.clave) return false
+      return !!g.llavero === alLlavero || this.sellarComprobando(this.mem, false, !!g.manda, alLlavero ? 'llavero' : 'claro')
+    })
   }
 
   /** false: la config no se dejó escribir. Queda anotado para este arranque (`noSalio`): la pantalla no promete que sale sola. */
@@ -251,21 +265,22 @@ export class CuentaNapia {
    * tiene una contraseña (la vieja), **no se saca ahora**: queda marcado que manda la de NAPIA y sale en el arranque siguiente,
    * cuando lo sellado se leyó del disco y abrió. Si no se pudo cifrar o guardar, vale en memoria hasta cerrar NAPIA, no se toca
    * nada de lo que había (tampoco si la cuenta guardada era de NAPIA o propia) y la pantalla lo dice. En modo «archivo», a la
-   * config, como siempre.
+   * config, como siempre. `llavero`: solo en Mac y solo la propia; la que inventa NAPIA va siempre al archivo.
    */
-  poner(c: Cuenta, auto: boolean): Promise<void> { return this.enFila(() => this.ponerYa(c, auto, this.donde())) }
+  poner(c: Cuenta, auto: boolean, llavero = false): Promise<void> { return this.enFila(() => this.ponerYa(c, auto, this.donde(), llavero)) }
 
-  private async ponerYa(c: Cuenta, auto: boolean, d: Donde): Promise<void> {
+  private async ponerYa(c: Cuenta, auto: boolean, d: Donde, llavero = false): Promise<void> {
     let quedo = false
     if (d.modo === 'prestada') {
       // una NAPIA de prueba: ni la config de sockseek (es la de verdad) ni el cofre. Vale hasta cerrarla, por el ambiente
       if (!aceptaCuenta(d.version)) throw new Error('prestada')
       this.mem = c; this.sinGuardar = true; this.forzada = true
-    } else if (d.modo === 'cofre') {
-      await this.abrirCofre()
+    } else if (d.modo !== 'archivo') {
+      await this.abrirCofre(d.modo)
       // la config tiene una contraseña (la vieja) o no se pudo leer: manda la de NAPIA, y queda escrito junto con lo sellado
       const k = this.conf(), manda = k.ilegible || k.c.hayClave
-      const guardada = quedo = await this.sellarComprobando(c, this.noAbrio, manda)
+      const guardada = quedo = await this.sellarComprobando(c, this.noAbrio, manda, d.modo === 'cofre' ? 'cofre' : llavero && !auto ? 'llavero' : 'claro')
+      this.abierta = true // la del Llavero que hubiera ya no se abre: vale esta
       this.mem = c; this.sinGuardar = !guardada
       if (guardada) this.noAbrio = false
       this.forzada = !guardada || manda
@@ -288,11 +303,11 @@ export class CuentaNapia {
   responder(que: 'cifrar' | 'dejar' | 'reintentar'): Promise<boolean> {
     return this.enFila(async () => {
       if (que === 'reintentar') {
-        if (!this.mem) { this.g = null; this.abierta = false; this.noAbrio = false; try { await this.ponerAlDia() } catch { /* sigue sin abrir */ } }
+        if (!this.mem) { this.g = null; this.abierta = false; this.noAbrio = false; try { await this.ponerAlDia(true) } catch { /* sigue sin abrir */ } }
         return !this.noAbrio
       }
       if (this.donde().modo !== 'cofre') return false
-      await this.abrirCofre()
+      await this.abrirCofre('cofre')
       // solo si la pregunta está en pie: sin la cuenta entera en la config no hay nada que cifrar ni que dejar
       const k = this.conf().c
       if (!this.porPasar(k)) return false

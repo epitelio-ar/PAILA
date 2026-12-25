@@ -50,11 +50,17 @@ function faltantes(archivos, leer) {
   return out
 }
 
+/** Los recursos de la app armada: en Windows, «resources»; en Mac, adentro del .app («PAILA.app/Contents/Resources»). Ahí no se miraba (25/12/2026). */
+function recursosDe(salida) {
+  const app = fs.readdirSync(salida).find((x) => x.endsWith('.app'))
+  return app ? path.join(salida, app, 'Contents', 'Resources') : path.join(salida, 'resources')
+}
+
 /** El gancho de electron-builder: corta el armado si falta algo. */
 async function despuesDeEmpaquetar(context) {
-  const recursos = path.join(context.appOutDir, 'resources')
+  const recursos = recursosDe(context.appOutDir)
   const asar = path.join(recursos, 'app.asar')
-  if (!fs.existsSync(asar)) return // Mac u otro armado sin asar: no se revisa acá
+  if (!fs.existsSync(asar)) return // un armado sin asar: no se revisa acá
   const { listPackage, extractFile } = require('@electron/asar')
   const archivos = listPackage(asar, { isPack: false })
   const leer = (rel) => {
@@ -71,5 +77,6 @@ async function despuesDeEmpaquetar(context) {
 
 module.exports = despuesDeEmpaquetar
 module.exports.default = despuesDeEmpaquetar
+module.exports.recursosDe = recursosDe
 module.exports.faltantes = faltantes
 module.exports.paquetesDe = paquetesDe

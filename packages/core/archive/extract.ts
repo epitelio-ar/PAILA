@@ -8,7 +8,7 @@ import path from 'node:path'
 import type { Db } from '../db'
 import { runMovesAsync } from '../ops/run'
 import type { Step } from '../ops/types'
-import { trashBatch } from '../safefs'
+import { sacarTemporal, trashBatch } from '../safefs'
 import { soloLectura, T as J } from '../journal'
 import { extractEntries, type LibRunner } from './read'
 import { isAudioName, isCompanion, isJunk, safeRel } from './names'
@@ -150,7 +150,7 @@ export class ArchiveExtract {
     const stagingRoot = path.join(root, ...STAGING.split('/'))
     // restos de una vez anterior que se cortó (copias de PAILA, sin nada pendiente en el diario)
     const open = (this.db.prepare("SELECT COUNT(*) AS n FROM op_journal WHERE op = 'abrir' AND recovered_at IS NULL").get() as { n: number }).n
-    if (!open) fs.rmSync(stagingRoot, { recursive: true, force: true })
+    if (!open) sacarTemporal(stagingRoot, 'abrir un comprimido')
     const stage = path.join(stagingRoot, trashBatch('tanda'))
     const batch = Date.now()
     const failed: ArchiveExtractResult['failed'] = []
@@ -175,7 +175,7 @@ export class ArchiveExtract {
       return { batch, done: r.done.length, failed, folder: plan.folderRel }
     } finally {
       clearInterval(tick)
-      fs.rmSync(stage, { recursive: true, force: true }) // solo copias de PAILA que no llegaron a moverse
+      sacarTemporal(stage, 'abrir un comprimido') // solo copias de PAILA que no llegaron a moverse
       pruneEmpty(path.join(root, '_PAILA'), stagingRoot)
     }
   }

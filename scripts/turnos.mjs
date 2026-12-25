@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { rutaGit } from './programas.mjs'
 
 export const MEDICION = path.join(os.tmpdir(), 'paila-medicion.lock')
 export const VERIFICANDO = path.join(os.tmpdir(), 'paila-verificar.lock')
@@ -44,7 +45,7 @@ export function vivo(pid) {
 export function quienSoy() {
   if (process.env.PAILA_SESION) return process.env.PAILA_SESION
   let rama = ''
-  try { rama = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { /* sin git */ }
+  try { rama = execFileSync(rutaGit(process.cwd()), ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { /* sin git */ }
   const carpeta = path.basename(process.cwd())
   return rama && rama !== carpeta ? `${rama} (${carpeta})` : carpeta
 }

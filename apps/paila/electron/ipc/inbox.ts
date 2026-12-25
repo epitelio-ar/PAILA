@@ -101,7 +101,7 @@ export function registerInbox(c: Ctx) {
   /** Cuántos reemplazó solo el modo automático desde que se abrió PAILA. */
   let autoHechos = 0
   const state = (): InboxWatchState => ({
-    folder: c.setting('inbox_dir'), watching: watcher.watching, queue: watcher.pending, current: watcher.current, lastFullScan: watcher.lastFullScan, auto: auto(), error: tapada ? T.tapaMusica : watcher.error, processed, autoHechos,
+    folder: c.setting('inbox_dir'), watching: watcher.watching, queue: watcher.pending, current: watcher.current, lastFullScan: watcher.lastFullScan, auto: auto(), error: tapada ? T.tapaMusica : watcher.error, dejado: !tapada && watcher.dejado, processed, autoHechos,
     porRevisar: watcher.porRevisar().filter((p) => { try { return !inbox.ignored(p) } catch { return false } }) }) // sin lo ignorado
   let pushTimer: ReturnType<typeof setTimeout> | null = null
   const push = () => { if (!pushTimer) pushTimer = setTimeout(() => { pushTimer = null; c.send('inbox:update', state()) }, 300) }
@@ -192,7 +192,7 @@ export function registerInbox(c: Ctx) {
   })
   pedido('inbox:state', () => state())
   pedido('inbox:results', () => resultados())
-  pedido('inbox:rescan', async () => { await watcher.rescan(); return state() })
+  pedido('inbox:rescan', async () => { inbox.probarZipsDeNuevo(); await watcher.rescan(); return state() })
   pedido('inbox:recheck', async (_e, p: string) => { const r = await flow.evaluate(p, { force: true }); push(); return r })
   // al prenderlo, lo que ya estaba esperando también se mira (sin esperar la revisión de cada 3 minutos)
   pedido('inbox:auto', (_e, on: boolean) => { c.setSetting(AUTO_SETTING, on ? '1' : '0'); if (on) void watcher.rescan(); push(); return on })
@@ -216,7 +216,7 @@ export function registerInbox(c: Ctx) {
     return r
   })
   pedido('inbox:reveal', (_e, p: string) => shell.showItemInFolder(p))
-  pedido('inbox:inspect', (_e, paths: string[]) => inbox.inspect(paths, { includeIgnored: true }))
+  pedido('inbox:inspect', (_e, paths: string[]) => { inbox.probarZipsDeNuevo(); return inbox.inspect(paths, { includeIgnored: true }) })
   pedido('inbox:ignore', (_e, p: string) => inbox.ignore(p))
 
   // ---- mejorar calidad (por tema) ----

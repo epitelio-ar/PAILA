@@ -11,6 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { absorbZeroPadding } from './tagio'
 import { textos } from '@paila/shared/idioma'
+import { sacarTemporal } from './safefs'
 
 const T = textos({ libreria: { es: 'No se pueden abrir los datos de este archivo, ni arreglando lo que hay antes del audio', en: "Couldn't open this file's details, even after fixing what comes before the audio" } })
 
@@ -81,5 +82,5 @@ export function readRepaired<T>(file: string, read: (f: string) => T): T {
   try {
     if (!absorbZeroPadding(tmp) && !absorbJunkBeforeAudio(tmp)) throw new Error(T.libreria)
     return read(tmp)
-  } finally { fs.rmSync(tmp, { force: true }) }
+  } finally { sacarTemporal(tmp, 'leer un MP3') }
 }

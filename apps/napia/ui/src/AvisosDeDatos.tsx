@@ -1,4 +1,4 @@
-// Arriba de la sección, solo si pasa algo con los datos de NAPIA (las listas, los ajustes, el historial, lo que aprendió): otro programa
+// Arriba de la sección, solo si pasa algo con los datos de NAPIA (las listas, los ajustes, el historial, lo que aprendió, cómo terminó cada lista): otro programa
 // los tiene tomados, lo nuevo no se pudo guardar, o no se entendían y se empezó de nuevo. Qué pasa lo dice core/datos/archivo-cuidado.ts.
 import type { AvisoDatos } from '@paila/shared/napia'
 import { Aviso } from '@paila/diseno'
@@ -9,6 +9,7 @@ const T = textos({
   listas: { es: 'tus listas', en: 'your lists' },
   historial: { es: 'el historial', en: 'the history' },
   memoria: { es: 'lo que aprendió al bajar', en: 'what it learned while downloading' },
+  avisos: { es: 'lo que le cuenta a PAILA', en: 'what it tells PAILA' },
   espera: {
     es: (que: string) => `NAPIA no puede abrir ${que}: otro programa está usando el archivo. Lo nuevo queda guardado aparte y NAPIA sigue probando sola.`,
     en: (que: string) => `NAPIA can't open ${que}: another program is using the file. Anything new is saved separately and NAPIA keeps trying on its own.`,

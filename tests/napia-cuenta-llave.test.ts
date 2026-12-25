@@ -234,8 +234,8 @@ describe('la contraseña que queda escrita en la config y no va a salir sola', (
     // la cuenta al azar del propio sockseek no deja ninguna contraseña escrita; y donde la cuenta va por el archivo es otro aviso
     const azar = mundo({ conf: 'random-login = true\n' })
     expect(azar.estado(await azar.abrir()).cuentaViejaQueda).toBeUndefined()
-    const mac = mundo({ conf: 'login = pepita;Secreta1\n', plataforma: 'darwin' })
-    expect(mac.estado(await mac.abrir())).toMatchObject({ cuentaEnArchivo: true, cuentaViejaEnArchivo: false })
-    expect(mac.estado(await mac.abrir()).cuentaViejaQueda).toBeUndefined()
+    const portable = mundo({ conf: 'login = pepita;Secreta1\n', portable: true })
+    expect(portable.estado(await portable.abrir())).toMatchObject({ cuentaEnArchivo: true, cuentaViejaEnArchivo: false })
+    expect(portable.estado(await portable.abrir()).cuentaViejaQueda).toBeUndefined()
   })
 })

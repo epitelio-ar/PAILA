@@ -59,17 +59,18 @@ let servidor: ServidorSockseek | null = null
 /** ¿La conexión única se queda prendida aunque no haya trabajos? (compartir: segundo-plano.ts). */
 let fijo: () => boolean = () => false
 export const mantenerPrendida = (f: () => boolean) => { fijo = f }
-/** Las corridas que van por el servidor: si lo echan (la misma cuenta en otro programa), lo dicen igual que sin servidor. */
+/** Las corridas que van por el servidor: si lo echan (la misma cuenta en otro programa) o no lo dejan entrar, lo dicen igual que sin servidor. */
 const remotas = new Set<{ r: SockseekRun; onChange: () => void }>()
-const avisos = new Set<(e: EstadoServidor) => void>([(e) => {
-  if (e !== 'echado') return
-  for (const x of remotas) { x.r.progress.problem = problemOf('kicked from server'); x.onChange() }
+const avisos = new Set<(e: EstadoServidor, renglon?: string) => void>([(e, renglon) => {
+  // «roto»: Soulseek no aceptó la cuenta o no contesta; el cliente solo ve que el servidor se apagó («Connection refused»)
+  const problema = e === 'echado' ? problemOf('kicked from server') : e === 'roto' && renglon ? problemOf(renglon) : null
+  if (problema) for (const x of remotas) { x.r.progress.problem = problema; x.onChange() }
 }])
 /** La conexión única (se crea al primer uso; al cerrar NAPIA se cierra con ella). `alCambiar`: para avisarle a la pantalla. */
 export function servidorSockseek(alCambiar?: (e: EstadoServidor) => void): ServidorSockseek {
   if (alCambiar) avisos.add(alCambiar)
   if (!servidor) {
-    servidor = new ServidorSockseek({ carpeta: app.getPath('userData'), fijo: () => fijo(), avisar: (e) => { for (const f of avisos) f(e) } })
+    servidor = new ServidorSockseek({ carpeta: app.getPath('userData'), fijo: () => fijo(), avisar: (e, renglon) => { for (const f of avisos) f(e, renglon) } })
     app.on('will-quit', () => servidor?.cerrarYa())
   }
   return servidor

@@ -10,8 +10,8 @@ const MAX_ULTIMOS = 8
 /** Qué pasó con un tema, para la lista de "lo último" (null: todavía no terminó). */
 export function ultimoDe(t: TrackProgress): UltimoNapia | null {
   const c = t.calidad
-  // bajó con la carpeta entera de un disco y falta revisarlo: todavía no «llegó» (disco-correr.ts)
-  if (t.faltaRevisar) return null
+  // bajó con la carpeta entera de un disco y falta revisarlo (disco-correr.ts), o no se pudo pasar a la carpeta (carpetas.ts): todavía no «llegó»
+  if (t.faltaRevisar || t.sinPasar) return null
   if (c && TRUCHO.has(c.estado)) return { artist: t.artist, title: t.title, estado: 'trucho', es: c.es }
   if (t.state === 'bajado' && c?.estado === 'reemplazado') return { artist: t.artist, title: t.title, estado: 'llego', otraCopia: true }
   if (t.state === 'bajado' && (!c || c.estado === 'buena' || c.estado === 'sinRevisar')) return { artist: t.artist, title: t.title, estado: 'llego' }

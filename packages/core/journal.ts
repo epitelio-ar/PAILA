@@ -131,8 +131,8 @@ export class OpJournal {
  */
 export type RecoveryResult = 'completado' | 'no-hecho' | 'vuelto-atras' | 'revisar'
 
-/** Lo que retienen las operaciones que quedaron a medias: los temas (por número) y los archivos (rutas completas). */
-export interface Retenido { tema: (fileId: number | null) => boolean; archivo: (p: string | null) => boolean }
+/** Lo que retienen las operaciones que quedaron a medias, por tema (su número) o por archivo (ruta completa): qué anotación lo retiene, o null. */
+export interface Retenido { tema: (fileId: number | null) => number | null; archivo: (p: string | null) => number | null }
 
 /**
  * Qué temas y archivos necesita PAILA para terminar lo que quedó a medias (las anotaciones abiertas). Mientras tanto nadie más los
@@ -141,15 +141,25 @@ export interface Retenido { tema: (fileId: number | null) => boolean; archivo: (
  * nada: una no toca el tema, y la otra solo termina de anotar lo ya borrado.
  */
 export function retenido(db: Db, rootPath: (rootId: number) => string | null): Retenido {
-  const rows = db.prepare(`SELECT root_id AS r, file_id AS f, src_rel AS a, dst_rel AS b, json_extract(data, '$.oldTrashRel') AS c, json_extract(data, '$.newTrashRel') AS d
-    FROM op_journal WHERE recovered_at IS NULL AND op NOT IN ('copia', 'vaciar')`).all() as { r: number | null; f: number | null; a: string | null; b: string | null; c: string | null; d: string | null }[]
+  return anotados(db, rootPath, "recovered_at IS NULL AND op NOT IN ('copia', 'vaciar')")
+}
+
+/** ¿Es un archivo de algo que quedó «para revisar» y la persona todavía no vio? El tema ya se puede usar, pero la papelera no se lo lleva. */
+export const sinRevisar = (db: Db, rootPath: (rootId: number) => string | null) => {
+  const r = anotados(db, rootPath, "result = 'revisar' AND seen_at IS NULL")
+  return (p: string) => r.archivo(p) != null
+}
+
+function anotados(db: Db, rootPath: (rootId: number) => string | null, donde: string): Retenido {
+  const rows = db.prepare(`SELECT id, root_id AS r, file_id AS f, src_rel AS a, dst_rel AS b, json_extract(data, '$.oldTrashRel') AS c, json_extract(data, '$.newTrashRel') AS d
+    FROM op_journal WHERE ${donde}`).all() as { id: number; r: number | null; f: number | null; a: string | null; b: string | null; c: string | null; d: string | null }[]
   const clave = (p: string) => path.resolve(p).toLowerCase()
-  const temas = new Set(rows.map((x) => x.f)), archivos = new Set<string>()
+  const temas = new Map(rows.map((x) => [x.f, x.id])), archivos = new Map<string, number>()
   for (const x of rows) {
     const root = x.r != null ? rootPath(x.r) : ''
-    if (root != null) for (const rel of [x.a, x.b, x.c, x.d]) if (rel) archivos.add(clave(path.join(root, rel)))
+    if (root != null) for (const rel of [x.a, x.b, x.c, x.d]) if (rel) archivos.set(clave(path.join(root, rel)), x.id)
   }
-  return { tema: (id) => id != null && temas.has(id), archivo: (p) => !!p && archivos.has(clave(p)) }
+  return { tema: (id) => (id != null ? temas.get(id) ?? null : null), archivo: (p) => (p ? archivos.get(clave(p)) ?? null : null) }
 }
 
 /** Copia `from` a `to` y se asegura de que la copia quede escrita en el disco (no solo en la memoria de Windows). */

@@ -24,7 +24,7 @@ function sonando(t = 0) {
   const time = (s: number, edad = 0) => di({ type: 'time', time: s, at: hora() - edad })
   const suena = (si: boolean, edad = 0) => di({ type: 'running', running: si, at: hora() - edad })
   m.load(1, 'dac', t)
-  di({ type: 'duration', duration: 100 }); di({ type: 'playing', paused: m.paused }); time(t); suena(true)
+  di({ type: 'duration', duration: 100 }); di({ type: 'playing' }); time(t); suena(true)
   return { m, di, time, suena }
 }
 /** Lo que se ve en cada cuadro (60 por segundo) durante `ms`; `alCuadro` corre antes de leer, con los ms que pasaron. */
@@ -60,9 +60,9 @@ describe('por dónde va el tema con mpv', () => {
   })
 
   it('pausa: queda donde estaba el sonido cuando mpv paró, aunque el aviso llegue tarde; seguir sale de ahí', () => {
-    const { m, di, time, suena } = sonando(20)
+    const { m, time, suena } = sonando(20)
     pasa(130); m.pause()
-    pasa(38); di({ type: 'pause', paused: true }); suena(false, 30) // paró a los 8 ms; el aviso tardó 30 más
+    pasa(38); suena(false, 30) // paró a los 8 ms; el aviso tardó 30 más
     expect(m.currentTime).toBeCloseTo(20.138, 3)
     time(20.05); time(20.175) // los avisos en pausa no son de fiar: uno viejo, y el corrimiento de WASAPI (medido: unos 36 ms)
     pasa(5000)
@@ -70,7 +70,7 @@ describe('por dónde va el tema con mpv', () => {
     void m.play()
     pasa(50)
     expect(m.currentTime).toBeCloseTo(20.138, 3) // todavía no suena
-    di({ type: 'pause', paused: false }); suena(true)
+    suena(true)
     pasa(100)
     expect(m.currentTime).toBeCloseTo(20.238, 3)
   })
@@ -84,7 +84,7 @@ describe('por dónde va el tema con mpv', () => {
     pasa(60); time(5.26) // el que venía en camino
     expect(m.currentTime).toBe(60)
     suena(false); time(60)
-    pasa(6); di({ type: 'playing', paused: m.paused }); time(60); suena(true)
+    pasa(6); di({ type: 'playing' }); time(60); suena(true)
     pasa(100)
     expect(m.currentTime).toBeCloseTo(60.1, 3)
     expect(vio.every((x) => x >= 60)).toBe(true) // la barra tampoco vuelve
@@ -92,14 +92,14 @@ describe('por dónde va el tema con mpv', () => {
 
   it('arrastrar: sigue al último lugar pedido aunque se vayan cumpliendo los anteriores', () => {
     const { m, di, time } = sonando(5)
-    for (const s of [30, 40, 50]) { m.currentTime = s; pasa(80); di({ type: 'playing', paused: m.paused }); time(s - 10); expect(Math.abs(m.currentTime - s)).toBeLessThan(0.1) }
-    di({ type: 'playing', paused: m.paused }); time(50); pasa(16)
+    for (const s of [30, 40, 50]) { m.currentTime = s; pasa(80); di({ type: 'playing' }); time(s - 10); expect(Math.abs(m.currentTime - s)).toBeLessThan(0.1) }
+    di({ type: 'playing' }); time(50); pasa(16)
     expect(m.currentTime).toBeCloseTo(50, 1)
   })
 
   it('un salto cuyo primer aviso llega tarde (PAILA trabada más de medio segundo): toma el lugar de verdad, no espera 2 s', () => {
     const { m, di, time, suena } = sonando(5)
-    m.currentTime = 60; suena(false); pasa(10); di({ type: 'playing', paused: false }); suena(true)
+    m.currentTime = 60; suena(false); pasa(10); di({ type: 'playing' }); suena(true)
     pasa(580); time(60)
     expect(m.currentTime).toBeCloseTo(60, 2)
   })
@@ -110,7 +110,7 @@ describe('por dónde va el tema con mpv', () => {
     m.currentTime = 5.4
     expect(barra).toEqual([5.4])
     pasa(20); time(5.02); expect(m.currentTime).toBe(5.4)
-    di({ type: 'playing', paused: false }); time(5.4); pasa(100)
+    di({ type: 'playing' }); time(5.4); pasa(100)
     expect(m.currentTime).toBeCloseTo(5.5, 3)
   })
 
@@ -123,29 +123,30 @@ describe('por dónde va el tema con mpv', () => {
 
   it('saltar en pausa no lo pone a andar', () => {
     const { m, di, time, suena } = sonando(5)
-    m.pause(); di({ type: 'pause', paused: true }); suena(false)
-    m.currentTime = 40; pasa(10); di({ type: 'playing', paused: m.paused }); time(40); pasa(3000)
+    m.pause(); suena(false)
+    m.currentTime = 40; pasa(10); di({ type: 'playing' }); time(40); pasa(3000)
     expect(m.currentTime).toBe(40)
-    m.currentTime = 40.1; pasa(10); di({ type: 'playing', paused: m.paused }); time(40.1); pasa(3000) // un salto corto también
+    m.currentTime = 40.1; pasa(10); di({ type: 'playing' }); time(40.1); pasa(3000) // un salto corto también
     expect(m.currentTime).toBe(40.1)
   })
 
   it('saltar en pausa sigue en pausa: el botón no queda como si sonara, y la barra espaciadora lo pone a andar', () => {
     const { m, di, time, suena } = sonando(5)
-    m.pause(); di({ type: 'pause', paused: true }); suena(false)
+    m.pause(); suena(false)
     const avisos: string[] = []
     for (const k of ['play', 'pause']) m.addEventListener(k, () => avisos.push(k))
-    m.currentTime = 40; pasa(10); di({ type: 'playing', paused: true }); time(40)
+    m.currentTime = 40; pasa(10); di({ type: 'playing' }); time(40)
     expect([m.paused, avisos]).toEqual([true, []]) // antes: false y «play», así que la barra espaciadora lo «pausaba» otra vez
   })
 
-  it('al cargar un tema, el botón muestra que suena, venga mpv de una pausa o no', () => {
+  it('al cargar un tema, el botón muestra que suena en el acto, sin esperar a mpv; cargado en pausa, que no', () => {
     for (const enPausa of [false, true]) {
-      const m = new MpvMotor(); let botón = false
+      const m = new MpvMotor(); let botón: boolean | null = null
       m.addEventListener('play', () => { botón = true }); m.addEventListener('pause', () => { botón = false })
-      m.load(1, 'dac'); m.handle({ type: 'playing', paused: enPausa })
-      if (enPausa) m.handle({ type: 'pause', paused: false }) // mpv sale de la pausa un instante después de cargar
-      expect([botón, m.paused]).toEqual([true, false])
+      m.load(1, 'dac', 0, enPausa)
+      expect([botón, m.paused]).toEqual([!enPausa, enPausa])
+      m.handle({ type: 'playing' }) // mpv terminó de cargarlo
+      expect([botón, m.paused]).toEqual([!enPausa, enPausa])
     }
   })
 
@@ -155,22 +156,22 @@ describe('por dónde va el tema con mpv', () => {
     expect(m.currentTime).toBe(0)
     pasa(6000)
     expect(m.currentTime).toBe(0)
-    di({ type: 'playing', paused: m.paused }); time(0); suena(true); pasa(250)
+    di({ type: 'playing' }); time(0); suena(true); pasa(250)
     expect(m.currentTime).toBeCloseTo(0.25, 3)
   })
 
   it('otro tema más largo: la duración del anterior no lo frena', () => {
     const { m, di, time, suena } = sonando(50) // el anterior dura 100 s
-    m.load(2, 'dac', 150); suena(false); di({ type: 'playing', paused: false }); time(150); suena(true); pasa(300)
+    m.load(2, 'dac', 150); suena(false); di({ type: 'playing' }); time(150); suena(true); pasa(300)
     expect(m.currentTime).toBeCloseTo(150.3, 3)
   })
 
   it('PAILA suelta el archivo para escribirlo y lo retoma: va derecho a donde mpv lo retomó; en pausa sigue en pausa', () => {
     const { m, di, time, suena } = sonando(10)
-    pasa(200); suena(false); di({ type: 'playing', paused: false }); time(10.05); suena(true)
+    pasa(200); suena(false); di({ type: 'playing' }); time(10.05); suena(true)
     expect(m.currentTime).toBeCloseTo(10.05, 3)
-    m.pause(); di({ type: 'pause', paused: true }); suena(false)
-    di({ type: 'playing', paused: true }); time(10.05)
+    m.pause(); suena(false)
+    di({ type: 'playing' }); time(10.05)
     expect(m.paused).toBe(true)
   })
 

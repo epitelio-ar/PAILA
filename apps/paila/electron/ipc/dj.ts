@@ -18,6 +18,7 @@ import { borrarAjuste, hayAjuste } from '@paila/core/datos/ajustes'
 import { grillaParaVer } from '@paila/core/grillaver'
 import { visible } from '@paila/core/db'
 import { ondaFina } from '../ondafina'
+import { unoPorVez } from '@paila/core/tramo'
 
 const T = textos({
   elegirXml: { es: 'Elegí el rekordbox.xml que exportaste de Rekordbox', en: 'Choose the rekordbox.xml you exported from Rekordbox' },
@@ -71,6 +72,12 @@ export function registerDj(c: Ctx, workerDir: string): GridEngine {
     if (!f || !c.ffmpeg) return null
     try { return await ondaFina(c.ffmpeg, path.join(c.userData, 'onda-fina'), id, f) } catch { return null }
   })
+  // el sonido para arrastrar la onda de cerca (E98)
+  const tramo = unoPorVez(c.ffmpeg)
+  pedido('grilla:tramo', (_e, id: number, desde: number, segundos: number, hz: number) => tramo.pedir(c.lib.trackFile(id)?.path, { desde, segundos, hz }))
+  pedido('grilla:tramo-parte', (_e, llave: number, desde: number, cuantos: number) => tramo.parte(llave, desde, cuantos))
+  pedido('grilla:tramo-soltar', (_e, llave: number) => tramo.soltar(llave))
+  c.soltarTramo = () => tramo.frenar()
   pedido('grid:plan', async (_e, target: GridTarget, force: boolean, theirs = false) => {
     await engine.info(true)
     const { todo: _todo, ...plan } = gridPlan(c.lib.db, dj, idsOf(target), engine.kind(), force, theirs)

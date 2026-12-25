@@ -3,6 +3,7 @@
 // tu música (la Bandeja de PAILA), y lo que no se consiguió agrupado por motivo, cada grupo con «Buscar de otra forma». Los detalles
 // (cuánto tardó, lo que ya estaba, los reemplazados, el motivo exacto de cada tema) van en la ⓘ o al pasar el mouse.
 import type { EntradaHistorial, EstadoFalta } from '@paila/shared/napia'
+import { eraNoMusica } from '@paila/shared/napia-en-curso'
 import { comoTermino } from '@paila/shared/napia-fin'
 import { Boton, Info, Pildora } from '@paila/diseno'
 import { cant, fechaHora, num, textos } from '@paila/shared/idioma'
@@ -11,6 +12,7 @@ import { n } from './textos'
 
 const T = textos({
   bajados: { es: (x: number) => cant(x, 'bajado', 'bajados'), en: (x: number) => `${num(x)} downloaded` },
+  sinRevisar: { es: (x: number) => `${num(x)} sin revisar`, en: (x: number) => `${num(x)} unchecked` },
   noConseguidos: { es: (x: number) => `${num(x)} ${x === 1 ? 'no se consiguió' : 'no se consiguieron'}`, en: (x: number) => `${num(x)} not found` },
   otraBusqueda: { es: 'Otra búsqueda', en: 'Another search' },
   cortada: { es: 'Parada', en: 'Stopped' },
@@ -18,8 +20,8 @@ const T = textos({
   sinTerminar: { es: (x: number) => `${cant(x, 'quedó', 'quedaron')} sin buscar`, en: (x: number) => `${x} not searched` },
   sinTerminarTip: { es: 'La lista no llegó al final: la paraste vos o se frenó sola (se cortó internet, Soulseek no dejó entrar). Lo que llegó hasta ahí está.', en: "The list didn't get to the end: you stopped it or it stopped on its own. What arrived up to then is there." },
   detalle: {
-    es: (d: { tardo: string; ya: number; enPaila: number; reemp: number }) => `Tardó ${d.tardo}.${d.ya ? ` ${cant(d.ya, 'ya estaba bajado', 'ya estaban bajados')} de antes.` : ''}${d.enPaila ? ` ${cant(d.enPaila, 'ya lo tenías', 'ya los tenías')} en PAILA.` : ''}${d.reemp ? ` ${cant(d.reemp, 'llegó trucho y se reemplazó', 'llegaron truchos y se reemplazaron')} por otra fuente.` : ''}`,
-    en: (d: { tardo: string; ya: number; enPaila: number; reemp: number }) => `Took ${d.tardo}.${d.ya ? ` ${d.ya} already downloaded before.` : ''}${d.enPaila ? ` ${d.enPaila} already in PAILA.` : ''}${d.reemp ? ` ${d.reemp} arrived bogus and were replaced from another source.` : ''}`,
+    es: (d: { tardo: string; ya: number; enPaila: number; reemp: number; sinRevisar: number }) => `Tardó ${d.tardo}.${d.sinRevisar ? ` ${cant(d.sinRevisar, 'llegó sin poder revisarse', 'llegaron sin poder revisarse')}: miralos en PAILA.` : ''}${d.ya ? ` ${cant(d.ya, 'ya estaba bajado', 'ya estaban bajados')} de antes.` : ''}${d.enPaila ? ` ${cant(d.enPaila, 'ya lo tenías', 'ya los tenías')} en PAILA.` : ''}${d.reemp ? ` ${cant(d.reemp, 'llegó trucho y se reemplazó', 'llegaron truchos y se reemplazaron')} por otra fuente.` : ''}`,
+    en: (d: { tardo: string; ya: number; enPaila: number; reemp: number; sinRevisar: number }) => `Took ${d.tardo}.${d.sinRevisar ? ` ${d.sinRevisar} arrived but couldn't be checked: look at them in PAILA.` : ''}${d.ya ? ` ${d.ya} already downloaded before.` : ''}${d.enPaila ? ` ${d.enPaila} already in PAILA.` : ''}${d.reemp ? ` ${d.reemp} arrived bogus and were replaced from another source.` : ''}`,
   },
   menosMinuto: { es: 'menos de un minuto', en: 'less than a minute' },
   minutos: { es: (m: string) => `${m} min`, en: (m: string) => `${m} min` },
@@ -38,6 +40,7 @@ const T = textos({
   otraVersion: { es: (x: number) => cant(x, 'solo apareció en otra versión', 'solo aparecieron en otra versión'), en: (x: number) => `${x} only in another version` },
   fallo: { es: (x: number) => cant(x, 'no se pudo bajar', 'no se pudieron bajar'), en: (x: number) => `${x} couldn't be downloaded` },
   soloFalsa: { es: (x: number) => cant(x, 'solo llegó trucho', 'solo llegaron truchos'), en: (x: number) => `${x} only arrived bogus` },
+  noEsMusica: { es: (x: number) => cant(x, 'solo llegó en archivos que no eran música', 'solo llegaron en archivos que no eran música'), en: (x: number) => `${x} only arrived as files that weren't music` },
   sinMejor: { es: (x: number) => cant(x, 'no había uno mejor que el tuyo', 'no había mejores que los tuyos'), en: (x: number) => `${x} no better than yours` },
   buscarEstos: { es: 'Buscar de otra forma…', en: 'Search another way…' },
   buscarEstosTip: { es: 'Te propone búsquedas concretas para cada uno (sin paréntesis, solo el primer artista, palabras clave) o la escribís vos', en: 'Suggests concrete searches for each one (without brackets, only the first artist, keywords) or you type your own' },
@@ -45,13 +48,17 @@ const T = textos({
 })
 
 export type Filtro = 'todo' | 'bajados' | 'faltan'
-type Motivo = 'noEncontrado' | 'otraVersion' | 'fallo' | 'soloFalsa' | 'sinMejor'
-const MOTIVOS: Motivo[] = ['noEncontrado', 'otraVersion', 'fallo', 'soloFalsa', 'sinMejor']
+type Motivo = 'noEncontrado' | 'otraVersion' | 'fallo' | 'soloFalsa' | 'noEsMusica' | 'sinMejor'
+const MOTIVOS: Motivo[] = ['noEncontrado', 'otraVersion', 'fallo', 'soloFalsa', 'noEsMusica', 'sinMejor']
 type Faltan = EntradaHistorial['faltan']
 
-/** El motivo de un tema que no se consiguió (lo que solo apareció en otra versión quedó en «descartados»). */
-export const motivoDe = (t: { estado: EstadoFalta; detalle: string | null }): Motivo =>
-  t.estado === 'noEncontrado' && /descartados/.test(t.detalle ?? '') ? 'otraVersion' : t.estado
+/**
+ * El motivo de un tema que no se consiguió (lo que solo apareció en otra versión quedó en «descartados»). Lo que solo llegó en
+ * archivos que no eran música o en otra versión va aparte de lo trucho: se guarda con el mismo estado y con su `motivo`. Las entradas de
+ * antes del 25/12 no lo traen y se reconocen por el detalle (la otra versión se guardaba como «no encontrado»: E211).
+ */
+export const motivoDe = (t: { estado: EstadoFalta; detalle: string | null; motivo?: string }): Motivo =>
+  t.motivo === 'otraVersion' || (t.estado === 'noEncontrado' && /descartados/.test(t.detalle ?? '')) ? 'otraVersion' : t.estado === 'soloFalsa' && (t.motivo === 'noEsMusica' || eraNoMusica(t.detalle)) ? 'noEsMusica' : t.estado
 /** Lo que no se consiguió, agrupado por motivo y en el orden de MOTIVOS (sin grupos vacíos). */
 export function porMotivo(faltan: Faltan): { motivo: Motivo; temas: Faltan }[] {
   return MOTIVOS.map((motivo) => ({ motivo, temas: faltan.filter((t) => motivoDe(t) === motivo) })).filter((g) => g.temas.length)
@@ -85,7 +92,7 @@ export function HistorialTanda({ e, abierta, filtro, busca, seguir, ...p }: Prop
   const llegaron = filtro === 'faltan' ? [] : e.llegaron.filter((t) => nombreCoincide || tiene(busca, t))
   const faltan = filtro === 'bajados' ? [] : e.faltan.filter((t) => nombreCoincide || tiene(busca, t))
   const noConseguidos = e.noEncontrados + e.noSePudieron + (e.soloFalsa ?? 0) + (e.sinMejor ?? 0)
-  const tip = T.detalle({ tardo: tardo(e.inicio, e.fin), ya: e.yaEstaban, enPaila: e.yaEnPaila, reemp: e.reemplazados ?? 0 }) + (e.problema ? ` ${e.problema}` : '')
+  const tip = T.detalle({ tardo: tardo(e.inicio, e.fin), ya: e.yaEstaban, enPaila: e.yaEnPaila, reemp: e.reemplazados ?? 0, sinRevisar: e.sinRevisar ?? 0 }) + (e.problema ? ` ${e.problema}` : '')
   return (
     <details className="hist-tanda" open={abierta}>
       <summary className="hist-cab">
@@ -95,7 +102,7 @@ export function HistorialTanda({ e, abierta, filtro, busca, seguir, ...p }: Prop
         {e.cortada && <Pildora>{T.cortada}</Pildora>}
         {!e.cortada && (e.problema || fin.como === 'frenada') && <Pildora tone="error">{T.seFreno}</Pildora>}
         {fin.como !== 'terminada' && fin.sinTerminar > 0 && <Pildora tone="atencion" title={T.sinTerminarTip}>{T.sinTerminar(fin.sinTerminar)}</Pildora>}
-        <span className="hist-cifras small push-right">{(e.bajados > 0 || noConseguidos === 0) && <span className="hist-ok">{T.bajados(e.bajados)}</span>}{e.bajados > 0 && noConseguidos > 0 && ' · '}{noConseguidos > 0 && <span className="hist-mal">{T.noConseguidos(noConseguidos)}</span>}</span>
+        <span className="hist-cifras small push-right">{(e.bajados > 0 || noConseguidos === 0) && <span className="hist-ok">{T.bajados(e.bajados)}{!!e.sinRevisar && ` (${T.sinRevisar(e.sinRevisar)})`}</span>}{e.bajados > 0 && noConseguidos > 0 && ' · '}{noConseguidos > 0 && <span className="hist-mal">{T.noConseguidos(noConseguidos)}</span>}</span>
         <Info tip={tip} />
       </summary>
       <div className="hist-cuerpo">

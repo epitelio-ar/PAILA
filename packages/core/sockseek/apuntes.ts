@@ -8,6 +8,8 @@
 // - `intento`: cada intento, bueno o malo: el puesto que tenía entre los resultados, si conectó o no (y cuánto tardó en rendirse),
 //   si lo rechazó (cola llena, no compartido…), cómo terminó, cuánto tardó y a qué velocidad real bajó;
 // - `calidad`: lo que dijo la revisión de PAILA de lo que llegó (buena, trucha, dañada) o que se cortó por lenta;
+// - `acoustid` (E211, 25/12): lo que contestó AcoustID cuando se le preguntó si un archivo era el tema pedido (cada resultado con su
+//   puntaje y sus grabaciones: número de MusicBrainz, título, artistas, duración, disco) y qué se decidió con eso. Solo se guarda;
 // - en cada renglón, el estado del puerto (abierto o cerrado) y si había un problema con el servidor en ese momento.
 // **Sin nombres:** el usuario y la carpeta van como un código (los primeros 12 caracteres del SHA-256 con una sal propia de esta
 // compu, `apuntes/sal.txt`, que no sale de acá): se puede ver que dos intentos fueron del mismo usuario o de la misma carpeta, no
@@ -19,11 +21,15 @@ import path from 'node:path'
 import type { Anuncio, TrackProgress } from '@paila/shared/napia'
 import { apartarArchivo, escribirArchivo, leerArchivo } from '../datos/ajustes'
 import type { Hecho } from './fama'
+import type { RespuestaAcoustid } from './huella'
 import { falloDe, type EventoIntento } from './intento'
 
 /** El código de un usuario con la sal de esta compu (también para carpetas-enteras.jsonl: apuntes-carpeta.ts). */
 export const codigoCon = (sal: string, x: string) => crypto.createHash('sha256').update(`${sal}\u0000${x}`).digest('hex').slice(0, 12)
 
+/** De lo que contesta AcoustID: cuántos resultados y cuántas grabaciones de cada uno se anotan (suele contestar uno o dos). */
+export const MAX_ACOUSTID = 5
+export const MAX_GRABACIONES = 10
 /** Cuántos resultados de cada búsqueda se anotan. */
 export const MAX_RESULTADOS = 20
 /** Tope de todo lo anotado y de cuánto tiempo se guarda. */
@@ -144,6 +150,16 @@ export class Apuntes {
     this.escribir({
       ev: 'calidad', tema: tema ? `${tema.artist ? `${tema.artist} - ` : ''}${tema.title}` : null, u: this.codigo(usuario),
       c: archivo ? this.codigo(`${usuario}\u0000${carpetaDe(archivo)}`) : null, entrega: hecho.tipo, nota: nota !== undefined ? nota : tema?.calidad?.nota ?? null,
+    })
+  }
+
+  /** Lo que contestó AcoustID de un archivo que llegó para ese tema (huella.ts, `preguntar`) y qué se decidió: es el tema, es otro, o no sabe. */
+  acoustid(tema: { artist: string; title: string }, duracion: number | null, r: RespuestaAcoustid, usuario?: string | null) {
+    this.escribir({
+      ev: 'acoustid', tema: `${tema.artist ? `${tema.artist} - ` : ''}${tema.title}`, dur: duracion == null ? null : Math.round(duracion), u: usuario ? this.codigo(usuario) : null,
+      dijo: r.dijo === true ? 'es' : r.dijo === false ? 'otro' : 'noSabe', ...(r.error ? { error: r.error } : {}), de: r.hits?.length ?? null,
+      resultados: r.hits?.slice(0, MAX_ACOUSTID).map((h) => ({ puntaje: h.score, de: h.recordings.length, grabaciones: h.recordings.slice(0, MAX_GRABACIONES).map((g) => ({
+        id: g.id ?? null, titulo: g.title, artistas: g.credit.map((c) => c.name), dur: g.length, disco: g.release ?? null, ...(g.odd ? { rara: true } : {}) })) })) ?? null,
     })
   }
 

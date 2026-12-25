@@ -232,10 +232,10 @@ export function grade(i: GradeInput, a: RawAnalysis, clues?: Clues): Verdict {
       if ((i.sampleRate || 0) > 48000) { flags.push('fake_hires'); why.push(T.estiradoCorte(num(i.sampleRate! / 1000), khz(c.cutoff))) }
     }
   } else {
-    const codec = i.codec || ''
+    const codec = i.codec || '', kb = codec === 'vorbis' ? a.dice ?? i.kbps : i.kbps // Vorbis: la tasa que DICE (la pedida al codificador) se compara con cómo suena; `i.kbps` es el promedio medido
     const factor = EFFICIENCY[codec] || 1
-    const declared = Math.min(320, Math.round((i.kbps || 0) * factor))
-    if (factor > 1) why.push(T.rinde(CODEC_NAME[codec] || codec, i.kbps, declared))
+    const declared = Math.min(320, Math.round((kb || 0) * factor))
+    if (factor > 1) why.push(T.rinde(CODEC_NAME[codec] || codec, kb, declared))
     eff = declared
     is = T.conPerdida(CODEC_NAME[codec] || codec.toUpperCase(), declared)
     // VBR (MP3 V0/V2, OGG): vale hasta dónde llega el sonido, no el promedio de kbps (auditoría 15/12); Opus y AAC no (rellenan agudos)
@@ -257,10 +257,10 @@ export function grade(i: GradeInput, a: RawAnalysis, clues?: Clues): Verdict {
       } else if (declared >= 192 && declared >= eq * 1.4) {
         flags.push('upscaled')
         eff = eq
-        is = T.inflado(eq, i.kbps)
+        is = T.inflado(eq, kb)
         why.push(shelf
-          ? T.diceEscalon(i.kbps, c.step16 ?? null, eq)
-          : T.diceCorte(i.kbps, khz(c.cutoff), eq))
+          ? T.diceEscalon(kb, c.step16 ?? null, eq)
+          : T.diceCorte(kb, khz(c.cutoff), eq))
         why.push(T.recodificaron)
         if (soft) why.push(...downloaded.map((x) => x.what))
       } else if (lame && lame >= 19000 && c.cutoff < lame - 1500 && c.cutoff < FULL_BAND) {
@@ -269,11 +269,11 @@ export function grade(i: GradeInput, a: RawAnalysis, clues?: Clues): Verdict {
         is = T.recodificado(eq)
         why.push(T.encoder(khz(lame), khz(c.cutoff)))
       } else if (c.cutoff >= FULL_BAND || eq >= declared * 0.8) {
-        why.push(T.esperable(khz(c.cutoff), i.kbps))
+        why.push(T.esperable(khz(c.cutoff), kb))
       }
     }
     if (vbrEq != null && vbrEq > eff && !flags.includes('upscaled') && !flags.includes('reencoded')) {
-      why.push(T.vbr(CODEC_NAME[codec] || codec.toUpperCase(), i.kbps, vbrEq))
+      why.push(T.vbr(CODEC_NAME[codec] || codec.toUpperCase(), i.kbps, vbrEq)) // el promedio, que es el medido
       eff = vbrEq
       is = T.conPerdida(CODEC_NAME[codec] || codec.toUpperCase(), eff)
     }

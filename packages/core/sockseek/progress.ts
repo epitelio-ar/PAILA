@@ -32,7 +32,7 @@ const T = textos({
     en: (f: string[]) => `Soulseek asks people not to share anything with ${f.length === 1 ? 'this phrase' : `these ${f.length} phrases`}: ${f.join(', ') || '(none)'}.`,
   },
   sinCuenta: { es: 'Falta la cuenta de Soulseek: ponela arriba, en «Falta tu cuenta de Soulseek».', en: 'The Soulseek account is missing: enter it above, under “Your Soulseek account is missing”.' },
-  claveMal: { es: 'Soulseek no aceptó la contraseña. Si pusiste tu cuenta, revisala en «Cuenta de Soulseek», arriba.', en: "Soulseek didn't accept the password. If you entered your own account, check it under “Soulseek account”, at the top." },
+  claveMal: { es: 'Soulseek no aceptó ese usuario con esa contraseña. Si es tu cuenta, revisala en «Cuenta de Soulseek», arriba. Si la estás inventando, ese usuario ya puede ser de otra persona: probá con otro.', en: "Soulseek didn't accept that username with that password. If it's your account, check it under “Soulseek account”, at the top. If you're making one up, that username may already belong to someone else: try another." },
   echado: {
     es: 'Soulseek cortó la conexión: puede ser que la misma cuenta esté abierta en otro lado (SoulseekQt, Nicotine+ u otra compu).',
     en: 'Soulseek cut the connection: the same account may be open somewhere else (SoulseekQt, Nicotine+ or another computer).',
@@ -284,7 +284,7 @@ export class Progress {
 /** Qué línea de sockseek es qué problema (los patrones son su salida, en inglés). El texto sale de T con la misma clave. */
 const PROBLEMS: [RegExp, ProblemKind & keyof typeof T][] = [
   [/login failed.*missing .*(username|password)/i, 'sinCuenta'],
-  [/(invalid ?pass|wrong password|incorrect password|INVALIDPASS)/i, 'claveMal'],
+  [/(invalid ?pass|wrong password|incorrect password|INVALIDPASS|INVALIDUSERNAME)/i, 'claveMal'],
   [/kicked from server|server kicked this client/i, 'echado'], // la segunda, del modo servidor (la conexión única)
   // el servidor de Soulseek (server.slsknet.org) no contesta: caído, o algo en el camino lo bloquea
   [/(?:slsknet\.org|soulseek server|to (?:the )?server).{0,80}(?:fail|refused|timed? ?out|unreachable|reset|no such host)|(?:fail(?:ed)?|unable|could not|couldn't) (?:to )?(?:connect|reach)(?: to)? (?:the )?(?:soulseek )?server/i, 'caido'],

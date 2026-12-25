@@ -19,6 +19,8 @@ import { dePaso } from '@paila/core/de-paso'
 import { dejarComoEsta } from '@paila/core/estado-dejar'
 import { propuestas } from '@paila/core/propuestas'
 import { aplicarTodo } from '@paila/core/aplicar'
+import { restoreFrom } from '@paila/core/changes-write'
+import { saveDelta } from '@paila/core/ops/delta'
 import { armarCarpetas, elegirCarpetas } from '@paila/core/revision-armar'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
@@ -77,6 +79,24 @@ describe('escribir los tags', () => {
     expect(mientras).toEqual([false, true]) // la base todavía dice el nombre viejo
     expect([dePaso.size, b.lib.trackPath(id)]).toEqual([0, expect.stringContaining('otro.mp3')])
   }, 60_000)
+})
+
+describe('volver un archivo a como estaba, desde el respaldo', () => {
+  // la usan la vuelta atrás cuando algo falla después de escribir (changes-file.ts) y la recuperación al abrir (recovery-tags.ts)
+  it('si otro programa lo guardó mientras se rearmaba, no se pisa, se dice y no queda ningún temporal', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-vuelta-')), en = (n: string) => path.join(dir, n)
+    abiertas.push(() => fs.rmSync(dir, { recursive: true, force: true }))
+    const original = Buffer.from('así estaba el tema. '.repeat(5000)), escrito = Buffer.concat([Buffer.from('tags nuevos '), original]), otro = Buffer.concat([escrito, Buffer.from('lo que guardó el otro programa')])
+    fs.writeFileSync(en('antes'), original); fs.writeFileSync(en('uno.mp3'), escrito)
+    const { pos } = await saveDelta(en('antes'), en('uno.mp3'), en('cambios.paila'), { fileId: null, rel: 'uno.mp3' })
+    const volver = () => restoreFrom(en('cambios.paila'), pos, en('uno.mp3'), en('uno.tmp')), bajar = fs.fsyncSync
+    // el otro programa guarda justo cuando lo rearmado ya está listo, antes del reemplazo
+    const espia = vi.spyOn(fs, 'fsyncSync').mockImplementation((fd) => { bajar(fd); fs.writeFileSync(en('uno.mp3'), otro) })
+    await expect(volver()).rejects.toThrow(/^Otro programa guardó este archivo mientras PAILA lo preparaba/)
+    expect([fs.readFileSync(en('uno.mp3')).equals(otro), fs.existsSync(en('uno.tmp'))]).toEqual([true, false])
+    espia.mockRestore(); fs.writeFileSync(en('uno.mp3'), escrito)
+    expect([await volver(), fs.readFileSync(en('uno.mp3')).equals(original)]).toEqual([true, true])
+  })
 })
 
 describe('la portada suelta de la carpeta', () => {

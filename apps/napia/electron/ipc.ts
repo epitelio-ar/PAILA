@@ -30,7 +30,10 @@ import { OTRA_VUELTA, aFondoDe, siguienteRonda, sinConexion } from '@paila/core/
 import { velocidadDe, type NapiaList, type NapiaOptions, type PuertoInfo, type RunStatus, type SockseekInfo, type TandaEstado, type TandaItem, type TrackProgress, type YaTenes } from '@paila/shared/napia'
 import { T, problemas } from './ipc.textos'
 import { registerAjustes } from './ajustes'
+import { volverAPreguntar } from './cuenta'
 import { registerNotas, tropiezosDeLista } from './notas'
+import { claveTema, sinRevisarDe } from '@paila/core/sockseek/disco-avance'
+import { finDe } from '@paila/core/sockseek/fines'
 import { revisorDeCalidad } from './calidad'
 import { sacarDeLista } from './sacar'; import { registrarHistorial, sumarContando, vecesHistorial } from './historial'
 import { atasco, correr, extraArgs, lentitud, motorDe, muestrasDe, registroDe, servidorSockseek, ventanaDe } from './correr'; import { cero, enMarcha, preparando, problemaVivo } from './corriendo'
@@ -180,12 +183,12 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     const tuyas = new Map(rows.filter((r) => r.reemplaza).map((r) => [`${r.artist}|${r.title}`.toLowerCase(), r.reemplaza!]))
     // lo que llegó con la carpeta entera del disco: sockseek lo saltea ("ya estaba"), pero se bajó ahora (prueba real 05/12)
     const delDisco = new Set(item.carpeta?.temas ?? [])
-    const conElDisco = (ts: TrackProgress[]) => { for (const t of ts) if (t.state === 'yaEstaba' && delDisco.has(`${t.artist}|${t.title}`.toLowerCase())) Object.assign(t, { state: 'bajado', percent: 100, detail: T.conElDisco }) }
+    const conElDisco = (ts: TrackProgress[]) => { for (const t of ts) if (t.state === 'yaEstaba' && delDisco.has(claveTema(t))) { const sr = sinRevisarDe(item.carpeta, claveTema(t)); Object.assign(t, { state: 'bajado', percent: 100, detail: sr ? null : T.conElDisco, ...(sr ? { calidad: sr } : {}) }) } }
     const estudio = new Set(rows.filter((r) => r.estudio).map((r) => `${r.artist}|${r.title}`.toLowerCase()))
     const ffmpeg = findFfmpeg()
     const escucha = escuchaDeLista(fuentes, apuntes, name, rows, (c) => principal?.anotar(c === 'sinConexion' ? T.sinConexion : T.fama(c)))
     const ctl = control = new ControlCalidad({ maxFuentes: VUELTAS.length, buscaEstudio: (f) => estudio.has(`${f.artist}|${f.title}`.toLowerCase()), trabajo: trabajo.trabajo, carpeta: folder, calidad: options, revisar: revisor.revisar, onCambio: push,
-      tuya: (f) => tuyas.get(`${f.artist}|${f.title}`.toLowerCase()) ?? null, huellaTuya, reconocer,
+      tuya: (f) => tuyas.get(`${f.artist}|${f.title}`.toLowerCase()) ?? null, huellaTuya, reconocer: (h, d, f) => reconocer(h, d, f, (r) => apuntes.acoustid(f, d, r, f.fuente)),
       fama: escucha.fama,
       arreglar: options.arreglarNombres !== false ? (f, file) => arreglarArchivo(ffmpeg, f, file) : undefined })
     const id = ++runId; puerto = p
@@ -232,7 +235,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     cerrandoLista = lista.bajar().then(async (end) => {
       if (vigilar) { clearInterval(vigilar); vigilar = null }
       void revisor.cerrar()
-      ctl.reparto.cerrar(lista.tracks, trabajo.indice)
+      ctl.cerrar(lista.tracks, trabajo.indice)
       // lo que llegó de otra fuente después de que la de la lista iba lenta: al índice, para saltearlo la próxima vez
       const fila = new Map(rows.map((r) => [`${r.artist}|${r.title}`.toLowerCase(), r]))
       try { anotarBajados(trabajo.indice, ctl.rescatados.filter((f) => f.path).map((f) => ({ ...fila.get(`${f.artist}|${f.title}`.toLowerCase()), artist: f.artist, title: f.title, path: f.path! }))) } catch { /* sin permiso: se vuelve a buscar */ }
@@ -259,7 +262,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
   /** La lista terminada va al historial (si llegó a pasar algo); en `fin`, solo "nadie lo tiene": lo que falló al bajar sí está en Soulseek. */
   function anotar(item: TandaItem, tracks: TrackProgress[], inicio: string, intento = false) {
     const e = entradaDe(item, tracks, inicio, new Date().toISOString(), intento)
-    if (e) { enlace.termino({ lista: e.lista, bajados: e.bajados, cortada: e.cortada || !!e.frenada, noConseguidos: e.faltan.filter((f) => f.estado === 'noEncontrado').map((f) => ({ artist: f.artist, title: f.title })) }); try { sumarContando(historialFile(), e) } catch { /* sin permiso: no se guarda */ } }
+    if (e) { enlace.termino(finDe(e)); try { sumarContando(historialFile(), e) } catch { /* sin permiso: no se guarda */ } }
   }
   // el enlace con PAILA (enlace.ts): en qué anda, lo último que pasó, qué le falta para bajar y cómo terminó cada lista, cada 2 s
   const enlace = enlazarConPaila(() => ({ st: status(), enEspera: tanda.enEspera.length, carpeta: load().destino ?? null }), () => faltaNapia(info(), destino().confirmado))
@@ -271,6 +274,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
 
   pedido('napia:start', () => {
     reanudar.cancelar(); if (enMarcha(current) || disco.vivo()) return status()
+    volverAPreguntar() // lo pidió la persona: si la Mac no dejó abrir la cuenta, que le pregunte otra vez
     tanda.seguir()
     contarTanda()
     seguir()
@@ -278,7 +282,8 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
   })
   // "Cortar" frena la tanda (lo que falta queda en espera); "Saltear esta lista" corta la actual y sigue con la próxima
   pedido('napia:cancel', async (_e, saltear?: boolean) => {
-    reanudar.cancelar(); tanda.noSigueSola(); pushTanda(); if (enMarcha(current)) { current.saltear = !!saltear; current.cortado = true }
+    reanudar.cancelar(); tanda.noSigueSola(); if (enMarcha(current) || disco.vivo()) tanda.cortar(!!saltear, !!disco.vivo())
+    pushTanda(); if (enMarcha(current)) { current.saltear = !!saltear; current.cortado = true }
     await disco.cortar(!!saltear); await run?.cancel(); await cerrandoLista; await closing
     return status()
   })

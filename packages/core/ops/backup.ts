@@ -24,6 +24,7 @@ import { mountOf } from '../volumes'
 import { num, textos } from '@paila/shared/idioma'
 import type { BackupPlan } from '@paila/shared/types'
 import { borrarAjuste, guardarAjuste, leerAjuste } from '../datos/ajustes'
+import { sacarTemporal } from '../safefs'
 
 /** El ajuste con la carpeta elegida para los respaldos (si no está, al lado de la música). */
 export const BACKUP_SETTING = 'backup_dir'
@@ -239,7 +240,7 @@ export class StepBackup {
     fs.mkdirSync(path.dirname(to), { recursive: true })
     copyDurable(abs, to)
     const [a, b] = await Promise.all([fileSha1(abs), fileSha1(to)])
-    if (a !== b) { fs.rmSync(to, { force: true }); throw new Error(T.copiaMal(path.basename(rel))) }
+    if (a !== b) { sacarTemporal(to, 'respaldar'); throw new Error(T.copiaMal(path.basename(rel))) }
     const n = fs.statSync(to).size
     this.record(rootId, fileId, rel, { path: to, pos: null, bytes: n, kind: 'copia', old: { size: n, sha1: a }, new: null })
   }

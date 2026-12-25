@@ -11,7 +11,8 @@
 // (lentitud.ts): cuando es lo único que queda, se corta, cuenta como un intento y el tema pasa a la vuelta siguiente sin ese
 // usuario (`lenta`). Si solo hubo fuentes lentas, termina como "no se pudo".
 // Otra versión que no pediste (una acapella, un remix, en vivo: otraversion.ts) tampoco sirve, aunque suene bien: se aparta igual
-// y se busca en otro usuario; si solo aparece así, termina como "no se encontró" (para buscarlo de otra forma).
+// y se busca en otro usuario; si solo aparece así, termina como lo demás que llegó y no sirvió (`soloFalsa`, con su motivo). Hasta el
+// 25/12 se lo pasaba a «no encontrado» y se borraba su revisión: «0 descartados» con las copias apartadas, y PAILA lo anotaba como que no está en Soulseek (E211).
 // Lo que por dentro no es música (noesmusica.ts, D235) se aparta igual que un trucho, con su motivo. Si la revisión falla por otra
 // cosa, el archivo se entrega «sin revisar» y se dice por qué (`noRevisado`): si no se llegó a él (en uso, todavía no está), antes se
 // vuelve a mirar unas veces; si empieza como música y no se pudo leer (dañado, a medio bajar), llega como siempre.
@@ -25,7 +26,8 @@ import type { CopiaTuya, CuentaCalidad, MotivoTrucho, RevisionCalidad, TrackProg
 import { Reparto } from './carpetas'
 import { esMejor, type Revision } from './calidad'
 import { otraVersion } from './otraversion'
-import { compararHuellas, type Parecido } from './huella'
+import { compararHuellas } from './huella'
+import { cuentaCalidad, paciencia, porSonido } from './control-partes'
 import { cumplio } from './anuncio'
 import type { Hecho } from './fama'
 import { mirar } from './noesmusica'
@@ -35,7 +37,6 @@ import { T } from './control.textos'
 export const MAX_FUENTES = 3
 
 const clave = (t: { artist: string; title: string }) => `${t.artist}\u0000${t.title}`.toLowerCase().replace(/\s+/g, ' ').trim()
-const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const nueva = (tuya: CopiaTuya | null): RevisionCalidad => ({ estado: 'revisando', nota: null, es: null, motivo: null, descartadas: 0, intentos: 0, tuya })
 
 /** Un archivo para revisar: `fila` es el tema de la lista; `archivo`, la fila de sockseek con el archivo (la misma, u otra fuente). */
@@ -59,8 +60,8 @@ export interface ControlOpciones {
   arreglar?: (fila: { artist: string; title: string }, archivo: string) => Promise<string | null>
   /** La huella de tu copia, por su número en PAILA (huella.ts): lo bajado tiene que ser el mismo audio. */
   huellaTuya?: (id: number) => string | Uint32Array | null
-  /** Para un tema que no tenés: ¿AcoustID dice que es ese tema? (null: no sabe; se deja pasar). */
-  reconocer?: (huella: string, duracion: number, fila: { artist: string; title: string }) => Promise<boolean | null>
+  /** Para un tema que no tenés: ¿AcoustID dice que es ese tema? (null: no sabe; se deja pasar). `fila` es la de la lista: quien anota la respuesta ve de quién vino el archivo. */
+  reconocer?: (huella: string, duracion: number, fila: { artist: string; title: string; fuente?: string | null }) => Promise<boolean | null>
   /**
    * Se busca la versión de estudio de una copia tuya en vivo o rara (args.ts, deEstudio): que suene distinto a la tuya es lo
    * esperado, no un motivo para apartarla. Que sea otro tema, sí.
@@ -84,6 +85,8 @@ export class ControlCalidad {
   private origen = new Map<TrackProgress, string>()
   private vetados = new Map<TrackProgress, Set<string>>()
   private ronda = new Map<string, TrackProgress>()
+  /** Las copias de otra fuente que sirven y todavía no se pudieron pasar a la carpeta, con su fila de la lista: se prueba de nuevo con cada aviso. */
+  private porPasar = new Map<TrackProgress, TrackProgress>()
   /** Los que no llegaron en la corrida principal (su fuente iba lenta) y después llegaron de otra: el índice no los tiene. */
   readonly rescatados: TrackProgress[] = []
   private trabajando: Promise<void> | null = null
@@ -110,8 +113,21 @@ export class ControlCalidad {
         this.encolar({ fila: t, archivo: t })
       }
     }
+    this.pasarLoQueFalta()
     this.reparto.repartir(tracks)
   }
+
+  /** Una copia de otra fuente: la fila de la lista dice dónde quedó y si ya está en la carpeta (el índice de sockseek apunta ahí). */
+  private alPasar(fila: TrackProgress, archivo: TrackProgress) {
+    fila.path = archivo.path
+    if (archivo.sinPasar) { fila.sinPasar = true; this.porPasar.set(archivo, fila) } else { delete fila.sinPasar; this.porPasar.delete(archivo) }
+    const o = this.origen.get(fila)
+    if (o && archivo.path) this.reparto.movidos.set(o, archivo.path)
+  }
+  private pasarLoQueFalta() { for (const [a, f] of this.porPasar) { this.reparto.pasar(a); this.alPasar(f, a) } }
+
+  /** Terminó la lista: un último intento con lo que no se pudo pasar (lo que siga así termina como «no se pudo»: carpetas.ts) y el índice al día. */
+  cerrar(tracks: TrackProgress[], indice: string): number { this.pasarLoQueFalta(); return this.reparto.cerrar(tracks, indice) }
 
   /** Espera a que se revise todo lo que está en la cola. */
   async vacio() { while (this.trabajando) await this.trabajando }
@@ -142,7 +158,7 @@ export class ControlCalidad {
     // viene a reemplazar tu copia: si no es claramente mejor, no sirve (aunque sea buena)
     if (r && !r.motivo && c.tuya && !esMejor(r, c.tuya, parecido === 'mismo')) r = { ...r, motivo: 'noEsMejor' }
     // otra versión que no pediste (la acapella en vez del tema): no sirve, aunque la calidad esté bien
-    const otra = noEsMusica ? null : otraVersion(fila, file, archivo.archivo) ?? (r && !r.motivo ? await this.porSonido(fila, r, c, parecido) : null)
+    const otra = noEsMusica ? null : otraVersion(fila, file, archivo.archivo) ?? (r && !r.motivo ? await porSonido(this.o, fila, r, c, parecido, archivo.fuente) : null)
     const motivo = noEsMusica ? 'noEsMusica' as const : otra ? 'otraVersion' as const : r?.motivo ?? null
     const deOtraFuente = archivo !== fila
     // pedido de nuevo en la misma corrida (continua.ts): la misma fila, pero ya es otra fuente
@@ -155,10 +171,9 @@ export class ControlCalidad {
       this.buenos.add(archivo)
       await paciencia(() => this.reparto.pasar(archivo, nombre))
       if (deOtraFuente) {
-        Object.assign(fila, { state: 'bajado', percent: 100, detail: null, path: archivo.path, format: archivo.format, fuente: archivo.fuente })
-        const o = this.origen.get(fila)
-        if (o && archivo.path) this.reparto.movidos.set(o, archivo.path)
-        else this.rescatados.push(fila)
+        Object.assign(fila, { state: 'bajado', percent: 100, detail: null, format: archivo.format, fuente: archivo.fuente })
+        this.alPasar(fila, archivo)
+        if (!this.origen.has(fila)) this.rescatados.push(fila)
       }
       c.avance = null
       // de otra fuente: "reemplazado" si antes llegó una trucha; si solo se cortaron fuentes lentas, llegó y listo. Lo que no se
@@ -176,19 +191,6 @@ export class ControlCalidad {
       if (c.intentos >= this.max) this.rendirse(fila)
     }
     this.o.onCambio?.()
-  }
-
-  /**
-   * ¿Es otra versión u otro tema, por cómo suena? (huella.ts) Con copia tuya, su huella contra la tuya; sin copia, AcoustID.
-   * Devuelve el porqué (va como "otra versión": a descartados y otra fuente) o null si sirve o no se puede saber.
-   */
-  private async porSonido(fila: TrackProgress, r: Revision, c: { tuya?: CopiaTuya | null }, p: Parecido | null | undefined): Promise<string | null> {
-    if (!r.huella) return null
-    if (p !== undefined) return p === 'version' && !this.o.buscaEstudio?.(fila) ? T.suenaOtra : p === 'otro' ? T.esOtroTema : null
-    if (c.tuya || !this.o.reconocer || !r.duracion) return null
-    let ok: boolean | null = null
-    try { ok = await this.o.reconocer(r.huella, r.duracion, fila) } catch { ok = null }
-    return ok === false ? T.esOtroTema : null
   }
 
   private vetar(fila: TrackProgress, usuario: string | null | undefined) {
@@ -234,8 +236,6 @@ export class ControlCalidad {
     const c = fila.calidad
     if (!c) return
     if (!c.descartadas && (c.lentas || c.enMuestra) && fila.state !== 'bajado') { Object.assign(fila, { state: 'fallo', percent: null, detail: c.enMuestra ? T.soloMuestra : T.soloLentas, calidad: null }); return }
-    // solo llegó otra versión (la acapella, un remix): no se encontró el tema, se puede buscar de otra forma
-    if (c.motivo === 'otraVersion') { Object.assign(fila, { state: 'noEncontrado', percent: null, detail: T.soloOtra(c.otra ?? ''), calidad: null }); return }
     c.avance = null
     c.estado = c.tuya ? 'sinMejor' : 'soloFalsa'
   }
@@ -315,16 +315,5 @@ export class ControlCalidad {
     this.o.onCambio?.()
   }
 
-  cuenta(): CuentaCalidad {
-    const n = (fn: (c: RevisionCalidad) => boolean) => this.filas.filter((f) => f.calidad && fn(f.calidad)).length
-    return {
-      activa: this.activa, revisando: n((c) => c.estado === 'revisando'), descartados: n((c) => c.descartadas > 0 || !!c.enMuestra),
-      reemplazados: n((c) => c.estado === 'reemplazado'), soloFalsa: n((c) => c.estado === 'soloFalsa'), sinMejor: n((c) => c.estado === 'sinMejor'), buscandoOtra: this.buscandoOtra,
-    }
-  }
-}
-
-/** Mover un archivo que el antivirus o sockseek todavía tienen tomado: unos intentos cortos. */
-async function paciencia(fn: () => boolean) {
-  for (let i = 0; i < 5 && !fn(); i++) await espera(400)
+  cuenta(): CuentaCalidad { return { activa: this.activa, buscandoOtra: this.buscandoOtra, ...cuentaCalidad(this.filas) } }
 }

@@ -45,6 +45,8 @@ export interface IntentoCarpeta { llegaron: number; truchos: number; de: number
   sinReconocer?: number
   /** Cuántas carpetas empezaron a llegar, dejaron de avanzar y NAPIA cortó (core/sockseek/carpeta-quieta.ts): se quedó con lo entero. */
   frenadas?: number
+  /** De los que llegaron, los que no se pudieron revisar y por qué, en palabras ("artista|título" → el porqué): llegan igual y se dice, como en una lista (E211). */
+  sinRevisar?: Record<string, string>
   /** Temas que ya habían llegado y al ir a guardarlos el archivo no estaba más (sockseek los movió): se buscan sueltos. */
   perdidos?: number
   /** La carpeta entera se cortó por un error (no es que nadie la mandó): lo que ya había llegado, quedó. */

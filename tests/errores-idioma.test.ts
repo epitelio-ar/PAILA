@@ -9,6 +9,7 @@ import { openDb, type Db } from '@paila/core/db'
 import { notaEnIdioma, pasarTextosAlIdioma } from '@paila/core/textosidioma'
 import { guardarAjuste } from '@paila/core/datos/ajustes'
 import { ponerIdioma } from '@paila/shared/idioma'
+import { textoSegunSistema } from '@paila/shared/teclas'
 
 const OOM = 'Worker terminated due to reaching memory limit: JS heap out of memory'
 let dir: string, db: Db
@@ -26,7 +27,7 @@ describe('errorLegible', () => {
     expect(errorLegible(OOM, 'es')).toBe('se quedó sin memoria (pasa con archivos muy largos)')
     expect(errorLegible(OOM, 'en')).toBe('it ran out of memory (it happens with very long files)')
     expect(errorLegible("ENOENT: no such file or directory, open 'C:\\M\\x.mp3'", 'es')).toBe('el archivo ya no está en su lugar')
-    expect(errorLegible('EBUSY: resource busy or locked', 'en')).toBe("Windows didn't let it be opened (it's in use or there's no permission)")
+    expect(errorLegible('EBUSY: resource busy or locked', 'en')).toBe(textoSegunSistema("Windows didn't let it be opened (it's in use or there's no permission)"))
     // el detalle de ffmpeg queda, sin la ruta del archivo
     expect(errorLegible('C:\\M\\roto.mp3: Invalid data found when processing input', 'es')).toBe('el archivo está dañado o incompleto (Invalid data found when processing input)')
     expect(errorLegible('Error opening input files: Invalid argument', 'en')).toBe('the file is damaged or incomplete (Error opening input files: Invalid argument)')

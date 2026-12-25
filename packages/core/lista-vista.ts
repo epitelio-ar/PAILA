@@ -10,6 +10,7 @@
 // comparar justo antes de escribir los tags y las tapas, y anota una falla solo si el número sigue siendo de lo mismo (`sigueIgual`).
 import { createHash } from 'node:crypto'
 import type { Db } from './db'
+import { RESULTADOS_DE_APLICAR, type CuentaDeAplicar, type ResultadoDeAplicar } from '@paila/shared/types'
 import type { Propuesta } from './propuestas'
 import type { PropuestaRuta } from './propuestas-rutas'
 import type { PendingChange, Visto } from '@paila/shared/types'
@@ -73,4 +74,46 @@ export function exigirVistos(x: unknown): Visto[] {
     if (!v || !Number.isInteger(v.id) || typeof v.huella !== 'string') throw new Error(T.sinLista)
     return { id: v.id as number, huella: v.huella, fileId: Number.isInteger(v.fileId) ? (v.fileId as number) : 0, rel: typeof v.rel === 'string' ? v.rel : '' }
   })
+}
+
+/**
+ * Las cuentas de un Aplicar, en renglones, que es lo que cuenta la barra («Para aplicar: N»): cada renglón pedido termina en un
+ * resultado con nombre (`ResultadoDeAplicar`), y la suma de todos es lo pedido (E206). Antes se contaba «aplicados» y «fallas por
+ * tema», y lo demás era el resto de una resta: un mover que ya no correspondía se decía dos veces, una como falla y otra como «ya no
+ * hacía falta». Acá nada se resta: core/aplicar.ts va diciendo qué mandó a cada paso y qué falló, y al cerrar se mira la lista. Lo
+ * que no cae en ningún nombre queda en `sinExplicar`, a la vista: es una falla de PAILA y hay un test que la espera en 0.
+ */
+export class Cuenta {
+  /** Cada renglón pedido, con su tema (0 si no es de un tema). */
+  private filas = new Map<number, number>()
+  private dicho = new Map<number, ResultadoDeAplicar>()
+  private enviados = new Set<number>()
+  private temasMal = new Set<number>()
+  private aPapelera = new Set<number>()
+  private antes = 0
+  pedir(filas: { id: number; fileId: number }[]) { for (const f of filas) this.filas.set(f.id, f.fileId) }
+  /** Lo que la pantalla mandó y ya no era lo que mostraba: se cuenta, pero su número ya puede ser de otro renglón. */
+  cambiaronAntes(n: number) { this.antes += n }
+  /** Esos renglones terminaron así, pase lo que pase después. */
+  marcar(r: ResultadoDeAplicar, ids: number[]) { for (const id of ids) if (this.filas.has(id)) this.dicho.set(id, r) }
+  /** Esos renglones llegaron al paso que los aplica: el que después ya no está en la lista, se aplicó. */
+  enviar(ids: number[]) { for (const id of ids) this.enviados.add(id) }
+  /** Los temas en los que falló escribir (la falla viene por tema: son todos sus renglones que sigan en la lista). */
+  fallaronTemas(fileIds: number[]) { for (const f of fileIds) this.temasMal.add(f) }
+  /** Los temas que fueron a la papelera: sus otros renglones salen de la lista sin aplicarse (core/trash.ts). */
+  fueronALaPapelera(fileIds: number[]) { for (const f of fileIds) this.aPapelera.add(f) }
+  /** ¿Ese tema fue a la papelera en esta tanda? */
+  seFue(fileId: number) { return this.aPapelera.has(fileId) }
+  /** `lista`: la de después de aplicar. `cancelado`: solo entonces puede quedar un renglón sin tocar. */
+  cerrar(lista: { id: number }[], cancelado: boolean): CuentaDeAplicar {
+    const sigue = new Set(lista.map((p) => p.id))
+    const c = Object.fromEntries(RESULTADOS_DE_APLICAR.map((r) => [r, 0])) as Record<ResultadoDeAplicar, number>
+    c.cambiaron = this.antes
+    for (const [id, tema] of this.filas) {
+      const enLista = (): ResultadoDeAplicar => (this.enviados.has(id) && this.temasMal.has(tema) ? 'fallaron' : cancelado ? 'sinTocar' : 'sinExplicar')
+      const fuera = (): ResultadoDeAplicar => (this.enviados.has(id) ? 'aplicados' : this.aPapelera.has(tema) ? 'conSuTema' : 'sinExplicar')
+      c[this.dicho.get(id) ?? (sigue.has(id) ? enLista() : fuera())]++
+    }
+    return { ...c, pedidos: this.filas.size + this.antes }
+  }
 }

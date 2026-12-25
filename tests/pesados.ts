@@ -14,10 +14,13 @@
 export const POR_TIEMPO: Record<string, number> = {
   'tests/analisis-igual.test.ts': 6,
   'tests/bandeja-pasar.test.ts': 5,
+  'tests/bitperfect-mpv.test.ts': 6, // mpv de verdad en salida nula, medido el 25/12
   'tests/dj-memoria.test.ts': 48,
   'tests/grilla-vivo-2.test.ts': 20,
   'tests/inspector.test.ts': 7,
   'tests/napia-carpetas.test.ts': 9,
+  'tests/napia-cierre-justo.test.ts': 23, // las dos del cierre, medidas el 24/12: casi todo es esperar
+  'tests/napia-cierre.test.ts': 32,
   'tests/napia-opciones.test.ts': 14,
   'tests/separar-modelos.test.ts': 36, // medido el 14/12 con la PC cargada
 }
@@ -25,7 +28,7 @@ export const POR_TIEMPO: Record<string, number> = {
 /** Todos los pesados, en orden alfabético (rutas desde la raíz del proyecto, como las quiere vitest). */
 export const PESADOS: string[] = [
   'tests/analisis-igual.test.ts', 'tests/analysis.test.ts', 'tests/aplicar-borrar.test.ts', 'tests/aplicar.test.ts', 'tests/audd.test.ts',
-  'tests/bandeja-pasar.test.ts', 'tests/bandeja-vigilada.test.ts', 'tests/barra-con-archivos.test.ts', 'tests/barra-pedidos.test.ts', 'tests/barra-respaldo.test.ts', 'tests/bpm-tono-basura.test.ts',
+  'tests/bandeja-pasar.test.ts', 'tests/bandeja-vigilada.test.ts', 'tests/barra-con-archivos.test.ts', 'tests/barra-cuenta-caminos.test.ts', 'tests/barra-cuenta.test.ts', 'tests/barra-pedidos.test.ts', 'tests/barra-respaldo.test.ts', 'tests/bitperfect-mpv.test.ts', 'tests/bpm-tono-basura.test.ts',
   'tests/calidad-corte.test.ts', 'tests/calidad-repaso.test.ts', 'tests/calidad-restos.test.ts', 'tests/carry-celular.test.ts',
   'tests/carry.test.ts', 'tests/changes-antes.test.ts', 'tests/changes.test.ts', 'tests/chequeo.test.ts',
   'tests/choques.test.ts', 'tests/chromaprint.test.ts', 'tests/comprimidos-papelera.test.ts', 'tests/comprimidos.test.ts',
@@ -35,15 +38,16 @@ export const PESADOS: string[] = [
   'tests/deshacer-mayusculas.test.ts', 'tests/desorden.test.ts', 'tests/disco-desconectado.test.ts', 'tests/dj-memoria.test.ts',
   'tests/djexport.test.ts', 'tests/duplicados-ninguna.test.ts', 'tests/duplicados-pedazos.test.ts',
   'tests/duplicados-sonido.test.ts', 'tests/dups-trampa.test.ts', 'tests/energia-estilo.test.ts', 'tests/enginedj.test.ts',
-  'tests/errores-conocidos.test.ts', 'tests/escribir-webm.test.ts', 'tests/escritura-cuidada.test.ts', 'tests/estado.test.ts', 'tests/etiquetas-intactas.test.ts',
+  'tests/errores-conocidos.test.ts', 'tests/escaneo-para-despues.test.ts', 'tests/escribir-webm.test.ts', 'tests/escritura-cuidada.test.ts', 'tests/estado.test.ts', 'tests/etiquetas-intactas.test.ts',
   'tests/export.test.ts', 'tests/extensions.test.ts', 'tests/flac-sin-relleno.test.ts', 'tests/flac-suma.test.ts',
-  'tests/folderplaylists.test.ts', 'tests/freno-formatos.test.ts', 'tests/generos-varios-escribir.test.ts', 'tests/gridrefold.test.ts',
+  'tests/folderplaylists.test.ts', 'tests/freno-formatos.test.ts', 'tests/freno-segundo-intento.test.ts', 'tests/generos-varios-escribir.test.ts', 'tests/gridrefold.test.ts',
   'tests/grilla-elegida.test.ts', 'tests/grilla-vivo-2.test.ts', 'tests/grilla-vivo.test.ts',
   'tests/historial-carpeta-quitada.test.ts', 'tests/history.test.ts', 'tests/improve.test.ts', 'tests/inspector.test.ts',
   'tests/intensity.test.ts', 'tests/interrupciones.test.ts', 'tests/licencias.test.ts', 'tests/lista-vista-archivos.test.ts', 'tests/lista-vista-medio-archivos.test.ts', 'tests/listas.test.ts',
   'tests/llevar-carpetas.test.ts', 'tests/missing.test.ts', 'tests/mp3-raros.test.ts', 'tests/mp5-etapa3-aplicar-400.test.ts',
   'tests/mpv.test.ts', 'tests/mudanza.test.ts', 'tests/musicbrainz.test.ts', 'tests/napia-1-1-6.test.ts',
-  'tests/napia-apuntes.test.ts', 'tests/napia-calidad.test.ts', 'tests/napia-carpetas.test.ts', 'tests/napia-continua.test.ts',
+  'tests/napia-apuntes.test.ts', 'tests/napia-calidad.test.ts', 'tests/napia-carpetas.test.ts', 'tests/napia-cierre-justo.test.ts', 'tests/napia-cierre.test.ts',
+  'tests/napia-continua.test.ts',
   'tests/napia-fama-punta.test.ts', 'tests/napia-lentitud.test.ts', 'tests/napia-muestra.test.ts',
   'tests/napia-nadie-lo-tiene.test.ts', 'tests/napia-no-es-musica.test.ts', 'tests/napia-nota-minima.test.ts', 'tests/napia-opciones.test.ts',
   'tests/napia-reemplazo.test.ts', 'tests/napia-tramos.test.ts', 'tests/napia-uso-real.test.ts', 'tests/nombres-ensayo.test.ts',
@@ -56,8 +60,8 @@ export const PESADOS: string[] = [
   'tests/revision.test.ts', 'tests/roots.test.ts', 'tests/separar-modelos.test.ts', 'tests/separar-tramos.test.ts',
   'tests/separar-voz.test.ts', 'tests/silencios.test.ts', 'tests/sin-avance.test.ts', 'tests/sonido-reemplazos.test.ts', 'tests/space.test.ts',
   'tests/tags-formats.test.ts', 'tests/tags-relleno-id3.test.ts', 'tests/tags-varios-valores.test.ts',
-  'tests/tapa-carpeta.test.ts', 'tests/tapa-chica-error.test.ts', 'tests/tapas-volumen.test.ts', 'tests/textosidioma.test.ts', 'tests/tidy-pendrive.test.ts', 'tests/tidy-supervisada.test.ts',
-  'tests/tidy.test.ts', 'tests/trackid.test.ts', 'tests/trackinfo.test.ts', 'tests/tracklist-base.test.ts',
+  'tests/tapa-carpeta.test.ts', 'tests/tapa-chica-error.test.ts', 'tests/tapas-volumen.test.ts', 'tests/tasa-archivos.test.ts', 'tests/textosidioma.test.ts', 'tests/tidy-pendrive.test.ts', 'tests/tidy-supervisada.test.ts',
+  'tests/tidy.test.ts', 'tests/trackid.test.ts', 'tests/trackinfo.test.ts', 'tests/tracklist-base.test.ts', 'tests/tramo.test.ts',
   'tests/trash.test.ts', 'tests/usabilidad-2b.test.ts', 'tests/version-leida.test.ts', 'tests/vistos.test.ts',
   'tests/wishlist-inbox.test.ts', 'tests/wma-tags.test.ts',
 ]

@@ -16,13 +16,14 @@ import Onda from './Onda'
 import { useProfile } from './profile'
 import { camelotColor } from './camelot'
 import { colorDe, iniciales, tapaGrande } from './thumbs'
-import { BP_TIP, saveBp, useBitPerfect, useMpvMotor } from './bitperfect'
+import { BP_TIP, useBitPerfect, useCambioDeSalida, useMpvMotor } from './bitperfect'
 import { alPedirPausa } from './pausarReproductor'
+import { cargarAudio } from './audioCambio'
 import { usePublicarSonando } from './sonando'
-import { toast } from './toast'
 import { num } from '@paila/shared/idioma'
 import { seCortaDeVerdad } from '@paila/shared/corte'
 import { useFreno } from './freno'
+import { useSigueSolo } from './sigueSolo'
 import { useTeclasReproductor } from './playerTeclas'
 import { T } from './Player.textos'
 import { FOLLOW_KEY, SHORTCUTS, colaDelPedido, sonables, readFollow, readVolume, type Follow, type PlayRequest } from './playerprefs'
@@ -73,13 +74,10 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
   const bpRef = useRef(bp); bpRef.current = bp
   const [fmt, setFmt] = useState<string | null>(null)
   const timeRef = useRef(0); timeRef.current = time
+  const suenaRef = useRef(false); suenaRef.current = playing // lo que dice el botón: así queda al cambiar de salida
   const goNextRef = useRef<(manual: boolean) => void>(() => {})
-  // mpv cuenta solo con bit perfect prendido (como el <audio> solo apagado): un aviso tardío vaciaba la barra (la persona 1, 31/10)
-  const siBp = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { if (bpRef.current.active) f(...a) }, mpv = useMpvMotor({
-    play: siBp(() => alDia()), pause: siBp(() => alDia()), ended: siBp(() => goNextRef.current(false)), time: siBp(() => setTime(freno.ahora())), playing: siBp(() => setState('idle')), error: siBp(() => setState('error')),
-    duration: siBp((d: number) => { if (Number.isFinite(d)) setTotal(d) }), format: setFmt,
-    lost: (m) => { toast(m, 'error'); saveBp({ on: false, device: bpRef.current.device }) },
-  })
+  // qué hace el reproductor con cada aviso de mpv (y con la salida que falla): useMpvMotor, bitperfect.tsx
+  const mpv = useMpvMotor(() => bpRef.current.active, { sono: (si) => sono(si), seguir: (manual) => goNextRef.current(manual), ahora: () => freno.ahora(), setTime, setState, setTotal, setFmt })
   /** Lo que suena ahora: mpv o el <audio> (los dos se manejan igual), o el freno mientras se arrastra la onda (freno.ts). */
   const { freno, motor, alDia } = useFreno(() => (bpRef.current.active ? mpv : audio.current), () => qRef.current.current, setPlaying, setTime)
   const track = q.current != null ? info.get(q.current) ?? null : null
@@ -100,6 +98,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
 
   // pedidos de la tabla: sonar ya o sumar a la cola
   const lastReq = useRef(0), inicio = useRef<{ id: number; desde: number; pausado: boolean } | null>(null) // dónde y cómo arranca el tema pedido
+  const tomarInicio = (id: number) => { const i = inicio.current?.id === id ? inicio.current : null; inicio.current = null; cargado(!!i?.pausado); return i }
   useEffect(() => {
     if (!request || request.at === lastReq.current) return
     lastReq.current = request.at
@@ -140,14 +139,13 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
     let cancelled = false
     setState('loading'); setTime(0); setTotal(infoRef.current.get(currentId)?.duration || 0); setFmt(null)
     void ensure([currentId])
-    if (bpRef.current.active) mpv.load(currentId, bpRef.current.device!)
+    if (bpRef.current.active) { const i = tomarInicio(currentId); mpv.load(currentId, bpRef.current.device!, i?.desde, i?.pausado) }
     else window.paila.audioUrl(currentId).then((url) => {
       if (cancelled) return
-      a.src = url
-      const i = inicio.current?.id === currentId ? inicio.current : null
-      inicio.current = null
-      if (i) a.currentTime = i.desde
-      if (!i?.pausado) a.play().catch(() => {})
+      const i = tomarInicio(currentId)
+      cargarAudio(a, url, i?.desde)
+      if (i?.pausado) alDia() // cargado en pausa: el <audio> no avisa que dejó de sonar lo anterior, y el botón quedaba prendido
+      else a.play().catch(() => {})
     })
     setCover(null); setOnda(null)
     void tapaGrande(currentId).then((x) => { if (!cancelled) setCover(x) })
@@ -155,19 +153,8 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
     window.paila.waveform(currentId).then((x) => { if (!cancelled) setOnda(x) }, () => {})
     return () => { cancelled = true }
   }, [currentId, ensure, mpv])
-  // prender o apagar "bit perfect" mientras suena: sigue en el mismo lugar, por la otra salida
-  const bpKey = bp.active ? bp.device : null, lastBp = useRef(bpKey)
-  useEffect(() => {
-    if (lastBp.current === bpKey) return
-    lastBp.current = bpKey
-    const a = audio.current, id = qRef.current.current, at = timeRef.current
-    if (!a) return
-    if (bpKey) { a.pause(); a.removeAttribute('src'); a.load(); if (id != null) mpv.load(id, bpKey, at) }
-    else {
-      mpv.release(); setFmt(null)
-      if (id != null) void window.paila.audioUrl(id).then((url) => { a.src = url; a.currentTime = at; void a.play().catch(() => {}) })
-    }
-  }, [bpKey, mpv])
+  // prender o apagar "bit perfect" (o perder su aparato): sigue en el mismo lugar por la otra salida, sonando o en pausa como estaba
+  useCambioDeSalida(audio, mpv, bp.active ? bp.device : null, () => ({ id: qRef.current.current, at: timeRef.current, suena: suenaRef.current }), () => setFmt(null))
   // los que vienen en la cola y en la lista: se piden para poder mostrarlos
   useEffect(() => { void ensure([...q.upNext, ...q.items.slice(Math.max(0, q.items.indexOf(q.current ?? -1)) + 1, Math.max(0, q.items.indexOf(q.current ?? -1)) + 21)]) }, [q.upNext, q.items, q.current, ensure])
 
@@ -203,12 +190,8 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
   }, [selected, onPlaySelected])
   const seekBy = (s: number) => { const a = motor(); if (a) a.currentTime = Math.max(0, Math.min(a.duration || Infinity, a.currentTime + s)) }
 
-  // si un archivo no se puede reproducir, se avisa y pasa al que sigue
-  useEffect(() => {
-    if (state !== 'error') return
-    const t = setTimeout(() => goNext(true), 1800)
-    return () => clearTimeout(t)
-  }, [state, goNext])
+  // si un archivo no se puede reproducir, se avisa y pasa al que sigue. En pausa se avisa y nada más: un tema quieto no hace arrancar otro
+  const { pasa: sigueSolo, cargado, sono, pausaDelAudio } = useSigueSolo(state === 'error', goNext, alDia)
 
   useEffect(() => alPedirPausa(() => { const a = motor(); if (a && !a.paused) a.pause() }), []) // eslint-disable-line react-hooks/exhaustive-deps -- otra pantalla empezó a sonar (A/B): este se pausa
   // teclas multimedia de la compu (siguiente, anterior, play/pausa) y el cartel del sistema
@@ -279,8 +262,8 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
       <audio
         ref={audio}
         // con "bit perfect" prendido suena mpv: lo que avise este <audio> (apagado) no cuenta
-        onPlay={() => !bp.active && alDia()}
-        onPause={() => !bp.active && alDia()}
+        onPlay={() => !bp.active && sono(true)}
+        onPause={(e) => !bp.active && pausaDelAudio(e.currentTarget)}
         onEnded={() => !bp.active && goNext(false)}
         onTimeUpdate={(e) => !bp.active && setTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => { if (bp.active) return; if (Number.isFinite(e.currentTarget.duration)) setTotal(e.currentTarget.duration); setState((s) => (s === 'error' ? 'idle' : s)) }}
@@ -297,7 +280,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
           {d && track ? <><b title={d.title}>{d.title}</b><span className="muted" title={d.artist}>{d.artist}{desde}</span></>
             : idle ? <span className="muted">{T.elegi}</span> : <span className="muted">{T.cargando}</span>}
           {state === 'loading' && track && <span className="muted small">{T.cargando}</span>}
-          {state === 'error' && <span className="error small">{T.noSePudo}</span>}
+          {state === 'error' && <span className="error small">{sigueSolo ? T.noSePudo : T.noSePudoQuieto}</span>}
         </div>
       </div>
       {/* con Escuchando abierto, los controles, la línea de tiempo, la calidad y el volumen ya están en grande: acá no se repiten (el autor, 01/11) */}

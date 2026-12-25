@@ -1,12 +1,16 @@
 // El control del armado (scripts/control-empaquetado.cjs, "afterPack" de electron-builder): un instalador al que le falta un
 // paquete que pide otro de adentro no se arma. Pasó en la prueba en la PC del 14/12: un armado con node_modules de enlaces dejó
 // afuera iconv-lite (lo pide node-taglib-sharp) y la PAILA instalada no arrancaba.
+import fs from 'node:fs'
 import { createRequire } from 'node:module'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const { faltantes, paquetesDe } = createRequire(import.meta.url)('../scripts/control-empaquetado.cjs') as {
+const { faltantes, paquetesDe, recursosDe } = createRequire(import.meta.url)('../scripts/control-empaquetado.cjs') as {
   faltantes: (archivos: string[], leer: (r: string) => unknown) => { falta: string; pide: string }[]
   paquetesDe: (archivos: string[]) => string[]
+  recursosDe: (salida: string) => string
 }
 
 /** Un asar de mentira: la lista de archivos (como la da @electron/asar en Windows) y sus package.json. */
@@ -43,6 +47,15 @@ describe('el control del armado', () => {
   it('las opcionales no cuentan', () => {
     const { archivos, leer } = asar({ 'package.json': {}, 'node_modules/a/package.json': { dependencies: { fsevents: '*' }, optionalDependencies: { fsevents: '*' } } })
     expect(faltantes(archivos, leer)).toEqual([])
+  })
+
+  it('mira también en Mac, adentro del .app (hasta el 25/12 no lo encontraba y no revisaba nada)', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-control-'))
+    try {
+      expect(recursosDe(d)).toBe(path.join(d, 'resources'))
+      fs.mkdirSync(path.join(d, 'PAILA.app'))
+      expect(recursosDe(d)).toBe(path.join(d, 'PAILA.app', 'Contents', 'Resources'))
+    } finally { fs.rmSync(d, { recursive: true, force: true }) }
   })
 
   it('está enganchado al armado de PAILA', () => {

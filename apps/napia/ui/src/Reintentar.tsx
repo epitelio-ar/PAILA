@@ -9,6 +9,7 @@ import { Boton, Info, Pildora, Ventana, Cargando } from '@paila/diseno'
 import type { Busqueda, EntradaHistorial, FormasDeBuscar, TandaEstado, Variante } from '@paila/shared/napia'
 import { deLoEscrito, rondaDe } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
+import { eraNoMusica } from '@paila/shared/napia-en-curso'
 import { TIP, n } from './textos'
 import { TC } from './Calidad'
 
@@ -97,7 +98,7 @@ export default function Reintentar({ para, running, onClose, onListo, onDisco }:
               <div key={i} className={`reintentar-fila${hecho ? ' hecha' : ''}`}>
                 <div className="row">
                   <span className="ellipsis"><b>{nombreDe(t)}</b></span>
-                  <Pildora tone={t.estado === 'fallo' || t.estado === 'soloFalsa' ? 'error' : 'atencion'} title={t.detalle ?? undefined}>{t.estado === 'sinMejor' ? TC.sinMejor : t.estado === 'soloFalsa' ? TC.soloFalsa : t.estado === 'fallo' ? T.noSePudo : T.noSeEncontro}</Pildora>
+                  <Pildora tone={(t.estado === 'fallo' || t.estado === 'soloFalsa') && t.motivo !== 'otraVersion' ? 'error' : 'atencion'} title={t.detalle ?? undefined}>{t.estado === 'sinMejor' ? TC.sinMejor : t.estado === 'soloFalsa' ? (t.motivo === 'otraVersion' ? TC.otraVersion : t.motivo === 'noEsMusica' || eraNoMusica(t.detalle) ? TC.noEsMusica : TC.soloFalsa) : t.estado === 'fallo' ? T.noSePudo : T.noSeEncontro}</Pildora>
                   {hecho && <Pildora tone="ok">{T.sumado}</Pildora>}
                 </div>
                 {!hecho && f && <>

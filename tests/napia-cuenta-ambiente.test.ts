@@ -191,7 +191,7 @@ describe('guarda: la cuenta de Soulseek no va por argumentos ni queda escrita po
 
   it('las funciones del cofre que usa la cuenta esperan a «ready»', () => {
     const t = leer('apps/napia/electron/cuenta.ts')
-    expect(t).toContain('await app.whenReady(); await c.alDia()')
+    expect(t).toContain('await app.whenReady(); await c.alDia(usar)')
     for (const pedido of t.split("pedido('napia:").slice(1)) expect(pedido.split('\n').slice(0, 4).join('\n'), pedido.slice(0, 20)).toContain('await app.whenReady()')
   })
 

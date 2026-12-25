@@ -6,6 +6,29 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
      frases cortas que digan qué cambió y para qué sirve, sin jerga ni negritas (si hace falta una palabra técnica,
      explicarla). Lo que no le cambia nada a quien usa PAILA no va. Después: npm run version:subir -- X.Y.Z -->
 
+## 1.2.0 · 25/12/2026: PAILA llega a Mac y la onda suena al arrastrarla
+
+- PAILA sale también para Mac, en prueba. Todavía no tiene la firma de Apple: la primera vez hay que permitirla en Ajustes, en Privacidad y seguridad.
+- Al arrastrar la onda de cerca, el tema suena siguiendo tu mano, para adelante y para atrás, como un disco. Con la mano quieta, silencio. Con «Alta fidelidad» se arrastra en silencio, y mientras PAILA aplica cambios, también.
+- Con «Alta fidelidad», si se desconecta el aparato de sonido o lo toma otro programa, PAILA avisa y sigue sonando por la salida normal desde el mismo lugar. Queda apagada por ahora y vuelve sola la próxima vez que abrís PAILA. Antes iba pasando de tema sin sonar.
+- Si abrís PAILA sin el aparato de «Alta fidelidad» conectado, suena por la salida normal y tu elección queda guardada.
+- Prender o apagar «Alta fidelidad» ya no cambia el aparato que habías elegido.
+- Cambiar el idioma con «Alta fidelidad» sonando ya no deja la música sin poder pararla.
+- Con «Alta fidelidad», play vuelve a andar después del último tema.
+- «Ver la grilla en grande», y prender o apagar «Alta fidelidad», ya no hacen arrancar un tema que estaba en pausa.
+- Saltar casi al final de un tema ya no lo hace pasar al siguiente. Pasaba con algunos FLAC.
+- Algunos M4A mostraban menos kbps de los que tienen y podían llevar una nota injusta. Ahora PAILA mide el sonido de verdad.
+- Un tema que no se pudo leer por algo del momento ya no queda marcado con error para siempre.
+- Después de aplicar, PAILA dice qué pasó con cada cambio que pediste: aplicado, falló o ya no hacía falta.
+- Si algo quedó a medias porque un archivo estaba en uso o el disco lleno, PAILA sigue sola cuando se destraba. Si no puede, te dice dónde está el original y lo dejás para revisar.
+- Un ZIP con contraseña lo dice, en vez de mandarte a bajarlo de nuevo.
+- Sacar temas de una playlist se puede deshacer desde el Historial.
+- Deshacer algo de una playlist que borraste ya no puede tocar otra playlist.
+- Si de un tema solo apareció otra versión, NAPIA lo dice. Antes ponía «no encontrado».
+- NAPIA no cuenta como «llegó» un tema que todavía no pudo pasar a tu carpeta: lo dice y lo pasa cuando puede.
+- Si la clave de Soulseek está mal, NAPIA lo dice. Antes ponía «Connection refused».
+- Si con PAILA cerrada terminaron varias listas de NAPIA, llega un solo aviso por todas.
+
 ## 1.1.14 · 24/12/2026: los números coinciden, NAPIA no pierde listas y la onda se ve fluida
 
 - Si usás PAILA sin tu propia clave de AcoustID, desde el 31 de diciembre a las 21 (hora de Argentina) deja de reconocer temas por el sonido. La clave es gratis y se carga una sola vez en Configuración, en «Tu clave personal».

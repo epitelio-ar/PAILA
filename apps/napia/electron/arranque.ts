@@ -44,8 +44,9 @@ export function crearSeguir(d: Arranque) {
   const esperaAjustes = (it: TandaItem) => { tanda.frenada = { motivo: T.sinAjustes }; tanda.sigueSola(it.id, T.sigueAlLeer); d.avisar() }
   const seguir = () => {
     if (d.ocupada()) return
+    if (d.cerrada()) return // cerrándose no arranca nada: lo que llegue queda guardado (tanda-guardada.ts)
     const next = tanda.siguiente()
-    if (!next) return
+    if (!next) { tanda.quieta(); return }
     if (!d.leidos(() => { if (d.cerrada()) return; if (tanda.frenada?.motivo === `${T.sinAjustes} ${T.sigueAlLeer}`) tanda.seguir(); d.avisar(); seguirSolo() })) { esperaAjustes(next); return }
     if (d.disco.pendiente(next)) {
       void d.disco.correr(next, (folder) => { tanda.empezar(next.id, folder); d.avisar() })

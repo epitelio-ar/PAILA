@@ -70,14 +70,20 @@ export interface CuentaCalidad {
   /** Se puede revisar (NAPIA encontró ffmpeg). */
   activa: boolean
   revisando: number
-  /** Temas que llegaron truchos (al menos una copia descartada). */
+  /** Temas con al menos una copia que no sirvió (apartada en «descartados», o cortada mientras bajaba: esa no deja archivo). No son archivos. */
   descartados: number
   /** De esos, cuántos se reemplazaron por una copia buena de otra fuente. */
   reemplazados: number
   /** De esos, cuántos solo se encontraron en calidad falsa. */
   soloFalsa: number
+  /** Y de los de `soloFalsa`, cuántos por archivos que por dentro no eran música (no eran truchos). */
+  noEsMusica?: number
+  /** Y cuántos porque solo apareció otra versión que la pedida (tampoco eran truchos; hasta el 25/12 iban como «no encontrado»: E211). */
+  otraVersion?: number
   /** Los que venían a reemplazar una copia tuya y no apareció una mejor. */
   sinMejor: number
   /** Está buscando otras fuentes (después de la lista, con sockseek de nuevo). */
   buscandoOtra: boolean
+  /** De los que llegaron, cuántos no se pudieron revisar (`sinRevisar`): llegan igual, pero no cuentan como revisados (E211). */
+  sinRevisar?: number
 }

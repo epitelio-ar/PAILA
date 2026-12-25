@@ -24,9 +24,24 @@ type S2 = (n: string, x: string) => string
 
 export const T = textos({
   noResuelto: {
-    es: (n: string, m: string) => `Quedó a medias "${n}" y no se pudo resolver solo (${m}). No se tocó nada más.`,
-    en: (n: string, m: string) => `"${n}" was left half done and couldn't be sorted out on its own (${m}). Nothing else was touched.`,
+    es: (n: string, m: string) => `"${n}" quedó a medias y PAILA no lo puede terminar sola: ${m}. No se tocó nada más.`,
+    en: (n: string, m: string) => `"${n}" was left half done and PAILA can't finish it on its own: ${m}. Nothing else was touched.`,
   },
+  aMano: {
+    es: ((n) => `"${n}" quedó a medias y lo dejaste para revisar: PAILA no prueba más y no tocó nada.`) as S,
+    en: ((n) => `"${n}" was left half done and you left it to review: PAILA won't try again and didn't touch anything.`) as S,
+  },
+  // dónde quedó cada cosa (recovery-cierre.ts): se agregan a las dos de arriba
+  originalEn: {
+    es: ((r) => ` El original está en ${r}: si lo querés, sacalo de ahí antes de tocar «Entendido».`) as S,
+    en: ((r) => ` The original is at ${r}: if you want it, take it out of there before pressing "Got it".`) as S,
+  },
+  apartadoEn: {
+    es: ((r) => ` Lo que había apartado está en ${r}: si lo querés, sacalo de ahí antes de tocar «Entendido».`) as S,
+    en: ((r) => ` What had been set aside is at ${r}: if you want it, take it out of there before pressing "Got it".`) as S,
+  },
+  quedoEn: { es: ((r) => ` Está en ${r}.`) as S, en: ((r) => ` It's at ${r}.`) as S },
+  enElDisco: { es: ((r) => ` Cuando conectes el disco, buscalo en ${r}.`) as S, en: ((r) => ` When you connect the disk, look for it at ${r}.`) as S },
   // la Bandeja (`dir` = la carpeta de destino: usados/ o no-sirvió/, que son nombres de carpetas y no se traducen)
   bandejaAMedias: {
     es: ((n, dir) => `"${n}" no se llegó a pasar a ${dir}/: quedó en la Bandeja (la copia a medias se sacó).`) as S2,
@@ -105,8 +120,8 @@ export const T = textos({
   },
   noEsLaCopia: { es: ((n) => ` "${n}" no es la copia que había dejado PAILA: no se tocó.`) as S, en: ((n) => ` "${n}" isn't the copy PAILA had left: it wasn't touched.`) as S },
   lugarOcupado: {
-    es: ((n, rel) => `No se llegó a reemplazar "${n}" y en su lugar ahora hay otro archivo, que PAILA no puso: no se tocó. El original está entero en ${rel}: si lo querés, sacalo de ahí antes de vaciar la papelera.`) as S2,
-    en: ((n, rel) => `"${n}" was never replaced and there's now another file in its place, which PAILA didn't put there: it wasn't touched. The original is whole at ${rel}: if you want it, take it out of there before emptying the trash.`) as S2,
+    es: ((n, rel) => `No se llegó a reemplazar "${n}" y en su lugar ahora hay otro archivo, que PAILA no puso: no se tocó. El original está entero en ${rel}: si lo querés, sacalo de ahí antes de tocar «Entendido».`) as S2,
+    en: ((n, rel) => `"${n}" was never replaced and there's now another file in its place, which PAILA didn't put there: it wasn't touched. The original is whole at ${rel}: if you want it, take it out of there before pressing "Got it".`) as S2,
   },
   noDeshizo: { es: ((n) => `No se llegó a deshacer el reemplazo de "${n}": quedó como estaba.`) as S, en: ((n) => `The replacement of "${n}" was never undone: it's as it was.`) as S },
   deshacerVuelto: {
@@ -132,6 +147,18 @@ export const T = textos({
     es: ((n, m) => `"${n}" quedó a medias y PAILA todavía no lo pudo terminar (${m}). Vuelve a probar sola cada tanto.`) as S2,
     en: ((n, m) => `"${n}" was left half done and PAILA hasn't been able to finish it yet (${m}). It keeps trying on its own.`) as S2,
   },
+  dejado: {
+    es: (n: string, m: string, c: string) => `"${n}" quedó a medias y PAILA no lo pudo terminar (${m}). Ya no prueba cada rato. ${c}`,
+    en: (n: string, m: string, c: string) => `"${n}" was left half done and PAILA couldn't finish it (${m}). It's no longer trying every so often. ${c}`,
+  },
+  // qué hacer, según lo que lo frena
+  sueltalo: {
+    es: 'Cerrá el programa que lo tiene abierto: PAILA lo termina cuando lo suelte, o tocá «Probar de nuevo».',
+    en: 'Close the program that has it open: PAILA finishes it once it lets go, or press "Try again".',
+  },
+  haceLugar: { es: 'Hacé lugar en el disco: PAILA lo termina cuando haya, o tocá «Probar de nuevo».', en: 'Free up some room on the disk: PAILA finishes it once there is, or press "Try again".' },
+  miraElDisco: { es: 'Fijate que el disco esté bien enchufado y tocá «Probar de nuevo».', en: 'Check that the disk is properly plugged in and press "Try again".' },
+  probaVos: { es: 'Tocá «Probar de nuevo», o cerrá y abrí PAILA.', en: 'Press "Try again", or close and reopen PAILA.' },
   // lo sacado de un ZIP o RAR (archive/extract.ts)
   yaSacado: { es: ((n) => `"${n}" ya se había sacado del comprimido: se terminó de anotar.`) as S, en: ((n) => `"${n}" had already been taken out of the archive: PAILA finished noting it down.`) as S },
   noSacado: { es: ((n) => `"${n}" no se llegó a sacar del comprimido: podés volver a sacarlo.`) as S, en: ((n) => `"${n}" was never taken out of the archive: you can take it out again.`) as S },

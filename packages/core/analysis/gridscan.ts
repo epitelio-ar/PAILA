@@ -29,7 +29,7 @@ export function decodeMono(ffmpeg: string, file: string, rate = SR, from?: numbe
     const chunks: Buffer[] = []
     let err = ''
     p.stdout.on('data', (c: Buffer) => chunks.push(c))
-    p.stderr.on('data', (d) => { err += d; if (err.length > 20_000) err = err.slice(-10_000) })
+    p.stderr.setEncoding('utf8').on('data', (d: string) => { err += d; if (err.length > 20_000) err = err.slice(-10_000) })
     p.on('error', reject)
     p.on('close', () => {
       // una sola copia: los pedazos van derecho al resultado (un mix de 77 minutos son 400 MB; antes se copiaba tres veces)

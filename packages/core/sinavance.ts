@@ -104,8 +104,8 @@ export function lanzarFfmpeg(ffmpeg: string, args: string[], alCortar: (e: SinAv
   for (const s of p.stdio.slice(1, canal)) (s as Readable | null)?.on('data', v.avanzo)
   // el mismo aviso repetido no es avanzar: cuenta que cambie el tiempo de audio o lo escrito
   let antes = ''
-  ;(p.stdio[canal] as Readable | null)?.on('data', (d) => {
-    const va = (String(d).match(/^(?:(?:out_time_us|total_size)=|frame:).*$/gm) ?? []).join()
+  ;(p.stdio[canal] as Readable | null)?.setEncoding('utf8').on('data', (d: string) => {
+    const va = (d.match(/^(?:(?:out_time_us|total_size)=|frame:).*$/gm) ?? []).join()
     if (va && va !== antes) { antes = va; v.avanzo() }
   })
   return p
@@ -121,8 +121,8 @@ export function correrFfmpeg(ffmpeg: string, args: string[], siFalla: (code: num
   return new Promise((resolve, reject) => {
     const p = lanzarFfmpeg(ffmpeg, args, reject, { ...o, archivo: a === '-' || a.startsWith('pipe:') ? undefined : a })
     let out = '', err = ''
-    p.stdout.on('data', (d) => { out += d })
-    p.stderr.on('data', (d) => { err = (err + d).slice(-20_000) })
+    p.stdout.setEncoding('utf8').on('data', (d: string) => { out += d })
+    p.stderr.setEncoding('utf8').on('data', (d: string) => { err = (err + d).slice(-20_000) })
     p.on('error', reject)
     p.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(motivo(err, siFalla(code)), { cause: err }))))
   })

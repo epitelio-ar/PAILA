@@ -6,6 +6,29 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
      header (the date stays day/month/year). Simple points: short sentences that say what changed and what it's for, no jargon
      and no bold. Leave out what changes nothing for the person using PAILA. npm run version:subir checks both. -->
 
+## 1.2.0 · 25/12/2026: PAILA comes to Mac, and the waveform plays when you drag it
+
+- PAILA is now available for Mac too, as a test version. It isn't signed by Apple yet: the first time, you need to allow it in Settings, under Privacy & Security.
+- Dragging the close-up waveform now plays the track under your hand, forwards and backwards, like a record. Hold still and it goes silent. With "High fidelity" on, or while PAILA is applying changes, dragging is silent.
+- With "High fidelity", if the sound device is disconnected or another program takes it, PAILA tells you and keeps playing through the normal output from the same spot. It stays off for now and comes back on its own the next time you open PAILA. Before, it kept skipping tracks without playing.
+- If you open PAILA without your "High fidelity" device connected, it plays through the normal output and your choice is kept.
+- Turning "High fidelity" on or off no longer changes the device you had chosen.
+- Changing the language while "High fidelity" is playing no longer leaves the music playing with no way to stop it.
+- With "High fidelity", play works again after the last track ends.
+- "See the grid full size", and turning "High fidelity" on or off, no longer start a track that was paused.
+- Jumping almost to the end of a track no longer skips to the next one. It happened with some FLAC files.
+- Some M4A files showed fewer kbps than they have and could get an unfair grade. Now PAILA measures the actual sound.
+- A track that couldn't be read because of a passing problem is no longer marked with an error forever.
+- After applying, PAILA tells you what happened to each change you asked for: applied, failed or no longer needed.
+- If something was left halfway because a file was in use or the disk was full, PAILA carries on by itself once that clears. If it can't, it tells you where the original is and you can leave it for review.
+- A ZIP with a password says so, instead of telling you to download it again.
+- Removing tracks from a playlist can be undone from History.
+- Undoing something on a playlist you deleted can no longer touch another playlist.
+- If only another version of a track turned up, NAPIA says so. Before, it said "not found".
+- NAPIA doesn't count a track as "arrived" until it's in your folder: it tells you, and moves it when it can.
+- If the Soulseek password is wrong, NAPIA says so. Before, it said "Connection refused".
+- If several NAPIA lists finished while PAILA was closed, you get a single notice for all of them.
+
 ## 1.1.14 · 24/12/2026: the numbers match, NAPIA does not lose lists and the waveform moves smoothly
 
 - If you use PAILA without your own AcoustID key, from 1 January 2027 (UTC) it stops recognizing tracks by their sound. The key is free and you enter it once in Settings, under “Your personal key”.

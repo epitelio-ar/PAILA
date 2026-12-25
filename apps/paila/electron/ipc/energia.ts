@@ -13,6 +13,7 @@ import { heardStyle, pendingStyle } from '@paila/core/stylepass'
 import { MODELS_SETTING, modelsFolder } from '../gridengine'
 import { textos } from '@paila/shared/idioma'
 import { agenteActual } from '@paila/core/online/agente'
+import { sacarTemporal } from '@paila/core/safefs'
 
 // El proceso de bajar el modelo, como se ve en la lista de procesos.
 const T = textos({
@@ -61,7 +62,7 @@ export function registerEnergia(c: Ctx) {
       fs.renameSync(path.join(tmp, f.file), dest)
       h.update({ done: ++done })
     }
-    fs.rmSync(tmp, { recursive: true, force: true })
+    sacarTemporal(tmp, 'bajar el modelo')
     void c.analyze() // la pasada de estilos arranca sola con lo ya analizado
     return info()
   }, () => T.listo))

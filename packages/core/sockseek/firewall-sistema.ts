@@ -27,8 +27,7 @@ function correr(cmd: string, args: string[], o: { encoding: BufferEncoding; time
     let p: ReturnType<typeof spawn>
     try { p = spawn(cmd, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }) } catch { resolve({ code: null, out: '' }); return }
     const timer = setTimeout(() => { try { p.kill() } catch { /* ya terminó */ } }, o.timeout)
-    p.stdout!.setEncoding(o.encoding)
-    p.stdout!.on('data', (d: string) => { if (out.length < 64 * 1024 * 1024) out += d })
+    p.stdout!.setEncoding(o.encoding).on('data', (d: string) => { if (out.length < 64 * 1024 * 1024) out += d })
     p.on('error', () => { clearTimeout(timer); resolve({ code: null, out }) })
     p.on('close', (code) => { clearTimeout(timer); resolve({ code, out }) })
   })

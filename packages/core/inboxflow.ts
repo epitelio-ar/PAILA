@@ -6,6 +6,8 @@ import path from 'node:path'
 import { visible, type Db } from './db'
 import { probe } from './probe'
 import { SinAvance } from './sinavance'
+import { fraseDe } from './causas'
+import { seRinde } from './reintento'
 import { INBOX_DONE_DIRS, type Inbox } from './inbox'
 import { AUDIO_EXT } from './files'
 import { breather, runMovesAsync } from './ops/run'
@@ -26,7 +28,7 @@ export const REASONS_FILE = 'motivos.txt'
 /** La tanda del Historial de lo que el modo automático reemplazó ese día (se deshace junta). */
 export const autoBatch = (d = new Date()) => `${AUTO_BATCH}${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const AUTO_BATCH = 'bandeja-auto-'
-/** Cada cuánto se vuelve a probar solo un archivo que no se pudo leer a tiempo: si sigue colgado, no frena la cola a cada rato. */
+/** Cada cuánto se vuelve a probar solo un archivo que no se pudo leer a tiempo: si sigue colgado, no frena la cola a cada rato. Hasta cuándo: core/reintento.ts. */
 const REINTENTO_MS = 30 * 60_000
 
 /** Un archivo que llegó, como copia de Duplicados (`id`: su lugar en la lista), para elegir entre dos para el mismo tema. */
@@ -45,6 +47,13 @@ export interface FlowDeps {
 
 export class InboxFlow {
   constructor(private db: Db, private inbox: Inbox, private wanted: Wanted, private replacer: Replacer, private deps: FlowDeps) {}
+
+  /** Cuántas veces seguidas no se pudo leer a tiempo cada archivo, desde que se abrió PAILA. */
+  private aDestiempo = new Map<string, number>()
+  /** ¿Ya no se prueba solo? Se dice al mostrarlo y no se guarda: al abrir PAILA se empieza otra vez, y lo guardado diría lo que no es. */
+  private yaNo = (file: string) => seRinde('sin-respuesta', this.aDestiempo.get(file) ?? 0)
+  private conDejado = (r: InboxResult) => { if (r.aDestiempo && this.yaNo(r.path)) r.why += T.dejado; return r }
+  private tocaDeNuevo = (c: InboxResult) => !!c.aDestiempo && Date.now() - Date.parse(c.checkedAt) > REINTENTO_MS && !this.yaNo(c.path)
 
   private libStamp(fileId: number): string | null {
     const r = this.db.prepare(`SELECT size, mtime FROM files WHERE id = ? AND ${visible()}`).get(fileId) as { size: number; mtime: number } | undefined
@@ -69,20 +78,20 @@ export class InboxFlow {
     // la etiqueta de la nota del archivo nuevo («Calidad CD real») también quedó guardada en el idioma de cuando se revisó
     if (c?.newLabel) c.newLabel = enEsteIdioma(c.newLabel)
     if (c) hechoDelTuyo(c) // lo revisado antes del 15/12 guardó la «A» del análisis
-    return res
+    return this.conDejado(res)
   }
 
   /**
    * Revisa un archivo: emparejar, verificar y decidir. Lo guarda (mientras no cambie, no se vuelve a analizar). Si el archivo dejó de
-   * responder, se guarda para mostrarlo pero vale un rato: después se vuelve a probar solo.
+   * responder, se guarda para mostrarlo pero vale un rato: después se vuelve a probar solo, hasta que se deja (`force`: lo pidió la persona).
    */
   async evaluate(file: string, opts: { force?: boolean } = {}): Promise<InboxResult> {
-    if (!opts.force) { const c = this.cached(file); if (c && !(c.aDestiempo && Date.now() - Date.parse(c.checkedAt) > REINTENTO_MS)) return c }
+    if (!opts.force) { const c = this.cached(file); if (c && !this.tocaDeNuevo(c)) return c; if (!c) this.aDestiempo.delete(file) } else this.aDestiempo.delete(file)
     const st = fs.statSync(file)
     const base = { path: file, name: path.basename(file), ext: path.extname(file).slice(1).toLowerCase(), size: st.size, checkedAt: new Date().toISOString() }
     let res: InboxResult
     // lo que hace falta para volver a armar el motivo en el otro idioma
-    let comparado: { old: OldSide; cand: CandidateInfo; mismoAudio: boolean } | null = null, nota: string | null = null, error: string | null = null
+    let comparado: { old: OldSide; cand: CandidateInfo; mismoAudio: boolean } | null = null, nota: string | null = null, error: unknown = null
     try {
       const m = await probe(this.deps.ffprobe, file)
       const id = await this.inbox.identify(file, m)
@@ -109,22 +118,25 @@ export class InboxFlow {
         if (res.decision === 'reemplazar') this.wanted.arrived({ fileId: id.match.fileId }, file)
       }
     } catch (e) {
-      error = (e as Error).message
-      res = { ...base, kbps: null, duration: null, codec: null, artist: null, title: null, match: null, missing: null, check: null, decision: 'error', why: T.noLeer((e as Error).message), libStamp: null, ...(e instanceof SinAvance ? { aDestiempo: true } : {}) }
+      error = e
+      const veces = e instanceof SinAvance ? (this.aDestiempo.get(file) ?? 0) + 1 : 0
+      if (veces) this.aDestiempo.set(file, veces)
+      res = { ...base, kbps: null, duration: null, codec: null, artist: null, title: null, match: null, missing: null, check: null, decision: 'error', why: T.noLeer(fraseDe(e)), libStamp: null, ...(veces ? { aDestiempo: true } : {}) }
     }
+    if (!res.aDestiempo) this.aDestiempo.delete(file)
     const r = res
     r.idiomas = enCadaIdioma(() => this.motivo(r, comparado, nota, error))
     this.db.prepare('INSERT INTO inbox_items (path, size, mtime, result, checked_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (path) DO UPDATE SET size = excluded.size, mtime = excluded.mtime, result = excluded.result, checked_at = excluded.checked_at')
       .run(file, st.size, Math.round(st.mtimeMs), JSON.stringify(res), res.checkedAt)
-    return res
+    return this.conDejado(res)
   }
 
   /** El motivo de `r` en el idioma de ahora (enCadaIdioma lo arma en los dos): lo mismo que se calculó al revisar. */
-  private motivo(r: InboxResult, v: { old: OldSide; cand: CandidateInfo; mismoAudio: boolean } | null, note: string | null, error: string | null): InboxMotivo {
+  private motivo(r: InboxResult, v: { old: OldSide; cand: CandidateInfo; mismoAudio: boolean } | null, note: string | null, error: unknown): InboxMotivo {
     const check = v ? verify(v.old, v.cand, v) : null
     const n = note && enEsteIdioma(note)
     const m = r.missing
-    const why = error != null ? T.noLeer(error)
+    const why = error != null ? T.noLeer(fraseDe(error))
       : m ? T.faltaba(m.artist, m.title, m.refRel ? path.posix.basename(m.refRel) : null)
         : r.match ? this.why({ ...r, check }, n)
           : n ?? T.sinPareja

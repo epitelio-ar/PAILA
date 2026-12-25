@@ -69,6 +69,7 @@ export const T = textos({
     en: (a: string, t: string, ref: string | null) => `It's «${a} - ${t}», a track you were missing. It doesn't replace anything: add it with «Move to your Music».${ref ? ` Careful: «${ref}» has that title but sounds like another track.` : ''}`,
   },
   noLeer: { es: (m: string) => `No se pudo leer: ${m}`, en: (m: string) => `Couldn't read it: ${m}` },
+  dejado: { es: '. PAILA ya no prueba cada rato: tocá «Probar de nuevo»', en: '. PAILA is no longer trying every so often: press «Try again»' },
   reemplazar: {
     es: (name: string, old: string | null, nuevo: string, avisos: string) => `Es el mismo audio que «${name}» y es mejor de verdad (nota ${old} → ${nuevo}).${avisos ? ` ${avisos}` : ''}`,
     en: (name: string, old: string | null, nuevo: string, avisos: string) => `It's the same audio as «${name}» and it's really better (grade ${old} → ${nuevo}).${avisos ? ` ${avisos}` : ''}`,

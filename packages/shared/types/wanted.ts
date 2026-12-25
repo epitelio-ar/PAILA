@@ -133,6 +133,8 @@ export interface InboxWatchState {
   lastFullScan: string | null
   auto: boolean
   error: string | null
+  /** Lo de `error` es un ZIP que PAILA ya no prueba cada rato: se ofrece probar de nuevo. */
+  dejado?: boolean
   /** Sube cada vez que se termina de revisar un archivo (la pantalla recarga la lista). */
   processed: number
   /** Cuántos reemplazó solo el modo automático desde que se abrió PAILA. */

@@ -15,6 +15,7 @@ import type { Archives } from '../archives'
 import type { ArchiveReadResult } from '@paila/shared/types'
 import { errorLegible } from '../analysis/errores.textos'
 import { SinAvance } from '../sinavance'
+import { sacarTemporal } from '../safefs'
 
 export interface ReadDeps {
   ffprobe: string
@@ -75,12 +76,12 @@ export async function readArchives(arch: Archives, ids: number[], deps: ReadDeps
             await readOne(arch, d.e.id, d.dest, d.e.name, deps)
             res.read++
             // si dejó de responder no se anota: queda sin leer para la próxima
-          } catch (e) { res.errors++; if (!(e instanceof SinAvance)) mark(arch, [d.e.id], (e as Error).message) } finally { fs.rmSync(d.dest, { force: true }) }
+          } catch (e) { res.errors++; if (!(e instanceof SinAvance)) mark(arch, [d.e.id], (e as Error).message) } finally { sacarTemporal(d.dest, 'leer un comprimido') }
           done++
         }
       }
     }
-  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+  } finally { sacarTemporal(dir, 'leer un comprimido') }
   on.progress?.(done, total, '')
   return res
 }

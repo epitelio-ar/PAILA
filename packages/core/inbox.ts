@@ -8,6 +8,9 @@ import path from 'node:path'
 import { visible, type Db } from './db'
 import { analyzePrints } from './analysis/analyze'
 import { SinAvance, vigilarAvance } from './sinavance'
+import { causaDe, causaDelTar, ConCausa, fraseDe, type Causa } from './causas'
+import { libreEn, Senal, seRinde } from './reintento'
+import { consejoZip, dejoZip } from './inbox.textos'
 import { estaTomado, moveNoClobber, sacarTemporal } from './safefs'
 import { normalize } from './duplicates'
 import { matchByPrint, type MatchOptions, type PrintCandidate } from './printmatch'
@@ -42,6 +45,8 @@ const T = textos({
 
 /** El tar de Windows (bsdtar) abre ZIP; si hay otro tar en el PATH (por ejemplo el de Git) no sirve. */
 export const TAR = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar'
+/** El tar de la Mac, ante un ZIP con contraseña, la pide y se queda esperando para siempre: con una cualquiera dice que no es esa y termina. */
+const SIN_PREGUNTAR = process.platform === 'darwin' ? ['--passphrase', 'PAILA no abre los que tienen'] : []
 
 const LOSSLESS = new Set(['flac', 'wav', 'aiff', 'aif', 'alac', 'ape', 'wv', 'tta'])
 const RANK: Record<string, number> = { 'A+': 0, A: 1, B: 2, C: 3, D: 4, F: 5 }
@@ -76,7 +81,7 @@ export interface WantedInfo {
   missing(): { id: number; artist: string; title: string; refRel: string | null; duration?: number | null }[]
 }
 
-/** Cada cuánto se vuelve a probar un ZIP que no se pudo abrir (roto, o su disco dejó de responder), si no cambió. */
+/** Cada cuánto se vuelve a probar un ZIP que no se pudo abrir (roto, o su disco dejó de responder), si no cambió. Hasta cuándo: core/reintento.ts. */
 const ZIP_DE_NUEVO_MS = 30 * 60_000
 /** Lo que lleva abierto un ZIP: mientras crece, el tar no está colgado. */
 async function pesoDe(dir: string): Promise<string> {
@@ -85,9 +90,9 @@ async function pesoDe(dir: string): Promise<string> {
   return `${n.length}|${pesos.reduce((a, b) => a + b, 0)}`
 }
 
-/** Se listó todo menos los ZIP que no se pudieron abrir: `archivos` es el resto, que se usa igual. */
+/** Se listó todo menos los ZIP que no se pudieron abrir: `archivos` es el resto, que se usa igual. `dejado`: ya no se prueba solo. */
 export class ListaIncompleta extends Error {
-  constructor(readonly archivos: string[], readonly zips: { ruta: string; motivo: string }[]) { super(zips.map((z) => `${path.basename(z.ruta)}: ${z.motivo}`).join(' · ')) }
+  constructor(readonly archivos: string[], readonly zips: { ruta: string; motivo: string; dejado: boolean }[]) { super(zips.map((z) => `${path.basename(z.ruta)}: ${z.motivo}`).join(' · ')) }
 }
 
 export type Match = InboxMatch & { kind: InboxMatchKind; sharedSeconds: number | null }
@@ -117,7 +122,9 @@ export class Inbox {
 
   /** Los ZIP que se están abriendo (si se piden dos veces, se espera al mismo) y los que no se pudieron. */
   private abriendo = new Map<string, Promise<void>>()
-  private noAbren = new Map<string, { hasta: number; motivo: string }>()
+  private noAbren = new Map<string, { desde: number; causa: Causa; frase: () => string; veces: number; dejado: boolean; senal: Senal }>()
+  /** La persona pidió revisar de nuevo: se vuelven a probar todos, también los que PAILA había dejado de probar sola. */
+  probarZipsDeNuevo() { this.noAbren.clear() }
 
   /**
    * Abre un ZIP en `dest`. Se abre en otra carpeta al lado, que recién con todo afuera pasa a llamarse `dest`: si se corta o el ZIP está
@@ -128,8 +135,9 @@ export class Inbox {
     try {
       fs.rmSync(parcial, { recursive: true, force: true })
       fs.mkdirSync(parcial, { recursive: true })
+      fs.closeSync(fs.openSync(zip, 'r')) // tomado por otro programa: lo dice Windows y se arregla solo; el tar lo contaría como roto
       await new Promise<void>((resolve, reject) => {
-        const p = execFile(TAR, ['-xf', zip, '-C', parcial], { windowsHide: true }, (e, _o, err) => (v.corte ? reject(v.corte) : e ? reject(new Error(err.trim().split(/\r?\n/).pop() || e.message)) : resolve()))
+        const p = execFile(TAR, [...SIN_PREGUNTAR, '-xf', zip, '-C', parcial], { windowsHide: true }, (e, _o, err) => (v.corte ? reject(v.corte) : e ? reject(new ConCausa(this.porQueNoAbrio(zip, err))) : resolve()))
         const v = vigilarAvance(p, reject, () => pesoDe(parcial))
       })
       // recién escrita, el antivirus puede tenerla un instante
@@ -137,12 +145,18 @@ export class Inbox {
     } catch (e) { sacarTemporal(parcial, 'abrir un ZIP de la Bandeja'); throw new Error(T.noZip((e as Error).message), { cause: e }) }
   }
 
+  /** Con el disco lleno el tar deja los temas a medias, igual que con un ZIP roto: si no entraba, es eso. */
+  private porQueNoAbrio(zip: string, salida: string): Causa {
+    const c = causaDelTar(salida)
+    try { return (c === 'roto' || c === 'otra') && libreEn(this.workDir) < fs.statSync(zip).size ? 'sin-lugar' : c } catch { return c }
+  }
+
   /**
    * Carpetas → sus audios (hasta 3 niveles, sin `usados/` ni `no-sirvió/`), ZIP → se abren en una carpeta de trabajo, archivos → tal cual.
    * Un ZIP que no se puede abrir no frena al resto: al final tira `ListaIncompleta`, con lo demás.
    */
   async expand(paths: string[]): Promise<string[]> {
-    const out: string[] = [], fallaron: { ruta: string; motivo: string }[] = []
+    const out: string[] = [], fallaron: ListaIncompleta['zips'] = []
     const visit = async (p: string, depth: number) => {
       if (out.length >= 800) return
       let st: fs.Stats
@@ -155,13 +169,15 @@ export class Inbox {
         const dest = this.zipDir(p, st.size)
         if (!fs.existsSync(dest)) {
           const clave = `${dest}|${st.mtimeMs}`, antes = this.noAbren.get(clave)
-          if (antes && Date.now() < antes.hasta) { fallaron.push({ ruta: p, motivo: antes.motivo }); return }
+          const senal = !!antes?.senal.llego() // lo soltaron, o se hizo lugar: se prueba ya
+          if (antes && !senal && (antes.dejado || Date.now() < antes.desde + ZIP_DE_NUEVO_MS)) { fallaron.push(this.noAbrio(p, antes)); return }
           let yendo = this.abriendo.get(dest)
           if (!yendo) this.abriendo.set(dest, yendo = this.abrirZip(p, dest).finally(() => this.abriendo.delete(dest)))
           try { await yendo } catch (e) {
-            const motivo = (e as Error).message
-            this.noAbren.set(clave, { hasta: Date.now() + ZIP_DE_NUEVO_MS, motivo })
-            fallaron.push({ ruta: p, motivo })
+            const veces = (antes?.veces ?? 0) + 1, causa = causaDe(e), de = (e as Error).cause ?? e
+            const falla = { desde: Date.now(), causa, frase: () => fraseDe(de, causa), veces, dejado: seRinde(causa, veces), senal: new Senal(causa, e, [this.workDir], senal) }
+            this.noAbren.set(clave, falla)
+            fallaron.push(this.noAbrio(p, falla))
             return
           }
         }
@@ -172,6 +188,9 @@ export class Inbox {
     if (fallaron.length) throw new ListaIncompleta(out, fallaron)
     return out
   }
+
+  /** Por qué no abrió y qué hacer, en el idioma de ahora. */
+  private noAbrio = (ruta: string, f: { causa: Causa; frase: () => string; dejado: boolean }) => ({ ruta, motivo: `${T.noZip(f.frase())}. ${consejoZip(f.causa)}${f.dejado ? dejoZip() : ''}`, dejado: f.dejado })
 
   /** Dónde se abre un ZIP de la Bandeja (en la carpeta de trabajo; el nombre lleva el tamaño por si llega otro igual). */
   zipDir(zip: string, size = fs.statSync(zip).size): string {
@@ -211,7 +230,7 @@ export class Inbox {
         id = await this.identify(file, m, { bySound: sounded++ < MAX_BY_SOUND })
       } catch (e) {
         if (m && !(e instanceof SinAvance)) throw e // leído bien: lo que falló es otra cosa
-        note = T.noLeer((e as Error).message)
+        note = T.noLeer(fraseDe(e))
       }
       // lo que no es el mismo audio ni "probable" no se ofrece para reemplazar desde acá: queda la nota
       const match = id?.match && (id.match.kind === 'mismo' || id.match.kind === 'probable') ? id.match : null

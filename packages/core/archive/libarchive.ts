@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import { libarchiveWasm, type LibarchiveWasm } from 'libarchive-wasm'
 import type { Piece } from './rarread'
 import { T } from './textos'
+import { sacarTemporal } from '../safefs'
 
 /** Lo que libarchive puede tener en memoria de una vez (lo que hace falta leer para sacar un archivo, no lo que pesa el rar). */
 export const MAX_MEMORY = 1536 * 1024 * 1024
@@ -75,7 +76,7 @@ export async function libExtract(job: LibJob): Promise<{ index: number; error: s
           fs.closeSync(fd)
           res.set(i, null)
         } catch (err) {
-          fs.closeSync(fd); fs.rmSync(dest, { force: true })
+          fs.closeSync(fd); sacarTemporal(dest, 'sacar de un comprimido')
           res.set(i, T.noDescomprimir((err as Error).message || T.danado))
         }
         i++

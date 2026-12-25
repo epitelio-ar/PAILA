@@ -73,6 +73,7 @@ const T = textos({
   pausarDetalle: { es: 'Para conexiones lentas: lo que se está subiendo espera y sigue cuando termina la bajada.', en: 'For slow connections: whatever is uploading waits and resumes when the download finishes.' },
   noExiste: { es: 'Esa carpeta ya no está (¿un disco desenchufado?): no se comparte nada hasta que vuelva o elijas otra.', en: 'That folder is gone (an unplugged drive?): nothing is shared until it’s back or you choose another.' },
   raiz: { es: 'Un disco entero no: elegí una carpeta adentro.', en: 'Not a whole drive: choose a folder inside it.' },
+  casa: { es: 'Tu carpeta personal entera no: ahí están todas tus cosas. Elegí una carpeta adentro.', en: 'Not your whole home folder: all your things are in there. Choose a folder inside it.' },
   trabajo: { es: 'Esa carpeta es de trabajo de PAILA: no se comparte nunca. Elegí otra.', en: 'That is a PAILA work folder: it is never shared. Choose another.' },
   datos: { es: 'Ahí están los datos de NAPIA o de PAILA (la cuenta, la base): no se comparten. Elegí otra.', en: 'NAPIA’s or PAILA’s data is there (the account, the database): it isn’t shared. Choose another.' },
   viejo: { es: 'Este sockseek no sabe compartir: volvé a instalar PAILA para tener el de NAPIA.', en: 'This sockseek can’t share: reinstall PAILA to get NAPIA’s.' },

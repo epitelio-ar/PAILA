@@ -308,7 +308,7 @@ function decodedSeconds(bin: string, file: string): Promise<number | null> {
   return new Promise((resolve, reject) => {
     const p = lanzarFfmpeg(bin, ['-nostdin', '-hide_banner', '-threads', '1', '-i', file, '-map', '0:a:0', '-f', 'null', '-'], reject)
     let err = ''
-    p.stderr.on('data', (d) => { err = (err + d).slice(-4000) })
+    p.stderr.setEncoding('utf8').on('data', (d: string) => { err = (err + d).slice(-4000) })
     p.on('error', () => resolve(null))
     p.on('close', () => {
       const m = [...err.matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)].pop()

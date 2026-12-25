@@ -14,7 +14,7 @@ import type { FaseCarpeta, IntentoCarpeta, RunStatus, TandaEstado, TrackProgress
 import { enCarpeta } from '../apps/napia/electron/corriendo'
 import { Indicador } from '../apps/napia/ui/src/BarraLateral'
 import { ahoraFase, fraseFase } from '../apps/napia/ui/src/fase'
-import { contar } from '../apps/napia/ui/src/grupos'
+import { contar, enLaCarpeta } from '../apps/napia/ui/src/grupos'
 import { estadoBajada, hayQueReleerHistorial, type EstadoBajada } from '../apps/napia/ui/src/secciones'
 import Temas from '../apps/napia/ui/src/Temas'
 
@@ -200,7 +200,10 @@ describe('Bajando, con la carpeta a medio bajar', () => {
     expect(st([{ clave: 'los redondos|tema 2', estado: 'trucho' }]).tracks[1].detail).toMatch(/bogus/)
   })
   it('lo bajado sin revisar no ofrece «Ver en PAILA» (todavía no está en la carpeta de la lista)', () => {
-    expect(fs.readFileSync('apps/napia/ui/src/Bajada.tsx', 'utf8')).toMatch(/\(\(t\.state === 'bajado' && !t\.faltaRevisar\) \|\| t\.calidad\?\.estado === 'reemplazado'\) && status\?\.folder/)
+    expect(fs.readFileSync('apps/napia/ui/src/Bajada.tsx', 'utf8')).toMatch(/: enLaCarpeta\(t\) && status\?\.folder \?/)
+    const t = { artist: 'A', title: 'B', state: 'bajado' as const, percent: 100, detail: null, path: null, format: null }
+    // tampoco lo que bajó y todavía no se pudo pasar a la carpeta (E211)
+    expect([enLaCarpeta(t), enLaCarpeta({ ...t, faltaRevisar: true }), enLaCarpeta({ ...t, sinPasar: true }), enLaCarpeta({ ...t, state: 'fallo' })]).toEqual([true, false, false, false])
   })
 })
 

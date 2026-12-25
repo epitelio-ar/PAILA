@@ -1,10 +1,15 @@
-// Lectura de formato y tags con ffprobe.
+// Lectura de formato y tags con ffprobe. Los kbps son los del sonido: si lo que el archivo dice no cierra con lo que pesa, se
+// cuentan (core/tasa.ts).
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { textos } from '@paila/shared/idioma'
-import { sondear } from './sonda'
+import { errorLegible, sinAcceso } from './analysis/errores.textos'
+import { esMp4Partido } from './mp4-partido'
+import { SinAvance } from './sinavance'
+import { contarSonido, NoAhora, sinFfmpeg, sondear, type Sonda } from './sonda'
+import { hayQueContar, loDicho, loQueDura, loQueVale, type Contado } from './tasa'
 
 // Por qué no se pudo leer un archivo (se guarda con el tema y se ve en la tabla y la ficha). Los de ffprobe: core/sonda.ts.
 const T = textos({
@@ -77,14 +82,37 @@ export interface ProbeResult {
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : null }
 const str = (v: unknown) => (v == null || String(v).trim() === '' ? null : String(v).trim())
 
+/** ¿Es un MP4/M4A partido en pedazos? Ahí lo que la pista dice de sus kbps no vale (core/tasa.ts). */
+async function partido(j: Sonda, file: string): Promise<boolean> {
+  if (!/\bmp4\b/.test(j.format?.format_name ?? '')) return false
+  try { return await esMp4Partido(file) } catch (e) { throw new NoAhora(errorLegible((e as Error).message), e) }
+}
+
 /**
- * Lee formato y tags. Si ffprobe deja de responder, tira `SinAvance` (core/sinavance.ts): no es un error del archivo. Si lo frenó
+ * Cuenta el sonido, cuando lo que el archivo dice no alcanza (core/tasa.ts). Si no se puede por algo del momento (falta ffmpeg, se
+ * cerró solo, Windows no dejó abrir el archivo), `NoAhora`: no se devuelve un número dudoso como si fuera bueno. Si dejó de
+ * responder, `SinAvance`. Si es el archivo el que no se deja contar (ffmpeg dijo por qué), `null`.
+ */
+async function contar(file: string): Promise<Contado | null> {
+  const ffmpeg = findFfmpeg()
+  if (!ffmpeg) throw sinFfmpeg()
+  try { return await contarSonido(ffmpeg, file) } catch (e) {
+    if (e instanceof SinAvance || e instanceof NoAhora) throw e
+    if (sinAcceso((e as Error).message)) throw new NoAhora(errorLegible((e as Error).message), e)
+    return null
+  }
+}
+
+/**
+ * Lee formato y tags. Si ffprobe deja de responder, tira `SinAvance` (core/sinavance.ts): no es un error del archivo; si no se pudo leer
+ * por algo del momento, `NoAhora` (core/sonda.ts). Si lo frenó
  * PAILA (core/freno.ts), el error dice «por dentro no es…»; si no trae sonido, `SinSonido`.
  */
 export async function probe(ffprobe: string, file: string): Promise<ProbeResult> {
-  const j = await sondear(ffprobe, file, ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', '-select_streams', 'a:0'], { ffmpeg: findFfmpeg })
-  const s = (j.streams || [])[0]
+  const j = await sondear(ffprobe, file, ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams'], { ffmpeg: findFfmpeg })
+  const s = (j.streams || []).find((x) => x.codec_type === 'audio')
   if (!s) throw new SinSonido()
+  const dicho = loDicho(j, s, await partido(j, file)), contado = hayQueContar(dicho) ? await contar(file) : null
   const f = j.format || {}
   const tags: Record<string, string> = {}
   for (const src of [f.tags, s.tags]) if (src) for (const [k, v] of Object.entries(src)) tags[k.toLowerCase()] = String(v)
@@ -95,8 +123,8 @@ export async function probe(ffprobe: string, file: string): Promise<ProbeResult>
     sampleRate: num(s.sample_rate),
     bits: lossy ? null : num(s.bits_per_raw_sample) ?? num(s.bits_per_sample) ?? fmtBits[s.sample_fmt ?? ''] ?? null,
     channels: num(s.channels),
-    kbps: (() => { const b = num(s.bit_rate) ?? num(f.bit_rate); return b ? Math.round(b / 1000) : null })(),
-    duration: (() => { const d = num(s.duration) ?? num(f.duration); return d ? Math.round(d * 10) / 10 : null })(),
+    kbps: loQueVale(dicho, contado),
+    duration: (() => { const d = loQueDura(dicho, contado); return d ? Math.round(d * 10) / 10 : null })(),
     artist: str(tags.artist),
     albumArtist: str(tags.album_artist ?? tags.albumartist ?? tags['album artist']),
     title: str(tags.title),

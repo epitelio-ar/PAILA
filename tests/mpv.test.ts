@@ -1,12 +1,12 @@
 // Tests de la salida "bit perfect" (core/mpv.ts): opciones de mpv, lectura de sus salidas y de su canal de control, y mpv
 // de verdad tocando un archivo con la salida nula (sin hacer sonido) si está (apps/paila/recursos/mpv o PAILA_MPV).
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Mpv, Saltos, mpvArgs, parseDevices, parseLine, sameOut, type MpvEvent } from '@paila/core/mpv'
+import { listDevices, Mpv, Saltos, mpvArgs, parseDevices, parseLine, sameOut, type MpvEvent } from '@paila/core/mpv'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 const exe = process.env.PAILA_MPV ?? path.join(__dirname, '..', 'apps', 'paila', 'recursos', 'mpv', 'mpv.exe')
@@ -27,9 +27,11 @@ describe('mpv: opciones y lecturas', () => {
     expect(parseDevices(out)).toEqual([{ id: 'wasapi/{af0c1270-97c6-43be-8354-e47a776bf051}', label: 'Altavoz (Conexant ISST Audio)' }])
   })
 
-  it('en Mac, la salida exclusiva de CoreAudio (no la compartida)', () => {
-    const out = "List of detected audio devices:\n  'auto' (Autoselect device)\n  'coreaudio_exclusive/AppleUSBAudioEngine:Topping:D10:1:1' (D10)\n  'coreaudio/BuiltInSpeakerDevice' (MacBook Pro Speakers)\n"
-    expect(parseDevices(out)).toEqual([{ id: 'coreaudio_exclusive/AppleUSBAudioEngine:Topping:D10:1:1', label: 'D10' }])
+  it('en Mac, los aparatos que mpv lista por la salida compartida, nombrados por la exclusiva (tal cual los lista mpv 0.41)', () => {
+    const out = "List of detected audio devices:\n  'auto' (Autoselect device)\n  'coreaudio/BuiltInSpeakerDevice' (Bocinas de MacBook Pro)\n  'coreaudio/AppleUSBAudioEngine:Topping:D10:1:1' (D10)\n  'avfoundation/BuiltInSpeakerDevice' (Bocinas de MacBook Pro)\n"
+    const son = [{ id: 'coreaudio_exclusive/BuiltInSpeakerDevice', label: 'Bocinas de MacBook Pro' }, { id: 'coreaudio_exclusive/AppleUSBAudioEngine:Topping:D10:1:1', label: 'D10' }]
+    expect(parseDevices(out)).toEqual(son)
+    expect(parseDevices(out + "  'coreaudio_exclusive/BuiltInSpeakerDevice' (Bocinas de MacBook Pro)\n")).toEqual(son) // si algún mpv lista las dos, una vez
     expect(mpvArgs({ device: 'coreaudio_exclusive/x', pipe: '/tmp/p.sock', ao: 'coreaudio_exclusive' })).toContain('--ao=coreaudio_exclusive')
   })
 
@@ -188,7 +190,9 @@ describe.skipIf(!fs.existsSync(exe))('mpv de verdad (salida nula: no suena nada)
     const done = new Promise<void>((r) => { ended = r })
     const mpv = new Mpv(exe, (e) => { events.push(e); if (e.event === 'end-file') ended() }, () => {})
     try {
-      await mpv.start('auto', { ao: 'null' })
+      // la primera vez que se abre mpv en una compu nueva (GitHub): si no abre su canal, que se vea cuánto se esperó y qué llegó a hacer
+      const registro = path.join(dir, 'mpv.log'), t0 = Date.now()
+      await mpv.start('auto', { ao: 'null', registro }).catch((e: Error) => { throw new Error(`${e.message} (a los ${Date.now() - t0} ms). Dijo: ${mpv.log || 'nada'}. Su registro: ${fs.existsSync(registro) ? fs.readFileSync(registro, 'utf8').slice(-3000) : 'no llegó a escribirlo'}`) })
       await mpv.command('observe_property', 1, 'audio-params')
       await mpv.command('observe_property', 2, 'audio-out-params')
       await mpv.command('loadfile', wav, 'replace')
@@ -199,6 +203,42 @@ describe.skipIf(!fs.existsSync(exe))('mpv de verdad (salida nula: no suena nada)
       expect(events.find((e) => e.event === 'end-file')?.reason).toBe('eof')
     } finally { await mpv.stop() }
     expect(mpv.running).toBe(false)
+  }, 90_000) // la primera vez, la Mac prepara mpv antes de dejarlo correr
+
+  it.runIf(process.platform === 'darwin')('en Mac ve todos los aparatos que hay (con la lista vacía, la alta fidelidad no se podía elegir)', () => {
+    const crudo = spawnSync(exe, ['--no-config', '--audio-device=help'], { encoding: 'utf8' }).stdout.match(/'coreaudio\/[^']+'/g) ?? []
+    expect(listDevices(exe).map((d) => d.id)).toEqual(crudo.map((x) => x.slice(1, -1).replace('coreaudio/', 'coreaudio_exclusive/')))
+  }, 90_000)
+
+  it.skipIf(process.platform === 'win32')('al cerrarse no deja su canal en los temporales, tanto si lo cierra PAILA como si se muere solo; una ruta de afuera no la borra', async () => {
+    const canales = () => fs.readdirSync(dir).filter((f) => f.endsWith('.sock')), afuera = path.join(dir, 'afuera.sock')
+    vi.stubEnv('TMPDIR', dir)
+    for (const cerrar of [(m: Mpv) => m.stop(), (m: Mpv) => m.command('quit').catch(() => {})]) {
+      let murio = () => {}
+      const fin = new Promise<void>((r) => { murio = r }), mpv = new Mpv(exe, () => {}, () => murio())
+      await mpv.start('auto', { ao: 'null' })
+      expect(canales()).toHaveLength(1)
+      await cerrar(mpv); if (mpv.running) await fin
+      expect(canales()).toEqual([])
+    }
+    vi.unstubAllEnvs()
+    const mpv = new Mpv(exe, () => {}, () => {})
+    await mpv.start('auto', { ao: 'null', pipe: afuera }); await mpv.stop()
+    expect(canales()).toEqual(['afuera.sock'])
+  }, 30_000)
+
+  it('abrir y cerrar varias veces seguidas, también en pausa: nunca hay dos mpv a la vez y no queda ninguno', async () => {
+    const mpv = new Mpv(exe, () => {}, () => {}), abiertos: { exitCode: number | null; signalCode: string | null }[] = []
+    const vivos = () => abiertos.filter((p) => p.exitCode == null && p.signalCode == null).length
+    for (let i = 0; i < 5; i++) {
+      await mpv.start('auto', { ao: 'null' })
+      abiertos.push((mpv as unknown as { proc: (typeof abiertos)[0] }).proc)
+      expect(vivos()).toBe(1)
+      if (i % 2) await mpv.command('set_property', 'pause', true)
+      void mpv.stop() // nadie lo espera, como al cambiar de aparato o apagar y prender
+    }
+    await mpv.stop()
+    expect(vivos()).toBe(0)
   }, 30_000)
 
   it('si el aparato no existe, mpv no toca por otro lado: avisa con un error', async () => {

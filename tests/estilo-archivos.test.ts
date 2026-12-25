@@ -22,9 +22,11 @@ const TEMPORALES = ['asftags.ts', 'mp3fix.ts', 'tagio.ts', 'trim.ts', 'trimfile.
 /** Datos de PAILA, no la música: respaldos de la base, tapas guardadas, las imágenes de la caja de búsqueda, registros, modelos, actualizaciones (el instalador bajado y los avisos entre PAILA y NAPIA, 14/12), la mudanza. datos/: los archivos de datos de NAPIA (su temporal, lo que espera al lado y lo roto, que se renombra y no se borra; 23/12). */
 const DATOS_PROPIOS = ['backup.ts', 'coverstore.ts', 'creador.ts', 'errorlog.ts', 'mudanza.ts', 'mudanza-traer.ts', 'online/imagenes.ts', 'stems/modelo.ts', 'updates.ts', 'actualizador.ts', 'actualizar-compartido.ts', 'datos/ajustes.ts', 'datos/archivo-cuidado.ts']
 // ondafina.ts: solo poda su propio guardado de ondas de cerca (onda-fina/ en los datos de PAILA), nunca la música
+// mpv.ts: solo el canal de control (un .sock en temporales) que `start` nombró para ese mismo mpv, que él no borra al cerrarse
+const CANALES = ['mpv.ts']
 const EN_LA_APP = ['ipc/energia.ts', 'ipc/mudanza.ts', 'media.ts', 'ondafina.ts']
 
-const PERMITIDOS = [...[...MOTOR, ...TEMPORALES, ...DATOS_PROPIOS].map((f) => `packages/core/${f}`), ...EN_LA_APP.map((f) => `apps/paila/electron/${f}`)].sort()
+const PERMITIDOS = [...[...MOTOR, ...TEMPORALES, ...DATOS_PROPIOS, ...CANALES].map((f) => `packages/core/${f}`), ...EN_LA_APP.map((f) => `apps/paila/electron/${f}`)].sort()
 
 describe('borrar o renombrar archivos a mano', () => {
   it('solo lo hacen el motor, los temporales propios y los datos de PAILA; la lista no crece sin mirarlo', () => {

@@ -40,7 +40,7 @@ export interface Mundo {
   conf?: string | null
   /** Lo que hay en el archivo de la cuenta (sin esto: no existe). */
   guardada?: CuentaGuardada
-  auto?: boolean; plataforma?: string; portable?: boolean; version?: string | null; inventar?: boolean; prestada?: boolean; caja?: CajaDelSistema
+  auto?: boolean; plataforma?: string; portable?: boolean; version?: string | null; inventar?: boolean; prestada?: boolean; caja?: CajaDelSistema; tope?: number
 }
 
 export function mundo(o: Mundo = {}) {
@@ -68,7 +68,7 @@ export function mundo(o: Mundo = {}) {
     },
     auto: { leer: () => disco.auto, poner: (v) => { disco.auto = v } },
     donde: () => { disco.miradas++; return { plataforma: o.plataforma ?? 'win32', portable: !!o.portable, version: disco.version, inventar: o.inventar ?? true, prestada: !!o.prestada } },
-    azar,
+    azar, tope: o.tope,
   })
   /** Lo que ve la pantalla, como lo arma info(): lo de la config más lo de la cuenta. */
   const estado = (c: CuentaNapia) => c.estado(readConfig(disco.conf ?? ''))

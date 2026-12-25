@@ -129,7 +129,7 @@ describe('NAPIA en segundo plano', () => {
     expect(comparteAhora(compartirDe({ carpeta: 'F:\\Música' }), { ...o, existe: false })).toBe(false)
     expect(comparteAhora(compartirDe({ carpeta: 'F:\\Música' }), { ...o, exe: null })).toBe(false)
     expect(comparteAhora(compartirDe({ carpeta: 'F:\\Música' }), { ...o, version: '3.1.0-napia.5' })).toBe(false)
-    expect(comparteAhora(compartirDe({ carpeta: 'F:\\' }), o)).toBe(false)
+    expect(comparteAhora(compartirDe({ carpeta: process.platform === 'win32' ? 'F:\\' : '/Volumes/MiDisco' }), o)).toBe(false)
   })
 
   it('el servidor ya prendido sirve solo si lo que se comparte es lo mismo', () => {

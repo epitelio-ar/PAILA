@@ -162,6 +162,7 @@ describe.skipIf(process.platform !== 'win32')('un archivo que deja de responder'
 
 describe('lo que no se pudo leer a tiempo se vuelve a probar', () => {
   it('el escaneo: ni con error ni perdido; avisa y el próximo lo lee. Lo que ya estaba conserva sus datos', async () => {
+    holgado() // b y c se cuelgan de mentira; a se lee de verdad, y la primera vez que la Mac abre un ffprobe recién instalado lo revisa antes
     const m = path.join(dir, 'Escaneo'), lib = new Library(path.join(dir, 'esc.db'), ffprobe)
     fs.mkdirSync(m)
     const tema = (n: string, titulo: string) => execFileSync(ffmpeg, ['-v', 'error', '-y', '-i', wav, '-t', '2', '-metadata', `title=${titulo}`, path.join(m, n)])
@@ -222,5 +223,22 @@ describe('lo que no se pudo leer a tiempo se vuelve a probar', () => {
       vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 40 * 60_000)
       expect((await flow.evaluate(f)).decision).toBe('sin-pareja')
     } finally { vi.restoreAllMocks(); lib.close() }
+  })
+
+  it('la Bandeja: si nunca responde, deja de probarlo y lo dice; «Probar de nuevo» lo prueba', async () => {
+    const lib = new Library(path.join(dir, 'ban2.db'), ffprobe), f = path.join(dir, 'mudo.mp3')
+    fs.writeFileSync(f, 'x')
+    const flow = new InboxFlow(lib.db, new Inbox(lib.db, ffprobe, path.join(dir, 'ban-work'), ffmpeg), null as never, null as never, { ffprobe, describe: null as never, inRekordbox: () => [] })
+    const real = Date.now(), reloj = vi.spyOn(Date, 'now')
+    try {
+      colgados.add('mudo.mp3')
+      const veces = new Set<string>()
+      for (let i = 0; i < 48; i++) { vi.setSystemTime(real + i * 31 * 60_000); reloj.mockReturnValue(real + i * 31 * 60_000); veces.add((await flow.evaluate(f)).checkedAt) }
+      expect(veces.size).toBe(16)
+      expect((await flow.evaluate(f)).why).toMatch(/a tiempo.*ya no prueba cada rato/)
+      expect((await flow.evaluate(f, { force: true })).why).not.toMatch(/ya no prueba/)
+      // al abrir PAILA de nuevo se prueba otra vez: mientras tanto, lo guardado no dice que no
+      expect(new InboxFlow(lib.db, null as never, null as never, null as never, { ffprobe, describe: null as never, inRekordbox: () => [] }).cached(f)!.why).not.toMatch(/ya no prueba/)
+    } finally { colgados.clear(); vi.useRealTimers(); vi.restoreAllMocks(); lib.close() }
   })
 })

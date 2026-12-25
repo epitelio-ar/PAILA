@@ -1,7 +1,7 @@
 // Qué opciones manda la barra de arriba al aplicar (ChangesBar.tsx) y qué dice después de cómo se deshace. La casilla «Borrar definitivo» vale para lo que se aplica con el
 // botón Aplicar, haya o no una lista de cambios elegidos: antes, con lista (en Ordenar, o con cosas propuestas sin tildar), no se
 // mandaba y no se borraba nada aunque la pantalla dijera «no vuelve» (E190). «Probar de nuevo» (lo que falló) no borra nunca.
-import { vaEnOrdenar, type ApplyOptions, type ApplyResult, type PendingChange, type Visto } from '@paila/shared/types'
+import { vaEnOrdenar, type ApplyOptions, type ApplyResult, type CuentaDeAplicar, type PendingChange, type Visto } from '@paila/shared/types'
 import type { ComoDeshacer } from './Confirmar'
 import { T } from './ChangesBar.textos'
 import { bytes } from './format'
@@ -52,13 +52,31 @@ export const vaALaPapelera = (p: Pick<PendingChange, 'field'>) => p.field === 'p
  * que NO se borró nada si se canceló con «Borrar definitivo» tildado (lo que llegó a la papelera sigue ahí: nunca vienen las dos
  * cosas); y cuántos renglones no se tocaron porque la lista cambió desde que se mostró (core/lista-vista.ts). Vacío = nada que decir.
  */
-export function avisosDeAplicar(r: ApplyResult | string | null): { borrados: string; sinBorrar: string; cambiaron: string } {
-  if (r == null || typeof r === 'string') return { borrados: '', sinBorrar: '', cambiaron: '' }
+export function avisosDeAplicar(r: ApplyResult | string | null): { borrados: string; sinBorrar: string; cambiaron: string; cuenta: string } {
+  if (r == null || typeof r === 'string') return { borrados: '', sinBorrar: '', cambiaron: '', cuenta: '' }
+  const entera = cuentaEntera(r)
   return {
+    cuenta: entera ? T.cuenta(entera) : '',
     borrados: r.borrado?.deleted ? T.borrados(r.borrado.deleted, bytes(r.borrado.bytes)) : '',
     sinBorrar: r.sinBorrar ? T.sinBorrar(r.sinBorrar) : '',
-    cambiaron: r.cambiaron ? T.cambiaron(r.cambiaron) : '',
+    // con la cuenta entera, lo que cambió ya está dicho ahí, con su número
+    cambiaron: r.cambiaron && !entera ? T.cambiaron(r.cambiaron) : '',
   }
+}
+
+/**
+ * La cuenta de cómo terminó cada cambio (core/lista-vista.ts, `Cuenta`), solo si hace falta decirla: cuando «Se aplicaron N» y las
+ * fallas de abajo no explican todo lo que decía la barra. Eso pasa si algún cambio salió de la lista sin aplicarse (su tema fue a
+ * la papelera, ya estaba en su lugar, ya no se mueve), o si lo que falló no es una falla por renglón (las de abajo van por tema:
+ * dos cambios de un tema que falla se ven como «1 no se pudo»). Lo que quedó sin tocar porque se canceló no la dispara: eso ya lo
+ * dice el Aplicar cancelado, también cuando lo cancelado era un reintento.
+ */
+export function cuentaEntera(r: ApplyResult): CuentaDeAplicar | null {
+  const c = r.cuenta
+  if (!c) return null
+  // de las fallas de abajo, las que son de un renglón que falló (no las de «la lista cambió» ni las del mover que ya no va)
+  const porTema = r.failed.length - (r.cambiaron ?? 0) - c.yaNoVan
+  return c.conSuTema + c.yaEstaban + c.yaNoVan + c.destildados + c.sinExplicar > 0 || c.fallaron !== porTema ? c : null
 }
 
 /**

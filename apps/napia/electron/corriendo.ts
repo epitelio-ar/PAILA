@@ -4,7 +4,7 @@
 import type { RunStatus, TrackProgress, TrackState } from '@paila/shared/napia'
 import type { RevisionCalidad } from '@paila/shared/napia-calidad'
 import { textos } from '@paila/shared/idioma'
-import { claveTema, type TemaVivo } from '@paila/core/sockseek/disco-avance'
+import { claveTema, sinRevisarDe, type TemaVivo } from '@paila/core/sockseek/disco-avance'
 
 const T = textos({
   truchoDeCarpeta: { es: 'La copia que vino con la carpeta era trucha: se busca suelto después.', en: 'The copy that came with the folder was bogus: it is searched for on its own afterwards.' },
@@ -48,7 +48,7 @@ export const preparando = (c: { id: string | null; finished: unknown }, lista: {
  * En las cuentas (`counts`), lo bajado sin revisar va con lo que está en curso y no con lo bajado: así ningún «x de y» de avance (la
  * barra lateral, la barra de Bajando, la tanda, lo que lee PAILA) lo cuenta como hecho ni retrocede si después sale un trucho.
  */
-export function enCarpeta(v: { id: string; nombre: string; folder: string; temas: { artist: string; title: string }[]; llegaron?: string[]; yaEstaban?: string[]; vivos?: TemaVivo[]; log: string[]; fama?: RunStatus['fama'] }): RunStatus {
+export function enCarpeta(v: { id: string; nombre: string; folder: string; temas: { artist: string; title: string }[]; llegaron?: string[]; yaEstaban?: string[]; sinRevisar?: Record<string, string>; vivos?: TemaVivo[]; log: string[]; fama?: RunStatus['fama'] }): RunStatus {
   const llego = new Map<string, number>(), estaba = new Map<string, number>(), vivos = new Map<string, TemaVivo[]>()
   for (const k of v.yaEstaban ?? []) estaba.set(k, (estaba.get(k) ?? 0) + 1)
   for (const k of v.llegaron ?? []) llego.set(k, (llego.get(k) ?? 0) + 1)
@@ -56,7 +56,7 @@ export function enCarpeta(v: { id: string; nombre: string; folder: string; temas
   const tracks: TrackProgress[] = v.temas.map((r) => {
     const k = claveTema(r), fila: TrackProgress = { artist: r.artist, title: r.title, state: 'espera', percent: null, detail: null, path: null, format: null }
     if (estaba.get(k)) { estaba.set(k, estaba.get(k)! - 1); return { ...fila, state: 'yaEstaba' } }
-    if (llego.get(k)) { llego.set(k, llego.get(k)! - 1); return { ...fila, state: 'bajado' } }
+    if (llego.get(k)) { llego.set(k, llego.get(k)! - 1); const sr = sinRevisarDe(v, k); return { ...fila, state: 'bajado', ...(sr ? { calidad: sr } : {}) } }
     const x = vivos.get(k)?.shift(), a = x?.archivo
     if (!x) return fila
     if (x.estado === 'trucho' || x.estado === 'sinTema') return { ...fila, detail: x.estado === 'trucho' ? T.truchoDeCarpeta : T.sinTemaDeCarpeta }

@@ -32,7 +32,7 @@ export const llevarPreload = (ipc: IpcRenderer): LlevarApi => ({
   djExport: (a, s, ids, o) => ipc.invoke('dj:export', a, s, ids, o),
   djExportPlace: (a) => ipc.invoke('dj:place', a),
   bitPerfectInfo: () => ipc.invoke('bp:info'),
-  bitPerfectLoad: (id, d, at) => ipc.invoke('bp:load', id, d, at),
+  bitPerfectLoad: (id, d, at, p) => ipc.invoke('bp:load', id, d, at, p),
   bitPerfectPause: (p) => ipc.invoke('bp:pause', p),
   bitPerfectSeek: (s) => ipc.invoke('bp:seek', s),
   bitPerfectStop: () => ipc.invoke('bp:stop'),

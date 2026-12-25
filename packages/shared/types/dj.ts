@@ -110,4 +110,14 @@ export interface EleccionGrilla { otra: GridMethod; eligio: boolean; motivo: Mot
 export interface GrillaApi {
   grillaDe(trackId: number): Promise<GrillaVista>
   ondaFina(trackId: number): Promise<{ porSeg: number; total: Uint8Array; graves: Uint8Array; medios?: Uint8Array; agudos?: Uint8Array } | null>
+  /**
+   * Decodifica un tramo del sonido del tema, para que suene al arrastrar la onda de cerca (ui/src/platoSonido.ts): `segundos` desde
+   * `desde`, a `hz` muestras por segundo, en estéreo intercalado (izquierda, derecha, …). Devuelve con qué llave buscarlo y cuántos
+   * números tiene (dos por muestra); null si no se pudo. Vale el último pedido: el anterior se corta y da null.
+   */
+  tramo(trackId: number, desde: number, segundos: number, hz: number): Promise<{ llave: number; numeros: number } | null>
+  /** Una parte de ese tramo (se trae de a partes para no clavar la pantalla): `cuantos` números desde `desde`. null si ya lo pisó otro pedido. */
+  tramoParte(llave: number, desde: number, cuantos: number): Promise<Float32Array | null>
+  /** Ese tramo ya no se va a buscar (la onda de cerca se cerró a mitad de traerlo): que no quede guardado. */
+  tramoSoltar(llave: number): Promise<void>
 }

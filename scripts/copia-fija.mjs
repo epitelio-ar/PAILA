@@ -8,9 +8,10 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { rutaGit } from './programas.mjs'
 import { vivo } from './turnos.mjs'
 
-const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', maxBuffer: 64 << 20, timeout: 300_000, stdio: ['ignore', 'pipe', 'pipe'] }).trimEnd()
+const git = (cwd, ...a) => execFileSync(rutaGit(cwd), a, { cwd, encoding: 'utf8', maxBuffer: 64 << 20, timeout: 300_000, stdio: ['ignore', 'pipe', 'pipe'] }).trimEnd()
 const real = (p) => { try { return fs.realpathSync(p) } catch { return null } }
 const igual = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b)
 const dentro = (p, carpeta) => { const r = path.relative(carpeta, p); return igual(p, carpeta) || (!!r && !r.startsWith('..') && !path.isAbsolute(r)) }
@@ -99,8 +100,8 @@ export function soltarEnlaces(dir) {
 
 /** Pasa a la foto lo que no está commiteado en `repo` (cambios y archivos nuevos), para `--con-cambios`. */
 function pasarCambios(repo, dir) {
-  const diff = execFileSync('git', ['diff', 'HEAD', '--binary'], { cwd: repo, maxBuffer: 512 << 20, stdio: ['ignore', 'pipe', 'pipe'] })
-  if (diff.length) execFileSync('git', ['apply', '--binary', '--whitespace=nowarn', '-'], { cwd: dir, input: diff, stdio: ['pipe', 'ignore', 'pipe'] })
+  const diff = execFileSync(rutaGit(repo), ['diff', 'HEAD', '--binary'], { cwd: repo, maxBuffer: 512 << 20, stdio: ['ignore', 'pipe', 'pipe'] })
+  if (diff.length) execFileSync(rutaGit(repo), ['apply', '--binary', '--whitespace=nowarn', '-'], { cwd: dir, input: diff, stdio: ['pipe', 'ignore', 'pipe'] })
   for (const f of git(repo, 'ls-files', '--others', '--exclude-standard', '-z').split('\0').filter(Boolean)) {
     fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true })
     fs.copyFileSync(path.join(repo, f), path.join(dir, f))

@@ -31,7 +31,7 @@ const hacer = {
   'salida normal': () => { const a = new AudioFalso(); a.currentTime = 50; a.saltos = []; void a.play(); return { real: a as Motor & EventTarget, saltos: a.saltos } },
   'alta fidelidad': () => {
     const m = new MpvMotor()
-    m.load(1, 'dac', 50); m.handle({ type: 'duration', duration: 100 }); m.handle({ type: 'playing', paused: false }); m.handle({ type: 'time', time: 50, at: Date.now() })
+    m.load(1, 'dac', 50); m.handle({ type: 'duration', duration: 100 }); m.handle({ type: 'playing' }); m.handle({ type: 'time', time: 50, at: Date.now() })
     return { real: m as Motor & EventTarget, saltos: saltosMpv }
   },
 }
@@ -184,7 +184,9 @@ describe('en la app', () => {
   it('el reproductor se maneja siempre a través del freno, y la onda de cerca ya no salta por su cuenta', () => {
     const player = lee('Player.tsx')
     expect(player).toMatch(/const \{ freno, motor, alDia \} = useFreno\(\(\) => \(bpRef\.current\.active \? mpv : audio\.current\)/)
-    expect(player).toContain('onPause={() => !bp.active && alDia()}')
+    // el botón sale de lo que diga el freno (`alDia`), también cuando además se anota lo pedido (ui/src/sigueSolo.ts: tests/sigue-solo.test.ts)
+    expect(player).toContain("useSigueSolo(state === 'error', goNext, alDia)")
+    expect(player).toContain('onPause={(e) => !bp.active && pausaDelAudio(e.currentTarget)}')
     expect(lee('GrillaZoom.tsx')).toContain('{...arrastre}')
     expect(lee('GrillaZoom.tsx')).not.toContain('onSeek')
   })

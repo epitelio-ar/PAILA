@@ -22,7 +22,7 @@ import type { Db } from '@paila/core/db'
 import type { EstadoClaveAcoustid } from '@paila/shared/napia'
 import type { Ajustes } from './ajustes'
 import { pedido } from './pedidos'
-import { esElPedido } from '@paila/core/sockseek/huella'
+import { preguntar, type RespuestaAcoustid } from '@paila/core/sockseek/huella'
 import { agente } from '@paila/core/online/agente'
 
 declare const __NAPIA_ACOUSTID__: string | undefined
@@ -60,15 +60,16 @@ const userKey = () => usuario ?? dePaila.usuario
 let listo: Promise<void> = Promise.resolve()
 
 let ac: { clave: string | null; cliente: AcoustId | null } | undefined
-/** ¿AcoustID dice que el audio es ese tema? null: sin clave, sin internet o no lo conoce. */
-export async function reconocer(huella: string, duracion: number, fila: { artist: string; title: string }): Promise<boolean | null> {
+/** ¿AcoustID dice que el audio es ese tema? null: sin clave, sin internet o no lo conoce. `anotar` recibe lo que contestó (va a los apuntes: ipc.ts). */
+export async function reconocer(huella: string, duracion: number, fila: { artist: string; title: string }, anotar?: (r: RespuestaAcoustid) => void): Promise<boolean | null> {
   await listo
   // NAPIA abierta desde antes del 1/1/2027: desde ahí, sin la personal, no se pregunta (claveParaBuscar da null)
   const k = claveParaBuscar(appKey(), userKey())
   const marca = k ? JSON.stringify(k) : null
   if (ac?.clave !== marca) ac = { clave: marca, cliente: k ? new AcoustId(k, agente('NAPIA', app.getVersion())) : null }
   if (!ac.cliente) return null
-  return esElPedido(await ac.cliente.lookup(huella, duracion), fila.artist, fila.title)
+  const cliente = ac.cliente
+  return preguntar(() => cliente.lookup(huella, duracion), fila, anotar)
 }
 
 type Guardado = { acoustidUsuario?: string | null }

@@ -258,7 +258,7 @@ export function PlaylistBar({ node, selectedInList, onPlay, onRename, onDelete, 
             {lista && selectedInList && (<span className="pl-elegido">
               <Boton variant="ghost" size="sm" onClick={() => onMove(-1)} title={T.subeTip}>↑</Boton>
               <Boton variant="ghost" size="sm" onClick={() => onMove(1)} title={T.bajaTip}>↓</Boton>
-              <Boton variant="ghost" size="sm" onClick={onRemoveTracks} title={T.sacarTip}>{T.sacar}</Boton>
+              <Boton variant="ghost" size="sm" onClick={onRemoveTracks} title={`${T.sacarTip} ${T.borrarDeshacer}`}>{T.sacar}</Boton>
             </span>)}
           </div>
         </div>

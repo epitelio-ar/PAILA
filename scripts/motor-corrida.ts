@@ -251,7 +251,7 @@ async function paso() {
   const db = new DatabaseSync(dbFile, { readOnly: true })
   const before = count0(db, PROGRESO)
   const child = spawn(process.execPath, ['scripts/run-ts.mjs', 'scripts/motor-corrida.ts', 'hijo', '--datos', datos, '--que', que], { stdio: ['ignore', 'pipe', 'inherit'] })
-  child.stdout.on('data', (d) => process.stdout.write(`  [hijo] ${d}`))
+  child.stdout.setEncoding('utf8').on('data', (d: string) => process.stdout.write(`  [hijo] ${d}`))
   const t0 = Date.now()
   let killed = false
   await new Promise<void>((resolve) => {

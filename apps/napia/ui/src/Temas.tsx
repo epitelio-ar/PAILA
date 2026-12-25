@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Boton, Caja, Cifra, FilaEstado, Icon, Info } from '@paila/diseno'
 import type { IntentoCarpeta, RunStatus, TrackProgress } from '@paila/shared/napia'
 import { cant, textos } from '@paila/shared/idioma'
+import { faltaPasar } from '@paila/shared/napia-en-curso'
 import { estadoDeTema, TIP, n } from './textos'
 import { filaCalidad } from './Calidad'
 import { subAnuncio } from './Fuentes'
@@ -24,8 +25,8 @@ const T = textos({
   enCurso: { es: 'en curso', en: 'in progress' },
   // en qué anda cada uno de los que están en curso, debajo del número (E208)
   haciendo: {
-    es: (c: Record<Haciendo, number>) => [c.bajando && `${n(c.bajando)} bajando`, c.cola && `${n(c.cola)} en cola`, c.buscando && `${n(c.buscando)} buscando`, c.revisando && `${n(c.revisando)} revisando`].filter(Boolean).join(' · '),
-    en: (c: Record<Haciendo, number>) => [c.bajando && `${n(c.bajando)} downloading`, c.cola && `${n(c.cola)} queued`, c.buscando && `${n(c.buscando)} searching`, c.revisando && `${n(c.revisando)} checking`].filter(Boolean).join(' · '),
+    es: (c: Record<Haciendo, number>) => [c.bajando && `${n(c.bajando)} bajando`, c.cola && `${n(c.cola)} en cola`, c.buscando && `${n(c.buscando)} buscando`, c.revisando && `${n(c.revisando)} revisando`, c.pasando && `${n(c.pasando)} sin pasar a tu carpeta`].filter(Boolean).join(' · '),
+    en: (c: Record<Haciendo, number>) => [c.bajando && `${n(c.bajando)} downloading`, c.cola && `${n(c.cola)} queued`, c.buscando && `${n(c.buscando)} searching`, c.revisando && `${n(c.revisando)} checking`, c.pasando && `${n(c.pasando)} not in your folder yet`].filter(Boolean).join(' · '),
   },
   enEspera: { es: 'esperando para seguir', en: 'waiting to continue' },
   porBajar: { es: 'por bajar', en: 'to download' },
@@ -64,6 +65,17 @@ const T = textos({
     en: 'They were downloaded with the whole folder, but their quality has not been checked yet and they have not been moved to the list: that happens when the folder finishes downloading. Only then do they count as “arrived” (or get discarded, if they were bogus).',
   },
   filaSinRevisar: { es: 'Bajado, falta revisar', en: 'Downloaded, not checked' },
+  // bajó y sirve, pero el archivo todavía no está en la carpeta de la lista (E211)
+  filaSinPasar: { es: 'Bajado, falta pasarlo', en: 'Downloaded, not moved yet' },
+  filaSinPasarSub: {
+    es: 'No se pudo pasar a tu carpeta: el archivo está en uso, o el disco está lleno o desconectado. NAPIA sigue probando.',
+    en: "It couldn't be moved to your folder: the file is in use, or the disk is full or disconnected. NAPIA keeps trying.",
+  },
+  sinPoderRevisar: { es: (x: string, k: number) => `${x} ${k === 1 ? 'llegó sin poder revisarse' : 'llegaron sin poder revisarse'}`, en: (x: string) => `${x} couldn't be checked` },
+  sinPoderRevisarTip: {
+    es: 'Llegaron, pero NAPIA no pudo revisar su calidad (el archivo no se dejó abrir o está dañado): cada uno dice por qué. Miralos en PAILA antes de usarlos.',
+    en: "They arrived, but NAPIA couldn't check their quality (the file wouldn't open or is damaged): each one says why. Look at them in PAILA before using them.",
+  },
   filaSinRevisarSub: { es: 'Se revisa y pasa a la lista cuando termina de bajar la carpeta', en: 'It is checked and moved to the list when the folder finishes downloading' },
   carpetaTrajo: { es: (l: string, d: string) => `La carpeta entera trajo ${l} de ${d}; lo demás va tema por tema.`, en: (l: string, d: string) => `The whole folder brought ${l} of ${d}; the rest goes track by track.` },
   // no queda nada de la lista para ir a buscar tema por tema
@@ -130,6 +142,7 @@ export default function Temas({ status, running, carpeta, esDisco, accionDe, onR
   useEffect(() => { if (vacia) setFiltro('todos') }, [vacia])
   const yaEstaban = tracks.filter((t) => t.state === 'yaEstaba' && grupoDe(t) === 'listo').length
   const esperan = tracks.filter(truchoEsperando).length
+  const sinRevisar = tracks.filter((t) => grupoDe(t) === 'listo' && t.calidad?.estado === 'sinRevisar').length
   const todas = filtrar(tracks, filtro)
   const { desde, filas, foco } = ventana(todas, MAX_FILAS)
   const cajaRef = useRef<HTMLDivElement>(null)
@@ -143,6 +156,7 @@ export default function Temas({ status, running, carpeta, esDisco, accionDe, onR
   const fila = (t: TrackProgress, i: number) => {
     // bajó con la carpeta entera y falta revisarlo: no dice «Llegó»
     if (t.faltaRevisar && !enRevision(t)) return <FilaEstado key={desde + i} tone="info" estado={T.filaSinRevisar} titulo={nombre(t)} sub={T.filaSinRevisarSub} accion={accionDe(t)} />
+    if (faltaPasar(t)) return <FilaEstado key={desde + i} tone="atencion" estado={T.filaSinPasar} titulo={nombre(t)} sub={T.filaSinPasarSub} accion={accionDe(t)} />
     const k = filaCalidad(t), e = estadoDeTema(t)
     return <FilaEstado key={desde + i} tone={k?.tone ?? e.tone} estado={k?.label ?? (status.preparando && t.state === 'espera' ? T.preparando : e.label)} activo={k?.activo || t.state === 'buscando' || t.state === 'bajando'}
       titulo={nombre(t)} sub={t.detail ?? (k?.sub || subAnuncio(t) || e.sub || t.format) ?? undefined} avance={e.llegando ? t.percent : null}
@@ -163,7 +177,7 @@ export default function Temas({ status, running, carpeta, esDisco, accionDe, onR
         {cifra('curso', c.curso, T.enCurso, c.curso ? 'acento' : 'neutro', { sub: c.curso ? T.haciendo(haciendo(tracks)) : running && !status.preparando && c.espera ? T.enEspera : undefined })}
         {cifra('espera', c.espera, running ? T.porBajar : T.sinTerminar, 'neutro')}
         {conRevisar && cifra('revisar', c.revisar, T.sinRevisar(c.revisar), c.revisar ? 'info' : 'neutro', { info: T.sinRevisarTip })}
-        {cifra('listo', c.listo, T.llegaron(c.listo), 'ok', yaEstaban ? { sub: <>{T.yaEstaban(n(yaEstaban), yaEstaban)}<Info tip={T.yaEstabanTip} /></> } : undefined)}
+        {cifra('listo', c.listo, T.llegaron(c.listo), 'ok', yaEstaban || sinRevisar ? { sub: <>{!!yaEstaban && <>{T.yaEstaban(n(yaEstaban), yaEstaban)}<Info tip={T.yaEstabanTip} /></>}{!!yaEstaban && !!sinRevisar && ' · '}{!!sinRevisar && <>{T.sinPoderRevisar(n(sinRevisar), sinRevisar)}<Info tip={T.sinPoderRevisarTip} /></>}</> } : undefined)}
         {cifra('falta', c.falta, T.noConseguidos(c.falta), c.falta ? 'atencion' : 'neutro', { info: c.falta ? faltaInfo : undefined, sub: esperan ? <>{T.vuelven(n(esperan))}<Info tip={T.todaviaTip} /></> : undefined })}
       </div>
       {sacados > 0 && <div className="muted small" style={{ margin: 'var(--sp-1) 0' }}>{T.sacados(n(sacados), sacados)}</div>}

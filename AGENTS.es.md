@@ -48,7 +48,7 @@ npm run test:rapido           # todos los tests menos los pesados (tests/pesados
 npm test                      # todos los tests; incluye las reglas de estilo (tests/estilo.test.ts) y las de licencias
 npm run build                 # arma NAPIA y PAILA
 npm run corpus                # laboratorio de archivos difíciles (antes de unir cambios en packages/core)
-npm run verificar             # todo junto y en orden: tipos, armado, tests rápidos, tests pesados y laboratorio (-- --rapido: el laboratorio rápido)
+npm run verificar             # todo junto y en orden: señas de programas que arrancan solos (scripts/senas.mjs), tipos, armado, tests rápidos, tests pesados y laboratorio (-- --rapido: el laboratorio rápido)
                               # si los tests rápidos fallan, corta ahí. Un test nuevo que usa ffmpeg se anota en tests/pesados.ts (tests/pesados.test.ts lo pide)
                               # corre sobre una foto del último commit: lo no commiteado no entra (-- --con-cambios lo suma; -- --aca, en la carpeta misma)
                               # si ese mismo código (árbol de git) ya pasó en los últimos 3 días, no lo repite; -- --de-nuevo lo fuerza
@@ -63,7 +63,9 @@ npm run version:subir -- X.Y.Z # sube la versión de PAILA y NAPIA (antes, su en
 npm run dist                  # instalador y portable en apps/paila/dist (no publica nada)
 npm run licencias             # rearma AVISOS-DE-TERCEROS.txt y docs/licencias.md
 ```
-npm solo corre los scripts de instalación aprobados en `allowScripts` de `package.json`.
+npm corre solo los scripts de instalación aprobados en `allowScripts` de `package.json`: con uno sin decidir, `npm install` y `npm ci` frenan (`.npmrc`). Una dependencia nueva que trae uno se mira y se anota ahí en `true` o `false`. Al elegir versiones, npm espera 7 días desde que salieron (menos Electron). Hace falta npm 11.17 o más (`npm -v`): uno más viejo no conoce estos frenos, no avisa y corre los instaladores igual. Para un arreglo urgente que no puede esperar los 7 días, solo esa pieza: `npm install pieza@versión --min-release-age-exclude=pieza`; si viene adentro de otra, `npm update pieza --min-release-age-exclude=pieza`. `npm audit fix` no saltea la espera.
+
+Antes de abrir o probar un proyecto que no es de fiar (un cambio ajeno, por ejemplo), buscale señas con `node scripts/senas.mjs` y no con `npm run`: npm lee el `.npmrc` del proyecto y corre los `pre…` de `package.json` antes de que el control empiece. En Windows, desde PowerShell o desde otra carpeta con la ruta entera: la consola vieja (`cmd`) corre primero un `node.exe` que esté en la carpeta.
 
 Abrir la app armada: `node_modules/electron/dist/electron.exe apps/paila`.
 
@@ -104,6 +106,7 @@ Lo revisa `tests/estilo.test.ts` en cada `npm test`:
 Además:
 - Las migraciones de la base (`packages/core/migrations.ts`) se agregan al final, nunca se editan las viejas.
 - Las rutas relativas se guardan con `/`.
+- El texto que escribe un programa de afuera (ffmpeg, mpv, sockseek) se lee con `setEncoding('utf8')`: llega de a pedazos, y uno puede cortar una letra con acento al medio (lo revisa `tests/texto-por-pedazos.test.ts`).
 - Los textos de la interfaz están en castellano rioplatense, simple. Cada término técnico lleva una explicación corta (ⓘ, componente `Info`). Pensá en cualquiera con mucha música, no solo en DJs.
 - Comentarios y nombres siguen el estilo del archivo que estás tocando.
 

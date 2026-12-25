@@ -110,7 +110,7 @@ export default function Inbox({ dropped, onClearDropped, onReplace, soloDe, onVe
         </p>
       )}
       {!st?.folder && !dropShown.length && <PantallaVacia imagen={logo} titulo={T.vacioTitulo} accion={<Boton onClick={pick}>{T.elegirCarpeta}</Boton>}>{T.vacio}</PantallaVacia>}
-      {st?.error && <p className="warn-inline"><Icon name="alert" size={13} className="ic-inline" /> {st.error}</p>}
+      {st?.error && <p className="warn-inline"><Icon name="alert" size={13} className="ic-inline" /> {st.error}{st.dejado && <> <Boton variant="ghost" size="sm" onClick={async () => setSt(await window.paila.inboxRescan())}>{T.probarDeNuevo}</Boton></>}</p>}
 
       {st?.folder && (
         <div className="row">

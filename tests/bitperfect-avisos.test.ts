@@ -1,44 +1,44 @@
 // Lo que el proceso principal (electron/bitperfect.ts) le avisa a la pantalla de lo que suena por mpv, y en qué orden le pide las cosas a
-// mpv: pocos avisos y con la hora, si está en pausa, y que ningún salto se pierda ni llegue tarde. Mpv es de mentira. Lo que hace la
-// pantalla con esos avisos: tests/reloj-mpv.test.ts.
+// mpv: pocos avisos y con la hora, que ningún salto se pierda ni llegue tarde, y que la pausa sea la que pidió la pantalla. Las fallas (de
+// la salida o del tema), las cargas y los finales: tests/bitperfect-fallas.test.ts. Mpv es de mentira (tests/mpv-de-mentira.ts); con el
+// de verdad: tests/bitperfect-mpv.test.ts. Lo que hace la pantalla con esos avisos: tests/reloj-mpv.test.ts y tests/mpv-motor.test.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BitPerfectEvent } from '@paila/shared/types'
-import type { MpvEvent } from '@paila/core/mpv'
 
-const mpv = vi.hoisted(() => ({ aviso: null as null | ((e: MpvEvent) => void), pedidos: [] as unknown[][] }))
 vi.mock('electron', () => ({ app: { isPackaged: false } }))
 vi.mock('../apps/paila/electron/pedidos', () => ({ pedido: (canal: string, fn: (...a: unknown[]) => unknown) => { canales.set(canal, fn) } }))
-vi.mock('@paila/core/mpv', async (real) => ({
-  ...(await real<typeof import('@paila/core/mpv')>()),
-  listDevicesLuego: async () => [{ id: 'dac', label: 'DAC' }, { id: 'otro-dac', label: 'Otro' }],
-  Mpv: class { running = false; constructor(_e: string, f: (e: MpvEvent) => void) { mpv.aviso = f } async start() { this.running = true } async stop() { this.running = false } async command(...a: unknown[]) { mpv.pedidos.push(a) } },
-}))
+vi.mock('@paila/core/mpv', async (real) => {
+  const m = await import('./mpv-de-mentira')
+  return { ...(await real<typeof import('@paila/core/mpv')>()), listDevicesLuego: m.listDevicesLuego, Mpv: m.MpvDeMentira }
+})
 const canales = new Map<string, (...a: unknown[]) => unknown>()
 
 import { registerBitPerfect } from '../apps/paila/electron/bitperfect'
+import { deCero, mpv, pide, prop, tick } from './mpv-de-mentira'
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['performance', 'Date', 'setTimeout', 'clearTimeout'] }) })
 afterEach(() => { vi.useRealTimers() })
 const pasa = (ms: number) => vi.advanceTimersByTime(ms)
 
 describe('lo que manda el proceso principal', () => {
-  const prop = (name: string, data: unknown) => mpv.aviso!({ event: 'property-change', name, data })
-  const tick = () => Promise.resolve()
   let mandado: BitPerfectEvent[]
   let ctx: { soltarReproductor?: () => Promise<unknown> }
+  const cargar = (...a: unknown[]) => canales.get('bp:load')!(pide, ...a) as Promise<void>
+  const faltan = new Set<number>()
   const lugares = () => mandado.flatMap((e) => (e.type === 'time' ? [e.time] : []))
+  // PAILA recién abierta, con el tema 1 sonando por el aparato «dac»
   beforeEach(async () => {
-    mandado = []; mpv.pedidos = []; canales.clear()
-    ctx = { win: () => ({ webContents: { send: (_c: string, e: BitPerfectEvent) => mandado.push(e) } }), lib: { trackPath: () => __filename } } as never
+    mandado = []; canales.clear(); faltan.clear(); deCero()
+    ctx = { win: () => ({ webContents: { send: (_c: string, e: BitPerfectEvent) => mandado.push(e) } }), lib: { trackPath: (id: number) => (faltan.has(id) ? null : __filename) } } as never
     process.env.PAILA_MPV = __filename
     registerBitPerfect(ctx as never)
-    await canales.get('bp:load')!(null, 1, 'dac')
+    await cargar(1, 'dac')
     prop('time-pos', 0); mpv.aviso!({ event: 'playback-restart' }); prop('core-idle', false)
   })
   afterEach(() => { delete process.env.PAILA_MPV })
 
   it('le pide a mpv que avise si está sonando de verdad (sin eso el reloj no arranca nunca)', async () => {
-    await canales.get('bp:load')!(null, 1, 'otro-dac')
+    await canales.get('bp:load')!(pide, 1, 'otro-dac')
     expect(mpv.pedidos.filter((p) => p[0] === 'observe_property').map((p) => p[2])).toEqual(expect.arrayContaining(['time-pos', 'pause', 'core-idle']))
   })
   it('no manda más avisos que antes mientras suena, y cada uno dice a qué hora salió', async () => {
@@ -50,7 +50,7 @@ describe('lo que manda el proceso principal', () => {
   it('dice cuándo deja de sonar y, al seguir, avisa el lugar apenas lo sabe', async () => {
     prop('time-pos', 1); await tick(); mandado = []
     prop('pause', true); prop('core-idle', true); await tick()
-    expect(mandado).toEqual([{ type: 'pause', paused: true }, { type: 'running', running: false, at: Date.now() }])
+    expect(mandado).toEqual([{ type: 'running', running: false, at: Date.now() }])
     prop('pause', false); prop('core-idle', false); mandado = []
     prop('time-pos', 1.05); await tick()
     expect(lugares()).toEqual([1.05])
@@ -63,7 +63,7 @@ describe('lo que manda el proceso principal', () => {
   })
   it('soltar un tema recién cargado lo retoma desde donde se cargó, no desde el lugar del anterior', async () => {
     prop('time-pos', 80); await tick()
-    await canales.get('bp:load')!(null, 2, 'dac', 7); mpv.pedidos = []
+    await canales.get('bp:load')!(pide, 2, 'dac', 7); mpv.pedidos = []
     await (await ctx.soltarReproductor!() as () => Promise<void>)()
     expect(mpv.pedidos.find((p) => p[0] === 'loadfile')?.[4]).toBe('start=7')
   })
@@ -73,20 +73,17 @@ describe('lo que manda el proceso principal', () => {
     expect(lugares()).toEqual([1.1, 1.15])
   })
   it('un salto pedido mientras mpv arranca espera a que el tema cargue (antes se perdía y la onda mostraba un lugar que no sonaba)', async () => {
-    const carga = canales.get('bp:load')!(null, 2, 'otro-dac') as Promise<void>
+    const carga = canales.get('bp:load')!(pide, 2, 'otro-dac') as Promise<void>
     canales.get('bp:seek')!(null, 40); mpv.pedidos = []
     await carga
     pasa(500); expect(mpv.pedidos.some((p) => p[0] === 'seek')).toBe(false)
     mpv.aviso!({ event: 'file-loaded' }); pasa(500)
     expect(mpv.pedidos.filter((p) => p[0] === 'seek')).toEqual([['seek', 40, 'absolute']])
   })
-  it('al terminar un salto dice si está en pausa', () => {
-    prop('pause', true); mandado = []
-    mpv.aviso!({ event: 'playback-restart' })
-    expect(mandado[0]).toEqual({ type: 'playing', paused: true })
-    prop('pause', false); mandado = []
-    mpv.aviso!({ event: 'playback-restart' })
-    expect(mandado[0]).toEqual({ type: 'playing', paused: false })
+  it('la pausa la dice la pantalla: lo que mpv repite no vuelve (el eco de un pedido viejo llegaba después de uno nuevo y lo daba vuelta)', () => {
+    mandado = []
+    prop('pause', true); mpv.aviso!({ event: 'playback-restart' }); prop('pause', false); mpv.aviso!({ event: 'playback-restart' })
+    expect(mandado.filter((e) => e.type !== 'time')).toEqual([{ type: 'playing' }, { type: 'playing' }])
   })
   it('saltar en pausa y seguir enseguida: primero el salto (si no, se oía un instante del lugar viejo); pausar no lo apura', () => {
     canales.get('bp:pause')!(null, true); mpv.pedidos = []
@@ -118,7 +115,7 @@ describe('lo que manda el proceso principal', () => {
   it('PAILA cambia archivos y en el medio ponen otro tema: suena el nuevo, el de antes no vuelve', async () => {
     canales.get('bp:pause')!(null, true); prop('pause', true)
     const volver = await ctx.soltarReproductor!() as () => Promise<void>
-    await canales.get('bp:load')!(null, 2, 'dac')
+    await canales.get('bp:load')!(pide, 2, 'dac')
     const antes = mpv.pedidos.length
     await volver()
     expect(mpv.pedidos.length).toBe(antes)

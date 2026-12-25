@@ -16,14 +16,14 @@ import { T } from './Bajada.textos'
 import { ResumenCalidad, TC } from './Calidad'
 import { ResumenFuentes } from './Fuentes'
 import { espacioTanda } from './espacio'
-import { FILTRO, falsa } from './grupos'
+import { FILTRO, enLaCarpeta, falsa } from './grupos'
 import { ahoraFase } from './fase'
 import Temas from './Temas'
 
 /** Cómo se lleva un tema que no se bajó a «Buscar de otra forma». */
-const faltaDe = (t: TrackProgress): Pick<ParaReintentar['faltan'][number], 'estado' | 'detalle'> => t.calidad?.estado === 'sinMejor'
-  ? { estado: 'sinMejor', detalle: TC.sinMejorSub(t.calidad.tuya?.que ?? t.calidad.tuya?.nota ?? '') }
-  : falsa(t) ? { estado: 'soloFalsa', detalle: t.calidad?.motivo === 'noEsMusica' ? TC.soloNoMusicaSub : TC.soloFalsaSub } : { estado: t.state as 'noEncontrado' | 'fallo', detalle: t.detail }
+const faltaDe = (t: TrackProgress): Pick<ParaReintentar['faltan'][number], 'estado' | 'detalle' | 'motivo'> => t.calidad?.estado === 'sinMejor'
+  ? { estado: 'sinMejor', detalle: TC.sinMejorSub(t.calidad.tuya?.que ?? t.calidad.tuya?.nota ?? '', t.calidad.motivo === 'otraVersion' ? t.calidad.otra ?? '' : null) }
+  : falsa(t) ? { estado: 'soloFalsa', detalle: t.calidad?.motivo === 'noEsMusica' ? TC.soloNoMusicaSub : t.calidad?.motivo === 'otraVersion' ? TC.soloOtraSub(t.calidad.otra ?? '') : TC.soloFalsaSub, ...(t.calidad?.motivo ? { motivo: t.calidad.motivo } : {}) } : { estado: t.state as 'noEncontrado' | 'fallo', detalle: t.detail }
 
 interface Props {
   tanda: TandaEstado
@@ -87,7 +87,9 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
   const faltan = faltanTemas.length
   // «no se pudieron bajar» cuenta también las que llegaron truchas o no eran mejores: con «no se encontraron» suma lo de la pestaña «No se bajaron»
   const noSePudo = faltan - (c?.noEncontrado ?? 0)
-  const conseguidos = c ? bajados + c.yaEstaba : 0
+  // los «ya estaban» también salen de las filas, con la misma regla que lo bajado: uno que no pasó a tu carpeta o no servía no es conseguido
+  const yaEstaban = tracks.filter((t) => t.state === 'yaEstaba' && FILTRO.listos(t)).length
+  const conseguidos = c ? bajados + yaEstaban : 0
   const fin = status?.finished
   const terminoBien = !!fin && !fin.cancelled && !status?.problem
   // no se conectó con nadie o el router se trabó: no se festeja ni se dice "cortes normales"
@@ -104,7 +106,7 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
   const accionDe = (t: TrackProgress) => t.calidad?.tuya && t.calidad.estado !== 'reemplazado'
     ? <Boton size="sm" variant="ghost" onClick={() => void window.napia.verEnPaila('', `${t.artist} ${t.title}`)} title={T.verTuyaTip}>{T.verTuya}</Boton>
     : FILTRO.faltan(t) ? <Boton size="sm" variant="ghost" onClick={() => reintentar([t])} title={T.otraBusquedaTip}>{T.otraFormaUno}</Boton>
-      : ((t.state === 'bajado' && !t.faltaRevisar) || t.calidad?.estado === 'reemplazado') && status?.folder ? <Boton size="sm" variant="ghost" onClick={() => void window.napia.verEnPaila(status.folder!)} title={T.verBajadoTip}>{T.verBajado}</Boton> : null
+      : enLaCarpeta(t) && status?.folder ? <Boton size="sm" variant="ghost" onClick={() => void window.napia.verEnPaila(status.folder!)} title={T.verBajadoTip}>{T.verBajado}</Boton> : null
   // la tanda: varias listas o una que ya pasó. El total suma lo terminado, lo que está bajando y lo que espera
   const enTanda = items.length > 1
   const vivo = status?.running ? status : null
@@ -174,7 +176,7 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
             <ResumenFuentes fama={status.fama} />
             {status.peerErrors > 0 && !sinConexion && <p className="muted small">{T.cortesNormales(n(status.peerErrors))}<Info tip={TIP.cortes} /></p>}
             {terminoBien && conseguidos > 0 && !tandaTermino && (
-              <Festejo imagen={logo} titulo={T.festejo(bajados, c.yaEstaba)}
+              <Festejo imagen={logo} titulo={T.festejo(bajados, yaEstaban)}
                 acciones={<>
                   {/* lo resaltado es ver lo bajado en PAILA, no abrirla sin más (el autor, 04/12) */}
                   {status.folder && <Boton onClick={() => onVerEnPaila(status.folder!)} title={T.verEnPailaTip}>{T.verEnPaila}</Boton>}

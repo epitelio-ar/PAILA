@@ -9,7 +9,7 @@ import path from 'node:path'
 import { imageInfo, side, type CoverStore } from './coverstore'
 import { num, textos } from '@paila/shared/idioma'
 import { reemplazarEsperando, versionArchivo } from './reemplazar'
-import { moveNoClobber } from './safefs'
+import { moveNoClobber, sacarTemporal } from './safefs'
 
 // lo que se ve en Cambios pendientes y el Historial, y por qué no se pudo (el nombre "cover.jpg" no cambia)
 const T = textos({
@@ -108,7 +108,7 @@ async function escribirTapa(trackPath: string, value: string | null, store: Cove
       if (coverFile) sacada = aPapelera(coverFile) // la que había, a la papelera; si la nueva no entra, vuelve a su lugar
       await reemplazarEsperando(tmp, file, versionArchivo(file))
     } catch (e) {
-      fs.rmSync(tmp, { force: true })
+      sacarTemporal(tmp, 'poner la tapa de una carpeta')
       try { if (sacada && !fs.existsSync(file)) moveNoClobber(sacada, file) } catch { /* queda en la papelera */ }
       throw e
     }

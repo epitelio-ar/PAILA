@@ -48,7 +48,7 @@ npm run test:rapido           # every test except the heavy ones (tests/pesados.
 npm test                      # every test; includes the style rules (tests/estilo.test.ts) and the license rules
 npm run build                 # builds NAPIA and PAILA
 npm run corpus                # lab of tricky files (before merging changes in packages/core)
-npm run verificar             # everything together and in order: types, build, quick tests, heavy tests and lab (-- --rapido: the quick lab)
+npm run verificar             # everything together and in order: signs of programs that start by themselves (scripts/senas.mjs), types, build, quick tests, heavy tests and lab (-- --rapido: the quick lab)
                               # if the quick tests fail, it stops there. A new test that uses ffmpeg goes in tests/pesados.ts (tests/pesados.test.ts asks for it)
                               # runs on a snapshot of the last commit: uncommitted changes are left out (-- --con-cambios adds them; -- --aca, in the folder itself)
                               # if the same code (git tree) already passed in the last 3 days, it isn't repeated; -- --de-nuevo forces it
@@ -63,7 +63,9 @@ npm run version:subir -- X.Y.Z # bumps the version of PAILA and NAPIA (first, it
 npm run dist                  # installer and portable in apps/paila/dist (publishes nothing)
 npm run licencias             # rebuilds AVISOS-DE-TERCEROS.txt and docs/licencias.md
 ```
-npm only runs the install scripts approved in `allowScripts` in `package.json`.
+npm only runs the install scripts approved in `allowScripts` in `package.json`: with an undecided one, `npm install` and `npm ci` stop (`.npmrc`). A new dependency that brings one is looked at and written there as `true` or `false`. When picking versions, npm waits 7 days after their release (except Electron). This needs npm 11.17 or later (`npm -v`): an older one doesn't know these brakes, doesn't say so and runs the installers anyway. For an urgent fix that can't wait the 7 days, only for that package: `npm install package@version --min-release-age-exclude=package`; if it comes inside another one, `npm update package --min-release-age-exclude=package`. `npm audit fix` doesn't skip the wait.
+
+Before opening or testing a project you don't trust (someone else's change, for example), look for signs in it with `node scripts/senas.mjs`, not with `npm run`: npm reads the project's `.npmrc` and runs the `pre…` scripts in `package.json` before the check even starts. On Windows, do it from PowerShell, or from another folder with the full path: the old console (`cmd`) runs a `node.exe` sitting in the folder first.
 
 Open the built app: `node_modules/electron/dist/electron.exe apps/paila`.
 
@@ -105,6 +107,7 @@ Variables for development and testing:
 Also:
 - Database migrations (`packages/core/migrations.ts`) are added at the end; old ones are never edited.
 - Relative paths are stored with `/`.
+- Text written by an outside program (ffmpeg, mpv, sockseek) is read with `setEncoding('utf8')`: it arrives in chunks, and one can cut an accented letter in half (`tests/texto-por-pedazos.test.ts` checks it).
 - The interface texts are in simple Rioplatense Spanish and in equally simple English. Every technical term gets a short explanation (ⓘ, the `Info` component). Think of anyone with a lot of music, not only DJs.
 - Comments and names follow the style of the file you're touching (in Spanish).
 

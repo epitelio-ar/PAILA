@@ -39,14 +39,30 @@ export function moveNoClobber(from: string, to: string) {
 
 /**
  * Saca un archivo (o carpeta) de trabajo de PAILA. Si no se deja (un programa colgado lo tiene tomado), lo anota y devuelve false en vez
- * de tirar: se llama cuando algo ya falló, y el motivo que importa es ese. Quien llama deja algo que lo saque después.
+ * de tirar: se llama cuando algo ya falló, y el motivo que importa es ese. Quien llama deja algo que lo saque después. `insistir`: cuántas
+ * veces más, para lo recién escrito que el antivirus tiene un instante. Lo cuida tests/temporales.test.ts.
  */
-export function sacarTemporal(p: string, donde: string): boolean {
-  try { fs.rmSync(p, { recursive: true, force: true }); return true } catch (e) { anotarFalla(`${donde}: sacar un archivo a medio hacer`, e); return false }
+export function sacarTemporal(p: string, donde: string, insistir = 0): boolean {
+  try { fs.rmSync(p, { recursive: true, force: true, maxRetries: insistir }); return true } catch (e) { anotarFalla(`${donde}: sacar un archivo a medio hacer`, e); return false }
 }
 
 /** ¿Falló porque otro programa lo tiene tomado? (Windows no lo deja mover, cambiar ni borrar.) Se arregla solo cuando lo suelta. */
 export const estaTomado = (e: unknown) => ['EBUSY', 'EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException)?.code ?? '')
+
+/**
+ * ¿Windows dejaría mover este archivo ahora? Se lo renombra a su mismo nombre, que no cambia nada, ni la fecha (medido el 24/12): si otro
+ * programa lo tiene abierto da EBUSY, y si no hay permiso, EPERM. Abrirlo no alcanza: muchos programas dejan leer pero no mover. Solo después de
+ * que algo falló, para saber por qué o si ya se soltó (causas.ts, reintento.ts). Va con el nombre tal como está en el disco: con otras mayúsculas
+ * Windows sí lo cambiaría. Una carpeta está tomada si algo de adentro lo está; un enlace no se prueba ('no').
+ */
+export function pruebaMover(p: string): 'libre' | 'tomado' | 'no' {
+  try {
+    if (fs.lstatSync(p).isSymbolicLink()) return 'no'
+    const como = path.join(path.dirname(p), path.basename(fs.realpathSync.native(p)))
+    fs.renameSync(como, como)
+    return 'libre'
+  } catch (e) { return (e as NodeJS.ErrnoException).code === 'EBUSY' ? 'tomado' : 'no' }
+}
 
 /**
  * Nombre de carpeta único para una tanda de la papelera: fecha y hora + qué fue + 4 letras al azar
@@ -101,7 +117,7 @@ function copiarIgual(from: string, to: string) {
     const fd = fs.openSync(to, 'r+')
     try { fs.fsyncSync(fd) } finally { fs.closeSync(fd) }
     igual = mismoContenido(from, to)
-  } finally { if (!igual) fs.rmSync(to, { force: true }) }
+  } finally { if (!igual) sacarTemporal(to, 'copiar a otro disco') }
   if (!igual) throw new Error(T.copiaDistinta(path.basename(from)))
   try { const st = fs.statSync(from); fs.utimesSync(to, st.atime, st.mtime) } catch { /* la fecha es un detalle: el contenido ya está */ }
 }
@@ -114,7 +130,7 @@ export function moverSeguro(from: string, to: string) {
   try { moveNoClobber(from, to) } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e
     copiarIgual(from, to)
-    try { fs.rmSync(from) } catch (e2) { fs.rmSync(to, { force: true }); throw e2 }
+    try { fs.rmSync(from) } catch (e2) { sacarTemporal(to, 'copiar a otro disco'); throw e2 }
   }
 }
 
@@ -129,7 +145,7 @@ export function moverCarpetaSegura(from: string, to: string) {
     const lista = (d: string) => (fs.readdirSync(d, { recursive: true }) as string[]).filter((f) => fs.statSync(path.join(d, f)).isFile()).sort()
     const a = lista(from), b = lista(to)
     igual = a.length === b.length && a.every((f, i) => f === b[i] && mismoContenido(path.join(from, f), path.join(to, f)))
-  } finally { if (!igual) fs.rmSync(to, { recursive: true, force: true }) }
+  } finally { if (!igual) sacarTemporal(to, 'copiar a otro disco') }
   if (!igual) throw new Error(T.copiaDistinta(path.basename(from)))
   fs.rmSync(from, { recursive: true, force: true })
 }

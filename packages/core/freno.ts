@@ -3,7 +3,9 @@
 // conectaban a internet. Acá está la lista de los formatos y decodificadores de música y de tapas que PAILA admite; lo demás no se abre
 // y se dice con su nombre («por dentro no es…»), nunca como dañado. Toda llamada a ffmpeg o ffprobe de PAILA y NAPIA
 // envuelve sus argumentos con `conFreno` o `conFrenoProbe` (tests/freno-formatos.test.ts falla si aparece una que no). Si se admite un formato nuevo, se suma acá.
-import { T } from './analysis/errores.textos'
+import { frenado, noEsMotivo, T } from './analysis/errores.textos'
+
+export { frenado }
 
 /** Los contenedores (nombres de ffmpeg). `iff` es el de los DFF; `mov`, el de M4A, MP4 y 3GP. */
 const MUSICA = ['mp3', 'flac', 'wav', 'w64', 'aiff', 'mov', 'aac', 'ogg', 'matroska', 'asf', 'ape', 'wv', 'tta', 'dsf', 'iff', 'amr']
@@ -42,7 +44,7 @@ const ENTRADA_IMAGEN = lista(IMAGENES, DEC_TAPA)
 const ENTRADA_FFPROBE = lista(MUSICA, [...DEC_AUDIO, ...DEC_TAPA, ...DEC_TEXTO])
 const ENTRADA_FFPROBE_VIDEO = lista(MUSICA, [...DEC_AUDIO, ...DEC_TAPA, ...DEC_TEXTO, ...DEC_VIDEO])
 const ENTRADA_FFPROBE_SETS = lista(MUSICA, [...DEC_AUDIO, ...DEC_TAPA, ...DEC_TEXTO, ...DEC_VIDEO_SETS])
-const ENTRADA_SONIDO = ['-protocol_whitelist', 'pipe,fd', '-format_whitelist', 'matroska', '-codec_whitelist', DEC_AUDIO.join(',')]
+const ENTRADA_SONIDO = ['-protocol_whitelist', 'pipe,fd', '-format_whitelist', 'matroska,mov', '-codec_whitelist', DEC_AUDIO.join(',')]
 
 /**
  * ¿Esta entrada son muestras que arma PAILA y le pasa a ffmpeg por su entrada (`-f f32le … -i -`)? No son un archivo de nadie. Entre el
@@ -69,7 +71,7 @@ export function conFreno(args: readonly string[], imagen = false): string[] {
 
 /**
  * Los argumentos de ffprobe, con el freno. Sin archivo es el segundo intento (core/sonda.ts): lee por su entrada el sonido que ffmpeg
- * ya separó de lo demás (un MKA que arma PAILA), con los decodificadores de sonido solos y sin poder abrir ningún archivo.
+ * ya separó de lo demás (un MKA, o un MOV si el MKA no lleva ese sonido, que arma PAILA), con los decodificadores de sonido solos y sin poder abrir ningún archivo.
  */
 export const conFrenoProbe = (args: readonly string[], file: string | null): string[] =>
   file == null ? [...ENTRADA_SONIDO, ...args, '-i', 'pipe:0']
@@ -78,12 +80,10 @@ export const conFrenoProbe = (args: readonly string[], file: string | null): str
 /** ¿ffprobe se negó por una pista que no pudo abrir, y no por el formato del archivo? Entonces vale leer solo el sonido. */
 export const porUnaPista = (stderr: string): boolean => !/Format not on whitelist/.test(stderr) && /Codec \([^)]*\) not on whitelist/.test(stderr)
 
-/** ¿Lo que dijo ffmpeg (o ffprobe) al fallar es que el freno no lo dejó abrirlo? Que haya dejado quieta una pista de video no cuenta. */
-export function frenado(stderr: string): boolean {
-  if (/Format not on whitelist/.test(stderr)) return true
-  const dec = stderr.lastIndexOf(') not on whitelist')
-  return dec >= 0 && (/while opening decoder/.test(stderr) || !/\n[^\n]*\S/.test(stderr.slice(dec).replace(/\n\s*Last message repeated[^\n]*/g, '').trim()))
-}
-
-/** Por qué falló, para mostrar: si lo frenó PAILA, eso; si no, el último renglón de lo que dijo (o `otro` si no dijo nada). */
-export const motivo = (stderr: string, otro = ''): string => (frenado(stderr) ? T.noAbre : stderr.trim().split(/\r?\n/).pop()?.trim() || otro)
+/**
+ * Por qué falló, para mostrar: si lo frenó PAILA, eso; si no, el último renglón de lo que dijo que sea un motivo (o `otro` si no
+ * dijo ninguno). El aviso de la pista que quedó quieta y «Last message repeated…» no son motivos: si es lo único que hay, no dijo
+ * por qué (antes ese aviso llegaba hasta lo que se guarda del tema, y ahí se leía otra vez como «no es música»).
+ */
+export const motivo = (stderr: string, otro = '', deFfprobe = false): string =>
+  frenado(stderr, deFfprobe) ? T.noAbre : stderr.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !noEsMotivo(l)).pop() || otro

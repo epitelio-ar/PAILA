@@ -129,9 +129,10 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
     const r = await onApply(vistosDe(van), opcionesAplicar(borrar, reintento))
     // lo que se borró para siempre se dice con su cuenta: en el resultado si algo falló; si no, en el cartelito. Y si se canceló con la
     // casilla tildada, que no se borró nada (aplicarOpciones.ts, avisosDeAplicar: lo mismo dice el botón de Ordenar)
-    const { borrados, sinBorrar, cambiaron } = avisosDeAplicar(r)
-    report((k) => [cambiaron && !k ? '' : T.seAplicaron(k), borrados, sinBorrar, cambiaron].filter(Boolean).join(' '), r, typeof r === 'string' ? undefined : comoQuedo(r, van))
-    if (typeof r !== 'string' && !r.failed.length) { if (borrados) toast(borrados, 'ok'); else if (sinBorrar) toast(sinBorrar, 'info') }
+    const { borrados, sinBorrar, cambiaron, cuenta } = avisosDeAplicar(r)
+    // si lo aplicado y las fallas no suman lo que decía la barra, va la cuenta entera en vez de «Se aplicaron N» (E206)
+    report((k) => [cuenta || (cambiaron && !k ? '' : T.seAplicaron(k)), borrados, sinBorrar, cambiaron].filter(Boolean).join(' '), r, typeof r === 'string' ? undefined : comoQuedo(r, van))
+    if (typeof r !== 'string' && !r.failed.length) { if (borrados) toast(borrados, 'ok'); else if (sinBorrar) toast(sinBorrar, 'info'); if (cuenta) toast(cuenta, 'info') }
     setBorrar(false)
     // los recortes cambian el audio: el original queda en la papelera y se deshacen como cualquier tanda del Historial
     if (trims && typeof r !== 'string') toast(T.recortesHistorial)

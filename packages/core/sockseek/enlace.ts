@@ -34,7 +34,7 @@ export interface EnlaceNapia {
   anteriores?: FinLista[]
   // Desde la Etapa 5 (MASTERPLAN-5, 2.4: el estado de NAPIA se ve en Sonido de PAILA, sin cambiar de ventana). Opcionales: una
   // NAPIA vieja no los escribe y PAILA muestra lo de antes. Los arma enlace-armar.ts.
-  /** Temas que llegaron truchos en la lista que baja (al menos una copia descartada). */
+  /** Temas de la lista que baja con al menos una copia que no sirvió (trucha, otra versión, no era música). Algunos ya se reemplazaron. */
   truchos?: number
   /** Temas que no se encontraron o no se pudieron bajar. */
   noEncontrados?: number
@@ -69,21 +69,15 @@ export function escribirEnlace(carpetaDatos: string, e: EnlaceNapia) {
   fs.renameSync(tmp, f)
 }
 
-/** Cuántos fines se guardan para una PAILA que está cerrada. */
+/** Cuántos fines se guardan para una PAILA que está cerrada. Donde duran es fines.json (fines.ts); acá viaja una copia, para una PAILA de antes. */
 export const MAX_FINES = 30
 /** Todos los fines que trae, del más viejo al más nuevo. */
 export const finesDe = (e: EnlaceNapia | null): FinLista[] => [...(Array.isArray(e?.anteriores) ? e.anteriores : []), ...(e?.fin ? [e.fin] : [])].filter((f) => typeof f?.hora === 'number')
 
-/**
- * El enlace de la primera carpeta de datos de NAPIA que lo tenga (la portable primero), o null. `visto`: hasta qué fin ya anotó PAILA;
- * si quedan varios sin ver, `fin` es el más viejo de esos, así los toma de a uno, en orden, en vez de ver solo el último.
- */
-export function leerEnlace(carpetas: string[], visto?: number): EnlaceNapia | null {
+/** El enlace de la primera carpeta de datos de NAPIA que lo tenga (la portable primero), o null. */
+export function leerEnlace(carpetas: string[]): EnlaceNapia | null {
   for (const d of carpetas) {
-    try {
-      const e = JSON.parse(fs.readFileSync(path.join(d, ARCHIVO_ENLACE), 'utf8')) as EnlaceNapia, falta = visto === undefined ? null : finesDe(e).find((f) => f.hora > visto)
-      return falta ? { ...e, fin: falta } : e
-    } catch { /* sin NAPIA o a medio escribir */ }
+    try { return JSON.parse(fs.readFileSync(path.join(d, ARCHIVO_ENLACE), 'utf8')) as EnlaceNapia } catch { /* sin NAPIA o a medio escribir */ }
   }
   return null
 }

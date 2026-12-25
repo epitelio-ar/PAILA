@@ -4,44 +4,17 @@
 // (playlist_ops) con lo necesario para deshacerla desde el Historial. Los pedidos de "Traer una lista" siguen a su playlist:
 // al fusionar sacando las originales pasan a la nueva (si no, la lista «Faltan o suenan mal» "Solo de esta playlist" dejaba de ver
 // lo que falta: uso real del 24/10) y al borrar quedan sueltos hasta que se deshaga.
+// Sacar temas a mano («Sacar de la playlist») también queda anotado desde el 25/12 (E211): hasta entonces era lo único de las playlists
+// que no se podía deshacer. Se guarda como una limpieza con el porqué 'aMano': una PAILA anterior la lee y la deshace igual.
+// Una playlist es su número y su fecha de creación: SQLite le da a una nueva el número de la última borrada, y deshacer mirando solo
+// el número devolvía temas a otra playlist, o la borraba (`esLaMisma`). Dónde vuelve cada tema: playlist-reponer.ts.
 import { transaction, type Db } from './db'
 import { pickKeeper } from './duplicates'
 import { sameSong, titleParts } from './listmatch'
 import type { Playlists } from './playlists'
+import { reponer } from './playlist-reponer'
 import type { CleanPreview, DupItem, HistoryEntry, MergePreview, PlaylistOpBatch, PlaylistOpDetailRow } from '@paila/shared/types'
-import { cant, lista, textos } from '@paila/shared/idioma'
-
-/** Lo que se ve en la pantalla y en el Historial (los resúmenes se arman al mostrarlos). 'repetido' y 'desaparecido' son claves. */
-const T = textos({
-  dosListas: { es: 'Elegí al menos dos playlists para fusionar', en: 'Choose at least two playlists to merge' },
-  noExiste: { es: 'Una de las playlists ya no existe', en: 'One of the playlists no longer exists' },
-  carpetas: { es: 'Las carpetas no se fusionan: elegí playlists', en: "Folders can't be merged: choose playlists" },
-  borrada: { es: '(playlist borrada)', en: '(deleted playlist)' },
-  repetidos: {
-    es: (n: number) => (n === 1 ? '1 tema duplicado en otra calidad' : `${n} temas duplicados en otra calidad`),
-    en: (n: number) => (n === 1 ? '1 duplicate track in another quality' : `${n} duplicate tracks in another quality`),
-  },
-  desaparecidos: { es: (n: number) => (n === 1 ? '1 desaparecido' : `${n} desaparecidos`), en: (n: number) => `${n} missing` },
-  limpia: {
-    es: (pl: string, n: number, partes: string[]) => `De la playlist ${pl} se ${n === 1 ? 'sacó' : 'sacaron'} ${partes.join(' y ')}`,
-    en: (pl: string, _n: number, partes: string[]) => `Removed ${lista(partes)} from the playlist ${pl}`,
-  },
-  sacados: { es: (n: number) => cant(n, 'duplicado en otra calidad sacado', 'duplicados en otra calidad sacados'), en: (n: number) => `${n} ${n === 1 ? 'duplicate' : 'duplicates'} in another quality removed` },
-  originales: { es: 'las originales se sacaron', en: 'the originals were removed' },
-  fusion: {
-    es: (srcs: string[], pl: string, kept: number, extra: string) => `Se fusionaron ${srcs.join(', ')} en ${pl} (${cant(kept, 'tema', 'temas')}${extra ? `; ${extra}` : ''})`,
-    en: (srcs: string[], pl: string, kept: number, extra: string) => `Merged ${srcs.join(', ')} into ${pl} (${cant(kept, 'track', 'tracks')}${extra ? `; ${extra}` : ''})`,
-  },
-  yaDeshecho: { es: 'Ya se deshizo', en: 'Already undone' },
-  yaNoEsta: { es: '(tema que ya no está)', en: '(track no longer there)' },
-  desaparecido: { es: 'Desaparecido', en: 'Missing' },
-  repetido: { es: 'Duplicado', en: 'Duplicate' },
-  queda: { es: (n: string) => `queda ${n}`, en: (n: string) => `keeps ${n}` },
-  borro: {
-    es: (pl: string, temas: number, carpeta: boolean) => `Se borró ${carpeta ? 'la carpeta' : 'la playlist'} ${pl} (${temas === 1 ? '1 tema' : `${temas} temas`}; los archivos no se tocan)`,
-    en: (pl: string, temas: number, carpeta: boolean) => `Deleted the ${carpeta ? 'folder' : 'playlist'} ${pl} (${cant(temas, 'track', 'tracks')}; the files aren't touched)`,
-  },
-})
+import { T } from './playlistops.textos'
 
 /** Un tema que desapareció hace más que esto se ofrece sacarlo de la playlist (siempre preguntando). */
 export const MISSING_DAYS = 30
@@ -49,9 +22,10 @@ export const MISSING_DAYS = 30
 interface Row { id: number; rel: string; ext: string; size: number; kbps: number | null; duration: number | null; kind: string; artist: string | null; title: string | null; grade: string | null; missing: string | null }
 const toItem = (r: Row): DupItem => ({ id: r.id, rel: r.rel, ext: r.ext, size: r.size, kbps: r.kbps, duration: r.duration, grade: r.grade, kind: r.kind, tagged: !!(r.artist && r.title), artist: r.artist, title: r.title, playlists: [] })
 
-interface RemovedList { row: { id: number; parent_id: number | null; name: string; kind: string; rules: string | null; position: number; created_at: string }; items: { file_id: number; position: number }[] }
+interface RemovedList { row: { id: number; parent_id: number | null; name: string; kind: string; rules: string | null; position: number; created_at: string }; items: { file_id: number; position: number }[]
+  /** Cuándo se creó la carpeta donde estaba (las anotaciones de antes del 25/12 no lo tienen). */ padre?: string | null }
 type OpData =
-  | { type: 'clean'; playlistId: number; playlistName: string; order: number[]; removed: { fileId: number; why: 'repetido' | 'desaparecido'; keptId: number | null }[] }
+  | { type: 'clean'; playlistId: number; playlistName: string; /** Cuándo se creó esa playlist (las de antes del 25/12 no lo tienen). */ creada?: string; order: number[]; removed: { fileId: number; why: 'repetido' | 'desaparecido' | 'aMano'; keptId: number | null }[] }
   | { type: 'merge'; newId: number; name: string; sources: string[]; total: number; kept: number; removedLists: RemovedList[]; dropped: { fileId: number; keptId: number }[]
       /** Los pedidos que pasaron de las originales a la nueva (las tandas viejas no lo tienen). */
       movedRequests?: { id: number; from: number }[] }
@@ -128,11 +102,23 @@ export class PlaylistOps {
     const todo = [...new Set(dropIds)].filter((id) => why.has(id))
     if (!todo.length) return { batchId: null, removed: 0 }
     const data: OpData = {
-      type: 'clean', playlistId, playlistName: this.nameOf(playlistId), order: this.playlists.trackIds(playlistId),
+      type: 'clean', playlistId, playlistName: this.nameOf(playlistId), creada: this.creada(playlistId) ?? undefined, order: this.playlists.trackIds(playlistId),
       removed: todo.map((fileId) => ({ fileId, ...why.get(fileId)! })),
     }
     this.playlists.removeTracks(playlistId, todo)
     return { batchId: this.log(data), removed: todo.length }
+  }
+
+  /** Saca de una playlist hecha a mano los temas elegidos y lo anota para deshacer (null: no había ninguno de esos para sacar). */
+  sacar(playlistId: number, fileIds: number[]): { batchId: number | null; removed: number } {
+    const kind = (this.db.prepare('SELECT kind FROM playlists WHERE id = ?').get(playlistId) as { kind: string } | undefined)?.kind
+    const order = kind === 'list' ? this.playlists.trackIds(playlistId) : [], esta = new Set(order)
+    const todo = [...new Set(fileIds)].filter((f) => esta.has(f))
+    if (!todo.length) return { batchId: null, removed: 0 }
+    const data: OpData = { type: 'clean', playlistId, playlistName: this.nameOf(playlistId), creada: this.creada(playlistId) ?? undefined, order, removed: todo.map((fileId) => ({ fileId, why: 'aMano' as const, keptId: null })) }
+    let batchId = 0
+    transaction(this.db, () => { this.playlists.removeTracks(playlistId, todo); batchId = this.log(data) })
+    return { batchId, removed: todo.length }
   }
 
   // ---------- fusionar playlists ----------
@@ -220,22 +206,46 @@ export class PlaylistOps {
   private snapshot(id: number): RemovedList {
     const row = this.db.prepare('SELECT * FROM playlists WHERE id = ?').get(id) as unknown as RemovedList['row']
     const items = this.db.prepare('SELECT file_id, position FROM playlist_items WHERE playlist_id = ? ORDER BY position').all(id) as unknown as RemovedList['items']
-    return { row, items }
+    return { row, items, padre: row.parent_id != null ? this.creada(row.parent_id) : null }
   }
   private requestsOf(ids: number[]): { id: number; from: number }[] {
     return this.db.prepare(`SELECT id, playlist_id AS "from" FROM requests WHERE undone_at IS NULL AND playlist_id IN (${ids.map(() => '?').join(',') || 'NULL'})`).all(...ids) as unknown as { id: number; from: number }[]
   }
-  /** Vuelve a poner las playlists sacadas (las carpetas antes que lo de adentro) y les devuelve sus pedidos. */
-  private restore(lists: RemovedList[], requests: { id: number; from: number }[]) {
+  /**
+   * Vuelve a poner las playlists sacadas (las carpetas antes que lo de adentro) y les devuelve sus pedidos. Todas o ninguna: quien llama
+   * ya miró que ningún número esté ocupado (`porQueNo`). Cada una vuelve a su carpeta solo si sigue siendo esa carpeta; si no, queda suelta.
+   */
+  private restore(lists: RemovedList[], requests: { id: number; from: number }[], anotada: string): number {
     for (const l of lists) {
-      const parentOk = l.row.parent_id != null && this.db.prepare('SELECT 1 FROM playlists WHERE id = ?').get(l.row.parent_id)
+      const p = l.row.parent_id
+      const parentOk = p != null && this.esLaMisma(p, l.padre ?? undefined, anotada) && (this.db.prepare('SELECT kind FROM playlists WHERE id = ?').get(p) as { kind: string }).kind === 'folder'
       this.db.prepare('INSERT OR IGNORE INTO playlists (id, parent_id, name, kind, rules, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(l.row.id, parentOk ? l.row.parent_id : null, l.row.name, l.row.kind, l.row.rules, l.row.position, l.row.created_at)
       for (const it of l.items) if (this.db.prepare('SELECT 1 FROM files WHERE id = ?').get(it.file_id)) this.db.prepare('INSERT OR IGNORE INTO playlist_items (playlist_id, file_id, position) VALUES (?, ?, ?)').run(l.row.id, it.file_id, it.position)
     }
-    for (const r of requests) if (this.db.prepare('SELECT 1 FROM playlists WHERE id = ?').get(r.from)) this.db.prepare('UPDATE requests SET playlist_id = ? WHERE id = ?').run(r.from, r.id)
+    for (const r of requests) if (lists.some((l) => l.row.id === r.from)) this.db.prepare('UPDATE requests SET playlist_id = ? WHERE id = ?').run(r.from, r.id)
+    return lists.length
+  }
+  /** Cuándo se creó la playlist que hoy tiene ese número (null: no hay ninguna). */
+  private creada(id: number) { return (this.db.prepare('SELECT created_at AS c FROM playlists WHERE id = ?').get(id) as { c: string } | undefined)?.c ?? null }
+  /** ¿La playlist que hoy tiene ese número es la de la anotación? Sin su fecha (anotaciones de antes): si ya existía cuando se anotó. */
+  private esLaMisma(id: number, creada: string | undefined, anotada: string) { const c = this.creada(id); return c != null && (creada != null ? c === creada : c <= anotada) }
+  /** El número de una playlist sacada lo tiene ahora otra. */
+  private ocupado(l: RemovedList) { const c = this.creada(l.row.id); return c != null && c !== l.row.created_at }
+  /** Por qué una anotación no se puede deshacer ahora (null: se puede). */
+  private porQueNo(d: OpData, anotada: string): string | null {
+    const otra = (id: number) => T.lugarOcupado(`«${this.nameOf(id)}»`)
+    if (d.type === 'clean') return this.esLaMisma(d.playlistId, d.creada, anotada) ? null : this.creada(d.playlistId) == null ? T.sinPlaylist : otra(d.playlistId)
+    // con uno solo de los números ocupado no se deshace nada: a medias quedaba una playlist sin volver, o colgada de otra que no es su carpeta
+    const o = d.removedLists.find((l) => this.ocupado(l))
+    return o ? otra(o.row.id) : null
   }
 
+  /** El orden que anotaron las otras sacadas y limpiezas de esa playlist. */
+  private otrosOrdenes(salvo: number, playlistId: number): number[][] {
+    const rs = this.db.prepare("SELECT data FROM playlist_ops WHERE kind = 'clean' AND id <> ?").all(salvo) as unknown as { data: string }[]
+    return rs.map((x) => JSON.parse(x.data) as Extract<OpData, { type: 'clean' }>).filter((o) => o.playlistId === playlistId).map((o) => o.order)
+  }
   private nameOf(id: number) { return (this.db.prepare('SELECT name FROM playlists WHERE id = ?').get(id) as { name: string } | undefined)?.name ?? T.borrada }
 
   // ---------- historial y deshacer ----------
@@ -245,25 +255,30 @@ export class PlaylistOps {
     return Number(r.lastInsertRowid)
   }
 
-  batches(): PlaylistOpBatch[] {
+  batches(): PlaylistOpBatch[] { return this.tandas() }
+  private tandas(): (PlaylistOpBatch & { whyNot: string | null })[] {
     const rs = this.db.prepare('SELECT id, data, created_at AS at, undone_at IS NOT NULL AS undone FROM playlist_ops ORDER BY id DESC').all() as unknown as { id: number; data: string; at: string; undone: number }[]
     return rs.map((r) => {
       const d = JSON.parse(r.data) as OpData
-      const pl = (name: string) => `«${name}»`
-      if (d.type === 'clean') {
-        const rep = d.removed.filter((x) => x.why === 'repetido').length, gone = d.removed.length - rep
-        const parts = [rep ? T.repetidos(rep) : '', gone ? T.desaparecidos(gone) : ''].filter(Boolean)
-        return { id: r.id, at: r.at, undone: !!r.undone, files: d.removed.length, summary: T.limpia(pl(d.playlistName), d.removed.length, parts) }
-      }
-      if (d.type === 'delete') return { id: r.id, at: r.at, undone: !!r.undone, files: d.tracks, summary: T.borro(pl(d.name), d.tracks, d.folder) }
-      const extra = [d.dropped.length ? T.sacados(d.dropped.length) : '', d.removedLists.length ? T.originales : ''].filter(Boolean).join('; ')
-      return { id: r.id, at: r.at, undone: !!r.undone, files: d.kept, summary: T.fusion(d.sources.map(pl), pl(d.name), d.kept, extra) }
+      return { ...this.tanda(r, d), whyNot: r.undone ? T.yaDeshecho : this.porQueNo(d, r.at) }
     })
+  }
+  private tanda(r: { id: number; at: string; undone: number }, d: OpData): PlaylistOpBatch {
+    const pl = (name: string) => `«${name}»`
+    if (d.type === 'clean') {
+      if (d.removed.every((x) => x.why === 'aMano')) return { id: r.id, at: r.at, undone: !!r.undone, files: d.removed.length, summary: T.aMano(pl(d.playlistName), d.removed.length) }
+      const rep = d.removed.filter((x) => x.why === 'repetido').length, gone = d.removed.length - rep
+      const parts = [rep ? T.repetidos(rep) : '', gone ? T.desaparecidos(gone) : ''].filter(Boolean)
+      return { id: r.id, at: r.at, undone: !!r.undone, files: d.removed.length, summary: T.limpia(pl(d.playlistName), d.removed.length, parts) }
+    }
+    if (d.type === 'delete') return { id: r.id, at: r.at, undone: !!r.undone, files: d.tracks, summary: T.borro(pl(d.name), d.tracks, d.folder) }
+    const extra = [d.dropped.length ? T.sacados(d.dropped.length) : '', d.removedLists.length ? T.originales : ''].filter(Boolean).join('; ')
+    return { id: r.id, at: r.at, undone: !!r.undone, files: d.kept, summary: T.fusion(d.sources.map(pl), pl(d.name), d.kept, extra) }
   }
 
   /** Las tandas como entradas del Historial. */
   entries(): HistoryEntry[] {
-    return this.batches().map((b) => ({ kind: 'listas' as const, id: b.id, at: b.at, files: b.files, summary: b.summary, undone: b.undone, canUndo: !b.undone, whyNot: b.undone ? T.yaDeshecho : null, note: null }))
+    return this.tandas().map((b) => ({ kind: 'listas' as const, id: b.id, at: b.at, files: b.files, summary: b.summary, undone: b.undone, canUndo: !b.whyNot, whyNot: b.whyNot, note: null }))
   }
 
   detail(id: number): PlaylistOpDetailRow[] {
@@ -275,33 +290,35 @@ export class PlaylistOps {
     const rows = this.rowsOf([...gone.map((g) => g.fileId), ...gone.map((g) => g.keptId).filter((k): k is number => k != null)])
     return gone.map((g) => {
       const f = rows.get(g.fileId), k = g.keptId != null ? rows.get(g.keptId) : null
-      return { rel: f?.rel ?? T.yaNoEsta, what: g.why === 'desaparecido' ? T.desaparecido : T.repetido, before: f?.rel.split('/').pop() ?? null, after: k ? T.queda(k.rel.split('/').pop()!) : null, undone: !!r.undone }
+      return { rel: f?.rel ?? T.yaNoEsta, what: g.why === 'desaparecido' ? T.desaparecido : g.why === 'aMano' ? T.sacadoAMano : T.repetido, before: f?.rel.split('/').pop() ?? null, after: k ? T.queda(k.rel.split('/').pop()!) : null, undone: !!r.undone }
     })
   }
 
-  /** Devuelve la playlist a como estaba. Devuelve cuántos temas o playlists volvieron. */
+  /**
+   * Devuelve la playlist a como estaba. Devuelve cuántos temas o playlists volvieron. Si ahora no se puede (la playlist ya no existe, o
+   * su número lo tiene otra), no toca nada y no queda como deshecho: se puede cuando la playlist vuelva.
+   */
   undo(id: number): number {
-    const r = this.db.prepare('SELECT data FROM playlist_ops WHERE id = ? AND undone_at IS NULL').get(id) as unknown as { data: string } | undefined
+    const r = this.db.prepare('SELECT data, created_at AS at FROM playlist_ops WHERE id = ? AND undone_at IS NULL').get(id) as unknown as { data: string; at: string } | undefined
     if (!r) return 0
     const d = JSON.parse(r.data) as OpData
+    if (this.porQueNo(d, r.at)) return 0
     let n = 0
     transaction(this.db, () => {
       if (d.type === 'clean') {
-        if (this.db.prepare('SELECT 1 FROM playlists WHERE id = ?').get(d.playlistId)) {
-          const ins = this.db.prepare('INSERT OR IGNORE INTO playlist_items (playlist_id, file_id, position) VALUES (?, ?, 999999)')
-          for (const x of d.removed) if (this.db.prepare('SELECT 1 FROM files WHERE id = ?').get(x.fileId) && Number(ins.run(d.playlistId, x.fileId).changes)) n++
-          // el orden de antes; lo que se agregó después queda al final
-          const now = this.playlists.trackIds(d.playlistId)
-          const was = new Set(d.order), isNow = new Set(now)
-          this.playlists.setOrder(d.playlistId, [...d.order.filter((f) => isNow.has(f)), ...now.filter((f) => !was.has(f))])
-        }
+        const ahora = this.playlists.trackIds(d.playlistId), esta = new Set(ahora)
+        const vuelven = d.removed.map((x) => x.fileId).filter((f) => !esta.has(f) && this.db.prepare('SELECT 1 FROM files WHERE id = ?').get(f))
+        const ins = this.db.prepare('INSERT OR IGNORE INTO playlist_items (playlist_id, file_id, position) VALUES (?, ?, 999999)')
+        for (const f of vuelven) ins.run(d.playlistId, f)
+        // cada uno al lado del vecino que tenía; lo demás no se mueve (playlist-reponer.ts)
+        if (vuelven.length) this.playlists.setOrder(d.playlistId, reponer(ahora, d.order, vuelven, this.otrosOrdenes(id, d.playlistId)))
+        n = vuelven.length
       } else if (d.type === 'delete') {
-        this.restore(d.removedLists, d.requests)
-        n = d.removedLists.length
+        n = this.restore(d.removedLists, d.requests, r.at)
       } else {
-        this.playlists.remove(d.newId)
-        this.restore(d.removedLists, d.movedRequests ?? [])
-        n = d.removedLists.length || 1
+        // la que se armó al fusionar, solo si sigue siendo esa (borrada y con su número en otra playlist, no se toca la otra)
+        if (this.esLaMisma(d.newId, undefined, r.at)) this.playlists.remove(d.newId)
+        n = this.restore(d.removedLists, d.movedRequests ?? [], r.at) || 1
       }
       this.db.prepare('UPDATE playlist_ops SET undone_at = ? WHERE id = ?').run(new Date().toISOString(), id)
     })

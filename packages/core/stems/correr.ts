@@ -75,7 +75,7 @@ export function decodeStereo(ffmpeg: string, file: string, tramo?: { desde: numb
     const partes: Buffer[] = []
     let err = ''
     p.stdout.on('data', (d: Buffer) => partes.push(d))
-    p.stderr.on('data', (d: Buffer) => { err += d })
+    p.stderr.setEncoding('utf8').on('data', (d: string) => { err += d })
     p.on('error', (e) => mal(new Error(T.noSeLee(e.message))))
     p.on('close', (c) => {
       if (c) return mal(new Error(T.noSeLee(motivo(err, String(c)))))

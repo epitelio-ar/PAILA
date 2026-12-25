@@ -38,12 +38,13 @@ const hasta = async (ok: () => boolean) => { for (let i = 0; i < 400 && !ok(); i
 let notas: string[] = []
 afterEach(() => fallasHacia(null))
 /** Un "archivo" que ffprobe abre y nunca termina de leer (como un disco que se colgó): una tubería que no manda nada. */
-let tubo: string, servidor: net.Server
+let tubo: string, servidor: net.Server | null = null
 
 beforeAll(async () => {
-  tubo = process.platform === 'win32' ? `\\\\.\\pipe\\paila-isrc-cuelga-${process.pid}` : path.join(os.tmpdir(), `paila-isrc-cuelga-${process.pid}.sock`)
-  servidor = net.createServer(() => { /* nunca contesta */ })
-  await new Promise<void>((r) => servidor.listen(tubo, r))
+  tubo = process.platform === 'win32' ? `\\\\.\\pipe\\paila-isrc-cuelga-${process.pid}` : path.join(os.tmpdir(), `paila-isrc-cuelga-${process.pid}`)
+  // en Mac una tubería con nombre es un archivo (mkfifo): un socket ffprobe no lo abre, falla enseguida y no se cuelga nada
+  if (process.platform !== 'win32') { fs.rmSync(tubo, { force: true }); execFileSync('mkfifo', [tubo]) }
+  else { const s = servidor = net.createServer(() => { /* nunca contesta */ }); await new Promise<void>((r) => s.listen(tubo, r)) }
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-isrc-siempre-'))
   tema('Uno.flac', 'ARA011900001')
   tema('Dos.flac', null)
@@ -53,7 +54,7 @@ beforeAll(async () => {
   await lib.addRoot(M(), [{ rel: '', kind: 'musica' }, { rel: 'Revisar', kind: 'revisar' }, { rel: 'Prod', kind: 'produccion' }])
   idx = new IsrcIndex(lib.db, ffprobe, (id) => lib.trackPath(id))
 }, 60_000)
-afterAll(() => { servidor.close(); lib.close(); fs.rmSync(dir, { recursive: true, force: true }) })
+afterAll(() => { servidor?.close(); if (process.platform !== 'win32') fs.rmSync(tubo, { force: true }); lib.close(); fs.rmSync(dir, { recursive: true, force: true }) })
 
 describe('el ISRC siempre leído', () => {
   it('después de un escaneo, los temas nuevos de Música y Para revisar tienen su fila; Producción no se lee', async () => {

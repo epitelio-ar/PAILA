@@ -37,7 +37,8 @@ export function registerPlaylists(c: Ctx) {
   pedido('pl:deleteInfo', (_e, id: number) => ({ requests: playlistOps.requestsIfRemoved(id) }))
   pedido('pl:tracks', (_e, id: number) => playlists.trackIds(id))
   pedido('pl:add', (_e, id: number, t: number[]) => playlists.addTracks(id, t))
-  pedido('pl:remove', (_e, id: number, t: number[]) => playlists.removeTracks(id, t))
+  // sacar temas a mano también se anota en el Historial (se deshace)
+  pedido('pl:remove', (_e, id: number, t: number[]) => { playlistOps.sacar(id, t) })
   pedido('pl:move', (_e, id: number, t: number, to: number) => playlists.moveTrack(id, t, to))
   pedido('pl:harmonic', (_e, id: number) => { playlists.setOrder(id, rekordbox.harmonicOrder(playlists.trackIds(id))) })
   pedido('pl:export', async (_e, id: number) => {

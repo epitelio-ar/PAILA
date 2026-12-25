@@ -14,11 +14,12 @@ import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { rutaGit } from './programas.mjs'
 import { carpetaLab, duracion } from './turnos.mjs'
 
 export const VENCE = 3 * 24 * 3600_000
 const MAX = 300
-const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+const git = (cwd, ...a) => execFileSync(rutaGit(cwd), a, { cwd, encoding: 'utf8', timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 const RECURSOS = ['apps/paila/recursos', 'apps/napia/recursos']
 
 /** El archivo compartido por todas las copias de trabajo del repositorio de `repo`. */

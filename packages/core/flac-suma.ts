@@ -67,8 +67,8 @@ export function revisarFlac(ffmpeg: string, archivo: string, cortar?: AbortSigna
       { windowsHide: true, ...(cortar ? { signal: cortar } : {}) })
     try { if (p.pid) os.setPriority(p.pid, os.constants.priority.PRIORITY_LOW) } catch { /* sin permiso: sigue con la normal */ }
     let out = '', err = ''
-    p.stdout.on('data', (d: Buffer) => { out += d.toString() })
-    p.stderr.on('data', (d: Buffer) => { if (err.length < 4000) err += d.toString() })
+    p.stdout.setEncoding('utf8').on('data', (d: string) => { out += d })
+    p.stderr.setEncoding('utf8').on('data', (d: string) => { if (err.length < 4000) err += d })
     p.on('error', () => resolve({ estado: 'noSe' }))
     p.on('close', (code) => {
       if (cortar?.aborted) return resolve({ estado: 'noSe' })

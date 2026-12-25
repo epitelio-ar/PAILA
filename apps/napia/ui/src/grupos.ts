@@ -3,8 +3,9 @@
 // se consiguió) y cada grupo es una cifra que se toca para ver esos (Temas.tsx); «Todos», en el orden de la lista. Puro: lo prueba
 // tests/napia-menu-secciones.test.tsx. Mientras baja la carpeta entera de un disco hay un grupo más, «bajados sin revisar» (E177,
 // 22/12): lo que ya bajó con la carpeta pero todavía no se revisó ni pasó a la lista. No es «llegó» ni cuenta como tal.
+// Tampoco lo que bajó, sirve y todavía no se pudo pasar a tu carpeta (`sinPasar`, E211): sigue «en curso» hasta que pasa.
 import type { TrackProgress } from '@paila/shared/napia'
-import { noSePudoBuscar } from '@paila/shared/napia-en-curso'
+import { faltaPasar, noSePudoBuscar } from '@paila/shared/napia-en-curso'
 
 /** Llegó, pero solo en calidad falsa (o no apareció una copia mejor que la tuya): va con lo que no se bajó. */
 export const falsa = (t: TrackProgress) => t.calidad?.estado === 'soloFalsa' || t.calidad?.estado === 'sinMejor'
@@ -23,16 +24,20 @@ export type Grupo = 'curso' | 'espera' | 'revisar' | 'listo' | 'falta'
 
 export function grupoDe(t: TrackProgress): Grupo {
   if (t.faltaRevisar) return enRevision(t) ? 'curso' : 'revisar'
+  if (faltaPasar(t)) return 'curso'
   if (falsa(t) || t.state === 'noEncontrado' || t.state === 'fallo' || truchoEsperando(t)) return 'falta'
   if (t.state === 'buscando' || t.state === 'bajando' || enRevision(t)) return 'curso'
   if (t.state === 'bajado' || t.state === 'yaEstaba') return 'listo'
   return 'espera' // en espera, o parado (sigue la próxima vez)
 }
 
+/** Bajó ahora y ya está en la carpeta de la lista: no falta revisarlo (la carpeta entera de un disco) ni pasarlo (`sinPasar`). Una copia reemplazada también es «bajado». */
+export const enLaCarpeta = (t: TrackProgress) => t.state === 'bajado' && !t.faltaRevisar && !t.sinPasar
+
 /** Las cifras de arriba (sin lo trucho que todavía espera otra fuente: eso no terminó). */
 export const FILTRO = {
   faltan: (t: TrackProgress) => t.state === 'noEncontrado' || t.state === 'fallo' || falsa(t),
-  listos: (t: TrackProgress) => (t.state === 'bajado' || t.state === 'yaEstaba') && !falsa(t) && grupoDe(t) === 'listo',
+  listos: (t: TrackProgress) => !falsa(t) && grupoDe(t) === 'listo',
 }
 
 /** Qué temas muestra la lista de Bajando: todos (en el orden de la lista) o los de un grupo. */
@@ -49,11 +54,11 @@ export function contar(ts: TrackProgress[]): Record<Grupo, number> {
 /** Sockseek ya lo pidió y todavía no llegó ni un byte: espera en la cola de quien lo tiene. */
 export const enCola = (t: TrackProgress) => t.state === 'bajando' && !t.bytes && !t.percent
 
-export type Haciendo = 'bajando' | 'cola' | 'buscando' | 'revisando'
+export type Haciendo = 'bajando' | 'cola' | 'buscando' | 'revisando' | 'pasando'
 /** Qué está pasando con cada uno de los que están «en curso» (E208, 23/12: con cientos de temas, el número solo no decía nada). */
 export function haciendo(ts: TrackProgress[]): Record<Haciendo, number> {
-  const c: Record<Haciendo, number> = { bajando: 0, cola: 0, buscando: 0, revisando: 0 }
-  for (const t of ts) if (grupoDe(t) === 'curso') c[t.calidad?.estado === 'revisando' ? 'revisando' : t.calidad?.estado === 'otraFuente' || t.state === 'buscando' ? 'buscando' : enCola(t) ? 'cola' : 'bajando']++
+  const c: Record<Haciendo, number> = { bajando: 0, cola: 0, buscando: 0, revisando: 0, pasando: 0 }
+  for (const t of ts) if (grupoDe(t) === 'curso') c[faltaPasar(t) ? 'pasando' : t.calidad?.estado === 'revisando' ? 'revisando' : t.calidad?.estado === 'otraFuente' || t.state === 'buscando' ? 'buscando' : enCola(t) ? 'cola' : 'bajando']++
   return c
 }
 

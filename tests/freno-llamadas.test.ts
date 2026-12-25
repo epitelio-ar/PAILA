@@ -109,7 +109,7 @@ describe('nadie llama a ffmpeg ni a ffprobe por otro lado', () => {
     const sonido = conFrenoProbe([], null)
     expect(tiene(sonido)).toEqual([])
     expect(listaDe(sonido, '-codec_whitelist').filter((d) => ['mjpeg', 'png', 'gif', 'webp', 'bmp', 'tiff', 'subrip', 'mov_text', 'dvdsub'].includes(d))).toEqual([])
-    expect([listaDe(sonido, '-protocol_whitelist'), listaDe(sonido, '-format_whitelist'), sonido.slice(-2)]).toEqual([['pipe', 'fd'], ['matroska'], ['-i', 'pipe:0']])
+    expect([listaDe(sonido, '-protocol_whitelist'), listaDe(sonido, '-format_whitelist'), sonido.slice(-2)]).toEqual([['pipe', 'fd'], ['matroska', 'mov'], ['-i', 'pipe:0']])
   })
   it('los decodificadores de sonido que no se pueden probar con un archivo armado acá (ffmpeg no los sabe escribir) siguen en la lista', () => {
     const lista = listaDe(conFreno(['-i', 'a.wma', 'x.wav']), '-codec_whitelist')

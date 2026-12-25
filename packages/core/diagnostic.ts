@@ -8,6 +8,7 @@ import { scrub, type LogLine } from './errorlog'
 import { makeZip } from './zip'
 import { todosLosAjustes } from './datos/ajustes'
 import { cant, textos } from '@paila/shared/idioma'
+import { textoSegunSistema } from '@paila/shared/teclas'
 
 // Lo que dice cada archivo en la vista previa (se ve en la ventana). Lo que va ADENTRO del zip queda en castellano: es para
 // quien programa PAILA.
@@ -127,7 +128,7 @@ export function diagnosticFiles(db: Db, env: DiagnosticEnv, log: LogLine[], now 
 }
 
 function leeme(env: DiagnosticEnv, now: Date) {
-  return `Diagnóstico de ${env.app} ${env.version}, armado el ${now.toISOString()}.
+  return textoSegunSistema(`Diagnóstico de ${env.app} ${env.version}, armado el ${now.toISOString()}.
 
 Sirve para que quien programa PAILA entienda un problema. Lo mandás vos, si querés.
 
@@ -137,7 +138,7 @@ tarda el análisis, los errores agrupados y el registro de errores del programa.
 Qué NO tiene: tu música, los nombres de tus temas, carpetas o playlists, las rutas de tus archivos, tus claves de
 internet, tu usuario de Windows ni la base de PAILA. Donde un error decía una ruta o un nombre, dice <ruta>, «…» o
 <archivo>. Podés abrir cada archivo con el Bloc de notas para comprobarlo.
-`
+`)
 }
 
 /** El zip listo para guardar. */

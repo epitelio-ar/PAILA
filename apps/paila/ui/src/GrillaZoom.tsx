@@ -10,6 +10,7 @@ import { Info } from '@paila/diseno'
 import { useGolpes } from './grilla'
 import { T } from './grilla.textos'
 import { useArrastre, type Freno } from './freno'
+import { usePlato } from './platoSonido'
 import { dibujarBajo, dibujarZoom, paleta, type Cue, type PedidoBajo, type Tira } from './ondaCanvas'
 
 /** La onda de cerca de un tema: un objeto cuando está, null si no se pudo armar, «cargando» mientras tanto. */
@@ -100,8 +101,9 @@ export function GrillaZoom({ vista, onda, ahora, time, total, freno }: { vista: 
     el.addEventListener('wheel', rueda, { passive: false })
     return () => el.removeEventListener('wheel', rueda)
   })
-  // apretada, el tema frena y la onda sigue la mano (`ahora()` da ese lugar); al soltar sigue desde ahí (freno.ts)
-  const arrastre = useArrastre(freno, total, () => ventana.current / (caja.current?.clientWidth || Infinity))
+  // apretada, el tema frena, la onda sigue la mano (`ahora()` da ese lugar) y suena como un disco (platoSonido.ts); al soltar sigue desde ahí (freno.ts)
+  usePlato(freno) // antes que el arrastre: si la onda se arma con el mouse ya encima, el freno ya tiene a quién pedirle el sonido
+  const arrastre = useArrastre(freno, total, () => ventana.current / (caja.current?.clientWidth || Infinity), caja)
   return (
     <div ref={caja} className="grilla-zoom" {...arrastre}>
       <canvas ref={lienzo} aria-label={T.cerca} />

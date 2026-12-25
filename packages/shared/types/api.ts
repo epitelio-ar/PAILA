@@ -12,7 +12,7 @@ import type { InboxItem, ReplaceCompare, ReplaceOptions, ReplaceUndoResult, Repl
 import type { BpmStyle, Combina, CompatReport, ConvertResult, DeviceProfile, DjImportResult, DjTarget, GridEngineInfo, GridPlan, GridTarget, GrillaApi, NextSuggestion, RekordboxExportOptions, RekordboxResult, SetCurve, Unreadable } from './dj'
 import type { InboxAddPlan, InboxAddResult, InboxApplyResult, InboxPlan, InboxResult, InboxWatchState, WantedCriteria, WantedFormat, WantedItem, WantedQue, WantedStatus } from './wanted'
 import type { LibraryStats, TableQuery } from '../tableview'
-import type { HistoryDetail, HistoryEntry, HistoryKind, HistoryUndoResult, JobState, RecoveryReport } from './history'
+import type { HistoryDetail, HistoryEntry, HistoryKind, HistoryUndoResult, JobState } from './history'
 import type { AlbumsSummary, CoverProposal, GainPlan } from './albums'
 import type { CarrySource, M3uOptions, M3uResult, PhoneDevice, PhoneOptions, PhonePlan, PhoneResult, ServerCheck } from './carry'
 import type { RequestDecision, RequestDetail, RequestItem, RequestPreview, RequestSummary } from './requests'
@@ -313,12 +313,6 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   historyDetail(kind: HistoryKind, id: number): Promise<HistoryDetail>
   /** Deshace una tanda del historial (llama al deshacer de cada módulo). */
   historyUndo(kind: HistoryKind, id: number): Promise<HistoryUndoResult>
-  /** Lo que se encontró a medias al abrir (si la vez anterior PAILA se cortó) y qué se hizo. */
-  recovery(): Promise<RecoveryReport>
-  /** "Entendido": no volver a mostrar el aviso. */
-  recoverySeen(): Promise<RecoveryReport>
-  /** Volvió un disco con algo a medias y PAILA lo resolvió con la app abierta (`resolved` = cuántas cosas). */
-  onRecovery(cb: (report: RecoveryReport, resolved: number) => void): () => void
   /** "Herramientas para DJ y producción": ¿están prendidas? (BPM y tono en la tabla, sección Para DJs, Cabina). Apagadas de fábrica. */
   djTools(): Promise<boolean>
   /** Las prende o las apaga a mano (después no se le vuelven a ofrecer). */

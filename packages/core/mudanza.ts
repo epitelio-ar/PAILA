@@ -8,6 +8,7 @@ import type { MudanzaCarpeta, MudanzaConteos, MudanzaResumen } from '@paila/shar
 import { MIGRATIONS } from './migrations'
 import { listed, type Db } from './db'
 import { ajustesQueEmpiezan, borrarAjustesQueEmpiezan, leerAjuste } from './datos/ajustes'
+import { sacarTemporal } from './safefs'
 
 export const MUDANZA_EXT = 'paila'
 /** Versión del formato del archivo (si cambia lo que lleva adentro, sube). */
@@ -102,7 +103,7 @@ export function exportarTodo(db: Db, out: string, extras: MudanzaExtras): { arch
     copia.exec('COMMIT')
     copia.exec('VACUUM')
   } catch (e) {
-    copia.close(); fs.rmSync(tmp, { force: true })
+    copia.close(); sacarTemporal(tmp, 'pasar a otra compu')
     throw e
   }
   copia.close()

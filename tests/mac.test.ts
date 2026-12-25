@@ -155,6 +155,8 @@ describe('armado para Mac', () => {
     const cfg = configMac(pkg, 'x64')
     expect(cfg.appId).toBe(pkg.appId)
     expect(cfg.mac).toEqual(pkg.mac)
+    // el control del armado, con su ruta entera: «../../scripts/…» se busca desde donde corre el comando y daba afuera del proyecto (25/12)
+    expect(cfg.afterPack).toBe(path.resolve('scripts/control-empaquetado.cjs'))
     // la configuración que de verdad ve electron-builder (su propio getConfig), leyendo el archivo que le pasa armar-mac
     const req = createRequire(path.resolve('apps/paila/package.json'))
     const { getConfig } = req(path.join(path.dirname(req.resolve('app-builder-lib/package.json')), 'out', 'util', 'config', 'config.js'))

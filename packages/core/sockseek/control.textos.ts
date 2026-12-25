@@ -10,6 +10,11 @@ export const T = textos({
   },
   suenaOtra: { es: 'suena distinto a la tuya: en vivo, remix u otro master', en: 'sounds different from yours: live, remix or another master' },
   esOtroTema: { es: 'por el sonido, es otro tema', en: 'by its sound, it is another track' },
+  noPaso: {
+    es: 'Bajó, pero no se pudo pasar a tu carpeta: el archivo está en uso, o el disco está lleno o desconectado.',
+    en: "It downloaded, but couldn't be moved to your folder: the file is in use, or the disk is full or disconnected.",
+  },
+  yaNoEsta: { es: 'Bajó, pero el archivo ya no está: no se pudo pasar a tu carpeta.', en: "It downloaded, but the file is gone: it couldn't be moved to your folder." },
   noEsMusica: { es: 'Por dentro no es música', en: "Inside, it isn't music" },
   esOtra: { es: (v: string) => `Es otra versión (${v}), no la que pediste`, en: (v: string) => `It's another version (${v}), not the one you asked for` },
   soloOtra: {

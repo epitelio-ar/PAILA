@@ -14,6 +14,7 @@ import { incompleteFiles, parseIndex } from './indexcsv'
 import { mountOf } from '../volumes'
 import { moverSeguro } from '../safefs'
 import type { Disco } from '@paila/shared/napia'
+import { T } from './control.textos'
 
 /**
  * "80s Mood": la carpeta de una lista, siempre la misma (decidido el 22/10: sin el día). Un disco de un artista entero va en
@@ -144,7 +145,7 @@ const dentro = (f: string, dir: string) => path.resolve(f).toLowerCase().startsW
 /** La subcarpeta de la lista donde quedan las copias truchas (calidad falsa): no se borran. La Bandeja de PAILA no la mira. */
 export const DESCARTADOS = 'descartados'
 
-type Tema = { state: string; path: string | null; archivo?: string | null }
+type Tema = { state: string; path: string | null; archivo?: string | null; sinPasar?: boolean; detail?: string | null; percent?: number | null }
 
 /** Para comparar nombres de archivo: minúsculas y sin lo que Windows no deja poner en un nombre. */
 const nombreDe = (f: string) => (f.split(/[\\/]/).pop() ?? '').toLowerCase().replace(/[<>:"|?*]/g, '').replace(/\s+/g, ' ').trim()
@@ -175,9 +176,17 @@ export function ubicar(trabajo: string, archivo: string): string | null {
  * en cada aviso de sockseek; si el archivo está ocupado, se reintenta en el próximo). Al terminar, `cerrar` corrige el índice.
  * `listo`: si está, solo pasa lo que ya revisó la calidad real (calidad.ts); lo trucho lo aparta `apartar`. También pasa lo
  * que sockseek da por "ya estaba" y quedó en la carpeta de trabajo (de una vez que NAPIA se cerró antes de moverlo).
+ * Lo que no se pudo pasar lleva `sinPasar` hasta que pasa (hasta el 25/12 figuraba como llegado sin estar en la carpeta: E211); si al
+ * cerrar sigue así, termina como «no se pudo», con el porqué. El archivo queda en la carpeta de trabajo (qué hace sockseek con él la
+ * próxima vez que se baje la lista no está medido: si lo da por «ya estaba», pasa).
+ * Pasar es de la carpeta de trabajo a la de la lista, y lo intentan dos: quien revisó el tema (control.ts, con unos reintentos cortos) y
+ * cada aviso de sockseek (`repartir`). Lo que ya no está en la carpeta de trabajo ya pasó: el que llega segundo no lo mueve de nuevo
+ * (hasta el 25/12 lo movía sobre sí mismo: quedaba «Tema (2).mp3» y el índice apuntando a un archivo que no existía; E211).
  */
 export class Reparto {
   readonly movidos = new Map<string, string>()
+  /** El nombre con el que va cada uno que todavía no se pudo pasar (para el intento siguiente). */
+  private readonly nombres = new WeakMap<Tema, string>()
   constructor(private readonly trabajo: string, readonly carpeta: string, private readonly listo?: (t: Tema) => boolean) {}
 
   /** Está terminado y todavía en la carpeta de trabajo. */
@@ -193,7 +202,13 @@ export class Reparto {
   /** Pasa un tema a la carpeta de la lista (con `nombre`, se llama así). false si está ocupado (se reintenta después). */
   pasar(t: Tema, nombre?: string | null): boolean {
     if (!t.path) return false
-    try { const nuevo = entregar(t.path, this.carpeta, nombre); this.movidos.set(t.path, nuevo); t.path = nuevo; return true } catch { return false }
+    if (!dentro(t.path, this.trabajo)) { delete t.sinPasar; return true } // ya pasó: lo hizo el otro camino
+    const con = nombre ?? this.nombres.get(t)
+    try { const nuevo = entregar(t.path, this.carpeta, con); this.movidos.set(t.path, nuevo); t.path = nuevo; delete t.sinPasar; return true } catch {
+      if (con) this.nombres.set(t, con)
+      t.sinPasar = true
+      return false
+    }
   }
 
   /** Aparta una copia trucha a <lista>/descartados. No se anota en el índice: la próxima vez sockseek lo vuelve a buscar. */
@@ -205,6 +220,7 @@ export class Reparto {
   /** Lo último y el índice con las rutas nuevas (así la próxima vez sockseek saltea lo que ya bajó). */
   cerrar(tracks: { state: string; path: string | null }[], indice: string): number {
     this.repartir(tracks)
+    for (const t of tracks as Tema[]) if (t.sinPasar) { delete t.sinPasar; Object.assign(t, { state: 'fallo', percent: null, detail: t.path && fs.existsSync(t.path) ? T.noPaso : T.yaNoEsta }) }
     return corregirIndice(indice, this.movidos)
   }
 }

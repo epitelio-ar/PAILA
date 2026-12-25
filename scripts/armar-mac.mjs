@@ -89,9 +89,14 @@ export function archivosMac(files, arch) {
   return [...files.filter((f) => !afuera.includes(f)), '!node_modules/ffprobe-static/bin/win32/**', `!node_modules/ffprobe-static/bin/darwin/${otro}/**`]
 }
 
-/** La configuración entera de electron-builder para ese procesador: el "build" de package.json con la lista de archivos de Mac. */
+/**
+ * La configuración entera de electron-builder para ese procesador: el "build" de package.json con la lista de archivos de Mac. El
+ * control del armado (`afterPack`) va con su ruta entera: electron-builder busca las que empiezan con "." desde la carpeta donde corre
+ * el comando, no desde apps/paila. En Windows es la misma (`npm run dist -w paila`); esto corre desde la raíz, y ahí "../../scripts"
+ * quedaba afuera del proyecto: desde la 26.18 lo rechaza («resolves outside the workspace root», 25/12/2026).
+ */
 export function configMac(build, arch) {
-  return { ...build, files: archivosMac(build.files, arch) }
+  return { ...build, afterPack: path.resolve(app, build.afterPack), files: archivosMac(build.files, arch) }
 }
 
 /** Escribe configMac en un archivo y devuelve su ruta: electron-builder lo lee EN LUGAR del "build" de package.json. */

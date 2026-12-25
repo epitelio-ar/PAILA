@@ -3,6 +3,8 @@
 // servidor de sockseek de la conexión única (servidor.ts) con el parche compartir.patch (desde 3.1.0-napia.5): solo audio, solo
 // para leer, con límites. Acá, lo que se decide sin tocar la máquina: qué carpeta se puede elegir (nunca una de trabajo de PAILA,
 // la raíz de un disco ni una carpeta de datos de NAPIA o PAILA) y qué se le pasa a sockseek. Tests: tests/napia-compartir.test.ts.
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { aceptaCompartir, aceptaExcluir, aceptaRegistro } from './config'
 import { leerRegistroSubidas } from './compartidos'
@@ -34,13 +36,49 @@ export function compartirDe(g: Partial<Compartir> | null | undefined): Compartir
   }
 }
 
-export type NoSePuede = 'raiz' | 'trabajo' | 'datos'
+export type NoSePuede = 'raiz' | 'casa' | 'trabajo' | 'datos'
+
+/** Lo que se mira de la máquina para decidir en Mac y Linux (los tests ponen el suyo). */
+export interface Maquina {
+  plataforma?: NodeJS.Platform
+  /** La carpeta personal. */
+  casa?: string
+  /** La ruta de verdad, sin enlaces: «/Volumes/Macintosh HD» es un enlace a «/». */
+  real?: (p: string) => string
+  /** ¿Ahí empieza un disco? */
+  esDisco?: (p: string) => boolean
+}
+const realDe = (p: string) => { try { return fs.realpathSync.native(p) } catch { return p } }
+const empiezaDisco = (p: string) => { try { return fs.statSync(p).dev !== fs.statSync(path.dirname(p)).dev } catch { return false } }
+
+/**
+ * Lo que es un disco entero, o la carpeta personal entera, en Mac y Linux. Ahí los discos no tienen letra: son carpetas de «/Volumes»,
+ * y contar las partes de la ruta dejaba pasar «/Volumes/MiDisco» (25/12/2026).
+ */
+function enteraEnMac(full: string, casa: string, esDisco: (p: string) => boolean): 'raiz' | 'casa' | null {
+  const partes = full.toLowerCase().split('/').filter(Boolean)
+  // «/System/Volumes/Data» es el disco de la Mac con otro nombre, y en «/System» no hay música de nadie
+  if (partes.length < 2 || partes[0] === 'system' || (partes[0] === 'volumes' && partes.length === 2) || esDisco(full)) return 'raiz'
+  const deAlguien = partes.length === 2 && (partes[0] === 'users' || partes[0] === 'home')
+  return deAlguien || `${casa}/`.toLowerCase().startsWith(`${full}/`.toLowerCase()) ? 'casa' : null
+}
 
 /**
  * ¿Se puede compartir esa carpeta? Nunca la raíz de un disco, nada que pase por una carpeta «PAILA-trabajo» y nada que sea, esté
- * adentro o contenga una carpeta de datos (`datos`: las de NAPIA y PAILA, donde están la cuenta y la base). null: se puede.
+ * adentro o contenga una carpeta de datos (`datos`: las de NAPIA y PAILA, donde están la cuenta y la base). En Mac tampoco la carpeta
+ * personal entera, y se mira también adónde lleva la ruta si es un enlace. null: se puede.
  */
-export function noSePuedeCompartir(carpeta: string, datos: string[]): NoSePuede | null {
+export function noSePuedeCompartir(carpeta: string, datos: string[], m: Maquina = {}): NoSePuede | null {
+  if ((m.plataforma ?? process.platform) === 'win32') return laRegla(carpeta, datos, path.win32)
+  const real = m.real ?? realDe, full = path.posix.resolve(carpeta), todos = [...datos, ...datos.map(real)]
+  for (const p of new Set([full, real(full)])) {
+    const no = enteraEnMac(p, real(m.casa ?? os.homedir()), m.esDisco ?? empiezaDisco) ?? laRegla(p, todos, path.posix)
+    if (no) return no
+  }
+  return null
+}
+
+function laRegla(carpeta: string, datos: string[], path: path.PlatformPath): NoSePuede | null {
   const full = path.resolve(carpeta)
   const partes = full.split(/[\\/]+/).filter(Boolean)
   if (partes.length < 2) return 'raiz'

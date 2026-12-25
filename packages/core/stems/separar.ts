@@ -7,7 +7,7 @@ import path from 'node:path'
 import { visible, type Db } from '../db'
 import { runMovesAsync } from '../ops/run'
 import type { Step } from '../ops/types'
-import { trashBatch } from '../safefs'
+import { sacarTemporal, trashBatch } from '../safefs'
 import { soloLectura, T as J } from '../journal'
 import { pruneEmpty } from '../archive/extract'
 import { clean, readCover, readTags, safeName, writeTags } from '../tagio'
@@ -320,12 +320,12 @@ export class StemsSeparate {
   limpiarTrabajo() {
     const open = (this.db.prepare("SELECT COUNT(*) AS n FROM op_journal WHERE op = 'separar' AND recovered_at IS NULL").get() as { n: number }).n
     if (open) return
-    for (const r of this.d.roots()) if (r.available) fs.rmSync(path.join(r.path, ...STEMS_STAGING.split('/')), { recursive: true, force: true })
+    for (const r of this.d.roots()) if (r.available) sacarTemporal(path.join(r.path, ...STEMS_STAGING.split('/')), 'separar')
   }
 
   /** Saca la carpeta de trabajo de un tema (siempre al terminar, haya salido bien o no). */
   dropStaging(dir: string) {
-    fs.rmSync(dir, { recursive: true, force: true })
+    sacarTemporal(dir, 'separar')
     const root = this.d.roots().find((r) => under(r.path, dir))
     if (root) pruneEmpty(path.join(root.path, '_PAILA'), path.dirname(dir))
   }

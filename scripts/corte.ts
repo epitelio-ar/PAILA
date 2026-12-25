@@ -77,7 +77,7 @@ async function cortar() {
   const db = new DatabaseSync(dbFile, { readOnly: true })
   const before = que === 'deshacer' ? count0(db, 'SELECT COUNT(*) AS n FROM moves_log WHERE undone_at IS NOT NULL') : count0(db, 'SELECT COUNT(*) AS n FROM moves_log')
   const child = spawn(process.execPath, ['scripts/run-ts.mjs', 'scripts/corte.ts', 'hijo', '--datos', datos, '--que', que], { stdio: ['ignore', 'pipe', 'inherit'] })
-  child.stdout.on('data', (d) => process.stdout.write(`  [hijo] ${d}`))
+  child.stdout.setEncoding('utf8').on('data', (d: string) => process.stdout.write(`  [hijo] ${d}`))
   const t0 = Date.now()
   let killed = false
   await new Promise<void>((resolve) => {

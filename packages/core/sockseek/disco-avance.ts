@@ -9,7 +9,7 @@
 // Puro. Tests: tests/napia-disco-avance.test.ts y napia-carpeta-apuntes.test.ts.
 import { AUDIO_EXT } from '../files'
 import { emparejar } from './disco'
-import type { TemaDisco, TrackProgress } from '@paila/shared/napia'
+import type { IntentoCarpeta, RevisionCalidad, TemaDisco, TrackProgress } from '@paila/shared/napia'
 
 /** Un archivo de la carpeta según sockseek. `cola`: ya se le pidió a quien lo tiene y todavía no llegó ni un byte. */
 export interface ArchivoCarpeta { nombre: string; estado: 'cola' | 'bajando' | 'bajado' | 'fallo'; t: TrackProgress }
@@ -23,6 +23,15 @@ export interface TemaVivo { clave: string; estado: 'buscando' | 'cola' | 'bajand
 
 /** Cómo se reconoce un tema de la lista entre lo que llegó con la carpeta ("artista|título", en minúscula). */
 export const claveTema = (t: { artist: string; title: string }) => `${t.artist}|${t.title}`.toLowerCase()
+
+/**
+ * La revisión de un tema que llegó con la carpeta entera sin que se pudiera revisar (null: se revisó, o no hay con qué): se muestra y
+ * se cuenta igual que en una lista, «llegó sin revisar» y por qué (E211: hasta el 25/12 figuraba como uno más que llegó).
+ */
+export function sinRevisarDe(c: Pick<IntentoCarpeta, 'sinRevisar'> | null | undefined, clave: string): RevisionCalidad | null {
+  const porque = c?.sinRevisar?.[clave]
+  return porque ? { estado: 'sinRevisar', nota: null, es: null, motivo: null, descartadas: 0, intentos: 0, noRevisado: porque } : null
+}
 
 // en la compu del otro el nombre viene con "\" (y su carpeta): con "/" se entiende igual en Windows y en Mac
 const derecha = (ruta: string) => ruta.replace(/\\/g, '/')

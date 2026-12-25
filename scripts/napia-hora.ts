@@ -58,8 +58,8 @@ export function correr(exe: string, args: string[], cwd: string, topeMs: number)
     const t0 = Date.now(), lineas: [number, string][] = []
     const p = spawn(exe, args, { cwd, windowsHide: true })
     let resto = '', cortado = false
-    const leer = (b: Buffer) => { resto += b.toString('utf8'); const ls = resto.split(/\r?\n/); resto = ls.pop() ?? ''; for (const l of ls) lineas.push([(Date.now() - t0) / 1000, l]) }
-    p.stdout.on('data', leer); p.stderr.on('data', leer)
+    const leer = (b: string) => { resto += b; const ls = resto.split(/\r?\n/); resto = ls.pop() ?? ''; for (const l of ls) lineas.push([(Date.now() - t0) / 1000, l]) }
+    p.stdout.setEncoding('utf8').on('data', leer); p.stderr.setEncoding('utf8').on('data', leer)
     const tope = setTimeout(() => { cortado = true; spawnSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { windowsHide: true }) }, topeMs)
     p.on('close', (c) => { clearTimeout(tope); if (resto) lineas.push([(Date.now() - t0) / 1000, resto]); res({ lineas, salida: c, cortado }) })
   })

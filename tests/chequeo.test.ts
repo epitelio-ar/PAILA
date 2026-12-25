@@ -101,7 +101,7 @@ describe('todo junto, con sondas inventadas', () => {
     clave: async (s) => (s === 'discogs' ? { hay: false } : { hay: true, ok: true }), musicbrainz: async () => null, base: async () => ({ problemas: [] }),
     napia: async () => { veces.napia++; return napia },
   })
-  const entrada = { ffmpeg: 'ffmpeg', ffprobe: 'ffprobe', datos: 'C:\\datos', soloMirar: false, raices: [{ path: 'D:\\Música', nombre: 'D:\\Música', available: true }] }
+  const entrada = { plataforma: 'win32', ffmpeg: 'ffmpeg', ffprobe: 'ffprobe', datos: 'C:\\datos', soloMirar: false, raices: [{ path: 'D:\\Música', nombre: 'D:\\Música', available: true }] }
   it('en su orden, cada uno apenas termina, y NAPIA se mira una sola vez para sus dos controles', async () => {
     const veces = { napia: 0 }, llegaron: string[] = []
     const r = await chequear(entrada, sondas({ firewall: null, router: 'no' }, veces), (c) => llegaron.push(c.id))
@@ -109,6 +109,10 @@ describe('todo junto, con sondas inventadas', () => {
     expect(llegaron.sort()).toEqual(r.map((c) => c.id).sort())
     expect(veces.napia).toBe(1)
     expect(r.find((c) => c.id === 'carpetas')?.estado).toBe('mal')
+  })
+  it('en Mac no aparece el permiso del firewall de Windows; el puerto, sí', async () => {
+    const r = await chequear({ ...entrada, plataforma: 'darwin' }, sondas({ firewall: null, router: 'no' }))
+    expect(r.map((c) => c.id).filter((id) => id.startsWith('napia'))).toEqual(['napia-puerto'])
   })
   it('sin NAPIA no hay controles de NAPIA; una sonda que revienta queda como "no se pudo probar"', async () => {
     const s = { ...sondas(null), musicbrainz: async () => { throw new Error('se cortó') } }

@@ -3,14 +3,30 @@
 // curso y hacen bulto»). `separarEnCurso` los aparta y los agrupa por motivo para mostrarlos plegados abajo («N no se consiguieron ·
 // ver por qué · reintentar»). Sin interfaz: la usa apps/napia/ui/src/Bajada.tsx. Tests: tests/napia-en-curso.test.ts.
 import type { TrackProgress } from './napia'
-import { textos } from './idioma'
+import { enCadaIdioma, textos } from './idioma'
 
 const T = textos({
   soloFalsa: { es: 'Solo había copias falsas (FLAC trucho): se descartaron', en: 'Only fake copies were found (bogus FLAC): discarded' },
+  // lo que llegó no era un tema trucho: era un programa, un comprimido o una página con nombre de tema (D235)
+  soloNoMusica: { es: 'Lo que llegó no era música por dentro: se descartó', en: "What arrived wasn't music inside: discarded" },
+  // tampoco era trucho: era otra versión que la pedida (un remix, en vivo, la acapella)
+  soloOtra: { es: 'Solo apareció otra versión que la pedida: quedó en «descartados»', en: 'Only another version than the one requested turned up: left in “descartados”' },
+  detalleNoMusica: { es: 'Solo se encontró en archivos que por dentro no son música.', en: "Only found in files that aren't music inside." },
   sinMejor: { es: 'No apareció una copia mejor que la tuya', en: "No copy better than yours turned up" },
   nadie: { es: 'Nadie lo tiene compartido (o con otro nombre)', en: 'Nobody shares it (or under another name)' },
   otro: { es: 'No se pudo bajar', en: "Couldn't be downloaded" },
 })
+
+/** El detalle que queda en el historial de un tema que solo llegó en archivos que no eran música (lo anota core/sockseek/tanda.ts). */
+export const detalleNoMusica = (): string => T.detalleNoMusica
+/** ¿Ese detalle del historial (guardado en el idioma de ese momento) dice que lo que llegó no era música? */
+export const eraNoMusica = (detalle: string | null | undefined): boolean => !!detalle && Object.values(enCadaIdioma(() => T.detalleNoMusica)).includes(detalle)
+
+/**
+ * Bajó (o «ya estaba», en la carpeta de trabajo) y todavía no se pudo pasar a tu carpeta: no llegó. Lo decide un solo lugar: hasta el
+ * 25/12 cada pantalla lo miraba por su cuenta y un «ya estaba» sin pasar figuraba como llegado en unas y en otras no (E211).
+ */
+export const faltaPasar = (t: Pick<TrackProgress, 'state' | 'sinPasar'>) => !!t.sinPasar && (t.state === 'bajado' || t.state === 'yaEstaba')
 
 /** Llegó, pero solo en calidad falsa, o no apareció una copia mejor que la tuya. */
 export const sinValor = (t: Pick<TrackProgress, 'calidad'>) => t.calidad?.estado === 'soloFalsa' || t.calidad?.estado === 'sinMejor'
@@ -25,7 +41,7 @@ export function terminoMal(t: Pick<TrackProgress, 'state' | 'calidad'>): boolean
 
 /** El motivo, en palabras (el mismo texto agrupa): el detalle del propio tema, o uno de los de siempre. */
 export function motivoDe(t: Pick<TrackProgress, 'state' | 'detail' | 'calidad'>): string {
-  if (t.calidad?.estado === 'soloFalsa') return T.soloFalsa
+  if (t.calidad?.estado === 'soloFalsa') return t.calidad.motivo === 'noEsMusica' ? T.soloNoMusica : t.calidad.motivo === 'otraVersion' ? T.soloOtra : T.soloFalsa
   if (t.calidad?.estado === 'sinMejor') return T.sinMejor
   return t.detail?.trim() || (t.state === 'noEncontrado' ? T.nadie : T.otro)
 }

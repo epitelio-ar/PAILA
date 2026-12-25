@@ -13,6 +13,7 @@ import type { Replacer } from './replace'
 import type { TrimPlan, TrimProposal } from '@paila/shared/types'
 import { T } from './trim.textos'
 import { num } from '@paila/shared/idioma'
+import { sacarTemporal } from './safefs'
 
 /** Lo que se deja antes del primer sonido y después del último (un respiro: que no arranque ni corte en seco). */
 export const KEEP_BEFORE = 0.3
@@ -133,5 +134,5 @@ export async function applyTrim(db: Db, replacer: Replacer, pathOf: (id: number)
       db.prepare("DELETE FROM dj_grid WHERE file_id = ? AND method NOT IN ('rekordbox', 'serato')").run(fileId)
       db.prepare("DELETE FROM dj_cues WHERE file_id = ? AND source = 'paila'").run(fileId)
     }
-  } finally { fs.rmSync(out, { force: true }) }
+  } finally { sacarTemporal(out, 'recortar') } // si queda tomado, lo saca la limpieza al abrir (core/recovery.ts)
 }

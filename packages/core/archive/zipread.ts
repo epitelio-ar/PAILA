@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises'
 import { Transform } from 'node:stream'
 import { decodeName } from './names'
 import { T } from './textos'
+import { sacarTemporal } from '../safefs'
 
 export interface ZipEntry {
   name: string
@@ -121,7 +122,7 @@ export async function extractZipEntry(file: string, e: ZipEntry, dest: string, s
     else await pipeline(src, count, fs.createWriteStream(dest), { signal })
     if (n !== e.size || (crc >>> 0) !== (e.crc >>> 0)) throw Object.assign(new Error(T.zipNoCoincide), { danado: true })
   } catch (err) {
-    fs.rmSync(dest, { force: true })
+    sacarTemporal(dest, 'sacar de un ZIP')
     // el aviso de "está dañado" va tal cual; cualquier otro error, con "No se pudo sacar del zip" adelante (marca, no texto)
     throw (err as Error).name === 'AbortError' || (err as { danado?: boolean }).danado ? err : new Error(T.zipNoSacar((err as Error).message))
   }

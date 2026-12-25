@@ -22,12 +22,12 @@ function abrir(): Promise<{ marcas: Record<string, number>; afuera: number }> {
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let marcas: Record<string, number> | null = null, afuera = 0, salida = ''
-    hijo.stdout.on('data', (b: Buffer) => {
+    hijo.stdout.setEncoding('utf8').on('data', (b: string) => {
       salida += b
       const m = salida.match(/\[arranque\] (\{.*\})/)
       if (m && !marcas) { marcas = JSON.parse(m[1]); afuera = Math.round(performance.now() - t0) }
     })
-    hijo.stderr.on('data', (b: Buffer) => { salida += b })
+    hijo.stderr.setEncoding('utf8').on('data', (b: string) => { salida += b })
     const tope = setTimeout(() => { hijo.kill(); mal(new Error(`No abrió en 60 s:\n${salida.slice(-800)}`)) }, 60_000)
     hijo.on('exit', () => { clearTimeout(tope); marcas ? ok({ marcas, afuera }) : mal(new Error(`Se cerró sin avisar:\n${salida.slice(-800)}`)) })
   })

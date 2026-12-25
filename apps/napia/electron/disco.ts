@@ -142,7 +142,7 @@ export function registerDisco(deps: DiscoDeps) {
       if (!vivo) return null
       let vivos: TemaVivo[] = []
       try { vivos = ver?.() ?? [] } catch { /* sin el detalle: los temas quedan en espera, como antes */ }
-      return enCarpeta({ id: vivo.it.id, nombre: vivo.it.list.name, folder: vivo.folder, temas: vivo.temas, llegaron: vivo.it.carpeta?.temas, yaEstaban: vivo.it.carpeta?.yaEstaban, vivos, log: run?.progress.log ?? [], fama: d.fama() })
+      return enCarpeta({ id: vivo.it.id, nombre: vivo.it.list.name, folder: vivo.folder, temas: vivo.temas, llegaron: vivo.it.carpeta?.temas, yaEstaban: vivo.it.carpeta?.yaEstaban, sinRevisar: vivo.it.carpeta?.sinRevisar, vivos, log: run?.progress.log ?? [], fama: d.fama() })
     },
   }
 }
