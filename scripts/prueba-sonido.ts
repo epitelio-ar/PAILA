@@ -12,6 +12,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { abrirApp } from './conducir'
+import { irTocando } from './marco-app'
 import { leerRegistro } from '@paila/core/prueba'
 
 const arg = (k: string, d = '') => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d }
@@ -73,9 +74,8 @@ try {
   await app.esperarTexto(/Inicio/, 60_000)
   await app.js('window.paila.onScanStatus((s) => { window.__escucha = s }); 0')
   await hasta('PAILA escuchó los 4 temas y dice que suenan mal', async () => (await resumen()).suenanMal.n >= 4, 400)
-  // a Sonido desde las pestañas, como una persona
-  await app.js(`document.querySelector('.pestana[data-seccion=sonido]').click()`); await espera(600)
-  await app.js(`document.querySelector('[data-page=sonido]').click()`); await espera(1500)
+  // a Sonido desde Arreglar, como una persona
+  await irTocando(app, 'sonido', 1000)
   ok(/Suenan mal/i.test(await app.texto()), `Sonido abre con lo que suena mal (${seg()} s)`)
   await foto('02-sonido-prueba.png')
   // 1. suena mal → buscar mejor: un botón, y NAPIA baja sola
@@ -93,7 +93,7 @@ try {
   // 2. llegó → la Bandeja lo reconoce y lo verifica → queda propuesto
   await hasta('las 3 copias mejores quedaron propuestas', async () => (await resumen()).llegaron.enLista >= 3, 300)
   await foto('04-llegaron.png')
-  const barra = await app.js<string>(`document.querySelector('.changes-bar')?.innerText ?? ''`)
+  const barra = await app.js<string>(`document.querySelector('.tira-cambios, .columna-pie')?.innerText ?? ''`)
   const enBarra = await app.js<number>("window.paila.pendingChanges().then((l) => l.filter((c) => c.field === 'reemplazo').length)")
   ok(enBarra === 3, `las 3 están en la barra de arriba, con todo lo demás: «${barra.split('\n')[0]}»`)
   // 3. aplicar (un botón y el «Sí, aplicar» de siempre)

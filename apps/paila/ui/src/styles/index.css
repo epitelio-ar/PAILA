@@ -1,10 +1,13 @@
 @import '@paila/diseno/estilos.css';
 @import './base.css';
 @import './layout.css';
+@import './ventana.css';
 @import './table.css';
+@import './aplicar.css';
 @import './pages.css';
 @import './escuchar.css';
 @import './marco.css';
+@import './escuchando.css';
 @import './recorrido.css';
 @import './listas.css';
 @import './avanzado.css';
@@ -12,3 +15,4 @@
 @import './sonido.css';
 @import './config.css';
 @import './disco.css';
+@import './lista.css';

@@ -27,7 +27,7 @@ describe('1. las copias mejores, solo en Sonido y en la barra de arriba', () => 
   it('ninguna otra pantalla aplica reemplazos por su cuenta: solo la Bandeja aparta, y las propuestas "reemplazo" las mira solo Sonido', () => {
     const ui = archivos('apps/paila/ui/src')
     expect(ui.filter((f) => leer(f).includes('inboxApply(')).map((f) => path.basename(f))).toEqual(['InboxPlan.tsx'])
-    expect(ui.filter((f) => /field === 'reemplazo'/.test(leer(f))).map((f) => path.basename(f)).sort()).toEqual(['ChangesBar.tsx', 'Sonido.tsx'])
+    expect(ui.filter((f) => /field === 'reemplazo'/.test(leer(f))).map((f) => path.basename(f)).sort()).toEqual(['Sonido.tsx'])
     // la revisión de Ordenar no las muestra
     expect(leer('packages/core/revision.ts')).toMatch(/reemplazo/)
   })
@@ -52,12 +52,14 @@ describe('3. NAPIA queda minimizada al terminar', () => {
     // 5: la segunda instancia, el foco de esa misma, el arranque desde PAILA, el menú de arriba (08/12: lo pide la persona con un clic)
     // y la ventana al abrir NAPIA a mano, ya dibujada (con la pantalla de carga; bajando sola no hay pantalla de carga y esa línea no corre)
     // + 2 (14/12): «Abrir» desde el ícono de la bandeja (lo pide la persona) y el foco del buscador al tocar el logo (un input, no la ventana)
-    expect(lineas).toHaveLength(7)
+    // + 1 (26/12): en Mac, tocar el ícono en el Dock con la ventana de NAPIA abierta (lo pide la persona: abrir-paila.ts, `activate`)
+    expect(lineas).toHaveLength(8)
+    expect(lineas.filter((l) => l.startsWith('abrir-paila.ts: '))).toEqual(['abrir-paila.ts: if (w) { if (w.isMinimized()) w.restore(); if (!process.env.NAPIA_OCULTA) w.show() }'])
     expect(lineas.filter((l) => l.startsWith('App.tsx: ')).every((l) => l.includes(".buscar-caja input')?.focus()"))).toBe(true)
     // al dibujarse, o igual a los pocos segundos si no llega el aviso (core/ventana.ts, revisión 1.1)
     expect(lineas.some((l) => l.includes('mostrarCuandoEste(w, () => { w.show(); cerrarCarga() })'))).toBe(true)
     expect(leer("apps/napia/electron/main.ts")).toMatch(/cargaPermitida\(process\.env, \{ sinVentana: bajarSola\(process\.argv\)( \|\| enBandeja\(process\.argv\))? \}\)/) // arrancando en la bandeja tampoco hay pantalla de carga (14/12)
-    expect(lineas.every((l) => l.startsWith('main.ts: ') || l.startsWith('App.tsx: '))).toBe(true)
+    expect(lineas.every((l) => l.startsWith('main.ts: ') || l.startsWith('App.tsx: ') || l.startsWith('abrir-paila.ts: '))).toBe(true)
     expect(lineas.some((l) => /enviar: \(a\) => \{ if \(!win\) return; if \(win\.isMinimized\(\)\) win\.restore\(\); win\.webContents\.send\('napia:menu', a\) \}/.test(l))).toBe(true)
     // al abrirla desde Sonido: adelante solo si le falta algo (desdePaila devuelve qué); si no, minimizada y sin robar el foco
     expect(lineas.some((l) => l.includes('if (desdePaila(inicial)) w.show(); else { w.showInactive(); w.minimize() }'))).toBe(true)
@@ -134,9 +136,13 @@ describe('6. las carpetas se escanean solas al abrir', () => {
     // recién con la biblioteca a la vista (ui:lista), no a los 3 s de crear la ventana
     expect(main).toMatch(/despuesDeAbrir\.push\(\(\) => setTimeout\(arrancar, 2000\)\)/)
   })
-  it('PAILA lo hace al abrir, y arriba queda un botón chico con su ⓘ', () => {
+  it('PAILA lo hace al abrir, y queda un botón chico con su ⓘ para hacerlo a mano', () => {
     expect(leer('apps/paila/electron/main.ts')).toMatch(/if \(!masNueva && escanearAlAbrir\(\{ carpetas: lib\.roots\(\)\.length, ocupada: lib\.status\.running \|\| !!lib\.ops\.busy, snapshot: !!snapshot \}\)\) void scanThenAnalyze\(\)/)
-    // la barra de arriba vive en BarraAnalisis.tsx desde el 13/12 (salió de App.tsx con el análisis en segundo plano)
-    expect(leer('apps/paila/ui/src/BarraAnalisis.tsx')).toMatch(/<Boton variant="ghost" size="sm" onClick=\{onEscanear\} title=\{TA\.escanearTip\}>\{TA\.escanear\}<\/Boton><Info tip=\{TA\.escanearTip\} \/>/)
+    // desde la 1.3 el botón no ocupa lugar arriba: está en Configuración → Tu música, en Ctrl+K, como enlace en Tu música y donde hace falta escanear
+    const e = leer('apps/paila/ui/src/escanear.tsx')
+    expect(e).toMatch(/BotonEscanear = [^\n]*<Boton variant="ghost" size="sm" disabled=\{ocupado\} onClick=\{\(\) => void escanear\(\)\} title=\{ocupado \? T\.ocupada : T\.tip\}>\{T\.escanear\}<\/Boton>/)
+    expect(e).toMatch(/<BotonEscanear ocupado=\{s\.running\} \/><Info tip=\{T\.tip\} \/>/)
+    expect(leer('apps/paila/ui/src/Settings.tsx')).toMatch(/<Bloque id="cfg-discos">[^\n]*<EscanearAjuste scan=\{scan\} \/>/)
+    expect(leer('apps/paila/ui/src/App.tsx')).toMatch(/const lugares: Lugares = [^\n]*onScan: \(\) => void escanear\(\)[^\n]*\n[\s\S]*<CommandPalette \{\.\.\.lugares\}/)
   })
 })

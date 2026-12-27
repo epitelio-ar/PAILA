@@ -5,6 +5,7 @@ import type { BackupInfo, PurgeResult, ReplacementEntry, TrashBatch, TrashFolder
 import { bytes, n, SIN_SEGUNDOS } from './format'
 import { Aviso, Boton, Cabecera, Info, Rico } from '@paila/diseno'
 import { textos, cant, fecha, fechaHora, lista } from '@paila/shared/idioma'
+import { motivoDePapelera } from '@paila/shared/motivo-papelera'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
 import { noVolvieron } from './noVuelven'
 import { papeleraCambio, tomarPedidoVaciar } from './papelera'
@@ -24,7 +25,6 @@ export { Duplicates } from './Duplicates'
 const day = (iso: string) => fecha(iso)
 
 const T = textos({
-  motivoDup: { es: 'Duplicados', en: 'Duplicates' },
   archivos: { es: (k: number) => cant(k, 'archivo', 'archivos'), en: (k: number) => cant(k, 'file', 'files') },
   reempHecho: { es: (rel: string) => `Se deshizo el reemplazo. Como el tema se había movido o renombrado después, el archivo anterior volvió a ese lugar: ${rel}.`, en: (rel: string) => `The replacement was undone. Since the track had been moved or renamed afterwards, the previous file went back to this place: ${rel}.` },
   reempHechoSimple: { es: 'Se deshizo el reemplazo: volvió el archivo anterior.', en: 'The replacement was undone: the previous file is back.' },
@@ -51,7 +51,7 @@ const T = textos({
   dTemas: { es: (b: string) => `**${b}** de temas`, en: (b: string) => `**${b}** of tracks` },
   dOtros: { es: (b: string) => `${b} de otros archivos`, en: (b: string) => `${b} of other files` },
   respaldosTit: { es: 'Respaldos en la papelera', en: 'Backups in the trash' },
-  respaldosTip: { es: 'Respaldos que mandaste a la papelera desde el Historial o desde Configuración → Respaldos. Recuperados, vuelven a servir para deshacer byte a byte.', en: 'Backups you sent to the trash from History or from Settings → Backups. Once recovered, they work again for byte-for-byte undo.' },
+  respaldosTip: { es: 'Respaldos que mandaste a la papelera desde el Historial o desde Configuración → Tu música. Recuperados, vuelven a servir para deshacer byte a byte.', en: 'Backups you sent to the trash from History or from Settings → Your music. Once recovered, they work again for byte-for-byte undo.' },
   respaldoLinea: { es: (deshacer: boolean, k: number, b: string) => `${deshacer ? 'Antes de deshacer cambios' : 'Antes de aplicar cambios'} · ${cant(k, 'archivo', 'archivos')} · ${b}`, en: (deshacer: boolean, k: number, b: string) => `${deshacer ? 'Before undoing changes' : 'Before applying changes'} · ${cant(k, 'file', 'files')} · ${b}` },
   recuperar: { es: 'Recuperar', en: 'Recover' },
   recuperado: { es: 'El respaldo volvió a su lugar y vuelve a servir para deshacer.', en: 'The backup is back in its place and works for undoing again.' },
@@ -196,7 +196,7 @@ export function TrashPage({ onChanged }: { onChanged: () => void }) {
         <div key={b.batchId} className="box">
           <div className="box-head">
             <b>{fechaHora(b.createdAt, SIN_SEGUNDOS)}</b>
-            <span className="muted small"> {b.reason === 'Duplicados' /* idioma-ok: así lo guarda PAILA; se muestra en el idioma de la app */ ? T.motivoDup : b.reason ?? ''} · {T.archivos(items.filter((i) => i.batchId === b.batchId).length)} · {bytes(items.filter((i) => i.batchId === b.batchId).reduce((s, i) => s + i.size, 0))}</span>
+            <span className="muted small"> {motivoDePapelera(b.reason) ?? ''} · {T.archivos(items.filter((i) => i.batchId === b.batchId).length)} · {bytes(items.filter((i) => i.batchId === b.batchId).reduce((s, i) => s + i.size, 0))}</span>
             <span className="push-right"><ConfirmarBoton size="sm" variant="ghost" onSi={() => restore(b)} deshacer="atras" pregunta={T.restaurarPreg(items.filter((i) => i.batchId === b.batchId).length)}>{T.restaurarTodo}</ConfirmarBoton></span>
           </div>
           {items.filter((i) => i.batchId === b.batchId).slice(0, abiertas.has(b.batchId) ? TOPE_TANDA : 8).map((i) => <div key={i.id} className="box-row" style={{ gridTemplateColumns: '1fr auto', cursor: 'default' }}><span className="ellipsis"><b>{base(i.rel)}</b> <span className="muted small">{dir(i.rel)}</span></span><span className="muted small">{bytes(i.size)}</span></div>)}

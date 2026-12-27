@@ -1,17 +1,17 @@
-// Deshacer byte a byte una tanda de Cambios pendientes (respaldo liviano, 24/10): si el archivo sigue exactamente como lo dejó
-// esa tanda, el de antes se rearma desde lo que guardó su respaldo (core/ops/delta.ts) y se compara la huella con la del
-// original. Con los respaldos completos de la 0.5.3 se usa la copia, si se puede comprobar que es la de antes de esa tanda
-// (mismo sonido, y distinta del archivo de hoy solo en lo que cambió la tanda, con los valores de antes). Si no se puede,
-// core/changes.ts vuelve a escribir los tags de antes, como siempre (el sonido y los tags vuelven; los bytes, quizás no).
+// Deshacer byte a byte una tanda de Cambios pendientes con los respaldos completos de la 0.5.3 (los livianos de ahora, en
+// core/respaldos-camino.ts): se usa la copia si se puede comprobar que es la de antes de esa tanda (mismo sonido, y distinta del
+// archivo de hoy solo en lo que cambió la tanda, con los valores de antes). Si no se puede, core/changes-deshacer.ts vuelve a
+// escribir los tags de antes, como siempre (el sonido y los tags vuelven; los bytes, quizás no).
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Db } from './db'
 import { pcmHash } from './audiohash'
 import type { CoverStore } from './coverstore'
-import { fileSha1, rebuild } from './ops/delta'
+import { fileSha1 } from './ops/delta'
 import { readSeratoTag } from './seratotag'
 import { TAG_FIELDS, exact, readComment, readCover, readReplayGain, readTags } from './tagio'
 import type { WritePlan } from './changes-write'
+import { sigueIgual } from './fecha-archivo'
 
 /** Lo que tiene escrito un archivo en cada campo que puede cambiar Cambios pendientes, como lo anota el diario. */
 function fields(file: string, covers: CoverStore): Record<string, string | null> {
@@ -28,18 +28,6 @@ const sameValue = (k: string, a: string | null, b: string | null) =>
 export function exactRestore(db: Db, ffmpeg: string, covers: CoverStore, batchId: number, fileId: number, rows: { field: string; before: string | null; rel: string }[]): WritePlan['restore'] {
   const undone = (db.prepare("SELECT COUNT(*) AS n FROM journal WHERE batch_id = ? AND file_id = ? AND undone_at IS NOT NULL AND field != 'folderCover'").get(batchId, fileId) as { n: number }).n
   if (undone > 0) return undefined
-  const light = db.prepare(
-    `SELECT b.dir, f.path, f.pos, f.old_sha1 AS oldSha1, f.new_size AS newSize FROM backup_files f JOIN backups b ON b.id = f.backup_id
-     WHERE b.op = 'tags' AND b.ref = ? AND f.file_id = ? AND b.deleted_at IS NULL AND f.kind IN ('cambio', 'entero') ORDER BY f.id DESC LIMIT 1`,
-  ).get(batchId, fileId) as { dir: string; path: string; pos: number | null; oldSha1: string; newSize: number | null } | undefined
-  if (light) {
-    const delta = path.join(light.dir, ...light.path.split('/'))
-    if (!fs.existsSync(delta)) return undefined
-    return async (tmp, file) => {
-      if (light.newSize != null && fs.statSync(file).size !== light.newSize) return false
-      return (await rebuild(delta, file, tmp, light.pos ?? 0)) === light.oldSha1
-    }
-  }
   // un respaldo completo (0.5.3): la copia de cada archivo con la ruta que tenía antes de la tanda
   const rootId = (db.prepare('SELECT root_id AS r FROM files WHERE id = ?').get(fileId) as { r: number } | undefined)?.r
   // (sin fila en backup_state = copias enteras: migración v43)
@@ -52,7 +40,7 @@ export function exactRestore(db: Db, ffmpeg: string, covers: CoverStore, batchId
     if (db.prepare('SELECT 1 FROM journal WHERE file_id = ? AND batch_id > ? AND undone_at IS NULL LIMIT 1').get(fileId, batchId)) return false
     const f = db.prepare('SELECT size, mtime FROM files WHERE id = ?').get(fileId) as { size: number; mtime: number }
     const st = fs.statSync(file)
-    if (st.size !== f.size || st.mtimeMs !== f.mtime) return false
+    if (!sigueIgual(st, f)) return false
     // la copia tiene los valores de antes en lo que cambió la tanda, y lo mismo que hoy en todo lo demás
     const was = fields(copy, covers), now = fields(file, covers)
     const before = new Map(rows.map((r) => [r.field, r.before]))

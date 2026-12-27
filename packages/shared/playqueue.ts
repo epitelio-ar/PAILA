@@ -37,6 +37,11 @@ export function setItems(q: PlayQ, items: number[]): PlayQ {
   return { ...q, items: [...items], anchor: inList ? q.current : q.anchor != null && items.includes(q.anchor) ? q.anchor : null, played: inList ? [q.current!] : [] }
 }
 
+/** Desde qué tema de la lista se sigue: el último que sonó de ella, no uno de la cola aunque también esté en la lista (salteaba los del medio). */
+const desde = (q: PlayQ) => (q.anchor != null && q.items.includes(q.anchor) ? q.anchor : q.current)
+/** Los que quedan en la lista después de ese (con el aleatorio no se sabe cuáles: ninguno). */
+export const quedan = (q: PlayQ): number[] => (q.shuffle || q.current == null ? [] : q.items.slice(q.items.indexOf(desde(q)!) + 1))
+
 /**
  * El que sigue, o null si se terminó. `manual`: lo pidió la persona con "siguiente" (con "repetir un tema" igual pasa al
  * siguiente; cuando el tema termina solo, se repite). `rnd`: número de 0 a 1 (se inyecta para probar).
@@ -65,9 +70,7 @@ export function advance(q: PlayQ, manual: boolean, rnd: () => number = Math.rand
     }
     return leave(left[Math.min(left.length - 1, Math.floor(rnd() * left.length))], 'list', { played })
   }
-  const from = q.items.includes(q.current) ? q.current : q.anchor
-  const i = from == null ? -1 : q.items.indexOf(from)
-  const next = q.items[i + 1]
+  const next = quedan(q)[0]
   if (next != null) return leave(next, 'list')
   if (q.repeat === 'all') return leave(q.items[0], 'list', { played: [] })
   return { q, id: null }
@@ -87,6 +90,11 @@ export function enqueue(q: PlayQ, ids: number[], where: 'next' | 'end'): PlayQ {
 
 export function removeFromQueue(q: PlayQ, index: number): PlayQ {
   return { ...q, upNext: q.upNext.filter((_, i) => i !== index) }
+}
+
+/** Saca un tema de lo que sigue de la lista, sin tocar la playlist ni la búsqueda de la que salió. Del que se sigue la lista no se saca. */
+export function removeFromList(q: PlayQ, id: number): PlayQ {
+  return id === desde(q) ? q : { ...q, items: q.items.filter((x) => x !== id) }
 }
 
 /** Mueve un tema de la cola de `from` a `to` (subir o bajar en «En la cola»). Fuera de rango, no cambia nada. */
@@ -109,12 +117,7 @@ export function setRepeat(q: PlayQ, repeat: Repeat): PlayQ { return { ...q, repe
 export const nextRepeat = (r: Repeat): Repeat => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off')
 
 /** Lo que sigue en la lista, en orden, para mostrar en la cola (con el aleatorio prendido no se sabe: vacío). */
-export function upcoming(q: PlayQ, max = 30): number[] {
-  if (q.shuffle || q.current == null) return []
-  const from = q.items.includes(q.current) ? q.current : q.anchor
-  const i = from == null ? -1 : q.items.indexOf(from)
-  return q.items.slice(i + 1, i + 1 + max)
-}
+export const upcoming = (q: PlayQ, max = 30): number[] => quedan(q).slice(0, max)
 
 /** Salta a un tema de la cola o de la lista (un clic en la cola): suena ya, y lo que sonaba queda en el historial. */
 export function jump(q: PlayQ, id: number): PlayQ {

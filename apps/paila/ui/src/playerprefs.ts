@@ -9,6 +9,13 @@ export interface PlayRequest { kind: 'play' | 'next' | 'end'; id: number; ids?: 
 /** Lo que entra a la cola con un pedido de «sonar»: la lista entera si se pidió escucharla toda; si no, lo que diga «Seguir con». */
 export const colaDelPedido = async (r: PlayRequest, segun: () => Promise<number[]>): Promise<number[]> => (r.todo ? (r.ids?.length ? r.ids : [r.id]) : segun())
 
+/** Lo pedido ya está puesto: si estaba en pausa, sigue (o arranca donde se pidió). Cargarlo de nuevo no hacía nada, porque el tema es el mismo. */
+export function sonarElMismo(m: { currentTime: number; play(): Promise<unknown> } | null, r: Pick<PlayRequest, 'desde' | 'pausado'>): void {
+  if (!m) return
+  if (r.desde != null) m.currentTime = r.desde
+  if (!r.pausado) void m.play().catch(() => {})
+}
+
 /** La lista que se ve en Tu música: de ahí sigue un tema que suena desde la tabla o su ficha. */
 export interface ListaVista { ids: number[]; label: string; enTuMusica: boolean }
 

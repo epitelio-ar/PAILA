@@ -82,8 +82,8 @@ function textosQueCambiaron(dirAntes: string, dir: string, rec: Recorrido): Map<
 const h = (s: unknown) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const ESTILO = `body{font:14px/1.45 "Segoe UI",system-ui,sans-serif;margin:24px auto;max-width:1500px;padding:0 20px;background:#16171b;color:#e7e7ea}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:34px 0 8px;border-bottom:1px solid #33353d;padding-bottom:4px}h3{font-size:15px;margin:22px 0 6px}
-a{color:#ff9a3c}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #2b2d34;padding:4px 8px;text-align:left;vertical-align:top}th{color:#a9abb6;font-weight:600}
-.muted{color:#a9abb6}.n{font-variant-numeric:tabular-nums}.nuevo{background:#ff9a3c;color:#16171b;border-radius:4px;padding:0 6px;font-size:12px;font-weight:700}
+a{color:#ff8a1f}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #2b2d34;padding:4px 8px;text-align:left;vertical-align:top}th{color:#a9abb6;font-weight:600}
+.muted{color:#a9abb6}.n{font-variant-numeric:tabular-nums}.nuevo{background:#ff8a1f;color:#16171b;border-radius:4px;padding:0 6px;font-size:12px;font-weight:700}
 .tipo{display:inline-block;border-radius:4px;padding:0 6px;background:#2b2d34;white-space:nowrap}.grave{background:#b3261e;color:#fff}
 .caps{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start}.caps figure{margin:0}.caps img{max-width:440px;border:1px solid #33353d;display:block}
 .caps figcaption{font-size:12px;color:#a9abb6}.cambio{color:#f5d84a}details{margin:4px 0}summary{cursor:pointer}

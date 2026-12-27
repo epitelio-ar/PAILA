@@ -50,21 +50,21 @@ export const T = textos({
   de: { es: (a: string, b: string) => `${a} de ${b}`, en: (a: string, b: string) => `${a} of ${b}` },
   tandaVa: { es: (a: string, b: string, h: string, t: string) => `lista ${a} de ${b} · ${h} de ${t} en total`, en: (a: string, b: string, h: string, t: string) => `list ${a} of ${b} · ${h} of ${t} in total` },
   festejoTanda: {
-    es: (b: number, l: string) => (b ? `Listo: la tanda bajó ${cant(b, 'tema', 'temas')} en ${l} listas.` : 'La tanda terminó, pero no bajó nada.'),
-    en: (b: number, l: string) => (b ? `Done: the batch downloaded ${cant(b, 'track', 'tracks')} in ${l} lists.` : "The batch finished, but didn't download anything."),
+    es: (b: number, l: string, escuchar = 0) => (b ? `Listo: la tanda bajó ${cant(b, 'tema', 'temas')} en ${l} listas.` : escuchar ? 'La tanda terminó.' : 'La tanda terminó, pero no bajó nada.'),
+    en: (b: number, l: string, escuchar = 0) => (b ? `Done: the batch downloaded ${cant(b, 'track', 'tracks')} in ${l} lists.` : escuchar ? 'The batch finished.' : "The batch finished, but didn't download anything."),
   },
   abrirPaila: { es: 'Abrir PAILA', en: 'Open PAILA' },
   verHistorial: { es: 'Ver el historial', en: 'See the history' },
   cadaCarpeta: {
     es: 'Cada lista quedó en su carpeta (arriba, «Abrir la carpeta»). Lo que no se consiguió está en Historial, con «Buscar de otra forma…».',
-    en: "Each list ended up in its own folder (above, “Open folder”). What couldn't be found is in History, with “Search another way…”.",
+    en: "Each list ended up in its own folder (above, “Open folder”). What couldn't be obtained is in History, with “Search another way…”.",
   },
   abrirCuenta: { es: 'Abrir «Cuenta de Soulseek»', en: 'Open “Soulseek account”' },
   // los rótulos de las cifras van con el número (1 bajado, 2 bajados; 1 no se consiguió)
   bajados: { es: (c: number): string => (c === 1 ? 'bajado' : 'bajados'), en: (_c: number): string => 'downloaded' },
   yaEstaban: { es: (c: number): string => (c === 1 ? 'ya estaba' : 'ya estaban'), en: (_c: number): string => 'already had' },
   yaEstabanInfo: { es: 'Se bajaron antes con esta misma lista: sockseek los saltea.', en: 'They were downloaded before with this same list: sockseek skips them.' },
-  noConseguidos: { es: (c: number): string => (c === 1 ? 'no se consiguió' : 'no se consiguieron'), en: (_c: number): string => "couldn't be found" },
+  noConseguidos: { es: (c: number): string => (c === 1 ? 'no se consiguió' : 'no se consiguieron'), en: (_c: number): string => "couldn't be obtained" },
   noConseguidosTip: {
     es: (a: string, b: string) => `${a} nadie lo tenía; ${b} no se pudieron bajar o llegaron y no servían (truchas, otra versión, o no mejores que la tuya). Abajo, «ver por qué».`,
     en: (a: string, b: string) => `${a} nobody had; ${b} couldn't be downloaded or arrived and were no use (fake quality, another version, or no better than yours). Below, “see why”.`,

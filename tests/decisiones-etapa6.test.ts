@@ -6,8 +6,7 @@ import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { NAV_GROUPS } from '../apps/paila/ui/src/nav'
-import { HERRAMIENTAS, SECCIONES, SOLO_DJ, partesDe } from '../apps/paila/ui/src/secciones'
-import { HERRAMIENTAS_PLEGADAS } from '../apps/paila/ui/src/barraLateral'
+import { ARREGLAR, HERRAMIENTAS_A_MANO, SOLO_DJ, herramientaMarcada, solapaDe } from '../apps/paila/ui/src/marco'
 import { DEFAULT_PROFILE, PROFILES, perfilRecomendado, perfilesVisibles, rulesOf } from '../packages/shared/tidy-profiles'
 import { ponerIdioma } from '../packages/shared/idioma'
 
@@ -18,30 +17,25 @@ describe('etapa 6, decisión 7, reemplazada por D200: Track ID a la vista de tod
     const donde = NAV_GROUPS.filter((g) => g.items.some((i) => i.page === 'tracklist')).map((g) => g.id)
     expect(donde).toEqual(['sueltas'])
   })
-  it('no depende de la Vista de DJ ni es parte de ninguna pestaña: vive en Herramientas', () => {
-    const en = SECCIONES.filter((s) => s.partes.includes('tracklist') || s.detalle?.includes('tracklist')).map((s) => s.id)
-    expect(en).toEqual([])
+  it('no depende de la Vista de DJ ni es parte de ninguna solapa: vive en Herramientas', () => {
+    expect(solapaDe('tracklist')).toBeNull()
+    expect(ARREGLAR.flat().map((x) => x.page)).not.toContain('tracklist')
     expect(SOLO_DJ.has('tracklist')).toBe(false)
-    expect(HERRAMIENTAS).toContain('tracklist')
-    for (const s of SECCIONES) expect(partesDe(s, false), s.id).not.toContain('tracklist')
+    expect(herramientaMarcada('tracklist')).toBe('tracklist')
   })
 })
 
-describe('etapa 6, decisión 8, reemplazada por D200: Herramientas arranca abierto', () => {
+describe('etapa 6, decisión 8, reemplazada por D200 y por el menú nuevo: las herramientas a la vista', () => {
   const src = fs.readFileSync(path.join(UI, 'Sidebar.tsx'), 'utf8')
-  // 14/12: abierto en una pantalla normal; plegado solo en una ventana baja (notebook), para que la barra entre sin scroll
-  it('el grupo «herramientas» arranca abierto salvo en una ventana baja (Track ID y Separar voz quedan a la vista)', () => {
-    const g = /<Group\s+id="herramientas"[^>]*>/.exec(src)?.[0] ?? ''
-    expect(g).toMatch(/cerradoDeFabrica=\{HERRAMIENTAS_PLEGADAS\(\)\}/)
-    const w = globalThis as unknown as { window?: { innerHeight: number } }
-    w.window = { innerHeight: 1000 }
-    expect(HERRAMIENTAS_PLEGADAS()).toBe(false)
-    w.window = { innerHeight: 574 }
-    expect(HERRAMIENTAS_PLEGADAS()).toBe(true)
-    delete w.window
+  // desde el rediseño no es un grupo que se pliega: las de más uso son renglones fijos del costado, y «Todas» abre el resto
+  it('Track ID es un renglón fijo del costado, sin nada que abrir antes', () => {
+    expect(HERRAMIENTAS_A_MANO).toContain('tracklist')
+    expect(src).not.toMatch(/<Plegable id="herramientas"/)
+    const renglon = src.split('\n').find((l) => l.includes('HERRAMIENTAS_A_MANO.map'))!
+    expect(renglon.trim()).toMatch(/^\{HERRAMIENTAS_A_MANO\.map/) // sin condición
   })
-  it('sin nada guardado un grupo cerradoDeFabrica arranca plegado (y recuerda lo que la persona hizo)', () => {
-    expect(src).toMatch(/v == null \? cerradoDeFabrica/)
+  it('lo que sí se pliega recuerda lo que la persona hizo', () => {
+    expect(src).toMatch(/localStorage\.setItem\(key, v \? '1' : '0'\)/)
   })
 })
 

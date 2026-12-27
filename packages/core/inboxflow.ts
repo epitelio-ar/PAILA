@@ -1,6 +1,8 @@
 // Bandeja vigilada: revisa cada archivo nuevo (emparejar + verificar la calidad), guarda el resultado, arma la simulación
 // de "Reemplazar todos" y la aplica con el Reemplazo de siempre. Lo usado va a <Bandeja>/usados/ y lo que no sirvió a
 // <Bandeja>/no-sirvió/ con el motivo: nunca se borra nada. Si el nuevo es mejor de verdad lo dice inbox-verificar.ts (`verify`).
+// Un archivo que ya es un tema de tu música (la carpeta de NAPIA adentro de tu música) no es una llegada: no se revisa, lo ya
+// revisado no vale y nada de acá lo mueve (`esTuyo`, core/mismo-archivo.ts).
 import fs from 'node:fs'
 import path from 'node:path'
 import { visible, type Db } from './db'
@@ -8,19 +10,26 @@ import { probe } from './probe'
 import { SinAvance } from './sinavance'
 import { fraseDe } from './causas'
 import { seRinde } from './reintento'
-import { INBOX_DONE_DIRS, type Inbox } from './inbox'
-import { AUDIO_EXT } from './files'
+import { INBOX_DONE_DIRS, type Identified, type Inbox } from './inbox'
+import { zipTerminado } from './inbox-carpeta'
 import { breather, runMovesAsync } from './ops/run'
 import type { CandidateInfo, Replacer } from './replace'
 import type { InboxAdd } from './inboxadd'
 import type { Wanted } from './wanted'
-import type { DupItem, InboxAddPlan, InboxAddResult, InboxApplyResult, InboxCheck, InboxMotivo, InboxPlan, InboxResult } from '@paila/shared/types'
+import type { InboxAddPlan, InboxAddResult, InboxApplyResult, InboxCheck, InboxMotivo, InboxPlan, InboxResult } from '@paila/shared/types'
 import { pickKeeper } from './dupkeeper'
 import { mejorNota } from './better'
-import { hechoDelTuyo, verify, type OldSide } from './inbox-verificar'
+import { candidateItem, hechoDelTuyo, type OldSide } from './inbox-verificar'
+import { sinMirarMezcla, verificar, type Comparado } from './inbox-mezcla'
+import { canalesDeTema } from './identidad/mezcla'
+import { fraseMezcla } from '@paila/shared/canales'
 import { enCadaIdioma, enEsteIdioma, idioma } from '@paila/shared/idioma'
+import { fechaDeStat, sigueIgual } from './fecha-archivo'
 export { verify, type OldSide } from './inbox-verificar'
 import { T } from './inboxflow.textos'
+import { enDiscoAusente, faltaLaQueQueda } from './la-que-queda'
+import { motivoTuyo, yaEsTuyo } from './inbox.textos'
+import { Tuyos, YaEsTuyo, carpetasDeMusica, type Carpeta } from './mismo-archivo'
 
 export const USED_DIR = INBOX_DONE_DIRS[0]
 export const REJECT_DIR = INBOX_DONE_DIRS[1]
@@ -30,12 +39,6 @@ export const autoBatch = (d = new Date()) => `${AUTO_BATCH}${d.getFullYear()}-${
 export const AUTO_BATCH = 'bandeja-auto-'
 /** Cada cuánto se vuelve a probar solo un archivo que no se pudo leer a tiempo: si sigue colgado, no frena la cola a cada rato. Hasta cuándo: core/reintento.ts. */
 const REINTENTO_MS = 30 * 60_000
-
-/** Un archivo que llegó, como copia de Duplicados (`id`: su lugar en la lista), para elegir entre dos para el mismo tema. */
-const candidateItem = (id: number, r: InboxResult): DupItem => ({
-  id, rel: r.name, ext: r.ext, size: r.size, kbps: r.kbps, duration: r.duration, grade: r.check?.newGrade ?? null, kind: 'musica',
-  tagged: !!(r.artist && r.title), artist: r.artist, title: r.title, playlists: [], ...r.sound,
-})
 
 export interface FlowDeps {
   ffprobe: string
@@ -55,19 +58,28 @@ export class InboxFlow {
   private conDejado = (r: InboxResult) => { if (r.aDestiempo && this.yaNo(r.path)) r.why += T.dejado; return r }
   private tocaDeNuevo = (c: InboxResult) => !!c.aDestiempo && Date.now() - Date.parse(c.checkedAt) > REINTENTO_MS && !this.yaNo(c.path)
 
+  /** Barrera 1: el tema de tu música que es este archivo, y por qué no se mueve (core/mismo-archivo.ts, `Tuyos`). */
+  private suyos: Tuyos | null = null
+  private get tuyos() { return this.suyos ??= new Tuyos(this.db, () => this.inbox?.raiz) }
+  tuyo(file: string, aFondo = false, carpetas?: Carpeta[]) { return this.tuyos.tema(file, aFondo, carpetas) }
+  noSeToca(file: string) { return this.tuyos.noSeToca(file) }
+
   private libStamp(fileId: number): string | null {
     const r = this.db.prepare(`SELECT size, mtime FROM files WHERE id = ? AND ${visible()}`).get(fileId) as { size: number; mtime: number } | undefined
     return r ? `${r.size}|${r.mtime}` : null
   }
 
-  /** El resultado guardado si el archivo y el tema emparejado no cambiaron; si no, null. */
-  cached(file: string): InboxResult | null {
+  /** El resultado guardado si el archivo y el tema emparejado no cambiaron; si no, null. Lo revisado de un tema de tu música ya no vale. */
+  cached(file: string, carpetas?: Carpeta[]): InboxResult | null {
     let st: fs.Stats
     try { st = fs.statSync(file) } catch { return null }
+    const mio = this.tuyo(file, false, carpetas)
+    if (mio?.seguro || this.inbox?.llegadas?.apartado(file)) return null // un tema tuyo, o un canasto (`usados`, `descartados`…): no es una llegada
     const r = this.db.prepare('SELECT size, mtime, result FROM inbox_items WHERE path = ?').get(file) as { size: number; mtime: number; result: string } | undefined
-    if (!r || r.size !== st.size || r.mtime !== Math.round(st.mtimeMs)) return null
+    if (!r || !sigueIgual(st, r)) return null
     const res = JSON.parse(r.result) as InboxResult
-    if (res.match && this.libStamp(res.match.fileId) !== res.libStamp) return null
+    if (mio && !res.copiaExacta) return null // revisado antes de saber que parece una copia exacta de un tema tuyo: se revisa de nuevo
+    if ((res.match && this.libStamp(res.match.fileId) !== res.libStamp) || sinMirarMezcla(res)) return null
     // el motivo en el idioma de hoy (P3: si se cambió el idioma, sin volver a revisar). Solo las palabras: si lo guardado no
     // tiene la misma cantidad de problemas y avisos que la traducción, manda lo guardado (decide si se reemplaza solo)
     const t = res.idiomas?.[idioma()], c = res.check
@@ -87,17 +99,23 @@ export class InboxFlow {
    */
   async evaluate(file: string, opts: { force?: boolean } = {}): Promise<InboxResult> {
     if (!opts.force) { const c = this.cached(file); if (c && !this.tocaDeNuevo(c)) return c; if (!c) this.aDestiempo.delete(file) } else this.aDestiempo.delete(file)
+    const tuyo = this.tuyo(file, true)
+    if (tuyo?.seguro) { // no es una llegada: lo que se haya guardado de antes se saca, y quien llama lo saltea (`revisar`)
+      this.db.prepare('DELETE FROM inbox_items WHERE path = ?').run(file)
+      throw new YaEsTuyo(yaEsTuyo())
+    }
     const st = fs.statSync(file)
     const base = { path: file, name: path.basename(file), ext: path.extname(file).slice(1).toLowerCase(), size: st.size, checkedAt: new Date().toISOString() }
     let res: InboxResult
     // lo que hace falta para volver a armar el motivo en el otro idioma
-    let comparado: { old: OldSide; cand: CandidateInfo; mismoAudio: boolean } | null = null, nota: string | null = null, error: unknown = null
+    let comparado: Comparado | null = null, nota: string | null = null, error: unknown = null
     try {
       const m = await probe(this.deps.ffprobe, file)
-      const id = await this.inbox.identify(file, m)
+      // parece una copia exacta de un tema tuyo y no se pudo comprobar que sea otro archivo: no se compara; queda a la vista, para mirar
+      const id: Identified = tuyo ? { artist: m.artist ?? null, title: m.title ?? null, match: null, missing: null, note: motivoTuyo(tuyo) } : await this.inbox.identify(file, m)
       nota = id.note
       res = { ...base, kbps: m.kbps ?? null, duration: m.duration ?? null, codec: m.codec ?? null, artist: id.artist, title: id.title, match: null, missing: id.missing, check: null, decision: 'sin-pareja', why: id.note ?? T.sinPareja, libStamp: null }
-      if (id.missing) {
+      if (tuyo) { res.decision = 'mirar'; res.copiaExacta = true } else if (id.missing) {
         res.decision = 'falta'
         res.why = T.faltaba(id.missing.artist, id.missing.title, id.missing.refRel ? path.posix.basename(id.missing.refRel) : null)
         this.wanted.arrived({ wantedId: id.missing.wantedId }, file)
@@ -109,11 +127,11 @@ export class InboxFlow {
           const o = this.db.prepare('SELECT f.duration, a.grade, a.clip_events AS clipEvents, a.lufs, a.cutoff, a.spectrum, a.flags, a.eff_kbps AS effKbps FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE f.id = ?').get(id.match.fileId) as unknown as OldSide & { spectrum: string | null }
           const old: OldSide = { ...o, spectrum: o.spectrum ? JSON.parse(o.spectrum) as number[] : null }
           const cand = await this.deps.describe(file)
-          comparado = { old, cand, mismoAudio: id.match.kind === 'mismo' && id.match.by === 'sonido' } // por la huella (verify)
-          res.check = verify(old, cand, comparado)
+          comparado = { old, cand, mia: canalesDeTema(this.db, id.match.fileId), mismoAudio: id.match.kind === 'mismo' && id.match.by === 'sonido' } // por la huella (verify)
+          res.check = verificar(comparado)
           res.sound = { clipEvents: cand.clipEvents, lufs: cand.lufs, cutoff: cand.cutoff, encoder: cand.encoder ?? null, sampleRate: cand.sampleRate, gaps: cand.flags.includes('gaps') }
         }
-        res.decision = id.match.kind !== 'mismo' ? 'mirar' : res.check?.ok ? 'reemplazar' : onlyNotAnalyzed(res.check) ? 'mirar' : 'no-sirve'
+        res.decision = id.match.kind !== 'mismo' || res.check?.mezcla ? 'mirar' : res.check?.ok ? 'reemplazar' : onlyNotAnalyzed(res.check) ? 'mirar' : 'no-sirve'
         res.why = this.why(res, id.note)
         if (res.decision === 'reemplazar') this.wanted.arrived({ fileId: id.match.fileId }, file)
       }
@@ -127,13 +145,19 @@ export class InboxFlow {
     const r = res
     r.idiomas = enCadaIdioma(() => this.motivo(r, comparado, nota, error))
     this.db.prepare('INSERT INTO inbox_items (path, size, mtime, result, checked_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (path) DO UPDATE SET size = excluded.size, mtime = excluded.mtime, result = excluded.result, checked_at = excluded.checked_at')
-      .run(file, st.size, Math.round(st.mtimeMs), JSON.stringify(res), res.checkedAt)
+      .run(file, st.size, fechaDeStat(st), JSON.stringify(res), res.checkedAt)
     return this.conDejado(res)
   }
 
+  /** `evaluate` para quien revisa una carpeta entera: un tema de tu música no es una falla, se saltea (null). Lo de un canasto de una Bandeja anterior, también. */
+  revisar(file: string, opts: { force?: boolean } = {}): Promise<InboxResult | null> {
+    if (this.inbox?.llegadas?.apartado(file)) return Promise.resolve(null)
+    return this.evaluate(file, opts).catch((e: unknown) => { if (e instanceof YaEsTuyo) return null; throw e })
+  }
+
   /** El motivo de `r` en el idioma de ahora (enCadaIdioma lo arma en los dos): lo mismo que se calculó al revisar. */
-  private motivo(r: InboxResult, v: { old: OldSide; cand: CandidateInfo; mismoAudio: boolean } | null, note: string | null, error: unknown): InboxMotivo {
-    const check = v ? verify(v.old, v.cand, v) : null
+  private motivo(r: InboxResult, v: Comparado | null, note: string | null, error: unknown): InboxMotivo {
+    const check = v ? verificar(v) : null
     const n = note && enEsteIdioma(note)
     const m = r.missing
     const why = error != null ? T.noLeer(fraseDe(error))
@@ -145,13 +169,13 @@ export class InboxFlow {
 
   private why(r: InboxResult, note: string | null): string {
     const name = path.posix.basename(r.match!.rel)
-    const c = r.check
+    const c = r.check, mezcla = c?.mezcla ? fraseMezcla(c.mezcla) : ''
     switch (r.decision) {
       case 'reemplazar': return T.reemplazar(name, c!.oldGrade, c!.newGrade, c!.warnings.join(' '))
       case 'no-sirve': return T.noSirve(name, c!.problems.join(' '), mejorNota(c!.newGrade, c!.oldGrade))
       default:
-        if (r.match!.kind === 'probable') return T.probable(r.match!.by === 'tags', name, c && !c.ok ? c.problems.join(' ') : '')
-        if (r.match!.kind === 'mismo') return T.mismo(name, c!.problems.join(' '))
+        if (r.match!.kind === 'probable') return T.probable(r.match!.by === 'tags', name, [mezcla && `${mezcla}.`, ...(c?.problems ?? [])].filter(Boolean).join(' '))
+        if (r.match!.kind === 'mismo') return mezcla ? T.otraMezcla(name, mezcla, c!.problems.join(' ')) : T.mismo(name, c!.problems.join(' '))
         return note ?? T.seParece(name)
     }
   }
@@ -161,8 +185,8 @@ export class InboxFlow {
     // los temas de un ZIP de la Bandeja se abren en la carpeta de trabajo
     const prefixes = [path.resolve(folder) + path.sep, path.resolve(this.inbox.workDir) + path.sep]
     const rows = (this.db.prepare('SELECT path FROM inbox_items').all() as { path: string }[]).filter((r) => prefixes.some((p) => r.path.startsWith(p)))
-    const out: InboxResult[] = []
-    for (const r of rows) { const c = this.cached(r.path); if (c) out.push(c) }
+    const out: InboxResult[] = [], carpetas = carpetasDeMusica(this.db, this.inbox?.raiz)
+    for (const r of rows) { const c = this.cached(r.path, carpetas); if (c) out.push(c) }
     const order: Record<InboxResult['decision'], number> = { reemplazar: 0, falta: 1, mirar: 2, 'no-sirve': 3, 'sin-pareja': 4, error: 5 }
     return out.sort((a, b) => order[a.decision] - order[b.decision] || a.name.localeCompare(b.name))
   }
@@ -185,7 +209,8 @@ export class InboxFlow {
     const chosen = [...byTrack.values()].map((idx) => replace[idx.length === 1 ? idx[0] : pickKeeper(idx.map((i) => candidateItem(i, ok[i])))])
     const rb = new Set(this.deps.inRekordbox(chosen.map((p) => p.fileId)))
     for (const p of chosen) p.inRekordbox = rb.has(p.fileId)
-    const reject = all.filter((r) => r.decision === 'no-sirve').map((r) => ({ path: r.path, name: r.name, reason: r.check?.problems.join(' ') || r.why }))
+    const lejos = enDiscoAusente(this.db) // la tuya, que es mejor, en un disco que no está: no se aparta la que llegó
+    const reject = all.filter((r) => r.decision === 'no-sirve' && !(r.match && lejos(r.match.fileId))).map((r) => ({ path: r.path, name: r.name, reason: r.check?.problems.join(' ') || r.why, ...(r.match ? { fileId: r.match.fileId } : {}) }))
     return { replace: chosen, reject, rekordbox: rb.size }
   }
 
@@ -217,11 +242,13 @@ export class InboxFlow {
       await breathe()
       if (on.cancelled?.()) break
       on.progress?.(done++, total, p.name)
+      const noVa = this.noSeToca(p.path)
+      if (noVa) { out.failed.push({ name: p.name, error: noVa }); continue }
       const fresh = this.cached(p.path)
       if (!fresh || fresh.decision !== 'reemplazar' || fresh.match?.fileId !== p.fileId) { out.failed.push({ name: p.name, error: T.cambio }); continue }
       try {
         const r = await this.replacer.replace(p.fileId, p.path, { keepTags: true, keepCover: true, sameName: true, batch })
-        const used = await this.moveDone(folder, p.path, USED_DIR)
+        const used = await this.moveDone(folder, p.path, USED_DIR, undefined, true)
         this.wanted.replaced(p.fileId, r.replacementId, used)
         out.replaced++
       } catch (e) { out.failed.push({ name: p.name, error: (e as Error).message }) }
@@ -231,8 +258,10 @@ export class InboxFlow {
       if (on.cancelled?.()) break
       on.progress?.(done++, total, r.name)
       if (!fs.existsSync(r.path)) continue
-      // el motivo va a motivos.txt en castellano (lo que PAILA escribe en tus carpetas no cambia de idioma)
-      const es = this.cached(r.path)?.check?.problemsEs
+      // primero, que no sea un tema de tu música (barrera 1); después, se aparta porque la tuya es mejor: solo si la tuya está en el disco y se lee (core/la-que-queda.ts)
+      const noVa = this.noSeToca(r.path) ?? (r.fileId != null ? faltaLaQueQueda(this.db, r.fileId, this.inbox.raiz, r.path) : null)
+      if (noVa) { out.failed.push({ name: r.name, error: noVa }); continue }
+      const es = this.cached(r.path)?.check?.problemsEs // motivos.txt va en castellano (lo que PAILA escribe en tus carpetas no cambia de idioma)
       try { await this.moveDone(folder, r.path, REJECT_DIR, es?.length ? es.join(' ') : r.reason); out.rejected++ } catch (e) { out.failed.push({ name: r.name, error: (e as Error).message }) }
     }
     await this.retireZips(folder)
@@ -255,32 +284,36 @@ export class InboxFlow {
    */
   async retireZips(folder: string) {
     const zips: string[] = []
-    const visit = (dir: string, depth: number) => {
-      let names: string[]
-      try { names = fs.readdirSync(dir) } catch { return }
-      for (const n of names) {
-        const p = path.join(dir, n)
-        if (depth === 0 && INBOX_DONE_DIRS.includes(n.toLowerCase())) continue
+    // a cualquier profundidad, como la Bandeja (core/llegada.ts); sin seguir enlaces a carpetas, que podrían volver sobre sí mismas
+    const visit = (dir: string, arriba: boolean) => {
+      let names: fs.Dirent[]
+      try { names = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
+      for (const e of names) {
+        const n = e.name, p = path.join(dir, n)
+        if (arriba && INBOX_DONE_DIRS.includes(n.toLowerCase())) continue
         if (n.toLowerCase().endsWith('.zip')) zips.push(p)
-        else if (depth < 3) { try { if (fs.statSync(p).isDirectory()) visit(p, depth + 1) } catch { /* se fue */ } }
+        else if (e.isDirectory()) visit(p, false)
       }
     }
-    visit(folder, 0)
+    visit(folder, true)
     for (const zip of zips) {
       const dir = this.inbox.zipDir(zip)
       if (!fs.existsSync(dir)) continue // nunca se abrió: no se sabe qué tiene
-      const left = (fs.readdirSync(dir, { recursive: true }) as string[]).filter((f) => AUDIO_EXT.has(path.extname(f).slice(1).toLowerCase()))
-      if (left.length) continue // quedan temas por mirar
+      const abiertas = zipTerminado(dir, (z) => this.inbox.zipDir(z))
+      if (!abiertas) continue // quedan temas por mirar, o un ZIP de adentro sin abrir
       await this.moveDone(folder, zip, USED_DIR)
-      fs.rmSync(dir, { recursive: true, force: true })
+      for (const d of abiertas) fs.rmSync(d, { recursive: true, force: true })
     }
   }
 
   /**
    * Mueve un archivo de la Bandeja a `usados/` o `no-sirvió/` sin pisar nada (si ya hay uno con ese nombre, le agrega un
-   * número). Lo que no sirvió deja el motivo en `no-sirvió/motivos.txt`. Devuelve dónde quedó.
+   * número). Lo que no sirvió deja el motivo en `no-sirvió/motivos.txt`. Devuelve dónde quedó. Un tema de tu música no sale de su
+   * lugar por acá. `yaMirado`: quien llama lo miró a fondo antes de reemplazar con él (después, su copia en tu música se le parece).
    */
-  async moveDone(folder: string, file: string, sub: string, reason?: string): Promise<string> {
+  async moveDone(folder: string, file: string, sub: string, reason?: string, yaMirado = false): Promise<string> {
+    const noVa = yaMirado ? null : this.noSeToca(file)
+    if (noVa) throw new Error(noVa)
     const dir = path.join(folder, sub)
     fs.mkdirSync(dir, { recursive: true })
     const ext = path.extname(file), stem = path.basename(file, ext)

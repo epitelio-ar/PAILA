@@ -19,6 +19,7 @@ import { DESTINO as MODELOS, armar, problemas } from './modelos-beat-this.mjs'
 import { DESTINO as MPV, esMpv } from './mpv-bajar.mjs'
 import { DESTINO as FFPROBE, esFfprobe } from './ffprobe-bajar.mjs'
 import { electrones, problemaElectron } from './electron-al-dia.mjs'
+import { esElCorrido } from './corrido.mjs'
 
 const raiz = path.resolve(import.meta.dirname, '..')
 const SOCKSEEK = path.join(raiz, 'apps', 'napia', 'recursos', 'sockseek')
@@ -140,4 +141,4 @@ async function main() {
   if (faltan.length) { console.error(faltan.join('\n')); process.exit(1) }
 }
 
-if (import.meta.filename === path.resolve(process.argv[1] ?? '')) await main()
+if (esElCorrido(import.meta.filename, 'preparar-instalador.mjs')) await main()

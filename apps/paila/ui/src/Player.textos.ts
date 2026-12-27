@@ -19,7 +19,7 @@ export const T = textos({
   quitarSilencio: { es: 'Quitar el silencio (M)', en: 'Unmute (M)' },
   silenciar: { es: 'Silenciar (M)', en: 'Mute (M)' },
   volumen: { es: 'Volumen', en: 'Volume' },
-  elegi: { es: 'Elegí un tema y dale play (doble clic o barra espaciadora).', en: 'Pick a track and hit play (double-click or Space).' },
+  elegi: { es: 'Elegí un tema', en: 'Pick a track' },
   cargando: { es: 'Cargando…', en: 'Loading…' },
   noSePudo: { es: 'No se pudo reproducir este archivo: sigue con el que viene.', en: "Couldn't play this file: moving on to the next one." },
   noSePudoQuieto: { es: 'No se pudo reproducir este archivo.', en: "Couldn't play this file." },
@@ -29,7 +29,5 @@ export const T = textos({
   volver: { es: 'Volver (Esc)', en: 'Back (Esc)' },
   grande: { es: 'Escuchando: el reproductor en grande', en: 'Now playing: the player, full screen' },
   escucharElegido: { es: 'Escuchar el tema elegido', en: 'Play the selected track' },
-  escuchando: { es: 'Escuchando', en: 'Now playing' },
-  atajos: { es: 'Atajos del reproductor', en: 'Player shortcuts' },
   cerrar: { es: 'Cerrar', en: 'Close' },
 })

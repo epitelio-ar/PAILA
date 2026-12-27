@@ -24,9 +24,9 @@ const T = textos({
   nada: { es: 'Ya no falta nada de acá.', en: 'Nothing is missing here anymore.' },
   si: { es: 'Sí, mandarlo a NAPIA', en: 'Yes, send it to NAPIA' },
   no: { es: 'No', en: 'No' },
-  discos: { es: (k: number) => `Discos para completar (${num(k)})`, en: (k: number) => `Albums to complete (${num(k)})` },
-  discosTip: { es: 'Los discos que pediste completar (desde Ordenar o desde Tapas → Discos completos), con los temas que todavía les faltan según internet.', en: 'The albums you asked to complete (from Organize or from Covers → Complete albums), with the tracks they are still missing according to the internet.' },
-  irDiscos: { es: (k: number) => `**${cant(k, 'disco', 'discos')} para completar** ${k === 1 ? 'está' : 'están'} en Sonido de un vistazo, en «Te faltan».`, en: (k: number) => `**${cant(k, 'album', 'albums')} to complete** ${k === 1 ? 'is' : 'are'} in Sound at a glance, under "You're missing".` },
+  discos: { es: (k: number) => `Discos que pediste completar (${num(k)})`, en: (k: number) => `Albums you asked to complete (${num(k)})` },
+  discosTip: { es: 'Los discos que pediste completar (desde «Ordenar todo» o desde Tapas → Discos completos), con los temas que todavía les faltan según internet.', en: 'The albums you asked to complete (from "Organize everything" or from Covers → Complete albums), with the tracks they are still missing according to the internet.' },
+  irDiscos: { es: (k: number) => `**${cant(k, 'disco', 'discos')} que pediste completar** ${k === 1 ? 'está' : 'están'} en Sonido de un vistazo, en «Te faltan».`, en: (k: number) => `**${cant(k, 'album', 'albums')} you asked to complete** ${k === 1 ? 'is' : 'are'} in Sound at a glance, under "You're missing".` },
   irDiscosBoton: { es: 'Ir a Te faltan', en: "Go to You're missing" },
 })
 

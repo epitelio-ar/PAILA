@@ -10,13 +10,15 @@
 import fs from 'node:fs'
 import type { EntradaHistorial, EstadoTanda, IntentoCarpeta, NapiaList, ProblemKind, ResumenLista, TandaItem, TrackProgress } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
-import { detalleNoMusica, faltaPasar } from '@paila/shared/napia-en-curso'
+import { detalleNoMusica, faltaPasar, fraseOtraSinMirar, llegoBien, paraEscuchar, sinSaber, sinValor } from '@paila/shared/napia-en-curso'
 import { archivoCuidado, verArchivo, type Definicion } from '../datos/archivo-cuidado'
 import { anotarCarpeta } from './carpetas'
 import { claveTema, sinRevisarDe } from './disco-avance'
 import { T as TC } from './control.textos'
 import { cuentaCalidad } from './control-partes'
+import { fraseMezcla } from '@paila/shared/canales'
 import { parseIndex } from './indexcsv'
+import type { DeAntes } from './de-antes'
 
 const T = textos({
   cortaste: { es: 'Paraste la bajada.', en: 'You stopped the download.' },
@@ -35,22 +37,23 @@ export const frenaLaTanda = (p: ProblemKind | null | undefined) => !!p && FRENAN
  * Llegó, pero solo en calidad falsa, o no apareció una copia mejor que la tuya (core/sockseek/control.ts): no cuenta como
  * bajado, va con lo que falta.
  */
-const noSirvio = (t: Pick<TrackProgress, 'calidad'>) => t.calidad?.estado === 'soloFalsa' || t.calidad?.estado === 'sinMejor'
+const noSirvio = sinValor
 
 /**
  * Cómo terminó, para contarlo: lo que bajó (o «ya estaba» en la carpeta de trabajo) y no se pudo pasar a tu carpeta (`sinPasar`: carpetas.ts, Reparto) no llegó, no se pudo.
- * Al cerrar la lista ya queda así; esto es por si se cuenta antes (una lista que se cierra con un error).
+ * Al cerrar la lista ya queda así; esto es por si se cuenta antes (una lista que se cierra con un error). Por lo mismo, lo que todavía no
+ * se sabe si sirve queda sin terminar.
  */
-const estadoDe = (t: Pick<TrackProgress, 'state' | 'sinPasar'>): TrackProgress['state'] => (faltaPasar(t) ? 'fallo' : t.state)
+const estadoDe = (t: Pick<TrackProgress, 'state' | 'calidad' | 'sinPasar' | 'faltaRevisar'>): TrackProgress['state'] => (faltaPasar(t) ? 'fallo' : sinSaber(t) ? 'buscando' : t.state)
 
 /** Cuántos de cada cosa, del avance de sockseek (y de la revisión de calidad). */
-export function resumir(todos: Pick<TrackProgress, 'state' | 'calidad' | 'sacado' | 'sinPasar'>[], yaEnPaila = 0): ResumenLista {
+export function resumir(todos: Pick<TrackProgress, 'state' | 'calidad' | 'sacado' | 'sinPasar' | 'faltaRevisar'>[], yaEnPaila = 0): ResumenLista {
   const tracks = todos.filter((t) => !t.sacado) // lo que sacaste de la lista con la X no cuenta (ni como sin terminar)
   const c = (s: TrackProgress['state'][]) => tracks.filter((t) => s.includes(estadoDe(t)) && !noSirvio(t)).length
   const q = cuentaCalidad(tracks.map((t) => ({ ...t, state: estadoDe(t) })))
   return {
-    total: tracks.length, bajados: c(['bajado']), yaEstaban: c(['yaEstaba']), noEncontrados: c(['noEncontrado']), noSePudieron: c(['fallo']), sinTerminar: c(['espera', 'buscando', 'bajando', 'cancelado']), yaEnPaila,
-    descartados: q.descartados, reemplazados: q.reemplazados, soloFalsa: q.soloFalsa, sinMejor: q.sinMejor, sinRevisar: q.sinRevisar,
+    total: tracks.length, bajados: tracks.filter(llegoBien).length, yaEstaban: c(['yaEstaba']), noEncontrados: c(['noEncontrado']), noSePudieron: c(['fallo']), sinTerminar: c(['espera', 'buscando', 'bajando', 'cancelado']), yaEnPaila,
+    descartados: q.descartados, reemplazados: q.reemplazados, soloFalsa: q.soloFalsa, sinMejor: q.sinMejor, sinRevisar: q.sinRevisar, paraEscuchar: q.paraEscuchar,
   }
 }
 
@@ -118,10 +121,11 @@ export class Tanda {
     return this.enEspera[0] ?? null
   }
 
-  /** Arranca a bajar esa lista. */
-  empezar(id: string, folder: string) {
+  /** Arranca a bajar esa lista. `habia`: si ya tiene temas en su carpeta que nunca se avisaron (de-antes.ts). */
+  empezar(id: string, folder: string, habia?: () => boolean) {
     const it = this.get(id)
     if (!it) return
+    if (!it.retomada && habia) it.yaHabia = habia()
     it.estado = 'bajando'; it.folder = folder; it.resumen = null; it.problema = null
     this.cortando = null; this.corre = true
   }
@@ -190,7 +194,11 @@ export class Tanda {
   /** Vuelve a poner en espera una lista que ya terminó (por ejemplo para bajar lo nuevo de la misma lista). */
   deNuevo(id: string) {
     const it = this.get(id)
-    if (it && it.estado !== 'bajando' && it.estado !== 'espera') { it.estado = 'espera'; it.resumen = null; it.problema = null }
+    if (it && it.estado !== 'bajando' && it.estado !== 'espera') {
+      // esa pasada ya quedó en el Historial, con lo que había llegado antes
+      if (it.resumen && it.resumen.total > it.resumen.sinTerminar) delete it.retomada
+      it.estado = 'espera'; it.resumen = null; it.problema = null
+    }
   }
 
   /** Saca de la vista las que ya terminaron. */
@@ -227,6 +235,8 @@ export const leerHistorial = (file: string): EntradaHistorial[] => verArchivo(fi
 const cambiar = (file: string, c: CambioHistorial): EntradaHistorial[] => { const h = archivoCuidado(file, HISTORIAL); h.cambiar(c); return h.leer() }
 /** El historial para la pantalla de NAPIA: si está tomado, lo último que se supo. */
 export const historialDeNapia = (file: string): EntradaHistorial[] => archivoCuidado(file, HISTORIAL).leer()
+/** Lo mismo para saber qué se avisó: null si está y no se dejó leer ni una vez. */
+export const historialSabido = (file: string): EntradaHistorial[] | null => { const a = archivoCuidado(file, HISTORIAL), h = a.leer(); return a.sabido ? h : null }
 /** Suma una entrada (la más nueva primero). Se queda con las últimas 300. */
 export const sumarAlHistorial = (file: string, e: EntradaHistorial): EntradaHistorial[] => cambiar(file, { suma: e })
 /** Saca una entrada del historial (no toca lo bajado). */
@@ -260,24 +270,30 @@ export function conLaCarpeta(tracks: TrackProgress[], c: Pick<IntentoCarpeta, 't
   return tracks
 }
 
+const enUso = (t: TrackProgress) => (t.calidad?.otraSinMirar == null ? {} : { aviso: fraseOtraSinMirar(t.calidad).trim() })
+
 /**
  * La entrada del historial de una lista que terminó, se frenó o se cortó. null si no llegó a pasar nada (se cortó antes de empezar);
- * con `intento` (sockseek llegó a buscar algo) queda aunque no haya traído ninguno (E208: lo que cortaste también se ve).
+ * `deAntes`: lo que ya estaba en la carpeta y nunca se avisó (de-antes.ts). Con `intento` (sockseek llegó a buscar algo) queda aunque no haya traído ninguno (E208: lo que cortaste también se ve).
  */
-export function entradaDe(it: TandaItem, tracks: TrackProgress[], inicio: string, fin: string, intento = false): EntradaHistorial | null {
+export function entradaDe(it: TandaItem, tracks: TrackProgress[], inicio: string, fin: string, intento = false, deAntes?: DeAntes): EntradaHistorial | null {
   const r = it.resumen ?? resumir(tracks)
-  if (r.total - r.sinTerminar === 0 && r.yaEnPaila === 0 && !(intento && r.total)) return null
+  if (r.total - r.sinTerminar === 0 && r.yaEnPaila === 0 && !(intento && r.total) && !deAntes?.temas.length) return null
+  const origenes = new Map(it.list.tracks.flatMap((p) => (p.origen ? [[claveTema(p), p.origen] as const] : [])))
+  const tema = (t: TrackProgress) => { const origen = origenes.get(claveTema(t)); return { artist: t.artist, title: t.title, ...(origen ? { origen } : {}) } }
   return {
     id: `${it.id}-${Date.parse(inicio).toString(36)}`, tandaId: it.id, lista: it.list.name, reintento: !!it.reintento, inicio, fin, carpeta: it.folder,
     total: r.total, bajados: r.bajados, yaEstaban: r.yaEstaban, yaEnPaila: r.yaEnPaila, noEncontrados: r.noEncontrados, noSePudieron: r.noSePudieron, sinTerminar: r.sinTerminar,
     descartados: r.descartados ?? 0, reemplazados: r.reemplazados ?? 0, soloFalsa: r.soloFalsa ?? 0, sinMejor: r.sinMejor ?? 0, sinRevisar: r.sinRevisar ?? 0,
     cortada: it.estado === 'cortada', frenada: it.estado === 'frenada', problema: it.problema,
     faltan: [
-      ...tracks.filter((t) => (estadoDe(t) === 'noEncontrado' || estadoDe(t) === 'fallo') && !noSirvio(t)).map((t) => ({ artist: t.artist, title: t.title, estado: estadoDe(t) as 'noEncontrado' | 'fallo', detalle: t.sinPasar ? TC.noPaso : t.detail })),
+      ...tracks.filter((t) => (estadoDe(t) === 'noEncontrado' || estadoDe(t) === 'fallo') && !noSirvio(t)).map((t) => ({ ...tema(t), estado: estadoDe(t) as 'noEncontrado' | 'fallo', detalle: t.sinPasar ? TC.noPaso : t.detail })),
       ...tracks.filter(noSirvio).map((t) => (t.calidad?.estado === 'sinMejor'
-        ? { artist: t.artist, title: t.title, estado: 'sinMejor' as const, detalle: `${T.sinMejor}${t.calidad.motivo === 'otraVersion' ? T.yOtra(t.calidad.otra ?? '') : ''}` }
-        : { artist: t.artist, title: t.title, estado: 'soloFalsa' as const, detalle: t.calidad?.motivo === 'noEsMusica' ? detalleNoMusica() : t.calidad?.motivo === 'otraVersion' ? TC.soloOtra(t.calidad.otra ?? '') : T.soloFalsa, ...(t.calidad?.motivo ? { motivo: t.calidad.motivo } : {}) })),
+        ? { ...tema(t), estado: 'sinMejor' as const, detalle: `${T.sinMejor}${t.calidad.motivo === 'otraVersion' ? T.yOtra(t.calidad.otra ?? '') : t.calidad.motivo === 'otraMezcla' && t.calidad.mezcla ? ` ${fraseMezcla(t.calidad.mezcla)}.` : ''}${fraseOtraSinMirar(t.calidad)}`, ...enUso(t) }
+        : { ...tema(t), estado: 'soloFalsa' as const, detalle: t.calidad?.motivo === 'noEsMusica' ? detalleNoMusica() : t.calidad?.motivo === 'otraVersion' ? TC.soloOtra(t.calidad.otra ?? '') : T.soloFalsa, ...(t.calidad?.motivo ? { motivo: t.calidad.motivo } : {}) })),
     ],
-    llegaron: tracks.filter((t) => estadoDe(t) === 'bajado' && !noSirvio(t)).map((t) => ({ artist: t.artist, title: t.title, path: t.path })),
+    llegaron: tracks.filter(llegoBien).map((t) => ({ ...tema(t), path: t.path })),
+    ...(deAntes?.temas.length ? { deAntes: deAntes.temas, ...(deAntes.porCorte ? { porCorte: true } : {}) } : {}),
+    ...(r.paraEscuchar ? { paraEscuchar: tracks.filter(paraEscuchar).map((t) => ({ ...tema(t), path: t.path, detalle: t.calidad!.otraSinMirar == null ? t.calidad!.es : `${t.calidad!.es}.${fraseOtraSinMirar(t.calidad)}`, ...enUso(t) })) } : {}),
   }
 }

@@ -8,11 +8,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFile, spawnSync } from 'node:child_process'
-import { csvRows } from '../listparse'
 import { listFileName } from './args'
-import { incompleteFiles, parseIndex } from './indexcsv'
+import { incompleteFiles } from './indexcsv'
 import { mountOf } from '../volumes'
+import { nombreDelVolumen } from '../volumes-mac'
 import { moverSeguro } from '../safefs'
+import { corregirIndice, dentro } from './indice-anotar'
 import type { Disco } from '@paila/shared/napia'
 import { T } from './control.textos'
 
@@ -60,87 +61,8 @@ export function entregar(archivo: string, carpeta: string, nombre?: string | nul
   return destino
 }
 
-// las "\" se pasan a "/" antes de resolver: en Mac, "\" no separa carpetas y la ruta quedaría como si fuera relativa
-const norm = (p: string) => path.resolve(p.replace(/\\/g, '/')).replace(/\\/g, '/').toLowerCase()
-const cell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
-
-/** Cambia en el índice de sockseek las rutas de lo que NAPIA movió (viejo → nuevo). Devuelve cuántas cambió. */
-export function corregirIndice(indice: string, movidos: Map<string, string>): number {
-  let text: string
-  try { text = fs.readFileSync(indice, 'utf8') } catch { return 0 }
-  const rows = csvRows(text)
-  const col = (rows[0] ?? []).map((h) => h.trim().toLowerCase()).indexOf('filepath')
-  if (col < 0 || !movidos.size) return 0
-  const porRuta = new Map([...movidos].map(([a, b]) => [norm(a), b]))
-  let n = 0
-  for (const r of rows.slice(1)) {
-    const nuevo = r[col]?.trim() ? porRuta.get(norm(r[col])) : undefined
-    if (nuevo) { r[col] = nuevo.replace(/\\/g, '/'); n++ }
-  }
-  if (n) fs.writeFileSync(indice, rows.filter((r) => r.some((c) => c !== '')).map((r) => r.map(cell).join(',')).join('\n') + '\n')
-  return n
-}
-
-/**
- * Anota como bajados en el índice de sockseek temas que llegaron por otra corrida (la de otra fuente, cuando la de la lista se
- * cortó por una fuente lenta: control.ts): así la próxima vez se saltean. sockseek reconoce cada renglón por artista, álbum,
- * título y duración (la del CSV, en segundos; -1 si no se sabe). Si ya hay uno, lo cambia; si no, lo suma. Devuelve cuántos.
- */
-export function anotarBajados(indice: string, temas: { artist: string; title: string; album?: string | null; duration?: number | null; path: string }[]): number {
-  let text: string
-  try { text = fs.readFileSync(indice, 'utf8') } catch { return 0 }
-  const rows = csvRows(text).filter((r) => r.some((c) => c !== ''))
-  const head = (rows[0] ?? []).map((h) => h.trim().toLowerCase())
-  const col = (n: string) => head.indexOf(n)
-  const [fp, ar, al, ti, le, st, fr] = ['filepath', 'artist', 'album', 'title', 'length', 'state', 'failurereason'].map(col)
-  if (!temas.length || fp < 0 || ti < 0 || st < 0) return 0
-  const k = (artist: string, title: string) => `${artist}\u0000${title}`.toLowerCase()
-  for (const t of temas) {
-    let r = rows.slice(1).find((x) => k(x[ar] ?? '', x[ti] ?? '') === k(t.artist, t.title))
-    if (!r) {
-      r = head.map(() => '0')
-      if (ar >= 0) r[ar] = t.artist
-      if (al >= 0) r[al] = t.album ?? ''
-      r[ti] = t.title
-      if (le >= 0) r[le] = t.duration != null ? String(Math.round(t.duration)) : '-1'
-      rows.push(r)
-    }
-    r[fp] = t.path.replace(/\\/g, '/'); r[st] = '1'
-    if (fr >= 0) r[fr] = '0'
-  }
-  fs.writeFileSync(indice, rows.map((r) => r.map(cell).join(',')).join('\n') + '\n')
-  return temas.length
-}
-
-const CABEZA = 'filepath,artist,album,title,length,tracktype,state,failurereason\n'
-/** Lo mismo con un tema solo, y si la lista todavía no tiene índice (no corrió nunca) lo empieza: la carpeta entera de un disco. */
-export function anotarEnLista(indice: string, tema: Parameters<typeof anotarBajados>[1][number]) {
-  fs.mkdirSync(path.dirname(indice), { recursive: true })
-  if (!fs.existsSync(indice)) fs.writeFileSync(indice, CABEZA)
-  anotarBajados(indice, [tema])
-}
-
-/** «01 - Taxman (2).flac» → «taxman»: el nombre sin el número de pista, la extensión ni el «(2)» de `nombreLibre`. */
-const sinNumeros = (f: string) => path.basename(f, path.extname(f)).replace(/^\s*\d{1,3}[\s.\-_)]+/, '').replace(/ \(\d+\)$/, '').trim().toLowerCase()
-
-/**
- * Cuáles de esos temas (por su número) ya se entregaron en la lista: están anotados como bajados en su índice y el archivo sigue ahí. Es
- * lo que evita que una carpeta entera cortada y retomada deje todo de nuevo con «(2)» (E205, 23/12). El índice tiene un solo renglón por
- * artista y título: si la lista pide dos iguales (la mezcla mono y la estéreo), vale por cuántos hay en la carpeta con ese nombre.
- */
-export function yaEntregados(indice: string, temas: { n: number; artist: string; title: string }[]): Set<number> {
-  const clave = (t: { artist: string; title: string }) => `${t.artist}|${t.title}`.toLowerCase(), rutas = new Map<string, string>(), out = new Set<number>()
-  try { for (const r of parseIndex(fs.readFileSync(indice, 'utf8'))) if (r.path && (r.state === 'bajado' || r.state === 'yaEstaba') && fs.existsSync(r.path)) rutas.set(clave(r), r.path) } catch { return out }
-  for (const [k, ruta] of rutas) {
-    const iguales = temas.filter((t) => clave(t) === k)
-    let hay = 1
-    if (iguales.length > 1) { try { hay = Math.max(1, fs.readdirSync(path.dirname(ruta)).filter((f) => sinNumeros(f) === sinNumeros(ruta)).length) } catch { /* uno */ } }
-    for (const t of iguales.slice(0, hay)) out.add(t.n)
-  }
-  return out
-}
-
-const dentro = (f: string, dir: string) => path.resolve(f).toLowerCase().startsWith(path.resolve(dir).toLowerCase() + path.sep)
+// el índice de la lista (qué se bajó y dónde quedó) va en su archivo; se sigue pidiendo por acá
+export { anotarBajados, anotarEnLista, corregirIndice, yaEntregados } from './indice-anotar'
 
 /** La subcarpeta de la lista donde quedan las copias truchas (calidad falsa): no se borran. La Bandeja de PAILA no la mira. */
 export const DESCARTADOS = 'descartados'
@@ -211,10 +133,12 @@ export class Reparto {
     }
   }
 
-  /** Aparta una copia trucha a <lista>/descartados. No se anota en el índice: la próxima vez sockseek lo vuelve a buscar. */
-  apartar(t: Tema): boolean {
+  /** Aparta una copia trucha a <lista>/descartados. `antes`: a dónde va, para anotarlo antes de moverla (apartadas.ts). */
+  apartar(t: Tema, antes?: (destino: string) => void): boolean {
     if (!t.path) return false
-    try { t.path = entregar(t.path, path.join(this.carpeta, DESCARTADOS)); return true } catch { return false }
+    const dir = path.join(this.carpeta, DESCARTADOS), destino = nombreLibre(dir, path.basename(t.path))
+    antes?.(destino)
+    try { fs.mkdirSync(dir, { recursive: true }); moverSeguro(t.path, destino); t.path = destino; return true } catch { return false }
   }
 
   /** Lo último y el índice con las rutas nuevas (así la próxima vez sockseek saltea lo que ya bajó). */
@@ -253,7 +177,7 @@ function existente(p: string): string {
 
 const cache = new Map<string, { etiqueta: string | null; externo: boolean | null }>()
 
-/** El disco de una carpeta: espacio libre (statfs) y, en Windows, etiqueta y si es externo (Get-Disk, sin administrador). */
+/** El disco de una carpeta: espacio libre (statfs) y su nombre; en Windows, también si es externo (Get-Disk, sin administrador). */
 export function infoDisco(carpeta: string): Disco {
   const abs = path.resolve(carpeta)
   const red = abs.startsWith('\\\\')
@@ -268,7 +192,8 @@ export function infoDisco(carpeta: string): Disco {
     cache.set(letra, { etiqueta: etiqueta.trim() || null, externo: esExterno(bus.trim(), tipo.trim()) })
   }
   const c = letra ? cache.get(letra) : undefined
-  return { raiz, etiqueta: c?.etiqueta ?? null, libre, total, externo: red ? null : c?.externo ?? null, red }
+  const etiqueta = process.platform === 'darwin' ? nombreDelVolumen(raiz) || null : c?.etiqueta ?? null
+  return { raiz, etiqueta, libre, total, externo: red ? null : c?.externo ?? null, red }
 }
 
 /**

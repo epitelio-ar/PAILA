@@ -11,6 +11,7 @@ import { cleanArtist, folderOrders } from './tidy-orden'
 import type { TagField } from './tagio'
 import { blank, folderOf } from './tidy-steps'
 import { fixBrokenTags } from './tidy-broken'
+import { completarDesdeNombre, esElMismoDato } from './nombre-en-disco'
 import { TN, TRACK_ARTIST, TRACK_TITLE, fromName } from './tidy-nombre-leido'
 import type { TidyCtx, TidyRow as Row } from './tidy'
 import { textos } from '@paila/shared/idioma'
@@ -119,7 +120,7 @@ export function fillFromFilenames(c: TidyCtx) {
     const x = parsed.get(t.id)
     if (!x) continue
     const tagArtist = missing(t.id, 'artist') ? null : val(t.id, 'artist')
-    const fn = fromName(x, t, tagArtist, spell, dirTrackOk.get(folderOf(t.rel)) ?? true, ambiguous.has(t.id), x.track ? orders.get(folderOf(t.rel)) : undefined)
+    const fn = fromName(x, t, tagArtist, spell, dirTrackOk.get(folderOf(t.rel)) ?? true, ambiguous.has(t.id), x.track ? orders.get(folderOf(t.rel)) : undefined, missing(t.id, 'title') ? null : val(t.id, 'title'))
     if (!fn.doubt && fallbackDoubt.has(t.id)) fn.doubt = fallbackDoubt.get(t.id)!
     // "01-flowanastasia_and_nymfo-river_flows": "_" en lugar de los espacios; se lee, pero no es seguro (para mirar a mano)
     const raw = path.basename(t.rel, path.extname(t.rel))
@@ -171,9 +172,10 @@ export function fillFromFilenames(c: TidyCtx) {
     const x = parse(t, '%n% - %artista% - %titulo%') ?? parse(t, '%artista% - %titulo%')
     const file = t.rel.slice(t.rel.lastIndexOf('/') + 1)
     const tagArtist = val(t.id, 'artist')
-    const full = x?.title && x.artist && tagArtist && fold(cleanArtist(x.artist)) === fold(tagArtist) ? x.title.trim()
+    const full = x?.title && x.artist && esElMismoDato(cleanArtist(x.artist), tagArtist) ? x.title.trim()
       : cleanBase(file.slice(0, file.length - path.extname(file).length)).trim()
-    if (titleMatch(cur, full) === 'cut') setField(t, 'title', full, 'filename', T.cortado30)
+    // lo que el tag ya tenía se queda como está (un "?" o un ":" que el nombre del archivo no puede llevar): el nombre pone lo que falta
+    if (titleMatch(cur, full) === 'cut') setField(t, 'title', completarDesdeNombre(cur, full) ?? full, 'filename', T.cortado30)
     // el título se armó con el nombre del archivo y el corte cayó en la extensión: "Nuestro amo juega al esclavo.m" (corrida del
     // 22/10). Lo de antes del punto es el título entero. Solo un pedazo de la extensión del archivo ("La_Original.mp3" es un título)
     else {

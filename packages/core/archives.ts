@@ -12,6 +12,8 @@ import type { ArchiveEntryRow, ArchiveStatus, ArchiveSummary, CollectionKind } f
 import { T as A } from './archive/textos'
 import { textos } from '@paila/shared/idioma'
 import { sacarTemporal } from './safefs'
+import { fechaDeStat } from './fecha-archivo'
+import { T as Q, ausentes, faltaLaQueQueda } from './la-que-queda'
 
 // Lo que se muestra de cada comprimido (la nota se guarda en la base al leerlo, en el idioma de ese momento; nada la compara:
 // la pantalla mira `status` y `samplePack`). Las palabras que reconocen un sample pack son datos: no se traducen.
@@ -117,13 +119,32 @@ export class Archives {
    * sacado al que después le escribieron tags pesa unos bytes más ("Divididos - El 38", +128 bytes, corrida del 23/10).
    */
   private outsideMatcher(): (name: string, size: number) => boolean {
-    const sizes = new Set<string>(), names = new Map<string, number[]>()
-    for (const r of this.db.prepare(`SELECT f.rel_path AS rel, f.size, f.ext FROM files f WHERE ${visible('f')}`).all() as { rel: string; size: number; ext: string }[]) {
-      sizes.add(`${r.size}|${r.ext.toLowerCase()}`)
-      const b = path.posix.basename(r.rel).toLowerCase()
-      names.set(b, [...(names.get(b) ?? []), r.size])
+    const de = this.afueraDe()
+    return (name, size) => de(name, size).length > 0
+  }
+
+  /** Los temas de tu música que son ese archivo de adentro de un comprimido. Los de un disco que no está no cuentan (core/la-que-queda.ts). */
+  private afueraDe(): (name: string, size: number) => number[] {
+    const sizes = new Map<string, number[]>(), names = new Map<string, { id: number; size: number }[]>(), lejos = ausentes(this.db)
+    for (const r of this.db.prepare(`SELECT f.id, f.root_id AS raiz, f.rel_path AS rel, f.size, f.ext FROM files f WHERE ${visible('f')}`).all() as { id: number; raiz: number; rel: string; size: number; ext: string }[]) {
+      if (lejos.has(r.raiz)) continue
+      const k = `${r.size}|${r.ext.toLowerCase()}`, b = path.posix.basename(r.rel).toLowerCase()
+      const s = sizes.get(k), n = names.get(b)
+      if (s) s.push(r.id); else sizes.set(k, [r.id])
+      if (n) n.push(r); else names.set(b, [r])
     }
-    return (name, size) => sizes.has(`${size}|${extOf(name)}`) || (names.get(path.posix.basename(name).toLowerCase()) ?? []).some((s) => Math.abs(s - size) <= size * 0.05)
+    return (name, size) => [...(sizes.get(`${size}|${extOf(name)}`) ?? []), ...(names.get(path.posix.basename(name).toLowerCase()) ?? []).filter((x) => Math.abs(x.size - size) <= size * 0.05).map((x) => x.id)]
+  }
+
+  /** ¿Se puede sacar el comprimido porque todos sus temas ya están afuera? null si cada uno tiene una copia en el disco que se lee; si no, el motivo. */
+  faltaAfuera(archiveId: number): string | null {
+    const de = this.afueraDe()
+    for (const e of this.db.prepare('SELECT name, size FROM archive_entries WHERE archive_id = ? AND audio = 1').all(archiveId) as { name: string; size: number }[]) {
+      let motivo: string | null = Q.sinCopia
+      for (const id of de(e.name, e.size)) if ((motivo = faltaLaQueQueda(this.db, id, this.rootPath)) == null) break
+      if (motivo) return motivo
+    }
+    return null
   }
 
   list(): ArchiveSummary[] {
@@ -175,7 +196,7 @@ export class Archives {
     let st: fs.Stats
     try { st = fs.statSync(abs) } catch { throw new Error(T.yaNoEsta) }
     if (st.size !== row.size || Math.abs(st.mtimeMs - row.mtime) > 2000) {
-      saveListing(this.db, { rootId: row.rootId, rel: row.rel, abs, size: st.size, mtime: Math.round(st.mtimeMs), kind: row.kind })
+      saveListing(this.db, { rootId: row.rootId, rel: row.rel, abs, size: st.size, mtime: fechaDeStat(st), kind: row.kind })
       throw new Error(T.cambio)
     }
     return { row, abs, listing: listArchive(abs) }

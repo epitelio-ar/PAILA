@@ -58,7 +58,7 @@ it('si con la base ocupada termina otra lista, no se pierde la primera; y un ren
   const anotados = () => db.prepare("SELECT title FROM wanted WHERE note LIKE 'no_soulseek:%' ORDER BY id").all().map((r) => r.title)
   let visto: string | null = null
   vi.useFakeTimers()
-  const parar = vigilarNapia({ jobs: new Jobs(() => {}), db, carpetasNapia: () => [dir], raices: () => [], cambiarBandeja: () => {}, cambioLista: () => {}, setting: (k) => (/visto/i.test(k) ? visto : null), setSetting: (_k, v) => { visto = v } })
+  const parar = vigilarNapia({ jobs: new Jobs(() => {}), db, carpetasNapia: () => [dir], raices: () => [], cambiarBandeja: () => {}, cambioLista: () => {}, setting: (k) => (/visto/i.test(k) ? visto : null), setSetting: (k, v) => { if (!/visto/i.test(k)) return; visto = v } })
   try {
     db.exec("CREATE TEMP TRIGGER ocupada BEFORE UPDATE ON wanted BEGIN SELECT RAISE(ABORT, 'database is locked'); END")
     termina(1000, [{ artist: 'A', title: 'Uno' }]); vi.advanceTimersByTime(1600)

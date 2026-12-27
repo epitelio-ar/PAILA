@@ -5,15 +5,19 @@ import { nativeImage } from 'electron'
 import { pedido } from '../pedidos'
 import { tapaPendiente } from '@paila/core/changes-meta'
 import { descartarVistos, paraAplicar, tildarVistos } from '@paila/core/aplicar'
-import { exigirVistos, loQueSigue } from '@paila/core/lista-vista'
+import { exigirVistos } from '@paila/core/lista-vista'
 import { aplicarYBorrar } from '@paila/core/aplicar-borrar'
-import { pasosDelAplicar } from '@paila/core/aplicar-pasos'
-import { proponerMover, proponerPapelera, sacarPropuestas } from '@paila/core/propuestas'
+import { avanceEnCero } from '@paila/shared/aplicar-cuenta'
+import { anotarLaQueQueda, avisoRetiradas, retirarDeOtroCriterio, sacarPropuestas } from '@paila/core/propuestas'
+import { anotarFalla } from '@paila/core/fallas'
 import { proponerComprimido, proponerLimpieza, sacarRutas } from '@paila/core/propuestas-rutas'
-import { sumadoAMano } from '@paila/core/revision-apagados'
-import { repetidosAlDia } from '@paila/core/repetidos-guardados'
-import { elegirCarpetas, quietosPorPares } from '@paila/core/revision-armar'
-import type { ApplyOptions, ArchiveTrashPlan, OrganizeOptions } from '@paila/shared/types'
+import { moverAlDia, moverElegidos } from '@paila/core/mover-al-dia'
+import { reglaElegida } from '@paila/core/estado-dejar'
+import { repetidosAlDia, sumarRepetidos } from '@paila/core/repetidos-guardados'
+import { decidirDespues, decir } from '@paila/core/repetidos-dicho'
+import { comoCuentaCarpetas, sumarCarpetas } from '@paila/core/carpetas-cuenta'
+import { elegirCarpetas } from '@paila/core/revision-armar'
+import type { ApplyOptions, ArchiveTrashPlan, Dicho, OrganizeOptions } from '@paila/shared/types'
 import type { Ctx } from '../context'
 import { planEnHilo } from '../plan-hilo'
 import { cant, textos } from '@paila/shared/idioma'
@@ -39,42 +43,50 @@ export function registerAplicar(c: Ctx) {
   // «Borrar definitivo» (opts.borrar, el autor 05/12): lo que fue a la papelera en este Aplicar se borra para siempre enseguida
   pedido('changes:apply', (_e, pedidos: unknown, opts?: ApplyOptions) => { const vistos = exigirVistos(pedidos); return c.jobs.run('apply', T.aplicando,
     async (h) => {
-      // qué se va a hacer, para decir en qué paso va y cuántos cambios faltan (core/aplicar-pasos.ts)
-      const lista = paraAplicar(db, changes), van = new Set(loQueSigue(lista, vistos).ids)
-      const pasos = pasosDelAplicar(lista.filter((x) => van.has(x.id) && !x.sinTildar))
-      h.update(pasos.inicio)
+      // el avance: cuántos cambios de cada tipo, desde el primer momento y con el mismo total que decía el botón (core/aplicar-avance.ts)
+      const borrar = !!opts?.borrar, campo = new Map(paraAplicar(db, changes).map((x) => [x.id, x.field]))
+      const enCero = avanceEnCero(vistos.map((v) => ({ ...v, field: v.field ?? campo.get(v.id) })))
+      h.update({ done: 0, total: vistos.length, aplicar: { etapa: 'preparando', tipos: enCero, borrar } })
       // solo las carpetas exactas que creó este Aplicar (nunca por un pedazo del nombre: revisión del 13/12, G1); core/aplicar-borrar.ts
       const r = await c.withPaused(() => aplicarYBorrar({ db, changes, trash: c.trash, organizer: c.organizer, reemplazar: c.reemplazar, space: c.space, archiveTrash: c.archiveTrash, rootPath: c.rootPath },
-        () => lib.roots(), { vistos, borrar: !!opts?.borrar, onProgress: (p) => h.update({ ...p, ...pasos.en(p) }), isCancelled: h.cancelled }), h)
-      h.update({ errors: r.failed.length, problems: r.failed.map((f) => ({ name: f.rel, error: f.error })) })
+        () => lib.roots(), { vistos, borrar, onProgress: ({ tipos = enCero, ...p }) => h.update({ ...p, aplicar: { etapa: 'aplicando', tipos, borrar } }), isCancelled: h.cancelled }), h)
+      h.update({ ...(r.recibo ? { aplicar: { etapa: 'aplicando', tipos: enCero, borrar, recibo: r.recibo } } : {}), errors: r.failed.length, problems: r.failed.map((f) => ({ name: f.rel, error: f.error })) })
       return r
     },
     (r) => T.aplicados(r.applied, r.failed.length)) })
 
   // Duplicados: lo último encontrado (sin buscar de nuevo) y sumar a la lista las copias que sobran de cada grupo
   pedido('dup:ultimo', () => repetidosAlDia(db))
+  // lo elegido se guarda en el momento, por archivo (core/repetidos-dicho.ts): la columna y el Inicio cuentan lo mismo que se ve en la pantalla
+  const alDia = () => { c.send('estado:cambio', null); return repetidosAlDia(db) }
+  pedido('dup:decir', (_e, cosas: [number, Dicho | null][]) => { decir(db, cosas); return alDia() })
+  pedido('dup:despues', (_e, ids: number[], si: boolean) => { decidirDespues(db, ids, si); return alDia() })
+  // al abrir: lo propuesto como repetido con un criterio anterior sale de la lista (leer no borra: core/propuestas.ts); la ventana lo dice una vez
+  try { retirarDeOtroCriterio(db); anotarLaQueQueda(db) } catch (e) { anotarFalla('retirar los repetidos propuestos con otro criterio', e) }
+  pedido('dup:retirados', () => avisoRetiradas(db))
   pedido('propuestas:repetidos', (_e, items: [number, number | null][], grupo: number[]) => {
     // lo elegiste acá: entra aunque lo hubieras destildado en Ordenar. Se anota solo lo que entró a la lista, como los tags
     // (`changes.armados`): de lo pedido que no entró (la copia que se queda) no se anota nada, ni se vuelve a tildar lo que PAILA
     // tuviera propuesto de antes para ese tema (revisión de E199)
-    const entraron = proponerPapelera(db, items.map(([id, kept]) => ({ id, kept })), 'Duplicados', grupo) // idioma-ok: el motivo de la tanda
-    sumadoAMano(db, { papelera: entraron })
+    sumarRepetidos(db, items, grupo)
     return paraAplicar(db, changes)
   })
   // Organizar: lo que mueve la regla (sobre cómo van a quedar los temas con lo elegido: lo mismo que mostró la vista previa, org:plan). Los que chocan con otro solo entran si aceptaste el "(2)".
   // el plan (1,6 s) se calcula en el hilo de trabajo (plan-hilo.ts): la ventana no se traba
   const planes = planEnHilo(c)
   pedido('propuestas:mover', async (_e, o: OrganizeOptions, conChoques: boolean) => {
-    const plan = await planes(o, 'elegido', quietosPorPares(db))
-    const choque = new Map((plan.clashes ?? []).map((x) => [x.fileId, x.with]))
+    const plan = await planes(o, ...comoCuentaCarpetas(db))
     // al aplicar, el lugar se vuelve a calcular con esta regla. Y Ordenar pasa a usarla: si ahí habías elegido «No tocar mis
     // carpetas», al entrar borraba sin avisar lo que sumaste acá (auditoría del 09/12)
     elegirCarpetas({ db, organizer: c.organizer }, o, false)
-    sacarPropuestas(db, { tipo: 'mover' })
-    const mueve = plan.moves.filter((m) => conChoques || !choque.has(m.fileId))
-    const entraron = proponerMover(db, mueve.map((m) => ({ ...m, ...(choque.has(m.fileId) ? { choque: choque.get(m.fileId) } : {}) })))
-    sumadoAMano(db, { mover: entraron }) // solo lo que entró a la lista
+    sumarCarpetas(db, plan, conChoques)
     return paraAplicar(db, changes)
+  })
+  // La ventana de Aplicar, al abrirse o al cambiar su lista: lo elegido para mover pasa a decir el lugar que le toca con lo demás de la
+  // lista (core/mover-al-dia.ts). No agrega ni saca nada; devuelve cuántos cambiaron de lugar
+  pedido('propuestas:mover-al-dia', async () => {
+    const regla = reglaElegida(db)
+    return moverElegidos(db).length ? moverAlDia(db, await planes(regla, ...comoCuentaCarpetas(db))) : 0
   })
   // Espacio y ZIP/RAR (M18): lo que no es un tema también se suma a la lista y se aplica con el mismo Aplicar
   pedido('propuestas:limpieza', (_e, items: { rootId: number; rel: string }[], mirados?: string[]) => {

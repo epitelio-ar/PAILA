@@ -6,7 +6,7 @@ import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import type { HistoryEntry } from '@paila/shared/types'
 import { ponerIdioma } from '@paila/shared/idioma'
-import { claveDe, cuando, ofrecerDeshacer, puedeDeshacer } from '../apps/paila/ui/src/ChangesBar'
+import { claveDe, cuando, fallasDeLoUltimo, ofrecerDeshacer, puedeDeshacer } from '../apps/paila/ui/src/ChangesBar'
 import { comoDeshacer } from '../apps/paila/ui/src/History'
 import { loUltimoDe } from '../apps/paila/ui/src/loUltimo'
 
@@ -22,8 +22,8 @@ describe('Deshacer lo último', () => {
     // lo que va a la papelera (los duplicados) también lo pone al día
     expect(hook).toContain("'paila:papelera'")
     expect(fs.readFileSync(path.join(ROOT, 'apps/paila/ui/src/App.tsx'), 'utf8')).toContain('window.paila.historyUndo(e.kind, e.id)')
-    // el cuándo va aparte del resumen: si el resumen es largo y se corta, el cuándo se sigue viendo
-    expect(fs.readFileSync(path.join(ROOT, 'apps/paila/ui/src/ChangesBar.tsx'), 'utf8')).toMatch(/className="small muted ultimo-cuando">\{cuando\(ultimo\.at\)\}/)
+    // el cuándo va aparte del resumen, y ahí entra todo: se lee en un cuadro, no en un renglón que se corta
+    expect(fs.readFileSync(path.join(ROOT, 'apps/paila/ui/src/TiraCambios.tsx'), 'utf8')).toContain('<p><Rico texto={B.ultimo(ultimo.que)} /> <span className="muted small">{ultimo.cuando}</span></p>')
   })
 
   it('dice cuándo fue: hoy, ayer o el día, en los dos idiomas', () => {
@@ -56,6 +56,13 @@ describe('Deshacer lo último', () => {
     expect(ofrecerDeshacer(entrada({}), null, 0, 2)).toBe(null) // solo los que no se pudieron aplicar: su «Sacarlos» se confundiría
     expect(ofrecerDeshacer(entrada({ undone: true }), null, 3)).toBe(null)
     expect(ofrecerDeshacer(entrada({}), claveDe(entrada({})), 3)).toBe(null) // oculto: sigue en el Historial
+  })
+
+  it('una falla de antes no tapa el Deshacer de lo recién aplicado; una de ese mismo Aplicar, sí', () => {
+    const recien = entrada({ kind: 'aplicar', id: 8 }), ofrece = (e: HistoryEntry, limpio: number | null) => ofrecerDeshacer(e, null, 0, fallasDeLoUltimo(e, limpio, 2))
+    expect(ofrece(recien, 8)).toBe('suelto') // salió entero: las 2 que no se pudieron son de antes
+    expect(ofrece(recien, null)).toBe(null) // ese dejó algo sin hacer, o no se lo vio terminar
+    expect(ofrece(recien, 7)).toBe(null)
   })
 
   it('después de aplicar con «Borrar definitivo» se ofrece deshacer ese Aplicar; si vaciaste a mano, nada más viejo (D229)', () => {

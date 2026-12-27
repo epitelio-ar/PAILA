@@ -1,4 +1,4 @@
-// El aviso «Respaldo: de N archivos» de la pregunta de Aplicar (ChangesBar.tsx) cuenta solo lo que ese Aplicar va a escribir
+// El aviso «Respaldo: de N archivos» de la ventana de Aplicar (AplicarAntes.tsx) cuenta solo lo que ese Aplicar va a escribir
 // (revisión de E200, F3). Antes pedía la cuenta sin lista y salía la de todo lo pendiente: con 2 nombres que Ordenar armó sola y
 // 1 género elegido decía «de 3 archivos» y se escribía 1. Con archivos de verdad.
 import fs from 'node:fs'
@@ -26,7 +26,7 @@ describe('el aviso «Respaldo: de N archivos» de la pregunta de Aplicar', () =>
     sumadoAMano(db, { papelera: proponerPapelera(db, [{ id: x.id('uno (1).mp3'), kept: x.id('Descargas/uno.mp3') }], 'Duplicados') })
     const lista = paraAplicar(db, x.changes)
     const barra = montar({ pending: lista, sinPropone: true })
-    expect(barra.dice()).toContain('Para aplicar: 2 en 2 temas') // el género y la copia a la papelera
+    expect(barra.para()).toBe('2 en 2 temas') // el género y la copia a la papelera
     const pide = idsConRespaldo(loQueAplicaLaBarra(lista))
     expect(pide).toEqual([lista.find((p) => p.field === 'genre')!.id]) // lo de la papelera no lleva respaldo
     expect(x.changes.backupPlan(pide).files).toBe(1)
@@ -37,10 +37,10 @@ describe('el aviso «Respaldo: de N archivos» de la pregunta de Aplicar', () =>
 
   it('la barra pide la cuenta con SU lista, y la vuelve a pedir si cambia la lista o la pantalla', () => {
     const s = leer('apps/paila/ui/src/ChangesBar.tsx')
-    expect(s).toContain('const conRespaldo = idsConRespaldo(pending)')
+    expect(s).toContain('const conRespaldo = abierta === \'cambios\' ? idsConRespaldo(pending) : []')
     expect(s).toContain('window.paila.backupPlan(conRespaldo).then(')
     expect(s).not.toContain('backupPlan()')
-    expect(s).toMatch(/window\.paila\.backupPlan\(conRespaldo\)[^\n]*\n\s+return \(\) => \{ vivo = false \}\n\s+\}, \[all, enOrdenar\]\)/)
+    expect(s).toMatch(/window\.paila\.backupPlan\(conRespaldo\)[^\n]*\n\s+return \(\) => \{ vivo = false \}\n\s+\}, \[all, enOrdenar, abierta\]\)/)
     // y la app ya no contesta «todo» si no le mandan la lista
     expect(leer('apps/paila/electron/ipc/respaldos.ts')).toContain("pedido('respaldos:plan', (_e, ids: number[]) => c.changes.backupPlan(Array.isArray(ids) ? ids : []))")
   })

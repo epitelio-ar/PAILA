@@ -91,7 +91,7 @@ describe('el indicador de la bajada, desde cualquier sección', () => {
     }
     const app = leer('App.tsx')
     expect(app.indexOf('<BarraLateral')).toBeLessThan(app.indexOf("vista === 'buscar'"))
-    expect(app).toMatch(/bajada=\{estadoBajada\(tanda, status\)\}/)
+    expect(app).toMatch(/bajada=\{estadoBajada\(tanda, status, historial\)\}/)
   })
   it('abre en Bajando si ya baja o hay algo esperando; si no, en Buscar', () => {
     expect(seccionInicial(true, false)).toBe('bajando')
@@ -105,7 +105,7 @@ describe('Bajando: cifras que filtran y todos los temas a la vista (15/12)', () 
   const ts = [pista('Llegó', 'bajado'), pista('Nadie', 'noEncontrado'), truchoEspera, pista('Bajando', 'bajando', { percent: 10 }), pista('Espera', 'espera'), pista('Falla', 'fallo')]
   it('cada tema va a un grupo; lo trucho que espera otra fuente cuenta con lo que no se consiguió', () => {
     expect(ts.map(grupoDe)).toEqual(['listo', 'falta', 'falta', 'curso', 'espera', 'falta'])
-    expect(contar(ts)).toEqual({ curso: 1, espera: 1, revisar: 0, listo: 1, falta: 3 })
+    expect(contar(ts)).toEqual({ curso: 1, espera: 1, revisar: 0, listo: 1, escuchar: 0, falta: 3 })
     expect(filtrar(ts, 'todos').map((t) => t.title)).toEqual(ts.map((t) => t.title)) // en el orden de la lista
     expect(filtrar(ts, 'falta').map((t) => t.title)).toEqual(['Nadie', 'Trucho', 'Falla'])
   })
@@ -224,12 +224,13 @@ describe('Historial: lo que faltó, agrupado por motivo', () => {
   })
 })
 
-describe('la trama de puntos va solo en los fondos (regla del autor, 14/12)', () => {
+describe('la trama de puntos va solo en la barra izquierda, y nada la deja ver (regla del autor, 14/12 y 27/12)', () => {
   const css = leer('napia.css')
   const reglas = css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map((r) => r.trim()).filter(Boolean)
-  it('la trama solo en el fondo de la barra lateral', () => {
-    const conTrama = reglas.filter((r) => r.includes('var(--trama)')).map((r) => r.split('{')[0].trim())
-    expect(conTrama).toEqual(['.napia-barra'])
+  it('la barra la recibe del diseño común, sobre su color pleno; NAPIA no la pone en ningún lado', () => {
+    expect(reglas.filter((r) => r.includes('var(--trama)'))).toEqual([]) // quién la usa: tests/trama-solo-costado.test.ts
+    expect(reglas.find((r) => r.startsWith('.napia-barra {'))).toContain('--costado: var(--superficie)')
+    expect(reglas.find((r) => r.startsWith('.napia-barra {'))).not.toMatch(/background/)
   })
   it('todo fondo traslúcido se pinta sobre un color pleno (no deja ver los puntos)', () => {
     const malos = reglas.filter((r) => /background:[^;]*(rgba\(|--acento-suave|--elegido)/.test(r) && !/background:[^;]*var\(--superficie/.test(r))
@@ -257,8 +258,8 @@ describe('NAPIA: las cifras en singular y plural', () => {
 import { cifrasLista } from '../apps/napia/ui/src/Entrada'
 describe('NAPIA: el renglón de una lista terminada, sin ceros de relleno', () => {
   it('sin «0 bajados» si hay otra cosa que contar', () => {
-    expect(cifrasLista({ bajados: 0, noEncontrados: 2 })).toBe('2 no se encontraron')
-    expect(cifrasLista({ bajados: 8, noEncontrados: 2 })).toBe('8 bajados, 2 no se encontraron')
+    expect(cifrasLista({ bajados: 0, noEncontrados: 2 })).toBe('2 no se consiguieron')
+    expect(cifrasLista({ bajados: 8, noEncontrados: 2 })).toBe('8 bajados, 2 no se consiguieron')
     expect(cifrasLista({ bajados: 1 })).toBe('1 bajado')
     expect(cifrasLista({ bajados: 0 })).toBe('0 bajados')
   })

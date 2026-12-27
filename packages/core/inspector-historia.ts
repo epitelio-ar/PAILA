@@ -2,10 +2,11 @@
 // (Arreglar nombres y tags, nombres oficiales, volumen parejo, sets, faltan o suenan mal). Solo lee. Textos: inspector.textos.ts.
 import type { InspectSection } from '@paila/shared/types'
 import { DEFAULT_PROFILE, rulesOf, type TidyRule } from '@paila/shared/tidy-profiles'
+import { motivoDePapelera } from '@paila/shared/motivo-papelera'
 import type { Db } from './db'
 import { officialFindings } from './official-findings'
 import { gainFor } from './replaygain'
-import { setReason } from './sets'
+import { setReason } from '@paila/shared/sets'
 import { tidy } from './tidy'
 import { oneOf, row, rowsOf, show, type Rec } from './inspector-base'
 import { T } from './inspector.textos'
@@ -23,7 +24,7 @@ export function historySections(db: Db, f: Rec): InspectSection[] {
     hechos.push({ at: dia(j.applied_at), text: T.tanda(String(j.batch_id), String(j.field), show(j.before), show(j.after)) + deshecho(j.undone_at) })
   }
   for (const t of rowsOf(db, 'SELECT batch_id, orig_rel, trash_rel, reason, created_at, restored_at, purged_at FROM trash_log WHERE file_id = ? ORDER BY id DESC', id)) {
-    hechos.push({ at: dia(t.created_at), text: `${T.aPapelera(String(t.batch_id), show(t.reason), String(t.orig_rel))}${t.restored_at ? T.restaurado(dia(t.restored_at)) : ''}${t.purged_at ? T.borrado(dia(t.purged_at)) : ''}` })
+    hechos.push({ at: dia(t.created_at), text: `${T.aPapelera(String(t.batch_id), show(motivoDePapelera(t.reason as string | null)), String(t.orig_rel))}${t.restored_at ? T.restaurado(dia(t.restored_at)) : ''}${t.purged_at ? T.borrado(dia(t.purged_at)) : ''}` })
   }
   for (const m of rowsOf(db, 'SELECT batch_id, from_rel, to_rel, created_at, undone_at FROM moves_log WHERE file_id = ? ORDER BY id DESC', id)) {
     hechos.push({ at: dia(m.created_at), text: T.movido(String(m.batch_id), String(m.from_rel), String(m.to_rel)) + deshecho(m.undone_at) })

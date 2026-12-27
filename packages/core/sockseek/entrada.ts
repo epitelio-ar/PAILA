@@ -70,3 +70,12 @@ export function olvidarEnIndice(indice: string, temas: { artist: string; title: 
   if (n) fs.writeFileSync(indice, [rows[0], ...quedan].map((r) => r.map(cell).join(',')).join('\n') + '\n')
   return n
 }
+
+/**
+ * Antes de pedir un tema sin su artista (solo el título, o un archivo ya mirado): sockseek lo compara con los renglones sin artista del
+ * índice, y uno de otro con el mismo título salía «ya estaba» sin estar (26/12). Esos renglones no dicen de quién son: se sacan (el archivo
+ * no se toca). false: el índice no se deja escribir, y entonces no hay que pedirlo así.
+ */
+export function olvidarSinDueno(indice: string, titulos: string[]): boolean {
+  try { olvidarEnIndice(indice, titulos.map((title) => ({ artist: '', title }))); return true } catch { return false }
+}

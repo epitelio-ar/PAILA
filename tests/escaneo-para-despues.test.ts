@@ -48,6 +48,8 @@ describe('lo que no se pudo leer ahora queda para el escaneo siguiente', () => {
     expect(f['raro.mp3']).toBeUndefined()
     expect(f['partido.m4a']).toBeUndefined()
     expect(lib.status.errors).toBe(0)
+    // terminó bien, pero no entero: lo que se pidió para después de escanear esa carpeta sigue debido (core/escaneo-pedido.ts)
+    expect([lib.status.outcome, lib.enteras]).toEqual(['ok', { raices: [], todas: false }])
     // y se dice, una vez, con el motivo
     const avisos = lib.status.warnings.filter((w) => /no se pudieron leer en este escaneo/.test(w))
     expect(avisos).toHaveLength(1)
@@ -72,5 +74,17 @@ describe('lo que no se pudo leer ahora queda para el escaneo siguiente', () => {
     fs.copyFileSync(path.join(dir, 'nuevo.mp3'), raro)
     expect((await escanear(true))['raro.mp3']).toEqual(antes)
     expect((await escanear(false))['raro.mp3']).toMatchObject({ error: null, kbps: 192, title: 'Raro nuevo' })
+  }, 120_000)
+  it('con todo leído, el escaneo deja anotado que esa carpeta de música quedó entera', async () => {
+    await escanear(false)
+    expect(lib.enteras).toEqual({ raices: [lib.roots()[0].id], todas: true })
+    // con una carpeta de música desenchufada, «todas» no vale: las que estaban quedaron enteras, pero falta esa
+    const otra = path.join(path.dirname(lib.roots()[0].path), 'otro-disco'); fs.mkdirSync(otra)
+    const id2 = (await lib.addRoot(otra, [{ rel: '', kind: 'musica' }])).id
+    await lib.scan()
+    expect(lib.enteras).toEqual({ raices: [lib.roots()[0].id, id2], todas: true })
+    fs.rmSync(otra, { recursive: true })
+    await lib.scan()
+    expect(lib.enteras).toEqual({ raices: [lib.roots()[0].id], todas: false })
   }, 120_000)
 })

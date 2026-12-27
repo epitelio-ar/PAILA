@@ -94,6 +94,8 @@ export interface SoundStyleInfo { ready: boolean; missing: string | null; toDown
 export interface GrillaVista {
   grilla: { metodo: GridMethod; variable: boolean; bpm: number; hecha: string | null; tramos: { start: number; bpm: number; beat: number }[]; eleccion?: EleccionGrilla } | null
   cues: { t: number; fin: number | null; nombre: string; color: string | null; tipo: DjCue['kind']; fuente: DjCue['source'] }[]
+  /** Sin grilla y tan corto que no se le puede calcular (core/gridrun.ts). */
+  corto?: boolean
 }
 /**
  * Por qué se ve una grilla y no la otra (E25, 13/12; core/analysis/gridjuez.ts): la otra cae en el contratiempo, se va corriendo

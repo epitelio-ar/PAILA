@@ -33,7 +33,7 @@ let dir: string
 let db: Db
 let n = 1
 const tema = (root = 1, kind = 'musica') => { const id = n++; db.prepare("INSERT INTO files (id, root_id, rel_path, size, mtime, kind, ext, artist, title) VALUES (?, ?, ?, 10, 1, ?, 'mp3', 'A', 'B')").run(id, root, `${id}.mp3`, kind); return id }
-const analizado = (id: number, size = 10, mtime = 1) => db.prepare('INSERT OR REPLACE INTO analysis (file_id, version, src_size, src_mtime, analyzed_at) VALUES (?, ?, ?, ?, ?)').run(id, ANALYSIS_VERSION, size, mtime, '')
+const analizado = (id: number, size = 10, mtime = 1) => db.prepare("INSERT OR REPLACE INTO analysis (file_id, version, src_size, src_mtime, analyzed_at, grade) VALUES (?, ?, ?, ?, ?, 'A')").run(id, ANALYSIS_VERSION, size, mtime, '')
 
 beforeAll(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-analisis-solo-'))
@@ -200,9 +200,9 @@ describe('el ritmo en segundo plano', () => {
 })
 
 describe('en la app: trabajos pesados, apagar y «Analizar»', () => {
-  function app() {
+  function app(base = db) {
     power.removeAllListeners(); power.battery = false; canales.clear()
-    const lib = Object.assign(new LibraryJob(), { db, roots: () => [{ id: 1, available: true }] })
+    const lib = Object.assign(new LibraryJob(), { db: base, roots: () => [{ id: 1, available: true }] })
     const pedidos: boolean[] = []
     const vigia = vigilarAnalisisSolo({ lib: lib as never, analyze: async (o) => { pedidos.push(o.solo) }, ocupada: () => false, puede: () => true, avisar: () => {} })
     return { lib, vigia, pedidos }
@@ -237,5 +237,22 @@ describe('en la app: trabajos pesados, apagar y «Analizar»', () => {
     expect(pedidos).toEqual([false])
     canales.get('analisisSolo:prender')!({}, true)
     expect(vigia.prendido()).toBe(true)
+  })
+
+  it('al salir de PAILA con un análisis en marcha, no mira la base ya cerrada: ni error ni arranque nuevo, y contesta lo último que sabía', () => {
+    const otra = openDb(path.join(dir, 'al-salir.db')), errores = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { lib, vigia, pedidos } = app(otra)
+      vigia.mirar()
+      const antes = canales.get('analisisSolo:estado')!({})
+      lib.begin('analysis', 'Analizando…', true)
+      // como main.ts al salir: frena, cierra la base, y recién después el análisis termina de cortar y avisa
+      lib.stop(); otra.close(); lib.finish()
+      vigia.termino('stopped')
+      power.emit('on-battery')
+      expect(errores.mock.calls).toEqual([])
+      expect(pedidos).toEqual([])
+      expect(canales.get('analisisSolo:estado')!({})).toEqual(antes)
+    } finally { errores.mockRestore() }
   })
 })

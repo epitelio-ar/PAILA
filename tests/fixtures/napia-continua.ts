@@ -9,7 +9,7 @@ import { ListaContinua, VUELTAS, type ContinuaOpciones, type Rebuscar } from '@p
 import { A_FONDO } from '@paila/core/sockseek/otra-vuelta'
 import { escribirEntrada } from '@paila/core/sockseek/entrada'
 import { VigiaMuestras, sacarMuestra } from '@paila/core/sockseek/muestra'
-import { carpetaLista, rutasTrabajo } from '@paila/core/sockseek/carpetas'
+import { anotarBajados, carpetaLista, rutasTrabajo } from '@paila/core/sockseek/carpetas'
 import { Presupuesto, type Limite } from '@paila/core/sockseek/presupuesto'
 import type { Lentitud } from '@paila/core/sockseek/lentitud'
 import { esSinConexion, type Fama } from '@paila/core/sockseek/fama'
@@ -17,7 +17,7 @@ import type { EventoIntento } from '@paila/core/sockseek/progress'
 import type { Atasco } from '@paila/core/sockseek/relevo'
 import { OTRO_FORMATO, buildArgs } from '@paila/core/sockseek/args'
 import { SockseekRun } from '@paila/core/sockseek/run'
-import type { Calidad, Pedido } from '@paila/shared/napia'
+import type { Calidad, CopiaTuya, Pedido } from '@paila/shared/napia'
 import { OPCIONES, deps, ffmpeg } from './napia-lista'
 
 const FALSO = path.join(__dirname, 'sockseek-falso.mjs')
@@ -31,10 +31,11 @@ type Fuente = [string, string] | [string, string, 'lenta' | 'muda' | 'titulo' | 
  * `fama`: lo que NAPIA sabe de cada usuario (fama.ts): se le anota lo que pasa y sockseek lee sus notas, como en NAPIA
  * (apps/napia/electron/fuentes.ts); `anuncio`: lo que anuncia cada usuario de su archivo (FALSO_ANUNCIO).
  * `rebuscar`: la espera y las veces de lo que no se pudo buscar; `sinConexion`: lo que ve quien corre la lista (el router trabado);
+ * `tuyas`: por título, la copia que ya tenés (viene a reemplazarse).
  * `env`: más variables para el sockseek de mentira (FALSO_INCOMPLETA).
  * Devuelve cuándo llegó cada tema, cuándo arrancó cada corrida y los relevos.
  */
-export async function bajarContinua(base: string, calidad: Calidad, fuentes: Record<string, Fuente[]>, o: { jobs?: number; pausa?: number; lentitud: Lentitud; atasco: Atasco; muestra?: boolean; limite?: Limite; frenar?: ContinuaOpciones<{ artist: string; title: string; album: null; duration: null }>['frenar']; dirigir?: ContinuaOpciones<{ artist: string; title: string; album: null; duration: null }>['dirigir']; demora?: (f: string) => number; fama?: Fama; anuncio?: Record<string, Record<string, unknown>>; alEvento?: (e: EventoIntento) => void; rebuscar?: Rebuscar; sinConexion?: () => boolean; env?: Record<string, string>; presupuesto?: Presupuesto; ventanaPropia?: boolean }) {
+export async function bajarContinua(base: string, calidad: Calidad, fuentes: Record<string, Fuente[]>, o: { jobs?: number; pausa?: number; lentitud: Lentitud; atasco: Atasco; muestra?: boolean; limite?: Limite; frenar?: ContinuaOpciones<{ artist: string; title: string; album: null; duration: null }>['frenar']; dirigir?: ContinuaOpciones<{ artist: string; title: string; album: null; duration: null }>['dirigir']; demora?: (f: string) => number; fama?: Fama; anuncio?: Record<string, Record<string, unknown>>; alEvento?: (e: EventoIntento) => void; rebuscar?: Rebuscar; sinConexion?: () => boolean; env?: Record<string, string>; presupuesto?: Presupuesto; ventanaPropia?: boolean; tuyas?: Record<string, CopiaTuya> }) {
   const datos = path.join(base, 'datos'), destino = path.join(base, 'NAPIA')
   const trabajo = rutasTrabajo(datos, 'Lista')
   const carpeta = path.join(destino, carpetaLista('Lista'))
@@ -46,7 +47,7 @@ export async function bajarContinua(base: string, calidad: Calidad, fuentes: Rec
   const escribirNotas = () => { if (o.fama) fs.writeFileSync(notas, o.fama.notas()) }
   escribirNotas()
   const revisar = async (f: string, c: Pedido) => { const ms = o.demora?.(f) ?? 0; if (ms) await new Promise((r) => setTimeout(r, ms)); return revisarArchivo(f, c, deps) }
-  const control = new ControlCalidad({ maxFuentes: VUELTAS.length, trabajo: trabajo.trabajo, carpeta, calidad, revisar, fama: o.fama && ((u, h) => { if (o.fama!.anotar(u, h) !== undefined) escribirNotas() }) })
+  const control = new ControlCalidad({ maxFuentes: VUELTAS.length, trabajo: trabajo.trabajo, carpeta, calidad, revisar, tuya: (f) => o.tuyas?.[f.title] ?? null, fama: o.fama && ((u, h) => { if (o.fama!.anotar(u, h) !== undefined) escribirNotas() }) })
   const llego = new Map<string, number>()
   /** Lo que se le dio a cada corrida: la lista (con los vetados de cada reintento) y los temas de cada CSV. */
   const entradas: string[] = [], inicios: number[] = []
@@ -75,6 +76,7 @@ export async function bajarContinua(base: string, calidad: Calidad, fuentes: Rec
   })
   await lista.bajar()
   control.cerrar(lista.tracks, trabajo.indice)
+  anotarBajados(trabajo.indice, control.rescatados.map((f) => ({ artist: f.artist, title: f.title, path: f.path! })))
   const corridas = (fs.existsSync(argsLog) ? fs.readFileSync(argsLog, 'utf8') : '').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as string[])
   const porTitulo = (t: string) => lista.tracks.find((x) => x.title === t)!
   // los relevos, con la hora desde que arrancó la lista (como `llego`)

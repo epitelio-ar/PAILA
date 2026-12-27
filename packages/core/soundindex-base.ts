@@ -3,13 +3,14 @@
 // cambie (la Bandeja, Track ID y los sets). Partido de soundindex.ts el 15/12 (tope de renglones), sin cambiar nada.
 import { decodeFingerprint } from './analysis/chromaprint'
 import { visible, type Db } from './db'
+import { deEstaVersion } from './fecha-archivo'
 import { SoundIndex, indexParams } from './soundindex'
 
 /**
  * Condición SQL de "tema con huella acústica que vale" (alias f = files, a = analysis): Música o Para revisar, visible, y
  * con el análisis hecho sobre el archivo como está hoy. Los sample packs nunca entran.
  */
-export const PRINTED = `${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar') AND a.chromaprint IS NOT NULL AND a.src_size = f.size AND a.src_mtime = f.mtime`
+export const PRINTED = `${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar') AND a.chromaprint IS NOT NULL AND ${deEstaVersion('a', 'f', 'src_')}`
 
 /**
  * Arma el índice leyendo las huellas de la base de a tandas de 2.000: no hace falta tener el texto de todas en memoria

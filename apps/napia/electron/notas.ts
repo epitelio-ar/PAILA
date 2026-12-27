@@ -1,5 +1,5 @@
 // "Anotar" en NAPIA (el mismo botón y atajo que en PAILA): saca la captura de la ventana y guarda la nota con NAPIA como pantalla.
-// Va a la carpeta de notas de PAILA (notas-de-uso, al lado de su base) para que se vean juntas en Configuración → Notas de uso;
+// Va a la carpeta de notas de PAILA (notas-de-uso, al lado de su base) para que se vean juntas en Configuración → Avanzado;
 // sin PAILA instalada, a la de NAPIA. Nada sale de la PC (core/notasdeuso.ts).
 // Solo para quien hace PAILA (el autor, 05/12 y 06/12): el botón aparece solo con el modo creador prendido en PAILA (core/creador.ts,
 // con la clave); a otros no les aparece ni les deja archivos. Con el modo prendido, NAPIA también anota sus tropiezos (core/tropiezos.ts).

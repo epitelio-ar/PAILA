@@ -16,9 +16,10 @@ const files = DIRS.flatMap((d) => fs.readdirSync(path.join(ROOT, d), { recursive
 const BORRA = /\bfs(?:p|\.promises)?\.(?:rename|renameSync|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync)\b|\bsacarTemporal\(/
 
 /** El motor y lo que corre adentro de él: con diario, verificación y deshacer (o es el borrado a mano de "Vaciar papelera"). */
-const MOTOR = ['ops/copy.ts', 'ops/backup.ts', 'ops/backup-trash.ts', 'safefs.ts', 'reemplazar.ts', 'recovery.ts', 'recovery-tags.ts', 'changes-write.ts', 'replace.ts', 'purge.ts', 'restos.ts', 'emptydirs.ts', 'foldercover.ts', 'archive/extract.ts', 'stems/separar.ts']
+// carpetas-creadas.ts: solo saca carpetas vacías, nunca un enlace; se lo piden los demás (E208)
+const MOTOR = ['ops/copy.ts', 'carpetas-creadas.ts', 'ops/backup.ts', 'safefs.ts', 'reemplazar.ts', 'recovery.ts', 'recovery-tags.ts', 'changes-write.ts', 'replace.ts', 'purge.ts', 'foldercover.ts', 'archive/extract.ts', 'stems/separar.ts']
 /** Solo sacan sus propios temporales (la copia de trabajo de un archivo que después entra por el motor, o que se descarta). */
-const TEMPORALES = ['asftags.ts', 'mp3fix.ts', 'tagio.ts', 'trim.ts', 'trimfile.ts', 'convert.ts', 'space.ts', 'inboxflow.ts', 'carrydevice.ts', 'archive/analyze.ts', 'archive/libarchive.ts', 'archive/zipread.ts', 'archives.ts', 'chequeo-sondas.ts', 'guardar-lista.ts', 'inbox.ts']
+const TEMPORALES = ['asftags.ts', 'mp3fix.ts', 'tagio.ts', 'trim.ts', 'trimfile.ts', 'convert.ts', 'space.ts', 'inboxflow.ts', 'carrydevice.ts', 'archive/analyze.ts', 'archive/libarchive.ts', 'archive/zipread.ts', 'archives.ts', 'chequeo-sondas.ts', 'guardar-lista.ts', 'inbox.ts', 'respaldos-camino.ts']
 /** Datos de PAILA, no la música: respaldos de la base, tapas guardadas, las imágenes de la caja de búsqueda, registros, modelos, actualizaciones (el instalador bajado y los avisos entre PAILA y NAPIA, 14/12), la mudanza. datos/: los archivos de datos de NAPIA (su temporal, lo que espera al lado y lo roto, que se renombra y no se borra; 23/12). */
 const DATOS_PROPIOS = ['backup.ts', 'coverstore.ts', 'creador.ts', 'errorlog.ts', 'mudanza.ts', 'mudanza-traer.ts', 'online/imagenes.ts', 'stems/modelo.ts', 'updates.ts', 'actualizador.ts', 'actualizar-compartido.ts', 'datos/ajustes.ts', 'datos/archivo-cuidado.ts']
 // ondafina.ts: solo poda su propio guardado de ondas de cerca (onda-fina/ en los datos de PAILA), nunca la música
@@ -31,6 +32,13 @@ const PERMITIDOS = [...[...MOTOR, ...TEMPORALES, ...DATOS_PROPIOS, ...CANALES].m
 describe('borrar o renombrar archivos a mano', () => {
   it('solo lo hacen el motor, los temporales propios y los datos de PAILA; la lista no crece sin mirarlo', () => {
     expect(files.filter((f) => BORRA.test(fs.readFileSync(path.join(ROOT, f), 'utf8'))).sort()).toEqual(PERMITIDOS)
+  })
+})
+
+describe('sacar una carpeta vacía', () => {
+  it('solo lo hace core/carpetas-creadas.ts, que nunca saca un enlace ni lo que no pudo leer; los demás llaman a sacarVacia', () => {
+    // carrydevice.ts: la carpeta de trabajo de un celular, en los datos de PAILA, no en la música
+    expect(files.filter((f) => /\brmdir(?:Sync)?\b\s*[(,}]/.test(fs.readFileSync(path.join(ROOT, f), 'utf8'))).sort()).toEqual(['packages/core/carpetas-creadas.ts', 'packages/core/carrydevice.ts'])
   })
 })
 

@@ -17,7 +17,8 @@ const SIN_TEMA_FICHA: Record<string, string> = {
   'AlbumsCovers.tsx': 'discos con su tapa, no temas sueltos',
   'Carry.tsx': 'solo el texto de "rutas relativas"',
   'Cleanup.tsx': 'la papelera: lo que está ahí no está en tu Música (se restaura primero)',
-  'ChangesBar.tsx': 'sus filas, tema por tema, están en ChangesFila.tsx, que abre la ficha',
+  'AlCostado.tsx': 'es el panel donde vive la ficha',
+  'AplicarAntes.tsx': 'sus filas, tema por tema, están en ChangesFila.tsx, que abre la ficha; lo demás son archivos sueltos, no temas',
   'Comprimidos.tsx': 'archivos adentro de un ZIP o RAR, todavía no son temas de tu Música',
   'Confirmar.tsx': 'la lista de lo que no se pudo hacer, al terminar',
   'Detail.tsx': 'es la ficha',
@@ -30,6 +31,7 @@ const SIN_TEMA_FICHA: Record<string, string> = {
   'OrdenarArbol.tsx': 'el árbol de carpetas de cómo va a quedar',
   'Playlists.tsx': 'playlists (soltar temas en una)',
   'PlaylistsPage.tsx': 'playlists (soltar temas en una)',
+  'NadaSuena.tsx': 'playlists y discos para escuchar, no temas sueltos',
   'Rekordbox.tsx': 'la lista de lo que no se pudo exportar, al terminar',
   'Replace.tsx': 'la ventana de reemplazar un tema: se abre desde su ficha',
   'Sidebar.tsx': 'soltar temas en una playlist de la barra',
@@ -66,7 +68,8 @@ describe('la ficha desde cualquier pantalla', () => {
     expect(ver).toContain('setSelected(id)')
     expect(ver).not.toContain('setPage')
     // y el panel de la ficha se muestra en cualquier pantalla (no solo en la biblioteca), salvo la ficha grande y Escuchando
-    expect(app).toMatch(/\{alCostado && pickedCount <= 1 && selectedTrack && \(/)
+    expect(app).toMatch(/\{alCostado && <AlCostado tema=\{selectedTrack\}/)
+    expect(leer('AlCostado.tsx')).toMatch(/if \(cuantos > 1\)[^]*if \(!tema\) return null[^]*<Detail t=\{tema\}/)
     expect(app).toContain("const alCostado = page !== 'ficha' && page !== 'escuchando'")
   })
 })

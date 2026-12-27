@@ -1,28 +1,47 @@
-// Duplicados: qué copias de un grupo van a la papelera según lo elegido, y la cuenta de la pantalla contra la barra de arriba
-// (`planDeDuplicados`: qué falta sumar y qué «ya está en lo que vas a aplicar»).
-// Puro (sin pantalla). Tests: tests/duplicados-versiones-queda.test.ts, tests/duplicados-ninguna.test.ts y tests/duplicados-barra.test.ts.
-import type { DupGroup, PendingChange } from '@paila/shared/types'
+// Duplicados: qué se le dice a la base con cada clic, y la cuenta de la pantalla contra la barra de arriba (`planDeDuplicados`: qué falta
+// sumar y qué «ya está en lo que vas a aplicar»). Qué copias van lo dice la base (core/repetidos-mirar.ts): acá no se decide.
+// Puro (sin pantalla). Tests: tests/duplicados-versiones-queda.test.ts, tests/duplicados-ninguna.test.ts, tests/duplicados-barra.test.ts y tests/repetidos-azar.test.ts.
+import type { Dicho, DupGroup, GrupoAlDia, PendingChange } from '@paila/shared/types'
 import { aplicaLaBarra } from './aplicarOpciones'
 
 /** «Borrar las dos / todas» (el autor, 10/12: «si no quiero ninguna de las dos versiones… las quiero borrar»): todas a la papelera. */
 export const TODAS = 0
 
-/**
- * Versiones (el autor, 09/12: «si estoy eligiendo con Se queda…»): elegir cuál se queda manda las demás a la papelera.
- * Con tres o más arrancan todas tildadas y destildás las que son otra versión (05/12: «de los 6 hay 2 que sí se repiten»).
- */
-export const sobranAlElegir = (g: DupGroup, queda: number) => new Set(g.items.filter((it) => it.id !== queda).map((it) => it.id))
-
-/** Las copias de un grupo que van a la papelera con la que se queda elegida (`sobran`: las tildadas, si se tocó el grupo). */
-export function vanDelGrupo(g: DupGroup, queda: number | null, sobran: Set<number> | undefined, enLista: Set<number>) {
-  if (queda == null) return []
-  if (queda === TODAS) return g.items
-  const esLaMisma = (id: number) => g.items.length === 2 || (sobran ? sobran.has(id) : enLista.has(id))
-  return g.items.filter((it) => it.id !== queda && (g.level !== 'version' || esLaMisma(it.id)))
-}
-
 /** Un grupo se reconoce por sus archivos (el orden de la lista cambia al sacar uno). */
 export const claveGrupo = (g: DupGroup) => g.items.map((i) => i.id).sort((a, b) => a - b).join(',')
+
+/**
+ * Lo que muestra cada grupo, como lo dice la base: la copia que se queda, si espera en «Decidir después» y las que van. Lo que PAILA no da por
+ * seguro no se tilda solo (riesgo 1, MASTERPLAN-5): arranca en «después» hasta que elijas una.
+ */
+export function eleccionDe(grupos: GrupoAlDia[]): Omit<EleccionDuplicados, 'ocultos'> {
+  const keep = new Map<number, number>(), skip = new Set<number>(), sobran = new Map<string, Set<number>>()
+  grupos.forEach((g, i) => {
+    if (g.queda != null) keep.set(i, g.queda)
+    if (g.despues || (g.decidir && !g.elegida && !g.van.length)) skip.add(i)
+    sobran.set(claveGrupo(g), new Set(g.elegida ? g.elegida.van : g.van.map((v) => v.id)))
+  })
+  return { keep, skip, sobran }
+}
+
+/**
+ * Qué se le dice a la base al elegir cuál se queda (TODAS: ninguna; null: volver atrás). Elegir manda las demás a la papelera (el autor, 09/12:
+ * «si estoy eligiendo con Se queda…»), con tres o más destildás las que son otra (05/12). No se tildan solas la copia nueva sin contestar ni las
+ * que ya dijo que no se van (`dichas`), aunque toque la misma de nuevo, elija otra o vuelva atrás. La única que cambia sin que la toquen es la que
+ * antes se quedaba: se va, porque elegir otra es cambiar de idea sobre esa (si quiere las dos, la destilda).
+ */
+export function alElegir(g: DupGroup & Pick<GrupoAlDia, 'dichas'>, queda: number | null): [number, Dicho | null][] {
+  if (queda === TODAS) return g.items.map((it) => [it.id, 'todas'])
+  const dichas = new Map<number, Dicho>(g.dichas)
+  if (queda == null) return g.items.map((it) => [it.id, dichas.get(it.id) ?? null])
+  return [[queda, 'queda'], ...g.items.filter((it) => it.id !== queda && !g.nuevas?.includes(it.id)).map((it): [number, Dicho] => [it.id, dichas.get(it.id) ?? 'va'])]
+}
+
+/** Y al tildar o destildar una: ese cambio, con las que se ven tildadas y la que se queda. De las demás no dijo nada nuevo. */
+export function alTildar(g: DupGroup, keep: number | null, van: Set<number>, id?: number, si = true): [number, Dicho | null][] {
+  const va: Dicho = keep === TODAS ? 'todas' : 'va'
+  return g.items.flatMap((it): [number, Dicho][] => (it.id === id ? [[it.id, si ? va : 'deja']] : it.id === keep ? [[it.id, 'queda']] : van.has(it.id) ? [[it.id, va]] : []))
+}
 
 /**
  * De lo que va a la papelera en la lista única, dos cuentas que no son la misma (revisión de E200):
@@ -36,7 +55,7 @@ export function enLaLista(pending: PendingChange[]) {
   return { enLista: new Set(papelera.map((p) => p.fileId)), elegidas: new Set(papelera.filter((p) => aplicaLaBarra(p)).map((p) => p.fileId)) }
 }
 
-/** Lo elegido en la pantalla: la copia que se queda en cada grupo (por su lugar), los grupos que no se tocan, lo tildado en versiones y los ocultos. */
+/** Lo que muestra la pantalla: la copia que se queda en cada grupo (por su lugar), los que esperan en «Decidir después», las tildadas y los grupos ocultos. */
 export interface EleccionDuplicados { keep: Map<number, number>; skip: Set<number>; sobran: Map<string, Set<number>>; ocultos: Set<string> }
 
 /**
@@ -44,16 +63,27 @@ export interface EleccionDuplicados { keep: Map<number, number>; skip: Set<numbe
  * barra de arriba ya va a aplicar. Con `cambia` en 0, todo `ids` ya está elegido: la pantalla dice «Ya está en lo que vas a aplicar
  * (N)» y la barra cuenta esos mismos N. Si no, va el botón «Sumar»: lo que propuso Ordenar sola cuenta como que falta sumarlo
  * (al sumarlo queda elegido), y lo elegido antes que ya no va, como que hay que sacarlo.
+ * `faltan`: lo que el botón «Sumar» dice que suma: lo que todavía no está en la lista; si ya está todo (lo puso Ordenar sola),
+ * lo que falta elegir. Antes decía el total: «Sumar 2 archivos» con uno que ya estaba en la lista.
+ * `contadas`: de `ids`, las que ya cuentan en Arreglar y en el Inicio (están en la lista, o «Ordenar todo» las suma sola). El resto
+ * espera a la persona. Se dicen las dos: afuera decía 12 y adentro «Sobran 15», sin decir por qué (27/12).
  */
-export function planDeDuplicados(groups: DupGroup[], e: EleccionDuplicados, pending: PendingChange[]) {
+export function planDeDuplicados(groups: GrupoAlDia[], e: Pick<EleccionDuplicados, 'ocultos'>, pending: PendingChange[]) {
   const { enLista, elegidas } = enLaLista(pending)
-  const items: [number, number | null][] = []; let size = 0, cambia = 0
-  groups.forEach((g, i) => {
-    if (e.ocultos.has(claveGrupo(g))) return
-    const k = e.keep.get(i) ?? (g.level === 'version' ? null : g.keep)
-    const van = e.skip.has(i) ? [] : vanDelGrupo(g, k, e.sobran.get(claveGrupo(g)), enLista)
-    for (const it of van) { items.push([it.id, k === TODAS ? null : k]); size += it.size; if (!elegidas.has(it.id) || (g.todas ? TODAS : g.propuesto) !== k) cambia++ }
-    cambia += g.items.filter((it) => elegidas.has(it.id) && !van.includes(it)).length
-  })
-  return { ids: items.map((x) => x[0]), items, size, cambia }
+  const items: [number, number | null][] = []; let size = 0, cambia = 0, contadas = 0
+  const nuevos = { n: 0, size: 0 }, sinElegir = { n: 0, size: 0 }, todosVan = new Set<number>(), tocadas = new Set<number>()
+  for (const g of groups) {
+    if (e.ocultos.has(claveGrupo(g))) continue
+    for (const it of g.items) tocadas.add(it.id)
+    for (const v of g.van) {
+      if (todosVan.has(v.id)) continue // está en dos grupos: va una vez
+      const de = g.items.find((it) => it.id === v.id)?.size ?? 0
+      todosVan.add(v.id); items.push([v.id, v.por]); size += de
+      if (v.ya) contadas++
+      if (!enLista.has(v.id)) { nuevos.n++; nuevos.size += de }
+      if (!elegidas.has(v.id)) { cambia++; sinElegir.n++; sinElegir.size += de }
+    }
+  }
+  cambia += [...tocadas].filter((id) => elegidas.has(id) && !todosVan.has(id)).length
+  return { ids: items.map((x) => x[0]), items, size, cambia, contadas, faltan: nuevos.n ? nuevos : sinElegir.n ? sinElegir : { n: items.length, size } }
 }

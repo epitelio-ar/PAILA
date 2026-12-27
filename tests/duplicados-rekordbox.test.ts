@@ -5,14 +5,16 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { fechaDeStat } from '@paila/core/fecha-archivo'
 import { Library } from '@paila/core/library'
 import { Playlists } from '@paila/core/playlists'
 import { Trash } from '@paila/core/trash'
 
 let dir: string, lib: Library, pl: Playlists, trash: Trash, root: number
 const add = (rel: string) => {
-  fs.mkdirSync(path.join(dir, 'M', path.dirname(rel)), { recursive: true }); fs.writeFileSync(path.join(dir, 'M', ...rel.split('/')), 'x')
-  return Number(lib.db.prepare("INSERT INTO files (root_id, rel_path, size, mtime, kind, ext, probed_at) VALUES (?, ?, 1, 1, 'musica', 'mp3', 'x')").run(root, rel).lastInsertRowid)
+  const f = path.join(dir, 'M', ...rel.split('/'))
+  fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'x')
+  return Number(lib.db.prepare("INSERT INTO files (root_id, rel_path, size, mtime, kind, ext, probed_at) VALUES (?, ?, 1, ?, 'musica', 'mp3', 'x')").run(root, rel, fechaDeStat(fs.statSync(f))).lastInsertRowid)
 }
 const meta = (id: number, stars: number, plays: number | null) =>
   lib.db.prepare("INSERT INTO dj_meta (file_id, stars, play_count, imported_at) VALUES (?, ?, ?, 'x')").run(id, stars, plays)

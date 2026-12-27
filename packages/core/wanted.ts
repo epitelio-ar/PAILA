@@ -4,7 +4,7 @@
 // exportación para NAPIA (`soloQue`); la pantalla muestra solo lo que tenés (WantedList.tsx). Desde qué nota entra: `desde`.
 import path from 'node:path'
 import type { Db } from './db'
-import { setReason } from './sets'
+import { setReason } from '@paila/shared/sets'
 import { NombresLimpios } from './wanted-limpios'
 import type { NombresOficiales } from './nombres-oficiales'
 import { nameGuess } from './inbox'
@@ -18,6 +18,7 @@ import { idioma, type Idioma } from '@paila/shared/idioma'
 import type { CopiaTuya } from '@paila/shared/napia'
 import { Q, T } from './wanted.textos'
 import { peorPrimero } from './peor-primero'
+import { COLUMNAS_CANALES } from './identidad/mezcla'
 import { DEFAULT_CRITERIA, buscarIgual, estadoDeHoy, razones, temasMejorables } from './por-mejorar'
 import { alDerecho, artistasDe, sePuedeBuscar } from './buscable'
 import { partirLista } from './no-se-manda'
@@ -37,7 +38,7 @@ export type OfficialName = ((fileId: number) => { artist: string; title: string 
 interface Row {
   id: number; rel: string; ext: string; kind: string; kbps: number | null; duration: number | null
   artist: string | null; title: string | null; album: string | null; grade: string | null; flags: string | null; label: string | null; effKbps: number | null
-  clipEvents: number | null; lufs: number | null
+  clipEvents: number | null; lufs: number | null; channels: number | null; corr: number | null
 }
 interface Saved {
   id: number; fileId: number | null; refFileId: number | null; artist: string; title: string; status: WantedStatus; reason: string
@@ -73,7 +74,7 @@ export function listName(artist: string, title: string, rel: string): { artist: 
  */
 const tuyaDe = (i: WantedItem): CopiaTuya | null =>
   i.fileId != null && i.grade && !i.reasons.every((r) => r === 'rekordbox')
-    ? { nota: i.grade, kbps: i.effKbps, que: i.quality, marcas: flagList(i.flags), recortes: i.clipEvents ?? null, lufs: i.lufs ?? null, duracion: i.duration, id: i.fileId }
+    ? { nota: i.grade, kbps: i.effKbps, que: i.quality, marcas: flagList(i.flags), recortes: i.clipEvents ?? null, lufs: i.lufs ?? null, duracion: i.duration, id: i.fileId, canales: i.channels ?? null, parecido: i.corr ?? null }
     : null
 
 const mmss = (s: number | null) => (s == null ? '' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`)
@@ -87,7 +88,7 @@ export class Wanted {
   /** Por qué conviene conseguir este tema (core/por-mejorar.ts: lo mismo que cuenta el estado). */
   private reasons(r: Row, c: WantedCriteria): WantedReason[] { return razones(r, c) }
 
-  private rows(): Row[] { return temasMejorables<Row>(this.db, 'f.kind, f.kbps, f.album, a.is_label AS label, a.eff_kbps AS effKbps, a.clip_events AS clipEvents, a.lufs').filter((r) => !setReason(r.rel, r.duration, r)) }
+  private rows(): Row[] { return temasMejorables<Row>(this.db, `f.kind, f.kbps, f.album, a.is_label AS label, a.eff_kbps AS effKbps, a.clip_events AS clipEvents, a.lufs, ${COLUMNAS_CANALES}`).filter((r) => !setReason(r.rel, r.duration, r)) }
 
   // lo de los pedidos de cada fila, juntado una vez (no hay índice por wanted_id: dos subconsultas por fila eran ~0,5 s con 2.000 filas
   // en cada «Sonido», banco de velocidad del 14/12)
@@ -167,7 +168,7 @@ export class Wanted {
       // el motivo de hoy. El guardado vale mientras se busca (cambiaste las casillas); en uno ya reemplazado decía «mala nota» con la copia buena puesta
       const rs = why.length || status === 'reemplazado' ? why : ((s?.reason.split(',').filter(Boolean) ?? []) as WantedReason[])
       out.push({
-        key: `f${r.id}`, fileId: r.id, rel: r.rel, refRel: null, artist: n.artist, title: n.title, album: r.album, duration: r.duration, ext: r.ext, grade: r.grade, effKbps: r.effKbps, flags: r.flags, clipEvents: r.clipEvents, lufs: r.lufs,
+        key: `f${r.id}`, fileId: r.id, rel: r.rel, refRel: null, artist: n.artist, title: n.title, album: r.album, duration: r.duration, ext: r.ext, grade: r.grade, effKbps: r.effKbps, flags: r.flags, clipEvents: r.clipEvents, lufs: r.lufs, channels: r.channels, corr: r.corr,
         quality: this.quality(r, lang), want: this.wantText(r, rs, lang), reasons: rs, status, note: s?.note ?? '', arrivedPath: s?.arrived ?? null, requests: s ? reqs.get(s.id) ?? [] : [],
       })
     }

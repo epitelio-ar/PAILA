@@ -1,17 +1,18 @@
 // Los textos de la Bandeja, en castellano y en inglés (ver @paila/shared/idioma).
 import { textos, cant, num } from '@paila/shared/idioma'
+import { LUGAR } from '@paila/shared/lugares'
 
 export const T = textos({
-  titulo: { es: 'Bandeja', en: 'Inbox' },
+  titulo: LUGAR.bandeja,
   sub: { es: 'Lo que llega a tu carpeta de descargas, reconocido y revisado.', en: 'What lands in your downloads folder, recognized and checked.' },
   ayuda: {
-    es: 'Elegí la carpeta donde guardás lo que bajás o comprás: PAILA la **vigila sola** (aunque estés en otra pantalla o con la ventana minimizada), reconoce cada tema por cómo suena, revisa que sea mejor de verdad y, si lo es, te lo propone en **Sonido de un vistazo** y en la barra de arriba, junto con lo demás que vas a aplicar. También podés **arrastrar archivos** a la ventana. PAILA no descarga música.',
-    en: "Pick the folder where you keep what you download or buy: PAILA **watches it by itself** (even if you're on another screen or the window is minimized), recognizes each track by how it sounds, checks that it's really better and, if it is, proposes it in **Sound at a glance** and in the bar at the top, along with everything else you're going to apply. You can also **drag files** onto the window. PAILA doesn't download music.",
+    es: 'Elegí la carpeta donde guardás lo que bajás o comprás: PAILA la **vigila sola** (aunque estés en otra pantalla o con la ventana minimizada), reconoce cada tema por cómo suena, revisa que sea mejor de verdad y, si lo es, te lo propone en **Sonido de un vistazo**, junto con lo demás que vas a aplicar. También podés **arrastrar archivos** a la ventana. PAILA no descarga música.',
+    en: "Pick the folder where you keep what you download or buy: PAILA **watches it by itself** (even if you're on another screen or the window is minimized), recognizes each track by how it sounds, checks that it's really better and, if it is, proposes it in **Sound at a glance**, along with everything else you're going to apply. You can also **drag files** onto the window. PAILA doesn't download music.",
   },
   huella: { es: 'La huella acústica es un resumen de cómo suena un tema. PAILA la calcula en tu compu (sin internet) y con ella reconoce el mismo audio aunque tenga otro nombre, otro formato o no tenga tags.', en: "The acoustic fingerprint is a summary of how a track sounds. PAILA works it out on your computer (no internet) and uses it to recognize the same audio even if it has another name, another format or no tags." },
   // secciones
-  secReemplazar: { es: 'Copias mejores (se aplican en Sonido)', en: 'Better copies (applied in Sound)' },
-  secReemplazarH: { es: (h: string) => `Suenan exactamente como un tema tuyo (lo dice la huella acústica) y son mejores de verdad: mejor nota, la misma duración (si dura unos segundos más o menos, por silencio o un fundido, lo avisa), sin daños ni más recortes de volumen. Quedan propuestas en Sonido de un vistazo y en la barra de arriba. ${h}`, en: (h: string) => `They sound exactly like one of your tracks (the acoustic fingerprint says so) and are really better: better grade, the same length (if it's a few seconds longer or shorter, from silence or a fade, it says so), no damage and no more volume clipping. They are proposed in Sound at a glance and in the bar at the top. ${h}` },
+  secReemplazar: { es: 'Copias mejores (se aplican en Sonido de un vistazo)', en: 'Better copies (applied in Sound at a glance)' },
+  secReemplazarH: { es: (h: string) => `Suenan exactamente como un tema tuyo (lo dice la huella acústica) y son mejores de verdad: mejor nota, la misma duración (si dura unos segundos más o menos, por silencio o un fundido, lo avisa), sin daños ni más recortes de volumen. Quedan propuestas en Sonido de un vistazo y en lo que vas a aplicar. ${h}`, en: (h: string) => `They sound exactly like one of your tracks (the acoustic fingerprint says so) and are really better: better grade, the same length (if it's a few seconds longer or shorter, from silence or a fade, it says so), no damage and no more volume clipping. They are proposed in Sound at a glance and in what you are going to apply. ${h}` },
   secFalta: { es: 'Temas que te faltaban', en: 'Tracks you were missing' },
   secFaltaH: { es: 'Temas que tenías anotados para conseguir y no tenías (de una lista traída, de un disco incompleto o sumados a mano). No reemplazan a nada: con "Pasar a tu Música" van a la carpeta Recibidos de tu Música (con vista previa y deshacer).', en: 'Tracks you had noted down to get and didn\'t have (from a list you brought in, an incomplete album or added by hand). They don\'t replace anything: with "Move to your Music" they go to the Recibidos folder in your Music (with preview and undo).' },
   secMirar: { es: 'Para mirar a mano', en: 'To check by hand' },
@@ -45,8 +46,10 @@ export const T = textos({
   vacio: { es: 'Elegí la carpeta donde guardás lo que bajás o comprás. PAILA la vigila, reconoce cada tema por cómo suena y te propone lo que es mejor. También podés arrastrar archivos a la ventana.', en: "Pick the folder where you keep what you download or buy. PAILA watches it, recognizes each track by how it sounds and proposes what is better. You can also drag files onto the window." },
   // acciones
   // las copias mejores se proponen solo en Sonido y en la barra de arriba (el autor, 13/11): acá se dice dónde están
-  verEnSonido: { es: (c: number) => (c === 1 ? 'Ver la copia mejor en Sonido' : `Ver las ${num(c)} copias mejores en Sonido`), en: (c: number) => (c === 1 ? 'See the better copy in Sound' : `See the ${num(c)} better copies in Sound`) },
-  verEnSonidoTip: { es: 'Las copias mejores se aplican desde Sonido de un vistazo o desde la barra de arriba, con todo lo demás: así se deshacen juntas', en: 'Better copies are applied from Sound at a glance or from the bar at the top, with everything else: that way they are undone together' },
+  verEnSonido: { es: (c: number) => (c === 1 ? 'Ver la copia mejor en Sonido de un vistazo' : `Ver las ${num(c)} copias mejores en Sonido de un vistazo`), en: (c: number) => (c === 1 ? 'See the better copy in Sound at a glance' : `See the ${num(c)} better copies in Sound at a glance`) },
+  // llegaron dos para el mismo tema: va la mejor
+  deArchivos: { es: (c: number) => ` (de ${num(c)} archivos)`, en: (c: number) => ` (from ${num(c)} files)` },
+  verEnSonidoTip: { es: 'Las copias mejores se aplican desde Sonido de un vistazo o con todo lo demás que vas a aplicar: así se deshacen juntas', en: 'Better copies are applied from Sound at a glance or with everything else you are going to apply: that way they are undone together' },
   apartar: { es: (c: number) => (c === 1 ? 'Apartar el que no sirve…' : `Apartar los ${num(c)} que no sirven…`), en: (c: number) => (c === 1 ? "Set aside the one that doesn't qualify…" : `Set aside the ${num(c)} that don't qualify…`) },
   apartarTip: { es: 'Pasan a la carpeta no-sirvió de la Bandeja, con el motivo anotado. Primero ves cuáles: nada se toca hasta que confirmes', en: "They move to the Inbox's no-sirvió folder, with the reason noted. First you see which ones: nothing is touched until you confirm" },
   pasar: { es: 'Pasar a tu Música…', en: 'Move to your Music…' },

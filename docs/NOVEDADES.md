@@ -6,6 +6,30 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
      frases cortas que digan qué cambió y para qué sirve, sin jerga ni negritas (si hace falta una palabra técnica,
      explicarla). Lo que no le cambia nada a quien usa PAILA no va. Después: npm run version:subir -- X.Y.Z -->
 
+## 1.3.0 · 27/12/2026: menú nuevo, tus discos y artistas a mano, y Duplicados más cuidadoso
+
+- El menú es nuevo: Inicio, Tu música, Bandeja y Arreglar arriba; tus temas, discos, artistas y playlists en el costado. Todo lo que hacías sigue estando.
+- Pantalla nueva de discos, con todas las tapas y una página para cada uno, y otra con tus artistas.
+- «Playlists» es un solo renglón del costado. Las que fijes quedan a la vista debajo.
+- Escuchando tiene la tapa, la nota y lo que viene en una sola lista. Si no suena nada, te ofrece algo para poner.
+- Colores nuevos para PAILA y NAPIA, y la textura de puntos solo en el costado.
+- Aplicar es una sola ventana, con el mismo número de principio a fin.
+- Los números de cada cosa son los mismos en el Inicio, en el menú y en su pantalla.
+- Duplicados tilda solas únicamente las copias idénticas. Las que suenan igual las elegís vos.
+- Antes de mandar una copia a la papelera, PAILA comprueba que la que se queda esté en el disco, se pueda leer y sea la misma que elegiste. Antes, con un disco desconectado, podía irse la única a mano.
+- Una versión mono y una estéreo ya no pasan por el mismo tema.
+- Lo que elegís a mano en Duplicados queda guardado, aunque cierres PAILA.
+- Se puede deshacer una sola cosa de lo aplicado, sin volver atrás todo lo demás.
+- Guardar datos en WAV, AIFF y algunos MP3 raros ya no pierde lo que tenían.
+- PAILA reconoce los temas también por el código que traen adentro.
+- Si renombrás un archivo a mano, PAILA no lo confunde con otro, y no vuelve a analizar un tema solo porque le cambiaste los datos.
+- Elegir cómo ordenar las carpetas ya no congela la ventana con mucha música.
+- Al empezar podés decir que todavía no tenés música, o abrir solo NAPIA.
+- Lo que NAPIA baja adentro de tu música espera en la Bandeja hasta que lo pases.
+- NAPIA cuenta bien lo que bajó y lo que falta, y los nombres con acentos no se repiten.
+- La barra de una versión que se está bajando llega hasta el final cuando termina.
+- En Mac: otro disco con el mismo nombre ya no pasa por el de tu música, y un ZIP con contraseña lo dice siempre.
+
 ## 1.2.0 · 25/12/2026: PAILA llega a Mac y la onda suena al arrastrarla
 
 - PAILA sale también para Mac, en prueba. Todavía no tiene la firma de Apple: la primera vez hay que permitirla en Ajustes, en Privacidad y seguridad.

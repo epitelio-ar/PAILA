@@ -88,7 +88,7 @@ export class TandaGuardada {
     if (!guardadas.length) return false
     const corto = guardadas.some((i) => i.estado === 'bajando' || i.id === sigue)
     const vuelven = [...guardadas.filter(primera), ...guardadas.filter((i) => !primera(i))]
-      .map((i) => (i.estado === 'frenada' && i.id !== sigue ? i : { ...i, estado: 'espera' as const, resumen: null, problema: null }))
+      .map((i) => (i.estado === 'frenada' && i.id !== sigue ? i : { ...i, estado: 'espera' as const, resumen: null, problema: null, ...(i.estado === 'bajando' && i.folder ? { retomada: true } : {}) }))
     for (const i of vuelven) anotarCarpeta(i.list)
     const j = t.items.findIndex((i) => i.estado === 'espera')
     t.items = j < 0 ? [...t.items, ...vuelven] : [...t.items.slice(0, j), ...vuelven, ...t.items.slice(j)]

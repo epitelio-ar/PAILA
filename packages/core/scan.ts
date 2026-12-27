@@ -1,14 +1,19 @@
 // Escaneo incremental de la biblioteca: recorre las carpetas, lee formato y tags de lo nuevo o modificado, y nunca borra
-// nada: lo que no aparece queda "desaparecido" y se reconecta solo si vuelve (movido o renombrado).
-import { anotarFalla } from './fallas'
+// nada: lo que no aparece queda "desaparecido" y se reconecta solo si vuelve (movido o renombrado). Entra a todas las carpetas,
+// también a la que vigila la Bandeja: ahí reconoce lo que ya era tuyo y deja afuera solo lo nuevo, que espera en la Bandeja
+// (core/llegada.ts: la regla es una sola). Primero se resuelve toda la biblioteca; recién después se mira si alguna llegada es un
+// tema tuyo movido a mano (core/scan-llegadas.ts). Lo de un canasto (`usados`, `no-sirvió`, `descartados`) no recibe ninguna fila.
+// Cuándo un archivo sin fila es un tema desaparecido lo dice core/mismo-tema.ts, y lo aplica core/scan-reconectar.ts.
 import path from 'node:path'
 import fs from 'node:fs'
-import type { CollectionKind, ScanStatus } from '@paila/shared/types'
-import { huellaVigente, listed, transaction } from './db'
+import type { ScanStatus } from '@paila/shared/types'
+import { listed, transaction } from './db'
 import { kindFor } from './collections'
 import { walkAudio } from './files'
-import { findFfmpeg, probe, type ProbeResult } from './probe'
-import { pcmHash } from './audiohash'
+import { probe, type ProbeResult } from './probe'
+import { COLUMNAS_LEIDAS, valoresLeidos } from './leer-a-la-base'
+import { DE_BLOQUES } from './bloques'
+import { corregirLeido } from './lugares'
 import { SinAvance } from './sinavance'
 import { NoAhora } from './sonda'
 import type { Library } from './library'
@@ -16,6 +21,10 @@ import { anotadorDeVistos } from './vistos'
 import { syncArchives, type FoundArchive } from './archives'
 import { cant, num, textos } from '@paila/shared/idioma'
 import { errorLegible } from './analysis/errores.textos'
+import { clave, reglaDelEscaneo } from './llegada'
+import { reconectarLlegadas } from './scan-llegadas'
+import { anotarMudanzas, mudarPorVersion, reconectarAlLeer, type Encontrado, type Fila } from './scan-reconectar'
+import { mismaVersion } from './fecha-archivo'
 
 // Lo que se ve mientras escanea y cómo terminó (solo se muestra: lo que se compara va en `status.outcome`).
 const T = textos({
@@ -25,6 +34,7 @@ const T = textos({
     en: (p: string, label: string | null) => `Couldn't find ${p}${label ? ` (${label})` : ''}. Is the drive connected? Its tracks stay saved.`,
   },
   leyendo: { es: 'Leyendo formato y tags…', en: 'Reading format and tags…' },
+  comparando: { es: 'Comparando el sonido de lo que cambió de lugar…', en: 'Comparing the sound of what was moved…' },
   sinCambios: { es: 'Sin cambios', en: 'No changes' },
   comprimidos: { es: 'Mirando adentro de los ZIP y RAR…', en: 'Looking inside the ZIP and RAR files…' },
   comprimidosError: { es: (m: string) => `No se pudieron revisar los ZIP y RAR: ${m}`, en: (m: string) => `Couldn't check the ZIP and RAR files: ${m}` },
@@ -46,8 +56,9 @@ const T = textos({
     en: (n: number, uno: string, porque: string) => `${n === 1 ? `«${uno}» couldn't be read in this scan: ${porque}` : `${num(n)} files couldn't be read in this scan (one of them «${uno}»: ${porque})`}. PAILA tries again on the next one.`,
   },
   detenido: {
-    es: (n: number, de: number) => `Escaneo detenido: ${num(n)} de ${num(de)} leídos (lo leído quedó guardado)`,
-    en: (n: number, de: number) => `Scan stopped: ${num(n)} of ${num(de)} read (what was read is saved)`,
+    // `n`: los que quedaron guardados (no los leídos: lo que esperaba a comparar el sonido se guarda al resolverse)
+    es: (n: number, de: number) => `Escaneo detenido: ${num(n)} de ${num(de)} guardados (el resto, en el próximo escaneo)`,
+    en: (n: number, de: number) => `Scan stopped: ${num(n)} of ${num(de)} saved (the rest, on the next scan)`,
   },
   listo: { es: (n: number) => `Último escaneo: ${cant(n, 'archivo nuevo o modificado', 'archivos nuevos o modificados')}`, en: (n: number) => `Last scan: ${cant(n, 'new or changed file', 'new or changed files')}` },
   listoSinCambios: { es: 'Último escaneo: no había cambios', en: 'Last scan: there were no changes' },
@@ -59,116 +70,111 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
   lib.begin('scan', T.buscando)
 
   try {
-    const known = new Map<string, { id: number; rel_path: string; size: number; mtime: number; duration: number | null; missing_at: string | null }>()
+    const known = new Map<string, Fila>()
+    // El mismo lugar sin mirar mayúsculas ni la forma de los acentos (null: más de una fila). La Bandeja decide «es un tema tuyo»
+    // por el archivo, no por el texto de la ruta (core/mismo-archivo.ts); acá es la misma pregunta: una carpeta renombrada solo en
+    // mayúsculas no deja a sus temas sin fila (quedaban desaparecidos, y la Bandeja no los tomaba porque para ella eran tuyos).
+    const porLugar = new Map<string, Fila | null>()
     // con los desaparecidos: si vuelven a aparecer, se reconectan
-    for (const r of lib.db.prepare(`SELECT id, root_id, rel_path, size, mtime, duration, missing_at FROM files WHERE ${listed()}`).all() as
-      { id: number; root_id: number; rel_path: string; size: number; mtime: number; duration: number | null; missing_at: string | null }[]) {
+    for (const r of lib.db.prepare(`SELECT id, root_id, rel_path, size, mtime, duration, missing_at FROM files WHERE ${listed()}`).all() as Fila[]) {
       known.set(`${r.root_id}|${r.rel_path}`, r)
+      const c = `${r.root_id}|${clave(r.rel_path)}`
+      porLugar.set(c, porLugar.has(c) ? null : r)
     }
+    // Rutas que ya son de una fila que no se lista (la papelera, una carpeta excluida). La ruta es única en la base: reconectar ahí a
+    // otro tema rompía el escaneo entero, cada vez. El archivo que aparece en ese lugar se anota en esa fila, como siempre.
+    const ocupadas = new Set((lib.db.prepare(`SELECT root_id AS r, rel_path AS p FROM files WHERE NOT (${listed()})`).all() as { r: number; p: string }[]).map((x) => `${x.r}|${x.p}`))
     const seen = new Set<string>()
-    const todo: { rootId: number; rel: string; abs: string; size: number; mtime: number; kind: CollectionKind }[] = []
+    const todo: Encontrado[] = []
+    const sueltos: Encontrado[] = [] // sin fila con ese texto exacto: se resuelven al terminar de recorrer
+    const llegadas: Encontrado[] = [] // esperan en la Bandeja (core/llegada.ts): no se suman
+    const regla = reglaDelEscaneo(lib.db, lib.roots())
+    const zips = new Set((lib.db.prepare('SELECT root_id AS r, rel_path AS p FROM archives').all() as { r: number; p: string }[]).map((a) => `${a.r}|${a.p}`))
     const scannedRoots: number[] = []
+    let faltaron = 0 // carpetas de música que no estaban (el disco desenchufado)
     const unreadable = new Set<number>() // carpetas raíz donde algo no se pudo leer: ahí no se marca nada como desaparecido
     const archives: FoundArchive[] = [] // los ZIP y RAR (core/archives.ts): se anota qué tienen adentro, sin abrirlos
 
     for (const root of lib.roots()) {
       if (!root.available) {
         lib.status.warnings.push(T.noEncontrado(root.path, root.volumeLabel ?? null))
+        faltaron++
         continue
       }
       scannedRoots.push(root.id)
       const rules = root.rules
       const skip = (rel: string) => kindFor(rel, rules) === 'excluir'
       for await (const f of walkAudio(root.path, skip, (w) => { lib.status.warnings.push(w); unreadable.add(root.id) }, (d) => { lib.status.current = d; lib.emit(false) },
-        (a) => archives.push({ ...a, rootId: root.id, kind: kindFor(a.rel, rules) }))) {
+        // un ZIP que llega a la Bandeja lo abre ella: acá no se cuenta de nuevo (el que ya estaba anotado, sigue)
+        (a) => { if (zips.has(`${root.id}|${a.rel}`) || regla.lado(root.id, a.rel) === 'biblioteca') archives.push({ ...a, rootId: root.id, kind: kindFor(a.rel, rules) }) })) {
         if (lib.cancel) break
         const key = `${root.id}|${f.rel}`
+        const k = known.get(key)
+        const e = (): Encontrado => ({ rootId: root.id, rel: f.rel, abs: f.abs, size: f.size, mtime: f.mtime, kind: kindFor(f.rel, rules), fila: k })
+        if (!k) { sueltos.push(e()); continue }
         seen.add(key)
         lib.status.found++
-        const k = known.get(key)
-        if (!k || k.size !== f.size || k.mtime !== f.mtime) {
-          todo.push({ rootId: root.id, rel: f.rel, abs: f.abs, size: f.size, mtime: f.mtime, kind: kindFor(f.rel, rules) })
-        }
+        if (!mismaVersion(k, f)) todo.push(e())
         lib.emit(false)
       }
       // Si el disco se desconectó en medio del recorrido, lo que faltó leer no "desapareció".
       if (!fs.existsSync(root.path)) unreadable.add(root.id)
       lib.reclassify(root.id)
     }
-
+    // LA REGLA: con fila es biblioteca, siempre (nunca se esconde un tema que ya estaba). «Con fila» es también el mismo lugar con
+    // otras mayúsculas u otros acentos, si es el único archivo que lo pide y la fila no encontró el suyo: sigue siendo ese tema, y
+    // la fila toma el nombre de ahora. Sin fila, lo que diga `lado`: biblioteca, llegada (espera) o canasto (no recibe nada).
+    const mudados: [string, number][] = [], piden = new Map<string, number>()
+    for (const e of sueltos) { const c = `${e.rootId}|${clave(e.rel)}`; piden.set(c, (piden.get(c) ?? 0) + 1) }
+    for (const e of sueltos) {
+      const key = `${e.rootId}|${e.rel}`, c = `${e.rootId}|${clave(e.rel)}`, k = porLugar.get(c)
+      const suya = k && piden.get(c) === 1 && !seen.has(`${k.root_id}|${k.rel_path}`) && !ocupadas.has(key) ? k : null
+      const lado = suya ? 'biblioteca' : regla.lado(e.rootId, e.rel)
+      if (lado === 'llegada' && !regla.devuelto(e.rootId, e.rel)) llegadas.push(e) // lo que volvió con «Deshacer» es una llegada y nada más
+      if (lado !== 'biblioteca') continue
+      if (suya) { mudados.push([e.rel, suya.id]); e.fila = suya } else e.ocupada = ocupadas.has(key)
+      seen.add(suya ? `${suya.root_id}|${suya.rel_path}` : key)
+      lib.status.found++
+      if (!suya || !mismaVersion(suya, e)) todo.push(e)
+    }
     // Lo que no se encontró NUNCA se borra de la base (se perderían sus playlists y su análisis): queda "desaparecido".
-    // Si aparece un archivo nuevo con el mismo tamaño y el mismo nombre que uno desaparecido, es ese tema movido de
-    // carpeta: se reconecta (mismo tema para PAILA, con sus playlists).
+    // Si su archivo aparece en otro lugar (mismo tamaño y fecha: es el mismo archivo, movido o renombrado), la fila se muda con él.
+    // De una carpeta que no se pudo leer entera no se saca ninguna conclusión: sus temas ni desaparecen ni se mudan.
     let movedBack = 0
     const rootOf = (key: string) => Number(key.slice(0, key.indexOf('|')))
+    const marcadas = new Set<number>()
+    let quizas = new Map<Encontrado, Fila>() // archivos nuevos que podrían ser un desaparecido por el nombre: se confirma al leerlos
     if (!lib.cancel) {
       const now = new Date().toISOString()
       transaction(lib.db, () => {
+        const renombrar = lib.db.prepare('UPDATE files SET rel_path = ? WHERE id = ?')
+        for (const [rel, id] of mudados) renombrar.run(rel, id)
         const back = lib.db.prepare('UPDATE files SET missing_at = NULL WHERE id = ?')
         for (const key of seen) { const k = known.get(key); if (k?.missing_at) { back.run(k.id); movedBack++ } }
         const gone = [...known].filter(([key]) => !seen.has(key) && scannedRoots.includes(rootOf(key)))
-        const byName = new Map<string, number | null>() // tamaño|nombre → índice en gone (null si hay más de uno)
-        gone.forEach(([, r], i) => { const k = `${r.size}|${path.posix.basename(r.rel_path).toLowerCase()}`; byName.set(k, byName.has(k) ? null : i) })
-        const moved = new Set<number>()
-        const relink = lib.db.prepare('UPDATE files SET root_id = ?, rel_path = ?, missing_at = NULL WHERE id = ?')
-        for (let j = todo.length - 1; j >= 0; j--) {
-          const t = todo[j]
-          if (known.has(`${t.rootId}|${t.rel}`)) continue
-          const i = byName.get(`${t.size}|${path.posix.basename(t.rel).toLowerCase()}`)
-          if (i == null || moved.has(i)) continue
-          const r = gone[i][1]
-          relink.run(t.rootId, t.rel, r.id)
-          moved.add(i); movedBack++
-          if (r.mtime === t.mtime) todo.splice(j, 1) // mismo archivo, solo cambió de lugar: no hace falta volver a leerlo
-        }
+        const { mudanzas, porNombre } = mudarPorVersion(gone.filter(([key, r]) => r.missing_at || !unreadable.has(rootOf(key))).map(([, r]) => r), todo)
+        anotarMudanzas(lib.db, mudanzas)
+        quizas = porNombre
+        const moved = new Set(mudanzas.map((m) => m.fila.id))
+        movedBack += mudanzas.length
         const mark = lib.db.prepare('UPDATE files SET missing_at = ? WHERE id = ? AND missing_at IS NULL AND excluded_at IS NULL')
-        gone.forEach(([key, r], i) => {
-          if (moved.has(i) || unreadable.has(rootOf(key)) || r.missing_at) return
-          mark.run(now, r.id); lib.status.removed++
+        gone.forEach(([key, r]) => {
+          if (moved.has(r.id) || unreadable.has(rootOf(key)) || r.missing_at) return
+          mark.run(now, r.id); lib.status.removed++; marcadas.add(r.id)
         })
       })
     }
-    // Renombrados en el lugar (otro nombre, mismo archivo): se reconocen después de leerlos, por tamaño y duración exactos.
-    // Si además cambió el tamaño (le cambiaron los tags con otro programa y lo movieron o renombraron), se reconoce por la
-    // huella del sonido: misma duración exacta que un desaparecido y el mismo audio, bit a bit. Solo se decodifica cuando
-    // hay un desaparecido con esa misma duración, así que un escaneo común no se hace más lento.
-    const missingBySize = new Map<number, { id: number; duration: number | null }[]>()
-    const missingSound: { id: number; duration: number; md5: string }[] = []
-    for (const r of lib.db.prepare(`SELECT f.id, f.size, f.duration,
-        CASE WHEN ${huellaVigente('a', 'f')} THEN a.audio_md5 END AS md5
-        FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE f.missing_at IS NOT NULL AND f.trashed_at IS NULL`).all() as { id: number; size: number; duration: number | null; md5: string | null }[]) {
-      missingBySize.set(r.size, [...(missingBySize.get(r.size) ?? []), r])
-      if (r.md5 && r.duration != null) missingSound.push({ id: r.id, duration: r.duration, md5: r.md5 })
-    }
-    let ffmpeg: string | null | undefined
-    /** ¿Es un desaparecido con otro tamaño? Misma duración (±0,05 s) y el mismo audio decodificado. Tira `SinAvance` si dejó de responder. */
-    const soundTwin = async (abs: string, duration: number): Promise<number | null> => {
-      const near = missingSound.filter((c) => !taken.has(c.id) && Math.abs(c.duration - duration) < 0.05)
-      if (!near.length) return null
-      if (ffmpeg === undefined) ffmpeg = findFfmpeg()
-      if (!ffmpeg) return null
-      let md5: string
-      try { md5 = await pcmHash(ffmpeg, abs) } catch (e) { if (e instanceof SinAvance) throw e; anotarFalla('comparar el sonido de un archivo que reapareció (escaneo)', e); return null }
-      const same = near.filter((c) => c.md5 === md5)
-      return same.length === 1 && !taken.has(same[0].id) ? same[0].id : null
-    }
-    const taken = new Set<number>()
-
     lib.status.toProbe = todo.length
     lib.status.phase = todo.length ? T.leyendo : T.sinCambios
     lib.emit()
 
     const upsert = lib.db.prepare(`
-      INSERT INTO files (root_id, rel_path, size, mtime, kind, ext, codec, sample_rate, bits, channels, kbps, duration,
-                         artist, album_artist, title, album, track, year, genre, error, probed_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO files (root_id, rel_path, size, mtime, kind, ext, ${COLUMNAS_LEIDAS.join(', ')})
+      VALUES (?, ?, ?, ?, ?, ?${', ?'.repeat(COLUMNAS_LEIDAS.length)})
       ON CONFLICT(root_id, rel_path) DO UPDATE SET
-        size = excluded.size, mtime = excluded.mtime, kind = excluded.kind, ext = excluded.ext, codec = excluded.codec,
-        sample_rate = excluded.sample_rate, bits = excluded.bits, channels = excluded.channels, kbps = excluded.kbps,
-        duration = excluded.duration, artist = excluded.artist, album_artist = excluded.album_artist, title = excluded.title,
-        album = excluded.album, track = excluded.track, year = excluded.year, genre = excluded.genre,
-        error = excluded.error, probed_at = excluded.probed_at`)
+        ${['size', 'mtime', 'kind', 'ext', ...COLUMNAS_LEIDAS].map((c) => `${c} = excluded.${c}`).join(', ')}`)
 
+    const deQuien = lib.db.prepare('SELECT id FROM files WHERE root_id = ? AND rel_path = ?')
     const anotarVisto = anotadorDeVistos(lib.db) // la primera vez que ve cada tema (core/vistos.ts); un renombrado conserva la suya
     const relinkRenamed = lib.db.prepare('UPDATE files SET root_id = ?, rel_path = ?, missing_at = NULL WHERE id = ?')
     let pending: (() => void)[] = []
@@ -183,9 +189,30 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
     // desaparecido que no se llegó a comparar). El próximo escaneo lo encuentra igual que ahora y lo vuelve a leer. Lo mismo lo que
     // no se pudo leer por algo del momento (`NoAhora`, core/sonda.ts): anotado como error quedaba así para siempre, porque un
     // archivo solo se vuelve a leer si cambia de tamaño o de fecha.
-    const aDestiempo: string[] = [], paraDespues: NoAhora[] = []
+    const aDestiempo: string[] = [], paraDespues: NoAhora[] = [], sinLeer = new Set<number>()
     let primero = ''
-    const dejar = (e: SinAvance, rel: string) => { if (e instanceof NoAhora) { if (!paraDespues.length) primero = rel; paraDespues.push(e) } else aDestiempo.push(rel) }
+    /** Lo leído de un archivo, a la base. `relinkId`: es ese tema, que estaba en otro lugar (el upsert actualiza esa misma fila). */
+    const anotar = (t: Encontrado, m: Partial<ProbeResult>, error: string | null, relinkId: number | null) => {
+      const ext = path.extname(t.rel).slice(1).toLowerCase()
+      if (DE_BLOQUES.has(ext) && !error) m = corregirLeido(lib.db, relinkId ?? (deQuien.get(t.rootId, t.rel) as { id: number } | undefined)?.id ?? null, t.abs, m) // un dato está en varios lugares
+      const row = [
+        t.rootId, t.rel, t.size, t.mtime, t.kind, ext,
+        ...valoresLeidos(m, error),
+      ]
+      pending.push(() => {
+        if (relinkId != null) relinkRenamed.run(t.rootId, t.rel, relinkId)
+        upsert.run(...(row as never[]))
+        anotarVisto(t.rootId, t.rel, row[row.length - 1] as string)
+      })
+      if (pending.length >= 100) flush()
+    }
+    const dejar = (e: SinAvance, t: Encontrado) => { sinLeer.add(t.rootId); if (e instanceof NoAhora) { if (!paraDespues.length) primero = t.rel; paraDespues.push(e) } else aDestiempo.push(t.rel) }
+    const yaNoFalta = (ids: number[]) => { movedBack += ids.length; for (const id of ids) if (marcadas.has(id)) lib.status.removed-- } // se había anotado como desaparecido en este mismo escaneo
+    // `anotados`: lo que de verdad quedó guardado (lo que espera a comparar el sonido se guarda recién al resolverse)
+    let anotados = 0
+    const alLeer = reconectarAlLeer({ db: lib.db, porNombre: quizas, dejar, hilos: concurrency, cancel: () => lib.cancel, pausa: () => lib.pauseWait,
+      anotar: (...a) => { anotados++; anotar(...a) },
+      comparando: (hechos, de) => { lib.status.phase = T.comparando; lib.status.toProbe = de; lib.status.probed = hechos; lib.emit(hechos > 0 ? false : undefined) } })
     let next = 0
     const worker = async () => {
       while (next < todo.length && !lib.cancel) {
@@ -195,34 +222,27 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
         lib.status.current = t.abs
         let m: Partial<ProbeResult> = {}
         let error: string | null = null
-        try { m = await probe(ffprobe, t.abs) } catch (e) { if (e instanceof SinAvance) { dejar(e, t.rel); continue }; error = errorLegible((e as Error).message); lib.status.errors++ }
-        // ¿Es un tema desaparecido con otro nombre? Mismo tamaño exacto y misma duración: se reconecta (no se duplica).
-        const twin = !known.has(`${t.rootId}|${t.rel}`) && m.duration != null
-          ? (missingBySize.get(t.size) ?? []).filter((c) => !taken.has(c.id) && c.duration != null && Math.abs(c.duration - m.duration!) < 0.05)
-          : []
-        let relinkId = twin.length === 1 ? twin[0].id : null
-        if (relinkId == null && !known.has(`${t.rootId}|${t.rel}`) && m.duration != null && missingSound.length) {
-          try { relinkId = await soundTwin(t.abs, m.duration) } catch (e) { if (e instanceof SinAvance) { dejar(e, t.rel); continue }; throw e }
+        try { m = await probe(ffprobe, t.abs) } catch (e) {
+          if (e instanceof SinAvance) { dejar(e, t); continue }
+          error = errorLegible((e as Error).message); lib.status.errors++
         }
-        if (relinkId != null) { taken.add(relinkId); movedBack++ }
-        const row = [
-          t.rootId, t.rel, t.size, t.mtime, t.kind, path.extname(t.rel).slice(1).toLowerCase(),
-          m.codec ?? null, m.sampleRate ?? null, m.bits ?? null, m.channels ?? null, m.kbps ?? null, m.duration ?? null,
-          m.artist ?? null, m.albumArtist ?? null, m.title ?? null, m.album ?? null, m.track ?? null, m.year ?? null, m.genre ?? null,
-          error, new Date().toISOString(),
-        ]
-        pending.push(() => {
-          if (relinkId != null) relinkRenamed.run(t.rootId, t.rel, relinkId) // así el upsert de abajo actualiza ese mismo tema
-          upsert.run(...(row as never[]))
-          anotarVisto(t.rootId, t.rel, row[row.length - 1] as string)
-        })
-        if (pending.length >= 100) flush()
+        alLeer.mirar(t, m, error)
         lib.status.probed++
         lib.emit(false)
       }
     }
     await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(1, todo.length)) }, worker))
+    yaNoFalta(await alLeer.terminar())
+    lib.status.toProbe = todo.length; lib.status.probed = anotados
     flush()
+    // Recién ahora, con toda la biblioteca resuelta, las llegadas. Si algo de la biblioteca quedó sin leer, o se canceló, no: el
+    // candidato de verdad podría ser ese, y una llegada que espera un escaneo más no pierde nada.
+    if (!lib.cancel && !aDestiempo.length && !paraDespues.length && llegadas.length) {
+      const hechas = await reconectarLlegadas({ db: lib.db, ffprobe, llegadas: llegadas.filter((t) => !ocupadas.has(`${t.rootId}|${t.rel}`)), hilos: concurrency, cancel: () => lib.cancel,
+        mover: (t, id) => { pending.push(() => relinkRenamed.run(t.rootId, t.rel, id)) }, anotar })
+      flush()
+      yaNoFalta(hechas)
+    }
     if (aDestiempo.length) lib.status.warnings.push(T.aDestiempo(aDestiempo.length, path.posix.basename(aDestiempo[0])))
     if (paraDespues.length) lib.status.warnings.push(T.paraDespues(paraDespues.length, path.posix.basename(primero), paraDespues[0].porque))
     if (!lib.cancel) {
@@ -231,11 +251,13 @@ export async function scanLibrary(lib: Library, ffprobe: string, concurrency: nu
       try { syncArchives(lib.db, archives, scannedRoots, unreadable) } catch (e) { lib.status.warnings.push(T.comprimidosError((e as Error).message)) }
     }
 
+    if (!lib.cancel) lib.enteras = { raices: scannedRoots.filter((r) => !unreadable.has(r) && !sinLeer.has(r)), todas: !faltaron && !unreadable.size && !sinLeer.size } // core/escaneo-pedido.ts
     const extra = [
       movedBack ? T.reconectados(movedBack) : '',
       lib.status.removed ? T.desaparecidos(lib.status.removed) : '',
       unreadable.size ? T.ilegibles : '',
     ].filter(Boolean).join('; ')
+    if (!lib.cancel && !todo.length && !extra && !lib.status.warnings.length) lib.status.nada = true
     lib.status.phase = lib.cancel
       ? T.detenido(lib.status.probed, lib.status.toProbe)
       : (todo.length ? T.listo(todo.length) : T.listoSinCambios) + (extra ? `. ${extra}` : '')

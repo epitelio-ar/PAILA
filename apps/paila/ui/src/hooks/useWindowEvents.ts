@@ -2,13 +2,12 @@
 // aviso al abrir si la vez anterior PAILA se cortó a mitad de algo.
 import { useEffect, useState } from 'react'
 import { leerCabina, ponerCabina } from '@paila/diseno'
-import type { InboxItem } from '@paila/shared/types'
+import { soltarEnBandeja } from './useBandeja'
 import { toast } from '../toast'
 import { tr } from '@paila/shared/idioma'
 
 /** `onDropFiles`: se llama al soltar archivos (para ir a la Bandeja). `onDropList`: soltaron una lista (CSV, .m3u, .txt: va a "Traer una lista"; un rekordbox.xml: a Rekordbox). */
 export function useWindowEvents(onDropFiles: () => void, onDropList: (path: string) => void = () => {}, onMuestrario: () => void = () => {}) {
-  const [dropped, setDropped] = useState<InboxItem[]>([])
   const [dragging, setDragging] = useState(false)
   const [palette, setPalette] = useState(false)
 
@@ -43,7 +42,7 @@ export function useWindowEvents(onDropFiles: () => void, onDropList: (path: stri
       // una lista de temas (el CSV que bajaste de Chosic o Exportify) no es música para la Bandeja
       if (paths.length === 1 && /.(csv|tsv|m3u8?|txt|xml)$/i.test(paths[0])) { onDropList(paths[0]); return }
       onDropFiles()
-      try { const items = await window.paila.inboxInspect(paths); setDropped((d) => [...items, ...d.filter((x) => !items.some((i) => i.path === x.path))]) } catch { /* se ve vacío */ }
+      try { soltarEnBandeja(await window.paila.inboxInspect(paths)) } catch { /* se ve vacío */ }
     }
     window.addEventListener('dragstart', start); window.addEventListener('dragend', end)
     window.addEventListener('dragover', over); window.addEventListener('dragleave', leave); window.addEventListener('drop', drop)
@@ -67,5 +66,5 @@ export function useWindowEvents(onDropFiles: () => void, onDropList: (path: stri
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  return { dropped, setDropped, dragging, palette, setPalette }
+  return { dragging, palette, setPalette }
 }

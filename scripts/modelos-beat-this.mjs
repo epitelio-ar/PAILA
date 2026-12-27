@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { esElCorrido } from './corrido.mjs'
 
 const raiz = path.resolve(import.meta.dirname, '..')
 export const DESTINO = path.join(raiz, 'apps', 'paila', 'recursos', 'modelos')
@@ -127,4 +128,4 @@ export function armar(origen, destino = DESTINO) {
   return bytes
 }
 
-if (import.meta.filename === path.resolve(process.argv[1] ?? '')) await main()
+if (esElCorrido(import.meta.filename, 'modelos-beat-this.mjs')) await main()

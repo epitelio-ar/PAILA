@@ -10,6 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { abrirApp } from './conducir'
+import { soloConDj } from './marco-app'
 import { PANTALLAS } from './pantallas'
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined }
@@ -61,8 +62,8 @@ try {
 
   // 1. abrir cada pantalla
   for (const p of PANTALLAS) {
-    if (!p.barra) continue
-    await medir(`abrir ${p.clave}`, ir(p.barra), dosSegundos)
+    if (soloConDj(p.clave)) continue
+    await medir(`abrir ${p.clave}`, ir(p.clave), dosSegundos)
     await espera(300)
   }
 
@@ -89,14 +90,14 @@ try {
   await medir('Me quedo con esta', `[...document.querySelectorAll('.dup-grupo button')].find((b) => /^Me quedo/.test(b.textContent))?.click()`, `true`)
   await espera(800)
 
-  // 3. Ordenar, "Para decidir vos": "Son distintos" en la primera carta
+  // 3. Ordenar, "Para decidir vos": "Dejar los dos" en la primera carta
   await medir('abrir ordenar (otra vez)', ir('ordenar'), dosSegundos)
   await espera(2500)
   for (let i = 0; i < veces; i++) {
-    const hay = await app.js<boolean>(`!![...document.querySelectorAll('.ord-carta button')].find((b) => /Son distintos|They're different/i.test(b.textContent))`)
-    if (!hay) { console.log('Ordenar: no hay cartas de "Son distintos"'); break }
+    const hay = await app.js<boolean>(`!![...document.querySelectorAll('.ord-carta button')].find((b) => /Dejar los dos|Keep both/i.test(b.textContent))`)
+    if (!hay) { console.log('Ordenar: no hay cartas de "Dejar los dos"'); break }
     await app.js(`window.__antes = document.querySelector('.ord-carta').innerText`)
-    await medir(`Son distintos (${i + 1})`, `[...document.querySelectorAll('.ord-carta button')].find((b) => /Son distintos|They're different/i.test(b.textContent)).click()`,
+    await medir(`Dejar los dos (${i + 1})`, `[...document.querySelectorAll('.ord-carta button')].find((b) => /Dejar los dos|Keep both/i.test(b.textContent)).click()`,
       `document.querySelector('.ord-carta')?.innerText !== window.__antes`)
     await espera(1200)
   }

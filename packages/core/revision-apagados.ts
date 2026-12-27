@@ -42,8 +42,9 @@ export function limpiarApagados(db: Db) {
     NOT EXISTS (SELECT 1 FROM propuestas p WHERE revision_apagados.clave = 'p|' || p.file_id || '|' || p.tipo)`)
 }
 
-/** Lo que dice una propuesta: adónde va y qué lleva (la copia que se queda, el «(2)» aceptado). Si cambia, es otra propuesta. */
-const dice = (alias: string) => `COALESCE(${alias}.despues, '') || '|' || COALESCE(${alias}.dato, '')`
+/** Lo que dice una propuesta: adónde va y qué lleva (la copia que se queda, el «(2)» aceptado). Si cambia, es otra propuesta. La versión de esa
+ * copia (`$.queda`, core/propuestas.ts) no es algo que diga: cambia cuando PAILA le escribe un tag. */
+const dice = (alias: string) => `COALESCE(${alias}.despues, '') || '|' || COALESCE(CASE WHEN ${alias}.tipo = 'papelera' THEN json_remove(${alias}.dato, '$.queda') ELSE ${alias}.dato END, '')`
 
 /**
  * Lo que la persona eligió a mano en otra pantalla (lo anota `sumadoAMano`). Lo demás de lo que muestra Ordenar lo armó PAILA sola

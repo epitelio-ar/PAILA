@@ -35,8 +35,8 @@ describe('Track ID: lo aceptado queda elegido, y la barra de arriba lo aplica', 
     expect(lista.map((p) => `${p.sola ? 'sola' : 'elegido'} ${p.fileId} ${p.field}`).sort()).toEqual([`elegido ${a} album`, `elegido ${a} artist`, `elegido ${a} title`, `elegido ${b} title`])
     expect(loQueAplicaLaBarra(lista)).toHaveLength(4)
     const barra = montar({ pending: lista })
-    expect(barra.dice()).toContain('Para aplicar: 4 en 2 temas')
-    expect(barra.dice()).not.toContain('Ordenar propone')
+    expect(barra.para()).toBe('4 en 2 temas')
+    expect(barra.dice()).not.toMatch(/Ordenar( todo»)? propone/)
   })
 
   it('lo que ya decía eso no entra ni queda con una marca suelta; cuenta solo los títulos que entraron', () => {

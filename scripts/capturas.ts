@@ -11,13 +11,17 @@
 //   npm run capturas -- --salida <carpeta> --datos <carpeta-de-datos> --tamano 1600x1000
 //   --pantallas home,library                          solo esas pantallas de PAILA (la clave de la barra lateral)
 //   --idiomas es,en                                   en qué idiomas (de fábrica los dos; el inglés va en <modo>.en/)
+//   --con-app-vieja                                   sigue aunque lo armado sea más viejo que el código (sin eso, frena)
 //   --escala 1.25                                     como una pantalla con esa escala de Windows (1.25 = 125 %)
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { abrirApp, type App } from './conducir'
+import { PANTALLAS_DEL_MENU, irTocando } from './marco-app'
 import { capturar, copiaDeLaBase } from './captura.mjs'
+import { esElCorrido } from './corrido.mjs'
+import { exigirAppAlDia } from './app-al-dia.mjs'
 
 export type Modo = 'sobrio' | 'historieta' | 'cabina'
 export const MODOS: Modo[] = ['sobrio', 'historieta', 'cabina']
@@ -59,11 +63,6 @@ export async function quieta(app: App, max = 7000) {
 }
 
 
-/** Las pantallas de PAILA que se ven en la barra lateral (la clave de cada una está en `data-page`). */
-async function paginasDeLaBarra(app: App): Promise<{ page: string; label: string }[]> {
-  return app.js(`[...document.querySelectorAll('[data-page]')].map((b) => ({ page: b.dataset.page, label: b.textContent.trim() }))`)
-}
-
 /** Las capturas de PAILA en un modo. Cada pantalla es una clave estable (`home`, `library`…): así se pueden comparar entre corridas. */
 async function capturarPaila(datos: string, carpeta: string, modo: Modo, idioma: Idioma, o: { tamano: string; puerto: number; solo?: string[]; escala?: number }): Promise<Captura[]> {
   const out: Captura[] = []
@@ -82,17 +81,14 @@ async function capturarPaila(datos: string, carpeta: string, modo: Modo, idioma:
       out.push({ app: 'paila', modo, idioma, pantalla, archivo: path.relative(carpeta, archivo).split(path.sep).join('/') })
     }
     const quiere = (p: string) => !o.solo?.length || o.solo.includes(p)
-    for (const { page } of await paginasDeLaBarra(app)) {
-      if (!quiere(page)) continue
-      await app.js(`document.querySelector('[data-page=${JSON.stringify(page)}]')?.click()`)
-      await espera(700)
+    for (const page of PANTALLAS_DEL_MENU) {
+      if (!quiere(page) || (await irTocando(app, page)) == null) continue // las de DJ, con la Vista de DJ apagada, no están
+      await espera(300)
       await sacar(page)
     }
     // lo que no es una pantalla de la barra: la tabla con su panel, el buscador de todo (Ctrl+K) y el muestrario (Ctrl+Mayús+M)
     if (quiere('library')) {
-      // por el rótulo: el texto entero del botón es "Todo4.705" (con la cantidad pegada). Antes se buscaba con /^(Todo|All)\b/ dentro
-      // de comillas invertidas, donde \b es un retroceso: el clic en "Todo" nunca encontraba el botón y la captura salía con otra pantalla
-      await app.js(`[...document.querySelectorAll('.side-item')].find((b) => ['Todo', 'All'].includes(b.querySelector('.side-label')?.textContent.trim()))?.click()`)
+      await irTocando(app, 'library')
       await espera(1500)
       await sacar('biblioteca')
       await app.js(`document.querySelector('.tbody .tr')?.click()`)
@@ -142,6 +138,8 @@ async function main() {
   const args = process.argv.slice(2)
   const valor = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined }
   const solo = valor('--solo'), tamano = valor('--tamano') ?? '1600x1000', escala = valor('--escala') ? Number(valor('--escala')) : undefined
+  // NAPIA se abre siempre con lo armado; PAILA, salvo que se pida una empaquetada (PAILA_ARMADA, scripts/conducir.ts)
+  exigirAppAlDia('capturas', [...(solo === 'napia' || process.env.PAILA_ARMADA ? [] : ['paila' as const]), ...(solo === 'paila' ? [] : ['napia' as const])])
   const modos = (valor('--modos')?.split(',') ?? MODOS) as Modo[]
   for (const m of modos) if (!MODOS.includes(m)) { console.error(`Modo desconocido: ${m}. Son: ${MODOS.join(', ')}`); process.exit(2) }
   const idiomas = (valor('--idiomas')?.split(',') ?? ['es', 'en']) as Idioma[]
@@ -168,4 +166,4 @@ async function main() {
   console.log(`Listo: ${todas.length} capturas en ${carpeta}`)
 }
 
-if (process.argv[1] && /capturas(-[0-9a-f]+)?\.m?[jt]s$/.test(process.argv[1])) await main()
+if (esElCorrido(import.meta.filename, 'capturas.ts')) await main()

@@ -79,33 +79,33 @@ describe('la imagen de la carpeta es la que llevan los temas', () => {
   })
 
   it('con tapas distintas entre sí no se elige ninguna, tampoco la de internet', async () => {
-    const { p } = await buscar([img(500, 500, 'red'), img(500, 500, 'blue')], img(600, 600, 'green'))
+    const { p } = await buscar([img(500, 500, 'red'), img(500, 500, 'red'), img(500, 500, 'blue')], img(600, 600, 'green'))
     expect(p.proposed).toBeNull()
     expect(p.why).toMatch(/no llevan todos la misma tapa/)
   })
 
   it('la misma en dos tamaños: va la más grande a la carpeta y los temas siguen sin tocarse', async () => {
-    const { covers, p } = await buscar([img(500, 500, 'red'), img(900, 900, 'red')], img(600, 600, 'green'))
+    const { covers, p } = await buscar([img(500, 500, 'red'), img(500, 500, 'red'), img(900, 900, 'red')], img(600, 600, 'green'))
     expect(p).toMatchObject({ embed: 0, folderFile: true, proposed: { width: 900, source: 'la que ya llevan los temas' } })
     expect(covers.stage([p.key])).toEqual({ tracks: 0, folders: 1 })
   })
 
   it('si la llevan en PNG, la carpeta queda como está (el cover.jpg es JPG)', async () => {
     const png = img(500, 500, 'red', 'png')
-    const { p } = await buscar([png, png], img(600, 600, 'green'))
+    const { p } = await buscar([png, png, png], img(600, 600, 'green'))
     expect(p.proposed).toBeNull()
     expect(p.why).toMatch(/en PNG/)
   })
 
   it('alguno sin tapa: hay algo que poner adentro, sigue como antes (la de internet a los temas y a la carpeta)', async () => {
-    const { p } = await buscar([img(500, 500, 'red'), null], img(600, 600, 'green'))
-    expect(p).toMatchObject({ embed: 2, without: 1, folderFile: true, proposed: { width: 600, source: 'Cover Art Archive' } })
+    const { p } = await buscar([img(500, 500, 'red'), img(500, 500, 'red'), null], img(600, 600, 'green'))
+    expect(p).toMatchObject({ embed: 3, without: 1, folderFile: true, proposed: { width: 600, source: 'Cover Art Archive' } })
   })
 
   it('la carpeta no es solo de ese disco: no se le pone nada, sigue como antes', async () => {
     for (const t of ['X', 'Y', 'Z']) tone(`${DISCO}/${t}.mp3`, { artist: 'Otro', title: t, album: `Suelto ${t}` })
     const roja = img(500, 500, 'red')
-    const { p } = await buscar([roja, roja], img(600, 600, 'green'))
+    const { p } = await buscar([roja, roja, roja], img(600, 600, 'green'))
     expect(p).toMatchObject({ proposed: null, folderFile: false, why: 'La que tiene ya es igual o mejor (500×500)' })
   })
 
@@ -114,7 +114,7 @@ describe('la imagen de la carpeta es la que llevan los temas', () => {
     fs.writeFileSync(enCarpeta('cover.jpg'), img(700, 700, 'blue'))
     fs.writeFileSync(enCarpeta('Folder.jpg'), img(200, 200, 'red'))
     const roja = img(500, 500, 'red')
-    const { p } = await buscar([roja, roja], img(600, 600, 'green'))
+    const { p } = await buscar([roja, roja, roja], img(600, 600, 'green'))
     expect(p.proposed).toBeNull()
   })
 
@@ -123,7 +123,7 @@ describe('la imagen de la carpeta es la que llevan los temas', () => {
     fs.writeFileSync(enCarpeta('Front.jpg'), img(1200, 1200, 'red'))
     fs.writeFileSync(enCarpeta('Folder.jpg'), img(200, 200, 'red'))
     const roja = img(980, 980, 'red')
-    const { p } = await buscar([roja, roja], img(1100, 1100, 'green'))
+    const { p } = await buscar([roja, roja, roja], img(1100, 1100, 'green'))
     expect(p).toMatchObject({ embed: 0, windowsFolder: true, proposed: { width: 1200, source: 'la carpeta (Front.jpg)' } })
   })
 
@@ -187,7 +187,7 @@ describe('la pantalla nunca muestra una imagen y aplica otra', () => {
 
   it('la ajena que eligió la persona queda: la tarjeta muestra esa, no la de los temas; al sacarla se ofrece la de los temas', async () => {
     const roja = img(500, 499, 'red')
-    const { p, sha, alDia } = await conVieja([roja, roja], true)
+    const { p, sha, alDia } = await conVieja([roja, roja, roja], true)
     expect(p.proposed).toMatchObject({ width: 500, height: 499 })
     const d = alDia()
     expect(d).toMatchObject({ staged: true, enLista: [{ sha, width: 599, height: 591, temas: 0, carpetas: 1 }] })
@@ -200,14 +200,14 @@ describe('la pantalla nunca muestra una imagen y aplica otra', () => {
   })
 
   it('con temas de tapas distintas también se ve la que se va a poner, aunque ahora no se proponga ninguna', async () => {
-    const { p, sha, alDia } = await conVieja([img(500, 500, 'red'), img(500, 500, 'blue')], true)
+    const { p, sha, alDia } = await conVieja([img(500, 500, 'red'), img(500, 500, 'red'), img(500, 500, 'blue')], true)
     expect(p.proposed).toBeNull()
     expect(alDia()).toMatchObject({ staged: true, enLista: [{ sha, carpetas: 1 }] })
   })
 
   it('la ajena que sumó Ordenar sola sale al buscar de nuevo; una tapa con nota (de otra herramienta) no se toca', async () => {
     const roja = img(500, 499, 'red')
-    const { alDia, id, covers, ajena } = await conVieja([roja, roja], false)
+    const { alDia, id, covers, ajena } = await conVieja([roja, roja, roja], false)
     expect(ch.list()).toEqual([])
     expect(alDia()).toMatchObject({ staged: false })
     ch.stageMany([{ id, field: 'cover', value: ch.covers.refValue(ajena) }])
@@ -218,7 +218,7 @@ describe('la pantalla nunca muestra una imagen y aplica otra', () => {
 
   it('«la que ya tienen los demás» suma otra imagen a propósito: queda, y es la que se ve', async () => {
     const roja = img(500, 500, 'red')
-    const { covers, p, mirar } = await buscar([roja, null], img(700, 700, 'green'))
+    const { covers, p, mirar } = await buscar([roja, roja, null], img(700, 700, 'green'))
     covers.stage([p.key], { [p.key]: 'propia' })
     sumadoAMano(lib.db, { cambios: covers.armados })
     await mirar() // buscar de nuevo no la saca

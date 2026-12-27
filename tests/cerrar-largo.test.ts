@@ -51,7 +51,7 @@ describe('al terminar', () => {
   })
   it('con problemas no se cierra: la lista de problemas está en la ventana y se perdería', () => {
     const r = alTerminar(['Aplicar cambios'], [job('apply', 'Aplicar cambios', { running: false, problems: [{ name: 'a.mp3', error: 'x' }, { name: 'b.mp3', error: 'y' }] })])
-    expect(r).toMatchObject({ cerrar: false, cuerpo: 'Hubo 2 problemas: abrí PAILA para verlos (sigue junto al reloj).' })
+    expect(r).toMatchObject({ cerrar: false, cuerpo: `Hubo 2 problemas: abrí PAILA para verlos (${process.platform === 'darwin' ? 'sigue en la barra de menú' : 'sigue junto al reloj'}).` })
     expect(alTerminar(['Convertir'], [job('djconvert', 'Convertir', { running: false, failed: true })]).cerrar).toBe(false)
   })
 })

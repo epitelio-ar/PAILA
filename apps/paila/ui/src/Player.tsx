@@ -2,7 +2,7 @@
 // atajos de teclado, teclas multimedia y salida de audio elegible. La lógica de la cola está en shared/playqueue.ts.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Track } from '@paila/shared/types'
-import { advance, back, clearQueue, emptyQ, enqueue, jump, nextRepeat, moveInQueue, removeFromQueue, setItems, setRepeat, setShuffle, start, upcoming, type PlayQ } from '@paila/shared/playqueue'
+import { advance, back, clearQueue, emptyQ, enqueue, jump, nextRepeat, moveInQueue, removeFromList, removeFromQueue, setItems, setRepeat, setShuffle, start, upcoming, type PlayQ } from '@paila/shared/playqueue'
 import { display, duration, format } from './format'
 import { GRADE_HELP } from './problems'
 import { Icon } from './icons'
@@ -10,7 +10,7 @@ import { toTrack } from './hooks/useBigTable'
 import PlayerQueue, { soltarEnCola, useArrastrandoTemas, useLugarDePaneles } from './PlayerQueue'
 import { encolarTemas } from './pedidosTema'
 import AudioOutput, { applySink, readSink, useAudioOutputs, DEFAULT_SINK } from './audioout'
-import { Info, Nota } from '@paila/diseno'
+import { Nota } from '@paila/diseno'
 import Escuchando from './Escuchando'
 import Onda from './Onda'
 import { useProfile } from './profile'
@@ -26,7 +26,7 @@ import { useFreno } from './freno'
 import { useSigueSolo } from './sigueSolo'
 import { useTeclasReproductor } from './playerTeclas'
 import { T } from './Player.textos'
-import { FOLLOW_KEY, SHORTCUTS, colaDelPedido, sonables, readFollow, readVolume, type Follow, type PlayRequest } from './playerprefs'
+import { FOLLOW_KEY, colaDelPedido, sonables, sonarElMismo, readFollow, readVolume, type Follow, type PlayRequest } from './playerprefs'
 export { SHORTCUTS, type Follow, type PlayRequest } from './playerprefs'
 
 interface Props {
@@ -39,7 +39,7 @@ interface Props {
   onEnqueueSelected: (where: 'next' | 'end') => void
   /** Avisa qué tema suena (para que la tabla lo tenga a mano). */
   onCurrent?: (id: number | null) => void
-  /** Pantalla "Escuchando": el reproductor en grande, encima de la zona central. */
+  /** Pantalla "Escuchando": el reproductor en grande, encima de la zona central. Sin nada sonando no hay qué agrandar: ahí va NadaSuena.tsx. */
   expanded?: boolean
   onExpand?: (open: boolean) => void
   /** Abrir la ficha del tema que suena. */
@@ -48,10 +48,11 @@ interface Props {
   onUpcoming?: (ids: number[]) => void
 }
 
-export default function Player({ request, selected, onPlaySelected, onEnqueueSelected, onCurrent, expanded, onExpand, onOpenTrack, onUpcoming }: Props) {
+export default function Player({ request, selected, onPlaySelected, onEnqueueSelected, onCurrent, expanded: enGrande, onExpand, onOpenTrack, onUpcoming }: Props) {
   const audio = useRef<HTMLAudioElement>(null)
   const [q, setQ] = useState<PlayQ>(emptyQ)
   const qRef = useRef(q); qRef.current = q
+  const expanded = !!enGrande && q.current != null
   const [info, setInfo] = useState<Map<number, Track>>(new Map())
   const [follow, setFollowState] = useState<Follow>(readFollow)
   const source = useRef<{ ids: number[]; label: string }>({ ids: [], label: '' })
@@ -105,9 +106,10 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
     void (async () => {
       if (request.kind === 'play') {
         source.current = { ids: request.ids ?? [], label: request.label ?? '' }
-        inicio.current = request.desde != null || request.pausado ? { id: request.id, desde: request.desde ?? 0, pausado: !!request.pausado } : null
+        inicio.current = request.id !== qRef.current.current && (request.desde != null || request.pausado) ? { id: request.id, desde: request.desde ?? 0, pausado: !!request.pausado } : null
         setLabel(request.label ?? '')
         const items = await sonables(await colaDelPedido(request, () => itemsFor(readFollow(), request.id, request.ids ?? [])), request.id)
+        if (qRef.current.current === request.id) sonarElMismo(motor(), request)
         setQ((p) => start(p, items, request.id))
       } else {
         // si no suena nada, lo pedido suena ya; si no, se suma a la cola. La cola NO se abre sola: tapaba la ficha desde la que se
@@ -156,7 +158,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
   // prender o apagar "bit perfect" (o perder su aparato): sigue en el mismo lugar por la otra salida, sonando o en pausa como estaba
   useCambioDeSalida(audio, mpv, bp.active ? bp.device : null, () => ({ id: qRef.current.current, at: timeRef.current, suena: suenaRef.current }), () => setFmt(null))
   // los que vienen en la cola y en la lista: se piden para poder mostrarlos
-  useEffect(() => { void ensure([...q.upNext, ...q.items.slice(Math.max(0, q.items.indexOf(q.current ?? -1)) + 1, Math.max(0, q.items.indexOf(q.current ?? -1)) + 21)]) }, [q.upNext, q.items, q.current, ensure])
+  useEffect(() => { void ensure([...q.upNext, ...upcoming(q, 20)]) }, [q, ensure])
 
   // volumen y silencio
   useEffect(() => {
@@ -207,7 +209,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
   }, [track, goNext, goBack])
 
   useTeclasReproductor({
-    selected, suena: () => qRef.current.current, onPlaySelected, toggle, goNext, goBack, seekBy, onEnqueueSelected, expanded, onExpand,
+    selected, suena: () => qRef.current.current, onPlaySelected, toggle, goNext, goBack, seekBy, onEnqueueSelected, expanded: enGrande, onExpand,
     volumen: (x) => setVolume((v) => Math.min(1, Math.max(0, +(v + x).toFixed(2)))), silencio: () => setMuted((m) => !m),
     aleatorio: () => setQ((p) => setShuffle(p, !p.shuffle)), repetir: () => setQ((p) => setRepeat(p, nextRepeat(p.repeat))),
     cola: () => setPanel((p) => (p === 'cola' ? null : 'cola')), panel: panel === 'salida' || (panel === 'cola' && !expanded), cerrarPanel: () => setPanel(null),
@@ -229,24 +231,17 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
       {num(track.bpm, { maximumFractionDigits: 1 })}{track.camelot && <> · <b style={{ color: camelotColor(track.camelot) ?? undefined }}>{track.camelot}</b></>}
     </span>
   )
-  const botones = (grande: boolean) => {
-    const s = grande ? 22 : 15
-    return (
-      <div className={`player-ctl${grande ? ' esc-ctl' : ''}`}>
-        <button className={`pbtn ${q.shuffle ? 'on' : ''}`} onClick={() => setQ((p) => setShuffle(p, !p.shuffle))} title={T.aleatorio(q.shuffle)} aria-pressed={q.shuffle}><Icon name="shuffle" size={s} /></button>
-        <button className="pbtn" onClick={goBack} disabled={idle} title={T.anterior}><Icon name="prev" size={s} /></button>
-        <button className="play" onClick={toggle} disabled={idle && !selected} title={T.playPausa}><Icon name={playing ? 'pause' : 'play'} size={s} /></button>
-        <button className="pbtn" onClick={() => goNext(true)} disabled={idle} title={T.siguiente}><Icon name="next" size={s} /></button>
-        <button className={`pbtn ${q.repeat !== 'off' ? 'on' : ''}`} onClick={() => setQ((p) => setRepeat(p, nextRepeat(p.repeat)))} title={T.repetir(q.repeat)} aria-pressed={q.repeat !== 'off'}>
-          <Icon name="repeat" size={s} />{q.repeat === 'one' && <span className="pbtn-one">1</span>}
-        </button>
-      </div>
-    )
-  }
+  const azar = <button className={`pbtn ${q.shuffle ? 'on' : ''}`} onClick={() => setQ((p) => setShuffle(p, !p.shuffle))} title={T.aleatorio(q.shuffle)} aria-pressed={q.shuffle}><Icon name="shuffle" size={17} /></button>
+  const anterior = <button className="pbtn" onClick={goBack} disabled={idle} title={T.anterior}><Icon name="prev" size={17} /></button>
+  const repetir = (
+    <button className={`pbtn ${q.repeat !== 'off' ? 'on' : ''}`} onClick={() => setQ((p) => setRepeat(p, nextRepeat(p.repeat)))} title={T.repetir(q.repeat)} aria-pressed={q.repeat !== 'off'}>
+      <Icon name="repeat" size={17} />{q.repeat === 'one' && <span className="pbtn-one">1</span>}
+    </button>
+  )
   const salida = () => setPanel((p) => (p === 'salida' ? null : 'salida')) // con "bit perfect" el volumen va en el equipo; el recuadro abre la salida, como el auricular
   const volumen = bp.active ? <button type="button" className={`pil pil-boton ${panel === 'salida' ? 'on' : ''}`} onClick={salida} title={`${fmt ?? T.bpPrendida}\n\n${BP_TIP}`} aria-label={T.salida}><Icon name="headphones" size={12} /> {T.bpVolumen}</button> : (
     <>
-      <button className={`pbtn ${muted ? 'on' : ''}`} onClick={() => setMuted((m) => !m)} title={muted ? T.quitarSilencio : T.silenciar}><Icon name="speaker" size={15} /></button>
+      <button className={`pbtn ${muted ? 'on' : ''}`} onClick={() => setMuted((m) => !m)} title={muted ? T.quitarSilencio : T.silenciar} aria-pressed={muted}><Icon name={muted ? 'mute' : 'speaker'} size={16} /></button>
       <input className="volume" type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => { setVolume(Number(e.target.value)); setMuted(false) }} aria-label={T.volumen} />
     </>
   )
@@ -254,7 +249,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
   const encolarSoltados = (ids: number[]) => encolarTemas(ids, 'end') // como cualquier pedido: el mismo cartelito y, si no suena nada, empieza
   const cola = (inline: boolean) => (
     <PlayerQueue inline={inline} q={q} info={info} follow={follow} label={label} onFollow={setFollow} onClose={() => setPanel(null)} onOpenTrack={(id) => { setPanel(null); onOpenTrack?.(id) }}
-      onJump={(id) => setQ((p) => jump(p, id))} onRemove={(i) => setQ((p) => removeFromQueue(p, i))} onMove={(a, b) => setQ((p) => moveInQueue(p, a, b))} onDrop={encolarSoltados} onClear={() => setQ((p) => clearQueue(p))} />
+      onJump={(id) => setQ((p) => jump(p, id))} onRemove={(i) => setQ((p) => removeFromQueue(p, i))} onSkip={(id) => setQ((p) => removeFromList(p, id))} onMove={(a, b) => setQ((p) => moveInQueue(p, a, b))} onDrop={encolarSoltados} onClear={() => setQ((p) => clearQueue(p))} />
   )
 
   return (
@@ -270,6 +265,9 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
         onPlaying={() => !bp.active && setState('idle')}
         onError={() => !bp.active && setState('error')}
       />
+      {/* antes que la barra: con el Tab se pasa primero por la pantalla */}
+      {expanded && <Escuchando track={track} cover={cover} time={time} total={total} calidad={calidad} pulso={pulso} onda={ondaBar(true)}
+        suena={playing} onPausa={toggle} onSiguiente={() => goNext(true)} otros={<>{anterior}{azar}{repetir}</>} volumen={volumen} cola={cola(true)} onOpenTrack={onOpenTrack} />}
       {/* tocar lo que suena abre Escuchando (el autor, 28/10); ya ahí no hace nada ni lo parece (la persona 2 entraba y salía 15 veces, 01/11) */}
       <div className={`player-tema${tocable ? ' abre' : ''}`} role={tocable ? 'button' : undefined} tabIndex={tocable ? 0 : undefined} title={track ? (tocable ? T.grande : undefined) : tocable ? T.escucharElegido : undefined}
         onClick={() => tocar()} onKeyDown={(e) => { if (tocable && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tocar() } }}>
@@ -284,18 +282,22 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
         </div>
       </div>
       {/* con Escuchando abierto, los controles, la línea de tiempo, la calidad y el volumen ya están en grande: acá no se repiten (el autor, 01/11) */}
-      <div className="player-centro">{!expanded && <>{botones(false)}
-        <div className="player-linea"><span className="time num">{duration(time) || '0:00'}</span>{ondaBar(false)}<span className="time num">{duration(total) || '0:00'}</span></div></>}
-      </div>
+      {!expanded && <div className="player-ctl">
+        {azar}{anterior}
+        <button className="play" onClick={toggle} disabled={idle && !selected} title={T.playPausa}><Icon name={playing ? 'pause' : 'play'} size={17} /></button>
+        <button className="pbtn" onClick={() => goNext(true)} disabled={idle} title={T.siguiente}><Icon name="next" size={17} /></button>
+        {repetir}
+      </div>}
+      {!expanded && <div className="player-linea"><span className="time num">{duration(time) || '0:00'}</span>{ondaBar(false)}<span className="time num">{duration(total) || '0:00'}</span></div>}
       <div className="player-der">
-        {!expanded && <>{calidad}{pulso}{volumen}</>}
-        <button className={`pbtn ${panel === 'salida' ? 'on' : ''}`} onClick={salida} title={T.salida} aria-label={T.salida}><Icon name="headphones" size={15} /></button>
+        {/* el botón del volumen parejo va primero acá, cuando esté su motor */}
+        {!expanded && <>{calidad}{pulso}<span className="player-vol">{volumen}</span></>}
+        <button className={`pbtn ${panel === 'salida' ? 'on' : ''}`} onClick={salida} title={T.salida} aria-label={T.salida}><Icon name="headphones" size={16} /></button>
         {!expanded && <button key={latido} className={`pbtn ${panel === 'cola' ? 'on' : ''}${latido ? ' pbtn-latido' : ''}${arrastrando ? ' pbtn-soltable' : ''}`} onClick={() => setPanel((p) => (p === 'cola' ? null : 'cola'))} title={T.cola} aria-label={T.colaAria}
           {...soltarEnCola(encolarSoltados)}>
-          <Icon name="queue" size={15} />{q.upNext.length > 0 && <span className="pbtn-n num">{q.upNext.length}</span>}
+          <Icon name="queue" size={16} />{q.upNext.length > 0 && <span className="pbtn-n num">{q.upNext.length}</span>}
         </button>}
-        <button className={`pbtn ${expanded ? 'on' : ''}`} onClick={() => onExpand?.(!expanded)} title={expanded ? T.volver : T.grande} aria-label={T.escuchando} aria-pressed={!!expanded}><Icon name="expand" size={15} /></button>
-        <Info tip={`${T.atajos}\n${SHORTCUTS}`} />
+        {expanded && <button className="pbtn on" onClick={() => onExpand?.(false)} title={T.volver} aria-label={T.volver}><Icon name="expand" size={16} /></button>}
       </div>
 
       {/* la cola y la salida van en la columna de los avisos (App.tsx): los cartelitos se apilan arriba en vez de taparlas */}
@@ -306,9 +308,6 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
             <AudioOutput />
           </div>
         )}</>)}
-
-      {expanded && <Escuchando track={track} cover={cover} desde={desde} time={time} total={total} calidad={calidad} pulso={pulso}
-        onda={ondaBar(true)} botones={botones(true)} volumen={volumen} cola={cola(true)} onOpenTrack={onOpenTrack} />}
     </div>
   )
 }

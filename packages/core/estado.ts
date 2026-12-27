@@ -6,11 +6,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { visible, type Db } from './db'
 import { findDuplicates } from './duplicates'
-import { guardarRepetidos } from './repetidos-guardados'
+import { guardarRepetidos, repetidosAlDia } from './repetidos-guardados'
+import { recienBuscados } from './repetidos-mirar'
+import { dejadosRepetidos } from './identidad/base'
 import { pendingAnalysis, pendingPrints } from './queue'
+import { sinEscuchar } from './estado-escuchar'
 import type { Organizer } from './organizer'
+import { ahorroWav } from './space'
 import { carpetas, internet, nombres, repetidos, sonido, tapas } from './estado-grupos'
 import { marcaBase } from './marca-base'
+import { ausentes } from './la-que-queda'
 import { dejadosDe, dejarComoEsta, guardarRegla, hayRegla, reglaElegida } from './estado-dejar'
 import type { Pesadas } from './estado-hilo'
 import type { FuentesActivas } from './official-run'
@@ -34,8 +39,14 @@ export interface EstadoDeps {
    * internet). Contar todo frena el proceso principal (arma el plan de Organizar, lee carpetas del disco) y, con el análisis
    * corriendo, la ventana lo pedía con cada tema: con 5.000 temas PAILA quedaba clavada (diagnóstico del autor, 05/12).
    * Lo que hacés vos (aplicar, deshacer, papelera, "Dejar como está", la regla) se cuenta siempre en el momento. 0: sin respiro.
+   * Mientras tanto lo contado sale marcado (`viejo`) y el avance se lee del trabajo mismo, no de acá (ui/src/avanceAnalisis.ts).
    */
   respiro?: number
+  /**
+   * ¿PAILA está haciendo sola algo que cambia la base (escanear, analizar, buscar en internet)? El respiro fijo es solo para eso: apenas
+   * termina, se cuenta de nuevo, esperando a lo sumo lo que pide el costo de contar. Sin esto, se toma como que sí.
+   */
+  trabajando?: () => boolean
   /** El reloj (para los tests). */
   ahora?: () => number
   /** Buscar los repetidos en otro hilo (core/dupsworker.ts): comparar huellas traba varios segundos. Null: lo cortó otro pedido. */
@@ -53,6 +64,8 @@ export interface EstadoDeps {
 /** Cuánto más que una cuenta dura el respiro: así contar nunca ocupa más de ~5 % del proceso principal, aunque la PC sea lenta. */
 const VECES_COSTO = 20
 
+/** Lo elegido a mano y lo destildado en Ordenar: de eso depende adónde va cada tema (core/carpetas-cuenta.ts). */
+const ELEGIDO = `(SELECT COUNT(*) || '|' || MAX(at) FROM elegido_a_mano) AS em, (SELECT COUNT(*) || '|' || MAX(at) FROM revision_apagados) AS ra`
 const esperando = (espera: GrupoCuenta['espera']): GrupoCuenta => ({ n: null, filas: [], dejados: 0, espera })
 /** Una parte que no se pudo contar (una regla de carpetas rota, la base a medio migrar) no deja al Inicio sin las demás. */
 const seguro = (f: () => GrupoCuenta): GrupoCuenta => { try { return f() } catch (e) { return { ...esperando('error'), error: (e as Error).message } } }
@@ -67,7 +80,7 @@ export class Estado {
   /** Lo último asentado con la marca de la base de antes de calcular (core/marca-base.ts): mientras no cambie, `leer` ni mira. */
   private visto: { marca: string; estado: EstadoColeccion } | null = null
   private enRespiro = false
-  private despues: ReturnType<typeof setTimeout> | null = null
+  private despues: { t: ReturnType<typeof setTimeout>; cuando: number } | null = null
   /** Lo último que llegó del hilo de las cuentas pesadas, con la firma de la base de entonces, y la que se está contando. */
   private pes: { firma: string; r: Pesadas } | null = null
   private pesCalc: string | null = null
@@ -77,7 +90,7 @@ export class Estado {
   /** Cómo está la colección ahora. */
   leer(): EstadoColeccion {
     // si no se escribió nada en la base desde la última cuenta asentada, vale tal cual: ni se arma la firma (~170 ms con la ventana pidiendo a cada rato)
-    const marca = marcaBase(this.db)
+    const marca = `${marcaBase(this.db)}|${this.sinDisco()}`
     if (this.visto?.marca === marca) return this.visto.estado
     this.enRespiro = false
     const estado = this.leerCalculando()
@@ -92,21 +105,31 @@ export class Estado {
     const tuyo = this.firmaTuya()
     const r = this.reciente, respiro = this.deps.respiro ?? 0
     if (r && respiro > 0 && r.tuyo === tuyo) {
-      const falta = r.at + Math.max(respiro, r.costo * VECES_COSTO) - ahora()
+      // al terminar el trabajo no se espera el respiro fijo (el Inicio seguía 30 s en «0 de 14 temas» con todo escuchado, 26/12), pero sí
+      // lo que pide el costo de contar: con 100.000 temas, contar de más traba la ventana
+      const falta = Math.max(r.costo * VECES_COSTO, this.deps.trabajando?.() === false ? 0 : respiro) - (ahora() - r.at)
       if (falta > 0) {
         this.enRespiro = true // lo que va es lo viejo, y pasado el respiro vale otra cuenta aunque la base sea la misma: no se guarda como visto
-        // cambió solo lo que PAILA hace sola: va lo último y, pasado el respiro, se avisa a la ventana para que pida de nuevo
-        if (!this.despues && this.deps.onCambio) {
-          this.despues = setTimeout(() => { this.despues = null; this.deps.onCambio?.() }, falta)
-          this.despues.unref?.()
-        }
-        return r.estado
+        this.avisarEn(falta, ahora())
+        return { ...r.estado, viejo: true }
       }
     }
     const desde = ahora()
     const estado = this.contar(firma)
     this.reciente = { tuyo, at: ahora(), costo: ahora() - desde, estado }
     return estado
+  }
+
+  /**
+   * Pasado el respiro, se avisa a la ventana para que pida de nuevo. Si ahora falta menos que cuando se programó (el trabajo terminó), se
+   * adelanta: con el aviso viejo, el número de Duplicados llegaba hasta 30 s después de terminar de escuchar (26/12).
+   */
+  private avisarEn(falta: number, ahora: number) {
+    if (!this.deps.onCambio || (this.despues && this.despues.cuando <= ahora + falta)) return
+    if (this.despues) clearTimeout(this.despues.t)
+    const t = setTimeout(() => { this.despues = null; this.deps.onCambio?.() }, falta)
+    t.unref?.()
+    this.despues = { t, cuando: ahora + falta }
   }
 
   private contar(firma: string): EstadoColeccion {
@@ -125,7 +148,7 @@ export class Estado {
       carpetas: this.deps.pesadas ? this.pesada('carpetas', firma) : seguro(() => carpetas(db, this.deps.organizer, regla)),
       sonido: veredicto ? seguro(() => sonido(db, d('sonido'))) : esperando('escuchando'),
     }
-    const estado: EstadoColeccion = { total, escuchados, hayVeredicto: veredicto, grupos, regla, reglaGuardada: hayRegla(db), notaDesde: notaDesde(db), nuevos: temasNuevos(db) }
+    const estado: EstadoColeccion = { total, escuchados, hayVeredicto: veredicto, escuchar: sinEscuchar(db), grupos, regla, reglaGuardada: hayRegla(db), notaDesde: notaDesde(db), wav: ahorroWav(db), nuevos: temasNuevos(db) }
     // mientras se calculan los repetidos o las cuentas pesadas no se guarda: el próximo pedido los trae
     if (grupos.repetidos.espera !== 'calculando' && (!this.deps.pesadas || this.pes?.firma === firma)) this.ultimo = { firma, estado }
     return estado
@@ -154,9 +177,13 @@ export class Estado {
 
   private repetidos(): GrupoCuenta {
     const total = (this.db.prepare(`SELECT COUNT(*) AS n FROM files WHERE ${visible()} AND kind = 'musica'`).get() as { n: number }).n
-    if (!escuchada(pendingAnalysis(this.db) + pendingPrints(this.db), total)) return esperando('escuchando')
+    // mientras no se puede contar de nuevo (falta escuchar, o está buscando) va lo último que se supo, al día con la base: el mismo número que
+    // muestra Duplicados. El renglón quedaba sin número al abrir y cada vez que llegaba música (27/12)
+    const mientras = (espera: 'escuchando' | 'calculando'): GrupoCuenta => { const antes = repetidosAlDia(this.db); return antes ? { ...repetidos(antes.grupos, dejadosRepetidos(this.db)), espera } : esperando(espera) }
+    if (!escuchada(pendingAnalysis(this.db) + pendingPrints(this.db), total)) return mientras('escuchando')
     const firma = this.firmaDups()
-    if (this.dups?.firma === firma) return repetidos(this.dups.grupos, dejadosDe(this.db, 'repetidos'))
+    // los grupos como están hoy (con lo que ya se sumó a la lista): los mismos que leen Duplicados y Ordenar
+    if (this.dups?.firma === firma) return repetidos(repetidosAlDia(this.db)?.grupos ?? recienBuscados(this.dups.grupos, dejadosRepetidos(this.db)), dejadosRepetidos(this.db))
     // de a una cuenta por vez (el análisis suma huellas con cada tema y se juntaban varias a la vez, 08/12)
     if (this.calculando == null) {
       this.calculando = firma
@@ -167,7 +194,7 @@ export class Estado {
         guardarRepetidos(this.db, grupos) // Duplicados los muestra sin buscar de nuevo (core/repetidos-guardados.ts)
       }, () => { this.dups = { firma, grupos: [] } }).finally(() => { this.calculando = null; this.reciente = null; this.visto = null; this.deps.onCambio?.() }) // los repetidos se ven sin esperar el respiro
     }
-    return esperando('calculando')
+    return mientras('calculando')
   }
 
   /** Internet o carpetas desde el hilo: si la base cambió, se piden de nuevo y mientras tanto va lo último que llegó. */
@@ -182,13 +209,16 @@ export class Estado {
     return this.pes ? ajustar(this.pes.r[g], dejadosDe(this.db, g)) : esperando('calculando')
   }
 
-  /** Lo que cambia por algo que hiciste vos: aplicar o deshacer cambios, mover, la papelera, "Dejar como está", la regla y desde qué nota es mala. */
+  /** Las carpetas de música que no están a mano: al desconectar o conectar un disco cambian los repetidos, sin que la base cambie. */
+  private sinDisco() { return [...ausentes(this.db).keys()].join() }
+
+  /** Lo que cambia por algo que hiciste vos (conectar un disco también): aplicar o deshacer cambios, mover, la papelera, "Dejar como está", la regla y desde qué nota es mala. */
   private firmaTuya(): string {
-    return JSON.stringify(this.db.prepare(
+    return this.sinDisco() + JSON.stringify(this.db.prepare(
       `SELECT (SELECT MAX(id) FROM journal) AS j, (SELECT COUNT(undone_at) FROM journal) AS ju, (SELECT MAX(id) FROM moves_log) AS mv,
-              (SELECT COUNT(undone_at) FROM moves_log) AS mu, (SELECT COUNT(*) FROM pending_changes) AS pc,
-              (SELECT COUNT(*) || '|' || MAX(at) FROM dejar_como_esta) AS d, (SELECT value FROM settings WHERE key = 'organizar.regla') AS r,
-              (SELECT COUNT(*) FROM trash_log WHERE restored_at IS NULL) AS t, (SELECT value FROM settings WHERE key = 'calidad.desde') AS nd,
+              (SELECT COUNT(undone_at) FROM moves_log) AS mu, (SELECT COUNT(*) FROM pending_changes) AS pc, ${ELEGIDO},
+              (SELECT COUNT(*) || '|' || MAX(at) FROM dejar_como_esta) AS d, (SELECT value FROM settings WHERE key = 'organizar.regla') AS r, (SELECT value FROM settings WHERE key = 'ordenar.carpetas') AS oc, (SELECT value FROM settings WHERE key = 'repetidos.dicho') AS rd,
+              (SELECT COUNT(*) FROM trash_log WHERE restored_at IS NULL) AS t, (SELECT value FROM settings WHERE key = 'calidad.desde') AS nd, (SELECT value FROM settings WHERE key = 'tidy.reglas') AS tr,
               (SELECT value FROM settings WHERE key = 'wanted.criterios') AS wc, (SELECT COUNT(*) || '|' || MAX(updated_at) FROM wanted) AS w`).get())
   }
 
@@ -214,13 +244,14 @@ export class Estado {
 
   /** Lo que cambia alguna cuenta: temas, tags, análisis, cambios, movimientos, papelera, internet, lo dejado, la regla y desde qué nota es mala. */
   private firma(): string {
-    return JSON.stringify([this.firmaDups(), this.db.prepare(
-      `SELECT (SELECT MAX(probed_at) FROM files) AS p, (SELECT COUNT(grade) FROM analysis) AS g, (SELECT MAX(id) FROM journal) AS j,
+    return JSON.stringify([this.firmaDups(), this.sinDisco(), this.db.prepare(
+      `SELECT (SELECT MAX(probed_at) FROM files) AS p, (SELECT COUNT(grade) || '|' || COUNT(error) || '|' || COUNT(*) FROM analysis) AS g, (SELECT MAX(id) FROM journal) AS j,
               (SELECT COUNT(undone_at) FROM journal) AS ju, (SELECT MAX(id) FROM moves_log) AS mv, (SELECT COUNT(undone_at) FROM moves_log) AS mu,
-              (SELECT COUNT(*) FROM online_cache) AS c, (SELECT COUNT(*) FROM pending_changes) AS pc,
-              (SELECT COUNT(*) || '|' || MAX(at) FROM dejar_como_esta) AS d, (SELECT value FROM settings WHERE key = 'organizar.regla') AS r,
-              (SELECT value FROM settings WHERE key = 'calidad.desde') AS nd,
-              (SELECT value FROM settings WHERE key = 'wanted.criterios') AS wc, (SELECT COUNT(*) || '|' || MAX(updated_at) FROM wanted) AS w`).get(),
+              (SELECT COUNT(*) FROM online_cache) AS c, (SELECT COUNT(*) FROM pending_changes) AS pc, ${ELEGIDO},
+              (SELECT COUNT(*) || '|' || MAX(at) FROM dejar_como_esta) AS d, (SELECT value FROM settings WHERE key = 'organizar.regla') AS r, (SELECT value FROM settings WHERE key = 'ordenar.carpetas') AS oc, (SELECT value FROM settings WHERE key = 'repetidos.dicho') AS rd,
+              (SELECT value FROM settings WHERE key = 'calidad.desde') AS nd, (SELECT value FROM settings WHERE key = 'tidy.reglas') AS tr,
+              (SELECT at FROM resultados WHERE clave = 'tapas') AS ta, (SELECT value FROM settings WHERE key = 'wanted.criterios') AS wc, (SELECT COUNT(*) || '|' || MAX(updated_at) FROM wanted) AS w,
+              (SELECT COUNT(*) || '|' || MAX(creada) FROM propuestas WHERE tipo = 'papelera') AS pp`).get(), // lo sumado a la papelera cambia la cuenta de repetidos
       this.ultimaBusqueda(), this.dups?.firma ?? null])
   }
 }

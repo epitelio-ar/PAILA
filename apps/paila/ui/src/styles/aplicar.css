@@ -1,0 +1,92 @@
+/* La ventana de Aplicar (AplicarVentana.tsx y sus partes, E208). El aviso de que hay cambios está en la tira de arriba (ventana.css). */
+
+/* la ventana: la cabecera y el pie quedan quietos; se desliza lo del medio. Ancho fijo: no salta al pasar de un momento a otro */
+.modal.aplicar-ventana { width: min(720px, 100%); box-sizing: border-box; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.modal-back:has(.aplicar-ventana) { padding-bottom: 16px; }
+.ap-cab { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 18px 48px 12px 24px; border-bottom: 1px solid var(--borde); }
+.ap-cab h2 { margin: 0; font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ap-cab h2:focus { outline: none; }
+.ap-cab h2 b { font-weight: inherit; color: var(--acento); }
+.ap-cab .sello { font-size: 15px; }
+.ap-debajo { flex: 1 0 100%; min-width: 0; color: var(--texto-suave); }
+.ap-ahora { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-cab .bar { margin-top: 6px; margin-right: -24px; flex: 1 0 calc(100% + 24px); }
+.ap-cuerpo { flex: 1 1 auto; min-height: 90px; overflow: auto; padding: 4px 24px 12px; }
+.ap-pie { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 24px 16px; border-top: 1px solid var(--borde); max-height: 62%; overflow: auto; box-sizing: border-box; }
+.ap-pie p { margin: 0; }
+[data-estilo="historieta"] :is(.ap-cab, .ap-pie) { border-width: 2px; border-color: var(--tinta); }
+
+/* un renglón por tipo */
+.ap-grupo { border-bottom: 1px dashed var(--borde); }
+.ap-grupo:last-child { border-bottom: 0; }
+.ap-renglon { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 9px 4px; background: none; border: 0; color: inherit; font: inherit; font-size: var(--fs-lg); text-align: left; }
+button.ap-renglon { cursor: pointer; }
+button.ap-renglon:hover { background: var(--encima); }
+button.ap-renglon:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+.ap-renglon > svg { flex: none; color: var(--texto-suave); }
+.ap-nombre { flex: 1; min-width: 0; }
+.ap-n { font: 400 20px/1 var(--font-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.ap-no { font-size: var(--fs-sm); color: var(--atencion); }
+.ap-mini .bar { width: 120px; }
+.ap-renglon > .ap-flecha { transition: transform var(--mov-rapido); }
+.ap-renglon > .ap-flecha.abierta { transform: rotate(90deg); }
+.ap-grupo.hecho .ap-renglon > svg { color: var(--ok); }
+.ap-grupo.atencion .ap-renglon > svg:first-child { color: var(--atencion); }
+.ap-grupo.espera .ap-renglon { color: var(--texto-suave); }
+
+/* el detalle de un tipo: cómo está y cómo queda */
+.ap-detalle, .ap-falla { padding: 0 4px 10px 34px; font-size: var(--fs-sm); }
+.ap-detalle ul, .ap-falla ul { margin: 0; padding: 0; list-style: none; }
+.cambio { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; padding: 6px 0; }
+.cambio + .cambio { border-top: 1px solid var(--borde-suave); }
+.cambio-que { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.cambio-que .muted { font-weight: 400; }
+.cambio-dif { grid-column: 1; display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); gap: 8px; align-items: center; }
+.cambio-dif > * { min-width: 0; overflow-wrap: anywhere; }
+.cambio-antes, .cambio-flecha { color: var(--texto-suave); }
+.cambio-dejar { grid-column: 2; grid-row: 1 / span 2; white-space: nowrap; }
+.changes-nota { display: block; }
+.cambio-tapas { display: inline-flex; align-items: center; gap: 8px; }
+.cambio-tapa { width: 40px; height: 40px; flex: none; border-radius: 3px; overflow: hidden; display: inline-block; object-fit: cover; background: var(--superficie-3); }
+.cambio-tapa .sin-tapa { font-size: 13px; }
+.ap-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 6px; }
+.ap-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.ap-frase { flex: 1 1 260px; font-size: var(--fs-sm); }
+/* la pregunta de «Deshacer» va en su renglón, arriba: «Cerrar» sigue en la punta */
+.ap-botones > .confirmar { order: -1; flex: 1 0 100%; }
+.ap-nota { margin: 0 0 6px; color: var(--texto-suave); font-size: var(--fs-sm); }
+.ap-propone { margin: 12px 4px 0; }
+.ap-motivos li, .ap-falla li { padding: 2px 0; overflow-wrap: anywhere; }
+.ap-motivos { color: var(--atencion); }
+.ap-sueltos li { padding: 3px 0; overflow-wrap: anywhere; }
+.ap-falla { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; }
+.ap-falla ul { flex: 1 1 320px; }
+.ap-nombres { color: var(--texto-suave); }
+
+/* el Aplicar entero no se pudo: entre la lista y el pie, siempre a la vista */
+.ap-error { flex: none; margin: 0 24px 10px; }
+
+/* abajo: qué vuelve y qué no */
+.ap-vuelve { display: flex; align-items: center; gap: 10px; }
+.ap-vuelve > svg { flex: none; }
+.ap-zona-roja { display: flex; align-items: flex-start; gap: 12px; padding: 10px 14px; border: 2px dashed var(--error); border-radius: var(--r-md); background: repeating-linear-gradient(45deg, var(--error-suave) 0 9px, transparent 9px 18px), var(--superficie); cursor: pointer; }
+.ap-zona-roja.on { border-style: solid; }
+.ap-zona-roja input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--error); }
+.ap-zona-roja > span { display: grid; gap: 2px; }
+.ap-zona-roja b { color: var(--error); }
+.ap-pregunta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--borde-fuerte); border-radius: var(--r-md); }
+.ap-mas { font-size: var(--fs-sm); color: var(--texto-suave); }
+.ap-mas summary { cursor: pointer; width: max-content; max-width: 100%; }
+.ap-mas p { margin-top: 6px; }
+
+/* solo para el lector de pantalla */
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* notebook, o la app agrandada: la ventana aprieta los aires antes que esconder algo */
+@media (max-height: 760px) {
+  .modal-back:has(.aplicar-ventana) { padding: 8px 16px; }
+  .ap-cab { padding-top: 12px; padding-bottom: 8px; } .ap-cab h2 { font-size: 24px; }
+  .ap-renglon { padding-top: 6px; padding-bottom: 6px; }
+  .ap-pie { gap: 8px; padding-top: 10px; padding-bottom: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .ap-renglon > .ap-flecha { transition: none; } }

@@ -87,7 +87,10 @@ export function useChanges(afterApply: () => Promise<void>) {
       if (restos?.archivos) toast(T.restos(restos.archivos, restos.carpetas, bytes(restos.bytes)))
       if (restos?.sinTildar) toast(T.restosSinTildar(restos.sinTildar))
       return r
-    } catch (e) { return (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '') }
+    } catch (e) {
+      await loadChanges().catch(() => {}) // si se cortó a mitad, lo que alcanzó a hacerse ya no está en la lista
+      return (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
+    }
   }
 
   useEffect(() => { loadChanges() }, [loadChanges])

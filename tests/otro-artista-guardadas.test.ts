@@ -260,7 +260,7 @@ describe('lo que ya estaba en Cambios pendientes sin tildar (revision-internet.t
       while (net.corriendo()) await new Promise((r) => setTimeout(r, 5))
     } finally { fallasHacia(null) }
     // se ve entre los «Últimos errores»: tiene que empezar diciendo que no lo es
-    expect(notas).toEqual([['Aviso, no es un error', 'Ordenar sacó de la lista 2 cambios sin tildar porque salían de una canción de otro artista']])
+    expect(notas).toEqual([['Aviso, no es un error', '«Ordenar todo» sacó de la lista 2 cambios sin tildar porque salían de una canción de otro artista']])
     expect(quedan(d)).toEqual([])
   })
 })

@@ -9,15 +9,15 @@
 
 ## What it does
 
-PAILA is organized in tabs that go from left to right, in the order that makes sense:
+PAILA has four places, and your tools on the side:
 
 | | |
 |---|---|
-| **Home** | How your collection is doing at a glance: repeats, names, folders, covers and sound, with a button for the next step, so you always know where to go. |
-| **Your music** | A fast table with search, every track's **real quality** (a grade from A+ to F with its explanation: "claims to be a 320 MP3, actually sounds like a 128 one"), track details with a spectrogram, a player and your playlists to listen to. |
-| **Organize** | One single review: identical repeats to the trash, tidy names, names and covers from the internet (MusicBrainz and other sources) and folders built with blocks (by album, by artist or by genre), shown together with one **Apply**. What's doubtful you decide right there. Or the same thing part by part, one at a time. |
-| **Sound** | What sounds bad or is missing, in one place: swap a track for a better copy (with A/B listening), an Inbox that checks what comes in, even volume and trimming long silences. |
-| **Playlists** | Build and fix them (regular, folders and smart; bring in a list from Spotify or elsewhere and see what you have) and take your music along, all of it or one playlist: to your phone (AAC or MP3, takes less space), the car or a USB stick, and to other music programs. |
+| **Home** | How your collection is doing at a glance: duplicates, names, folders, covers and sound, with a button for the next step. |
+| **Your music** | Your tracks, your albums with their covers, your artists and your playlists. Every track's **real quality** (a grade from A+ to F with its explanation: "claims to be a 320 MP3, actually sounds like a 128 one"), its details with a spectrogram, and a player. |
+| **Inbox** | What comes in: PAILA checks it, tells you if you already had it or if it's better than your copy, and it moves into your music when you want. |
+| **Fix** | Everything that can be improved, together and with one **Apply**: identical duplicates to the trash, tidy names, names and covers from the internet (MusicBrainz and other sources), folders your way and tracks to swap for a better copy. What's doubtful is up to you. |
+| **Tools** | Take your music along, all of it or one playlist: to your phone (AAC or MP3, takes less space), the car or a USB stick, and to other programs. Bring in a list from Spotify or elsewhere and see what you have. Even volume and more. |
 
 With the **DJ view** turned on (one switch; it stays out of the way if you don't use it) you also get BPM, key (Camelot), energy and beat grid, export to a USB stick for CDJs, to Rekordbox, Traktor, Serato, VirtualDJ and Engine DJ, harmonic ordering and set building. For everyone: **Track ID** (what track is this audio?) and vocal separation.
 
@@ -29,7 +29,7 @@ Also: duplicates by name and by how they sound, a map of what takes up your disk
 | | |
 |---|---|
 | ![Your music: the table with each track's grade](docs/capturas/musica.en.png) | ![Track details of a "bogus" track: claims to be FLAC, is a 128 MP3 in disguise](docs/capturas/ficha.en.png) |
-| ![Organize: one review, and folders shown with two of your own tracks](docs/capturas/ordenar.en.png) | ![Sound at a glance: what sounds worse than it could](docs/capturas/sonido.en.png) |
+| ![Fix: everything PAILA suggests, in one review](docs/capturas/ordenar.en.png) | ![Sound at a glance: what sounds worse than it could](docs/capturas/sonido.en.png) |
 | ![Space: what takes up your disk, by grade](docs/capturas/espacio.en.png) | |
 
 *Screenshots use a demo library with made-up artists and tracks.*

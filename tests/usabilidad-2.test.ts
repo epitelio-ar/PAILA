@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { HERRAMIENTAS_A_MANO } from '../apps/paila/ui/src/marco'
 import { escribiendo } from '@paila/shared/teclas'
 import { officialNames } from '@paila/core/nombres-oficiales'
 import type { Db } from '@paila/core/db'
@@ -48,10 +49,11 @@ describe('solo con teclado', () => {
 
   it('«Saltar al contenido» es lo primero, y al cambiar de pantalla el foco pasa a la pantalla (eran 49 Tab + 25–38 más)', () => {
     const app = read('apps/paila/ui/src/App.tsx')
-    expect(app).toMatch(/<header className="top"><button className="saltar" onClick=\{irAlContenido\}>/) // lo primero del Tab
+    expect(read('apps/paila/ui/src/Arriba.tsx')).toMatch(/<header className="top">\s*<button className="saltar" onClick=\{irAlContenido\}>/) // lo primero del Tab
+    expect(app).toMatch(/<div className=\{`app [^\n]*\}>\s*<Arriba /)
     expect(app).toMatch(/<main className="main" tabIndex=\{-1\}>/)
     expect(app).toMatch(/useFocoEnPantalla\(page\)/)
-    expect(read('apps/paila/ui/src/atajos.ts')).toMatch(/a\.closest\('\.side, \.palette'\)\) document\.querySelector<HTMLElement>\('main\.main'\)\?\.focus/)
+    expect(read('apps/paila/ui/src/atajos.ts')).toMatch(/a\.closest\('\.side, \.solapas, \.palette'\)\) document\.querySelector<HTMLElement>\('main\.main'\)\?\.focus/)
   })
 
   it('los renglones que se abren con un clic también se abren con Enter (Espacio, Discos, ZIP, Traer una lista, Armar un set)', () => {
@@ -60,9 +62,11 @@ describe('solo con teclado', () => {
 })
 
 describe('pantallas chicas', () => {
-  it('las herramientas ya no compiten con la Biblioteca en la barra: van en las pestañas, y «Tu música» muestra la Biblioteca abierta (01/11)', () => {
+  it('las herramientas no compiten con tu música en el costado: tres a mano, después de la música y las playlists, y las demás en «Todas»', () => {
     const s = read('apps/paila/ui/src/Sidebar.tsx')
-    expect(s).toContain('<Group id="biblioteca" title={T.biblioteca}')
+    expect(HERRAMIENTAS_A_MANO).toHaveLength(3)
+    const donde = ['{T.tuMusica}</h2>', 'item(NAV_PLAYLISTS', '{T.herramientas}</h2>', 'item(NAV_HERRAMIENTAS'].map((x) => s.indexOf(x))
+    expect(donde.every((x, i) => x > (donde[i - 1] ?? 0))).toBe(true)
     expect(s).not.toContain('NAV_GROUPS.filter')
   })
 
@@ -74,8 +78,11 @@ describe('pantallas chicas', () => {
   })
 
   it('en una ventana baja, el reproductor y las barras de arriba y abajo ocupan menos', () => {
-    const m = read('apps/paila/ui/src/styles/marco.css')
-    expect(m).toMatch(/@media \(max-height: 640px\) \{\s*\.app \{ grid-template-rows: 48px 40px minmax\(0, 1fr\) 54px 22px; \}/)
+    const t = read('packages/diseno/tokens.css'), alto = (css: string, k: string) => Number(new RegExp(`--${k}: (\\d+)px`).exec(css)![1])
+    const baja = /@media [^{]*max-height: \d+px[^{]*\{\s*:root[^{]*\{([^}]*--h-arriba[^}]*)\}/.exec(t)![1]
+    for (const k of ['h-arriba', 'h-abajo']) expect(alto(baja, k), k).toBeLessThan(alto(t, k))
+    // y el marco no tiene otra medida que esa, ni una barra más abajo
+    expect(read('apps/paila/ui/src/styles/ventana.css')).toContain('grid-template: var(--h-arriba) minmax(0, 1fr) var(--h-abajo) / var(--side-w) minmax(0, 1fr);')
   })
 })
 

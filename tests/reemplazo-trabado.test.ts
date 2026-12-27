@@ -54,3 +54,24 @@ describe('un reemplazo que falla con la copia nueva tomada por otro programa', (
     expect(openEntries(env.lib)).toBe(0)
   })
 })
+
+describe('un archivo de otro aparece donde iba la copia nueva, justo mientras se reemplaza', () => {
+  it.each([['con otra extensión: el original vuelve', 'nuevo.wav', 'a.wav', true], ['con el mismo nombre: el original queda en la papelera y se dice', 'nuevo.mp3', 'a.mp3', false]])('%s, y el ajeno no se pisa ni se borra', async (_n, archivo, nuevo, vuelve) => {
+    const env = await setup(), antes = fs.readFileSync(at(env, 'a.mp3')), cand = path.join(env.dir, archivo)
+    tono(880, cand)
+    const mover = fs.renameSync
+    // aparece apenas el original salió de su lugar: después de que PAILA miró que estaba libre
+    const espia = vi.spyOn(fs, 'renameSync').mockImplementationOnce((a, b) => { mover(a, b); fs.writeFileSync(at(env, nuevo), 'es de otro programa') })
+    const rep = new Replacer(env.lib.db, env.rootPath, ffprobe, ffmpeg)
+    const e = await rep.replace(env.lib.tracks()[0][0] as number, cand, { keepTags: false, keepCover: false, sameName: true }).catch((x: Error) => x) as Error
+    espia.mockRestore()
+    expect(e).toBeInstanceOf(Error)
+    expect(e.message).toContain(nuevo)
+    expect(fs.readFileSync(at(env, nuevo), 'utf8')).toBe('es de otro programa')
+    await recover(env.lib.db, { rootPath: env.rootPath, ffmpeg })
+    expect(fs.readFileSync(at(env, nuevo), 'utf8')).toBe('es de otro programa')
+    // el original está entero: en su lugar, o en la papelera si su lugar quedó ocupado
+    const enPapelera = fs.readdirSync(at(env, '_PAILA/papelera'), { recursive: true }).map(String).filter((p) => p.endsWith('a.mp3')).map((p) => at(env, `_PAILA/papelera/${p}`))
+    expect((vuelve ? fs.readFileSync(at(env, 'a.mp3')) : fs.readFileSync(enPapelera[0])).equals(antes)).toBe(true)
+  })
+})

@@ -93,7 +93,7 @@ describe('el historial se relee solo cuando cambió', () => {
     const ipc = fs.readFileSync('apps/napia/electron/ipc.ts', 'utf8')
     expect(ipc).toMatch(/frenada: tanda\.frenada, historial: vecesHistorial\(\), \.\.\.datos\(\) \}/)
     expect(ipc).toMatch(/registerDisco\(\{[^}]*onTanda: pushTanda, onTemas: \(\) => push\(\),/)
-    expect(ipc).toMatch(/try \{ sumarContando\(historialFile\(\), e\) \}/)
+    expect(ipc).toMatch(/if \(e\) terminoLista\(historialFile\(\), enlace, e, carpeta\)/); expect(fs.readFileSync('apps/napia/electron/historial.ts', 'utf8')).toMatch(/try \{ sumarContando\(archivo, e\) \}/)
     expect(ipc).not.toMatch(/sumarAlHistorial/)
     const app = fs.readFileSync('apps/napia/ui/src/App.tsx', 'utf8')
     expect(app).toMatch(/if \(hayQueReleerHistorial\(historialVisto, t\.historial\)\) \{ historialVisto = t\.historial; cargarHistorial\(\) \}/)
@@ -171,7 +171,7 @@ describe('Bajando, con la carpeta a medio bajar', () => {
     // la fila del que ya bajó no dice «Llegó»
     expect(html.match(/Bajado, falta revisar/g)).toHaveLength(2)
     expect(html).not.toMatch(/fila-estado[^>]*>(?:(?!fila-estado).)*Tema 1(?:(?!fila-estado).)*>Llegó</)
-    expect(contar(st(vivos).tracks)).toEqual({ curso: 1, espera: 3, revisar: 2, listo: 0, falta: 0 })
+    expect(contar(st(vivos).tracks)).toEqual({ curso: 1, espera: 3, revisar: 2, listo: 0, escuchar: 0, falta: 0 })
   })
   it('revisando: lo que pasa la revisión recién ahí cuenta en «llegaron»', () => {
     const html = pantalla(st([{ clave: 'los redondos|tema 3', estado: 'faltaRevisar' }, { clave: 'los redondos|tema 2', estado: 'trucho' }], ['los redondos|tema 1']), { llegaron: 1, truchos: 1, de: 6, fase: { tipo: 'revisando', va: 3, de: 3 } })
@@ -219,7 +219,7 @@ describe('lo bajado sin revisar no se cuenta como llegado en ningún lado', () =
     expect(s.tracks.map((t) => [t.title, t.state, !!t.faltaRevisar, t.percent])).toEqual([['Uno', 'bajado', false, null], ['Dos', 'bajado', true, 100], ['Tres', 'bajando', false, 42], ['Cuatro', 'espera', false, null], ['Cinco', 'espera', false, null]])
     expect(s.tracks[2]).toMatchObject({ bytes: 420, total: 1000, fuente: 'ana', format: 'flac' })
     expect(s.tracks[3].detail).toMatch(/trucha/)
-    expect(contar(s.tracks)).toEqual({ curso: 1, espera: 2, revisar: 1, listo: 1, falta: 0 })
+    expect(contar(s.tracks)).toEqual({ curso: 1, espera: 2, revisar: 1, listo: 1, escuchar: 0, falta: 0 })
   })
   it('para PAILA (el enlace): no es «llegó» ni suma a los bajados', async () => {
     const { armarEnlace, ultimoDe } = await import('@paila/core/sockseek/enlace-armar')

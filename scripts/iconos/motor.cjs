@@ -6,8 +6,8 @@ const fs = require('node:fs'), path = require('node:path')
 
 const RAIZ = path.resolve(__dirname, '../..')
 const PROGRAMAS = {
-  paila: { id: 'paila', nombre: 'PAILA', numero: 'N.º 1', color: '#ff9a3c', carpeta: path.join(RAIZ, 'apps/paila'), original: 'oreja-4-bastante.jpg', recorte: 'oreja-recorte.png' },
-  napia: { id: 'napia', nombre: 'NAPIA', numero: 'N.º 2', color: '#a78bfa', carpeta: path.join(RAIZ, 'apps/napia'), original: 'napia-nueva.jpg', recorte: 'napia-recorte.png' },
+  paila: { id: 'paila', nombre: 'PAILA', numero: 'N.º 1', color: '#ff8a1f', carpeta: path.join(RAIZ, 'apps/paila'), original: 'oreja-4-bastante.jpg', recorte: 'oreja-recorte.png' },
+  napia: { id: 'napia', nombre: 'NAPIA', numero: 'N.º 2', color: '#9b6bff', carpeta: path.join(RAIZ, 'apps/napia'), original: 'napia-nueva.jpg', recorte: 'napia-recorte.png' },
 }
 
 // Se arman siempre los dos juntos (que se vean hermanos); `solo` limita qué se escribe.

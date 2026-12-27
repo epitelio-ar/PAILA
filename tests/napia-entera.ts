@@ -6,15 +6,25 @@ import path from 'node:path'
 import { afterEach, vi } from 'vitest'
 import type { EntradaHistorial, NapiaList, NapiaOptions, RunStatus, TandaEstado } from '@paila/shared/napia'
 
-const deEntrada = vi.hoisted(() => ({ datos: '', env: {} as Record<string, string>, pedidos: new Map<string, (...a: unknown[]) => unknown>(), corridas: 0, romper: { tropiezos: false, limpiar: false }, fallas: [] as string[], ajustes: { leidos: true, cuando: [] as (() => void)[] } }))
+const deEntrada = vi.hoisted(() => ({ datos: '', fotoAlAvisar: '', env: {} as Record<string, string>, pedidos: new Map<string, (...a: unknown[]) => unknown>(), corridas: 0, romper: { tropiezos: false, limpiar: false }, revisar: null as null | ((f: string) => Promise<unknown>), fallas: [] as string[], ajustes: { leidos: true, cuando: [] as (() => void)[] } }))
 /** Lo que cada test le dice al sockseek de mentira y a lo inventado, y lo que quedó anotado. */
 export const guion = deEntrada
 const FALSO = path.join(__dirname, 'fixtures', 'sockseek-falso.mjs')
 vi.mock('electron', () => ({ app: { getVersion: () => '0.0.0', getPath: () => guion.datos, on: () => {} }, BrowserWindow: { getAllWindows: () => [] }, dialog: {}, shell: {}, ipcMain: { handle: () => {} }, utilityProcess: {} }))
 vi.mock('../apps/napia/electron/pedidos', () => ({ pedido: (canal: string, fn: (...a: unknown[]) => unknown) => { guion.pedidos.set(canal, fn) } }))
 vi.mock('../apps/napia/electron/notas', () => ({ registerNotas: () => {}, tropiezoNapia: () => {}, tropiezosDeLista: () => { if (guion.romper.tropiezos) throw new Error('no se pudo escribir') } }))
-vi.mock('../apps/napia/electron/calidad', () => ({ revisorDeCalidad: () => ({ revisar: null, cerrar: async () => {} }) }))
-vi.mock('../apps/napia/electron/enlace', () => ({ enlazarConPaila: () => ({ mirarDeNuevo: () => {}, termino: () => {} }) }))
+vi.mock('../apps/napia/electron/calidad', () => ({ revisorDeCalidad: () => ({ revisar: guion.revisar, cerrar: async () => {} }) }))
+// los avisos a PAILA, con su archivo de verdad; `fotoAlAvisar`: cómo quedan los datos si la PC se apaga justo antes de avisar
+vi.mock('../apps/napia/electron/enlace', async () => {
+  const { faltaSuFin, finesGuardados } = await import('@paila/core/sockseek/fines')
+  return { enlazarConPaila: () => {
+    const g = finesGuardados(guion.datos)
+    return { mirarDeNuevo: () => {}, sinAvisar: (e: EntradaHistorial | undefined) => faltaSuFin(g.leer(), e), termino: (f: object) => {
+      if (guion.fotoAlAvisar) { fs.cpSync(guion.datos, guion.fotoAlAvisar, { recursive: true }); guion.fotoAlAvisar = '' }
+      g.sumar([{ ...f, hora: Math.max(Date.now(), (g.leer().at(-1)?.hora ?? 0) + 1) } as never])
+    } }
+  } }
+})
 vi.mock('../apps/napia/electron/huellas', () => ({ huellaTuya: () => null, reconocer: async () => null }))
 vi.mock('../apps/napia/electron/puerto', () => ({ routerInfo: () => null, puertoDe: () => ({ abrir: async () => ({ a: { ok: false, motivo: 'sinRouter', detalle: '-', router: null }, red: { gateway: null, ipLocal: null }, compartida: false }), afuera: () => {} }) }))
 vi.mock('../apps/napia/electron/red', async () => { const { Presupuesto } = await import('@paila/core/sockseek/presupuesto'); return { miradoPara: () => null, registerRed: () => new Presupuesto() } })
@@ -40,7 +50,7 @@ vi.mock('../apps/napia/electron/correr', async () => {
 
 afterEach(() => {
   if (guion.datos) fs.rmSync(guion.datos, { recursive: true, force: true })
-  Object.assign(guion, { datos: '', env: {}, corridas: 0, romper: { tropiezos: false, limpiar: false }, fallas: [], ajustes: { leidos: true, cuando: [] } })
+  Object.assign(guion, { datos: '', fotoAlAvisar: '', env: {}, corridas: 0, revisar: null, romper: { tropiezos: false, limpiar: false }, fallas: [], ajustes: { leidos: true, cuando: [] } })
 })
 export const lista = (name: string, ...titulos: string[]): NapiaList => ({ name, source: 'x', skipped: [], tracks: titulos.map((title) => ({ artist: 'Virus', title, album: null, duration: null })) }) as unknown as NapiaList
 /** Abre NAPIA (otra vez, con lo que haya quedado en sus datos). */

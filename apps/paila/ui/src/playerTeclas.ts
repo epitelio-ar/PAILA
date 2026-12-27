@@ -33,7 +33,7 @@ export function useTeclasReproductor(t: TeclasReproductor) {
       const plain = !ctrl && !e.altKey
       const k = e.key
       const act = (fn: () => void) => { e.preventDefault(); fn() }
-      if (e.code === 'Space' && !ctrl && !e.altKey) { if (espacioEsDelControl(e.target)) return; act(() => { if (selected && selected !== t.suena()) onPlaySelected(); else toggle() }); return }
+      if (e.code === 'Space' && !ctrl && !e.altKey) { if (espacioEsDelControl(e.target)) return; act(() => { if (selected && selected !== t.suena() && !(expanded && t.suena() != null)) onPlaySelected(); else toggle() }); return } // en Escuchando pausa lo que suena: lo elegido en la tabla no está a la vista
       if (ctrl && !e.shiftKey && k === 'ArrowRight') return act(() => goNext(true))
       if (ctrl && !e.shiftKey && k === 'ArrowLeft') return act(goBack)
       if (ctrl && k === 'ArrowUp') return act(() => t.volumen(0.05))

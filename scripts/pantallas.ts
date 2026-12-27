@@ -12,22 +12,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { abrirApp, type App } from './conducir'
 import { copiaDeLaBase } from './captura.mjs'
+import { esElCorrido } from './corrido.mjs'
+import { PANTALLAS_DEL_MENU, irTocando } from './marco-app'
+import type { PageKey } from '../apps/paila/ui/src/nav'
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined }
 
-/** Las pantallas, por el `data-page` de la barra lateral (las de la Biblioteca, por el texto del renglón). */
-export const PANTALLAS: { clave: string; barra?: string; biblioteca?: string }[] = [
-  { clave: 'home', barra: 'home' }, { clave: 'escuchando', barra: 'escuchando' },
-  { clave: 'stats', barra: 'stats' }, { clave: 'space', barra: 'space' },
-  { clave: 'musica', biblioteca: 'Todo|All' },
-  { clave: 'tidy', barra: 'tidy' }, { clave: 'generos', barra: 'generos' }, { clave: 'dups', barra: 'dups' }, { clave: 'organize', barra: 'organize' },
-  { clave: 'albums', barra: 'albums' }, { clave: 'comprimidos', barra: 'comprimidos' }, { clave: 'tracklist', barra: 'tracklist' },
-  { clave: 'wishlist', barra: 'wishlist' }, { clave: 'inbox', barra: 'inbox' }, { clave: 'volumen', barra: 'volumen' }, { clave: 'silencios', barra: 'silencios' },
-  { clave: 'requests', barra: 'requests' }, { clave: 'folderpl', barra: 'folderpl' }, { clave: 'carry', barra: 'carry' },
-  { clave: 'rekordbox', barra: 'rekordbox' }, { clave: 'setbuilder', barra: 'setbuilder' }, { clave: 'separar', barra: 'separar' },
-  { clave: 'playlists', barra: 'playlists' }, { clave: 'history', barra: 'history' }, { clave: 'trash', barra: 'trash' }, { clave: 'settings', barra: 'settings' },
-]
+/** Las pantallas, en el orden del menú (scripts/marco-app.ts). */
+export const PANTALLAS: { clave: PageKey }[] = PANTALLAS_DEL_MENU.map((clave) => ({ clave }))
 
 /** Lo que se mide en la pantalla abierta (corre adentro de la ventana). */
 export const MEDIR = `(() => {
@@ -85,13 +78,7 @@ export function sinTraducir(texto: string): string[] {
   return [...new Set(texto.split('\n').map((l) => l.trim()).filter((l) => l.length > 2 && CASTELLANO.test(l) && !nombres.test(l)))]
 }
 
-async function ir(app: App, p: (typeof PANTALLAS)[number]) {
-  if (p.barra) return app.js<boolean>(`(() => { const b = document.querySelector('[data-page=${JSON.stringify(p.barra)}]'); if (!b) return false; b.click(); return true })()`)
-  // la Biblioteca arranca plegada: se abre su grupo primero
-  await app.js(`(() => { const t = [...document.querySelectorAll('.side-group-title')].find((b) => /^(Biblioteca|Library)$/i.test(b.textContent.trim())); if (t && !t.classList.contains('open')) t.click(); return 0 })()`)
-  await espera(200)
-  return app.js<boolean>(`(() => { const re = new RegExp('^(${p.biblioteca})'); const b = [...document.querySelectorAll('.side-item')].find((e) => re.test(e.querySelector('.side-label')?.textContent ?? '')); if (!b) return false; b.click(); return true })()`)
-}
+const ir = async (app: App, p: (typeof PANTALLAS)[number]) => (await irTocando(app, p.clave, 200)) != null
 
 /** Espera a que la pantalla quede quieta (el texto deja de cambiar) y devuelve cuánto tardó. Si la ventana no contesta, la da por congelada. */
 async function hastaQuieta(app: App, maxMs = 20_000) {
@@ -146,7 +133,7 @@ async function main() {
       for (const p of PANTALLAS.filter((x) => !saltar.includes(x.clave))) {
         const t0 = Date.now()
         const ok = await ir(app, p).catch(() => false)
-        if (!ok) { filas.push({ pantalla: p.clave, falta: true }); console.log(`${tam} ${p.clave}: no está en la barra`); continue }
+        if (!ok) { filas.push({ pantalla: p.clave, falta: true }); console.log(`${tam} ${p.clave}: no está en el menú`); continue }
         const q = await hastaQuieta(app)
         const m = await Promise.race([app.js<Record<string, unknown>>(MEDIR), espera(20_000).then(() => ({ congelada: true }))]) as Record<string, any>
         const { texto, ...resto } = m
@@ -164,4 +151,4 @@ async function main() {
   }
 }
 
-if (process.argv[1] && /pantallas(-[0-9a-f]+|-\d+)?\.m?[jt]s$/.test(process.argv[1])) await main()
+if (esElCorrido(import.meta.filename, 'pantallas.ts')) await main()

@@ -17,6 +17,7 @@ import { esMala, NOTA_DESDE_FABRICA, type NotaDesde } from '@paila/shared/nota-m
 import type { CollectionKind, HistoryDetailRow, HistoryEntry, HistoryUndoResult, RootInfo, StemsDestino, StemsHecho, StemsModo, StemsTema } from '@paila/shared/types'
 import { RESTO } from '@paila/shared/stems-nombres'
 import { borrarAjuste, guardarAjuste, leerAjuste } from '../datos/ajustes'
+import { fechaDeStat } from '../fecha-archivo'
 
 /** Nombres que PAILA escribe en tu disco: no se traducen. */
 export const STEMS_FOLDER = 'Acapellas e instrumentales (PAILA)'
@@ -71,7 +72,7 @@ export function logStem(db: Db, d: StemsData, abs: string) {
   let st: fs.Stats | null = null
   try { st = fs.statSync(abs) } catch { /* lo anota igual */ }
   db.prepare('INSERT INTO stems_made (batch, source_id, source_rel, part, root_id, rel, size, mtime, model, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(d.batch, d.sourceId, d.sourceRel, d.part, d.rootId, d.rel, st?.size ?? 0, st ? Math.round(st.mtimeMs) : 0, d.model ?? STEMS_MODEL_ID, new Date().toISOString())
+    .run(d.batch, d.sourceId, d.sourceRel, d.part, d.rootId, d.rel, st?.size ?? 0, st ? fechaDeStat(st) : 0, d.model ?? STEMS_MODEL_ID, new Date().toISOString())
 }
 
 /** Anota que un archivo separado ya volvió a la papelera de PAILA (deshacer). */

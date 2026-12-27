@@ -6,6 +6,7 @@ import { frenado, motivo } from '@paila/core/freno'
 import type { Library } from '@paila/core/library'
 import { dePaso } from '@paila/core/de-paso'
 import { spectroPieces } from '@paila/shared/trackinfo'
+import { fechaDeStat } from '@paila/core/fecha-archivo'
 // con el nombre y la forma del de Node, pero vigilado: uno colgado no se queda con un turno para siempre
 import { AVISA_CADA_CUADRO, ejecutarFfmpeg as execFile } from '@paila/core/sinavance'
 
@@ -154,7 +155,7 @@ async function playable(ffmpeg: string, cacheDir: string, id: number, f: TrackFi
 }
 
 /** Qué versión del archivo es (tamaño y fecha): va en la dirección que usa el reproductor, para saber si PAILA lo cambió mientras suena. */
-const versionDe = (st: fs.Stats) => `${st.size}-${Math.round(st.mtimeMs)}`
+const versionDe = (st: fs.Stats) => `${st.size}-${fechaDeStat(st)}`
 /** Dónde está ahora: ids negativos = archivos de afuera que se eligieron para escuchar; los demás, los de la base (o de paso: core/de-paso.ts). */
 const lugarDe = (lib: Pick<Library, 'trackPath'>, id: number, candidates?: Map<number, string>) => (id < 0 ? candidates?.get(id) : dePaso.get(id) ?? lib.trackPath(id)) ?? null
 /**

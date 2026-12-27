@@ -234,8 +234,9 @@ const CAMINOS: Record<string, [Quien, number]> = {
   'apps/paila/electron/ipc/albums.ts › gain:stage': ['persona', 1],        // Volumen parejo
   'apps/paila/electron/ipc/recortar.ts › recortar:pasar': ['persona', 1],  // Recortar silencios
   'apps/paila/electron/ipc/llevar.ts › dj:export': ['persona', 1],         // Llevar a Serato: las marcas en los archivos
-  'apps/paila/electron/ipc/aplicar.ts › propuestas:repetidos': ['persona', 1], // Duplicados
-  'apps/paila/electron/ipc/aplicar.ts › propuestas:mover': ['persona', 1],     // Organizar
+  'packages/core/repetidos-guardados.ts › sumarRepetidos': ['persona', 1], // Duplicados, «Sumar» (lo llama ipc/aplicar.ts)
+  'packages/core/carpetas-cuenta.ts › sumarCarpetas': ['persona', 1],        // Carpetas, «Sumar» (lo llama ipc/aplicar.ts)
+  'packages/core/mover-al-dia.ts › moverAOtroLugar': ['persona', 1],         // lo que ya había elegido mover, con el lugar de ahora: no suma nada nuevo
   'packages/core/trackid-aceptar.ts › aceptarNombres': ['persona', 1],     // Sets: acepta los nombres reconocidos
   'packages/core/trackid-aceptar.ts › aceptarComentario': ['persona', 1],  // Sets: el tracklist al comentario
   'packages/core/otra-cancion.ts › armar': ['persona', 1],                 // la corrección de «otra canción» (se corre a pedido)

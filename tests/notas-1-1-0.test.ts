@@ -6,9 +6,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { enCadaIdioma, ponerIdioma } from '@paila/shared/idioma'
-import type { EstadoColeccion, GrupoCuenta, GrupoEstado } from '@paila/shared/types'
+import type { EstadoColeccion, GrupoCuenta, GrupoEstado, ScanStatus } from '@paila/shared/types'
 import { idsDeGrilla, nombreDeGrilla } from '@paila/core/gridrun'
 import { nombreUnidad, unidadesConRekordbox } from '@paila/core/unidades-rekordbox'
+import { avanceAnalisis } from '../apps/paila/ui/src/avanceAnalisis'
 import { alDia, juntarNombres, renglones, siguiente } from '../apps/paila/ui/src/Estado.lista'
 import { elegido, pedidoDe, valorSelect } from '../apps/paila/ui/src/RekordboxPro'
 import { T as TG } from '../apps/paila/ui/src/grilla.textos'
@@ -97,24 +98,26 @@ const estado = (grupos: Partial<Record<GrupoEstado, GrupoCuenta>> = {}, o: Parti
   grupos: { repetidos: g(0), internet: g(0), nombres: g(0), tapas: g(0), carpetas: g(0), sonido: g(0), ...grupos }, ...o,
 }) as EstadoColeccion
 
+const va = (van: number, de: number) => avanceAnalisis({ job: 'analysis', running: true, paused: false, probed: van, toProbe: de } as ScanStatus)
+
 describe('3. ningún «listo» con trabajo pendiente en «Cómo está tu colección»', () => {
-  it('con el análisis andando («15 de 16» arriba), Análisis dice cuántos le faltan, no «listo»', () => {
-    const r = renglones(estado(), { analizando: 1 })
-    expect(r[0]).toMatchObject({ clave: 'escuchar', como: 'espera', texto: 'analizando 1 tema nuevo' })
-    expect(renglones(estado(), { analizando: 15 })[0].texto).toBe('analizando 15 temas nuevos')
-    // la primera escucha de una biblioteca: el avance de verdad
-    expect(renglones(estado({}, { escuchados: 1200 }), { analizando: 1911 })[0].texto).toBe('analizando: 1.200 de 3.111 temas')
+  it('con el análisis andando («15 de 16» arriba), Análisis dice por dónde va, no «listo»', () => {
+    const r = renglones(estado(), { analizando: va(15, 16) })
+    expect(r[0]).toMatchObject({ clave: 'escuchar', como: 'espera', texto: 'analizando: 15 de 16 temas' })
+    // la primera escucha de una biblioteca: el mismo avance que la tira, no lo último que se contó
+    expect(renglones(estado({}, { escuchados: 1200 }), { analizando: va(300, 1911) })[0].texto).toBe('analizando: 300 de 1.911 temas')
+    expect(renglones(estado(), { analizando: va(0, 0) })[0].texto).toBe('analizando…')
   })
   it('sin el análisis andando, «listo» solo si no falta ninguno; si falta alguno, el número de verdad', () => {
     expect(renglones(estado({}, { escuchados: 3111 }))[0]).toMatchObject({ como: 'hecho', texto: 'listo' })
     expect(renglones(estado())[0]).toMatchObject({ como: 'falta', texto: '3.110 de 3.111 temas · falta escuchar 1' }) // sin tilde: falta uno
   })
   it('Duplicados y Sonido salen de lo escuchado: con el análisis andando, su «0» es «por ahora»', () => {
-    const r = renglones(estado(), { analizando: 1 })
+    const r = renglones(estado(), { analizando: va(15, 16) })
     expect(r.find((x) => x.clave === 'repetidos')).toMatchObject({ como: 'espera', texto: 'sin duplicados por ahora: falta escuchar 1 tema' })
     expect(r.find((x) => x.clave === 'sonido')).toMatchObject({ como: 'espera', texto: 'nada suena mal por ahora: falta escuchar 1 tema' })
     // con algo para hacer se dice el número de siempre (no es un «listo»)
-    expect(renglones(estado({ sonido: g(915) }), { analizando: 1 }).find((x) => x.clave === 'sonido')).toMatchObject({ como: 'falta', texto: '915 temas suenan peor de lo que podrían' })
+    expect(renglones(estado({ sonido: g(915) }), { analizando: va(15, 16) }).find((x) => x.clave === 'sonido')).toMatchObject({ como: 'falta', texto: '915 temas suenan peor de lo que podrían' })
   })
   it('Tapas, Nombres y tags, Duplicados y Carpetas: con su trabajo andando dicen qué hacen, no «todas puestas»', () => {
     const r = renglones(estado(), { grupos: { tapas: 'buscando tapas…', internet: 'buscando en internet…', carpetas: 'aplicando cambios…' } })
@@ -126,23 +129,25 @@ describe('3. ningún «listo» con trabajo pendiente en «Cómo está tu colecci
   })
   it('«Está todo al día» solo sin nada andando ni contándose; el botón «Seguir» no cambia', () => {
     expect(alDia(renglones(estado({}, { escuchados: 3111 })))).toBe(true)
-    expect(alDia(renglones(estado(), { analizando: 1 }))).toBe(false)
+    expect(alDia(renglones(estado(), { analizando: va(15, 16) }))).toBe(false)
     expect(alDia(renglones(estado(), { grupos: { tapas: 'buscando tapas…' } }))).toBe(false)
     expect(alDia(renglones(estado({ tapas: g(null, { espera: 'calculando' }) })))).toBe(false)
-    expect(siguiente(renglones(estado({ carpetas: g(24) }), { analizando: 1 }))!.clave).toBe('carpetas')
+    expect(siguiente(renglones(estado({ carpetas: g(24) }), { analizando: va(15, 16) }))!.clave).toBe('carpetas')
     expect(ui('Estado.tsx')).toContain('{!sig && alDia(lista) && <div className="estado-pie">')
   })
-  it('Estado.tsx lo arma con la barra de arriba y los trabajos en curso; el Inicio le pasa la barra', () => {
-    const e = ui('Estado.tsx')
-    expect(e).toContain("const analizando = scan?.running && scan.job === 'analysis' && !scan.paused ? Math.max(0, scan.toProbe - scan.probed) : null")
+  it('se arma con la tira de arriba y los trabajos en curso, igual para el Inicio y para la columna de Arreglar', () => {
+    const e = ui('hooks/useTrabajando.ts')
+    expect(e).toContain('analizando: avanceAnalisis(scan)')
+    for (const f of ['Estado.tsx', 'ColumnaArreglar.tsx']) expect(ui(f)).toContain('useTrabajando(scan)')
+    expect(ui('App.tsx')).toMatch(/<ColumnaArreglar [^>]*scan=\{s\} /)
     for (const k of ['covers', 'names', 'mb', 'dups', 'apply', 'inbox']) expect(e).toContain(`useJob('${k}')`)
     expect(ui('Home.tsx')).toMatch(/<Estado [^>]*scan=\{scan\} \/>/)
   })
   it('lo que se dice mientras está en los dos idiomas', () => {
     ponerIdioma('en')
     try {
-      expect(renglones(estado(), { analizando: 1 })[0].texto).toBe('analyzing 1 new track')
-      expect(renglones(estado(), { analizando: 2 }).find((x) => x.clave === 'repetidos')!.texto).toBe('no duplicates so far: 2 tracks still to listen to')
+      expect(renglones(estado(), { analizando: va(15, 16) })[0].texto).toBe('analyzing: 15 of 16 tracks')
+      expect(renglones(estado(), { analizando: va(14, 16) }).find((x) => x.clave === 'repetidos')!.texto).toBe('no duplicates so far: 2 tracks still to listen to')
     } finally { ponerIdioma('es') }
   })
 })

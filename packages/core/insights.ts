@@ -2,7 +2,7 @@
 import type { AnalysisDetail, AnalysisInsights, Grade } from '@paila/shared/types'
 import { soundStyle } from './analysis/effnet'
 import { visible, type Db } from './db'
-import { ANALYSIS_COUNT, ANALYSIS_VERSION, MISSING_PRINTS } from './queue'
+import { ANALYSIS_COUNT, ANALYSIS_VERSION, MISSING_PRINTS, VIGENTE } from './queue'
 import { DJ_VERSION, MISSING_QUALITY, QUALITY_VERSION } from './reanalysis'
 import { MISSING_PRECISE, PRECISE_VERSION } from './precise'
 
@@ -17,10 +17,10 @@ export function insights(db: Db): AnalysisInsights {
   const q = <T>(sql: string, ...p: (string | number)[]) => db.prepare(sql).all(...p) as unknown as T[]
   const one = <T>(sql: string, ...p: (string | number)[]) => q<T>(sql, ...p)[0]
   const since = new Date(Date.now() - 5 * 60_000).toISOString()
-  // total: lo que se puede analizar · done: con análisis vigente · recentN: analizados en los últimos 5 minutos ·
+  // total: lo que se puede analizar · done: con análisis vigente (total - done = pendingAnalysis sin los samples) · recentN: analizados en los últimos 5 minutos ·
   // prints: analizados sin huellas (lo mismo que pendingPrints) · quality: con la calidad de un motor viejo (pendingQuality)
   const c = one<{ total: number | null; done: number | null; recentN: number | null; prints: number | null; quality: number | null; precise: number | null }>(
-    `SELECT SUM(f.error IS NULL) total, SUM(a.version >= ?1) done, SUM(a.analyzed_at > ?2) recentN, SUM(${numbered(MISSING_PRINTS, 1)}) prints,
+    `SELECT SUM(f.error IS NULL) total, SUM(f.error IS NULL AND ${numbered(VIGENTE, 1)}) done, SUM(a.analyzed_at > ?2) recentN, SUM(${numbered(MISSING_PRINTS, 1)}) prints,
        SUM(${MISSING_QUALITY.replace('?2', '?3').replace('?3)', '?4)')}) quality,
        SUM(${MISSING_PRECISE.replace('?3', '?5').replace('?2', '?4')}) precise
      FROM files f LEFT JOIN ${ANALYSIS_COUNT} ON a.file_id = f.id WHERE f.kind != 'produccion' AND ${visible('f')}`, ANALYSIS_VERSION, since, QUALITY_VERSION, DJ_VERSION, PRECISE_VERSION)

@@ -15,7 +15,7 @@ html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; }
 body { background: radial-gradient(circle at 28% 50%, #2a1d12 0%, #17120e 55%, #0e0b08 100%); color: #f3e9d6;
   font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; display: flex; align-items: center; }
 .oreja { width: 400px; height: 400px; margin: 0 40px 0 90px; filter: drop-shadow(10px 12px 0 #000); }
-h1 { font: 196px/0.9 Anton, Impact, sans-serif; color: #ff9a3c; margin: 0; letter-spacing: .01em; text-shadow: 7px 7px 0 #000; }
+h1 { font: 196px/0.9 Anton, Impact, sans-serif; color: #ff8a1f; margin: 0; letter-spacing: .01em; text-shadow: 7px 7px 0 #000; }
 p { font-size: 38px; line-height: 1.25; margin: 22px 0 0; max-width: 640px; }
 .chico { font-size: 25px; color: #c4b49c; margin-top: 26px; }
 .notas { display: flex; gap: 10px; margin-top: 30px; }

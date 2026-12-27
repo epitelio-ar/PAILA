@@ -91,7 +91,7 @@ export function GrillaEstado({ id, nombre, vista, total, ancho, time, bajoCanvas
   // con la grilla variable, el BPM del compás que está sonando (como el de arriba de la onda en Rekordbox)
   const ahora = vista.grilla?.variable && time != null && time > 0 ? bpmEn(vista.grilla.tramos, time) : null
   if (!vista.grilla) return (
-    <div className="grilla-estado small muted">{T.sinGrillaTema} <CalcularEste id={id} nombre={nombre} /> <CalcularFaltan /></div>
+    <div className="grilla-estado small muted">{vista.corto ? T.muyCorto : <>{T.sinGrillaTema} <CalcularEste id={id} nombre={nombre} /> <CalcularFaltan /></>}</div>
   )
   const f = fuerzaMinima(gs, 0, total, ancho, 5)
   return (
@@ -112,7 +112,7 @@ export function FichaGrilla({ id, nombre }: { id: number; nombre?: string }) {
   return (
     <div><dt><span title={T.queEs}>{T.grilla} <span className="info">ⓘ</span></span></dt>
       <dd>{v.grilla ? <>{textoGrilla(v.grilla)}{v.grilla.eleccion ? <div className="small"><Eleccion g={v.grilla} /></div> : <div className="muted small">{T.seGuarda}</div>}<div><BotonVerGrilla id={id} desde={v.grilla.tramos[0]?.start ?? 0} /></div></>
-        : <>{T.faltaFicha}<div className="grilla-calcular"><CalcularEste id={id} nombre={nombre} /> <CalcularFaltan /></div></>}</dd>
+        : v.corto ? <>{T.faltaFicha}<div className="muted small">{T.muyCorto}</div></> : <>{T.faltaFicha}<div className="grilla-calcular"><CalcularEste id={id} nombre={nombre} /> <CalcularFaltan /></div></>}</dd>
     </div>
   )
 }
@@ -131,13 +131,13 @@ export function CalcularEste({ id, nombre }: { id: number; nombre?: string }) {
   const corriendo = job?.running ?? false
   const [pedido, setPedido] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => { if (!corriendo) setPedido(false) }, [corriendo])
   const calcular = async () => {
     setError(null); setPedido(true)
-    try { await window.paila.gridRun(grillaDeUnTema(id, nombre), false, false) } catch (e) { setError((e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')); setPedido(false) }
+    try { await window.paila.gridRun(grillaDeUnTema(id, nombre), false, false) } catch (e) { setError((e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')) }
+    setPedido(false) // contesta al terminar, también si no había nada para calcular
   }
   return (<>
-    <Boton variant="ghost" size="sm" disabled={corriendo} onClick={calcular} title={corriendo && !pedido ? T.otraTanda : T.calcularEsteTip}>{pedido ? T.calculandoEste : T.calcularEste}</Boton>
+    <Boton variant="ghost" size="sm" disabled={corriendo || pedido} onClick={calcular} title={corriendo && !pedido ? T.otraTanda : T.calcularEsteTip}>{pedido ? T.calculandoEste : T.calcularEste}</Boton>
     {error && <span className="error small"> {error}</span>}
   </>)
 }
@@ -145,9 +145,8 @@ export function CalcularEste({ id, nombre }: { id: number; nombre?: string }) {
 /** El pedido de la grilla de un tema solo (con su nombre para el título de la tanda). */
 export const grillaDeUnTema = (id: number, nombre?: string): GridTarget => ({ ids: [id], nombre: nombre?.trim() || T.esteTema })
 
-/** La celda de la columna «Grilla» de Tu música: recta, variable o «Falta» (en los que «Grilla y cues» puede calcular). */
-export const celdaGrilla = (t: Track) => t.grid ? <span title={t.grid === 'v' ? T.variableTip : T.rectaTip}>{t.grid === 'v' ? T.variable : T.recta}</span>
-  : t.kind === 'musica' && !t.error && !t.missing && (t.duration ?? 0) >= 20 ? <span className="muted" title={T.faltaTip}>{T.falta}</span> : null
+/** La celda de la columna «Grilla» de Tu música: recta o variable; sin grilla, vacía (D242). */
+export const celdaGrilla = (t: Track) => t.grid ? <span title={t.grid === 'v' ? T.variableTip : T.rectaTip}>{t.grid === 'v' ? T.variable : T.recta}</span> : null
 
 /** «Grilla» (13/12) se suma una sola vez, al lado del BPM, también a las columnas elegidas a mano (y queda guardada). */
 export function conGrilla(v: SortKey[]): SortKey[] {

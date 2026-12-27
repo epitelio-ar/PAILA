@@ -26,7 +26,7 @@ describe('lo que te falta: el mismo número arriba, en los discos y en lo que se
   const poner = (key: string, s: string) => db.prepare('UPDATE wanted SET status = ? WHERE id = ?').run(s, Number(key.slice(1)))
   const sonido = async (discos: DiscoSegunInternet[]) => {
     registerSonido({ lib: { db }, wanted, userData: dir, send: () => {} } as unknown as Ctx, {
-      flow: {} as never, carpeta: () => null, bandeja: () => ({ queue: 0, folder: null }) as never, lista: async () => null, resultados: () => [], wanted: () => wanted.list(), discosFaltan: async () => discosQueFaltan(db, discos),
+      flow: {} as never, carpeta: () => null, bandeja: () => ({ queue: 0, folder: null }) as never, lista: async () => null, resultados: () => [], pasan: () => 0, wanted: () => wanted.list(), discosFaltan: async () => discosQueFaltan(db, discos),
     })
     return (await ipc.pedidos.get('sonido:resumen')!()) as ResumenSonido
   }

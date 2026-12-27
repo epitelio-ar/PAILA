@@ -2,9 +2,11 @@
 // motor mismo (`runMovesAsync`: organizar, papelera, restaurar, limpieza, Bandeja); escribir y reemplazar traen su propio
 // "hacer" y el motor pone los chequeos y la verificación de la copia (ver replace.ts y changes-write.ts).
 import fs from 'node:fs'
+import path from 'node:path'
 import type { Db } from '../db'
 import { OpJournal } from '../journal'
-import { moveNoClobber, moverSeguro } from '../safefs'
+import { existsExact, moveNoClobber, moverSeguro } from '../safefs'
+import { crearCarpetas, sacarVacia, sinEntrada } from '../carpetas-creadas'
 import { T as C, absOf, precheck, sameFile, type CheckDeps } from './checks'
 import type { RunResult, Step } from './types'
 import { textos } from '@paila/shared/idioma'
@@ -19,6 +21,10 @@ const T = textos({
 export interface MoveDeps<D> extends CheckDeps {
   /** Lo que se guarda en la base cuando el paso terminó (va en la misma transacción que borra la anotación del diario). */
   annotate: (step: Step<D>) => void
+  /** Las carpetas que este paso creó en el disco (rutas completas; vacío si no hizo falta ninguna): se anotan en esa misma transacción. */
+  creo?: (step: Step<D>, carpetas: string[]) => void
+  /** Lo último antes de mover ESE archivo: si devuelve un motivo, no se toca y falla con eso (core/la-que-queda.ts). */
+  antes?: (step: Step<D>, abs: string) => string | null
   /** Algo para hacer después de confirmar (sacar carpetas vacías). */
   after?: (step: Step<D>) => void
 }
@@ -79,25 +85,36 @@ function moveStep<D>(journal: OpJournal, step: Step<D>, deps: MoveDeps<D>, res: 
     if (!a || !b) throw new Error(C.sinDisco)
     if (!fs.existsSync(a)) throw new Error(step.missing ?? C.noEsta)
     if (fs.existsSync(b) && !sameFile(a, b)) throw new Error(step.taken ?? T.ocupado)
+    const noVa = deps.antes?.(step, a)
+    if (noVa) throw new Error(noVa)
     const size = fs.statSync(a).size
     const jid = journal.begin({ op: step.op, rootId: step.rootId, fileId: step.fileId, src: step.src, dst: step.dst, data: step.data })
+    // la carpeta de música pudo irse recién (la renombraron, se cortó la red): sin esto, PAILA la volvía a crear, vacía
+    const raiz = step.rootId != null ? deps.rootPath(step.rootId) : null
+    if (raiz && !fs.existsSync(raiz)) { journal.drop(jid); throw new Error(C.sinDisco) }
+    const creadas = crearCarpetas(path.dirname(b))
     // a otro disco (la Bandeja en otro disco que su carpeta de trabajo): copia, compara el contenido y recién ahí saca el original
-    try { moverSeguro(a, b) } catch (e) { journal.drop(jid); throw e }
+    try { moverSeguro(a, b) } catch (e) {
+      // no se pudo: las carpetas que se crearon para él se sacan, de la más adentro a la de afuera
+      for (const d of creadas.reverse()) if (sacarVacia(d) !== 'sacada') break
+      journal.drop(jid)
+      throw sinEntrada(path.dirname(b)) ? new Error(C.sinDisco, { cause: e }) : e
+    }
     // verificar: llegó con el mismo tamaño y no quedó también en el origen
     let ok = false
     try { ok = fs.statSync(b).size === size && (sameFile(a, b) || !fs.existsSync(a)) } catch { /* no llegó */ }
     if (!ok) {
-      try { if (fs.existsSync(b) && !fs.existsSync(a)) moveNoClobber(b, a) } catch { /* lo resuelve la recuperación */ }
-      if (fs.existsSync(a) && !fs.existsSync(b)) journal.drop(jid)
+      try { if (existsExact(b) && !existsExact(a)) moveNoClobber(b, a) } catch { /* lo resuelve la recuperación */ }
+      if (existsExact(a) && !existsExact(b)) journal.drop(jid)
       throw new Error(T.noEntero)
     }
     // anotarlo en la base; si la base no lo acepta, el archivo vuelve a donde estaba: disco y base nunca quedan distintos (pasó el
     // 01/11 con 11 temas: movidos en el disco y la base todavía en el lugar de antes)
-    try { journal.done(jid, () => deps.annotate(step)) } catch (e) {
+    try { journal.done(jid, () => { deps.annotate(step); deps.creo?.(step, creadas) }) } catch (e) {
       // un corte (se cerró PAILA, se apagó la compu) lo termina la recuperación al abrir; esto es solo para cuando la base lo rechaza
       if ((e as { code?: string }).code !== 'ERR_SQLITE_ERROR') throw e
       let volvio = false
-      try { if (!sameFile(a, b) && fs.existsSync(b) && !fs.existsSync(a)) { moveNoClobber(b, a); volvio = true } } catch { /* queda para la recuperación al abrir */ }
+      try { if (existsExact(b) && !existsExact(a)) { moveNoClobber(b, a); volvio = true } } catch { /* queda para la recuperación al abrir */ }
       if (volvio) journal.drop(jid)
       throw new Error((volvio ? T.noSeAnoto : T.noSeAnotoQueda)((e as Error).message))
     }

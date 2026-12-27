@@ -21,7 +21,7 @@ describe('la cuenta de un Aplicar', () => {
     c.marcar('yaEstaban', [7])
     c.marcar('cambiaron', [8])
     const r = c.cerrar([2, 3, 4, 5, 8].map((id) => ({ id })), false)
-    expect(r).toEqual({ pedidos: 10, aplicados: 1, fallaron: 1, yaNoVan: 1, cambiaron: 3, destildados: 1, sinTocar: 0, conSuTema: 1, yaEstaban: 1, sinExplicar: 1 })
+    expect(r).toEqual({ pedidos: 10, aplicados: 1, fallaron: 1, yaNoVan: 1, cambiaron: 3, destildados: 1, sinTocar: 0, conSuTema: 1, yaEstaban: 1, sobraron: 0, sinExplicar: 1 })
     expect(suma(r)).toBe(r.pedidos)
   })
   it('lo que sigue en la lista sin motivo es «sin tocar» solo si se canceló; si no, queda sin explicar', () => {

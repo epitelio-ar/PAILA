@@ -1,10 +1,10 @@
 // Los textos de los grupos y de "Para decidir vos" en Ordenar, en castellano y en inglés (ver @paila/shared/idioma).
-import { cant, textos } from '@paila/shared/idioma'
+import { cant, num, textos } from '@paila/shared/idioma'
 
 export const T = textos({
   rep: { es: 'Duplicados', en: 'Duplicates' },
-  repDice: { es: 'Copias de más del mismo tema: van a la papelera y se queda la mejor.', en: 'Extra copies of the same track: they go to the trash and the best one stays.' },
-  repTip: { es: 'Solo lo comprobado: el mismo archivo, el mismo audio o el mismo sonido. Lo que se parece solo por el nombre va a Para decidir vos. Lo que va a la papelera de PAILA se puede restaurar, salvo que lo borres definitivo.', en: 'Only what is confirmed: the same file, the same audio or the same sound. What only looks alike by name goes to For you to decide. What goes to PAILA’s trash can be restored, unless you delete it for good.' },
+  repDice: { es: 'Copias de más del mismo tema: van a la papelera.', en: 'Extra copies of the same track: they go to the trash.' },
+  repTip: { es: 'PAILA suma sola solo las copias idénticas (el mismo archivo o el mismo audio exacto). Lo que suena igual o se parece va a Para decidir vos. Lo que va a la papelera de PAILA se puede restaurar, salvo que lo borres definitivo.', en: 'PAILA adds on its own only identical copies (the same file or the exact same audio). What sounds the same or looks alike goes to For you to decide. What goes to PAILA’s trash can be restored, unless you delete it for good.' },
   nom: { es: 'Nombres y datos', en: 'Names and info' },
   nomDice: { es: 'Artista, título, disco y año bien escritos, según tus reglas.', en: 'Artist, title, album and year spelled right, by your rules.' },
   nomTip: { es: 'Lo que cambia son los datos que van adentro del archivo (los tags) y su nombre. Lo que escribiste a mano no se pisa. Un BPM o un tono que no puede ser (0, «?») se borra del tag: PAILA no escribe otro.', en: 'What changes is the info inside the file (the tags) and its name. What you typed by hand is never overwritten. A BPM or key that cannot be right (0, "?") is removed from the tag: PAILA does not write another one.' },
@@ -15,7 +15,9 @@ export const T = textos({
   tapDice: { es: 'La imagen del disco, adentro de cada tema y en su carpeta.', en: 'The album image, inside each track and in its folder.' },
   tapTip: { es: 'Se pone después de mover: la tapa va a la carpeta nueva.', en: 'It is set after moving: the cover goes to the new folder.' },
   mov: { es: 'A su carpeta', en: 'Into its folder' },
-  movDice: { es: 'Cada tema a la carpeta que le toca, con los nombres que va a tener.', en: 'Each track to the folder it belongs in, with the names it will have.' },
+  movDice: { es: 'Cada tema a la carpeta que le toca, contando los nombres nuevos y las copias que se van de esta lista.', en: 'Each track to the folder it belongs in, counting the new names and the copies that go away in this list.' },
+  // con las dos cosas, cuántos de cada una: las mismas palabras que Carpetas y el Inicio
+  movPartes: { es: (m: number, r: number) => `${num(m)} a otra carpeta y ${num(r)} solo ${r === 1 ? 'cambia' : 'cambian'} de nombre, según cómo van a quedar los nombres.`, en: (m: number, r: number) => `${num(m)} to another folder and ${num(r)} only ${r === 1 ? 'gets' : 'get'} a new name, based on how the names will end up.` },
   movTip: { es: 'Se calcula sobre cómo van a quedar los nombres: si destildás un cambio de nombre, su carpeta se recalcula sola.', en: 'It is worked out from how the names will end up: if you untick a name change, its folder is recalculated on its own.' },
   movNoTocar: { es: 'Elegiste no tocar tus carpetas: nada se mueve.', en: 'You chose not to touch your folders: nothing moves.' },
   carpetaPrincipal: { es: (c: string) => `Carpeta principal: ${c}`, en: (c: string) => `Main folder: ${c}` },
@@ -53,18 +55,16 @@ export const T = textos({
   // para decidir vos
   decidir: { es: (k: number) => `Para decidir vos (${k})`, en: (k: number) => `For you to decide (${k})` },
   decidirDice: { es: 'PAILA no está segura: estos no se tocan hasta que elijas.', en: "PAILA isn't sure: these aren't touched until you choose." },
-  parTitulo: { es: '¿Son el mismo tema?', en: 'Are they the same track?' },
+  decidirMas: { es: (k: number) => `Hay ${num(k)} más: aparecen a medida que decidís estos.`, en: (k: number) => `There are ${num(k)} more: they show up as you decide these.` },
   paresTitulo: { es: (k: number) => `Parecen el mismo tema (${k})`, en: (k: number) => `They look like the same track (${k})` },
-  paresDice: { es: 'Se parecen por el nombre o la duración, pero el sonido no alcanza para confirmarlo: escuchalos y elegí. Si te quedás con uno, el otro va a la papelera. Si son distintos, quedan los dos.', en: "They look alike by name or length, but the sound isn't enough to confirm it: listen and choose. If you keep one, the other goes to the trash. If they're different, both stay." },
-  todosMejor: { es: (k: number) => `Quedarme con el mejor en los ${k}`, en: (k: number) => `Keep the best one in all ${k}` },
-  elMejor: { es: 'el mejor', en: 'the best' },
-  elMejorTip: { es: 'El que PAILA se quedaría: mejor calidad y nombre más completo.', en: 'The one PAILA would keep: better quality and a fuller name.' },
+  paresDice: { es: 'Escuchalos y elegí. Si te quedás con uno, los demás van a la papelera; si no, quedan todos.', en: 'Listen and choose. If you keep one, the rest go to the trash; if not, they all stay.' },
   choquesTitulo: { es: (k: number) => `Irían al mismo lugar (${k})`, en: (k: number) => `They would go to the same place (${k})` },
   choquesDice: { es: 'Dos temas distintos terminarían con el mismo nombre en la misma carpeta.', en: 'Two different tracks would end up with the same name in the same folder.' },
-  quienesTitulo: { es: (k: number) => `Sin artista o sin título (${k})`, en: (k: number) => `No artist or no title (${k})` },
+  quienesTitulo: { es: (k: number) => `¿Qué tema es? El nombre no lo dice (${num(k)})`, en: (k: number) => `Which track is it? The name doesn't say (${num(k)})` },
   quedarme: { es: 'Quedarme con este', en: 'Keep this one' },
   quedarmeTip: { es: 'El otro va a la papelera de PAILA cuando apretás Aplicar. Se puede restaurar desde ahí, salvo que lo borres definitivo.', en: 'The other one goes to PAILA’s trash when you press Apply. You can restore it from there, unless you delete it for good.' },
-  sonDistintos: { es: 'Son distintos', en: "They're different" },
+  quedarmeVarios: { es: 'Los demás van a la papelera de PAILA cuando apretás Aplicar. Se pueden restaurar desde ahí, salvo que los borres definitivo.', en: 'The rest go to PAILA’s trash when you press Apply. You can restore them from there, unless you delete them for good.' },
+  sonDistintos: { es: (k: number): string => (k === 2 ? 'Dejar los dos' : `Dejar los ${k}`), en: (k: number): string => (k === 2 ? 'Keep both' : `Keep all ${k}`) },
   choqueTitulo: { es: (d: string) => `Estos dos irían al mismo lugar: ${d}`, en: (d: string) => `These two would go to the same place: ${d}` },
   choqueDice: { es: 'Ninguno se mueve hasta que elijas. Si te quedás con uno, el otro va a la papelera.', en: 'Neither moves until you choose. If you keep one, the other goes to the trash.' },
   losDos: { es: 'Los dos, con "(2)"', en: 'Both, with "(2)"' },

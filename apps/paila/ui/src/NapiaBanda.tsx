@@ -5,8 +5,10 @@ import { artistaYTitulo } from '@paila/shared/nombre-tema'
 import { useEffect, useState } from 'react'
 import type { EstadoNapia } from '@paila/shared/types'
 import { Aviso, Barra, Boton, Info, Pildora } from '@paila/diseno'
+import { fraseDeAntes, fraseEscuchar } from '@paila/shared/napia-en-curso'
 import { cant, textos } from '@paila/shared/idioma'
 import { n } from './format'
+import { BotonEscanear } from './escanear'
 import { avisarError } from './toast'
 
 const T = textos({
@@ -35,8 +37,8 @@ const T = textos({
   },
   enEspera: { es: (k: number) => `y ${cant(k, 'lista espera', 'listas esperan')} después`, en: (k: number) => `and ${cant(k, 'list waits', 'lists wait')} after` },
   termino: {
-    es: (l: string, b: number, f: number) => `NAPIA terminó «${l}»: ${b ? cant(b, 'tema llegó', 'temas llegaron') : 'no llegó ninguno'}${f ? `, ${cant(f, 'no se consiguió', 'no se consiguieron')} (siguen en la lista)` : ''}.`,
-    en: (l: string, b: number, f: number) => `NAPIA finished «${l}»: ${b ? `${n(b)} arrived` : 'nothing arrived'}${f ? `, ${n(f)} couldn't be found (still on the list)` : ''}.`,
+    es: (l: string, b: number, f: number, e = 0, a = '') => `NAPIA terminó «${l}»: ${[b || !e ? (b ? cant(b, 'tema llegó', 'temas llegaron') + a : 'no llegó ninguno') : '', e ? fraseEscuchar(e) : ''].filter(Boolean).join(', ')}${f ? `, ${cant(f, 'no se consiguió', 'no se consiguieron')} (siguen en la lista)` : ''}.`,
+    en: (l: string, b: number, f: number, e = 0, a = '') => `NAPIA finished «${l}»: ${[b || !e ? (b ? `${n(b)} arrived${a}` : 'nothing arrived') : '', e ? fraseEscuchar(e) : ''].filter(Boolean).join(', ')}${f ? `, ${n(f)} couldn't be obtained (still on the list)` : ''}.`,
   },
   cortada: { es: (l: string) => `NAPIA paró «${l}»: lo que falta sigue esperando.`, en: (l: string) => `NAPIA stopped «${l}»: what's left keeps waiting.` },
   falta: {
@@ -49,6 +51,19 @@ const T = textos({
   abrir: { es: 'Abrir NAPIA', en: 'Open NAPIA' },
   ver: { es: 'Ver en NAPIA', en: 'See in NAPIA' },
   verLlegoTip: { es: 'Ver en la Bandeja lo que llegó de esta lista', en: 'See in the Inbox what arrived from this list' },
+  // dónde quedó lo que llegó (core/llegada.ts): en la Bandeja, sumándose a Tu música o en su carpeta. El clic lleva ahí
+  enBandeja: { es: ' Está en la Bandeja.', en: " It's in the Inbox." },
+  enMusica: { es: ' PAILA lo está sumando a Tu música.', en: ' PAILA is adding it to Your music.' },
+  yaEnMusica: { es: ' Ya está en Tu música.', en: " It's in Your music now." },
+  discoAfuera: { es: ' Quedó en un disco de tu música que ahora no está conectado: aparece en Tu música cuando lo conectes.', en: " It's on a drive of your music that isn't connected now: it shows up in Your music when you connect it." },
+  bandejaAfuera: { es: ' Quedó en la Bandeja, en un disco que ahora no está conectado: lo ves ahí cuando lo conectes.', en: " It's in the Inbox, on a drive that isn't connected now: you'll see it there when you connect it." },
+  discoAfueraTip: { es: 'Ver Tu música: lo que llegó aparece ahí cuando conectes el disco', en: 'See Your music: what arrived shows up there once you connect the drive' },
+  faltaEscanear: { es: ' Todavía no está en Tu música: escaneá para que aparezca.', en: " It isn't in Your music yet: scan to see it there." },
+  enCarpeta: { es: (c: string) => ` Quedó en ${c}.`, en: (c: string) => ` It's in ${c}.` },
+  verMusicaTip: { es: 'Ver Tu música: lo que llegó aparece ahí cuando PAILA termina de escanear', en: 'See Your music: what arrived shows up there when PAILA finishes scanning' },
+  verMusicaYaTip: { es: 'Ver Tu música: lo que llegó ya está ahí', en: 'See Your music: what arrived is already there' },
+  verMusicaFaltaTip: { es: 'Ver Tu música: lo que llegó aparece ahí después de tocar Escanear', en: 'See Your music: what arrived shows up there after you press Scan' },
+  verCarpetaTip: { es: 'Abrir la carpeta donde quedó lo que llegó', en: 'Open the folder where what arrived ended up' },
   verTip: { es: 'Trae NAPIA adelante, por si querés ver cada tema o parar la bajada', en: 'Brings NAPIA to the front, in case you want to see each track or stop the download' },
 })
 
@@ -93,14 +108,18 @@ export default function NapiaBanda({ e }: { e: EstadoNapia | null }) {
       </div>
     )
   }
-  // tocarlo lleva a lo que llegó: la Bandeja con esa carpeta (el autor, 14/12: lo tocaba y no pasaba nada)
+  // tocarlo lleva a lo que llegó (el autor, 14/12: lo tocaba y no pasaba nada): la Bandeja con esa carpeta, Tu música si la carpeta
+  // de NAPIA está adentro y nadie la vigila, o la carpeta misma si quedó afuera
   if (e?.fin) {
-    const fin = e.fin, verLlego = () => window.dispatchEvent(new CustomEvent('paila:ir-bandeja', { detail: fin.carpeta ?? '' }))
+    const fin = e.fin, donde = fin.donde ?? 'bandeja', carpeta = fin.carpeta ?? fin.carpetaNapia ?? ''
+    const verLlego = () => { if (donde !== 'afuera') window.dispatchEvent(new CustomEvent('paila:ir-bandeja', { detail: donde === 'musica' ? '?' : fin.carpeta ?? '' })); else if (carpeta) void window.paila.inboxReveal(carpeta).catch(avisarError) }
+    const quedo = !(fin.bajados || fin.paraEscuchar) || !fin.donde ? '' : donde === 'bandeja' ? (fin.discoAfuera ? T.bandejaAfuera : T.enBandeja) : donde === 'musica' ? (fin.sumando === false ? T.yaEnMusica : fin.discoAfuera ? T.discoAfuera : fin.faltaEscanear ? T.faltaEscanear : T.enMusica) : carpeta ? T.enCarpeta(carpeta) : ''
     return (
       <div className="son-banda son-quieta small" role="status">
         <span>
-          <button className="link" onClick={verLlego} title={T.verLlegoTip}>{fin.cortada ? T.cortada(fin.lista) : T.termino(fin.lista, fin.bajados, fin.noConseguidos)}</button>
+          <button className="link" onClick={verLlego} title={donde === 'bandeja' ? T.verLlegoTip : donde === 'musica' ? (fin.sumando === false ? T.verMusicaYaTip : fin.discoAfuera ? T.discoAfueraTip : fin.faltaEscanear ? T.verMusicaFaltaTip : T.verMusicaTip) : T.verCarpetaTip}>{(fin.cortada ? T.cortada(fin.lista) : T.termino(fin.lista, fin.bajados, fin.noConseguidos, fin.paraEscuchar, fin.deAntes ? ` ${fraseDeAntes(fin.deAntes, fin.bajados, !!fin.porCorte)}` : '')) + quedo}</button>
           <Info tip={T.napiaTip} />
+          {donde === 'musica' && fin.faltaEscanear && !fin.discoAfuera && fin.sumando !== false && <> <BotonEscanear /></>}
         </span>
       </div>
     )

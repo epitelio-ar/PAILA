@@ -2,7 +2,8 @@
 // cosas que no sirven (recargar, herramientas de programador, enlaces de Electron): el autor, 08/12. Cada renglón hace algo de
 // NAPIA (abrir una lista, la carpeta de lo bajado, la cuenta de Soulseek, Bajar o Historial) o lo de siempre (copiar y pegar,
 // el tamaño de la letra). Puro: devuelve la plantilla para `Menu.buildFromTemplate`; main.ts la arma con el idioma ya puesto.
-// En Mac va primero el menú del programa (Acerca de, Ocultar, Salir) de @paila/shared/menumac.
+// En Mac van además el menú del programa (Acerca de, Ajustes, Ocultar, Salir) y el de Ventana, de @paila/shared/menumac.
+// `menuDock`: lo que NAPIA suma, en Mac, al clic derecho de su ícono en el Dock (abrir-paila.ts).
 import { macMenu, type MacMenuItem } from '@paila/shared/menumac'
 import { textos } from '@paila/shared/idioma'
 import type { AccionMenu } from '@paila/shared/napia-cuenta'
@@ -13,6 +14,7 @@ const T = textos({
   carpeta: { es: 'Abrir la carpeta de lo bajado', en: 'Open the downloads folder' },
   cuenta: { es: 'Cuenta de Soulseek…', en: 'Soulseek account…' },
   abrirPaila: { es: 'Abrir PAILA', en: 'Open PAILA' },
+  ajustesMac: { es: 'Ajustes…', en: 'Settings…' },
   salir: { es: 'Salir', en: 'Quit' },
   edicion: { es: 'Edición', en: 'Edit' },
   deshacer: { es: 'Deshacer', en: 'Undo' },
@@ -39,6 +41,9 @@ const T = textos({
 
 const sep: MacMenuItem = { type: 'separator' }
 
+/** El renglón va directo a abrir PAILA: el del menú de arriba se lo pide a la ventana, y compartiendo sin ventana no haría nada. */
+export const menuDock = (abrirPaila: () => void): MacMenuItem[] => [{ label: T.abrirPaila, click: abrirPaila }]
+
 export interface OpcionesMenu {
   mac: boolean
   /** Sin instalar (desarrollo): suma las herramientas de programador en Ver. */
@@ -51,8 +56,10 @@ export interface OpcionesMenu {
 
 export function menuNapia({ mac, desarrollo, enviar, acercaDe }: OpcionesMenu): MacMenuItem[] {
   const ir = (label: string, a: AccionMenu, accelerator?: string): MacMenuItem => ({ label, click: () => enviar(a), ...(accelerator ? { accelerator } : {}) })
+  // en Mac: el menú del programa, con los ajustes, y el de Ventana (minimizar, cerrar)
+  const deMac = mac ? macMenu('NAPIA', undefined, { label: T.ajustesMac, click: () => enviar('ajustes') }) : []
   return [
-    ...(mac ? [macMenu('NAPIA')[0]] : []),
+    ...deMac.slice(0, 1),
     {
       label: T.archivo,
       submenu: [
@@ -96,6 +103,7 @@ export function menuNapia({ mac, desarrollo, enviar, acercaDe }: OpcionesMenu): 
         ...(desarrollo ? [sep, { role: 'toggleDevTools', label: T.programador }] : []),
       ],
     },
+    ...deMac.slice(-1),
     {
       label: T.ayuda,
       submenu: [

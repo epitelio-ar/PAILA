@@ -10,7 +10,9 @@
 // De cada disco, salga bien o mal, sale un apunte con la causa, los MB y el tiempo (`anotar`; apuntes-carpeta.ts, E203).
 import fs from 'node:fs'
 import path from 'node:path'
-import { anotarEnLista, DESCARTADOS, entregar, rutasTrabajo, yaEntregados } from './carpetas'
+import { rutasTrabajo, yaEntregados } from './carpetas'
+import { apartarTrucho, entregarEnLista } from './entregas'
+import { confirmarConCalma } from './indice-anotar'
 import { emparejar, filaCarpeta, nombreDisco } from './disco'
 import { otrosNombres, type PedidoCarpeta } from './disco-pedido'
 import { alFrenar, apunteDe, cuentaNueva, type ApunteCarpeta, type ComoTermino, type CuentaCarpeta } from './apuntes-carpeta'
@@ -132,7 +134,8 @@ export async function bajarCarpetasDeLista(list: NapiaList, discos: PedidoCarpet
 /** false: no hizo falta pedirla (todos sus temas ya estaban en la lista). */
 async function unaCarpeta(lista: string, g: PedidoCarpeta, d: CarpetaDeps, intento: IntentoCarpeta): Promise<boolean> {
   // lo que ya se había entregado (la cortaste y la retomaste) no se entrega de nuevo; si estaba todo, ni se busca
-  const ya = yaEntregados(rutasTrabajo(d.datos, lista).indice, g.temas), pedidos = g.temas.length - ya.size
+  await confirmarConCalma(rutasTrabajo(d.datos, lista).indice)
+  const ya = yaEntregados(rutasTrabajo(d.datos, lista).indice, g.temas, g.titulo), pedidos = g.temas.length - ya.size
   if (ya.size) {
     intento.de -= ya.size; intento.yaEstaban = [...(intento.yaEstaban ?? []), ...g.temas.filter((t) => ya.has(t.n)).map(claveTema)]
     d.registro?.('carpetaYa', { disco: `${g.artista} - ${g.titulo}`, estaban: ya.size, faltan: pedidos }); d.onCambio?.({ ...intento })
@@ -252,7 +255,7 @@ async function unNombre(lista: string, g: PedidoCarpeta, d: CarpetaDeps, intento
     const usados = new Set(emparejados.values())
     entero.anotar(usados); cuenta.sobraron = llegados.length - emparejados.size
     // al índice de la lista, cada tema apenas se entrega: tema por tema, sockseek saltea lo que ya llegó, también si algo se rompe después
-    const anotado = (tema: TemaDisco, ruta: string) => anotarEnLista(rutasTrabajo(d.datos, lista).indice, { artist: tema.artist, title: tema.title, album: g.titulo, duration: tema.duration, path: ruta })
+    const entrega = (tema: TemaDisco, a: string, como?: string | null) => entregarEnLista(rutasTrabajo(d.datos, lista).indice, { artist: tema.artist, title: tema.title, album: g.titulo, duration: tema.duration }, a, d.carpeta, como)
     // sockseek lo movió y no apareció más: ese tema se busca suelto, el disco sigue
     const perdido = (tema: TemaDisco) => { emparejados.delete(tema.n); cuenta.perdidos++; intento.perdidos = (intento.perdidos ?? 0) + 1; d.registro?.('carpetaTema', { tema: `${tema.artist} - ${tema.title}`, como: 'perdido' }); d.onCambio?.({ ...intento }) }
     // ya bajó: ahora se revisa cada tema y se pasa a la lista, de a uno (recién ahí «llegó»)
@@ -270,14 +273,13 @@ async function unNombre(lista: string, g: PedidoCarpeta, d: CarpetaDeps, intento
       })
       if (!rev) { perdido(tema); continue }
       if (rev.r.motivo) {
-        if (!await entero.con(f, (a) => entregar(a, path.join(d.carpeta, DESCARTADOS)), true)) { perdido(tema); continue }
+        if (!await entero.con(f, (a) => apartarTrucho(a, d.carpeta), true)) { perdido(tema); continue }
         intento.truchos++; revisados.set(tema.n, false)
         d.registro?.('carpetaTema', { tema: nombre, como: 'trucho', motivo: rev.r.motivo, ms: Date.now() - desde }); d.onCambio?.({ ...intento }); continue
       }
       const como = d.arreglar ? await entero.con(f, (a) => d.arreglar!(tema, a).catch(() => null)) : null
-      const queda = await entero.con(f, (a) => entregar(a, d.carpeta, como?.r), true)
+      const queda = await entero.con(f, (a) => entrega(tema, a, como?.r), true)
       if (!queda) { perdido(tema); continue }
-      anotado(tema, queda.r)
       intento.llegaron++; intento.temas = [...(intento.temas ?? []), claveTema(tema)]; revisados.set(tema.n, true)
       if (rev.r.fallo) intento.sinRevisar = { ...intento.sinRevisar, [claveTema(tema)]: rev.r.fallo }
       d.registro?.('carpetaTema', { tema: nombre, como: rev.r.fallo ? 'sinRevisar' : 'llego', ms: Date.now() - desde }); d.onCambio?.({ ...intento })

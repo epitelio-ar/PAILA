@@ -5,6 +5,7 @@ import { visible, type Db } from './db'
 import { normalize, titlesDisagree } from './dupnames'
 import type { DiscoCandidato } from './mb-carpeta'
 import { mismoArtista } from './mismo-artista'
+import { porOtrasLetras } from './otras-letras'
 
 /** Dónde está la grabación en un disco: número, en qué disco de la caja y si todas las ediciones de ese disco dicen lo mismo. */
 export interface Pista {
@@ -90,8 +91,11 @@ export function pistaPara(t: { rel: string; title?: string; album: string | null
  */
 export function comoSeLlama(tema: string | null | undefined, grabacion: string | null | undefined): 'igual' | 'parecido' | 'otro' {
   if (!tema?.trim() || !grabacion?.trim()) return 'igual'
+  // en otro alfabeto el texto de siempre queda vacío: ahí decide lo que está escrito (otras-letras.ts)
+  const a = normalize(tema), b = normalize(grabacion), otras = porOtrasLetras(tema, grabacion, a, b)
+  if (otras === 'igual' || otras === 'otro') return otras
   if (titlesDisagree([{ rel: '', artist: null, title: tema }, { rel: '', artist: null, title: grabacion }])) return 'otro'
-  return normalize(tema) === normalize(grabacion) ? 'igual' : 'parecido'
+  return a === b && !otras ? 'igual' : 'parecido'
 }
 
 /**

@@ -14,6 +14,7 @@ import { MAX_TRIES } from '@paila/core/readguard'
 import { each } from '@paila/core/queue'
 import { LibraryJob } from '@paila/core/libraryjob'
 import { Slots } from '@paila/core/analysis/slots'
+import { ponerIdioma } from '@paila/shared/idioma'
 
 const require = createRequire(import.meta.url)
 const ffmpeg: string = require('ffmpeg-static')
@@ -259,5 +260,23 @@ describe('el análisis no arranca mientras PAILA cambia archivos', () => {
     soltar(); await op
     await a
     expect(calls.length).toBeGreaterThan(0)
+  })
+})
+
+// Primera vez en la Mac (26/12): sin ningún tema decía «Listo: la biblioteca ya estaba analizada».
+describe('lo que dice cuando no había nada que analizar', () => {
+  it('vacía, que no hay temas; con todo analizado, que ya estaba', async () => {
+    const vacia = new Library(path.join(dir, 'vacia.db'), findFfprobe())
+    try {
+      const { runner } = fakeRunner()
+      expect((await vacia.analyze(runner, ffmpeg, 1)).phase).toBe('Todavía no hay temas para analizar')
+      fs.mkdirSync(path.join(dir, 'Sin temas'))
+      await vacia.addRoot(path.join(dir, 'Sin temas'), [{ rel: '', kind: 'musica' }]); await vacia.scan()
+      ponerIdioma('en')
+      expect((await vacia.analyze(runner, ffmpeg, 1)).phase).toBe('There are no tracks to analyze yet')
+    } finally { ponerIdioma('es'); vacia.close() }
+    const { runner } = fakeRunner()
+    await lib.analyze(runner, ffmpeg, 1)
+    expect((await lib.analyze(runner, ffmpeg, 1)).phase).toBe('Listo: la biblioteca ya estaba analizada')
   })
 })

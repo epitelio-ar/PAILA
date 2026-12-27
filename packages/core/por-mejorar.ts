@@ -4,13 +4,14 @@
 // (core/estado-grupos.ts → el botón del Inicio): así cuentan lo mismo. Tests: tests/mejorar-calidad.test.ts.
 import { visible, type Db } from './db'
 import { RB_UNSUPPORTED } from './rekordbox'
-import { setReason } from './sets'
+import { setReason } from '@paila/shared/sets'
 import { notaDesde } from './nota-desde'
 import { esMala, NOTA_DESDE_FABRICA } from '@paila/shared/nota-mala'
+import { MARCAS_FALSO } from '@paila/shared/trackinfo'
 import { siguePorMejorar, type WantedCriteria, type WantedReason, type WantedStatus } from '@paila/shared/types'
 import { leerAjuste } from './datos/ajustes'
 
-const FAKE_FLAGS = ['fake_lossless', 'maybe_transcoded']
+const FAKE_FLAGS: readonly string[] = MARCAS_FALSO
 const INFLATED_FLAGS = ['upscaled', 'reencoded']
 export const DEFAULT_CRITERIA: WantedCriteria = { desde: NOTA_DESDE_FABRICA, fakes: true, rekordbox: false, mp3like: false }
 /** Dónde se guardan las casillas de "Qué incluir" (tabla settings). */

@@ -1,6 +1,7 @@
 // Nombres oficiales a partir de la caché de internet (`online_cache`, la llena core/official-run.ts): junta lo que se sabe de
 // cada tema y decide (core/official.ts). Además generaliza con cuidado: si varios temas de "Los Redondos" se confirmaron
 // como "Patricio Rey y sus Redonditos de Ricota" y ninguno lo contradice, los demás temas de "Los Redondos" también.
+import { cuidarAcentos } from './acentos'
 import { createHash } from 'node:crypto'
 import type { Db } from './db'
 import { artistParts, isSeparator } from './artists'
@@ -13,6 +14,7 @@ import { decideByAudd, decideByPrint, decideTrack, leads, relate, replaceLead, t
 import { cant, textos } from '@paila/shared/idioma'
 import { elegirGrabaciones } from './trackid-nombres'
 import { corregirPorHuella } from './official-huella'
+import { conLoDelCodigo } from './official-codigo'
 
 // los motivos que se ven en "para mirar a mano" (después de "Nombre oficial:" o "Internet:")
 const T = textos({
@@ -55,6 +57,8 @@ export function officialFindings(db: Db, rows: NameRow[]): Map<number, Found[]> 
     const g = hits?.status === 'ok' && hits.data ? elegirGrabaciones(hits.data, r.duration!)[0] : undefined
     return g?.artist && g.confidence === 'alta' ? corregirPorHuella({ artist: r.artist!, title: r.title! }, { artist: g.artist, title: g.title })?.found ?? [] : []
   }
+  // el tema de Deezer que tiene el código de grabación del archivo: una evidencia más, por el mismo filtro (official-codigo.ts)
+  const conCodigo = conLoDelCodigo(db, cache)
   const artistsOf = new Map<string, ArtistHit[]>()
   const artistHits = (name: string) => {
     const k = artistKey(name)
@@ -83,6 +87,8 @@ export function officialFindings(db: Db, rows: NameRow[]): Map<number, Found[]> 
     const t: OfficialTrack = { id: r.id, artist: r.artist, title: r.title, duration: r.duration }
     const recs: Partial<Record<Source, RecHit[]>> = {}
     for (const s of REC_SOURCES) { const c = cache.get<RecHit[]>(s, recKey(r.artist, r.title)); if (c?.status === 'ok' && c.data) recs[s] = c.data }
+    const dz = conCodigo(r.id, recs.deezer)
+    if (dz) recs.deezer = dz
     const artists = artistHits(mainArtist(r.artist))
     const d = decideTrack(t, { artists, recs })
     // lo que ninguna fuente confirmó por el nombre: la huella lo corrige si lo que suena también está en lo que dice (official-huella.ts)
@@ -135,5 +141,7 @@ export function officialFindings(db: Db, rows: NameRow[]): Map<number, Found[]> 
     if (artistParts(full).filter((p) => !isSeparator(p)).length !== artistParts(t.artist).filter((p) => !isSeparator(p)).length) continue // no duplica ni come nombres
     out.set(t.id, [...(out.get(t.id) ?? []), { field: 'artist', to: full, conf, why, sources: ['musicbrainz'] }])
   }
+  // la salida única: ningún camino de arriba tilda solo un cambio de acento
+  for (const r of rows) { const f = out.get(r.id); if (f) out.set(r.id, cuidarAcentos(r, f)) }
   return out
 }

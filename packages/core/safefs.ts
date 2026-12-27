@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { textos } from '@paila/shared/idioma'
 import { anotarFalla } from './fallas'
+import { insistir } from './insistir'
 
 const T = textos({
   archivoPorCarpeta: { es: (d: string) => `Tiene que ir a la carpeta ${d}, pero ahí hay un archivo con ese nombre: PAILA no lo toca`, en: (d: string) => `It should go to the folder ${d}, but there's a file with that name there: PAILA leaves it alone` },
@@ -27,12 +28,37 @@ function carpetaPara(to: string) {
   }
 }
 
+/**
+ * ¿Las dos rutas nombran al mismo archivo, escrito con otras mayúsculas o con los acentos guardados de otra forma (la Mac puede separarlos)?
+ * Pasar de una a la otra es cambiarle el nombre, no pisar nada. Lo confirma el número de archivo: hay discos de Mac que distinguen mayúsculas,
+ * y ahí «Tema.mp3» y «tema.mp3» son dos archivos y mover uno sobre el otro perdía uno (medido el 26/12 con un disco de prueba).
+ */
+export function mismaEntrada(a: string, b: string): boolean {
+  const clave = (p: string) => p.normalize('NFC').toLowerCase(), ra = path.resolve(a), rb = path.resolve(b)
+  if (clave(ra) !== clave(rb)) return false
+  if (ra === rb) return true
+  try {
+    const x = fs.lstatSync(ra, { bigint: true }), y = fs.lstatSync(rb, { bigint: true })
+    if (x.dev !== y.dev || x.ino !== y.ino) return false
+    if (path.dirname(rb) === rb) return true // la raíz del disco escrita con otras mayúsculas
+    // el número no alcanza (hay discos que no lo dan o lo repiten): lo dice la lista de la carpeta. Un solo nombre es el mismo archivo; si no, son dos
+    const da = path.dirname(ra), db = path.dirname(rb), nombre = clave(path.basename(rb))
+    return (da === db || mismaEntrada(da, db)) && fs.readdirSync(db).filter((f) => clave(f) === nombre).length === 1
+  } catch (e) { return ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '') } // uno de los dos no está: no hay nada que pisar
+}
+
+/**
+ * ¿Está exactamente con ese nombre? (Windows no distingue mayúsculas: «a.mp3» y «A.mp3» serían el mismo archivo.) En Mac los acentos juntos o
+ * separados son el mismo nombre, y los discos HFS+ y exFAT los devuelven separados: ahí no cuenta como otro.
+ */
+export function existsExact(p: string): boolean {
+  const n = path.basename(p)
+  try { const l = fs.readdirSync(path.dirname(p)); return l.includes(n) || (process.platform === 'darwin' && l.some((f) => f.normalize('NFC') === n.normalize('NFC'))) } catch { return false }
+}
+
 /** Mueve `from` a `to` creando las carpetas que falten. Si en `to` ya hay algo, no mueve y avisa. */
 export function moveNoClobber(from: string, to: string) {
-  // mismo archivo con otras mayúsculas (Windows no distingue): no es pisar nada
-  if (fs.existsSync(to) && path.resolve(from).toLowerCase() !== path.resolve(to).toLowerCase()) {
-    throw new Error(T.ocupado(to))
-  }
+  if (fs.existsSync(to) && !mismaEntrada(from, to)) throw new Error(T.ocupado(to))
   carpetaPara(to)
   fs.renameSync(from, to)
 }
@@ -125,11 +151,17 @@ function copiarIgual(from: string, to: string) {
 /**
  * Mueve un archivo sin pisar nada, también a otro disco: ahí copia, compara el contenido y recién entonces saca el original.
  * Si la copia no quedó igual, o el original no se deja sacar, la copia se saca y el original queda como estaba.
+ * `aMedias`: la copia se arma con ese nombre, al lado, y pasa a `to` ya entera (si está tomada un instante, insiste): si se corta la luz, en `to` nunca hay medio archivo.
  */
-export function moverSeguro(from: string, to: string) {
+export function moverSeguro(from: string, to: string, aMedias?: string) {
   try { moveNoClobber(from, to) } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e
-    copiarIgual(from, to)
+    if (!aMedias) copiarIgual(from, to)
+    else {
+      sacarTemporal(aMedias, 'copiar a otro disco') // el de una vez que se cortó
+      copiarIgual(from, aMedias)
+      try { insistir(() => moveNoClobber(aMedias, to)) } catch (e2) { sacarTemporal(aMedias, 'copiar a otro disco'); throw e2 }
+    }
     try { fs.rmSync(from) } catch (e2) { sacarTemporal(to, 'copiar a otro disco'); throw e2 }
   }
 }

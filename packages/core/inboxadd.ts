@@ -10,6 +10,9 @@ import type { Step } from './ops/types'
 import { sameFile } from './ops/checks'
 import type { HistoryDetailRow, HistoryEntry, InboxAddPlan, InboxAddResult, InboxResult } from '@paila/shared/types'
 import { cant, textos } from '@paila/shared/idioma'
+import { esNuevo } from '@paila/shared/llegadas'
+import { motivoTuyo } from './inbox.textos'
+import { carpetasDeMusica, temaDeEsteArchivo } from './mismo-archivo'
 
 /** La carpeta de tu Música donde llegan los temas nuevos de la Bandeja. */
 export const RECEIVED_DIR = 'Recibidos'
@@ -76,6 +79,9 @@ export function carpetasJuntas(files: string[], bandeja?: string | null, yaEsta?
   return out
 }
 
+/** La playlist pedida con «Pasar a tu Música»: se arma cuando el escaneo de después terminó entero. Se guarda en la base: no se pierde. */
+export interface ListaDeTanda { tanda: number; lista: string }
+
 export class InboxAdd {
   constructor(private db: Db, private deps: InboxAddDeps) {}
 
@@ -87,9 +93,15 @@ export class InboxAdd {
     return null
   }
 
-  private inAnyRoot(file: string): boolean {
-    const roots = (this.db.prepare('SELECT id FROM roots').all() as { id: number }[]).map((r) => this.deps.rootPath(r.id)).filter((p): p is string => !!p)
-    return roots.some((r) => path.resolve(file).toLowerCase().startsWith(path.resolve(r).toLowerCase() + path.sep))
+  /**
+   * Las llegadas que siguen siendo llegadas: el archivo está (pudo moverse o borrarse con otro programa) y no es ya un tema de tu
+   * música (core/mismo-archivo.ts). Estar adentro de tu música no alcanza para saltearlo: con la carpeta de NAPIA ahí adentro, lo que
+   * no tiene fila es una llegada y pasa de verdad (core/llegada.ts). Con esto se cuenta en la Bandeja, en Sonido y en la ventana de
+   * pasar: el botón decía 3 y la ventana traía 2 (26/12).
+   */
+  siguenAhi(results: InboxResult[]): InboxResult[] {
+    const carpetas = carpetasDeMusica(this.db, this.deps.rootPath)
+    return results.filter((r) => fs.existsSync(r.path) && !temaDeEsteArchivo(this.db, r.path, { carpetas })?.seguro)
   }
 
   /**
@@ -104,11 +116,11 @@ export class InboxAdd {
     const root = this.musicRoot()
     const items: InboxAddPlan['items'] = []
     const taken = new Set<string>()
-    const llegaron = results.filter((r) => fs.existsSync(r.path) && !this.inAnyRoot(r.path))
+    const llegaron = this.siguenAhi(results)
     const enRecibidos = (nombre: string) => !!root && fs.existsSync(path.join(root.path, RECEIVED_DIR, nombre))
     const juntos = carpetasJuntas(llegaron.map((r) => r.path), bandeja, enRecibidos)
     const quiero = solo ? new Set(solo) : null
-    const nuevo = (r: InboxResult) => r.decision === 'falta' || r.decision === 'sin-pareja'
+    const nuevo = esNuevo
     // los discos de los que pasa algo nuevo: van enteros (lo elegido a mano va tal cual: la pantalla ya manda el disco entero)
     const discos = new Set(quiero ? [] : llegaron.filter((r) => nuevo(r) && juntos.has(path.dirname(r.path))).map((r) => path.dirname(r.path)))
     const van = llegaron.filter((r) => (quiero ? quiero.has(r.path) : nuevo(r)) || discos.has(path.dirname(r.path)))
@@ -136,7 +148,9 @@ export class InboxAdd {
     if (!root || !plan.root || !sameFile(root.path, plan.root)) throw new Error(T.sinMusica)
     const pick = new Set(chosen)
     const batch = Date.now()
-    const steps = plan.items.filter((x) => pick.has(x.path)).map((x) => {
+    // la vista previa pudo armarse antes: un tema de tu música no se mueve (a fondo: también si llega por un enlace)
+    const tuyos = plan.items.filter((x) => pick.has(x.path)).map((x) => ({ x, t: temaDeEsteArchivo(this.db, x.path, { raiz: this.deps.rootPath, aFondo: true }) })).filter((y) => y.t)
+    const steps = plan.items.filter((x) => pick.has(x.path) && !tuyos.some((y) => y.x === x)).map((x) => {
       const dest = path.join(root.path, ...x.rel.split('/'))
       let bytes = 0
       try { bytes = fs.statSync(x.path).size } catch { /* lo ve el motor */ }
@@ -147,7 +161,8 @@ export class InboxAdd {
     for (const s of steps) fs.mkdirSync(path.dirname(s.dst), { recursive: true })
     const r = await runMovesAsync<AddData>(this.db, steps, { rootPath: this.deps.rootPath, annotate: (s) => logAdded(this.db, s.data) },
       { onStep: (done, total, s) => on.progress?.(done, total, path.basename(s.src)), isCancelled: on.cancelled })
-    return { added: r.done.length, failed: r.failed.map((f) => ({ name: path.basename(f.step.src), error: f.error })), batch, folder: path.join(root.path, RECEIVED_DIR) }
+    const failed = [...tuyos.map((y) => ({ name: y.x.name, error: motivoTuyo(y.t!) })), ...r.failed.map((f) => ({ name: path.basename(f.step.src), error: f.error }))]
+    return { added: r.done.length, failed, batch, folder: path.join(root.path, RECEIVED_DIR) }
   }
 
   /**
@@ -159,7 +174,7 @@ export class InboxAdd {
       WHERE a.batch = ? AND a.undone_at IS NULL AND ${listed('f')} ORDER BY a.rel`).all(batch) as { id: number }[]).map((r) => r.id)
   }
 
-  /** La playlist `nombre` con lo que pasó en la tanda (después del escaneo). Sin nombre o sin temas, nada: false. */
+  /** La playlist `nombre` con lo que pasó en la tanda (después del escaneo: queda pedida con él, core/escaneo-pedido.ts). Sin nombre o sin temas, nada: false. */
   listaDeTanda(batch: number, nombre: string | undefined, listas: { ponerEn(nombre: string, ids: number[]): unknown }): boolean {
     const ids = nombre?.trim() ? this.temasDeTanda(batch) : []
     if (ids.length) listas.ponerEn(nombre!.trim(), ids)
@@ -185,7 +200,8 @@ export class InboxAdd {
 
   /**
    * Deshacer una tanda: cada tema vuelve a la Bandeja, a donde estaba (sin pisar nada). Si mientras tanto PAILA ya lo
-   * escaneó, el tema sale de la biblioteca como "ya no está" (el escaneo lo marca solo). Devuelve cuántos volvieron.
+   * escaneó, el tema sale de la biblioteca como "ya no está" (el escaneo lo marca solo). Devuelve cuántos volvieron. Con la
+   * Bandeja adentro de tu música vuelve a ser una llegada: el escaneo no lo reconecta con esa fila (core/llegada.ts, `devuelto`).
    * Toda la tanda va junta al motor, que cede el control mientras mueve.
    */
   async undo(batch: number): Promise<{ done: number; failed: { rel: string; error: string }[] }> {

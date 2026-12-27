@@ -9,14 +9,17 @@ import type { NamesStatus } from '@paila/shared/types'
 import type { TidyRule } from '@paila/shared/tidy-profiles'
 import { cleanedRows, OfficialSearch, type FuentesActivas } from './official-run'
 import { OnlineCache } from './online/http'
+import { dejadosDe } from './estado-dejar'
 import { oficialesParaRevisar } from './tidy-official'
 
 /** La cuenta de la franja con estas reglas (las elegidas en Arreglar nombres) y estas fuentes (según las claves). Solo lee la base. */
 export function estadoNombres(db: Db, rules: TidyRule[], activas: FuentesActivas): NamesStatus {
   const rows = cleanedRows(db, rules)
-  const t = new OfficialSearch(db, { ua: '', keys: () => ({}), activas }).todo(rows)
+  const busca = new OfficialSearch(db, { ua: '', keys: () => ({}), activas }), t = busca.todo(rows), dejados = dejadosDe(db, 'internet')
   return {
-    tracks: t.tracks, artists: t.artists, unnamed: t.unnamed,
+    tracks: t.tracks, artists: t.artists, unnamed: t.unnamed, reconocer: t.reconocer,
+    // por tema, sin los que dejaste como están: el número del Inicio (core/estado-grupos.ts, `internet`)
+    temas: [...busca.porBuscar(rows)].filter((id) => !dejados.has(id)).length,
     left: { musicbrainz: t.musicbrainz, deezer: t.deezer, discogs: t.discogs, acoustid: t.acoustid, audd: t.audd },
     done: new OnlineCache(db).counts(),
     minutes: Math.ceil(t.seconds / 60), // lo de la fuente más lenta (core/official-run.ts, SEG)

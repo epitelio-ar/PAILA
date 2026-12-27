@@ -200,7 +200,7 @@ export function Compartir({ bajando, onCambio }: { bajando?: boolean; onCambio?:
         )}
         <div style={{ marginTop: 'var(--sp-3)' }}><Casilla checked={e.pausarAlBajar} onChange={(x) => elegir({ pausarAlBajar: x })} label={T.pausar} detail={T.pausarDetalle} /></div>
         <EstadoCambios fase={junta.fase} porAplicar={!!e.porAplicar} />
-        <p className="small muted" style={{ margin: 'var(--sp-3) 0 0' }}>{T.semana(v?.hoyTotal.temas ?? 0, tamano(v?.hoyTotal.bytes ?? 0), e.semana)} <Info tip={T.semanaTip} /></p>
+        <p className="small muted" style={{ margin: 'var(--sp-3) 0 0' }}>{v ? T.semana(v.hoyTotal.temas, tamano(v.hoyTotal.bytes), e.semana) : T.contando} <Info tip={T.semanaTip} /></p>
         <p className="small muted" style={{ margin: 'var(--sp-2) 0 0' }}>{T.fuera(e.privadas)} <Info tip={T.fueraTip} /></p>
         <CompartidoVista v={v} onActualizar={cargarVista} />
       </>}

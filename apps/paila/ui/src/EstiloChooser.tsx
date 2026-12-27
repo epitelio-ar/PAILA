@@ -1,4 +1,4 @@
-// Elegir el estilo de la ventana (Sobrio o Historieta): en la primera vez y en Configuración → Pantalla. NAPIA lo hereda.
+// Elegir el estilo de la ventana (Sobrio o Historieta): en la primera vez y en Configuración → General. NAPIA lo hereda.
 import { Casilla, ESTILOS, useEstilo, type Estilo } from '@paila/diseno'
 
 /** Lo que pasa al cambiar: se guarda en esta PC y se le avisa a NAPIA. */

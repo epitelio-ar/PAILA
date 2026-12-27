@@ -4,7 +4,7 @@
 //  3. «Cargando» se muestra con <Cargando> (la ruedita con su texto), no con una ruedita suelta en un renglón armado a mano.
 //  4. Ninguna letra por debajo de la más chica de la escala (--fs-xs, 11 px), salvo los globitos de un solo carácter.
 //  5. La tabla de temas arranca compacta en una ventana baja (si la persona no eligió).
-//  6. En la barra lateral los números son solo para los pasos en orden (Ordenar y Sonido); la ayuda de cada pantalla no lleva
+//  6. Ninguna solapa ni pantalla lleva un número de paso (desde el rediseño no hay 1-2-3: D238); la ayuda de cada pantalla tampoco lleva
 //     un número propio (decía «1. … 2. … 3. … 4.» con un orden viejo, distinto al de la barra).
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
@@ -12,7 +12,7 @@ import path from 'node:path'
 import { enCadaIdioma } from '@paila/shared/idioma'
 import { faltaText } from '../apps/paila/ui/src/eta'
 import { NAV_GROUPS, NAV_TOP } from '../apps/paila/ui/src/nav'
-import { SECCIONES, partesNumeradas } from '../apps/paila/ui/src/secciones'
+import { SOLAPAS } from '../apps/paila/ui/src/marco'
 import { compactaDeFabrica } from '../apps/paila/ui/src/hooks/useDensidad'
 
 const ROOT = path.join(__dirname, '..')
@@ -39,10 +39,9 @@ describe('auditoría de diseño (11/12)', () => {
     expect(compactaDeFabrica(0, 640)).toBe(false)
   })
 
-  it('la barra lateral numera solo donde hay un orden que seguir', () => {
-    const numeradas = (dj: boolean) => SECCIONES.filter((s) => partesNumeradas(s, dj)).map((s) => s.id)
-    expect(numeradas(true)).toEqual(['ordenar', 'sonido']) // Inicio y DJ: sin orden; Llevar: una sola parte
-    expect(numeradas(false)).toEqual(['ordenar', 'sonido'])
+  it('el menú no numera pasos: ni las solapas ni la ayuda de cada pantalla', () => {
+    expect(SOLAPAS.filter((x) => /\d/.test(x.label + x.help))).toEqual([])
+    expect(leer('apps/paila/ui/src/Arriba.tsx')).toMatch(/s\.id === 'bandeja' \? esperan : 0/) // el único número de arriba: lo que espera en la Bandeja
     const conNumero = [...NAV_TOP, ...NAV_GROUPS.flatMap((g) => g.items)].filter((i) => /^\d\. /.test(i.help)).map((i) => i.page)
     expect(conNumero).toEqual([])
   })

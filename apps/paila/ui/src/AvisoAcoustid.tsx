@@ -8,16 +8,16 @@ import { textos } from '@paila/shared/idioma'
 
 const T = textos({
   ya: {
-    es: 'AcoustID ahora pide también tu clave personal: sin ella, el reconocimiento por la huella del sonido queda apagado. Es gratis; cargala en Configuración → Servicios de internet.',
-    en: 'AcoustID now also asks for your personal key: without it, recognizing tracks by their sound fingerprint is turned off. It is free; add it in Settings → Internet services.',
+    es: 'AcoustID ahora pide también tu clave personal: sin ella, el reconocimiento por la huella del sonido queda apagado. Es gratis; cargala en Configuración → Internet.',
+    en: 'AcoustID now also asks for your personal key: without it, recognizing tracks by their sound fingerprint is turned off. It is free; add it in Settings → Internet.',
   },
   yaNombre: {
-    es: 'AcoustID ahora pide también tu clave personal: sin ella, PAILA busca el disco, el año y la pista solo por el nombre, no por cómo suena el tema. Es gratis; cargala en Configuración → Servicios de internet.',
-    en: 'AcoustID now also asks for your personal key: without it, PAILA looks up the album, year and track number by name only, not by how the track sounds. It is free; add it in Settings → Internet services.',
+    es: 'AcoustID ahora pide también tu clave personal: sin ella, PAILA busca el disco, el año y la pista por el nombre y el código del archivo, no por cómo suena el tema. Es gratis; cargala en Configuración → Internet.',
+    en: 'AcoustID now also asks for your personal key: without it, PAILA looks up the album, year and track number by name and by the code in the file, not by how the track sounds. It is free; add it in Settings → Internet.',
   },
   yaBandeja: {
-    es: 'AcoustID ahora pide también tu clave personal: sin ella, los temas que baja NAPIA y no tenés se reconocen solo por el nombre, no por cómo suenan. Es gratis; cargala en Configuración → Servicios de internet.',
-    en: 'AcoustID now also asks for your personal key: without it, the tracks NAPIA downloads that you do not have are recognized by name only, not by how they sound. It is free; add it in Settings → Internet services.',
+    es: 'AcoustID ahora pide también tu clave personal: sin ella, los temas que baja NAPIA y no tenés se reconocen solo por el nombre, no por cómo suenan. Es gratis; cargala en Configuración → Internet.',
+    en: 'AcoustID now also asks for your personal key: without it, the tracks NAPIA downloads that you do not have are recognized by name only, not by how they sound. It is free; add it in Settings → Internet.',
   },
   pronto: {
     es: 'Desde el 1 de enero de 2027 AcoustID va a pedir también tu clave personal. Es gratis: si la cargás ahora, el reconocimiento por huella sigue andando sin cortes.',

@@ -9,7 +9,8 @@
 // (con la lista de archivos, el bloque muestra solo los que están: sin el armado de Mac, no hay links rotos)
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
+import { esElCorrido } from './corrido.mjs'
 
 /** La sección de `version` en un NOVEDADES (sin el comentario de cómo se escribe), o null si no está. */
 export function seccion(texto, version) {
@@ -59,7 +60,7 @@ export function nota(raiz, version, opciones = {}) {
   ].join('\n')
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (esElCorrido(import.meta.filename, 'notas-version.mjs')) {
   const [version, salida, ...subidos] = process.argv.slice(2)
   if (!version) { console.error('Uso: node scripts/notas-version.mjs <versión> [<archivo de salida>]'); process.exit(2) }
   const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')

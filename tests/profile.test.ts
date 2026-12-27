@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { HERRAMIENTAS_A_MANO, SOLO_DJ } from '../apps/paila/ui/src/marco'
 import { openDb, transaction } from '@paila/core/db'
 import { djSignals } from '@paila/core/djsignals'
 import { DJ_TOOLS_HELP, DJ_TOOLS_NAME, DJ_TOOLS_SETTING, defaultColumns, djOfferReasons, legacyDjTools, parseDjTools, qualityExample, resolveDjTools, type DjSignals } from '@paila/shared/profile'
@@ -141,7 +142,7 @@ describe('la interfaz: un solo modo, a la vista', () => {
   it('el interruptor está en Configuración y en Ctrl+K (ya no en la barra lateral: decisión del 27/10)', () => {
     expect(read('apps/paila/ui/src/Sidebar.tsx')).not.toMatch(/side-switch|setDjTools/)
     expect(read('apps/paila/ui/src/Settings.tsx')).toContain('setDjTools')
-    expect(read('apps/paila/ui/src/CommandPalette.tsx')).toMatch(/Prender la Vista de DJ/)
+    expect(read('apps/paila/ui/src/comandos.ts')).toMatch(/Prender la Vista de DJ/)
     expect(DJ_TOOLS_NAME).toBe('Vista de DJ') // D201, 13/12; lo guardado sigue siendo `dj_tools`
     expect(DJ_TOOLS_SETTING).toBe('dj_tools')
     expect(DJ_TOOLS_HELP.length).toBeGreaterThan(40)
@@ -149,8 +150,9 @@ describe('la interfaz: un solo modo, a la vista', () => {
 
   it('la sección "DJ y producción" depende de las herramientas; lo demás de la barra no', () => {
     const side = read('apps/paila/ui/src/Sidebar.tsx')
-    expect(side).toContain('barraDe(sec, djTools)')
-    expect(read('apps/paila/ui/src/secciones.ts')).toMatch(/djTools \|\| !SOLO_DJ\.has\(p\)/)
+    expect(side).not.toMatch(/djTools|SOLO_DJ/) // el costado es el mismo con y sin la Vista de DJ
+    expect(read('apps/paila/ui/src/Herramientas.tsx')).toMatch(/HERRAMIENTAS\.filter\(\(p\) => djTools \|\| !SOLO_DJ\.has\(p\)\)/)
+    expect(HERRAMIENTAS_A_MANO.filter((p) => SOLO_DJ.has(p))).toEqual([])
     expect(read('apps/paila/ui/src/Settings.tsx')).toMatch(/profile\.djTools && \([\s\S]*BpmRanges/)
   })
 

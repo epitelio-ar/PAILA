@@ -9,10 +9,8 @@ export const T = textos({
   },
   recta: { es: 'Recta', en: 'Straight' },
   variable: { es: 'Variable', en: 'Variable' },
-  falta: { es: 'Falta', en: 'Missing' },
   rectaTip: { es: 'Tiene grilla, recta (el tempo es parejo). Se ve en la onda del reproductor y viaja al exportar.', en: 'Has a beat grid, straight (steady tempo). You see it on the player waveform and it travels when you export.' },
   variableTip: { es: 'Tiene grilla variable (el tempo se mueve y la grilla lo sigue compás por compás). Se ve en la onda del reproductor y viaja al exportar.', en: 'Has a variable beat grid (the tempo drifts and the grid follows it bar by bar). You see it on the player waveform and it travels when you export.' },
-  faltaTip: { es: 'Todavía no tiene grilla: se calcula en Herramientas → Grilla y cues.', en: 'No beat grid yet: it is calculated in Tools → Beat grid and cues.' },
   // de dónde salió
   de: {
     es: (m: string, recta: boolean, fecha: string | null) => `${m === 'rekordbox' ? 'Traída de Rekordbox' : m === 'serato' ? 'Traída de Serato' : 'Hecha por PAILA'}${fecha ? ` el ${fecha}` : ''} (${recta ? 'recta' : 'variable'})`,
@@ -25,6 +23,7 @@ export const T = textos({
   // la de un solo tema se calcula ahí mismo, sin armar playlist (nota del autor en la 1.1.0, 14/12)
   calcularEste: { es: 'Calcular la de este tema', en: 'Calculate this track\'s grid' },
   calcularEsteTip: { es: 'Calcula ahora la grilla y los cues sugeridos de este tema solo (unos segundos). Mientras tanto el análisis se pausa.', en: 'Works out the beat grid and suggested cues for this track only, right now (a few seconds). Meanwhile the analysis pauses.' },
+  muyCorto: { es: 'Dura menos de 20 segundos: es muy corto para calcularle la grilla.', en: 'It lasts under 20 seconds: too short to work out its beat grid.' },
   calculandoEste: { es: 'Calculando…', en: 'Calculating…' },
   otraTanda: { es: 'Ya se está calculando otra tanda de grillas: cuando termine, se puede calcular esta.', en: 'Another batch of beat grids is being worked out: once it finishes, this one can be calculated.' },
   esteTema: { es: 'este tema', en: 'this track' },

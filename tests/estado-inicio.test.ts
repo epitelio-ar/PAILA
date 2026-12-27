@@ -4,7 +4,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { ponerIdioma } from '@paila/shared/idioma'
 import type { EstadoColeccion, GrupoCuenta, GrupoEstado } from '@paila/shared/types'
-import { convieneAntes, hechos, renglones, siguiente } from '../apps/paila/ui/src/Estado.lista'
+import { convieneAntes, hechos, juntarNombres, renglones, siguiente } from '../apps/paila/ui/src/Estado.lista'
 
 ponerIdioma('es')
 afterAll(() => ponerIdioma('es'))
@@ -47,12 +47,30 @@ describe('el estado en el Inicio', () => {
   })
 
   it('sin veredicto con pocos datos, y mientras cuenta no da por hecho nada', () => {
-    const r = renglones(estado({ sonido: g(null, { espera: 'escuchando' }), repetidos: g(null, { espera: 'calculando' }) }, { escuchados: 20 }))
-    expect(r.find((x) => x.clave === 'sonido')).toMatchObject({ como: 'espera', texto: 'cuando PAILA termine de escuchar' })
+    const e = estado({ sonido: g(null, { espera: 'escuchando' }), repetidos: g(null, { espera: 'calculando' }) }, { escuchados: 20 }), r = renglones(e)
+    const sonido = (x: ReturnType<typeof renglones>) => x.find((y) => y.clave === 'sonido')
+    // con el análisis andando va a terminar solo; detenido o apagado no, y no se promete (27/12)
+    expect(sonido(renglones(e, { analizando: { van: 20, de: 300, faltan: 280, pausa: false } as never }))).toMatchObject({ como: 'espera', texto: 'cuando PAILA termine de escuchar' })
+    expect(sonido(r)).toMatchObject({ como: 'espera', texto: 'falta analizar tu música' })
     expect(r.find((x) => x.clave === 'repetidos')).toMatchObject({ como: 'espera', texto: 'contando…' })
+    // con un número de antes, va ese mientras se vuelve a contar; un «0» de antes no se da por hecho
+    expect(renglones(estado({ repetidos: g(4, { espera: 'calculando' }) })).find((x) => x.clave === 'repetidos')).toMatchObject({ como: 'falta', texto: '4 copias duplicadas para la papelera' })
+    expect(renglones(estado({ repetidos: g(0, { espera: 'calculando' }) })).find((x) => x.clave === 'repetidos')).toMatchObject({ como: 'espera', mirando: true, texto: 'sin duplicados, contando de nuevo…' })
+    // «Nombres y tags» junta dos partes: si las dos se están contando, lo dice una vez
+    expect(juntarNombres(renglones(estado({ internet: g(null, { espera: 'calculando' }), nombres: g(null, { espera: 'calculando' }) }))).find((x) => x.clave === 'nombres')?.texto).toBe('contando…')
     expect(r[0]).toMatchObject({ como: 'falta', texto: '20 de 300 temas' })
     expect(hechos(r).has('sonido')).toBe(false)
     expect(hechos(r).has('repetidos')).toBe(false)
+  })
+
+  // el Inicio dejaba renglones en «contando…» al abrir y cada vez que llegaba música, con el número ya sabido (27/12)
+  it('un número que ya se supo se ve siempre, pase lo que pase alrededor', () => {
+    const analizando = { analizando: { van: 1, de: 300, faltan: 299, pausa: false } as never }
+    for (const n of [0, 4]) for (const espera of [undefined, 'escuchando', 'calculando'] as const) for (const viejo of [undefined, true] as const) for (const escuchados of [20, 299, 300]) for (const t of [{}, analizando]) {
+      const uno = g(n, { espera }), r = renglones(estado({ repetidos: uno, internet: uno, nombres: uno, tapas: uno, carpetas: uno, sonido: uno }, { escuchados, viejo }), t)
+      for (const x of r) expect(x.texto, `${x.clave} con ${n}, ${espera}, ${viejo}, ${escuchados}`).not.toMatch(/^(contando…|falta analizar|cuando PAILA)/)
+      if (n) expect(r.find((x) => x.clave === 'repetidos')!.texto).toBe('4 copias duplicadas para la papelera')
+    }
   })
 
   it('lo dejado como está no cuenta, pero se dice', () => {
@@ -62,7 +80,7 @@ describe('el estado en el Inicio', () => {
 
   it('Organizar avisa lo que conviene antes, sin bloquear', () => {
     expect(convieneAntes(renglones(estado({ repetidos: g(10), nombres: g(2), sonido: g(5) })))).toBe(
-      'Conviene antes: Duplicados (10 copias duplicadas para la papelera), Nombres (2 temas sin artista o con el nombre roto)')
+      'Conviene antes: Duplicados (10 copias duplicadas para la papelera), Nombres (2 temas sin nombre)')
     expect(convieneAntes(renglones(estado({ sonido: g(5) })))).toBe('')
   })
 })

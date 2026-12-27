@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { openDb } from '@paila/core/db'
 import { OnlineCache } from '@paila/core/online/http'
 import { officialFindings, printKey } from '@paila/core/official-findings'
-import { cambiaAcentos, corregirPorHuella, parecido } from '@paila/core/official-huella'
+import { corregirPorHuella, parecido } from '@paila/core/official-huella'
 
 const corr = (artist: string, title: string, gA: string, gT: string) => corregirPorHuella({ artist, title }, { artist: gA, title: gT })
 
@@ -19,9 +19,6 @@ describe('la huella corrige un nombre que está mal', () => {
   it('el título trae «Artista - Título» y el artista es un canal: seguro', () => {
     expect(corr('PeloMusicGroup', 'MIRANDA! - YA LO SABIA', 'Miranda!', 'Ya lo sabía')).toMatchObject({ por: 'adentro', found: [{ field: 'artist', to: 'Miranda!' }, { field: 'title', to: 'Ya lo sabía' }] })
     expect(corr('CHARLIE DJ', 'EL ARRIERO DIVIDIDOS', 'Divididos', 'El arriero')?.por).toBe('adentro')
-    // si la fuente le cambia un acento a lo tuyo, para mirar (la fuente escribe «Autómatico»)
-    expect(corr('LatinHype', 'Maria Becerra - AUTOMÁTICO', 'María Becerra', 'Autómatico')?.found.map((f) => f.conf)).toEqual(['media', 'media'])
-    expect(cambiaAcentos('Estoy Aqui', 'Estoy aquí')).toBe(false)
   })
   it('el mismo artista y el título mal escrito: para mirar', () => {
     expect(corr('La Renga', 'El Juicio Del Ganzo', 'La Renga', 'El juicio del ganso')).toMatchObject({ por: 'escrito', found: [{ field: 'title', to: 'El juicio del ganso', conf: 'media' }] })

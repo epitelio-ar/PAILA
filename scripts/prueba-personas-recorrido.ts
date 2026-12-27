@@ -11,6 +11,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { abrirApp } from './conducir'
+import { irTocando } from './marco-app'
 import { leerRegistro } from '@paila/core/prueba'
 import { informeMarkdown } from '@paila/core/prueba-informe'
 
@@ -50,12 +51,8 @@ try {
   for (let i = 0; i < 300 && temas < 290; i++) { temas = await app.js<number>('window.paila.getTracks().then((t) => t.rows.length)'); await espera(1000) }
   ok(temas > 250, `PAILA abrió con la música de prueba ya puesta (${temas} temas)`)
   // pantallas y clics (con un ir y volver: Traer una lista → Llevar la música → Traer una lista)
-  // desde las pestañas (01/11): primero la pestaña, después la parte de la barra lateral (como una persona)
-  const ir = async (seccion: string, page: string) => {
-    await app.js(`document.querySelector('.pestana[data-seccion=${seccion}]').click()`); await espera(500)
-    await app.js(`document.querySelector('[data-page=${page}]').click()`); await espera(700)
-  }
-  for (const [s, p] of [['limpiar', 'dups'], ['datos', 'tidy'], ['conocer', 'home'], ['usar', 'requests'], ['usar', 'carry'], ['usar', 'requests'], ['conocer', 'home']]) await ir(s, p)
+  // tocando el menú, como una persona
+  for (const p of ['dups', 'tidy', 'home', 'requests', 'carry', 'requests', 'home'] as const) await irTocando(app, p, 700)
 
   // MASTERPLAN-5, etapa 2: lo encontrado queda en la base y todo se aplica con un solo Aplicar (papelera → nombres → mover → tapas).
   // "Rehízo algo" (la hoja del observador) = volver a buscar o a analizar algo que PAILA ya había encontrado: acá se cuenta cada vez
@@ -67,7 +64,7 @@ try {
   const enLista = (campo: string) => app.js<number>(`window.paila.pendingChanges().then((l) => l.filter((c) => c.field === '${campo}' && !c.error).length)`)
 
   // 2. repetidos: lo que la pantalla deja tildado de fábrica (sin las Versiones ni lo "para decidir vos"), sumado a la lista
-  await ir('limpiar', 'dups')
+  await irTocando(app, 'dups', 700)
   type Ult = { grupos: { keep: number | null; decidir?: boolean; items: { id: number }[] }[] } | null
   let ultimo = await app.js<Ult>('window.paila.repetidosUltimo()')
   if (!ultimo?.grupos.length) { await app.js('window.paila.findDuplicates()'); busquedas.repetidos++; ultimo = await app.js<Ult>('window.paila.repetidosUltimo()') }
@@ -75,7 +72,7 @@ try {
   const plan = grupos.filter((g) => g.keep != null && !g.decidir).flatMap((g) => g.items.filter((i) => i.id !== g.keep).map((i) => [i.id, g.keep]))
   await app.js(`window.paila.sumarRepetidos(${JSON.stringify(plan)}, ${JSON.stringify(grupos.flatMap((g) => g.items.map((i) => i.id)))})`)
   // salís y volvés: la lista de repetidos y lo sumado siguen ahí, sin buscar de nuevo
-  await ir('conocer', 'home'); await ir('limpiar', 'dups'); await espera(1500)
+  await irTocando(app, 'home', 700); await irTocando(app, 'dups', 700); await espera(1500)
   const vuelven = await app.js<number>('window.paila.repetidosUltimo().then((u) => (u ? u.grupos.length : 0))')
   const enPantalla = await app.js<number>("document.querySelectorAll('.dup-grupo').length")
   if (vuelven !== grupos.length || !enPantalla) rehizo++
@@ -88,7 +85,7 @@ try {
   ok(trampas.length >= 4, `el kit trae ${trampas.length} trampas`)
   ok(trampas.every((t) => fs.existsSync(path.join(carpeta, 'Música', ...t.split('/')))), 'ninguna trampa fue a la papelera (siguen en su lugar)')
   // 3. nombres: Arreglar nombres mira solo al entrar (lo de internet ya está ahí, sin apretar "Analizar"); un tema con nombre roto → Aplicar
-  await ir('datos', 'tidy')
+  await irTocando(app, 'tidy', 700)
   let mira = false
   for (let i = 0; i < 60 && !mira; i++) { mira = await app.js<boolean>("!!document.querySelector('.tidy-siguiente')"); if (!mira) await espera(1000) }
   if (!mira) rehizo++
@@ -101,12 +98,12 @@ try {
   await aplicar()
   await esperarTarea('nombres')
   // 4. tapas: buscar una vez; salís y volvés y lo encontrado sigue (está en la base); se suma y se aplica
-  await ir('datos', 'albums')
+  await irTocando(app, 'albums', 700)
   await app.js('void window.paila.coversScan().catch(() => {})'); busquedas.tapas++
   await esperarTrabajos()
   const cuantas = () => app.js<number>('window.paila.coversLast().then((ps) => (ps ?? []).filter((p) => p.proposed && !p.staged && !p.puesta).length)')
   const antesDeSalir = await cuantas()
-  await ir('conocer', 'home'); await ir('datos', 'albums')
+  await irTocando(app, 'home', 700); await irTocando(app, 'albums', 700)
   const alVolver = await cuantas()
   if (alVolver !== antesDeSalir) rehizo++
   ok(alVolver === antesDeSalir, `salís de Tapas y volvés: siguen las ${alVolver} tapas encontradas, sin buscar de nuevo`)
@@ -122,15 +119,15 @@ try {
   const fuera = () => app.js<number | null>('window.paila.estado().then((e) => e.grupos.carpetas.n)')
   const fueraAntes = await fuera()
   ok((fueraAntes ?? 0) > 200, `el estado cuenta ${fueraAntes} temas fuera de su carpeta antes de ordenar`)
-  await ir('ordenar', 'organize')
+  await irTocando(app, 'organize', 700)
   // los que chocan con otro (quedarían con "(2)") no se suman sin aceptarlo (riesgo 3): quedan fuera hasta resolverlos en Duplicados
   const chocan = await app.js<number>(`window.paila.organizePlan({ rule: '%artista%/%año% - %album%/%n% - %titulo%', dest: 'Biblioteca' }).then((p) => p.conflicts)`)
   await app.js(`window.paila.sumarMover({ rule: '%artista%/%año% - %album%/%n% - %titulo%', dest: 'Biblioteca' }, false)`)
   const sumados = await enLista('mover')
   const r5 = await aplicar()
   ok(r5.partes.mover > 200 && r5.partes.mover === sumados, `temas en sus carpetas con el Aplicar único: ${r5.partes.mover} de ${sumados} sumados`)
-  const fueraDespues = await fuera()
-  ok(fueraDespues === chocan, `después de ordenar, el estado dice ${fueraDespues} fuera de su carpeta: los ${chocan} que chocan con otro, sin "(2)" silencioso`)
+  const fueraDespues = await fuera(), sinResolver = await app.js<number>('window.paila.estado().then((e) => e.grupos.carpetas.chocan ?? 0)')
+  ok(fueraDespues === 0 && sinResolver === chocan, `después de ordenar, el estado dice ${fueraDespues} fuera de su carpeta y ${sinResolver} que chocan con otro (eran ${chocan}), sin "(2)" silencioso`)
   await esperarTarea('carpetas')
   ok(rehizo === 0, `tareas 2 a 5 sin "rehízo algo": ${rehizo} veces volvió a faltar lo encontrado (búsquedas: repetidos ${busquedas.repetidos}, tapas ${busquedas.tapas}; la línea de base buscaba de nuevo al volver)`)
   await app.js(`(async () => { const b = (await window.paila.organizeBatches())[0]; void window.paila.organizeUndo(b.batchId).then((r) => { window.__deshechos = r.moved }) })()`)
@@ -140,7 +137,7 @@ try {
   // la tarea 6, automática: deshacer Organizar hace que el estado (y el Inicio) vuelvan a decir cuántos están fuera
   const vuelta = await fuera()
   ok(vuelta === fueraAntes, `deshacer Organizar: el estado vuelve a decir ${vuelta} temas fuera de su carpeta (antes de ordenar: ${fueraAntes})`)
-  await ir('conocer', 'home'); await espera(1500)
+  await irTocando(app, 'home', 700); await espera(1500)
   const inicio = await app.js<string>(`document.querySelector('.estado')?.innerText ?? ''`)
   const renglon = inicio.split(/\r?\n/).find((l) => l.includes('fuera de su carpeta')) ?? inicio.slice(0, 80)
   ok(inicio.includes('fuera de su carpeta'), `el Inicio lo dice: «${renglon}»`)

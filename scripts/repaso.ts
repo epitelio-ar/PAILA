@@ -192,7 +192,7 @@ async function tapasDeezer(a: Abierta) {
   const desc = (c: DeezerAlbum | undefined) => (c ? `${c.artist?.name ?? '?'} — ${c.title} (${info.get(c.id!)?.release_date?.slice(0, 4) ?? '?'}, ${info.get(c.id!)?.tracks?.data?.length ?? '?'} temas)` : 'ninguno')
   const out: string[] = []
   let total = 0
-  for (const g of albumGroups(a.lib.db, 2)) {
+  for (const g of albumGroups(a.lib.db)) {
     const q = g.various ? `album:"${g.album}"` : `artist:"${g.artist}" album:"${g.album}"`
     const all = ((await dz.json<{ data?: DeezerAlbum[] }>(`https://api.deezer.com/search/album?q=${encodeURIComponent(q)}&limit=8`).catch(() => null))?.data ?? []).filter((d) => d.cover_xl)
     const before = all.find((d) => oldSame(g, d.artist?.name ?? '', d.title))

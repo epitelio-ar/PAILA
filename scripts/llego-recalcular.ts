@@ -47,7 +47,8 @@ visit(dir, 0)
 const rows: unknown[] = []
 for (const f of files) {
   if (!fs.existsSync(f)) continue // NAPIA lo movió mientras tanto
-  const r = await flow.evaluate(f, { force: true })
+  const r = await flow.revisar(f, { force: true })
+  if (!r) continue // ya es un tema de tu música: no es una llegada
   let napia: { huella: string | null; esMejor: boolean | null } | null = null
   if (r.match && r.check) {
     // lo que diría NAPIA si lo hubiera bajado para reemplazar ese tema tuyo (control.ts: esMejor y la huella contra la tuya)

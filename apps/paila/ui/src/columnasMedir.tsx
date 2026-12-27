@@ -17,15 +17,22 @@ const BASE: Track = {
   camelot: null, energy: null, missing: null, tempo: null, grid: null,
 }
 const ok = 'dj_precise,bpm_ok,key_ok'
+/**
+ * El lugar para las columnas, en px enteros que entran: el ancho de lo de adentro del cuerpo, que ya descuenta la barra de
+ * desplazamiento. `clientWidth` redondea: con Windows al 125 % la barra mide 10,4 px y, por menos de medio píxel de más,
+ * aparecía la barra de costado.
+ */
+export const lugarDe = (b: Pick<HTMLElement, 'clientWidth' | 'firstElementChild'>) => Math.floor(b.firstElementChild?.getBoundingClientRect().width ?? b.clientWidth)
+
 /** Lo más ancho que puede mostrar cada columna de ancho justo (en el idioma y la letra de ahora). */
 const MUESTRAS: Partial<Record<SortKey, Partial<Track>[]>> = {
   grade: [{ grade: 'A+' }, { grade: 'F' }],
   bpm: [{ bpm: 169.9, flags: ok }, { bpm: 128, tempo: '112,121,116', flags: ok }, { bpm: 169.9, flags: 'dj_precise,bpm_doubtful' }],
-  grid: [{ grid: 'v' }, { grid: 'r' }, { grid: null }],
+  grid: [{ grid: 'v' }, { grid: 'r' }],
   camelot: [{ camelot: '10A', flags: ok }, { camelot: '12B', flags: 'dj_precise,key_doubtful' }],
   energy: [{ energy: 10 }],
   year: [{ year: '2019' }],
-  format: [{ ext: 'aiff' }, { ext: 'flac' }, { ext: 'webm' }, { ext: 'm4a', codec: 'alac' }],
+  format: [{ ext: 'aiff' }, { ext: 'flac' }, { ext: 'mp3', kbps: 320 }, { ext: 'opus', kbps: 160 }, { ext: 'webm', kbps: 128 }, { ext: 'm4a', codec: 'alac' }],
   kbps: [
     { ext: 'aiff', kbps: 1411, grade: 'A' }, { ext: 'mp3', kbps: 320, effKbps: 128, grade: 'F' }, { ext: 'flac', kbps: 1411, flags: 'fake_lossless' },
     { ext: 'flac', kbps: 1411, flags: 'cut20_mp3like' }, { ext: 'flac', kbps: 1411, flags: 'as_recorded' }, { ext: 'flac', kbps: 4608, flags: 'fake_hires' },
@@ -45,7 +52,7 @@ function Medidas({ cols }: { cols: Column[] }) {
   return (
     <>
       <span className="th arrow-m" data-m="arrow"><span className="arrow"><Icon name="up" size={12} /></span></span>
-      <span className="th cols-toggle cols-aviso" data-m="aviso">{T.ocultas(9)}</span>
+      <span className="th cols-aviso" data-m="aviso">{T.ocultas(9)}</span>
       {cols.map((c) => c === TEMA ? (
         <span key={c.key} className="th th-dual" data-m={`h:${c.key}`}><button>{T.tema}</button><button>{T.artista}</button></span>
       ) : <span key={c.key} className={`th ${c.num ? 'num' : ''}`} data-m={`h:${c.key}`}>{c.label}{c.help && <span className="info">ⓘ</span>}</span>)}
@@ -109,7 +116,7 @@ export function useAnchoColumnas(cols: Column[], o: Opciones): Ancho {
       }
     }
     setMins({ cab, cont, arrow, aviso })
-    if (o.cuerpo.current) setLugar(o.cuerpo.current.clientWidth)
+    if (o.cuerpo.current) setLugar(lugarDe(o.cuerpo.current))
   }, [o.cuerpo])
 
   useLayoutEffect(medir, [medir, claveCols, o.clave])
@@ -127,7 +134,7 @@ export function useAnchoColumnas(cols: Column[], o: Opciones): Ancho {
   useEffect(() => {
     const b = o.cuerpo.current
     if (!b) return
-    const ro = new ResizeObserver(() => setLugar(b.clientWidth))
+    const ro = new ResizeObserver(() => setLugar(lugarDe(b)))
     ro.observe(b)
     return () => ro.disconnect()
   }, [o.cuerpo])

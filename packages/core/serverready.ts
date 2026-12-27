@@ -8,7 +8,7 @@ import { visible, type Db } from './db'
 import { albumGroups } from './albums'
 import { FOLDER_NAMES } from './foldercover'
 import { loose } from './names'
-import { setReason } from './sets'
+import { setReason } from '@paila/shared/sets'
 import { readCover } from './tagio'
 import type { ServerCheck, ServerIssue, ServerIssueId } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
@@ -88,7 +88,7 @@ export async function serverCheck(db: Db, o: ServerOpts): Promise<ServerCheck> {
     `SELECT id, rel_path AS rel, artist, album_artist AS albumArtist, title, album, track, year, duration FROM files
      WHERE ${visible()} AND error IS NULL AND kind = 'musica' ORDER BY rel_path`,
   ).all() as { id: number; rel: string; artist: string | null; albumArtist: string | null; title: string | null; album: string | null; track: string | null; year: string | null; duration: number | null }[]
-  const groups = albumGroups(db, 2)
+  const groups = albumGroups(db)
   const inAlbum = new Map<number, (typeof groups)[number]>()
   for (const g of groups) for (const t of g.tracks) inAlbum.set(t.id, g)
   const bad = new Map<ServerIssueId, string[]>()

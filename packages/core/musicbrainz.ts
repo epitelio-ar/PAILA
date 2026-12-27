@@ -1,8 +1,8 @@
-// Completar tags desde MusicBrainz (y tapas desde Cover Art Archive). Solo se envían artista y título (y la duración) del tema.
-// Respeta el límite de MusicBrainz (1 pedido por segundo, en la fila que comparte todo el programa: online/ritmo.ts) y solo
-// completa lo vacío: nunca pisa un tag (un año de una reedición, sin tildar: mb-anio.ts). Va de a tandas de LOTE temas: primero el
-// sonido de cada uno (AcoustID), después las grabaciones reconocidas de toda la tanda en un solo pedido a MusicBrainz, y por el
-// nombre, de a uno, solo lo que el sonido no resolvió (el autor, 14/12: iba a 11 temas por minuto, «falta 1 h»: eran hasta 3
+// Completar tags desde MusicBrainz (y tapas desde Cover Art Archive). Solo se envían el código de grabación, o el artista y el
+// título (y la duración) del tema. Respeta el límite de MusicBrainz (1 pedido por segundo, en la fila que comparte todo el programa:
+// online/ritmo.ts) y solo completa lo vacío: nunca pisa un tag (un año de una reedición, sin tildar: mb-anio.ts). Va de a tandas de
+// LOTE temas: el código de grabación de los que lo traen (mb-codigo.ts, D227: sus grabaciones se suman, no reemplazan), el sonido (AcoustID), las
+// grabaciones reconocidas de toda la tanda en un solo pedido a MusicBrainz, y por el nombre, de a uno, solo lo que quedó sin resolver (el autor, 14/12: iba a 11 temas por minuto, «falta 1 h»: eran hasta 3
 // pedidos por tema, de a uno). Guarda en `mb_lookup`: no es una lista del motor común, pero usa su ritmo, su tiempo límite y su corte.
 import { visible, type Db } from './db'
 import { normalize } from './duplicates'
@@ -10,15 +10,19 @@ import { ERR, OnlineCache, Polite, realFetch, sinConexion, type FetchFn, type Ht
 import { Cancelado, Seguidas, conCorte, motivoDeCorte } from './online/motor'
 import { TIEMPO_LIMITE_MS, conLimite } from './online/ritmo'
 import type { Avance } from './online/avance'
+import type { Desacuerdo } from '@paila/shared/version-grabacion'
 import { anotarFalla } from './fallas'
-import { discoPorCarpeta, type DiscoCandidato } from './mb-carpeta'
-import { LE_FALTA, correccionDeAnio, anioParaVacio, correccionesDeCompletos, unificarAnioOriginal } from './mb-anio'
-import { carpetasDesparejas, coincidenPorNombre, enLetrasLatinas, pickRelease, resultadoDe, yaSinGrabacion, type MbRecording } from './mb-resultado'
+import type { DiscoCandidato } from './mb-carpeta'
+import { LE_FALTA } from './mb-anio'
+import { coincidenPorNombre, enLetrasLatinas, pickRelease, resultadoDe, yaSinGrabacion, type MbRecording } from './mb-resultado'
 import { recKey } from './official-findings'
-import { sinAnioAjeno } from './mb-guardadas'
+import { repreguntar } from './mb-guardadas'
+import { propuestas } from './mb-propuestas'
 import type { RecHit } from './online/hits'
+import type { Deezer } from './online/sources'
+import { Codigos, codigoDe, conElCodigo, faltaElCodigo, porParecida, type PasoCodigo } from './mb-codigo'
 export { enLetrasLatinas, pickRelease }
-import { carpetaDe, comoSeLlama, esEsteTema, marcarChoques, numerosPorCarpeta, pistaPara, sinNumero, type Pista, type PistaPropuesta } from './mb-pista'
+import type { Pista } from './mb-pista'
 
 export type Confidence = 'alta' | 'media'
 export interface MbResult {
@@ -44,6 +48,21 @@ export interface MbResult {
   carpeta?: { temas: number; de: number }
   /** El lugar de la grabación en cada disco propuesto (mb-pista.ts; desde el 13/12: las guardadas antes no lo tienen). */
   pistas?: Record<string, Pista>
+  /**
+   * El código de grabación del archivo ayudó (mb-codigo.ts). true: MusicBrainz tiene una grabación con ese código que se llama como
+   * el tema. 'deezer': Deezer dio el nombre oficial y con ese se encontró. 'parecida': la del código solo se llama parecido (último recurso).
+   */
+  codigo?: true | 'deezer' | 'parecida'
+  /** El código dice una versión y el sonido (o lo encontrado por el nombre) dice otra: queda lo del camino de siempre, sin tildar, y se dice. */
+  desacuerdo?: Desacuerdo
+  /** La grabación del código, para mostrarla: de quién es, cómo se llama y la aclaración de MusicBrainz («live», «mono»). */
+  grabacion?: { artist: string; title: string; aclaracion?: string }
+  /** Solo el código la encontró (ni el sonido ni el nombre): el disco y el año son los de esa grabación sola. */
+  soloCodigo?: true
+  /** El código está en dos grabaciones que MusicBrainz distingue (mono y estéreo, vivo y estudio): no dice cuál es; nada va tildado. */
+  variasPorCodigo?: true
+  /** Solo el código la encontró, no coincide con la otra fuente, vino por Deezer o se llama parecido: nada va tildado. */
+  dudosoPorCodigo?: true
 }
 export interface MbProposal extends MbResult { fileId: number; rel: string; /** lo que el tema ya tiene hoy */ current: { artist: string; title: string; album: string | null; year: string | null; genre: string | null; track: string | null }; fills: MbFill[] }
 export interface MbFill {
@@ -64,10 +83,16 @@ export class MusicBrainz {
   private caa: Polite
   /** Las grabaciones de MusicBrainz que AcoustID reconoce por la huella de ese tema (la app lo conecta si hay clave; si no, nada). */
   sonidoDe: ((fileId: number) => Promise<string[]>) | null = null
+  /** Deezer, si está prendido en Configuración (la app lo conecta): confirma el código de grabación que MusicBrainz no conoce. */
+  deezerDe: (() => Deezer | null) | null = null
+  /** Cuánto se espera a Deezer por cada código (solo lo cambian los tests). */
+  esperaDeezerMs?: number
+  private codigo: (fileId: number) => string | null
   /** `gapMs`: solo para los tests (sin él, el ritmo de cada servicio). */
   constructor(private db: Db, ua: string, fetchFn: FetchFn = realFetch, gapMs?: number) {
     this.mb = new Polite('MusicBrainz', gapMs, fetchFn, ua)
     this.caa = new Polite('Cover Art Archive', gapMs, fetchFn, ua)
+    this.codigo = codigoDe(db)
   }
 
   // MusicBrainz pide ir más despacio seguido ("volvé en 1 segundo": es su tope para todos los programas juntos, no un reto a
@@ -78,14 +103,15 @@ export class MusicBrainz {
    * Busca un tema por artista y título. null = no encontró nada convincente. `limite`: cuántas grabaciones pedir (MusicBrainz deja
    * hasta 100); de un tema muy grabado, en las primeras 25 a veces solo hay recopilaciones (core/otra-cancion.ts pide 100).
    */
-  async lookup(artist: string, title: string, durationSec: number | null, limite = 25): Promise<MbResult | null> {
+  async lookup(artist: string, title: string, durationSec: number | null, limite = 25, armar: (recs: MbRecording[]) => MbResult | null = resultadoDe): Promise<MbResult | null> {
     const esc = (s: string) => s.replace(/["\\]/g, ' ')
     const q = `recording:"${esc(title)}" AND artist:"${esc(artist)}"`
     const res = await this.get(`https://musicbrainz.org/ws/2/recording/?query=${encodeURIComponent(q)}&fmt=json&limit=${limite}`)
     if (!res.ok) throw new Error(despacio(res) ? ERR.despacio('MusicBrainz') : ERR.respondio('MusicBrainz', res.status))
     const data = (await res.json()) as { recordings?: MbRecording[] }
+    // `armar`: con el código de grabación del archivo, las que se llaman igual se comparan con las del código (mb-codigo.ts)
     const good = coincidenPorNombre(data.recordings ?? [], artist, title, durationSec)
-    return good.length ? resultadoDe(good) : null
+    return good.length ? armar(good) : null
   }
 
   /**
@@ -102,7 +128,7 @@ export class MusicBrainz {
    * y devuelve cada una con sus discos, sus lugares en cada disco y sus etiquetas, como la búsqueda por nombre (`lookup`). Hasta
    * POR_PEDIDO grabaciones por pedido (3 por tema, como antes); un pedido por segundo igual, pero de a muchos temas.
    */
-  async porSonidoMuchos(grupos: string[][]): Promise<(MbResult | null)[]> {
+  async porSonidoMuchos(grupos: string[][], armar: ((recs: MbRecording[]) => MbResult | null)[] = []): Promise<(MbResult | null)[]> {
     const usar = grupos.map((ids) => ids.slice(0, 3))
     const todas = [...new Set(usar.flat())]
     const de = new Map<string, MbRecording>()
@@ -113,9 +139,10 @@ export class MusicBrainz {
       if (!res.ok) throw new Error(despacio(res) ? ERR.despacio('MusicBrainz') : ERR.respondio('MusicBrainz', res.status))
       for (const r of ((await res.json()) as { recordings?: MbRecording[] }).recordings ?? []) if (parte.includes(r.id)) de.set(r.id, { ...r, score: 100 })
     }
-    return usar.map((ids) => {
+    return usar.map((ids, k) => {
       const recs = ids.map((id) => de.get(id)).filter((r): r is MbRecording => !!r)
-      return recs.length ? { ...resultadoDe(recs), sonido: true } : null
+      const r = recs.length ? (armar[k] ?? resultadoDe)(recs) : null
+      return r ? { ...r, sonido: true } : null
     })
   }
 
@@ -145,41 +172,38 @@ export class MusicBrainz {
    * docs/diseno/repensar-usabilidad.md: lo que se buscó con un nombre mal escrito quedaba "sin resultado" para siempre). Lo
    * guardado antes de que se anotara el nombre (sin `q`) sigue valiendo.
    */
-  /** Se contestó por el nombre porque el reconocimiento por sonido falló: la próxima búsqueda prueba el sonido de nuevo, sola. */
-  private sinSonido(fileId: number): boolean {
+  /** Se contestó sin el sonido o sin el código porque ese paso falló: la próxima búsqueda lo prueba de nuevo, sola. Qué pasos faltaron. */
+  private aMedias(fileId: number): string {
     const r = this.db.prepare("SELECT result FROM mb_lookup WHERE file_id = ? AND status != 'error'").get(fileId) as { result: string | null } | undefined
-    return !!r?.result && (JSON.parse(r.result) as { sinSonido?: boolean }).sinSonido === true
+    const g = r?.result ? JSON.parse(r.result) as { sinSonido?: boolean; sinCodigo?: boolean } : null
+    return `${g?.sinSonido === true ? 's' : ''}${g?.sinCodigo === true ? 'c' : ''}`
+  }
+
+  /** Ya se preguntó por el nombre, con este mismo nombre, y no había nada: no se repite (aunque vuelva a buscarse por su código o por el sonido). */
+  private sinNadaPorNombre(c: Candidato): boolean {
+    const r = this.db.prepare("SELECT result FROM mb_lookup WHERE file_id = ? AND status = 'sin_resultado'").get(c.id) as { result: string | null } | undefined
+    return !!r?.result && (JSON.parse(r.result) as { q?: string }).q === consulta(c)
   }
 
   cached(fileId: number, tema?: { artist: string; title: string }): { status: MbStatus; result: MbResult | null } | null {
     const r = this.db.prepare('SELECT status, result FROM mb_lookup WHERE file_id = ?').get(fileId) as { status: MbStatus; result: string | null } | undefined
     if (!r) return null
-    const data = r.result ? JSON.parse(r.result) as Partial<MbResult> & { q?: string } : null
+    const data = r.result ? JSON.parse(r.result) as Partial<MbResult> & { q?: string; cod?: string } : null
     if (tema && data?.q && data.q !== consulta(tema)) return null
+    // «sin resultado» de antes de que se le leyera el código de grabación (o de que existiera ese paso): falta preguntar por él
+    if (tema && r.status === 'sin_resultado' && faltaElCodigo(this.codigo(fileId), data)) return null
     return { status: r.status, result: r.status === 'ok' ? data as MbResult : null }
   }
 
   /** Cancelar corta el pedido en camino (y deja de esperar al reconocimiento por sonido). */
   run(onProgress: (p: Avance) => void, isCancelled: () => boolean, opts: { retryFailed?: boolean } = {}): Promise<{ looked: number; found: number; errors: number }> {
-    return conCorte(isCancelled, [this.mb], (corte) => this.buscar(onProgress, isCancelled, opts, corte))
+    const dz = this.deezerDe?.() ?? null
+    return conCorte(isCancelled, [this.mb, dz?.http], (corte) => this.buscar(onProgress, isCancelled, opts, corte, dz))
   }
-  private async buscar(onProgress: (p: Avance) => void, isCancelled: () => boolean, opts: { retryFailed?: boolean }, corte: AbortSignal): Promise<{ looked: number; found: number; errors: number }> {
-    // un tema sin año cuya respuesta guardada es de un disco sospechoso y no trae el año original (se guardaba desde el 13/11): se
-    // vuelve a preguntar una vez, para tener el año en que salió el tema y no el de la recopilación
-    const sinOriginal = (c: { year: string | null }, k: { result: MbResult | null }) => !c.year && !!k.result?.suspicious && k.result.anioOriginal === undefined
-    // una respuesta de un disco sospechoso guardada antes del 05/12 (el disco salía solo de la grabación mejor puntuada: el vivo
-    // de La Renga en vez de Esquivando charcos) se vuelve a preguntar una vez
-    const sospechosaVieja = (k: { result: MbResult | null }) => !!k.result?.suspicious && !k.result.todas
-    // y una guardada sin la lista de discos (antes del 05/12), en una carpeta de 3 temas o más donde no todos dicen el mismo
-    // disco: se vuelve a preguntar una vez para poder elegir el disco de toda la carpeta (mb-carpeta.ts)
-    const desparejas = carpetasDesparejas(this.candidates().map((c) => ({ c, k: this.cached(c.id, c) })))
-    const sinDiscos = (c: { rel: string }, k: { status: MbStatus; result: MbResult | null }) => k.status === 'ok' && !k.result?.discos && desparejas.has(carpetaDe(c.rel))
-    // un tema sin número de pista con una respuesta guardada antes del 13/12 (sin el lugar en cada disco): se pregunta una vez
-    const sinPistas = (c: Candidato, k: { status: MbStatus; result: MbResult | null }) => sinNumero(c.track) && k.status === 'ok' && !!k.result && !k.result.pistas
-    // una respuesta por el sonido que trajo otra canción, guardada antes del 13/12 (la huella también tenía grabaciones de este
-    // tema, pero se usaban las primeras: "Billie Jean" → "Vietnam"): se pregunta una vez, ahora con las que se llaman como el tema
-    const otraVieja = (c: Candidato, k: { status: MbStatus; result: MbResult | null }) => k.status === 'ok' && !!k.result?.sonido && !k.result.porTema && comoSeLlama(c.title, k.result.title) === 'otro'
-    const todo = this.candidates().filter((c) => { const k = this.cached(c.id, c); return !k || (opts.retryFailed && k.status === 'error') || sinOriginal(c, k) || sospechosaVieja(k) || sinDiscos(c, k) || sinPistas(c, k) || otraVieja(c, k) || this.sinSonido(c.id) })
+  private async buscar(onProgress: (p: Avance) => void, isCancelled: () => boolean, opts: { retryFailed?: boolean }, corte: AbortSignal, dz: Deezer | null): Promise<{ looked: number; found: number; errors: number }> {
+    // lo guardado con una versión anterior a la que le falta algo se vuelve a preguntar una vez (mb-guardadas.ts, repreguntar)
+    const vieja = repreguntar(this.candidates().map((c) => ({ c, k: this.cached(c.id, c) })))
+    const todo = this.candidates().filter((c) => { const k = this.cached(c.id, c); return !k || (opts.retryFailed && k.status === 'error') || vieja(c, k) || !!this.aMedias(c.id) })
     let done = 0, found = 0, errors = 0, sonidoCaido = 0, mbHechos = 0, sonidoHechos = 0
     const seguidas = new Seguidas()
     const put = this.db.prepare('INSERT INTO mb_lookup (file_id, status, result, looked_at) VALUES (?, ?, ?, ?) ON CONFLICT (file_id) DO UPDATE SET status = excluded.status, result = excluded.result, looked_at = excluded.looked_at')
@@ -187,12 +211,16 @@ export class MusicBrainz {
     // uno por el nombre. Lo de MusicBrainz se cuenta en pedidos; lo que queda por el nombre se sabe recién después del sonido.
     const conSonido = !!this.sonidoDe
     const cache = new OnlineCache(this.db)
+    // 0. el código de grabación de los que lo traen, antes que el sonido (mb-codigo.ts): sus grabaciones se suman a las del sonido y
+    // del nombre (no los reemplazan), y sus pedidos a MusicBrainz y a Deezer se ven en la franja
+    const codigos = new Codigos(this.db, (u) => this.get(u), dz, cache, corte, this.esperaDeezerMs)
     let mbTotal = Math.ceil(todo.length / LOTE)
     const avisar = (current: string) => onProgress({ done, total: todo.length, current, found, errors,
-      bySource: { ...(conSonido ? { acoustid: { done: sonidoHechos, total: todo.length } } : {}), musicbrainz: { done: mbHechos, total: Math.max(mbTotal, mbHechos) } } })
-    const anotar = (c: Candidato, r: MbResult | null, falloSonido: boolean) => {
-      // con el nombre con que se preguntó (`q`): si después cambia, se vuelve a preguntar (cached)
-      put.run(c.id, r ? 'ok' : 'sin_resultado', JSON.stringify({ ...r, q: consulta(c), ...(falloSonido ? { sinSonido: true } : {}) }), new Date().toISOString())
+      bySource: { ...(conSonido ? { acoustid: { done: sonidoHechos, total: todo.length } } : {}), musicbrainz: { done: mbHechos + codigos.pedidos, total: Math.max(mbTotal, mbHechos) + codigos.pedidos },
+        ...(codigos.deezerHechos ? { deezer: { done: codigos.deezerHechos, total: codigos.deezerHechos } } : {}) } })
+    const anotar = (c: Candidato, r: MbResult | null, falloSonido: boolean, cod?: PasoCodigo) => {
+      // con el nombre con que se preguntó (`q`): si después cambia, se vuelve a preguntar (cached). `cod`: el código con que se preguntó
+      put.run(c.id, r ? 'ok' : 'sin_resultado', JSON.stringify({ ...r, q: consulta(c), ...(falloSonido ? { sinSonido: true } : {}), ...(cod?.fallo ? { sinCodigo: true } : cod ? { cod: cod.codigo } : {}) }), new Date().toISOString())
       if (r) found++
       seguidas.ok()
     }
@@ -203,13 +231,15 @@ export class MusicBrainz {
       if (seguidas.falla(e)) throw new Error(motivoDeCorte(e)) // probablemente sin internet o bloqueados
     }
     // 1. el sonido de cada tema de una tanda (AcoustID, a su ritmo; lo ya preguntado sale de online_cache)
-    type Sonido = { c: Candidato; ids: string[]; falloSonido: boolean; saltear: boolean; contado?: true }
+    type Sonido = { c: Candidato; ids: string[]; falloSonido: boolean; saltear: boolean; contado?: true; cod?: PasoCodigo }
     let parar = false
     const sonidoDeLote = async (lote: Candidato[]): Promise<Sonido[]> => {
       const sonido: Sonido[] = []
+      const cods = await codigos.lote(lote)
       for (const c of lote) {
         if (parar || isCancelled()) break
         avisar(`${c.artist} - ${c.title}`)
+        const cod = cods.get(c.id)
         // si el reconocimiento por sonido falla, se busca por el nombre y queda marcado: la próxima búsqueda prueba el sonido de nuevo
         let falloSonido = !!this.sonidoDe && sonidoCaido >= 5
         const ids = this.sonidoDe && !falloSonido ? await conLimite(this.sonidoDe(c.id), 'AcoustID', 2 * TIEMPO_LIMITE_MS, corte).then((x) => { sonidoCaido = 0; return x }, (e) => {
@@ -220,8 +250,9 @@ export class MusicBrainz {
         }).catch((e) => { if (e instanceof Cancelado) return null; throw e }) : []
         if (ids === null) break
         sonidoHechos++
-        // ya se buscó por el nombre y el sonido sigue sin andar: queda como estaba
-        sonido.push({ c, ids, falloSonido, saltear: falloSonido && !!this.cached(c.id, c) && this.sinSonido(c.id) })
+        // ya se buscó por el nombre y lo que falló (el sonido, el código) sigue sin andar: queda como estaba
+        const faltan = `${falloSonido ? 's' : ''}${cod?.fallo ? 'c' : ''}`
+        sonido.push({ c, ids, falloSonido, cod, saltear: !!faltan && !!this.cached(c.id, c) && this.aMedias(c.id) === faltan })
       }
       return sonido
     }
@@ -239,7 +270,7 @@ export class MusicBrainz {
       if (conIds.length) {
         avisar('')
         try {
-          const rs = await this.porSonidoMuchos(conIds.map((x) => x.ids))
+          const rs = await this.porSonidoMuchos(conIds.map((x) => x.ids), conIds.map((x) => (recs: MbRecording[]) => conElCodigo(recs, x.cod, 'sonido')))
           porSonido = new Map(conIds.map((x, k) => [x.c, rs[k]]))
           mbHechos += Math.ceil(new Set(conIds.flatMap((x) => x.ids.slice(0, 3))).size / POR_PEDIDO)
         } catch (e) {
@@ -247,24 +278,34 @@ export class MusicBrainz {
           for (const x of conIds) { fallo(x.c, e); x.saltear = true; x.contado = true; done++ }
         }
       }
-      // 3. por el nombre, de a uno, solo lo que el sonido no resolvió
-      // lo que Nombres oficiales ya le preguntó a MusicBrainz sin que viniera una grabación así no se pregunta de nuevo
+      // 3. por el nombre, de a uno, solo lo que el sonido no resolvió. No se pregunta lo que Nombres oficiales ya le preguntó a
+      // MusicBrainz sin que viniera una grabación así, ni lo que ya se buscó con este nombre sin encontrar nada (vuelve por su código,
+      // leído después, o porque el sonido había fallado). Deezer, solo para lo que sigue sin aparecer y tiene código (mb-codigo.ts)
       const guardado = (c: Candidato) => { const g = cache.get<RecHit[]>('musicbrainz', recKey(c.artist, c.title)); return g?.status === 'ok' && Array.isArray(g.data) ? g.data : null }
-      for (const x of sonido) if (!x.saltear && !porSonido.get(x.c) && yaSinGrabacion(guardado(x.c), x.c.title, x.c.duration)) { anotar(x.c, null, x.falloSonido); x.saltear = true; x.contado = true; done++ }
-      const porNombre = sonido.filter((x) => !x.saltear && !porSonido.get(x.c))
-      mbTotal += porNombre.length
+      const sinPedido = (x: Sonido) => !!porSonido.get(x.c) || yaSinGrabacion(guardado(x.c), x.c.title, x.c.duration) || this.sinNadaPorNombre(x.c)
+      mbTotal += sonido.filter((x) => !x.saltear && !sinPedido(x)).length
       let cortado = false
       for (const x of sonido) {
         if (isCancelled()) { cortado = true; break }
         if (x.saltear) { if (!x.contado) done++; continue }
-        const ya = porSonido.get(x.c)
-        if (ya) { anotar(x.c, { ...ya, porTema: true, porArtista: true }, x.falloSonido); done++; avisar(''); continue }
-        avisar(`${x.c.artist} - ${x.c.title}`)
-        try { anotar(x.c, await this.lookup(x.c.artist, x.c.title, x.c.duration), x.falloSonido) } catch (e) {
+        const ya = porSonido.get(x.c), nombre = `${x.c.artist} - ${x.c.title}`
+        try {
+          let r: MbResult | null = ya ? { ...ya, porTema: true, porArtista: true } : null
+          if (!sinPedido(x)) { avisar(nombre); mbHechos++; r = await this.lookup(x.c.artist, x.c.title, x.c.duration, 25, (recs) => conElCodigo(recs, x.cod, 'nombre')) }
+          r ??= conElCodigo([], x.cod, 'nombre') // solo el código la encontró
+          if (!r && codigos.paraDeezer(x.cod)) {
+            avisar(`Deezer: ${nombre}`)
+            const dz = await codigos.nombreEnDeezer(x.c, x.cod)
+            const otro = dz && await this.lookup(dz.artist, dz.title, x.c.duration)
+            if (dz) { mbTotal++; mbHechos++ }
+            if (otro) r = { ...otro, confidence: 'media', codigo: 'deezer', grabacion: dz, dudosoPorCodigo: true }
+          }
+          anotar(x.c, r ?? porParecida(x.cod), x.falloSonido, x.cod)
+        } catch (e) {
           if (e instanceof Cancelado) { cortado = true; break }
           fallo(x.c, e)
         }
-        mbHechos++; done++
+        done++; avisar('')
       }
       if (cortado) break
     }
@@ -273,53 +314,8 @@ export class MusicBrainz {
     return { looked: done, found, errors }
   }
 
-  /** Propuestas a partir de la caché: completa lo vacío, y corrige sin tildar un año que es de una reedición (mb-anio.ts). */
-  proposals(): MbProposal[] {
-    const out: MbProposal[] = []
-    // lo que ya está propuesto (en Cambios pendientes) no se vuelve a ofrecer: después de proponer seguía el mismo "Proponer 2
-    // cambios" (el autor, 01/11)
-    const yaPropuesto = new Set((this.db.prepare("SELECT file_id AS id, field FROM pending_changes WHERE field IN ('album', 'year', 'genre', 'track')").all() as { id: number; field: string }[]).map((r) => `${r.id}:${r.field}`))
-    // la grabación encontrada tiene que ser este tema: si es otra canción (el sonido a veces trae otra del mismo disco), su disco,
-    // su año y su género no son del tema y no se proponen; si se llama parecido, van sin tildar (mb-pista.ts, comoSeLlama). Lo mismo
-    // si se llama igual pero es de otro artista (mismo-artista.ts): vale también para las respuestas guardadas antes del 22/12,
-    // que además pueden traer el año original de otro (mb-guardadas.ts)
-    const limpiar = sinAnioAjeno(this.db), guardada = (id: number, c: Candidato) => limpiar(c, this.cached(id, c))
-    const cands = this.candidates().map((c) => { const k = guardada(c.id, c); return { c, k, nombre: esEsteTema(c, k?.result) } })
-    // el disco entero por carpeta: el que comparten más temas de la carpeta, el mismo nombre y año para todos (mb-carpeta.ts)
-    const elegidos = discoPorCarpeta(cands.filter(({ k, nombre }) => k?.status === 'ok' && k.result?.discos?.length && nombre !== 'otro').map(({ c, k }) => ({ fileId: c.id, carpeta: carpetaDe(c.rel), discos: k!.result!.discos!, albumHoy: c.album })))
-    const pistas: { rel: string; album: string; p: PistaPropuesta; fill: MbFill }[] = []
-    for (const { c, k, nombre } of cands) {
-      if (!k || k.status !== 'ok' || !k.result || nombre === 'otro') continue
-      const e = elegidos.get(c.id)
-      const r: MbResult = e ? { ...k.result, album: e.album, year: e.year, releaseId: e.releaseId, suspicious: !e.normal && k.result.suspicious, confidence: e.normal ? 'alta' : k.result.confidence, carpeta: { temas: e.temas, de: e.deCarpeta } } : k.result
-      const fills: MbProposal['fills'] = []
-      if (!c.album && r.album && !yaPropuesto.has(`${c.id}:album`)) fills.push({ field: 'album', value: r.album })
-      // de un disco sospechoso, el año del disco es el de la recopilación: se ofrece el original, si lo hay
-      if (!c.year && !yaPropuesto.has(`${c.id}:year`)) {
-        if (r.suspicious && r.anioOriginal) fills.push({ field: 'year', value: r.anioOriginal, original: true })
-        else if (r.year) fills.push(anioParaVacio(c, r, nombre))
-      } else if (!yaPropuesto.has(`${c.id}:year`)) {
-        // con año: si MusicBrainz dice que el tema salió antes, se ofrece como corrección, sin tildar (D137)
-        fills.push(...[correccionDeAnio(c, k.result, nombre)].filter((f) => f !== null))
-      }
-      if (!c.genre && r.genre && !yaPropuesto.has(`${c.id}:genre`)) fills.push({ field: 'genre', value: r.genre })
-      const p = yaPropuesto.has(`${c.id}:track`) ? null : pistaPara(c, r)
-      if (p) {
-        const fill: MbFill = { field: 'track', value: String(p.n), ...(p.desdeTag ? { desdeTag: true as const } : {}) }
-        fills.push(fill)
-        pistas.push({ rel: c.rel, album: (p.desdeTag ? c.album : r.album) ?? '', p, fill })
-      }
-      if (nombre === 'parecido') for (const f of fills) f.dudoso = true
-      // sin el año original (pudo venir de otro artista) no se sabe si el año del disco es el de una reedición: sin tildar
-      if (k.sinAnio) for (const f of fills) if (f.field === 'year') f.dudoso = true
-      if (fills.length) out.push({ ...r, fileId: c.id, rel: c.rel, current: { artist: c.artist, title: c.title, album: c.album, year: c.year, genre: c.genre, track: c.track }, fills })
-    }
-    marcarChoques(pistas, numerosPorCarpeta(this.db))
-    for (const x of pistas) if (x.p.dudoso) x.fill.dudoso = true
-    // los temas completos no se buscan, pero si ya tienen respuesta guardada, su año también se puede corregir (D137)
-    out.push(...correccionesDeCompletos(this.db, guardada, yaPropuesto))
-    return unificarAnioOriginal(out).sort((a, b) => (a.confidence === b.confidence ? 0 : a.confidence === 'alta' ? -1 : 1) || a.rel.localeCompare(b.rel))
-  }
+  /** Propuestas a partir de la caché: completa lo vacío, y corrige sin tildar un año que es de una reedición (mb-propuestas.ts). */
+  proposals(): MbProposal[] { return propuestas(this.db, this.candidates(), (id, c) => this.cached(id, c)) }
 }
 
 /** Cuántos temas por tanda (el sonido de cada uno, y sus grabaciones de a muchas en un pedido) y cuántas grabaciones por pedido. */

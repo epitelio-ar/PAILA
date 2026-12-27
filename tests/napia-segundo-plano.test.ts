@@ -2,7 +2,7 @@
 // (core/sockseek/compartido-vista.ts). Sin reloj, sin Electron y sin Soulseek: las dependencias son de mentira.
 import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { SegundoPlano, comparteAhora, iconoVisible, llevaIcono, type Conexion } from '@paila/core/sockseek/segundo-plano'
+import { SegundoPlano, alTocarElDock, arranqueConLaCompu, comparteAhora, iconoVisible, llevaIcono, type Conexion } from '@paila/core/sockseek/segundo-plano'
 import { armarVista, subiendoDe } from '@paila/core/sockseek/compartido-vista'
 import { compartirDe } from '@paila/core/sockseek/compartir'
 import { ServidorSockseek, sirve } from '@paila/core/sockseek/servidor'
@@ -180,5 +180,28 @@ describe('qué compartís y a quién', () => {
     const v = armarVista({ carpeta: 'F:\\M', temas: 1, existe: true, subidas: muchas, registro: null, ahora: dia(20), max: 5 })
     expect(v.hoy).toHaveLength(5)
     expect(v.hoyTotal.temas).toBe(30)
+  })
+})
+
+describe('arrancar con la compu', () => {
+  it('en Windows se pide siempre lo que quiere la persona, sin preguntar si ya estaba', () => {
+    const no = () => { throw new Error('no se pregunta') }
+    expect([true, false].map((q) => arranqueConLaCompu('win32', q, no))).toEqual([true, false])
+  })
+  it('en Mac no se anota nunca (abriría PAILA y no NAPIA); se saca si había quedado anotada y, si no, no se pide nada', () => {
+    expect([true, false].map((q) => arranqueConLaCompu('darwin', q, () => false))).toEqual([null, null])
+    expect([true, false].map((q) => arranqueConLaCompu('darwin', q, () => true))).toEqual([false, false])
+  })
+})
+
+// 26/12, en la app armada: con NAPIA abierta (también sin ventana), tocar PAILA le llegaba a NAPIA y no pasaba nada.
+describe('en Mac, tocar el ícono con NAPIA abierta', () => {
+  it('con la ventana de NAPIA viene NAPIA y nada más; sin ventana, PAILA', () => {
+    expect([true, false].map(alTocarElDock)).toEqual(['napia', 'paila'])
+  })
+  it('NAPIA lo atiende', () => {
+    expect(fs.readFileSync('apps/napia/electron/main.ts', 'utf8')).toMatch(/^ {2}atenderElDock\(\(\) => win\)/m)
+    expect(fs.readFileSync('apps/napia/electron/main.ts', 'utf8')).toMatch(/^ +ponerMenuDock\(\)/m)
+    expect(fs.readFileSync('apps/napia/electron/abrir-paila.ts', 'utf8')).toMatch(/app\.on\('activate'/)
   })
 })

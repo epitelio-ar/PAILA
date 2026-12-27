@@ -132,10 +132,12 @@ describe('"Bajar con NAPIA"', () => {
     expect(uno.grade).toMatch(/^[DF]$/)
     expect(uno.effKbps).toBeGreaterThan(0)
     const csv = w.export('napia-csv').text
-    expect(csv.split('\r\n')[0]).toMatch(/^Artist,Title,Album,Length,Your Grade,Your Kbps,Your Quality,Your Flags,Your Clips,Your LUFS,Your PAILA Id$/)
+    expect(csv.split('\r\n')[0]).toMatch(/^Artist,Title,Album,Length,Your Grade,Your Kbps,Your Quality,Your Flags,Your Clips,Your LUFS,Your PAILA Id,Your Channels,Your Stereo$/)
     const leido = parseCsv(csv).entries.find((e) => e.title === 'Uno')!
     expect(leido.tengo).toMatchObject({ nota: uno.grade, kbps: uno.effKbps, que: uno.quality, marcas: (uno.flags ?? '').split(',').filter(Boolean) })
     expect(leido.tengo!.duracion).toBeCloseTo(uno.duration!, 0)
     expect(typeof leido.tengo!.lufs).toBe('number')
+    expect(leido.tengo).toMatchObject({ canales: uno.channels, parecido: uno.corr }) // para no traer otra mezcla (napia-misma-mezcla.test.ts)
+    expect([1, 2]).toContain(uno.channels)
   })
 })

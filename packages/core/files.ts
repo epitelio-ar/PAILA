@@ -2,6 +2,7 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { textos } from '@paila/shared/idioma'
+import { fechaDeStat } from './fecha-archivo'
 
 // El aviso de una carpeta que no se pudo leer (se ve al terminar de escanear).
 const T = textos({ noLeer: { es: (dir: string, m: string) => `No se pudo leer ${dir}: ${m}`, en: (dir: string, m: string) => `Couldn't read ${dir}: ${m}` } })
@@ -82,7 +83,7 @@ export async function* walkAudio(
       for (let k = 0; k < part.length; k++) {
         const st = stats[k]
         if (!st) continue
-        const w = { abs: part[k].abs, rel: part[k].rel, size: st.size, mtime: Math.round(st.mtimeMs) }
+        const w = { abs: part[k].abs, rel: part[k].rel, size: st.size, mtime: fechaDeStat(st) }
         if (part[k].archive) onArchive!(w); else yield w
       }
     }

@@ -1,10 +1,11 @@
-// Pantalla Duplicados: idénticos, mismo audio en otra calidad (por la huella acústica), probables por nombre y versiones.
+// Pantalla Duplicados: idénticos, mismo audio en otra calidad (por la huella acústica), «Para mirar» (lo que PAILA no da por el mismo
+// o no saca sola porque es parte de un disco: sin tildar, core/identidad) y versiones.
 // Cada grupo es una tabla de una fila por copia y se escucha A/B. Lo que sobra se suma a lo que vas a aplicar y va a la papelera de PAILA
 // al apretar Aplicar (se restaura); las versiones nunca. Lo encontrado queda en la base: salís y volvés, y sigue ahí (MASTERPLAN-5, etapa 2).
 import { Icon } from './icons'
 import QueVaAPasar from './QueVaAPasar'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { DupGroup, DupItem, DupLevel, PendingChange, RootInfo } from '@paila/shared/types'
+import type { Dicho, DupGroup, DupItem, DupLevel, GrupoAlDia, PendingChange, RepetidosAlDia, RootInfo } from '@paila/shared/types'
 import { DondeBuscar } from './DondeBuscar'
 import { bytes, duration, n } from './format'
 import { GRADE_HELP } from './problems'
@@ -16,7 +17,7 @@ import { Nota, Aviso, Boton, Info, Cabecera, Pildora, Pestanas } from '@paila/di
 import { useAlCambiarCambios } from './hooks/useChanges'
 import { cuando } from './ChangesBar'
 import { TemaFicha } from './ficha'
-import { TODAS, claveGrupo, enLaLista, planDeDuplicados, sobranAlElegir } from './duplicadosElegir'
+import { TODAS, alElegir, alTildar, claveGrupo, eleccionDe, enLaLista, planDeDuplicados } from './duplicadosElegir'
 
 import { T } from './Duplicates.textos'
 
@@ -37,52 +38,27 @@ const TABS: { key: DupLevel | 'todo'; label: string; help: string }[] = [
 /** Pantalla Duplicados: busca (o muestra lo último encontrado), propone cuál conservar y suma el resto a lo que vas a aplicar. */
 export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total?: number; pending: PendingChange[]; onStaged: () => void; roots?: RootInfo[] }) {
   const job = useJob('dups'), [raiz, setRaiz] = useState<number | null>(null)
-  const [groups, setGroups] = useState<DupGroup[] | null>(null)
+  const [groups, setGroups] = useState<GrupoAlDia[] | null>(null)
   const [busy, setBusy] = useState(false)
-  const [keep, setKeep] = useState<Map<number, number>>(new Map()) // índice de grupo → id que se queda (TODAS: ninguna)
-  const [skip, setSkip] = useState<Set<number>>(new Set()) // grupos que no se tocan
-  // en las versiones, con 3 o más: cuáles son la misma que la que se queda (el autor, 05/12: «de los 6 hay 2 que sí se repiten»)
-  // por la clave del grupo, no por su lugar en la lista: al recargar (después de aplicar, o de «No son repetidos») los lugares se
-  // corren, y lo tildado en un grupo quedaba puesto en el siguiente (auditoría del 09/12)
-  const [sobran, setSobran] = useState<Map<string, Set<number>>>(new Map())
   const [msg, setMsg] = useState<string | null>(null)
-  const [ultima, setUltima] = useState<{ at: string; cambiaron: number } | null>(null)
+  const [ultima, setUltima] = useState<Omit<RepetidosAlDia, 'grupos'> | null>(null)
   const [inRb, setInRb] = useState(0), [tab, setTab] = useState<DupLevel | 'todo'>('todo')
   const [shown, setShown] = useState(PAGE)
   const [listening, setListening] = useState<number | null>(null)
   const [faltan, setFaltan] = useState(0)
   // los grupos marcados "No son repetidos": salen de la pantalla al toque, sin esperar a la base (antes clavaba la ventana un segundo)
   const [ocultos, setOcultos] = useState<Set<string>>(new Set())
-  const elegido = useRef({ grupos: groups, keep, skip })
-  const lista = useRef<HTMLDivElement>(null)
-  elegido.current = { grupos: groups, keep, skip }
+  const lista = useRef<HTMLDivElement>(null), vista = useRef<string | null>(null) // de cuándo es lo que se ve
 
   useEffect(() => { window.paila.analysisInsights().then((x) => setFaltan(x.prints ?? 0)).catch(() => {}) }, [])
 
   // lo último encontrado sale de la base, al día (lo que ya se fue a la papelera no está): no hace falta buscar de nuevo
-  const cargar = async () => {
-    const u = await window.paila.repetidosUltimo()
-    if (!u) { setGroups(null); setUltima(null); return }
-    setUltima({ at: u.at, cambiaron: u.cambiaron })
-    // la copia que se queda: la que ya está en la lista, o la que propone PAILA. Lo que se parece solo por el nombre arranca sin
-    // tildar: lo decidís escuchándolos (riesgo 1, MASTERPLAN-5)
-    // lo que ya elegiste en un grupo que sigue estando se respeta: antes, "Dejar como está" en un grupo recargaba la lista y
-    // borraba lo elegido en todos los demás (nota del autor, 05/12)
-    const antes = new Map((elegido.current.grupos ?? []).map((g, i) => [claveGrupo(g), i]))
-    const { keep: k0, skip: s0 } = elegido.current
-    setGroups(u.grupos)
-    setKeep(new Map(u.grupos.flatMap((x, i) => {
-      const j = antes.get(claveGrupo(x))
-      // en las versiones no se propone ninguna: solo lo que elegiste vos (o ya estaba en la lista)
-      const k = j != null && k0.has(j) ? k0.get(j)! : x.todas ? TODAS : x.level === 'version' ? x.propuesto : x.propuesto ?? x.keep
-      return k != null ? [[i, k] as [number, number]] : []
-    })))
-    setSkip(new Set(u.grupos.flatMap((x, i) => {
-      const j = antes.get(claveGrupo(x))
-      return (j != null ? s0.has(j) : x.decidir && x.propuesto == null) ? [i] : []
-    })))
-  }
+  const deCuando = (u: RepetidosAlDia | null) => (u ? `${u.at}|${u.esperan?.grupos ?? 0}` : null)
+  const ver = (u: RepetidosAlDia | null) => { vista.current = deCuando(u); setGroups(u?.grupos ?? null); setUltima(u) }
+  const cargar = async () => ver(await window.paila.repetidosUltimo())
   useEffect(() => { void cargar() }, [])
+  // PAILA buscó de nuevo sola (terminó de analizar), o se fue o volvió un disco: la columna ya decía 4 y acá seguían los 2 de antes (27/12)
+  useEffect(() => window.paila.onEstado(() => { void window.paila.repetidosUltimo().then((u) => { if (u && deCuando(u) !== vista.current) ver(u) }).catch(() => {}) }), [])
   useAlCambiarCambios(() => { void cargar() }) // después de aplicar, lo que se fue a la papelera sale solo
   const search = async () => {
     setBusy(true); setMsg(null); setListening(null)
@@ -91,8 +67,18 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
 
   // lo que va a la papelera según lo elegido, y cuánto cambia respecto de lo que la barra de arriba ya va a aplicar: lo que Ordenar
   // propuso sola no es «ya está en lo que vas a aplicar», falta sumarlo (duplicadosElegir.ts; revisión de E200)
+  // lo elegido vive en la base, por archivo (core/repetidos-dicho.ts): salir de la pantalla, o que llegue otra copia, no lo pierde
+  const { keep, skip, sobran } = useMemo(() => eleccionDe(groups ?? []), [groups])
+  const decir = async (cosas: [number, Dicho | null][]) => {
+    // lo que decía otra cosa sale de la lista de Aplicar (también lo que iba por una que ahora se va): la barra de arriba lo relee
+    try { ver(await window.paila.repetidosDecir(cosas)); if (enLista.size) onStaged() } catch (e) { setMsg(clean(e)) }
+  }
+  const despues = async (g: DupGroup, si: boolean) => {
+    const ids = g.items.map((it) => it.id)
+    try { ver(await window.paila.repetidosDespues(ids, si)); if (enLista.size) onStaged() } catch (e) { setMsg(clean(e)) }
+  }
   const { enLista, elegidas } = useMemo(() => enLaLista(pending), [pending])
-  const plan = useMemo(() => planDeDuplicados(groups ?? [], { keep, skip, sobran, ocultos }, pending), [groups, keep, skip, pending, sobran, ocultos])
+  const plan = useMemo(() => planDeDuplicados(groups ?? [], { ocultos }, pending), [groups, pending, ocultos])
 
   useEffect(() => { if (plan.ids.length) window.paila.inRekordbox(plan.ids).then((x) => setInRb(x.length)); else setInRb(0) }, [plan.ids])
 
@@ -101,7 +87,7 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
     setBusy(true)
     try {
       await window.paila.sumarRepetidos(plan.items, (groups ?? []).flatMap((g) => g.items.map((i) => i.id)))
-      onStaged(); if (plan.items.length) toast(T.sumados(plan.items.length), 'ok')
+      onStaged(); if (plan.items.length) toast(T.sumados(plan.faltan.n), 'ok')
     } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
   }
   const dejar = async (g: DupGroup) => {
@@ -109,8 +95,9 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
     setOcultos((o) => new Set(o).add(clave))
     try {
       await window.paila.dejarComoEsta('repetidos', ids)
-      // solo si alguna copia estaba para aplicar hay que sacarla de la lista (y recién ahí recargar)
-      if (ids.some((id) => enLista.has(id))) { await window.paila.sacarPropuestas('papelera', ids); onStaged() }
+      // lo que estaba para aplicar sale solo de la lista, y esas copias pueden estar en otro grupo
+      if (enLista.size) onStaged()
+      await cargar()
     } catch (e) { setOcultos((o) => { const t = new Set(o); t.delete(clave); return t }); setMsg(clean(e)) }
   }
 
@@ -127,33 +114,30 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
         <Boton variant={groups ? 'ghost' : undefined} disabled={busy} onClick={search}>{busy ? T.buscando : groups ? T.buscarDeNuevo : T.buscar}</Boton>
         <DondeBuscar roots={roots} value={raiz} onChange={setRaiz} disabled={busy} />
         {ultima && groups && <span className="muted small">{T.ultima(cuando(ultima.at))}</span>}
-        {groups && <span className="muted">{vivos.length === 0 ? T.ninguno : T.resumen(vivos.length - count('version'), count('version'), plan.ids.length, bytes(plan.size))}</span>}
+        {groups && <span className="muted">{vivos.length === 0 ? T.ninguno : T.resumen(count('exact') + count('quality'), count('probable'), count('version'), plan.ids.length, bytes(plan.size), plan.contadas)}</span>}
       </div>
       {msg && <Aviso>{msg}</Aviso>}
+      {ultima?.esperan && <Aviso>{T.esperanDisco(ultima.esperan.grupos, ultima.esperan.falta.join('. '))}</Aviso>}
       {ultima && ultima.cambiaron > 0 && <p className="muted small">{T.cambiaron(ultima.cambiaron)}</p>}
       {job && <JobPanel job={job} unit={T.archivos} onResumen={groups && vivos.length ? () => lista.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : undefined} onDismiss={() => window.paila.dismissJob('dups')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('dups')}>{T.cancelar}</Boton>}{job.running && <span className="muted small">{T.primeroTamanos}</span>}</JobPanel>}
 
       {groups && vivos.length > 0 && (
         <>
-          <Pestanas items={TABS.map((t) => ({ key: t.key, label: t.label, title: t.help, count: n(count(t.key)) }))} value={tab} onChange={(k) => { setTab(k); setShown(PAGE); setListening(null) }} />
+          {/* «Suenan igual» solo con listas de antes: ahora eso va en «Para mirar» (D247) */}
+          <Pestanas items={TABS.filter((t) => t.key !== 'quality' || count('quality') > 0).map((t) => ({ key: t.key, label: t.label, title: t.help, count: n(count(t.key)) }))} value={tab} onChange={(k) => { setTab(k); setShown(PAGE); setListening(null) }} />
           <div className="actionbar">
             {/* con todo ya en la lista, el botón no ofrece lo que ya pasó */}
             {plan.cambia === 0 ? (plan.ids.length > 0 && <span className="small">{T.yaSumados(plan.ids.length)}</span>)
-              : <Boton disabled={busy} onClick={sumar}>{plan.ids.length ? T.sumar(plan.ids.length, bytes(plan.size)) : T.sacarDeLista}</Boton>}
+              : <Boton disabled={busy} onClick={sumar}>{plan.ids.length ? T.sumar(plan.faltan.n, bytes(plan.faltan.size)) : T.sacarDeLista}</Boton>}
             <span className="muted small">{T.deshacerNota}</span>
             {inRb > 0 && <span className="warn-inline"><Icon name="alert" size={13} className="ic-inline" />{T.enRekordbox(inRb)}</span>}
           </div>
           {tab !== 'todo' && <p className="muted small">{TABS.find((t) => t.key === tab)!.help}</p>}
           <div className="box-list" ref={lista}>
             {visible.slice(0, shown).map(({ g, i }) => (
-              <GroupCard key={i} g={g} skipped={skip.has(i)} elegido={g.items.some((it) => elegidas.has(it.id))} keep={keep.get(i) ?? (g.level === 'version' ? null : g.keep)} onDejar={() => dejar(g)}
-                sobran={sobran.get(claveGrupo(g)) ?? new Set(g.items.filter((it) => enLista.has(it.id)).map((it) => it.id))}
-                onSobra={(id, on) => setSobran((m) => { const t = new Set(m.get(claveGrupo(g)) ?? g.items.filter((it) => enLista.has(it.id)).map((it) => it.id)); on ? t.add(id) : t.delete(id); return new Map(m).set(claveGrupo(g), t) })}
-                onKeep={(id) => {
-                  setKeep((m) => { const t = new Map(m); id == null ? t.delete(i) : t.set(i, id); return t }); setSkip((s) => { const t = new Set(s); t.delete(i); return t })
-                  if (g.level === 'version') setSobran((m) => { const t = new Map(m); id == null ? t.delete(claveGrupo(g)) : t.set(claveGrupo(g), sobranAlElegir(g, id)); return t })
-                }}
-                onSkip={(on) => setSkip((s) => { const t = new Set(s); on ? t.add(i) : t.delete(i); return t })}
+              <GroupCard key={i} g={g} skipped={skip.has(i)} elegido={g.items.some((it) => elegidas.has(it.id))} keep={keep.get(i) ?? null} onDejar={() => dejar(g)}
+                sobran={sobran.get(claveGrupo(g))!} onSobra={(id, on) => void decir(alTildar(g, keep.get(i) ?? null, sobran.get(claveGrupo(g))!, id, on))}
+                onKeep={(id) => void decir(alElegir(g, id))} onSkip={(on) => void despues(g, on)}
                 listening={listening === i} onListen={(on) => setListening(on ? i : null)} />
             ))}
             {visible.length > shown && <Boton variant="ghost" onClick={() => setShown((x) => x + PAGE)}>{T.masGrupos(Math.min(PAGE, visible.length - shown), visible.length - shown)}</Boton>}
@@ -170,7 +154,7 @@ export function Duplicates({ total = 0, pending, onStaged, roots = [] }: { total
  */
 function GroupCard({ g, skipped, elegido: yaElegido, keep, sobran, onKeep, onSobra, onSkip, onDejar, listening, onListen }: {
   /** `elegido`: alguna copia del grupo está en lo que la barra de arriba va a aplicar (si no, lo que hay en la lista lo propuso Ordenar sola). */
-  g: DupGroup; skipped: boolean; elegido: boolean; keep: number | null; sobran: Set<number>; onKeep: (id: number | null) => void; onSobra: (id: number, on: boolean) => void
+  g: GrupoAlDia; skipped: boolean; elegido: boolean; keep: number | null; sobran: Set<number>; onKeep: (id: number | null) => void; onSobra: (id: number, on: boolean) => void
   onSkip: (on: boolean) => void; onDejar: () => void; listening: boolean; onListen: (on: boolean) => void
 }) {
   const isVersion = g.level === 'version', todas = keep === TODAS
@@ -189,10 +173,10 @@ function GroupCard({ g, skipped, elegido: yaElegido, keep, sobran, onKeep, onSob
         <span className="push-right" />
         {listening && <Boton variant="ghost" size="sm" onClick={() => onListen(false)}>{T.cerrarEscucha}</Boton>}
         {(g.propuesto != null || g.todas) && !skipped && (yaElegido ? <Pildora tone="ok">{T.paraAplicar}</Pildora> : <span title={T.proponeOrdenarTip}><Pildora tone="neutro">{T.proponeOrdenar}</Pildora></span>)}
-        {!isVersion && <label className="small"><input type="checkbox" checked={skipped} onChange={(e) => onSkip(e.target.checked)} />{T.noTocarGrupo}</label>}
+        {!isVersion && <label className="small"><input type="checkbox" checked={skipped} disabled={skipped && !g.despues} onChange={(e) => onSkip(e.target.checked)} />{T.noTocarGrupo}</label>}{!isVersion && skipped && !g.despues && <Info tip={T.despuesFijoTip} />}
         {/* lo que no borra va primero y como botón; «Borrar las dos» después y más chico: en un grupo de versiones (que el título dice que
             no son duplicados) el primer botón era borrarlas (pasada de diseño 13/12, P8) */}
-        <Boton variant="ghost" size="sm" onClick={onDejar} title={isVersion ? T.dejarVersionesTip : T.dejarTip}>{isVersion ? T.dejarVersiones(items.length) : T.dejar}</Boton>
+        <Boton variant="ghost" size="sm" onClick={onDejar} title={isVersion ? T.dejarVersionesTip : g.decidir ? T.dejarAsiTip : T.dejarTip}>{g.decidir && !isVersion ? T.dejarAsi : isVersion ? T.dejarVersiones(items.length) : T.dejar}</Boton>
         {todas ? <span className="small dup-a-papelera">{T.seBorranTodas} <button className="link small" onClick={() => onKeep(null)} title={T.volverTip}>{T.ninguna2}</button></span>
           : <button className="link small dup-borrar-todas" onClick={() => onKeep(TODAS)} title={T.borrarTodasTip}>{T.borrarTodas(items.length)}</button>}
       </div>
@@ -218,16 +202,24 @@ function GroupCard({ g, skipped, elegido: yaElegido, keep, sobran, onKeep, onSob
         <tbody>
           {items.map((it, k) => {
             const queda = !todas && it.id === keep
-            const recomendada = !isVersion && it.id === g.keep
+            const esNueva = !!g.nuevas?.includes(it.id), cambiada = !!g.cambiadas?.includes(it.id), recomendada = !isVersion && it.id === g.keep
             // versiones (el autor, 05/12): elegís cuál se queda; con dos, la otra va a la papelera; con más, marcás cuáles son la misma
-            const vaVersion = todas || (isVersion && keep != null && !queda && (items.length === 2 || sobran.has(it.id)))
+            // con más de dos, o si llegó otra después de elegir, cada una lleva su tilde: la nueva, sin tildar hasta que digas
+            const conTilde = keep != null && !queda && (items.length > 2 ? isVersion || !!g.elegida : !!g.elegida && !sobran.has(it.id))
+            const seVa = !queda && sobran.has(it.id)
             const tags = it.artist || it.title ? `${it.artist ?? '¿?'} – ${it.title ?? '¿?'}` : T.sinTags
             return (
-              <tr key={it.id} className={queda ? 'keep' : isVersion && !vaVersion ? '' : 'sobra'}>
+              <tr key={it.id} className={queda ? 'keep' : seVa ? 'sobra' : ''}>
                 <td><span className="dup-letra">{letter(k)}</span></td>
-                <td className="dup-archivo" title={`${it.rel}\n${tags}`}>
+                <td className="dup-archivo" title={`${it.rel}\n${tags}\n${duration(it.duration)}`}>
                   <TemaFicha id={it.id} className="ellipsis" title={`${it.rel}
-${tags}`}><b>{base(it.rel)}</b></TemaFicha>
+${tags}
+${duration(it.duration)}`}><b>{base(it.rel)}</b></TemaFicha>
+                  {(esNueva || cambiada || (!isVersion && conTilde)) && <span className="dup-aparte small">
+                    {esNueva && <span title={T.nuevaTip}><Pildora tone="neutro">{T.nueva}</Pildora></span>}
+                    {cambiada && <span title={T.cambiadaTip}><Pildora tone="atencion">{T.cambiada}</Pildora></span>}
+                    {!isVersion && conTilde && <label title={T.esLaMismaTip}><input type="checkbox" checked={seVa} onChange={(e) => onSobra(it.id, e.target.checked)} /> {T.aLaPapelera}</label>}
+                  </span>}
                   <span className="ellipsis muted small">{tags} · {dir(it.rel)}{it.kind === 'revisar' ? T.paraRevisar : ''}</span>
                 </td>
                 <td><Nota grade={it.grade} title={it.grade ? GRADE_HELP[it.grade as keyof typeof GRADE_HELP] : T.sinAnalizar} /></td>
@@ -237,13 +229,13 @@ ${tags}`}><b>{base(it.rel)}</b></TemaFicha>
                 <td className="ellipsis" title={it.playlists.join('\n')}>{it.playlists.length ? `${it.playlists.slice(0, 2).join(', ')}${it.playlists.length > 2 ? T.yMas(it.playlists.length - 2) : ''}` : <span className="muted">{T.ninguna}</span>}</td>
                 <td className="dup-acciones">
                   <Boton variant="ghost" size="sm" onClick={() => escuchar(k)} title={T.escucharTip}><Icon name="play" size={12} className="ic-inline" /><span className="dup-escuchar-texto"> {T.escuchar}</span></Boton>
-                  {todas ? <span className="small dup-a-papelera">{T.aLaPapelera}</span>
+                  {todas && seVa ? <span className="small dup-a-papelera">{T.aLaPapelera}</span>
                     : isVersion && keep == null ? <Boton size="sm" variant="ghost" onClick={() => onKeep(it.id)} title={T.meQuedoVersionTip}>{T.meQuedo}</Boton>
                     : isVersion && queda ? <span className="dup-queda"><Icon name="check" size={12} className="ic-inline" />{T.seQueda} <button className="link small" onClick={() => onKeep(null)} title={T.ningunaTip}>{T.ninguna2}</button></span>
-                    : isVersion ? (items.length === 2 ? <span className="small dup-a-papelera" title={T.esLaMismaTip}>{T.aLaPapelera}</span>
-                      : <label className="small" title={T.esLaMismaTip}><input type="checkbox" checked={sobran.has(it.id)} onChange={(e) => onSobra(it.id, e.target.checked)} /> {T.esLaMisma}</label>)
-                    : queda ? <span className="dup-queda" title={recomendada ? T.recomTip : T.eligioTip}><Icon name="check" size={12} className="ic-inline" />{T.seQueda}{recomendada ? T.recomendadaPunto : ''}</span>
-                    : <Boton size="sm" variant="ghost" onClick={() => onKeep(it.id)} title={recomendada ? T.recomendadaTipSolo : T.meQuedoTip}>{T.meQuedo}{recomendada ? T.recomendadaPar : ''}</Boton>}
+                    : isVersion && conTilde ? <label className="small" title={T.esLaMismaTip}><input type="checkbox" checked={seVa} onChange={(e) => onSobra(it.id, e.target.checked)} /> {T.esLaMisma}</label>
+                    : isVersion ? <span className="small dup-a-papelera" title={T.esLaMismaTip}>{T.aLaPapelera}</span>
+                    : queda ? <Boton size="sm" variant="ghost" className="dup-queda" aria-pressed={!!g.elegida} onClick={() => onKeep(it.id)} title={g.elegida || !recomendada ? T.eligioTip : T.recomTip}><Icon name="check" size={12} className="ic-inline" />{T.seQueda}<span className="dup-recom">{g.elegida ? T.elegidaPunto : recomendada ? T.recomendadaPunto : ''}</span></Boton>
+                    : <Boton size="sm" variant="ghost" onClick={() => onKeep(it.id)} title={recomendada ? T.recomendadaTipSolo : T.meQuedoTip}>{T.meQuedo}{recomendada ? <span className="dup-recom">{T.recomendadaPar}</span> : ''}</Boton>}
                 </td>
               </tr>
             )

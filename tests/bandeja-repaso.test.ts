@@ -26,7 +26,7 @@ function llego(name: string, ext: string, kbps: number, grade: string, sound: In
   const res: InboxResult = {
     path: file, name, ext, size: st.size, kbps, duration: 200, codec: ext === 'm4a' ? 'aac' : 'mp3', artist: 'Guns N\' Roses', title: 'Dust N\' Bones',
     match: { fileId, rel: 'Rock/Guns N\' Roses/02 Dust N\' Bones.mp3', kind: 'mismo', by: 'sonido', wantedId: null, sharedSeconds: null } as unknown as InboxResult['match'],
-    missing: null, check: { ok: true, newGrade: grade, newLabel: '', oldGrade: 'D', problems: [], problemsEs: [], notAnalyzed: false, warnings: [] } as unknown as InboxResult['check'],
+    missing: null, check: { ok: true, newGrade: grade, newLabel: '', oldGrade: 'D', problems: [], problemsEs: [], notAnalyzed: false, warnings: [], mezcla: null } as unknown as InboxResult['check'],
     decision: 'reemplazar', why: '', checkedAt: '2026-10-24', libStamp: `${lib0.size}|${lib0.mtime}`, sound,
   }
   lib.db.prepare('INSERT INTO inbox_items (path, size, mtime, result, checked_at) VALUES (?, ?, ?, ?, ?)').run(file, st.size, Math.round(st.mtimeMs), JSON.stringify(res), res.checkedAt)

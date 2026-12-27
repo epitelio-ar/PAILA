@@ -27,24 +27,6 @@
 .fmt-flac, .fmt-wav, .fmt-aiff, .fmt-alac { color: var(--ok); }
 .fmt-wma, .fmt-ogg, .fmt-opus, .fmt-webm { color: var(--k-sets); }
 .cell-input { width: 100%; background: var(--panel-2); color: inherit; border: 1px solid var(--accent); border-radius: var(--r-sm); padding: 2px 6px; font: inherit; }
-.cols-menu label { font-size: var(--fs-sm); display: flex; align-items: center; }
-
-/* cambios pendientes */
-/* flex: none: dentro de la columna se achicaba y la confirmación de Aplicar quedaba cortada (la casilla «Borrar definitivo» no se veía, 05/12) */
-.changes-bar { flex: none; max-height: 40vh; overflow: auto; background: var(--accent-soft); border-bottom: 1px solid var(--accent-line); padding: 8px var(--sp-4); }
-.changes-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-/* en una ventana angosta «todavía no se escribió nada» pasaba Aplicar a otro renglón y la barra tapaba el botón principal de la
-   pantalla (Espacio → Formatos difíciles en notebook, prueba del 15/12): ahí queda solo en el globo de «Para aplicar» */
-@media (max-width: 1500px) { .changes-nada { display: none; } }
-.changes-table { width: 100%; margin-top: 8px; font-size: var(--fs-sm); border-collapse: collapse; max-height: 240px; display: block; overflow: auto; }
-.changes-table th, .changes-table td { text-align: left; padding: 3px 12px 3px 0; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
-.cambio-tapas { display: inline-flex; align-items: center; gap: 8px; }
-.changes-table .cambio-tapa { width: 40px; height: 40px; flex: none; border-radius: 3px; overflow: hidden; display: inline-block; object-fit: cover; background: var(--superficie-3); }
-.changes-table .cambio-tapa .sin-tapa { font-size: 13px; }
-.changes-table th { color: var(--muted); font-weight: 650; }
-/* por qué se propone (core/changes-nota.ts): en renglones, debajo del valor nuevo */
-.changes-table .changes-nota { white-space: normal; min-width: 180px; max-width: 360px; }
-.changes-table td:has(.changes-nota) { max-width: 380px; }
 
 /* tags de la ficha */
 .tag-row { display: grid; grid-template-columns: 110px 1fr 22px; gap: 2px 8px; align-items: center; margin-bottom: 6px; }
@@ -73,8 +55,6 @@
 /* edición de varios temas */
 .rep-opts { display: flex; flex-direction: column; gap: 6px; margin: var(--sp-3) 0 var(--sp-4); }
 .tr.loading-row { cursor: default; opacity: .5; }
-.cols-toggle { text-align: center; padding: 8px 0; font-size: 16px; line-height: 1; }
-.cols-menu { position: absolute; right: 6px; top: 100%; z-index: 20; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; box-shadow: var(--shadow); display: grid; gap: 5px; min-width: 190px; max-height: 70vh; overflow: auto; }
 
 .tr.sel { box-shadow: inset 3px 0 0 var(--accent); }
 .tr { transition: background .08s; }
@@ -92,10 +72,8 @@
 .dens-compacta .td { font-size: var(--fs-sm); }
 .dens-compacta .grade { height: 18px; line-height: 18px; }
 .dens-compacta .fmt { padding: 0 6px; }
-.cols-menu .row { flex-wrap: nowrap; }
 .kbps-real { color: var(--nota-f); font-weight: 650; }
 .tbody:focus-visible { outline-offset: -2px; }
-.changes-aviso { color: var(--warn); padding: 2px 0; }
 
 /* Columnas: lo corto no se recorta con «…» (BPM, tono, año, formato) y el sello «sin pérdida» no empuja de más; Tema y Álbum se reparten lo que sobra */
 .td.num, .td:has(.camelot), .td:has(.fmt) { text-overflow: clip; }
@@ -111,8 +89,8 @@
 /* el sello de calidad en sus dos versiones: la corta cuando la tabla no tiene lugar para la larga */
 .sello-corto, .sellos-cortos .sello-largo { display: none; }
 .sellos-cortos .sello-corto { display: inline; }
-/* «+3 ocultas»: abre el elegidor de columnas */
-.cols-aviso { width: auto; padding: 8px 8px; font-size: var(--fs-xs); color: var(--accent); white-space: nowrap; }
+/* «+3 ocultas»: abre el «⋯» donde se eligen */
+.cols-aviso { width: auto; text-align: center; padding: 8px 8px; font-size: var(--fs-xs); color: var(--accent); white-space: nowrap; }
 .medir-cols .m-largo .sello-largo, .medir-cols .m-corto .sello-corto { display: inline; }
 .medir-cols .m-largo .sello-corto, .medir-cols .m-corto .sello-largo { display: none; }
 

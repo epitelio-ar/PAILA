@@ -16,6 +16,7 @@ import { bajaCalidad } from '@paila/core/stems/separar'
 import { problemTest, PROBLEM_TESTS } from '@paila/shared/trackinfo'
 import { conNotaDesde, libraryStats, queryTracks } from '@paila/shared/tableview'
 import type { Track } from '@paila/shared/types'
+import { LUGAR } from '@paila/shared/lugares'
 import { grade, type GradeInput } from '@paila/core/analysis/grade'
 import type { RawAnalysis } from '@paila/core/analysis/analyze'
 import { alcanza, esMala, leerNotaDesde, notasMalas } from '@paila/shared/nota-mala'
@@ -207,7 +208,8 @@ describe('la pantalla', () => {
     const item = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.page === 'wishlist')
     expect(item?.label).toMatch(/^(Mejorar calidad|Improve quality)$/)
     expect(IR_A.find((a) => a.page === 'wishlist')?.nombre).toMatch(/^(Mejorar calidad|Improve quality)$/)
-    expect(read('apps/paila/ui/src/Wishlist.tsx')).toContain("titulo: { es: 'Mejorar calidad', en: 'Improve quality' }")
+    expect(LUGAR.mejorar).toEqual({ es: 'Mejorar calidad', en: 'Improve quality' })
+    expect(read('apps/paila/ui/src/Wishlist.tsx')).toContain('titulo: LUGAR.mejorar,')
   })
   it('el botón del Inicio dice cuántos temas se pueden conseguir mejor, con el número del estado', () => {
     const home = read('apps/paila/ui/src/Home.tsx')

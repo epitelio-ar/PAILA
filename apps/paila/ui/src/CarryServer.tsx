@@ -46,8 +46,8 @@ const T = textos({
   guiaCorta: { es: 'Guía corta', en: 'Quick guide' },
   antes: { es: 'Antes:', en: 'First:' },
   antesT: {
-    es: 'ordená con PAILA (Nombres y tags, Géneros, Carpetas y Tapas, en Ordenar) y volvé a revisar acá.',
-    en: 'tidy up with PAILA (Names and tags, Genres, Folders and Covers, in Organize) and check again here.',
+    es: 'ordená con PAILA (Nombres y tags, Géneros, Carpetas y Tapas, en Arreglar) y volvé a revisar acá.',
+    en: 'tidy up with PAILA (Names and tags, Genres, Folders and Covers, in Fix) and check again here.',
   },
   plex: { es: 'Plex:', en: 'Plex:' },
   plexT: {

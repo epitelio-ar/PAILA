@@ -9,15 +9,15 @@
 
 ## Qué hace
 
-PAILA se ordena en pestañas que van de izquierda a derecha, en el orden que conviene:
+PAILA tiene cuatro lugares, y tus herramientas a un costado:
 
 | | |
 |---|---|
-| **Inicio** | Cómo está tu colección de un vistazo: repetidos, nombres, carpetas, tapas y sonido, con un botón para seguir, así siempre sabés qué toca. |
-| **Tu música** | Una tabla rápida con búsqueda, la **calidad de verdad** de cada tema (una nota de A+ a F con su explicación: "dice ser un MP3 de 320, en realidad suena como uno de 128"), la ficha de cada tema con su espectrograma, un reproductor y tus playlists para escuchar. |
-| **Ordenar** | Una sola revisión: los repetidos idénticos a la papelera, nombres prolijos, nombres y tapas desde internet (MusicBrainz y otras fuentes) y carpetas que se arman con bloques (por disco, por artista o por género), todo junto y con un solo **Aplicar**. Lo dudoso lo decidís ahí mismo. O lo mismo por partes, de a una. |
-| **Sonido** | Lo que suena mal o te falta, en un solo lugar: cambiar un tema por una copia mejor (con escucha A/B), una bandeja que revisa lo que llega, volumen parejo y recortar silencios largos. |
-| **Playlists** | Armarlas y arreglarlas (comunes, carpetas e inteligentes; traer una lista de Spotify u otro lado y ver qué tenés) y llevar tu música, toda o una playlist: al celular (en AAC o MP3, ocupa menos), al auto o a un pendrive, y a otros programas de música. |
+| **Inicio** | Cómo está tu colección de un vistazo: duplicados, nombres, carpetas, tapas y sonido, con un botón para seguir. |
+| **Tu música** | Tus temas, tus discos con sus tapas, tus artistas y tus playlists. La **calidad de verdad** de cada tema (una nota de A+ a F con su explicación: "dice ser un MP3 de 320, en realidad suena como uno de 128"), su ficha con el espectrograma y un reproductor. |
+| **Bandeja** | Lo que llega: PAILA lo revisa, te dice si ya lo tenías o si es mejor que tu copia, y pasa a tu música cuando vos querés. |
+| **Arreglar** | Todo lo que se puede mejorar, junto y con un solo **Aplicar**: los duplicados idénticos a la papelera, nombres prolijos, nombres y tapas desde internet (MusicBrainz y otras fuentes), carpetas a tu manera y temas para cambiar por una copia mejor. Lo dudoso lo decidís vos. |
+| **Herramientas** | Llevar tu música, toda o una playlist: al celular (en AAC o MP3, ocupa menos), al auto o a un pendrive, y a otros programas. Traer una lista de Spotify u otro lado y ver qué tenés. Volumen parejo y más. |
 
 Con la **Vista de DJ** prendida (un interruptor; si no lo usás, no estorba) se suman BPM, tono (Camelot), energía y grilla, exportar a pendrive para CDJ, a Rekordbox, Traktor, Serato, VirtualDJ y Engine DJ, orden armónico y armar un set. Para cualquiera: **Track ID** (¿qué tema es este audio?) y separar la voz.
 
@@ -29,7 +29,7 @@ Además: duplicados por nombre y por cómo suenan, un mapa de qué ocupa tu disc
 | | |
 |---|---|
 | ![Tu música: la tabla con la nota de cada tema](docs/capturas/musica.es.png) | ![La ficha de un tema "trucho": dice ser FLAC, es un MP3 de 128 disfrazado](docs/capturas/ficha.es.png) |
-| ![Ordenar: una sola revisión, y las carpetas con dos temas tuyos de ejemplo](docs/capturas/ordenar.es.png) | ![Sonido de un vistazo: lo que suena peor de lo que podría](docs/capturas/sonido.es.png) |
+| ![Arreglar: todo lo que PAILA propone, en una sola revisión](docs/capturas/ordenar.es.png) | ![Sonido de un vistazo: lo que suena peor de lo que podría](docs/capturas/sonido.es.png) |
 | ![Espacio: qué ocupa tu disco, por nota](docs/capturas/espacio.es.png) | |
 
 *Las capturas son de una biblioteca de demo con artistas y temas inventados.*

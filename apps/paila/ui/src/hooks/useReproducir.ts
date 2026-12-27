@@ -12,6 +12,7 @@ const T = textos({
   suenaLuego: { es: (k: number, t: string | null) => (k === 1 && t ? `«${t}» suena a continuación` : `${cant(k, 'tema suena', 'temas suenan')} a continuación`), en: (k: number, t: string | null) => (k === 1 && t ? `"${t}" plays next` : `${cant(k, 'track plays', 'tracks play')} next`) },
   alFinal: { es: (k: number, t: string | null) => (k === 1 && t ? `«${t}» va al final de la cola` : `${cant(k, 'tema va', 'temas van')} al final de la cola`), en: (k: number, t: string | null) => (k === 1 && t ? `"${t}" goes to the end of the queue` : `${cant(k, 'track goes', 'tracks go')} to the end of the queue`) },
   loElegido: { es: 'lo que elegiste', en: 'your selection' },
+  elDisco: { es: (nombre: string) => `el disco «${nombre}»`, en: (nombre: string) => `the album "${nombre}"` },
 })
 
 export function useReproducir(vista: ListaVista) {
@@ -27,6 +28,8 @@ export function useReproducir(vista: ListaVista) {
     if (ids.length === 1 && !label) return playId(ids[0])
     if (ids.length) setPlayReq({ kind: 'play', id: ids[0], ids, label: label ?? T.loElegido, at: Date.now(), todo: true })
   }, [playId])
+  /** Que suene un disco entero, en orden, a partir de uno de sus temas. */
+  const playAlbum = useCallback(async (id: number, nombre: string) => { const ids = await window.paila.playerAlbum(id); setPlayReq({ kind: 'play', id: ids[0] ?? id, ids, label: T.elDisco(nombre), at: Date.now(), todo: true }) }, [])
   /** Sumar a la cola: si no suena nada, empiezan a sonar; si suena algo, un cartelito lo dice (la cola no se abre sola). */
   const queueIds = useCallback((ids: number[], where: 'next' | 'end') => {
     if (!ids.length) return
@@ -41,5 +44,5 @@ export function useReproducir(vista: ListaVista) {
     return () => { sinTocar(); sinEncolar() }
   }, [playIds, queueIds])
 
-  return { playReq, setPlayReq, playingId, setPlayingId, playId, playIds, queueIds }
+  return { playReq, setPlayReq, playingId, setPlayingId, playId, playIds, playAlbum, queueIds }
 }

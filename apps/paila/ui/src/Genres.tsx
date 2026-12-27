@@ -35,7 +35,7 @@ const T = textos({
     es: 'Temas con el mismo género escrito de otra forma (mayúsculas, acentos o signos: "rock" y "Rock"). Se propone la forma que más usás. Nunca cambia un género por otro ("Rap" no pasa a "Hip-Hop").',
     en: 'Tracks with the same genre written another way (capitals, accents or symbols: "rock" and "Rock"). It suggests the form you use most. It never swaps one genre for another ("Rap" does not become "Hip-Hop").',
   },
-  propusieron: { es: (k: string) => `${k} ${k === '1' ? 'cambio de género quedó' : 'cambios de género quedaron'} para aplicar: ${k === '1' ? 'revisalo' : 'revisalos'} arriba y apretá Aplicar.`, en: (k: string) => `${k} ${k === '1' ? 'genre change is' : 'genre changes are'} ready to apply: review ${k === '1' ? 'it' : 'them'} at the top and press Apply.` },
+  propusieron: { es: (k: string) => `${k} ${k === '1' ? 'cambio de género quedó' : 'cambios de género quedaron'} para aplicar: ${k === '1' ? 'revisalo' : 'revisalos'} y apretá Aplicar.`, en: (k: string) => `${k} ${k === '1' ? 'genre change is' : 'genre changes are'} ready to apply: review ${k === '1' ? 'it' : 'them'} and press Apply.` },
   retenidos: {
     es: (k: string) => ` ${k} ${k === '1' ? 'quedó' : 'quedaron'} para mirar a mano en Nombres y tags: ese dato ya lo había puesto otra herramienta (o vos, a mano).`,
     en: (k: string) => ` ${k} ${k === '1' ? 'was' : 'were'} left to check by hand in Names and tags: that field had already been set by another tool (or by you, by hand).`,

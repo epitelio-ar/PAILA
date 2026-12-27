@@ -13,13 +13,14 @@ import { pickKeeper } from './duplicates'
 import { sameSong, titleParts } from './listmatch'
 import type { Playlists } from './playlists'
 import { reponer } from './playlist-reponer'
+import { COLUMNAS_CANALES, canalesDe, otraMezcla } from './identidad/mezcla'
 import type { CleanPreview, DupItem, HistoryEntry, MergePreview, PlaylistOpBatch, PlaylistOpDetailRow } from '@paila/shared/types'
 import { T } from './playlistops.textos'
 
 /** Un tema que desapareció hace más que esto se ofrece sacarlo de la playlist (siempre preguntando). */
 export const MISSING_DAYS = 30
 
-interface Row { id: number; rel: string; ext: string; size: number; kbps: number | null; duration: number | null; kind: string; artist: string | null; title: string | null; grade: string | null; missing: string | null }
+interface Row { id: number; rel: string; ext: string; size: number; kbps: number | null; duration: number | null; kind: string; artist: string | null; title: string | null; grade: string | null; missing: string | null; channels: number | null; corr: number | null }
 const toItem = (r: Row): DupItem => ({ id: r.id, rel: r.rel, ext: r.ext, size: r.size, kbps: r.kbps, duration: r.duration, grade: r.grade, kind: r.kind, tagged: !!(r.artist && r.title), artist: r.artist, title: r.title, playlists: [] })
 
 interface RemovedList { row: { id: number; parent_id: number | null; name: string; kind: string; rules: string | null; position: number; created_at: string }; items: { file_id: number; position: number }[]
@@ -41,7 +42,7 @@ export class PlaylistOps {
     for (let i = 0; i < ids.length; i += 500) {
       const part = ids.slice(i, i + 500)
       const rs = this.db.prepare(
-        `SELECT f.id, f.rel_path AS rel, f.ext, f.size, f.kbps, f.duration, f.kind, f.artist, f.title, a.grade, f.missing_at AS missing
+        `SELECT f.id, f.rel_path AS rel, f.ext, f.size, f.kbps, f.duration, f.kind, f.artist, f.title, a.grade, f.missing_at AS missing, ${COLUMNAS_CANALES}
          FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE f.id IN (${part.map(() => '?').join(',')})`,
       ).all(...part) as unknown as Row[]
       for (const r of rs) out.set(r.id, r)
@@ -68,7 +69,8 @@ export class PlaylistOps {
         if (used.has(b[i].id)) continue
         const g = [b[i]]
         for (let j = i + 1; j < b.length; j++) {
-          if (!used.has(b[j].id) && g.some((x) => sameSong({ artist: x.artist!, title: x.title!, duration: x.duration }, { artist: b[j].artist!, title: b[j].title!, duration: b[j].duration }))) g.push(b[j])
+          if (!used.has(b[j].id) && g.some((x) => sameSong({ artist: x.artist!, title: x.title!, duration: x.duration }, { artist: b[j].artist!, title: b[j].title!, duration: b[j].duration }))
+            && !g.some((x) => otraMezcla(canalesDe(x.channels, x.corr), canalesDe(b[j].channels, b[j].corr)))) g.push(b[j]) // la mono y la estéreo no son el mismo repetido
         }
         if (g.length < 2) continue
         for (const x of g) used.add(x.id)

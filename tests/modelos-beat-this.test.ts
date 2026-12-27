@@ -53,6 +53,6 @@ describe('Beat This! en el instalador', () => {
     const { scripts } = JSON.parse(leer('package.json'))
     expect(scripts.dist).toMatch(/^node scripts\/preparar-instalador\.mjs && /)
     expect(scripts.pack).toMatch(/^node scripts\/preparar-instalador\.mjs && /)
-    expect(leer('.gitignore')).toContain('apps/paila/recursos/modelos/')
+    expect(leer('.gitignore')).toMatch(/^apps\/paila\/recursos\/modelos\/?$/m)
   })
 })

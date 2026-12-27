@@ -7,6 +7,7 @@ import type { Db } from '../db'
 import type { OpLock } from '../oplock'
 import { kindFor, type Rule } from '../collections'
 import { mountOf } from '../volumes'
+import { mismaEntrada } from '../safefs'
 import { retenido } from '../journal'
 import { dejada } from '../sin-terminar'
 import type { Step, StepFailure } from './types'
@@ -61,8 +62,8 @@ export function absOf(deps: CheckDeps, step: Step, rel: string): string | null {
   return root ? path.join(root, ...rel.split('/')) : null
 }
 
-/** Mismo archivo con otras mayúsculas (Windows no distingue): mover así no pisa nada. */
-export const sameFile = (a: string, b: string) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase()
+/** Mismo archivo con otras mayúsculas o acentos: mover así no pisa nada (core/safefs.ts). */
+export const sameFile = mismaEntrada
 
 const GB = (n: number) => `${num(n / 1e9, { maximumFractionDigits: 1 })} GB`
 

@@ -20,8 +20,8 @@ const enlazar = (enlace, destino) => fs.symlinkSync(destino, enlace, 'junction')
 const soltar = (p) => { try { fs.unlinkSync(p) } catch { fs.rmdirSync(p) } }
 const esEnlace = (p) => { try { return fs.lstatSync(p).isSymbolicLink() } catch { return false } }
 
-/** Dónde se arman las fotos. */
-export const carpetaFotos = () => process.env.PAILA_COPIA_FIJA || os.tmpdir()
+/** Dónde se arman las fotos: la ruta de verdad. En Mac la carpeta temporal es un enlace (/var → /private/var), y un guion corrido por un enlace no se reconoce como el que se corrió: la verificación de adentro no hacía nada y salía «bien» (26/12). */
+export const carpetaFotos = () => { const d = process.env.PAILA_COPIA_FIJA || os.tmpdir(); return real(d) ?? d }
 const NOMBRE = /^paila-fija-(\d+)-/
 /** Lo que cada copia arma de nuevo y no se comparte (cachés de esbuild, vite y vitest). */
 const PROPIOS = new Set(['.cache', '.vite', '.vite-temp'])

@@ -6,7 +6,8 @@
 import { enCadaIdioma, enEsteIdioma, idioma, textos, type Idioma } from '@paila/shared/idioma'
 
 export const T = textos({
-  ffmpegCodigo: { es: (code: number | null) => `ffmpeg terminó con código ${code}`, en: (code: number | null) => `ffmpeg ended with code ${code}` },
+  // código 0 es «terminó bien»: si igual no salió nada, lo que pasa es que adentro no hay audio (26/12: decía «terminó con código 0»)
+  ffmpegCodigo: { es: (code: number | null) => (code === 0 ? 'No tiene audio para escuchar' : `ffmpeg terminó con código ${code}`), en: (code: number | null) => (code === 0 ? 'It has no audio to listen to' : `ffmpeg ended with code ${code}`) },
   noSeLeyo: { es: 'No se pudo leer el audio', en: "Couldn't read the audio" },
   sinMemoria: { es: 'se quedó sin memoria (pasa con archivos muy largos)', en: 'it ran out of memory (it happens with very long files)' },
   danado: { es: (d: string) => `el archivo está dañado o incompleto (${d})`, en: (d: string) => `the file is damaged or incomplete (${d})` },

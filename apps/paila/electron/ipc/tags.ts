@@ -6,10 +6,12 @@ import { app, dialog, nativeImage } from 'electron'
 import { pedido } from '../pedidos'
 import { sonidoDe } from '@paila/core/sonido-mb'
 import { OnlineCache } from '@paila/core/online/http'
-import { AcoustId } from '@paila/core/online/sources'
+import { AcoustId, Deezer } from '@paila/core/online/sources'
+import { codigoDe } from '@paila/core/mb-codigo'
 import type { SavedAction, TagAction } from '@paila/shared/types'
 import { coverFromBytes, readCover, type TagField } from '@paila/core/tagio'
 import { caseAction, fileNameToTags, folderToTags, mojibakeAction, numberTracks, replaceText, tagsToFileName, youtubeClean } from '@paila/core/tagactions'
+import { retirarLoFrenado } from '@paila/core/tidy-distingue'
 import { keepKey, keptKeys, setKept, tidy, tidyFirst, toProposals, type TidyChange, type TidyStep } from '@paila/core/tidy'
 import { TidyProfilesRunner, type AprendidasJob, type TidyJob } from '@paila/core/tidyserver'
 import { Hilo } from '@paila/core/hilo'
@@ -164,6 +166,7 @@ export function registerTags(c: Ctx) {
     const chosen = rules ?? savedRules()
     const { screen, changes: ch } = await enHilo({ tidy: 'primero', rules: chosen }, () => tidyFirst(lib.db, pathOf, chosen))
     lastTidy = { rules: chosen, changes: ch }
+    retirarLoFrenado(lib.db, screen.frenados) // lo que las reglas habían dejado armado y hoy se frena sale de «para aplicar»
     return screen
   })
   // los números de los demás perfiles, en un hilo aparte (cada uno es una pasada entera); null si ya se pidió otra cosa
@@ -218,12 +221,15 @@ export function registerTags(c: Ctx) {
 
   // ---- completar desde internet (MusicBrainz) ----
   // el disco y el año, primero por el sonido: lo que AcoustID reconoce por la huella (si hay clave de AcoustID)
+  // además del sonido y del nombre, el código de grabación que trae el archivo (core/mb-codigo.ts); Deezer, solo si está prendido
+  musicbrainz.deezerDe = () => (c.useDeezer?.() ?? true ? new Deezer() : null)
   musicbrainz.sonidoDe = sonidoDe(lib.db, new OnlineCache(lib.db), () => { const k = c.onlineKeys?.()?.acoustid; return k ? new AcoustId(k, agente('PAILA', app.getVersion())) : null })
+  const codigo = codigoDe(lib.db)
   pedido('mb:status', () => {
     const cands = musicbrainz.candidates()
     let found = 0, none = 0, errors = 0, pending = 0
     for (const t of cands) { const k = musicbrainz.cached(t.id, t); if (!k) pending++; else if (k.status === 'ok') found++; else if (k.status === 'sin_resultado') none++; else errors++ }
-    return { candidates: cands.length, pending, found, none, errors }
+    return { candidates: cands.length, pending, found, none, errors, conCodigo: cands.filter((t) => codigo(t.id)).length, porSonido: !!c.onlineKeys?.()?.acoustid, deezer: c.useDeezer?.() ?? true }
   })
   const correrMb = (retry: boolean) => c.jobs.run('mb', T.buscandoMb,
     (h) => musicbrainz.run((p) => h.update(aPanel(p)), h.cancelled, { retryFailed: retry }),
@@ -236,9 +242,9 @@ export function registerTags(c: Ctx) {
   pedido('mb:stage', async (_e, items: { fileId: number; fields: string[] }[]) => {
     const props = new Map((await propuestas()).map((p) => [p.fileId, p]))
     const out: (PropuestaNet & { field: 'album' | 'year' | 'genre' | 'track'; value: string })[] = []
-    for (const it of items) for (const f of props.get(it.fileId)?.fills ?? []) if (it.fields.includes(f.field)) { const nota = notaDeFill(f); out.push({ id: it.fileId, field: f.field, value: f.value, ...(nota ? { nota } : {}) }) }
+    for (const it of items) for (const f of props.get(it.fileId)?.fills ?? []) if (it.fields.includes(f.field)) { const nota = notaDeFill(f, props.get(it.fileId)); out.push({ id: it.fileId, field: f.field, value: f.value, ...(nota ? { nota } : {}) }) }
     const r = changes.stageMany(out, 'internet')
-    anotarNotas(lib.db, out) // la corrección del año dice «Año original: 1982 (el tuyo dice 2008)» en Cambios pendientes (D137)
+    anotarNotas(lib.db, out) // «Año original: 1982 (el tuyo dice 2008)» (D137) o «Por el código de grabación del archivo» (D227), en Cambios pendientes
     sumadoAMano(lib.db, { cambios: changes.armados })
     return { staged: r.staged, held: r.held }
   })

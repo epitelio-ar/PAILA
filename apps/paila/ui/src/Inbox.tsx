@@ -1,22 +1,25 @@
 // Pantalla Bandeja: lo que llega a la carpeta vigilada (o arrastrás a la ventana), emparejado con tus temas y verificado.
 // La vigilancia corre en el proceso principal; acá se ve el resultado y se compara a oído. Las copias mejores se proponen solo en Sonido
-// de un vistazo y en la barra de arriba (el autor, 13/11): acá hay un botón que lleva ahí, y "Apartar" para lo que no sirve.
+// de un vistazo y en lo que vas a aplicar (el autor, 13/11): acá hay un botón que lleva ahí, y "Apartar" para lo que no sirve.
+import { elegirBandeja, sinNadaNuevo } from './inbox-elegir'
 import logo from './assets/logo.png'
 import { Icon } from './icons'
-import { useCallback, useEffect, useState } from 'react'
-import type { InboxDecision, InboxItem, InboxResult, InboxWatchState } from '@paila/shared/types'
+import { useEffect, useState } from 'react'
+import type { InboxDecision, InboxItem, InboxResult } from '@paila/shared/types'
 import { bytes, n } from './format'
 import { JobPanel, useJob } from './jobs'
+import { ignorarEnBandeja, limpiarSoltados, refrescarBandeja, useBandeja } from './hooks/useBandeja'
 import { toast } from './toast'
 import { InboxAddModal, InboxPlanModal } from './InboxPlan'
 import { Resultado, type ResultadoTanda } from './Confirmar'
-import { Aviso, Boton, Info, Nota, Pildora, Cabecera, PantallaVacia, Rico } from '@paila/diseno'
+import { alDobleClic, Aviso, Boton, Info, Nota, Pildora, Cabecera, PantallaVacia, Rico } from '@paila/diseno'
 import { fechaHora } from '@paila/shared/idioma'
 import { T } from './Inbox.textos'
 import { NapiaArriba } from './NapiaBanda'
 import AvisoAcoustid from './AvisoAcoustid'
 import { TemaFicha } from './ficha'
-import { agruparNuevos, esNuevo, faltanComparar, nombreDe, type DiscoNuevo } from './bandejaDiscos'
+import { agruparNuevos, faltanComparar, nombreDe, type DiscoNuevo } from './bandejaDiscos'
+import { cuentaLlegadas, esNuevo } from '@paila/shared/llegadas'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const fmt = (x: { ext: string; kbps: number | null }) => `${x.ext.toUpperCase()}${x.kbps ? ` ${x.kbps} kbps` : ''}`
@@ -39,41 +42,38 @@ const ultimo = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p
 /**
  * Bandeja: la carpeta vigilada y lo arrastrado a la ventana. PAILA no descarga música. `onSonido`: ir a Sonido de un vistazo.
  * `soloDe`: "Ver en PAILA" desde NAPIA: se muestra solo lo que llegó a esa carpeta (con "Ver todo" para volver). */
-export default function Inbox({ dropped, onClearDropped, onReplace, soloDe, onVerTodo, onSonido }: { dropped: InboxItem[]; onClearDropped: () => void; onReplace: (trackId: number, file: string) => void; soloDe?: string | null; onVerTodo?: () => void; onSonido?: () => void }) {
-  const [st, setSt] = useState<InboxWatchState | null>(null)
+export default function Inbox({ onReplace, soloDe, onVerTodo, onSonido }: { onReplace: (trackId: number, file: string) => void; soloDe?: string | null; onVerTodo?: () => void; onSonido?: () => void }) {
+  // lo que hay, con el mismo dueño que el número de la solapa (hooks/useBandeja.ts)
+  const { vigia: st, llegaron: todos, soltados } = useBandeja()
   // la carpeta donde guarda NAPIA, si la Bandeja todavía no la vigila: se ofrece
   const [napia, setNapia] = useState<string | null>(null)
   useEffect(() => { void window.paila.napiaFolder().then(setNapia) }, [st?.folder])
-  const [results, setResults] = useState<InboxResult[]>([])
   const [planning, setPlanning] = useState(false)
   // «Pasar a tu Música»: todo lo nuevo (true) o solo esos archivos (un disco)
   const [adding, setAdding] = useState<boolean | string[]>(false)
-  const [hidden, setHidden] = useState<Set<string>>(new Set())
   const [res, setRes] = useState<ResultadoTanda | null>(null)
   const job = useJob('inbox')
 
-  const load = useCallback(async () => { try { setResults(await window.paila.inboxResults()) } catch (e) { toast(clean(e), 'error') } }, [])
-  useEffect(() => { window.paila.inboxState().then(setSt); load() }, [load])
-  // la vigilancia avisa cada vez que termina de revisar un archivo
-  useEffect(() => window.paila.onInboxUpdate((s) => { setSt((prev) => { if (!prev || prev.processed !== s.processed) void load(); return s }) }), [load])
-  useEffect(() => { if (job && !job.running) void load() }, [job, load])
+  const load = () => refrescarBandeja().catch((e) => toast(clean(e), 'error'))
+  useEffect(() => { void load() }, [])
+  useEffect(() => { if (job && !job.running) void load() }, [job])
 
-  const pick = async () => { const f = await window.paila.pickInboxFolder(); if (f) { setSt(await window.paila.inboxState()); load() } }
-  const ignore = async (p: string) => { await window.paila.inboxIgnore(p); setHidden((h) => new Set(h).add(p)) }
-  const setAuto = async (on: boolean) => { await window.paila.setInboxAuto(on); setSt(await window.paila.inboxState()) }
+  const pick = () => elegirBandeja(load) // si no la toma, dice por qué
+  const ignore = (p: string) => ignorarEnBandeja(p).catch((e) => toast(clean(e), 'error'))
+  const setAuto = async (on: boolean) => { await window.paila.setInboxAuto(on); void load() }
+  const revisar = async () => { await window.paila.inboxRescan(); void load() }
 
   // "Ver en Sonido", "Apartar" y "Pasar a tu Música" son de toda la Bandeja: sus números no dependen de lo que se muestra
-  const todos = results.filter((r) => !hidden.has(r.path))
   const shown = soloDe ? todos.filter((r) => dentroDe(r.path, soloDe)) : todos
   // la carpeta pedida desde NAPIA no está dentro de la que vigila la Bandeja: lo de ahí no se revisa
   const fuera = !!soloDe && !!st && (!st.folder || !(norm(soloDe) === norm(st.folder) || dentroDe(soloDe, st.folder)))
-  const ready = todos.filter((r) => r.decision === 'reemplazar').length
-  const rejects = todos.filter((r) => r.decision === 'no-sirve').length
-  const fresh = todos.filter((r) => r.decision === 'falta' || r.decision === 'sin-pareja').length
-  const dropShown = dropped.filter((d) => !hidden.has(d.path))
+  const { mejores: ready, archivosMejores, noSirven: rejects } = cuentaLlegadas(todos)
+  // lo que abre «Pasar a tu Música»: lo nuevo y lo que viene con su disco (decía 2 y la ventana traía 3)
+  const nuevosDe = agruparNuevos(todos, st?.folder ?? null)
+  const fresh = nuevosDe.discos.reduce((a, d) => a + d.temas.length, 0) + nuevosDe.sueltos.filter(esNuevo).length
   // el caso común: un disco nuevo, junto y con un solo botón; lo que todavía se compara, aparte (lo de arriba ya se puede usar)
   const { discos, sueltos } = agruparNuevos(shown, st?.folder ?? null, st?.porRevisar ?? [])
-  const comparando = faltanComparar(st?.porRevisar ?? [], results, hidden, soloDe)
+  const comparando = faltanComparar(st?.porRevisar ?? [], todos, soloDe)
 
   return (
     <div className="page">
@@ -83,14 +83,14 @@ export default function Inbox({ dropped, onClearDropped, onReplace, soloDe, onVe
       <div className="row">
         <Boton variant="ghost" onClick={pick}>{st?.folder ? T.cambiarCarpeta : T.elegirCarpeta}</Boton>
         <span className="muted small" title={st?.folder ?? ''}>{st?.folder ?? T.sinCarpeta}</span>
-        {st?.folder && <Boton variant="ghost" size="sm" onClick={async () => setSt(await window.paila.inboxRescan())}>{T.revisarAhora}</Boton>}
-        {dropShown.length > 0 && <button className="link" onClick={onClearDropped}>{T.limpiarArrastrado}</button>}
+        {st?.folder && <Boton variant="ghost" size="sm" onClick={revisar}>{T.revisarAhora}</Boton>}
+        {soltados.length > 0 && <button className="link" onClick={limpiarSoltados}>{T.limpiarArrastrado}</button>}
       </div>
       {napia && (
         <Aviso style={{ marginTop: 'var(--sp-2)' }}>
           <Rico texto={T.avisoNapia(!!st?.folder)} partes={{ carpeta: <b>{napia}</b> }} />
           <div className="row" style={{ marginTop: 'var(--sp-2)' }}>
-            <Boton size="sm" onClick={async () => { if (await window.paila.useNapiaFolder()) { setSt(await window.paila.inboxState()); load() } }}>{T.vigilarNapia}</Boton>
+            <Boton size="sm" onClick={async () => { if (await window.paila.useNapiaFolder()) void load() }}>{T.vigilarNapia}</Boton>
           </div>
         </Aviso>
       )}
@@ -109,12 +109,12 @@ export default function Inbox({ dropped, onClearDropped, onReplace, soloDe, onVe
           <Info tip={T.vigilaTip} />
         </p>
       )}
-      {!st?.folder && !dropShown.length && <PantallaVacia imagen={logo} titulo={T.vacioTitulo} accion={<Boton onClick={pick}>{T.elegirCarpeta}</Boton>}>{T.vacio}</PantallaVacia>}
-      {st?.error && <p className="warn-inline"><Icon name="alert" size={13} className="ic-inline" /> {st.error}{st.dejado && <> <Boton variant="ghost" size="sm" onClick={async () => setSt(await window.paila.inboxRescan())}>{T.probarDeNuevo}</Boton></>}</p>}
+      {!st?.folder && !soltados.length && <PantallaVacia imagen={logo} titulo={T.vacioTitulo} accion={<Boton onClick={pick}>{T.elegirCarpeta}</Boton>}>{T.vacio}</PantallaVacia>}
+      {st?.error && <p className="warn-inline"><Icon name="alert" size={13} className="ic-inline" /> {st.error}{st.dejado && <> <Boton variant="ghost" size="sm" onClick={revisar}>{T.probarDeNuevo}</Boton></>}</p>}
 
       {st?.folder && (
         <div className="row">
-          {ready > 0 && onSonido && <Boton onClick={onSonido} title={T.verEnSonidoTip}>{T.verEnSonido(ready)}</Boton>}
+          {ready > 0 && onSonido && <Boton onClick={onSonido} title={T.verEnSonidoTip}>{T.verEnSonido(ready)}{archivosMejores > ready && T.deArchivos(archivosMejores)}</Boton>}
           {rejects > 0 && <Boton variant="ghost" onClick={() => setPlanning(true)} title={T.apartarTip}>{T.apartar(rejects)}</Boton>}
           {fresh > 0 && <Boton variant="ghost" onClick={() => setAdding(true)} title={T.pasarTip}>{T.pasar} ({n(fresh)})</Boton>}
           <label className="small">
@@ -127,7 +127,7 @@ export default function Inbox({ dropped, onClearDropped, onReplace, soloDe, onVe
       {job && <JobPanel job={job} unit={T.unidad} onDismiss={() => window.paila.dismissJob('inbox')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('inbox')}>{T.cancelar}</Boton>}</JobPanel>}
       {res && <Resultado r={res} onCerrar={() => setRes(null)} />}
 
-      {st?.folder && shown.length === 0 && !comparando.length && <p className="muted">{T.sinArchivos}</p>}
+      {sinNadaNuevo(st, shown.length + comparando.length) && <p className="muted">{T.sinArchivos}</p>}
       {discos.length > 0 && (
         <div>
           <h4>{T.secNuevos} ({n(discos.length)})<Info tip={T.secNuevosH} /></h4>
@@ -157,8 +157,8 @@ export default function Inbox({ dropped, onClearDropped, onReplace, soloDe, onVe
       )}
 
       <div className="drop-zone">{T.soltar}</div>
-      {dropShown.length > 0 && <h4>{T.arrastraste(n(dropShown.length))}</h4>}
-      {dropShown.length > 0 && <div className="bj-tabla" role="table"><Cabeza />{dropShown.map((it) => <DroppedRow key={it.path} it={it} onReplace={onReplace} onIgnore={() => ignore(it.path)} />)}</div>}
+      {soltados.length > 0 && <h4>{T.arrastraste(n(soltados.length))}</h4>}
+      {soltados.length > 0 && <div className="bj-tabla" role="table"><Cabeza />{soltados.map((it) => <DroppedRow key={it.path} it={it} onReplace={onReplace} onIgnore={() => ignore(it.path)} />)}</div>}
 
       {planning && <InboxPlanModal onClose={() => setPlanning(false)} onDone={(r) => { setPlanning(false); setRes(r); load() }} />}
       {adding && <InboxAddModal solo={Array.isArray(adding) ? adding : undefined} onClose={() => setAdding(false)} onDone={(r) => { setAdding(false); setRes(r); load() }} />}
@@ -179,7 +179,7 @@ function ResultRow({ r, onReplace, onIgnore, onRecheck, onPasar }: { r: InboxRes
   // doble clic en la fila: abre la comparación, como el botón (el autor, 04/12: "los doble clic no anda"); sin manito, que promete un clic (tropiezos del 17/12)
   const comparar = m && r.decision !== 'no-sirve' ? () => onReplace(m.fileId, r.path) : undefined
   return (
-    <div className="bj-fila" role="row" onDoubleClick={comparar} title={comparar ? T.dobleClicTip : undefined}>
+    <div className="bj-fila" role="row" {...alDobleClic(comparar)} title={comparar ? T.dobleClicTip : undefined}>
       <span className="bj-col" title={r.path}>
         <b className="ellipsis">{r.name}</b>
         <span className="ellipsis muted small">{fmt(r)} · {bytes(r.size)}{r.artist ? ` · ${r.artist}` : ''}{r.title ? ` — ${r.title}` : ''}</span>
@@ -242,7 +242,7 @@ function DiscoFila({ d, onPasar, onReplace }: { d: DiscoNuevo; onPasar: () => vo
 function DroppedRow({ it, onReplace, onIgnore }: { it: InboxItem; onReplace: (id: number, file: string) => void; onIgnore: () => void }) {
   const comparar = it.match ? () => onReplace(it.match!.fileId, it.path) : undefined
   return (
-    <div className="bj-fila" role="row" onDoubleClick={comparar} title={comparar ? T.dobleClicTip : undefined}>
+    <div className="bj-fila" role="row" {...alDobleClic(comparar)} title={comparar ? T.dobleClicTip : undefined}>
       <span className="bj-col" title={it.path}>
         <b className="ellipsis">{it.name}</b>
         <span className="ellipsis muted small">{fmt(it)} · {bytes(it.size)}{it.artist ? ` · ${it.artist}` : ''}{it.title ? ` — ${it.title}` : ''}</span>

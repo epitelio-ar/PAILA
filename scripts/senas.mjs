@@ -21,6 +21,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { git as gitQuieto } from './programas.mjs'
+import { esElCorrido } from './corrido.mjs'
 
 /**
  * Las configuraciones legítimas, por la huella de su contenido. Si una cambia a propósito, se suma acá su huella nueva (el aviso la
@@ -235,7 +236,7 @@ export function controlDeSenas(raiz, conocidas = CONOCIDAS) {
 }
 
 const RAIZ = path.resolve(import.meta.dirname, '..')
-const aMano = import.meta.filename === path.resolve(process.argv[1] ?? '')
+const aMano = esElCorrido(import.meta.filename, 'senas.mjs')
 if (aMano && process.argv.includes('--sueltas')) console.log(JSON.stringify(buscarSueltas(RAIZ)))
 else if (aMano) {
   const c = controlDeSenas(RAIZ)

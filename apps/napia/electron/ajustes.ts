@@ -3,12 +3,13 @@
 // de PAILA, lo que ya se bajó de una lista y abrir PAILA (o su Bandeja). Lo guarda en napia.json (su carpeta de datos), nunca la cuenta de Soulseek
 // (va aparte, con la contraseña cifrada: cuenta.ts; la clave personal de AcoustID sí, cifrada: huellas.ts).
 // La corrida, el puerto y la tanda están en ipc.ts.
-import { execFile, spawn, spawnSync } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { pedido } from './pedidos'
+import { abrirPaila } from './abrir-paila'
 import { registerCompartir } from './compartir'
 import { registerClaveAcoustid } from './huellas'
 import { cuentaLista, registerCuenta } from './cuenta'
@@ -250,20 +251,11 @@ export function registerAjustes({ win, initialList }: { win: () => BrowserWindow
   pedido('napia:verEnPaila', (_e, folder: string, tema?: string, rastro?: string) => {
     // instalada o portable: el mismo programa sin --napia es PAILA (si ya está abierta, recibe el pedido y va a la Bandeja)
     const arg = rastro ? `--rastro=${rastro}` : tema ? `--buscar=${tema}` : `--bandeja=${folder}`
-    if (app.isPackaged) { spawn(process.env.PORTABLE_EXECUTABLE_FILE ?? process.execPath, [arg], { detached: true, stdio: 'ignore' }).unref(); return 'abierto' }
-    const dir = path.join(__dirname, '../../../paila')
-    if (!fs.existsSync(path.join(dir, 'package.json'))) return 'noEsta'
-    spawn(process.execPath, [dir, arg], { detached: true, stdio: 'ignore' }).unref()
-    return 'abierto'
+    return abrirPaila([arg])
   })
   pedido('napia:openPaila', () => {
     if (isWindowOpen('PAILA')) return 'yaAbierto'
-    // instalada o portable: el mismo programa sin --napia es PAILA; en desarrollo, la carpeta apps/paila
-    if (app.isPackaged) { spawn(process.env.PORTABLE_EXECUTABLE_FILE ?? process.execPath, [], { detached: true, stdio: 'ignore' }).unref(); return 'abierto' }
-    const dir = path.join(__dirname, '../../../paila')
-    if (!fs.existsSync(path.join(dir, 'package.json'))) return 'noEsta'
-    spawn(process.execPath, [dir], { detached: true, stdio: 'ignore' }).unref()
-    return 'abierto'
+    return abrirPaila()
   })
 
   const ajustes: Ajustes = { load: () => load() as Record<string, unknown>, cambiar }

@@ -1,24 +1,23 @@
 // Organizador de carpetas: arma una vista previa de "dónde iría cada tema" según una regla, y lo aplica moviendo archivos
 // dentro de su misma carpeta de música (mismo disco, instantáneo). Todo se anota para poder deshacerlo.
 // Solo toca la colección Música: sample packs, proyectos y sets nunca se mueven, y los sets largos que todavía están en
-// Música (core/sets.ts) se saltean: no se les arma "Artista/Álbum/Título".
+// Música (shared/sets.ts) se saltean: no se les arma "Artista/Álbum/Título".
 import fs from 'node:fs'
 import path from 'node:path'
 import { liberarLugar } from './lugar'
-import { enPaila, visible, type Db } from './db'
-import { runMovesAsync } from './ops/run'
+import { enPaila, type Db } from './db'
+import { runMovesAsync, type RunOpts } from './ops/run'
 import type { Step } from './ops/types'
-import { isPlaceholder, isSite, loose } from './names'
+import { isPlaceholder, isSite } from './names'
 import { temasBorrados } from './borrados'
-import { setReason } from './sets'
 import type { OrganizeBatch, OrganizeOptions, OrganizePlan, OrganizeResult } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'; import { generoPrincipal } from '@paila/shared/generos'
 import { extrasFor } from './organizer-extras'
-import { unificarCarpetas } from './organizer-unificar'
-import { discoJunto } from './organizer-disco-junto'
+import { prepararTemas } from './organizer-preparar'
+import { ejemplosDe } from './organizer-ejemplos'
 import { inRekordbox } from './rbmoving'
-import { anioDe, anioPorDisco, carpetaSegura, numeroDe, firstOfList, officialSpelling, wholeNames } from './organizer-names'
-import { dejadosDe } from './estado-dejar'; import { conFuturo, type Futuro } from './organizer-futuro'; import { carpetasDelDisco, clave } from './mayusculas-disco'; import { anotarCreadas, faltanPorDisco, podar, vaciarOrigen } from './restos'; import { ahora } from './reloj'
+import { anioDe, carpetaSegura, numeroDe, firstOfList } from './organizer-names'
+import type { Futuro } from './organizer-futuro'; import { clave } from './mayusculas-disco'; import { anotarCreadas, podar, vaciarOrigen } from './restos'; import { ahora } from './reloj'
 
 // Lo que se muestra en la vista previa. Las carpetas que arma ("Varios Artistas", "Desconocido", "Sin género") NO van acá:
 // son nombres que se escriben en el disco y quedan iguales en los dos idiomas.
@@ -58,15 +57,21 @@ export interface TagRow { id: number; rootId: number; rel: string; ext: string; 
  * Los tags que cuentan: "Unknown Artist", "Artista sconosciuto", "Album", un título "Track11" o una página ("www.htrk.org",
  * "y2mate.com") son vacíos: el tema no se ordena con eso y Ordenar pregunta de quién es (corrida supervisada, 13/11).
  */
-const vale = (v: string | null) => (v && !isSite(v) && !isPlaceholder(v) ? v : null)
+const dudosos = new Map<string, boolean>() // el mismo artista se mira muchas veces por plan: se recuerda (como `fold` en names.ts)
+const vale = (v: string | null) => {
+  if (!v) return null
+  let no = dudosos.get(v)
+  if (no == null) { no = isSite(v) || isPlaceholder(v); if (dudosos.size >= 200_000) dudosos.clear(); dudosos.set(v, no) }
+  return no ? null : v
+}
 export function usable(row: TagRow) {
   return { ...row, artist: vale(row.artist), albumArtist: vale(row.albumArtist), album: vale(row.album), title: vale(row.title) }
 }
 
 /** Carpeta del artista de un tema (sin invitados; "Varios Artistas" para los compilados). */
 export function folderArtistOf(row: TagRow): string {
-  const t = usable(row)
-  return t.albumArtist && VARIOS.test(t.albumArtist.trim()) ? 'Varios Artistas' : variosName(mainArtist(t.albumArtist || t.artist || '', row.whole))
+  const de = vale(row.albumArtist) // sin `usable`: copiar el tema entero por cada pregunta era un cuarto del plan
+  return de && VARIOS.test(de.trim()) ? 'Varios Artistas' : variosName(mainArtist(de || vale(row.artist) || '', row.whole))
 }
 /** "Various Artists" como artista del tema también va a "Varios Artistas" (no a una carpeta aparte con el nombre en inglés). */
 export const variosName = (a: string) => (VARIOS.test(a) ? 'Varios Artistas' : a)
@@ -125,6 +130,10 @@ export interface MoveData { batchId: number; rootId: number; fileId: number | nu
 /** Anota en la base un movimiento ya hecho (también lo usa la recuperación al abrir, si el corte fue justo después de mover). */
 export function logMove(db: Db, m: MoveData) {
   if (m.fileId != null) { liberarLugar(db, m.rootId, m.to, m.fileId); db.prepare('UPDATE files SET rel_path = ? WHERE id = ?').run(m.to, m.fileId) }
+  // lo que se anota como hecho sale de la lista en el mismo momento (como en trash.ts, `logTrash`): si PAILA se corta en pleno Aplicar,
+  // la lista no sigue ofreciendo lo que ya se hizo (E208, ronda 2: con 145 ya movidos decía «600 cambios, todavía no se hizo ninguno»)
+  if (m.fileId != null) db.prepare("DELETE FROM propuestas WHERE file_id = ? AND tipo = 'mover'").run(m.fileId)
+  else db.prepare("DELETE FROM propuestas_rutas WHERE tipo = 'limpieza' AND root_id = ? AND rel = ?").run(m.rootId, m.from)
   db.prepare('INSERT INTO moves_log (batch_id, root_id, file_id, from_rel, to_rel, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(m.batchId, m.rootId, m.fileId, m.from, m.to, ahora())
 }
 
@@ -146,57 +155,27 @@ export class Organizer {
   // futuro: con lo que está para aplicar, todo o solo lo elegido (core/organizer-futuro.ts). quietos: los temas de una carta "¿Son el mismo?" sin contestar
   // (Ordenar): no se mueven ni cuentan para armar la carpeta de un disco, y su lugar sigue ocupado (corrida supervisada, 13/11)
   plan(opts: OrganizeOptions, futuro: Futuro = false, quietos?: ReadonlySet<number>): OrganizePlan {
-    const rows = conFuturo(this.db, this.db.prepare(
-      `SELECT id, root_id AS rootId, rel_path AS rel, ext, kind, artist, album_artist AS albumArtist, title, album, track, year, genre, duration
-       FROM files WHERE ${visible()} AND error IS NULL AND kind = 'musica' ORDER BY root_id, rel_path`,
-    ).all() as unknown as TagRow[], futuro)
+    const p = prepararTemas(this.db, futuro, quietos), { rows, sets, dejados } = p // cómo se escribe cada carpeta y qué va junto (organizer-preparar.ts)
     const plan: OrganizePlan = { moves: [], alreadyOk: 0, skipped: [], extras: [], conflicts: 0, clashes: [] }
-    const dejados = dejadosDe(this.db, 'carpetas') // "Dejar como está" (core/estado.ts): no se mueve, pero su lugar sigue ocupado
-    const whole = wholeNames(this.db, rows); for (const r of rows) r.whole = whole // "Earth, Wind & Fire" no se corta en la coma
-    unificarCarpetas(rows, whole, officialSpelling(this.db, rows)) // una carpeta por artista y por disco (organizer-unificar.ts)
-    discoJunto(rows, (r) => !!setReason(r.rel, r.duration, r) || !!quietos?.has(r.id)) // un disco que llegó junto queda junto (organizer-disco-junto.ts)
     const taken = new Set(rows.map((r) => `${r.rootId}|${r.rel.toLowerCase()}`)) // destinos ocupados (por otro tema o por el mismo)
     const planned = new Set<string>()
     // quién va a cada destino: para avisar antes con quién choca un "(2)" (casi siempre es el mismo tema repetido)
     const plannedFrom = new Map<string, string>()
     const sameName = new Map<string, TagRow[]>() // destino sin "(2)" → los temas que van ahí
     const busy = (key: string, self: string) => (taken.has(key) && key !== self) || planned.has(key)
-    // la carpeta de un disco se arma solo con 2 temas o más de ese disco; uno solo va directo a la carpeta del artista
-    const albumKey = (r: TagRow) => `${r.rootId}|${loose(folderArtistOf(r))}|${loose(r.album ?? '')}`
-    anioPorDisco(rows, albumKey) // un disco, una carpeta: el año más repetido entre sus temas (organizer-names.ts)
-    const perAlbum = new Map<string, number>()
-    const sets = new Map<number, string>()
-    const dirOf = (r: TagRow) => `${r.rootId}|${path.posix.dirname(r.rel)}`
-    const perDir = new Map<string, number>(), perAlbumDir = new Map<string, number>()
-    for (const r of rows) {
-      perDir.set(dirOf(r), (perDir.get(dirOf(r)) ?? 0) + 1)
-      const why = setReason(r.rel, r.duration, r)
-      if (why) { sets.set(r.id, why); continue }
-      if (r.album && !quietos?.has(r.id) && targetFor(r, opts, false)) {
-        perAlbum.set(albumKey(r), (perAlbum.get(albumKey(r)) ?? 0) + 1)
-        perAlbumDir.set(`${albumKey(r)}|${dirOf(r)}`, (perAlbumDir.get(`${albumKey(r)}|${dirOf(r)}`) ?? 0) + 1)
-      }
-    }
-    const enDisco = carpetasDelDisco(this.db, this.rootPath) // cada carpeta como ya está escrita (core/mayusculas-disco.ts)
-    const looseCompilation = (r: TagRow) => {
-      if (!r.albumArtist || !VARIOS.test(r.albumArtist.trim())) return false
-      const n = perAlbumDir.get(`${albumKey(r)}|${dirOf(r)}`) ?? 0
-      return n < COMPILATION_HERE || n * 2 < (perDir.get(dirOf(r)) ?? 0)
-    }
+    const { suelto, lugar } = p.con(opts, this.rootPath)
     for (const t of rows) {
       // un set o un enganchado largo no tiene "Artista - Título": no se le arma carpeta (va a la colección "Sets y en vivo")
       const set = sets.get(t.id)
-      if (set || dejados.has(t.id) || quietos?.has(t.id)) { plan.skipped.push({ fileId: t.id, rel: t.rel, reason: set ? T.set(set) : quietos?.has(t.id) ? T.esperando : T.dejado }); continue }
-      const alone = !t.album || (perAlbum.get(albumKey(t)) ?? 0) < 2 || looseCompilation(t)
-      // "solo carpetas": la carpeta de la regla con el nombre que ya tiene (01/11: 886 se renombraban por el n.º de pista)
-      const nombre = (x: string | null) => (x ? enDisco(t.rootId, opts.soloCarpetas ? path.posix.join(path.posix.dirname(x), path.posix.basename(t.rel)) : x) : x)
-      let to = nombre(targetFor(t, opts, alone))
+      if (set || dejados.has(t.id) || quietos?.has(t.id)) { plan.skipped.push({ fileId: t.id, rel: t.rel, reason: set ? T.set(set) : quietos?.has(t.id) ? T.esperando : T.dejado, motivo: set ? 'set' : quietos?.has(t.id) ? 'espera' : 'dejado' }); continue }
+      const alone = suelto(t)
+      let to = lugar(t, alone)
       if (!to) { plan.skipped.push({ fileId: t.id, rel: t.rel, reason: T.sinTags, motivo: 'sinTags' }); continue }
       if (to === t.rel) { plan.alreadyOk++; continue }
       const self = `${t.rootId}|${t.rel.toLowerCase()}`
       // dos temas sueltos con el mismo título (de discos distintos): antes que "(2)", cada uno en la carpeta de su disco
       if (alone && t.album && busy(`${t.rootId}|${to.toLowerCase()}`, self)) {
-        const alt = nombre(targetFor(t, opts, false))
+        const alt = lugar(t, false)
         if (alt && !busy(`${t.rootId}|${alt.toLowerCase()}`, self)) to = alt
       }
       if (to === t.rel) { plan.alreadyOk++; continue }
@@ -216,42 +195,49 @@ export class Organizer {
       // un choque cuenta solo si se va a mover (el que ya quedó en su "(2)" la vez anterior no es un choque nuevo)
       if (k > 1) { plan.conflicts++; plan.clashes!.push({ fileId: t.id, from: t.rel, to, with: plannedFrom.get(baseKey) ?? base }) }
       plan.moves.push({ fileId: t.id, rootId: t.rootId, from: t.rel, to })
-      sameName.set(baseKey, [...(sameName.get(baseKey) ?? []), t])
+      const van = sameName.get(baseKey); if (van) van.push(t); else sameName.set(baseKey, [t])
     }
     // tres temas o más que irían al mismo nombre no son un duplicado: son tags rotos (un disco entero con artista "AL046" y título
     // "KAS:ST"). Con "(2)", "(3)"… perderían el único nombre que los distingue, el del archivo: no se mueven
+    const rotos = new Set<number>()
     for (const [, ts] of sameName) {
       if (ts.length < 3) continue
-      const ids = new Set(ts.map((t) => t.id))
       const cual = [usable(ts[0]).artist, usable(ts[0]).title].filter(Boolean).join(' — ')
-      plan.moves = plan.moves.filter((m) => !ids.has(m.fileId))
-      plan.conflicts -= plan.clashes!.filter((c) => ids.has(c.fileId)).length
-      plan.clashes = plan.clashes!.filter((c) => !ids.has(c.fileId))
-      for (const t of ts) plan.skipped.push({ fileId: t.id, rel: t.rel, reason: T.mismosTags(ts.length, cual), motivo: 'mismosTags' })
+      for (const t of ts) { rotos.add(t.id); plan.skipped.push({ fileId: t.id, rel: t.rel, reason: T.mismosTags(ts.length, cual), motivo: 'mismosTags' }) }
+    }
+    if (rotos.size) { // de una sola pasada: con miles de títulos repetidos, filtrar todo por cada uno era cuadrático
+      plan.moves = plan.moves.filter((m) => !rotos.has(m.fileId))
+      const quedan = plan.clashes!.filter((c) => !rotos.has(c.fileId))
+      plan.conflicts -= plan.clashes!.length - quedan.length; plan.clashes = quedan
     }
     plan.extras = extrasFor(this.db, this.rootPath, plan.moves, rows)
     return { ...plan, inRekordbox: inRekordbox(this.db, plan.moves.map((m) => m.fileId)) }
   }
 
+  /** Unos pocos temas de ejemplo para cada forma, sin armar el plan (core/organizer-ejemplos.ts). */
+  ejemplos(opciones: OrganizeOptions[], quietos?: ReadonlySet<number>, fuera?: ReadonlySet<number>) { return ejemplosDe(this.db, this.rootPath, opciones, quietos, fuera) }
+
   /**
    * Aplica el plan con el motor de operaciones: mueve los archivos, actualiza la base y anota todo para poder deshacerlo.
    * Asíncrono a propósito: mientras mueve, la app sigue respondiendo (avance y Cancelar).
    */
-  async apply(plan: OrganizePlan, opts: { onProgress?: (p: { done: number; total: number; current: string; errors: number }) => void; isCancelled?: () => boolean; versiones?: Map<number, { size: number | null; mtime: number | null }>; vaciar?: boolean } = {}): Promise<OrganizeResult> {
+  async apply(plan: OrganizePlan, opts: { onProgress?: (p: { done: number; total: number; current: string; errors: number }) => void; isCancelled?: () => boolean; versiones?: Map<number, { size: number | null; mtime: number | null }>; vaciar?: boolean; onStep?: RunOpts<MoveData>['onStep'] } = {}): Promise<OrganizeResult> {
     const res: OrganizeResult = { batchId: null, moved: 0, extras: 0, failed: [] }
     if (!plan.moves.length && !plan.extras.length) return res
     const batchId = (this.db.prepare('SELECT COALESCE(MAX(batch_id), 0) AS m FROM moves_log').get() as { m: number }).m + 1
     const v = (fileId: number | null) => { const x = fileId != null ? opts.versiones?.get(fileId) : undefined; return x?.size != null ? { size: x.size, mtime: x.mtime ?? undefined } : {} } // si cambió, no se mueve
     const step = (rootId: number, fileId: number | null, from: string, to: string): Step<MoveData> => ({ kind: 'mover', op: 'organizar', rootId, fileId, src: from, dst: to, data: { batchId, rootId, fileId, from, to }, ...v(fileId) })
-    const deps = { rootPath: this.rootPath, annotate: (s: Step<MoveData>) => logMove(this.db, s.data) }
-    // las carpetas que faltan (las que va a crear esta tanda): se anotan, para sacarlas al deshacer si quedan vacías (core/restos.ts)
-    const faltaban = faltanPorDisco(this.rootPath, [...plan.moves, ...plan.extras])
+    const deps = {
+      rootPath: this.rootPath, annotate: (s: Step<MoveData>) => logMove(this.db, s.data),
+      // las carpetas que creó cada movimiento se anotan con él, para sacarlas al deshacer si quedan vacías (core/restos.ts)
+      creo: (s: Step<MoveData>, carpetas: string[]) => anotarCreadas(this.db, 'organizar', batchId, s.rootId!, this.rootPath(s.rootId!), carpetas),
+    }
     const r = await runMovesAsync(this.db, plan.moves.map((m) => step(m.rootId, m.fileId, m.from, m.to)), deps, {
       isCancelled: opts.isCancelled,
-      onStep: (done, total, s, errors) => { if (done % 20 === 0) opts.onProgress?.({ done, total, current: s.src, errors }) },
+      onStep: (done, total, s, errors) => { opts.onStep?.(done, total, s, errors); if (done % 20 === 0) opts.onProgress?.({ done, total, current: s.src, errors }) },
     })
     res.moved = r.done.length
-    if (res.moved) { res.batchId = batchId; anotarCreadas(this.db, 'organizar', batchId, this.rootPath, faltaban) }
+    if (res.moved) res.batchId = batchId
     res.failed = r.failed.map((x) => ({ rel: x.step.src, error: x.error, rootId: x.step.rootId ?? undefined }))
     if (r.cancelled) { res.cancelled = true; return res }
     // lo que acompaña al disco (tapas, .cue): solo si sigue ahí y su lugar nuevo está libre (no pisa)
@@ -261,7 +247,7 @@ export class Organizer {
     })
     const e = await runMovesAsync(this.db, extras.map((x) => step(x.rootId, null, x.from, x.to)), deps)
     res.extras = e.done.length
-    if (res.extras) { res.batchId = batchId; anotarCreadas(this.db, 'organizar', batchId, this.rootPath, faltaban) }
+    if (res.extras) res.batchId = batchId
     res.failed.push(...e.failed.map((x) => ({ rel: x.step.src, error: x.error, rootId: x.step.rootId ?? undefined })))
     // con `vaciar` (el Aplicar): las carpetas de donde salió todo quedan vacías y se sacan, anotadas en su tanda (core/restos.ts)
     if (opts.vaciar) res.carpetas = vaciarOrigen(this.db, this.rootPath, [...r.done, ...e.done].map((s) => ({ rootId: s.rootId!, from: s.src! })))
@@ -275,8 +261,8 @@ export class Organizer {
     ).all() as { batchId: number; createdAt: string; files: number; extras: number; undone: number; purgedAt: string | null }[]).map((b) => ({ ...b, undone: !!b.undone }))
   }
 
-  /** Deshace una tanda: devuelve cada archivo a su lugar. Las carpetas nuevas que quedan vacías se sacan (nunca otras). */
-  async undo(batchId: number): Promise<OrganizeResult> {
+  /** Deshace una tanda, o solo esos renglones (`solo`, los números de moves_log): devuelve cada archivo a su lugar. Las carpetas nuevas que quedan vacías se sacan (nunca otras). */
+  async undo(batchId: number, solo?: ReadonlySet<number>): Promise<OrganizeResult> {
     const res: OrganizeResult = { batchId, moved: 0, extras: 0, failed: [] }
     const rows = this.db.prepare(
       `SELECT m.id, m.root_id AS rootId, m.file_id AS fileId, m.from_rel AS fromRel, m.to_rel AS toRel, m.purged_at AS purgedAt, f.rel_path AS nowRel, f.trashed_at IS NOT NULL AS trashed
@@ -285,6 +271,7 @@ export class Organizer {
     type U = { logId: number; fileId: number | null; fromRel: string; toRel: string }
     const steps: Step<U>[] = [], idos = temasBorrados(this.db)
     for (const r of rows) {
+      if (solo && !solo.has(r.id)) continue
       // lo que se borró para siempre no vuelve, y no es una falla (D229): lo de Espacio que se vació de la papelera se cuenta; el tema
       // que después se borró, no (lo cuenta la tanda que lo mandó a la papelera)
       if (r.purgedAt) { res.borrados = (res.borrados ?? 0) + 1; continue }
@@ -293,7 +280,7 @@ export class Organizer {
       // lugar, de nombre o está en la papelera, queda donde está (lo avisa el Historial)
       let src = r.toRel, dst = r.fromRel
       if (r.fileId != null && r.nowRel !== r.toRel) {
-        if (r.trashed || !r.nowRel || !sameButExtension(r.nowRel, r.toRel)) { res.failed.push({ rel: r.toRel, error: T.cambio }); continue }
+        if (r.trashed || !r.nowRel || !sameButExtension(r.nowRel, r.toRel)) { res.failed.push({ rel: r.toRel, error: T.cambio }); if (r.nowRel && !r.trashed) (res.tuyos ??= []).push(r.toRel); continue }
         src = r.nowRel
         if (clave(path.posix.extname(r.nowRel)) !== clave(path.posix.extname(r.fromRel))) dst = r.fromRel.replace(/\.[^./]+$/, '') + path.posix.extname(r.nowRel)
       }

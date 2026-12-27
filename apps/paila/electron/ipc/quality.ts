@@ -11,6 +11,9 @@ import type { WishStatus } from '@paila/core/wishlist'
 import { audioUrl, spectrogram } from '../media'
 import type { Ctx } from '../context'
 import { textos } from '@paila/shared/idioma'
+import { fechaDeStat } from '@paila/core/fecha-archivo'
+import { canalesDe, canalesDeTema, otraMezcla } from '@paila/core/identidad/mezcla'
+import { fraseMezcla } from '@paila/shared/canales'
 
 // Lo que se ve al elegir el archivo nuevo para reemplazar uno (la ventana y los avisos de la comparación).
 const T = textos({
@@ -56,8 +59,10 @@ export function registerQuality(c: Ctx) {
         try { return await spectrogram(c.ffmpeg, spectroDir, key, file, true, dur) } catch { return null }
       }
       const cst = fs.statSync(candidate)
-      const [specCur, specNew] = await Promise.all([side(cur, id, curDur), side({ path: candidate, size: cst.size, mtime: cst.mtimeMs, ext: cand.ext, codec: cand.codec }, -1, cand.duration)])
+      const [specCur, specNew] = await Promise.all([side(cur, id, curDur), side({ path: candidate, size: cst.size, mtime: fechaDeStat(cst), ext: cand.ext, codec: cand.codec }, -1, cand.duration)])
       const warnings: string[] = []
+      const mezcla = otraMezcla(canalesDeTema(lib.db, id), canalesDe(cand.channels, cand.stereoCorr))
+      if (mezcla) warnings.push(`${fraseMezcla(mezcla)}.`)
       // la misma vara de duración que la Bandeja y NAPIA (core/better.ts): ±3 s o 2 %
       const largo = compararDuracion(cand.duration || null, curDur || null)
       if (largo.tipo !== 'igual') warnings.push((largo.tipo === 'corta' ? T.duracionMenos : T.duracionMas)(Math.round(curDur!), Math.round(cand.duration!)))

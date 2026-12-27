@@ -116,6 +116,7 @@ describe('los repetidos se buscan en otro hilo, de a una búsqueda por vez', () 
     const ms = tarda(() => estado.dejar('repetidos', [1, 2]))
     expect(ms).toBeLessThan(TRABA_MS)
     expect(estado.leer().grupos.repetidos.espera).toBe('calculando')
+    expect(estado.leer().grupos.repetidos.n).toBeNull() // nunca se buscó: no hay un número de antes
     db.prepare("UPDATE files SET size = 2000 WHERE id = 3").run() // cambió algo mientras busca: no arranca otra
     estado.leer()
     expect(llegadas).toHaveLength(1)
@@ -124,6 +125,26 @@ describe('los repetidos se buscan en otro hilo, de a una búsqueda por vez', () 
     expect(llegadas).toHaveLength(2)
     db.exec('DELETE FROM analysis'); db.prepare("UPDATE files SET size = 1000 WHERE id = 3").run()
     estado.dejar('repetidos', [1, 2], false)
+  })
+})
+
+describe('al abrir PAILA, Duplicados muestra lo último que se supo mientras vuelve a buscar (27/12)', () => {
+  it('el número de la vez anterior, al día con la base, y al llegar el nuevo lo reemplaza', async () => {
+    db.exec(`INSERT INTO analysis (file_id, version, src_size, src_mtime, prints_at, analyzed_at, grade) SELECT id, ${ANALYSIS_VERSION}, size, mtime, 'x', 'x', 'A' FROM files`)
+    const par = (a: number, b: number) => ({ level: 'exact', label: '', why: '', keep: a, similarity: null, warning: null, items: [a, b].map((id) => ({ id, rel: `${id}.mp3`, size: 1000, ext: 'mp3', kind: 'musica', playlists: [] })) }) as unknown as DupGroup
+    guardarRepetidos(db, [par(11, 12), par(13, 14)])
+    let llegar!: (g: DupGroup[]) => void
+    const estado = new Estado(db, { pathOf: () => null, organizer: {} as Organizer, pesadas: async () => ({ internet: cuenta(0), carpetas: cuenta(0), nombres: cuenta(0), tapas: cuenta(0) }), buscarRepetidos: () => new Promise((r) => { llegar = r }) })
+    expect(estado.leer().grupos.repetidos).toMatchObject({ n: 2, espera: 'calculando' })
+    db.exec("UPDATE files SET trashed_at = 'x' WHERE id = 14") // se fue uno mientras tanto: sale al toque
+    expect(estado.leer().grupos.repetidos.n).toBe(1)
+    db.exec('UPDATE files SET trashed_at = NULL WHERE id = 14'); estado.leer()
+    llegar([par(11, 12), par(13, 14), par(15, 16)]); await new Promise((r) => setTimeout(r, 0))
+    expect(estado.leer().grupos.repetidos).toMatchObject({ n: 3 })
+    expect(estado.leer().grupos.repetidos.espera).toBeUndefined()
+    db.exec('DELETE FROM analysis') // llegó música o falta escuchar: no se vuelve a buscar todavía, pero el número que se sabía sigue
+    expect(estado.leer().grupos.repetidos).toMatchObject({ n: 3, espera: 'escuchando' })
+    guardarRepetidos(db, [])
   })
 })
 

@@ -103,8 +103,8 @@ export const T = textos({
     en: (k: number, ej: string) => `${num(k)} ${k === 1 ? 'file is' : 'files are'} on your computer but not in your PAILA library (for example ${ej}): ${k === 1 ? 'it is' : 'they are'} left out of the playlists and ${k === 1 ? 'isn\'t' : 'aren\'t'} noted down to get {info}`,
   },
   afueraTip: {
-    es: 'Suelen ser videos, proyectos o una carpeta que todavía no agregaste a PAILA. Si son música, agregá su carpeta (abajo a la izquierda, «Agregar otra carpeta») y volvé a traer la playlist.',
-    en: 'They are usually videos, projects or a folder you haven\'t added to PAILA yet. If it is music, add its folder (bottom left, "Add another folder") and import the playlist again.',
+    es: 'Suelen ser videos, proyectos o una carpeta que todavía no agregaste a PAILA. Si son música, agregá su carpeta en Configuración → Tu música y volvé a traer la playlist.',
+    en: 'They are usually videos, projects or a folder you haven\'t added to PAILA yet. If it is music, add its folder in Settings → Your music and import the playlist again.',
   },
   recuperarDj: {
     es: (k: number) => `Recuperar también lo que Rekordbox guardó de ${cant(k, 'tema que tenés', 'temas que tenés')}`,

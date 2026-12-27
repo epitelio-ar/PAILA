@@ -1,5 +1,5 @@
 // El botón "Anotar" de NAPIA (y Ctrl+Mayús+N), igual que el de PAILA: una cajita para escribir qué te resultó raro o confuso.
-// Se guarda con la hora, la pantalla y una captura, en las notas de uso de PAILA (Configuración → Notas de uso). Nada sale de la PC.
+// Se guarda con la hora, la pantalla y una captura, en las notas de uso de PAILA (Configuración → Avanzado). Nada sale de la PC.
 import { useEffect, useRef, useState } from 'react'
 import { Boton, Cabecera, Ventana } from '@paila/diseno'
 import { textos } from '@paila/shared/idioma'
@@ -9,7 +9,7 @@ const T = textos({
   anotar: { es: 'Anotar', en: 'Note' },
   anotarTip: { es: 'Anotá qué te resultó raro o confuso, sin salir de NAPIA (Ctrl+Mayús+N). Se guarda con una captura de la ventana, solo en esta compu.', en: 'Jot down what felt odd or confusing without leaving NAPIA (Ctrl+Shift+N). It is saved with a screenshot of the window, on this computer only.' },
   titulo: { es: '¿Qué te resultó raro o confuso?', en: 'What felt odd or confusing?' },
-  tip: { es: 'NAPIA guarda tu texto con la hora, la pantalla donde estabas y una captura de la ventana, junto con las notas de PAILA (en PAILA: Configuración → Notas de uso). No se manda a ningún lado.', en: "NAPIA saves your text with the time, the screen you were on and a screenshot of the window, together with PAILA's notes (in PAILA: Settings → Usage notes). Nothing is sent anywhere." },
+  tip: { es: 'NAPIA guarda tu texto con la hora, la pantalla donde estabas y una captura de la ventana, junto con las notas de PAILA (en PAILA: Configuración → Avanzado). No se manda a ningún lado.', en: "NAPIA saves your text with the time, the screen you were on and a screenshot of the window, together with PAILA's notes (in PAILA: Settings → Advanced). Nothing is sent anywhere." },
   pista: { es: 'Contalo como se te ocurra: no hace falta decir dónde estabas, NAPIA ya lo anota.', en: "Say it however it comes: you don't need to say where you were, NAPIA already notes it." },
   placeholder: { es: 'Por ejemplo: no entendí qué hace este botón…', en: "For example: I didn't get what this button does…" },
   guardar: { es: 'Guardar', en: 'Save' },

@@ -113,6 +113,7 @@ export class ListaEnTramos<R extends Row = Row> {
 
   /** Baja la lista entera, tramo por tramo, con la otra fuente al terminar cada uno. */
   async bajar(): Promise<RunEnd> {
+    this.o.control.retomar(this.base, this.o.indice, false)
     const porClave = new Map(this.base.map((t) => [clave(t), t]))
     // NAPIA_TRAMO: tramos más chicos, para la prueba de punta a punta (scripts/napia-calidad.ts --tramos)
     const tramos = partirEnTramos(this.o.rows, hechosEnIndice(this.o.indice), this.o.tamano ?? (Number(process.env.NAPIA_TRAMO) || TRAMO))
@@ -136,6 +137,7 @@ export class ListaEnTramos<R extends Row = Row> {
       const ultimo = i === tramos.length - 1
       await buscarOtrasFuentes(this.o.control, this.o.otra, () => this.o.frenar(this.problem), ultimo || ESPERA_REVISION).catch(() => this.o.control.terminar())
     }
+    await this.o.control.cerrarApartadas(frenada)
     // lo que no llegó a arrancar (se cortó la lista, o un problema la frenó): cancelado, como lo que sockseek no terminó
     if (frenada) for (const t of this.base) if (t.state === 'espera' || t.state === 'buscando') { t.state = 'cancelado'; t.percent = null }
     return { exitCode: end.exitCode, cancelled: end.cancelled }

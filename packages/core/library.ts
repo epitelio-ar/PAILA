@@ -8,6 +8,7 @@ import type { AnalysisDetail, AnalysisInsights, CollectionKind, RootInfo, ScanSt
 import { analysisWorkers, type AnalysisRunner } from './analysis/pool'
 import type { Slots } from './analysis/slots'
 import { listed, openDb, transaction, visible, type Db } from './db'
+import { avisarConectadas } from './la-que-queda'
 import { findMount, labelOf, mountOf, serialOf } from './volumes'
 import { kindFor, type Rule } from './collections'
 import { toAbs } from './files'
@@ -62,6 +63,7 @@ export class Library extends LibraryJob {
   constructor(dbFile: string, private ffprobe: string | null, onStatus?: (s: ScanStatus) => void, respaldos?: string) {
     super(onStatus)
     this.db = openDb(dbFile, { respaldos })
+    avisarConectadas(this.db, () => this.roots().filter((r) => r.available).map((r) => r.id)) // core/la-que-queda.ts
   }
 
   // ---------- carpetas raíz ----------
@@ -224,6 +226,9 @@ export class Library extends LibraryJob {
   }
 
   private bases: { at: number; byId: Map<number, string> } | null = null
+  /** Del último escaneo: las carpetas de música que se escanearon enteras (sin nada que quedara sin leer), y si fueron todas las enchufadas. Lo anota core/scan.ts. */
+  enteras: { raices: number[]; todas: boolean } = { raices: [], todas: false }
+
   /**
    * La carpeta de una raíz con la letra de unidad de hoy (la misma que `roots()[i].path`), guardada un rato corto: trackPath
    * se llama una vez por tema. Agregar o sacar carpetas la vuelve a calcular.
@@ -240,6 +245,7 @@ export class Library extends LibraryJob {
     if (!this.ffprobe) throw new Error(T.sinFfprobe)
     if (this.ops.busy) throw new Error(T.ahoraNo(this.ops.busy))
     const ffprobe = this.ffprobe
+    this.enteras = { raices: [], todas: false }
     return this.ops.run(T.escaneando, () => scanLibrary(this, ffprobe, concurrency), { cuttable: true })
   }
 

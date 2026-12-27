@@ -24,9 +24,10 @@ export const gapsOverClean = (nueva: Copy, tuya: Copy): boolean => nueva.flags.i
 
 /**
  * ¿Gana por calidad? Con mejor nota, sí; con la misma, solo si suena con más calidad real (más kbps) y se lee entera (sin
- * cortes ni daño). Tu copia sin nota (no se pudo analizar): no hay con qué comparar, cualquiera gana.
+ * cortes ni daño). Una cortada, nunca. Tu copia sin nota (no se pudo analizar): no hay con qué comparar, cualquiera gana.
  */
 export function beatsOnQuality(nueva: Copy, tuya: Copy): boolean {
+  if (nueva.flags.includes('cortado')) return false // le falta un pedazo: no le gana a nada
   const n = ORDER.indexOf(nueva.grade ?? ''), v = ORDER.indexOf(tuya.grade ?? '')
   if (v < 0) return true
   if (n !== v) return n > v

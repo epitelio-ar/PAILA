@@ -7,14 +7,15 @@ import { n } from './format'
 import { toast } from './toast'
 import { Ventana, Boton, Pildora, Rico, Cargando } from '@paila/diseno'
 import { cant, textos } from '@paila/shared/idioma'
+import { esNuevo } from '@paila/shared/llegadas'
 import { ConfirmarBoton, type ResultadoTanda } from './Confirmar'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const T = textos({
   titulo: { es: 'Apartar los que no sirven', en: "Set aside the ones that don't qualify" },
   desc: {
-    es: 'Esto es una **vista previa**: todavía no se tocó nada. Son el mismo tema que uno tuyo pero no son mejores: al confirmar pasan a la carpeta **no-sirvió** de la Bandeja, con el motivo en {motivos}. No se borra nada, y queda en el Historial. Las copias mejores no están acá: se aplican desde **Sonido de un vistazo** o la barra de arriba.',
-    en: "This is a **preview**: nothing has been touched yet. They're the same track as one of yours but they aren't better: when you confirm they move to the Inbox's **no-sirvió** folder, with the reason in {motivos}. Nothing is deleted, and it goes into History. Better copies aren't here: they're applied from **Sound at a glance** or the bar at the top.",
+    es: 'Esto es una **vista previa**: todavía no se tocó nada. Son el mismo tema que uno tuyo pero no son mejores: al confirmar pasan a la carpeta **no-sirvió** de la Bandeja, con el motivo en {motivos}. No se borra nada, y queda en el Historial. Las copias mejores no están acá: se aplican desde **Sonido de un vistazo**.',
+    en: "This is a **preview**: nothing has been touched yet. They're the same track as one of yours but they aren't better: when you confirm they move to the Inbox's **no-sirvió** folder, with the reason in {motivos}. Nothing is deleted, and it goes into History. Better copies aren't here: they're applied from **Sound at a glance**.",
   },
   armando: { es: 'Armando la vista previa…', en: 'Building the preview…' },
   nadaApartar: { es: 'No hay nada para apartar.', en: 'There is nothing to set aside.' },
@@ -27,8 +28,8 @@ const T = textos({
   // Pasar a tu Música
   tituloPasar: { es: 'Pasar a tu Música', en: 'Move to your Music' },
   descPasar: {
-    es: 'Esto es una **vista previa**: todavía no se tocó nada. Los temas que llegaron y no tenías pasan a la carpeta **Recibidos** de tu Música, con el mismo nombre (si ya hay uno igual, le suma un número). Después PAILA los escanea y los analiza; con **Carpetas** (en Ordenar) los acomodás como al resto. Queda en el Historial y se puede deshacer: vuelven a la Bandeja.',
-    en: "This is a **preview**: nothing has been touched yet. The tracks that arrived and you didn't have move to the **Recibidos** folder in your Music, with the same name (if one already exists, it adds a number). After that PAILA scans and analyzes them; with **Folders** (in Organize) you put them away like the rest. It goes into History and you can undo it: they go back to the Inbox.",
+    es: 'Esto es una **vista previa**: todavía no se tocó nada. Los temas que llegaron y no tenías pasan a la carpeta **Recibidos** de tu Música, con el mismo nombre (si ya hay uno igual, le suma un número). Después PAILA los escanea y los analiza; con **Carpetas** (en Arreglar) los acomodás como al resto. Queda en el Historial y se puede deshacer: vuelven a la Bandeja.',
+    en: "This is a **preview**: nothing has been touched yet. The tracks that arrived and you didn't have move to the **Recibidos** folder in your Music, with the same name (if one already exists, it adds a number). After that PAILA scans and analyzes them; with **Folders** (in Fix) you put them away like the rest. It goes into History and you can undo it: they go back to the Inbox.",
   },
   armandoVista: { es: 'Armando la vista previa…', en: 'Building the preview…' },
   noConectada: { es: 'La carpeta de tu Música no está conectada.', en: "Your Music folder isn't connected." },
@@ -42,7 +43,7 @@ const T = textos({
   pReemplazar: { es: 'mejor que el tuyo', en: 'better than yours' },
   pError: { es: 'no se pudo revisar', en: "couldn't be checked" },
   conSuDisco: {
-    es: (k: number) => `${k === 1 ? 'Uno no es nuevo: viene' : `${k} no son nuevos: vienen`} con su disco para que no quede partido. Si ya tenés ese tema, después aparece en Repetidos; destildalo si no lo querés.`,
+    es: (k: number) => `${k === 1 ? 'Uno no es nuevo: viene' : `${k} no son nuevos: vienen`} con su disco para que no quede partido. Si ya tenés ese tema, después aparece en Duplicados; destildalo si no lo querés.`,
     en: (k: number) => `${k === 1 ? "One isn't new: it comes" : `${k} aren't new: they come`} with its album so it doesn't end up split. If you already have that track, it shows up in Duplicates later; uncheck it if you don't want it.`,
   },
   hacerLista: { es: 'Hacer una playlist con estos temas', en: 'Make a playlist with these tracks' },
@@ -136,7 +137,7 @@ export function InboxAddModal({ onClose, onDone, solo }: { onClose: () => void; 
     }).catch((e) => { toast(clean(e), 'error'); cerrar.current() })
   }, [cerrar, soloClave])
   const [nombreLista, setNombreLista] = useState('')
-  const noNuevos = plan ? plan.items.filter((x) => x.decision !== 'falta' && x.decision !== 'sin-pareja').length : 0
+  const noNuevos = plan ? plan.items.filter((x) => !esNuevo(x)).length : 0
   const chosen = plan ? plan.items.filter((x) => !off.has(x.path)) : []
   const flip = (p: string) => setOff((s) => { const o = new Set(s); if (o.has(p)) o.delete(p); else o.add(p); return o })
 

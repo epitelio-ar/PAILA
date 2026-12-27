@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Aviso, Barra, Boton, Campo, Info, Pildora, SenalRed, type TonoPildora } from '@paila/diseno'
 import type { NapiaList, RunStatus, TandaEstado, TandaItem } from '@paila/shared/napia'
 import { esAFondo } from '@paila/shared/napia'
+import { fraseEscuchar, noConseguidosDe } from '@paila/shared/napia-en-curso'
 import type { ParaReintentar } from './Reintentar'
 import { cant, plural, textos } from '@paila/shared/idioma'
 import { TIP, mmss, n } from './textos'
@@ -42,8 +43,7 @@ const T = textos({
   bajados: { es: (c: number) => plural(c, 'bajado', 'bajados'), en: () => 'downloaded' },
   yaEstaban: { es: (c: number) => plural(c, 'ya estaba', 'ya estaban'), en: () => 'already had' },
   yaEnPaila: { es: 'ya en PAILA', en: 'already in PAILA' },
-  noEncontrados: { es: (c: number) => plural(c, 'no se encontró', 'no se encontraron'), en: () => 'not found' },
-  noSePudieron: { es: (c: number) => plural(c, 'no se pudo bajar', 'no se pudieron bajar'), en: () => "couldn't get" },
+  noConseguidos: { es: (c: number) => plural(c, 'no se consiguió', 'no se consiguieron'), en: () => "couldn't be obtained" },
   deN: { es: (a: string, b: string) => `${a} de ${b}`, en: (a: string, b: string) => `${a} of ${b}` },
   antes: { es: 'Que se baje antes', en: 'Download it earlier' },
   despues: { es: 'Que se baje después', en: 'Download it later' },
@@ -149,7 +149,7 @@ function FilaTanda({ it, n: num, status, primeraEnEspera, ultimaEnEspera, onTand
   const vivo = it.estado === 'bajando' && status?.tandaId === it.id ? status : null
   const c = vivo?.counts
   const hechos = c ? c.bajado + c.yaEstaba + c.noEncontrado + c.fallo + c.cancelado : 0
-  const faltan = r ? r.noEncontrados + r.noSePudieron : 0
+  const faltan = r ? noConseguidosDe(r) : 0
   const temas = it.aBajar != null && it.aBajar !== it.list.tracks.length ? T.temasBuscan(n(it.list.tracks.length), n(it.aBajar)) : `${n(it.list.tracks.length)} ${T.tema(it.list.tracks.length)}`
   const e = ESTADO[it.estado]
   return (
@@ -194,14 +194,15 @@ function Nombre({ it, onTanda, style }: { it: TandaItem; onTanda: (t: TandaEstad
     onFocus={() => { editando.current = true }} onBlur={() => { editando.current = false }} onChange={(e) => { setV(e.target.value); guardar(e.target.value) }} />
 }
 
-/** Lo que pasó con una lista terminada, sin ceros de relleno («0 bajados, 2 no se encontraron» → «2 no se encontraron»). */
-export function cifrasLista(r: { bajados: number; yaEstaban?: number; yaEnPaila?: number; noEncontrados?: number; noSePudieron?: number }): string {
+/** Lo que pasó con una lista terminada, sin ceros de relleno («0 bajados, 2 no se consiguieron» → «2 no se consiguieron»). */
+export function cifrasLista(r: { bajados: number; yaEstaban?: number; yaEnPaila?: number; noEncontrados?: number; noSePudieron?: number; soloFalsa?: number; sinMejor?: number; paraEscuchar?: number }): string {
+  const no = noConseguidosDe(r)
   const partes = [
     r.bajados ? `${n(r.bajados)} ${T.bajados(r.bajados)}` : '',
+    r.paraEscuchar ? fraseEscuchar(r.paraEscuchar) : '',
     r.yaEstaban ? `${n(r.yaEstaban)} ${T.yaEstaban(r.yaEstaban)}` : '',
     r.yaEnPaila ? `${n(r.yaEnPaila)} ${T.yaEnPaila}` : '',
-    r.noEncontrados ? `${n(r.noEncontrados)} ${T.noEncontrados(r.noEncontrados)}` : '',
-    r.noSePudieron ? `${n(r.noSePudieron)} ${T.noSePudieron(r.noSePudieron)}` : '',
+    no ? `${n(no)} ${T.noConseguidos(no)}` : '',
   ].filter(Boolean)
   return partes.length ? partes.join(', ') : `0 ${T.bajados(0)}`
 }

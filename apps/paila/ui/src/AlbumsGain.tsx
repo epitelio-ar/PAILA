@@ -31,7 +31,7 @@ const T = textos({
   calcular: { es: 'Calcular el volumen parejo', en: 'Calculate the even volume' },
   proponer: { es: (c: string) => `Sumar ${c} ${c === '1' ? 'tema' : 'temas'} a lo que vas a aplicar`, en: (c: string) => `Add ${c} ${c === '1' ? 'track' : 'tracks'} to what you are going to apply` },
   arreglarMal: { es: (c: string) => `Arreglar solo ${c === '1' ? 'el que venía' : `los ${c} que venían`} con el volumen mal ⓘ`, en: (c: string) => `Fix only ${c === '1' ? 'the one' : `the ${c}`} that came with the wrong volume ⓘ` },
-  quedo: { es: (c: string) => `El volumen parejo de ${c} ${c === '1' ? 'tema' : 'temas'} quedó para aplicar: revisalo en la barra de arriba y apretá Aplicar. Se puede deshacer desde el Historial.`, en: (c: string) => `The even volume of ${c} ${c === '1' ? 'track' : 'tracks'} is ready to apply: review it in the bar at the top and press Apply. You can undo from History.` },
+  quedo: { es: (c: string) => `El volumen parejo de ${c} ${c === '1' ? 'tema' : 'temas'} quedó en lo que vas a aplicar: revisalo y apretá Aplicar. Se puede deshacer desde el Historial.`, en: (c: string) => `The even volume of ${c} ${c === '1' ? 'track' : 'tracks'} was added to what you are going to apply: review it and press Apply. You can undo from History.` },
   listos: { es: 'Listos: ', en: 'Ready: ' },
   deEsos: { es: (c: string) => ` (de esos, ${c} venían con el volumen mal puesto por otro programa ⓘ)`, en: (c: string) => ` (of those, ${c} came with the volume set wrong by another program ⓘ)` },
   yaIgual: { es: ' · ya lo tienen igual: ', en: ' · already the same: ' },

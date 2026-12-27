@@ -3,6 +3,7 @@
 // desacuerdos por tipo con quién cae mejor en el audio según el juez (scripts/grilla-juez.ts) y unos ejemplos. Markdown.
 // Uso: node scripts/run-ts.mjs scripts/grilla-resumen.ts <medicion.jsonl> [más .jsonl] [--ejemplos 20]
 import fs from 'node:fs'
+import { esElCorrido } from './corrido.mjs'
 
 export interface Fila {
   id: number; file: string; grupo: string; tipo: string; rbBpm: number; pBpm: number | null; rbTramos: number; pVariable: boolean | null
@@ -57,7 +58,7 @@ export function resumen(filas: Fila[], ejemplos = 20): string {
   return out.join('\n')
 }
 
-if (process.argv[1]?.includes('grilla-resumen')) {
+if (esElCorrido(import.meta.filename, 'grilla-resumen.ts')) {
   const files = process.argv.slice(2).filter((a) => a.endsWith('.jsonl'))
   const i = process.argv.indexOf('--ejemplos')
   const filas = files.flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as Fila))

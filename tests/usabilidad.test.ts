@@ -5,17 +5,19 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { motivo } from '@paila/core/changes.textos'
 import { sinConexion } from '@paila/core/online/http'
+import type { PlaylistNode } from '@paila/shared/types'
 
 const ROOT = path.join(__dirname, '..')
 const read = (f: string) => fs.readFileSync(path.join(ROOT, f), 'utf8')
 const err = (code: string) => Object.assign(new Error(`${code}: algo, open 'C:\\x.mp3'`), { code })
 
 describe('se encuentra sin buscar', () => {
-  it('las herramientas están en las pestañas y las playlists solo en «Tu música»: ninguna empuja a la otra (con 66 playlists quedaban a 2.400 px)', () => {
+  it('las playlists no empujan a las herramientas (con 66 quedaban a 2.400 px): en el costado va un renglón, y debajo solo las fijadas', () => {
     const side = read('apps/paila/ui/src/Sidebar.tsx')
-    // desde el 14/12 la barra elige qué mostrar en barraLateral.ts: las partes de la pestaña o tu biblioteca, nunca las dos
-    expect(side.indexOf('{sec && barra1 && (')).toBeGreaterThan(0)
-    expect(side.indexOf("vista.tipo === 'biblioteca'")).toBeLessThan(side.indexOf('<Group id="pl"'))
+    expect(side).toContain('enCostado = arrastrando ? alArrastrar(fijadas, listas.map((x) => x.id)) : fijadas')
+    expect(side).toContain('ids={enCostado}')
+    // arrastrando un tema se ven todas, pero en su caja con su propio corrimiento
+    expect(read('apps/paila/ui/src/styles/ventana.css')).toMatch(/\.side-pl-todas \{ flex: none; max-height: \d+vh; overflow-y: auto;/)
   })
 
   it('en el Inicio, el estado de la colección va antes que el héroe (antes quedaba abajo, casi fuera de la vista)', () => {
@@ -62,21 +64,29 @@ describe('decisiones del 27/10: barra lateral, playlists, Inicio y Programas de 
     expect(read('apps/paila/ui/src/Settings.tsx')).toMatch(/setDjTools/)
   })
 
-  it('la barra muestra pocas playlists y «Ver todas», que abre la pantalla Playlists; al arrastrar temas se ven todas', () => {
+  it('el renglón «Playlists», sin número, abre la pantalla con todas; se marca también con una abierta que no está fijada', () => {
     const side = read('apps/paila/ui/src/Sidebar.tsx')
-    expect(side).toMatch(/data-page="playlists"/)
-    expect(side).toMatch(/ids=\{arrastrando \? /)
+    expect(side).toContain("{item(NAV_PLAYLISTS, p.page === 'playlists' || (abierta != null && !enCostado.includes(abierta)), { label: T.playlists })}")
+    expect(read('apps/paila/ui/src/Playlists.tsx')).not.toMatch(/className="count"/)
     expect(read('apps/paila/ui/src/App.tsx')).toMatch(/playlists: \(\) => <PlaylistsPage/)
   })
 
-  it('idsDeLaBarra: primero las fijadas, después las últimas usadas, sin repetir y solo las que existen', async () => {
-    const { idsDeLaBarra, EN_BARRA } = await import('../apps/paila/ui/src/playlistsUso')
-    const existen = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-    expect(idsDeLaBarra([5], [3, 5, 9, 99], existen)).toEqual([5, 3, 9])
-    expect(idsDeLaBarra([], [], existen)).toEqual([])
-    expect(idsDeLaBarra([], [1, 2, 3, 4, 5, 6, 7, 8, 9], existen)).toHaveLength(EN_BARRA)
-    // muchas fijadas: todas se ven (hasta 12)
-    expect(idsDeLaBarra([1, 2, 3, 4, 5, 6, 7, 8], [9], existen)).toHaveLength(8)
+  it('en el costado, solo las fijadas, en su orden, sin repetir y las que existen; una carpeta no; las últimas usadas ya no aparecen', async () => {
+    const { fijadasDelCostado } = await import('../apps/paila/ui/src/playlistsUso')
+    const nodos = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, kind: i + 1 === 7 ? 'folder' : 'list' }) as PlaylistNode)
+    expect(fijadasDelCostado([5, 3, 5, 99, 7], nodos)).toEqual([5, 3])
+    expect(fijadasDelCostado([], nodos)).toEqual([])
+    // muchas fijadas: todas se ven
+    const muchas = nodos.map((n) => n.id).filter((id) => id !== 7)
+    expect(fijadasDelCostado(muchas, nodos)).toEqual(muchas)
+    // las que ya estaban fijadas siguen: se leen del mismo lugar
+    expect(read('apps/paila/ui/src/playlistsUso.ts')).toContain("FIJADAS = 'paila.pl.fijadas'")
+  })
+
+  it('fijar y soltar: en el «⋯» de la playlist, con clic derecho en la pantalla de todas (y su corazón) y en el costado', () => {
+    expect(read('apps/paila/ui/src/PaginaPlaylist.tsx')).toMatch(/conTemas && op\(diceFijar\(fijada\), onFijar\)/)
+    expect(read('apps/paila/ui/src/PlaylistsPage.tsx').match(/p\.onFijar\(/g)).toHaveLength(2)
+    expect(read('apps/paila/ui/src/Playlists.tsx')).toMatch(/onFijar\(menu\.node\.id\)/)
   })
 
   it('Inicio: con algo pendiente en el estado queda un solo botón principal (los de acá, "N temas se pueden conseguir mejor" y «Ver los problemas», secundarios)', () => {
@@ -107,7 +117,7 @@ describe('decisiones del 27/10: barra lateral, playlists, Inicio y Programas de 
     expect(rec).not.toContain('.side-switches')
     expect(rec).toContain(`q('.side-pie-btn[data-page="settings"]')`)
     const side = read('apps/paila/ui/src/Sidebar.tsx')
-    expect(side).toMatch(/\[NAV_HISTORY, NAV_TRASH, NAV_SETTINGS\]\.map\(\(it\) => \(\s*<button key=\{it\.page\} data-page=\{it\.page\} className=\{`side-ico-btn side-pie-btn/)
+    expect(side).toMatch(/\[NAV_HISTORY, NAV_TRASH, NAV_SETTINGS\]\.map\([^]*?<button key=\{it\.page\} type="button" data-page=\{it\.page\} className=\{`side-pie-btn/)
   })
 
   it('Mejorar calidad: «Bajar con NAPIA» y «Exportar» antes que las casillas de qué incluir', () => {

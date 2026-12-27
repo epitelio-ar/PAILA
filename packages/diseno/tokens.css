@@ -29,6 +29,7 @@
   --atencion-suave: rgba(245, 216, 74, 0.14);
   --error: #ef5b52;
   --error-suave: rgba(239, 91, 82, 0.14);
+  --error-boton: #c0302a; /* el fondo del botón de peligro: con letra blanca da 5,7:1, y 4,7:1 al pasar el mouse (con --error daba 3,3:1) */
   --info: #6aa4ff;
   --info-suave: rgba(106, 164, 255, 0.14);
 
@@ -45,7 +46,7 @@
   --nota-a: #34d399;
   --nota-b: #a3e635;
   --nota-c: #facc15;
-  --nota-d: #fb923c;
+  --nota-d: #c9713f; /* barro: el naranja de antes era casi el mismo que el de PAILA (D243) */
   --nota-f: #f87171;
   --nota-sin: var(--borde);
   --nota-texto: #101215;
@@ -54,10 +55,10 @@
   --serie-1: #5b9bff; --serie-2: #c084fc; --serie-3: #2dd4bf; --serie-4: #f472b6;
   --serie-5: #94a3b8; --serie-6: #818cf8; --serie-7: #e879f9; --serie-8: #64748b;
 
-  /* identidad de las figuritas: el papel crema y la trama de puntos de impresión */
-  --crema: #f6ead3;
+  /* identidad de las figuritas: el papel crema y la trama de puntos de impresión (solo en el costado: identidad.css) */
+  --crema: #fbefd8;
   /* la baldosa de 8 px da puntos enteros en todas las escalas de Windows (100, 125, 150, 175 %): con 6 o 7 caían desparejos y se veían franjas. El centro en 4,5 cae en el medio de un pixel (a 100 y 125 %): en 4 cada punto se borroneaba en 2 × 2 */
-  --trama: radial-gradient(circle at 4.5px 4.5px, rgba(255, 220, 170, 0.08) 1px, transparent 1.4px) 0 0 / 8px 8px;
+  --trama: radial-gradient(circle at 4.5px 4.5px, rgba(255, 220, 170, 0.055) 1px, transparent 1.4px) 0 0 / 8px 8px;
 
   /* espacios */
   --sp-1: 4px;
@@ -112,25 +113,57 @@
   --curva: ease;
 
   /* medidas de la app */
-  --side-w: 236px;
+  --h-arriba: 58px;         /* la barra de arriba, el reproductor y el costado */
+  --h-abajo: 66px;
+  --side-w: 224px;
   --detail-w: 380px;
+  --fs-marco: 15px;         /* la letra del marco: costado, solapas, tira y pie */
+  --fs-marco-chica: 13.5px; /* los renglones de segunda línea del marco, y lo que va debajo de un nombre */
+  --fs-solapa: 17px;
+  --fs-columna: 21px;       /* la columna de partes: su título y sus números, con la letra de los carteles */
+  --fs-parte-n: 17px;
+  --fs-tira: 13.5px;
+  --fs-pie: 11.5px;
+  --aire-solapa: 15px;
+  --aire-rotulo: 14px;
+  --aire-renglon: 5px;
+  --aire-parte: 7px;
+  --aire-hoja: 22px;
+  --aire-player: 18px;
+  --ancho-buscador: 380px;
+  --ancho-tira: 190px;
+  --ancho-suena: minmax(200px, 280px);
+  --boton-player: 34px;
   --fila-alto: 32px;        /* fila de las tablas (src/cabina.ts lo usa en la tabla de temas) */
 }
 
-/* acento de PAILA (ámbar) y de NAPIA (violeta): la misma base con otro color de marca */
+/* Una notebook, o la ventana chica: el marco se aprieta entero (las medidas del boceto aprobado). */
+@media (max-width: 1250px), (max-height: 680px) {
+  :root {
+    --h-arriba: 50px; --h-abajo: 58px; --side-w: 190px;
+    --fs-marco: 14px; --fs-marco-chica: 13px; --fs-solapa: 15.5px; --fs-columna: 20px; --fs-parte-n: 16px; --fs-tira: 13px; --fs-pie: 11px;
+    --aire-solapa: 11px; --aire-rotulo: 9px; --aire-renglon: 3px; --aire-parte: 4px; --aire-hoja: 14px; --aire-player: 12px;
+    --ancho-buscador: 230px; --ancho-tira: 150px; --ancho-suena: minmax(150px, 210px); --boton-player: 30px;
+  }
+}
+
+/* Los colores de la familia (D243): PAILA naranja, claro y cera; NAPIA violeta, claro y fosa. Encima del naranja y del violeta la letra va
+   negra (8,9 y 5,9 a 1), nunca crema (2,1 y 3,1). El error y la atención quedan lejos del naranja: rojo y amarillo limón. */
 :root, [data-app="paila"] {
-  --acento: #ff9a3c;
-  --acento-hover: #ffb066;
-  --acento-texto: #1f1004;
-  --acento-suave: rgba(255, 154, 60, 0.14);
-  --acento-linea: rgba(255, 154, 60, 0.5);
+  --acento: #ff8a1f;
+  --acento-hover: #ffb866;
+  --acento-texto: #000000;
+  --acento-hondo: #8a3a06; /* cera: solo de fondo (la letra encima, crema: 6,9 a 1) */
+  --acento-suave: rgba(255, 138, 31, 0.14);
+  --acento-linea: rgba(255, 138, 31, 0.5);
 }
 [data-app="napia"] {
-  --acento: #a78bfa;
-  --acento-hover: #bda6ff;
-  --acento-texto: #120b26;
-  --acento-suave: rgba(167, 139, 250, 0.15);
-  --acento-linea: rgba(167, 139, 250, 0.5);
+  --acento: #9b6bff;
+  --acento-hover: #c4a8ff;
+  --acento-texto: #000000;
+  --acento-hondo: #3f1a8c; /* fosa: solo de fondo (la letra encima, crema: 10,6 a 1) */
+  --acento-suave: rgba(155, 107, 255, 0.15);
+  --acento-linea: rgba(155, 107, 255, 0.5);
 }
 
 /* nombres de siempre (los usa todo el código que ya existe): apuntan a los de arriba */
@@ -192,12 +225,25 @@
   --fs-lg: 18px;
   --fs-xl: 23px;
   --fs-2xl: 30px;
+  --h-arriba: 64px;
+  --h-abajo: 78px;
   --side-w: 264px;
+  --fs-marco: 18px;
+  --fs-marco-chica: 16.5px;
+  --fs-columna: 24px;
+  --fs-parte-n: 20px;
+  --fs-solapa: 20px;
+  --fs-tira: 16px;
+  --fs-pie: 13px;
+  --boton-player: 38px;
   --detail-w: 420px;
   --fila-alto: 42px;
 }
-[data-cabina][data-app="paila"], [data-cabina] [data-app="paila"] { --acento: #ffab55; --acento-hover: #ffc285; }
-[data-cabina][data-app="napia"], [data-cabina] [data-app="napia"] { --acento: #b9a1ff; --acento-hover: #cdbcff; }
+@media (max-width: 1250px), (max-height: 680px) {
+  [data-cabina] { --h-arriba: 56px; --h-abajo: 68px; --side-w: 232px; --fs-marco: 16px; --fs-marco-chica: 14.5px; --fs-solapa: 17.5px; --fs-columna: 22px; --fs-parte-n: 18px; --fs-tira: 14.5px; --fs-pie: 12px; --boton-player: 34px; }
+}
+[data-cabina][data-app="paila"], [data-cabina] [data-app="paila"] { --acento: #ffa040; --acento-hover: #ffc680; }
+[data-cabina][data-app="napia"], [data-cabina] [data-app="napia"] { --acento: #b08cff; --acento-hover: #d3bfff; }
 [data-cabina] *:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
 
 /* "Reducir movimiento" de Windows: sin animaciones largas, solo el cambio de estado */

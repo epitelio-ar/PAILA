@@ -1,8 +1,9 @@
 // Las categorías de Configuración y sus bloques (14/12: «es una página eterna»). Configuración se arma como los ajustes de un
-// programa serio: a la izquierda (en la barra lateral) 7 categorías por tarea; a la derecha, solo la elegida. Cada bloque guarda
+// programa serio: a la izquierda (en su columna) 7 categorías por tarea; a la derecha, solo la elegida. Cada bloque guarda
 // el ancla de siempre (`cfg-…`): Ctrl+K, el Chequeo y los avisos siguen llevando al mismo lugar. Sin pantalla: se prueba sola.
 import { useSyncExternalStore } from 'react'
 import { tr } from '@paila/shared/idioma'
+import { AJUSTES } from '@paila/shared/lugares'
 import type { IconName } from './icons'
 import { coincide } from './cfg-filtro'
 
@@ -13,19 +14,19 @@ export interface Categoria { id: CategoriaId; label: string; help: string; icon:
 export interface Bloque { id: string; cat: CategoriaId; label: string; help: string; palabras?: string; soloDj?: boolean }
 
 export const CATEGORIAS: Categoria[] = [
-  { id: 'general', icon: 'gear', label: tr({ es: 'General', en: 'General' }), help: tr({ es: 'El idioma, cómo se ve PAILA y las actualizaciones', en: 'The language, how PAILA looks and updates' }) },
-  { id: 'musica', icon: 'folder', label: tr({ es: 'Tu música', en: 'Your music' }), help: tr({ es: 'Tus discos y carpetas, los respaldos, la papelera y pasar PAILA a otra compu', en: 'Your disks and folders, backups, the trash and moving PAILA to another computer' }) },
-  { id: 'sonido', icon: 'speaker', label: tr({ es: 'Análisis y sonido', en: 'Analysis and sound' }), help: tr({ es: 'Cómo escucha PAILA tu música y por dónde sale el sonido', en: 'How PAILA listens to your music and where the sound comes out' }) },
-  { id: 'internet', icon: 'globe', label: tr({ es: 'Internet', en: 'Internet' }), help: tr({ es: 'Los servicios de donde salen los nombres, las tapas y los géneros, y sus claves', en: 'The services names, covers and genres come from, and their keys' }) },
-  { id: 'dj', icon: 'headphones', label: tr({ es: 'DJ', en: 'DJ' }), help: tr({ es: 'La Vista de DJ (BPM, tono, grilla) y lo que va con ella', en: 'The DJ view (BPM, key, beat grid) and what goes with it' }) },
-  { id: 'avanzado', icon: 'layers', label: tr({ es: 'Avanzado', en: 'Advanced' }), help: tr({ es: 'Lo que casi nadie toca: el diccionario de artistas, las teclas y el modo avanzado', en: 'What hardly anyone touches: the artist dictionary, keys and advanced mode' }) },
-  { id: 'ayuda', icon: 'alert', label: tr({ es: 'Si algo anda mal', en: 'If something goes wrong' }), help: tr({ es: 'Revisar lo que le puede impedir andar a PAILA y mandar el diagnóstico', en: 'Check what can keep PAILA from working and send the diagnostics' }) },
+  { id: 'general', icon: 'gear', label: tr(AJUSTES.general), help: tr({ es: 'El idioma, cómo se ve PAILA y las actualizaciones', en: 'The language, how PAILA looks and updates' }) },
+  { id: 'musica', icon: 'folder', label: tr(AJUSTES.musica), help: tr({ es: 'Tus discos y carpetas, los respaldos, la papelera y pasar PAILA a otra compu', en: 'Your disks and folders, backups, the trash and moving PAILA to another computer' }) },
+  { id: 'sonido', icon: 'speaker', label: tr(AJUSTES.sonido), help: tr({ es: 'Cómo escucha PAILA tu música y por dónde sale el sonido', en: 'How PAILA listens to your music and where the sound comes out' }) },
+  { id: 'internet', icon: 'globe', label: tr(AJUSTES.internet), help: tr({ es: 'Los servicios de donde salen los nombres, las tapas y los géneros, y sus claves', en: 'The services names, covers and genres come from, and their keys' }) },
+  { id: 'dj', icon: 'headphones', label: tr(AJUSTES.dj), help: tr({ es: 'La Vista de DJ (BPM, tono, grilla) y lo que va con ella', en: 'The DJ view (BPM, key, beat grid) and what goes with it' }) },
+  { id: 'avanzado', icon: 'layers', label: tr(AJUSTES.avanzado), help: tr({ es: 'Lo que casi nadie toca: el diccionario de artistas, las teclas y el modo avanzado', en: 'What hardly anyone touches: the artist dictionary, keys and advanced mode' }) },
+  { id: 'ayuda', icon: 'alert', label: tr(AJUSTES.ayuda), help: tr({ es: 'Revisar lo que le puede impedir andar a PAILA y mandar el diagnóstico', en: 'Check what can keep PAILA from working and send the diagnostics' }) },
 ]
 
 export const BLOQUES: Bloque[] = [
   { id: 'cfg-pantalla', cat: 'general', label: tr({ es: 'Idioma y pantalla', en: 'Language and display' }), help: tr({ es: 'El idioma, el estilo (historieta o sobrio), el modo cabina y el recorrido', en: 'The language, the style (Comic or Studio), Booth mode and the tour' }), palabras: 'idioma language español english inglés estilo style historieta sobrio comic studio cabina booth letra grande recorrido tour pantalla display' }, // idioma-ok: palabras del buscador, no se ven
   { id: 'cfg-actualizaciones', cat: 'general', label: tr({ es: 'Actualizaciones', en: 'Updates' }), help: tr({ es: 'Qué versión tenés, qué hay de nuevo y buscar la próxima', en: "Which version you have, what's new and looking for the next one" }), palabras: 'version versión novedades update actualizar' }, // idioma-ok: palabras del buscador, no se ven
-  { id: 'cfg-discos', cat: 'musica', label: tr({ es: 'Discos y carpetas', en: 'Disks and folders' }), help: tr({ es: 'Las carpetas de tu música: ajustar qué hay en cada una, abrirla, expulsar el disco o agregar otra', en: 'Your music folders: adjust what is in each one, open it, eject the disk or add another' }), palabras: 'disco disk carpeta folder expulsar eject agregar add usb externo' }, // idioma-ok: palabras del buscador, no se ven
+  { id: 'cfg-discos', cat: 'musica', label: tr({ es: 'Discos y carpetas', en: 'Disks and folders' }), help: tr({ es: 'Las carpetas de tu música: ajustar qué hay en cada una, abrirla, expulsar el disco, agregar otra o escanear', en: 'Your music folders: adjust what is in each one, open it, eject the disk, add another or scan' }), palabras: 'escanear scan disco disk carpeta folder expulsar eject agregar add usb externo' }, // idioma-ok: palabras del buscador, no se ven
   { id: 'cfg-respaldos', cat: 'musica', label: tr({ es: 'Respaldos', en: 'Backups' }), help: tr({ es: 'Lo que PAILA guarda antes de cambiar tus archivos, para poder volver atrás', en: 'What PAILA saves before changing your files, so you can go back' }), palabras: 'respaldo backup copia deshacer undo' }, // idioma-ok: palabras del buscador, no se ven
   { id: 'cfg-papelera', cat: 'musica', label: tr({ es: 'Papelera', en: 'Trash' }), help: tr({ es: 'Lo que sacás va a la papelera de PAILA y se puede restaurar; vaciarla es siempre a mano', en: "What you remove goes to PAILA's trash and can be restored; emptying it is always by hand" }), palabras: 'papelera trash borrar delete vaciar empty restaurar' }, // idioma-ok: palabras del buscador, no se ven
   { id: 'cfg-mudanza', cat: 'musica', label: tr({ es: 'Pasar a otra compu', en: 'Move to another computer' }), help: tr({ es: 'Llevar PAILA entero a otra compu o de Windows a Mac', en: 'Take all of PAILA to another computer, or from Windows to Mac' }), palabras: 'mudanza mover exportar importar computadora mac windows' }, // idioma-ok: palabras del buscador, no se ven
@@ -69,7 +70,7 @@ export function elegirCategoria(c: CategoriaId) {
 let actual: CategoriaId | null = null
 const leer = () => (actual ??= categoriaGuardada())
 const suscribir = (f: () => void) => { window.addEventListener(EV, f); return () => window.removeEventListener(EV, f) }
-/** La categoría elegida, compartida entre la barra lateral (la lista) y la pantalla (lo de adentro). */
+/** La categoría elegida, compartida entre la columna (la lista) y la pantalla (lo de adentro). */
 export const useCategoria = () => useSyncExternalStore(suscribir, leer)
 
 /** Llevar a un bloque: elige su categoría (la pantalla lo resalta al llegar, nav.ts). */

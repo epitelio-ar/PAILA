@@ -16,7 +16,7 @@ import { proponerPapelera } from '@paila/core/propuestas'
 import { aplicarTodo } from '@paila/core/aplicar'
 import { guardarRepetidos, repetidosAlDia } from '@paila/core/repetidos-guardados'
 import type { DupGroup, DupItem } from '@paila/shared/types'
-import { TODAS, vanDelGrupo } from '../apps/paila/ui/src/duplicadosElegir'
+import { TODAS, alElegir } from '../apps/paila/ui/src/duplicadosElegir'
 import { duration } from '../apps/paila/ui/src/format'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
@@ -26,7 +26,7 @@ describe('«Borrar las dos / todas»: qué va a la papelera', () => {
   it('en versiones y en copias, van todas', () => {
     for (const level of ['version', 'exact'] as const) {
       const g = { level, items: [it2(1, 'mp3', 128, 213), it2(2, 'mp3', 128, 382)], keep: 1 } as unknown as DupGroup
-      expect(vanDelGrupo(g, TODAS, undefined, new Set()).map((x) => x.id)).toEqual([1, 2])
+      expect(alElegir(g, TODAS)).toEqual([[1, 'todas'], [2, 'todas']]) // y que con eso van las dos, sin sumar: tests/repetidos-dicho.test.ts
     }
   })
 })

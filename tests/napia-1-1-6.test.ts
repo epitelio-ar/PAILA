@@ -155,7 +155,7 @@ describe('la X: sacar de la lista un tema que todavía no bajó', () => {
     const rows = ['Uno', 'Dos', 'Tres'].map((title) => ({ artist: 'Prueba', title, album: null, duration: null }))
     const corridas: string[][] = []
     const lista = new ListaContinua({
-      rows, indice: path.join(os.tmpdir(), 'napia-x-indice.csv'), control: { ver() {}, vacio: async () => {}, reintentos: () => [], terminar() {}, reabrir() {}, cerrarReintentos() {}, vetadosDe: () => [] } as never,
+      rows, indice: path.join(os.tmpdir(), 'napia-x-indice.csv'), control: { ver() {}, vacio: async () => {}, reintentos: () => [], terminar() {}, reabrir() {}, cerrarReintentos() {}, retomar() {}, cerrarApartadas: async () => {}, vetadosDe: () => [] } as never,
       frenar: () => false, lentitud: escalar(LENTITUD, 0.02), atasco: { espera: 60_000 }, ventanaPropia: true,
       correr: (c) => {
         corridas.push(c.tracks.map((x) => x.title))

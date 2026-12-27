@@ -3,7 +3,8 @@
 import type { CollectionKind, Grade, Track } from './types'
 import { display, PROBLEM_TESTS, problemTest, SORT_VALUES, type ProblemKey, type SortKey } from './trackinfo'
 import { notasMalas, type NotaDesde } from './nota-mala'
-import { cumpleExactos, filtrosExactos } from './orden-discos'
+import { artistasDeEntrada, discosDe, listaDeArtistas, temasDelDisco } from './discos'
+import { esDelArtista, filtrosExactos } from './orden-discos'
 
 /** Desde cuántos temas la tabla se filtra y pagina en el proceso principal en vez de mandar todo a la interfaz. */
 export const BIG_LIBRARY = 20_000
@@ -104,7 +105,8 @@ const NOTA = /^(?:nota|grade):(a\+|[a-df])$/
 export function queryTracks(tracks: Track[], q: TableQuery, sort = true): Track[] {
   // «disco:"Revolver"» y «artista:"The Beatles"»: exactos (los enlaces de la app: tocar el disco o el artista lleva ahí)
   const ex = filtrosExactos(q.query)
-  const exacto = ex.disco != null || ex.artista != null
+  const delDisco = ex.disco != null ? temasDelDisco(tracks, ex.disco) : null
+  const exacto = (t: Track) => (!delDisco || delDisco.has(t)) && (ex.artista == null || esDelArtista(t, ex.artista))
   const all = plano(ex.resto).split(/\s+/).filter(Boolean)
   // "nota:F" (o "grade:F"): solo los temas con esa nota (tocar una nota en Análisis busca así)
   const notas = all.filter((w) => NOTA.test(w)).map((w) => w.replace(NOTA, '$1').toUpperCase())
@@ -112,7 +114,7 @@ export function queryTracks(tracks: Track[], q: TableQuery, sort = true): Track[
   const inPl = q.plIds ? new Map(q.plIds.map((id, i) => [id, i])) : null
   const prob = q.problem ? problemTest(q.problem, q.desde) : null
   const conNota = notas.length ? (t: Track) => (!prob || prob(t)) && notas.includes(t.grade ?? '') : prob
-  const test = exacto ? (t: Track) => cumpleExactos(t, ex) && (!conNota || conNota(t)) : conNota
+  const test = delDisco || ex.artista != null ? (t: Track) => exacto(t) && (!conNota || conNota(t)) : conNota
   const list = filterTracks(tracks, { words, kind: q.kind, test, inPl })
   if (!sort) return list
   if (inPl && q.sort.key === 'order') return list.sort((a, b) => (inPl.get(a.id)! - inPl.get(b.id)!) * q.sort.dir)
@@ -131,6 +133,10 @@ export interface LibraryStats {
    * (antes 3.150 contra 3.045, con los mismos GB; recorrido del 11/12).
    */
   counts: Record<string, { n: number; bytes: number; faltan: number }>
+  /** Cuántos discos hay en la Música: los que muestra Discos (shared/discos.ts). */
+  discos: number
+  /** Cuántos artistas muestra Artistas al entrar (shared/discos.ts, artistasDeEntrada). */
+  artistas: number
   /** De la colección Música: */
   music: {
     total: number; byGrade: Record<string, number>; bytesByGrade: Record<string, number>; graded: number; size: number; tagged: number; full: number; score: number | null
@@ -171,7 +177,7 @@ export function libraryStats(tracks: Track[]): LibraryStats {
     sum += GRADE_SCORE[t.grade]; graded++
   }
   return {
-    counts,
+    counts, discos: discosDe(tracks).filter((d) => d.listado).length, artistas: artistasDeEntrada(listaDeArtistas(tracks)).length,
     music: { total, byGrade, bytesByGrade, graded, size, tagged, full, score: graded ? Math.round(sum / graded) : null, problems, byExt: Object.entries(byExt).sort((a, b) => b[1] - a[1]) },
   }
 }

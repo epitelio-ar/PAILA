@@ -6,6 +6,7 @@ import type { AnalysisRunner } from './analysis/pool'
 import type { Slots } from './analysis/slots'
 import { effnetMissing, type StyleResult } from './analysis/effnetrun'
 import { transaction, visible, type Db } from './db'
+import { deEstaVersion } from './fecha-archivo'
 import { toAbs } from './files'
 import type { Library } from './library'
 import { ReadGuard } from './readguard'
@@ -21,7 +22,7 @@ export const STYLE_VERSION = 1
 
 /** Temas de la Música con análisis vigente que el modelo de estilos todavía no escuchó (?1 versión del análisis, ?2 de la escucha). */
 export const MISSING_STYLE = `f.kind IN ('musica', 'revisar') AND f.error IS NULL AND a.error IS NULL AND a.grade IS NOT NULL AND a.version >= ?1
-  AND a.src_size = f.size AND a.src_mtime = f.mtime AND COALESCE(f.duration, 0) BETWEEN 30 AND 1200
+  AND ${deEstaVersion('a', 'f', 'src_')} AND COALESCE(f.duration, 0) BETWEEN 30 AND 1200
   AND NOT EXISTS (SELECT 1 FROM sound_style s WHERE s.file_id = f.id AND s.style_v >= ?2)`
 
 export function pendingStyle(db: Db): number {

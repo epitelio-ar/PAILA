@@ -13,6 +13,7 @@ import path from 'node:path'
 import { MPV } from './mpv-bajar.mjs'
 import { MPV_MAC } from './mpv-mac.mjs'
 import { SOCKSEEK_FIJADO, VERSION_SOCKSEEK } from './preparar-instalador.mjs'
+import { esElCorrido } from './corrido.mjs'
 
 const raiz = path.resolve(import.meta.dirname, '..')
 
@@ -120,4 +121,4 @@ async function main() {
   console.log(`Listo: ${salida} (${sumas.length} archivos, ${mb.toFixed(0)} MB).`)
 }
 
-if (import.meta.filename === path.resolve(process.argv[1] ?? '')) await main().catch((e) => { console.error(e.message); process.exit(1) })
+if (esElCorrido(import.meta.filename, 'fuentes-gpl.mjs')) await main().catch((e) => { console.error(e.message); process.exit(1) })

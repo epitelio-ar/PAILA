@@ -10,8 +10,7 @@ import { cant, num, textos } from '@paila/shared/idioma'
 import type { EstadoColeccion, GrupoEstado, ScanStatus } from '@paila/shared/types'
 import { Icon } from './icons'
 import type { PageKey } from './nav'
-import { alDia, juntarNombres, renglones, renglonEspacio, siguiente, type ClaveEstado, type Renglon, type Trabajando } from './Estado.lista'
-import { useJob } from './jobs'
+import { alDia, juntarNombres, renglones, renglonEspacio, siguiente, type ClaveEstado, type Renglon } from './Estado.lista'
 import Problemas, { problemasDe, type FilaInicio } from './ProblemCenter'
 import type { ProblemKey } from './problems'
 import { espacioEn } from './Space'
@@ -19,7 +18,9 @@ import { useLibrePapelera, usePapelera } from './papelera'
 import { useProfile } from './profile'
 import { bytes } from './format'
 import { dejarComoEsta } from './hooks/useEstado'
+import { useTrabajando } from './hooks/useTrabajando'
 import { TemaFicha } from './ficha'
+import CualesEscuchar from './Estado.escuchar'
 import { pedirTapas, pestanaDe } from './albumsPestana'
 
 const T = textos({
@@ -38,7 +39,7 @@ const T = textos({
   verDejados: { es: (k: number) => `Ver los dejados como están (${num(k)})`, en: (k: number) => `See the ones left as they are (${num(k)})` },
   ocultarDejados: { es: 'Ocultar los dejados', en: 'Hide the ones left' },
   volverUno: { es: 'Volver a contarlo', en: 'Count it again' },
-  volverUnoTip: { es: 'Vuelve a aparecer en esta parte (y en Ordenar todo, si le falta algo). No cambia nada en el archivo.', en: 'It shows up again in this part (and in Organize all, if something is missing). Nothing changes in the file.' },
+  volverUnoTip: { es: 'Vuelve a aparecer en esta parte (y en «Ordenar todo», si le falta algo). No cambia nada en el archivo.', en: 'It shows up again in this part (and in "Organize everything", if something is missing). Nothing changes in the file.' },
   nuevos: {
     es: (k: number) => `${k === 1 ? 'Llegó 1 tema nuevo' : `Llegaron ${num(k)} temas nuevos`} desde la última vez que ordenaste.`,
     en: (k: number) => `${k === 1 ? '1 new track arrived' : `${num(k)} new tracks arrived`} since you last organized.`,
@@ -56,11 +57,6 @@ const T = textos({
   },
   verPapelera: { es: 'Ver la papelera', en: 'See the trash' },
   verTemas: { es: 'Ver los temas', en: 'See the tracks' },
-  // lo que se dice en un renglón mientras un trabajo de PAILA le está cambiando el número (no «todas puestas» buscando tapas)
-  buscandoTapas: { es: 'buscando tapas…', en: 'looking for covers…' },
-  buscandoInternet: { es: 'buscando en internet…', en: 'looking it up on the internet…' },
-  buscandoRepetidos: { es: 'buscando duplicados…', en: 'looking for duplicates…' },
-  aplicando: { es: 'aplicando cambios…', en: 'applying changes…' },
   espacioTip: {
     es: 'Cuánto lugar se puede hacer sin perder calidad: pasar los WAV y AIFF a FLAC (el mismo sonido, alrededor de 45 % menos) y borrar de la papelera lo que tiene otra copia en tu música o no es música. No es un pendiente: lo hacés si te hace falta el lugar.',
     en: 'How much room you can make without losing quality: turning WAV and AIFF into FLAC (the same sound, about 45% smaller) and deleting from the trash what has another copy in your music or is not music. It is not a to-do: you do it if you need the room.',
@@ -109,24 +105,8 @@ interface Props {
   /** Abrir la colección «Para revisar» de Tu música. */
   onRevisar: () => void
   abrir?: AbrirFila | null
-  /** La barra de arriba: con el análisis andando, «Análisis» dice cuántos le faltan (no «listo»). */
+  /** Lo que muestra la tira de arriba: con el análisis andando, «Análisis» dice por dónde va (no «listo»). */
   scan?: ScanStatus | null
-}
-
-/** Lo que PAILA está haciendo ahora y cambia algún renglón (el análisis de la barra de arriba y los trabajos en curso). */
-function useTrabajando(scan: ScanStatus | null | undefined): Trabajando {
-  // un useJob por tipo, siempre en el mismo orden (son hooks)
-  const tapas = useJob('covers')?.running
-  const names = useJob('names')?.running, mb = useJob('mb')?.running
-  const dups = useJob('dups')?.running
-  const apply = useJob('apply')?.running, inbox = useJob('inbox')?.running
-  const analizando = scan?.running && scan.job === 'analysis' && !scan.paused ? Math.max(0, scan.toProbe - scan.probed) : null
-  const grupos: Trabajando['grupos'] = {}
-  if (tapas) grupos.tapas = T.buscandoTapas
-  if (names || mb) grupos.internet = T.buscandoInternet
-  if (dups) grupos.repetidos = T.buscandoRepetidos
-  if (apply || inbox) grupos.carpetas = T.aplicando
-  return { analizando, grupos }
 }
 
 export default function Estado({ e, stats, onGo, onProblem, onRevisar, abrir, scan }: Props) {
@@ -140,11 +120,9 @@ export default function Estado({ e, stats, onGo, onProblem, onRevisar, abrir, sc
   const lista = juntarNombres(todas)
   const sig = sig0 && (lista.find((x) => x.clave === sig0.clave || x.tambien === sig0.clave) ?? sig0)
   // Espacio: las mismas cuentas que su pantalla y que la Papelera (no es un grupo del estado: no hay nada que «dejar como está»)
-  const [ahorro, setAhorro] = useState<{ count: number; saving: number } | null>(null)
-  useEffect(() => { let vivo = true; void window.paila.spaceSavings().then((r) => { if (vivo) setAhorro(r.wavAiff) }, () => { if (vivo) setAhorro({ count: 0, saving: 0 }) }); return () => { vivo = false } }, [e.total])
   const pap = usePapelera(e.total)
   const libre = useLibrePapelera(pap) // la misma cuenta que «Para hacer» (una sola vez por estado de la papelera)
-  const esp = renglonEspacio(ahorro, pap ? pap.bytes : null, bytes, libre)
+  const esp = renglonEspacio(e.wav, pap ? pap.bytes : null, bytes, libre)
   const revisar = stats.counts.revisar?.n ?? 0
   // «Tapas» abre Discos y tapas en la pestaña de las tapas (no en «Discos completos»)
   const ir = (r: Renglon) => { if (pestanaDe(r.clave) === 'tapas') pedirTapas(); onGo(r.page) }
@@ -158,6 +136,7 @@ export default function Estado({ e, stats, onGo, onProblem, onRevisar, abrir, sc
       {clave === 'repetidos' && revisar > 0 && (
         <div className="estado-revisar"><span><b>{T.revisar(revisar)}</b> <Info tip={T.revisarTip} /></span><Boton size="sm" variant="ghost" onClick={onRevisar}>{T.verTemas}</Boton></div>
       )}
+      {clave === 'escuchar' && e.escuchar && <CualesEscuchar s={e.escuchar} />}
       {conLista && clave !== 'espacio' && clave !== 'escuchar' && <Cuales e={e} grupo={clave} />}
       {conLista && tambien && tambien !== 'escuchar' && <Cuales e={e} grupo={tambien} />}
     </li>
@@ -168,7 +147,7 @@ export default function Estado({ e, stats, onGo, onProblem, onRevisar, abrir, sc
         <span className="pasos-n num">{r.como === 'hecho' ? <Icon name="check" size={13} /> : r.como === 'espera' ? '…' : '•'}</span>
         <b>{r.titulo}</b><span className="muted small">{r.texto}</span>
       </button>
-      {seAbre(r.clave, r.lista && r.clave !== 'escuchar') && boton(r.clave)}
+      {seAbre(r.clave, r.lista) && boton(r.clave)}
     </li>
   )
   return (
@@ -185,7 +164,7 @@ export default function Estado({ e, stats, onGo, onProblem, onRevisar, abrir, sc
         {lista.map((r) => [fila(r), adentro(r.clave, r.lista, r.tambien)])}
         {/* Espacio: un dato, no un pendiente (no cambia «Seguir» ni «Está todo al día») */}
         <li data-fila="espacio" className="dato">
-          <button className="pasos-fila" onClick={() => { if (ahorro?.count) espacioEn('ahorro'); onGo('space') }}>
+          <button className="pasos-fila" onClick={() => { if (e.wav.count) espacioEn('ahorro'); onGo('space') }}>
             <span className="pasos-n num"><Icon name="pie" size={12} /></span>
             <b>{esp.titulo}</b><span className="muted small">{esp.texto}</span>
           </button>

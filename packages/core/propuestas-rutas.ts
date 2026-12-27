@@ -9,7 +9,9 @@ import path from 'node:path'
 import type { Db } from './db'
 import { T } from './propuestas'
 import type { ArchiveTrashPlan } from '@paila/shared/types'
+import { enEsteIdioma } from '@paila/shared/idioma'
 import type { QueResto } from './restos-organizar'
+import { fechaDeStat } from './fecha-archivo'
 
 export type TipoRuta = 'limpieza' | 'comprimido'
 /**
@@ -59,7 +61,7 @@ export function proponerLimpieza(db: Db, items: { rootId: number; rel: string }[
     try {
       const st = fs.statSync(path.join(rootPath(it.rootId)!, ...it.rel.split('/')))
       if (!st.isFile()) throw new Error()
-      ok.push({ ...it, size: st.size, mtime: Math.round(st.mtimeMs) })
+      ok.push({ ...it, size: st.size, mtime: fechaDeStat(st) })
     } catch { failed.push({ rel: it.rel, error: T.noEsta }) }
   }
   enTransaccion(db, () => {
@@ -88,11 +90,11 @@ export function proponerComprimido(db: Db, plan: ArchiveTrashPlan) {
   guardar(db).run('comprimido', plan.rootId, plan.archiveRel, JSON.stringify(dato), plan.bytes, null, ahora())
 }
 
-/** Lo que está para aplicar (de un tipo, o todo). */
+/** Lo que está para aplicar (de un tipo, o todo). El motivo guardado se lee en el idioma de ahora (E159). */
 export function propuestasRuta(db: Db, tipo?: TipoRuta): PropuestaRuta[] {
   return (db.prepare(`SELECT id, tipo, root_id AS rootId, rel, dato, size, mtime, error FROM propuestas_rutas ${tipo ? 'WHERE tipo = ?' : ''} ORDER BY tipo, rel`)
     .all(...(tipo ? [tipo] : [])) as unknown as (Omit<PropuestaRuta, 'dato'> & { dato: string | null })[])
-    .map((p) => ({ ...p, dato: p.dato ? (JSON.parse(p.dato) as DatoRuta) : {} }))
+    .map((p) => ({ ...p, error: p.error && enEsteIdioma(p.error), dato: p.dato ? (JSON.parse(p.dato) as DatoRuta) : {} }))
 }
 
 /** Saca de la lista (por número, de un tipo, esos comprimidos, o todo): no toca ningún archivo. */

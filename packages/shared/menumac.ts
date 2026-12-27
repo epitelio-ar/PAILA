@@ -28,24 +28,29 @@ const T = textos({
   ventana: { es: 'Ventana', en: 'Window' },
   minimizar: { es: 'Minimizar', en: 'Minimize' },
   agrandar: { es: 'Agrandar', en: 'Zoom' },
+  cerrar: { es: 'Cerrar ventana', en: 'Close window' },
   alFrente: { es: 'Traer todo al frente', en: 'Bring all to front' },
+  configuracion: { es: 'Configuración…', en: 'Settings…' },
   abrirNapia: { es: 'Abrir NAPIA', en: 'Open NAPIA' },
 })
 /** "Abrir NAPIA", para el menú de PAILA. */
 export const abrirNapiaLabel = () => T.abrirNapia
+/** "Configuración…", para el menú de PAILA. */
+export const configuracionLabel = () => T.configuracion
 
 const sep: MacMenuItem = { type: 'separator' }
 
 /**
  * `app`: el nombre del programa ("PAILA"); `otra`: el renglón para abrir el otro programa de la familia ("Abrir NAPIA"), si
- * se puede.
+ * se puede. `ajustes`: el renglón de los ajustes, con Cmd+coma como en cualquier programa de Mac.
  */
-export function macMenu(app: string, otra?: { label: string; click: () => void }): MacMenuItem[] {
+export function macMenu(app: string, otra?: { label: string; click: () => void }, ajustes?: { label: string; click: () => void }): MacMenuItem[] {
   return [
     {
       label: app,
       submenu: [
         { role: 'about', label: T.acercaDe(app) },
+        ...(ajustes ? [sep, { ...ajustes, accelerator: 'Cmd+,' }] : []),
         ...(otra ? [sep, { label: otra.label, click: otra.click }] : []),
         sep,
         { role: 'services', label: T.servicios },
@@ -84,6 +89,7 @@ export function macMenu(app: string, otra?: { label: string; click: () => void }
       submenu: [
         { role: 'minimize', label: T.minimizar },
         { role: 'zoom', label: T.agrandar },
+        { role: 'close', label: T.cerrar },
         sep,
         { role: 'front', label: T.alFrente },
       ],

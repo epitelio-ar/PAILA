@@ -18,6 +18,7 @@ import { versionRe } from './versionwords'
 import { similarity } from './online/hits'
 import { textos } from '@paila/shared/idioma'
 import { esMala, type NotaDesde } from '@paila/shared/nota-mala'
+import { MARCAS_FALSO } from '@paila/shared/trackinfo'
 
 /** Por qué se emparejó así (se muestra y se guarda con el pedido). Las versiones ("en vivo", "remix") son datos: no se traducen. */
 const T = textos({
@@ -56,7 +57,7 @@ const T = textos({
 /** La duración tiene que coincidir con esta tolerancia (la misma que la Bandeja). */
 export const LIST_SECONDS = 3
 const RANK: Record<string, number> = { 'A+': 0, A: 1, B: 2, C: 3, D: 4, F: 5 }
-const LOW_FLAGS = ['fake_lossless', 'maybe_transcoded', 'upscaled', 'reencoded']
+const LOW_FLAGS: readonly string[] = [...MARCAS_FALSO, 'upscaled', 'reencoded']
 
 /** Un tema de la biblioteca tal como lo mira el emparejador. `guess`: artista y título sacados del nombre del archivo. */
 export interface LibTrack {

@@ -4,6 +4,7 @@
 // `node scripts/run-ts.mjs scripts/renglones.ts <archivo o carpeta>…` muestra la cuenta de cada uno.
 import fs from 'node:fs'
 import { parse } from '@babel/parser' // viene con @vitejs/plugin-react; solo se usa al revisar, nunca viaja en la app
+import { esElCorrido } from './corrido.mjs'
 
 export interface Renglones { lineas: number; juntadas: number; total: number }
 
@@ -34,7 +35,7 @@ export function renglones(texto: string, archivo = 'x.tsx'): Renglones {
 }
 
 // corrido a mano (run-ts.mjs lo arma como renglones-<número>.mjs); el test lo importa y no pasa por acá
-if (/[\\/]renglones-\d+\.mjs$/.test(process.argv[1] ?? '')) {
+if (esElCorrido(import.meta.filename, 'renglones.ts')) {
   const codigo = (f: string) => /\.(ts|tsx)$/.test(f) && !f.includes('node_modules')
   const archivos = process.argv.slice(2).flatMap((p) => (fs.statSync(p).isDirectory()
     ? fs.readdirSync(p, { recursive: true }).map((f) => `${p}/${String(f).replace(/\\/g, '/')}`).filter(codigo) : [p]))

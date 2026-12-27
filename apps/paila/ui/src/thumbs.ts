@@ -57,13 +57,15 @@ export function thumb(id: number, urgente = false): Promise<string | null> {
 export const thumbYa = (id: number) => { olvidarSiToca(id); return listo.get(id) }
 
 /** Hook: la tapa chica de un tema. Con `espera` (ms) la pide solo si sigue a la vista ese tiempo (al scrollear rápido no se piden todas). */
-export function useThumb(id: number | null, espera = 0): string | null {
-  const [src, setSrc] = useState<string | null>(() => (id != null ? thumbYa(id) ?? null : null))
+export const useThumb = (id: number | null, espera = 0): string | null => useTieneTapa(id, espera) ?? null
+/** Lo mismo, y dice si todavía no se sabe (undefined): para no decir «sin tapa» mientras está en camino. */
+export function useTieneTapa(id: number | null, espera = 0): string | null | undefined {
+  const [src, setSrc] = useState<string | null | undefined>(() => (id != null ? thumbYa(id) : null))
   useEffect(() => {
     if (id == null) { setSrc(null); return }
     const ya = thumbYa(id)
     if (ya !== undefined) { setSrc(ya); return }
-    setSrc(null)
+    setSrc(undefined)
     let ok = true
     const t = setTimeout(() => { void thumb(id).then((s) => { if (ok) setSrc(s) }) }, espera)
     return () => { ok = false; clearTimeout(t) }

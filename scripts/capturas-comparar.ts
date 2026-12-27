@@ -7,6 +7,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { comparar, escribirPng, leerPng } from './png'
+import { esElCorrido } from './corrido.mjs'
 
 export type Estado = 'igual' | 'cambio' | 'nueva' | 'falta'
 export interface Resultado { archivo: string; estado: Estado; cambiado: number; mismoTamano: boolean; diferencia?: string }
@@ -84,4 +85,4 @@ function main() {
   console.log(resumenTexto(r, lamina))
 }
 
-if (process.argv[1] && /capturas-comparar(-\d+)?\.m?[jt]s$/.test(process.argv[1])) main()
+if (esElCorrido(import.meta.filename, 'capturas-comparar.ts')) main()

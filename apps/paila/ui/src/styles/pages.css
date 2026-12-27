@@ -4,6 +4,8 @@
 .wizard { height: 100%; overflow: auto; }
 .wizard.center { display: flex; flex-direction: column; align-items: center; justify-content: safe center; /* «safe»: en una notebook (574 px de alto) el centrado cortaba la figurita de arriba y no se podía subir (E21, 14/12) */ gap: var(--sp-4); text-align: center; padding: var(--sp-5); }
 .wizard.center p { max-width: 520px; }
+.wizard-otras, .wizard-napia { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: center; }
+.wizard-napia { margin-top: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--line-soft); }
 .wizard.review { display: flex; flex-direction: column; }
 .wizard.review header { padding: var(--sp-5) 28px var(--sp-3); border-bottom: 1px solid var(--line); background: var(--panel); }
 .wizard.review h2 { margin: 0 0 6px; font-size: var(--fs-xl); }
@@ -39,14 +41,6 @@
 .intensity h4 { margin-bottom: var(--sp-1); }
 
 /* ---------- playlists ---------- */
-.pl-bar { border-bottom: 1px solid var(--line); padding: var(--sp-3) var(--sp-4); background: var(--panel); }
-.pl-cab { display: flex; gap: var(--sp-4); align-items: center; }
-.pl-tapa { width: 92px; height: 92px; flex: none; border-radius: var(--r-md, 8px); overflow: hidden; background: var(--panel-2, #222); }
-.pl-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
-.pl-txt .pl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pl-acciones { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-.pl-sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
-.pl-mas { position: relative; }
 .pl-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 200px; display: flex; flex-direction: column; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 .pl-menu > button { text-align: left; background: none; border: 0; color: var(--text); padding: 7px 10px; border-radius: 6px; cursor: pointer; font: inherit; }
 .pl-menu > button:hover { background: var(--accent-soft); }
@@ -64,13 +58,9 @@
 .menu-tema-listas p { margin: 6px 10px; }
 .elegidos-suenan { gap: 6px; flex-wrap: wrap; margin-bottom: var(--sp-3); }
 .pl-borrar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; }
-.pl-elegido { display: inline-flex; gap: 4px; margin-left: auto; }
-.pl-icon.big { font-size: 18px; }
-.pl-name { font-size: var(--fs-lg); }
-.pl-rules { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: var(--sp-3); align-items: flex-end; }
+.pl-rules { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
 .pl-rules label { display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-sm); color: var(--muted); cursor: default; }
 .pl-rules input.narrow { width: 64px; }
-.pl-bar .btn.small { margin: 0; }
 
 /* ---------- reemplazo, pendrive, mejorar ---------- */
 .rep-modal { width: min(1040px, 94vw); }
@@ -92,7 +82,8 @@
 .tidy-ex { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tidy-review { align-items: baseline; }
 .tidy-review .tidy-ex { flex: 1 1 60%; min-width: 0; }
-.tidy-why { flex: 1 1 40%; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* el porqué lo escribe PAILA y no está en ningún otro lado: baja de renglón en vez de cortarse con «…» (E161) */
+.tidy-why { flex: 1 1 40%; min-width: 0; text-align: right; overflow-wrap: anywhere; }
 .tidy-profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--sp-3); margin: var(--sp-2) 0 var(--sp-3); }
 .tidy-profiles.uno { grid-template-columns: minmax(190px, 460px); }
 .tidy-profile { display: flex; flex-direction: column; gap: 4px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 10px 12px; color: var(--text); cursor: pointer; min-width: 0; }
@@ -129,7 +120,7 @@
 
 /* ---------- Completar desde internet: tabla de propuestas ---------- */
 .mb-table { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: var(--panel); }
-.mb-row { display: grid; grid-template-columns: 30px minmax(150px, 1.6fr) minmax(100px, 1.3fr) minmax(110px, 1fr) minmax(100px, 1fr) 118px 150px; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line-soft); }
+.mb-row { display: grid; grid-template-columns: 30px minmax(120px, 1.6fr) minmax(90px, 1.3fr) minmax(90px, 1fr) minmax(90px, 1fr) minmax(96px, 118px) minmax(110px, 150px); gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line-soft); }
 .mb-row:last-child { border-bottom: 0; }
 .mb-row.gen-row { grid-template-columns: 30px minmax(180px, 1.6fr) 100px minmax(120px, 1fr) minmax(140px, 1.4fr) 100px; }
 /* los otros géneros que trajo internet, para sumar al tema (varios géneros por tema) */
@@ -149,6 +140,13 @@
 .mb-corrige .mb-new span { white-space: normal; }
 .mb-corrige .mb-new:not(.on) { text-decoration: none; }
 .mb-have { background: var(--panel-3); color: var(--muted); flex-direction: column; align-items: flex-start; gap: 0; }
+/* en la ventana chica los valores bajan de renglón en vez de cortarse */
+@media (max-width: 1250px) {
+  .mb-row:not(.gen-row) { gap: 6px; padding-inline: 8px; }
+  .mb-new, .mb-have { padding-inline: 5px; }
+  .mb-new i, .mb-have i { letter-spacing: 0; }
+  .mb-new span, .mb-have { white-space: normal; overflow-wrap: anywhere; }
+}
 .mb-key { padding: 0 6px; border-radius: 4px; font-weight: 600; }
 .mb-key.new { background: var(--ok-soft); color: var(--ok); } .mb-key.have { background: var(--panel-3); color: var(--muted); }
 
@@ -288,6 +286,9 @@ kbd { font: inherit; font-size: var(--fs-sm); background: var(--panel-3); border
 
 /* Pie fijo de una pantalla (Llevar la música → Celular, 27/10): qué va a pasar y el botón, siempre a la vista abajo */
 .pie-fijo { position: sticky; bottom: calc(-1 * var(--sp-6)); z-index: 2; display: flex; gap: var(--sp-3); align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-4); background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: 0 -6px 18px rgba(0, 0, 0, .25); }
+/* La acción principal de una pantalla larga (Carpetas): en su lugar de siempre y, si ese lugar queda más abajo de lo que se ve, pegada
+   al borde de abajo. En notebook, «Sumar N temas…» quedaba detrás del reproductor (E161). */
+.accion-a-la-vista { position: sticky; bottom: calc(-1 * var(--sp-6)); z-index: 2; background: var(--bg); box-shadow: 0 -10px 12px var(--bg); } /* pegada, lo de atrás se apaga: se nota que la página sigue */
 .pie-fijo-que { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 320px; }
 .pie-fijo-que b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -299,4 +300,3 @@ kbd { font: inherit; font-size: var(--fs-sm); background: var(--panel-3); border
 .trackid-fila { display: grid; grid-template-columns: 110px 1fr 86px auto; gap: 8px; align-items: center; cursor: default; }
 .trackid-fila.set { grid-template-columns: 64px 1fr 110px 86px; }
 .trackid-sets { display: flex; flex-direction: column; gap: 12px; }
-.cols-menu .cols-vista-dj { margin-bottom: 6px; }

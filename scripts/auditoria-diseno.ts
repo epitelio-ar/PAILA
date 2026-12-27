@@ -11,14 +11,15 @@ import { abrirApp, type App } from './conducir'
 import { copiaDeLaBase } from './captura.mjs'
 import { MEDIR, sinTraducir } from './pantallas'
 import { ponerModo, type Modo } from './capturas'
-import { SECCIONES, HERRAMIENTAS } from '../apps/paila/ui/src/secciones'
 import type { PageKey } from '../apps/paila/ui/src/nav'
+import { PANTALLAS_DEL_MENU } from './marco-app'
+import { esElCorrido } from './corrido.mjs'
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined }
 
-/** Todas las pantallas, en el orden de las pestañas; después las herramientas sueltas y el pie. */
-export const TODAS: PageKey[] = [...SECCIONES.flatMap((s) => [...s.partes, ...(s.detalle ?? [])]), ...HERRAMIENTAS, 'history', 'trash', 'settings']
+/** Todas las pantallas, en el orden del menú. */
+export const TODAS: PageKey[] = [...PANTALLAS_DEL_MENU, 'playlists']
 
 /** Va a una pantalla por su clave, con el pedido que la app atiende para los guiones (`paila:ir-a`, atajos.ts): sirve también para
  * las que no tienen renglón en la barra (Análisis, Traer una lista, Carpetas → Playlists). */
@@ -99,4 +100,4 @@ async function main() {
   } finally { await app.cerrar().catch(() => app.matar()) }
 }
 
-if (process.argv[1] && /auditoria-diseno(-[0-9a-f]+|-\d+)?\.m?[jt]s$/.test(process.argv[1])) await main()
+if (esElCorrido(import.meta.filename, 'auditoria-diseno.ts')) await main()

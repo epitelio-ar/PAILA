@@ -35,13 +35,13 @@ beforeAll(async () => {
   big = img('big.jpg', 1200); small = img('small.jpg', 300, 'blue'); mid = img('mid.jpg', 600, 'green')
   for (const [i, t] of ['Uno', 'Dos', 'Tres'].entries()) tone(`Sumo/Divididos/${t}.mp3`, { artist: 'Sumo', title: t, album: 'Divididos por la felicidad', track: String(i + 1) }, 300 + i * 100)
   tone('Sumo/Divididos/Cuatro.flac', { artist: 'Sumo', title: 'Cuatro', album: 'Divididos por la felicidad', track: '4' }, 700)
-  for (const t of ['A', 'B']) tone(`Virus/Locura/${t}.mp3`, { artist: 'Virus', title: t, album: 'Locura' })
+  for (const t of ['A', 'B', 'C']) tone(`Virus/Locura/${t}.mp3`, { artist: 'Virus', title: t, album: 'Locura' })
   lib = new Library(path.join(dir, 'paila.db'), ffprobe)
   await lib.addRoot(path.join(dir, 'M'), [{ rel: '', kind: 'musica' }])
   await lib.scan()
   ch = new Changes(lib.db, (i) => lib.trackPath(i), ffmpeg, path.join(dir, 'datos', 'resguardo'))
   // "Locura" ya tiene una tapa buena en todos sus temas y en la carpeta
-  for (const t of ['A', 'B']) writeTags(lib.trackPath(id(`${t}.mp3`))!, { cover: coverOf(big) })
+  for (const t of ['A', 'B', 'C']) writeTags(lib.trackPath(id(`${t}.mp3`))!, { cover: coverOf(big) })
   fs.writeFileSync(path.join(dir, 'M', 'Virus', 'Locura', 'cover.jpg'), big)
   await lib.scan()
 }, 120_000)
@@ -145,7 +145,7 @@ describe('tapas', () => {
       return { ok: false, status: 404, json: async () => ({}) }
     }
     // un tema con una tapa de 600 (peor que la de 1200) y otro con ninguna
-    writeTags(lib.trackPath(id('Tres.mp3'))!, { cover: coverOf(mid) })
+    writeTags(lib.trackPath(id('Divididos/Tres.mp3'))!, { cover: coverOf(mid) })
     const ac = new AlbumCheck(lib.db, new AlbumSources(lib.db, { ua: 'test', fetchFn, gapMs: 0 }))
     const covers = new Covers(lib.db, ch, (i) => lib.trackPath(i), ac, { ua: 'test', fetchFn, gapMs: 0 })
     const props = await covers.scan(() => {}, () => false)
@@ -167,24 +167,24 @@ describe('tapas', () => {
 
   it('si la carpeta ya tiene una buena (Front.jpg) y los temas una chica adentro, embebe la de la carpeta sin ir a internet', async () => {
     tone('Babasonicos/Jessico/Uno.mp3', { artist: 'Babasónicos', title: 'Uno', album: 'Jessico' })
-    tone('Babasonicos/Jessico/Dos.mp3', { artist: 'Babasónicos', title: 'Dos', album: 'Jessico' })
+    for (const t of ['Dos', 'Tres']) tone(`Babasonicos/Jessico/${t}.mp3`, { artist: 'Babasónicos', title: t, album: 'Jessico' })
     await lib.scan()
     // la misma tapa, más chica (la de la carpeta tiene que parecerse a la de adentro: core/coversimilar.ts)
-    for (const t of ['Jessico/Uno.mp3', 'Jessico/Dos.mp3']) writeTags(lib.trackPath(id(t))!, { cover: coverOf(img('big-chica.jpg', 300)) })
+    for (const t of ['Jessico/Uno.mp3', 'Jessico/Dos.mp3', 'Jessico/Tres.mp3']) writeTags(lib.trackPath(id(t))!, { cover: coverOf(img('big-chica.jpg', 300)) })
     fs.writeFileSync(path.join(dir, 'M', 'Babasonicos', 'Jessico', 'Front.jpg'), big)
     const asked: string[] = []
     const fetchFn: FetchFn = async (url) => { asked.push(url); return { ok: false, status: 404, json: async () => ({}) } }
     const covers = new Covers(lib.db, ch, (i) => lib.trackPath(i), new AlbumCheck(lib.db, new AlbumSources(lib.db, { ua: 't', fetchFn, gapMs: 0 })), { ua: 't', fetchFn, gapMs: 0 })
     const p = (await covers.scan(() => {}, () => false)).find((x) => x.album === 'Jessico')!
-    expect(p).toMatchObject({ embed: 2, folderFile: false, proposed: { width: 1200, source: 'la carpeta (Front.jpg)' } })
+    expect(p).toMatchObject({ embed: 3, folderFile: false, proposed: { width: 1200, source: 'la carpeta (Front.jpg)' } })
     expect(asked.filter((u) => u.includes('Jessico'))).toEqual([])
   })
 
   it('una imagen de la carpeta más grande pero que es otra ("El Círculo": la de la edición instrumental) no pisa la de los temas', async () => {
     tone('Kase.O/El circulo/Intro.mp3', { artist: 'Kase.O', title: 'Intro', album: 'El círculo' })
-    tone('Kase.O/El circulo/Yemen.mp3', { artist: 'Kase.O', title: 'Yemen', album: 'El círculo' })
+    for (const t of ['Yemen', 'Mitad']) tone(`Kase.O/El circulo/${t}.mp3`, { artist: 'Kase.O', title: t, album: 'El círculo' })
     await lib.scan()
-    for (const t of ['El circulo/Intro.mp3', 'El circulo/Yemen.mp3']) writeTags(lib.trackPath(id(t))!, { cover: coverOf(img('circulo.jpg', 800, 'orange')) })
+    for (const t of ['El circulo/Intro.mp3', 'El circulo/Yemen.mp3', 'El circulo/Mitad.mp3']) writeTags(lib.trackPath(id(t))!, { cover: coverOf(img('circulo.jpg', 800, 'orange')) })
     fs.writeFileSync(path.join(dir, 'M', 'Kase.O', 'El circulo', 'folder.jpg'), img('instrumental.jpg', 1200, 'green'))
     const fetchFn: FetchFn = async () => ({ ok: false, status: 404, json: async () => ({}) })
     const covers = new Covers(lib.db, ch, (i) => lib.trackPath(i), new AlbumCheck(lib.db, new AlbumSources(lib.db, { ua: 't', fetchFn, gapMs: 0 })), { ua: 't', fetchFn, gapMs: 0 })
@@ -300,7 +300,7 @@ describe('volumen parejo (ReplayGain)', () => {
     expect(ids.map((i) => sumo.tracks.find((t) => t.id === i)!.gain)).toEqual([10, 8, 6, 4])
     expect(sumo.gain).toBeCloseTo(-18 - albumLoudness(lufs.map((l) => ({ lufs: l, duration: 2 })))!, 1)
     expect(sumo.peak).toBeCloseTo(10 ** (-1 / 20), 5)
-    expect(plan.notAnalyzed).toBe(5) // los de Virus, Babasónicos y el del año viejo no tienen análisis
+    expect(plan.notAnalyzed).toBe(7) // los de Virus, Babasónicos y el del año viejo no tienen análisis
     const before = await pcmHash(ffmpeg, lib.trackPath(ids[3])!)
     ch.stageMany(gainChanges(plan))
     expect(ch.list().find((c) => c.fileId === ids[0] && c.field === 'replaygain')!.after).toBe('+10,0 dB · disco +6,4 dB')

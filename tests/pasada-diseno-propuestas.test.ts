@@ -1,6 +1,7 @@
 // La pasada de diseño del 13/12, segunda parte (docs/pruebas/2026-12-13-pasada-diseno.md, P1–P10 y la sección 3): lo que se arregló
 // para que no vuelva. Cada `it` dice qué problema era.
 import { describe, expect, it } from 'vitest'
+import { pideMusica } from '../apps/paila/ui/src/marco'
 import fs from 'node:fs'
 import path from 'node:path'
 import { LO_ULTIMO_MS, loUltimoFresco } from '../apps/paila/ui/src/loUltimo'
@@ -18,9 +19,11 @@ describe('P1: las franjas de arriba no se comen la pantalla', () => {
     expect(loUltimoFresco({ at: new Date(ahora - LO_ULTIMO_MS - 1).toISOString() }, ahora)).toBe(false)
     expect(loUltimoFresco(null, ahora)).toBe(false)
   })
-  it('«Ordenar propone…» no sale en Ordenar ni en Sonido; es un número al lado de «Ordenar todo»', () => {
-    expect(ui('App.tsx')).toMatch(/sinPropone=\{\['ordenar', 'sonido'\]\.includes\(seccionDe\(page\)\?\.id/)
-    expect(ui('Sidebar.tsx')).toMatch(/pg === 'ordenar' && \(p\.propone \?\? 0\) > 0/)
+  it('«Ordenar propone…» no sale en ninguna parte de Arreglar: ahí el botón está al pie de la columna y es un número al lado de «Ordenar todo»', () => {
+    expect(ui('App.tsx')).toMatch(/enArreglar = solapaDe\(page\) === 'arreglar'/)
+    expect(ui('App.tsx')).toMatch(/sinPropone=\{enArreglar\} hayBoton=\{enArreglar\}/)
+    expect(ui('ColumnaArreglar.tsx')).toMatch(/onClick=\{verCambios\}/)
+    expect(ui('ColumnaArreglar.tsx')).toMatch(/p\.page === 'ordenar' && propone > 0 \?/)
   })
 })
 
@@ -61,16 +64,16 @@ describe('P5: los discos para completar viven en un solo lugar (Sonido → Te fa
   })
 })
 
-describe('P6 y P7: la barra lateral', () => {
-  it('no repite el nombre de la pestaña', () => {
-    expect(sinComentarios(ui('Sidebar.tsx'))).not.toMatch(/side-seccion-titulo/)
+describe('P6 y P7: el costado', () => {
+  it('no repite las solapas de arriba: ni Inicio, ni Bandeja, ni Arreglar', () => {
+    expect(sinComentarios(ui('Sidebar.tsx'))).not.toMatch(/SOLAPAS|'home'|'inbox'|'ordenar'/)
   })
-  it('Llevar: los destinos (y Otra compu) son renglones de la barra, sin pestañas adentro de la pantalla', () => {
+  it('Llevar: los destinos (y Otra compu) son renglones de su columna, sin pestañas adentro de la pantalla', () => {
     const c = sinComentarios(ui('Carry.tsx'))
     expect(c).not.toMatch(/<Pestanas/)
     expect(c).not.toMatch(/cfg-mudanza/)
-    expect(ui('Sidebar.tsx')).toMatch(/page === 'carry' \? destinos/)
-    expect(ui('Sidebar.tsx')).toMatch(/irASeccion\('cfg-mudanza'/)
+    expect(ui('App.tsx')).toMatch(/page === 'carry' \? <ColumnaLlevar /)
+    expect(ui('ColumnaLlevar.tsx')).toMatch(/irASeccion\('cfg-mudanza'/)
   })
 })
 
@@ -99,7 +102,8 @@ describe('P9: NAPIA sin jerga ni elecciones que se pisan', () => {
 
 describe('P10 y sección 3', () => {
   it('sin música, Ordenar y Sonido muestran solo el aviso de carpeta vacía', () => {
-    expect(ui('App.tsx')).toMatch(/const vacia = !s\.running && \(counts\.todo\?\.n \?\? 0\) === 0 && \['ordenar', 'sonido'\]/)
+    expect(ui('App.tsx')).toMatch(/const vacia = !s\.running && \(counts\.todo\?\.n \?\? 0\) === 0 && pideMusica\(page\)/)
+    expect((['ordenar', 'dups', 'sonido', 'wishlist', 'inbox'] as const).map(pideMusica)).toEqual([true, true, true, true, false]) // la Bandeja, no: por ahí entra el primer tema
   })
   it("nada de «unos 1 min»", () => {
     for (const f of ['apps/paila/ui/src/jobs.tsx', 'apps/paila/ui/src/SepararVoz.textos.ts', 'packages/diseno/src/BuscarMusica.tsx']) expect(leer(f)).toMatch(/cerca de 1 min/)
@@ -122,8 +126,9 @@ describe('detalles de las capturas de la tanda 3 (14/12)', () => {
     expect(artistaYTitulo(null, null, ' - ', 'x.mp3')).toBe('x.mp3')
     expect(ui('Sonido.tsx')).not.toMatch(/\{x\.artist\} — \{x\.title\}/)
   })
-  it('sin música: abajo no dice «0 archivos» y el Inicio no ofrece elegir «de abajo»', () => {
-    expect(ui('App.tsx')).toMatch(/counts\.todo\.n > 0 && <span title=\{T\.bibliotecaPesoTip\}>/)
+  it('sin música: el Inicio ofrece por dónde empezar no pide elegir «de abajo»', () => {
+    expect(ui('App.tsx')).not.toMatch(/bibliotecaPeso/) // ya no hay renglón de abajo
+    expect(ui('Home.tsx')).toMatch(/<SalidasSinMusica/)
     expect(ui('Home.tsx')).toMatch(/\{playingId != null && <SeguirEscuchando/)
   })
 })

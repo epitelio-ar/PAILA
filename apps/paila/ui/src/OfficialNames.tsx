@@ -6,8 +6,8 @@ import type { PageKey } from './nav'
 import { useAlCambiarCambios } from './hooks/useChanges'
 import { useJob } from './jobs'
 import { n } from './format'
-import { Aviso, Boton } from '@paila/diseno'
-import { textos } from '@paila/shared/idioma'
+import { Aviso, Boton, Rico } from '@paila/diseno'
+import { num, textos } from '@paila/shared/idioma'
 import { LARGO_MIN, ritmoDe } from '@paila/shared/ritmo-fuentes'
 import { FranjaInternet, type FuenteFranja } from './FranjaInternet'
 import AvisoAcoustid from './AvisoAcoustid'
@@ -30,7 +30,8 @@ const T = textos({
   verlos: { es: 'Verlos abajo, en el nivel «Oficial»', en: 'See them below, in the "Official" level' },
   yaBuscado: { es: ' · búsquedas hechas: ', en: ' · searches done: ' },
   conError: { es: (k: string) => ` (${k} con error)`, en: (k: string) => ` (${k} with errors)` },
-  falta: { es: ' · faltan: ', en: ' · left: ' },
+  sinBuscar: { es: (k: number) => ` · **${num(k)}** sin buscar`, en: (k: number) => ` · **${num(k)}** not looked up` },
+  falta: { es: ' · búsquedas que faltan: ', en: ' · searches left: ' },
   unos: { es: (m: number) => ` (unos ${m} min; las fuentes buscan a la vez y podés cambiar de pantalla)`, en: (m: number) => ` (about ${m} min; the sources search at the same time and you can switch screens)` },
   unosPor: { es: (m: number, ritmo: string) => ` (unos ${m} min: ${ritmo}; las demás buscan a la vez y podés cambiar de pantalla)`, en: (m: number, ritmo: string) => ` (about ${m} min: ${ritmo}; the others search at the same time and you can switch screens)` },
   apagado: { es: 'apagado', en: 'off' },
@@ -73,7 +74,7 @@ export default function OfficialNames({ onGo, onVer }: { onGo: (p: PageKey) => v
   const errors = st ? Object.values(st.done).reduce((a, b) => a + (b?.error ?? 0), 0) : 0
   const fuentes: FuenteFranja[] = st ? SRC.map((s) => {
     const off = st.left[s.key] === 0 && !st.done[s.key]
-    const texto = off ? (s.key === 'deezer' ? T.apagado : (s.key === 'acoustid' || s.key === 'audd') && !st.unnamed ? T.nadaReconocer : s.key === 'audd' ? T.apagadoSinClave : T.sinClave) : st.left[s.key] ? T.faltan(n(st.left[s.key])) : T.listo
+    const texto = off ? (s.key === 'deezer' ? T.apagado : (s.key === 'acoustid' || s.key === 'audd') && !st.reconocer ? T.nadaReconocer : s.key === 'audd' ? T.apagadoSinClave : T.sinClave) : st.left[s.key] ? T.faltan(n(st.left[s.key])) : T.listo
     return { nombre: s.label, texto, como: off ? 'apagada' : st.left[s.key] ? 'falta' : 'listo', tip: s.help }
   }) : []
 
@@ -81,7 +82,7 @@ export default function OfficialNames({ onGo, onVer }: { onGo: (p: PageKey) => v
     {msg && <Aviso>{msg}</Aviso>}
     <AvisoAcoustid />
     <FranjaInternet id="internet-nombres" que={T.que} info={T.info} job={job ?? undefined} jobKey="names" unidad={T.busquedas} fuentes={fuentes}
-      resumen={st && <><b>{T.temasBuscar(n(st.tracks), n(st.artists))}</b>{st.unnamed ? T.sinNombre(n(st.unnamed)) : ''}{T.yaBuscado}<b>{n(asked)}</b>{errors ? T.conError(n(errors)) : ''}{T.falta}<b>{n(left)}</b>{left > 0 ? (st.limita && st.minutes >= LARGO_MIN && ritmoDe(st.limita) ? T.unosPor(st.minutes, ritmoDe(st.limita)!) : T.unos(st.minutes)) : ''}</>}
+      resumen={st && <><b>{T.temasBuscar(n(st.tracks), n(st.artists))}</b>{st.unnamed ? T.sinNombre(n(st.unnamed)) : ''}{T.yaBuscado}<b>{n(asked)}</b>{errors ? T.conError(n(errors)) : ''}<Rico texto={T.sinBuscar(st.temas)} />{T.falta}<b>{n(left)}</b>{left > 0 ? (st.limita && st.minutes >= LARGO_MIN && ritmoDe(st.limita) ? T.unosPor(st.minutes, ritmoDe(st.limita)!) : T.unos(st.minutes)) : ''}</>}
       buscar={{ texto: job?.running ? T.buscando : st && left === 0 ? T.nadaPorBuscar : asked ? T.seguir(n(left)) : T.buscar, deshabilitado: !st || left === 0, onClick: () => run(false) }}
       errores={errors} onReintentar={() => run(true)} onClaves={() => onGo('settings')}>
       {st && st.proposals > 0 && asked > 0 && !job?.running && (

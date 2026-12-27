@@ -8,9 +8,9 @@ import path from 'node:path'
 import { app } from 'electron'
 import { leerArchivoJson } from '@paila/core/datos/ajustes'
 import { ARCHIVO_ENLACE, escribirEnlace, finesDe, type EnlaceNapia, type FaltaNapia, type FinLista } from '@paila/core/sockseek/enlace'
-import { finesGuardados } from '@paila/core/sockseek/fines'
+import { faltaSuFin, finesGuardados } from '@paila/core/sockseek/fines'
 import { armarEnlace, ultimoDe } from '@paila/core/sockseek/enlace-armar'
-import type { RunStatus, TrackProgress } from '@paila/shared/napia'
+import type { EntradaHistorial, RunStatus, TrackProgress } from '@paila/shared/napia'
 
 export interface DatosEnlace { st: RunStatus; enEspera: number; carpeta: string | null }
 
@@ -59,6 +59,8 @@ export function enlazarConPaila(datos: () => DatosEnlace, falta: () => FaltaNapi
   const t = setInterval(escribir, 2000)
   app.once('will-quit', () => clearInterval(t))
   return {
+    /** La última entrada del Historial quedó sin avisar (se cortó justo en el medio). Si los fines no se dejan leer no se sabe: no. */
+    sinAvisar: (e: EntradaHistorial | undefined) => { const hay = pasarLosDeAntes() ? guardados.leer() : []; return guardados.sabido && pasados && faltaSuFin(hay, e) },
     /** Que lo próximo mire de nuevo qué falta (al confirmar la carpeta o poner la cuenta). */
     mirarDeNuevo: () => { mirado = 0 },
     /** Terminó una lista: queda guardado ya, pase lo que pase con este archivo. PAILA anota los fines por su hora: cada uno lleva una más nueva que el de antes. */

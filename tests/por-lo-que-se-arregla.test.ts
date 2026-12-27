@@ -3,7 +3,7 @@
 // adentro. Bitácora: docs/pruebas/2026-12-13-b-por-lo-que-se-arregla.md.
 import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { SECCIONES, barraDe, seccionDe } from '../apps/paila/ui/src/secciones'
+import { ARREGLAR, solapaDe } from '../apps/paila/ui/src/marco'
 import { NAV_GROUPS, NAV_TOP, PAGINA_DE_TRABAJO, alIrATrabajo } from '../apps/paila/ui/src/nav'
 import { PAGINA, TITULO } from '../apps/paila/ui/src/Estado.lista'
 import { pestanaNombresDe, tomarPestanaNombres } from '../apps/paila/ui/src/albumsPestana'
@@ -13,12 +13,11 @@ const src = (f: string) => fs.readFileSync(UI + f, 'utf8')
 
 describe('Ordenar va por lo que se arregla', () => {
   it('por partes: Duplicados · Nombres y tags · Géneros · Tapas · Carpetas · Espacio, sin una parte de internet', () => {
-    const b = barraDe(SECCIONES.find((s) => s.id === 'ordenar')!, false)
-    expect(b.todo).toBe('ordenar') // «Ordenar todo» sigue arriba y lo hace todo de una
-    expect(b.partes.map((p) => p.page)).toEqual(['dups', 'tidy', 'generos', 'albums', 'organize', 'space'])
+    expect(ARREGLAR[0].map((p) => p.page)).toEqual(['ordenar']) // «Ordenar todo» sigue arriba y lo hace todo de una
+    expect(ARREGLAR[1].map((p) => p.page)).toEqual(['dups', 'tidy', 'generos', 'albums', 'organize', 'space', 'silencios'])
     const nombre = (page: string) => [...NAV_TOP, ...NAV_GROUPS.flatMap((g) => g.items)].find((i) => i.page === page)!.label
     expect(['dups', 'tidy', 'generos', 'albums', 'organize', 'space'].map(nombre)).toEqual(['Duplicados', 'Nombres y tags', 'Géneros', 'Tapas', 'Carpetas', 'Espacio'])
-    expect(seccionDe('generos')!.id).toBe('ordenar')
+    expect(solapaDe('generos')).toBe('arreglar')
   })
 
   it('la pantalla «Completar desde internet» ya no existe, ni sus secciones plegadas', () => {

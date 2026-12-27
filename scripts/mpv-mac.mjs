@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { esElCorrido } from './corrido.mjs'
 
 const raiz = path.resolve(import.meta.dirname, '..')
 export const DESTINO_MAC = path.join(raiz, 'apps', 'paila', 'recursos', 'mpv-mac')
@@ -76,4 +77,4 @@ async function main() {
   for (const arch of archs.length ? archs : ['arm64', 'x64']) console.log(`mpv para Mac (${arch}): ${await prepararMpvMac(arch)}.`)
 }
 
-if (import.meta.filename === path.resolve(process.argv[1] ?? '')) await main().catch((e) => { console.error(e.message); process.exit(1) })
+if (esElCorrido(import.meta.filename, 'mpv-mac.mjs')) await main().catch((e) => { console.error(e.message); process.exit(1) })

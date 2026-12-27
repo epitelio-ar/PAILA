@@ -12,7 +12,7 @@ const T = textos({
   anotar: { es: 'Opinar', en: 'Feedback' },
   anotarTip: { es: 'Anotá lo que te resultó raro o confuso, sin salir de PAILA (Ctrl+Mayús+N). Queda guardado en esta compu.', en: 'Note what felt odd or confusing without leaving PAILA (Ctrl+Shift+N). It stays saved on this computer.' },
   titulo: { es: '¿Qué te resultó raro o confuso?', en: 'What felt odd or confusing?' },
-  tip: { es: 'PAILA guarda tu texto con la hora, la pantalla, por dónde venías y una captura de la ventana. Queda en esta compu (Configuración → Notas de uso) y no se manda a ningún lado.', en: 'PAILA saves your text with the time, the screen, where you came from and a screenshot of the window. It stays on this computer (Settings → Usage notes) and is not sent anywhere.' },
+  tip: { es: 'PAILA guarda tu texto con la hora, la pantalla, por dónde venías y una captura de la ventana. Queda en esta compu (Configuración → Avanzado) y no se manda a ningún lado.', en: 'PAILA saves your text with the time, the screen, where you came from and a screenshot of the window. It stays on this computer (Settings → Advanced) and is not sent anywhere.' },
   pista: { es: 'Contalo como se te ocurra: no hace falta decir dónde estabas, PAILA ya lo anota.', en: "Say it however it comes: you don't need to say where you were, PAILA already notes it." },
   placeholder: { es: 'Por ejemplo: no entendí qué hace este botón…', en: "For example: I didn't get what this button does…" },
   guardar: { es: 'Guardar (Ctrl+Enter)', en: 'Save (Ctrl+Enter)' },

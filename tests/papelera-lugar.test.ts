@@ -92,6 +92,15 @@ describe('la papelera no ocupa el lugar de antes', () => {
 })
 
 describe('si la base no acepta lo movido, el archivo vuelve a su lugar', () => {
+  it('también si solo cambiaban las mayúsculas del nombre', async () => {
+    tone('Prueba/may.mp3', 560)
+    await lib.scan()
+    const r = await runMovesAsync(lib.db, [{ kind: 'mover', op: 'organizar', rootId: raiz(), fileId: idDe('Prueba/may.mp3'), src: 'Prueba/may.mp3', dst: 'Prueba/MAY.mp3', data: null }],
+      { rootPath, annotate: () => { throw Object.assign(new Error('UNIQUE constraint failed: files.root_id, files.rel_path'), { code: 'ERR_SQLITE_ERROR' }) } })
+    expect(r.failed.length).toBe(1)
+    const hay = fs.readdirSync(path.join(M(), 'Prueba')).filter((f) => /^may\.mp3$/i.test(f)), abiertas = lib.db.prepare('SELECT COUNT(*) AS n FROM op_journal WHERE recovered_at IS NULL').get()
+    expect([hay, abiertas]).toEqual([['may.mp3'], { n: 0 }])
+  })
   it('disco y base no quedan distintos', async () => {
     tone('Prueba/a.mp3', 550)
     await lib.scan()

@@ -6,6 +6,12 @@ import type { DetalleRastro, FaltaQueVuelve, ListaRastro, ResultadoRastro } from
 /** Un tema que terminó en NAPIA: llegó bien, llegó trucho o no estaba. */
 export interface UltimoNapiaVista { artist: string; title: string; estado: 'llego' | 'trucho' | 'noEsta'; frase: string }
 
+/**
+ * Dónde queda lo que NAPIA baja: `bandeja` (su carpeta la vigila la Bandeja: espera ahí hasta «Pasar a tu Música»), `musica` (está
+ * adentro de tu música y nadie la vigila: PAILA lo suma al escanear) o `afuera` (queda en esa carpeta). Lo decide core/llegada.ts.
+ */
+export type DestinoLlegada = 'bandeja' | 'musica' | 'afuera'
+
 /** En qué anda NAPIA, visto desde PAILA. */
 export interface EstadoNapia {
   /** NAPIA está abierta (escribió hace poco). */
@@ -23,8 +29,13 @@ export interface EstadoNapia {
   falta: 'sockseek' | 'cuenta' | 'carpeta' | null
   ultimos: UltimoNapiaVista[]
   /** Cómo terminó la última lista. */
-  /** `carpeta`: donde quedó lo que bajó esa lista (para ir a verlo en la Bandeja), si existe. */
-  fin: { lista: string; bajados: number; noConseguidos: number; hora: number; cortada: boolean; carpeta?: string | null } | null
+  /**
+   * `carpeta`: donde quedó lo que bajó esa lista (para ir a verlo), si existe. `donde`: qué pasa con lo que llegó ahí, para decirlo
+   * y para que el clic lleve al lugar que corresponde. `carpetaNapia`: la carpeta donde NAPIA guarda todo. Sale de dónde están esos
+   * archivos y de si ya son temas (core/llegada-fin.ts). Con `donde: 'musica'`: `sumando` true, PAILA lo está escaneando o por
+   * hacerlo sola; false, ya son temas de Tu música; `faltaEscanear`, no entraron y PAILA no lo va a hacer sola ahora.
+   */
+  fin: { lista: string; bajados: number; /** De los bajados, los que ya estaban y nunca se habían avisado. */ deAntes?: number; porCorte?: boolean; /** Quedaron en la Bandeja para que los escuches: no son bajados. */ paraEscuchar?: number; noConseguidos: number; hora: number; cortada: boolean; carpeta?: string | null; donde?: DestinoLlegada; carpetaNapia?: string | null; sumando?: boolean; faltaEscanear?: boolean; /** Quedó en un disco de tu música que no está conectado: se suma al volver. */ discoAfuera?: boolean } | null
   /** Un problema que frena a NAPIA (Soulseek no contesta, la cuenta, el router), en palabras. */
   problema?: string | null
   /** Temas que ya bajaron con la carpeta entera de un disco y falta revisar: todavía no cuentan en `hechos` ni en `bajados`. */
@@ -38,6 +49,8 @@ export interface LlegadaSonido { path: string; name: string; decision: string; f
 export interface ResumenSonido {
   /** Temas tuyos que suenan peor de lo que podrían (sin los reemplazados, los ignorados ni los que ya llegaron). */
   suenanMal: { n: number; ejemplos: EjemploSonido[] }
+  /** Temas que PAILA todavía no escuchó: mientras haya, «suenan mal» es «por ahora», y ninguno no quiere decir que esté todo bien. */
+  porEscuchar: number
   /** Los de tus listas (y los que les faltan a tus discos) que no tenés. */
   faltan: { n: number; /** los que se mandan a NAPIA (los demás no se pueden buscar así) */ van: number; ejemplos: EjemploSonido[] }
   llegaron: {
@@ -47,10 +60,14 @@ export interface ResumenSonido {
     apagadas: number
     /** Temas que no tenías (van a tu Música con "Pasar a tu Música"). */
     nuevos: number
+    /** Cuántos trae esa ventana: los nuevos y los que vienen con su disco (el disco no se parte). El número del botón de la Bandeja. */
+    pasan?: number
     /** Lo que no sirvió o hay que mirar a mano. */
     otros: LlegadaSonido[]
     /** Cuántos son en total (`otros` trae los primeros 12 para mostrar). */
     otrosN: number
+    /** De esos, cuántos no mejoran el tuyo, cuántos hay que mirar y cuántos no se pudieron revisar (los números de la Bandeja). */
+    noSirven?: number; mirar?: number; conError?: number
     /** Las copias mejores, con su frase (para ver qué entra). */
     mejores: LlegadaSonido[]
     /** Archivos esperando que la Bandeja los revise. */
@@ -60,6 +77,8 @@ export interface ResumenSonido {
   noSeMandan: { n: number; grupos: { motivo: string; temas: { key: string; artist: string; title: string }[] }[] }
   /** La carpeta que vigila la Bandeja (null: ninguna). */
   bandeja: string | null
+  /** Sin Bandeja: dónde queda lo que baje NAPIA (`musica`: baja adentro de tu música y aparece en Tu música, no en «Llegaron»). */
+  napiaBaja?: DestinoLlegada | null
 }
 
 /** `calidadAfuera`: lo de «Suenan mal» que PAILA no manda solo (no-se-manda.ts), a mano igual. */

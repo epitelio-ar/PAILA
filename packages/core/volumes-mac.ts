@@ -23,7 +23,8 @@ export function plistString(xml: string, key: string): string {
   return m ? m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim() : ''
 }
 
-// diskutil tarda ~50 ms: se guarda por disco montado (el número de dispositivo cambia si en ese lugar se monta otro disco)
+// diskutil tarda ~50 ms: se guarda por disco montado. El número de dispositivo no alcanza: macOS lo vuelve a usar, y otro disco con el
+// mismo nombre pasaba por el que se acababa de sacar (prueba en la Mac, 26/12). Poner o sacar un disco cambia la fecha de /Volumes: ahí se pregunta de nuevo.
 const cache = new Map<string, string>()
 
 /**
@@ -31,9 +32,11 @@ const cache = new Map<string, string>()
  * por su parte de datos (/System/Volumes/Data, donde están los archivos de la persona): la parte del sistema cambia con
  * las actualizaciones de macOS.
  */
-export function macSerialOf(mount: string, run: Diskutil = diskutil, data = '/System/Volumes/Data'): string {
+export function macSerialOf(mount: string, run: Diskutil = diskutil, data = '/System/Volumes/Data', volumes = '/Volumes'): string {
   const dev = fs.statSync(mount).dev
-  const key = `${mount}|${dev}`
+  let puestos = 0
+  if (mount !== '/') try { puestos = fs.statSync(volumes).mtimeMs } catch { /* sin /Volumes */ }
+  const key = `${mount}|${dev}|${puestos}`
   const hit = cache.get(key)
   if (hit) return hit
   const uuid = plistString(run(mount === '/' && fs.existsSync(data) ? data : mount), 'VolumeUUID').toUpperCase()
@@ -45,6 +48,16 @@ export function macSerialOf(mount: string, run: Diskutil = diskutil, data = '/Sy
 /** El nombre del disco: el de la carpeta en /Volumes, o el que dice diskutil para el de la Mac ("Macintosh HD"). */
 export function macLabelOf(mount: string, run: Diskutil = diskutil): string {
   return mount.startsWith('/Volumes/') ? path.posix.basename(mount) : plistString(run(mount), 'VolumeName')
+}
+
+/**
+ * El mismo nombre sin llamar a diskutil, para una pantalla que no puede esperar: el de la Mac es el del atajo a "/" que macOS deja
+ * en /Volumes. '' si no se sabe.
+ */
+export function nombreDelVolumen(mount: string, volumes = '/Volumes'): string {
+  if (mount.startsWith('/Volumes/')) return path.posix.basename(mount)
+  const esLaMac = (n: string) => { try { return fs.readlinkSync(path.join(volumes, n)) === '/' } catch { return false } }
+  try { return fs.readdirSync(volumes).find(esLaMac) ?? '' } catch { return '' }
 }
 
 /**

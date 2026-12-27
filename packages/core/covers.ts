@@ -179,7 +179,7 @@ export class Covers {
       if (!max || side(info) > side(max)) max = { width: info.width, height: info.height, trackId: t.id }
     }
     let folder: CoverProposal['folder'] = null, win: { width: number; height: number } | null = null
-    const first = g.tracks.map((t) => this.pathOf(t.id)).find(Boolean)
+    const first = (g.enSuCarpeta ?? g.tracks.map((t) => t.id)).map((id) => this.pathOf(id)).find(Boolean)
     if (g.ownFolder && first) {
       for (const n of FOLDER_NAMES) {
         const f = findFile(path.dirname(first), n)
@@ -191,7 +191,7 @@ export class Covers {
     return { min: without ? null : min, minAny: min, max, without, folder, win }
   }
 
-  /** Propuestas para todos los discos (con 2 temas o más): lee cómo están y busca lo que falta en internet. */
+  /** Propuestas para todos los discos (los de Tu música): lee cómo están y busca lo que falta en internet. */
   scan(onProgress: (p: Avance) => void, isCancelled: () => boolean): Promise<CoverProposal[]> {
     return conCorte(isCancelled, [this.caa, this.albums.sources], () => this.revisar(onProgress, isCancelled))
   }
@@ -200,7 +200,7 @@ export class Covers {
     // se suelta el proceso para que el pedido conteste, y después cada vuelta cede cuando pasaron ~30 ms
     const ceder = breather(30)
     await new Promise((r) => setImmediate(r))
-    const groups = albumGroups(this.db, 2)
+    const groups = albumGroups(this.db)
     await new Promise((r) => setImmediate(r))
     const mb = await this.albums.mbReleasesLuego(ceder)
     const out: CoverProposal[] = []
@@ -253,7 +253,7 @@ export class Covers {
 
   /** La tapa buena (JPG) que ya está en la carpeta del disco, guardada para usarla; null si no hay. */
   private fromFolder(g: AlbumGroup, l: ReturnType<Covers['local']>): Found | null {
-    const first = g.tracks.map((t) => this.pathOf(t.id)).find(Boolean)
+    const first = (g.enSuCarpeta ?? g.tracks.map((t) => t.id)).map((id) => this.pathOf(id)).find(Boolean)
     if (!l.folder || side(l.folder) < GOOD_SIDE || !first) return null
     const file = findFile(path.dirname(first), l.folder.name.toLowerCase())
     const bytes = file ? fs.readFileSync(file) : null
@@ -274,7 +274,7 @@ export class Covers {
     const embed = this.embedIds(g, bar, side(f)).length
     const windowsFolder = g.ownFolder && !!l.win && worse(l.win)
     const folderFile = g.ownFolder && (!l.folder || worse(l.folder) || windowsFolder)
-    const enCarpetas = (p: CoverProposal, have: { width: number; height: number } | null) => conCarpetas(p, g.tracks.map((t) => t.id), this.pathOf, this.store, T.igualOMejor(have?.width ?? 0, have?.height ?? 0))
+    const enCarpetas = (p: CoverProposal, have: { width: number; height: number } | null) => conCarpetas(p, g.enSuCarpeta ?? g.tracks.map((t) => t.id), this.pathOf, this.store, T.igualOMejor(have?.width ?? 0, have?.height ?? 0))
     // los temas ya llevan su tapa y no se tocan: la de la carpeta sale de ellos, nunca otra de internet (BAILAR O MORIR, 14/12; Eye In The Sky, 23/12). La que ya estaba en la carpeta (`fromFolder`) sigue
     if (!embed && folderFile && l.minAny && f.source !== T.carpeta(l.folder?.name ?? '')) {
       const files = g.tracks.filter((t) => !NO_EMBED.has(t.ext.toLowerCase())).map((t) => this.pathOf(t.id))
@@ -304,7 +304,7 @@ export class Covers {
   /** Suma las tapas de esos discos; `modos` por disco (shared/types/albums.ts, ModoTapa; «faltantes» no toca el cover.jpg). */
   stage(keys: string[], modos: Record<string, ModoTapa> = {}): { tracks: number; folders: number } {
     const want = new Set(keys)
-    const all = albumGroups(this.db, 2), groups = new Map(all.map((g) => [g.key + '\u0000' + g.dir, g]))
+    const all = albumGroups(this.db), groups = new Map(all.map((g) => [g.key + '\u0000' + g.dir, g]))
     // si Organizar lo movió después de buscar, el disco se encuentra por su clave (si hay uno solo con esa clave)
     const porClave = (k: string) => { const gs = all.filter((g) => g.key === k); return gs.length === 1 ? gs[0] : undefined }
     const items: { id: number; field: 'cover' | 'folderCover'; value: string }[] = []
@@ -331,7 +331,7 @@ export class Covers {
       for (const id of ids) items.push({ id, field: 'cover', value })
       if (modo === 'faltantes' || mime !== 'image/jpeg') continue // el cover.jpg tiene que ser un JPEG
       // en un disco doble, solo en las carpetas donde mejora lo que hay: nunca una peor sobre una mejor (revisión de E202)
-      if (p.folderFile) for (const id of carpetasQueMejoran(g.tracks.map((t) => t.id), this.pathOf, this.store, ref)) items.push({ id, field: 'folderCover', value })
+      if (p.folderFile) for (const id of carpetasQueMejoran(g.enSuCarpeta ?? g.tracks.map((t) => t.id), this.pathOf, this.store, ref)) items.push({ id, field: 'folderCover', value })
     }
     this.changes.stageMany(items)
     for (const p of done) p.staged = true // lo que ya se mandó no se vuelve a ofrecer (antes seguía diciendo "Proponer las N tildadas")

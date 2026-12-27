@@ -6,7 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { openDb, type Db } from '@paila/core/db'
-import { albumDisc, albumGroups, joinedNames, type AlbumGroup } from '@paila/core/albums'
+import { albumDisc, albumGroups, type AlbumGroup } from '@paila/core/albums'
+import { joinedNames } from '@paila/shared/discos'
 import { albumBase, catalogOf, decide, evaluate, pickCandidates, sameAlbum, searchName, titleKey } from '@paila/core/albumcheck'
 import { AlbumSources, type Edition, type Tracklist } from '@paila/core/albumsources'
 import { AlbumCheck } from '@paila/core/albumrun'
@@ -38,14 +39,14 @@ const group = (titles: (string | null)[], over: Partial<AlbumGroup> = {}): Album
 })
 
 describe('qué es un disco', () => {
-  it('agrupa por carpeta y álbum; deja afuera sueltos, sets, sample packs y álbumes genéricos', () => {
+  it('los discos de Tu música: con los sueltos que lo completan (el cover.jpg, solo en su carpeta) y sin sets, sample packs ni álbumes genéricos', () => {
     for (const t of ['Uno', 'Dos', 'Tres']) add(`Rock/La Renga/Detonador/${t}.mp3`, 'Detonador de sueños', t)
     for (const t of ['A', 'B', 'C']) add(`Rock/La Renga/Sueltos/${t}.mp3`, 'Detonador de sueños', t) // carpeta de sueltos
     for (const t of ['D', 'E', 'F']) add(`Rock/La Renga/Varios/${t}.mp3`, 'Álbum desconocido (03/05/2006 16:34:34)', t) // así quedó en El Bordo
     for (const t of ['G', 'H', 'I']) add(`Samples/Kit/${t}.wav`, 'Drum Kit', t, { kind: 'produccion' })
     for (const t of ['J', 'K', 'L']) add(`Sets/${t}.mp3`, 'Mis sets', `${t} set`, { duration: 3600 })
-    const gs = albumGroups(db, 3)
-    expect(gs.map((g) => [g.album, g.tracks.length, g.ownFolder])).toEqual([['Detonador de sueños', 3, true]])
+    const gs = albumGroups(db)
+    expect(gs.map((g) => [g.album, g.tracks.length, g.ownFolder, g.enSuCarpeta!.length])).toEqual([['Detonador de sueños', 6, true, 3]])
   })
 
   it('un disco doble en CD1/CD2 o "Volumen 1/2" es un solo disco', () => {
@@ -55,7 +56,7 @@ describe('qué es un disco', () => {
     expect(albumDisc('Cintas Magicas Vol 2')).toEqual({ base: 'Cintas Magicas Vol 2', disc: null }) // es otro disco
     for (const [i, t] of ['Uno', 'Dos'].entries()) add(`Soda/Ruido Blanco/CD1/${t}.mp3`, 'Ruido Blanco (CD 1)', t, { track: i + 1 })
     for (const [i, t] of ['Tres', 'Cuatro'].entries()) add(`Soda/Ruido Blanco/CD2/${t}.mp3`, 'Ruido Blanco (CD 2)', t, { track: i + 1 })
-    const [g] = albumGroups(db, 3)
+    const [g] = albumGroups(db)
     expect(g.album).toBe('Ruido Blanco')
     expect(g.dir).toBe('Soda/Ruido Blanco')
     expect(g.tracks.map((t) => [t.title, t.disc])).toEqual([['Uno', 1], ['Dos', 1], ['Tres', 2], ['Cuatro', 2]])
@@ -70,7 +71,7 @@ describe('qué es un disco', () => {
     for (const [i, t] of ['Yo caníbal', 'San Telmo', 'Etiqueta negra'].entries()) add(`Redondos/1993 - Lobo suelto - Cordero atado/Volumen 2/${t}.flac`, 'Lobo suelto/Cordero atado (CD 2)', t, { track: i + 1 })
     // "Nordpol / Südpol" sin números de disco: un solo disco con ese nombre
     for (const t of ['A', 'B', 'C']) add(`Electronica/Nordpol/${t}.mp3`, 'Nordpol / Südpol', t, { artist: 'Pantha du Prince' })
-    const gs = albumGroups(db, 3)
+    const gs = albumGroups(db)
     expect(gs.map((g) => [g.album, g.dir, g.ownFolder, g.tracks.map((t) => [t.title, t.disc])])).toEqual([
       ['Cordero atado', 'Redondos/1993 - Lobo suelto - Cordero atado/Volumen 2', true, [['Yo caníbal', null], ['San Telmo', null], ['Etiqueta negra', null]]],
       ['Lobo suelto', 'Redondos/1993 - Lobo suelto - Cordero atado/Volumen 1', true, [['Invocación', null], ['Susanita', null], ['Sushi', null]]],
@@ -84,7 +85,7 @@ describe('qué es un disco', () => {
     for (const t of ['D', 'E', 'F', 'G', 'H', 'I', 'J']) add(`DISCO CUMPLE/TRAP SET/${t}.mp3`, null, t, { artist: `Otro ${t}` })
     for (const t of ['Uno', 'Dos', 'Tres']) add(`Rock/Callejeros/${t}.mp3`, 'Señales', t, { artist: 'Callejeros' })
     for (const t of ['Cuatro', 'Cinco', 'Seis']) add(`Rock/Callejeros/${t}.mp3`, 'Presión', t, { artist: 'Callejeros' })
-    const gs = albumGroups(db, 3)
+    const gs = albumGroups(db)
     expect(gs.map((g) => [g.album, g.ownFolder, g.checkable])).toEqual([['Presión', false, true], ['Señales', false, true], ['POST MORTEM', false, false]])
   })
 })
@@ -203,7 +204,7 @@ describe('corrida supervisada: cada error, un test', () => {
   it('"TruenoTierra2" al lado de "Trueno Tierra" es el segundo disco del mismo álbum', () => {
     for (const [i, t] of ['Uno', 'Dos'].entries()) add(`Rock/La Renga/${t}.mp3`, 'Trueno Tierra', t, { track: i + 1 })
     for (const [i, t] of ['Tres', 'Cuatro'].entries()) add(`Rock/La Renga/${t}.mp3`, 'TruenoTierra2', t, { track: i + 1 })
-    const gs = albumGroups(db, 3)
+    const gs = albumGroups(db)
     expect(gs.map((g) => [g.album, g.tracks.map((t) => t.disc ?? 1)])).toEqual([['Trueno Tierra', [1, 1, 2, 2]]])
   })
 

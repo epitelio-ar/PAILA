@@ -55,7 +55,7 @@ describe('lo que bajó y no se pudo pasar a tu carpeta', () => {
     l.control.ver([t]); await l.control.vacio()
     expect([t.state, t.calidad?.estado, t.sinPasar, l.enCarpeta()]).toEqual(['bajado', 'buena', true, []])
     // en pantalla: sigue en curso (sin pasar), no «llegó»; PAILA no lo ve como llegado; y no cuenta como bajado
-    expect([contar([t]), haciendo([t]).pasando, ultimoDe(t)]).toEqual([{ curso: 1, espera: 0, revisar: 0, listo: 0, falta: 0 }, 1, null])
+    expect([contar([t]), haciendo([t]).pasando, ultimoDe(t)]).toEqual([{ curso: 1, espera: 0, revisar: 0, listo: 0, escuchar: 0, falta: 0 }, 1, null])
     expect(resumir([t])).toMatchObject({ bajados: 0, noSePudieron: 1 })
     soltar()
     l.control.ver([t]) // el aviso siguiente de sockseek

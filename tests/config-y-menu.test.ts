@@ -4,9 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BLOQUES, CATEGORIAS, bloquesDe, buscarAjustes, categoriaDe } from '../apps/paila/ui/src/cfg-categorias'
 import { CONFIG_SECCIONES } from '../apps/paila/ui/src/nav'
-import { HERRAMIENTAS, SECCIONES } from '../apps/paila/ui/src/secciones'
-import { ALTURA_BAJA, COLECCIONES, EN_LA_BARRA, TOPE_BARRA, renglonesDeLaBarra, vistaDeLaBarra } from '../apps/paila/ui/src/barraLateral'
-import { DESTINOS } from '../apps/paila/ui/src/llevarDestino'
+import { HERRAMIENTAS, HERRAMIENTAS_A_MANO } from '../apps/paila/ui/src/marco'
 
 const leer = (f: string) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')
 const ajustes = leer('apps/paila/ui/src/Settings.tsx')
@@ -86,39 +84,34 @@ describe('Configuración: el buscador lleva a la categoría correcta', () => {
   })
 })
 
-describe('el menú: un solo lugar para cada cosa y la barra entra sin scroll', () => {
-  const side = leer('apps/paila/ui/src/Sidebar.tsx')
-  it('en notebook (Herramientas plegada) ninguna barra pasa del tope, con la Vista de DJ prendida y con muchas playlists', () => {
-    const muchas = { djTools: true, playlists: 67, destinos: DESTINOS.length + 1 }
-    for (const s of SECCIONES) {
-      const v = vistaDeLaBarra(s.partes[0])
-      expect(renglonesDeLaBarra(v, muchas), s.id).toBeLessThanOrEqual(TOPE_BARRA)
-    }
-    expect(renglonesDeLaBarra(vistaDeLaBarra('settings'), muchas)).toBe(CATEGORIAS.length + 1)
-    expect(renglonesDeLaBarra(vistaDeLaBarra('library'), muchas)).toBe(2 + 1 + COLECCIONES.length + 1 + EN_LA_BARRA + 1)
-    // en una ventana grande Herramientas viene abierta: sus 4 renglones más
-    expect(renglonesDeLaBarra(vistaDeLaBarra('library'), { ...muchas, herramientas: true })).toBe(TOPE_BARRA + HERRAMIENTAS.length)
+describe('el menú: un solo lugar para cada cosa y el costado siempre igual', () => {
+  const side = leer('apps/paila/ui/src/Sidebar.tsx'), css = leer('apps/paila/ui/src/styles/ventana.css')
+  it('de fábrica el costado es corto: de las playlists se ve un renglón (y las fijadas), y las colecciones y las vistas guardadas vienen plegadas', () => {
+    // Temas, Discos, Artistas, Playlists, Escuchando y Colecciones · las herramientas y Todas (los dos rótulos, aparte)
+    expect(6 + HERRAMIENTAS_A_MANO.length + 1).toBeLessThanOrEqual(13) // el tope que ya tenía la barra (14/12)
+    expect(side.match(/className="side-rotulo"/g)).toHaveLength(2)
+    expect(side).toMatch(/localStorage\.getItem\(key\) === '1'/) // sin nada guardado, cerrado
+    expect(side.match(/<Plegable id="(\w+)"/g)).toEqual(['<Plegable id="colecciones"', '<Plegable id="vistas"'])
   })
-  it('Herramientas viene plegada de fábrica justo en la altura donde la barra se aprieta (layout.css)', () => {
-    expect(leer('apps/paila/ui/src/styles/layout.css')).toContain(`@media (max-height: ${ALTURA_BAJA}px)`)
-    expect(side).toMatch(/<Group id="herramientas"[^>]*cerradoDeFabrica=\{HERRAMIENTAS_PLEGADAS\(\)\}[^>]*abierto=\{HERRAMIENTAS\.includes\(p\.page\)\}/)
+  it('es el mismo en todas las pantallas: las partes de Arreglar, las categorías de Configuración y los destinos de Llevar van en su columna', () => {
+    expect(side).not.toMatch(/CATEGORIAS|DESTINOS|ARREGLAR/)
+    expect(leer('apps/paila/ui/src/App.tsx')).toMatch(/enArreglar \? <ColumnaArreglar [^>]*\/> : page === 'settings' \? <CategoriasColumna \/> : page === 'carry' \? <ColumnaLlevar /)
   })
-  it('Inicio, Historial, Papelera y las herramientas muestran tu biblioteca; Ordenar, Sonido y Playlists sus partes', () => {
-    for (const p of ['home', 'library', 'history', 'trash', 'tracklist', 'separar', 'stats', 'comprimidos'] as const) expect(vistaDeLaBarra(p).tipo, p).toBe('biblioteca')
-    for (const p of ['ordenar', 'dups', 'sonido', 'inbox', 'playlists', 'carry'] as const) expect(vistaDeLaBarra(p).tipo, p).toBe('partes')
-  })
-  it('las herramientas están una sola vez, en la barra lateral (el autor, 14/12: arriba parecían pestañas); se les sigue soltando temas', () => {
-    expect(side).toMatch(/HERRAMIENTAS\.map\(\(pg\) => \{ const it = ITEM\.get\(pg\); return it && item\(it\) \}\)/)
+  it('cada herramienta está una sola vez (a mano o en «Todas»); se les sigue soltando temas', () => {
+    expect(HERRAMIENTAS.filter((h) => HERRAMIENTAS_A_MANO.includes(h))).toEqual([])
+    expect(side).toMatch(/HERRAMIENTAS_A_MANO\.map\(\(pg\) => item\(ITEM\.get\(pg\)!/)
     expect(side).toMatch(/soltarParaSeparar\(JSON\.parse/)
-    expect(leer('apps/paila/ui/src/Pestanas.tsx')).not.toMatch(/HERRAMIENTAS/)
+    expect(leer('apps/paila/ui/src/Arriba.tsx')).not.toMatch(/HERRAMIENTAS/)
   })
-  it('sin «Escuchando» ni la ayuda larga ni los discos en la barra: están en el reproductor, en la ⓘ de la pestaña y abajo', () => {
-    expect(side).not.toMatch(/ITEM\.get\('escuchando'\)|side-seccion-ayuda|<DiscosPie/)
-    expect(leer('apps/paila/ui/src/App.tsx')).toMatch(/<DiscosPie enBarra/)
+  it('los discos no ocupan el costado: están en Configuración, y acá solo se avisa el que falta conectar', () => {
+    expect(side).not.toMatch(/<DiscosPie/)
+    expect(side).toMatch(/p\.roots\.filter\(\(r\) => !r\.available\)/)
+    expect(categoriaEnPantalla('musica')).toContain('<DiscosPie')
   })
-  it('el pie (Historial, Papelera, Configuración) queda fijo: la barra baja ya no lo arrastra con el scroll', () => {
-    const css = leer('apps/paila/ui/src/styles/layout.css')
-    const baja = css.slice(css.indexOf('@media (max-height: 760px)'))
-    expect(baja.slice(0, baja.indexOf('}\n}'))).not.toMatch(/\.side \{ overflow-y: auto/)
+  it('el pie (Historial, Papelera, Configuración) queda fijo: lo que se desliza es solo lo de arriba', () => {
+    expect(side.indexOf('className="side-foot"')).toBeGreaterThan(side.indexOf('</nav>'))
+    expect(css).toMatch(/\.side-scroll \{[^}]*overflow-y: auto|\.side-scroll \{[^}]*overflow: (hidden )?auto/)
+    expect(css).toMatch(/\.side-foot \{ flex: none/)
+    expect(css).not.toMatch(/\.side \{[^}]*overflow-y: auto/)
   })
 })

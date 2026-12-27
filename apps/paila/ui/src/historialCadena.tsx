@@ -46,3 +46,21 @@ export function AvisoCadena({ e, queHace }: { e: HistoryEntry; queHace: string }
 
 /** Lo que se agrega al resultado: cuántas tandas, las carpetas vacías que se sacaron y lo que no volvió (se borró para siempre). */
 export const extraResultado = (r: Pick<HistoryUndoResult, 'tandas' | 'carpetas' | 'borrados' | 'tapasSinCarpeta'>) => `${r.tandas && r.tandas > 1 ? X.tandas(r.tandas) : ''}${r.carpetas ? X.carpetas(r.carpetas) : ''}${noVolvieron(r)}`
+
+type Fallas = HistoryUndoResult['failed']
+/** ¿Algo no se pudo de verdad? Lo que la persona cambió después queda como lo dejó y no frena lo demás (la misma regla de core/history.ts). */
+export const frena = (f: Fallas) => f.some((x) => !x.tuyo)
+/** Lo único que quedó sin volver es lo que cambió la persona: ya no hay nada más para deshacer ahí. */
+export const soloLoTuyo = (f: Fallas) => f.length > 0 && !frena(f)
+
+/** Deshace las elegidas, de la más nueva a la más vieja. Si una no pudo con algo, las más viejas esperan (nada a medias). */
+export async function deshacerVarias(es: HistoryEntry[], una: (e: HistoryEntry) => Promise<HistoryUndoResult>) {
+  const out = { hechos: 0, borrados: 0, tapasSinCarpeta: 0, fallados: [] as Fallas }
+  for (const e of es) {
+    const r = await una(e)
+    out.hechos += r.renglones || r.done; out.fallados.push(...r.failed)
+    out.borrados += r.borrados ?? 0; out.tapasSinCarpeta += r.tapasSinCarpeta ?? 0
+    if (frena(r.failed)) break
+  }
+  return out
+}

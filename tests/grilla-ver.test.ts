@@ -14,7 +14,7 @@ import type { Track } from '@paila/shared/types'
 import { openDb } from '@paila/core/db'
 import { DjData } from '@paila/core/djdata'
 import { grillaParaVer } from '@paila/core/grillaver'
-import { gridPlan } from '@paila/core/gridrun'
+import { gridCandidates, gridPlan } from '@paila/core/gridrun'
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000
 
@@ -155,6 +155,11 @@ describe('la grilla que se ve, en el tiempo de PAILA (grillaParaVer)', () => {
       expect(pa.grilla!.tramos.map((s) => s.start)).toEqual([0.3, 2.7])
       expect(pa.cues.map((c) => c.t)).toEqual([15])
       expect(grillaParaVer(db, dj, 3)).toEqual({ grilla: null, cues: [] })
+      // uno de menos de 20 segundos no entra en ninguna tanda: se dice, en vez de ofrecer calcularla (quedaba en «Calculando…»)
+      db.prepare('UPDATE files SET duration = 15 WHERE id = 3').run()
+      expect(gridCandidates(db, [3])).toEqual([])
+      expect(grillaParaVer(db, dj, 3)).toEqual({ grilla: null, cues: [], corto: true })
+      db.prepare('UPDATE files SET duration = 200 WHERE id = 3').run()
       // «Calcular las que faltan» pide los de la colección Música: los mismos que cuenta «Sin grilla» (el de Para revisar no)
       expect(gridPlan(db, dj, [1, 2, 3], 'gpu').todo).toEqual([3])
     } finally { db.close() }

@@ -12,6 +12,8 @@ import { proponerReemplazos, sacarPropuestas, type Propuesta } from './propuesta
 import { fraseLlegada } from '@paila/shared/frases-calidad'
 import type { InboxResult } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
+import { sigueIgual } from './fecha-archivo'
+import { sinMirarMezcla } from './inbox-mezcla'
 
 const T = textos({
   yaNoEsta: { es: 'El archivo que llegó ya no está en la Bandeja', en: "The file that arrived isn't in the Inbox anymore" },
@@ -30,14 +32,16 @@ export function proponerDeLaBandeja(db: Db, flow: InboxFlow, carpeta: string | n
 }
 
 /** ¿El archivo que llegó sigue siendo el que se revisó y para ese tema? (Sin mirar el tema de la biblioteca: lo pudo cambiar este Aplicar.) */
-function sigueValiendo(db: Db, p: Propuesta): string | null {
+function sigueValiendo(db: Db, flow: InboxFlow, p: Propuesta): string | null {
   const archivo = p.dato.archivo ?? ''
   let st: fs.Stats
   try { st = fs.statSync(archivo) } catch { return T.yaNoEsta }
+  const noVa = flow.noSeToca(archivo) // una propuesta de antes: un tema de tu música no reemplaza a nada ni sale de su lugar
+  if (noVa) return noVa
   const r = db.prepare('SELECT size, mtime, result FROM inbox_items WHERE path = ?').get(archivo) as { size: number; mtime: number; result: string } | undefined
-  if (!r || r.size !== st.size || r.mtime !== Math.round(st.mtimeMs)) return T.cambio
+  if (!r || !sigueIgual(st, r)) return T.cambio
   const res = JSON.parse(r.result) as InboxResult
-  return res.decision === 'reemplazar' && res.match?.fileId === p.fileId ? null : T.cambio
+  return res.decision === 'reemplazar' && !sinMirarMezcla(res) && res.match?.fileId === p.fileId ? null : T.cambio
 }
 
 export interface ReemplazarDeps { db: Db; flow: InboxFlow; replacer: Replacer; wanted: Wanted; carpeta: () => string | null }
@@ -56,12 +60,12 @@ export async function aplicarReemplazos(d: ReemplazarDeps, props: Propuesta[], a
     if (isCancelled?.()) break
     avance?.({ done: i, total: props.length, current: p.rel, errors: out.failed.length })
     if (!carpeta) { out.failed.push({ p, error: T.sinBandeja }); continue }
-    const motivo = sigueValiendo(d.db, p)
+    const motivo = sigueValiendo(d.db, d.flow, p)
     if (motivo) { out.failed.push({ p, error: motivo }); continue }
     try {
       const r = await d.replacer.replace(p.fileId, p.dato.archivo!, { keepTags: true, keepCover: true, sameName: true, batch })
       out.tanda ??= r.replacementId
-      const usado = await d.flow.moveDone(carpeta, p.dato.archivo!, USED_DIR)
+      const usado = await d.flow.moveDone(carpeta, p.dato.archivo!, USED_DIR, undefined, true)
       d.wanted.replaced(p.fileId, r.replacementId, usado)
       sacarPropuestas(d.db, { ids: [p.id] })
       out.hechos++

@@ -7,9 +7,11 @@ import { transaction, type Db } from './db'
 import { kindFor, type Rule } from './collections'
 import { OpJournal, retenido, sinRevisar } from './journal'
 import { dejada } from './sin-terminar'
+import { sacarVacia } from './carpetas-creadas'
 import { checkOrThrow } from './ops/run'
 import type { CarpetaPapelera, HistoryEntry, PurgeResult, TrashFolder, TrashSummary, TrashUsage } from '@paila/shared/types'
 import { cant, idioma, textos } from '@paila/shared/idioma'
+import { motivoDePapelera } from '@paila/shared/motivo-papelera'
 
 // Lo que se muestra (Espacio → Papelera, Historial). Las carpetas de la papelera (_PAILA/papelera/…_tanda-3_…) no se traducen.
 const T = textos({
@@ -30,7 +32,7 @@ const T = textos({
   separado: { es: 'Acapella e instrumental que separaste (deshecho)', en: 'Acapella and instrumental you separated (undone)' },
   tapas: { es: 'Tapas que había puesto PAILA (deshecho)', en: 'Covers PAILA had added (undone)' },
   tapasCambiadas: { es: 'Tapas de carpeta (cover.jpg) que cambiaste o sacaste', en: 'Folder covers (cover.jpg) you changed or removed' },
-  respaldos: { es: 'Respaldos que mandaste a la papelera (se recuperan desde Configuración → Respaldos)', en: 'Backups you sent to the trash (they can be recovered from Settings → Backups)' },
+  respaldos: { es: 'Respaldos que mandaste a la papelera (se recuperan desde Configuración → Tu música)', en: 'Backups you sent to the trash (they can be recovered from Settings → Your music)' },
   noDentro: { es: 'no está dentro de la papelera de PAILA', en: "it isn't inside PAILA's trash" },
   noSeToco: { es: (m: string) => `No se tocó: ${m}`, en: (m: string) => `Not touched: ${m}` },
   sinTerminar: {
@@ -123,7 +125,7 @@ function folderDate(db: Db, rootId: number, root: string, trash: string, folder:
 function folderKind(db: Db, rootId: number, trash: string, folder: string): { kind: TrashFolderKind; label: string } {
   const p = `${trash}/${folder}/`
   const t = db.prepare(`SELECT MIN(t.reason) AS reason, COUNT(*) AS n FROM trash_log t JOIN files f ON f.id = t.file_id WHERE f.root_id = ? AND ${under('t.trash_rel')}`).get(rootId, p, p) as { reason: string | null; n: number }
-  if (t.n) return { kind: 'temas', label: T.temasMandaste(t.reason) }
+  if (t.n) return { kind: 'temas', label: T.temasMandaste(motivoDePapelera(t.reason)) }
   if (db.prepare(`SELECT 1 FROM replacements r JOIN files f ON f.id = r.file_id WHERE f.root_id = ? AND ${under('r.old_trash_rel')}`).get(rootId, p, p)) {
     return { kind: 'reemplazo', label: T.originalLargo }
   }
@@ -272,8 +274,7 @@ function pruneEmpty(dir: string): boolean {
   for (const e of entries) {
     if (e.isDirectory() && !e.isSymbolicLink()) { if (!pruneEmpty(path.join(dir, e.name))) empty = false } else empty = false
   }
-  if (empty) { try { fs.rmdirSync(dir) } catch { return false } }
-  return empty
+  return empty && sacarVacia(dir) === 'sacada'
 }
 
 // ---------- para el Historial ----------

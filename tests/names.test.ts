@@ -6,7 +6,7 @@ import {
 } from '@paila/core/names'
 import { ArtistSpelling, djMc, looksLikeLabel, mergeFeat, normalizeFeat, splitFeat, stripArtistFromTitle, stripChannel } from '@paila/core/artists'
 import { stripJunk } from '@paila/core/tagactions'
-import { setReason } from '@paila/core/sets'
+import { setReason } from '@paila/shared/sets'
 
 describe('limpiar el nombre del archivo antes de leerlo', () => {
   it('saca páginas de descarga, copias, "_mp3", corazones y corchetes que envuelven todo', () => {

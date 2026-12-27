@@ -12,7 +12,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { visible } from '../db'
 import { flagList } from '../better'
 import { ListMatcher, lowQuality, type LibTrack } from '../listmatch'
-import { setReason } from '../sets'
+import { setReason } from '@paila/shared/sets'
+import { COLUMNAS_CANALES } from '../identidad/mezcla'
 import type { Grade } from '../analysis/grade'
 import type { CopiaTuya, NapiaList, NotaMinima, YaTenes } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
@@ -22,7 +23,7 @@ const T = textos({
 })
 
 /** Un tema de la biblioteca de PAILA, con lo que dice su análisis (para reemplazarlo si está en mala calidad). */
-export interface TemaPaila extends LibTrack { effKbps?: number | null; clipEvents?: number | null; lufs?: number | null }
+export interface TemaPaila extends LibTrack { effKbps?: number | null; clipEvents?: number | null; lufs?: number | null; channels?: number | null; corr?: number | null }
 
 /** Los temas de la biblioteca de PAILA (música y "para revisar", sin sample packs), leídos de su base sin tocarla. */
 export function readPailaLibrary(dbFiles: string[]): TemaPaila[] | null {
@@ -32,7 +33,7 @@ export function readPailaLibrary(dbFiles: string[]): TemaPaila[] | null {
       const db = new DatabaseSync(f, { readOnly: true })
       try {
         const rows = db.prepare(
-          `SELECT f.id, f.rel_path AS rel, f.ext, f.artist, f.title, f.duration, a.grade, a.flags, a.eff_kbps AS effKbps, a.clip_events AS clipEvents, a.lufs, i.isrc
+          `SELECT f.id, f.rel_path AS rel, f.ext, f.artist, f.title, f.duration, a.grade, a.flags, a.eff_kbps AS effKbps, a.clip_events AS clipEvents, a.lufs, ${COLUMNAS_CANALES}, i.isrc
            FROM files f LEFT JOIN analysis a ON a.file_id = f.id LEFT JOIN file_isrc i ON i.file_id = f.id
            WHERE ${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar')`,
         ).all() as unknown as TemaPaila[]
@@ -56,6 +57,7 @@ export const notaParaTener = (nota: NotaMinima | null | undefined): Grade => (no
 /** La copia tuya que viene a reemplazarse (la misma forma que manda la lista «Faltan o suenan mal», core/wanted.ts). */
 export const copiaDe = (t: TemaPaila): CopiaTuya => ({
   nota: t.grade!, kbps: t.effKbps ?? null, que: T.que(t.ext.toUpperCase(), t.grade!), marcas: flagList(t.flags), recortes: t.clipEvents ?? null, lufs: t.lufs ?? null, duracion: t.duration,
+  canales: t.channels ?? null, parecido: t.corr ?? null,
 })
 
 /**

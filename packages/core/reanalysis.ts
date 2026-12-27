@@ -12,6 +12,7 @@ import type { RawAnalysis } from './analysis/analyze'
 import { PRECISE_FLAGS } from './precise'
 import { bpmForStyle, parseStyles, styleOf, type BpmStyle } from './analysis/bpmrange'
 import { transaction, visible, type Db } from './db'
+import { deEstaVersion } from './fecha-archivo'
 import { toAbs } from './files'
 import type { Library } from './library'
 import { ReadGuard } from './readguard'
@@ -50,7 +51,7 @@ const NEEDS_DJ = `(f.kind = 'musica' AND COALESCE(f.duration, 0) <= 1200 AND COA
  * Lo usa también core/insights.ts.
  */
 export const MISSING_QUALITY = `f.error IS NULL AND a.error IS NULL AND a.grade IS NOT NULL AND a.version >= ?1
-  AND a.src_size = f.size AND a.src_mtime = f.mtime AND f.kind != 'produccion' AND (COALESCE(a.quality_v, 1) < ?2 OR ${NEEDS_DJ})`
+  AND ${deEstaVersion('a', 'f', 'src_')} AND f.kind != 'produccion' AND (COALESCE(a.quality_v, 1) < ?2 OR ${NEEDS_DJ})`
 
 /** Cuántos temas esperan que se les vuelva a medir la calidad, o el BPM y el tono, con el motor nuevo. */
 export function pendingQuality(db: Db): number {

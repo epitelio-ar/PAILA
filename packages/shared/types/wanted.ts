@@ -3,6 +3,7 @@
 // exportación para NAPIA, pero la pantalla «Mejorar calidad» muestra solo lo que tenés (el autor, 09/12).
 import type { InboxMatch } from './quality'
 import type { NotaDesde } from '../nota-mala'
+import type { OtraMezcla } from '../canales'
 
 /** pendiente → pedido (se exportó) → llegó (la Bandeja lo encontró) → reemplazado; o ignorar. */
 export type WantedStatus = 'pendiente' | 'pedido' | 'llego' | 'reemplazado' | 'ignorar'
@@ -49,6 +50,9 @@ export interface WantedItem {
   flags?: string | null
   clipEvents?: number | null
   lufs?: number | null
+  /** Sus canales y cuánto se parecen, medidos: NAPIA no la cambia por otra mezcla. */
+  channels?: number | null
+  corr?: number | null
   /** Lo que es hoy, en castellano ("MP3 128 kbps · nota D"). */
   quality: string
   /** Lo que conviene conseguir ("FLAC (calidad CD) o MP3 320 kbps"). */
@@ -94,6 +98,8 @@ export interface InboxCheck {
   warnings: string[]
   /** De qué es cada aviso, en el mismo orden (para la etiqueta de la pantalla). Sin el dato (revisado antes del 14/12): otro master. */
   warningKinds?: InboxAviso[]
+  /** Es otra mezcla que la tuya (una mono y la otra estéreo…): no se propone, se mira. null: nada lo dice; sin el dato: se revisó antes de mirarlo. */
+  mezcla?: OtraMezcla | null
 }
 
 /** De qué es un aviso de la Bandeja: otro master (cambia el volumen) o la duración (el mismo audio, unos segundos más o menos). */
@@ -120,6 +126,8 @@ export interface InboxResult {
   idiomas?: Record<'es' | 'en', InboxMotivo>
   /** No se pudo leer a tiempo (el archivo o el disco dejó de responder): vale un rato y después se vuelve a revisar solo. */
   aDestiempo?: boolean
+  /** Parece una copia exacta de un tema tuyo y no se pudo comprobar en el disco que sea otro archivo (core/mismo-archivo.ts): se muestra para mirar y no se toca. */
+  copiaExacta?: boolean
 }
 /** Lo que se lee de un archivo de la Bandeja, en un idioma. */
 export interface InboxMotivo { why: string; problems: string[]; warnings: string[] }
@@ -144,8 +152,8 @@ export interface InboxWatchState {
 }
 
 export interface InboxPlanItem { path: string; name: string; fileId: number; rel: string; newRel: string; oldGrade: string | null; newGrade: string; inRekordbox: boolean; warnings: string[] }
-/** La simulación de "Reemplazar todos": qué se reemplaza y qué va a `no-sirvió/` (nada se hace hasta confirmar). */
-export interface InboxPlan { replace: InboxPlanItem[]; reject: { path: string; name: string; reason: string }[]; rekordbox: number }
+/** La simulación de "Reemplazar todos": qué se reemplaza y qué va a `no-sirvió/` (nada se hace hasta confirmar). `reject.fileId`: la tuya, por la que se aparta (sin eso, se aparta por lo que es). */
+export interface InboxPlan { replace: InboxPlanItem[]; reject: { path: string; name: string; reason: string; fileId?: number }[]; rekordbox: number }
 export interface InboxApplyResult { replaced: number; rejected: number; failed: { name: string; error: string }[] }
 /**
  * La vista previa de "Pasar a tu Música" (core/inboxadd.ts): los temas de la Bandeja que no tenías y adónde irían

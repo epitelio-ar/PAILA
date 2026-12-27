@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { separarNotice } from './licencias-separar'
+import { esElCorrido } from './corrido.mjs'
 
 // se corre desde la raíz del repositorio (npm run licencias, npm test)
 const ROOT = process.cwd()
@@ -332,7 +333,7 @@ ${dev.map(row).join('\n')}
 }
 
 // npm run licencias: escribe los dos archivos.
-if (process.argv[1] && /licencias/.test(path.basename(process.argv[1]))) {
+if (esElCorrido(import.meta.filename, 'licencias.ts')) {
   const list = packages()
   fs.writeFileSync(AVISOS, avisos(list).replace(/\n/g, '\r\n'))
   fs.writeFileSync(REPORTE, reporte(list))

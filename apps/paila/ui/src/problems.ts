@@ -12,7 +12,7 @@ import { T as TG } from './grilla.textos'
 export { GRADES, GRADE_SCORE, hasFlag, type ProblemKey }
 
 const T = textos({
-  fakeLosslessL: { es: 'Falsos sin pérdida', en: 'Fake lossless' },
+  fakeLosslessL: { es: 'Parecen falsos sin pérdida', en: 'Look like fake lossless' },
   asRecordedL: { es: 'Suenan como fueron grabados', en: 'Sound as recorded' },
   asRecordedH: { es: 'No llegan hasta arriba de todo, pero sin ningún rastro de MP3: los agudos bajan de a poco (vinilos, cintas, masters viejos o nuevos) o se cortan donde lo dice el disco (los sacó un programa para CD, o los tags dicen que salieron sin pérdida de su fuente oficial). PAILA los da por buenos (B): no hace falta hacer nada.', en: "They don't reach the very top, but there's no trace of MP3: the highs fade out gradually (vinyl, tapes, old or new masters) or cut off where the disc itself does (ripped with a CD program, or the tags say they came lossless from their official source). PAILA counts them as good (B): there's nothing to do." },
   mp3likeL: { es: 'Pueden venir de un MP3', en: 'May come from an MP3' },

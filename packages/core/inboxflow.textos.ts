@@ -93,6 +93,11 @@ export const T = textos({
     en: (porTag: boolean, name: string, ojo: string) => `From the ${porTag ? 'tag' : 'file name'} and the length it looks like «${name}», but there was no way to compare how it sounds: listen and compare before you replace it.${ojo ? ` Careful: ${ojo}` : ''}`,
   },
   mismo: { es: (name: string, problemas: string) => `Es el mismo audio que «${name}». ${problemas}`, en: (name: string, problemas: string) => `It's the same audio as «${name}». ${problemas}` },
+  /** El mismo tema con otra mezcla: ni «mejor» ni «no sirve». `mezcla`: qué cambia (shared/canales.ts); `otros`: lo demás que se vio. */
+  otraMezcla: {
+    es: (name: string, mezcla: string, otros: string) => `Suena como «${name}». ${mezcla}. Escuchalos antes de reemplazar.${otros ? ` ${otros}` : ''}`,
+    en: (name: string, mezcla: string, otros: string) => `It sounds like «${name}». ${mezcla}. Listen to them before you replace it.${otros ? ` ${otros}` : ''}`,
+  },
   seParece: { es: (name: string) => `Se parece a «${name}»: escuchalo antes de hacer nada.`, en: (name: string) => `It looks like «${name}»: listen to it before you do anything.` },
   cambio: { es: 'Cambió desde la vista previa: revisalo de nuevo', en: 'It changed since the preview: check it again' },
 })

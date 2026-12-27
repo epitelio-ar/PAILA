@@ -2,12 +2,13 @@
 // vez que la biblioteca pasa de BIG_LIBRARY temas; con bibliotecas chicas no existe.
 import { Worker } from 'node:worker_threads'
 import type { TableQuery } from '@paila/shared/tableview'
+import type { ArtistaEnLista, DiscoEnLista, Pagina, PedidoPagina } from '@paila/shared/discos'
 import type { TableLoad } from './tableindex'
 import { textos } from '@paila/shared/idioma'
 
 const T = textos({ cerrada: { es: 'La tabla se cerró', en: 'The table closed' } })
 
-type Req = { op: 'load' } | { op: 'query'; q: TableQuery; from: number } | { op: 'rows'; ids: number[] }
+type Req = { op: 'load' } | { op: 'query'; q: TableQuery; from: number } | { op: 'rows'; ids: number[] } | { op: 'discos' } | { op: 'artistas' } | { op: 'pagina'; p: PedidoPagina }
 export type TableRequest = { seq: number } & Req
 
 export class TableServer {
@@ -54,6 +55,12 @@ export class TableServer {
   query(q: TableQuery, from = 0) { return this.call<{ ids: number[]; rows: unknown[][] }>({ op: 'query', q, from }) }
   /** Las filas de estos temas (arreglos en el orden de TRACK_FIELDS). */
   rows(ids: number[]) { return this.call<unknown[][]>({ op: 'rows', ids }) }
+
+  /** Los discos y los artistas de la Música, para sus grillas (shared/discos.ts). */
+  discos() { return this.call<DiscoEnLista[]>({ op: 'discos' }) }
+  artistas() { return this.call<ArtistaEnLista[]>({ op: 'artistas' }) }
+  /** Un disco o un artista, con sus temas. */
+  pagina(p: PedidoPagina) { return this.call<Pagina>({ op: 'pagina', p }) }
 
   /** Cierra el hilo (la biblioteca volvió a ser chica, o se cierra la app). */
   async close() {

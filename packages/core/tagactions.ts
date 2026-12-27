@@ -3,6 +3,7 @@
 import type { TagField } from './tagio'
 import type { Origen } from './confianza'
 import { tr } from '@paila/shared/idioma'
+import { esLoQueQuedaEnDisco } from './nombre-en-disco'
 
 /** El patrón tiene un %campo% que no existe (se ve en la pantalla de acciones de tags). */
 const campoDesconocido = (k: string) => tr({ es: `Campo desconocido en el patrón: %${k}%`, en: `Unknown field in the pattern: %${k}%` })
@@ -94,18 +95,29 @@ export function mojibakeAction(tracks: TrackLike[], fields: TagField[]): Proposa
   return fields.flatMap((f) => mapField(tracks, f, fixMojibake))
 }
 
-const YT_JUNK = [
+/** El mismo ruido sin paréntesis, al final: "LOBA Official Video". */
+const RUIDO_SUELTO = /\s+(?:official\s+(?:music\s+)?(?:video|audio)|(?:video|audio)\s+oficial)\s*$/gi
+/** Ruido de YouTube y de las páginas de descarga: no dice nada del tema (ni qué versión es). */
+const RUIDO = [
   /\s*[[(]\s*(official\s*)?((?:4k|hd|hq)\s*)?(music\s*)?(lyric(s)?\s*)?(video|videoclip|audio|visuali[sz]er|clip)(\s*oficial)?(\s*(?:hd|hq|4k))?\s*[\])]/gi,
   // "(Full Album)" no es basura: avisa que el archivo es un disco entero
-  /\s*[[(]\s*(video\s*oficial|videoclip\s*oficial|audio\s*oficial|letra|lyrics?|hd|hq|4k|1080p|720p|(4k\s*)?remaster(ed)?(\s*\d{4})?)(\s*(?:hd|hq|4k))?\s*[\])]/gi,
+  /\s*[[(]\s*(video\s*oficial|videoclip\s*oficial|audio\s*oficial|letra|lyrics?|hd|hq|4k|1080p|720p)(\s*(?:hd|hq|4k))?\s*[\])]/gi,
   /\s*[[(]\s*www\.[^\])]+[\])]/gi,
   /\s*-?\s*\bwww\.[\w.-]+\.\w{2,}\b/gi,
+  RUIDO_SUELTO,
+]
+const YT_JUNK = [
+  ...RUIDO,
+  /\s*[[(]\s*(4k\s*)?remaster(ed)?(\s*\d{4})?(\s*(?:hd|hq|4k))?\s*[\])]/gi, // sobra casi siempre, pero dice qué versión es: tidy-distingue.ts lo cuida
   /\s*[[(]\s*[\w-]{11}\s*[\])]\s*$/g, // id de YouTube al final
   /\s*\[[^[\]]*\b(?:records|recordings|music)\]\s*$/gi, // sello al final: "[La Menace Records]", "[Sudbeat Music]"
-  /\s+(?:official\s+(?:music\s+)?(?:video|audio)|(?:video|audio)\s+oficial)\s*$/gi, // sin paréntesis: "LOBA Official Video"
+  RUIDO_SUELTO, // otra vez: recién ahora puede haber quedado al final
   /(?:\s+#\p{L}[\p{L}\p{N}_]*)+\s*$/gu, // hashtags al final ("#flowbr #elturko"); "#11" o "#Ysya2020 Vol. 6" quedan
   /\s+-[A-Z]{2,}\d{2,}-?\s*$/g, // n.º de catálogo: "Magalenha -BEAU003-"
 ]
+
+/** Saca solo el ruido, sin tocar lo que puede decir qué versión es ("(Remastered 1996)", el sello). */
+export const sinRuido = (s: string): string => RUIDO.reduce((t, re) => t.replace(re, ' '), s).replace(/\s{2,}/g, ' ').trim()
 
 /** Saca la basura de un texto (YouTube, sitios de descarga). `keepSpaces` deja los espacios dobles (sirven para leer nombres de archivo). */
 export function stripJunk(s: string, keepSpaces = false): string {
@@ -182,7 +194,8 @@ export function fileNameToTags(tracks: TrackLike[], pattern: string): Proposal[]
   for (const t of tracks) {
     const p = parsePattern(t.rel, pattern)
     if (!p) continue
-    for (const [f, v] of Object.entries(p) as [TagField, string][]) if (!same(get(t, f), v)) out.push({ id: t.id, field: f, value: v })
+    // el nombre del archivo no puede llevar todo: "AC_DC - Tema.mp3" no le saca la barra al tag "AC/DC" (core/nombre-en-disco.ts)
+    for (const [f, v] of Object.entries(p) as [TagField, string][]) if (!same(get(t, f), v) && !esLoQueQuedaEnDisco(v, get(t, f))) out.push({ id: t.id, field: f, value: v })
   }
   return out
 }

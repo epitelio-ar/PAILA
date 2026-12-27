@@ -4,7 +4,7 @@
 // - Discogs: con la clave de cada persona (la de su aplicación, Consumer Key + Secret, o su código personal); 60 pedidos por minuto.
 // - AcoustID: en online/acoustid.ts (con la clave de aplicación y, desde 2027, la personal; reconoce por la huella acústica).
 // Solo se manda el artista, el título y la duración (o la huella acústica): nunca rutas ni nada del usuario.
-import { Polite, type FetchFn, realFetch } from './http'
+import { ERR, Polite, type FetchFn, realFetch } from './http'
 import { discogsName, plainPunct, type ArtistHit, type CreditPart, type RecHit } from './hits'
 import { fold } from '../names'
 import { agenteActual } from './agente'
@@ -115,6 +115,8 @@ function recHit(r: MbRec): RecHit {
   }
 }
 
+/** Los códigos de error de Deezer que importan: se pasó el cupo de pedidos (50 cada 5 s) y «no hay datos». */
+const CUPO = 4, SIN_DATOS = 800
 interface DzTrack { id?: number; title: string; duration?: number; artist?: { name: string }; album?: { title?: string; record_type?: string } }
 export class Deezer {
   readonly http: Polite
@@ -142,10 +144,14 @@ export class Deezer {
 
   /**
    * El tema exacto que tiene ese ISRC (el código único de cada grabación), o null si Deezer no lo tiene. Sin clave:
-   * `track/isrc:<código>`. Sirve para "Traer una lista": un tema de un CSV de Spotify pasa a ser un tema de Deezer.
+   * `track/isrc:<código>`. Sirve para "Traer una lista" (un tema de un CSV de Spotify pasa a ser un tema de Deezer), para
+   * «Disco, año y pista» (core/mb-codigo.ts) y como evidencia de los nombres oficiales (core/official-codigo.ts).
+   * Deezer contesta los errores con un 200: «no data» (código 800) es que no lo tiene; cualquier otro (el 4, «Quota limit
+   * exceeded») es que no se pudo preguntar, y tira: no se guarda como «no lo conoce».
    */
   async byIsrc(isrc: string): Promise<RecHit | null> {
-    const t = await this.http.json<DzTrack & { error?: { message?: string } }>(`https://api.deezer.com/2.0/track/isrc:${enc(isrc)}`)
+    const t = await this.http.json<DzTrack & { error?: { message?: string; code?: number } }>(`https://api.deezer.com/2.0/track/isrc:${enc(isrc)}`)
+    if (t.error && t.error.code !== SIN_DATOS) throw new Error(t.error.code === CUPO ? ERR.despacio('Deezer') : `Deezer: ${t.error.message ?? 'error'}`)
     if (t.error || !t.title) return null
     return { source: 'deezer', ...(t.id != null ? { id: String(t.id) } : {}), title: plainPunct(t.title), length: t.duration ?? null, credit: [{ name: plainPunct(t.artist?.name ?? ''), join: '' }] }
   }

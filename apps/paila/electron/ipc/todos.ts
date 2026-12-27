@@ -1,7 +1,7 @@
 // Todos los pedidos de la ventana de PAILA, registrados en orden: un `register…` por área (cada una en su archivo de esta
 // carpeta). Lo llama main.ts cuando la base y los servicios ya están; salió de ahí para que main.ts no crezca.
-import { Menu, dialog } from 'electron'
-import { abrirNapiaLabel, macMenu } from '@paila/shared/menumac'
+import { BrowserWindow, Menu, dialog } from 'electron'
+import { abrirNapiaLabel, configuracionLabel, macMenu } from '@paila/shared/menumac'
 import { pasarTextosAlIdioma } from '@paila/core/textosidioma'
 import type { ErrorLog } from '@paila/core/errorlog'
 import { abrirNapia } from '../abrirnapia'
@@ -51,6 +51,14 @@ export interface ParaRegistrar {
 }
 
 /** Registra todos los pedidos. Devuelve lo que main.ts tiene que cerrar al salir. */
+/** «Configuración…» del menú de Mac (Cmd+coma): trae la ventana y va a esa pantalla (la escucha `useIrA`, ui/src/atajos.ts). */
+const irAConfiguracion = () => {
+  const w = BrowserWindow.getAllWindows()[0]
+  if (!w) return
+  if (w.isMinimized()) w.restore()
+  void w.webContents.executeJavaScript("window.dispatchEvent(new CustomEvent('paila:ir-a', { detail: 'settings' })); 0").catch(() => { /* la ventana se está cerrando */ })
+}
+
 export function registrarPedidos(ctx: Ctx, o: ParaRegistrar): { gridEngine: GridEngine; stopBitPerfect: () => Promise<void> } {
   const lib = ctx.lib
   registerLibrary(ctx)
@@ -62,7 +70,7 @@ export function registrarPedidos(ctx: Ctx, o: ParaRegistrar): { gridEngine: Grid
   })
   // en Mac, el menú de arriba (Edición para copiar y pegar, Salir) con "Abrir NAPIA": no hay acceso directo como en Windows.
   // Va después de registerIdioma, para salir en el idioma elegido (si se cambia, se ve al volver a abrir PAILA)
-  if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate(macMenu('PAILA', { label: abrirNapiaLabel(), click: () => { abrirNapia().catch((e: Error) => dialog.showErrorBox('NAPIA', e.message)) } }) as never))
+  if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate(macMenu('PAILA', { label: abrirNapiaLabel(), click: () => { abrirNapia().catch((e: Error) => dialog.showErrorBox('NAPIA', e.message)) } }, { label: configuracionLabel(), click: irAConfiguracion }) as never))
   registerTags(ctx)
   registerPlaylists(ctx)
   registerCleanup(ctx)

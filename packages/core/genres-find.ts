@@ -3,6 +3,8 @@
 // puso no se toca. Usa la forma de escribir que ya tiene la biblioteca ("Drum & Bass" si así lo tenés) y, si los otros
 // temas del mismo disco ya tienen un género parejo, propone ese. Además arma "misma cosa, escrita distinto" ("rock" → "Rock").
 import { loose } from './names'
+import { soloPorElCodigo } from './mb-codigo'
+import type { MbResult } from './musicbrainz'
 import { realAlbum } from './albums'
 import { visible, type Db } from './db'
 import { OnlineCache } from './online/http'
@@ -61,7 +63,8 @@ export function genreReport(db: Db, rows: NameRow[], level: GenreLevel = 'biblio
     ...(db.prepare("SELECT file_id AS id FROM pending_changes WHERE field = 'genre'").all() as { id: number }[]).map((r) => r.id),
   ])
   const mbQ = db.prepare("SELECT result FROM mb_lookup WHERE file_id = ? AND status = 'ok'")
-  const mbGenre = (id: number) => { const r = mbQ.get(id) as { result: string } | undefined; try { return r ? (JSON.parse(r.result) as { genre?: string | null }).genre ?? null : null } catch { return null } }
+  // lo que solo encontró el código de grabación no cuenta acá: sin código no estaría, y no puede cambiar la sugerencia de otro tema
+  const mbGenre = (id: number) => { const r = mbQ.get(id) as { result: string } | undefined; try { const g = r ? JSON.parse(r.result) as Pick<MbResult, 'genre' | 'soloCodigo' | 'codigo'> : null; return g && !soloPorElCodigo(g) ? g.genre ?? null : null } catch { return null } }
 
   // cómo escribe la biblioteca cada género: la forma más usada ("Drum & Bass" le gana a "Drum n Bass" si es la tuya)
   const uses = new Map<string, number>()

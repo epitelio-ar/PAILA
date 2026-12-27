@@ -18,7 +18,7 @@ describe('Espacio y ZIP/RAR: «ya está en lo que vas a aplicar» es lo que apli
     expect([...r.enLista].sort()).toEqual(['1|a/nota.txt', '1|a/roto.tmp', '1|a/video.mp4']) // los tres siguen tildados en la pantalla
     expect([...r.elegidas].sort()).toEqual(['1|a/nota.txt', '1|a/video.mp4'])
     expect(r.elegidas.size).toBe(loQueAplicaLaBarra(lista).length)
-    expect(montar({ pending: lista }).dice()).toContain('Para aplicar: 2')
+    expect(montar({ pending: lista }).dice()).toContain('2 cambios para aplicar')
   })
   it('los restos de Organizar sin tildar no cuentan ni como «en la lista»; cada tipo va por su lado', () => {
     const lista = [ruta(1, 'limpieza', 'a/x.nfo', { sinTildar: true }), ruta(2, 'comprimido', 'a/disco.zip'), ruta(3, 'limpieza', 'a/y.tmp')]

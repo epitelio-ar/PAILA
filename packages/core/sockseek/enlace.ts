@@ -7,14 +7,30 @@ import path from 'node:path'
 
 export interface FinLista {
   lista: string
+  /** De los `bajados`, cuántos ya estaban en la carpeta y nunca se habían avisado (de-antes.ts). `porCorte`: llegaron antes de que se cortara de golpe. */
+  deAntes?: number
+  porCorte?: boolean
   /** Cuándo terminó (ms): PAILA avisa una sola vez por cada fin. */
   hora: number
   bajados: number
-  /** Lo que no se consiguió (no estaba en Soulseek, no se pudo bajar o solo llegó trucho). */
+  /** Los que quedaron en la Bandeja para que los escuches (otra mezcla que la tuya): no son bajados. Sin el dato, ninguno. */
+  paraEscuchar?: number
+  /** Los que nadie tenía: PAILA los anota «No está en Soulseek» (fines.ts, finDe). Para decir cuántos no se consiguieron, `sinConseguir`. */
   noConseguidos: { artist: string; title: string }[]
+  /** Cuántos no se consiguieron, por lo que sea: la misma cuenta que muestra NAPIA (napia-en-curso.ts, noConseguidosDe). Una NAPIA de antes no la manda. */
+  sinConseguir?: number
+  /** Su entrada en el Historial de NAPIA: con varias listas que terminaron juntas, de ahí se cuentan los temas (fines.ts, contarFines). Una NAPIA de antes no la manda. */
+  entrada?: string
   /** Quedó sin terminar: la cortaste o se frenó sola (la conexión, la cuenta). */
   cortada: boolean
+  /** La carpeta donde quedó lo que bajó esa lista (una NAPIA de antes no la manda: PAILA la deduce de la carpeta de NAPIA, core/llegada-fin.ts). */
+  carpeta?: string
 }
+
+/** Los que nadie tenía, sin los renglones mal escritos: no frenan a los demás. */
+export const nadieLosTenia = (f: Pick<FinLista, 'noConseguidos'>): FinLista['noConseguidos'] => (Array.isArray(f.noConseguidos) ? f.noConseguidos : []).filter((p) => typeof p?.artist === 'string' && typeof p.title === 'string')
+/** Cuántos no se consiguieron, para decirlo. Lo usan la franja y el aviso de Windows de PAILA: hasta el 26/12 cada uno contaba por su lado (3 y 1). */
+export const cuantosSinConseguir = (f: Pick<FinLista, 'noConseguidos' | 'sinConseguir'>): number => (typeof f.sinConseguir === 'number' ? f.sinConseguir : nadieLosTenia(f).length)
 
 export interface EnlaceNapia {
   /** Cuándo lo escribió NAPIA (ms). Si NAPIA se cerró de golpe, el archivo queda viejo: ver `vigente`. */
@@ -56,7 +72,9 @@ export interface EnlaceNapia {
 export type FaltaNapia = 'sockseek' | 'cuenta' | 'carpeta'
 /** Un tema que terminó: llegó bien, llegó trucho (con lo que es en realidad, en palabras) o no estaba en Soulseek. */
 /** `otraCopia`: llegó bien, pero la primera copia era trucha y NAPIA consiguió otra. */
-export interface UltimoNapia { artist: string; title: string; estado: 'llego' | 'trucho' | 'noEsta'; es?: string | null; otraCopia?: boolean }
+/** `escuchar`: con `llego`, quedó en la Bandeja para que lo escuches (`es` dice por qué). */
+/** `apartada`: no era trucha, pero mide otra mezcla que la tuya (`es` dice cuál). Va como `trucho` para una PAILA de antes. */
+export interface UltimoNapia { artist: string; title: string; estado: 'llego' | 'trucho' | 'noEsta'; es?: string | null; otraCopia?: boolean; apartada?: boolean; escuchar?: boolean }
 
 export const ARCHIVO_ENLACE = 'para-paila.json'
 /** NAPIA lo reescribe cada 2 s mientras está abierta: más viejo que esto, NAPIA ya no está bajando. */

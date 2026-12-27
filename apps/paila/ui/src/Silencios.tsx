@@ -6,6 +6,7 @@ import { pausarReproductor } from './pausarReproductor'
 import type { TrimPlan, TrimProposal } from '@paila/shared/types'
 import { Boton, Cabecera, Info, Rico } from '@paila/diseno'
 import { cant, num, textos } from '@paila/shared/idioma'
+import { LUGAR } from '@paila/shared/lugares'
 import { Icon } from './icons'
 import { JobPanel, useJob } from './jobs'
 import { n } from './format'
@@ -18,11 +19,11 @@ const s = (x: number) => `${num(Math.round(x * 10) / 10)} s`
 const mmss = (x: number) => { const s = Math.round(x); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` } // redondear antes: 239,6 s daba «3:60»
 
 const T = textos({
-  titulo: { es: 'Recortar silencios', en: 'Trim silences' },
+  titulo: LUGAR.silencios,
   sub: { es: 'Que tus temas no tarden en arrancar ni queden callados al final.', en: "So your tracks don't take long to start or go quiet at the end." },
   intro: {
-    es: 'PAILA avisa los temas que tardan 2 s o más en sonar, o que quedan 5 s o más callados al final. Acá los recorta {que}, sin perder calidad y con los tags intactos {como}. Nada se escribe hasta que aplicás en la barra de arriba, y se puede deshacer. Los sample packs nunca se tocan, y en los temas con marcas de DJ se corta solo el final {dj}.',
-    en: 'PAILA flags tracks that take 2 s or more to start, or stay silent for 5 s or more at the end. Here it trims them {que}, without losing quality and with the tags untouched {como}. Nothing is written until you apply from the bar at the top, and it can be undone. Sample packs are never touched, and in tracks with DJ marks only the end is trimmed {dj}.',
+    es: 'PAILA avisa los temas que tardan 2 s o más en sonar, o que quedan 5 s o más callados al final. Acá los recorta {que}, sin perder calidad y con los tags intactos {como}. Nada se escribe hasta que aplicás, y se puede deshacer. Los sample packs nunca se tocan, y en los temas con marcas de DJ se corta solo el final {dj}.',
+    en: 'PAILA flags tracks that take 2 s or more to start, or stay silent for 5 s or more at the end. Here it trims them {que}, without losing quality and with the tags untouched {como}. Nothing is written until you apply, and it can be undone. Sample packs are never touched, and in tracks with DJ marks only the end is trimmed {dj}.',
   },
   que: {
     es: 'Se corta solo lo que no se oye: lo que está por debajo de −80 dB, como el silencio digital de un CD o el final mudo de un video. Lo que se oye, aunque sea un golpe suelto, no se toca; un ruido de fondo bajito (una cinta, un vinilo, el público de un vivo) tampoco. Queda un respiro: 0,3 s antes de que empiece a sonar y 1 s después de que termine, para que no arranque ni corte en seco.',
@@ -44,8 +45,8 @@ const T = textos({
   buscar: { es: 'Buscar dónde cortar', en: 'Find where to trim' },
   pasar: { es: (k: string) => `Sumar ${k} a lo que vas a aplicar`, en: (k: string) => `Add ${k} to what you are going to apply` },
   pasados: {
-    es: (k: number) => `Listo: sumaste ${cant(k, 'recorte', 'recortes')} a lo que vas a aplicar. Mirá la barra de arriba y aplicá; se puede deshacer desde el Historial.`,
-    en: (k: number) => `Done: you added ${cant(k, 'trim', 'trims')} to what you are going to apply. Check the bar at the top and apply; you can undo it from History.`,
+    es: (k: number) => `Listo: sumaste ${cant(k, 'recorte', 'recortes')} a lo que vas a aplicar. Revisalos y aplicá; se puede deshacer desde el Historial.`,
+    en: (k: number) => `Done: you added ${cant(k, 'trim', 'trims')} to what you are going to apply. Check them and apply; you can undo it from History.`,
   },
   nada: { es: 'No hay silencios para recortar.', en: 'There are no silences to trim.' },
   nadaPorque: { es: 'No hay silencios para recortar (los que tienen el aviso no se pueden cortar: mirá abajo por qué).', en: "There are no silences to trim (the flagged ones can't be trimmed: see why below)." },
@@ -125,7 +126,6 @@ export default function Silencios({ onStaged }: { onStaged: () => void }) {
 
   return (
     <div className="page">
-      {snip.audio}
       {/* la explicación, en «Cómo funciona» como en las demás pantallas (pasada de diseño, 13/12) */}
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<p className="muted small"><Rico texto={T.intro} partes={{ que: <Info tip={T.que} />, como: <Info tip={T.como} />, dj: <Info tip={T.dj} /> }} /></p>} />
       {job && <JobPanel job={job} unit={T.temas} onDismiss={() => window.paila.dismissJob('recortar')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('recortar')}>{T.cancelar}</Boton>}</JobPanel>}
@@ -161,6 +161,7 @@ export default function Silencios({ onStaged }: { onStaged: () => void }) {
           {showSkipped && <table className="simple small"><tbody>{plan.skipped.map((k) => <tr key={k.fileId}><td><TemaFicha id={k.fileId} title={k.rel}>{k.rel.split('/').pop()}</TemaFicha></td><td className="muted">{k.why}</td></tr>)}</tbody></table>}
         </div>
       )}
+      {snip.audio}
     </div>
   )
 }

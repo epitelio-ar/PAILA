@@ -6,6 +6,7 @@ import { visible, type Db } from './db'
 import { DEFAULT_RULE } from './organizer' // se usa al llamar: el ciclo con organizer.ts no molesta
 import { GRUPOS_ESTADO, type FilaEstado, type GrupoEstado, type OrganizeOptions } from '@paila/shared/types'
 import { guardarAjuste, hayAjuste, leerAjuste } from './datos/ajustes'
+import { soltarDejados } from './repetidos-dicho'
 import { isPlaceholder } from '@paila/shared/relleno'
 
 /** Los temas que la persona dejó como están en esa parte. */
@@ -25,6 +26,7 @@ export function dejarComoEsta(db: Db, grupo: GrupoEstado, ids: number[] | 'todos
     for (const id of ids) if (si) poner.run(id, grupo, at); else sacar.run(id, grupo)
     db.exec('COMMIT')
   } catch (e) { db.exec('ROLLBACK'); throw e }
+  if (grupo === 'repetidos' && si) soltarDejados(db, ids)
 }
 
 /**

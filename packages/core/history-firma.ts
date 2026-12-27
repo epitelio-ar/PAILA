@@ -2,7 +2,7 @@
 // los que apuntan), y no con cualquier escritura en la base. Antes era `total_changes()` + `data_version`: el análisis, las búsquedas
 // de tapas o el estado de la colección escribían cada pocos segundos y el Historial se rearmaba entero (0,2–0,7 s con la ventana
 // trabada) hasta 333 veces en un día (registros del autor del 17/12: los «cuelgues»). Lee los datos mismos, así que ve también lo
-// que escribe otro proceso (el análisis va aparte).
+// que escribe otro proceso (el análisis va aparte). Es solo lo de la base: los discos conectados y el idioma los suma core/history.ts.
 import type { Db } from './db'
 
 /** Las tablas que lee el armado del Historial (core/history*.ts y las fuentes de `HistoryDeps`). Las que no existen se saltean. */

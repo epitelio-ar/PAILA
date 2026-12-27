@@ -38,6 +38,8 @@ export interface MatchOptions {
   duration?: number | null
   /** Temas que se prefieren (pedidos): se comparan siempre, aunque el índice no los haya encontrado, y van primero. */
   prefer?: number[]
+  /** Temas que no se comparan nunca, ni pedidos: la fila del mismo archivo que se está mirando (core/mismo-archivo.ts). */
+  sin?: number[]
   /** Cuántos candidatos devolver como mucho (los mejores). */
   limit?: number
 }
@@ -80,8 +82,10 @@ export async function matchByPrint(db: Db, print: string | Uint32Array, opts: Ma
   const lib = await libraryPrints(db)
   const prefer = new Set(opts.prefer ?? [])
   const tried = new Map<number, number | null>() // tema → corrimiento que sugirió el índice (null = probar varios)
-  for (const hit of lib.index.query(fp).slice(0, 50)) tried.set(lib.index.ids[hit.b], hit.offset)
-  for (const id of prefer) if (!tried.has(id)) tried.set(id, null)
+  // lo que no va se saca antes de contar los 50: un archivo siempre es el que más se parece a sí mismo, y le sacaría el lugar a otro
+  const sin = new Set(opts.sin ?? [])
+  for (const hit of lib.index.query(fp).filter((h) => !sin.has(lib.index.ids[h.b])).slice(0, 50)) tried.set(lib.index.ids[hit.b], hit.offset)
+  for (const id of prefer) if (!tried.has(id) && !sin.has(id)) tried.set(id, null)
   const out: PrintCandidate[] = []
   for (const [id, offset] of tried) {
     const other = lib.fingerprint(id)

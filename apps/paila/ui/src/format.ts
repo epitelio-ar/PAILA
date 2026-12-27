@@ -7,6 +7,7 @@ export const n = (x: number) => num(x)
 export const SIN_SEGUNDOS: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }
 
 export function bytes(b: number): string {
+  if (!b) return '0 KB' // nada es nada: «0 archivos (1 KB)» (26/12)
   if (b >= 1e9) return `${num(b / 1e9, { maximumFractionDigits: 1 })} GB`
   if (b >= 1e6) return `${num(b / 1e6, { maximumFractionDigits: 1 })} MB`
   return `${Math.max(1, Math.round(b / 1e3))} KB`

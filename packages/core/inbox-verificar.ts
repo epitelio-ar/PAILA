@@ -2,12 +2,13 @@
 // real con la misma vara que NAPIA (better.ts), un FLAC falso o hecho de un archivo como el tuyo, la duración, daños y recortes.
 // Aparte de inboxflow.ts por su tope de renglones. Tests: tests/bandeja-vigilada.test.ts y tests/llego-no-sirve.test.ts.
 import type { CandidateInfo } from './replace'
-import type { InboxAviso, InboxCheck } from '@paila/shared/types'
+import type { DupItem, InboxAviso, InboxCheck, InboxResult } from '@paila/shared/types'
 import { beatsOnQuality, compararDuracion, flagList, gapsOverClean, saturaMas, type Copy } from './better'
 import { idioma } from '@paila/shared/idioma'
+import { MARCAS_FALSO } from '@paila/shared/trackinfo'
 import { P, T } from './inboxflow.textos'
 
-const FAKE = ['fake_lossless', 'maybe_transcoded', 'upscaled']
+const FAKE: readonly string[] = [...MARCAS_FALSO, 'upscaled']
 /** Tolerancias de la verificación (plan aprobado el 20/10). La duración y los recortes, en core/better.ts (los comparte NAPIA). */
 const MASTER_DB = 2
 /**
@@ -81,3 +82,9 @@ export function hechoDelTuyo(c: InboxCheck) {
   if (!c.oldGrade || !c.problemsEs?.some((p) => p.startsWith(P.hechoDelTuyo(0).es.slice(0, 40)))) return
   c.newGrade = c.oldGrade; c.newLabel = T.hechoDelTuyoEtiqueta
 }
+
+/** Un archivo que llegó, como copia de Duplicados (`id`: su lugar en la lista), para elegir entre dos para el mismo tema. */
+export const candidateItem = (id: number, r: InboxResult): DupItem => ({
+  id, rel: r.name, ext: r.ext, size: r.size, kbps: r.kbps, duration: r.duration, grade: r.check?.newGrade ?? null, kind: 'musica',
+  tagged: !!(r.artist && r.title), artist: r.artist, title: r.title, playlists: [], ...r.sound,
+})

@@ -10,12 +10,15 @@ import { grade } from './analysis/grade'
 import { isLossless } from './queue'
 import type { AnalysisRunner } from './analysis/pool'
 import { transplantTags } from './tagio'
-import { moveNoClobber, sacarTemporal, trashBatch } from './safefs'
+import { fileSha1 } from './ops/delta'
+import { mismaEntrada, moveNoClobber, sacarTemporal, trashBatch } from './safefs'
 import { anotarFalla } from './fallas'
 import { SinAvance } from './sinavance'
 import { fecha, purgedMsg } from './purge'
+import { mismoArchivo } from './mismo-archivo'
 import type { ReplaceOptions, ReplacementEntry } from '@paila/shared/types'
 import { textos, fecha as fechaIdioma } from '@paila/shared/idioma'
+import { fechaDeStat, versionDe, versionDeStat } from './fecha-archivo'
 
 /** Lo que se muestra cuando no se puede reemplazar o deshacer (en castellano, las fechas salen como antes: 20/10/2026). */
 const T = textos({
@@ -24,6 +27,14 @@ const T = textos({
   samplePacks: { es: 'Los sample packs no se reemplazan', en: "Sample packs aren't replaced" },
   sinDisco: { es: 'El disco no está conectado', en: "The drive isn't connected" },
   nuevoNoExiste: { es: 'El archivo nuevo no existe', en: "The new file doesn't exist" },
+  esElMismo: {
+    es: 'El archivo nuevo es el mismo que ya tenés en tu música: un tema no se reemplaza por sí mismo. No se tocó nada.',
+    en: "The new file is the very one you already have in your music: a track isn't replaced by itself. Nothing was touched.",
+  },
+  noSeSabe: {
+    es: 'No se pudo comprobar que el archivo nuevo y el que tenés sean dos archivos distintos: por las dudas, no se tocó nada.',
+    en: "Couldn't make sure the new file and the one you have are two different files: to be safe, nothing was touched.",
+  },
   actualNoEsta: { es: 'El archivo actual ya no está', en: 'The current file is gone' },
   yaExiste: { es: (n: string) => `Ya existe un archivo llamado ${n} en esa carpeta`, en: (n: string) => `There's already a file called ${n} in that folder` },
   copiaDistinta: { es: 'La copia del archivo nuevo no quedó igual: no se reemplazó', en: "The copy of the new file didn't come out the same: nothing was replaced" },
@@ -64,6 +75,8 @@ export interface CandidateInfo {
   flags: string[]; clipEvents: number | null
   /** La calidad real en kbps (1411 = CD): con la misma nota que el tuyo, es mejor solo si suena con más (core/better.ts). */
   effKbps?: number | null
+  /** Los canales del archivo y cuánto se parecen (1 = mono): para saber si es otra mezcla que la tuya (core/identidad/mezcla.ts). */
+  channels?: number | null; stereoCorr?: number | null
   /** El programa que lo armó ("LAME3.99r", "Lavf"): para elegir entre dos que llegaron para el mismo tema. */
   encoder?: string | null
   /** El espectro (128 puntos en dB, de 0 a 22 kHz): para ver si suma agudos donde el tema de la biblioteca corta. */
@@ -84,7 +97,7 @@ export async function describeCandidate(run: AnalysisRunner, ffprobe: string, ff
   const v = grade(info, raw, { names: [{ text: path.basename(file), from: 'archivo' }, ...[m.title, m.artist, m.album].filter((x): x is string => !!x).map((text) => ({ text, from: 'tags' as const }))], year: Number(m.year) || null })
   return {
     path: file, ext, codec: info.codec, kbps: info.kbps, sampleRate: info.sampleRate, bits: info.bits, duration: m.duration ?? null, size: fs.statSync(file).size,
-    grade: v.grade, label: v.is, says: v.says, why: v.why, lufs: raw.lufs, cutoff: raw.cutoff.cutoff, flags: v.flags, clipEvents: raw.clipEvents ?? null, effKbps: v.effKbps, encoder: raw.mp3?.encoder ?? null, spectrum: raw.cutoff.spectrum,
+    grade: v.grade, label: v.is, says: v.says, why: v.why, lufs: raw.lufs, cutoff: raw.cutoff.cutoff, flags: v.flags, clipEvents: raw.clipEvents ?? null, effKbps: v.effKbps, channels: info.channels, stereoCorr: raw.stereoCorr, encoder: raw.mp3?.encoder ?? null, spectrum: raw.cutoff.spectrum,
     artist: m.artist ?? null, title: m.title ?? null, album: m.album ?? null,
   }
 }
@@ -159,7 +172,7 @@ export function replacedSince(db: Db, since: string): Set<number> {
 }
 
 /** Cómo es un archivo ahora (tamaño y fecha), o null si no está. */
-const huellaDe = (p: string) => { try { const st = fs.statSync(p); return { size: st.size, mtime: st.mtimeMs } } catch { return null } }
+const huellaDe = versionDe
 /**
  * La copia nueva que un reemplazo no pudo sacar, anotada en el diario: null = no quedó ninguna; sin el dato (PAILA se cortó de
  * golpe) no se sabe, y lo que haya en ese lugar se toma por la copia a medio hacer.
@@ -184,6 +197,10 @@ export class Replacer {
     if (!fs.existsSync(candidate)) throw new Error(T.nuevoNoExiste)
     const oldRel = old.rel_path as string
     const oldAbs = path.join(root, ...oldRel.split('/'))
+    // barrera 3, antes de mover nada: el nuevo y el viejo son el mismo archivo en el disco (core/mismo-archivo.ts). Mandar el viejo a
+    // la papelera se llevaría también al nuevo: la única copia saldría de su lugar. Si no se puede saber, tampoco se toca.
+    const mismo = mismoArchivo(candidate, oldAbs)
+    if (mismo !== 'no') throw new Error(mismo === 'si' ? T.esElMismo : T.noSeSabe)
     const newExt = path.extname(candidate).slice(1).toLowerCase()
     const dirRel = path.posix.dirname(oldRel) === '.' ? '' : path.posix.dirname(oldRel)
     const baseName = opts.sameName ? path.posix.basename(oldRel, path.posix.extname(oldRel)) : path.basename(candidate, path.extname(candidate))
@@ -205,22 +222,24 @@ export class Replacer {
     // Diario antes de tocar nada: si se corta a mitad, al abrir PAILA vuelve el original a su lugar (core/recovery.ts).
     const jid = this.journal.begin({ op: 'reemplazo', rootId: old.root_id as number, fileId, src: oldRel, dst: newRel, data: { replacementId: id, oldRel, oldTrashRel, newRel } })
     try { moveNoClobber(oldAbs, oldTrashAbs) } catch (e) { this.journal.drop(jid); throw e } // el viejo se guarda, no se borra
+    let ajeno = false // apareció otro archivo en el lugar mientras tanto: no es de PAILA, no se pisa ni se saca
     try {
       fs.mkdirSync(path.dirname(newAbs), { recursive: true })
-      copyDurable(candidate, newAbs) // el archivo descargado queda donde estaba; la copia, escrita en el disco
+      try { copyDurable(candidate, newAbs, true) } catch (e) { ajeno = (e as NodeJS.ErrnoException).code === 'EEXIST'; throw ajeno ? new Error(T.yaExiste(path.basename(newRel)), { cause: e }) : e } // el archivo descargado queda donde estaba; la copia, escrita en el disco
       if (fs.statSync(newAbs).size !== candSize) throw new Error(T.copiaDistinta)
       if (opts.keepTags || opts.keepCover) await transplantTags(oldTrashAbs, newAbs, this.ffmpeg, { tags: opts.keepTags, cover: opts.keepCover }, {
         title: old.title as string | null, artist: old.artist as string | null, albumArtist: old.album_artist as string | null, album: old.album as string | null,
         track: old.track as string | null, year: old.year as string | null, genre: old.genre as string | null,
       })
       const m = await probe(this.ffprobe, newAbs)
+      const sha1 = await fileSha1(newAbs)
       const st = fs.statSync(newAbs)
       const keepTags = opts.keepTags
       this.journal.done(jid, () => {
         this.db.prepare(
           `UPDATE files SET rel_path = ?, size = ?, mtime = ?, ext = ?, codec = ?, sample_rate = ?, bits = ?, channels = ?, kbps = ?, duration = ?, error = NULL, probed_at = ?
            ${keepTags ? '' : ', artist = ?, album_artist = ?, title = ?, album = ?, track = ?, year = ?, genre = ?'} WHERE id = ?`,
-        ).run(newRel, st.size, Math.round(st.mtimeMs), newExt, m.codec ?? null, m.sampleRate ?? null, m.bits ?? null, m.channels ?? null, m.kbps ?? null, m.duration ?? null, new Date().toISOString(),
+        ).run(newRel, st.size, fechaDeStat(st), newExt, m.codec ?? null, m.sampleRate ?? null, m.bits ?? null, m.channels ?? null, m.kbps ?? null, m.duration ?? null, new Date().toISOString(),
           ...(keepTags ? [] : [m.artist ?? null, m.albumArtist ?? null, m.title ?? null, m.album ?? null, m.track ?? null, m.year ?? null, m.genre ?? null]), fileId)
         this.db.prepare('DELETE FROM analysis WHERE file_id = ?').run(fileId) // se vuelve a analizar solo
         // lo pendiente que se calculó con el audio viejo (volumen, recorte, marcas de Serato) ya no vale: se escribía sobre el
@@ -230,8 +249,9 @@ export class Replacer {
           this.db.prepare('DELETE FROM pending_changes WHERE file_id = ? AND field = ?').run(fileId, f)
           this.db.prepare('DELETE FROM pending_meta WHERE file_id = ? AND field = ?').run(fileId, f)
         }
+        // `quedo`: cómo quedó la copia, para saber después si la persona la cambió (core/deshacer-avisos.ts)
         this.db.prepare('INSERT INTO replacements (id, file_id, old_row, old_trash_rel, new_rel, created_at, batch) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .run(id, fileId, JSON.stringify(Object.fromEntries(COLS.map((c) => [c, old[c] ?? null]))), oldTrashRel, newRel, new Date().toISOString(), opts.batch ?? null)
+          .run(id, fileId, JSON.stringify({ ...Object.fromEntries(COLS.map((c) => [c, old[c] ?? null])), quedo: { ...versionDeStat(st), sha1 } }), oldTrashRel, newRel, new Date().toISOString(), opts.batch ?? null)
         // la grilla y los cues del archivo viejo no valen para el nuevo
         if (!opts.keepDj) dropStaleDj(this.db, id, fileId, { duration: old.duration as number | null, ext: String(old.ext ?? '').toLowerCase() }, { duration: m.duration ?? null, ext: newExt })
       })
@@ -239,7 +259,7 @@ export class Replacer {
     } catch (e) {
       // algo falló: se deshace todo lo hecho. Si algo no se deja (un programa colgado tiene tomada la copia nueva), el original vuelve
       // igual si su lugar está libre, y lo que falte lo termina la recuperación con la anotación abierta (core/recoverywatch.ts)
-      const sobra = sacarTemporal(newAbs, 'reemplazar') ? null : huellaDe(newAbs)
+      const sobra = ajeno || sacarTemporal(newAbs, 'reemplazar') ? null : huellaDe(newAbs)
       const quedaAbierta = () => { try { this.journal.dato(jid, 'sobra', sobra) } catch (e2) { anotarFalla('reemplazar: anotar qué copia quedó', e2) } }
       try { moveNoClobber(oldTrashAbs, oldAbs) } catch (e2) {
         anotarFalla('reemplazar: devolver el original a su lugar', e2)
@@ -291,7 +311,7 @@ export class Replacer {
     const followed = curRel !== r.newRel
     const curDir = path.posix.dirname(curRel) === '.' ? '' : path.posix.dirname(curRel) + '/'
     const target = followed ? curDir + path.posix.basename(curRel, path.posix.extname(curRel)) + path.posix.extname(oldRel) : oldRel
-    if (fs.existsSync(abs(target)) && target.toLowerCase() !== curRel.toLowerCase()) throw new Error(T.otroArchivo(target))
+    if (fs.existsSync(abs(target)) && !mismaEntrada(abs(target), abs(curRel))) throw new Error(T.otroArchivo(target))
     const newTrashRel = `_PAILA/papelera/${trashBatch(`reemplazo-${id}-deshecho`)}/${curRel}`
     const d: ReplaceUndoData = { replacementId: id, fileId: r.fileId, curRel, newTrashRel, oldTrashRel: r.oldTrashRel, target, row }
     const jid = this.journal.begin({ op: 'deshacer-reemplazo', rootId: f.root_id, fileId: r.fileId, src: curRel, dst: target, data: d })

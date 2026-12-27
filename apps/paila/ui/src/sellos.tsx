@@ -3,6 +3,7 @@
 // Cada uno tiene una versión corta (FALSO, ~128, un tilde…) para cuando la tabla no tiene lugar (columnasReparto.ts): nunca se corta por el borde.
 import { porQueFalsoSinPerdida } from '@paila/shared/frases-calidad'
 import type { Track } from '@paila/shared/types'
+import { MARCAS_FALSO } from '@paila/shared/trackinfo'
 import { textos } from '@paila/shared/idioma'
 import { hasFlag } from './problems'
 import { format } from './format'
@@ -34,7 +35,7 @@ const LOSSLESS = ['FLAC', 'WAV', 'AIFF', 'ALAC']
 
 /** El sello de un tema, o null si no hay nada que decir (la mayoría: MP3 de buena calidad). Con `corto` vacío, la versión corta es un tilde. */
 export function selloDe(t: Track): { texto: string; corto: string; tono: 'mal' | 'bien' | 'info'; ayuda: string } | null {
-  if (hasFlag(t, 'fake_lossless', 'maybe_transcoded')) return { texto: T.falso, corto: T.falsoCorto, tono: 'mal', ayuda: porQueFalsoSinPerdida() }
+  if (hasFlag(t, ...MARCAS_FALSO)) return { texto: T.falso, corto: T.falsoCorto, tono: 'mal', ayuda: porQueFalsoSinPerdida() }
   if (hasFlag(t, 'fake_hires')) return { texto: T.hiresTrucho, corto: T.hiresCorto, tono: 'mal', ayuda: T.hiresAyuda }
   // en un sin pérdida los kbps dependen de la música: no dicen nada de la calidad
   if (!LOSSLESS.includes(format(t)) && t.kbps != null && t.effKbps != null && t.effKbps < t.kbps * 0.85) return { texto: T.suena(Math.round(t.effKbps)), corto: `~${Math.round(t.effKbps)}`, tono: 'mal', ayuda: T.suenaAyuda(t.kbps, Math.round(t.effKbps)) }

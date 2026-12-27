@@ -5,8 +5,8 @@ import type { GrupoRastro } from '@paila/shared/types'
 export const T = textos({
   titulo: { es: '¿Dónde quedó cada tema?', en: 'Where did each track end up?' },
   tip: {
-    es: 'Lo que baja NAPIA pasa por varias manos: la Bandeja lo revisa, Ordenar lo mueve, Duplicados elige con cuál quedarse y Sonido reemplaza lo que suena peor. Acá se junta el recorrido de cada tema que llegó: dónde está hoy, a qué versión tuya reemplazó y si todavía se puede recuperar. Solo mira: no toca nada hasta que apretás Recuperar o Deshacer.',
-    en: "What NAPIA downloads goes through several hands: the Inbox checks it, Organize moves it, Duplicates picks which copy to keep and Sound replaces what sounds worse. Here the route of each track that arrived comes together: where it is today, which of your versions it replaced and whether that can still be recovered. It only looks: nothing is touched until you press Recover or Undo.",
+    es: 'Lo que baja NAPIA pasa por varias manos: la Bandeja lo revisa, «Ordenar todo» lo mueve, Duplicados elige con cuál quedarse y «Sonido de un vistazo» reemplaza lo que suena peor. Acá se junta el recorrido de cada tema que llegó: dónde está hoy, a qué versión tuya reemplazó y si todavía se puede recuperar. Solo mira: no toca nada hasta que apretás Recuperar o Deshacer.',
+    en: "What NAPIA downloads goes through several hands: the Inbox checks it, “Organize everything” moves it, Duplicates picks which copy to keep and “Sound at a glance” replaces what sounds worse. Here the route of each track that arrived comes together: where it is today, which of your versions it replaced and whether that can still be recovered. It only looks: nothing is touched until you press Recover or Undo.",
   },
   elegir: { es: 'Lista de NAPIA', en: 'NAPIA list' },
   todas: { es: 'Todas las listas juntas', en: 'All lists together' },
@@ -37,8 +37,8 @@ export const T = textos({
   g_noEsta: { es: 'Ya no está, y PAILA no lo movió', en: "It's gone, and PAILA didn't move it" },
   g_sinDisco: { es: 'No se puede saber: el disco no está conectado', en: "Can't tell: the drive isn't connected" },
   t_reemplazo: {
-    es: 'El tema que llegó está en tu Música, y por él una versión tuya fue a la papelera de PAILA: Duplicados se quedó con el nuevo, o Sonido y la Bandeja lo usaron para reemplazar el tuyo. Mientras no se vacíe la papelera, la tuya se puede recuperar.',
-    en: 'The track that arrived is in your Music, and because of it a version of yours went to PAILA\'s trash: Duplicates kept the new one, or Sound and the Inbox used it to replace yours. Until the trash is emptied, yours can be recovered.',
+    es: 'El tema que llegó está en tu Música, y por él una versión tuya fue a la papelera de PAILA: Duplicados se quedó con el nuevo, o lo usaste desde «Sonido de un vistazo» o la Bandeja para reemplazar el tuyo. Mientras no se vacíe la papelera, la tuya se puede recuperar.',
+    en: 'The track that arrived is in your Music, and because of it a version of yours went to PAILA\'s trash: Duplicates kept the new one, or “Sound at a glance” or the Inbox used it to replace yours. Until the trash is emptied, yours can be recovered.',
   },
   t_nuevo: { es: 'No lo tenías: entró a tu Música y no reemplazó nada.', en: "You didn't have it: it went into your Music and didn't replace anything." },
   t_ganoTuya: {

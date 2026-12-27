@@ -23,7 +23,8 @@ export const loQueAplicaLaBarra = (todos: PendingChange[], enOrdenar = false): P
  * Lo que se manda a aplicar o a descartar: cada renglón como la pantalla lo mostró, con su número y su huella. La app compara la
  * huella con la lista de ese momento y lo que cambió no lo toca (core/lista-vista.ts). Nunca se manda «todo» ni números sueltos.
  */
-export const vistosDe = (ps: Pick<PendingChange, 'id' | 'huella' | 'fileId' | 'rel'>[]): Visto[] => ps.map((p) => ({ id: p.id, huella: p.huella ?? '', fileId: p.fileId, rel: p.rel }))
+export const vistosDe = (ps: (Pick<PendingChange, 'id' | 'huella' | 'fileId' | 'rel'> & { field?: string; campo?: string })[]): Visto[] =>
+  ps.map((p) => { const field = p.field ?? p.campo; return { id: p.id, huella: p.huella ?? '', fileId: p.fileId, rel: p.rel, ...(field ? { field } : {}) } })
 
 /**
  * Lo que no es un tema (Espacio: 'limpieza'; ZIP/RAR: 'comprimido'), por «carpeta de música|ruta»: `enLista` es todo lo de ese tipo que
@@ -76,7 +77,7 @@ export function cuentaEntera(r: ApplyResult): CuentaDeAplicar | null {
   if (!c) return null
   // de las fallas de abajo, las que son de un renglón que falló (no las de «la lista cambió» ni las del mover que ya no va)
   const porTema = r.failed.length - (r.cambiaron ?? 0) - c.yaNoVan
-  return c.conSuTema + c.yaEstaban + c.yaNoVan + c.destildados + c.sinExplicar > 0 || c.fallaron !== porTema ? c : null
+  return c.conSuTema + c.yaEstaban + c.yaNoVan + c.destildados + c.sobraron + c.sinExplicar > 0 || c.fallaron !== porTema ? c : null
 }
 
 /**

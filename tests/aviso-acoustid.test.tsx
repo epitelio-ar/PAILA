@@ -17,7 +17,7 @@ const aviso = (que: QueAcoustid, usuario: string | null, ahora: number) =>
   texto(renderToStaticMarkup(<AvisoAcoustid antes que={que} falta={faltaClaveUsuario('app', usuario, ahora)} />))
 
 const PANTALLAS: { archivo: string; que: QueAcoustid; dice: RegExp }[] = [
-  { archivo: 'apps/paila/ui/src/DiscoAnioPista.tsx', que: 'nombre', dice: /solo por el nombre, no por cómo suena/ },
+  { archivo: 'apps/paila/ui/src/DiscoAnioPista.tsx', que: 'nombre', dice: /por el nombre y el código del archivo, no por cómo suena/ },
   { archivo: 'apps/paila/ui/src/Inbox.tsx', que: 'bandeja', dice: /solo por el nombre, no por cómo suenan/ },
 ]
 
@@ -29,7 +29,7 @@ describe.each(PANTALLAS)('el aviso de AcoustID en $archivo', ({ archivo, que, di
   it('después del corte, sin la clave personal: busca solo por el nombre y dice dónde cargarla', () => {
     const t = aviso(que, null, despues)
     expect(t).toMatch(dice)
-    expect(t).toContain('Configuración → Servicios de internet')
+    expect(t).toContain('Configuración → Internet')
   })
   it('antes del corte, sin la clave personal: el mismo aviso previo que Configuración', () => {
     const t = aviso(que, null, antes)

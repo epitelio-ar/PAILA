@@ -35,8 +35,8 @@ export const T = textos({
     en: 'A single folder with the tracks numbered in playlist order, plus the playlist file. This is the simplest way to put them on your phone.',
   },
   layoutD: {
-    es: 'Carpetas Artista/Álbum, como una biblioteca, armadas igual que en Organizar: lo que no tiene disco va a «Sueltos» y los compilados que tenés juntos, a «Varios Artistas». Los reproductores del celular las muestran ordenadas por artista y disco; la playlist va igual, en la carpeta de arriba.',
-    en: 'Artist/Album folders, like a library, built the same way as in Organize: tracks without an album go to "Sueltos" and compilations you keep together go to "Varios Artistas". Phone players show them sorted by artist and album; the playlist is included too, in the folder above.',
+    es: 'Carpetas Artista/Álbum, como una biblioteca, armadas igual que en Carpetas: lo que no tiene disco va a «Sueltos» y los compilados que tenés juntos, a «Varios Artistas». Los reproductores del celular las muestran ordenadas por artista y disco; la playlist va igual, en la carpeta de arriba.',
+    en: 'Artist/Album folders, like a library, built the same way as in Folders: tracks without an album go to "Sueltos" and compilations you keep together go to "Varios Artistas". Phone players show them sorted by artist and album; the playlist is included too, in the folder above.',
   },
   qChica: { es: 'Ocupa poco', en: 'Small size' },
   qNormal: { es: 'Buena', en: 'Good' },

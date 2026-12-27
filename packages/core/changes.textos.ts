@@ -3,6 +3,8 @@
 // Nada de esto se escribe en los archivos.
 import { textos } from '@paila/shared/idioma'
 
+const CAMPO_ES: Record<string, string> = { title: 'el título', artist: 'el artista', albumArtist: 'el artista del álbum', album: 'el álbum', track: 'la pista', year: 'el año', genre: 'el género' }
+
 export const T = textos({
   enUso: { es: 'Está abierto en otro programa (un reproductor, un editor): cerralo y probá de nuevo', en: 'It is open in another program (a player, an editor): close it and try again' },
   sinPermiso: { es: 'No se deja escribir: puede estar abierto en otro programa o ser de solo lectura', en: 'It cannot be written: it may be open in another program or read-only' },
@@ -30,6 +32,10 @@ export const T = textos({
   sePerdia: {
     es: (k: string) => `Al guardar se perdía ${k === 'year' ? 'el año' : `el campo ${k}`}: no se tocó el archivo`,
     en: (k: string) => `Saving would lose ${k === 'year' ? 'the year' : `the ${k} field`}: the file was not touched`,
+  },
+  otroLugar: {
+    es: (k: string) => `Este archivo guarda ${CAMPO_ES[k] ?? k} también en un lugar que PAILA no puede cambiar, y es el que leen los demás programas: no se tocó`,
+    en: (k: string) => `This file also keeps its ${k} somewhere PAILA can't change, and that's the one other programs read: it was not touched`,
   },
   /** Lo que se estaba haciendo, para "El sonido cambió al …". */
   guardar: { es: 'guardar', en: 'saving' },

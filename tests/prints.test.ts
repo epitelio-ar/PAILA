@@ -15,6 +15,7 @@ import { analyzeFile, analyzePrints } from '@paila/core/analysis/analyze'
 import { decodeFingerprint, fingerprintSimilarity } from '@paila/core/analysis/chromaprint'
 import type { AnalysisRunner } from '@paila/core/analysis/pool'
 import { MAX_TRIES } from '@paila/core/readguard'
+import { fechaDeStat } from '@paila/core/fecha-archivo' // la fecha se guarda entera (antes, con decimales en algunos lugares)
 
 // Se cuentan las decodificaciones de "Guardar" (pcmHash) sin cambiar lo que hacen.
 vi.mock('@paila/core/audiohash', async (orig) => {
@@ -65,7 +66,7 @@ describe('una sola lectura saca las dos huellas', () => {
       const p = prints(name), file = lib.trackPath(id(name))!
       expect(p.md5).toBe(await audiohash.pcmHash(ffmpeg, file))
       expect(p.size).toBe(fs.statSync(file).size)
-      expect(p.mtime).toBe(fs.statSync(file).mtimeMs)
+      expect(p.mtime).toBe(fechaDeStat(fs.statSync(file)))
       expect(p.prints_at).not.toBeNull()
     }
     expect(lib.pendingPrints()).toBe(0)
@@ -116,7 +117,7 @@ describe('guardar tags con la huella guardada', () => {
     expect(pcmHash).toHaveBeenCalledTimes(1)
     expect(readTags(file).title).toBe('Primera')
     // misma huella, ahora con el tamaño y la fecha nuevos
-    expect(prints('uno.flac')).toMatchObject({ md5, size: fs.statSync(file).size, mtime: fs.statSync(file).mtimeMs })
+    expect(prints('uno.flac')).toMatchObject({ md5, size: fs.statSync(file).size, mtime: fechaDeStat(fs.statSync(file)) })
     expect(lib.pendingAnalysis()).toBe(0)
 
     pcmHash.mockClear()
@@ -130,7 +131,7 @@ describe('guardar tags con la huella guardada', () => {
     const t = new Date(Date.now() - 60_000)
     fs.utimesSync(file, t, t) // otra fecha: la huella guardada ya no vale
     // PAILA ya lo volvió a mirar (si no, Aplicar no lo toca: tests/aplicar.test.ts), pero sin sacarle la huella de nuevo
-    lib.db.prepare('UPDATE files SET mtime = ? WHERE id = ?').run(fs.statSync(file).mtimeMs, id('dos.wav'))
+    lib.db.prepare('UPDATE files SET mtime = ? WHERE id = ?').run(fechaDeStat(fs.statSync(file)), id('dos.wav'))
     ch.stage([id('dos.wav')], 'title', 'Tocado por otro programa')
     expect((await ch.apply()).failed).toEqual([])
     expect(pcmHash).toHaveBeenCalledTimes(2)

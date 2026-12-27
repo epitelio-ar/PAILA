@@ -9,7 +9,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { abrirApp, type App } from './conducir'
+import { MARCADA } from './marco-app'
 import { copiaDeLaBase } from './captura.mjs'
+import { esElCorrido } from './corrido.mjs'
 
 /** Lo que alguien escribiría en Ctrl+K para cada pantalla, y la pantalla a la que tiene que llevar. */
 const NAV_PALABRAS: [string, string][] = [
@@ -168,7 +170,7 @@ async function main() {
       await app.tecla('k', { ctrl: true }); await espera(250)
       for (const c of nombre) await app.tecla(c)
       await espera(200); await app.tecla('Enter'); await espera(700)
-      const llego = await app.js<string | null>(`document.querySelector('.side-item.on[data-page], .side-ico-btn.on[data-page]')?.dataset.page ?? (document.querySelector('.side-item.on') ? 'biblioteca' : null)`)
+      const llego = await app.js<string | null>(MARCADA)
       const abierta = await app.js<boolean>(`!!document.querySelector('.palette')`)
       if (abierta) await app.tecla('Escape')
       ctrlK.push({ nombre, esperada, llego, ok: llego === esperada })
@@ -201,4 +203,4 @@ async function main() {
   }
 }
 
-if (process.argv[1] && /teclado(-[0-9a-f]+|-\d+)?\.m?[jt]s$/.test(process.argv[1])) await main()
+if (esElCorrido(import.meta.filename, 'teclado.ts')) await main()

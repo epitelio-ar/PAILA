@@ -20,7 +20,7 @@ import { logAdded, type AddData } from './inboxadd'
 import { recoverExtract } from './archive/extract'
 import { recoverArchiveTrash } from './archive/papelera'
 import { recoverStems } from './stems/separar'
-import { moveNoClobber, sacarTemporal, trashBatch } from './safefs'
+import { existsExact, moveNoClobber, sacarTemporal, trashBatch } from './safefs'
 import { Playlists } from './playlists'
 import type { Db } from './db'
 import { OP_KIND } from './ops/types'
@@ -28,6 +28,8 @@ import { sameFile } from './ops/checks'
 import { recoverCopy } from './ops/copy'
 import { recoverTags } from './recovery-tags'
 import { workDir } from './changes-file'
+import { sacarCreadas } from './restos'
+import { sacarVacia } from './carpetas-creadas'
 import type { RecoveryItem, RecoveryReport } from '@paila/shared/types'
 import { OP_NAME, T } from './recovery.textos'
 
@@ -43,16 +45,11 @@ export interface RecoveryDeps {
   inboxWork?: string
 }
 
-/** ¿Existe exactamente con ese nombre? (Windows no distingue mayúsculas: "a.mp3" y "A.mp3" serían el mismo archivo.) */
-function existsExact(p: string): boolean {
-  try { return fs.readdirSync(path.dirname(p)).includes(path.basename(p)) } catch { return false }
-}
-
-/** Saca carpetas vacías desde `dir` hacia arriba, sin pasar de `root`. Nunca algo con contenido. */
+/** Saca carpetas vacías desde `dir` hacia arriba, sin pasar de `root`. Nunca algo con contenido, ni un enlace. */
 function pruneEmpty(root: string, dir: string) {
   let cur = dir
   while (cur.length > root.length && cur.toLowerCase().startsWith(root.toLowerCase())) {
-    try { if (fs.readdirSync(cur).length) return; fs.rmdirSync(cur) } catch { return }
+    if (sacarVacia(cur) !== 'sacada') return
     cur = path.dirname(cur)
   }
 }
@@ -123,6 +120,7 @@ export async function recover(db: Db, deps: RecoveryDeps, opts: RecoverOpts = {}
     fallasDe(db).delete(e.id)
     try { out?.after?.() } catch { /* era solo limpieza */ } // sin `out`: el disco no está, se vuelve a mirar la próxima vez
   }
+  if (!live) try { sacarCreadas(db, deps.rootPath) } catch (err) { anotarFalla('sacar las carpetas vacías de un deshacer cortado', err) } // las que creó PAILA y ya nadie usa
   if (!live) try { cleanLeftovers(db, deps) } catch (err) { anotarFalla('limpiar lo que quedó de una corrida cortada', err) }
   return report(db, bootAt)
 }

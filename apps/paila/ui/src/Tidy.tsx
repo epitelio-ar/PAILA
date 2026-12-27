@@ -18,6 +18,7 @@ import { AvisoRekordbox } from './AvisoRekordbox'
 import { useAlCambiarCambios } from './hooks/useChanges'
 import { TemaFicha } from './ficha'
 import { FIELD, HandItem, fileOf } from './TidyMano'
+import { enTanda } from './tidyAceptar'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
@@ -130,9 +131,9 @@ export default function Tidy({ total = 0, onStaged, onGo, verOficial = 0 }: { to
       onStaged()
     } catch (e) { setHandMsg(clean(e)) } finally { setBusy(false) }
   }
-  /** Aceptar varios temas de una (todos o un grupo con el mismo motivo): los que chocarían con otro nombre quedan afuera. */
+  /** Aceptar varios temas de una (todos o un grupo con el mismo motivo): solo los que entran en tanda (tidyAceptar.ts). */
   const acceptMany = async (grupos: TidyReview[][]) => {
-    const ok = grupos.filter((xs) => !xs.some((x) => x.field === 'filename' && x.blocked))
+    const ok = enTanda(grupos)
     const items = ok.flatMap((xs) => xs.filter((x) => x.field !== 'extension').map((x) => ({ id: x.id, field: x.field, value: x.to.trim() }))).filter((x) => x.value)
     if (!items.length) return
     setBusy(true)
@@ -286,14 +287,14 @@ export default function Tidy({ total = 0, onStaged, onGo, verOficial = 0 }: { to
           {handMsg && <Aviso>{handMsg}</Aviso>}
           {r.kept > 0 && <p className="small muted">{T.dejaste(r.kept)}<button className="link" disabled={busy} onClick={() => keep([], true)}>{T.mostrar}</button></p>}
           <div className="tidy-hand-list">
-            {hand.length > 1 && <div className="row"><Boton size="sm" disabled={busy} onClick={() => acceptMany(hand)}>{T.aceptarTodos(hand.length)}</Boton></div>}
+            {enTanda(hand).length > 1 && <div className="row"><Boton size="sm" disabled={busy} onClick={() => acceptMany(hand)}>{T.aceptarTodos(enTanda(hand).length)}</Boton></div>}
             {hand.map((xs, i) => {
               const why = [...new Set(xs.map((x) => x.why))].join(' · ')
               const antes = i > 0 && [...new Set(hand[i - 1].map((x) => x.why))].join(' · ') === why
               if (antes) return <HandItem key={xs[0].id} items={xs} busy={busy} onAccept={accept} onKeep={(ys) => keep(ys)} />
               const grupo = hand.filter((g) => [...new Set(g.map((x) => x.why))].join(' · ') === why)
               return <Fragment key={xs[0].id}>
-                {grupo.length > 1 && grupo.length < hand.length && <div className="row small"><b>{why}</b><Boton variant="ghost" size="sm" disabled={busy} onClick={() => acceptMany(grupo)}>{T.aceptarGrupo(grupo.length)}</Boton></div>}
+                {enTanda(grupo).length > 1 && grupo.length < hand.length && <div className="row small"><b>{why}</b><Boton variant="ghost" size="sm" disabled={busy} onClick={() => acceptMany(grupo)}>{T.aceptarGrupo(enTanda(grupo).length)}</Boton></div>}
                 <HandItem items={xs} busy={busy} onAccept={accept} onKeep={(ys) => keep(ys)} />
               </Fragment>
             })}

@@ -38,10 +38,11 @@ describe('qué se puede deshacer al aplicar', () => {
       for (const t of [T.nadaSeTocaBorra, T.deshacerBorraTip, TB.aplicarBorraTip]) expect(t).toContain(frase)
     }
     expect(src('Ordenar.tsx')).toContain('<SeDeshace borra={borrar && aPapelera > 0} />')
-    expect(src('ChangesBar.tsx')).toContain('title={borrar && aPapelera > 0 ? T.aplicarBorraTip : T.aplicarTip}')
+    expect(src('AplicarAntes.tsx')).toContain('si = borrar && k > 0')
+    expect(src('AplicarAntes.tsx')).toContain('title={si ? B.aplicarBorraTip : B.aplicarTip}')
   })
   it('ningún texto de la app promete que no se deshace nada, ni que se deshace todo sin decir lo borrado', () => {
-    for (const f of ['Confirmar.tsx', 'Ordenar.textos.ts', 'ChangesBar.textos.ts', 'History.textos.ts', 'HistoryVolver.tsx', 'historialCadena.tsx']) {
+    for (const f of ['Confirmar.tsx', 'Ordenar.textos.ts', 'ChangesBar.textos.ts', 'Aplicar.textos.ts', 'History.textos.ts', 'HistoryVolver.tsx', 'historialCadena.tsx']) {
       expect(src(f), f).not.toMatch(/no se puede deshacer nada|nothing in this Apply can be undone/)
     }
     expect(T.ayuda).toContain('menos lo que borres definitivo')

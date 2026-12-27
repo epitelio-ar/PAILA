@@ -7,6 +7,7 @@
 // Nunca muestra los valores. Uso: node scripts/claves-ci.mjs   (con los secretos como variables de entorno)
 import fs from 'node:fs'
 import path from 'node:path'
+import { esElCorrido } from './corrido.mjs'
 
 const raiz = path.resolve(import.meta.dirname, '..')
 /** Cada clave de claves.local.json y el secreto de GitHub que la trae. */
@@ -25,4 +26,4 @@ function main() {
   console.log(`claves.local.json armado con: ${Object.keys(c).join(', ')}.`)
 }
 
-if (import.meta.filename === path.resolve(process.argv[1] ?? '')) main()
+if (esElCorrido(import.meta.filename, 'claves-ci.mjs')) main()

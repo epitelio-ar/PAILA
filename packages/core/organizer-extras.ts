@@ -24,17 +24,29 @@ const LYRICS_EXT = new Set(['lrc', 'txt'])
  * 24/10). Una letra que no es de ningún tema que se mueve no se toca.
  */
 function lyricsFor(rootPath: (rootId: number) => string | null, moves: PlannedMove[]): OrganizePlan['extras'] {
-  const out: OrganizePlan['extras'] = [], listed = new Map<string, string[]>()
+  // las letras de cada carpeta, por el nombre de su tema: buscarlas por tema en la lista entera era temas × archivos (con 6.000 temas
+  // sueltos en Descargas, 4,6 s de los 6,5 del plan; 27/12)
+  const out: OrganizePlan['extras'] = [], listed = new Map<string, Map<string, string[]>>(), ya = new Set<string>()
   const base = (rel: string) => path.posix.basename(rel, path.posix.extname(rel))
   for (const m of moves) {
     const dir = path.posix.dirname(m.from), root = rootPath(m.rootId), k = `${m.rootId}|${dir}`
     if (!root) continue
-    if (!listed.has(k)) { try { listed.set(k, fs.readdirSync(path.join(root, ...(dir === '.' ? [] : dir.split('/'))))) } catch { listed.set(k, []) } }
-    for (const n of listed.get(k)!) {
+    let letras = listed.get(k)
+    if (!letras) {
+      listed.set(k, letras = new Map())
+      let names: string[] = []
+      try { names = fs.readdirSync(path.join(root, ...(dir === '.' ? [] : dir.split('/')))) } catch { /* la carpeta no está */ }
+      for (const n of names) {
+        const ext = path.extname(n).slice(1)
+        if (!LYRICS_EXT.has(ext.toLowerCase())) continue
+        const tema = n.slice(0, n.length - ext.length - 1).toLowerCase(), l = letras.get(tema)
+        if (l) l.push(n); else letras.set(tema, [n])
+      }
+    }
+    for (const n of letras.get(base(m.from).toLowerCase()) ?? []) {
       const ext = path.extname(n).slice(1)
-      if (!LYRICS_EXT.has(ext.toLowerCase()) || n.slice(0, n.length - ext.length - 1).toLowerCase() !== base(m.from).toLowerCase()) continue
       const to = `${path.posix.dirname(m.to)}/${base(m.to)}.${ext}`, from = dir === '.' ? n : `${dir}/${n}`
-      if (!out.some((x) => x.rootId === m.rootId && x.from === from)) out.push({ rootId: m.rootId, from, to: to.startsWith('./') ? to.slice(2) : to })
+      if (!ya.has(`${m.rootId}|${from}`)) { ya.add(`${m.rootId}|${from}`); out.push({ rootId: m.rootId, from, to: to.startsWith('./') ? to.slice(2) : to }) }
     }
   }
   return out

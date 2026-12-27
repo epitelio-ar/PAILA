@@ -4,10 +4,10 @@
 // queda en la lista "para mirar a mano" con el motivo. Las reglas de texto están en names.ts.
 // Cómo se escriben los nombres depende del perfil elegido (Mínimo, Prolijo, Estricto: shared/tidy-profiles.ts); lo que
 // completa desde el nombre del archivo lo completa siempre bien leído. Los sets largos no se tocan: se proponen para la
-// colección "Sets y en vivo" (core/sets.ts). El último paso borra del tag el BPM y el tono que seguro están mal (core/tidy-djtag.ts).
+// colección "Sets y en vivo" (shared/sets.ts). El último paso borra del tag el BPM y el tono que seguro están mal (core/tidy-djtag.ts).
 import { anotarFalla } from './fallas'
 import { allRows, transaction, visible, type Db } from './db'
-import { setReason } from './sets'
+import { setReason } from '@paila/shared/sets'
 import { DEFAULT_PROFILE, PROFILES, profileOf, rulesOf, type TidyRule } from '@paila/shared/tidy-profiles'
 import type { Proposal } from './tagactions'
 import { cantWrite, type TagField } from './tagio'
@@ -16,11 +16,14 @@ import { applyStyle, blank, cleanFilenames, cleanJunk, fillFromFolders, fixBroke
 import { applyDictionary, applyOfficial } from './tidy-official'
 import { applyLearned, learnedFor } from './tidy-learned'
 import { cleanDjTags } from './tidy-djtag'
+import { cuidarLoQueDistingue, type Frenado } from './tidy-distingue'
+import { byPaila } from './tidy-de-paila'
+import { quedaDelNombre } from './nombre-en-disco'
 import { inRekordbox } from './rbmoving'; import { dejadosDe } from './estado-dejar'
 import { motivo, pisa, puestos, retenidos, type Origen } from './confianza'
 import { sinApagarProp } from './revision-apagados'
 import type { Completeness, LearnedWord, TidyProfileCount, TidyReview, TidySet } from '@paila/shared/types'
-import { cant, fecha, textos } from '@paila/shared/idioma'
+import { cant, textos } from '@paila/shared/idioma'
 import { ajusteJsonO, borrarAjuste, guardarAjusteJson } from './datos/ajustes'
 
 export type TidyStep = 'mojibake' | 'filename' | 'junk' | 'style' | 'official' | 'folder' | 'extension' | 'filenames' | 'djtags'
@@ -61,6 +64,8 @@ export interface TidyReport {
   changes: TidyChange[]
   /** Lo que una regla de estilo habría cambiado pero ya está escrito como tu archivo o carpeta: no se propone (core/forma-nombres.ts). */
   respetados: number
+  /** Los recortes que se frenaron (core/tidy-distingue.ts): quien escribe los retira de «para aplicar» si ya estaban armados. */
+  frenados: Frenado[]
 }
 
 /** Un tema de Música tal como lo lee el asistente. */
@@ -96,6 +101,8 @@ export interface TidyCtx {
   vinyl: Map<number, { side: string | null; foundIn: string }>
   /** Lo que una regla de estilo habría cambiado pero ya está escrito como tu archivo o carpeta ("id|campo", core/forma-nombres.ts). */
   respetados: Set<string>
+  /** Los temas «dejados como están»: no reciben propuestas, pero siguen al lado de los demás (core/tidy-distingue.ts). */
+  aparte: TidyRow[]
 }
 
 function complete(rows: TidyRow[]): Completeness {
@@ -114,9 +121,11 @@ const KEPT_SETTING = 'tidy.dejar'
 export function tidy(db: Db, onlySteps?: TidyStep[], pathOf?: (id: number) => string | null, rules?: Iterable<TidyRule>): TidyReport {
   // objetos comunes (allRows): cada paso los recorre entero y se copian una vez por pasada. Lo que dejaste como está (core/estado-dejar.ts)
   // y lo que va a la papelera (core/propuestas.ts) no se propone
-  const fuera = new Set([...dejadosDe(db, 'nombres'), ...(db.prepare(`SELECT file_id AS id FROM propuestas p WHERE tipo = 'papelera' AND ${sinApagarProp('p')}`).all() as { id: number }[]).map((r) => r.id)])
-  const rows = allRows<TidyRow>(db,
-    `SELECT id, rel_path AS rel, ext, codec, duration, artist, album_artist AS albumArtist, title, album, track, year, genre FROM files WHERE ${visible()} AND error IS NULL AND kind = 'musica' ORDER BY rel_path`).filter((r) => !fuera.has(r.id))
+  const dejados = dejadosDe(db, 'nombres')
+  const fuera = new Set([...dejados, ...(db.prepare(`SELECT file_id AS id FROM propuestas p WHERE tipo = 'papelera' AND ${sinApagarProp('p')}`).all() as { id: number }[]).map((r) => r.id)])
+  const todos = allRows<TidyRow>(db,
+    `SELECT id, rel_path AS rel, ext, codec, duration, artist, album_artist AS albumArtist, title, album, track, year, genre FROM files WHERE ${visible()} AND error IS NULL AND kind = 'musica' ORDER BY rel_path`)
+  const rows = todos.filter((r) => !fuera.has(r.id))
   const steps = new Set<TidyStep>(onlySteps ?? ['mojibake', 'filename', 'junk', 'style', 'official', 'folder', 'extension', 'filenames', 'djtags'])
   const on = new Set<TidyRule>(rules ?? rulesOf(DEFAULT_PROFILE))
   const byId = new Map(rows.map((r) => [r.id, r]))
@@ -134,6 +143,7 @@ export function tidy(db: Db, onlySteps?: TidyStep[], pathOf?: (id: number) => st
     const add = rule == null ? [] : Array.isArray(rule) ? rule : [rule]
     const c = cur.get(r.id)!
     if (val(r.id, f) === v) return
+    if (quedaDelNombre(step, v, val(r.id, f))) return // lo leído de un nombre no pisa el tag del que salió ("Tri/xon" no pasa a "Tri_xon")
     ;(c as Record<string, unknown>)[f] = v
     const key = `${r.id}|${f}`
     const prev = changeAt.get(key) ?? -1
@@ -153,7 +163,7 @@ export function tidy(db: Db, onlySteps?: TidyStep[], pathOf?: (id: number) => st
   const pailas = (id: number, f: TagField) => { const a = authored.get(`${id}|${f}`); return !!a && a.value === val(id, f) }
   const learned = on.has('aprendidas') && (steps.has('junk') || steps.has('filenames')) ? learnedFor(db) : []
   const vinyl: TidyCtx['vinyl'] = new Map()
-  const c: TidyCtx = { db, rows, steps, on, byId, cur, changes, review, isSet, val, setField, doubt, authored, pailas, learned, vinyl, respetados: new Set() }
+  const c: TidyCtx = { db, rows, steps, on, byId, cur, changes, review, isSet, val, setField, doubt, authored, pailas, learned, vinyl, respetados: new Set(), aparte: todos.filter((r) => dejados.has(r.id)) }
 
   if (steps.has('mojibake')) fixBroken(c)
   if (steps.has('filename')) fillFromFilenames(c)
@@ -167,6 +177,8 @@ export function tidy(db: Db, onlySteps?: TidyStep[], pathOf?: (id: number) => st
   markUnderscores(c)
   const inRekordbox = steps.has('filenames') ? cleanFilenames(c) : 0
   const djDetail = steps.has('djtags') ? cleanDjTags(c) : undefined
+  const origenes = puestos(db)
+  const frenados = cuidarLoQueDistingue(c, origenes) // al final de todo: no se saca lo que distingue a un tema de otro que está con él
   saveVinyl(db, vinyl)
 
   // se descartan cambios que terminan igual que el original (por ejemplo limpiar y volver). Y a un WMA o un WebM (aunque se llame
@@ -176,7 +188,6 @@ export function tidy(db: Db, onlySteps?: TidyStep[], pathOf?: (id: number) => st
   const cant = (id: number) => { if (!noWrite.has(id)) noWrite.set(id, cantWrite(byId.get(id)!, () => pathOf?.(id) ?? null)); return noWrite.get(id)! }
   // El orden de confianza (DECISIONES 27/10): lo que puso la persona a mano, Completar desde internet o el paso oficial no lo pisan
   // las reglas sin preguntar; va a "para mirar a mano" con quién lo puso. Se muestra aunque haya algo pendiente para ese dato.
-  const origenes = puestos(db)
   const hoyDe = (id: number, f: string): string | null => {
     const r = byId.get(id)
     if (!r) return null
@@ -202,6 +213,7 @@ export function tidy(db: Db, onlySteps?: TidyStep[], pathOf?: (id: number) => st
   const shown = review.filter((x) => {
     if (x.staged) return true
     if (kept.has(keepKey(x))) { keptIds.add(x.id); return false }
+    if (x.frena) return true // aunque lo hayan dejado armado las reglas con un criterio anterior (core/tidy-distingue.ts)
     return !pending.has(`${x.id}|${x.field}`)
   })
   // lo que otras herramientas quisieron cambiar sobre un dato de más confianza (Completar desde internet, Géneros: core/confianza.ts)
@@ -228,7 +240,7 @@ export function tidy(db: Db, onlySteps?: TidyStep[], pathOf?: (id: number) => st
   review.sort((a, b) => Number(a.staged) - Number(b.staged) || a.rel.localeCompare(b.rel))
   return {
     steps: stepReport, leftover: { count: leftover.length, sample: leftover.slice(0, 12).map((c) => c.rel) }, review, kept: keptIds.size, sets, byRule,
-    before: complete(rows), after: complete(afterRows), changes: final, respetados: c.respetados.size,
+    before: complete(rows), after: complete(afterRows), changes: final, respetados: c.respetados.size, frenados,
   }
 }
 
@@ -262,27 +274,6 @@ export function setKept(db: Db, keys: Iterable<string>) {
   const all = [...new Set(keys)]
   if (!all.length) borrarAjuste(db, KEPT_SETTING)
   else guardarAjusteJson(db, KEPT_SETTING, all)
-}
-
-/**
- * Tags que completó PAILA en tandas grandes (20 cambios o más: el asistente, no una edición a mano) donde antes no había nada.
- * Clave "id|campo" → el último valor que escribió y la fecha. Si después alguien lo cambió, no vale (se compara con el actual).
- */
-function byPaila(db: Db): Map<string, { value: string; date: string }> {
-  const out = new Map<string, { value: string; date: string }>()
-  try {
-    const rows = db.prepare(
-      `SELECT file_id AS id, field, after, applied_at AS at FROM journal
-       WHERE undone_at IS NULL AND field IN ('artist', 'title', 'track') AND (before IS NULL OR trim(before) = '') AND after IS NOT NULL
-         AND batch_id IN (SELECT batch_id FROM journal GROUP BY batch_id HAVING COUNT(*) >= 20)
-       ORDER BY id`,
-    ).all() as { id: number; field: string; after: string; at: string }[]
-    // la fecha en palabras, una vez por tanda: armarla en cada fila llevaba más de medio segundo con 5.000 temas (Ordenar, 13/11)
-    const dias = new Map<string, string>()
-    const dia = (at: string) => dias.get(at) ?? dias.set(at, fecha(at, { day: 'numeric', month: 'numeric' })).get(at)!
-    for (const r of rows) out.set(`${r.id}|${r.field}`, { value: r.after, date: dia(r.at) })
-  } catch { /* base sin diario */ }
-  return out
 }
 
 /**

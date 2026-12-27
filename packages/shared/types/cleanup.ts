@@ -6,6 +6,10 @@
  * remix): NO son duplicados y nunca se propone tirar ninguna (keep = null).
  */
 export type DupLevel = 'exact' | 'quality' | 'probable' | 'version'
+/** Lo que la persona dijo de una copia: se queda, va, no va (la deja), o se borran todas las del grupo. */
+export type Dicho = 'queda' | 'va' | 'deja' | 'todas'
+/** Lo último que encontró Duplicados. `esperan`: cuántos grupos tienen copias en un disco que no está, y qué falta conectar. */
+export interface RepetidosAlDia { grupos: GrupoAlDia[]; at: string; cambiaron: number; esperan?: { grupos: number; falta: string[] } }
 export interface DupGroup {
   level: DupLevel; label: string; why: string; items: DupItem[]; keep: number | null; similarity: number | null
   /** Algo para mirar antes de elegir (por ejemplo, el mismo audio con títulos de temas distintos: un archivo mal nombrado). */
@@ -14,8 +18,33 @@ export interface DupGroup {
   decidir?: boolean
   /** Ya está en lo que vas a aplicar: la copia que se queda (core/repetidos-guardados.ts). */
   propuesto?: number
+  /** De un grupo que ya está en la lista, o del que la persona ya dijo algo: las copias que todavía no están resueltas. */
+  falta?: number[]
+  /** «Ordenar todo» suma sola alguna de sus copias: esas ya cuentan como «a la papelera» en el Inicio y en Arreglar (core/identidad/politica.ts). */
+  sola?: true
+  /** Lo que eligió la persona (core/repetidos-dicho.ts): la que se queda (0: se borran todas; null: ninguna todavía) y las que van. */
+  elegida?: { queda: number | null; van: number[] }
+  /** Las copias que llegaron después de que eligió: van sin tildar hasta que diga. */
+  nuevas?: number[]
+  /** Lo puso en «Decidir después»: no se propone solo en ningún lado. */
+  despues?: true
   /** Ya están todas en lo que vas a aplicar, sin ninguna que se quede («Borrar las dos / todas»). */
   todas?: boolean
+}
+/** Una copia que va a la papelera. `por`: la que se queda en su lugar (null: ninguna, «Borrar todas»). `ya`: está en la lista de Aplicar, o la suma sola «Ordenar todo»; si no, falta el botón «Sumar». */
+export interface CopiaQueVa { id: number; por: number | null; ya?: 'lista' | 'sola' }
+/** Un grupo como está hoy (core/repetidos-mirar.ts): de acá salen la pantalla, Ordenar todo y todos los números. */
+export interface GrupoAlDia extends DupGroup {
+  /** La que se queda (0: se borran todas; null: todavía ninguna). */
+  queda: number | null
+  /** Las que van. */
+  van: CopiaQueVa[]
+  /** Algo del grupo espera a la persona. */
+  espera?: boolean
+  /** Las que la persona dijo que no se van, sin contar la que eligió acá: elegir otra (o la misma de nuevo) no las manda. */
+  dichas?: [number, 'queda' | 'deja'][]
+  /** Las que eligió para quedarse y cuyo archivo cambió después: ya no valen como elegidas, se vuelve a preguntar. */
+  cambiadas?: number[]
 }
 export interface TrashBatch { batchId: number; createdAt: string; reason: string | null; files: number; bytes: number; restored: boolean }
 export interface TrashItem { id: number; batchId: number; rel: string; size: number; reason: string | null }
@@ -59,7 +88,8 @@ export interface PlannedMove { fileId: number; rootId: number; from: string; to:
  * otro (de dónde viene el que va a ese lugar, o el archivo que ya está ahí).
  */
 /** `inRekordbox`: cuántos de los que se mueven vinieron del rekordbox.xml (Rekordbox los pierde hasta volver a importar). */
-export interface OrganizePlan { moves: PlannedMove[]; inRekordbox?: number; alreadyOk: number; skipped: { fileId: number; rel: string; reason: string; /** sin artista o título que sirvan, o varios con los mismos: Ordenar pregunta de quién es */ motivo?: 'sinTags' | 'mismosTags' }[]; extras: { rootId: number; from: string; to: string }[]; conflicts: number; clashes?: { fileId: number; from: string; to: string; with: string }[] }
+export type MotivoSalteo = 'sinTags' | 'mismosTags' | 'set' | 'dejado' | 'espera'
+export interface OrganizePlan { moves: PlannedMove[]; inRekordbox?: number; alreadyOk: number; skipped: { fileId: number; rel: string; reason: string; /** por qué: sin artista o título que sirvan, varios con los mismos (Ordenar pregunta de quién es), un set, dejado como está, o espera que decidas si es un duplicado */ motivo: MotivoSalteo }[]; extras: { rootId: number; from: string; to: string }[]; conflicts: number; clashes?: { fileId: number; from: string; to: string; with: string }[] }
 /** purgedAt: si se vació la papelera con archivos de esta tanda (limpiezas de Espacio), cuándo. */
 export interface OrganizeBatch { batchId: number; createdAt: string; files: number; extras: number; undone: boolean; purgedAt: string | null }
 /** cancelled: se apretó Cancelar en el medio (lo movido queda movido y se puede deshacer; lo demás, donde estaba). */
@@ -67,6 +97,8 @@ export interface OrganizeResult {
   batchId: number | null; moved: number; extras: number; failed: { rel: string; error: string; rootId?: number }[]; cancelled?: boolean
   /** Las carpetas que quedaron vacías al mover y se sacaron: su tanda de "Carpetas vacías" (core/emptydirs.ts), o null. */
   carpetas?: number | null
+  /** Al deshacer: los de `failed` que la persona movió o renombró después. Quedan donde están y no frenan lo demás. */
+  tuyos?: string[]
   /** Al deshacer una limpieza de Espacio: los que no volvieron porque se borraron para siempre. No es una falla (D229). */
   borrados?: number
 }
@@ -86,7 +118,9 @@ export interface JunkFile { rel: string; rootId: number; size: number; kind: 'vi
 /** `emptyDirs`: las carpetas vacías, de la más adentro a la de afuera (se pueden sacar: core/emptydirs.ts). */
 export interface JunkReport { files: JunkFile[]; emptyDirs: { rootId: number; rel: string }[]; byKind: Record<string, { count: number; bytes: number }> }
 /** `wavAiff.inRekordbox`: cuántos de esos están en Rekordbox (pasar a FLAC les cambia la extensión: lo avisa Espacio). */
-export interface SavingsReport { wavAiff: { count: number; bytes: number; saving: number; inRekordbox: number }; fakeLossless: { count: number; bytes: number; saving: number } }
+export interface SavingsReport { wavAiff: { count: number; bytes: number; saving: number; inRekordbox: number }; /** `seguros`: de esos, los que se sabe que vienen de un comprimido; `saving` es solo de ellos (los demás son una sospecha). */ fakeLossless: { count: number; bytes: number; seguros: number; saving: number; /** temas sin escuchar: el número es «por ahora» */ porEscuchar: number } }
+/** Lo que ocupan las copias de más (core/repetidos-cuenta.ts): la misma cuenta que el Inicio. `aDecidir`: grupos que esperan a la persona, sin sumar. */
+export interface AhorroRepetidos { copias: number; bytes: number; aDecidir: number }
 export interface ShrinkResult { converted: number; savedBytes: number; failed: { rel: string; error: string }[] }
 
 /**

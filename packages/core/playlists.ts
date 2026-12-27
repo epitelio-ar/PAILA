@@ -79,10 +79,10 @@ export class Playlists {
 
   tree(): PlaylistNode[] {
     const nodes = this.rows<{ id: number; parent_id: number | null; name: string; kind: PlaylistKind; rules: string | null; position: number }>('SELECT * FROM playlists ORDER BY position, id')
-    return nodes.map((n) => ({
-      id: n.id, parentId: n.parent_id, name: n.name, kind: n.kind, rules: n.rules ? JSON.parse(n.rules) : null, position: n.position,
-      count: n.kind === 'folder' ? 0 : this.trackIds(n.id).length,
-    }))
+    return nodes.map((n) => {
+      const rules = n.rules ? JSON.parse(n.rules) as SmartRules : null, temas = n.kind === 'folder' ? [] : n.kind === 'smart' ? this.temasDeReglas(rules ?? {}) : this.temasDe(n.id)
+      return { id: n.id, parentId: n.parent_id, name: n.name, kind: n.kind, rules, position: n.position, count: temas.length, segundos: temas.reduce((a, t) => a + (t.duration ?? 0), 0) }
+    })
   }
 
   /** Agrega temas al final (los que ya estaban no se repiten). Devuelve cuántos se agregaron. */
@@ -123,8 +123,12 @@ export class Playlists {
     if (!p) return []
     if (p.kind === 'folder') return this.rows<{ id: number }>('SELECT id FROM playlists WHERE parent_id = ?', id).flatMap((c) => this.trackIds(c.id))
     if (p.kind === 'smart') return this.smart(p.rules ? JSON.parse(p.rules) : {})
-    // los desaparecidos siguen en la lista (la tabla los muestra marcados) y vuelven solos si el escaneo los encuentra
-    return this.rows<{ file_id: number }>(`SELECT i.file_id FROM playlist_items i JOIN files f ON f.id = i.file_id WHERE i.playlist_id = ? AND ${listed('f')} ORDER BY i.position`, id).map((r) => r.file_id)
+    return this.temasDe(id).map((t) => t.id)
+  }
+
+  /** Los de una playlist armada a mano, con lo que duran. Los desaparecidos siguen en la lista (la tabla los muestra marcados) y vuelven solos si el escaneo los encuentra. */
+  private temasDe(id: number) {
+    return this.rows<{ id: number; duration: number | null }>(`SELECT f.id, f.duration FROM playlist_items i JOIN files f ON f.id = i.file_id WHERE i.playlist_id = ? AND ${listed('f')} ORDER BY i.position`, id)
   }
 
   /** Pasa las apariciones de un tema en playlists a otro (el que se queda). Devuelve lo movido, para poder restaurarlo. */
@@ -161,7 +165,9 @@ export class Playlists {
     return this.rows<{ id: number; name: string }>('SELECT p.id, p.name FROM playlist_items i JOIN playlists p ON p.id = i.playlist_id WHERE i.file_id = ? ORDER BY p.name', fileId)
   }
 
-  smart(r: SmartRules): number[] {
+  smart(r: SmartRules): number[] { return this.temasDeReglas(r).map((t) => t.id) }
+
+  private temasDeReglas(r: SmartRules) {
     const where: string[] = ['f.error IS NULL', visible('f')]
     const args: (string | number)[] = []
     where.push('f.kind = ?'); args.push(r.kind ?? 'musica')
@@ -178,9 +184,9 @@ export class Playlists {
     }
     // cuándo llegó a la Música (core/vistos.ts): no la última lectura, que cambia cada vez que PAILA escribe los tags
     if (r.addedDays != null) { where.push(`${llegadaSql()} >= ?`); args.push(Date.now() - r.addedDays * 86_400_000) }
-    return this.rows<{ id: number }>(
-      `SELECT f.id FROM files f LEFT JOIN analysis a ON a.file_id = f.id ${joinVistos()} WHERE ${where.join(' AND ')}
-       ORDER BY COALESCE(f.artist, ''), COALESCE(f.title, ''), f.rel_path`, ...args).map((x) => x.id)
+    return this.rows<{ id: number; duration: number | null }>(
+      `SELECT f.id, f.duration FROM files f LEFT JOIN analysis a ON a.file_id = f.id ${joinVistos()} WHERE ${where.join(' AND ')}
+       ORDER BY COALESCE(f.artist, ''), COALESCE(f.title, ''), f.rel_path`, ...args)
   }
 
   // ---------- exportar e importar ----------

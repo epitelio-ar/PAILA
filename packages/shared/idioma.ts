@@ -98,9 +98,9 @@ function armarMoldes() {
   }
   moldes.sort((a, b) => b.largo - a.largo) // el más específico primero
 }
-/** Los números escritos en un idioma, en el formato del otro (solo los que tienen separador: los años y los enteros quedan igual). */
+/** Los números escritos en un idioma, en el formato del otro (solo los que tienen separador: los años y los enteros quedan igual). Los de una ruta o de un archivo son parte del nombre: no se tocan. */
 function numerosA(v: string, desde: Idioma, a: Idioma): string {
-  if (desde === a) return v
+  if (desde === a || /[\\/]|\.[a-z][a-z0-9]{1,4}$/i.test(v)) return v
   const mil = desde === 'es' ? '.' : ',', dec = desde === 'es' ? ',' : '.'
   return v.replace(/\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+[.,]\d+/g, (m) => {
     const limpio = m.split(mil).join('').replace(dec, '.'), x = Number(limpio)
@@ -162,7 +162,7 @@ export const fecha = (d: Date | number | string, opciones?: Intl.DateTimeFormatO
   new Date(d).toLocaleDateString(formato(), opciones)
 /**
  * Fecha y hora. En castellano, de 24 horas: el formato de fábrica de "es-AR" la da de 12 y sin "p. m." (las 18:30 salían
- * "06:30:00" en Configuración → Respaldos; capturas del respaldo liviano, 24/10/2026).
+ * "06:30:00" en Configuración → Tu música; capturas del respaldo liviano, 24/10/2026).
  */
 export const fechaHora = (d: Date | number | string, opciones?: Intl.DateTimeFormatOptions) =>
   new Date(d).toLocaleString(formato(), { ...(idioma() === 'es' ? { hourCycle: 'h23' as const } : {}), ...opciones })

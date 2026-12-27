@@ -41,11 +41,11 @@ describe('la barra de arriba, apretada, con archivos de verdad', () => {
     expect(que()).toEqual(TODO)
     // como lo pasa la app: los renglones (con su huella) y la casilla, tal cual salen del botón (ipc/aplicar.ts, changes:apply)
     const barra = montar({ pending: lista(), sinPropone: true, contesta: (_ids, opts, vistos) => aplicarYBorrar(x.deps, x.roots, { vistos, borrar: !!opts?.borrar }) })
-    expect(barra.dice()).toContain('Para aplicar: 2 en 2 temas')
-    expect(barra.tildarBorrar()).toBe(true)
-    await barra.apretar(/^Aplicar$/)
+    expect(barra.para()).toBe('2 en 2 temas')
+    expect(await barra.tildarBorrar()).toBe(true)
+    await barra.aplicar()
     expect(barra.aplico()).toHaveLength(1)
-    expect(barra.toasts().join(' ')).toMatch(/Se borró para siempre 1 archivo/)
+    expect(barra.ventana()).toMatch(/Se borró para siempre 1 archivo/)
     // lo elegido se hizo: el repetido de «uno» ya no está en ningún lado y «uno» tiene su género
     expect(fs.existsSync(x.M('Descargas/uno (1).mp3'))).toBe(false)
     expect(x.enPapelera()).toBe(0)
@@ -61,11 +61,12 @@ describe('la barra de arriba, apretada, con archivos de verdad', () => {
   it('si se cancela con «Borrar definitivo» tildado no se borra nada: el archivo queda en la papelera y la barra lo dice', async () => {
     const { x, lista } = await escena()
     // se cancela mientras aplica: lo que fue a la papelera ya fue, y lo demás no se hace
-    const barra = montar({ pending: lista(), sinPropone: true, contesta: (_ids, opts, vistos) => aplicarYBorrar(x.deps, x.roots, { vistos, borrar: !!opts?.borrar, isCancelled: () => true }) })
-    expect(barra.tildarBorrar()).toBe(true)
-    await barra.apretar(/^Aplicar$/)
+    const barra = montar({ pending: lista(), sinPropone: true, contesta: (_ids, opts, vistos) => aplicarYBorrar(x.deps, x.roots, { vistos, borrar: !!opts?.borrar, isCancelled: () => x.enPapelera() > 0 }) })
+    expect(await barra.tildarBorrar()).toBe(true)
+    await barra.aplicar()
     expect(barra.aplico().map((a) => a.opts)).toEqual([{ borrar: true }])
-    expect(barra.toasts()).toEqual(['Cancelaste: el archivo que fue a la papelera no se borró, sigue ahí.'])
+    expect(barra.ventana()).toContain('Cancelaste: el archivo que fue a la papelera no se borró, sigue ahí.')
+    expect(barra.ventana()).not.toMatch(/para siempre \d/)
     expect(fs.existsSync(x.M('Descargas/uno (1).mp3'))).toBe(false)
     expect(x.enPapelera()).toBe(1) // está en la papelera, entero: se puede restaurar
     expect(fs.existsSync(x.M('Descargas/dos (1).mp3'))).toBe(true) // y lo de Ordenar, ni eso
@@ -75,7 +76,7 @@ describe('la barra de arriba, apretada, con archivos de verdad', () => {
     const { x, lista, que } = await escena()
     const original = foto(x.M())
     const barra = montar({ pending: lista(), sinPropone: true })
-    await barra.apretar(/^Descartar todo$/)
+    await barra.sacarTodo()
     expect(barra.descarto()).toHaveLength(1)
     expect(descartarVistos(x.lib.db, x.changes, barra.descartoVistos()[0])).toBe(0) // como lo pasa la app (ipc/aplicar.ts, changes:discard)
     expect(que()).toEqual(TODO.filter((t) => t.startsWith('sola')))

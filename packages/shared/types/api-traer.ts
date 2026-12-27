@@ -2,9 +2,14 @@
 // y vistas guardadas, core/views.ts y shared/tablecsv.ts). Aparte de api.ts para que no crezca: PailaApi los extiende.
 import type { SavedView } from './library'
 import type { ImportItem, ImportPreview, ImportResult, ImportSourceKind, RequestDecision, RequestDetail, RequestItem, RequestPreview } from './requests'
+import type { ArtistaEnLista, DiscoEnLista, Pagina, PedidoPagina } from '../discos'
 import type { SortKey } from '../trackinfo'
 
 export interface TablaApi {
+  /** Los discos y los artistas de la Música, y la pantalla de uno (o de un artista), en una biblioteca grande: en una chica los arma la interfaz. */
+  tableDiscos(): Promise<DiscoEnLista[]>
+  tableArtistas(): Promise<ArtistaEnLista[]>
+  tablePagina(p: PedidoPagina): Promise<Pagina>
   /** Los temas a la vista, en su orden, a un .csv para Excel con esas columnas. null = se canceló. */
   tableCsv(ids: number[], columns: { key: SortKey; label: string }[], name: string): Promise<{ path: string; count: number } | null>
   /** Vistas guardadas de la tabla (filtros, orden y columnas con un nombre). */

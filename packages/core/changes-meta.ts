@@ -2,12 +2,12 @@
 // core/confianza.ts) y por qué falló la última vez que se aplicó. Lo que falla queda aparte, con su motivo y "Sacarlos", y
 // "Aplicar todo" ya no lo repite: antes quedaba en la barra para siempre (choques del 27/10, C4). Y la versión del archivo que se
 // miró al proponerlo, para no escribir si cambió.
-import fs from 'node:fs'
 import type { Db } from './db'
 import type { PendingChange } from '@paila/shared/types'
 import { leerNota } from './changes-nota'
 import { soltarSiCambio } from './revision-apagados'
 import type { CoverStore } from './coverstore'
+import { versionDe } from './fecha-archivo'
 
 /** Un cambio pendiente con quién lo propuso (null = de antes del orden de confianza, o de algo que no lo cuida). */
 export type Pending = Omit<PendingChange, 'field'> & { field: Exclude<PendingChange['field'], 'papelera' | 'mover'>; source: string | null }
@@ -36,7 +36,7 @@ const DEL_ARCHIVO = new Set(['cover', 'replaygain', 'bpm', 'key', 'comment', 'se
  */
 export function versionLeida(field: string, file: string | null): { size: number; mtime: number } | undefined {
   if (!DEL_ARCHIVO.has(field) || !file) return undefined
-  try { const st = fs.statSync(file); return { size: st.size, mtime: st.mtimeMs } } catch { return undefined }
+  return versionDe(file) ?? undefined
 }
 
 /**

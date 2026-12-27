@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { textos } from '@paila/shared/idioma'
+import { anioDeFecha } from './anio'
 import { errorLegible, sinAcceso } from './analysis/errores.textos'
 import { esMp4Partido } from './mp4-partido'
 import { SinAvance } from './sinavance'
@@ -25,16 +26,21 @@ const require = createRequire(import.meta.url)
 
 /**
  * ffprobe incluido con PAILA. En Windows, el del mismo armado que ffmpeg (gyan.dev 6.1.1, `npm run ffprobe:bajar`): en la app,
- * resources\ffprobe; en desarrollo, apps/paila/recursos/ffprobe (desde el código o desde el armado de electron-vite). En Mac, y
+ * resources\ffprobe; en desarrollo, el de apps/paila/recursos/ffprobe, buscado carpeta por carpeta hacia arriba: así lo encuentran igual el código, lo
+ * armado (electron-vite, scripts/run-ts.mjs) y las copias de trabajo de git, que viven adentro del repo y no lo tienen. En Mac, y
  * en Windows si todavía no se bajó, el de ffprobe-static (en la app empaquetada vive fuera del .asar).
  */
 export function findFfprobe(): string | null {
   if (process.platform === 'win32') {
     const aca = path.dirname(fileURLToPath(import.meta.url))
     const res = (process as { resourcesPath?: string }).resourcesPath
-    const lugares = [res && path.join(res, 'ffprobe', 'ffprobe.exe'), path.join(aca, '../../apps/paila/recursos/ffprobe/ffprobe.exe'), path.join(aca, '../../recursos/ffprobe/ffprobe.exe')]
-    const p = lugares.find((l) => l && fs.existsSync(l))
-    if (p) return p
+    const deLaApp = res && path.join(res, 'ffprobe', 'ffprobe.exe')
+    if (deLaApp && fs.existsSync(deLaApp)) return deLaApp
+    for (let d = aca; ; d = path.dirname(d)) {
+      const p = path.join(d, 'apps/paila/recursos/ffprobe/ffprobe.exe')
+      if (fs.existsSync(p)) return p
+      if (path.dirname(d) === d) break
+    }
   }
   try {
     const p: string = require('ffprobe-static').path.replace('app.asar', 'app.asar.unpacked')
@@ -130,7 +136,7 @@ export async function probe(ffprobe: string, file: string): Promise<ProbeResult>
     title: str(tags.title),
     album: str(tags.album),
     track: str(tags.track ?? tags.tracknumber),
-    year: str((tags.date ?? tags.year ?? '').slice(0, 4)),
+    year: str(anioDeFecha(tags.date ?? tags.year)),
     genre: str(tags.genre),
   }
 }

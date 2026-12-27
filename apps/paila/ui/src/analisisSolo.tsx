@@ -37,7 +37,7 @@ export const T = textos({
   flacFrenar: { es: 'Frenar', en: 'Stop' },
 })
 
-/** Configuración → Análisis: «Revisar de noche que los FLAC estén sanos por dentro», con cuántos van. Sin FLAC, no aparece. */
+/** Configuración → Análisis y sonido: «Revisar de noche que los FLAC estén sanos por dentro», con cuántos van. Sin FLAC, no aparece. */
 export function OpcionFlacNoche() {
   const [e, setE] = useState<EstadoFlacNoche | null>(null)
   const corre = useJob('flac')?.running
@@ -68,7 +68,7 @@ export function useAnalisisSolo(): [EstadoAnalisisSolo | null, (e: EstadoAnalisi
   return [e, setE]
 }
 
-/** Configuración → Análisis: «Analizar solos los temas nuevos». */
+/** Configuración → Análisis y sonido: «Analizar solos los temas nuevos». */
 export function OpcionAnalisisSolo() {
   const [e, setE] = useAnalisisSolo()
   return <Casilla checked={e?.prendido ?? true} onChange={(on) => { void window.paila.analisisSoloPrender(on).then(setE).catch(avisarError) }}

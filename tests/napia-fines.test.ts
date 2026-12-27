@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { RunStatus } from '@paila/shared/napia'
+import type { EntradaHistorial, NapiaList, RunStatus, TrackProgress } from '@paila/shared/napia'
 import { tomar, tomarAlGuardar } from './archivo-tomado'
 
 const mundo = vi.hoisted(() => ({ dir: '', avisos: [] as string[], alSalir: [] as (() => void)[] }))
@@ -16,7 +16,10 @@ vi.mock('electron', () => ({
 }))
 const { enlazarConPaila } = await import('../apps/napia/electron/enlace')
 const { vigilarNapia } = await import('../apps/paila/electron/enlacenapia')
+const { estadoDe } = await import('../apps/paila/electron/ipc/sonido')
 const { MAX_FINES, finesDe, leerEnlace } = await import('@paila/core/sockseek/enlace')
+const { contarFines, finDe } = await import('@paila/core/sockseek/fines')
+const { Tanda, entradaDe, resumir, sumarAlHistorial } = await import('@paila/core/sockseek/tanda')
 const { openDb } = await import('@paila/core/db')
 const { Jobs } = await import('@paila/core/jobs')
 
@@ -29,7 +32,7 @@ const enElDisco = () => finesDe(leerEnlace([mundo.dir])).map((f) => f.lista)
 let db: ReturnType<typeof openDb>, visto: string | null
 /** PAILA abierta un rato; después se cierra. */
 function pailaAbierta(ms: number) {
-  const parar = vigilarNapia({ jobs: new Jobs(() => {}), db, carpetasNapia: () => [mundo.dir], raices: () => [], cambiarBandeja: () => {}, cambioLista: () => {}, setting: (k) => (/visto/.test(k) ? visto : null), setSetting: (_k, v) => { visto = v } })
+  const parar = vigilarNapia({ jobs: new Jobs(() => {}), db, carpetasNapia: () => [mundo.dir], raices: () => [], cambiarBandeja: () => {}, cambioLista: () => {}, quedo: () => ({ carpeta: null, donde: 'bandeja' as const }), setting: (k) => (/visto/.test(k) ? visto : null), setSetting: (k, v) => { if (!/visto/.test(k)) return; visto = v } })
   vi.advanceTimersByTime(ms); parar()
 }
 const anotados = () => db.prepare("SELECT title FROM wanted WHERE note LIKE 'no_soulseek:%' ORDER BY id").all().map((r) => r.title)
@@ -63,6 +66,46 @@ it('con PAILA cerrada terminan dos seguidas, NAPIA se cierra, se abre y termina 
   expect(mundo.avisos).toEqual(['NAPIA terminó 3 listas: 3 bajados, 3 no se consiguieron (quedan marcados como «No está en Soulseek»). Lo bajado está en la Bandeja.']) // uno por todas
   pailaAbierta(12_000) // PAILA de nuevo: ya las vio
   expect(mundo.avisos).toHaveLength(1)
+})
+
+it('el aviso de Windows dice cuántos no se consiguieron con la misma cuenta que la franja, y marcados solo los que nadie tenía', () => {
+  const n = abrirNapia()
+  n.termino({ ...fin('Una', 'Uno'), sinConseguir: 3 })
+  pailaAbierta(6000)
+  expect(mundo.avisos).toEqual([expect.stringContaining('1 bajado, 3 no se consiguieron (1 queda marcado como «No está en Soulseek»).')])
+  expect(estadoDe(leerEnlace([mundo.dir]))!.fin!.noConseguidos).toBe(3); expect(anotados()).toEqual(['Uno'])
+  n.termino({ ...fin('Otra'), sinConseguir: 2 }); pailaAbierta(6000)
+  expect(mundo.avisos.at(-1)).toContain('1 bajado, 2 no se consiguieron. ')
+})
+
+// La vuelta automática es otra lista con el mismo nombre: hasta el 26/12 lo que faltaba en la lista y en sus vueltas se decía varias veces
+it('terminan juntas una lista y sus vueltas: el aviso cuenta cada tema una vez, y marcados solo los que siguen sin tenerlos nadie', () => {
+  const n = abrirNapia(), tanda = new Tanda(), h = path.join(mundo.dir, 'historial.json')
+  let hora = Date.parse('2026-12-26T10:00:00Z')
+  const pasada = (tracks: NapiaList['tracks'], como: string[]) => {
+    const it = tanda.sumar({ name: 'Rock', source: 'x', skipped: [], tracks }), t = tracks.map((x, i) => ({ artist: x.artist, title: x.title, state: como[i], path: null, detail: null })) as unknown as TrackProgress[]
+    tanda.empezar(it.id, '/m'); tanda.terminar(it.id, { resumen: resumir(t), cortada: false })
+    const e = entradaDe(it, t, new Date(hora += 60_000).toISOString(), new Date(hora).toISOString())!
+    sumarAlHistorial(h, e); n.termino(finDe(e))
+  }
+  const T = (title: string, origen?: string) => ({ artist: 'A', title, album: null, duration: null, ...(origen ? { origen: { artist: 'A', title: origen } } : {}) })
+  pasada([T('Uno (Remix)'), T('Dos (Live)'), T('Tres'), T('Cuatro')], ['noEncontrado', 'noEncontrado', 'fallo', 'bajado'])
+  pasada([T('Uno', 'Uno (Remix)'), T('Dos', 'Dos (Live)')], ['bajado', 'noEncontrado'])
+  pasada([T('Do', 'Dos (Live)')], ['noEncontrado'])
+  pailaAbierta(6000)
+  expect(mundo.avisos).toEqual([expect.stringMatching(/^NAPIA terminó «Rock»: 2 bajados, 2 no se consiguieron \(1 queda marcado como «No está en Soulseek»\)\./)])
+  // el que no está en el Historial (lo sacaste, o es de una NAPIA de antes) suma sus números
+  fs.writeFileSync(h, '[]'); visto = null; pailaAbierta(6000)
+  expect(mundo.avisos.at(-1)).toContain('«Rock»: 2 bajados, 5 no se consiguieron')
+})
+
+it('lo que había llegado antes de un apagón también se avisa, con una lista o con varias, y se dice cuánto es', () => {
+  const t = (title: string) => ({ artist: 'A', title, path: null, quality: null })
+  const e = { id: 'a-1', lista: 'Rock', inicio: '2026-12-26T10:00:00Z', fin: '2026-12-26T10:01:00Z', carpeta: null, cortada: false, bajados: 1, yaEstaban: 2, yaEnPaila: 0, llegaron: [t('Tres')], faltan: [], deAntes: [t('Uno'), t('Dos')], porCorte: true } as unknown as EntradaHistorial
+  const otra = { ...e, id: 'b-1', lista: 'Tango', llegaron: [t('Cuatro')], deAntes: undefined } as EntradaHistorial, fines = [e, otra].map((x, i) => ({ ...finDe(x), hora: i + 1 }))
+  expect(contarFines(fines.slice(0, 1), () => [e, otra])).toMatchObject({ bajados: 3, deAntes: 2, porCorte: true })
+  expect(contarFines(fines, () => [e, otra])).toMatchObject({ bajados: 4, deAntes: 2, porCorte: true })
+  expect(contarFines(fines, () => [])).toMatchObject({ bajados: 4, deAntes: 2, porCorte: true }) // sin el Historial, los números de cada fin
 })
 
 it('PAILA se cierra con varias sin anotar porque la base estaba ocupada: al abrirla de nuevo están todas', () => {

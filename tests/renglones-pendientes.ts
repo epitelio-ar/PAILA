@@ -4,10 +4,7 @@
 // changes.ts; bitácora: docs/pruebas/2026-12-12-pedidos.md), no se lo aprieta. Un archivo NUEVO no entra acá.
 // Para ver cuánto mide uno: `node scripts/run-ts.mjs scripts/renglones.ts <archivo o carpeta>`.
 export const PASADOS_DE_RENGLONES: Record<string, number> = {
-  'apps/paila/ui/src/App.tsx': 420,
   'apps/napia/electron/ipc.ts': 414,
-  'apps/paila/ui/src/Player.tsx': 370,
-  'packages/core/tagio.ts': 370,
   'tests/bandeja-vigilada.test.ts': 358,
   'packages/core/analysis/chromaprint.ts': 353,
 }

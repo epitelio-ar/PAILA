@@ -6,6 +6,8 @@ import { Library } from '@paila/core/library'
 import type { WaitHandle } from '@paila/core/oplock'
 import { Changes } from '@paila/core/changes'
 import { Playlists } from '@paila/core/playlists'
+import type { ListaDeTanda } from '@paila/core/inboxadd'
+import type { EscaneoVisto } from '@paila/core/llegada-fin'
 import { PlaylistOps } from '@paila/core/playlistops'
 import { Trash } from '@paila/core/trash'
 import { Organizer } from '@paila/core/organizer'
@@ -105,7 +107,11 @@ export interface Ctx {
    * y no arranca si se apagó en Configuración); `{ solo: false }` es lo que pidió la persona (Escanear).
    */
   analyze: (o?: { solo?: boolean }) => Promise<void>
-  scanThenAnalyze: (o?: { solo?: boolean; alEscanear?: () => void }) => Promise<void>
+  scanThenAnalyze: (o?: { solo?: boolean }) => Promise<boolean | 'cortado'>
+  /** Escanear apenas se pueda: queda pedido, guardado en la base, hasta que un escaneo termina entero (core/escaneo-pedido.ts). `lista`: la playlist de lo que pasó de la Bandeja. `carpeta`: dónde están los archivos de ese pedido (alcanza con que esa carpeta de música quede escaneada entera). */
+  pedirEscaneo: (lista?: ListaDeTanda, carpeta?: string | null) => void
+  /** En qué anda ese escaneo, para decir la verdad en los avisos (core/llegada-fin.ts). */
+  escaneo: () => EscaneoVisto
   /** La tabla de bibliotecas grandes (filtra y pagina en un hilo aparte, ver core/tableindex.ts). */
   table: TableServer
   /** Intensidad del análisis (Tranqui / Normal / A fondo). */
@@ -155,7 +161,7 @@ export function createServices(base: { lib: Library; ffprobe: string; ffmpeg: st
     rekordbox,
     wishlist: new Wishlist(lib.db),
     wanted,
-    inbox: new Inbox(lib.db, ffprobe, `${base.userData}/inbox-zip`, ffmpeg, wanted),
+    inbox: new Inbox(lib.db, ffprobe, `${base.userData}/inbox-zip`, ffmpeg, wanted, rootPath),
     space: new Space(lib.db, () => lib.roots()),
     musicbrainz: new MusicBrainz(lib.db, `PAILA/${version} (aplicacion de escritorio para DJs)`),
     improver: new Improver(lib.db),

@@ -1,17 +1,17 @@
 /* La identidad del salto estético (22/10, docs/archivo/diseno/salto-mezcla.md) aplicada a las piezas comunes de todas las pantallas
    de PAILA y NAPIA: rótulos angostos tipo consola, números en letra fija, cifras grandes con la letra de la plaqueta,
-   cajas y tablas con el mismo borde y la misma trama suave. Solo aspecto: no cambia qué hace ninguna pantalla. */
+   cajas y tablas con el mismo borde. Solo aspecto: no cambia qué hace ninguna pantalla. */
 
 /* rótulos de sección y encabezados de tabla: angostos, espaciados, en mayúsculas */
 .page h4, .home h3, .box-head h4, .atajos h4, .player-pop h4, .pq-inline h4,
-.req-table th, .mb-head, table.simple th, .review-row.head, .changes-table th {
+.req-table th, .mb-head, table.simple th, .review-row.head {
   font-family: var(--font-rotulo); font-stretch: 75%; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--texto-suave);
 }
 /* los rótulos usan la letra más chica de la escala (--fs-xs): nada por debajo de 11 px, y en modo cabina crecen con el resto */
 .page h4 { font-size: var(--fs-xs); }
-.req-table th, .mb-head, table.simple th, .changes-table th { font-size: var(--fs-xs); }
+.req-table th, .mb-head, table.simple th { font-size: var(--fs-xs); }
 
-/* cajas: misma superficie, borde y radio; lisas, sin trama (la trama es solo del fondo) */
+/* cajas: misma superficie, borde y radio; lisas */
 .box, .tile, .card, .callout, .grupos-problemas, .mb-table, .tidy-profile, .tidy-hand, .cover-card, .purge, .casilla {
   border-radius: var(--r-md);
 }
@@ -48,10 +48,15 @@
 [data-cabina] .card-n, [data-cabina] .stat-big { font-size: 40px; }
 [data-cabina] .page h4 { font-size: 13px; }
 
-/* banda de arriba de cada pantalla: la trama de puntos detrás del título, que se desvanece hacia abajo */
+/* La trama de puntos va SOLO acá, en el costado izquierdo de las dos apps; todo lo demás es liso (el autor, 27/12). Es la única regla que
+   la usa: tests/trama-solo-costado.test.ts. Va pegada al contenido (`local`) y sobre un color pleno: fija, Chromium redibuja la lista a pedazos
+   al desplazarla y los rótulos se desfasan un instante (23/10). */
+[data-estilo="historieta"] :is(.side, .side-scroll), [data-app="napia"] .napia-barra { background: var(--trama), var(--costado, var(--fondo)); background-attachment: local; }
+
+/* banda de arriba de cada pantalla: un tono detrás del título, que se desvanece hacia abajo */
 .page { position: relative; isolation: isolate; }
 .page::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 150px; z-index: -1; pointer-events: none;
-  background: var(--trama), linear-gradient(var(--superficie), transparent);
+  background: linear-gradient(var(--superficie), transparent);
   -webkit-mask: linear-gradient(#000 40%, transparent); mask: linear-gradient(#000 40%, transparent); }
 
 /* subtítulos de sección dentro de una pantalla (Cabecera nivel 3 y los h3 sueltos): misma letra, más chica */

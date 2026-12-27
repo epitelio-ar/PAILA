@@ -141,7 +141,7 @@ describe('última medición de la etapa 3: deshacer', () => {
       expect(fs.readFileSync(tema).equals(antes.bytes)).toBe(true)
       expect(fs.statSync(tema, { bigint: true }).mtimeNs).toBe(antes.ns)
       // la base anota la fecha que quedó (el archivo no "cambió por afuera")
-      expect((lib.db.prepare('SELECT mtime FROM files WHERE id = ?').get(id) as { mtime: number }).mtime).toBe(fs.statSync(tema).mtimeMs)
+      expect((lib.db.prepare('SELECT mtime FROM files WHERE id = ?').get(id) as { mtime: number }).mtime).toBe(Math.round(fs.statSync(tema).mtimeMs)) // entera: core/fecha-archivo.ts
     } finally { lib.close() }
   })
 })

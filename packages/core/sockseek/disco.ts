@@ -169,7 +169,7 @@ const SOBRA = /^(?:(?:19|20)\d\d|remaster(?:ed|izad[oa])?|version|album|mono|ste
  * Qué archivo es cada tema de la lista oficial: el mismo título, o uno que lo contiene más un "(Remastered)" o parecido. Cada archivo
  * va a un solo tema y cada tema a un solo archivo; lo que no se parece a ninguno (un bonus, una tapa) queda afuera.
  */
-export function emparejar(oficial: TemaDisco[], archivos: string[], artista: string, disco?: string): Map<number, string> {
+export function emparejar(oficial: Pick<TemaDisco, 'n' | 'title'>[], archivos: string[], artista: string, disco?: string): Map<number, string> {
   const out = new Map<number, string>(), usados = new Set<string>()
   const t = archivos.map((f) => ({ f, k: tituloDeArchivo(f, artista, disco) }))
   const parecido = (a: string, b: string) => { const [c, l] = a.length <= b.length ? [a, b] : [b, a]; return c.length >= 4 && l.startsWith(c) && SOBRA.test(l.slice(c.length)) }

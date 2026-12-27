@@ -4,7 +4,7 @@ import { Icon } from './icons'
 import { useEffect, useRef, useState } from 'react'
 import { generoPrincipal } from '@paila/shared/generos'
 import type { Track } from '@paila/shared/types'
-import { SORT_VALUES as V, type SortKey } from '@paila/shared/trackinfo'
+import { formatoYKbps, SORT_VALUES as V, type SortKey } from '@paila/shared/trackinfo'
 import { bytes, display, duration, folder, format, sampleRate } from './format'
 import { GRADE_HELP, hasFlag } from './problems'
 import { Nota } from '@paila/diseno'
@@ -70,11 +70,9 @@ export const COLUMNS: Column[] = [
       return <span className={d.fromName ? 'from-name' : ''} title={d.fromName ? T.sinTags : undefined}>{d.title}</span>
     },
   },
-  {
-    key: 'grade', label: T.nota, width: '66px', value: V.grade,
-    help: T.notaHelp,
-    render: (t) => (t.grade ? <Nota grade={t.grade} title={`${t.isLabel || ''}. ${GRADE_HELP[t.grade]}`} /> : notYet(t) ? <Falta /> : null),
-  },
+  { key: 'album', label: T.album, width: 'minmax(70px, 1.6fr)', value: V.album, render: (t) => (t.album?.trim() ? <IrA titulo={T.verDisco(t.album)} onIr={() => irAlDisco(t.album!, t.albumArtist, t.id)}>{t.album}</IrA> : t.album) },
+  { key: 'genre', label: T.genero, width: 'minmax(60px, .6fr)', value: V.genre, render: (t) => generoPrincipal(t.genre) }, // uno solo; todos, en la ficha
+  { key: 'year', label: T.anio, width: '56px', num: true, value: V.year, render: (t) => t.year },
   {
     key: 'bpm', label: 'BPM', width: '74px', num: true, value: V.bpm,
     help: T.bpmHelp,
@@ -83,7 +81,7 @@ export const COLUMNS: Column[] = [
     </span>,
   },
   {
-    // la grilla (las marcas de cada golpe): está en PAILA y viaja al exportar; «Falta» en los que «Grilla y cues» puede calcular
+    // la grilla (las marcas de cada golpe): está en PAILA y viaja al exportar; sin grilla, la celda va vacía
     key: 'grid', label: TG.grilla, width: '74px', value: V.grid, help: TG.queEs, render: celdaGrilla,
   },
   {
@@ -98,13 +96,11 @@ export const COLUMNS: Column[] = [
     help: T.energiaHelp,
     render: (t) => t.energy != null && <span className="energia" title={T.energiaDe(t.energy)} aria-label={T.energiaDe(t.energy)}>{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < t.energy! ? (i >= 7 ? 'on alta' : 'on') : ''} />)}</span>,
   },
-  { key: 'album', label: T.album, width: 'minmax(70px, 1.6fr)', value: V.album, render: (t) => (t.album?.trim() ? <IrA titulo={T.verDisco(t.album)} onIr={() => irAlDisco(t.album!, t.albumArtist)}>{t.album}</IrA> : t.album) },
-  { key: 'year', label: T.anio, width: '56px', num: true, value: V.year, render: (t) => t.year },
-  { key: 'genre', label: T.genero, width: 'minmax(60px, .6fr)', value: V.genre, render: (t) => generoPrincipal(t.genre) }, // uno solo; todos, en la ficha
+  { key: 'duration', label: T.duracion, width: '72px', num: true, value: V.duration, render: (t) => duration(t.duration) },
   {
     key: 'format', label: T.formato, width: '68px', value: V.format,
     help: T.formatoHelp,
-    render: (t) => <span className={`fmt fmt-${format(t).toLowerCase()}`}>{format(t)}</span>,
+    render: (t) => <span className={`fmt fmt-${format(t).toLowerCase()}`}>{formatoYKbps(t)}</span>,
   },
   {
     key: 'kbps', label: 'kbps', width: '92px', num: true, value: V.kbps,
@@ -112,10 +108,14 @@ export const COLUMNS: Column[] = [
     help: T.kbpsHelp,
   },
   {
+    key: 'grade', label: T.nota, width: '66px', value: V.grade,
+    help: T.notaHelp,
+    render: (t) => (t.grade ? <Nota grade={t.grade} title={`${t.isLabel || ''}. ${GRADE_HELP[t.grade]}`} /> : notYet(t) ? <Falta /> : null),
+  },
+  {
     key: 'sampleRate', label: T.muestreo, width: '104px', num: true, value: V.sampleRate, render: sampleRate,
     help: T.muestreoHelp,
   },
-  { key: 'duration', label: T.duracion, width: '72px', num: true, value: V.duration, render: (t) => duration(t.duration) },
   { key: 'size', label: T.tamanio, width: '78px', num: true, value: V.size, render: (t) => bytes(t.size) },
   { key: 'folder', label: T.carpeta, width: 'minmax(90px, 1.3fr)', value: V.folder, render: (t) => <span className="muted">{folder(t)}</span> },
 ]
@@ -141,8 +141,8 @@ export const temaUnido = (cols: Column[], compacta: boolean): Column[] => {
   return resto
 }
 
-/** Columnas que se ven de entrada: las que más se usan para elegir qué escuchar, tocar o arreglar. El resto se activa desde "Columnas". */
-export const BASE_COLS: SortKey[] = ['artist', 'title', 'grade', 'album', 'year', 'format', 'kbps']
+/** Columnas que se ven de entrada (las del boceto aprobado de la 1.3, más la nota: D242). El resto se activa desde el «⋯». */
+export const BASE_COLS: SortKey[] = ['artist', 'title', 'album', 'genre', 'duration', 'format', 'grade']
 /** Las que suman las herramientas para DJ y producción (el orden de la tabla es el de COLUMNS, no el de esta lista). */
 export const DJ_COLS: SortKey[] = ['bpm', 'grid', 'camelot']
 

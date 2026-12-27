@@ -32,6 +32,7 @@ import { asegurarEnlaces } from './enlaces-paquetes.mjs'
 import { archivoVerificados, avisoYaPaso, buscarVerificado, claveDe, claveDelEnv, envClave, guardarVerificado, leerVerificados } from './verificado.mjs'
 import { controlDeSenas } from './senas.mjs'
 import { MEDICION, VERIFICANDO, cargaCpu, duracion, leerAvisos, pesados, procesosAhora, queFrena, quienSoy, tomarAviso, tomarTurnoAjeno } from './turnos.mjs'
+import { esElCorrido } from './corrido.mjs'
 
 export { MEDICION, duracion, pesados }
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -320,4 +321,4 @@ export function entradaDe(pasos, { clave, rapido, ms = pasos.reduce((s, p) => s 
   return { arbol: clave.arbol, modo: rapido ? 'rapida' : 'completa', huellas: clave.huellas, fecha: ahora.toISOString(), quien, foto, tests, resumen: resumenCorto, ms }
 }
 
-if (import.meta.filename === path.resolve(process.argv[1] ?? '')) await main()
+if (esElCorrido(import.meta.filename, 'verificar.mjs')) await main()

@@ -15,10 +15,25 @@ import { useAlCambiarCambios } from './hooks/useChanges'
 import type { PageKey } from './nav'
 import { toast } from './toast'
 import { n } from './format'
-import { T } from './Sonido.textos'
+import { T, sinLlegadas } from './Sonido.textos'
 import { TemaFicha } from './ficha'
 import { DiscosQueFaltan } from './ListaFaltan'
 import type { GrupoQueFalta } from '@paila/shared/faltan'
+
+/**
+ * Llama a `hace` cuando PAILA escuchó algo más (o terminó), como mucho cada 8 segundos. En pausa no llama: pedir el resumen a cada rato
+ * sin que nada cambie es más de un segundo de cálculo por vuelta en una biblioteca grande (26/12).
+ */
+function alEscucharMas(hace: () => void): () => void {
+  let visto = '', ultima = Date.now(), t: ReturnType<typeof setTimeout> | null = null
+  const dejar = window.paila.onScanStatus((s) => {
+    const va = `${s.job === 'analysis' && s.running}|${s.probed}`
+    if (va === visto) return
+    visto = va
+    t ??= setTimeout(() => { t = null; ultima = Date.now(); hace() }, Math.max(0, ultima + 8000 - Date.now()))
+  })
+  return () => { dejar(); if (t) clearTimeout(t) }
+}
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
@@ -39,6 +54,9 @@ export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: {
     window.paila.faltanGrupos().then(setDiscos, () => setDiscos([]))
   }, [avisar])
   useEffect(() => { void cargar() }, [cargar])
+  // mientras PAILA escucha, los números cambian solos (y al terminar dejan de ser «por ahora»)
+  const faltaEscuchar = !!r?.porEscuchar
+  useEffect(() => (faltaEscuchar ? alEscucharMas(() => { window.paila.sonidoResumen().then(setR, () => {}) }) : undefined), [faltaEscuchar])
   // lo que llega: cada archivo que la Bandeja termina de revisar, y cuando NAPIA cuenta uno más
   useEffect(() => window.paila.onInboxUpdate(() => { void cargar() }), [cargar])
   useEffect(() => { if (napia?.bajados) void cargar() }, [napia?.bajados, cargar])
@@ -67,8 +85,9 @@ export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: {
       <NapiaBanda e={napia} />
 
       <section className="son-parte">
-        <h3>{T.malTitulo(r?.suenanMal.n ?? 0)}<Info tip={T.malTip} /></h3>
-        {r && !r.suenanMal.n && <p className="muted">{sinMusica ? T.malSinMusica : T.malNada}</p>}
+        <h3>{T.malTitulo(r && r.suenanMal.n, r?.porEscuchar)}<Info tip={T.malTip} /></h3>
+        {!!r?.porEscuchar && !sinMusica && <p className="muted">{T.malFaltan(r.porEscuchar)}</p>}
+        {r && !r.suenanMal.n && !r.porEscuchar && <p className="muted">{sinMusica ? T.malSinMusica : T.malNada}</p>}
         {/* el botón va arriba de los ejemplos: en una notebook quedaba fuera de la vista (recorrido del 11/12) */}
         {!!r && r.suenanMal.n - r.noSeMandan.n > 0 && <div className="row">
           <Boton disabled={!!mandando} onClick={() => mandar('calidad')} title={T.mandarTip}>{mandando === 'calidad' ? T.mandando : T.mandarMal(r.suenanMal.n - r.noSeMandan.n)}</Boton>
@@ -91,7 +110,7 @@ export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: {
       </section>
 
       <section className="son-parte">
-        <h3>{T.faltanTitulo(r?.faltan.n ?? 0)}<Info tip={T.faltanTip} /></h3>
+        <h3>{T.faltanTitulo(r && r.faltan.n)}<Info tip={T.faltanTip} /></h3>
         {r && !r.faltan.n && <p className="muted">{T.faltanNada}</p>}
         {!!r?.faltan.van && <div className="row">
           <Boton variant="ghost" disabled={!!mandando} onClick={() => mandar('faltan')} title={T.mandarTip}>{mandando === 'faltan' ? T.mandando : T.mandarFaltan(r.faltan.van)}</Boton>
@@ -102,7 +121,7 @@ export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: {
 
       <section className="son-parte">
         <h3>{T.llegaronTitulo}<Info tip={T.llegaronTip} /></h3>
-        {r && !r.bandeja && <p className="muted">{T.sinBandeja}</p>}
+        {r && !r.bandeja && <p className="muted">{sinLlegadas(r.napiaBaja)}</p>}
         {l && r?.bandeja && !l.mejores.length && !l.nuevos && !l.otros.length && <p className="muted">{l.revisando ? T.revisando(l.revisando) : T.nadaTodavia}</p>}
         {l && l.mejores.length > 0 && (
           <div className="son-llegaron">
@@ -121,10 +140,10 @@ export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: {
         )}
         {l && l.revisando > 0 && (l.mejores.length > 0 || l.otros.length > 0) && <p className="small muted">{T.revisando(l.revisando)}</p>}
         {res && <Resultado r={res} onCerrar={() => setRes(null)} />}
-        {l && l.nuevos > 0 && <div className="row"><span>{T.nuevos(l.nuevos)}</span><Boton variant="ghost" onClick={() => setPasar(true)}>{T.pasar}</Boton></div>}
+        {l && l.nuevos > 0 && <div className="row"><span>{T.nuevos(l.nuevos)}{(l.pasan ?? 0) > l.nuevos && ` ${T.conSuDisco(l.pasan!)}`}</span><Boton variant="ghost" onClick={() => setPasar(true)}>{T.pasar} ({n(l.pasan ?? l.nuevos)})</Boton></div>}
         {l && l.otros.length > 0 && (
           <details className="son-otros">
-            <summary>{T.otros(l.otrosN)}</summary>
+            <summary>{[l.noSirven && T.noSirven(l.noSirven), l.mirar && T.paraMirar(l.mirar), l.conError && T.conError(l.conError)].filter(Boolean).join(' · ') || T.otros(l.otrosN)}</summary>
             <ul className="son-lista">{l.otros.map((o) => <li key={o.path}><b className="ellipsis">{o.name}</b><span className="muted small ellipsis">{o.frase}</span></li>)}</ul>
             {l.otrosN > l.otros.length && <p className="muted small">{T.otrosMas(l.otrosN - l.otros.length)}</p>}
             <button className="link" onClick={() => onGo('inbox')}>{T.verBandeja}</button>
@@ -141,7 +160,7 @@ export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: {
           <button className="son-tarjeta" onClick={() => onGo('silencios')}><b>{T.silencios}</b><span className="muted small">{T.silenciosTexto}</span></button>
         </div>
       </section>
-      {r && !r.suenanMal.n && !r.faltan.n && !l?.mejores.length && <Aviso tone="ok">{T.todoBien}</Aviso>}
+      {r && !r.suenanMal.n && !r.porEscuchar && !r.faltan.n && !l?.mejores.length && <Aviso tone="ok">{T.todoBien}</Aviso>}
       {pasar && <InboxAddModal onClose={() => setPasar(false)} onDone={(x) => { setPasar(false); setRes(x); void cargar() }} />}
     </div>
   )

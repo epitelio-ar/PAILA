@@ -1,0 +1,222 @@
+/* El marco de la ventana: la barra de arriba (Arriba.tsx) con la tira (Tira.tsx, TiraCambios.tsx), el costado (Sidebar.tsx), la columna
+   de partes (Columna.tsx) y el reproductor (Player.tsx). Las medidas salen de tokens.css («medidas de la app»): acá no hay alturas sueltas. */
+.app {
+  --raya: 1px solid var(--borde);            /* lo que separa las partes del marco */
+  --marca: var(--acento-suave);              /* el renglón elegido del costado, y su letra */
+  --marca-letra: var(--texto);
+  height: 100%; display: grid;
+  grid-template: var(--h-arriba) minmax(0, 1fr) var(--h-abajo) / var(--side-w) minmax(0, 1fr);
+  grid-template-areas: "top top" "side main" "player player";
+}
+.app.with-detail { grid-template-columns: var(--side-w) minmax(0, 1fr) var(--detail-w); grid-template-areas: "top top top" "side main detail" "player player player"; }
+[data-estilo="historieta"] .app { --raya: 2.5px solid var(--tinta); --marca: var(--acento); --marca-letra: var(--acento-texto); }
+.app :is(.solapa, .side-item, .side-pie-btn, .tira-boton, .parte, .brand, .buscar-ir, .herr, .pl-tipo, .player-tema):focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+.app :is(.side-item, .pl-tipo).on:focus-visible { outline-color: var(--marca-letra); outline-offset: -4px; } /* naranja sobre naranja no se veía */
+
+/* ---------- la barra de arriba ---------- */
+.top { grid-area: top; display: flex; align-items: stretch; gap: 6px; padding: 0 var(--sp-4) 0 14px; background: var(--superficie); border-bottom: var(--raya); min-width: 0; }
+.brand { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 0; background: none; border: 0; cursor: pointer; flex: none; }
+.brand img { height: calc(var(--h-arriba) - 18px); width: auto; }
+.brand-name { font: 400 calc(var(--h-arriba) * .5)/1 var(--font-titulo); letter-spacing: .02em; color: var(--acento); }
+[data-estilo="historieta"] .brand-name { text-shadow: 2px 2px 0 var(--tinta); }
+.solapas { display: flex; align-items: stretch; flex: none; }
+.solapa { display: flex; align-items: center; gap: 7px; padding: 0 var(--aire-solapa); background: none; border: 0; border-block: 4px solid transparent; color: var(--texto-suave); font: 400 var(--fs-solapa)/1 var(--font); white-space: nowrap; cursor: pointer; }
+.solapa > svg { flex: none; }
+.solapa:hover { color: var(--texto); }
+.solapa.on { color: var(--texto); border-bottom-color: var(--acento); -webkit-text-stroke: .5px currentColor; } /* más gruesa sin cambiar de ancho: las demás no se corren */
+.solapa-n { -webkit-text-stroke: 0; font: 700 12px/1 var(--font); padding: 3px 7px; border: 2px solid transparent; border-radius: 99px; background: var(--acento); color: var(--acento-texto); animation: cuenta-sube .5s ease-out; }
+[data-estilo="historieta"] .solapa-n { border-color: var(--tinta); }
+@keyframes cuenta-sube { from { transform: scale(1.5); } }
+
+.searchbox { position: relative; flex: 0 8 calc(var(--ancho-buscador) + 56px); min-width: 120px; container: buscador / inline-size; align-self: center; margin-left: 10px; display: flex; align-items: center; color: var(--texto-tenue); }
+.searchbox > svg { position: absolute; left: 13px; pointer-events: none; }
+.app .searchbox input { width: 100%; min-width: 0; height: calc(var(--h-arriba) - 20px); padding: 0 12px 0 38px; border-radius: 99px; background: var(--papel-2, var(--fondo)); font-size: var(--fs-marco); text-overflow: ellipsis; }
+.app .searchbox:has(.buscar-ir) input { padding-right: 68px; }
+.buscar-ir { position: absolute; right: 7px; padding: 3px 8px; background: var(--superficie-2); border: 1px solid var(--borde); border-radius: 99px; color: var(--texto-suave); font: 11px/1.3 var(--font-mono); cursor: pointer; }
+/* con poco lugar, primero se va la pista: lo que se lee entero es dónde busca */
+@container buscador (max-width: 230px) { .buscar-ir { display: none; } .app .searchbox:has(.buscar-ir) input { padding-right: 12px; } }
+.buscar-ir:hover { color: var(--texto); border-color: var(--acento); }
+
+/* ---------- la tira: lo que está haciendo y lo que hay para aplicar, en una sola pastilla ---------- */
+.tira { flex: none; margin-left: auto; align-self: center; display: flex; border-radius: 99px; }
+.tira:has(> .tira-parte) { background: var(--superficie-2); border: 1px solid var(--borde-fuerte); }
+[data-estilo="historieta"] .tira:has(> .tira-parte) { border: 2px solid var(--tinta); }
+.tira-parte { position: relative; display: flex; min-width: 0; }
+.tira-parte + .tira-parte { border-left: 1px solid var(--borde-fuerte); flex: none; }
+.tira-boton { display: flex; align-items: center; gap: 8px; min-width: 0; height: calc(var(--h-arriba) - 24px); padding: 0 13px; background: none; border: 0; border-radius: 99px; color: var(--texto); font: 600 var(--fs-tira)/1 var(--font); white-space: nowrap; cursor: pointer; }
+.tira-parte:has(+ .tira-parte) .tira-boton { border-start-end-radius: 0; border-end-end-radius: 0; }
+.tira-parte + .tira-parte .tira-boton { border-start-start-radius: 0; border-end-start-radius: 0; }
+.tira-boton:has(+ .tira-deshacer) { border-start-end-radius: 0; border-end-end-radius: 0; }
+.tira-boton.tira-deshacer { border-left: 1px solid var(--borde-fuerte); border-start-start-radius: 0; border-end-start-radius: 0; }
+.tira-boton:hover, .tira-boton[aria-expanded="true"] { background: var(--superficie-3); }
+.tira-boton > svg { flex: none; color: var(--acento); }
+.tira-boton:is(.bien, .aplicar) > svg { color: var(--ok); }
+.tira-boton.aviso > svg { color: var(--atencion); }
+.tira-que { min-width: 0; font-variant-numeric: tabular-nums; max-width: var(--ancho-tira); overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
+.tira-cambios .tira-que { max-width: none; } /* cuántos cambios hay se lee entero: antes se achica el buscador */
+.tira-num, .tira-mas { flex: none; font-weight: 400; color: var(--texto-suave); }
+.tira-avance { flex: none; width: 56px; height: 7px; border-radius: 99px; background: var(--fondo); overflow: hidden; }
+.tira-avance > i { display: block; height: 100%; border-radius: 99px; background: var(--acento); transition: width var(--mov-lento) linear; }
+.tira-avance.sin-numero > i { width: 35%; animation: tira-pasa 1.4s ease-in-out infinite alternate; }
+@keyframes tira-pasa { to { transform: translateX(185%); } }
+.tira-detalle { position: absolute; top: calc(100% + 10px); right: 0; z-index: var(--z-ventana); width: 380px; max-width: calc(100vw - 32px); max-height: calc(100vh - var(--h-arriba) - var(--h-abajo) - 32px); overflow: auto; background: var(--superficie); border: var(--raya); border-radius: var(--r-lg); box-shadow: var(--sombra-dura, var(--sombra-2)); font-size: var(--fs-md); }
+.tira-detalle section { display: grid; gap: 8px; padding: 12px 14px; }
+.tira-detalle section + section { border-top: 1px dashed var(--borde); }
+.tira-detalle p { margin: 0; overflow-wrap: anywhere; }
+.tira-detalle .bar { width: 100%; }
+.tira-fila { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.tira-fila > b { min-width: 0; }
+.tira-fila > b + .btn { margin-left: auto; }
+.tira-aviso { color: var(--texto-suave); }
+
+/* ---------- el costado ---------- */
+/* capa propia: el menú de una playlist y los globitos no quedan debajo. El fondo es sólido y viaja con el contenido: sin él, Chromium
+   redibuja la lista a pedazos al scrollear y los rótulos quedan «pegados» en el lugar viejo. La trama de puntos la pone @paila/diseno (identidad.css). */
+.side { grid-area: side; isolation: isolate; display: flex; flex-direction: column; min-height: 0; background: var(--fondo); border-right: var(--raya); }
+.side-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1px; padding: 10px 8px 8px; overflow: hidden auto; background: var(--fondo); }
+.side-rotulo { margin: 0; padding: var(--aire-rotulo) 8px 5px; font: 600 11px/1 var(--font-rotulo); letter-spacing: .12em; text-transform: uppercase; color: var(--texto-tenue); }
+.side-rotulo:first-child { padding-top: 4px; }
+.side-item { flex: none; display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; padding: var(--aire-renglon) 8px; background: none; border: 0; border-radius: 6px; color: var(--texto); font: 400 var(--fs-marco)/1.45 var(--font); text-align: left; cursor: pointer; }
+.side-item.chica, .side-adentro .side-item { font-size: var(--fs-marco-chica); color: var(--texto-suave); }
+.side-item:hover { background: var(--superficie-2); color: var(--texto); }
+.side .side-item.on { background: var(--marca); color: var(--marca-letra); font-weight: var(--fw-fuerte); }
+.side-item > svg { flex: none; }
+.side-item .side-ico { opacity: .85; }
+.side-item .side-ico-atencion { color: var(--atencion); opacity: 1; }
+.side .side-item.on :is(.side-ico, .count) { color: inherit; opacity: 1; }
+.side-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-item .count { flex: none; font: 400 11.5px/1 var(--font-mono); color: var(--texto-tenue); font-variant-numeric: tabular-nums; }
+.side-adentro { padding-left: 12px; display: flex; flex-direction: column; gap: 1px; }
+/* al arrastrar temas se ven todas las playlists, en una caja que se desplaza; la raya no ocupa lugar: nada se corre bajo el mouse */
+.side-pl-todas { flex: none; max-height: 46vh; overflow-y: auto; outline: 1px dashed var(--acento); outline-offset: -1px; border-radius: var(--r-md); }
+.side-item.drop, .side-soltar { outline: 2px dashed var(--acento); outline-offset: -2px; }
+.side-item.drop { background: var(--acento-suave); }
+/* vistas guardadas: la cruz para borrar aparece al pasar el mouse; renombrar y confirmar, en el mismo lugar */
+.side-x { flex: none; display: grid; place-items: center; padding: 2px; background: none; border: 0; border-radius: var(--r-sm); color: inherit; cursor: pointer; opacity: 0; }
+.side-vista:is(:hover, :focus-within) .side-x { opacity: 1; }
+.side-input { flex: none; width: 100%; }
+.side-confirm { flex-wrap: wrap; gap: 4px 8px; cursor: default; }
+/* «Nueva playlist», abierta */
+.pl-nueva { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 8px; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--r-md); }
+.pl-nueva.pl-menu { display: grid; left: auto; right: 0; width: 290px; padding: 12px; }
+.pl-nueva p { margin: 0; }
+.pl-nueva-fila { display: flex; gap: 4px; }
+.pl-nueva-fila input { flex: 1; min-width: 0; }
+.pl-nueva-tipos { display: flex; flex-wrap: wrap; gap: 4px; }
+.pl-tipo { padding: 2px 8px; background: none; border: 1px solid var(--borde); border-radius: 99px; color: var(--texto-suave); font-size: var(--fs-sm); cursor: pointer; }
+.pl-tipo:hover { border-color: var(--acento); }
+.pl-tipo.on { background: var(--acento); border-color: var(--acento); color: var(--acento-texto); font-weight: var(--fw-fuerte); }
+.pl-nueva .link { justify-self: start; }
+.mini-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; background: none; border: 0; border-radius: var(--r-sm); color: var(--texto-suave); cursor: pointer; }
+.mini-btn:hover:not(:disabled) { background: var(--superficie-3); color: var(--texto); }
+.mini-btn:disabled { opacity: .4; cursor: default; }
+/* el pie, siempre a la vista */
+.side-foot { flex: none; padding: 6px 8px 8px; border-top: 1px solid var(--borde); }
+.side-disco { color: var(--atencion); }
+.side-disco .side-label { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; text-align: left; } /* se lee entero, en dos renglones si hace falta */
+.side-iconos { display: flex; justify-content: space-between; }
+.side-pie-btn { position: relative; flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 3px 2px; background: none; border: 0; border-radius: 6px; color: var(--texto-suave); cursor: pointer; }
+.side-pie-btn:hover { background: var(--superficie-2); color: var(--texto); }
+.side-pie-btn.on { color: var(--acento); }
+.side-pie-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-pie); line-height: 1.3; }
+.side-pie-ojo { position: absolute; top: 3px; left: calc(50% + 9px); width: 8px; height: 8px; border-radius: 50%; background: var(--atencion); }
+
+/* ---------- la zona central, con o sin columna de partes ---------- */
+.main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--fondo); container: main / inline-size; }
+.main:focus { outline: none; }
+.cuerpo { flex: 1; min-height: 0; display: flex; }
+.hoja { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.columna { flex: none; width: clamp(212px, 24%, 290px); min-height: 0; padding: var(--aire-hoja) 0 var(--aire-hoja) var(--aire-hoja); }
+.columna-caja { display: flex; flex-direction: column; max-height: 100%; background: var(--superficie); border: var(--raya); border-radius: var(--r-lg); box-shadow: var(--sombra-dura, none); overflow: hidden; }
+.columna-titulo { flex: none; margin: 0; padding: 10px 12px 9px; font: 400 var(--fs-columna)/1.1 var(--font-titulo); letter-spacing: .02em; text-transform: uppercase; color: var(--crema); background: var(--superficie-2); border-bottom: var(--raya); }
+.columna-lista { flex: 1; min-height: 0; overflow: auto; }
+.columna-tramo + .columna-tramo { border-top: var(--raya); }
+.parte { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: var(--aire-parte) 12px; background: none; border: 0; color: var(--texto); font: 600 var(--fs-marco)/1.45 var(--font); text-align: left; cursor: pointer; }
+.parte + .parte { border-top: 1px dashed var(--borde); }
+.parte:hover { background: var(--superficie-2); }
+.parte.on { background: color-mix(in srgb, var(--acento) 20%, transparent); box-shadow: inset 4px 0 0 var(--acento); }
+.parte > svg { flex: none; color: var(--texto-suave); }
+.parte.on > svg { color: var(--acento); }
+.parte-nombre { flex: 1; min-width: 0; overflow-wrap: anywhere; } /* un nombre largo baja de renglón, no se corta */
+.parte-n { flex: none; font: 400 var(--fs-parte-n)/1 var(--font-titulo); color: var(--crema); font-variant-numeric: tabular-nums; }
+.parte-n.lista { display: grid; color: var(--ok); }
+.parte-n.espera { font: 400 var(--fs-tira)/1 var(--font); color: var(--texto-suave); }
+.columna-pie { flex: none; padding: 10px; border-top: var(--raya); }
+.columna-pie .btn { width: 100%; white-space: normal; }
+/* con poco ancho (la ficha abierta en una notebook) la columna pasa a ser unos renglones de partes arriba de la pantalla: se ven todas */
+@container main (max-width: 860px) {
+  .cuerpo { flex-direction: column; }
+  .columna { width: auto; padding: var(--aire-hoja) var(--aire-hoja) 0; }
+  .columna-caja { flex-direction: row; box-shadow: none; }
+  .columna-titulo { display: none; }
+  .columna-lista { display: flex; flex-wrap: wrap; overflow: visible; }
+  .columna-tramo { display: contents; }
+  .parte { width: auto; white-space: nowrap; gap: 7px; padding-block: 6px; }
+  .parte + .parte { border-top: 0; }
+  .parte.on { box-shadow: inset 0 -3px 0 var(--acento); }
+  .columna-pie { padding: 4px 6px; border-top: 0; border-left: var(--raya); }
+  .columna-pie .btn { width: auto; white-space: nowrap; }
+}
+/* con la ficha en la ventana más chica no queda lugar para renglones: una sola tira que se desliza */
+@container main (max-width: 460px) { .columna-lista { flex-wrap: nowrap; overflow: auto hidden; } .parte { flex: none; } }
+
+/* ---------- Herramientas ---------- */
+.herramientas { display: flex; flex-direction: column; gap: var(--sp-4); }
+.herr-caja { flex: none; max-width: 860px; background: var(--superficie); border: var(--raya); border-radius: var(--r-lg); box-shadow: var(--sombra-dura, none); overflow: hidden; }
+.herr { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 14px; background: none; border: 0; color: var(--texto); font: 400 var(--fs-marco)/1.4 var(--font); text-align: left; cursor: pointer; }
+.herr + .herr { border-top: 1px dashed var(--borde); }
+.herr:hover { background: var(--superficie-2); }
+.herr > svg { flex: none; color: var(--texto-tenue); }
+.herr > svg:first-child { color: var(--acento); }
+.herr-que { flex: 1; min-width: 0; display: grid; }
+.herr-que > span { color: var(--texto-suave); font-size: var(--fs-marco-chica); }
+
+/* ---------- el reproductor: qué suena, los botones, la onda y lo de escuchar ---------- */
+.player { grid-area: player; position: relative; display: grid; grid-template-columns: var(--ancho-suena) auto minmax(0, 1fr) auto; align-items: center; gap: var(--aire-player); padding: 0 var(--sp-4); background: var(--superficie); border-top: var(--raya); }
+.player-tema { display: flex; align-items: center; gap: 11px; min-width: 0; border-radius: 6px; }
+.player-tema.abre { cursor: pointer; }
+.player-tema.abre:hover b { text-decoration: underline; }
+.player-info:has(> .small) > span:not(.small) { display: none; } /* «Cargando…» o la falla van en el renglón del artista: un tercero no entra */
+.player-cover { width: 44px; height: 44px; flex: none; object-fit: cover; border-radius: 5px; background: var(--superficie-3); }
+.player-cover.sin { display: grid; place-items: center; font: 18px var(--font-titulo); color: rgba(255, 255, 255, .6); }
+.player-cover.vacia { border: 1px dashed var(--borde-fuerte); background: none; }
+[data-estilo="historieta"] .player-cover:not(.vacia) { border: 2px solid var(--tinta); }
+.player-info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+.player-info > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-info b { font-size: var(--fs-marco); font-weight: var(--fw-fuerte); }
+.player-info > span { font-size: var(--fs-marco-chica); }
+.player-ctl { display: flex; align-items: center; gap: 4px; }
+.pbtn { position: relative; width: var(--boton-player); height: var(--boton-player); display: inline-flex; align-items: center; justify-content: center; flex: none; background: none; border: 0; border-radius: 50%; color: var(--texto-suave); cursor: pointer; transition: color var(--mov-rapido), background var(--mov-rapido); }
+.pbtn:hover:not(:disabled) { color: var(--texto); background: var(--superficie-2); }
+.pbtn:disabled { opacity: .35; cursor: default; }
+.pbtn.on { color: var(--acento); }
+.pbtn:focus-visible, .play:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.pbtn-one { position: absolute; right: 3px; bottom: 2px; font-size: 9px; font-weight: 800; }
+.pbtn-n { position: absolute; top: -2px; right: -2px; min-width: 15px; height: 15px; padding: 0 3px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--acento); color: var(--acento-texto); font-size: 9.5px; font-weight: 800; }
+.play { width: calc(var(--boton-player) + 8px); height: calc(var(--boton-player) + 8px); margin: 0 4px; display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--acento); color: var(--acento-texto); border: 0; border-radius: 50%; cursor: pointer; }
+.play:hover:not(:disabled) { background: var(--acento-hover); }
+.play:disabled { opacity: .4; cursor: default; }
+[data-estilo="historieta"] .play { border: 2.5px solid var(--tinta); box-shadow: var(--sombra-chica); }
+.player-linea { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.player-linea .onda { flex: 1; height: calc(var(--h-abajo) * .52); }
+.time { min-width: 34px; text-align: center; font: 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--texto-suave); }
+.player-der { grid-column: 4; display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.player-vol { display: inline-flex; align-items: center; gap: 4px; }
+.volume { width: 76px; flex: none; }
+/* la pantalla Escuchando ocupa el centro, entre la barra de arriba y el reproductor */
+.escuchando { position: fixed; inset: var(--h-arriba) 0 var(--h-abajo) var(--side-w); z-index: 20; }
+
+/* los avisos flotantes, en una columna arriba del reproductor y a la izquierda de la ficha si está abierta */
+.avisos-lado { position: fixed; right: 16px; bottom: calc(var(--h-abajo) + 14px); z-index: var(--z-aviso); display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px; max-height: calc(100vh - var(--h-arriba) - var(--h-abajo) - 28px); pointer-events: none; }
+.app.with-detail .avisos-lado { right: calc(var(--detail-w) + 16px); }
+
+@media (max-width: 1250px) {
+  .tira-parte:has(+ .tira-parte) .tira-avance { display: none; } /* con dos cosas a la vez alcanza el número: la barra está al tocarla */
+  .tira-parte + .tira-parte :is(.tira-resto, .tira-deshacer .tira-que) { display: none; }
+  .volume { width: 60px; }
+  .player-der { gap: 3px; }
+  .player .pil { padding: 0 7px; }
+}
+/* la ventana en su ancho mínimo: las solapas quedan sin dibujo, para que lo que hay para aplicar se lea entero */
+@media (max-width: 1000px) { .searchbox { min-width: 84px; } .solapa { padding-inline: 8px; } .solapa > svg { display: none; } }
+@media (prefers-reduced-motion: reduce) { .solapa-n, .tira-avance.sin-numero > i { animation: none; } }

@@ -33,8 +33,7 @@ export const plainPunct = (s: string) => s.replace(/[’‘ʼ´]/g, "'").replace
 /** "Daft Punk (2)" (Discogs numera los homónimos) o "Prince*" (variante de nombre) → "Daft Punk". */
 export const discogsName = (s: string) => plainPunct(s.replace(/\s*\(\d+\)$/, '').replace(/\*$/, ''))
 
-/** "Various Artists" y parecidos nunca son el artista de un tema. */
-export const isVarious = (s: string) => /^(various( artists)?|varios( artistas)?|va|artistas varios|v\.a\.)$/i.test(s.trim())
+export { isVarious } from '@paila/shared/claves-disco'
 
 /** El crédito armado como lo escribe PAILA: el "feat." siempre igual (como "Emilia feat. TINI"). */
 export function creditText(parts: CreditPart[]): string {

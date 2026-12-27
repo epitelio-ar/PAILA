@@ -1,8 +1,9 @@
 // Las secciones de NAPIA (la barra lateral, rediseño del 14/12: «un lugar fijo y claro para cada cosa») y el indicador de la
 // bajada que se ve desde cualquiera de ellas. Puro: lo prueban tests/napia-menu-secciones.test.ts sin Electron ni reloj.
 import type { IconName } from '@paila/diseno'
-import type { RunStatus, TandaEstado } from '@paila/shared/napia'
+import type { EntradaHistorial, RunStatus, TandaEstado } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
+import { contarTanda } from '@paila/shared/napia-cuantos'
 
 export type Seccion = 'buscar' | 'bajando' | 'historial' | 'compartir' | 'ajustes'
 
@@ -12,7 +13,7 @@ const T = textos({
   bajando: { es: 'Bajando', en: 'Downloading' },
   bajandoTip: { es: 'Las listas que bajan o esperan, con su avance', en: 'The lists downloading or waiting, with their progress' },
   historial: { es: 'Historial', en: 'History' },
-  historialTip: { es: 'Lo que ya se bajó, y lo que no se consiguió para buscarlo de otra forma', en: "What was already downloaded, and what couldn't be found so you can search for it another way" },
+  historialTip: { es: 'Lo que ya se bajó, y lo que no se consiguió para buscarlo de otra forma', en: "What was already downloaded, and what couldn't be obtained so you can search for it another way" },
   compartir: { es: 'Compartir', en: 'Share' },
   compartirTip: { es: 'Qué compartís en Soulseek y quién se lo baja', en: 'What you share on Soulseek and who downloads it' },
   ajustes: { es: 'Ajustes', en: 'Settings' },
@@ -33,11 +34,12 @@ export type EstadoBajada =
     /** Lo que ya bajó con la carpeta entera de un disco y falta revisar: no cuenta en `hechos` (se dice aparte). */
     sinRevisar?: number }
   | { tipo: 'espera'; listas: number; temas: number }
-  | { tipo: 'termino'; bajados: number; noConseguidos: number; listas: number }
+  | { tipo: 'termino'; bajados: number; noConseguidos: number; listas: number; /** Quedaron en la Bandeja para que los escuches. */ paraEscuchar?: number }
 
 const hechosDe = (s: RunStatus) => { const c = s.counts; return c.bajado + c.yaEstaba + c.noEncontrado + c.fallo + c.cancelado }
 
-export function estadoBajada(tanda: TandaEstado, status: RunStatus | null): EstadoBajada | null {
+/** `historial`: de ahí sale cuántos temas llegaron, contando también lo de antes de un corte (napia-cuantos.ts). */
+export function estadoBajada(tanda: TandaEstado, status: RunStatus | null, historial: EntradaHistorial[] = []): EstadoBajada | null {
   const items = tanda.items
   if (status?.running) {
     const i = items.findIndex((x) => x.id === status.tandaId)
@@ -47,10 +49,10 @@ export function estadoBajada(tanda: TandaEstado, status: RunStatus | null): Esta
   if (espera.length) return { tipo: 'espera', listas: espera.length, temas: espera.reduce((s, x) => s + (x.aBajar ?? x.list.tracks.length), 0) }
   const hechas = items.filter((x) => x.resumen)
   if (!hechas.length) return null
+  const { bajados, noConseguidos, paraEscuchar } = contarTanda(items, historial)
   return {
-    tipo: 'termino', listas: hechas.length,
-    bajados: hechas.reduce((s, x) => s + (x.resumen!.bajados), 0),
-    noConseguidos: hechas.reduce((s, x) => s + x.resumen!.noEncontrados + x.resumen!.noSePudieron, 0),
+    tipo: 'termino', listas: hechas.length, bajados, noConseguidos,
+    ...(paraEscuchar ? { paraEscuchar } : {}),
   }
 }
 

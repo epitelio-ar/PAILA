@@ -11,6 +11,7 @@ import { pedirJson } from '@paila/core/online/pedir'
 import { loose } from '@paila/core/names'
 import { arribaDe } from '@paila/shared/buscar'
 import { discogsAuth, type DiscogsKey } from '@paila/core/online/sources'
+import { esElCorrido } from './corrido.mjs'
 
 /** Artista, título y lo que lo hace otra versión (lo que el catálogo no puede perder). */
 export const CASOS: [string, string, string][] = [
@@ -101,4 +102,4 @@ async function main() {
   if (j > 0) fs.writeFileSync(process.argv[j + 1], JSON.stringify(filas, null, 1))
 }
 // medir-catalogos.ts usa los mismos casos: al importarlo no se corre la medición
-if (process.argv[1]?.includes('medir-tal-cual')) void main()
+if (esElCorrido(import.meta.filename, 'medir-tal-cual.ts')) void main()

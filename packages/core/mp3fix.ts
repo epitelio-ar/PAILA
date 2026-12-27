@@ -1,5 +1,5 @@
 // MP3 que la librería de tags no abre ("MPEG audio header not found") porque entre el tag ID3 y el audio queda algo que el tag no
-// cuenta como suyo y que no es audio (los ceros sueltos los arregla absorbZeroPadding, en tagio.ts). Del punto 1 real del 24/10:
+// cuenta como suyo y que no es audio (los ceros sueltos los arregla absorbZeroPadding, acá abajo). Del punto 1 real del 24/10:
 // - el tag dice terminar antes que su último cuadro: en "Escapate Conmigo" (Wisin y Ozuna) la tapa sigue 2.873 bytes después;
 // - restos de un cuadro de audio roto antes del primero bueno: en "La bomba loca" (Gustavo Cordera), 1.035 bytes con el encabezado
 //   LAME a medias.
@@ -9,7 +9,6 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { absorbZeroPadding } from './tagio'
 import { textos } from '@paila/shared/idioma'
 import { sacarTemporal } from './safefs'
 
@@ -83,4 +82,43 @@ export function readRepaired<T>(file: string, read: (f: string) => T): T {
     if (!absorbZeroPadding(tmp) && !absorbJunkBeforeAudio(tmp)) throw new Error(T.libreria)
     return read(tmp)
   } finally { sacarTemporal(tmp, 'leer un MP3') }
+}
+
+/**
+ * Algunos MP3 traen ceros de relleno entre el tag ID3v2 y el audio, sin que el tag los cuente como suyos. ffmpeg los
+ * saltea, pero la librería de tags no encuentra el audio ("MPEG audio header not found"). Arreglo quirúrgico: se cambia
+ * el tamaño declarado del tag (4 bytes del encabezado) para que esos ceros pasen a ser relleno del tag, que es lo que son.
+ * Otra variante: el MP3 empieza directamente con ceros, sin tag. Ahí se escribe sobre los primeros 10 ceros un
+ * encabezado de tag ID3v2.4 vacío cuyo tamaño cubre el resto de los ceros (pasan a ser relleno de un tag vacío).
+ * No toca el audio ni ningún otro dato (marcadores de Serato, etc.). Devuelve true si cambió algo.
+ */
+export function absorbZeroPadding(file: string): boolean {
+  const fd = fs.openSync(file, 'r+')
+  try {
+    const head = Buffer.alloc(10)
+    if (fs.readSync(fd, head, 0, 10, 0) < 10) return false
+    const tagged = head.toString('latin1', 0, 3) === 'ID3'
+    if (tagged && (head[3] < 3 || head[3] > 4 || head[5] & 0x10)) return false // tag de versión rara o con pie de tag
+    const ss = (b: Buffer, o: number) => (b[o] << 21) | (b[o + 1] << 14) | (b[o + 2] << 7) | b[o + 3]
+    const end = tagged ? 10 + ss(head, 6) : 0
+    const look = Buffer.alloc(64 * 1024)
+    const n = fs.readSync(fd, look, 0, look.length, end)
+    let zeros = 0
+    while (zeros < n && look[zeros] === 0) zeros++
+    // Solo si después de los ceros empieza un cuadro de MPEG de verdad.
+    if (zeros === 0 || zeros + 4 > n || !isMpegFrameHeader(look, zeros)) return false
+    if (!tagged && zeros < 10) return false // no entra el encabezado del tag
+    const size = end - 10 + zeros
+    if (size >= 1 << 28) return false
+    const syncsafe = [(size >> 21) & 0x7f, (size >> 14) & 0x7f, (size >> 7) & 0x7f, size & 0x7f]
+    if (tagged) fs.writeSync(fd, Buffer.from(syncsafe), 0, 4, 6)
+    else fs.writeSync(fd, Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, ...syncsafe]), 0, 10, 0) // "ID3", v2.4.0, sin flags
+    return true
+  } finally { fs.closeSync(fd) }
+}
+
+/** Encabezado de cuadro MPEG plausible: sincronía, y versión, capa, bitrate y frecuencia que no sean valores prohibidos. */
+function isMpegFrameHeader(b: Buffer, o: number): boolean {
+  return b[o] === 0xff && (b[o + 1] & 0xe0) === 0xe0 && (b[o + 1] & 0x18) !== 0x08 && (b[o + 1] & 0x06) !== 0
+    && (b[o + 2] & 0xf0) !== 0xf0 && (b[o + 2] & 0x0c) !== 0x0c
 }

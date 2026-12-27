@@ -34,7 +34,7 @@ const T = textos({
   elegirOtro: { es: 'Elegir otro audio…', en: 'Pick another audio…' },
   internet: { es: 'Buscar también por internet', en: 'Also look it up on the internet' },
   internetDetalle: { es: (audd: boolean) => `AcoustID${audd ? ' y el reconocedor' : ''}`, en: (audd: boolean) => `AcoustID${audd ? ' and the recognizer' : ''}` },
-  necesitaClave: { es: 'Necesita la clave de AcoustID (Configuración → Servicios de internet)', en: 'Needs the AcoustID key (Settings → Internet services)' },
+  necesitaClave: { es: 'Necesita la clave de AcoustID (Configuración → Internet)', en: 'Needs the AcoustID key (Settings → Internet)' },
   internetTip: {
     es: 'Lo que no está en tu biblioteca se busca en AcoustID (una base abierta de huellas de sonido: se manda la huella, no el audio). Si prendiste el reconocedor en Configuración, y AcoustID no lo conoce, se le mandan 15 segundos de audio.',
     en: "What isn't in your library is looked up in AcoustID (an open database of sound fingerprints: the fingerprint is sent, not the audio). If you turned on the recognizer in Settings, and AcoustID doesn't know it, 15 seconds of audio are sent to it.",
@@ -73,6 +73,8 @@ const T = textos({
   },
   sinVacio: { es: 'Todos tus temas tienen nombre', en: 'All your tracks have a name' },
   sinVacioTexto: { es: 'Acá aparecen los temas de tu biblioteca sin artista o sin título, o con uno como «Track 05».', en: 'Tracks in your library with no artist or no title, or one like "Track 05", show up here.' },
+  sinRevisar: { es: (n: number) => ` De esos, ${num(n)} ${n === 1 ? 'está' : 'están'} en «Para revisar», no en tu Música.`, en: (n: number) => ` Of those, ${num(n)} ${n === 1 ? 'is' : 'are'} in “To review”, not in your Music.` },
+  sinEspera: { es: (n: number) => ` ${n === 1 ? 'Falta escuchar 1' : `Falta escuchar ${num(n)}`} (o ${n === 1 ? 'dura' : 'duran'} muy poco): todavía no se ${n === 1 ? 'puede' : 'pueden'} identificar.`, en: (n: number) => ` ${num(n)} still ${n === 1 ? 'has' : 'have'} to be listened to (or ${n === 1 ? 'is' : 'are'} too short): ${n === 1 ? "it can't" : "they can't"} be identified yet.` },
   identificar: { es: (n: number) => `Identificar ${n === 1 ? 'el tema' : `los ${num(n)}`}`, en: (n: number) => `Identify ${n === 1 ? 'the track' : `all ${num(n)}`}` },
   identificarTip: {
     es: 'Unos segundos por tema. El reconocedor, si está prendido, se usa como mucho 25 veces por tanda porque cobra por pedido.',
@@ -80,7 +82,7 @@ const T = textos({
   },
   loteResumen: { es: (con: number, de: number) => `**${num(con)}** de ${num(de)} con propuesta`, en: (con: number, de: number) => `**${num(con)}** of ${num(de)} with a suggestion` },
   aceptar: { es: (n: number) => `Sumar ${cant(n, 'nombre', 'nombres')} a lo que vas a aplicar`, en: (n: number) => `Add ${cant(n, 'name', 'names')} to what you are going to apply` },
-  aceptados: { es: 'Sumado a lo que vas a aplicar: revisalo en la barra de arriba', en: 'Added to what you are going to apply: review it in the bar at the top' },
+  aceptados: { es: 'Sumado a lo que vas a aplicar: revisalo y aplicalo cuando quieras', en: 'Added to what you are going to apply: review it and apply it whenever you like' },
   elegirNombre: { es: 'Usar este nombre', en: 'Use this name' },
 })
 
@@ -162,7 +164,9 @@ function SinNombre({ onStaged, onCuenta, ids }: { onStaged: () => void; onCuenta
   const job = useJob('tracklist')
   const cargar = () => (ids ? Promise.resolve() : window.paila.trackidSinNombre().then((l) => { setLista(l); onCuenta?.(l.length) }))
   useEffect(() => { if (ids) void correr(ids); else void cargar() }, [ids]) // eslint-disable-line react-hooks/exhaustive-deps
-  const correr = (cuales = lista?.map((x) => x.fileId)) => cuales && window.paila.trackidVarios(cuales).then((l) => {
+  // los que ya se pueden comparar por cómo suenan; el número de arriba es el de todos, igual que en el Inicio
+  const listos = lista?.filter((x) => !x.espera), espera = (lista?.length ?? 0) - (listos?.length ?? 0), revisar = lista?.filter((x) => x.revisar).length ?? 0
+  const correr = (cuales = listos?.map((x) => x.fileId)) => cuales && window.paila.trackidVarios(cuales).then((l) => {
     setLote(l)
     setElegida(Object.fromEntries(l.temas.map((t) => [t.fileId, t.guesses.length && t.guesses[0].confidence !== 'baja' ? 0 : -1])))
   }).catch(falla)
@@ -174,9 +178,9 @@ function SinNombre({ onStaged, onCuenta, ids }: { onStaged: () => void; onCuenta
   const con = lote?.temas.filter((t) => t.guesses.length).length ?? 0
   return (
     <>
-      {lista && <p className="small"><Rico texto={T.sinIntro(lista.length)} /></p>}
+      {lista && <p className="small"><Rico texto={T.sinIntro(lista.length)} />{revisar > 0 && T.sinRevisar(revisar)}{espera > 0 && T.sinEspera(espera)}</p>}
       <div className="row">
-        {!ids && <><Boton variant={lote ? 'ghost' : undefined} disabled={!lista || !!job?.running} onClick={() => void correr()}>{T.identificar(lista?.length ?? 0)}</Boton>
+        {!ids && !!listos?.length && <><Boton variant={lote ? 'ghost' : undefined} disabled={!!job?.running} onClick={() => void correr()}>{T.identificar(listos.length)}</Boton>
         <Info tip={T.identificarTip} /></>}
         {lote && <Boton disabled={!aceptadas.length} onClick={() => void aceptar()}>{T.aceptar(aceptadas.length)}</Boton>}
       </div>

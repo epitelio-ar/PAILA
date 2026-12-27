@@ -19,7 +19,7 @@ vi.mock('electron', () => ({ app: { getPath: () => h.datos, getVersion: () => '0
 vi.mock('../apps/paila/electron/pedidos', () => ({ pedido: (n: string, f: (...a: unknown[]) => unknown) => { h.pedidos.set(n, f) } }))
 // NAPIA no se abre: queda anotado con qué, y qué decía la lista en ese momento
 vi.mock('../apps/paila/electron/abrirnapia', () => ({ abrirNapia: async (args: string[] = []) => { h.abiertas.push({ args, lista: args[0] ? h.leer(args[0]) : null }) } }))
-vi.mock('../apps/paila/electron/enlacenapia', () => ({ SIGUE_NAPIA: 'x', carpetasDe: () => [], vigilarNapia: () => () => {} }))
+vi.mock('../apps/paila/electron/enlacenapia', () => ({ SIGUE_NAPIA: 'x', carpetasDe: () => [], vigilarNapia: () => () => {}, quedoDe: () => () => ({ carpeta: null }) }))
 vi.mock('../apps/paila/electron/ipc/rastro', () => ({ registerRastro: () => {} }))
 // ninguna Bandeja ni la carpeta de la NAPIA de esta PC: el test no mira afuera de su carpeta temporal
 vi.mock('@paila/core/sockseek/paila', async (orig) => ({ ...(await orig<Record<string, unknown>>()), napiaFolder: () => null, napiaJsonCandidates: () => [], crearBandeja: () => false }))

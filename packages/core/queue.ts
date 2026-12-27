@@ -18,8 +18,11 @@ import { stylePass } from './stylepass'
 import { calibration, recomputeEnergy } from './energiamarcas'
 import { silenceFlags } from './analysis/silence'
 import { ReadGuard } from './readguard'
+import { revisarCortados } from './cortados-viejos'
+import { anotarFalla } from './fallas'
 import { errorLegible } from './analysis/errores.textos'
-import { transaction, visible, type Db } from './db'
+import { enPaila, transaction, visible, type Db } from './db'
+import { deEstaVersion } from './fecha-archivo'
 import { toAbs } from './files'
 import type { Library } from './library'
 import { cant, num, textos } from '@paila/shared/idioma'
@@ -39,6 +42,7 @@ const T = textos({
   conHuella: { es: (n: number) => `Listo: se agregó la huella a ${cant(n, 'tema', 'temas')}`, en: (n: number) => `Done: added the fingerprint to ${cant(n, 'track', 'tracks')}` },
   precisa: { es: (n: number) => `Listo: pasada precisa en ${cant(n, 'tema', 'temas')}`, en: (n: number) => `Done: precise pass on ${cant(n, 'track', 'tracks')}` },
   yaEstaba: { es: 'Listo: la biblioteca ya estaba analizada', en: 'Done: the library was already analyzed' },
+  sinTemas: { es: 'Todavía no hay temas para analizar', en: 'There are no tracks to analyze yet' },
   error: { es: (m: string) => `Error: ${m}`, en: (m: string) => `Error: ${m}` },
 })
 
@@ -46,12 +50,23 @@ const T = textos({
 export const ANALYSIS_VERSION = 1
 // La versión del motor de calidad vive en core/reanalysis.ts (subirla vuelve a medir solo la calidad).
 export { QUALITY_VERSION }
-// Archivos sin análisis, con uno viejo o que cambiaron desde que se analizaron. Los que no se pudieron leer, no.
-export const PENDING = `f.error IS NULL AND ${visible('f')} AND (a.file_id IS NULL OR a.version < ? OR a.src_size != f.size OR a.src_mtime != f.mtime)`
+/**
+ * Un análisis guardado sin escuchar el archivo: ni nota ni error. Así queda el de un sample (más abajo: solo el BPM y el tono del
+ * nombre), y vale mientras el tema sea un sample. Sale de lo guardado, no de anotar cuándo cambió la carpeta de colección.
+ */
+export const SIN_ESCUCHAR = '(a.grade IS NULL AND a.error IS NULL)'
+/**
+ * El análisis `a` vale para el tema `f` como está hoy: es de esta versión del análisis (un parámetro), se hizo con este archivo y, si
+ * el tema se escucha (no es un sample), se hizo escuchándolo. Un sample que pasó a Música vuelve solo a la cola. Es LA definición:
+ * la usan la cola, las cuentas de lo que falta (`pendingAnalysis`, core/insights.ts, core/analisis-solo.ts, core/advanced.ts) y el Inicio.
+ */
+export const VIGENTE = `(a.version >= ? AND ${deEstaVersion('a', 'f', 'src_')} AND (f.kind = 'produccion' OR NOT ${SIN_ESCUCHAR}))`
+// Archivos sin análisis o con uno que ya no vale. Los que no se pudieron leer, no.
+export const PENDING = `f.error IS NULL AND ${visible('f')} AND (a.file_id IS NULL OR NOT ${VIGENTE})`
 
 // Temas con análisis vigente pero sin huellas (analizados antes de que existieran). Los samples no se decodifican nunca.
 /** La parte de PENDING_PRINTS que mira el análisis (core/insights.ts la cuenta junto con otras cosas). Un parámetro: la versión. */
-export const MISSING_PRINTS = 'f.error IS NULL AND a.error IS NULL AND a.prints_at IS NULL AND a.version >= ? AND a.src_size = f.size AND a.src_mtime = f.mtime'
+export const MISSING_PRINTS = `f.error IS NULL AND a.error IS NULL AND a.prints_at IS NULL AND a.version >= ? AND ${deEstaVersion('a', 'f', 'src_')}`
 const PENDING_PRINTS = `${visible('f')} AND f.kind != 'produccion' AND ${MISSING_PRINTS}`
 
 /**
@@ -76,7 +91,7 @@ export { isLossless } // vive con la nota (analysis/grade.ts): NAPIA la usa sin 
 
 /** Cuántos temas faltan analizar (nuevos, modificados o de una versión vieja del análisis). */
 export function pendingAnalysis(db: Db): number {
-  return (db.prepare(`SELECT COUNT(*) AS n FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE ${PENDING}`)
+  return (db.prepare(`SELECT COUNT(*) AS n FROM files f LEFT JOIN ${ANALYSIS_COUNT} ON a.file_id = f.id WHERE ${PENDING}`)
     .get(ANALYSIS_VERSION) as { n: number }).n
 }
 
@@ -128,6 +143,9 @@ export async function each<T>(lib: Library, items: T[], slots: Slots, fn: (item:
   const loops = Math.min(items.length, Math.max(slots.size, os.availableParallelism()))
   await Promise.all(Array.from({ length: loops }, loop))
 }
+
+/** ¿Hay algún tema en la biblioteca? Vacía, «ya estaba analizada» no era verdad (primera vez en la Mac, 26/12). */
+const hayTemas = (lib: Library) => !!lib.db.prepare(`SELECT 1 FROM files f WHERE ${visible('f')} AND ${enPaila('f.root_id')} LIMIT 1`).get()
 
 /**
  * Analiza lo pendiente: primero Música, después proyectos, sets y lo que hay para revisar. Los samples solo
@@ -204,6 +222,7 @@ export async function analyzeLibrary(lib: Library, run: AnalysisRunner, ffmpeg: 
     const analyzed = lib.status.probed
 
     const printed = lib.cancel ? 0 : await printsPass(lib, run, ffmpeg, bases, slots)
+    if (!lib.cancel) await revisarCortados(lib.db, bases, () => !lib.cancel).catch((e) => anotarFalla('buscar archivos cortados', e))
     if (!lib.cancel) await qualityPass(lib, run, ffmpeg, bases, slots)
     if (!lib.cancel) await silencePass(lib, run, ffmpeg, bases, slots)
     if (!lib.cancel) await stylePass(lib, run, ffmpeg, bases, slots, lib.styleModels?.() ?? null)
@@ -214,7 +233,7 @@ export async function analyzeLibrary(lib: Library, run: AnalysisRunner, ffmpeg: 
 
     lib.status.phase = lib.cancel
       ? T.detenido(lib.status.probed, lib.status.toProbe)
-      : analyzed ? T.analizados(analyzed) : printed ? T.conHuella(printed) : confirmed ? T.precisa(confirmed) : T.yaEstaba
+      : analyzed ? T.analizados(analyzed) : printed ? T.conHuella(printed) : confirmed ? T.precisa(confirmed) : hayTemas(lib) ? T.yaEstaba : T.sinTemas
   } catch (e) {
     lib.status.phase = T.error((e as Error).message)
     lib.status.outcome = 'error'

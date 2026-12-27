@@ -65,7 +65,7 @@ export const T = textos({
   enCarpetas: { es: 'En carpetas por artista y disco (Artista › Disco › 01 - Título)', en: 'In folders by artist and album (Artist › Album › 01 - Title)' },
   enCarpetasTip: {
     es: 'Como una biblioteca: una carpeta por artista y, adentro, una por disco, con los temas numerados en el orden del disco. Así navegan la mayoría de los estéreos de auto. Lo que no tiene disco va a «Sueltos» (o directo en la carpeta del artista, si no tiene discos) y los compilados que tenés juntos, a «Varios Artistas». Las carpetas se arman igual que en Organizar.',
-    en: 'Like a library: one folder per artist and, inside, one per album, with the tracks numbered in album order. That is how most car stereos browse. Tracks without an album go to "Sueltos" (or straight into the artist folder if that artist has no albums) and compilations you keep together go to "Varios Artistas". The folders are built the same way as in Organize.',
+    en: 'Like a library: one folder per artist and, inside, one per album, with the tracks numbered in album order. That is how most car stereos browse. Tracks without an album go to "Sueltos" (or straight into the artist folder if that artist has no albums) and compilations you keep together go to "Varios Artistas". The folders are built the same way as in Folders.',
   },
   enUna: { es: 'En una sola carpeta numerada, como una playlist', en: 'In a single numbered folder, like a playlist' },
   enUnaTip: {
@@ -105,10 +105,13 @@ export const T = textos({
   tambienSacar: { es: (c: number) => (c === 1 ? 'También sacar este de la playlist' : `También sacar estos ${num(c)} de la playlist`), en: (c: number) => (c === 1 ? 'Also remove this one from the playlist' : `Also remove these ${num(c)} from the playlist`) },
   sacarN: { es: (c: number) => `Sacar ${cant(c, 'tema', 'temas')}`, en: (c: number) => `Remove ${cant(c, 'track', 'tracks')}` },
   limpiada: {
-    es: (c: number) => `Listo: ${plural(c, 'se sacó', 'se sacaron')} ${cant(c, 'tema', 'temas')} de la playlist. Los archivos siguen en tu biblioteca. Se puede deshacer desde acá o desde el Historial.`,
-    en: (c: number) => `Done: ${cant(c, 'track was', 'tracks were')} removed from the playlist. The files are still in your library. You can undo this from here or from History.`,
+    es: (c: number) => (c === 0 ? 'No se sacó ningún tema: lo que había para limpiar ya no está en la playlist.' : `Listo: ${plural(c, 'se sacó', 'se sacaron')} ${cant(c, 'tema', 'temas')} de la playlist. Los archivos siguen en tu biblioteca. Se puede deshacer desde acá o desde el Historial.`),
+    en: (c: number) => (c === 0 ? 'No tracks were removed: what there was to clean up is no longer in the playlist.' : `Done: ${cant(c, 'track was', 'tracks were')} removed from the playlist. The files are still in your library. You can undo this from here or from History.`),
   },
-  limpiadaUndo: { es: 'Se deshizo: la playlist quedó como estaba.', en: 'Undone: the playlist is back as it was.' },
+  limpiadaUndo: {
+    es: (c: number) => (c === 0 ? 'Se deshizo, pero no volvió ningún tema: ya estaban en la playlist, o ya no están en tu biblioteca.' : `Se deshizo: ${plural(c, 'volvió', 'volvieron')} a la playlist ${cant(c, 'tema', 'temas')} de los que sacó esta limpieza.`),
+    en: (c: number) => (c === 0 ? 'Undone, but no tracks came back: they were already in the playlist, or are no longer in your library.' : `Undone: ${cant(c, 'track', 'tracks')} removed by this cleanup ${plural(c, 'is', 'are')} back in the playlist.`),
+  },
   deshacer: { es: 'Deshacer', en: 'Undo' },
   // Fusionar
   tituloFusionar: { es: 'Fusionar playlists', en: 'Merge playlists' },

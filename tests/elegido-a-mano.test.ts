@@ -15,6 +15,7 @@ import { aMano, apagar, claveCambio, claveProp, sumadoAMano } from '@paila/core/
 import { MIGRATIONS } from '@paila/core/migrations'
 import { proponerMover, proponerPapelera, sacarPropuestas } from '@paila/core/propuestas'
 import { guardarRepetidos } from '@paila/core/repetidos-guardados'
+import { CRITERIO } from '@paila/core/identidad/politica' // las propuestas de repetidos con otro criterio se retiran (core/propuestas.ts): acá se prueban las marcas
 import { leerRevision } from '@paila/core/revision'
 import { esDeOrdenar, type DupGroup, type DupItem, type OrganizePlan } from '@paila/shared/types'
 import { elegidosEnOrdenar } from '../apps/paila/ui/src/ordenarAplicar'
@@ -259,9 +260,9 @@ describe('una base que ya traía marcas de las viejas (revision_a_mano)', () => 
   it('pasa la marca hecha sobre la propuesta que está hoy; la que es anterior a la propuesta, no (lo del 23/12)', () => {
     const x = baseVieja((db, id) => {
       // elegida en Duplicados y sin aplicar: la marca se hizo justo después de la propuesta
-      propuesta(db, id.a, 'papelera', null, { kept: id.e, motivo: 'Duplicados' }, ANTES); marca(db, claveProp(id.a, 'papelera'), ANTES)
+      propuesta(db, id.a, 'papelera', null, { kept: id.e, motivo: 'Duplicados', criterio: CRITERIO }, ANTES); marca(db, claveProp(id.a, 'papelera'), ANTES)
       // elegida, descartada y vuelta a proponer por Ordenar: la marca es más vieja que la propuesta
-      propuesta(db, id.b, 'papelera', null, { kept: id.e, motivo: 'Duplicados' }, DESPUES); marca(db, claveProp(id.b, 'papelera'), ANTES)
+      propuesta(db, id.b, 'papelera', null, { kept: id.e, motivo: 'Duplicados', criterio: CRITERIO }, DESPUES); marca(db, claveProp(id.b, 'papelera'), ANTES)
       // una marca de algo que ya no está en la lista
       marca(db, claveProp(id.c, 'papelera'), ANTES)
       // un cambio de tags elegido a mano y otro que PAILA volvió a armar después de la marca
@@ -317,7 +318,7 @@ describe('la página de Ordenar y las barras cuentan lo mismo', () => {
     expect(o).toContain("(rev.internet.buscando ? T.proponePorAhora(propone) : T.propone(propone)) + (elegidos > 0 ? T.masElegidos(elegidos) : '')")
     expect(o).toContain('T.aplicar(rev.listos)')
     // y las barras siguen contando así (si cambian, la página tiene que cambiar con ellas)
-    expect(ui('App.tsx')).toContain('propone={pending.filter((c) => c.sola && !c.error).length}')
+    expect(ui('ColumnaArreglar.tsx')).toContain('const propone = pending.filter((c) => c.sola && !c.error).length')
     expect(ui('ChangesBar.tsx')).toContain('const propone = enOrdenar || sinPropone ? [] : sinError.filter((p) => p.sola)')
   })
 })

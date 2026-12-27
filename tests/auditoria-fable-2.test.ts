@@ -2,6 +2,7 @@
 // docs/pruebas/auditoria-fable-2026-12-09.md). Un test por cada cosa que confundía o andaba mal.
 import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { SOLAPAS } from '../apps/paila/ui/src/marco'
 
 const src = (f: string) => fs.readFileSync(`apps/paila/ui/src/${f}`, 'utf8')
 
@@ -70,7 +71,8 @@ describe('segunda pasada (09/12, tarde)', () => {
     for (const f of ['Detail.tsx', 'MultiEdit.tsx']) expect(src(f)).not.toContain('window.paila.mejorarConNapia')
   })
   it('Ctrl+K encuentra «Tu música» (no estaba en ninguna lista del menú)', () => {
-    expect(src('CommandPalette.tsx')).toMatch(/const pages = \[\{ page: 'library' as PageKey, label: MUSICA\.label/)
+    expect(src('comandos.ts')).toMatch(/SOLAPAS\.filter\(\(x\) => x\.id === 'musica'[^\n]*label: x\.label[^\n]*onPage\(paginaDe\(x\.id\)\)/)
+    expect(SOLAPAS.find((x) => x.id === 'musica')!.label).toBe('Tu música')
   })
   it('Mudanza: cerrar «Elegir otra carpeta» sin elegir deja la que ya había encontrado', () => {
     expect(src('Mudanza.tsx')).toMatch(/if \(e\) x\[rootId\] = e; else if \(antes && antes !== 'buscando'\) x\[rootId\] = antes; else delete x\[rootId\]/)
@@ -123,20 +125,23 @@ describe('pedidos de afuera y filtros que no quedan pegados', () => {
 
 describe('playlists, tabla y teclado', () => {
   it('↑/↓ en una playlist ordenada por una columna: la tabla vuelve al orden de la playlist, para que el cambio se vea', () => {
-    expect(src('App.tsx')).toMatch(/moveInPlaylist\(activeNode\.id, selected, i \+ dir\); setPlIds\(await window\.paila\.playlistTracks\(activeNode\.id\)\); setSort\(\{ key: 'order', dir: 1 \}\)/)
+    const s = src('Biblioteca.tsx')
+    expect(s).toMatch(/moveInPlaylist\(node\.id, selected, plIds\.indexOf\(selected\) \+ dir\); await enOrden\(node\.id\)/)
+    expect(s).toContain("const enOrden = async (id: number) => { setPlIds(await window.paila.playlistTracks(id)); setSort({ key: 'order', dir: 1 }) }")
   })
   it('crear una carpeta de playlists no abre una tabla vacía', () => {
     const s = src('App.tsx')
-    expect(s).toContain("if (mine && mine.kind !== 'folder') openPlaylist(mine.id)")
-    expect(s).toContain("if (mine && mine.kind !== 'folder' && parentId == null) openPlaylist(mine.id)")
+    expect(s).toContain("if (mia && mia.kind !== 'folder' && parentId == null) openPlaylist(mia.id)")
+    expect(s).toContain('onCreate={crearPlaylist}') // desde la pantalla Playlists, adentro de una carpeta, se queda ahí
   })
   it('la pantalla Playlists dice cómo agregar temas de verdad (pedía soltarlos en una pantalla donde no hay temas)', () => {
     const s = src('PlaylistsPage.tsx')
     expect(s).not.toContain('Soltá temas de «Tu música» sobre una playlist')
-    expect(s).toContain('arrastralos hasta su nombre en el menú de la izquierda')
+    expect(s).toContain('arrastralos hasta «Playlists», a la izquierda, y soltalos en su nombre')
   })
   it('con un filtro de problema, el encabezado cuenta lo que se ve (mostraba el total de la colección)', () => {
-    expect(src('App.tsx')).toContain('problem ? T.busquedaN(PROBLEMS.find((p) => p.key === problem)!.label, rows.ids.length) : T.temasPeso(')
+    expect(src('Biblioteca.tsx')).toMatch(/const algunos = query \|\| filtro \? <>\{T\.soloN\(rows\.ids\.length, query, filtro\?\.label/)
+    expect(src('Biblioteca.tsx')).toContain('sub={algunos ?? (cuenta ? T.temasPeso(')
   })
   it('tabla cómoda: tocar el artista edita el artista (editaba el título)', () => {
     const s = src('TrackTable.tsx')
@@ -182,7 +187,8 @@ describe('errores que se dicen, y en el idioma de la app', () => {
     expect(core).not.toMatch(/throw new Error\('/)
     for (const t of ['T.noSeSabe', 'T.conCual', 'T.faltan', 'T.yaNo']) expect(core).toContain(`throw new Error(${t})`)
     expect(core).toMatch(/noSeSabe: \{ es: 'No se sabe cuál se queda', en: "Can't tell which one stays" \}/)
-    expect(src('Cleanup.tsx')).toContain("? T.motivoDup : b.reason ?? ''")
+    // lo traduce @paila/shared/motivo-papelera (qué dice en cada idioma: tests/textos-guardados-idioma.test.ts)
+    expect(src('Cleanup.tsx')).toContain('{motivoDePapelera(b.reason)')
   })
 })
 
@@ -204,12 +210,13 @@ describe('carpetas: una sola regla para el Inicio, Ordenar y Organizar (el autor
   it('las tres cuentan sobre el mismo plan: con lo que está para aplicar y sin los «¿son el mismo?» sin contestar', () => {
     const core = (f: string) => fs.readFileSync(`packages/core/${f}`, 'utf8')
     const ipc = (f: string) => fs.readFileSync(`apps/paila/electron/ipc/${f}`, 'utf8')
-    expect(core('estado-grupos.ts')).toContain('organizer.plan(regla, true, quietosPorPares(db))') // el Inicio
+    // el Inicio, la vista previa de Carpetas y lo que suma su botón: el mismo plan (core/carpetas-cuenta.ts, tests/carpetas-una-cuenta.test.tsx)
+    expect(core('estado-grupos.ts')).toContain('organizer.plan(regla, ...comoCuentaCarpetas(db))')
     expect(core('revision-armar.ts')).toContain('d.organizer.plan(reglaElegida(d.db), true, quietosPorPares(d.db))') // Ordenar
     // Organizar cuenta con lo que la barra de arriba va a aplicar ('elegido': sin lo que Ordenar armó sola, que esa barra no escribe;
-    // revisión de E200, tests/organizar-barra.test.ts): es la que aplica lo que Organizar suma. El Inicio y Ordenar, con todo
-    expect(ipc('cleanup.ts')).toContain("planes(o, 'elegido', quietosPorPares(lib.db))") // la vista previa de Organizar
-    expect(ipc('aplicar.ts')).toContain("planes(o, 'elegido', quietosPorPares(db))") // lo que Organizar suma a la lista
+    // revisión de E200, tests/organizar-barra.test.ts): es la que aplica lo que Organizar suma. El Inicio cuenta igual que ella (27/12); Ordenar, con todo lo de su lista, y lo dice
+    expect(ipc('cleanup.ts')).toContain("planes(o, ...comoCuentaCarpetas(lib.db))") // la vista previa de Organizar
+    expect(ipc('aplicar.ts')).toContain("planes(o, ...comoCuentaCarpetas(db))") // lo que Organizar suma a la lista
   })
 })
 
@@ -247,14 +254,15 @@ describe('la búsqueda de arriba dice dónde busca y deja pasar a toda la músic
   })
   it('la caja lo dice antes de escribir y, con algo escrito, ofrece buscar lo mismo en todo', () => {
     const b = src('Buscador.tsx')
-    expect(b).toContain('placeholder={donde ? T.buscarEn(donde) : T.buscarTodo}')
-    expect(b).toMatch(/\{query && donde && \(/)
-    expect(b).toContain('onClick={onTodo}>{T.enTodo}</button>')
-    expect(b).toContain("enTodo: { es: 'Buscar en toda tu música', en: 'Search all your music' }")
+    expect(b).toContain('const dice = donde ? T.buscarEn(donde) : T.buscarTodo')
+    expect(b).toContain('placeholder={dice} aria-label={dice}')
+    // la oferta va en la lista, donde se está mirando lo que se encontró
+    expect(src('Biblioteca.tsx')).toMatch(/\{query && donde && <p className="small muted lista-donde">[^\n]*onClick=\{onBuscarEnTodo\}>\{T\.buscarEnTodo\}<\/button>/)
+    expect(src('App.textos.ts')).toContain("buscarEnTodo: { es: 'Buscar en toda tu música', en: 'Search all your music' }")
     const app = src('App.tsx')
     // pasar a todo: se sale de la playlist, de la colección y del filtro, y lo escrito queda
-    expect(app).toContain("onTodo={() => showLibrary('todo')}")
-    expect(app).toContain('donde={dondeBusca({ playlist: activeNode?.name ?? null, coleccion: kind ===')
+    expect(app).toContain("onBuscarEnTodo={() => showLibrary('todo')}")
+    expect(app).toContain('const donde = dondeBusca({ playlist: activeNode?.name ?? null, coleccion: kind ===')
     expect(app).toMatch(/const showLibrary = \(k[^)]*\) => \{ setKind\(k\); setProblem\(null\); setActivePl\(null\);/)
     expect(app).not.toContain('placeholder={T.buscar}')
   })

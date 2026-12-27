@@ -3,6 +3,7 @@
 // Y al revés: dónde guarda NAPIA (su napia.json, cuando la carpeta quedó confirmada), para que la Bandeja la ofrezca.
 import fs from 'node:fs'
 import path from 'node:path'
+import { rutaReal } from '../ruta-real'
 import { DatabaseSync } from 'node:sqlite'
 import { leerAjuste } from '../datos/ajustes'
 
@@ -48,7 +49,9 @@ export function napiaFolder(files: string[]): string | null {
   return null
 }
 
-const norm = (p: string) => path.resolve(p).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+// los acentos de una sola forma: un disco de Mac guarda «Música» de la otra y la misma carpeta no coincidía consigo misma
+// y por la ruta de verdad (core/ruta-real.ts): la Bandeja guardada de una forma y la carpeta de NAPIA escrita por un enlace son la misma
+const norm = (p: string) => rutaReal(p).replace(/\\/g, '/').replace(/\/+$/, '').normalize('NFC').toLowerCase()
 /** ¿La Bandeja que vigila `bandeja` (con sus subcarpetas) recibe lo que llega a `carpeta`? */
 export const bandejaCubre = (bandeja: string | null, carpeta: string) => !!bandeja && (norm(carpeta) === norm(bandeja) || norm(carpeta).startsWith(norm(bandeja) + '/'))
 /**

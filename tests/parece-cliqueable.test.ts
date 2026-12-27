@@ -13,7 +13,7 @@ describe('lo que parece cliqueable hace algo', () => {
 
   it('una fila de la Bandeja que se abre con doble clic no lleva manito (la manito promete un clic), y lo dice el cartelito', () => {
     const t = fs.readFileSync('apps/paila/ui/src/Inbox.tsx', 'utf8')
-    expect(t).toMatch(/<div className="bj-fila" role="row" onDoubleClick=\{comparar\} title=\{comparar \? T\.dobleClicTip : undefined\}>/)
-    expect(t).not.toMatch(/onDoubleClick=\{comparar\} style=\{comparar \? \{ cursor: 'pointer' \}/)
+    expect(t).toMatch(/<div className="bj-fila" role="row" \{\.\.\.alDobleClic\(comparar\)\} title=\{comparar \? T\.dobleClicTip : undefined\}>/)
+    expect(t).not.toMatch(/alDobleClic\(comparar\)\} style=\{comparar \? \{ cursor: 'pointer' \}/)
   })
 })

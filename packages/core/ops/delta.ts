@@ -6,6 +6,7 @@
 // Si casi todo cambió (un M4A reacomodado, por ejemplo), se guarda el archivo de antes entero: es lo mínimo que lo garantiza.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import type { CampoBloque, LugaresDeCampo } from '../bloques-tags'
 import { textos } from '@paila/shared/idioma'
 
 const T = textos({
@@ -28,6 +29,8 @@ export interface DeltaHeader {
   /** true = se guardó el archivo de antes entero (cambiaba casi todo). */
   entero: boolean
   at: string
+  /** Cómo estaba cada dato en cada lugar de un WAV o un AIFF (core/lugares.ts), para deshacer por partes. */
+  lugares?: Partial<Record<CampoBloque, LugaresDeCampo>>
 }
 
 const MAGIC = Buffer.from('PAILA-ANTES 1\n', 'latin1')
@@ -164,7 +167,7 @@ function walk(d: Diff, a0: number, a1: number, b0: number, b1: number, depth: nu
  * rearmar el de antes, con sincronización al disco. Después lo rearma desde lo escrito y compara la huella con la del original:
  * si no da igual, tira un error. Devuelve lo anotado, cuánto ocupa y dónde empieza (`pos`).
  */
-export async function saveDelta(oldPath: string, newPath: string, out: string, info: { fileId: number | null; rel: string }): Promise<{ header: DeltaHeader; bytes: number; pos: number }> {
+export async function saveDelta(oldPath: string, newPath: string, out: string, info: { fileId: number | null; rel: string; lugares?: DeltaHeader['lugares'] }): Promise<{ header: DeltaHeader; bytes: number; pos: number }> {
   const st0 = fs.statSync(oldPath)
   const [oldSha1, newSha1] = await Promise.all([fileSha1(oldPath), fileSha1(newPath)])
   const a = fs.openSync(oldPath, 'r'), b = fs.openSync(newPath, 'r')
@@ -177,7 +180,7 @@ export async function saveDelta(oldPath: string, newPath: string, out: string, i
     const stored = d.lits.reduce((s, l) => s + l[1], 0)
     const entero = oldSize > 0 && stored > oldSize / 2
     if (entero) { d.ops = [[1, oldSize]]; d.lits = [[0, oldSize]] }
-    header = { v: 1, fileId: info.fileId, rel: info.rel, old: { size: oldSize, sha1: oldSha1 }, new: { size: newSize, sha1: newSha1 }, ops: d.ops, entero, at: new Date().toISOString() }
+    header = { v: 1, fileId: info.fileId, rel: info.rel, old: { size: oldSize, sha1: oldSha1 }, new: { size: newSize, sha1: newSha1 }, ops: d.ops, entero, at: new Date().toISOString(), ...(info.lugares ? { lugares: info.lugares } : {}) }
     const json = Buffer.from(JSON.stringify(header), 'utf8')
     const len = Buffer.alloc(4); len.writeUInt32LE(json.length)
     // al final del archivo de la tanda, de una vez (sin esperas en el medio: dos temas a la vez no se mezclan)
@@ -232,8 +235,20 @@ export function readDelta(file: string, pos = 0): { header: DeltaHeader; dataAt:
     const head = readAt(fd, pos, MAGIC.length + 4)
     if (head.length < MAGIC.length + 4 || !head.subarray(0, MAGIC.length).equals(MAGIC)) throw new Error(T.noEs)
     const len = head.readUInt32LE(MAGIC.length)
+    if (len > fs.fstatSync(fd).size) throw new Error(T.noEs) // el encabezado está roto: no se pide esa memoria
     return { header: JSON.parse(readAt(fd, pos + MAGIC.length + 4, len).toString('utf8')) as DeltaHeader, dataAt: pos + MAGIC.length + 4 + len }
   } finally { fs.closeSync(fd) }
+}
+
+/**
+ * ¿El respaldo que empieza en `pos` se puede leer, está entero y es el que lleva del archivo `nueva` al `vieja` (sus huellas)? No mira los
+ * bytes guardados: de eso responde la huella al rearmar. Cortado, vacío o con el encabezado roto: no.
+ */
+export function respaldoSano(delta: string, pos: number, nueva: string, vieja: string): boolean {
+  try {
+    const { header, dataAt } = readDelta(delta, pos), guardado = header.ops.reduce((s, op) => s + (op[0] === 1 ? op[1] : 0), 0)
+    return header.new.sha1 === nueva && header.old.sha1 === vieja && dataAt + guardado <= fs.statSync(delta).size
+  } catch { return false }
 }
 
 /**

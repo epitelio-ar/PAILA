@@ -3,7 +3,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { File, ByteVector, Id3v2FrameIdentifiers as FrameIdentifiers, MpegAudioFileSettings, Picture, TagTypes, type Id3v2Tag } from 'node-taglib-sharp'
 import { abrirTags } from './taglib-abrir'
+import { ArchivoBloques, CAMPOS_BLOQUE, type CampoBloque, type Lugares } from './bloques-tags'
 import './id3keep' // guardar nunca borra etiquetas que PAILA no tocó (ver ahí)
+import './taglib-anio' // el año, como lo lee el escaneo
 import { pcmHash } from './audiohash'
 import { correrFfmpeg, siRespondio } from './sinavance'
 import { sacarTemporal } from './safefs'
@@ -79,16 +81,23 @@ function many(f: File, s: string | null): string[] {
   return v2?.version === 3 && parts.length > 1 ? [parts.join('/')] : parts
 }
 
-/** `exact`: los textos sin recortar (para el diario y deshacer); si no, limpios. */
-export function readTags(file: string, opts: { exact?: boolean } = {}): Tags {
+/** Lo que dice el ID3 de un WAV o un AIFF, tal cual, sin mirar sus otros lugares (core/bloques-tags.ts). */
+export function deId3(file: string): Tags & { comment: string | null } {
+  const f = abrirTags(file)
+  try { return { ...readTags(file, { exact: true, soloId3: true }), comment: exact(f.tag.comment) } } finally { f.dispose() }
+}
+
+/** `exact`: los textos sin recortar (para el diario y deshacer); si no, limpios. En un WAV o un AIFF, el lugar que lee ffprobe. */
+export function readTags(file: string, opts: { exact?: boolean; soloId3?: boolean } = {}): Tags {
   const f = abrirTags(file)
   const c = opts.exact ? exact : clean
   try {
-    const t = f.tag
-    return {
+    const t = f.tag, r: Tags = {
       title: c(t.title), artist: c(t.joinedPerformers), albumArtist: c(t.joinedAlbumArtists), album: c(t.album),
       track: t.track ? String(t.track) : null, year: t.year ? String(t.year) : null, genre: c(genresRead(f, file)),
     }
+    if (f instanceof ArchivoBloques && !opts.soloId3) for (const k of CAMPOS_BLOQUE) if (k !== 'comment') r[k] = c(f.leido(k, r[k]))
+    return r
   } finally { f.dispose() }
 }
 
@@ -121,7 +130,7 @@ export function readReplayGain(file: string): string | null {
  */
 export function readComment(file: string): string | null {
   const f = abrirTags(file)
-  try { return exact(f.tag.comment) } finally { f.dispose() }
+  try { const v = exact(f.tag.comment); return f instanceof ArchivoBloques ? f.leido('comment', v) : v } finally { f.dispose() }
 }
 
 /** Arma el JSON de tapa desde los bytes de una imagen (jpg o png). */
@@ -143,7 +152,7 @@ function dropBrokenFrames(f: File) {
     if (String(fr.frameId) !== 'UFID') continue
     let owner: string | null | undefined
     try { owner = (fr as unknown as { owner?: string }).owner } catch { owner = null }
-    if (!owner) id3.removeFrame(fr)
+    if (!owner && !(fr as unknown as { _pailaRaw?: ByteVector })._pailaRaw) id3.removeFrame(fr) // con sus bytes guardados (core/id3keep.ts) se queda
   }
 }
 
@@ -179,9 +188,9 @@ export function readId3v1(file: string): Buffer | null {
  * cambia los últimos milisegundos (3 MP3 del laboratorio, 21/10/2026). Los tags nuevos van igual al ID3v2 del principio,
  * que es el que leen PAILA, Rekordbox y los reproductores.
  */
-export function writeTags(file: string, changes: Partial<Record<TagField | 'cover' | 'replaygain' | 'comment' | 'serato' | 'bpm' | 'key', string | null>>, opts: { keepId3v1?: boolean } = {}) {
+export function writeTags(file: string, changes: Partial<Record<TagField | 'cover' | 'replaygain' | 'comment' | 'serato' | 'bpm' | 'key', string | null>>, opts: { keepId3v1?: boolean; lugares?: Lugares; deAcuerdo?: ReadonlySet<string> } = {}) {
   const v1 = opts.keepId3v1 ? readId3v1(file) : null
-  writeTagsRaw(file, changes)
+  writeTagsRaw(file, changes, opts.lugares, opts.deAcuerdo)
   if (!v1) return
   const fd = fs.openSync(file, 'r+')
   try {
@@ -193,14 +202,21 @@ export function writeTags(file: string, changes: Partial<Record<TagField | 'cove
   } finally { fs.closeSync(fd) }
 }
 
-function writeTagsRaw(file: string, changes: Partial<Record<TagField | 'cover' | 'replaygain' | 'comment' | 'serato' | 'bpm' | 'key', string | null>>) {
-  const f = abrirTags(file)
+function writeTagsRaw(file: string, changes: Partial<Record<TagField | 'cover' | 'replaygain' | 'comment' | 'serato' | 'bpm' | 'key', string | null>>, lugares?: Lugares, deAcuerdo?: ReadonlySet<string>) {
+  const f = abrirTags(file), bloques = f instanceof ArchivoBloques ? { f, antes: deId3(file) } : null
   try {
     dropBrokenFrames(f)
     const t = f.tag
     for (const [k, v] of Object.entries(changes) as [TagField | 'cover' | 'replaygain' | 'comment' | 'serato' | 'bpm' | 'key', string | null][]) {
       // los textos se escriben tal cual (ya vienen limpios de Cambios pendientes; los de deshacer, como estaban)
-      const s = k === 'cover' || k === 'replaygain' || k === 'serato' ? clean(v) : exact(v)
+      let s = k === 'cover' || k === 'replaygain' || k === 'serato' ? clean(v) : exact(v)
+      // varios artistas en un WAV o un AIFF van en un solo texto, «Ana; Beto», como los géneros: separados, el escaneo lee el primero (27/12)
+      let varios = !bloques
+      if (bloques && (CAMPOS_BLOQUE as readonly string[]).includes(k)) { // los demás lugares
+        const c = k as CampoBloque, como = deAcuerdo?.has(k) ? undefined : lugares === 'iguales' ? lugares : lugares?.[c]
+        bloques.f.poner(c, s, bloques.antes[c], como)
+        if (como && como !== 'iguales') { if (como.id3 !== undefined) { s = como.id3; if (k === 'track' || k === 'year') { bloques.f.volver(k, s); continue } } varios = !!como.varios }
+      }
       switch (k) {
         case 'serato': writeSeratoTag(f, s); break
         case 'bpm': case 'key': writeDjTag(f, k, s); break // el BPM y el tono del tag, tal cual (core/djtag.ts)
@@ -223,11 +239,11 @@ function writeTagsRaw(file: string, changes: Partial<Record<TagField | 'cover' |
         }
         case 'comment': t.comment = s ?? ''; break
         case 'title': t.title = s ?? ''; break
-        case 'artist': t.performers = many(f, s); break
-        case 'albumArtist': t.albumArtists = many(f, s); break
+        case 'artist': t.performers = varios ? many(f, s) : s ? [s] : []; break
+        case 'albumArtist': t.albumArtists = varios ? many(f, s) : s ? [s] : []; break
         case 'album': t.album = s ?? ''; break
         case 'genre': t.genres = genresToWrite(f, s); break
-        case 'track': t.track = s ? parseInt(s, 10) || 0 : 0; break
+        case 'track': if (bloques) bloques.f.pista(s); else t.track = s ? parseInt(s, 10) || 0 : 0; break
         case 'year': t.year = s ? parseInt(s, 10) || 0 : 0; break
       }
     }
@@ -235,46 +251,6 @@ function writeTagsRaw(file: string, changes: Partial<Record<TagField | 'cover' |
     if ('year' in changes) oldYearToNew(f)
     saveFile(f)
   } finally { f.dispose() }
-}
-
-
-/**
- * Algunos MP3 traen ceros de relleno entre el tag ID3v2 y el audio, sin que el tag los cuente como suyos. ffmpeg los
- * saltea, pero la librería de tags no encuentra el audio ("MPEG audio header not found"). Arreglo quirúrgico: se cambia
- * el tamaño declarado del tag (4 bytes del encabezado) para que esos ceros pasen a ser relleno del tag, que es lo que son.
- * Otra variante: el MP3 empieza directamente con ceros, sin tag. Ahí se escribe sobre los primeros 10 ceros un
- * encabezado de tag ID3v2.4 vacío cuyo tamaño cubre el resto de los ceros (pasan a ser relleno de un tag vacío).
- * No toca el audio ni ningún otro dato (marcadores de Serato, etc.). Devuelve true si cambió algo.
- */
-export function absorbZeroPadding(file: string): boolean {
-  const fd = fs.openSync(file, 'r+')
-  try {
-    const head = Buffer.alloc(10)
-    if (fs.readSync(fd, head, 0, 10, 0) < 10) return false
-    const tagged = head.toString('latin1', 0, 3) === 'ID3'
-    if (tagged && (head[3] < 3 || head[3] > 4 || head[5] & 0x10)) return false // tag de versión rara o con pie de tag
-    const ss = (b: Buffer, o: number) => (b[o] << 21) | (b[o + 1] << 14) | (b[o + 2] << 7) | b[o + 3]
-    const end = tagged ? 10 + ss(head, 6) : 0
-    const look = Buffer.alloc(64 * 1024)
-    const n = fs.readSync(fd, look, 0, look.length, end)
-    let zeros = 0
-    while (zeros < n && look[zeros] === 0) zeros++
-    // Solo si después de los ceros empieza un cuadro de MPEG de verdad.
-    if (zeros === 0 || zeros + 4 > n || !isMpegFrameHeader(look, zeros)) return false
-    if (!tagged && zeros < 10) return false // no entra el encabezado del tag
-    const size = end - 10 + zeros
-    if (size >= 1 << 28) return false
-    const syncsafe = [(size >> 21) & 0x7f, (size >> 14) & 0x7f, (size >> 7) & 0x7f, size & 0x7f]
-    if (tagged) fs.writeSync(fd, Buffer.from(syncsafe), 0, 4, 6)
-    else fs.writeSync(fd, Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, ...syncsafe]), 0, 10, 0) // "ID3", v2.4.0, sin flags
-    return true
-  } finally { fs.closeSync(fd) }
-}
-
-/** Encabezado de cuadro MPEG plausible: sincronía, y versión, capa, bitrate y frecuencia que no sean valores prohibidos. */
-function isMpegFrameHeader(b: Buffer, o: number): boolean {
-  return b[o] === 0xff && (b[o + 1] & 0xe0) === 0xe0 && (b[o + 1] & 0x18) !== 0x08 && (b[o + 1] & 0x06) !== 0
-    && (b[o + 2] & 0xf0) !== 0xf0 && (b[o + 2] & 0x0c) !== 0x0c
 }
 
 /**

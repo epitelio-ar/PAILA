@@ -34,14 +34,14 @@ describe('Organizar + la barra de arriba, con un nombre que Ordenar armó sola',
     // lo que dice la pantalla: ya está (los 3), y no promete escribir ningún nombre antes
     expect(moverEnLista(lista, plan.moves)).toEqual({ elegidos: 3, deOrdenar: 0, sumado: 'elegido', otraForma: 0, nombres: 0 })
     const barra = montar({ pending: lista, sinPropone: true, contesta: (_ids, opts, vistos) => aplicarYBorrar(x.deps, x.roots, { vistos, borrar: !!opts?.borrar }) })
-    expect(barra.dice()).toContain('Para aplicar: 3 en 3 temas')
-    await barra.apretar(/^Aplicar$/)
+    expect(barra.para()).toBe('3 en 3 temas')
+    await barra.aplicar()
     expect(barra.aplico()[0].ids).toHaveLength(3)
     // los tres están donde se mostró; «tres» con su nombre de antes (el título de Ordenar sigue ahí, sin aplicar)
     expect(enBiblioteca(x)).toEqual(['Biblioteca/La Renga/1996 - Disco A/01 - Uno.mp3', 'Biblioteca/La Renga/1996 - Disco A/02 - Dos.mp3', 'Biblioteca/Soda/Tres.mp3'])
     expect(fs.existsSync(x.M('Otros/tres.mp3'))).toBe(false)
     expect(x.dato(x.id('tres.mp3'), 'title')).toBe('Tres')
-    expect((barra.resultado() as { fallados: unknown[] } | null)?.fallados ?? []).toEqual([])
+    expect(barra.recibo()!.tipos.flatMap((t) => t.no)).toEqual([])
     expect(paraAplicar(db, x.changes).map((p) => `${p.sola ? 'sola' : 'elegido'} ${p.field}`)).toEqual(['sola title'])
   }, 90_000)
 
@@ -56,11 +56,11 @@ describe('Organizar + la barra de arriba, con un nombre que Ordenar armó sola',
     const lista = paraAplicar(db, x.changes)
     expect(moverEnLista(lista, plan.moves)).toMatchObject({ elegidos: 3, sumado: 'elegido', nombres: 1 })
     const barra = montar({ pending: lista, sinPropone: true, contesta: (_ids, opts, vistos) => aplicarYBorrar(x.deps, x.roots, { vistos, borrar: !!opts?.borrar }) })
-    expect(barra.dice()).toContain('Para aplicar: 4 en 3 temas')
-    await barra.apretar(/^Aplicar$/)
+    expect(barra.para()).toBe('4 en 3 temas')
+    await barra.aplicar()
     expect(enBiblioteca(x)).toContain('Biblioteca/Soda/Tres Arreglado.mp3')
     expect(x.dato(tres, 'title')).toBe('Tres Arreglado')
-    expect((barra.resultado() as { fallados: unknown[] } | null)?.fallados ?? []).toEqual([])
+    expect(barra.recibo()!.tipos.flatMap((t) => t.no)).toEqual([])
   }, 90_000)
 
   it('lo que va a la papelera propuesto por Ordenar sola sigue ocupando su lugar en la vista previa de Organizar', async () => {

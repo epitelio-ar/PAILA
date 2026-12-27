@@ -16,7 +16,10 @@ import { OnlineCache } from '@paila/core/online/http'
 import { cleanedRows, OfficialSearch, SIN_CLAVES } from '@paila/core/official-run'
 import { artistKey, mainArtist, recKey } from '@paila/core/official-findings'
 import { internet } from '@paila/core/estado-grupos'
+import { guardarTapas } from '@paila/core/covers-guardadas'
+import type { CoverProposal } from '@paila/shared/types'
 import { planOrdenar } from '@paila/core/revision-armar'
+import { sumadoAMano } from '@paila/core/revision-apagados'
 import { albumGroups } from '@paila/core/albums'
 import { coverFromBytes } from '@paila/core/tagio'
 import { Estado, hayVeredicto, siguienteGrupo } from '@paila/core/estado'
@@ -145,17 +148,24 @@ describe('estado de la colección: hacer, deshacer, rehacer', () => {
   }, 30_000)
 
   it('tapas: con una tapa para poner cuenta el disco; ponerla baja, deshacerla lo vuelve a contar', async () => {
-    const disco = albumGroups(lib.db, 2).find((g) => g.album === 'Disco A')!
+    // con dos temas no es un disco: el tercero lo completa (y se va al terminar)
+    const tercero = Number(lib.db.prepare("INSERT INTO files (root_id, rel_path, size, mtime, kind, ext, codec, duration, artist, title, album, track) SELECT root_id, 'Descargas/tres.mp3', 1, 1, 'musica', 'mp3', 'mp3', 200, 'La Renga', 'Tres', 'Disco A', '3' FROM files LIMIT 1").run().lastInsertRowid)
+    const disco = albumGroups(lib.db).find((g) => g.album === 'Disco A')!
     expect(estado.leer().grupos.tapas).toMatchObject({ n: 1, aparte: 1 }) // nunca revisado
     new OnlineCache(lib.db).put('tapas', `veredicto|${disco.key}`, 'ok', { poner: true })
+    // «hay una para poner» sin la tapa guardada: no hay nada que ofrecer, sigue sin revisar (26/12)
+    expect(estado.leer().grupos.tapas).toMatchObject({ n: 1, aparte: 1 })
+    guardarTapas(lib.db, [{ key: disco.key, dir: disco.dir, artist: disco.artist, album: disco.album, fileIds: disco.tracks.map((t) => t.id), current: null, folderImage: null, state: 'falta', stagedCount: 0,
+      proposed: { sha: 'abc', width: 1200, height: 1200, bytes: 1, source: 'Cover Art Archive' } }] as unknown as CoverProposal[], new Map())
     expect(estado.leer().grupos.tapas).toMatchObject({ n: 1, aparte: 0 })
-    const poner = async () => { for (const t of disco.tracks) ch.stage([t.id], 'cover', coverFromBytes(PNG)); await ch.apply() }
+    const poner = async () => { for (const t of disco.tracks.filter((x) => x.id !== tercero)) ch.stage([t.id], 'cover', coverFromBytes(PNG)); await ch.apply() }
     await poner()
     expect(estado.leer().grupos.tapas.n).toBe(0)
     await ch.undo(ch.batches()[0].batchId)
     expect(estado.leer().grupos.tapas.n).toBe(1)
     await poner()
     expect(estado.leer().grupos.tapas.n).toBe(0)
+    lib.db.prepare('DELETE FROM files WHERE id = ?').run(tercero)
     escuchar()
   }, 30_000)
 
@@ -215,6 +225,20 @@ describe('estado de la colección: respiro mientras PAILA analiza', () => {
     e.dejar('sonido', [f], false)
   })
 
+  it('cuando termina de escuchar no espera el respiro: el Inicio seguía 30 s en «0 de 14 temas» con todo escuchado (26/12)', () => {
+    const f = idDe('dos.mp3'), t = 1_000_000
+    let analizando = true
+    const fila = lib.db.prepare('SELECT * FROM analysis WHERE file_id = ?').get(f) as Record<string, string | number | null>
+    lib.db.prepare('DELETE FROM analysis WHERE file_id = ?').run(f) // vuelve a la cola
+    const e = new Estado(lib.db, { pathOf: (i) => lib.trackPath(i), organizer: org, respiro: 30_000, trabajando: () => analizando, ahora: () => t, onCambio: () => {} })
+    const { total, escuchados } = e.leer()
+    expect(escuchados).toBe(total - 1)
+    lib.db.prepare(`INSERT INTO analysis (${Object.keys(fila).join(', ')}) VALUES (${Object.keys(fila).map(() => '?').join(', ')})`).run(...Object.values(fila))
+    expect(e.leer().escuchados).toBe(total - 1) // sigue analizando: va lo último
+    analizando = false
+    expect(e.leer().escuchados).toBe(total) // con el reloj quieto: sin esperar nada
+  })
+
   it('pasado el respiro avisa a la ventana para que pida de nuevo', async () => {
     let avisos = 0
     // reloj quieto: con la PC cargada, entre listo() y leer() pasaban más de 40 ms reales, el respiro ya había terminado,
@@ -231,14 +255,17 @@ describe('estado de la colección: respiro mientras PAILA analiza', () => {
     expect(avisos).toBe(1)
   })
 
-  it('carpetas: el Inicio cuenta lo mismo que Ordenar, también con un cambio de artista esperando para aplicar (09/12)', () => {
+  it('carpetas: el Inicio cuenta sobre cómo va a quedar el artista que elegiste (09/12), y lo que PAILA propone sola no lo cambia (27/12)', () => {
     guardarRegla(lib.db, { rule: '%artista%/%titulo%', dest: 'Biblioteca' })
     const e = new Estado(lib.db, { pathOf: (i) => lib.trackPath(i), organizer: org })
     const antes = e.leer().grupos.carpetas.n!
     ch.stage([idDe('dos.mp3')], 'artist', 'Otro Artista Distinto')
-    const ordenar = planOrdenar({ db: lib.db, organizer: org }).moves.filter((m) => m.fileId != null).length
+    const fila = () => e.leer().grupos.carpetas.filas.find((f) => f.ids[0] === idDe('dos.mp3'))?.detalle
+    // PAILA lo propuso sola: lo cuenta Ordenar, que es donde se aplica
+    expect(fila()).not.toContain('Otro Artista Distinto')
+    sumadoAMano(lib.db, { cambios: [{ id: idDe('dos.mp3'), field: 'artist' }] })
     const g = e.leer().grupos.carpetas
-    expect(g.n).toBe(ordenar)
+    expect(g.n).toBe(planOrdenar({ db: lib.db, organizer: org }).moves.length)
     // y adónde va: a la carpeta del artista que va a quedar (con los tags de hoy, como contaba antes el Inicio, iba a la del viejo)
     const hoy = org.plan(reglaElegida(lib.db)).moves.find((m) => m.fileId === idDe('dos.mp3'))?.to ?? ''
     expect(hoy).not.toContain('Otro Artista Distinto')

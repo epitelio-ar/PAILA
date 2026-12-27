@@ -1,11 +1,12 @@
 // La lista de respaldos (core/ops/backup.ts) y qué se hace con ellos a mano (decisión del 24/10): "Borrar" los manda a la
 // papelera de PAILA del disco de su música (_PAILA/papelera/<fecha>_respaldo-<operación>_<letras>/), de donde se recuperan desde
-// Configuración → Respaldos hasta que se vacíe la papelera. Así sigue siendo cierto que lo único que borra de verdad es Vaciar
+// Configuración → Tu música hasta que se vacíe la papelera. Así sigue siendo cierto que lo único que borra de verdad es Vaciar
 // papelera (core/purge.ts). Nunca se mandan solos.
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Db } from '../db'
 import { moverCarpetaSegura, trashBatch } from '../safefs'
+import { sacarVacia } from '../carpetas-creadas'
 import { textos } from '@paila/shared/idioma'
 import type { BackupInfo } from '@paila/shared/types'
 
@@ -84,7 +85,7 @@ export function restoreBackup(db: Db, id: number) {
   const b = trashedBackups(db).find((x) => x.id === id)
   if (!b?.trashDir) throw new Error(T.vaciada)
   moverCarpetaSegura(b.trashDir, b.dir)
-  try { fs.rmdirSync(path.dirname(b.trashDir)) } catch { /* la tanda de la papelera todavía tiene otras cosas */ }
+  sacarVacia(path.dirname(b.trashDir)) // si la tanda de la papelera todavía tiene otras cosas, queda
   db.prepare('UPDATE backups SET deleted_at = NULL WHERE id = ?').run(id)
   db.prepare('UPDATE backup_state SET trash_dir = NULL WHERE backup_id = ?').run(id)
 }

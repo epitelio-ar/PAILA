@@ -72,9 +72,7 @@ describe('«Borrar definitivo» y cancelar a la mitad', () => {
       const original = foto(b.M())
       proponerPapelera(b.lib.db, [{ id: b.id('uno (1).mp3'), kept: b.id('Descargas/uno.mp3') }], 'Duplicados')
       b.changes.stage([b.id('dos.mp3')], 'genre', 'Cumbia')
-      let preguntas = 0 // se cancela recién cuando la papelera ya se hizo (la primera vez que el Aplicar pregunta)
-      const r = await aplicarYBorrar(b.deps, b.roots, { borrar: true, isCancelled: () => ++preguntas > 0 })
-      expect(preguntas).toBeGreaterThan(0)
+      const r = await aplicarYBorrar(b.deps, b.roots, { borrar: true, isCancelled: () => b.enPapelera() > 0 }) // se cancela recién cuando la papelera ya se hizo
       expect(r.partes).toMatchObject({ papelera: 1, tags: 0 }) // se canceló: los tags no se escribieron
       expect(r.borrado).toBeUndefined()
       expect(r.sinBorrar).toBe(1)

@@ -3,15 +3,13 @@
 import { anotarFalla } from './fallas'
 import os from 'node:os'
 import path from 'node:path'
-import { temaEnPaila, transaction, type Db } from './db'
+import { transaction, type Db } from './db'
 import { OpJournal } from './journal'
-import { temasBorrados } from './borrados'
-import { deshacerTapa } from './changes-tapa'
+import { deshacerTags, type DeshechoTags } from './changes-deshacer'
 import type { TrackLike } from './tagactions'
 import { TAG_FIELDS, cantWrite, clean, readComment, readReplayGain, readTags, safeName, type TagField } from './tagio'
 import type { FileField, WriteCtx } from './changes-write'
 import { changeFile, type FileCtx } from './changes-file'
-import { exactRestore } from './changes-undo'
 import { valorActual } from './changes-actual'
 import { paraMostrar } from './changes-mostrar'
 import { CoverStore } from './coverstore'
@@ -153,9 +151,9 @@ export class Changes {
 
   /**
    * Escribe todo lo pendiente (o solo `ids`). Un archivo que falla se restaura y no frena a los demás; lo suyo queda pendiente con
-   * el motivo, y "todo lo pendiente" ya no lo incluye (antes fallaba en cada Aplicar: C4). Para volver a probarlo, se pide por `ids`.
+   * el motivo, y "todo lo pendiente" ya no lo incluye (antes fallaba en cada Aplicar: C4). Para volver a probarlo, se pide por `ids`. `onArchivo`: terminó con ese tema (bien o mal).
    */
-  async apply(ids?: number[], opts: { onProgress?: (p: { done: number; total: number; current: string; errors: number }) => void; isCancelled?: () => boolean } = {}): Promise<ApplyResult> {
+  async apply(ids?: number[], opts: { onProgress?: (p: { done: number; total: number; current: string; errors: number }) => void; isCancelled?: () => boolean; onArchivo?: (fileId: number) => void } = {}): Promise<ApplyResult> {
     const all = this.rawList().filter((c) => (ids ? ids.includes(c.id) : !c.error))
     const byFile = new Map<number, Pending[]>()
     for (const c of all) byFile.set(c.fileId, [...(byFile.get(c.fileId) ?? []), c])
@@ -204,6 +202,7 @@ export class Changes {
             res.applied++
             // lo que el recorte dejó sin valor (las marcas de Serato, si cortó el principio) ya no está pendiente: no se escribe
             const still = new Set((this.db.prepare('SELECT id FROM pending_changes WHERE file_id = ?').all(fileId) as { id: number }[]).map((r) => r.id))
+            res.sobraron = [...(res.sobraron ?? []), ...cs.filter((c) => !still.has(c.id)).map((c) => c.id)] // no se escribieron: no cuentan como aplicados
             cs = cs.filter((c) => still.has(c.id))
           } catch (e) {
             markFailed(this.db, [trim], motivo(e))
@@ -244,6 +243,7 @@ export class Changes {
       for (let next = queue.shift(); next; next = queue.shift()) {
         if (opts.isCancelled?.() || stopped) break
         await one(...next)
+        opts.onArchivo?.(next[0])
       }
     }
     try { await Promise.all(Array.from({ length: Math.min(APPLY_PARALLEL, queue.length) }, worker)) } finally { bk.finish(); tidyMeta(this.db) }
@@ -274,57 +274,9 @@ export class Changes {
     return changesBackupPlan(this.db, this.pathOf, this.rawList().filter((x) => !esos || esos.has(x.id)), APPLY_PARALLEL)
   }
 
-  /**
-   * Deshace una tanda. Si el archivo sigue como lo dejó la tanda, vuelve byte a byte a como estaba (desde su respaldo liviano:
-   * core/changes-undo.ts); si no, se vuelven a escribir los valores de antes. `sinCarpeta`: tapas de carpeta que no había dónde reponer.
-   */
-  async undo(batchId: number): Promise<ApplyResult & { sinCarpeta?: number }> {
-    // lo de un tema que después se borró para siempre no se deshace, y no es una falla (D229). Menos el cover.jpg de su carpeta: es de
-    // la carpeta, no del tema, y se repone igual mientras la carpeta siga (core/changes-tapa.ts)
-    const idos = temasBorrados(this.db)
-    const rows = (this.db.prepare(`SELECT id, file_id AS fileId, rel_path AS rel, field, before, after FROM journal WHERE batch_id = ? AND undone_at IS NULL AND ${temaEnPaila('file_id')} ORDER BY id DESC`)
-      .all(batchId) as { id: number; fileId: number; rel: string; field: ChangeField; before: string | null; after: string | null }[]).filter((r) => !idos.has(r.fileId) || r.field === 'folderCover')
-    const res: ApplyResult & { sinCarpeta?: number } = { batchId, applied: 0, failed: [] }
-    const byFile = new Map<number, typeof rows>()
-    for (const r of rows) byFile.set(r.fileId, [...(byFile.get(r.fileId) ?? []), r])
-    // deshacer también vuelve a escribir los archivos: su respaldo liviano, igual que al aplicar
-    const bk = startBackup(this.db, this.pathOf, 'deshacer-tags', [...byFile].map(([fileId, rs]) => ({ fileId, fields: rs.map((r) => r.field) })), batchId, 1), quitar = tapaAPapelera(this.db)
-    // Primero los cover.jpg de carpeta, estrictamente del último al primero: en una carpeta con varios discos, varios temas de la
-    // tanda cambian el mismo cover.jpg, y en otro orden volvía el de otro disco (corrida del respaldo liviano, 24/10). Van aparte
-    // porque las filas de tags de cada tema se anotan después, cuando termina de escribirse el archivo.
-    try {
-      for (const r of rows.filter((x) => x.field === 'folderCover')) {
-        try {
-          if (await deshacerTapa({ db: this.db, pathOf: this.pathOf, covers: this.covers, bk, quitar, idos }, r)) res.applied++
-          else res.sinCarpeta = (res.sinCarpeta ?? 0) + 1 // la carpeta de un tema borrado ya no está: no había dónde reponerla
-        } catch (e) {
-          res.failed.push({ fileId: r.fileId, rel: r.rel, error: motivo(e) })
-          if (e instanceof BackupFull) return res
-        }
-      }
-      for (const [fileId, all] of byFile) {
-        const rs = all.filter((r) => r.field !== 'folderCover')
-        if (!rs.length) continue
-        try {
-          const tagRs = rs.filter((r) => !isRename(r.field))
-          const tags = Object.fromEntries(tagRs.map((r) => [r.field, r.before])) as Partial<Record<FileField, string | null>>
-          // la extensión vuelve solo si es la que dejó esta tanda: si el tema cambió de formato después (un reemplazo, una conversión),
-          // la de hoy es la del archivo de hoy y se queda (un FLAC no vuelve a llamarse .wav)
-          const hoy = path.extname(this.pathOf(fileId) ?? '').slice(1).toLowerCase()
-          const nameBack = rs.find((r) => r.field === 'filename'), extBack = rs.find((r) => r.field === 'extension' && (r.after ?? '').toLowerCase() === hoy)
-          const restore = tagRs.length ? exactRestore(this.db, this.ffmpeg, this.covers, batchId, fileId, tagRs) : undefined
-          await changeFile(this.f, 'deshacer-tags', fileId, nameBack || extBack ? { base: nameBack?.before ?? null, ext: extBack?.before ?? null } : null, tags, () => {
-            const t = new Date().toISOString()
-            for (const r of rs) this.db.prepare('UPDATE journal SET undone_at = ? WHERE id = ?').run(t, r.id)
-          }, bk, restore)
-          res.applied += rs.length
-        } catch (e) {
-          res.failed.push({ fileId, rel: all[0].rel, error: motivo(e) })
-          if (e instanceof BackupFull) break // el respaldo pasó lo previsto: lo demás queda para deshacer después
-        }
-      }
-    } finally { bk.finish() }
-    return res
+  /** Deshace una tanda, o solo esos renglones del diario (core/changes-deshacer.ts). */
+  undo(batchId: number, solo?: ReadonlySet<number>): Promise<DeshechoTags> {
+    return deshacerTags({ ...this.f, covers: this.covers, ffmpeg: this.ffmpeg }, batchId, solo)
   }
 
   /** Lo que necesita cambiar un tema (core/changes-file.ts) y la escritura segura (core/changes-write.ts). */

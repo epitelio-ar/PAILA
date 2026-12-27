@@ -9,6 +9,9 @@
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
+import type { EstadoColeccion } from '@paila/shared/types'
+import type { Renglon } from '../apps/paila/ui/src/Estado.lista'
+import { ARREGLAR, marcaDe } from '../apps/paila/ui/src/marco'
 import { NAV_GROUPS } from '../apps/paila/ui/src/nav'
 import { MEDIDAS, leerMedidas } from '../scripts/recorrido-controles'
 
@@ -19,12 +22,13 @@ const titulo = (f: string) => /titulo: \{ es: '([^']+)'/.exec(leer(f))?.[1]
 const renglon = (page: string) => NAV_GROUPS.flatMap((g) => g.items).find((i) => i.page === page)?.label
 
 describe('números que no se contradicen', () => {
-  it('la barra de abajo ya no dice «temas en la vista» y el total dice «En total»', () => {
+  it('en ningún lado dice «temas en la vista», y el total se lee arriba de «Todo»', () => {
     const app = sinComentarios(leer('App.tsx')), t = leer('App.textos.ts')
     expect(app).not.toMatch(/enLaVista/)
     expect(t).not.toMatch(/en la vista/)
-    expect(t).toMatch(/En total: \$\{cant\(n, 'archivo', 'archivos'\)\}/)
-    expect(app).toMatch(/title=\{T\.bibliotecaPesoTip\}/)
+    // desde la 1.3 no hay barra de abajo: el total, con su peso, es el título de «Todo» (Biblioteca.tsx), el mismo número del costado
+    expect(app).not.toMatch(/bibliotecaPesoTip/)
+    expect(sinComentarios(leer('Biblioteca.tsx'))).toMatch(/cuenta \? T\.temasPeso\(cuenta\.n, .*, bytes\(cuenta\.bytes\)\)/)
   })
   it('«Todo» en Tu música y en Espacio; «Toda tu música» queda para Llevar (solo la Música)', () => {
     expect(leer('App.textos.ts')).toMatch(/todaBibliotecaTitulo: \{ es: 'Todo', en: 'All' \}/)
@@ -102,8 +106,9 @@ describe('lo que ocupaba lugar sin decir nada', () => {
     expect(o).toContain("sumado === 'ordenar'")
     expect(o).toMatch(/T\.yaEnOrdenar\(n\(enLista\.deOrdenar\)\)[\s\S]{0,80}onGo\('ordenar'\)/)
   })
-  it('en una herramienta, la barra trae a la vista el renglón marcado', () => {
-    expect(leer('Sidebar.tsx')).toMatch(/if \(!HERRAMIENTAS\.includes\(p\.page\)\) return[\s\S]{0,200}scrollIntoView/)
+  it('el costado y la columna traen a la vista el renglón marcado', () => {
+    expect(leer('Sidebar.tsx')).toMatch(/\.side-item\.on'\)\?\.scrollIntoView\?\.\(\{ block: 'nearest' \}\) \}, \[p\.page, p\.kind, p\.activePl\]\)/)
+    expect(leer('Columna.tsx')).toMatch(/\.parte\.on'\)\?\.scrollIntoView[^\n]*\[abierta\]\)/)
   })
 })
 
@@ -115,14 +120,16 @@ describe('la base nueva, con la carpeta vacía', () => {
   })
   it('Tu música vacía dice que la carpeta no tiene música, no «Probá con otra búsqueda»', () => {
     expect(leer('App.tsx')).toMatch(/sinMusica=\{!s\.running && counts\.todo\.n === 0\}/)
-    expect(leer('TrackTable.tsx')).toMatch(/<EmptyState title=\{sinMusica \? T\.sinMusicaT : T\.nadaT\}>/)
+    expect(leer('TrackTable.tsx')).toMatch(/sinMusica \? <SinMusica \/> : vacio \?\? <EmptyState title=\{T\.nadaT\}>/)
   })
   it('Sonido de un vistazo no dice «todo está en buena calidad» si no hay música', () => {
     expect(leer('App.tsx')).toMatch(/<Sonido sinMusica=\{!counts\.musica\?\.n\}/)
     expect(leer('Sonido.tsx')).toMatch(/sinMusica \? T\.malSinMusica : T\.malNada/)
   })
-  it('sin música, ninguna pestaña sale con ✓', () => {
-    expect(leer('Pestanas.tsx')).toMatch(/const ok = !!estado && stats\.music\.total > 0 && hecha\(s, listos\)/)
+  it('sin música, ninguna parte de Arreglar sale con ✓', () => {
+    const vacio = { total: 0, grupos: {} } as unknown as EstadoColeccion
+    const listo = ARREGLAR.flat().flatMap((p) => p.claves).map((clave) => ({ clave, como: 'hecho', titulo: '', texto: '' }) as unknown as Renglon)
+    for (const p of ARREGLAR.flat()) expect(marcaDe(p, vacio, listo), p.page).toBeNull()
   })
 })
 

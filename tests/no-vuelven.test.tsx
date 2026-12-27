@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { ponerIdioma } from '@paila/shared/idioma'
 import type { HistoryEntry } from '@paila/shared/types'
 import { NoVuelven, borradosAlDeshacer, noVolvieron } from '../apps/paila/ui/src/noVuelven'
-import { extraResultado } from '../apps/paila/ui/src/historialCadena'
+import { deshacerVarias, extraResultado } from '../apps/paila/ui/src/historialCadena'
 import { comoDeshacer } from '../apps/paila/ui/src/History'
 
 afterEach(() => ponerIdioma('es'))
@@ -46,9 +46,28 @@ describe('cuántos archivos no vuelven', () => {
   it('cada pantalla que deshace o restaura lo dice antes o después', () => {
     expect(comoDeshacer(e({ borrados: 4 })).noVuelven).toBe(4)
     expect(comoDeshacer(e({})).noVuelven).toBe(0)
-    expect(src('ChangesBar.tsx').match(/noVuelven=\{como\.noVuelven\}/g)).toHaveLength(2) // la barra: el menú y «Lo último»
+    // la línea («Lo último» y el de recién), la ventana antes (lo último ya aplicado) y al terminar
+    expect(src('ChangesBar.tsx')).toContain('noVuelven={como.noVuelven}')
+    for (const f of ['AplicarAntes.tsx', 'AplicarRecibo.tsx']) expect(src(f), f).toContain('noVuelven={deshacer.como.noVuelven}')
     expect(src('History.tsx').match(/noVuelven=\{/g)).toHaveLength(3) // las elegidas, la de una cadena y la de una sola
     expect(src('HistoryVolver.tsx')).toContain('noVuelven={p.borrados}')
     for (const f of ['ChangesBar.tsx', 'Cleanup.tsx', 'Space.tsx', 'historialCadena.tsx']) expect(src(f), f).toContain('noVolvieron(r)')
+  })
+})
+
+describe('deshacer varias elegidas en el Historial', () => {
+  const es = [e({ id: 3 }), e({ id: 2 }), e({ id: 1 })]
+  const correr = async (failed: { rel: string; error: string; tuyo?: boolean }[]) => {
+    const hizo: number[] = []
+    const r = await deshacerVarias(es, async (x) => { hizo.push(x.id); return { done: 1, renglones: 2, failed: x.id === 3 ? failed : [] } })
+    return { hizo, r }
+  }
+  it('lo que la persona cambió después se dice y no frena a las más viejas (la misma regla del motor)', async () => {
+    const { hizo, r } = await correr([{ rel: 'a.mp3', error: 'Después cambiaste el álbum', tuyo: true }])
+    expect(hizo).toEqual([3, 2, 1])
+    expect(r).toMatchObject({ hechos: 6, fallados: [{ rel: 'a.mp3', tuyo: true }] })
+  })
+  it('una falla de verdad sí: nada a medias', async () => {
+    expect((await correr([{ rel: 'a.mp3', error: 'El disco no está conectado' }])).hizo).toEqual([3])
   })
 })

@@ -7,7 +7,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { emptyQ, enqueue, moveInQueue, start } from '@paila/shared/playqueue'
 import { pedidoDeSonar, sonables } from '../apps/paila/ui/src/playerprefs'
-import { artistasDelCredito, cumpleExactos, filtrosExactos } from '@paila/shared/orden-discos'
+import { artistasDelCredito, esDelArtista } from '@paila/shared/orden-discos'
 import { listasPrimero, lugarDelMenu } from '../apps/paila/ui/src/MenuTema'
 import type { PlaylistNode, Track } from '@paila/shared/types'
 
@@ -78,7 +78,7 @@ describe('nada se abre solo tapando la ficha', () => {
     const app = ui('App.tsx')
     expect(app).toContain('<ToastHost /><UpdateNotice /><AvisoChequeo onGo={setPage} /><DjOffer /></div>')
     const css = ui('styles/marco.css')
-    expect(css).toContain('.app.with-detail .avisos-lado { right: calc(var(--detail-w) + 16px); }')
+    expect(ui('styles/ventana.css')).toContain('.app.with-detail .avisos-lado { right: calc(var(--detail-w) + 16px); }')
     expect(css).toContain('.avisos-lado .toasts, .avisos-lado .update-notice { position: static; }')
     expect(ui('styles/pages.css')).not.toMatch(/bottom: 280px/)
   })
@@ -95,7 +95,7 @@ describe('nada se abre solo tapando la ficha', () => {
 describe('el menú del tema, con el clic izquierdo y el derecho, en todas partes', () => {
   const menu = ui('MenuTema.tsx')
   it('ofrece todo lo que se hace con un tema', () => {
-    for (const x of ['reproducirTemas(ids)', "encolarTemas(ids, 'next')", "encolarTemas(ids, 'end')", 'escucharDisco(tema)', 'abrirFicha(ids[0])', 'irAlDisco(disco, tema.albumArtist)', 'irAlArtista(a)', "setPaso('playlist')", 'window.paila.reveal(ids[0])', 'queTemaEs(ids)', 'separarTemas(ids)']) expect(menu).toContain(x)
+    for (const x of ['reproducirTemas(ids)', "encolarTemas(ids, 'next')", "encolarTemas(ids, 'end')", 'escucharDisco(tema)', 'abrirFicha(ids[0])', 'irAlDisco(disco, tema.albumArtist, tema.id)', 'irAlArtista(a)', "setPaso('playlist')", 'window.paila.reveal(ids[0])', 'queTemaEs(ids)', 'separarTemas(ids)']) expect(menu).toContain(x)
   })
   it('en Tu música: el «⋯» de cada fila (clic izquierdo), el clic derecho y la tecla de menú', () => {
     const t = ui('TrackTable.tsx')
@@ -120,7 +120,8 @@ describe('varios temas elegidos', () => {
     expect(ui('App.tsx')).toContain('onEnqueueSelected={(where) => selected != null && queueIds(dragIds(selected), where)}')
   })
   it('el panel de varios elegidos los hace sonar o los suma a la cola', () => {
-    expect(ui('App.tsx')).toContain('<ElegidosSuenan ids={picked.map((t) => t.id)} />')
+    expect(ui('AlCostado.tsx')).toMatch(/const ids = varios\?\.map\(\(t\) => t\.id\) \?\? \[\][^]*<ElegidosSuenan ids=\{ids\} \/>/)
+    expect(ui('App.tsx')).toMatch(/<AlCostado [^>]*varios=\{picked\}/)
   })
   it('arrastrar temas al botón de la cola o al panel los suma al final', () => {
     expect(ui('Player.tsx')).toContain('{...soltarEnCola(encolarSoltados)}')
@@ -136,9 +137,9 @@ describe('arreglos de la prueba en su PC (16/12)', () => {
     expect(artistasDelCredito('Simon & Garfunkel')).toEqual(['Simon & Garfunkel'])
     expect(artistasDelCredito('Lefty')).toEqual(['Lefty'])
     const t = { artist: 'Aaron Smith feat. Luvli', albumArtist: null, title: 'Dancin', filename: 'x.mp3', album: null } as unknown as Track
-    expect(cumpleExactos(t, filtrosExactos('artista:"Luvli"'))).toBe(true)
-    expect(cumpleExactos(t, filtrosExactos('artista:"Aaron Smith"'))).toBe(true)
-    expect(cumpleExactos(t, filtrosExactos('artista:"Aaron"'))).toBe(false)
+    expect(esDelArtista(t, 'luvli')).toBe(true)
+    expect(esDelArtista(t, 'aaron smith')).toBe(true)
+    expect(esDelArtista(t, 'aaron')).toBe(false)
   })
   it('«Agregar a una playlist…» en el orden de la barra: fijadas y recientes, después las de más temas', () => {
     const pl = (id: number, name: string, count: number) => ({ id, name, count, kind: 'list' }) as unknown as PlaylistNode

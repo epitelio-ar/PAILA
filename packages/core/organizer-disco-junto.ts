@@ -18,7 +18,7 @@ export function discoJunto(rows: TagRow[], fuera: (r: TagRow) => boolean = () =>
     if (fuera(r)) continue
     if (r.album?.trim()) enDisco.set(clave(r), (enDisco.get(clave(r)) ?? 0) + 1)
     const d = `${r.rootId}|${path.posix.dirname(r.rel)}`
-    porCarpeta.set(d, [...(porCarpeta.get(d) ?? []), r])
+    const en = porCarpeta.get(d); if (en) en.push(r); else porCarpeta.set(d, [r]) // sin copiar la lista por tema: una carpeta puede tener miles
   }
   for (const rs of porCarpeta.values()) {
     if (rs.length < DISCO_MIN + 1) continue

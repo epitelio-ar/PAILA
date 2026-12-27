@@ -85,11 +85,16 @@ describe('Duplicados y Organizar anotan como elegido solo lo que de verdad entr�
     expect(lista(db, dir)).toEqual([`elegido mover:${id['A/dos.mp3']}`, `elegido papelera:${id['B/uno.mp3']}`])
   })
 
-  it('las dos pantallas anotan lo que devolvió proponer, no lo pedido (ipc/aplicar.ts)', () => {
+  it('las dos pantallas anotan lo que devolvió proponer, no lo pedido (core/carpetas-cuenta.ts y core/repetidos-guardados.ts)', () => {
     const ipc = fs.readFileSync(path.join(__dirname, '..', 'apps', 'paila', 'electron', 'ipc', 'aplicar.ts'), 'utf8')
-    expect(ipc).toMatch(/const entraron = proponerPapelera\(db, [^\n]+\n\s*sumadoAMano\(db, \{ papelera: entraron \}\)/)
-    expect(ipc).toMatch(/const entraron = proponerMover\(db, [^\n]+\n\s*sumadoAMano\(db, \{ mover: entraron \}\)/)
-    expect(ipc.match(/sumadoAMano\(/g)).toHaveLength(2)
+    const carpetas = fs.readFileSync(path.join(__dirname, '..', 'packages', 'core', 'carpetas-cuenta.ts'), 'utf8')
+    const repetidos = fs.readFileSync(path.join(__dirname, '..', 'packages', 'core', 'repetidos-guardados.ts'), 'utf8')
+    expect(repetidos).toMatch(/const entraron = proponerPapelera\(db, [^\n]+\n\s*sumadoAMano\(db, \{ papelera: entraron \}\)/)
+    expect(ipc).toMatch(/\bsumarCarpetas\(db, plan, conChoques\)/)
+    expect(ipc).not.toMatch(/sumadoAMano\(/)
+    expect(carpetas).toMatch(/const entraron = proponerMover\(db, [^\n]+\n\s*sumadoAMano\(db, \{ mover: entraron \}\)/)
+    expect(ipc).toMatch(/\bsumarRepetidos\(db, items, grupo\)/)
+    for (const f of [carpetas, repetidos]) expect(f.match(/sumadoAMano\(/g)).toHaveLength(1)
   })
 })
 

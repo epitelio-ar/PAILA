@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Boton, Caja, Cifra, FilaEstado, Icon, Info } from '@paila/diseno'
 import type { IntentoCarpeta, RunStatus, TrackProgress } from '@paila/shared/napia'
 import { cant, textos } from '@paila/shared/idioma'
-import { faltaPasar } from '@paila/shared/napia-en-curso'
+import { escucharTip, faltaPasar } from '@paila/shared/napia-en-curso'
 import { estadoDeTema, TIP, n } from './textos'
 import { filaCalidad } from './Calidad'
 import { subAnuncio } from './Fuentes'
@@ -34,7 +34,7 @@ const T = textos({
   llegaron: { es: (x: number): string => (x === 1 ? 'llegó' : 'llegaron'), en: (): string => 'arrived' },
   yaEstaban: { es: (x: string, k: number) => `${x} ${k === 1 ? 'ya estaba' : 'ya estaban'}`, en: (x: string) => `${x} already there` },
   yaEstabanTip: { es: 'Se bajaron antes con esta misma lista: sockseek los saltea.', en: 'They were downloaded before with this same list: sockseek skips them.' },
-  noConseguidos: { es: (x: number): string => (x === 1 ? 'no se consiguió' : 'no se consiguieron'), en: (): string => "couldn't be found" },
+  noConseguidos: { es: (x: number): string => (x === 1 ? 'no se consiguió' : 'no se consiguieron'), en: (): string => "couldn't be obtained" },
   vuelven: { es: (x: string) => `${x} se buscan de nuevo al final`, en: (x: string) => `${x} searched again at the end` },
   todaviaTip: { es: 'Llegaron truchos (calidad falsa): NAPIA los vuelve a buscar con otra persona cuando termine lo demás.', en: 'They arrived bogus (fake quality): NAPIA looks for them again from someone else when the rest is done.' },
   verTip: { es: 'Tocá para ver solo esos', en: 'Click to see only those' },
@@ -59,6 +59,7 @@ const T = textos({
   },
   carpetaVa: { es: (l: string, d: string) => ` · ${l} de ${d} llegaron`, en: (l: string, d: string) => ` · ${l} of ${d} arrived` },
   carpetaDespues: { es: ' · cuando termina de bajar, se revisa cada tema y pasa a la lista', en: ' · when it finishes downloading, each track is checked and moved to the list' },
+  escuchar: { es: 'para que escuches', en: 'for you to listen to' },
   sinRevisar: { es: (x: number): string => (x === 1 ? 'bajado sin revisar' : 'bajados sin revisar'), en: (): string => 'downloaded, not checked' },
   sinRevisarTip: {
     es: 'Ya bajaron con la carpeta entera, pero todavía no se revisó su calidad ni pasaron a la lista: eso se hace cuando termina de bajar la carpeta. Recién ahí cuentan en «llegaron» (o se descartan, si eran truchos).',
@@ -172,12 +173,13 @@ export default function Temas({ status, running, carpeta, esDisco, accionDe, onR
   )
   return (
     <div className="temas">
-      <div className={`cifras${conRevisar ? ' cifras-seis' : ''}`} role="group">
+      <div className={`cifras${conRevisar || c.escuchar ? ' cifras-seis' : ''}`} role="group">
         {cifra('todos', tracks.length, T.todos, 'neutro')}
         {cifra('curso', c.curso, T.enCurso, c.curso ? 'acento' : 'neutro', { sub: c.curso ? T.haciendo(haciendo(tracks)) : running && !status.preparando && c.espera ? T.enEspera : undefined })}
         {cifra('espera', c.espera, running ? T.porBajar : T.sinTerminar, 'neutro')}
         {conRevisar && cifra('revisar', c.revisar, T.sinRevisar(c.revisar), c.revisar ? 'info' : 'neutro', { info: T.sinRevisarTip })}
         {cifra('listo', c.listo, T.llegaron(c.listo), 'ok', yaEstaban || sinRevisar ? { sub: <>{!!yaEstaban && <>{T.yaEstaban(n(yaEstaban), yaEstaban)}<Info tip={T.yaEstabanTip} /></>}{!!yaEstaban && !!sinRevisar && ' · '}{!!sinRevisar && <>{T.sinPoderRevisar(n(sinRevisar), sinRevisar)}<Info tip={T.sinPoderRevisarTip} /></>}</> } : undefined)}
+        {c.escuchar > 0 && cifra('escuchar', c.escuchar, T.escuchar, 'info', { info: escucharTip() })}
         {cifra('falta', c.falta, T.noConseguidos(c.falta), c.falta ? 'atencion' : 'neutro', { info: c.falta ? faltaInfo : undefined, sub: esperan ? <>{T.vuelven(n(esperan))}<Info tip={T.todaviaTip} /></> : undefined })}
       </div>
       {sacados > 0 && <div className="muted small" style={{ margin: 'var(--sp-1) 0' }}>{T.sacados(n(sacados), sacados)}</div>}

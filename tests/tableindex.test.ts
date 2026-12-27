@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Library } from '@paila/core/library'
 import { transaction } from '@paila/core/db'
 import { TrackIndex } from '@paila/core/tableindex'
+import { listaDeDiscos, paginaDe } from '@paila/shared/discos'
 import { ordenDeDiscos } from '@paila/shared/orden-discos'
 import { TableServer } from '@paila/core/tableserver'
 import { TRACK_FIELDS, type Track } from '@paila/shared/types'
@@ -78,6 +79,16 @@ describe('tabla grande', () => {
     expect(index.rows([999_999])).toEqual([])
   })
 
+  it('los discos y la página de uno, los mismos que arma la interfaz con una biblioteca chica', () => {
+    lib.db.prepare("UPDATE files SET album = 'Marea', artist = 'Luna', track = CAST(id AS TEXT), kind = 'musica' WHERE id BETWEEN 1 AND 30").run()
+    const index = new TrackIndex()
+    index.load(lib.db)
+    const tracks = lib.tracks().map(toTrack), discos = listaDeDiscos(tracks)
+    expect(discos.length).toBeGreaterThan(0)
+    expect(index.discos()).toEqual(discos)
+    for (const p of [{ tipo: 'disco' as const, disco: discos[0].titulo, artista: discos[0].artista, id: discos[0].id }, { tipo: 'artista' as const, artista: 'Luna' }]) expect(index.pagina(p)).toEqual(paginaDe(tracks, p))
+  })
+
   it('el hilo lee la base aparte mientras la app la usa, y ve los cambios al recargar', async () => {
     const out = path.join(path.resolve('node_modules/.cache/paila-run'), `table-worker-${process.pid}.mjs`)
     await build({ entryPoints: ['packages/core/tableworker.ts'], outfile: out, bundle: true, platform: 'node', format: 'esm', target: 'node22', logLevel: 'warning', plugins: [externos] })
@@ -88,6 +99,8 @@ describe('tabla grande', () => {
       const { ids, rows } = await server.query(q, 0)
       expect(rows.slice(0, 5)).toEqual(ids.slice(0, 5).map((id) => lib.tracks(id)[0]))
       expect(ids.length).toBe(first.total)
+      expect((await server.discos()).length).toBe(first.stats.discos)
+      expect(await server.pagina({ tipo: 'artista', artista: 'Luna' })).toMatchObject({ tipo: 'artista' })
       const [row] = await server.rows([ids[0]])
       expect(row).toEqual(lib.tracks(ids[0])[0])
       lib.db.prepare("UPDATE files SET title = 'Cambiado' WHERE id = ?").run(ids[0])

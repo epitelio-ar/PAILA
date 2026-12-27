@@ -5,22 +5,24 @@
 // El resumen trababa la ventana 2,3 s al entrar (banco de velocidad del 14/12): los nombres oficiales de la lista se calculan en un
 // hilo aparte y el resumen los espera sin trabar (core/nombres-oficiales.ts).
 import path from 'node:path'
-import { carpetaDeLista } from '@paila/core/carpeta-lista'
+import type { QuedoFin } from '@paila/core/llegada-fin'
 import { pedido } from '../pedidos'
 import { Hilo } from '@paila/core/hilo'
 import type { NombreOficial } from '@paila/core/nombres-oficiales'
 import type { OficialesJob } from '@paila/core/tidyserver'
-import { ENLACE_VENCE_MS, vigente, type EnlaceNapia } from '@paila/core/sockseek/enlace'
+import { cuantosSinConseguir, ENLACE_VENCE_MS, vigente, type EnlaceNapia, type FinLista } from '@paila/core/sockseek/enlace'
 import { aplicarReemplazos, proponerDeLaBandeja } from '@paila/core/sonido-reemplazos'
 import type { InboxFlow } from '@paila/core/inboxflow'
 import { propuestas } from '@paila/core/propuestas'
+import { pendingAnalysis } from '@paila/core/queue'
 import { peorPrimero } from '@paila/core/peor-primero'
 import { apagados, apagar, claveProp } from '@paila/core/revision-apagados'
-import { fraseCalidad, fraseLlegada, fraseNoEsta, fraseOtraCopia, fraseTrucho } from '@paila/shared/frases-calidad'
-import { siguePorMejorar, type EjemploSonido, type EstadoNapia, type InboxResult, type InboxWatchState, type QueMandar, type ResumenSonido, type WantedItem } from '@paila/shared/types'
+import { fraseCalidad, fraseLlegada, fraseNoEsta, fraseOtraCopia, fraseParaEscuchar, fraseTrucho } from '@paila/shared/frases-calidad'
+import { siguePorMejorar, type DestinoLlegada, type EjemploSonido, type EstadoNapia, type InboxResult, type InboxWatchState, type QueMandar, type ResumenSonido, type WantedItem } from '@paila/shared/types'
 import { artistasDe } from '@paila/core/buscable'
 import { MOTIVOS, partirLista, type MotivoAfuera } from '@paila/core/no-se-manda'
 import { loQueFalta } from '@paila/core/lo-que-falta'
+import { cuentaLlegadas } from '@paila/shared/llegadas'
 import type { GrupoQueFalta } from '@paila/shared/faltan'
 import { abrirNapia } from '../abrirnapia'
 import type { Ctx } from '../context'
@@ -33,15 +35,19 @@ const T = textos({
 const EJEMPLOS = 6
 
 /** Lo que dijo NAPIA, para la pantalla (null: NAPIA nunca escribió nada). */
-export function estadoDe(e: EnlaceNapia | null, ahora = Date.now()): EstadoNapia | null {
+export function estadoDe(e: EnlaceNapia | null, ahora = Date.now(), quedo?: (fin: FinLista, carpetaNapia: string | null) => QuedoFin): EstadoNapia | null {
   if (!e) return null
+  const q = e.fin ? quedo?.(e.fin, e.carpeta) : undefined
   return {
     abierta: ahora - e.hora < ENLACE_VENCE_MS, corriendo: vigente(e, ahora), lista: e.lista, hechos: e.hechos, total: e.total, bajados: e.bajados,
     truchos: e.truchos ?? 0, noEncontrados: e.noEncontrados ?? 0, enEspera: e.enEspera ?? 0, falta: e.falta ?? null, problema: e.problema ?? null, sinRevisar: e.sinRevisar ?? 0,
-    ultimos: (e.ultimos ?? []).map((u) => ({ artist: u.artist, title: u.title, estado: u.estado, frase: u.estado === 'trucho' ? fraseTrucho(u.es) : u.estado === 'noEsta' ? fraseNoEsta() : u.otraCopia ? fraseOtraCopia() : T.llego })),
-    fin: e.fin ? { lista: e.fin.lista, bajados: e.fin.bajados, noConseguidos: e.fin.noConseguidos.length, hora: e.fin.hora, cortada: e.fin.cortada, carpeta: carpetaDeLista(e.carpeta, e.fin.lista) } : null,
+    ultimos: (e.ultimos ?? []).map((u) => ({ artist: u.artist, title: u.title, estado: u.estado, frase: u.estado === 'trucho' ? fraseTrucho(u.es, u.apartada) : u.estado === 'noEsta' ? fraseNoEsta() : u.escuchar ? fraseParaEscuchar(u.es) : u.otraCopia ? fraseOtraCopia() : T.llego })),
+    fin: e.fin ? { lista: e.fin.lista, bajados: e.fin.bajados, ...(e.fin.deAntes ? { deAntes: e.fin.deAntes, porCorte: !!e.fin.porCorte } : {}), ...(e.fin.paraEscuchar ? { paraEscuchar: e.fin.paraEscuchar } : {}), noConseguidos: cuantosSinConseguir(e.fin), hora: e.fin.hora, cortada: e.fin.cortada, carpeta: q?.carpeta ?? null, donde: q?.donde, carpetaNapia: e.carpeta, ...(q?.sumando !== undefined ? { sumando: q.sumando } : {}), ...(q?.faltaEscanear ? { faltaEscanear: true } : {}), ...(q?.discoAfuera ? { discoAfuera: true } : {}) } : null,
   }
 }
+
+/** Con qué decide Sonido si le avisa a la pantalla: todo, y del fin de lista su hora, dónde quedó y si todavía se está sumando. */
+export const claveDeEstado = (x: EstadoNapia | null) => JSON.stringify(x && { ...x, fin: x.fin && [x.fin.hora, x.fin.donde, x.fin.sumando, x.fin.faltaEscanear, x.fin.carpeta, x.fin.discoAfuera] })
 
 export interface SonidoDeps {
   flow: InboxFlow
@@ -56,6 +62,12 @@ export interface SonidoDeps {
   discosFaltan: () => Promise<GrupoQueFalta[]>
   /** Los resultados de la Bandeja, sin lo ignorado. */
   resultados: () => InboxResult[]
+  /** Cuántos archivos trae «Pasar a tu Música»: los nuevos y los que vienen con su disco. */
+  pasan: (rs: InboxResult[]) => number
+  /** Dónde quedó lo que bajó esa lista, por sus archivos (core/llegada-fin.ts). */
+  quedo?: (fin: FinLista, carpetaNapia: string | null) => QuedoFin
+  /** Dónde queda lo que baja NAPIA, por su carpeta (null: no se sabe cuál es). */
+  dondeBaja?: () => DestinoLlegada | null
 }
 
 export function registerSonido(c: Ctx, d: SonidoDeps) {
@@ -82,21 +94,24 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
     const llegada = (r: InboxResult) => ({ path: r.path, name: r.name, decision: r.decision, frase: fraseLlegada(r), artist: r.artist, title: r.title })
     const b = d.bandeja()
     const afuera = noSeMandan(partidos.afuera)
+    const llegadas = cuentaLlegadas(res) // la misma cuenta que la Bandeja (shared/llegadas.ts)
     const otros = res.filter((r) => r.decision === 'no-sirve' || r.decision === 'mirar' || r.decision === 'error')
     return {
       suenanMal: { n: mal.length, ejemplos: muestra.map((i) => ejemplo(i, kbps)) },
+      porEscuchar: pendingAnalysis(db),
       faltan: { n: faltan.n, van: partirLista([...faltan.anotados, ...faltan.sinAnotar], spell).van.length, ejemplos: faltan.anotados.slice(0, EJEMPLOS).map((i) => ejemplo(i, kbps)) },
       llegaron: {
         enLista: reps.filter((p) => !p.error && !off.has(claveProp(p.fileId, 'reemplazo'))).length,
         apagadas: reps.filter((p) => p.error || off.has(claveProp(p.fileId, 'reemplazo'))).length,
-        nuevos: res.filter((r) => r.decision === 'falta' || r.decision === 'sin-pareja').length,
-        otros: otros.slice(0, 12).map(llegada), otrosN: otros.length,
+        nuevos: llegadas.nuevos, pasan: llegadas.nuevos ? d.pasan(res) : 0,
+        otros: otros.slice(0, 12).map(llegada), otrosN: otros.length, noSirven: llegadas.noSirven, mirar: llegadas.mirar, conError: llegadas.error,
         mejores: reps.map((p) => ({ path: p.dato.archivo ?? '', name: path.basename(p.dato.archivo ?? ''), decision: off.has(claveProp(p.fileId, 'reemplazo')) ? 'apagado' : 'reemplazar',
           frase: p.error ?? p.dato.frase ?? '', artist: null, title: null, fileId: p.fileId, rel: p.rel })),
         revisando: b.queue,
       },
       noSeMandan: afuera,
       bandeja: b.folder,
+      napiaBaja: b.folder ? null : d.dondeBaja?.() ?? null,
     }
   }
   /** Lo que PAILA no manda solo a NAPIA (core/no-se-manda.ts), agrupado por por qué. */
@@ -124,8 +139,8 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
   return {
     /** Lo que dijo NAPIA (lo llama enlacenapia.ts cada vez que mira): a la pantalla, solo si cambió. */
     enlace(e: EnlaceNapia | null) {
-      const x = estadoDe(e)
-      const k = JSON.stringify(x && { ...x, abierta: x.abierta, fin: x.fin?.hora })
+      const x = estadoDe(e, Date.now(), d.quedo)
+      const k = claveDeEstado(x)
       if (k === visto) return
       visto = k; ultimo = x
       c.send('sonido:napia', x)

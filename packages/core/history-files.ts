@@ -12,6 +12,7 @@ import { purgedMsg } from './purge'
 import { commonDir } from './files'
 import { FIELD, FIELD_ORDER, H, archivos, avisoDeParte, bare, base, dirOf, joinY, nombres, quitadas, temas, type Connected } from './history-text'
 import type { HistoryEntry } from '@paila/shared/types'
+import { motivoDePapelera } from '@paila/shared/motivo-papelera'
 import { movidosDespues } from './history-cadena'
 
 /** Los avisos, juntos (sin repetir). */
@@ -83,7 +84,7 @@ export function trashEntries(db: Db, connected: Connected): HistoryEntry[] {
   // ¿Alguno de estos discos (lista "1,3" de SQLite) no está conectado?
   const offline = (roots: string | null) => !!roots && roots.split(',').some((r) => !connected(Number(r)))
   return rows.map((r) => {
-    const why = r.reason ? ` (${r.reason.toLowerCase()})` : ''
+    const motivo = motivoDePapelera(r.reason), why = motivo ? ` (${motivo.toLowerCase()})` : ''
     const summary = r.n === 1 ? H.mando(base(r.rel), why) : H.mandaron(r.n, why)
     // lo de una carpeta quitada no cuenta: ni para restaurar ni para frenar el resto. Y lo que se borró para siempre (se vació la
     // papelera) tampoco: `vivos` es lo que todavía se puede traer (D229)

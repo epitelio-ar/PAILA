@@ -6,6 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { esElCorrido } from './corrido.mjs'
 
 const PAQUETES = ['core', 'shared', 'diseno']
 const real = (p) => { try { return fs.realpathSync(p) } catch { return null } }
@@ -28,7 +29,7 @@ export function asegurarEnlaces(raiz) {
   return tocados
 }
 
-if (process.argv[1]?.endsWith('enlaces-paquetes.mjs')) {
+if (esElCorrido(import.meta.filename, 'enlaces-paquetes.mjs')) {
   const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   const t = asegurarEnlaces(raiz)
   if (t.length) console.log(`[enlaces] Esta copia ahora usa sus propios paquetes: @paila/${t.join(', @paila/')}`)

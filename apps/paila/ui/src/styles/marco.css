@@ -1,43 +1,12 @@
-/* Salto estético (22/10, docs/archivo/diseno/salto-mezcla.md): el marco de la ventana con la identidad de las figuritas.
-   Logo de plaqueta, barra lateral angosta tipo consola, el reproductor de abajo para escuchar en serio y la pantalla Escuchando. */
+/* La identidad de las figuritas (salto estético, 22/10, docs/archivo/diseno/salto-mezcla.md) en las pantallas: Escuchando, la forma de onda,
+   la ficha, el asistente y los avisos. El marco de la ventana (barra de arriba, costado, reproductor) está en ventana.css. */
 
-/* ---------- logo ---------- */
-.brand { letter-spacing: 0; }
-.brand img { width: 34px; height: 34px; border-radius: 0; transform: rotate(-5deg); filter: drop-shadow(2px 2px 0 #000); }
-.brand-name { font: 28px/1 var(--font-titulo); color: var(--acento); letter-spacing: .04em; -webkit-text-stroke: 1px #000; paint-order: stroke fill; text-shadow: 2px 2px 0 #000; }
-
-/* ---------- barra lateral: rótulos angostos y el elegido con barra de acento ---------- */
-.side-group-title { font-family: var(--font-rotulo); font-stretch: 75%; font-weight: 600; font-size: var(--fs-xs); letter-spacing: .14em; }
-.side-item { border-radius: var(--r-sm); min-height: 25px; }
-.side-item.on { background: var(--accent-soft); color: #fff; }
-.count { font-family: var(--font-mono); font-size: 11px; }
-
-/* ---------- reproductor de abajo ---------- */
-.app { grid-template-rows: 54px 46px minmax(0, 1fr) 80px 26px; }
-.player { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(320px, 1.7fr) minmax(min-content, 1fr); gap: var(--sp-5); background: linear-gradient(#15171c, #0f1013); border-top: 1px solid var(--borde-fuerte); }
-.player-tema { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
-.player-tema.abre { cursor: pointer; border-radius: 6px; }
-.player-tema.abre:hover b { text-decoration: underline; }
-.player-cover { width: 54px; height: 54px; border-radius: 4px; box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--acento), 3px 3px 0 4px #000; }
-.player-cover.vacia { box-shadow: 0 0 0 1px var(--borde); }
-.player-info { display: flex; flex-direction: column; min-width: 0; width: auto; flex: 1; line-height: 1.3; }
-.player-info b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.player-info > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
-.player-centro { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
-.player-ctl { justify-content: center; gap: 14px; }
-.play { width: 38px; height: 38px; background: var(--crema); color: #111; box-shadow: 2px 2px 0 #000; }
-.play:hover:not(:disabled) { background: #fff; }
-.player-linea { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 10px; }
-.player-linea .time { width: auto; font-family: var(--font-mono); font-size: 11px; color: var(--faint); }
-.player-linea .time:first-child { text-align: right; }
-.player-der { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
 .pil { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border: 1px solid var(--borde-fuerte); border-radius: 13px; font-size: 11.5px; color: var(--muted); white-space: nowrap; flex: none; }
 .pil .grade { font-size: 12px; line-height: 15px; min-width: 20px; padding: 0 4px; }
 .pil b { font-weight: 700; }
 .pil-boton { background: none; font: inherit; font-size: 11.5px; cursor: pointer; }
 .pil-boton:hover { color: var(--text); background: var(--hover); }
 .pil-boton.on { color: var(--accent); background: var(--accent-soft); }
-.volume { width: 80px; flex: none; }
 
 /* ---------- la forma de onda como barra de avance ---------- */
 .onda { position: relative; height: 28px; min-width: 0; }
@@ -66,49 +35,8 @@
 .gz-aviso { position: absolute; left: 8px; top: 6px; }
 .grilla-estado { margin-bottom: 6px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
 
-/* ---------- pantalla Escuchando: el reproductor en grande, encima de la zona central ---------- */
-/* debajo de la barra de pestañas (la tapaba: se veían solo «Tu música» y «Conocer») */
-.escuchando { position: fixed; top: calc(54px + 46px); left: var(--side-w); right: 0; bottom: calc(80px + 26px); z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr) 380px; background: var(--fondo); overflow: hidden; }
-.esc-fondo { position: absolute; inset: -120px; background: center / cover; filter: blur(90px) saturate(1.3) brightness(.4); }
-.esc-fondo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent, var(--fondo) 85%); }
-.esc-principal { position: relative; display: flex; flex-direction: column; justify-content: center; gap: clamp(12px, 2.4vh, 24px); padding: var(--sp-5) 48px; min-width: 0; overflow: auto; }
-.esc-arriba { display: grid; grid-template-columns: min(34vh, 360px) minmax(0, 1fr); gap: 44px; align-items: end; }
-.esc-figu { transform: rotate(-1.5deg); }
-.esc-figu.tocable { display: block; transition: transform .15s; } .esc-figu.tocable:hover { text-decoration: none; transform: rotate(-1.5deg) translateY(-3px); }
-.esc-titulo.tocable { width: 100%; text-align: left; }
-.esc-datos { min-width: 0; padding-bottom: 10px; }
-.esc-datos .rotulo { color: var(--crema); }
-.esc-titulo { font-size: clamp(34px, 4.4vw, 68px); line-height: .98; margin: 12px 0 10px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.esc-titulo.largo { font-size: clamp(30px, 3.3vw, 50px); }
-.esc-titulo.muy-largo { font-size: clamp(26px, 2.5vw, 38px); line-height: 1.02; }
-.esc-artista { font-size: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.esc-pils { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
-.esc-pils .pil { height: 30px; font-size: 13px; }
-.onda-grande { height: clamp(60px, 11vh, 110px); }
-.esc-tiempos { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 13px; color: var(--muted); margin-top: 8px; }
-.esc-ctl { gap: 34px; }
-.esc-ctl .play { width: 64px; height: 64px; box-shadow: 4px 4px 0 #000; }
-.esc-ctl .pbtn { width: 44px; height: 44px; }
-.esc-acciones { display: flex; justify-content: center; align-items: center; gap: var(--sp-3); }
-.esc-acciones .volume { width: 140px; }
-.esc-vacio { text-align: center; }
-.esc-vacio .titulo { font-size: 40px; margin-bottom: var(--sp-2); }
-.esc-cola { position: relative; background: var(--superficie); border-left: 1px solid var(--borde); overflow: auto; }
-.pq-inline { padding: var(--sp-4); }
-.pq-inline h4 { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 700; margin: var(--sp-4) 0 var(--sp-2); display: flex; align-items: center; gap: var(--sp-2); }
-.pq-inline h4:first-of-type { margin-top: 0; }
-.pq-inline .pq-row { padding: 7px 8px; }
-.app.with-detail .escuchando { right: 0; }
-
 /* ---------- modo cabina: todo un poco más grande ---------- */
-[data-cabina] .app { grid-template-rows: 54px 50px minmax(0, 1fr) 96px 26px; }
-[data-cabina] .escuchando { top: calc(54px + 50px); bottom: calc(96px + 26px); }
-[data-cabina] .player-info b { font: 24px/1.05 var(--font-titulo); letter-spacing: .02em; }
-[data-cabina] .player-cover { width: 68px; height: 68px; }
-[data-cabina] .onda { height: 36px; }
-[data-cabina] .onda-grande { height: 130px; }
 [data-cabina] .pil { height: 32px; font-size: 15px; }
-[data-cabina] .player-linea .time { font-size: 14px; }
 
 /* ---------- Inicio: oreja-termómetro, seguir escuchando, playlists y discos con tapa ---------- */
 .inicio { padding: var(--sp-5) var(--sp-6) var(--sp-6); }
@@ -120,7 +48,6 @@
 .heroe-titulo { font-size: 44px; margin-top: 10px; }
 .heroe-peores { display: flex; flex-wrap: wrap; white-space: nowrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; color: var(--muted); } /* angosto: baja entero, sin partir "Las peores:" */
 .heroe-peores .link { margin-left: 4px; }
-.barra-notas { display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; margin: 14px 0 6px; }
 .ley-notas { display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
 .heroe-botones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 16px; }
 .seguir { border: 1px solid var(--borde); border-radius: 10px; background: var(--superficie); padding: 14px 16px; min-width: 0; overflow: hidden; }
@@ -222,9 +149,6 @@
 .tema .t1 { font-weight: 600; }
 [data-cabina] .camelot { font-size: 15px; line-height: 24px; min-width: 44px; }
 [data-cabina] .energia i { width: 5px; height: 16px; }
-.biblio-cab { display: flex; align-items: baseline; gap: 14px; padding: 14px 16px 10px; background: var(--superficie); border-bottom: 1px solid var(--borde); }
-.biblio-cab .titulo { font-size: 30px; }
-.biblio-cab .muted { font-size: 12.5px; }
 
 /* ---------- ficha del tema (panel de la derecha) ---------- */
 .detail { background: var(--superficie); }
@@ -263,17 +187,13 @@
 [data-cabina] .ficha-titulo { font-size: 30px; }
 [data-cabina] .lecturas b { font-size: 19px; }
 
-.player-cover.sin { display: grid; place-items: center; font: 18px var(--font-titulo); color: rgba(255, 255, 255, .6); }
 .figu-img { font-size: clamp(28px, 6vw, 72px); color: rgba(255, 255, 255, .6); }
-.pl-cab .pl-name { font-size: 26px; font-family: var(--font-titulo); font-weight: 400; letter-spacing: .02em; text-transform: uppercase; color: var(--crema); }
-[data-cabina] .esc-arriba { grid-template-columns: min(28vh, 300px) minmax(0, 1fr); }
-[data-cabina] .esc-titulo { -webkit-line-clamp: 2; font-size: clamp(34px, 3.8vw, 60px); }
-[data-cabina] .onda-grande { height: clamp(60px, 10vh, 110px); }
 
 /* ---------- asistente de primera vez: la figurita y el nombre con la letra de la plaqueta ---------- */
-.wizard.center { background: var(--trama), radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--acento) 12%, transparent), transparent 60%), var(--fondo); }
+.wizard.center { background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--acento) 12%, transparent), transparent 60%), var(--fondo); }
 .wizard-figu { width: 150px; transform: rotate(-4deg); filter: drop-shadow(5px 5px 0 #000); margin-bottom: -6px; }
 .brand-big { font: 72px/1 var(--font-titulo); letter-spacing: .04em; color: var(--acento); -webkit-text-stroke: 1.5px #000; paint-order: stroke fill; text-shadow: 3px 3px 0 #000; }
+@media (max-height: 760px) { .wizard-figu { width: 84px; } .brand-big { font-size: 48px; } } /* notebook: que el botón principal entre sin bajar */
 .wizard.review h2 { font: 30px/1 var(--font-titulo); letter-spacing: .02em; text-transform: uppercase; color: var(--crema); }
 .estilos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); max-width: 640px; }
 .estilos .casilla { margin: 0; }
@@ -287,6 +207,16 @@
 .ficha-grande > :not(.ficha-cab) { grid-column: 2; }
 .ficha-grande > section:first-of-type, .ficha-grande > .verdict { margin-top: 0; }
 .ficha-grande .ficha-figu { width: 300px; }
+.ficha-grande .ficha-titulo { font-size: 40px; }
+.ficha-titulo.largo { font-size: 21px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ficha-grande .ficha-titulo.largo { font-size: 30px; }
+/* Las tres medidas de abajo van después de las de siempre: estaban antes y el título seguía en grande en la notebook (E161).
+   1366×768 en Mac o sin barra de tareas (más de 700 px): la figurita mediana, así «Reproducir» no queda detrás del reproductor. */
+@media (max-height: 880px) {
+  .ficha-grande .ficha-figu { width: 180px; margin: 4px 0 12px; }
+  .ficha-grande .ficha-titulo { font-size: 32px; }
+  .ficha-grande .ficha-titulo.largo { font-size: 26px; }
+}
 /* ventana baja (notebook): la figurita chica y sin quedar fija, para que «Reproducir» se vea sin bajar (recorrido del 11/12) */
 @media (max-height: 700px) {
   .ficha-grande { grid-template-columns: 250px minmax(0, 1fr); }
@@ -295,11 +225,14 @@
   .ficha-grande .ficha-titulo, .ficha-grande .ficha-titulo.largo { font-size: 24px; }
   .ficha-grande .ficha-botones { margin-top: 6px; }
 }
-.ficha-grande .ficha-titulo { font-size: 40px; }
+/* 1366×768 con el zoom al 125 %: quedan unos 340 px */
+@media (max-height: 640px) {
+  .ficha-grande .ficha-figu { width: 84px; }
+  .ficha-grande .figu-img { font-size: 28px; } /* las iniciales grandes estiraban la figurita */
+  .ficha-grande .ficha-titulo, .ficha-grande .ficha-titulo.largo { font-size: 22px; }
+}
 .ficha-grande .espectro img { height: 280px; }
 .ficha-grande .tag-row { grid-template-columns: 140px 1fr 22px; }
-.ficha-titulo.largo { font-size: 21px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.ficha-grande .ficha-titulo.largo { font-size: 30px; }
 .ficha-sello { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-14deg); font: 400 40px/1 var(--font-titulo); letter-spacing: .06em; text-transform: uppercase; color: #ff5a5a; border: 4px solid #ff5a5a; border-radius: 9px; padding: 2px 12px; background: rgba(20, 8, 8, .8); white-space: nowrap; pointer-events: none; }
 .ficha-grande .ficha-sello { font-size: 50px; }
 
@@ -324,9 +257,6 @@
 .t-tope { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--atencion); }
 [data-cabina] .t-marcas { font-size: 13px; height: 18px; line-height: 18px; }
 [data-cabina] .t-barra { height: 20px; }
-/* "Guardar vista" y "A Excel" a la derecha de la cabecera de la biblioteca (ViewTools.tsx) */
-.biblio-cab .tabla-acciones { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; align-self: center; }
-.biblio-cab .tabla-acciones input { min-width: 200px; }
 
 /* El estado de la colección en el Inicio (Estado.tsx, 02/11; antes «Primeros pasos»): cada fila entera es clicable; la que sigue resalta */
 .pasos { margin-bottom: var(--sp-4); }
@@ -345,6 +275,9 @@
 .estado-cuales ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
 .estado-cuales li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--borde); padding: 3px 0; }
 .estado-cual { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* el porqué de lo que no se pudo escuchar: en su propio renglón y entero (al lado del nombre se cortaba en una notebook) */
+.estado-cuales li.estado-con-motivo { flex-wrap: wrap; row-gap: 0; }
+.estado-motivo { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
 .estado-nuevos { display: flex; align-items: baseline; gap: var(--sp-2); margin: 0 16px 6px; padding-left: var(--sp-2); border-left: 3px solid var(--acento); }
 .estado-pie { display: flex; justify-content: flex-end; padding: 6px 16px 12px; }
 /* Los problemas de cada renglón, adentro del estado (antes la pantalla «Centro de problemas»; D190) y el renglón «Espacio» (D191) */
@@ -361,34 +294,13 @@
 .conviene-antes { margin: 0 0 var(--sp-3); }
 .abierto { transform: rotate(90deg); }
 
-/* Ventana baja (1366×768 con el zoom de Windows al 125 %: quedan ~540 px): arriba, el reproductor y la barra de estado se comían
-   160 px (el 42 %) y en la lista «Faltan o suenan mal» no se veía ni un tema. Más bajos, y los controles al lado de la línea de tiempo
-   (prueba de usabilidad, pantalla chica, 27/10/2026). La cabina tiene su propia medida y no cambia. */
+/* Ventana baja (1366×768 con el zoom de Windows al 125 %: quedan ~540 px): menos aire arriba de cada pantalla y títulos más chicos
+   (auditoría de diseño, 11/12). El marco se aprieta solo, con sus medidas (tokens.css). */
 @media (max-height: 640px) {
-  .app { grid-template-rows: 48px 40px minmax(0, 1fr) 54px 22px; }
-  .player-cover { width: 38px; height: 38px; }
-  .player-centro { flex-direction: row; align-items: center; gap: var(--sp-3); }
-  .player-linea { flex: 1; min-width: 0; }
-  :root:not([data-cabina]) .escuchando { top: calc(48px + 40px); bottom: calc(54px + 22px); }
-  /* y lo que repite o sobra (auditoría de diseño, 11/12): la frase de la pestaña en la barra lateral (es la misma del título de la
-     pantalla, y empujaba Historial, Papelera y Configuración fuera de la vista), el aire de arriba de cada pantalla, el título y la
-     cabecera de «Tu música». Con eso la pantalla gana unos 60 px de los ~300 que le quedaban. */
-  .side-seccion-ayuda { display: none; }
-  .side-seccion { padding-bottom: var(--sp-1); }
   :root:not([data-cabina]) .page { padding-top: var(--sp-3); }
   :root:not([data-cabina]) :is(.cabecera-2 h2, .page > h2) { font-size: 26px; }
   .cabecera-sub { margin-bottom: var(--sp-2); }
-  :root:not([data-cabina]) .biblio-cab { padding: 8px 16px 6px; }
-  :root:not([data-cabina]) .biblio-cab .titulo { font-size: 24px; }
-  .changes-bar { padding-top: 5px; padding-bottom: 5px; }
 }
-/* los avisos, abajo a la derecha (arriba del reproductor): arriba tapaban Aplicar y Descartar de la barra de cambios (el autor, 01/11) */
-/* Los avisos flotantes (cartelitos, actualización, chequeo, vista de DJ) en una sola columna, abajo a la derecha y arriba del
-   reproductor: antes cada uno tenía su lugar fijo y se tapaban entre sí, y con la ficha abierta le tapaban la parte de abajo.
-   Con la ficha al costado, la columna se corre a su izquierda (el autor, 16/12: «se abre la cola y tapa la ficha»). */
-.avisos-lado { position: fixed; right: 16px; bottom: calc(80px + 26px + 14px); z-index: var(--z-aviso); display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px; max-height: calc(100vh - 200px); pointer-events: none; }
-[data-cabina] .avisos-lado { bottom: calc(96px + 26px + 14px); }
-.app.with-detail .avisos-lado { right: calc(var(--detail-w) + 16px); }
 .avisos-lado > * { pointer-events: auto; }
 .avisos-lado .toasts, .avisos-lado .update-notice { position: static; }
 .avisos-lado .toasts:empty { display: none; }

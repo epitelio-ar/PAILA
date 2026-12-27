@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import { conFreno, frenado } from './freno'
 import { visible, type Db } from './db'
+import { deEstaVersion } from './fecha-archivo'
 
 /** Cada cuánto se vuelve a revisar un FLAC que dio bien (lo que se daña con el tiempo, aparece en la vuelta siguiente). */
 export const CADA_DIAS = 30
@@ -92,7 +93,7 @@ export function flacsPendientes(db: Db, raices: number[], limite = 50, ahora = D
   return db.prepare(
     `SELECT f.id, f.size, f.mtime FROM files f LEFT JOIN flac_suma s ON s.file_id = f.id
      WHERE ${visible('f')} AND f.error IS NULL AND f.ext = 'flac' AND f.root_id IN (${raices.map(() => '?').join(',')})
-       AND (s.file_id IS NULL OR s.size != f.size OR s.mtime != f.mtime OR s.at < ?)
+       AND (s.file_id IS NULL OR NOT ${deEstaVersion('s', 'f')} OR s.at < ?)
      ORDER BY s.file_id IS NOT NULL, s.at, f.id LIMIT ?`,
   ).all(...raices, antes, limite) as unknown as FlacPendiente[]
 }
@@ -111,10 +112,10 @@ export function resumenFlac(db: Db, raices: number[], ahora = Date.now()): { fla
   const antes = new Date(ahora - CADA_DIAS * 86_400_000).toISOString()
   const r = db.prepare(
     `SELECT COUNT(*) AS flac,
-       SUM(CASE WHEN s.file_id IS NOT NULL AND s.size = f.size AND s.mtime = f.mtime THEN 1 ELSE 0 END) AS revisados,
-       SUM(CASE WHEN s.estado = 'mal' AND s.size = f.size AND s.mtime = f.mtime THEN 1 ELSE 0 END) AS mal,
-       SUM(CASE WHEN s.estado = 'sinSuma' AND s.size = f.size AND s.mtime = f.mtime THEN 1 ELSE 0 END) AS sinSuma,
-       SUM(CASE WHEN s.file_id IS NULL OR s.size != f.size OR s.mtime != f.mtime OR s.at < ? THEN 1 ELSE 0 END) AS faltan
+       SUM(CASE WHEN s.file_id IS NOT NULL AND ${deEstaVersion('s', 'f')} THEN 1 ELSE 0 END) AS revisados,
+       SUM(CASE WHEN s.estado = 'mal' AND ${deEstaVersion('s', 'f')} THEN 1 ELSE 0 END) AS mal,
+       SUM(CASE WHEN s.estado = 'sinSuma' AND ${deEstaVersion('s', 'f')} THEN 1 ELSE 0 END) AS sinSuma,
+       SUM(CASE WHEN s.file_id IS NULL OR NOT ${deEstaVersion('s', 'f')} OR s.at < ? THEN 1 ELSE 0 END) AS faltan
      FROM files f LEFT JOIN flac_suma s ON s.file_id = f.id
      WHERE ${visible('f')} AND f.error IS NULL AND f.ext = 'flac' AND f.root_id IN (${raices.map(() => '?').join(',')})`,
   ).get(antes, ...raices) as Record<string, number | null>
@@ -126,7 +127,7 @@ export function resumenFlac(db: Db, raices: number[], ahora = Date.now()): { fla
  * `damaged` y `flac_suma`, así sale en «Dañados» y en Duplicados pierde contra una copia sana. Va en lugar de `a.flags` en las
  * consultas de la tabla (alias `f` para files y `a` para analysis).
  */
-export const FLAGS_CON_SUMA = `CASE WHEN EXISTS (SELECT 1 FROM flac_suma s WHERE s.file_id = f.id AND s.estado = 'mal' AND s.size = f.size AND s.mtime = f.mtime)
+export const FLAGS_CON_SUMA = `CASE WHEN EXISTS (SELECT 1 FROM flac_suma s WHERE s.file_id = f.id AND s.estado = 'mal' AND ${deEstaVersion('s', 'f')})
   THEN COALESCE(NULLIF(a.flags, '') || ',', '') || 'damaged,flac_suma' ELSE a.flags END`
 
 /** Revisa FLAC de a uno mientras `seguir()` diga que sí. Devuelve cuántos revisó. */

@@ -24,10 +24,10 @@
 .lista-filas > .box > :not(.box-head) { background: var(--superficie-2); }
 
 [data-estilo="historieta"] :is(.wl-tabla, .lista-filas) { border: 2.5px solid var(--tinta); border-radius: 8px; box-shadow: var(--sombra-dura); }
-[data-estilo="historieta"] .lista-filas > .box { border: 0; border-top: 1.5px dashed rgba(246, 234, 211, .12); box-shadow: none; }
+[data-estilo="historieta"] .lista-filas > .box { border: 0; border-top: 1.5px dashed rgba(251, 239, 216, .12); box-shadow: none; }
 [data-estilo="historieta"] .lista-filas > .box:first-child { border-top: 0; }
 [data-estilo="historieta"] .lista-filas > .box > .box-head { background: none; border-bottom: 0; }
-[data-estilo="historieta"] .wl-fila { border-top: 1.5px dashed rgba(246, 234, 211, .1); }
+[data-estilo="historieta"] .wl-fila { border-top: 1.5px dashed rgba(251, 239, 216, .1); }
 [data-estilo="historieta"] .wl-fila:first-child { border-top: 0; }
 [data-estilo="historieta"] .wl-cab { background: #000; color: var(--crema); font: 400 13.5px/1 var(--font-titulo); letter-spacing: .06em; }
 
@@ -45,6 +45,8 @@
 @container (max-width: 1150px) {
   .dup-filas col.dup-col-pl { width: 0 !important; }
   .dup-filas th:nth-child(7), .dup-filas td:nth-child(7) { padding: 0; overflow: hidden; visibility: hidden; }
+  /* «Se queda · recomendada» no entra al lado de «Escuchar» y se cortaba a la derecha (1366x768): queda «Se queda», y lo otro en la ayuda */
+  .dup-recom { display: none; }
 }
 /* ventana de notebook: las columnas fijas le dejaban unos 90 px al nombre del archivo, que se partía en tres renglones (y el
    encabezado se encimaba con «Nota»). Se aprietan las demás y «Escuchar» queda en su ícono (auditoría de diseño, 11/12). */
@@ -59,6 +61,15 @@
   .dup-filas th, [data-estilo="historieta"] .dup-filas th { letter-spacing: 0; }
   .dup-escuchar-texto { display: none; }
 }
+/* al lado de la columna de Arreglar en una notebook: se va Duración (es la misma en las copias, y está en la ayuda del nombre) */
+@container (max-width: 700px) {
+  .dup-filas col:nth-child(3) { width: 58px !important; }
+  .dup-filas col:nth-child(4) { width: 92px !important; }
+  .dup-filas col:nth-child(5) { width: 0 !important; }
+  .dup-filas th:nth-child(5), .dup-filas td:nth-child(5) { padding: 0; visibility: hidden; }
+  .dup-filas col:nth-child(6) { width: 68px !important; }
+  .dup-filas col:nth-child(8) { width: 15em !important; } /* en letras y no en puntos: con la del modo cabina «Me quedo con esta» se cortaba */
+}
 .dup-filas th { overflow: hidden; text-overflow: ellipsis; }
 .dup-archivo { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
 .dup-filas td.dup-archivo { display: table-cell; }
@@ -68,9 +79,14 @@
 .dup-acciones { text-align: right; white-space: nowrap; }
 .dup-acciones .btn { margin-left: 4px; }
 .dup-queda { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--ok); font-weight: 650; font-size: var(--fs-sm); }
+.btn.dup-queda { color: var(--ok); }
+/* la copia que llegó después de elegir, y su tilde: un renglón entre el nombre y los tags */
+.dup-aparte { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-1) 0; }
+.dup-aparte .pill { margin-left: 0; }
+.dup-aparte label { display: inline-flex; align-items: center; gap: var(--sp-1); }
 
 [data-estilo="historieta"] .dup-filas th { background: #000; color: var(--crema); font: 400 13px/1 var(--font-titulo); letter-spacing: .06em; padding: 8px 10px; }
-[data-estilo="historieta"] .dup-filas td { border-top: 1.5px dashed rgba(246, 234, 211, .1); }
+[data-estilo="historieta"] .dup-filas td { border-top: 1.5px dashed rgba(251, 239, 216, .1); }
 [data-estilo="historieta"] .dup-letra { border: 2px solid #000; box-shadow: 2px 2px 0 #000; font-family: var(--font-titulo); font-weight: 400; font-size: 14px; }
 
 /* Bandeja: una fila por archivo (qué llegó · qué tenés y por qué · acciones), dos renglones como mucho */
@@ -83,26 +99,14 @@
 .bj-col .pill { margin-left: 0; }
 .bj-acciones { display: flex; gap: 4px; justify-content: flex-end; white-space: nowrap; }
 [data-estilo="historieta"] .bj-tabla { border: 2.5px solid var(--tinta); border-radius: 8px; box-shadow: var(--sombra-dura); }
-[data-estilo="historieta"] .bj-fila { border-top: 1.5px dashed rgba(246, 234, 211, .1); }
+[data-estilo="historieta"] .bj-fila { border-top: 1.5px dashed rgba(251, 239, 216, .1); }
 [data-estilo="historieta"] .bj-fila:first-child { border-top: 0; }
 [data-estilo="historieta"] .bj-cab { background: #000; color: var(--crema); font: 400 13.5px/1 var(--font-titulo); letter-spacing: .06em; }
 
-/* Pie de la barra lateral (27/10/2026): un solo renglón de íconos con su nombre al pasar el mouse (antes ocupaba 346 px). */
-.side-iconos { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
-.side-ico-btn { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 30px; min-width: 30px; padding: 0 7px; justify-content: center; background: none; border: 0; border-radius: var(--r-md); color: #c5cbd3; cursor: pointer; }
-.side-ico-btn:hover { background: var(--hover); color: var(--text); }
-.side-ico-btn.on { background: var(--accent-soft); color: var(--accent); }
-.side-ico-btn[aria-disabled="true"] { opacity: .55; cursor: default; }
-.side-ico-btn .count { font-size: var(--fs-xs); }
-.side-ico-btn.disc .status { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; }
-.side-sep { flex: none; width: 1px; height: 18px; background: var(--line); margin: 0 2px; }
-/* playlists en la barra: unas pocas y «Ver todas»; al arrastrar temas se ven todas, en una caja que se desplaza */
-.side-vertodas { color: var(--muted); }
-.side-vertodas .side-label { flex: 1; }
-.side-pl-todas { max-height: 46vh; overflow-y: auto; border: 1px dashed var(--accent); border-radius: var(--r-md); padding: 2px; margin: 2px 0; }
+
 
 /* Pantalla Playlists: las tapas de todas, con buscar y ordenar */
-.pls-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: var(--sp-3) 0 var(--sp-4); }
+.pls-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 var(--sp-4); }
 .pls-barra input[type="search"] { min-width: 260px; }
 .pls-ruta { display: flex; align-items: center; gap: 6px; margin-bottom: var(--sp-3); }
 .pls-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 16px; }
@@ -137,23 +141,18 @@
 .t-leyenda { margin: 2px 0 8px; max-width: 60ch; line-height: 1.35; }
 .tidy-siguiente { margin: var(--sp-3) 0 0; }
 
-/* El pie de la barra lateral (SidePie.tsx): Historial, Papelera y Configuración con su nombre, y tus discos en renglones */
-.side-pie-btn { flex: 1 1 0; min-width: 0; flex-direction: column; height: auto; padding: 6px 2px 5px; gap: 3px; }
-.side-pie-label { font-size: 11px; line-height: var(--lh-ajustado); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side-pie-btn .count { position: absolute; top: 3px; left: calc(50% + 11px); font-size: var(--fs-xs); white-space: nowrap; }
-.pie-discos { position: relative; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
-.pie-rotulo { font-size: var(--fs-xs); letter-spacing: .12em; text-transform: uppercase; color: var(--texto-suave); padding: 0 8px 4px; }
+/* Tus discos (DiscosPie.tsx), en Configuración: el menú de cada uno se abre debajo */
+.pie-discos { position: relative; max-width: 460px; }
 .pie-disco { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; background: none; border: 0; border-radius: var(--r-md); color: #c5cbd3; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .pie-disco:hover, .pie-disco.on { background: var(--hover); color: var(--text); }
 .pie-disco.off { opacity: .6; }
 .pie-disco-nombre { flex: 1; min-width: 0; }
 .pie-disco-letra { font-size: 11px; color: var(--texto-suave); }
 .pie-agregar { color: var(--texto-suave); font-size: 12px; }
-.pie-menu { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--panel); border: 1px solid var(--borde-fuerte, var(--line)); border-radius: var(--r-md); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+.pie-menu { position: relative; margin-top: var(--sp-2); display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--panel); border: 1px solid var(--borde-fuerte, var(--line)); border-radius: var(--r-md); }
 .pie-menu-ruta { color: var(--texto-suave); overflow-wrap: anywhere; }
 .pie-menu-acciones { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin-top: 4px; }
 .pie-menu-acciones .btn { justify-content: flex-start; }
-.side-pie-btn[data-page="settings"] { flex-grow: 1.45; }
 /* en un grupo de dos versiones, «A la papelera» separado del botón Escuchar */
 .dup-a-papelera { margin-left: var(--sp-3); }
 
@@ -164,8 +163,8 @@
 
 /* «Exportar la lista ▾» (ExportarLista.tsx, P2 de la pasada de diseño 13/12) */
 .exportar-lista { position: relative; display: inline-flex; }
-.exportar-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 300px; max-width: 380px; display: flex; flex-direction: column; padding: 4px; background: var(--panel, var(--bg)); border: 1px solid var(--line, rgba(127,127,127,.3)); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
-.exportar-op { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.exportar-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; width: 380px; display: flex; flex-direction: column; padding: 4px; background: var(--panel, var(--bg)); border: 1px solid var(--line, rgba(127,127,127,.3)); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.exportar-op { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
 .exportar-op:hover, .exportar-op:focus-visible { background: var(--hover, rgba(127,127,127,.12)); }
 .son-sub { margin: var(--sp-3) 0 var(--sp-2); font-size: var(--fs-md); }
 /* Bandeja: un disco nuevo (lo que llegó junto) y lo que todavía se compara (14/12) */

@@ -20,7 +20,7 @@ export const MS_RESPIRO = 700
 export function htmlDeCarga(p: CargaPedida): string {
   const imgs = p.cuadros.map((src, i) => `<img src="${src}" alt=""${i === 0 ? ' class="on"' : ''}>`).join('')
   const n = p.cuadros.length
-  const color = /^#[0-9a-f]{3,8}$/i.test(p.color) ? p.color : '#ff9a3c'
+  const color = /^#[0-9a-f]{3,8}$/i.test(p.color) ? p.color : '#ff8a1f'
   const nombre = p.nombre.replace(/[^\p{L}\p{N} ]/gu, '')
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{margin:0;height:100%;overflow:hidden;background:transparent;user-select:none;-webkit-app-region:no-drag}

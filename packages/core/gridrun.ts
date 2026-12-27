@@ -45,7 +45,9 @@ export const methodOf = (engine: GridPlan['engine']): GridMethod => (engine === 
  */
 export const LONG_MINUTES = 20
 
-const PASABLES = `${visible('f')} AND f.error IS NULL AND COALESCE(f.duration, 0) >= 20`
+/** Con menos segundos no hay compases para sacarle la grilla: no entra en ninguna tanda, y donde se ofrece se dice por qué. */
+export const GRILLA_DESDE = 20
+const PASABLES = `${visible('f')} AND f.error IS NULL AND COALESCE(f.duration, 0) >= ${GRILLA_DESDE}`
 
 /**
  * Los temas que se pueden pasar (Música, Revisar y Proyectos; sin desaparecidos, en la papelera ni con error). Los Sets (mixes

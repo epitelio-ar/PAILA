@@ -1,16 +1,23 @@
 // Las cuentas del estado de la colección (core/estado.ts), una por parte: cada una sale de la base tal como está ahora (temas,
 // análisis, diario de cambios, movimientos, papelera y caché de internet), sin marcas. Si deshacés algo, la cuenta vuelve sola.
 import { allRows, visible, type Db } from './db'
-import { setReason } from './sets'
-import { isPlaceholder, isSite } from './names'
+import { setReason } from '@paila/shared/sets'
+import { isPlaceholder } from './names'
 import { fixMojibake } from './tagactions'
 import { albumGroups } from './albums'
+import { tapasGuardadas } from './covers-guardadas'
+import { temasSinNombre } from './sin-nombre'
+import { leerAjuste } from './datos/ajustes'
+import { reglasGuardadas } from './tidy-reglas'
+import { resumenMudanza } from '@paila/shared/mudanza'
 import { cleanedRows, OfficialSearch, SIN_CLAVES, type FuentesActivas } from './official-run'
 import type { Organizer } from './organizer'
 import { temasPorMejorar } from './por-mejorar'
-import { quietosPorPares } from './revision-armar'
+import { comoCuentaCarpetas } from './carpetas-cuenta'
+import { modoCarpetas } from './revision-armar'
 import { listaDejados } from './estado-dejar'
-import type { DupGroup, FilaEstado, GrupoCuenta, OrganizeOptions } from '@paila/shared/types'
+import type { FilaEstado, GrupoAlDia, GrupoCuenta, OrganizeOptions } from '@paila/shared/types'
+import { cuentaRepetidos, type CopiaDeMas } from './repetidos-cuenta'
 
 /** Hasta cuántos renglones se mandan para "Ver cuáles" (el número de arriba es el total). */
 export const MAX_FILAS = 300
@@ -32,14 +39,19 @@ interface Tema { id: number; rel: string; artist: string | null; title: string |
 const temas = (db: Db) => allRows<Tema>(db,
   `SELECT id, rel_path AS rel, artist, title, duration FROM files WHERE ${visible()} AND error IS NULL AND kind = 'musica' ORDER BY rel_path`)
 
-/** Un nombre que hay que arreglar: falta el artista o el título, es de relleno ("Unknown Artist", una página) o tiene letras rotas. */
-const roto = (v: string | null) => !v?.trim() || isPlaceholder(v) || isSite(v) || v.includes('�') || fixMojibake(v) !== v
+/** Un nombre con las letras rotas: se sabe qué tema es, pero se lee mal («JosÃ©»). */
+const letrasRotas = (v: string | null) => !!v && (v.includes('�') || fixMojibake(v) !== v)
 
-/** Nombres rotos o sin artista: los sets largos no cuentan (no tienen "Artista - Título"). */
+/**
+ * Los temas de la Música sin un nombre que diga qué tema son (core/sin-nombre.ts: los mismos que Track ID y Ordenar) y, `aparte`, los
+ * que tienen nombre pero con las letras rotas. Los sets largos no cuentan (no tienen "Artista - Título").
+ */
 export function nombres(db: Db, dejar: ReadonlySet<number>): GrupoCuenta {
-  const malos = temas(db).filter((r) => !setReason(r.rel, r.duration, r) && (roto(r.artist) || roto(r.title)))
-  const { filas, dejadas } = partir(malos.map((r) => ({ ids: [r.id], texto: nombre(r), detalle: r.rel })), dejar)
-  return cuenta(filas, dejadas)
+  const sin = temasSinNombre(db).filter((r) => r.kind === 'musica'), ids = new Set(sin.map((r) => r.id))
+  const rotos = temas(db).filter((r) => !ids.has(r.id) && !setReason(r.rel, r.duration, r) && (letrasRotas(r.artist) || letrasRotas(r.title)))
+  const fila = (r: Tema) => ({ ids: [r.id], texto: nombre(r), detalle: r.rel })
+  const { filas, dejadas } = partir([...sin, ...rotos].map(fila), dejar)
+  return cuenta(filas, dejadas, rotos.filter((r) => !dejar.has(r.id)).length)
 }
 
 /**
@@ -48,7 +60,8 @@ export function nombres(db: Db, dejar: ReadonlySet<number>): GrupoCuenta {
  * («faltan N búsquedas»), por tema: en cada fuente activa (`fuentes`), no «en alguna» (el autor, 09/12: un solo criterio, el de la pantalla).
  */
 export function internet(db: Db, dejar: ReadonlySet<number>, fuentes: FuentesActivas = SIN_CLAVES): GrupoCuenta {
-  const rows = cleanedRows(db)
+  // con las reglas de nombres elegidas, como la pantalla: de cómo quedan los nombres depende qué falta buscar
+  const rows = cleanedRows(db, reglasGuardadas((k) => leerAjuste(db, k)))
   const sinClaves = () => ({ discogs: null, acoustid: null, audd: null })
   const ids = new OfficialSearch(db, { ua: '', keys: sinClaves, activas: fuentes }).porBuscar(rows)
   const rels = new Map(temas(db).map((t) => [t.id, t]))
@@ -65,17 +78,20 @@ export function tapas(db: Db, dejar: ReadonlySet<number>): GrupoCuenta {
   const veredictos = new Map(allRows<{ query: string; data: string | null; at: string }>(db,
     "SELECT query, data, looked_at AS at FROM online_cache WHERE source = 'tapas' AND query LIKE 'veredicto|%' AND status = 'ok'")
     .map((r) => [r.query.slice('veredicto|'.length), { poner: !!(JSON.parse(r.data ?? 'null') as { poner?: boolean } | null)?.poner, at: r.at }]))
+  // la tapa que se ofrece es la que muestra Discos y tapas. Un «hay una para poner» sin ninguna guardada (se cortó la búsqueda, falló, o
+  // era de un servicio que ya no se usa) es un disco sin revisar: antes quedaba «1 con tapa para poner» para siempre (26/12)
+  const hayTapa = new Set((tapasGuardadas(db)?.props ?? []).filter((p) => p.proposed).map((p) => p.key))
   const puesta = db.prepare(`SELECT 1 FROM journal WHERE file_id = ? AND field IN ('cover', 'folderCover') AND undone_at IS NULL AND applied_at >= ? LIMIT 1`)
   const filas: FilaEstado[] = []
   const dejadas: FilaEstado[] = []
   let sinRevisar = 0
-  for (const g of albumGroups(db, 2)) {
+  for (const g of albumGroups(db)) {
     const v = veredictos.get(g.key)
     const falta = !v || (v.poner && !g.tracks.some((t) => puesta.get(t.id, v.at)))
     if (!falta) continue
     const fila = { ids: g.tracks.map((t) => t.id), texto: `${g.artist} - ${g.album}`, detalle: g.dir }
     if (g.tracks.every((t) => dejar.has(t.id))) { dejadas.push(fila); continue }
-    if (!v) sinRevisar++
+    if (!v || !hayTapa.has(g.key)) sinRevisar++
     filas.push(fila)
   }
   return cuenta(filas, dejadas, sinRevisar)
@@ -83,19 +99,18 @@ export function tapas(db: Db, dejar: ReadonlySet<number>): GrupoCuenta {
 
 /**
  * Fuera de su carpeta: lo que haría Organizar hoy con la regla elegida (`aparte`: los que solo cambiarían de nombre). Los que dejaste
- * como están ya no los mueve Organizar (core/organizer.ts), así que acá tampoco cuentan. Es el mismo plan que arman Ordenar y la
- * pantalla Organizar: la regla guardada, con los nombres y tags que ya están para aplicar y sin los temas de un «¿son el mismo?» sin
- * contestar. Antes el Inicio contaba con los tags de hoy y daba otro número (17, contra 479 en Ordenar; auditoría del 09/12).
+ * como están ya no los mueve Organizar (core/organizer.ts), así que acá tampoco cuentan. Es el mismo plan y la misma cuenta que la
+ * pantalla Carpetas y su botón (core/carpetas-cuenta.ts), y no cambia por entrar a Arreglar. Los que chocan con otro van en `chocan`.
+ * Quien contestó «No tocar mis carpetas» no tiene nada pendiente acá: decía «Carpetas 18.808» al lado de «Tu música está ordenada» (27/12).
  */
 export function carpetas(db: Db, organizer: Organizer, regla: OrganizeOptions): GrupoCuenta {
-  const plan = organizer.plan(regla, true, quietosPorPares(db))
-  const carpeta = (rel: string) => rel.replace(/\/[^/]*$/, '').toLowerCase()
+  if (modoCarpetas(db) === 'no-tocar') return { n: 0, filas: [], dejados: 0, noTocar: true }
+  const plan = organizer.plan(regla, ...comoCuentaCarpetas(db)), { van, renombran, chocan } = resumenMudanza(plan)
   const rels = new Map(temas(db).map((t) => [t.id, t]))
-  const filas = plan.moves.filter((m) => m.fileId != null).map((m) => { const t = rels.get(m.fileId!); return { ids: [m.fileId!], texto: t ? nombre(t) : m.from, detalle: `${m.from} → ${m.to}` } })
-  const soloNombre = plan.moves.filter((m) => carpeta(m.from) === carpeta(m.to)).length
+  const filas = van.map((m) => { const t = rels.get(m.fileId); return { ids: [m.fileId], texto: t ? nombre(t) : m.from, detalle: `${m.from} → ${m.to}` } })
   // Organizar ya saltea los dejados (no tienen destino que mostrar): van con su lugar de hoy
   const dejadas = listaDejados(db, 'carpetas').map((f) => ({ ...f, texto: rels.has(f.ids[0]) ? nombre(rels.get(f.ids[0])!) : f.texto }))
-  return cuenta(filas, dejadas, soloNombre)
+  return { ...cuenta(filas, dejadas, renombran.length), ...(chocan.size ? { chocan: chocan.size } : {}) }
 }
 
 /**
@@ -109,22 +124,11 @@ export function sonido(db: Db, dejar: ReadonlySet<number>): GrupoCuenta {
 }
 
 /**
- * Repetidos sin resolver, de los grupos de Duplicados: las copias de más de los seguros (el mismo archivo, el mismo audio o el mismo
- * sonido en otra calidad). Los que se parecen solo por el nombre van `aparte` (los decidís vos) y las versiones no cuentan.
+ * Repetidos sin resolver, de los grupos de Duplicados: las copias de más de lo que ya está en la lista o Ordenar suma sola (el
+ * audio idéntico). Lo que espera a la persona va `aparte` y las versiones no cuentan (core/repetidos-cuenta.ts).
  */
-export function repetidos(grupos: DupGroup[], dejar: ReadonlySet<number>): GrupoCuenta {
-  const filas: FilaEstado[] = []
-  const dejadas: FilaEstado[] = []
-  let aparte = 0
-  for (const g of grupos) {
-    if (g.level === 'version') continue
-    if (g.decidir || g.keep == null || g.level === 'probable') { if (!g.items.every((i) => dejar.has(i.id))) aparte++; continue }
-    const keep = g.items.find((i) => i.id === g.keep)
-    for (const i of g.items) {
-      if (i.id === g.keep) continue
-      const fila = { ids: [i.id], texto: i.rel.split('/').pop() ?? i.rel, detalle: keep ? `${i.rel} = ${keep.rel}` : i.rel }
-      ;(dejar.has(i.id) ? dejadas : filas).push(fila)
-    }
-  }
-  return cuenta(filas, dejadas, aparte)
+export function repetidos(grupos: GrupoAlDia[], dejar: ReadonlySet<number>): GrupoCuenta {
+  const r = cuentaRepetidos(grupos, dejar)
+  const fila = ({ item: i, queda }: CopiaDeMas): FilaEstado => ({ ids: [i.id], texto: i.rel.split('/').pop() ?? i.rel, detalle: queda ? `${i.rel} = ${queda.rel}` : i.rel })
+  return cuenta(r.copias.map(fila), r.dejadas.map(fila), r.aDecidir)
 }

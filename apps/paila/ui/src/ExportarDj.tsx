@@ -20,8 +20,8 @@ export const NOT_READ = textos({
 })
 export const TIP_DENTRO = textos({
   tip: {
-    es: 'Serato guarda la grilla y los cues adentro de cada archivo de música (no en una base aparte). PAILA los suma a lo que vas a aplicar (la barra de arriba): los revisás, los aplicás y se pueden deshacer. Los temas que ya tienen marcas de Serato no se tocan.',
-    en: 'Serato stores the beat grid and cues inside each music file (not in a separate database). PAILA adds them to what you are going to apply (the bar at the top): you review them, apply them, and they can be undone. Tracks that already have Serato markers are not touched.',
+    es: 'Serato guarda la grilla y los cues adentro de cada archivo de música (no en una base aparte). PAILA los suma a lo que vas a aplicar: los revisás, los aplicás y se pueden deshacer. Los temas que ya tienen marcas de Serato no se tocan.',
+    en: 'Serato stores the beat grid and cues inside each music file (not in a separate database). PAILA adds them to what you are going to apply: you review them, apply them, and they can be undone. Tracks that already have Serato markers are not touched.',
   },
 })
 
@@ -70,8 +70,8 @@ const T = textos({
     en: (k: number, app: string) => `${num(k)} ${plural(k, 'track already had', 'tracks already had')} your beat grid or cues in ${app}: ${k === 1 ? 'it was' : 'they were'} left as they were.`,
   },
   enPendientes: {
-    es: (k: number) => `**${num(k)}** ${plural(k, 'tema se sumó', 'temas se sumaron')} a lo que vas a aplicar, con su grilla y sus cues para Serato: ${plural(k, 'revisalo y aplicalo', 'revisalos y aplicalos')} en la barra de arriba (se puede deshacer). `,
-    en: (k: number) => `**${num(k)}** ${plural(k, 'track was', 'tracks were')} added to what you are going to apply, with ${k === 1 ? 'its' : 'their'} beat grid and cues for Serato: review and apply ${k === 1 ? 'it' : 'them'} in the bar at the top (it can be undone). `,
+    es: (k: number) => `**${num(k)}** ${plural(k, 'tema se sumó', 'temas se sumaron')} a lo que vas a aplicar, con su grilla y sus cues para Serato: ${plural(k, 'revisalo y aplicalo', 'revisalos y aplicalos')} (se puede deshacer). `,
+    en: (k: number) => `**${num(k)}** ${plural(k, 'track was', 'tracks were')} added to what you are going to apply, with ${k === 1 ? 'its' : 'their'} beat grid and cues for Serato: review and apply ${k === 1 ? 'it' : 'them'} (it can be undone). `,
   },
   ningunoAdentro: { es: 'Ningún tema para escribir adentro. ', en: 'No tracks to write inside. ' },
   yaTenian: {
@@ -90,7 +90,7 @@ const T = textos({
   tk5: { es: 'Si cambiás playlists en PAILA, exportá de nuevo e importalo otra vez: Traktor actualiza lo que ya tenía.', en: 'If you change playlists in PAILA, export again and import it again: Traktor updates what it already had.' },
   se1: { es: 'Cerrá Serato y exportá desde acá: las crates {info} quedan dentro de una crate **PAILA**, así no se mezclan con las tuyas.', en: 'Close Serato and export from here: the crates {info} go inside a **PAILA** crate, so they don\'t get mixed with yours.' },
   crateTip: { es: 'Crate: así le dice Serato a una playlist.', en: 'Crate: Serato\'s name for a playlist.' },
-  se2: { es: 'Si marcaste la grilla y los cues, aplicá los cambios en la barra de arriba antes de abrir Serato.', en: 'If you ticked the beat grid and cues, apply the changes in the bar at the top before opening Serato.' },
+  se2: { es: 'Si marcaste la grilla y los cues, aplicá los cambios antes de abrir Serato.', en: 'If you ticked the beat grid and cues, apply the changes before opening Serato.' },
   se3: { es: 'Abrí Serato: en **Crates** aparece **PAILA** con tus playlists adentro.', en: 'Open Serato: under **Crates** you will see **PAILA** with your playlists inside.' },
   se4: { es: 'El BPM y la grilla vienen con los temas; si Serato pide analizarlos, analizá solo lo que no tiene grilla.', en: 'The BPM and beat grid come with the tracks; if Serato asks to analyze them, only analyze what has no grid.' },
   se5: { es: 'Si cambiás playlists en PAILA, cerrá Serato y exportá de nuevo: las crates de PAILA se reemplazan (las de antes quedan copiadas).', en: 'If you change playlists in PAILA, close Serato and export again: the PAILA crates are replaced (the old ones stay copied).' },

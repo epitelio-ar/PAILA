@@ -2,8 +2,8 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
-import { moveNoClobber, trashBatch } from '@paila/core/safefs'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import { existsExact, mismaEntrada, moveNoClobber, trashBatch } from '@paila/core/safefs'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-safefs-'))
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
@@ -24,6 +24,51 @@ describe('mover sin pisar', () => {
     const c = path.join(dir, 'una/carpeta/nueva/X.mp3')
     moveNoClobber(b, c)
     expect(fs.readdirSync(path.dirname(c))).toEqual(['X.mp3'])
+  })
+  it('en un disco que distingue mayúsculas, «Tema» y «tema» son dos archivos: no pisa el otro', () => {
+    const a = path.join(dir, 'Tema A.mp3'), b = path.join(dir, 'tema a.mp3')
+    fs.writeFileSync(a, 'el que se mueve')
+    // como contesta un disco así (en Windows y en una Mac común los dos nombres dan el mismo archivo)
+    const existe = vi.spyOn(fs, 'existsSync').mockReturnValue(true)
+    const mirar = vi.spyOn(fs, 'lstatSync').mockImplementation(((p: string) => ({ dev: 1n, ino: p === a ? 7n : 8n })) as unknown as typeof fs.lstatSync)
+    try {
+      expect(mismaEntrada(a, b)).toBe(false)
+      expect(() => moveNoClobber(a, b)).toThrow(/no lo pisa/)
+    } finally { existe.mockRestore(); mirar.mockRestore() }
+  })
+  it.each([['no da número', 0n], ['da el mismo a dos archivos', 5n]])('en un disco (de red) que %s lo dice la lista de la carpeta: con un nombre se mueve, con dos no pisa', (_n, ino) => {
+    const casos: [string, string][] = [['Tema B.mp3', 'tema b.mp3'], ['Canción B.mp3'.normalize('NFC'), 'Canción B.mp3'.normalize('NFD')]]
+    const existe = vi.spyOn(fs, 'existsSync').mockReturnValue(true), mover = vi.spyOn(fs, 'renameSync').mockImplementation(() => {})
+    const mirar = vi.spyOn(fs, 'lstatSync').mockImplementation((() => ({ dev: 1n, ino })) as unknown as typeof fs.lstatSync)
+    const lista = vi.spyOn(fs, 'readdirSync')
+    try {
+      for (const [x, y] of casos) {
+        const a = path.join(dir, x), b = path.join(dir, y)
+        lista.mockReturnValue([x, y, 'otro.mp3'] as never); expect(() => moveNoClobber(a, b)).toThrow(/no lo pisa/); expect(mover).not.toHaveBeenCalled()
+        lista.mockReturnValue([x, 'otro.mp3'] as never); moveNoClobber(a, b); expect(mover).toHaveBeenCalledTimes(1); mover.mockClear()
+      }
+      // no se puede saber (sin permiso para mirar): son dos
+      mirar.mockImplementation(() => { throw Object.assign(new Error('EACCES'), { code: 'EACCES' }) })
+      expect(mismaEntrada(path.join(dir, 'Tema B.mp3'), path.join(dir, 'tema b.mp3'))).toBe(false)
+    } finally { for (const m of [existe, mover, mirar, lista]) m.mockRestore() }
+  })
+  it('«está con ese nombre» distingue mayúsculas; en Mac los acentos separados son el mismo nombre y en Windows otro', () => {
+    const lista = vi.spyOn(fs, 'readdirSync').mockReturnValue(['Canción.mp3'.normalize('NFD')] as never), real = process.platform
+    try {
+      for (const so of ['darwin', 'win32']) {
+        Object.defineProperty(process, 'platform', { value: so })
+        expect(existsExact(path.join(dir, 'Canción.mp3'.normalize('NFC')))).toBe(so === 'darwin')
+        expect(existsExact(path.join(dir, 'Canción.mp3'.normalize('NFD')))).toBe(true)
+        expect(existsExact(path.join(dir, 'CANCIÓN.mp3'.normalize('NFD')))).toBe(false)
+      }
+    } finally { Object.defineProperty(process, 'platform', { value: real }); lista.mockRestore() }
+  })
+  it('un nombre con los acentos separados (como los guarda un disco de Mac) se puede cambiar por el mismo con los acentos juntos y otras mayúsculas', () => {
+    const sub = path.join(dir, 'acentos'); fs.mkdirSync(sub)
+    const a = path.join(sub, 'Canción.mp3'.normalize('NFD')), b = path.join(sub, 'CANCIÓN.mp3'.normalize('NFC'))
+    fs.writeFileSync(a, 'x')
+    moveNoClobber(a, b)
+    expect(fs.readdirSync(sub).map((n) => n.normalize('NFC'))).toEqual(['CANCIÓN.mp3'])
   })
   it('cada tanda de la papelera tiene un nombre único aunque se repita el número', () => {
     const names = new Set(Array.from({ length: 50 }, () => trashBatch('tanda-1')))

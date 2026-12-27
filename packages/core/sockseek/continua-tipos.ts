@@ -30,6 +30,8 @@ export interface ContinuaOpciones<R extends ExportTrack> {
   rows: R[]
   /** El índice de sockseek de la lista (de ahí se saca lo trucho antes de pedirlo de nuevo). */
   indice: string
+  /** Lo que llegó alguna vez, según el Historial, del más nuevo al más viejo: de quién es cada archivo (indice-anotar.ts, conSuArchivo). */
+  llegaron?: () => { artist: string; title: string; path: string | null }[]
   control: ControlCalidad
   /** Arma la entrada (entrada.ts) y corre sockseek. */
   correr: (c: Corrida<R>) => SockseekRun

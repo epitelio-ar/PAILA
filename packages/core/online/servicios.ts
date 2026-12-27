@@ -19,8 +19,8 @@ export function serviciosDe(b: Busqueda, k: Claves = {}): Servicio[] {
     // MusicBrainz: la edición de un disco que Discos todavía no buscó
     // Deezer e iTunes ya no: sus condiciones no dejan poner sus tapas en tus temas (13/12/2026, core/covers.ts)
     case 'covers': return ['MusicBrainz', 'Cover Art Archive']
-    // AcoustID: el disco y el año, primero por el sonido
-    case 'mb': return ['MusicBrainz', ...si(k.acoustid, 'AcoustID')]
+    // Deezer: confirma el código de grabación que MusicBrainz no conoce (mb-codigo.ts). AcoustID: el disco y el año, por el sonido
+    case 'mb': return ['MusicBrainz', ...si(deezer, 'Deezer'), ...si(k.acoustid, 'AcoustID')]
     case 'isrc-deezer': return ['Deezer']
   }
 }

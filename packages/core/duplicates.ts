@@ -1,16 +1,23 @@
 // Duplicados: el mismo archivo copiado, el mismo audio en otra calidad (por la huella acústica), versiones del mismo tema
 // (radio edit, extended, remix: se muestran juntas pero NO son duplicados) y los probables por nombre (mismos tags y duración).
 // Solo propone: mandar a la papelera lo decide el usuario. Los sample packs ("produccion") nunca entran.
+// Acá se JUNTAN los candidatos; qué se propone tildado, qué va «Para mirar» y qué es otra versión lo contesta core/identidad
+// (E179): cada archivo contra el que queda, sin sacar solo un tema que es parte de un disco.
 import { FLAGS_CON_SUMA } from './flac-suma'
 import { anotarFalla } from './fallas'
 import { allRows, huellaVigente, visible, type Db } from './db'
+import { deEstaVersion } from './fecha-archivo'
 import { fileSha1 } from './ops/delta'
 import { buildFromDb, fingerprintOf } from './soundindex-base'
 import { DIFFERENT_SIM, FRAMES_PER_SECOND, VERSION_SECONDS, bestAlignment, closeLength, sameAudioLonger, sameLength, soundRelation, withShared, type Alignment } from './soundmatch'
-import { GENERIC_TITLES, namesSayDifferent, normalize, otraToma, stripAlbumPrefix, titleCore, titlesDisagree } from './dupnames'
-import { setReason } from './sets'
+import { GENERIC_TITLES, namesSayDifferent, normalize, stripAlbumPrefix, titleCore, titlesDisagree } from './dupnames'
+import { compararSonido, elNombreDiceOtra as otraToma, type Tema } from './identidad/mismo'
+import { decidirGrupo } from './identidad/grupo'
+import { carpetasNumeradas, hermanosDe, partesDeDisco } from './identidad/disco'
+import { codigosDe, dejadosRepetidos } from './identidad/base'
+import { claseCanales } from '@paila/shared/canales'
+import { setReason } from '@paila/shared/sets'
 import { pickKeeper } from './dupkeeper'
-import { realAlbum } from './albums'
 import { T } from './duplicates.textos'
 import type { DupGroup, DupItem, DupLevel } from '@paila/shared/types'
 
@@ -38,7 +45,7 @@ class Groups {
   }
 }
 
-type Row = Omit<DupItem, 'tagged' | 'playlists' | 'inAlbum' | 'gaps'> & { flags: string | null; artist: string | null; title: string | null; album: string | null; track: string | null; md5: string | null; printed: number | null }
+type Row = Omit<DupItem, 'tagged' | 'playlists' | 'inAlbum' | 'gaps'> & { flags: string | null; artist: string | null; title: string | null; album: string | null; track: string | null; md5: string | null; lra: number | null; printed: number | null; channels: number | null; bits: number | null; corr: number | null }
 
 const isSet = (r: Row) => setReason(r.rel, r.duration, r) != null
 
@@ -56,9 +63,10 @@ export async function findDuplicates(
   opts: { raiz?: number } = {},
 ): Promise<DupGroup[]> {
   const rows = allRows<Row>(db,
-    `SELECT f.id, f.rel_path AS rel, f.ext, f.size, f.kbps, f.duration, f.kind, f.artist, f.title, f.album, f.track, a.grade, a.clip_events AS clipEvents, a.lufs, ${FLAGS_CON_SUMA} AS flags, a.cutoff, a.encoder, f.sample_rate AS sampleRate,
+    `SELECT f.id, f.rel_path AS rel, f.ext, f.size, f.kbps, f.duration, f.kind, f.artist, f.title, f.album, f.track, a.grade, a.clip_events AS clipEvents, a.lufs, ${FLAGS_CON_SUMA} AS flags, a.cutoff, a.encoder, f.sample_rate AS sampleRate, f.channels, f.bits, a.lra,
+            CASE WHEN ${deEstaVersion('a', 'f', 'src_')} THEN a.stereo_corr END AS corr,
             CASE WHEN ${huellaVigente('a', 'f')} THEN a.audio_md5 END AS md5,
-            a.chromaprint IS NOT NULL AND a.src_size = f.size AND a.src_mtime = f.mtime AS printed
+            a.chromaprint IS NOT NULL AND ${deEstaVersion('a', 'f', 'src_')} AS printed
      FROM files f LEFT JOIN analysis a ON a.file_id = f.id
      WHERE ${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar')${opts.raiz != null ? ` AND f.root_id = ${Math.trunc(opts.raiz)}` : ''}`)
   const byId = new Map(rows.map((r) => [r.id, r]))
@@ -74,6 +82,7 @@ export async function findDuplicates(
   const bySize = new Map<number, Row[]>()
   for (const r of rows) if (r.size > 0) bySize.set(r.size, [...(bySize.get(r.size) ?? []), r])
   const candidates = [...bySize.values()].filter((g) => g.length >= 2)
+  const shaDe = new Map<number, string>() // los que se leyeron enteros: dos con la misma son el mismo archivo, byte a byte
   const totalFiles = candidates.reduce((n, g) => n + g.length, 0)
   let hashed = 0
   for (const same of candidates) {
@@ -83,7 +92,7 @@ export async function findDuplicates(
       const p = pathOf(r.id)
       if (!p) continue
       onProgress(r.rel, hashed++, totalFiles)
-      try { const h = await fileSha1(p); byHash.set(h, [...(byHash.get(h) ?? []), r]) } catch (e) { anotarFalla('duplicados: leer un archivo para compararlo', e) } // ilegible: se saltea
+      try { const h = await fileSha1(p); shaDe.set(r.id, h); byHash.set(h, [...(byHash.get(h) ?? []), r]) } catch (e) { anotarFalla('duplicados: leer un archivo para compararlo', e) } // ilegible: se saltea
     }
     for (const g of byHash.values()) for (let i = 1; i < g.length; i++) link(g[0].id, g[i].id, 'archivo')
   }
@@ -219,68 +228,64 @@ export async function findDuplicates(
   onProgress(T.armando)
   for (const [a, , how] of pairEdges) { const r = dup.find(a); edges.set(r, new Set([...(edges.get(r) ?? []), how])) }
   const playlists = playlistsOf(db)
-  // la carpeta de su disco: 4 temas o más de ese álbum, y son la mitad o más de la carpeta (una carpeta "Psy" con 4 temas de
-  // un disco entre 16 sueltos no es un disco; "Álbum desconocido (03/05/2006 16:34:34)" tampoco: core/albums.ts, realAlbum)
-  const dirOf = (r: Row) => r.rel.slice(0, r.rel.lastIndexOf('/') + 1)
-  const albumKey = (r: Row) => (realAlbum(r.album) ? `${dirOf(r)}|${r.album!.trim().toLowerCase()}` : null)
-  const perAlbum = new Map<string, number>(), perDir = new Map<string, number>()
-  for (const r of rows) {
-    perDir.set(dirOf(r), (perDir.get(dirOf(r)) ?? 0) + 1)
-    const k = albumKey(r)
-    if (k) perAlbum.set(k, (perAlbum.get(k) ?? 0) + 1)
-  }
-  const inAlbum = (r: Row) => { const n = perAlbum.get(albumKey(r) ?? '') ?? 0; return n >= 4 && n * 2 >= (perDir.get(dirOf(r)) ?? 0) }
+  // qué es cada tema para el módulo que contesta (core/identidad): sus pruebas, si es parte de un disco y lo que ya se contestó
+  const enCarpeta = rows.map((r) => ({ id: r.id, rel: r.rel, album: r.album, track: r.track, artist: r.artist, ext: r.ext, sampleRate: r.sampleRate ?? null, bits: r.bits }))
+  const parte = partesDeDisco(enCarpeta), numerada = carpetasNumeradas(enCarpeta), hermanos = hermanosDe(enCarpeta)
+  const codigos = codigosDe(db), dejados = dejadosRepetidos(db)
+  // lo medido vale si el análisis es del archivo de hoy (`corr` ya viene así); un archivo de un solo canal es mono sin medir nada
+  const tema = (r: Row): Tema => ({ id: r.id, rel: r.rel, artist: r.artist, title: r.title, album: r.album, track: r.track, duration: r.duration, md5: r.md5, sha: shaDe.get(r.id) ?? null, canales: claseCanales(r.channels, r.corr), isrc: codigos(r.id), sinNumerar: !numerada(r.rel),
+    corr: r.channels === 1 ? 1 : r.corr, lufs: r.corr == null ? null : r.lufs, lra: r.corr == null ? null : r.lra })
+  const sonido = (a: Tema, b: Tema) => compararSonido(byId.get(a.id)!.printed ? fpOf(a.id) : null, byId.get(b.id)!.printed ? fpOf(b.id) : null, a.duration, b.duration)
   const toItem = (r: Row): DupItem => ({
     id: r.id, rel: r.rel, ext: r.ext, size: r.size, kbps: r.kbps, duration: r.duration, grade: r.grade, kind: r.kind,
-    tagged: !!(r.artist && r.title), artist: r.artist, title: r.title, playlists: playlists(r.id), inAlbum: inAlbum(r),
+    tagged: !!(r.artist && r.title), artist: r.artist, title: r.title, playlists: playlists(r.id), inAlbum: parte(r.id) === 'si',
     clipEvents: r.clipEvents, lufs: r.lufs, cutoff: r.cutoff, encoder: r.encoder, sampleRate: r.sampleRate,
-    // un FLAC con la suma mal (core/flac-suma.ts) está dañado por dentro: pierde igual que uno con huecos
-    gaps: /,(gaps|flac_suma),/.test(',' + (r.flags ?? '') + ','),
+    // un FLAC con la suma mal (core/flac-suma.ts) está dañado por dentro, y a uno cortado le falta un pedazo: pierden igual que uno con huecos
+    gaps: /,(gaps|flac_suma|cortado),/.test(',' + (r.flags ?? '') + ','),
   })
   const groups: DupGroup[] = []
   const keeperOf = new Map<number, number>() // raíz del grupo de duplicados → el que se queda
+  const otras: [number, number, string][] = [] // lo que el módulo saca de un grupo por ser otra versión del que queda
   for (const ids of dup.components(pairEdges.flatMap(([a, b]) => [a, b]))) {
-    if (ids.length < 2) continue
     const uniq = [...new Set(ids)]
     if (uniq.length < 2) continue
-    const items = uniq.map((id) => toItem(byId.get(id)!))
-    const keep = pickKeeper(items)
-    keeperOf.set(dup.find(uniq[0]), keep)
+    const items = uniq.map((id) => toItem(byId.get(id)!)), item = new Map(items.map((i) => [i.id, i]))
     const how = edges.get(dup.find(uniq[0])) ?? new Set<Edge>()
-    const level: DupLevel = how.has('nombre') || how.has('largo') || how.has('corto') ? 'probable' : how.has('sonido') || (how.has('audio') && new Set(items.map((i) => i.ext)).size > 1) ? 'quality' : 'exact'
-    const sims = uniq.flatMap((x) => uniq.map((y) => soundSim.get(`${x}|${y}`))).filter((x): x is number => x != null)
-    // riesgo 1 del MASTERPLAN-5 (la persona 2 tiró "05 - Comentario" como repetido de "03 - Comentario", 01/11): lo que se junta solo por
-    // el nombre, sin que el audio o el sonido lo confirmen: dos pistas del mismo disco no son repetidos (Versiones); lo demás queda
-    // "para decidir vos", sin tildar (decidir)
-    const porSonido = how.has('sonido') || how.has('audio') || how.has('archivo') || how.has('largo')
-    if (level === 'probable' && !porSonido && pistasDelMismoDisco(items)) {
-      groups.push({ level: 'version', items, keep: null, label: T.version, why: T.soloNombre, warning: null, similarity: null })
-      continue
+    const d = decidirGrupo(uniq.map((id) => ({ ...tema(byId.get(id)!), disco: parte(id), hermanos: hermanos(id), dejado: dejados.has(id) })), pickKeeper(items), { sonido })
+    keeperOf.set(dup.find(uniq[0]), d.keep)
+    for (const o of d.otras) otras.push([d.keep, o.id, o.motivo])
+    // lo que se propone, en dos grupos con el mismo «queda»: los idénticos ('exact': probado) y los que suenan igual ('quality':
+    // no se sabe si son la misma versión; qué se hace con cada uno, core/identidad/grupo.ts)
+    for (const [c, sobran, level] of [d, ...d.gemelos].flatMap((x) => [[x, x.identicos, 'exact'], [x, x.iguales, 'quality']] as [typeof x, number[], DupLevel][])) {
+      if (!sobran.length) continue
+      const claros = [c.keep, ...sobran].map((id) => item.get(id)!)
+      const sims = claros.flatMap((x) => claros.map((y) => soundSim.get(`${x.id}|${y.id}`))).filter((x): x is number => x != null)
+      groups.push({ level, items: claros, keep: c.keep, label: T[level], why: level === 'exact' ? [how.has('archivo') ? T.porArchivo : '', how.has('audio') || !how.has('archivo') ? T.porAudio : ''].filter(Boolean).join('; ') : T.porSonido, warning: titlesDisagree(claros) ? T.titulosDistintos : null, similarity: sims.length ? Math.min(...sims) : null })
     }
-    groups.push({
-      decidir: level === 'probable' || undefined,
-      level, items, keep,
-      label: T[level],
-      why: (['archivo', 'audio', 'sonido', 'nombre', 'largo', 'corto'] as Edge[]).filter((e) => how.has(e)).map((e) => WHY[e]()).join('; '),
-      warning: titlesDisagree(items) ? T.titulosDistintos
-        : how.has('corto') ? T.muyCortos
-        : how.has('largo') ? T.unoDuraMas(items.length > 2, secs(items)) : null,
-      similarity: sims.length ? Math.min(...sims) : null,
-    })
+    // «Para mirar»: no se sabe, o algo frena (es parte de un disco, ya dijo que no). Sin tildar y sin copia recomendada
+    if (d.mirar.length) {
+      const dudosos = [d.keep, ...d.mirar.map((m) => m.id)].map((id) => item.get(id)!)
+      groups.push({
+        decidir: true, level: 'probable', items: dudosos, keep: null, label: T.probable, why: [...new Set(d.mirar.map((m) => m.motivo))].join('; '),
+        warning: titlesDisagree(dudosos) ? T.titulosDistintos : how.has('corto') ? T.muyCortos : how.has('largo') ? T.unoDuraMas(dudosos.length > 2, secs(dudosos)) : null, similarity: null,
+      })
+    }
   }
 
   // Versiones: de cada grupo de duplicados va solo el que se queda (son grabaciones distintas, no copias).
   const vers = new Groups()
   const reasons = new Map<number, Set<string>>()
-  const rep = (id: number) => keeperOf.get(dup.find(id)) ?? id
-  for (const [a, b, why] of versionPairs) {
+  // (lo que el módulo sacó de un grupo por ser otra versión va él mismo, no el que queda en su lugar)
+  const aparte = new Set(otras.map((o) => o[1]))
+  const rep = (id: number) => (aparte.has(id) ? id : keeperOf.get(dup.find(id)) ?? id)
+  for (const [a, b, why] of [...versionPairs, ...otras]) {
     const x = rep(a), y = rep(b)
     if (x === y) continue
     vers.join(x, y)
     reasons.set(x, new Set([...(reasons.get(x) ?? []), why]))
   }
   for (const [x, w] of reasons) { const r = vers.find(x); if (r !== x) { reasons.set(r, new Set([...(reasons.get(r) ?? []), ...w])); reasons.delete(x) } }
-  for (const ids of vers.components(versionPairs.flatMap(([a, b]) => [rep(a), rep(b)]))) {
+  for (const ids of vers.components([...versionPairs, ...otras].flatMap(([a, b]) => [rep(a), rep(b)]))) {
     const uniq = [...new Set(ids)]
     if (uniq.length < 2) continue
     const items = uniq.map((id) => toItem(byId.get(id)!)).sort((a, b) => (a.duration ?? 0) - (b.duration ?? 0))
@@ -291,10 +296,6 @@ export async function findDuplicates(
   return groups.sort((a, b) => ORDER[a.level] - ORDER[b.level] || a.items[0].rel.localeCompare(b.items[0].rel))
 }
 
-/** Por qué están juntos, según cómo se unió cada par (un grupo puede tener varias razones). */
-const WHY: Record<Edge, () => string> = {
-  archivo: () => T.porArchivo, audio: () => T.porAudio, sonido: () => T.porSonido, nombre: () => T.porNombre, largo: () => T.porLargo, corto: () => T.porCorto,
-}
 /** Qué comparten dos versiones por sonido: "comparten 40 s de audio" o, si es poco, "comparten un pedazo de 12 s". */
 function sharedWhy(al: Alignment): string {
   const s = Math.round((al.shared ?? al.matched) / FRAMES_PER_SECOND)
@@ -303,11 +304,6 @@ function sharedWhy(al: Alignment): string {
 }
 
 /** Cuánto más dura el más largo de un grupo ("6 s"). */
-/** Dos pistas distintas del mismo disco: en la misma carpeta y con otro número adelante ("03 - Comentario", "05 - Comentario"). */
-export function pistasDelMismoDisco(items: Pick<DupItem, 'rel'>[]) {
-  const n = (rel: string) => /^(\d{1,3})\D/.exec(rel.split('/').pop() ?? '')?.[1]
-  return items.some((a, i) => items.some((b, j) => j > i && a.rel.replace(/\/[^/]*$/, '') === b.rel.replace(/\/[^/]*$/, '') && n(a.rel) != null && n(b.rel) != null && Number(n(a.rel)) !== Number(n(b.rel))))
-}
 const secs = (items: DupItem[]) => { const d = items.map((i) => i.duration ?? 0); return `${Math.round(Math.max(...d) - Math.min(...d))} s` }
 
 /** Nombres de las playlists comunes donde está cada tema (para ver qué se pierde o se pasa al que se queda). */

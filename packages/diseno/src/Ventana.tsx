@@ -11,12 +11,14 @@ export interface VentanaProps {
   busy?: boolean
   /** Clase extra de la caja (por ejemplo el ancho). */
   className?: string
+  /** El id de su título: con él, un lector de pantalla dice qué ventana es al entrar. */
+  titulo?: string
   children: ReactNode
 }
 
 const ENFOCABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-export function Ventana({ onClose, busy, className, children }: VentanaProps) {
+export function Ventana({ onClose, busy, className, titulo, children }: VentanaProps) {
   const caja = useRef<HTMLDivElement>(null)
   const cerrar = useRef(onClose)
   cerrar.current = onClose
@@ -44,7 +46,7 @@ export function Ventana({ onClose, busy, className, children }: VentanaProps) {
   }, [])
   return (
     <div className="modal-back" onClick={busy ? undefined : onClose}>
-      <div ref={caja} tabIndex={-1} className={`modal${className ? ' ' + className : ''}`} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div ref={caja} tabIndex={-1} className={`modal${className ? ' ' + className : ''}`} role="dialog" aria-modal="true" aria-labelledby={titulo} onClick={(e) => e.stopPropagation()}>
         <button className="close" onClick={onClose} disabled={busy} title={T.cerrar} aria-label={T.cerrar}><Icon name="close" size={14} /></button>
         {children}
       </div>

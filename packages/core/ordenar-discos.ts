@@ -13,7 +13,7 @@ import { conFuturo } from './organizer-futuro'
 import { folderArtistOf, type TagRow } from './organizer'
 import { propuestas } from './propuestas'
 import { apagados, claveProp } from './revision-apagados'
-import { setReason } from './sets'
+import { setReason } from '@paila/shared/sets'
 import type { AlbumReport, DiscosAlOrdenar } from '@paila/shared/types'
 
 /** Cuántos discos se muestran de una (los demás, con «y N más»). */

@@ -1,6 +1,7 @@
 // La Bandeja, el caso común (el autor, 14/12: «es tediosa… te los marca sin pareja, estoy sumando música»): lo nuevo que llegó junto
 // en una carpeta (un disco que bajó NAPIA) se muestra como un disco, con un solo botón para pasarlo; y lo que todavía no se comparó va
 // aparte, con cuántos faltan, sin esconder lo ya revisado. La misma regla de "llegó junto" que core/inboxadd.ts (carpetasJuntas).
+import { cuentaLlegadas, esNuevo } from '@paila/shared/llegadas'
 import type { InboxResult } from '@paila/shared/types'
 
 /** Lo nuevo de una carpeta de la Bandeja: `temas` ya revisados; `porRevisar`, los de esa carpeta que todavía se comparan. */
@@ -12,9 +13,6 @@ export const carpetaDe = (p: string) => sinBarra(p).replace(/[\\/][^\\/]*$/, '')
 export const nombreDe = (p: string) => sinBarra(p).split(/[\\/]/).pop() ?? p
 /** ¿Está en una carpeta de adentro de la Bandeja (no suelto en la Bandeja misma)? */
 const adentro = (dir: string, bandeja: string) => norm(dir).startsWith(norm(bandeja) + '/')
-
-/** Lo que llegó y no tenías: un tema nuevo o uno que te faltaba. */
-export const esNuevo = (r: InboxResult) => r.decision === 'sin-pareja' || r.decision === 'falta'
 
 /**
  * Lo nuevo, agrupado: una carpeta de adentro de la Bandeja con dos temas o más, y alguno nuevo, va como un disco con TODOS sus temas
@@ -36,8 +34,18 @@ export function agruparNuevos(rs: InboxResult[], bandeja: string | null, porRevi
   return { discos, sueltos: rs.filter((r) => !juntos.has(r.path)) }
 }
 
-/** Lo que falta comparar: lo de `porRevisar` que no tiene resultado (ni está escondido), y solo de `soloDe` si se pidió. */
-export function faltanComparar(porRevisar: string[], rs: InboxResult[], ocultos: ReadonlySet<string>, soloDe?: string | null): string[] {
+/** Lo que falta comparar: lo de `porRevisar` que no tiene resultado (lo ignorado ya no viene ahí), y solo de `soloDe` si se pidió. */
+export function faltanComparar(porRevisar: string[], rs: InboxResult[], soloDe?: string | null): string[] {
   const hechos = new Set(rs.map((r) => norm(r.path)))
-  return porRevisar.filter((p) => !hechos.has(norm(p)) && !ocultos.has(p) && (!soloDe || norm(p).startsWith(norm(soloDe) + '/')))
+  return porRevisar.filter((p) => !hechos.has(norm(p)) && (!soloDe || norm(p).startsWith(norm(soloDe) + '/')))
+}
+
+/**
+ * El número de la solapa Bandeja: lo que espera que lo mires. Un disco que llegó junto cuenta uno, como en la pantalla; lo suelto, lo
+ * nuevo, lo mejor que lo tuyo y lo que hay para mirar, más lo que soltaste en la ventana (`soltados`). Lo que no sirve no cuenta.
+ * Sale de las mismas cuentas que la Bandeja.
+ */
+export function esperanEnBandeja(rs: InboxResult[], bandeja: string | null, soltados = 0): number {
+  const { discos, sueltos } = agruparNuevos(rs, bandeja), c = cuentaLlegadas(sueltos)
+  return discos.length + c.nuevos + c.mejores + c.mirar + soltados
 }

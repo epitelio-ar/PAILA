@@ -39,9 +39,11 @@ export function usePlaylists(version: number) {
       en: n === 0 ? `Nothing added to "${name}": ${titulo ? `"${titulo}" was already there` : 'already there'}.` : `${titulo ? `"${titulo}"` : cant(n, 'track', 'tracks')} added to "${name}"${n < ids.length ? ` (${ids.length - n} already there)` : ''}.`,
     }), 'ok')
   }
+  /** Saca temas de una playlist (los archivos no se tocan). */
+  const sacar = async (plId: number, ids: number[]) => { await window.paila.removeFromPlaylist(plId, ids); setPlNodes(await window.paila.playlists()) }
   /** Corre un cambio de playlists y muestra el árbol nuevo (o el error). */
   const plAction = async (fn: () => Promise<PlaylistNode[]>) => { try { setPlNodes(await fn()) } catch (e) { toast(errorText(e), 'error') } }
   const activeNode = plNodes.find((n) => n.id === activePl) ?? null
 
-  return { plNodes, setPlNodes, activePl, setActivePl, plIds, setPlIds, activeNode, reloadPlaylists, addToPlaylist, plAction }
+  return { plNodes, setPlNodes, activePl, setActivePl, plIds, setPlIds, activeNode, reloadPlaylists, addToPlaylist, sacar, plAction }
 }

@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Db } from '../db'
 import { anotarFalla } from '../fallas'
+import { insistir } from '../insistir'
 
 const UPSERT = 'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value'
 
@@ -110,16 +111,8 @@ export function leerArchivoJson<T>(archivo: string, valido?: (v: unknown) => boo
   return j.estado === 'ok' ? j : { estado: 'roto', error }
 }
 
-const RESPIRO = new Int32Array(new SharedArrayBuffer(4))
-/** Renombra; si en ese instante lo tiene otro programa (el antivirus, una copia de respaldo), prueba dos veces más, 40 ms después. */
-function renombrar(de: string, a: string) {
-  for (let i = 0; ; i++) {
-    try { fs.renameSync(de, a); return } catch (e) {
-      if (i === 2 || !['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e
-      Atomics.wait(RESPIRO, 0, 0, 40)
-    }
-  }
-}
+/** Renombra; si en ese instante lo tiene otro programa, prueba de nuevo (insistir.ts). */
+const renombrar = (de: string, a: string) => insistir(() => fs.renameSync(de, a))
 
 /** Guarda entero o nada: al lado, asegurado en el disco (un corte de luz no lo deja con ceros), y recién ahí en su lugar. */
 export function escribirArchivo(archivo: string, texto: string): void {

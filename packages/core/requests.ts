@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { transaction, visible, type Db } from './db'
-import { setReason } from './sets'
+import { setReason } from '@paila/shared/sets'
 import { nameGuess } from './inbox'
 import { parseList, spotifyLink, type ListEntry } from './listparse'
 import { ListMatcher, lowQuality, requestTitle, type LibTrack } from './listmatch'

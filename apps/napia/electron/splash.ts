@@ -24,7 +24,7 @@ export function abrirCarga(): { cerrar: () => void; lista: Promise<void> } {
     })
     w.setMenuBarVisibility(false)
     w.once('ready-to-show', () => { w?.showInactive(); setTimeout(avisar, 120) }) // un respiro para que alcance a pintarse
-    void w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(htmlDeCarga({ nombre: 'NAPIA', color: '#a78bfa', cuadros })))
+    void w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(htmlDeCarga({ nombre: 'NAPIA', color: '#9b6bff', cuadros })))
     tope = setTimeout(cerrar, TOPE_CARGA_MS)
   } catch { cerrar() } // sin el dibujo (o sin ventana) NAPIA abre igual, solo que sin esta pantalla
   return { cerrar, lista }

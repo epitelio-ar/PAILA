@@ -1,4 +1,4 @@
-// Elegir el idioma de PAILA (y de NAPIA, que lo hereda), en Configuración → Pantalla. La primera vez vino el de Windows.
+// Elegir el idioma de PAILA (y de NAPIA, que lo hereda), en Configuración → General. La primera vez vino el de Windows.
 // Al cambiarlo se guarda y la ventana se recarga (así todos los textos salen ya en el idioma nuevo), y vuelve a esta sección.
 import { Casilla, Info } from '@paila/diseno'
 import { IDIOMAS, idioma, textos, type Idioma } from '@paila/shared/idioma'

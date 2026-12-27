@@ -24,7 +24,7 @@ describe('el botón «Aplicar N cambios» de Ordenar', () => {
     await o.apretar(/^Aplicar 4 cambios$/)
     expect(o.aplico()).toHaveLength(1)
     expect(o.aplico()[0].ids.sort()).toEqual(TILDADOS.slice().sort())
-    expect(o.aplico()[0].vistos.find((v) => v.id === -1)).toEqual({ id: -1, huella: 'h-1', fileId: 1, rel: 'A/1.mp3' })
+    expect(o.aplico()[0].vistos.find((v) => v.id === -1)).toEqual({ id: -1, huella: 'h-1', fileId: 1, rel: 'A/1.mp3', field: 'papelera' })
     expect(o.aplico()[0].opts).toBeUndefined()
     expect(o.toasts()).toEqual([])
   })

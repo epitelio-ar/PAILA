@@ -9,6 +9,8 @@ export interface Mp3Info {
 
 const SAMPLE_RATES = [[11025, 12000, 8000], [0, 0, 0], [22050, 24000, 16000], [44100, 48000, 32000]] // por versión MPEG
 
+const KBPS1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0], KBPS2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0]
+
 export function readMp3Info(file: string): Mp3Info {
   const none: Mp3Info = { encoder: null, vbrMethod: null, lowpassHz: null }
   let fd: number | null = null
@@ -53,6 +55,30 @@ export function readMp3Info(file: string): Mp3Info {
   } finally {
     if (fd !== null) fs.closeSync(fd)
   }
+}
+
+/** Lo que promete la cabecera Xing/Info de un MP3 (cuánto dura y cuántos bytes de sonido tiene) y los bytes que hay. null: no la trae o no lo dice. */
+export function mp3Prometido(file: string): { segundos: number; bytes: number; hay: number } | null {
+  const fd = fs.openSync(file, 'r')
+  try {
+    const size = fs.fstatSync(fd).size, head = Buffer.alloc(10)
+    fs.readSync(fd, head, 0, 10, 0)
+    const start = head.toString('latin1', 0, 3) === 'ID3' ? 10 + (((head[6] & 0x7f) << 21) | ((head[7] & 0x7f) << 14) | ((head[8] & 0x7f) << 7) | (head[9] & 0x7f)) + (head[5] & 0x10 ? 10 : 0) : 0
+    const buf = Buffer.alloc(64 * 1024), len = fs.readSync(fd, buf, 0, buf.length, start)
+    for (let i = 0; i + 200 < len; i++) {
+      if (buf[i] !== 0xff || (buf[i + 1] & 0xe0) !== 0xe0) continue
+      const version = (buf[i + 1] >> 3) & 3, layer = (buf[i + 1] >> 1) & 3, srIdx = (buf[i + 2] >> 2) & 3, kbps = (version === 3 ? KBPS1 : KBPS2)[buf[i + 2] >> 4]
+      if (version === 1 || layer !== 1 || srIdx === 3 || !kbps) continue
+      const mono = ((buf[i + 3] >> 6) & 3) === 3, x = i + 4 + (version === 3 ? (mono ? 17 : 32) : mono ? 9 : 17), tag = buf.toString('latin1', x, x + 4)
+      if (tag !== 'Xing' && tag !== 'Info') return null
+      const flags = buf.readUInt32BE(x + 4), hz = SAMPLE_RATES[version][srIdx], por = version === 3 ? 1152 : 576
+      const cuadros = flags & 1 ? buf.readUInt32BE(x + 8) : 0, dice = flags & 2 ? buf.readUInt32BE(x + (flags & 1 ? 12 : 8)) : 0
+      // sin los bytes, en un CBR («Info») salen de los cuadros
+      const bytes = dice || (tag === 'Info' ? Math.floor((cuadros * por * kbps * 125) / hz) : 0)
+      return cuadros && bytes ? { segundos: (cuadros * por) / hz, bytes, hay: size - start - i } : null
+    }
+    return null
+  } finally { fs.closeSync(fd) }
 }
 
 /** El primer cuadro de un MP3: si tiene cabecera Xing/Info, si es de LAME y el retardo del encoder (muestras). */
@@ -152,4 +178,26 @@ export function rekordboxMp3Shift(file: string): number {
   if (!s.lame || s.encoderDelay == null) return 0
   const pad = s.encoderDelay + 529
   return /^LAME/i.test(s.encoder ?? '') ? pad + ((s.sampleRate ?? 44100) >= 32000 ? 1152 : 576) : pad
+}
+
+/** Lo que mide el cuadro que empieza en `i`, y de qué tipo es (los de un mismo tema son todos iguales). null: ahí no empieza ninguno. */
+function cuadroEn(b: Buffer, i: number): { largo: number; tipo: number } | null {
+  if (i + 4 > b.length || b[i] !== 0xff || (b[i + 1] & 0xe0) !== 0xe0) return null
+  const version = (b[i + 1] >> 3) & 3, layer = (b[i + 1] >> 1) & 3, srIdx = (b[i + 2] >> 2) & 3, kbps = (version === 3 ? KBPS1 : KBPS2)[b[i + 2] >> 4]
+  if (version === 1 || layer !== 1 || srIdx === 3 || !kbps) return null
+  return { largo: Math.floor(((version === 3 ? 144000 : 72000) * kbps) / SAMPLE_RATES[version][srIdx]) + ((b[i + 2] >> 1) & 1), tipo: version * 4 + srIdx }
+}
+/** ¿El MP3 termina en el medio de un cuadro, como uno bajado a medias? Con un tag al final, con cuadros enteros o si no se entiende, no. */
+export function mp3SeCorta(fd: number): boolean {
+  const size = fs.fstatSync(fd).size, b = Buffer.alloc(Math.min(32 * 1024, size))
+  fs.readSync(fd, b, 0, b.length, size - b.length)
+  for (let i = 0; i < b.length; i++) {
+    const uno = cuadroEn(b, i)
+    if (!uno) continue
+    let p = i, n = 0
+    for (let c = cuadroEn(b, p); c?.tipo === uno.tipo; c = cuadroEn(b, p)) { p += c.largo; n++ }
+    // cinco seguidos no son casualidad: el último, ¿entra entero? (o quedan sueltos los primeros bytes de otro)
+    if (n >= 5) return p > b.length || (b.length - p > 0 && b.length - p < 4 && b[p] === 0xff)
+  }
+  return false
 }

@@ -9,7 +9,7 @@
 // - nunca palabras de versión (Remix, Live, Edit, feat.…), nunca lo que está en un nombre oficial ("Official Secrets"
 //   es un título real) y nunca lo que la persona marcó "No es basura".
 // Nada se aplica solo: el asistente lo propone en Cambios pendientes con el motivo (core/tidy-learned.ts).
-import { textos, tr } from '@paila/shared/idioma'
+import { idioma, textos, tr } from '@paila/shared/idioma'
 import path from 'node:path'
 import { visible, type Db } from './db'
 import { OnlineCache } from './online/http'
@@ -153,7 +153,8 @@ export class JunkWords {
   private memo: { stamp: string; report: LearnedReport } | null = null
 
   /**
-   * Lo aprendido (se recalcula cuando cambian los temas, lo buscado en internet o lo que dijo la persona). Las huellas
+   * Lo aprendido (se recalcula cuando cambian los temas, lo buscado en internet, lo que dijo la persona o el idioma: lleva los
+   * porqués armados). Las huellas
    * importan solo si hay algo de AcoustID (sin eso no se aprende nada): contarlas recorre todo el análisis (~0,5 s con
    * 100.000 temas) y se cuentan solo en ese caso.
    */
@@ -161,7 +162,7 @@ export class JunkWords {
     const s = this.db.prepare(`SELECT (SELECT COUNT(*) FROM online_cache) AS c, (SELECT MAX(looked_at) FROM online_cache) AS l, (SELECT COUNT(*) FROM files) AS n,
       (SELECT MAX(probed_at) FROM files) AS p, (SELECT MAX(updated_at) FROM junk_words) AS j,
       CASE WHEN EXISTS (SELECT 1 FROM online_cache WHERE source = 'acoustid') THEN (SELECT COUNT(chromaprint) FROM analysis) END AS a`).get() as Record<string, unknown>
-    const stamp = JSON.stringify(s)
+    const stamp = `${JSON.stringify(s)}|${idioma()}`
     if (this.memo?.stamp === stamp) return this.memo.report
     const report = this.learn()
     this.memo = { stamp, report }

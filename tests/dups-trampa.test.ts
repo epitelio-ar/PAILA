@@ -9,7 +9,8 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Library } from '@paila/core/library'
 import { findFfprobe } from '@paila/core/probe'
-import { findDuplicates, pistasDelMismoDisco } from '@paila/core/duplicates'
+import { findDuplicates } from '@paila/core/duplicates'
+import { sonElMismo, type Tema } from '@paila/core/identidad/mismo'
 import type { DupGroup } from '@paila/shared/types'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
@@ -58,9 +59,10 @@ describe('Duplicados no propone tirar lo que no es repetido', () => {
     const tirables = grupos.filter((g) => g.keep != null && !g.decidir).flatMap((g) => g.items.filter((i) => i.id !== g.keep).map((i) => i.rel))
     expect(tirables.some((r) => /Comentario|sangrado/.test(r))).toBe(false)
   })
-  it('pistas del mismo disco: por el número de adelante, en la misma carpeta', () => {
-    expect(pistasDelMismoDisco([{ rel: 'A/D/03 - X.mp3' }, { rel: 'A/D/05 - X.mp3' }])).toBe(true)
-    expect(pistasDelMismoDisco([{ rel: 'A/D/03 - X.mp3' }, { rel: 'B/03 - X.mp3' }])).toBe(false)
-    expect(pistasDelMismoDisco([{ rel: 'A/D/X.mp3' }, { rel: 'A/D/X (2).mp3' }])).toBe(false)
+  it('pistas del mismo disco: por el número de adelante, en la misma carpeta (lo contesta core/identidad)', () => {
+    const t = (id: number, rel: string): Tema => ({ id, rel, artist: 'A', title: 'X', album: null, track: null, duration: 75, md5: null, canales: null, isrc: [] })
+    expect(sonElMismo(t(1, 'A/D/03 - X.mp3'), t(2, 'A/D/05 - X.mp3'), () => null).r).toBe('otra')
+    expect(sonElMismo(t(1, 'A/D/03 - X.mp3'), t(2, 'B/03 - X.mp3'), () => null).r).toBe('nose')
+    expect(sonElMismo(t(1, 'A/D/X.mp3'), t(2, 'A/D/X (2).mp3'), () => null).r).toBe('nose')
   })
 })

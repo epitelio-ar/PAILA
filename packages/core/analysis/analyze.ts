@@ -1,6 +1,6 @@
 // Análisis completo de un archivo. Corre dentro de un worker (es pesado).
+import { cortado, type Falta } from './cortado'
 import { anotarFalla } from '../fallas'
-import fs from 'node:fs'
 import type { Readable } from 'node:stream'
 import { frenado } from '../freno'
 import { lanzarFfmpeg, type SinAvance } from '../sinavance'
@@ -13,6 +13,7 @@ import { countDecodeErrors, countDropped } from './decodeerrors'
 import { findGaps, type Gap } from './gaps'
 import { analyzeDj, preciseVotes, type DjResult, type PreciseVotes } from './dj'
 import { CHROMA_MAX_SECONDS, CHROMA_SAMPLE_RATE, Chromaprinter, chromaFilter, encodeFingerprint } from './chromaprint'
+import { mismaVersion, versionDe } from '../fecha-archivo'
 
 export interface AnalyzeJob {
   ffmpeg: string
@@ -40,6 +41,8 @@ export interface RawAnalysis {
   stereoCorr: number | null
   sideRatio: number | null // energía del lado (L-R) sobre el centro: ~0 = estéreo falso
   decodeErrors: number
+  /** Lo que le falta a un archivo cortado (promete más sonido del que tiene; cortado.ts). Sin el dato o entero, null. */
+  falta?: Falta | null
   /** Los huecos: cuadros que no se pudieron leer, dónde y cuánto duran (core/analysis/gaps.ts). Sin el dato, null. */
   gaps?: Gap[] | null
   /** Silencio al principio y al final (core/analysis/silence.ts). */
@@ -115,13 +118,13 @@ function collectPrints(md5Out: Readable, chromaOut: Readable, t?: Record<string,
 
 /** Tamaño y fecha del archivo, para saber después si la huella del sonido sigue valiendo. */
 function statOf(file: string): { size: number; mtime: number } | null {
-  try { const st = fs.statSync(file); return { size: st.size, mtime: st.mtimeMs } } catch { return null }
+  return versionDe(file)
 }
 
 /** Si el archivo cambió mientras se leía, la huella del sonido no corresponde a ninguno de los dos estados: se descarta. */
 function stamp(p: Omit<Prints, 'size' | 'mtime'>, before: { size: number; mtime: number } | null, file: string): Prints {
   const after = statOf(file)
-  const same = before && after && before.size === after.size && before.mtime === after.mtime
+  const same = before && mismaVersion(before, after)
   return same ? { ...p, size: before.size, mtime: before.mtime } : { ...p, audioMd5: null, size: null, mtime: null }
 }
 
@@ -276,6 +279,7 @@ export async function analyzeFile(job: AnalyzeJob): Promise<RawAnalysis> {
     effBits: native.effBits,
     gaps,
     mp3,
+    falta: cortado(job.file),
     dj,
     ms: Date.now() - t0,
     ...(t ? { tiempos: t } : {}),

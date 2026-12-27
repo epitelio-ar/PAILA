@@ -33,7 +33,6 @@ const ESCRIBEN_SOLOS: Record<string, [number, string]> = {
   'apps/napia/electron/red.ts': [1, 'la respuesta grabada para las pruebas'],
   'packages/core/sockseek/apuntes.ts': [1, 'suma renglones al final'],
   'packages/core/sockseek/apuntes-carpeta.ts': [3, 'suma renglones al final y acorta los viejos; si no puede leer, tira'],
-  'packages/core/sockseek/carpetas.ts': [3, 'el índice de sockseek: si no lo puede leer, no escribe'],
   'packages/core/sockseek/cgnat.ts': [1, 'lo último que se midió de la conexión: se mide de nuevo'],
   'packages/core/sockseek/disco-correr.ts': [1, 'el pedido de una corrida'],
   'packages/core/sockseek/enlace.ts': [2, 'en qué anda NAPIA ahora, para PAILA: se rehace cada 2 s'],

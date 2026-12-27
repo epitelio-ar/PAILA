@@ -12,6 +12,7 @@
 //                                      un choque al unir ramas, además junta las filas de los dos lados (scripts/pendientes-unir.ts)
 import fs from 'node:fs'
 import path from 'node:path'
+import { esElCorrido } from './corrido.mjs'
 
 export const ESTADOS = ['falta', 'a medias', 'hecho', 'regla', 'reemplazada'] as const
 export type Estado = (typeof ESTADOS)[number]
@@ -156,4 +157,4 @@ async function main() {
   }
 }
 
-if (process.argv[1] && /pendientes(-\d+)?\.m?[jt]s$/.test(process.argv[1])) await main()
+if (esElCorrido(import.meta.filename, 'pendientes.ts')) await main()

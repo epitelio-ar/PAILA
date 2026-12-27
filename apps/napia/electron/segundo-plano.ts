@@ -5,7 +5,7 @@
 import path from 'node:path'
 import { app, Menu, nativeImage, Tray } from 'electron'
 import { DEFAULT_LISTEN_PORT } from '@paila/core/sockseek/config'
-import { SegundoPlano, comparteAhora, llevaIcono, type Conexion } from '@paila/core/sockseek/segundo-plano'
+import { SegundoPlano, arranqueConLaCompu, comparteAhora, llevaIcono, type Conexion } from '@paila/core/sockseek/segundo-plano'
 import type { EstadoServidor } from '@paila/core/sockseek/servidor'
 import type { SockseekInfo, NapiaOptions, VistaCompartido } from '@paila/shared/napia'
 import { velocidadDe } from '@paila/shared/napia'
@@ -118,7 +118,11 @@ export function prepararSegundoPlano({ abrir, info, opciones }: { abrir: () => v
     // en la instalada con --napia, el mismo motor abre PAILA: hay que pasarle también --napia; la portable no se registra (su carpeta es temporal)
     if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return
     const quiere = compartidoAhora().c.alPrender && sp.quedaPrendida
-    try { app.setLoginItemSettings({ openAtLogin: quiere, name: 'NAPIA', args: [...(process.argv.includes('--napia') ? ['--napia'] : []), '--bandeja'] }) } catch { /* sin permiso: sigue sin arrancar con Windows */ }
+    try {
+      const openAtLogin = arranqueConLaCompu(process.platform, quiere, () => app.getLoginItemSettings().openAtLogin)
+      if (openAtLogin === null) return
+      app.setLoginItemSettings({ openAtLogin, name: 'NAPIA', args: [...(process.argv.includes('--napia') ? ['--napia'] : []), '--bandeja'] })
+    } catch { /* sin permiso: sigue sin arrancar con Windows */ }
   }
   arranque()
   // cambió lo que se comparte con la ventana abierta: el arranque con Windows, y si se dejó de compartir se suelta la conexión

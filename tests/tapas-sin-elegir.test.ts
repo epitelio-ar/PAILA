@@ -18,7 +18,7 @@ import { loQueAplicaLaBarra } from '../apps/paila/ui/src/aplicarOpciones'
 const abiertas: { db: Db; dir: string }[] = []
 afterEach(() => { for (const a of abiertas.splice(0)) { a.db.close(); fs.rmSync(a.dir, { recursive: true, force: true }) } })
 
-/** Una base con un disco de dos temas (sin archivos: acá solo se mira qué dice la lista). */
+/** Una base con un disco de tres temas (sin archivos: acá solo se mira qué dice la lista). */
 function base() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-tapas-'))
   const db = openDb(path.join(dir, 'paila.db'))
@@ -26,10 +26,10 @@ function base() {
   db.exec("INSERT INTO volumes (id, serial, label, last_mount) VALUES (1, 'PRUEBA', '', '2026-01-01T00:00:00.000Z')")
   db.exec("INSERT INTO roots (id, volume_id, rel_path, added_at) VALUES (1, 1, 'M', '2026-01-01T00:00:00.000Z')")
   const poner = db.prepare("INSERT INTO files (root_id, rel_path, size, mtime, kind, ext, codec, artist, title, album, track) VALUES (1, ?, 1000, 1000, 'musica', 'mp3', 'mp3', 'Charly', ?, 'Disco C', ?)")
-  const ids = [1, 2].map((k) => Number(poner.run(`Charly/Disco C/0${k} - tema ${k}.mp3`, `tema ${k}`, String(k)).lastInsertRowid))
-  const disco = albumGroups(db, 2)[0]
-  const p: CoverProposal = { key: disco.key, dir: disco.dir, artist: 'Charly', album: 'Disco C', tracks: 2, current: null, without: 2, folder: null,
-    proposed: { sha: 'abc', width: 1200, height: 1200, bytes: 1, source: 'prueba' }, embed: 2, folderFile: false, windowsFolder: false, why: null }
+  const ids = [1, 2, 3].map((k) => Number(poner.run(`Charly/Disco C/0${k} - tema ${k}.mp3`, `tema ${k}`, String(k)).lastInsertRowid))
+  const disco = albumGroups(db)[0]
+  const p: CoverProposal = { key: disco.key, dir: disco.dir, artist: 'Charly', album: 'Disco C', tracks: 3, current: null, without: 3, folder: null,
+    proposed: { sha: 'abc', width: 1200, height: 1200, bytes: 1, source: 'prueba' }, embed: 3, folderFile: false, windowsFolder: false, why: null }
   const changes = new Changes(db, () => null, 'ffmpeg-que-no-se-usa', path.join(dir, 'resguardo'))
   /** La tapa nueva de cada tema, en la lista, como la deja `Covers.stage` (core/covers.ts). */
   const sumar = () => { for (const id of ids) db.prepare("INSERT INTO pending_changes (file_id, field, before, after, created_at) VALUES (?, 'cover', NULL, ?, '2026-12-01T10:00:00.000Z') ON CONFLICT (file_id, field) DO UPDATE SET after = excluded.after").run(id, '{"mime":"image/jpeg","ref":"abc"}') }
@@ -49,7 +49,7 @@ describe('Discos y tapas: «ya está para aplicar» es lo que aplica la barra de
     expect(x.enLaBarra()).toBe(0)
   })
 
-  it('al sumarla desde Discos y tapas queda elegida: «ya está para aplicar», y la barra cuenta sus 2 temas', () => {
+  it('al sumarla desde Discos y tapas queda elegida: «ya está para aplicar», y la barra cuenta sus 3 temas', () => {
     const x = base()
     x.sumar()
     sumadoAMano(x.db, { cambios: x.ids.map((id) => ({ id, field: 'cover' })) }) // lo que hace covers:stage con lo que armó (ipc/albums.ts)
@@ -57,7 +57,7 @@ describe('Discos y tapas: «ya está para aplicar» es lo que aplica la barra de
     expect(d.staged).toBe(true)
     expect(d.sinElegir).toBeUndefined()
     expect(esNueva(d)).toBe(false)
-    expect(x.enLaBarra()).toBe(2)
+    expect(x.enLaBarra()).toBe(3)
   })
 
   it('elegida pero destildada después en Ordenar, o con una falla al aplicar: tampoco «ya está», la barra no la aplica', () => {
@@ -66,12 +66,12 @@ describe('Discos y tapas: «ya está para aplicar» es lo que aplica la barra de
     sumadoAMano(x.db, { cambios: x.ids.map((id) => ({ id, field: 'cover' })) })
     apagar(x.db, [claveCambio(x.ids[0], 'cover')])
     expect(x.alDia()).toMatchObject({ staged: true, sinElegir: true })
-    expect(x.enLaBarra()).toBe(1)
+    expect(x.enLaBarra()).toBe(2)
     apagar(x.db, [claveCambio(x.ids[0], 'cover')], false)
     expect(x.alDia().sinElegir).toBeUndefined()
     x.db.prepare("INSERT INTO pending_meta (file_id, field, error, error_at) VALUES (?, 'cover', 'no se pudo escribir', '2026-12-01T11:00:00.000Z')").run(x.ids[1])
     expect(x.alDia()).toMatchObject({ staged: true, sinElegir: true })
-    expect(x.enLaBarra()).toBe(1)
+    expect(x.enLaBarra()).toBe(2)
   })
 
   it('una tapa ya puesta no se ofrece, esté o no elegida', () => {

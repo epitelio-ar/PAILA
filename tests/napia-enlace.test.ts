@@ -65,3 +65,37 @@ describe('Buscar mejor copia con NAPIA desde un tema', () => {
     expect(listaParaMejorar(db, [])).toBe('')
   })
 })
+
+import { armarEnlace } from '@paila/core/sockseek/enlace-armar'
+import { finDe } from '@paila/core/sockseek/fines'
+import { entradaDe, resumir, Tanda } from '@paila/core/sockseek/tanda'
+import type { EstadoCalidad, RunStatus, TrackProgress, TrackState } from '@paila/shared/napia'
+describe('«llegaron», mientras baja y al terminar', () => {
+  // hasta el 26/12 la cuenta de mientras baja era la de sockseek: sumaba lo apartado, y al terminar el número bajaba
+  const t = (title: string, state: TrackState, calidad?: EstadoCalidad, extra: Partial<TrackProgress> = {}): TrackProgress => ({
+    artist: 'A', title, state, percent: null, detail: null, path: null, format: null, ...extra,
+    ...(calidad ? { calidad: { estado: calidad, nota: null, es: null, motivo: null, descartadas: calidad === 'buena' ? 0 : 1, intentos: 0 } } : {}),
+  })
+  const enVivo = (tracks: TrackProgress[]) => {
+    const counts: RunStatus['counts'] = { espera: 0, buscando: 0, bajando: 0, bajado: 0, yaEstaba: 0, noEncontrado: 0, fallo: 0, cancelado: 0 }
+    for (const x of tracks) counts[x.state]++
+    return armarEnlace({ running: true, listName: 'L', tracks, counts, problem: null, calidad: null } as unknown as RunStatus, { carpeta: null, fin: null, enEspera: 0, falta: null }).bajados
+  }
+  const alTerminar = (tracks: TrackProgress[]) => {
+    const tanda = new Tanda(), it = tanda.sumar({ name: 'L', source: 'x', tracks: [], skipped: [] })
+    tanda.empezar(it.id, 'C'); tanda.terminar(it.id, { resumen: resumir(tracks), cortada: false })
+    return finDe(entradaDe(it, tracks, '2026-12-26T10:00:00Z', '2026-12-26T10:01:00Z')!)
+  }
+  const llegados = [t('Buena', 'bajado', 'buena'), t('Reemplazada', 'bajado', 'reemplazado'), t('Sin revisar', 'bajado', 'sinRevisar'), t('Suelta', 'bajado')]
+  it.each([['Sin mejora', 'sinMejor'], ['Solo trucho', 'soloFalsa']] as const)('lo que termina «%s» no llegó: el mismo número en los dos', (_, estado) => {
+    const tracks = [...llegados, t('No sirvió', 'bajado', estado), t('Nadie', 'noEncontrado')]
+    expect(enVivo(tracks)).toBe(4)
+    expect(alTerminar(tracks).bajados).toBe(4)
+  })
+  it('lo que todavía no se sabe si sirve, o no pasó a tu carpeta, no llegó todavía', () => {
+    const tracks = [...llegados, t('Se revisa', 'bajado', 'revisando'), t('Espera otra', 'bajado', 'trucho'), t('Sin pasar', 'bajado', 'buena', { sinPasar: true }), t('Del disco', 'bajado', undefined, { faltaRevisar: true })]
+    expect(enVivo(tracks)).toBe(4)
+    const r = resumir(tracks)
+    expect(r).toMatchObject({ total: 8, bajados: 4, sinTerminar: 3, noSePudieron: 1 })
+  })
+})

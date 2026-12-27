@@ -1,5 +1,6 @@
 // Tipos de los tags: Cambios pendientes, acciones masivas, el asistente "Arreglar nombres y tags" y MusicBrainz.
 import type { TidyProfile, TidyRule } from '../tidy-profiles'
+import type { ReciboAplicar } from '../aplicar-cuenta'
 
 export type EditableField = 'title' | 'artist' | 'albumArtist' | 'album' | 'track' | 'year' | 'genre'
 /**
@@ -29,15 +30,17 @@ export interface PendingChange {
   sinOtraCopia?: boolean
   /** La huella de lo que dice el renglón (core/lista-vista.ts): la pantalla la devuelve con el número al aplicar o descartar. */
   huella?: string
+  /** De lo que va a la papelera: cuánto ocupa (lo que se libera si se borra para siempre). */
+  bytes?: number
 }
 /**
  * Un renglón de la lista tal como lo mostró la pantalla: su número y su huella (qué tema, qué dato, qué valor). Es lo que se manda a
  * aplicar o a descartar: si al llegar la lista ya dice otra cosa en ese número, ese renglón se saltea y se avisa (core/lista-vista.ts).
- * `fileId` y `rel` son solo para decir cuál era.
+ * `fileId`, `rel` y `field` son solo para decir cuál era.
  */
-export interface Visto { id: number; huella: string; fileId: number; rel: string }
+export interface Visto { id: number; huella: string; fileId: number; rel: string; field?: string }
 export interface ApplyResult {
-  batchId: number | null; applied: number; failed: { fileId: number; rel: string; error: string }[]
+  batchId: number | null; applied: number; failed: { fileId: number; rel: string; error: string; tuyo?: boolean }[]
   /** Con «Borrar definitivo»: lo que iba a la papelera se borró para siempre (archivos y bytes). */
   borrado?: { deleted: number; bytes: number }
   /** Con «Borrar definitivo» y el Aplicar cancelado: NO se borró nada. Cuántas cosas (temas, archivos que no son música, comprimidos)
@@ -47,6 +50,10 @@ export interface ApplyResult {
   cambiaron?: number
   /** Cómo terminó cada renglón que se mandó a aplicar (`failed` va por tema, no por renglón): ver `CuentaDeAplicar`. */
   cuenta?: CuentaDeAplicar
+  /** El comprobante: lo mismo, por tipo y con el motivo de cada uno que no se hizo (core/aplicar-recibo.ts). */
+  recibo?: ReciboAplicar
+  /** Los cambios que dejaron de hacer falta en el medio (las marcas de Serato que un recorte dejó sin valor): no se escribieron. */
+  sobraron?: number[]
   /** Lo que no es música y quedó en las carpetas viejas al mover: lo del sistema se sumó tildado a lo que vas a aplicar (V55). */
   /** `sinTildar`: los que quedaron en la lista sin tildar (no es seguro que sean basura). */
   restos?: { archivos: number; carpetas: number; bytes: number; sinTildar?: number }
@@ -56,10 +63,11 @@ export interface ApplyResult {
  * `aplicados`; `fallaron` (siguen en la lista con su motivo); `yaNoVan` (un mover que con los nombres de ahora ya no se mueve:
  * sale de la lista y se avisa); `cambiaron` (ya no eran lo que la pantalla mostraba: no se tocan); `destildados` (están en la lista
  * pero sin tildar: no se aplican ni pidiéndolos); `sinTocar` (se canceló antes de llegar); `conSuTema` (su tema fue a la papelera
- * en esa misma tanda); `yaEstaban` (un mover cuyo tema ya está en su lugar). `sinExplicar` es la alarma: un renglón que no cayó en
+ * en esa misma tanda); `yaEstaban` (un mover cuyo tema ya está en su lugar); `sobraron` (las marcas de Serato que un recorte del mismo
+ * tema dejó sin valor: no se escriben). `sinExplicar` es la alarma: un renglón que no cayó en
  * ninguno de los otros. Tiene que dar 0 siempre (tests/barra-cuenta-caminos.test.ts).
  */
-export const RESULTADOS_DE_APLICAR = ['aplicados', 'fallaron', 'yaNoVan', 'cambiaron', 'destildados', 'sinTocar', 'conSuTema', 'yaEstaban', 'sinExplicar'] as const
+export const RESULTADOS_DE_APLICAR = ['aplicados', 'fallaron', 'yaNoVan', 'cambiaron', 'destildados', 'sinTocar', 'conSuTema', 'yaEstaban', 'sobraron', 'sinExplicar'] as const
 export type ResultadoDeAplicar = (typeof RESULTADOS_DE_APLICAR)[number]
 /** Cuántos renglones terminaron de cada forma; `pedidos` es la suma: lo que decía la barra («Para aplicar: N»). */
 export type CuentaDeAplicar = Record<ResultadoDeAplicar, number> & { pedidos: number }
@@ -86,7 +94,7 @@ export type TidyStep = 'mojibake' | 'filename' | 'junk' | 'style' | 'official' |
 type TidyField = EditableField | 'filename' | 'extension' | 'bpm' | 'key'
 export interface TidyExample { rel: string; field: TidyField; from: string | null; to: string }
 /** Algo del asistente para que la persona mire: `staged` = se propone igual (con aviso); si no, no se propone. */
-export interface TidyReview { id: number; rel: string; field: TidyField; from: string | null; to: string; why: string; staged: boolean; /** 'oficial' = lo propuso internet (al aceptarlo o dejarlo, se anota en el diccionario). */ origin?: 'oficial'; /** true = un nombre de archivo que chocaría con otro: no se puede aceptar (es un duplicado). */ blocked?: boolean }
+export interface TidyReview { id: number; rel: string; field: TidyField; from: string | null; to: string; why: string; staged: boolean; /** 'oficial' = lo propuso internet (al aceptarlo o dejarlo, se anota en el diccionario). */ origin?: 'oficial'; /** true = un nombre de archivo que chocaría con otro: no se puede aceptar (es un duplicado). */ blocked?: boolean; /** true = sacaría lo que lo distingue de otro tema que está con él: se acepta de a uno, no en tanda. */ frena?: boolean }
 export interface Completeness { total: number; artist: number; title: number; album: number; year: number; genre: number }
 /** Un tema largo que parece un set: se propone para la colección "Sets y en vivo". */
 export interface TidySet { id: number; rel: string; minutes: number; why: string }
@@ -116,6 +124,17 @@ export interface TidyReport {
   respetados?: number
 }
 
-export interface MbProposal { fileId: number; rel: string; current: { artist: string; title: string; album: string | null; year: string | null; genre: string | null; track: string | null }; mbid: string; score: number; confidence: 'alta' | 'media'; artist: string; title: string; album: string | null; year: string | null; genre: string | null; releaseId: string | null; suspicious: boolean; fills: { field: 'album' | 'year' | 'genre' | 'track'; value: string; /** número de pista que puede estar mal: no se tilda solo */ dudoso?: true
+export interface MbProposal { fileId: number; rel: string; current: { artist: string; title: string; album: string | null; year: string | null; genre: string | null; track: string | null }; mbid: string; score: number; confidence: 'alta' | 'media'; artist: string; title: string; album: string | null; year: string | null; genre: string | null; releaseId: string | null; suspicious: boolean
+  /**
+   * El código de grabación (ISRC) del archivo ayudó (D227): true, MusicBrainz tiene una grabación con ese código que se llama como el
+   * tema; 'deezer', Deezer dio el nombre oficial; 'parecida', la del código solo se llama parecido. `grabacion`: la que se encontró,
+   * para mostrarla. `soloCodigo`: ni el sonido ni el nombre la encontraron. `variasPorCodigo` (el código está en dos versiones) y
+   * `dudosoPorCodigo` (otra versión, otra edición o parecida): nada va tildado.
+   */
+  codigo?: true | 'deezer' | 'parecida'; grabacion?: { artist: string; title: string; aclaracion?: string }; soloCodigo?: true; variasPorCodigo?: true; dudosoPorCodigo?: true
+  /** El código dice una versión y el sonido (o el nombre) otra: nada va tildado y se dice cuál dijo cada uno. */
+  desacuerdo?: import('../version-grabacion').Desacuerdo
+  fills: { field: 'album' | 'year' | 'genre' | 'track'; value: string; /** número de pista que puede estar mal: no se tilda solo */ dudoso?: true
   /** el año en que salió el tema por primera vez */ original?: true; /** D137: el año que el tema ya tiene (MusicBrainz dice que salió antes): nunca se tilda solo */ corrige?: string }[] }
-export interface MbStatus { candidates: number; pending: number; found: number; none: number; errors: number }
+/** `conCodigo`: cuántos de los temas por completar traen código de grabación (se buscan primero por él, sin clave). `porSonido`: hay clave de AcoustID para reconocer el resto por el sonido. `deezer`: prendido. */
+export interface MbStatus { candidates: number; pending: number; found: number; none: number; errors: number; conCodigo: number; porSonido: boolean; deezer: boolean }

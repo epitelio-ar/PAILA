@@ -50,17 +50,22 @@ describe('duplicados y papelera', () => {
     expect(normalize('Ñandú – Café')).toBe('nandu cafe')
   })
 
-  it('encuentra idénticos y mismo tema en un solo grupo, y la versión de otra duración aparte (nunca para tirar)', async () => {
+  it('la copia idéntica va tildada; el mismo nombre en otro formato, sin sonido para comparar, a «Para mirar»; la de otra duración, a Versiones', async () => {
     const g = await findDuplicates(lib.db, (i) => lib.trackPath(i))
-    expect(g.map((x) => x.level)).toEqual(['probable', 'version'])
-    const dup = g[0]
-    expect(dup.items.map((i) => path.basename(i.rel)).sort()).toEqual(['Libertad copia.mp3', 'Libertad.mp3', 'libertad (Original Mix).flac'])
-    expect(dup.why).toContain('byte a byte') // dos son el mismo archivo
-    // se queda la lossless (flac antes que mp3)
-    expect(path.basename(dup.items.find((i) => i.id === dup.keep)!.rel)).toBe('libertad (Original Mix).flac')
-    // la de 9 s es otra versión: se muestra junto a la que se queda, sin proponer tirar ninguna
-    expect(g[1].keep).toBeNull()
-    expect(g[1].items.map((i) => path.basename(i.rel))).toEqual(['libertad (Original Mix).flac', 'libertad extended.mp3'])
+    expect(g.map((x) => x.level)).toEqual(['exact', 'probable', 'version'])
+    // lo claro: dos son el mismo archivo. Una queda y la otra se propone
+    expect(g[0].items.map((i) => path.basename(i.rel)).sort()).toEqual(['Libertad copia.mp3', 'Libertad.mp3'])
+    expect(g[0].why).toContain('byte a byte')
+    expect(g[0].items.some((i) => i.id === g[0].keep)).toBe(true)
+    expect(g[0].decidir).toBeUndefined()
+    // el FLAC se llama igual, pero son 4 s sin huella: no se sabe si es el mismo. Sin tildar y sin copia elegida (E179)
+    expect(g[1]).toMatchObject({ decidir: true, keep: null })
+    expect(g[1].items.map((i) => path.basename(i.rel))).toContain('libertad (Original Mix).flac')
+    expect(g[1].items).toHaveLength(2)
+    expect(g[1].why).toContain('no hay con qué comparar')
+    // la de 9 s es otra versión: se muestra junto a la mejor, sin proponer tirar ninguna
+    expect(g[2].keep).toBeNull()
+    expect(g[2].items.map((i) => path.basename(i.rel))).toEqual(['libertad (Original Mix).flac', 'libertad extended.mp3'])
   })
 
   it('manda a la papelera, pasa las playlists a la copia que se queda y restaura todo', async () => {

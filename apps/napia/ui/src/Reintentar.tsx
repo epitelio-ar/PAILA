@@ -49,6 +49,9 @@ interface Props {
   onDisco: (texto: string) => void
 }
 
+/** El pedido de un tema con otra búsqueda: lleva el tema como se pidió, para que no cuente como otro (napia-cuantos.ts). */
+export const conOtraBusqueda = (f: ParaReintentar['faltan'][number], b: Busqueda) => ({ artist: b.artist, title: b.title, album: null, duration: null, origen: f.origen ?? { artist: f.artist, title: f.title } })
+
 const nombreDe = (t: { artist: string; title: string }) => (t.artist ? `${t.artist} - ${t.title}` : t.title)
 
 export default function Reintentar({ para, running, onClose, onListo, onDisco }: Props) {
@@ -73,7 +76,7 @@ export default function Reintentar({ para, running, onClose, onListo, onDisco }:
       for (const x of bs) { const f = formas?.[x.i], r = rondaDe(x.b, f ? { texto: f.armada, ronda: f.armadaRonda } : undefined); porRonda.set(r, [...(porRonda.get(r) ?? []), x]) }
       let t: TandaEstado | null = null
       for (const [ronda, grupo] of porRonda) {
-        const tracks = grupo.map(({ b }) => ({ artist: b.artist, title: b.title, album: null, duration: null }))
+        const tracks = grupo.map(({ i, b }) => conOtraBusqueda(para.faltan[i], b))
         // idioma-ok (dato que va al proceso principal, no se muestra así)
         t = await window.napia.sumarATanda({ name: para.nombre, source: 'Otra búsqueda', tracks, skipped: [] }, true, ronda)
       }

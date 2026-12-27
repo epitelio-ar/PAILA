@@ -37,8 +37,8 @@ describe('Organizar: lo que dice de la lista es lo que aplica la barra de arriba
     expect(moverEnLista([mover(1, 'B/Uno.mp3', { error: 'chocó' })], [VISTA[0]])).toMatchObject({ elegidos: 0, deOrdenar: 0, sumado: null })
   })
   it('la vista previa y el botón Sumar piden la cuenta «solo con lo elegido»; Ordenar, la de todo', () => {
-    expect(leer('apps/paila/electron/ipc/cleanup.ts')).toContain("pedido('org:plan', (_e, o: OrganizeOptions) => planes(o, 'elegido', quietosPorPares(lib.db)))")
-    expect(leer('apps/paila/electron/ipc/aplicar.ts')).toContain("const plan = await planes(o, 'elegido', quietosPorPares(db))")
+    expect(leer('apps/paila/electron/ipc/cleanup.ts')).toContain("pedido('org:plan', (_e, o: OrganizeOptions) => planes(o, ...comoCuentaCarpetas(lib.db)))")
+    expect(leer('apps/paila/electron/ipc/aplicar.ts')).toContain("const plan = await planes(o, ...comoCuentaCarpetas(db))")
     expect(leer('apps/paila/electron/ipc/ordenar.ts')).toContain('const planNuevo = () => planes(reglaElegida(db), true, quietosPorPares(db))')
     expect(leer('packages/core/revision-armar.ts')).toContain('d.organizer.plan(reglaElegida(d.db), true, quietosPorPares(d.db))')
   })

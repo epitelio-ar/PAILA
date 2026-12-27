@@ -8,14 +8,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { abrirApp, type App } from './conducir'
 import { copiaDeLaBase } from './captura.mjs'
-import { seccionDe } from '../apps/paila/ui/src/secciones'
+import { camino } from './marco-app'
 import type { PageKey } from '../apps/paila/ui/src/nav'
+import { esElCorrido } from './corrido.mjs'
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined }
 
-/** Un paso: apretar algo de la barra lateral (`barra`) o un botón por su texto (`boton`), o escribir en un campo; después, esperar un texto. */
-type Paso = { barra?: string; boton?: string | RegExp; escribir?: { selector: string; texto: string }; esperar?: string | RegExp; /** esperar a que este texto se vaya (una búsqueda en marcha) */ hastaQueNo?: string; ms?: number }
+/** Un paso: ir a una pantalla del menú (`barra`) o un botón por su texto (`boton`), o escribir en un campo; después, esperar un texto. */
+type Paso = { barra?: PageKey; boton?: string | RegExp; escribir?: { selector: string; texto: string }; esperar?: string | RegExp; /** esperar a que este texto se vaya (una búsqueda en marcha) */ hastaQueNo?: string; ms?: number }
 interface Tarea { clave: string; persona: string; meta: string; pasos: Paso[] }
 
 const LISTA = ['Daft Punk - One More Time', 'Charly García - Demoliendo Hoteles', 'Soda Stereo - De Música Ligera', 'Bad Bunny - Tití Me Preguntó', 'Fleetwood Mac - Dreams'].join('\n')
@@ -54,7 +55,7 @@ const MEDIR = `(() => {
 
 /** ¿Se ve sin desplazar? Para la barra lateral, dentro de su parte que se desplaza; para un botón, dentro de la ventana. */
 async function aLaVista(app: App, p: Paso): Promise<boolean | null> {
-  if (p.barra) return app.js(`(() => { const b = document.querySelector('[data-page=${JSON.stringify(p.barra)}]'); if (!b) return null; const s = b.closest('.side-scroll') ?? document.body; const r = b.getBoundingClientRect(), q = s.getBoundingClientRect(); return r.top >= q.top && r.bottom <= q.bottom })()`)
+  if (p.barra) return app.js(`(() => { const b = document.querySelector(${JSON.stringify(camino(p.barra).at(-1))}); if (!b) return null; const s = b.closest('.side-scroll') ?? document.body; const r = b.getBoundingClientRect(), q = s.getBoundingClientRect(); return r.top >= q.top && r.bottom <= q.bottom })()`)
   if (p.boton) {
     const re = typeof p.boton === 'string' ? `^${p.boton.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}` : p.boton.source
     return app.js(`(() => { const re = new RegExp(${JSON.stringify(re)}); const b = [...document.querySelectorAll('button, a')].find((e) => re.test(e.textContent.trim()) && e.offsetParent); if (!b) return null; const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight })()`)
@@ -63,7 +64,7 @@ async function aLaVista(app: App, p: Paso): Promise<boolean | null> {
 }
 
 async function hacer(app: App, p: Paso) {
-  if (p.barra) { await app.js(`(() => { const b = document.querySelector('[data-page=${JSON.stringify(p.barra)}]'); b.scrollIntoView({ block: 'center' }); b.click() })()`); return }
+  if (p.barra) { await app.js(`(() => { const b = document.querySelector(${JSON.stringify(camino(p.barra).at(-1))}); b.scrollIntoView({ block: 'center' }); b.click() })()`); return }
   if (p.escribir) { await app.escribir(p.escribir.selector, p.escribir.texto); return }
   if (typeof p.boton === 'string') { await app.clic(p.boton); return }
   if (p.boton) {
@@ -108,11 +109,8 @@ async function main() {
       const inicio = await app.js<{ palabras: number }>(MEDIR)
       r.palabras += inicio.palabras
       for (const [i, p] of t.pasos.entries()) {
-        // desde las pestañas (01/11), la barra lateral muestra solo las partes de la pestaña elegida: primero se toca la pestaña
-        if (p.barra && !(await app.js<boolean>(`!!document.querySelector('[data-page=${JSON.stringify(p.barra)}]')`))) {
-          const s = seccionDe(p.barra as PageKey)
-          if (s) { await app.js(`document.querySelector('.pestana[data-seccion=${s.id}]')?.click()`); r.clics++; await espera(800) }
-        }
+        // una parte de Arreglar o una herramienta de «Todas» está un toque más adentro: ese también cuenta
+        for (const sel of p.barra ? camino(p.barra).slice(0, -1) : []) { await app.js(`document.querySelector(${JSON.stringify(sel)})?.click()`); r.clics++; await espera(800) }
         const vista = await aLaVista(app, p)
         if (vista === null) { r.falla = `paso ${i + 1}: no está ${JSON.stringify(p.barra ?? String(p.boton))}`; break }
         if (!vista) r.desplazamientos++
@@ -140,4 +138,4 @@ async function main() {
   for (const x of resultados as { tarea: string; clics: number; desplazamientos: number; palabras: number; falla: string | null }[]) console.log(`${x.tarea.padEnd(11)} clics ${x.clics} · desplazar ${x.desplazamientos} · palabras ${x.palabras}${x.falla ? ` · FALLA ${x.falla}` : ''}`)
 }
 
-if (process.argv[1] && /usabilidad(-[0-9a-f]+|-\d+)?\.m?[jt]s$/.test(process.argv[1])) await main()
+if (esElCorrido(import.meta.filename, 'usabilidad.ts')) await main()

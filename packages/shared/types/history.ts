@@ -1,4 +1,5 @@
 // Tipos de lo que PAILA hizo y está haciendo: Historial, recuperación tras un corte y procesos en segundo plano.
+import type { AvanceAplicar } from '../aplicar-cuenta'
 
 /**
  * Recuperación tras un corte (core/recovery.ts): lo que PAILA encontró a medias al abrir y qué hizo con cada cosa.
@@ -45,6 +46,8 @@ export interface HistoryEntry {
    * `light` false = copias completas (como las hacía la 0.5.3). `id`: para borrarlo desde el Historial ("Todo bien").
    */
   backups?: { id: number; dir: string; files: number; bytes: number; op: string; exists: boolean; light: boolean }[]
+  /** Cuántos cambios de esta tanda siguen hechos y cuántos se deshicieron (se puede deshacer por partes: ./deshacer.ts). Solo en lo que toca archivos. */
+  cuenta?: { hechos: number; deshechos: number }
   /** En un Aplicar: sus partes, en el orden en que se aplicaron (cada una es una tanda de su registro). */
   partes?: HistoryRef[]
   /**
@@ -76,11 +79,16 @@ export interface HistoryPunto {
   /** Cuántos archivos no vuelven al volver a este punto: se borraron para siempre (D229). Se avisa antes; no frena. */
   borrados?: number
 }
-/** `fileId`: el tema, si sigue en tu Música (el nombre abre su ficha). */
-export interface HistoryDetailRow { name: string; folder: string; what: string; before: string | null; after: string | null; undone: boolean; fileId?: number }
+/** `fileId`: el tema, si sigue en tu Música (el nombre abre su ficha). `clave`: para deshacer solo ese renglón (./deshacer.ts). */
+export interface HistoryDetailRow { name: string; folder: string; what: string; before: string | null; after: string | null; undone: boolean; fileId?: number; clave?: string }
 export interface HistoryDetail { rows: HistoryDetailRow[]; total: number }
 export interface HistoryUndoResult {
-  done: number; failed: { rel: string; error: string }[]
+  /** `tuyo`: no se deshizo porque la persona lo cambió después; queda como lo dejó, y no frena lo demás. */
+  done: number; failed: { rel: string; error: string; tuyo?: boolean }[]
+  /** Si entre lo deshecho hay un Aplicar: cuántos cambios se deshicieron, en lo mismo que cuenta su botón «Deshacer los N» (core/history-cuenta.ts). */
+  cambios?: number
+  /** Lo mismo, haya o no un Aplicar, cuando se deshace con su cadena: para sumar las elegidas en el Historial. Los temas (`done`) se repiten de una tanda a otra; los cambios, no. 0 en lo que no toca archivos. */
+  renglones?: number
   /** Archivos de lo deshecho que no volvieron porque se borraron para siempre (D229): no es una falla, se dice aparte. */
   borrados?: number
   /** Tapas de carpeta (cover.jpg) que no volvieron: el tema desde el que se pusieron se borró para siempre y su carpeta ya no está. Tampoco es una falla. */
@@ -113,8 +121,8 @@ export interface JobState {
   kind: string; label: string; running: boolean; done: number; total: number; current: string
   /** Cuánto va del que está en curso (0 a 1): la barra avanza de a poco con archivos lentos (celular). */
   parcial?: number
-  /** Qué está haciendo ahora, en palabras («Moviendo a su carpeta»), si el proceso tiene pasos (core/aplicar-pasos.ts). */
-  paso?: string
+  /** Un Aplicar: cuántos cambios de cada tipo lleva y, al terminar, el comprobante (core/aplicar-avance.ts, core/aplicar-recibo.ts). */
+  aplicar?: AvanceAplicar
   found: number; errors: number; startedAt: number; finishedAt: number | null; summary: string | null; cancelling: boolean; failed: boolean
   /** Qué archivos tuvieron problemas y por qué. */
   problems: { name: string; error: string }[]

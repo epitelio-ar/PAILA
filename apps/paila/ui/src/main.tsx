@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { JobsProvider } from './jobs'
 import { ProfileProvider } from './profile'
-import { iniciarCabina, iniciarEstilo, leerEstilo } from '@paila/diseno'
+import { cuidarDobleToque, iniciarCabina, iniciarEstilo, leerEstilo } from '@paila/diseno'
 import './styles/index.css'
 import { marcaArranque } from './arranque'
 import { vigilarAudios, vigilarSaltos } from './audioCambio'
@@ -16,6 +16,8 @@ adelantarPedidos()
 vigilarAudios() // todos los reproductores: si lo que suena cambió o ya no está
 vigilarSaltos() // y si no pudieron saltar a un lugar: el tema no está roto
 void revisarAlAbrir() // la alta fidelidad elegida: si su aparato no está, por la salida normal y sin cartel
+
+cuidarDobleToque() // un doble clic en una fila vale por la que se tocó primero
 
 iniciarCabina() // el modo cabina, como quedó la última vez
 iniciarEstilo() // el estilo (actual o historieta), y se lo deja a NAPIA

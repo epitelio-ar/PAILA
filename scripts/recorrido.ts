@@ -7,7 +7,7 @@
 //   - el mismo número distinto en dos pantallas (total de temas, lo que hay para aplicar);
 //   - la pantalla que cambia sola (nadie la pidió), y los errores de la ventana.
 // Deja un informe en <salida>/<fecha>/informe.html con las capturas, los avisos y qué cambió contra el recorrido anterior.
-// Antes: `npm run build`. No toca la Música ni la base real. No dispara la búsqueda en internet (con la copia de la base, PAILA la
+// Antes: `npm run build` (si lo armado es más viejo que el código, frena; `--con-app-vieja` sigue igual). No toca la Música ni la base real. No dispara la búsqueda en internet (con la copia de la base, PAILA la
 // arrancaría sola al abrir Ordenar): en la copia anota que ya buscó hoy. `--con-internet` la deja correr y espera a que termine
 // mirando si la pantalla cambia sola (lo del 11/12).
 //
@@ -24,6 +24,8 @@ import { copiaDeLaBase } from './captura.mjs'
 import { MEDIR } from './pantallas'
 import { ABRIBLES, MIRAR, VIGIA, cambiosSolos, datosDeLaBase, esDelPrograma, frenarInternet, leerMedidas, numerosDistintos, sinTraducir, tocar, type Aviso, type Cambio, type Lectura, type Mirada } from './recorrido-controles'
 import { armarInforme, recorridoAnterior, type Recorrido, type Vista } from './recorrido-informe'
+import { esElCorrido } from './corrido.mjs'
+import { exigirAppAlDia } from './app-al-dia.mjs'
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined }
@@ -86,7 +88,7 @@ async function pasada(datos: string, dir: string, o: Pasada, puerto: number): Pr
       const m = await Promise.race([app.js<Mirada>(MIRAR), espera(25_000).then(() => null)])
       if (!m) { avisar({ tipo: 'no abre', pantalla, variante, tamano: o.tamano, detalle: 'la ventana no contestó en 25 s (congelada)' }); return null }
       const med = await app.js<Record<string, any>>(MEDIR).catch((): Record<string, any> => ({}))
-      const arriba = await app.js<string>(`[...document.querySelectorAll('header, .changes-bar, .cambios, .barra-cambios')].map((e) => e.innerText).join('\\n')`).catch(() => '')
+      const arriba = await app.js<string>(`[...document.querySelectorAll('header')].map((e) => e.innerText).join('\\n')`).catch(() => '')
       const nombre = `${pantalla}${variante ? `--${slug(variante)}` : ''}`
       const base = path.join(o.idioma === 'es' ? o.tamano : `${o.tamano}-${o.idioma}`, nombre)
       fs.mkdirSync(path.dirname(path.join(dir, 'textos', base)), { recursive: true })
@@ -161,7 +163,7 @@ async function pasada(datos: string, dir: string, o: Pasada, puerto: number): Pr
     const hasta = Date.now() + (o.conInternet ? o.conInternet * 60_000 : 8_000)
     while (Date.now() < hasta) {
       await espera(2000)
-      if (o.conInternet && !(await app.js<number>(`document.querySelectorAll('.jobs-chip, .job.running').length`).catch(() => 0))) { await espera(6000); break }
+      if (o.conInternet && !(await app.js<number>(`document.querySelectorAll('.tira-parte:not(.tira-cambios), .job.running').length`).catch(() => 0))) { await espera(6000); break }
     }
     await novedades('tidy')
   } finally { await app.cerrar().catch(() => app.matar()) }
@@ -169,6 +171,7 @@ async function pasada(datos: string, dir: string, o: Pasada, puerto: number): Pr
 }
 
 async function main() {
+  exigirAppAlDia('recorrido', process.env.PAILA_ARMADA ? [] : ['paila'])
   const medicion = path.join(os.tmpdir(), 'paila-medicion.lock')
   if (fs.existsSync(medicion) && !hay('--igual')) { console.error(`Hay una medición de velocidad en curso (${medicion}): el recorrido espera a que termine.`); process.exit(2) }
   const tamanos = (arg('--tamanos') ?? '1093x574,1600x1000').split(',')
@@ -213,4 +216,4 @@ async function main() {
   console.log(`Informe: ${informe}`)
 }
 
-if (process.argv[1] && /recorrido(-\d+)?\.m?[jt]s$/.test(process.argv[1])) await main()
+if (esElCorrido(import.meta.filename, 'recorrido.ts')) await main()

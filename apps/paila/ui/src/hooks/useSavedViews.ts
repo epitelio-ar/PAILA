@@ -39,7 +39,7 @@ export function useSavedViews(t: TableState, cols: { shown: Set<SortKey>; setAll
   // la vista que coincide con lo que se ve ahora (si hay)
   const colKey = ordered(cols.shown).join(',')
   const active = useMemo(() => (inPlaylist ? null : views.find((v) => v.kind === t.kind && (v.problem ?? null) === t.problem && v.query === t.query.trim()
-    && v.sort.key === t.sort.key && v.sort.dir === t.sort.dir && (!v.columns || v.columns.join(',') === colKey))?.id ?? null),
+    && v.sort.key === t.sort.key && v.sort.dir === t.sort.dir && (!v.columns || ordered(new Set(v.columns as SortKey[])).join(',') === colKey))?.id ?? null),
   [views, t.kind, t.problem, t.query, t.sort, colKey, inPlaylist])
 
   return { views, save, apply, remove, rename, active }

@@ -2,7 +2,7 @@
 // Antes de tocar nada, el botón se vuelve una pregunta en el mismo lugar: qué se va a hacer, cómo se deshace, «Sí» y
 // «Cancelar». Después, el resultado: lo que se hizo, lo que no se pudo (cada uno con su motivo, todos a la vista con
 // «Ver los N») y cómo se deshace. Así en todas las pantallas se lee y se aprieta lo mismo.
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Aviso, Boton } from '@paila/diseno'
 import { Icon } from './icons'
 import { n } from './format'
@@ -18,7 +18,7 @@ const T = textos({
   nunca: { es: 'Esto no se puede deshacer.', en: 'This cannot be undone.' },
   borrado: { es: 'Lo que borres definitivo no vuelve. Lo demás (tags, nombres, carpetas) se puede deshacer desde el Historial, que te dice cuántos archivos no vuelven.', en: "What you delete for good doesn't come back. The rest (tags, names, folders) can be undone from History, which tells you how many files won't come back." },
   resto: { es: 'Lo demás se puede deshacer desde el Historial.', en: 'The rest can be undone from History.' },
-  respaldos: { es: 'Van a la papelera de PAILA: se recuperan desde Configuración → Respaldos hasta que la vacíes. El lugar se libera al vaciarla.', en: "They go to PAILA's trash: they can be recovered from Settings → Backups until you empty it. The space is freed when you empty it." },
+  respaldos: { es: 'Van a la papelera de PAILA: se recuperan desde Configuración → Tu música hasta que la vacíes. El lugar se libera al vaciarla.', en: "They go to PAILA's trash: they can be recovered from Settings → Your music until you empty it. The space is freed when you empty it." },
   atras: { es: 'Cada archivo vuelve a como estaba antes de esa tanda.', en: 'Each file goes back to how it was before that batch.' },
   escribi: { es: (w: string) => `Para seguir, escribí ${w}`, en: (w: string) => `To go on, type ${w}` },
   noSePudo: { es: (k: string) => `${k} no se pudieron:`, en: (k: string) => `${k} couldn't be done:` },
@@ -83,6 +83,16 @@ export function ConfirmarBoton({ children, pregunta, deshacer, onSi, disabled, a
   )
 }
 
+// Si la persona movió la página (rueda, dedo, teclas o la barra de costado) desde el último botón que apretó, está leyendo otra cosa: el
+// resultado no se la mueve. Apretar la barra de costado avisa que se apretó y nunca que hubo un clic.
+let movio = false
+if (typeof window !== 'undefined' && window.addEventListener) {
+  const si = (e: Event) => { if (!(e as MouseEvent).button) movio = true }, no = () => { movio = false }
+  for (const x of ['wheel', 'touchmove', 'mousedown']) window.addEventListener(x, si, { capture: true, passive: true })
+  window.addEventListener('keydown', (e) => { if (/^(Page|Arrow|Home|End)/.test(e.key)) si(e) }, true)
+  window.addEventListener('click', no, true)
+}
+
 /** Lo que pasó al aplicar: lo hecho, lo que no se pudo con su motivo y cómo se deshace. */
 export interface ResultadoTanda {
   /** Qué se hizo, ya escrito ("Se movieron 120 temas"); puede llevar negritas. */
@@ -99,6 +109,11 @@ export function Resultado({ r, onCerrar }: { r: ResultadoTanda; onCerrar?: () =>
   const [todos, setTodos] = useState(false)
   const f = r.fallados ?? []
   const vista = todos ? f.slice(0, 500) : f.slice(0, 3)
+  // sale arriba de la pantalla: si para apretar el botón hubo que bajar, lo que no se pudo quedaba fuera de la vista (Historial en notebook, 26/12)
+  // va por lo que falló y no por `r`: varias pantallas lo arman en cada dibujo, y la página volvería arriba sola mientras se lee
+  const fallas = useRef<HTMLDivElement>(null)
+  const cuales = vista.map((x) => `${nombre(x)}: ${x.error}`).join() + f.length
+  useEffect(() => { if (!movio) fallas.current?.closest('.resultado')?.scrollIntoView({ block: 'nearest' }) }, [cuales])
   return (
     <Aviso tone={f.length || r.cancelado ? 'atencion' : 'ok'} className="resultado">
       <div>
@@ -107,7 +122,7 @@ export function Resultado({ r, onCerrar }: { r: ResultadoTanda; onCerrar?: () =>
       </div>
       {r.cancelado && <div>{T.cancelado}</div>}
       {f.length > 0 && (
-        <div className="resultado-fallas">
+        <div className="resultado-fallas" ref={fallas}>
           <div>{f.length === 1 ? T.noSePudoUno : T.noSePudo(n(f.length))}</div>
           <ul>{vista.map((x, i) => <li key={i}><b>{nombre(x)}</b>: {x.error}</li>)}</ul>
           {todos && f.length > 500 && <div className="muted small">{T.yMas(n(f.length - 500))}</div>}

@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync, type ChildProcess } from 'node:child_process'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ServidorSockseek } from '@paila/core/sockseek/servidor'
 import { SockseekRun } from '@paila/core/sockseek/run'
 
@@ -58,9 +58,9 @@ describe.skipIf(!EXE || !/-napia\.(1[1-9]|[2-9]\d)/.test(spawnSync(EXE, ['--vers
       fs.writeFileSync(lista, 'artist,title\n' + temas.map((x) => `Prueba,${x}`).join('\n') + '\n')
       const t = s.trabajo(base!)
       const r = new SockseekRun({ command: EXE!, args: [...t.args, '--no-config', lista, '-o', path.join(carpeta, 'sal'), '--progress-json'], env: t.env, cancelarAntes: t.cancelar, tema: t.tema }, temas.map((x) => ({ artist: 'Prueba', title: x })), () => {})
-      await new Promise((ok) => setTimeout(ok, 2500))
-      expect(r.porTema).toBe(true)
-      expect(await r.tema('Prueba', 'Seis', 'sacar')).toBe(true)
+      // hasta que la lista arranca y el servidor la conoce (~1 s) contesta que no; con la PC cargada tardaba más que los 2,5 s fijos
+      // que se esperaban (25/12)
+      await vi.waitFor(async () => { expect(r.porTema).toBe(true); expect(await r.tema('Prueba', 'Seis', 'sacar')).toBe(true) }, { timeout: 30_000, interval: 200 })
       await r.done
       t.terminado()
       expect(r.progress.tracks.map((x) => x.state)).toEqual(['bajado', 'bajado', 'bajado', 'bajado', 'bajado', 'cancelado'])

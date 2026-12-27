@@ -8,7 +8,7 @@ import { visible, type Db } from './db'
 import { decodeFingerprint, encodeFingerprint } from './analysis/chromaprint'
 import { setPrint } from './analysis/setprint'
 import { libraryPrints } from './soundindex-base'
-import { setReason } from './sets'
+import { setReason } from '@paila/shared/sets'
 import { nameGuess } from './inbox'
 import { buildTracklist } from './tracklist-build'
 import { recognizeGaps, refiner, scanSet, twins, type Progress, type Recognizers } from './setlists-scan'
@@ -16,6 +16,7 @@ import { clearCues, commentFor, cuesSaved, saveCues, tracklistExport } from './s
 import type { SetHit } from './tracklist'
 import type { ListenOptions, SetCandidate, TrackInSet, SetTracklist, TracklistFormat } from '@paila/shared/types'
 import { num, textos } from '@paila/shared/idioma'
+import { fechaDeStat, sigueIgual } from './fecha-archivo'
 
 // Lo que se ve en la pantalla (lo que sale al archivo está en core/setlists-out.ts y no se traduce)
 const T = textos({
@@ -89,7 +90,7 @@ export class SetLists {
       { size: number; mtime: number; seconds: number; chromaprint: string } | undefined
     // el tamaño y la fecha del archivo como están ahora (los de la base pueden tener otra precisión)
     const st = fs.statSync(path)
-    if (r && r.size === st.size && r.mtime === st.mtimeMs) { try { return { fp: decodeFingerprint(r.chromaprint), seconds: r.seconds } } catch { /* se vuelve a leer */ } }
+    if (r && sigueIgual(st, r)) { try { return { fp: decodeFingerprint(r.chromaprint), seconds: r.seconds } } catch { /* se vuelve a leer */ } }
     const got = await setPrint({
       ffmpeg: this.ffmpeg, file: path, channels: f.channels, duration: f.duration,
       onProgress: (x) => prog.onProgress?.({ done: Math.round(x * 100), total: 100, current: T.escuchandoSet }), isCancelled: prog.isCancelled,
@@ -97,7 +98,7 @@ export class SetLists {
     if (!got.fp.length) throw new Error(T.noSeEscucho)
     this.db.prepare(`INSERT INTO set_prints (file_id, src_size, src_mtime, seconds, chromaprint, made_at) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (file_id) DO UPDATE SET src_size = excluded.src_size, src_mtime = excluded.src_mtime, seconds = excluded.seconds, chromaprint = excluded.chromaprint, made_at = excluded.made_at`)
-      .run(f.id, st.size, st.mtimeMs, got.seconds, encodeFingerprint(got.fp), new Date().toISOString())
+      .run(f.id, st.size, fechaDeStat(st), got.seconds, encodeFingerprint(got.fp), new Date().toISOString())
     return got
   }
 
@@ -234,13 +235,13 @@ export class SetLists {
       if (!p || !fs.existsSync(p)) continue
       const now = fs.statSync(p)
       const r = saved.get(id) as { size: number; mtime: number; chromaprint: string } | undefined
-      if (r && r.size === now.size && r.mtime === now.mtimeMs) { try { out.push({ fileId: id, fp: decodeFingerprint(r.chromaprint), duration: f.duration }); continue } catch { /* se vuelve a leer */ } }
+      if (r && sigueIgual(now, r)) { try { out.push({ fileId: id, fp: decodeFingerprint(r.chromaprint), duration: f.duration }); continue } catch { /* se vuelve a leer */ } }
       prog.onProgress?.({ done: Math.round((i * 100) / ids.length), total: 100, current: T.enteros(where, i, ids.length) })
       try {
         const st = fs.statSync(p)
         const got = await setPrint({ ffmpeg: this.ffmpeg, file: p, channels: f.channels, duration: f.duration, isCancelled: prog.isCancelled })
         if (!got.fp.length) continue
-        put.run(id, st.size, st.mtimeMs, encodeFingerprint(got.fp), new Date().toISOString())
+        put.run(id, st.size, fechaDeStat(st), encodeFingerprint(got.fp), new Date().toISOString())
         out.push({ fileId: id, fp: got.fp, duration: f.duration })
       } catch (e) { anotarFalla('sacar la huella de un tema para reconocer sets', e) } // un tema que no se puede leer no frena el resto
     }

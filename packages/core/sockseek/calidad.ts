@@ -21,6 +21,7 @@ import type { Clues } from '../analysis/clues'
 import { probe } from '../probe'
 import { clearlyBetter, duraDistinto, saturaMas, type Copy } from '../better'
 import { NoEsMusica, queFallo } from './noesmusica'
+import { MARCAS_FALSO } from '@paila/shared/trackinfo'
 import type { Calidad, CopiaTuya, MotivoTrucho, Pedido } from '@paila/shared/napia'
 
 const ORDEN: Grade[] = ['F', 'D', 'C', 'B', 'A', 'A+']
@@ -42,7 +43,7 @@ export const soloSinPerdida = (pedido: Pedido) => { const p = pedidoDe(pedido); 
 export function juzgar(pedido: Pedido, v: Pick<Verdict, 'grade' | 'flags'>, lossless: boolean): Exclude<MotivoTrucho, 'noEsMusica'> | null {
   if (v.flags.includes('damaged')) return 'danado'
   if (v.flags.includes('upscaled')) return 'inflado'
-  if (lossless && (v.flags.includes('fake_lossless') || v.flags.includes('maybe_transcoded'))) return 'sinPerdidaFalso'
+  if (lossless && (MARCAS_FALSO.some((m) => v.flags.includes(m)))) return 'sinPerdidaFalso'
   if (soloSinPerdida(pedido) && !lossless) return 'peorQuePedido'
   const min = notaExigida(pedido)
   if (min && ORDEN.indexOf(v.grade) < ORDEN.indexOf(min)) return 'peorQuePedido'
@@ -64,6 +65,10 @@ export function esMejor(r: Pick<Revision, 'nota' | 'effKbps' | 'marcas' | 'recor
     && !duraDistinto(r.duracion, tuya.duracion, mismoAudio)
 }
 
+/** ¿Suena claramente mejor que esa otra, también bajada? Con la misma vara (para quedarse con una sola: para-escuchar.ts). */
+export const mejorQueLaOtra = (r: Pick<Revision, 'nota' | 'effKbps' | 'marcas'>, otra: Pick<Revision, 'nota' | 'effKbps' | 'marcas'>): boolean =>
+  clearlyBetter({ grade: r.nota, effKbps: r.effKbps, flags: r.marcas }, { grade: otra.nota, effKbps: otra.effKbps, flags: otra.marcas })
+
 /** Lo que dice la revisión de un archivo. */
 export interface Revision {
   nota: Grade
@@ -81,6 +86,9 @@ export interface Revision {
   duracion: number | null
   /** La huella acústica (comprimida, como la guarda PAILA): para ver si es el mismo audio que tu copia o el tema pedido (huella.ts). */
   huella?: string | null
+  /** Los canales del archivo y cuánto se parecen (1 = iguales): para no dar por mejor otra mezcla que la tuya (control-partes.ts, porMezcla). */
+  canales?: number | null
+  parecido?: number | null
   ms: number
 }
 
@@ -114,7 +122,7 @@ async function revisar(file: string, pedido: Pedido, deps: RevisarDeps): Promise
   const v = grade(info, raw.decodeErrors <= DANADO_DE_VERDAD ? { ...raw, decodeErrors: 0 } : raw, clues)
   return {
     nota: v.grade, dice: v.says, es: v.is, motivo: juzgar(pedido, v, info.lossless), effKbps: v.effKbps,
-    marcas: v.flags, recortes: raw.clipEvents, lufs: raw.lufs, duracion: m.duration, huella: raw.prints?.chromaprint ?? null, ms: Date.now() - t0,
+    marcas: v.flags, recortes: raw.clipEvents, lufs: raw.lufs, duracion: m.duration, huella: raw.prints?.chromaprint ?? null, canales: m.channels, parecido: raw.stereoCorr, ms: Date.now() - t0,
   }
 }
 

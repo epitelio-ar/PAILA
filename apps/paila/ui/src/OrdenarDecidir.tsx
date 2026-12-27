@@ -1,8 +1,8 @@
-// Ordenar, "Para decidir vos": lo dudoso, con su pregunta y la respuesta ahí mismo (sin mandar a otra pantalla). Dos temas que se
-// parecen solo por el nombre (se escuchan y se elige; si PAILA sabe cuál es el mejor, lo marca y se pueden resolver todos de una),
-// dos que irían al mismo lugar, y un tema sin artista o título.
+// Ordenar, "Para decidir vos": lo dudoso, con su pregunta y la respuesta ahí mismo (sin mandar a otra pantalla). Dos temas que
+// PAILA no da por el mismo, o que no saca sola porque uno es parte de un disco (core/identidad: se escuchan y se elige, de a uno;
+// no hay «resolver todos de una»), dos que irían al mismo lugar, y un tema sin artista o título.
 import { useState } from 'react'
-import type { CartaRevision, EleccionRevision, ItemPar } from '@paila/shared/types'
+import type { CartaRevision, EleccionRevision, ItemPar, RevisionOrdenar } from '@paila/shared/types'
 import { Boton, Icon } from '@paila/diseno'
 import { T } from './OrdenarGrupos.textos'
 import { duration } from './format'
@@ -33,12 +33,12 @@ const datosDe = (it: ItemPar) => [it.kbps ? T.kbps(it.kbps) : '', it.duration ? 
 function Par({ c, onDecidir, onPlay }: { c: Extract<CartaRevision, { tipo: 'par' }>; onDecidir: Decidir; onPlay: (id: number) => void }) {
   return (
     <div className="ord-carta">
-      <div className="ord-carta-cabeza"><b>{T.parTitulo}</b> <span className="muted small ord-porque" title={c.porQue}>{c.porQue}</span>
-        <Boton size="sm" variant="ghost" className="ord-empuja" onClick={() => onDecidir(c.clave, 'distintos')}>{T.sonDistintos}</Boton></div>
+      {/* la cabeza es el motivo (lo que PAILA sabe de estos archivos), no una pregunta fija que a veces no pegaba con él */}
+      <div className="ord-carta-cabeza"><b className="ord-porque" title={c.porQue}>{c.porQue.charAt(0).toUpperCase() + c.porQue.slice(1)}</b>
+        <Boton size="sm" variant="ghost" className="ord-empuja" onClick={() => onDecidir(c.clave, 'distintos')}>{T.sonDistintos(c.items.length)}</Boton></div>
       {c.items.map((it) => (
         <Tema key={it.id} rel={it.rel} id={it.id} datos={datosDe(it)} onPlay={onPlay}>
-          {c.keep === it.id && <span className="ord-mejor" title={T.elMejorTip}>{T.elMejor}</span>}
-          <Boton size="sm" variant="ghost" title={T.quedarmeTip} onClick={() => onDecidir(c.clave, { quedaId: it.id })}>{T.quedarme}</Boton>
+          <Boton size="sm" variant="ghost" title={c.items.length > 2 ? T.quedarmeVarios : T.quedarmeTip} onClick={() => onDecidir(c.clave, { quedaId: it.id })}>{T.quedarme}</Boton>
         </Tema>
       ))}
     </div>
@@ -85,25 +85,25 @@ function Tanda({ titulo, dice, accion, children }: { titulo: string; dice: strin
   )
 }
 
-export function ParaDecidir({ cartas, onDecidir, onDecidirVarias, onPlay }: { cartas: CartaRevision[]; onDecidir: Decidir
-  onDecidirVarias: (lista: [string, EleccionRevision][]) => void; onPlay: (id: number) => void }) {
+/** `cuantas`: cuántas hay de cada una (en `cartas` van las primeras); el número es ese, no el de las que entraron. */
+export function ParaDecidir({ cartas, cuantas, onDecidir, onPlay }: { cartas: CartaRevision[]; cuantas?: RevisionOrdenar['decidirN']; onDecidir: Decidir; onPlay: (id: number) => void }) {
   if (!cartas.length) return null
   const pares = cartas.filter((c): c is Extract<CartaRevision, { tipo: 'par' }> => c.tipo === 'par')
   const choques = cartas.filter((c): c is Extract<CartaRevision, { tipo: 'choque' }> => c.tipo === 'choque')
   const quienes = cartas.filter((c): c is Extract<CartaRevision, { tipo: 'quien' }> => c.tipo === 'quien')
-  const conMejor = pares.filter((c) => c.keep != null)
+  const c = cuantas ?? { par: pares.length, choque: choques.length, quien: quienes.length }, total = c.par + c.choque + c.quien
   return (
     <section className="ord-decidir">
-      <h3>{T.decidir(cartas.length)}</h3>
+      <h3>{T.decidir(total)}</h3>
       <p className="muted small">{T.decidirDice}</p>
       {pares.length > 0 && (
-        <Tanda titulo={T.paresTitulo(pares.length)} dice={T.paresDice}
-          accion={conMejor.length > 1 && <Boton size="sm" variant="ghost" className="ord-empuja" onClick={() => onDecidirVarias(conMejor.map((c) => [c.clave, 'mejor']))}>{T.todosMejor(conMejor.length)}</Boton>}>
+        <Tanda titulo={T.paresTitulo(c.par)} dice={T.paresDice}>
           {pares.map((c) => <Par key={c.clave} c={c} onDecidir={onDecidir} onPlay={onPlay} />)}
         </Tanda>
       )}
-      {choques.length > 0 && <Tanda titulo={T.choquesTitulo(choques.length)} dice={T.choquesDice}>{choques.map((c) => <Choque key={c.clave} c={c} onDecidir={onDecidir} onPlay={onPlay} />)}</Tanda>}
-      {quienes.length > 0 && <Tanda titulo={T.quienesTitulo(quienes.length)} dice={T.quienDice}>{quienes.map((c) => <Quien key={c.clave} c={c} onDecidir={onDecidir} onPlay={onPlay} />)}</Tanda>}
+      {choques.length > 0 && <Tanda titulo={T.choquesTitulo(c.choque)} dice={T.choquesDice}>{choques.map((c) => <Choque key={c.clave} c={c} onDecidir={onDecidir} onPlay={onPlay} />)}</Tanda>}
+      {quienes.length > 0 && <Tanda titulo={T.quienesTitulo(c.quien)} dice={T.quienDice}>{quienes.map((c) => <Quien key={c.clave} c={c} onDecidir={onDecidir} onPlay={onPlay} />)}</Tanda>}
+      {total > cartas.length && <p className="muted small">{T.decidirMas(total - cartas.length)}</p>}
     </section>
   )
 }

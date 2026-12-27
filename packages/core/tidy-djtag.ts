@@ -12,6 +12,7 @@
 //  - un tono que no se lee de ninguna forma ("0", "13A", "?", "Unknown"); "La menor", "Fis-Dur" o "Am7" se leen y quedan.
 import { parseKey } from './analysis/bench'
 import type { Db } from './db'
+import { deEstaVersion } from './fecha-archivo'
 import { ASF, NO_WRITE } from './tagio'
 import type { TidyCtx } from './tidy'
 import { folderOf } from './tidy-steps'
@@ -85,7 +86,7 @@ export function djTagJunk(db: Db, rows: { id: number; rel: string; ext: string }
   const tags = (db.prepare(
     `SELECT d.file_id AS id, d.bpm, d.music_key AS key, a.bpm AS p1, a.bpm_base AS p2 FROM file_djtag d JOIN files f ON f.id = d.file_id
      LEFT JOIN analysis a ON a.file_id = d.file_id AND a.error IS NULL
-     WHERE d.size = f.size AND d.mtime = f.mtime AND (d.bpm IS NOT NULL OR d.music_key IS NOT NULL)`,
+     WHERE ${deEstaVersion('d', 'f')} AND (d.bpm IS NOT NULL OR d.music_key IS NOT NULL)`,
   ).all() as { id: number; bpm: string | null; key: string | null; p1: number | null; p2: number | null }[]).filter((t) => want.has(t.id))
   const out: DjJunk[] = []
   const paila = (t: (typeof tags)[number]) => [t.p1, t.p2].filter((x): x is number => x != null && x > 0)

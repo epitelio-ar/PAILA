@@ -1,7 +1,8 @@
 // Tests de los nombres oficiales (core/official.ts): cuándo un nombre de internet se propone solo, cuándo queda para
 // mirar a mano y cuándo no se toca. Sin internet: las respuestas de las fuentes están armadas a mano.
 import { describe, expect, it } from 'vitest'
-import { bestRec, completeCut, decideByPrint, decideTrack, relate, titleMatch, transferMarks, type Evidence } from '@paila/core/official'
+import { bestRec, completeCut, decideByPrint, decideTrack, relate, titleMatch, type Evidence } from '@paila/core/official'
+import { transferMarks } from '@paila/core/acentos'
 import { bareTitle, creditText, discogsName, type ArtistHit, type RecHit } from '@paila/core/online/hits'
 
 const rec = (source: RecHit['source'], artist: string, title: string, length: number | null, extra: Partial<RecHit> = {}): RecHit => ({ source, title, credit: [{ name: artist, join: '' }], length, ...extra })

@@ -131,11 +131,12 @@ describe('sin lista no es «todo» (N2)', () => {
     for (const malo of [undefined, null, 'todo', 5, {}, [1, 2], [{ id: 1 }], [{ id: 1.5, huella: 'a' }], [null]]) expect(() => exigirVistos(malo), JSON.stringify(malo)).toThrow(T.sinLista)
     expect(exigirVistos([])).toEqual([])
     // acepta el renglón entero de la lista (así una herramienta pide la lista y la manda), y se queda solo con lo que usa
-    expect(exigirVistos([{ id: -3, huella: 'abc', fileId: 9, rel: 'A/x.mp3', field: 'papelera', after: 'A la papelera' }])).toEqual([{ id: -3, huella: 'abc', fileId: 9, rel: 'A/x.mp3' }])
+    expect(exigirVistos([{ id: -3, huella: 'abc', fileId: 9, rel: 'A/x.mp3', field: 'papelera', after: 'A la papelera' }])).toEqual([{ id: -3, huella: 'abc', fileId: 9, rel: 'A/x.mp3', field: 'papelera' }])
     const ipc = leer('apps/paila/electron/ipc/aplicar.ts')
     expect(ipc).toContain("pedido('changes:discard', (_e, vistos: unknown) => { const cambiaron = descartarVistos(db, changes, exigirVistos(vistos));")
     expect(ipc).toContain("pedido('changes:apply', (_e, pedidos: unknown, opts?: ApplyOptions) => { const vistos = exigirVistos(pedidos); return c.jobs.run('apply', T.aplicando,")
-    expect(ipc).toContain('{ vistos, borrar: !!opts?.borrar, onProgress')
+    expect(ipc).toContain('const borrar = !!opts?.borrar')
+    expect(ipc).toContain('{ vistos, borrar, onProgress')
     expect(ipc).not.toMatch(/descartar\(db, changes\b/) // el «descartar todo» del núcleo no se llama desde la app
     const api = leer('packages/shared/types/api-aplicar.ts')
     expect(api).toContain('applyChanges(vistos: Visto[], opts?: ApplyOptions): Promise<ApplyResult>')
@@ -144,7 +145,9 @@ describe('sin lista no es «todo» (N2)', () => {
 
   it('ninguna pantalla manda números sueltos: todas pasan por `vistosDe`', () => {
     const ui = (f: string) => leer(`apps/paila/ui/src/${f}`)
-    expect(ui('ChangesBar.tsx')).toContain('const r = await onApply(vistosDe(van), opcionesAplicar(borrar, reintento))')
+    expect(ui('ChangesBar.tsx')).toContain('const opts = opcionesAplicar(borrar, reintento)')
+    expect(ui('ChangesBar.tsx')).toContain('const r = await onApply(vistosDe(ps), opts)')
+    expect(ui('ChangesBar.tsx').match(/onApply\(/g)).toHaveLength(1)
     expect(ui('ChangesBar.tsx')).toContain('const descartar = (ps: PendingChange[]) => onDiscard(vistosDe(ps))')
     expect(ui('ChangesBar.tsx').match(/onDiscard\(/g)).toHaveLength(1)
     expect(ui('Ordenar.tsx')).toContain('onApply(...pedidoDeOrdenar(rev, borrar))')

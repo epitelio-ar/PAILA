@@ -3,7 +3,8 @@
 import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Track } from '@paila/shared/types'
-import { discosDelArtista, resumenDisco } from '@paila/shared/pagina-disco'
+import { paginaDeArtista } from '@paila/shared/discos'
+import { resumenDisco } from '@paila/shared/pagina-disco'
 
 let id = 0
 const t = (o: Partial<Track>): Track => ({
@@ -18,8 +19,10 @@ describe('el disco', () => {
     const temas = [t({ track: '3/5', title: 'C' }), t({ track: '1/5', title: 'A', grade: 'C' }), t({ track: '5/5', title: 'E', year: '2009' }), t({ track: '2/5', title: 'B' })]
     const d = resumenDisco(temas)
     expect(d.temas.map((x) => x.title)).toEqual(['A', 'B', 'C', 'E'])
-    expect([d.titulo, d.artista, d.anio, d.genero, d.duracion]).toEqual(['Revolver', 'The Beatles', '1966', 'Rock', 720])
+    expect([d.titulo, d.artista, d.anio, d.generos, d.duracion]).toEqual(['Revolver', 'The Beatles', '1966', ['Rock'], 720])
     expect(d.nota).toEqual({ grade: 'C', cuantos: 1 })
+    // varios géneros en el tag: separados, para mostrar los dos primeros con coma (salían todos pegados con «;»)
+    expect(resumenDisco([t({ genre: 'Progressive Rock;Art Rock;Soft Rock' })]).generos).toEqual(['Progressive Rock', 'Art Rock', 'Soft Rock'])
     expect(d.faltan).toEqual(['4'])
     const doble = resumenDisco([t({ track: '2-01', album: 'Live (CD 2)' }), t({ track: '1-01', album: 'Live (CD 1)' }), t({ track: '1-03', album: 'Live (CD 1)' })])
     expect([doble.titulo, doble.faltan]).toEqual(['Live', ['1-2']])
@@ -36,7 +39,7 @@ describe('el artista, a medias: sus discos por año y sus temas sueltos', () => 
     const help = [1, 2, 3].map((n) => t({ track: String(n), album: 'Help!', year: '1965', rel: `Beatles/Help/${n}.flac` }))
     const compilado = [t({ album: 'Hits 60s', albumArtist: 'Varios', rel: 'Comp/1.flac' })]
     const suelto = [t({ album: null, rel: 'Sueltos/x.flac' }), t({ album: 'Abbey Road', rel: 'AR/1.flac' })]
-    const { discos, sueltos } = discosDelArtista([...revolver, ...help, ...compilado, ...suelto], 'Beatles')
+    const { discos, sueltos } = paginaDeArtista([...revolver, ...help, ...compilado, ...suelto], 'Beatles')
     expect(discos.map((d) => [d.titulo, d.anio, d.temas.length])).toEqual([['Help!', '1965', 3], ['Revolver', '1966', 3]])
     expect(sueltos.map((x) => x.id).sort()).toEqual([...compilado, ...suelto].map((x) => x.id).sort())
   })

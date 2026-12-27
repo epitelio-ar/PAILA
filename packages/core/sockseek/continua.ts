@@ -17,7 +17,8 @@
 // Para la pantalla es como un solo sockseek: los mismos temas de punta a punta, las cuentas, el problema y el registro.
 // Cortar (o un problema que va a pasar igual con la corrida siguiente, como la cuenta) no deja empezar otra. Tests:
 // tests/napia-continua.test.ts (con el sockseek de mentira: fuentes lentas, truchas, que no contestan).
-import { olvidarEnIndice, type Reintento } from './entrada'
+import { olvidarEnIndice, olvidarSinDueno, type Reintento } from './entrada'
+import { confirmarConCalma, conSuArchivo, ponerComoSePidio } from './indice-anotar'
 import { LIMITE, Presupuesto, contador } from './presupuesto'
 import { ATASCO, sinAvance, type Forma } from './relevo'
 import { LENTITUD, VigiaLentitud } from './lentitud'
@@ -191,11 +192,23 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
     return true
   }
 
+  /** Terminó: lo último a la carpeta, y el índice al día, con cada tema como se pidió (también el que se buscó solo por el título). */
+  cerrar() {
+    this.o.control.cerrar(this.tracks, this.o.indice)
+    ponerComoSePidio(this.o.indice, this.base.map((t) => ({ ...this.fila.get(t)!, path: t.path })))
+  }
+
   /** Baja la lista entera: la corrida principal (relanzada solo si se atasca) y después las vueltas de lo pendiente. */
   async bajar(): Promise<RunEnd> {
     const { control } = this.o
     let end: RunEnd = { exitCode: 0, cancelled: false }
     let frenada = false
+    // lo que la carpeta entera de un disco dejó por confirmar (entregas.ts): si llegó, sockseek no lo baja de nuevo
+    await confirmarConCalma(this.o.indice)
+    // lo que quedó anotado sin artista (indice-anotar.ts): si el Historial dice de quién es ese archivo, sockseek lo reconoce y no lo baja otra vez
+    ponerComoSePidio(this.o.indice, conSuArchivo(this.base.map((t) => this.fila.get(t)!), this.o.llegaron?.() ?? []))
+    // lo que se apartó la vez que se cortó sigue pendiente: va derecho a las vueltas (apartadas.ts)
+    control.retomar(this.base, this.o.indice)
     // la corrida principal: toda la lista de una vez
     for (let primera = true; ; primera = false) {
       const resto = this.base.filter((t) => !t.sacado && (t.state === 'espera' || (t.state === 'cancelado' && this.aRetomar.has(t))))
@@ -207,6 +220,7 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
       // lo ya mirado va derecho al archivo (mirado.ts); si de ahí no llega, la vuelta siguiente lo busca como siempre
       const dirigidos = new Map<TrackProgress, string>()
       if (primera && this.o.dirigir) for (const t of resto) { const d = this.o.dirigir(t); if (d) { dirigidos.set(t, d.enlace); t.alias = d.nombre } }
+      if (dirigidos.size && !olvidarSinDueno(this.o.indice, [...dirigidos.keys()].map((t) => t.alias!))) { for (const t of dirigidos.keys()) delete t.alias; dirigidos.clear() }
       const filas = resto.filter((t) => !dirigidos.has(t)).map((t) => this.fila.get(t)!)
       const u = await this.una({ filas, reintentos: [], dirigidos: [...dirigidos.values()], tracks: resto, busquedas })
       for (const t of dirigidos.keys()) {
@@ -236,6 +250,8 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
     }
     for (const t of this.base) if (noSePudoBuscar(t)) t.detail = T.proximaVez
     // las vueltas: solo lo pendiente, cada una de otra forma
+    await control.vacio()
+    control.cerrarReintentos(this.base, false) // lo retomado con otra copia sin revisar que al final no estaba
     const formas = this.o.formas ?? VUELTAS
     for (let v = 0; !frenada && v < formas.length; v++) {
       await control.vacio()
@@ -247,7 +263,8 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
       control.reabrir(pend)
       try { olvidarEnIndice(this.o.indice, pend) } catch { /* sin permiso: lo saltearía */ }
       this.anotar(T.vuelta(v + 1, forma, pend.length)); this.o.registro?.napia('vuelta', { n: v + 1, forma, temas: pend.length })
-      const reintentos: Reintento<R>[] = pend.map((t) => ({ fila: this.fila.get(t)!, vetados: control.vetadosDe(t), pref: forma === 'otroFormato' ? this.o.otroFormato : undefined, soloTitulo: forma === 'soloTitulo' }))
+      const soloTitulo = forma === 'soloTitulo' && olvidarSinDueno(this.o.indice, pend.map((t) => t.title))
+      const reintentos: Reintento<R>[] = pend.map((t) => ({ fila: this.fila.get(t)!, vetados: control.vetadosDe(t), pref: forma === 'otroFormato' ? this.o.otroFormato : undefined, soloTitulo }))
       const u = await this.una({ filas: [], reintentos, tracks: pend, busquedas, aFondo: forma === 'aFondo' })
       end = u.end
       await control.vacio()
@@ -257,6 +274,7 @@ export class ListaContinua<R extends ExportTrack = ExportTrack> {
     if (frenada) for (const t of this.base) if (enMarcha(t)) Object.assign(t, { state: 'cancelado', percent: null })
     await control.vacio()
     control.terminar()
+    await control.cerrarApartadas(frenada)
     this.o.registro?.napia('fin', { frenada, ...this.counts() })
     return { exitCode: end.exitCode, cancelled: end.cancelled }
   }

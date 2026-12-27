@@ -67,6 +67,7 @@ const T = textos({
     es: (nombre: string, tipo: string, libre: string) => `Queda en ${nombre}${tipo}${libre}.`,
     en: (nombre: string, tipo: string, libre: string) => `It's saved on ${nombre}${tipo}${libre}.`,
   },
+  hayLibres: { es: (d: string) => `Hay ${d} libres.`, en: (d: string) => `${d} free.` },
   carpetaRed: { es: (r: string) => `la carpeta de red ${r}`, en: (r: string) => `the network folder ${r}` },
   elDisco: { es: (r: string, e: string) => `el disco ${r}${e}`, en: (r: string, e: string) => `drive ${r}${e}` },
   tipoExterno: { es: ' (externo)', en: ' (external)' },
@@ -79,7 +80,9 @@ const dentroDe = (folder: string, bandeja: string | null) => !!bandeja && (norm(
 const gb = (b: number) => `${num(b / 1e9, { maximumFractionDigits: b < 1e10 ? 1 : 0 })} GB`
 const POCO_ESPACIO = 3e9
 
-function textoDisco(d: Disco): string {
+/** «Queda en el disco F: («SSD»)…». En Mac, el nombre del disco («/» no le dice nada a nadie); si no se sabe, solo el espacio. */
+export function textoDisco(d: Disco): string {
+  if (d.raiz.startsWith('/')) return d.etiqueta ? T.queda(T.elDisco(d.etiqueta, ''), '', d.libre != null ? T.libres(gb(d.libre)) : '') : d.libre != null ? T.hayLibres(gb(d.libre)) : ''
   const nombre = d.red ? T.carpetaRed(d.raiz) : T.elDisco(d.raiz.replace(/\\$/, ''), d.etiqueta ? ` («${d.etiqueta}»)` : '')
   const tipo = d.red ? '' : d.externo ? T.tipoExterno : d.externo === false ? T.tipoInterno : ''
   return T.queda(nombre, tipo, d.libre != null ? T.libres(gb(d.libre)) : '')

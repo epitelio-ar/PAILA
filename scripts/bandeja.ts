@@ -122,7 +122,7 @@ async function preparar() {
   }
   // 3) la vigilancia de verdad, con una descarga en curso (.part que crece y después se renombra)
   const live = take(1)[0]
-  const watcher = new InboxWatcher({ handle: async (f) => { await flow.evaluate(f) }, list: (p) => inbox.expand(p), canWork: () => !lib.ops.busy })
+  const watcher = new InboxWatcher({ handle: async (f) => { await flow.revisar(f) }, list: (p) => inbox.expand(p), canWork: () => !lib.ops.busy })
   watcher.start(bandeja)
   if (live) {
     const part = dest(nameOf(live.good.rel) + '.part'), buf = fs.readFileSync(abs(live.good.id))
@@ -142,7 +142,7 @@ async function preparar() {
 async function revisar() {
   const cases = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as Case[]
   const t = performance.now()
-  for (const c of cases) if (fs.existsSync(c.file)) await flow.evaluate(c.file, { force: true })
+  for (const c of cases) if (fs.existsSync(c.file)) await flow.revisar(c.file, { force: true })
   log(`# Bandeja vigilada — revisión de nuevo sobre ${base}`)
   informe(cases, `${((performance.now() - t) / 1000).toFixed(0)} s para ${cases.length} archivos, revisados de nuevo`)
 }

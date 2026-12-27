@@ -48,6 +48,9 @@ async function pedidosDe(b: Busqueda, k: Claves): Promise<string[]> {
     const mb = new MusicBrainz(db, 't', fetchFn, 0)
     // como lo conecta la app (electron/ipc/tags.ts): por el sonido, si hay clave de AcoustID
     mb.sonidoDe = sonidoDe(db, new OnlineCache(db), () => (k.acoustid ? new AcoustId('k', 't', fetchFn, 0) : null))
+    // y antes, por el código de grabación de un tema que lo trae: MusicBrainz no lo conoce y, si Deezer está prendido, se le pregunta
+    db.prepare("INSERT INTO file_isrc (file_id, size, mtime, isrc) VALUES (1, 1000, 1, 'ARF411800001')").run()
+    mb.deezerDe = () => (deezer ? new Deezer(fetchFn, 0) : null)
     await mb.run(() => {}, nunca)
   } else {
     await lookupIsrcs(db, ['ARF411800001'], new Deezer(fetchFn, 0))

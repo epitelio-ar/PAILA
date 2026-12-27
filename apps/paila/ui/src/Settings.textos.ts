@@ -67,7 +67,6 @@ export const T = textos({
   sacarTip: { es: 'Sacar del diccionario (no cambia ningún tema)', en: "Remove from the dictionary (doesn't change any track)" },
   nombres: { es: (c: number) => cant(c, 'nombre', 'nombres'), en: (c: number) => cant(c, 'name', 'names') },
   // La pantalla
-  titulo: { es: 'Configuración', en: 'Settings' },
   sub: {
     es: 'Cómo se ve y en qué idioma, el sonido, los respaldos, las claves de internet, tu diccionario de artistas, pasar PAILA a otra compu y las actualizaciones.',
     en: 'How it looks and in which language, the sound, backups, internet keys, your artist dictionary, moving PAILA to another computer and updates.',
@@ -84,8 +83,8 @@ export const T = textos({
   irProgramasDj: { es: 'Ir a Programas de DJ', en: 'Go to DJ software' },
   prenderHerramientas: { es: 'Prender la Vista de DJ', en: 'Turn on the DJ view' },
   prenderDetalle: {
-    es: 'BPM, tono, energía, grilla y cue points en la tabla y en la ficha, «Armar un set» y «Programas de DJ» en la pestaña Playlists, y el rango de BPM por género. También se prende y se apaga con Ctrl+K.',
-    en: 'BPM, key, energy, beat grid and cue points in the table and in the track details, "Build a set" and "DJ software" in the Playlists tab, and the BPM range per genre. You can also turn it on and off with Ctrl+K.',
+    es: 'BPM, tono, energía, grilla y cue points en la tabla y en la ficha, «Armar un set» y «Programas de DJ» en Herramientas, y el rango de BPM por género. También se prende y se apaga con Ctrl+K.',
+    en: 'BPM, key, energy, beat grid and cue points in the table and in the track details, "Build a set" and "DJ software" in Tools, and the BPM range per genre. You can also turn it on and off with Ctrl+K.',
   },
   prenderAviso: {
     es: 'Al prender o apagar, las columnas de la tabla vuelven a las de fábrica (las cambiás con el botón ⋯ de la tabla). Nada se pierde: lo que deja de verse sigue disponible con Ctrl+K.',
@@ -120,8 +119,8 @@ export const T = textos({
   },
   avanzado: { es: 'Modo avanzado', en: 'Advanced mode' },
   avanzadoDetalle: {
-    es: 'Suma a la barra lateral el inspector de un tema (los datos crudos), la cola del análisis y el registro de operaciones, y acá abajo la prueba de la placa de video. Para quien programa o usa agentes de código.',
-    en: 'Adds to the sidebar the track inspector (the raw data), the analysis queue and the operations log, and the graphics card test right below. For people who code or use coding agents.',
+    es: 'Suma a Herramientas el inspector de un tema (los datos crudos), la cola del análisis y el registro de operaciones, y acá abajo la prueba de la placa de video. Para quien programa o usa agentes de código.',
+    en: 'Adds to Tools the track inspector (the raw data), the analysis queue and the operations log, and the graphics card test right below. For people who code or use coding agents.',
   },
   avanzadoTip: {
     es: 'Solo muestra más cosas: no cambia cómo trabaja PAILA ni toca tus archivos. Viene apagado. También se prende y apaga con Ctrl+K.',

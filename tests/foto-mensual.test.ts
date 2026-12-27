@@ -78,7 +78,7 @@ function armarBase(archivo: string) {
   })
   const item = (id: number, size: number) => ({ id, rel: `Biblioteca/Zorzal/0${id}.mp3`, ext: 'mp3', size, kbps: 320, duration: 100, grade: 'B', kind: 'musica', tagged: true, artist: 'Zorzal Fantasma', title: 'Copia', playlists: [] })
   guardarRepetidos(db, [
-    { level: 'exacto', label: 'Mismo archivo', why: '', items: [item(3, 5e6), item(4, 5e6)], keep: 3, similarity: 1, warning: null },
+    { level: 'exact', label: 'Mismo archivo', why: '', items: [item(3, 5e6), item(4, 5e6)], keep: 3, similarity: 1, warning: null },
     { level: 'probable', label: 'Por el nombre', why: '', items: [item(1, 30e6), item(2, 8e6)], keep: null, similarity: 0.8, warning: null },
   ] as unknown as DupGroup[])
   db.close()

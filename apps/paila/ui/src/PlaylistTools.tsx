@@ -100,7 +100,7 @@ export function ExportModal({ node, onClose }: { node: PlaylistNode; onClose: ()
           )}
           {job && <JobPanel job={job} unit={T.temas} onDismiss={() => window.paila.dismissJob('export')} />}
           <div className="row">
-            <ConfirmarBoton disabled={running || !plan || !plan.items.length || noRoom} onSi={run} deshacer="copias" pregunta={T.copiarPreg(plan?.items.length ?? 0, opts.dest)}>{running ? T.copiando : T.copiarN(plan?.items.length ?? 0)}</ConfirmarBoton>
+            <ConfirmarBoton disabled={running || !plan || !plan.items.length || noRoom} onSi={run} deshacer="copias" pregunta={plan ? T.copiarPreg(plan.items.length, opts.dest) : ''}>{running ? T.copiando : T.copiarN(plan ? plan.items.length : 0)}</ConfirmarBoton>
             {job?.running && <Boton variant="ghost" disabled={job.cancelling} onClick={() => window.paila.cancelJob('export')}>{T.cancelar}</Boton>}
             {noRoom && <span className="doubt small">{T.noAlcanza}</span>}
           </div>
@@ -188,7 +188,8 @@ export function CleanModal({ node, onClose, onDone }: { node: PlaylistNode; onCl
   const [prev, setPrev] = useState<CleanPreview | null>(null)
   const [withMissing, setWithMissing] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
-  const [batch, setBatch] = useState(false)
+  // el número de esta limpieza: «Deshacer» deshace esa, no el último cambio de listas (E121)
+  const [batch, setBatch] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => { window.paila.previewCleanPlaylist(node.id).then(setPrev).catch((e) => setMsg(clean(e))) }, [node.id])
   const dups = prev ? prev.groups.flatMap((g) => g.drop) : []
@@ -198,16 +199,21 @@ export function CleanModal({ node, onClose, onDone }: { node: PlaylistNode; onCl
     try {
       const r = await window.paila.cleanPlaylist(node.id, todo.map((t) => t.id))
       setMsg(T.limpiada(r.removed))
-      setBatch(r.batchId != null); setPrev(null); onDone()
+      setBatch(r.batchId); setPrev(null); onDone()
     } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
   }
   const undo = async () => {
+    if (batch == null) return
     setBusy(true)
     try {
-      const last = (await window.paila.history()).find((h) => h.kind === 'listas' && !h.undone)
-      if (last) await window.paila.historyUndo('listas', last.id)
-      setMsg(T.limpiadaUndo); setBatch(false); onDone()
-    } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
+      const r = await window.paila.historyUndo('listas', batch)
+      setMsg(T.limpiadaUndo(r.done)); setBatch(null); onDone()
+    } catch (e) {
+      setMsg(clean(e))
+      // si ya se había deshecho (desde el Historial), no queda nada para deshacer: el botón se va. Con otra falla queda, para probar de nuevo
+      const h = await window.paila.history().catch(() => [])
+      if (h.some((x) => x.kind === 'listas' && x.id === batch && x.undone)) setBatch(null)
+    } finally { setBusy(false) }
   }
   return (
     <Ventana onClose={onClose} className="rep-modal">
@@ -233,7 +239,7 @@ export function CleanModal({ node, onClose, onDone }: { node: PlaylistNode; onCl
         <div className="muted small" style={{ maxHeight: 120, overflow: 'auto' }}>{prev.missing.map((m) => <div key={m.id} title={m.rel}>{base(m.rel)}</div>)}</div>
       </>)}
       {prev && todo.length > 0 && <div className="actionrow"><Boton disabled={busy} onClick={apply}>{T.sacarN(todo.length)}</Boton><span className="muted small">{T.seDeshace}</span></div>}
-      {batch && <div className="row"><Boton variant="ghost" disabled={busy} onClick={undo}>{T.deshacer}</Boton></div>}
+      {batch != null && <div className="row"><Boton variant="ghost" disabled={busy} onClick={undo}>{T.deshacer}</Boton></div>}
     </Ventana>
   )
 }

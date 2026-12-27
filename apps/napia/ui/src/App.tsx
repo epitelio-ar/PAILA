@@ -135,7 +135,7 @@ export default function App() {
 
   return (
     <div className="napia">
-      <BarraLateral seccion={vista} onSeccion={irA} onInicio={irAlInicio} bajada={estadoBajada(tanda, status)} historial={historial.length}
+      <BarraLateral seccion={vista} onSeccion={irA} onInicio={irAlInicio} bajada={estadoBajada(tanda, status, historial)} historial={historial.length}
         compartiendo={!!compartir?.carpeta && compartir.existe && compartir.conectada !== false} onAbrirPaila={openPaila}
         pie={<>{paila && <span className="muted small">{paila}</span>}{anotar && <Anotar vista={vista} />}</>} />
       <main ref={principal} className="napia-main" data-vista={vista}>
@@ -148,7 +148,7 @@ export default function App() {
         {vista === 'bajando' && (
           <Bajando tanda={tanda} onTanda={setTanda} options={options} onDestino={setDestino} onIr={irA}
             ready={ready} info={info} status={status} onStatus={setStatus} onOpenPaila={openPaila} onVerEnPaila={verEnPaila} onRefresh={refresh} puerto={puerto} onProbarPuerto={probarPuerto} onFirewall={onFirewall} destino={destino}
-            onReintentar={setReintentar} onHistorial={() => irA('historial')} onCuenta={() => setCuenta(true)} />
+            onReintentar={setReintentar} historial={historial} onHistorial={() => irA('historial')} onCuenta={() => setCuenta(true)} />
         )}
         {vista === 'historial' && <Historial items={historial} onCambio={setHistorial} onVerEnPaila={verEnPaila} onReintentar={setReintentar} tanda={tanda} running={running} onSeguir={seguir} onVerRastro={verRastro} />}
         {vista === 'compartir' && <Compartir bajando={running} onCambio={setCompartir} />}

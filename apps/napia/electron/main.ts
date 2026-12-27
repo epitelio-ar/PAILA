@@ -21,6 +21,7 @@ import { mirarVentana } from '@paila/core/prueba-espia'
 import { mostrarCuandoEste } from '@paila/core/ventana'
 import { fijarAgente } from '@paila/core/online/agente'
 import { prepararSegundoPlano } from './segundo-plano'
+import { atenderElDock, ponerMenuDock } from './abrir-paila'
 import { cuentaNoAbrio } from './cuenta'
 import { registrarActualizaciones } from './actualizar'
 
@@ -159,6 +160,7 @@ else {
     servirImagenes()
     // el menú de arriba (Archivo, Edición, Ver, Ayuda: menu.ts), en el idioma de PAILA (lo pone ajustes.ts al arrancar).
     // Lo que es de la pantalla (abrir una lista, Historial, la cuenta) se lo pasa a la ventana.
+    ponerMenuDock()
     Menu.setApplicationMenu(Menu.buildFromTemplate(menuNapia({
       mac: process.platform === 'darwin', desarrollo: !app.isPackaged,
       enviar: (a) => { if (!win) return; if (win.isMinimized()) win.restore(); win.webContents.send('napia:menu', a) },
@@ -176,6 +178,8 @@ else {
     }
     crearVentana(cerrarCarga)
   })
+
+  atenderElDock(() => win) // en Mac: tocar PAILA con NAPIA abierta le llega a NAPIA
 
   // cerró la última ventana: si se comparte, NAPIA sigue en la bandeja (sin bajar nada); si no, se cierra todo como siempre
   app.on('window-all-closed', () => { if (!snapshot && segundo.alCerrarVentana() === 'bandeja') return; void napia.cancel().finally(() => app.quit()) })

@@ -1,0 +1,46 @@
+/* Una lista de temas (Biblioteca.tsx): la cabecera de Temas y de una playlist, el «⋯» de la tabla y el interruptor. */
+.pagina-lista { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.lista-cab { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 20px; margin: 0 0 var(--sp-3); }
+.lista-cab-txt { flex: 1 1 260px; min-width: 0; }
+.lista-cab :is(h2, .lista-nombre) { margin: 0; font-size: 34px; line-height: 1.1; }
+.lista-sub { margin-top: 4px; min-height: 1.4em; font-family: var(--font); }
+.lista-cab-der { display: flex; align-items: center; gap: 14px; max-width: 100%; }
+/* el nombre de una playlist: se lee como un título y se toca para cambiarlo */
+input.titulo.lista-nombre.lista-nombre { display: block; field-sizing: content; max-width: 100%; min-width: 3ch; padding: 0; border: 0; border-bottom: 2px dashed transparent; border-radius: 0; background: none; box-shadow: none; color: var(--crema); text-overflow: ellipsis; }
+input.titulo.lista-nombre.lista-nombre:hover { border-bottom-color: var(--borde-fuerte); }
+input.titulo.lista-nombre.lista-nombre:focus { outline: none; border-bottom: 2px solid var(--acento); }
+.lista-donde { margin: 0 0 var(--sp-2); }
+.lista-donde .link { margin-left: 6px; }
+.pagina-lista .pl-rules { margin: 0 0 var(--sp-3); }
+.pagina-lista .pl-borrar { padding: 0; }
+
+/* el interruptor (Vista de DJ) */
+.interr { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--texto); font: inherit; font-weight: var(--fw-fuerte); white-space: nowrap; cursor: pointer; }
+.interr i { position: relative; flex: none; width: 38px; height: 21px; border: 2px solid #000; border-radius: 99px; background: var(--superficie-3); transition: background var(--mov-rapido); }
+.interr i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--texto-suave); transition: left var(--mov-rapido); }
+.interr[aria-checked="true"] i { background: var(--acento); }
+.interr[aria-checked="true"] i::after { left: 19px; background: #000; }
+
+/* el «⋯»: lo que se hace, y abajo cómo se ve la tabla */
+.menu-tabla { left: auto; right: 0; width: 330px; padding: 6px; }
+.menu-tabla hr { width: 100%; margin: 6px 0; border: 0; border-top: 1px solid var(--borde); }
+.menu-tabla > button:disabled { opacity: .5; cursor: default; }
+.menu-tabla > .interr { padding: 7px 10px; }
+.menu-tabla label { display: flex; align-items: center; gap: 6px; min-height: 26px; font-size: var(--fs-sm); }
+.guardar-vista { flex-wrap: nowrap; gap: 6px; padding: 4px 10px; }
+.guardar-vista input { flex: 1; min-width: 0; }
+.ver-solo { padding: 0 10px; white-space: nowrap; }
+.ver-solo select { flex: 1; min-width: 0; }
+.ver-tabla { display: grid; gap: 6px; padding: 4px 10px; }
+.ver-densidad { flex-wrap: nowrap; gap: 6px; }
+.ver-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+
+/* la tabla: el número de cada renglón es el play al pasar por encima; el que suena va en naranja */
+.pagina-lista .table { margin: 0 calc(-1 * var(--sp-3)) 0 0; }
+.tr .pd-n { justify-self: center; }
+.dens-compacta .pd-n { width: 22px; height: 22px; }
+.tr.suena :is(.t1, .ir-a, .from-name) { color: var(--acento); }
+.tr .fmt { font-size: 12.5px; }
+
+/* ventana baja: menos aire y título más chico */
+@media (max-height: 640px) { :root:not([data-cabina]) .lista-cab { margin-bottom: var(--sp-2); } :root:not([data-cabina]) .lista-cab :is(h2, .lista-nombre) { font-size: 26px; } }

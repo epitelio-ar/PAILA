@@ -3,6 +3,7 @@
 import path from 'node:path'
 import { pedido } from '../pedidos'
 import { Estado } from '@paila/core/estado'
+import { TRABAJOS_LIVIANOS } from '@paila/core/analisis-solo'
 import { fuentesActivas, SIN_CLAVES } from '@paila/core/official-run'
 import { EstadoHilo } from '@paila/core/estado-hilo'
 import { Hilo } from '@paila/core/hilo'
@@ -26,6 +27,7 @@ export function registerEstado(c: Ctx): Estado {
     onCambio: () => c.win()?.webContents.send('estado:cambio'),
     // con el análisis corriendo, la ventana lo pide con cada tema: contar todo cada vez dejaba PAILA clavada (05/12)
     respiro: 30_000,
+    trabajando: () => c.lib.status.running || c.jobs.list().some((j) => j.running && TRABAJOS_LIVIANOS.has(j.kind)),
     pesadas: () => hilo.contar(base()),
     fuentes,
     buscarRepetidos: () => dups.correr(base()),

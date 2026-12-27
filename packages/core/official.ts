@@ -10,6 +10,7 @@
 // - el feat. queda en el artista, como lo arma PAILA; "Various Artists" nunca es el artista de un tema;
 // - lo dudoso (una sola fuente con un nombre parecido, fuentes que no coinciden, sin duración) nunca se aplica solo: va a
 //   "para mirar a mano".
+import { conMisAcentos, dropsMarks, transferMarks } from './acentos'
 import { artistParts, isSeparator } from './artists'
 import { fold, loose, stylized } from './names'
 import { SOURCE_LABEL, type Source } from './online/http'
@@ -76,33 +77,6 @@ export function titleMatch(t: string, official: string, prefijo = false): TitleM
   return null
 }
 
-const clusters = (s: string) => s.normalize('NFD').match(/\P{M}\p{M}*/gu) ?? []
-/**
- * Pone los acentos de `official` sobre el texto del usuario, respetando sus mayúsculas: "SE QUE NO SE" + "Sé que no sé"
- * → "SÉ QUE NO SÉ". null si no se pueden alinear letra por letra (cambian signos o letras).
- */
-export function transferMarks(mine: string, official: string): string | null {
-  const a = clusters(mine), b = clusters(official)
-  if (a.length !== b.length) return null
-  let out = ''
-  for (let i = 0; i < a.length; i++) {
-    if (a[i][0].toLowerCase() !== b[i][0].toLowerCase()) return null
-    out += a[i][0] + b[i].slice(1)
-  }
-  return out.normalize('NFC')
-}
-
-/**
- * ¿El oficial le saca acentos o tildes al nombre del usuario? Muchas bases los pierden ("Eladio Carrion", "Como le Digo",
- * "INVOKER"): PAILA solo agrega acentos, nunca los saca.
- */
-export function dropsMarks(mine: string, official: string): boolean {
-  const a = clusters(mine), b = clusters(official)
-  if (a.length === b.length && a.every((x, i) => x[0].toLowerCase() === b[i][0].toLowerCase())) return a.some((x, i) => x.length > 1 && b[i].length === 1)
-  const marks = (s: string) => (s.normalize('NFD').match(/\p{M}/gu) ?? []).length
-  return marks(official) < marks(mine)
-}
-
 /** El texto oficial con el estilo de mayúsculas del usuario (todo en mayúsculas, o cada palabra con mayúscula). */
 function restyle(mine: string, official: string, onlyNewWords = false): string {
   if (/\p{L}/u.test(mine) && mine === mine.toUpperCase()) return official.toUpperCase()
@@ -120,10 +94,10 @@ export function completeCut(mine: string, official: string, asOfficial = false):
   let rest = restAfter(mine, o)
   const open = (mine.match(/[([]/g) ?? []).length - (mine.match(/[)\]]/g) ?? []).length
   if (open <= 0) rest = rest.replace(/\s*[([].*$/, '')
-  if (asOfficial) return (o.slice(0, o.length - restAfter(mine, o).length) + rest).replace(/\s+/g, ' ').trim()
+  if (asOfficial) return conMisAcentos(mine, (o.slice(0, o.length - restAfter(mine, o).length) + rest).replace(/\s+/g, ' ').trim())
   rest = restyle(mine, rest, true)
   const joined = (mine.trimEnd() + rest).replace(/\s+/g, ' ').trim()
-  return transferMarks(joined, o) ?? joined // los acentos de la parte que ya estaba ("Corazo" → "Corazón")
+  return conMisAcentos(mine, transferMarks(joined, o) ?? joined) // los acentos de la parte que ya estaba ("Corazo" → "Corazón")
 }
 
 /**

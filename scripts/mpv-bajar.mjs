@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { esElCorrido } from './corrido.mjs'
 
 const raiz = path.resolve(import.meta.dirname, '..')
 export const DESTINO = path.join(raiz, 'apps', 'paila', 'recursos', 'mpv')
@@ -81,4 +82,4 @@ async function main() {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
 }
 
-if (import.meta.filename === path.resolve(process.argv[1] ?? '')) await main().catch((e) => { console.error(e.message); process.exit(1) })
+if (esElCorrido(import.meta.filename, 'mpv-bajar.mjs')) await main().catch((e) => { console.error(e.message); process.exit(1) })

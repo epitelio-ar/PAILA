@@ -13,13 +13,13 @@ export const claveAviso = (a: Aviso) => [a.tipo, a.pantalla, a.variante, a.taman
 
 /**
  * El vigía de "la pantalla que cambia sola" (corre adentro de la ventana, una vez por apertura): anota cada vez que cambia la
- * pantalla abierta (la pestaña de arriba y el renglón marcado de la barra lateral). El recorrido avisa antes de navegar él
+ * pantalla abierta (la solapa de arriba y la parte o el renglón del costado marcados). El recorrido avisa antes de navegar él
  * (`__rec.pedido`); un cambio sin pedido en los segundos anteriores es de la app sola (11/12: al terminar «Buscando nombres
  * oficiales» saltó de Completar desde internet a Arreglar nombres y tags).
  */
 export const VIGIA = `(() => {
   if (window.__rec) return 0
-  const cual = () => (document.querySelector('.pestana.on')?.dataset.seccion ?? '-') + '/' + (document.querySelector('.side-item.on, .side-pie-btn.on')?.dataset.page ?? '-')
+  const cual = () => (document.querySelector('.solapa.on')?.dataset.solapa ?? '-') + '/' + (document.querySelector('.columna .parte.on')?.dataset.parte ?? document.querySelector('.side .on')?.dataset.page ?? '-')
   const r = window.__rec = { cambios: [], pedido: 0, ahora: cual(), cual }
   setInterval(() => { const a = cual(); if (a !== r.ahora) { r.cambios.push({ de: r.ahora, a, at: Date.now(), pedido: Date.now() - r.pedido < 5000 }); r.ahora = a } }, 150)
   return 0
@@ -77,7 +77,7 @@ export const MIRAR = `(() => {
   // los textos que escribe el programa: lo que no está adentro de una fila de temas o de una lista de datos
   const programa = new Set()
   const deDatos = (el) => !!el.closest('.tbody, .tr, [data-id], .job-now, .job-tema, .np-title, .np-artist, .palette')
-  for (const el of document.body.querySelectorAll('button, [role=tab], h1, h2, h3, h4, label, th, .th, legend, summary, .tab, .pestana, .side-label, .side-group-title, p, .small, .muted, .hint')) {
+  for (const el of document.body.querySelectorAll('button, [role=tab], h1, h2, h3, h4, label, th, .th, legend, summary, .tab, .solapa, .side-label, .side-rotulo, .parte-nombre, p, .small, .muted, .hint')) {
     if (!vis(el) || deDatos(el)) continue
     // el texto propio y el de sus hijos sin datos (un <b> con un nombre de tema adentro de una frase no cuenta aparte)
     const t = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ').replace(/\\s+/g, ' ').trim()
@@ -87,7 +87,7 @@ export const MIRAR = `(() => {
     if (!vis(el) || deDatos(el)) continue
     for (const a of ['title', 'placeholder', 'aria-label']) { const t = (el.getAttribute(a) || '').trim(); if (t.length > 3 && !el.classList.contains('ellipsis')) programa.add(t.slice(0, 200)) }
   }
-  const trabajos = [...document.querySelectorAll('.jobs-chip')].map((e) => (e.title || e.innerText).trim().slice(0, 80))
+  const trabajos = [...document.querySelectorAll('.tira-parte:not(.tira-cambios) > .tira-boton')].map((e) => (e.title || e.innerText).trim().slice(0, 80))
   return { cual: window.__rec ? window.__rec.cual() : '', titulo: txt(main.querySelector('h1, h2') || main), muertos, programa: [...programa], trabajos, texto: main.innerText.slice(0, 40000), desplazable: Math.round(main.scrollHeight - main.clientHeight) }
 })()`
 

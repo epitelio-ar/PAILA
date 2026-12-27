@@ -31,7 +31,7 @@ describe('los textos en Mac', () => {
     for (const t of ['Pasar PAILA entero a otra compu, o de Windows a Mac', 'ahí había un signo que Windows no deja usar', 'El Explorador de Windows y algunos reproductores', 'Explorador - Windows (Remix)']) expect(textoSegunSistema(t, true)).toBe(t)
   })
   it('cada frase sigue estando en algún texto: si se reescribe, se cambia también acá', () => {
-    const todo = [...leer('apps'), ...leer('packages')].join('\n').replaceAll("\\'", "'").replaceAll('’', "'")
+    const todo = [...leer('apps'), ...leer('packages')].join('\n').replaceAll("\\'", "'").replaceAll('\\\\', '\\').replaceAll('’', "'")
     expect(FRASES_MAC.map(([win]) => win).filter((win) => !todo.includes(win))).toEqual([])
   })
 })

@@ -12,8 +12,8 @@ import type { Ctx } from '../context'
 const T = textos({
   aviso: { es: 'Aviso, no es un error', en: 'Notice, not an error' },
   sacados: {
-    es: (n: number) => `Ordenar sacó de la lista ${cant(n, 'cambio', 'cambios')} sin tildar porque ${n === 1 ? 'salía' : 'salían'} de una canción de otro artista`,
-    en: (n: number) => `Organize removed ${cant(n, 'unticked change', 'unticked changes')} from the list because ${n === 1 ? 'it' : 'they'} came from a song by another artist`,
+    es: (n: number) => `«Ordenar todo» sacó de la lista ${cant(n, 'cambio', 'cambios')} sin tildar porque ${n === 1 ? 'salía' : 'salían'} de una canción de otro artista`,
+    en: (n: number) => `"Organize everything" removed ${cant(n, 'unticked change', 'unticked changes')} from the list because ${n === 1 ? 'it' : 'they'} came from a song by another artist`,
   },
 })
 

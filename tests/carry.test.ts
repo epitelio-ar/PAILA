@@ -208,7 +208,11 @@ describe('listo para tu servidor', () => {
   })
 
   it('dice qué falta y a dónde ir a arreglarlo', async () => {
+    // el disco de dos temas, con un tercero (desde tres se cuenta como disco); solo en la base y solo acá
+    const cols = (lib.db.prepare('PRAGMA table_info(files)').all() as { name: string }[]).map((c) => c.name).filter((c) => !['id', 'rel_path', 'title', 'track'].includes(c)).join(', ')
+    const tercero = Number(lib.db.prepare(`INSERT INTO files (rel_path, title, track, ${cols}) SELECT replace(rel_path, '.', ' (3).'), 'Tercero', '3', ${cols} FROM files WHERE id = ?`).run(ids.flac).lastInsertRowid)
     const r = await serverCheck(lib.db, { pathOf: (i) => lib.trackPath(i) })
+    lib.db.prepare('DELETE FROM files WHERE id = ?').run(tercero)
     const by = Object.fromEntries(r.issues.map((i) => [i.id, i]))
     expect(r.albums).toBe(1)
     expect(by.artista.count).toBe(1); expect(by.artista.go).toBe('tidy') // x.wav
@@ -216,8 +220,8 @@ describe('listo para tu servidor', () => {
     expect(by.album.count).toBe(3)
     expect(by.tapas).toBeUndefined() // el disco tiene la tapa embebida en el primer tema
     expect(by.pista).toBeUndefined()
-    expect(r.okTracks).toBe(2)
-    expect(r.okEssential).toBe(4) // solo x.wav (sin artista ni título) se vería mal
+    expect(r.okTracks).toBe(3)
+    expect(r.okEssential).toBe(5) // solo x.wav (sin artista ni título) se vería mal
   })
 
   it('la pantalla arma "Ir a …" y el plural con datos (goLabel, goHow, unit), no cortando el texto: igual en inglés', async () => {
@@ -306,12 +310,14 @@ describe('listo para tu servidor: casos de la Música real', () => {
     // un vinilo con las caras como número de pista ("A1", "B1"), en su carpeta de disco
     mk('Rigzz/Tools (Vinyl Only)/Rigzz - A1 g0.mp3', { artist: 'Rigzz', album: 'Tools (Vinyl Only)', title: 'g0', track: 'A1', date: '2021' })
     mk('Rigzz/Tools (Vinyl Only)/Rigzz - B1 e156.mp3', { artist: 'Rigzz', album: 'Tools (Vinyl Only)', title: 'e156', track: 'B1', date: '2021' })
+    mk('Rigzz/Tools (Vinyl Only)/Rigzz - B2 tz.mp3', { artist: 'Rigzz', album: 'Tools (Vinyl Only)', title: 'tz', track: 'B2', date: '2021' })
     // una carpeta-playlist con dos temas del mismo álbum, sin año ni pista (como "VARIETE")
     mk('VARIETE/The Police - Roxanne.mp3', { artist: 'The Police', album: 'Outlandos d\'Amour', title: 'Roxanne' })
     mk('VARIETE/The Police - Message In a Bottle.mp3', { artist: 'The Police', album: 'Outlandos d\'Amour', title: 'Message In a Bottle' })
-    // dos temas de un disco sueltos en la carpeta del artista, con un cover.jpg que no es de ese disco ("LNG/Babasónicos")
+    // tres temas de un disco sueltos en la carpeta del artista, con un cover.jpg que no es de ese disco ("LNG/Babasónicos")
     mk('Babasónicos/Irresponsables.mp3', { artist: 'Babasónicos', album: 'Discutible', title: 'Irresponsables', track: '1', date: '2008' })
     mk('Babasónicos/Pijamas.mp3', { artist: 'Babasónicos', album: 'Discutible', title: 'Pijamas', track: '2', date: '2008' })
+    mk('Babasónicos/Carismático.mp3', { artist: 'Babasónicos', album: 'Discutible', title: 'Carismático', track: '3', date: '2008' })
     mk('Babasónicos/Putita.mp3', { artist: 'Babasónicos', title: 'Putita' })
     execFileSync(ffmpeg, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=green:s=100x100', '-frames:v', '1', path.join(d3, 'M', 'Babasónicos', 'cover.jpg')])
     for (const [a, t] of [['Soda Stereo', 'Té para tres'], ['Virus', 'Wadu Wadu'], ['Sumo', 'Mañana en el Abasto']]) mk(`VARIETE/${a} - ${t}.mp3`, { artist: a, title: t })
@@ -327,7 +333,7 @@ describe('listo para tu servidor: casos de la Música real', () => {
     expect(by.pista).toBeUndefined()
     expect(by.anio).toBeUndefined()
     expect(r.albums).toBe(2) // el vinilo y Discutible; los dos de The Police no son un disco
-    expect(by.carpetas.count).toBe(7) // la carpeta-playlist y los dos de Discutible (sin su carpeta de disco)
+    expect(by.carpetas.count).toBe(8) // la carpeta-playlist y los tres de Discutible (sin su carpeta de disco)
     expect(by.tapas.examples).toEqual(['Babasónicos/ (Discutible)', 'Rigzz/Tools (Vinyl Only)/ (Tools (Vinyl Only))'])
   })
 })

@@ -5,7 +5,7 @@ const banda = (f: number) => { const a = new Uint8Array(n); for (let i = 0; i < 
 const tres = { porSeg, total: banda(13), graves: banda(29), medios: banda(7), agudos: banda(3) }
 const una = { porSeg, total: banda(13), graves: banda(29) }
 const gs = Array.from({ length: seg * 2 }, (_, i) => ({ t: i * 0.5, n: i % 4 === 0 ? 1 : 2, compas: Math.floor(i / 4) + 1 })) as never[]
-const p = { acento: [255, 154, 60] as [number, number, number], crema: [246, 234, 211] as [number, number, number], fondo: '#0e1013' }
+const p = { acento: [255, 138, 31] as [number, number, number], crema: [251, 239, 216] as [number, number, number], fondo: '#0e1013' }
 function lienzo(w: number, h: number) { const c = document.createElement('canvas'); c.style.width = w + 'px'; c.style.height = h + 'px'; document.body.appendChild(c); return c }
 async function medir(nombre: string, f: (i: number) => void, _cv: HTMLCanvasElement) {
   // cuadros de verdad: cuánto tarda el JS de cada cuadro y cada cuánto llega el siguiente

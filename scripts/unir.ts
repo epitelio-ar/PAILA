@@ -22,6 +22,7 @@ import { archivoVerificados, avisoYaPaso, buscarVerificado, claveDe, envClave, l
 import { recalcular } from './pendientes'
 import { instalarDriver, resolverEnCurso } from './pendientes-unir'
 import { duracion, quienSoy } from './turnos.mjs'
+import { esElCorrido } from './corrido.mjs'
 
 type Git = (...a: string[]) => string
 const gitEn = (cwd: string): Git => (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', maxBuffer: 64 << 20, timeout: 300_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim()
@@ -159,4 +160,4 @@ async function main() {
   console.log(`\n${verif}. ${o.base} está lista para avanzar sin choques (fast-forward), en la carpeta que la tiene abierta:\n  git merge --ff-only ${rama}\n(o npm run unir con --avanzar). No se subió nada a GitHub.`)
 }
 
-if (process.argv[1] && /unir(-\d+)?\.m?[jt]s$/.test(process.argv[1]) && !/pendientes/.test(process.argv[1])) await main()
+if (esElCorrido(import.meta.filename, 'unir.ts')) await main()

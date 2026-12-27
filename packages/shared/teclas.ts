@@ -43,6 +43,10 @@ export const FRASES_MAC: [string, string][] = [
   ['cuando Windows arranca NAPIA', 'cuando la Mac arranca NAPIA'], ['as Windows starts NAPIA', 'as the Mac starts NAPIA'],
   [': Windows no deja escribir en', ': la Mac no deja escribir en'], [": Windows won't allow writing", ": the Mac won't allow writing"],
   ['el ícono de la bandeja', 'el ícono de la barra de menú'], ['the tray icon', 'the menu bar icon'],
+  ['NAPIA sigue al lado del reloj', 'NAPIA sigue en la barra de menú'], ['NAPIA stays next to the clock', 'NAPIA stays in the menu bar'],
+  ['como un ícono junto al reloj', 'como un ícono en la barra de menú'], ['as an icon next to the clock', 'as an icon in the menu bar'],
+  ['recursos\\sockseek\\AVISO.txt', 'recursos/sockseek/AVISO.txt'],
+  ['(sigue junto al reloj)', '(sigue en la barra de menú)'], ["(it's still next to the clock)", "(it's still in the menu bar)"],
   ['ocultos o de sistema en Windows', 'ocultos'], ['Files marked hidden or system in Windows', 'Hidden files'],
   // lo que en Mac además es distinto: los restos del sistema, el diagnóstico y el Android por cable (core/mtp.ts es solo de Windows)
   ['que arma Windows solo', 'que arma el sistema solo'], ['Windows makes on its own', 'the system makes on its own'],

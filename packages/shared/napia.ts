@@ -136,7 +136,7 @@ export interface NapiaList {
   /** `reemplaza`: la copia que ya tenés y se quiere cambiar por una mejor (solo desde la lista «Faltan o suenan mal»). */
   /** `otraVersion`: en la lista «Faltan o suenan mal» dijiste que la copia parecida "No es" (otra versión): no se saltea aunque se parezca. */
   tracks: { artist: string; title: string; album: string | null; duration: number | null; reemplaza?: CopiaTuya | null; otraVersion?: boolean
-    /** Solo en las rondas de la otra vuelta: el tema como se pidió (las rondas siguientes parten de ahí, no de la búsqueda simplificada). */
+    /** Se busca con otro nombre (las rondas de la otra vuelta, «Buscar de otra forma»): el tema como se pidió (las rondas siguientes parten de ahí, no de la búsqueda simplificada). */
     origen?: { artist: string; title: string } }[]
   skipped: string[]
   /** Un disco entero ("Un disco"): primero se busca la carpeta entera de una persona. */

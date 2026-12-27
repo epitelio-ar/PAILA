@@ -1,4 +1,4 @@
-// Configuración → Respaldos (motor único; core/ops/backup.ts): antes de cambiar lo de adentro de archivos de tu Música, PAILA
+// Configuración → Tu música (motor único; core/ops/backup.ts): antes de cambiar lo de adentro de archivos de tu Música, PAILA
 // guarda lo que cambia de cada uno (respaldo liviano). Acá se ve dónde van, cuáles hay y cuánto ocupan; se mandan a mano a la
 // papelera de PAILA (uno por uno o "Borrar respaldos viejos") y desde ahí se recuperan hasta vaciarla: PAILA nunca lo hace sola.
 import { useEffect, useState } from 'react'

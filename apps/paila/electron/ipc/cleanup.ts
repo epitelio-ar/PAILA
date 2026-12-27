@@ -13,7 +13,7 @@ import { Hilo } from '@paila/core/hilo'
 import type { PapeleraJob } from '@paila/core/papeleraworker'
 import { registerEstado } from './estado'
 import { guardarRepetidos, repetidosAlDia } from '@paila/core/repetidos-guardados'
-import { quietosPorPares } from '@paila/core/revision-armar'
+import { comoCuentaCarpetas } from '@paila/core/carpetas-cuenta'
 import type { OrganizeOptions, TrashSummary, TrashUsage } from '@paila/shared/types'
 import { cant, idioma, textos } from '@paila/shared/idioma'
 
@@ -45,7 +45,7 @@ export function registerCleanup(c: Ctx) {
     (h) => lib.ops.read(T.buscandoDup, async () => {
       const g = await findDuplicates(lib.db, (id) => lib.trackPath(id), (msg, done, total) => h.update({ current: msg, ...(done != null ? { done, total } : {}) }), h.cancelled, { raiz })
       h.update({ done: 0, total: 0, current: '' }) // que la barra no quede en "0 de N" al terminar
-      estado.recordarRepetidos(g); guardarRepetidos(lib.db, g) // quedan en la base: salís y volvés, y siguen ahí
+      estado.recordarRepetidos(g); guardarRepetidos(lib.db, g, raiz != null) // quedan en la base: salís y volvés, y siguen ahí
       return g
     }, h),
     // lo mismo que muestra la pantalla (sin lo que marcaste "No son repetidos" ni lo que ya no está): antes decía "2 grupos y 209
@@ -87,9 +87,8 @@ export function registerCleanup(c: Ctx) {
   // (core/organizer-futuro.ts). Lo que mueve se suma a la lista única y se aplica con todo lo demás (ipc/aplicar.ts).
   // en un hilo aparte: con 5.000 temas tarda ~1 s y trababa la ventana al abrir Organizar (08/12)
   const planes = planEnHilo(c)
-  // sin los temas de un «¿son el mismo?» sin contestar, que al aplicar no se mueven (como Ordenar y el Inicio). Y sobre cómo van a
-  // quedar los temas con lo que la barra de arriba va a aplicar: los nombres que Ordenar armó sola no cuentan (revisión de E200)
-  pedido('org:plan', (_e, o: OrganizeOptions) => planes(o, 'elegido', quietosPorPares(lib.db)))
+  // con lo mismo que cuentan el Inicio y la columna de Arreglar (core/carpetas-cuenta.ts)
+  pedido('org:plan', (_e, o: OrganizeOptions) => planes(o, ...comoCuentaCarpetas(lib.db)))
   pedido('org:batches', () => organizer.batches())
   pedido('org:undo', (_e, id: number) => c.withPaused(() => organizer.undo(id)))
 

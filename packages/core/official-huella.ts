@@ -28,17 +28,6 @@ export const parecido = (a: string, b: string) => {
   const x = loose(a), y = loose(b)
   return x && y ? 1 - distancia(x, y) / Math.max(x.length, y.length) : 0
 }
-const sinAcento = (c: string) => c.normalize('NFD').replace(/\p{M}/gu, '')
-/**
- * ¿La forma de la fuente le cambia un acento a lo que el tema ya escribe? Agregar uno donde no había está bien («Aqui» → «aquí»);
- * moverlo o sacarlo, no: «AUTOMÁTICO» → «Autómatico» (corrida del 15/12: la fuente lo escribe mal). Entonces va para mirar.
- */
-export function cambiaAcentos(propio: string, fuente: string): boolean {
-  const a = [...propio.normalize('NFC').toLowerCase()], b = [...fuente.normalize('NFC').toLowerCase()]
-  const i = a.map(sinAcento).join('').indexOf(b.map(sinAcento).join(''))
-  return i >= 0 && a.slice(i, i + b.length).some((c, k) => c !== sinAcento(c) && c !== b[k])
-}
-
 /** Desde cuánto parecido un título es el mismo mal escrito («Hawai»/«Hawaii» 0,83; «El Bombón»/«Bombón» 0,75). */
 export const ESCRITO_MIN = 0.75
 
@@ -49,13 +38,13 @@ export const ESCRITO_MIN = 0.75
 export function corregirPorHuella(t: { artist: string; title: string }, g: { artist: string; title: string }): { por: PorHuella; found: Found[] } | null {
   const artista = !!relate(t.artist, g.artist), titulo = !!titleMatch(t.title, g.title)
   if (artista && titulo) return null
-  const ambos = (por: 'cambiados' | 'adentro', propio: string) => { const conf: Found['conf'] = cambiaAcentos(propio, bareTitle(g.title)) ? 'media' : 'alta'; return { por, found: [
-    ...(loose(t.artist) !== loose(g.artist) ? [{ field: 'artist' as const, to: g.artist, conf, why: T[por], sources: ['acoustid' as const] }] : []),
-    ...(loose(t.title) !== loose(g.title) ? [{ field: 'title' as const, to: bareTitle(g.title), conf, why: T[por], sources: ['acoustid' as const] }] : []),
-  ] } }
-  if (relate(t.title, g.artist) && titleMatch(t.artist, g.title)) return ambos('cambiados', t.artist)
+  const ambos = (por: 'cambiados' | 'adentro') => ({ por, found: [
+    ...(loose(t.artist) !== loose(g.artist) ? [{ field: 'artist' as const, to: g.artist, conf: 'alta' as const, why: T[por], sources: ['acoustid' as const] }] : []),
+    ...(loose(t.title) !== loose(g.title) ? [{ field: 'title' as const, to: bareTitle(g.title), conf: 'alta' as const, why: T[por], sources: ['acoustid' as const] }] : []),
+  ] })
+  if (relate(t.title, g.artist) && titleMatch(t.artist, g.title)) return ambos('cambiados')
   const lt = loose(t.title)
-  if (!artista && lt.includes(loose(g.artist)) && lt.includes(loose(bareTitle(g.title)))) return ambos('adentro', t.title)
+  if (!artista && lt.includes(loose(g.artist)) && lt.includes(loose(bareTitle(g.title)))) return ambos('adentro')
   if (artista && parecido(t.title, bareTitle(g.title)) >= ESCRITO_MIN) {
     return { por: 'escrito', found: [{ field: 'title', to: bareTitle(g.title), conf: 'media', why: T.escrito(bareTitle(g.title)), sources: ['acoustid'] }] }
   }

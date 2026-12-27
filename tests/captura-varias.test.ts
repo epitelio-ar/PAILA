@@ -112,7 +112,7 @@ describe('varias fotos en una apertura', () => {
       const document = {
         head: { insertAdjacentHTML: () => {} },
         querySelector: (s: string) => (s === '.palette input' ? new Entrada() : s === '.palette .cmd' ? comandos[0] ?? null : null),
-        querySelectorAll: (s: string) => (s.startsWith('.side-item') ? barra : s === '.palette .cmd' ? comandos : s === 'label' ? casillas : s === `${hay.dentro} label` ? casillas.slice(1) : []),
+        querySelectorAll: (s: string) => (s.includes('.side-item') ? barra : s === '.palette .cmd' ? comandos : s === 'label' ? casillas : s === `${hay.dentro} label` ? casillas.slice(1) : []),
       }
       const nada = class {}
       await new Function('document', 'window', 'HTMLInputElement', 'KeyboardEvent', 'Event', 'setTimeout', `return ${guion(o)}`)(document, { dispatchEvent: () => {} }, Entrada, nada, nada, (f: () => void) => { queueMicrotask(f) })

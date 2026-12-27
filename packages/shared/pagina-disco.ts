@@ -1,21 +1,23 @@
 // La pantalla de un disco y la de un artista (el autor, 16/12: «al cliquear un disco por qué no va AL disco en vez de buscarlo»;
-// 18/12 eligió «disco + artista a medias»). Sin React y sin la base: de los temas (los de la búsqueda exacta `disco:"…"` o
-// `artista:"…"`, orden-discos.ts) arma lo que se muestra. Un disco: sus temas en orden (CD 1, CD 2…), año, género, duración, la
-// nota y las pistas que faltan. Un artista: sus discos por año y sus temas sueltos (sin disco, en compilados o de discos de los que
-// tenés uno o dos temas).
+// 18/12 eligió «disco + artista a medias»). Sin React y sin la base: de los temas de un disco (cuáles son lo dice discos.ts) arma lo
+// que se muestra: en orden (CD 1, CD 2…), con año, género, duración, formato, la nota y las pistas que faltan.
 import type { Grade, Track } from './types'
-import { display, folder } from './trackinfo'
-import { albumDisc, claveDisco, compararEnDisco, discParent, lugarEnDisco } from './orden-discos'
-import { claveArtista } from './claves-disco'
+import { display, format, formatoYKbps } from './trackinfo'
+import { albumDisc, enOrdenDeDisco, lugarDeTema } from './orden-discos'
+import { masComun } from './claves-disco'
+import { generos } from './generos'
 
 export interface Disco {
-  /** Lo que identifica al disco en la lista del artista. */
-  clave: string
   titulo: string
   artista: string | null
   anio: string | null
-  genero: string | null
+  /** Sus géneros, el principal primero (el tag que más se repite entre sus temas, separado). */
+  generos: string[]
   temas: Track[]
+  /** El CD de cada tema, en el mismo orden. */
+  cds: number[]
+  /** «MP3 192»; con varios, del que más hay al que menos: «MP3, FLAC». */
+  formato: string
   /** Segundos, sumando los que se saben. */
   duracion: number
   /** El tema del que se toma la tapa (el primero). */
@@ -28,26 +30,17 @@ export interface Disco {
 
 const ORDEN_NOTA: Grade[] = ['F', 'D', 'C', 'B', 'A', 'A+']
 
-/** El valor que más se repite (vacíos aparte); empatados, el primero que apareció. */
-function masComun(xs: (string | null | undefined)[]): string | null {
-  const c = new Map<string, number>()
-  let mejor: string | null = null, max = 0
-  for (const x of xs) { const v = x?.trim(); if (!v) continue; const n = (c.get(v) ?? 0) + 1; c.set(v, n); if (n > max) { max = n; mejor = v } }
-  return mejor
-}
-
 /** El total de pistas que dice el tag («03/12» = 12), si lo dice. */
 const totalDelTag = (track: string | null) => { const m = track?.match(/\/\s*0*(\d{1,3})\s*$/); return m ? Number(m[1]) : null }
 
 /** Las pistas que faltan: por cada CD, los huecos entre 1 y la última (o el total del tag, si es mayor). Solo si son pocas. */
-function pistasQueFaltan(temas: Track[]): string[] {
+function pistasQueFaltan(temas: Track[], cds: number[]): string[] {
   const porCd = new Map<number, { hay: Set<number>; hasta: number }>()
-  for (const t of temas) {
-    const l = lugarEnDisco(t.track, t.rel.slice(t.rel.lastIndexOf('/') + 1))
-    if (!l || l.n >= 100) continue // sin número, o lado de vinilo (A1, B2): no se adivina
-    const cd = l.disc ?? (t.album ? albumDisc(t.album).disc : null) ?? 1
+  for (const [i, t] of temas.entries()) {
+    const { n } = lugarDeTema(t), cd = cds[i]
+    if (n == null || n >= 100) continue // sin número, o lado de vinilo (A1, B2): no se adivina
     const x = porCd.get(cd) ?? { hay: new Set<number>(), hasta: 0 }
-    x.hay.add(l.n); x.hasta = Math.max(x.hasta, l.n, totalDelTag(t.track) ?? 0)
+    x.hay.add(n); x.hasta = Math.max(x.hasta, n, totalDelTag(t.track) ?? 0)
     porCd.set(cd, x)
   }
   const out: string[] = []
@@ -59,49 +52,30 @@ function pistasQueFaltan(temas: Track[]): string[] {
   return out.length > Math.max(3, temas.length) ? [] : out
 }
 
-/** El resumen de un disco a partir de sus temas (en cualquier orden). */
-export function resumenDisco(temas: readonly Track[], clave = ''): Disco {
-  const orden = [...temas].sort(compararEnDisco)
+/** Los formatos de un disco. Los kbps van solo si todos los de ese formato tienen los mismos. */
+function formatos(temas: Track[]): string {
+  const m = new Map<string, Track[]>()
+  for (const t of temas) { const f = format(t); m.set(f, [...(m.get(f) ?? []), t]) }
+  return [...m].sort((a, b) => b[1].length - a[1].length).map(([f, ts]) => (new Set(ts.map((t) => t.kbps)).size === 1 ? formatoYKbps(ts[0]) : f)).join(', ')
+}
+
+/** El resumen de un disco a partir de sus temas (en cualquier orden), con su nombre y sus CD si no son los de los tags (`Grupo`, discos.ts). */
+export function resumenDisco(temas: readonly Track[], propio: { nombre?: string; cds?: ReadonlyMap<number, number> } = {}): Disco {
+  const { temas: orden, cds } = enOrdenDeDisco(temas, propio.cds)
   const notas = orden.map((t) => t.grade).filter((g): g is Grade => !!g)
   const peor = notas.length ? ORDEN_NOTA.find((g) => notas.includes(g))! : null
-  const titulo = masComun(orden.map((t) => (t.album ? albumDisc(t.album).base : null))) ?? ''
+  const titulo = propio.nombre ?? masComun(orden.map((t) => (t.album ? albumDisc(t.album).base : null))) ?? ''
   return {
-    clave, titulo,
+    titulo,
     artista: masComun(orden.map((t) => t.albumArtist)) ?? masComun(orden.map((t) => display(t).artist)),
     anio: masComun(orden.map((t) => t.year?.trim().slice(0, 4))),
-    genero: masComun(orden.map((t) => t.genre)),
+    generos: generos(masComun(orden.map((t) => t.genre))),
     temas: orden,
+    cds,
+    formato: formatos(orden),
     duracion: orden.reduce((s, t) => s + (t.duration ?? 0), 0),
     tapaId: orden[0]?.id ?? null,
     nota: peor ? { grade: peor, cuantos: notas.filter((g) => g === peor).length } : null,
-    faltan: pistasQueFaltan(orden),
+    faltan: pistasQueFaltan(orden, cds),
   }
-}
-
-/** Desde cuántos temas un disco del artista va como disco (con tapa); con menos, sus temas van entre los sueltos. */
-export const MINIMO_DISCO = 3
-
-/**
- * Los discos de un artista, por año (los sin año al final), y sus temas sueltos. Un disco es suyo si su artista del disco (o, sin
- * eso, el de la mayoría de sus temas) es él; un compilado donde aparece con un tema, o un disco del que tenés uno o dos temas,
- * suma esos temas a los sueltos.
- */
-export function discosDelArtista(temas: readonly Track[], artista: string): { discos: Disco[]; sueltos: Track[] } {
-  const quien = claveArtista(artista)
-  const grupos = new Map<string, Track[]>(), sueltos: Track[] = []
-  for (const t of temas) {
-    if (!t.album?.trim()) { sueltos.push(t); continue }
-    const k = `${claveDisco(t.album)}\u0000${discParent(folder(t))}`
-    const g = grupos.get(k)
-    if (g) g.push(t); else grupos.set(k, [t])
-  }
-  const discos: Disco[] = []
-  for (const [k, g] of grupos) {
-    const dueno = masComun(g.map((t) => claveArtista(t.albumArtist))) ?? masComun(g.map((t) => claveArtista(display(t).artist)))
-    if (g.length < MINIMO_DISCO || dueno !== quien) { sueltos.push(...g); continue }
-    discos.push(resumenDisco(g, k))
-  }
-  discos.sort((a, b) => (a.anio ?? '9999').localeCompare(b.anio ?? '9999') || a.titulo.localeCompare(b.titulo))
-  sueltos.sort((a, b) => (display(a).title).localeCompare(display(b).title))
-  return { discos, sueltos }
 }

@@ -5,13 +5,15 @@ import { abrir, bajados, guion, hasta, lista } from './napia-entera'
 
 describe('NAPIA se cierra del todo justo cuando estaba parando una lista', () => {
   /** Baja «Larga» (tres temas, de a uno), con «Otra» esperando, y se corta apenas llegó el primero. */
+  let alCortar = 0 // cuántos de «Larga» habían llegado al cortar: con la PC cargada, el segundo a veces alcanza a bajar antes del corte (25/12)
   async function cortar(saltear: boolean) {
     const a = await abrir()
-    guion.env = { FALSO_PAUSA: '700' }
+    guion.env = { FALSO_PAUSA: '1500' }
     a.pide('sumarATanda', lista('Larga', 'Uno', 'Dos', 'Tres')); a.pide('sumarATanda', lista('Otra', 'Cuatro')); a.pide('start')
     await hasta(() => a.estado().counts.bajado === 1)
     const cortando = a.pide<Promise<unknown>>('cancel', saltear)
     await a.napia.cancel(); await cortando
+    alCortar = bajados('Larga').length; expect(alCortar).toBeLessThan(3)
     guion.env = {}
     return abrir()
   }
@@ -24,7 +26,7 @@ describe('NAPIA se cierra del todo justo cuando estaba parando una lista', () =>
   it('la que salteaste tampoco, y las que esperaban siguen', async () => {
     const b = await cortar(true)
     await hasta(() => b.como().join() === 'Otra: terminada')
-    expect(bajados('Larga')).toHaveLength(1)
+    expect(bajados('Larga')).toHaveLength(alCortar)
     await b.napia.cancel()
   }, 40_000)
   it.each([['bajando otra', true], ['sin nada en marcha', false]])('una lista que manda PAILA en ese momento queda guardada y baja la próxima vez (%s)', async (_n, bajando) => {

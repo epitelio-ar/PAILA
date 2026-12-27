@@ -32,7 +32,7 @@ describe('pantalla de carga: cuándo se muestra', () => {
 describe('pantalla de carga: el HTML', () => {
   const img = 'data:image/png;base64,AAAA'
   it('transparente, con el nombre y sin scripts de afuera', () => {
-    const h = htmlDeCarga({ nombre: 'PAILA', color: '#ff9a3c', cuadros: [img, img, img] })
+    const h = htmlDeCarga({ nombre: 'PAILA', color: '#ff8a1f', cuadros: [img, img, img] })
     expect(h).toContain('background:transparent')
     expect(h).toContain('>PAILA<')
     expect(h).not.toMatch(/src="https?:/)
@@ -40,7 +40,7 @@ describe('pantalla de carga: el HTML', () => {
     expect(h).toContain('<script>') // varios cuadros: animación
   })
   it('con un solo dibujo respira con CSS, sin script', () => {
-    const h = htmlDeCarga({ nombre: 'NAPIA', color: '#a78bfa', cuadros: [img] })
+    const h = htmlDeCarga({ nombre: 'NAPIA', color: '#9b6bff', cuadros: [img] })
     expect(h).not.toContain('<script>')
     expect(h).toContain('class="dibujo uno"')
   })

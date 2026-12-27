@@ -23,7 +23,7 @@ import { agente } from '@paila/core/online/agente'
 
 // los avisos, el nombre de la tarea y cómo terminó (los géneros mismos no se traducen)
 const T = textos({
-  faltaClave: { es: 'Hace falta la clave de Discogs (Configuración → Servicios de internet)', en: 'You need the Discogs key (Settings → Internet services)' },
+  faltaClave: { es: 'Hace falta la clave de Discogs (Configuración → Internet)', en: 'You need the Discogs key (Settings → Internet)' },
   buscando: { es: 'Buscando géneros', en: 'Searching for genres' },
   aviso: { es: 'aviso', en: 'warning' },
   hechas: {

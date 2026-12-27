@@ -12,6 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { DESTINO as MODELOS, problemas } from './modelos-beat-this.mjs'
 import { MPV_MAC, prepararMpvMac } from './mpv-mac.mjs'
+import { esElCorrido } from './corrido.mjs'
 
 const raiz = path.resolve(import.meta.dirname, '..')
 const app = path.join(raiz, 'apps', 'paila')
@@ -151,4 +152,4 @@ async function main() {
   }
 }
 
-if (import.meta.filename === path.resolve(process.argv[1] ?? '')) await main().catch((e) => { console.error(e.message); process.exit(1) })
+if (esElCorrido(import.meta.filename, 'armar-mac.mjs')) await main().catch((e) => { console.error(e.message); process.exit(1) })

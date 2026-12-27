@@ -54,15 +54,15 @@ export const ESPERA_MIRAR = 1500
 
 /**
  * Corre la revisión de un archivo y dice cómo salió: `r`, lo que dijo; `noEsMusica`, que por dentro no es música; `fallo`, que no se
- * pudo revisar y por qué, en palabras (si no se llegó al archivo, antes se volvió a mirar).
+ * pudo revisar y por qué, en palabras (si no se llegó al archivo, antes se volvió a mirar), con su `error` (para `queFallo`).
  */
-export async function mirar<R>(revisar: () => Promise<R>, esperaMs = ESPERA_MIRAR): Promise<{ r: R | null; noEsMusica: boolean; fallo: string | null }> {
+export async function mirar<R>(revisar: () => Promise<R>, esperaMs = ESPERA_MIRAR): Promise<{ r: R | null; noEsMusica: boolean; fallo: string | null; error?: unknown }> {
   for (let vez = 1; ; vez++) {
     try { return { r: await revisar(), noEsMusica: false, fallo: null } } catch (e) {
       const msg = String((e as Error)?.message ?? e)
       if (e instanceof NoEsMusica) return { r: null, noEsMusica: true, fallo: null }
       if (vez < VECES_MIRAR && sinAcceso(msg)) { await new Promise((r) => setTimeout(r, esperaMs)); continue }
-      return { r: null, noEsMusica: false, fallo: errorLegible(msg) }
+      return { r: null, noEsMusica: false, fallo: errorLegible(msg), error: e }
     }
   }
 }

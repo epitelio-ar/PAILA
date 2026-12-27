@@ -5,6 +5,7 @@
 // solos: el segundo queda "en fila" a la vista y arranca cuando termina el primero (prueba con personas, 28/10/2026).
 import { textos } from '@paila/shared/idioma'
 import type { JobFuente } from '@paila/shared/types'
+import type { AvanceAplicar } from '@paila/shared/aplicar-cuenta'
 
 // Cómo terminó un proceso, como se ve en la lista (el nombre del proceso lo pone quien lo corre).
 const TXT = textos({
@@ -21,8 +22,8 @@ export interface JobState {
   done: number
   /** Cuánto va del que está en curso (0 a 1): para que la barra no avance a saltos con archivos lentos (celular). */
   parcial?: number
-  /** Qué está haciendo ahora, en palabras, si tiene pasos (core/aplicar-pasos.ts). */
-  paso?: string
+  /** Un Aplicar: el avance por tipo y el comprobante (core/aplicar-avance.ts). */
+  aplicar?: AvanceAplicar
   total: number // 0 = no se sabe cuántos son (barra sin porcentaje)
   current: string
   found: number // cosas encontradas o convertidas, según el proceso
@@ -46,7 +47,7 @@ export interface RunOpts {
 
 export interface JobHandle {
   /** Actualiza lo que muestra la interfaz (se envía como mucho unas 8 veces por segundo). */
-  update(patch: Partial<Pick<JobState, 'done' | 'parcial' | 'paso' | 'total' | 'current' | 'found' | 'errors' | 'problems' | 'fuentes'>>): void
+  update(patch: Partial<Pick<JobState, 'done' | 'parcial' | 'aplicar' | 'total' | 'current' | 'found' | 'errors' | 'problems' | 'fuentes'>>): void
   /** El usuario apretó Cancelar. */
   cancelled(): boolean
 }

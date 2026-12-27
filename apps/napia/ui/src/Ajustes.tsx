@@ -6,6 +6,7 @@
 import { Boton, Casilla, Info, Pildora } from '@paila/diseno'
 import type { Destino, EstadoCompartir, NapiaOptions, SockseekInfo } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
+import { esMac } from '@paila/shared/teclas'
 import { TIP } from './textos'
 import { CalidadYOpciones, DondeSeGuarda } from './Opciones'
 import { Velocidad } from './Velocidad'
@@ -23,6 +24,7 @@ const T = textos({
   prender: { es: 'Al prender la compu', en: 'When the computer starts' },
   alPrender: { es: 'Compartir también al prender la compu', en: 'Also share when the computer starts' },
   alPrenderDetalle: { es: 'NAPIA arranca sola, sin ventana, en la bandeja de Windows.', en: 'NAPIA starts by itself, without a window, in the Windows tray.' },
+  alPrenderMac: { es: 'En Mac todavía no se puede: NAPIA comparte desde que la abrís.', en: 'Not available on Mac yet: NAPIA shares once you open it.' },
   alPrenderTip: {
     es: 'Con esto prendido, cuando Windows arranca NAPIA se abre oculta (solo el ícono de la bandeja) y se conecta a Soulseek para compartir la carpeta elegida. No baja nada. Podés apagarlo cuando quieras, o dejar de compartir desde el ícono.',
     en: 'When on, as Windows starts NAPIA opens hidden (just the tray icon) and connects to Soulseek to share the folder you chose. It doesn’t download anything. You can turn it off whenever you want, or stop sharing from the icon.',
@@ -80,9 +82,9 @@ export default function Ajustes({ info, onInfo, onCuenta, destino, onDestino, op
       {compartir && (
         <section className="napia-bloque">
           <h3 className="napia-bloque-titulo">{T.prender}</h3>
-          <Casilla checked={!!compartir.carpeta && compartir.alPrender} disabled={running || !compartir.carpeta} label={T.alPrender} detail={T.alPrenderDetalle} info={T.alPrenderTip}
+          <Casilla checked={!esMac && !!compartir.carpeta && compartir.alPrender} disabled={esMac || running || !compartir.carpeta} label={T.alPrender} detail={esMac ? T.alPrenderMac : T.alPrenderDetalle} info={esMac ? undefined : T.alPrenderTip}
             onChange={(v) => void window.napia.ajustarCompartir({ alPrender: v }).then(onCompartir)} />
-          {!compartir.carpeta && <p className="small muted" style={{ margin: 'var(--sp-2) 0 0' }}>{T.sinCompartir} <button className="link small" onClick={() => onIr('compartir')}>{T.irCompartir}</button></p>}
+          {!esMac && !compartir.carpeta && <p className="small muted" style={{ margin: 'var(--sp-2) 0 0' }}>{T.sinCompartir} <button className="link small" onClick={() => onIr('compartir')}>{T.irCompartir}</button></p>}
         </section>
       )}
       <section className="napia-bloque">

@@ -107,14 +107,23 @@ label { cursor: pointer; }
 /* buscador de todo (Ctrl+K) */
 .palette { width: min(640px, 92vw); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden; align-self: flex-start; margin-top: 14vh; }
 .palette-input { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
-.palette-input input { flex: 1; background: none; border: 0; box-shadow: none; padding: 4px 0; font-size: var(--fs-lg); color: var(--text); }
+.palette-input input { flex: 1; background: none; border: 0; box-shadow: none; padding: 4px 8px; font-size: var(--fs-lg); color: var(--text); }
 .palette-input input:focus { box-shadow: none; }
 kbd { background: var(--panel-3); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; font-size: var(--fs-xs); color: var(--muted); font-family: inherit; }
 .palette-list { max-height: 50vh; overflow: auto; padding: 6px; }
 .cmd { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; background: none; border: 0; border-radius: var(--r-md); cursor: pointer; text-align: left; color: var(--text); }
 .cmd.on { background: var(--accent-soft); }
+.cmd[aria-disabled="true"] { cursor: default; }
+.cmd[aria-disabled="true"] :is(.cmd-label, svg) { color: var(--texto-suave); }
+.sin-res { width: min(560px, 100%); display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--borde); border-radius: var(--r-md); background: var(--superficie); overflow: hidden; }
+.sin-res .cmd { border-radius: 0; align-items: baseline; }
+.sin-res .cmd > svg { align-self: center; }
+.sin-res .cmd-hint { white-space: normal; } /* entero: ahí dice por qué coincide */
+.sin-res .cmd + .cmd { border-top: 1px dashed var(--borde); }
+.sin-res .cmd:hover { background: var(--accent-soft); }
+.sin-res .cmd:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
 .cmd-label { font-weight: 600; white-space: nowrap; }
-.cmd-hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.cmd-hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* pantallas vacías con la mascota */
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 48px 24px; text-align: center; color: var(--muted); }
@@ -149,14 +158,12 @@ kbd { background: var(--panel-3); border: 1px solid var(--line); border-radius: 
 .job-fuente .bar { width: 100%; }
 .job-fuente.lista { color: var(--muted); }
 .job-fuente .jf-va { font-variant-numeric: tabular-nums; }
-.jobs-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 280px; background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: 16px; padding: 4px 12px; color: var(--text); cursor: pointer; font-size: var(--fs-sm); }
-.jobs-chip:hover { background: var(--acento-linea); }
 .job > .btn, .job > .link { align-self: flex-start; }
 
 .job-problems { max-height: 30vh; overflow: auto; margin-top: 8px; font-size: 12px; }
-.job-problems summary { cursor: pointer; color: var(--amber, #e0a800); }
+.job-problems summary { cursor: pointer; color: var(--atencion); }
 .job-problems ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 220px; overflow: auto; display: grid; gap: 4px; }
-.job-problems li { display: grid; gap: 1px; padding: 4px 8px; border-left: 3px solid var(--amber, #e0a800); background: var(--bg-2, rgba(255,255,255,.04)); }
+.job-problems li { display: grid; gap: 1px; padding: 4px 8px; border-left: 3px solid var(--atencion); background: var(--bg-2, rgba(255,255,255,.04)); }
 .job-problems li span { color: var(--muted, #999); word-break: break-word; }
 .ok-mark { color: var(--ok, #6c6); }
 
@@ -166,4 +173,4 @@ kbd { background: var(--panel-3); border: 1px solid var(--line); border-radius: 
 .job-problems ul { max-height: none; overflow: visible; }
 .ord-cartas .ord-filas { max-height: none; overflow: visible; }
 /* Paneles, menús y listas con scroll propio: al llegar al borde no empujan a la página de atrás. */
-.warn, .listbox, .resultado, .resultado-fallas, .palette-list, .job-problems, .job-problems ul, .player-pop, .side-scroll, .detail, .cols-menu, .changes-bar, .changes-table, .hist-detail, .diag-lista, .diag-contenido, .update-notice .update-trae, .estado-cuales ul, .ord-cartas, .ord-filas, .ord-arbol, .side-pl-todas, .esc-cola { overscroll-behavior: contain; }
+.warn, .listbox, .exportar-menu, .pl-menu, .resultado, .resultado-fallas, .palette-list, .job-problems, .job-problems ul, .player-pop, .side-scroll, .detail, .ap-cuerpo, .ap-pie, .hist-detail, .diag-lista, .diag-contenido, .update-notice .update-trae, .estado-cuales ul, .ord-cartas, .ord-filas, .ord-arbol, .side-pl-todas, .escuchando { overscroll-behavior: contain; }

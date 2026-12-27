@@ -170,8 +170,9 @@ describe('lo destildado en Ordenar y sumado a mano desde otra pantalla', () => {
   it('las pantallas que suman a mano lo avisan (Duplicados, Organizar, la ficha, acciones, Arreglar nombres, internet y géneros)', () => {
     const ipc = (f: string) => fs.readFileSync(`apps/paila/electron/ipc/${f}`, 'utf8')
     // Duplicados y Organizar, lo que devolvió proponer (lo que entró a la lista): tests/elegido-lo-que-entro.test.ts
-    expect(ipc('aplicar.ts')).toMatch(/const entraron = proponerPapelera\(db, items[^\n]*\n\s*sumadoAMano\(db, \{ papelera: entraron \}\)/)
-    expect(ipc('aplicar.ts')).toMatch(/const entraron = proponerMover\(db, [^\n]*\n\s*sumadoAMano\(db, \{ mover: entraron \}\)/)
+    expect(ipc('aplicar.ts')).toMatch(/\bsumarRepetidos\(db, items, grupo\)/) // Duplicados: vive en core
+    expect(fs.readFileSync('packages/core/repetidos-guardados.ts', 'utf8')).toMatch(/const entraron = proponerPapelera\(db, items[^\n]*\n\s*sumadoAMano\(db, \{ papelera: entraron \}\)/)
+    expect(ipc('aplicar.ts')).toMatch(/\bsumarCarpetas\(db, plan, conChoques\)/) // Organizar: también
     expect(ipc('tags.ts').match(/sumadoAMano\(lib\.db, \{ cambios:/g)?.length).toBe(6)
     expect(ipc('genres.ts')).toMatch(/sumadoAMano\(c\.lib\.db, \{ cambios: c\.changes\.armados \}\)/)
     // y anotan lo que de verdad quedó armado, no todo lo pedido: lo retenido o salteado no se elige (tests/elegido-a-mano.test.ts)

@@ -48,25 +48,29 @@ export function vigilarAnalisisSolo(o: OpcionesVigia): VigiaSolo {
     arrancar: () => { void o.analyze({ solo: true }).catch((e) => console.error('[análisis solo]', e)) },
     avisar: o.avisar,
   })
-  const mirar = () => { try { solo.mirar() } catch (e) { console.error('[análisis solo]', e) } }
+  // al salir, la base se cierra con el análisis todavía cortando: lo que termina después no la mira más (antes, «statement has been finalized»)
+  const cerrada = () => !lib.db.isOpen
+  let sabido: EstadoAnalisisSolo = { prendido: true, pendientes: 0, espera: null }
+  const estado = () => { if (!cerrada()) sabido = solo.estado(); return sabido }
+  const mirar = () => { if (cerrada()) return; try { solo.mirar() } catch (e) { console.error('[análisis solo]', e) } }
   let timer: NodeJS.Timeout | null = null
   // la corriente vuelve: un rato después (si al abrir esperaba el cargador, primero escanea main.ts)
   powerMonitor.on('on-ac', () => setTimeout(mirar, 10_000))
   powerMonitor.on('on-battery', mirar)
 
-  pedido('analisisSolo:estado', () => solo.estado())
+  pedido('analisisSolo:estado', estado)
   pedido('analisisSolo:prender', (_e, on: boolean) => {
     guardarAjuste(lib.db, AJUSTE_ANALISIS_SOLO, on ? '1' : '0')
     // apagarlo frena el que corre solo (el que pidió la persona sigue)
     if (!on && lib.status.running && lib.status.job === 'analysis' && lib.status.solo) lib.stop()
     if (on) mirar()
-    return solo.estado()
+    return estado()
   })
   pedido('analisisSolo:ahora', () => { void o.analyze({ solo: false }).catch((e) => console.error('[análisis]', e)) })
 
   return {
     empezar: () => { if (!timer) timer = setInterval(mirar, CADA_MS) },
-    termino: (como) => { try { solo.termino(como) } catch (e) { console.error('[análisis solo]', e) } mirar() },
+    termino: (como) => { if (cerrada()) return; try { solo.termino(como) } catch (e) { console.error('[análisis solo]', e) } mirar() },
     trabajos: (lista) => {
       const ahora = hayTrabajoPesado(lista)
       if (ahora === pesado) return

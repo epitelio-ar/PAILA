@@ -33,7 +33,7 @@ const NADIE: Definicion<MemoriaNadie, { ahora: number; temas: Record<string, num
 export const leerNadie = (file: string, ahora: number): MemoriaNadie => NADIE.aplicar(archivoCuidado(file, NADIE).leer(), { ahora, temas: {} })
 
 /** Lo que llegó pero no sirvió (calidad falsa, no mejor que el tuyo, trucho esperando otra fuente que no llegó): no se consiguió. */
-const NO_SIRVIO = new Set(['soloFalsa', 'sinMejor', 'trucho'])
+const NO_SIRVIO = new Set(['soloFalsa', 'sinMejor', 'trucho', 'paraEscuchar'])
 
 /** ¿Terminó sin conseguirse? Nadie lo tenía, no se pudo bajar, o lo que llegó no servía. */
 export const noSeConsiguio = (t: { state: string; calidad?: { estado?: string } | null }) =>

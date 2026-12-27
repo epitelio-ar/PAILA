@@ -66,6 +66,8 @@ export interface ScanStatus {
   stopping: boolean
   /** Cómo terminó el último trabajo: bien, detenido o con error (null mientras corre). `phase` es solo para mostrar. */
   outcome: 'ok' | 'stopped' | 'error' | null
+  /** El escaneo terminó y no había nada nuevo, cambiado, movido ni desaparecido (ni nada para avisar). */
+  nada?: true
   /** El análisis arrancó solo, en segundo plano (core/analisis-solo.ts): va de a poco y la barra de arriba lo dice así. */
   solo?: boolean
 }

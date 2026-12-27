@@ -1,19 +1,20 @@
-// Qué es un disco en la Música: los temas de una misma carpeta con el mismo álbum en el tag. Lo usan "Discos completos",
-// "Tapas para todo" y "Volumen parejo". Nunca son disco las carpetas de sueltos, los sets ni los sample packs.
-// Dos discos que salieron juntos ("Lobo suelto/Cordero atado (CD 1)" y "(CD 2)") van como dos discos separados, cada uno
-// con su nombre y su carpeta (decidido el 22/10); un doble de verdad ("Disco (CD 1)", "(CD 2)") sigue siendo uno.
+// Los discos de la Música para "Discos completos", "Tapas para todo", el estado de la colección y la revisión para servidores. Son
+// los mismos de Tu música: qué es un disco lo dice shared/discos.ts. Acá se le suma lo que esas pantallas necesitan: su clave, su
+// carpeta, y si la carpeta es suya. "Volumen parejo" todavía arma los suyos (core/discos-volumen.ts).
 import { visible, type Db } from './db'
-import { fold, isPlaceholder, loose } from './names'
-import { setReason } from './sets'
+import { fold, loose } from './names'
 import { isVarious } from './online/hits'
-import { albumDisc, discOf, discParent } from '@paila/shared/orden-discos'
+import { artistasDelCredito, discOf, discParent } from '@paila/shared/orden-discos'
+import { albumDisc, masComun, realAlbum, recordar } from '@paila/shared/claves-disco'
+import { discosDe, type TemaEnDisco } from '@paila/shared/discos'
 
-export { albumDisc } // vive en shared/orden-discos.ts (lo usa también el orden de la tabla)
+export { albumDisc, realAlbum } // viven en shared/claves-disco.ts (los usan también la tabla y Discos)
 
 export interface AlbumTrack { id: number; rel: string; title: string | null; artist: string | null; track: number | null; disc: number | null; duration: number | null; ext: string }
 export interface AlbumGroup {
   /** Clave estable del disco (artista y álbum "plegados"): sobrevive a mover la carpeta con Organizar. */
   key: string
+  /** Su carpeta; si está repartido, la que tiene más temas suyos. */
   dir: string
   artist: string
   album: string
@@ -25,101 +26,56 @@ export interface AlbumGroup {
   /** Varios artistas distintos sin artista del álbum: un compilado. */
   various: boolean
   tracks: AlbumTrack[]
+  /** Con `ownFolder`, los temas que están en carpetas que son del disco: donde va el cover.jpg (uno repartido puede tener un tema en Descargas). */
+  enSuCarpeta?: number[]
 }
 
-// Álbumes que no son un disco: lo que ponen los programas cuando no saben, o nombres de colecciones sueltas.
-const GENERIC_ALBUM = /^(?:unknown(?: album)?|(?:[aá]lbum )?desconocido(?: \(.*\))?|album|[aá]lbum|sin (?:album|álbum|titulo|título)|untitled|youtube|soundcloud|spotify|singles?|sueltos?|temas sueltos|varios|misc(?:elaneous)?|mix(?:es)?|playlist|descargas?|downloads?|\[non-album tracks\]|non-album tracks|new folder|nueva carpeta|music|música|musica|audio|mp3|track|tracks|otros|others?|\d{1,4})$/i
 // Carpetas de sueltos: aunque varios temas digan el mismo álbum, no es un disco para completar.
 // ("Sueltos", "Singles 2020", "Charly García - Sueltos"; no "Nuevos días", que puede ser un disco).
-const LOOSE_DIR = /^(?:.*\s[-–]\s)?(?:temas\s+)?(?:sueltos?|singles?|varios|misc|descargas?|downloads?|youtube|soundcloud|playlists?|enganchados?|sets?|mixes|para revisar|nuevos|recibidos)(?:\s+\(?\d{2,4}\)?)?$/i
+export const LOOSE_DIR = /^(?:.*\s[-–]\s)?(?:temas\s+)?(?:sueltos?|singles?|varios|misc|descargas?|downloads?|youtube|soundcloud|playlists?|enganchados?|sets?|mixes|para revisar|nuevos|recibidos)(?:\s+\(?\d{2,4}\)?)?$/i
 
-const num = (v: string | null) => { const n = parseInt(v ?? '', 10); return Number.isFinite(n) && n > 0 ? n : null }
+export const num = (v: string | null) => { const n = parseInt(v ?? '', 10); return Number.isFinite(n) && n > 0 ? n : null }
 export const albumKey = (artist: string, album: string) => `${fold(artist)}|${fold(album)}`
 
-/** ¿Este álbum del tag sirve para agrupar un disco? ("Álbum desconocido (03/05/2006 16:34:34)" no: core/names.ts, isPlaceholder) */
-export const realAlbum = (album: string | null | undefined) => !!album && !!album.trim() && !GENERIC_ALBUM.test(album.trim()) && !isPlaceholder(album)
+type Fila = TemaEnDisco & { year: string | null; duration: number | null; ext: string; error: string | null }
+const es = new Intl.Collator('es'), porNombre = new Intl.Collator('es', { numeric: true })
+const carpetaDe = (rel: string) => rel.slice(0, Math.max(0, rel.lastIndexOf('/')))
 
-/**
- * Los discos de la Música. `minTracks`: cuántos temas tienen que estar juntos (3 para revisar si está completo: dos temas
- * de un disco en la carpeta de un artista no son "el disco"; 2 para tapas y volumen, como la carpeta de disco de Organizar).
- */
-export function albumGroups(db: Db, minTracks = 2): AlbumGroup[] {
+/** Los discos de la Música (desde tres temas), por artista y nombre. Los temas que no se pudieron leer cuentan, pero no van en `tracks`. */
+export function albumGroups(db: Db): AlbumGroup[] {
   const rows = db.prepare(
-    `SELECT id, rel_path AS rel, title, artist, album_artist AS albumArtist, album, track, year, duration, ext FROM files
-     WHERE ${visible()} AND error IS NULL AND kind = 'musica' ORDER BY rel_path`,
-  ).all() as unknown as { id: number; rel: string; title: string | null; artist: string | null; albumArtist: string | null; album: string | null; track: string | null; year: string | null; duration: number | null; ext: string }[]
-  const perDir = new Map<string, number>(), perRaw = new Map<string, number>()
-  const groups = new Map<string, { r: (typeof rows)[number]; disc: number | null; base: string }[]>()
-  for (const r of rows) {
-    const i = r.rel.lastIndexOf('/')
-    const raw = i < 0 ? '' : r.rel.slice(0, i)
-    const dir = discParent(raw)
-    perDir.set(dir, (perDir.get(dir) ?? 0) + 1)
-    perRaw.set(raw, (perRaw.get(raw) ?? 0) + 1)
-    if (setReason(r.rel, r.duration, r) || !realAlbum(r.album)) continue
-    const { base, disc } = albumDisc(r.album!)
-    const k = `${dir}\u0000${fold(base)}`
-    groups.set(k, [...(groups.get(k) ?? []), { r, disc: disc ?? discOf(r.rel), base }])
-  }
-  // "TruenoTierra2" al lado de "Trueno Tierra" en la misma carpeta: el segundo disco de un álbum doble
-  for (const [k, items] of [...groups]) {
-    const dir = k.slice(0, k.indexOf('\u0000'))
-    const m = loose(items[0].base).match(/^(.*\D)([2-9])$/)
-    const target = m && [...groups.keys()].find((o) => o !== k && o.startsWith(`${dir}\u0000`) && loose(groups.get(o)![0].base) === m[1])
-    if (!target) continue
-    groups.get(target)!.push(...items.map((x) => ({ ...x, disc: x.disc ?? Number(m![2]) })))
-    groups.delete(k)
-  }
-  // "Lobo suelto/Cordero atado" en CD 1 y CD 2: un disco por nombre, cada uno en la carpeta de sus temas
-  for (const [k, items] of [...groups]) {
-    const parts = joinedNames(items[0].base)
-    if (!parts) continue
-    const discs = new Set(items.map((x) => x.disc))
-    if (discs.size !== parts.length || ![...discs].every((d) => d != null && d >= 1 && d <= parts.length)) continue
-    groups.delete(k)
-    for (const [i, name] of parts.entries()) {
-      const its = items.filter((x) => x.disc === i + 1).map((x) => ({ ...x, disc: null, base: name }))
-      const dirs = new Set(its.map((x) => x.r.rel.slice(0, Math.max(0, x.r.rel.lastIndexOf('/')))))
-      const own = dirs.size === 1 ? [...dirs][0] : k.slice(0, k.indexOf('\u0000'))
-      groups.set(`${own}\u0000${fold(name)}`, its)
-    }
-  }
+    `SELECT id, root_id AS rootId, rel_path AS rel, kind, title, artist, album_artist AS albumArtist, album, track, year, duration, ext, error FROM files
+     WHERE ${visible()} AND kind = 'musica' ORDER BY rel_path`,
+  ).all() as unknown as Fila[]
+  const deQueDisco = recordar(discParent), enCarpeta = new Map<string, number>()
+  const una = (rootId: number, d: string) => enCarpeta.set(`${rootId}|${d}`, (enCarpeta.get(`${rootId}|${d}`) ?? 0) + 1)
+  for (const r of rows) { const d = carpetaDe(r.rel), de = deQueDisco(d); una(r.rootId, d); if (de !== d) una(r.rootId, de) }
   const out: AlbumGroup[] = []
-  for (const [k, items] of groups) {
-    const dir = k.slice(0, k.indexOf('\u0000'))
-    const last = dir.split('/').pop() ?? ''
-    if (items.length < minTracks || !dir || LOOSE_DIR.test(last)) continue
-    const rs = items.map((x) => x.r)
-    const albumArtist = mostCommon(rs.map((r) => r.albumArtist))
-    const artists = new Set(rs.map((r) => fold(r.artist ?? '')).filter(Boolean))
-    const various = (!albumArtist && artists.size > Math.max(2, rs.length / 2)) || (!!albumArtist && isVarious(albumArtist))
-    const artist = various ? 'Varios Artistas' : albumArtist ?? mostCommon(rs.map((r) => r.artist)) ?? ''
-    if (!artist) continue
-    const album = mostCommon(items.map((x) => x.base))!
-    const tracks = items.map(({ r, disc }) => ({ id: r.id, rel: r.rel, title: r.title, artist: r.artist, track: num(r.track), disc, duration: r.duration, ext: r.ext }))
-      .sort((a, b) => (a.disc ?? 1) - (b.disc ?? 1) || (a.track ?? 1e6) - (b.track ?? 1e6) || a.rel.localeCompare(b.rel, 'es', { numeric: true }))
-    const ownFolder = rs.length / (perDir.get(dir) ?? perRaw.get(dir) ?? rs.length) >= 0.8
+  for (const g of discosDe(rows)) {
+    const rs = g.temas.filter((t) => t.error == null)
+    if (!g.listado || !rs.length) continue
+    // dos discos que salieron juntos están cada uno en su CD: esa es su carpeta
+    const crudas = new Set(rs.map((r) => carpetaDe(r.rel))), donde = (r: Fila) => (g.nombre && crudas.size === 1 ? carpetaDe(r.rel) : deQueDisco(carpetaDe(r.rel)))
+    const porCarpeta = new Map<string, Fila[]>()
+    for (const r of rs) { const d = donde(r), x = porCarpeta.get(d); if (x) x.push(r); else porCarpeta.set(d, [r]) }
+    const suya = (d: string) => !!d && !LOOSE_DIR.test(d.split('/').pop()!) && porCarpeta.get(d)!.length / enCarpeta.get(`${rs[0].rootId}|${d}`)! >= 0.8
+    const dir = [...porCarpeta].reduce((m, x) => (x[1].length > m[1].length ? x : m))[0], last = dir.split('/').pop()!
+    const albumArtist = masComun(rs.map((r) => r.albumArtist))
+    const various = !g.artista || (!!albumArtist && isVarious(albumArtist))
+    const distintos = new Set(rs.map((r) => fold(r.artist ?? '')).filter(Boolean)).size > Math.max(2, rs.length / 2) // «Vera feat. Ana», «Vera feat. Beto»…
+    const artist = various ? 'Varios Artistas' : albumArtist ?? masComun(rs.map((r) => (distintos ? artistasDelCredito(r.artist)[0] : r.artist))) ?? g.artista
+    const album = g.nombre ?? masComun(rs.map((r) => albumDisc(r.album!).base))!
+    const disc = (r: Fila) => (g.nombre ? null : g.cds?.get(r.id) ?? albumDisc(r.album!).disc ?? discOf(r.rel))
+    const tracks = rs.map((r) => ({ id: r.id, rel: r.rel, title: r.title, artist: r.artist, track: num(r.track), disc: disc(r), duration: r.duration, ext: r.ext }))
+      .sort((a, b) => (a.disc ?? 1) - (b.disc ?? 1) || (a.track ?? 1e6) - (b.track ?? 1e6) || porNombre.compare(a.rel, b.rel))
+    const ownFolder = suya(dir)
     // la carpeta del artista ("Rock/Callejeros" con varios discos sueltos adentro) también vale; una carpeta-playlist no
     const la = loose(last), lb = loose(artist)
-    const artistFolder = !various && la.length >= 3 && lb.length >= 3 && (la.includes(lb) || lb.includes(la))
-    out.push({ key: albumKey(artist, album), dir, artist, album, year: mostCommon(rs.map((r) => r.year?.slice(0, 4) ?? null)), ownFolder, checkable: ownFolder || artistFolder, various, tracks })
+    const artistFolder = !various && !LOOSE_DIR.test(last) && la.length >= 3 && lb.length >= 3 && (la.includes(lb) || lb.includes(la))
+    out.push({
+      key: albumKey(artist, album), dir, artist, album, year: masComun(rs.map((r) => r.year?.slice(0, 4) ?? null)), ownFolder, checkable: ownFolder || artistFolder, various, tracks,
+      ...(ownFolder ? { enSuCarpeta: rs.filter((r) => suya(donde(r))).map((r) => r.id) } : {}),
+    })
   }
-  return out.sort((a, b) => a.artist.localeCompare(b.artist, 'es') || a.album.localeCompare(b.album, 'es'))
+  return out.sort((a, b) => es.compare(a.artist, b.artist) || es.compare(a.album, b.album) || es.compare(a.dir, b.dir))
 }
-
-/** "Lobo suelto/Cordero atado" → los dos nombres (con "/" entre medio, cada uno con letras); si no, null. */
-export function joinedNames(album: string): string[] | null {
-  const parts = album.split(/\s*\/\s*/).map((p) => p.trim())
-  return parts.length === 2 && parts.every((p) => p.length >= 2 && /\p{L}{2}/u.test(p)) ? parts : null
-}
-
-/** El valor más repetido (sin contar los vacíos). */
-function mostCommon(vs: (string | null)[]): string | null {
-  const n = new Map<string, number>()
-  for (const v of vs) if (v && v.trim()) n.set(v.trim(), (n.get(v.trim()) ?? 0) + 1)
-  let best: string | null = null, bn = 0
-  for (const [v, c] of n) if (c > bn) { best = v; bn = c }
-  return best
-}
-
-/** "CD2", "Disc 2", "Volumen 2" en la carpeta del tema: el número de disco de un álbum doble. */

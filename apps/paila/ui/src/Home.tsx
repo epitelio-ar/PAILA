@@ -1,5 +1,6 @@
 // Pantalla de Inicio (salto estético, 22/10): la oreja-termómetro con la limpieza de la Música, seguir escuchando,
 // lo que conviene hacer para que PAILA no junte cosas de más (Para hacer), tus playlists con sus tapas y los últimos discos que sumaste. Los gráficos están en "Estadísticas" y los problemas, adentro de cada renglón de «Cómo está tu colección» (Estado.tsx).
+import { SalidasSinMusica } from './escanear'
 import { useEffect, useMemo, useState } from 'react'
 import { irAlDisco } from './buscarEn'
 import type { PendingChange, PlaylistNode, RecentAlbum, ScanStatus, Track } from '@paila/shared/types'
@@ -15,12 +16,14 @@ import { toTrack } from './hooks/useBigTable'
 import { Mosaico, Tapa } from './Tapas'
 import Termometro from './Termometro'
 import ParaHacer from './ParaHacer'
+import { avisarError } from './toast'
 import Estado, { type AbrirFila } from './Estado'
 import { renglones, siguiente } from './Estado.lista'
 import { useEstado } from './hooks/useEstado'
 import { NOTA_DESDE_FABRICA, notasMalas } from '@paila/shared/nota-mala'
 import { Boton, Nota } from '@paila/diseno'
-import { textos, tr, cant, num } from '@paila/shared/idioma'
+import { textos, tr, cant } from '@paila/shared/idioma'
+import { esNuevo } from '@paila/shared/llegadas'
 import oreja1 from './assets/oreja-1.png'
 import oreja2 from './assets/oreja-2.png'
 import oreja3 from './assets/oreja-3.png'
@@ -44,14 +47,20 @@ const T = textos({
   comoEsta: { es: (n: number) => `La calidad de tu música · ${cant(n, 'tema', 'temas')}`, en: (n: number) => `How your music sounds · ${cant(n, 'track', 'tracks')}` },
   todavia: { es: 'Todavía no hay', en: 'There are no' },
   escuchando: { es: 'PAILA está escuchando', en: 'PAILA is listening' },
-  pocos: { es: (a: number, min: number, total: number) => `Ya escuchó ${num(a)} de ${cant(total, 'tema', 'temas')}. La oreja aparece cuando lleve ${num(min)}: con menos, el veredicto no sería justo.`, en: (a: number, min: number, total: number) => `It has listened to ${num(a)} of ${cant(total, 'track', 'tracks')}. The verdict shows up at ${num(min)}: with fewer, it wouldn't be fair.` },
+  // detenido o apagado no está escuchando: arriba dice «104 sin analizar» (27/12)
+  hayPocos: { es: 'Todavía hay pocos', en: 'Too few' },
+  // cuántos lleva lo dice al lado el renglón «Análisis»: acá otra cuenta, con otro ritmo, daba otro número (26/12)
+  pocos: { es: (min: number) => `La oreja aparece cuando lleve ${cant(min, 'tema', 'temas')}: con menos, el veredicto no sería justo.`, en: (min: number) => `The verdict shows up at ${cant(min, 'track', 'tracks')}: with fewer, it wouldn't be fair.` },
   analizados: { es: 'temas analizados', en: 'analyzed tracks yet' },
   // la carpeta sin música (base nueva o carpeta equivocada): decía «Todavía no hay temas analizados» y ofrecía «Mejorar calidad» (13/12)
   sinMusica: { es: 'música en tu carpeta', en: 'music in your folder' },
+  llegaronBandeja: { es: (k: number) => (k === 1 ? 'Llegó 1 tema: verlo en la Bandeja' : `Llegaron ${n(k)} temas: verlos en la Bandeja`), en: (k: number) => (k === 1 ? '1 track arrived: see it in the Inbox' : `${n(k)} tracks arrived: see them in the Inbox`) },
   sinMusicaTxt: {
-    es: 'PAILA no encontró temas en la carpeta que elegiste. Poné tu música ahí y tocá Escanear (arriba), o agregá otra carpeta (abajo a la izquierda, «Agregar otra carpeta»).',
-    en: 'PAILA found no tracks in the folder you picked. Put your music there and press Scan (top), or add another folder (bottom left, “Add another folder”).',
+    es: (c: string | null) => `${c ? `Tu carpeta es ${c}.` : 'PAILA no encontró temas en tus carpetas.'} Poné tu música ahí y tocá Escanear, o elegí otra carpeta.`,
+    en: (c: string | null) => `${c ? `Your folder is ${c}.` : 'PAILA found no tracks in your folders.'} Put your music there and press Scan, or choose another folder.`,
   },
+  buscarNapia: { es: 'Buscar música con NAPIA', en: 'Find music with NAPIA' },
+  buscarNapiaTip: { es: 'Abre NAPIA, que busca y baja música de Soulseek.', en: 'Opens NAPIA, which finds and downloads music from Soulseek.' },
   escucha: { es: 'PAILA escucha cada tema para saber su calidad real.', en: 'PAILA listens to every track to find out its real quality.' },
   trabajando: { es: 'Ya está trabajando: la oreja aparece apenas termine los primeros.', en: "It's already working: the verdict shows up as soon as the first ones are done." },
   peores: { es: 'Las peores:', en: 'The worst:' },
@@ -80,6 +89,8 @@ const T = textos({
 
 interface Props {
   stats: LibraryStats; scan: ScanStatus; playlists: PlaylistNode[]
+  /** La ruta de la carpeta, si hay una sola: con la carpeta vacía se dice cuál es. */
+  carpeta?: string | null
   /** La lista de cambios sin aplicar. «Para hacer» cuenta los que aplica la barra de arriba (E206). */
   pendientes: PendingChange[]
   playingId: number | null; upNext: number[]
@@ -87,6 +98,17 @@ interface Props {
   /** Abrir la colección «Para revisar» de Tu música (desde el renglón Duplicados del estado). */
   onRevisar: () => void
   onOpenPlaylist: (id: number) => void; onPlayPlaylist: (id: number) => void; onPlayAlbum: (trackId: number, name: string) => void
+}
+
+/** Con la biblioteca vacía: lo que ya llegó a la Bandeja y espera «Pasar a tu Música» (sin esto, el Inicio seguía diciendo que no hay música). */
+function Llegaron({ onGo }: { onGo: (p: PageKey) => void }) {
+  const [cuantos, setCuantos] = useState(0)
+  useEffect(() => {
+    const mirar = () => { void window.paila.inboxResults().then((r) => setCuantos(r.filter(esNuevo).length)).catch(() => {}) }
+    mirar()
+    return window.paila.onInboxUpdate(mirar)
+  }, [])
+  return cuantos ? <Boton onClick={() => onGo('inbox')}>{T.llegaronBandeja(cuantos)}</Boton> : null
 }
 
 /** Lo que suena y lo que viene en la cola. */
@@ -122,7 +144,7 @@ function SeguirEscuchando({ playingId, upNext, onGo }: { playingId: number | nul
   )
 }
 
-export default function Home({ stats: all, scan, playlists, pendientes, playingId, upNext, onProblem, onGo, onRevisar, onOpenPlaylist, onPlayPlaylist, onPlayAlbum }: Props) {
+export default function Home({ stats: all, carpeta, scan, playlists, pendientes, playingId, upNext, onProblem, onGo, onRevisar, onOpenPlaylist, onPlayPlaylist, onPlayAlbum }: Props) {
   const m = all.music
   const ore = oreja(m.byGrade)
   const nivel = NIVELES_OREJA[ore.nivel]
@@ -158,13 +180,15 @@ export default function Home({ stats: all, scan, playlists, pendientes, playingI
             <div className="rotulo">{T.comoEsta(total)}</div>
             {total === 0 && !scan.running ? (<>
               <div className="titulo heroe-titulo">{T.todavia}<br /><span className="acento">{T.sinMusica}</span></div>
-              <p className="muted">{T.sinMusicaTxt}</p>
+              <p className="muted">{T.sinMusicaTxt(carpeta ?? null)}</p>
+              <SalidasSinMusica />
+              <div className="heroe-botones"><Llegaron onGo={onGo} /><Boton variant="ghost" title={T.buscarNapiaTip} onClick={() => void window.paila.traerNapia(true).catch(avisarError)}>{T.buscarNapia}</Boton></div>
             </>) : ore.limpieza == null ? (<>
               <div className="titulo heroe-titulo">{T.todavia}<br /><span className="acento">{T.analizados}</span></div>
               <p className="muted">{T.escucha} {analyzing ? T.trabajando : ''}</p>
             </>) : ore.analizados < minimoParaVeredicto(total) ? (<>
-              <div className="titulo heroe-titulo">{T.escuchando}<br /><span className="acento">…</span></div>
-              <p className="muted">{T.escucha} {T.pocos(ore.analizados, minimoParaVeredicto(total), total)}</p>
+              <div className="titulo heroe-titulo">{analyzing ? T.escuchando : T.hayPocos}<br /><span className="acento">{analyzing ? '…' : T.analizados}</span></div>
+              <p className="muted">{T.escucha} {T.pocos(minimoParaVeredicto(total))}</p>
             </>) : (<>
               <div className="titulo heroe-titulo">{TITULO[ore.nivel][0]}<br /><span className="acento">{TITULO[ore.nivel][1]}</span></div>
               <Termometro limpieza={ore.limpieza} nivel={ore.nivel} analizados={ore.analizados} analizando={analyzing} />
@@ -209,10 +233,10 @@ export default function Home({ stats: all, scan, playlists, pendientes, playingI
           {discos.map((dsc) => (
             <div key={`${dsc.trackId}`} className="tarjeta">
               <button className="tarjeta-tapa" onClick={() => onPlayAlbum(dsc.trackId, dsc.album)} title={T.escucharX(dsc.album)}>
-                <Tapa id={dsc.trackId} name={dsc.artist || dsc.album} />
+                <Tapa id={dsc.trackId} name={dsc.artist || dsc.album} disco />
                 {dsc.grade && <span className="tarjeta-nota"><Nota grade={dsc.grade} title={GRADE_HELP[dsc.grade as keyof typeof GRADE_HELP]} /></span>}
               </button>
-              <button type="button" className="tocable" title={T.verDisco(dsc.album)} onClick={() => irAlDisco(dsc.album, dsc.artist)}><b>{dsc.album}</b></button><span className="muted small">{dsc.artist ?? T.varios}{dsc.year ? ` · ${dsc.year}` : ''}</span>
+              <button type="button" className="tocable" title={T.verDisco(dsc.album)} onClick={() => irAlDisco(dsc.album, dsc.artist, dsc.trackId)}><b>{dsc.album}</b></button><span className="muted small">{dsc.artist ?? T.varios}{dsc.year ? ` · ${dsc.year}` : ''}</span>
             </div>
           ))}
         </div>

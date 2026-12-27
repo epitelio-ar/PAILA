@@ -99,4 +99,22 @@ describe('bajar lo ya mirado, en la lista continua (sockseek de mentira)', () =>
       expect(r.entradas[1]).not.toMatch(/slsk:/)
     } finally { fs.rmSync(dir, { recursive: true, force: true }) }
   }, 120_000)
+
+  it('en el índice, un archivo con ese mismo nombre y sin artista no lo da por llegado: se baja', async () => {
+    const { bajarContinua } = await import('./fixtures/napia-continua')
+    const { hacerAudios } = await import('./fixtures/napia-lista')
+    const { rutasTrabajo } = await import('@paila/core/sockseek/carpetas')
+    const { LENTITUD, escalar } = await import('@paila/core/sockseek/lentitud')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'napia-mirado-indice-'))
+    try {
+      const m320 = hacerAudios(dir)('m320.mp3'), base = path.join(dir, 'l'), { indice } = rutasTrabajo(path.join(base, 'datos'), 'Lista')
+      const deOtro = path.join(dir, 'de otro.mp3'); fs.copyFileSync(m320, deOtro)
+      fs.mkdirSync(path.dirname(indice), { recursive: true })
+      fs.writeFileSync(indice, `filepath,artist,album,title,length,tracktype,state,failurereason\n${deOtro.replace(/\\/g, '/')},,,m320,-1,0,1,0\n`)
+      const r = await bajarContinua(base, 'buena', { Uno: [['beto', m320]] }, {
+        jobs: 1, lentitud: escalar(LENTITUD, 0.02), atasco: { espera: 1500 }, dirigir: () => ({ enlace: 'slsk://beto/x/m320.mp3', nombre: 'm320' }),
+      })
+      expect(r.porTitulo('Uno')).toMatchObject({ state: 'bajado', fuente: 'beto' }); expect(fs.existsSync(deOtro)).toBe(true)
+    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+  }, 60_000)
 })

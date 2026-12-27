@@ -144,6 +144,7 @@ describe('«Tildarlos» va con lo que se vio (N2)', () => {
     const dispatchEvent = vi.fn()
     vi.stubGlobal('window', { paila: { tildarRestos }, dispatchEvent })
     const barra = montar({ pending: lista })
+    await barra.apretar(/^2 archivos sueltos$/)
     await barra.apretar(/^Tildarlos para la papelera$/)
     await vi.waitFor(() => expect(dispatchEvent).toHaveBeenCalled()) // la barra relee la lista, haya tildado o no
     return barra.toasts()

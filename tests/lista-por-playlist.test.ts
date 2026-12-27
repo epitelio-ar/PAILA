@@ -109,10 +109,9 @@ describe('la pantalla', () => {
     expect(wl).toContain('window.paila.wantedToNapia(onlyNew, playlistId, que)')
     expect(wl).toContain("addEventListener('paila:playlists', f)")
   })
-  it('la playlist creada con Traer una lista se ve: el grupo plegado se abre y hay un botón "Ver la playlist"', () => {
-    const side = fs.readFileSync(path.join(ROOT, 'apps/paila/ui/src/Sidebar.tsx'), 'utf8')
-    expect(side).toContain('abrirAlCrecer={p.playlists.length}')
-    expect(side).toMatch(/abrirAlCrecer > antes\.current\) \{ setClosed\(false\)/)
+  it('la playlist creada con Traer una lista se ve: queda entre las últimas usadas (primera en Playlists y en «Agregar a una playlist…») y hay un botón "Ver la playlist"', () => {
+    const uso = fs.readFileSync(path.join(ROOT, 'apps/paila/ui/src/playlistsUso.ts'), 'utf8')
+    expect(uso).toMatch(/if \(antes\) for \(const id of ids\.filter\(\(x\) => !antes\.has\(x\)\)\.slice\(-3\)\) usada\(id\)/)
     expect(fs.readFileSync(path.join(ROOT, 'apps/paila/ui/src/Requests.tsx'), 'utf8')).toContain('onOpenPlaylist((data as RequestDetail).playlistId!)')
     expect(fs.readFileSync(path.join(ROOT, 'apps/paila/ui/src/hooks/usePlaylists.ts'), 'utf8')).toContain("dispatchEvent(new Event('paila:playlists'))")
   })

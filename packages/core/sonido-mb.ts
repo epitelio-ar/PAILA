@@ -6,23 +6,23 @@ import type { OnlineCache } from './online/http'
 import type { AcoustHit, AcoustId } from './online/sources'
 import { printKey } from './official-findings'
 import { comoSeLlama } from './mb-pista'
-import { mismoArtista } from './mismo-artista'
 import { creditText } from './online/hits'
+import { DURA_PARECIDO_S, artistaYDuracion, lejos as lejosDe, type TemaAComparar } from './misma-grabacion'
+export { DURA_PARECIDO_S }
 
 /** Desde qué parecido de la huella (0 a 1) se cree que es esa grabación. */
 export const PARECIDO_SONIDO = 0.85
-/** Cuántos segundos puede durar distinto una grabación y seguir siendo la del archivo: la vara de los otros lectores de AcoustID (official.ts, trackid-nombres.ts). */
-export const DURA_PARECIDO_S = 7
-
 /** Lo que hace falta saber del tema para elegir entre las grabaciones de su huella. El artista va siempre: sin él (null) no se usa ninguna. */
-export interface TemaDeSonido { title: string | null; duration: number | null; artist: string | null }
+export type TemaDeSonido = TemaAComparar
 type Grabacion = AcoustHit['recordings'][number]
 
 /** Las grabaciones con huella parecida de verdad y con su número de MusicBrainz. */
 const conNumero = (hits: AcoustHit[]) => hits.filter((h) => h.score >= PARECIDO_SONIDO).flatMap((h) => h.recordings).filter((r) => !!r.id)
 /** Cuánto dura distinto que el archivo. De la que no se sabe cuánto dura no se puede decir nada: va al final. */
-const lejos = (r: Grabacion, tema?: TemaDeSonido) => (r.length && tema?.duration ? Math.abs(r.length - tema.duration) : Infinity)
-const delArtista = (r: Grabacion, tema?: TemaDeSonido) => mismoArtista(tema?.artist, creditText(r.credit))
+const lejos = (r: Grabacion, tema?: TemaDeSonido) => lejosDe(r, tema)
+/** La grabación de la huella como la mira el filtro común (misma-grabacion.ts). */
+const aComparar = (r: Grabacion) => ({ title: r.title, artist: creditText(r.credit), length: r.length })
+const delArtista = (r: Grabacion, tema?: TemaDeSonido) => artistaYDuracion(tema ? { ...tema, duration: null } : undefined, aComparar(r))
 
 /**
  * Los números de grabación (MBID) que AcoustID da para esas respuestas, con huella parecida de verdad. Con `tema`, solo las que
@@ -39,7 +39,7 @@ const delArtista = (r: Grabacion, tema?: TemaDeSonido) => mismoArtista(tema?.art
 export function idsDeSonido(hits: AcoustHit[], tema?: TemaDeSonido): string[] {
   const recs = conNumero(hits)
   const deEste = tema?.title ? recs.filter((r) => comoSeLlama(tema.title, r.title) !== 'otro') : []
-  const esEste = (r: Grabacion) => delArtista(r, tema) && (lejos(r, tema) === Infinity || lejos(r, tema) <= DURA_PARECIDO_S)
+  const esEste = (r: Grabacion) => artistaYDuracion(tema, aComparar(r))
   const usar = deEste.length ? deEste.filter(esEste).sort((a, b) => lejos(a, tema) - lejos(b, tema)) : recs
   return [...new Set(usar.map((r) => r.id!))]
 }

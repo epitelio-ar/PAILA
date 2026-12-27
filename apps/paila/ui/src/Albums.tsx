@@ -12,8 +12,8 @@ const T = textos({
   titulo: { es: 'Tapas', en: 'Covers' },
   sub: { es: 'Una tapa en buena resolución para cada disco, y qué le falta a cada uno.', en: 'A good-resolution cover for each album, and what each one is missing.' },
   ayuda: {
-    es: 'Para los que guardan discos enteros. PAILA reconoce un disco por los temas de una misma carpeta con el mismo álbum en el tag; las carpetas de sueltos, los sets y los sample packs no cuentan.',
-    en: "For people who keep whole albums. PAILA spots an album by the tracks in one folder that share the same album tag; folders of loose tracks, sets and sample packs don't count.",
+    es: 'Para los que guardan discos enteros. Son los mismos discos de Tu música: tres temas o más con el mismo álbum en el tag. Los sets y los sample packs no cuentan.',
+    en: "For people who keep whole albums. They're the same albums as in Your music: three or more tracks with the same album tag. Sets and sample packs don't count.",
   },
   completos: { es: 'Discos completos', en: 'Complete albums' },
   completosAyuda: { es: 'Compara cada disco con su lista de temas oficial: qué te falta y qué tenés duplicado', en: "Compares each album with its official track list: what you're missing and what you have twice" },

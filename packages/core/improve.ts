@@ -1,8 +1,9 @@
 // "Mejorar esta playlist": para cada tema de una playlist busca en la biblioteca una versión mejor del mismo tema
-// (mismo artista y título, duración parecida, mejor nota o sin pérdida) y la cambia en la lista. No toca archivos.
+// (mismo artista y título, duración parecida, la misma mezcla, mejor nota o sin pérdida) y la cambia en la lista. No toca archivos.
 import { transaction, visible, type Db } from './db'
 import { normalize, pickKeeper } from './duplicates'
 import { sameLength } from './soundmatch'
+import { COLUMNAS_CANALES, canalesDe, otraMezcla } from './identidad/mezcla'
 import type { DupItem, ImproveProposal } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
 
@@ -19,7 +20,7 @@ export interface ImproveBatch { batchId: number; playlistId: number; playlistNam
 const RANK: Record<string, number> = { 'A+': 0, A: 1, B: 2, C: 3, D: 4, F: 5 }
 const LOSSLESS = new Set(['flac', 'wav', 'aiff', 'aif', 'alac', 'ape', 'wv', 'tta'])
 
-interface Row { id: number; rel: string; ext: string; size: number; kbps: number | null; duration: number | null; kind: string; artist: string | null; title: string | null; grade: string | null }
+interface Row { id: number; rel: string; ext: string; size: number; kbps: number | null; duration: number | null; kind: string; artist: string | null; title: string | null; grade: string | null; channels: number | null; corr: number | null }
 const toItem = (r: Row): DupItem => ({ id: r.id, rel: r.rel, ext: r.ext, size: r.size, kbps: r.kbps, duration: r.duration, grade: r.grade, kind: r.kind, tagged: !!(r.artist && r.title), artist: r.artist, title: r.title, playlists: [] })
 
 function isBetter(cur: Row, cand: Row): string | null {
@@ -35,7 +36,7 @@ export class Improver {
 
   /** Qué temas de la lista tienen una versión mejor en la biblioteca. */
   propose(playlistId: number, trackIds: number[]): ImproveProposal[] {
-    const sel = `SELECT f.id, f.rel_path AS rel, f.ext, f.size, f.kbps, f.duration, f.kind, f.artist, f.title, a.grade
+    const sel = `SELECT f.id, f.rel_path AS rel, f.ext, f.size, f.kbps, f.duration, f.kind, f.artist, f.title, a.grade, ${COLUMNAS_CANALES}
                  FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE ${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar')`
     const all = this.db.prepare(sel).all() as unknown as Row[]
     const byKey = new Map<string, Row[]>()
@@ -53,7 +54,8 @@ export class Improver {
       const same = (byKey.get(`${normalize(cur.artist)}|${normalize(cur.title)}`) ?? [])
         // duración parecida con la vara de toda PAILA (soundmatch.ts, sameLength: ±3 s o 2 %, como Duplicados por nombre, la Bandeja
         // y NAPIA); antes, ±3 s fijos. Sin la duración de ninguno de los dos, como antes: cuenta como igual
-        .filter((c) => c.id !== id && ((c.duration == null && cur.duration == null) || sameLength(c.duration, cur.duration)) && isBetter(cur, c))
+        .filter((c) => c.id !== id && ((c.duration == null && cur.duration == null) || sameLength(c.duration, cur.duration)) && isBetter(cur, c)
+          && !otraMezcla(canalesDe(cur.channels, cur.corr), canalesDe(c.channels, c.corr))) // la mono no se cambia por la estéreo
       if (!same.length) continue
       const bestId = pickKeeper(same.map(toItem))
       const better = byId.get(bestId)!

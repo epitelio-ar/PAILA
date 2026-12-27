@@ -36,7 +36,7 @@ const T = textos({
     es: 'Completas: cada tema con su ruta entera ("D:\\Música\\Rock\\tema.mp3"). Es lo más seguro si la música no se mueve y el disco siempre tiene la misma letra.',
     en: 'Full: each track with its whole path ("D:\\Music\\Rock\\track.mp3"). This is the safest choice if the music doesn\'t move and the drive always has the same letter.',
   },
-  titulo: { es: 'Llevar la música', en: 'Take your music along' },
+  titulo: { es: 'Llevar la música', en: 'Take your music' },
   sub: { es: 'Al celular, al auto, a otros programas o a tu servidor.', en: 'To your phone, your car, other programs or your server.' },
   ayuda: {
     es: 'Tu música, lista para el celular, el auto, otros programas de la compu o un servidor en tu casa. **Tus archivos no se tocan**: se copian o se anotan en otra carpeta.',

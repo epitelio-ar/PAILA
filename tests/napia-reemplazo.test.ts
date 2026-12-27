@@ -106,11 +106,11 @@ describe('la copia tuya viaja de PAILA a NAPIA', () => {
       { artist: 'Daft Punk', title: 'Veridis Quo', album: null, duration: 345, tuya: tuya('A+', 2304) },
     ]
     const csv = napiaCsv(items)
-    expect(csv.split('\r\n')[0]).toBe('Artist,Title,Album,Length,Your Grade,Your Kbps,Your Quality,Your Flags,Your Clips,Your LUFS,Your PAILA Id')
+    expect(csv.split('\r\n')[0]).toBe('Artist,Title,Album,Length,Your Grade,Your Kbps,Your Quality,Your Flags,Your Clips,Your LUFS,Your PAILA Id,Your Channels,Your Stereo')
     const leido = parseCsv(csv).entries
     expect(leido.map((e) => e.tengo ?? null)).toEqual([
-      { ...tuya('D', 128, 'MP3 128 kbps · nota D'), marcas: ['gaps', 'low_bitrate'], recortes: 42, lufs: -7.5, duracion: 287, id: 31 }, null,
-      { ...tuya('A+', 2304), marcas: [], recortes: null, lufs: null, duracion: 345, id: null },
+      { ...tuya('D', 128, 'MP3 128 kbps · nota D'), marcas: ['gaps', 'low_bitrate'], recortes: 42, lufs: -7.5, duracion: 287, id: 31, canales: null, parecido: null }, null,
+      { ...tuya('A+', 2304), marcas: [], recortes: null, lufs: null, duracion: 345, id: null, canales: null, parecido: null },
     ])
     expect(leido[0]).toMatchObject({ artist: 'Soda Stereo', title: 'Persiana Americana', album: 'Signos', duration: 287 })
     // sin nada que reemplazar sale el CSV de sockseek de siempre, y un CSV cualquiera no trae copias

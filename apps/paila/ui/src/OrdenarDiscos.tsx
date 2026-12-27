@@ -21,8 +21,8 @@ const T = textos({
   },
   masSinMirar: { es: (d: number) => `${cant(d, 'disco', 'discos')} sin mirar.`, en: (d: number) => `${cant(d, 'album', 'albums')} not checked yet.` },
   tip: {
-    es: 'Cuando Ordenar junta en su carpeta temas del mismo disco, PAILA compara con la lista oficial del disco (MusicBrainz, Deezer) para ver si te faltan temas. Si querés, los anota para conseguirlos: aparecen en Sonido de un vistazo, en «Te faltan», y desde ahí se los mandás a NAPIA. PAILA no baja música. No hace falta contestar: Ordenar sigue igual.',
-    en: 'When Organize puts tracks from the same album together in its folder, PAILA compares them with the album’s official track list (MusicBrainz, Deezer) to see whether you’re missing any. If you like, it notes them down so you can get them: they show up in Sound at a glance, under «You’re missing», and from there you send them to NAPIA. PAILA doesn’t download music. You don’t need to answer: Organize works the same.',
+    es: 'Cuando «Ordenar todo» junta en su carpeta temas del mismo disco, PAILA compara con la lista oficial del disco (MusicBrainz, Deezer) para ver si te faltan temas. Si querés, los anota para conseguirlos: aparecen en Sonido de un vistazo, en «Te faltan», y desde ahí se los mandás a NAPIA. PAILA no baja música. No hace falta contestar: todo sigue igual.',
+    en: 'When "Organize everything" puts tracks from the same album together in its folder, PAILA compares them with the album’s official track list (MusicBrainz, Deezer) to see whether you’re missing any. If you like, it notes them down so you can get them: they show up in Sound at a glance, under «You’re missing», and from there you send them to NAPIA. PAILA doesn’t download music. You don’t need to answer: everything works the same.',
   },
   verCuales: { es: 'Ver cuáles', en: 'See which' },
   ocultar: { es: 'Ocultar', en: 'Hide' },

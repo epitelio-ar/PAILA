@@ -1,15 +1,17 @@
 // Mapa de la navegación: una sola lista con las pantallas, su ícono y su ayuda. La barra lateral y App.tsx la usan.
 import { tr } from '@paila/shared/idioma'
+import { LUGAR } from '@paila/shared/lugares'
 import type { IconName } from './icons'
 import { pedirPestanaNombres, pedirTapas, pestanaDe, pestanaNombresDe } from './albumsPestana'
 import { BLOQUES, irABloque } from './cfg-categorias'
 
 export type PageKey =
-  | 'home' | 'escuchando' | 'library' | 'stats'
+  | 'home' | 'escuchando' | 'library' | 'discos' | 'artistas' | 'stats'
   | 'ordenar' | 'tidy' | 'generos' | 'dups' | 'organize'
   | 'requests' | 'inbox' | 'wishlist' | 'albums' | 'volumen' | 'space'
   | 'playlists' | 'rekordbox' | 'setbuilder' | 'separar' | 'grilla' | 'folderpl' | 'trash' | 'history' | 'settings'
   | 'carry' | 'tracklist' | 'comprimidos'
+  | 'herramientas'  // la lista de todas las herramientas (Herramientas.tsx)
   | 'silencios'  // recortar silencios (en Sonido y desde «Cómo está tu colección»)
   | 'sonido'  // Sonido, una sola historia (MASTERPLAN-5, etapa 5): suena mal → NAPIA → llegó → aplicar
   | 'ficha'  // la ficha de un tema en grande (desde el panel o desde Escuchando)
@@ -21,24 +23,25 @@ export interface NavItem { page: PageKey; label: string; icon: IconName; help: s
 
 /** Lo de arriba de todo. */
 export const NAV_TOP: NavItem[] = [
-  { page: 'home', label: tr({ es: 'Inicio', en: 'Home' }), icon: 'home', help: tr({ es: 'Cómo está tu colección de un vistazo: los problemas de tu música, cada uno con su arreglo, y qué sigue', en: 'How your collection is doing at a glance: the problems in your music, each with its fix, and what comes next' }) },
+  { page: 'home', label: tr(LUGAR.inicio), icon: 'home', help: tr({ es: 'Cómo está tu colección de un vistazo: los problemas de tu música, cada uno con su arreglo, y qué sigue', en: 'How your collection is doing at a glance: the problems in your music, each with its fix, and what comes next' }) },
+  { page: 'discos', label: tr({ es: 'Discos', en: 'Albums' }), icon: 'disc', help: tr({ es: 'Todos tus discos con su tapa: tocá uno para ver sus temas y escucharlo', en: 'All your albums with their covers: click one to see its tracks and play it' }) },
+  { page: 'artistas', label: tr({ es: 'Artistas', en: 'Artists' }), icon: 'user', help: tr({ es: 'Tus artistas: tocá uno para ver sus discos y sus temas', en: 'Your artists: click one to see its albums and tracks' }) },
   { page: 'escuchando', label: tr({ es: 'Escuchando', en: 'Now playing' }), icon: 'play', help: tr({ es: 'Lo que suena, en grande: la tapa, la forma de onda y la cola', en: "What's playing, big: the cover, the waveform and the queue" }) },
   // "Estadísticas" (antes "Tu colección"): "colección" ya nombra a Música, Producción, Inéditos… (DECISIONES, 24/10)
   { page: 'stats', label: tr({ es: 'Estadísticas', en: 'Stats' }), icon: 'chart', help: tr({ es: 'Tu música por década, género y formato, los artistas con más discos y cuánto está en calidad de CD o mejor', en: 'Your music by decade, genre and format, the artists with the most albums, and how much is CD quality or better' }) },
   { page: 'space', label: tr({ es: 'Espacio', en: 'Space' }), icon: 'pie', help: tr({ es: 'Qué ocupa el disco, coloreado por calidad; archivos que no son música; cuánto lugar se puede hacer sin perder calidad (WAV → FLAC) y los formatos que casi nada lee', en: "What's taking up the disk, colored by quality; files that aren't music; how much room you can make without losing quality (WAV → FLAC) and the formats hardly anything reads" }) },
 ]
 
-/** Grupos de herramientas = las pestañas Ordenar, Sonido, Llevar y DJ (secciones.ts reparte las pantallas; Inicio y Tu música
- * salen de NAV_TOP). Sonido = el camino
- * conseguir → reemplazar, el volumen parejo y los silencios (reordenado el 22/10; nombres y lugares repasados el 24/10, ver DECISIONES). */
+/** Las pantallas con su nombre, ícono y ayuda, agrupadas por lo que tratan. Dónde se ve cada una en la ventana (solapa, Arreglar o
+ * Herramientas) lo dice marco.ts; Ctrl+K las encuentra a todas. */
 export const NAV_GROUPS: { id: string; title: string; items: NavItem[] }[] = [
   {
     id: 'order', title: tr({ es: 'Ordenar', en: 'Organize' }),
     items: [
-      { page: 'ordenar', label: tr({ es: 'Ordenar todo', en: 'Organize everything' }), icon: 'wand', help: tr({ es: 'Todo lo que PAILA propone para tu música (duplicados, nombres, internet, tapas y carpetas) en una sola lista, con lo dudoso aparte y un solo Aplicar', en: 'Everything PAILA suggests for your music (repeats, names, internet, covers and folders) in a single list, with the doubtful things apart and a single Apply' }) },
-      { page: 'tidy', label: tr({ es: 'Nombres y tags', en: 'Names and tags' }), icon: 'wand', help: tr({ es: 'Completa tags y limpia nombres de toda la Música, con lo que PAILA deduce y los nombres oficiales de internet (MusicBrainz, Deezer, Discogs, AcoustID); también el disco, el año y el número de pista. Con vista previa', en: 'Fills in tags and cleans up names across your whole Music, with what PAILA works out and the official names from the internet (MusicBrainz, Deezer, Discogs, AcoustID); also the album, the year and the track number. With a preview' }) },
+      { page: 'ordenar', label: tr(LUGAR.ordenar), icon: 'wand', help: tr({ es: 'Todo lo que PAILA propone para tu música (duplicados, nombres, internet, tapas y carpetas) en una sola lista, con lo dudoso aparte y un solo Aplicar', en: 'Everything PAILA suggests for your music (repeats, names, internet, covers and folders) in a single list, with the doubtful things apart and a single Apply' }) },
+      { page: 'tidy', label: tr(LUGAR.nombres), icon: 'wand', help: tr({ es: 'Completa tags y limpia nombres de toda la Música, con lo que PAILA deduce y los nombres oficiales de internet (MusicBrainz, Deezer, Discogs, AcoustID); también el disco, el año y el número de pista. Con vista previa', en: 'Fills in tags and cleans up names across your whole Music, with what PAILA works out and the official names from the internet (MusicBrainz, Deezer, Discogs, AcoustID); also the album, the year and the track number. With a preview' }) },
       { page: 'generos', label: tr({ es: 'Géneros', en: 'Genres' }), icon: 'sparkle', help: tr({ es: 'El género de los temas que no lo tienen, desde Discogs y MusicBrainz, con varios por tema si querés; y el mismo género escrito de dos formas', en: 'The genre of tracks that have none, from Discogs and MusicBrainz, with several per track if you want; and the same genre written two ways' }) },
-      { page: 'dups', label: tr({ es: 'Duplicados', en: 'Duplicates' }), icon: 'copy', help: tr({ es: 'El mismo archivo o el mismo tema repetido: te quedás con el mejor', en: 'The same file or the same track more than once: you keep the best one' }) },
+      { page: 'dups', label: tr(LUGAR.duplicados), icon: 'copy', help: tr({ es: 'El mismo archivo o el mismo tema repetido: te quedás con el mejor', en: 'The same file or the same track more than once: you keep the best one' }) },
       { page: 'organize', label: tr({ es: 'Carpetas', en: 'Folders' }), icon: 'tree', help: tr({ es: 'Acomoda tu Música en carpetas según los tags, con vista previa y deshacer', en: 'Arranges your Music into folders based on the tags, with a preview and undo' }) },
       { page: 'albums', label: tr({ es: 'Tapas', en: 'Covers' }), icon: 'disc', help: tr({ es: 'Tapas en buena resolución para cada disco (las busca en internet) y qué temas le faltan a cada disco', en: 'Good-resolution covers for each album (looked up on the internet) and which tracks each album is missing' }) },
       { page: 'comprimidos', label: tr({ es: 'ZIP y RAR', en: 'ZIP and RAR' }), icon: 'folder', help: tr({ es: 'La música que tenés guardada en .zip o .rar sin abrir: verla, escucharla y analizarla sin descomprimir todo, y sacarla a una carpeta al lado (con deshacer)', en: 'The music you keep in unopened .zip or .rar files: see it, listen to it and analyze it without unpacking everything, and extract it to a folder next to it (with undo)' }) },
@@ -49,19 +52,19 @@ export const NAV_GROUPS: { id: string; title: string; items: NavItem[] }[] = [
     // El camino conseguir → Bandeja va primero, en el orden en que se usa (DECISIONES, 24/10).
     id: 'quality', title: tr({ es: 'Sonido', en: 'Sound' }),
     items: [
-      { page: 'sonido', label: tr({ es: 'Sonido de un vistazo', en: 'Sound at a glance' }), icon: 'speaker', help: tr({ es: 'Lo que suena mal, lo que te falta y lo que llegó, en un solo lugar: se lo mandás a NAPIA, ves cómo baja y aplicás sin cambiar de ventana', en: "What sounds bad, what you're missing and what arrived, in one place: you send it to NAPIA, watch it download and apply without switching windows" }) },
-      { page: 'wishlist', label: tr({ es: 'Mejorar calidad', en: 'Improve quality' }), icon: 'heart', help: tr({ es: 'Los temas que tenés en mala calidad y conviene conseguir mejores, para mandar a NAPIA o exportar en .txt o .csv. Desde qué nota cuenta como mala lo elegís ahí', en: 'The tracks you have in poor quality that are worth getting in better versions, to send to NAPIA or export as .txt or .csv. You choose there from which grade a track counts as poor' }) },
-      { page: 'inbox', label: tr({ es: 'Bandeja', en: 'Inbox' }), icon: 'inbox', help: tr({ es: 'La carpeta vigilada: lo que llega se reconoce por cómo suena y se verifica; si es mejor, queda propuesto en Sonido de un vistazo', en: 'The watched folder: whatever arrives is recognized by how it sounds and checked; if it is better, it is proposed in Sound at a glance' }) },
-      { page: 'volumen', label: tr({ es: 'Volumen parejo', en: 'Even volume' }), icon: 'speaker', help: tr({ es: 'Que todos tus temas suenen al mismo volumen en los reproductores que lo usan (ReplayGain), sueltos o en disco. Solo se guarda un dato en el tag: el sonido no se toca', en: "Make all your tracks play at the same volume in players that support it (ReplayGain), single tracks or whole albums. Only a value is saved in the tag: the sound itself isn't touched" }) },
-      { page: 'silencios', label: tr({ es: 'Recortar silencios', en: 'Trim silences' }), icon: 'scissors', help: tr({ es: 'Que tus temas no tarden en arrancar ni queden callados al final: PAILA corta el silencio largo, sin perder calidad y con vista previa', en: "So your tracks don't take long to start or stay silent at the end: PAILA cuts the long silence, without losing quality and with a preview" }) },
+      { page: 'sonido', label: tr(LUGAR.sonido), icon: 'speaker', help: tr({ es: 'Lo que suena mal, lo que te falta y lo que llegó, en un solo lugar: se lo mandás a NAPIA, ves cómo baja y aplicás sin cambiar de ventana', en: "What sounds bad, what you're missing and what arrived, in one place: you send it to NAPIA, watch it download and apply without switching windows" }) },
+      { page: 'wishlist', label: tr(LUGAR.mejorar), icon: 'heart', help: tr({ es: 'Los temas que tenés en mala calidad y conviene conseguir mejores, para mandar a NAPIA o exportar en .txt o .csv. Desde qué nota cuenta como mala lo elegís ahí', en: 'The tracks you have in poor quality that are worth getting in better versions, to send to NAPIA or export as .txt or .csv. You choose there from which grade a track counts as poor' }) },
+      { page: 'inbox', label: tr(LUGAR.bandeja), icon: 'inbox', help: tr({ es: 'La carpeta vigilada: lo que llega se reconoce por cómo suena y se verifica; si es mejor, queda propuesto en Sonido de un vistazo', en: 'The watched folder: whatever arrives is recognized by how it sounds and checked; if it is better, it is proposed in Sound at a glance' }) },
+      { page: 'volumen', label: tr({ es: 'Volumen parejo', en: 'Even volume' }), icon: 'waves', help: tr({ es: 'Que todos tus temas suenen al mismo volumen en los reproductores que lo usan (ReplayGain), sueltos o en disco. Solo se guarda un dato en el tag: el sonido no se toca', en: "Make all your tracks play at the same volume in players that support it (ReplayGain), single tracks or whole albums. Only a value is saved in the tag: the sound itself isn't touched" }) },
+      { page: 'silencios', label: tr(LUGAR.silencios), icon: 'scissors', help: tr({ es: 'Que tus temas no tarden en arrancar ni queden callados al final: PAILA corta el silencio largo, sin perder calidad y con vista previa', en: "So your tracks don't take long to start or stay silent at the end: PAILA cuts the long silence, without losing quality and with a preview" }) },
     ],
   },
   {
     id: 'carry', title: tr({ es: 'Playlists', en: 'Playlists' }),
     items: [
       { page: 'requests', label: tr({ es: 'Traer una lista', en: 'Bring in a list' }), icon: 'import', help: tr({ es: 'Una playlist de otro programa o página (un .csv, un .m3u o una lista en texto): PAILA la arma con lo que tenés y lo que falta queda anotado con la lista, para conseguirlo', en: "A playlist from another program or website (a .csv, an .m3u or a plain-text list): PAILA builds it from what you have, and what's missing is noted down with the list, so you can get it" }) },
-      { page: 'folderpl', label: tr({ es: 'Carpetas → Playlists', en: 'Folders → Playlists' }), icon: 'layers', help: tr({ es: 'Convierte las carpetas que usás como playlist (una fiesta, una fecha) en playlists de verdad, sin mover ni copiar archivos', en: 'Turns the folders you use as playlists (a party, a date) into real playlists, without moving or copying files' }) },
-      { page: 'carry', label: tr({ es: 'Llevar la música', en: 'Take your music along' }), icon: 'send', help: tr({ es: 'Al pendrive o al auto, al celular (en AAC o MP3, ocupa menos), a otros programas de la compu (.m3u8), a tu servidor casero (Plex, Jellyfin, Navidrome) o a otra compu', en: 'To a USB stick or the car, to your phone (as AAC or MP3, takes less space), to other programs on your computer (.m3u8), to your home server (Plex, Jellyfin, Navidrome) or to another computer' }) },
+      { page: 'folderpl', label: tr({ es: 'Carpetas → Playlists', en: 'Folders → Playlists' }), icon: 'folder', help: tr({ es: 'Convierte las carpetas que usás como playlist (una fiesta, una fecha) en playlists de verdad, sin mover ni copiar archivos', en: 'Turns the folders you use as playlists (a party, a date) into real playlists, without moving or copying files' }) },
+      { page: 'carry', label: tr({ es: 'Llevar la música', en: 'Take your music' }), icon: 'send', help: tr({ es: 'Al pendrive o al auto, al celular (en AAC o MP3, ocupa menos), a otros programas de la compu (.m3u8), a tu servidor casero (Plex, Jellyfin, Navidrome) o a otra compu', en: 'To a USB stick or the car, to your phone (as AAC or MP3, takes less space), to other programs on your computer (.m3u8), to your home server (Plex, Jellyfin, Navidrome) or to another computer' }) },
     ],
   },
   {
@@ -79,18 +82,20 @@ export const NAV_GROUPS: { id: string; title: string; items: NavItem[] }[] = [
     // derecho y la ficha de cada tema (temaAcciones.tsx).
     id: 'sueltas', title: tr({ es: 'Herramientas', en: 'Tools' }),
     items: [
-      { page: 'tracklist', label: tr({ es: 'Track ID', en: 'Track ID' }), icon: 'list', help: tr({ es: '¿Qué tema es? Elegís un audio cualquiera y PAILA te dice qué suena; también les pone nombre a los temas sin nombre de tu biblioteca. Un set, un enganchado o un recital en un solo archivo: PAILA lo escucha y dice qué temas suenan y desde qué minuto', en: 'What track is this? You pick any audio and PAILA tells you what plays; it also names the unnamed tracks in your library. A DJ set, a mix or a live show in a single file: PAILA listens to it and tells you which tracks play and from what minute' }) },
+      { page: 'tracklist', label: tr({ es: 'Track ID', en: 'Track ID' }), icon: 'search', help: tr({ es: '¿Qué tema es? Elegís un audio cualquiera y PAILA te dice qué suena; también les pone nombre a los temas sin nombre de tu biblioteca. Un set, un enganchado o un recital en un solo archivo: PAILA lo escucha y dice qué temas suenan y desde qué minuto', en: 'What track is this? You pick any audio and PAILA tells you what plays; it also names the unnamed tracks in your library. A DJ set, a mix or a live show in a single file: PAILA listens to it and tells you which tracks play and from what minute' }) },
       { page: 'separar', label: tr({ es: 'Separar voz', en: 'Separate vocals' }), icon: 'layers', help: tr({ es: 'La acapella y el instrumental de uno o pocos temas, con un modelo que se baja aparte. Lo separado va a su carpeta y se puede deshacer', en: 'The acapella and the instrumental of one or a few tracks, with a model downloaded separately. What you separate goes to its own folder and can be undone' }) },
       { page: 'grilla', label: tr({ es: 'Grilla y cues', en: 'Beat grid and cues' }), icon: 'chart', help: tr({ es: 'Las marcas de cada golpe y los cues sugeridos, para uno o varios temas, un disco, una playlist o los que no la tienen. Quedan en PAILA y viajan al exportar a los programas de DJ', en: 'The marks of every beat and the suggested cues, for one or several tracks, an album, a playlist or the ones missing it. They stay in PAILA and travel when exporting to DJ software' }) },
     ],
   },
 ]
 
-/** Todas las playlists con sus tapas: se entra desde «Ver todas» de la barra lateral (no es un renglón de la barra). */
-export const NAV_PLAYLISTS: NavItem = { page: 'playlists', label: tr({ es: 'Tus playlists', en: 'Your playlists' }), icon: 'list', help: tr({ es: 'Todas tus playlists con sus tapas, para arreglarlas: buscar, ordenar, fijar las que más usás, fusionar y borrar', en: 'All your playlists with their covers: search, sort, pin the ones you use most, merge and delete' }) }
+/** La página con todas las herramientas: se entra desde «Todas», en el costado. */
+export const NAV_HERRAMIENTAS: NavItem = { page: 'herramientas', label: tr({ es: 'Herramientas', en: 'Tools' }), icon: 'dots', help: tr({ es: 'Lo que se usa suelto: llevar la música, Track ID, volumen parejo, traer una lista, separar voz, estadísticas y lo de DJ', en: 'What you use on its own: take your music along, Track ID, even volume, bring in a list, separate vocals, stats and the DJ things' }) }
+/** Todas las playlists con sus tapas: el renglón «Playlists» del costado. */
+export const NAV_PLAYLISTS: NavItem = { page: 'playlists', label: tr({ es: 'Tus playlists', en: 'Your playlists' }), icon: 'list', help: tr({ es: 'Todas tus playlists con sus tapas, para arreglarlas: crear, buscar, ordenar, fijar las que más usás, fusionar y borrar', en: 'All your playlists with their covers: create, search, sort, pin the ones you use most, merge and delete' }) }
 export const NAV_TRASH: NavItem = { page: 'trash', label: tr({ es: 'Papelera', en: 'Trash' }), icon: 'trash', help: tr({ es: 'Lo que mandaste a la papelera: se puede restaurar', en: 'What you sent to the trash: you can restore it' }) }
 export const NAV_HISTORY: NavItem = { page: 'history', label: tr({ es: 'Historial', en: 'History' }), icon: 'history', help: tr({ es: 'Todo lo que PAILA hizo en tus archivos, del más nuevo al más viejo, con Deshacer (lo borrado para siempre no vuelve)', en: "Everything PAILA did to your files, newest first, with Undo (what was deleted for good doesn't come back)" }) }
-export const NAV_SETTINGS: NavItem = { page: 'settings', label: tr({ es: 'Configuración', en: 'Settings' }), icon: 'gear', help: tr({ es: 'General (idioma, estilo, actualizaciones), tu música (discos, respaldos, papelera), análisis y sonido, internet, DJ, avanzado y qué hacer si algo anda mal', en: 'General (language, style, updates), your music (disks, backups, trash), analysis and sound, internet, DJ, advanced and what to do if something goes wrong' }) }
+export const NAV_SETTINGS: NavItem = { page: 'settings', label: tr(LUGAR.configuracion), icon: 'gear', help: tr({ es: 'General (idioma, estilo, actualizaciones), tu música (discos, respaldos, papelera), análisis y sonido, internet, DJ, avanzado y qué hacer si algo anda mal', en: 'General (language, style, updates), your music (disks, backups, trash), analysis and sound, internet, DJ, advanced and what to do if something goes wrong' }) }
 
 /** Lo que suma el modo avanzado (apagado de fábrica): se ve en la barra lateral y en Ctrl+K solo si está prendido. */
 export const NAV_AVANZADO: NavItem[] = [

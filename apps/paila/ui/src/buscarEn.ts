@@ -21,8 +21,8 @@ export const buscarDisco = (disco: string, artista?: string | null) => buscarEnB
 /** Tu música con solo ese artista, sus discos por año y cada disco en orden. */
 export const buscarArtista = (artista: string) => buscarEnBiblioteca(busquedaDeArtista(artista, idioma() === 'en'), { key: 'artist', dir: 1 })
 
-/** La pantalla del disco (desde el 18/12: el autor eligió «disco + artista a medias»; antes era la búsqueda de arriba). */
-export const irAlDisco = (disco: string, artista?: string | null) => abrir({ tipo: 'disco', disco, artista: artista?.trim() || null })
+/** La pantalla del disco (desde el 18/12: el autor eligió «disco + artista a medias»; antes era la búsqueda de arriba). `id`: un tema suyo. */
+export const irAlDisco = (disco: string, artista?: string | null, id?: number) => abrir({ tipo: 'disco', disco, artista: artista?.trim() || null, id: id ?? null })
 
 /** La pantalla del artista: sus discos por año y sus temas sueltos. */
 export const irAlArtista = (artista: string) => abrir({ tipo: 'artista', artista })

@@ -38,7 +38,7 @@ describe('coherencia de nombres y lugares', () => {
     const settings = read('apps/paila/ui/src/Settings.tsx')
     expect(CONFIG_SECCIONES.length).toBeGreaterThanOrEqual(9)
     for (const s of CONFIG_SECCIONES) expect(settings, s.id).toContain(`id="${s.id}"`)
-    expect(read('apps/paila/ui/src/CommandPalette.tsx')).toContain('CONFIG_SECCIONES')
+    expect(read('apps/paila/ui/src/comandos.ts')).toContain('CONFIG_SECCIONES')
   })
 
   it('no vuelven a la pantalla los nombres viejos', () => {

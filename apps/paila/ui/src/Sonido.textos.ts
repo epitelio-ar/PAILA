@@ -1,10 +1,13 @@
 // Los textos de Sonido, una sola historia (Sonido.tsx), en castellano y en inglés.
 import { cant, num, textos } from '@paila/shared/idioma'
+import { LUGAR } from '@paila/shared/lugares'
 
 export const T = textos({
-  titulo: { es: 'Sonido de un vistazo', en: 'Sound at a glance' },
+  titulo: LUGAR.sonido,
   sub: { es: 'Lo que suena mal, lo que te falta y lo que llegó, en un solo lugar. NAPIA baja; vos aplicás.', en: "What sounds bad, what you're missing and what arrived, in one place. NAPIA downloads; you apply." },
-  malTitulo: { es: (k: number) => `Suenan mal (${num(k)})`, en: (k: number) => `Sound bad (${num(k)})` },
+  // null: todavía se está contando, y no se dice «(0)»; con temas sin escuchar, el número es «por ahora»
+  malTitulo: { es: (k: number | null, faltan = 0) => `Suenan mal${k == null || (!k && faltan) ? ': contando…' : ` (${num(k)}${faltan ? ' por ahora' : ''})`}`, en: (k: number | null, faltan = 0) => `Sound bad${k == null || (!k && faltan) ? ': counting…' : ` (${num(k)}${faltan ? ' so far' : ''})`}` },
+  malFaltan: { es: (k: number) => `PAILA todavía no escuchó ${cant(k, 'tema', 'temas')}.`, en: (k: number) => `PAILA hasn't listened to ${cant(k, 'track', 'tracks')} yet.` },
   malTip: {
     es: 'Temas que tenés pero suenan peor de lo que podrían: un MP3 muy comprimido (de pocos kbps), un falso sin pérdida (un "FLAC" que por dentro es un MP3) o uno inflado (guardado como si fuera mejor de lo que es). PAILA los escuchó todos; acá dice cómo suena cada uno, del que peor suena al que mejor.',
     en: "Tracks you have that sound worse than they could: a heavily compressed (low-kbps) MP3, a fake lossless (a \"FLAC\" that's really an MP3) or an inflated one (saved as if it were better than it is). PAILA listened to all of them; here it says how each one sounds, from the worst-sounding to the best.",
@@ -28,7 +31,7 @@ export const T = textos({
   mandado: { es: (k: number) => `${cant(k, 'tema', 'temas')} para NAPIA: ya está bajando.`, en: (k: number) => `${cant(k, 'track', 'tracks')} for NAPIA: it's already downloading.` },
   bandeja: { es: ' La Bandeja vigila lo que baja.', en: ' The Inbox watches what it downloads.' },
   seSuma: { es: 'Se suma a lo que ya está bajando.', en: "It's added to what's already downloading." },
-  faltanTitulo: { es: (k: number) => `Te faltan (${num(k)})`, en: (k: number) => `You're missing (${num(k)})` },
+  faltanTitulo: { es: (k: number | null) => `Te faltan${k == null ? ': contando…' : ` (${num(k)})`}`, en: (k: number | null) => `You're missing${k == null ? ': counting…' : ` (${num(k)})`}` },
   faltanTip: {
     es: 'Los temas de tus listas que no tenés, y los que les faltan a tus discos.',
     en: "The tracks from your lists that you don't have, and the ones missing from your albums.",
@@ -42,6 +45,8 @@ export const T = textos({
     en: "What NAPIA downloaded (or you left in the Inbox). PAILA recognizes it by how it sounds, checks whether it's better than yours and, if so, adds it to what you're going to apply. What isn't better is left alone.",
   },
   sinBandeja: { es: 'Todavía no llegó nada. Lo que baje NAPIA aparece acá solo.', en: "Nothing has arrived yet. What NAPIA downloads shows up here on its own." },
+  // NAPIA baja adentro de tu música y no hay Bandeja: ahí no espera, lo suma el escaneo y aparece en Tu música, no acá
+  sinBandejaMusica: { es: 'Todavía no llegó nada. NAPIA baja adentro de tu música: lo que baje aparece solo en Tu música.', en: 'Nothing has arrived yet. NAPIA downloads inside your music: what it downloads shows up in Your music on its own.' },
   nadaTodavia: { es: 'Todavía no llegó nada nuevo.', en: 'Nothing new has arrived yet.' },
   revisando: { es: (k: number) => `Revisando ${cant(k, 'archivo', 'archivos')}…`, en: (k: number) => `Checking ${cant(k, 'file', 'files')}…` },
   mejoresTexto: {
@@ -57,8 +62,12 @@ export const T = textos({
   siAplicar: { es: 'Sí, aplicar', en: 'Yes, apply' },
   nuevos: { es: (k: number) => `${cant(k, 'tema que no tenías llegó', 'temas que no tenías llegaron')}.`, en: (k: number) => `${cant(k, 'track you were missing', 'tracks you were missing')} arrived.` },
   pasar: { es: 'Pasar a tu Música', en: 'Move to your Music' },
+  conSuDisco: { es: (k: number) => `Con el resto de su disco, pasan ${k}.`, en: (k: number) => `With the rest of their album, ${k} move.` },
   otrosMas: { es: (k: number) => `… y ${cant(k, 'más', 'más')}, en la Bandeja.`, en: (k: number) => `… and ${cant(k, 'more', 'more')}, in the Inbox.` },
   otros: { es: (k: number) => `${cant(k, 'no sirvió o hay que mirarlo', 'no sirvieron o hay que mirarlos')}`, en: (k: number) => `${cant(k, "didn't qualify or needs a look", "didn't qualify or need a look")}` },
+  noSirven: { es: (k: number) => cant(k, 'no mejora el tuyo', 'no mejoran los tuyos'), en: (k: number) => cant(k, "doesn't beat yours", "don't beat yours") },
+  paraMirar: { es: (k: number) => `${num(k)} para mirar`, en: (k: number) => `${num(k)} to check` },
+  conError: { es: (k: number) => cant(k, 'no se pudo revisar', 'no se pudieron revisar'), en: (k: number) => `${num(k)} couldn't be checked` },
   verBandeja: { es: 'Ver en la Bandeja', en: 'See in the Inbox' },
   arreglosTitulo: { es: 'Arreglos de sonido', en: 'Sound fixes' },
   arreglosTip: { es: 'Arreglos que no cambian de copia: se proponen, los aplicás y se deshacen como todo.', en: "Fixes that don't change the copy: they're proposed, you apply them and they can be undone like everything else." },
@@ -68,3 +77,6 @@ export const T = textos({
   silenciosTexto: { es: 'Que no tarden en arrancar ni queden callados al final.', en: "So they don't take long to start or stay silent at the end." },
   todoBien: { es: 'Todo suena bien y no te falta nada.', en: "Everything sounds good and you're not missing anything." },
 })
+
+/** «Llegaron» sin Bandeja: dónde va a aparecer lo que baje NAPIA (`napiaBaja`, de ipc/sonido.ts). */
+export const sinLlegadas = (napiaBaja?: string | null) => (napiaBaja === 'musica' ? T.sinBandejaMusica : T.sinBandeja)

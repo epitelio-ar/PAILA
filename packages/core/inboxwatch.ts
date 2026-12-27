@@ -3,9 +3,10 @@
 // completa al arrancar y cada pocos minutos, y procesa los archivos en una cola, de a uno.
 import fs from 'node:fs'
 import path from 'node:path'
-import { AUDIO_EXT } from './files'
-import { INBOX_DONE_DIRS, INBOX_SKIP_DIRS, ListaIncompleta } from './inbox'
+import { ListaIncompleta } from './inbox'
+import { laMira } from './llegada'
 import { fraseDe } from './causas'
+import { sigueIgual, versionDeStat } from './fecha-archivo'
 import { textos } from '@paila/shared/idioma'
 
 /** Lo que se ve si la vigilancia se corta (en la pantalla de la Bandeja). */
@@ -14,9 +15,6 @@ const T = textos({
   noPuede: { es: (m: string) => `No se puede vigilar la carpeta: ${m}`, en: (m: string) => `Can't watch the folder: ${m}` },
   noEsta: { es: 'La carpeta de la Bandeja no está (¿el disco está desconectado?)', en: "The Inbox folder isn't there (is the drive disconnected?)" },
 })
-
-/** Lo que los navegadores y programas de descarga usan mientras el archivo no terminó de bajar. */
-const PARTIAL = /\.(part|crdownload|tmp|incomplete|partial|download|opdownload)$/i
 
 export interface WatchOptions {
   /** Cuánto tiempo sin cambiar de tamaño ni de fecha para darlo por bajado (ms). */
@@ -27,6 +25,8 @@ export interface WatchOptions {
   rescanMs?: number
   /** Cuánto se espera para juntar los avisos repetidos de un mismo archivo (ms). */
   debounceMs?: number
+  /** Cada cuánto se mira si la carpeta sigue estando (ms). */
+  presenteMs?: number
 }
 
 export interface WatchDeps {
@@ -40,18 +40,8 @@ export interface WatchDeps {
   onState?: () => void
 }
 
-/** ¿El nombre es de un archivo que hay que tomar? (audio o ZIP, sin descargas a medias, carpetas de PAILA ni lo que descartó NAPIA). */
-export function watchable(folder: string, file: string): boolean {
-  const rel = path.relative(folder, file)
-  if (!rel || rel.startsWith('..')) return false
-  const dirs = rel.split(path.sep).slice(0, -1).map((d) => d.toLowerCase())
-  const first = dirs[0] ?? ''
-  if (INBOX_DONE_DIRS.includes(first) || first === '_paila' || dirs.some((d) => INBOX_SKIP_DIRS.includes(d))) return false
-  const base = path.basename(file)
-  if (PARTIAL.test(base) || base.startsWith('.') || base.startsWith('~$')) return false
-  const ext = path.extname(base).slice(1).toLowerCase()
-  return ext === 'zip' || AUDIO_EXT.has(ext)
-}
+/** ¿Es un archivo que la Bandeja toma? La misma regla que usa el escaneo para dejárselo (core/llegada.ts): audio o ZIP, sin descargas a medias, carpetas de PAILA ni lo que descartó NAPIA. */
+export const watchable = (folder: string, file: string): boolean => laMira(folder, file)
 
 /** ¿Se puede abrir? Si el programa que lo baja todavía lo tiene tomado, Windows no deja abrirlo para escribir. */
 function canOpen(file: string): boolean {
@@ -64,10 +54,16 @@ function canOpen(file: string): boolean {
   }
 }
 
+/** Cuántos archivos se miran sin ceder el paso (unos 40 ms). */
+const TANDA = 50
+
 export class InboxWatcher {
   private folder: string | null = null
   private watcher: fs.FSWatcher | null = null
   private rescanTimer: ReturnType<typeof setInterval> | null = null
+  private presenteTimer: ReturnType<typeof setInterval> | null = null
+  /** La carpeta no está (el disco se expulsó): no se vigila hasta que vuelva. */
+  private falta = false
   private debounce = new Map<string, ReturnType<typeof setTimeout>>()
   /** Archivos esperando a que terminen de bajarse: último tamaño y fecha, y desde cuándo no cambian. */
   private settling = new Map<string, { size: number; mtime: number; since: number; timer: ReturnType<typeof setTimeout> }>()
@@ -82,7 +78,7 @@ export class InboxWatcher {
   private o: Required<WatchOptions>
 
   constructor(private deps: WatchDeps, opts: WatchOptions = {}) {
-    this.o = { stableMs: 4000, pollMs: 1000, rescanMs: 3 * 60_000, debounceMs: 800, ...opts }
+    this.o = { stableMs: 4000, pollMs: 1000, rescanMs: 3 * 60_000, debounceMs: 800, presenteMs: 5000, ...opts }
   }
 
   get watching() { return !!this.watcher }
@@ -98,7 +94,14 @@ export class InboxWatcher {
     return out
   }
 
-  /** Cuántos archivos esperan turno (los que se están bajando también cuentan). */
+  /**
+   * Cuántos archivos faltan revisar, para la pantalla: el que se revisa, los que esperan turno y los que se están bajando, cada uno
+   * una sola vez. Los avisos del sistema recién llegados (`debounce`) no cuentan: pueden ser de un archivo que se fue, y al pasar
+   * dos temas a tu Música quedaba «2 en espera» hasta el aviso siguiente (26/12).
+   */
+  get enEspera() { let n = this.queued.size; for (const f of this.settling.keys()) if (!this.queued.has(f)) n++; return n }
+
+  /** Todo lo que falta, también los avisos sin mirar: para esperar a que quede quieta (`idle`). */
   get pending() { return this.queue.length + this.settling.size + this.debounce.size + (this.running ? 1 : 0) }
 
   /** Empieza a vigilar `folder` (deja de vigilar la anterior). Hace una revisión completa enseguida. */
@@ -115,6 +118,9 @@ export class InboxWatcher {
       this.watcher.on('error', (e) => { this.decir(fs.existsSync(folder) ? T.dejo(fraseDe(e)) : T.noEsta); this.watcher?.close(); this.watcher = null; this.deps.onState?.() })
     } catch (e) { this.decir(fs.existsSync(folder) ? T.noPuede(fraseDe(e)) : T.noEsta) }
     this.rescanTimer = setInterval(() => void this.rescan(), this.o.rescanMs)
+    this.falta = !fs.existsSync(folder)
+    this.presenteTimer = setInterval(() => this.mirarSiEsta(), this.o.presenteMs)
+    this.presenteTimer.unref?.()
     void this.rescan()
     this.deps.onState?.()
   }
@@ -123,10 +129,29 @@ export class InboxWatcher {
     this.watcher?.close(); this.watcher = null
     if (this.rescanTimer) clearInterval(this.rescanTimer)
     this.rescanTimer = null
+    if (this.presenteTimer) clearInterval(this.presenteTimer)
+    this.presenteTimer = null
     for (const t of this.debounce.values()) clearTimeout(t)
     for (const s of this.settling.values()) clearTimeout(s.timer)
     this.debounce.clear(); this.settling.clear(); this.queue = []; this.queued.clear()
     this.folder = null
+  }
+
+  /**
+   * Lo que dice la pantalla sale de si la carpeta está, no de un error del sistema: en Mac, al expulsar el disco de la Bandeja el
+   * vigilante no avisa nada y seguía diciendo «Vigilando» hasta la revisión de los 3 minutos (prueba en la Mac, 26/12). Si no
+   * está, se deja de vigilar y se dice; cuando vuelve, se vigila de nuevo con una revisión completa.
+   */
+  private mirarSiEsta() {
+    const folder = this.folder
+    if (!folder) return
+    const esta = fs.existsSync(folder)
+    if (esta && this.falta) { this.start(folder); return }
+    if (esta || this.falta) return
+    this.falta = true
+    this.watcher?.close(); this.watcher = null
+    this.decir(T.noEsta)
+    this.deps.onState?.()
   }
 
   /** Un aviso del sistema: se juntan los repetidos del mismo archivo y recién después se mira. */
@@ -157,11 +182,25 @@ export class InboxWatcher {
     try {
       if (!fs.existsSync(folder)) { this.decir(T.noEsta); this.deps.onState?.(); return }
       const { archivos, error, dejado } = await this.listar(folder)
-      for (const f of archivos) void this.consider(f)
+      if (!await this.considerar(archivos, folder)) return // dejó de vigilarse esta carpeta mientras tanto
       this.lastFullScan = new Date().toISOString()
       if (this.watcher) this.decir(error, dejado)
     } catch (e) { this.decir(fs.existsSync(folder) ? fraseDe(e) : T.noEsta) }
     this.deps.onState?.()
+  }
+
+  /**
+   * Mira cada archivo de una lista, por tandas: de cada uno se le pregunta al disco si terminó de bajarse (0,7 ms), y con miles
+   * de llegadas de una vez PAILA quedaba 2 s sin contestar. La lista no se corta: las tandas siguen hasta el final. false: se dejó
+   * de vigilar `folder` antes de terminar.
+   */
+  private async considerar(archivos: string[], folder: string): Promise<boolean> {
+    for (let i = 0; i < archivos.length; i++) {
+      if (i && i % TANDA === 0) await new Promise((r) => setImmediate(r))
+      if (this.folder !== folder) return false
+      void this.consider(archivos[i])
+    }
+    return true
   }
 
   /** Un archivo (o carpeta) que apareció o cambió: espera a que termine de bajarse y lo pone en la cola. */
@@ -170,7 +209,7 @@ export class InboxWatcher {
     let st: fs.Stats
     try { st = fs.statSync(file) } catch { return } // se borró o se renombró (el .part que pasó a .mp3 llega por su lado)
     if (st.isDirectory()) { // una carpeta que se movió adentro entera
-      if (watchable(this.folder, path.join(file, 'x.mp3'))) for (const f of (await this.listar(file)).archivos) void this.consider(f)
+      if (watchable(this.folder, path.join(file, 'x.mp3'))) await this.considerar((await this.listar(file)).archivos, this.folder)
       return
     }
     // lo de un ZIP abierto en la carpeta de trabajo ya terminó de bajarse
@@ -193,13 +232,13 @@ export class InboxWatcher {
   private touch(file: string, st: fs.Stats) {
     if (this.queued.has(file)) return
     const s = this.settling.get(file)
-    if (s) { if (s.size !== st.size || s.mtime !== st.mtimeMs) { s.size = st.size; s.mtime = st.mtimeMs; s.since = Date.now() } return }
+    if (s) { if (!sigueIgual(st, s)) { Object.assign(s, versionDeStat(st)); s.since = Date.now() } return }
     const check = () => {
       const cur = this.settling.get(file)
       if (!cur) return
       let now: fs.Stats
       try { now = fs.statSync(file) } catch { this.settling.delete(file); this.deps.onState?.(); return }
-      if (now.size !== cur.size || now.mtimeMs !== cur.mtime) { cur.size = now.size; cur.mtime = now.mtimeMs; cur.since = Date.now() }
+      if (!sigueIgual(now, cur)) { Object.assign(cur, versionDeStat(now)); cur.since = Date.now() }
       if (Date.now() - cur.since >= this.o.stableMs && now.size > 0 && canOpen(file)) {
         this.settling.delete(file)
         void this.ready(file)
@@ -207,7 +246,7 @@ export class InboxWatcher {
       }
       cur.timer = setTimeout(check, this.o.pollMs)
     }
-    this.settling.set(file, { size: st.size, mtime: st.mtimeMs, since: Date.now(), timer: setTimeout(check, this.o.pollMs) })
+    this.settling.set(file, { ...versionDeStat(st), since: Date.now(), timer: setTimeout(check, this.o.pollMs) })
     this.deps.onState?.()
   }
 

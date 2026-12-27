@@ -39,8 +39,8 @@ const T = textos({
       c.pendientes ? cant(c.pendientes, 'change not applied yet', 'changes not applied yet') : '', c.vistas ? cant(c.vistas, 'saved view', 'saved views') : '', c.diccionario ? `${cant(c.diccionario, 'dictionary name', 'dictionary names')}` : ''].filter(Boolean).join(' · '),
   },
   sinClaves: {
-    es: (s: string[]) => `No trae tus claves de ${servicios(s)}: pegalas de nuevo en Configuración → Servicios de internet.`,
-    en: (s: string[]) => `Your ${servicios(s)} keys are not included: paste them again in Settings → Internet services.`,
+    es: (s: string[]) => `No trae tus claves de ${servicios(s)}: pegalas de nuevo en Configuración → Internet.`,
+    en: (s: string[]) => `Your ${servicios(s)} keys are not included: paste them again in Settings → Internet.`,
   },
   estaba: { es: 'En la otra compu estaba en', en: 'On the other computer it was in' },
   elegir: { es: 'Elegir dónde está ahora…', en: 'Choose where it is now…' },

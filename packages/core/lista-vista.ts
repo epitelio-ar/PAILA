@@ -11,7 +11,7 @@
 import { createHash } from 'node:crypto'
 import type { Db } from './db'
 import { RESULTADOS_DE_APLICAR, type CuentaDeAplicar, type ResultadoDeAplicar } from '@paila/shared/types'
-import type { Propuesta } from './propuestas'
+import { leerDato, type Propuesta } from './propuestas'
 import type { PropuestaRuta } from './propuestas-rutas'
 import type { PendingChange, Visto } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
@@ -58,7 +58,7 @@ export function cambiosQueSiguen(db: Db, cs: PendingChange[], alEmpezar: Map<num
 /** ¿Ese número sigue siendo de la misma propuesta (mismo tema, mismo destino)? No, si en el medio se sacó, se pisó o el número se reusó. */
 export function sigueIgual(db: Db, p: Propuesta): boolean {
   const hoy = db.prepare('SELECT file_id AS fileId, tipo, despues, dato FROM propuestas WHERE id = ?').get(p.id) as (Pick<Propuesta, 'fileId' | 'tipo' | 'despues'> & { dato: string | null }) | undefined
-  return !!hoy && huellaProp({ ...hoy, dato: hoy.dato ? JSON.parse(hoy.dato) as Propuesta['dato'] : {} }) === huellaProp(p)
+  return !!hoy && huellaProp({ ...hoy, dato: leerDato(hoy.dato).dato }) === huellaProp(p)
 }
 
 /** Como falla de un Aplicar, con el nombre que la persona vio en la lista (no el de lo que hoy tiene ese número). */
@@ -72,7 +72,7 @@ export function exigirVistos(x: unknown): Visto[] {
   if (!Array.isArray(x)) throw new Error(T.sinLista)
   return x.map((v: Partial<Visto> | null) => {
     if (!v || !Number.isInteger(v.id) || typeof v.huella !== 'string') throw new Error(T.sinLista)
-    return { id: v.id as number, huella: v.huella, fileId: Number.isInteger(v.fileId) ? (v.fileId as number) : 0, rel: typeof v.rel === 'string' ? v.rel : '' }
+    return { id: v.id as number, huella: v.huella, fileId: Number.isInteger(v.fileId) ? (v.fileId as number) : 0, rel: typeof v.rel === 'string' ? v.rel : '', ...(typeof v.field === 'string' ? { field: v.field } : {}) }
   })
 }
 
@@ -91,11 +91,15 @@ export class Cuenta {
   private temasMal = new Set<number>()
   private aPapelera = new Set<number>()
   private antes = 0
+  /** Cómo terminó cada renglón, después de `cerrar` (para el comprobante, core/aplicar-recibo.ts). */
+  readonly finales = new Map<number, ResultadoDeAplicar>()
+  /** `alMarcar`: avisa cuando un renglón termina sin aplicarse (para el avance, core/aplicar-avance.ts). */
+  constructor(private alMarcar?: (ids: number[]) => void) {}
   pedir(filas: { id: number; fileId: number }[]) { for (const f of filas) this.filas.set(f.id, f.fileId) }
   /** Lo que la pantalla mandó y ya no era lo que mostraba: se cuenta, pero su número ya puede ser de otro renglón. */
   cambiaronAntes(n: number) { this.antes += n }
   /** Esos renglones terminaron así, pase lo que pase después. */
-  marcar(r: ResultadoDeAplicar, ids: number[]) { for (const id of ids) if (this.filas.has(id)) this.dicho.set(id, r) }
+  marcar(r: ResultadoDeAplicar, ids: number[]) { for (const id of ids) if (this.filas.has(id)) this.dicho.set(id, r); this.alMarcar?.(ids) }
   /** Esos renglones llegaron al paso que los aplica: el que después ya no está en la lista, se aplicó. */
   enviar(ids: number[]) { for (const id of ids) this.enviados.add(id) }
   /** Los temas en los que falló escribir (la falla viene por tema: son todos sus renglones que sigan en la lista). */
@@ -112,7 +116,8 @@ export class Cuenta {
     for (const [id, tema] of this.filas) {
       const enLista = (): ResultadoDeAplicar => (this.enviados.has(id) && this.temasMal.has(tema) ? 'fallaron' : cancelado ? 'sinTocar' : 'sinExplicar')
       const fuera = (): ResultadoDeAplicar => (this.enviados.has(id) ? 'aplicados' : this.aPapelera.has(tema) ? 'conSuTema' : 'sinExplicar')
-      c[this.dicho.get(id) ?? (sigue.has(id) ? enLista() : fuera())]++
+      const r = this.dicho.get(id) ?? (sigue.has(id) ? enLista() : fuera())
+      this.finales.set(id, r); c[r]++
     }
     return { ...c, pedidos: this.filas.size + this.antes }
   }

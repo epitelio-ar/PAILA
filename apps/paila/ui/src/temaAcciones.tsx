@@ -63,8 +63,8 @@ export function AccionesTema({ ids }: { ids: number[] }) {
   </>)
 }
 
-/** El interruptor «Vista de DJ», a mano en el menú de columnas de la tabla (también está en Configuración y en Ctrl+K). */
+/** El interruptor «Vista de DJ», a la vista en Temas y en el «⋯» de una playlist (también está en Configuración y en Ctrl+K). */
 export function VistaDj() {
   const { djTools, setDjTools } = useProfile()
-  return <label className="cols-vista-dj" title={DJ_TOOLS_HELP}><input type="checkbox" checked={djTools} onChange={() => { void setDjTools(!djTools) }} /><b>{DJ_TOOLS_NAME}</b></label>
+  return <button type="button" role="switch" aria-checked={djTools} className="interr" title={DJ_TOOLS_HELP} onClick={() => { void setDjTools(!djTools) }}><i />{DJ_TOOLS_NAME}</button>
 }

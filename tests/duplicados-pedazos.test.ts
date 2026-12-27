@@ -93,9 +93,9 @@ describe('temas muy cortos (sin huella acústica)', () => {
     const g = groupWith('Gritos/Hey.wav')!
     expect(g.level).toBe('probable')
     expect(names(g)).toEqual(['Hey.mp3', 'Hey.wav'])
-    expect(path.basename(g.items.find((i) => i.id === g.keep)!.rel)).toBe('Hey.wav')
+    expect(g).toMatchObject({ decidir: true, keep: null }) // no se sabe: sin tildar y sin copia elegida (E179)
     expect(g.warning).toMatch(/muy cortos/)
-    expect(g.why).toMatch(/menos de 12 s/)
+    expect(g.why).toMatch(/no hay con qué comparar/)
   })
 
   it('no junta uno con otro nombre, ni uno con el mismo nombre y otra duración', () => {
@@ -106,7 +106,7 @@ describe('temas muy cortos (sin huella acústica)', () => {
   it('el mismo audio bit a bit (WAV y FLAC) se junta aunque tengan nombres distintos', () => {
     const g = groupWith('Gritos/Yeah.wav')!
     expect(names(g)).toEqual(['Yeah.wav', 'grito final.flac'])
-    expect(g.level).toBe('quality')
+    expect(g.level).toBe('exact') // el mismo audio es idéntico aunque cambie el formato: es lo único que lo prueba (core/identidad)
     expect(g.warning).toBeNull()
   })
 })

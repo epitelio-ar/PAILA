@@ -5,7 +5,7 @@ import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { openDb, transaction } from '@paila/core/db'
 import { albumQueue } from '@paila/core/playerqueue'
-import { advance, back, clearQueue, jump, emptyQ, enqueue, nextRepeat, removeFromQueue, setItems, setRepeat, setShuffle, start, upcoming, type PlayQ } from '@paila/shared/playqueue'
+import { advance, back, clearQueue, jump, emptyQ, enqueue, nextRepeat, quedan, removeFromList, removeFromQueue, setItems, setRepeat, setShuffle, start, upcoming, type PlayQ } from '@paila/shared/playqueue'
 
 const run = (q: PlayQ, steps: number, manual = false, rnd?: () => number) => {
   const out: (number | null)[] = []
@@ -14,6 +14,23 @@ const run = (q: PlayQ, steps: number, manual = false, rnd?: () => number) => {
 }
 
 describe('cola del reproductor', () => {
+  it('saltear un tema de lo que sigue lo saca de ahí y nada más: ni el que suena ni los demás cambian', () => {
+    const q = removeFromList(start(emptyQ, [1, 2, 3, 4], 2), 3)
+    expect(upcoming(q)).toEqual([4])
+    expect(run(q, 2).out).toEqual([4, null])
+    expect(back(advance(q, true).q).id).toBe(2)
+    // el que suena, y el de la lista del que se vuelve cuando suena algo de la cola, no se sacan: se perdería dónde iba
+    expect(removeFromList(q, 2)).toBe(q)
+    const enCola = advance(enqueue(start(emptyQ, [1, 2, 3], 1), [9], 'end'), true).q
+    expect(removeFromList(enCola, 1)).toBe(enCola)
+    expect(advance(removeFromList(enCola, 2), true).id).toBe(3)
+  })
+  it('encolar uno que está más adelante en la misma lista no saltea los del medio', () => {
+    const q = advance(enqueue(start(emptyQ, [1, 2, 3, 4, 5], 1), [4], 'next'), true).q // suena el 4, de la cola
+    expect([q.current, upcoming(q), quedan(q).length]).toEqual([4, [2, 3, 4, 5], 4])
+    expect(run(q, 4).out).toEqual([2, 3, 4, 5])
+    expect(upcoming(removeFromList(q, 4))).toEqual([2, 3, 5]) // y el que suena de la cola se puede sacar de lo que sigue
+  })
   it('sigue la lista en orden y termina al final', () => {
     const q = start(emptyQ, [1, 2, 3], 1)
     expect(run(q, 4).out).toEqual([2, 3, null, null])

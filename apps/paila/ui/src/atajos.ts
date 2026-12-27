@@ -1,6 +1,6 @@
 // El mapa único de atajos de teclado de PAILA: lo que muestra la ayuda (Ctrl+/ o ?). Si se agrega un atajo, se anota acá.
 // También el atajo "G + letra" para ir a una pantalla (como en Gmail o GitHub): apagado de fábrica (decisión
-// del 22/10), se prende en Configuración → Pantalla y queda guardado en esta PC.
+// del 22/10), se prende en Configuración → Avanzado y queda guardado en esta PC.
 import { tr } from '@paila/shared/idioma'
 import { useEffect, useRef, useState } from 'react'
 import { teclas } from '@paila/shared/teclas'
@@ -102,7 +102,7 @@ export const ATAJOS: { grupo: string; items: Atajo[] }[] = ([
     ],
   },
   {
-    grupo: tr({ es: 'Ir a una pantalla (G y después la letra; se prende en Configuración → Pantalla)', en: 'Go to a screen (G and then the letter; turn it on in Settings → Display)' }),
+    grupo: tr({ es: 'Ir a una pantalla (G y después la letra; se prende en Configuración → Avanzado)', en: 'Go to a screen (G and then the letter; turn it on in Settings → Advanced)' }),
     items: IR_A.map((x) => ({ teclas: `G  ${x.tecla}`, hace: x.nombre })),
   },
 ] as { grupo: string; items: Atajo[] }[]).map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, teclas: teclas(i.teclas) })) }))
@@ -111,12 +111,12 @@ export const ATAJOS: { grupo: string; items: Atajo[] }[] = ([
 export const irAlContenido = () => document.querySelector<HTMLElement>('main.main')?.focus()
 
 /**
- * Al cambiar de pantalla desde la barra lateral o Ctrl+K, el foco pasa a la pantalla nueva: el próximo Tab cae en sus botones
+ * Al cambiar de pantalla desde el costado, las solapas o Ctrl+K, el foco pasa a la pantalla nueva: el próximo Tab cae en sus botones
  * y no vuelve a recorrer toda la barra (con teclado hacían falta 25–38 Tab más hasta el botón; prueba de usabilidad, 27/10/2026).
  */
 export function useFocoEnPantalla(page: PageKey) {
   useEffect(() => {
     const a = document.activeElement
-    if (!a || a === document.body || a.closest('.side, .palette')) document.querySelector<HTMLElement>('main.main')?.focus({ preventScroll: true })
+    if (!a || a === document.body || a.closest('.side, .solapas, .palette')) document.querySelector<HTMLElement>('main.main')?.focus({ preventScroll: true })
   }, [page])
 }

@@ -65,12 +65,13 @@ describe('Temas: una cifra en 0 al terminar no deja «Nada para mostrar»', () =
   })
 })
 
-// «se recortan recuadros» (el autor, 15/12): los nombres que hay que leer enteros van en dos renglones (.dos-renglones de base.css),
+// «se recortan recuadros» (el autor, 15/12): los nombres que hay que leer enteros van en dos renglones (.dos-renglones de componentes.css),
 // no en uno con «…»; lo mide de verdad scripts/napia-recortes.ts en cuatro tamaños de ventana.
 describe('los nombres no se cortan con «…» en un renglón', () => {
   const leer = (f: string) => fs.readFileSync(f, 'utf8')
   it('.dos-renglones existe y deja más renglones donde el lugar es angosto', () => {
-    expect(leer('packages/diseno/base.css')).toMatch(/\.dos-renglones \{[^}]*-webkit-line-clamp: var\(--renglones, 2\)/)
+    // en la hoja que cargan las dos: en base.css solo la veía NAPIA, y en PAILA un nombre de tres renglones tapaba la fila de abajo (27/12)
+    expect(leer('packages/diseno/componentes.css')).toMatch(/\.dos-renglones \{[^}]*-webkit-line-clamp: var\(--renglones, 2\)/)
     expect(leer('packages/diseno/componentes.css')).toMatch(/\.bv-cosa \{ --renglones: 3;/)
     expect(leer('apps/napia/ui/src/napia.css')).toMatch(/\.napia-indicador \{ all: unset; --renglones: 3;/)
   })

@@ -1,82 +1,61 @@
-// Barra lateral (repensada el 14/12: era larguísima y en notebook pedía scroll). Muestra solo lo de donde estás (barraLateral.ts):
-// las partes de Ordenar, Sonido o Playlists; las categorías en Configuración; y en lo demás tu biblioteca (colecciones, vistas
-// guardadas y unas pocas playlists, cada grupo plegable y recordado); debajo, siempre, Herramientas (plegada de fábrica en una
-// ventana baja). Abajo, fijos, Historial, Papelera y Configuración. Los discos van en la barra de estado.
-import { Fragment, useEffect, useRef, useState } from 'react'
+// El costado: siempre el mismo en todas las pantallas. Tu música (los temas, los discos, los artistas, las playlists
+// con las que fijaste debajo, lo que suena, las colecciones y tus vistas), las herramientas que más se usan y, fijos abajo, Historial, Papelera y Configuración. Qué renglón se marca lo dice marco.ts.
+import { useEffect, useRef, useState } from 'react'
 import type { LibraryStats } from '@paila/shared/tableview'
-import { KINDS, type CollectionKind, type PlaylistKind, type PlaylistNode } from '@paila/shared/types'
-import { Icon, type IconName } from './icons'
-import { NAV_AVANZADO, NAV_GROUPS, NAV_HISTORY, NAV_PLAYLISTS, NAV_SETTINGS, NAV_TOP, NAV_TRASH, irASeccion, type NavItem, type PageKey } from './nav'
-import { DESTINOS, elegirDestino, useDestino } from './llevarDestino'
-import { DESTINO_TEXTO, OTRA_COMPU } from './Carry'
-import { HERRAMIENTAS, barraDe, recordarParte } from './secciones'
-import { DRAG_TYPE, PlaylistList, PlaylistTools } from './Playlists'
-import { soltarParaSeparar } from './separar-soltar'
-import { COLECCIONES, EN_LA_BARRA, HERRAMIENTAS_PLEGADAS, vistaDeLaBarra } from './barraLateral'
-import { CategoriasBarra } from './SettingsSecciones'
-import { bytes, n } from './format'
-import { barraTip, usePapelera } from './papelera'
-import { VistasLista, VISTA_TIP } from './ViewTools'
-import type { useSavedViews } from './hooks/useSavedViews'
-import { Info } from '@paila/diseno'
-import { useAvanzado } from './avanzado'
-import { useProfile } from './profile'
+import { KINDS, type CollectionKind, type PlaylistNode, type RootInfo } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
-import { idsDeLaBarra, type usePlaylistsUso } from './playlistsUso'
+import Anotar from './Anotar'
+import { nombreLista } from './App.textos'
 import { useFlechasBarra } from './barraTeclado'
+import { n } from './format'
+import type { useSavedViews } from './hooks/useSavedViews'
+import { Icon, type IconName } from './icons'
+import { herramientaMarcada, HERRAMIENTAS_A_MANO } from './marco'
+import { NAV_GROUPS, NAV_HERRAMIENTAS, NAV_HISTORY, NAV_PLAYLISTS, NAV_SETTINGS, NAV_TOP, NAV_TRASH, irASeccion, type NavItem, type PageKey } from './nav'
+import { barraTip, usePapelera } from './papelera'
+import { DRAG_TYPE, PlaylistList } from './Playlists'
+import { fijadasDelCostado, type usePlaylistsUso } from './playlistsUso'
+import { soltarParaSeparar } from './separar-soltar'
+import { sinConectar } from './sinConectar'
+import { useAbierto } from './verDisco'
+import { VistasLista, VISTA_TIP } from './ViewTools'
 
 const T = textos({
-  biblioteca: { es: 'Colecciones', en: 'Collections' },
-  bibliotecaTip: { es: 'Tu música repartida según lo que es: música, producción, inéditos, sets y lo que falta revisar', en: 'Your music split by what it is: music, production, unreleased, sets and what is left to review' },
-  todosTip: { es: 'Todos los archivos de audio', en: 'All the audio files' },
-  todo: { es: 'Todo', en: 'All' },
+  costado: { es: 'Tu música y herramientas', en: 'Your music and tools' },
+  tuMusica: { es: 'Tu música', en: 'Your music' },
+  todoTip: { es: 'Todos los archivos de audio de tus carpetas', en: 'All the audio files in your folders' },
+  colecciones: { es: 'Colecciones', en: 'Collections' },
+  coleccionesTip: { es: 'Lo que no es para escuchar todos los días: producción, inéditos, sets y lo que falta revisar', en: "What isn't everyday listening: production, unreleased, sets and what is left to review" },
   vistas: { es: 'Vistas guardadas', en: 'Saved views' },
   playlists: { es: 'Playlists', en: 'Playlists' },
-  avanzado: { es: 'Modo avanzado', en: 'Advanced mode' },
-  verTodasTip2: { es: 'Acá las playlists son para escuchar y mirar. Para arreglarlas, traer una lista o llevarlas, la pestaña Playlists.', en: 'Here playlists are for listening and browsing. To fix them, bring in a list or take them along, use the Playlists tab.' },
-  porPartes: { es: 'Por partes', en: 'Part by part' },
-  porPartesTip: { es: 'Lo mismo que hace el renglón de arriba, de a una cosa por vez y en el orden que conviene. No hace falta pasar por todas.', en: 'The same thing the row above does, one thing at a time and in the order that works best. You don\'t have to go through all of them.' },
-  verTodas: { es: (k: number) => `Ver todas (${k})`, en: (k: number) => `See all (${k})` },
-  verTodasTip: { es: 'Todas tus playlists con sus tapas, para buscar, ordenar y fijar las que más usás', en: 'All your playlists with their covers, to search, sort and pin the ones you use most' },
   soltarAca: { es: 'Soltá el tema en la playlist', en: 'Drop the track on a playlist' },
-  proponeTip: { es: 'Cambios que PAILA armó sola y todavía no revisaste', en: "Changes PAILA put together on its own that you haven't reviewed yet" },
   herramientas: { es: 'Herramientas', en: 'Tools' },
-  herramientasTip: { es: 'Lo que se usa suelto: Track ID (¿qué tema es?), separar voz, las estadísticas y los ZIP y RAR', en: 'What you use on its own: Track ID (what track is this?), separating vocals, the stats and ZIP and RAR files' },
+  todas: { es: 'Todas', en: 'All tools' },
   pie: { es: 'Historial, papelera y configuración', en: 'History, trash and settings' },
+  sinConectarTip: { es: 'Tus datos quedan guardados y vuelven cuando lo conectes. Tocá para ver tus discos.', en: 'Your data stays saved and comes back when you plug it in. Click to see your disks.' },
 })
 
-/** Cada pantalla con su nombre, ícono y ayuda (nav.ts). */
-const ITEM = new Map<PageKey, NavItem>([...NAV_TOP, ...NAV_GROUPS.flatMap((g) => g.items), NAV_PLAYLISTS].map((it) => [it.page, it]))
+/** Las colecciones, debajo de «Temas» (que es la Música: donde abre la tabla). «Todo» suma lo demás. */
+export const COLECCIONES: (CollectionKind | 'todo')[] = ['todo', 'produccion', 'proyectos', 'sets', 'revisar']
+const KIND_ICON: Record<CollectionKind | 'todo', IconName> = { todo: 'disc', musica: 'note', produccion: 'layers', proyectos: 'folder', sets: 'headphones', revisar: 'alert', excluir: 'trash' }
+const ITEM = new Map<PageKey, NavItem>([...NAV_TOP, ...NAV_GROUPS.flatMap((g) => g.items)].map((it) => [it.page, it]))
 
-/** Cada colección con su ícono (los puntos de color se confundían con los colores de las notas). */
-const KIND_ICON: Record<CollectionKind, IconName> = { musica: 'disc', produccion: 'layers', proyectos: 'folder', sets: 'headphones', revisar: 'alert', excluir: 'trash' }
+/** Al arrastrar un tema: las fijadas, en su lugar, y las demás debajo. */
+export const alArrastrar = (fijadas: number[], todas: number[]) => [...fijadas, ...todas.filter((id) => !fijadas.includes(id))]
 
-/** Grupos que el usuario puede cerrar; se acuerda cuáles dejó cerrados. `cerradoDeFabrica`: cómo arranca si nunca lo tocó. */
-function useCollapsed(id: string, abrirAlCrecer?: number, cerradoDeFabrica = false): [boolean, () => void] {
-  const key = `paila.side.${id}`
-  const [closed, setClosed] = useState(() => { try { const v = localStorage.getItem(key); return v == null ? cerradoDeFabrica : v === '1' } catch { return cerradoDeFabrica } })
-  const toggle = () => setClosed((c) => { const v = !c; try { localStorage.setItem(key, v ? '1' : '0') } catch { /* sin almacenamiento */ } return v })
-  // si el grupo estaba cerrado y le llega algo nuevo (una playlist que se acaba de crear, por ejemplo con "Crear la playlist" de
-  // Traer una lista), se abre: antes la playlist se creaba bien pero quedaba escondida en el grupo plegado (24/10/2026)
-  const antes = useRef(abrirAlCrecer)
-  useEffect(() => {
-    if (abrirAlCrecer != null && antes.current != null && abrirAlCrecer > antes.current) { setClosed(false); try { localStorage.setItem(key, '0') } catch { /* sin almacenamiento */ } }
-    antes.current = abrirAlCrecer
-  }, [abrirAlCrecer, key])
-  return [closed, toggle]
-}
-
-function Group({ id, title, actions, abrirAlCrecer, cerradoDeFabrica, abierto, tip, children }: { id: string; title: string; actions?: React.ReactNode; /** cuántos hay: si sube, el grupo se abre */ abrirAlCrecer?: number; cerradoDeFabrica?: boolean; /** se ve abierto aunque esté plegado (estás en una de sus pantallas) */ abierto?: boolean; tip?: string; children: React.ReactNode }) {
-  const [plegado, toggle] = useCollapsed(id, abrirAlCrecer, cerradoDeFabrica)
-  const closed = plegado && !abierto
+/** Un renglón que abre y cierra lo de abajo; se acuerda cómo quedó. `aLaVista`: estás en algo de adentro: se abre solo, y se puede plegar igual. */
+function Plegable({ id, titulo, tip, aLaVista, children }: { id: string; titulo: string; tip?: string; aLaVista: boolean; children: React.ReactNode }) {
+  const key = `paila.costado.${id}`
+  const [quiere, setQuiere] = useState(() => { try { return localStorage.getItem(key) === '1' } catch { return false } })
+  const [plegado, setPlegado] = useState(false)
+  useEffect(() => setPlegado(false), [aLaVista])
+  const abierto = aLaVista ? !plegado : quiere
+  const tocar = () => { const v = !abierto; setQuiere(v); setPlegado(!v); try { localStorage.setItem(key, v ? '1' : '0') } catch { /* sin almacenamiento */ } }
   return (
-    <div className="side-group">
-      <div className="side-group-head">
-        <button className={`side-group-title ${closed ? '' : 'open'}`} onClick={toggle} aria-expanded={!closed} title={tip}><Icon name={closed ? 'chevron' : 'down'} size={11} />{title}</button>
-        {actions}
-      </div>
-      {!closed && children}
-    </div>
+    <>
+      <button type="button" className="side-item chica side-plegable" aria-expanded={abierto} title={tip} onClick={tocar}><Icon name={abierto ? 'down' : 'chevron'} size={12} className="side-ico" /><span className="side-label">{titulo}</span></button>
+      {abierto && <div className="side-adentro">{children}</div>}
+    </>
   )
 }
 
@@ -87,146 +66,107 @@ interface Props {
   activePl: number | null
   onKind: (k: CollectionKind | 'todo') => void
   counts: LibraryStats['counts']
-  droppedCount: number
-  /** Cuántos cambios armó Ordenar sola y no elegiste: van como número al lado de «Ordenar todo» (P1, 13/12). */
-  propone?: number
+  /** Cuántos discos hay (los de la pantalla Discos). */
+  discos: number
+  /** Cuántos artistas muestra la pantalla Artistas al entrar. */
+  artistas: number
+  roots: RootInfo[]
   playlists: PlaylistNode[]
   onOpenPlaylist: (id: number) => void
-  onCreatePlaylist: (name: string, kind: PlaylistKind, parentId: number | null) => void
-  onImportPlaylist: () => void
   onDropToPlaylist: (id: number, trackIds: number[]) => void
   /** Borrar una playlist o carpeta (clic derecho o Supr, ya confirmado). */
   onDeletePlaylist: (id: number) => void
   /** Las vistas guardadas de la tabla (hooks/useSavedViews.ts). */
   vistas: ReturnType<typeof useSavedViews>
-  /** Cuáles playlists se ven en la barra (fijadas y últimas usadas); el resto, en la pantalla Playlists. */
+  /** Cuáles playlists fijaste. */
   uso: ReturnType<typeof usePlaylistsUso>
 }
 
-/** Barra lateral: lo de donde estás arriba (barraLateral.ts) y, fijos abajo, Historial, Papelera y Configuración. */
 export default function Sidebar(p: Props) {
-  const { djTools } = useProfile()
-  const [avanzado] = useAvanzado()
-  // cuánto ocupa la papelera, al lado de "Papelera" (se pone al día al cambiar de pantalla)
+  // cuánto ocupa la papelera (se pone al día al cambiar de pantalla)
   const pap = usePapelera(p.page)
   // un solo Tab para entrar y salir; adentro, flechas ↑↓ (barraTeclado.ts)
   const barra = useRef<HTMLElement>(null)
   useFlechasBarra(barra)
-  // a «Separar voz» se le pueden soltar temas arrastrados de la tabla (la sección los toma y avisa si están en baja calidad)
-  const [sobre, setSobre] = useState(false)
-  const soltable = (it: NavItem) => it.page !== 'separar' ? {} : {
+  // mientras se arrastran temas de la tabla se ven todas las playlists y «Separar voz», para soltarlos ahí
+  const [arrastrando, setArrastrando] = useState(false), [sobre, setSobre] = useState(false)
+  useEffect(() => {
+    const ini = (e: DragEvent) => { if (e.dataTransfer?.types.includes(DRAG_TYPE)) setArrastrando(true) }
+    const fin = () => { setArrastrando(false); setSobre(false) }
+    window.addEventListener('dragstart', ini); window.addEventListener('dragend', fin); window.addEventListener('drop', fin)
+    return () => { window.removeEventListener('dragstart', ini); window.removeEventListener('dragend', fin); window.removeEventListener('drop', fin) }
+  }, [])
+  // lo que está marcado, a la vista (con las colecciones abiertas o una ventana baja puede quedar corrido)
+  useEffect(() => { barra.current?.querySelector<HTMLElement>('.side-scroll .side-item.on')?.scrollIntoView?.({ block: 'nearest' }) }, [p.page, p.kind, p.activePl])
+  const soltable = {
     onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes(DRAG_TYPE)) { e.preventDefault(); setSobre(true) } },
     onDragLeave: () => setSobre(false),
     onDrop: (e: React.DragEvent) => { e.preventDefault(); setSobre(false); try { soltarParaSeparar(JSON.parse(e.dataTransfer.getData(DRAG_TYPE))); p.onPage('separar') } catch { /* nada */ } },
   }
-  // mientras se arrastran temas de la tabla, la barra muestra todas las playlists para poder soltarlos en cualquiera
-  const [arrastrando, setArrastrando] = useState(false)
-  useEffect(() => {
-    const ini = (e: DragEvent) => { if (e.dataTransfer?.types.includes(DRAG_TYPE)) setArrastrando(true) }
-    const fin = () => setArrastrando(false)
-    window.addEventListener('dragstart', ini); window.addEventListener('dragend', fin); window.addEventListener('drop', fin)
-    return () => { window.removeEventListener('dragstart', ini); window.removeEventListener('dragend', fin); window.removeEventListener('drop', fin) }
-  }, [])
   const listas = p.playlists.filter((x) => x.kind !== 'folder')
-  const enBarra = (() => {
-    const ids = idsDeLaBarra(p.uso.fijadas, p.uso.recientes, new Set(listas.map((x) => x.id)), EN_LA_BARRA)
-    return ids.length ? ids : [...listas].sort((a, b) => b.count - a.count).slice(0, EN_LA_BARRA).map((x) => x.id)
-  })()
-  // `num`: el número de la parte dentro de su pestaña (en vez del ícono)
-  const item = (it: NavItem, extra?: React.ReactNode, num?: number) => (
-    <button key={it.page} data-page={it.page} className={`side-item ${p.page === it.page ? 'on' : ''} ${it.page === 'separar' && sobre ? 'drop' : ''}`} onClick={() => p.onPage(it.page)} title={it.help} {...soltable(it)}>
-      {num ? <span className="side-num">{num}</span> : <Icon name={it.icon} className="side-ico" />}<span className="side-label">{it.label}</span>{extra}
+  const fijadas = fijadasDelCostado(p.uso.fijadas, p.playlists), enCostado = arrastrando ? alArrastrar(fijadas, listas.map((x) => x.id)) : fijadas
+  const abierta = p.page === 'library' ? p.activePl : null
+  const herramienta = herramientaMarcada(p.page), unArtista = useAbierto()?.tipo === 'artista'
+  const item = (it: NavItem, on: boolean, o: { clase?: string; label?: string; extra?: React.ReactNode } = {}) => (
+    <button key={it.page} type="button" data-page={it.page} className={`side-item${on ? ' on' : ''}${o.clase ? ` ${o.clase}` : ''}`} aria-current={on ? 'page' : undefined} onClick={() => p.onPage(it.page)} title={it.help}>
+      <Icon name={it.icon} className="side-ico" /><span className="side-label">{o.label ?? it.label}</span>{o.extra}
     </button>
   )
-  const bandeja = (pg: PageKey) => pg === 'inbox' && p.droppedCount > 0 ? <span className="count">{p.droppedCount}</span>
-    : pg === 'ordenar' && (p.propone ?? 0) > 0 ? <span className="count" title={T.proponeTip}>{n(p.propone!)}</span> : undefined
-  // qué muestra la barra: las partes de la pestaña, las categorías de Configuración o tu biblioteca (Inicio, Tu música, Historial,
-  // Papelera y las herramientas: antes Inicio repetía su único renglón y las demás seguían la pestaña anterior)
-  const vista = vistaDeLaBarra(p.page)
-  const sec = vista.tipo === 'partes' ? vista.seccion : null
-  const barra1 = sec ? barraDe(sec, djTools) : null
-  useEffect(() => recordarParte(p.page), [p.page])
-  // en una herramienta (Track ID, Separar voz…) el renglón marcado queda abajo de las playlists: se lo trae a la vista, sin mover lo
-  // demás (pasada de diseño, 13/12)
-  useEffect(() => {
-    if (!HERRAMIENTAS.includes(p.page)) return
-    const on = barra.current?.querySelector<HTMLElement>(`.side-item.on[data-page="${p.page}"]`)
-    on?.scrollIntoView?.({ block: 'nearest' })
-  }, [p.page])
-  // Llevar: cada destino es un renglón de la barra (antes, pestañas adentro de la pantalla y un «Otra compu →» que te sacaba: P7, 13/12)
-  const destino = useDestino()
-  const destinos = (
-    <>
-      {DESTINOS.map((d) => { const x = DESTINO_TEXTO[d]; return (
-        <button key={d} data-page="carry" data-destino={d} className={`side-item ${p.page === 'carry' && destino === d ? 'on' : ''}`} title={x.help()} onClick={() => { elegirDestino(d); p.onPage('carry') }}>
-          <Icon name={x.icono} className="side-ico" /><span className="side-label">{x.label()}</span>
-        </button>
-      ) })}
-      <button className="side-item" data-destino="compu" title={OTRA_COMPU.help()} onClick={() => irASeccion('cfg-mudanza', () => p.onPage('settings'))}>
-        <Icon name="import" className="side-ico" /><span className="side-label">{OTRA_COMPU.label()}</span>
-      </button>
-    </>
-  )
+  const cuantos = (k: CollectionKind | 'todo') => p.counts[k]?.n ?? 0 // sin renglón: ninguno de esa clase
   // con una vista guardada a la vista, se marca la vista y no la colección
-  const libOn = (k: CollectionKind | 'todo') => p.page === 'library' && p.activePl == null && p.kind === k && !p.vistas.active
+  const enTemas = p.page === 'library' && p.activePl == null, viendo = (k: CollectionKind | 'todo') => enTemas && p.kind === k && !p.vistas.active
+  const sueltos = p.roots.filter((r) => !r.available)
 
   return (
     <aside className="side" ref={barra}>
-      <nav className="side-scroll">
-        {/* sin el nombre ni la ayuda de la pestaña: ya los dicen la pestaña marcada y su ⓘ (P6, 13/12; la ayuda, 14/12) */}
-        {sec && barra1 && (
-          <div className="side-seccion" title={sec.help}>
-            {/* lo que hace todo junto va arriba y sin número; debajo, lo mismo por partes, numerado desde 1 (D188) */}
-            {barra1.todo && ITEM.get(barra1.todo) && <>{item(ITEM.get(barra1.todo)!, bandeja(barra1.todo))}<div className="side-porpartes" title={T.porPartesTip}>{T.porPartes}</div></>}
-            {barra1.partes.map(({ page, num, grupo }) => { const it = ITEM.get(page); return it && <Fragment key={page}>{grupo && <div className="side-porpartes">{grupo}</div>}{page === 'carry' ? destinos : item(it, bandeja(page), num)}</Fragment> })}
-          </div>
-        )}
-        {vista.tipo === 'config' && <CategoriasBarra onPage={() => p.onPage('settings')} />}
-        {vista.tipo === 'biblioteca' && <>
-        {/* «Escuchando» ya no es un renglón: se abre con el botón de agrandar del reproductor (un solo lugar, 14/12) */}
-        <Group id="biblioteca" title={T.biblioteca} tip={T.bibliotecaTip}>
-          <button className={`side-item ${libOn('todo') ? 'on' : ''}`} onClick={() => p.onKind('todo')} title={T.todosTip}>
-            <Icon name="note" className="side-ico" /><span className="side-label">{T.todo}</span><span className="count">{n(p.counts.todo?.n ?? 0)}</span>
-          </button>
-          {COLECCIONES.map((k) => (
-            <button key={k} className={`side-item ${libOn(k) ? 'on' : ''}`} onClick={() => p.onKind(k)} title={KINDS[k].help}>
-              <Icon name={KIND_ICON[k]} className={`side-ico${k === 'revisar' && (p.counts[k]?.n ?? 0) > 0 ? ' side-ico-atencion' : ''}`} /><span className="side-label">{KINDS[k].label}</span><span className="count">{n(p.counts[k]?.n ?? 0)}</span>
-            </button>
-          ))}
-        </Group>
-
-        {p.vistas.views.length > 0 && (
-          <Group id="vistas" title={T.vistas} actions={<Info tip={VISTA_TIP} />}>
-            <VistasLista views={p.vistas.views} active={p.page === 'library' ? p.vistas.active : null} onApply={p.vistas.apply} onRemove={p.vistas.remove} onRename={p.vistas.rename} />
-          </Group>
-        )}
-
-        <Group id="pl" title={T.playlists} tip={T.verTodasTip2} abrirAlCrecer={p.playlists.length} actions={<PlaylistTools onCreate={p.onCreatePlaylist} activeId={p.activePl} nodes={p.playlists} />}>
-          <div className={arrastrando ? 'side-pl-todas' : undefined} title={arrastrando ? T.soltarAca : undefined}>
-            <PlaylistList nodes={p.playlists} ids={arrastrando ? listas.map((x) => x.id) : enBarra} activeId={p.activePl} onSelect={p.onOpenPlaylist}
+      <nav className="side-scroll" aria-label={T.costado}>
+        <h2 className="side-rotulo">{T.tuMusica}</h2>
+        <button type="button" data-page="library" className={`side-item${viendo('musica') ? ' on' : ''}`} aria-current={viendo('musica') ? 'page' : undefined} onClick={() => p.onKind('musica')} title={KINDS.musica.help}>
+          <Icon name="note" className="side-ico" /><span className="side-label">{nombreLista('musica')}</span><span className="count">{n(cuantos('musica'))}</span>
+        </button>
+        {item(ITEM.get('discos')!, p.page === 'discos' || (p.page === 'disco' && !unArtista), { extra: <span className="count">{n(p.discos)}</span> })}
+        {item(ITEM.get('artistas')!, p.page === 'artistas' || (p.page === 'disco' && unArtista), { extra: <span className="count">{n(p.artistas)}</span> })}
+        {/* sin número (el autor, 26/12). Con una playlist abierta que no está fijada, se marca este renglón */}
+        {item(NAV_PLAYLISTS, p.page === 'playlists' || (abierta != null && !enCostado.includes(abierta)), { label: T.playlists })}
+        {enCostado.length > 0 && (
+          <div className={`side-adentro${arrastrando ? ' side-pl-todas' : ''}`} title={arrastrando ? T.soltarAca : undefined}>
+            <PlaylistList nodes={p.playlists} ids={enCostado} activeId={abierta} fijadas={fijadas} onFijar={p.uso.fijar} onSelect={p.onOpenPlaylist}
               onDrop={(id, t) => { p.uso.usada(id); p.onDropToPlaylist(id, t) }} onDelete={p.onDeletePlaylist} />
           </div>
-          {listas.length > 0 && (
-            <button className={`side-item side-vertodas ${p.page === 'playlists' ? 'on' : ''}`} data-page="playlists" onClick={() => p.onPage('playlists')} title={T.verTodasTip}>
-              <Icon name="list" className="side-ico" /><span className="side-label">{T.verTodas(listas.length)}</span><Icon name="chevron" size={11} />
-            </button>
-          )}
-          {/* «Traer una lista» vive en la pestaña Playlists (D200, 13/12): acá las playlists se escuchan y se miran */}
-        </Group>
-        </>}
-        {/* plegada de fábrica en una ventana baja (notebook), para que la barra entre sin scroll; se abre sola en una herramienta */}
-        <Group id="herramientas" title={T.herramientas} tip={T.herramientasTip} cerradoDeFabrica={HERRAMIENTAS_PLEGADAS()} abierto={HERRAMIENTAS.includes(p.page)}>{HERRAMIENTAS.map((pg) => { const it = ITEM.get(pg); return it && item(it) })}</Group>
-        {avanzado && <Group id="adv" title={T.avanzado} cerradoDeFabrica abierto={NAV_AVANZADO.some((it) => it.page === p.page)}>{NAV_AVANZADO.map((it) => item(it))}</Group>}
-      </nav>
-
-      {/* fijo abajo, siempre a la vista (en una ventana baja ya no se va con el scroll: 14/12) */}
-      <div className="side-foot" role="toolbar" aria-label={T.pie}>
-        <div className="side-iconos">
-          {[NAV_HISTORY, NAV_TRASH, NAV_SETTINGS].map((it) => (
-            <button key={it.page} data-page={it.page} className={`side-ico-btn side-pie-btn ${p.page === it.page ? 'on' : ''}`} onClick={() => p.onPage(it.page)} title={it.page === 'trash' && pap && pap.bytes > 0 ? `${it.label}: ${barraTip(pap)}` : `${it.label}: ${it.help}`} aria-label={it.label}>
-              <Icon name={it.icon} /><span className="side-pie-label">{it.label}</span>{it.page === 'trash' && pap && pap.bytes > 0 && <span className={`count${pap.warn ? ' count-atencion' : ''}`}>{bytes(pap.bytes)}</span>}
+        )}
+        {item(ITEM.get('escuchando')!, p.page === 'escuchando')}
+        <Plegable id="colecciones" titulo={T.colecciones} tip={T.coleccionesTip} aLaVista={enTemas && p.kind !== 'musica' && !p.vistas.active}>
+          {COLECCIONES.map((k) => (
+            <button key={k} type="button" className={`side-item${viendo(k) ? ' on' : ''}`} onClick={() => p.onKind(k)} title={k === 'todo' ? T.todoTip : KINDS[k].help}>
+              <Icon name={KIND_ICON[k]} className={`side-ico${k === 'revisar' && cuantos(k) > 0 ? ' side-ico-atencion' : ''}`} /><span className="side-label">{nombreLista(k)}</span><span className="count">{n(cuantos(k))}</span>
             </button>
           ))}
+        </Plegable>
+        {p.vistas.views.length > 0 && (
+          <Plegable id="vistas" titulo={T.vistas} tip={VISTA_TIP} aLaVista={enTemas && !!p.vistas.active}>
+            <VistasLista views={p.vistas.views} active={p.page === 'library' ? p.vistas.active : null} onApply={p.vistas.apply} onRemove={p.vistas.remove} onRename={p.vistas.rename} />
+          </Plegable>
+        )}
+
+        <h2 className="side-rotulo">{T.herramientas}</h2>
+        {HERRAMIENTAS_A_MANO.map((pg) => item(ITEM.get(pg)!, herramienta === pg, { clase: 'chica' }))}
+        {arrastrando && <div className={`side-item chica side-soltar${sobre ? ' drop' : ''}`} {...soltable}><Icon name="layers" className="side-ico" /><span className="side-label">{ITEM.get('separar')!.label}</span></div>}
+        {item(NAV_HERRAMIENTAS, herramienta === 'herramientas', { clase: 'chica', label: T.todas })}
+        <Anotar page={p.page} />
+      </nav>
+
+      {/* fijo abajo, siempre a la vista */}
+      <div className="side-foot">
+        {sueltos.map((r) => <button key={r.id} type="button" className="side-item chica side-disco" title={`${r.path}\n${T.sinConectarTip}`} onClick={() => irASeccion('cfg-discos', () => p.onPage('settings'))}><Icon name="hdd" className="side-ico" /><span className="side-label">{sinConectar(r)}</span></button>)}
+        <div className="side-iconos" role="toolbar" aria-label={T.pie}>
+          {[NAV_HISTORY, NAV_TRASH, NAV_SETTINGS].map((it) => {
+            const peso = it.page === 'trash' && pap && pap.bytes > 0 ? pap : null
+            return (
+              <button key={it.page} type="button" data-page={it.page} className={`side-pie-btn${p.page === it.page ? ' on' : ''}`} aria-current={p.page === it.page ? 'page' : undefined} onClick={() => p.onPage(it.page)} title={peso ? `${it.label}: ${barraTip(peso)}` : `${it.label}: ${it.help}`}>
+                <Icon name={it.icon} size={18} /><span className="side-pie-label">{it.label}</span>{peso?.warn && <i className="side-pie-ojo" aria-hidden />}
+              </button>
+            )
+          })}
         </div>
       </div>
     </aside>

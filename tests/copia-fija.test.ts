@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { crearCopia, limpiarViejas, raizModulos, sacarCopia, sinCommitear } from '../scripts/copia-fija.mjs'
+import { carpetaFotos, crearCopia, limpiarViejas, raizModulos, sacarCopia, sinCommitear } from '../scripts/copia-fija.mjs'
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-copia-fija-'))
 const repo = path.join(base, 'repo'), fotos = path.join(base, 'fotos')
@@ -85,5 +85,16 @@ describe('la foto fija', () => {
     expect(limpiarViejas(repo)).toBe(1)
     expect(fs.existsSync(vieja)).toBe(false)
     expect(fs.existsSync(path.join(repo, 'node_modules', 'vitest', 'package.json'))).toBe(true)
+  })
+
+  it('con la carpeta temporal detrás de un enlace (en Mac, siempre), la foto queda en la ruta de verdad', () => {
+    const deVerdad = path.join(base, 'de-verdad'), enlace = path.join(base, 'enlace'), antes = process.env.PAILA_COPIA_FIJA
+    fs.mkdirSync(deVerdad); fs.symlinkSync(deVerdad, enlace, 'junction')
+    try {
+      process.env.PAILA_COPIA_FIJA = enlace
+      expect(carpetaFotos()).toBe(fs.realpathSync(deVerdad))
+      process.env.PAILA_COPIA_FIJA = path.join(base, 'todavia-no-esta')
+      expect(carpetaFotos()).toBe(process.env.PAILA_COPIA_FIJA)
+    } finally { if (antes === undefined) delete process.env.PAILA_COPIA_FIJA; else process.env.PAILA_COPIA_FIJA = antes }
   })
 })

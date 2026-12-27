@@ -8,6 +8,7 @@ export type Grade = 'A+' | 'A' | 'B' | 'C' | 'D' | 'F'
 export type Flag =
   | 'fake_lossless' | 'maybe_transcoded' | 'upscaled' | 'reencoded' | 'fake_hires' | 'fake_24bit' | 'damaged'
   | 'clipping' | 'very_loud' | 'fake_stereo' | 'mono' | 'low_bitrate' | 'gaps' // gaps: cuadros que no se pueden leer (huecos)
+  | 'cortado' // va con damaged: el encabezado promete más sonido del que hay (cortado.ts)
   | 'soft_cutoff' | 'step16' | 'low_samplerate'
   | 'as_recorded' | 'cut20' // B sin rastros de compresión: corte suave (como fue grabado) o arriba de ~19,5 kHz
   // el corte de golpe (cut20) en tres casos (decisión del 23/10/2026): con evidencia de que es del disco (cut20_trusted, "como
@@ -116,10 +117,9 @@ export function grade(i: GradeInput, a: RawAnalysis, clues?: Clues): Verdict {
   let is: string
   let eff: number
 
-  if (a.decodeErrors > 3) {
-    flags.push('damaged')
-    why.push(T.errores(a.decodeErrors))
-  }
+  if (a.decodeErrors > 3 || a.falta) flags.push('damaged', ...(a.falta ? ['cortado' as const] : []))
+  if (a.decodeErrors > 3) why.push(T.errores(a.decodeErrors))
+  if (a.falta) why.push(T.cortado(a.falta.promete, a.falta.tiene))
 
   if (i.lossless) {
     const hiresFormat = (i.sampleRate || 0) > 48000 || (i.bits || 16) > 16

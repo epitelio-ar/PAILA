@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Db } from './db'
 import { isSystemDir } from './files'
+import { sacarVacia } from './carpetas-creadas'
 import { moveNoClobber, trashBatch } from './safefs'
 import { EmptyDirs } from './emptydirs'
 import { mismaRuta } from './mayusculas-disco'
@@ -24,35 +25,16 @@ const TRASH = ['_PAILA', 'papelera']
 const abs = (root: string, rel: string) => path.join(root, ...rel.split('/'))
 const hacia = (rel: string) => { const out: string[] = []; for (let d = path.posix.dirname(rel); d && d !== '.'; d = path.posix.dirname(d)) out.push(d); return out }
 
-/** Las carpetas que faltan hoy para poner cada archivo en su lugar (`rels` relativos a la raíz): las que la tanda va a crear. */
-export function faltan(root: string, rels: string[]): string[] {
-  const out = new Set<string>()
-  for (const rel of rels) for (const d of hacia(rel)) {
-    if (out.has(d)) continue
-    if (d.split('/').some(isSystemDir)) continue // lo de _PAILA (la papelera) no es tu música
-    if (!fs.existsSync(abs(root, d))) out.add(d)
-  }
-  return [...out]
-}
-
-/** Lo mismo, por disco, para los movimientos de una tanda (los discos que no están conectados no se miran). */
-export function faltanPorDisco(rootDe: (rootId: number) => string | null, items: { rootId: number; to: string }[]): Map<number, string[]> {
-  const out = new Map<number, string[]>()
-  for (const rid of new Set(items.map((m) => m.rootId))) {
-    const root = rootDe(rid)
-    if (root) out.set(rid, faltan(root, items.filter((m) => m.rootId === rid).map((m) => m.to)))
-  }
-  return out
-}
-
-/** Anota las carpetas que la tanda creó de verdad (las que faltaban y ahora están), más la marca de que esta tanda se anota. */
-export function anotarCreadas(db: Db, tipo: string, batch: number, rootDe: (rootId: number) => string | null, faltaban: Map<number, string[]>) {
-  const ins = db.prepare('INSERT OR IGNORE INTO creados (tipo, batch, root_id, rel, at) VALUES (?, ?, ?, ?, ?)')
-  const at = new Date().toISOString()
-  for (const [rootId, rels] of faltaban) {
-    const root = rootDe(rootId)
-    ins.run(tipo, batch, rootId, '', at)
-    if (root) for (const rel of rels) if (fs.existsSync(abs(root, rel))) ins.run(tipo, batch, rootId, rel, at)
+/**
+ * Anota las carpetas que creó un movimiento de la tanda: las dice el motor, que las anotó al crearlas (carpetas-creadas.ts; `carpetas` son rutas
+ * completas), y va en la misma transacción que el movimiento. Más la marca de que esta tanda se anota, aunque no haya creado ninguna.
+ */
+export function anotarCreadas(db: Db, tipo: string, batch: number, rootId: number, root: string | null, carpetas: string[]) {
+  const ins = db.prepare('INSERT OR IGNORE INTO creados (tipo, batch, root_id, rel, at) VALUES (?, ?, ?, ?, ?)'), at = new Date().toISOString()
+  ins.run(tipo, batch, rootId, '', at)
+  if (root) for (const c of carpetas) {
+    const rel = path.relative(root, c).split(path.sep).join('/')
+    if (!rel.split('/').some(isSystemDir)) ins.run(tipo, batch, rootId, rel, at) // lo de _PAILA (la papelera) no es tu música
   }
 }
 
@@ -61,24 +43,23 @@ export const seAnoto = (db: Db, tipo: string, batch: number) => !!db.prepare("SE
 
 /**
  * Después de deshacer: saca las carpetas que creó PAILA en tandas ya deshechas (enteras o en parte) y quedaron vacías, de la más
- * adentro a la de afuera. Solo vacías de verdad (ni un archivo oculto). Devuelve cuántas sacó.
+ * adentro a la de afuera. Solo vacías de verdad (ni un archivo oculto) y nunca un enlace, aunque una versión de antes lo haya anotado
+ * como creado por ella. También la que ya había sacado y volvió a poner otra tanda al deshacerse (sus carpetas vacías, y las de afuera de
+ * esas): seguía siendo de PAILA. Devuelve cuántas sacó.
  */
 export function sacarCreadas(db: Db, rootDe: (rootId: number) => string | null): number {
-  const rs = db.prepare(`SELECT c.tipo, c.batch, c.root_id AS rootId, c.rel FROM creados c WHERE c.rel != '' AND c.sacada_at IS NULL
+  const rs = db.prepare(`SELECT c.tipo, c.batch, c.root_id AS rootId, c.rel FROM creados c WHERE c.rel != ''
+    AND (c.sacada_at IS NULL OR EXISTS (SELECT 1 FROM empty_dirs_log d WHERE d.root_id = c.root_id AND (d.rel = c.rel OR substr(d.rel, 1, length(c.rel) + 1) = c.rel || '/') AND d.restored_at >= c.sacada_at))
     AND c.tipo = 'organizar' AND EXISTS (SELECT 1 FROM moves_log m WHERE m.batch_id = c.batch AND m.undone_at IS NOT NULL)`).all() as { tipo: string; batch: number; rootId: number; rel: string }[]
   const marca = db.prepare('UPDATE creados SET sacada_at = ? WHERE tipo = ? AND batch = ? AND root_id = ? AND rel = ?')
   let n = 0
   for (const r of rs.sort((a, b) => b.rel.split('/').length - a.rel.split('/').length || (a.rel < b.rel ? 1 : -1))) {
     const root = rootDe(r.rootId)
     if (!root) continue
-    const p = abs(root, r.rel)
-    try {
-      if (!fs.existsSync(p)) { marca.run(new Date().toISOString(), r.tipo, r.batch, r.rootId, r.rel); continue }
-      if (fs.readdirSync(p).length) continue // tiene algo (de otra tanda, o tuyo): queda
-      fs.rmdirSync(p) // rmdir solo saca una vacía
-      marca.run(new Date().toISOString(), r.tipo, r.batch, r.rootId, r.rel)
-      n++
-    } catch { /* queda: no cambia nada de la música */ }
+    const que = sacarVacia(abs(root, r.rel))
+    if (que === 'queda') continue // tiene algo (de otra tanda, o tuyo), es un enlace, o no se pudo leer
+    marca.run(new Date().toISOString(), r.tipo, r.batch, r.rootId, r.rel)
+    if (que === 'sacada') n++
   }
   return n
 }
@@ -93,8 +74,7 @@ export function podar(db: Db, batch: number, rootId: number, root: string, relDi
     : null
   for (let cur = relDir; cur && cur !== '.'; cur = path.posix.dirname(cur)) {
     if (creadas && !creadas.has(cur)) return
-    const p = abs(root, cur)
-    try { if (fs.readdirSync(p).length) return; fs.rmdirSync(p) } catch { return }
+    if (sacarVacia(abs(root, cur)) !== 'sacada') return
     if (creadas) db.prepare("UPDATE creados SET sacada_at = ? WHERE tipo = 'organizar' AND batch = ? AND root_id = ? AND rel = ?").run(new Date().toISOString(), batch, rootId, cur)
   }
 }
@@ -117,7 +97,7 @@ export function vaciarOrigen(db: Db, rootDe: (rootId: number) => string | null, 
   if (!items.length) return null
   // solo las que quedaron vacías (una de afuera, cuando se fueron las de adentro): emptydirs las mira de nuevo una por una
   const vacia = (root: string, rel: string): boolean => {
-    try { return fs.readdirSync(abs(root, rel)).every((n) => fs.statSync(abs(root, `${rel}/${n}`)).isDirectory() && vacia(root, `${rel}/${n}`)) } catch { return false }
+    try { return fs.readdirSync(abs(root, rel)).every((n) => fs.lstatSync(abs(root, `${rel}/${n}`)).isDirectory() && vacia(root, `${rel}/${n}`)) } catch { return false }
   }
   const elegidas = items.filter((it) => vacia(rootDe(it.rootId)!, it.rel))
   if (!elegidas.length) return null
@@ -135,8 +115,7 @@ export function podarPapelera(root: string, relDir: string) {
   if (i < 0) return
   const tope = `${relDir.slice(0, i)}_PAILA/papelera` // con "Rock/" adelante si la carpeta se unió con otra
   for (let cur = relDir; cur.length > tope.length && cur.startsWith(`${tope}/`); cur = path.posix.dirname(cur)) {
-    const p = abs(root, cur)
-    try { if (fs.readdirSync(p).length) return; fs.rmdirSync(p) } catch { return }
+    if (sacarVacia(abs(root, cur)) !== 'sacada') return
   }
 }
 

@@ -92,9 +92,18 @@ export function criterioPista(p: Pick<MbProposal, 'confidence' | 'suspicious' | 
 /** Un cambio de internet, con su nota si la lleva (la corrección del año: core/changes-nota.ts). */
 export type PropuestaNet = Proposal & { nota?: Nota }
 
-/** La nota de una corrección del año (D137): «Año original: 1982 (el tuyo dice 2008)». */
-export const notaDeFill = (f: Pick<MbFill, 'field' | 'value' | 'corrige'>): Nota | undefined =>
-  f.field === 'year' && f.corrige ? { tipo: 'anioOriginal', original: f.value, tuyo: f.corrige } : undefined
+/**
+ * La nota de un cambio: la de una corrección del año (D137), «Año original: 1982 (el tuyo dice 2008)»; o, si el dato salió del
+ * código de grabación del archivo (`de`: la propuesta, mb-codigo.ts), «Por el código de grabación del archivo» (D227).
+ */
+export const notaDeFill = (f: Pick<MbFill, 'field' | 'value' | 'corrige'>, de?: Pick<MbProposal, 'codigo' | 'grabacion' | 'soloCodigo' | 'desacuerdo' | 'sonido'>): Nota | undefined =>
+  f.field === 'year' && f.corrige ? { tipo: 'anioOriginal', original: f.value, tuyo: f.corrige }
+    : de?.codigo ? { tipo: 'codigo', ...comoCodigo(de), ...(de.grabacion ? { grabacion: grabacionTexto(de.grabacion) } : {}) } : undefined
+// lo que pasó: el código solo confirmó lo que eligió el sonido o el nombre; no coincidió; solo él la encontró; o vino por Deezer o parecida
+const comoCodigo = (de: Pick<MbProposal, 'codigo' | 'soloCodigo' | 'desacuerdo' | 'sonido'>): Pick<Extract<Nota, { tipo: 'codigo' }>, 'como' | 'desacuerdo' | 'fuente'> =>
+  de.desacuerdo ? { como: 'desacuerdo', desacuerdo: de.desacuerdo } : de.codigo !== true ? { como: de.codigo } : de.soloCodigo ? { como: 'solo' } : { como: 'confirma', fuente: de.sonido ? 'sonido' : 'nombre' }
+/** «Artista - Título (aclaración)»: la grabación que se encontró por el código, como se muestra. */
+export const grabacionTexto = (g: NonNullable<MbProposal['grabacion']>) => `${g.artist} - ${g.title}${g.aclaracion ? ` (${g.aclaracion})` : ''}`
 
 /** Lo que trae MusicBrainz, repartido con el criterio: seguro (tildado), dudoso (sin tildar) y lo que no se propone. */
 export function deMusicBrainz(props: MbProposal[]): { seguros: PropuestaNet[]; dudosos: PropuestaNet[]; descartados: PropuestaNet[] } {
@@ -102,7 +111,7 @@ export function deMusicBrainz(props: MbProposal[]): { seguros: PropuestaNet[]; d
   const lista = { tildar: out.seguros, dudoso: out.dudosos, descartar: out.descartados }
   for (const p of props) for (const f of p.fills) {
     const q = f.field === 'track' ? criterioPista(p, f) : criterioMb(p, f.field, !!f.original)
-    const nota = notaDeFill(f)
+    const nota = notaDeFill(f, p)
     // una corrección (D137) nunca va tildada, diga lo que diga el criterio
     lista[q === 'tildar' && (f.dudoso || f.corrige) ? 'dudoso' : q].push({ id: p.fileId, field: f.field, value: f.value, source: 'internet', ...(nota ? { nota } : {}) })
   }

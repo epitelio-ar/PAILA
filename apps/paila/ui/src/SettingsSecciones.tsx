@@ -1,9 +1,12 @@
 // Las piezas de Configuración (14/12): el bloque de ajustes con su título y su ⓘ (lleva el ancla de siempre, `cfg-…`), cada
-// categoría (se ve solo la elegida) y la lista de categorías que va en la barra lateral cuando estás en Configuración.
+// categoría (se ve solo la elegida) y la lista de categorías, que va en la columna de la izquierda.
 import type { ReactNode } from 'react'
 import { Info } from '@paila/diseno'
-import { Icon } from './icons'
+import { textos } from '@paila/shared/idioma'
+import { Columna } from './Columna'
 import { bloque, CATEGORIAS, elegirCategoria, useCategoria, type CategoriaId } from './cfg-categorias'
+
+const T = textos({ titulo: { es: 'Configuración', en: 'Settings' } })
 
 /** Un bloque: el título sale de cfg-categorias.ts (el mismo que encuentra el buscador y Ctrl+K). */
 export function Bloque({ id, info, children }: { id: string; info?: string; children: ReactNode }) {
@@ -20,17 +23,8 @@ export function Categoria({ id, actual, children }: { id: CategoriaId; actual: C
   return <div className="cfg-cat" data-cat={id} hidden={actual !== id}>{children}</div>
 }
 
-/** La lista de categorías de la barra lateral: ícono y nombre, la elegida marcada. */
-export function CategoriasBarra({ onPage }: { onPage: () => void }) {
+/** Las categorías, en la columna de la izquierda de la pantalla (Columna.tsx). */
+export function CategoriasColumna() {
   const actual = useCategoria()
-  return (
-    <div className="side-seccion cfg-categorias">
-      {CATEGORIAS.map((c) => (
-        <button key={c.id} type="button" data-cat={c.id} className={`side-item ${actual === c.id ? 'on' : ''}`} title={c.help} aria-current={actual === c.id ? 'page' : undefined}
-          onClick={() => { elegirCategoria(c.id); onPage() }}>
-          <Icon name={c.icon} className="side-ico" /><span className="side-label">{c.label}</span>
-        </button>
-      ))}
-    </div>
-  )
+  return <Columna titulo={T.titulo} partes={[CATEGORIAS.map((c) => ({ id: c.id, icon: c.icon, label: c.label, help: c.help, on: actual === c.id, abrir: () => elegirCategoria(c.id) }))]} />
 }

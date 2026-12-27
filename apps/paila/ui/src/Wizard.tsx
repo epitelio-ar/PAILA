@@ -15,6 +15,12 @@ const T = textos({
   comoVer: { es: '¿Cómo querés que se vea?', en: 'How do you want it to look?' },
   comoVerInfo: { es: 'Los dos son oscuros y hacen lo mismo. Se cambia cuando quieras en Configuración o con Ctrl+K, y NAPIA se ve igual.', en: 'Both are dark and do the same thing. You can change it any time in Settings or with Ctrl+K, and NAPIA looks the same.' },
   elegir: { es: 'Elegir carpeta…', en: 'Choose folder…' },
+  sinMusica: { es: 'Todavía no tengo música', en: "I don't have any music yet" },
+  sinMusicaTip: { es: 'PAILA crea una carpeta para tu música, llamada PAILA, adentro de tu carpeta Música. Después podés agregar otras.', en: "PAILA creates a folder for your music, named PAILA, inside your Music folder. You can add others later." },
+  soloNapia: { es: '¿Solo querés buscar y bajar música? Para eso está NAPIA.', en: "Only want to find and download music? That's what NAPIA is for." },
+  abrirNapia: { es: 'Abrir NAPIA', en: 'Open NAPIA' },
+  sinNada: { es: 'En esta carpeta todavía no hay música. Podés usarla igual y poner tu música ahí después, o elegir otra.', en: 'There is no music in this folder yet. You can use it anyway and put your music there later, or choose another one.' },
+  usarla: { es: 'Usar esta carpeta', en: 'Use this folder' },
   cancelar: { es: 'Cancelar', en: 'Cancel' },
   mirando: { es: 'Mirando qué hay en la carpeta…', en: "Looking at what's in the folder…" },
   soloLee: { es: 'Solo se leen nombres y tamaños. Con algunos miles de archivos tarda unos segundos.', en: 'Only names and sizes are read. With a few thousand files it takes a few seconds.' },
@@ -31,7 +37,7 @@ const T = textos({
   tamano: { es: 'Tamaño', en: 'Size' },
   es: { es: 'Es…', en: 'It is…' },
   despues: { es: 'Después de escanear, PAILA empieza a **escuchar cada tema** para saber cómo suena de verdad. Corre de fondo: podés usar PAILA mientras tanto, pausarlo o elegir si va más rápido o más liviano desde Análisis.', en: 'After scanning, PAILA starts to **listen to every track** to learn how it really sounds. It runs in the background: you can keep using PAILA meanwhile, pause it, or choose whether it goes faster or lighter from Analysis.' },
-  seCambia: { es: 'Lo podés cambiar cuando quieras desde «Tus discos», abajo en la barra lateral.', en: 'You can change this any time from "Your disks", at the bottom of the sidebar.' },
+  seCambia: { es: 'Lo podés cambiar cuando quieras en Configuración → Tu música: tocá tu disco.', en: 'You can change this any time in Settings → Your music: click your disk.' },
   otra: { es: 'Elegir otra carpeta', en: 'Choose another folder' },
   guardando: { es: 'Guardando…', en: 'Saving…' },
   guardarVolver: { es: 'Guardar y volver a escanear', en: 'Save and scan again' },
@@ -67,10 +73,12 @@ export default function Wizard({ existing, primera, onDone, onCancel }: Props) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
-  async function analyze(path: string) {
+  /** `directo`: si no hay música, entra sin preguntar nada (no hay ninguna carpeta para clasificar). */
+  async function analyze(path: string, directo = false) {
     setStep('analyzing'); setError('')
     try {
       const a = await window.paila.analyzeFolder(path)
+      if (directo && !a.totals.audio) { await window.paila.addRoot(a.path, a.suggestions.map((s) => ({ rel: s.rel, kind: s.kind }))); await window.paila.scanStart(); onDone(); return }
       setAnalysis(a)
       const k: Record<string, CollectionKind> = {}
       for (const s of a.suggestions) k[s.rel] = (existing && kindFromRules(s.rel, existing.rules)) || s.kind
@@ -88,6 +96,12 @@ export default function Wizard({ existing, primera, onDone, onCancel }: Props) {
     const p = await window.paila.pickFolder()
     if (p) analyze(p)
   }
+
+  /** «Todavía no tengo música»: una carpeta nueva. Vacía, se entra directo; si ya tenía algo (PAILA instalada de nuevo), se muestra como siempre. */
+  async function empezarSinMusica() {
+    try { await analyze(await window.paila.carpetaNueva(), true) } catch (e) { setError(clean(e)) }
+  }
+  const abrirNapia = async () => { setError(''); try { await window.paila.traerNapia() } catch (e) { setError(clean(e)) } }
 
   async function save() {
     if (!analysis) return
@@ -108,16 +122,28 @@ export default function Wizard({ existing, primera, onDone, onCancel }: Props) {
         <h1 className="brand-big">PAILA</h1>
         <p className="lead">{T.lead}</p>
         <p className="muted"><Rico texto={T.empeza} /></p>
+        {error && <p className="error">{error}</p>}
+        <Boton size="lg" onClick={pick}>{T.elegir}</Boton>
+        {onCancel && <Boton variant="ghost" onClick={onCancel}>{T.cancelar}</Boton>}
+        {!existing && (
+          <div className="wizard-otras">
+            {primera && <Boton size="sm" variant="ghost" title={T.sinMusicaTip} onClick={empezarSinMusica}>{T.sinMusica}</Boton>}
+            <TraerDeOtraCompu bienvenida />
+          </div>
+        )}
+        {primera && !existing && (
+          <div className="wizard-napia">
+            <span className="muted">{T.soloNapia}</span>
+            <Boton size="sm" variant="ghost" onClick={abrirNapia}>{T.abrirNapia}</Boton>
+          </div>
+        )}
+        {/* cómo se ve, al final: en una notebook dejaba el botón principal abajo de todo, sin verse */}
         {primera && !existing && (
           <div className="use-ask">
             <Cabecera nivel={4} titulo={T.comoVer} info={T.comoVerInfo} />
             <EstiloChooser />
           </div>
         )}
-        <Boton size="lg" onClick={pick}>{T.elegir}</Boton>
-        {onCancel && <Boton variant="ghost" onClick={onCancel}>{T.cancelar}</Boton>}
-        {!existing && <div className="row" style={{ justifyContent: 'center', marginTop: 8 }}><TraerDeOtraCompu bienvenida /></div>}
-        {error && <p className="error">{error}</p>}
       </div>
     )
   }
@@ -132,6 +158,8 @@ export default function Wizard({ existing, primera, onDone, onCancel }: Props) {
     )
   }
 
+  // sin música y sin carpetas adentro no hay nada que clasificar: antes mostraba la tabla vacía y pedía «decime qué es cada carpeta»
+  const vacia = !existing && !analysis.totals.audio && !analysis.suggestions.length
   return (
     <div className="wizard review">
       <header>
@@ -144,19 +172,19 @@ export default function Wizard({ existing, primera, onDone, onCancel }: Props) {
             {T.adentroEsta(analysis.joins.length)}{analysis.joins.length === 1 ? <b>{analysis.joins[0]}</b> : <>{T.carpetasQueTenias(analysis.joins.length)}</>}{T.unir(analysis.joins.length)}
           </Aviso>
         )}
-        <p>{T.decime}</p>
-        <div className="legend">
+        {vacia ? <p>{T.sinNada}</p> : <p>{T.decime}</p>}
+        {!vacia && <div className="legend">
           {KIND_ORDER.map((k) => (
             <span key={k} className={`kind-chip k-${k}`} title={KINDS[k].help}>{KINDS[k].label}</span>
           ))}
           <span className="muted small">{T.pasaMouse}</span>
-        </div>
+        </div>}
       </header>
 
       <div className="review-list">
-        <div className="review-row head">
+        {!vacia && <div className="review-row head">
           <span>{T.carpeta}</span><span className="num">{T.audio}</span><span className="num">{T.tamano}</span><span>{T.es}</span>
-        </div>
+        </div>}
         {analysis.suggestions.map((s) => (
           <div key={s.rel} className={`review-row ${kinds[s.rel] === 'excluir' ? 'dim' : ''}`}>
             <span style={{ paddingLeft: (s.depth - 1) * 22 }}>
@@ -172,7 +200,7 @@ export default function Wizard({ existing, primera, onDone, onCancel }: Props) {
           </div>
         ))}
       </div>
-      {!existing && (
+      {!existing && !vacia && (
         <p className="muted small">
           <Rico texto={T.despues} />
         </p>
@@ -183,7 +211,7 @@ export default function Wizard({ existing, primera, onDone, onCancel }: Props) {
         <span className="muted small">{T.seCambia}</span>
         {onCancel && <Boton variant="ghost" onClick={onCancel}>{T.cancelar}</Boton>}
         {!existing && <Boton variant="ghost" onClick={() => setStep('welcome')}>{T.otra}</Boton>}
-        <Boton size="lg" disabled={saving} onClick={save}>{saving ? T.guardando : existing ? T.guardarVolver : T.listoEscanear}</Boton>
+        <Boton size="lg" disabled={saving} onClick={save}>{saving ? T.guardando : existing ? T.guardarVolver : vacia ? T.usarla : T.listoEscanear}</Boton>
       </footer>
     </div>
   )

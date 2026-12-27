@@ -2,7 +2,7 @@
 // AcoustID, lo que no se propone (lo mismo que ya tiene) o se propone con cuidado (otro artista), y las instrumentales y
 // acapellas (oficiales, separadas por PAILA o con la voz sacada por otro programa). Puro, sin audio. Tests: tests/trackid.test.ts.
 import { STEMS4_FOLDER, STEMS_FOLDER } from './stems/separar'
-import { isPlaceholder, loose } from './names'
+import { isPlaceholder, isSite, loose } from './names'
 import { bareTitle, creditText, isVarious } from './online/hits'
 import { relate } from './official'
 import { artistParts, isSeparator } from './artists'
@@ -12,18 +12,17 @@ import type { TrackIdGuess } from '@paila/shared/types'
 /** Lo que AcoustID tiene que decir para creerle (0 a 1), como en los sets. */
 export const ACOUSTID_MIN = 0.6
 
-/** Un artista que no dice nada (vacío, «Unknown Artist», «[unknown]» de MusicBrainz, «Various Artists»). */
-const artistaVacio = (a: string | null) => !a?.trim() || isPlaceholder(a) || isVarious(a)
+/** Un título que no dice nada: vacío, de relleno («Track 5») o el nombre de una página («y2mate.com»). */
+export const tituloVacio = (t: string | null) => !t?.trim() || isPlaceholder(t.trim()) || isSite(t)
+/** Un artista que no dice nada (vacío, «Unknown Artist», «[unknown]» de MusicBrainz, «Various Artists», una página). */
+export const artistaVacio = (a: string | null) => tituloVacio(a) || isVarious(a!)
 /**
  * ¿El nombre que tiene en la base NO dice qué tema es? Sin título o con uno de relleno («Track 5», «Pista 12», «Unknown»),
  * o sin un artista de verdad («Unknown Artist - I Wish», «[unknown] - Sometimes»). «Las Pastillas del Abuelo - Track 5»
  * tampoco dice cuál es (corrida supervisada del 13/12). Un título que es un número («22», «911», «0800») sí es un nombre:
  * hay temas que se llaman así.
  */
-export const sinNombreUtil = (artist: string | null, title: string | null): boolean => {
-  const t = (title ?? '').trim()
-  return !t || isPlaceholder(t) || artistaVacio(artist)
-}
+export const sinNombreUtil = (artist: string | null, title: string | null): boolean => tituloVacio(title) || artistaVacio(artist)
 
 /**
  * ¿La propuesta dice lo mismo que el nombre que ya tiene? Mismo título sin contar signos ni mayúsculas, y el mismo artista

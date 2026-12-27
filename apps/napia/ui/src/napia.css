@@ -32,7 +32,7 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 .avance-cab { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-4) 0 var(--sp-3); }
 .avance-cab .bar { flex: 1; }
 .cifras { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-2); }
-/* mientras baja la carpeta entera de un disco hay una cifra más: «bajados sin revisar» (Temas.tsx) */
+/* a veces hay una cifra más (Temas.tsx): «bajados sin revisar», mientras baja la carpeta entera de un disco, o «para que escuches», al final */
 .cifras.cifras-seis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .fin { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
 .fin .row { margin-top: var(--sp-1); }
@@ -88,7 +88,7 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 
 /* ---------- La barra lateral y las secciones (rediseño del 14/12: un lugar fijo para cada cosa) ---------- */
 .napia { height: 100%; display: grid; grid-template-columns: 216px minmax(0, 1fr); }
-.napia-barra { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 0; padding: var(--sp-3) var(--sp-2); border-right: 1px solid var(--borde); background: var(--trama), var(--superficie); }
+.napia-barra { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 0; padding: var(--sp-3) var(--sp-2); border-right: 1px solid var(--borde); --costado: var(--superficie); }
 .napia-marca { display: flex; flex-direction: column; gap: 2px; padding: 0 var(--sp-2); }
 .napia-logo { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: var(--sp-2); border-radius: var(--r-md); }
 .napia-logo:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
@@ -194,7 +194,7 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 .cifras-fila .cf-ok b { color: var(--ok); } .cifras-fila .cf-info b { color: var(--info); } .cifras-fila .cf-atencion b { color: var(--atencion); }
 .napia-bajada .avance-cab { flex-wrap: wrap; }
 
-/* ---------- La trama de puntos va solo en los fondos (regla del autor, 14/12) ----------
+/* ---------- La trama de puntos va solo en la barra izquierda (el autor, 27/12; la pone @paila/diseno, identidad.css) ----------
    Todo lo que está encima es liso: lo traslúcido (lo elegido, lo apagado) se pinta sobre un color pleno, así no deja ver los puntos
    del fondo. tests/napia-menu-secciones.test.tsx lo controla. */
 [data-app="napia"] :is(.casilla.on, .btn.ghost.on, .pill-accent, .zona-soltar.encima, .tema-fila.elegido) { background: linear-gradient(var(--acento-suave), var(--acento-suave)), var(--superficie); }
@@ -202,7 +202,7 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 [data-app="napia"] .sello-mal { background: linear-gradient(rgba(248, 113, 113, .12), rgba(248, 113, 113, .12)), var(--superficie); }
 [data-app="napia"] .sello-bien { background: linear-gradient(rgba(52, 211, 153, .12), rgba(52, 211, 153, .12)), var(--superficie); }
 [data-app="napia"] .sello-info { background: linear-gradient(rgba(125, 211, 252, .12), rgba(125, 211, 252, .12)), var(--superficie); }
-[data-app="napia"] .sello-violeta { background: linear-gradient(rgba(167, 139, 250, .14), rgba(167, 139, 250, .14)), var(--superficie); }
+[data-app="napia"] .sello-violeta { background: linear-gradient(rgba(155, 107, 255, .14), rgba(155, 107, 255, .14)), var(--superficie); }
 [data-app="napia"] .sello-atencion { background: linear-gradient(rgba(250, 204, 21, .12), rgba(250, 204, 21, .12)), var(--superficie); }
 [data-app="napia"] .zona-soltar { background: var(--superficie); }
 /* apagado: se ve apagado sin volverse transparente */
@@ -210,7 +210,7 @@ textarea.pegar { width: 100%; font-family: var(--font-mono); font-size: var(--fs
 [data-app="napia"] .casilla.off { opacity: 1; }
 [data-app="napia"] .casilla.off > * { opacity: .5; }
 /* Bajando: el nombre del tema y lo que le pasó, enteros en hasta dos renglones (en uno, «Indio Solari y los Fundamentalistas…» se
-   cortaba en la notebook y el motivo de un descarte quedaba a medias; 15/12). Es .dos-renglones de base.css; Avance.tsx lo comparte
+   cortaba en la notebook y el motivo de un descarte quedaba a medias; 15/12). Es .dos-renglones de componentes.css; Avance.tsx lo comparte
    con PAILA, que sigue en un renglón. */
 .temas .fe-titulo.ellipsis, .temas .fe-sub.ellipsis { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 /* la carpeta de NAPIA en Ajustes, entera: en una ventana angosta se partía por el medio con «…» */

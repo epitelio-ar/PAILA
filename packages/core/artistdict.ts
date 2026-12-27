@@ -4,6 +4,7 @@
 import type { Db } from './db'
 import { artistParts, isSeparator } from './artists'
 import { fold, loose } from './names'
+import { esLoQueQuedaEnDisco } from './nombre-en-disco'
 import { textos } from '@paila/shared/idioma'
 
 // por qué no se pudo importar un diccionario (se ve en Configuración); el archivo exportado no se traduce: es un formato
@@ -66,7 +67,9 @@ export class ArtistDict {
     // un invitado agregado ("Emilia" → "Emilia feat. TINI") es de ese tema, no del artista: solo cuenta el principal
     const pairs: [string, string][] = pa.length === pb.length ? pa.map((p, i) => [p, pb[i]]) : pa.length === 1 && pb.length > 1 ? [[pa[0], pb[0]]] : []
     let n = 0
-    for (const [a, b] of pairs) if (a !== b && sameName(a, b)) { this.set(a, b, origin); n++ }
+    // lo aceptado de una propuesta que solo era la forma de la carpeta ("Boney M." → "Boney M") no se aprende: se repetiría en
+    // todos los temas de ese artista (core/nombre-en-disco.ts). Lo que escribís a mano sí: es tu decisión.
+    for (const [a, b] of pairs) if (a !== b && sameName(a, b) && !(origin === 'aceptado' && esLoQueQuedaEnDisco(b, a))) { this.set(a, b, origin); n++ }
     return n
   }
 

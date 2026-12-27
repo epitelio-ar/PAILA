@@ -4,7 +4,7 @@ import type { DupItem } from './cleanup'
 
 export type PlaylistKind = 'list' | 'folder' | 'smart'
 export interface SmartRules { text?: string; genre?: string; bpmMin?: number; bpmMax?: number; gradeMin?: Grade; camelot?: string; addedDays?: number }
-export interface PlaylistNode { id: number; parentId: number | null; name: string; kind: PlaylistKind; rules: SmartRules | null; count: number; position: number }
+export interface PlaylistNode { id: number; parentId: number | null; name: string; kind: PlaylistKind; rules: SmartRules | null; count: number; position: number; /** Lo que duran todos sus temas. */ segundos?: number }
 
 export interface FolderProposal { dir: string; name: string; kind: 'album' | 'playlist' | 'dudosa'; count: number; artists: number; albums: number; reason: string; trackIds: number[]; sample: string[] }
 

@@ -6,12 +6,13 @@ import type { BackupInfo, ScanStatus, TrashSummary, UpdateState } from '@paila/s
 import { comoEsta, type LibrePapelera } from '@paila/shared/papelera-vaciar'
 import { cant, num, plural, textos } from '@paila/shared/idioma'
 import type { IconName } from './icons'
+import { avanceAnalisis } from './avanceAnalisis'
 import { bytes } from './format'
 
 const T = textos({
   pendientes: {
-    es: (n: number) => `Tenés **${cant(n, 'cambio', 'cambios')}** sin aplicar (mirá la barra de arriba): no se escriben en los archivos hasta que los aplicás.`,
-    en: (n: number) => `You have **${cant(n, 'change', 'changes')}** not applied yet (see the top bar): nothing is written to the files until you apply them.`,
+    es: (n: number) => `Tenés **${cant(n, 'cambio', 'cambios')}** sin aplicar: no se escriben en los archivos hasta que los aplicás.`,
+    en: (n: number) => `You have **${cant(n, 'change', 'changes')}** not applied yet: nothing is written to the files until you apply them.`,
   },
   analizando: {
     es: (h: number, t: number) => `PAILA está escuchando tus temas: **${num(h)} de ${num(t)}**. Podés seguir usándola mientras tanto.`,
@@ -95,9 +96,9 @@ function renglonPapelera(p: TrashSummary, l: LibrePapelera | null): Renglon {
 export function paraHacer(d: DatosParaHacer): Renglon[] {
   const out: Renglon[] = []
   if (d.pendientes > 0) out.push({ key: 'cambios', icono: 'wand', texto: T.pendientes(d.pendientes), libera: 0, atencion: false, acciones: ['revisarCambios'] })
-  const s = d.scan
-  if (s.job === 'analysis' && (s.running || s.paused)) {
-    const texto = s.paused ? T.pausa : s.toProbe > 0 ? T.analizando(Math.min(s.probed, s.toProbe), s.toProbe) : T.analizandoSolo
+  const a = avanceAnalisis(d.scan) // el mismo avance que la tira de arriba
+  if (a) {
+    const texto = a.pausa ? T.pausa : a.de > 0 ? T.analizando(a.van, a.de) : T.analizandoSolo
     out.push({ key: 'analisis', icono: 'activity', texto, libera: 0, atencion: false, acciones: [] })
   }
   const p = d.papelera

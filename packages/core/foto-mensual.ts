@@ -9,6 +9,8 @@ import { visible, type Db } from './db'
 import { isPlaceholder } from './names'
 import { printKey } from './official-findings'
 import { repetidosAlDia } from './repetidos-guardados'
+import { cuentaRepetidos } from './repetidos-cuenta'
+import { dejadosRepetidos } from './identidad/base'
 import { joinVistos, llegadaSql } from './vistos'
 import { fechaLocal } from './notasdeuso'
 import { generoPrincipal } from '@paila/shared/generos'
@@ -138,13 +140,10 @@ function repetidos(db: Db): FotoMensual['repetidos'] {
   const r = repetidosAlDia(db)
   if (!r) return null
   const tam = db.prepare('SELECT size FROM files WHERE id = ?')
-  let copias = 0, bytes = 0, aDecidir = 0
-  for (const g of r.grupos) {
-    if (g.level === 'version') continue
-    if (g.decidir || g.keep == null || g.level === 'probable') { aDecidir++; continue }
-    for (const i of g.items) if (i.id !== g.keep) { copias++; bytes += Number((tam.get(i.id) as { size: number } | undefined)?.size ?? i.size ?? 0) }
-  }
-  return { buscadosEl: r.at, copias, bytes, aDecidir, cambiaron: r.cambiaron }
+  // la misma cuenta que el Inicio y Espacio (core/repetidos-cuenta.ts)
+  const { copias, aDecidir } = cuentaRepetidos(r.grupos, dejadosRepetidos(db))
+  const bytes = copias.reduce((a, { item: i }) => a + Number((tam.get(i.id) as { size: number } | undefined)?.size ?? i.size ?? 0), 0)
+  return { buscadosEl: r.at, copias: copias.length, bytes, aDecidir, cambiaron: r.cambiaron }
 }
 
 /** Temas de la Música que llegaron entre `desde` y `hasta` (ms), con la fecha de llegada de core/vistos.ts. */

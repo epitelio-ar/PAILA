@@ -11,7 +11,7 @@ import { ConfirmarBoton, Resultado, type ComoDeshacer, type ResultadoTanda } fro
 import { papeleraCambio } from './papelera'
 import { useAlCambiarCambios } from './hooks/useChanges'
 import HistoryVolver from './HistoryVolver'
-import { AvisoCadena, X, botonCadena, extraResultado, preguntaCadena } from './historialCadena'
+import { AvisoCadena, X, botonCadena, deshacerVarias, extraResultado, preguntaCadena } from './historialCadena'
 import { borradosAlDeshacer, soloBorrados } from './noVuelven'
 import { TemaFicha } from './ficha'
 import { T } from './History.textos'
@@ -89,7 +89,7 @@ export default function History({ onChanged }: { onChanged: () => void }) {
   useEffect(() => { load() }, [])
   // «Deshacer lo último» o un Aplicar desde la barra de arriba, con el Historial abierto: la lista se pone al día sola
   useAlCambiarCambios(() => { void load() })
-  // "Todo bien: borrar el respaldo" de una tanda (lo mismo que borrarlo en Configuración → Respaldos)
+  // "Todo bien: borrar el respaldo" de una tanda (lo mismo que borrarlo en Configuración → Tu música)
   const dropBackup = async (id: number) => {
     setMsg(null); setRes(null)
     try {
@@ -123,7 +123,7 @@ export default function History({ onChanged }: { onChanged: () => void }) {
     try {
       const r = e.cadena?.length ? await window.paila.historyUndoCadena(e.kind, e.id) : await window.paila.historyUndo(e.kind, e.id)
       const cuantos = e.kind === 'limpieza' ? T.archivos(r.done) : T.temas(r.done)
-      const what = (e.kind === 'papelera' || e.kind === 'limpieza') && !e.cadena?.length ? T.seRestauraron(cuantos) : T.seDeshizoEn(cuantos)
+      const what = r.cambios != null ? T.seDeshicieron(r.cambios) : (e.kind === 'papelera' || e.kind === 'limpieza') && !e.cadena?.length ? T.seRestauraron(cuantos) : T.seDeshizoEn(cuantos)
       setRes({ hechos: what + extraResultado(r), fallados: r.failed })
       toast(r.failed.length ? T.deshizoParte : T.deshizoListo, r.failed.length ? 'info' : 'ok')
       onChanged()
@@ -140,22 +140,15 @@ export default function History({ onChanged }: { onChanged: () => void }) {
     setBusy(true); setMsg(null); setRes(null)
     try {
       const r = await window.paila.historyVolver(p.tanda)
-      setRes({ hechos: T.seDeshizoEn(T.temas(r.done)) + extraResultado(r), fallados: r.failed })
+      setRes({ hechos: (r.cambios != null ? T.seDeshicieron(r.cambios) : T.seDeshizoEn(T.temas(r.done))) + extraResultado(r), fallados: r.failed })
       toast(r.failed.length ? T.deshizoParte : T.deshizoListo, r.failed.length ? 'info' : 'ok'); onChanged()
     } catch (err) { setMsg(clean(err)) } finally { setBusy(false); await load() }
   }
   const undoElegidas = async () => {
     setBusy(true); setMsg(null); setRes(null)
-    let hechos = 0, borrados = 0, tapasSinCarpeta = 0
-    const fallados: { rel: string; error: string }[] = []
     try {
-      for (const e of aDeshacer) {
-        const r = await window.paila.historyUndoCadena(e.kind, e.id)
-        hechos += r.done; fallados.push(...r.failed)
-        borrados += r.borrados ?? 0; tapasSinCarpeta += r.tapasSinCarpeta ?? 0
-        if (r.failed.length) break // nada a medias: las más viejas esperan
-      }
-      setRes({ hechos: T.seDeshizoEn(T.temas(hechos)) + extraResultado({ borrados, tapasSinCarpeta }), fallados })
+      const { hechos, fallados, ...resto } = await deshacerVarias(aDeshacer, (e) => window.paila.historyUndoCadena(e.kind, e.id))
+      setRes({ hechos: T.seDeshicieron(hechos) + extraResultado(resto), fallados })
       toast(fallados.length ? T.deshizoParte : T.deshizoListo, fallados.length ? 'info' : 'ok')
       setElegidas(new Set()); onChanged()
     } catch (err) { setMsg(clean(err)) } finally { setBusy(false); await load() }

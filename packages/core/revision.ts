@@ -2,7 +2,10 @@
 // nombres y datos, de internet, tapas, a su carpeta), con lo destildado a la vista, y arma "Para decidir vos": los repetidos que se
 // parecen solo por el nombre, los que irían al mismo lugar y los temas sin artista o título. Solo lee: lo suma core/revision-armar.ts.
 import { mismaGrabacion, visible, type Db } from './db'
-import { isPlaceholder, isSite } from './names'
+import { temasSinNombre } from './sin-nombre'
+import { artistaVacio, tituloVacio } from './trackid-nombres'
+import { alRevesSegunLosTags, esLoQueQuedaEnDisco } from './nombre-en-disco'
+import { paraMirar } from './mirar-de-a-uno'
 import type { Changes } from './changes'
 import type { Organizer } from './organizer'
 import { pendingRows } from './changes-meta'
@@ -12,7 +15,7 @@ import { repetidosAlDia } from './repetidos-guardados'
 import { dejadosDe, hayRegla, reglaElegida } from './estado-dejar'
 import { formaDeLaBiblioteca, REGLA_ORDENAR } from './forma-actual'
 import { aMano, apagados, armadoSola, claveCambio, claveProp } from './revision-apagados'
-import { delNombre, idPorLugar, modoCarpetas, parPendiente, planOrdenar } from './revision-armar'
+import { delNombre, idsPorLugar, modoCarpetas, parPendiente, planOrdenar, quedaDe } from './revision-armar'
 import { inRekordbox } from './rbmoving'
 import { internetElegido } from './revision-internet'
 import { temasNuevos } from './ordenar-nuevos'
@@ -56,7 +59,9 @@ export function leerRevision(db: Db, changes: Changes, organizer: Organizer, pla
     const clave = claveCambio(c.fileId, c.field)
     if (!vaEnOrdenar({ field: c.field, sola: armadoSola(mano, clave) })) continue
     const g: GrupoRevision = TAPAS_ORDENAR.has(c.field) ? 'tap' : DE_INTERNET.has(origen.get(c.id) ?? '') ? 'net' : 'nom'
-    grupos[g].push({ clave, id: c.id, huella: huellas.get(c.id), fileId: c.fileId, rel: c.rel, campo: c.field, antes: c.before, despues: c.after, on: !off.has(clave), ...elegida(clave), ...(c.error ? { error: c.error } : {}), ...(c.nota ? { nota: c.nota } : {}), ...(c.notaTip ? { notaTip: c.notaTip } : {}) })
+    // lo de internet que cambia letras o saca un artista se mira de a uno: ningún «Tildar los N» lo incluye (core/mirar-de-a-uno.ts)
+    const mirar = g === 'net' ? paraMirar(c.field, c.before, c.after) : null
+    grupos[g].push({ clave, id: c.id, huella: huellas.get(c.id), fileId: c.fileId, rel: c.rel, campo: c.field, antes: c.before, despues: c.after, on: !off.has(clave), ...elegida(clave), ...(c.error ? { error: c.error } : {}), ...(c.nota ? { nota: c.nota } : {}), ...(c.notaTip ? { notaTip: c.notaTip } : {}), ...(mirar ? { mirar } : {}) })
   }
 
   const carpetas = modoCarpetas(db)
@@ -69,10 +74,13 @@ export function leerRevision(db: Db, changes: Changes, organizer: Organizer, pla
   const yaPreguntado = (c: CartaRevision) => c.tipo === 'choque' && c.conId != null && pares.some((p) => enPar.has(p.clave + '|' + c.fileId) && enPar.has(p.clave + '|' + c.conId))
   const cuenta = carpetas === 'regla' ? (plan === undefined ? planOrdenar({ db, organizer }) : plan) : null
   const choques = cuenta ? cartasChoque(db, cuenta).filter((c) => !yaPreguntado(c)) : []
-  const decidir = [...pares, ...choques, ...cartasQuien(db, cuenta)]
+  const quienes = cartasQuien(db, cuenta)
+  // en pantalla va una tanda de cada una; el número dice cuántas hay de verdad
+  const decidir = [pares, choques, quienes].flatMap((c) => c.slice(0, TOPE_CARTAS))
+  const decidirN = { par: pares.length, choque: choques.length, quien: quienes.length }
   const listos = GRUPOS_REVISION.reduce((n, g) => n + grupos[g].filter((f) => f.on && !f.error).length, 0)
   const enRekordbox = carpetas === 'regla' ? inRekordbox(db, grupos.mov.filter((f) => f.on).map((f) => f.fileId)) : 0
-  return { grupos, decidir, carpetas, regla, formaHoy, listos, enRekordbox, internet: { elegido: internetElegido(db), buscando: false }, nuevos: temasNuevos(db) }
+  return { grupos, decidir, decidirN, carpetas, regla, formaHoy, listos, enRekordbox, internet: { elegido: internetElegido(db), buscando: false }, nuevos: temasNuevos(db) }
 }
 
 /** Repetidos que se parecen solo por el nombre (o perdieron la copia que se quedaba): se escuchan y se decide. */
@@ -80,9 +88,8 @@ function cartasPar(db: Db): CartaRevision[] {
   const out: CartaRevision[] = []
   for (const g of repetidosAlDia(db)?.grupos ?? []) {
     if (!parPendiente(g)) continue
-    out.push({ tipo: 'par', clave: `par|${g.items.map((i) => i.id).join(',')}`, keep: g.keep, porQue: g.warning ?? g.why,
+    out.push({ tipo: 'par', clave: `par|${g.items.map((i) => i.id).join(',')}`, keep: quedaDe(g), porQue: g.warning ?? g.why,
       items: g.items.map((i) => ({ id: i.id, rel: i.rel, kbps: i.kbps, duration: i.duration, grade: i.grade })) })
-    if (out.length >= TOPE_CARTAS) break
   }
   return out
 }
@@ -91,25 +98,40 @@ function cartasPar(db: Db): CartaRevision[] {
 function cartasChoque(db: Db, plan: OrganizePlan): CartaRevision[] {
   const resueltos = new Set(propuestas(db, 'mover').filter((p) => p.dato.choque).map((p) => p.fileId))
   const dejados = dejadosDe(db, 'carpetas')
-  return (plan.clashes ?? []).filter((c) => !resueltos.has(c.fileId) && !dejados.has(c.fileId)).slice(0, TOPE_CARTAS)
-    .map((c) => ({ tipo: 'choque', clave: `choque|${c.fileId}`, fileId: c.fileId, rel: c.from, conId: idPorLugar(db, c.with), con: c.with, destino: c.to }))
+  const van = (plan.clashes ?? []).filter((c) => !resueltos.has(c.fileId) && !dejados.has(c.fileId)), idDe = idsPorLugar(db, van.map((c) => c.with))
+  return van.map((c) => ({ tipo: 'choque', clave: `choque|${c.fileId}`, fileId: c.fileId, rel: c.from, conId: idDe(c.with), con: c.with, destino: c.to }))
 }
 
-/** Un artista o título que no sirve: vacío, "Unknown Artist", "Track11" o una página ("y2mate.com"), como para Organizar. */
-const noSirve = (v: string | null) => !v?.trim() || isSite(v) || isPlaceholder(v)
+/**
+ * Lo que se sugiere en la carta: el nombre del archivo para el dato que no sirve. El que sí sirve va como está en el tag, que es
+ * el dato entero: «Así está» escribe los dos, y el nombre del archivo le sacaría la barra a "AC/DC" (core/nombre-en-disco.ts).
+ * `iguales`: varios temas con los mismos tags; ahí el nombre dice cuál es cada uno y vale para los dos datos, menos cuando es
+ * solo lo que quedó del tag.
+ */
+function sugerir(f: { rel: string; artist: string | null; title: string | null }, iguales: boolean): { artista: string; titulo: string } | null {
+  const leido = delNombre(f.rel)
+  // la mitad del nombre que ya es un tag del tema no es el dato que falta: "Highway - AC_DC.mp3" con título «Highway» es de AC_DC
+  const n = leido && alRevesSegunLosTags(leido.artista, leido.titulo, artistaVacio(f.artist) ? null : f.artist, tituloVacio(f.title) ? null : f.title) ? { artista: leido.titulo, titulo: leido.artista } : leido
+  const dato = (tag: string | null, nombre: string | undefined, vacio: boolean) => (vacio ? nombre : nombre && iguales && !esLoQueQuedaEnDisco(nombre, tag) ? nombre : tag!)
+  const a = dato(f.artist, n?.artista, artistaVacio(f.artist)), t = dato(f.title, n?.titulo, tituloVacio(f.title))
+  return a || t ? { artista: a ?? '', titulo: t ?? '' } : null
+}
 
 /**
  * Lo que Organizar no puede ordenar y nada de lo que está para aplicar arregla: sin artista o título que sirvan, o varios temas con
- * los mismos tags (`cuenta.skipped`, "AL046" / "KAS:ST"). El nombre del archivo puede decir quién es (corrida supervisada, 13/11).
+ * los mismos tags (`cuenta.skipped`, "AL046" / "KAS:ST"). Los sin nombre son los que cuentan el Inicio y Track ID
+ * (core/sin-nombre.ts), menos los que ya tienen algo propuesto para aplicar (un nombre, la papelera o su carpeta). El nombre del archivo puede decir quién es (corrida supervisada, 13/11).
  */
 function cartasQuien(db: Db, cuenta: OrganizePlan | null): CartaRevision[] {
   const dejados = dejadosDe(db, 'nombres')
+  // lo que ya va a su carpeta no espera nada: salía en «no se tocan hasta que elijas» y a la vez tildado para moverse (26/12)
+  const seMueven = new Set([...(cuenta?.moves ?? []), ...propuestas(db, 'mover')].map((m) => m.fileId))
   const mismos = new Set((cuenta?.skipped ?? []).filter((s) => s.motivo === 'mismosTags').map((s) => s.fileId))
+  const sin = new Set(temasSinNombre(db).map((r) => r.id))
   const filas = db.prepare(`SELECT f.id, f.rel_path AS rel, f.artist, f.title FROM files f WHERE ${visible('f')} AND f.error IS NULL AND f.kind = 'musica'
       AND NOT EXISTS (SELECT 1 FROM pending_changes p WHERE p.file_id = f.id AND p.field IN ('artist', 'title'))
       AND NOT EXISTS (SELECT 1 FROM propuestas p WHERE p.file_id = f.id AND p.tipo = 'papelera')
     ORDER BY f.rel_path`).all() as { id: number; rel: string; artist: string | null; title: string | null }[]
-  return filas.filter((f) => !dejados.has(f.id) && !STEM_SUELTO.test(f.rel.slice(f.rel.lastIndexOf('/') + 1)) && (noSirve(f.artist) || noSirve(f.title) || mismos.has(f.id)))
-    .slice(0, TOPE_CARTAS)
-    .map((f) => ({ tipo: 'quien', clave: `quien|${f.id}`, fileId: f.id, rel: f.rel, sugerido: delNombre(f.rel) }))
+  return filas.filter((f) => !dejados.has(f.id) && !seMueven.has(f.id) && !STEM_SUELTO.test(f.rel.slice(f.rel.lastIndexOf('/') + 1)) && (sin.has(f.id) || mismos.has(f.id)))
+    .map((f) => ({ tipo: 'quien', clave: `quien|${f.id}`, fileId: f.id, rel: f.rel, sugerido: sugerir(f, mismos.has(f.id)) }))
 }

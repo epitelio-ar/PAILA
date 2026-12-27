@@ -27,6 +27,8 @@ const T = textos({
   irDisco: { es: (d: string) => `Ir al disco «${d}»`, en: (d: string) => `Go to the album “${d}”` },
   irArtista: { es: (a: string) => `Ir a ${a}`, en: (a: string) => `Go to ${a}` },
   aPlaylist: { es: 'Agregar a una playlist…', en: 'Add to a playlist…' },
+  sacar: { es: 'Sacar de esta playlist', en: 'Remove from this playlist' },
+  sacarTip: { es: 'El archivo no se toca. Se puede deshacer desde el Historial.', en: "The file isn't touched. You can undo it from History." },
   sinPlaylists: { es: 'Todavía no tenés playlists: armá una en la barra de la izquierda.', en: "You don't have playlists yet: make one in the left bar." },
   buscarPlaylist: { es: 'Buscar playlist', en: 'Find playlist' },
   volver: { es: '‹ Volver', en: '‹ Back' },
@@ -67,7 +69,7 @@ export const listasPrimero = (nodes: PlaylistNode[], primero: number[]) => {
   return [...lists].sort((a, b) => rango(a.id) - rango(b.id) || b.count - a.count || a.name.localeCompare(b.name))
 }
 
-export default function MenuTema({ playlists, primero, onAddToPlaylist }: { playlists: PlaylistNode[]; primero: number[]; onAddToPlaylist: (plId: number, ids: number[]) => void }) {
+export default function MenuTema({ playlists, primero, onAddToPlaylist, abierta, onSacar }: { playlists: PlaylistNode[]; primero: number[]; onAddToPlaylist: (plId: number, ids: number[]) => void; /** La playlist que se está viendo, para sacar un tema de ella. */ abierta: PlaylistNode | null; onSacar: (plId: number, ids: number[]) => void }) {
   const [menu, setMenu] = useState<MenuTemaPedido | null>(null)
   const [tema, setTema] = useState<Track | null>(null)
   const [paso, setPaso] = useState<'menu' | 'playlist' | 'herramientas'>('menu')
@@ -140,9 +142,10 @@ export default function MenuTema({ playlists, primero, onAddToPlaylist }: { play
         {uno && tema && disco && <button role="menuitem" title={T.escucharDiscoTip} onClick={hacer(() => void escucharDisco(tema))}>{T.escucharDisco}</button>}
         <hr />
         {uno && desde !== 'ficha' && <button role="menuitem" onClick={hacer(() => abrirFicha(ids[0]))}>{T.verFicha}</button>}
-        {uno && tema && disco && <button role="menuitem" onClick={hacer(() => irAlDisco(disco, tema.albumArtist))}>{T.irDisco(disco)}</button>}
+        {uno && tema && disco && <button role="menuitem" onClick={hacer(() => irAlDisco(disco, tema.albumArtist, tema.id))}>{T.irDisco(disco)}</button>}
         {uno && d?.artist && artistasDelCredito(d.artist).slice(0, 4).map((a) => <button key={a} role="menuitem" onClick={hacer(() => irAlArtista(a))}>{T.irArtista(a)}</button>)}
         <button role="menuitem" onClick={() => setPaso('playlist')}>{T.aPlaylist}</button>
+        {abierta && desde === 'tabla' && <button role="menuitem" title={T.sacarTip} onClick={hacer(() => onSacar(abierta.id, ids))}>{T.sacar}</button>}
         {uno && <button role="menuitem" onClick={hacer(() => void window.paila.reveal(ids[0]))}>{T.carpeta}</button>}
         <hr />
         {/* la grilla, siempre a mano en el menú, también en notebook (el autor, 16/12: «analizar grilla más a mano») */}

@@ -1,7 +1,9 @@
 // Botón compartido de PAILA y NAPIA: principal, secundario (ghost), de peligro o aplicar (verde: el que cambia los archivos); chico, normal o grande; elegido y cargando.
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, Ref } from 'react'
 
 export interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  /** Para devolverle el foco. */
+  ref?: Ref<HTMLButtonElement>
   /** principal (color de la app), secundario, de peligro (borra o cambia cosas de verdad) o aplicar (verde: Aplicar los Cambios pendientes, para que se distinga entre tantos amarillos: la persona 2, 1/11). */
   variant?: 'primary' | 'ghost' | 'danger' | 'aplicar'
   size?: 'sm' | 'md' | 'lg'

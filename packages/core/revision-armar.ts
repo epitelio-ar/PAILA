@@ -9,7 +9,10 @@ import { isCatalog, isPlaceholder } from './names'
 import type { Changes } from './changes'
 import type { Organizer } from './organizer'
 import { tidy, toProposals } from './tidy'
+import { retirarLoFrenado, type Frenado } from './tidy-distingue'
 import { repetidosAlDia } from './repetidos-guardados'
+import { decir } from './repetidos-dicho'
+import { estadoDeGrupo } from './identidad/politica'
 import { proponerMover, proponerPapelera, propuestas, sacarPropuestas } from './propuestas'
 import { dejarComoEsta, guardarRegla, hayRegla, reglaElegida } from './estado-dejar'
 import { limpiarApagados } from './revision-apagados'
@@ -17,7 +20,7 @@ import { internetElegido, repartirOficiales, sumarSinTildar } from './revision-i
 import { textos } from '@paila/shared/idioma'
 import type { TidyRule } from '@paila/shared/tidy-profiles'
 import type { Proposal } from './tagactions'
-import type { EleccionRevision, ModoCarpetas, OrganizeOptions, OrganizePlan } from '@paila/shared/types'
+import type { EleccionRevision, GrupoAlDia, ModoCarpetas, OrganizeOptions, OrganizePlan } from '@paila/shared/types'
 import { guardarAjuste, leerAjuste } from './datos/ajustes'
 import { stemsSueltos } from './stems-sueltos'
 
@@ -39,30 +42,27 @@ const T = textos({
 })
 const MOTIVO = 'Duplicados' // idioma-ok: el motivo de la tanda en la papelera (el mismo que usa la pantalla Duplicados)
 
-type GrupoAlDia = NonNullable<ReturnType<typeof repetidosAlDia>>['grupos'][number]
-/** Una carta "¿Son el mismo?" sin contestar: un grupo dudoso (o sin la copia que se queda) que todavía no está en la lista. */
-export const parPendiente = (g: GrupoAlDia) => g.level !== 'version' && g.propuesto == null && (!!g.decidir || g.keep == null)
+/** Una carta "¿Son el mismo?" sin contestar: un grupo que Ordenar no suma sola y todavía no está en la lista (core/identidad/politica.ts). */
+export const parPendiente = (g: GrupoAlDia) => estadoDeGrupo(g) === 'decidir'
+/** La copia que se queda: la elegida en la lista o, si no, la que propone PAILA. */
+export const quedaDe = (g: GrupoAlDia) => g.queda || null
 /**
  * Las copias de esas cartas: no se mueven ni arman disco hasta contestar (si no, la copia se mudaba al lado del original). Solo la
  * COPIA: el que se queda (`keep`) cuenta normal para su disco; si no, el disco quedaba de un tema y la vista previa sacaba al otro
  * tema del disco ("Gimme More", aplicar sobre Música-copia, 13/11). Sin `keep` no se sabe cuál es la copia: quietos los dos.
  */
-export const quietosPorPares = (db: Db) => new Set((repetidosAlDia(db)?.grupos ?? []).filter(parPendiente).flatMap((g) => g.items.filter((i) => g.keep == null || i.id !== g.keep).map((i) => i.id)))
+export const quietosPorPares = (db: Db) => new Set((repetidosAlDia(db)?.grupos ?? []).filter(parPendiente).flatMap((g) => g.items.filter((i) => quedaDe(g) == null || i.id !== quedaDe(g)).map((i) => i.id)))
 /** La cuenta de las carpetas de Ordenar: sobre cómo van a quedar los nombres, sin mover lo que espera una carta par. */
 export const planOrdenar = (d: Pick<ArmarDeps, 'db' | 'organizer'>) => d.organizer.plan(reglaElegida(d.db), true, quietosPorPares(d.db))
 /**
- * Los temas que pueden servir de ejemplo de una forma (la pregunta de las carpetas): los que se mueven con esa regla, sobre cómo
- * van a quedar los nombres, sin los que chocan con otro ("OUKE (2).mp3") ni los de una carta "¿Son el mismo?" sin contestar
- * (salía "CA7RIEL & Paco Amoroso / 2019 - OUKE / OUKE (2).mp3" con la base real, 13/11). Los elige la pantalla (ordenarRegla.ts).
+ * Unos pocos temas de ejemplo para cada forma (la pregunta de las carpetas): se mueven con esa regla, sobre cómo van a quedar los
+ * nombres, sin los que chocan con otro ("OUKE (2).mp3") ni los de una carta "¿Son el mismo?" sin contestar, tampoco el que se queda: un
+ * ejemplo no tiene que tener un repetido (salía "CA7RIEL & Paco Amoroso / 2019 - OUKE / OUKE (2).mp3" con la base real, 13/11). No arma
+ * el plan (core/organizer-ejemplos.ts). La app lo pide en el hilo (core/ejemplos-hilo.ts); la pantalla elige entre estos (ordenarRegla.ts).
  */
-export function movesDeEjemplo(d: Pick<ArmarDeps, 'db' | 'organizer'>, o: OrganizeOptions) {
-  const plan = d.organizer.plan(o, true, quietosPorPares(d.db))
-  // los dos de cada choque: el que quedaría "(2)" y el que se queda con el lugar (o ya está ahí)
-  // y los dos de una carta "¿Son el mismo?" sin contestar (también el que se queda: un ejemplo no tiene que tener un repetido)
+export function movesDeEjemplo(d: Pick<ArmarDeps, 'db' | 'organizer'>, opciones: OrganizeOptions[]) {
   const enPares = new Set((repetidosAlDia(d.db)?.grupos ?? []).filter(parPendiente).flatMap((g) => g.items.map((i) => i.id)))
-  const chocan = new Set([...(plan.clashes ?? []).map((c) => c.fileId), ...enPares])
-  const lugares = new Set((plan.clashes ?? []).flatMap((c) => [c.with, c.to.replace(/ \(\d+\)(\.[^./]+)$/, '$1')]).map((r) => r.toLowerCase()))
-  return plan.moves.filter((m) => !chocan.has(m.fileId) && !lugares.has(m.to.toLowerCase()) && !lugares.has(m.from.toLowerCase())).map((m) => ({ fileId: m.fileId, from: m.from, to: m.to }))
+  return d.organizer.ejemplos(opciones, quietosPorPares(d.db), enPares)
 }
 
 /** Cómo quiere las carpetas. Quien ya ordenó con una regla no tiene que contestar de nuevo. */
@@ -82,16 +82,17 @@ export function armarRevision(d: ArmarDeps) {
   sumarNombres(d, proponerNombres(d))
   return cerrarArmado(d)
 }
-export interface NombresArmados { p: Proposal[]; dudosos: Proposal[] }
+export interface NombresArmados { p: Proposal[]; dudosos: Proposal[]; frenados?: Frenado[] }
 /** Los nombres, con las reglas elegidas. Lo dudoso ("para mirar a mano") no se suma, salvo los nombres oficiales (abajo). */
 export function proponerNombres(d: Pick<ArmarDeps, 'db' | 'pathOf' | 'reglas'>): NombresArmados {
   const r = tidy(d.db, undefined, d.pathOf, d.reglas)
   // los oficiales de confianza media que solo cambian acentos y signos van con lo seguro (el autor, 13/11)
   const o = repartirOficiales(r.review)
-  return { p: [...toProposals(r.changes), ...o.seguros], dudosos: o.dudosos }
+  return { p: [...toProposals(r.changes), ...o.seguros], dudosos: o.dudosos, frenados: r.frenados }
 }
 /** Lo seguro, tildado; con el OK de internet, los nombres oficiales dudosos también, pero sin tildar (core/revision-internet.ts). */
 export function sumarNombres(d: Pick<ArmarDeps, 'db' | 'changes'>, n: NombresArmados) {
+  retirarLoFrenado(d.db, n.frenados) // lo que las reglas habían dejado tildado y hoy se frena vuelve a «para mirar a mano»
   if (n.p.length) d.changes.stageMany(n.p)
   if (n.dudosos.length && internetElegido(d.db) === 'si') sumarSinTildar(d.db, d.changes, n.dudosos)
 }
@@ -102,11 +103,15 @@ export function cerrarArmado(d: Pick<ArmarDeps, 'db' | 'organizer'>, hecho?: Org
   return plan
 }
 
-/** Los grupos comprobados que todavía no están en la lista, con la copia que elige PAILA. Lo "probable" queda para decidir. */
+/**
+ * Suma a la lista los grupos que Ordenar suma sola, con la copia que queda. Cuáles son lo dice core/identidad/politica.ts (hoy, solo
+ * el audio idéntico): acá no se decide nada. Lo que suena igual, lo que es parte de un disco y lo que no se sabe van a las cartas.
+ */
 export function armarRepetidos(db: Db) {
   for (const g of repetidosAlDia(db)?.grupos ?? []) {
-    if ((g.level !== 'exact' && g.level !== 'quality') || g.decidir || g.propuesto != null || g.keep == null) continue
-    proponerPapelera(db, g.items.map((i) => ({ id: i.id, kept: g.keep })), MOTIVO, g.items.map((i) => i.id))
+    if (!g.sola) continue
+    // solo lo que falta: lo que ya estaba (elegido a mano, quizás) queda como está
+    proponerPapelera(db, g.van.filter((v) => v.ya === 'sola').map((v) => ({ id: v.id, kept: v.por })), MOTIVO)
   }
 }
 
@@ -149,6 +154,17 @@ export function idPorLugar(db: Db, rel: string): number | null {
   return (db.prepare(`SELECT id FROM files WHERE rel_path = ? COLLATE NOCASE AND ${visible()} LIMIT 1`).get(rel) as { id: number } | undefined)?.id ?? null
 }
 
+/** Lo mismo para muchos de una sola pasada: de a uno, cada pregunta recorre toda la tabla (con 3.000 choques, 2 segundos por tilde). */
+export function idsPorLugar(db: Db, rels: string[]): (rel: string) => number | null {
+  if (rels.length < 5) return (rel) => idPorLugar(db, rel)
+  const faltan = new Set(rels.map((r) => r.toLowerCase())), ids = new Map<string, number>()
+  for (const f of db.prepare(`SELECT id, rel_path AS rel FROM files WHERE ${visible()}`).iterate() as Iterable<{ id: number; rel: string }>) {
+    const k = f.rel.toLowerCase()
+    if (faltan.has(k) && !ids.has(k)) ids.set(k, f.id)
+  }
+  return (rel) => ids.get(rel.toLowerCase()) ?? null
+}
+
 /** Contesta una carta de "Para decidir vos". `clave` dice cuál: "par|ids", "choque|tema", "quien|tema". */
 export function decidir(d: Pick<ArmarDeps, 'db' | 'changes' | 'organizer'>, clave: string, e: EleccionRevision, recalcular = true) {
   const { db } = d
@@ -156,11 +172,15 @@ export function decidir(d: Pick<ArmarDeps, 'db' | 'changes' | 'organizer'>, clav
   if (tipo === 'par') {
     const ids = resto.split(',').map(Number)
     const g = repetidosAlDia(db)?.grupos.find((x) => x.items.length === ids.length && x.items.every((i) => ids.includes(i.id)))
-    if (e === 'distintos') dejarComoEsta(db, 'repetidos', ids)
+    const keep = typeof e === 'object' && 'quedaId' in e ? e.quedaId : (g && quedaDe(g)) ?? null
+    if (e !== 'distintos' && (keep == null || !ids.includes(keep))) throw new Error(T.noSeSabe)
+    if (e === 'distintos') dejarComoEsta(db, 'repetidos', g?.falta ?? ids)
     else {
-      const keep = typeof e === 'object' && 'quedaId' in e ? e.quedaId : g?.keep ?? null
-      if (keep == null || !ids.includes(keep)) throw new Error(T.noSeSabe)
-      proponerPapelera(db, ids.map((id) => ({ id, kept: keep })), MOTIVO, ids)
+      // lo que ya estaba en la lista queda como está, y lo que ella dijo que no se va, no se va
+      const dichas = (g?.dichas ?? []).filter((x) => x[0] !== keep), van = (g?.falta && keep === g.propuesto ? g.falta : ids).filter((id) => id !== keep && !dichas.some((x) => x[0] === id))
+      // es su palabra, igual que en Duplicados (core/repetidos-dicho.ts): vale para todos los grupos donde estén
+      decir(db, [[keep!, 'queda'], ...dichas, ...van.map((id): [number, 'va'] => [id, 'va'])])
+      proponerPapelera(db, van.map((id) => ({ id, kept: keep })), MOTIVO)
     }
   } else if (tipo === 'choque') {
     const id = Number(resto)
@@ -170,6 +190,7 @@ export function decidir(d: Pick<ArmarDeps, 'db' | 'changes' | 'organizer'>, clav
       const otro = conQuien(d, id)
       if (otro == null) throw new Error(T.conCual)
       const sale = e.quedaId === id ? otro : id
+      decir(db, [[e.quedaId, 'queda'], [sale, 'va']], true)
       proponerPapelera(db, [{ id: sale, kept: e.quedaId }], MOTIVO)
     }
   } else if (tipo === 'quien') {

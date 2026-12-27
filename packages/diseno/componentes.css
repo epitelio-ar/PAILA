@@ -13,8 +13,8 @@
 .btn.ghost { background: var(--superficie-2); color: var(--texto); border-color: var(--borde); font-weight: var(--fw-medio); }
 .btn.ghost:hover:not(:disabled) { background: var(--superficie-3); border-color: var(--borde-fuerte); }
 .btn.ghost.on { background: var(--acento-suave); border-color: var(--acento-linea); color: var(--acento); font-weight: var(--fw-fuerte); }
-.btn.danger { background: var(--error); border-color: var(--error); color: #fff; }
-.btn.danger:hover:not(:disabled) { background: var(--error); filter: brightness(1.12); }
+.btn.danger { background: var(--error-boton); border-color: var(--error-boton); color: #fff; }
+.btn.danger:hover:not(:disabled) { background: var(--error-boton); filter: brightness(1.12); }
 .btn.aplicar { background: var(--ok); border-color: var(--ok); color: #0b1a10; }
 .btn.aplicar:hover:not(:disabled) { background: var(--ok); filter: brightness(1.1); }
 .btn.big { padding: 11px 24px; font-size: var(--fs-lg); }
@@ -22,6 +22,7 @@
 .btn.loading { cursor: progress; opacity: .8; }
 .btn.loading::before { content: ""; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
 .link { background: none; border: 0; color: var(--acento); cursor: pointer; padding: 0; font-size: var(--fs-sm); }
+.link:disabled { color: var(--texto-suave); cursor: default; }
 .link:hover { color: var(--acento-hover); text-decoration: underline; }
 /* Un texto que hace algo (el artista, el disco, una nota): se ve como el texto de alrededor y al pasar el mouse se subraya. Lo que
    no hace nada no lo lleva (prueba con la persona 2, 01/11: tocaba el disco, el artista y las notas, y no pasaba nada). */
@@ -41,7 +42,7 @@ div.tocable:hover, li.tocable:hover, section.tocable:hover { text-decoration: no
 /* cargando: la rueda chica con su frase al lado (componente Cargando) */
 .cargando { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) 0; color: var(--texto-suave); font-size: var(--fs-sm); }
 @keyframes spin { to { transform: rotate(360deg); } }
-.bar { width: 140px; height: 6px; background: var(--borde); border-radius: 3px; overflow: hidden; }
+.bar { width: 100%; height: 6px; background: var(--borde); border-radius: 3px; overflow: hidden; } /* llena su lugar: al 100 % tiene que verse entera */
 .bar i { display: block; height: 100%; background: var(--acento); transition: width var(--mov-lento); border-radius: 3px; }
 .bar.big { height: 12px; width: 100%; border-radius: 6px; }
 .bar.ok i { background: var(--ok); }
@@ -374,3 +375,8 @@ select.k-musica, select.k-produccion, select.k-proyectos, select.k-sets, select.
 .red-barras i.on { background: var(--ok, var(--acento)); }
 .red-barras[data-nivel="1"] i.on, .red-barras[data-nivel="2"] i.on { background: var(--atencion, var(--acento)); }
 .bv-disco-link { font: inherit; padding: 0; text-decoration: underline dotted; text-align: left; }
+
+/* un nombre que tiene que leerse entero (un tema, un disco, una lista): hasta dos renglones y recién ahí «…»; en uno solo, «El Ruiseñor,
+   el Am…» o «Prueb…» se cortaban aun con la ventana grande (el autor, 15/12: «se recortan recuadros»). Va en lugar de .ellipsis.
+   Donde el lugar es muy angosto (una tarjeta, la barra de costado), --renglones: 3. */
+.dos-renglones { overflow: hidden; white-space: normal; display: -webkit-box; -webkit-line-clamp: var(--renglones, 2); -webkit-box-orient: vertical; overflow-wrap: anywhere; min-width: 0; }

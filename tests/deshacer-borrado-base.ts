@@ -76,26 +76,26 @@ export function tono(abs: string, meta: Record<string, string>, freq: number) {
 /**
  * Una carpeta de música de prueba con PAILA encima. `sueltos`: archivos que no son música (para Espacio). `otra`: los temas de una
  * segunda carpeta de música, «Amigo»; `antes` corre con todo en el disco y antes del primer escaneo (para dejar un ZIP, por ejemplo).
+ * `sobre`: abre PAILA de nuevo sobre esa carpeta temporal, como quedó (después de un corte), sin crear ni escanear nada.
  */
-export async function armar(o: { temas?: Tema[]; copias?: [string, string][]; sueltos?: [string, string][]; otra?: Tema[]; antes?: (dir: string) => void } = {}) {
-  const temporal = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-borrado-'))
+export async function armar(o: { temas?: Tema[]; copias?: [string, string][]; sueltos?: [string, string][]; otra?: Tema[]; antes?: (dir: string) => void; sobre?: string } = {}) {
+  const temporal = o.sobre ?? fs.mkdtempSync(path.join(os.tmpdir(), 'paila-borrado-')), nueva = !o.sobre
   const dir = path.join(temporal, ...HONDO)
   fs.mkdirSync(dir, { recursive: true })
   const M = (rel = '') => path.join(dir, 'M', ...rel.split('/').filter(Boolean))
   const R = (rel = '') => path.join(dir, 'Amigo', ...rel.split('/').filter(Boolean))
-  for (const [rel, meta, freq] of o.temas ?? TEMAS) tono(M(rel), meta, freq)
+  if (nueva) for (const [rel, meta, freq] of o.temas ?? TEMAS) tono(M(rel), meta, freq)
   for (const [rel, meta, freq] of o.otra ?? []) tono(R(rel), meta, freq)
-  for (const [de, a] of o.copias ?? COPIA) fs.copyFileSync(M(de), M(a))
+  if (nueva) for (const [de, a] of o.copias ?? COPIA) fs.copyFileSync(M(de), M(a))
   for (const [rel, txt] of o.sueltos ?? []) {
     fs.mkdirSync(path.dirname(M(rel)), { recursive: true })
     fs.writeFileSync(M(rel), txt)
   }
   o.antes?.(dir)
   const lib = new Library(path.join(dir, 'paila.db'), ffprobe)
-  await lib.addRoot(M(), [{ rel: '', kind: 'musica' }])
+  if (nueva) await lib.addRoot(M(), [{ rel: '', kind: 'musica' }])
   if (o.otra) await lib.addRoot(R(), [{ rel: '', kind: 'musica' }])
-  await lib.scan()
-  guardarRegla(lib.db, REGLA)
+  if (nueva) { await lib.scan(); guardarRegla(lib.db, REGLA) }
   const rootPath = (rid: number) => lib.roots().find((r) => r.id === rid)?.path ?? null
   const rootId = lib.roots()[0].id
   const roots = () => lib.roots()

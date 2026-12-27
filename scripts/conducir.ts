@@ -28,6 +28,8 @@ export interface App {
   captura(archivo: string): Promise<void>
   /** Aprieta una tecla de verdad (como el teclado: llega a lo que tiene el foco), con Ctrl, Mayús, Alt o Cmd (Mac) si se piden. */
   tecla(key: string, mods?: { ctrl?: boolean; shift?: boolean; alt?: boolean; cmd?: boolean }): Promise<void>
+  /** El mouse de verdad (llega a lo que esté ahí en ese momento). `veces`: 2 es un doble clic, con `pausa` ms entre los dos toques; 0, solo pasar por ahí. `ctrl`: en Mac, Cmd (ahí Ctrl + clic es el botón derecho). */
+  mouse(x: number, y: number, o?: { veces?: number; pausa?: number; derecho?: boolean; ctrl?: boolean; shift?: boolean }): Promise<void>
   /** Cierra como el usuario (cierra la ventana) y espera a que termine el proceso. */
   cerrar(): Promise<void>
   /** Corte: mata el proceso y sus hijos sin dejarlo hacer nada más. */
@@ -56,7 +58,7 @@ export async function abrirApp(datos: string, opciones: { puerto?: number; log?:
   const armada = process.env.PAILA_ARMADA, [ELECTRON, APP] = armada ? [armada, []] : [rutaElectron(), [rutaApp()]]
   const puerto = opciones.puerto ?? 9339
   const salida = opciones.log ? fs.openSync(opciones.log, 'a') : 'ignore'
-  const desde = Date.now(), hijo: ChildProcess = spawn(ELECTRON, [`--remote-debugging-port=${puerto}`, ...SIN_LLAVERO, ...APP, ...(opciones.napia ? ['--napia'] : []), ...(opciones.argumentos ?? [])], {
+  const desde = Date.now(), hijo: ChildProcess = spawn(ELECTRON, [`--remote-debugging-port=${puerto}`, '--mute-audio', ...SIN_LLAVERO, ...APP, ...(opciones.napia ? ['--napia'] : []), ...(opciones.argumentos ?? [])], {
     env: {
       ...process.env, PAILA_USER_DATA: datos, PAILA_OCULTA: '1', ELECTRON_RENDERER_URL: '',
       ...(opciones.napia ? { NAPIA_USER_DATA: datos, NAPIA_OCULTA: '1' } : {}), ...(opciones.soloLectura ? { PAILA_SOLO_LECTURA: '1' } : {}), ...(opciones.tamano ? { PAILA_SNAPSHOT_SIZE: opciones.tamano } : {}), ...opciones.env,
@@ -168,6 +170,16 @@ async function conectar(hijo: ChildProcess, puerto: number, desde: number, venta
       const texto = key === 'Enter' ? '\r' : key.length === 1 && !mods.ctrl && !mods.cmd && !mods.alt ? key : undefined
       await cdp('Input.dispatchKeyEvent', { type: texto ? 'keyDown' : 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, modifiers, ...(texto ? { text: texto } : {}) })
       await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, modifiers })
+    },
+    async mouse(x, y, o = {}) {
+      const modifiers = (o.ctrl ? (process.platform === 'darwin' ? 4 : 2) : 0) | (o.shift ? 8 : 0), button = o.derecho ? 'right' : 'left'
+      const manda = (type: string, mas: object = {}) => cdp('Input.dispatchMouseEvent', { type, x, y, modifiers, ...mas })
+      await manda('mouseMoved')
+      for (let k = 1; k <= (o.veces ?? 1); k++) {
+        if (k > 1) await espera(o.pausa ?? 120)
+        await manda('mousePressed', { button, buttons: o.derecho ? 2 : 1, clickCount: k })
+        await manda('mouseReleased', { button, clickCount: k })
+      }
     },
     async captura(archivo) {
       // una ventana oculta que no cambia no dibuja cuadros nuevos y la captura se queda esperando: antes de cada intento se le fuerza uno.

@@ -7,18 +7,13 @@ import path from 'node:path'
 import { pcmHash } from './audiohash'
 import { SinAvance } from './sinavance'
 import type { JournalEntry, OpJournal, RecoveryResult } from './journal'
-import { mismoContenido, moveNoClobber } from './safefs'
+import { existsExact, mismoContenido, moveNoClobber } from './safefs'
 import { restoreFrom, whichVersion } from './changes-write'
 import { workDir } from './changes-file'
 import { workName } from './ops/backup'
 import { T } from './recovery.textos'
 
 interface Outcome { result: RecoveryResult; message: string; after?: () => void }
-
-/** ¿Existe exactamente con ese nombre? (Windows no distingue mayúsculas.) */
-function existsExact(p: string): boolean {
-  try { return fs.readdirSync(path.dirname(p)).includes(path.basename(p)) } catch { return false }
-}
 
 export async function recoverTags(e: JournalEntry, root: string, ffmpeg: string, journal: OpJournal): Promise<Outcome> {
   // La base no se toca hasta el final de la operación: alcanza con dejar el archivo como estaba (contenido y nombre).

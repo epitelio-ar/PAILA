@@ -14,6 +14,7 @@ const titleCase = (s: string) => s.replace(/\b\p{L}/gu, (c) => c.toUpperCase())
 export interface MbRelease extends ReleaseConPista { id: string; title: string; date?: string; status?: string; 'track-count'?: number; 'release-group'?: { id?: string; 'primary-type'?: string; 'secondary-types'?: string[] } }
 export interface MbRecording {
   id: string; title: string; score?: number; length?: number; 'first-release-date'?: string
+  /** los códigos de grabación que tiene y qué versión es («mono», «live»): los usa el paso por código (mb-codigo.ts) */ isrcs?: string[]; disambiguation?: string
   'artist-credit'?: { name?: string; artist?: { name?: string } }[]; releases?: MbRelease[]; tags?: { name: string; count: number }[]
 }
 
@@ -43,7 +44,7 @@ export function pickRelease(rs: MbRelease[]): MbRelease | null {
 /** El crédito de una grabación, con los artistas pegados ("ShakiraMaluma"): así se guarda en `mb_lookup` desde siempre. */
 const credito = (r: MbRecording) => (r['artist-credit'] ?? []).map((c) => c.name ?? c.artist?.name).join('')
 /** El mismo crédito con los artistas separados, para comparar: mismo-artista.ts mira palabras enteras. */
-const quienes = (r: MbRecording) => (r['artist-credit'] ?? []).map((c) => c.name ?? c.artist?.name).filter(Boolean).join(' & ')
+export const quienes = (r: MbRecording) => (r['artist-credit'] ?? []).map((c) => c.name ?? c.artist?.name).filter(Boolean).join(' & ')
 
 /** De las grabaciones que coinciden (por el nombre o por el sonido): el disco más "normal" entre todas, el año más viejo y el género. */
 export function resultadoDe(good: MbRecording[]): MbResult {

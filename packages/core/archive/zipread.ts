@@ -104,6 +104,45 @@ export function zipDataRange(file: string, e: ZipEntry): { start: number; end: n
   } finally { fs.closeSync(fd) }
 }
 
+/**
+ * ¿Pide contraseña? Lo dice la marca de cifrado de cada archivo (la llevan el cifrado común y el AES), sin probar ninguna clave. Sale
+ * del índice; si está cortado y no lo tiene, de los encabezados locales, uno detrás del otro hasta donde llegó.
+ */
+export async function zipPideClave(file: string): Promise<boolean> {
+  try { return listZip(file).some((e) => e.encrypted) } catch { /* cortado o dañado: se mira desde el principio */ }
+  const fd = await fs.promises.open(file, 'r')
+  try {
+    const leer = async (pos: number, len: number) => { const b = Buffer.alloc(len), { bytesRead } = await fd.read(b, 0, len, pos); return b.subarray(0, bytesRead) }
+    for (let pos = 0; ;) {
+      const h = await leer(pos, 30)
+      if (h.length < 30 || h.readUInt32LE(0) !== LOC) return false
+      const flags = h.readUInt16LE(6), packed = h.readUInt32LE(18), datos = pos + 30 + h.readUInt16LE(26) + h.readUInt16LE(28)
+      if (flags & 1) return true
+      // el tamaño va acá, salvo que se haya anotado después de los datos (bit 3) o en 64 bits: ahí se busca el encabezado que sigue
+      const sigue = flags & 8 || packed === 0xffffffff ? await locSiguiente(leer, datos) : datos + packed
+      if (sigue === null) return false
+      pos = sigue
+    }
+  } finally { await fd.close() }
+}
+
+/**
+ * El encabezado local que sigue a unos datos de largo desconocido. La firma sola puede salir por azar adentro de la música: vale si
+ * justo antes está anotado el largo de esos datos (en 32 o 64 bits, con la firma del anotador o sin ella).
+ */
+async function locSiguiente(leer: (pos: number, len: number) => Promise<Buffer>, datos: number): Promise<number | null> {
+  const PASO = 1 << 20, firma = Buffer.from([0x50, 0x4b, 3, 4])
+  for (let base = datos; ; base += PASO) {
+    const b = await leer(base, PASO + 3) // 3 de más: la firma puede caer entre dos lecturas
+    for (let i = b.indexOf(firma); i >= 0; i = b.indexOf(firma, i + 1)) {
+      const loc = base + i, a = await leer(Math.max(datos, loc - 24), Math.min(24, loc - datos)), n = a.length
+      if (n >= 12 && [12, 16].includes(loc - datos - a.readUInt32LE(n - 8))) return loc
+      if (n >= 20 && [20, 24].includes(loc - datos - Number(a.readBigUInt64LE(n - 16)))) return loc
+    }
+    if (b.length < PASO + 3) return null
+  }
+}
+
 /** ¿Lo puede sacar este lector? (Sin clave, guardado tal cual o con deflate.) */
 export const zipCanRead = (e: ZipEntry) => !e.encrypted && (e.method === 0 || e.method === 8)
 

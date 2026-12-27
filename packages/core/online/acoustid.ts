@@ -35,8 +35,8 @@ export function claveParaBuscar(app: string | null | undefined, usuario: string 
 
 const T = textos({
   faltaUsuario: {
-    es: 'AcoustID ahora pide también tu clave personal (gratis): cargala en Configuración → Servicios de internet',
-    en: 'AcoustID now also asks for your personal key (free): add it in Settings → Internet services',
+    es: 'AcoustID ahora pide también tu clave personal (gratis): cargala en Configuración → Internet',
+    en: 'AcoustID now also asks for your personal key (free): add it in Settings → Internet',
   },
   usuarioMala: { es: 'AcoustID no aceptó tu clave personal: revisala en Configuración', en: 'AcoustID did not accept your personal key: check it in Settings' },
 })

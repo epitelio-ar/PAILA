@@ -1,8 +1,9 @@
 // Los textos de Ordenar, la revisión única (MASTERPLAN-5, etapa 3), en castellano y en inglés (ver @paila/shared/idioma).
 import { cant, num, textos } from '@paila/shared/idioma'
+import { LUGAR } from '@paila/shared/lugares'
 
 export const T = textos({
-  titulo: { es: 'Ordenar todo', en: 'Organize everything' },
+  titulo: LUGAR.ordenar,
   sub: { es: 'Todo lo que PAILA propone para tu música, en un solo lugar y con un solo Aplicar.', en: 'Everything PAILA suggests for your music, in one place and with a single Apply.' },
   ayuda: {
     es: 'PAILA arma esta lista sola: los **duplicados** comprobados, los **nombres** que arreglan tus reglas, lo que trajo **internet**, las **tapas** y cada tema **a su carpeta**. Lo seguro ya viene tildado; lo dudoso queda arriba, en **Para decidir vos**. Destildá lo que no quieras: queda a la vista y no se aplica. Nada se toca hasta que apretás **Aplicar**, y todo se puede deshacer desde el Historial, menos lo que borres definitivo.',
@@ -62,6 +63,10 @@ export const T = textos({
   // la revisión
   propone: { es: (k: number) => `PAILA propone **${cant(k, 'cambio', 'cambios')}**`, en: (k: number) => `PAILA suggests **${cant(k, 'change', 'changes')}**` },
   proponePorAhora: { es: (k: number) => `Por ahora PAILA propone **${cant(k, 'cambio', 'cambios')}**: cuando termine de buscar en internet se suman más`, en: (k: number) => `For now PAILA suggests **${cant(k, 'change', 'changes')}**: more will be added when the internet search finishes` },
+  // con algo a la vista pero nada para aplicar no se dice «propone 0 cambios»: se dice qué hay
+  soloDecidir: { es: (k: number) => `No hay nada para aplicar: **${num(k)}** para decidir vos`, en: (k: number) => `Nothing to apply: **${num(k)}** for you to decide` },
+  nadaTildado: { es: 'No hay nada tildado para aplicar', en: 'Nothing is ticked to apply' },
+  porAhoraNada: { es: 'Todavía no hay nada para aplicar: cuando termine de buscar en internet puede sumar cambios', en: 'Nothing to apply yet: the internet search may add changes when it finishes' },
   // lo que sumaste vos desde otra pantalla va aparte: «propone» cuenta solo lo que armó PAILA (el mismo número que la barra)
   masElegidos: { es: (k: number) => `. Aparte, **${cant(k, 'cambio', 'cambios')}** que elegiste vos en otra pantalla`, en: (k: number) => `. Plus **${cant(k, 'change', 'changes')}** you picked on another screen` },
   soloElegidos: { es: (k: number) => `Hay **${cant(k, 'cambio', 'cambios')}** que elegiste vos en otra pantalla`, en: (k: number) => `${k === 1 ? 'There is' : 'There are'} **${cant(k, 'change', 'changes')}** you picked on another screen` },

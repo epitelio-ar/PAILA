@@ -61,8 +61,8 @@ describe('cada renglón que se manda a aplicar termina en un resultado con nombr
   it('cancelar, con y sin «Borrar definitivo»: lo que no se llegó a tocar es «sin tocar», y la cuenta no sale', async () => {
     for (const borrar of [false, true]) {
       const e = await escena(); e.papelera(); e.elegir('uno (1).mp3', 'genre', 'Cumbia'); e.elegir('tres.mp3', 'title', 'Tres (bien)'); e.elegir('Descargas/dos.mp3', 'genre', 'Folklore')
-      const van = loQueAplicaLaBarra(e.lista()), r = await e.aplicar(van, { isCancelled: () => true, borrar })
-      // la papelera va antes de mirar si se canceló; el dato del que se fue sale con él
+      const van = loQueAplicaLaBarra(e.lista()), r = await e.aplicar(van, { isCancelled: () => e.x.enPapelera() > 0, borrar })
+      // se cancela apenas el repetido llegó a la papelera; el dato del que se fue sale con él
       expect(cuenta(r, van.length)).toEqual({ aplicados: 1, conSuTema: 1, sinTocar: 2 })
       cerrar()
     }
@@ -79,9 +79,9 @@ describe('cada renglón que se manda a aplicar termina en un resultado con nombr
     e = await escena(); e.mover(); e.papelera(); e.elegir('uno (1).mp3', 'genre', 'Cumbia')
     van = loQueAplicaLaBarra(e.lista()); r = await e.aplicar(van)
     // el que fue a la papelera tenía además un mover y un género: los dos salieron con él. Y el mover de la copia que se queda
-    // falla con su motivo (sin el repetido al lado ya no va al lugar que se vio): queda en la lista
+    // no se hace (sin el repetido al lado ya no va al lugar que se vio): queda en la lista con el lugar nuevo, sin marca de falla
     expect(cuenta(r, van.length)).toEqual({ aplicados: van.length - 3, fallaron: 1, conSuTema: 2 })
-    expect(e.lista().map((p) => [p.field, !!p.error])).toEqual([['mover', true]])
+    expect(e.lista().map((p) => [p.field, !!p.error])).toEqual([['mover', false]])
     expect(avisosDeAplicar(r).cuenta).toMatch(/2 ya no hacían falta porque su tema fue a la papelera\.$/)
     cerrar()
     e = await escena(); e.mover(); e.elegir('Descargas/dos.mp3', 'genre', 'Folklore')
@@ -159,7 +159,7 @@ describe('cada renglón que se manda a aplicar termina en un resultado con nombr
     expect(cuenta(r, van.length)).toEqual({ aplicados: 1, yaNoVan: movers })
     expect(e.lista()).toEqual([])
     // abajo, una falla por cada mover, con su motivo; arriba, la cuenta los nombra igual y una sola vez
-    expect(r.failed.map((f) => f.error)).toEqual(Array(movers).fill('Con los nombres de ahora ya no se mueve: revisalo de nuevo en Ordenar'))
+    expect(r.failed.map((f) => f.error)).toEqual(Array(movers).fill('Con los nombres de ahora ya no se mueve: revisalo de nuevo en «Ordenar todo»'))
     const a = avisosDeAplicar(r)
     expect(a.cuenta).toBe(`De los ${van.length} que había para aplicar: 1 aplicado, ${movers} ya no se mueven con los nombres de ahora.`)
     expect(a.cuenta).not.toMatch(/papelera|hacía/)
@@ -184,7 +184,7 @@ describe('cada renglón que se manda a aplicar termina en un resultado con nombr
 })
 
 describe('el texto de la cuenta, en los dos idiomas', () => {
-  const todo: CuentaDeAplicar = { pedidos: 17, aplicados: 2, fallaron: 1, yaNoVan: 2, cambiaron: 1, destildados: 2, sinTocar: 3, conSuTema: 1, yaEstaban: 2, sinExplicar: 3 }
+  const todo: CuentaDeAplicar = { pedidos: 17, aplicados: 2, fallaron: 1, yaNoVan: 2, cambiaron: 1, destildados: 2, sinTocar: 3, conSuTema: 1, yaEstaban: 2, sobraron: 0, sinExplicar: 3 }
   const r = { batchId: null, applied: 2, failed: [], cuenta: todo }
   it('nombra cada resultado una vez, en el idioma de la app', () => {
     const { es, en } = enCadaIdioma(() => avisosDeAplicar(r).cuenta)

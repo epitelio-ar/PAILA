@@ -7,22 +7,24 @@
 import logo from './assets/logo.png'
 import { useState } from 'react'
 import { Aviso, Barra, Boton, Info, Festejo } from '@paila/diseno'
-import type { Destino, FirewallDiag, PuertoInfo, RunStatus, SockseekInfo, TandaEstado, TrackProgress } from '@paila/shared/napia'
+import type { Destino, EntradaHistorial, FirewallDiag, PuertoInfo, RunStatus, SockseekInfo, TandaEstado, TrackProgress } from '@paila/shared/napia'
 import type { ParaReintentar } from './Reintentar'
 import { num } from '@paila/shared/idioma'
 import { TIP, n } from './textos'
 import Puerto from './Puerto'
 import { T } from './Bajada.textos'
-import { ResumenCalidad, TC } from './Calidad'
+import { ResumenCalidad, TC, sinMejorDe } from './Calidad'
 import { ResumenFuentes } from './Fuentes'
 import { espacioTanda } from './espacio'
+import { escucharTip, fraseEscuchar, paraEscuchar } from '@paila/shared/napia-en-curso'
+import { contarTanda } from '@paila/shared/napia-cuantos'
 import { FILTRO, enLaCarpeta, falsa } from './grupos'
 import { ahoraFase } from './fase'
 import Temas from './Temas'
 
 /** Cómo se lleva un tema que no se bajó a «Buscar de otra forma». */
 const faltaDe = (t: TrackProgress): Pick<ParaReintentar['faltan'][number], 'estado' | 'detalle' | 'motivo'> => t.calidad?.estado === 'sinMejor'
-  ? { estado: 'sinMejor', detalle: TC.sinMejorSub(t.calidad.tuya?.que ?? t.calidad.tuya?.nota ?? '', t.calidad.motivo === 'otraVersion' ? t.calidad.otra ?? '' : null) }
+  ? { estado: 'sinMejor', detalle: sinMejorDe(t.calidad) }
   : falsa(t) ? { estado: 'soloFalsa', detalle: t.calidad?.motivo === 'noEsMusica' ? TC.soloNoMusicaSub : t.calidad?.motivo === 'otraVersion' ? TC.soloOtraSub(t.calidad.otra ?? '') : TC.soloFalsaSub, ...(t.calidad?.motivo ? { motivo: t.calidad.motivo } : {}) } : { estado: t.state as 'noEncontrado' | 'fallo', detalle: t.detail }
 
 interface Props {
@@ -35,6 +37,8 @@ interface Props {
   /** Abre la Bandeja de PAILA mostrando lo que llegó a esa carpeta. */
   onVerEnPaila: (folder: string) => void
   onReintentar: (p: ParaReintentar) => void
+  /** De ahí sale cuántos temas bajó la tanda, contando lo de antes de un corte (napia-cuantos.ts). */
+  historial: EntradaHistorial[]
   onHistorial: () => void
   /** Abre la ventana «Cuenta de Soulseek» (si Soulseek no aceptó la cuenta, o falta). */
   onCuenta: () => void
@@ -52,7 +56,7 @@ const gb = (b: number) => `${num(b / 1e9, { maximumFractionDigits: b < 1e10 ? 1 
 const norm = (p: string) => p.replace(/[\\/]+$/, '').replace(/\\/g, '/').toLowerCase()
 const vigila = (bandeja: string | null | undefined, folder: string | null | undefined) => !!bandeja && !!folder && (norm(folder) === norm(bandeja) || norm(folder).startsWith(norm(bandeja) + '/'))
 
-export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPaila, onVerEnPaila, onRefresh, puerto, onProbarPuerto, onFirewall, destino, onReintentar, onHistorial, onCuenta }: Props) {
+export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPaila, onVerEnPaila, onRefresh, puerto, onProbarPuerto, onFirewall, destino, onReintentar, historial, onHistorial, onCuenta }: Props) {
   const confirmado = !!destino?.confirmado
   const [detalle, setDetalle] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -90,6 +94,7 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
   // los «ya estaban» también salen de las filas, con la misma regla que lo bajado: uno que no pasó a tu carpeta o no servía no es conseguido
   const yaEstaban = tracks.filter((t) => t.state === 'yaEstaba' && FILTRO.listos(t)).length
   const conseguidos = c ? bajados + yaEstaban : 0
+  const escuchar = tracks.filter(paraEscuchar).length // ni bajados ni faltan: están en la Bandeja
   const fin = status?.finished
   const terminoBien = !!fin && !fin.cancelled && !status?.problem
   // no se conectó con nadie o el router se trabó: no se festeja ni se dice "cortes normales"
@@ -100,10 +105,10 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
   // el disco de cada tema (de la lista pedida), para «Buscar el disco entero»
   const itemVivo = items.find((i) => i.id === status?.tandaId) ?? null
   const pedidos = itemVivo?.list.tracks ?? []
-  const albumDe = (t: TrackProgress) => pedidos.find((x) => x.artist === t.artist && x.title === t.title)?.album ?? null
-  const reintentar = (ts = faltanTemas) => status && onReintentar({ nombre: status.listName ?? '', carpeta: status.folder, faltan: ts.map((t) => ({ artist: t.artist, title: t.title, album: albumDe(t), ...faltaDe(t) })) })
+  const pedidoDe = (t: TrackProgress) => pedidos.find((x) => x.artist === t.artist && x.title === t.title)
+  const reintentar = (ts = faltanTemas) => status && onReintentar({ nombre: status.listName ?? '', carpeta: status.folder, faltan: ts.map((t) => ({ artist: t.artist, title: t.title, album: pedidoDe(t)?.album ?? null, origen: pedidoDe(t)?.origen, ...faltaDe(t) })) })
   // cada fila tiene algo para hacer (la persona 2, 01/11: tocó 55 veces filas que no hacían nada): tu copia, buscarlo de otra forma o verlo en PAILA
-  const accionDe = (t: TrackProgress) => t.calidad?.tuya && t.calidad.estado !== 'reemplazado'
+  const accionDe = (t: TrackProgress) => t.calidad?.tuya && t.calidad.estado !== 'reemplazado' && !paraEscuchar(t)
     ? <Boton size="sm" variant="ghost" onClick={() => void window.napia.verEnPaila('', `${t.artist} ${t.title}`)} title={T.verTuyaTip}>{T.verTuya}</Boton>
     : FILTRO.faltan(t) ? <Boton size="sm" variant="ghost" onClick={() => reintentar([t])} title={T.otraBusquedaTip}>{T.otraFormaUno}</Boton>
       : enLaCarpeta(t) && status?.folder ? <Boton size="sm" variant="ghost" onClick={() => void window.napia.verEnPaila(status.folder!)} title={T.verBajadoTip}>{T.verBajado}</Boton> : null
@@ -118,7 +123,7 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
   }, { hechos: 0, total: 0 })
   const nLista = items.findIndex((i) => i.estado === 'bajando') + 1
   const tandaTermino = enTanda && !running && !espera.length && terminadas.length === items.length
-  const bajadosTanda = terminadas.reduce((s, i) => s + (i.resumen?.bajados ?? 0), 0)
+  const { bajados: bajadosTanda, paraEscuchar: escucharTanda } = contarTanda(items, historial)
   const nada = espera.length > 0 && aBajar === 0
   // si la tanda no entra en el disco de la carpeta elegida, se avisa antes de arrancar
   const espacio = espacioTanda(aBajar, destino?.disco?.libre)
@@ -152,9 +157,9 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
       </Aviso>}
 
       {tandaTermino && (
-        <Festejo imagen={logo} titulo={T.festejoTanda(bajadosTanda, n(items.length))}
+        <Festejo imagen={logo} titulo={T.festejoTanda(bajadosTanda, n(items.length), escucharTanda)}
           acciones={<><Boton onClick={onOpenPaila}>{T.abrirPaila}</Boton><Boton variant="ghost" onClick={onHistorial}>{T.verHistorial}</Boton></>}>
-          {T.cadaCarpeta}
+          {escucharTanda > 0 && <><b>{fraseEscuchar(escucharTanda)}</b><Info tip={escucharTip()} />. </>}{T.cadaCarpeta}
         </Festejo>
       )}
 
@@ -175,6 +180,9 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
             {q && <ResumenCalidad cuenta={q} />}
             <ResumenFuentes fama={status.fama} />
             {status.peerErrors > 0 && !sinConexion && <p className="muted small">{T.cortesNormales(n(status.peerErrors))}<Info tip={TIP.cortes} /></p>}
+            {fin && escuchar > 0 && conseguidos === 0 && (
+              <Aviso style={{ marginTop: 'var(--sp-3)' }}><b>{fraseEscuchar(escuchar)}</b><Info tip={escucharTip()} />{status.folder && <div className="row" style={{ marginTop: 'var(--sp-2)' }}><Boton size="sm" onClick={() => onVerEnPaila(status.folder!)} title={T.verEnPailaTip}>{T.verEnPaila}</Boton>{guardar}</div>}</Aviso>
+            )}
             {terminoBien && conseguidos > 0 && !tandaTermino && (
               <Festejo imagen={logo} titulo={T.festejo(bajados, yaEstaban)}
                 acciones={<>
@@ -191,7 +199,7 @@ export default function Bajada({ tanda, ready, info, status, onStatus, onOpenPai
                 {saved && <div className="small">{T.guardada(saved)}</div>}
               </Festejo>
             )}
-            {fin && !fin.cancelled && conseguidos === 0 && !sinConexion && (
+            {fin && !fin.cancelled && conseguidos === 0 && !escuchar && !sinConexion && (
               <Aviso tone="atencion" style={{ marginTop: 'var(--sp-3)' }}>
                 <b>{T.noBajoNada}</b>{' '}
                 {c.fallo ? (c.fallo === 1 ? T.encontro1 : T.encontroVarios(n(c.fallo))) + T.motivoCadaUno : c.noEncontrado ? T.noEncontroNinguno : T.miraDetalle}

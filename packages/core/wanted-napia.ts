@@ -7,6 +7,7 @@ import { listName, sePuedeBuscar } from './wanted'
 import { napiaCsv } from './listexport'
 import { flagList } from './better'
 import { peorPrimero } from './peor-primero'
+import { COLUMNAS_CANALES } from './identidad/mezcla'
 
 export const NOTA_NO_SOULSEEK = 'no_soulseek:'
 
@@ -33,13 +34,13 @@ export function marcarNoConseguidos(db: DatabaseSync, pares: { artist: string; t
  */
 export function listaParaMejorar(db: DatabaseSync, ids: number[]): string {
   if (!ids.length) return ''
-  const filas = db.prepare(`SELECT f.id, f.rel_path AS rel, f.artist, f.title, f.album, f.duration, f.kbps, a.grade, a.flags, a.eff_kbps AS effKbps, a.clip_events AS clipEvents, a.lufs
+  const filas = db.prepare(`SELECT f.id, f.rel_path AS rel, f.artist, f.title, f.album, f.duration, f.kbps, a.grade, a.flags, a.eff_kbps AS effKbps, a.clip_events AS clipEvents, a.lufs, ${COLUMNAS_CANALES}
     FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE f.id IN (${ids.map(() => '?').join(',')})`).all(...ids) as {
-    id: number; rel: string; artist: string | null; title: string | null; album: string | null; duration: number | null; kbps: number | null; grade: string | null; flags: string | null; effKbps: number | null; clipEvents: number | null; lufs: number | null
+    id: number; rel: string; artist: string | null; title: string | null; album: string | null; duration: number | null; kbps: number | null; grade: string | null; flags: string | null; effKbps: number | null; clipEvents: number | null; lufs: number | null; channels: number | null; corr: number | null
   }[]
   return napiaCsv([...filas].sort(peorPrimero).map((f) => {
     const n = listName(f.artist ?? '', f.title ?? '', f.rel)
-    const tuya = f.grade ? { nota: f.grade, kbps: f.effKbps ?? f.kbps, que: null, marcas: flagList(f.flags), recortes: f.clipEvents, lufs: f.lufs, duracion: f.duration, id: f.id } : null
+    const tuya = f.grade ? { nota: f.grade, kbps: f.effKbps ?? f.kbps, que: null, marcas: flagList(f.flags), recortes: f.clipEvents, lufs: f.lufs, duracion: f.duration, id: f.id, canales: f.channels, parecido: f.corr } : null
     return { artist: n.artist, title: n.title, album: f.album, duration: f.duration, tuya }
   }).filter((i) => sePuedeBuscar(i)))
 }

@@ -7,6 +7,7 @@
 import type { InboxResult, WantedReason } from './types/wanted'
 import type { Grade } from './types/library'
 import { textos } from './idioma'
+import { fraseMezcla } from './canales'
 
 // Qué es cada nota. Los números salen de core/analysis/grade.ts: el corte en ~19,4 kHz separa B de D/F en un sin pérdida; un
 // comprimido es B desde 256 kbps reales, C desde 192, D desde 97 y F hasta 96; más de 3 errores al leerlo, F (dañado).
@@ -126,6 +127,8 @@ const T = textos({
   llegoSinPareja: { es: 'No se parece a nada tuyo: va a tu Música si querés', en: "It doesn't match anything of yours: it goes into your Music if you want" },
   llegoError: { es: 'No se pudo leer el archivo', en: "The file couldn't be read" },
   trucho: { es: (es: string) => `Llegó trucho: ${es}. NAPIA busca otra copia`, en: (es: string) => `It arrived fake: ${es}. NAPIA looks for another copy` },
+  apartada: { es: (es: string) => `${es}. NAPIA busca otra copia`, en: (es: string) => `${es}. NAPIA looks for another copy` },
+  paraEscuchar: { es: (es: string) => `Para que escuches: ${es}`, en: (es: string) => `For you to listen to: ${es}` },
   truchoSin: { es: 'Llegó trucho: NAPIA busca otra copia', en: 'It arrived fake: NAPIA looks for another copy' },
   noEsta: { es: 'No está en Soulseek por ahora', en: 'Not on Soulseek for now' },
   otraCopia: { es: 'La primera copia llegó trucha: NAPIA consiguió otra buena, de otra persona', en: 'The first copy arrived fake: NAPIA got a good one from someone else' },
@@ -178,14 +181,16 @@ export function fraseLlegada(r: Pick<InboxResult, 'decision' | 'check' | 'ext'>)
     case 'reemplazar': return T.llegoMejor(r.check?.newLabel || nombreExt(r.ext))
     case 'no-sirve': return T.llegoNoMejor(r.check?.problems[0]?.replace(/\.$/, '') ?? '')
     case 'falta': return T.llegoFalta
-    case 'mirar': return T.llegoMirar
+    case 'mirar': return r.check?.mezcla ? fraseMezcla(r.check.mezcla) : T.llegoMirar
     case 'sin-pareja': return T.llegoSinPareja
     default: return T.llegoError
   }
 }
 
 /** Lo que NAPIA dice de un tema que terminó: trucho (con lo que es en realidad) o que no estaba. */
-export const fraseTrucho = (es: string | null | undefined) => (es ? T.trucho(es.replace(/\.$/, '')) : T.truchoSin)
+export const fraseTrucho = (es: string | null | undefined, apartada = false) => (es ? (apartada ? T.apartada : T.trucho)(es.replace(/\.$/, '')) : T.truchoSin)
+/** Quedó en la Bandeja para que lo escuches (NAPIA, core/sockseek/para-escuchar.ts). */
+export const fraseParaEscuchar = (es: string | null | undefined) => T.paraEscuchar((es ?? '').replace(/\.$/, ''))
 export const porQueFalsoSinPerdida = () => T.falsoSinPerdida
 export const fraseNoEsta = () => T.noEsta
 export const fraseOtraCopia = () => T.otraCopia

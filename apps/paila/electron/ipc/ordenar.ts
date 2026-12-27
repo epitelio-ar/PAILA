@@ -13,7 +13,7 @@ import { UltimoArmado } from '@paila/core/ultimo-armado'
 import path from 'node:path'
 import { pedido } from '../pedidos'
 import { leerRevision } from '@paila/core/revision'
-import { armarCarpetas, armarRepetidos, movesDeEjemplo, cerrarArmado, decidir, elegirCarpetas, modoCarpetas, proponerNombres, quietosPorPares, sumarNombres } from '@paila/core/revision-armar'
+import { armarCarpetas, armarRepetidos, cerrarArmado, decidir, elegirCarpetas, modoCarpetas, proponerNombres, quietosPorPares, sumarNombres } from '@paila/core/revision-armar'
 import { reglaElegida } from '@paila/core/estado-dejar'
 import { apagar } from '@paila/core/revision-apagados'
 import { elegirInternet } from '@paila/core/revision-internet'
@@ -24,7 +24,7 @@ import { idioma } from '@paila/shared/idioma'
 import type { EleccionRevision, OrganizeOptions, OrganizePlan, RevisionOrdenar } from '@paila/shared/types'
 import type { Ctx } from '../context'
 import { internetDeOrdenar } from './ordenar-internet'
-import { planEnHilo } from '../plan-hilo'
+import { ejemplosEnHilo, planEnHilo } from '../plan-hilo'
 
 /** Le da paso a lo demás (la ventana, otros pedidos) entre una parte y otra. */
 const respirar = () => new Promise<void>((r) => setImmediate(r))
@@ -118,7 +118,9 @@ export function registerOrdenar(c: Ctx) {
     return despues()
   })
   pedido('ordenar:internet', (_e, si: boolean) => { elegirInternet(db, si); if (si) net.correr(); return leer() })
-  pedido('ordenar:ejemplos', (_e, o: OrganizeOptions) => movesDeEjemplo(deps(), o))
+  // unos pocos temas y en el hilo: acá, el plan entero por cada opción clavaba la ventana 36 s con 20.000 temas (27/12)
+  const ejemplos = ejemplosEnHilo(c)
+  pedido('ordenar:ejemplos', (_e, o: OrganizeOptions) => ejemplos.pedir(o))
   // otra regla: la lista espera el plan nuevo (la cuenta de antes sería de la otra regla), pero en el hilo
   pedido('ordenar:carpetas', async (_e, o: OrganizeOptions | null) => {
     elegirCarpetas(deps(), o, false)

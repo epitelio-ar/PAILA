@@ -23,7 +23,7 @@ describe('ensayo general del punto 1: Duplicados', () => {
     expect(pickKeeper([item(5, 'a/Tema.flac'), item(6, 'kingston/Contents/Artista/Disco/Tema.flac', { kind: 'revisar', inAlbum: true })])).toBe(5)
   })
 
-  it('la búsqueda marca qué temas están en la carpeta de su disco (4 o más temas del mismo álbum, y son la mitad de la carpeta)', async () => {
+  it('la búsqueda marca qué temas están en la carpeta de su disco (core/identidad/disco.ts) y no tilda sacar ninguno', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-dupdisco-'))
     const lib = new Library(path.join(dir, 'paila.db'), null)
     try {
@@ -38,7 +38,9 @@ describe('ensayo general del punto 1: Duplicados', () => {
       const groups = await findDuplicates(lib.db, () => null)
       expect(groups).toHaveLength(1)
       const g = groups[0]
-      expect(g.items.find((i) => i.id === g.keep)!.rel).toBe(`${disco}/06 - Vamos las bandas.flac`)
+      // sin sonido para comparar no se sabe si son el mismo: «Para mirar», sin copia elegida. La mejor sigue siendo la del disco
+      expect(g).toMatchObject({ decidir: true, keep: null })
+      expect(g.items.find((i) => i.id === pickKeeper(g.items))!.rel).toBe(`${disco}/06 - Vamos las bandas.flac`)
       expect(g.items.map((i) => [path.basename(path.dirname(i.rel)), !!i.inAlbum]).sort()).toEqual([['1988 - Un baión para el ojo idiota', true], ['Rock', false]])
     } finally { lib.close(); fs.rmSync(dir, { recursive: true, force: true }) }
   })
@@ -94,9 +96,9 @@ describe('ensayo general del punto 1: Duplicados', () => {
       expect(groups).toHaveLength(2)
       const k = groups.find((g) => g.items.some((i) => i.id === kSatura))!, j = groups.find((g) => g.items.some((i) => i.id === j160))!
       expect(k.items.map((i) => [i.id, i.clipEvents]).sort()).toEqual([[kSatura, 35], [kLimpia, 0]].sort())
-      expect(k.keep).toBe(kLimpia)
+      expect(pickKeeper(k.items)).toBe(kLimpia)
       expect(j.items.every((i) => !i.clipEvents)).toBe(true)
-      expect(j.keep).toBe(j160)
+      expect(pickKeeper(j.items)).toBe(j160)
     } finally { lib.close(); fs.rmSync(dir, { recursive: true, force: true }) }
   })
 
@@ -116,7 +118,7 @@ describe('ensayo general del punto 1: Duplicados', () => {
       expect(groups).toHaveLength(1)
       expect(groups[0].items.every((i) => !i.inAlbum)).toBe(true)
       // sin disco de por medio, sigue la ruta más corta
-      expect(groups[0].items.find((i) => i.id === groups[0].keep)!.rel).toBe('Electronica/Psytrance/Astrix - Alien Turned Human.mp3')
+      expect(groups[0].items.find((i) => i.id === pickKeeper(groups[0].items))!.rel).toBe('Electronica/Psytrance/Astrix - Alien Turned Human.mp3')
     } finally { lib.close(); fs.rmSync(dir, { recursive: true, force: true }) }
   })
 })

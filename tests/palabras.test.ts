@@ -13,6 +13,7 @@ import { printKey } from '@paila/core/official-findings'
 import { OnlineCache } from '@paila/core/online/http'
 import { tidy } from '@paila/core/tidy'
 import { rulesOf } from '@paila/shared/tidy-profiles'
+import { ponerIdioma } from '@paila/shared/idioma'
 
 let dir: string, db: Db, n = 0
 /** Un tema con su archivo, su huella y lo que contestó AcoustID (`official`: null = internet no lo encontró). */
@@ -70,6 +71,14 @@ describe('qué aprende', () => {
     expect(why.get('(Club Remix)')).toMatch(/versión/)
     expect(why.get('[AL044]')).toMatch(/pocos artistas|pocas carpetas|misma carpeta/)
     expect(why.get('(Secrets)')).toMatch(/nombre oficial/)
+  })
+
+  it('lo recordado se arma de nuevo al cambiar de idioma: los porqués salen en el de ahora (E159)', () => {
+    const j = new JunkWords(db), porque = () => j.report().rejected.find((x) => x.shown === '(Secrets)')!.why
+    const es = porque()
+    expect(j.report()).toBe(j.report()) // sin cambios, va lo mismo
+    try { ponerIdioma('en'); expect(porque()).toMatch(/official name/) } finally { ponerIdioma('es') }
+    expect(porque()).toBe(es)
   })
 
   it('"No es basura" la saca para siempre; apagada queda en la lista pero no se aplica', () => {

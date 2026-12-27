@@ -1,11 +1,10 @@
-// Procesos largos en la interfaz: lista al día de lo que está corriendo, panel de avance y el indicador de la barra.
+// Procesos largos en la interfaz: lista al día de lo que está corriendo y su panel de avance.
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { JobFuente, JobState } from '@paila/shared/types'
 import { EtaFuentes, EtaMeter } from '@paila/shared/eta'
 import { LARGO_MIN } from '@paila/shared/ritmo-fuentes'
 import { Barra, Boton, Info, Pildora, Rico } from '@paila/diseno'
 import { n } from './format'
-import { avisarError } from './toast'
 import { fechaHora, textos, tr } from '@paila/shared/idioma'
 
 const T = textos({
@@ -61,13 +60,14 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
   return <JobsCtx.Provider value={jobs}>{children}</JobsCtx.Provider>
 }
 
-const useJobs = () => useContext(JobsCtx)
+/** Todos los procesos largos, los que corren y los que terminaron hace poco (la tira de arriba, Tira.tsx). */
+export const useTrabajos = () => useContext(JobsCtx)
 export const useJob = (kind: string): JobState | null => useContext(JobsCtx).find((j) => j.kind === kind) ?? null
 
 const mmss = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 
 /** Tiempo restante legible a partir del ritmo: "unos 3 min", "1 h 20 min". */
-const cuanto = (min: number) => (min < 1 ? T.menosDe1 : min < 60 ? T.unos(Math.round(min)) : `${Math.floor(min / 60)} h ${Math.round(min % 60)} min`)
+export const cuanto = (min: number) => (min < 1 ? T.menosDe1 : min < 60 ? T.unos(Math.round(min)) : `${Math.floor(min / 60)} h ${Math.round(min % 60)} min`)
 
 /**
  * Panel de un proceso en curso: barra, cuántos van, ritmo, tiempo restante, qué está haciendo ahora y cómo terminó.
@@ -160,7 +160,7 @@ export function JobPanel({ job, unit = tr({ es: 'archivos', en: 'files' }), onDi
       {job.running && detalle && (
         <div className="job-detalle">
           {fuentes && <Fuentes fuentes={fuentes} eta={porFuente.current} ritmoDe={ritmoDe} />}
-          {(job.paso || (known && !fuentes && !job.waiting)) && <div className="small"><Rico texto={[job.paso, known ? T.faltanDe(n(Math.max(0, job.total - job.done)), n(job.total), unit) : ''].filter(Boolean).join(' · ')} /></div>}
+          {known && !fuentes && !job.waiting && <div className="small"><Rico texto={T.faltanDe(n(Math.max(0, job.total - job.done)), n(job.total), unit)} /></div>}
           <div className="muted small">{T.empezo(hora(job.startedAt))}{left != null && !job.waiting ? ` · ${T.terminaCerca(hora(now + left * 60_000))}` : ''}</div>
         </div>
       )}
@@ -200,20 +200,5 @@ function Fuentes({ fuentes, eta, ritmoDe }: { fuentes: JobFuente[]; eta: EtaFuen
       })}
       {vivas.length === 1 && fuentes.length > 1 && <div className="muted small">{T.quedaUna(vivas[0].nombre)}</div>}
     </div>
-  )
-}
-
-/** Cartelito fijo en la barra de arriba con el proceso largo que esté corriendo (el análisis tiene su propia barra). */
-export function JobsChip({ onGo }: { onGo?: (kind: string) => void }) {
-  const running = useJobs().filter((j) => j.running)
-  if (!running.length) return null
-  const j = running.find((x) => !x.waiting) ?? running[0] // primero el que trabaja, no el que espera en fila
-  const pct = j.total > 0 ? Math.min(100, Math.round(((j.done + (j.parcial ?? 0)) * 100) / j.total)) : null
-  return (
-    <button className="jobs-chip" onClick={() => j.kind === 'napia' ? void window.paila.traerNapia().catch(avisarError) : onGo?.(j.kind)} title={`${j.label}${j.current ? ` · ${j.current}` : ''}`}>
-      <span className="spinner mini" />
-      <span className="ellipsis">{j.label}{running.length > 1 ? ` (+${running.length - 1})` : ''}</span>
-      {pct != null && <b>{pct}%</b>}
-    </button>
   )
 }

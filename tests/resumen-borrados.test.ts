@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ponerIdioma } from '@paila/shared/idioma'
+import { paraAplicar } from '@paila/core/aplicar'
 import { aplicarYBorrar } from '@paila/core/aplicar-borrar'
 import { proponerPapelera } from '@paila/core/propuestas'
 import { proponerComprimido, proponerLimpieza } from '@paila/core/propuestas-rutas'
@@ -52,10 +53,20 @@ describe('el resumen de un Aplicar que borró algo para siempre', () => {
   it('si se cancela con la casilla tildada no se borró nada, y el resumen dice «a la papelera»', async () => {
     const x = b = await armar({ temas: TEMAS })
     repetido(x, 'uno'); generos(x)
-    let preguntas = 0 // se cancela cuando la papelera ya se hizo
-    const r = await aplicarYBorrar(x.deps, x.roots, { borrar: true, isCancelled: () => ++preguntas > 0 })
+    // se cancela cuando la papelera ya se hizo (mirado en la base: cancelar antes también frena la papelera)
+    const r = await aplicarYBorrar(x.deps, x.roots, { borrar: true, isCancelled: () => x.enPapelera() > 0 })
     expect(r.sinBorrar).toBe(1)
     expect(resumen(x, r.tanda!)).toBe('Aplicaste 1 cambio: 1 a la papelera')
+  }, 120_000)
+
+  it('si se cancela antes de empezar, con la casilla tildada: ni se borra ni va a la papelera, y todo sigue en la lista', async () => {
+    const x = b = await armar({ temas: TEMAS })
+    repetido(x, 'uno'); generos(x)
+    const antes = paraAplicar(x.lib.db, x.changes).length
+    const r = await aplicarYBorrar(x.deps, x.roots, { borrar: true, isCancelled: () => true })
+    expect(r.borrado).toBeUndefined(); expect(r.sinBorrar).toBeUndefined()
+    expect(x.enPapelera()).toBe(0); expect(fs.existsSync(x.M('Descargas/uno (1).mp3'))).toBe(true)
+    expect(paraAplicar(x.lib.db, x.changes).length).toBe(antes)
   }, 120_000)
 
   it('una parte restaurada y otra borrada: cada una con su cuenta, y la suma sigue dando el total', async () => {

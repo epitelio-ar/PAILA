@@ -6,7 +6,7 @@ import { Tanda } from '@paila/core/sockseek/tanda'
 import type { NapiaList, ResumenLista } from '@paila/shared/napia'
 import Bajada from '../apps/napia/ui/src/Bajada'
 
-const pantalla = (tanda: Tanda) => renderToStaticMarkup(<Bajada tanda={tanda} ready info={null} status={null} onStatus={() => {}} onOpenPaila={() => {}} onVerEnPaila={() => {}} onRefresh={() => {}} puerto={null}
+const pantalla = (tanda: Tanda) => renderToStaticMarkup(<Bajada tanda={tanda} historial={[]} ready info={null} status={null} onStatus={() => {}} onOpenPaila={() => {}} onVerEnPaila={() => {}} onRefresh={() => {}} puerto={null}
     onProbarPuerto={() => {}} onFirewall={() => {}} destino={null} onReintentar={() => {}} onHistorial={() => {}} onCuenta={() => {}} />).replace(/<[^>]+>/g, ' ')
 const SIN_CONEXION = 'Se cortó la conexión.'
 const frenada = () => {

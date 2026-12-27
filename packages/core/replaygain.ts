@@ -2,7 +2,8 @@
 // volumen en los reproductores que lo respetan. Se calcula con la medición de volumen (LUFS) que ya hizo el análisis y se
 // guarda solo como dato en el tag: el audio no se toca. Rekordbox no lo usa (tiene su propio "Auto Gain").
 import { visible, type Db } from './db'
-import { albumGroups } from './albums'
+import { deEstaVersion } from './fecha-archivo'
+import { gruposDeVolumen } from './discos-volumen'
 import { cantWrite, readReplayGain, rgValue, type ReplayGain } from './tagio'
 import { readRepaired } from './mp3fix'
 import type { GainAlbum, GainPlan, GainTrack } from '@paila/shared/types'
@@ -52,21 +53,21 @@ export function albumLoudness(tracks: { lufs: number; duration: number }[]): num
 interface Row { id: number; rel: string; ext: string; codec: string | null; duration: number | null; lufs: number | null; tp: number | null; sp: number | null; fresh: number | null }
 
 /**
- * El plan: ganancia de cada tema de la Música y, para los que están en un disco (core/albums.ts), la del disco (solo si
+ * El plan: ganancia de cada tema de la Música y, para los que están en un disco (core/discos-volumen.ts), la del disco (solo si
  * todos sus temas están analizados). `readCurrent` lee lo que cada archivo tiene escrito hoy (para no reescribir lo mismo):
  * lleva un rato con muchos temas, por eso va con avance.
  */
 export async function gainPlan(db: Db, pathOf: (id: number) => string | null, opts: { readCurrent?: boolean; onProgress?: (p: { done: number; total: number; current: string }) => void; isCancelled?: () => boolean } = {}): Promise<GainPlan> {
   const rows = db.prepare(
     `SELECT f.id, f.rel_path AS rel, f.ext, f.codec, f.duration, a.lufs, a.true_peak AS tp, a.sample_peak AS sp,
-            (a.src_size = f.size AND a.src_mtime = f.mtime) AS fresh
+            ${deEstaVersion('a', 'f', 'src_')} AS fresh
      FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE ${visible('f')} AND f.error IS NULL AND f.kind = 'musica' ORDER BY f.rel_path`,
   ).all() as unknown as Row[]
   const byId = new Map(rows.map((r) => [r.id, r]))
   const ok = (r: Row | undefined) => !!r && r.lufs != null && Number.isFinite(r.lufs) && r.lufs > -70 && !!r.fresh
   const trackOf = new Map<number, GainAlbum>()
   const albums: GainAlbum[] = []
-  for (const g of albumGroups(db, 2)) {
+  for (const g of gruposDeVolumen(db)) {
     const rs = g.tracks.map((t) => byId.get(t.id))
     const all = rs.every(ok)
     const loud = all ? albumLoudness(rs.map((r) => ({ lufs: r!.lufs!, duration: r!.duration ?? 0 }))) : null

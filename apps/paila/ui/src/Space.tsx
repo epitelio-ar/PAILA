@@ -3,7 +3,7 @@ import { porQueFalsoSinPerdida } from '@paila/shared/frases-calidad'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ocultosTildados, tildadosPrimero, useTope } from './ListaLarga'
 import { MiniTapa, etiquetaResto, vaTildado } from './espacioRestos'
-import type { JunkReport, OrganizeBatch, PendingChange, SavingsReport, ShrinkResult, SpaceNode } from '@paila/shared/types'
+import type { AhorroRepetidos, JunkReport, OrganizeBatch, PendingChange, SavingsReport, ShrinkResult, SpaceNode } from '@paila/shared/types'
 import { bytes, n, SIN_SEGUNDOS } from './format'
 import { squarify } from './treemap'
 import { JobPanel, useJob } from './jobs'
@@ -22,8 +22,7 @@ let abrirEn: Pestana | null = null
 /** Que Espacio se abra en esa pestaña la próxima vez (el renglón Espacio del Inicio lleva a Formatos difíciles o a Cuánto puedo ahorrar). */
 export function espacioEn(p: Pestana) { abrirEn = p }
 
-const T = textos({
-  sinNota: { es: 'sin nota', en: 'no grade' },
+const T = textos({ sinNota: { es: 'sin nota', en: 'no grade' },
   nota: { es: (g: string) => `nota ${g}`, en: (g: string) => `grade ${g}` },
   toda: { es: 'Todo', en: 'All' }, // todos los archivos, como «Todo» en Tu música (en Llevar, «Toda tu música» es solo la Música)
   enchico: { es: (b: string, k: string) => ` · ${b} en ${k} ${k === '1' ? 'archivo' : 'archivos'}`, en: (b: string, k: string) => ` · ${b} in ${k} ${k === '1' ? 'file' : 'files'}` },
@@ -41,7 +40,7 @@ const T = textos({
   pintar: { es: 'Pintar por ', en: 'Paint by ' },
   pintarNota: { es: 'Nota de calidad', en: 'Quality grade' },
   pintarFormato: { es: 'Formato', en: 'Format' },
-  limpiezaIntro: { es: 'Busca en tu Música lo que **no es música**: videos, comprimidos, archivos temporales, imágenes sueltas. Lo que elijas se suma a lo que vas a aplicar y, con **Aplicar** (arriba), va a la **papelera** de PAILA: se puede restaurar hasta que la vacíes, salvo que elijas borrar definitivo. No mira los sample packs, inéditos ni sets, y las tapas llamadas cover o folder se dejan donde hay música.', en: "Looks in your Music for what **isn't music**: videos, compressed files, temporary files, loose images. What you pick is added to what you are going to apply and, with **Apply** (at the top), it goes to PAILA's **trash**: you can restore it until you empty it, unless you choose to delete for good. It skips sample packs, unreleased tracks and sets, and covers named cover or folder are left alone wherever there is music." },
+  limpiezaIntro: { es: 'Busca en tu Música lo que **no es música**: videos, comprimidos, archivos temporales, imágenes sueltas. Lo que elijas se suma a lo que vas a aplicar y, con **Aplicar**, va a la **papelera** de PAILA: se puede restaurar hasta que la vacíes, salvo que elijas borrar definitivo. No mira los sample packs, inéditos ni sets, y las tapas llamadas cover o folder se dejan donde hay música.', en: "Looks in your Music for what **isn't music**: videos, compressed files, temporary files, loose images. What you pick is added to what you are going to apply and, with **Apply**, it goes to PAILA's **trash**: you can restore it until you empty it, unless you choose to delete for good. It skips sample packs, unreleased tracks and sets, and covers named cover or folder are left alone wherever there is music." },
   buscando: { es: 'Buscando…', en: 'Searching…' },
   buscarDeNuevo: { es: 'Buscar de nuevo', en: 'Search again' },
   buscar: { es: 'Buscar archivos que no son música', en: "Search for files that aren't music" },
@@ -56,10 +55,10 @@ const T = textos({
   sacadas: { es: (k: string) => (k === '1' ? 'Se sacó 1 carpeta vacía.' : `Se sacaron ${k} carpetas vacías.`), en: (k: string) => (k === '1' ? '1 empty folder was removed.' : `${k} empty folders were removed.`) },
   sumar: { es: (k: string, b: string) => `Sumar ${k} ${k === '1' ? 'archivo' : 'archivos'} (${b}) a lo que vas a aplicar`, en: (k: string, b: string) => `Add ${k} ${k === '1' ? 'file' : 'files'} (${b}) to what you are going to apply` },
   sacarDeLista: { es: 'Sacar de lo que vas a aplicar', en: 'Remove from what you are going to apply' },
-  sumarTip: { es: 'No toca ningún archivo: va a la lista de arriba y pasa a la papelera con «Aplicar», junto con todo lo demás', en: 'It doesn\'t touch any file: it goes to the list at the top and to the trash with "Apply", along with everything else' },
-  yaSumados: { es: (k: string) => `${k === '1' ? 'Ese archivo ya está' : `Esos ${k} archivos ya están`} en lo que vas a aplicar: pasa${k === '1' ? '' : 'n'} a la papelera con **Aplicar**, arriba.`, en: (k: string) => `${k === '1' ? 'That file is' : `Those ${k} files are`} already in what you are going to apply: ${k === '1' ? 'it goes' : 'they go'} to the trash with **Apply**, at the top.` },
+  sumarTip: { es: 'No toca ningún archivo: va a lo que vas a aplicar y pasa a la papelera con «Aplicar», junto con todo lo demás', en: 'It doesn\'t touch any file: it goes to what you are going to apply and to the trash with "Apply", along with everything else' },
+  yaSumados: { es: (k: string) => `${k === '1' ? 'Ese archivo ya está' : `Esos ${k} archivos ya están`} en lo que vas a aplicar: pasa${k === '1' ? '' : 'n'} a la papelera con **Aplicar**.`, en: (k: string) => `${k === '1' ? 'That file is' : `Those ${k} files are`} already in what you are going to apply: ${k === '1' ? 'it goes' : 'they go'} to the trash with **Apply**.` },
   enLista: { es: ' · para aplicar', en: ' · to apply' },
-  // está en la lista de arriba pero falló al aplicar: el Aplicar de arriba no lo incluye (va aparte, con «Probar de nuevo»)
+  // está en la lista de arriba pero falló al aplicar: Aplicar no lo incluye (va aparte, con «Probar de nuevo»)
   enListaFallo: { es: ' · no se pudo (mirá arriba)', en: " · couldn't be done (see the top)" },
   fallaron: { es: (k: string) => (k === '1' ? 'Hay 1 archivo que no se pudo mandar a la papelera: está arriba, con el motivo y «Probar de nuevo».' : `Hay ${k} archivos que no se pudieron mandar a la papelera: están arriba, con el motivo y «Probar de nuevo».`), en: (k: string) => (k === '1' ? "There is 1 file that couldn't be sent to the trash: it is at the top, with the reason and \"Try again\"." : `There are ${k} files that couldn't be sent to the trash: they are at the top, with the reason and "Try again".`) },
   sumados: { es: (k: string) => (k === '1' ? 'Se sumó 1 archivo a lo que vas a aplicar.' : `Se sumaron ${k} archivos a lo que vas a aplicar.`), en: (k: string) => (k === '1' ? '1 file was added to what you are going to apply.' : `${k} files were added to what you are going to apply.`) },
@@ -79,16 +78,19 @@ const T = textos({
   convertirBtn: { es: 'Convertir a FLAC…', en: 'Convert to FLAC…' },
   listoConv: { es: (k: string) => `Listo: ${k} ${k === '1' ? 'convertido' : 'convertidos'}.`, en: (k: string) => `Done: ${k} converted.` },
   originales: { es: 'Los originales quedaron en la Papelera: **liberás {b} cuando la vacíes**.', en: 'The originals were left in the Trash: **you free up {b} once you empty it**.' },
-  dupIdent: { es: 'Duplicados idénticos', en: 'Identical duplicates' },
-  dupIdentSub: { es: ' el mismo archivo copiado', en: ' the same file, copied' },
-  dupGrupos: { es: 'Grupos de duplicados: {g} → sobran **{b}**. Resolvelo desde **Duplicados**.', en: 'Groups of duplicates: {g} → **{b}** is extra. Sort it out in **Duplicates**.' },
-  dupLeer: { es: 'Hay que leer los archivos para calcularlo (puede tardar un minuto).', en: 'The files have to be read to work this out (it can take a minute).' },
+  dupIdent: { es: 'Duplicados', en: 'Duplicates' },
+  dupIdentSub: { es: ' las copias idénticas y las que elegiste vos', en: ' identical copies and the ones you chose' },
+  dupCopias: { es: 'Copias de más: {g} → sobran **{b}**. Resolvelo desde **Duplicados**.', en: 'Extra copies: {g} → they take up **{b}**. Sort it out in **Duplicates**.' },
+  dupDecidir: { es: (k: number) => ` Aparte, ${cant(k, 'grupo', 'grupos')} para decidir vos.`, en: (k: number) => ` Plus ${cant(k, 'group', 'groups')} for you to decide.` },
+  dupLeer: { es: 'Sale de los duplicados que PAILA ya buscó. Si todavía no los buscó, los busca ahora (puede tardar un minuto).', en: "It comes from the duplicates PAILA has already looked for. If it hasn't yet, it looks for them now (it can take a minute)." },
   calcDeNuevo: { es: 'Calcular de nuevo', en: 'Calculate again' },
   calcular: { es: 'Calcular', en: 'Calculate' },
-  falsos: { es: 'Falsos sin pérdida', en: 'Fake lossless' },
-  falsosSub: { es: ' dicen ser sin pérdida, pero adentro hay un audio comprimido', en: ' they claim to be lossless, but the audio inside is compressed' },
-  falsosLinea: { es: 'Archivos: {k} ({b}). Si los pasaras a MP3 320, que alcanza de sobra para lo que tienen, se liberarían **{a}** sin perder nada audible.', en: 'Files: {k} ({b}). If you turned them into MP3 320, which is more than enough for what they have, you would free up **{a}** without losing anything you can hear.' },
-  falsosNota: { es: 'Esto es solo un cálculo: PAILA no los convierte sola. Mirá "Falsos sin pérdida" en el Inicio (renglón Sonido) para decidir caso por caso.', en: 'This is only an estimate: PAILA does not convert them by itself. Look at "Fake lossless" on Home (the Sound row) to decide case by case.' },
+  falsos: { es: 'Parecen falsos sin pérdida', en: 'Look like fake lossless' },
+  falsosSub: { es: ' dicen ser sin pérdida, pero adentro parece haber un audio comprimido', en: ' they claim to be lossless, but the audio inside seems to be compressed' },
+  falsosLinea: { es: 'Archivos: {k} ({b}). Seguros: {s}. Si pasaras esos a MP3 320, que alcanza de sobra para lo que tienen, se liberarían **{a}** sin perder nada audible.', en: 'Files: {k} ({b}). Certain: {s}. If you turned those into MP3 320, which is more than enough for what they have, you would free up **{a}** without losing anything you can hear.' },
+  falsosFaltan: { es: (k: number) => ` Es por ahora: PAILA todavía no escuchó ${cant(k, 'tema', 'temas')}.`, en: (k: number) => ` This is so far: PAILA hasn't listened to ${cant(k, 'track', 'tracks')} yet.` },
+  falsosDuda: { es: ' Los demás solo lo parecen: escuchalos antes de decidir.', en: ' The rest only look like it: listen to them before deciding.' },
+  falsosNota: { es: 'Esto es solo un cálculo: PAILA no los convierte sola. Mirá "Parecen falsos sin pérdida" en el Inicio (renglón Sonido) para decidir caso por caso.', en: 'This is only an estimate: PAILA does not convert them by itself. Look at "Look like fake lossless" on Home (the Sound row) to decide case by case.' },
   restauraron: { es: (k: string) => (k === '1' ? 'Se restauró 1 archivo.' : `Se restauraron ${k} archivos.`), en: (k: string) => (k === '1' ? '1 file was restored.' : `${k} files were restored.`) },
 })
 
@@ -120,8 +122,8 @@ function Treemap({ root, mode }: { root: SpaceNode; mode: 'nota' | 'formato' }) 
   useEffect(() => {
     const el = box.current
     if (!el) return
-    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: 460 }))
-    ro.observe(el); setSize({ w: el.clientWidth, h: 460 })
+    const medir = () => setSize({ w: el.clientWidth, h: 460 }), ro = new ResizeObserver(medir)
+    ro.observe(el)
     return () => ro.disconnect()
   }, [])
   const trail = useMemo(() => { const out = [root]; for (const i of path) { const nx = out[out.length - 1].ch?.[i]; if (!nx) break; out.push(nx) } return out }, [root, path])
@@ -163,7 +165,7 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
   const [junk, setJunk] = useState<JunkReport | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [sav, setSav] = useState<SavingsReport | null>(null)
-  const [dups, setDups] = useState<{ groups: number; bytes: number } | null>(null)
+  const [dups, setDups] = useState<AhorroRepetidos | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [res, setRes] = useState<ResultadoTanda | null>(null)
@@ -297,7 +299,7 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
           <div className="box">
             <div className="box-head"><b>{T.dupIdent}</b><span className="muted small">{T.dupIdentSub}</span></div>
             <div className="box-row" style={{ gridTemplateColumns: '1fr auto', cursor: 'default' }}>
-              <span>{dups ? <Rico texto={T.dupGrupos} partes={{ g: n(dups.groups), b: bytes(dups.bytes) }} /> : T.dupLeer}</span>
+              <span>{dups ? <><Rico texto={T.dupCopias} partes={{ g: n(dups.copias), b: bytes(dups.bytes) }} />{dups.aDecidir > 0 && T.dupDecidir(dups.aDecidir)}</> : T.dupLeer}</span>
               <Boton variant="ghost" size="sm" disabled={busy} onClick={async () => { setBusy(true); try { setDups(await window.paila.spaceDuplicateSavings()) } finally { setBusy(false) } }}>{dups ? T.calcDeNuevo : T.calcular}</Boton>
             </div>
           </div>
@@ -305,7 +307,7 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
           <div className="box">
             <div className="box-head"><b>{T.falsos}</b> <Info tip={porQueFalsoSinPerdida()} /><span className="muted small">{T.falsosSub}</span></div>
             <div className="box-row" style={{ gridTemplateColumns: '1fr', cursor: 'default' }}>
-              <span><Rico texto={T.falsosLinea} partes={{ k: n(sav.fakeLossless.count), b: bytes(sav.fakeLossless.bytes), a: bytes(sav.fakeLossless.saving) }} /></span>
+              <span><Rico texto={T.falsosLinea} partes={{ k: n(sav.fakeLossless.count), b: bytes(sav.fakeLossless.bytes), s: n(sav.fakeLossless.seguros), a: bytes(sav.fakeLossless.saving) }} />{sav.fakeLossless.seguros < sav.fakeLossless.count && T.falsosDuda}{sav.fakeLossless.porEscuchar > 0 && T.falsosFaltan(sav.fakeLossless.porEscuchar)}</span>
               <span className="muted small">{T.falsosNota}</span>
             </div>
           </div>

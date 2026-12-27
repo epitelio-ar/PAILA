@@ -13,6 +13,7 @@ import { labelOf, mountOf, serialOf } from './volumes'
 import { AJUSTES_CON_RUTA, abrirMudanza, contar } from './mudanza'
 import { borrarAjuste, guardarAjustes, leerAjuste } from './datos/ajustes'
 import { sacarTemporal } from './safefs'
+import { mismaFecha, mismaFechaSql } from './fecha-archivo'
 
 export interface EnDisco { rel: string; size: number; mtime: number }
 export interface Exportado extends EnDisco { id: number; /** Ya estaba desaparecido en la otra compu. */ falta?: boolean }
@@ -100,12 +101,12 @@ export interface Traida {
 
 /** Las tablas que guardan la fecha del archivo con la que se calcularon: si el archivo es el mismo, se corren con él. */
 const CON_FECHA = [
-  'UPDATE analysis SET src_mtime = ?1 WHERE file_id = ?3 AND src_mtime = ?2 AND src_size = ?4',
-  'UPDATE analysis SET audio_mtime = ?1 WHERE file_id = ?3 AND ABS(audio_mtime - ?2) < 1 AND audio_size = ?4',
-  'UPDATE file_isrc SET mtime = ?1 WHERE file_id = ?3 AND mtime = ?2 AND size = ?4',
-  'UPDATE file_djtag SET mtime = ?1 WHERE file_id = ?3 AND mtime = ?2 AND size = ?4',
-  'UPDATE set_prints SET src_mtime = ?1 WHERE file_id = ?3 AND src_mtime = ?2 AND src_size = ?4',
-  'UPDATE long_prints SET src_mtime = ?1 WHERE file_id = ?3 AND src_mtime = ?2 AND src_size = ?4',
+  `UPDATE analysis SET src_mtime = ?1 WHERE file_id = ?3 AND ${mismaFechaSql('src_mtime', '?2')} AND src_size = ?4`,
+  `UPDATE analysis SET audio_mtime = ?1 WHERE file_id = ?3 AND ${mismaFechaSql('audio_mtime', '?2')} AND audio_size = ?4`,
+  `UPDATE file_isrc SET mtime = ?1 WHERE file_id = ?3 AND ${mismaFechaSql('mtime', '?2')} AND size = ?4`,
+  `UPDATE file_djtag SET mtime = ?1 WHERE file_id = ?3 AND ${mismaFechaSql('mtime', '?2')} AND size = ?4`,
+  `UPDATE set_prints SET src_mtime = ?1 WHERE file_id = ?3 AND ${mismaFechaSql('src_mtime', '?2')} AND src_size = ?4`,
+  `UPDATE long_prints SET src_mtime = ?1 WHERE file_id = ?3 AND ${mismaFechaSql('src_mtime', '?2')} AND src_size = ?4`,
 ]
 
 /**
@@ -151,7 +152,7 @@ export async function armarTraida(file: string, out: string, planes: Plan[], opt
       const corridos = CON_FECHA.map((sql) => db.prepare(sql))
       const fecha = db.prepare('UPDATE files SET mtime = ? WHERE id = ?')
       for (const e of enlaces) {
-        if (e.size !== e.antes.size || e.mtime === e.antes.mtime) continue
+        if (e.size !== e.antes.size || mismaFecha(e.mtime, e.antes.mtime)) continue
         fecha.run(e.mtime, e.id)
         for (const st of corridos) st.run(e.mtime, e.antes.mtime, e.id, e.size)
       }

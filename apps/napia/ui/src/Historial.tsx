@@ -9,16 +9,17 @@ import type { EntradaHistorial, TandaEstado } from '@paila/shared/napia'
 import nariz from './assets/nariz.png'
 import type { ParaReintentar } from './Reintentar'
 import { cant, num, textos } from '@paila/shared/idioma'
+import { contarTemas } from '@paila/shared/napia-cuantos'
 import { TIP, n } from './textos'
 import { HistorialTanda, type Filtro } from './HistorialTanda'
 
 const T = textos({
   titulo: { es: 'Historial', en: 'History' },
   vacioTitulo: { es: 'Todavía no bajaste nada con NAPIA', en: "You haven't downloaded anything with NAPIA yet" },
-  vacio: { es: 'Cuando termine cada lista, acá vas a ver qué llegó y qué no se consiguió, con formas de buscarlo.', en: "When each list finishes, you'll see here what arrived and what couldn't be found, with ways to search for it." },
+  vacio: { es: 'Cuando termine cada lista, acá vas a ver qué llegó y qué no se consiguió, con formas de buscarlo.', en: "When each list finishes, you'll see here what arrived and what couldn't be obtained, with ways to search for it." },
   resumen: {
     es: (l: number, b: string, f: number) => `${cant(l, 'lista', 'listas')} · bajaste ${b}${f ? ` · ${num(f)} ${f === 1 ? 'no se consiguió' : 'no se consiguieron'}` : ''}`,
-    en: (l: number, b: string, f: number) => `${l} ${l === 1 ? 'list' : 'lists'} · you downloaded ${b}${f ? ` · ${num(f)} not found` : ''}`,
+    en: (l: number, b: string, f: number) => `${l} ${l === 1 ? 'list' : 'lists'} · you downloaded ${b}${f ? ` · ${num(f)} couldn't be obtained` : ''}`,
   },
   temas: { es: (x: number) => cant(x, 'tema', 'temas'), en: (x: number) => cant(x, 'track', 'tracks') },
   filtro: { es: 'Qué mostrar', en: 'What to show' },
@@ -48,8 +49,7 @@ interface Props {
   onVerRastro: (id: string) => void
 }
 
-const noConseguidos = (e: EntradaHistorial) => e.noEncontrados + e.noSePudieron + (e.soloFalsa ?? 0) + (e.sinMejor ?? 0)
-const coincide = (e: EntradaHistorial, b: string) => !b || e.lista.toLowerCase().includes(b) || [...e.llegaron, ...e.faltan].some((t) => `${t.artist} ${t.title}`.toLowerCase().includes(b))
+const coincide = (e: EntradaHistorial, b: string) => !b || e.lista.toLowerCase().includes(b) || [...e.llegaron, ...(e.deAntes ?? []), ...e.faltan, ...(e.paraEscuchar ?? [])].some((t) => `${t.artist} ${t.title}`.toLowerCase().includes(b))
 
 export default function Historial({ items, tanda, running, ...p }: Props) {
   const [filtro, setFiltro] = useState<Filtro>('todo')
@@ -57,8 +57,9 @@ export default function Historial({ items, tanda, running, ...p }: Props) {
   const [seguro, setSeguro] = useState(false)
   if (!items.length) return <PantallaVacia imagen={nariz} titulo={T.vacioTitulo}>{T.vacio}</PantallaVacia>
   const busca = texto.trim().toLowerCase()
-  const totalBajados = items.reduce((s, e) => s + e.bajados, 0), totalFaltan = items.reduce((s, e) => s + noConseguidos(e), 0)
-  const visibles = items.filter((e) => coincide(e, busca) && (filtro === 'todo' || (filtro === 'bajados' ? e.llegaron.length > 0 : e.faltan.length > 0)))
+  // temas, no renglones: el mismo pedido dos veces, cortado o buscado de otra forma cuenta una (napia-cuantos.ts)
+  const { bajados: totalBajados, noConseguidos: totalFaltan, pendientes, deAntes } = contarTemas(items)
+  const visibles = items.filter((e) => coincide(e, busca) && (filtro === 'todo' || (filtro === 'bajados' ? e.llegaron.length > 0 || deAntes.has(e.id) : pendientes.has(e.id))))
   return (
     <div className="napia-seccion historial">
       <h2 className="napia-seccion-titulo">{T.titulo}<Info tip={TIP.historial} /></h2>
@@ -85,7 +86,7 @@ export default function Historial({ items, tanda, running, ...p }: Props) {
         const it = e.tandaId && items.findIndex((x) => x.tandaId === e.tandaId) === items.indexOf(e) ? tanda.items.find((x) => x.id === e.tandaId) : undefined
         const seguir = !!it && (it.estado === 'cortada' || it.estado === 'frenada') && !running
         // con búsqueda o filtro se abren las que coinciden; si no, solo la última
-        return <HistorialTanda key={e.id} e={e} abierta={i === 0 || !!busca} filtro={filtro} busca={busca} seguir={seguir} {...p} />
+        return <HistorialTanda key={e.id} e={e} abierta={i === 0 || !!busca} filtro={filtro} busca={busca} seguir={seguir} pendientes={pendientes.get(e.id) ?? []} deAntes={deAntes.get(e.id) ?? []} {...p} />
       })}
     </div>
   )

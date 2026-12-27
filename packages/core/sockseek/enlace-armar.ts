@@ -2,6 +2,7 @@
 // encontrados, y lo último que pasó tema por tema (lo que llegó, lo trucho, lo que no estaba). Puro, con tests
 // (tests/napia-enlace.test.ts). Lo escribe apps/napia/electron/enlace.ts cada 2 s.
 import type { RunStatus, TrackProgress } from '@paila/shared/napia'
+import { llegoBien, paraEscuchar } from '@paila/shared/napia-en-curso'
 import type { EnlaceNapia, FaltaNapia, FinLista, UltimoNapia } from './enlace'
 
 const TRUCHO = new Set(['trucho', 'soloFalsa', 'sinMejor'])
@@ -12,7 +13,8 @@ export function ultimoDe(t: TrackProgress): UltimoNapia | null {
   const c = t.calidad
   // bajó con la carpeta entera de un disco y falta revisarlo (disco-correr.ts), o no se pudo pasar a la carpeta (carpetas.ts): todavía no «llegó»
   if (t.faltaRevisar || t.sinPasar) return null
-  if (c && TRUCHO.has(c.estado)) return { artist: t.artist, title: t.title, estado: 'trucho', es: c.es }
+  if (c && TRUCHO.has(c.estado)) return { artist: t.artist, title: t.title, estado: 'trucho', es: c.es, ...(c.motivo === 'otraMezcla' ? { apartada: true } : {}) }
+  if (paraEscuchar(t)) return { artist: t.artist, title: t.title, estado: 'llego', es: c!.es, escuchar: true }
   if (t.state === 'bajado' && c?.estado === 'reemplazado') return { artist: t.artist, title: t.title, estado: 'llego', otraCopia: true }
   if (t.state === 'bajado' && (!c || c.estado === 'buena' || c.estado === 'sinRevisar')) return { artist: t.artist, title: t.title, estado: 'llego' }
   if (t.state === 'noEncontrado' || t.state === 'fallo') return { artist: t.artist, title: t.title, estado: 'noEsta' }
@@ -27,7 +29,7 @@ export function armarEnlace(st: RunStatus, x: ExtraEnlace, orden: TrackProgress[
   const ultimos = orden.map(ultimoDe).filter((u): u is UltimoNapia => !!u).slice(-MAX_ULTIMOS).reverse()
   return {
     hora: x.hora ?? Date.now(), corriendo: st.running, lista: st.listName, hechos: k.bajado + k.yaEstaba + k.noEncontrado + k.fallo + k.cancelado,
-    total: st.tracks.length, bajados: k.bajado, carpeta: x.carpeta, fin: x.fin, ...(x.anteriores?.length ? { anteriores: x.anteriores } : {}),
+    total: st.tracks.length, bajados: st.tracks.filter(llegoBien).length, carpeta: x.carpeta, fin: x.fin, ...(x.anteriores?.length ? { anteriores: x.anteriores } : {}),
     truchos: st.calidad?.descartados ?? st.tracks.filter((t) => t.calidad && TRUCHO.has(t.calidad.estado)).length,
     noEncontrados: k.noEncontrado + k.fallo, enEspera: x.enEspera, falta: x.falta, ultimos,
     problema: st.problem && st.problem.kind !== 'pausaBusquedas' ? st.problem.text : null,

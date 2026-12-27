@@ -26,7 +26,7 @@ const A_MANO: Record<string, [number, string]> = {
   'packages/core/inboxadd.ts': [1, 'elige la carpeta con más música; a revisar: cuenta también lo desaparecido'],
   'packages/core/propuestas.ts': [1, 'guarda la propuesta de un tema por número'],
   'packages/core/rekordbox.ts': [1, 'justamente los desaparecidos, para reconectarlos'],
-  'packages/core/scan.ts': [2, 'el escaneo marca y reconecta los desaparecidos'],
+  'packages/core/scan.ts': [1, 'el escaneo marca los desaparecidos'],
   'packages/core/tidy-steps.ts': [1, 'los nombres que ya existen en el disco (lo desaparecido también ocupó ese nombre)'],
 }
 

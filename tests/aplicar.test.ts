@@ -147,7 +147,7 @@ describe('mover algunos temas de una carpeta (corrección del 13/12)', () => {
       await b.organizer.apply(plan)
       proponerMover(b.lib.db, [{ fileId: id, rootId: 1, from: b.rel(id), to: 'Otro/lado/uno.mp3' }])
       const r = await aplicarTodo(b.deps)
-      expect(r.failed.map((f) => f.error)).toEqual(['Con los nombres de ahora ya no se mueve: revisalo de nuevo en Ordenar'])
+      expect(r.failed.map((f) => f.error)).toEqual(['Con los nombres de ahora ya no se mueve: revisalo de nuevo en «Ordenar todo»'])
       expect(propuestas(b.lib.db, 'mover')).toEqual([])
       expect((await aplicarTodo(b.deps)).failed).toEqual([])
     } finally { b.cerrar() }
@@ -298,7 +298,7 @@ describe('"Dejar como está" lo respetan Duplicados, Nombres y Tapas, y lo encon
   })
 
   it('Tapas: lo encontrado se lee al día (aunque Organizar movió el disco), se puede sumar igual, y "Dejar como está" lo saca', async () => {
-    const disco = albumGroups(b.lib.db, 2).find((g) => g.album === 'Disco C')!
+    const disco = albumGroups(b.lib.db).find((g) => g.album === 'Disco C')!
     const sha = b.changes.covers.put(jpg(b.dir))
     const p: CoverProposal = { key: disco.key, dir: disco.dir, artist: 'Charly', album: 'Disco C', tracks: 2, current: null, without: 2, folder: null,
       proposed: { sha, width: 16, height: 16, bytes: 1, source: 'prueba' }, embed: 2, folderFile: true, windowsFolder: false, why: null }
@@ -314,7 +314,7 @@ describe('"Dejar como está" lo respetan Duplicados, Nombres y Tapas, y lo encon
   }, 30_000)
 
   it('Tapas: la nueva solo en los temas sin tapa, o la que ya tienen los demás (el autor, 16/12: la de internet venía con otros colores)', () => {
-    const disco = albumGroups(b.lib.db, 2).find((g) => g.album === 'Disco C')!
+    const disco = albumGroups(b.lib.db).find((g) => g.album === 'Disco C')!
     const [con, ...sin] = disco.tracks
     const sha = b.changes.covers.put(jpg(b.dir))
     const p: CoverProposal = { key: disco.key, dir: disco.dir, artist: 'Charly', album: 'Disco C', tracks: disco.tracks.length, current: null, without: disco.tracks.length - 1, folder: null,

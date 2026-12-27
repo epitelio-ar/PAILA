@@ -5,6 +5,7 @@
 import { findFfmpeg } from './probe'
 import { sondear } from './sonda'
 import { visible, type Db } from './db'
+import { deEstaVersion } from './fecha-archivo'
 import { cleanIsrc } from './listparse'
 import { anotarFalla } from './fallas'
 
@@ -51,7 +52,7 @@ export class IsrcIndex {
   private todo(): Todo[] {
     return this.db.prepare(
       `SELECT f.id, f.size, f.mtime FROM files f LEFT JOIN file_isrc i ON i.file_id = f.id
-       WHERE ${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar') AND (i.file_id IS NULL OR i.size != f.size OR i.mtime != f.mtime)`,
+       WHERE ${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar') AND (i.file_id IS NULL OR NOT ${deEstaVersion('i', 'f')})`,
     ).all().filter((t) => !fallaron.has(marca(t as unknown as Todo))) as unknown as Todo[]
   }
 

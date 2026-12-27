@@ -3,6 +3,10 @@
 // nada de esto se compara ni se escribe en los archivos. Los kHz y los LUFS llegan ya escritos con num().
 import { textos } from '@paila/shared/idioma'
 
+const mmss = (s: number) => {
+  const r = Math.round(s)
+  return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`
+}
 export const T = textos({
   // lo que dice ser
   sinPerdida: {
@@ -13,6 +17,10 @@ export const T = textos({
   errores: {
     es: (n: number) => `Al leerlo entero aparecieron ${n} errores: el archivo está dañado o cortado.`,
     en: (n: number) => `Reading it all the way through turned up ${n} errors: the file is damaged or cut short.`,
+  },
+  cortado: {
+    es: (promete: number, tiene: number) => `Dice durar ${mmss(promete)} y tiene ${mmss(tiene)} de sonido: el archivo está dañado o cortado.`,
+    en: (promete: number, tiene: number) => `It says it lasts ${mmss(promete)} and has ${mmss(tiene)} of sound: the file is damaged or cut short.`,
   },
   danado: { es: (is: string) => `Dañado · ${is}`, en: (is: string) => `Damaged · ${is}` },
   // sin pérdida

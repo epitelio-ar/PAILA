@@ -8,7 +8,10 @@
 import type { Db } from './db'
 import { OnlineCache } from './online/http'
 import { huellaGuardada, usabaOtroArtista } from './sonido-mb'
-import type { MbResult, MbStatus } from './musicbrainz'
+import type { Candidato, MbResult, MbStatus } from './musicbrainz'
+import { carpetasDesparejas } from './mb-resultado'
+import { soloPorElCodigo } from './mb-codigo'
+import { carpetaDe, comoSeLlama, sinNumero } from './mb-pista'
 
 /** Una respuesta guardada. `sinAnio`: se le sacó el año original porque pudo venir de otro artista. */
 export type Guardada = { status: MbStatus; result: MbResult | null; sinAnio?: true }
@@ -28,4 +31,28 @@ export function sinAnioAjeno(db: Db): (tema: { id: number; artist: string; title
     if (!k || !r?.sonido || r.porArtista || !r.anioOriginal || r.anioOriginal === r.year || !usabaOtroArtista(huella(tema.id), tema)) return k
     return { ...k, result: { ...r, anioOriginal: null }, sinAnio: true }
   }
+}
+
+/**
+ * Las respuestas guardadas con una versión anterior a las que les falta algo que hoy se usa: se vuelven a preguntar una vez.
+ * `todos`: los temas por completar con lo que tienen guardado (para mirar la carpeta entera).
+ */
+export function repreguntar(todos: { c: Candidato; k: Guardada | null }[]): (c: Candidato, k: Guardada) => boolean {
+  // un tema sin año cuya respuesta guardada es de un disco sospechoso y no trae el año original (se guardaba desde el 13/11): para
+  // tener el año en que salió el tema y no el de la recopilación
+  const sinOriginal = (c: Candidato, k: Guardada) => !c.year && !!k.result?.suspicious && k.result.anioOriginal === undefined
+  // una respuesta de un disco sospechoso guardada antes del 05/12 (el disco salía solo de la grabación mejor puntuada: el vivo
+  // de La Renga en vez de Esquivando charcos)
+  const sospechosaVieja = (k: Guardada) => !!k.result?.suspicious && !k.result.todas
+  // una guardada sin la lista de discos (antes del 05/12), en una carpeta de 3 temas o más donde no todos dicen el mismo disco:
+  // para poder elegir el disco de toda la carpeta (mb-carpeta.ts). Lo que encontró solo el código cuenta como sin respuesta: no
+  // decide por los vecinos (mb-codigo.ts, soloPorElCodigo)
+  const desparejas = carpetasDesparejas(todos.map((x) => (soloPorElCodigo(x.k?.result) ? { ...x, k: null } : x)))
+  const sinDiscos = (c: Candidato, k: Guardada) => k.status === 'ok' && !k.result?.discos && desparejas.has(carpetaDe(c.rel))
+  // un tema sin número de pista con una respuesta guardada antes del 13/12 (sin el lugar en cada disco)
+  const sinPistas = (c: Candidato, k: Guardada) => sinNumero(c.track) && k.status === 'ok' && !!k.result && !k.result.pistas
+  // una respuesta por el sonido que trajo otra canción, guardada antes del 13/12 (la huella también tenía grabaciones de este tema,
+  // pero se usaban las primeras: "Billie Jean" → "Vietnam"): ahora se pregunta con las que se llaman como el tema
+  const otraVieja = (c: Candidato, k: Guardada) => k.status === 'ok' && !!k.result?.sonido && !k.result.porTema && comoSeLlama(c.title, k.result.title) === 'otro'
+  return (c, k) => sinOriginal(c, k) || sospechosaVieja(k) || sinDiscos(c, k) || sinPistas(c, k) || otraVieja(c, k)
 }

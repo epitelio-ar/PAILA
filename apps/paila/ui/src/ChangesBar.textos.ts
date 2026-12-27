@@ -1,4 +1,4 @@
-// Los textos de la barra de cambios (ChangesBar.tsx), en castellano y en inglés (ver @paila/shared/idioma).
+// Textos de Aplicar que también usan Ordenar y las pantallas (los de la línea y la ventana, en Aplicar.textos.ts), en castellano y en inglés (ver @paila/shared/idioma).
 import { textos, cant, plural } from '@paila/shared/idioma'
 import type { CuentaDeAplicar } from '@paila/shared/types'
 import { n } from './format'
@@ -26,7 +26,6 @@ export const T = textos({
   track: { es: 'N.º de tema', en: 'Track no.' },
   year: { es: 'Año', en: 'Year' },
   genre: { es: 'Género', en: 'Genre' },
-  seAplicaron: { es: (k: number) => `${plural(k, 'Se aplicó', 'Se aplicaron')} ${cant(k, 'cambio', 'cambios')}.`, en: (k: number) => `${cant(k, 'change was', 'changes were')} applied.` },
   // cuando lo aplicado y las fallas de abajo (que van por tema) no explican todo lo que decía la barra: cómo terminó cada cambio
   cuenta: {
     es: (c: CuentaDeAplicar) => `De los ${n(c.pedidos)} que había para aplicar: ${[cant(c.aplicados, 'aplicado', 'aplicados'), c.fallaron && cant(c.fallaron, 'no se pudo', 'no se pudieron'),
@@ -35,6 +34,7 @@ export const T = textos({
       c.destildados && cant(c.destildados, 'está sin tildar', 'están sin tildar'), c.sinTocar && cant(c.sinTocar, 'quedó sin tocar', 'quedaron sin tocar'),
       c.conSuTema && cant(c.conSuTema, 'ya no hacía falta porque su tema fue a la papelera', 'ya no hacían falta porque su tema fue a la papelera'),
       c.yaEstaban && cant(c.yaEstaban, 'ya estaba en su lugar', 'ya estaban en su lugar'),
+      c.sobraron && cant(c.sobraron, 'ya no hacía falta porque se recortó el tema', 'ya no hacían falta porque se recortó el tema'),
       c.sinExplicar && cant(c.sinExplicar, 'quedó sin un resultado claro (mirá la lista)', 'quedaron sin un resultado claro (mirá la lista)')].filter(Boolean).join(', ')}.`,
     en: (c: CuentaDeAplicar) => `Of the ${n(c.pedidos)} there were to apply: ${[`${n(c.aplicados)} applied`, c.fallaron && `${n(c.fallaron)} couldn't be applied`,
       c.yaNoVan && cant(c.yaNoVan, 'no longer moves with the names it has now', 'no longer move with the names they have now'),
@@ -42,23 +42,14 @@ export const T = textos({
       c.destildados && cant(c.destildados, 'is unticked', 'are unticked'), c.sinTocar && `${n(c.sinTocar)} left untouched`,
       c.conSuTema && cant(c.conSuTema, 'was no longer needed because its track went to the trash', 'were no longer needed because their track went to the trash'),
       c.yaEstaban && cant(c.yaEstaban, 'was already in place', 'were already in place'),
+      c.sobraron && cant(c.sobraron, 'was no longer needed because the track was trimmed', 'were no longer needed because the track was trimmed'),
       c.sinExplicar && cant(c.sinExplicar, 'ended without a clear result (check the list)', 'ended without a clear result (check the list)')].filter(Boolean).join(', ')}.`,
   },
-  recortesHistorial: { es: 'Los silencios recortados se deshacen desde el Historial: el original quedó en la papelera de PAILA.', en: 'Trimmed silences are undone from History: the original is in the PAILA trash.' },
-  // otros: lo que no es un tema (los archivos que no son música de Espacio, los comprimidos de ZIP/RAR)
-  titulo: {
-    es: (k: string, files: number, otros = 0) => `Para aplicar: ${k} en ${[files && cant(files, 'tema', 'temas'), otros && cant(otros, files ? 'archivo más' : 'archivo', files ? 'archivos más' : 'archivos')].filter(Boolean).join(' y ')}`,
-    en: (k: string, files: number, otros = 0) => `To apply: ${k} in ${[files && cant(files, 'track', 'tracks'), otros && cant(otros, files ? 'more file' : 'file', files ? 'more files' : 'files')].filter(Boolean).join(' and ')}`,
-  },
-  propone: {
-    es: (k: number, files: number) => `**Ordenar propone ${cant(k, 'cambio', 'cambios')}** en ${cant(files, 'tema', 'temas')}: los armó PAILA sola y todavía no elegiste nada.`,
-    en: (k: number, files: number) => `**Organize suggests ${cant(k, 'change', 'changes')}** in ${cant(files, 'track', 'tracks')}: PAILA put them together by itself and you haven't picked anything yet.`,
-  },
   proponeMas: {
-    es: (k: number) => `Aparte, Ordenar propone ${cant(k, 'cambio', 'cambios')} que todavía no elegiste.`,
-    en: (k: number) => `Separately, Organize suggests ${cant(k, 'change', 'changes')} you haven't picked yet.`,
+    es: (k: number) => `Aparte, «Ordenar todo» propone ${cant(k, 'cambio', 'cambios')} que todavía no elegiste.`,
+    en: (k: number) => `Separately, "Organize everything" suggests ${cant(k, 'change', 'changes')} you haven't picked yet.`,
   },
-  revisarEnOrdenar: { es: 'Revisar en Ordenar', en: 'Review in Organize' },
+  revisarEnOrdenar: { es: 'Revisar en «Ordenar todo»', en: 'Review in "Organize everything"' },
   // los restos de las carpetas viejas que no son seguro basura (core/restos-organizar.ts; revisión del 13/12, M2)
   sinTildar: {
     es: (k: number) => `${k === 1 ? 'Quedó 1 archivo' : `Quedaron ${k} archivos`} en las carpetas viejas que no ${k === 1 ? 'es tema' : 'son temas'} (videos, PDF, listas…). Están **sin tildar**: no van a la papelera si no los tildás.`,
@@ -69,39 +60,12 @@ export const T = textos({
   tildarlosTip: { es: 'Pasan a lo que vas a aplicar, para la papelera (se deshace desde el Historial, salvo que los borres definitivo)', en: "They go into what you're going to apply, for the trash (it can be undone from History, unless you delete them for good)" },
   dejarlos: { es: 'Dejarlos donde están', en: 'Leave them where they are' },
   dejarlosTip: { es: 'Los saca de la lista sin tocar ningún archivo', en: 'Removes them from the list without touching any file' },
-  verCuales: { es: 'Ver cuáles', en: 'See which' },
-  aparte: { es: (k: string, files: number) => `Aparte, de otras pantallas: ${k} en ${cant(files, 'tema', 'temas')}`, en: (k: string, files: number) => `Separately, from other screens: ${k} in ${cant(files, 'track', 'tracks')}` },
-  aparteTip: { es: 'No son de Ordenar (volumen parejo, recortes, BPM, copias mejores): el botón «Aplicar» de abajo no los incluye. Se aplican desde acá.', en: 'These are not part of Organize (even volume, trims, BPM, better copies): the "Apply" button below does not include them. Apply them from here.' },
-  aplicarEsos: { es: (k: number) => (k === 1 ? 'Aplicar ese' : `Aplicar esos ${n(k)}`), en: (k: number) => (k === 1 ? 'Apply that one' : `Apply those ${n(k)}`) },
-  descartarEsos: { es: 'Descartar esos', en: 'Discard those' },
-  nadaEscrito: { es: ' · todavía no se escribió nada en los archivos', en: ' · nothing has been written to your files yet' },
-  ocultar: { es: 'Ocultar', en: 'Hide' },
-  verAntes: { es: 'Ver antes y después', en: 'See before and after' },
-  descartarPreg: { es: (k: string) => `¿Descartar lo que ibas a aplicar (${k})?`, en: (k: string) => `Discard what you were going to apply (${k})?` },
-  siDescartar: { es: 'Sí, descartar', en: 'Yes, discard' },
-  no: { es: 'No', en: 'No' },
-  deshacerMenu: { es: 'Deshacer…', en: 'Undo…' },
-  deshacerMenuTip: { es: 'Elegí qué: descartar lo que todavía no aplicaste, o deshacer lo último que PAILA hizo en tus archivos', en: 'Choose what: discard what you haven\'t applied yet, or undo the last thing PAILA did to your files' },
-  queDeshacer: { es: '¿Qué querés deshacer?', en: 'What do you want to undo?' },
-  descartarNoAplicado: { es: (k: string) => `Descartar lo que no aplicaste (${k})`, en: (k: string) => `Discard what you didn't apply (${k})` },
-  deshacerAplicado: { es: (cuando: string) => `Deshacer lo último aplicado (${cuando})`, en: (cuando: string) => `Undo the last thing applied (${cuando})` },
-  descartarTip: { es: 'Tira estos cambios sin tocar ningún archivo', en: 'Throws these changes away without touching any file' },
-  descartarTipOcupado: { es: 'Se están aplicando: esperá a que termine o cancelá', en: 'They are being applied: wait for it to finish, or cancel' },
-  descartar: { es: 'Descartar todo', en: 'Discard all' },
-  noSePueden: { es: (k: string) => `${k} no se ${k === '1' ? 'pudo' : 'pudieron'} hacer`, en: (k: string) => `${k} couldn't be done` },
-  noSePuedenTip: { es: 'Quedan aparte: "Aplicar" ya no los incluye. Abajo dice por qué.', en: 'They are kept apart: "Apply" no longer includes them. The reason is below.' },
   orden: { es: 'Se aplica en este orden, sin que tengas que pensarlo: papelera, nombres y tags, carpetas, tapas.', en: 'It is applied in this order, without you having to think about it: trash, names and tags, folders, covers.' },
-  verPorQue: { es: 'Ver por qué', en: 'See why' },
-  sacarlos: { es: 'Sacarlos', en: 'Remove them' },
   sacarlosTip: { es: 'Los saca de lo que vas a aplicar sin tocar ningún archivo', en: 'Removes them from what you are going to apply without touching any file' },
-  probar: { es: 'Probar de nuevo', en: 'Try again' },
   probarTip: { es: 'Por si ya se arregló lo que pasaba (por ejemplo, conectaste el disco)', en: 'In case what was wrong is fixed now (for example, you connected the drive)' },
   motivo: { es: (k: string, por: string) => `${k} · ${por}`, en: (k: string, por: string) => `${k} · ${por}` },
   aplicarTip: { es: 'Hace todo lo de la lista en tus archivos, en orden (con verificación y deshacer)', en: 'Does everything on the list to your files, in order (with checking and undo)' },
   aplicarBorraTip: { es: 'Hace todo lo de la lista en tus archivos, en orden y con verificación. Lo que borres definitivo no vuelve. Lo demás (tags, nombres, carpetas) se puede deshacer desde el Historial, que te dice cuántos archivos no vuelven.', en: "Does everything on the list to your files, in order and with checking. What you delete for good doesn't come back. The rest (tags, names, folders) can be undone from History, which tells you how many files won't come back." },
-  aplicar: { es: 'Aplicar', en: 'Apply' },
-  borrarDef: { es: (k: number) => `Borrar definitivo ${k === 1 ? 'lo que iba' : `los ${n(k)} que iban`} a la papelera (libera el lugar ya; ${k === 1 ? 'ese archivo no vuelve' : 'esos archivos no vuelven'})`, en: (k: number) => `Delete for good ${k === 1 ? 'what was' : `the ${n(k)} that were`} going to the trash (frees the space now; ${k === 1 ? "that file doesn't" : "those files don't"} come back)` },
-  borrarSinCopia: { es: (k: number) => ` Ojo: ${k === 1 ? '1 no tiene' : `${n(k)} no tienen`} otra copia igual en tu música y no ${k === 1 ? 'vuelve' : 'vuelven'} más.`, en: (k: number) => ` Careful: ${k === 1 ? '1 has' : `${n(k)} have`} no identical copy in your music and won't come back.` },
   borrados: { es: (k: number, b: string) => `${plural(k, 'Se borró', 'Se borraron')} para siempre ${cant(k, 'archivo', 'archivos')} (${b}).`, en: (k: number, b: string) => `${cant(k, 'file was', 'files were')} deleted for good (${b}).` },
   // la lista cambió por atrás entre que se mostró y el Aplicar: esos renglones no se tocaron (core/lista-vista.ts)
   cambiaron: {
@@ -122,32 +86,14 @@ export const T = textos({
     es: (k: number, b: string, d: string) => `Respaldo: de ${cant(k, 'archivo', 'archivos')}, PAILA guarda solo lo que cambia (unos ${b}) en ${d}. Con eso, deshacer deja cada archivo idéntico a como estaba.`,
     en: (k: number, b: string, d: string) => `Backup: for ${cant(k, 'file', 'files')}, PAILA saves only what changes (about ${b}) in ${d}. With that, undo puts every file back exactly as it was.`,
   },
-  aplicarPreg: {
-    es: (c: number, f: number, otros = 0) => `¿Aplicar ${cant(c, 'cambio', 'cambios')} en ${[f && cant(f, 'tema', 'temas'), otros && cant(otros, f ? 'archivo más' : 'archivo', f ? 'archivos más' : 'archivos')].filter(Boolean).join(' y ')}?`,
-    en: (c: number, f: number, otros = 0) => `Apply ${cant(c, 'change', 'changes')} to ${[f && cant(f, 'track', 'tracks'), otros && cant(otros, f ? 'more file' : 'file', f ? 'more files' : 'files')].filter(Boolean).join(' and ')}?`,
-  },
-  // l: los archivos que no son música (Espacio); z: los comprimidos ya abiertos (ZIP/RAR)
-  partes: {
-    es: (p: number, t: number, m: number, c: number, r = 0, l = 0, z = 0) => [p && `${cant(p, 'tema', 'temas')} a la papelera`, l && `${cant(l, 'archivo que no es música', 'archivos que no son música')} a la papelera`, z && `${cant(z, 'comprimido ya abierto', 'comprimidos ya abiertos')} a la papelera`, t && cant(t, 'cambio de nombre o tags', 'cambios de nombre o tags'), m && `${cant(m, 'tema cambia', 'temas cambian')} de lugar`, c && cant(c, 'tapa', 'tapas'), r && cant(r, 'copia mejor', 'copias mejores')].filter(Boolean).join(' · '),
-    en: (p: number, t: number, m: number, c: number, r = 0, l = 0, z = 0) => [p && `${cant(p, 'track', 'tracks')} to the trash`, l && `${cant(l, "file that isn't music", "files that aren't music")} to the trash`, z && `${cant(z, 'already opened archive', 'already opened archives')} to the trash`, t && cant(t, 'name or tag change', 'name or tag changes'), m && `${cant(m, 'track moves', 'tracks move')}`, c && cant(c, 'cover', 'covers'), r && cant(r, 'better copy', 'better copies')].filter(Boolean).join(' · '),
-  },
   ultimo: { es: (que: string) => `Lo último: **${que}**`, en: (que: string) => `The last thing: **${que}**` },
-  listo: { es: (que: string) => `Listo: **${que}**`, en: (que: string) => `Done: **${que}**` },
   hoy: { es: (h: string) => `hoy a las ${h}`, en: (h: string) => `today at ${h}` },
   ayer: { es: (h: string) => `ayer a las ${h}`, en: (h: string) => `yesterday at ${h}` },
   otroDia: { es: (d: string, h: string) => `el ${d} a las ${h}`, en: (d: string, h: string) => `on ${d} at ${h}` },
-  deshacerTip: { es: 'Lo último que PAILA hizo en tus archivos, de cualquier tipo. Lo de antes se deshace desde el Historial.', en: 'The last thing PAILA did to your files, of any kind. Anything earlier is undone from History.' },
   seRestauraron: { es: (k: number) => `${plural(k, 'Se restauró', 'Se restauraron')} ${cant(k, 'tema', 'temas')}.`, en: (k: number) => `${cant(k, 'track was', 'tracks were')} restored.` },
   seDeshizo: { es: (k: number) => `Listo, se deshizo (${cant(k, 'tema', 'temas')}).`, en: (k: number) => `Done, it was undone (${cant(k, 'track', 'tracks')}).` },
-  ocultarTip: { es: 'Saca este botón. Lo podés deshacer igual desde el Historial.', en: 'Removes this button. You can still undo it from History.' },
+  // deshacer un Aplicar cuenta cambios, como su botón («Deshacer los 154»), y lo dice el registro (core/history-cuenta.ts)
+  seDeshicieron: { es: (k: number) => `Listo, ${plural(k, 'se deshizo', 'se deshicieron')} ${cant(k, 'cambio', 'cambios')}.`, en: (k: number) => `Done, ${cant(k, 'change was', 'changes were')} undone.` },
   pausa: { es: 'El análisis se pausa solo mientras se aplican los cambios y sigue después.', en: 'The analysis pauses by itself while the changes are applied, and carries on afterwards.' },
   unidadCambios: { es: 'cambios', en: 'changes' }, // el avance cuenta cambios: un tema puede tener varios
-  cancelar: { es: 'Cancelar', en: 'Cancel' },
-  // si se cancela un Aplicar con «Borrar definitivo» tildado no se borra nada (core/aplicar-borrar.ts): antes decía «menos lo que borres definitivo»
-  avanceNota: { es: 'Cada archivo se escribe primero en una copia aparte, se verifica (el sonido tiene que quedar idéntico) y recién ahí reemplaza al original. Si cancelás, lo ya aplicado queda aplicado y se puede deshacer; no se borra nada para siempre.', en: "Each file is first written to a separate copy, checked (the sound has to stay identical) and only then replaces the original. If you cancel, what was already applied stays applied and can be undone; nothing is deleted for good." },
-  colArchivo: { es: 'Archivo', en: 'File' },
-  colCampo: { es: 'Campo', en: 'Field' },
-  colAntes: { es: 'Antes', en: 'Before' },
-  colDespues: { es: 'Después', en: 'After' },
-  masCambios: { es: (k: string) => `… y ${k} ${k === '1' ? 'cambio' : 'cambios'} más.`, en: (k: string) => `… and ${k} more ${k === '1' ? 'change' : 'changes'}.` },
 })

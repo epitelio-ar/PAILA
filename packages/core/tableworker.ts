@@ -10,7 +10,7 @@ const index = new TrackIndex()
 
 parentPort!.on('message', (m: TableRequest) => {
   try {
-    const result = m.op === 'load' ? index.load(db) : m.op === 'query' ? index.view(m.q, m.from) : index.rows(m.ids)
+    const result = m.op === 'load' ? index.load(db) : m.op === 'query' ? index.view(m.q, m.from) : m.op === 'discos' ? index.discos() : m.op === 'artistas' ? index.artistas() : m.op === 'pagina' ? index.pagina(m.p) : index.rows(m.ids)
     parentPort!.postMessage({ seq: m.seq, ok: true, result })
   } catch (e) {
     parentPort!.postMessage({ seq: m.seq, ok: false, error: (e as Error).message })

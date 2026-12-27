@@ -14,6 +14,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import { alServidor, contexto, correr } from './napia-hora'
+import { esElCorrido } from './corrido.mjs'
 
 /** 50 temas distintos que tienen cientos de copias en Soulseek a cualquier hora; cada tanda usa 25 o 50, empezando en otro lugar. */
 export const CONTROLES: [string, string][] = [
@@ -173,7 +174,7 @@ function informe(carpeta: string) {
 }
 
 // solo cuando se lo corre (no cuando un test importa las funciones)
-const [modo, carpeta, exe, extra] = /napia-ritmo/.test(process.argv[1] ?? '') ? process.argv.slice(2) : []
+const [modo, carpeta, exe, extra] = esElCorrido(import.meta.filename, 'napia-ritmo.ts') ? process.argv.slice(2) : []
 if (modo === 'serie') await serie(carpeta, exe, (extra ?? '40,20,10,0').split(','), 1)
 else if (modo === 'programar') await programar(carpeta, exe, extra)
 else if (modo === 'informe') informe(carpeta)

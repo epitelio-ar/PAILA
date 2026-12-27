@@ -1,7 +1,9 @@
 // IPC de la biblioteca: carpetas, escaneo, tabla de temas, análisis, reproductor.
+import fs from 'node:fs'
 import path from 'node:path'
-import { dialog, shell } from 'electron'
+import { app, dialog, shell } from 'electron'
 import { pedido } from '../pedidos'
+import type { PedidoPagina } from '@paila/shared/discos'
 import { TRACK_FIELDS, type AppState, type CollectionKind, type Intensity, type TrackExtras } from '@paila/shared/types'
 import { BIG_LIBRARY, type TableQuery } from '@paila/shared/tableview'
 import { DJ_TOOLS_OFFERED, DJ_TOOLS_SETTING, LEGACY_USE_PROFILE, USE_PROFILE_ASKED, djOfferReasons, resolveDjTools } from '@paila/shared/profile'
@@ -17,10 +19,13 @@ import { labelOf, serialOf } from '@paila/core/volumes'
 import { audioUrl, coverThumb, spectrogram, waveform } from '../media'
 import type { Ctx } from '../context'
 import { fueraDeLaPrueba } from '@paila/core/prueba'
+import { carpetaDe } from '@paila/shared/appdata'
+import { fraseDe } from '@paila/core/causas'
 import { textos } from '@paila/shared/idioma'
 
 const T = textos({
   sinFfmpeg: { es: 'No se encontró ffmpeg/ffprobe. Reinstalá PAILA.', en: "Couldn't find ffmpeg/ffprobe. Reinstall PAILA." },
+  noCrea: { es: (p: string, m: string) => `No se pudo crear la carpeta ${p}: ${m}. Elegí una carpeta con el botón de arriba.`, en: (p: string, m: string) => `Couldn't create the folder ${p}: ${m}. Choose a folder with the button above.` },
   elegiCarpeta: { es: 'Elegí la carpeta de tu música', en: 'Choose your music folder' },
   soloPrueba: { es: 'En la prueba se usa solo la música de la prueba: esa carpeta queda afuera.', en: 'In the test only the test music is used: that folder stays out.' },
   ocupada: { es: (what: string) => `No se puede escanear ahora: PAILA está ${what}. Esperá a que termine.`, en: (what: string) => `Can't scan right now: PAILA is ${what}. Wait for it to finish.` },
@@ -39,6 +44,13 @@ export function registerLibrary(c: Ctx) {
   pedido('pickFolder', async () => {
     const r = await dialog.showOpenDialog(c.win()!, { title: T.elegiCarpeta, properties: ['openDirectory'] })
     return r.canceled ? null : r.filePaths[0]
+  })
+  // Música\PAILA y no Música entera: NAPIA baja en Música\NAPIA, y lo que llega no puede estar ya adentro de la biblioteca (la
+  // Bandeja lo compararía consigo mismo). En la prueba con personas, adentro de la suya: la de verdad queda afuera.
+  pedido('carpetaNueva', () => {
+    const p = process.env.PAILA_PRUEBA ? path.join(process.env.PAILA_PRUEBA, 'Música') : path.join(carpetaDe(app, 'music'), 'PAILA')
+    try { fs.mkdirSync(p, { recursive: true }) } catch (e) { throw new Error(T.noCrea(p, fraseDe(e)), { cause: e }) }
+    return p
   })
   pedido('analyzeFolder', async (_e, p: string) => {
     const [res, label] = await Promise.all([analyzeFolder(p), labelOf(p)])
@@ -60,6 +72,9 @@ export function registerLibrary(c: Ctx) {
   })
   pedido('table:query', (_e, q: TableQuery, from: number) => c.table.query(q, from))
   pedido('table:rows', (_e, ids: number[]) => c.table.rows(ids))
+  pedido('table:discos', () => c.table.discos())
+  pedido('table:artistas', () => c.table.artistas())
+  pedido('table:pagina', (_e, p: PedidoPagina) => c.table.pagina(p))
 
   pedido('scan:start', async () => {
     // antes de mirar los discos: si volvió uno con algo a medias, se termina primero (así el escaneo no lo ve a medio mover)

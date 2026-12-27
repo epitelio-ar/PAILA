@@ -37,7 +37,9 @@ export type DiscogsKeyInput = { key: string; secret: string } | { token: string 
 export type NameSource = 'musicbrainz' | 'deezer' | 'discogs' | 'acoustid' | 'audd'
 export interface NamesStatus {
   /** Temas con artista y título, artistas distintos y temas sin nombre con huella acústica. */
-  tracks: number; artists: number; unnamed: number
+  tracks: number; artists: number; unnamed: number; /** Sin artista o sin título: los que se preguntan por cómo suenan. */ reconocer: number
+  /** Temas a los que les falta alguna búsqueda (un tema puede necesitar varias: `left`). El mismo número que dice el Inicio. */
+  temas: number
   /** Pedidos que faltan por fuente (0 si la fuente no se usa). */
   left: Record<NameSource, number>
   /** Pedidos ya hechos (bien y con error) por fuente. */

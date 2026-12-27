@@ -4,6 +4,7 @@ import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlit
 import { MIGRATIONS } from './migrations'
 import { backupAntesDeActualizar } from './backup'
 import { textos } from '@paila/shared/idioma'
+import { deEstaVersion } from './fecha-archivo'
 
 /** El aviso de una base de una PAILA más nueva (revisión del 13/12, M3). */
 export const TB = textos({
@@ -35,7 +36,7 @@ export const temaEnPaila = (fileCol: string) => `NOT EXISTS (SELECT 1 FROM files
  * ¿La huella del sonido guardada (`analysis.audio_md5`) sigue valiendo para el archivo como está hoy? Solo si el tamaño y la
  * fecha son los mismos que cuando se sacó. `huellaVigente('a', 'f')` = analysis `a` del tema `f`.
  */
-export const huellaVigente = (a: string, f: string) => `${a}.audio_size = ${f}.size AND ABS(${a}.audio_mtime - ${f}.mtime) < 1`
+export const huellaVigente = (a: string, f: string) => deEstaVersion(a, f, 'audio_')
 
 /** ¿Los dos temas son la misma grabación? Solo si los dos tienen la huella del sonido vigente y es la misma. Sin huella, no se sabe: no. */
 export function mismaGrabacion(db: Db, id: number, otro: number): boolean {

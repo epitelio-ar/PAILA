@@ -6,7 +6,7 @@ import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { openDb, transaction, visible, type Db } from '@paila/core/db'
 import { insights } from '@paila/core/insights'
-import { ANALYSIS_COUNT, ANALYSIS_VERSION, MISSING_PRINTS, pendingPrints } from '@paila/core/queue'
+import { ANALYSIS_COUNT, ANALYSIS_VERSION, MISSING_PRINTS, PENDING, pendingPrints } from '@paila/core/queue'
 import { DJ_VERSION, MISSING_QUALITY, QUALITY_VERSION, pendingQuality } from '@paila/core/reanalysis'
 import { MISSING_PRECISE, PRECISE_VERSION, pendingPrecise } from '@paila/core/precise'
 import { MISSING_SILENCE, pendingSilence } from '@paila/core/silencepass'
@@ -48,7 +48,10 @@ function before(db: Db) {
   const since = new Date(Date.now() - 5 * 60_000).toISOString()
   return {
     total: one<{ n: number }>(`SELECT COUNT(*) n FROM files f WHERE f.error IS NULL AND f.kind != 'produccion' AND ${visible('f')}`).n,
-    done: one<{ n: number }>(`SELECT COUNT(*) n FROM analysis a JOIN files f ON f.id = a.file_id WHERE f.kind != 'produccion' AND ${visible('f')} AND a.version >= ?`, ANALYSIS_VERSION).n,
+    // hechos = los que la cola del análisis ya no tiene (core/queue.ts, `VIGENTE`): hasta la 1.2.0 alcanzaba con la versión, y el
+    // resumen daba por hechos temas que la cola iba a escuchar de nuevo
+    done: one<{ n: number }>(`SELECT COUNT(*) n FROM files f WHERE f.error IS NULL AND f.kind != 'produccion' AND ${visible('f')}`).n
+      - one<{ n: number }>(`SELECT COUNT(*) n FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE f.kind != 'produccion' AND ${PENDING}`, ANALYSIS_VERSION).n,
     recentN: one<{ n: number }>(`SELECT COUNT(*) n FROM analysis a JOIN files f ON f.id = a.file_id WHERE f.kind != 'produccion' AND ${visible('f')} AND a.analyzed_at > ?`, since).n,
     prints: pendingPrints(db),
   }

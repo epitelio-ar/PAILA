@@ -7,6 +7,7 @@ import { parseKey, keyMatch } from './analysis/bench'
 import type { AnalysisRunner } from './analysis/pool'
 import type { Slots } from './analysis/slots'
 import { transaction, visible, type Db } from './db'
+import { deEstaVersion } from './fecha-archivo'
 import { toAbs } from './files'
 import type { Library } from './library'
 import { deezerBpm, deezerVerdict } from './online/deezerbpm'
@@ -34,7 +35,7 @@ export interface SecondOpinion { dz: Deezer; cache: OnlineCache }
  * análisis, ?2 de BPM y tono, ?3 de la pasada precisa. Lo usa también core/insights.ts.
  */
 export const MISSING_PRECISE = `f.kind = 'musica' AND f.error IS NULL AND a.error IS NULL AND a.version >= ?1 AND a.bpm IS NOT NULL
-  AND COALESCE(a.dj_v, 1) >= ?2 AND COALESCE(a.precise_v, 0) < ?3 AND a.src_size = f.size AND a.src_mtime = f.mtime`
+  AND COALESCE(a.dj_v, 1) >= ?2 AND COALESCE(a.precise_v, 0) < ?3 AND ${deEstaVersion('a', 'f', 'src_')}`
 
 export function pendingPrecise(db: Db): number {
   return (db.prepare(`SELECT COUNT(*) AS n FROM files f JOIN ${ANALYSIS_COUNT} ON a.file_id = f.id WHERE ${visible('f')} AND ${MISSING_PRECISE}`)

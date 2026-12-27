@@ -20,12 +20,11 @@ describe('la ⓘ de la onda de cerca', () => {
   })
 })
 
-describe('la cola vacía', () => {
-  it('los atajos se leen como teclas, sin nada en negrita que parezca un botón', () => {
+describe('la cola', () => {
+  it('cómo se suman temas, con los atajos como teclas, está en la ayuda de «Después» y no ocupando la pantalla', () => {
     const nada = () => {}
-    const html = renderToStaticMarkup(<PlayerQueue inline q={emptyQ} info={new Map()} follow="vista" label="" onFollow={nada} onJump={nada} onRemove={nada} onClear={nada} onClose={nada} onMove={nada} onDrop={nada} />)
-    const vacia = /<p class="muted small">(Vacía\..*?)<\/p>/.exec(html)![1]
-    expect(vacia).toMatch(/la tecla E .*Mayús \+ E/)
-    expect(vacia).not.toContain('<')
+    const html = renderToStaticMarkup(<PlayerQueue inline q={emptyQ} info={new Map()} follow="vista" label="" onFollow={nada} onJump={nada} onRemove={nada} onSkip={nada} onClear={nada} onClose={nada} onMove={nada} onDrop={nada} />)
+    expect(html).toMatch(/Después[^]*Para sumar temas a la cola[^<]*la tecla E [^<]*Mayús \+ E/)
+    expect(html.replace(/<[^>]*>/g, '')).not.toContain('Para sumar temas')
   })
 })

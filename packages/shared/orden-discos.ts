@@ -5,13 +5,9 @@
 // Sin React y sin la base: lo usan la interfaz y el proceso principal (bibliotecas grandes, core/tableindex.ts).
 import type { Track } from './types'
 import { display, fileName, folder } from './trackinfo'
-import { claveArtista, plano, sinEdicion } from './claves-disco'
+import { albumDisc, claveArtista, claveSalida, masComun, plano, recordar, sinEdicion, sinReedicion } from './claves-disco'
 
-/** "Lobo suelto (CD 2)", "Estadio 2001, CD1", "Live Era Disc 2": el álbum sin el número de disco, y el número. */
-export function albumDisc(album: string): { base: string; disc: number | null } {
-  const m = album.match(/^(.*?)[\s,.\-–:]*[([]?\s*(?:cd|dis[ck]o?|disc)\s*0*(\d{1,2})\s*[)\]]?\s*$/i)
-  return m && m[1].trim() ? { base: m[1].trim(), disc: Number(m[2]) } : { base: album.trim(), disc: null }
-}
+export { albumDisc }
 
 /** La carpeta del disco: "Disco/CD2" o "Disco/Volumen 2" es parte de "Disco" (un álbum doble). */
 export const discParent = (dir: string) => dir.replace(/\/(?:cd|dis[ck]o?|vol(?:umen|ume)?\.?)\s*0*\d{1,2}(?:\s*[-–].*)?$/i, '')
@@ -49,19 +45,27 @@ const collator = new Intl.Collator('es', { numeric: true })
 
 /** Un tema dentro de su disco, para ordenar: número de disco y de pista, y el nombre del archivo si no hay número. */
 export interface EnDisco { rel: string; track: string | null; album: string | null }
-const lugarDe = (t: EnDisco) => {
-  const archivo = t.rel.slice(t.rel.lastIndexOf('/') + 1)
+/** Su CD (el del número de pista, el del álbum o el de la carpeta: «Vivo/CD2», «Vivo, CD2»; 1 si nadie lo dice) y su pista. */
+export function lugarDeTema(t: EnDisco): { disc: number; n: number | null; archivo: string } {
+  const partes = t.rel.split('/'), archivo = partes.pop()!, carpeta = partes.pop()
   const l = lugarEnDisco(t.track, archivo)
-  return { disc: l?.disc ?? (t.album ? albumDisc(t.album).disc : null) ?? discOf(t.rel) ?? 1, n: l?.n ?? Number.MAX_SAFE_INTEGER, archivo }
+  return { disc: l?.disc ?? (t.album ? albumDisc(t.album).disc : null) ?? discOf(t.rel) ?? (carpeta ? albumDisc(carpeta).disc : null) ?? 1, n: l?.n ?? null, archivo }
 }
 /** Ordena los temas de un mismo disco: CD 1 antes que CD 2, por número de pista (también «2-05», «A1» o el del nombre del archivo). */
 export function compararEnDisco(a: EnDisco, b: EnDisco): number {
-  const x = lugarDe(a), y = lugarDe(b)
-  return x.disc - y.disc || x.n - y.n || collator.compare(x.archivo, y.archivo)
+  const x = lugarDeTema(a), y = lugarDeTema(b), ultimo = Number.MAX_SAFE_INTEGER
+  return x.disc - y.disc || (x.n ?? ultimo) - (y.n ?? ultimo) || collator.compare(x.archivo, y.archivo)
 }
 
-/** El disco para comparar: sin «(CD 2)», sin la edición («(2022 Mix)», «(Super Deluxe)»), sin mayúsculas ni tildes. */
-export const claveDisco = (album: string) => plano(sinEdicion(albumDisc(album).base))
+/** Los temas de un disco en su orden. `cds`: el CD de los que no lo dicen bien (shared/discos.ts). */
+export function enOrdenDeDisco<T extends EnDisco & { id: number }>(temas: readonly T[], cds?: ReadonlyMap<number, number>): { temas: T[]; cds: number[] } {
+  const cd = new Map(temas.map((t) => [t, cds?.get(t.id) ?? lugarDeTema(t).disc]))
+  const orden = [...temas].sort((a, b) => cd.get(a)! - cd.get(b)! || compararEnDisco(a, b))
+  return { temas: orden, cds: orden.map((t) => cd.get(t)!) }
+}
+
+/** El disco para ordenar: sin «(CD 2)», sin la edición («(2022 Mix)», «(Super Deluxe)»), sin mayúsculas ni tildes. */
+export const claveDisco = recordar((album) => plano(sinEdicion(albumDisc(album).base)))
 const cmpTexto = (a: string, b: string) => (a === b ? 0 : !a ? 1 : !b ? -1 : collator.compare(a, b))
 
 /** Lo que define el lugar de un tema en el orden de los discos. */
@@ -79,7 +83,7 @@ export function ordenDeDiscos(tracks: readonly Track[]): Track[] {
   for (const t of tracks) {
     const ad = t.album?.trim() ? albumDisc(t.album) : null
     const carpeta = discParent(folder(t))
-    const disco = ad ? plano(sinEdicion(ad.base)) : ''
+    const disco = ad ? claveDisco(t.album!) : ''
     base.set(t, { disco, carpeta, disc: ad?.disc ?? discOf(t.rel) })
     if (!disco) continue
     const k = `${carpeta}\u0000${disco}`
@@ -88,11 +92,11 @@ export function ordenDeDiscos(tracks: readonly Track[]): Track[] {
   }
   const artistaDe = new Map<Track, string>(), anioDe = new Map<Track, string>()
   for (const g of grupos.values()) {
-    const anio = masComun(g.map((t) => (t.year ?? '').trim().slice(0, 4)), true) // un tema con otro año (una reedición) no se separa del disco; empatados, el primero (Revolver: 7 de 1966 y 7 de 2009)
+    const anio = masComun(g.map((t) => (t.year ?? '').trim().slice(0, 4)), true) ?? '' // un tema con otro año (una reedición) no se separa del disco; empatados, el primero (Revolver: 7 de 1966 y 7 de 2009)
     for (const t of g) anioDe.set(t, anio)
     const delAlbum = masComun(g.map((t) => claveArtista(t.albumArtist)))
     const artistas = new Set(g.map((t) => claveArtista(display(t).artist)).filter(Boolean))
-    const a = delAlbum || (artistas.size > Math.max(2, g.length / 2) ? '' : masComun(g.map((t) => claveArtista(display(t).artist))))
+    const a = delAlbum || (artistas.size > Math.max(2, g.length / 2) ? '' : masComun(g.map((t) => claveArtista(display(t).artist))) ?? '')
     for (const t of g) artistaDe.set(t, a)
   }
   const lugares: Lugar[] = tracks.map((t) => {
@@ -116,14 +120,6 @@ export function ordenDeDiscos(tracks: readonly Track[]): Track[] {
   return idx.map((i) => tracks[i])
 }
 
-/** El valor que más se repite; con `menor`, entre los empatados el menor (el año de la edición original). */
-function masComun(xs: string[], menor = false): string {
-  const c = new Map<string, number>()
-  let mejor = '', max = 0
-  for (const x of xs) if (x) { const n = (c.get(x) ?? 0) + 1; c.set(x, n); if (n > max || (menor && n === max && x < mejor)) { max = n; mejor = x } }
-  return mejor
-}
-
 // ── El filtro exacto de un disco o de un artista ──────────────────────────────────────────────────────────────────────
 
 /** Lo que va entre comillas: sin comillas adentro (un disco con comillas en el nombre se busca igual, sin ellas). */
@@ -131,7 +127,7 @@ const entre = (s: string) => `"${s.replace(/"/g, ' ').replace(/\s+/g, ' ').trim(
 
 /** La búsqueda que muestra solo ese disco (y, si se sabe, solo el de ese artista: hay muchos «Grandes éxitos»). */
 export const busquedaDeDisco = (disco: string, artista?: string | null, en = false) =>
-  `${en ? 'album' : 'disco'}:${entre(sinEdicion(albumDisc(disco).base))}${artista?.trim() ? ` ${en ? 'artist' : 'artista'}:${entre(artista)}` : ''}`
+  `${en ? 'album' : 'disco'}:${entre(sinReedicion(albumDisc(disco).base))}${artista?.trim() ? ` ${en ? 'artist' : 'artista'}:${entre(artista)}` : ''}`
 
 /** La búsqueda que muestra solo los temas de ese artista (como artista del tema o del disco). */
 export const busquedaDeArtista = (artista: string, en = false) => `${en ? 'artist' : 'artista'}:${entre(artista)}`
@@ -141,10 +137,22 @@ export const busquedaDeArtista = (artista: string, en = false) => `${en ? 'artis
  * tres. Solo parte por «feat./ft./featuring» y por comas: «&», «y» o «x» suelen ser parte del nombre («Simon & Garfunkel»). Un
  * crédito sin nada de eso es un solo artista. (Ir al artista desde el menú de un tema llevaba al crédito entero: prueba del 16/12.)
  */
-export function artistasDelCredito(credito: string | null | undefined): string[] {
-  const partes = (credito ?? '').split(/\s*(?:,|\(?\b(?:feat|ft|featuring)\b\.?)\s*/i).map((x) => x.replace(/[()]/g, '').trim()).filter(Boolean)
+export const artistasDelCredito = (credito: string | null | undefined): readonly string[] => (credito ? delCredito(credito) : [])
+const FEAT = /\s*\(?\b(?:feat|ft|featuring)\b\.?\s*/i
+const partirCredito = (s: string, por: RegExp) => s.split(por).map((x) => x.replace(/[()]/g, '').trim()).filter(Boolean)
+const delCredito = recordar((credito) => {
+  const partes = partirCredito(credito, FEAT).flatMap((x) => partirCredito(x, /\s*,\s*/))
   return [...new Map(partes.map((x) => [claveArtista(x), x])).values()]
-}
+})
+/** Lo mismo, sin partir las comas: «Earth, Wind & Fire feat. Luvli» → Earth, Wind & Fire y Luvli (cuáles son nombre: discos.ts, artistasDe). */
+export const invitadosDelCredito = recordar((credito) => partirCredito(credito, FEAT))
+/** Las claves con las que se encuentra un crédito: entero, sin partir las comas y cada uno de los que figuran. */
+const clavesDelCredito = recordar((credito) => new Set([credito, ...invitadosDelCredito(credito), ...delCredito(credito)].map(claveArtista)))
+/** Los artistas que dice un tema: el suyo, el del disco y el que se ve (puede salir del nombre del archivo). */
+type ConArtista = Pick<Track, 'rel' | 'artist' | 'albumArtist' | 'title'>
+export const creditosDe = (t: ConArtista): string[] => [...new Set([t.artist, t.albumArtist, display(t as Track).artist])].filter((a): a is string => !!a?.trim())
+/** Todas las claves de artista de un tema: de quiénes es. */
+export const clavesDe = (t: ConArtista): Set<string> => new Set(creditosDe(t).flatMap((a) => [...clavesDelCredito(a)]))
 
 export interface Exactos { disco: string | null; artista: string | null; resto: string }
 
@@ -152,16 +160,11 @@ export interface Exactos { disco: string | null; artista: string | null; resto: 
 export function filtrosExactos(q: string): Exactos {
   let disco: string | null = null, artista: string | null = null
   const resto = q.replace(/(?:^|\s)(disco|album|álbum|artista|artist):"([^"]*)"?/gi, (_m, k: string, v: string) => {
-    if (/^(?:disco|album|álbum)$/i.test(k)) disco = claveDisco(v); else artista = claveArtista(v)
+    if (/^(?:disco|album|álbum)$/i.test(k)) disco = claveSalida(v); else artista = claveArtista(v)
     return ' '
   })
   return { disco, artista, resto: resto.trim() }
 }
 
-/** ¿El tema es de ese disco / de ese artista? (sin mayúsculas ni tildes; el disco sin «(CD 2)» ni la edición; el artista sin «The», o uno de su crédito) */
-export function cumpleExactos(t: Track, e: Exactos): boolean {
-  if (e.disco != null && (!t.album || claveDisco(t.album) !== e.disco)) return false
-  // el artista del tema o del disco, o uno de los que figuran en el crédito («Aaron Smith feat. Luvli» es de Aaron Smith y de Luvli)
-  if (e.artista != null && ![t.artist, t.albumArtist, display(t).artist].some((a) => a && (claveArtista(a) === e.artista || artistasDelCredito(a).some((x) => claveArtista(x) === e.artista)))) return false
-  return true
-}
+/** ¿El tema es de ese artista? (sin mayúsculas, tildes ni «The»; el del tema o del disco, o uno de los que figuran en el crédito: «Aaron Smith feat. Luvli») */
+export const esDelArtista = (t: ConArtista, clave: string) => creditosDe(t).some((a) => clavesDelCredito(a).has(clave))

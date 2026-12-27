@@ -33,6 +33,6 @@ describe('la tabla de «Para aplicar»', () => {
     const fila = fs.readFileSync('apps/paila/ui/src/ChangesFila.tsx', 'utf8')
     expect(fila).toMatch(/<Tapa id=\{p\.fileId\}/)
     expect(fila).toMatch(/<TapaNueva id=\{p\.id\} \/>/)
-    expect(fs.readFileSync('apps/paila/ui/src/ChangesBar.tsx', 'utf8')).toMatch(/onDejar=\{\(\) => descartar\(\[p\]\)\}/)
+    expect(fs.readFileSync('apps/paila/ui/src/AplicarAntes.tsx', 'utf8')).toMatch(/onDejar=\{\(\) => p\.onDescartar\(\[x\]\)\}/) // apretado, en tests/barra-aplica-lo-que-dice.test.tsx
   })
 })

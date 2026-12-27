@@ -118,7 +118,7 @@ export function parseCsv(text: string): ParsedList {
   const ms = di >= 0 && /ms/.test(head[di])
   // la copia que ya tenés (el CSV para NAPIA de la lista «Faltan o suenan mal», listexport.napiaCsv)
   const ci = (k: keyof typeof COPIA_COLS) => head.indexOf(COPIA_COLS[k].toLowerCase())
-  const ni = ci('nota'), ki = ci('kbps'), qi = ci('que'), mi = ci('marcas'), ri = ci('recortes'), li = ci('lufs'), di2 = ci('id'), oi = head.indexOf(OTRA_VERSION_COL.toLowerCase())
+  const ni = ci('nota'), ki = ci('kbps'), qi = ci('que'), mi = ci('marcas'), ri = ci('recortes'), li = ci('lufs'), di2 = ci('id'), ci2 = ci('canales'), pi = ci('parecido'), oi = head.indexOf(OTRA_VERSION_COL.toLowerCase())
   const numero = (r: string[], i: number) => { const v = i >= 0 ? (r[i] ?? '').trim() : ''; return v && Number.isFinite(Number(v)) ? Number(v) : null }
   const tengo = (r: string[], duracion: number | null): CopiaTuya | null => {
     const nota = ni >= 0 ? (r[ni] ?? '').trim().toUpperCase() : ''
@@ -127,6 +127,7 @@ export function parseCsv(text: string): ParsedList {
     return {
       nota, kbps: kbps && kbps > 0 ? kbps : null, que: qi >= 0 ? (r[qi] ?? '').trim() || null : null,
       marcas: mi >= 0 ? (r[mi] ?? '').split(/[\s,]+/).filter(Boolean) : [], recortes: numero(r, ri), lufs: numero(r, li), duracion, id: numero(r, di2),
+      canales: numero(r, ci2), parecido: numero(r, pi),
     }
   }
   const from = head.includes('track uri') ? 'Exportify' : head.includes('parent genres') || head.includes('song preview') ? 'Chosic' : head.includes('playlist name') || head.some((h) => h.startsWith('spotify - ')) ? 'TuneMyMusic'

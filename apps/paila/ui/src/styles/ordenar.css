@@ -94,6 +94,9 @@
 .ord-arbol-n { font-weight: 400; color: var(--texto-tenue); margin-left: 6px; }
 .ord-hoja { font-size: 12.5px; color: var(--texto-tenue); margin-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ord-por-tipo { gap: var(--sp-3); flex-wrap: wrap; }
+/* lo de internet para mirar de a uno, aparte de lo que se tilda junto (ordenarTildar.ts) */
+.ord-mirar { margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--borde); }
+.ord-tema-fila .link { font-weight: 400; }
 /* el nombre del archivo armado con piezas (PiezasNombre.tsx) */
 .piezas { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-2) 0; }
 .piezas-fila { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
@@ -102,3 +105,8 @@
 .pieza-izq { transform: rotate(180deg); }
 .pieza-fija { width: 12px; text-align: center; color: var(--texto-suave); }
 .pieza-ejemplo { word-break: break-all; }
+
+/* historieta: las cajas de Ordenar, viñetas como las demás; con el borde fino se perdían contra el fondo liso (27/12) */
+[data-estilo="historieta"] :is(.ord-opcion, .ord-panel, .ord-grupo, .ord-arbol) { border: 2.5px solid var(--tinta); border-radius: 8px; box-shadow: var(--sombra-dura); }
+[data-estilo="historieta"] .ord-opcion:is(:hover, :focus-visible) { border-color: var(--acento); }
+[data-estilo="historieta"] .ord-opcion.ord-hoy { border-color: var(--ok); }

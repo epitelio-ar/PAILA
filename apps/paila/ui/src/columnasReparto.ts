@@ -39,7 +39,7 @@ export const INTOCABLE = 100
 /** Prioridad de cada columna (más alta = queda más). Artista y Título no se esconden nunca. */
 export const PRIORIDAD: Record<string, number> = {
   title: 101, artist: 100, grade: 80, bpm: 76, camelot: 75, kbps: 70, format: 66, album: 62, year: 58, grid: 54,
-  energy: 46, genre: 44, duration: 40, sampleRate: 36, size: 32, folder: 28,
+  duration: 60, energy: 46, genre: 44, sampleRate: 36, size: 32, folder: 28,
 }
 /** Una columna agregada a mano pasa adelante de las de fábrica: si no, tildarla no mostraría nada. */
 export const PRIORIDAD_A_MANO = 90

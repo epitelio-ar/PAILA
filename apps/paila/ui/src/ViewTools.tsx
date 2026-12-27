@@ -1,9 +1,9 @@
-// Herramientas de la tabla: "Guardar vista" y "A Excel" en la cabecera de la biblioteca, y la lista de vistas guardadas de la
+// Herramientas de la tabla: «Guardar vista» y «A Excel», del «⋯» de Temas, y la lista de vistas guardadas de la
 // barra lateral (volver a una, renombrarla o borrarla). Ver hooks/useSavedViews.ts y core/views.ts.
 import { useState } from 'react'
 import type { SavedView } from '@paila/shared/types'
 import type { SortKey } from '@paila/shared/trackinfo'
-import { Boton, Info } from '@paila/diseno'
+import { alDobleClic, Boton } from '@paila/diseno'
 import { textos, cant } from '@paila/shared/idioma'
 import { Icon } from './icons'
 import { COLUMNS } from './TrackTable'
@@ -22,11 +22,7 @@ const T = textos({
   guardada: { es: (nombre: string) => `Vista «${nombre}» guardada: está en la barra lateral`, en: (nombre: string) => `View «${nombre}» saved: it's in the sidebar` },
   nombreVista: { es: 'Nombre de la vista', en: 'View name' },
   guardar: { es: 'Guardar', en: 'Save' },
-  cancelar: { es: 'Cancelar', en: 'Cancel' },
-  guardarTip: { es: 'Guardar los filtros, el orden y las columnas de ahora con un nombre', en: 'Save the current filters, order and columns under a name' },
-  vistaActiva: { es: (nombre: string) => `Vista «${nombre}»`, en: (nombre: string) => `View «${nombre}»` },
-  guardarVista: { es: 'Guardar vista', en: 'Save view' },
-  aExcel: { es: 'A Excel', en: 'To Excel' },
+  guardarVista: { es: 'Guardar vista…', en: 'Save view…' },
   nuevoNombre: { es: 'Nuevo nombre de la vista', en: 'New name for the view' },
   borrar: { es: (nombre: string) => `¿Borrar «${nombre}»?`, en: (nombre: string) => `Delete «${nombre}»?` },
   si: { es: 'Sí', en: 'Yes' },
@@ -54,29 +50,19 @@ export async function toExcel(ids: number[], shown: Set<SortKey>, name: string) 
   } catch (e) { toast(clean(e), 'error'); return null }
 }
 
-/** "Guardar vista" (con su nombre) y "A Excel", para la cabecera de la biblioteca. */
-export function TablaAcciones({ suggested, active, onSave, onExcel }: { suggested: string; active: string | null; onSave: (name: string) => Promise<unknown>; onExcel: () => void }) {
+/** «Guardar vista», en el «⋯» de Temas: pide el nombre ahí mismo y al guardar cierra el menú. */
+export function GuardarVista({ suggested, active, onSave, onListo }: { suggested: string; active: string | null; onSave: (name: string) => Promise<unknown>; onListo: () => void }) {
   const [naming, setNaming] = useState<string | null>(null)
   const save = async () => {
     if (!naming?.trim()) return
-    try { await onSave(naming); toast(T.guardada(naming.trim()), 'ok'); setNaming(null) } catch (e) { toast(clean(e), 'error') }
+    try { await onSave(naming); toast(T.guardada(naming.trim()), 'ok'); onListo() } catch (e) { toast(clean(e), 'error') }
   }
+  if (naming == null) return <button type="button" title={T.vistaTip} onClick={() => setNaming(active ?? suggested)}>{T.guardarVista}</button>
   return (
-    <span className="tabla-acciones">
-      {naming != null ? (
-        <span className="row" style={{ gap: 6 }}>
-          <input autoFocus type="text" value={naming} maxLength={60} placeholder={T.nombreVista} aria-label={T.nombreVista} onChange={(e) => setNaming(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') setNaming(null) }} />
-          <Boton size="sm" disabled={!naming.trim()} onClick={save}>{T.guardar}</Boton>
-          <Boton size="sm" variant="ghost" onClick={() => setNaming(null)}>{T.cancelar}</Boton>
-        </span>
-      ) : (
-        <Boton size="sm" variant="ghost" onClick={() => setNaming(active ?? suggested)} title={T.guardarTip}>
-          <Icon name="plus" size={13} /> {active ? T.vistaActiva(active) : T.guardarVista}
-        </Boton>
-      )}
-      <Info tip={VISTA_TIP} />
-      <Boton size="sm" variant="ghost" onClick={onExcel} title={EXCEL_TIP}>{T.aExcel}</Boton>
+    <span className="row guardar-vista">
+      <input autoFocus type="text" value={naming} maxLength={60} placeholder={T.nombreVista} aria-label={T.nombreVista} onChange={(e) => setNaming(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') { e.stopPropagation(); setNaming(null) } }} />
+      <Boton size="sm" disabled={!naming.trim()} onClick={save}>{T.guardar}</Boton>
     </span>
   )
 }
@@ -97,7 +83,7 @@ export function VistasLista({ views, active, onApply, onRemove, onRename }: { vi
         </div>
       ) : (
         <div key={v.id} className={`side-item side-vista ${active === v.id ? 'on' : ''}`} role="button" tabIndex={0} title={T.volver(v.query ?? '')}
-          onClick={() => onApply(v)} onDoubleClick={() => setEditing(v.id)} onKeyDown={(e) => { if (e.key === 'Enter') onApply(v) }}>
+          onClick={() => onApply(v)} {...alDobleClic(() => setEditing(v.id))} onKeyDown={(e) => { if (e.key === 'Enter') onApply(v) }}>
           <Icon name="search" className="side-ico" /><span className="side-label">{v.name}</span>
           <button className="side-x" title={T.borrarTip} aria-label={T.borrarAria(v.name)} onClick={(e) => { e.stopPropagation(); setConfirm(v.id) }}><Icon name="close" size={11} /></button>
         </div>

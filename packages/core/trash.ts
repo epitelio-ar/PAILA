@@ -5,12 +5,15 @@ import { trashBatch } from './safefs'
 import { ahora } from './reloj'
 import { podarPapelera } from './restos'
 import path from 'node:path'
-import { runMovesAsync } from './ops/run'
+import { runMovesAsync, type RunOpts } from './ops/run'
 import type { Step } from './ops/types'
 import type { Membership, Playlists } from './playlists'
 import { inheritDj, returnDj } from './trash-dj'
 import type { TrashBatch, TrashResult } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
+import { devueltoAMano } from './identidad/base'
+import { T as Q, faltaLaQueQueda, queFalta } from './la-que-queda'
+import type { Version } from './propuestas'
 
 // Lo que se muestra cuando un tema no se puede restaurar. La carpeta de la tanda ("…_tanda-3_…") no se traduce.
 const T = textos({
@@ -55,9 +58,11 @@ export class Trash {
   /**
    * Manda temas a la papelera. `keptBy` (opcional) dice, para cada tema, cuál es la copia que se queda:
    * las playlists donde estaba pasan a apuntar a esa copia. Mueve cediendo el control: miles de duplicados no congelan la ventana.
-   * `versiones`: el tamaño y la fecha de cuando se propuso (core/aplicar.ts): si el archivo cambió, no se mueve.
+   * Cada una se mueve solo si en ese momento la que se queda está en el disco y se lee (core/la-que-queda.ts); si no, vuelve en `failed`.
+   * `versiones`: el tamaño y la fecha de cuando se propuso, suyos y de la que se queda (core/aplicar.ts): si cambió alguna, no se mueve. `correr`: el aviso de
+   * cada archivo y si se canceló (para entre uno y el siguiente; los que no llegaron no vuelven en `failed`: siguen donde estaban).
    */
-  async trash(fileIds: number[], reason: string, keptBy: Map<number, number> = new Map(), versiones: Map<number, { size: number | null; mtime: number | null }> = new Map()): Promise<TrashResult> {
+  async trash(fileIds: number[], reason: string, keptBy: Map<number, number> = new Map(), versiones: Map<number, { size: number | null; mtime: number | null; queda?: Version | null }> = new Map(), correr: RunOpts<TrashData> = {}): Promise<TrashResult> {
     const res: TrashResult = { batchId: null, moved: 0, failed: [] }
     const batchId = (this.db.prepare('SELECT COALESCE(MAX(batch_id), 0) AS m FROM trash_log').get() as { m: number }).m + 1
     const folder = trashBatch(`tanda-${batchId}`)
@@ -65,15 +70,18 @@ export class Trash {
     for (const id of fileIds) {
       const f = this.db.prepare('SELECT root_id, rel_path, trashed_at FROM files WHERE id = ?').get(id) as { root_id: number; rel_path: string; trashed_at: string | null } | undefined
       if (!f || f.trashed_at) continue
+      // de un disco que no está: ese no va, y no frena a los demás de la tanda
+      if (!this.rootPath(f.root_id)) { res.failed.push({ fileId: id, rel: f.rel_path, error: Q.noSeToco(queFalta(this.db, f.root_id)) }); continue }
       const trashRel = `_PAILA/papelera/${folder}/${f.rel_path}`
       const v = versiones.get(id)
       steps.push({ kind: 'mover', op: 'papelera', rootId: f.root_id, fileId: id, src: f.rel_path, dst: trashRel, data: { batchId, fileId: id, origRel: f.rel_path, trashRel, reason, kept: keptBy.get(id) ?? null },
         ...(v?.size != null ? { size: v.size, mtime: v.mtime ?? undefined } : {}) })
     }
-    const r = await runMovesAsync(this.db, steps, { rootPath: this.rootPath, annotate: (s) => logTrash(this.db, this.playlists, s.data) })
+    const r = await runMovesAsync(this.db, steps, { rootPath: this.rootPath, annotate: (s) => logTrash(this.db, this.playlists, s.data),
+      antes: (s, abs) => (s.data.kept == null ? null : faltaLaQueQueda(this.db, s.data.kept, this.rootPath, abs, versiones.get(s.data.fileId)?.queda)) }, correr)
     res.moved = r.done.length
     if (r.done.length) { res.batchId = batchId; res.carpetas = [...new Set(r.done.map((s) => s.rootId!))].map((rootId) => ({ rootId, carpeta: folder })) }
-    res.failed = r.failed.map((x) => ({ fileId: x.step.fileId!, rel: x.step.src, error: x.error }))
+    res.failed.push(...r.failed.map((x) => ({ fileId: x.step.fileId!, rel: x.step.src, error: x.error })))
     return res
   }
 
@@ -115,6 +123,8 @@ export class Trash {
     // lo que vuelve deja vacía la carpeta de la tanda en la papelera: se saca (core/restos.ts)
     const r = await runMovesAsync(this.db, steps, { rootPath: this.rootPath, annotate: (s) => logRestore(this.db, this.playlists, s.data),
       after: (s) => { const root = this.rootPath(s.rootId!); if (root) podarPapelera(root, path.posix.dirname(s.src)) } })
+    // devuelto a mano, archivo por archivo: «este lo quiero». Deshacer la tanda entera (sin `fileIds`) no dice eso (core/identidad/base.ts)
+    if (fileIds) devueltoAMano(this.db, r.done.map((s) => s.data.logId))
     res.moved = r.done.length
     res.failed.push(...r.failed.map((x) => ({ fileId: x.step.fileId!, rel: x.step.dst!, error: x.error })))
     return res

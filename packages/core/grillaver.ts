@@ -6,6 +6,7 @@
 import type { Db } from './db'
 import type { DjData, StoredGrid } from './djdata'
 import { juicioVigente } from './grillaelegida'
+import { GRILLA_DESDE } from './gridrun'
 import type { EleccionGrilla, GrillaVista } from '@paila/shared/types'
 
 /** Cuál se ve y por qué, cuando el tema tiene las dos (null si tiene una sola). */
@@ -35,5 +36,6 @@ export function grillaParaVer(db: Db, dj: DjData, id: number): GrillaVista {
     const deRb = c.source === 'rekordbox' || c.source === 'serato'
     return { t: enPaila(c.start, deRb), fin: c.endAt == null ? null : enPaila(c.endAt, deRb), nombre: c.name, color: c.color, tipo: c.kind, fuente: c.source }
   })
-  return { grilla, cues }
+  const dura = grilla ? null : (db.prepare('SELECT duration FROM files WHERE id = ?').get(id) as { duration: number | null } | undefined)?.duration
+  return { grilla, cues, ...(dura != null && dura < GRILLA_DESDE ? { corto: true } : {}) }
 }

@@ -5,6 +5,7 @@ import type { AnalysisRunner } from './analysis/pool'
 import type { Slots } from './analysis/slots'
 import { SILENCE_FLAGS, SILENCE_VERSION, silenceFlags, type SilenceResult } from './analysis/silence'
 import { transaction, visible, type Db } from './db'
+import { deEstaVersion } from './fecha-archivo'
 import { toAbs } from './files'
 import type { Library } from './library'
 import { ReadGuard } from './readguard'
@@ -19,7 +20,7 @@ const T = textos({ silencios: { es: 'Pasada rápida: silencios largos al princip
  * decodifican nunca. Parámetros: ?1 versión del análisis, ?2 de los silencios. Lo usa también core/insights.ts.
  */
 export const MISSING_SILENCE = `f.kind != 'produccion' AND f.error IS NULL AND a.error IS NULL AND a.grade IS NOT NULL AND a.version >= ?1
-  AND a.src_size = f.size AND a.src_mtime = f.mtime AND NOT EXISTS (SELECT 1 FROM silence s WHERE s.file_id = f.id AND s.silence_v >= ?2)`
+  AND ${deEstaVersion('a', 'f', 'src_')} AND NOT EXISTS (SELECT 1 FROM silence s WHERE s.file_id = f.id AND s.silence_v >= ?2)`
 
 export function pendingSilence(db: Db): number {
   return (db.prepare(`SELECT COUNT(*) AS n FROM files f JOIN ${ANALYSIS_COUNT} ON a.file_id = f.id WHERE ${visible('f')} AND ${MISSING_SILENCE}`)

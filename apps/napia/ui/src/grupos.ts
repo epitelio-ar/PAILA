@@ -3,9 +3,10 @@
 // se consiguió) y cada grupo es una cifra que se toca para ver esos (Temas.tsx); «Todos», en el orden de la lista. Puro: lo prueba
 // tests/napia-menu-secciones.test.tsx. Mientras baja la carpeta entera de un disco hay un grupo más, «bajados sin revisar» (E177,
 // 22/12): lo que ya bajó con la carpeta pero todavía no se revisó ni pasó a la lista. No es «llegó» ni cuenta como tal.
+// Y otro, «para que escuches», si algo quedó en la Bandeja porque puede ser otra mezcla que la tuya: terminó, y no es «llegó» ni una falta.
 // Tampoco lo que bajó, sirve y todavía no se pudo pasar a tu carpeta (`sinPasar`, E211): sigue «en curso» hasta que pasa.
 import type { TrackProgress } from '@paila/shared/napia'
-import { faltaPasar, noSePudoBuscar } from '@paila/shared/napia-en-curso'
+import { faltaPasar, noSePudoBuscar, paraEscuchar } from '@paila/shared/napia-en-curso'
 
 /** Llegó, pero solo en calidad falsa (o no apareció una copia mejor que la tuya): va con lo que no se bajó. */
 export const falsa = (t: TrackProgress) => t.calidad?.estado === 'soloFalsa' || t.calidad?.estado === 'sinMejor'
@@ -18,13 +19,14 @@ export const truchoEsperando = (t: TrackProgress) => t.calidad?.estado === 'truc
  * Todavía no terminó: espera, baja, falta revisarlo, llegó trucho y se vuelve a buscar, o no se pudo buscar por un corte de conexión (se
  * busca de nuevo en la misma lista, continua.ts, o la próxima vez). Lo que se buscó bien y no se consiguió ya terminó.
  */
-export const sinTerminar = (t: TrackProgress) => grupoDe(t) !== 'listo' && (grupoDe(t) !== 'falta' || truchoEsperando(t) || noSePudoBuscar(t))
+export const sinTerminar = (t: TrackProgress) => grupoDe(t) !== 'listo' && grupoDe(t) !== 'escuchar' && (grupoDe(t) !== 'falta' || truchoEsperando(t) || noSePudoBuscar(t))
 
-export type Grupo = 'curso' | 'espera' | 'revisar' | 'listo' | 'falta'
+export type Grupo = 'curso' | 'espera' | 'revisar' | 'listo' | 'escuchar' | 'falta'
 
 export function grupoDe(t: TrackProgress): Grupo {
   if (t.faltaRevisar) return enRevision(t) ? 'curso' : 'revisar'
   if (faltaPasar(t)) return 'curso'
+  if (paraEscuchar(t)) return 'escuchar'
   if (falsa(t) || t.state === 'noEncontrado' || t.state === 'fallo' || truchoEsperando(t)) return 'falta'
   if (t.state === 'buscando' || t.state === 'bajando' || enRevision(t)) return 'curso'
   if (t.state === 'bajado' || t.state === 'yaEstaba') return 'listo'
@@ -46,7 +48,7 @@ export const filtrar = (ts: TrackProgress[], f: Filtro) => (f === 'todos' ? ts :
 
 /** Cuántos hay en cada grupo. */
 export function contar(ts: TrackProgress[]): Record<Grupo, number> {
-  const c: Record<Grupo, number> = { curso: 0, espera: 0, revisar: 0, listo: 0, falta: 0 }
+  const c: Record<Grupo, number> = { curso: 0, espera: 0, revisar: 0, listo: 0, escuchar: 0, falta: 0 }
   for (const t of ts) c[grupoDe(t)]++
   return c
 }

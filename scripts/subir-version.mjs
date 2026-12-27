@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { esElCorrido } from './corrido.mjs'
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const APPS = ['apps/paila', 'apps/napia']
@@ -44,6 +45,6 @@ export function subirVersion(raiz, nueva) {
   return `PAILA y NAPIA pasan de ${actual} a ${nueva}. Falta: commit, npm run dist y el instalador.`
 }
 
-if (import.meta.filename === path.resolve(process.argv[1] ?? '')) {
+if (esElCorrido(import.meta.filename, 'subir-version.mjs')) {
   try { console.log(subirVersion(RAIZ, process.argv[2])) } catch (e) { console.error(e.message); process.exitCode = 1 }
 }

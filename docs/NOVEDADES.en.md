@@ -6,6 +6,30 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
      header (the date stays day/month/year). Simple points: short sentences that say what changed and what it's for, no jargon
      and no bold. Leave out what changes nothing for the person using PAILA. npm run version:subir checks both. -->
 
+## 1.3.0 · 27/12/2026: a new menu, your albums and artists at hand, and more careful Duplicates
+
+- The menu is new: Home, Your music, Inbox and Fix at the top; your tracks, albums, artists and playlists on the side. Everything you used to do is still there.
+- A new albums screen, with every cover and a page for each one, and another with your artists.
+- "Playlists" is a single line on the side. The ones you pin stay in sight below it.
+- Now playing has the cover, the grade and what comes next in one list. If nothing is playing, it offers something to put on.
+- New colors for PAILA and NAPIA, and the dotted texture only on the side.
+- Apply is a single window, with the same number from start to finish.
+- Each number is the same on Home, in the menu and on its own screen.
+- Duplicates only ticks identical copies on its own. The ones that sound the same are up to you.
+- Before sending a copy to the trash, PAILA checks that the one you keep is on the disk, can be read and is the same one you chose. Before, with a disk unplugged, the only copy at hand could go.
+- A mono version and a stereo one are no longer taken for the same track.
+- What you choose by hand in Duplicates is saved, even if you close PAILA.
+- You can undo a single thing you applied, without rolling back everything else.
+- Saving data to WAV, AIFF and some odd MP3 files no longer loses what they had.
+- PAILA also recognizes tracks by the code they carry inside.
+- If you rename a file by hand, PAILA doesn't mistake it for another one, and it doesn't analyze a track again just because you changed its data.
+- Choosing how to organize your folders no longer freezes the window when you have a lot of music.
+- When you start, you can say you have no music yet, or open just NAPIA.
+- What NAPIA downloads inside your music waits in the Inbox until you move it in.
+- NAPIA correctly counts what it downloaded and what's missing, and names with accents aren't repeated.
+- The bar for a version being downloaded now reaches the end when it finishes.
+- On Mac: another disk with the same name is no longer taken for the one with your music, and a ZIP with a password always says so.
+
 ## 1.2.0 · 25/12/2026: PAILA comes to Mac, and the waveform plays when you drag it
 
 - PAILA is now available for Mac too, as a test version. It isn't signed by Apple yet: the first time, you need to allow it in Settings, under Privacy & Security.

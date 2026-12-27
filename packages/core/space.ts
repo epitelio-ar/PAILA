@@ -7,16 +7,22 @@ import { sacarTemporal } from './safefs'
 import { visible, type Db } from './db'
 import { kindFor, type Rule } from './collections'
 import { findDuplicates } from './duplicates'
+import { cuentaRepetidos } from './repetidos-cuenta'
+import { pendingAnalysis } from './queue'
+import { repetidosAlDia } from './repetidos-guardados'
+import { recienBuscados } from './repetidos-mirar'
+import { dejadosRepetidos } from './identidad/base'
 import { isSystemDir } from './files'
 import type { Replacer } from './replace'
 import { pcmHash } from './audiohash'
 import { trashBatch } from './safefs'
-import { runMovesAsync } from './ops/run'
+import { runMovesAsync, type RunOpts } from './ops/run'
 import { EmptyDirs, untouchable } from './emptydirs'
 import type { Step } from './ops/types'
 import { logMove, type MoveData } from './organizer'
 import { inRekordbox } from './rbmoving'
-import type { CarpetaPapelera, JunkFile, JunkReport, SavingsReport, SpaceNode } from '@paila/shared/types'
+import { MARCAS_FALSO } from '@paila/shared/trackinfo'
+import type { AhorroRepetidos, CarpetaPapelera, JunkFile, JunkReport, SavingsReport, SpaceNode } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
 
 // Lo que se muestra en Espacio. La carpeta de la papelera ("…_limpieza-3_…") y la raíz del mapa no se traducen.
@@ -86,6 +92,12 @@ const MINIATURA = /^albumart(small|_\{[0-9a-f-]+\}_(small|large))\./i
 const LISTS = new Set(['m3u', 'm3u8', 'pls'])
 const PROJ = new Set(['asd', 'sfk', 'es1', 'reapeaks', 'pkf'])
 
+/** Los WAV y AIFF de la Música y cuánto menos ocuparían en FLAC: el mismo número en Espacio y en el Inicio (core/estado.ts). */
+export function ahorroWav(db: Db): { count: number; bytes: number; saving: number } {
+  const w = db.prepare(`SELECT COUNT(*) AS c, SUM(size) AS b FROM files WHERE ${visible()} AND kind IN ('musica','revisar') AND ext IN ('wav','aif','aiff') AND COALESCE(codec,'') LIKE 'pcm_%' AND COALESCE(codec,'') NOT LIKE 'pcm_f%'`).get() as { c: number; b: number | null }
+  return { count: w.c, bytes: w.b ?? 0, saving: Math.round((w.b ?? 0) * 0.45) }
+}
+
 export class Space {
   /** Sacar las carpetas vacías que encuentra junk() (con Historial y deshacer). */
   readonly empty: EmptyDirs
@@ -105,7 +117,7 @@ export class Space {
       const walk = (rel: string): { contenido: boolean; musica: boolean } => {
         const abs = rel ? path.join(root.path, ...rel.split('/')) : root.path
         let entries: fs.Dirent[]
-        try { entries = fs.readdirSync(abs, { withFileTypes: true }) } catch { return { contenido: false, musica: false } }
+        try { entries = fs.readdirSync(abs, { withFileTypes: true }) } catch { return { contenido: true, musica: true } } // no se pudo leer: no es lo mismo que vacía
         // el export de Rekordbox y un proyecto de Ableton (sus carpetas vacías son parte del proyecto): cuentan como llenos
         if (rel && untouchable(path.posix.basename(rel), entries.map((e) => e.name))) return { contenido: true, musica: true }
         let hasContent = false, musica = false
@@ -138,7 +150,7 @@ export class Space {
             else if (TRASH.has(ext) || lower === 'thumbs.db' || lower === 'desktop.ini' || lower === '.ds_store') add({ rel: childRel, rootId: root.id, size, kind: 'basura', why: T.basura })
             else if (LISTS.has(ext)) add({ rel: childRel, rootId: root.id, size, kind: 'lista', why: T.lista })
             else if (IMG.has(ext)) add({ rel: childRel, rootId: root.id, size, kind: 'imagen', why: T.imagen })
-          }
+          } else { hasContent = true; musica = true } // un enlace a otra carpeta: es algo, y adentro puede haber música
         }
         // sin un solo tema en toda la carpeta (ni en las de adentro), sus tapas también son restos; nunca en la carpeta de música misma
         if (!musica && rel) for (const t of tapas) add(t)
@@ -172,22 +184,24 @@ export class Space {
   // ---------- calculadora de ahorro ----------
 
   savings(): SavingsReport {
-    const sum = (sql: string) => this.db.prepare(sql).get() as { c: number; b: number | null; d: number | null }
-    const w = sum(`SELECT COUNT(*) AS c, SUM(size) AS b, 0 AS d FROM files WHERE ${visible()} AND kind IN ('musica','revisar') AND ext IN ('wav','aif','aiff') AND COALESCE(codec,'') LIKE 'pcm_%' AND COALESCE(codec,'') NOT LIKE 'pcm_f%'`)
+    // las mismas marcas que cuenta el Inicio (MARCAS_FALSO); lo que se liberaría, solo de los seguros: una sospecha se ve, no se propone
+    const marca = (m: string) => `(',' || COALESCE(a.flags, '') || ',') LIKE '%,${m},%'`
+    const seguro = marca(MARCAS_FALSO[0])
     const fl = this.db.prepare(
-      `SELECT COUNT(*) AS c, SUM(f.size) AS b, SUM(MAX(0, f.size - COALESCE(f.duration, 0) * 40000)) AS d FROM files f JOIN analysis a ON a.file_id = f.id
-       WHERE ${visible('f')} AND f.ext IN ('flac','wav','aiff','aif','alac','ape','wv') AND (',' || COALESCE(a.flags, '') || ',') LIKE '%,fake_lossless,%'`,
-    ).get() as { c: number; b: number | null; d: number | null }
+      `SELECT COUNT(*) AS c, SUM(f.size) AS b, SUM(${seguro}) AS s, SUM(CASE WHEN ${seguro} THEN MAX(0, f.size - COALESCE(f.duration, 0) * 40000) ELSE 0 END) AS d
+       FROM files f JOIN analysis a ON a.file_id = f.id WHERE ${visible('f')} AND (${MARCAS_FALSO.map(marca).join(' OR ')})`,
+    ).get() as { c: number; b: number | null; s: number | null; d: number | null }
     return {
       // pasar a FLAC cambia la extensión: Rekordbox los pierde hasta volver a importar (choques del 27/10, C8)
-      wavAiff: { count: w.c, bytes: w.b ?? 0, saving: Math.round((w.b ?? 0) * 0.45), inRekordbox: inRekordbox(this.db, this.convertibles().map((x) => x.id)) },
-      fakeLossless: { count: fl.c, bytes: fl.b ?? 0, saving: Math.round(fl.d ?? 0) },
+      wavAiff: { ...ahorroWav(this.db), inRekordbox: inRekordbox(this.db, this.convertibles().map((x) => x.id)) },
+      fakeLossless: { count: fl.c, bytes: fl.b ?? 0, seguros: fl.s ?? 0, saving: Math.round(fl.d ?? 0), porEscuchar: pendingAnalysis(this.db) },
     }
   }
 
-  async duplicateSavings(pathOf: (id: number) => string | null): Promise<{ groups: number; bytes: number }> {
-    const g = (await findDuplicates(this.db, pathOf)).filter((x) => x.level === 'exact')
-    return { groups: g.length, bytes: g.reduce((s, x) => s + x.items.filter((i) => i.id !== x.keep).reduce((a, i) => a + i.size, 0), 0) }
+  /** Las copias de más, de los grupos que ya muestran el Inicio y Duplicados; si nunca se buscaron, se buscan ahora. */
+  async duplicateSavings(pathOf: (id: number) => string | null): Promise<AhorroRepetidos> {
+    const r = cuentaRepetidos(repetidosAlDia(this.db)?.grupos ?? recienBuscados(await findDuplicates(this.db, pathOf), dejadosRepetidos(this.db)), dejadosRepetidos(this.db))
+    return { copias: r.copias.length, bytes: r.copias.reduce((a, c) => a + c.item.size, 0), aDecidir: r.aDecidir }
   }
 
   // ---------- WAV/AIFF → FLAC verificado ----------
@@ -256,10 +270,10 @@ export class Space {
     return null
   }
 
-  async trashFiles(items: { rootId: number; rel: string }[]): Promise<{ batchId: number | null; moved: number; failed: { rootId: number; rel: string; error: string }[]; carpetas?: CarpetaPapelera[] }> {
+  async trashFiles(items: { rootId: number; rel: string }[], correr: RunOpts<MoveData> = {}): Promise<{ batchId: number | null; moved: number; hechos: { rootId: number; rel: string }[]; failed: { rootId: number; rel: string; error: string }[]; carpetas?: CarpetaPapelera[] }> {
     const all = this.roots()
     const roots = new Map(all.map((r) => [r.id, r.path]))
-    const res = { batchId: null as number | null, moved: 0, failed: [] as { rootId: number; rel: string; error: string }[], carpetas: undefined as CarpetaPapelera[] | undefined }
+    const res = { batchId: null as number | null, moved: 0, hechos: [] as { rootId: number; rel: string }[], failed: [] as { rootId: number; rel: string; error: string }[], carpetas: undefined as CarpetaPapelera[] | undefined }
     const batchId = (this.db.prepare('SELECT COALESCE(MAX(batch_id), 0) + 1 AS n FROM moves_log').get() as { n: number }).n
     const folder = trashBatch(`limpieza-${batchId}`)
     const steps: Step<MoveData>[] = []
@@ -269,8 +283,8 @@ export class Space {
       const to = `_PAILA/papelera/${folder}/${it.rel}`
       steps.push({ kind: 'mover', op: 'limpieza', rootId: it.rootId, fileId: null, src: it.rel, dst: to, data: { batchId, rootId: it.rootId, fileId: null, from: it.rel, to } })
     }
-    const r = await runMovesAsync(this.db, steps, { rootPath: (id) => roots.get(id) ?? null, annotate: (st) => logMove(this.db, st.data) })
-    res.moved = r.done.length
+    const r = await runMovesAsync(this.db, steps, { rootPath: (id) => roots.get(id) ?? null, annotate: (st) => logMove(this.db, st.data) }, correr)
+    res.moved = r.done.length; res.hechos = r.done.map((s) => ({ rootId: s.rootId!, rel: s.src }))
     // la carpeta exacta que se creó, por disco: «Borrar definitivo» borra solo esa (core/purge.ts, purgeCarpetas)
     if (res.moved) { res.batchId = batchId; res.carpetas = [...new Set(r.done.map((s) => s.rootId!))].map((rootId) => ({ rootId, carpeta: folder })) }
     res.failed.push(...r.failed.map((x) => ({ rootId: x.step.rootId!, rel: x.step.src!, error: x.error })))

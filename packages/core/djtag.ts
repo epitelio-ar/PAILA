@@ -8,6 +8,7 @@ import path from 'node:path'
 import { File, Id3v2FrameIdentifiers, TagTypes, type Id3v2Tag, type Mpeg4AppleTag, type XiphComment } from 'node-taglib-sharp'
 import { abrirTags } from './taglib-abrir'
 import { transaction, visible, type Db } from './db'
+import { deEstaVersion, fechaDeStat, type Mirado } from './fecha-archivo'
 import { anotarFalla } from './fallas'
 import { seratoJson, type SeratoTag } from './seratotag'
 
@@ -113,7 +114,7 @@ const marca = (t: { id: number; size: number; mtime: number }) => `${t.id}|${t.s
 function todo(db: Db, pathOf: (id: number) => string | null) {
   const rows = db.prepare(
     `SELECT f.id, f.size, f.mtime FROM files f LEFT JOIN file_djtag d ON d.file_id = f.id
-     WHERE ${visible('f')} AND f.error IS NULL AND f.kind = 'musica' AND (d.file_id IS NULL OR d.size != f.size OR d.mtime != f.mtime)`,
+     WHERE ${visible('f')} AND f.error IS NULL AND f.kind = 'musica' AND (d.file_id IS NULL OR NOT ${deEstaVersion('d', 'f')})`,
   ).all() as { id: number; size: number; mtime: number }[]
   return rows.flatMap((r) => { const p = fallaron.has(marca(r)) ? null : pathOf(r.id); return p && fs.existsSync(p) ? [{ ...r, path: p }] : [] })
 }
@@ -152,9 +153,9 @@ export async function refreshDjTags(db: Db, pathOf: (id: number) => string | nul
  * con el BPM o el tono nuevos, si se escribieron). Va antes de anotar en `files` el tamaño y la fecha nuevos: solo sigue la
  * fila que estaba al día con los de antes.
  */
-export function followDjTag(db: Db, fileId: number, st: { size: number; mtimeMs: number }, tags: Partial<Record<string, string | null>>) {
+export function followDjTag(db: Db, fileId: number, st: Mirado, tags: Partial<Record<string, string | null>>) {
   const set = DJ_FIELDS.filter((k) => k in tags)
   db.prepare(`UPDATE file_djtag SET size = ?, mtime = ?${set.map((k) => `, ${k === 'key' ? 'music_key' : 'bpm'} = ?`).join('')}
-    WHERE file_id = ? AND EXISTS (SELECT 1 FROM files f WHERE f.id = file_djtag.file_id AND f.size = file_djtag.size AND f.mtime = file_djtag.mtime)`)
-    .run(st.size, st.mtimeMs, ...set.map((k) => exact(tags[k])), fileId)
+    WHERE file_id = ? AND EXISTS (SELECT 1 FROM files f WHERE f.id = file_djtag.file_id AND ${deEstaVersion('file_djtag', 'f')})`)
+    .run(st.size, fechaDeStat(st), ...set.map((k) => exact(tags[k])), fileId)
 }

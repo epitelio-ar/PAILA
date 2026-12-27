@@ -3,10 +3,12 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import type { CollectionKind, FolderSuggestion } from '@paila/shared/types'
 import { extOf, isAudio, isSystemDir } from './files'
+import { fraseDe } from './causas'
 import { textos } from '@paila/shared/idioma'
 
 // Por qué se sugiere cada tipo de carpeta (se ve al agregar una carpeta; solo se muestra).
 const T = textos({
+  noLee: { es: (m: string) => `No se pudo leer esa carpeta: ${m}`, en: (m: string) => `Couldn't read that folder: ${m}` },
   pioneer: { es: 'Es el export USB de Rekordbox (lo que leen las CDJ).', en: "It's Rekordbox's USB export (what the CDJs read)." },
   ableton: { es: 'Es un proyecto de Ableton: su audio es parte del proyecto.', en: "It's an Ableton project: its audio is part of the project." },
   contents: {
@@ -94,6 +96,7 @@ function suggest(n: Node): { kind: CollectionKind; reason: string } | null {
 
 /** Recorre una carpeta y propone cómo clasificar sus subcarpetas. */
 export async function analyzeFolder(root: string): Promise<{ totals: { audio: number; files: number; bytes: number }; suggestions: FolderSuggestion[] }> {
+  await fsp.readdir(root).catch((e) => { throw new Error(T.noLee(fraseDe(e)), { cause: e }) }) // si no se deja leer, no está vacía
   const tree = await readTree(root, '', path.basename(root) || root, 0)
   const suggestions: FolderSuggestion[] = []
   const visit = (n: Node, inherited: CollectionKind) => {

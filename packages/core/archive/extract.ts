@@ -9,6 +9,7 @@ import type { Db } from '../db'
 import { runMovesAsync } from '../ops/run'
 import type { Step } from '../ops/types'
 import { sacarTemporal, trashBatch } from '../safefs'
+import { sacarVacia } from '../carpetas-creadas'
 import { soloLectura, T as J } from '../journal'
 import { extractEntries, type LibRunner } from './read'
 import { isAudioName, isCompanion, isJunk, safeRel } from './names'
@@ -16,6 +17,7 @@ import type { Archives } from '../archives'
 import { T as R } from '../recovery.textos'
 import { cant, textos } from '@paila/shared/idioma'
 import type { ArchiveExtractPlan, ArchiveExtractResult, HistoryDetailRow, HistoryEntry, HistoryUndoResult } from '@paila/shared/types'
+import { fechaDeStat } from '../fecha-archivo'
 
 /** Carpeta de trabajo (dentro de la carpeta de música, en _PAILA, que el escaneo no recorre). */
 export const STAGING = '_PAILA/abriendo'
@@ -57,7 +59,7 @@ export function logExtracted(db: Db, d: ExtractData, abs: string) {
   let st: fs.Stats | null = null
   try { st = fs.statSync(abs) } catch { /* lo anota igual */ }
   db.prepare('INSERT INTO archive_extracted (batch, archive_id, archive_rel, root_id, rel, size, mtime, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(d.batch, d.archiveId, d.archiveRel, d.rootId, d.rel, st?.size ?? 0, st ? Math.round(st.mtimeMs) : 0, new Date().toISOString())
+    .run(d.batch, d.archiveId, d.archiveRel, d.rootId, d.rel, st?.size ?? 0, st ? fechaDeStat(st) : 0, new Date().toISOString())
 }
 
 /** Anota que un archivo sacado ya volvió a la papelera de PAILA (deshacer). */
@@ -86,10 +88,10 @@ export function recoverExtract(db: Db, e: { op: string; src: string; dst: string
   return { result: 'revisar', message: R.niMusicaNiPapelera(name) }
 }
 
-/** Saca carpetas vacías desde `dir` hacia arriba, sin pasar de `stop`. Nunca algo con contenido. */
+/** Saca carpetas vacías desde `dir` hacia arriba, sin pasar de `stop`. Nunca algo con contenido, ni un enlace. */
 export function pruneEmpty(stop: string, dir: string) {
   for (let cur = dir; cur.length > stop.length && cur.toLowerCase().startsWith(stop.toLowerCase()); cur = path.dirname(cur)) {
-    try { if (fs.readdirSync(cur).length) return; fs.rmdirSync(cur) } catch { return }
+    if (sacarVacia(cur) !== 'sacada') return
   }
 }
 
@@ -130,7 +132,7 @@ export class ArchiveExtract {
     try { const s = fs.statfsSync(root); free = Number(s.bavail) * Number(s.bsize) } catch { /* no se sabe */ }
     const st = fs.statSync(abs)
     return { archiveId, archiveRel: row.rel, rootId: row.rootId, folderRel, folderExists: fs.existsSync(path.join(root, ...folderRel.split('/'))),
-      items, skipped, bytes: items.reduce((s, i) => s + i.size, 0), free, size: st.size, mtime: Math.round(st.mtimeMs) }
+      items, skipped, bytes: items.reduce((s, i) => s + i.size, 0), free, size: st.size, mtime: fechaDeStat(st) }
   }
 
   /**

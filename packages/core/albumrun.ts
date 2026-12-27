@@ -11,9 +11,6 @@ import { Cancelado, Seguidas, conCorte, motivoDeCorte } from './online/motor'
 import type { Avance } from './online/avance'
 import { tr } from '@paila/shared/idioma'
 
-/** Para revisar si un disco está completo hacen falta por lo menos 3 temas juntos. */
-export const MIN_CHECK = 3
-
 const ORDEN: Record<AlbumReport['status'], number> = { elegir: 0, faltan: 1, no_encontrado: 2, sin_buscar: 3, completo: 4, ignorado: 5 }
 const orden = (r: AlbumReport) => (leFaltanTemas(r) ? Math.min(ORDEN[r.status], ORDEN.faltan) : ORDEN[r.status])
 /** Primero lo que pide algo de vos: elegir la edición y los que les faltan temas. */
@@ -24,7 +21,7 @@ export class AlbumCheck {
 
   /** Los discos que se revisan (en su carpeta o en la de su artista; nunca sueltos, sets ni sample packs). */
   groups(): { check: AlbumGroup[]; skipped: number } {
-    const all = albumGroups(this.db, MIN_CHECK)
+    const all = albumGroups(this.db)
     const check = all.filter((g) => g.checkable)
     return { check, skipped: all.length - check.length }
   }

@@ -3,6 +3,7 @@
 // andaban: probaban y armaban con otro Electron). `verificar` y `dist` cortan con esto antes de arrancar.
 import fs from 'node:fs'
 import path from 'node:path'
+import { esElCorrido } from './corrido.mjs'
 
 const leer = (f) => { try { return fs.readFileSync(f, 'utf8') } catch { return null } }
 
@@ -22,7 +23,7 @@ export function problemaElectron(e) {
   return null
 }
 
-if (import.meta.filename === path.resolve(process.argv[1] ?? '')) {
+if (esElCorrido(import.meta.filename, 'electron-al-dia.mjs')) {
   const p = problemaElectron(electrones(path.resolve(import.meta.dirname, '..')))
   if (p) { console.error(p); process.exit(1) }
 }

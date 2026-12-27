@@ -3,6 +3,7 @@
 import { ArtistSpelling } from './artists'
 import { caseKind, dropOpenParen, fold, gluedNumber, isCatalog, trailingYear, tidySpaces, unbalanced, underscores, versionParens } from './names'
 import { FEAT, cleanArtist, knownIn } from './tidy-orden'
+import { alRevesSegunLosTags, esElMismoDato } from './nombre-en-disco'
 import type { TagField } from './tagio'
 import type { TidyRow as Row } from './tidy'
 import { textos } from '@paila/shared/idioma'
@@ -38,7 +39,7 @@ export const TRACK_ARTIST = /^(?:track|pista)\s*\d{1,3}$/i
 export const TRACK_TITLE = /^(?:track|pista)\s*\d{1,3}\s*[-–]\s*/i
 
 /** Arma artista, título, n.º y año a partir de lo que encajó en el patrón, con los arreglos y las dudas de cada caso. */
-export function fromName(x: Partial<Record<TagField, string>>, t: Row, tagArtist: string | null, spell: ArtistSpelling, trackOk: boolean, ambiguous: boolean, order?: 'reversed' | 'unsure'): FromName {
+export function fromName(x: Partial<Record<TagField, string>>, t: Row, tagArtist: string | null, spell: ArtistSpelling, trackOk: boolean, ambiguous: boolean, order?: 'reversed' | 'unsure', tagTitle: string | null = null): FromName {
   const out: FromName = { notes: [], doubt: null }
   let artist = x.artist?.trim()
   let title = x.title?.trim()
@@ -80,7 +81,7 @@ export function fromName(x: Partial<Record<TagField, string>>, t: Row, tagArtist
   }
   // al revés: "Los Del Espacio - LIT killah, Duki, Emilia…", "SOLTERO - ELAGGUME x ECKO ft OMAR VARELA", "100 BPM - Adios - Maria Becerra"
   if (artist && title) {
-    let inv = inverted(artist, title, tagArtist, spell)
+    let inv = inverted(artist, title, tagArtist, spell, tagTitle)
     // lo que dice la carpeta vale donde el propio archivo no dice nada
     const byFolder = !inv && order === 'reversed'
     if (byFolder) inv = 'sure'
@@ -108,7 +109,7 @@ export function fromName(x: Partial<Record<TagField, string>>, t: Row, tagArtist
   out.title = title || undefined
   if (artist && title && fold(artist) === fold(title)) { out.doubt = TN.iguales; return out }
   // no se sabe el orden de la carpeta y este archivo tampoco lo dice: no se propone (el n.º de tema sí)
-  if (artist && title && order === 'unsure' && !(tagArtist && fold(tagArtist) === fold(artist)) && knownIn(artist, spell) === knownIn(title, spell) && FEAT.test(artist) === FEAT.test(title)) {
+  if (artist && title && order === 'unsure' && !esElMismoDato(artist, tagArtist) && knownIn(artist, spell) === knownIn(title, spell) && FEAT.test(artist) === FEAT.test(title)) {
     out.doubt = TN.ordenDuda; out.doubtFields = ['artist', 'title']; return out
   }
   if (title && /\btype\s*beat\b/i.test(title)) { out.doubt = TN.typeBeat; out.doubtFields = ['artist'] }
@@ -123,8 +124,9 @@ export function fromName(x: Partial<Record<TagField, string>>, t: Row, tagArtist
  * ¿El nombre está como "Título - Artista"? 'sure' si del otro lado hay un artista conocido y de este no; 'keep' si este lado es
  * un artista conocido; 'doubt' si solo hay señales (una lista de nombres del otro lado).
  */
-function inverted(artist: string, title: string, tagArtist: string | null, spell: ArtistSpelling): 'sure' | 'keep' | 'doubt' | null {
-  if (tagArtist && fold(tagArtist) === fold(title) && fold(tagArtist) !== fold(artist)) return 'sure'
+function inverted(artist: string, title: string, tagArtist: string | null, spell: ArtistSpelling, tagTitle: string | null): 'sure' | 'keep' | 'doubt' | null {
+  // la mitad que ya es un tag del tema no es el dato que falta; se compara como lo recorta el disco ("AC_DC" es "AC/DC")
+  if (alRevesSegunLosTags(artist, title, tagArtist, tagTitle)) return 'sure'
   const known = (s: string) => knownIn(s, spell)
   if (known(artist) || /\b(?:feat|ft)\b\.?/i.test(artist)) return 'keep' // "Sombra India Feat. Eduardo Castillo - Sis": el feat. marca el artista
   // un título corto puede llamarse igual que un artista ("Sis"): ahí no se da vuelta solo

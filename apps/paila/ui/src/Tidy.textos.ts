@@ -1,5 +1,6 @@
 // Los textos de Arreglar nombres y tags, en castellano y en inglés (ver @paila/shared/idioma).
 import { textos, cant } from '@paila/shared/idioma'
+import { LUGAR } from '@paila/shared/lugares'
 import { n } from './format'
 
 export const T = textos({
@@ -27,13 +28,13 @@ export const T = textos({
   dejarTip: { es: 'No se cambia nada y este tema no vuelve a aparecer en esta lista', en: 'Nothing is changed and this track will not appear in this list again' },
   dejar: { es: 'Dejar como está', en: 'Leave as is' },
   // pantalla
-  listo: { es: (k: string) => `Listo: ${k} ${k === '1' ? 'cambio quedó' : 'cambios quedaron'} para aplicar (arriba): revisá el antes y el después y apretá Aplicar cuando quieras.`, en: (k: string) => `Done: ${k} ${k === '1' ? 'change is' : 'changes are'} ready to apply (at the top): check the before and after, and press Apply whenever you like.` },
+  listo: { es: (k: string) => `Listo: ${k} ${k === '1' ? 'cambio quedó' : 'cambios quedaron'} para aplicar: revisá el antes y el después y apretá Aplicar cuando quieras.`, en: (k: string) => `Done: ${k} ${k === '1' ? 'change is' : 'changes are'} ready to apply: check the before and after, and press Apply whenever you like.` },
   volvieron: { es: (k: number) => `${cant(k, 'tema volvió', 'temas volvieron')} a su colección de antes.`, en: (k: number) => `${cant(k, 'track', 'tracks')} went back to the collection ${k === 1 ? 'it was' : 'they were'} in before.` },
   aceptarTodos: { es: (k: number) => `Aceptar los ${k}`, en: (k: number) => `Accept all ${k}` },
   aceptarGrupo: { es: (k: number) => `Aceptar estos ${k}`, en: (k: number) => `Accept these ${k}` },
-  aceptadosN: { es: (k: number) => (k === 1 ? 'Aceptado 1 tema: está para aplicar, arriba.' : `Aceptados ${k} temas: están para aplicar, arriba.`), en: (k: number) => (k === 1 ? '1 track accepted: it is ready to apply, at the top.' : `${k} tracks accepted: they are ready to apply, at the top.`) },
-  aceptado: { es: (f: string) => `Aceptado: está para aplicar, arriba (${f}).`, en: (f: string) => `Accepted: it is ready to apply, at the top (${f}).` },
-  titulo: { es: 'Nombres y tags', en: 'Names and tags' },
+  aceptadosN: { es: (k: number) => (k === 1 ? 'Aceptado 1 tema: está para aplicar.' : `Aceptados ${k} temas: están para aplicar.`), en: (k: number) => (k === 1 ? '1 track accepted: it is ready to apply.' : `${k} tracks accepted: they are ready to apply.`) },
+  aceptado: { es: (f: string) => `Aceptado: está para aplicar (${f}).`, en: (f: string) => `Accepted: it is ready to apply (${f}).` },
+  titulo: LUGAR.nombres,
   sub: { es: 'Completa y limpia los nombres y los tags de tu Música: lo que PAILA deduce y lo que dice internet, con vista previa.', en: 'Fills in and cleans up the names and tags in your Music: what PAILA works out and what the internet says, with a preview.' },
   pNombres: { es: 'Nombres', en: 'Names' },
   pNombresTip: { es: 'El artista, el título y el nombre del archivo: lo que PAILA deduce y los nombres oficiales de internet', en: 'The artist, the title and the file name: what PAILA works out and the official names from the internet' },
@@ -55,16 +56,16 @@ export const T = textos({
   conAlbum: { es: 'Con álbum', en: 'With album' },
   conAnio: { es: 'Con año', en: 'With year' },
   conGenero: { es: 'Con género', en: 'With genre' },
-  deTotal: { es: (k: number) => `De ${cant(k, 'tema', 'temas')} de Música (sin contar los que dejaste como están, los que van a la papelera ni los que no se pueden leer: por eso puede ser menos que el total de la barra). El año y el género no se pueden sacar de los nombres: eso se completa en la pestaña «Disco, año y pista» (el año) y en Géneros, o a mano.`, en: (k: number) => `Out of ${cant(k, 'track', 'tracks')} in Music (not counting the ones you left as they are, the ones going to the trash or the ones that can't be read: that's why it can be less than the total in the bar). The year and the genre cannot be taken from the names: those are filled in in the "Album, year and track number" tab (the year) and in Genres, or by hand.` },
+  deTotal: { es: (k: number) => `De ${cant(k, 'tema', 'temas')} de Música (sin contar los que dejaste como están, los que van a la papelera ni los que no se pueden leer: por eso puede ser menos que el número de «Temas»). El año y el género no se pueden sacar de los nombres: eso se completa en la pestaña «Disco, año y pista» (el año) y en Géneros, o a mano.`, en: (k: number) => `Out of ${cant(k, 'track', 'tracks')} in Music (not counting the ones you left as they are, the ones going to the trash or the ones that can't be read: that's why it can be less than the number next to "Tracks"). The year and the genre cannot be taken from the names: those are filled in in the "Album, year and track number" tab (the year) and in Genres, or by hand.` },
   s2: { es: 'Perfil de nombres', en: 'Name profile' },
   perfilTip: { es: 'Un perfil es un juego de reglas sobre cómo se escriben artistas y títulos. Lo que falta se completa igual con cualquier perfil; el perfil decide cuánto se toca lo que ya está escrito.', en: 'A profile is a set of rules about how artists and titles are written. What is missing gets filled in the same way with any profile; the profile decides how much of what is already written gets touched.' },
   elegido: { es: 'elegido', en: 'chosen' },
   recomendado: { es: 'recomendado', en: 'recommended' },
   nivelUnico: {
-    es: 'Este es el nivel que PAILA te recomienda. Tocalo para ver cuántos cambios propone y ejemplos: elegirlo no cambia ningún archivo. Recién cuando tocás «Sumar … a lo que vas a aplicar» entran en la barra de arriba, y se aplican cuando vos digas.',
-    en: 'This is the level PAILA recommends. Tap it to see how many changes it suggests, with examples: choosing it changes no file. Only when you tap "Add … to what you are going to apply" do they go into the bar at the top, and they are applied when you say so.',
+    es: 'Este es el nivel que PAILA te recomienda. Tocalo para ver cuántos cambios propone y ejemplos: elegirlo no cambia ningún archivo. Recién cuando tocás «Sumar … a lo que vas a aplicar» entran, y se aplican cuando vos digas.',
+    en: 'This is the level PAILA recommends. Tap it to see how many changes it suggests, with examples: choosing it changes no file. Only when you tap "Add … to what you are going to apply" do they go in, and they are applied when you say so.',
   },
-  otrosEnAvanzado: { es: 'Los demás niveles (Mínimo, Prolijo, Estricto y Oficial) se ven con el modo avanzado: se prende en Configuración → Pantalla.', en: 'The other levels (Minimal, Neat, Strict and Official) show up with Advanced mode: turn it on in Settings → Display.' },
+  otrosEnAvanzado: { es: 'Los demás niveles (Mínimo, Prolijo, Estricto y Oficial) se ven con el modo avanzado: se prende en Configuración → Avanzado.', en: 'The other levels (Minimal, Neat, Strict and Official) show up with Advanced mode: turn it on in Settings → Advanced.' },
   proximamente: { es: 'próximamente', en: 'coming soon' },
   ademas: { es: (k: number, t: number) => `Cambiaría además ${n(k)} en ${cant(t, 'tema', 'temas')} · no es tu forma`, en: (k: number, t: number) => `Would also change ${n(k)} in ${cant(t, 'track', 'tracks')} · not your style` },
   nadaMas: { es: 'Nada que el tuyo no haga', en: 'Nothing yours does not already do' },
@@ -91,8 +92,8 @@ export const T = textos({
   nadaBiblio: { es: ' · nada para cambiar en tu biblioteca', en: ' · nothing to change in your library' },
   ejemplo: { es: 'Ejemplo: ', en: 'Example: ' },
   nivelesAyuda: {
-    es: 'Cada nivel hace lo del anterior y algo más. Tocá uno para ver cuántos cambios propone y ejemplos: elegirlo no cambia ningún archivo. Recién cuando tocás «Sumar … a lo que vas a aplicar» entran en la barra de arriba, y se aplican cuando vos digas.',
-    en: 'Each level does what the previous one does and a bit more. Tap one to see how many changes it suggests, with examples: choosing it changes no file. Only when you tap "Add … to what you are going to apply" do they go into the bar at the top, and they are applied when you say so.',
+    es: 'Cada nivel hace lo del anterior y algo más. Tocá uno para ver cuántos cambios propone y ejemplos: elegirlo no cambia ningún archivo. Recién cuando tocás «Sumar … a lo que vas a aplicar» entran, y se aplican cuando vos digas.',
+    en: 'Each level does what the previous one does and a bit more. Tap one to see how many changes it suggests, with examples: choosing it changes no file. Only when you tap "Add … to what you are going to apply" do they go in, and they are applied when you say so.',
   },
   enBiblio: { es: ' · en tu biblioteca: ', en: ' · in your library: ' },
   s3: { es: 'Qué cambios sumar a lo que vas a aplicar', en: 'Which changes to add to what you are going to apply' },
@@ -101,13 +102,13 @@ export const T = textos({
   encontre: { es: (k: number) => (k ? `Encontré ${cant(k, 'cambio', 'cambios')} para proponer.` : 'No encontré cambios para proponer con lo que está elegido.'), en: (k: number) => (k ? `I found ${k === 1 ? '1 change' : `${n(k)} changes`} to suggest.` : 'I found no changes to suggest with what is selected.') },
   verYProponer: { es: 'Ver y sumar →', en: 'Review and add →' },
   proponer: { es: (k: number) => (k ? `Sumar ${cant(k, 'cambio', 'cambios')} a lo que vas a aplicar` : 'No hay cambios para sumar'), en: (k: number) => (k ? `Add ${k === 1 ? '1 change' : `${n(k)} changes`} to what you are going to apply` : 'No changes to add') },
-  nadaEscrito: { es: 'No se escribe nada en los archivos hasta que apretás Aplicar, arriba.', en: 'Nothing is written to your files until you press Apply, at the top.' },
+  nadaEscrito: { es: 'No se escribe nada en los archivos hasta que apretás Aplicar.', en: 'Nothing is written to your files until you press Apply.' },
   // sets
   coleccionSets: { es: 'Sets y en vivo', en: 'Sets and live' },
   setsTitulo: { es: (k: number) => `Sets y en vivo: ${cant(k, 'tema largo', 'temas largos')}`, en: (k: number) => `Sets and live: ${cant(k, 'long track', 'long tracks')}` }, // idioma-ok
   setsTip: { es: 'Más de 15 minutos con set, enganchado, mix, live, en vivo, concierto o recital en el nombre, o más de 40 minutos. No se les inventa Artista - Título.', en: 'Longer than 15 minutes with set, enganchado, mix, live, en vivo, concierto or recital in the name, or longer than 40 minutes. They do not get an invented Artist - Title.' },
   setsPasaron1: { es: (k: number) => `${cant(k, 'tema pasó', 'temas pasaron')} a la colección `, en: (k: number) => `${cant(k, 'track', 'tracks')} moved to the collection ` },
-  setsPasaron2: { es: ' (en la barra de la izquierda). No se movió ningún archivo.', en: ' (in the left sidebar). No file was moved.' },
+  setsPasaron2: { es: ' (en «Colecciones», a la izquierda). No se movió ningún archivo.', en: ' (in "Collections", on the left). No file was moved.' },
   deshacer: { es: 'Deshacer', en: 'Undo' },
   setsP1: { es: 'Son sets, enganchados, recitales o discos enteros en un solo archivo: su nombre no es "Artista - Título", así que no se les propone uno. ', en: 'These are sets, mixes, concerts or whole albums in a single file: their name is not "Artist - Title", so one is not suggested. ' },
   setsP2: { es: 'Pasarlos a la colección ', en: 'Moving them to the collection ' },

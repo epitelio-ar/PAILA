@@ -10,6 +10,7 @@ import type { PageKey } from './nav'
 import { T } from './Ordenar.textos'
 import { T as TG } from './OrdenarGrupos.textos'
 import { useAlCambiarCambios } from './hooks/useChanges'
+import { useEstado } from './hooks/useEstado'
 import { ConfirmarBoton } from './Confirmar'
 import { aLaPapeleraDeOrdenar, elegidosEnOrdenar, pedidoDeOrdenar, trasAplicarOrdenar } from './ordenarAplicar'
 import { toast } from './toast'
@@ -85,9 +86,11 @@ export default function Ordenar({ onApply, onStaged, onGo, onPlay }: {
     if (alDia.current) { alDia.current = false; return }
     if (!ocupado.current) void window.paila.revision().then(setRev, () => {})
   })
+  // si con la pantalla abierta aparecen copias nuevas, se arma de nuevo: el número de la columna subía y la lista no (26/12). Una vez por número
+  const copias = useEstado()?.grupos?.repetidos?.n ?? 0, probado = useRef(0)
+  useEffect(() => { if (rev && !armando && !aplicando && copias > rev.grupos.rep.length && probado.current !== copias) { probado.current = copias; void armar() } }, [copias, rev, armando, aplicando, armar])
   const tildar = (claves: string[], on: boolean) => { setRev((r) => r && conTildes(r, claves, on)); return tras(() => window.paila.tildarRevision(claves, on)) }
   const decidir = (clave: string, e: EleccionRevision) => tras(() => window.paila.decidirRevision(clave, e))
-  const decidirVarias = (lista: [string, EleccionRevision][]) => tras(() => window.paila.decidirVarias(lista))
   const carpetas = async (o: OrganizeOptions | null) => {
     setFase('revision'); setEligiendo(true)
     await tras(() => window.paila.carpetasRevision(o))
@@ -122,7 +125,8 @@ export default function Ordenar({ onApply, onStaged, onGo, onPlay }: {
   const hay = rev.listos > 0 || rev.decidir.length > 0 || Object.values(rev.grupos).some((g) => g.length > 0)
   // lo que propone PAILA y, aparte, lo que elegiste vos en otra pantalla; el botón aplica las dos cosas (rev.listos)
   const elegidos = elegidosEnOrdenar(rev), propone = rev.listos - elegidos
-  const cuenta = elegidos > 0 && propone === 0 && !rev.internet.buscando ? T.soloElegidos(elegidos)
+  const aDecidir = rev.decidirN ? Object.values(rev.decidirN).reduce((a, k) => a + k, 0) : rev.decidir.length
+  const cuenta = propone === 0 ? (elegidos > 0 ? T.soloElegidos(elegidos) : aDecidir ? T.soloDecidir(aDecidir) : rev.internet.buscando ? T.porAhoraNada : T.nadaTildado)
     : (rev.internet.buscando ? T.proponePorAhora(propone) : T.propone(propone)) + (elegidos > 0 ? T.masElegidos(elegidos) : '')
   return (
     <div className="page ord">
@@ -154,7 +158,7 @@ export default function Ordenar({ onApply, onStaged, onGo, onPlay }: {
       <BarraInternet elegido={rev.internet.elegido} buscando={rev.internet.buscando} onPrender={() => void internet(true)} />
       {vista === 'arbol' && rev.grupos.mov.length > 0 ? <ComoQueda rev={rev} /> : (
         <>
-          <ParaDecidir cartas={rev.decidir} onDecidir={decidir} onDecidirVarias={decidirVarias} onPlay={onPlay} />
+          <ParaDecidir cartas={rev.decidir} cuantas={rev.decidirN} onDecidir={decidir} onPlay={onPlay} />
           <GruposOrdenar rev={rev} onTildar={tildar} onCambiarCarpetas={() => setFase('carpetas')}
             discos={<DiscosIncompletos firma={`${rev.grupos.mov.length}|${rev.grupos.mov.filter((f) => f.on).length}|${rev.grupos.nom.filter((f) => f.on).length}`} onGo={onGo} />} />
         </>

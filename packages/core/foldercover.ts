@@ -89,6 +89,8 @@ const turnos = new Map<string, Promise<void>>()
 async function escribirTapa(trackPath: string, value: string | null, store: CoverStore, aPapelera: (file: string, copia?: boolean) => string): Promise<string | null> {
   const dir = path.dirname(trackPath)
   if (!fs.existsSync(dir)) throw new Error(T.sinCarpeta)
+  // un corte justo al escribir deja su temporal, oculto: acá no hay otro escribiendo en esta carpeta (va de a uno), así que sobra
+  for (const n of fs.readdirSync(dir)) if (/^\.cover\.jpg\.paila-[0-9a-f]{6}$/.test(n)) sacarTemporal(path.join(dir, n), 'poner la tapa de una carpeta')
   const before = readFolderCover(trackPath, store)
   const coverFile = findFile(dir, FOLDER_COVER), folderFile = findFile(dir, WINDOWS_FOLDER)
   // el Folder.jpg: primero una copia de lo que tiene a la papelera, después se cambia en su lugar

@@ -9,6 +9,7 @@ import { describeCandidate } from '@paila/core/replace'
 import { WorkerPool } from '@paila/core/analysis/pool'
 import { InboxFlow, autoBatch } from '@paila/core/inboxflow'
 import { InboxWatcher } from '@paila/core/inboxwatch'
+import { alMudarBandeja } from '@paila/core/llegada'
 import { CLAVE_CRITERIOS, criteriosGuardados } from '@paila/core/por-mejorar'
 import { notaDesde } from '@paila/core/nota-desde'
 import { TidyNamesRunner } from '@paila/core/tidyserver'
@@ -23,11 +24,12 @@ import { anotarLoQueFalta, sinLoQueYaNoFalta } from '@paila/core/lo-que-falta'
 import { napiaCsv } from '@paila/core/listexport'
 import { marcarLoQueNoVa } from '@paila/core/no-se-manda'
 import { listFileName } from '@paila/core/sockseek/args'
-import { SIGUE_NAPIA, carpetasDe, vigilarNapia } from '../enlacenapia'
+import { SIGUE_NAPIA, carpetasDe, quedoDe, vigilarNapia } from '../enlacenapia'
 import { registerSonido } from './sonido'
 import { registerRastro } from './rastro'
 import { registerMejorar } from './mejorar'
 import { fueraDeLaPrueba } from '@paila/core/prueba'
+import { reglasGuardadas } from '@paila/core/tidy-reglas'
 import type { InboxAddPlan, InboxPlan, InboxWatchState, TidyRule, WantedCriteria, WantedQue } from '@paila/shared/types'
 import type { Ctx } from '../context'
 import type { NapiaList } from '@paila/shared/napia'
@@ -75,11 +77,16 @@ export function registerInbox(c: Ctx) {
   // comparar por la huella, en un hilo aparte (core/huellas-hilo.ts); si el hilo falla, acá como antes
   const huellas = new HuellasHilo(path.join(__dirname, 'huellas-worker.js'), path.join(c.userData, 'paila.db'))
   inbox.porHuella = (p, o) => huellas.buscar(p, o).catch(() => matchByPrint(lib.db, p, o))
-  const rules = (): TidyRule[] | undefined => { try { const v = c.setting('tidy.reglas'); return v ? JSON.parse(v) as TidyRule[] : undefined } catch { return undefined } }
+  const rules = (): TidyRule[] => reglasGuardadas((k) => c.setting(k))
   // las casillas guardadas, con desde qué nota cuenta como mala: esa es una sola para toda la app (core/nota-desde.ts)
   const conNota = (x: WantedCriteria): WantedCriteria => ({ ...x, desde: notaDesde(lib.db) })
   const criteria = (): WantedCriteria => criteriosGuardados(lib.db) // las mismas que cuenta el estado (core/por-mejorar.ts)
   const raices = () => lib.roots().map((r) => r.path)
+  // El único lugar que cambia la Bandeja (elegida a mano, la de NAPIA, la que sigue a NAPIA): se guarda en core/llegada.ts, la
+  // anterior queda entre las carpetas de llegada conocidas y, si estaba adentro de tu música, se escanea: lo que esperaba ahí ya
+  // no lo vigila nadie, y sin eso quedaba sin verse hasta el próximo escaneo. `sigueNapia`: la aceptó de NAPIA o la sigue; elegida
+  // a mano deja de seguirla (lo que elige la persona manda: antes volvía sola a la de NAPIA a los segundos)
+  const cambiar = (d: string, sigueNapia = false) => { const era = c.setting('inbox_dir'); if (inbox.llegadas.elegir(d, lib.roots())) c.pedirEscaneo(undefined, era); c.setSetting(SIGUE_NAPIA, sigueNapia ? '1' : '0'); restart() }
   /** La Bandeja abarca una carpeta de la biblioteca: no se vigila (se recalcula en restart, al elegir otra carpeta o al abrir). */
   let tapada = false
   const folder = () => { const d = c.setting('inbox_dir'); return d && !tapada && fs.existsSync(d) ? d : null }
@@ -101,7 +108,7 @@ export function registerInbox(c: Ctx) {
   /** Cuántos reemplazó solo el modo automático desde que se abrió PAILA. */
   let autoHechos = 0
   const state = (): InboxWatchState => ({
-    folder: c.setting('inbox_dir'), watching: watcher.watching, queue: watcher.pending, current: watcher.current, lastFullScan: watcher.lastFullScan, auto: auto(), error: tapada ? T.tapaMusica : watcher.error, dejado: !tapada && watcher.dejado, processed, autoHechos,
+    folder: c.setting('inbox_dir'), watching: watcher.watching, queue: watcher.enEspera, current: watcher.current, lastFullScan: watcher.lastFullScan, auto: auto(), error: tapada ? T.tapaMusica : watcher.error, dejado: !tapada && watcher.dejado, processed, autoHechos,
     porRevisar: watcher.porRevisar().filter((p) => { try { return !inbox.ignored(p) } catch { return false } }) }) // sin lo ignorado
   let pushTimer: ReturnType<typeof setTimeout> | null = null
   const push = () => { if (!pushTimer) pushTimer = setTimeout(() => { pushTimer = null; c.send('inbox:update', state()) }, 300) }
@@ -125,7 +132,9 @@ export function registerInbox(c: Ctx) {
   }
 
   const handle = async (file: string) => {
-    const r = await flow.evaluate(file)
+    // un tema de tu música que está en la carpeta vigilada (NAPIA adentro de tu música) no es una llegada: se saltea sin avisar
+    const r = await flow.revisar(file)
+    if (!r) { push(); return }
     processed++
     const dir = folder()
     // modo automático (apagado de fábrica): solo con confianza (core/inboxflow.ts, autoItem); lo del día, una tanda del Historial
@@ -142,10 +151,12 @@ export function registerInbox(c: Ctx) {
   }
   const watcher = new InboxWatcher({ handle, list: (p) => inbox.expand(p), canWork: () => !lib.ops.busy, onState: push })
   const restart = () => {
-    try { tapada = bandejaTapaRaiz(c.setting('inbox_dir'), raices()) } catch { tapada = false }
+    // primero al día: si el disco de tu música cambió de letra, la Bandeja que está adentro lo sigue
+    try { tapada = bandejaTapaRaiz(inbox.llegadas.alDia(lib.roots()), raices()) } catch { tapada = false }
     const d = folder(); if (d) watcher.start(d); else watcher.stop(); push()
   }
   restart()
+  alMudarBandeja(lib.db, () => setImmediate(restart)) // el escaneo notó que el disco cambió de letra: se vigila la carpeta de ahora, no la vieja
 
   // ---- bandeja ----
   pedido('inbox:pick', async () => {
@@ -153,8 +164,7 @@ export function registerInbox(c: Ctx) {
     if (r.canceled || !r.filePaths[0]) return null
     if (fueraDeLaPrueba(process.env.PAILA_PRUEBA, r.filePaths[0])) throw new Error(T.soloPrueba)
     if (bandejaTapaRaiz(r.filePaths[0], raices())) throw new Error(T.eligeMusica)
-    c.setSetting('inbox_dir', r.filePaths[0])
-    restart()
+    cambiar(r.filePaths[0])
     return r.filePaths[0]
   })
   const jsonDeNapia = () => napiaJsonCandidates(appDataDe(app), process.env.PORTABLE_EXECUTABLE_DIR, datosDeNapia(process.env)) // una PAILA de prueba mira a la NAPIA que ella abre (abrirnapia.ts), no a la de verdad
@@ -164,25 +174,28 @@ export function registerInbox(c: Ctx) {
   pedido('inbox:useNapia', () => {
     const n = napia()
     if (!n || bandejaTapaRaiz(n, raices()) || !crearBandeja(process.env, n)) return null
-    c.setSetting('inbox_dir', n); c.setSetting(SIGUE_NAPIA, '1')
-    restart()
+    cambiar(n, true)
     return n
   })
   // Sonido, una sola historia (ipc/sonido.ts): el estado de NAPIA arriba, mandarle lo que falta y lo que llega al Aplicar único
   const discosFaltan = async () => discosQueFaltan(lib.db, await c.discosSegunInternetLuego?.())
-  const resultados = () => { const d = folder(); return d ? flow.results(d).filter((r) => { try { return !inbox.ignored(r.path) } catch { return false } }) : [] }
-  const sonido = registerSonido(c, { flow, carpeta: folder, bandeja: state, resultados, discosFaltan, wanted: () => wanted.list(criteria(), rules()),
+  const resultados = () => { const d = folder(); return d ? c.inboxAdd.siguenAhi(flow.results(d).filter((r) => { try { return !inbox.ignored(r.path) } catch { return false } })) : [] }
+  const quedo = quedoDe({ db: lib.db, vista: () => inbox.llegadas.conCarpetas(), setting: (k) => c.setting(k), escaneo: c.escaneo })
+  const sonido = registerSonido(c, { quedo, dondeBaja: () => { const n = napia(); return n ? inbox.llegadas.destino(n) : null }, flow, carpeta: folder, bandeja: state, resultados, pasan: (rs) => c.inboxAdd.plan(rs, folder()).items.length, discosFaltan, wanted: () => wanted.list(criteria(), rules()),
     lista: async (que) => { const l = await listaParaNapia(false, null, que === 'calidadAfuera' ? 'calidad' : que, que === 'calidadAfuera' ? 'mejorar calidad (a mano)' : undefined, que === 'calidadAfuera'); return l && { path: l.path, count: l.count, bandeja: l.bandeja } } })
   // el enlace con NAPIA: su bajada en la barra de trabajos, la Bandeja que sigue su carpeta y lo que no consiguió (enlacenapia.ts)
   const dejar = vigilarNapia({ jobs: c.jobs, db: lib.db, carpetasNapia: () => carpetasDe(jsonDeNapia()),
     setting: (k) => c.setting(k), setSetting: (k, v) => c.setSetting(k, v), raices: () => lib.roots().map((r) => r.path), alMirar: (e) => sonido.enlace(e),
-    cambiarBandeja: (d) => { if (!crearBandeja(process.env, d)) return; c.setSetting('inbox_dir', d); restart() }, cambioLista: () => c.send('want:limpios', false) })
+    cambiarBandeja: (d) => { if (crearBandeja(process.env, d)) cambiar(d, true) }, cambioLista: () => c.send('want:limpios', false),
+    quedo, conocer: (d) => inbox.llegadas.conocer(d, lib.roots()), pedirEscaneo: (d) => c.pedirEscaneo(undefined, d),
+    ir: (pantalla) => c.send('inbox:ir', pantalla) })
   app.once('will-quit', dejar)
   // «¿Dónde quedó cada tema?» (Sonido) y lo que volvió a faltar (ipc/rastro.ts)
   const datosNapia = () => carpetasDe(jsonDeNapia())
   registerRastro(c, { carpetasNapia: datosNapia, cambioLista: () => c.send('want:limpios', false),
     bandejas: () => [c.setting('inbox_dir'), napia()].filter((x): x is string => !!x) })
-  pedido('napia:traer', () => abrirNapia())
+  // `vigilar`: va a bajar música para esta biblioteca (el Inicio sin temas): si no, lo bajado queda en NAPIA y acá no aparece nada
+  pedido('napia:traer', (_e, vigilar?: boolean) => { if (vigilar) vigilarNapiaSiHaceFalta(); return abrirNapia() })
   // "Buscar mejor copia con NAPIA" desde un tema o una selección: esos temas, con la copia que ya tenés, como una lista aparte
   pedido('napia:mejorar', async (_e, ids: number[]) => {
     const text = listaParaMejorar(lib.db, ids)
@@ -193,7 +206,7 @@ export function registerInbox(c: Ctx) {
   pedido('inbox:state', () => state())
   pedido('inbox:results', () => resultados())
   pedido('inbox:rescan', async () => { inbox.probarZipsDeNuevo(); await watcher.rescan(); return state() })
-  pedido('inbox:recheck', async (_e, p: string) => { const r = await flow.evaluate(p, { force: true }); push(); return r })
+  pedido('inbox:recheck', async (_e, p: string) => { const r = await flow.revisar(p, { force: true }); push(); return r }) // null: es un tema de tu música, no una falla
   // al prenderlo, lo que ya estaba esperando también se mira (sin esperar la revisión de cada 3 minutos)
   pedido('inbox:auto', (_e, on: boolean) => { c.setSetting(AUTO_SETTING, on ? '1' : '0'); if (on) void watcher.rescan(); push(); return on })
   pedido('inbox:plan', () => { const d = folder(); return d ? flow.plan(d) : { replace: [], reject: [], rekordbox: 0 } })
@@ -206,13 +219,13 @@ export function registerInbox(c: Ctx) {
       .finally(push)
   })
   // "Pasar a tu Música": lo que llegó y no tenías (core/inboxadd.ts). Mueve archivos: candado y análisis en pausa; después
-  // escanea (así aparecen en la biblioteca) y analiza.
-  pedido('inbox:addPlan', (_e, solo?: string[]) => { const d = folder(); return c.inboxAdd.plan(d ? flow.results(d).filter((r) => { try { return !inbox.ignored(r.path) } catch { return false } }) : [], d, solo) })
+  // escanea (así aparecen en la biblioteca) y analiza. El escaneo se pide: con un análisis corriendo no arrancaba y se perdía.
+  pedido('inbox:addPlan', (_e, solo?: string[]) => { return c.inboxAdd.plan(resultados(), folder(), solo) })
   pedido('inbox:addApply', async (_e, plan: InboxAddPlan, chosen: string[], lista?: string) => { // lista: la playlist de lo que pasó
     // con la Bandeja elegida, también saca los ZIP que quedaron sin temas (core/inboxflow.ts, addToMusic)
     const r = await c.withPaused(() => { const d = folder(); return d ? flow.addToMusic(d, c.inboxAdd, plan, chosen) : c.inboxAdd.apply(plan, chosen) })
     push()
-    if (r.added) void c.scanThenAnalyze({ alEscanear: () => c.inboxAdd.listaDeTanda(r.batch, lista, c.playlists) && c.send('playlists:changed', null) })
+    if (r.added) c.pedirEscaneo(lista?.trim() ? { tanda: r.batch, lista } : undefined, r.folder) // la playlist se arma con ese escaneo entero (main.ts)
     return r
   })
   pedido('inbox:reveal', (_e, p: string) => shell.showItemInFolder(p))
@@ -286,8 +299,7 @@ export function registerInbox(c: Ctx) {
     if (folder() || (deNapia && bandejaTapaRaiz(deNapia, raices()))) return null
     const bandeja = deNapia ?? (process.env.PAILA_PRUEBA ? path.join(process.env.PAILA_PRUEBA, 'Descargas NAPIA') : path.join(carpetaDe(app, 'music'), 'NAPIA'))
     if (!crearBandeja(process.env, bandeja)) return null
-    c.setSetting('inbox_dir', bandeja); c.setSetting(SIGUE_NAPIA, '1')
-    restart()
+    cambiar(bandeja, true)
     return bandeja
   }
   async function listaParaNapia(onlyNew: boolean, playlistId: number | null | undefined, que: WantedQue, nombre?: string, aMano = false) {

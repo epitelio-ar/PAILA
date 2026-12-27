@@ -8,7 +8,7 @@ import { bytes, display, duration, fileName, folder, format, sampleRate } from '
 import { SPECTRO_LONG_SECONDS } from '@paila/shared/trackinfo'
 import { GRADE_HELP } from './problems'
 import { Icon } from './icons'
-import { Nota, Aviso, Boton, Info, Rico } from '@paila/diseno'
+import { alDobleClic, Nota, Aviso, Boton, Info, Rico } from '@paila/diseno'
 import { AccionesTema } from './temaAcciones'
 import { menuDebajo } from './pedidosTema'
 import { camelotColor } from './camelot'
@@ -19,11 +19,20 @@ import { bpmShown } from './tempo'
 import { FichaGrilla } from './grilla'
 import { num } from '@paila/shared/idioma'
 import { TOPE_MEDIDO, llegaHastaArriba, seCortaDeVerdad } from '@paila/shared/corte'
+import { claseCanales } from '@paila/shared/canales'
 import { T } from './Detail.textos'
 import { irAlArtista, irAlDisco } from './buscarEn'
 import { useEspectroSonando } from './EspectroSonando'
 
 const dec = (x: number, d = 1) => num(x, { maximumFractionDigits: d })
+/** Mono, casi mono o estéreo: lo que se midió (shared/canales.ts). Si falta la medición se dice, no se inventa. */
+export function canales(n: number | null, parecido: number | null): React.ReactNode {
+  if (n === 1) return T.unCanal
+  if (n !== 2) return n
+  const c = claseCanales(n, parecido)
+  return c === 'mono' ? <>{T.mideMono} <Info tip={T.mideMonoTip} /></> : c === 'casi-mono' ? <>{T.mideCasiMono} <Info tip={T.mideCasiMonoTip} /></>
+    : c === 'estereo' ? T.estereoCanales : <><span className="muted">{T.sinMedir}</span> <Info tip={T.sinMedirTip} /></>
+}
 
 /** Hasta dónde llega el sonido en un MP3 de verdad de esos kbps (aprox., encoder LAME): la referencia del espectrograma. */
 const CORTE_ESPERADO: [number, number][] = [[96, 15000], [128, 16000], [160, 17000], [192, 19000], [256, 19500], [320, 20000]]
@@ -148,7 +157,7 @@ export default function Detail({ t, onPlay, onQueue, onReplace, pending, onStage
   const rows: [string, React.ReactNode, boolean?][] = [ // el tercero: solo se muestra si hay dato
     [T.formato, `${format(t)}${t.codec && t.codec !== t.ext ? ` (${t.codec})` : ''}`],
     [T.bitrate, t.kbps ? <>{t.kbps} <Info tip={T.bitrateTip} /></> : null], [T.muestreo, sampleRate(t)],
-    [T.canales, t.channels === 1 ? T.mono : t.channels === 2 ? T.estereoCanales : t.channels], [T.duracion, duration(t.duration)],
+    [T.canales, canales(t.channels, a?.stereoCorr ?? null)], [T.duracion, duration(t.duration)],
     [T.tamanio, bytes(t.size)], [T.coleccion, KINDS[t.kind].label],
     [T.pais, extras?.country ? <>{extras.country} <Info tip={T.paisTip} /></> : null, true],
     [T.vinilo, extras?.vinyl ? <>{T.viniloSi(extras.vinyl.side ?? null)} <Info tip={T.viniloTip} /></> : null, true],
@@ -167,7 +176,7 @@ export default function Detail({ t, onPlay, onQueue, onReplace, pending, onStage
         <button type="button" className={`tocable titulo ficha-titulo${d.title.length > 34 ? ' largo' : ''}`} title={`${d.title}
 ${T.tocarTitulo}`} disabled={!!t.missing} onClick={() => onPlay(t.id)}>{d.title}</button>
         <div className="ficha-artista">{d.artist && <button type="button" className="tocable" title={T.delArtista(d.artist)} onClick={() => irAlArtista(d.artist)}>{d.artist}</button>}</div>
-        {(t.album || t.year) && <div className="muted small">{t.album && <button type="button" className="tocable" title={T.delDisco(t.album)} onClick={() => irAlDisco(t.album!, t.albumArtist)}>{t.album}</button>}{t.album && t.year ? ' · ' : ''}{t.year}</div>}
+        {(t.album || t.year) && <div className="muted small">{t.album && <button type="button" className="tocable" title={T.delDisco(t.album)} onClick={() => irAlDisco(t.album!, t.albumArtist, t.id)}>{t.album}</button>}{t.album && t.year ? ' · ' : ''}{t.year}</div>}
         <div className="ficha-botones">
           <Boton disabled={!!t.missing} title={t.missing ? T.noPlay : undefined} onClick={() => onPlay(t.id)}><Icon name="play" size={14} /> {T.reproducir}</Boton>
           <Boton variant="ghost" size="sm" disabled={!!t.missing} onClick={() => onQueue('next')} title={T.aContinuacionTip}>{T.aContinuacion}</Boton>
@@ -189,7 +198,7 @@ ${T.tocarTitulo}`} disabled={!!t.missing} onClick={() => onPlay(t.id)}>{d.title}
         <section className="combinan">
           <h4>{T.combinan} <small className="muted">{T.combinanSub}</small> <Info tip={T.combinanTip} /></h4>
           {combina.map((x) => (
-            <div key={x.id} className="combina" onDoubleClick={() => onPlay(x.id)} title={T.dobleClic}>
+            <div key={x.id} className="combina" {...alDobleClic(() => onPlay(x.id))} title={T.dobleClic}>
               <span className="combina-tema"><b>{x.title}</b> <span className="muted">· {x.artist}</span></span>
               <span className="num">{x.bpm != null ? dec(x.bpm) : ''}</span>
               {x.camelot && <span className="camelot" style={{ background: camelotColor(x.camelot) ?? undefined }}>{x.camelot}</span>}
@@ -258,7 +267,7 @@ ${T.tocarTitulo}`} disabled={!!t.missing} onClick={() => onPlay(t.id)}>{d.title}
             {a.lufs != null && <div><dt><Term label={T.volumen} help={T.volumenTip} /></dt><dd>{dec(a.lufs)} LUFS</dd></div>}
             {a.lra != null && <div><dt><Term label={T.dinamica} help={T.dinamicaTip} /></dt><dd>{dec(a.lra)} LU</dd></div>}
             {a.truePeak != null && <div><dt><Term label={T.pico} help={T.picoTip} /></dt><dd>{dec(a.truePeak)} dBTP</dd></div>}
-            {a.stereoCorr != null && <div><dt><Term label={T.estereo} help={T.estereoTip} /></dt><dd>{dec(a.stereoCorr, 2)}</dd></div>}
+            {a.stereoCorr != null && <div><dt><Term label={T.estereo} help={T.estereoTip} /></dt><dd>{a.stereoCorr >= 0.99 && a.stereoCorr < 1 ? dec(Math.floor(a.stereoCorr * 10000) / 10000, 4) : dec(a.stereoCorr, 2)}</dd></div>}
             {(a.silenceStart != null || a.silenceEnd != null) && <div><dt><Term label={T.silencio} help={T.silencioTip} /></dt>
               <dd style={a.flags.includes('silence_start') || a.flags.includes('silence_end') ? { color: 'var(--warn)' } : undefined}>{T.silencioVal(dec(a.silenceStart ?? 0), a.silenceEnd != null ? `${dec(a.silenceEnd)} s` : '—')}</dd></div>}
             {a.soundStyle && <div><dt><Term label={T.sunaA} help={T.sunaATip} /></dt>

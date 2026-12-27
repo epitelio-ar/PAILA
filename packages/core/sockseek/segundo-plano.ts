@@ -19,6 +19,22 @@ export function comparteAhora(c: Compartir, o: { existe: boolean; version: strin
 export const llevaIcono = (env: Record<string, string | undefined>): boolean =>
   env.NAPIA_CON_ICONO === '1' || !(env.NAPIA_OCULTA || env.NAPIA_SNAPSHOT)
 
+/**
+ * Qué se le pide al sistema sobre arrancar con la compu; null: nada. En Mac, Electron no le pasa argumentos al que arranca con la
+ * sesión: se abriría PAILA con su ventana y no NAPIA escondida, así que ahí no se anota nunca, y solo se saca si estaba anotada (la
+ * 1.2.0 la anotaba). Pedir que se saque lo que nunca se anotó dejaba «Operation not permitted» en la consola cada vez que se abría.
+ */
+export function arranqueConLaCompu(sistema: string, quiere: boolean, anotada: () => boolean): boolean | null {
+  return sistema !== 'darwin' ? quiere : anotada() ? false : null
+}
+
+/**
+ * En Mac, tocar el ícono con NAPIA abierta. La Mac no distingue PAILA de NAPIA (son la misma app), así que no se sabe cuál se quiso.
+ * Con la ventana de NAPIA abierta, viene NAPIA y nada más: a quien usa solo NAPIA le molestaría que se abra PAILA (el autor, 26/12).
+ * PAILA se abre desde el clic derecho del ícono (menu.ts, `menuDock`). Sin ventana, compartiendo: PAILA (se abre, o viene la que está).
+ */
+export const alTocarElDock = (conVentana: boolean): 'napia' | 'paila' => (conVentana ? 'napia' : 'paila')
+
 export type Conexion = 'conectando' | 'ok' | 'sin'
 
 export interface DepsSegundoPlano {

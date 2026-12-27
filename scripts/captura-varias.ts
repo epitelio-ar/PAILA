@@ -29,6 +29,7 @@ import { abrirApp, puertoLibre } from './conducir'
 import { ambienteCaptura, copiaDeLaBase, guion, leerArgs, revisarFrenos, slug, type OpcionesCaptura } from './captura.mjs'
 import { quieta } from './capturas'
 import { frenarInternet } from './recorrido-controles'
+import { esElCorrido } from './corrido.mjs'
 
 export interface Paso { foto?: string; pantalla?: string; js?: string; espera?: number; cabina?: boolean }
 export interface OpcionesVarias extends Omit<OpcionesCaptura, 'pantalla' | 'js' | 'salida'> { pasos: unknown; /** La carpeta de las fotos. */ salida: string; /** Solo para los tests. */ abrir?: typeof abrirApp }
@@ -124,4 +125,4 @@ async function main() {
   console.log(`Listo: ${fotos.length} fotos en ${((Date.now() - t0) / 1000).toFixed(0)} s, abriendo una sola vez\n${fotos.join('\n')}`)
 }
 
-if (/captura-varias-\d+\.mjs$/.test(process.argv[1] ?? '')) await main().catch((e: Error) => { console.error(e.message); process.exit(1) }) // ya: puede quedar una espera del paso que falló
+if (esElCorrido(import.meta.filename, 'captura-varias.ts')) await main().catch((e: Error) => { console.error(e.message); process.exit(1) }) // ya: puede quedar una espera del paso que falló

@@ -26,6 +26,8 @@ export interface ResumenLista {
   soloFalsa?: number
   /** Venían a reemplazar una copia tuya y no apareció una mejor. */
   sinMejor?: number
+  /** Quedaron en la Bandeja para que los escuches (otra mezcla que la tuya): ni bajados ni faltan. */
+  paraEscuchar?: number
   /** De los bajados, cuántos llegaron sin que se pudiera revisar su calidad (antes del 25/12/2026 no se contaba). */
   sinRevisar?: number
 }
@@ -41,6 +43,10 @@ export interface TandaItem {
   /** Es una ronda de la otra vuelta sola (0, 1, 2…): cada una prueba una búsqueda más simple (core/sockseek/otra-vuelta.ts). */
   ronda?: number
   resumen: ResumenLista | null
+  /** NAPIA se cerró mientras bajaba (o se apagó la PC) y esa pasada pudo quedar sin entrada en el Historial: la que la sigue dice también lo que ya había llegado (de-antes.ts). */
+  retomada?: boolean
+  /** Al empezar la pasada ya había temas en su carpeta que nunca se avisaron (con el Historial borrado, por ejemplo): si después se corta, no se sabe cuáles son del corte. */
+  yaHabia?: boolean
   /** Dónde quedaron sus temas (la carpeta de la lista). */
   folder: string | null
   /** Por qué se frenó, en castellano. */
@@ -103,8 +109,17 @@ export interface EntradaHistorial {
   problema: string | null
   /** Lo que no llegó (para reintentar con otra búsqueda). */
   /** `motivo`, con `soloFalsa`: por qué no sirvió lo que llegó (lo de antes del 25/12/2026 no lo trae: se reconoce por el detalle). */
-  faltan: { artist: string; title: string; estado: EstadoFalta; detalle: string | null; motivo?: MotivoTrucho }[]
-  llegaron: { artist: string; title: string; path: string | null }[]
+  /** `origen`, si se buscó con otro nombre (la vuelta automática, «Buscar de otra forma»): el tema como se pidió. Sin él contaría dos veces (napia-cuantos.ts). */
+  faltan: { artist: string; title: string; estado: EstadoFalta; detalle: string | null; motivo?: MotivoTrucho; origen?: Busqueda; /** Se lee sin pasar el mouse (quedó otra copia en uso, sin mirar). */ aviso?: string }[]
+  llegaron: { artist: string; title: string; path: string | null; origen?: Busqueda }[]
+  /** Lo que ya estaba en la carpeta y nunca se había avisado (core/sockseek/de-antes.ts). No son bajados de esta pasada; en el total cuentan, una sola vez (napia-cuantos.ts). */
+  deAntes?: { artist: string; title: string; path: string | null; origen?: Busqueda }[]
+  /** Lo `deAntes` llegó en una pasada que se cortó de golpe (se cerró NAPIA o se apagó la PC): se puede decir así. */
+  porCorte?: boolean
+  /** La anotó una NAPIA que, si se corta antes de avisarle a PAILA, lo avisa al abrirse (core/sockseek/fines.ts, faltaSuFin). Las de antes del 26/12/2026 no lo tienen. */
+  conFin?: true
+  /** Lo que quedó en la Bandeja para que escuches, con su motivo (las entradas de antes del 26/12/2026 no lo tienen). */
+  paraEscuchar?: { artist: string; title: string; path: string | null; detalle: string | null; origen?: Busqueda; aviso?: string }[]
 }
 
 export interface Busqueda { artist: string; title: string }

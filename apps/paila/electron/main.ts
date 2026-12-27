@@ -14,6 +14,9 @@ import { registrarRecuperacion } from './recuperacion'
 import { RootsWatch } from '@paila/core/rootswatch'
 import { guardWith } from '@paila/core/ops/checks'
 import { Jobs } from '@paila/core/jobs'
+import { EscaneoPedido } from '@paila/core/escaneo-pedido'
+import type { ListaDeTanda } from '@paila/core/inboxadd'
+import { raizDe } from '@paila/core/llegada'
 import { backupDaily } from '@paila/core/backup'
 import { findFfmpeg, findFfprobe } from '@paila/core/probe'
 import { WorkerPool } from '@paila/core/analysis/pool'
@@ -41,6 +44,8 @@ import { registrarPedidos } from './ipc/todos'
 import { guardarAjuste, leerAjuste } from '@paila/core/datos/ajustes'
 import { fijarAgente } from '@paila/core/online/agente'
 import { limpiarLoDeInternet } from '@paila/core/online/limpiar'
+import { pasarLoGuardadoPorDisco } from '@paila/core/discos-claves'
+import { reintentarLoDelMomento } from '@paila/core/analisis-reintento'
 import { vigilarAnalisisSolo, type VigiaSolo } from './analisis-solo'
 import { vigilarFlacDeNoche } from './flac-noche'
 import { preguntarAlCerrar } from './cerrar'
@@ -174,14 +179,22 @@ async function analyze({ solo = true }: { solo?: boolean } = {}) {
 }
 
 let afterScan: (() => void) | null = null // lo de después de cada escaneo (electron/tras-escanear.ts)
-async function scanThenAnalyze(o: { solo?: boolean; alEscanear?: () => void } = {}) {
-  try {
-    const s = await lib.scan()
-    try { afterScan?.() } catch (e) { console.error('No se pudieron revisar los pedidos:', e) }
-    try { o.alEscanear?.() } catch (e) { console.error('No se pudo terminar lo de después del escaneo:', e) } // la playlist de lo que pasó de la Bandeja
-    if (s.outcome === 'ok') await analyze(o) // detenido o con error: no sigue (se mira el dato, no el texto de la fase)
-  } catch { /* el estado ya muestra el error */ }
+async function scanThenAnalyze(o: { solo?: boolean } = {}): Promise<boolean | 'cortado'> {
+  const turno = escaneoPedido.empezo()
+  let s: Awaited<ReturnType<typeof lib.scan>>
+  try { s = await lib.scan() } catch { return false } finally { escaneos++ } // no llegó a escanear (había un análisis, o se movían archivos): el estado ya muestra el error
+  try { afterScan?.() } catch (e) { console.error('No se pudieron revisar los pedidos:', e) }
+  // solo lo cumple un escaneo que dejó entera la carpeta de música de ese pedido (y arma la playlist de lo que pasó de la Bandeja); uno frenado frena también lo pedido
+  escaneoPedido.termino(turno, s.outcome === 'ok' ? { enteras: lib.enteras.raices, todas: lib.enteras.todas } : s.outcome === 'stopped' ? 'cortado' : null)
+  if (s.outcome !== 'ok') return s.outcome === 'stopped' ? 'cortado' : false // detenido o con error: no sigue (se mira el dato, no el texto de la fase)
+  try { await analyze(o) } catch { /* el escaneo ya está: el análisis muestra su error */ }
+  return true
 }
+// el escaneo que se debe hasta que uno termina entero (NAPIA terminó una lista adentro de tu música, «Pasar a tu Música»): guardado en la base
+let listaDeTanda: (t: ListaDeTanda) => void = () => {}, escaneos = 0
+const escaneoPedido = new EscaneoPedido<ListaDeTanda>({ ocupado: () => lib.status.running || !!lib.ops.busy, escanear: () => scanThenAnalyze(), hacer: (t) => listaDeTanda(t),
+  raiz: (id) => { const r = lib.roots().find((x) => x.id === id); return !r ? 'sacada' : r.available ? 'esta' : 'ausente' },
+  leer: () => leerAjuste(lib.db, 'escaneo_pedido'), guardar: (v) => guardarAjuste(lib.db, 'escaneo_pedido', v) })
 
 app.whenReady().then(async () => {
   fijarAgente('PAILA', app.getVersion()) // cómo se presenta ante los servicios de internet (core/online/agente.ts)
@@ -223,13 +236,18 @@ app.whenReady().then(async () => {
   const dz = new Deezer()
   const dzCache = new OnlineCache(lib.db)
   despuesDeAbrir.push(() => limpiarLoDeInternet(lib.db, services.changes.covers)) // lo vencido y las tapas de Deezer e iTunes (core/online/limpiar.ts)
+  despuesDeAbrir.push(() => { pasarLoGuardadoPorDisco(lib.db) }) // lo guardado por disco con la cuenta de antes (core/discos-claves.ts)
   lib.secondOpinion = () => (leerAjuste(lib.db, 'online.deezer') === '0' ? null : { dz, cache: dzCache })
+  // lo que el análisis no pudo escuchar por algo del momento (sin memoria) vuelve a la cola una vez por versión (core/analisis-reintento.ts)
+  if (!soloLectura()) despuesDeAbrir.push(() => { reintentarLoDelMomento(lib.db, app.getVersion()) })
   // antes de escanear, analizar o tocar cualquier archivo: ¿quedó algo a medias de la vez anterior? (electron/recuperacion.ts)
   const { recovering, watch: recoveryWatch } = registrarRecuperacion({ lib, rootPath: services.rootPath, ffmpeg: ffmpeg!, userData, send: sendUi, revisando: T.revisando })
   // El puntito de cada disco en la barra lateral, en el momento en que se desconecta o vuelve (core/rootswatch.ts). Si
   // vuelve uno: se termina lo que quedó a medias ahí y, si había análisis pendiente, sigue solo.
   rootsWatch = new RootsWatch(() => lib.roots(), (roots, back) => {
     win?.webContents.send('roots:update', roots)
+    // las copias de un disco que no está no se proponen ni cuentan (core/la-que-queda.ts): los números y lo que vas a aplicar se releen
+    for (const aviso of ['estado:cambio', 'ordenar:listo']) win?.webContents.send(aviso, null)
     if (!back.length) return
     void recoveryWatch.check()
     void recovering.then(() => { if (!lib.status.running && (lib.pendingAnalysis() || lib.pendingPrints() || lib.pendingQuality() || lib.pendingSilence() || lib.pendingStyle() || lib.pendingPrecise())) analyze() })
@@ -251,7 +269,8 @@ app.whenReady().then(async () => {
     withPaused: (fn, wait) => lib.ops.run(T.cambiando, () => conTodoSuelto(ctx, { hold: () => lib.hold(T.cambiando), idle: () => lib.idle() }, fn), { wait }),
     setting,
     setSetting,
-    analyze, scanThenAnalyze, intensity, table,
+    analyze, scanThenAnalyze, pedirEscaneo: (t, carpeta) => escaneoPedido.pedir(t, raizDe(lib.roots(), carpeta)),
+    escaneo: () => ({ activo: escaneoPedido.activo, corriendo: lib.status.running && lib.status.job === 'scan', enteroDesde: (h) => escaneoPedido.enteroDesde(h), vez: escaneos }), intensity, table,
     candidates,
     urlCandidato: (p) => { const id = -(++candidateSeq); candidates.set(id, p); return audioUrl(lib, id, candidates) },
   }
@@ -261,6 +280,8 @@ app.whenReady().then(async () => {
   gridEngine = registrado.gridEngine
   stopBitPerfect = registrado.stopBitPerfect
   afterScan = trasEscanear(lib, services, sendUi)
+  listaDeTanda = (t) => { if (services.inboxAdd.listaDeTanda(t.tanda, t.lista, services.playlists)) sendUi('playlists:changed', null) }
+  if (!soloLectura()) despuesDeAbrir.push(() => escaneoPedido.retomar()) // lo que quedó debido al cerrar PAILA
   // paila://tapa/<huella> = una tapa guardada (pantalla Discos); lo demás, paila://audio/<id>
   // paila://modelo/… = la página y el modelo de Beat This! para la placa de video (electron/beatgpu.ts)
   protocol.handle('paila', (req) => { const u = new URL(req.url); return u.host === 'tapa' ? coverResponse(req, ctx) : u.host === 'img' || u.host === 'escucha' ? respuestaBuscar(req) : u.host === 'modelo' ? gridEngine!.gpu.serve(u) : audioResponse(req, lib, ffmpeg, path.join(userData, 'cache'), candidates, (id) => sendUi('audio:cambio', id)) })

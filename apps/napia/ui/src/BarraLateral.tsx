@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { Barra, Boton, Icon, Info } from '@paila/diseno'
 import { cant, textos } from '@paila/shared/idioma'
+import { fraseEscuchar } from '@paila/shared/napia-en-curso'
 import logo from './assets/logo.png'
 import { SECCIONES, contadorBajando, type EstadoBajada, type Seccion } from './secciones'
 import { TIP, n } from './textos'
@@ -21,7 +22,7 @@ const T = textos({
   espera: { es: (l: number) => `${cant(l, 'lista', 'listas')} para bajar`, en: (l: number) => `${cant(l, 'list', 'lists')} to download` },
   esperaTemas: { es: (t: number) => cant(t, 'tema', 'temas'), en: (t: number) => cant(t, 'track', 'tracks') },
   termino: { es: (b: number) => `Terminó: ${cant(b, 'bajado', 'bajados')}`, en: (b: number) => `Finished: ${b} downloaded` },
-  noConseguidos: { es: (x: number) => `${x} no se ${x === 1 ? 'consiguió' : 'consiguieron'}`, en: (x: number) => `${x} couldn't be found` },
+  noConseguidos: { es: (x: number) => `${x} no se ${x === 1 ? 'consiguió' : 'consiguieron'}`, en: (x: number) => `${x} couldn't be obtained` },
   irBajando: { es: 'Ver en Bajando', en: 'See in Downloading' },
   compartiendo: { es: 'Compartiendo', en: 'Sharing' },
 })
@@ -84,6 +85,7 @@ export function Indicador({ e, onIr }: { e: EstadoBajada; onIr: () => void }) {
       </>}
       {e.tipo === 'termino' && <>
         <b>{T.termino(e.bajados)}</b>
+        {!!e.paraEscuchar && <span className="small">{fraseEscuchar(e.paraEscuchar)}</span>}
         {e.noConseguidos > 0 && <span className="muted small">{T.noConseguidos(e.noConseguidos)}</span>}
       </>}
     </button>

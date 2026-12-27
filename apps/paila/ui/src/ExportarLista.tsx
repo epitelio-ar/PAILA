@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { WantedFormat } from '@paila/shared/types'
 import { Boton, Icon } from '@paila/diseno'
 import { textos } from '@paila/shared/idioma'
+import { useMenuEntra } from './menuEntra'
 
 const T = textos({
   boton: { es: 'Exportar la lista', en: 'Export the list' },
@@ -28,7 +29,8 @@ export const OPCIONES: { f: WantedFormat; label: string; help: string }[] = [
 
 export default function ExportarLista({ onExportar, disabled }: { onExportar: (f: WantedFormat) => void; disabled?: boolean }) {
   const [abierto, setAbierto] = useState(false)
-  const caja = useRef<HTMLSpanElement>(null)
+  const caja = useRef<HTMLSpanElement>(null), menu = useRef<HTMLDivElement>(null)
+  useMenuEntra(menu)
   useEffect(() => {
     if (!abierto) return
     const fuera = (e: MouseEvent) => { if (!caja.current?.contains(e.target as Node)) setAbierto(false) }
@@ -40,7 +42,7 @@ export default function ExportarLista({ onExportar, disabled }: { onExportar: (f
     <span className="exportar-lista" ref={caja}>
       <Boton variant="ghost" disabled={disabled} onClick={() => setAbierto(!abierto)} title={T.botonTip} aria-expanded={abierto} aria-haspopup="menu">{T.boton} <Icon name="down" size={11} /></Boton>
       {abierto && !disabled && (
-        <div className="exportar-menu" role="menu">
+        <div className="exportar-menu" role="menu" ref={menu}>
           {OPCIONES.map((o) => (
             <button key={o.f} type="button" role="menuitem" className="exportar-op" onClick={() => { setAbierto(false); onExportar(o.f) }}>
               <b>{o.label}</b><span className="muted small">{o.help}</span>

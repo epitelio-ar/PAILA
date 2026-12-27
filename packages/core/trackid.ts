@@ -4,12 +4,14 @@
 // prendido, en el reconocedor con 15 s). Y los temas sin nombre de la biblioteca, de a muchos. Nunca escribe en un
 // archivo: lo que se acepta va a Cambios pendientes desde la app.
 import path from 'node:path'
-import { visible, type Db } from './db'
+import { type Db } from './db'
+import { dejadosDe } from './estado-dejar'
+import { temasSinNombre } from './sin-nombre'
 import { encodeFingerprint } from './analysis/chromaprint'
 import { setPrint } from './analysis/setprint'
 import { fingerprintOf, libraryPrints, type LibraryPrints } from './soundindex-base'
 import { FRAMES_PER_SECOND } from './soundmatch'
-import { setReason } from './sets'
+import { setReason } from '@paila/shared/sets'
 import { nameGuess } from './inbox'
 import { findHits, HOP, WINDOW, type SetHit } from './tracklist'
 import { buildTracklist } from './tracklist-build'
@@ -29,7 +31,7 @@ const T = textos({
   internet: { es: 'Buscando por internet', en: 'Looking it up on the internet' },
   noSeEscucho: { es: 'No se pudo escuchar ese archivo (¿está vacío o dañado?)', en: "Couldn't listen to that file (is it empty or damaged?)" },
   muyCorto: { es: 'Es muy corto para reconocerlo: hacen falta unos 20 segundos.', en: "It's too short to recognize: it takes about 20 seconds." },
-  faltaClave: { es: 'No está en tu biblioteca. Para buscarlo por internet hace falta la clave de AcoustID (Configuración → Servicios de internet).', en: "It isn't in your library. To look it up on the internet you need an AcoustID key (Settings → Internet services)." },
+  faltaClave: { es: 'No está en tu biblioteca. Para buscarlo por internet hace falta la clave de AcoustID (Configuración → Internet).', en: "It isn't in your library. To look it up on the internet you need an AcoustID key (Settings → Internet)." },
   reconocedor: { es: 'Reconocedor', en: 'Recognizer' },
   deCuantos: { es: (i: number, n: number, nombre: string) => `${num(i)} de ${num(n)}: ${nombre}`, en: (i: number, n: number, nombre: string) => `${num(i)} of ${num(n)}: ${nombre}` },
   separada: { es: 'Es una separación hecha por PAILA (acapella o instrumental): queda con el nombre que le puso PAILA.', en: 'It is a separation made by PAILA (acapella or instrumental): it keeps the name PAILA gave it.' },
@@ -74,7 +76,7 @@ export interface Reconocedores {
   audd: { recognize(clip: Uint8Array): Promise<AuddResult | null> } | null
 }
 
-/** ¿Es un set (o un enganchado, o un recital) y no un tema? Lo mismo que decide «Sets y en vivo» (core/sets.ts). */
+/** ¿Es un set (o un enganchado, o un recital) y no un tema? Lo mismo que decide «Sets y en vivo» (shared/sets.ts). */
 export const esSet = (archivo: string, seconds: number): boolean => !!setReason(archivo, seconds, { artist: null, title: null })
 
 /**
@@ -208,14 +210,13 @@ export class TrackId {
   }
 
   /**
-   * Los temas de la biblioteca cuyo nombre no dice qué tema es (sin título o con uno de relleno: «Track 5», «Pista 12»;
-   * `sinNombreUtil`) y tienen huella (los sets no): los más nuevos primero.
+   * Los temas de la biblioteca cuyo nombre no dice qué tema es (core/sin-nombre.ts: los mismos que cuenta el Inicio), los más nuevos
+   * primero. `espera`: todavía no se puede identificar, porque PAILA no lo escuchó o dura muy poco. `revisar`: está en «Para revisar».
    */
   sinNombre(): TrackIdSinNombre[] {
-    const rows = this.db.prepare(`SELECT f.id, f.rel_path AS rel, f.duration, f.artist, f.title FROM files f JOIN analysis a ON a.file_id = f.id
-      WHERE ${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar')
-      AND a.chromaprint IS NOT NULL AND f.duration >= ${MIN_SECONDS} ORDER BY f.id DESC`).all() as { id: number; rel: string; duration: number; artist: string | null; title: string | null }[]
-    return rows.filter((r) => sinNombreUtil(r.artist, r.title) && !this.separadaPorPaila(r.id) && !setReason(r.rel, r.duration, { artist: null, title: null })).map((r) => ({ fileId: r.id, rel: r.rel, seconds: Math.round(r.duration) }))
+    const dejados = dejadosDe(this.db, 'nombres')
+    return temasSinNombre(this.db).filter((r) => !dejados.has(r.id)).sort((a, b) => b.id - a.id).map((r) => ({ fileId: r.id, rel: r.rel, seconds: Math.round(r.duration ?? 0),
+      ...(!r.huella || (r.duration ?? 0) < MIN_SECONDS ? { espera: true } : {}), ...(r.kind === 'revisar' ? { revisar: true } : {}) }))
   }
 
   /**
@@ -225,7 +226,7 @@ export class TrackId {
   async varios(ids: number[], opts: Progress & { recognizers?: Recognizers } = {}): Promise<TrackIdLote> {
     let { acoustid, audd } = opts.recognizers ?? { acoustid: null, audd: null }
     const lib = await libraryPrints(this.db)
-    const sin = new Set(this.sinNombre().map((r) => r.fileId))
+    const sin = new Set(temasSinNombre(this.db).map((r) => r.id))
     const fila = this.db.prepare('SELECT id AS fileId, rel_path AS rel, duration AS seconds FROM files WHERE id = ?')
     const out: TrackIdLote = { temas: [], note: null }
     let auddLeft = AUDD_MAX_LOTE, i = 0

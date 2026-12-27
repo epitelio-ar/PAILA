@@ -4,13 +4,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { macLabelOf, macMountCandidates, macMountOf, macSerialOf, plistString } from '@paila/core/volumes-mac'
+import { macLabelOf, macMountCandidates, macMountOf, macSerialOf, nombreDelVolumen, plistString } from '@paila/core/volumes-mac'
 import { traktorLocation } from '@paila/core/traktor'
 import { seratoPath } from '@paila/core/seratofmt'
 import { buildList } from '@paila/core/virtualdj'
 import { DjExport, driveOf, vdjHomeOf } from '@paila/core/djexport'
 import { teclas } from '@paila/shared/teclas'
-import { abrirNapiaLabel, macMenu, type MacMenuItem } from '@paila/shared/menumac'
+import { abrirNapiaLabel, configuracionLabel, macMenu, type MacMenuItem } from '@paila/shared/menumac'
 import { ponerIdioma, textos, tr } from '@paila/shared/idioma'
 // @ts-expect-error el script es .mjs
 import { buscarApp, mpvMacExe } from '../scripts/mpv-mac.mjs'
@@ -50,12 +50,36 @@ describe('discos en Mac', () => {
     expect(pedidos).toEqual([dir])
   })
 
+  it('otro disco en el mismo lugar y con el mismo número de dispositivo no pasa por el que se sacó', () => {
+    // macOS vuelve a usar el número: con un disco del mismo nombre, PAILA creía que era el de tu música y al tuyo, que volvía como «… 1», no lo veía
+    const volumes = fs.mkdtempSync(path.join(dir, 'volumes-')), disco = path.join(volumes, 'SSD')
+    fs.mkdirSync(disco)
+    let uuid = 'AAAA', pedidos = 0
+    const serie = () => macSerialOf(disco, () => { pedidos++; return `<key>VolumeUUID</key><string>${uuid}</string>` }, undefined, volumes)
+    fs.utimesSync(volumes, 1000, 1000)
+    expect([serie(), serie(), pedidos]).toEqual(['AAAA', 'AAAA', 1])
+    uuid = 'BBBB'; fs.utimesSync(volumes, 2000, 2000) // se sacó uno y se puso otro: cambia la fecha de /Volumes
+    expect([serie(), serie(), pedidos]).toEqual(['BBBB', 'BBBB', 2])
+  })
+
   it('el nombre del disco y dónde buscarlo si cambió de lugar', () => {
     expect(macLabelOf('/Volumes/SSD', () => '')).toBe('SSD')
     expect(macLabelOf('/', () => PLIST)).toBe('SSD & Música')
     expect(macMountCandidates('/Volumes/Viejo', '/Volumes', () => ['.Trashes', 'Macintosh HD', 'SSD', 'Viejo']))
       .toEqual(['/Volumes/Viejo', '/', '/Volumes/Macintosh HD', '/Volumes/SSD'])
     expect(macMountCandidates('/', '/Volumes', () => { throw new Error('sin /Volumes') })).toEqual(['/'])
+  })
+  it('el nombre sin diskutil: el del atajo a "/" que hay en /Volumes; si no está, vacío', () => {
+    expect(nombreDelVolumen('/Volumes/SSD EXTERNO')).toBe('SSD EXTERNO')
+    expect(nombreDelVolumen('/', path.join(os.tmpdir(), 'no-hay-tal-carpeta'))).toBe('')
+    if (process.platform === 'win32') return // ahí no se puede armar un atajo a "/"
+    const vol = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-volumenes-'))
+    try {
+      fs.mkdirSync(path.join(vol, 'Copias')); fs.symlinkSync('/tmp', path.join(vol, 'Atajo'))
+      expect(nombreDelVolumen('/', vol)).toBe('')
+      fs.symlinkSync('/', path.join(vol, 'Disco de la Mac'))
+      expect(nombreDelVolumen('/', vol)).toBe('Disco de la Mac')
+    } finally { fs.rmSync(vol, { recursive: true, force: true }) }
   })
 })
 
@@ -120,6 +144,12 @@ describe('atajos y menú en Mac', () => {
     m[0].submenu!.find((x) => x.label === 'Abrir NAPIA')!.click!()
     expect(abierta).toBe(true)
     expect(JSON.stringify(macMenu('NAPIA'))).not.toContain('Abrir')
+    // lo que cualquier programa de Mac tiene: Cmd+W cierra la ventana, Cmd+M la minimiza y Cmd+coma abre los ajustes
+    for (const r of ['close', 'minimize', 'togglefullscreen']) expect(roles(m)).toContain(r)
+    let fue = 0
+    const c = macMenu('PAILA', undefined, { label: configuracionLabel(), click: () => { fue++ } })[0].submenu!.find((x) => x.accelerator === 'Cmd+,')!
+    c.click!()
+    expect([c.label, fue]).toEqual(['Configuración…', 1])
     // en inglés, si PAILA está en inglés
     ponerIdioma('en')
     try {

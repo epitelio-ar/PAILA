@@ -1,6 +1,6 @@
 // El estilo de la ventana: "actual" (el de siempre) o "historieta" (bocetos-4: viñetas con borde de tinta, sellos, la
 // figurita). Es `data-estilo` en <html>: los estilos de historieta.css se prenden solos. Se elige en PAILA (primera vez y
-// Configuración → Pantalla) y NAPIA lo hereda (lo lee al abrir). Se guarda en esta PC. De fábrica (quien no eligió): historieta
+// Configuración → General) y NAPIA lo hereda (lo lee al abrir). Se guarda en esta PC. De fábrica (quien no eligió): historieta
 // (decidido el 22/10); el sobrio queda a un clic en la barra lateral, y quien ya eligió se respeta.
 import { T } from './textos'
 import { useEffect, useState } from 'react'

@@ -3,7 +3,7 @@
 // castellano". También que la ventana lo use: antes `autoHideMenuBar` y el color de fondo quedaban dentro de un comentario.
 import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { menuNapia } from '../apps/napia/electron/menu'
+import { menuDock, menuNapia } from '../apps/napia/electron/menu'
 import { ponerIdioma } from '@paila/shared/idioma'
 import type { MacMenuItem } from '@paila/shared/menumac'
 import type { AccionMenu } from '@paila/shared/napia-cuenta'
@@ -42,11 +42,24 @@ describe('el menú de arriba de NAPIA', () => {
     expect(acerca()).toBe(1)
   })
   it('en Mac: primero el menú del programa, y Salir y Acerca de quedan ahí (no repetidos)', () => {
-    const { m } = armar(true)
+    const { m, pedidos } = armar(true)
     expect(m[0].label).toBe('NAPIA')
     const roles = todos(m).map((x) => x.role)
     expect(roles.filter((r) => r === 'quit')).toHaveLength(1)
+    expect(m.map((x) => x.label)).toEqual(['NAPIA', 'Archivo', 'Edición', 'Ver', 'Ventana', 'Ayuda'])
+    for (const r of ['close', 'minimize']) expect(roles.filter((x) => x === r)).toHaveLength(1)
     expect(todos(m).filter((x) => x.label === 'Acerca de NAPIA')).toHaveLength(1)
+    todos(m).find((x) => x.accelerator === 'Cmd+,')!.click!()
+    expect(pedidos).toEqual(['ajustes'])
+  })
+  it('en Mac, el clic derecho del ícono abre PAILA sin pasar por la ventana, en los dos idiomas', () => {
+    let veces = 0
+    const m = menuDock(() => { veces++ })
+    expect(m).toHaveLength(1)
+    m[0].click!()
+    expect([m[0].label, veces]).toEqual(['Abrir PAILA', 1])
+    ponerIdioma('en')
+    try { expect(menuDock(() => {})[0].label).toBe('Open PAILA') } finally { ponerIdioma('es') }
   })
   it('la ventana usa el menú y su color de fondo (no quedan dentro de un comentario)', () => {
     const main = fs.readFileSync('apps/napia/electron/main.ts', 'utf8')

@@ -41,6 +41,8 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   /** Avisa que la biblioteca ya se ve (cuánto tardó en abrir: Exportar diagnóstico y scripts/arranque.ts). */
   uiLista(marcas: Record<string, number>): void
   pickFolder(): Promise<string | null>
+  /** Una carpeta nueva para quien todavía no tiene música (Wizard.tsx): Música\PAILA. La crea si falta. */
+  carpetaNueva(): Promise<string>
   analyzeFolder(path: string): Promise<FolderAnalysis>
   addRoot(path: string, rules: { rel: string; kind: CollectionKind }[]): Promise<RootInfo>
   removeRoot(id: number): Promise<void>
@@ -202,7 +204,7 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   inboxState(): Promise<InboxWatchState>
   inboxResults(): Promise<InboxResult[]>
   inboxRescan(): Promise<InboxWatchState>
-  inboxRecheck(path: string): Promise<InboxResult>
+  inboxRecheck(path: string): Promise<InboxResult | null>
   setInboxAuto(on: boolean): Promise<boolean>
   /** La simulación de "Reemplazar todos" (no toca nada) y después aplicarla. */
   inboxPlan(): Promise<InboxPlan>
@@ -225,7 +227,7 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   setWantedStatus(key: string, status: WantedStatus, note?: string): Promise<void>
   addMissingWanted(artist: string, title: string, refFileId: number | null): Promise<string>
   exportWanted(format: WantedFormat, onlyNew: boolean, playlistId?: number | null, que?: WantedQue): Promise<{ path: string; count: number; marked: number } | null>
-  /** "Bajar con NAPIA": abre NAPIA con la lista cargada (null si no hay nada); `bandeja`: si la Bandeja pasó a vigilar la de NAPIA. */ wantedToNapia(onlyNew: boolean, playlistId?: number | null, que?: WantedQue, /** el nombre de la lista en NAPIA (lo que le falta a una lista traída) */ nombre?: string): Promise<{ path: string; count: number; marked: number; bandeja: string | null } | null>; /** Trae NAPIA adelante (o la abre). */ traerNapia(): Promise<void>; /** NAPIA con esos temas, para buscar una copia mejor (cuántos fueron). */ mejorarConNapia(ids: number[]): Promise<number>
+  /** "Bajar con NAPIA": abre NAPIA con la lista cargada (null si no hay nada); `bandeja`: si la Bandeja pasó a vigilar la de NAPIA. */ wantedToNapia(onlyNew: boolean, playlistId?: number | null, que?: WantedQue, /** el nombre de la lista en NAPIA (lo que le falta a una lista traída) */ nombre?: string): Promise<{ path: string; count: number; marked: number; bandeja: string | null } | null>; /** Trae NAPIA adelante (o la abre). */ traerNapia(/** la Bandeja pasa a mirar la carpeta de NAPIA, si no miraba ninguna */ vigilar?: boolean): Promise<void>; /** NAPIA con esos temas, para buscar una copia mejor (cuántos fueron). */ mejorarConNapia(ids: number[]): Promise<number>
   /** Los nombres de la lista se limpian en un hilo aparte: empieza (true) o termina (false; volver a pedir la lista). */ onWantedLimpios(cb: (limpiando: boolean) => void): () => void
   /** Traer una lista de otro lado: elegir el archivo (CSV, .m3u, .txt) o pegar el texto → vista previa (no guarda nada). */
   pickRequest(): Promise<RequestPreview | null>

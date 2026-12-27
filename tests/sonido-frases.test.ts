@@ -48,7 +48,8 @@ describe('el enlace de NAPIA para PAILA', () => {
     const t = [tema('Uno', 'bajado', { estado: 'buena', nota: 'A', es: null, motivo: null, descartadas: 0, intentos: 0 }), tema('Dos', 'bajado', { estado: 'trucho', nota: 'D', es: 'MP3 inflado', motivo: 'inflado', descartadas: 1, intentos: 1 }), tema('Tres', 'noEncontrado'), tema('Cuatro', 'bajando')]
     const st = { running: true, listName: 'PAILA - mejorar calidad', tracks: t, counts: cuenta, calidad: null } as unknown as RunStatus
     const e = armarEnlace(st, { carpeta: 'C:/NAPIA', fin: null, enEspera: 1, falta: null, hora: 5 })
-    expect(e).toMatchObject({ hora: 5, corriendo: true, hechos: 3, total: 4, bajados: 2, truchos: 1, noEncontrados: 1, enEspera: 1, falta: null })
+    // «Dos» llegó trucho y espera otra fuente: no cuenta como llegado (hasta el 26/12 sí: decía 2)
+    expect(e).toMatchObject({ hora: 5, corriendo: true, hechos: 3, total: 4, bajados: 1, truchos: 1, noEncontrados: 1, enEspera: 1, falta: null })
     expect(e.ultimos!.map((u) => `${u.title}:${u.estado}`)).toEqual(['Tres:noEsta', 'Dos:trucho', 'Uno:llego'])
     expect(e.ultimos![1].es).toBe('MP3 inflado')
     expect(ultimoDe(tema('Cinco', 'buscando'))).toBeNull()

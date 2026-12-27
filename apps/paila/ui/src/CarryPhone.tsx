@@ -194,7 +194,7 @@ export default function CarryPhone({ lists, selection, todos }: { lists: Playlis
         <b>{!src ? T.pieFaltaQue : !ready ? T.pieFaltaDonde(toCel) : !plan ? T.pieArmando : T.pieQue(toCel, plan.items.length, fuente(src, lists), toCel ? `${opts.device!.name} › ${opts.device!.folder}` : opts.dest)}</b>
         <span className="muted small">{T.siLoCortas}{toCel ? T.noDesconectes : ''}</span>
       </span>
-      <ConfirmarBoton disabled={running || !plan || !plan.items.length || noRoom || blocked} onSi={run} deshacer="copias" pregunta={T.pasarPreg(toCel, plan?.items.length ?? 0)}>{running ? T.pasando : T.pieBoton(toCel)}</ConfirmarBoton>
+      <ConfirmarBoton disabled={running || !plan || !plan.items.length || noRoom || blocked} onSi={run} deshacer="copias" pregunta={plan ? T.pasarPreg(toCel, plan.items.length) : ''}>{running ? T.pasando : T.pieBoton(toCel)}</ConfirmarBoton>
     </div>
   </>)
 }

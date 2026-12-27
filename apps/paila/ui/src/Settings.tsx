@@ -1,9 +1,9 @@
-// Pantalla Configuración (14/12): 7 categorías por tarea (cfg-categorias.ts; la lista va en la barra lateral) y a la derecha solo la
+// Pantalla Configuración (14/12): 7 categorías por tarea (cfg-categorias.ts; la lista va en la columna de la izquierda, SettingsSecciones.tsx) y a la derecha solo la
 // elegida, en bloques cortos. El buscador busca en todas y lleva al bloque resaltado. Acá viven también las claves de internet (con
 // botón de prueba) y el diccionario de artistas; lo demás es de cada componente (Mudanza, Chequeo, SettingsShare…).
 import { Icon } from './icons'
 import { useEffect, useRef, useState } from 'react'
-import type { DictEntry, KeyService, KeyStatus, OnlineKeysStatus, RootInfo } from '@paila/shared/types'
+import type { DictEntry, KeyService, KeyStatus, OnlineKeysStatus, RootInfo, ScanStatus } from '@paila/shared/types'
 import { avisarError, toast } from './toast'
 import BpmRanges from './BpmRanges'
 import { Aviso, Boton, Casilla, Info, Pildora, useCabina, Rico } from '@paila/diseno'
@@ -30,7 +30,8 @@ import { irASeccion, type PageKey } from './nav'
 import { OpcionAnalisisSolo, OpcionFlacNoche } from './analisisSolo'
 import { Bloque, Categoria } from './SettingsSecciones'
 import { buscarAjustes, categoria, useCategoria, type Bloque as BloqueCfg } from './cfg-categorias'
-import { DiscosPie } from './SidePie'
+import { DiscosPie } from './DiscosPie'
+import { EscanearAjuste } from './escanear'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const when = (iso: string) => fechaHora(iso, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -143,7 +144,7 @@ function Dictionary() {
   </>)
 }
 
-export default function Settings({ onGo, roots, onAdjust, onAddFolder }: { onGo: (p: PageKey) => void; roots: RootInfo[]; onAdjust: (r: RootInfo) => void; onAddFolder: () => void }) {
+export default function Settings({ onGo, roots, onAdjust, onAddFolder, scan }: { onGo: (p: PageKey) => void; roots: RootInfo[]; scan: ScanStatus; onAdjust: (r: RootInfo) => void; onAddFolder: () => void }) {
   const [st, setSt] = useState<OnlineKeysStatus | null>(null)
   const profile = useProfile()
   const [cabina, setCabina] = useCabina()
@@ -165,7 +166,7 @@ export default function Settings({ onGo, roots, onAdjust, onAddFolder }: { onGo:
   return (
     <div className="page cfg" ref={raiz}>
       <div className="cfg-cab">
-        <div className="cfg-titulos"><span className="rotulo">{T.titulo}</span><h2>{buscando ? T.buscarTitulo : c.label}</h2></div>
+        <div className="cfg-titulos cabecera-2"><h2>{buscando ? T.buscarTitulo : c.label}</h2></div>
         <div className="row cfg-buscar">
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={T.filtrar} aria-label={T.filtrar} />
           <Info tip={T.filtrarTip} />
@@ -196,7 +197,7 @@ export default function Settings({ onGo, roots, onAdjust, onAddFolder }: { onGo:
       </Categoria>
 
       <Categoria id="musica" actual={cat}>
-        <Bloque id="cfg-discos"><DiscosPie roots={roots} onAdjust={onAdjust} onAddFolder={onAddFolder} /></Bloque>
+        <Bloque id="cfg-discos"><DiscosPie roots={roots} onAdjust={onAdjust} onAddFolder={onAddFolder} /><EscanearAjuste scan={scan} /></Bloque>
         <Bloque id="cfg-respaldos"><Respaldos /></Bloque>
         <Bloque id="cfg-papelera">
           <p className="muted small">{T.papeleraTexto}</p>

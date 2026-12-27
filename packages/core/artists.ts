@@ -2,6 +2,7 @@
 // sellos guardados como artista, y cómo se escribe cada artista en la propia biblioteca (ArtistSpelling). Funciones puras.
 // Tienen su test en tests/names.test.ts.
 import { VERSION_WORD, caseKind, fold, loose, sameCase, stylized, tidySpaces } from './names'
+import { ARTICULO, conLaFormaDe, esLoQueQuedaEnDisco } from './nombre-en-disco'
 
 const FEAT_WORD = String.raw`(?:feat|ft|featuring)`
 /** Unifica cómo se escribe "feat." dentro del artista ("Ft", "ft.-", "Feat", "featuring") y saca repetidos. */
@@ -128,6 +129,11 @@ const accents = (s: string) => (s.normalize('NFD').match(/\p{M}/gu) ?? []).lengt
  * Mejor forma de escribir cada nombre de artista según la propia biblioteca: lo que dicen las carpetas (las armó el dueño)
  * y, si no, la forma más usada, siempre que gane con claridad (el doble de veces). Nada todo en minúscula o todo en mayúscula
  * gana salvo los nombres estilizados de la lista. Si dos carpetas lo escriben distinto, deciden los tags.
+ * La carpeta es un nombre, y un nombre enseña acentos, mayúsculas, el artículo y los signos que tiene, pero nunca saca ni cambia
+ * un signo del tag (core/nombre-en-disco.ts): la carpeta "Boney M" no le saca el punto a "Boney M.", ni "Dr Dre" a "Dr. Dre", ni
+ * "zzoilo _ Aitana" la barra a "zzoilo / Aitana". Entre tags tampoco gana una forma que es solo lo que quedó del tag al guardarlo
+ * como nombre. Un artista que existe entero (tiene su carpeta: "Earth, Wind & Fire") no se parte en la coma, y a un pedazo de una
+ * lista la carpeta no le suma signos (la carpeta "Fire!" no dice que ese "Fire" sea el suyo).
  */
 /**
  * La clave de un nombre para juntar sus formas: sin mayúsculas, acentos, espacios ni signos ("Alma Fuerte" = "Almafuerte",
@@ -135,7 +141,6 @@ const accents = (s: string) => (s.normalize('NFD').match(/\p{M}/gu) ?? []).lengt
  * "Police" = "The Police"). Antes juntaba solo mayúsculas y acentos, y "Alma Fuerte" quedaba como otro
  * artista (el autor, 05/12: arreglarlo en general, no solo en NAPIA).
  */
-const ARTICULO = /^\s*(?:the|los|las|la|el)\s+(?=\S)/i
 const clave = (s: string) => { const k = loose(s.replace(ARTICULO, '')); return k.length >= 2 ? k : loose(s) || fold(s) }
 
 export class ArtistSpelling {
@@ -163,17 +168,18 @@ export class ArtistSpelling {
   known(name: string): boolean { return this.count(name) >= 2 || this.folders.has(clave(name)) }
 
   /** El artículo se agrega pero nunca se saca: la carpeta "Gardelitos" no le quita el "Los" a "Los Gardelitos". */
-  best(name: string): string | null {
-    const b = this.mejor(name)
-    return b && ARTICULO.test(name) && !ARTICULO.test(b) ? null : b
+  best(name: string, deUnaLista = false): string | null {
+    const b = this.mejor(name, deUnaLista)
+    return b && ((ARTICULO.test(name) && !ARTICULO.test(b)) || esLoQueQuedaEnDisco(b, name)) ? null : b
   }
 
-  private mejor(name: string): string | null {
+  private mejor(name: string, deUnaLista: boolean): string | null {
     const k = clave(name)
     const st = stylized(name)
     if (st) return st
     const f = this.folders.get(k)
-    if (f && f.size === 1) return [...f.keys()][0]
+    const deCarpeta = f && f.size === 1 ? conLaFormaDe(name, [...f.keys()][0], deUnaLista) : null // la carpeta enseña, no saca signos
+    if (deCarpeta) return deCarpeta
     const m = this.counts.get(k)
     if (!m) return null
     const ranked = [...m.entries()].filter(([s]) => caseKind(s) === 'mixed').sort((a, b) => b[1] - a[1])
@@ -190,9 +196,11 @@ export class ArtistSpelling {
    * pasaba a "Rodriguez" (repaso de criterios del 24/10).
    */
   fix(artist: string, keepCase = false): string {
-    return artistParts(artist).map((p) => {
+    // el artista entero tiene su carpeta: es un solo nombre, no una lista ("Earth, Wind & Fire" no pasa a "…& Fire!")
+    const partes = this.folders.has(clave(artist)) ? [artist] : artistParts(artist)
+    return partes.map((p) => {
       if (isSeparator(p)) return p
-      const b = this.best(p)
+      const b = this.best(p, partes.length > 1)
       return b && (!keepCase || (sameCase(b, p) && accents(b) >= accents(p))) ? b : p
     }).join('')
   }

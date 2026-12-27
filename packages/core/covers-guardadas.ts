@@ -8,7 +8,7 @@
 // Deezer e iTunes ya no dan tapas (13/12/2026, core/covers.ts): lo encontrado ahí antes no se propone, lo que estaba para aplicar
 // se saca de la lista y sus imágenes guardadas se borran (`soltarTapasDeOtrosServicios`, al abrir PAILA).
 import { transaction, type Db } from './db'
-import { albumGroups } from './albums'
+import { albumGroups, type AlbumGroup } from './albums'
 import { dejadosDe } from './estado-dejar'
 import { guardarResultado, leerResultado } from './propuestas'
 import { dropRow } from './changes-meta'
@@ -16,7 +16,7 @@ import { aMano, apagados, armadoSola, claveCambio } from './revision-apagados'
 import { imageInfo, type CoverStore } from './coverstore'
 import { huellaCambio } from './lista-vista'
 import type { CoverProposal } from '@paila/shared/types'
-import { textos } from '@paila/shared/idioma'
+import { enEsteIdioma, textos } from '@paila/shared/idioma'
 
 const T = textos({
   otroServicio: {
@@ -109,13 +109,24 @@ export function tapasGuardadas(db: Db): { props: CoverProposal[]; sides: Map<num
   return r ? { props: (r.datos.props ?? []).map(sinOtrosServicios), sides: new Map(r.datos.sides ?? []), at: r.at } : null
 }
 
+/** El disco de hoy de cada tapa encontrada: el de su clave y su carpeta o, si se movió, otro con esa clave. El que ya no existe, no está. */
+export function delDiscoDeHoy(props: CoverProposal[], hoy: AlbumGroup[]): Map<CoverProposal, AlbumGroup> {
+  const libres = new Map<string, AlbumGroup[]>(), out = new Map<CoverProposal, AlbumGroup>()
+  for (const g of hoy) libres.set(g.key, [...(libres.get(g.key) ?? []), g])
+  for (const mismaCarpeta of [true, false]) for (const p of props) {
+    const suyos = libres.get(p.key), i = out.has(p) || !suyos ? -1 : suyos.findIndex((g) => !mismaCarpeta || g.dir === p.dir)
+    if (i >= 0) out.set(p, suyos!.splice(i, 1)[0])
+  }
+  return out
+}
+
 /**
  * Las tapas encontradas, al día: cada disco con sus temas de hoy (aunque Organizar lo haya movido), si ya está para aplicar o ya se
  * puso después de buscar, y sin los discos que dejaste como están. `store`: para decir el tamaño de lo que hay para aplicar.
+ * El porqué se guardó en el idioma de cuando se buscó: va en el de ahora (E159).
  */
 export function tapasAlDia(db: Db, props: CoverProposal[], desde: string, store?: Pick<CoverStore, 'get'>): CoverProposal[] {
-  const temas = new Map<string, number[]>()
-  for (const g of albumGroups(db, 2)) temas.set(g.key, [...(temas.get(g.key) ?? []), ...g.tracks.map((t) => t.id)])
+  const discos = delDiscoDeHoy(props, albumGroups(db))
   const dejados = dejadosDe(db, 'tapas')
   const pendientes = db.prepare(`SELECT p.id, p.file_id AS fileId, f.rel_path AS rel, p.field, p.after, m.error FROM pending_changes p JOIN files f ON f.id = p.file_id LEFT JOIN pending_meta m ON m.file_id = p.file_id AND m.field = p.field
     WHERE p.file_id = ? AND p.field IN ('cover', 'folderCover')`)
@@ -125,15 +136,15 @@ export function tapasAlDia(db: Db, props: CoverProposal[], desde: string, store?
   const puesta = db.prepare("SELECT 1 FROM journal WHERE file_id = ? AND field IN ('cover', 'folderCover') AND undone_at IS NULL AND applied_at >= ? LIMIT 1")
   const out: CoverProposal[] = []
   for (const p of props) {
-    const ids = temas.get(p.key) ?? []
-    if (ids.length && ids.every((id) => dejados.has(id))) continue
+    const ids = discos.get(p)?.tracks.map((t) => t.id)
+    if (!ids || ids.every((id) => dejados.has(id))) continue
     const cambios = ids.flatMap((id) => pendientes.all(id) as unknown as CambioDeTapa[])
     const laBarra = cambios.filter(laAplicaLaBarra)
     // lo que se va a aplicar es otra imagen (la elegiste antes de buscar de nuevo, o «la que ya tienen los demás»): se muestra esa
     const otra = laBarra.some((c) => imagenDe(c.after) !== p.proposed?.sha)
     const staged = otra || (!!p.proposed && cambios.length > 0)
     const sinElegir = staged && !otra && laBarra.length < cambios.length
-    out.push({ ...p, ids, staged, ...(sinElegir ? { sinElegir } : {}), ...(otra ? { enLista: resumir(laBarra, store) } : {}), puesta: !!p.proposed && !staged && ids.some((id) => puesta.get(id, desde)) })
+    out.push({ ...p, why: p.why && enEsteIdioma(p.why), ids, staged, ...(sinElegir ? { sinElegir } : {}), ...(otra ? { enLista: resumir(laBarra, store) } : {}), puesta: !!p.proposed && !staged && ids.some((id) => puesta.get(id, desde)) })
   }
   return out
 }

@@ -13,6 +13,7 @@ import os from 'node:os'
 import net from 'node:net'
 import { spawn, spawnSync } from 'node:child_process'
 import { sockseekCsv } from '@paila/core/listexport'
+import { esElCorrido } from './corrido.mjs'
 
 // Sin Beatles, Fleetwood Mac, «Gasolina» ni Bicep «Glue»: en la ronda de prueba del 09/12 dieron 0 por el límite de búsquedas del
 // servidor (las últimas de una tanda larga vuelven vacías; buscados solos dieron cientos), y se cambiaron antes de entenderlo
@@ -187,7 +188,7 @@ function informe(carpeta: string) {
 }
 
 // solo cuando se lo corre (no cuando un test importa las funciones)
-const [modo, carpeta, exe, n, cada, desde, primera] = /napia-hora/.test(process.argv[1] ?? '') ? process.argv.slice(2) : []
+const [modo, carpeta, exe, n, cada, desde, primera] = esElCorrido(import.meta.filename, 'napia-hora.ts') ? process.argv.slice(2) : []
 if (modo === 'ronda') await ronda(carpeta, exe)
 else if (modo === 'programar') await programar(carpeta, exe, Number(n) || 8, Number(cada) || 3, desde, Number(primera) || 1)
 else if (modo === 'informe') informe(carpeta)

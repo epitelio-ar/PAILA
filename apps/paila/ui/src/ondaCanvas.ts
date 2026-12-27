@@ -16,7 +16,7 @@ export interface Cue { t: number; nombre: string; color?: string | null }
 /** Los colores del tema (naranja de PAILA y crema), leídos una vez de las variables de diseño. */
 export function paleta(el: HTMLElement): Paleta {
   const css = getComputedStyle(el), v = (n: string, d: RGB) => hexRgb(css.getPropertyValue(n)) ?? d
-  return { acento: v('--acento', [255, 154, 60]), crema: v('--crema', [246, 234, 211]), fondo: css.getPropertyValue('--fondo').trim() || '#0e1013' }
+  return { acento: v('--acento', [255, 138, 31]), crema: v('--crema', [251, 239, 216]), fondo: css.getPropertyValue('--fondo').trim() || '#0e1013' }
 }
 const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`
 const mezcla = (a: RGB, b: RGB, k: number): RGB => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * k)) as RGB

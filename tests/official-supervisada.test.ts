@@ -1,7 +1,8 @@
 // Casos de la corrida supervisada de nombres oficiales del 20/10/2026 (docs/archivo/pruebas/2026-10-20-nombres-oficiales.md):
 // cada uno es una propuesta equivocada que se vio con respuestas reales de MusicBrainz y Deezer y no tiene que volver.
 import { describe, expect, it } from 'vitest'
-import { decideByPrint, decideTrack, dropsMarks, titleMatch, type Evidence } from '@paila/core/official'
+import { dropsMarks } from '@paila/core/acentos'
+import { decideByPrint, decideTrack, titleMatch, type Evidence } from '@paila/core/official'
 import type { ArtistHit, RecHit } from '@paila/core/online/hits'
 
 const rec = (source: RecHit['source'], artist: string, title: string, length: number | null): RecHit => ({ source, title, credit: [{ name: artist, join: '' }], length })

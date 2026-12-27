@@ -41,7 +41,7 @@ describe('lo que desapareció del disco no cuenta en cómo está tu música', ()
     expect(s.counts.musica).toEqual({ n: 2, bytes: 2000, faltan: 2 })
     expect(s.counts.todo).toEqual({ n: 2, bytes: 2000, faltan: 2 })
     expect(s.counts.musica.n).toBe(s.music.total)
-    expect(src('App.tsx')).toContain('T.yDesaparecidos(counts[kind].faltan)')
+    expect(src('Biblioteca.tsx')).toContain('cuenta.faltan ? T.yDesaparecidos(cuenta.faltan)')
   })
   it('cuentan solo como «Desaparecidos»: no como mala calidad, inflados, silencios ni formatos raros', () => {
     expect(s.music.problems.missing).toEqual({ count: 2, bytes: 6000 })
@@ -148,8 +148,8 @@ describe('listas largas con casillas: lo tildado que no se ve, se dice y se pued
 describe('lo que se muestra de una cosa no se queda con lo de la anterior', () => {
   it('playlist inteligente: al pasar a otra, las cajas de reglas son las de esa (antes se guardaban las de la anterior en la nueva)', () => {
     // las cajas usan defaultValue: sin `key`, React reusa las de la playlist anterior y onBlur guarda ese texto en la que abriste
-    expect(src('Playlists.tsx')).toMatch(/defaultValue=\{r\.text \?\? ''\}/)
-    expect(src('App.tsx')).toMatch(/<PlaylistBar key=\{activeNode\.id[ }]/)
+    expect(src('PaginaPlaylist.tsx')).toMatch(/defaultValue=\{r\.text \?\? ''\}/)
+    expect(src('Biblioteca.tsx')).toMatch(/<PaginaPlaylist key=\{node\.id[ }]/)
   })
   it('Tracklist: al elegir otro set, ▶ carga el audio de ese set (antes sonaba el anterior)', () => {
     const s = src('Tracklist.tsx')
@@ -187,13 +187,16 @@ describe('Papelera: lo que parece tocable hace algo', () => {
 })
 
 describe('Duplicados → Versiones: «es la misma» queda en su grupo', () => {
-  it('lo tildado se guarda por la clave del grupo, no por su lugar en la lista (al recargar se corría al grupo siguiente)', () => {
+  it('lo tildado se guarda por archivo, en la base, no por su lugar en la lista (al recargar se corría al grupo siguiente)', () => {
     const s = src('Duplicates.tsx')
-    expect(s).toMatch(/useState<Map<string, Set<number>>>\(new Map\(\)\)/)
+    // nada de lo elegido vive en la pantalla: sale de la base (tests/repetidos-dicho.test.ts) y cada clic se guarda ahí
+    expect(s).toMatch(/eleccionDe\(groups \?\? \[\]\)/)
+    expect(s).toMatch(/window\.paila\.repetidosDecir\(cosas\)/)
+    expect(s).not.toMatch(/setKeep|setSkip|setSobran/)
     // la cuenta se mudó a duplicadosElegir.ts (`planDeDuplicados`), para poder probarla sin dibujar la pantalla
-    expect(fs.readFileSync('apps/paila/ui/src/duplicadosElegir.ts', 'utf8')).toMatch(/vanDelGrupo\(g, k, e\.sobran\.get\(claveGrupo\(g\)\), enLista\)/)
+    expect(fs.readFileSync('apps/paila/ui/src/duplicadosElegir.ts', 'utf8')).toMatch(/for \(const v of g\.van\)/)
     expect(s).not.toMatch(/sobran\.get\(i\)|t\.set\(i, sobranAlElegir/)
-    expect(s).toMatch(/t\.set\(claveGrupo\(g\), sobranAlElegir\(g, id\)\)/)
+    expect(s).toMatch(/sobran\.get\(claveGrupo\(g\)\)/)
   })
 })
 
@@ -201,7 +204,10 @@ describe('Ordenar → Para decidir: «Quedarme con este» dice qué pasa con el 
   it('las cartas y el botón avisan que el otro va a la papelera', async () => {
     const { T } = await import('../apps/paila/ui/src/OrdenarGrupos.textos')
     for (const t of [T.quedarmeTip, T.choqueDice, T.paresDice]) expect(String(t)).toMatch(/papelera|trash/)
-    expect(src('OrdenarDecidir.tsx').match(/title=\{T\.quedarmeTip\}/g)).toHaveLength(3)
+    // los tres botones «Quedarme con este» llevan la ayuda: dos fijos (el choque) y el de la carta de repetidos, que con tres o más archivos dice «los demás»
+    expect(String(T.quedarmeVarios)).toMatch(/papelera|trash/)
+    expect(src('OrdenarDecidir.tsx').match(/title=\{T\.quedarmeTip\}/g)).toHaveLength(2)
+    expect(src('OrdenarDecidir.tsx').match(/title=\{c\.items\.length > 2 \? T\.quedarmeVarios : T\.quedarmeTip\}/g)).toHaveLength(1)
   })
   it('en un choque sin saber con cuál choca, no se ofrece quedarse con uno (no habría a quién sacar)', () => {
     expect(src('OrdenarDecidir.tsx')).toMatch(/<Tema rel=\{c\.rel\} id=\{c\.fileId\} onPlay=\{onPlay\}>\{c\.conId != null && <Boton/)
@@ -270,8 +276,12 @@ describe('«Escuchar» una playlist o un disco suena la lista entera', () => {
   })
   it('los tres «Escuchar» lo piden así, y una playlist vacía lo dice en vez de no hacer nada', () => {
     const s = src('App.tsx')
-    expect(s.match(/at: Date\.now\(\), todo: true \}\)/g)).toHaveLength(3)
-    expect(s.match(/else toast\(T\.playlistVacia\(/g)).toHaveLength(2)
+    expect((s + src('hooks/useReproducir.ts')).match(/at: Date\.now\(\), todo: true \}\)/g)).toHaveLength(3)
+    expect(s.match(/else toast\(T\.playlistVacia\(/g)).toHaveLength(1)
+    // el del Inicio y el de la playlist abierta son la misma función, no dos copias
+    expect(s).toMatch(/onPlayPlaylist=\{playPlaylist\}\s+onPlayAlbum/)
+    expect(s).toContain('onPlay={playId} onPlayPlaylist={playPlaylist}')
+    expect(src('Biblioteca.tsx')).toContain('onPlay={() => onPlayPlaylist(node.id)}')
     expect(src('Player.tsx')).toMatch(/await colaDelPedido\(request, \(\) => itemsFor\(readFollow\(\), request\.id, request\.ids \?\? \[\]\)\)/)
   })
 })
@@ -285,7 +295,8 @@ describe('Sonido → lo que llegó', () => {
   it('«N no sirvieron o hay que mirarlos» cuenta todos, no los 12 que se muestran', () => {
     const ipc = fs.readFileSync('apps/paila/electron/ipc/sonido.ts', 'utf8')
     expect(ipc).toMatch(/otros: otros\.slice\(0, 12\)\.map\(llegada\), otrosN: otros\.length,/)
-    expect(src('Sonido.tsx')).toMatch(/<summary>\{T\.otros\(l\.otrosN\)\}<\/summary>/)
+    // cada decisión con su número, el de la Bandeja (shared/llegadas.ts); el total, si no vienen
+    expect(src('Sonido.tsx')).toMatch(/<summary>\{\[l\.noSirven && T\.noSirven\(l\.noSirven\), .*T\.otros\(l\.otrosN\)\}<\/summary>/)
   })
 })
 

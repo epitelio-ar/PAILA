@@ -34,7 +34,17 @@ export function format(t: Track): string {
   return t.ext.toUpperCase()
 }
 
+const SIN_PERDIDA = new Set(['FLAC', 'WAV', 'AIFF', 'ALAC', 'APE', 'WV'])
+/** El formato como se lee en un disco: «MP3 192»; sin pérdida, solo «FLAC» (los kbps de un FLAC no dicen nada). */
+export const formatoYKbps = (t: Track): string => { const f = format(t); return t.kbps && !SIN_PERDIDA.has(f) ? `${f} ${t.kbps}` : f }
+
 export const hasFlag = (t: Track, ...flags: string[]) => !!t.flags && t.flags.split(',').some((f) => flags.includes(f))
+
+/**
+ * Lo que PAILA anota de un archivo que dice ser sin pérdida y no lo parece: `fake_lossless` es seguro y `maybe_transcoded`, una
+ * sospecha (core/analysis/grade.ts). Una sola lista: el Inicio, Espacio, Sonido y NAPIA leen esta, así todos cuentan lo mismo.
+ */
+export const MARCAS_FALSO = ['fake_lossless', 'maybe_transcoded'] as const
 
 export const GRADES: Grade[] = ['A+', 'A', 'B', 'C', 'D', 'F']
 
@@ -45,7 +55,7 @@ const esta = (f: (t: Track) => boolean) => (t: Track) => !t.missing && f(t)
 
 /** Qué temas entran en cada problema (las tarjetas de Inicio; los textos están en ui/src/problems.ts). */
 export const PROBLEM_TESTS: Record<ProblemKey, (t: Track) => boolean> = {
-  fake_lossless: esta((t) => hasFlag(t, 'fake_lossless', 'maybe_transcoded')),
+  fake_lossless: esta((t) => hasFlag(t, ...MARCAS_FALSO)),
   // los que se cortan "como fue grabado": de a poco, o de golpe con evidencia de que es del disco (decisión del 23/10/2026)
   as_recorded: esta((t) => hasFlag(t, 'as_recorded', 'cut20_trusted')),
   // sin pérdida que se cortan en seco justo donde corta un MP3 de ~256: pueden venir de uno (core/analysis/grade.ts)

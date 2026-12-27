@@ -15,6 +15,7 @@ import { historySections, assistantSections } from './inspector-historia'
 import { T } from './inspector.textos'
 import { notaEnIdioma } from './textosidioma'
 import { num } from '@paila/shared/idioma'
+import { mismaVersion } from './fecha-archivo'
 
 /** Abre una base solo para mirar: aunque algo intente escribir, falla. */
 export const openReadOnly = (file: string): Db => new DatabaseSync(file, { readOnly: true })
@@ -88,7 +89,7 @@ function tagsSection(db: Db, f: Rec): InspectSection {
 /** Qué tan vigente está el análisis: el archivo no cambió desde que se analizó y el motor es el de hoy. */
 function vigencia(a: Rec, f: Rec): string {
   const partes: string[] = []
-  if (Number(a.src_size) !== Number(f.size) || Number(a.src_mtime) !== Number(f.mtime)) partes.push(T.cambioArchivo)
+  if (!mismaVersion({ size: Number(a.src_size), mtime: Number(a.src_mtime) }, { size: Number(f.size), mtime: Number(f.mtime) })) partes.push(T.cambioArchivo)
   if (Number(a.version) < ANALYSIS_VERSION) partes.push(T.motorViejo)
   if (a.quality_v != null && Number(a.quality_v) < QUALITY_VERSION) partes.push(T.calidadEspera)
   if (a.grade && a.quality_v == null) partes.push(T.calidadPrimera)
@@ -142,7 +143,7 @@ function grillaSection(db: Db, id: number): InspectSection {
 function huellasSection(a: Rec | undefined, f: Rec): InspectSection {
   if (!a) return { key: 'huellas', title: T.huellas, help: T.huellasAyudaCorta, rows: [], empty: T.sinAnalizar }
   const chroma = a.chromaprint ? String(a.chromaprint) : null
-  const vigente = a.audio_size === f.size && Math.abs(Number(a.audio_mtime) - Number(f.mtime)) < 1
+  const vigente = mismaVersion({ size: a.audio_size as number | null, mtime: a.audio_mtime == null ? null : Number(a.audio_mtime) }, { size: Number(f.size), mtime: Number(f.mtime) })
   return {
     key: 'huellas', title: T.huellas, help: T.huellasAyuda,
     rows: [row(T.md5, a.audio_md5), row(T.vale, a.audio_md5 ? (vigente ? T.si : T.noCambio) : null), row(T.acustica, chroma ? T.chromaValor(chroma.slice(0, 40), chroma.length) : null), row(T.calculadas, a.prints_at)],

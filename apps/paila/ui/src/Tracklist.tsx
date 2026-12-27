@@ -38,8 +38,8 @@ const T = textos({
     en: 'PAILA also listens in full to the tracks in the set\'s folder: if you saved there what you played, it recognizes them even if you started them from the middle.',
   },
   tag: {
-    es: 'Guarda el tracklist en el comentario del tag del set (Rekordbox y muchos reproductores lo muestran). Se suma a lo que vas a aplicar (la barra de arriba): ves el antes y el después, y se puede deshacer.',
-    en: 'Saves the tracklist in the comment tag of the set (Rekordbox and many players show it). It is added to what you are going to apply (the bar at the top): you see the before and after, and it can be undone.',
+    es: 'Guarda el tracklist en el comentario del tag del set (Rekordbox y muchos reproductores lo muestran). Se suma a lo que vas a aplicar: ves el antes y el después, y se puede deshacer.',
+    en: 'Saves the tracklist in the comment tag of the set (Rekordbox and many players show it). It is added to what you are going to apply: you see the before and after, and it can be undone.',
   },
   cues: {
     es: 'Marca en el set dónde entra cada tema, con su nombre (memory cues). Salen en el rekordbox.xml que exporta PAILA desde "Programas de DJ".',
@@ -78,7 +78,7 @@ const T = textos({
     es: (audd: boolean) => `AcoustID${audd ? ' y el reconocedor' : ''}`,
     en: (audd: boolean) => `AcoustID${audd ? ' and the recognizer' : ''}`,
   },
-  necesitaClave: { es: 'Necesita la clave de AcoustID (Configuración → Servicios de internet)', en: 'Needs the AcoustID key (Settings → Internet services)' },
+  necesitaClave: { es: 'Necesita la clave de AcoustID (Configuración → Internet)', en: 'Needs the AcoustID key (Settings → Internet)' },
   escucharDeNuevo: { es: 'Volver a escuchar el set', en: 'Listen to the set again' },
   escucharSet: { es: 'Escuchar el set', en: 'Listen to the set' },
   unaHora: { es: 'Una hora de set tarda uno o dos minutos.', en: 'An hour of set takes one or two minutes.' },
@@ -119,7 +119,7 @@ const T = textos({
   copiado: { es: 'Tracklist copiado', en: 'Tracklist copied' },
   guardado: { es: 'Tracklist guardado', en: 'Tracklist saved' },
   ponerEnTag: { es: 'Poner en el tag del set', en: 'Put it in the set\'s tag' },
-  vaAPendientes: { es: 'Sumado a lo que vas a aplicar: revisalo en la barra de arriba', en: 'Added to what you are going to apply: review it in the bar at the top' },
+  vaAPendientes: { es: 'Sumado a lo que vas a aplicar: revisalo y aplicalo cuando quieras', en: 'Added to what you are going to apply: review it and apply it whenever you like' },
   rehacerCues: { es: (k: number) => (k === 1 ? 'Rehacer el cue point' : `Rehacer los ${k} cue points`), en: (k: number) => (k === 1 ? 'Redo the cue point' : `Redo the ${k} cue points`) },
   cuesParaRb: { es: 'Cue points para Rekordbox', en: 'Cue points for Rekordbox' },
   cuesGuardados: { es: 'Cue points guardados para Rekordbox', en: 'Cue points saved for Rekordbox' },

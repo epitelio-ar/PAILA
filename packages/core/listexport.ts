@@ -32,10 +32,10 @@ function filasCsv(list: ExportTrack[]): string {
 }
 
 /**
- * Las columnas de más del CSV para NAPIA: la copia que ya tenés (nota, calidad real en kbps, qué es, sus marcas, recortes y volumen;
+ * Las columnas de más del CSV para NAPIA: la copia que ya tenés (nota, calidad real en kbps, qué es, sus marcas, recortes, volumen y canales;
  * la duración es la de Length). sockseek no las ve.
  */
-export const COPIA_COLS = { nota: 'Your Grade', kbps: 'Your Kbps', que: 'Your Quality', marcas: 'Your Flags', recortes: 'Your Clips', lufs: 'Your LUFS', id: 'Your PAILA Id' } as const
+export const COPIA_COLS = { nota: 'Your Grade', kbps: 'Your Kbps', que: 'Your Quality', marcas: 'Your Flags', recortes: 'Your Clips', lufs: 'Your LUFS', id: 'Your PAILA Id', canales: 'Your Channels', parecido: 'Your Stereo' } as const
 /** La columna de lo que es otra versión (en la lista traída dijiste "No es" a la copia parecida): NAPIA no lo saltea. */
 export const OTRA_VERSION_COL = 'Other Version'
 
@@ -53,6 +53,6 @@ export function napiaCsv(items: (ExportTrack & { tuya?: CopiaTuya | null; otraVe
   if (!list.some((i) => i.tuya) && !otras) return filasCsv(list)
   const length = list.some((i) => i.duration != null)
   const rows = list.map((i) => [i.artist, i.title, i.album ?? '', ...(length ? [i.duration != null ? String(Math.round(i.duration)) : ''] : []),
-    i.tuya?.nota ?? '', num(i.tuya?.kbps), i.tuya?.que ?? '', (i.tuya?.marcas ?? []).join(' '), num(i.tuya?.recortes), num(i.tuya?.lufs), num(i.tuya?.id), ...(otras ? [i.otraVersion ? 'yes' : ''] : [])])
+    i.tuya?.nota ?? '', num(i.tuya?.kbps), i.tuya?.que ?? '', (i.tuya?.marcas ?? []).join(' '), num(i.tuya?.recortes), num(i.tuya?.lufs), num(i.tuya?.id), num(i.tuya?.canales), num(i.tuya?.parecido), ...(otras ? [i.otraVersion ? 'yes' : ''] : [])])
   return [['Artist', 'Title', 'Album', ...(length ? ['Length'] : []), ...Object.values(COPIA_COLS), ...(otras ? [OTRA_VERSION_COL] : [])], ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
 }

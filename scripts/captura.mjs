@@ -7,6 +7,7 @@
 //   npm run captura -- "Música" --js "await esperar(500); document.querySelector('.tbody .tr').click()" --espera 6000
 //   npm run captura -- --napia --salida napia.png
 //   npm run captura -- --guion pasos.mjs --salida <carpeta>      → varias fotos abriendo una sola vez (scripts/captura-varias.ts)
+//   --con-app-vieja: sigue aunque lo armado sea más viejo que el código (sin eso, frena: scripts/app-al-dia.mjs)
 //   --limite <segundos>: cuánto se espera en total antes de darla por colgada (120 de fábrica)
 //   --arg <x>: se le pasa a la app al abrirla (por ejemplo --arg "--bandeja=C:\carpeta", el "Ver en PAILA" de NAPIA)
 //
@@ -28,6 +29,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { rutaApp, rutaElectron } from './app-ruta.mjs'
 import { matarHijos } from './matar.mjs'
+import { esElCorrido } from './corrido.mjs'
+import { exigirAppAlDia } from './app-al-dia.mjs'
 
 const FALSO = ['tests', 'fixtures', 'sockseek-falso.mjs']
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -111,7 +114,7 @@ export function guion({ pantalla, cabina, js, estricto }) {
     document.head.insertAdjacentHTML('beforeend', '<style>*{animation:none!important;transition:none!important}</style>')
     const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
     const falta = (que) => { if (${!!estricto}) throw new Error('No encontré ' + que) }
-    const ir = (t) => { const b = [...document.querySelectorAll('.side-item, .napia-sec')].find((x) => ${estricto ? "(x.querySelector('.side-label, .napia-sec-nombre') ?? x).textContent.trim() === t" : 'x.textContent.trim().startsWith(t)'}); if (b) b.click(); return !!b }
+    const ir = (t) => { const b = [...document.querySelectorAll('.solapa, .parte, .side-item, .napia-sec')].find((x) => ${estricto ? "(x.querySelector('.side-label, .parte-nombre, .napia-sec-nombre') ?? x).textContent.trim() === t" : 'x.textContent.trim().startsWith(t)'}); if (b) b.click(); return !!b }
     const irA = async (t) => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })); await esperar(400)
       const inp = document.querySelector('.palette input'); if (!inp) { falta('la pantalla «' + t + '»'); return false }
@@ -169,8 +172,9 @@ export function capturar(opciones) {
   return salida
 }
 
-if (process.argv[1] && path.basename(process.argv[1]) === 'captura.mjs' && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+if (esElCorrido(import.meta.filename, 'captura.mjs')) {
   const o = leerArgs(process.argv.slice(2))
+  exigirAppAlDia('captura', o.napia ? ['napia'] : o.guion && process.env.PAILA_ARMADA ? [] : ['paila'], { desde: RAIZ })
   if (o.guion) process.exitCode = spawnSync(process.execPath, [path.join(RAIZ, 'scripts', 'run-ts.mjs'), path.join(RAIZ, 'scripts', 'captura-varias.ts'), ...process.argv.slice(2)], { stdio: 'inherit', cwd: RAIZ, env: { ...process.env, CAPTURA_DESDE: process.cwd() } }).status ?? 1
   else console.log('Listo:', capturar(o))
 }

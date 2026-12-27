@@ -7,13 +7,13 @@ import { PESADOS, POR_TIEMPO } from './pesados'
 
 const RAIZ = path.resolve(__dirname, '..')
 const leer = (rel: string) => fs.readFileSync(path.join(RAIZ, rel), 'utf8')
-const todos = fs.readdirSync(__dirname).filter((f) => f.endsWith('.test.ts')).map((f) => `tests/${f}`).sort()
+const todos = fs.readdirSync(__dirname).filter((f) => /\.test\.tsx?$/.test(f)).map((f) => `tests/${f}`).sort()
 
 /** Las ayudas de tests/ que importa un archivo (`./engine-base`, `./fixtures/napia-lista`), y las de esas ayudas. */
 function ayudas(rel: string, vistas = new Set<string>()): Set<string> {
   for (const m of leer(rel).matchAll(/from '(\.\/[^']+)'/g)) {
-    const otra = path.posix.join(path.posix.dirname(rel), m[1]) + '.ts'
-    if (vistas.has(otra) || !fs.existsSync(path.join(RAIZ, otra))) continue
+    const base = path.posix.join(path.posix.dirname(rel), m[1]), otra = [`${base}.ts`, `${base}.tsx`].find((f) => fs.existsSync(path.join(RAIZ, f)))
+    if (!otra || vistas.has(otra)) continue
     vistas.add(otra)
     ayudas(otra, vistas)
   }

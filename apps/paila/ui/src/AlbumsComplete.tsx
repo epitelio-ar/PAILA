@@ -7,7 +7,7 @@ import { JobPanel, useJob } from './jobs'
 import { duration, n } from './format'
 import { toast } from './toast'
 import { Boton, Info, Pildora, Rico } from '@paila/diseno'
-import { textos, cant, plural } from '@paila/shared/idioma'
+import { textos, cant, num, plural } from '@paila/shared/idioma'
 import { conTeclado } from './conTeclado'
 import Atribucion from './Atribucion'
 
@@ -25,6 +25,8 @@ const T = textos({
   sSinH: { es: 'Todavía no se buscó su lista de temas.', en: "Its track list hasn't been looked up yet." },
   sCompletoL: { es: 'Completo', en: 'Complete' },
   sCompletoH: { es: 'No te falta ninguno: los tenés, o elegiste no buscarlos.', en: "You're not missing any: you have them, or chose not to look for them." },
+  sOtroL: { es: 'Se cuentan en otro disco', en: 'Counted under another album' },
+  sOtroH: { es: 'Son parte de un disco que ya está en esta lista: lo que falta se cuenta ahí.', en: "They're part of an album already in this list: what's missing is counted there." },
   sIgnoL: { es: 'Ignorado', en: 'Ignored' },
   sIgnoH: { es: 'Lo marcaste para no revisarlo.', en: 'You marked it to skip.' },
   edicion: { es: 'Un mismo disco sale en varias ediciones: la normal, la "deluxe" o "edición especial" con temas extra, la remasterizada, la japonesa con un tema de regalo. PAILA elige la que mejor coincide con lo que tenés; si dos coinciden igual, te pregunta.', en: 'The same album comes out in several editions: the regular one, the "deluxe" or "special edition" with extra tracks, the remastered one, the Japanese one with a bonus track. PAILA picks the one that best matches what you have; if two match equally, it asks you.' },
@@ -33,7 +35,8 @@ const T = textos({
     en: (deezer: boolean, discogs: boolean) => `Looks up the official track list of each album on **MusicBrainz**${deezer ? ', **Deezer**' : ''}${discogs ? ' and **Discogs**' : ' (and on **Discogs** if you add its key in Settings)'} and compares it with what you have. Only the artist and the album name are sent. **It doesn't change any file.**`,
   },
   paraRevisar: { es: (c: string) => `**${c}** ${c === '1' ? 'disco' : 'discos'} para revisar`, en: (c: string) => `**${c}** ${c === '1' ? 'album' : 'albums'} to review` },
-  deMirados: { es: (c: string) => ` · de ${c} discos mirados`, en: (c: string) => ` · out of ${c} albums checked` },
+  deMirados: { es: (c: number) => ` · de ${cant(c, 'disco tuyo', 'discos tuyos')}`, en: (c: number) => ` · out of ${cant(c, 'album of yours', 'albums of yours')}` },
+  soloAnotados: { es: (c: number) => ` y ${num(c)} que solo anotaste para conseguir`, en: (c: number) => ` and ${num(c)} you only noted down to get` },
   noSeRevisan: { es: (c: string) => ` · ${c} no se revisan ⓘ`, en: (c: string) => ` · ${c} not reviewed ⓘ` },
   noSeRevisanTip: { es: 'Discos con menos de 3 temas juntos, o que están dentro de una carpeta-playlist (no en su carpeta ni en la de su artista): no tiene sentido decir que están incompletos.', en: "Albums with fewer than 3 tracks together, or inside a playlist folder (not in their own folder or their artist's): it makes no sense to call them incomplete." },
   faltanBuscar: { es: (c: string) => ` · faltan buscar **${c}** `, en: (c: string) => ` · still to search: **${c}** ` },
@@ -47,7 +50,7 @@ const T = textos({
   buscarDeNuevoTip: { es: 'Vuelve a buscar todos los discos (por ejemplo, después de cargar la clave de Discogs, o si cambiaste los tags)', en: 'Searches all the albums again (for example after adding your Discogs key, or if you changed the tags)' },
   mandarFaltan: { es: (c: string) => (c === '1' ? 'Anotar el que falta para conseguirlo' : `Anotar los ${c} que faltan para conseguirlos`), en: (c: string) => (c === '1' ? 'Note down the missing track to get it' : `Note down the ${c} missing tracks to get them`) },
   mandarFaltanTip: { es: "Anota cada tema que falta para conseguirlo, con el motivo 'falta del disco'. Aparece en Sonido de un vistazo, en «Te faltan», y desde ahí se lo mandás a NAPIA.", en: "Notes down each missing track so you can get it, with the reason 'missing from the album'. It shows up in Sound at a glance, under «You're missing», and from there you send it to NAPIA." },
-  irLista: { es: 'Ver lo que te falta (Sonido → Te faltan)', en: "See what you're missing (Sound → You're missing)" },
+  irLista: { es: 'Ver lo que te falta (Sonido de un vistazo → Te faltan)', en: "See what you're missing (Sound at a glance → You're missing)" },
   sumados: { es: (c: string) => `${c} ${c === '1' ? 'tema anotado' : 'temas anotados'} para conseguir (motivo: falta del disco).`, en: (c: string) => `${c} ${c === '1' ? 'track' : 'tracks'} noted down to get (reason: missing from the album).` },
   otroLado: { es: (k: number) => `${plural(k, 'Otro ya lo tenés', `Otros ${n(k)} ya los tenés`)} en otro lado.`, en: (k: number) => `You already have ${plural(k, 'one more', `${n(k)} more`)} elsewhere.` },
   otroDisco: { es: (k: number, d: string) => `${plural(k, 'Otro se cuenta', `Otros ${n(k)} se cuentan`)} en «${d}»: es el mismo disco.`, en: (k: number, d: string) => `${plural(k, 'One more is', `${n(k)} more are`)} counted under “${d}”: it's the same album.` },
@@ -78,23 +81,28 @@ const T = textos({
   volverRevisar: { es: 'Volver a revisarlo', en: 'Review it again' },
 })
 
-const STATUS: Record<AlbumStatus, { label: string; pill: string; help: string }> = {
+type Parte = AlbumStatus | 'otro'
+const STATUS: Record<Parte, { label: string; pill: string; help: string }> = {
   elegir: { label: T.sEligirL, pill: 'pill-amber', help: T.sEligirH },
   faltan: { label: T.sFaltanL, pill: 'pill-blue', help: T.sFaltanH },
+  otro: { label: T.sOtroL, pill: '', help: T.sOtroH },
   no_encontrado: { label: T.sNoL, pill: '', help: T.sNoH },
   sin_buscar: { label: T.sSinL, pill: '', help: T.sSinH },
   completo: { label: T.sCompletoL, pill: 'pill-green', help: T.sCompletoH },
   ignorado: { label: T.sIgnoL, pill: '', help: T.sIgnoH },
 }
 
-/** Un disco sin lista de internet y con temas anotados está con los que les faltan, y además donde estaba. */
-const esDe = (r: AlbumReport, s: AlbumStatus) => (s === 'faltan' ? leFaltanTemas(r) : r.status === s)
+/**
+ * En qué parte está cada disco: en una sola, así las partes suman el total. Uno sin lista de internet y con temas anotados está con los
+ * que les faltan (antes se contaba también donde estaba); el que no lleva la cuenta, porque es parte de otro, aparte.
+ */
+const parteDe = (r: AlbumReport): Parte => (leFaltanTemas(r) ? 'faltan' : r.status === 'faltan' && r.enOtroDisco ? 'otro' : r.status)
 
 export default function AlbumsComplete({ onGo }: { onGo: (p: PageKey) => void }) {
   const job = useJob('albums')
   const [sum, setSum] = useState<AlbumsSummary | null>(null)
   const [pending, setPending] = useState(0)
-  const [filter, setFilter] = useState<AlbumStatus | 'todos'>('todos')
+  const [filter, setFilter] = useState<Parte | 'todos'>('todos')
   const [open, setOpen] = useState<string | null>(null)
   const load = useCallback(() => {
     window.paila.albumsReport().then(setSum).catch((e) => toast(clean(e), 'error'))
@@ -106,14 +114,15 @@ export default function AlbumsComplete({ onGo }: { onGo: (p: PageKey) => void })
   useEffect(() => { if (was.current && !job?.running) load(); was.current = !!job?.running }, [job?.running, load])
 
   const counts = useMemo(() => {
-    const c = {} as Record<AlbumStatus, number>
-    for (const s of Object.keys(STATUS) as AlbumStatus[]) { const k = (sum?.reports ?? []).filter((r) => esDe(r, s)).length; if (k) c[s] = k }
+    const c = {} as Record<Parte, number>
+    for (const r of sum?.reports ?? []) c[parteDe(r)] = (c[parteDe(r)] ?? 0) + 1
     return c
   }, [sum])
   // un filtro que se quedó sin discos se saca solo: su botón desaparece y la lista quedaba vacía sin cómo volver
   useEffect(() => { if (sum && filter !== 'todos' && !counts[filter]) setFilter('todos') }, [sum, counts, filter])
-  const shown = (sum?.reports ?? []).filter((r) => filter === 'todos' || esDe(r, filter))
+  const shown = (sum?.reports ?? []).filter((r) => filter === 'todos' || parteDe(r) === filter)
   const mirados = (sum?.reports ?? []).filter((r) => r.tracks > 0).length // los que solo están anotados no son de tu Música
+  const anotados = (sum?.reports.length ?? 0) - mirados
   const withMissing = (sum?.reports ?? []).filter((r) => r.status === 'faltan' && !r.segunAnotado)
   // solo lo que todavía no anotaste: ofrecía anotar los 413 aunque ya estuvieran casi todos (E206)
   const faltaAnotar = Object.values(sum?.porAnotar ?? {}).reduce((a, k) => a + k, 0)
@@ -136,11 +145,11 @@ export default function AlbumsComplete({ onGo }: { onGo: (p: PageKey) => void })
     {sum && !job?.running && (
       <div className="callout">
         {/* "para revisar" es lo que pide algo de vos (faltan temas o elegir la edición): los completos no (08/12: contaba los 146) */}
-        <Rico texto={T.paraRevisar(n((sum.reports).filter((r) => leFaltanTemas(r) || r.status === 'elegir').length))} /><span className="muted small">{T.deMirados(n(mirados))}</span>
+        <Rico texto={T.paraRevisar(n((sum.reports).filter((r) => ['faltan', 'elegir'].includes(parteDe(r))).length))} /><span className="muted small">{T.deMirados(mirados)}{anotados > 0 && T.soloAnotados(anotados)}</span>
         {sum.skipped ? <span className="muted small" title={T.noSeRevisanTip}>{T.noSeRevisan(n(sum.skipped))}</span> : null}
         {pending > 0 && <><Rico texto={T.faltanBuscar(n(pending))} /><span className="muted small">{T.cerca(Math.max(1, Math.round(pending * 4 / 60)))}</span></>}
         <div className="row" style={{ marginTop: 6 }}>
-          {(Object.keys(STATUS) as AlbumStatus[]).filter((s) => counts[s]).map((s) => (
+          {(Object.keys(STATUS) as Parte[]).filter((s) => counts[s]).map((s) => (
             <button key={s} className={`pill ${STATUS[s].pill} ${filter === s ? 'on' : ''}`} style={{ marginLeft: 0, cursor: 'pointer', border: 0 }} title={STATUS[s].help} onClick={() => setFilter(filter === s ? 'todos' : s)}>
               {STATUS[s].label}: {n(counts[s])}
             </button>

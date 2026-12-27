@@ -4,7 +4,9 @@
 // Lo que viene a reemplazar una copia tuya (la lista «Faltan o suenan mal» de PAILA) además tiene que ser mejor que esa: si una copia
 // está bien pero no es mejor, se dice así ("No es mejor"), y si no aparece ninguna, "No se encontró una copia mejor que la tuya".
 import { Info, type TonoPildora } from '@paila/diseno'
+import { fraseMezcla, queCambia } from '@paila/shared/canales'
 import type { CuentaCalidad, MotivoTrucho, RevisionCalidad, TrackProgress } from '@paila/shared/napia'
+import { escucharTip, fraseEscuchar, fraseOtraSinMirar } from '@paila/shared/napia-en-curso'
 import { textos } from '@paila/shared/idioma'
 import { n } from './textos'
 
@@ -19,6 +21,8 @@ export const TC = textos({
   soloFalsa: { es: 'Solo trucho', en: 'Only bogus' },
   sinNota: { es: 'Sin la nota', en: 'Below the grade' },
   sinMejor: { es: 'Sin mejora', en: 'No upgrade' },
+  escuchar: { es: 'Para escuchar', en: 'Listen to it' },
+  escucharSub: { es: (m: string) => `${m}. Está en la Bandeja de PAILA para que decidas`, en: (m: string) => `${m}. It's in PAILA's Inbox for you to decide` },
   revisandoSub: { es: 'Revisando la calidad real…', en: 'Checking the real quality…' },
   nota: { es: (nota: string, es: string) => `Nota ${nota} · ${es}`, en: (nota: string, es: string) => `Grade ${nota} · ${es}` },
   mejorQueTuya: { es: (nota: string) => `mejor que la tuya (nota ${nota})`, en: (nota: string) => `better than yours (grade ${nota})` },
@@ -30,6 +34,8 @@ export const TC = textos({
   sinRevisarSub: { es: (p: string) => `Llegó sin revisar: ${p}`, en: (p: string) => `Arrived unchecked: ${p}` },
   otraVersion: { es: 'Otra versión', en: 'Another version' },
   eraOtra: { es: (v: string) => `Llegó otra versión (${v}), no la que pediste`, en: (v: string) => `Another version arrived (${v}), not the one you asked for` },
+  otraMezcla: { es: 'Otra mezcla', en: 'Another mix' },
+  eraMezcla: { es: (q: string) => `Puede ser otra mezcla (${q})`, en: (q: string) => `It may be another mix (${q})` },
   lentaSub: { es: 'La fuente iba muy lenta (le faltaban más de 3 minutos) y no avanzaba nada más: se paró. Se prueba otra cuando termine la lista.', en: 'The source was very slow (over 3 minutes to go) and nothing else was moving: it was stopped. Another one is tried when the list ends.' },
   noMejorQueTuya: { es: (nota: string) => `No era mejor que la tuya (nota ${nota})`, en: (nota: string) => `It wasn't better than yours (grade ${nota})` },
   // i: cuántas veces se buscó otra fuente (la 1.ª vuelta trae la 2.ª fuente); avance: cuánto bajó de esa
@@ -54,8 +60,8 @@ export const TC = textos({
     en: (tuya: string, otra?: string | null) => `Couldn't find a copy better than yours (${tuya})${otra != null ? `: another version turned up${otra ? ` (${otra})` : ''}` : ''}`,
   },
   motivo: {
-    es: (m: MotivoTrucho) => ({ inflado: 'MP3 inflado', sinPerdidaFalso: 'falso sin pérdida', danado: 'archivo dañado', peorQuePedido: 'peor que lo pedido', noEsMejor: 'no es mejor que la tuya', lenta: 'fuente muy lenta', otraVersion: 'otra versión', noEsMusica: 'no es música' })[m],
-    en: (m: MotivoTrucho) => ({ inflado: 'inflated MP3', sinPerdidaFalso: 'fake lossless', danado: 'damaged file', peorQuePedido: 'worse than requested', noEsMejor: 'not better than yours', lenta: 'very slow source', otraVersion: 'another version', noEsMusica: 'not music' })[m],
+    es: (m: MotivoTrucho) => ({ inflado: 'MP3 inflado', sinPerdidaFalso: 'falso sin pérdida', danado: 'archivo dañado', peorQuePedido: 'peor que lo pedido', noEsMejor: 'no es mejor que la tuya', lenta: 'fuente muy lenta', otraVersion: 'otra versión', otraMezcla: 'otra mezcla', noEsMusica: 'no es música' })[m],
+    en: (m: MotivoTrucho) => ({ inflado: 'inflated MP3', sinPerdidaFalso: 'fake lossless', danado: 'damaged file', peorQuePedido: 'worse than requested', noEsMejor: 'not better than yours', lenta: 'very slow source', otraVersion: 'another version', otraMezcla: 'another mix', noEsMusica: 'not music' })[m],
   },
   cifra: { es: 'descartados por calidad falsa o baja', en: 'discarded for fake or low quality' },
   cifraConTuyas: { es: 'descartados (truchos o no mejores que los tuyos)', en: 'discarded (bogus or not better than yours)' },
@@ -85,7 +91,12 @@ export const TC = textos({
 })
 
 /** Por qué se descartó la última copia: trucha, o (viene a reemplazar la tuya) no era mejor que esa. */
-const porQue = (c: RevisionCalidad) => (c.motivo === 'noEsMejor' && c.tuya ? TC.noMejorQueTuya(c.tuya.nota) : c.motivo === 'lenta' ? TC.ibaLenta : c.motivo === 'otraVersion' ? TC.eraOtra(c.otra ?? '') : c.motivo === 'noEsMusica' ? TC.noEraMusica : TC.llegoTrucho)
+const porQue = (c: RevisionCalidad) => (c.motivo === 'noEsMejor' && c.tuya ? TC.noMejorQueTuya(c.tuya.nota) : c.motivo === 'lenta' ? TC.ibaLenta : c.motivo === 'otraVersion' ? TC.eraOtra(c.otra ?? '') : c.motivo === 'otraMezcla' && c.mezcla ? TC.eraMezcla(queCambia(c.mezcla)) : c.motivo === 'noEsMusica' ? TC.noEraMusica : TC.llegoTrucho)
+
+/** «No se encontró una copia mejor que la tuya», con lo último que apareció si era otra versión u otra mezcla. */
+export const sinMejorDe = (c: RevisionCalidad) => `${TC.sinMejorSub(c.tuya?.que ?? c.tuya?.nota ?? '', c.motivo === 'otraVersion' ? c.otra ?? '' : null)}${c.motivo === 'otraMezcla' && c.mezcla ? `. ${fraseMezcla(c.mezcla)}` : ''}`
+
+const conPunto = (c: RevisionCalidad) => { const f = fraseOtraSinMirar(c); return f && `.${f}` }
 
 /** Cómo se ve un tema con su revisión: tono, palabra y renglón de abajo. null: como cualquier tema (sin revisión que mostrar). */
 export function filaCalidad(t: TrackProgress): { tone?: TonoPildora; label?: string; sub: string; activo: boolean } | null {
@@ -102,24 +113,27 @@ export function filaCalidad(t: TrackProgress): { tone?: TonoPildora; label?: str
     case 'buena': return { sub: c.tuya ? `${nota} · ${TC.mejorQueTuya(c.tuya.nota)}` : nota, activo: false }
     case 'trucho': return c.motivo === 'lenta' ? { tone: 'atencion', label: TC.lenta, sub: TC.lentaSub, activo: true }
       : c.muestra && c.motivo ? { tone: 'atencion', label: TC.sonabaTrucho, sub: TC.esperaOtra(TC.enLaMuestra(TC.motivo(c.motivo))), activo: true }
-      : { tone: 'atencion', label: c.motivo === 'noEsMejor' ? TC.noEsMejor : c.motivo === 'otraVersion' ? TC.otraVersion : c.motivo === 'noEsMusica' ? TC.noEsMusica : TC.trucho, sub: `${c.motivo && c.motivo !== 'otraVersion' && c.motivo !== 'noEsMusica' ? `${TC.descartadoPorque(TC.motivo(c.motivo))} · ` : ''}${TC.esperaOtra(porQue(c))}`, activo: false }
+      : { tone: 'atencion', label: c.motivo === 'noEsMejor' ? TC.noEsMejor : c.motivo === 'otraVersion' ? TC.otraVersion : c.motivo === 'otraMezcla' ? TC.otraMezcla : c.motivo === 'noEsMusica' ? TC.noEsMusica : TC.trucho, sub: `${c.motivo && c.motivo !== 'otraVersion' && c.motivo !== 'otraMezcla' && c.motivo !== 'noEsMusica' ? `${TC.descartadoPorque(TC.motivo(c.motivo))} · ` : ''}${TC.esperaOtra(porQue(c))}`, activo: false }
     case 'otraFuente': return { tone: 'atencion', label: TC.otraFuente, sub: TC.buscandoOtra(porQue(c), c.intentos, c.avance), activo: true }
     case 'reemplazado': return { tone: 'ok', label: TC.reemplazado, sub: `${c.tuya ? TC.reemplazadoTuyaSub(c.tuya.nota) : c.motivo === 'otraVersion' ? TC.reemplazadoOtraSub(c.otra ?? '') : TC.reemplazadoSub(c.descartadas + (c.enMuestra ?? 0))}${nota ? ` · ${nota}` : ''}`, activo: false }
     case 'soloFalsa': return c.motivo === 'otraVersion' ? { tone: 'atencion', label: TC.otraVersion, sub: TC.soloOtraSub(c.otra ?? ''), activo: false } : c.motivo === 'peorQuePedido' ? { tone: 'error', label: TC.sinNota, sub: TC.sinNotaSub(nota), activo: false } : c.motivo === 'noEsMusica' ? { tone: 'error', label: TC.noEsMusica, sub: TC.soloNoMusicaSub, activo: false }
       : { tone: 'error', label: TC.soloFalsa, sub: `${TC.soloFalsaSub}${c.motivo ? ` (${TC.motivo(c.motivo)})` : ''}`, activo: false }
-    case 'sinMejor': return { tone: 'atencion', label: TC.sinMejor, sub: TC.sinMejorSub(c.tuya?.que ?? c.tuya?.nota ?? '', c.motivo === 'otraVersion' ? c.otra ?? '' : null), activo: false }
+    case 'paraEscuchar': return { tone: 'info', label: TC.escuchar, sub: `${TC.escucharSub(c.mezcla ? fraseMezcla(c.mezcla) : c.es ?? '')}${conPunto(c)}`, activo: false }
+    case 'sinMejor': return { tone: 'atencion', label: TC.sinMejor, sub: `${sinMejorDe(c)}${conPunto(c)}`, activo: false }
   }
 }
 
 /** El renglón del resumen: cuántos llegaron sin servir y qué pasó con ellos (nada si no llegó ninguno). */
 export function ResumenCalidad({ cuenta, small }: { cuenta: Pick<CuentaCalidad, 'descartados' | 'reemplazados' | 'soloFalsa'> & Partial<CuentaCalidad>; small?: boolean }) {
   if (cuenta.activa === false) return <p className="muted small">{TC.sinFfmpeg}</p>
-  if (!cuenta.descartados && !cuenta.buscandoOtra) return null
+  const escuchar = cuenta.paraEscuchar ?? 0
+  if (!cuenta.descartados && !cuenta.buscandoOtra && !escuchar) return null
   return (
     <p className={small ? 'small' : 'muted small'} style={{ margin: 'var(--sp-1) 0 0' }}>
       {cuenta.descartados > 0 && TC.resumen(cuenta.descartados, cuenta.reemplazados, cuenta.soloFalsa, cuenta.sinMejor ?? 0, cuenta.noEsMusica ?? 0, cuenta.otraVersion ?? 0)}
       {cuenta.buscandoOtra && <> <b>{TC.buscandoAhora}</b></>}
-      <Info tip={TC.tip} />
+      {(cuenta.descartados > 0 || cuenta.buscandoOtra) && <Info tip={TC.tip} />}
+      {escuchar > 0 && <> <b>{fraseEscuchar(escuchar)}</b><Info tip={escucharTip()} /></>}
     </p>
   )
 }

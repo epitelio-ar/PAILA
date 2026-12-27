@@ -5,10 +5,17 @@
 // - download_progress con jobId, bytes y el peso total (no dice de qué archivo es: se reconoce por el peso);
 // - un track_state por archivo al terminar, con `filename` si terminó bien; si falla, sin `filename`, y de los demás de esa
 //   carpeta no avisa (la deja y prueba la de otra persona).
+import path from 'node:path'
+import { buildArgs } from '@paila/core/sockseek/args'
+import { rutasTrabajo } from '@paila/core/sockseek/carpetas'
+import { ListaContinua } from '@paila/core/sockseek/continua'
+import { escribirEntrada } from '@paila/core/sockseek/entrada'
+import { LENTITUD } from '@paila/core/sockseek/lentitud'
 import { Progress } from '@paila/core/sockseek/progress'
 import { ArchivosCarpeta } from '@paila/core/sockseek/progress-carpeta'
 import { archivosDeCarpeta } from '@paila/core/sockseek/disco-avance'
-import type { TemaDisco } from '@paila/shared/napia'
+import { SockseekRun } from '@paila/core/sockseek/run'
+import type { NapiaList, NapiaOptions, TemaDisco } from '@paila/shared/napia'
 
 export const ev = (type: string, data: Record<string, unknown>) => JSON.stringify({ type, data })
 export const tema = (n: number, title: string, artist = 'Los Redondos'): TemaDisco => ({ n, artist, title, duration: null })
@@ -35,4 +42,21 @@ export class Carpeta {
     this.p.stdout(ev('track_state', { artist: this.artista, title: tituloDe(f), lifecycleState: 'Terminal', terminalOutcome: 'Failed', failureReason: 'AllDownloadsFailed' }))
   }
   archivos() { return archivosDeCarpeta(this.p.tracks) }
+}
+
+/** La lista tema por tema, como la baja NAPIA después de la carpeta entera (continua.ts), con el sockseek de mentira: cómo terminó cada tema. */
+export async function listaTemaPorTema(disco: NapiaList, datos: string, alCorrer = () => {}) {
+  const opc: NapiaOptions = { calidad: 'cualquiera', sacarRemaster: true, primeros: null, saltearTenes: false, arreglarNombres: false }
+  const falso = path.join(__dirname, 'fixtures', 'sockseek-falso.mjs'), rt = rutasTrabajo(datos, disco.name)
+  const lista: ListaContinua<(NapiaList['tracks'])[number]> = new ListaContinua({
+    rows: disco.tracks, indice: rt.indice, frenar: () => false, lentitud: LENTITUD, atasco: { espera: 60_000 }, ventanaPropia: true,
+    control: { ver() {}, vacio: async () => {}, reintentos: () => [], terminar() {}, reabrir() {}, cerrarReintentos() {}, retomar() {}, cerrarApartadas: async () => {}, vetadosDe: () => [] } as never,
+    correr: (c) => {
+      alCorrer()
+      const args = buildArgs({ csvPath: escribirEntrada(path.join(datos, 'listas'), 'L', c.filas, c.reintentos, c.dirigidos), outputDir: rt.trabajo, options: opc, indexPath: rt.indice, sinAcciones: true, lista: true })
+      return new SockseekRun({ command: process.execPath, args: [falso, ...args], env: process.env }, c.tracks, () => {})
+    },
+  })
+  await lista.bajar()
+  return Object.fromEntries(lista.tracks.map((t) => [t.title, t.state]))
 }

@@ -23,7 +23,7 @@ async function probar(app: App, alta: boolean, puerto: number) {
   const pausado = async () => (mpv ? await mpv.pedir('pause') as boolean : app.js<boolean>("document.querySelector('.player audio').paused"))
   const suenaEn = async () => (mpv ? (await mpv.lugar()).s ?? NaN : app.js<number>("document.querySelector('.player audio').currentTime"))
   const saltos = async () => (mpv ? mpv.eventos.filter((e) => e === 'seek').length : app.js<number>('window.__p.saltos'))
-  const onda = () => app.js<number>('window.__p.ahora()'), boton = () => app.js<string>("document.querySelector('.esc-ctl .play').innerHTML")
+  const onda = () => app.js<number>('window.__p.ahora()'), boton = () => app.js<string>("document.querySelector('.esc-pausa').innerHTML")
   const arrastra = async (de: number, a: number) => { for (let i = 1; i <= 20; i++) { await m.mueve(x + de + ((a - de) * i) / 20, y); await espera(15) } }
   await espera(2500)
   ver('de entrada suena', !(await pausado()))

@@ -26,11 +26,11 @@ vi.mock('react', async (orig) => {
   }
   return { ...R, useState, useRef, useEffect, useMemo, useCallback: (f: unknown, deps: unknown[]) => useMemo(() => f, deps) }
 })
-const visto = vi.hoisted(() => ({ botones: [] as { texto: string; apretar: () => unknown; disabled?: boolean }[] }))
+const visto = vi.hoisted(() => ({ botones: [] as { texto: string; apretar: () => unknown; disabled?: boolean }[], ayudas: [] as string[] }))
 const plano = (x: unknown): string => (Array.isArray(x) ? x.map(plano).join('') : x == null || typeof x === 'boolean' ? '' : typeof x === 'object' ? plano((x as { props?: { children?: unknown } }).props?.children) : String(x))
 vi.mock('@paila/diseno', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
-  Info: () => null, Nota: () => null,
+  Info: (p: { tip: string }) => { visto.ayudas.push(p.tip); return null }, Nota: () => null,
   Boton: (p: { children: unknown; onClick?: () => unknown; disabled?: boolean }) => { visto.botones.push({ texto: plano(p.children), apretar: p.onClick ?? (() => {}), disabled: p.disabled }); return plano(p.children) },
 }))
 
@@ -48,7 +48,7 @@ export async function dibujar(que: ReactElement): Promise<string> {
   return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 }
 /** Antes de llamar a la pantalla como función (para mirar lo que devuelve): vuelve al primer useState. */
-export function alEmpezar() { m.i = m.r = m.e = m.k = 0; m.correr = []; visto.botones = [] }
+export function alEmpezar() { m.i = m.r = m.e = m.k = 0; m.correr = []; visto.botones = []; visto.ayudas = [] }
 /** Irse de la pantalla: olvida todo lo que recordaba. */
 export function cerrar() {
   for (const x of m.efectos) if (typeof x.sacar === 'function') x.sacar()
@@ -56,5 +56,7 @@ export function cerrar() {
 }
 /** El botón que dice eso, del último dibujo. */
 export const boton = (dice: RegExp) => visto.botones.find((b) => dice.test(b.texto))
+/** Las ayudas (ⓘ) del último dibujo. */
+export const ayudas = () => visto.ayudas.join('\n')
 /** Una promesa que se contesta cuando el test quiere. */
 export const aMano = <T,>() => { let listo!: (v: T) => void, falla!: (e: Error) => void; const p = new Promise<T>((a, b) => { listo = a; falla = b }); return { p, listo, falla } }

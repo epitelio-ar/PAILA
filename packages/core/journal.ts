@@ -10,7 +10,7 @@ import { textos } from '@paila/shared/idioma'
 // Lo que se muestra si se intenta tocar un archivo con la app abierta solo para mirar. Lo que se anota en el diario
 // (operación, rutas, datos para deshacer) son datos: no se traducen.
 export const T = textos({
-  soloLectura: { es: 'PAILA está abierta solo para mirar (PAILA_SOLO_LECTURA): no se toca ningún archivo', en: "PAILA is open just for looking (PAILA_SOLO_LECTURA): no file is touched" },
+  soloLectura: { es: 'PAILA está abierta solo para mirar: no se toca ningún archivo', en: "PAILA is open just for looking: no file is touched" },
 })
 
 /** Qué se estaba haciendo. Cada una tiene su forma de terminarse o volverse atrás en core/recovery.ts. */
@@ -162,9 +162,9 @@ function anotados(db: Db, rootPath: (rootId: number) => string | null, donde: st
   return { tema: (id) => (id != null ? temas.get(id) ?? null : null), archivo: (p) => (p ? archivos.get(clave(p)) ?? null : null) }
 }
 
-/** Copia `from` a `to` y se asegura de que la copia quede escrita en el disco (no solo en la memoria de Windows). */
-export function copyDurable(from: string, to: string) {
-  fs.copyFileSync(from, to)
+/** Copia `from` a `to` y se asegura de que la copia quede escrita en el disco (no solo en la memoria de Windows). `nuevo`: si en `to` ya hay algo, no copia (EEXIST). */
+export function copyDurable(from: string, to: string, nuevo = false) {
+  fs.copyFileSync(from, to, nuevo ? fs.constants.COPYFILE_EXCL : 0)
   const fd = fs.openSync(to, 'r+')
   try { fs.fsyncSync(fd) } finally { fs.closeSync(fd) }
 }

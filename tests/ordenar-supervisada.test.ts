@@ -259,8 +259,9 @@ describe('los ejemplos de "¿Cómo querés tus carpetas?" (13/11)', () => {
     ])
     const [ouke, copia] = b.ids
     guardarRepetidos(b.db, [probable([item(ouke, 'Descargas/OUKE.mp3'), item(copia, 'Otros/Ca7riel & Paco Amoroso - OUKE.mp3')], ouke)])
-    const ms = movesDeEjemplo({ db: b.db, organizer: b.organizer }, REGLA_ORDENAR)
-    expect(ms.map((m) => m.to).sort()).toEqual(['Biblioteca/La Renga/1996 - Despedazado/Dos.mp3', 'Biblioteca/La Renga/1996 - Despedazado/Uno.mp3'])
+    const ms = movesDeEjemplo({ db: b.db, organizer: b.organizer }, [REGLA_ORDENAR])[0]
+    expect(ms.length).toBe(1) // de carpetas distintas: uno solo de La Renga
+    expect(['Biblioteca/La Renga/1996 - Despedazado/Dos.mp3', 'Biblioteca/La Renga/1996 - Despedazado/Uno.mp3']).toContain(ms[0].to)
     // y la pantalla, por las dudas, nunca elige uno con "(2)"
     expect(elegirEjemplos([{ fileId: 1, to: 'Biblioteca/A/2019 - D/OUKE (2).mp3' }, { fileId: 2, to: 'Biblioteca/B/2019 - E/Otro.mp3' }], 1, 'Biblioteca').map((m) => m.fileId)).toEqual([2])
   })

@@ -40,6 +40,12 @@ export interface FilaRevision {
   sinOtraCopia?: boolean
   /** La huella del renglón en la lista única (core/lista-vista.ts): va con el número al aplicar. */
   huella?: string
+  /**
+   * Un nombre de internet que hay que mirar de a uno (core/mirar-de-a-uno.ts): cambia letras, no solo acentos, mayúsculas o signos
+   * ('letras': «Magalenha» → «Magdelenha»), o saca un artista ('artista': «T78, Dino Maggiorana» → «Dino Maggiorana»). Ningún
+   * botón que tilda varios de una lo incluye.
+   */
+  mirar?: 'letras' | 'artista'
 }
 
 export interface ItemPar { id: number; rel: string; kbps: number | null; duration: number | null; grade: string | null }
@@ -61,6 +67,8 @@ export type ModoCarpetas = 'regla' | 'no-tocar' | null
 export interface RevisionOrdenar {
   grupos: Record<GrupoRevision, FilaRevision[]>
   decidir: CartaRevision[]
+  /** Cuántas hay de cada una (en `decidir` van las primeras). */
+  decidirN?: Record<CartaRevision['tipo'], number>
   carpetas: ModoCarpetas
   /** La regla elegida; antes de contestar, la forma que ya tiene la música (si se ve una clara) o la de fábrica. */
   regla: OrganizeOptions

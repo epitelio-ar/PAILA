@@ -73,8 +73,8 @@ export type TracklistFormat = 'txt' | 'cue' | 'csv'
 export interface TrackIdGuess { source: 'biblioteca' | 'acoustid' | 'audd'; fileId: number | null; rel?: string | null; artist: string | null; title: string; album?: string | null; confidence: 'alta' | 'media' | 'baja' }
 /** Lo que salió de escuchar un archivo: si era un set, su tracklist (`entries`); si era un tema, las propuestas. */
 export interface TrackIdResult { tipo: 'set' | 'tema'; archivo: string; seconds: number; guesses: TrackIdGuess[]; entries: TrackInSet[]; note: string | null }
-/** Un tema de la biblioteca cuyo nombre no dice qué tema es (core/trackid.ts, sinNombreUtil). */
-export interface TrackIdSinNombre { fileId: number; rel: string; seconds: number }
+/** Un tema de la biblioteca cuyo nombre no dice qué tema es (core/sin-nombre.ts). `espera`: todavía no se puede identificar (sin escuchar, o muy corto). `revisar`: está en «Para revisar», no en la Música. */
+export interface TrackIdSinNombre { fileId: number; rel: string; seconds: number; espera?: boolean; revisar?: boolean }
 /** Una tanda de temas sin nombre, cada uno con sus propuestas (vacío: no se reconoció). */
 export interface TrackIdLote { temas: (TrackIdSinNombre & { guesses: TrackIdGuess[] })[]; note: string | null }
 /** Los pedidos de Track ID (parte de PailaApi). */

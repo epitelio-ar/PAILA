@@ -74,12 +74,13 @@ beforeAll(async () => {
 afterAll(() => { lib.close(); fs.rmSync(dir, { recursive: true, force: true }) })
 
 describe('duplicados por sonido', () => {
-  it('junta el mismo audio en otra calidad aunque no tenga tags ni nombre, y se queda con el FLAC', () => {
-    const g = groupWith('track01.mp3', 'quality')!
+  it('junta el mismo audio en otra calidad aunque no tenga tags ni nombre, y no elige: lo muestra para mirar (D247)', () => {
+    const g = groupWith('track01.mp3', 'probable')!
     expect(g).toBeTruthy()
     expect(names(g)).toEqual(['a.flac', 'audio_final.wav', 'track01.mp3'])
-    expect(path.basename(g.items.find((i) => i.id === g.keep)!.rel)).toBe('a.flac') // mismo audio que el WAV: FLAC guarda tags y ocupa menos
-    expect(g.similarity).toBeGreaterThan(0.8)
+    expect([g.decidir, g.keep]).toEqual([true, null])
+    expect(g.why).toMatch(/suenan igual/)
+    expect(groupWith('audio_final.wav', 'quality')).toBeUndefined()
   })
 
   it('el mismo audio con títulos de temas distintos va junto, pero avisa que puede haber un archivo mal nombrado', () => {
@@ -103,8 +104,8 @@ describe('duplicados por sonido', () => {
     const g = groupWith('Bailá (Video Oficial).mp3')!
     expect(g.level).toBe('probable')
     expect(names(g)).toEqual(['Fulana - Bailá (Video Oficial).mp3', 'Fulana - Bailá.flac'])
-    expect(path.basename(g.items.find((i) => i.id === g.keep)!.rel)).toBe('Fulana - Bailá.flac')
-    expect(g.why).toMatch(/suenan igual, pero uno dura unos segundos más/)
+    expect(g).toMatchObject({ decidir: true, keep: null }) // no se sabe: sin tildar y sin copia elegida (E179)
+    expect(g.why).toMatch(/suenan igual, pero una dura más/)
     expect(g.warning).toMatch(/^Uno dura 7 s más/)
   })
 

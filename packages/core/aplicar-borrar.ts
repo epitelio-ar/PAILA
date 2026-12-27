@@ -21,10 +21,12 @@ export async function aplicarYBorrar(d: AplicarDeps, roots: () => RootLike[], op
   if (!borrar || !a.papeleraCarpetas?.length) return a
   if (o.isCancelled?.()) {
     a.sinBorrar = a.partes.papelera + a.partes.limpieza + a.partes.comprimidos
+    if (a.recibo) a.recibo.sinBorrar = a.sinBorrar
     return a
   }
   const p = purgeCarpetas(d.db, roots, a.papeleraCarpetas)
   a.borrado = { deleted: p.deleted, bytes: p.bytes }
+  if (a.recibo) Object.assign(a.recibo, { borrado: a.borrado, ...(p.failed.length ? { sinPoderBorrar: p.failed.map((f) => ({ rel: f.rel, error: f.error })) } : {}) })
   a.failed.push(...p.failed.map((f) => ({ fileId: 0, rel: f.rel, error: f.error })))
   return a
 }

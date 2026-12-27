@@ -7,6 +7,7 @@ import { TRACK_FIELDS, type Track } from '@paila/shared/types'
 import { libraryStats, queryTracks, sortTracks, type LibraryStats, type TableQuery } from '@paila/shared/tableview'
 import { SORT_VALUES } from '@paila/shared/trackinfo'
 import { ordenDeDiscos } from '@paila/shared/orden-discos'
+import { listaDeArtistas, listaDeDiscos, paginaDe, type ArtistaEnLista, type DiscoEnLista, type Pagina, type PedidoPagina } from '@paila/shared/discos'
 import { listed } from './db'
 
 // Las mismas filas que Library.tracks(), ya con los nombres de Track (leer objetos así es ~2 veces más rápido que
@@ -70,6 +71,11 @@ export class TrackIndex {
     const start = Math.max(0, Math.min(from, ids.length - 1) - 20)
     return { ids, rows: this.rows(ids.slice(start, start + VIEW_ROWS)) }
   }
+
+  /** Las grillas de Discos y Artistas y la pantalla de un disco o de un artista: las mismas cuentas que hace la interfaz con una biblioteca chica. */
+  discos(): DiscoEnLista[] { return listaDeDiscos(this.tracks) }
+  artistas(): ArtistaEnLista[] { return listaDeArtistas(this.tracks) }
+  pagina(p: PedidoPagina): Pagina { return paginaDe(this.tracks, p) }
 
   /** Las filas de estos temas, como arreglos en el orden de TRACK_FIELDS (las que no existen se saltean). */
   rows(ids: number[]): unknown[][] {

@@ -5,7 +5,10 @@
 // Cualquier otro archivo que la librería no abre (un tag roto, uno que no es audio) sigue fallando como siempre: lo arreglan
 // readRepaired (mp3-raros) o queda afuera.
 import fs from 'node:fs'
+import path from 'node:path'
 import { File, ReadStyle } from 'node-taglib-sharp'
+import { DE_BLOQUES } from './bloques'
+import { ArchivoBloques } from './bloques-tags'
 
 const HASTA = 256 * 1024
 
@@ -27,7 +30,12 @@ export function soloCerosHastaElAudio(file: string): boolean {
   } finally { fs.closeSync(fd) }
 }
 
-export function abrirTags(file: string) {
+/** Un WAV o un AIFF, con todos sus lugares (core/bloques-tags.ts); null si no lo es. */
+export const deBloques = (file: string): ArchivoBloques | null => (DE_BLOQUES.has(path.extname(file).slice(1).toLowerCase()) ? ArchivoBloques.abrir(file) : null)
+
+export function abrirTags(file: string): File {
+  const b = deBloques(file)
+  if (b) return b as unknown as File // de la librería, solo lo que PAILA usa: `tag`, `getTag`, `tagTypes`, `save` y `dispose`
   try {
     return File.createFromPath(file)
   } catch (e) {

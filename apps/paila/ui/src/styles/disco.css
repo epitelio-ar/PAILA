@@ -1,20 +1,58 @@
-/* La pantalla de un disco y de un artista (PaginaDisco.tsx). */
-.pagina-disco { max-width: 1100px; }
+/* Discos (Discos.tsx) y la pantalla de un disco y de un artista (PaginaDisco.tsx). */
+/* la caja de un disco: derecha, con la sombra dura; al pasar por encima se levanta */
+.caja-disco { display: block; width: 100%; min-width: 0; padding: 0; background: none; border: 0; color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.caja-disco-tapa { position: relative; display: block; aspect-ratio: 1; transition: transform var(--mov-rapido); }
+.caja-disco:hover .caja-disco-tapa, .caja-disco.con-menu .caja-disco-tapa { transform: translate(-2px, -2px); }
+.caja-disco:focus-visible { outline: none; }
+.caja-disco:focus-visible .tapa { outline: 3px solid var(--acento); outline-offset: 2px; }
+.caja-disco small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.caja-disco :is(b, small) { line-height: 1.35; }
+/* el nombre, hasta en dos renglones: cortado en uno, tres discos parecidos se leían igual */
+.caja-disco b { margin-top: 8px; font-weight: var(--fw-fuerte); }
+.caja-disco small { color: var(--texto-suave); font-size: var(--fs-sm); }
+:is(.caja-disco, .pd-cabeza) .tapa { display: grid; width: 100%; height: 100%; border: 2.5px solid #000; border-radius: 6px; box-shadow: 3px 3px 0 #000; background: var(--superficie-3); }
+/* sin tapa: el vinilo y el borde punteado */
+.tapa.sin-disco { display: grid; place-items: center; background: var(--superficie-2); color: var(--texto-tenue); }
+:is(.caja-disco, .pd-cabeza) .tapa.sin-disco { border: 2px dashed var(--borde-fuerte); box-shadow: none; }
+.tapa.sin-disco svg { width: 88%; height: 88%; }
+
+.discos-pie { display: flex; justify-content: center; padding: var(--sp-3) 0 var(--sp-2); }
+/* la grilla: se desplaza ella sola, con el título quieto arriba */
+.pagina-discos { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.discos-zona { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; margin: 0 calc(-1 * var(--sp-3)) 0 -6px; padding: 6px 6px var(--sp-4); }
+.discos-fila { position: absolute; left: 0; right: 0; top: 0; display: grid; padding-right: 4px; }
+.discos-fila.suelta { position: static; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 18px; margin-bottom: var(--sp-5); }
+
+.pagina-disco { max-width: 1400px; }
 .pd-cabeza { display: flex; gap: var(--sp-5); align-items: flex-end; margin: var(--sp-3) 0 var(--sp-4); }
-.pd-cabeza .pd-tapa { width: 190px; height: 190px; flex: none; border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--sombra-chica); }
+.pd-cabeza .pd-tapa { width: 200px; height: 200px; flex: none; overflow: hidden; }
 .pd-cabeza .pd-tapa.redonda { border-radius: 50%; }
 .pd-cabeza .pd-tapa .sin-tapa { font-size: 52px; }
-.pd-datos { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.pd-datos h2 { margin: 0; font-size: 30px; line-height: 1.1; overflow-wrap: anywhere; }
-.pd-artista { align-self: flex-start; font-weight: var(--fw-negrita); }
-.pd-acciones { flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-4); }
-.pd-lista { border: 1px solid var(--borde-suave); border-radius: var(--r-md); overflow: hidden; margin-bottom: var(--sp-5); }
-.pd-tema { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 30px 28px; gap: var(--sp-3); align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--borde-suave); }
-.pd-lista > div:last-child .pd-tema, .pd-lista > .pd-tema:last-child { border-bottom: 0; }
-.pd-tema:hover { background: var(--superficie-2); }
-.pd-tema .num { text-align: right; }
+.pd-datos { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.pd-datos h2 { margin: 0; font: 400 44px/1.1 var(--font-titulo); letter-spacing: .02em; text-transform: uppercase; color: var(--crema); overflow-wrap: anywhere; }
+.pd-meta { color: var(--texto-suave); overflow-wrap: anywhere; }
+.pd-meta .grade { vertical-align: middle; margin-left: 4px; }
+.pd-acciones { flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-top: 8px; }
+.pd-lista { --alto-pista: 44px; margin-bottom: var(--sp-5); }
+[data-cabina] .pd-lista { --alto-pista: 50px; }
+.pd-tema { display: grid; grid-template-columns: 38px minmax(0, 1fr) 60px 78px 50px 30px; gap: var(--sp-3); align-items: center; min-height: var(--alto-pista); padding: 0 8px; border-bottom: 1px dashed var(--borde); }
+.con-dj .pd-tema { grid-template-columns: 38px minmax(0, 1fr) 62px 62px 60px 78px 50px 30px; }
+.pd-tema:not(.pd-titulos):hover, .pd-tema.con-menu { background: var(--superficie); }
+.pd-tema > * { min-width: 0; }
+.pd-tema :is(.num, .der) { text-align: right; }
+.pd-tema.suena .pd-titulo { color: var(--acento); }
+.pd-titulo { font-weight: var(--fw-fuerte); }
+.pd-titulo .muted { font-weight: 400; }
+.pd-titulos { position: sticky; top: calc(-1 * var(--sp-5)); z-index: 2; min-height: 32px; background: #000; color: var(--texto-suave); font: 400 13px/1 var(--font-titulo); letter-spacing: .06em; text-transform: uppercase; border: 0; }
+/* el número; al pasar por encima (o con el Tab), el play */
+.pd-n { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--texto-tenue); font-size: 12.5px; cursor: pointer; }
+.pd-n > * { grid-area: 1 / 1; }
+.pd-n svg { opacity: 0; }
+:is(.pd-tema, .tr):hover .pd-n, .pd-n:focus-visible, .suena .pd-n { background: var(--marca); color: var(--marca-letra); }
+:is(.pd-tema, .tr):hover .pd-n span, .pd-n:focus-visible span, .suena .pd-n span { opacity: 0; }
+:is(.pd-tema, .tr):hover .pd-n svg, .pd-n:focus-visible svg, .suena .pd-n svg { opacity: 1; }
 .pd-menu { background: none; border: 0; color: var(--texto-suave); cursor: pointer; font-size: 16px; padding: 0 4px; }
 .pd-menu:hover { color: var(--texto); }
-.pd-cd { margin: 0; padding: 8px 12px 4px; font-size: var(--fs-sm); color: var(--texto-suave); background: var(--superficie-2); }
-.pagina-disco .grilla-tapas { margin-bottom: var(--sp-5); }
-@media (max-width: 1200px) { .pd-cabeza .pd-tapa { width: 140px; height: 140px; } .pd-datos h2 { font-size: 24px; } }
+.pd-cd { margin: 0; padding: 10px 12px 4px; font-size: var(--fs-sm); color: var(--texto-suave); }
+.menu-mas { position: relative; display: inline-flex; }
+@media (max-width: 1200px), (max-height: 680px) { .pd-cabeza .pd-tapa { width: 140px; height: 140px; } .pd-datos h2 { font-size: 34px; } .pd-datos { gap: 2px; } :root:not([data-cabina]) .pd-lista { --alto-pista: 36px; } }
