@@ -88,6 +88,11 @@ jobs:
           node scripts/mpv-mac.mjs $ARCH
           echo "PAILA_MPV=$PWD/apps/paila/recursos/mpv-mac/$ARCH/mpv.app/Contents/MacOS/mpv" >> "$GITHUB_ENV"
 
+      # los tests leen con el mismo ffprobe que lleva la app: con el que trae npm (4.0.2, de 2018) los WAV se leen distinto (27/12)
+      - name: ffprobe de la app para Mac
+        if: ${{ !cancelled() }}
+        run: node scripts/armar-mac.mjs --ffprobe $ARCH
+
       # aunque algo de arriba falle, los tests corren igual (sin mpv, sus tests de verdad se saltean solos)
       - name: Tests (incluye la regla de estilo)
         if: ${{ !cancelled() }}

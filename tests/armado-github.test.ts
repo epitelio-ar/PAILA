@@ -68,6 +68,13 @@ describe('version.yml arma lo de hoy', () => {
     expect(mac).toContain('options: [macos-15, macos-15-intel]')
     expect(mac).toMatch(/if \[ "\$ARCH" = arm64 \]; then A=apps\/paila\/dist\/mac-arm64\/PAILA\.app; else A=apps\/paila\/dist\/mac\/PAILA\.app; fi/)
   })
+  it('mac.yml prueba con el mismo ffprobe que lleva la app: con el que trae npm, 10 tests de WAV fallaban por algo que nadie iba a ver (27/12)', () => {
+    const pone = mac.indexOf('run: node scripts/armar-mac.mjs --ffprobe $ARCH'), prueba = mac.indexOf('run: npm test')
+    expect(mac.indexOf('echo "ARCH=$ARCH" >> "$GITHUB_ENV"')).toBeGreaterThan(0)
+    expect(pone).toBeGreaterThan(mac.indexOf('echo "ARCH=$ARCH" >> "$GITHUB_ENV"'))
+    expect(prueba).toBeGreaterThan(pone)
+  })
+
   it('mac.yml revisa el procesador de ffmpeg, ffprobe y mpv en las dos apps y lee un MP3 con cada una (la de Intel, con Rosetta)', () => {
     expect(mac).toContain('for d in mac-arm64:arm64:arm64 mac:x64:x86_64; do')
     expect(mac).toContain('lipo -archs "$f" | grep -qw')

@@ -132,6 +132,12 @@ export function comprimir(dmg, run = spawnSync) {
 async function main() {
   if (process.platform !== 'darwin') { console.error('El armado para Mac corre en una Mac (lo hace GitHub: .github/workflows/mac.yml).'); process.exit(1) }
   const args = process.argv.slice(2)
+  if (args[0] === '--ffprobe') { // solo el ffprobe que va en la app: para que los tests lean con ese (mac.yml)
+    if (!ARCHS.includes(args[1])) throw new Error(`¿De qué procesador? ${ARCHS.join(' o ')}`)
+    await ffprobePara(args[1])
+    console.log(`ffprobe ${FFPROBE_MAC[args[1]].version} para ${args[1]}, el que lleva la app.`)
+    return
+  }
   const archs = args.includes('--arch') ? args[args.indexOf('--arch') + 1].split(',') : ARCHS
   const soloApp = args.includes('--dir')
   const sinModelo = await problemas(MODELOS, false)
