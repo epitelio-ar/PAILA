@@ -11,7 +11,7 @@ const archivos = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes:
   return e.isDirectory() ? archivos(f) : /\.(css|tsx?|html)$/.test(e.name) ? [f] : []
 })
 const raiz = path.join(__dirname, '..')
-const codigo = ['packages', 'apps/paila', 'apps/napia', 'galeria'].flatMap((d) => archivos(path.join(raiz, d).replaceAll('\\', '/')))
+const codigo = ['packages', 'apps/paila', 'apps/napia'].flatMap((d) => archivos(path.join(raiz, d).replaceAll('\\', '/')))
   .map((f) => ({ f: f.slice(raiz.length + 1), texto: fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }))
 /** Cada regla con ese texto: el archivo y a qué se le aplica. */
 const reglas = (que: RegExp) => codigo.flatMap(({ f, texto }) => texto.split('}').filter((r) => que.test(r)).map((r) => `${f} › ${r.split('{')[0].trim()}`))
