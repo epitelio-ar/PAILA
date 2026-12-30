@@ -24,8 +24,8 @@ const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 let dir = '', lib: Library | null = null
 afterEach(() => { lib?.close(); lib = null; fs.rmSync(dir, { recursive: true, force: true }) })
 const M = (rel: string) => path.join(dir, 'M', ...rel.split('/'))
-/** Los renglones de una lista que hoy abren. */
-const abren = (rel: string) => fs.readFileSync(M(rel), 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#')).filter((l) => fs.existsSync(path.resolve(path.dirname(M(rel)), l))).length
+/** Los renglones de una lista que hoy abren. En Mac, con las barras de Windows dadas vuelta, como los lee PAILA. */
+const abren = (rel: string) => fs.readFileSync(M(rel), 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#')).filter((l) => fs.existsSync(path.resolve(path.dirname(M(rel)), path.sep === '/' ? l.replace(/\\/g, '/') : l))).length
 
 async function armar(temas: [string, string, string, string?][], listas: Record<string, string | Buffer>) {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-listas-'))
