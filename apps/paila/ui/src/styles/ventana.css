@@ -60,10 +60,13 @@
 .tira-avance.sin-numero > i { width: 35%; animation: tira-pasa 1.4s ease-in-out infinite alternate; }
 @keyframes tira-pasa { to { transform: translateX(185%); } }
 .tira-detalle { position: absolute; top: calc(100% + 10px); right: 0; z-index: var(--z-ventana); width: 380px; max-width: calc(100vw - 32px); max-height: calc(100vh - var(--h-arriba) - var(--h-abajo) - 32px); overflow: auto; background: var(--superficie); border: var(--raya); border-radius: var(--r-lg); box-shadow: var(--sombra-dura, var(--sombra-2)); font-size: var(--fs-md); }
-.tira-detalle section { display: grid; gap: 8px; padding: 12px 14px; }
+.tira-detalle section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 14px; }
 .tira-detalle section + section { border-top: 1px dashed var(--borde); }
 .tira-detalle p { margin: 0; overflow-wrap: anywhere; }
 .tira-detalle .bar { width: 100%; }
+/* un trabajo andando: el panel de siempre, sin su recuadro (ya está adentro de este) */
+.tira-detalle .job { margin: 0; padding: 0; border: 0; background: none; }
+.tira-detalle .job .tira-fila { justify-content: flex-end; }
 .tira-fila { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .tira-fila > b { min-width: 0; }
 .tira-fila > b + .btn { margin-left: auto; }
@@ -138,11 +141,6 @@
 .parte > svg { flex: none; color: var(--texto-suave); }
 .parte.on > svg { color: var(--acento); }
 .parte-nombre { flex: 1; min-width: 0; overflow-wrap: anywhere; } /* un nombre largo baja de renglón, no se corta */
-.parte-n { flex: none; font: 400 var(--fs-parte-n)/1 var(--font-titulo); color: var(--crema); font-variant-numeric: tabular-nums; }
-.parte-n.lista { display: grid; color: var(--ok); }
-.parte-n.espera { font: 400 var(--fs-tira)/1 var(--font); color: var(--texto-suave); }
-.columna-pie { flex: none; padding: 10px; border-top: var(--raya); }
-.columna-pie .btn { width: 100%; white-space: normal; }
 /* con poco ancho (la ficha abierta en una notebook) la columna pasa a ser unos renglones de partes arriba de la pantalla: se ven todas */
 @container main (max-width: 860px) {
   .cuerpo { flex-direction: column; }
@@ -154,8 +152,6 @@
   .parte { width: auto; white-space: nowrap; gap: 7px; padding-block: 6px; }
   .parte + .parte { border-top: 0; }
   .parte.on { box-shadow: inset 0 -3px 0 var(--acento); }
-  .columna-pie { padding: 4px 6px; border-top: 0; border-left: var(--raya); }
-  .columna-pie .btn { width: auto; white-space: nowrap; }
 }
 /* con la ficha en la ventana más chica no queda lugar para renglones: una sola tira que se desliza */
 @container main (max-width: 460px) { .columna-lista { flex-wrap: nowrap; overflow: auto hidden; } .parte { flex: none; } }
@@ -207,6 +203,9 @@
 .escuchando { position: fixed; inset: var(--h-arriba) 0 var(--h-abajo) var(--side-w); z-index: 20; }
 
 /* los avisos flotantes, en una columna arriba del reproductor y a la izquierda de la ficha si está abierta */
+/* mientras se confirma, al pie de una ventana queda un solo «no»: el «Cancelar» de la pregunta (Confirmar.tsx), que vuelve a la lista. El
+   «Cerrar» de la ventana, al lado, parecía otro (29/12) */
+.modal-pie:has(> .confirmar) > .btn { display: none; }
 .avisos-lado { position: fixed; right: 16px; bottom: calc(var(--h-abajo) + 14px); z-index: var(--z-aviso); display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px; max-height: calc(100vh - var(--h-arriba) - var(--h-abajo) - 28px); pointer-events: none; }
 .app.with-detail .avisos-lado { right: calc(var(--detail-w) + 16px); }
 

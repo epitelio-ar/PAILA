@@ -33,6 +33,7 @@ import { registerUpdates } from '../updates'
 import { registerChequeo } from '../chequeo'
 import { registerNotas } from './notas'
 import { registerLibrary } from './library'
+import { registerPrimera } from './primera'
 import { registerDiscos } from './discos'
 import { registerIdioma } from './idioma'
 import { registerAlbums } from './albums'
@@ -62,6 +63,7 @@ const irAConfiguracion = () => {
 export function registrarPedidos(ctx: Ctx, o: ParaRegistrar): { gridEngine: GridEngine; stopBitPerfect: () => Promise<void> } {
   const lib = ctx.lib
   registerLibrary(ctx)
+  registerPrimera(ctx)
   registerDiscos(ctx)
   registerEstilo()
   registerIdioma((i) => {

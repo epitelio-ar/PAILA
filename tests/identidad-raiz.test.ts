@@ -1,6 +1,7 @@
 // «¿Son el mismo?» de punta a punta, con bases armadas a mano (sin audio; la huella es inventada): lo único que prueba que dos
 // archivos son el mismo es el audio idéntico, y lo que «suena igual» no se sabe si es la misma versión (core/identidad). Cada caso
 // es una falla de la revisión del 26/12 (F1 a F5 y la cuenta entre pantallas) repetida antes de arreglarla. Nombres inventados.
+import { Changes } from '@paila/core/changes'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -19,7 +20,10 @@ import { sumadoAMano } from '@paila/core/revision-apagados'
 import { repetidos } from '@paila/core/estado-grupos'
 import { dejadosRepetidos } from '@paila/core/identidad/base'
 import { CRITERIO, TILDA_SOLA } from '@paila/core/identidad/politica'
-import type { DupGroup } from '@paila/shared/types'
+import { contestarDuda, recienAgregada } from '@paila/core/carpetas-recien'
+import { Estado } from '@paila/core/estado'
+import { Organizer } from '@paila/core/organizer'
+import type { DupGroup, FolderDuda } from '@paila/shared/types'
 
 const BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'paila-identidad-raiz-'))
 let seed = 7, seq = 0
@@ -200,6 +204,34 @@ describe('F2: deshacer una tanda no es «este lo quiero»', () => {
   })
 })
 
+describe('contestar «Es música» en una carpeta dudosa', () => {
+  it('los repetidos se cuentan de nuevo solos, sin esperar ni tocar «Buscar de nuevo»', async () => {
+    const r = await armar([{ rel: 'A/Uno.mp3', title: 'Uno', md5: 'x' }, { rel: 'Dudosa/Uno.mp3', title: 'Uno', md5: 'x' }]), raiz = r.lib.roots()[0].id
+    r.db.prepare("INSERT INTO rules (root_id, rel_prefix, kind) VALUES (?, 'Dudosa', 'produccion')").run(raiz); r.lib.reclassify(raiz)
+    recienAgregada(r.lib, raiz, [{ rel: 'Dudosa', kind: 'produccion', porque: 'cortos', adentro: [] } as unknown as FolderDuda])
+    // como en la app: con PAILA trabajando, lo que cambia solo espera su respiro; lo que contesta la persona, no
+    const e = new Estado(r.db, { pathOf: () => null, organizer: new Organizer(r.db, () => null), respiro: 30_000, trabajando: () => true })
+    expect((await e.listo()).grupos.repetidos.n).toBe(0)
+    contestarDuda(r.lib, raiz, 'Dudosa', 'musica')
+    expect((await e.listo()).grupos.repetidos.n).toBe(1)
+    expect(repetidosAlDia(r.db)!.grupos).toHaveLength(1)
+  })
+})
+
+describe('mono y estéreo se distinguen antes de elegir', () => {
+  it('cada copia de un grupo y de su carta dice lo que se midió; sin medir, no dice nada', async () => {
+    const fp = huella()
+    const r = await armar([{ rel: 'A/Noche (Mono).mp3', title: 'Noche', fp, corr: 1 }, { rel: 'A/Noche (Stereo).mp3', title: 'Noche', fp: ruido(fp), corr: 0.6 }, { rel: 'B/Noche.mp3', title: 'Noche', fp: ruido(fp), corr: null }])
+    const dice = () => Object.fromEntries(repetidosAlDia(r.db)!.grupos.flatMap((g) => g.items.map((i) => [i.rel, i.canales])))
+    expect(dice()).toMatchObject({ 'A/Noche (Mono).mp3': 'mono', 'A/Noche (Stereo).mp3': 'estereo' })
+    // lo guardado por una versión anterior no lo traía: sale de la base, no de la búsqueda
+    r.db.prepare("UPDATE analysis SET stereo_corr = NULL WHERE file_id = ?").run(r.id('A/Noche (Mono).mp3'))
+    expect(dice()).toMatchObject({ 'A/Noche (Mono).mp3': null })
+    r.db.prepare("UPDATE files SET channels = 1 WHERE id = ?").run(r.id('A/Noche (Mono).mp3'))
+    expect(dice()).toMatchObject({ 'A/Noche (Mono).mp3': 'mono' })
+  })
+})
+
 describe('F3: lo sumado con otro criterio se retira', () => {
   it('cambiar qué se tilda solo sube el número del criterio: si no, al actualizar seguía valiendo la lista de la 1.2.0 (criterio 3)', async () => {
     expect({ CRITERIO, TILDA_SOLA }).toEqual({ CRITERIO: 4, TILDA_SOLA: { identico: { duplicados: true, ordenar: true }, igual: { duplicados: false, ordenar: false } } })
@@ -239,7 +271,7 @@ describe('F3: lo sumado con otro criterio se retira', () => {
     expect(enBase()).toBe(0)
     expect(avisoRetiradas(r.db)).toBe(4)
     // lo que se elige con este criterio queda
-    decidir({ db: r.db } as never, `par|${r.id('Días (Mono)/Tema 0.flac')},${r.id('Días (Mono y Estéreo)/Tema 0.flac')}`, { quedaId: r.id('Días (Mono y Estéreo)/Tema 0.flac') }, false)
+    decidir({ db: r.db, changes: new Changes(r.db, () => null, 'ffmpeg-que-no-se-usa') } as never, `par|${r.id('Días (Mono)/Tema 0.flac')},${r.id('Días (Mono y Estéreo)/Tema 0.flac')}`, { quedaId: r.id('Días (Mono y Estéreo)/Tema 0.flac') }, false)
     expect(propuestas(r.db, 'papelera').map((p) => p.dato.criterio)).toEqual([CRITERIO])
     expect(repetidosAlDia(r.db)!.grupos.filter((g) => g.propuesto != null)).toHaveLength(1)
   })
@@ -252,7 +284,7 @@ describe('la misma cuenta en el Inicio y en Ordenar', () => {
     const cuenta = () => { const al = repetidosAlDia(r.db)!.grupos, c = repetidos(al, dejadosRepetidos(r.db)); return { inicio: [c.n, c.aparte], ordenar: [propuestas(r.db, 'papelera').length, al.filter(parPendiente).length] } }
     expect(cuenta()).toEqual({ inicio: [0, 3], ordenar: [0, 3] })
     expect(repetidosAlDia(r.db)!.grupos.some((g) => g.sola)).toBe(false) // lo que suena igual lo decide la persona
-    decidir({ db: r.db } as never, `par|${r.id('A/Tema 0.flac')},${r.id('B/Tema 0.mp3')}`, { quedaId: r.id('A/Tema 0.flac') }, false)
+    decidir({ db: r.db, changes: new Changes(r.db, () => null, 'ffmpeg-que-no-se-usa') } as never, `par|${r.id('A/Tema 0.flac')},${r.id('B/Tema 0.mp3')}`, { quedaId: r.id('A/Tema 0.flac') }, false)
     expect(cuenta()).toEqual({ inicio: [1, 2], ordenar: [1, 2] })
   })
   it('si después llega otra copia de algo que ya estaba en la lista, los dos la cuentan (el Inicio decía 12 y Ordenar 10, 26/12)', async () => {
@@ -261,7 +293,7 @@ describe('la misma cuenta en el Inicio y en Ordenar', () => {
     const cuenta = () => { const al = repetidosAlDia(r.db)!.grupos, c = repetidos(al, dejadosRepetidos(r.db)); return { inicio: [c.n, c.aparte ?? 0], ordenar: [propuestas(r.db, 'papelera').length, al.filter(parPendiente).length] } }
     expect(repetidosAlDia(r.db)!.grupos.map((g) => [g.level, g.sola])).toEqual(expect.arrayContaining([['exact', true]])) // la pantalla Duplicados lo lee de ahí
     armarRepetidos(r.db)
-    decidir({ db: r.db } as never, `par|${r.id('A/Dos.flac')},${r.id('B/Dos.mp3')}`, { quedaId: r.id('A/Dos.flac') }, false)
+    decidir({ db: r.db, changes: new Changes(r.db, () => null, 'ffmpeg-que-no-se-usa') } as never, `par|${r.id('A/Dos.flac')},${r.id('B/Dos.mp3')}`, { quedaId: r.id('A/Dos.flac') }, false)
     expect(cuenta()).toEqual({ inicio: [2, 0], ordenar: [2, 0] })
     const antes = propuestas(r.db, 'papelera').map((p) => [p.id, p.rel, p.dato.kept])
     // llega otra idéntica de Uno (la suma Ordenar sola) y otra que suena igual que Dos (se pregunta)
@@ -273,7 +305,7 @@ describe('la misma cuenta en el Inicio y en Ordenar', () => {
     expect(ahora.filter((p) => p.dato.kept === p.fileId || ahora.some((q) => q.fileId === p.dato.kept))).toEqual([]) // nunca se van todas
     // contestar la carta de la que llegó: se va ella, y si es distinta, se queda solo ella
     const carta = repetidosAlDia(r.db)!.grupos.find(parPendiente)!
-    decidir({ db: r.db } as never, `par|${carta.items.map((i) => i.id).join(',')}`, 'distintos', false)
+    decidir({ db: r.db, changes: new Changes(r.db, () => null, 'ffmpeg-que-no-se-usa') } as never, `par|${carta.items.map((i) => i.id).join(',')}`, 'distintos', false)
     expect(cuenta()).toEqual({ inicio: [3, 0], ordenar: [3, 0] })
   })
 })

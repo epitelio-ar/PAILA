@@ -44,11 +44,10 @@
 }
 
 /* ---------- viñetas: cajas con borde de tinta y sombra dura ---------- */
-[data-estilo="historieta"] :is(.box, .tile, .card, .callout, .grupos-problemas, .mb-table, .tidy-profile, .tidy-hand, .cover-card, .purge, .paso, .seguir, .heroe, .cifra, .lecturas, .aviso, .recovery, .update-notice, .player-pop, .cols-menu) {
+[data-estilo="historieta"] :is(.box, .tile, .card, .callout, .grupos-problemas, .mb-table, .tidy-profile, .tidy-hand, .cover-card, .purge, .paso, .ini-seguir, .ini-vacio, .cifra, .lecturas, .aviso, .recovery, .update-notice, .player-pop, .cols-menu) {
   border: 2.5px solid var(--tinta); border-radius: 8px; box-shadow: var(--sombra-dura);
 }
 [data-estilo="historieta"] :is(.box-head, .paso-cab) { background: var(--superficie-2); border-bottom: 2px solid var(--tinta); }
-[data-estilo="historieta"] .heroe { background: radial-gradient(circle at 15% 45%, color-mix(in srgb, var(--acento-hondo) 42%, transparent), transparent 55%), var(--superficie); }
 [data-estilo="historieta"] .modal { border: 3px solid var(--tinta); box-shadow: 6px 6px 0 #000; }
 [data-estilo="historieta"] .toast { border: 2.5px solid var(--tinta); box-shadow: var(--sombra-chica); }
 [data-estilo="historieta"] .card:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 #000; }
@@ -82,19 +81,18 @@
 [data-estilo="historieta"] .th, [data-estilo="historieta"] .th-dual button { color: var(--crema); font: 400 13.5px/1 var(--font-titulo); letter-spacing: .06em; }
 [data-estilo="historieta"] .th:hover { color: var(--acento); }
 [data-estilo="historieta"] .tr { border-bottom: 1.5px dashed rgba(251, 239, 216, .1); }
-[data-estilo="historieta"] .tr.sel { background: rgba(255, 138, 31, .2); box-shadow: inset 4px 0 var(--acento), inset 0 2px var(--acento), inset 0 -2px var(--acento); color: #fff; }
+[data-estilo="historieta"] .tr.actual { box-shadow: inset 4px 0 var(--acento), inset 0 2px var(--acento), inset 0 -2px var(--acento); color: #fff; }
 [data-estilo="historieta"] .tapa-fila { border: 2px solid #000; border-radius: 4px; }
 [data-estilo="historieta"] .camelot { border: 1.5px solid #000; border-radius: 9px; font-family: var(--font-titulo); font-weight: 400; letter-spacing: .03em; }
 
 /* ---------- Inicio, ficha, Escuchando ---------- */
-[data-estilo="historieta"] .heroe-oreja img { width: 100%; height: auto; max-height: 230px; }
 [data-estilo="historieta"] .barra-notas { height: 22px; border: 2.5px solid #000; border-radius: 8px; box-shadow: var(--sombra-chica); gap: 0; }
 [data-estilo="historieta"] .barra-notas i + i { border-left: 2px solid #000; }
 [data-estilo="historieta"] .tarjeta-tapa, [data-estilo="historieta"] .discos .tapa { border: 3px solid #000; box-shadow: 4px 4px 0 #000; }
 [data-estilo="historieta"] .tarjeta:nth-child(odd) .tarjeta-tapa { transform: rotate(-1.5deg); }
 [data-estilo="historieta"] .tarjeta:nth-child(even) .tarjeta-tapa { transform: rotate(1.2deg); }
 [data-estilo="historieta"] .tarjeta b { font: 400 16px/1.15 var(--font-titulo); text-transform: uppercase; letter-spacing: .02em; }
-[data-estilo="historieta"] .seguir-tapa { border: 3px solid #000; box-shadow: 3px 3px 0 #000; transform: rotate(-3deg); }
+[data-estilo="historieta"] .ini-tapa { border: 3px solid #000; box-shadow: 3px 3px 0 #000; transform: rotate(-3deg); }
 [data-estilo="historieta"] .figu { border-width: 3px; box-shadow: 5px 5px 0 #000; }
 [data-estilo="historieta"] .lecturas { background: #000; gap: 2px; }
 [data-estilo="historieta"] .lecturas > div { background: var(--superficie); }

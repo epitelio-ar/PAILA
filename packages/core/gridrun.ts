@@ -1,4 +1,4 @@
-// "Grilla y cues" (Fase F): calcula la grilla y los cues sugeridos de los temas elegidos (una playlist, o la Música entera
+// "Grilla" (Fase F): analiza la grilla y los cues sugeridos de los temas elegidos (una playlist, o la Música entera
 // después de avisar cuánto tarda), de a uno, con pausa y cancelar. Solo escribe en la base: los archivos no se tocan.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -76,7 +76,7 @@ export function idsDeGrilla(target: GridTarget, musica: () => number[], playlist
   return [...new Set(target.ids.filter((x) => Number.isInteger(x)))]
 }
 
-/** Qué se está calculando, para el título de la tanda: el nombre de la lista, «tu Música» o el de los temas sueltos (null: toda la Música). */
+/** Qué se está analizando, para el título de la tanda: el nombre de la lista, «tu Música» o el de los temas sueltos (null: toda la Música). */
 export function nombreDeGrilla(target: GridTarget, musica: string, playlist: (id: number) => string | null): string | null {
   if (target == null) return null
   if (target === 'musica') return musica

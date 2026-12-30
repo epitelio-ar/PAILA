@@ -1,4 +1,4 @@
-// Cuánto lleva lo que PAILA está leyendo, una sola vez: la tira de arriba, el renglón «Análisis» y «Para hacer» del Inicio leen esto. Sale
+// Cuánto lleva lo que PAILA está leyendo, una sola vez: la tira de arriba y el renglón «Análisis» de Arreglar leen esto. Sale
 // del trabajo mismo (`ScanStatus`, que llega con cada tema) y no del recuento de la base, que con una biblioteca grande tarda y va cada
 // tanto (core/estado.ts): decía «0 de 40» en el Inicio con «36 de 40» arriba (26/12). Tests: tests/estado-avance.test.ts.
 import type { ScanStatus } from '@paila/shared/types'

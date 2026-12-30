@@ -74,7 +74,7 @@ describe('Ordenar: el botón «Aplicar N cambios» aplica esos N', () => {
     // apretado de verdad, con y sin la casilla: tests/ordenar-aplicar.test.tsx
     expect(s).toContain('onApply(...pedidoDeOrdenar(rev, borrar))')
     expect(s).toMatch(/<ConfirmarBoton deshacer="borrado"[^>]*onSi=\{\(\) => void aplicar\(\)\}/)
-    expect(src('App.tsx')).toMatch(/<Ordenar onApply=\{\(vistos, o\) => asResult\(\(\) => window\.paila\.applyChanges\(vistos, o\)\)\}/)
+    expect(src('App.tsx')).toMatch(/const aplicar = \(vistos: Visto\[\], o\?: ApplyOptions\) => asResult\(\(\) => window\.paila\.applyChanges\(vistos, o\)\)[\s\S]*<Ordenar onApply=\{aplicar\}/)
   })
 })
 
@@ -289,7 +289,8 @@ describe('«Escuchar» una playlist o un disco suena la lista entera', () => {
 describe('Sonido → lo que llegó', () => {
   it('«Pasar a tu Música» muestra qué pasó (cuántos entraron y cuáles no), igual que en la Bandeja', () => {
     const s = src('Sonido.tsx')
-    expect(s).toMatch(/<InboxAddModal onClose=\{\(\) => setPasar\(false\)\} onDone=\{\(x\) => \{ setPasar\(false\); setRes\(x\); void cargar\(\) \}\} \/>/)
+    expect(s).toMatch(/<InboxAddModal [^\n]*onDone=\{hecho\} \/>/)
+    expect(s).toMatch(/const hecho = \(x: ResultadoTanda\) => \{ setVentana\(null\); setRes\(x\); void cargar\(\) \}/)
     expect(s).toMatch(/\{res && <Resultado r=\{res\} onCerrar=\{\(\) => setRes\(null\)\} \/>\}/)
   })
   it('«N no sirvieron o hay que mirarlos» cuenta todos, no los 12 que se muestran', () => {

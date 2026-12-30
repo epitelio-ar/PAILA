@@ -67,6 +67,7 @@ export class Changes {
   }
 
   /** Valor actual de un campo (core/changes-actual.ts). */
+  actual(fileId: number, field: ChangeField) { return this.current(fileId, field) }
   private current(fileId: number, field: ChangeField): string | null { return valorActual(this.db, this.pathOf, this.covers, fileId, field) }
 
   /**

@@ -28,7 +28,7 @@ import { proponerMover } from '@paila/core/propuestas'
 import type { ResultadoAplicar } from '@paila/core/aplicar'
 import { aplicarYBorrar } from '@paila/core/aplicar-borrar'
 import { purgeTrash, trashUsage } from '@paila/core/purge'
-import type { HistoryEntry } from '@paila/shared/types'
+import type { HistoryEntry, OrganizePlan } from '@paila/shared/types'
 
 export const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
 export const ffprobe = findFfprobe()!
@@ -40,6 +40,8 @@ export const TEMAS: Tema[] = [
   ['Descargas/dos.mp3', { artist: 'La Renga', title: 'Dos', album: 'Disco A', date: '1996', track: '2', genre: 'Rock' }, 500],
   ['Otros/tres.mp3', { artist: 'Soda', title: 'Tres', album: 'Disco B', date: '1990', track: '3', genre: 'Rock' }, 700],
 ]
+/** Lo que mueve el plan con los «(2)» aceptados: sin eso, los dos de un choque esperan (core/organizer-espera.ts). */
+export const conLosDos = (p: OrganizePlan) => p.moves.map((m) => { const c = p.clashes?.find((x) => x.fileId === m.fileId); return c ? { ...m, choque: c.with } : m })
 /** La copia repetida de siempre: «uno (1).mp3» al lado de «uno.mp3». */
 export const COPIA: [string, string][] = [['Descargas/uno.mp3', 'Descargas/uno (1).mp3']]
 
@@ -121,7 +123,7 @@ export async function armar(o: { temas?: Tema[]; copias?: [string, string][]; su
   }
   /** Vaciar la papelera entera, como el botón de la pantalla Papelera. */
   const vaciar = () => purgeTrash(lib.db, roots, trashUsage(lib.db, roots).folders.map((f) => f.key))
-  const mover = () => proponerMover(lib.db, organizer.plan(REGLA, true).moves)
+  const mover = () => proponerMover(lib.db, conLosDos(organizer.plan(REGLA, true)))
   const entrada = (tanda: number) => hist.list().find((e) => e.kind === 'aplicar' && e.id === tanda) as HistoryEntry
   /** Lo que queda en la papelera de PAILA, archivo por archivo (sin los respaldos de tags). */
   const enPapelera = () => trashUsage(lib.db, roots).folders.filter((f) => f.kind !== 'respaldo').reduce((n, f) => n + f.files, 0)

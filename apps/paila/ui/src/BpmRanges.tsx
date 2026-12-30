@@ -7,8 +7,8 @@ import { Boton, Rico } from '@paila/diseno'
 
 const T = textos({
   intro: {
-    es: 'El BPM que calcula PAILA a veces sale al doble o a la mitad (una cumbia a 170 en vez de 85, un drum & bass a 87 en vez de 174). Para elegir bien, cada estilo tiene un rango: va desde el BPM mínimo hasta el doble. El estilo sale del **género** del tema o, si no tiene, de las **carpetas** donde está. Los temas sin estilo usan el rango general (70 a 180).',
-    en: 'The BPM that PAILA calculates sometimes comes out double or half (a cumbia at 170 instead of 85, a drum & bass at 87 instead of 174). To pick the right one, each style has a range: it goes from the minimum BPM up to double. The style comes from the track\'s **genre** or, if it has none, from the **folders** it is in. Tracks without a style use the general range (70 to 180).',
+    es: 'El BPM que analiza PAILA a veces sale al doble o a la mitad (una cumbia a 170 en vez de 85, un drum & bass a 87 en vez de 174). Para elegir bien, cada estilo tiene un rango: va desde el BPM mínimo hasta el doble. El estilo sale del **género** del tema o, si no tiene, de las **carpetas** donde está. Los temas sin estilo usan el rango general (70 a 180).',
+    en: 'The BPM that PAILA analyzes sometimes comes out double or half (a cumbia at 170 instead of 85, a drum & bass at 87 instead of 174). To pick the right one, each style has a range: it goes from the minimum BPM up to double. The style comes from the track\'s **genre** or, if it has none, from the **folders** it is in. Tracks without a style use the general range (70 to 180).',
   },
   cambiaron: {
     es: (k: number) => `Listo: ${n(k)} ${k === 1 ? 'tema cambió' : 'temas cambiaron'} de BPM (al doble o a la mitad)`,

@@ -51,7 +51,7 @@ describe('solo con teclado', () => {
     const app = read('apps/paila/ui/src/App.tsx')
     expect(read('apps/paila/ui/src/Arriba.tsx')).toMatch(/<header className="top">\s*<button className="saltar" onClick=\{irAlContenido\}>/) // lo primero del Tab
     expect(app).toMatch(/<div className=\{`app [^\n]*\}>\s*<Arriba /)
-    expect(app).toMatch(/<main className="main" tabIndex=\{-1\}>/)
+    expect(app).toMatch(/<main className="main" tabIndex=\{-1\} [^>]*>/)
     expect(app).toMatch(/useFocoEnPantalla\(page\)/)
     expect(read('apps/paila/ui/src/atajos.ts')).toMatch(/a\.closest\('\.side, \.solapas, \.palette'\)\) document\.querySelector<HTMLElement>\('main\.main'\)\?\.focus/)
   })

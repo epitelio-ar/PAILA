@@ -1,6 +1,6 @@
 // Las propuestas de la segunda tanda de usabilidad (docs/pruebas/2026-10-27-usabilidad-2.md, decididas por el autor el 27/10):
 // P1 la lista «Faltan o suenan mal» no traba la app (los nombres se limpian en un hilo aparte), la lista aprovecha el espacio,
-// P2 flechas en la barra lateral, P3 el motivo de la Bandeja en los dos idiomas y P4 el pie fijo de Llevar la música.
+// P2 flechas en la barra lateral, P3 el motivo de la Bandeja en los dos idiomas y P4 la barra de Pendrive y celular.
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
@@ -158,10 +158,10 @@ describe('P3. La Bandeja en el otro idioma, sin volver a revisar', () => {
   })
 })
 
-describe('P4. Llevar la música: el botón siempre a la vista', () => {
-  it('pie fijo abajo con qué se copia, de dónde y a dónde, y el botón', () => {
-    const c = read('apps/paila/ui/src/CarryPhone.tsx')
-    expect(c).toMatch(/<div className="pie-fijo">[\s\S]*T\.pieQue\(toCel, plan\.items\.length, fuente\(src, lists\)[\s\S]*<ConfirmarBoton[\s\S]*T\.pieBoton\(toCel\)/)
-    expect(read('apps/paila/ui/src/styles/pages.css')).toMatch(/\.pie-fijo \{ position: sticky; bottom: calc\(-1 \* var\(--sp-6\)\);/) // pegado al borde de abajo, sin el relleno de la página
+describe('P4. Pendrive y celular: el botón siempre a la vista', () => {
+  it('la barra de abajo dice cuántos, cuánto ocupa y si entra, con el botón', () => {
+    const c = read('apps/paila/ui/src/PendriveCelular.tsx')
+    expect(c).toMatch(/<BarraElegidos cuantos=\{elegidos\.cuantos\}[^\n]*dato=\{dato\}[\s\S]*<ConfirmarBoton[\s\S]*T\.copiarN\(van\)/)
+    expect(read('apps/paila/ui/src/styles/lista.css')).toMatch(/\.barra-elegidos \{ position: sticky; bottom: 0;/)
   })
 })

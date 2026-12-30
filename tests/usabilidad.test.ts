@@ -20,12 +20,6 @@ describe('se encuentra sin buscar', () => {
     expect(read('apps/paila/ui/src/styles/ventana.css')).toMatch(/\.side-pl-todas \{ flex: none; max-height: \d+vh; overflow-y: auto;/)
   })
 
-  it('en el Inicio, el estado de la colección va antes que el héroe (antes quedaba abajo, casi fuera de la vista)', () => {
-    const home = read('apps/paila/ui/src/Home.tsx')
-    expect(home.indexOf('<Estado e=')).toBeGreaterThan(0)
-    expect(home.indexOf('<Estado e=')).toBeLessThan(home.indexOf('className="heroe"'))
-  })
-
   it('Traer una lista dice a la vista adónde van los que faltan, no solo en el tooltip', () => {
     const req = read('apps/paila/ui/src/Requests.tsx')
     // lo que falta queda anotado con la lista; lo que está en mala calidad va a «Mejorar calidad» (el autor, 09/12)
@@ -87,15 +81,6 @@ describe('decisiones del 27/10: barra lateral, playlists, Inicio y Programas de 
     expect(read('apps/paila/ui/src/PaginaPlaylist.tsx')).toMatch(/conTemas && op\(diceFijar\(fijada\), onFijar\)/)
     expect(read('apps/paila/ui/src/PlaylistsPage.tsx').match(/p\.onFijar\(/g)).toHaveLength(2)
     expect(read('apps/paila/ui/src/Playlists.tsx')).toMatch(/onFijar\(menu\.node\.id\)/)
-  })
-
-  it('Inicio: con algo pendiente en el estado queda un solo botón principal (los de acá, "N temas se pueden conseguir mejor" y «Ver los problemas», secundarios)', () => {
-    const home = read('apps/paila/ui/src/Home.tsx')
-    expect(home).toContain('const falta = ')
-    // desde el 14/12 (Inicio ordenado), con algo pendiente la tarjeta de la calidad no suma botones: el único principal es «Seguir: …»
-    const conFalta = home.match(/\{falta\s*\?\s*<>([^]*?)<\/>\s*:/)?.[1] ?? ''
-    expect(conFalta.match(/<Boton (?!variant="ghost")/g) ?? []).toHaveLength(0)
-    expect(read('apps/paila/ui/src/Termometro.tsx')).toMatch(/leyenda: \{ es: 'Cera: /)
   })
 
   it('Programas de DJ: «Traer lo que hiciste» va antes que «Exportar», y «Exportar» antes que «¿Qué equipo usás?»', () => {

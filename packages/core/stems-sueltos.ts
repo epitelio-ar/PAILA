@@ -17,6 +17,9 @@ import type { PlannedMove } from '@paila/shared/types'
  */
 export const STEM_SUELTO = /^(?:no_)?(?:vocals|drums|bass|other|instrumental|acapella|piano|guitar)_\d{2,3}bpm_(?:[a-g](?:#|b|sharp|flat)?(?:major|minor|maj|min|m)?_)?(?:dem\d+|htdemucs(?:_ft|_6s)?|mdx(?:_extra)?(?:_q)?)_(.*)$/i
 
+/** ¿El archivo es un stem suelto de otro programa? */
+export const stemsDe = (rel: string) => STEM_SUELTO.test(path.posix.basename(rel))
+
 /** Cómo escribe la canción ese programa: minúsculas, y todo lo que no es letra o número sin tilde pasa a «_». */
 const comoElPrograma = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '_')
 /** Lo que puede seguir al nombre de la canción sin que sea otra: nada, o «(official video)», «[lyrics]»… No «americana» ni «(remix)». */

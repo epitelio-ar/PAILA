@@ -1,7 +1,7 @@
 // Tipos de «Mejorar calidad» (por tema; hasta el 09/12, «Faltan o suenan mal») y de la Bandeja vigilada con "Reemplazar todos".
 // La tabla `wanted` guarda también los temas que faltan (de una lista traída o de completar un disco): siguen en la base y en la
 // exportación para NAPIA, pero la pantalla «Mejorar calidad» muestra solo lo que tenés (el autor, 09/12).
-import type { InboxMatch } from './quality'
+import type { InboxMatch, OtraCopia } from './quality'
 import type { NotaDesde } from '../nota-mala'
 import type { OtraMezcla } from '../canales'
 
@@ -108,8 +108,11 @@ export type InboxAviso = 'master' | 'duracion'
 export interface InboxResult {
   path: string; name: string; ext: string; size: number; kbps: number | null; duration: number | null; codec: string | null
   artist: string | null; title: string | null
-  match: (InboxMatch & { kind: InboxMatchKind; wantedId: number | null; sharedSeconds: number | null }) | null
+  /** `artist`, `title` y `otroNombre` no se guardan, y la nota y el formato son los de hoy: se miran al mostrarlo (core/inbox-otro-nombre.ts). `otroNombre`: se parece un poco, pero se llama de otra manera. */
+  match: (InboxMatch & { kind: InboxMatchKind; wantedId: number | null; sharedSeconds: number | null; artist?: string | null; title?: string | null; otroNombre?: boolean }) | null
   missing: { wantedId: number; artist: string; title: string; refRel: string | null } | null
+  /** No se parecía a nada (o te faltaba) cuando se revisó, pero hoy tenés un tema con el mismo artista y título (no se guarda). No cambia la decisión: no viene tildado. */
+  yaTenes?: Omit<TuyoAlLado, 'igual'>
   check: InboxCheck | null
   decision: InboxDecision
   /** Una línea que explica la decisión (en el idioma de la pantalla cuando se revisó). */
@@ -128,6 +131,11 @@ export interface InboxResult {
   aDestiempo?: boolean
   /** Parece una copia exacta de un tema tuyo y no se pudo comprobar en el disco que sea otro archivo (core/mismo-archivo.ts): se muestra para mirar y no se toca. */
   copiaExacta?: boolean
+  /** Tus otras copias que también suenan igual que este archivo, y la calidad de este, para compararlas cada vez que se muestra. */
+  iguales?: number[]
+  nueva?: { grade: string | null; effKbps: number | null; flags: string[] }
+  /** Mejora la copia emparejada, pero ya tenés esta otra, igual o mejor que lo que llegó. No se guarda: se mira al mostrarlo. */
+  otra?: OtraCopia | null
 }
 /** Lo que se lee de un archivo de la Bandeja, en un idioma. */
 export interface InboxMotivo { why: string; problems: string[]; warnings: string[] }
@@ -159,10 +167,12 @@ export interface InboxApplyResult { replaced: number; rejected: number; failed: 
  * La vista previa de "Pasar a tu Música" (core/inboxadd.ts): los temas de la Bandeja que no tenías y adónde irían
  * (`rel`, dentro de la carpeta de música `root`). Nada se toca hasta confirmar.
  */
+/** Un tema tuyo que se nombra al lado de uno que llegó. `igual`: tiene el mismo artista y título. */
+export interface TuyoAlLado { fileId: number; rel: string; title: string; igual: boolean }
 export interface InboxAddPlan {
   root: string | null
   folder: string | null
   /** `disco`: la carpeta de Recibidos del disco con el que llegó (null = va suelto). Lo que no es nuevo vino con su disco o se eligió a mano. */
-  items: { path: string; name: string; rel: string; decision: InboxDecision; artist: string | null; title: string | null; why: string; disco: string | null }[]
+  items: { path: string; name: string; rel: string; decision: InboxDecision; artist: string | null; title: string | null; why: string; disco: string | null; /** shared/llegadas.ts, `tuyoAlLado` */ tuyo?: TuyoAlLado | null }[]
 }
 export interface InboxAddResult { added: number; failed: { name: string; error: string }[]; batch: number; folder: string }

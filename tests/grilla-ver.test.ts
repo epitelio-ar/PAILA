@@ -120,6 +120,8 @@ describe('«Sin grilla» y la columna «Grilla» de Tu música', () => {
     const vista = queryTracks(tracks, { kind: 'musica', problem: 'no_grid', query: '', plIds: null, sort: { key: 'artist', dir: 1 } })
     expect(vista.map((t) => t.id)).toEqual([3, 7])
     expect(libraryStats(tracks).music.problems.no_grid.count).toBe(2) // el número del Inicio
+    // y el botón de ese renglón abre la pantalla de la grilla (llevaba a Programas de DJ, donde ya no está)
+    expect(fs.readFileSync('apps/paila/ui/src/ProblemCenter.tsx', 'utf8')).toContain("no_grid: { page: 'grilla'")
   })
 
   it('ordenar por «Grilla» junta los rectos y los variables; los que faltan van al final (como un BPM vacío)', () => {
@@ -160,7 +162,7 @@ describe('la grilla que se ve, en el tiempo de PAILA (grillaParaVer)', () => {
       expect(gridCandidates(db, [3])).toEqual([])
       expect(grillaParaVer(db, dj, 3)).toEqual({ grilla: null, cues: [], corto: true })
       db.prepare('UPDATE files SET duration = 200 WHERE id = 3').run()
-      // «Calcular las que faltan» pide los de la colección Música: los mismos que cuenta «Sin grilla» (el de Para revisar no)
+      // «Analizar las que faltan» pide los de la colección Música: los mismos que cuenta «Sin grilla» (el de Para revisar no)
       expect(gridPlan(db, dj, [1, 2, 3], 'gpu').todo).toEqual([3])
     } finally { db.close() }
   })

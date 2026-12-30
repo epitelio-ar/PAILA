@@ -119,9 +119,10 @@ describe('varios temas elegidos', () => {
   it('E y Mayús + E suman todos los elegidos, no solo uno', () => {
     expect(ui('App.tsx')).toContain('onEnqueueSelected={(where) => selected != null && queueIds(dragIds(selected), where)}')
   })
-  it('el panel de varios elegidos los hace sonar o los suma a la cola', () => {
-    expect(ui('AlCostado.tsx')).toMatch(/const ids = varios\?\.map\(\(t\) => t\.id\) \?\? \[\][^]*<ElegidosSuenan ids=\{ids\} \/>/)
-    expect(ui('App.tsx')).toMatch(/<AlCostado [^>]*varios=\{picked\}/)
+  it('la barra de lo elegido lleva al menú del tema con todos: ahí suenan, van a la cola o se editan juntos', () => {
+    expect(ui('BarraTemas.tsx')).toContain("menuDebajo(e.currentTarget, lista, 'barra')")
+    expect(ui('MenuTema.tsx')).toMatch(/reproducirTemas\(ids\)[^]*encolarTemas\(ids, 'next'\)[^]*encolarTemas\(ids, 'end'\)[^]*!uno && [^]*editarJuntos\(ids\)/)
+    expect(ui('AlCostado.tsx')).toMatch(/if \(cuantos\)[^]*<MultiEdit tracks=\{varios\}/)
   })
   it('arrastrar temas al botón de la cola o al panel los suma al final', () => {
     expect(ui('Player.tsx')).toContain('{...soltarEnCola(encolarSoltados)}')

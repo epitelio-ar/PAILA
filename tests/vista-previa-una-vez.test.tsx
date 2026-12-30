@@ -1,46 +1,11 @@
 // La vista previa de «Pasar a tu Música» y la de «Apartar» se piden una sola vez, aunque la pantalla de atrás se redibuje. Tropiezo de
 // El autor con la 1.1.9 (19/12/2026): al pasar 498 temas de la Bandeja, la ventana pidió la vista previa 396 veces en 5 minutos y se trabó.
-// Va con React de verdad sobre un DOM mínimo (lo justo para montar y redibujar), sin reloj.
+// Va con React de verdad sobre un DOM mínimo (tests/dom-minimo.ts: lo justo para montar y redibujar), sin reloj.
 import fs from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InboxAddPlan, InboxPlan } from '@paila/shared/types'
-
-/** Un nodo con lo mínimo que React le pide a la página. */
-class Nodo {
-  childNodes: Nodo[] = []; parentNode: Nodo | null = null; style: Record<string, unknown> = { setProperty() { /* nada */ } }; attrs: Record<string, string> = {}
-  namespaceURI = 'http://www.w3.org/1999/xhtml'; ownerDocument!: Nodo; nodeValue = ''; private txt = ''
-  constructor(public nodeType: number, public nodeName: string) {}
-  get tagName() { return this.nodeName }
-  get firstChild() { return this.childNodes[0] ?? null }
-  get lastChild(): Nodo | null { return this.childNodes.at(-1) ?? null }
-  get nextSibling(): Nodo | null { const h = this.parentNode?.childNodes; return h?.[h.indexOf(this) + 1] ?? null }
-  get textContent(): string { return this.nodeType === 3 ? this.nodeValue : this.txt + this.childNodes.map((c) => c.textContent).join('') }
-  set textContent(v: string) { this.childNodes = []; if (this.nodeType === 3) this.nodeValue = v; else this.txt = v }
-  appendChild(c: Nodo) { return this.insertBefore(c, null) }
-  insertBefore(c: Nodo, r: Nodo | null) { c.parentNode?.removeChild(c); const i = r ? this.childNodes.indexOf(r) : -1; this.childNodes.splice(i < 0 ? this.childNodes.length : i, 0, c); c.parentNode = this; return c }
-  removeChild(c: Nodo) { this.childNodes = this.childNodes.filter((x) => x !== c); c.parentNode = null; return c }
-  setAttribute(k: string, v: string) { this.attrs[k] = v }
-  removeAttribute(k: string) { delete this.attrs[k] }
-  getAttribute(k: string) { return this.attrs[k] ?? null }
-  hasAttribute(k: string) { return k in this.attrs }
-  contains() { return false }
-  querySelector() { return null }
-  querySelectorAll() { return [] }
-  addEventListener() { /* nada */ }
-  removeEventListener() { /* nada */ }
-  focus() { /* nada */ }
-}
-function pagina() {
-  const doc = new Nodo(9, '#document') as Nodo & Record<string, unknown>
-  const crear = (tipo: number, nombre: string) => { const x = new Nodo(tipo, nombre); x.ownerDocument = doc; return x }
-  doc.createElement = (t: string) => crear(1, t.toUpperCase())
-  doc.createElementNS = (_: string, t: string) => crear(1, t)
-  doc.createTextNode = (t: string) => { const x = crear(3, '#text'); x.nodeValue = t; return x }
-  doc.createComment = () => crear(8, '#comment')
-  doc.documentElement = crear(1, 'HTML'); doc.body = crear(1, 'BODY'); doc.activeElement = doc.body
-  return doc
-}
+import { Nodo, pagina, ventanaDe } from './dom-minimo'
 
 const addPlan: InboxAddPlan = { root: 'C:/Musica', folder: 'Recibidos', items: [{ path: 'C:/b/a.flac', name: 'a.flac', rel: 'Recibidos/a.flac', artist: 'Uno', title: 'Tema', disco: 'El disco', decision: 'falta', why: '' }] } as unknown as InboxAddPlan
 const plan = { reject: [{ path: 'C:/b/z.mp3', name: 'z.mp3', reason: 'no mejora' }], replace: [], rekordbox: 0 } as unknown as InboxPlan
@@ -50,7 +15,7 @@ let doc: ReturnType<typeof pagina>
 
 beforeAll(() => {
   doc = pagina()
-  const ventana = Object.assign(Object.create(null), { document: doc, addEventListener() { /* nada */ }, removeEventListener() { /* nada */ }, HTMLIFrameElement: class {}, paila: { inboxAddPlan, inboxPlan }, getSelection: () => null, matchMedia: () => ({ matches: false, addEventListener() { /* nada */ }, removeEventListener() { /* nada */ } }) })
+  const ventana = ventanaDe(doc, { inboxAddPlan, inboxPlan })
   vi.stubGlobal('window', ventana); vi.stubGlobal('document', doc); vi.stubGlobal('HTMLElement', Nodo); vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 })
 afterAll(() => vi.unstubAllGlobals())

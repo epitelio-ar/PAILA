@@ -1,0 +1,90 @@
+/* La Bandeja (Inbox.tsx, Bandeja*.tsx): una caja por parte, con su título y lo que se hace con todos, y una fila por tema. */
+.bandeja { container: bandeja / inline-size; }
+.bandeja > .cabecera-2 { margin-bottom: 0; }
+.bandeja > .cabecera-sub { font-size: var(--fs-lg); margin: var(--sp-1) 0 var(--sp-3); }
+.bandeja > .cabecera-2 + :not(.cabecera-sub) { margin-top: var(--sp-3); }
+.bandeja > :is(.bj-aviso, .warn-inline, .job, .resultado) { margin: 0 0 var(--sp-3); }
+
+/* sin recorte: el «⋯» de una fila se abre por encima de la caja */
+.bj-caja { margin: 0 0 var(--sp-4); border: 1px solid var(--borde); border-radius: var(--r-lg); background: var(--superficie); }
+.bj-cabeza { display: flex; align-items: center; gap: var(--sp-3); min-height: 46px; padding: 6px 14px; border-radius: 11px 11px 0 0; background: var(--superficie-2); }
+.bj-cabeza h3 { margin: 0; font-size: var(--fs-lg); }
+.bj-nota { margin-left: auto; font-size: var(--fs-md); text-align: right; }
+.bj-accion { flex: none; margin-left: auto; }
+.bj-nota + .bj-accion { margin-left: 0; }
+.bj-caja > p { margin: 0; padding: 8px 14px; }
+
+.bj-fila { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 5px 14px; border-top: 1px solid var(--borde-suave); }
+.bj-fila:hover { background: var(--hover); }
+.bj-fila:last-child { border-radius: 0 0 11px 11px; }
+.bj-fila > * { flex: none; }
+.bj-fila > input.elegir[type="checkbox"], .bj-sin-tilde { width: 24px; }
+.bj-fallo { color: var(--atencion); }
+.bj-fila > :is(.bj-nombre, .bj-dos) { flex: 1 1 0; min-width: 0; }
+.bj-nombre { font-size: 14px; }
+.bj-dos { display: flex; flex-direction: column; line-height: 1.35; }
+.bj-dos > b { font-size: 14px; }
+.bj-dos .pill { padding-block: 0; }
+.bj-par .bj-dos > .ellipsis:not(b) { white-space: normal; overflow-wrap: anywhere; } /* «el tuyo: …» se lee entero: si no entra, baja de renglón */
+.bj-dato { font-size: var(--fs-md); white-space: nowrap; }
+.bj-dato b:not(.grade) { color: var(--texto); }
+.bj-hacia { margin-left: 4px; }
+.bj-otra { color: var(--atencion); }
+.bj-abrir { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.bj-abrir:hover { text-decoration: underline; }
+
+.bj-play { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--superficie-3); color: var(--texto); cursor: pointer; }
+.bj-play:hover { background: var(--borde-fuerte); }
+.bj-play.on { background: var(--acento); color: #1b140f; }
+:is(.bj-play, .bj-plegar):focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.bj-abrir:focus-visible { outline: 0; color: var(--acento); text-decoration: underline 2px; } /* el renglón recorta: un marco saldría cortado */
+
+/* Tuya | Nueva: un conmutador, para escuchar cada una */
+.bj-lados { display: inline-flex; }
+.page .bj-lados .btn { margin: 0; border-radius: 0; box-shadow: none; transform: none; }
+.bj-lados .btn:first-child { border-radius: 7px 0 0 7px; border-right: 0; }
+.bj-lados .btn:last-child { border-radius: 0 7px 7px 0; }
+.bj-lados .btn.ghost.on { background: var(--crema); border-color: var(--crema); color: #1b140f; }
+
+.bj-menu .btn { padding: 3px 9px; }
+.bj-menu .pl-menu { left: auto; right: 0; width: 310px; z-index: 30; font-size: var(--fs-md); white-space: normal; }
+.bj-porque { margin: 0 0 4px; padding: 6px 10px; line-height: 1.35; overflow-wrap: anywhere; border-bottom: 1px solid var(--borde-suave); }
+.bj-auto { display: block; padding: 7px 10px; }
+
+.bj-plegar { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 0; border: 0; background: none; color: var(--texto); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.bj-plegar .baja { transform: rotate(90deg); }
+.bj-plegada:not(.abierta) .bj-cabeza { border-radius: 11px; background: none; }
+.bj-comparando { margin: 0; padding: 8px 14px 10px; list-style: none; }
+.bj-pie { margin: 0 0 var(--sp-3); font-size: var(--fs-md); }
+.box-row.bj-cambio { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); cursor: default; }
+
+.box-row.bj-elegido { grid-template-columns: minmax(0, 1fr) auto 100px; cursor: default; }
+.box-row.bj-elegido .pill { justify-self: end; }
+.bj-volver { position: relative; z-index: 21; display: inline-flex; align-items: center; gap: 4px; margin-bottom: var(--sp-2); }
+/* la sombra tapa el margen de la página: sin eso las filas asoman por arriba */
+.bj-fija { position: sticky; top: 0; z-index: 20; padding: 4px 0; background: var(--bg); box-shadow: 0 -24px 0 var(--bg); }
+.bj-fija .cabecera { margin: 0; }
+.rep-modal > .hint { margin: 6px 0; }
+.bj-nota-disco { margin: 0 0 var(--sp-3); }
+
+[data-estilo="historieta"] .bj-caja { border: 2.5px solid var(--tinta); border-radius: 8px; box-shadow: var(--sombra-dura); }
+[data-estilo="historieta"] .bj-cabeza { border-radius: 6px 6px 0 0; border-bottom: 2.5px solid var(--tinta); }
+[data-estilo="historieta"] .bj-plegada:not(.abierta) .bj-cabeza { border-radius: 6px; border-bottom: 0; }
+[data-estilo="historieta"] .bj-fila { border-top: 1.5px dashed rgba(251, 239, 216, .1); }
+[data-estilo="historieta"] .bj-cabeza + .bj-fila { border-top: 0; }
+[data-estilo="historieta"] .bj-lados { border: 2px solid var(--tinta); border-radius: 7px; box-shadow: var(--sombra-chica); }
+[data-estilo="historieta"] .page .bj-lados .btn { border: 0; border-radius: 0; box-shadow: none; transform: none; }
+[data-estilo="historieta"] .page .bj-lados .btn:first-child { border-radius: 5px 0 0 5px; }
+[data-estilo="historieta"] .page .bj-lados .btn:last-child { border-radius: 0 5px 5px 0; }
+
+/* pantalla angosta: lo que se lee va arriba y los botones, en un segundo renglón, a la derecha */
+@container bandeja (max-width: 800px) {
+  .bj-par { flex-wrap: wrap; row-gap: 4px; }
+  .bj-par > .bj-dos { flex-basis: calc(100% - 260px); }
+  .bj-par > .bj-lados { margin-left: auto; }
+}
+/* en la cabina todo se toca con el dedo y de lejos */
+[data-cabina] .bj-fila { min-height: 60px; gap: 14px; }
+[data-cabina] .bj-play { width: 44px; height: 44px; }
+[data-cabina] :is(.bj-nombre, .bj-dos > b, .bj-plegar) { font-size: 17px; }
+[data-cabina] .bj-dato { font-size: 15px; }

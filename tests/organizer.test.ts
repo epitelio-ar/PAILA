@@ -65,7 +65,7 @@ describe('organizador', () => {
     expect(tos).toEqual(['La Renga/1996 - Disco A/01 - Uno (2).mp3', 'La Renga/1996 - Disco A/02 - Dos.mp3', 'Otro/Suelto.mp3'].sort())
     expect(p.conflicts).toBe(1) // "Uno" ya existe en la carpeta ordenada
     // con quién choca, para avisar antes y ofrecer Duplicados (decisión del 22/10)
-    expect(p.clashes).toEqual([{ fileId: expect.any(Number), from: 'Descargas/uno.mp3', to: 'La Renga/1996 - Disco A/01 - Uno (2).mp3', with: 'La Renga/1996 - Disco A/01 - Uno.mp3' }])
+    expect(p.clashes).toEqual([{ fileId: expect.any(Number), from: 'Descargas/uno.mp3', to: 'La Renga/1996 - Disco A/01 - Uno (2).mp3', with: 'La Renga/1996 - Disco A/01 - Uno.mp3', conId: expect.any(Number) }])
     expect(p.skipped.map((s) => path.basename(s.rel))).toEqual(['sin tags.mp3'])
     expect(p.moves.some((m) => m.from.startsWith('Samples/'))).toBe(false)
     expect(p.extras).toEqual([{ rootId: p.moves[0].rootId, from: 'Descargas/cover.jpg', to: 'La Renga/1996 - Disco A/cover.jpg' }])

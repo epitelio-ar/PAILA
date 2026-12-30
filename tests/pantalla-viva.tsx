@@ -54,6 +54,17 @@ export function cerrar() {
   for (const x of m.efectos) if (typeof x.sacar === 'function') x.sacar()
   m.celdas = []; m.refs = []; m.efectos = []; m.memos = []
 }
+/** Para poner en lugar de MenuMas: el menú «⋯» siempre abierto, y cada opción anotada como un botón más. */
+export function menuAbierto(p: { children: (cerrar: () => void) => ReactElement }): ReactElement {
+  const anotar = (x: unknown): void => {
+    if (Array.isArray(x)) { x.forEach(anotar); return }
+    const e = x as { type?: unknown; props?: { children?: unknown; onClick?: () => unknown } } | null
+    if (!e || typeof e !== 'object') return
+    if (e.type === 'button') visto.botones.push({ texto: plano(e.props?.children), apretar: e.props?.onClick ?? (() => {}) }); else anotar(e.props?.children)
+  }
+  const dentro = p.children(() => {}); anotar(dentro)
+  return dentro
+}
 /** El botón que dice eso, del último dibujo. */
 export const boton = (dice: RegExp) => visto.botones.find((b) => dice.test(b.texto))
 /** Las ayudas (ⓘ) del último dibujo. */

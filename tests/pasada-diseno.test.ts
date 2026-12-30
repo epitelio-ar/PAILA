@@ -3,15 +3,13 @@
 //  - El Inicio no tiene dos tarjetas que se llamen casi igual («Cómo está tu colección» y «Cómo está tu música»).
 //  - Cada pantalla de Ordenar se titula como su renglón de la barra («Carpetas», no «Organizar carpetas»), y en Carpetas la regla
 //    dice «Disco» como las piezas de la misma pantalla.
-//  - «Todo» (todos los archivos) no se llama «Toda tu música», que en Llevar son solo los temas de Música.
+//  - «Todo» (todos los archivos) no se llama «Toda tu música», que en Pendrive y celular son solo los temas de Música.
 //  - La explicación larga va en «Cómo funciona» (Géneros, Volumen parejo, Recortar silencios), no suelta ni en un ⓘ pegado al título.
 //  - Las horas, en 24 h y sin segundos; los nombres de programas que se bajan para Separar voz, en la ⓘ.
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
-import type { EstadoColeccion } from '@paila/shared/types'
-import type { Renglon } from '../apps/paila/ui/src/Estado.lista'
-import { ARREGLAR, marcaDe } from '../apps/paila/ui/src/marco'
+import { pideMusica } from '../apps/paila/ui/src/marco'
 import { NAV_GROUPS } from '../apps/paila/ui/src/nav'
 import { MEDIDAS, leerMedidas } from '../scripts/recorrido-controles'
 
@@ -34,8 +32,8 @@ describe('números que no se contradicen', () => {
     expect(leer('App.textos.ts')).toMatch(/todaBibliotecaTitulo: \{ es: 'Todo', en: 'All' \}/)
     expect(leer('Space.tsx')).toMatch(/ toda: \{ es: 'Todo', en: 'All' \}/)
   })
-  it('el Inicio: la tarjeta de la calidad no se llama como «Cómo está tu colección», y el recorrido la sigue leyendo', () => {
-    const home = leer('Home.tsx')
+  it('Arreglar: la tarjeta de la calidad no se llama como «Cómo está tu colección», y el recorrido la sigue leyendo', () => {
+    const home = leer('ComoEsta.tsx')
     expect(home).not.toMatch(/`Cómo está tu música/)
     expect(home).toMatch(/`La calidad de tu música · /)
     const m = MEDIDAS.filter((x) => x.pantalla === 'home')
@@ -115,8 +113,8 @@ describe('lo que ocupaba lugar sin decir nada', () => {
 describe('la base nueva, con la carpeta vacía', () => {
   it('el Inicio dice que no hay música en la carpeta (no «temas analizados») y no ofrece «Mejorar calidad»', () => {
     const h = sinComentarios(leer('Home.tsx'))
-    expect(h).toMatch(/\{total === 0 && !scan\.running \? \(<>[\s\S]{0,200}T\.sinMusica/)
-    expect(h).toMatch(/\{total > 0 && !falta && <div className="heroe-botones">/)
+    expect(h).toMatch(/\{total === 0 && !scan\.running \? <InicioVacio /)
+    expect(h).toMatch(/\{total > 0 && <InicioCera /)
   })
   it('Tu música vacía dice que la carpeta no tiene música, no «Probá con otra búsqueda»', () => {
     expect(leer('App.tsx')).toMatch(/sinMusica=\{!s\.running && counts\.todo\.n === 0\}/)
@@ -126,10 +124,8 @@ describe('la base nueva, con la carpeta vacía', () => {
     expect(leer('App.tsx')).toMatch(/<Sonido sinMusica=\{!counts\.musica\?\.n\}/)
     expect(leer('Sonido.tsx')).toMatch(/sinMusica \? T\.malSinMusica : T\.malNada/)
   })
-  it('sin música, ninguna parte de Arreglar sale con ✓', () => {
-    const vacio = { total: 0, grupos: {} } as unknown as EstadoColeccion
-    const listo = ARREGLAR.flat().flatMap((p) => p.claves).map((clave) => ({ clave, como: 'hecho', titulo: '', texto: '' }) as unknown as Renglon)
-    for (const p of ARREGLAR.flat()) expect(marcaDe(p, vacio, listo), p.page).toBeNull()
+  it('sin música, Arreglar y sus pantallas dicen que falta la música: no proponen nada', () => {
+    for (const p of ['arreglar', 'ordenar', 'guardar', 'repetidos', 'faltan', 'lugar', 'suenan'] as const) expect(pideMusica(p), p).toBe(true)
   })
 })
 

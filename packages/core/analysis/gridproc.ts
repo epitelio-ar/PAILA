@@ -8,7 +8,7 @@ import { textos } from '@paila/shared/idioma'
 
 // por qué un tema quedó sin grilla (se ve en la lista de los que fallaron)
 const T = textos({
-  noSePudo: { es: 'No se pudo calcular la grilla', en: "The grid couldn't be worked out" },
+  noSePudo: { es: 'No se pudo analizar la grilla', en: "The grid couldn't be analyzed" },
   cerrado: { es: 'El proceso de la grilla se cerró con este tema (puede ser muy largo o estar dañado)', en: 'The grid process closed on this track (it may be very long or damaged)' },
   trabado: { es: (min: number) => `Pasaron ${min} minutos sin avanzar con este tema: se salteó`, en: (min: number) => `${min} minutes went by without progress on this track: it was skipped` },
   salteado: { es: 'Lo salteaste: quedó sin grilla', en: 'You skipped it: it was left without a grid' },

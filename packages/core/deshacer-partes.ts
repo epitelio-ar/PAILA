@@ -57,7 +57,7 @@ export class DeshacerPartes {
   async deshacer(p: PedidoDeshacer, firma: string): Promise<ResultadoDeshacer> {
     const { plan, cuenta } = this.armar(p)
     if (plan.firma !== firma) return { done: 0, failed: [], cambio: plan }
-    const { suma: _suma, ...r } = await hacer(this.db, this.deps, cuenta.cosas, cuenta.necesita)
+    const { suma: _suma, ...r } = await hacer(this.db, this.deps, cuenta.cosas, cuenta.necesita, p.cosas && new Set(p.cosas))
     return { ...r, ...(plan.borrados ? { borrados: plan.borrados } : {}) }
   }
 

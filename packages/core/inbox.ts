@@ -29,7 +29,7 @@ import type { ProbeResult } from './probe'
 import { nameGuess } from './inbox-nombre'
 export { nameGuess } from './inbox-nombre'
 import { sameSong } from './listmatch'
-import type { InboxItem, InboxMatch, InboxMatchKind } from '@paila/shared/types'
+import type { InboxItem, InboxMatch, InboxMatchKind, OtraCopia } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
 
 /** Las notas que se ven al lado de cada archivo de la Bandeja (solo se muestran: no se escriben en ningún lado). */
@@ -100,6 +100,8 @@ export interface Identified {
   /** Es un tema que te faltaba (de la lista): no reemplaza a nada. */
   missing: { wantedId: number; artist: string; title: string; refRel: string | null } | null
   note: string | null
+  /** Tus otras copias que también suenan igual, además de la emparejada (solo cuando se emparejó por el sonido). */
+  iguales?: number[]
 }
 type LibRow = { id: number; rootId: number; rel: string; ext: string; kbps: number | null; duration: number | null; grade: string | null }
 
@@ -269,7 +271,7 @@ export class Inbox {
       if (same.length) {
         // de varias copias: la pedida, y si no la de peor nota (la que más necesita la mejora)
         const pick = same.sort((a, b) => Number(requested.has(b.r.id)) - Number(requested.has(a.r.id)) || (RANK[b.r.grade ?? ''] ?? 6) - (RANK[a.r.grade ?? ''] ?? 6))[0]
-        return { artist, title, match: asMatch(pick.r, 'mismo', 'sonido', pick.c.sharedSeconds), missing: null, note: null }
+        return { artist, title, match: asMatch(pick.r, 'mismo', 'sonido', pick.c.sharedSeconds), missing: null, note: null, iguales: same.filter((x) => x !== pick).map((x) => x.r.id) }
       }
       const v = found.find((x) => x.c.kind === 'version')
       if (v) return { artist, title, match: asMatch(v.r, 'version', 'sonido', v.c.sharedSeconds), missing: null, note: T.otraVersion(path.posix.basename(v.r.rel), v.c.sharedSeconds) }
@@ -317,8 +319,13 @@ export class Inbox {
 
   /** Lo medido de los canales de un tema tuyo (core/identidad/mezcla.ts). */
   canales = (id: number) => canalesDeTema(this.db, id)
+  /** Una copia tuya, para mostrarla al lado de lo que llegó. */
+  copia(id: number): OtraCopia | null {
+    const r = this.row(id)
+    return r ? { fileId: r.id, rel: r.rel, ext: r.ext, kbps: r.kbps, grade: r.grade } : null
+  }
 
-  better(item: InboxItem, m: InboxMatch): boolean {
+  better(item: InboxItem, m: Pick<InboxMatch, 'grade' | 'ext' | 'kbps'>): boolean {
     const g = RANK[m.grade ?? ''] ?? 6
     if (LOSSLESS.has(item.ext) && !LOSSLESS.has(m.ext)) return true
     if (!LOSSLESS.has(item.ext) && !LOSSLESS.has(m.ext) && (item.kbps ?? 0) >= (m.kbps ?? 0) * 1.4) return true

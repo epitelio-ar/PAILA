@@ -7,6 +7,7 @@ import type { CarpetaPapelera } from '@paila/shared/types'
 import type { AplicarDeps, Parte, ResultadoAplicar } from './aplicar'
 import type { Marcha } from './aplicar-avance'
 import type { Cuenta } from './lista-vista'
+import type { Db } from './db'
 import { cambioDesde } from './propuestas'
 import { idDeRuta, marcarFalladaRuta, type PropuestaRuta } from './propuestas-rutas'
 import { vaciarOrigen } from './restos'
@@ -73,3 +74,9 @@ export async function papeleraRutas(d: AplicarDeps, rutas: PropuestaRuta[], res:
 
 /** Las carpetas que creó en la papelera cada parte de este Aplicar: «Borrar definitivo» borra esas y ninguna otra. */
 export function carpetasDe(res: ResultadoAplicar, cs: CarpetaPapelera[] | undefined) { if (cs?.length) (res.papeleraCarpetas ??= []).push(...cs) }
+
+/** Una sola tanda de carpetas por Aplicar: las de la limpieza y las que vació el mover (un solo deshacer). */
+export function juntarCarpetas(db: Db, lotes: Partial<Record<Parte | 'carpetas', number>>, tanda: number) {
+  if (lotes.carpetas && lotes.carpetas !== tanda) db.prepare('UPDATE empty_dirs_log SET batch = ? WHERE batch = ?').run(lotes.carpetas, tanda)
+  else lotes.carpetas = tanda
+}

@@ -2,7 +2,7 @@
 // guarda lo que cambia de cada uno (respaldo liviano). Acá se ve dónde van, cuáles hay y cuánto ocupan; se mandan a mano a la
 // papelera de PAILA (uno por uno o "Borrar respaldos viejos") y desde ahí se recuperan hasta vaciarla: PAILA nunca lo hace sola.
 import { useEffect, useState } from 'react'
-import { respaldosViejos } from './ParaHacer.lista'
+import { respaldosViejos } from './EspacioPaila.lista'
 import type { BackupInfo } from '@paila/shared/types'
 import { Aviso, Boton, Info, Pildora } from '@paila/diseno'
 import { bytes, SIN_SEGUNDOS } from './format'
@@ -90,7 +90,7 @@ export default function Respaldos() {
     try { await window.paila.backupRestore(id); setRes({ hechos: T.recuperado, fallados: [] }) } catch (e) { setError((e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')) }
     await load(); papeleraCambio()
   }
-  // "viejos": de hace más de 30 días, la misma cuenta que el renglón del Inicio (nunca se borran solos: es una oferta, con su confirmación)
+  // "viejos": de hace más de 30 días, la misma cuenta que el renglón de Espacio (nunca se borran solos: es una oferta, con su confirmación)
   const viejos = respaldosViejos(list)
   const linea = (b: BackupInfo) => <>{fechaHora(b.createdAt, SIN_SEGUNDOS)} · {b.op === 'deshacer-tags' ? T.deshacer : T.tags} · {T.archivos(b.files)} · {bytes(b.bytes)}</>
 

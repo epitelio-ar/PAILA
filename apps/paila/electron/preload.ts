@@ -1,14 +1,14 @@
 // Puente entre la interfaz y el proceso principal: expone `window.paila` con las funciones que la pantalla puede pedir.
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { Control, UpdateState, InboxWatchState, IntensityInfo, JobState, PailaApi, RootInfo, ScanStatus, StemsInfo, NotasApi, EspacioApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi, GrillaApi, AnalisisSoloApi, FlacNocheApi, NamesStatus } from '@paila/shared/types'
+import type { Control, UpdateState, InboxWatchState, IntensityInfo, JobState, PailaApi, PrimeraApi, RootInfo, ScanStatus, StemsInfo, NotasApi, EspacioApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi, BandejaApi, GrillaApi, AnalisisSoloApi, FlacNocheApi, NamesStatus } from '@paila/shared/types'
 import type { BuscarPailaApi } from '@paila/shared/buscar'; import type { FaltanApi } from '@paila/shared/faltan'
 import { notasPreload } from './preload-notas'
 import { espacioPreload } from './preload-espacio'
 import { grillaPreload } from './preload-grilla'
 import { llevarPreload } from './preload-llevar'
-import { estadoPreload } from './preload-estado'; import { aplicarPreload } from './preload-aplicar'; import { ordenarPreload } from './preload-ordenar'; import { historialPreload } from './preload-historial'; import { sonidoPreload } from './preload-sonido'; import { buscarPreload } from './preload-buscar'; import { analisisPreload } from './preload-analisis'
+import { primeraPreload } from './preload-primera'; import { estadoPreload } from './preload-estado'; import { aplicarPreload } from './preload-aplicar'; import { ordenarPreload } from './preload-ordenar'; import { historialPreload } from './preload-historial'; import { sonidoPreload } from './preload-sonido'; import { buscarPreload } from './preload-buscar'; import { analisisPreload } from './preload-analisis'
 
-const api: Omit<PailaApi, keyof AnalisisSoloApi | keyof FlacNocheApi | keyof NotasApi | keyof EspacioApi | keyof EstadoApi | keyof AplicarApi | keyof OrdenarApi | keyof HistorialApi | keyof SonidoApi | keyof BuscarPailaApi | keyof FaltanApi | keyof GrillaApi> = {
+const api: Omit<PailaApi, keyof PrimeraApi | keyof AnalisisSoloApi | keyof FlacNocheApi | keyof NotasApi | keyof EspacioApi | keyof EstadoApi | keyof AplicarApi | keyof OrdenarApi | keyof HistorialApi | keyof SonidoApi | keyof BandejaApi | keyof BuscarPailaApi | keyof FaltanApi | keyof GrillaApi> = {
   getState: () => ipcRenderer.invoke('state'),
   uiLista: (marcas) => ipcRenderer.send('ui:lista', marcas),
   pickFolder: () => ipcRenderer.invoke('pickFolder'),
@@ -20,6 +20,7 @@ const api: Omit<PailaApi, keyof AnalisisSoloApi | keyof FlacNocheApi | keyof Not
   getTracks: () => ipcRenderer.invoke('tracks'),
   tableQuery: (q, from) => ipcRenderer.invoke('table:query', q, from),
   tableRows: (ids) => ipcRenderer.invoke('table:rows', ids),
+  sumaTemas: (ids) => ipcRenderer.invoke('temas:suma', ids),
   tableDiscos: () => ipcRenderer.invoke('table:discos'),
   tableArtistas: () => ipcRenderer.invoke('table:artistas'),
   tablePagina: (p) => ipcRenderer.invoke('table:pagina', p),
@@ -78,9 +79,8 @@ const api: Omit<PailaApi, keyof AnalisisSoloApi | keyof FlacNocheApi | keyof Not
   applyReplacement: (id, p, o) => ipcRenderer.invoke('rep:apply', id, p, o),
   replacements: () => ipcRenderer.invoke('rep:list'),
   undoReplacement: (id) => ipcRenderer.invoke('rep:undo', id),
-  pickExportFolder: () => ipcRenderer.invoke('exp:pick'),
-  planExport: (id, o) => ipcRenderer.invoke('exp:plan', id, o),
-  runExport: (id, o) => ipcRenderer.invoke('exp:run', id, o),
+  planExport: (s, o) => ipcRenderer.invoke('exp:plan', s, o),
+  runExport: (s, o) => ipcRenderer.invoke('exp:run', s, o),
   openFolder: (p) => ipcRenderer.invoke('exp:open', p), discos: () => ipcRenderer.invoke('discos:info'), expulsarDisco: (id) => ipcRenderer.invoke('discos:expulsar', id),
   ...llevarPreload(ipcRenderer),
   rekordboxImport: () => ipcRenderer.invoke('rb:import'),
@@ -308,7 +308,7 @@ const api: Omit<PailaApi, keyof AnalisisSoloApi | keyof FlacNocheApi | keyof Not
   },
 }
 
-contextBridge.exposeInMainWorld('paila', { ...api, ...notasPreload(ipcRenderer), ...espacioPreload(ipcRenderer), ...estadoPreload(ipcRenderer), ...aplicarPreload(ipcRenderer), ...ordenarPreload(ipcRenderer), ...historialPreload(ipcRenderer), ...sonidoPreload(ipcRenderer), ...buscarPreload(ipcRenderer), ...grillaPreload(ipcRenderer), ...analisisPreload(ipcRenderer) })
+contextBridge.exposeInMainWorld('paila', { ...api, ...primeraPreload(ipcRenderer), ...notasPreload(ipcRenderer), ...espacioPreload(ipcRenderer), ...estadoPreload(ipcRenderer), ...aplicarPreload(ipcRenderer), ...ordenarPreload(ipcRenderer), ...historialPreload(ipcRenderer), ...sonidoPreload(ipcRenderer), ...buscarPreload(ipcRenderer), ...grillaPreload(ipcRenderer), ...analisisPreload(ipcRenderer) })
 // el idioma, antes de que corra la pantalla: @paila/shared/idioma lo lee de acá (cambiarlo es guardar y recargar)
 contextBridge.exposeInMainWorld('pailaIdioma', ipcRenderer.sendSync('idioma:get'))
 // los errores de la interfaz van al registro (Exportar diagnóstico); los eventos de la página llegan acá también

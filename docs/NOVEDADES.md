@@ -2,9 +2,25 @@
 
 Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva. PAILA muestra la de la versión que tenés en Configuración → Actualizaciones → Qué hay de nuevo.
 
-<!-- Para sumar una versión: una sección "## X.Y.Z · día/mes/año: título corto" arriba de todo, con puntos simples:
+<!-- Para sumar una versión: una sección "## X.Y.Z · día/mes/año: título corto" arriba de todo, con puntos simples
+     (el título es lo que muestra el aviso de versión nueva: hasta tres cosas cortas, separadas por comas):
      frases cortas que digan qué cambió y para qué sirve, sin jerga ni negritas (si hace falta una palabra técnica,
      explicarla). Lo que no le cambia nada a quien usa PAILA no va. Después: npm run version:subir -- X.Y.Z -->
+
+## 1.4.0 · 29/12/2026: Inicio para escuchar, Arreglar por partes y Bandeja nueva
+
+- El Inicio es para escuchar: lo último que sonó, lo que llegó, tus discos y tus playlists.
+- Arreglar te propone una sola cosa por vez. Abajo elegís si te molestan los repetidos, los que suenan mal, los nombres o las carpetas, y cada parte se aplica sola.
+- La Bandeja muestra primero lo nuevo. Podés escuchar tu copia y la que llegó, y elegir con cuál te quedás. De un disco, elegís tema por tema.
+- Si te quedás con una copia suelta en lugar de la de un disco, toma su carpeta y los datos que le falten.
+- Un disco se muda entero o espera entero.
+- PAILA avisa si una lista de reproducción de tus carpetas va a dejar de encontrar temas.
+- Lo que destildás queda destildado al aplicar.
+- Después de deshacer, los repetidos vuelven a aparecer.
+- La Grilla está en el costado y se analiza desde Temas, un disco o una playlist.
+- «Pendrive y celular» reemplaza a «Llevar la música»: elegís temas y los copia.
+- La papelera y los respaldos viejos se vacían desde Arreglar, en Espacio.
+- Al empezar, PAILA busca sola dónde tenés la música.
 
 ## 1.3.0 · 27/12/2026: menú nuevo, tus discos y artistas a mano, y Duplicados más cuidadoso
 

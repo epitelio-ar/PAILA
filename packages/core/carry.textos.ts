@@ -1,4 +1,4 @@
-// Los textos de "Llevar la música" al celular (core/carry.ts), en castellano y en inglés (ver @paila/shared/idioma). Solo
+// Los textos de «Pendrive y celular» al celular (core/carry.ts), en castellano y en inglés (ver @paila/shared/idioma). Solo
 // lo que se ve en la pantalla: los nombres que se escriben en el destino ("Playlist", "Artista desconocido", "tema 3") no.
 import { cant, num, textos } from '@paila/shared/idioma'
 

@@ -13,6 +13,7 @@ import { learnedStrip } from './tidy-learned'
 import { safeName, type TagField } from './tagio'
 import type { TidyCtx, TidyRow, TidyStep } from './tidy'
 import type { TidyRule } from '@paila/shared/tidy-profiles'
+import { carpetaNombraDisco, noNombraDisco } from '@paila/shared/no-es-disco'
 import { RESPETAN_LA_FORMA, rompeTuForma } from './forma-nombres'
 import { textos } from '@paila/shared/idioma'
 
@@ -202,15 +203,17 @@ export function fillFromFolders(c: TidyCtx) {
     }
     // "TECHNO TECH PROG/melodic": una carpeta con nombre de género agrupa por estilo, no es un disco; tampoco lo es la que tiene temas
     // de un "artista" que es un código de catálogo ("AL046"). Si los temas ya traen álbum, ese vale.
-    if (!rs.some((r) => !blank(val(r.id, 'album'))) && (canonGenre(albumDir, true) || (tagged.length > 0 && tagged.every(isCatalog)))) continue
+    // Tampoco la que se llama como un formato o un cajón de sastre («Sueltos/FLAC», «Descargas», «CD1»; shared/no-es-disco.ts).
+    if (!rs.some((r) => !blank(val(r.id, 'album'))) && (!carpetaNombraDisco(albumDir) || canonGenre(albumDir, true) || (tagged.length > 0 && tagged.every(isCatalog)))) continue
     const c = classify(rs) // con los tags de origen: una carpeta sin tags no se declara álbum
     if (c.kind !== 'album') continue
     const m = albumDir.match(/^(\d{4})\s*[-–]\s*(.+)$/)
     const albums = new Set(rs.map((r) => val(r.id, 'album')).filter(Boolean).map((a) => fold(a!)))
     // el primer motivo de classify ("Todos los temas tienen el mismo álbum"), sin comparar su texto (que se traduce)
     const sameAlbum = c.albums === 1 && rs.filter((r) => r.album).length / rs.length >= 0.7
+    const disco = albums.size ? val(rs.find((x) => val(x.id, 'album'))!.id, 'album')! : (m ? m[2] : albumDir).trim()
     for (const r of rs) {
-      if (blank(val(r.id, 'album')) && albums.size <= 1) setField(r, 'album', [...albums].length ? val(rs.find((x) => val(x.id, 'album'))!.id, 'album')! : (m ? m[2] : albumDir).trim(), 'folder')
+      if (blank(val(r.id, 'album')) && albums.size <= 1 && !noNombraDisco(disco)) setField(r, 'album', disco, 'folder')
       if (m && blank(val(r.id, 'year'))) setField(r, 'year', m[1], 'folder')
       // la carpeta de arriba es el artista solo si coincide con el de los temas que ya lo tienen
       if (blank(val(r.id, 'artist')) && artistDir && artists.size === 1 && artists.has(fold(artistDir))) setField(r, 'artist', artistDir.trim(), 'folder')

@@ -13,13 +13,13 @@ export const claveAviso = (a: Aviso) => [a.tipo, a.pantalla, a.variante, a.taman
 
 /**
  * El vigía de "la pantalla que cambia sola" (corre adentro de la ventana, una vez por apertura): anota cada vez que cambia la
- * pantalla abierta (la solapa de arriba y la parte o el renglón del costado marcados). El recorrido avisa antes de navegar él
+ * pantalla abierta (la solapa de arriba y la pantalla que dice `<main>`). El recorrido avisa antes de navegar él
  * (`__rec.pedido`); un cambio sin pedido en los segundos anteriores es de la app sola (11/12: al terminar «Buscando nombres
  * oficiales» saltó de Completar desde internet a Arreglar nombres y tags).
  */
 export const VIGIA = `(() => {
   if (window.__rec) return 0
-  const cual = () => (document.querySelector('.solapa.on')?.dataset.solapa ?? '-') + '/' + (document.querySelector('.columna .parte.on')?.dataset.parte ?? document.querySelector('.side .on')?.dataset.page ?? '-')
+  const cual = () => (document.querySelector('.solapa.on')?.dataset.solapa ?? '-') + '/' + (document.querySelector('main[data-pantalla]')?.dataset.pantalla ?? document.querySelector('.side .on')?.dataset.page ?? '-')
   const r = window.__rec = { cambios: [], pedido: 0, ahora: cual(), cual }
   setInterval(() => { const a = cual(); if (a !== r.ahora) { r.cambios.push({ de: r.ahora, a, at: Date.now(), pedido: Date.now() - r.pedido < 5000 }); r.ahora = a } }, 150)
   return 0

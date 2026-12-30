@@ -23,12 +23,21 @@ export interface FolderSuggestion {
   bytes: number
 }
 
+/** Una carpeta que podría no ser Música (core/collections.ts): qué parece y por qué. */
+export interface FolderDuda extends Omit<FolderSuggestion, 'reason'> {
+  /** Archivos cortos (samples), larguísimos (sets), o el nombre de la carpeta elegida. */
+  porque: 'cortos' | 'largos' | 'nombre'
+  /** Las carpetas de adentro que sí se reconocieron: valen igual si esta resulta ser Música. Con `porque`, esa también es una duda. */
+  adentro: { rel: string; kind: CollectionKind; porque?: FolderDuda['porque'] }[]
+}
+
 export interface FolderAnalysis {
   path: string
   volumeLabel: string
   volumeSerial: string
   totals: { audio: number; files: number; bytes: number }
   suggestions: FolderSuggestion[]
+  dudas: FolderDuda[]
   /** Carpetas que ya estaban en la biblioteca y quedan adentro de esta: al agregarla se unen (core/rootmerge.ts). */
   joins: string[]
 }
@@ -204,6 +213,9 @@ export interface FlacNocheApi {
   flacNocheAhora(): Promise<EstadoFlacNoche>
   flacNocheFrenar(): Promise<EstadoFlacNoche>
 }
+
+/** Cuánto suman unos temas elegidos; `noEstan`: los que ya no están en PAILA (se borraron mientras tanto). */
+export interface SumaTemas { temas: number; segundos: number; bytes: number; noEstan: number[] }
 
 /** Los pedidos del análisis en segundo plano (electron/analisis-solo.ts). */
 export interface AnalisisSoloApi {

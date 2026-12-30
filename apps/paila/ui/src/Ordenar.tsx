@@ -3,7 +3,7 @@
 // orden que no rompe nada (core/aplicar.ts). Dos preguntas, una sola vez: cómo van las carpetas (OrdenarCarpetas.tsx) y si busca
 // en internet (OrdenarInternet.tsx); con el sí, lo que encuentra se suma solo. Las pantallas de cada parte (Duplicados, Arreglar
 // nombres, Organizar…) siguen para ver el detalle o usar una sola.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ApplyOptions, ApplyResult, EleccionRevision, OrganizeOptions, RevisionOrdenar, Visto } from '@paila/shared/types'
 import { Aviso, Boton, Cabecera, Info, Rico, Cargando } from '@paila/diseno'
 import type { PageKey } from './nav'
@@ -12,7 +12,8 @@ import { T as TG } from './OrdenarGrupos.textos'
 import { useAlCambiarCambios } from './hooks/useChanges'
 import { useEstado } from './hooks/useEstado'
 import { ConfirmarBoton } from './Confirmar'
-import { aLaPapeleraDeOrdenar, elegidosEnOrdenar, pedidoDeOrdenar, trasAplicarOrdenar } from './ordenarAplicar'
+import { AvisoListas, DiscosEsperan, NoToman } from './ArreglarAvisos'
+import { aLaPapeleraDeOrdenar, elegidosEnOrdenar, pedidoDeOrdenar, tildadas, trasAplicarOrdenar } from './ordenarAplicar'
 import { toast } from './toast'
 import { EditorCarpetas, PreguntaCarpetas } from './OrdenarCarpetas'
 import { GruposOrdenar } from './OrdenarGrupos'
@@ -52,6 +53,7 @@ export default function Ordenar({ onApply, onStaged, onGo, onPlay }: {
   const [aplicando, setAplicando] = useState(false)
   const [vista, setVista] = useState<'lista' | 'arbol'>('lista')
   const [msg, setMsg] = useState<string | null>(null)
+  const manda = useMemo(() => (rev ? tildadas(rev) : []), [rev]), [vuelta, setVuelta] = useState(0) // lo que aplica el botón, para avisar qué listas .m3u se rompen
   // eligió la forma de las carpetas: la cuenta de adónde va cada tema lleva unos segundos (se avisa, no queda la pregunta quieta)
   const [eligiendo, setEligiendo] = useState(false)
   const ocupado = useRef(false)
@@ -105,7 +107,7 @@ export default function Ordenar({ onApply, onStaged, onGo, onPlay }: {
     // solo lo de esta pantalla, que es lo que cuenta el botón: el volumen, los recortes y las copias mejores siguen en la barra de arriba
     let r: ApplyResult | string | null = null
     try { r = rev ? await onApply(...pedidoDeOrdenar(rev, borrar)) : null } finally { setAplicando(false); ocupado.current = false; setBorrar(false) }
-    await armar()
+    await armar(); setVuelta((v) => v + 1)
     // después de armar (que limpia el mensaje): lo que no se pudo, con su motivo, queda marcado en la lista. Y los mismos carteles
     // que la barra de arriba: cuánto se borró para siempre, o que no se borró nada si cancelaste con la casilla tildada
     const dice = trasAplicarOrdenar(r)
@@ -156,6 +158,9 @@ export default function Ordenar({ onApply, onStaged, onGo, onPlay }: {
           : <Boton variant="aplicar" size="lg" loading={aplicando} disabled={armando} onClick={aplicar}>{aplicando ? T.aplicando : T.aplicar(rev.listos)}</Boton>}</span>}
       </div>
       <BarraInternet elegido={rev.internet.elegido} buscando={rev.internet.buscando} onPrender={() => void internet(true)} />
+      <AvisoListas filas={manda} vuelta={vuelta} />
+      <DiscosEsperan discos={rev.esperan?.discos ?? []} rev={rev} parte={null} onGo={onGo} />
+      <NoToman cuales={rev.noHeredan} />
       {vista === 'arbol' && rev.grupos.mov.length > 0 ? <ComoQueda rev={rev} /> : (
         <>
           <ParaDecidir cartas={rev.decidir} cuantas={rev.decidirN} onDecidir={decidir} onPlay={onPlay} />

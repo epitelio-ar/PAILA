@@ -8,7 +8,7 @@ import { textos, cant, fecha, fechaHora, lista } from '@paila/shared/idioma'
 import { motivoDePapelera } from '@paila/shared/motivo-papelera'
 import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
 import { noVolvieron } from './noVuelven'
-import { papeleraCambio, tomarPedidoVaciar } from './papelera'
+import { papeleraCambio } from './papelera'
 import { useAlCambiarCambios } from './hooks/useChanges'
 import { VaciarPapelera } from './VaciarPapelera'
 
@@ -116,8 +116,7 @@ export function TrashPage({ onChanged }: { onChanged: () => void }) {
       onChanged(); await load(); papeleraCambio()
     } catch (e) { setMsg(clean(e)); await load() }
   }
-  // desde el aviso del Inicio ("Vaciar…"): abre con el panel de vaciar, que pide confirmar como siempre
-  useEffect(() => { load(); if (tomarPedidoVaciar()) setPurging(true) }, [])
+  useEffect(() => { load() }, [])
 
   const restore = async (b: TrashBatch) => {
     try {

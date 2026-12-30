@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import type { CartaRevision, EleccionRevision, ItemPar, RevisionOrdenar } from '@paila/shared/types'
 import { Boton, Icon } from '@paila/diseno'
+import { T as TR } from './ArreglarRepetidos.textos'
 import { T } from './OrdenarGrupos.textos'
 import { duration } from './format'
 import { sinNumero } from './ordenarRegla'
@@ -28,7 +29,8 @@ function Tema({ rel, id, datos, onPlay, children }: { rel: string; id: number | 
   )
 }
 
-const datosDe = (it: ItemPar) => [it.kbps ? T.kbps(it.kbps) : '', it.duration ? duration(it.duration) : '', it.grade ? T.nota(it.grade) : ''].filter(Boolean).join(' · ')
+/** `canal`: solo si no son todas iguales; sin medir no se dice nada. */
+const datosDe = (it: ItemPar, canal: boolean) => [canal && it.canales ? TR[it.canales] : '', it.kbps ? T.kbps(it.kbps) : '', it.duration ? duration(it.duration) : '', it.grade ? T.nota(it.grade) : ''].filter(Boolean).join(' · ')
 
 function Par({ c, onDecidir, onPlay }: { c: Extract<CartaRevision, { tipo: 'par' }>; onDecidir: Decidir; onPlay: (id: number) => void }) {
   return (
@@ -37,7 +39,7 @@ function Par({ c, onDecidir, onPlay }: { c: Extract<CartaRevision, { tipo: 'par'
       <div className="ord-carta-cabeza"><b className="ord-porque" title={c.porQue}>{c.porQue.charAt(0).toUpperCase() + c.porQue.slice(1)}</b>
         <Boton size="sm" variant="ghost" className="ord-empuja" onClick={() => onDecidir(c.clave, 'distintos')}>{T.sonDistintos(c.items.length)}</Boton></div>
       {c.items.map((it) => (
-        <Tema key={it.id} rel={it.rel} id={it.id} datos={datosDe(it)} onPlay={onPlay}>
+        <Tema key={it.id} rel={it.rel} id={it.id} datos={datosDe(it, new Set(c.items.map((i) => i.canales ?? null)).size > 1)} onPlay={onPlay}>
           <Boton size="sm" variant="ghost" title={c.items.length > 2 ? T.quedarmeVarios : T.quedarmeTip} onClick={() => onDecidir(c.clave, { quedaId: it.id })}>{T.quedarme}</Boton>
         </Tema>
       ))}

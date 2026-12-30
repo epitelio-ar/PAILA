@@ -71,7 +71,7 @@ export const PROBLEM_TESTS: Record<ProblemKey, (t: Track) => boolean> = {
   silence: esta((t) => hasFlag(t, 'silence_start', 'silence_end')),
   // los dos canales iguales: un mono copiado en los dos (core/analysis/grade.ts; V24h)
   fake_stereo: esta((t) => hasFlag(t, 'fake_stereo')),
-  // sin grilla (para los programas de DJ): los que «Grilla y cues» puede calcular (sin error y de 20 s o más; core/gridrun.ts)
+  // sin grilla (para los programas de DJ): los que «Grilla» puede analizar (sin error y de 20 s o más; core/gridrun.ts)
   no_grid: esta((t) => !t.grid && !t.error && (t.duration ?? 0) >= 20),
 }
 

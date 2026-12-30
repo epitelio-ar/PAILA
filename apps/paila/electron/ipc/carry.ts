@@ -1,4 +1,4 @@
-// IPC de "Llevar la música": al celular (copiar convirtiendo, en segundo plano, con el candado y la intensidad del
+// IPC de «Pendrive y celular»: los pendrives conectados y al celular (copiar convirtiendo, en segundo plano, con el candado y la intensidad del
 // análisis; a una carpeta o directo a un celular conectado por cable), playlists .m3u8 para reproductores de PC y el
 // chequeo "listo para tu servidor".
 import fs from 'node:fs'
@@ -6,13 +6,14 @@ import path from 'node:path'
 import { app, dialog } from 'electron'
 import { pedido } from '../pedidos'
 import { PhoneCopier } from '@paila/core/carry'
-import { fuenteDe } from '@paila/core/todalamusica'
+import { mirarPendrives } from '@paila/core/pendrives'
+import { loQueSeCopia } from '@paila/core/todalamusica'
 import { sendToDevice } from '@paila/core/carrydevice'
 import { CopyOut } from '@paila/core/ops/copy'
 import { MtpEnHilo } from '@paila/core/mtp-hilo'
 import { exportM3uLists } from '@paila/core/m3uexport'
 import { serverCheck } from '@paila/core/serverready'
-import type { CarrySource, M3uOptions, PhoneDevice, PhoneOptions, PhonePlan } from '@paila/shared/types'
+import type { CarrySource, M3uOptions, Pendrive, PhoneDevice, PhoneOptions, PhonePlan } from '@paila/shared/types'
 import type { Ctx } from '../context'
 import { num, textos } from '@paila/shared/idioma'
 
@@ -48,15 +49,19 @@ function fakePhone(): PhoneDevice[] {
   return [{ id: path.resolve(dir), name: 'Celular de prueba', storages, apple: false }]
 }
 
+/** Lo mismo con un pendrive: PAILA_FAKE_PENDRIVE=<carpeta> la muestra como un pendrive enchufado, con el nombre de la carpeta. */
+async function fakePendrive(): Promise<Pendrive[]> {
+  const ruta = process.env.PAILA_FAKE_PENDRIVE
+  const s = ruta ? await fs.promises.statfs(ruta).catch(() => null) : null
+  return s ? [{ ruta: path.resolve(ruta!), nombre: path.basename(ruta!), libre: Number(s.bavail) * Number(s.bsize) }] : []
+}
+
 export function registerCarry(c: Ctx) {
   const { lib, playlists } = c
   const phone = new PhoneCopier(lib.db, (id) => lib.trackPath(id), c.ffmpeg, c.ffprobe, () => lib.roots().filter((r) => r.available).map((r) => r.path))
   const mtp = new MtpEnHilo(path.join(__dirname, 'mtp-worker.js')) // el PowerShell del celular, en otro hilo (core/mtp-hilo.ts)
   app.on('will-quit', () => mtp.close())
-  const source = (s: CarrySource) => {
-    if ('playlistId' in s) return fuenteDe(lib.db, playlists, s.playlistId) // una playlist o «Toda tu música»
-    return { name: s.name || 'Selección', ids: s.ids }
-  }
+  const source = (s: CarrySource) => loQueSeCopia(lib.db, playlists, s) // una playlist, «Toda tu música» o los elegidos
   // De a varios temas a la vez según la intensidad elegida para el análisis (la mitad: el análisis puede estar andando)
   const concurrency = () => Math.max(1, Math.min(4, Math.ceil(c.intensity.workers() / 2)))
 
@@ -79,6 +84,8 @@ export function registerCarry(c: Ctx) {
     const r = await dialog.showOpenDialog(c.win()!, { title, properties: ['openDirectory', 'createDirectory'] })
     return r.canceled ? null : r.filePaths[0] ?? null
   })
+  const pendrives = mirarPendrives(() => lib.roots().map((r) => r.path))
+  pedido('carry:pendrives', async () => [...await fakePendrive(), ...await pendrives()])
   pedido('carry:devices', () => devices(true))
   pedido('carry:phonePlan', (_e, s: CarrySource, o: PhoneOptions) => { const x = source(s); return withDevice(phone.plan(x.name, x.ids, o), o) })
   pedido('carry:phoneRun', (_e, s: CarrySource, o: PhoneOptions) => c.jobs.run('carry-phone', o.device ? T.llevando : T.copiando, (h) =>

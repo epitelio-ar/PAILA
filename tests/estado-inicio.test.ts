@@ -1,10 +1,10 @@
-// Lo que el Inicio dice del estado de la colección (apps/paila/ui/src/Estado.lista.ts; MASTERPLAN-5, 2.3): un renglón por parte
-// con su número de verdad, el que sigue es la primera parte con algo para hacer, sin veredicto con pocos datos, y Organizar avisa
+// Lo que «Cómo está tu colección», en Arreglar, dice de cada parte (apps/paila/ui/src/Estado.lista.ts; MASTERPLAN-5, 2.3): un renglón por parte
+// con su número de verdad, sin veredicto con pocos datos, y Organizar avisa
 // en un renglón lo que conviene antes. Reemplaza a tests/pasos.test.ts (las marcas se fueron el 02/11).
 import { afterAll, describe, expect, it } from 'vitest'
 import { ponerIdioma } from '@paila/shared/idioma'
 import type { EstadoColeccion, GrupoCuenta, GrupoEstado } from '@paila/shared/types'
-import { convieneAntes, hechos, juntarNombres, renglones, siguiente } from '../apps/paila/ui/src/Estado.lista'
+import { convieneAntes, hechos, juntarNombres, renglones } from '../apps/paila/ui/src/Estado.lista'
 
 ponerIdioma('es')
 afterAll(() => ponerIdioma('es'))
@@ -24,13 +24,6 @@ describe('el estado en el Inicio', () => {
     expect(r.find((x) => x.clave === 'internet')).toMatchObject({ como: 'hecho', texto: 'todo buscado' })
   })
 
-  it('lo que sigue es la primera parte con algo para hacer; con todo en 0 no hay botón', () => {
-    expect(siguiente(renglones(estado({ nombres: g(3), carpetas: g(10) })))!.clave).toBe('nombres')
-    expect(siguiente(renglones(estado()))).toBeNull()
-    // escuchar lo hace PAILA sola: no es "lo que sigue"
-    expect(siguiente(renglones(estado({}, { escuchados: 10 })))).toBeNull()
-  })
-
   // auditoría del 09/12: con todos los temas de una parte «dejados como están» no quedaba «Ver cuáles», y sin eso no había
   // forma de llegar a «Volver a contar los que dejaste»
   it('una parte con todo «dejado como está» se puede abrir igual, para volver a contarlos', () => {
@@ -43,7 +36,6 @@ describe('el estado en el Inicio', () => {
     expect(renglones(estado({ carpetas: g(0) })).find((x) => x.clave === 'carpetas')!.como).toBe('hecho')
     const despues = renglones(estado({ carpetas: g(267) }))
     expect(despues.find((x) => x.clave === 'carpetas')).toMatchObject({ como: 'falta', texto: '267 temas fuera de su carpeta' })
-    expect(siguiente(despues)!.clave).toBe('carpetas')
   })
 
   it('sin veredicto con pocos datos, y mientras cuenta no da por hecho nada', () => {

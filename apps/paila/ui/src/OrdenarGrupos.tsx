@@ -24,10 +24,11 @@ const DICE: Record<GrupoRevision, [() => string, () => string, () => string]> = 
 }
 // el nombre del dato: el de acá o, si Ordenar propone uno que no es de los suyos (el BPM o el tono del tag), el de la barra de arriba
 const nombres = (t: unknown) => t as Record<string, string | undefined>
-const campo = (c: string) => nombres(T)[c] ?? nombres(BARRA)[c] ?? c
+export const campo = (c: string) => nombres(T)[c] ?? nombres(BARRA)[c] ?? c
 const base = (rel: string) => rel.split('/').pop() ?? rel
 
-function Fila({ f, onTildar, tema }: { f: FilaRevision; onTildar: (claves: string[], on: boolean) => void; tema?: boolean }) {
+/** Un cambio: su tilde, qué dato es, el antes y el después (también adentro de cada puerta de Arreglar). */
+export function Fila({ f, onTildar, tema }: { f: FilaRevision; onTildar: (claves: string[], on: boolean) => void; tema?: boolean }) {
   const despues = f.campo === 'papelera' ? (f.antes ? T.seQueda(base(f.antes)) : T.aPapelera) : f.despues ?? T.vacio
   const antes = f.campo === 'papelera' || f.campo === 'mover' ? f.rel : f.antes ?? T.vacio
   return (
@@ -138,7 +139,7 @@ export function GruposOrdenar({ rev, onTildar, onCambiarCarpetas, discos }: { re
   // "De internet" se ve mientras busca aunque todavía no haya nada; "A su carpeta", apagado si eligió no tocar las carpetas
   const extra: Partial<Record<GrupoRevision, { otroDice?: string; pie?: React.ReactNode; apagado?: boolean; siempre?: boolean; aviso?: React.ReactNode }>> = {
     net: { ...(rev.internet.buscando ? { otroDice: T.buscandoNet(rev.grupos.net.length), siempre: true } : {}), ...(rev.grupos.net.some((f) => !f.on) ? { pie: <PorTipo filas={rev.grupos.net} onTildar={onTildar} /> } : {}) },
-    mov: rev.carpetas === 'no-tocar' ? { otroDice: T.movNoTocar, pie: cambiar, apagado: true, siempre: true }
+    mov: rev.carpetas === 'no-tocar' ? (rev.grupos.mov.length ? { otroDice: T.movHereda, pie: cambiar } : { otroDice: T.movNoTocar, pie: cambiar, apagado: true, siempre: true })
       : { ...(mudan.length && renombran.length ? { otroDice: T.movPartes(mudan.length, renombran.length) } : {}), pie: <><span className="muted">{T.carpetaPrincipal(rev.regla.dest || T.tuMusica)}</span> {cambiar}</>, aviso: discos },
   }
   return (

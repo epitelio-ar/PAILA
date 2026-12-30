@@ -86,6 +86,8 @@ export const ATAJOS: { grupo: string; items: Atajo[] }[] = ([
     items: [
       { teclas: '↑  ↓', hace: tr({ es: 'Moverse de un tema al otro', en: 'Move from one track to another' }) },
       { teclas: 'Enter', hace: tr({ es: 'Abrir el tema', en: 'Open the track' }) },
+      { teclas: tr({ es: 'Ctrl+Espacio  ·  Mayús+↑ ↓', en: 'Ctrl+Space  ·  Shift+↑ ↓' }), hace: tr({ es: 'Elegir un tema o varios seguidos', en: 'Select one track or several in a row' }) },
+      { teclas: 'Ctrl+A', hace: tr({ es: 'Elegir todos los que se ven', en: 'Select everything in view' }) },
       { teclas: 'F2', hace: tr({ es: 'Editar el título del tema elegido', en: 'Edit the title of the selected track' }) },
       { teclas: tr({ es: 'Ctrl+Mayús+D', en: 'Ctrl+Shift+D' }), hace: tr({ es: 'Tabla cómoda o compacta', en: 'Comfortable or compact table' }) },
       { teclas: tr({ es: 'E  ·  Mayús+E', en: 'E  ·  Shift+E' }), hace: tr({ es: 'Sumar a la cola al final o a continuación', en: 'Add to the end of the queue or play next' }) },

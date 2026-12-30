@@ -16,15 +16,17 @@ import { conTeclado } from './conTeclado'
 import { ConvertirFormatos } from './ConvertirFormatos'
 import { abrirFicha } from './ficha'
 import { rutasEnLista } from './aplicarOpciones'
+import EspacioPaila from './EspacioPaila'
+import type { PageKey } from './nav'
 
 type Pestana = 'mapa' | 'limpieza' | 'ahorro' | 'formatos'
 let abrirEn: Pestana | null = null
-/** Que Espacio se abra en esa pestaña la próxima vez (el renglón Espacio del Inicio lleva a Formatos difíciles o a Cuánto puedo ahorrar). */
+/** Que Espacio se abra en esa pestaña la próxima vez (el renglón Espacio de «Cómo está tu colección» lleva a Formatos difíciles o a Cuánto puedo ahorrar). */
 export function espacioEn(p: Pestana) { abrirEn = p }
 
 const T = textos({ sinNota: { es: 'sin nota', en: 'no grade' },
   nota: { es: (g: string) => `nota ${g}`, en: (g: string) => `grade ${g}` },
-  toda: { es: 'Todo', en: 'All' }, // todos los archivos, como «Todo» en Tu música (en Llevar, «Toda tu música» es solo la Música)
+  toda: { es: 'Todo', en: 'All' }, // todos los archivos, como «Todo» en Tu música (en Pendrive y celular, «Toda tu música» es solo la Música)
   enchico: { es: (b: string, k: string) => ` · ${b} en ${k} ${k === '1' ? 'archivo' : 'archivos'}`, en: (b: string, k: string) => ` · ${b} in ${k} ${k === '1' ? 'file' : 'files'}` },
   archivos: { es: (k: number) => cant(k, 'archivo', 'archivos'), en: (k: number) => cant(k, 'file', 'files') },
   unidadArchivos: { es: 'archivos', en: 'files' },
@@ -90,7 +92,7 @@ const T = textos({ sinNota: { es: 'sin nota', en: 'no grade' },
   falsosLinea: { es: 'Archivos: {k} ({b}). Seguros: {s}. Si pasaras esos a MP3 320, que alcanza de sobra para lo que tienen, se liberarían **{a}** sin perder nada audible.', en: 'Files: {k} ({b}). Certain: {s}. If you turned those into MP3 320, which is more than enough for what they have, you would free up **{a}** without losing anything you can hear.' },
   falsosFaltan: { es: (k: number) => ` Es por ahora: PAILA todavía no escuchó ${cant(k, 'tema', 'temas')}.`, en: (k: number) => ` This is so far: PAILA hasn't listened to ${cant(k, 'track', 'tracks')} yet.` },
   falsosDuda: { es: ' Los demás solo lo parecen: escuchalos antes de decidir.', en: ' The rest only look like it: listen to them before deciding.' },
-  falsosNota: { es: 'Esto es solo un cálculo: PAILA no los convierte sola. Mirá "Parecen falsos sin pérdida" en el Inicio (renglón Sonido) para decidir caso por caso.', en: 'This is only an estimate: PAILA does not convert them by itself. Look at "Look like fake lossless" on Home (the Sound row) to decide case by case.' },
+  falsosNota: { es: 'Esto es solo un cálculo: PAILA no los convierte sola. Mirá "Parecen falsos sin pérdida" en «Cómo está tu colección», al pie de Arreglar, para decidir caso por caso.', en: 'This is only an estimate: PAILA does not convert them by itself. Look at "Look like fake lossless" in "How your collection is doing", at the bottom of Fix (the Sound row) to decide case by case.' },
   restauraron: { es: (k: string) => (k === '1' ? 'Se restauró 1 archivo.' : `Se restauraron ${k} archivos.`), en: (k: string) => (k === '1' ? '1 file was restored.' : `${k} files were restored.`) },
 })
 
@@ -156,9 +158,8 @@ function Treemap({ root, mode }: { root: SpaceNode; mode: 'nota' | 'formato' }) 
   )
 }
 
-/** Espacio: el "WinDirStat" de PAILA. Mapa por nota, archivos que no son música y calculadora de ahorro. */
 /** `pending`: lo que vas a aplicar (la lista de arriba); `onStaged`: se sumó o se sacó algo de ahí. */
-export default function Space({ onChanged, pending = [], onStaged }: { onChanged: () => void; pending?: PendingChange[]; onStaged?: () => void }) {
+export default function Space({ onChanged, pending = [], onStaged, onGo }: { onChanged: () => void; pending?: PendingChange[]; onStaged?: () => void; onGo?: (p: PageKey) => void }) {
   const [tab, setTab] = useState<Pestana>(() => { const p = abrirEn ?? 'mapa'; abrirEn = null; return p })
   const [tree, setTree] = useState<SpaceNode | null>(null)
   const [mode, setMode] = useState<'nota' | 'formato'>('nota')
@@ -178,8 +179,7 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
   useEffect(() => { if (tab === 'ahorro' && !sav) window.paila.spaceSavings().then(setSav) }, [tab, sav])
   useEffect(() => { if (tab === 'limpieza') window.paila.organizeBatches().then((b) => setBatches(b.filter((x) => x.files === 0))) }, [tab, junk])
 
-  // lo que ya está en la lista de arriba (sumado antes, también desde otra visita a Espacio)
-  // (sin los restos de Organizar que quedaron sin tildar: acá también se ven sin tildar)
+  // lo que ya está en la lista de arriba, sumado antes (sin los restos de Organizar que quedaron sin tildar: acá también se ven así)
   // `elegidas`: de eso, lo que la barra de arriba va a aplicar (lo que falló está en la lista, pero aparte): «ya está…» cuenta eso
   const { enLista, elegidas } = useMemo(() => rutasEnLista(pending, 'limpieza'), [pending])
   const enListaRef = useRef(enLista); enListaRef.current = enLista
@@ -192,8 +192,7 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
       setPicked(new Set(ya.length ? ya : j.files.filter(vaTildado).map((f) => `${f.rootId}|${f.rel}`)))
     } catch (e) { setMsg(clean(e)) } finally { setBusy(false) }
   }
-  // se aplicó o se descartó algo de lo sumado: se busca de nuevo (lo que se fue a la papelera ya no está). Lo que sacaste vos al
-  // sumar no cuenta: `visto` ya lo sabe
+  // se aplicó o se descartó algo de lo sumado: se busca de nuevo. Lo que sacaste vos al sumar no cuenta: `visto` ya lo sabe
   const visto = useRef(enLista)
   useEffect(() => { const antes = visto.current; visto.current = enLista; if (junk && [...antes].some((k) => !enLista.has(k))) void scanJunk() }, [enLista]) // eslint-disable-line react-hooks/exhaustive-deps
   // sumar no toca ningún archivo: lo tildado queda en la lista de arriba (lo destildado sale) y se aplica con «Aplicar»
@@ -233,6 +232,7 @@ export default function Space({ onChanged, pending = [], onStaged }: { onChanged
   return (
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} />
+      {onGo && <EspacioPaila onGo={onGo} />}
       <Pestanas items={(['mapa', 'limpieza', 'ahorro', 'formatos'] as const).map((t) => ({ key: t, label: t === 'mapa' ? T.tMapa : t === 'limpieza' ? T.tLimpieza : t === 'ahorro' ? T.tAhorro : T.tFormatos }))} value={tab} onChange={setTab} />
       {msg && <Aviso>{msg}</Aviso>}
       {res && <Resultado r={res} />}

@@ -9,6 +9,7 @@
 // versión anterior, que ahí era aceptar con un botón lo que PAILA había tildado.
 import type { Db } from './db'
 import { anotarDevueltos, dejadosRepetidos } from './identidad/base'
+import { canalesDe, COLUMNAS_CANALES } from './identidad/mezcla'
 import { CRITERIO } from './identidad/politica'
 import { ausentes } from './la-que-queda'
 import { guardarResultado, leerResultado, proponerPapelera, propuestas, retirarDeOtroCriterio } from './propuestas'
@@ -38,7 +39,8 @@ export function guardarRepetidos(db: Db, grupos: DupGroup[], parcial = false) {
 export function repetidosAlDia(db: Db): RepetidosAlDia | null {
   const r = leerResultado<Guardados>(db, 'repetidos')
   if (!r || r.datos.criterio !== CRITERIO) return null
-  const hoy = db.prepare('SELECT size, mtime, root_id AS raiz, trashed_at AS t, COALESCE(missing_at, excluded_at) AS m, rel_path AS rel, artist, title FROM files WHERE id = ?')
+  const hoy = db.prepare(`SELECT f.size, f.mtime, f.root_id AS raiz, f.trashed_at AS t, COALESCE(f.missing_at, f.excluded_at) AS m, f.rel_path AS rel, f.artist, f.title, ${COLUMNAS_CANALES}
+    FROM files f LEFT JOIN analysis a ON a.file_id = f.id WHERE f.id = ?`)
   const escribio = db.prepare('SELECT 1 FROM journal WHERE file_id = ? AND applied_at >= ? LIMIT 1')
   const dejados = dejadosRepetidos(db)
   const sinDisco = ausentes(db), discos = new Set<string>()
@@ -49,14 +51,15 @@ export function repetidosAlDia(db: Db): RepetidosAlDia | null {
     let cambio = false
     const lejos = new Set<string>()
     const vistos = g.items.flatMap((i) => {
-      const f = hoy.get(i.id) as { size: number; mtime: number; raiz: number; t: string | null; m: string | null; rel: string; artist: string | null; title: string | null } | undefined
+      const f = hoy.get(i.id) as { size: number; mtime: number; raiz: number; t: string | null; m: string | null; rel: string; artist: string | null; title: string | null; channels: number | null; corr: number | null } | undefined
       if (!f || f.t || f.m) return []
       if (sinDisco.has(f.raiz)) { lejos.add(sinDisco.get(f.raiz)!); return [] }
       const v = r.datos.versiones?.[i.id]
       // lo que escribió PAILA misma (nombres, tags, tapas) no cambia el sonido: la comparación sigue valiendo
       if (v && (v[0] !== f.size || Math.abs(v[1] - f.mtime) > 2000) && !escribio.get(i.id, r.at)) cambio = true
-      // el nombre y los tags de hoy: si lo editaste desde la ficha, el grupo lo muestra así (el autor, 08/12)
-      return [{ ...i, rel: f.rel, artist: f.artist, title: f.title }]
+      // el nombre y los tags de hoy: si lo editaste desde la ficha, el grupo lo muestra así (el autor, 08/12). Y si es mono o estéreo:
+      // dos copias iguales en todo lo demás se veían iguales, y se podía tirar la que no era (prueba con personas, 29/12)
+      return [{ ...i, rel: f.rel, artist: f.artist, title: f.title, canales: canalesDe(f.channels, f.corr).canales }]
     })
     if (cambio) { cambiaron++; continue }
     if (lejos.size && !g.items.every((i) => dejados.has(i.id))) { esperan++; for (const f of lejos) discos.add(f) }

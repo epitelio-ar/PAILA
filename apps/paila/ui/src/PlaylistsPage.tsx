@@ -9,6 +9,7 @@ import { Mosaico } from './Tapas'
 import CabeceraLista from './CabeceraLista'
 import MenuMas from './MenuMas'
 import NuevaPlaylist from './NuevaPlaylist'
+import UsarEnOtro from './UsarEnOtro'
 import { BorrarPregunta, DRAG_TYPE } from './Playlists'
 import { NAV_GROUPS, NAV_PLAYLISTS, type PageKey } from './nav'
 import { diceFijar } from './playlistsUso'
@@ -16,7 +17,9 @@ import { diceFijar } from './playlistsUso'
 const AYUDA = (page: PageKey) => NAV_GROUPS.flatMap((g) => g.items).find((i) => i.page === page)?.help
 
 const T = textos({
-  masTip: { es: 'Más: traer una lista, playlists de tus carpetas', en: 'More: bring in a list, playlists from your folders' },
+  masTip: { es: 'Más: traer una lista, playlists de tus carpetas, usarlas en otro programa', en: 'More: bring in a list, playlists from your folders, use them in another program' },
+  otroPrograma: { es: 'Usar en otro programa…', en: 'Use in another program…' },
+  otroProgramaTip: { es: 'Tus playlists como archivos .m3u8, para foobar2000, MusicBee, Apple Music o VLC', en: 'Your playlists as .m3u8 files, for foobar2000, MusicBee, Apple Music or VLC' },
   buscar: { es: 'Buscar una playlist…', en: 'Search a playlist…' },
   ordenar: { es: 'Ordenar', en: 'Sort' },
   porUso: { es: 'Fijadas y últimas usadas', en: 'Pinned and recently used' },
@@ -72,6 +75,7 @@ export default function PlaylistsPage(p: Props) {
   const [q, setQ] = useState('')
   const [orden, setOrden] = useState<Orden>('uso')
   const [carpeta, setCarpeta] = useState<number | null>(null)
+  const [otro, setOtro] = useState(false)
   const [sobre, setSobre] = useState<number | null>(null)
   const [menu, setMenu] = useState<{ node: PlaylistNode; x: number; y: number; confirm: boolean } | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -107,8 +111,10 @@ export default function PlaylistsPage(p: Props) {
         <MenuMas tip={T.masTip}>{(cerrar) => (<>
           <button type="button" title={AYUDA('requests')} onClick={() => { cerrar(); p.onGo('requests') }}>{T.traer}</button>
           <button type="button" title={AYUDA('folderpl')} onClick={() => { cerrar(); p.onGo('folderpl') }}>{T.carpetas}</button>
+          {total > 0 && <button type="button" title={T.otroProgramaTip} onClick={() => { cerrar(); setOtro(true) }}>{T.otroPrograma}</button>}
         </>)}</MenuMas>
       </CabeceraLista>
+      {otro && <UsarEnOtro lists={p.nodes.filter((n) => n.kind !== 'folder')} onClose={() => setOtro(false)} />}
       {p.nodes.length > 0 && <div className="pls-barra">
         <input type="search" placeholder={T.buscar} value={q} onChange={(e) => setQ(e.target.value)} aria-label={T.buscar} />
         <label className="small">{T.ordenar}{' '}

@@ -20,6 +20,7 @@ import { BP_TIP, useBitPerfect, useCambioDeSalida, useMpvMotor } from './bitperf
 import { alPedirPausa } from './pausarReproductor'
 import { cargarAudio } from './audioCambio'
 import { usePublicarSonando } from './sonando'
+import { useAnotarLoQueSuena } from './seguirDonde'
 import { num } from '@paila/shared/idioma'
 import { seCortaDeVerdad } from '@paila/shared/corte'
 import { useFreno } from './freno'
@@ -44,11 +45,9 @@ interface Props {
   onExpand?: (open: boolean) => void
   /** Abrir la ficha del tema que suena. */
   onOpenTrack?: (id: number) => void
-  /** Avisa lo que viene después (para "Seguir escuchando" del Inicio). */
-  onUpcoming?: (ids: number[]) => void
 }
 
-export default function Player({ request, selected, onPlaySelected, onEnqueueSelected, onCurrent, expanded: enGrande, onExpand, onOpenTrack, onUpcoming }: Props) {
+export default function Player({ request, selected, onPlaySelected, onEnqueueSelected, onCurrent, expanded: enGrande, onExpand, onOpenTrack }: Props) {
   const audio = useRef<HTMLAudioElement>(null)
   const [q, setQ] = useState<PlayQ>(emptyQ)
   const qRef = useRef(q); qRef.current = q
@@ -134,7 +133,7 @@ export default function Player({ request, selected, onPlaySelected, onEnqueueSel
   const currentId = q.current
   useEffect(() => { onCurrent?.(currentId) }, [currentId, onCurrent])
   usePublicarSonando(currentId, time, total, () => motor()) // lo que suena, a la vista de la ficha (línea sobre el espectrograma: sonando.ts)
-  useEffect(() => { onUpcoming?.(q.current == null ? [] : upcoming(q, 5)) }, [q, onUpcoming])
+  useAnotarLoQueSuena(q, label, time, total) // para seguir por ahí desde el Inicio la próxima vez (seguirDonde.ts)
   useEffect(() => {
     const a = audio.current
     if (!a || currentId == null) return

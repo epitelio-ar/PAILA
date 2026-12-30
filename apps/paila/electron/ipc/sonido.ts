@@ -11,18 +11,16 @@ import { Hilo } from '@paila/core/hilo'
 import type { NombreOficial } from '@paila/core/nombres-oficiales'
 import type { OficialesJob } from '@paila/core/tidyserver'
 import { cuantosSinConseguir, ENLACE_VENCE_MS, vigente, type EnlaceNapia, type FinLista } from '@paila/core/sockseek/enlace'
-import { aplicarReemplazos, proponerDeLaBandeja } from '@paila/core/sonido-reemplazos'
+import { aplicarReemplazos, mejoresLlegadas, proponerDeLaBandeja, tildarMejores } from '@paila/core/sonido-reemplazos'
 import type { InboxFlow } from '@paila/core/inboxflow'
-import { propuestas } from '@paila/core/propuestas'
 import { pendingAnalysis } from '@paila/core/queue'
 import { peorPrimero } from '@paila/core/peor-primero'
-import { apagados, apagar, claveProp } from '@paila/core/revision-apagados'
 import { fraseCalidad, fraseLlegada, fraseNoEsta, fraseOtraCopia, fraseParaEscuchar, fraseTrucho } from '@paila/shared/frases-calidad'
-import { siguePorMejorar, type DestinoLlegada, type EjemploSonido, type EstadoNapia, type InboxResult, type InboxWatchState, type QueMandar, type ResumenSonido, type WantedItem } from '@paila/shared/types'
+import { siguePorMejorar, type DestinoLlegada, type EjemploSonido, type EstadoNapia, type InboxResult, type InboxWatchState, type MejoresLlegadas, type QueMandar, type ResumenSonido, type WantedItem } from '@paila/shared/types'
 import { artistasDe } from '@paila/core/buscable'
 import { MOTIVOS, partirLista, type MotivoAfuera } from '@paila/core/no-se-manda'
 import { loQueFalta } from '@paila/core/lo-que-falta'
-import { cuentaLlegadas } from '@paila/shared/llegadas'
+import { cuentaLlegadas, parteDe } from '@paila/shared/llegadas'
 import type { GrupoQueFalta } from '@paila/shared/faltan'
 import { abrirNapia } from '../abrirnapia'
 import type { Ctx } from '../context'
@@ -62,8 +60,6 @@ export interface SonidoDeps {
   discosFaltan: () => Promise<GrupoQueFalta[]>
   /** Los resultados de la Bandeja, sin lo ignorado. */
   resultados: () => InboxResult[]
-  /** Cuántos archivos trae «Pasar a tu Música»: los nuevos y los que vienen con su disco. */
-  pasan: (rs: InboxResult[]) => number
   /** Dónde quedó lo que bajó esa lista, por sus archivos (core/llegada-fin.ts). */
   quedo?: (fin: FinLista, carpetaNapia: string | null) => QuedoFin
   /** Dónde queda lo que baja NAPIA, por su carpeta (null: no se sabe cuál es). */
@@ -78,6 +74,14 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
 
   const ejemplo = (i: WantedItem, kbps: Map<number, number | null>): EjemploSonido => ({ key: i.key, fileId: i.fileId, artist: i.artist, title: i.title, grade: i.grade,
     frase: fraseCalidad({ ext: i.ext, kbps: i.fileId != null ? kbps.get(i.fileId) ?? null : null, effKbps: i.effKbps, grade: i.grade, reasons: i.reasons, requests: i.requests, fileId: i.fileId }) })
+  /**
+   * Las copias mejores que llegaron: PAILA propone (quedan en lo que vas a aplicar) y se dice cuáles están tildadas. La misma lista en la
+   * Bandeja y en Sonido.
+   */
+  function mejores(): MejoresLlegadas {
+    try { proponerDeLaBandeja(db, d.flow, d.carpeta()) } catch { /* la Bandeja se está moviendo: la próxima vez */ }
+    return mejoresLlegadas(db, d.flow)
+  }
   async function resumen(): Promise<ResumenSonido> {
     const discos = await d.discosFaltan(), todos = d.wanted()
     // de peor a mejor sonido (el autor, 13/11), sin mirar si ya se había pedido
@@ -86,11 +90,7 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
     const spell = artistasDe(db), partidos = partirLista(mal, spell), muestra = partidos.van.slice(0, EJEMPLOS)
     const ids = muestra.map((i) => i.fileId!)
     const kbps = new Map(ids.map((id) => [id, (db.prepare('SELECT kbps FROM files WHERE id = ?').get(id) as { kbps: number | null } | undefined)?.kbps ?? null]))
-    // PAILA propone: lo que llegó y es mejor queda en lo que vas a aplicar
-    try { proponerDeLaBandeja(db, d.flow, d.carpeta()) } catch { /* la Bandeja se está moviendo: la próxima vez */ }
-    const off = apagados(db)
-    const reps = propuestas(db, 'reemplazo')
-    const res = d.resultados()
+    const mejor = mejores(), res = d.resultados()
     const llegada = (r: InboxResult) => ({ path: r.path, name: r.name, decision: r.decision, frase: fraseLlegada(r), artist: r.artist, title: r.title })
     const b = d.bandeja()
     const afuera = noSeMandan(partidos.afuera)
@@ -101,12 +101,9 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
       porEscuchar: pendingAnalysis(db),
       faltan: { n: faltan.n, van: partirLista([...faltan.anotados, ...faltan.sinAnotar], spell).van.length, ejemplos: faltan.anotados.slice(0, EJEMPLOS).map((i) => ejemplo(i, kbps)) },
       llegaron: {
-        enLista: reps.filter((p) => !p.error && !off.has(claveProp(p.fileId, 'reemplazo'))).length,
-        apagadas: reps.filter((p) => p.error || off.has(claveProp(p.fileId, 'reemplazo'))).length,
-        nuevos: llegadas.nuevos, pasan: llegadas.nuevos ? d.pasan(res) : 0,
+        ...mejor,
+        nuevos: llegadas.nuevos, rutas: res.filter((r) => parteDe(r) === 'nuevos' && !r.yaTenes).map((r) => r.path),
         otros: otros.slice(0, 12).map(llegada), otrosN: otros.length, noSirven: llegadas.noSirven, mirar: llegadas.mirar, conError: llegadas.error,
-        mejores: reps.map((p) => ({ path: p.dato.archivo ?? '', name: path.basename(p.dato.archivo ?? ''), decision: off.has(claveProp(p.fileId, 'reemplazo')) ? 'apagado' : 'reemplazar',
-          frase: p.error ?? p.dato.frase ?? '', artist: null, title: null, fileId: p.fileId, rel: p.rel })),
         revisando: b.queue,
       },
       noSeMandan: afuera,
@@ -133,8 +130,12 @@ export function registerSonido(c: Ctx, d: SonidoDeps) {
     return { count: l.count, bandeja: l.bandeja }
   })
   pedido('sonido:verNapia', () => abrirNapia())
-  // tildar o destildar una copia mejor (sigue en la lista, a la vista; Aplicar la saltea)
-  pedido('sonido:tildar', (_e, fileIds: number[], on: boolean) => { apagar(db, fileIds.map((id) => claveProp(id, 'reemplazo')), !on); return resumen() })
+  pedido('sonido:tildar', (_e, fileIds: number[], on: boolean) => { tildarMejores(db, fileIds, on); return resumen() })
+  // lo mismo para la Bandeja, sin armar el resumen de Sonido entero (en una biblioteca grande es más de un segundo)
+  pedido('bandeja:mejores', () => mejores())
+  pedido('bandeja:tildar', (_e, fileIds: number[], on: boolean) => { tildarMejores(db, fileIds, on); return mejores() })
+  // escuchar lo que llegó, al toque y sin analizarlo (la comparación entera, con su espectrograma, es la ventana de reemplazar)
+  pedido('bandeja:escuchar', (_e, p: string) => c.urlCandidato(p))
 
   return {
     /** Lo que dijo NAPIA (lo llama enlacenapia.ts cada vez que mira): a la pantalla, solo si cambió. */

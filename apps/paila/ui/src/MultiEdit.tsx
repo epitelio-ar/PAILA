@@ -1,7 +1,6 @@
 // Panel de edición de varios temas a la vez: cambiar tags en conjunto y aplicar acciones sobre la selección.
 import { Icon } from './icons'
 import { useState } from 'react'
-import { mejorarConNapia } from './napiaMejorar'
 import { useEffect } from 'react'
 import type { EditableField, PendingChange, SavedAction, TagAction, Track } from '@paila/shared/types'
 import { Aviso, Boton } from '@paila/diseno'
@@ -12,8 +11,6 @@ import { aPatron, type Muestra, type Nombre } from './nombrePiezas'
 import { useAvanzado } from './avanzado'
 
 const T = textos({
-  mejorarNapia: { es: (n: number) => `Buscar mejor copia con NAPIA (${n})`, en: (n: number) => `Look for better copies with NAPIA (${n})` },
-  mejorarNapiaTip: { es: 'Abre NAPIA con estos temas y la nota de cada copia tuya: solo se queda con las claramente mejores. Lo que baje llega a la Bandeja.', en: 'Opens NAPIA with these tracks and the grade of each of your copies: it only keeps clearly better ones. What it downloads reaches the Inbox.' },
   artist: { es: 'Artista', en: 'Artist' },
   albumArtist: { es: 'Artista del álbum', en: 'Album artist' },
   title: { es: 'Título', en: 'Title' },
@@ -23,9 +20,8 @@ const T = textos({
   genre: { es: 'Género', en: 'Genre' },
   propuestos: { es: (k: number) => `${cant(k, 'cambio sumado', 'cambios sumados')} a lo que vas a aplicar. Revisalos antes de apretar Aplicar.`, en: (k: number) => `${cant(k, 'change', 'changes')} added to what you are going to apply. Review them before pressing Apply.` },
   nada: { es: 'No hay nada para cambiar con esa acción.', en: 'Nothing to change with that action.' },
-  seleccionados: { es: (k: number) => cant(k, 'tema seleccionado', 'temas seleccionados'), en: (k: number) => `${cant(k, 'track', 'tracks')} selected` },
-  intro: { es: 'Lo que escribís se aplica a todos. No se escribe nada hasta que apretás Aplicar. Ctrl+clic suma temas, Mayús+clic selecciona un rango.', en: 'What you type is applied to all of them. Nothing is written until you press Apply. Ctrl+click adds tracks, Shift+click selects a range.' },
-  quitar: { es: 'Quitar selección', en: 'Clear selection' },
+  editar: { es: (k: number) => `Editar ${cant(k, 'tema', 'temas')}`, en: (k: number) => `Edit ${cant(k, 'track', 'tracks')}` },
+  intro: { es: 'Lo que escribís se aplica a todos. No se escribe nada hasta que apretás Aplicar.', en: 'What you type is applied to all of them. Nothing is written until you press Apply.' },
   wma: { es: (k: number) => `${cant(k, 'tema .wma se saltea', 'temas .wma se saltean')} acá: sus datos se cambian de a un tema, desde la ficha.`, en: (k: number) => `${cant(k, '.wma track is', '.wma tracks are')} skipped here: change their details one track at a time, in track details.` },
   tags: { es: 'Tags', en: 'Tags' },
   varios: { es: '‹varios›', en: '‹several›' },
@@ -78,11 +74,10 @@ const LABEL = Object.fromEntries(FIELDS.map(([f, l]) => [f, l])) as Record<Edita
 const WMA = ['wma', 'wmv', 'asf']
 
 /** Panel para varios temas seleccionados: campos con ‹varios› y acciones masivas. Todo queda como cambio pendiente. */
-export default function MultiEdit({ tracks, pending, onStage, onAction, onClose }: {
+export default function MultiEdit({ tracks, pending, onStage, onAction }: {
   tracks: Track[]; pending: PendingChange[]
   onStage: (ids: number[], f: EditableField, v: string | null) => void
   onAction: (a: TagAction) => Promise<number>
-  onClose: () => void
 }) {
   const [msg, setMsg] = useState<string | null>(null)
   const [find, setFind] = useState('')
@@ -120,10 +115,8 @@ export default function MultiEdit({ tracks, pending, onStage, onAction, onClose 
 
   return (
     <div className="detail-body">
-      <h3>{T.seleccionados(tracks.length)}</h3>
+      <h3>{T.editar(tracks.length)}</h3>
       <p className="muted small">{T.intro}</p>
-      <button className="link" onClick={onClose}>{T.quitar}</button>
-      <div className="row"><Boton variant="ghost" size="sm" onClick={() => void mejorarConNapia(ids)} title={T.mejorarNapiaTip}>{T.mejorarNapia(tracks.length)}</Boton></div>
       {editable.length < tracks.length && <Aviso>{T.wma(tracks.length - editable.length)}</Aviso>}
 
       <section>

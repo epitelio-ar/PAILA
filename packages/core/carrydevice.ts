@@ -1,4 +1,4 @@
-// "Llevar la música" directo a un celular conectado por cable: lo que PhoneCopier (carry.ts) preparó en una carpeta
+// Pendrive y celular: directo a un celular conectado por cable: lo que PhoneCopier (carry.ts) preparó en una carpeta
 // temporal se pasa al celular de a un archivo, con el puente de Windows (mtp.ts), verificando que llegue entero.
 import fs from 'node:fs'
 import path from 'node:path'

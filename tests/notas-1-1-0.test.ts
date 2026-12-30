@@ -10,8 +10,7 @@ import type { EstadoColeccion, GrupoCuenta, GrupoEstado, ScanStatus } from '@pai
 import { idsDeGrilla, nombreDeGrilla } from '@paila/core/gridrun'
 import { nombreUnidad, unidadesConRekordbox } from '@paila/core/unidades-rekordbox'
 import { avanceAnalisis } from '../apps/paila/ui/src/avanceAnalisis'
-import { alDia, juntarNombres, renglones, siguiente } from '../apps/paila/ui/src/Estado.lista'
-import { elegido, pedidoDe, valorSelect } from '../apps/paila/ui/src/RekordboxPro'
+import { alDia, juntarNombres, renglones } from '../apps/paila/ui/src/Estado.lista'
 import { T as TG } from '../apps/paila/ui/src/grilla.textos'
 import { T as TR } from '../apps/paila/ui/src/TraerRekordbox.textos'
 import { alturaEspectro, rotuloAbajo } from '../apps/paila/ui/src/Detail'
@@ -22,28 +21,6 @@ afterAll(() => ponerIdioma('es'))
 const ROOT = path.join(__dirname, '..')
 const leer = (f: string) => fs.readFileSync(path.join(ROOT, f), 'utf8')
 const ui = (f: string) => leer(`apps/paila/ui/src/${f}`)
-
-describe('1. la oreja del Inicio se ve entera al abrir', () => {
-  const css = leer('apps/paila/ui/src/styles/marco.css')
-  const home = ui('Home.tsx')
-  it('el estado va adentro de la fila de arriba, antes que la oreja (sigue primero, con su botón)', () => {
-    expect(home).toMatch(/<div className=\{`inicio-arriba\$\{total > 0 && estado \? ' con-estado' : ''\}`\}>\s*\{total > 0 && estado && <Estado /)
-    expect(home.indexOf('<Estado ')).toBeLessThan(home.indexOf('<section className="heroe">'))
-    // ya no hay un estado suelto arriba que empuje la oreja hacia abajo
-    expect(home.match(/<Estado /g)).toHaveLength(1)
-  })
-  it('desde una notebook (1093 px a 125 %) la oreja va a la derecha del estado, arriba, sin achicar el estado de más', () => {
-    const bloque = /@media \(min-width: (\d+)px\) \{([\s\S]*?)\n\}/.exec(css.slice(css.indexOf('.inicio-arriba.con-estado') - 400))
-    expect(bloque).not.toBeNull()
-    expect(Number(bloque![1])).toBeLessThanOrEqual(1093)
-    expect(bloque![2]).toContain('grid-template-areas: "estado heroe" "seguir heroe"')
-    expect(bloque![2]).toMatch(/\.inicio-arriba\.con-estado > \.heroe \{ grid-area: heroe;/)
-    // la calidad es compacta (orden del Inicio, 14/12): la oreja chica con alto fijo (entra entera desde el primer dibujo) al lado del título
-    expect(css).toMatch(/\.inicio-arriba\.con-estado \.heroe-oreja img \{[^}]*height: 84px;[^}]*max-height: 84px/)
-    // el botón de abajo de la oreja se parte en renglones en vez de salirse (en la notebook la ventana se corría de costado)
-    expect(css).toMatch(/\.inicio-arriba\.con-estado \.heroe-botones \.btn \{[^}]*white-space: normal/)
-  })
-})
 
 describe('2. la grilla de un tema, un disco o lo seleccionado, sin armar playlist', () => {
   it('los temas sueltos llegan tal cual (sin repetidos) y la tanda lleva su nombre', () => {
@@ -56,39 +33,25 @@ describe('2. la grilla de un tema, un disco o lo seleccionado, sin armar playlis
     expect(nombreDeGrilla(null, 'tu Música', () => null)).toBeNull()
     expect(nombreDeGrilla(4, 'tu Música', () => 'pop')).toBe('pop')
   })
-  it('el selector de Grilla y cues muestra los temas que llegaron y se puede volver a ellos', () => {
-    const sueltos = { ids: [1, 2], nombre: 'el disco Fuerza natural' }
-    expect(valorSelect(sueltos)).toBe('sueltos')
-    expect(elegido('sueltos', sueltos)).toBe(sueltos)
-    expect(elegido('12', sueltos)).toBe(12)
-    expect(elegido('todo', null)).toBe('todo')
-    expect(pedidoDe('todo')).toBeNull()
-    expect(pedidoDe(sueltos)).toBe(sueltos)
-    const rp = ui('RekordboxPro.tsx')
-    expect(rp).toContain('{sueltos && <option value={SUELTOS}>{sueltos.nombre} ({n(sueltos.ids.length)})</option>}')
-    expect(rp).toContain('window.paila.gridRun(pedidoDe(target), force, theirs)')
-  })
   it('la ficha y Escuchando calculan la de su tema ahí mismo; «las que faltan» dice que abre otra pantalla', () => {
     const g = ui('grilla.tsx')
-    expect(g).toMatch(/\{T\.faltaFicha\}<div className="grilla-calcular"><CalcularEste id=\{id\} nombre=\{nombre\} \/> <CalcularFaltan \/><\/div>/)
-    expect(g).toContain('{T.sinGrillaTema} <CalcularEste id={id} nombre={nombre} /> <CalcularFaltan />')
+    expect(g).toMatch(/\{T\.faltaFicha\}<div className="grilla-analizar"><AnalizarEste id=\{id\} nombre=\{nombre\} \/> <AnalizarFaltan \/><\/div>/)
+    expect(g).toContain('{T.sinGrillaTema} <AnalizarEste id={id} nombre={nombre} /> <AnalizarFaltan />')
     expect(g).toContain('window.paila.gridRun(grillaDeUnTema(id, nombre), false, false)')
     expect(ui('Detail.tsx')).toContain('<FichaGrilla id={t.id} nombre={t.title ?? undefined} />')
     enCadaIdioma(() => {
-      // calcula: sin puntos suspensivos; abre Programas de DJ antes de calcular: con puntos suspensivos
-      expect(TG.calcularEste).not.toMatch(/…$/)
-      expect(TG.calcularFaltan).toMatch(/…$/)
+      // analiza ahí: sin puntos suspensivos; abre Grilla antes de analizar: con puntos suspensivos
+      expect(TG.analizarEste).not.toMatch(/…$/)
+      expect(TG.analizarFaltan).toMatch(/…$/)
     })
-    expect(TG.calcularEste).toBe('Calcular la de este tema')
+    expect(TG.analizarEste).toBe('Analizar la de este tema')
   })
   it('el clic derecho de Tu música ofrece la grilla de lo seleccionado y la del disco (con la vista de DJ)', () => {
     const menu = ui('MenuTema.tsx')
-    expect(menu).toContain('{djTools && <button role="menuitem" title={A.grillaTip} onClick={hacer(() => irACalcularGrillaDe(ids, nombreElegidos(ids, tema ? { id: tema.id, titulo: tema.title } : undefined)))}>')
-    expect(menu).toContain('{djTools && uno && tema && disco && <button role="menuitem" title={A.grillaDiscoTip} onClick={hacer(() => void grillaDelDisco({ id: tema.id, titulo: tema.title, disco }))}>')
+    expect(menu).toContain('{djTools && desde !== \'barra\' && <button role="menuitem" title={A.grillaTip} onClick={hacer(() => void analizarGrilla({ ids, nombre: nombreElegidos(ids, tema ? { id: tema.id, titulo: tema.title } : undefined) }))}>')
+    expect(menu).toContain('{djTools && uno && tema && disco && <button role="menuitem" title={A.grillaTip} onClick={hacer(() => void grillaDelDisco({ id: tema.id, titulo: tema.title, disco }))}>')
     expect(ui('temaAcciones.tsx')).toContain('const ids = await window.paila.playerAlbum(tema.id)')
     expect(ui('TrackTable.tsx')).toContain("abrirMenuTema({ x: e.clientX, y: e.clientY, ids: dragIds(t.id), desde: 'tabla', de: e.currentTarget })")
-    // Programas de DJ toma el pedido (los temas sueltos o la colección Música) al abrirse o si ya estaba abierta
-    expect(ui('RekordboxPro.tsx')).toContain('useState<Elegible>(() => tomarPedidoGrilla() ?? lists[0]?.id ?? \'todo\')')
   })
 })
 
@@ -127,21 +90,21 @@ describe('3. ningún «listo» con trabajo pendiente en «Cómo está tu colecci
     // lo dejado como está se sigue diciendo
     expect(renglones(estado({ tapas: g(0, { dejados: 2 }) }), { grupos: { tapas: 'buscando tapas…' } }).find((x) => x.clave === 'tapas')!.texto).toBe('buscando tapas… · 2 dejados como están')
   })
-  it('«Está todo al día» solo sin nada andando ni contándose; el botón «Seguir» no cambia', () => {
+  it('«Está todo al día» solo sin nada andando ni contándose', () => {
     expect(alDia(renglones(estado({}, { escuchados: 3111 })))).toBe(true)
     expect(alDia(renglones(estado(), { analizando: va(15, 16) }))).toBe(false)
     expect(alDia(renglones(estado(), { grupos: { tapas: 'buscando tapas…' } }))).toBe(false)
     expect(alDia(renglones(estado({ tapas: g(null, { espera: 'calculando' }) })))).toBe(false)
-    expect(siguiente(renglones(estado({ carpetas: g(24) }), { analizando: va(15, 16) }))!.clave).toBe('carpetas')
-    expect(ui('Estado.tsx')).toContain('{!sig && alDia(lista) && <div className="estado-pie">')
+    expect(alDia(renglones(estado({ carpetas: g(24) })))).toBe(false)
+    expect(ui('Estado.tsx')).toContain('{alDia(lista) && <div className="estado-pie">')
   })
-  it('se arma con la tira de arriba y los trabajos en curso, igual para el Inicio y para la columna de Arreglar', () => {
+  it('se arma con la tira de arriba y los trabajos en curso', () => {
     const e = ui('hooks/useTrabajando.ts')
     expect(e).toContain('analizando: avanceAnalisis(scan)')
-    for (const f of ['Estado.tsx', 'ColumnaArreglar.tsx']) expect(ui(f)).toContain('useTrabajando(scan)')
-    expect(ui('App.tsx')).toMatch(/<ColumnaArreglar [^>]*scan=\{s\} /)
+    expect(ui('Estado.tsx')).toContain('useTrabajando(scan)')
+    expect(ui('App.tsx')).toMatch(/<ArreglarPagina [^>]*scan=\{s\} /)
     for (const k of ['covers', 'names', 'mb', 'dups', 'apply', 'inbox']) expect(e).toContain(`useJob('${k}')`)
-    expect(ui('Home.tsx')).toMatch(/<Estado [^>]*scan=\{scan\} \/>/)
+    expect(ui('ComoEsta.tsx')).toMatch(/<Estado [^>]*scan=\{scan\} /)
   })
   it('lo que se dice mientras está en los dos idiomas', () => {
     ponerIdioma('en')

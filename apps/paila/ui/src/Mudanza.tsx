@@ -165,11 +165,11 @@ function Traer({ abierto, onClose }: { abierto: MudanzaAbierto; onClose: () => v
 }
 
 /** El botón "Traer de otra compu" con su ventana (en Configuración y en la bienvenida). */
-export function TraerDeOtraCompu({ bienvenida = false, variant = 'ghost' }: { bienvenida?: boolean; variant?: 'primary' | 'ghost' }) {
+export function TraerDeOtraCompu({ bienvenida = false, variant = 'ghost', texto }: { bienvenida?: boolean; variant?: 'primary' | 'ghost'; /** En la primera pantalla: el botón grande, con su texto. */ texto?: string }) {
   const [abierto, setAbierto] = useState<MudanzaAbierto | null>(null)
   const abrir = async () => { try { const a = await window.paila.mudanzaAbrir(); if (a) setAbierto(a) } catch (e) { toast(clean(e), 'error') } }
   return (<>
-    <Boton size="sm" variant={variant} onClick={abrir} title={T.traerTip}>{bienvenida ? T.bienvenida : T.traer}</Boton>
+    <Boton size={texto ? 'lg' : 'sm'} variant={variant} onClick={abrir} title={T.traerTip}>{texto ?? (bienvenida ? T.bienvenida : T.traer)}</Boton>
     {abierto && <Traer abierto={abierto} onClose={() => setAbierto(null)} />}
   </>)
 }

@@ -1,6 +1,6 @@
 // Arma una carpeta de datos de prueba (temas sintéticos, nunca la Música de verdad) para mirar las pantallas del respaldo
 // liviano (capturas en docs/pruebas/respaldo-liviano-2026-10-24): una tanda con su respaldo, otra cuyo respaldo está en la
-// papelera, un respaldo de copias completas de hace 40 días ("Borrar respaldos viejos", la tarjeta Para hacer) y dos temas en la
+// papelera, un respaldo de copias completas de hace 40 días ("Borrar respaldos viejos", el renglón de Espacio) y dos temas en la
 // papelera. Después: npm run build y npm run captura -- "Papelera" --datos <carpeta>.
 //   node scripts/run-ts.mjs scripts/respaldo-pantallas.ts <carpeta>
 import { execFileSync } from 'node:child_process'

@@ -19,11 +19,9 @@ describe('P1: las franjas de arriba no se comen la pantalla', () => {
     expect(loUltimoFresco({ at: new Date(ahora - LO_ULTIMO_MS - 1).toISOString() }, ahora)).toBe(false)
     expect(loUltimoFresco(null, ahora)).toBe(false)
   })
-  it('«Ordenar propone…» no sale en ninguna parte de Arreglar: ahí el botón está al pie de la columna y es un número al lado de «Ordenar todo»', () => {
+  it('«Ordenar propone…» no sale en ninguna parte de Arreglar: ahí lo dice la pantalla, con su número', () => {
     expect(ui('App.tsx')).toMatch(/enArreglar = solapaDe\(page\) === 'arreglar'/)
-    expect(ui('App.tsx')).toMatch(/sinPropone=\{enArreglar\} hayBoton=\{enArreglar\}/)
-    expect(ui('ColumnaArreglar.tsx')).toMatch(/onClick=\{verCambios\}/)
-    expect(ui('ColumnaArreglar.tsx')).toMatch(/p\.page === 'ordenar' && propone > 0 \?/)
+    expect(ui('App.tsx')).toMatch(/sinPropone=\{enArreglar\}/)
   })
 })
 
@@ -68,12 +66,13 @@ describe('P6 y P7: el costado', () => {
   it('no repite las solapas de arriba: ni Inicio, ni Bandeja, ni Arreglar', () => {
     expect(sinComentarios(ui('Sidebar.tsx'))).not.toMatch(/SOLAPAS|'home'|'inbox'|'ordenar'/)
   })
-  it('Llevar: los destinos (y Otra compu) son renglones de su columna, sin pestañas adentro de la pantalla', () => {
-    const c = sinComentarios(ui('Carry.tsx'))
-    expect(c).not.toMatch(/<Pestanas/)
-    expect(c).not.toMatch(/cfg-mudanza/)
-    expect(ui('App.tsx')).toMatch(/page === 'carry' \? <ColumnaLlevar /)
-    expect(ui('ColumnaLlevar.tsx')).toMatch(/irASeccion\('cfg-mudanza'/)
+  it('las mudanzas (D249): el servidor casero está en Arreglar, usar las playlists en otro programa en Playlists, y pasar a otra compu en Configuración', () => {
+    expect(ui('marco.ts')).toMatch(/TAMBIEN[^\n]*'servidor'/)
+    expect(ui('App.tsx')).toContain('servidor: () => <Servidor onGo={setPage} />')
+    expect(ui('PlaylistsPage.tsx')).toMatch(/<UsarEnOtro lists=/)
+    expect(ui('cfg-categorias.ts')).toContain("id: 'cfg-mudanza'")
+    const c = sinComentarios(ui('PendriveCelular.tsx')) + sinComentarios(ui('CopiaOpciones.tsx'))
+    expect(c).not.toMatch(/cfg-mudanza|carryM3u|Servidor/)
   })
 })
 
@@ -128,7 +127,6 @@ describe('detalles de las capturas de la tanda 3 (14/12)', () => {
   })
   it('sin música: el Inicio ofrece por dónde empezar no pide elegir «de abajo»', () => {
     expect(ui('App.tsx')).not.toMatch(/bibliotecaPeso/) // ya no hay renglón de abajo
-    expect(ui('Home.tsx')).toMatch(/<SalidasSinMusica/)
-    expect(ui('Home.tsx')).toMatch(/\{playingId != null && <SeguirEscuchando/)
+    expect(ui('InicioVacio.tsx')).toMatch(/<SalidasSinMusica/)
   })
 })

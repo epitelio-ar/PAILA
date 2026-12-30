@@ -3,8 +3,23 @@
 What changed in each version, in a few words. The newest is at the top. PAILA shows the one for the version you have in Settings → Updates → What's new.
 
 <!-- The English version of docs/NOVEDADES.md: every version needs its entry in both files, with the same "## X.Y.Z · day/month/year: title"
-     header (the date stays day/month/year). Simple points: short sentences that say what changed and what it's for, no jargon
+     header (the date stays day/month/year). The title is what the new-version notice shows: up to three short things, separated by commas. Simple points: short sentences that say what changed and what it's for, no jargon
      and no bold. Leave out what changes nothing for the person using PAILA. npm run version:subir checks both. -->
+
+## 1.4.0 · 29/12/2026: Home for listening, Fix in parts and a new Inbox
+
+- Home is for listening: the last thing you played, what arrived, your albums and your playlists.
+- Fix suggests one thing at a time. Below it you choose whether it's duplicates, bad sound, names or folders that bother you, and each part is applied on its own.
+- The Inbox shows what's new first. You can listen to your copy and the one that arrived, and choose which one to keep. With an album, you choose track by track.
+- If you keep a loose copy instead of the one from an album, it takes its folder and any data it's missing.
+- An album moves whole or waits whole.
+- PAILA tells you if a playlist file in your folders is going to stop finding tracks.
+- What you untick stays unticked when you apply.
+- After you undo, duplicates show up again.
+- The beat grid is on the side, and you can analyze it from Tracks, an album or a playlist.
+- "USB stick and phone" replaces "Take your music along": you choose tracks and it copies them.
+- The trash and old backups are emptied from Fix, in Space.
+- When you start, PAILA looks for your music on its own.
 
 ## 1.3.0 · 27/12/2026: a new menu, your albums and artists at hand, and more careful Duplicates
 

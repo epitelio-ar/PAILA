@@ -79,18 +79,15 @@ describe('lo que encontró el recorrido automático del 11/12', () => {
     expect(ui('DiscoAnioPista.tsx')).toContain('st?.pending === 0 ? T.nadaPorBuscar :')
     expect(ui('OfficialNames.tsx')).toContain('st && left === 0 ? T.nadaPorBuscar :')
     expect(ui('AlbumsComplete.tsx')).toMatch(/\(job\?\.running \|\| pending > 0\) && <Boton/)
-    const guardar = /guardarN: \{ es: \(k: number\) => \(k \? `[^`]+` : '([^']+)'\)/.exec(ui('Carry.tsx'))
+    const guardar = /guardarN: \{ es: \(k: number\) => \(k \? `[^`]+` : '([^']+)'\)/.exec(ui('UsarEnOtro.tsx'))
     expect(guardar?.[1]).toBe('Guardar playlists…')
-    expect(ui('Carry.tsx')).toContain('{chosen.size === 0 ? T.tildaUna : T.elegidas(chosen.size)}')
+    expect(ui('UsarEnOtro.tsx')).toContain('{chosen.size === 0 ? T.tildaUna : T.elegidas(chosen.size)}')
   })
   it('la manito es solo de los encabezados de la tabla que ordenan: la celda vacía de las tapas no la tiene', () => {
     expect(leer('apps/paila/ui/src/styles/table.css')).toMatch(/\.th:not\(button\) \{ cursor: default; \}/)
     expect(ui('TrackTable.tsx')).toContain('{tapas && <div className="th" />}')
   })
-  it('en la notebook: el paso que sigue del Inicio va en la cabecera, y no se cortan rótulos ni frases de PAILA', () => {
-    const estado = ui('Estado.tsx')
-    expect(estado).toMatch(/head=\{<>[\s\S]*\{sig && <span className="push-right"><Boton size="sm" onClick=\{\(\) => ir\(sig\)\}>\{T\.seguir\(sig\.titulo\)\}<\/Boton><\/span>\}/)
-    expect(estado.match(/T\.seguir\(/g)).toHaveLength(1)
+  it('en la notebook no se cortan rótulos ni frases de PAILA', () => {
     // «NOTA ⓘ» entra en su columna (Tu música) y «NOTA» y «DURACIÓN» en la tabla de Duplicados con la ventana angosta
     expect(ui('columnasTabla.tsx')).toContain("key: 'grade', label: T.nota, width: '66px'")
     const listas = leer('apps/paila/ui/src/styles/listas.css')

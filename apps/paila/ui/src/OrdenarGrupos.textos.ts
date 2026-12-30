@@ -19,6 +19,7 @@ export const T = textos({
   // con las dos cosas, cuántos de cada una: las mismas palabras que Carpetas y el Inicio
   movPartes: { es: (m: number, r: number) => `${num(m)} a otra carpeta y ${num(r)} solo ${r === 1 ? 'cambia' : 'cambian'} de nombre, según cómo van a quedar los nombres.`, en: (m: number, r: number) => `${num(m)} to another folder and ${num(r)} only ${r === 1 ? 'gets' : 'get'} a new name, based on how the names will end up.` },
   movTip: { es: 'Se calcula sobre cómo van a quedar los nombres: si destildás un cambio de nombre, su carpeta se recalcula sola.', en: 'It is worked out from how the names will end up: if you untick a name change, its folder is recalculated on its own.' },
+  movHereda: { es: 'Elegiste no tocar tus carpetas: solo se mueve la copia que toma el lugar de la que va a la papelera.', en: 'You chose not to touch your folders: only the copy that takes the place of the one going to the trash moves.' },
   movNoTocar: { es: 'Elegiste no tocar tus carpetas: nada se mueve.', en: 'You chose not to touch your folders: nothing moves.' },
   carpetaPrincipal: { es: (c: string) => `Carpeta principal: ${c}`, en: (c: string) => `Main folder: ${c}` },
   tuMusica: { es: 'tu música, directo', en: 'your music, directly' },

@@ -99,5 +99,7 @@ export const T = textos({
     en: (name: string, mezcla: string, otros: string) => `It sounds like «${name}». ${mezcla}. Listen to them before you replace it.${otros ? ` ${otros}` : ''}`,
   },
   seParece: { es: (name: string) => `Se parece a «${name}»: escuchalo antes de hacer nada.`, en: (name: string) => `It looks like «${name}»: listen to it before you do anything.` },
+  quedoAca: { es: 'Se reemplazó bien. El archivo que llegó no se pudo mover (¿está abierto en otro programa?): queda en su carpeta y no se vuelve a ofrecer.', en: "It was replaced fine. The file that arrived couldn't be moved (is it open in another program?): it stays in its folder and won't be offered again." },
+  zipQuedo: { es: (m: string) => `Los temas quedaron bien, pero un ZIP ya usado sigue en la Bandeja: ${m}`, en: (m: string) => `The tracks are fine, but a ZIP that was already used is still in the Inbox: ${m}` },
   cambio: { es: 'Cambió desde la vista previa: revisalo de nuevo', en: 'It changed since the preview: check it again' },
 })

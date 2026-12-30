@@ -239,7 +239,7 @@ export async function findDuplicates(
   const toItem = (r: Row): DupItem => ({
     id: r.id, rel: r.rel, ext: r.ext, size: r.size, kbps: r.kbps, duration: r.duration, grade: r.grade, kind: r.kind,
     tagged: !!(r.artist && r.title), artist: r.artist, title: r.title, playlists: playlists(r.id), inAlbum: parte(r.id) === 'si',
-    clipEvents: r.clipEvents, lufs: r.lufs, cutoff: r.cutoff, encoder: r.encoder, sampleRate: r.sampleRate,
+    clipEvents: r.clipEvents, lufs: r.lufs, cutoff: r.cutoff, encoder: r.encoder, sampleRate: r.sampleRate, canales: claseCanales(r.channels, r.corr),
     // un FLAC con la suma mal (core/flac-suma.ts) está dañado por dentro, y a uno cortado le falta un pedazo: pierden igual que uno con huecos
     gaps: /,(gaps|flac_suma|cortado),/.test(',' + (r.flags ?? '') + ','),
   })

@@ -17,15 +17,15 @@ export const T = textos({
     en: (m: string, recta: boolean, fecha: string | null) => `${m === 'rekordbox' ? 'Brought from Rekordbox' : m === 'serato' ? 'Brought from Serato' : 'Made by PAILA'}${fecha ? ` on ${fecha}` : ''} (${recta ? 'straight' : 'variable'})`,
   },
   faltaFicha: { es: 'Falta: este tema todavía no tiene grilla.', en: 'Missing: this track has no beat grid yet.' },
-  // los puntos suspensivos: abre Programas de DJ y ahí, antes de arrancar, dice cuánto tarda (no calcula al apretarlo)
-  calcularFaltan: { es: 'Calcular las que faltan…', en: 'Calculate the missing ones…' },
-  calcularFaltanTip: { es: 'Va a Herramientas → Grilla y cues, con los temas de tu Música que no tienen grilla. Antes de arrancar dice cuánto tarda.', en: 'Goes to Tools → Beat grid and cues, with the tracks in your Music that have no beat grid. It tells you how long it takes before starting.' },
-  // la de un solo tema se calcula ahí mismo, sin armar playlist (nota del autor en la 1.1.0, 14/12)
-  calcularEste: { es: 'Calcular la de este tema', en: 'Calculate this track\'s grid' },
-  calcularEsteTip: { es: 'Calcula ahora la grilla y los cues sugeridos de este tema solo (unos segundos). Mientras tanto el análisis se pausa.', en: 'Works out the beat grid and suggested cues for this track only, right now (a few seconds). Meanwhile the analysis pauses.' },
-  muyCorto: { es: 'Dura menos de 20 segundos: es muy corto para calcularle la grilla.', en: 'It lasts under 20 seconds: too short to work out its beat grid.' },
-  calculandoEste: { es: 'Calculando…', en: 'Calculating…' },
-  otraTanda: { es: 'Ya se está calculando otra tanda de grillas: cuando termine, se puede calcular esta.', en: 'Another batch of beat grids is being worked out: once it finishes, this one can be calculated.' },
+  // los puntos suspensivos: abre Grilla, con los que faltan para elegir (no analiza al apretarlo)
+  analizarFaltan: { es: 'Analizar las que faltan…', en: 'Analyze the missing ones…' },
+  analizarFaltanTip: { es: 'Abre Grilla con los temas de tu música que no la tienen, para elegir cuáles.', en: 'Opens Beat grid with the tracks in your music that have none, to choose which ones.' },
+  // la de un solo tema se analiza ahí mismo, sin armar playlist (nota del autor en la 1.1.0, 14/12)
+  analizarEste: { es: 'Analizar la de este tema', en: 'Analyze this track\'s grid' },
+  analizarEsteTip: { es: 'Analiza ahora la grilla y los cues sugeridos de este tema solo (unos segundos). Mientras tanto el análisis de calidad espera.', en: 'Analyzes the beat grid and suggested cues of this track only, right now (a few seconds). Meanwhile the quality analysis waits.' },
+  muyCorto: { es: 'Dura menos de 20 segundos: es muy corto para analizarle la grilla.', en: 'It lasts under 20 seconds: too short to analyze its beat grid.' },
+  analizandoEste: { es: 'Analizando…', en: 'Analyzing…' },
+  otraTanda: { es: 'Ya se está analizando otra tanda de grillas: cuando termine, se puede analizar esta.', en: 'Another batch of beat grids is being analyzed: once it finishes, this one can be too.' },
   esteTema: { es: 'este tema', en: 'this track' },
   ahora: { es: (bpm: string) => `ahora ${bpm} BPM`, en: (bpm: string) => `now ${bpm} BPM` },
   ahoraTip: {
@@ -47,7 +47,7 @@ export const T = textos({
       golpes: `Se ve esta porque cae en el golpe más veces que la de ${otra}.`,
       iguales: `Las dos coinciden: se ve la de siempre.`,
       dudoso: `Las dos caen parecido, o el tema tiene poco bombo para saber cuál es mejor: se ve la de siempre.`,
-    } as Record<string, string>)[motivo] ?? `Todavía no se compararon. Se comparan solas cuando PAILA calcula la grilla con «Escuchar también los que tienen grilla de Rekordbox o Serato» tildado (Herramientas → Grilla y cues).`,
+    } as Record<string, string>)[motivo] ?? `Todavía no se compararon. Se comparan solas cuando PAILA analiza la grilla con «También los que tienen grilla de Rekordbox o Serato» tildado (en Grilla, el botón «⋯»).`,
     en: (motivo: string, otra: string, ms: number | null) => ({
       contratiempo: `This one is shown because ${otra}'s falls on the offbeat: the kick hits between its lines, not on them.`,
       'se-mueve': `This one is shown because the tempo of the track drifts (played without a click track) and ${otra}'s is fixed: it slowly slips off the beat.`,
@@ -56,7 +56,7 @@ export const T = textos({
       golpes: `This one is shown because it lands on the beat more often than ${otra}'s.`,
       iguales: `Both match: the usual one is shown.`,
       dudoso: `Both land about the same, or the track has too little kick drum to tell which is better: the usual one is shown.`,
-    } as Record<string, string>)[motivo] ?? `They haven't been compared yet. They are compared on their own when PAILA calculates the grid with "Also listen to the ones that have a Rekordbox or Serato grid" ticked (Tools → Beat grid and cues).`,
+    } as Record<string, string>)[motivo] ?? `They haven't been compared yet. They are compared on their own when PAILA analyzes the grid with "Also the ones that have a Rekordbox or Serato grid" ticked (in Beat grid, the "⋯" button).`,
   },
   cifras: {
     es: (usada: number, otra: number, nombre: string) => `De las líneas del 1 de cada compás, el ${usada} % cae en el golpe con esta y el ${otra} % con la de ${nombre}.`,
@@ -90,8 +90,8 @@ export const T = textos({
   // Tu música e Inicio
   sinGrillaL: { es: 'Sin grilla', en: 'No beat grid' },
   sinGrillaH: {
-    es: 'Temas sin grilla (las marcas de cada golpe para los programas de DJ). Se calculan en Herramientas → Grilla y cues; quedan guardadas en PAILA y viajan al exportar. Algunos temas no tienen un pulso parejo (algo hablado, sin batería) y se quedan sin grilla.',
-    en: 'Tracks with no beat grid (the marks on each beat for DJ software). They are calculated in Tools → Beat grid and cues; they stay in PAILA and travel when you export. Some tracks have no steady beat (spoken word, no drums) and stay without one.',
+    es: 'Temas sin grilla (las marcas de cada golpe para los programas de DJ). Se analizan en Grilla; quedan guardadas en PAILA y viajan al exportar. Algunos temas no tienen un pulso parejo (algo hablado, sin batería) y se quedan sin grilla.',
+    en: 'Tracks with no beat grid (the marks on each beat for DJ software). They are analyzed in Beat grid; they stay in PAILA and travel when you export. Some tracks have no steady beat (spoken word, no drums) and stay without one.',
   },
-  calcularGrilla: { es: 'Calcular la grilla', en: 'Calculate the grid' },
+  analizarGrilla: { es: 'Analizar la grilla', en: 'Analyze the grid' },
 })

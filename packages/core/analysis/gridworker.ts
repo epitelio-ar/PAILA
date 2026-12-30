@@ -1,4 +1,4 @@
-// Proceso de la grilla (Fase F): lee el audio, calcula la grilla y las frases de un tema por vez, sin trabar el proceso
+// Proceso de la grilla (Fase F): lee el audio, analiza la grilla y las frases de un tema por vez, sin trabar el proceso
 // principal. Con Beat This! en el procesador carga el modelo acá; con la placa de video le pasa cada pedazo al proceso
 // principal (que lo corre en una ventana oculta, apps/paila/electron/beatgpu.ts) y espera la respuesta. En la app es un
 // proceso de Electron aparte (apps/paila/electron/gridengine.ts): un mix de 77 minutos llena más de 1 GB de audio, y como

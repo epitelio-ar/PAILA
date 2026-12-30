@@ -11,7 +11,7 @@ import { ConfirmarBoton, Resultado, type ComoDeshacer, type ResultadoTanda } fro
 import { papeleraCambio } from './papelera'
 import { useAlCambiarCambios } from './hooks/useChanges'
 import HistoryVolver from './HistoryVolver'
-import { AvisoCadena, X, botonCadena, deshacerVarias, extraResultado, preguntaCadena } from './historialCadena'
+import { AvisoCadena, X, botonCadena, deshacerVarias, extraResultado, preguntaCadena, quedanDespues } from './historialCadena'
 import { borradosAlDeshacer, soloBorrados } from './noVuelven'
 import { TemaFicha } from './ficha'
 import { T } from './History.textos'
@@ -41,16 +41,22 @@ const KIND: Record<HistoryKind, { label: string; pill: string; help: string }> =
   copia: { get label() { return T.k_copia }, pill: 'pill-accent', get help() { return T.k_copiaAyuda } },
 }
 
-/** Filtros de arriba: cada uno junta uno o más tipos. */
+/** Filtros de arriba: cada uno junta uno o más tipos. Un Aplicar va en los de sus partes (lo que de verdad tuvo), no en todos. */
 const FILTERS: { key: string; label: string; kinds: HistoryKind[] | null; tip?: string }[] = [
   { key: 'all', get label() { return T.fTodo }, kinds: null },
-  { key: 'tags', get label() { return T.fTags }, kinds: ['aplicar', 'tags'] },
-  { key: 'moves', get label() { return T.fCarpetas }, kinds: ['aplicar', 'organizar', 'bandeja', 'comprimido', 'separar', 'carpetas'] },
-  { key: 'trash', get label() { return T.fPapelera }, get tip() { return T.fPapeleraTip }, kinds: ['aplicar', 'papelera', 'limpieza', 'comprimido-papelera', 'vaciado'] },
+  { key: 'tags', get label() { return T.fTags }, kinds: ['tags'] },
+  { key: 'moves', get label() { return T.fCarpetas }, kinds: ['organizar', 'bandeja', 'comprimido', 'separar', 'carpetas'] },
+  { key: 'trash', get label() { return T.fPapelera }, get tip() { return T.fPapeleraTip }, kinds: ['papelera', 'limpieza', 'comprimido-papelera', 'vaciado'] },
   { key: 'rep', get label() { return T.fReemp }, get tip() { return T.fReempTip }, kinds: ['reemplazo', 'conversion', 'recorte'] },
   // «Copias afuera» era la séptima pestaña y en una notebook partía la fila en dos: va con las playlists, que es lo que se copia (D193)
   { key: 'pl', get label() { return T.fPlaylists }, get tip() { return T.fPlaylistsTip }, kinds: ['playlist', 'pedido', 'traidas', 'listas', 'juntadas', 'copia'] },
 ]
+
+/** ¿Esta tanda va en ese filtro? Exportada para los tests. */
+export const vaEn = (e: Pick<HistoryEntry, 'kind' | 'partes'>, filtro: string): boolean => {
+  const kinds = FILTERS.find((f) => f.key === filtro)?.kinds
+  return !kinds || kinds.includes(e.kind) || (e.kind === 'aplicar' && (e.partes ?? []).some((p) => kinds.includes(p.kind)))
+}
 
 const undoLabel = (k: HistoryKind) => (k === 'papelera' || k === 'limpieza' || k === 'comprimido-papelera' ? T.restaurar : T.deshacer)
 /** Adónde va lo que se saca al deshacer: lo que el deshacer deja en la papelera de PAILA (el archivo nuevo, lo sacado de un comprimido). */
@@ -100,10 +106,7 @@ export default function History({ onChanged }: { onChanged: () => void }) {
   }
 
   const keyOf = (e: HistoryEntry) => `${e.kind}:${e.id}`
-  const shown = useMemo(() => {
-    const kinds = FILTERS.find((f) => f.key === filter)?.kinds
-    return (list ?? []).filter((e) => !kinds || kinds.includes(e.kind))
-  }, [list, filter])
+  const shown = useMemo(() => (list ?? []).filter((e) => vaEn(e, filter)), [list, filter])
   const days = useMemo(() => {
     const m = new Map<string, HistoryEntry[]>()
     for (const e of shown) { const d = dayOf(e.at); m.set(d, [...(m.get(d) ?? []), e]) }
@@ -158,7 +161,8 @@ export default function History({ onChanged }: { onChanged: () => void }) {
   return (
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<Rico texto={T.ayuda} />} />
-      <Pestanas items={FILTERS.map((f) => ({ key: f.key, label: f.label, title: f.tip, count: list ? n(f.kinds ? list.filter((e) => f.kinds!.includes(e.kind)).length : list.length) : undefined }))} value={filter} onChange={setFilter} />
+      <Pestanas items={FILTERS.map((f) => ({ key: f.key, label: f.label, title: f.tip, count: list ? n(list.filter((e) => vaEn(e, f.key)).length) : undefined }))} value={filter} onChange={setFilter} />
+      {shown.length > 0 && <p className="muted small hist-cuenta">{T.cuentan(shown.length, shown.filter((e) => e.undone).length)}</p>}
       {msg && <Aviso>{msg}</Aviso>}
       {res && <Resultado r={res} />}
       {elegidas.size > 0 && (
@@ -181,10 +185,11 @@ export default function History({ onChanged }: { onChanged: () => void }) {
               <div key={k} className={`box ${e.undone ? 'skipped' : ''}`}>
                 <div className="box-head clicable" title={open === k ? T.ocultar : T.ver} {...conTeclado(() => toggle(e))} onClick={(ev) => { if (!(ev.target as HTMLElement).closest('button, a, input, .confirmar')) toggle(e) }}>
                   {!e.undone && e.canUndo && <input type="checkbox" checked={elegidas.has(k)} disabled={busy} title={T.elegirTip} aria-label={T.elegirTip} onChange={(ev) => elegir(e, ev.target.checked)} />}
-                  <span className={`pill ${KIND[e.kind].pill}`} style={{ marginLeft: 0 }} title={KIND[e.kind].help}>{KIND[e.kind].label}</span>
+                  {/* deshecha, el sello es ese: «Aplicado» en verde decía lo contrario de lo que pasó */}
+                  {e.undone ? <Pildora title={e.borrados ? T.deshechoMenosTip : T.deshechoTip}>{T.deshechoSello}</Pildora>
+                    : <span className={`pill ${KIND[e.kind].pill}`} style={{ marginLeft: 0 }} title={KIND[e.kind].help}>{KIND[e.kind].label}</span>}
                   <b className="hist-sum">{e.summary}</b>
                   <span className="muted small">{/* fechaHora: en castellano, 16:39 y no «04:39 p. m.» (como en la barra de arriba; pasada de diseño, 13/12) */}{fechaHora(e.at, { hour: '2-digit', minute: '2-digit' })}</span>
-                  {e.undone && <Pildora title={e.borrados ? T.deshechoMenosTip : T.deshechoTip}>{T.deshechoPil}</Pildora>}
                   <span className="push-right" />
                   <button className="link" aria-label={open === k ? T.ocultar : T.ver} title={open === k ? T.ocultar : T.ver} onClick={() => toggle(e)}><Icon name="chevron" size={13} className={open === k ? 'abierto' : ''} /></button>
                   {!e.undone && !e.canUndo && <span className="muted small" title={e.whyNot ?? ''}>{T.noSePuede} <span className="info">ⓘ</span></span>}
@@ -206,7 +211,7 @@ export default function History({ onChanged }: { onChanged: () => void }) {
                     {!e.undone && e.canUndo && (
                       <div className="row">
                         {e.cadena?.length ? <ConfirmarBoton variant="ghost" size="sm" disabled={busy} onSi={() => undo(e)} deshacer="atras" noVuelven={borradosAlDeshacer([e], list ?? [])} si={T.siHacer(T.deshacer)}
-                          pregunta={preguntaCadena(e)} aviso={<AvisoCadena e={e} queHace={queHace(e)} />}>{working === k ? T.deshaciendo : botonCadena(e)}</ConfirmarBoton>
+                          pregunta={preguntaCadena(e)} aviso={<AvisoCadena e={e} queHace={queHace(e)} quedan={quedanDespues(e, list ?? [])} />}>{working === k ? T.deshaciendo : botonCadena(e)}</ConfirmarBoton>
                           : <ConfirmarBoton variant="ghost" size="sm" disabled={busy} onSi={() => undo(e)} deshacer={alDeshacer(e.kind)} noVuelven={e.borrados} si={T.siHacer(undoLabel(e.kind))}
                           pregunta={T.pregunta(undoLabel(e.kind))} aviso={<span className="small">{queHace(e)}</span>}>{working === k ? T.deshaciendo : undoLabel(e.kind)}</ConfirmarBoton>}
                       </div>

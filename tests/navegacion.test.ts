@@ -1,6 +1,6 @@
 // La navegación después de las respuestas del autor a la auditoría de diseño (12/12, D188, D190, D191 y D193):
-//  A. «Ordenar todo» va arriba, separado de las partes. Desde el rediseño (D238 a D240) las partes son una sola columna, en Arreglar,
-//     y el número de cada una es cuánto hay para arreglar, no un paso.
+//  A. Lo que arregla todo junto está separado de las partes. Desde D252, Arreglar propone una cosa y abajo están las puertas, «Arreglar
+//     todo junto» y lo demás; ningún número es un paso.
 //  C. Un solo lugar dice qué anda mal: el Centro de problemas dejó de ser pantalla y cada problema se abre desde su renglón de
 //     «Cómo está tu colección»; «Para revisar» se cuenta ahí con el mismo número que la barra (cierra M2).
 //  D. «Espacio» es una parte de Arreglar y tiene su renglón en el Inicio, pero hacer lugar ya no es una promesa de PAILA.
@@ -11,7 +11,7 @@ import path from 'node:path'
 import { ponerIdioma } from '@paila/shared/idioma'
 import type { LibraryStats } from '@paila/shared/tableview'
 import { NAV_GROUPS, NAV_TOP } from '../apps/paila/ui/src/nav'
-import { ARREGLAR, HERRAMIENTAS, HERRAMIENTAS_A_MANO, SOLAPAS, SOLO_DJ, solapaDe } from '../apps/paila/ui/src/marco'
+import { DETALLE, HERRAMIENTAS, HERRAMIENTAS_A_MANO, PUERTA, SOLAPAS, SOLO_DJ, TAMBIEN, solapaDe } from '../apps/paila/ui/src/marco'
 import { PROBLEMS } from '../apps/paila/ui/src/problems'
 import { FILA_DE, problemasDe, type FilaInicio } from '../apps/paila/ui/src/ProblemCenter'
 import { renglonEspacio } from '../apps/paila/ui/src/Estado.lista'
@@ -21,23 +21,17 @@ ponerIdioma('es')
 afterAll(() => ponerIdioma('es'))
 const raiz = path.join(__dirname, '..')
 const leer = (f: string) => fs.readFileSync(path.join(raiz, f), 'utf8')
-const partes = ARREGLAR.map((t) => t.map((p) => p.page))
 const sinComentarios = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
-describe('A · lo que hace todo junto va arriba (D188), y las partes en una columna (rediseño)', () => {
-  it('Arreglar: «Ordenar todo» solo en el primer tramo; después lo que se ordena y lo que tiene que ver con el sonido', () => {
-    expect(partes).toEqual([
-      ['ordenar'],
-      ['dups', 'tidy', 'generos', 'albums', 'organize', 'space', 'silencios'], // por lo que se arregla (D189)
-      ['sonido', 'wishlist', 'comprimidos'],
-    ])
+describe('A · Arreglar: una propuesta, cuatro puertas y lo demás a la vista (D188, D252)', () => {
+  it('cada parte tiene su puerta y al pie de ella sus pantallas con todo el detalle; nada de lo de antes queda sin entrada', () => {
+    expect(PUERTA).toEqual({ llego: 'guardar', repetidos: 'repetidos', nombres: 'faltan', carpetas: 'lugar', mal: 'suenan' })
+    expect(DETALLE).toMatchObject({ repetidos: ['dups'], nombres: ['tidy', 'albums'], carpetas: ['organize'], mal: ['wishlist'] })
+    // la columna de antes tenía estas doce
+    expect(['ordenar', ...Object.values(DETALLE).flat(), ...TAMBIEN].filter((p, i, a) => a.indexOf(p) === i).sort())
+      .toEqual(['albums', 'comprimidos', 'dups', 'generos', 'ordenar', 'organize', 'servidor', 'silencios', 'sonido', 'space', 'tidy', 'wishlist'])
   })
-  it('ninguna parte lleva número de paso: el que se ve sale del estado de la colección', () => {
-    const src = leer('apps/paila/ui/src/ColumnaArreglar.tsx')
-    expect(src).toMatch(/cuenta: m\?\.n/)
-    expect(src).toMatch(/marcaDe\(p, estado, lista\)/)
-    expect(SOLAPAS.every((x) => !/\d/.test(x.label))).toBe(true)
-  })
+  it('ninguna parte lleva número de paso', () => { expect(SOLAPAS.every((x) => !/\d/.test(x.label))).toBe(true) })
 })
 
 describe('C · un solo lugar dice qué anda mal (D190, M2)', () => {
@@ -93,7 +87,7 @@ describe('D · Espacio a la vista, sin prometerlo (D191)', () => {
     expect(renglonEspacio({ count: 2, saving: 2e9 }, 1e9, peso).texto).toBe('about 2 GB less by turning 2 WAV and AIFF files into FLAC, with no quality loss · 1 GB in the trash')
     ponerIdioma('es')
   })
-  it('no es un pendiente: no entra en los grupos del estado (no cambia «Seguir» ni «Está todo al día»)', () => {
+  it('no es un pendiente: no entra en los grupos del estado (no cambia «Está todo al día»)', () => {
     expect(leer('packages/shared/types/estado.ts')).not.toMatch(/GRUPOS_ESTADO[^\n]*espacio/)
   })
   it('hacer lugar no figura entre las promesas de PAILA (README, guía y descripción del programa)', () => {
@@ -115,13 +109,13 @@ describe('F · el Historial entra en un renglón (D193)', () => {
 })
 
 // Barra A (el autor, 13/12, D200 y D201): DJ pasó a ser la «Vista de DJ», Track ID y Separar voz los ve todo el mundo (también desde el
-// clic derecho y la ficha) y en Llevar se puede elegir «Toda tu música». Con el rediseño, las playlists dejaron de ser una pestaña:
+// clic derecho y la ficha) y en Pendrive y celular se puede elegir «Toda tu música». Con el rediseño, las playlists dejaron de ser una pestaña:
 // están en el costado, y lo de armarlas y llevarlas, en Herramientas.
 describe('playlists, la Vista de DJ y lo que se ve siempre (D200, D201)', () => {
-  it('lo que estaba en la pestaña «Playlists» sigue a mano: las playlists en el costado, llevar y traer en Herramientas', () => {
+  it('lo que estaba en la pestaña «Playlists» sigue a mano: las playlists en el costado, llevar y traer en Herramientas, y lo de DJ en su grupo del costado (D248)', () => {
     expect(solapaDe('playlists')).toBe('musica')
     expect(HERRAMIENTAS_A_MANO).toContain('carry')
-    for (const p of ['requests', 'folderpl', 'setbuilder', 'rekordbox'] as const) expect(HERRAMIENTAS, p).toContain(p)
+    for (const p of ['requests', 'folderpl'] as const) expect(HERRAMIENTAS, p).toContain(p)
     expect([...SOLO_DJ].sort()).toEqual(['grilla', 'rekordbox', 'setbuilder'])
   })
   it('desde el costado se abren las fijadas y la pantalla con todas, que es donde se crean; traer una lista está solo en Herramientas', () => {
@@ -147,8 +141,8 @@ describe('playlists, la Vista de DJ y lo que se ve siempre (D200, D201)', () => 
     expect(leer('apps/paila/ui/src/Detail.tsx')).toContain('<AccionesTema ids={[t.id]} />')
     expect(leer('apps/paila/ui/src/TrackId.tsx')).toContain('alPedirTrackId(')
   })
-  it('en Llevar, «Toda tu música» está de entrada, antes que las playlists, para el celular y para el pendrive', () => {
-    for (const f of ['apps/paila/ui/src/Carry.tsx', 'apps/paila/ui/src/CarryPhone.tsx']) expect(leer(f), f).toMatch(/<option value=\{TODA_LA_MUSICA\}>\{T\.todaN\(todos\)\}<\/option>\s*\{(selection|lists)/)
-    expect(leer('apps/paila/ui/src/CarryPhone.textos.ts')).toMatch(/toda: \{ es: 'Toda tu música', en: 'All your music' \}/)
+  it('en Pendrive y celular, «Toda tu música» está a la vista, para el celular y para el pendrive', () => {
+    expect(leer('apps/paila/ui/src/PendriveCelular.tsx')).toMatch(/<BotonFuente puesto=\{toda\} [^\n]*\{T\.toda\}<\/BotonFuente>/)
+    expect(leer('apps/paila/ui/src/PendriveCelular.textos.ts')).toMatch(/toda: \{ es: 'Toda tu música', en: 'All your music' \}/)
   })
 })

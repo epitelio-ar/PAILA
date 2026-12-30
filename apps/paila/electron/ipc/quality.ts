@@ -73,6 +73,7 @@ export function registerQuality(c: Ctx) {
         candidate: { path: candidate, ext: cand.ext, codec: cand.codec, kbps: cand.kbps, sampleRate: cand.sampleRate, bits: cand.bits, duration: cand.duration, size: cand.size, grade: cand.grade, label: cand.label, lufs: cand.lufs, cutoff: cand.cutoff, why: cand.why, spectrogram: specNew, artist: cand.artist, title: cand.title },
         warnings,
         audio: { current: audioUrl(lib, id), candidate: c.urlCandidato(candidate) },
+        lugares: replacer.lugares(id, candidate),
       }
     } finally { await tmp.close() }
   })

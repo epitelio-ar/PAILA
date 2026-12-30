@@ -12,6 +12,10 @@ vi.mock('../apps/paila/ui/src/NapiaBanda', () => ({ default: () => null, NapiaAr
 vi.mock('../apps/paila/ui/src/RastroBajadas', () => ({ default: () => null }))
 vi.mock('../apps/paila/ui/src/AvisoAcoustid', () => ({ default: () => null }))
 vi.mock('../apps/paila/ui/src/Buscador', () => ({ default: () => null }))
+vi.mock('../apps/paila/ui/src/escuchaBandeja', () => ({ useEscucha: () => ({ suena: null, tocar: () => {}, alCambiarLado: () => {}, tocarSeguido: () => {}, audio: null }) }))
+// el «⋯» siempre abierto, con sus opciones como botones; y la lista larga sin memoria (la de estos dibujos va por orden de pedido)
+vi.mock('../apps/paila/ui/src/ListaLarga', () => ({ useTope: () => ({ tope: 400, Mas: () => null }) }))
+vi.mock('../apps/paila/ui/src/MenuMas', async () => { const { menuAbierto } = await import('./pantalla-viva'); return { default: menuAbierto } })
 vi.mock('../apps/paila/ui/src/InboxPlan', () => ({ InboxPlanModal: () => null, InboxAddModal: (p: { onDone: (r: unknown) => void }) => { plan.listo = p.onDone; return null } }))
 vi.mock('../apps/paila/ui/src/ficha', () => ({ TemaFicha: (p: { children: unknown }) => p.children }))
 const { default: Inbox } = await import('../apps/paila/ui/src/Inbox')
@@ -35,7 +39,7 @@ afterEach(async () => { cerrar(); limpiarSoltados(); hay = []; await refrescarBa
 
 const solapa = (t: string) => Number(/Bandeja (\d+)/.exec(t)?.[1] ?? 0)
 const arriba = (page: 'inbox' | 'home') => <Arriba page={page} onPage={nada} query="" donde={null} onQuery={nada} onPaleta={nada}>{null}</Arriba>
-const enBandeja = () => dibujar(<>{arriba('inbox')}<Inbox onReplace={nada} /></>)
+const enBandeja = () => dibujar(<>{arriba('inbox')}<Inbox onReplace={nada} onStaged={nada} onApply={async () => ''} /></>)
 const enInicio = () => { cerrar(); return dibujar(arriba('home')) }
 
 describe('la solapa y la Bandeja cuentan lo mismo', () => {
@@ -44,7 +48,7 @@ describe('la solapa y la Bandeja cuentan lo mismo', () => {
     const t = await enBandeja()
     expect(solapa(t)).toBe(3)
     expect(t).toContain('dos.mp3')
-    await boton(/^Ignorar/)!.apretar(); await respirar()
+    await boton(/^No mostrar más/)!.apretar(); await respirar()
     const u = await enBandeja()
     expect([solapa(u), u.includes('uno.mp3'), u.includes('dos.mp3')]).toEqual([2, false, true])
     expect(solapa(await enInicio())).toBe(2)
@@ -55,20 +59,20 @@ describe('la solapa y la Bandeja cuentan lo mismo', () => {
   it('ignorar algo que llegó a la carpeta, también', async () => {
     hay = [llego('a.mp3', 'falta'), llego('b.mp3', 'falta')]
     expect(solapa(await enBandeja())).toBe(2)
-    await boton(/^Ignorar/)!.apretar(); await respirar()
+    await boton(/^No mostrar más/)!.apretar(); await respirar()
     expect(solapa(await enBandeja())).toBe(1)
     expect(solapa(await enInicio())).toBe(1)
   })
-  it('un disco cuenta uno, y un tema suelto que además se soltó en la ventana no cuenta dos veces', async () => {
-    hay = [llego('Disco/1.mp3', 'falta'), llego('Disco/2.mp3', 'falta'), llego('Disco/3.mp3', 'falta'), llego('suelto.mp3', 'falta')]
-    expect(solapa(await enBandeja())).toBe(2)
-    soltarEnBandeja([solte('/B/suelto.mp3'), solte('/x/otro.mp3')])
+  it('de un disco cuentan los temas que no tenías, y uno suelto que además se soltó en la ventana no cuenta dos veces', async () => {
+    hay = [llego('Disco/1.mp3', 'falta'), llego('Disco/2.mp3', 'falta'), llego('Disco/3.mp3', 'no-sirve'), llego('suelto.mp3', 'falta')]
     expect(solapa(await enBandeja())).toBe(3)
+    soltarEnBandeja([solte('/B/suelto.mp3'), solte('/x/otro.mp3')])
+    expect(solapa(await enBandeja())).toBe(4)
   })
   it('al pasar uno a tu Música sale del número', async () => {
     hay = [llego('a.mp3', 'falta'), llego('b.mp3', 'falta')]
     expect(solapa(await enBandeja())).toBe(2)
-    await boton(/^Pasar a tu Música/)!.apretar()
+    await boton(/^Pasar 2 a tu música/)!.apretar()
     await enBandeja()
     hay = [hay[1]]
     plan.listo(null); await respirar()

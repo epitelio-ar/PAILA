@@ -2,14 +2,15 @@
 import type { EditableField, SmartRules, PlaylistNode } from '@paila/shared/types'
 import type { LibraryStats } from '@paila/shared/tableview'
 import { nombreLista, T } from './App.textos'
+import BarraTemas from './BarraTemas'
 import CabeceraLista from './CabeceraLista'
 import type { Lugares } from './comandos'
 import { OpcionEscanear } from './escanear'
 import { bytes } from './format'
-import { CalcularFaltan } from './grilla'
+import { AnalizarFaltan } from './grilla'
 import type { usePlaylists } from './hooks/usePlaylists'
 import type { useSavedViews } from './hooks/useSavedViews'
-import type { useSelection } from './hooks/useSelection'
+import type { UsoSeleccion } from './hooks/useSelection'
 import type { useTableView } from './hooks/useTableView'
 import MenuMas from './MenuMas'
 import { FiltroProblema, OpcionesTabla, useVerTabla } from './MenuTabla'
@@ -26,7 +27,7 @@ import { useState } from 'react'
 
 interface Props {
   vista: ReturnType<typeof useTableView>
-  sel: ReturnType<typeof useSelection>
+  sel: UsoSeleccion
   listas: ReturnType<typeof usePlaylists>
   vistas: ReturnType<typeof useSavedViews>
   columnas: ReturnType<typeof useColumns>
@@ -49,22 +50,24 @@ interface Props {
   onSacar: (playlist: number, ids: number[]) => void
   /** Las playlists fijadas en el costado. */
   uso: Pick<ReturnType<typeof usePlaylistsUso>, 'fijadas' | 'fijar'>
-  /** Las ventanas de una playlist: llevarla, mejorarla, limpiarla o juntarla con otra. */
-  onVentana: (cual: 'llevar' | 'mejorar' | 'limpiar' | 'juntar', node: PlaylistNode) => void
+  /** Las ventanas de una playlist: mejorarla, limpiarla o juntarla con otra. */
+  onVentana: (cual: 'mejorar' | 'limpiar' | 'juntar', node: PlaylistNode) => void
 }
 
 export default function Biblioteca({ vista, sel, listas, vistas, columnas, stats, sonando, donde, onBuscarEnTodo, pendientes, sinMusica, ocupado, lugares, onEdit, onPlay, onPlayPlaylist, onDeletePlaylist, onVentana, onSacar, uso }: Props) {
-  const { kind, problem, setProblem, query, setQuery, sort, setSort, rows } = vista, { selected, multi, onSelect, dragIds } = sel, [shown, toggleCol] = columnas
+  const { kind, problem, setProblem, query, setQuery, sort, setSort, rows } = vista, { selected, elegidos, mirar, elegir, dragIds } = sel, [shown, toggleCol] = columnas
   const { activeNode: node, plIds, setPlIds, plAction } = listas
   const ver = useVerTabla(rows.ids.length)
   // «+2 ocultas», en la tabla, abre el «⋯» donde se eligen las columnas
   const [pedido, setPedido] = useState(0)
   const filtro = problem ? PROBLEMS.find((p) => p.key === problem)! : null
   const titulo = nombreLista(kind), cuenta = stats.counts[kind]
+  // los elegidos que son de esta playlist (puede haber de otro lado: lo elegido no se pierde al cambiar de lista)
+  const elegidosAca = node ? elegidos.lista.filter((id) => plIds.includes(id)) : []
   const enOrden = async (id: number) => { setPlIds(await window.paila.playlistTracks(id)); setSort({ key: 'order', dir: 1 }) }
   const todos = () => { setQuery(''); setProblem(null) }
   // buscando o con un filtro, cuántos quedaron y cómo volver a ver todos; si no, cuánto hay
-  const algunos = query || filtro ? <>{T.soloN(rows.ids.length, query, filtro?.label ?? '')}{filtro && <Info tip={filtro.help} />} <button type="button" className="link" onClick={todos}>{T.verTodos}</button>{problem === 'no_grid' && <> <CalcularFaltan /></>}</> : null
+  const algunos = query || filtro ? <>{T.soloN(rows.ids.length, query, filtro?.label ?? '')}{filtro && <Info tip={filtro.help} />} <button type="button" className="link" onClick={todos}>{T.verTodos}</button>{problem === 'no_grid' && <> <AnalizarFaltan /></>}</> : null
   const opciones = <OpcionesTabla ver={ver} shown={shown} onToggleCol={toggleCol} />
   return (
     <div className="page pagina-lista">
@@ -83,21 +86,22 @@ export default function Biblioteca({ vista, sel, listas, vistas, columnas, stats
         </CabeceraLista>
       )}
       {node && (
-        <PaginaPlaylist key={node.id /* las reglas de una inteligente son cajas sueltas: sin esto quedaban las de la playlist anterior y se guardaban en esta */} node={node} buscando={algunos} opciones={opciones} pedido={pedido} selectedInList={selected != null && plIds.includes(selected)}
+        <PaginaPlaylist key={node.id /* las reglas de una inteligente son cajas sueltas: sin esto quedaban las de la playlist anterior y se guardaban en esta */} node={node} buscando={algunos} opciones={opciones} pedido={pedido} mirado={selected != null && plIds.includes(selected)} elegidos={elegidosAca.length}
           onPlay={() => onPlayPlaylist(node.id)} fijada={uso.fijadas.includes(node.id)} onFijar={() => uso.fijar(node.id)}
           onRename={(n) => plAction(() => window.paila.renamePlaylist(node.id, n))}
           onDelete={() => onDeletePlaylist(node.id)}
           onHarmonic={async () => { await window.paila.harmonicSort(node.id); await enOrden(node.id); toast(T.harmonicListo, 'ok') }}
-          onUsb={() => onVentana('llevar', node)} onImprove={() => onVentana('mejorar', node)} onClean={() => onVentana('limpiar', node)} onMerge={() => onVentana('juntar', node)}
+          onImprove={() => onVentana('mejorar', node)} onClean={() => onVentana('limpiar', node)} onMerge={() => onVentana('juntar', node)}
           onExport={async () => { const m = await window.paila.exportPlaylist(node.id); if (m) toast(m, 'ok') }} onExcel={() => toExcel(rows.ids, shown, node.name)}
-          onRemoveTracks={() => { if (selected != null) onSacar(node.id, multi.size > 1 ? [...multi] : [selected]) }}
+          onRemoveTracks={() => onSacar(node.id, elegidosAca.length ? elegidosAca : selected != null ? [selected] : [])}
           onMove={async (dir) => { if (selected != null) { await window.paila.moveInPlaylist(node.id, selected, plIds.indexOf(selected) + dir); await enOrden(node.id) } }}
           onRules={(r: SmartRules) => plAction(() => window.paila.setPlaylistRules(node.id, r))} />
       )}
       {query && donde && <p className="small muted lista-donde">{T.buscandoSolo} <b>{donde}</b> <button type="button" className="link" onClick={onBuscarEnTodo}>{T.buscarEnTodo}</button></p>}
       <TrackTable rows={rows} sort={sort} onSort={(key) => setSort((p) => ({ key, dir: p.key === key ? (p.dir === 1 ? -1 : 1) : 1 }))}
-        selected={selected} multi={multi} dragIds={dragIds} pending={pendientes} onEdit={onEdit} onSelect={onSelect} onOpen={onPlay} shown={shown} ver={ver} onOcultas={() => setPedido((n) => n + 1)} sonando={sonando} sinMusica={sinMusica}
+        selected={selected} elegidos={elegidos} numerar={!!node} dragIds={dragIds} pending={pendientes} onEdit={onEdit} onSelect={mirar} onElegir={elegir} onOpen={onPlay} shown={shown} ver={ver} onOcultas={() => setPedido((n) => n + 1)} sonando={sonando} sinMusica={sinMusica}
         vacio={query.trim() ? <SinResultados query={query} lugares={lugares} onFue={() => setQuery('')} /> : undefined} />
+      <BarraTemas elegidos={elegidos} />
     </div>
   )
 }

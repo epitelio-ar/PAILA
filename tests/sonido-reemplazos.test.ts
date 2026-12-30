@@ -20,8 +20,8 @@ import { Organizer } from '@paila/core/organizer'
 import { Improver } from '@paila/core/improve'
 import { Playlists } from '@paila/core/playlists'
 import { aplicarTodo, paraAplicar, type AplicarDeps } from '@paila/core/aplicar'
-import { aplicarReemplazos, proponerDeLaBandeja } from '@paila/core/sonido-reemplazos'
-import { propuestas } from '@paila/core/propuestas'
+import { aplicarReemplazos, mejoresLlegadas, proponerDeLaBandeja, tildarMejores } from '@paila/core/sonido-reemplazos'
+import { marcarFallada, propuestas } from '@paila/core/propuestas'
 import { apagar, claveProp } from '@paila/core/revision-apagados'
 import { analyzeFile, analyzePrints } from '@paila/core/analysis/analyze'
 import type { AnalysisRunner } from '@paila/core/analysis/pool'
@@ -90,6 +90,19 @@ describe('lo que llega entra al Aplicar único', () => {
     // sincronizar de nuevo no duplica ni pierde nada
     expect(proponerDeLaBandeja(lib.db, flow, B(''))).toBe(2)
     expect(propuestas(lib.db, 'reemplazo')).toHaveLength(2)
+  })
+
+  it('la que ya falló se ve, sin tildar y con su motivo: el número, las casillas y la ventana dicen lo mismo; tildarla es probar de nuevo', () => {
+    const uno = idOf('Rock/uno.mp3')!, ver = () => { proponerDeLaBandeja(lib.db, flow, B('')); return mejoresLlegadas(lib.db, flow) }
+    /** Lo que cuenta el botón, lo tildado y lo que trae la ventana (CopiasMejores.tsx). */
+    const tres = () => { const m = ver(); return [m.enLista, m.mejores.filter((x) => x.decision === 'reemplazar').length, paraAplicar(lib.db, changes).filter((c) => c.field === 'reemplazo' && !c.error).length] }
+    expect(tres()).toEqual([2, 2, 2])
+    marcarFallada(lib.db, propuestas(lib.db, 'reemplazo').find((p) => p.fileId === uno)!.id, 'El archivo está en uso')
+    expect(tres()).toEqual([1, 1, 1])
+    expect(ver().mejores.find((x) => x.fileId === uno)).toMatchObject({ decision: 'apagado', fallo: true, frase: 'El archivo está en uso' })
+    tildarMejores(lib.db, [uno], true)
+    expect(tres()).toEqual([2, 2, 2])
+    expect(ver().mejores.find((x) => x.fileId === uno)).toMatchObject({ decision: 'reemplazar' })
   })
 
   it('lo destildado no se aplica; lo demás va al final del Aplicar, hereda los tags nuevos y es una parte de la tanda', async () => {

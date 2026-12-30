@@ -15,13 +15,17 @@ import { pedido } from '../pedidos'
 import { leerRevision } from '@paila/core/revision'
 import { armarCarpetas, armarRepetidos, cerrarArmado, decidir, elegirCarpetas, modoCarpetas, proponerNombres, quietosPorPares, sumarNombres } from '@paila/core/revision-armar'
 import { reglaElegida } from '@paila/core/estado-dejar'
+import { cuantosEnRecibidos, esperanRepetidos, lugaresDeHoy } from '@paila/core/arreglar-hoy'
+import { cualesEnRekordbox } from '@paila/core/rbmoving'
+import { listasGuardadas } from '@paila/core/listas-rotas'
+import { heredar } from '@paila/core/heredar'
 import { apagar } from '@paila/core/revision-apagados'
 import { elegirInternet } from '@paila/core/revision-internet'
 import { marcarOrdenado, revisionAlDia } from '@paila/core/ordenar-nuevos'
 import { reglasGuardadas } from '@paila/core/tidy-reglas'
 import { TidyArmarRunner } from '@paila/core/tidyserver'
 import { idioma } from '@paila/shared/idioma'
-import type { EleccionRevision, OrganizeOptions, OrganizePlan, RevisionOrdenar } from '@paila/shared/types'
+import type { EleccionRevision, LecturaArreglar, OrganizeOptions, OrganizePlan, RevisionOrdenar } from '@paila/shared/types'
 import type { Ctx } from '../context'
 import { internetDeOrdenar } from './ordenar-internet'
 import { ejemplosEnHilo, planEnHilo } from '../plan-hilo'
@@ -41,6 +45,8 @@ export function registerOrdenar(c: Ctx) {
   // el último plan de carpetas, con la marca de la base cuando se calculó: si la base cambió, sirve igual mientras llega el nuevo
   const planes = planEnHilo(c)
   const firma = () => marcaBase(db)
+  // el de hoy, con los tags ya escritos: no depende de lo que está para aplicar, así que tildar un nombre o rearmar las carpetas no lo cambia
+  const deHoy = new UltimoArmado<OrganizePlan>(firma)
   let cache: { firma: string; plan: OrganizePlan } | null = null
   const planGuardado = () => {
     if (modoCarpetas(db) !== 'regla') return undefined
@@ -61,7 +67,7 @@ export function registerOrdenar(c: Ctx) {
         const p = await planNuevo()
         if (otra || modoCarpetas(db) !== 'regla') continue
         const e = escribir; escribir = false
-        if (e) armarCarpetas(deps(), p)
+        if (e) deHoy.sinCambiar(() => armarCarpetas(deps(), p))
         cache = { firma: firma(), plan: p }
         if (e) c.send('ordenar:listo', null)
       }
@@ -98,9 +104,25 @@ export function registerOrdenar(c: Ctx) {
     armado.anotar(plan)
     return r
   })().finally(() => { armando = null }))
+  // Arreglar y el renglón del Inicio: la revisión y adónde iría hoy cada tema, sin contar los nombres sin escribir (core/arreglar-hoy.ts)
+  const arreglar = async (conArmar: boolean): Promise<LecturaArreglar> => {
+    if (conArmar) await armar()
+    let plan: OrganizePlan | null = null
+    if (modoCarpetas(db) === 'regla' && !(plan = deHoy.vigente()?.plan ?? null)) {
+      const antes = firma()
+      plan = await planes(reglaElegida(db), false, quietosPorPares(db))
+      if (firma() === antes) deHoy.anotar(plan) // si algo cambió mientras calculaba, sirve para mostrar y la próxima se hace de nuevo
+    }
+    const revision = leer()
+    return { revision, hoy: lugaresDeHoy(db, plan), enRecibidos: cuantosEnRecibidos(db), enRekordbox: cualesEnRekordbox(db, revision.grupos.mov.map((f) => f.fileId)), esperanRepetidos: esperanRepetidos(plan) }
+  }
   const net = internetDeOrdenar(c, armar, () => c.send('ordenar:listo', null))
 
   pedido('ordenar:leer', () => leer())
+  pedido('arreglar:leer', (_e, conArmar: boolean) => arreglar(conArmar))
+  // las listas .m3u que nombran temas tuyos: aparte, para que recorrer las carpetas no demore la pantalla
+  const listas = listasGuardadas(db, () => lib.roots())
+  pedido('arreglar:listas', () => listas())
   // al entrar: se arma y, con el OK de internet, busca sola lo nuevo (una vez por día)
   pedido('ordenar:armar', async () => {
     let r = await armar()
@@ -111,7 +133,13 @@ export function registerOrdenar(c: Ctx) {
     return { ...r, internet: { ...r.internet, buscando: net.corriendo() } }
   })
   // destildar un nombre cambia adónde va el tema: las carpetas se vuelven a calcular
-  pedido('ordenar:tildar', (_e, claves: string[], on: boolean) => { apagar(db, claves, !on); return despues() })
+  pedido('ordenar:tildar', (_e, claves: string[], on: boolean) => {
+    const poner = () => apagar(db, claves, !on)
+    // la copia que ya no se va no le deja nada a la que queda (core/heredar.ts)
+    if (claves.some((k) => k.endsWith('|papelera'))) { poner(); heredar({ db, changes }) } else deHoy.sinCambiar(poner)
+    // lo que se mueve se tilda sin cambiar adónde va nadie: no hay nada para recalcular
+    return claves.every((k) => k.endsWith('|mover')) ? leer() : despues()
+  })
   pedido('ordenar:decidir', (_e, clave: string, e: EleccionRevision) => { decidir(deps(), clave, e, false); return despues() })
   pedido('ordenar:decidirVarias', (_e, lista: [string, EleccionRevision][]) => {
     for (const [k, e] of lista) try { decidir(deps(), k, e, false) } catch (e) { anotarFalla('Ordenar: decidir una carta al aceptar todas', e) } // esa carta cambió: queda para decidir

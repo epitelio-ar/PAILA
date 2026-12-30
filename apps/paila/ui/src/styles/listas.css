@@ -13,7 +13,6 @@
 /* lo que tenés («MP3 128 kbps (Dañado · …) · 3:22») lo escribe PAILA: baja de renglón en vez de cortarse con «…» (recorrido del 11/12) */
 .wl-fila > .num { overflow-wrap: anywhere; line-height: 1.25; }
 /* lo mismo el porqué de cada fila de la Bandeja */
-.bj-porque { overflow-wrap: anywhere; line-height: 1.3; }
 .wl-fila select { width: 100%; padding-top: 3px; padding-bottom: 3px; }
 
 .lista-filas { border: 1px solid var(--borde); border-radius: var(--r-lg); overflow: hidden; background: var(--superficie); margin: var(--sp-2) 0 var(--sp-4); }
@@ -89,19 +88,6 @@
 [data-estilo="historieta"] .dup-filas td { border-top: 1.5px dashed rgba(251, 239, 216, .1); }
 [data-estilo="historieta"] .dup-letra { border: 2px solid #000; box-shadow: 2px 2px 0 #000; font-family: var(--font-titulo); font-weight: 400; font-size: 14px; }
 
-/* Bandeja: una fila por archivo (qué llegó · qué tenés y por qué · acciones), dos renglones como mucho */
-.bj-tabla { border: 1px solid var(--borde); border-radius: var(--r-lg); overflow: hidden; background: var(--superficie); margin: var(--sp-2) 0 var(--sp-4); }
-.bj-fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) 300px; gap: 14px; align-items: center; padding: 6px 14px; min-height: 50px; border-top: 1px solid var(--borde-suave); }
-.bj-fila:first-child { border-top: 0; }
-.bj-fila:hover:not(.bj-cab) { background: var(--hover); }
-.bj-cab { min-height: 0; padding: 7px 14px; background: var(--superficie-2); font-size: var(--fs-xs); font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--texto-tenue); }
-.bj-col { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
-.bj-col .pill { margin-left: 0; }
-.bj-acciones { display: flex; gap: 4px; justify-content: flex-end; white-space: nowrap; }
-[data-estilo="historieta"] .bj-tabla { border: 2.5px solid var(--tinta); border-radius: 8px; box-shadow: var(--sombra-dura); }
-[data-estilo="historieta"] .bj-fila { border-top: 1.5px dashed rgba(251, 239, 216, .1); }
-[data-estilo="historieta"] .bj-fila:first-child { border-top: 0; }
-[data-estilo="historieta"] .bj-cab { background: #000; color: var(--crema); font: 400 13.5px/1 var(--font-titulo); letter-spacing: .06em; }
 
 
 
@@ -168,9 +154,6 @@
 .exportar-op:hover, .exportar-op:focus-visible { background: var(--hover, rgba(127,127,127,.12)); }
 .son-sub { margin: var(--sp-3) 0 var(--sp-2); font-size: var(--fs-md); }
 /* Bandeja: un disco nuevo (lo que llegó junto) y lo que todavía se compara (14/12) */
-.bj-disco { margin: var(--sp-2) 0; }
-.bj-disco-tema { min-height: 0; padding: 3px 14px 3px 28px; }
-.bj-comparando { margin: 0 0 var(--sp-4); padding-left: 18px; }
 /* la regla de historieta de arriba (padding 8px 10px) venía después del apretado de notebook y lo pisaba: «NOTA ⓘ» salía «NOTA …»
    en Duplicados a 1093 px (14/12 noche). Va al final para ganar. */
 @container (max-width: 900px) { [data-estilo="historieta"] .dup-filas th { padding-left: 6px; padding-right: 6px; letter-spacing: 0; } }

@@ -11,14 +11,13 @@
 .tbody { flex: 1; overflow: auto; }
 .tr { display: grid; position: absolute; left: 0; right: 0; top: 0; align-items: center; border-bottom: 1px solid var(--line-soft); cursor: default; }
 .tr:hover { background: var(--hover); }
-.tr.sel { background: var(--sel); }
 .tr.err { color: var(--danger); }
 .tr.missing { opacity: .45; font-style: italic; }
 .td { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* el «⋯» de cada fila: el menú del tema con el clic izquierdo (MenuTema.tsx); se ve al pasar el mouse o en la elegida */
 .td-mas { padding: 0; display: flex; justify-content: center; }
 .fila-mas { background: none; border: 0; color: var(--muted); font-weight: 800; letter-spacing: 1px; cursor: pointer; padding: 2px 6px; border-radius: var(--r-sm); opacity: 0; }
-.tr:hover .fila-mas, .tr.sel .fila-mas, .fila-mas:focus-visible { opacity: 1; }
+.tr:hover .fila-mas, .tr.actual .fila-mas, .fila-mas:focus-visible { opacity: 1; }
 .fila-mas:hover { background: var(--accent-soft); color: var(--text); }
 .td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .td.pend { color: var(--warn); font-weight: 650; }
@@ -56,7 +55,6 @@
 .rep-opts { display: flex; flex-direction: column; gap: 6px; margin: var(--sp-3) 0 var(--sp-4); }
 .tr.loading-row { cursor: default; opacity: .5; }
 
-.tr.sel { box-shadow: inset 3px 0 0 var(--accent); }
 .tr { transition: background .08s; }
 
 /* densidad: cómoda (tema y artista en dos renglones) y compacta (un renglón, para muchas filas) */

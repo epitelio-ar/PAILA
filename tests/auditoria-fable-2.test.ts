@@ -41,7 +41,7 @@ describe('textos chicos que quedaban mal', () => {
 
 describe('todo proceso largo que se puede cortar tiene su Cancelar', () => {
   // el proceso principal ya aceptaba cancelarlos (jobs:cancel); faltaba el botón en la pantalla
-  const casos: [string, string][] = [['Tracklist.tsx', 'tracklist'], ['Comprimidos.tsx', 'comprimidos'], ['Comprimidos.tsx', 'comprimidos-sacar'], ['CarryServer.tsx', 'carry-server'], ['SepararVoz.tsx', 'separar-modelo']]
+  const casos: [string, string][] = [['Tracklist.tsx', 'tracklist'], ['Comprimidos.tsx', 'comprimidos'], ['Comprimidos.tsx', 'comprimidos-sacar'], ['Servidor.tsx', 'carry-server'], ['SepararVoz.tsx', 'separar-modelo']]
   it.each(casos)('%s: el trabajo «%s»', (archivo, trabajo) => {
     expect(src(archivo)).toContain(`<CancelarTrabajo job={`)
     expect(src(archivo)).toContain(`tipo="${trabajo}" />`)
@@ -68,7 +68,7 @@ describe('segunda pasada (09/12, tarde)', () => {
     const { avisoMejorar } = await import('../apps/paila/ui/src/napiaMejorar')
     expect(avisoMejorar(0)).toMatch(/Ninguno de estos temas se puede buscar/)
     expect(avisoMejorar(3)).toBeNull()
-    for (const f of ['Detail.tsx', 'MultiEdit.tsx']) expect(src(f)).not.toContain('window.paila.mejorarConNapia')
+    for (const f of ['Detail.tsx', 'BarraTemas.tsx']) expect(src(f)).not.toContain('window.paila.mejorarConNapia')
   })
   it('Ctrl+K encuentra «Tu música» (no estaba en ninguna lista del menú)', () => {
     expect(src('comandos.ts')).toMatch(/SOLAPAS\.filter\(\(x\) => x\.id === 'musica'[^\n]*label: x\.label[^\n]*onPage\(paginaDe\(x\.id\)\)/)
@@ -147,12 +147,12 @@ describe('playlists, tabla y teclado', () => {
     const s = src('TrackTable.tsx')
     expect(src('columnasTabla.tsx')).toContain('<div className="t2" data-col="artist">')
     expect(s).toContain("c === TEMA && editing.key === 'artist' ? CELL_FIELD.artist")
-    expect(s).toContain('onEdit(t.id, ef[0], v.trim() || null)')
+    expect(s).toContain('onEdit?.(t.id, ef[0], v.trim() || null)')
   })
   it('Esc cierra la ficha del costado, salvo con una ventana abierta o escribiendo; y con Ctrl+K abierto no saca de Escuchando', () => {
     const s = src('hooks/useSelection.ts')
-    expect(s).toContain("e.key !== 'Escape' || e.defaultPrevented || !document.querySelector('aside.detail') || document.querySelector('.modal-back, .menu-tema, .player-pop')")
-    expect(s).toContain('if (varios.current) setMulti(new Set()); else setSelected(null)')
+    expect(s).toContain("e.key !== 'Escape' || e.defaultPrevented || !document.querySelector('aside.detail') || document.querySelector('.modal-back, .menu-tema, .player-pop, .pl-menu')")
+    expect(s).toContain('if (juntos.current) setEditando(null); else setSelected(null)')
     expect(src('playerTeclas.ts')).toContain("const otroSeLlevaEsc = () => !!document.querySelector('.modal-back, .menu-tema')")
     expect(src('playerTeclas.ts')).toContain('else if (expanded) onExpand?.(false)')
   })
@@ -160,7 +160,7 @@ describe('playlists, tabla y teclado', () => {
 
 describe('trabajos largos que no se pierden de vista', () => {
   it('Llevar → servidor: si te fuiste y volviste mientras revisaba, el resultado llega a la pantalla abierta (se perdía)', () => {
-    const s = src('CarryServer.tsx')
+    const s = src('Servidor.tsx')
     expect(s).toContain('last = r; avisar?.(r)')
     expect(s).toContain('useEffect(() => { avisar = setRes; return () => { avisar = null } }, [])')
   })
@@ -262,18 +262,18 @@ describe('la búsqueda de arriba dice dónde busca y deja pasar a toda la músic
     const app = src('App.tsx')
     // pasar a todo: se sale de la playlist, de la colección y del filtro, y lo escrito queda
     expect(app).toContain("onBuscarEnTodo={() => showLibrary('todo')}")
-    expect(app).toContain('const donde = dondeBusca({ playlist: activeNode?.name ?? null, coleccion: kind ===')
+    expect(app).toContain('const donde = !enTemas ? null : dondeBusca({ playlist: activeNode?.name ?? null, coleccion: kind ===')
     expect(app).toMatch(/const showLibrary = \(k[^)]*\) => \{ setKind\(k\); setProblem\(null\); setActivePl\(null\);/)
     expect(app).not.toContain('placeholder={T.buscar}')
   })
 })
 
-describe('respaldos viejos: una sola cuenta para el Inicio y para el botón de Configuración (09/12)', () => {
-  it('el botón «Borrar respaldos viejos» usa la misma regla que el renglón del Inicio, y no arma una propia', async () => {
+describe('respaldos viejos: una sola cuenta para Espacio y para el botón de Configuración (09/12)', () => {
+  it('el botón «Borrar respaldos viejos» usa la misma regla que el renglón de Espacio, y no arma una propia', async () => {
     const s = src('Respaldos.tsx')
     expect(s).toContain('const viejos = respaldosViejos(list)')
     expect(s).not.toMatch(/!b\.light \|\|/)
-    const { respaldosViejos, VIEJO_MS } = await import('../apps/paila/ui/src/ParaHacer.lista')
+    const { respaldosViejos, VIEJO_MS } = await import('../apps/paila/ui/src/EspacioPaila.lista')
     const ahora = Date.parse('2026-12-09T12:00:00Z')
     const r = (id: number, dias: number, extra: object = {}) => ({ id, op: 'tags', ref: 1, rootId: 1, dir: 'x', files: 1, bytes: 1, createdAt: new Date(ahora - dias * 86400e3).toISOString(), complete: true, exists: true, light: true, trashDir: null, ...extra })
     // viejo = más de 30 días y en su lugar; una copia completa de hace poco no es vieja, una cortada de hace mucho sí

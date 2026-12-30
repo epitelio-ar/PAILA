@@ -26,8 +26,6 @@ export const T = textos({
   playlist: { es: 'Hacer playlist', en: 'Make a playlist' },
   playlistTip: { es: 'Una playlist con estos temas, con este nombre (si ya existe una igual, se crea otra al lado)', en: 'A playlist with these tracks, with this name (if one already exists, another one is created next to it)' },
   playlistHecha: { es: (n: string) => `Playlist «${n}» creada.`, en: (n: string) => `Playlist «${n}» created.` },
-  grilla: { es: 'Calcular la grilla…', en: 'Calculate the beat grid…' },
-  grillaTip: { es: 'Abre Herramientas → Grilla y cues con los temas de este disco. Antes de arrancar dice cuánto tarda.', en: 'Opens Tools → Beat grid and cues with the tracks of this album. Before starting it says how long it takes.' },
   carpeta: { es: 'Mostrar la carpeta', en: 'Show the folder' },
   enTuMusica: { es: 'Ver en Tu música', en: 'See in Your music' },
   enTuMusicaTip: { es: 'La tabla de Tu música con solo estos temas: para elegir varios, editar los tags o cambiar columnas', en: 'The Your music table with only these tracks: to pick several, edit the tags or change columns' },

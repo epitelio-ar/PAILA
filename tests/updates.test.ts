@@ -7,6 +7,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
+import { enPocas, novedades } from '@paila/shared/novedades'
 import { MAX_REINTENTOS, checkForUpdate, compareVersions, downloadUpdate, novedadDeVersion, parseLatestYml, tocaBuscar, urlsNovedades } from '@paila/core/updates'
 
 const installer = crypto.randomBytes(300_000)
@@ -148,10 +149,19 @@ describe('el aviso de versión nueva: qué trae y un solo botón (el autor, 09/1
     expect(ui).toContain("actualizar: { es: 'Descargar e instalar', en: 'Download and install' }")
     expect(ui).not.toContain("updatesInstall('al-cerrar')")
   })
-  it('«Ver qué trae» del Inicio muestra el aviso ahí mismo (mandaba a Configuración, que mostraba la versión instalada), y Configuración muestra la nueva', () => {
-    const inicio = fs.readFileSync('apps/paila/ui/src/ParaHacer.tsx', 'utf8')
-    expect(inicio).toContain('verVersion: verVersionNueva')
-    expect(inicio).not.toContain("verVersion: () => irASeccion('cfg-actualizaciones'")
+  it('el aviso flotante dice en pocas palabras qué trae: el título de la versión, en tres renglones como mucho', () => {
+    const de = (titulo: string) => enPocas({ version: '1.3.0', fecha: '', titulo, renglones: [] })
+    expect(de('menú nuevo, tus discos y artistas a mano, y Duplicados más cuidadoso')).toEqual(['Menú nuevo', 'Tus discos y artistas a mano', 'Duplicados más cuidadoso'])
+    expect(de('a new menu, your albums and artists at hand, and more careful Duplicates')).toEqual(['A new menu', 'Your albums and artists at hand', 'More careful Duplicates'])
+    expect(de('PAILA llega a Mac y la onda suena al arrastrarla')).toEqual(['PAILA llega a Mac y la onda suena al arrastrarla'])
+    expect(de('')).toEqual([])
+    for (const f of ['docs/NOVEDADES.md', 'docs/NOVEDADES.en.md']) {
+      const ultima = novedades(fs.readFileSync(f, 'utf8'))[0]
+      expect(enPocas(ultima).length, `${f}: la ${ultima.version} necesita un título para el aviso`).toBeGreaterThan(0)
+      for (const r of enPocas(ultima)) expect(r.length, `${f}: «${r}» es largo para un renglón del aviso`).toBeLessThanOrEqual(60)
+    }
+  })
+  it('Configuración muestra la versión nueva, no la instalada', () => {
     expect(fs.readFileSync('apps/paila/ui/src/SettingsShare.tsx', 'utf8')).toContain('<VersionNueva st={st} setSt={setSt} />')
   })
 })

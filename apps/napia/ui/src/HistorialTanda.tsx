@@ -33,7 +33,7 @@ const T = textos({
   seguir: { es: 'Seguir', en: 'Continue' },
   seguirTip: { es: 'Retoma la lista donde quedó: lo que ya llegó no se baja de nuevo.', en: "Picks the list up where it stopped: what already arrived isn't downloaded again." },
   rastro: { es: 'Dónde quedó', en: 'Where it ended up' },
-  rastroTip: { es: 'Abre PAILA en «Sonido de un vistazo»: dónde quedó cada tema que llegó con esta lista (en tu Música, en la papelera, si reemplazó a uno tuyo).', en: 'Opens PAILA in “Sound at a glance”: where each track that arrived with this list ended up.' },
+  rastroTip: { es: 'Abre la Bandeja de PAILA: dónde quedó cada tema que llegó con esta lista (en tu Música, en la papelera, si reemplazó a uno tuyo).', en: "Opens PAILA's Inbox: where each track that arrived with this list ended up." },
   sacar: { es: 'Sacar del historial', en: 'Remove from history' },
   sacarTip: { es: 'La saca del historial. No borra ningún tema.', en: "Removes it from the history. It doesn't delete any track." },
   noEncontrado: { es: (x: number) => cant(x, 'no lo tenía nadie', 'no los tenía nadie'), en: (x: number) => `${x} nobody had` },

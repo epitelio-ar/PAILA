@@ -206,7 +206,7 @@ describe('el escaneo pedido', () => {
     expect(ipc.match(/llegadas\.elegir\(/g)).toHaveLength(1)
     expect(ipc).toMatch(/const era = c\.setting\('inbox_dir'\); if \(inbox\.llegadas\.elegir\(d, lib\.roots\(\)\)\) c\.pedirEscaneo\(undefined, era\)/)
     expect(ipc).not.toMatch(/setSetting\('inbox_dir'/)
-    expect(ipc).toMatch(/if \(r\.added\) c\.pedirEscaneo\(lista\?\.trim\(\) \? \{ tanda: r\.batch, lista \} : undefined, r\.folder\)/)
+    expect(fs.readFileSync(path.join(__dirname, '..', 'apps/paila/electron/ipc/inbox-pasar.ts'), 'utf8')).toMatch(/if \(r\.added\) c\.pedirEscaneo\(lista\?\.trim\(\) \? \{ tanda: r\.batch, lista \} : undefined, r\.folder\)/)
     expect(ipc).toMatch(/alMudarBandeja\(lib\.db, \(\) => setImmediate\(restart\)\)/) // y el vigilante sigue a la Bandeja si se muda
   })
   it('pedido mientras su propio escaneo (y el análisis que le sigue) corre: se hace otro al terminar', async () => {

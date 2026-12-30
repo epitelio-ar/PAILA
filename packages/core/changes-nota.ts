@@ -22,7 +22,9 @@ export type NotaAnioOriginal = { tipo: 'anioOriginal'; original: string; tuyo: s
  * distintas (`desacuerdo`). `grabacion`: cuál se encontró («Artista - Título (aclaración)»), para que se vea.
  */
 export type NotaCodigo = { tipo: 'codigo'; como?: 'confirma' | 'solo' | 'deezer' | 'parecida' | 'desacuerdo'; /** con 'confirma': qué lo encontró */ fuente?: 'sonido' | 'nombre'; grabacion?: string; desacuerdo?: Desacuerdo }
-export type Nota = NotaOtraCancion | NotaAnioOriginal | NotaCodigo
+/** El dato lo tenía la copia que va a la papelera y a la que queda le faltaba (core/heredar.ts). `de`: su archivo. */
+export type NotaCopia = { tipo: 'copia'; de: string }
+export type Nota = NotaOtraCancion | NotaAnioOriginal | NotaCodigo | NotaCopia
 
 const T = textos({
   album: { es: 'el disco', en: 'the album' },
@@ -38,6 +40,7 @@ const T = textos({
   antes: { es: 'vuelve a lo que tenía', en: 'back to what it had' },
   musicbrainz: { es: 'este es el de MusicBrainz para este tema', en: "this is MusicBrainz's for this track" },
   vacio: { es: 'no se encontró el bueno: queda vacío', en: "the right one wasn't found: it's left empty" },
+  copia: { es: (de: string) => `Lo tenía «${de}», la copia que va a la papelera`, en: (de: string) => `"${de}" had it, the copy that goes to the trash` },
   codigo: { es: 'Por el código de grabación del archivo', en: "From the file's recording code" },
   codigoDeezer: { es: 'Por el código de grabación del archivo, con Deezer', en: "From the file's recording code, via Deezer" },
   codigoParecida: { es: 'Por el código de grabación: se llama parecido, no igual', en: 'From the recording code: a similar name, not the same' },
@@ -72,6 +75,7 @@ const QUE: Record<string, () => string> = { album: () => T.album, year: () => T.
 
 /** La nota en palabras: «PAILA había puesto el disco de otra canción (Vietnam, Jimmy Cliff); este es el de MusicBrainz para este tema». */
 export function notaTexto(n: Nota): string {
+  if (n.tipo === 'copia') return T.copia(n.de)
   if (n.tipo === 'anioOriginal') return textoAnioOriginal(n.original, n.tuyo)
   if (n.tipo === 'codigo') return n.como === 'confirma' ? (n.fuente === 'sonido' ? T.confirmaSonido : T.confirmaNombre) : n.como === 'desacuerdo' && n.desacuerdo ? desacuerdoTexto(n.desacuerdo) : n.como === 'deezer' ? T.codigoDeezer : n.como === 'parecida' ? T.codigoParecida : n.como === 'solo' ? T.codigoSolo : T.codigo
   const cancion = n.artista ? `${n.cancion}, ${n.artista}` : n.cancion
@@ -86,6 +90,7 @@ export function leerNota(json: string | null | undefined): { texto: string; tip?
     const n = JSON.parse(json) as Nota
     if (n?.tipo === 'otraCancion' && n.cancion) return { texto: notaTexto(n) }
     if (n?.tipo === 'anioOriginal' && n.original && n.tuyo) return { texto: notaTexto(n), tip: tipAnioOriginal() }
+    if (n?.tipo === 'copia' && n.de) return { texto: notaTexto(n) }
     if (n?.tipo === 'codigo') return { texto: notaTexto(n), tip: `${n.grabacion ? `${T.encontrada(n.grabacion)} ` : ''}${n.como === 'desacuerdo' ? T.desacuerdoTip : n.como === 'deezer' ? T.codigoDeezerTip : n.como === 'parecida' ? T.codigoParecidaTip : n.como === 'solo' ? T.codigoSoloTip : T.codigoTip}` }
     return undefined
   } catch { return undefined }

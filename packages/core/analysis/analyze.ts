@@ -267,7 +267,7 @@ export async function analyzeFile(job: AnalyzeJob): Promise<RawAnalysis> {
   let dj: DjResult | null = null
   const m2 = marca()
   if (job.withDj && mono.length) {
-    try { dj = analyzeDj(mono) } catch (e) { anotarFalla('análisis: calcular BPM y tono', e); dj = null }
+    try { dj = analyzeDj(mono) } catch (e) { anotarFalla('análisis: BPM y tono', e); dj = null }
   }
   if (t) t.bpmTono = ahoraMs() - m2
   const m3 = marca()

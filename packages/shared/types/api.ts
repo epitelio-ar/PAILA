@@ -4,7 +4,7 @@ import type { TidyRule } from '../tidy-profiles'
 import type { NotaDesde } from '../nota-mala'
 import type { AdvInspectResult, AnalysisQueueView, OpLogEntry } from './avanzado'
 import type { CollectionStats, RecentAlbum } from './stats'
-import type { AnalisisSoloApi, FlacNocheApi, AnalysisDetail, AnalysisInsights, AppState, CollectionKind, FolderAnalysis, Intensity, IntensityInfo, RootInfo, ScanStatus, TrackExtras, TrackField } from './library'
+import type { AnalisisSoloApi, FlacNocheApi, AnalysisDetail, AnalysisInsights, AppState, CollectionKind, FolderAnalysis, Intensity, IntensityInfo, RootInfo, ScanStatus, SumaTemas, TrackExtras, TrackField } from './library'
 import type { ApplyResult, EditableField, JournalBatch, MbProposal, MbStatus, PendingChange, SavedAction, TagAction, TidyProfileCount, TidyReport, TidyStep } from './tags'
 import type { CleanPreview, MergePreview, ExportOptions, ExportPlan, ExportResult, FolderProposal, ImproveProposal, PlaylistKind, PlaylistNode, SmartRules } from './playlists'
 import type { DupGroup, OrganizeBatch, OrganizeOptions, OrganizePlan, OrganizeResult, PurgeResult, TrashBatch, TrashItem, TrashResult, TrashSummary, TrashUsage } from './cleanup'
@@ -14,7 +14,7 @@ import type { InboxAddPlan, InboxAddResult, InboxApplyResult, InboxPlan, InboxRe
 import type { LibraryStats, TableQuery } from '../tableview'
 import type { HistoryDetail, HistoryEntry, HistoryKind, HistoryUndoResult, JobState } from './history'
 import type { AlbumsSummary, CoverProposal, GainPlan } from './albums'
-import type { CarrySource, M3uOptions, M3uResult, PhoneDevice, PhoneOptions, PhonePlan, PhoneResult, ServerCheck } from './carry'
+import type { CarrySource, M3uOptions, M3uResult, Pendrive, PhoneDevice, PhoneOptions, PhonePlan, PhoneResult, ServerCheck } from './carry'
 import type { RequestDecision, RequestDetail, RequestItem, RequestPreview, RequestSummary } from './requests'
 import type { TablaApi, TraerApi } from './api-traer'
 import type { LlevarApi } from './api-llevar'
@@ -23,8 +23,8 @@ import type { EspacioApi } from './api-espacio'
 import type { GenerosApi } from './api-generos'
 import type { EnergiaApi } from './api-energia'; import type { DiscosApi } from './api-discos'
 import type { RecortarApi } from './api-recortar'
-import type { SepararApi } from './api-separar'; import type { SonidoApi } from './api-sonido'
-import type { NotasApi } from './api-notas'; import type { EstadoApi } from './estado'; import type { AplicarApi } from './api-aplicar'; import type { HistorialApi } from './api-historial'; import type { OrdenarApi } from './revision'
+import type { SepararApi } from './api-separar'; import type { SonidoApi } from './api-sonido'; import type { BandejaApi } from './api-bandeja'
+import type { PrimeraApi } from './api-primera'; import type { NotasApi } from './api-notas'; import type { EstadoApi } from './estado'; import type { AplicarApi } from './api-aplicar'; import type { HistorialApi } from './api-historial'; import type { OrdenarApi } from './revision'
 import type { RespaldosApi } from './api-respaldos'
 import type { BuscarPailaApi } from '../buscar'
 import type { ActualizacionesApi } from './api-actualizaciones'
@@ -36,7 +36,7 @@ import type { LearnedReport, LearnedState } from './junk'
 import type { DiagnosticPreviewFile } from './share'
 import type { DictEntry, DictImport, DiscogsKeyInput, KeyService, KeyTest, NamesStatus, OnlineKeysStatus, SitiosApi } from './online'
 import type { ListenOptions, SetCandidate, SetTracklist, TrackIdApi, TrackInSet, TracklistFormat } from './sets'
-export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, DiscosApi, TablaApi, TraerApi, LlevarApi, ArchivosApi, EspacioApi, GenerosApi, EnergiaApi, PantallaApi, MudanzaApi, RecortarApi, RespaldosApi, ChequeoApi, SepararApi, NotasApi, TrackIdApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi, BuscarPailaApi, FaltanApi, ActualizacionesApi, GrillaApi {
+export interface PailaApi extends PrimeraApi, SitiosApi, AnalisisSoloApi, FlacNocheApi, DiscosApi, TablaApi, TraerApi, LlevarApi, ArchivosApi, EspacioApi, GenerosApi, EnergiaApi, PantallaApi, MudanzaApi, RecortarApi, RespaldosApi, ChequeoApi, SepararApi, NotasApi, TrackIdApi, EstadoApi, AplicarApi, OrdenarApi, HistorialApi, SonidoApi, BandejaApi, BuscarPailaApi, FaltanApi, ActualizacionesApi, GrillaApi {
   getState(): Promise<AppState>
   /** Avisa que la biblioteca ya se ve (cuánto tardó en abrir: Exportar diagnóstico y scripts/arranque.ts). */
   uiLista(marcas: Record<string, number>): void
@@ -56,6 +56,8 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   tableQuery(q: TableQuery, from: number): Promise<{ ids: number[]; rows: unknown[][] }>
   /** Biblioteca grande: las filas de estos temas (arreglos en el orden de `fields`). */
   tableRows(ids: number[]): Promise<unknown[][]>
+  /** Cuánto duran y ocupan los temas elegidos (la barra de lo elegido). */
+  sumaTemas(ids: number[]): Promise<SumaTemas>
   /** null = arrancó; si no, el motivo (otra operación tiene el candado). */
   scanStart(): Promise<string | null>
   scanPause(): Promise<void>
@@ -119,12 +121,12 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   applyReplacement(trackId: number, candidatePath: string, opts: ReplaceOptions): Promise<string>
   replacements(): Promise<ReplacementEntry[]>
   undoReplacement(id: number): Promise<ReplaceUndoResult>
-  pickExportFolder(): Promise<string | null>
-  planExport(playlistId: number, opts: ExportOptions): Promise<ExportPlan>
-  runExport(playlistId: number, opts: ExportOptions): Promise<ExportResult>
+  planExport(source: CarrySource, opts: ExportOptions): Promise<ExportPlan>
+  runExport(source: CarrySource, opts: ExportOptions): Promise<ExportResult>
   openFolder(path: string): Promise<void>
-  /** Llevar la música: elegir carpeta (con el título del diálogo), al celular, playlists .m3u8 y el chequeo para servidores. */
+  /** Pendrive y celular: elegir carpeta (con el título del diálogo), los pendrives conectados y al celular. Aparte, las playlists .m3u8 y el chequeo para servidores. */
   carryPick(title: string): Promise<string | null>
+  carryPendrives(): Promise<Pendrive[]>
   /** Celulares conectados por cable (MTP), que no tienen letra de disco. */
   carryDevices(): Promise<PhoneDevice[]>
   carryPhonePlan(source: CarrySource, opts: PhoneOptions): Promise<PhonePlan>
@@ -152,7 +154,7 @@ export interface PailaApi extends SitiosApi, AnalisisSoloApi, FlacNocheApi, Disc
   gridChooseModels(): Promise<GridEngineInfo | null>
   /** Cuánto tardaría la grilla de una playlist, de unos temas sueltos o de toda la Música (null). */
   gridPlan(target: GridTarget, force: boolean, theirs?: boolean): Promise<GridPlan>
-  /** Calcula la grilla y los cues sugeridos (proceso en segundo plano 'grid'); `gridSkip`: «Saltear este» (el tema en curso queda sin grilla y sigue el próximo; false si no había ninguno). */
+  /** Analiza la grilla y los cues sugeridos (proceso en segundo plano 'grid'); `gridSkip`: «Saltear este» (el tema en curso queda sin grilla y sigue el próximo; false si no había ninguno). */
   gridRun(target: GridTarget, force: boolean, theirs?: boolean): Promise<{ done: number; failed: number; seconds: number }>; gridSkip(): Promise<boolean>
   /** Armado de set: la curva de una playlist y qué tema poner después de uno. */
   setCurve(playlistId: number): Promise<SetCurve>

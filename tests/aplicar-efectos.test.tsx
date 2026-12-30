@@ -61,12 +61,12 @@ describe('la ventana de Aplicar, con sus efectos', () => {
       cerrar(); m.job = null
     }
   })
-  it('C9: al cerrarla mientras aplica, el foco va al botón de la tira (o al del pie de Arreglar)', async () => {
+  it('C9: al cerrarla mientras aplica, el foco va al botón de la tira', async () => {
     m.job = trabajo({ running: true, aplicar: { etapa: 'aplicando', borrar: false, tipos: [{ tipo: 'datos', total: 2, hechos: 1, no: 0 }] } })
     const p = pantalla(); await dibujar(p); m.tocarTira(); await dibujar(p)
     expect(enfocado).toEqual([])
     m.cerrar(); await dibujar(p)
-    expect(enfocado).toEqual(['.tira-cambios .tira-boton, .columna-pie .btn'])
+    expect(enfocado).toEqual(['.tira-cambios .tira-boton'])
   })
   it('«Listo» se va solo a los 12 segundos con la ventana cerrada; si algo no se pudo, espera a que lo mires', async () => {
     m.job = terminado(false); await dibujar(pantalla(undefined, []))

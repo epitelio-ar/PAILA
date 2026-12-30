@@ -13,6 +13,7 @@
 //   node scripts/run-ts.mjs scripts/aplicar-corrida.ts preparar --base <paila.db real> --datos <carpeta>
 //   node scripts/run-ts.mjs scripts/aplicar-corrida.ts vista|aplicar|deshacer --datos <carpeta>
 //   node scripts/run-ts.mjs scripts/aplicar-corrida.ts comparar --datos <carpeta> --original "D:/Música"
+import { resumenMudanza } from '@paila/shared/mudanza'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -118,8 +119,7 @@ async function aplicar() {
   const nomSi = new Set(mezcla([...new Set(nom.map((x) => x.fileId))], 'nom').slice(0, 150))
   descartar(lib.db, c.changes, [...pap.filter((x) => !papSi.has(x.fileId)).map((x) => x.id), ...nom.filter((x) => !nomSi.has(x.fileId)).map((x) => x.id)])
   const regla = reglaElegida(lib.db)
-  const plan = c.organizer.plan(regla, true), choca = new Set((plan.clashes ?? []).map((x) => x.fileId))
-  const libres = plan.moves.filter((m) => !choca.has(m.fileId))
+  const libres = resumenMudanza(c.organizer.plan(regla, true)).van // sin los que chocan ni lo que espera por ellos
   const otros = new Set(mezcla(libres.map((m) => m.fileId).filter((id) => !nomSi.has(id)), 'mov').slice(0, 380))
   const mover = libres.filter((m) => nomSi.has(m.fileId) || otros.has(m.fileId))
   proponerMover(lib.db, mover)

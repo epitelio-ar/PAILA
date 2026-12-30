@@ -1,6 +1,6 @@
 // La cuenta de «Vaciar papelera» (E154): lo que hay, separado por de dónde vino, y qué se pierde con lo elegido (archivos sin otra
 // copia segura en tu música, renglones del Historial que ya no se van a poder deshacer, respaldos). Qué queda tildado: ante la duda,
-// nada que no tenga otra copia. Pura: la usan la pantalla, el Inicio («Para hacer» y Espacio: `librePapelera`) y los tests; lo de
+// nada que no tenga otra copia. Pura: la usan la pantalla, Espacio y «Cómo está tu colección» (`librePapelera`) y los tests; lo de
 // cada carpeta lo pone core/papelera-pierde.ts.
 import type { DetallePapelera, OrigenPapelera, TrashFolder, TrashUsage } from './types'
 

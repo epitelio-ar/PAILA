@@ -1,20 +1,25 @@
 // Cómo llega una persona a cada pantalla con el marco nuevo (apps/paila/ui/src/marco.ts): qué se toca, en orden. Lo usan los guiones que
 // abren la app y recorren las pantallas; así, si algo cambia de lugar, se corrige acá y no en cada uno.
 import type { App } from './conducir'
-import { ARREGLAR, AVANZADAS, HERRAMIENTAS, HERRAMIENTAS_A_MANO, SOLO_DJ } from '../apps/paila/ui/src/marco'
+import { ARREGLAR, AVANZADAS, DETALLE, HERRAMIENTAS, HERRAMIENTAS_A_MANO, PUERTA, SOLO_DJ } from '../apps/paila/ui/src/marco'
 import type { PageKey } from '../apps/paila/ui/src/nav'
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
-const PARTES = ARREGLAR.flat().map((p) => p.page)
-
-/** Las pantallas a las que se llega tocando, en el orden del menú. */
-export const PANTALLAS_DEL_MENU: PageKey[] = ['home', 'library', 'escuchando', 'inbox', ...PARTES, ...HERRAMIENTAS_A_MANO, 'herramientas', ...HERRAMIENTAS, 'history', 'trash', 'settings']
+/** Lo que se toca en Arreglar para abrir una de sus pantallas: su puerta, el enlace al detalle que está adentro de una, o el del pie. */
+function enArreglar(page: PageKey): string[] {
+  if (page === 'arreglar') return []
+  const partes = (Object.keys(PUERTA) as (keyof typeof PUERTA)[]).filter((p) => p !== 'llego')
+  const puerta = partes.find((p) => PUERTA[p] === page), detalle = partes.find((p) => DETALLE[p].includes(page))
+  return puerta ? [`[data-puerta="${puerta}"]`] : [...(detalle ? [`[data-puerta="${detalle}"]`] : []), `[data-ir="${page}"]`]
+}
+/** Las pantallas a las que se llega tocando, en el orden del menú. «Guardar lo que llegó» no: está solo si llegó algo. */
+export const PANTALLAS_DEL_MENU: PageKey[] = ['home', 'library', 'escuchando', 'inbox', ...ARREGLAR.filter((p) => p !== 'guardar'), ...HERRAMIENTAS_A_MANO, 'herramientas', ...HERRAMIENTAS, 'history', 'trash', 'settings']
 
 /** Lo que hay que tocar, uno detrás del otro, para abrir una pantalla. */
 export function camino(page: PageKey): string[] {
   if (page === 'home') return ['.solapa[data-solapa="inicio"]']
   if (page === 'inbox') return ['.solapa[data-solapa="bandeja"]']
-  if (PARTES.includes(page)) return ['.solapa[data-solapa="arreglar"]', `.parte[data-parte="${page}"]`]
+  if (ARREGLAR.includes(page)) return ['.solapa[data-solapa="arreglar"]', ...enArreglar(page)]
   if (HERRAMIENTAS.includes(page) || AVANZADAS.includes(page)) return ['.side [data-page="herramientas"]', `.herr[data-herramienta="${page}"]`]
   return [`.side [data-page="${page}"]`]
 }
@@ -35,6 +40,6 @@ export async function irTocando(app: App, page: PageKey, pausa = 500): Promise<n
 }
 export const soloConDj = (page: PageKey) => SOLO_DJ.has(page)
 
-/** La pantalla abierta, leída de lo que está marcado en el marco: la parte de Arreglar, el renglón del costado o la solapa. */
-export const MARCADA = `(document.querySelector('.columna .parte.on')?.closest('main') && document.querySelector('.solapa.on[data-solapa="arreglar"]') ? document.querySelector('.columna .parte.on').dataset.parte
-  : document.querySelector('.side .on[data-page]')?.dataset.page ?? { inicio: 'home', bandeja: 'inbox', musica: 'library' }[document.querySelector('.solapa.on')?.dataset.solapa] ?? null)`
+/** La pantalla abierta, leída del marco: la de Arreglar (App.tsx la anota en el <main>), el renglón del costado o la solapa. */
+export const MARCADA = `(document.querySelector('main[data-pantalla]')?.dataset.pantalla
+  ?? document.querySelector('.side .on[data-page]')?.dataset.page ?? { inicio: 'home', bandeja: 'inbox', musica: 'library' }[document.querySelector('.solapa.on')?.dataset.solapa] ?? null)`

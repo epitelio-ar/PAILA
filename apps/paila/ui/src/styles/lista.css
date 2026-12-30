@@ -42,5 +42,57 @@ input.titulo.lista-nombre.lista-nombre:focus { outline: none; border-bottom: 2px
 .tr.suena :is(.t1, .ir-a, .from-name) { color: var(--acento); }
 .tr .fmt { font-size: 12.5px; }
 
+/* elegir temas: la casilla ocupa toda su celda (no hay que apuntarle) y se dibuja en el medio */
+.td-elegir, .th-elegir { display: grid; padding: 0; }
+.th-elegir.th-elegir { padding: 0; }
+input.elegir[type="checkbox"] { appearance: none; display: grid; place-items: center; width: 100%; height: 100%; min-height: 30px; margin: 0; border: 0; background: none; box-shadow: none; cursor: pointer; vertical-align: 0; }
+input.elegir::before { content: ''; box-sizing: border-box; width: 19px; height: 19px; border: 2px solid var(--texto-tenue); border-radius: 5px; background: none center / 14px no-repeat; }
+input.elegir:hover::before { border-color: var(--acento); }
+input.elegir:is(:checked, :indeterminate)::before { border-color: var(--acento); background-color: var(--acento); }
+input.elegir:checked::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%231b140f' stroke-width='3'%3E%3Cpath d='M2.5 8.5l3.5 3.5 7.5-8'/%3E%3C/svg%3E"); }
+input.elegir:indeterminate::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='%231b140f' stroke-width='3'%3E%3Cpath d='M3 8h10'/%3E%3C/svg%3E"); }
+.dens-compacta input.elegir { min-height: 0; }
+.dens-compacta input.elegir::before { width: 15px; height: 15px; border-radius: 4px; background-size: 11px; }
+/* con tapas, el play va sobre la tapa al pasar por encima (sin tapas, en el número) */
+.tapa-play { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.tapa-play svg { position: absolute; inset: 0; margin: auto; opacity: 0; }
+.tr:hover .tapa-play .tapa-fila, .tapa-play:focus-visible .tapa-fila, .suena .tapa-play .tapa-fila { filter: brightness(.45); }
+.tr:hover .tapa-play svg, .tapa-play:focus-visible svg, .suena .tapa-play svg { opacity: 1; }
+.suena .tapa-play svg { color: var(--acento); }
+
+/* elegir temas en Grilla y en Pendrive y celular (Elegidor.tsx): de dónde salen, y los técnicos y las vistas a la derecha */
+.pagina-elegir .cabecera-2 { margin-bottom: 0; }
+.pagina-elegir .cabecera-ayuda { max-height: 32vh; overflow: auto; }
+.pagina-elegir > .job { flex: none; margin: 0 0 var(--sp-3); }
+.fuentes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 var(--sp-3); }
+.fuentes .lista-cab-der { margin-left: auto; }
+.fuente { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; min-height: 36px; padding: 6px 16px; border: 2px solid var(--borde-fuerte); border-radius: 99px; background: none; color: var(--texto); font: inherit; cursor: pointer; }
+.fuente:hover { border-color: var(--acento); }
+.fuente.on { border-color: var(--acento); background: var(--acento); color: var(--acento-texto); font-weight: var(--fw-fuerte); }
+/* ¿Dónde?, en Pendrive y celular: una tarjeta por lugar */
+.fuentes > b { min-width: 4.2em; }
+.pagina-elegir > .dondes { margin-bottom: 0; }
+.donde { display: grid; gap: 1px; max-width: 230px; min-width: 130px; padding: 7px 14px; border: 2px solid var(--borde-fuerte); border-radius: var(--r-md); background: none; color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.donde > span { color: var(--muted); font-size: var(--fs-sm); }
+.donde:hover:not(:disabled) { border-color: var(--acento); }
+.donde.on { border-color: var(--acento); background: var(--accent-soft); }
+.donde:disabled { cursor: default; border-style: dashed; }
+.pagina-elegir > .aviso { flex: none; margin: var(--sp-2) 0 var(--sp-3); }
+.copia-carpeta { padding: 5px 14px; }
+.copia-carpeta > div { padding-left: 16px; }
+.fuente-menu { width: 320px; padding: 6px; }
+.fuente-menu input[type="search"] { margin: 0 0 6px; padding-left: 10px; width: 100%; }
+.fuente-lista { max-height: min(46vh, 380px); overflow: hidden auto; display: grid; grid-template-columns: minmax(0, 1fr); }
+.fuente-lista > button { display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; border: 0; border-radius: 6px; background: none; color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.fuente-lista > button:is(:hover, :focus-visible) { background: var(--accent-soft); }
+.fuente-lista > p { margin: 6px 10px; }
+
+/* la barra de lo elegido (BarraElegidos.tsx): abajo de la lista, siempre a la vista */
+.barra-elegidos { position: sticky; bottom: 0; z-index: 3; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px 0 12px; padding: 10px 16px; background: var(--superficie-3); border: var(--raya); border-radius: var(--r-lg); box-shadow: var(--sombra-chica); }
+.barra-elegidos-que { flex: 1 1 200px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.barra-elegidos-que b { font-size: 17px; }
+.barra-elegidos-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.barra-elegidos .pl-menu { left: auto; right: 0; }
+
 /* ventana baja: menos aire y título más chico */
-@media (max-height: 640px) { :root:not([data-cabina]) .lista-cab { margin-bottom: var(--sp-2); } :root:not([data-cabina]) .lista-cab :is(h2, .lista-nombre) { font-size: 26px; } }
+@media (max-height: 640px) { :root:not([data-cabina]) .lista-cab { margin-bottom: var(--sp-2); } :root:not([data-cabina]) .lista-cab :is(h2, .lista-nombre) { font-size: 26px; } :root:not([data-cabina]) .barra-elegidos { margin: 6px 0 8px; padding: 6px 12px; } }

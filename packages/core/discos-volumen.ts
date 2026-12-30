@@ -4,7 +4,8 @@
 import { visible, type Db } from './db'
 import { fold, loose } from './names'
 import { isVarious } from './online/hits'
-import { albumDisc, albumKey, LOOSE_DIR, num, realAlbum, type AlbumGroup } from './albums'
+import { albumDisc, albumKey, num, realAlbum, type AlbumGroup } from './albums'
+import { carpetaDeSueltos } from '@paila/shared/no-es-disco'
 import { discOf, discParent } from '@paila/shared/orden-discos'
 import { masComun } from '@paila/shared/claves-disco'
 import { joinedNames } from '@paila/shared/discos'
@@ -56,7 +57,7 @@ export function gruposDeVolumen(db: Db): AlbumGroup[] {
   for (const [k, items] of groups) {
     const dir = k.slice(0, k.indexOf('\u0000'))
     const last = dir.split('/').pop() ?? ''
-    if (items.length < 2 || !dir || LOOSE_DIR.test(last)) continue
+    if (items.length < 2 || !dir || carpetaDeSueltos(last)) continue
     const rs = items.map((x) => x.r)
     const albumArtist = masComun(rs.map((r) => r.albumArtist))
     const artists = new Set(rs.map((r) => fold(r.artist ?? '')).filter(Boolean))

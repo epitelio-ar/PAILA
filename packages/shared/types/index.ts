@@ -1,6 +1,7 @@
 // Tipos compartidos entre el núcleo (proceso principal) y la interfaz, divididos por área. Se importan siempre desde acá.
 export type { TidyProfile, TidyRule } from '../tidy-profiles'
 export * from './library'
+export * from './api-primera'
 export * from './tags'
 export * from './playlists'
 export * from './cleanup'
@@ -35,4 +36,5 @@ export * from './api-aplicar'
 export * from './api-historial'
 export * from './revision'
 export * from './api-sonido'
+export * from './api-bandeja'
 export * from './rastro'

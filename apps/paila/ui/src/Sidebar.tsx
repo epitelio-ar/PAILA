@@ -1,5 +1,5 @@
 // El costado: siempre el mismo en todas las pantallas. Tu música (los temas, los discos, los artistas, las playlists
-// con las que fijaste debajo, lo que suena, las colecciones y tus vistas), las herramientas que más se usan y, fijos abajo, Historial, Papelera y Configuración. Qué renglón se marca lo dice marco.ts.
+// con las que fijaste debajo, lo que suena, las colecciones y tus vistas), las herramientas que más se usan, lo de DJ (con la Vista de DJ prendida) y, fijos abajo, Historial, Papelera y Configuración. Qué renglón se marca lo dice marco.ts.
 import { useEffect, useRef, useState } from 'react'
 import type { LibraryStats } from '@paila/shared/tableview'
 import { KINDS, type CollectionKind, type PlaylistNode, type RootInfo } from '@paila/shared/types'
@@ -10,11 +10,12 @@ import { useFlechasBarra } from './barraTeclado'
 import { n } from './format'
 import type { useSavedViews } from './hooks/useSavedViews'
 import { Icon, type IconName } from './icons'
-import { herramientaMarcada, HERRAMIENTAS_A_MANO } from './marco'
+import { herramientaMarcada, HERRAMIENTAS_A_MANO, SOLO_DJ } from './marco'
 import { NAV_GROUPS, NAV_HERRAMIENTAS, NAV_HISTORY, NAV_PLAYLISTS, NAV_SETTINGS, NAV_TOP, NAV_TRASH, irASeccion, type NavItem, type PageKey } from './nav'
 import { barraTip, usePapelera } from './papelera'
 import { DRAG_TYPE, PlaylistList } from './Playlists'
 import { fijadasDelCostado, type usePlaylistsUso } from './playlistsUso'
+import { useProfile } from './profile'
 import { soltarParaSeparar } from './separar-soltar'
 import { sinConectar } from './sinConectar'
 import { useAbierto } from './verDisco'
@@ -31,6 +32,7 @@ const T = textos({
   soltarAca: { es: 'Soltá el tema en la playlist', en: 'Drop the track on a playlist' },
   herramientas: { es: 'Herramientas', en: 'Tools' },
   todas: { es: 'Todas', en: 'All tools' },
+  dj: { es: 'DJ', en: 'DJ' },
   pie: { es: 'Historial, papelera y configuración', en: 'History, trash and settings' },
   sinConectarTip: { es: 'Tus datos quedan guardados y vuelven cuando lo conectes. Tocá para ver tus discos.', en: 'Your data stays saved and comes back when you plug it in. Click to see your disks.' },
 })
@@ -84,7 +86,7 @@ interface Props {
 
 export default function Sidebar(p: Props) {
   // cuánto ocupa la papelera (se pone al día al cambiar de pantalla)
-  const pap = usePapelera(p.page)
+  const pap = usePapelera(p.page), { djTools } = useProfile()
   // un solo Tab para entrar y salir; adentro, flechas ↑↓ (barraTeclado.ts)
   const barra = useRef<HTMLElement>(null)
   useFlechasBarra(barra)
@@ -152,6 +154,7 @@ export default function Sidebar(p: Props) {
         {HERRAMIENTAS_A_MANO.map((pg) => item(ITEM.get(pg)!, herramienta === pg, { clase: 'chica' }))}
         {arrastrando && <div className={`side-item chica side-soltar${sobre ? ' drop' : ''}`} {...soltable}><Icon name="layers" className="side-ico" /><span className="side-label">{ITEM.get('separar')!.label}</span></div>}
         {item(NAV_HERRAMIENTAS, herramienta === 'herramientas', { clase: 'chica', label: T.todas })}
+        {djTools && <><h2 className="side-rotulo">{T.dj}</h2>{[...SOLO_DJ].map((pg) => item(ITEM.get(pg)!, herramienta === pg, { clase: 'chica' }))}</>}
         <Anotar page={p.page} />
       </nav>
 

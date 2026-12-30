@@ -235,8 +235,10 @@ const CAMINOS: Record<string, [Quien, number]> = {
   'apps/paila/electron/ipc/recortar.ts › recortar:pasar': ['persona', 1],  // Recortar silencios
   'apps/paila/electron/ipc/llevar.ts › dj:export': ['persona', 1],         // Llevar a Serato: las marcas en los archivos
   'packages/core/repetidos-guardados.ts › sumarRepetidos': ['persona', 1], // Duplicados, «Sumar» (lo llama ipc/aplicar.ts)
+  'packages/core/heredar.ts › heredar': ['persona', 2],                    // lo que la copia que queda toma de la que se va: elegido solo si la persona eligió mandar esa
   'packages/core/carpetas-cuenta.ts › sumarCarpetas': ['persona', 1],        // Carpetas, «Sumar» (lo llama ipc/aplicar.ts)
   'packages/core/mover-al-dia.ts › moverAOtroLugar': ['persona', 1],         // lo que ya había elegido mover, con el lugar de ahora: no suma nada nuevo
+  'packages/core/arreglar-hoy.ts › ponerLugarDeHoy': ['persona', 1],       // aplicar una parte: lo que mandó la pantalla pasa a decir el lugar que mostró; no suma nada nuevo
   'packages/core/trackid-aceptar.ts › aceptarNombres': ['persona', 1],     // Sets: acepta los nombres reconocidos
   'packages/core/trackid-aceptar.ts › aceptarComentario': ['persona', 1],  // Sets: el tracklist al comentario
   'packages/core/otra-cancion.ts › armar': ['persona', 1],                 // la corrección de «otra canción» (se corre a pedido)
@@ -244,7 +246,7 @@ const CAMINOS: Record<string, [Quien, number]> = {
   'apps/paila/electron/ipc/ordenar-internet.ts › internetDeOrdenar': ['ordenar', 2], // Ordenar, con el OK de internet: los datos
   'packages/core/revision-armar.ts › sumarNombres': ['ordenar', 2],        // Ordenar: la limpieza de nombres (y el BPM y el tono imposibles)
   'packages/core/revision-armar.ts › armarRepetidos': ['ordenar', 1],      // Ordenar: los repetidos comprobados
-  'packages/core/revision-armar.ts › armarCarpetas': ['ordenar', 1],       // Ordenar: cada tema a su carpeta
+  'packages/core/revision-armar.ts › armarCarpetas': ['ordenar', 2],       // Ordenar: cada tema a su carpeta, y sin regla, la copia que ocupa el lugar de la que se va
   'packages/core/revision-armar.ts › decidir': ['ordenar', 4],             // Ordenar: lo que se decide en sus cartas (queda en Ordenar)
   'packages/core/revision-internet.ts › sumarSinTildar': ['ordenar', 1],   // Ordenar: lo dudoso de internet, sin tildar
   'packages/core/covers.ts › stage': ['pasamanos', 1],                     // la usan covers:stage (persona) y c.internet (Ordenar)

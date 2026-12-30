@@ -28,7 +28,7 @@ export interface OpcionesVigia {
   lib: Library
   /** Analizar lo pendiente; `solo`: en segundo plano (pocos núcleos, se pausa a batería). */
   analyze: (o: { solo: boolean }) => Promise<void>
-  /** PAILA cambiando archivos, calculando grillas o separando una voz. */
+  /** PAILA cambiando archivos, analizando grillas o separando una voz. */
   ocupada: () => boolean
   /** Hay ffmpeg y no está abierta solo para mirar. */
   puede: () => boolean

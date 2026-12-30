@@ -23,7 +23,7 @@ const LYRICS_EXT = new Set(['lrc', 'txt'])
  * círculo - 01 - Intro (El círculo).lrc" se quedaba atrás cuando el tema pasaba a "01 - Intro (El círculo).flac": punto 1 real del
  * 24/10). Una letra que no es de ningún tema que se mueve no se toca.
  */
-function lyricsFor(rootPath: (rootId: number) => string | null, moves: PlannedMove[]): OrganizePlan['extras'] {
+export function lyricsFor(rootPath: (rootId: number) => string | null, moves: PlannedMove[]): OrganizePlan['extras'] {
   // las letras de cada carpeta, por el nombre de su tema: buscarlas por tema en la lista entera era temas × archivos (con 6.000 temas
   // sueltos en Descargas, 4,6 s de los 6,5 del plan; 27/12)
   const out: OrganizePlan['extras'] = [], listed = new Map<string, Map<string, string[]>>(), ya = new Set<string>()
@@ -99,6 +99,20 @@ export function extrasFor(db: Db, raiz: (rootId: number) => string | null, moves
     seen.add(k)
     return true
   })
+}
+
+/**
+ * De lo que acompaña a los discos en `plan`, lo que va con los temas que de verdad se mueven (`ok`). Las tapas y los .cue viajan solo si van
+ * todos los de su carpeta que la regla mueve: con alguno destildado (o esperando) se quedan con los que quedan (13/12: el cover.jpg se iba y dejaba
+ * a uno sin tapa). La letra (.lrc) va con su tema. Un stem (`stems`) no es del disco: no se lleva la tapa ni la deja.
+ */
+export function extrasQueVan(plan: OrganizePlan, ok: PlannedMove[], stems: ReadonlySet<number>): OrganizePlan['extras'] {
+  const dirDe = (x: { rootId: number; from: string }) => `${x.rootId}|${path.posix.dirname(x.from)}`
+  const cuantos = (xs: PlannedMove[]) => xs.reduce((n, x) => n.set(dirDe(x), (n.get(dirDe(x)) ?? 0) + 1), new Map<string, number>())
+  const enPlan = cuantos(plan.moves), enOk = cuantos(ok.filter((m) => !stems.has(m.fileId)))
+  const sinExt = (rel: string) => rel.slice(0, rel.length - path.posix.extname(rel).length).toLowerCase()
+  const temas = new Set(ok.map((m) => `${m.rootId}|${sinExt(m.from)}`))
+  return plan.extras.filter((x) => temas.has(`${x.rootId}|${sinExt(x.from)}`) || (!!enOk.get(dirDe(x)) && enOk.get(dirDe(x)) === enPlan.get(dirDe(x))))
 }
 
 /**

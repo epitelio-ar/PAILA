@@ -2,7 +2,8 @@
 import { dialog, shell } from 'electron'
 import { pedido } from '../pedidos'
 import type { ExportOptions } from '@paila/core/export'
-import { fuenteDe } from '@paila/core/todalamusica'
+import type { CarrySource } from '@paila/shared/types'
+import { fuenteDe, loQueSeCopia } from '@paila/core/todalamusica'
 import { analyzeFolders, createFromFolders } from '@paila/core/folderplaylists'
 import type { Ctx } from '../context'
 import { cant, plural, textos } from '@paila/shared/idioma'
@@ -16,7 +17,6 @@ const T = textos({
     es: (n: number, faltan: number) => `Importada con ${cant(n, 'tema', 'temas')}${faltan ? `; ${cant(faltan, 'no está', 'no están')} en tu biblioteca` : ''}.`,
     en: (n: number, faltan: number) => `Imported with ${cant(n, 'track', 'tracks')}${faltan ? `; ${faltan} aren't in your library` : ''}.`,
   },
-  elegiDestino: { es: 'Elegí el pendrive o la carpeta de destino', en: 'Choose the USB stick or the destination folder' },
   copiando: { es: 'Copiando la playlist', en: 'Copying the playlist' },
   copiandoAlPendrive: { es: 'copiando una playlist al pendrive', en: 'copying a playlist to a USB stick' },
   copiados: {
@@ -35,7 +35,7 @@ export function registerPlaylists(c: Ctx) {
   // borrar se anota en el Historial (se deshace, con los pedidos de Traer una lista enganchados de nuevo)
   pedido('pl:delete', (_e, id: number) => { playlistOps.remove(id); return playlists.tree() })
   pedido('pl:deleteInfo', (_e, id: number) => ({ requests: playlistOps.requestsIfRemoved(id) }))
-  pedido('pl:tracks', (_e, id: number) => playlists.trackIds(id))
+  pedido('pl:tracks', (_e, id: number) => fuenteDe(lib.db, playlists, id).ids) // también «Toda tu música»
   pedido('pl:add', (_e, id: number, t: number[]) => playlists.addTracks(id, t))
   // sacar temas a mano también se anota en el Historial (se deshace)
   pedido('pl:remove', (_e, id: number, t: number[]) => { playlistOps.sacar(id, t) })
@@ -71,14 +71,10 @@ export function registerPlaylists(c: Ctx) {
   pedido('plops:merge', (_e, ids: number[], name: string, removeOriginals: boolean) => playlistOps.merge(ids, name, removeOriginals))
 
   // Playlist → pendrive o carpeta
-  const src = (id: number) => fuenteDe(lib.db, playlists, id) // una playlist o «Toda tu música» (core/todalamusica.ts)
-  pedido('exp:pick', async () => {
-    const r = await dialog.showOpenDialog(c.win()!, { title: T.elegiDestino, properties: ['openDirectory', 'createDirectory'] })
-    return r.canceled ? null : r.filePaths[0] ?? null
-  })
-  pedido('exp:plan', (_e, id: number, o: ExportOptions) => exporter.plan(src(id).name, src(id).ids, o))
-  pedido('exp:run', (_e, id: number, o: ExportOptions) => c.jobs.run('export', T.copiando, (h) => lib.ops.run(T.copiandoAlPendrive, async () => {
-    const plan = exporter.plan(src(id).name, src(id).ids, o)
+  const src = (s: CarrySource) => loQueSeCopia(lib.db, playlists, s) // una playlist, «Toda tu música» o los elegidos (core/todalamusica.ts)
+  pedido('exp:plan', (_e, s: CarrySource, o: ExportOptions) => { const x = src(s); return exporter.plan(x.name, x.ids, o) })
+  pedido('exp:run', (_e, s: CarrySource, o: ExportOptions) => c.jobs.run('export', T.copiando, (h) => lib.ops.run(T.copiandoAlPendrive, async () => {
+    const x = src(s), plan = exporter.plan(x.name, x.ids, o)
     h.update({ total: plan.items.length })
     const r = await exporter.run(plan, (p) => h.update({ done: p.done, total: p.total, current: p.current, errors: p.errors }), h.cancelled)
     h.update({ problems: r.failed })

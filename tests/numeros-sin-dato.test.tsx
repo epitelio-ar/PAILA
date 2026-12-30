@@ -14,6 +14,9 @@ vi.mock('../apps/paila/ui/src/jobs', () => ({ useJob: () => null, JobPanel: () =
 vi.mock('../apps/paila/ui/src/NapiaBanda', () => ({ default: () => null, NapiaArriba: () => null, useEstadoNapia: () => null }))
 vi.mock('../apps/paila/ui/src/RastroBajadas', () => ({ default: () => null }))
 vi.mock('../apps/paila/ui/src/AvisoAcoustid', () => ({ default: () => null }))
+vi.mock('../apps/paila/ui/src/escuchaBandeja', () => ({ useEscucha: () => ({ suena: null, tocar: () => {}, alCambiarLado: () => {}, tocarSeguido: () => {}, audio: null }) }))
+vi.mock('../apps/paila/ui/src/ListaLarga', () => ({ TRAMO: 400, tildadosPrimero: (x: unknown[]) => x, useTope: () => ({ tope: 400, Mas: () => null }) }))
+vi.mock('../apps/paila/ui/src/MenuMas', () => ({ default: () => null }))
 vi.mock('../apps/paila/ui/src/InboxPlan', () => ({ InboxAddModal: () => null, InboxPlanModal: () => null }))
 vi.mock('../apps/paila/ui/src/OrdenarGrupos', () => ({ GruposOrdenar: () => null }))
 vi.mock('../apps/paila/ui/src/ficha', () => ({ TemaFicha: (p: { children: unknown }) => p.children }))
@@ -27,12 +30,12 @@ const poner = (paila: Record<string, unknown>) => { (globalThis as { window?: un
 afterEach(() => cerrar())
 
 const llego = (name: string, decision: InboxResult['decision'], fileId?: number) => ({ path: `/B/Disco/${name}`, name, decision, artist: null, title: name, why: '', size: 1, ext: 'mp3', check: null,
-  match: fileId ? { fileId, rel: `${fileId}.mp3`, kind: 'mismo' } : null }) as unknown as InboxResult
+  match: fileId ? { fileId, rel: `${fileId}.mp3`, ext: 'mp3', kind: 'mismo' } : null }) as unknown as InboxResult
 // dos copias para el mismo tema, dos nuevos (con su disco vienen todos), dos que no sirven, uno para mirar
 const LLEGARON = [llego('a.flac', 'reemplazar', 1), llego('b.flac', 'reemplazar', 1), llego('c.mp3', 'falta'), llego('d.mp3', 'sin-pareja'), llego('e.mp3', 'no-sirve', 2), llego('f.mp3', 'no-sirve', 3), llego('g.mp3', 'mirar', 4)]
 const c = cuentaLlegadas(LLEGARON)
 const resumen = (): ResumenSonido => ({ suenanMal: { n: 3, ejemplos: [] }, porEscuchar: 0, faltan: { n: 0, van: 0, ejemplos: [] }, noSeMandan: { n: 0, grupos: [] }, bandeja: '/B',
-  llegaron: { enLista: 1, apagadas: 0, nuevos: c.nuevos, otros: [{ path: 'e', name: 'e', decision: 'no-sirve', frase: '', artist: null, title: null }], otrosN: 3, noSirven: c.noSirven, mirar: c.mirar, conError: c.error, mejores: [{ path: 'a', name: 'a', decision: 'reemplazar', frase: '', artist: null, title: null, fileId: 1 }], revisando: 0 } })
+  llegaron: { enLista: 1, apagadas: 0, nuevos: c.nuevos, rutas: ['/B/Disco/c.mp3', '/B/Disco/d.mp3'], otros: [{ path: 'e', name: 'e', decision: 'no-sirve', frase: '', artist: null, title: null }], otrosN: 3, noSirven: c.noSirven, mirar: c.mirar, conError: c.error, mejores: [{ path: 'a', name: 'a', decision: 'reemplazar', frase: '', artist: null, title: null, fileId: 1 }], revisando: 0 } })
 
 describe('Sonido: mientras cuenta no dice «(0)»', () => {
   it('«contando…» hasta que llega el resumen, y después los números', async () => {
@@ -96,18 +99,17 @@ describe('lo que llegó: la Bandeja y Sonido, los mismos números', () => {
     expect(sonido).toContain('1 copia mejor ya está')
     expect(sonido).toContain('2 temas que no tenías llegaron')
     expect(sonido).toContain('2 no mejoran los tuyos · 1 para mirar')
-    // «Pasar» trae el disco entero: Sonido dice cuántos, el mismo número que la Bandeja
+    // los mismos dos botones que la Bandeja, con los mismos números y las mismas ventanas
+    expect([boton(/^Pasar/)?.texto, boton(/^Cambiar la/)?.texto]).toEqual(['Pasar 2 a tu música', 'Cambiar la tuya…'])
     cerrar()
-    poner({ sonidoResumen: async () => ({ ...resumen(), llegaron: { ...resumen().llegaron, pasan: 7 } }), faltanGrupos: async () => [], onInboxUpdate: () => nada, onScanStatus: () => nada })
-    expect(await dibujar(<Sonido onGo={nada} onStaged={nada} onApply={async () => ''} />)).toContain('Con el resto de su disco, pasan 7.')
-    expect(boton(/^Pasar a tu Música/)?.texto).toBe('Pasar a tu Música (7)')
-    cerrar()
-    poner({ napiaFolder: async () => null, inboxResults: async () => LLEGARON, onInboxUpdate: () => nada, onScanStatus: () => nada,
+    poner({ napiaFolder: async () => null, inboxResults: async () => LLEGARON, mejoresLlegadas: async () => ({ enLista: 1, apagadas: 0, mejores: [{ path: '/B/Disco/b.flac', name: 'b.flac', decision: 'reemplazar', frase: 'suena mejor', artist: null, title: null, fileId: 1 }] }), onInboxUpdate: () => nada, onScanStatus: () => nada,
       inboxState: async () => ({ folder: '/B', watching: true, queue: 0, current: null, lastFullScan: null, auto: false, autoHechos: 0, porRevisar: [], processed: 7, error: null }) })
-    await dibujar(<Inbox onReplace={nada} onSonido={nada} />)
-    expect(boton(/en Sonido/)?.texto).toBe('Ver la copia mejor en Sonido de un vistazo (de 2 archivos)')
-    expect(boton(/^Apartar/)?.texto).toBe('Apartar los 2 que no sirven…')
-    expect(boton(/^Pasar a tu Música/)?.texto).toBe('Pasar a tu Música… (7)') // el disco va entero: decía 2 y la ventana traía 7
+    const t = await dibujar(<Inbox onReplace={nada} onStaged={nada} onApply={async () => ''} />)
+    expect(t).toContain('Llegaron 2 temas nuevos, 1 mejor que el tuyo y 1 que quizá mejora uno tuyo.')
+    for (const parte of ['Nuevos · 2', 'Mejores que los tuyos · 1', 'llegaron 2 archivos: va el mejor de cada uno', '¿Es el mismo tema? · 1', '2 que ya tenés igual o mejor']) expect(t).toContain(parte)
+    expect(t).toContain('suena mejor') // la fila es la del archivo que propone PAILA
+    expect(boton(/^Cambiar la/)?.texto).toBe('Cambiar la tuya…')
+    expect(boton(/^Pasar/)?.texto).toBe('Pasar 2 a tu música') // los que no tenías, y la ventana trae esos (D231)
   })
 })
 

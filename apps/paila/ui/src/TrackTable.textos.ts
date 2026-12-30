@@ -3,12 +3,15 @@ import { textos } from '@paila/shared/idioma'
 
 export const T = textos({
   sinAnalizar: { es: 'Todavía no se analizó: PAILA escucha cada tema en segundo plano (el avance está en Análisis).', en: "Not analyzed yet: PAILA listens to each track in the background (progress is in Analysis)." },
-  sinDj: { es: 'Todavía sin BPM ni tono: se calculan en segundo plano. Si no aparecen nunca, el tema no tiene un pulso claro (una intro, algo hablado).', en: "No BPM or key yet: they're calculated in the background. If they never show up, the track has no clear pulse (an intro, something spoken)." },
+  sinDj: { es: 'Todavía sin BPM ni tono: se analizan en segundo plano. Si no aparecen nunca, el tema no tiene un pulso claro (una intro, algo hablado).', en: "No BPM or key yet: they're analyzed in the background. If they never show up, the track has no clear pulse (an intro, something spoken)." },
   estimado: { es: 'Estimado por la pasada rápida: falta la precisa (en segundo plano)', en: 'Estimated by the quick pass: the precise one is still missing (in the background)' },
   bpmDudoso: { es: 'Dudoso: los métodos no coinciden', en: "Doubtful: the methods don't agree" },
   bpmOk: { es: 'Confirmado por la pasada precisa', en: 'Confirmed by the precise pass' },
   revisado: { es: 'Revisado por la pasada precisa (sin confirmar del todo)', en: 'Checked by the precise pass (not fully confirmed)' },
   keyDudoso: { es: 'Dudoso: los otros perfiles dan otro tono', en: 'Doubtful: the other profiles give a different key' },
+  elegir: { es: (t: string) => `Elegir «${t}» (con Mayús, todos hasta este)`, en: (t: string) => `Select “${t}” (with Shift, everything up to this one)` },
+  elegirTodos: { es: 'Elegir todos los que se ven', en: 'Select everything in view' },
+  soltarTodos: { es: 'Soltar todos los que se ven', en: 'Unselect everything in view' },
   // columnas
   verDisco: { es: (d: string) => `Ver el disco «${d}» entero, en orden`, en: (d: string) => `See the whole album “${d}”, in order` },
   verArtista: { es: (a: string) => `Ver todo lo de ${a}, disco por disco`, en: (a: string) => `See everything by ${a}, album by album` },

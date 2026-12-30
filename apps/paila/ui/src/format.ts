@@ -1,8 +1,15 @@
 // Formatos para mostrar en pantalla: números, tamaños, duraciones, formato del archivo y artista/título de un tema.
 import type { Track } from '@paila/shared/types'
-import { num } from '@paila/shared/idioma'
+import { num, textos } from '@paila/shared/idioma'
+
+const T = textos({
+  minutos: { es: (m: number) => `${m} min`, en: (m: number) => `${m} min` },
+  horas: { es: (h: string, m: number) => `${h} h${m ? ` ${m} min` : ''}`, en: (h: string, m: number) => `${h} h${m ? ` ${m} min` : ''}` },
+})
 
 export const n = (x: number) => num(x)
+/** Lo que dice un error del programa, sin el prefijo técnico de Electron. */
+export const mensajeDe = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 /** La fecha y la hora sin los segundos, como en el Historial: Papelera, Respaldos y Espacio (pasada de diseño, 13/12). */
 export const SIN_SEGUNDOS: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }
 
@@ -20,6 +27,9 @@ export function duration(s: number | null): string {
   const mm = h ? String(m).padStart(2, '0') : String(m)
   return `${h ? h + ':' : ''}${mm}:${String(sec).padStart(2, '0')}`
 }
+
+/** Cuánto dura una lista: «45 min», «2 h 10 min». */
+export const minutos = (s: number): string => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? T.minutos(m) : T.horas(num(Math.floor(m / 60)), m % 60) }
 
 export function sampleRate(t: Track): string {
   if (!t.sampleRate) return ''

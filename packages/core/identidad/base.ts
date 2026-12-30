@@ -43,6 +43,15 @@ export function anotarDevueltos(db: Db) {
   guardarAjuste(db, HASTA, d.hasta)
 }
 
+/**
+ * Lo que devuelve la papelera desde que lo anota ella misma (core/trash.ts) no se deduce por las fechas: una tanda entera que tardó más de
+ * dos minutos, o con uno que no pudo volver, pasaba por «de a uno, a mano» y sus copias no se volvían a mostrar.
+ */
+export function yaMirado(db: Db) {
+  const { m } = db.prepare('SELECT MAX(restored_at) AS m FROM trash_log').get() as { m: string | null }
+  if (m && m > (leerAjuste(db, HASTA) ?? '')) guardarAjuste(db, HASTA, m)
+}
+
 /** Lo que se acaba de devolver de la papelera a mano (renglones de trash_log): si era un repetido, él y la copia que quedó en su lugar se quedan. */
 export function devueltoAMano(db: Db, logIds: number[]) {
   const par = db.prepare('SELECT file_id AS a, kept_id AS b FROM trash_log WHERE id = ? AND kept_id IS NOT NULL')

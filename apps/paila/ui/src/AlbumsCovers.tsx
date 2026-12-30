@@ -8,7 +8,7 @@ import { JobPanel, useJob } from './jobs'
 import { bytes, n } from './format'
 import { toast } from './toast'
 import { Boton, Info, Rico } from '@paila/diseno'
-import { textos } from '@paila/shared/idioma'
+import { cant, textos } from '@paila/shared/idioma'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const T = textos({
@@ -24,7 +24,10 @@ const T = textos({
   buscando: { es: 'Buscando…', en: 'Searching…' },
   buscarDeNuevo: { es: 'Buscar de nuevo', en: 'Search again' },
   buscar: { es: 'Buscar tapas', en: 'Look for covers' },
-  proponer: { es: (c: string) => `Sumar ${c === '1' ? 'la tildada' : `las ${c} tildadas`} a lo que vas a aplicar`, en: (c: string) => `Add ${c === '1' ? 'the checked one' : `the ${c} checked`} to what you are going to apply` },
+  proponer: {
+    es: (c: number, t: number) => `Sumar ${c === 1 ? 'la tapa' : `las ${n(c)} tapas`}${t ? ` (${cant(t, 'tema', 'temas')})` : ''} a lo que vas a aplicar`,
+    en: (c: number, t: number) => `Add ${c === 1 ? 'the cover' : `the ${n(c)} covers`}${t ? ` (${cant(t, 'track', 'tracks')})` : ''} to what you are going to apply`,
+  },
   puesta: { es: 'Ya se puso', en: 'Already put in' },
   dejar: { es: 'Dejar como está', en: 'Leave as is' },
   dejarTip: { es: 'Este disco se queda con la tapa que tiene: no vuelve a aparecer ni a contar.', en: "This album keeps the cover it has: it won't show up or count again." },
@@ -59,6 +62,9 @@ const T = textos({
 
 /** Una tapa nueva para poner que la barra de arriba todavía no va a aplicar: sin sumar, o sumada por Ordenar sola (`sinElegir`). */
 export const esNueva = (p: CoverProposal): boolean => !!p.proposed && !p.puesta && (!p.staged || !!p.sinElegir)
+
+/** A cuántos temas les cambia la tapa: lo mismo que después cuenta «Revisar y aplicar N» (27/12: un botón decía 4, de tapas, y el otro 9, de temas). */
+export const temasQueCambian = (p: CoverProposal, modo: ModoTapa): number => (p.propia && p.without && modo !== 'todos' ? p.without : p.embed)
 
 /** Los discos que destildaste, mientras la app esté abierta: salir y volver a la pantalla no los tilda de nuevo (auditoría del 09/12). */
 const saltadas = new Set<string>()
@@ -113,7 +119,7 @@ export default function AlbumsCovers({ onStaged, onDescartar }: { onStaged: () =
     {job && <JobPanel job={job} unit={T.unidad} onResumen={withNew.length ? verNuevas : undefined} onDismiss={() => window.paila.dismissJob('covers')}>{job.running && <Boton variant="ghost" size="sm" disabled={job.cancelling} onClick={() => window.paila.cancelJob('covers')}>{T.cancelar}</Boton>}</JobPanel>}
     <div className="row">
       <Boton variant={props ? 'ghost' : undefined} disabled={!!job?.running} onClick={scan}>{job?.running ? T.buscando : props ? T.buscarDeNuevo : T.buscar}</Boton>
-      {chosen.length > 0 && <Boton onClick={stage}>{T.proponer(n(chosen.length))}</Boton>}
+      {chosen.length > 0 && <Boton onClick={stage}>{T.proponer(chosen.length, chosen.reduce((t, p) => t + temasQueCambian(p, modoDe(p)), 0))}</Boton>}
       {props && <label className="small"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />{T.mostrarTodos(n(props.length - aLaVista.length))}</label>}
     </div>
     {props && !withNew.length && <p className="muted">{staged ? T.yaTodas(n(staged)) : T.ninguno(props.length > 0)}</p>}

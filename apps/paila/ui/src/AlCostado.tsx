@@ -1,15 +1,14 @@
-// Lo elegido, en el panel de la derecha: la ficha de un tema, o la edición de varios juntos.
+// El panel de la derecha: la ficha del tema que se mira, o editar juntos los datos de varios (BarraTemas.tsx → «Más», o el clic derecho).
 import type { EditableField, PendingChange, PlaylistNode, TagAction, Track } from '@paila/shared/types'
 import { T } from './App.textos'
 import Detail from './Detail'
-import { ElegidosSuenan } from './ElegidosSuenan'
 import { n } from './format'
 import { Icon } from './icons'
 import MultiEdit from './MultiEdit'
 import { AddToPlaylist } from './Playlists'
 
 interface Props {
-  /** El tema elegido, y los varios elegidos (`null`: se están pidiendo). */
+  /** El tema que se mira, y los que se editan juntos (`null`: se están pidiendo; `cuantos` 0: ninguno). */
   tema: Track | null; varios: Track[] | null; cuantos: number
   playlists: PlaylistNode[]; pending: PendingChange[]
   onCerrar: () => void
@@ -22,16 +21,13 @@ interface Props {
 
 export default function AlCostado({ tema, varios, cuantos, playlists, pending, onCerrar, onAddToPlaylist, onStage, onAction, onPlay, onQueue, onReplace, onPropuesto, onGrande }: Props) {
   const cerrar = <button className="close" onClick={onCerrar} title={T.cerrar}><Icon name="close" size={14} /></button>
-  if (cuantos > 1) {
+  if (cuantos) {
     const ids = varios?.map((t) => t.id) ?? []
     return (
       <aside className="detail">
         {cerrar}
-        {!varios ? <div className="center"><div className="spinner" /><p className="muted small">{T.cargando(n(cuantos))}</p></div> : (<>
-          <ElegidosSuenan ids={ids} />
-          <AddToPlaylist nodes={playlists} onAdd={(id) => onAddToPlaylist(id, ids)} />
-          <MultiEdit tracks={varios} pending={pending} onClose={onCerrar} onStage={onStage} onAction={(a: TagAction) => onAction(ids, a)} />
-        </>)}
+        {!varios ? <div className="center"><div className="spinner" /><p className="muted small">{T.cargando(n(cuantos))}</p></div>
+          : <MultiEdit tracks={varios} pending={pending} onStage={onStage} onAction={(a: TagAction) => onAction(ids, a)} />}
       </aside>
     )
   }

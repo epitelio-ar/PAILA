@@ -121,6 +121,7 @@ const T = textos({
   deLista: { es: (l: string) => `Está en tu lista «${l}» y no lo tenés`, en: (l: string) => `It's on your list «${l}» and you don't have it` },
   // lo que llegó (Bandeja o NAPIA)
   llegoMejor: { es: (es: string) => `Llegó una copia mejor (${es}): reemplaza a la tuya`, en: (es: string) => `A better copy arrived (${es}): it replaces yours` },
+  llegoYTenes: { es: (que: string) => `. También lo tenés en ${que}`, en: (que: string) => `. You also have it in ${que}` },
   llegoNoMejor: { es: (por: string) => `Llegó, pero no es mejor que la tuya${por ? `: ${por}` : ''}`, en: (por: string) => `It arrived, but it's no better than yours${por ? `: ${por}` : ''}` },
   llegoFalta: { es: 'Te faltaba: va a tu Música', en: 'You were missing it: it goes into your Music' },
   llegoMirar: { es: 'Se parece a uno tuyo, pero no es seguro que sea el mismo: miralo vos', en: "It looks like one of yours, but it's not sure it's the same: have a look" },
@@ -176,9 +177,9 @@ export function fraseCalidad(d: DatosCalidad): string {
 }
 
 /** Qué pasó con algo que llegó a la Bandeja (de NAPIA o de donde sea), en una frase. */
-export function fraseLlegada(r: Pick<InboxResult, 'decision' | 'check' | 'ext'>): string {
+export function fraseLlegada(r: Pick<InboxResult, 'decision' | 'check' | 'ext' | 'otra'>): string {
   switch (r.decision) {
-    case 'reemplazar': return T.llegoMejor(r.check?.newLabel || nombreExt(r.ext))
+    case 'reemplazar': return T.llegoMejor(r.check?.newLabel || nombreExt(r.ext)) + (r.otra ? T.llegoYTenes(`${nombreExt(r.otra.ext)}${r.otra.grade ? ` (${r.otra.grade})` : ''}`) : '')
     case 'no-sirve': return T.llegoNoMejor(r.check?.problems[0]?.replace(/\.$/, '') ?? '')
     case 'falta': return T.llegoFalta
     case 'mirar': return r.check?.mezcla ? fraseMezcla(r.check.mezcla) : T.llegoMirar

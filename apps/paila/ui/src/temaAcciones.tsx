@@ -1,7 +1,7 @@
 // Herramientas para un tema, desde su menú (MenuTema.tsx) y desde la ficha, sin saber dónde vive la herramienta
 // (el autor, 13/12, D200): «¿Qué tema es?» (Track ID) y «Separar voz». Los temas quedan anotados acá hasta que la pantalla
 // los toma (como separar-soltar.ts), y se va a la pantalla con el aviso `paila:ir-a` (atajos.ts). Con la vista de DJ, también
-// «Calcular la grilla…» de lo seleccionado o del disco, sin armar playlist (nota del autor en la 1.1.0, 14/12; grillaPedida.ts).
+// «Analizar la grilla» de lo elegido o del disco, ahí mismo y sin cambiar de pantalla (D248; AnalizarGrilla.tsx).
 import { Boton } from '@paila/diseno'
 import { textos } from '@paila/shared/idioma'
 import type { PageKey } from './nav'
@@ -9,19 +9,17 @@ import { soltarParaSeparar } from './separar-soltar'
 import { useProfile } from './profile'
 import { DJ_TOOLS_HELP, DJ_TOOLS_NAME } from '@paila/shared/profile'
 import { cant } from '@paila/shared/idioma'
-import { irACalcularGrillaDe } from './grillaPedida'
+import { analizarGrilla } from './AnalizarGrilla'
 
 export const T = textos({
   queEs: { es: '¿Qué tema es?', en: 'What track is this?' },
   queEsTip: { es: 'Track ID: PAILA lo escucha y lo busca por cómo suena, en tu biblioteca y por internet', en: 'Track ID: PAILA listens to it and looks it up by how it sounds, in your library and on the internet' },
   separar: { es: 'Separar voz', en: 'Separate vocals' },
   separarTip: { es: 'La voz por un lado y la música por el otro (para karaoke, practicar o mezclar)', en: 'Vocals on one side and the music on the other (for karaoke, practice or mixing)' },
-  // los puntos suspensivos: abre Herramientas → Grilla y cues con esos temas elegidos; ahí dice cuánto tarda y se arranca
-  grilla: { es: (k: number) => (k === 1 ? 'Calcular la grilla de este tema…' : `Calcular la grilla de estos ${k} temas…`), en: (k: number) => (k === 1 ? 'Calculate the beat grid of this track…' : `Calculate the beat grid of these ${k} tracks…`) },
-  grillaDisco: { es: 'Calcular la grilla del disco…', en: 'Calculate the beat grid of the album…' },
-  grillaTip: { es: 'Abre Herramientas → Grilla y cues con estos temas elegidos, sin armar una playlist. Antes de arrancar dice cuánto tarda.', en: 'Opens Tools → Beat grid and cues with these tracks chosen, without making a playlist. It tells you how long it takes before starting.' },
-  grillaDiscoTip: { es: 'Abre Herramientas → Grilla y cues con todos los temas de este disco, sin armar una playlist. Antes de arrancar dice cuánto tarda.', en: 'Opens Tools → Beat grid and cues with every track of this album, without making a playlist. It tells you how long it takes before starting.' },
-  // cómo se llama lo elegido en el selector de Grilla y cues y en el título de la tanda
+  grilla: { es: 'Analizar grilla', en: 'Analyze grid' },
+  grillaDisco: { es: 'Analizar la grilla del disco', en: "Analyze the album's grid" },
+  grillaTip: { es: 'La grilla (las marcas de cada golpe) y los cues sugeridos, para los programas de DJ. Arranca acá y el avance se ve arriba; si tarda más de 20 minutos, pregunta antes.', en: 'The beat grid (the marks of every beat) and the suggested cues, for DJ software. It starts right here and the progress shows at the top; if it takes more than 20 minutes, it asks first.' },
+  // cómo se llama lo elegido, en el título del avance
   elegidos: { es: (k: number) => cant(k, 'tema elegido', 'temas elegidos'), en: (k: number) => cant(k, 'chosen track', 'chosen tracks') },
   elDisco: { es: (d: string) => `el disco ${d}`, en: (d: string) => `the album ${d}` },
 })
@@ -33,10 +31,10 @@ export interface TemaTocado { id: number; titulo: string | null; disco?: string 
 export const nombreElegidos = (ids: number[], tema?: TemaTocado): string =>
   ids.length === 1 && tema && tema.id === ids[0] && tema.titulo?.trim() ? tema.titulo.trim() : T.elegidos(ids.length)
 
-/** «Calcular la grilla del disco…»: los temas del disco del tema tocado (los mismos que suenan con «Escuchar el disco»). */
+/** «Analizar la grilla del disco»: los temas del disco del tema tocado (los mismos que suenan con «Escuchar el disco»). */
 export async function grillaDelDisco(tema: TemaTocado) {
   const ids = await window.paila.playerAlbum(tema.id)
-  irACalcularGrillaDe(ids.length ? ids : [tema.id], T.elDisco(tema.disco?.trim() || tema.titulo?.trim() || ''))
+  void analizarGrilla({ ids: ids.length ? ids : [tema.id], nombre: T.elDisco(tema.disco?.trim() || tema.titulo?.trim() || '') })
 }
 
 const ir = (page: PageKey) => window.dispatchEvent(new CustomEvent('paila:ir-a', { detail: page }))

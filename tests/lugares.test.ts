@@ -27,13 +27,15 @@ const BORRADOS: [string, RegExp][] = [
   ['«Organize all», «Tidy up»', /\bOrganize all\b|\b[a-z]+ Tidy up\b/],
   ['«Sonido», la solapa', /\b(?:en|desde|abre|y) \*{0,2}Sonido\b(?! de un vistazo)/],
   ['«Sound», la solapa', /\b(?:in|from|or|and|opens) \*{0,2}Sound\b(?! at a glance)/],
+  ['«Grilla y cues», en Herramientas (hoy «Grilla», en el grupo DJ del costado)', /(?:Herramientas|Tools) → (?:Grilla|Beat grid)|(?:Abrir|pantalla) Grilla y cues|\b(?:in|open) Beat grid and cues/i],
+  ['«Llevar la música» (hoy «Pendrive y celular»)', /\bllevar (?:la|tu) música\b|\btake your music\b/i],
   ['las partes de Arreglar, en la barra lateral', /(?:Nombres y tags|Duplicados|Géneros|Tapas|Carpetas|Mejorar calidad|Recortar silencios)["»”]? (?:en|de) la barra/i],
 ]
 
 describe('ningún texto manda a un lugar que ya no existe', () => {
   it.each(BORRADOS)('%s', (_n, re) => { expect(dicen(re)).toEqual([]) })
   it('la prueba los reconoce (los textos que había)', () => {
-    const habia = ['revisalo en la barra de arriba', 'review it in the bar at the top', 'tocá tu disco, abajo a la derecha', 'Carpetas y Tapas, en Ordenar)', 'or apply it from Organize.', 'in Organize all, if', 'Recortar silencios, en Sonido.', 'Trim silences, in Sound.', '"Nombres y tags" en la barra lateral']
+    const habia = ['revisalo en la barra de arriba', 'review it in the bar at the top', 'tocá tu disco, abajo a la derecha', 'Carpetas y Tapas, en Ordenar)', 'or apply it from Organize.', 'in Organize all, if', 'Recortar silencios, en Sonido.', 'Trim silences, in Sound.', 'Va a Herramientas → Grilla y cues', 'está en Llevar la música', '"Nombres y tags" en la barra lateral']
     BORRADOS.forEach(([, re], i) => expect(habia[i]).toMatch(re))
   })
   it('«Configuración → …» lleva a una categoría que está', () => {
@@ -44,11 +46,17 @@ describe('ningún texto manda a un lugar que ya no existe', () => {
   })
 })
 
+describe('la grilla, el BPM y el tono se analizan, no se «calculan» (D248)', () => {
+  const CERCA = /\b(?:calcul|recalcul|work(?:ed|s|ing)? (?:\w+ )?out)\w*[^.;'"`]{0,40}\b(?:grillas?|BPM|tono|beat grids?|key)\b|\b(?:grillas?|BPM|tono|beat grids?)\b[^.;'"`]{0,30}\b(?:se |que |los? |are |is |be |PAILA |they're )+(?:calcul|worked out)/i
+  it('ningún texto, en ningún idioma', () => { expect(dicen(CERCA)).toEqual([]) })
+  it('la prueba los reconoce', () => { for (const t of ['Calcular la grilla', 'se calculan las grillas', 'El BPM que calcula PAILA', 'Working out the beat grid', 'the beat grids are worked out']) expect(t).toMatch(CERCA) })
+})
+
 describe('los menús y los textos usan los mismos nombres', () => {
   it('las solapas, las partes de Arreglar y las categorías de Configuración salen de shared/lugares', () => {
     expect(SOLAPAS.map((s) => s.label)).toEqual([LUGAR.inicio, LUGAR.musica, LUGAR.bandeja, LUGAR.arreglar].map((l) => l.es))
     const items = new Map(NAV_GROUPS.flatMap((g) => g.items).map((i) => [i.page, i.label]))
-    const enArreglar = new Set(ARREGLAR.flat().map((p) => p.page))
+    const enArreglar = new Set(ARREGLAR)
     for (const [page, l] of [['ordenar', LUGAR.ordenar], ['dups', LUGAR.duplicados], ['tidy', LUGAR.nombres], ['silencios', LUGAR.silencios], ['sonido', LUGAR.sonido], ['wishlist', LUGAR.mejorar]] as const) {
       expect([page, items.get(page)]).toEqual([page, l.es])
       expect(enArreglar.has(page)).toBe(true)

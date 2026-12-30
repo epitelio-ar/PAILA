@@ -1,4 +1,4 @@
-// Corrida supervisada de "Llevar la música" (MASTERPLAN-2, 0.1), siempre sobre una COPIA de la base: lee la Música real
+// Corrida supervisada de «Pendrive y celular» (MASTERPLAN-2, 0.1), siempre sobre una COPIA de la base: lee la Música real
 // (solo lectura) y escribe en una carpeta de prueba fuera de ella. Copia playlists reales al celular con distintas opciones,
 // revisa cada archivo de salida (que se lea entero, formato, kbps, duración, tags, tapa, nombre y tamaño), los .m3u8, que
 // los originales no cambien, y corre el chequeo "listo para tu servidor".

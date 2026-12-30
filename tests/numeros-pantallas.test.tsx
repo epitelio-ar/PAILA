@@ -1,8 +1,7 @@
 // E206: lo que dicen y hacen las pantallas que muestran estas cantidades, dibujadas de verdad y con sus botones apretados: «Anotar los N»
-// de Discos completos, los discos de Sonido que se ponen al día al aplicar, y el «Tenés N cambios sin aplicar» del Inicio.
+// de Discos completos, los discos de Sonido que se ponen al día al aplicar.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AlbumReport, AlbumsSummary, PendingChange, ResumenSonido } from '@paila/shared/types'
-import type { LibraryStats } from '@paila/shared/tableview'
+import type { AlbumReport, AlbumsSummary, ResumenSonido } from '@paila/shared/types'
 import { boton, cerrar, dibujar, respirar } from './pantalla-viva'
 
 const avisos = vi.hoisted(() => [] as string[])
@@ -14,10 +13,8 @@ vi.mock('../apps/paila/ui/src/RastroBajadas', () => ({ default: () => null }))
 vi.mock('../apps/paila/ui/src/InboxPlan', () => ({ InboxAddModal: () => null }))
 vi.mock('../apps/paila/ui/src/ListaFaltan', () => ({ DiscosQueFaltan: (p: { grupos: { nombre: string }[] }) => `Discos: ${p.grupos.map((g) => g.nombre).join(', ')}.` }))
 vi.mock('../apps/paila/ui/src/hooks/useEstado', () => ({ useEstado: () => null }))
-vi.mock('../apps/paila/ui/src/RecoveryNotice', () => ({ default: () => null }))
 const { default: AlbumsComplete } = await import('../apps/paila/ui/src/AlbumsComplete')
 const { default: Sonido } = await import('../apps/paila/ui/src/Sonido')
-const { default: Home } = await import('../apps/paila/ui/src/Home')
 
 const ventana = new EventTarget()
 const poner = (paila: Record<string, unknown>) => { (globalThis as { window?: unknown }).window = Object.assign(ventana, { paila }) }
@@ -87,29 +84,5 @@ describe('Sonido: los discos que te faltan', () => {
     discos = ['Dos']
     ventana.dispatchEvent(new CustomEvent('paila:cambios')); await respirar()
     expect(await dibujar(pantalla)).toContain('Discos: Dos.')
-  })
-})
-
-describe('Inicio: «Tenés N cambios sin aplicar»', () => {
-  const fila = (id: number, mas: Partial<PendingChange> = {}): PendingChange => ({ id, fileId: Math.abs(id), rel: `A/${Math.abs(id)}.mp3`, field: 'title', before: 'a', after: 'b', ...mas })
-  const inicio = (pendientes: PendingChange[]) => {
-    poner({ inboxResults: async () => [], onInboxUpdate: () => () => {}, recentAlbums: async () => [], backups: async () => [], backupDir: async () => null, updates: async () => null, onUpdates: () => () => {}, trashSummary: async () => null, trashUsage: async () => null })
-    const stats = { music: { total: 0, byGrade: {} } } as unknown as LibraryStats, nada = () => {}
-    return dibujar(<Home stats={stats} scan={{ running: false } as never} playlists={[]} pendientes={pendientes} playingId={null} upNext={[]} onGo={nada} onOpenPlaylist={nada} onPlayPlaylist={nada} onPlayAlbum={nada} onProblem={nada} onRevisar={nada} />)
-  }
-  // lo que Ordenar armó sola, lo que falló y lo sin tildar no son «cambios sin aplicar»: la barra de arriba tampoco los cuenta (E201 f)
-  const APARTE = [fila(-2, { field: 'papelera', sola: true }), fila(-4, { field: 'mover', sola: true }), fila(30, { error: 'x' }), fila(-40, { field: 'limpieza', fileId: 0, sinTildar: true })]
-  it('sin ningún tema, avisa lo que llegó a la Bandeja y espera pasar a tu Música', async () => {
-    const r = (decision: string) => ({ path: decision, decision })
-    const vacio = (llego: unknown[]) => { poner({ inboxResults: async () => llego, onInboxUpdate: () => () => {}, recentAlbums: async () => [], backups: async () => [], backupDir: async () => null, updates: async () => null, onUpdates: () => () => {}, trashSummary: async () => null, trashUsage: async () => null }); const nada = () => {}; return dibujar(<Home stats={{ music: { total: 0, byGrade: {} } } as unknown as LibraryStats} scan={{ running: false } as never} playlists={[]} pendientes={[]} playingId={null} upNext={[]} onGo={nada} onOpenPlaylist={nada} onPlayPlaylist={nada} onPlayAlbum={nada} onProblem={nada} onRevisar={nada} />) }
-    expect(await vacio([r('sin-pareja'), r('falta'), r('no-sirve')])).toContain('Llegaron 2 temas: verlos en la Bandeja')
-    cerrar()
-    expect(await vacio([r('no-sirve')])).not.toMatch(/Lleg(ó|aron) \d/)
-  })
-  it('es el número de la barra', async () => {
-    expect(await inicio([...APARTE, fila(10), fila(11)])).toMatch(/2 cambios sin aplicar/)
-  })
-  it('y si no hay ninguno de esos, no aparece', async () => {
-    expect(await inicio(APARTE)).not.toMatch(/sin aplicar/)
   })
 })

@@ -31,6 +31,13 @@ export function novedades(md: string): Novedad[] {
 /** La entrada de una versión, o null si no tiene. */
 export const novedadDe = (md: string, version: string): Novedad | null => novedades(md).find((n) => n.version === version) ?? null
 
+/**
+ * Lo nuevo en tres renglones como mucho, para el aviso de versión nueva: el título de la entrada, partido en sus comas («menú nuevo, tus
+ * discos a mano, y Duplicados más cuidadoso» → tres). Por eso el título se escribe así: hasta tres cosas cortas, separadas por comas.
+ */
+export const enPocas = (n: Novedad): string[] => n.titulo.split(/,\s+/).map((p) => p.replace(/^(?:y|e|and)\s+/i, '').trim()).filter(Boolean).slice(0, 3)
+  .map((p) => p[0].toUpperCase() + p.slice(1))
+
 /** Parte un texto en pedazos normales y en negrita (`**así**`). */
 export function negritas(texto: string): { texto: string; negrita: boolean }[] {
   return texto.split(/(\*\*[^*]+\*\*)/).filter(Boolean).map((p) => (/^\*\*[^*]+\*\*$/.test(p) ? { texto: p.slice(2, -2), negrita: true } : { texto: p, negrita: false }))

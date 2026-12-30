@@ -4,13 +4,15 @@
 // mismo Aplicar le acaba de poner al tema. Cada reemplazo es el de siempre (papelera, tags, tapa, nombre, playlists); juntos son una
 // parte de la tanda del Historial y se deshacen con ella (core/history-cadena.ts). Tests: tests/sonido-reemplazos.test.ts.
 import fs from 'node:fs'
+import path from 'node:path'
 import type { Db } from './db'
-import { USED_DIR, type InboxFlow } from './inboxflow'
+import type { InboxFlow } from './inboxflow'
 import type { Replacer } from './replace'
 import type { Wanted } from './wanted'
-import { proponerReemplazos, sacarPropuestas, type Propuesta } from './propuestas'
+import { olvidarFalla, propuestas, proponerReemplazos, sacarPropuestas, type Propuesta } from './propuestas'
+import { apagados, apagar, claveProp } from './revision-apagados'
 import { fraseLlegada } from '@paila/shared/frases-calidad'
-import type { InboxResult } from '@paila/shared/types'
+import type { InboxResult, MejoresLlegadas } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
 import { sigueIgual } from './fecha-archivo'
 import { sinMirarMezcla } from './inbox-mezcla'
@@ -29,6 +31,25 @@ export function proponerDeLaBandeja(db: Db, flow: InboxFlow, carpeta: string | n
     const r = flow.cached(p.path)
     return { fileId: p.fileId, archivo: p.path, despues: p.newRel, frase: fraseLlegada(r ?? { decision: 'reemplazar', check: null, ext: p.newRel.split('.').pop() ?? '' }) }
   }))
+}
+
+/**
+ * Las copias mejores que llegaron, para la Bandeja y Sonido (la misma lista): cuáles van a cambiarse (`decision` 'reemplazar') y cuáles no.
+ * La que ya falló sigue a la vista, sin tildar y con su motivo: el número del botón, las casillas y la ventana cuentan lo mismo.
+ */
+export function mejoresLlegadas(db: Db, flow: InboxFlow): MejoresLlegadas {
+  const off = apagados(db), reps = propuestas(db, 'reemplazo'), va = (p: Propuesta) => !p.error && !off.has(claveProp(p.fileId, 'reemplazo'))
+  // la frase, en el idioma de hoy: la guardada con la propuesta queda en el de cuando se propuso
+  const frase = (p: Propuesta) => { const r = p.dato.archivo ? flow.cached(p.dato.archivo) : null; return r ? fraseLlegada(r) : p.dato.frase ?? '' }
+  const enLista = reps.filter(va).length
+  return { enLista, apagadas: reps.length - enLista, mejores: reps.map((p) => ({ path: p.dato.archivo ?? '', name: path.basename(p.dato.archivo ?? ''), decision: va(p) ? 'reemplazar' : 'apagado', ...(p.error ? { fallo: true } : {}),
+    frase: p.error ?? frase(p), artist: null, title: null, fileId: p.fileId, rel: p.rel })) }
+}
+
+/** Tilda o destilda copias mejores (siguen en la lista, a la vista; Aplicar saltea las destildadas). Tildar una que falló es probarla de nuevo. */
+export function tildarMejores(db: Db, fileIds: number[], on: boolean) {
+  apagar(db, fileIds.map((id) => claveProp(id, 'reemplazo')), !on)
+  if (on) olvidarFalla(db, 'reemplazo', fileIds)
 }
 
 /** ¿El archivo que llegó sigue siendo el que se revisó y para ese tema? (Sin mirar el tema de la biblioteca: lo pudo cambiar este Aplicar.) */
@@ -65,10 +86,11 @@ export async function aplicarReemplazos(d: ReemplazarDeps, props: Propuesta[], a
     try {
       const r = await d.replacer.replace(p.fileId, p.dato.archivo!, { keepTags: true, keepCover: true, sameName: true, batch })
       out.tanda ??= r.replacementId
-      const usado = await d.flow.moveDone(carpeta, p.dato.archivo!, USED_DIR, undefined, true)
-      d.wanted.replaced(p.fileId, r.replacementId, usado)
-      sacarPropuestas(d.db, { ids: [p.id] })
       out.hechos++
+      const u = await d.flow.aUsados(carpeta, p.dato.archivo!)
+      if (u.falla) out.failed.push({ p, error: u.falla })
+      d.wanted.replaced(p.fileId, r.replacementId, u.quedo)
+      sacarPropuestas(d.db, { ids: [p.id] })
     } catch (e) { out.failed.push({ p, error: (e as Error).message }) }
   }
   return out

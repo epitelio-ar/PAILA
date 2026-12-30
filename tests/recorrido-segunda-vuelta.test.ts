@@ -30,12 +30,10 @@ describe('Arreglar nombres con 0 cambios no ofrece nada', () => {
 })
 
 describe('el botón principal se ve sin bajar', () => {
-  it('Llevar → Reproductores de la compu: el botón va en el pie fijo, como en Celular, fuera de la caja de las playlists', () => {
-    const c = ui('Carry.tsx')
-    expect(c).toMatch(/<div className="pie-fijo">\s*<span className="pie-fijo-que"><b>\{chosen\.size === 0 \? T\.tildaUna : T\.elegidas\(chosen\.size\)\}<\/b><\/span>\s*<ConfirmarBoton disabled=\{busy \|\| chosen\.size === 0\}/)
-    expect(antes(c, '<div className="rep-opts">', '<div className="pie-fijo">')).toBe(true)
-    // el pie fijo no funciona adentro de una caja (que recorta lo que se le sale): va después de cerrarla
-    expect(antes(c, '</Caja>\n    )}\n    {/* el botón, fijo abajo', '<div className="pie-fijo">')).toBe(true)
+  it('Usar en otro programa: el botón va después de las playlists y antes de cómo abrirlas en cada programa', () => {
+    const c = ui('UsarEnOtro.tsx')
+    expect(antes(c, '<div className="rep-opts">', '<ConfirmarBoton disabled={busy || chosen.size === 0}')).toBe(true)
+    expect(antes(c, '<ConfirmarBoton disabled={busy || chosen.size === 0}', '{T.comoAbrirlas}</b>}')).toBe(true)
   })
   it('Espacio: «Convertir a FLAC…» va antes de la explicación, y en Formatos difíciles la nota va después del botón', () => {
     expect(antes(ui('Space.tsx'), '{T.convertirBtn}</ConfirmarBoton>', '<Rico texto={T.wavExplica} />')).toBe(true)
@@ -89,7 +87,8 @@ describe('las frases que escribe PAILA no se cortan con «…»', () => {
     const css = leer('apps/paila/ui/src/styles/listas.css')
     expect(css).toContain('.wl-fila > .num { overflow-wrap: anywhere; line-height: 1.25; }')
     expect(css).not.toMatch(/\.wl-fila > \.num \{[^}]*ellipsis/)
-    expect(ui('Inbox.tsx')).toContain('className="muted small bj-porque"') // el porqué, también cuando abre la ficha del tema emparejado
+    expect(ui('BandejaFilas.tsx')).toContain('<p className="bj-porque muted small">{porque}</p>') // el porqué entero, en el «⋯» del tema
+    expect(leer('apps/paila/ui/src/styles/bandeja.css')).toMatch(/\.bj-porque \{[^}]*overflow-wrap: anywhere/)
   })
 })
 

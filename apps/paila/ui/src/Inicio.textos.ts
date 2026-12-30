@@ -1,0 +1,46 @@
+// Los textos del Inicio (Home.tsx y sus partes: InicioSeguir.tsx, InicioLlego.tsx, InicioCera.tsx, InicioVacio.tsx).
+import { cant, num, textos } from '@paila/shared/idioma'
+
+export const T = textos({
+  segui: { es: 'Seguí escuchando', en: 'Keep listening' },
+  suena: { es: 'Está sonando', en: 'Now playing' },
+  seguir: { es: 'Seguir', en: 'Resume' },
+  seguirTip: { es: (de: string) => (de ? `Sigue por donde ibas, con ${de}.` : 'Sigue por donde ibas.'), en: (de: string) => (de ? `Picks up where you left off, in ${de}.` : 'Picks up where you left off.') },
+  abrirEsc: { es: 'Abrir Escuchando', en: 'Open Now playing' },
+  llego: { es: 'Llegó', en: 'Arrived' },
+  verBandeja: { es: 'Ver la Bandeja', en: 'See the Inbox' },
+  nuevos: { es: (k: number) => cant(k, 'tema nuevo', 'temas nuevos'), en: (k: number) => cant(k, 'new track', 'new tracks') },
+  mejores: { es: (k: number) => cant(k, 'mejor', 'mejores'), en: (k: number) => `${num(k)} better` },
+  mejoresDe: { es: 'que uno tuyo', en: 'than one of yours' },
+  comparar: { es: (k: number) => `${num(k)} para comparar`, en: (k: number) => `${num(k)} to compare` },
+  compararDe: { es: 'quizá mejoran uno tuyo', en: 'maybe better than one of yours' },
+  soltados: { es: (k: number) => cant(k, 'archivo', 'archivos'), en: (k: number) => cant(k, 'file', 'files') },
+  soltadosDe: { es: 'que soltaste acá', en: 'you dropped here' },
+  llegaron: { es: 'Llegaron hace poco', en: 'Just arrived' },
+  todosDiscos: { es: (k: number) => `Todos tus discos (${num(k)})`, en: (k: number) => `All your albums (${num(k)})` },
+  tusPlaylists: { es: 'Tus playlists', en: 'Your playlists' },
+  todas: { es: 'Todas', en: 'All' },
+  abrirX: { es: (x: string) => `Abrir «${x}»`, en: (x: string) => `Open "${x}"` },
+  escucharX: { es: (x: string) => `Escuchar «${x}»`, en: (x: string) => `Listen to "${x}"` },
+  verDisco: { es: (x: string) => `Ver «${x}» en Tu música, en orden`, en: (x: string) => `See "${x}" in Your music, in order` },
+  escucharXAria: { es: (x: string) => `Escuchar ${x}`, en: (x: string) => `Listen to ${x}` },
+  nTemas: { es: (k: number) => cant(k, 'tema', 'temas'), en: (k: number) => cant(k, 'track', 'tracks') },
+  varios: { es: 'Varios', en: 'Various' },
+  // el renglón de abajo: lo mismo que propone Arreglar
+  arreglar: { es: 'Arreglar', en: 'Fix' },
+  aLlego: { es: (k: number) => cant(k, 'recién llegado para guardar', 'recién llegados para guardar'), en: (k: number) => cant(k, 'new arrival to put away', 'new arrivals to put away') },
+  aRepetidos: { es: (k: number) => cant(k, 'copia repetida para sacar', 'copias repetidas para sacar'), en: (k: number) => cant(k, 'repeated copy to remove', 'repeated copies to remove') },
+  aNombres: { es: (k: number) => cant(k, 'dato para completar o corregir', 'datos para completar o corregir'), en: (k: number) => cant(k, 'detail to fill in or correct', 'details to fill in or correct') },
+  aCarpetas: { es: (k: number) => cant(k, 'tema para mover a su carpeta', 'temas para mover a su carpeta'), en: (k: number) => cant(k, 'track to move to its folder', 'tracks to move to their folder') },
+  aMal: { es: (k: number) => (k === 1 ? '1 tema podría sonar mejor' : `${num(k)} temas podrían sonar mejor`), en: (k: number) => `${cant(k, 'track', 'tracks')} could sound better` },
+  aNada: { es: 'no veo nada para arreglar', en: "I don't see anything to fix" },
+  // la carpeta sin música (base nueva o carpeta equivocada)
+  todavia: { es: 'Todavía no hay', en: 'There is no' },
+  sinMusica: { es: 'música en tu carpeta', en: 'music in your folder' },
+  sinMusicaTxt: {
+    es: (c: string | null) => `${c ? `Tu carpeta es ${c}.` : 'PAILA no encontró temas en tus carpetas.'} Poné tu música ahí y tocá Escanear, o elegí otra carpeta.`,
+    en: (c: string | null) => `${c ? `Your folder is ${c}.` : 'PAILA found no tracks in your folders.'} Put your music there and press Scan, or choose another folder.`,
+  },
+  buscarNapia: { es: 'Buscar música con NAPIA', en: 'Find music with NAPIA' },
+  buscarNapiaTip: { es: 'Abre NAPIA, que busca y baja música de Soulseek.', en: 'Opens NAPIA, which finds and downloads music from Soulseek.' },
+})

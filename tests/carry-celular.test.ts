@@ -1,4 +1,4 @@
-// Tests de "Llevar la música" directo al celular por cable (core/carry.ts sendToDevice + core/mtp.ts): primero se prepara
+// Tests de «Pendrive y celular» directo al celular por cable (core/carry.ts sendToDevice + core/mtp.ts): primero se prepara
 // en una carpeta temporal y después se pasa de a un archivo, verificando el tamaño. Sin celular: un "celular" de mentira
 // para la lógica y, en Windows, el puente real de PowerShell contra una carpeta común (el mismo camino que con un Android).
 import { execFileSync } from 'node:child_process'

@@ -6,7 +6,7 @@ import { avisosDeAplicar, vistosDe } from './aplicarOpciones'
 import { T } from './Ordenar.textos'
 
 /** Lo que Ordenar muestra tildado y sin error: lo que cuenta y aplica su botón. */
-const tildadas = (r: RevisionOrdenar): FilaRevision[] => Object.values(r.grupos).flat().filter((f) => f.on && !f.error)
+export const tildadas = (r: RevisionOrdenar): FilaRevision[] => Object.values(r.grupos).flat().filter((f) => f.on && !f.error)
 /** Los números de la lista única (core/aplicar.ts) de lo que Ordenar muestra tildado: los mismos que cuenta el botón. */
 export const idsDeOrdenar = (r: RevisionOrdenar): number[] => tildadas(r).map((f) => f.id)
 /** Lo que manda el botón de Ordenar: esos mismos renglones, cada uno con su huella (si la lista cambió por atrás, ese no se aplica). */

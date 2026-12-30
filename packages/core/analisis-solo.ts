@@ -55,7 +55,7 @@ export interface Momento {
   puede: boolean
   /** Ya hay un escaneo o un análisis (pedido o solo) en marcha, aunque esté en pausa. */
   corriendo: boolean
-  /** PAILA está cambiando archivos (Aplicar, deshacer…), calculando grillas, separando una voz o con otro trabajo pesado. */
+  /** PAILA está cambiando archivos (Aplicar, deshacer…), analizando grillas, separando una voz o con otro trabajo pesado. */
   ocupada: boolean
   aBateria: boolean
 }

@@ -15,7 +15,9 @@ export const X = textos({
     es: 'Se deshace todo junto, al revés de como se aplicó: las tapas, lo movido, los nombres y tags y lo que siga en la papelera. Las carpetas que creó PAILA y quedan vacías se sacan, y la tapa que puso va a la papelera.',
     en: 'It is all undone together, in reverse order: the covers, what was moved, names and tags and what is still in the trash. The folders PAILA created that end up empty are removed, and the cover it added goes to the trash.',
   },
-  deshacerCon: { es: (k: number) => `Deshacer esta y ${k === 1 ? 'la que vino después' : `las ${num(k)} que vinieron después`}`, en: (k: number) => `Undo this one and ${k === 1 ? 'the one after it' : `the ${num(k)} after it`}` },
+  // las de después que tocan lo mismo, no todas las de después: «la que vino después», con tres, parecía que faltaban dos
+  deshacerCon: { es: (k: number) => `Deshacer esta y ${k === 1 ? 'la otra que tocó lo mismo después' : `las ${num(k)} que tocaron lo mismo después`}`, en: (k: number) => `Undo this one and ${k === 1 ? 'the other one that touched the same things later' : `the ${num(k)} that touched the same things later`}` },
+  quedan: { es: (k: number) => (k === 1 ? 'La otra que vino después no toca lo mismo: queda como está.' : `Las otras ${num(k)} que vinieron después no tocan lo mismo: quedan como están.`), en: (k: number) => (k === 1 ? "The other one that came after doesn't touch the same things: it stays as it is." : `The other ${num(k)} that came after don't touch the same things: they stay as they are.`) },
   pregunta: {
     es: (despues: string, total: number) => `Después, ${despues}. ¿Deshago ${total === 2 ? 'las dos' : `las ${num(total)}`}, de la más nueva a la más vieja?`,
     en: (despues: string, total: number) => `Afterwards: ${despues}. Undo ${total === 2 ? 'both' : `all ${num(total)}`}, newest first?`,
@@ -33,13 +35,19 @@ export const botonCadena = (e: HistoryEntry) => X.deshacerCon(e.cadena!.length)
 /** La pregunta: qué vino después (de la más vieja a la más nueva, como pasó) y cuántas se deshacen. */
 export const preguntaCadena = (e: HistoryEntry) => X.pregunta(lista([...e.cadena!].reverse().map((c) => minus(c.summary))), e.cadena!.length + 1)
 
-/** Lo que se deshace antes, con su hora, para leer antes de decir que sí. */
-export function AvisoCadena({ e, queHace }: { e: HistoryEntry; queHace: string }) {
+/** Cuántas de las que vinieron después (en la lista, de la más nueva a la más vieja) no se deshacen con esta. */
+export const quedanDespues = (e: HistoryEntry, lista: HistoryEntry[]) => {
+  const van = new Set((e.cadena ?? []).map((c) => `${c.kind}:${c.id}`)), i = lista.findIndex((x) => x.kind === e.kind && x.id === e.id)
+  return lista.slice(0, Math.max(0, i)).filter((x) => !x.undone && !van.has(`${x.kind}:${x.id}`)).length
+}
+
+/** Lo que se deshace antes, con su hora, para leer antes de decir que sí. `quedan`: las otras de después, que no se tocan. */
+export function AvisoCadena({ e, queHace, quedan }: { e: HistoryEntry; queHace: string; quedan: number }) {
   return (
     <span className="small">
       {X.porque}
       <ul className="hist-cadena">{e.cadena!.map((c) => <li key={`${c.kind}:${c.id}`}>{c.summary} <span className="muted">· {fechaHora(c.at, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></li>)}</ul>
-      {queHace}
+      {quedan > 0 && `${X.quedan(quedan)} `}{queHace}
     </span>
   )
 }

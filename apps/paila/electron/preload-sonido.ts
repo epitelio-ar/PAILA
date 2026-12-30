@@ -1,9 +1,14 @@
-// Los pedidos de Sonido, una sola historia, para el puente (preload.ts; ipc/sonido.ts). Aparte para que preload.ts no crezca.
+// Los pedidos de Sonido y de lo que llegó a la Bandeja, una sola historia, para el puente (preload.ts; ipc/sonido.ts). Aparte para que preload.ts no crezca.
 import type { IpcRenderer } from 'electron'
-import type { EstadoNapia, SonidoApi } from '@paila/shared/types'
+import type { BandejaApi, EstadoNapia, SonidoApi } from '@paila/shared/types'
 
-export const sonidoPreload = (ipc: IpcRenderer): SonidoApi => ({
+export const sonidoPreload = (ipc: IpcRenderer): SonidoApi & BandejaApi => ({
   sonidoResumen: () => ipc.invoke('sonido:resumen'),
+  mejoresLlegadas: () => ipc.invoke('bandeja:mejores'),
+  tildarMejores: (fileIds, on) => ipc.invoke('bandeja:tildar', fileIds, on),
+  escucharLlegada: (p) => ipc.invoke('bandeja:escuchar', p),
+  elegidosPlan: (paths) => ipc.invoke('bandeja:elegidosPlan', paths),
+  elegidosCambiar: (plan) => ipc.invoke('bandeja:elegidosCambiar', plan),
   napiaEstado: () => ipc.invoke('sonido:napia'),
   onNapiaEstado: (cb) => { const l = (_e: unknown, e: EstadoNapia | null) => cb(e); ipc.on('sonido:napia', l); return () => { ipc.removeListener('sonido:napia', l) } },
   mandarANapia: (que) => ipc.invoke('sonido:mandar', que),

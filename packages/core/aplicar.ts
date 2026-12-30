@@ -12,6 +12,8 @@ import { ahora } from './reloj'
 import type { Changes } from './changes'
 import type { Trash } from './trash'
 import type { Organizer } from './organizer'
+import { extrasQueVan } from './organizer-extras'
+import { heredar, lugaresHeredados } from './heredar'
 import type { ResultadoReemplazos } from './sonido-reemplazos'
 import type { Space } from './space'
 import type { ArchiveTrash } from './archive/papelera'
@@ -19,7 +21,8 @@ import { reglaElegida } from './estado-dejar'
 import { quietosPorPares } from './revision-armar'
 import { sumarStems } from './stems-sueltos'
 import { moverAOtroLugar } from './mover-al-dia'
-import { carpetasDe, papeleraRutas } from './aplicar-rutas'
+import { ponerLugarDeHoy } from './arreglar-hoy'
+import { carpetasDe, juntarCarpetas, papeleraRutas } from './aplicar-rutas'
 import { Marcha, type Avance } from './aplicar-avance'
 import { armarRecibo } from './aplicar-recibo'
 import { motivo as enPalabras } from './changes.textos'
@@ -27,39 +30,14 @@ import { esperanDisco, marcarFallada, propuestas, sacarPropuestas, type Propuest
 import { T as Q } from './la-que-queda'
 import { esIdRuta, idDeRuta, propuestasRuta, rutaDeId, sacarRutas, tildarRutas, type PropuestaRuta } from './propuestas-rutas'
 import { aMano, apagados, armadoSola, claveCambio, claveProp } from './revision-apagados'
-import { marcarOrdenado } from './ordenar-nuevos'
+import { marcarOrdenado, marcarSiNoQueda } from './ordenar-nuevos'
 import { cambiosQueSiguen, Cuenta, fallaPorCambio, huellaProp, huellaRuta, huellasDeCambios, loQueSigue, sigueIgual } from './lista-vista'
 import { restosSinMusica, sumarRestos, type QueResto } from './restos-organizar'
 import type { ApplyResult, CarpetaPapelera, PendingChange, Visto } from '@paila/shared/types'
-import { textos } from '@paila/shared/idioma'
+import { T } from './aplicar.textos'
+import { esperanEn } from '@paila/shared/mudanza'
 
-const T = textos({
-  otroLugar: { es: 'Con los nombres de ahora va a otro lugar que el que viste: revisalo de nuevo en «Ordenar todo»', en: 'With the names it has now it goes somewhere else than what you saw: check it again in "Organize everything"' },
-  lugarNuevo: { es: 'Ahora va a otro lugar que el que viste: no se movió y quedó en la lista con el lugar nuevo', en: "It now goes to a different place than the one you saw: it wasn't moved, and it stays on the list with the new place" },
-  yaNoVa: { es: 'Con los nombres de ahora ya no se mueve: revisalo de nuevo en «Ordenar todo»', en: "With the names it has now it doesn't move anymore: check it again in «Organize everything»" },
-  seQueda: { es: (rel: string) => `A la papelera (se queda ${rel})`, en: (rel: string) => `To the trash (${rel} stays)` },
-  aPapelera: { es: 'A la papelera', en: 'To the trash' },
-  mejorCopia: { es: (f: string) => `Por una copia mejor: ${f}`, en: (f: string) => `With a better copy: ${f}` },
-  sinBandeja: { es: 'No hay carpeta de Bandeja', en: "There's no Inbox folder" },
-  noEsMusica: { es: 'A la papelera (no es música)', en: "To the trash (it isn't music)" },
-  // los restos de las carpetas viejas al Organizar (core/restos-organizar.ts), con lo que son de verdad (revisión del 13/12, M2)
-  restoTildado: { es: (que: string) => `A la papelera (${que})`, en: (que: string) => `To the trash (${que})` },
-  restoSinTildar: { es: (que: string) => `Sin tildar: ${que}. Quedó en la carpeta vieja y no va a la papelera si no lo tildás`, en: (que: string) => `Not ticked: ${que}. It was left in the old folder and won't go to the trash unless you tick it` },
-  qSistema: { es: 'archivo que arma Windows solo', en: 'a file Windows makes on its own' },
-  qTemporal: { es: 'archivo temporal o a medio bajar', en: 'a temporary or half-downloaded file' },
-  qVideo: { es: 'es un video', en: "it's a video" },
-  qImagen: { es: 'es una imagen', en: "it's an image" },
-  qDocumento: { es: 'es un documento o texto', en: "it's a document or text" },
-  qLista: { es: 'es una lista de temas (.m3u, .cue…)', en: "it's a track list (.m3u, .cue…)" },
-  qOtro: { es: 'no se sabe qué es', en: "it's not clear what it is" },
-  comprimido: {
-    es: (k: number) => `A la papelera (ya está abierto afuera${k > 1 ? `; van sus ${k} partes` : ''})`,
-    en: (k: number) => `To the trash (it's already opened outside${k > 1 ? `; all ${k} parts go` : ''})`,
-  },
-})
-
-/** `reemplazar`: los reemplazos de Sonido (core/sonido-reemplazos.ts, aplicarReemplazos); sin él, no se aplican y quedan con el motivo. */
-/** `space`, `archiveTrash` y `rootPath`: lo que no es un tema (Espacio y ZIP/RAR, core/propuestas-rutas.ts); sin ellos, eso no se aplica. */
+/** `reemplazar`: los reemplazos de Sonido (core/sonido-reemplazos.ts); `space`, `archiveTrash` y `rootPath`: lo que no es un tema (core/propuestas-rutas.ts). Lo que falte no se aplica. */
 export interface AplicarDeps {
   db: Db; changes: Changes; trash: Trash; organizer: Organizer; reemplazar?: (props: Propuesta[], avance: (p: Avance) => void, isCancelled?: () => boolean) => Promise<ResultadoReemplazos>
   space?: Pick<Space, 'trashFiles' | 'controlar'>; archiveTrash?: Pick<ArchiveTrash, 'applyMany'>; rootPath?: (rootId: number) => string | null
@@ -119,13 +97,14 @@ export function descartar(db: Db, changes: Changes, ids?: number[]) {
   changes.discard(ids.filter((i) => i > 0))
   sacarPropuestas(db, { ids: ids.filter((i) => i < 0 && !esIdRuta(i)).map((i) => -i) })
   sacarRutas(db, { ids: ids.filter(esIdRuta).map(rutaDeId) })
+  if (ids.some((i) => i < 0)) heredar({ db, changes }) // la copia que ya no se va no le deja nada a la que queda
 }
 
 /** Descarta lo que la pantalla mostró: lo que ya no es lo que se vio no se toca. Devuelve cuántos renglones se saltearon por eso. */
 export function descartarVistos(db: Db, changes: Changes, vistos: Visto[]): number {
-  const r = loQueSigue(paraAplicar(db, changes), vistos)
-  descartar(db, changes, r.ids)
-  return r.cambiaron.length
+  const { ids, cambiaron } = loQueSigue(paraAplicar(db, changes), vistos)
+  descartar(db, changes, ids)
+  return cambiaron.length
 }
 
 /** Tilda los restos que la pantalla mostró sin tildar; el que ya no es lo que se vio no se tilda. Devuelve cuántos se saltearon por eso. */
@@ -139,9 +118,15 @@ export function tildarVistos(db: Db, changes: Changes, vistos: Visto[]): number 
  * Aplica en orden: papelera → tags → mover → tapas → reemplazos. `vistos`: lo que mandan las pantallas, cada renglón con su huella;
  * el que ya no es lo que se vio no se aplica y vuelve en `failed` (core/lista-vista.ts). `ids`: por número, sin comparar (tests y
  * herramientas). Sin ninguno de los dos: todo lo que no falló. En los tres casos, si un cambio de tags o de tapa deja de ser el del
- * principio mientras corren los pasos de antes, no se escribe y vuelve en `failed` igual.
+ * principio mientras corren los pasos de antes, no se escribe y vuelve en `failed` igual. `parte`: core/arreglar-hoy.ts.
  */
-export async function aplicarTodo(d: AplicarDeps, opts: { ids?: number[]; vistos?: Visto[]; onProgress?: (p: Avance) => void; isCancelled?: () => boolean } = {}): Promise<ResultadoAplicar> {
+export async function aplicarTodo(d: AplicarDeps, opts: OpcionesAplicar = {}): Promise<ResultadoAplicar> {
+  const volver = opts.parte && opts.vistos ? ponerLugarDeHoy(d, opts.vistos) : null
+  try { return await aplicarLista(d, opts) } finally { volver?.() }
+}
+interface OpcionesAplicar { ids?: number[]; vistos?: Visto[]; parte?: boolean; onProgress?: (p: Avance) => void; isCancelled?: () => boolean }
+
+async function aplicarLista(d: AplicarDeps, opts: OpcionesAplicar): Promise<ResultadoAplicar> {
   const { db, changes } = d
   const nombrados = !!(opts.vistos || opts.ids) // lo pedido con nombre que ahora espera un disco también vuelve, con cuál falta
   const lista = paraAplicar(db, changes, nombrados)
@@ -151,6 +136,7 @@ export async function aplicarTodo(d: AplicarDeps, opts: { ids?: number[]; vistos
   const off = apagadoDe(apagados(db)) // lo destildado en Ordenar no se aplica, ni pidiéndolo por número
   const props = propuestas(db, undefined, nombrados).filter((p) => !off.prop(p) && elegida(idDe(p), p.error))
   const cambios = changes.list().filter((c) => !off.cambio(c) && elegida(c.id, c.error))
+  const heredados = lugaresHeredados(db) // antes de la papelera: después ya no se sabe de quién era el lugar (core/heredar.ts)
   const alEmpezar = huellasDeCambios(db) // qué decía cada cambio al empezar: se vuelve a comparar justo antes de escribirlo (`siguen`)
   // lo que quedó sin tildar (restos de Organizar que no son seguro basura) no se aplica, ni pidiéndolo por número: hay que tildarlo antes
   const rutas = propuestasRuta(db).filter((p) => !p.dato.sinTildar && elegida(idDeRuta(p), p.error))
@@ -227,7 +213,7 @@ export async function aplicarTodo(d: AplicarDeps, opts: { ids?: number[]; vistos
   const movs = propuestas(db, 'mover').filter((p) => elegidos.get(p.id) === `${p.fileId}|${p.despues}`)
   // el mover que ya no es el del principio no se toca (si su tema fue a la papelera, salió con él)
   cuenta.marcar('cambiaron', props.filter((p) => p.tipo === 'mover' && !cuenta.seFue(p.fileId) && !movs.some((m) => m.id === p.id)).map(idDe))
-  if (movs.length && !opts.isCancelled?.()) await mover(d, movs, res, lotes, marcha, opts.isCancelled, falla, cuenta)
+  if (movs.length && !opts.isCancelled?.()) await mover(d, movs, res, lotes, marcha, opts.isCancelled, falla, cuenta, heredados, !!opts.parte)
 
   // 4. tapas, con cada tema ya en su lugar (el cover.jpg va a la carpeta nueva)
   const tapas = cambios.filter((c) => TAPAS.has(c.field))
@@ -256,10 +242,11 @@ export async function aplicarTodo(d: AplicarDeps, opts: { ids?: number[]; vistos
     const n = (k: string) => k === 'carpetas' ? (db.prepare('SELECT COUNT(*) AS n FROM empty_dirs_log WHERE batch = ?').get(lotes.carpetas!) as { n: number }).n : res.partes[k as Parte]
     const partes = Object.fromEntries(Object.entries(lotes).map(([k, v]) => [k, { tanda: v, n: n(k) }]))
     res.tanda = res.batchId = Number(db.prepare('INSERT INTO tandas (at, partes) VALUES (?, ?)').run(ahora(), JSON.stringify(partes)).lastInsertRowid)
-    // aplicaste algo de Ordenar: lo que llegó hasta ahora deja de contar como «nuevo para ordenar» (core/ordenar-nuevos.ts)
-    if (res.partes.papelera + res.partes.tags + res.partes.mover + res.partes.tapas > 0) marcarOrdenado(db)
+    // aplicaste algo de Ordenar: lo que llegó hasta ahora deja de contar como «nuevo para ordenar» (core/ordenar-nuevos.ts). Con una sola parte, falta el resto (abajo)
+    if (!opts.parte && res.partes.papelera + res.partes.tags + res.partes.mover + res.partes.tapas > 0) marcarOrdenado(db)
   }
   const queda = paraAplicar(db, changes, nombrados)
+  if (opts.parte && res.applied) marcarSiNoQueda(db, queda.map((p) => p.fileId))
   Object.assign(res, { cuenta: cuenta.cerrar(queda, !!opts.isCancelled?.()) })
   // el comprobante: cada renglón con su resultado y su motivo (el que quedó anotado en la lista, o el de su tema)
   const motivos = new Map(queda.map((p) => [p.id, p.error])), deTema = (f: { fileId: number; rel: string }) => f.fileId || f.rel, porTema = new Map(res.failed.map((f) => [deTema(f), f.error]))
@@ -278,16 +265,26 @@ export async function aplicarTodo(d: AplicarDeps, opts: { ids?: number[]; vistos
 const sinNumero = (rel: string) => rel.replace(/ \(\d+\)(\.[^./]+)$/, '$1')
 
 async function mover(d: AplicarDeps, movs: Propuesta[], res: ResultadoAplicar, lotes: Partial<Record<Parte | 'carpetas', number>>, marcha: Marcha,
-  isCancelled: (() => boolean) | undefined, falla: (p: Propuesta, error: string) => void, cuenta: Cuenta) {
+  isCancelled: (() => boolean) | undefined, falla: (p: Propuesta, error: string) => void, cuenta: Cuenta, heredados: ReturnType<typeof lugaresHeredados>, parte: boolean) {
   // con los mismos quietos que la vista previa de Ordenar (core/revision-armar.ts): si no, calculaban distinto ("Gimme More", 13/11)
   const plan = d.organizer.plan(reglaElegida(d.db), false, quietosPorPares(d.db))
   const por = new Map(plan.moves.map((m) => [m.fileId, m]))
   const stems = sumarStems(d.db, por, movs) // los stems de otro programa: la regla los saltea y Ordenar los propone aparte
-  const ok: typeof plan.moves = [], de = new Map<string, Propuesta>()
+  const ok: typeof plan.moves = [], de = new Map<string, Propuesta>(), esperan = esperanEn(plan, false, !parte) // sin elegir una parte, los repetidos que no se eligieron no frenan: el disco va entero, con la copia
+  const suyas: typeof plan.moves = [], seFue = d.db.prepare('SELECT 1 FROM files WHERE id = ? AND trashed_at IS NOT NULL')
   for (const p of movs) {
+    // la que ocupa el lugar de la que se fue: va al que se vio, no al de la regla. Si aquella no se fue, el lugar no está libre
+    const h = heredados.get(p.fileId)
+    if (h && h.to === p.despues) {
+      stems.add(p.fileId); por.delete(p.fileId)
+      if (!seFue.get(h.sale)) { falla(p, T.noSeFue); continue }
+      suyas.push(h); ok.push(h); de.set(`${h.rootId}|${h.from}`, p)
+      continue
+    }
     const m = por.get(p.fileId)
     // ya no se mueve: la propuesta vieja se saca (se avisa una vez); si quedaba, fallaba en cada Aplicar (VOCALS_…mp3, 17/12)
     if (!m) { sacarPropuestas(d.db, { ids: [p.id] }); cuenta.marcar(p.rel !== p.despues ? 'yaNoVan' : 'yaEstaban', [idDe(p)]); if (p.rel !== p.despues) res.failed.push({ fileId: p.fileId, rel: p.rel, error: T.yaNoVa }); continue }
+    if (esperan.has(p.fileId)) { falla(p, T.espera); continue } // cambió algo desde que se vio: su par o su disco esperan una respuesta
     if (m.to !== p.despues && !(p.dato.choque && m.to === sinNumero(p.despues ?? ''))) {
       // la propuesta pasa a decir el lugar de ahora: «Probar de nuevo» el viejo no podía andar nunca (core/mover-al-dia.ts)
       if (moverAOtroLugar(d.db, p, plan)) { res.failed.push({ fileId: p.fileId, rel: p.rel, error: T.lugarNuevo }); cuenta.marcar('fallaron', [idDe(p)]) } else falla(p, T.otroLugar)
@@ -295,15 +292,7 @@ async function mover(d: AplicarDeps, movs: Propuesta[], res: ResultadoAplicar, l
     }
     ok.push(m); de.set(`${m.rootId}|${m.from}`, p)
   }
-  // lo que acompaña a cada disco (tapas, .cue) viaja solo si se mueven todos los temas de su carpeta que la regla mueve: con alguno
-  // destildado se queda con los que quedan (corrección del 13/12: el cover.jpg de "2001 - Jessico" se iba con "Los Hippies" y dejaba
-  // a "Los Calientes" sin tapa). La letra de un tema (.lrc) va con su tema.
-  const dirDe = (x: { rootId: number; from: string }) => `${x.rootId}|${path.posix.dirname(x.from)}`
-  const cuantos = (xs: { rootId: number; from: string }[]) => xs.reduce((n, x) => n.set(dirDe(x), (n.get(dirDe(x)) ?? 0) + 1), new Map<string, number>())
-  const enPlan = cuantos(plan.moves), enOk = cuantos(ok.filter((m) => !stems.has(m.fileId))) // un stem no es del disco: no se lleva la tapa ni la deja
-  const sinExt = (rel: string) => `${rel.slice(0, rel.length - path.posix.extname(rel).length)}`.toLowerCase()
-  const temas = new Set(ok.map((m) => `${m.rootId}|${sinExt(m.from)}`))
-  const extras = plan.extras.filter((x) => temas.has(`${x.rootId}|${sinExt(x.from)}`) || (!!enOk.get(dirDe(x)) && enOk.get(dirDe(x)) === enPlan.get(dirDe(x))))
+  const extras = [...extrasQueVan(plan, ok.filter((m) => !suyas.includes(m)), stems), ...d.organizer.letras(suyas)]
   cuenta.enviar([...de.values()].map(idDe))
   const r = await d.organizer.apply({ ...plan, moves: ok, extras }, { onStep: marcha.porArchivo((s) => { const p = de.get(`${s.rootId}|${s.src}`); return p && idDe(p) }), isCancelled, versiones: new Map(ok.map((m) => [m.fileId, de.get(`${m.rootId}|${m.from}`)!])), vaciar: true })
   // por carpeta de música y ruta (m4); sin carpeta (no debería pasar), el primero con esa ruta
@@ -317,10 +306,4 @@ async function mover(d: AplicarDeps, movs: Propuesta[], res: ResultadoAplicar, l
   // lo que no es música y quedó en las carpetas de donde salieron los temas: a la lista, para la papelera (V55)
   const movidos = ok.filter((m) => (ahora.get(m.fileId) as { r: string } | undefined)?.r === m.to)
   if (movidos.length && d.space && d.rootPath) res.restos = sumarRestos(d.db, restosSinMusica(d.db, d.rootPath, movidos.map((m) => ({ rootId: m.rootId, from: m.from }))), d.rootPath, (it) => d.space!.controlar(it)) ?? undefined
-}
-
-/** Una sola tanda de carpetas por Aplicar: las que sacó la limpieza y las que dejó vacías el mover van juntas (un solo deshacer). */
-function juntarCarpetas(db: Db, lotes: Partial<Record<Parte | 'carpetas', number>>, tanda: number) {
-  if (lotes.carpetas && lotes.carpetas !== tanda) db.prepare('UPDATE empty_dirs_log SET batch = ? WHERE batch = ?').run(lotes.carpetas, tanda)
-  else lotes.carpetas = tanda
 }

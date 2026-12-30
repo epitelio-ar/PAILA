@@ -1,13 +1,14 @@
 // Ventana Reemplazar un tema: compara el archivo actual con otro mejor (A/B) y lo cambia conservando tags y playlists.
 import { Icon } from './icons'
 import { useEffect, useState } from 'react'
-import type { ReplaceCompare, ReplaceOptions, ReplaceSide, Track } from '@paila/shared/types'
+import type { LugarOcupado, ReplaceCompare, ReplaceOptions, ReplaceSide, Track } from '@paila/shared/types'
 import { bytes, display, duration } from './format'
 import { GRADE_HELP } from './problems'
 import { ABPlayer } from './ABPlayer'
 import { Ventana, Nota, Boton, Info, Cargando } from '@paila/diseno'
 import { textos, num } from '@paila/shared/idioma'
-import { ConfirmarBoton, Resultado } from './Confirmar'
+import { ConfirmarBoton, FalloAlLado, Resultado } from './Confirmar'
+import { LUGAR } from '@paila/shared/lugares'
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 const dec = (x: number, d = 1) => num(x, { maximumFractionDigits: d })
@@ -38,6 +39,18 @@ const T = textos({
   reemplazar: { es: 'Reemplazar', en: 'Replace' },
   reemplazarPreg: { es: (t: string) => `¿Reemplazar el archivo de «${t}» por el nuevo?`, en: (t: string) => `Replace the file of "${t}" with the new one?` },
   otro: { es: 'Elegir otro archivo…', en: 'Choose another file…' },
+  // el lugar adonde iría el nuevo ya tiene un archivo: se dice antes, con una salida que sirva (27/12)
+  ocupado: { es: (n: string) => `En esa carpeta ya está ${n}`, en: (n: string) => `That folder already has ${n}` },
+  esTuyo: { es: 'Es otro tema de tu biblioteca', en: "It's another track in your library" },
+  suenaIgual: { es: 'También lo tenés y suena igual', en: 'You have it too, and it sounds the same' },
+  noEsTema: { es: 'No es un tema de tu biblioteca', en: "It isn't a track in your library" },
+  esElMismo: { es: 'Es este mismo tema, con otras mayúsculas', en: "It's this same track, with different capitals" },
+  compararConEse: { es: 'Comparar con ese', en: 'Compare with that one' },
+  verDuplicados: { es: `Ver en ${LUGAR.duplicados.es}`, en: `See in ${LUGAR.duplicados.en}` },
+  verDuplicadosTip: { es: 'Ahí decidís con cuál de las dos copias te quedás', en: 'That is where you decide which of the two copies you keep' },
+  sacaCasilla: { es: 'Destildá «Mismo nombre y carpeta»: con el nombre del archivo nuevo hay lugar.', en: 'Untick "Same name and folder": with the new file\'s name there is room.' },
+  poneCasilla: { es: 'Tildá «Mismo nombre y carpeta»: así hay lugar.', en: 'Tick "Same name and folder": that way there is room.' },
+  aMano: { es: 'Sacalo de ahí o cambiale el nombre, y volvé a abrir esta ventana.', en: 'Move it out or rename it, and open this window again.' },
   copia: { es: 'El archivo que elegiste se copia: el original queda donde estaba.', en: 'The file you chose is copied: the original stays where it was.' },
 })
 
@@ -58,8 +71,28 @@ function Side({ title, s, name }: { title: string; s: ReplaceSide; name?: string
   )
 }
 
-/** Reemplazo básico: elegir el archivo nuevo, compararlo con el actual y reemplazar conservando tags, tapa, nombre y playlists. */
-export default function Replace({ track, initialFile, onClose, onDone }: { track: Track; initialFile?: string; onClose: () => void; onDone: () => void }) {
+/** El lugar del archivo nuevo está ocupado: qué hay ahí y qué se puede hacer. `otroLibre`: con la casilla «Mismo nombre» al revés, hay lugar. */
+function Ocupado({ o, mismoNombre, otroLibre, onOtro, onDuplicados }: { o: LugarOcupado; mismoNombre: boolean; otroLibre: boolean; onOtro: (id: number) => void; onDuplicados: () => void }) {
+  const t = o.tema
+  return (
+    <div className="rep-ocupado" role="status">
+      <span><Icon name="alert" size={13} className="ic-inline" /> {T.ocupado(o.name)}</span>
+      <span className="muted small">({o.ext.toUpperCase()}{t?.kbps ? ` · ${t.kbps} kbps` : ''})</span>
+      {t && <Nota grade={t.grade} />}
+      <span>{o.propio ? T.esElMismo : !t ? T.noEsTema : t.suenaIgual ? T.suenaIgual : T.esTuyo}.</span>
+      {t && <Boton size="sm" onClick={() => onOtro(t.id)}>{T.compararConEse}</Boton>}
+      {t?.suenaIgual && <Boton size="sm" variant="ghost" title={T.verDuplicadosTip} onClick={onDuplicados}>{T.verDuplicados}</Boton>}
+      {/* con otra copia que suena igual no se ofrece: quedarían tres */}
+      {!t?.suenaIgual && (otroLibre ? <span className="small">{mismoNombre ? T.sacaCasilla : T.poneCasilla}</span> : !t && !o.propio && <span className="small">{T.aMano}</span>)}
+    </div>
+  )
+}
+
+/**
+ * Reemplazo básico: elegir el archivo nuevo, compararlo con el actual y reemplazar conservando tags, tapa, nombre y playlists.
+ * `onOtro`: comparar el mismo archivo nuevo con otro tema tuyo (el que ocupa su lugar). `onDuplicados`: ir a esa pantalla.
+ */
+export default function Replace({ track, initialFile, onClose, onDone, onOtro, onDuplicados }: { track: Track; initialFile?: string; onClose: () => void; onDone: () => void; onOtro: (id: number, file: string) => void; onDuplicados: () => void }) {
   const [file, setFile] = useState<string | null>(null)
   const [cmp, setCmp] = useState<ReplaceCompare | null>(null)
   const [busy, setBusy] = useState(false)
@@ -85,6 +118,8 @@ export default function Replace({ track, initialFile, onClose, onDone }: { track
     try { const rel = await window.paila.applyReplacement(track.id, file, opts); setDone(rel); onDone() } catch (e) { setErr(clean(e)) } finally { setBusy(false) }
   }
 
+  const ocupado = cmp && (opts.sameName ? cmp.lugares.mismoNombre : cmp.lugares.nombreNuevo)
+  const otroLibre = !!cmp && !(opts.sameName ? cmp.lugares.nombreNuevo : cmp.lugares.mismoNombre)
   return (
     <Ventana onClose={onClose} className="rep-modal">
         <h2>{T.titulo(d.title)}</h2>
@@ -99,7 +134,7 @@ export default function Replace({ track, initialFile, onClose, onDone }: { track
           {/* si el archivo elegido no se pudo comparar (roto, no es audio), se puede elegir otro: antes quedaba el error solo y había que cerrar */}
           {(!file || (!!err && !cmp)) && !busy && <Boton onClick={() => pick()}>{file ? T.otro : T.elegir}</Boton>}
           {busy && !cmp && <Cargando>{T.analizando}</Cargando>}
-          {err && <p className="error">{err}</p>}
+          {!cmp && <FalloAlLado>{err}</FalloAlLado>}
           {cmp && (<>
             {cmp.warnings.map((w, i) => <p key={i} className="warn-inline"><Icon name="alert" size={13} className="ic-inline" /> {w}</p>)}
             <div className="rep-grid">
@@ -110,11 +145,12 @@ export default function Replace({ track, initialFile, onClose, onDone }: { track
             <div className="rep-opts">
               <label><input type="checkbox" checked={opts.keepTags} onChange={(e) => setOpts({ ...opts, keepTags: e.target.checked })} /> {T.mantenerTags}{!cmp.candidate.artist && !cmp.candidate.title && T.sinTags}</label>
               <label><input type="checkbox" checked={opts.keepCover} onChange={(e) => setOpts({ ...opts, keepCover: e.target.checked })} /> {T.mantenerTapa}</label>
-              <label><input type="checkbox" checked={opts.sameName} onChange={(e) => setOpts({ ...opts, sameName: e.target.checked })} /> {T.mismoNombre}</label>
+              <label><input type="checkbox" checked={opts.sameName} onChange={(e) => { setErr(null); setOpts({ ...opts, sameName: e.target.checked }) }} /> {T.mismoNombre}</label>
               <label className="muted"><input type="checkbox" checked disabled /> {T.mantenerPlaylists}</label>
             </div>
             <div className="modal-pie">
-              <ConfirmarBoton disabled={busy} onSi={apply} deshacer="historial" pregunta={T.reemplazarPreg(d.title)}>{busy ? T.reemplazando : T.reemplazar}</ConfirmarBoton>
+              {ocupado ? <Ocupado o={ocupado} mismoNombre={opts.sameName} otroLibre={otroLibre} onOtro={(id) => file && onOtro(id, file)} onDuplicados={onDuplicados} /> : <FalloAlLado>{err}</FalloAlLado>}
+              <ConfirmarBoton disabled={busy || !!ocupado} onSi={apply} deshacer="historial" pregunta={T.reemplazarPreg(d.title)}>{busy ? T.reemplazando : T.reemplazar}</ConfirmarBoton>
               <Boton variant="ghost" disabled={busy} onClick={() => pick()}>{T.otro}</Boton>
               <span className="muted small">{T.copia}</span>
             </div>

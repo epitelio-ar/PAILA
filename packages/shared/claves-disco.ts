@@ -2,6 +2,7 @@
 // Disco y Artista de shared/trackinfo.ts). Corrida del 16/12 con la biblioteca del autor («Revolver por ej.»): el mismo disco
 // tenía temas con «Beatles» y otros con «The Beatles», y dos temas con «Revolver (2022 Mix)» en la misma carpeta que «Revolver».
 // Ordenado por artista salían separados, y tocar el disco no los traía a todos. Qué temas forman un disco: shared/discos.ts.
+import { noNombraDisco } from './no-es-disco'
 import { isPlaceholder } from './relleno'
 
 /** "Revolver (2022 Mix)", "Rubber Soul (Super Deluxe)", "Abbey Road [Remastered 2009]": el disco sin la edición. */
@@ -36,10 +37,11 @@ export const albumDisc = recordar((album): Readonly<{ base: string; disc: number
   return m && m[1].trim() ? { base: m[1].trim(), disc: Number(m[2]) } : { base: album.trim(), disc: null }
 })
 
-// Álbumes que no son un disco: lo que ponen los programas cuando no saben, o nombres de colecciones sueltas.
-const GENERIC_ALBUM = /^(?:unknown(?: album)?|(?:[aá]lbum )?desconocido(?: \(.*\))?|album|[aá]lbum|sin (?:album|álbum|titulo|título)|untitled|youtube|soundcloud|spotify|singles?|sueltos?|temas sueltos|varios|misc(?:elaneous)?|mix(?:es)?|playlist|descargas?|downloads?|\[non-album tracks\]|non-album tracks|new folder|nueva carpeta|music|música|musica|audio|mp3|track|tracks|otros|others?|\d{1,4})$/i
+// Lo que ponen los programas cuando no saben. Los cajones de sastre y los formatos («Varios», «FLAC») están en shared/no-es-disco.ts, con las carpetas.
+const GENERIC_ALBUM = /^(?:unknown(?: album)?|(?:[aá]lbum )?desconocido(?: \(.*\))?|album|[aá]lbum|sin (?:album|álbum|titulo|título)|untitled|\[non-album tracks\]|non-album tracks|\d{1,4})$/i
+const deVerdad = recordar((album) => !GENERIC_ALBUM.test(album) && !noNombraDisco(album) && !isPlaceholder(album))
 /** ¿Este álbum del tag sirve para agrupar un disco? ("Álbum desconocido (03/05/2006 16:34:34)" no: relleno.ts, isPlaceholder) */
-export const realAlbum = (album: string | null | undefined) => !!album && !!album.trim() && !GENERIC_ALBUM.test(album.trim()) && !isPlaceholder(album)
+export const realAlbum = (album: string | null | undefined) => !!album && !!album.trim() && deVerdad(album.trim())
 /** Un número solo («21», «1984») puede ser un disco si sus temas son de un mismo artista; lo que lo llama lo comprueba. */
 export const nombraDisco = (album: string) => realAlbum(album) || /^\d{1,4}$/.test(album.trim())
 

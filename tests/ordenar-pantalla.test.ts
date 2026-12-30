@@ -70,11 +70,7 @@ describe('en «Ordenar todo» hay un solo Aplicar verde', () => {
     // la cuenta es una sola función, la misma que usan las pantallas (aplicarOpciones.ts; apretada en tests/duplicados-barra.test.ts)
     expect(barra).toContain('const pending = loQueAplicaLaBarra(all, enOrdenar)')
     expect(leer('aplicarOpciones.ts')).toContain('!p.error && !p.sinTildar && (enOrdenar ? !vaEnOrdenar(p) : !p.sola)')
-    // al pie de la columna, dicho aparte y sin el verde (apretado en tests/barra-aplica-lo-que-dice.test.tsx); la tira no lo repite
-    const pie = leer('ColumnaArreglar.tsx')
-    expect(pie).toContain("const aparte = page === 'ordenar', cambios = contarCambios(loQueAplicaLaBarra(pending, aparte)).cambios")
-    expect(pie).toContain("variant={aparte ? 'ghost' : 'aplicar'}")
-    expect(leer('App.tsx')).toMatch(/<ChangesBar[^>]*hayBoton=\{enArreglar\}/)
+    // apretado en tests/barra-aplica-lo-que-dice.test.tsx
     expect(barra).toContain('onAplicar={() => void aplicar(pending)}')
     // y la pantalla sigue con el suyo, uno solo
     expect(leer('Ordenar.tsx').match(/variant="aplicar"/g)).toHaveLength(1)
@@ -82,7 +78,7 @@ describe('en «Ordenar todo» hay un solo Aplicar verde', () => {
 })
 
 describe('fuera de Ordenar, la barra de arriba no ofrece como «Para aplicar» lo que nadie eligió', () => {
-  it('lo que Ordenar armó sola va en su renglón, con «Revisar en Ordenar» y sin Aplicar; el Inicio tampoco lo cuenta', () => {
+  it('lo que Ordenar armó sola va en su renglón, con «Revisar en Ordenar» y sin Aplicar', () => {
     const barra = leer('ChangesBar.tsx')
     expect(barra).toContain('const propone = enOrdenar || sinPropone ? [] : sinError.filter((p) => p.sola)')
     // la cuenta es una sola función, la misma que usan las pantallas (aplicarOpciones.ts; apretada en tests/duplicados-barra.test.ts)
@@ -91,7 +87,5 @@ describe('fuera de Ordenar, la barra de arriba no ofrece como «Para aplicar» l
     // sus botones van siempre con los números de lo que muestra, nunca «todo» (E200): apretados, en tests/barra-aplica-lo-que-dice.test.tsx
     expect(barra).toContain('onAplicar={() => void aplicar(pending)}')
     expect(leer('AplicarAntes.tsx')).toContain('{B.revisarEnOrdenar}')
-    // el Inicio, con la misma función que la barra (E206; el número, en tests/barra-aplica-lo-que-dice.test.tsx)
-    expect(leer('Home.tsx')).toContain('pendientes={loQueAplicaLaBarra(pendientes).length}')
   })
 })

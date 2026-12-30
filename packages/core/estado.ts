@@ -212,20 +212,21 @@ export class Estado {
   /** Las carpetas de música que no están a mano: al desconectar o conectar un disco cambian los repetidos, sin que la base cambie. */
   private sinDisco() { return [...ausentes(this.db).keys()].join() }
 
-  /** Lo que cambia por algo que hiciste vos (conectar un disco también): aplicar o deshacer cambios, mover, la papelera, "Dejar como está", la regla y desde qué nota es mala. */
+  /** Lo que cambia por algo que hiciste vos (conectar un disco también): aplicar o deshacer cambios, mover, la papelera, "Dejar como está", la regla, desde qué nota es mala y qué es cada carpeta. */
   private firmaTuya(): string {
     return this.sinDisco() + JSON.stringify(this.db.prepare(
       `SELECT (SELECT MAX(id) FROM journal) AS j, (SELECT COUNT(undone_at) FROM journal) AS ju, (SELECT MAX(id) FROM moves_log) AS mv,
-              (SELECT COUNT(undone_at) FROM moves_log) AS mu, (SELECT COUNT(*) FROM pending_changes) AS pc, ${ELEGIDO},
+              (SELECT COUNT(undone_at) FROM moves_log) AS mu, (SELECT COUNT(*) FROM pending_changes) AS pc, ${ELEGIDO}, (SELECT GROUP_CONCAT(root_id || rel_prefix || '=' || kind) FROM rules) AS qe,
               (SELECT COUNT(*) || '|' || MAX(at) FROM dejar_como_esta) AS d, (SELECT value FROM settings WHERE key = 'organizar.regla') AS r, (SELECT value FROM settings WHERE key = 'ordenar.carpetas') AS oc, (SELECT value FROM settings WHERE key = 'repetidos.dicho') AS rd,
               (SELECT COUNT(*) FROM trash_log WHERE restored_at IS NULL) AS t, (SELECT value FROM settings WHERE key = 'calidad.desde') AS nd, (SELECT value FROM settings WHERE key = 'tidy.reglas') AS tr,
               (SELECT value FROM settings WHERE key = 'wanted.criterios') AS wc, (SELECT COUNT(*) || '|' || MAX(updated_at) FROM wanted) AS w`).get())
   }
 
-  /** Lo que cambia la cuenta de repetidos: qué temas hay a la vista y qué huellas tienen. */
+  /** Lo que cambia la cuenta de repetidos: qué temas hay a la vista, cuáles se comparan (los de música: decir «Es música» de una carpeta suma los suyos) y qué huellas tienen. */
   private firmaDups(): string {
     return JSON.stringify(this.db.prepare(
       `SELECT (SELECT COUNT(*) FROM files WHERE ${visible()}) AS n, (SELECT MAX(id) FROM files) AS m, (SELECT TOTAL(size) + TOTAL(mtime) FROM files WHERE ${visible()}) AS s,
+              (SELECT COUNT(*) || '|' || TOTAL(id) FROM files WHERE ${visible()} AND kind IN ('musica', 'revisar')) AS k,
               (SELECT COUNT(prints_at) || '|' || MAX(prints_at) FROM analysis) AS p, (SELECT COUNT(audio_md5) FROM analysis) AS a, (SELECT COUNT(*) FROM trash_log WHERE restored_at IS NULL) AS t`).get())
   }
 

@@ -15,19 +15,19 @@ const ROOT = path.join(__dirname, '..')
 const leer = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8')
 const archivos = (d: string): string[] => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? archivos(path.join(d, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(d, e.name)] : []))
 
-describe('1. las copias mejores, solo en Sonido y en la barra de arriba', () => {
-  it('la Bandeja ya no tiene "Reemplazar todos": lleva a Sonido y solo aparta lo que no sirve', () => {
+describe('1. las copias mejores: una sola lista y una sola manera de aplicarlas (D250)', () => {
+  it('la Bandeja no aplica por su cuenta: usa la misma ventana que Sonido, y al apartar solo va lo que no sirve', () => {
     const inbox = leer('apps/paila/ui/src/Inbox.tsx'), plan = leer('apps/paila/ui/src/InboxPlan.tsx')
     expect(inbox).not.toMatch(/reemplazarTodos/)
-    expect(inbox).toMatch(/onSonido/)
-    expect(plan).toMatch(/setPlan\(soloApartar\(p\)\)/)
-    expect(plan).toMatch(/soloApartar = \(p: InboxPlan\): InboxPlan => \(\{ \.\.\.p, replace: \[\]/)
-    expect(leer('apps/paila/ui/src/App.tsx')).toMatch(/<Inbox onSonido=\{\(\) => setPage\('sonido'\)\}/)
+    expect(inbox).toMatch(/<VentanaMejores /)
+    expect(plan).toMatch(/setPlan\(soloApartar\(p, /)
+    expect(plan).toMatch(/return \{ \.\.\.p, replace: \[\]/)
+    expect(leer('apps/paila/ui/src/App.tsx')).toMatch(/<Inbox [^\n]*onApply=\{\(vistos\) => aplicar\(vistos\)\}/)
   })
-  it('ninguna otra pantalla aplica reemplazos por su cuenta: solo la Bandeja aparta, y las propuestas "reemplazo" las mira solo Sonido', () => {
+  it('ninguna otra pantalla aplica reemplazos por su cuenta: solo la Bandeja aparta, y las propuestas "reemplazo" las mira solo la ventana compartida', () => {
     const ui = archivos('apps/paila/ui/src')
     expect(ui.filter((f) => leer(f).includes('inboxApply(')).map((f) => path.basename(f))).toEqual(['InboxPlan.tsx'])
-    expect(ui.filter((f) => /field === 'reemplazo'/.test(leer(f))).map((f) => path.basename(f)).sort()).toEqual(['Sonido.tsx'])
+    expect(ui.filter((f) => /field === 'reemplazo'/.test(leer(f))).map((f) => path.basename(f)).sort()).toEqual(['CopiasMejores.tsx'])
     // la revisión de Ordenar no las muestra
     expect(leer('packages/core/revision.ts')).toMatch(/reemplazo/)
   })

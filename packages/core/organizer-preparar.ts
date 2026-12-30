@@ -29,6 +29,8 @@ export interface Preparados {
     lugar(t: TagRow, suelto: boolean): string | null
     /** Lo mismo como lo pide la regla, sin mirar cómo está escrita cada carpeta ni recordar que la pidió: para comparar, con `clave`. */
     pide(t: TagRow, suelto: boolean): string | null
+    /** Cuántos temas de su disco hay hoy en su carpeta (contándolo): con quién vive. */
+    juntos(t: TagRow): number
   }
 }
 
@@ -75,6 +77,7 @@ export function prepararTemas(db: Db, futuro: Futuro, quietos?: ReadonlySet<numb
       }
       return {
         pide,
+        juntos: (t) => (t.album ? cuenta(albumKey(t)).en.get(dirOf(t)) ?? 0 : 0),
         suelto(t) {
           if (!t.album) return true
           const c = cuenta(albumKey(t))

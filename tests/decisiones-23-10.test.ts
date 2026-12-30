@@ -25,7 +25,7 @@ describe('Bandeja: la casilla del reemplazo automático', () => {
     // los textos van en pares (Inbox.textos.ts): los tests corren en castellano, así que T da el castellano
     const src = read('apps/paila/ui/src/Inbox.tsx')
     expect(BANDEJA.autoLabel.trim()).toBe('Reemplazar solo cuando no hay dudas')
-    expect(src).toMatch(/checked=\{!!st\.auto\}[^\n]*\{T\.autoLabel\}/)
+    expect(src).toMatch(/checked=\{!!st\.auto\}[^\n]*auto\(x\.target\.checked\)[^\n]*\{T\.autoLabel\}/)
     expect(src).toContain('<Info tip={T.autoTip(')
     const tip = BANDEJA.autoTip('')
     expect(tip).toMatch(/^Modo automático/)

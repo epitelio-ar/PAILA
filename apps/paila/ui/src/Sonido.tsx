@@ -5,10 +5,10 @@
 import { artistaYTitulo } from '@paila/shared/nombre-tema'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ApplyResult, EjemploSonido, QueMandar, ResumenSonido, Visto } from '@paila/shared/types'
-import { vistosDe } from './aplicarOpciones'
+import { T as TM, VentanaMejores } from './CopiasMejores'
 import { Aviso, Boton, Cabecera, Info } from '@paila/diseno'
 import NapiaBanda, { useEstadoNapia } from './NapiaBanda'
-import { ConfirmarBoton, Resultado, type ResultadoTanda } from './Confirmar'
+import { Resultado, type ResultadoTanda } from './Confirmar'
 import { InboxAddModal } from './InboxPlan'
 import RastroBajadas from './RastroBajadas'
 import { useAlCambiarCambios } from './hooks/useChanges'
@@ -16,6 +16,7 @@ import type { PageKey } from './nav'
 import { toast } from './toast'
 import { n } from './format'
 import { T, sinLlegadas } from './Sonido.textos'
+import { T as TB } from './Inbox.textos'
 import { TemaFicha } from './ficha'
 import { DiscosQueFaltan } from './ListaFaltan'
 import type { GrupoQueFalta } from '@paila/shared/faltan'
@@ -37,12 +38,12 @@ function alEscucharMas(hace: () => void): () => void {
 
 const clean = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 
-export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: { sinMusica?: boolean; rastro?: { id: string; at: number } | null; onGo: (p: PageKey) => void; onStaged: () => void; onApply: (vistos: Visto[]) => Promise<ApplyResult | string> }) {
+export default function Sonido({ sinMusica, onGo, onStaged, onApply }: { sinMusica?: boolean; onGo: (p: PageKey) => void; onStaged: () => void; onApply: (vistos: Visto[]) => Promise<ApplyResult | string> }) {
   const napia = useEstadoNapia()
   const [r, setR] = useState<ResumenSonido | null>(null)
   const [mandando, setMandando] = useState<QueMandar | null>(null)
-  const [pasar, setPasar] = useState(false)
-  const [res, setRes] = useState<ResultadoTanda | null>(null) // lo que pasó con «Pasar a tu Música» (cuántos entraron, cuáles no y por qué)
+  const [ventana, setVentana] = useState<'pasar' | 'cambiar' | null>(null)
+  const [res, setRes] = useState<ResultadoTanda | null>(null) // lo que pasó al pasar o cambiar (cuántos, cuáles no y por qué)
   // El resumen también propone (lo que llegó y es mejor), y por eso le avisa a la barra de arriba. La barra, al cambiar, avisa a todas
   // las pantallas: si ese aviso volviera a pedir el resumen y a avisar, no pararía nunca (pasaba: la ventana se trababa cada medio segundo).
   const miAviso = useRef(0)
@@ -71,11 +72,8 @@ export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: {
     } catch (e) { toast(clean(e), 'error') } finally { setMandando(null) }
   }
   const tildar = async (fileId: number, on: boolean) => { setR(await window.paila.tildarReemplazos([fileId], on)); avisar() }
-  const aplicar = async () => {
-    // con la lista recién pedida, cada renglón con su huella (aplicarOpciones.ts, vistosDe)
-    const x = await onApply(vistosDe((await window.paila.pendingChanges()).filter((c) => c.field === 'reemplazo' && !c.error)))
-    if (typeof x !== 'string') void cargar()
-  }
+
+  const hecho = (x: ResultadoTanda) => { setVentana(null); setRes(x); void cargar() }
 
   const bajando = !!napia?.corriendo
   const l = r?.llegaron
@@ -131,16 +129,16 @@ export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: {
                 <li key={m.path}>
                   <label><input type="checkbox" checked={m.decision !== 'apagado'} onChange={(e) => tildar(m.fileId!, e.target.checked)} />
                     <TemaFicha id={m.fileId} className="ellipsis" title={m.rel ?? undefined}><b>{m.rel?.split('/').pop()}</b></TemaFicha></label>
-                  <span className="muted small ellipsis">{m.frase}</span>
+                  <span className={`small ellipsis ${m.fallo ? 'bj-fallo' : 'muted'}`} title={m.frase}>{m.fallo && `${TB.noSePudo} `}{m.frase}</span>
                 </li>
               ))}
             </ul>
-            {l.enLista > 0 && <ConfirmarBoton variant="aplicar" pregunta={T.aplicarPreg(l.enLista)} deshacer="historial" si={T.siAplicar} onSi={aplicar}>{T.aplicar(l.enLista)}</ConfirmarBoton>}
+            {l.enLista > 0 && <Boton title={TM.botonTip} onClick={() => setVentana('cambiar')}>{TM.boton(l.enLista)}</Boton>}
           </div>
         )}
         {l && l.revisando > 0 && (l.mejores.length > 0 || l.otros.length > 0) && <p className="small muted">{T.revisando(l.revisando)}</p>}
         {res && <Resultado r={res} onCerrar={() => setRes(null)} />}
-        {l && l.nuevos > 0 && <div className="row"><span>{T.nuevos(l.nuevos)}{(l.pasan ?? 0) > l.nuevos && ` ${T.conSuDisco(l.pasan!)}`}</span><Boton variant="ghost" onClick={() => setPasar(true)}>{T.pasar} ({n(l.pasan ?? l.nuevos)})</Boton></div>}
+        {l && l.nuevos > 0 && <div className="row"><span>{T.nuevos(l.nuevos)}</span>{l.rutas.length > 0 && <Boton variant="ghost" onClick={() => setVentana('pasar')}>{TB.pasar(l.rutas.length)}</Boton>}{l.nuevos > l.rutas.length && <span className="muted small">{T.yaTenes(l.nuevos - l.rutas.length)}</span>}</div>}
         {l && l.otros.length > 0 && (
           <details className="son-otros">
             <summary>{[l.noSirven && T.noSirven(l.noSirven), l.mirar && T.paraMirar(l.mirar), l.conError && T.conError(l.conError)].filter(Boolean).join(' · ') || T.otros(l.otrosN)}</summary>
@@ -151,7 +149,7 @@ export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: {
         )}
       </section>
 
-      <RastroBajadas pedido={rastro} />
+      <RastroBajadas />
 
       <section className="son-parte son-arreglos">
         <h3>{T.arreglosTitulo}<Info tip={T.arreglosTip} /></h3>
@@ -161,7 +159,8 @@ export default function Sonido({ sinMusica, rastro, onGo, onStaged, onApply }: {
         </div>
       </section>
       {r && !r.suenanMal.n && !r.porEscuchar && !r.faltan.n && !l?.mejores.length && <Aviso tone="ok">{T.todoBien}</Aviso>}
-      {pasar && <InboxAddModal onClose={() => setPasar(false)} onDone={(x) => { setPasar(false); setRes(x); void cargar() }} />}
+      {ventana === 'pasar' && l && <InboxAddModal solo={l.rutas} comoNuevos={l.rutas} onClose={() => setVentana(null)} onDone={hecho} />}
+      {ventana === 'cambiar' && <VentanaMejores onApply={onApply} onClose={() => setVentana(null)} onDone={hecho} />}
     </div>
   )
 }

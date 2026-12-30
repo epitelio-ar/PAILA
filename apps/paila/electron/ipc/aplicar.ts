@@ -13,6 +13,7 @@ import { anotarFalla } from '@paila/core/fallas'
 import { proponerComprimido, proponerLimpieza, sacarRutas } from '@paila/core/propuestas-rutas'
 import { moverAlDia, moverElegidos } from '@paila/core/mover-al-dia'
 import { reglaElegida } from '@paila/core/estado-dejar'
+import { heredar } from '@paila/core/heredar'
 import { repetidosAlDia, sumarRepetidos } from '@paila/core/repetidos-guardados'
 import { decidirDespues, decir } from '@paila/core/repetidos-dicho'
 import { comoCuentaCarpetas, sumarCarpetas } from '@paila/core/carpetas-cuenta'
@@ -49,7 +50,7 @@ export function registerAplicar(c: Ctx) {
       h.update({ done: 0, total: vistos.length, aplicar: { etapa: 'preparando', tipos: enCero, borrar } })
       // solo las carpetas exactas que creó este Aplicar (nunca por un pedazo del nombre: revisión del 13/12, G1); core/aplicar-borrar.ts
       const r = await c.withPaused(() => aplicarYBorrar({ db, changes, trash: c.trash, organizer: c.organizer, reemplazar: c.reemplazar, space: c.space, archiveTrash: c.archiveTrash, rootPath: c.rootPath },
-        () => lib.roots(), { vistos, borrar, onProgress: ({ tipos = enCero, ...p }) => h.update({ ...p, aplicar: { etapa: 'aplicando', tipos, borrar } }), isCancelled: h.cancelled }), h)
+        () => lib.roots(), { vistos, borrar, parte: !!opts?.parte, onProgress: ({ tipos = enCero, ...p }) => h.update({ ...p, aplicar: { etapa: 'aplicando', tipos, borrar } }), isCancelled: h.cancelled }), h)
       h.update({ ...(r.recibo ? { aplicar: { etapa: 'aplicando', tipos: enCero, borrar, recibo: r.recibo } } : {}), errors: r.failed.length, problems: r.failed.map((f) => ({ name: f.rel, error: f.error })) })
       return r
     },
@@ -59,7 +60,7 @@ export function registerAplicar(c: Ctx) {
   pedido('dup:ultimo', () => repetidosAlDia(db))
   // lo elegido se guarda en el momento, por archivo (core/repetidos-dicho.ts): la columna y el Inicio cuentan lo mismo que se ve en la pantalla
   const alDia = () => { c.send('estado:cambio', null); return repetidosAlDia(db) }
-  pedido('dup:decir', (_e, cosas: [number, Dicho | null][]) => { decir(db, cosas); return alDia() })
+  pedido('dup:decir', (_e, cosas: [number, Dicho | null][]) => { decir(db, cosas); heredar({ db, changes }); return alDia() })
   pedido('dup:despues', (_e, ids: number[], si: boolean) => { decidirDespues(db, ids, si); return alDia() })
   // al abrir: lo propuesto como repetido con un criterio anterior sale de la lista (leer no borra: core/propuestas.ts); la ventana lo dice una vez
   try { retirarDeOtroCriterio(db); anotarLaQueQueda(db) } catch (e) { anotarFalla('retirar los repetidos propuestos con otro criterio', e) }
@@ -69,6 +70,7 @@ export function registerAplicar(c: Ctx) {
     // (`changes.armados`): de lo pedido que no entró (la copia que se queda) no se anota nada, ni se vuelve a tildar lo que PAILA
     // tuviera propuesto de antes para ese tema (revisión de E199)
     sumarRepetidos(db, items, grupo)
+    heredar({ db, changes }) // lo que a la que queda le falta y tenía la que se va: su disco, su lugar (core/heredar.ts)
     return paraAplicar(db, changes)
   })
   // Organizar: lo que mueve la regla (sobre cómo van a quedar los temas con lo elegido: lo mismo que mostró la vista previa, org:plan). Los que chocan con otro solo entran si aceptaste el "(2)".
@@ -98,5 +100,5 @@ export function registerAplicar(c: Ctx) {
   pedido('propuestas:tildar', (_e, vistos: unknown) => { const cambiaron = tildarVistos(db, changes, exigirVistos(vistos)); return { pendientes: paraAplicar(db, changes), cambiaron } })
   pedido('propuestas:comprimido', (_e, plan: ArchiveTrashPlan) => { c.archiveTrash.vigente(plan); proponerComprimido(db, plan); return paraAplicar(db, changes) })
   pedido('propuestas:sacar-comprimidos', (_e, archiveIds: number[]) => { sacarRutas(db, { archiveIds }); return paraAplicar(db, changes) })
-  pedido('propuestas:sacar', (_e, tipo: 'papelera' | 'mover' | 'reemplazo', fileIds?: number[]) => { sacarPropuestas(db, { tipo, ...(fileIds ? { fileIds } : {}) }); return paraAplicar(db, changes) })
+  pedido('propuestas:sacar', (_e, tipo: 'papelera' | 'mover' | 'reemplazo', fileIds?: number[]) => { sacarPropuestas(db, { tipo, ...(fileIds ? { fileIds } : {}) }); if (tipo === 'papelera') heredar({ db, changes }); return paraAplicar(db, changes) })
 }

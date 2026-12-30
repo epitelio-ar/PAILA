@@ -1,4 +1,4 @@
-// Carpetas dice un solo número: el Inicio, la columna de Arreglar, la pantalla Carpetas y su botón «Sumar», con la misma biblioteca, y no
+// Carpetas dice un solo número: su renglón de «Cómo está tu colección», la pantalla Carpetas y su botón «Sumar», con la misma biblioteca, y no
 // cambia por entrar a una pantalla. Con la música de la demo, el Inicio decía 99, después de pasar por Arreglar 98 y la pantalla
 // 99; y con temas que chocan, la pantalla decía más que su botón («104 cambian», «Sumar 99»; el autor, 27/12). Las pantallas van dibujadas de verdad.
 import fs from 'node:fs'
@@ -21,8 +21,6 @@ import { boton, cerrar, dibujar } from './pantalla-viva'
 
 const visto = vi.hoisted(() => ({ estado: null as unknown }))
 vi.mock('../apps/paila/ui/src/hooks/useEstado', () => ({ useEstado: () => visto.estado }))
-vi.mock('../apps/paila/ui/src/ChangesBar', () => ({ verCambios: () => {} }))
-const { default: ColumnaArreglar } = await import('../apps/paila/ui/src/ColumnaArreglar')
 const { default: Organize } = await import('../apps/paila/ui/src/Organize')
 const { renglones } = await import('../apps/paila/ui/src/Estado.lista')
 
@@ -34,7 +32,7 @@ const TEMAS: [rel: string, artist: string | null, title: string | null][] = [
   ['Descargas/a.mp3', 'Beto', 'Dos'], ['Descargas/b.mp3', 'Caro', 'Tres'], ['Descargas/c.mp3', 'Dani', 'Cuatro'],
   // solo cambia de nombre
   ['Biblioteca/Elsa/05 Cinco.mp3', 'Elsa', 'Cinco'],
-  // dos que irían al mismo lugar: el segundo choca
+  // dos que irían al mismo lugar: esperan los dos
   ['Descargas/seis.mp3', 'Fede', 'Seis'], ['Varios/seis.mp3', 'Fede', 'Seis'],
   // sin título: no van a ningún lado, hasta que Ordenar les proponga uno (son dos: con uno, el que entra taparía a la copia que sale)
   ['Descargas/Gaby - Siete.mp3', 'Gaby', null], ['Descargas/Hugo - Ocho.mp3', 'Hugo', null],
@@ -72,24 +70,20 @@ async function recorrer() {
   visto.estado = e
   const inicio = renglones(e).find((r) => r.clave === 'carpetas')!.texto
   cerrar()
-  const columna = await dibujar(<ColumnaArreglar page="ordenar" stats={{} as never} scan={null} pending={pending} onPage={() => {}} />)
-  cerrar()
   const pantalla = <Organize stats={{} as never} pending={pending} onGo={() => {}} onStaged={() => {}} />
   await dibujar(pantalla)
   await new Promise((r) => setTimeout(r, 400)) // la vista previa espera un ratito antes de calcular
   const texto = await dibujar(pantalla), suma = boton(/^Sumar /)
   return {
     inicio: { fuera: numero(inicio, /(\d+) temas? fuera de su carpeta/), nombre: numero(inicio, /(\d+) temas? cambiar/), chocan: numero(inicio, /(\d+) temas? choca/) },
-    columna: numero(columna, /Carpetas (\d+) /),
     pantalla: { fuera: numero(texto, /(\d+) temas? cambian? de carpeta/), nombre: numero(texto, /(\d+) solo cambian? de nombre/), chocan: numero(texto, /(\d+) temas? chocan? con otro/), lista: numero(texto, /Cambian de carpeta \((\d+)\)/) },
     boton: suma ? numero(suma.texto, /^Sumar (\d+) /) : null, ya: numero(texto, /Ya está en lo que vas a aplicar \((\d+) /), apretar: () => suma!.apretar(),
   }
 }
-/** Los cuatro lugares, contra lo que tiene que dar. */
+/** Los tres lugares, contra lo que tiene que dar. */
 async function dicen(fuera: number, nombre: number, chocan: number) {
   const r = await recorrer()
   expect(r.inicio).toEqual({ fuera, nombre, chocan })
-  expect(r.columna).toBe(fuera + nombre)
   expect(r.pantalla).toEqual({ fuera, nombre, chocan, lista: fuera })
   expect(r.boton ?? r.ya).toBe(fuera + nombre)
   return r
@@ -102,31 +96,31 @@ function entrarAArreglar() {
   expect(propuestas(db, 'papelera').map((p) => p.fileId)).toEqual([id('Descargas/uno copia.mp3')])
 }
 
-describe('Carpetas dice lo mismo en el Inicio, la columna, la pantalla y el botón', () => {
+describe('Carpetas dice lo mismo en su renglón, la pantalla y el botón', () => {
   it('sin haber entrado a Arreglar, y el número no cambia por entrar', async () => {
-    await dicen(5, 1, 1) // la copia, los tres de Descargas, uno de los dos «Seis»
+    await dicen(4, 1, 1) // la copia, los tres de Descargas; de los dos «Seis», ninguno
     entrarAArreglar()
-    await dicen(5, 1, 1)
+    await dicen(4, 1, 1)
     // Ordenar sí cuenta su lista (sin la copia, con los del título nuevo y el que choca, que ahí es una pregunta) y lo dice con otras palabras
     const ordenar = new Set(planOrdenar({ db, organizer }).moves.map((m) => m.fileId))
     expect([ordenar.has(id('Descargas/uno copia.mp3')), ordenar.has(id('Descargas/Gaby - Siete.mp3'))]).toEqual([false, true])
   })
 
   it('el botón suma los que dice, y después nadie cambia de número', async () => {
-    const antes = await dicen(5, 1, 1)
+    const antes = await dicen(4, 1, 1)
     await antes.apretar()
-    expect(propuestas(db, 'mover')).toHaveLength(6)
-    const r = await dicen(5, 1, 1)
-    expect([r.boton, r.ya]).toEqual([null, 6])
+    expect(propuestas(db, 'mover')).toHaveLength(5)
+    const r = await dicen(4, 1, 1)
+    expect([r.boton, r.ya]).toEqual([null, 5])
   })
 
-  it('lo que elegís vos sí cuenta, y cambia en los cuatro a la vez', async () => {
+  it('lo que elegís vos sí cuenta, y cambia en los tres a la vez', async () => {
     entrarAArreglar()
-    await dicen(5, 1, 1)
-    sumadoAMano(db, { papelera: [id('Descargas/uno copia.mp3')] }) // la copia, elegida en Duplicados: se va, no se muda
     await dicen(4, 1, 1)
+    sumadoAMano(db, { papelera: [id('Descargas/uno copia.mp3')] }) // la copia, elegida en Duplicados: se va, no se muda
+    await dicen(3, 1, 1)
     sumadoAMano(db, { cambios: [{ id: id('Descargas/Gaby - Siete.mp3'), field: 'title' }] }) // y el título, en la ficha
-    await dicen(5, 1, 1)
+    await dicen(4, 1, 1)
   })
 
   it('con solo uno que choca, nadie dice «listo» ni promete un número que el botón no suma', async () => {
@@ -134,6 +128,6 @@ describe('Carpetas dice lo mismo en el Inicio, la columna, la pantalla y el bot�
     db.prepare("UPDATE files SET rel_path = 'Biblioteca/Fede/Seis.mp3' WHERE rel_path = 'Descargas/seis.mp3'").run()
     const r = await recorrer()
     expect(r.inicio).toEqual({ fuera: null, nombre: null, chocan: 1 })
-    expect([r.columna, r.boton, r.pantalla.chocan]).toEqual([null, null, 1])
+    expect([r.boton, r.pantalla.chocan]).toEqual([null, 1])
   })
 })

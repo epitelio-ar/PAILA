@@ -4,7 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { FRASES_MAC, textoSegunSistema } from '@paila/shared/teclas'
 import { ponerIdioma } from '@paila/shared/idioma'
-import { T as CELULAR } from '../apps/paila/ui/src/CarryPhone.textos'
+import { T as CELULAR } from '../apps/paila/ui/src/PendriveCelular.textos'
 
 const FUERA = new Set(['node_modules', 'out', 'dist', 'recursos'])
 const leer = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -21,7 +21,7 @@ describe('los textos en Mac', () => {
   it('lo que en Mac es distinto de verdad: el Android por cable no se promete y los restos no son de Windows', () => {
     for (const [idioma, no, si] of [['es', /por cable|lo más fácil es/, /PAILA no le copia directo/], ['en', /cable|the easiest way/, /PAILA can't copy straight/]] as const) {
       ponerIdioma(idioma)
-      expect(textoSegunSistema(CELULAR.intro, true)).not.toMatch(no)
+      expect(textoSegunSistema(CELULAR.como, true)).not.toMatch(no)
       expect(textoSegunSistema(CELULAR.androidT, true)).not.toMatch(no); expect(textoSegunSistema(CELULAR.androidT, true)).toMatch(si)
     }
     ponerIdioma('es')

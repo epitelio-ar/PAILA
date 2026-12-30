@@ -24,6 +24,7 @@ import { proponerMover, proponerPapelera, propuestas, T as TP } from '@paila/cor
 import { aplicarTodo, descartar, paraAplicar } from '@paila/core/aplicar'
 import { armarCarpetas, elegirCarpetas } from '@paila/core/revision-armar'
 import { guardarRepetidos, repetidosAlDia } from '@paila/core/repetidos-guardados'
+import { resumenMudanza } from '@paila/shared/mudanza'
 import type { CoverProposal, DupGroup } from '@paila/shared/types'
 
 const ffmpeg: string = createRequire(import.meta.url)('ffmpeg-static')
@@ -248,19 +249,18 @@ describe('nada se aplica sobre un archivo que cambió (riesgo 2) ni con un "(2)"
     expect(r.failed[0].error).toMatch(/otro lugar/i)
     expect(b.rel(tres)).toBe('D/tres.mp3')
   }, 30_000)
-  it('dos temas distintos que irían al mismo lugar: el que choca no se suma sin aceptar el "(2)", y nunca aparece un "(2)" solo', async () => {
+  it('dos temas distintos que irían al mismo lugar: no va ninguno sin aceptar el "(2)", y nunca aparece un "(2)" solo', async () => {
     await b.lib.scan() // lo que se tocó afuera en las pruebas de arriba: PAILA lo ve al escanear
     const plan = b.organizer.plan(REGLA, true)
-    const choca = new Set(plan.clashes!.map((c) => c.fileId))
-    expect(choca.size).toBe(1)
-    proponerMover(b.lib.db, plan.moves.filter((m) => !choca.has(m.fileId))) // como Organizar sin tildar "moverlos igual"
+    expect(plan.clashes).toHaveLength(1)
+    expect(resumenMudanza(plan).van.some((m) => m.from.endsWith('mismo.mp3') || m.to.endsWith('mismo.mp3'))).toBe(false)
+    proponerMover(b.lib.db, resumenMudanza(plan).van) // como Organizar sin tildar "moverlos igual"
     const r = await aplicarTodo(b.deps)
     expect(r.failed).toEqual([])
     const lugares = (b.lib.db.prepare('SELECT rel_path AS r FROM files').all() as { r: string }[]).map((x) => x.r)
     expect(lugares.filter((l) => / \(2\)\./.test(l))).toEqual([])
-    expect(lugares.filter((l) => /mismo\.mp3$/.test(l)).length).toBe(1) // el que chocaba quedó donde estaba
+    expect(lugares.filter((l) => /mismo\.mp3$/.test(l)).length).toBe(2) // quedaron los dos donde estaban
   }, 30_000)
-
 })
 
 describe('"Dejar como está" lo respetan Duplicados, Nombres y Tapas, y lo encontrado sigue ahí al volver', () => {

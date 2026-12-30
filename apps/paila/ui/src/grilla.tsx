@@ -10,12 +10,12 @@ import { Boton, Info } from '@paila/diseno'
 import { fecha, num } from '@paila/shared/idioma'
 import { useJob } from './jobs'
 import { useProfile } from './profile'
-import { irACalcularGrilla } from './grillaPedida'
+import { irAGrilla } from './AnalizarGrilla'
 import { T } from './grilla.textos'
 import { tempoGrilla } from './tempo'
 import { verGrillaEnGrande } from './verGrilla'
 
-/** La grilla y los cues de un tema (null mientras llega). Se vuelve a pedir al terminar una tanda de «Grilla y cues». */
+/** La grilla y los cues de un tema (null mientras llega). Se vuelve a pedir al terminar una tanda. */
 export function useGrilla(id: number | null): GrillaVista | null {
   const { djTools } = useProfile()
   const corriendo = useJob('grid')?.running ?? false
@@ -84,14 +84,14 @@ function Eleccion({ g }: { g: NonNullable<GrillaVista['grilla']> }) {
   return <span className="grilla-eleccion">{T.eleccion(otra, e.eligio)} <Info tip={tip} /></span>
 }
 
-/** Debajo de la onda grande: qué grilla tiene (y que se guarda en PAILA y viaja al exportar), o que falta y dónde se calcula. */
+/** Debajo de la onda grande: qué grilla tiene (y que se guarda en PAILA y viaja al exportar), o que falta y dónde se analiza. */
 export function GrillaEstado({ id, nombre, vista, total, ancho, time, bajoCanvas }: { id: number; nombre?: string; vista: GrillaVista | null; total: number; ancho: number; time?: number; bajoCanvas?: boolean }) {
   const gs = useGolpes(vista, total)
   if (!vista) return null
   // con la grilla variable, el BPM del compás que está sonando (como el de arriba de la onda en Rekordbox)
   const ahora = vista.grilla?.variable && time != null && time > 0 ? bpmEn(vista.grilla.tramos, time) : null
   if (!vista.grilla) return (
-    <div className="grilla-estado small muted">{vista.corto ? T.muyCorto : <>{T.sinGrillaTema} <CalcularEste id={id} nombre={nombre} /> <CalcularFaltan /></>}</div>
+    <div className="grilla-estado small muted">{vista.corto ? T.muyCorto : <>{T.sinGrillaTema} <AnalizarEste id={id} nombre={nombre} /> <AnalizarFaltan /></>}</div>
   )
   const f = fuerzaMinima(gs, 0, total, ancho, 5)
   return (
@@ -103,8 +103,8 @@ export function GrillaEstado({ id, nombre, vista, total, ancho, time, bajoCanvas
 }
 
 /**
- * El renglón de la ficha: «Grilla: Hecha por PAILA el 12/12 (variable)» o «Falta», con «Calcular la de este tema» (la calcula ahí
- * mismo) y «Calcular las que faltan…» (abre Programas de DJ con todas las que faltan).
+ * El renglón de la ficha: «Grilla: Hecha por PAILA el 12/12 (variable)» o «Falta», con «Analizar la de este tema» (la analiza ahí
+ * mismo) y «Analizar las que faltan…» (abre Grilla con las que faltan).
  */
 export function FichaGrilla({ id, nombre }: { id: number; nombre?: string }) {
   const v = useGrilla(id)
@@ -112,7 +112,7 @@ export function FichaGrilla({ id, nombre }: { id: number; nombre?: string }) {
   return (
     <div><dt><span title={T.queEs}>{T.grilla} <span className="info">ⓘ</span></span></dt>
       <dd>{v.grilla ? <>{textoGrilla(v.grilla)}{v.grilla.eleccion ? <div className="small"><Eleccion g={v.grilla} /></div> : <div className="muted small">{T.seGuarda}</div>}<div><BotonVerGrilla id={id} desde={v.grilla.tramos[0]?.start ?? 0} /></div></>
-        : v.corto ? <>{T.faltaFicha}<div className="muted small">{T.muyCorto}</div></> : <>{T.faltaFicha}<div className="grilla-calcular"><CalcularEste id={id} nombre={nombre} /> <CalcularFaltan /></div></>}</dd>
+        : v.corto ? <>{T.faltaFicha}<div className="muted small">{T.muyCorto}</div></> : <>{T.faltaFicha}<div className="grilla-analizar"><AnalizarEste id={id} nombre={nombre} /> <AnalizarFaltan /></div></>}</dd>
     </div>
   )
 }
@@ -122,22 +122,22 @@ export const BotonVerGrilla = ({ id, desde }: { id: number; desde: number }) =>
   <Boton variant="ghost" size="sm" onClick={() => verGrillaEnGrande(id, desde)} title={T.verGrandeTip}>{T.verGrande}</Boton>
 
 /**
- * «Calcular la de este tema»: la grilla de un tema solo, ahí mismo y sin armar playlist (es la misma tanda «Grilla y cues» de
+ * «Analizar la de este tema»: la grilla de un tema solo, ahí mismo y sin armar playlist (es la misma tanda de
  * siempre, con un tema). Con otra tanda en marcha queda apagado y dice por qué. Cuando termina, la ficha muestra la grilla
  * (useGrilla vuelve a pedirla); si no salió, lo dice el resumen de la tanda.
  */
-export function CalcularEste({ id, nombre }: { id: number; nombre?: string }) {
+export function AnalizarEste({ id, nombre }: { id: number; nombre?: string }) {
   const job = useJob('grid')
   const corriendo = job?.running ?? false
   const [pedido, setPedido] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const calcular = async () => {
+  const analizar = async () => {
     setError(null); setPedido(true)
     try { await window.paila.gridRun(grillaDeUnTema(id, nombre), false, false) } catch (e) { setError((e as Error).message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')) }
-    setPedido(false) // contesta al terminar, también si no había nada para calcular
+    setPedido(false) // contesta al terminar, también si no había nada para analizar
   }
   return (<>
-    <Boton variant="ghost" size="sm" disabled={corriendo || pedido} onClick={calcular} title={corriendo && !pedido ? T.otraTanda : T.calcularEsteTip}>{pedido ? T.calculandoEste : T.calcularEste}</Boton>
+    <Boton variant="ghost" size="sm" disabled={corriendo || pedido} onClick={analizar} title={corriendo && !pedido ? T.otraTanda : T.analizarEsteTip}>{pedido ? T.analizandoEste : T.analizarEste}</Boton>
     {error && <span className="error small"> {error}</span>}
   </>)
 }
@@ -155,5 +155,5 @@ export function conGrilla(v: SortKey[]): SortKey[] {
   return [...v, 'grid']
 }
 
-/** «Calcular las que faltan…»: va a Herramientas → Grilla y cues con los de tu Música sin grilla (ahí dice cuánto tarda y se arranca). */
-export const CalcularFaltan = () => <Boton variant="ghost" size="sm" onClick={irACalcularGrilla} title={T.calcularFaltanTip}>{T.calcularFaltan}</Boton>
+/** «Analizar las que faltan…»: abre Grilla con los de tu Música que no la tienen. */
+export const AnalizarFaltan = () => <Boton variant="ghost" size="sm" onClick={irAGrilla} title={T.analizarFaltanTip}>{T.analizarFaltan}</Boton>

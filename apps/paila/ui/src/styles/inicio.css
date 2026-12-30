@@ -1,0 +1,54 @@
+/* El Inicio (Home.tsx): seguir escuchando y lo que llegó, un renglón de discos, las playlists y el renglón de la cera. Y lo que guarda
+   PAILA, arriba de Espacio (EspacioPaila.tsx). */
+.inicio { padding: var(--sp-5) var(--sp-6) var(--sp-6); }
+.ini-arriba { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
+.ini-arriba:empty { display: none; }
+.ini-arriba > :only-child { grid-column: 1 / -1; }
+.ini-arriba > .box { margin: 0; }
+.ini-seguir { display: flex; align-items: center; gap: 18px; min-width: 0; padding: 16px; border: var(--raya); border-radius: 10px; background: var(--superficie); box-shadow: var(--sombra-dura, none); }
+.ini-tapa { flex: none; width: 112px; height: 112px; border-radius: 6px; overflow: hidden; }
+.ini-tapa .sin-tapa { font-size: 26px; }
+.ini-que { min-width: 0; }
+.ini-que .titulo { margin: 4px 0; font-size: 28px; font-weight: 400; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ini-que p { margin: 0 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ini-llego .titulo { display: inline-flex; align-items: center; gap: 10px; font-size: 19px; }
+.ini-cuenta { padding: 0 9px; border-radius: 12px; background: var(--acento); color: var(--acento-texto); font: 800 13px/20px var(--font); text-shadow: none; -webkit-text-stroke: 0; letter-spacing: 0; }
+.ini-llego ul { list-style: none; margin: 0; padding: 0; }
+.ini-llego li { padding: 9px 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ini-llego li + li { border-top: 1px dashed var(--borde-fuerte); }
+.ini-llego li .muted { margin-left: 6px; font-size: var(--fs-md); }
+.inicio-h { display: flex; align-items: baseline; gap: 12px; margin: 14px 0 8px; font-weight: 400; }
+.inicio-h .titulo { font-size: 22px; }
+/* un solo renglón de discos: los que entran, con la tapa grande */
+.ini-discos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px; }
+.ini-discos > :nth-child(n + 7) { display: none; }
+@container main (min-width: 1400px) { .ini-discos { grid-template-columns: repeat(8, minmax(0, 1fr)); } .ini-discos > :nth-child(-n + 8) { display: flex; } }
+@container main (min-width: 1850px) { .ini-discos { grid-template-columns: repeat(10, minmax(0, 1fr)); } .ini-discos > :nth-child(n) { display: flex; } }
+@container main (max-width: 640px) { .ini-discos { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ini-discos > :nth-child(n + 5) { display: none; } .ini-arriba { grid-template-columns: minmax(0, 1fr); } }
+.ini-discos .tocable { display: block; width: 100%; margin-top: 9px; padding: 0; overflow: hidden; }
+.inicio .ini-discos .tarjeta b { display: block; margin: 0; font: inherit; font-size: var(--fs-marco-chica); font-weight: 700; line-height: 1.35; text-transform: none; text-shadow: none; -webkit-text-stroke: 0; letter-spacing: 0; }
+.ini-play svg, .ini-seguir .btn svg { fill: currentColor; }
+.ini-listas { display: flex; flex-wrap: wrap; gap: 12px; }
+.ini-lista { display: inline-flex; align-items: center; max-width: 100%; min-width: 0; border: 2px solid var(--borde-fuerte); border-radius: 24px; }
+.ini-lista:hover { border-color: var(--acento); }
+.ini-play { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: 4px 0 4px 6px; border: 0; border-radius: 50%; background: var(--superficie-3); color: var(--texto); cursor: pointer; }
+.ini-play:hover { background: var(--acento); color: var(--acento-texto); }
+.ini-nombre { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 8px 16px 8px 10px; border: 0; background: none; color: var(--texto); font: inherit; cursor: pointer; }
+.ini-nombre b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ini-nombre .muted { flex: none; font-size: var(--fs-md); }
+.ini-cera { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 3px 16px; border: 2px solid var(--borde-fuerte); border-radius: 10px; }
+.ini-cera img { height: 42px; flex: none; }
+.ini-cera > span { flex: 1; min-width: 0; }
+.ini-recorrido { margin: 0 0 14px; }
+/* sin música en la carpeta */
+.ini-vacio { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: center; padding: 22px 26px; border: var(--raya); border-radius: 10px; background: var(--superficie); box-shadow: var(--sombra-dura, none); }
+.ini-vacio > img { height: 190px; }
+.ini-vacio .titulo { margin: 0; font-size: 40px; font-weight: 400; line-height: 1.1; }
+.ini-botones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+.guarda-paila { list-style: none; margin: 0 0 14px; padding: 4px 14px; border: 1px solid var(--borde); border-radius: 8px; }
+.guarda-paila li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; line-height: 1.4; }
+.guarda-paila li + li { border-top: 1px solid var(--borde); }
+.guarda-paila .icon { color: var(--texto-suave); }
+.guarda-botones { display: flex; gap: 6px; }
+@container main (max-width: 760px) { .guarda-paila li { grid-template-columns: 18px minmax(0, 1fr); } .guarda-botones { grid-column: 2; } }

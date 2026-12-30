@@ -1,6 +1,8 @@
 // La revisión única, "Ordenar" (MASTERPLAN-5, 2.2 y etapa 3): todo lo que PAILA propone para la colección, en grupos, con lo
 // dudoso aparte ("Para decidir vos") y un solo Aplicar. La arma y la lee core/revision.ts; la muestra la pantalla Ordenar.
-import type { OrganizeOptions } from './cleanup'
+import type { ClaseCanales } from '../canales'
+import type { ListaDeMusica } from '../listas-rotas'
+import type { DiscoEnEspera, OrganizeOptions } from './cleanup'
 
 /** rep = repetidos a la papelera · nom = nombres y datos · net = de internet · tap = tapas · mov = a su carpeta. */
 export type GrupoRevision = 'rep' | 'nom' | 'net' | 'tap' | 'mov'
@@ -46,9 +48,12 @@ export interface FilaRevision {
    * botón que tilda varios de una lo incluye.
    */
   mirar?: 'letras' | 'artista'
+  /** Es la copia que queda, y esto lo toma de la que va a la papelera: un dato que le falta o su lugar en el disco (core/heredar.ts). Va con «Temas repetidos». */
+  hereda?: true
 }
 
-export interface ItemPar { id: number; rel: string; kbps: number | null; duration: number | null; grade: string | null }
+/** `canales`: mono, casi mono o estéreo, como se midió (null: no se sabe). */
+export interface ItemPar { id: number; rel: string; kbps: number | null; duration: number | null; grade: string | null; canales?: ClaseCanales | null }
 /** Lo dudoso, con su pregunta: dos temas que se parecen solo por el nombre, dos que irían al mismo lugar, uno sin artista. */
 export type CartaRevision =
   | { tipo: 'par'; clave: string; items: ItemPar[]; keep: number | null; porQue: string }
@@ -80,9 +85,20 @@ export interface RevisionOrdenar {
   enRekordbox: number
   /** Internet, una sola vez: qué contestó (null = todavía no se le preguntó) y si está buscando ahora. */
   internet: { elegido: 'si' | 'no' | null; buscando: boolean }
+  /** Los discos que no se mudan enteros porque a algún tema suyo le falta una respuesta, y cuántos temas esperan por eso (core/organizer-espera.ts). Sin ninguno, no está. */
+  esperan?: { temas: number; discos: DiscoEnEspera[] }
+  /** Las que quedan y no heredan nada porque las que se van son de discos distintos (core/heredar.ts). Sin ninguna, no está. */
+  noHeredan?: { fileId: number; rel: string; discos: string[] }[]
   /** Temas que llegaron desde la última vez que ordenaste (core/ordenar-nuevos.ts). */
   nuevos?: number
 }
+
+/** Adónde iría hoy un tema que se mueve, con los tags que ya tiene escritos, y la huella de ese renglón (core/arreglar-hoy.ts). */
+export interface LugarDeHoy { fileId: number; despues: string; huella: string }
+/** Lo que lee Arreglar (y el renglón del Inicio): la revisión, los lugares de hoy, cuántos temas hay en «Recibidos» y cuáles de los que se mueven están en Rekordbox.
+ * `esperanRepetidos`: los discos que esperan solo que se apliquen los repetidos ya elegidos (sus temas ya cuentan entre los que esperan). Aparte de
+ * `revision.esperan`, que es de «Arreglar todo junto»: ahí se hacen las dos cosas y no esperan. */
+export interface LecturaArreglar { revision: RevisionOrdenar; hoy: LugarDeHoy[]; enRecibidos: number; enRekordbox: number[]; esperanRepetidos?: DiscoEnEspera[] }
 
 /** Un disco que Ordenar va a juntar en su carpeta y, según su lista oficial (MusicBrainz, Deezer), le faltan temas (V64). */
 export interface DiscoIncompleto { key: string; artista: string; disco: string; tenes: number; total: number; faltan: string[]; dir: string }
@@ -102,6 +118,13 @@ export interface OrdenarApi {
   revision(): Promise<RevisionOrdenar>
   /** PAILA vuelve a armar lo que puede proponer sola (repetidos seguros, nombres, carpetas) y la devuelve. */
   armarRevision(): Promise<RevisionOrdenar>
+  /** Lo de Arreglar (shared/arreglar-partes.ts lo reparte). `armar`: que PAILA vuelva a armar antes la revisión, sin salir a internet. */
+  arreglar(armar: boolean): Promise<LecturaArreglar>
+  /**
+   * Las listas .m3u y .m3u8 de tu música y qué temas nombran (core/listas-rotas.ts). Se pide al abrir y después de aplicar, no con cada tilde:
+   * cuáles se rompen lo cuenta la pantalla con `listasQueSeRompen(listas, filas)` de shared/listas-rotas.ts.
+   */
+  listasDeMusica(): Promise<ListaDeMusica[]>
   /** Tildar o destildar cambios (las carpetas se recalculan solas). */
   tildarRevision(claves: string[], on: boolean): Promise<RevisionOrdenar>
   decidirRevision(clave: string, eleccion: EleccionRevision): Promise<RevisionOrdenar>

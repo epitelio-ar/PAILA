@@ -5,7 +5,7 @@ import type { IpcRenderer } from 'electron'
 import type { BitPerfectEvent, PailaApi } from '@paila/shared/types'
 
 type LlevarApi = Pick<PailaApi,
-  'carryPick' | 'carryDevices' | 'carryPhonePlan' | 'carryPhoneRun' | 'carryM3u' | 'carryServer'
+  'carryPick' | 'carryPendrives' | 'carryDevices' | 'carryPhonePlan' | 'carryPhoneRun' | 'carryM3u' | 'carryServer'
   | 'proposeImprovements' | 'applyImprovements' | 'undoImprovements' | 'previewCleanPlaylist' | 'cleanPlaylist' | 'previewMergePlaylists'
   | 'mergePlaylists' | 'rekordboxDevices' | 'rekordboxCompat' | 'rekordboxCompatPlaylist' | 'rekordboxExport' | 'djExport'
   | 'djExportPlace' | 'bitPerfectInfo' | 'bitPerfectLoad' | 'bitPerfectPause' | 'bitPerfectSeek' | 'bitPerfectStop'
@@ -13,6 +13,7 @@ type LlevarApi = Pick<PailaApi,
 
 export const llevarPreload = (ipc: IpcRenderer): LlevarApi => ({
   carryPick: (t) => ipc.invoke('carry:pick', t),
+  carryPendrives: () => ipc.invoke('carry:pendrives'),
   carryDevices: () => ipc.invoke('carry:devices'),
   carryPhonePlan: (s, o) => ipc.invoke('carry:phonePlan', s, o),
   carryPhoneRun: (s, o) => ipc.invoke('carry:phoneRun', s, o),

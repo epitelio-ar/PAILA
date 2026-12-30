@@ -54,8 +54,8 @@ const T = textos({
   pases: { es: (avg: number) => `Pases: promedio **${avg}**/100 {info}`, en: (avg: number) => `Transitions: average **${avg}**/100 {info}` },
   flojos: { es: (k: number): string => (k === 1 ? '{n} flojo' : '{n} flojos'), en: (_k: number): string => '{n} weak' },
   sinTono: {
-    es: (a: number, b: number) => `${num(a)} de ${num(b)} ${plural(b, 'tema', 'temas')} todavía no ${a === 1 ? 'tiene tono: el análisis no lo midió' : 'tienen tono: el análisis no los midió'}. Sin tono, el pase se calcula solo con el BPM y la energía.`,
-    en: (a: number, b: number) => `${a} of ${b} ${plural(b, 'track doesn\'t', 'tracks don\'t')} have a key yet: the analysis hasn't measured ${a === 1 ? 'it' : 'them'}. Without a key, the transition is calculated from the BPM and energy only.`,
+    es: (a: number, b: number) => `${num(a)} de ${num(b)} ${plural(b, 'tema', 'temas')} todavía no ${a === 1 ? 'tiene tono: el análisis no lo midió' : 'tienen tono: el análisis no los midió'}. Sin tono, el pase sale solo del BPM y la energía.`,
+    en: (a: number, b: number) => `${a} of ${b} ${plural(b, 'track doesn\'t', 'tracks don\'t')} have a key yet: the analysis hasn't measured ${a === 1 ? 'it' : 'them'}. Without a key, the transition uses the BPM and energy only.`,
   },
   curva: { es: 'Curva de energía', en: 'Energy curve' },
   curvaTitulo: { es: 'Energía de cada tema, en el orden de la playlist', en: 'Energy of each track, in playlist order' },

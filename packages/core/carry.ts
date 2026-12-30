@@ -1,4 +1,4 @@
-// "Llevar la música" al celular: copia una playlist (o los temas elegidos) a una carpeta, convirtiendo a AAC o MP3 lo que
+// Pendrive y celular: copia una playlist (o los temas elegidos) a una carpeta, convirtiendo a AAC o MP3 lo que
 // ocupa mucho o el celular no lee, con tags y tapa. Lo que ya es chico y compatible se copia tal cual (reconvertirlo solo
 // lo empeora). Los originales nunca se tocan: se lee de la biblioteca y se escribe solo en el destino. Reanudable.
 import fs from 'node:fs'

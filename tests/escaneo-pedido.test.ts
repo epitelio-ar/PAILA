@@ -176,7 +176,7 @@ describe('el escaneo pedido no se pierde', () => {
     expect(main).toMatch(/leer: \(\) => leerAjuste\(lib\.db, 'escaneo_pedido'\), guardar: \(v\) => guardarAjuste\(lib\.db, 'escaneo_pedido', v\)/)
     expect(main).toMatch(/despuesDeAbrir\.push\(\(\) => escaneoPedido\.retomar\(\)\)/)
     expect(main).toMatch(/listaDeTanda = \(t\) => \{ if \(services\.inboxAdd\.listaDeTanda\(t\.tanda, t\.lista, services\.playlists\)\)/)
-    expect(leer('apps/paila/electron/ipc/inbox.ts')).toMatch(/c\.pedirEscaneo\(lista\?\.trim\(\) \? \{ tanda: r\.batch, lista \} : undefined, r\.folder\)/)
+    expect(leer('apps/paila/electron/ipc/inbox-pasar.ts')).toMatch(/c\.pedirEscaneo\(lista\?\.trim\(\) \? \{ tanda: r\.batch, lista \} : undefined, r\.folder\)/)
     // y NAPIA manda con cada fin la carpeta de esa lista
     expect(leer('apps/napia/electron/historial.ts')).toMatch(/enlace\.termino\(\{ \.\.\.finDe\(e\), \.\.\.\(carpeta \? \{ carpeta \} : \{\}\) \}\)/)
   })

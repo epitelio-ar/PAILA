@@ -1,6 +1,6 @@
 // Los problemas que PAILA encontró en tu Música (calidad falsa, sin tags, formatos que no se leen…), cada uno con su arreglo a un
 // clic (que lleva a la vista previa: nada se aplica solo). Hasta el 12/12 era una pantalla aparte, el «Centro de problemas»; ahora
-// cada renglón de «Cómo está tu colección» (Estado.tsx, en el Inicio) se abre y muestra los suyos: un solo lugar dice qué anda mal
+// cada renglón de «Cómo está tu colección» (Estado.tsx, en Arreglar) se abre y muestra los suyos: un solo lugar dice qué anda mal
 // (el autor, D190; cierra M2). Qué problema va en qué renglón: FILA_DE.
 import { useMemo } from 'react'
 import type { LibraryStats } from '@paila/shared/tableview'
@@ -14,7 +14,6 @@ import { bytes, n } from './format'
 import type { PageKey } from './nav'
 import { useProfile } from './profile'
 import { T as TG } from './grilla.textos'
-import { pedirGrillaFaltan } from './grillaPedida'
 
 const T = textos({
   lista: { es: 'Mejorar calidad', en: 'Improve quality' },
@@ -42,8 +41,8 @@ const ARREGLO: Partial<Record<ProblemKey, Arreglo>> = {
   // sin las herramientas para DJ, a Espacio → Formatos difíciles (convertir no es solo de DJ: el autor, 05/12)
   rekordbox: { page: 'rekordbox', cta: T.convertir },
   silence: { page: 'silencios', cta: T.recortar },
-  // la misma sección «Grilla y cues» de Programas de DJ, con los de tu Música sin grilla ya elegidos (grillaPedida.ts)
-  no_grid: { page: 'rekordbox', cta: TG.calcularGrilla, prep: async () => pedirGrillaFaltan() },
+  // la pantalla Grilla abre en los que no la tienen
+  no_grid: { page: 'grilla', cta: TG.analizarGrilla },
 }
 const ESTILO: Record<ProblemKey, Estilo> = {
   fake_lossless: { icon: 'alert', tone: 'error' }, fake_hires: { icon: 'alert', tone: 'atencion' }, upscaled: { icon: 'alert', tone: 'atencion' },
@@ -59,7 +58,7 @@ const FONDO = { error: 'var(--error-suave)', atencion: 'var(--atencion-suave)', 
 /** Un renglón de «Cómo está tu colección»: los del estado (Estado.lista.ts) y «Espacio», que no es un pendiente. */
 export type FilaInicio = ClaveEstado | 'espacio'
 
-/** En qué renglón del Inicio se ve cada problema. Sonido junta todo lo que PAILA notó al escuchar; lo que no se pudo leer o medir
+/** En qué renglón de «Cómo está tu colección» se ve cada problema. Sonido junta todo lo que PAILA notó al escuchar; lo que no se pudo leer o medir
  * va con el Análisis, y los formatos que casi nada lee, con Espacio (ahí se convierten). */
 export const FILA_DE: Record<ProblemKey, FilaInicio> = {
   fake_lossless: 'sonido', as_recorded: 'sonido', mp3like: 'sonido', upscaled: 'sonido', fake_hires: 'sonido', low: 'sonido', fake_stereo: 'sonido', silence: 'sonido',

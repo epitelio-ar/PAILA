@@ -22,15 +22,15 @@ const T = textos({
   buscando: { es: 'Pedido', en: 'Requested' },
   buscandoH: { es: 'Lo estás buscando o ya lo pediste', en: "You're looking for it or already asked for it" },
   conseguido: { es: 'Llegó', en: 'Arrived' },
-  conseguidoH: { es: 'Ya lo tenés: falta aplicar las copias mejores (en Sonido de un vistazo)', en: 'You have it: the better copies still need applying (in Sound at a glance)' },
+  conseguidoH: { es: 'Ya lo tenés: falta cambiar las tuyas por las mejores (en la Bandeja)', en: 'You have it: yours still need replacing with the better ones (in the Inbox)' },
   reemplazado: { es: 'Reemplazado', en: 'Replaced' },
   reemplazadoH: { es: 'Ya reemplazaste los temas', en: 'You already replaced the tracks' },
   ignorar: { es: 'Ignorar', en: 'Ignore' },
   ignorarH: { es: 'No vale la pena (por ejemplo una grabación vieja que no existe mejor)', en: "Not worth it (for example an old recording that doesn't exist in better quality)" },
   // la explicación de cada pestaña va en un ⓘ al lado (antes era un párrafo arriba): los temas se ven sin bajar (27/10)
   introTema: {
-    es: 'Cada tema que tenés en mala calidad (desde la nota que elegiste) y conviene conseguir mejor, con un nombre limpio Artista - Título. Los que te faltan de una lista traída los ves con esa lista. Exportá la lista y usala donde compres o consigas tu música. Cuando el archivo llegue a la carpeta de la Bandeja, PAILA lo reconoce, revisa que sea mejor y te lo propone en Sonido de un vistazo.',
-    en: 'Each track you have in poor quality (from the grade you picked) that is worth getting in better quality, with a clean Artist - Title name. The ones a list you brought in is missing, you see with that list. Export the list and use it wherever you buy or get your music. When the file reaches the Inbox folder, PAILA recognizes it, checks that it is better and proposes it in Sound at a glance.',
+    es: 'Cada tema que tenés en mala calidad (desde la nota que elegiste) y conviene conseguir mejor, con un nombre limpio Artista - Título. Los que te faltan de una lista traída los ves con esa lista. Exportá la lista y usala donde compres o consigas tu música. Cuando el archivo llegue a la carpeta de la Bandeja, PAILA lo reconoce, revisa que sea mejor y te lo propone ahí.',
+    en: 'Each track you have in poor quality (from the grade you picked) that is worth getting in better quality, with a clean Artist - Title name. The ones a list you brought in is missing, you see with that list. Export the list and use it wherever you buy or get your music. When the file reaches the Inbox folder, PAILA recognizes it, checks that it is better and proposes it there.',
   },
   introDisco: {
     es: 'Los discos donde hay temas de mala calidad, para ir a conseguir mejores versiones. "Buscar en…" abre la búsqueda en la tienda que elijas. PAILA no descarga música: cuando consigas el archivo, arrastralo a la Bandeja y compará antes de reemplazar.',

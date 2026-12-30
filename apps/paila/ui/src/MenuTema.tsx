@@ -13,9 +13,10 @@ import { useProfile } from './profile'
 import { abrirFicha } from './ficha'
 import { irAlArtista, irAlDisco } from './buscarEn'
 import { artistasDelCredito } from '@paila/shared/orden-discos'
-import { alPedirMenu, encolarTemas, reproducirTemas, type MenuTemaPedido } from './pedidosTema'
+import { alPedirMenu, editarJuntos, encolarTemas, reproducirTemas, type MenuTemaPedido } from './pedidosTema'
 import { grillaDelDisco, nombreElegidos, queTemaEs, separarTemas, T as A } from './temaAcciones'
-import { irACalcularGrillaDe } from './grillaPedida'
+import { analizarGrilla } from './AnalizarGrilla'
+import { copiarA, T as C } from './copiarA'
 
 const T = textos({
   reproducir: { es: (k: number) => (k === 1 ? 'Reproducir' : `Reproducir los ${k}`), en: (k: number) => (k === 1 ? 'Play' : `Play these ${k}`) },
@@ -26,6 +27,8 @@ const T = textos({
   verFicha: { es: 'Ver la ficha', en: 'See the details' },
   irDisco: { es: (d: string) => `Ir al disco «${d}»`, en: (d: string) => `Go to the album “${d}”` },
   irArtista: { es: (a: string) => `Ir a ${a}`, en: (a: string) => `Go to ${a}` },
+  editar: { es: 'Editar sus datos juntos', en: 'Edit their details together' },
+  editarTip: { es: 'Artista, disco, género, tapa, nombres… Lo que escribas va a todos, y no cambia nada hasta que apretás Aplicar.', en: "Artist, album, genre, cover, names… What you type goes to all of them, and nothing changes until you press Apply." },
   aPlaylist: { es: 'Agregar a una playlist…', en: 'Add to a playlist…' },
   sacar: { es: 'Sacar de esta playlist', en: 'Remove from this playlist' },
   sacarTip: { es: 'El archivo no se toca. Se puede deshacer desde el Historial.', en: "The file isn't touched. You can undo it from History." },
@@ -77,7 +80,7 @@ export default function MenuTema({ playlists, primero, onAddToPlaylist, abierta,
   const ref = useRef<HTMLDivElement>(null)
   const { djTools } = useProfile()
   useEffect(() => alPedirMenu((p) => {
-    setMenu(p); setPaso('menu'); setFiltro(''); setTema(null)
+    setMenu(p); setPaso(p.paso ?? 'menu'); setFiltro(''); setTema(null)
     // la fila (o el renglón de la cola) de la que salió queda marcada mientras el menú está abierto: el menú la puede tapar
     document.querySelectorAll('.con-menu').forEach((el) => el.classList.remove('con-menu'))
     p.de?.classList.add('con-menu')
@@ -118,7 +121,7 @@ export default function MenuTema({ playlists, primero, onAddToPlaylist, abierta,
   const herramientas = (<>
     <button role="menuitem" title={A.queEsTip} onClick={hacer(() => queTemaEs(ids))}>{A.queEs}</button>
     <button role="menuitem" title={A.separarTip} onClick={hacer(() => separarTemas(ids))}>{A.separar}</button>
-    {djTools && uno && tema && disco && <button role="menuitem" title={A.grillaDiscoTip} onClick={hacer(() => void grillaDelDisco({ id: tema.id, titulo: tema.title, disco }))}>{A.grillaDisco}</button>}
+    {djTools && uno && tema && disco && <button role="menuitem" title={A.grillaTip} onClick={hacer(() => void grillaDelDisco({ id: tema.id, titulo: tema.title, disco }))}>{A.grillaDisco}</button>}
   </>)
   const escucharDisco = async (t: Track) => { const albumIds = await window.paila.playerAlbum(t.id); reproducirTemas(albumIds.length ? albumIds : [t.id], T.elDisco(t.album ?? '')) }
   return createPortal(
@@ -127,7 +130,7 @@ export default function MenuTema({ playlists, primero, onAddToPlaylist, abierta,
         <button role="menuitem" className="muted" onClick={() => setPaso('menu')}>{T.volver}</button>
         {herramientas}
       </>) : paso === 'playlist' ? (<>
-        <button role="menuitem" className="muted" onClick={() => setPaso('menu')}>{T.volver}</button>
+        {menu.paso !== 'playlist' && <button role="menuitem" className="muted" onClick={() => setPaso('menu')}>{T.volver}</button>}
         {playlists.filter((n) => n.kind === 'list').length > 8 && <input className="menu-tema-filtro" autoFocus placeholder={T.buscarPlaylist} value={filtro} onChange={(e) => setFiltro(e.target.value)} />}
         <div className="menu-tema-listas">
           {lists.length ? lists.map((n) => <button key={n.id} role="menuitem" onClick={hacer(() => onAddToPlaylist(n.id, ids))}>{n.name}</button>)
@@ -144,12 +147,14 @@ export default function MenuTema({ playlists, primero, onAddToPlaylist, abierta,
         {uno && desde !== 'ficha' && <button role="menuitem" onClick={hacer(() => abrirFicha(ids[0]))}>{T.verFicha}</button>}
         {uno && tema && disco && <button role="menuitem" onClick={hacer(() => irAlDisco(disco, tema.albumArtist, tema.id))}>{T.irDisco(disco)}</button>}
         {uno && d?.artist && artistasDelCredito(d.artist).slice(0, 4).map((a) => <button key={a} role="menuitem" onClick={hacer(() => irAlArtista(a))}>{T.irArtista(a)}</button>)}
-        <button role="menuitem" onClick={() => setPaso('playlist')}>{T.aPlaylist}</button>
-        {abierta && desde === 'tabla' && <button role="menuitem" title={T.sacarTip} onClick={hacer(() => onSacar(abierta.id, ids))}>{T.sacar}</button>}
+        {!uno && <button role="menuitem" title={T.editarTip} onClick={hacer(() => editarJuntos(ids))}>{T.editar}</button>}
+        {desde !== 'barra' && <button role="menuitem" onClick={() => setPaso('playlist')}>{T.aPlaylist}</button>}
+        {desde !== 'barra' && <button role="menuitem" title={C.copiarATip} onClick={hacer(() => copiarA({ tipo: 'estos', ids }))}>{C.copiarA}</button>}
+        {abierta && (desde === 'tabla' || desde === 'barra') && <button role="menuitem" title={T.sacarTip} onClick={hacer(() => onSacar(abierta.id, ids))}>{T.sacar}</button>}
         {uno && <button role="menuitem" onClick={hacer(() => void window.paila.reveal(ids[0]))}>{T.carpeta}</button>}
         <hr />
-        {/* la grilla, siempre a mano en el menú, también en notebook (el autor, 16/12: «analizar grilla más a mano») */}
-        {djTools && <button role="menuitem" title={A.grillaTip} onClick={hacer(() => irACalcularGrillaDe(ids, nombreElegidos(ids, tema ? { id: tema.id, titulo: tema.title } : undefined)))}>{A.grilla(ids.length)}</button>}
+        {/* la grilla, siempre a mano en el menú, también en notebook (el autor, 16/12: «analizar grilla más a mano»); la barra ya la tiene a la vista */}
+        {djTools && desde !== 'barra' && <button role="menuitem" title={A.grillaTip} onClick={hacer(() => void analizarGrilla({ ids, nombre: nombreElegidos(ids, tema ? { id: tema.id, titulo: tema.title } : undefined) }))}>{A.grilla}</button>}
         {bajita ? <button role="menuitem" onClick={() => setPaso('herramientas')}>{T.herramientas}</button> : herramientas}
       </>)}
     </div>, document.body)

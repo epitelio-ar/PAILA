@@ -1,4 +1,4 @@
-// «Ver cuáles» del renglón «Análisis» del Inicio: los temas que faltan escuchar (PAILA los escucha sola) y, aparte, los que no se
+// «Ver cuáles» del renglón «Análisis» de «Cómo está tu colección»: los temas que faltan escuchar (PAILA los escucha sola) y, aparte, los que no se
 // pudieron escuchar, cada uno con el motivo en su propio renglón (al lado del nombre se cortaba en una notebook: «· se qu…»).
 // La cuenta la hace core/estado-escuchar.ts; qué dice el renglón, Estado.lista.ts. Test: tests/estado-escuchar-motivo.test.tsx.
 import { num, textos } from '@paila/shared/idioma'

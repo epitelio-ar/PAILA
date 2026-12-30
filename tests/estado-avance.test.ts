@@ -11,8 +11,6 @@ import type { Organizer } from '@paila/core/organizer'
 import type { DupGroup, EstadoColeccion, GrupoCuenta, GrupoEstado, ScanStatus } from '@paila/shared/types'
 import { avanceAnalisis, avanceDe } from '../apps/paila/ui/src/avanceAnalisis'
 import { renglones } from '../apps/paila/ui/src/Estado.lista'
-import { ARREGLAR, marcaDe } from '../apps/paila/ui/src/marco'
-import { paraHacer } from '../apps/paila/ui/src/ParaHacer.lista'
 
 const scan = (o: Partial<ScanStatus> = {}) => ({ job: 'analysis', running: true, paused: false, toProbe: 40, probed: 36, phase: 'Analizando…', ...o }) as ScanStatus
 const g = (n: number | null, o: Partial<GrupoCuenta> = {}): GrupoCuenta => ({ n, filas: [], dejados: 0, ...o })
@@ -20,14 +18,12 @@ const estado = (grupos: Partial<Record<GrupoEstado, GrupoCuenta>> = {}, o: Parti
   total: 40, escuchados: 0, hayVeredicto: false, escuchar: { de: 40, otros: [], faltan: 40, noSePudo: 0, filasFaltan: [], filasNoSePudo: [] },
   grupos: { repetidos: g(null, { espera: 'escuchando' }), internet: g(0), nombres: g(0), tapas: g(0), carpetas: g(0), sonido: g(null, { espera: 'escuchando' }), ...grupos }, ...o,
 }) as EstadoColeccion
-const dups = ARREGLAR.flat().find((p) => p.page === 'dups')!
 
 describe('el Inicio dice el mismo avance que la tira, aunque el recuento sea viejo', () => {
-  it('«36 de 40» en la tira, en el renglón «Análisis» y en «Para hacer»', () => {
+  it('«36 de 40» en la tira y en el renglón «Análisis»', () => {
     const s = scan(), a = avanceDe(s)
     expect([a.van, a.de, a.pct, a.faltan]).toEqual([36, 40, 90, 4])
     expect(renglones(estado(), { analizando: avanceAnalisis(s) })[0]).toMatchObject({ como: 'espera', texto: 'analizando: 36 de 40 temas' })
-    expect(paraHacer({ scan: s, pendientes: 0, papelera: null, papeleraLibre: null, respaldos: [], carpetaRespaldos: 'x', carpetaOk: true, version: null, ahora: 0 } as never)[0].texto).toContain('36 de 40')
   })
   it('en pausa sigue diciendo por dónde va', () => {
     expect(renglones(estado(), { analizando: avanceAnalisis(scan({ paused: true })) })[0].texto).toBe('en pausa: 36 de 40 temas')
@@ -39,25 +35,20 @@ describe('el Inicio dice el mismo avance que la tira, aunque el recuento sea vie
     // con casi todo escuchado va el último número, no «contando…» (el Inicio al abrir, 27/12)
     expect(renglones(estado({}, { viejo: true, total: 400, escuchados: 398, escuchar: { de: 400, otros: [], faltan: 2, noSePudo: 0, filasFaltan: [], filasNoSePudo: [] } }))[0].texto).toBe('398 de 400 temas · faltan escuchar 2')
   })
-  it('la tira y «Para hacer» lo leen de ahí, no hacen su propia cuenta', () => {
+  it('la tira y el estado lo leen de ahí, no hacen su propia cuenta', () => {
     const lee = (f: string) => fs.readFileSync(path.join(__dirname, '..', 'apps/paila/ui/src', f), 'utf8')
-    for (const f of ['Tira.tsx', 'ParaHacer.lista.ts', 'Estado.lista.ts', 'Estado.tsx', 'Home.tsx']) expect(lee(f), f).not.toMatch(/\.probed|\.toProbe/)
+    for (const f of ['Tira.tsx', 'Estado.lista.ts', 'Estado.tsx', 'Home.tsx']) expect(lee(f), f).not.toMatch(/\.probed|\.toProbe/)
   })
 })
 
-describe('Duplicados sin número todavía: la columna dice qué pasa, no queda vacía', () => {
-  const marca = (e: EstadoColeccion, s: ScanStatus | null = null) => marcaDe(dups, e, renglones(e, { analizando: avanceAnalisis(s) }))!
-  it('escuchando o contando: mirando', () => {
-    expect(marca(estado(), scan())).toMatchObject({ n: null, lista: false, espera: 'mirando' })
-    expect(marca(estado({ repetidos: g(null, { espera: 'calculando' }) }, { escuchados: 40 }))).toMatchObject({ espera: 'mirando' })
-    expect(marca(estado({}, { viejo: true }))).toMatchObject({ espera: 'mirando' })
+describe('Duplicados sin número todavía: su renglón dice qué pasa, no queda vacío', () => {
+  const dice = (e: EstadoColeccion, s: ScanStatus | null = null) => renglones(e, { analizando: avanceAnalisis(s) }).find((r) => r.clave === 'repetidos')!
+  it('escuchando: espera', () => expect(dice(estado(), scan())).toMatchObject({ como: 'espera' }))
+  it('con el análisis en pausa espera, y dice qué; apagado no promete que va a terminar (27/12)', () => {
+    expect(dice(estado(), scan({ paused: true }))).toMatchObject({ como: 'espera', texto: 'cuando PAILA termine de escuchar' })
+    expect(dice(estado())).toMatchObject({ como: 'espera', texto: 'falta analizar tu música' })
   })
-  it('con el análisis en pausa o apagado no dice que mira: espera, y dice qué', () => {
-    expect(marca(estado(), scan({ paused: true }))).toMatchObject({ espera: 'falta', dice: 'cuando PAILA termine de escuchar' })
-    // apagado o detenido no está escuchando: no puede decir «cuando termine» (27/12)
-    expect(marca(estado())).toMatchObject({ espera: 'falta', dice: 'falta analizar tu música' })
-  })
-  it('con número, el número', () => { expect(marca(estado({ repetidos: g(4) }, { escuchados: 40 }), scan())).toMatchObject({ n: 4 }); expect(marca(estado({ repetidos: g(4) })).espera).toBeUndefined() })
+  it('con número, el número', () => { expect(dice(estado({ repetidos: g(4) }, { escuchados: 40 }), scan())).toMatchObject({ como: 'falta' }) })
 })
 
 describe('al terminar de escuchar, el número llega sin esperar el respiro fijo', () => {

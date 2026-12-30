@@ -102,9 +102,9 @@ async function otrasListas(app: App, ver: Ver, foto: (n: string) => Promise<void
   }
   await cerrarFicha(app)
   await app.js("window.dispatchEvent(new CustomEvent('paila:ir-a', { detail: 'inbox' })); 0")
-  for (let i = 0; i < 60 && !await app.js("!!document.querySelector('.bj-fila:not(.bj-cab) .tema-ficha')"); i++) await espera(1000)
-  await app.js("document.querySelector('.bj-fila:not(.bj-cab) .tema-ficha')?.scrollIntoView({ block: 'center' })"); await espera(CUADRO)
-  const b = (await centros(app, '.bj-fila:not(.bj-cab) .bj-col:nth-child(2) .tema-ficha'))[0]
+  for (let i = 0; i < 60 && !await app.js("!!document.querySelector('.bj-par')"); i++) await espera(1000)
+  await app.js("document.querySelector('.bj-par')?.scrollIntoView({ block: 'center' })"); await espera(CUADRO)
+  const b = (await centros(app, '.bj-par .bj-dos > b'))[0]
   if (!b) { ver('la Bandeja muestra lo que llegó', false, (await app.js<string>("document.querySelector('.main').innerText")).slice(0, 300)); return }
   const quien = await app.js<string>(`document.elementFromPoint(${b.x}, ${b.y}).closest('.bj-fila').querySelector('b').innerText`)
   await app.mouse(b.x, b.y, { veces: 2, pausa: 200 }); await espera(1200)

@@ -9,7 +9,7 @@ import { leerAvanzado, ponerAvanzado } from './avanzado'
 import { compartirEstilo } from './EstiloChooser'
 import type { IconName } from './icons'
 import { SOLAPAS, paginaDe } from './marco'
-import { CONFIG_SECCIONES, irASeccion, NAV_AVANZADO, NAV_GROUPS, NAV_HERRAMIENTAS, NAV_HISTORY, NAV_PLAYLISTS, NAV_SETTINGS, NAV_TOP, NAV_TRASH, type PageKey } from './nav'
+import { CONFIG_SECCIONES, irASeccion, NAV_ARREGLAR, NAV_AVANZADO, NAV_GROUPS, NAV_HERRAMIENTAS, NAV_HISTORY, NAV_PLAYLISTS, NAV_SETTINGS, NAV_TOP, NAV_TRASH, type PageKey } from './nav'
 import { useProfile } from './profile'
 import { verRecorrido } from './Recorrido'
 
@@ -51,9 +51,9 @@ export interface Lugares {
 export function useComandos({ playlists, scanning, onPage, onPlaylist, onScan, onReanalyze }: Lugares): Comando[] {
   const { djTools, setDjTools } = useProfile()
   return useMemo<Comando[]>(() => {
-    // «Tu música» y «Arreglar» son solapas y no están en ninguna lista: sin esto, Ctrl+K no las encontraba
-    const solapas = SOLAPAS.filter((x) => x.id === 'musica' || x.id === 'arreglar').map((x): Comando => ({ id: `solapa:${x.id}`, label: x.label, hint: x.help, icon: x.icon, run: () => onPage(paginaDe(x.id)) }))
-    const pages = [...NAV_TOP, ...NAV_GROUPS.flatMap((g) => g.items), NAV_PLAYLISTS, NAV_HERRAMIENTAS, NAV_HISTORY, NAV_TRASH, NAV_SETTINGS].map((it): Comando => ({ id: it.page, label: it.label, hint: it.help, icon: it.icon, run: () => onPage(it.page) }))
+    // «Tu música» es una solapa y no está en ninguna lista: sin esto, Ctrl+K no la encontraba
+    const solapas = SOLAPAS.filter((x) => x.id === 'musica').map((x): Comando => ({ id: `solapa:${x.id}`, label: x.label, hint: x.help, icon: x.icon, run: () => onPage(paginaDe(x.id)) }))
+    const pages = [...NAV_TOP, ...NAV_ARREGLAR, ...NAV_GROUPS.flatMap((g) => g.items), NAV_PLAYLISTS, NAV_HERRAMIENTAS, NAV_HISTORY, NAV_TRASH, NAV_SETTINGS].map((it): Comando => ({ id: it.page, label: it.label, hint: it.help, icon: it.icon, run: () => onPage(it.page) }))
     const lists = playlists.filter((p) => p.kind !== 'folder').map((p): Comando => ({ id: `pl${p.id}`, label: p.name, hint: T.playlistN(p.count), icon: 'list', run: () => onPlaylist(p.id) }))
     const acts: Comando[] = [{ id: 'scan', label: T.escanear, hint: scanning ? T.escanearEspera : T.escanearHint, icon: 'search', run: onScan, espera: scanning }]
     const on = leerCabina()

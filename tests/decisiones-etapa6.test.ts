@@ -19,7 +19,7 @@ describe('etapa 6, decisión 7, reemplazada por D200: Track ID a la vista de tod
   })
   it('no depende de la Vista de DJ ni es parte de ninguna solapa: vive en Herramientas', () => {
     expect(solapaDe('tracklist')).toBeNull()
-    expect(ARREGLAR.flat().map((x) => x.page)).not.toContain('tracklist')
+    expect(ARREGLAR).not.toContain('tracklist')
     expect(SOLO_DJ.has('tracklist')).toBe(false)
     expect(herramientaMarcada('tracklist')).toBe('tracklist')
   })

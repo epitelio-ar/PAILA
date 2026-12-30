@@ -83,8 +83,8 @@ export const T = textos({
   irProgramasDj: { es: 'Ir a Programas de DJ', en: 'Go to DJ software' },
   prenderHerramientas: { es: 'Prender la Vista de DJ', en: 'Turn on the DJ view' },
   prenderDetalle: {
-    es: 'BPM, tono, energía, grilla y cue points en la tabla y en la ficha, «Armar un set» y «Programas de DJ» en Herramientas, y el rango de BPM por género. También se prende y se apaga con Ctrl+K.',
-    en: 'BPM, key, energy, beat grid and cue points in the table and in the track details, "Build a set" and "DJ software" in Tools, and the BPM range per genre. You can also turn it on and off with Ctrl+K.',
+    es: 'BPM, tono, energía, grilla y cue points en la tabla y en la ficha, el grupo «DJ» en el costado (Grilla, Programas de DJ y Armar un set) y el rango de BPM por género. También se prende y se apaga con Ctrl+K.',
+    en: 'BPM, key, energy, beat grid and cue points in the table and in the track details, the "DJ" group on the left (Beat grid, DJ software and Build a set) and the BPM range per genre. You can also turn it on and off with Ctrl+K.',
   },
   prenderAviso: {
     es: 'Al prender o apagar, las columnas de la tabla vuelven a las de fábrica (las cambiás con el botón ⋯ de la tabla). Nada se pierde: lo que deja de verse sigue disponible con Ctrl+K.',
@@ -179,7 +179,7 @@ export const T = textos({
   bpmTitulo: { es: 'Rango de BPM por género', en: 'BPM range per genre' },
   paraDjs: { es: 'para DJs', en: 'for DJs' },
   bpmTip: {
-    es: 'BPM: golpes por minuto, la velocidad del tema. Los programas que lo calculan a veces dan el doble o la mitad del real; acá elegís en qué rango tiene que quedar cada estilo.',
-    en: "BPM: beats per minute, the speed of the track. Programs that calculate it sometimes give double or half the real value; here you choose which range each style should land in.",
+    es: 'BPM: golpes por minuto, la velocidad del tema. Los programas que lo analizan a veces dan el doble o la mitad del real; acá elegís en qué rango tiene que quedar cada estilo.',
+    en: "BPM: beats per minute, the speed of the track. Programs that analyze it sometimes give double or half the real value; here you choose which range each style should land in.",
   },
 })

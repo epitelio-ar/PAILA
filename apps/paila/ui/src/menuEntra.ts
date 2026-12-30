@@ -49,7 +49,10 @@ export function useMenuEntra(menu: RefObject<HTMLElement | null>) {
     }
     acomodar()
     const alBajar = (e: Event) => { if (e.target !== el) acomodar() } // la barra propia del menú no lo mueve
+    // lo de adentro que llega después (con qué se analiza la grilla) lo cambia sin volver a dibujar el menú
+    const cambia = new MutationObserver(acomodar)
+    cambia.observe(el, { childList: true, subtree: true })
     window.addEventListener('resize', acomodar); document.addEventListener('scroll', alBajar, true)
-    return () => { window.removeEventListener('resize', acomodar); document.removeEventListener('scroll', alBajar, true) }
+    return () => { cambia.disconnect(); window.removeEventListener('resize', acomodar); document.removeEventListener('scroll', alBajar, true) }
   })
 }

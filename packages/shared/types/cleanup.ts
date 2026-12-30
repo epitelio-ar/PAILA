@@ -1,4 +1,5 @@
 // Tipos de la limpieza: duplicados, papelera, organizador de carpetas y espacio.
+import type { ClaseCanales } from '../canales'
 
 /**
  * Un grupo de Duplicados. exact = el mismo archivo (o el mismo audio bit a bit); quality = el mismo audio en otra calidad
@@ -89,7 +90,13 @@ export interface PlannedMove { fileId: number; rootId: number; from: string; to:
  */
 /** `inRekordbox`: cuántos de los que se mueven vinieron del rekordbox.xml (Rekordbox los pierde hasta volver a importar). */
 export type MotivoSalteo = 'sinTags' | 'mismosTags' | 'set' | 'dejado' | 'espera'
-export interface OrganizePlan { moves: PlannedMove[]; inRekordbox?: number; alreadyOk: number; skipped: { fileId: number; rel: string; reason: string; /** por qué: sin artista o título que sirvan, varios con los mismos (Ordenar pregunta de quién es), un set, dejado como está, o espera que decidas si es un duplicado */ motivo: MotivoSalteo }[]; extras: { rootId: number; from: string; to: string }[]; conflicts: number; clashes?: { fileId: number; from: string; to: string; with: string }[] }
+export interface OrganizePlan { moves: PlannedMove[]; inRekordbox?: number; alreadyOk: number; skipped: { fileId: number; rel: string; reason: string; /** por qué: sin artista o título que sirvan, varios con los mismos (Ordenar pregunta de quién es), un set, dejado como está, o espera que decidas si es un duplicado */ motivo: MotivoSalteo }[]; extras: { rootId: number; from: string; to: string }[]; conflicts: number; clashes?: { fileId: number; from: string; to: string; with: string; /** el otro, si es un tema */ conId?: number | null }[]
+  /** Lo que está en `moves` y no se mueve todavía (core/organizer-espera.ts). Quien lee el plan pregunta a `resumenMudanza` (shared/mudanza.ts). */
+  esperan?: { /** los dos de cada choque sin contestar */ choque: number[]; discos: DiscoEnEspera[] } }
+/** Un disco que no se muda porque a alguno de sus temas le falta una respuesta. `ids`: los que se mudarían y esperan; `faltan`: cuántos hay que contestar; `porChoque`: todos son «dos que irían al mismo lugar».
+ * `porRepetidos`: no falta contestar nada, sino aplicar los repetidos ya elegidos, y `faltan` dice cuántas copias (solo en el plan de hoy). 'lugar': la que queda va a
+ * tomar el lugar de la que se va; 'choque': la que se va ocupa el lugar adonde iría la que queda. */
+export interface DiscoEnEspera { disco: string; carpeta: string; ids: number[]; faltan: number; porChoque?: true; porRepetidos?: 'lugar' | 'choque' }
 /** purgedAt: si se vació la papelera con archivos de esta tanda (limpiezas de Espacio), cuándo. */
 export interface OrganizeBatch { batchId: number; createdAt: string; files: number; extras: number; undone: boolean; purgedAt: string | null }
 /** cancelled: se apretó Cancelar en el medio (lo movido queda movido y se puede deshacer; lo demás, donde estaba). */
@@ -111,7 +118,9 @@ export interface DupItem { id: number; rel: string; ext: string; size: number; k
   /** Tiene huecos (cuadros que no se pueden leer): pierde contra una copia limpia aunque sea de menos calidad (el autor, 24/10). */
   gaps?: boolean
   /** Para desempatar copias de la misma nota: hasta dónde llegan los agudos (Hz), el encoder ("LAME3.99r", "Lavf") y la frecuencia. */
-  cutoff?: number | null; encoder?: string | null; sampleRate?: number | null }
+  cutoff?: number | null; encoder?: string | null; sampleRate?: number | null
+  /** Mono, casi mono o estéreo, medido en el sonido de hoy (shared/canales.ts); null: todavía no se midió, y no se dice nada. */
+  canales?: ClaseCanales | null }
 
 export interface SpaceNode { n: string; b: number; c: number; g: Record<string, number>; f: Record<string, number>; id?: number; ch?: SpaceNode[] }
 export interface JunkFile { rel: string; rootId: number; size: number; kind: 'video' | 'comprimido' | 'basura' | 'imagen' | 'tapaSola' | 'lista' | 'proyecto'; why: string }

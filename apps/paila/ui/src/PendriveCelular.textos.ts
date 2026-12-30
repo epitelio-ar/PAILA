@@ -1,0 +1,201 @@
+// Los textos de Pendrive y celular (PendriveCelular.tsx, CopiaDonde.tsx, CopiaOpciones.tsx), en castellano y en inglés.
+import { cant, num, textos } from '@paila/shared/idioma'
+import type { Donde } from './copia'
+
+type Tipo = Donde['tipo']
+
+export const T = textos({
+  como: {
+    es: 'Copia tus temas a un pendrive, a una carpeta o al celular. **Tus archivos no se tocan.** Van numerados en el orden en que los ves, con nombres que lee cualquier equipo y un archivo {archivo}; lo que el equipo no lee se convierte. Al celular van más chicos. Todo eso se cambia en «Opciones». Si lo cortás, la próxima vez sigue donde quedó.',
+    en: 'Copies your tracks to a USB stick, a folder or your phone. **Your files are not touched.** They go numbered in the order you see them, with names any player can read and a {archivo} file; anything the player can\'t read gets converted. On a phone they take up less space. You can change all of that in "Options". If you stop it, next time it picks up where it left off.',
+  },
+  comoAuto: {
+    es: '**En el auto:** la mayoría de los estéreos leen pendrives en FAT32 {info} y MP3; algunos también AAC o FLAC.',
+    en: '**In the car:** most stereos read USB sticks in FAT32 {info} and MP3; some also AAC or FLAC.',
+  },
+  queEsFat32: {
+    es: 'FAT32 es el formato de pendrive más viejo y compatible: lo lee casi cualquier equipo. No admite archivos de más de 4 GB ni nombres muy largos; PAILA ya los acorta.',
+    en: "FAT32 is the oldest and most compatible USB stick format: almost any player can read it. It doesn't allow files over 4 GB or very long names; PAILA already shortens them.",
+  },
+  // dónde
+  donde: { es: '¿Dónde?', en: 'Where?' },
+  pendrive: { es: 'Pendrive', en: 'USB stick' },
+  elPendrive: { es: (n: string) => `Pendrive ${n}`, en: (n: string) => `USB stick ${n}` },
+  hayLibre: { es: (b: string) => `${b} libres`, en: (b: string) => `${b} free` },
+  mirando: { es: 'Mirando…', en: 'Looking…' },
+  sinPendrive: { es: 'No hay ninguno enchufado', en: 'None plugged in' },
+  celular: { es: 'Celular', en: 'Phone' },
+  conCable: { es: 'Conectalo con el cable', en: 'Connect it with the cable' },
+  noSePuede: { es: 'Tocá para ver qué hacer', en: 'Click to see what to do' },
+  conectado: { es: 'Conectado', en: 'Connected' },
+  unaCarpetaD: { es: 'Una carpeta…', en: 'A folder…' },
+  laElegis: { es: 'La elegís vos', en: 'You choose it' },
+  laCarpeta: { es: (n: string) => `Carpeta ${n}`, en: (n: string) => `Folder ${n}` },
+  pickDestino: { es: 'Elegí la carpeta donde copiar', en: 'Choose the folder to copy to' },
+  // qué
+  que: { es: '¿Qué?', en: 'What?' },
+  unaPlaylist: { es: 'Una playlist', en: 'A playlist' },
+  unDisco: { es: 'Un disco', en: 'An album' },
+  sueltos: { es: 'Temas sueltos', en: 'Single tracks' },
+  toda: { es: 'Toda tu música', en: 'All your music' },
+  soloEstos: { es: 'Se ven solo los que elegiste.', en: 'Showing only the ones you chose.' },
+  sumarOtros: { es: 'Sumar otros', en: 'Add others' },
+  seleccion: { es: 'Temas elegidos', en: 'Selected tracks' },
+  verTip: { es: 'Cómo se ve la tabla', en: 'How the table looks' },
+  // la barra
+  elegi: { es: 'Tildá los temas para copiar', en: 'Tick the tracks to copy' },
+  cuantosHay: { es: (k: number) => `${cant(k, 'tema', 'temas')} en la lista`, en: (k: number) => `${cant(k, 'track', 'tracks')} in the list` },
+  elegirTodos: { es: 'Elegir todos', en: 'Select all' },
+  faltaDonde: { es: 'elegí dónde', en: 'choose where' },
+  entra: { es: (d: Tipo) => ({ pendrive: 'entra en el pendrive', carpeta: 'entra en ese disco', celular: 'entra en el celular' })[d], en: (d: Tipo) => ({ pendrive: 'fits on the USB stick', carpeta: 'fits on that disk', celular: 'fits on the phone' })[d] },
+  noEntra: {
+    es: (d: Tipo) => ({ pendrive: 'no entra en el pendrive', carpeta: 'no entra en ese disco', celular: 'no entra en el celular' })[d],
+    en: (d: Tipo) => ({ pendrive: "doesn't fit on the USB stick", carpeta: "doesn't fit on that disk", celular: "doesn't fit on the phone" })[d],
+  },
+  sobran: { es: (b: string) => `sobran ${b}`, en: (b: string) => `${b} too much` },
+  convierten: { es: (k: number) => cant(k, 'se convierte', 'se convierten'), en: (k: number) => `${num(k)} converted` },
+  noVan: { es: (k: number) => cant(k, 'no se puede copiar', 'no se pueden copiar'), en: (k: number) => `${num(k)} can't be copied` },
+  noDesconectes: { es: 'Se está copiando. No desconectes ni bloquees el celular.', en: "Copying. Don't unplug or lock the phone." },
+  copiando: { es: 'Se está copiando. Podés seguir usando PAILA.', en: 'Copying. You can keep using PAILA.' },
+  opciones: { es: 'Opciones', en: 'Options' },
+  opcionesTip: { es: 'Convertir, numerar, carpetas, nombres cortos, y cómo va a quedar', en: 'Converting, numbering, folders, short names, and how it will turn out' },
+  copiarN: { es: (c: number) => `Copiar ${cant(c, 'tema', 'temas')}`, en: (c: number) => `Copy ${cant(c, 'track', 'tracks')}` },
+  copiarPreg: { es: (c: number, a: string) => `¿Copiar ${cant(c, 'tema', 'temas')} a ${a}?`, en: (c: number, a: string) => `Copy ${cant(c, 'track', 'tracks')} to ${a}?` },
+  si: { es: 'Sí, copiar', en: 'Yes, copy' },
+  temas: { es: 'temas', en: 'tracks' },
+  archivos: { es: 'archivos', en: 'files' },
+  // opciones
+  para: { es: 'Preparar los temas para', en: 'Prepare the tracks for' },
+  paraEquipo: { es: 'Un equipo, el auto o la compu', en: 'A player, the car or the computer' },
+  paraCelular: { es: 'Un celular (ocupan menos)', en: 'A phone (they take up less space)' },
+  numerarE: { es: 'Numerar los archivos (001 - Artista - Título), para que queden en orden', en: 'Number the files (001 - Artist - Title), so they stay in order' },
+  enCarpeta: { es: 'Poner todo en una carpeta:', en: 'Put everything in a folder:' },
+  subcarpeta: { es: (n: string) => `Poner todo en una carpeta «${n}»`, en: (n: string) => `Put everything in a folder called "${n}"` },
+  vaAQuedar: { es: 'Cómo va a quedar', en: 'How it will turn out' },
+  sinVista: { es: 'Elegí dónde y tildá algún tema para ver cómo queda.', en: 'Choose where and tick a track to see how it turns out.' },
+  listo: { es: 'Listo', en: 'Done' },
+  keepFlacTip: { es: 'Si tu equipo es una CDJ-3000 u otro que lee FLAC, tildalo para no convertir.', en: "If your player is a CDJ-3000 or another one that reads FLAC, tick this so nothing gets converted." },
+  keepFlac: { es: 'Mi equipo lee FLAC (si no, los FLAC pasan a AIFF)', en: 'My player reads FLAC (if not, FLACs become AIFF)' },
+  keepFlacAuto: { es: 'Mi equipo lee FLAC (si no, los FLAC pasan a MP3 320)', en: 'My player reads FLAC (if not, FLACs become MP3 320)' },
+  convertir: { es: 'Convertir lo que las CDJ no leen (WMA, OGG, Opus… a MP3 320; lo demás a AIFF)', en: "Convert what CDJs can't read (WMA, OGG, Opus… to MP3 320; everything else to AIFF)" },
+  convertirAuto: { es: 'Convertir lo que el estéreo no lee (FLAC, WAV, AIFF, OGG, WMA… a MP3 320)', en: "Convert what the stereo can't read (FLAC, WAV, AIFF, OGG, WMA… to MP3 320)" },
+  fat32Tip: { es: 'Los pendrives FAT32 no admiten nombres largos ni archivos de más de 4 GB.', en: "FAT32 USB sticks don't allow long names or files over 4 GB." },
+  fat32: { es: 'Pendrive FAT32 (nombres cortos y seguros; avisa de archivos de más de 4 GB)', en: 'FAT32 USB stick (short, safe names; warns about files over 4 GB)' },
+  comoQueda: { es: 'Cómo van los temas', en: 'How the tracks are laid out' },
+  enCarpetas: { es: 'En carpetas por artista y disco (Artista › Disco › 01 - Título)', en: 'In folders by artist and album (Artist › Album › 01 - Title)' },
+  enCarpetasTip: {
+    es: 'Como una biblioteca: una carpeta por artista y, adentro, una por disco, con los temas numerados en el orden del disco. Así navegan la mayoría de los estéreos de auto. Lo que no tiene disco va a «Sueltos» (o directo en la carpeta del artista, si no tiene discos) y los compilados que tenés juntos, a «Varios Artistas». Las carpetas se arman igual que en Organizar.',
+    en: 'Like a library: one folder per artist and, inside, one per album, with the tracks numbered in album order. That is how most car stereos browse. Tracks without an album go to "Sueltos" (or straight into the artist folder if that artist has no albums) and compilations you keep together go to "Varios Artistas". The folders are built the same way as in Folders.',
+  },
+  enUna: { es: 'En una sola carpeta numerada, como una playlist', en: 'In a single numbered folder, like a playlist' },
+  enUnaTip: {
+    es: 'Todos los temas juntos, numerados (001, 002…). Con miles de temas, muchos estéreos no los muestran todos: les cuesta pasar de 255 por carpeta.',
+    en: 'All the tracks together, numbered (001, 002…). With thousands of tracks many stereos don\'t show them all: they struggle past 255 per folder.',
+  },
+  paraAuto: { es: 'Es para el auto o un parlante: lo que no sea MP3 o AAC pasa a MP3 320', en: 'It\'s for the car or a speaker: anything that isn\'t MP3 or AAC becomes MP3 320' },
+  paraAutoTip: {
+    es: 'Los estéreos de auto y los parlantes con USB leen MP3 y casi todos AAC (.m4a); muchos no leen FLAC, WAV ni AIFF. Destildalo si es para CDJ: ahí lo sin pérdida pasa a AIFF.',
+    en: 'Car stereos and USB speakers play MP3 and almost all play AAC (.m4a); many can\'t play FLAC, WAV or AIFF. Untick it if it\'s for CDJs: then lossless files become AIFF.',
+  },
+  quedanCarpetas: { es: (k: number) => `Quedan **${cant(k, 'carpeta', 'carpetas')}** (contando las de cada artista). Algunas de ejemplo:`, en: (k: number) => `That makes **${cant(k, 'folder', 'folders')}** (counting each artist's). A few examples:` },
+  temasN: { es: (k: number) => cant(k, 'tema', 'temas'), en: (k: number) => cant(k, 'track', 'tracks') },
+  ymas: { es: (c: string) => `… y ${c} más`, en: (c: string) => `… and ${c} more` },
+  expListo: {
+    es: (cop: number, conv: number, ya: number) => `Listo: ${cant(cop, 'copiado', 'copiados')}, ${cant(conv, 'convertido', 'convertidos')}${ya ? `, ${cant(ya, 'ya estaba', 'ya estaban')}` : ''}.`,
+    en: (cop: number, conv: number, ya: number) => `Done: ${num(cop)} copied, ${num(conv)} converted${ya ? `, ${num(ya)} already there` : ''}.`,
+  },
+  expExpulsar: {
+    es: 'Antes de sacar el pendrive, expulsalo desde Windows. Si lo volvés a correr, retoma sin repetir lo que ya está.',
+    en: "Before you remove the USB stick, eject it from Windows. If you run it again, it picks up without repeating what's already there.",
+  },
+  abrirCarpeta: { es: 'Abrir la carpeta', en: 'Open the folder' },
+  // el celular
+  aac: {
+    es: 'AAC (.m4a) es el formato del iPhone y de Apple Music, y lo lee cualquier Android. A la misma cantidad de kbps suena un poco mejor que el MP3.',
+    en: 'AAC (.m4a) is the format used by iPhone and Apple Music, and any Android can play it. At the same kbps it sounds a bit better than MP3.',
+  },
+  mp3: {
+    es: 'MP3 lo lee absolutamente todo: celulares viejos, autos, parlantes. A igual tamaño suena un poquito peor que AAC.',
+    en: 'Absolutely everything plays MP3: old phones, cars, speakers. At the same size it sounds slightly worse than AAC.',
+  },
+  kb: {
+    es: 'kbps (kilobits por segundo) dice cuánta información guarda cada segundo de audio: más kbps, mejor sonido y más espacio. 192 kbps ya suena muy bien con auriculares; 128 está bien para el colectivo; 256 o 320 casi no se distinguen del original.',
+    en: 'kbps (kilobits per second) tells you how much information is kept for each second of audio: more kbps means better sound and more space. 192 kbps already sounds very good on headphones; 128 is fine for the bus; 256 or 320 are almost impossible to tell apart from the original.',
+  },
+  techo: {
+    es: 'La calidad que elegís es un techo, no un objetivo: solo se achica lo que ocupa mucho; lo que ya está en menor calidad se copia como está, nunca se agranda.',
+    en: "The quality you pick is a ceiling, not a target: only what takes up a lot of space gets smaller; anything already at a lower quality is copied as it is and never made bigger.",
+  },
+  original: {
+    es: 'Copia cada tema tal cual está en tu compu, sin convertir: ocupa lo mismo que acá. Sirve si al celular le sobra lugar. Ojo: algunos formatos (WMA, AIFF…) muchos celulares no los leen.',
+    en: "Copies each track exactly as it is on your computer, without converting: it takes the same space as here. Good if your phone has room to spare. Careful: many phones can't play some formats (WMA, AIFF…).",
+  },
+  layoutL: {
+    es: 'Una sola carpeta con los temas numerados en el orden de la playlist, más el archivo de la playlist. Es lo más simple para pasar al celular.',
+    en: 'A single folder with the tracks numbered in playlist order, plus the playlist file. This is the simplest way to put them on your phone.',
+  },
+  layoutD: {
+    es: 'Carpetas Artista/Álbum, como una biblioteca, armadas igual que en Carpetas: lo que no tiene disco va a «Sueltos» y los compilados que tenés juntos, a «Varios Artistas». Los reproductores del celular las muestran ordenadas por artista y disco; la playlist va igual, en la carpeta de arriba.',
+    en: 'Artist/Album folders, like a library, built the same way as in Folders: tracks without an album go to "Sueltos" and compilations you keep together go to "Varios Artistas". Phone players show them sorted by artist and album; the playlist is included too, in the folder above.',
+  },
+  qChica: { es: 'Ocupa poco', en: 'Small size' },
+  qNormal: { es: 'Buena', en: 'Good' },
+  qAlta: { es: 'Muy alta', en: 'Very high' },
+  qOriginal: { es: 'Original (copiar sin convertir)', en: 'Original (copy without converting)' },
+  hasta: { es: (k: number) => ` (hasta ${k} kbps)`, en: (k: number) => ` (up to ${k} kbps)` },
+  carpetaTip: {
+    es: 'Adentro de esta carpeta del celular se crea una con el nombre de la playlist. Music es donde la buscan los reproductores.',
+    en: "Inside this folder on the phone, one named after the playlist is created. Music is where players look for it.",
+  },
+  noDeja: {
+    es: (nombres: string) => `${nombres}: no deja ver sus archivos. Desbloquealo y, en el aviso del celular, elegí **Transferencia de archivos**; después tocá Buscar de nuevo.`,
+    en: (nombres: string) => `${nombres}: it won't let me see its files. Unlock it and, in the notice on the phone, pick **File transfer**; then click Search again.`,
+  },
+  ninguno: {
+    es: 'No veo ningún celular conectado. Conectalo por cable, desbloquealo y, en el aviso que aparece en el celular, elegí **Transferencia de archivos** (a veces dice "MTP"). {boton}',
+    en: 'I can\'t see any connected phone. Plug it in with a cable, unlock it and, in the notice that appears on the phone, pick **File transfer** (it sometimes says "MTP"). {boton}',
+  },
+  apple: {
+    es: (nombres: string) => `${nombres}: por cable, el iPhone solo deja pasar fotos. Elegí «Una carpeta…», preparala para un celular en «Opciones» y después arrastrala a Apple Music o iTunes («Cómo funciona» dice cómo).`,
+    en: (nombres: string) => `${nombres}: over a cable, an iPhone only lets photos through. Choose "A folder…", prepare it for a phone in "Options" and then drag it into Apple Music or iTunes ("How it works" has the steps).`,
+  },
+  calidad: { es: 'Calidad:', en: 'Quality:' },
+  achica: {
+    es: '**Solo se achica lo que ocupa mucho**; lo que ya está en menor calidad se copia como está, **nunca se agranda** {info}',
+    en: '**Only what takes up a lot of space gets smaller**; anything already at a lower quality is copied as it is and **never made bigger** {info}',
+  },
+  formato: { es: 'Formato:', en: 'Format:' },
+  sinConvertir: { es: '(con Original no se convierte nada)', en: '(with Original nothing gets converted)' },
+  carpetas: { es: 'Carpetas:', en: 'Folders:' },
+  unaCarpeta: { es: 'Una carpeta, en orden', en: 'One folder, in order' },
+  artistaAlbum: { es: 'Artista / Álbum', en: 'Artist / Album' },
+  resCabeza: {
+    es: (conv: number, cop: number, ya: number) => `${cant(conv, 'convertido', 'convertidos')} y ${cant(cop, 'copiado', 'copiados')} tal cual${ya ? `, ${num(ya)} ya ${ya === 1 ? 'estaba' : 'estaban'}` : ''}`,
+    en: (conv: number, cop: number, ya: number) => `${num(conv)} converted and ${num(cop)} copied as they are${ya ? `, ${num(ya)} already there` : ''}`,
+  },
+  resCel: {
+    es: (sent: number, ya: number, carpeta: string) => ` Al celular ${sent === 1 ? 'llegó 1 archivo' : `llegaron ${num(sent)} archivos`}${ya ? ` (${num(ya)} ya ${ya === 1 ? 'estaba' : 'estaban'})` : ''}, con el tamaño verificado, en ${carpeta}.`,
+    en: (sent: number, ya: number, carpeta: string) => ` ${cant(sent, 'file', 'files')} reached the phone${ya ? ` (${num(ya)} ${ya === 1 ? 'was' : 'were'} already there)` : ''}, checked by size, in ${carpeta}.`,
+  },
+  resAvisosMas: { es: (k: number) => `… y ${cant(k, 'aviso', 'avisos')} más`, en: (k: number) => `… and ${num(k)} more ${k === 1 ? 'notice' : 'notices'}` },
+  resFesteja: { es: (cabeza: string) => `Listo: ${cabeza}.`, en: (cabeza: string) => `Done: ${cabeza}.` },
+  nombreCarpeta: { es: 'Nombre de la carpeta:', en: 'Folder name:' },
+  almacenamiento: { es: 'Dónde:', en: 'Where:' },
+  libres: { es: (b: string) => ` (${b} libres)`, en: (b: string) => ` (${b} free)` },
+  carpeta: { es: 'Carpeta:', en: 'Folder:' },
+  buscarDeNuevo: { es: 'Buscar de nuevo', en: 'Search again' },
+  android: { es: 'Android:', en: 'Android:' },
+  androidT: {
+    es: 'lo más fácil es elegir «Celular», acá abajo. A mano: conectalo, elegí "Transferencia de archivos" en el celular y copiá la carpeta a {music}. Reproductores como Poweramp, Musicolet o el de Samsung leen la playlist (.m3u8) solos.',
+    en: 'the easiest way is to choose "Phone", below. By hand: plug it in, pick "File transfer" on the phone and copy the folder to {music}. Players like Poweramp, Musicolet or Samsung\'s own read the playlist (.m3u8) by themselves.',
+  },
+  iphone: { es: 'iPhone:', en: 'iPhone:' },
+  iphoneT: {
+    es: 'en la compu, abrí Apple Music o iTunes, arrastrá la carpeta a la biblioteca y sincronizá el iPhone; o pasala a la app Archivos y abrila con un reproductor como VLC.',
+    en: 'on the computer, open Apple Music or iTunes, drag the folder into the library and sync the iPhone; or copy it to the Files app and open it with a player like VLC.',
+  },
+  numerar: {
+    es: 'Numerar los archivos (001 - Artista - Título) para que queden en orden aunque el reproductor no lea la playlist',
+    en: "Number the files (001 - Artist - Title) so they stay in order even if the player doesn't read the playlist",
+  },
+})

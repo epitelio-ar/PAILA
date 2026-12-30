@@ -16,6 +16,7 @@ import { anotarFalla } from './fallas'
 import { SinAvance } from './sinavance'
 import { fecha, purgedMsg } from './purge'
 import { mismoArchivo } from './mismo-archivo'
+import { destinoDe, lugaresDelNuevo } from './reemplazo-destino'
 import type { ReplaceOptions, ReplacementEntry } from '@paila/shared/types'
 import { textos, fecha as fechaIdioma } from '@paila/shared/idioma'
 import { fechaDeStat, versionDe, versionDeStat } from './fecha-archivo'
@@ -36,7 +37,7 @@ const T = textos({
     en: "Couldn't make sure the new file and the one you have are two different files: to be safe, nothing was touched.",
   },
   actualNoEsta: { es: 'El archivo actual ya no está', en: 'The current file is gone' },
-  yaExiste: { es: (n: string) => `Ya existe un archivo llamado ${n} en esa carpeta`, en: (n: string) => `There's already a file called ${n} in that folder` },
+  yaExiste: { es: (n: string) => `Ya existe un archivo llamado ${n} en esa carpeta: no se reemplazó`, en: (n: string) => `There's already a file called ${n} in that folder: nothing was replaced` },
   copiaDistinta: { es: 'La copia del archivo nuevo no quedó igual: no se reemplazó', en: "The copy of the new file didn't come out the same: nothing was replaced" },
   vuelveSolo: {
     es: (m: string) => `${m}. El original está entero y a salvo en la papelera de PAILA: todavía no se lo pudo devolver a su lugar, y PAILA vuelve a probar sola`,
@@ -188,6 +189,9 @@ export class Replacer {
   private journal: OpJournal
   constructor(private db: Db, private rootPath: (rootId: number) => string | null, private ffprobe: string, private ffmpeg: string) { this.journal = new OpJournal(db) }
 
+  /** Qué hay hoy en los dos lugares adonde puede ir el archivo nuevo (con el mismo nombre o con el suyo). Solo mira. */
+  lugares(fileId: number, candidate: string) { return lugaresDelNuevo(this.db, this.rootPath, fileId, candidate) }
+
   async replace(fileId: number, candidate: string, opts: ReplaceOptions): Promise<ReplaceResult> {
     const old = this.db.prepare('SELECT * FROM files WHERE id = ?').get(fileId) as Record<string, unknown> | undefined
     if (!old || old.trashed_at) throw new Error(T.noEnBiblioteca)
@@ -202,12 +206,7 @@ export class Replacer {
     const mismo = mismoArchivo(candidate, oldAbs)
     if (mismo !== 'no') throw new Error(mismo === 'si' ? T.esElMismo : T.noSeSabe)
     const newExt = path.extname(candidate).slice(1).toLowerCase()
-    const dirRel = path.posix.dirname(oldRel) === '.' ? '' : path.posix.dirname(oldRel)
-    const baseName = opts.sameName ? path.posix.basename(oldRel, path.posix.extname(oldRel)) : path.basename(candidate, path.extname(candidate))
-    // con el mismo nombre y la misma extensión salvo mayúsculas ("Tema.Mp3"), queda la del original: con ".mp3" Windows lo
-    // veía como otro archivo que "ya existe" (recortar silencios, muestra del 23/10)
-    const oldExt = path.posix.extname(oldRel).slice(1)
-    const newRel = (dirRel ? dirRel + '/' : '') + `${baseName}.${opts.sameName && oldExt.toLowerCase() === newExt ? oldExt : newExt}`
+    const newRel = destinoDe(oldRel, candidate, opts.sameName) // la única cuenta del nombre: la ventana y la Bandeja usan la misma
     const newAbs = path.join(root, ...newRel.split('/'))
 
     // chequeos centrales del motor de operaciones: candado, disco, espacio libre para la copia nueva, sample packs, algo sin terminar

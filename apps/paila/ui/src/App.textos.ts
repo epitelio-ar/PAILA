@@ -13,7 +13,7 @@ export const T = textos({
   enPausa: { es: 'En pausa', en: 'Paused' },
   enPausaPor: { es: (q: string) => `En pausa mientras ${q}`, en: (q: string) => `Paused while ${q}` },
   pausaSeparar: { es: 'se separa la voz', en: 'the vocals are separated' },
-  pausaGrilla: { es: 'se calculan las grillas', en: 'the beat grids are worked out' },
+  pausaGrilla: { es: 'se analizan las grillas', en: 'the beat grids are analyzed' },
   pausaTrabajo: { es: 'PAILA hace otro trabajo', en: 'PAILA does another job' },
   pausaSigue: { es: 'Sigue sola cuando termina.', en: 'It continues on its own when that finishes.' },
   avance: { es: (a: string, b: string, pct: number) => `${a} de ${b} (${pct}%)`, en: (a: string, b: string, pct: number) => `${a} of ${b} (${pct}%)` },
@@ -30,7 +30,7 @@ export const T = textos({
   playlistVacia: { es: (nombre: string) => `«${nombre}» todavía no tiene temas para escuchar.`, en: (nombre: string) => `"${nombre}" has no tracks to play yet.` },
   tuBusqueda: { es: (q: string) => `tu búsqueda «${q}»`, en: (q: string) => `your search "${q}"` },
   todaBiblioteca: { es: 'toda tu música', en: 'all your music' },
-  // «Todo», como el renglón de la barra: «Toda tu música» en Llevar son los temas de Música (3.050) y acá son todos los archivos (3.976)
+  // «Todo», como el renglón de la barra: «Toda tu música» en Pendrive y celular son los temas de Música (3.050) y acá son todos los archivos (3.976)
   todaBibliotecaTitulo: { es: 'Todo', en: 'All' },
   tuEnergia: { es: 'Tu energía', en: 'Your energy' },
   inspeccionado: { es: 'El tema que inspeccionaste', en: 'The track you inspected' },

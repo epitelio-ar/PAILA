@@ -5,7 +5,7 @@
 **See, tidy up and improve your music library.** For anyone with a lot of music piled up: whole albums, years of downloads, old USB sticks, folders nobody ever sorted. The features for DJs and producers (BPM, key, beat grids, Rekordbox) are there, but they're one part, not the center. Free and open source (AGPL-3.0). It speaks English and Spanish.
 
 <!-- screenshots -->
-![PAILA's Home: how your collection is doing and what to do next](docs/capturas/inicio.en.png)
+![PAILA's Home: what arrived, your albums and your playlists](docs/capturas/inicio.en.png)
 
 ## What it does
 
@@ -13,11 +13,11 @@ PAILA has four places, and your tools on the side:
 
 | | |
 |---|---|
-| **Home** | How your collection is doing at a glance: duplicates, names, folders, covers and sound, with a button for the next step. |
+| **Home** | For listening: the last thing you played, what arrived, your albums and your playlists. |
 | **Your music** | Your tracks, your albums with their covers, your artists and your playlists. Every track's **real quality** (a grade from A+ to F with its explanation: "claims to be a 320 MP3, actually sounds like a 128 one"), its details with a spectrogram, and a player. |
 | **Inbox** | What comes in: PAILA checks it, tells you if you already had it or if it's better than your copy, and it moves into your music when you want. |
-| **Fix** | Everything that can be improved, together and with one **Apply**: identical duplicates to the trash, tidy names, names and covers from the internet (MusicBrainz and other sources), folders your way and tracks to swap for a better copy. What's doubtful is up to you. |
-| **Tools** | Take your music along, all of it or one playlist: to your phone (AAC or MP3, takes less space), the car or a USB stick, and to other programs. Bring in a list from Spotify or elsewhere and see what you have. Even volume and more. |
+| **Fix** | PAILA suggests one thing at a time and shows you how it would look. Or you choose: duplicate tracks, the ones that sound bad, names and covers (from the internet too: MusicBrainz and other sources) or folders. Each part is applied on its own, or all together. What's doubtful is up to you. |
+| **Tools** | Copy your music, all of it, a playlist or the tracks you choose, to a USB stick, the car or your phone (AAC or MP3, takes less space). Bring in a list from Spotify or elsewhere and see what you have. Even volume and more. |
 
 With the **DJ view** turned on (one switch; it stays out of the way if you don't use it) you also get BPM, key (Camelot), energy and beat grid, export to a USB stick for CDJs, to Rekordbox, Traktor, Serato, VirtualDJ and Engine DJ, harmonic ordering and set building. For everyone: **Track ID** (what track is this audio?) and vocal separation.
 
@@ -29,7 +29,7 @@ Also: duplicates by name and by how they sound, a map of what takes up your disk
 | | |
 |---|---|
 | ![Your music: the table with each track's grade](docs/capturas/musica.en.png) | ![Track details of a "bogus" track: claims to be FLAC, is a 128 MP3 in disguise](docs/capturas/ficha.en.png) |
-| ![Fix: everything PAILA suggests, in one review](docs/capturas/ordenar.en.png) | ![Sound at a glance: what sounds worse than it could](docs/capturas/sonido.en.png) |
+| ![Fix: one suggestion and four doors](docs/capturas/ordenar.en.png) | ![Sound at a glance: what sounds worse than it could](docs/capturas/sonido.en.png) |
 | ![Space: what takes up your disk, by grade](docs/capturas/espacio.en.png) | |
 
 *Screenshots use a demo library with made-up artists and tracks.*

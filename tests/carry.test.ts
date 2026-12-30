@@ -1,4 +1,4 @@
-// Tests de "Llevar la música" (core/carry.ts, core/m3uexport.ts, core/serverready.ts): copiar al celular convirtiendo,
+// Tests de «Pendrive y celular» (core/carry.ts, core/m3uexport.ts, core/serverready.ts): copiar al celular convirtiendo,
 // playlists .m3u8 para reproductores de PC y el chequeo "listo para tu servidor". Archivos sintéticos hechos con ffmpeg.
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'

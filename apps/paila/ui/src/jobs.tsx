@@ -20,9 +20,10 @@ const T = textos({
   },
   fallo: { es: 'Falló', en: 'Failed' },
   termino: { es: 'Terminó', en: 'Finished' },
-  avance: { es: (a: string, b: string, pct: number, unit: string) => `**${a}** de ${b} ${unit} (${pct}%)`, en: (a: string, b: string, pct: number, unit: string) => `**${a}** of ${b} ${unit} (${pct}%)` },
+  // `unit` vacío: sin decir de qué (la tira de arriba, que muestra trabajos de todas las pantallas)
+  avance: { es: (a: string, b: string, pct: number, unit: string) => `**${a}** de ${b}${unit && ` ${unit}`} (${pct}%)`, en: (a: string, b: string, pct: number, unit: string) => `**${a}** of ${b}${unit && ` ${unit}`} (${pct}%)` },
   trabajando: { es: 'Trabajando…', en: 'Working…' },
-  porMin: { es: (r: string, unit: string) => `${r} ${unit}/min`, en: (r: string, unit: string) => `${r} ${unit}/min` },
+  porMin: { es: (r: string, unit: string) => `${r}${unit && ` ${unit}`}/min`, en: (r: string, unit: string) => `${r}${unit && ` ${unit}`}/min` },
   falta: { es: (t: string) => `falta ${t}`, en: (t: string) => `${t} left` },
   encontrados: { es: (a: string) => `${a} ${a === '1' ? 'encontrado' : 'encontrados'}`, en: (a: string) => `${a} found` },
   conProblemas: { es: (a: string) => `${a} con problemas`, en: (a: string) => `${a} with problems` },

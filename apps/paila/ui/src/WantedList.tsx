@@ -33,7 +33,7 @@ const T = textos({
   sPedido: { es: 'Pedido', en: 'Requested' },
   sPedidoH: { es: 'Ya salió en una lista exportada: lo estás buscando', en: "It's already been in an exported list: you're looking for it" },
   sLlego: { es: 'Llegó', en: 'Arrived' },
-  sLlegoH: { es: 'La Bandeja encontró el archivo y es mejor: falta aplicarlo (en Sonido de un vistazo)', en: 'The Inbox found the file and it is better: it still needs applying (in Sound at a glance)' },
+  sLlegoH: { es: 'La Bandeja encontró el archivo y es mejor: falta cambiar la tuya (en la Bandeja)', en: 'The Inbox found the file and it is better: yours still needs replacing (in the Inbox)' },
   sReemplazado: { es: 'Reemplazado', en: 'Replaced' },
   sReemplazadoH: { es: 'Ya está reemplazado: no sale más en la lista que exportás', en: "It's already replaced: it no longer shows up in the list you export" },
   sIgnorar: { es: 'Ignorar', en: 'Ignore' },

@@ -22,7 +22,7 @@ export const PANTALLAS = {
   inicio: { js: () => 'await esperar(6000)' },
   musica: { js: () => `await solapa('musica'); await esperar(3000); document.querySelector('.tbody')?.scrollTo(0, 55*36); await esperar(800)` },
   ficha: { js: (l) => `await solapa('musica'); await esperar(1500); await buscar('Cometa'); await elegirFila(0); await boton('${l === 'en' ? 'Full screen' : 'En grande'}', 4000)`, espera: 4000 },
-  ordenar: { js: (l) => `await esperar(3000); await irA('${l === 'en' ? 'Organize everything' : 'Ordenar todo'}'); await esperar(15000)`, espera: 3000 },
+  ordenar: { js: (l) => `await esperar(3000); await irA('${l === 'en' ? 'Fix' : 'Arreglar'}'); await esperar(12000)`, espera: 3000 }, // la pantalla principal de Arreglar (1.4.0)
   sonido: { js: (l) => `await esperar(3000); await irA('${l === 'en' ? 'Sound at a glance' : 'Sonido de un vistazo'}'); await esperar(6000)` },
   espacio: { js: (l) => `await esperar(3000); await irA('${l === 'en' ? 'Space' : 'Espacio'}'); await esperar(4000); document.querySelector('.page')?.scrollTo(0, 999); await esperar(500)` },
 }

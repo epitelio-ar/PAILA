@@ -6,6 +6,7 @@ import { fold, loose } from './names'
 import { isVarious } from './online/hits'
 import { artistasDelCredito, discOf, discParent } from '@paila/shared/orden-discos'
 import { albumDisc, masComun, realAlbum, recordar } from '@paila/shared/claves-disco'
+import { carpetaDeSueltos } from '@paila/shared/no-es-disco'
 import { discosDe, type TemaEnDisco } from '@paila/shared/discos'
 
 export { albumDisc, realAlbum } // viven en shared/claves-disco.ts (los usan también la tabla y Discos)
@@ -29,10 +30,6 @@ export interface AlbumGroup {
   /** Con `ownFolder`, los temas que están en carpetas que son del disco: donde va el cover.jpg (uno repartido puede tener un tema en Descargas). */
   enSuCarpeta?: number[]
 }
-
-// Carpetas de sueltos: aunque varios temas digan el mismo álbum, no es un disco para completar.
-// ("Sueltos", "Singles 2020", "Charly García - Sueltos"; no "Nuevos días", que puede ser un disco).
-export const LOOSE_DIR = /^(?:.*\s[-–]\s)?(?:temas\s+)?(?:sueltos?|singles?|varios|misc|descargas?|downloads?|youtube|soundcloud|playlists?|enganchados?|sets?|mixes|para revisar|nuevos|recibidos)(?:\s+\(?\d{2,4}\)?)?$/i
 
 export const num = (v: string | null) => { const n = parseInt(v ?? '', 10); return Number.isFinite(n) && n > 0 ? n : null }
 export const albumKey = (artist: string, album: string) => `${fold(artist)}|${fold(album)}`
@@ -58,7 +55,7 @@ export function albumGroups(db: Db): AlbumGroup[] {
     const crudas = new Set(rs.map((r) => carpetaDe(r.rel))), donde = (r: Fila) => (g.nombre && crudas.size === 1 ? carpetaDe(r.rel) : deQueDisco(carpetaDe(r.rel)))
     const porCarpeta = new Map<string, Fila[]>()
     for (const r of rs) { const d = donde(r), x = porCarpeta.get(d); if (x) x.push(r); else porCarpeta.set(d, [r]) }
-    const suya = (d: string) => !!d && !LOOSE_DIR.test(d.split('/').pop()!) && porCarpeta.get(d)!.length / enCarpeta.get(`${rs[0].rootId}|${d}`)! >= 0.8
+    const suya = (d: string) => !!d && !carpetaDeSueltos(d.split('/').pop()!) && porCarpeta.get(d)!.length / enCarpeta.get(`${rs[0].rootId}|${d}`)! >= 0.8
     const dir = [...porCarpeta].reduce((m, x) => (x[1].length > m[1].length ? x : m))[0], last = dir.split('/').pop()!
     const albumArtist = masComun(rs.map((r) => r.albumArtist))
     const various = !g.artista || (!!albumArtist && isVarious(albumArtist))
@@ -71,7 +68,7 @@ export function albumGroups(db: Db): AlbumGroup[] {
     const ownFolder = suya(dir)
     // la carpeta del artista ("Rock/Callejeros" con varios discos sueltos adentro) también vale; una carpeta-playlist no
     const la = loose(last), lb = loose(artist)
-    const artistFolder = !various && !LOOSE_DIR.test(last) && la.length >= 3 && lb.length >= 3 && (la.includes(lb) || lb.includes(la))
+    const artistFolder = !various && !carpetaDeSueltos(last) && la.length >= 3 && lb.length >= 3 && (la.includes(lb) || lb.includes(la))
     out.push({
       key: albumKey(artist, album), dir, artist, album, year: masComun(rs.map((r) => r.year?.slice(0, 4) ?? null)), ownFolder, checkable: ownFolder || artistFolder, various, tracks,
       ...(ownFolder ? { enSuCarpeta: rs.filter((r) => suya(donde(r))).map((r) => r.id) } : {}),

@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { AUDIO_EXT } from './files'
-import { clave, dentro } from './llegada'
+import { INBOX_DONE_DIRS, clave, dentro } from './llegada'
 
 /** Los hijos de `dir` que se miran (sin los ocultos). `raiz`: la carpeta real desde donde se recorre; `enlaces`: los ya seguidos. */
 export function hijosDe(dir: string, raiz: string, enlaces: Set<string>): { p: string; carpeta: boolean }[] {
@@ -27,6 +27,18 @@ export function hijosDe(dir: string, raiz: string, enlaces: Set<string>): { p: s
 
 /** La carpeta real (para comparar con adónde llevan los enlaces); si no se puede saber, como está escrita. */
 export const realDe = (p: string) => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
+
+/** Los ZIP de la Bandeja a cualquier profundidad (core/llegada.ts), sin los ya usados; sin seguir enlaces a carpetas, que podrían volver sobre sí mismas. */
+export function zipsDe(carpeta: string, arriba = true): string[] {
+  let nombres: fs.Dirent[]
+  try { nombres = fs.readdirSync(carpeta, { withFileTypes: true }) } catch { return [] }
+  return nombres.flatMap((e) => {
+    const n = e.name.toLowerCase(), p = path.join(carpeta, e.name)
+    if (arriba && INBOX_DONE_DIRS.includes(n)) return []
+    if (n.endsWith('.zip')) return [p]
+    return e.isDirectory() ? zipsDe(p, false) : []
+  })
+}
 
 /**
  * ¿Ya no queda nada por mirar en un ZIP abierto en `dir`? Devuelve las carpetas de trabajo que se pueden sacar (la suya y las de

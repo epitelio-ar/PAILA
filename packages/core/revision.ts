@@ -10,6 +10,7 @@ import type { Changes } from './changes'
 import type { Organizer } from './organizer'
 import { pendingRows } from './changes-meta'
 import { propuestas } from './propuestas'
+import { herencias, lugaresHeredados } from './heredar'
 import { huellaProp, huellasDeCambios } from './lista-vista'
 import { repetidosAlDia } from './repetidos-guardados'
 import { dejadosDe, hayRegla, reglaElegida } from './estado-dejar'
@@ -43,12 +44,13 @@ export function leerRevision(db: Db, changes: Changes, organizer: Organizer, pla
   const grupos = Object.fromEntries(GRUPOS_REVISION.map((g) => [g, [] as FilaRevision[]])) as Record<GrupoRevision, FilaRevision[]>
   const rel = db.prepare('SELECT rel_path AS r FROM files WHERE id = ?')
 
+  const h = herencias(db), lugar = lugaresHeredados(db, h)
   for (const p of propuestas(db)) {
     if (p.tipo === 'reemplazo') continue // las copias mejores (Sonido) van en la barra de arriba y en Sonido, no en estos grupos
     const clave = claveProp(p.fileId, p.tipo)
     const queda = p.dato.kept != null ? (rel.get(p.dato.kept) as { r: string } | undefined)?.r ?? null : null
     grupos[p.tipo === 'papelera' ? 'rep' : 'mov'].push({ clave, id: -p.id, huella: huellaProp(p), fileId: p.fileId, rel: p.rel, campo: p.tipo, antes: p.tipo === 'mover' ? p.rel : queda,
-      despues: p.despues, on: !off.has(clave), ...elegida(clave), ...(p.error ? { error: p.error } : {}),
+      despues: p.despues, on: !off.has(clave), ...(p.tipo === 'mover' && lugar.has(p.fileId) ? { hereda: true } : {}), ...elegida(clave), ...(p.error ? { error: p.error } : {}),
       // sin otra copia igual (ninguna queda, o la que queda no es la misma grabación): con «Borrar definitivo» no vuelve (E154)
       ...(p.tipo === 'papelera' && (p.dato.kept == null || !mismaGrabacion(db, p.fileId, p.dato.kept)) ? { sinOtraCopia: true } : {}) })
   }
@@ -61,7 +63,7 @@ export function leerRevision(db: Db, changes: Changes, organizer: Organizer, pla
     const g: GrupoRevision = TAPAS_ORDENAR.has(c.field) ? 'tap' : DE_INTERNET.has(origen.get(c.id) ?? '') ? 'net' : 'nom'
     // lo de internet que cambia letras o saca un artista se mira de a uno: ningún «Tildar los N» lo incluye (core/mirar-de-a-uno.ts)
     const mirar = g === 'net' ? paraMirar(c.field, c.before, c.after) : null
-    grupos[g].push({ clave, id: c.id, huella: huellas.get(c.id), fileId: c.fileId, rel: c.rel, campo: c.field, antes: c.before, despues: c.after, on: !off.has(clave), ...elegida(clave), ...(c.error ? { error: c.error } : {}), ...(c.nota ? { nota: c.nota } : {}), ...(c.notaTip ? { notaTip: c.notaTip } : {}), ...(mirar ? { mirar } : {}) })
+    grupos[g].push({ clave, id: c.id, huella: huellas.get(c.id), fileId: c.fileId, rel: c.rel, campo: c.field, antes: c.before, despues: c.after, on: !off.has(clave), ...(origen.get(c.id) === 'copia' && h.van.has(c.fileId) ? { hereda: true } : {}), ...elegida(clave), ...(c.error ? { error: c.error } : {}), ...(c.nota ? { nota: c.nota } : {}), ...(c.notaTip ? { notaTip: c.notaTip } : {}), ...(mirar ? { mirar } : {}) })
   }
 
   const carpetas = modoCarpetas(db)
@@ -74,13 +76,13 @@ export function leerRevision(db: Db, changes: Changes, organizer: Organizer, pla
   const yaPreguntado = (c: CartaRevision) => c.tipo === 'choque' && c.conId != null && pares.some((p) => enPar.has(p.clave + '|' + c.fileId) && enPar.has(p.clave + '|' + c.conId))
   const cuenta = carpetas === 'regla' ? (plan === undefined ? planOrdenar({ db, organizer }) : plan) : null
   const choques = cuenta ? cartasChoque(db, cuenta).filter((c) => !yaPreguntado(c)) : []
-  const quienes = cartasQuien(db, cuenta)
+  const quienes = cartasQuien(db, cuenta), discos = cuenta?.esperan?.discos ?? []
   // en pantalla va una tanda de cada una; el número dice cuántas hay de verdad
   const decidir = [pares, choques, quienes].flatMap((c) => c.slice(0, TOPE_CARTAS))
   const decidirN = { par: pares.length, choque: choques.length, quien: quienes.length }
   const listos = GRUPOS_REVISION.reduce((n, g) => n + grupos[g].filter((f) => f.on && !f.error).length, 0)
-  const enRekordbox = carpetas === 'regla' ? inRekordbox(db, grupos.mov.filter((f) => f.on).map((f) => f.fileId)) : 0
-  return { grupos, decidir, decidirN, carpetas, regla, formaHoy, listos, enRekordbox, internet: { elegido: internetElegido(db), buscando: false }, nuevos: temasNuevos(db) }
+  const enRekordbox = inRekordbox(db, grupos.mov.filter((f) => f.on).map((f) => f.fileId)) // también sin regla: ahí se mueve la que toma el lugar de otra
+  return { grupos, decidir, decidirN, carpetas, regla, formaHoy, listos, enRekordbox, internet: { elegido: internetElegido(db), buscando: false }, nuevos: temasNuevos(db), ...(h.dudan.length ? { noHeredan: h.dudan } : {}), ...(discos.length ? { esperan: { temas: discos.reduce((n, x) => n + x.ids.length, 0), discos } } : {}) }
 }
 
 /** Repetidos que se parecen solo por el nombre (o perdieron la copia que se quedaba): se escuchan y se decide. */
@@ -89,7 +91,7 @@ function cartasPar(db: Db): CartaRevision[] {
   for (const g of repetidosAlDia(db)?.grupos ?? []) {
     if (!parPendiente(g)) continue
     out.push({ tipo: 'par', clave: `par|${g.items.map((i) => i.id).join(',')}`, keep: quedaDe(g), porQue: g.warning ?? g.why,
-      items: g.items.map((i) => ({ id: i.id, rel: i.rel, kbps: i.kbps, duration: i.duration, grade: i.grade })) })
+      items: g.items.map((i) => ({ id: i.id, rel: i.rel, kbps: i.kbps, duration: i.duration, grade: i.grade, canales: i.canales ?? null })) })
   }
   return out
 }
@@ -98,8 +100,8 @@ function cartasPar(db: Db): CartaRevision[] {
 function cartasChoque(db: Db, plan: OrganizePlan): CartaRevision[] {
   const resueltos = new Set(propuestas(db, 'mover').filter((p) => p.dato.choque).map((p) => p.fileId))
   const dejados = dejadosDe(db, 'carpetas')
-  const van = (plan.clashes ?? []).filter((c) => !resueltos.has(c.fileId) && !dejados.has(c.fileId)), idDe = idsPorLugar(db, van.map((c) => c.with))
-  return van.map((c) => ({ tipo: 'choque', clave: `choque|${c.fileId}`, fileId: c.fileId, rel: c.from, conId: idDe(c.with), con: c.with, destino: c.to }))
+  const van = (plan.clashes ?? []).filter((c) => !resueltos.has(c.fileId) && !resueltos.has(c.conId ?? 0) && !dejados.has(c.fileId)), idDe = idsPorLugar(db, van.map((c) => c.with))
+  return van.map((c) => ({ tipo: 'choque', clave: `choque|${c.fileId}`, fileId: c.fileId, rel: c.from, conId: c.conId ?? idDe(c.with), con: c.with, destino: c.to }))
 }
 
 /**

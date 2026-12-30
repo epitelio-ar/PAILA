@@ -1,15 +1,19 @@
-// La cabecera de una playlist abierta: el nombre (se toca y se cambia), cuánto hay y Escuchar, Llevar y Borrar a la vista; lo demás, en el
+// La cabecera de una playlist abierta: el nombre (se toca y se cambia), cuánto hay y Escuchar, Copiar a… y Borrar a la vista; lo demás, en el
 // «⋯». Si es inteligente, abajo van sus reglas. La tabla de temas es la misma de Temas y la pone Biblioteca.tsx.
 import { useRef, useState, type ReactNode } from 'react'
 import type { Grade, PlaylistNode, SmartRules } from '@paila/shared/types'
 import { Boton } from '@paila/diseno'
 import { cant, textos } from '@paila/shared/idioma'
 import CabeceraLista from './CabeceraLista'
+import { minutos } from './format'
 import { Icon } from './icons'
 import MenuMas from './MenuMas'
 import { BorrarPregunta } from './Playlists'
 import { diceFijar } from './playlistsUso'
-import { VistaDj } from './temaAcciones'
+import { useProfile } from './profile'
+import { analizarGrilla } from './AnalizarGrilla'
+import { copiarA, T as TC } from './copiarA'
+import { T as TA, VistaDj } from './temaAcciones'
 
 const T = textos({
   playlist: { es: 'Playlist', en: 'Playlist' },
@@ -17,12 +21,8 @@ const T = textos({
   carpeta: { es: 'Carpeta de playlists', en: 'Playlist folder' },
   nombre: { es: 'Nombre: tocalo para cambiarlo', en: 'Name: click it to change it' },
   cuenta: { es: (c: number) => cant(c, 'tema', 'temas'), en: (c: number) => cant(c, 'track', 'tracks') },
-  minutos: { es: (m: number) => `${m} min`, en: (m: number) => `${m} min` },
-  horas: { es: (h: number, m: number) => `${h} h${m ? ` ${m} min` : ''}`, en: (h: number, m: number) => `${h} h${m ? ` ${m} min` : ''}` },
   escuchar: { es: 'Escuchar', en: 'Play' },
   escucharTip: { es: 'Escuchar la playlist desde el principio', en: 'Play the playlist from the beginning' },
-  llevar: { es: 'Llevar', en: 'Take it' },
-  llevarTip: { es: 'Copia los temas a un pendrive o carpeta, en orden, para tocar sin Rekordbox', en: 'Copies the tracks to a USB stick or folder, in order, so you can play without Rekordbox' },
   borrar: { es: 'Borrar', en: 'Delete' },
   masTip: { es: 'Ordenar, limpiar, exportar y cómo se ve la tabla', en: 'Sort, clean up, export and how the table looks' },
   subir: { es: 'Subir el tema elegido', en: 'Move the chosen track up' },
@@ -67,16 +67,16 @@ const T = textos({
 
 const GRADES: Grade[] = ['A+', 'A', 'B', 'C', 'D', 'F']
 const num = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(',', '.')))
-const tiempo = (s: number) => { const m = Math.round(s / 60); return m < 60 ? T.minutos(m) : T.horas(Math.floor(m / 60), m % 60) }
 
-export default function PaginaPlaylist({ node, buscando, selectedInList, opciones, pedido, fijada, onFijar, onPlay, onRename, onDelete, onExport, onExcel, onUsb, onImprove, onClean, onMerge, onHarmonic, onRemoveTracks, onMove, onRules }: {
-  node: PlaylistNode; /** Lo que se busca adentro de la playlist, dicho en vez de la cuenta. */ buscando: ReactNode; selectedInList: boolean
+export default function PaginaPlaylist({ node, buscando, mirado, elegidos, opciones, pedido, fijada, onFijar, onPlay, onRename, onDelete, onExport, onExcel, onImprove, onClean, onMerge, onHarmonic, onRemoveTracks, onMove, onRules }: {
+  node: PlaylistNode; /** Lo que se busca adentro de la playlist, dicho en vez de la cuenta. */ buscando: ReactNode
+  /** El tema que se mira es de la playlist (se puede subir y bajar), y cuántos de los suyos están elegidos (se pueden sacar). */ mirado: boolean; elegidos: number
   /** Cómo se ve la tabla (OpcionesTabla), y cada vez que se piden desde la tabla. */ opciones: ReactNode; pedido: number
   /** Si está fijada en el costado, y fijarla o soltarla. */ fijada: boolean; onFijar: () => void
-  onPlay: () => void; onRename: (name: string) => void; onDelete: () => void; onExport: () => void; onExcel: () => void; onUsb: () => void; onImprove: () => void; onClean: () => void; onMerge: () => void; onHarmonic: () => void
+  onPlay: () => void; onRename: (name: string) => void; onDelete: () => void; onExport: () => void; onExcel: () => void; onImprove: () => void; onClean: () => void; onMerge: () => void; onHarmonic: () => void
   onRemoveTracks: () => void; onMove: (dir: -1 | 1) => void; onRules: (r: SmartRules) => void
 }) {
-  const [borrar, setBorrar] = useState(false)
+  const [borrar, setBorrar] = useState(false), { djTools } = useProfile()
   const nombre = useRef<HTMLInputElement>(null)
   const lista = node.kind === 'list', conTemas = node.kind !== 'folder'
   const titulo = (
@@ -87,17 +87,19 @@ export default function PaginaPlaylist({ node, buscando, selectedInList, opcione
   return (
     <>
       <CabeceraLista rotulo={node.kind === 'smart' ? T.inteligente : conTemas ? T.playlist : T.carpeta} titulo={titulo}
-        sub={buscando ?? (conTemas ? [T.cuenta(node.count), node.segundos ? tiempo(node.segundos) : ''].filter(Boolean).join(' · ') : '')}>
+        sub={buscando ?? (conTemas ? [T.cuenta(node.count), node.segundos ? minutos(node.segundos) : ''].filter(Boolean).join(' · ') : '')}>
         {borrar ? <BorrarPregunta node={node} onYes={onDelete} onNo={() => setBorrar(false)} /> : (<>
           {conTemas && <Boton onClick={onPlay} disabled={!node.count} title={T.escucharTip}><Icon name="play" size={14} /> {T.escuchar}</Boton>}
-          {conTemas && <Boton variant="ghost" onClick={onUsb} disabled={!node.count} title={T.llevarTip}>{T.llevar}</Boton>}
+          {conTemas && <Boton variant="ghost" onClick={() => copiarA({ tipo: 'playlist', id: node.id, nombre: node.name })} disabled={!node.count} title={TC.copiarATip}>{TC.copiarA}</Boton>}
           <button type="button" className="link" onClick={() => setBorrar(true)}>{T.borrar}</button>
           <MenuMas tip={T.masTip} clase="menu-tabla" pedido={pedido}>{(cerrar) => {
             const op = (dice: string, hacer: () => void, tip?: string) => <button type="button" title={tip} onClick={() => { cerrar(); hacer() }}>{dice}</button>
             return (<>
               {/* subir y bajar no lo cierran: se toca varias veces hasta dejarlo en su lugar */}
-              {lista && selectedInList && <><button type="button" onClick={() => onMove(-1)}>{T.subir}</button><button type="button" onClick={() => onMove(1)}>{T.bajar}</button>{op(T.sacar, onRemoveTracks, T.sacarTip)}<hr /></>}
+              {lista && mirado && <><button type="button" onClick={() => onMove(-1)}>{T.subir}</button><button type="button" onClick={() => onMove(1)}>{T.bajar}</button></>}
+              {lista && (mirado || elegidos > 0) && <>{op(T.sacar, onRemoveTracks, T.sacarTip)}<hr /></>}
               {lista && op(T.ordenar, onHarmonic, T.ordenarTip)}
+              {conTemas && djTools && op(TA.grilla, () => void window.paila.playlistTracks(node.id).then((ids) => analizarGrilla({ ids, nombre: node.name })), TA.grillaTip)}
               {lista && op(T.mejorar, onImprove, T.mejorarTip)}
               {lista && op(T.limpiar, onClean, T.limpiarTip)}
               {conTemas && op(T.fusionar, onMerge, T.fusionarTip)}

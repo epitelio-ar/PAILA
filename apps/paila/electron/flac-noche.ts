@@ -52,7 +52,7 @@ export interface OpcionesFlacNoche {
   lib: Library
   jobs: Jobs
   ffmpeg: string | null
-  /** PAILA cambiando archivos, calculando grillas o separando una voz. */
+  /** PAILA cambiando archivos, analizando grillas o separando una voz. */
   ocupada: () => boolean
   /** No está abierta solo para mirar. */
   puede: () => boolean

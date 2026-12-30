@@ -9,6 +9,7 @@ import { describeCandidate } from '@paila/core/replace'
 import { WorkerPool } from '@paila/core/analysis/pool'
 import { InboxFlow, autoBatch } from '@paila/core/inboxflow'
 import { InboxWatcher } from '@paila/core/inboxwatch'
+import { conNombreDelTuyo } from '@paila/core/inbox-otro-nombre'
 import { alMudarBandeja } from '@paila/core/llegada'
 import { CLAVE_CRITERIOS, criteriosGuardados } from '@paila/core/por-mejorar'
 import { notaDesde } from '@paila/core/nota-desde'
@@ -26,11 +27,13 @@ import { marcarLoQueNoVa } from '@paila/core/no-se-manda'
 import { listFileName } from '@paila/core/sockseek/args'
 import { SIGUE_NAPIA, carpetasDe, quedoDe, vigilarNapia } from '../enlacenapia'
 import { registerSonido } from './sonido'
+import { registerElegidos } from './inbox-elegidos'
+import { registerPasar } from './inbox-pasar'
 import { registerRastro } from './rastro'
 import { registerMejorar } from './mejorar'
 import { fueraDeLaPrueba } from '@paila/core/prueba'
 import { reglasGuardadas } from '@paila/core/tidy-reglas'
-import type { InboxAddPlan, InboxPlan, InboxWatchState, TidyRule, WantedCriteria, WantedQue } from '@paila/shared/types'
+import type { InboxPlan, InboxWatchState, TidyRule, WantedCriteria, WantedQue } from '@paila/shared/types'
 import type { Ctx } from '../context'
 import type { NapiaList } from '@paila/shared/napia'
 import { cant, idioma, textos } from '@paila/shared/idioma'
@@ -43,8 +46,8 @@ const T = textos({
   sinTema: { es: 'Falta el nombre del tema.', en: 'The track name is missing.' },
   soloPrueba: { es: 'En la prueba, la Bandeja va dentro de la carpeta de la prueba: esa queda afuera.', en: 'In the test, the Inbox goes inside the test folder: that one stays out.' },
   tapaMusica: {
-    es: 'La Bandeja no se vigila: su carpeta es la de tu música (o la contiene), y revisaría todos tus temas como si fueran nuevos. Elegí la carpeta donde bajás los temas nuevos (por ejemplo, la de NAPIA) con «Cambiar carpeta vigilada».',
-    en: "The Inbox isn't being watched: its folder is your music folder (or contains it), so it would check all your tracks as if they were new. Pick the folder where new tracks get downloaded (for example, NAPIA's) with \"Change watched folder\".",
+    es: 'La Bandeja no se vigila: su carpeta es la de tu música (o la contiene), y revisaría todos tus temas como si fueran nuevos. Elegí la carpeta donde bajás los temas nuevos (por ejemplo, la de NAPIA) con «Cambiar», al pie de la Bandeja.',
+    en: "The Inbox isn't being watched: its folder is your music folder (or contains it), so it would check all your tracks as if they were new. Pick the folder where new tracks get downloaded (for example, NAPIA's) with \"Change\", at the bottom of the Inbox.",
   },
   eligeMusica: {
     es: 'Esa carpeta es la de tu música (o la contiene): la Bandeja revisaría todos tus temas como nuevos. Elegí la carpeta donde bajás los temas nuevos.',
@@ -54,7 +57,7 @@ const T = textos({
     es: (n: number) => `${n} reemplazado${n > 1 ? 's' : ''} solo${n > 1 ? 's' : ''}`,
     en: (n: number) => `${n} replaced on ${n > 1 ? 'their' : 'its'} own`,
   },
-  listos: { es: (n: number) => `${n} listo${n > 1 ? 's' : ''} para reemplazar`, en: (n: number) => `${n} ready to replace` },
+  listos: { es: (n: number) => `${n} mejor${n > 1 ? 'es' : ''} que ${n > 1 ? 'los tuyos' : 'el tuyo'}`, en: (n: number) => `${n} better than yours` },
   faltaban: { es: (n: number) => `${n} que te faltaba${n > 1 ? 'n' : ''}`, en: (n: number) => `${n} you were missing` },
   titulo: { es: 'PAILA · Bandeja', en: 'PAILA · Inbox' },
   llegaron: { es: (p: string) => `Llegaron temas: ${p}. Miralos en la Bandeja.`, en: (p: string) => `Tracks arrived: ${p}. Have a look in the Inbox.` },
@@ -179,9 +182,9 @@ export function registerInbox(c: Ctx) {
   })
   // Sonido, una sola historia (ipc/sonido.ts): el estado de NAPIA arriba, mandarle lo que falta y lo que llega al Aplicar único
   const discosFaltan = async () => discosQueFaltan(lib.db, await c.discosSegunInternetLuego?.())
-  const resultados = () => { const d = folder(); return d ? c.inboxAdd.siguenAhi(flow.results(d).filter((r) => { try { return !inbox.ignored(r.path) } catch { return false } })) : [] }
+  const resultados = () => { const d = folder(); return d ? conNombreDelTuyo(lib.db, c.inboxAdd.siguenAhi(flow.results(d).filter((r) => { try { return !inbox.ignored(r.path) } catch { return false } }))) : [] }
   const quedo = quedoDe({ db: lib.db, vista: () => inbox.llegadas.conCarpetas(), setting: (k) => c.setting(k), escaneo: c.escaneo })
-  const sonido = registerSonido(c, { quedo, dondeBaja: () => { const n = napia(); return n ? inbox.llegadas.destino(n) : null }, flow, carpeta: folder, bandeja: state, resultados, pasan: (rs) => c.inboxAdd.plan(rs, folder()).items.length, discosFaltan, wanted: () => wanted.list(criteria(), rules()),
+  const sonido = registerSonido(c, { quedo, dondeBaja: () => { const n = napia(); return n ? inbox.llegadas.destino(n) : null }, flow, carpeta: folder, bandeja: state, resultados, discosFaltan, wanted: () => wanted.list(criteria(), rules()),
     lista: async (que) => { const l = await listaParaNapia(false, null, que === 'calidadAfuera' ? 'calidad' : que, que === 'calidadAfuera' ? 'mejorar calidad (a mano)' : undefined, que === 'calidadAfuera'); return l && { path: l.path, count: l.count, bandeja: l.bandeja } } })
   // el enlace con NAPIA: su bajada en la barra de trabajos, la Bandeja que sigue su carpeta y lo que no consiguió (enlacenapia.ts)
   const dejar = vigilarNapia({ jobs: c.jobs, db: lib.db, carpetasNapia: () => carpetasDe(jsonDeNapia()),
@@ -200,6 +203,7 @@ export function registerInbox(c: Ctx) {
   pedido('napia:mejorar', async (_e, ids: number[]) => {
     const text = listaParaMejorar(lib.db, ids)
     if (!text.trim()) return 0
+    vigilarNapiaSiHaceFalta() // las copias llegan a la Bandeja, como dice la pantalla
     await abrirNapia([archivoParaNapia('mejorar estos temas', text)])
     return text.trim().split(/\r?\n/).length - 1
   })
@@ -218,16 +222,8 @@ export function registerInbox(c: Ctx) {
       (r) => T.hecho(r.replaced, r.rejected, r.failed.length))
       .finally(push)
   })
-  // "Pasar a tu Música": lo que llegó y no tenías (core/inboxadd.ts). Mueve archivos: candado y análisis en pausa; después
-  // escanea (así aparecen en la biblioteca) y analiza. El escaneo se pide: con un análisis corriendo no arrancaba y se perdía.
-  pedido('inbox:addPlan', (_e, solo?: string[]) => { return c.inboxAdd.plan(resultados(), folder(), solo) })
-  pedido('inbox:addApply', async (_e, plan: InboxAddPlan, chosen: string[], lista?: string) => { // lista: la playlist de lo que pasó
-    // con la Bandeja elegida, también saca los ZIP que quedaron sin temas (core/inboxflow.ts, addToMusic)
-    const r = await c.withPaused(() => { const d = folder(); return d ? flow.addToMusic(d, c.inboxAdd, plan, chosen) : c.inboxAdd.apply(plan, chosen) })
-    push()
-    if (r.added) c.pedirEscaneo(lista?.trim() ? { tanda: r.batch, lista } : undefined, r.folder) // la playlist se arma con ese escaneo entero (main.ts)
-    return r
-  })
+  registerPasar(c, { flow, resultados, carpeta: folder, alTerminar: push })
+  registerElegidos(c, { db: lib.db, flow, replacer, wanted, inRekordbox: (ids) => [...c.rekordbox.exportedIds(ids)], carpeta: folder, alTerminar: push })
   pedido('inbox:reveal', (_e, p: string) => shell.showItemInFolder(p))
   pedido('inbox:inspect', (_e, paths: string[]) => { inbox.probarZipsDeNuevo(); return inbox.inspect(paths, { includeIgnored: true }) })
   pedido('inbox:ignore', (_e, p: string) => inbox.ignore(p))

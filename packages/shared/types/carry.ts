@@ -1,4 +1,4 @@
-// Tipos de "Llevar la música": copiar al celular (convirtiendo), playlists .m3u8 para reproductores de PC y el chequeo
+// Tipos de «Pendrive y celular»: copiar al celular (convirtiendo); y de las playlists .m3u8 para reproductores de PC y el chequeo
 // "listo para tu servidor" (Plex, Jellyfin, Navidrome).
 
 /** De dónde salen los temas: una playlist o los temas elegidos en la tabla (con un nombre para la carpeta). */
@@ -7,6 +7,9 @@ export type CarrySource = { playlistId: number } | { ids: number[]; name: string
 /** En lugar del número de una playlist: «Toda tu música» (la colección Música entera, por artista y álbum). Quien carga todo en el
  * pendrive del auto no piensa en playlists (el autor, 13/12, D200). */
 export const TODA_LA_MUSICA = -1
+
+/** Un pendrive (o tarjeta) conectado: dónde está ("E:\"), su nombre ("KINGSTON", o '' si no tiene) y el lugar libre. */
+export interface Pendrive { ruta: string; nombre: string; libre: number }
 
 export type PhoneFormat = 'aac' | 'mp3'
 /**

@@ -50,7 +50,7 @@ try {
   let temas = 0
   for (let i = 0; i < 300 && temas < 290; i++) { temas = await app.js<number>('window.paila.getTracks().then((t) => t.rows.length)'); await espera(1000) }
   ok(temas > 250, `PAILA abrió con la música de prueba ya puesta (${temas} temas)`)
-  // pantallas y clics (con un ir y volver: Traer una lista → Llevar la música → Traer una lista)
+  // pantallas y clics (con un ir y volver: Traer una lista → Pendrive y celular → Traer una lista)
   // tocando el menú, como una persona
   for (const p of ['dups', 'tidy', 'home', 'requests', 'carry', 'requests', 'home'] as const) await irTocando(app, p, 700)
 
@@ -134,13 +134,14 @@ try {
   for (let i = 0; i < 600 && !(await app.js<number>('window.__deshechos ?? 0')); i++) await espera(1000)
   const deshechos = await app.js<number>('window.__deshechos ?? 0')
   ok(deshechos > 200, `carpetas deshechas: ${deshechos}`)
-  // la tarea 6, automática: deshacer Organizar hace que el estado (y el Inicio) vuelvan a decir cuántos están fuera
+  // la tarea 6, automática: deshacer Organizar hace que el estado (y Arreglar) vuelvan a decir cuántos están fuera
   const vuelta = await fuera()
   ok(vuelta === fueraAntes, `deshacer Organizar: el estado vuelve a decir ${vuelta} temas fuera de su carpeta (antes de ordenar: ${fueraAntes})`)
-  await irTocando(app, 'home', 700); await espera(1500)
+  await irTocando(app, 'arreglar', 700); await espera(1500)
+  await app.js(`document.querySelector('.arr-oreja')?.click(); 0`); await espera(1500)
   const inicio = await app.js<string>(`document.querySelector('.estado')?.innerText ?? ''`)
   const renglon = inicio.split(/\r?\n/).find((l) => l.includes('fuera de su carpeta')) ?? inicio.slice(0, 80)
-  ok(inicio.includes('fuera de su carpeta'), `el Inicio lo dice: «${renglon}»`)
+  ok(inicio.includes('fuera de su carpeta'), `«Cómo está tu colección» lo dice: «${renglon}»`)
   await esperarTarea('deshacer')
   // 4. la lista de Spotify
   const lista = JSON.stringify(path.join(carpeta, 'Para la prueba', 'Para el viaje.csv'))
@@ -157,7 +158,7 @@ try {
     const rows = (await window.paila.getTracks()).rows.map((r) => ({ id: r[0], rel: r[2] }))
     const id = (await window.paila.createPlaylist('Para el auto', 'list', null)).find((p) => p.name === 'Para el auto').id
     await window.paila.addToPlaylist(id, rows.slice(0, 3).map((r) => r.id))
-    await window.paila.runExport(id, { dest: ${pendrive}, keepFlac: true, convert: false, numbered: false, subfolder: true, fat32: false })
+    await window.paila.runExport({ playlistId: id }, { dest: ${pendrive}, keepFlac: true, convert: false, numbered: false, subfolder: true, fat32: false })
   })()`)
   await esperarTarea('pendrive')
   // 9. volumen parejo (necesita el análisis terminado: el volumen de cada tema)

@@ -71,8 +71,9 @@ export const RESULTADOS_DE_APLICAR = ['aplicados', 'fallaron', 'yaNoVan', 'cambi
 export type ResultadoDeAplicar = (typeof RESULTADOS_DE_APLICAR)[number]
 /** Cuántos renglones terminaron de cada forma; `pedidos` es la suma: lo que decía la barra («Para aplicar: N»). */
 export type CuentaDeAplicar = Record<ResultadoDeAplicar, number> & { pedidos: number }
-/** Opciones de Aplicar. `borrar`: lo que va a la papelera se borra para siempre enseguida (no se puede deshacer). */
-export interface ApplyOptions { borrar?: boolean }
+/** Opciones de Aplicar. `borrar`: lo que va a la papelera se borra para siempre enseguida (no se puede deshacer).
+ * `parte`: es una sola parte de Arreglar: lo que se mueve va al lugar que le toca sin contar los nombres de las otras (core/arreglar-hoy.ts). */
+export interface ApplyOptions { borrar?: boolean; parte?: boolean }
 export interface JournalBatch { batchId: number; appliedAt: string; files: number; changes: number; undone: boolean }
 
 /** Acciones de edición masiva (ver core/tagactions.ts). Todas arman cambios pendientes: no escriben nada. */

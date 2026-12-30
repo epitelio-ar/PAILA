@@ -13,8 +13,8 @@ const src = (f: string) => fs.readFileSync(UI + f, 'utf8')
 
 describe('Ordenar va por lo que se arregla', () => {
   it('por partes: Duplicados · Nombres y tags · Géneros · Tapas · Carpetas · Espacio, sin una parte de internet', () => {
-    expect(ARREGLAR[0].map((p) => p.page)).toEqual(['ordenar']) // «Ordenar todo» sigue arriba y lo hace todo de una
-    expect(ARREGLAR[1].map((p) => p.page)).toEqual(['dups', 'tidy', 'generos', 'albums', 'organize', 'space', 'silencios'])
+    // cada una se abre desde su puerta o al pie de Arreglar; el servidor casero vino de «Llevar la música» (D249)
+    for (const p of ['ordenar', 'dups', 'tidy', 'generos', 'albums', 'organize', 'space', 'silencios', 'servidor'] as const) expect(ARREGLAR, p).toContain(p)
     const nombre = (page: string) => [...NAV_TOP, ...NAV_GROUPS.flatMap((g) => g.items)].find((i) => i.page === page)!.label
     expect(['dups', 'tidy', 'generos', 'albums', 'organize', 'space'].map(nombre)).toEqual(['Duplicados', 'Nombres y tags', 'Géneros', 'Tapas', 'Carpetas', 'Espacio'])
     expect(solapaDe('generos')).toBe('arreglar')
@@ -41,7 +41,7 @@ describe('Ordenar va por lo que se arregla', () => {
     expect(tomarPestanaNombres()).toBeNull()
   })
 
-  it('el Inicio: «Nombres oficiales» lleva a Nombres y tags', () => {
+  it('«Cómo está tu colección»: «Nombres oficiales» lleva a Nombres y tags', () => {
     expect(PAGINA.internet).toBe('tidy')
     expect(TITULO.internet).toBe('Nombres oficiales')
   })

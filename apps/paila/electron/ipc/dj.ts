@@ -24,7 +24,7 @@ const T = textos({
   elegirXml: { es: 'Elegí el rekordbox.xml que exportaste de Rekordbox', en: 'Choose the rekordbox.xml you exported from Rekordbox' },
   elegirModelos: { es: 'Elegí la carpeta de modelos (la que tiene beat-this y npm)', en: 'Choose the models folder (the one with beat-this and npm)' },
   // dice qué lista: en la pantalla, con una tanda en marcha, es lo único que queda arriba (no la estimación de otra lista)
-  grilla: { es: (lista: string | null) => (lista ? `Calculando grilla y cues: ${lista}` : 'Calculando grilla y cues de toda la Música'), en: (lista: string | null) => (lista ? `Working out the beat grid and cues: ${lista}` : 'Working out the beat grid and cues for all the Music') },
+  grilla: { es: (lista: string | null) => (lista ? `Analizando la grilla: ${lista}` : 'Analizando la grilla de toda la Música'), en: (lista: string | null) => (lista ? `Analyzing the beat grid: ${lista}` : 'Analyzing the beat grid of all the Music') },
   musica: { es: 'tu Música', en: 'your Music' },
   esperandoDisco: { es: 'Esperando que vuelva el disco…', en: 'Waiting for the drive to come back…' },
   grillaListo: {

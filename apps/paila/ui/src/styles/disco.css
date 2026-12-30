@@ -35,11 +35,12 @@
 .pd-acciones { flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-top: 8px; }
 .pd-lista { --alto-pista: 44px; margin-bottom: var(--sp-5); }
 [data-cabina] .pd-lista { --alto-pista: 50px; }
-.pd-tema { display: grid; grid-template-columns: 38px minmax(0, 1fr) 60px 78px 50px 30px; gap: var(--sp-3); align-items: center; min-height: var(--alto-pista); padding: 0 8px; border-bottom: 1px dashed var(--borde); }
-.con-dj .pd-tema { grid-template-columns: 38px minmax(0, 1fr) 62px 62px 60px 78px 50px 30px; }
+.pd-tema { display: grid; grid-template-columns: 26px 38px minmax(0, 1fr) 60px 78px 50px 30px; gap: var(--sp-3); align-items: center; min-height: var(--alto-pista); padding: 0 8px; border-bottom: 1px dashed var(--borde); }
+.con-dj .pd-tema { grid-template-columns: 26px 38px minmax(0, 1fr) 62px 62px 60px 78px 50px 30px; }
 .pd-tema:not(.pd-titulos):hover, .pd-tema.con-menu { background: var(--superficie); }
 .pd-tema > * { min-width: 0; }
 .pd-tema :is(.num, .der) { text-align: right; }
+.pd-tema.sel { background: var(--elegido); }
 .pd-tema.suena .pd-titulo { color: var(--acento); }
 .pd-titulo { font-weight: var(--fw-fuerte); }
 .pd-titulo .muted { font-weight: 400; }

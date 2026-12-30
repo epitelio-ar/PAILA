@@ -15,10 +15,10 @@ import { esElCorrido } from './corrido.mjs'
 
 /** Lo que alguien escribiría en Ctrl+K para cada pantalla, y la pantalla a la que tiene que llevar. */
 const NAV_PALABRAS: [string, string][] = [
-  ['Inicio', 'home'], ['Escuchando', 'escuchando'], ['problemas', 'home'], ['Estadísticas', 'stats'], ['Espacio', 'space'],
+  ['Inicio', 'home'], ['Escuchando', 'escuchando'], ['Arreglar', 'arreglar'], ['Estadísticas', 'stats'], ['Espacio', 'space'],
   ['Nombres y tags', 'tidy'], ['Géneros', 'generos'], ['Duplicados', 'dups'], ['Carpetas', 'organize'], ['Tapas', 'albums'],
   ['ZIP', 'comprimidos'], ['Tracklist', 'tracklist'], ['Mejorar calidad', 'wishlist'], ['Bandeja', 'inbox'], ['Volumen', 'volumen'],
-  ['Recortar silencios', 'silencios'], ['Traer una lista', 'requests'], ['Carpetas → Playlists', 'folderpl'], ['Llevar la música', 'carry'], ['Programas de DJ', 'rekordbox'],
+  ['Recortar silencios', 'silencios'], ['Traer una lista', 'requests'], ['Carpetas → Playlists', 'folderpl'], ['Pendrive y celular', 'carry'], ['Programas de DJ', 'rekordbox'],
   ['Armar un set', 'setbuilder'], ['Separar voz', 'separar'], ['Playlists', 'playlists'], ['Historial', 'history'], ['Papelera', 'trash'], ['Configuración', 'settings'],
   // lo que alguien nuevo escribiría con sus palabras
   ['repetidos', 'dups'], ['pendrive', 'carry'], ['spotify', 'requests'], ['rekordbox', 'rekordbox'], ['nombres', 'tidy'],
@@ -138,7 +138,7 @@ async function main() {
     await tarea('duplicados', 'dups', /^Buscar duplicados/)
     await tarea('nombres', 'tidy', /^Analizar mi Música/)
     await tarea('traerLista', 'requests', /^Elegir archivo|Pegar|textarea/i)
-    await tarea('pendrive', 'carry', /Elegí una playlist|^Elegí/)
+    await tarea('pendrive', 'carry', /^Una carpeta|^Una playlist/)
 
     // 4 bis: Traer una lista pegando texto, todo con teclado: pestaña o campo de texto, escribir, "Ver qué tengo"
     await inicio()
@@ -154,14 +154,14 @@ async function main() {
     out.traerListaPegando = traer
     await app.captura(path.join(salida, 'traer-lista-teclado.png'))
 
-    // 5 bis: Llevar la música: elegir la playlist con el teclado (flechas en el desplegable)
+    // 5 bis: Pendrive y celular: elegir la carpeta y una playlist con el teclado
     await inicio()
     await app.js(`document.querySelector('[data-page=carry]').click(); 0`); await espera(1000); await app.js(`document.activeElement?.blur(); 0`)
-    const sel = await tabHasta(app, (p) => p.tag === 'select', 40)
-    if (sel.llego) { await app.tecla('ArrowDown'); await espera(300) }
-    const elegida = await app.js<string>(`document.activeElement?.tagName === 'SELECT' ? document.activeElement.selectedOptions[0]?.textContent : ''`)
-    const dest = await tabHasta(app, (p) => /^Elegir la carpeta/.test(p.texto), 40)
-    out.pendriveTeclado = { tabsHastaLaLista: sel.tabs, playlistElegida: elegida, tabsHastaCarpeta: dest.tabs, llegoACarpeta: dest.llego, ...resumen([...sel.paradas, ...dest.paradas]) }
+    const dest = await tabHasta(app, (p) => /^Una carpeta/.test(p.texto), 60)
+    const sel = await tabHasta(app, (p) => /^Una playlist/.test(p.texto), 20)
+    if (sel.llego) { await app.tecla('Enter'); await espera(300); await app.tecla('Tab'); await app.tecla('Enter'); await espera(600) }
+    const elegida = await app.js<string>(`document.querySelector('.barra-elegidos b')?.textContent ?? ''`)
+    out.pendriveTeclado = { tabsHastaCarpeta: dest.tabs, llegoACarpeta: dest.llego, tabsHastaPlaylist: sel.tabs, elegida, ...resumen([...dest.paradas, ...sel.paradas]) }
 
     // Ctrl+K: cada pantalla por su nombre
     const ctrlK: { nombre: string; esperada: string; llego: string | null; ok: boolean }[] = []

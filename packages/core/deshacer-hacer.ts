@@ -32,7 +32,8 @@ export const archivosDe = (cosas: readonly Cosa[]) => new Set(cosas.filter((c) =
 /** `suma`: lo hecho de cada parte, sumado (un tema con datos y lugar cuenta dos veces), como lo dice el deshacer entero. */
 export interface Hecho extends HistoryUndoResult { parecidos?: number; suma: number }
 
-export async function hacer(db: Db, deps: HistoryDeps, cosas: readonly Cosa[], necesita: ReadonlyMap<string, readonly string[]>): Promise<Hecho> {
+/** `deAUno`: las que la persona eligió por su renglón (no una tanda ni un tipo entero): de la papelera, son «este lo quiero» (core/identidad/base.ts). */
+export async function hacer(db: Db, deps: HistoryDeps, cosas: readonly Cosa[], necesita: ReadonlyMap<string, readonly string[]>, deAUno?: ReadonlySet<string>): Promise<Hecho> {
   const out: Hecho = { done: 0, failed: [], suma: 0 }, volvieron: Cosa[] = [], falto = new Map<string, Cosa>()
   // de a tandas, de la más nueva a la más vieja (`cosas` ya viene así); las copias, de a una: su tanda puede tener otras cosas en el medio
   const lotes = new Map<string, Cosa[]>()
@@ -47,7 +48,7 @@ export async function hacer(db: Db, deps: HistoryDeps, cosas: readonly Cosa[], n
         out.failed.push({ rel: c.de, error: X.espera(base(traba.de)) })
       }
       if (!van.length) continue
-      const r = await deshacerLote(deps, van)
+      const r = await deshacerLote(db, deps, van, deAUno)
       out.failed.push(...r.failed)
       if (r.tapasSinCarpeta) out.tapasSinCarpeta = (out.tapasSinCarpeta ?? 0) + r.tapasSinCarpeta
       if (r.parecidos) out.parecidos = (out.parecidos ?? 0) + r.parecidos
@@ -77,7 +78,7 @@ function volvioLaCarpeta(db: Db, deps: HistoryDeps, volvieron: readonly Cosa[]) 
   }
 }
 
-async function deshacerLote(deps: HistoryDeps, l: Cosa[]): Promise<Omit<Hecho, 'suma'>> {
+async function deshacerLote(db: Db, deps: HistoryDeps, l: Cosa[], deAUno?: ReadonlySet<string>): Promise<Omit<Hecho, 'suma'>> {
   const lote = l[0].lote, ids = new Set(l.map((c) => c.id))
   switch (l[0].reg) {
     case 'j': {
@@ -88,7 +89,15 @@ async function deshacerLote(deps: HistoryDeps, l: Cosa[]): Promise<Omit<Hecho, '
       const r = await deps.organizer.undo(lote, ids)
       return { done: 0, failed: r.failed.map((f) => (r.tuyos?.includes(f.rel) ? { ...f, tuyo: true } : f)) }
     }
-    case 't': { const r = await deps.trash.restore(lote, l.map((c) => c.tema!)); return { done: 0, failed: r.failed.map((f) => ({ rel: f.rel, error: f.error })) } }
+    case 't': {
+      // elegir todos los renglones de la tanda es deshacerla entera
+      const { n } = db.prepare('SELECT COUNT(*) AS n FROM trash_log WHERE batch_id = ?').get(lote) as { n: number }, failed: Hecho['failed'] = []
+      const quiere = l.filter((c) => deAUno?.has(c.clave)), aMano = quiere.length < n ? quiere : []
+      for (const [cs, mano] of [[aMano, true], [l.filter((c) => !aMano.includes(c)), false]] as const) {
+        if (cs.length) failed.push(...(await deps.trash.restore(lote, cs.map((c) => c.tema!), mano)).failed.map((f) => ({ rel: f.rel, error: f.error })))
+      }
+      return { done: 0, failed }
+    }
     case 'r':
       try { deps.replacer.undo(l[0].id); return { done: 1, failed: [] } } catch (e) { return { done: 0, failed: [{ rel: l[0].de, error: (e as Error).message }] } }
     case 'z': return deps.archiveTrash!.undo(lote, [...new Set(l.map((c) => c.zip!))])

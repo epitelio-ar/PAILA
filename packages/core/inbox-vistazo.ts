@@ -63,6 +63,8 @@ export async function vistazo(b: Inbox, paths: string[], opts: { includeIgnored?
       const mia = b.canales(match.fileId), otra = otraMezcla(mia, canalesDe(m?.channels, null))
       item.looksBetter = otra || (mia.canales === 'mono' && m?.channels !== 1) ? null : b.better(item, match)
       if (otra) item.note ??= fraseMezcla(otra)
+      // le puede ganar a la emparejada, pero ya tenés otra que suena igual y a la que no le gana
+      if (item.looksBetter !== false) item.otra = (id?.iguales ?? []).map((x) => b.copia(x)).find((x) => x && !b.better(item, x)) ?? null
     }
     out.push(item)
   }

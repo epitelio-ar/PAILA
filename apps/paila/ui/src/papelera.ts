@@ -1,8 +1,8 @@
 // Cuánto ocupa la papelera de PAILA (pedido del autor, 24/10: que nadie junte GB sin darse cuenta). `usePapelera` lo pide al
 // núcleo (core/purge.ts `trashSummary`, por `window.paila.trashSummary()`) al abrir, cada minuto, al volver a la ventana y
 // cuando algo avisa que cambió (`papeleraCambio`). Trae el total, cuánto es de respaldos, de temas y de otros archivos, y `warn`
-// si pasa del tope (5 GB, o el 5 % del disco si es chico). Lo usan la barra lateral ("Papelera · 3,2 GB") y la tarjeta de
-// mantenimiento del Inicio; "Vaciar…" desde afuera: `pedirVaciar()` y abrir la pantalla Papelera (pide confirmar, como siempre).
+// si pasa del tope (5 GB, o el 5 % del disco si es chico). Lo usan la barra lateral ("Papelera · 3,2 GB"), Espacio y
+// «Cómo está tu colección».
 // `useLibrePapelera`: cuánto de eso se borra sin perder nada (E176), calculado una vez por cada estado de la papelera.
 import { useEffect, useState } from 'react'
 import type { TrashSummary } from '@paila/shared/types'
@@ -22,14 +22,8 @@ const T = textos({
 })
 
 const EVENTO = 'paila:papelera'
-/** Algo cambió la papelera (se mandó, restauró o vació algo): que la barra lateral y el Inicio se pongan al día. */
+/** Algo cambió la papelera (se mandó, restauró o vació algo): que la barra lateral y Espacio se pongan al día. */
 export const papeleraCambio = () => window.dispatchEvent(new Event(EVENTO))
-
-let vaciarAlAbrir = false
-/** "Vaciar…" desde afuera de la pantalla Papelera: al abrirla, aparece el panel de vaciar (que pide confirmar, como siempre). */
-export const pedirVaciar = () => { vaciarAlAbrir = true }
-/** Lo usa la pantalla Papelera al abrir: ¿la pidieron para vaciar? (una sola vez). */
-export const tomarPedidoVaciar = () => { const v = vaciarAlAbrir; vaciarAlAbrir = false; return v }
 
 /** El resumen de la papelera, al día. `dep`: algo que, al cambiar, lo vuelve a pedir (la pantalla abierta). */
 export function usePapelera(dep?: unknown): TrashSummary | null {
@@ -45,12 +39,12 @@ export function usePapelera(dep?: unknown): TrashSummary | null {
   return s
 }
 
-// una sola cuenta para todo el Inicio («Para hacer» y Espacio) mientras la papelera no cambie: con ~1.250 archivos tarda ~0,6 s
+// una sola cuenta para Espacio y «Cómo está tu colección» mientras la papelera no cambie: con ~1.250 archivos tarda ~0,6 s
 // (mide en el disco cada «otra copia», en el hilo de la papelera), así que no se repite en cada dibujo ni cada minuto
 let libre: { clave: string; r: Promise<LibrePapelera> } | null = null
 /**
  * Lo que se puede borrar de la papelera sin perder nada: lo que el panel de vaciar trae tildado (@paila/shared/papelera-vaciar.ts).
- * null = todavía no se sabe (o la papelera está vacía): mientras tanto, el Inicio dice cuánto ocupa y no promete lugar.
+ * null = todavía no se sabe (o la papelera está vacía): mientras tanto se dice cuánto ocupa y no promete lugar.
  */
 export function useLibrePapelera(s: TrashSummary | null): LibrePapelera | null {
   const clave = s && (s.bytes > 0 || s.files > 0) ? `${s.bytes}|${s.files}|${s.offline}` : null

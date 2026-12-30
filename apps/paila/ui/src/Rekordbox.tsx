@@ -145,7 +145,7 @@ export default function Rekordbox({ playlists, onPlaylistsChanged, onGo, onStage
       <h4>{T.h3}</h4>
       <TraerSection onPlaylistsChanged={onPlaylistsChanged} onGo={onGo} openXml={openXml} />
 
-      {/* la grilla tiene su pantalla en Herramientas (GrillaPagina.tsx): al fondo de esta quedaba escondida (el autor, 16/12) */}
+      {/* la grilla tiene su pantalla (GrillaPagina.tsx): al fondo de esta quedaba escondida (el autor, 16/12) */}
       <h4>{T.h5} <Info tip={TIPS.grilla} /></h4>
       <p className="small">{T.grillaAparte} <Boton size="sm" variant="ghost" onClick={() => onGo('grilla')}>{T.abrirGrilla}</Boton></p>
 

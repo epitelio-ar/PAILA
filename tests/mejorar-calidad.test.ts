@@ -170,12 +170,10 @@ describe('todo lo que hablaba de "D o F" sigue el ajuste', () => {
     expect(['B', 'C', 'D', 'F'].map((g) => bajaCalidad(g))).toEqual([false, false, true, true])
     expect(['B', 'C', 'D', 'F'].map((g) => bajaCalidad(g, 'C'))).toEqual([false, false, true, true]) // separar: en C separa igual (medido el 24/10)
   })
-  it('el Inicio: "Las peores" muestra las notas que entran, y un solo botón secundario mientras falte algo', () => {
-    const home = read('apps/paila/ui/src/Home.tsx')
-    expect(home).toContain('const malas = notasMalas(estado?.notaDesde ?? NOTA_DESDE_FABRICA)')
-    expect(home).not.toMatch(/<Nota grade="D" \/>|byGrade\.D/)
-    // mientras falte algo no hay botón secundario: ya está el «Seguir» del estado y el renglón Sonido (orden del Inicio, 14/12)
-    expect(home).toMatch(/\{total > 0 && !falta && <div className="heroe-botones">/)
+  it('«Cómo está tu colección», en Arreglar: "Las peores" muestra las notas que entran', () => {
+    const como = read('apps/paila/ui/src/ComoEsta.tsx')
+    expect(como).toContain('const malas = notasMalas(estado?.notaDesde ?? NOTA_DESDE_FABRICA)')
+    expect(como).not.toMatch(/<Nota grade="D" \/>|byGrade\.D/)
   })
   it('ningún texto de la interfaz dice "D o F" fijo', () => {
     const fijo = /D o F|D or F|nota D\/F/
@@ -211,11 +209,8 @@ describe('la pantalla', () => {
     expect(LUGAR.mejorar).toEqual({ es: 'Mejorar calidad', en: 'Improve quality' })
     expect(read('apps/paila/ui/src/Wishlist.tsx')).toContain('titulo: LUGAR.mejorar,')
   })
-  it('el botón del Inicio dice cuántos temas se pueden conseguir mejor, con el número del estado', () => {
-    const home = read('apps/paila/ui/src/Home.tsx')
-    expect(home).toContain("`${cant(k, 'tema se puede', 'temas se pueden')} conseguir mejor`")
-    expect(home).toContain('const mejorables = estado?.grupos.sonido.n ?? null')
-    expect(home).not.toContain('Limpiar: qué conviene conseguir')
+  it('el Inicio dice cuántos temas podrían sonar mejor, con el número del estado', () => {
+    expect(read('apps/paila/ui/src/InicioCera.tsx')).toContain('estado = useEstado(stats), mal = estado?.grupos.sonido.n ?? null')
   })
   it('ningún texto de PAILA ni de NAPIA nombra la lista vieja (los comentarios pueden)', () => {
     const viejo = /Faltan o suenan mal|Missing or (low quality|poor)/i

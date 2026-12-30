@@ -55,7 +55,7 @@ describe('la carpeta de la Bandeja deja de estar', () => {
     } finally { w.stop() }
     // y mientras tanto la pantalla no dice «No hay archivos nuevos en la carpeta» debajo del aviso: no se pudo mirar
     expect([sinNadaNuevo({ folder: bandeja, error: 'La carpeta de la Bandeja no está (¿el disco está desconectado?)' }, 0), sinNadaNuevo({ folder: bandeja, error: null }, 0), sinNadaNuevo({ folder: bandeja, error: null }, 2), sinNadaNuevo({ folder: null }, 0)]).toEqual([false, true, false, false])
-    expect(fs.readFileSync(path.join(__dirname, '..', 'apps/paila/ui/src/Inbox.tsx'), 'utf8')).toMatch(/\{sinNadaNuevo\(st, shown\.length \+ comparando\.length\) && <p className="muted">\{T\.sinArchivos\}<\/p>\}/)
+    expect(fs.readFileSync(path.join(__dirname, '..', 'apps/paila/ui/src/Inbox.tsx'), 'utf8')).toMatch(/const nada = sinNadaNuevo\(st, shown\.length \+ comparando\.length\)[\s\S]*\{nada && <PantallaVacia/)
   })
 })
 

@@ -11,7 +11,7 @@ import type { Membership, Playlists } from './playlists'
 import { inheritDj, returnDj } from './trash-dj'
 import type { TrashBatch, TrashResult } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
-import { devueltoAMano } from './identidad/base'
+import { anotarDevueltos, devueltoAMano, yaMirado } from './identidad/base'
 import { T as Q, faltaLaQueQueda, queFalta } from './la-que-queda'
 import type { Version } from './propuestas'
 
@@ -102,10 +102,12 @@ export class Trash {
 
   /**
    * Restaura una tanda entera (o solo `fileIds`): vuelve cada archivo a su lugar original y a sus playlists. Lo que se borró para
-   * siempre (se vació la papelera) no vuelve: se cuenta en `borrados`, aparte de las fallas.
+   * siempre (se vació la papelera) no vuelve: se cuenta en `borrados`, aparte de las fallas. `aMano`: los eligió de a uno («este lo quiero»),
+   * no es arrepentirse del Aplicar; el Historial pasa siempre la lista, así que lo dice él (core/deshacer-hacer.ts).
    */
-  async restore(batchId: number, fileIds?: number[]): Promise<TrashResult> {
+  async restore(batchId: number, fileIds?: number[], aMano = !!fileIds): Promise<TrashResult> {
     const res: TrashResult = { batchId, moved: 0, failed: [] }
+    anotarDevueltos(this.db)
     const rows = this.db.prepare(
       `SELECT t.id, t.file_id AS fileId, f.root_id AS rootId, t.orig_rel AS origRel, t.trash_rel AS trashRel, t.moves, t.purged_at AS purgedAt
        FROM trash_log t JOIN files f ON f.id = t.file_id WHERE t.batch_id = ? AND t.restored_at IS NULL AND ${enPaila('f.root_id')}`,
@@ -123,8 +125,9 @@ export class Trash {
     // lo que vuelve deja vacía la carpeta de la tanda en la papelera: se saca (core/restos.ts)
     const r = await runMovesAsync(this.db, steps, { rootPath: this.rootPath, annotate: (s) => logRestore(this.db, this.playlists, s.data),
       after: (s) => { const root = this.rootPath(s.rootId!); if (root) podarPapelera(root, path.posix.dirname(s.src)) } })
-    // devuelto a mano, archivo por archivo: «este lo quiero». Deshacer la tanda entera (sin `fileIds`) no dice eso (core/identidad/base.ts)
-    if (fileIds) devueltoAMano(this.db, r.done.map((s) => s.data.logId))
+    // devuelto a mano, archivo por archivo: «este lo quiero». Deshacer la tanda entera no dice eso (core/identidad/base.ts)
+    if (aMano) devueltoAMano(this.db, r.done.map((s) => s.data.logId))
+    yaMirado(this.db)
     res.moved = r.done.length
     res.failed.push(...r.failed.map((x) => ({ fileId: x.step.fileId!, rel: x.step.dst!, error: x.error })))
     return res

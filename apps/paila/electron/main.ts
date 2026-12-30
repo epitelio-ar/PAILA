@@ -71,6 +71,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'paila', privileges: { standard:
 
 // Para desarrollo: PAILA_USER_DATA usa otra carpeta de datos (PAILA_PRUEBA la pone sola: electron/prueba.ts); PAILA_SNAPSHOT=archivo.png abre la ventana oculta, guarda una captura, muestra los mensajes de la interfaz en consola y cierra.
 if (process.env.PAILA_USER_DATA) app.setPath('userData', process.env.PAILA_USER_DATA)
+if (process.env.PAILA_MUSICA) app.setPath('music', path.join(process.env.PAILA_MUSICA, 'Music')) // con música inventada: la carpeta Música y los discos de esa carpeta (ipc/primera.ts), nunca los de verdad
 // Versión portable (PAILA-portable.exe): los datos van en una carpeta al lado del programa, así viajan con el SSD o el pendrive.
 else if (process.env.PORTABLE_EXECUTABLE_DIR) app.setPath('userData', path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'PAILA-datos'))
 const snapshot = process.env.PAILA_SNAPSHOT
@@ -166,7 +167,7 @@ function createWindow() {
  */
 async function analyze({ solo = true }: { solo?: boolean } = {}) {
   if (solo && vigiaSolo && !vigiaSolo.prendido()) { vigiaSolo.mirar(); return }
-  // mientras se calcula la grilla o se separa una voz el análisis espera (lo vuelve a pedir ipc/dj.ts al terminar); abierta solo para mirar
+  // mientras se analiza la grilla o se separa una voz el análisis espera (lo vuelve a pedir ipc/dj.ts al terminar); abierta solo para mirar
   // (PAILA_SOLO_LECTURA, capturas y pruebas con una copia de la base) no se pone a escuchar la Música de nadie
   // `pool` armado = ya hay un análisis corriendo o esperando a que PAILA termine de cambiar archivos (Library.analyze)
   if (!ffmpeg || lib.status.running || gridEngine?.active || separando.activo || soloLectura() || pool) return

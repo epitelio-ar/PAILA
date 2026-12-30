@@ -9,14 +9,15 @@ import { TAG_FIELDS } from './tagio'
 import { textos } from '@paila/shared/idioma'
 import type { TidyReview } from '@paila/shared/types'
 
-export type Origen = 'mano' | 'internet' | 'oficial' | 'generos' | 'reglas'
-const NIVEL: Record<Origen, number> = { mano: 1, internet: 2, oficial: 2, generos: 2, reglas: 3 }
+export type Origen = 'mano' | 'internet' | 'oficial' | 'generos' | 'copia' | 'reglas'
+const NIVEL: Record<Origen, number> = { mano: 1, internet: 2, oficial: 2, generos: 2, copia: 2, reglas: 3 }
 
 const T = textos({
   mano: { es: 'lo pusiste a mano', en: 'you set it by hand' },
   internet: { es: 'lo puso la búsqueda en internet', en: 'the internet lookup set it' },
   oficial: { es: 'lo puso Nombres y tags (nombres oficiales)', en: 'Names and tags set it (official names)' },
   generos: { es: 'lo puso Géneros', en: 'Genres set it' },
+  copia: { es: 'lo tomó de la copia que se fue', en: 'it came from the copy that went away' },
   reglas: { es: 'lo puso Nombres y tags', en: 'Names and tags set it' },
   motivo: {
     es: (quien: string, valor: string | null) => `Ya tiene un valor y ${quien}${valor ? ` ("${valor}")` : ''}: ¿cambiarlo?`,

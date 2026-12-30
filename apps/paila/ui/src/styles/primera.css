@@ -1,0 +1,92 @@
+/* La primera pantalla (Wizard*.tsx): la promesa a la izquierda, lo que hay que hacer a la derecha. Y la tarjeta del Inicio con las carpetas
+   separadas (InicioRecien.tsx). */
+.primera { height: 100%; display: grid; grid-template-columns: minmax(300px, 38%) 1fr; background: var(--fondo); }
+.primera p, .primera ul, .primera ol { margin: 0; }
+.primera-promesa { display: flex; flex-direction: column; justify-content: safe center; gap: 22px; padding: 24px 9%; min-width: 0; overflow: auto; background: var(--panel); border-right: 1px solid var(--borde); }
+.primera-promesa img { width: 138px; flex: none; transform: rotate(-4deg); filter: drop-shadow(5px 5px 0 #000); }
+.primera-promesa .titulo { font-size: clamp(40px, 4.6vw, 68px); line-height: 1.06; }
+.primera-promesa .titulo .acento { display: block; }
+.primera-frase { max-width: 330px; font-size: 17px; line-height: 1.5; color: var(--texto-suave); }
+.primera-tarea { display: flex; min-width: 0; min-height: 0; overflow: auto; padding: 24px 8% 24px 7%; }
+.primera-hoja { margin: auto 0; width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 14px; }
+.primera-hoja h1 { margin: 0; font-size: clamp(28px, 3.1vw, 42px); line-height: 1.12; }
+.primera .bajada { font-size: 16px; line-height: 1.45; color: var(--texto-suave); }
+.primera .bajada b { color: var(--texto); }
+.primera .link { font-size: 14px; }
+.primera .aviso { margin: 0; }
+.primera-nota { font-size: 14px; color: var(--texto-suave); }
+.primera-busca { display: flex; flex-direction: column; gap: 14px; }
+.primera-hoja > .btn { align-self: flex-start; }
+
+.box.lugar { display: flex; align-items: center; gap: 14px; width: 100%; margin: 0; padding: 12px 16px; color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.box.lugar:hover:not(:disabled) { background: var(--encima); }
+.box.lugar.on, [data-estilo="historieta"] .box.lugar.on { border-color: var(--acento); background: linear-gradient(var(--acento-suave), var(--acento-suave)), var(--superficie); }
+.box.lugar:has(input:focus-visible), .box.lugar:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; }
+.lugar input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--acento); }
+.lugar input:focus-visible { outline: none; }
+.lugar > svg { flex: none; color: var(--acento); }
+.lugar b { display: block; font-size: 17px; line-height: 1.3; }
+.lugar small { display: block; font-size: 13px; color: var(--texto-suave); }
+.lugar-que { flex: 1; min-width: 0; }
+.lugar-que > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lugar-cuanto { flex: none; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.primera-fila { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin-top: 2px; }
+.primera-fila .btn { max-width: 100%; white-space: normal; }
+.primera-fila .primera-nota { flex: 1 1 220px; }
+.puertas { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px dashed var(--borde-fuerte); }
+.puertas button { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 6px; background: none; color: var(--texto); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.puertas button:hover { background: var(--encima); }
+.puertas button:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+.puertas svg { flex: none; color: var(--texto-suave); }
+
+.primera-pasos { display: flex; flex-direction: column; gap: 10px; padding: 0; list-style: none; counter-reset: paso; font-size: 16px; line-height: 1.45; }
+.primera-pasos li { display: flex; gap: 12px; align-items: flex-start; counter-increment: paso; }
+.primera-pasos li::before { content: counter(paso); flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-top: -2px; border-radius: 50%; background: var(--superficie-3); font: 400 17px var(--font-titulo); }
+
+.primera-cifra b { font: 400 clamp(52px, 6.4vw, 88px)/1 var(--font-titulo); color: var(--acento); font-variant-numeric: tabular-nums; }
+.hallazgos { padding: 0; list-style: none; }
+.hallazgos li { display: flex; gap: 12px; align-items: baseline; padding: 7px 0; border-bottom: 1px dashed var(--borde); font-size: 16px; }
+.hallazgos b { flex: none; min-width: 64px; text-align: right; font: 400 22px var(--font-titulo); color: var(--crema); font-variant-numeric: tabular-nums; }
+
+/* historieta: el foco de luz. Liso: la trama va solo en el costado (tests/trama-solo-costado.test.ts) */
+[data-estilo="historieta"] .primera { background: var(--fondo); }
+[data-estilo="historieta"] .primera-promesa { border-right: 2.5px solid var(--tinta); background: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--acento) 13%, transparent), transparent 60%), var(--fondo); }
+
+/* una notebook con la escala de Windows en 125 %: que entre todo sin bajar */
+@media (max-height: 700px) {
+  .primera-promesa { gap: 14px; padding-block: 16px; }
+  .primera-promesa img { width: 96px; }
+  .primera-frase { font-size: 15px; }
+  .primera-tarea { padding-block: 14px; }
+  .primera-hoja { gap: 9px; }
+  .primera .bajada { font-size: 15px; }
+  .box.lugar { padding: 7px 14px; }
+  .lugar b { font-size: 15.5px; }
+  .primera-fila .btn.big { padding: 8px 20px; }
+  .puertas { padding-top: 6px; gap: 0; }
+  .puertas button { padding: 4px 8px; font-size: 14px; }
+  .hallazgos li { padding: 4px 0; font-size: 15px; }
+}
+
+/* cabina: se lee de lejos y se toca fácil */
+[data-cabina] :is(.primera-frase, .primera .bajada, .primera-pasos, .hallazgos li) { font-size: 17px; }
+[data-cabina] :is(.primera .link, .primera-nota, .lugar small) { font-size: 15.5px; }
+[data-cabina] .lugar b { font-size: 18px; }
+[data-cabina] .lugar input { width: 24px; height: 24px; }
+[data-cabina] .puertas button { padding-block: 6px; font-size: 16.5px; }
+
+/* ---------- Inicio: cómo separó PAILA las carpetas ---------- */
+.recien { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; padding: 10px 16px; }
+.recien-arriba { display: flex; align-items: center; gap: 16px; }
+.recien-arriba > .recien-tipos { flex: 1; min-width: 0; }
+.recien-arriba > .btn { flex: none; }
+.recien .row { margin: 0; }
+.recien-tipos { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 18px; }
+.recien-tipos span { display: inline-flex; align-items: center; gap: 7px; }
+.recien-tipos i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.recien-tipos b { font-variant-numeric: tabular-nums; }
+.recien-duda { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 8px 0; border-block: 1px dashed var(--borde); }
+.recien-duda > span:first-child { flex: 1 1 320px; min-width: 0; }
+.recien-duda small { display: block; color: var(--texto-suave); }
+.recien-pie { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 18px; }

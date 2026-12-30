@@ -244,7 +244,7 @@ describe('Arreglar nombres: títulos que repiten el artista y títulos cortados 
   const to = (end: string, field: string) => tidy(lib.db).changes.find((c) => c.rel.endsWith(end) && c.field === field)?.to
   beforeAll(async () => {
     dir = tmp('tidy30')
-    // los dos de Llevar la música (docs/archivo/pruebas/2026-10-20-llevar.md): el título del tag repite el artista
+    // los dos de Pendrive y celular (docs/archivo/pruebas/2026-10-20-llevar.md): el título del tag repite el artista
     tone('Cambalache/Chaka Khan/Chaka Khan - Chaka Khan - Like Sugar.mp3', { artist: 'Chaka Khan', title: 'Chaka Khan - Like Sugar' })
     tone('pop/The Weekend - The Weekend - Blinding Lights.mp3', { artist: 'The Weekend', title: 'The Weekend - Blinding Lights' })
     // tag viejo cortado en 30 letras, con el título entero en el nombre del archivo (La Renga, Arreglar nombres del 20/10)

@@ -57,8 +57,9 @@ export function PreguntaCarpetas({ regla, hoy, onElegir, onEditor, onVolver }: {
       <div className="ord-opciones">{ARMADAS.map((a) => <Opcion key={a.k} k={a.k} nombre={a.nombre()} dice={a.dice()} tildes={tildes} hoy={!!hoy && esForma(hoy, a.k)} regla={regla} onElegir={onElegir} />)}</div>
       <div className="ord-panel">
         <h4>{T.enLosNombres}</h4>
-        <Casilla checked={tildes.numero} onChange={(v) => setTildes({ ...tildes, numero: v })} label={T.conNumero} detail={tildes.numero ? '01 - Final' : 'Final'} /> {/* idioma-ok: un nombre de archivo de ejemplo */}
-        <Casilla checked={tildes.anio} onChange={(v) => setTildes({ ...tildes, anio: v })} label={T.conAnio} detail={tildes.anio ? '2000 - La Esquina del Infinito' : 'La Esquina del Infinito'} /> {/* idioma-ok: un disco de ejemplo */}
+        {/* el ejemplo es de lo que pone la casilla: destildada decía «Final», sin el número del que hablaba */}
+        <Casilla checked={tildes.numero} onChange={(v) => setTildes({ ...tildes, numero: v })} label={T.conNumero} detail="01 - Final" /> {/* idioma-ok: un nombre de archivo de ejemplo */}
+        <Casilla checked={tildes.anio} onChange={(v) => setTildes({ ...tildes, anio: v })} label={T.conAnio} detail="2000 - La Esquina del Infinito" /> {/* idioma-ok: un disco de ejemplo */}
       </div>
       <div className="actionrow">
         <Boton variant="ghost" onClick={onEditor}>{T.armarLaMia}</Boton>

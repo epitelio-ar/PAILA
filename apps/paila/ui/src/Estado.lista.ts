@@ -1,10 +1,11 @@
-// Lo que el Inicio y las pestañas dicen del estado de la colección (core/estado.ts; MASTERPLAN-5, 2.3 y etapa 1): un renglón por
+// Lo que «Cómo está tu colección» y las pestañas dicen del estado de la colección (core/estado.ts; MASTERPLAN-5, 2.3 y etapa 1): un renglón por
 // parte con su número de verdad, cuál sigue y qué conviene antes de Organizar. Solo decide qué decir (se prueba sin pantalla:
 // tests/estado-inicio.test.ts); lo dibuja Estado.tsx. Reemplaza a los "Primeros pasos" con marcas (02/11).
 import { cant, num, textos } from '@paila/shared/idioma'
 import { GRUPOS_ESTADO, KINDS, type EstadoColeccion, type GrupoEstado } from '@paila/shared/types'
 import type { PageKey } from './nav'
 import type { AvanceAnalisis } from './avanceAnalisis'
+import type { Partes } from '@paila/shared/arreglar-partes'
 import { comoEsta, type LibrePapelera } from '@paila/shared/papelera-vaciar'
 
 const T = textos({
@@ -52,6 +53,11 @@ const T = textos({
   carNombre: { es: (k: number) => `${cant(k, 'tema cambiaría', 'temas cambiarían')} de nombre`, en: (k: number) => `${cant(k, 'track would', 'tracks would')} get a new name` },
   // las mismas palabras que el aviso de la pantalla Carpetas
   carChocan: { es: (k: number) => `${cant(k, 'tema choca', 'temas chocan')} con otro`, en: (k: number) => `${cant(k, 'track clashes', 'tracks clash')} with another` },
+  // en Arreglar, los mismos tres números que sus puertas
+  carLlego: { es: (k: number) => `${cant(k, 'recién llegado', 'recién llegados')} para guardar`, en: (k: number) => `${cant(k, 'new arrival', 'new arrivals')} to put away` },
+  carFuera: { es: (k: number) => `${cant(k, 'tema', 'temas')} para mover`, en: (k: number) => `${cant(k, 'track', 'tracks')} to move` },
+  carEsperan: { es: (k: number) => cant(k, 'espera', 'esperan'), en: (k: number) => `${num(k)} waiting` },
+  carLetras: { es: (k: number) => `${num(k)} con otras mayúsculas o acentos`, en: (k: number) => `${num(k)} with different capitals or accents` },
   carOk: { es: 'todo en su lugar', en: 'everything in place' },
   carNoTocar: { es: 'elegiste no tocarlas', en: 'you chose not to touch them' },
   sonN: { es: (k: number) => cant(k, 'tema suena peor de lo que podría', 'temas suenan peor de lo que podrían'), en: (k: number) => cant(k, 'track sounds worse than it could', 'tracks sound worse than they could') },
@@ -164,7 +170,7 @@ export function renglones(e: EstadoColeccion, t: Trabajando = {}): Renglon[] {
 }
 
 /**
- * El Inicio muestra «Nombres oficiales» y «Nombres» en un solo renglón, «Nombres y tags», con los dos números adentro: los dos
+ * Se muestran «Nombres oficiales» y «Nombres» en un solo renglón, «Nombres y tags», con los dos números adentro: los dos
  * abrían la misma pantalla y parecían dos tareas (pasada de diseño 13/12, P3). Las pestañas siguen contando las dos partes.
  * `tambien`: la otra parte que va en el renglón (para abrir sus temas y marcar «toca»).
  */
@@ -178,11 +184,16 @@ export function juntarNombres(r: Renglon[]): (Renglon & { tambien?: ClaveEstado 
   return r.filter((x) => x !== a).map((x) => (x === b ? junto : x))
 }
 
+/** El renglón «Carpetas» con la cuenta de las puertas de Arreglar (shared/arreglar-partes.ts): un mismo dato, un mismo número. */
+export function conPartes<R extends Renglon>(rs: R[], p: Partes | null | undefined, enDiscos = 0): R[] {
+  if (!p) return rs
+  const fuera = p.carpetas.aplica.length, llego = p.llego.aplica.length, esperan = p.carpetas.n + p.llego.n - fuera - llego + enDiscos, letras = p.carpetas.letras.length
+  const texto = [llego ? T.carLlego(llego) : '', fuera ? T.carFuera(fuera) : '', esperan ? T.carEsperan(esperan) : '', letras ? T.carLetras(letras) : ''].filter(Boolean).join(T.y)
+  return rs.map((r) => (r.clave === 'carpetas' && r.como !== 'espera' && texto ? { ...r, texto, como: fuera + llego + esperan > 0 ? 'falta' as const : 'hecho' as const } : r))
+}
+
 /** «Está todo al día»: nada para hacer y nada contándose ni andando (si no, sería un «listo» con trabajo pendiente). */
 export const alDia = (r: Renglon[]) => r.every((x) => x.como === 'hecho' || (x.clave === 'escuchar' && x.como !== 'espera'))
-
-/** Lo que sigue: la primera parte con algo para hacer (escuchar no: PAILA lo hace sola). Null = todo al día. */
-export const siguiente = (r: Renglon[]) => r.find((x) => x.clave !== 'escuchar' && x.como === 'falta') ?? null
 
 /** Las partes hechas (para las pestañas): 0 de verdad, no "esperando". */
 export const hechos = (r: Renglon[]) => new Set(r.filter((x) => x.como === 'hecho').map((x) => x.clave))

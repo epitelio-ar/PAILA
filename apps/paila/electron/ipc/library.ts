@@ -10,8 +10,10 @@ import { DJ_TOOLS_OFFERED, DJ_TOOLS_SETTING, LEGACY_USE_PROFILE, USE_PROFILE_ASK
 import { djSignals } from '@paila/core/djsignals'
 import { collectionStats } from '@paila/core/colstats'
 import { albumQueue, noSuenan } from '@paila/core/playerqueue'
+import { sumaTemas } from '@paila/core/suma-temas'
 import { recentAlbums } from '@paila/core/inicio'
 import { analyzeFolder } from '@paila/core/collections'
+import { dudasAlMirar } from '@paila/core/carpetas-recien'
 import { vinylOf } from '@paila/core/tidy'
 import { artistCountry, countryName } from '@paila/core/artistcountry'
 import { OnlineCache } from '@paila/core/online/http'
@@ -56,7 +58,7 @@ export function registerLibrary(c: Ctx) {
     const [res, label] = await Promise.all([analyzeFolder(p), labelOf(p)])
     const inside = (r: string) => { const x = path.relative(path.resolve(p), path.resolve(r)); return !!x && !x.startsWith('..') && !path.isAbsolute(x) }
     const joins = lib.roots().filter((r) => r.available && inside(r.path)).map((r) => r.path)
-    return { path: p, volumeLabel: label, volumeSerial: serialOf(p), ...res, joins }
+    return { path: p, volumeLabel: label, volumeSerial: serialOf(p), ...res, dudas: dudasAlMirar(lib, p, res.dudas), joins }
   })
   pedido('addRoot', (_e, p: string, rules: { rel: string; kind: CollectionKind }[]) => {
     if (fueraDeLaPrueba(process.env.PAILA_PRUEBA, p)) throw new Error(T.soloPrueba)
@@ -72,6 +74,7 @@ export function registerLibrary(c: Ctx) {
   })
   pedido('table:query', (_e, q: TableQuery, from: number) => c.table.query(q, from))
   pedido('table:rows', (_e, ids: number[]) => c.table.rows(ids))
+  pedido('temas:suma', (_e, ids: number[]) => sumaTemas(lib.db, ids))
   pedido('table:discos', () => c.table.discos())
   pedido('table:artistas', () => c.table.artistas())
   pedido('table:pagina', (_e, p: PedidoPagina) => c.table.pagina(p))

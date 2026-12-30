@@ -36,7 +36,7 @@ const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 export const PANTALLAS = [
   'home', 'library', 'playlists', 'escuchando', 'requests', 'folderpl',
   'ordenar', 'dups', 'tidy', 'generos', 'albums', 'organize', 'sonido', 'wishlist', 'inbox', 'volumen', 'silencios', 'carry',
-  'rekordbox', 'setbuilder', 'separar', 'tracklist', 'stats', 'space', 'comprimidos', 'history', 'trash', 'settings', 'ficha',
+  'rekordbox', 'setbuilder', 'separar', 'tracklist', 'stats', 'space', 'comprimidos', 'servidor', 'history', 'trash', 'settings', 'ficha',
 ] as const
 /** Cuántas secciones plegables y pestañas de adentro se abren por pantalla, como mucho (para que el recorrido no se haga eterno). */
 const TOPE_ABRIBLES = 12

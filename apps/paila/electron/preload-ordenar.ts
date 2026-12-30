@@ -5,6 +5,8 @@ import type { OrdenarApi } from '@paila/shared/types'
 export const ordenarPreload = (ipc: IpcRenderer): OrdenarApi => ({
   revision: () => ipc.invoke('ordenar:leer'),
   armarRevision: () => ipc.invoke('ordenar:armar'),
+  arreglar: (armar) => ipc.invoke('arreglar:leer', armar),
+  listasDeMusica: () => ipc.invoke('arreglar:listas'),
   tildarRevision: (claves, on) => ipc.invoke('ordenar:tildar', claves, on),
   decidirRevision: (clave, eleccion) => ipc.invoke('ordenar:decidir', clave, eleccion),
   carpetasRevision: (o) => ipc.invoke('ordenar:carpetas', o),

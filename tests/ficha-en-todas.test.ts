@@ -14,8 +14,16 @@ const MUESTRA_TEMAS = /\.rel\b|\bfileId\b|\btrackId\b/
 
 /** Las que nombran temas sin mostrarlos como tema de tu Música, o que ya abren la ficha a su manera. */
 const SIN_TEMA_FICHA: Record<string, string> = {
+  'Arreglar.tsx': 'los números y las puertas: cada tema se ve adentro de una',
+  'ArreglarLista.tsx': 'cada tema es la Fila de OrdenarGrupos.tsx, que abre la ficha',
+  'ArreglarPropuesta.tsx': 'tres ejemplos de cómo quedan: la lista está adentro de la puerta',
+  'ArreglarPuerta.tsx': 'arma la pantalla: los temas están en ArreglarLista.tsx y OrdenarDecidir.tsx',
   'AlbumsCovers.tsx': 'discos con su tapa, no temas sueltos',
-  'Carry.tsx': 'solo el texto de "rutas relativas"',
+  'UsarEnOtro.tsx': 'solo el texto de "rutas relativas"',
+  'Inbox.tsx': 'arma la pantalla: los temas están en BandejaFilas.tsx y BandejaMismo.tsx, que abren la ficha del tuyo',
+  'BandejaDisco.tsx': 'lo mismo: sus filas son las de BandejaFilas.tsx',
+  'BandejaNuevos.tsx': 'lo que llegó todavía no es un tema tuyo; la ficha del tuyo se abre desde BandejaFilas.tsx',
+  'BandejaResto.tsx': 'lo mismo: sus filas son las de BandejaFilas.tsx',
   'Cleanup.tsx': 'la papelera: lo que está ahí no está en tu Música (se restaura primero)',
   'AlCostado.tsx': 'es el panel donde vive la ficha',
   'AplicarAntes.tsx': 'sus filas, tema por tema, están en ChangesFila.tsx, que abre la ficha; lo demás son archivos sueltos, no temas',
@@ -35,7 +43,8 @@ const SIN_TEMA_FICHA: Record<string, string> = {
   'Rekordbox.tsx': 'la lista de lo que no se pudo exportar, al terminar',
   'Replace.tsx': 'la ventana de reemplazar un tema: se abre desde su ficha',
   'Sidebar.tsx': 'soltar temas en una playlist de la barra',
-  'Wizard.tsx': 'carpetas de la primera vez',
+  'InicioRecien.tsx': 'carpetas, no temas: cómo quedaron separadas la primera vez',
+  'WizardRevision.tsx': 'carpetas: qué es cada una',
 }
 
 describe('la ficha desde cualquier pantalla', () => {
@@ -52,9 +61,9 @@ describe('la ficha desde cualquier pantalla', () => {
   })
 
   it('las pantallas de la tarea abren la ficha: Duplicados, Ordenar, Sonido, Faltan, Bandeja, Historial, Cambios pendientes y más', () => {
-    for (const f of ['Duplicates.tsx', 'OrdenarDecidir.tsx', 'OrdenarGrupos.tsx', 'Sonido.tsx', 'WantedList.tsx', 'Inbox.tsx', 'History.tsx', 'ChangesFila.tsx',
+    for (const f of ['Duplicates.tsx', 'OrdenarDecidir.tsx', 'OrdenarGrupos.tsx', 'Sonido.tsx', 'WantedList.tsx', 'BandejaFilas.tsx', 'BandejaMismo.tsx', 'CopiasMejores.tsx', 'History.tsx', 'ChangesFila.tsx',
       'Organize.tsx', 'Tidy.tsx', 'TidyMano.tsx', 'DiscoAnioPista.tsx', 'Genres.tsx', 'Silencios.tsx', 'SetBuilder.tsx', 'SepararVoz.tsx', 'Tracklist.tsx', 'Requests.tsx', 'TraerRekordbox.tsx',
-      'PlaylistTools.tsx', 'CarryPhone.tsx', 'Estado.tsx', 'AlbumsGain.tsx']) {
+      'PlaylistTools.tsx', 'CopiaOpciones.tsx', 'Estado.tsx', 'AlbumsGain.tsx']) {
       expect(/<TemaFicha\b/.test(leer(f)), f).toBe(true)
     }
   })
@@ -62,14 +71,14 @@ describe('la ficha desde cualquier pantalla', () => {
   it('un clic en TemaFicha pide la ficha, y App.tsx la abre al costado sin cambiar de pantalla', () => {
     const ficha = leer('ficha.tsx'), app = leer('App.tsx')
     expect(ficha).toMatch(/onClick=\{\(e\) => \{ e\.stopPropagation\(\); abrirFicha\(id\) \}\}/)
-    expect(app).toMatch(/useAbrirFicha\(verFicha\)/)
+    expect(app).toMatch(/useAbrirFicha\(sel\.mirar\)/)
     // abrir la ficha elige el tema y no toca la pantalla (setPage): seguís donde estabas
-    const ver = /const verFicha = \(id: number\) => \{([^}]*)\}/.exec(app)?.[1] ?? ''
+    const ver = /const mirar = useCallback\(\(id: number\) => \{([^}]*)\}/.exec(leer('hooks/useSelection.ts'))?.[1] ?? ''
     expect(ver).toContain('setSelected(id)')
     expect(ver).not.toContain('setPage')
     // y el panel de la ficha se muestra en cualquier pantalla (no solo en la biblioteca), salvo la ficha grande y Escuchando
     expect(app).toMatch(/\{alCostado && <AlCostado tema=\{selectedTrack\}/)
-    expect(leer('AlCostado.tsx')).toMatch(/if \(cuantos > 1\)[^]*if \(!tema\) return null[^]*<Detail t=\{tema\}/)
+    expect(leer('AlCostado.tsx')).toMatch(/if \(cuantos\)[^]*if \(!tema\) return null[^]*<Detail t=\{tema\}/)
     expect(app).toContain("const alCostado = page !== 'ficha' && page !== 'escuchando'")
   })
 })

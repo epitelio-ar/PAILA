@@ -44,7 +44,15 @@ export interface EstadoNapia {
 
 export interface EjemploSonido { key: string; fileId: number | null; artist: string; title: string; grade: string | null; frase: string }
 /** Lo que llegó a la Bandeja, en una frase. */
-export interface LlegadaSonido { path: string; name: string; decision: string; frase: string; artist: string | null; title: string | null; /** Las copias mejores: el tema tuyo que reemplazan. */ fileId?: number; rel?: string }
+export interface LlegadaSonido { path: string; name: string; decision: string; frase: string; artist: string | null; title: string | null; /** Las copias mejores: el tema tuyo que reemplazan. */ fileId?: number; rel?: string; /** No se pudo cambiar la última vez: el motivo está en `frase`, y no va tildada hasta que la vuelvas a tildar. */ fallo?: boolean }
+
+/** Las copias mejores que llegaron, ya sumadas a lo que vas a aplicar: la misma lista en la Bandeja y en Sonido. */
+export interface MejoresLlegadas {
+  /** Las tildadas (las que se cambian) y las que destildaste o no se pudieron aplicar. */
+  enLista: number; apagadas: number
+  /** Una por tema tuyo; `decision`: 'reemplazar' (tildada) o 'apagado'. */
+  mejores: LlegadaSonido[]
+}
 
 export interface ResumenSonido {
   /** Temas tuyos que suenan peor de lo que podrían (sin los reemplazados, los ignorados ni los que ya llegaron). */
@@ -58,10 +66,9 @@ export interface ResumenSonido {
     enLista: number
     /** De esas, las que destildaste o no se pudieron aplicar. */
     apagadas: number
-    /** Temas que no tenías (van a tu Música con "Pasar a tu Música"). */
+    /** Temas que no tenías, los mismos que cuenta la Bandeja (D231), y los archivos que pasa el botón: sin los que hoy ya tenés con el mismo nombre (en la Bandeja vienen sin tildar). */
     nuevos: number
-    /** Cuántos trae esa ventana: los nuevos y los que vienen con su disco (el disco no se parte). El número del botón de la Bandeja. */
-    pasan?: number
+    rutas: string[]
     /** Lo que no sirvió o hay que mirar a mano. */
     otros: LlegadaSonido[]
     /** Cuántos son en total (`otros` trae los primeros 12 para mostrar). */
@@ -86,6 +93,11 @@ export type QueMandar = 'calidad' | 'faltan' | 'calidadAfuera'
 
 export interface SonidoApi {
   sonidoResumen(): Promise<ResumenSonido>
+  /** Solo las copias mejores (la Bandeja), y tildar o destildar algunas. */
+  mejoresLlegadas(): Promise<MejoresLlegadas>
+  tildarMejores(fileIds: number[], on: boolean): Promise<MejoresLlegadas>
+  /** La dirección para escuchar un archivo que llegó a la Bandeja (el tuyo: `audioUrl`). */
+  escucharLlegada(path: string): Promise<string>
   napiaEstado(): Promise<EstadoNapia | null>
   /** Avisa cada vez que cambia lo que dice NAPIA (cada 3 s mientras baja). */
   onNapiaEstado(cb: (e: EstadoNapia | null) => void): () => void

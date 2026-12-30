@@ -27,7 +27,7 @@ import { useFalta } from './hooks/useFalta'
 const OCULTO = 'paila.deshacer-oculto'
 
 const VER = 'paila:ver-cambios'
-/** Abre la ventana de Aplicar desde otra pantalla (el "Revisar" de Para hacer, en el Inicio). */
+/** Abre la ventana de Aplicar desde otra pantalla. */
 export const verCambios = () => window.dispatchEvent(new Event(VER))
 
 /** Cuándo fue, corto: "hoy a las 10:42", "ayer a las 18:05" o "el 22/10 a las 09:30" (en inglés, "yesterday at 6:05 PM"). */
@@ -59,7 +59,7 @@ export const ofrecerDeshacer = (e: HistoryEntry | null, oculto: string | null, e
  */
 export const fallasDeLoUltimo = (e: HistoryEntry | null, limpio: number | null, malos: number): number => (e?.kind === 'aplicar' && e.id !== limpio ? malos : 0)
 
-export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar = false, sinPropone = false, hayBoton = false, onApply, onDiscard, onUndo, onOrdenar }: {
+export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar = false, sinPropone = false, onApply, onDiscard, onUndo, onOrdenar }: {
   pending: PendingChange[]; ultimo: HistoryEntry | null; analyzing: boolean
   /** En Arreglar no se nombra lo que Ordenar propone: ya está a la vista ahí. */
   sinPropone?: boolean
@@ -67,8 +67,6 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
   enOrdenar?: boolean
   /** Ir a «Ordenar todo», a revisar lo que PAILA armó sola. */
   onOrdenar?: () => void
-  /** La pantalla ya tiene su botón «Revisar y aplicar N» (el pie de Arreglar): la tira no lo repite. */
-  hayBoton?: boolean
   /** Siempre con los números de lo que se aplica o se descarta: nunca se pide «todo» (sin números es todo lo que haya en la base). */
   onApply: (vistos: Visto[], opts?: ApplyOptions) => Promise<ApplyResult | string>; onDiscard: (vistos: Visto[]) => void; onUndo: (e: HistoryEntry) => Promise<HistoryUndoResult | string>
 }) {
@@ -113,13 +111,13 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
 
   const abrir = (que: 'cambios' | 'recibo', grupo: string | null = null) => { setMarca(null); setError(null); setVista({ ...VISTA_CERRADA, grupo }); setAbierta(que) }
   const olvidar = () => { if (recibo || job?.failed) void window.paila.dismissJob('apply') }
-  // al cerrar, el foco vuelve a la tira (o al pie de Arreglar): el botón que abrió la ventana puede ya no estar
+  // al cerrar, el foco vuelve a la tira : el botón que abrió la ventana puede ya no estar
   const alCerrar = useRef(false)
   const cerrar = () => { if (momento === 'listo') olvidar(); alCerrar.current = true; setMarca(null); setAbierta(null) }
   useEffect(() => {
     if (abierta || !alCerrar.current) return
     alCerrar.current = false
-    if (!document.activeElement || document.activeElement === document.body) document.querySelector<HTMLElement>('.tira-cambios .tira-boton, .columna-pie .btn')?.focus()
+    if (!document.activeElement || document.activeElement === document.body) document.querySelector<HTMLElement>('.tira-cambios .tira-boton')?.focus()
   }, [abierta])
   useEffect(() => { const f = () => abrir(job?.running ? 'recibo' : 'cambios'); window.addEventListener(VER, f); return () => window.removeEventListener(VER, f) }, [job?.running])
   // se sacó todo de la lista: no queda nada para mirar
@@ -198,7 +196,7 @@ export default function ChangesBar({ pending: all, ultimo, analyzing, enOrdenar 
   return (
     <>
       <TiraCambios va={corre ? { hechos, total, pct, cancelando: !!mio?.cancelling } : null} recibo={recibo} cambios={mandado ? 0 : cuenta.cambios} temas={cuenta.temas} otros={cuenta.otros} malos={malos.length} sinTildar={sinTildar.length}
-        hayBoton={hayBoton} ultimo={suelto && ultimo ? { que: ultimo.summary, cuando: cuando(ultimo.at), onOcultar: () => hide(claveDe(ultimo)) } : null} deshacer={botonDeshacer} problema={abierta ? null : problema} dice={res ? T.seDeshizoCorto : undefined} onAbrir={abrir} />
+        ultimo={suelto && ultimo ? { que: ultimo.summary, cuando: cuando(ultimo.at), onOcultar: () => hide(claveDe(ultimo)) } : null} deshacer={botonDeshacer} problema={abierta ? null : problema} dice={res ? T.seDeshizoCorto : undefined} onAbrir={abrir} />
       {abierta && (
         <AplicarVentana momento={momento} titulo={titulo} debajo={debajo} pct={momento === 'durante' ? pct : undefined} onCerrar={cerrar}
           sello={momento === 'listo' && todoBien ? T.aplicado : undefined} anuncio={momento === 'durante' ? (mio?.cancelling ? T.cancelando : pct >= 25 ? T.porcentaje(Math.floor(pct / 25) * 25) : '') : ''}>

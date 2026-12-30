@@ -15,8 +15,6 @@ export interface TiraCambiosProps {
   va: { hechos: number; total: number; pct: number; cancelando: boolean } | null
   recibo: ReciboAplicar | null
   cambios: number; temas: number; otros: number; malos: number; sinTildar: number
-  /** Ya hay un botón para aplicarlos en la pantalla (el pie de Arreglar): acá no se repite. */
-  hayBoton: boolean
   /** «Lo último: …» con su Deshacer, si no hay nada más importante para decir. */
   ultimo: { que: string; cuando: string; onOcultar: () => void } | null
   /** El botón Deshacer de lo último. */
@@ -30,12 +28,12 @@ export interface TiraCambiosProps {
 }
 
 /** Qué se dice y qué se abre: la regla sola, para probarla sin pantalla. */
-export function queDice(p: Pick<TiraCambiosProps, 'va' | 'recibo' | 'cambios' | 'temas' | 'otros' | 'malos' | 'sinTildar' | 'hayBoton'>): { icon: IconName; texto: string; tip: string; abre: ['recibo' | 'cambios', string?]; tono?: 'aviso' | 'bien' | 'aplicar'; /** Con qué empieza `texto`: es lo que queda cuando comparte la tira con un trabajo en una ventana angosta. */ corto?: string } | null {
+export function queDice(p: Pick<TiraCambiosProps, 'va' | 'recibo' | 'cambios' | 'temas' | 'otros' | 'malos' | 'sinTildar'>): { icon: IconName; texto: string; tip: string; abre: ['recibo' | 'cambios', string?]; tono?: 'aviso' | 'bien' | 'aplicar'; /** Con qué empieza `texto`: es lo que queda cuando comparte la tira con un trabajo en una ventana angosta. */ corto?: string } | null {
   const { va, recibo, cambios, malos, sinTildar } = p
   if (va) return { icon: 'wrench', texto: va.cancelando ? T.cancelando : T.aplicando(va.hechos, va.total), tip: T.verComoVa, abre: ['recibo'] }
   // con cambios nuevos para aplicar, lo que terminó queda adentro de la ventana y el lugar es de ellos
   if (recibo && !cambios) return { icon: algoMal(recibo) ? 'alert' : recibo.cancelado ? 'info' : 'check', texto: (recibo.cancelado ? T.cancelado : T.listo)(recibo.aplicados, recibo.pedidos), tip: `${resumenDe(recibo)}\n${T.verQuePaso}`, abre: ['recibo'], tono: algoMal(recibo) ? 'aviso' : recibo.cancelado ? undefined : 'bien' }
-  if (cambios && !p.hayBoton) return { icon: malos ? 'alert' : 'check', texto: T.para(cambios), corto: T.paraCorto(cambios), tip: [T.enTemas(p.temas, p.otros), malos ? `${T.quedanMal(malos)}.` : '', T.revisar].filter(Boolean).join('\n'), abre: ['cambios'], tono: malos ? 'aviso' : 'aplicar' }
+  if (cambios) return { icon: malos ? 'alert' : 'check', texto: T.para(cambios), corto: T.paraCorto(cambios), tip: [T.enTemas(p.temas, p.otros), malos ? `${T.quedanMal(malos)}.` : '', T.revisar].filter(Boolean).join('\n'), abre: ['cambios'], tono: malos ? 'aviso' : 'aplicar' }
   if (malos) return { icon: 'alert', texto: T.quedanMal(malos), tip: T.verPorQue, abre: ['cambios', 'malos'], tono: 'aviso' }
   if (sinTildar && !cambios) return { icon: 'info', texto: T.sueltos(sinTildar), tip: `${T.quedanSinTildar(sinTildar)}. ${B.sinTildarTip}`, abre: ['cambios', 'sinTildar'] }
   return null

@@ -135,8 +135,8 @@ export const H = textos({
     en: (name: string) => `«${name}» was replaced with a better version on its own (Inbox, automatic mode)`,
   },
   todos: {
-    es: (n: number) => `Se reemplazaron ${temas(n)} por versiones mejores (Bandeja, «Reemplazar todos»)`,
-    en: (n: number) => `Replaced ${temas(n)} with better versions (Inbox, «Replace all»)`,
+    es: (n: number) => `Se ${n === 1 ? 'reemplazó' : 'reemplazaron'} ${temas(n)} con lo que llegó a la Bandeja`,
+    en: (n: number) => `Replaced ${temas(n)} with what arrived in the Inbox`,
   },
   reemplazo: { es: (name: string, by: string | null) => `Se reemplazó «${name}» por ${by == null ? 'otra versión' : `«${by}»`}`, en: (name: string, by: string | null) => `Replaced «${name}» with ${by == null ? 'another version' : `«${by}»`}` },
   paso: { es: (name: string, from: string, to: string) => `Se pasó «${name}» de ${from} a ${to}`, en: (name: string, from: string, to: string) => `Converted «${name}» from ${from} to ${to}` },

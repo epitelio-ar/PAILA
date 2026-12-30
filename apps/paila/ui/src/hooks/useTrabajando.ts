@@ -1,5 +1,5 @@
 // Lo que PAILA está haciendo ahora y cambia algún renglón del estado de la colección: el análisis (el mismo avance de la tira de arriba) y
-// los trabajos en curso. Lo usan el Inicio (Estado.tsx) y la columna de Arreglar, así los dos dicen lo mismo (Estado.lista.ts).
+// los trabajos en curso. Lo usa Estado.tsx (Estado.lista.ts).
 import { textos } from '@paila/shared/idioma'
 import type { ScanStatus } from '@paila/shared/types'
 import type { Trabajando } from '../Estado.lista'

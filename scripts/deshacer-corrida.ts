@@ -14,6 +14,7 @@
 //
 //   node scripts/run-ts.mjs scripts/deshacer-corrida.ts prueba --datos <carpeta>
 //   node scripts/run-ts.mjs scripts/deshacer-corrida.ts aplicar|cadena|volver|comparar --datos <carpeta> [--original <Música>]
+import { resumenMudanza } from '@paila/shared/mudanza'
 import crypto from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -108,8 +109,7 @@ async function aplicar() {
   c.changes.stageMany(toProposals(ch.filter((x) => temas.has(x.id))))
   est.tandas.nombres = (await aplicarYa(s, 'nombres'))!
   // 3. mover: los de los nombres y más, hasta ~300 temas, sin los que chocan
-  const plan = c.organizer.plan(reglaElegida(lib.db), true), choca = new Set((plan.clashes ?? []).map((x) => x.fileId))
-  const libres = plan.moves.filter((m) => !choca.has(m.fileId))
+  const libres = resumenMudanza(c.organizer.plan(reglaElegida(lib.db), true)).van // ni lo que espera por ellos
   const otros = new Set(mezcla(libres.map((m) => m.fileId).filter((id) => !temas.has(id)), 'mov').slice(0, Math.max(0, 300 - temas.size)))
   const mover = libres.filter((m) => temas.has(m.fileId) || otros.has(m.fileId))
   proponerMover(lib.db, mover)

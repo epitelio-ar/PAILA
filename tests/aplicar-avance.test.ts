@@ -129,7 +129,7 @@ describe('la cuenta del avance', () => {
 
 describe('la tira de arriba, mientras aplica', () => {
   it('el avance se lee, y tocarla abre cómo va: el botón envuelve al progreso, nunca al revés (lo de adentro no se lee)', () => {
-    const html = renderToStaticMarkup(createElement(TiraCambios, { va: { hechos: 7, total: 12, pct: 58, cancelando: false }, recibo: null, cambios: 0, temas: 0, otros: 0, malos: 0, sinTildar: 0, hayBoton: false, ultimo: null, deshacer: null, problema: null, onAbrir: () => {} }))
+    const html = renderToStaticMarkup(createElement(TiraCambios, { va: { hechos: 7, total: 12, pct: 58, cancelando: false }, recibo: null, cambios: 0, temas: 0, otros: 0, malos: 0, sinTildar: 0, ultimo: null, deshacer: null, problema: null, onAbrir: () => {} }))
     const progreso = /<(\w+)[^>]*role="progressbar"[^>]*aria-valuenow="58"[^>]*>.*?<\/\1>/.exec(html)?.[0]
     expect(progreso).toContain('Aplicando: 7 de 12')
     expect(progreso).not.toContain('<button')

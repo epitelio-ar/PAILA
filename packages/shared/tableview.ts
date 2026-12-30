@@ -31,6 +31,8 @@ export interface TableFilter {
   /** Palabras de la búsqueda (todas tienen que estar). */
   words: string[]
   kind: CollectionKind | 'todo'
+  /** Varias colecciones a la vez, en vez de `kind`. */
+  clases?: readonly CollectionKind[]
   /** Filtro de problema (PROBLEM_TESTS), o null. */
   test: ((t: Track) => boolean) | null
   /** Posición de cada tema en la playlist abierta (null = no hay playlist abierta: se filtra por colección). */
@@ -39,7 +41,7 @@ export interface TableFilter {
 
 export function filterTracks(tracks: Track[], f: TableFilter): Track[] {
   return tracks.filter((t) => {
-    if (f.inPl) { if (!f.inPl.has(t.id)) return false } else if (f.kind !== 'todo' && t.kind !== f.kind) return false
+    if (f.inPl) { if (!f.inPl.has(t.id)) return false } else if (f.clases ? !f.clases.includes(t.kind) : f.kind !== 'todo' && t.kind !== f.kind) return false
     if (f.test && !f.test(t)) return false
     if (!f.words.length) return true
     const hay = haystack(t)
@@ -89,6 +91,8 @@ function sortPairs(list: Track[], vals: (string | number)[], dir: 1 | -1): Track
 /** Lo que muestra la tabla: colección, problema, búsqueda, playlist abierta y orden. */
 export interface TableQuery {
   kind: CollectionKind | 'todo'
+  /** Varias colecciones a la vez, en vez de `kind` (elegir temas en Grilla o en Pendrive y celular). */
+  clases?: readonly CollectionKind[]
   problem: ProblemKey | null
   /** El texto buscado, tal como se escribió. */
   query: string
@@ -115,7 +119,7 @@ export function queryTracks(tracks: Track[], q: TableQuery, sort = true): Track[
   const prob = q.problem ? problemTest(q.problem, q.desde) : null
   const conNota = notas.length ? (t: Track) => (!prob || prob(t)) && notas.includes(t.grade ?? '') : prob
   const test = delDisco || ex.artista != null ? (t: Track) => exacto(t) && (!conNota || conNota(t)) : conNota
-  const list = filterTracks(tracks, { words, kind: q.kind, test, inPl })
+  const list = filterTracks(tracks, { words, kind: q.kind, clases: q.clases, test, inPl })
   if (!sort) return list
   if (inPl && q.sort.key === 'order') return list.sort((a, b) => (inPl.get(a.id)! - inPl.get(b.id)!) * q.sort.dir)
   const value = q.sort.key === 'order' ? SORT_VALUES.artist : SORT_VALUES[q.sort.key]

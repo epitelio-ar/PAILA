@@ -8,12 +8,14 @@ import { liberarLugar } from './lugar'
 import { enPaila, type Db } from './db'
 import { runMovesAsync, type RunOpts } from './ops/run'
 import type { Step } from './ops/types'
-import { isPlaceholder, isSite } from './names'
+import { isPlaceholder, isSite, loose } from './names'
 import { temasBorrados } from './borrados'
-import type { OrganizeBatch, OrganizeOptions, OrganizePlan, OrganizeResult } from '@paila/shared/types'
+import type { OrganizeBatch, OrganizeOptions, OrganizePlan, OrganizeResult, PlannedMove } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'; import { generoPrincipal } from '@paila/shared/generos'
-import { extrasFor } from './organizer-extras'
+import { extrasFor, lyricsFor } from './organizer-extras'
 import { prepararTemas } from './organizer-preparar'
+import { esperas } from './organizer-espera'
+import { sinPisar } from './heredar'
 import { ejemplosDe } from './organizer-ejemplos'
 import { inRekordbox } from './rbmoving'
 import { anioDe, carpetaSegura, numeroDe, firstOfList } from './organizer-names'
@@ -160,10 +162,10 @@ export class Organizer {
     const taken = new Set(rows.map((r) => `${r.rootId}|${r.rel.toLowerCase()}`)) // destinos ocupados (por otro tema o por el mismo)
     const planned = new Set<string>()
     // quién va a cada destino: para avisar antes con quién choca un "(2)" (casi siempre es el mismo tema repetido)
-    const plannedFrom = new Map<string, string>()
+    const plannedFrom = new Map<string, { t: TagRow; m: PlannedMove }>()
     const sameName = new Map<string, TagRow[]>() // destino sin "(2)" → los temas que van ahí
     const busy = (key: string, self: string) => (taken.has(key) && key !== self) || planned.has(key)
-    const { suelto, lugar } = p.con(opts, this.rootPath)
+    const { suelto, lugar, pide, juntos } = p.con(opts, this.rootPath), porLugar = new Map(rows.map((r) => [`${r.rootId}|${r.rel.toLowerCase()}`, r.id]))
     for (const t of rows) {
       // un set o un enganchado largo no tiene "Artista - Título": no se le arma carpeta (va a la colección "Sets y en vivo")
       const set = sets.get(t.id)
@@ -191,10 +193,18 @@ export class Organizer {
       }
       if (to === t.rel) { plan.alreadyOk++; continue }
       planned.add(key)
-      plannedFrom.set(key, t.rel)
+      const otro = plannedFrom.get(baseKey), m: PlannedMove = { fileId: t.id, rootId: t.rootId, from: t.rel, to }
+      plan.moves.push(m)
       // un choque cuenta solo si se va a mover (el que ya quedó en su "(2)" la vez anterior no es un choque nuevo)
-      if (k > 1) { plan.conflicts++; plan.clashes!.push({ fileId: t.id, from: t.rel, to, with: plannedFrom.get(baseKey) ?? base }) }
-      plan.moves.push({ fileId: t.id, rootId: t.rootId, from: t.rel, to })
+      if (k > 1) {
+        plan.conflicts++
+        // el lugar sin «(2)» es del que está con más temas de su disco: por orden de carpeta lo ocupaba la copia de «Celular» (prueba con personas, 29/12)
+        const cambia = k === 2 && !!otro && juntos(t) > juntos(otro.t) && otro.t.rel !== to
+        if (cambia) { m.to = base; otro.m.to = to; plannedFrom.set(baseKey, { t, m }); plannedFrom.set(key, otro) }
+        const [sale, queda] = cambia ? [otro.t, t] : [t, otro?.t]
+        plan.clashes!.push({ fileId: sale.id, from: sale.rel, to, with: queda?.rel ?? base, conId: queda?.id ?? porLugar.get(baseKey) ?? null })
+      }
+      if (!plannedFrom.has(key)) plannedFrom.set(key, { t, m })
       const van = sameName.get(baseKey); if (van) van.push(t); else sameName.set(baseKey, [t])
     }
     // tres temas o más que irían al mismo nombre no son un duplicado: son tags rotos (un disco entero con artista "AL046" y título
@@ -211,10 +221,13 @@ export class Organizer {
       plan.conflicts -= plan.clashes!.length - quedan.length; plan.clashes = quedan
     }
     plan.extras = extrasFor(this.db, this.rootPath, plan.moves, rows)
-    return { ...plan, inRekordbox: inRekordbox(this.db, plan.moves.map((m) => m.fileId)) }
+    const esperan = esperas(this.db, plan, rows, { artista: (t) => loose(folderArtistOf(t)), pide: (t) => pide(t, !t.album), suelto }, !!futuro)
+    return { ...plan, ...(esperan ? { esperan } : {}), inRekordbox: inRekordbox(this.db, plan.moves.map((m) => m.fileId)) }
   }
 
   /** Unos pocos temas de ejemplo para cada forma, sin armar el plan (core/organizer-ejemplos.ts). */
+  /** Las letras (.lrc) de esos temas, con su lugar nuevo, sin pisar la que ya esté ahí. */
+  letras(moves: PlannedMove[]) { return sinPisar(this.rootPath, lyricsFor(this.rootPath, moves)) }
   ejemplos(opciones: OrganizeOptions[], quietos?: ReadonlySet<number>, fuera?: ReadonlySet<number>) { return ejemplosDe(this.db, this.rootPath, opciones, quietos, fuera) }
 
   /**

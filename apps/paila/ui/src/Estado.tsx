@@ -1,16 +1,18 @@
-// La tarjeta del Inicio con el estado de la colección (MASTERPLAN-5, 2.3 y etapa 1): cómo está tu música, contado de la música
-// (no de marcas), con un solo botón para lo que sigue. "Ver cuáles" abre los temas de cada parte y deja marcar "Dejar como está".
+// «Cómo está tu colección», adentro de Arreglar (ComoEsta.tsx; hasta el 29/12, en el Inicio): cómo está tu música, contado de la música
+// (no de marcas). Lo que conviene hacer lo propone Arreglar: acá no hay otro botón que diga por dónde seguir.
+// "Ver cuáles" abre los temas de cada parte y deja marcar "Dejar como está".
 // Qué dice cada renglón: Estado.lista.ts. Reemplaza a los "Primeros pasos" (02/11). Desde el 12/12 es el único lugar que dice qué
 // anda mal (D190): cada renglón se abre y muestra sus problemas (ProblemCenter.tsx, antes una pantalla aparte), y «Duplicados»
 // cuenta también la colección «Para revisar» con el mismo número que la barra. Al final, «Espacio» (D191): un dato, no un pendiente.
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { LibraryStats } from '@paila/shared/tableview'
 import { Boton, Caja, Info } from '@paila/diseno'
 import { cant, num, textos } from '@paila/shared/idioma'
 import type { EstadoColeccion, GrupoEstado, ScanStatus } from '@paila/shared/types'
 import { Icon } from './icons'
 import type { PageKey } from './nav'
-import { alDia, juntarNombres, renglones, renglonEspacio, siguiente, type ClaveEstado, type Renglon } from './Estado.lista'
+import type { Partes } from '@paila/shared/arreglar-partes'
+import { alDia, conPartes, juntarNombres, renglones, renglonEspacio, type ClaveEstado, type Renglon } from './Estado.lista'
 import Problemas, { problemasDe, type FilaInicio } from './ProblemCenter'
 import type { ProblemKey } from './problems'
 import { espacioEn } from './Space'
@@ -26,7 +28,6 @@ import { pedirTapas, pestanaDe } from './albumsPestana'
 const T = textos({
   titulo: { es: 'Cómo está tu colección', en: 'How your collection is doing' },
   sub: { es: 'Contado de tu música: si deshacés algo, el número vuelve. Hecho es 0.', en: 'Counted from your music: if you undo something, the number comes back. Done means 0.' },
-  seguir: { es: (x: string) => `Seguir: ${x}`, en: (x: string) => `Next: ${x}` },
   alDia: { es: 'Está todo al día.', en: 'Everything is up to date.' },
   verCuales: { es: 'Ver cuáles', en: 'See which' },
   ocultar: { es: 'Ocultar', en: 'Hide' },
@@ -40,11 +41,6 @@ const T = textos({
   ocultarDejados: { es: 'Ocultar los dejados', en: 'Hide the ones left' },
   volverUno: { es: 'Volver a contarlo', en: 'Count it again' },
   volverUnoTip: { es: 'Vuelve a aparecer en esta parte (y en «Ordenar todo», si le falta algo). No cambia nada en el archivo.', en: 'It shows up again in this part (and in "Organize everything", if something is missing). Nothing changes in the file.' },
-  nuevos: {
-    es: (k: number) => `${k === 1 ? 'Llegó 1 tema nuevo' : `Llegaron ${num(k)} temas nuevos`} desde la última vez que ordenaste.`,
-    en: (k: number) => `${k === 1 ? '1 new track arrived' : `${num(k)} new tracks arrived`} since you last organized.`,
-  },
-  ordenarlos: { es: (k: number): string => (k === 1 ? 'Ordenarlo' : 'Ordenarlos'), en: (k: number): string => (k === 1 ? 'Organize it' : 'Organize them') },
   hayMas: { es: (k: number) => `y ${num(k)} más`, en: (k: number) => `and ${num(k)} more` },
   sonidoNota: {
     es: 'El número de arriba es lo que conviene conseguir mejor (lo mismo que dice «Mejorar calidad»). Acá abajo está todo lo que PAILA notó al escuchar: un tema puede estar en más de un grupo, y algunos grupos son solo para saber.',
@@ -95,33 +91,28 @@ function Cuales({ e, grupo }: { e: EstadoColeccion; grupo: GrupoEstado }) {
   )
 }
 
-/** Pedir desde afuera que se abra un renglón (el botón «Ver los problemas» del Inicio). */
-export interface AbrirFila { fila: FilaInicio; at: number }
-
 interface Props {
   e: EstadoColeccion; stats: LibraryStats; onGo: (p: PageKey) => void
   /** Ver en Tu música los temas de un problema. */
   onProblem: (k: ProblemKey) => void
   /** Abrir la colección «Para revisar» de Tu música. */
   onRevisar: () => void
-  abrir?: AbrirFila | null
   /** Lo que muestra la tira de arriba: con el análisis andando, «Análisis» dice por dónde va (no «listo»). */
   scan?: ScanStatus | null
+  /** Las partes de Arreglar: «Carpetas» dice los mismos números que las puertas. */
+  partes?: Partes | null
+  /** Los temas que esperan porque su disco se muda entero. */
+  enDiscos?: number
 }
 
-export default function Estado({ e, stats, onGo, onProblem, onRevisar, abrir, scan }: Props) {
+export default function Estado({ e, stats, onGo, onProblem, onRevisar, scan, partes, enDiscos }: Props) {
   const { djTools } = useProfile()
   const [abierto, setAbierto] = useState<FilaInicio | null>(null)
-  useEffect(() => { if (abrir) setAbierto(abrir.fila) }, [abrir])
   const trabajando = useTrabajando(scan)
-  const todas = renglones(e, trabajando)
-  const sig0 = siguiente(todas)
-  // en el Inicio, «Nombres oficiales» y «Nombres» van juntos (P3): «Seguir» y la marca de lo que toca apuntan al renglón junto
-  const lista = juntarNombres(todas)
-  const sig = sig0 && (lista.find((x) => x.clave === sig0.clave || x.tambien === sig0.clave) ?? sig0)
+  const lista = conPartes(juntarNombres(renglones(e, trabajando)), partes, enDiscos) // «Nombres oficiales» y «Nombres» van juntos (P3)
   // Espacio: las mismas cuentas que su pantalla y que la Papelera (no es un grupo del estado: no hay nada que «dejar como está»)
   const pap = usePapelera(e.total)
-  const libre = useLibrePapelera(pap) // la misma cuenta que «Para hacer» (una sola vez por estado de la papelera)
+  const libre = useLibrePapelera(pap) // la misma cuenta que Espacio (una sola vez por estado de la papelera)
   const esp = renglonEspacio(e.wav, pap ? pap.bytes : null, bytes, libre)
   const revisar = stats.counts.revisar?.n ?? 0
   // «Tapas» abre Discos y tapas en la pestaña de las tapas (no en «Discos completos»)
@@ -142,7 +133,7 @@ export default function Estado({ e, stats, onGo, onProblem, onRevisar, abrir, sc
     </li>
   )
   const fila = (r: Renglon & { tambien?: ClaveEstado }) => (
-    <li key={r.clave} data-fila={r.clave} className={`${r.como === 'hecho' ? 'hecho' : ''}${r === sig ? ' toca' : ''}`}>
+    <li key={r.clave} data-fila={r.clave} className={r.como === 'hecho' ? 'hecho' : ''}>
       <button className="pasos-fila" onClick={() => ir(r)}>
         <span className="pasos-n num">{r.como === 'hecho' ? <Icon name="check" size={13} /> : r.como === 'espera' ? '…' : '•'}</span>
         <b>{r.titulo}</b><span className="muted small">{r.texto}</span>
@@ -151,31 +142,23 @@ export default function Estado({ e, stats, onGo, onProblem, onRevisar, abrir, sc
     </li>
   )
   return (
-    <Caja className="pasos estado" head={<>
-      <span className="rotulo">{T.titulo} <Info tip={T.sub} /></span>
-      {/* el paso que sigue va arriba: al pie de la lista no se veía sin bajar en una notebook (recorrido del 11/12) */}
-      {sig && <span className="push-right"><Boton size="sm" onClick={() => ir(sig)}>{T.seguir(sig.titulo)}</Boton></span>}
-    </>}>
-      {/* lo que llegó (Bandeja, NAPIA, carpetas copiadas) desde la última vez que ordenaste: el mismo número que dice Ordenar (M11) */}
-      {(e.nuevos ?? 0) > 0 && (
-        <div className="estado-nuevos"><span>{T.nuevos(e.nuevos ?? 0)}</span><button className="link small" onClick={() => onGo('ordenar')}>{T.ordenarlos(e.nuevos ?? 0)}</button></div>
-      )}
+    <Caja className="pasos estado" head={<span className="rotulo">{T.titulo} <Info tip={T.sub} /></span>}>
       <ul className="pasos-lista">
         {lista.map((r) => [fila(r), adentro(r.clave, r.lista, r.tambien)])}
-        {/* Espacio: un dato, no un pendiente (no cambia «Seguir» ni «Está todo al día») */}
+        {/* Espacio: un dato, no un pendiente (no cambia «Está todo al día») */}
         <li data-fila="espacio" className="dato">
           <button className="pasos-fila" onClick={() => { if (e.wav.count) espacioEn('ahorro'); onGo('space') }}>
             <span className="pasos-n num"><Icon name="pie" size={12} /></span>
             <b>{esp.titulo}</b><span className="muted small">{esp.texto}</span>
           </button>
           <Info tip={T.espacioTip} />
-          {/* la papelera vive acá (P4): «Para hacer» la repite solo si ya es mucho */}
+          {/* la papelera vive acá (P4) y arriba de Espacio */}
           {(pap?.bytes ?? 0) > 0 && <button className="link small" onClick={() => onGo('trash')}>{T.verPapelera}</button>}
           {seAbre('espacio', false) && boton('espacio')}
         </li>
         {adentro('espacio', false)}
       </ul>
-      {!sig && alDia(lista) && <div className="estado-pie"><span className="muted">{T.alDia}</span></div>}
+      {alDia(lista) && <div className="estado-pie"><span className="muted">{T.alDia}</span></div>}
     </Caja>
   )
 }

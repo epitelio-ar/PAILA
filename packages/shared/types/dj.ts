@@ -55,12 +55,12 @@ export interface DjExportResult {
   /** Engine DJ: las bibliotecas nuevas que se armaron (la de un disco que todavía no tenía la suya). */
   created?: string[]
 }
-/** Cómo se calcula la grilla: con la placa de video (Beat This!), con el procesador (Beat This!, más lento) o rápido (degara). */
+/** Cómo se analiza la grilla: con la placa de video (Beat This!), con el procesador (Beat This!, más lento) o rápido (degara). */
 export interface GridEngineInfo { beatThis: boolean; gpu: string | null; missing: string | null; modelsDir: string | null; secondsPerTrack: number }
 /** `setsOut`: cuántos Sets (mixes enteros) quedan afuera de la pasada de toda la Música. */
 export interface GridPlan { tracks: number; already: number; seconds: number; engine: 'gpu' | 'cpu' | 'degara'; setsOut?: number }
 /**
- * De qué temas se calcula la grilla: una playlist (su número), la colección Música, toda la Música (null) o unos temas sueltos sin
+ * De qué temas se analiza la grilla: una playlist (su número), la colección Música, toda la Música (null) o unos temas sueltos sin
  * armar playlist (un tema desde su ficha, un disco o lo seleccionado en Tu música; nota del autor en la 1.1.0, 14/12). `nombre`
  * es lo que se ve: «Migajas», «el disco Fuerza natural», «5 temas elegidos».
  */
@@ -94,7 +94,7 @@ export interface SoundStyleInfo { ready: boolean; missing: string | null; toDown
 export interface GrillaVista {
   grilla: { metodo: GridMethod; variable: boolean; bpm: number; hecha: string | null; tramos: { start: number; bpm: number; beat: number }[]; eleccion?: EleccionGrilla } | null
   cues: { t: number; fin: number | null; nombre: string; color: string | null; tipo: DjCue['kind']; fuente: DjCue['source'] }[]
-  /** Sin grilla y tan corto que no se le puede calcular (core/gridrun.ts). */
+  /** Sin grilla y tan corto que no se le puede analizar (core/gridrun.ts). */
   corto?: boolean
 }
 /**

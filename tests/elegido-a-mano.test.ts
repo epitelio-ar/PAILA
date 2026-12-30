@@ -46,7 +46,7 @@ const elegidos = (x: Base) => lista(x).filter((c) => !c.sola).map((c) => `${c.fi
 const solas = (x: Base) => lista(x).filter((c) => c.sola).map((c) => `${c.field}:${c.fileId}`).sort()
 /** Lo que hace Ordenar al entrar, sin los nombres: los repetidos comprobados, las carpetas y la limpieza del final. */
 const entrarAOrdenar = (x: Base, plan?: OrganizePlan) => { armarRepetidos(x.db); cerrarArmado({ db: x.db, organizer: null as never }, plan) }
-const plan = (moves: { fileId: number; from: string; to: string }[]): OrganizePlan => ({ moves: moves.map((m) => ({ ...m, rootId: 1 })), clashes: [], extras: [] } as unknown as OrganizePlan)
+const plan = (moves: { fileId: number; from: string; to: string }[]): OrganizePlan => ({ moves: moves.map((m) => ({ ...m, rootId: 1 })), clashes: [], skipped: [], extras: [] } as unknown as OrganizePlan)
 
 /** Dos pares de repetidos comprobados, guardados como los deja la búsqueda de Duplicados. */
 function conRepetidos(): Base & { copias: number[] } {
@@ -318,7 +318,6 @@ describe('la página de Ordenar y las barras cuentan lo mismo', () => {
     expect(o).toContain("(rev.internet.buscando ? T.proponePorAhora(propone) : T.propone(propone)) + (elegidos > 0 ? T.masElegidos(elegidos) : '')")
     expect(o).toContain('T.aplicar(rev.listos)')
     // y las barras siguen contando así (si cambian, la página tiene que cambiar con ellas)
-    expect(ui('ColumnaArreglar.tsx')).toContain('const propone = pending.filter((c) => c.sola && !c.error).length')
     expect(ui('ChangesBar.tsx')).toContain('const propone = enOrdenar || sinPropone ? [] : sinError.filter((p) => p.sola)')
   })
 })

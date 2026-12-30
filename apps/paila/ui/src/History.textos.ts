@@ -1,5 +1,5 @@
 // Los textos de la pantalla Historial (History.tsx), en castellano y en inglés (ver @paila/shared/idioma).
-import { textos, cant } from '@paila/shared/idioma'
+import { cant, num, textos } from '@paila/shared/idioma'
 
 export const T = textos({
   k_tags: { es: "Tags y nombres", en: "Tags and names" },
@@ -88,6 +88,11 @@ export const T = textos({
   nadaTodavia: { es: 'Todavía no hiciste cambios en archivos con PAILA. Cuando apliques cambios de tags, organices carpetas, mandes algo a la papelera o reemplaces un tema, va a aparecer acá.', en: 'You have not made any changes to files with PAILA yet. When you apply tag changes, organize folders, send something to the trash or replace a track, it will show up here.' },
   cargando: { es: 'Cargando…', en: 'Loading…' },
   deshechoPil: { es: 'deshecho', en: 'undone' },
+  deshechoSello: { es: 'Deshecho', en: 'Undone' },
+  cuentan: {
+    es: (k: number, d: number): string => `${k === 1 ? '1 tanda' : `${num(k)} tandas`}${d ? ` (${d === 1 ? '1 deshecha' : `${num(d)} deshechas`})` : ''}. Una tanda es todo lo que se aplicó junto; si tuvo de varias cosas, está en varias pestañas.`,
+    en: (k: number, d: number): string => `${k === 1 ? '1 batch' : `${num(k)} batches`}${d ? ` (${num(d)} undone)` : ''}. A batch is everything applied together; if it had several kinds of changes, it's in several tabs.`,
+  },
   deshechoTip: { es: 'Esta tanda ya se deshizo: los archivos volvieron a como estaban', en: 'This batch was already undone: the files went back to how they were' },
   deshechoMenosTip: { es: 'Esta tanda ya se deshizo: volvió todo menos lo que se borró para siempre', en: 'This batch was already undone: everything came back except what was deleted for good' },
   ocultar: { es: 'Ocultar detalle', en: 'Hide details' },

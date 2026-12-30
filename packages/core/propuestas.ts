@@ -186,6 +186,11 @@ export function sacarPropuestas(db: Db, que: { ids?: number[]; fileIds?: number[
 export function marcarFallada(db: Db, id: number, error: string) {
   db.prepare('UPDATE propuestas SET error = ? WHERE id = ?').run(error, id)
 }
+/** La persona la vuelve a elegir después de fallar: se prueba otra vez (si falla de nuevo, se vuelve a decir). */
+export function olvidarFalla(db: Db, tipo: TipoPropuesta, fileIds: number[]) {
+  const st = db.prepare('UPDATE propuestas SET error = NULL WHERE tipo = ? AND file_id = ?')
+  for (const id of fileIds) st.run(tipo, id)
+}
 
 /**
  * ¿El archivo sigue siendo el que se miró? null si sí (o si no hay versión anotada); si no, el motivo. Con 2 s de margen en la fecha,

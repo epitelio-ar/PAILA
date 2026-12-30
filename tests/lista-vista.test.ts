@@ -136,7 +136,7 @@ describe('sin lista no es «todo» (N2)', () => {
     expect(ipc).toContain("pedido('changes:discard', (_e, vistos: unknown) => { const cambiaron = descartarVistos(db, changes, exigirVistos(vistos));")
     expect(ipc).toContain("pedido('changes:apply', (_e, pedidos: unknown, opts?: ApplyOptions) => { const vistos = exigirVistos(pedidos); return c.jobs.run('apply', T.aplicando,")
     expect(ipc).toContain('const borrar = !!opts?.borrar')
-    expect(ipc).toContain('{ vistos, borrar, onProgress')
+    expect(ipc).toContain('{ vistos, borrar, parte: !!opts?.parte, onProgress')
     expect(ipc).not.toMatch(/descartar\(db, changes\b/) // el «descartar todo» del núcleo no se llama desde la app
     const api = leer('packages/shared/types/api-aplicar.ts')
     expect(api).toContain('applyChanges(vistos: Visto[], opts?: ApplyOptions): Promise<ApplyResult>')
@@ -151,10 +151,14 @@ describe('sin lista no es «todo» (N2)', () => {
     expect(ui('ChangesBar.tsx')).toContain('const descartar = (ps: PendingChange[]) => onDiscard(vistosDe(ps))')
     expect(ui('ChangesBar.tsx').match(/onDiscard\(/g)).toHaveLength(1)
     expect(ui('Ordenar.tsx')).toContain('onApply(...pedidoDeOrdenar(rev, borrar))')
-    expect(ui('Sonido.tsx')).toContain("onApply(vistosDe((await window.paila.pendingChanges()).filter((c) => c.field === 'reemplazo' && !c.error)))")
+    expect(ui('CopiasMejores.tsx')).toContain('onApply(vistosDe(van))') // Bandeja y Sonido: lo que muestra la ventana, y nada más
+    expect(ui('ArreglarPuerta.tsx')).toContain('onApply(vistosDe(manda), { parte: true })') // una puerta: lo suyo y nada más
+    expect(ui('ArreglarPuerta.tsx')).toContain('const manda = useMemo(() => (p ? loQueAplica(p) : []), [p])')
+    expect(ui('ArreglarPuerta.tsx').match(/onApply\(/g)).toHaveLength(1)
+    // un solo lugar llama a la app: la barra, Ordenar, la Bandeja, Sonido y las puertas pasan por el `aplicar` de App.tsx
     const llamadas = fs.readdirSync(path.join(__dirname, '..', 'apps/paila/ui/src'), { recursive: true }).map(String).filter((f) => /\.tsx?$/.test(f))
       .flatMap((f) => [...ui(f).matchAll(/window\.paila\.(applyChanges|discardChanges)\(([^)]*)\)/g)].map((m) => `${f.replace(/\\/g, '/')}: ${m[1]}(${m[2]})`))
-    expect(llamadas.sort()).toEqual(['App.tsx: applyChanges(vistos)', 'App.tsx: applyChanges(vistos, o)', 'App.tsx: applyChanges(vistos, o)', 'hooks/useChanges.ts: discardChanges(vistos)'])
+    expect(llamadas.sort()).toEqual(['App.tsx: applyChanges(vistos, o)', 'hooks/useChanges.ts: discardChanges(vistos)'])
   })
 })
 

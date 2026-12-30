@@ -6,7 +6,7 @@ const lugar = (es: string, en: string) => ({ es, en })
 export const LUGAR = {
   inicio: lugar('Inicio', 'Home'), musica: lugar('Tu música', 'Your music'), bandeja: lugar('Bandeja', 'Inbox'), arreglar: lugar('Arreglar', 'Fix'),
   ordenar: lugar('Ordenar todo', 'Organize everything'), nombres: lugar('Nombres y tags', 'Names and tags'), silencios: lugar('Recortar silencios', 'Trim silences'),
-  duplicados: lugar('Duplicados', 'Duplicates'), sonido: lugar('Sonido de un vistazo', 'Sound at a glance'), mejorar: lugar('Mejorar calidad', 'Improve quality'), configuracion: lugar('Configuración', 'Settings'),
+  duplicados: lugar('Duplicados', 'Duplicates'), sonido: lugar('Sonido de un vistazo', 'Sound at a glance'), mejorar: lugar('Mejorar calidad', 'Improve quality'), grilla: lugar('Grilla', 'Beat grid'), pendrive: lugar('Pendrive y celular', 'USB stick and phone'), servidor: lugar('Servidor casero', 'Home server'), configuracion: lugar('Configuración', 'Settings'),
 } as const
 
 /** Las categorías de Configuración, por su `id` (cfg-categorias.ts). */

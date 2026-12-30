@@ -51,10 +51,10 @@ export const FRASES_MAC: [string, string][] = [
   // lo que en Mac además es distinto: los restos del sistema, el diagnóstico y el Android por cable (core/mtp.ts es solo de Windows)
   ['que arma Windows solo', 'que arma el sistema solo'], ['Windows makes on its own', 'the system makes on its own'],
   ['versión de PAILA y de Windows', 'versión de PAILA y de macOS'], ['tu usuario de Windows ni', 'tu usuario de la Mac ni'], ['con el Bloc de notas', 'con TextEdit'],
-  ['directo por cable o a una carpeta de la compu, con', 'a una carpeta de la compu, con'], ['straight over a cable or to a folder on your computer, with', 'to a folder on your computer, with'],
-  ['lo más fácil es "Al celular conectado por cable", acá arriba. A mano: conectalo, elegí "Transferencia de archivos" en el celular y copiá la carpeta a',
+  ['a un pendrive, a una carpeta o al celular.', 'a un pendrive o a una carpeta, también preparada para el celular.'], ['to a USB stick, a folder or your phone.', 'to a USB stick or a folder, also prepared for your phone.'],
+  ['lo más fácil es elegir «Celular», acá abajo. A mano: conectalo, elegí "Transferencia de archivos" en el celular y copiá la carpeta a',
     'desde la Mac, PAILA no le copia directo. Prepará los temas en una carpeta de la compu y, con un programa que pase archivos a Android, copiala a'],
-  ['the easiest way is "To a phone connected by cable", up above. By hand: plug it in, pick "File transfer" on the phone and copy the folder to',
+  ['the easiest way is to choose "Phone", below. By hand: plug it in, pick "File transfer" on the phone and copy the folder to',
     "from the Mac, PAILA can't copy straight to it. Prepare the tracks in a folder on the computer and, with a program that moves files to Android, copy it to"],
 ]
 /** Un texto como se lee en Mac: los atajos con Cmd y los nombres de la Mac; en Windows queda igual. */

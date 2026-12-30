@@ -19,6 +19,7 @@ const T = textos({
   borrado: { es: 'Lo que borres definitivo no vuelve. Lo demás (tags, nombres, carpetas) se puede deshacer desde el Historial, que te dice cuántos archivos no vuelven.', en: "What you delete for good doesn't come back. The rest (tags, names, folders) can be undone from History, which tells you how many files won't come back." },
   resto: { es: 'Lo demás se puede deshacer desde el Historial.', en: 'The rest can be undone from History.' },
   respaldos: { es: 'Van a la papelera de PAILA: se recuperan desde Configuración → Tu música hasta que la vacíes. El lugar se libera al vaciarla.', en: "They go to PAILA's trash: they can be recovered from Settings → Your music until you empty it. The space is freed when you empty it." },
+  noSirvio: { es: 'No queda en el Historial: si querés alguno de vuelta, movelo de «no-sirvió» a la Bandeja.', en: "It isn't kept in History: if you want one back, move it from «no-sirvió» to the Inbox." },
   atras: { es: 'Cada archivo vuelve a como estaba antes de esa tanda.', en: 'Each file goes back to how it was before that batch.' },
   escribi: { es: (w: string) => `Para seguir, escribí ${w}`, en: (w: string) => `To go on, type ${w}` },
   noSePudo: { es: (k: string) => `${k} no se pudieron:`, en: (k: string) => `${k} couldn't be done:` },
@@ -34,8 +35,9 @@ const T = textos({
  * Cómo se vuelve atrás lo que se va a hacer (lo dice la pregunta y el resultado). 'atras': es deshacer o restaurar (desde el
  * Historial mismo no tiene sentido decir «se deshace desde el Historial»). 'borrado': se va a borrar algo para siempre; eso no vuelve
  * y lo demás sí se deshace (D229). 'resto': lo mismo en el resultado, cuando ya se dijo cuántos se borraron.
+ * 'noSirvio': lo que sale de la Bandeja a esa carpeta, que no es un cambio en tu música.
  */
-export type ComoDeshacer = 'historial' | 'papelera' | 'copias' | 'nunca' | 'atras' | 'respaldos' | 'borrado' | 'resto'
+export type ComoDeshacer = 'historial' | 'papelera' | 'copias' | 'nunca' | 'atras' | 'respaldos' | 'borrado' | 'resto' | 'noSirvio'
 
 /** Lo que no se pudo, venga de donde venga (cada pantalla trae su forma: rel, name o nombre). */
 export interface Falla { rel?: string; name?: string; error: string }
@@ -81,6 +83,16 @@ export function ConfirmarBoton({ children, pregunta, deshacer, onSi, disabled, a
       <Boton variant="ghost" size={size} onClick={() => setAbierto(false)}>{T.cancelar}</Boton>
     </div>
   )
+}
+
+/**
+ * Lo que no se pudo hacer, al lado del botón que se apretó. Va adentro de la fila del botón: arriba de una ventana larga no se veía y se
+ * apretaba de nuevo (27/12, Reemplazar). Lo leen los lectores de pantalla, y si no entra en lo que se ve, la ventana se acomoda sola.
+ */
+export function FalloAlLado({ children }: { children: ReactNode }) {
+  const aca = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (children) aca.current?.scrollIntoView({ block: 'nearest' }) }, [children])
+  return children ? <div ref={aca} className="fallo-al-lado" role="alert"><Icon name="alert" size={13} className="ic-inline" /> {children}</div> : null
 }
 
 // Si la persona movió la página (rueda, dedo, teclas o la barra de costado) desde el último botón que apretó, está leyendo otra cosa: el

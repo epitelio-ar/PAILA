@@ -150,8 +150,7 @@ describe('la interfaz: un solo modo, a la vista', () => {
 
   it('la sección "DJ y producción" depende de las herramientas; lo demás de la barra no', () => {
     const side = read('apps/paila/ui/src/Sidebar.tsx')
-    expect(side).not.toMatch(/djTools|SOLO_DJ/) // el costado es el mismo con y sin la Vista de DJ
-    expect(read('apps/paila/ui/src/Herramientas.tsx')).toMatch(/HERRAMIENTAS\.filter\(\(p\) => djTools \|\| !SOLO_DJ\.has\(p\)\)/)
+    expect(side).toMatch(/\{djTools && <><h2 className="side-rotulo">\{T\.dj\}<\/h2>\{\[\.\.\.SOLO_DJ\]\.map/) // D248: su grupo en el costado, solo con la Vista de DJ
     expect(HERRAMIENTAS_A_MANO.filter((p) => SOLO_DJ.has(p))).toEqual([])
     expect(read('apps/paila/ui/src/Settings.tsx')).toMatch(/profile\.djTools && \([\s\S]*BpmRanges/)
   })

@@ -10,7 +10,7 @@ import { avanceDe, porciento } from './avanceAnalisis'
 import { faltaText, type Eta } from './eta'
 import { n } from './format'
 import { Icon } from './icons'
-import { useTrabajos } from './jobs'
+import { CancelarTrabajo, JobPanel, useTrabajos } from './jobs'
 import { pasada, textoPausa } from './pausa'
 import { useAnalisisSolo } from './analisisSolo'
 import { avisarError } from './toast'
@@ -83,15 +83,19 @@ function delEscaneo(s: ScanStatus, eta: Eta): Cosa {
   }
 }
 
-/** Un trabajo largo (tapas, nombres, NAPIA…): el avance y el camino a la pantalla que lo muestra entero. */
+/**
+ * Un trabajo largo (tapas, nombres, NAPIA…). Andando, el mismo panel que en su pantalla: tocarlo dice qué falta y cuánto tarda, y se puede
+ * cancelar ahí. Antes había una copia recortada que no contestaba (el autor la tocó nueve veces, 27/12).
+ */
 function delTrabajo(j: JobState, ir?: () => void): Cosa {
   const pct = porciento(j.done + (j.parcial ?? 0), j.total), napia = j.kind === 'napia'
   const ver = napia ? () => void window.paila.traerNapia().catch(avisarError) : ir
+  const boton = ver && <Boton size="sm" variant="ghost" onClick={ver}>{napia ? T.abrirNapia : T.ver}</Boton>
   return {
     id: j.kind, icon: napia ? 'import' : 'sparkle', label: j.label, numero: pct != null ? `${pct}%` : undefined, pct: j.waiting ? 0 : pct,
-    detalle: (
+    detalle: !napia && !j.waiting ? <JobPanel job={j} unit=""><div className="tira-fila">{boton}<CancelarTrabajo job={j} tipo={j.kind} /></div></JobPanel> : (
       <>
-        <div className="tira-fila"><b>{j.label}</b>{ver && <Boton size="sm" variant="ghost" onClick={ver}>{napia ? T.abrirNapia : T.ver}</Boton>}</div>
+        <div className="tira-fila"><b>{j.label}</b>{boton}</div>
         <Barra value={j.waiting ? 0 : pct} />
         <p className="muted small num ellipsis" title={j.current || undefined}>{j.waiting ? T.enFila : [j.total > 0 ? T.de(n(j.done), n(j.total)) : '', j.current].filter(Boolean).join(' · ')}</p>
       </>

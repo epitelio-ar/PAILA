@@ -1,5 +1,5 @@
-// Tabla de temas (Temas y una playlist): columnas, orden, el play de cada renglón, selección múltiple, edición en la celda y arrastre
-// hacia playlists. Cómo se ve (densidad, tapas, columnas) se elige en el «⋯» de arriba: MenuTabla.tsx.
+// Tabla de temas (Temas, una playlist, y donde se eligen temas: Grilla, Pendrive y celular): columnas, orden, el play de cada renglón, las
+// casillas para elegir (elegidos.ts), edición en la celda y arrastre hacia playlists. Cómo se ve (densidad, tapas, columnas) se elige en el «⋯» de arriba: MenuTabla.tsx.
 import { Icon } from './icons'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -14,6 +14,8 @@ import { alDobleClic, filaAlto, useCabina } from '@paila/diseno'
 import { useProfile } from './profile'
 import { abrirMenuTema, menuDebajo } from './pedidosTema'
 import type { VerTabla } from './MenuTabla'
+import Casilla from './Casilla'
+import type { UsoElegidos } from './hooks/useElegidos'
 import { colorDe, iniciales, useThumb } from './thumbs'
 import { useEstilo } from '@paila/diseno'
 import { T } from './TrackTable.textos'
@@ -36,8 +38,8 @@ function TapaFila({ t }: { t: Track }) {
   const name = display(t).artist || display(t).title
   return <div className="tapa-fila">{src ? <img src={src} alt="" /> : <span style={{ background: colorDe(name) }}>{iniciales(name)}</span>}</div>
 }
-/** El lugar del número (o el play) de cada renglón, en px. */
-const NUMERO_W = 40
+/** El lugar de la casilla y el del número (o el play), en px. */
+const CASILLA_W = 36, NUMERO_W = 40
 
 /** Filas de más que se piden arriba y abajo de lo visible (biblioteca grande). */
 const PREFETCH = 60
@@ -47,14 +49,21 @@ interface Props {
   rows: TableRows
   sort: { key: SortKey; dir: 1 | -1 }
   onSort: (key: SortKey) => void
+  /** El tema que se está mirando (el de la ficha, o donde quedaron las flechas). */
   selected: number | null
-  multi: Set<number>
+  elegidos: Pick<UsoElegidos, 'ids' | 'todos' | 'algunos' | 'tocarTodos'>
+  /** Se está eligiendo temas: tocar el renglón entero lo tilda. Sin esto, tocarlo es mirarlo y se tilda con su casilla, Ctrl o Mayús. */
+  eligiendo?: boolean
+  /** El número de cada renglón, aunque haya tapas (el orden de una playlist). */
+  numerar?: boolean
   /** Temas que se arrastran al soltar una fila sobre una playlist. */
   dragIds: (id: number) => number[]
   /** Cambios pendientes de tags, por "id:campo" (valor nuevo). */
-  pending: Map<string, string | null>
-  onEdit: (id: number, field: EditableField, value: string | null) => void
-  onSelect: (id: number, mod: { ctrl: boolean; shift: boolean }) => void
+  pending?: Map<string, string | null>
+  /** Sin esto no se edita en la celda. */
+  onEdit?: (id: number, field: EditableField, value: string | null) => void
+  onSelect: (id: number) => void
+  onElegir: (id: number, mod: { ctrl: boolean; shift: boolean }) => void
   onOpen: (id: number) => void
   /** Las columnas que se ven (useColumns, en App: las usan las vistas guardadas y "A Excel"). */
   shown: Set<SortKey>
@@ -69,13 +78,17 @@ interface Props {
   sinMusica?: boolean // ningún archivo (base nueva o carpeta vacía): el vacío lo dice, no sugiere otra búsqueda
 }
 
-export default function TrackTable({ rows, sort, onSort, selected, multi, dragIds, pending, onEdit, onSelect, onOpen, shown, ver, onOcultas, sonando, sinMusica, vacio }: Props) {
+const SIN_CAMBIOS = new Map<string, string | null>()
+
+export default function TrackTable({ rows, sort, onSort, selected, elegidos, eligiendo = false, numerar = false, dragIds, pending = SIN_CAMBIOS, onEdit, onSelect, onElegir, onOpen, shown, ver, onOcultas, sonando, sinMusica, vacio }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null)
   // en una ventana angosta la tabla se desplaza de costado: el encabezado la acompaña (antes quedaba quieto, desalineado, y
   // empujaba toda la ventana con una segunda barra de desplazamiento; prueba de usabilidad, pantalla chica, 27/10/2026)
   const headRef = useRef<HTMLDivElement>(null)
   const [cabina] = useCabina()
   const { compacta, tapas, setOcultas } = ver
+  // con las tapas, el play va sobre la tapa y no hace falta el número (salvo en una playlist, que tiene su orden)
+  const conNumero = numerar || !tapas
   const ROW_H = filaAlto(cabina, compacta) // más alta en cómoda y en modo cabina (letra más grande)
   const virt = useVirtualizer({ count: rows.ids.length, getScrollElement: () => scrollRef.current, estimateSize: () => ROW_H, overscan: 20 })
   useEffect(() => { virt.measure() }, [ROW_H]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -93,22 +106,23 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
   const [estilo] = useEstilo()
   const { djTools } = useProfile()
   const deFabrica = useMemo(() => columnasDeFabrica(djTools), [djTools])
-  const ancho = useAnchoColumnas(elegidas, { cuerpo: scrollRef, tapaW: NUMERO_W + (tapas ? tapaW : 0), ordenadaPor: sort.key, deFabrica, claves: djTools ? CLAVES_CABINA : CLAVES_NORMAL, clave: `${estilo}${cabina}${compacta}` })
+  const ancho = useAnchoColumnas(elegidas, { cuerpo: scrollRef, tapaW: CASILLA_W + (conNumero ? NUMERO_W : 0) + (tapas ? tapaW : 0), ordenadaPor: sort.key, deFabrica, claves: djTools ? CLAVES_CABINA : CLAVES_NORMAL, clave: `${estilo}${cabina}${compacta}` })
   const ocultas = ancho.reparto?.ocultas ?? []
   useEffect(() => setOcultas(ocultas.join()), [ocultas.join()]) // eslint-disable-line react-hooks/exhaustive-deps
   const cols = useMemo(() => elegidas.filter((c) => !ocultas.includes(c.key)), [elegidas, ocultas.join()]) // eslint-disable-line react-hooks/exhaustive-deps
   const style = useMemo(() => {
     const avisoW = ocultas.length ? 'max-content' : '30px'
     const molde = ancho.molde ?? cols.map((c) => c.width).join(' ')
-    return { gridTemplateColumns: `${NUMERO_W}px ` + (tapas ? `${tapaW}px ` : '') + molde + ' ' + avisoW }
-  }, [cols, tapas, tapaW, ancho.molde, ocultas.length])
+    return { gridTemplateColumns: `${CASILLA_W}px ` + (conNumero ? `${NUMERO_W}px ` : '') + (tapas ? `${tapaW}px ` : '') + molde + ' ' + avisoW }
+  }, [cols, conNumero, tapas, tapaW, ancho.molde, ocultas.length])
   const nombres = (keys: string[]) => keys.map((k) => COLUMNS.find((c) => c.key === k)?.label ?? k).join(', ')
 
   return (
     <div className={`table dens-${compacta ? 'compacta' : 'comoda'}${ancho.reparto?.corto ? ' sellos-cortos' : ''}`}>
       {ancho.medir}
       <div className="thead" ref={headRef} style={style}>
-        <div className="th" />{tapas && <div className="th" />}
+        <div className="th th-elegir"><Casilla si={elegidos.todos} algunos={elegidos.algunos} nombre={elegidos.todos ? T.soltarTodos : T.elegirTodos} onTocar={elegidos.tocarTodos} /></div>
+        {conNumero && <div className="th" />}{tapas && <div className="th" />}
         {cols.map((c) => c === TEMA ? (
           <div key={c.key} className="th th-dual">
             {(['title', 'artist'] as const).map((k) => <button key={k} onClick={() => onSort(k)}>{k === 'title' ? T.tema : T.artista}{sort.key === k && <span className="arrow"><Icon name={sort.dir === 1 ? 'up' : 'down'} size={12} /></span>}</button>)}
@@ -124,6 +138,8 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
       <div className="tbody" ref={scrollRef} onScroll={(e) => { if (headRef.current) headRef.current.style.transform = `translateX(${-e.currentTarget.scrollLeft}px)` }} tabIndex={0} aria-label={T.lista} onKeyDown={(e) => {
         if (editing || (e.target as HTMLElement).tagName === 'INPUT') return
         if (e.key === 'Enter' && selected != null) { e.preventDefault(); onOpen(selected); return }
+        if ((e.ctrlKey || e.metaKey) && e.code === 'Space' && selected != null) { e.preventDefault(); onElegir(selected, { ctrl: false, shift: false }); return }
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'a') { e.preventDefault(); if (!elegidos.todos) elegidos.tocarTodos(); return }
         // la tecla de menú (o Mayús + F10) abre el menú del tema elegido, como el clic derecho
         if ((e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) && selected != null) {
           e.preventDefault()
@@ -132,11 +148,13 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
           return
         }
         const dir = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
-        if (!dir || e.ctrlKey || e.metaKey || e.shiftKey || !rows.ids.length) return
+        if (!dir || e.ctrlKey || e.metaKey || !rows.ids.length) return
         e.preventDefault()
         const at = selected == null ? -1 : rows.ids.indexOf(selected)
         const to = Math.max(0, Math.min(rows.ids.length - 1, at + (at < 0 ? (dir > 0 ? 1 : 0) : dir)))
-        onSelect(rows.ids[to], { ctrl: false, shift: false })
+        // con Mayús, las flechas van sumando a lo elegido
+        if (e.shiftKey) { if (at >= 0 && !elegidos.ids.has(rows.ids[at])) onElegir(rows.ids[at], { ctrl: false, shift: false }); if (!elegidos.ids.has(rows.ids[to])) onElegir(rows.ids[to], { ctrl: false, shift: false }) }
+        onSelect(rows.ids[to])
         virt.scrollToIndex(to)
       }}>
         <div style={{ height: virt.getTotalSize(), position: 'relative' }}>
@@ -144,28 +162,33 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
             const id = rows.ids[v.index]
             const t = rows.get(id)
             // todavía en camino (biblioteca grande): una fila vacía del mismo alto
-            if (!t) return <div key={id} data-id={id} className="tr loading-row" style={{ ...style, height: ROW_H, transform: `translateY(${v.start}px)` }}><div className="td" />{tapas && <div className="td" />}<div className="td muted">…</div></div>
+            if (!t) return <div key={id} data-id={id} className="tr loading-row" style={{ ...style, height: ROW_H, transform: `translateY(${v.start}px)` }}><div className="td" />{conNumero && <div className="td" />}{tapas && <div className="td" />}<div className="td muted">…</div></div>
+            const elegido = elegidos.ids.has(t.id), nombre = display(t).title
+            const play = { title: T.escuchar(nombre), 'aria-label': T.escuchar(nombre), tabIndex: -1, onClick: (e: React.MouseEvent) => { e.stopPropagation(); onOpen(t.id) }, onDoubleClick: (e: React.MouseEvent) => e.stopPropagation() }
             return (
               <div
                 key={t.id} data-id={t.id}
-                className={`tr ${selected === t.id || multi.has(t.id) ? 'sel' : ''} ${t.error ? 'err' : ''} ${t.missing ? 'missing' : ''}${sonando === t.id ? ' suena' : ''}`}
+                className={`tr ${elegido ? 'sel' : ''} ${selected === t.id ? 'actual' : ''} ${t.error ? 'err' : ''} ${t.missing ? 'missing' : ''}${sonando === t.id ? ' suena' : ''}`}
                 title={t.missing ? T.desaparecido : undefined}
                 style={{ ...style, height: ROW_H, transform: `translateY(${v.start}px)` }}
                 onClick={(e) => {
-                  const wasOnly = selected === t.id && multi.size <= 1 && !e.ctrlKey && !e.metaKey && !e.shiftKey
+                  const mod = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey }
+                  if (eligiendo || mod.ctrl || mod.shift) { if (eligiendo) onSelect(t.id); onElegir(t.id, mod); return }
+                  const wasOnly = selected === t.id
                   const slow = Date.now() - lastClick.current.t > 450 && lastClick.current.id === t.id
                   const col = (e.target as HTMLElement).closest('[data-col]')?.getAttribute('data-col') as SortKey | null
                   lastClick.current = { id: t.id, t: Date.now() }
-                  if (wasOnly && slow && col && CELL_FIELD[col] && !['wma', 'wmv', 'asf'].includes(t.ext)) { setEditing({ id: t.id, key: col }); return }
-                  onSelect(t.id, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })
+                  if (onEdit && wasOnly && slow && col && CELL_FIELD[col] && !['wma', 'wmv', 'asf'].includes(t.ext)) { setEditing({ id: t.id, key: col }); return }
+                  onSelect(t.id)
                 }}
                 draggable={!editing}
                 onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(dragIds(t.id))); e.dataTransfer.effectAllowed = 'copy' }}
                 {...alDobleClic(() => { setEditing(null); onOpen(t.id) })}
                 onContextMenu={(e) => { if (t.missing) return; e.preventDefault(); abrirMenuTema({ x: e.clientX, y: e.clientY, ids: dragIds(t.id), desde: 'tabla', de: e.currentTarget }) }}
               >
-                {t.missing ? <div className="td" /> : <button type="button" className="pd-n" tabIndex={-1} title={T.escuchar(display(t).title)} aria-label={T.escuchar(display(t).title)} onClick={(e) => { e.stopPropagation(); onOpen(t.id) }} onDoubleClick={(e) => e.stopPropagation()}><span className="num">{v.index + 1}</span><Icon name="play" size={13} /></button>}
-                {tapas && <div className="td td-tapa"><TapaFila t={t} /></div>}
+                <div className="td-elegir"><Casilla si={elegido} nombre={T.elegir(nombre)} onTocar={(shift) => onElegir(t.id, { ctrl: false, shift })} /></div>
+                {conNumero && (t.missing ? <div className="td" /> : <button type="button" className="pd-n" {...play}><span className="num">{v.index + 1}</span><Icon name="play" size={13} /></button>)}
+                {tapas && <div className="td td-tapa">{conNumero || t.missing ? <TapaFila t={t} /> : <button type="button" className="tapa-play" {...play}><TapaFila t={t} /><Icon name="play" size={16} /></button>}</div>}
                 {cols.map((c) => {
                   const cf = CELL_FIELD[c.key]
                   const pend = cf && pending.has(`${t.id}:${cf[0]}`) ? pending.get(`${t.id}:${cf[0]}`) ?? '' : undefined
@@ -173,7 +196,7 @@ export default function TrackTable({ rows, sort, onSort, selected, multi, dragId
                   const ef = editing && editing.id === t.id ? (editing.key === c.key ? cf : c === TEMA && editing.key === 'artist' ? CELL_FIELD.artist : undefined) : undefined
                   if (ef) {
                     const cur = (pending.has(`${t.id}:${ef[0]}`) ? pending.get(`${t.id}:${ef[0]}`) ?? '' : undefined) ?? ((t[ef[1]] as string | null) ?? '')
-                    const done = (v: string) => { setEditing(null); if (v.trim() !== cur.trim()) onEdit(t.id, ef[0], v.trim() || null) }
+                    const done = (v: string) => { setEditing(null); if (v.trim() !== cur.trim()) onEdit?.(t.id, ef[0], v.trim() || null) }
                     return (
                       <div key={c.key} className="td" data-col={c.key}>
                         <input className="cell-input" autoFocus defaultValue={cur} onClick={(e) => e.stopPropagation()}

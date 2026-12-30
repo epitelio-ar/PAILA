@@ -16,7 +16,7 @@ interface Props {
   time: number
   total: number
   label: string
-  /** El nombre del tema (para el título de la tanda si se calcula su grilla desde acá). */
+  /** El nombre del tema (para el título de la tanda si se analiza su grilla desde acá). */
   nombre?: string
   /** Lo que marca el reproductor ahora, leído en cada cuadro (para que la onda de cerca corra suave). */
   ahora: () => number

@@ -56,7 +56,7 @@ export function useLibrary() {
     })
   }, [refresh, loadTracks])
 
-  // al terminar una tanda de «Grilla y cues», la columna «Grilla» y el filtro «Sin grilla» se ponen al día
+  // al terminar una tanda de grillas, la columna «Grilla» y el filtro «Sin grilla» se ponen al día
   const grilla = useJob('grid')?.running
   useEffect(() => { if (grilla === false) void loadTracks() }, [grilla, loadTracks])
   // al terminar la revisión de los FLAC (electron/flac-noche.ts), los que dieron mal aparecen en «Dañados»

@@ -2,7 +2,7 @@
 // quien carga todo en el pendrive del auto o en el celular. Va en el orden de los discos (artista, año, disco y número de pista), como la tabla.
 import { visible, type Db } from './db'
 import { ordenDeDiscos } from '@paila/shared/orden-discos'
-import type { Track } from '@paila/shared/types'
+import type { CarrySource, Track } from '@paila/shared/types'
 import { TODA_LA_MUSICA } from '@paila/shared/types'
 import { tr } from '@paila/shared/idioma'
 
@@ -19,3 +19,7 @@ export function fuenteDe(db: Db, playlists: { tree(): { id: number; name: string
   if (id === TODA_LA_MUSICA) return { name: tr({ es: 'Toda tu música', en: 'All your music' }), ids: todaLaMusica(db) }
   return { name: playlists.tree().find((n) => n.id === id)?.name ?? 'Playlist', ids: playlists.trackIds(id) }
 }
+
+/** Lo mismo para lo que se copia: una playlist (o toda la música), o los temas elegidos, con el nombre de su carpeta (que se escribe afuera: no se traduce). */
+export const loQueSeCopia = (db: Db, playlists: Parameters<typeof fuenteDe>[1], s: CarrySource): { name: string; ids: number[] } =>
+  ('playlistId' in s ? fuenteDe(db, playlists, s.playlistId) : { name: s.name || 'Selección', ids: s.ids }) // idioma-ok

@@ -14,8 +14,8 @@ describe('nadie llama a ffmpeg ni a ffprobe por otro lado', () => {
   // Los que lanzan otros programas, y cuántas veces nombran una función que lanza (cada llamada, y también pasarla a otro lado:
   // `promisify(execFile)`). Si el número cambia, mirar qué se sumó: si es ffmpeg o ffprobe no va acá, se llama por core/sinavance.ts.
   const OTROS: Record<string, number> = {
-    'packages/core/actualizar-sistema.ts': 1, 'packages/core/analysis/pool.ts': 1, 'packages/core/chequeo-sondas.ts': 1, 'packages/core/inbox.ts': 1, 'packages/core/mpv.ts': 3,
-    'packages/core/mtp.ts': 1, 'packages/core/sockseek/carpetas.ts': 2, 'packages/core/sockseek/cgnat.ts': 2, 'packages/core/sockseek/compartido-reglas.ts': 1,
+    'packages/core/actualizar-sistema.ts': 1, 'packages/core/analysis/pool.ts': 1, 'packages/core/chequeo-sondas.ts': 1, 'packages/core/encontrar-discos.ts': 1, 'packages/core/inbox.ts': 1, 'packages/core/mpv.ts': 3,
+    'packages/core/mtp.ts': 1, 'packages/core/pendrives.ts': 1, 'packages/core/sockseek/carpetas.ts': 2, 'packages/core/sockseek/cgnat.ts': 2, 'packages/core/sockseek/compartido-reglas.ts': 1,
     'packages/core/sockseek/firewall-sistema.ts': 2, 'packages/core/sockseek/router.ts': 1, 'packages/core/sockseek/run.ts': 4, 'packages/core/sockseek/servidor.ts': 4,
     'packages/core/volumes-mac.ts': 1, 'packages/core/volumes.ts': 1, 'apps/paila/electron/abrirnapia.ts': 2, 'apps/paila/electron/intensity.ts': 2,
     'apps/paila/electron/ipc/discos.ts': 1, 'apps/paila/electron/ipc/llevar.ts': 1, 'apps/paila/electron/updates.ts': 1, 'apps/napia/electron/actualizar.ts': 1,

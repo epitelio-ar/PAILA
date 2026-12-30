@@ -17,7 +17,7 @@ import { Wanted } from '@paila/core/wanted'
 import { planBackup } from '@paila/core/ops/backup'
 import { carpetaDeLista } from '@paila/core/carpeta-lista'
 import type { InboxResult } from '@paila/shared/types'
-import { agruparNuevos, faltanComparar } from '../apps/paila/ui/src/bandejaDiscos'
+import { faltanComparar, repartir } from '../apps/paila/ui/src/bandejaDiscos'
 
 let dir = '', db: Db | null = null
 afterEach(() => { vi.restoreAllMocks(); db?.close(); db = null; if (dir) fs.rmSync(dir, { recursive: true, force: true }); dir = '' })
@@ -112,7 +112,7 @@ describe('un disco que llegó junto a la Bandeja pasa junto a la Música', () =>
     expect(add.listaDeTanda(r.batch, '  ', listas)).toBe(false)
     expect(add.listaDeTanda(r.batch, 'Disco', listas)).toBe(true)
     expect(puestas).toEqual([['Disco', ids]])
-    expect(leer('apps/paila/electron/ipc/inbox.ts')).toMatch(/pedirEscaneo\(lista\?\.trim\(\) \? \{ tanda: r\.batch, lista \} : undefined, r\.folder\)/)
+    expect(leer('apps/paila/electron/ipc/inbox-pasar.ts')).toMatch(/pedirEscaneo\(lista\?\.trim\(\) \? \{ tanda: r\.batch, lista \} : undefined, r\.folder\)/)
   })
 })
 
@@ -145,12 +145,12 @@ describe('la Bandeja: lo nuevo por disco y lo que falta comparar aparte', () => 
   const B = 'C:\\Users\\x\\Music\\NAPIA', D = `${B}\\Almafuerte - Toro y Pampa`
   it('una carpeta con dos o más y algo nuevo va como un disco, con todos sus temas (también los que no son nuevos); lo suelto, en su sección', () => {
     const rs = [nuevo(`${D}\\a.flac`), nuevo(`${D}\\b.flac`, 'falta'), { ...nuevo(`${D}\\c.flac`), decision: 'no-sirve' as const }, nuevo(`${B}\\suelto.flac`)]
-    const { discos, sueltos } = agruparNuevos(rs, B, [`${D}\\d.flac`, `${B}\\otro.flac`])
-    expect(discos.map((d) => [d.nombre, d.temas.length, d.porRevisar])).toEqual([['Almafuerte - Toro y Pampa', 3, 1]])
+    const { discos, sueltos } = repartir(rs, B, [`${D}\\d.flac`, `${B}\\otro.flac`])
+    expect(discos.map((d) => [d.nombre, d.temas.length, d.nuevos.length, d.otros.length, d.porRevisar])).toEqual([['Almafuerte - Toro y Pampa', 3, 2, 1, 1]])
     expect(sueltos.map((r) => r.name)).toEqual(['suelto.flac'])
     // una carpeta donde nada es nuevo no es un disco nuevo: sus temas siguen en sus secciones
-    const viejos = agruparNuevos([{ ...nuevo(`${D}\\a.flac`), decision: 'mirar' as const }, { ...nuevo(`${D}\\b.flac`), decision: 'no-sirve' as const }], B)
-    expect([viejos.discos.length, viejos.sueltos.length]).toEqual([0, 2])
+    const viejos = repartir([{ ...nuevo(`${D}\\a.flac`), decision: 'mirar' as const }, { ...nuevo(`${D}\\b.flac`), decision: 'no-sirve' as const }], B)
+    expect([viejos.discos.length, viejos.sueltos.length, viejos.mismo.length, viejos.yaEstan.length]).toEqual([0, 0, 1, 1])
   })
   it('lo que falta comparar es lo de la cola que todavía no tiene resultado (y de la carpeta pedida, si hay)', () => {
     const rs = [nuevo(`${D}\\a.flac`)]
@@ -159,11 +159,12 @@ describe('la Bandeja: lo nuevo por disco y lo que falta comparar aparte', () => 
   })
   it('la pantalla usa el grupo, deja ver lo que falta comparar y el motivo con pareja lleva al tema emparejado', () => {
     const ui = leer('apps/paila/ui/src/Inbox.tsx')
-    expect(ui).toMatch(/agruparNuevos\(shown, st\?\.folder/)
+    expect(ui).toMatch(/repartir\(shown, st\?\.folder/)
     expect(ui).toMatch(/faltanComparar\(st\?\.porRevisar/)
-    expect(ui).toMatch(/<TemaFicha id=\{m\.fileId\} className="muted small bj-porque"/)
+    // el porqué está en el «⋯» de cada tema, con «Ver la ficha del tuyo» al lado
+    expect(leer('apps/paila/ui/src/BandejaFilas.tsx')).toMatch(/className="bj-porque muted small">\{porque\}[\s\S]*op\(T\.verTuyo, \(\) => abrirFicha\(m\.fileId\)\)/)
     expect(leer('apps/paila/electron/ipc/inbox.ts')).toMatch(/porRevisar: watcher\.porRevisar\(\)\.filter\(\(p\) => \{ try \{ return !inbox\.ignored\(p\)/) // lo ignorado no llega a la pantalla
-    expect(leer('apps/paila/electron/ipc/inbox.ts')).toMatch(/c\.inboxAdd\.plan\(resultados\(\), folder\(\), solo\)/) // los mismos resultados que cuenta el botón
+    expect(leer('apps/paila/electron/ipc/inbox-pasar.ts')).toMatch(/rs = d\.resultados\(\)\s+return conTuyoAlLado\(c\.inboxAdd\.plan\(rs, d\.carpeta\(\), solo\), rs\)/) // los mismos resultados que cuenta el botón
   })
 })
 
@@ -212,11 +213,11 @@ describe('cuatro pedidos que trababan la ventana', () => {
 })
 
 describe('la grilla a mano (E69, el autor 16/12: «muy escondida y se confunde con un botón superior»)', () => {
-  it('tiene su pantalla en Herramientas (solo con la vista de DJ) y todo lo que la pide va ahí, no al fondo de Programas de DJ', async () => {
+  it('tiene su pantalla en el grupo «DJ» del costado (con la vista de DJ; D248) y no está al fondo de Programas de DJ', async () => {
     const { HERRAMIENTAS, SOLO_DJ } = await import('../apps/paila/ui/src/marco')
-    expect(HERRAMIENTAS).toContain('grilla')
+    expect(HERRAMIENTAS).not.toContain('grilla')
     expect(SOLO_DJ.has('grilla')).toBe(true)
-    expect(leer('apps/paila/ui/src/grillaPedida.ts')).toMatch(/detail: 'grilla'/)
+    expect(leer('apps/paila/ui/src/AnalizarGrilla.tsx')).toMatch(/detail: 'grilla'/)
     expect(leer('apps/paila/ui/src/Rekordbox.tsx')).not.toMatch(/<GridSection/)
     expect(leer('apps/paila/ui/src/App.tsx')).toMatch(/grilla: \(\) => <GrillaPagina/)
   })

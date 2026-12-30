@@ -73,7 +73,7 @@ describe('se anota solo con el modo creador', () => {
     const leer = (f: string) => fs.readFileSync(f, 'utf8')
     expect(leer('apps/paila/electron/creador.ts')).toMatch(/pedido\('creador:uso', \(_e, x: unknown\) => \{ anotarUso\(c\.userData, 'PAILA'/)
     expect(leer('apps/napia/electron/notas.ts')).toMatch(/pedido\('notas:uso', \(_e, x: unknown\) => \{ anotarUso\(datosCreador\(\), 'NAPIA'/)
-    expect(leer('apps/paila/ui/src/App.tsx')).toMatch(/creadorActivo\(\)\.then\(\(on\) => \{ if \(on && vivo\) parar = mirarUso\(/)
+    expect(leer('apps/paila/ui/src/hooks/useRegistroDeUso.ts')).toMatch(/creadorActivo\(\)\.then\(\(on\) => \{ if \(on && vivo\) parar = mirarUso\(/)
     expect(leer('apps/napia/ui/src/App.tsx')).toMatch(/useEffect\(\(\) => \(anotar \? mirarUso\(/)
   })
 })

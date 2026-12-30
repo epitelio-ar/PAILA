@@ -13,16 +13,19 @@ import { retirarLoFrenado, type Frenado } from './tidy-distingue'
 import { repetidosAlDia } from './repetidos-guardados'
 import { decir } from './repetidos-dicho'
 import { estadoDeGrupo } from './identidad/politica'
+import { heredar, lugaresHeredados } from './heredar'
 import { proponerMover, proponerPapelera, propuestas, sacarPropuestas } from './propuestas'
 import { dejarComoEsta, guardarRegla, hayRegla, reglaElegida } from './estado-dejar'
 import { limpiarApagados } from './revision-apagados'
 import { internetElegido, repartirOficiales, sumarSinTildar } from './revision-internet'
 import { textos } from '@paila/shared/idioma'
+import { esperanEn } from '@paila/shared/mudanza'
 import type { TidyRule } from '@paila/shared/tidy-profiles'
 import type { Proposal } from './tagactions'
 import type { EleccionRevision, GrupoAlDia, ModoCarpetas, OrganizeOptions, OrganizePlan } from '@paila/shared/types'
 import { guardarAjuste, leerAjuste } from './datos/ajustes'
 import { stemsSueltos } from './stems-sueltos'
+import { destildarSoloLetras } from './revision-letras'
 
 export interface ArmarDeps {
   db: Db; changes: Changes; organizer: Organizer
@@ -94,6 +97,7 @@ export function proponerNombres(d: Pick<ArmarDeps, 'db' | 'pathOf' | 'reglas'>):
 export function sumarNombres(d: Pick<ArmarDeps, 'db' | 'changes'>, n: NombresArmados) {
   retirarLoFrenado(d.db, n.frenados) // lo que las reglas habían dejado tildado y hoy se frena vuelve a «para mirar a mano»
   if (n.p.length) d.changes.stageMany(n.p)
+  heredar(d)
   if (n.dudosos.length && internetElegido(d.db) === 'si') sumarSinTildar(d.db, d.changes, n.dudosos)
 }
 /** Lo último: cada tema a su carpeta (sobre cómo quedan los nombres) y lo destildado que ya no está en ninguna lista sale. */
@@ -117,18 +121,31 @@ export function armarRepetidos(db: Db) {
 
 /**
  * Cada tema a su carpeta, sobre cómo van a quedar los nombres (lo destildado no cuenta). Se vuelve a calcular cada vez que cambia
- * algo de la lista. Dos que irían al mismo lugar no se suman (riesgo 3), salvo que la persona haya elegido "los dos, con (2)".
+ * algo de la lista. Dos que irían al mismo lugar no se suman (riesgo 3), salvo que la persona haya elegido "los dos, con (2)"; tampoco lo que
+ * espera por ellos (core/organizer-espera.ts).
  * `hecho`: el plan ya calculado en un hilo aparte (core/planworker.ts), para no trabar la ventana.
  */
 export function armarCarpetas(d: Pick<ArmarDeps, 'db' | 'organizer'>, hecho?: OrganizePlan): OrganizePlan | null {
   const { db } = d
   const habia = propuestas(db, 'mover')
   const aceptados = new Map(habia.filter((p) => p.dato.choque).map((p) => [p.fileId, p.dato.choque!]))
-  if (modoCarpetas(db) !== 'regla') { sacarPropuestas(db, { tipo: 'mover' }); return null }
+  // la copia que queda y ocupa el lugar de la que se va: también sin regla, porque no ordena nada, deja el disco como estaba (core/heredar.ts)
+  const heredados = lugaresHeredados(db)
+  if (modoCarpetas(db) !== 'regla') {
+    sacarPropuestas(db, { ids: habia.filter((p) => !heredados.has(p.fileId)).map((p) => p.id) })
+    proponerMover(db, [...heredados.values()])
+    destildarSoloLetras(db)
+    return null
+  }
   const plan = hecho ?? planOrdenar(d)
-  const choca = new Map((plan.clashes ?? []).map((c) => [c.fileId, c.with]))
-  const van: Parameters<typeof proponerMover>[1] = plan.moves.filter((m) => !choca.has(m.fileId) || aceptados.has(m.fileId))
+  // «los dos» vale para el par: si ahora el del «(2)» es el otro, no se pregunta de nuevo
+  for (const c of plan.clashes ?? []) if (c.conId != null && aceptados.has(c.conId)) aceptados.set(c.fileId, c.with)
+  const choca = new Map((plan.clashes ?? []).map((c) => [c.fileId, c.with])), esperan = esperanEn(plan)
+  const van: Parameters<typeof proponerMover>[1] = plan.moves.filter((m) => (!choca.has(m.fileId) || aceptados.has(m.fileId)) && !esperan.has(m.fileId))
     .map((m) => (choca.has(m.fileId) ? { ...m, choque: choca.get(m.fileId) } : m))
+  // si la regla no la mueve ahora (su disco espera), al lugar de la que se va: ahí espera con él. La que ya está donde dice la regla, queda
+  const van1 = new Set(van.map((m) => m.fileId)), pendientes = new Set([...plan.moves, ...plan.skipped].map((m) => m.fileId))
+  van.push(...[...heredados.values()].filter((m) => !van1.has(m.fileId) && pendientes.has(m.fileId)))
   // los stems sueltos de otro programa, a «Stems (PAILA)» (Organizar los saltea: no tienen artista ni título)
   const yaVan = new Set(plan.moves.map((m) => m.fileId))
   van.push(...stemsSueltos(db).filter((m) => !yaVan.has(m.fileId)))
@@ -138,6 +155,7 @@ export function armarCarpetas(d: Pick<ArmarDeps, 'db' | 'organizer'>, hecho?: Or
   const siguen = new Set(van.map((m) => m.fileId))
   sacarPropuestas(db, { ids: habia.filter((p) => !siguen.has(p.fileId)).map((p) => p.id) })
   proponerMover(db, van)
+  destildarSoloLetras(db)
   return plan
 }
 
@@ -201,6 +219,7 @@ export function decidir(d: Pick<ArmarDeps, 'db' | 'changes' | 'organizer'>, clav
       d.changes.stageMany([{ id, field: 'artist', value: e.artista.trim() }, { id, field: 'title', value: e.titulo.trim() }], 'mano')
     }
   }
+  if (tipo !== 'quien') heredar(d) // antes de las carpetas: con su disco puesto va a otro lugar
   // varias de una ("Quedarme con el mejor en los 25"): las carpetas se recalculan una vez, al final
   return recalcular ? armarCarpetas(d) : null
 }
@@ -213,7 +232,7 @@ function movDe(d: Pick<ArmarDeps, 'db' | 'organizer'>, id: number) {
 }
 function conQuien(d: Pick<ArmarDeps, 'db' | 'organizer'>, id: number): number | null {
   const c = planOrdenar(d).clashes?.find((x) => x.fileId === id)
-  return c ? idPorLugar(d.db, c.with) : null
+  return c ? c.conId ?? idPorLugar(d.db, c.with) : null
 }
 
 /** "01 - Artista - Título" → { Artista, Título }: lo que dice el nombre del archivo, para sugerirlo en un tema sin artista. */

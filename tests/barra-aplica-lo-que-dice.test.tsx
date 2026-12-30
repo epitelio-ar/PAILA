@@ -3,17 +3,12 @@
 // propone…» y sus botones iban sin números, o sea «todo»: decía «Para aplicar: 1 en 1 tema» y aplicaba eso MÁS lo que Ordenar había
 // armado sola (repetidos a la papelera incluidos); con «Borrar definitivo» tildado, los borraba para siempre. Acá se dibuja la barra
 // de verdad y se APRIETAN sus botones (tests/barra-apretar.tsx): no alcanza con mirar que el renglón de código esté escrito.
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { ponerIdioma } from '@paila/shared/idioma'
 import type { HistoryEntry, PendingChange } from '@paila/shared/types'
-import type { LibraryStats } from '@paila/shared/tableview'
-import type { ReactElement } from 'react'
 import { fila, montar } from './barra-apretar'
-import ColumnaArreglar from '../apps/paila/ui/src/ColumnaArreglar'
 import { loQueAplicaLaBarra } from '../apps/paila/ui/src/aplicarOpciones'
 
-// el pie se arma llamando a la columna como función: los números de sus partes no hacen falta acá
-vi.mock('../apps/paila/ui/src/hooks/useEstado', async (orig) => ({ ...(await orig<Record<string, unknown>>()), useEstado: () => null }))
 afterEach(() => ponerIdioma('es'))
 
 // lo que Ordenar armó sola al entrar ahí: dos repetidos a la papelera y un tema que cambia de carpeta. Nadie los eligió.
@@ -22,13 +17,6 @@ const DE_ORDENAR: PendingChange[] = [fila(-2, 'papelera', { sola: true }), fila(
 const TITULO = fila(10, 'title'), REPETIDO = fila(-1, 'papelera')
 /** Las pantallas: en Ordenar y en Sonido (y todo lo que cuelga de ellas) la barra no lleva el renglón «Ordenar propone…» (App.tsx). */
 const PANTALLAS = { 'Inicio y Tu música': {}, 'Duplicados, Arreglar nombres, Géneros, Tapas, Organizar, Espacio y Sonido': { sinPropone: true } }
-
-/** El botón al pie de la columna de Arreglar, como lo arma la pantalla. */
-function pie(pending: PendingChange[], page: 'ordenar' | 'dups') {
-  const columna = ColumnaArreglar({ page, stats: {} as LibraryStats, scan: null, pending, onPage: () => {} }) as ReactElement<{ pie: false | ReactElement<{ children: string; variant: string; title?: string }> }>
-  const p = columna.props.pie && columna.props.pie.props
-  return p ? { dice: p.children, variant: p.variant, tip: p.title } : null
-}
 
 describe('la barra de arriba: lo que dice es lo que aplica', () => {
   for (const [nombre, pantalla] of Object.entries(PANTALLAS)) {
@@ -97,11 +85,6 @@ describe('la barra de arriba: lo que dice es lo que aplica', () => {
     const VOLUMEN = fila(20, 'replaygain'), RECORTE = fila(21, 'trim')
     const b = montar({ pending: [...DE_ORDENAR, REPETIDO, TITULO, VOLUMEN, RECORTE], enOrdenar: true, sinPropone: true })
     expect(b.para()).toBe('2 en 2 temas')
-    // el botón de esa pantalla va al pie de la columna, dicho aparte y sin ser el verde: el verde ahí es el de Ordenar
-    const todo = [...DE_ORDENAR, REPETIDO, TITULO, VOLUMEN, RECORTE]
-    expect(pie(todo, 'ordenar')).toEqual({ dice: 'Aparte: revisar 2', variant: 'ghost', tip: expect.stringMatching(/^No son de «Ordenar todo»/) })
-    expect(pie(todo, 'dups')).toEqual({ dice: 'Revisar y aplicar 4', variant: 'aplicar', tip: undefined })
-    expect(pie([...DE_ORDENAR, REPETIDO, TITULO], 'ordenar')).toBeNull()
     await b.abrir()
     await b.aplicar()
     expect(b.aplico()).toEqual([{ ids: [20, 21], opts: undefined }])

@@ -18,7 +18,7 @@ import { RESULTADOS_DE_APLICAR, type CuentaDeAplicar, type PendingChange } from 
 import { avisosDeAplicar, loQueAplicaLaBarra, vistosDe } from '../apps/paila/ui/src/aplicarOpciones'
 import { trasAplicarOrdenar } from '../apps/paila/ui/src/ordenarAplicar'
 import { bloquearEnMac } from './archivo-tomado'
-import { armar, REGLA, TEMAS, type Bib } from './deshacer-borrado-base'
+import { armar, conLosDos, REGLA, TEMAS, type Bib } from './deshacer-borrado-base'
 
 let b: Bib | null = null
 const trabas: ChildProcess[] = [], bloqueos: (() => void)[] = []
@@ -78,10 +78,10 @@ describe('cada renglón que se manda a aplicar termina en un resultado con nombr
     cerrar()
     e = await escena(); e.mover(); e.papelera(); e.elegir('uno (1).mp3', 'genre', 'Cumbia')
     van = loQueAplicaLaBarra(e.lista()); r = await e.aplicar(van)
-    // el que fue a la papelera tenía además un mover y un género: los dos salieron con él. Y el mover de la copia que se queda
-    // no se hace (sin el repetido al lado ya no va al lugar que se vio): queda en la lista con el lugar nuevo, sin marca de falla
-    expect(cuenta(r, van.length)).toEqual({ aplicados: van.length - 3, fallaron: 1, conSuTema: 2 })
-    expect(e.lista().map((p) => [p.field, !!p.error])).toEqual([['mover', false]])
+    // el que fue a la papelera tenía además un mover y un género: los dos salieron con él. Y la copia que se queda, con
+    // su «(2)» aceptado, va al lugar sin número: el otro ya no lo ocupa
+    expect(cuenta(r, van.length)).toEqual({ aplicados: van.length - 2, conSuTema: 2 })
+    expect(e.lista()).toEqual([])
     expect(avisosDeAplicar(r).cuenta).toMatch(/2 ya no hacían falta porque su tema fue a la papelera\.$/)
     cerrar()
     e = await escena(); e.mover(); e.elegir('Descargas/dos.mp3', 'genre', 'Folklore')
@@ -149,7 +149,7 @@ describe('cada renglón que se manda a aplicar termina en un resultado con nombr
     e.mover(); await e.aplicar(loQueAplicaLaBarra(e.lista())) // todo a su lugar con la regla de siempre
     const otra = { rule: '%artista% - %titulo%', dest: 'Otra' }
     guardarRegla(e.db, otra)
-    proponerMover(e.db, e.x.organizer.plan(otra, true).moves)
+    proponerMover(e.db, conLosDos(e.x.organizer.plan(otra, true)))
     e.moverTodo()
     e.elegir('Dos.mp3', 'genre', 'Folklore')
     const van = loQueAplicaLaBarra(e.lista()), movers = van.filter((p) => p.field === 'mover').length

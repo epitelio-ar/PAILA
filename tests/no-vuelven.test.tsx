@@ -6,8 +6,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { ponerIdioma } from '@paila/shared/idioma'
 import type { HistoryEntry } from '@paila/shared/types'
 import { NoVuelven, borradosAlDeshacer, noVolvieron } from '../apps/paila/ui/src/noVuelven'
-import { deshacerVarias, extraResultado } from '../apps/paila/ui/src/historialCadena'
-import { comoDeshacer } from '../apps/paila/ui/src/History'
+import { botonCadena, deshacerVarias, extraResultado, quedanDespues } from '../apps/paila/ui/src/historialCadena'
+import { comoDeshacer, vaEn } from '../apps/paila/ui/src/History'
 
 afterEach(() => ponerIdioma('es'))
 const src = (f: string) => fs.readFileSync(`apps/paila/ui/src/${f}`, 'utf8')
@@ -69,5 +69,22 @@ describe('deshacer varias elegidas en el Historial', () => {
   })
   it('una falla de verdad sí: nada a medias', async () => {
     expect((await correr([{ rel: 'a.mp3', error: 'El disco no está conectado' }])).hizo).toEqual([3])
+  })
+})
+
+describe('el Historial cuenta lo que hay', () => {
+  it('un Aplicar va solo en las pestañas de lo que tuvo', () => {
+    const a = e({ partes: [{ kind: 'tags', id: 1 }, { kind: 'papelera', id: 2 }] })
+    expect(['all', 'tags', 'moves', 'trash', 'rep', 'pl'].filter((f) => vaEn(a, f))).toEqual(['all', 'tags', 'trash'])
+    expect(vaEn(e({ kind: 'organizar' }), 'moves')).toBe(true); expect(vaEn(e({ kind: 'organizar' }), 'tags')).toBe(false)
+  })
+  it('el botón dice cuántas deshace de verdad, y las otras de después se dicen aparte', () => {
+    const vieja = e({ id: 1, cadena: [{ kind: 'aplicar', id: 4 }] as HistoryEntry['cadena'] })
+    const lista = [e({ id: 4 }), e({ id: 3 }), e({ id: 2 }), e({ id: 5, undone: true }), vieja, e({ id: 0 })]
+    expect(botonCadena(vieja)).toBe('Deshacer esta y la otra que tocó lo mismo después'); expect(quedanDespues(vieja, lista)).toBe(2)
+    expect(botonCadena(e({ cadena: [1, 2, 3].map((id) => ({ kind: 'aplicar', id })) as HistoryEntry['cadena'] }))).toBe('Deshacer esta y las 3 que tocaron lo mismo después')
+  })
+  it('lo deshecho no lleva el sello de «Aplicado»', () => {
+    expect(src('History.tsx')).toMatch(/\{e\.undone \? <Pildora[^\n]*\{T\.deshechoSello\}<\/Pildora>\n\s*: <span className=\{`pill/)
   })
 })

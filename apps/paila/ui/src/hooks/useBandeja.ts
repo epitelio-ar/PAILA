@@ -55,5 +55,5 @@ export function useBandeja(): LoDeLaBandeja & { /** El número de la solapa. */ 
   const [x, setX] = useState(actual)
   useEffect(() => { const f = () => setX(actual); f(); return mirar(f) }, [])
   const estan = new Set(x.llegaron.map((r) => r.path)), soltados = x.soltados.filter((s) => !estan.has(s.path))
-  return { ...x, soltados, esperan: esperanEnBandeja(x.llegaron, x.vigia?.folder ?? null, soltados.length) }
+  return { ...x, soltados, esperan: esperanEnBandeja(x.llegaron, soltados.length) }
 }

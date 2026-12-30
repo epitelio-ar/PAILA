@@ -89,13 +89,13 @@ describe('el menú: un solo lugar para cada cosa y el costado siempre igual', ()
   it('de fábrica el costado es corto: de las playlists se ve un renglón (y las fijadas), y las colecciones y las vistas guardadas vienen plegadas', () => {
     // Temas, Discos, Artistas, Playlists, Escuchando y Colecciones · las herramientas y Todas (los dos rótulos, aparte)
     expect(6 + HERRAMIENTAS_A_MANO.length + 1).toBeLessThanOrEqual(13) // el tope que ya tenía la barra (14/12)
-    expect(side.match(/className="side-rotulo"/g)).toHaveLength(2)
+    expect(side.match(/className="side-rotulo"/g)).toHaveLength(3) // el de «DJ», solo con la Vista de DJ prendida (D248)
     expect(side).toMatch(/localStorage\.getItem\(key\) === '1'/) // sin nada guardado, cerrado
     expect(side.match(/<Plegable id="(\w+)"/g)).toEqual(['<Plegable id="colecciones"', '<Plegable id="vistas"'])
   })
-  it('es el mismo en todas las pantallas: las partes de Arreglar, las categorías de Configuración y los destinos de Llevar van en su columna', () => {
+  it('es el mismo en todas las pantallas: las categorías de Configuración van en su columna, y Arreglar no tiene ninguna (D252)', () => {
     expect(side).not.toMatch(/CATEGORIAS|DESTINOS|ARREGLAR/)
-    expect(leer('apps/paila/ui/src/App.tsx')).toMatch(/enArreglar \? <ColumnaArreglar [^>]*\/> : page === 'settings' \? <CategoriasColumna \/> : page === 'carry' \? <ColumnaLlevar /)
+    expect(leer('apps/paila/ui/src/App.tsx')).toMatch(/page === 'settings' && <CategoriasColumna \/>/)
   })
   it('cada herramienta está una sola vez (a mano o en «Todas»); se les sigue soltando temas', () => {
     expect(HERRAMIENTAS.filter((h) => HERRAMIENTAS_A_MANO.includes(h))).toEqual([])
