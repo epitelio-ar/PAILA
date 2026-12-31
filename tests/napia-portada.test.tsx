@@ -76,7 +76,7 @@ describe('cuántos suenan mal', () => {
 
 describe('las tapas y los links', () => {
   it('solo se mira música de un disco de esta compu: nunca una ruta de red ni otra cosa', () => {
-    expect(seMira('D:\\NAPIA\\Uno.flac')).toBe(true)
+    expect(seMira(process.platform === 'win32' ? 'D:\\NAPIA\\Uno.flac' : '/Users/ana/NAPIA/Uno.flac')).toBe(true)
     for (const f of ['\\\\otra\\carpeta\\uno.mp3', '//otra/carpeta/uno.mp3', 'uno.mp3', 'D:\\NAPIA\\napia.json', '']) expect(seMira(f), f).toBe(false)
     expect(new URL(dirTapa('D:\\Música\\Uno & dos #1.mp3')).searchParams.get('p')).toBe('D:\\Música\\Uno & dos #1.mp3')
   })

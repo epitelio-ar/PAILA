@@ -168,7 +168,7 @@ describe('Duplicados y el Historial no traban', () => {
     const it = (id: number) => ({ id, rel: `x/${id}.mp3`, ext: 'mp3', size: 1000, kbps: 320, duration: 200, grade: 'A', kind: 'musica', tagged: true, artist: 'Viejo', title: 'Viejo', playlists: [] })
     const grupos: DupGroup[] = Array.from({ length: 1500 }, (_, k) => ({ level: 'exact', label: 'x', why: 'y', items: [it(k * 2 + 1), it(k * 2 + 2)], keep: k * 2 + 1, similarity: null, warning: null }))
     guardarRepetidos(db, grupos)
-    expect(tarda(() => repetidosAlDia(db)), 'leer lo último de Duplicados').toBeLessThan(TRABA_MS)
+    expect(tarda(() => repetidosAlDia(db)), 'leer lo último de Duplicados').toBeLessThan(process.env.CI && process.platform === 'darwin' ? TRABA_MS * 2 : TRABA_MS) // las Mac de GitHub son lentas: 151 ms el 30/12
     db.prepare("UPDATE files SET title = 'Lo mejor del amor', artist = 'Walter Olmos' WHERE id = 1").run()
     const g = repetidosAlDia(db)!.grupos[0]
     expect(g.items[0]).toMatchObject({ id: 1, artist: 'Walter Olmos', title: 'Lo mejor del amor', rel: expect.stringContaining('Tema 1.mp3') })
