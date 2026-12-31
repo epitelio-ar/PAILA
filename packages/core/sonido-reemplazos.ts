@@ -89,7 +89,7 @@ export async function aplicarReemplazos(d: ReemplazarDeps, props: Propuesta[], a
       out.hechos++
       const u = await d.flow.aUsados(carpeta, p.dato.archivo!)
       if (u.falla) out.failed.push({ p, error: u.falla })
-      d.wanted.replaced(p.fileId, r.replacementId, u.quedo)
+      d.wanted.replaced(p.fileId, r.replacementId, u.quedo, p.dato.archivo!)
       sacarPropuestas(d.db, { ids: [p.id] })
     } catch (e) { out.failed.push({ p, error: (e as Error).message }) }
   }

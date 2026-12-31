@@ -1,9 +1,9 @@
-// Los temas elegidos (elegidos.ts): cuáles son, cuánto duran y ocupan, y vistos desde una pantalla: en qué orden van y cuántos no se ven.
+// Los temas elegidos (@paila/shared/elegidos): cuáles son, cuánto duran y ocupan, y vistos desde una pantalla: en qué orden van y cuántos no se ven.
 // Los de Temas, una playlist y un disco son los mismos (viven en App); Grilla y Pendrive y celular tienen los suyos. Lo que se borra de PAILA
 // deja de estar elegido solo.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SumaTemas } from '@paila/shared/types'
-import { NADA_ELEGIDO, aLaVista, enOrden, sacar, sumar, tocar, tocarTodos, type Elegidos } from '../elegidos'
+import { NADA_ELEGIDO, aLaVista, enOrden, sacar, sumar, tocar, tocarTodos, type Elegidos } from '@paila/shared/elegidos'
 
 const VACIA: SumaTemas = { temas: 0, segundos: 0, bytes: 0, noEstan: [] }
 

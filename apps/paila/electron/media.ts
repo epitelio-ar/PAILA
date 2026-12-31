@@ -1,12 +1,16 @@
 // Espectrogramas y reproductor (protocolo paila://audio/<id>).
+import { execFile as spawnFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
-import { frenado, motivo } from '@paila/core/freno'
+import { conFreno, frenado, motivo } from '@paila/core/freno'
+import { tapaDeSuCarpeta } from '@paila/core/tapa-de-carpeta'
 import type { Library } from '@paila/core/library'
+import type { Db } from '@paila/core/db'
 import { dePaso } from '@paila/core/de-paso'
 import { spectroPieces } from '@paila/shared/trackinfo'
-import { fechaDeStat } from '@paila/core/fecha-archivo'
+import { fechaDeStat, firma } from '@paila/core/fecha-archivo'
 // con el nombre y la forma del de Node, pero vigilado: uno colgado no se queda con un turno para siempre
 import { AVISA_CADA_CUADRO, ejecutarFfmpeg as execFile } from '@paila/core/sinavance'
 
@@ -17,19 +21,18 @@ type TrackFile = NonNullable<ReturnType<Library['trackFile']>>
 const A_LA_VEZ = 3
 let corriendo = 0
 const turno: (() => void)[] = []
-const run = async (bin: string, args: string[]) => {
+const enTurno = async <R>(hacer: () => Promise<R>): Promise<R> => {
   if (corriendo >= A_LA_VEZ) await new Promise<void>((r) => turno.push(r))
   corriendo++
-  try {
-    await new Promise<void>((resolve, reject) => {
-      execFile(bin, args, { windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, _o, stderr) => {
-        // `cause`: todo lo que dijo ffmpeg (el último renglón solo no alcanza para saber qué pasó)
-        if (err) reject(new Error(motivo(String(stderr || err.message)), { cause: String(stderr) }))
-        else resolve()
-      })
-    })
-  } finally { corriendo--; turno.shift()?.() }
+  try { return await hacer() } finally { corriendo--; turno.shift()?.() }
 }
+const run = (bin: string, args: string[]) => enTurno(() => new Promise<void>((resolve, reject) => {
+  execFile(bin, args, { windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, _o, stderr) => {
+    // `cause`: todo lo que dijo ffmpeg (el último renglón solo no alcanza para saber qué pasó)
+    if (err) reject(new Error(motivo(String(stderr || err.message)), { cause: String(stderr) }))
+    else resolve()
+  })
+}))
 
 // Lo que se convierte una sola vez, aunque lo pidan dos veces seguidas.
 const inFlight = new Map<string, Promise<void>>()
@@ -105,6 +108,7 @@ const SIN_IMAGEN = 'sin imagen'
  */
 const NO_ES_TAPA = 'no es una tapa que PAILA abra'
 
+const CHICA = ['-frames:v', '1', '-vf', 'scale=240:240:force_original_aspect_ratio=increase,crop=240:240', '-q:v', '4']
 /** Tapa chica (JPG de 240 px) sacada del archivo, guardada en userData/tapas/: para mostrar muchas a la vez (Inicio, tabla)
  *  sin pasar la tapa entera de cada tema. null si el archivo no trae tapa (o lo que trae es un video o una imagen que PAILA no abre:
  *  queda anotado y no se prueba de nuevo); undefined si esta vez no se pudo saber (disco dormido, archivo
@@ -118,8 +122,8 @@ export async function coverThumb(ffmpeg: string, dir: string, id: number, f: Tra
   const antes = fallaron.get(out)
   if (antes && Date.now() < antes.hasta) return undefined
   try {
-    await once(out, () => run(ffmpeg, ['-v', 'error', '-y', '-i', f.path, '-an', '-map', '0:v:0', '-frames:v', '1',
-      '-vf', 'scale=240:240:force_original_aspect_ratio=increase,crop=240:240', '-q:v', '4', out + '.tmp.jpg']))
+    await once(out, () => run(ffmpeg, ['-v', 'error', '-y', '-i', f.path, '-an', '-map', '0:v:0',
+      ...CHICA, out + '.tmp.jpg']))
   } catch (e) {
     const dijo = String((e as Error).cause)
     const queda = /matches no streams/.test(dijo) ? SIN_IMAGEN : frenado(dijo) ? NO_ES_TAPA : null
@@ -135,6 +139,48 @@ export async function coverThumb(ffmpeg: string, dir: string, id: number, f: Tra
   if (anotado != null) await fs.promises.rm(none, { force: true })
   trim(dir, 3000)
   return 'data:image/jpeg;base64,' + (await fs.promises.readFile(out)).toString('base64')
+}
+
+/** Las imágenes de carpeta que no abren (por nombre, tamaño y fecha): no se prueban de nuevo con cada tema del disco. */
+const noAbren = new Set<string>()
+/**
+ * Lo mismo que `coverThumb` de una imagen suelta, que entra por la entrada de ffmpeg con el freno de las imágenes (core/freno.ts):
+ * null si no es una tapa que abra; undefined si esta vez no se pudo (disco dormido, archivo ocupado, ffmpeg que no arrancó).
+ */
+async function imagenChica(ffmpeg: string, dir: string, img: string): Promise<string | null | undefined> {
+  let out = ''
+  try {
+    const st = await fs.promises.stat(img)
+    out = path.join(dir, createHash('sha1').update(`${img}|${firma(st)}`).digest('hex') + '.jpg')
+    if (noAbren.has(out)) return null
+    await once(out, async () => {
+      const bytes = await fs.promises.readFile(img)
+      await enTurno(() => new Promise<void>((resolve, reject) => {
+        const p = spawnFile(ffmpeg, conFreno(['-v', 'error', '-y', '-i', 'pipe:0', ...CHICA, out + '.tmp.jpg'], true), { windowsHide: true, timeout: 60_000 },
+          (e, _o, stderr) => (e ? reject(new Error(e.message, { cause: String(stderr) })) : resolve()))
+        p.stdin?.on('error', () => {}) // si ffmpeg no la quiere, lo dice al terminar
+        p.stdin?.end(bytes)
+      }))
+    })
+    trim(dir, 3000)
+    return 'data:image/jpeg;base64,' + (await fs.promises.readFile(out)).toString('base64')
+  } catch (e) {
+    const dijo = String((e as Error).cause ?? '')
+    if (!frenado(dijo) && !/Invalid data found/.test(dijo)) return undefined
+    noAbren.add(out)
+    return null
+  }
+}
+
+/**
+ * La tapa chica que se muestra de un tema: la de adentro y, si no trae, la imagen de la carpeta de su disco (core/tapa-de-carpeta.ts).
+ * `soloAdentro`: para lo que se afirma del archivo («ponele tapa», el «antes» de una tapa nueva), donde la de la carpeta no cuenta.
+ */
+export async function miniatura(ffmpeg: string, dir: string, db: Db, id: number, f: TrackFile, soloAdentro = false): Promise<string | null | undefined> {
+  const suya = await coverThumb(ffmpeg, dir, id, f)
+  if (suya !== null || soloAdentro) return suya
+  const img = await tapaDeSuCarpeta(db, id, f.path)
+  return img ? imagenChica(ffmpeg, dir, img) : img
 }
 
 // Formatos que el reproductor de Chromium no abre: se pasan antes a WAV.

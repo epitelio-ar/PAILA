@@ -23,7 +23,7 @@ import { idioma } from '@paila/shared/idioma'
 import { T } from './requests.textos'
 import { RevisionBandeja, type Llegado } from './requests-sync'
 import { notaDesde } from './nota-desde'
-import { addVersion, dropVersion, othersUse, sameName, updateItems, versionOf, versionPairs } from './requests-update'
+import { addVersion, dropVersion, nombreLibre, othersUse, sameName, updateItems, versionOf, versionPairs } from './requests-update'
 import { Q } from './wanted.textos'
 
 const LOSSLESS = new Set(['flac', 'wav', 'aiff', 'aif', 'alac', 'ape', 'wv', 'tta'])
@@ -55,7 +55,8 @@ export class Requests {
   /** Lo que llegó por la Bandeja (core/requests-sync.ts). */
   readonly bandeja: RevisionBandeja
   constructor(private db: Db, private playlists: Playlists, private wanted: Wanted, private pathOf: (id: number) => string | null) {
-    this.bandeja = new RevisionBandeja(db, { rows: (ids) => this.rows(ids), saved: (id) => this.saved(id), matcher: () => this.matcher([]), settle: (s) => this.settle(s) })
+    this.bandeja = new RevisionBandeja(db, { rows: (ids) => this.rows(ids), saved: (id) => this.saved(id), matcher: (de) => this.matcher([], de as Row[] | undefined), settle: (s) => this.settle(s) })
+    if (wanted) wanted.alTenerlo = (llego, fileId) => this.bandeja.esUnoTuyo(llego, fileId) // en los hilos que solo leen no hay
   }
 
   // ---------- la biblioteca, como la mira el emparejador ----------
@@ -68,8 +69,8 @@ export class Requests {
     ).all(...(ids ?? [])) as unknown as Row[])
   }
 
-  private matcher(entries: ListEntry[]): ListMatcher {
-    const lib = this.rows().filter((r) => !setReason(r.rel, r.duration, r)).map((r) => ({ ...r, guess: nameGuess(r.rel) }))
+  private matcher(entries: ListEntry[], de = this.rows()): ListMatcher {
+    const lib = de.filter((r) => !setReason(r.rel, r.duration, r)).map((r) => ({ ...r, guess: nameGuess(r.rel) }))
     const cache = new OnlineCache(this.db)
     // los alias de MusicBrainz ("Balvin" es J Balvin) que ya se buscaron en "Completar desde internet"
     // (una vez por nombre: el mismo artista aparece en muchos temas)
@@ -167,7 +168,7 @@ export class Requests {
     if (!p.items.length) throw new Error(T.pedidoVacio)
     let id = 0
     transaction(this.db, () => {
-      const pl = p.parentId != null ? this.playlists.create(p.name.trim() || 'Playlist', 'list', p.parentId) : this.playlists.create(this.freeName(p.name.trim() || 'Lista'))
+      const pl = p.parentId != null ? this.playlists.create(p.name.trim() || 'Playlist', 'list', p.parentId) : this.playlists.create(nombreLibre(this.db, p.name.trim() || 'Lista'))
       id = Number(this.db.prepare('INSERT INTO requests (name, source, playlist_id, created_at) VALUES (?, ?, ?, ?)').run(p.name.trim() || 'Lista', p.source, pl, new Date().toISOString()).lastInsertRowid)
       if (p.importId != null || p.lowToWanted === false) this.db.prepare('INSERT INTO request_import (request_id, import_id, low_to_wanted) VALUES (?, ?, ?)').run(id, p.importId ?? null, p.lowToWanted === false ? 0 : 1)
       for (const i of [...p.items].sort((a, b) => a.position - b.position)) this.insert(id, i)
@@ -201,21 +202,13 @@ export class Requests {
   }
 
   /** Trae otra vez una lista que ya está (mismo nombre): suma lo nuevo y lo que ahora sí tenés (core/requests-update.ts). */
-  update(requestId: number, items: NewItem[]): { detail: RequestDetail; added: number; found: number } {
+  update(requestId: number, items: NewItem[]): { detail: RequestDetail; added: number; found: number; ids: Map<number, number> } {
     const r = this.db.prepare('SELECT undone_at AS undone FROM requests WHERE id = ?').get(requestId) as { undone: string | null } | undefined
     if (!r) throw new Error(T.pedidoNoEsta)
     if (r.undone) throw new Error(T.pedidoDeshecho)
-    let out = { added: 0, found: 0 }
+    let out = { added: 0, found: 0, ids: new Map<number, number>() }
     transaction(this.db, () => { out = updateItems(this.db, requestId, items, { saved: () => this.saved(requestId), insert: (i, pos) => this.insert(requestId, i, pos), settle: (s) => this.settle(s) }) })
     return { detail: this.detail(requestId)!, ...out }
-  }
-
-  private freeName(name: string): string {
-    const taken = new Set((this.db.prepare('SELECT name FROM playlists WHERE parent_id IS NULL').all() as { name: string }[]).map((r) => r.name.toLowerCase()))
-    if (!taken.has(name.toLowerCase())) return name
-    let n = 2
-    while (taken.has(`${name} (${n})`.toLowerCase())) n++
-    return `${name} (${n})`
   }
 
   private saved(requestId: number): Saved[] {

@@ -1,7 +1,7 @@
 // «Faltan o suenan mal»: un tema marcado «llegó» cuyo archivo ya no está en ningún lado (ni en tu Música, ni en la papelera, ni en la
 // Bandeja, y PAILA no lo movió: core/rastro-bajadas.ts) vuelve a faltar solo, y queda anotado (tabla faltan_vuelven y la nota del
 // tema). Con el disco desconectado no se toca nada: que no esté no dice nada. Solo cambia la base, nunca archivos. Lo corre PAILA al
-// abrir y Sonido al mirar dónde quedó cada tema (apps/paila/electron/ipc/rastro.ts). Caso real: 43 temas del 01/11 seguían como «llegó»
+// abrir y Sonido al mirar dónde quedó cada tema (apps/paila/electron/ipc/rastro.ts); de los renglones de una lista, core/requests-sync.ts. Caso real: 43 temas del 01/11 seguían como «llegó»
 // con una ruta que ya no existía (D:\PAILA-trabajo\rastro-napia-2026-12-08). Tests: tests/faltan-vuelven.test.ts.
 import { transaction, type Db } from './db'
 import { Rastreador, type OpcionesRastro } from './rastro-bajadas'
@@ -15,10 +15,10 @@ const T = textos({
   },
 })
 
-/** Pasa a «falta» lo que llegó y ya no está. Devuelve los que volvieron (vacío si no hubo ninguno). */
-export function faltanQueVuelven(db: Db, o: OpcionesRastro, ahora = new Date()): FaltaQueVuelve[] {
-  const filas = db.prepare("SELECT id, artist, title, note, arrived_path AS path, updated_at AS llego FROM wanted WHERE status = 'llego' AND arrived_path IS NOT NULL").all() as
-    { id: number; artist: string; title: string; note: string; path: string; llego: string }[]
+/** Pasa a «falta» lo que llegó y ya no está. Devuelve los que volvieron (vacío si no hubo ninguno). `solo`: mirar solo estas filas. */
+export function faltanQueVuelven(db: Db, o: OpcionesRastro, ahora = new Date(), solo?: Set<number>): FaltaQueVuelve[] {
+  const filas = (db.prepare("SELECT id, artist, title, note, arrived_path AS path, updated_at AS llego FROM wanted WHERE status = 'llego' AND arrived_path IS NOT NULL").all() as
+    { id: number; artist: string; title: string; note: string; path: string; llego: string }[]).filter((f) => !solo || solo.has(f.id))
   if (!filas.length) return []
   const rastro = new Rastreador(db, o).seguirTodos(filas.map((f) => ({ path: f.path })))
   const vuelven = filas.filter((_, i) => rastro[i].grupo === 'noEsta')

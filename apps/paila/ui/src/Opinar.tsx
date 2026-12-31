@@ -9,8 +9,8 @@ import { toast } from './toast'
 import { NAV_AVANZADO, NAV_GROUPS, NAV_HISTORY, NAV_PLAYLISTS, NAV_SETTINGS, NAV_TOP, NAV_TRASH, type PageKey } from './nav'
 
 const T = textos({
-  anotar: { es: 'Opinar', en: 'Feedback' },
-  anotarTip: { es: 'Anotá lo que te resultó raro o confuso, sin salir de PAILA (Ctrl+Mayús+N). Queda guardado en esta compu.', en: 'Note what felt odd or confusing without leaving PAILA (Ctrl+Shift+N). It stays saved on this computer.' },
+  opinar: { es: 'Opinar', en: 'Feedback' },
+  opinarTip: { es: 'Contá lo que te resultó raro o confuso, sin salir de PAILA (Ctrl+Mayús+N). Queda guardado en esta compu.', en: 'Say what felt odd or confusing without leaving PAILA (Ctrl+Shift+N). It stays saved on this computer.' },
   titulo: { es: '¿Qué te resultó raro o confuso?', en: 'What felt odd or confusing?' },
   tip: { es: 'PAILA guarda tu texto con la hora, la pantalla, por dónde venías y una captura de la ventana. Queda en esta compu (Configuración → Avanzado) y no se manda a ningún lado.', en: 'PAILA saves your text with the time, the screen, where you came from and a screenshot of the window. It stays on this computer (Settings → Advanced) and is not sent anywhere.' },
   pista: { es: 'Contalo como se te ocurra: no hace falta decir dónde estabas, PAILA ya lo anota.', en: "Say it however it comes: you don't need to say where you were, PAILA already notes it." },
@@ -38,7 +38,7 @@ function useRecorrido(page: PageKey) {
   return lista
 }
 
-export default function Anotar({ page }: { page: PageKey }) {
+export default function Opinar({ page }: { page: PageKey }) {
   // solo para quien hace PAILA: aparece con el modo creador prendido (core/creador.ts, con la clave)
   const [habilitado, setHabilitado] = useState(false)
   useEffect(() => { window.paila.notasHabilitado().then(setHabilitado).catch(() => {}) }, [])
@@ -78,7 +78,7 @@ export default function Anotar({ page }: { page: PageKey }) {
   if (!habilitado && !abierta) return null
   return (
     <>
-      <Boton variant="ghost" size="sm" onClick={() => void abrir()} title={T.anotarTip}>{T.anotar}</Boton>
+      <Boton variant="ghost" size="sm" onClick={() => void abrir()} title={T.opinarTip}>{T.opinar}</Boton>
       {abierta && (
         <Ventana onClose={cerrar} busy={guardando}>
           <Cabecera nivel={3} titulo={T.titulo} info={T.tip} sub={T.pista} />

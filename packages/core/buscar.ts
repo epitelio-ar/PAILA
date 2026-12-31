@@ -161,13 +161,13 @@ export async function buscar(entrada: string, pedir: Pedir, seguir?: Seguir, ext
     try { return { tipo: 'lista', lista: await deLink(que.que, que.id, pedir) } } catch (x) { if (x instanceof SinConexion) return { tipo: 'sinConexion' }; throw x }
   }
   if (!que.texto) return { tipo: 'resultados', temas: [], versiones: [], artistas: [], playlists: [], mejor: null }
-  return buscarTexto(que.texto, pedir, extra, true)
+  return buscarTexto(que.texto, pedir, extra, !extra.talCual)
 }
 
 /**
  * Texto: temas, artistas y playlists, y lo de la línea de arriba (el mejor resultado). Si lo escrito tenía un error se corrige
  * solo con los nombres de Deezer, de tu música y (si Deezer no lo tiene) de MusicBrainz; si Deezer no lo tenía así, se vuelve a
- * buscar ya corregido. `corregir` = false en esa segunda vuelta.
+ * buscar ya corregido. `corregir` = false en esa segunda vuelta, y cuando la persona pide lo escrito tal cual.
  */
 async function buscarTexto(q: string, pedir: Pedir, extra: Extra, corregir: boolean): Promise<Hallazgo> {
   const e = encodeURIComponent(q)
@@ -204,7 +204,8 @@ async function buscarTexto(q: string, pedir: Pedir, extra: Extra, corregir: bool
   // Una corrección vale si con ella el catálogo encuentra lo pedido. Si no (un edit, un remix que no está publicado: "Rumba Samba
   // Mambo (DJ Mhark Rework)" pasaba a "…Mamba…"), lo escrito queda como está: es lo que se va a buscar tal cual.
   // Deezer ya lo encontró bien (busca aproximado): se muestra lo mismo; si no, se busca de nuevo, ya corregido
-  if (tiene) { const m = elegirMejor(corregido, temas, artistas); return m ? { ...lo, corregido, mejor: m } : { ...lo, mejor } }
+  // (si «lo tiene» por una palabra suelta y nada es lo pedido, también: «tru la la» trae temas de cualquiera que se llame «La»)
+  if (tiene) { const m = elegirMejor(corregido, temas, artistas); if (m) return { ...lo, corregido, mejor: m }; if (mejor) return { ...lo, mejor } }
   const otra = await buscarTexto(corregido, pedir, extra, false)
   if (otra.tipo !== 'resultados') return otra
   return otra.mejor || (!pideVersion && (otra.temas.length || otra.artistas.length)) ? { ...otra, corregido } : { ...lo, mejor }
@@ -213,15 +214,19 @@ async function buscarTexto(q: string, pedir: Pedir, extra: Extra, corregir: bool
 /** Lo que el programa suma a la búsqueda: los artistas de tu música (bien escritos), para corregir lo escrito. */
 export interface Extra { conocidos?: () => Iterable<string>
   /** También los discos que coinciden (un pedido más a Deezer). */
-  discos?: boolean }
+  discos?: boolean
+  /** Lo escrito, sin corregir nada («Buscar «tru la la» tal cual»). */
+  talCual?: boolean }
 
 const MB = 'https://musicbrainz.org/ws/2'
 /** Los artistas que MusicBrainz sugiere para lo escrito (búsqueda aproximada, "~"), solo cuando Deezer no lo tiene. */
 async function mbArtistas(q: string, pedir: Pedir): Promise<string[]> {
   const ws = q.split(/\s+/).map((w) => w.replace(/[+\-!(){}[\]^"~*?:\\/&|]/g, '')).filter((w) => w.length > 1)
   if (!ws.length) return []
+  // un nombre escrito con espacios de más («tru la la»): también todo junto
+  const juntas = ws.length > 1 && ws.length < 5 && ws.join('').length <= 14 ? [ws.join('')] : []
   try {
-    const r = await pedir(`${MB}/artist?query=${encodeURIComponent(ws.map((w) => `${w}~`).join(' '))}&limit=5&fmt=json`) as { artists?: { name: string; score?: number }[] }
+    const r = await pedir(`${MB}/artist?query=${encodeURIComponent([...ws, ...juntas].map((w) => `${w}~`).join(' '))}&limit=5&fmt=json`) as { artists?: { name: string; score?: number }[] }
     return (r.artists ?? []).filter((a) => (a.score ?? 0) >= 70).map((a) => a.name)
   } catch { return [] }
 }

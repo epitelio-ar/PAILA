@@ -88,7 +88,7 @@ export function menuNapia({ mac, desarrollo, enviar, acercaDe }: OpcionesMenu): 
     {
       label: T.ver,
       submenu: [
-        // las cinco secciones de la barra lateral (14/12), en el mismo orden
+        // las cuatro solapas de arriba y Ajustes, en el mismo orden
         ir(T.buscar, 'buscar', 'CmdOrCtrl+1'),
         ir(T.bajando, 'bajando', 'CmdOrCtrl+2'),
         ir(T.historial, 'historial', 'CmdOrCtrl+3'),

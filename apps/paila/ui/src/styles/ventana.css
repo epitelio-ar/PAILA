@@ -1,7 +1,6 @@
 /* El marco de la ventana: la barra de arriba (Arriba.tsx) con la tira (Tira.tsx, TiraCambios.tsx), el costado (Sidebar.tsx), la columna
    de partes (Columna.tsx) y el reproductor (Player.tsx). Las medidas salen de tokens.css («medidas de la app»): acá no hay alturas sueltas. */
 .app {
-  --raya: 1px solid var(--borde);            /* lo que separa las partes del marco */
   --marca: var(--acento-suave);              /* el renglón elegido del costado, y su letra */
   --marca-letra: var(--texto);
   height: 100%; display: grid;
@@ -9,25 +8,12 @@
   grid-template-areas: "top top" "side main" "player player";
 }
 .app.with-detail { grid-template-columns: var(--side-w) minmax(0, 1fr) var(--detail-w); grid-template-areas: "top top top" "side main detail" "player player player"; }
-[data-estilo="historieta"] .app { --raya: 2.5px solid var(--tinta); --marca: var(--acento); --marca-letra: var(--acento-texto); }
-.app :is(.solapa, .side-item, .side-pie-btn, .tira-boton, .parte, .brand, .buscar-ir, .herr, .pl-tipo, .player-tema):focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+[data-estilo="historieta"] .app { --marca: var(--acento); --marca-letra: var(--acento-texto); }
+.app :is(.side-item, .side-pie-btn, .tira-boton, .parte, .buscar-ir, .herr, .pl-tipo, .player-tema):focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
 .app :is(.side-item, .pl-tipo).on:focus-visible { outline-color: var(--marca-letra); outline-offset: -4px; } /* naranja sobre naranja no se veía */
 
-/* ---------- la barra de arriba ---------- */
-.top { grid-area: top; display: flex; align-items: stretch; gap: 6px; padding: 0 var(--sp-4) 0 14px; background: var(--superficie); border-bottom: var(--raya); min-width: 0; }
-.brand { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 0; background: none; border: 0; cursor: pointer; flex: none; }
-.brand img { height: calc(var(--h-arriba) - 18px); width: auto; }
-.brand-name { font: 400 calc(var(--h-arriba) * .5)/1 var(--font-titulo); letter-spacing: .02em; color: var(--acento); }
-[data-estilo="historieta"] .brand-name { text-shadow: 2px 2px 0 var(--tinta); }
-.solapas { display: flex; align-items: stretch; flex: none; }
-.solapa { display: flex; align-items: center; gap: 7px; padding: 0 var(--aire-solapa); background: none; border: 0; border-block: 4px solid transparent; color: var(--texto-suave); font: 400 var(--fs-solapa)/1 var(--font); white-space: nowrap; cursor: pointer; }
-.solapa > svg { flex: none; }
-.solapa:hover { color: var(--texto); }
-.solapa.on { color: var(--texto); border-bottom-color: var(--acento); -webkit-text-stroke: .5px currentColor; } /* más gruesa sin cambiar de ancho: las demás no se corren */
-.solapa-n { -webkit-text-stroke: 0; font: 700 12px/1 var(--font); padding: 3px 7px; border: 2px solid transparent; border-radius: 99px; background: var(--acento); color: var(--acento-texto); animation: cuenta-sube .5s ease-out; }
-[data-estilo="historieta"] .solapa-n { border-color: var(--tinta); }
-@keyframes cuenta-sube { from { transform: scale(1.5); } }
-
+/* ---------- la barra de arriba: el logo y las solapas son de las dos apps (@paila/diseno, marco.css); acá, el buscador y la tira ---------- */
+.top { grid-area: top; }
 .searchbox { position: relative; flex: 0 8 calc(var(--ancho-buscador) + 56px); min-width: 120px; container: buscador / inline-size; align-self: center; margin-left: 10px; display: flex; align-items: center; color: var(--texto-tenue); }
 .searchbox > svg { position: absolute; left: 13px; pointer-events: none; }
 .app .searchbox input { width: 100%; min-width: 0; height: calc(var(--h-arriba) - 20px); padding: 0 12px 0 38px; border-radius: 99px; background: var(--papel-2, var(--fondo)); font-size: var(--fs-marco); text-overflow: ellipsis; }
@@ -216,6 +202,5 @@
   .player-der { gap: 3px; }
   .player .pil { padding: 0 7px; }
 }
-/* la ventana en su ancho mínimo: las solapas quedan sin dibujo, para que lo que hay para aplicar se lea entero */
-@media (max-width: 1000px) { .searchbox { min-width: 84px; } .solapa { padding-inline: 8px; } .solapa > svg { display: none; } }
-@media (prefers-reduced-motion: reduce) { .solapa-n, .tira-avance.sin-numero > i { animation: none; } }
+@media (max-width: 1000px) { .searchbox { min-width: 84px; } }
+@media (prefers-reduced-motion: reduce) { .tira-avance.sin-numero > i { animation: none; } }

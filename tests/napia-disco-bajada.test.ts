@@ -22,7 +22,7 @@ const TITULOS = ['Fuegos de octubre', 'Preso en mi ciudad', 'Música para pastil
 const OKTUBRE = TITULOS.map((t, i) => `${String(i + 1).padStart(2, '0')} - ${t}.flac`)
 const edicion = (artista: string, titulo: string, temas: number) => ({ artista, titulo, edicion: { fuente: 'musicbrainz' as const, id: 'o-1', artista, titulo, anio: '1986', pais: 'AR', formato: 'CD', temas, tipo: 'Album' } })
 
-/** Lo que mostraría la pantalla en un momento: la fase, las cifras de Bajando y los «x de y» de avance (barra lateral y lo que lee PAILA). */
+/** Lo que mostraría la pantalla en un momento: la fase, las cifras de Bajando y los «x de y» de avance (la pastilla de arriba y lo que lee PAILA). */
 interface Foto { hace: Record<Haciendo, number>; fase: FaseCarpeta | null | undefined; curso: number; revisar: number; listo: number; espera: number; hechos: number; sinRevisar: number; paila: number; filas: string[] }
 
 interface Opciones {
@@ -48,8 +48,8 @@ async function bajarContado(o: Opciones = {}) {
   const foto = () => {
     const s = enCarpeta({ id: 't', nombre: lista.name, folder: 'X:/o', log: [], temas: lista.tracks, llegaron: ultimo.temas, vivos: ver?.() ?? [] })
     const c = contar(s.tracks), barra = estadoBajada({ items: [] } as unknown as TandaEstado, s)
-    fotos.push({ hace: haciendo(s.tracks), fase: ultimo.fase, curso: c.curso, revisar: c.revisar, listo: c.listo, espera: c.espera, hechos: barra?.tipo === 'bajando' ? barra.hechos : -1, sinRevisar: barra?.tipo === 'bajando' ? barra.sinRevisar ?? 0 : -1,
-      paila: armarEnlace(s, { carpeta: null, fin: null, enEspera: 0, falta: null, hora: 1 }).hechos, filas: s.tracks.map((t) => `${t.title}: ${t.faltaRevisar ? 'sin revisar' : t.state}${t.detail ? ` (${t.detail})` : ''}`) })
+    fotos.push({ hace: haciendo(s.tracks), fase: ultimo.fase, curso: c.curso, revisar: c.revisar, listo: c.listo, espera: c.espera, hechos: barra?.tipo === 'bajando' ? barra.llegaron : -1, sinRevisar: barra?.tipo === 'bajando' ? barra.sinRevisar ?? 0 : -1,
+      paila: armarEnlace(s, { carpeta: null, fin: null, enEspera: 0, falta: null, hora: 1 }).bajados, filas: s.tracks.map((t) => `${t.title}: ${t.faltaRevisar ? 'sin revisar' : t.state}${t.detail ? ` (${t.detail})` : ''}`) })
   }
   const intento = await bajarCarpetaEntera(lista, {
     datos, carpeta: path.join(datos, 'salida'),

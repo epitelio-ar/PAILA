@@ -2,13 +2,14 @@
 // temas bajaste, cuántos no se consiguieron), los filtros Todo / Bajados / No conseguidos y una búsqueda por nombre; abajo una tanda
 // por renglón, plegada (la última, abierta): HistorialTanda.tsx. Lo guarda el proceso principal en historial.json
 // (core/sockseek/tanda.ts); sacar una entrada, o borrar todo el historial (con confirmación, 15/12), no toca lo bajado.
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Aviso, Boton, Info, PantallaVacia, Pestanas } from '@paila/diseno'
 import type { EntradaHistorial, TandaEstado } from '@paila/shared/napia'
 // la nariz sin el borde de figurita, con el brillo del puente que el recorte se había comido (rellenado del dibujo original, 08/12)
 import nariz from './assets/nariz.png'
 import type { ParaReintentar } from './Reintentar'
 import { cant, num, textos } from '@paila/shared/idioma'
+import { playlistsDelHistorial, quedoDelHistorial, type ListaQuedo } from '@paila/shared/napia-quedo'
 import { contarTemas } from '@paila/shared/napia-cuantos'
 import { TIP, n } from './textos'
 import { HistorialTanda, type Filtro } from './HistorialTanda'
@@ -38,6 +39,8 @@ const T = textos({
 })
 
 interface Props {
+  /** Con qué filtro abre. */
+  de?: Filtro
   items: EntradaHistorial[]
   onCambio: (h: EntradaHistorial[]) => void
   onVerEnPaila: (folder: string) => void
@@ -47,12 +50,15 @@ interface Props {
   running: boolean
   onSeguir: (tandaId: string) => void
   onVerRastro: (id: string) => void
+  /** Le pide a PAILA la playlist de esa bajada (la misma que al terminar). */
+  onArmar: (q: ListaQuedo) => void
 }
 
 const coincide = (e: EntradaHistorial, b: string) => !b || e.lista.toLowerCase().includes(b) || [...e.llegaron, ...(e.deAntes ?? []), ...e.faltan, ...(e.paraEscuchar ?? [])].some((t) => `${t.artist} ${t.title}`.toLowerCase().includes(b))
 
-export default function Historial({ items, tanda, running, ...p }: Props) {
-  const [filtro, setFiltro] = useState<Filtro>('todo')
+export default function Historial({ items, tanda, running, de = 'todo', onArmar, ...p }: Props) {
+  const playlists = useMemo(() => playlistsDelHistorial(items), [items])
+  const [filtro, setFiltro] = useState<Filtro>(de)
   const [texto, setTexto] = useState('')
   const [seguro, setSeguro] = useState(false)
   if (!items.length) return <PantallaVacia imagen={nariz} titulo={T.vacioTitulo}>{T.vacio}</PantallaVacia>
@@ -86,7 +92,7 @@ export default function Historial({ items, tanda, running, ...p }: Props) {
         const it = e.tandaId && items.findIndex((x) => x.tandaId === e.tandaId) === items.indexOf(e) ? tanda.items.find((x) => x.id === e.tandaId) : undefined
         const seguir = !!it && (it.estado === 'cortada' || it.estado === 'frenada') && !running
         // con búsqueda o filtro se abren las que coinciden; si no, solo la última
-        return <HistorialTanda key={e.id} e={e} abierta={i === 0 || !!busca} filtro={filtro} busca={busca} seguir={seguir} pendientes={pendientes.get(e.id) ?? []} deAntes={deAntes.get(e.id) ?? []} {...p} />
+        return <HistorialTanda key={e.id} e={e} abierta={i === 0 || !!busca} filtro={filtro} busca={busca} seguir={seguir} pendientes={pendientes.get(e.id) ?? []} deAntes={deAntes.get(e.id) ?? []} onArmar={playlists.has(e.id) ? () => onArmar(quedoDelHistorial(playlists.get(e.id)!)) : undefined} {...p} />
       })}
     </div>
   )

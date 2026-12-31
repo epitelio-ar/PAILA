@@ -62,12 +62,18 @@ const revisando = (t: Pick<TrackProgress, 'calidad'>) => t.calidad?.estado === '
 /** Bajó y todavía no se sabe si sirve: se revisa, espera otra fuente, o bajó con la carpeta entera de un disco y falta revisarlo. */
 export const sinSaber = (t: Pick<TrackProgress, 'state' | 'calidad' | 'faltaRevisar'>) => (t.state === 'bajado' || t.state === 'yaEstaba') && (!!t.faltaRevisar || revisando(t))
 
+type ParaContar = Pick<TrackProgress, 'state' | 'calidad' | 'faltaRevisar' | 'sinPasar' | 'sacado'>
+/** Está en tu carpeta y sirve: llegó ahora, o ya había llegado en otra pasada de la misma lista («ya estaba»). */
+export const yaLlego = (t: ParaContar) => (t.state === 'bajado' || t.state === 'yaEstaba') && !t.sacado && !faltaPasar(t) && !sinSaber(t) && !sinValor(t) && !paraEscuchar(t)
+/** Llegó en esta pasada: lo que cuentan el resumen y el Historial (tanda.ts), donde cada pasada anota solo lo suyo. */
+export const llegoBien = (t: ParaContar) => t.state === 'bajado' && yaLlego(t)
+
 /**
- * Llegó: bajó, sirve y ya está en tu carpeta. Es la única cuenta de «llegaron»: la que ve PAILA mientras baja (enlace-armar.ts) y la del
- * resumen y el Historial (tanda.ts). Hasta el 26/12 PAILA contaba lo bajado por sockseek, también lo apartado, y al terminar el número bajaba.
+ * «Llegaron N de M», de la lista que baja: la única cuenta (D254). La usan la pastilla de arriba, el renglón de Buscar, el avance y la solapa
+ * Llegaron de Bajando, y lo que ve PAILA (enlace-armar.ts). Lo que sacaste de la lista no cuenta. Hasta el 30/12 el menú y PAILA contaban
+ * también lo que terminó mal («7 de 12» con 3 llegados), y el número no era el de ninguna otra pantalla.
  */
-export const llegoBien = (t: Pick<TrackProgress, 'state' | 'calidad' | 'faltaRevisar' | 'sinPasar' | 'sacado'>) =>
-  t.state === 'bajado' && !t.sacado && !faltaPasar(t) && !sinSaber(t) && !sinValor(t) && !paraEscuchar(t)
+export const avanceDe = (tracks: ParaContar[]): { llegaron: number; total: number } => ({ llegaron: tracks.filter(yaLlego).length, total: tracks.filter((t) => !t.sacado).length })
 
 /**
  * Cuántos temas de una lista terminada no se consiguieron: nadie lo tenía, no se pudo bajar, solo llegó trucho o no había uno mejor que
@@ -82,6 +88,20 @@ export function terminoMal(t: Pick<TrackProgress, 'state' | 'calidad'>): boolean
   if (revisando(t)) return false
   return t.state === 'noEncontrado' || t.state === 'fallo' || sinValor(t)
 }
+
+/** Lo que dice sockseek cuando alguien lo tiene, pero en otra calidad o con otra duración (la 3.1 y la 4.0). */
+const OTRA_CALIDAD = new Set(['NoSuitableFileFound', 'NoMatchingResults'])
+/** El motivo de un tema elegido a mano que no llegó: esa persona ya no estaba (core/sockseek/continua.ts). */
+export const ELEGIDA_SE_FUE = 'ElegidaSeFue'
+/** Empezó o esperó turno y no terminó de llegar: esa misma se puede pedir de nuevo. */
+export const ELEGIDA_SE_CORTO = 'ElegidaSeCorto'
+/** No se llegó a pedir (el índice de la lista estaba tomado): tampoco es culpa de esa persona. */
+export const ELEGIDA_NO_SE_PIDIO = 'ElegidaNoSePidio'
+const NO_LLEGO_LA_ELEGIDA = new Set([ELEGIDA_SE_FUE, ELEGIDA_SE_CORTO, ELEGIDA_NO_SE_PIDIO])
+/** Terminó en «lo tienen, pero no como lo pediste»: se puede mirar qué versiones hay y elegir una (E185). También lo que ya se eligió y no llegó, o era trucho. */
+export const sePuedeElegir = (t: Pick<TrackProgress, 'state' | 'motivo' | 'calidad' | 'elegido'>) => (t.state === 'noEncontrado' && OTRA_CALIDAD.has(t.motivo ?? '') && !t.calidad) || (t.state === 'fallo' && NO_LLEGO_LA_ELEGIDA.has(t.motivo ?? '')) || (!!t.elegido && sinValor(t))
+/** Lo elegido que no se vuelve a ofrecer: esa persona no lo tenía, o era trucho. Lo que se cortó, sí. */
+export const yaNoSirve = (t: Pick<TrackProgress, 'state' | 'motivo' | 'calidad' | 'elegido'>) => !!t.elegido && ((t.state === 'fallo' && t.motivo === ELEGIDA_SE_FUE) || sinValor(t))
 
 /** El motivo, en palabras (el mismo texto agrupa): el detalle del propio tema, o uno de los de siempre. */
 export function motivoDe(t: Pick<TrackProgress, 'state' | 'detail' | 'calidad'>): string {

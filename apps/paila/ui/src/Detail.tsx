@@ -56,17 +56,18 @@ function Espectro({ src, t, a }: { src: string; t: Track; a: AnalysisDetail | nu
   const inflado = seCortaDeVerdad(a?.effKbps, t.kbps, a?.cutoff, t.sampleRate, t.grade)
   const arriba = llegaHastaArriba(a?.cutoff, t.sampleRate)
   const esperado = lossy && inflado && t.kbps ? corteEsperado(t.kbps) : null
+  const conRef = esperado != null && a?.cutoff != null && esperado > a.cutoff
   const marcas = [5000, 10000, 15000, 20000].filter((hz) => hz < nyq)
   const son = useEspectroSonando(t.id, t.duration ?? null)
   return (
     <div className={`espectro${son.clase}`} onClick={son.alClic} title={son.titulo}>
       <img src={src} alt={T.espectrograma} />{son.linea}
       <div className="espectro-khz">{marcas.map((hz) => <span key={hz} style={{ top: y(hz) }}>{hz / 1000}</span>)}<span className="u">kHz</span></div>
-      {esperado != null && a?.cutoff != null && esperado > a.cutoff && (
+      {conRef && (
         <div className="espectro-linea ref" style={{ top: y(esperado) }}><span>{T.refVerdad(t.kbps!, dec(esperado / 1000))}</span></div>
       )}
       {a?.cutoff != null && (
-        <div className={`espectro-linea${inflado ? ' mal' : ''}${rotuloAbajo(alturaEspectro(a.cutoff, nyq)) ? ' abajo' : ''}`} style={{ top: y(a.cutoff) }}>
+        <div className={`espectro-linea${inflado ? ' mal' : ''}${rotuloAbajo(alturaEspectro(a.cutoff, nyq)) ? ' abajo' : ''}${conRef ? ' bajo-ref' : ''}`} style={{ top: y(a.cutoff), ...(conRef ? { '--separa': (alturaEspectro(a.cutoff, nyq) - alturaEspectro(esperado, nyq)) / 100 } as React.CSSProperties : {}) }}>
           <span>{inflado && a.effKbps != null ? T.seCorta(dec(a.cutoff / 1000), Math.round(a.effKbps)) : arriba ? T.llegaArriba(nyq > TOPE_MEDIDO) : T.llegaHasta(dec(a.cutoff / 1000))}</span>
         </div>
       )}
@@ -126,6 +127,8 @@ export default function Detail({ t, onPlay, onQueue, onReplace, pending, onStage
   }, [t.id, t.camelot, t.bpm, forDj])
   const [cover, setCover] = useState<string | null>(null)
   const coverPending = pending.find((c) => c.field === 'cover')
+  // la que se ve puede ser la de su carpeta: «Cambiar» y «Quitar» son de la que va adentro del archivo
+  const [adentro, setAdentro] = useState(false)
   const [spectro, setSpectro] = useState<string | null | 'loading'>(null)
 
   useEffect(() => {
@@ -142,8 +145,9 @@ export default function Detail({ t, onPlay, onQueue, onReplace, pending, onStage
 
   useEffect(() => {
     let alive = true
-    setCover(null)
+    setCover(null); setAdentro(false)
     if (!t.missing) void tapaGrande(t.id).then((x) => { if (alive) setCover(x) })
+    if (!t.missing) void window.paila.getCover(t.id).then((x) => { if (alive) setAdentro(!!x) }, () => {})
     return () => { alive = false }
   }, [t.id, t.size, t.missing])
 
@@ -284,8 +288,8 @@ ${T.tocarTitulo}`} disabled={!!t.missing} onClick={() => onPlay(t.id)}>{d.title}
         {['wma', 'wmv', 'asf'].includes(t.ext) && <Aviso>{T.wma}</Aviso>}
         <div className="cover-row">
           <div className="cover-btns">
-            <Boton variant="ghost" size="sm" disabled={['wma', 'wmv', 'asf'].includes(t.ext)} onClick={() => window.paila.setCover([t.id], 'pick').then(onCoverStaged)}>{cover ? T.cambiarTapa : T.agregarTapa}</Boton>
-            {cover && <Boton variant="ghost" size="sm" onClick={() => window.paila.setCover([t.id], 'remove').then(onCoverStaged)}>{T.quitarTapa}</Boton>}
+            <Boton variant="ghost" size="sm" disabled={['wma', 'wmv', 'asf'].includes(t.ext)} onClick={() => window.paila.setCover([t.id], 'pick').then(onCoverStaged)}>{adentro ? T.cambiarTapa : T.agregarTapa}</Boton>
+            {adentro && <Boton variant="ghost" size="sm" onClick={() => window.paila.setCover([t.id], 'remove').then(onCoverStaged)}>{T.quitarTapa}</Boton>}
             {coverPending && <span className="small muted">{T.pendienteTapa} {coverPending.after}</span>}
           </div>
         </div>

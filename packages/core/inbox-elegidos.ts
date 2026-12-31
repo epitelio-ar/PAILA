@@ -70,7 +70,7 @@ export async function cambiarElegidos(d: ElegidosDeps, carpeta: string, plan: El
       out.hechos++
       const u = await d.flow.aUsados(carpeta, x.path)
       if (u.falla) out.failed.push({ name: x.name, error: u.falla })
-      d.wanted.replaced(x.fileId, r.replacementId, u.quedo)
+      d.wanted.replaced(x.fileId, r.replacementId, u.quedo, x.path)
     } catch (e) { out.failed.push({ name: x.name, error: motivo(e) }) }
   }
   if (on.cancelled?.()) out.cancelado = true // también si se apretó durante el último: lo que venga después no se hace

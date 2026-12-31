@@ -63,8 +63,6 @@ export const TC = textos({
     es: (m: MotivoTrucho) => ({ inflado: 'MP3 inflado', sinPerdidaFalso: 'falso sin pérdida', danado: 'archivo dañado', peorQuePedido: 'peor que lo pedido', noEsMejor: 'no es mejor que la tuya', lenta: 'fuente muy lenta', otraVersion: 'otra versión', otraMezcla: 'otra mezcla', noEsMusica: 'no es música' })[m],
     en: (m: MotivoTrucho) => ({ inflado: 'inflated MP3', sinPerdidaFalso: 'fake lossless', danado: 'damaged file', peorQuePedido: 'worse than requested', noEsMejor: 'not better than yours', lenta: 'very slow source', otraVersion: 'another version', otraMezcla: 'another mix', noEsMusica: 'not music' })[m],
   },
-  cifra: { es: 'descartados por calidad falsa o baja', en: 'discarded for fake or low quality' },
-  cifraConTuyas: { es: 'descartados (truchos o no mejores que los tuyos)', en: 'discarded (bogus or not better than yours)' },
   resumen: {
     // d son TEMAS con al menos una copia que no sirvió, apartada en «descartados» o cortada mientras bajaba (esa no deja archivo): por eso
     // dice «tuvieron una copia» y no «llegaron», y el número no es el de archivos de la carpeta (control-partes.ts, cuentaCalidad).

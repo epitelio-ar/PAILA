@@ -114,7 +114,7 @@ export function guion({ pantalla, cabina, js, estricto }) {
     document.head.insertAdjacentHTML('beforeend', '<style>*{animation:none!important;transition:none!important}</style>')
     const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
     const falta = (que) => { if (${!!estricto}) throw new Error('No encontré ' + que) }
-    const ir = (t) => { const b = [...document.querySelectorAll('.solapa, .parte, .side-item, .napia-sec')].find((x) => ${estricto ? "(x.querySelector('.side-label, .parte-nombre, .napia-sec-nombre') ?? x).textContent.trim() === t" : 'x.textContent.trim().startsWith(t)'}); if (b) b.click(); return !!b }
+    const ir = (t) => { const b = [...document.querySelectorAll('.solapa, .parte, .side-item')].find((x) => ${estricto ? "(x.querySelector('.side-label, .parte-nombre') ?? [...x.childNodes].find((y) => y.nodeType === 3) ?? x).textContent.trim() === t" : 'x.textContent.trim().startsWith(t)'}); if (b) b.click(); return !!b }
     const irA = async (t) => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })); await esperar(400)
       const inp = document.querySelector('.palette input'); if (!inp) { falta('la pantalla «' + t + '»'); return false }

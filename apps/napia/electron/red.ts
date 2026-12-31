@@ -56,6 +56,8 @@ async function correr(i: SockseekInfo, exe: string, texto: string, corte: AbortS
 }
 
 let colaRed: ColaRed | null = null
+/** La fila de consultas, para «Elegir cuál» (elegir.ts). */
+export const colaDeLaRed = () => colaRed
 
 /** «Bajar lo ya mirado» (core/sockseek/mirado.ts): el archivo de lo que se miró hace menos de 10 minutos, con la calidad pedida. */
 export function miradoPara(t: { artist: string; title: string }, p: Pedido) {

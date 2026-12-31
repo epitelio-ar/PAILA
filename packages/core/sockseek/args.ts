@@ -6,63 +6,14 @@
 // reemplaza las acciones al terminar de la config de sockseek (por ejemplo "mover a Completo") por una que no hace nada:
 // lo que se pasa por la línea de comandos pisa la config y sus perfiles automáticos.
 import { sockseekCsv, type ExportTrack } from '../listexport'
-import { requestTitle, sameSong, titleParts } from '../listmatch'
-import { versionRe } from '../versionwords'
+import { listRows } from './filas'
+export { deEstudio, listRows } from './filas'
 import type { Calidad, NapiaOptions, NotaMinima } from '@paila/shared/napia'
 
 /** Un nombre que sirve de archivo y de carpeta en Windows ("80s Mood", no "80s: Mood?"). */
 export function listFileName(name: string): string {
   const clean = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '')
   return (/^(?:con|prn|aux|nul|com\d|lpt\d)$/i.test(clean) ? `${clean} (lista)` : clean).slice(0, 80) || 'Lista'
-}
-
-type Pide = Pick<NapiaOptions, 'sacarRemaster' | 'primeros'> & Partial<NapiaOptions>
-/** Un tema como se le pide a sockseek, según las opciones. */
-export const comoSePide = <T extends ExportTrack>(t: T, o: Pide): T & { estudio?: boolean } => { const r = o.sacarRemaster ? { ...t, title: requestTitle(t.title) } : t; return o.preferirEstudio ? deEstudio(r) : r }
-/** ¿Es el mismo pedido? El mismo tema aunque cambie "feat." o un remaster (sameSong). `clave`: dos repetidos la tienen igual, así no se compara cada tema con todos. */
-export const repetido = Object.assign(
-  (a: ExportTrack, b: ExportTrack) => a.artist.toLowerCase() === b.artist.toLowerCase() && a.title.toLowerCase() === b.title.toLowerCase() || sameSong(a, b),
-  { clave: (t: ExportTrack) => titleParts(t.title).base || t.title.toLowerCase() },
-)
-
-/**
- * Los temas tal como van a sockseek: con `sacarRemaster`, sin " - 2011 Remaster" (casi nadie lo usa en Soulseek); sin
- * repetidos ni renglones sin título (`repetido`; el mismo tema de otro disco ya viene en otra lista: otro-disco.ts); con `primeros`, solo esos. Son también las filas del avance (sockseek las nombra igual).
- */
-export function listRows<T extends ExportTrack>(tracks: T[], o: Pide): (T & { estudio?: boolean })[] {
-  const seen = new Map<string, T[]>()
-  const rows = tracks.map((t) => comoSePide(t, o)).filter((t) => {
-    if (!t.title.trim()) return false
-    const k = repetido.clave(t)
-    const same = seen.get(k) ?? []
-    if (same.some((s) => repetido(s, t))) return false
-    seen.set(k, [...same, t]); return true
-  })
-  return o.primeros ? rows.slice(0, o.primeros) : rows
-}
-
-/**
- * Lo que dice que una grabación no es la de estudio: en vivo, acústico, unplugged, demo, otra toma. No "remix" ni "acapella":
- * esas se piden a propósito. Desde el 23/12 (D233) solo si la persona prende la opción: viene apagada, y una copia en vivo se mejora
- * con ese mismo vivo.
- */
-const NO_ESTUDIO = versionRe(['vivo'], { extra: ['unplugged', 'acoustic', 'acustico', 'acustica', 'demo', 'alternate', 'outtake', 'concierto', 'concert', 'sinfonico', 'orchestral', 'session', 'sessions', 'bbc'] })
-/** Un paréntesis o corchete, o lo que va después de " - ", que dice una de esas. */
-const PARTE_NO_ESTUDIO = /\s*[([]([^)\]]*)[)\]]/g
-/**
- * Con «Buscar la de estudio en vez de la pedida»: "De Música Ligera (En Vivo)" se busca como "De Música Ligera", y un disco en vivo ("El Último
- * Concierto", "MTV Unplugged") no se usa para buscar (sockseek prefiere las carpetas con el nombre del disco: llevaría al vivo otra vez).
- * Solo se toca lo que está entre paréntesis o después de " - ": "Live Forever" (Oasis) queda igual. `estudio`: se le sacó algo.
- */
-export function deEstudio<T extends ExportTrack>(t: T): T & { estudio?: boolean } {
-  const [head, ...tails] = t.title.split(/\s+[-–—]\s+/)
-  const cabeza = head.replace(PARTE_NO_ESTUDIO, (m, g: string) => (NO_ESTUDIO.test(g) ? '' : m)).trim() || head
-  const colas = tails.filter((x) => !NO_ESTUDIO.test(x))
-  const title = [cabeza, ...colas].join(' - ')
-  const albumVivo = !!t.album && NO_ESTUDIO.test(t.album)
-  if (title === t.title && !albumVivo) return t
-  // la duración era la de la copia en vivo: con ella, sockseek elegía justo la versión en vivo (prueba real 05/12)
-  return { ...t, title, duration: null, ...(albumVivo ? { album: null } : {}), estudio: true }
 }
 
 /** El CSV para sockseek (Artist,Title,Album,Length). */

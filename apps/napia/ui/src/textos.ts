@@ -36,6 +36,13 @@ export function estadoDeTema(t: { state: TrackState; bytes?: number | null; perc
   return { ...ESTADO[t.state], llegando: t.state === 'bajando' }
 }
 
+/** La calidad elegida en Ajustes, al lado de adónde van los temas. */
+export const CALIDAD = textos({
+  buena: { es: 'buena calidad', en: 'good quality' },
+  sinperdida: { es: 'solo sin pérdida', en: 'lossless only' },
+  cualquiera: { es: 'la calidad que haya', en: 'whatever quality there is' },
+})
+
 /** Lo que piden las reglas de Soulseek sobre los derechos de autor (condiciones de uso, 13/12/2026): va en la guía para empezar. */
 export const LEGAL = textos({
   soloLoQuePodes: {
@@ -73,18 +80,6 @@ export const TIP = textos({
     es: 'Cada opción pide una nota de PAILA (de A+ a F). «Buena calidad»: C o mejor (un MP3 de 320 que suena a 320 es B). «Solo sin pérdida»: un FLAC, WAV o AIFF de verdad, B o mejor. «La que haya»: cualquiera. Apenas llega cada tema, NAPIA le pone la nota de verdad: lo que queda debajo va a la carpeta «descartados» de la lista (no se borra) y se busca de otro usuario.',
     en: "Each option asks for a PAILA grade (from A+ to F). “Good quality”: C or better (a 320 MP3 that really sounds like 320 is B). “Lossless only”: a real FLAC, WAV or AIFF, B or better. “Whatever is there”: anything. As soon as each track arrives, NAPIA gives it its real grade: anything below goes to the list's “descartados” folder (it isn't deleted) and is looked for from another user.",
   },
-  notaB: {
-    es: 'B: un MP3 de 320 kbps que suena a 320 de verdad, o un archivo sin pérdida. Un MP3 inflado (dice 320 pero suena a 192) es C o menos y no sirve.',
-    en: "B: a 320 kbps MP3 that really sounds like 320, or a lossless file. An inflated MP3 (it says 320 but sounds like 192) is C or lower and doesn't count.",
-  },
-  notaA: {
-    es: 'La nota es la de PAILA. A: un archivo sin pérdida que llega hasta arriba, como un CD. Un MP3, aunque sea de 320 kbps, es B como mucho. NAPIA le pide a sockseek solo FLAC, WAV o AIFF y, apenas llega cada tema, le pone la nota. Si no es A (por ejemplo, un FLAC que por dentro es un MP3), lo aparta a la carpeta «descartados» de la lista (no lo borra) y lo busca de otro usuario.',
-    en: "The grade is PAILA's. A: a lossless file that reaches all the way up, like a CD. An MP3, even at 320 kbps, is B at most. NAPIA asks sockseek for FLAC, WAV or AIFF only and grades each track as soon as it arrives. If it isn't A (for example, a FLAC that's really an MP3 inside), it moves it to the list's “descartados” folder (it doesn't delete it) and looks for it from another user.",
-  },
-  notaAmas: {
-    es: 'A+: hi-res de verdad. El archivo es de más de 48 kHz y tiene sonido arriba de los 23 kHz, donde un CD ya no llega. Muchos «hi-res» son un CD pasado a 96 kHz: esos son A, y NAPIA los aparta igual. Le pide a sockseek solo sin pérdida de más de 48 kHz, primero de 24 bits; lo que no llega a A+ va a «descartados» (no se borra) y se busca de otro usuario.',
-    en: "A+: real hi-res. The file is above 48 kHz and has sound above 23 kHz, where a CD can't reach. Many “hi-res” files are a CD converted to 96 kHz: those are A, and NAPIA sets them aside too. It asks sockseek for lossless above 48 kHz only, 24-bit first; whatever doesn't reach A+ goes to “descartados” (it isn't deleted) and is looked for from another user.",
-  },
   sinPerdida: {
     es: 'Sin pérdida (FLAC, WAV, AIFF): el sonido completo, como en el disco original. Pesan más y hay menos.',
     en: 'Lossless (FLAC, WAV, AIFF): the full sound, just like the original record. The files are bigger and there are fewer of them.',
@@ -120,14 +115,6 @@ export const TIP = textos({
   aMedias: {
     es: 'Archivos que no llegaron enteros (por ejemplo, porque se paró la bajada). Se retoman la próxima vez que bajes la misma lista.',
     en: 'Files that didn\'t arrive whole (for example because the download was stopped). They resume the next time you download the same list.',
-  },
-  noEncontrado: {
-    es: 'Nadie los tenía compartidos con ese nombre, o no en la calidad pedida. Probá más tarde, con otra calidad, o corregí el nombre en la lista.',
-    en: "Nobody had them shared under that name, or not in the quality you asked for. Try later, with another quality, or fix the name in the list.",
-  },
-  noSePudo: {
-    es: 'sockseek los encontró, pero no pudo bajarlos: los que los tenían no respondieron o no se pudo conectar con ellos. Si pasa con todos, el aviso de arriba dice por qué y cómo se arregla.',
-    en: "sockseek found them but couldn't download them: the people who had them didn't answer or it couldn't connect to them. If it happens with all of them, the notice above says why and how to fix it.",
   },
   puerto: {
     es: 'Para bajar, sockseek llama a los que tienen el tema; si tu router deja, ellos también te pueden llamar a vos, y se baja de más gente. NAPIA se lo pide sola a tu router mientras bajás y lo vuelve a cerrar al terminar: no tenés que tocar nada. Este cuadro solo aparece si de verdad no hubo forma.',
@@ -176,14 +163,6 @@ export const TIP = textos({
   ipPublica: {
     es: 'Una dirección de internet propia. Muchas empresas comparten una entre varios clientes (se llama CGNAT): así nadie puede conectarse con tu compu desde afuera.',
     en: "An internet address of your own. Many providers share one among several customers (it's called CGNAT): that way nobody can connect to your computer from outside.",
-  },
-  yaEstabanTip: {
-    es: 'Se habían bajado antes con esta misma lista: no se bajan de nuevo.',
-    en: "They were downloaded before with this same list: they aren't downloaded again.",
-  },
-  yaEstabanCifra: {
-    es: 'Se bajaron antes con esta misma lista: sockseek los saltea.',
-    en: 'They were downloaded before with this same list: sockseek skips them.',
   },
 })
 

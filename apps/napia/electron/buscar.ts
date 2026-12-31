@@ -1,6 +1,6 @@
 // La caja de búsqueda de NAPIA (DECISIONES 09/12, etapa 1): le pregunta a Deezer, sin cuenta ni clave, con @paila/core/buscar.
 // Lo que ya tenés lo marca la pantalla con `napia:yaTenes` (ipc.ts), el mismo que saltea al bajar. Lo registra main.ts.
-// Los artistas de tu música (la base de PAILA, solo lectura) corrigen solos lo escrito ("Mostrando resultados de…", core/quisiste.ts).
+// Los artistas de tu música (la base de PAILA, solo lectura) corrigen solos lo escrito («Te muestro…», core/quisiste.ts).
 // Las tapas, las fotos y la muestra de 30 segundos las pide la pantalla por `napia://img/…` y `napia://escucha/…`: las trae
 // este proceso (core/online/imagenes.ts, con su carpeta de tope fijo) y la pantalla nunca sale a internet.
 import path from 'node:path'
@@ -15,6 +15,7 @@ import { readPailaLibrary } from '@paila/core/sockseek/yatenes'
 import { appDataDe } from '@paila/shared/appdata'
 import type { ArtistaHallado, PlaylistHallada } from '@paila/shared/buscar'
 import { agente } from '@paila/core/online/agente'
+import { limpiarTapas, tapaBajada } from './tapas'
 
 const ua = () => agente('NAPIA', app.getVersion())
 const pedir: Pedir = pedirJson(ua)
@@ -35,15 +36,16 @@ const artistasTuyos = () => {
 export function esquemaNapia() {
   protocol.registerSchemesAsPrivileged([{ scheme: 'napia', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }])
 }
-/** Con el programa ya listo: quién contesta `napia://img/…` (la muestra de 30 s suena en el reproductor de Deezer). */
+/** Con el programa ya listo: quién contesta `napia://img/…` y `napia://tapa/…`, la tapa de lo que bajó (la muestra de 30 s suena en el reproductor de Deezer). */
 export function servirImagenes() {
   const imagenes = new CacheImagenes(path.join(app.getPath('userData'), 'imagenes'), { ua: ua() })
   setTimeout(() => { try { imagenes.limpiarVencidas() } catch { /* la carpeta no se puede leer: no hay nada que limpiar */ } }, 30_000).unref?.() // las de más de 24 h (Deezer)
-  protocol.handle('napia', (req) => responder(req.url, imagenes))
+  setTimeout(limpiarTapas, 40_000).unref?.()
+  protocol.handle('napia', (req) => (new URL(req.url).hostname === 'tapa' ? tapaBajada(req.url) : responder(req.url, imagenes)))
 }
 
 export function registerBuscar() {
-  pedido('napia:buscar', (_e, texto: string) => buscar(String(texto), pedir, seguir, { conocidos: artistasTuyos, discos: true }))
+  pedido('napia:buscar', (_e, texto: string, talCual?: boolean) => buscar(String(texto), pedir, seguir, { conocidos: artistasTuyos, discos: true, talCual: !!talCual }))
   pedido('napia:discoDeezer', (_e, d: DiscoHallado) => discoDeezer(String(d.id), pedir))
   pedido('napia:tapasDeArtista', (_e, a: ArtistaHallado) => tapasDeArtista(String(a.id), pedir))
   pedido('napia:masEscuchado', (_e, a: ArtistaHallado, cuantos: number) => masEscuchado(a.id, a.nombre, cuantos, pedir))

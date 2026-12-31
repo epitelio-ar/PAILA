@@ -1,34 +1,22 @@
 // La propuesta de Arreglar: una sola cosa, con una muestra de cómo está hoy y cómo quedaría. El botón abre la lista: acá no se aplica
 // nada. Cuál es la decide shared/arreglar-propone.ts; los ejemplos son los primeros de esa misma lista, con preferencia por los que
 // tienen tapa.
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { FilaParte, ParteArreglar } from '@paila/shared/arreglar-partes'
 import { notasMalas } from '@paila/shared/nota-mala'
 import type { RevisionOrdenar } from '@paila/shared/types'
 import { Boton, Nota } from '@paila/diseno'
 import { T } from './Arreglar.textos'
 import { porCarpeta, variados } from './arreglarGrupos'
+import { candidatasRepetido, useConTapa } from './arreglarTapas'
 import { n } from './format'
 import { useNotaDesde } from './hooks/useEstado'
 import { campo } from './OrdenarGrupos'
 import { Tapa } from './Tapas'
-import { thumb } from './thumbs'
 
 const base = (rel: string) => rel.split('/').pop() ?? rel
 const tema = (rel: string) => base(rel).replace(/\.[^.]+$/, '')
 const carpeta = (rel: string) => rel.split('/').at(-2) ?? T.enLaRaiz
-
-/** De `xs`, `k` para mostrar: primero los que tienen tapa (se miran unos pocos; mientras tanto, los primeros). */
-function useConTapa<X extends { tapa: number }>(xs: X[], k: number): X[] {
-  const cuales = xs.slice(0, 8), clave = cuales.map((x) => x.tapa).join()
-  const [con, setCon] = useState<ReadonlySet<number>>(new Set())
-  useEffect(() => {
-    let vivo = true
-    void Promise.all(cuales.map((x) => thumb(x.tapa).then((s) => (s ? x.tapa : null)))).then((ids) => { if (vivo) setCon(new Set(ids.filter((i): i is number => i != null))) })
-    return () => { vivo = false }
-  }, [clave]) // eslint-disable-line react-hooks/exhaustive-deps
-  return [...cuales.filter((x) => con.has(x.tapa)), ...cuales.filter((x) => !con.has(x.tapa))].slice(0, k)
-}
 
 function Muestra({ tituloHoy, hoy, titulo = T.quedan, quedan }: { tituloHoy: string; hoy: ReactNode; titulo?: string; quedan: ReactNode }) {
   return (
@@ -45,23 +33,23 @@ const Queda = ({ tapa, titulo, sub }: { tapa: number; titulo: string; sub: strin
 
 /** Lo que se mueve: el archivo como está hoy y la carpeta donde queda. */
 function MuestraMover({ filas, raiz, enRecibidos }: { filas: FilaParte[]; raiz: string; enRecibidos: boolean }) {
-  const grupos = useConTapa(porCarpeta(filas, raiz), 3)
+  const grupos = useConTapa(porCarpeta(filas, raiz).map((g) => ({ ...g, tapas: [...new Set(g.filas.map((f) => f.fileId))].slice(0, 4) })), 3)
   return <Muestra tituloHoy={enRecibidos ? T.hoyRecibidos : T.hoy}
     hoy={<>{grupos.map((g) => <div key={g.clave} className="arr-linea" title={g.filas[0].rel}>{enRecibidos ? base(g.filas[0].rel) : g.filas[0].rel}</div>)}{filas.length > grupos.length && <div className="muted">…</div>}</>}
     quedan={grupos.map((g) => <Queda key={g.clave} tapa={g.tapa} titulo={g.artista || T.enLaRaiz} sub={g.disco ? `${g.disco} · ${n(g.filas.length)}` : `› ${tema(g.filas[0].despues ?? g.filas[0].rel)}${g.filas.length > 1 ? ` · ${T.yMas(g.filas.length - 1)}` : ''}`} />)} />
 }
 /** Lo que cambia adentro del archivo, tres temas distintos: el dato de hoy y, de cada tema, el que quedaría. */
 function MuestraDatos({ filas }: { filas: FilaParte[] }) {
-  const tres = useConTapa(variados(filas).map((f) => ({ f, tapa: f.fileId })), 3)
+  const tres = useConTapa(variados(filas).map((f) => ({ f, tapas: [f.fileId] })), 3)
   return <Muestra tituloHoy={T.hoy} hoy={tres.map(({ f }) => <div key={f.clave} className="arr-linea"><span className="muted">{campo(f.campo)}:</span> {f.antes || T.vacio}</div>)}
     quedan={tres.map(({ f }) => <Queda key={f.clave} tapa={f.fileId} titulo={`${campo(f.campo)}: ${f.despues || T.vacio}`} sub={`${carpeta(f.rel)} › ${tema(f.rel)}`} />)} />
 }
 /** `hereda`: la que queda puede tomar el lugar y el nombre de la que se va; se muestra como queda de verdad. */
 function MuestraRepetidos({ filas, hereda }: { filas: FilaParte[]; hereda: FilaParte[] }) {
   const va = new Map(hereda.filter((f) => f.campo === 'mover' && f.on && !f.error).map((f) => [f.rel, f.despues]))
-  const tres = useConTapa(filas.map((f) => ({ f, tapa: f.fileId })), 2)
+  const tres = useConTapa(filas.map((f) => ({ f, tapas: candidatasRepetido(f, hereda) })), 2)
   return <Muestra tituloHoy={T.hoy} hoy={tres.flatMap(({ f }) => [f.antes, f.rel].filter((x): x is string => !!x).map((r) => <div key={`${f.clave}${r}`} className="arr-linea" title={r}>{base(r)}</div>))}
-    quedan={tres.map(({ f }) => <Queda key={f.clave} tapa={f.fileId} titulo={base(va.get(f.antes ?? '') ?? f.antes ?? f.rel)} sub={va.has(f.antes ?? '') ? carpeta(va.get(f.antes!)!) : ''} />)} />
+    quedan={tres.map(({ f, tapa }) => <Queda key={f.clave} tapa={tapa} titulo={base(va.get(f.antes ?? '') ?? f.antes ?? f.rel)} sub={va.has(f.antes ?? '') ? carpeta(va.get(f.antes!)!) : ''} />)} />
 }
 function MuestraMal() {
   const malas = notasMalas(useNotaDesde())

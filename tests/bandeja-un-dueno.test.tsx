@@ -69,6 +69,13 @@ describe('la solapa y la Bandeja cuentan lo mismo', () => {
     soltarEnBandeja([solte('/B/suelto.mp3'), solte('/x/otro.mp3')])
     expect(solapa(await enBandeja())).toBe(4)
   })
+  it('si se pasan desde otro lado (la playlist que pide NAPIA, Sonido), el número baja en el momento, estés donde estés', async () => {
+    hay = [llego('a.mp3', 'falta'), llego('b.mp3', 'falta')]
+    expect(solapa(await enInicio())).toBe(2)
+    avisar(estado()); hay = [] // el aviso de siempre; después se pasaron los dos, y PAILA avisa que salieron
+    avisar({ ...estado(2), salidas: 1 }); await respirar()
+    expect(solapa(await dibujar(arriba('home')))).toBe(0)
+  })
   it('al pasar uno a tu Música sale del número', async () => {
     hay = [llego('a.mp3', 'falta'), llego('b.mp3', 'falta')]
     expect(solapa(await enBandeja())).toBe(2)

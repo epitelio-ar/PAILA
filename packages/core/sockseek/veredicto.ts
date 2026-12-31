@@ -44,7 +44,8 @@ export async function veredicto(o: ControlOpciones, fila: TrackProgress, archivo
   // viene a reemplazar tu copia: si no es claramente mejor, no sirve (aunque sea buena)
   if (r && !r.motivo && tuya && !esMejor(r, tuya, parecido === 'mismo')) r = { ...r, motivo: 'noEsMejor' }
   // otra versión que no pediste (la acapella en vez del tema): no sirve, aunque la calidad esté bien
-  const otra = noEsMusica ? null : otraVersion(fila, file, archivo.archivo) ?? (r && !r.motivo ? await porSonido(o, fila, r, { tuya }, parecido, archivo.fuente) : null)
+  // (lo que se eligió a mano sabiendo que era otra, no: ya se eligió; que no sea trucho se mira igual)
+  const otra = noEsMusica || fila.elegido ? null : otraVersion(fila, file, archivo.archivo) ?? (r && !r.motivo ? await porSonido(o, fila, r, { tuya }, parecido, archivo.fuente) : null)
   // mejor que la tuya, pero otra mezcla: se aparta (medido en los dos archivos; antes de bajar no se sabe)
   const mezcla = r && !r.motivo && !otra ? porMezcla(o, fila, r, tuya) : null
   const motivo = noEsMusica ? 'noEsMusica' as const : otra ? 'otraVersion' as const : mezcla ? 'otraMezcla' as const : r?.motivo ?? null

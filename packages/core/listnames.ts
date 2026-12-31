@@ -75,14 +75,5 @@ export function artistaCorto(a: string, b: string): boolean {
   return false
 }
 
-const REMASTER = /^(?:(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?re ?master(?:ed)?(?:\s+(?:version|edition))?(?:\s+\d{4})?|\d{4})$/
-const plain = (s: string) => fold(s).replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
-/**
- * El título para buscarlo (Faltan o suenan mal): sin los remasters ni el año que agrega Spotify, pero con la versión que
- * pide la lista: "Ship of Fools - 2009 - Remaster" → "Ship of Fools"; "Save a Prayer - Single Version" → "Save a Prayer (Single Version)".
- */
-export function requestTitle(title: string): string {
-  const [head, ...tails] = title.split(/\s+[-–—]\s+/)
-  const t = head.replace(/\s*[([]([^)\]]*)[)\]]/g, (m, g: string) => (REMASTER.test(plain(g)) ? '' : m)).trim()
-  return [t || head, ...tails.filter((x) => !REMASTER.test(plain(x))).map((x) => `(${x.trim()})`)].join(' ')
-}
+/** El título para buscarlo, sin los remasters: vive en shared, porque la pantalla de NAPIA compara con él lo que se pidió. */
+export { requestTitle } from '@paila/shared/como-se-pide'

@@ -4,7 +4,8 @@
 // Abajo, el resto (otros temas, versiones, artistas, playlists), por si no era ese. Lo que ya tenés sale marcado. De dónde baja
 // solo se dice en la ⓘ. La búsqueda la hace el programa (`api`, con @paila/core/buscar). En PAILA, `antes` pone primero lo de
 // tu música (al instante, sin internet); sin conexión, la caja lo dice en una línea y lo tuyo anda igual.
-// Los resultados se dibujan en BuscarVista.tsx (tapas, el mejor resultado grande, escuchar 30 segundos).
+// Los resultados se dibujan en BuscarVista.tsx (tapas, el mejor resultado grande, escuchar 30 segundos) o, en NAPIA, como diga `dibujar`
+// (su lista con casillas, apps/napia/ui/src/Resultados.tsx): ahí se elige sin bajar nada, y elegir no borra lo buscado.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { arribaDe, estimar, literal, pareceArtista, queBaja, type ArtistaHallado, type BuscarApi, type Estimacion, type Hallazgo, type ListaHallada, type Marca, type PlaylistHallada, type TemaHallado } from '@paila/shared/buscar'
 import type { Calidad, NapiaList } from '@paila/shared/napia'
@@ -20,6 +21,7 @@ import { Pildora, type TonoPildora } from './Nota'
 const T = textos({
   caja: { es: 'Buscar un tema, un artista o una playlist', en: 'Search for a track, an artist or a playlist' },
   ejemplo: { es: 'Soda Stereo, Virus Wadu Wadu o el link de una playlist de Deezer', en: 'Soda Stereo, Virus Wadu Wadu or a Deezer playlist link' },
+  buscar: { es: 'Buscar', en: 'Search' },
   buscando: { es: 'Buscando…', en: 'Searching…' },
   cargando: { es: 'Trayendo la lista…', en: 'Fetching the list…' },
   cajaTip: {
@@ -81,6 +83,8 @@ function PildoraMarca({ m }: { m: Marca | null | undefined }) {
   return <Pildora tone={x.tone} title={x.tip?.()}>{x.label()}</Pildora>
 }
 const clave = (t: TemaHallado) => `${t.artist}\u0000${t.title}\u0000${t.album ?? ''}`
+/** La lista de los temas sueltos: su nombre es el de su carpeta, y se escribe siempre igual, en cualquier idioma. */
+export const nombreSueltos = () => `Temas sueltos ${new Date().toLocaleDateString('es-AR').replace(/\//g, '-')}` // idioma-ok
 
 /** Cuánto se espera después de la última tecla para buscar. */
 const ESPERA = 450
@@ -108,11 +112,18 @@ export interface BuscarMusicaProps {
   linkSuma?: boolean
   /** La caja arranca con el cursor adentro (NAPIA: se puede escribir o pegar apenas se entra). */
   foco?: boolean
+  /** Lo que se ve con la caja vacía (NAPIA: su portada), y el título de arriba, solo ahí. Con esto la caja es la grande, con su botón. */
+  portada?: ReactNode
+  titulo?: string
+  /** Lo que dice la caja vacía. */
+  ejemplo?: string
+  /** Cómo se dibujan los resultados, si no es como siempre (NAPIA: Resultados.tsx). */
+  dibujar?: (v: VistaBuscar) => ReactNode
   /** Busca esto apenas llega (NAPIA: «Buscar el disco entero» desde «Buscar de otra forma»); `n` distinto busca de nuevo. */
   inicial?: { texto: string; n: number }
 }
 
-export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calidad, spotify, antes, discos, exige, foco, linkSuma, inicial }: BuscarMusicaProps) {
+export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calidad, spotify, antes, discos, exige, foco, linkSuma, inicial, portada, titulo, ejemplo, dibujar }: BuscarMusicaProps) {
   const [discosDe, setDiscosDe] = useState<ArtistaHallado | null>(null)
   const [texto, setTexto] = useState('')
   const [buscado, setBuscado] = useState('')
@@ -120,6 +131,7 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
   const [error, setError] = useState<string | null>(null)
   const [hallazgo, setHallazgo] = useState<Hallazgo | null>(null)
   const [marcas, setMarcas] = useState<Map<string, Marca | null>>(new Map())
+  const [notas, setNotas] = useState<Map<string, string | null>>(new Map())
   const [elegida, setElegida] = useState<ListaHallada | null>(null)
   const [sueltos, setSueltos] = useState<Set<string>>(new Set())
   const [verVersiones, setVerVersiones] = useState(false)
@@ -133,7 +145,9 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
   const marcar = async (ts: TemaHallado[]) => {
     if (!api.marcar || !ts.length) return
     // sin marcas (falló la base) cuenta como "no lo tenés": el botón de arriba aparece igual
-    const m = await api.marcar(ts).catch(() => [] as (Marca | null)[])
+    const tuyo = await api.loTuyo?.(ts).catch(() => null)
+    if (tuyo) setNotas((x) => { const y = new Map(x); ts.forEach((t, i) => y.set(clave(t), tuyo[i]?.nota ?? null)); return y })
+    const m = tuyo ? tuyo.map((x) => x?.marca ?? null) : await api.marcar(ts).catch(() => [] as (Marca | null)[])
     const y = new Map(marcasYa.current); ts.forEach((t, i) => y.set(clave(t), m[i] ?? null))
     marcasYa.current = y; setMarcas(y)
   }
@@ -149,9 +163,6 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
     try { await fn(l) } catch (x) { setError(limpio(x)); return }
     limpiar()
   }
-  // el nombre de una lista de temas sueltos es el de su carpeta: se escribe siempre igual, en cualquier idioma
-  // idioma-ok
-  const nombreSueltos = () => `Temas sueltos ${new Date().toLocaleDateString('es-AR').replace(/\//g, '-')}`
   /** La línea de arriba: lo que baja su botón (o lo cambiado a mano). */
   const bajarArriba = async (h: Hallazgo | null, q: string, cambiado?: TemaHallado) => {
     const a = arribaDe(h, q, cuantos)
@@ -160,13 +171,13 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
     if (x?.tipo === 'lista') return elegir(x.lista, bajar.fn)
     if (x?.tipo === 'artista') await trabajar('cargando', async () => elegir(await api.masEscuchado(x.artista, x.cuantos), bajar.fn))
   }
-  const buscar = async (q: string) => {
+  const buscar = async (q: string, talCual = false) => {
     const n = ++vuelta.current
     enCurso.current = q
     setOcupado('buscando'); setError(null); setConfirmar(null)
     try {
       // sin red ni se intenta: se dice enseguida (el resto de los cortes los detecta core/buscar.ts)
-      const h: Hallazgo = typeof navigator !== 'undefined' && navigator.onLine === false ? { tipo: 'sinConexion' } : await api.buscar(q)
+      const h: Hallazgo = typeof navigator !== 'undefined' && navigator.onLine === false ? { tipo: 'sinConexion' } : await api.buscar(q, talCual)
       if (n !== vuelta.current) return
       setHallazgo(h); setBuscado(q); setDiscosDe(null); setElegida(h.tipo === 'lista' ? h.lista : null); setSueltos(new Set()); setVerVersiones(false)
       if (h.tipo === 'resultados') await marcar([...h.temas, ...h.versiones])
@@ -178,6 +189,7 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
   // busca sola un rato después de la última tecla
   useEffect(() => {
     const q = texto.trim()
+    if (!q && portada && buscado) { vuelta.current++; limpiar(); setOcupado(null); return } // borraron la caja: vuelve la portada
     if (q.length < 2 || q === buscado || q === enCurso.current) return
     const t = setTimeout(() => void buscar(q), ESPERA)
     return () => clearTimeout(t)
@@ -187,7 +199,7 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
     const q = texto.trim()
     if (q && q !== buscado && enCurso.current !== q) void buscar(q)
   }
-  const verArtista = (a: ArtistaHallado) => trabajar('cargando', async () => { setElegida(await api.masEscuchado(a, cuantos)) })
+  const verArtista = (a: ArtistaHallado, k = cuantos) => trabajar('cargando', async () => { setElegida(await api.masEscuchado(a, k)) })
   const verPlaylist = (p: PlaylistHallada) => trabajar('cargando', async () => { setElegida(await api.playlist(p)) })
   useEffect(() => { if (elegida) void marcar(elegida.temas) }, [elegida]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -210,31 +222,35 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
   const loTenes = (t: TemaHallado) => marcas.get(clave(t)) === 'tenes' || (!!api.marcar && !marcas.has(clave(t)))
   // lo que dibuja BuscarVista: la lógica queda acá
   const vista: VistaBuscar = {
-    api, exige, arriba, buscado, corregido: r?.corregido, ocupado: !!ocupado || !!confirmar, temas: temasVisibles, versionesOcultas: !verVersiones && r ? r.versiones.length : 0, onVerVersiones: () => setVerVersiones(true),
+    api, exige, arriba, buscado, corregido: r?.corregido, onTalCual: () => void buscar(buscado, true), tuya: (t) => { const m = marcas.get(clave(t)); return m ? { marca: m, nota: notas.get(clave(t)) ?? null } : null }, ocupado: !!ocupado || !!confirmar, temas: temasVisibles, versionesOcultas: !verVersiones && r ? r.versiones.length : 0, onVerVersiones: () => setVerVersiones(true),
     artistas: r?.artistas ?? [], discos: r?.discos ?? [], playlists: r?.playlists ?? [], pildora: (t) => <PildoraMarca m={marcas.get(clave(t))} />, sinBoton: (t) => !!bajar.noSiLoTenes && loTenes(t), aviso,
     etiqueta: bajar.etiqueta, accion, onBajarArriba: () => void bajarArriba(hallazgo, buscado), onBajarEscrito: (t) => void bajarArriba(hallazgo, buscado, t),
     onBajarTema: (t) => void elegir({ nombre: nombreSueltos(), fuente: DEEZER, temas: [t] }, bajar.fn), onSumar: (l) => void elegir(l, onElegir), clave, sueltos, nombreSueltos, cuantos, onCuantos: setCuantos,
     onSuelto: (t) => setSueltos((x) => { const y = new Set(x); if (!y.delete(clave(t))) y.add(clave(t)); return y }),
-    onArtista: (a) => void verArtista(a), onDiscografia: discos && api.discografia ? setDiscosDe : undefined, onPlaylist: (p) => void verPlaylist(p),
+    onArtista: (a, k) => { if (k) setCuantos(k); void verArtista(a, k) }, onDiscografia: discos && api.discografia ? setDiscosDe : undefined, onPlaylist: (p) => void verPlaylist(p),
     onDisco: api.disco ? (d) => void trabajar('cargando', async () => { setElegida(await api.disco!(d)) }) : undefined,
     elegida, elegidaResumen: elegida ? T.resumen(elegida.temas.length, elegida.temas.filter((t) => marcas.get(clave(t)) === 'tenes').length) : '',
     onVolver: hallazgo?.tipo !== 'lista' ? () => { setElegida(null); setConfirmar(null) } : undefined,
   }
 
+  const vacia = !!portada && !texto.trim() && !hallazgo && !ocupado && !error
   return (
-    <div className="buscar buscar-nueva buscar-tarjetas">
+    <div className={`buscar buscar-nueva buscar-tarjetas${portada ? ' con-portada' : ''}`}>
+      {vacia && titulo && <h1 className="titulo">{titulo}</h1>}
       <div className="row buscar-caja">
-        <span className="buscar-lupa" aria-hidden><Icon name="search" size={18} /></span>
-        <input type="search" autoFocus={foco} aria-label={T.caja} value={texto} placeholder={T.ejemplo} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') enter() }} />
-        <Info tip={antes ? T.cajaTipTuya : T.cajaTip} />
+        {!portada && <span className="buscar-lupa" aria-hidden><Icon name="search" size={18} /></span>}
+        <input type="search" autoFocus={foco} aria-label={T.caja} value={texto} placeholder={ejemplo ?? T.ejemplo} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') enter() }} />
+        {!portada && <Info tip={antes ? T.cajaTipTuya : T.cajaTip} />}
         {ocupado && <span className="muted small buscar-ocupado">{ocupado === 'buscando' ? T.buscando : T.cargando}</span>}
+        {vacia && <Boton className="buscar-boton" title={T.cajaTip} onClick={enter}>{T.buscar}</Boton>}
       </div>
+      {vacia && portada}
       {antes?.(texto)}
       {hallazgo?.tipo === 'sinConexion' && <Aviso tone="atencion">{T.sinConexion}{antes ? ` ${T.loTuyo}` : ''}</Aviso>}
       {error && <Aviso tone="error">{error}</Aviso>}
       {sinArtista && (
         <Aviso tone="atencion"><b>{T.noEsta(buscado)}</b> <span className="small">{T.noEstaSub}</span>
-          <div className="row" style={{ marginTop: 'var(--sp-2)' }}><Boton size="sm" disabled={!!ocupado} onClick={() => void bajarArriba(hallazgo, buscado, literal(buscado))}>{T.directo(buscado)}</Boton></div>
+          {!dibujar && <div className="row" style={{ marginTop: 'var(--sp-2)' }}><Boton size="sm" disabled={!!ocupado} onClick={() => void bajarArriba(hallazgo, buscado, literal(buscado))}>{T.directo(buscado)}</Boton></div>}
         </Aviso>
       )}
       {hallazgo?.tipo === 'spotify' && <Aviso tone="info">{T.spotify}{spotify && <div className="row" style={{ marginTop: 'var(--sp-2)' }}>{spotify(hallazgo.link)}</div>}</Aviso>}
@@ -242,9 +258,9 @@ export function BuscarMusica({ api, accion, onElegir, bajar, avisarGrande, calid
       {arriba && antes && <h3>{T.enInternet}<Info tip={T.enInternetTip} /></h3>}
 
       {discosDe && discos && api.discografia && api.temasDeDisco ? (
-        <BuscarDiscos artista={discosDe} api={{ discografia: api.discografia, temasDeDisco: api.temasDeDisco, marcar: api.marcar, tapasDeArtista: api.tapasDeArtista, imagen: api.imagen }} accion={discos.accion} avisarGrande={avisarGrande} calidad={calidad}
-          grande={textoGrande} grandeTip={T.grandeTip} tamano={tamano} onVolver={() => setDiscosDe(null)} onListas={async (ls) => { await discos.onListas(ls); limpiar() }} />
-      ) : <BuscarVista v={vista} />}
+        <BuscarDiscos artista={discosDe} api={{ discografia: api.discografia, temasDeDisco: api.temasDeDisco, marcar: api.marcar, tapasDeArtista: api.tapasDeArtista, imagen: api.imagen }} accion={discos.accion} avisarGrande={avisarGrande && !dibujar} calidad={calidad}
+          grande={textoGrande} grandeTip={T.grandeTip} tamano={tamano} onVolver={() => setDiscosDe(null)} onListas={async (ls) => { await discos.onListas(ls); if (dibujar) setDiscosDe(null); else limpiar() }} />
+      ) : dibujar ? !vacia && dibujar(vista) : <BuscarVista v={vista} />}
     </div>
   )
 }

@@ -1,7 +1,16 @@
 // Los textos de Bajada (sección Bajando), en castellano y en inglés (ver @paila/shared/idioma).
-import { cant, num, textos } from '@paila/shared/idioma'
+import { cant, textos } from '@paila/shared/idioma'
 
 export const T = textos({
+  // la única cuenta (avanceDe): la misma del menú, de la solapa Llegaron y de PAILA
+  llegaron: { es: (k: number, a: string, b: string) => `${k === 1 ? 'Llegó' : 'Llegaron'} ${a} de ${b}.`, en: (_k: number, a: string, b: string) => `${a} of ${b} arrived.` },
+  laDe: { es: (l: string, a: string, b: string) => `«${l}», la ${a} de ${b} listas. `, en: (l: string, a: string, b: string) => `«${l}», list ${a} of ${b}. ` },
+  loQueElegiste: { es: (l: string) => `Lo que elegiste de «${l}». `, en: (l: string) => `What you picked from «${l}». ` },
+  elegiste: { es: (d: string) => `Elegiste ${d}: baja apenas termine esta lista`, en: (d: string) => `You picked ${d}: it downloads as soon as this list finishes` },
+  paraBajar: { es: (t: string, k: number) => `${t} ${k === 1 ? 'tema' : 'temas'} para bajar.`, en: (t: string, k: number) => `${t} ${k === 1 ? 'track' : 'tracks'} to download.` },
+  nadaPara: { es: 'No hay nada para bajar.', en: 'Nothing to download.' },
+  enListas: { es: (l: string) => `En ${l} listas. `, en: (l: string) => `In ${l} lists. ` },
+  seguir: { es: 'Seguir bajando', en: 'Keep downloading' },
   sinFreno: { es: 'Este sockseek no es el que trae NAPIA', en: "This sockseek isn't the one that comes with NAPIA" },
   sinFrenoResto: {
     es: ': al buscar satura el router (por un rato no anda ni internet), así que casi nada baja.',
@@ -16,8 +25,8 @@ export const T = textos({
   verBajado: { es: 'Ver en PAILA', en: 'See in PAILA' },
   verBajadoTip: { es: 'Abre la Bandeja de PAILA con lo que bajó esta lista, para escucharlo y pasarlo a tu Música', en: 'Opens the PAILA Inbox with what this list downloaded, to listen to it and move it into your Music' },
   verTuyaTip: { es: 'Abre PAILA en tu copia de este tema, para escucharla y compararla', en: 'Opens PAILA on your copy of this track, to listen to it and compare' },
-  cortarTodo: { es: '⏹ Parar todo', en: '⏹ Stop all' },
-  cortar: { es: '⏹ Parar', en: '⏹ Stop' },
+  cortarTodo: { es: 'Parar todo', en: 'Stop all' },
+  cortar: { es: 'Parar', en: 'Stop' },
   cortarTip: {
     es: 'Para esta lista y frena la tanda: las que faltan quedan en espera. Lo bajado queda, y lo que estaba a medias sigue la próxima vez',
     en: 'Stops this list and pauses the batch: the remaining ones stay waiting. What was downloaded stays, and anything half-done resumes next time',
@@ -32,14 +41,12 @@ export const T = textos({
   },
   saltear: { es: 'Saltear esta lista', en: 'Skip this list' },
   saltearTip: { es: 'Para solo la lista que está bajando y sigue con la próxima', en: 'Stops only the list being downloaded and moves on to the next one' },
-  primeroElegi: { es: 'Primero buscá qué bajar, en Buscar.', en: 'First find what to download, in Search.' },
   faltaPreparar: { es: 'Falta preparar sockseek (arriba de todo).', en: 'sockseek still needs to be set up (at the very top).' },
   yaEstanTodos: {
     es: (varias: boolean) => `Todos los temas ${varias ? 'de estas listas' : 'de esta lista'} ya están en PAILA: no hay nada para bajar.`,
     en: (varias: boolean) => `All the tracks ${varias ? 'in these lists' : 'in this list'} are already in PAILA: there's nothing to download.`,
   },
   faltaConfirmar: { es: 'Falta confirmar dónde guardar (arriba: «Sí, guardar acá»).', en: 'You still need to confirm where to save (above: “Yes, save here”).' },
-  esnifando: { es: 'Revisando los archivos…', en: 'Checking the files…' },
   minimizar: { es: 'Podés minimizar NAPIA: sigue sola.', en: 'You can minimize NAPIA: it keeps going on its own.' },
   noArranco: { es: 'No se pudo arrancar sockseek: ', en: "Couldn't start sockseek: " },
   noProbarMas: { es: 'No probar más', en: 'Stop trying' },
@@ -47,67 +54,12 @@ export const T = textos({
     es: (motivo: string, quedan: number) => !quedan ? `La tanda se frenó: ${motivo}` : `La tanda se frenó: ${motivo} ${quedan === 1 ? 'Queda 1 lista en espera' : `Quedan ${cant(quedan, 'lista', 'listas')} en espera`}: cuando quieras, apretá «Seguir con la tanda».`,
     en: (motivo: string, quedan: number) => !quedan ? `The batch stopped: ${motivo}` : `The batch stopped: ${motivo} ${quedan === 1 ? '1 list is still waiting' : `${cant(quedan, 'list', 'lists')} are still waiting`}: whenever you want, press “Continue the batch”.`,
   },
-  de: { es: (a: string, b: string) => `${a} de ${b}`, en: (a: string, b: string) => `${a} of ${b}` },
-  tandaVa: { es: (a: string, b: string, h: string, t: string) => `lista ${a} de ${b} · ${h} de ${t} en total`, en: (a: string, b: string, h: string, t: string) => `list ${a} of ${b} · ${h} of ${t} in total` },
-  festejoTanda: {
-    es: (b: number, l: string, escuchar = 0) => (b ? `Listo: la tanda bajó ${cant(b, 'tema', 'temas')} en ${l} listas.` : escuchar ? 'La tanda terminó.' : 'La tanda terminó, pero no bajó nada.'),
-    en: (b: number, l: string, escuchar = 0) => (b ? `Done: the batch downloaded ${cant(b, 'track', 'tracks')} in ${l} lists.` : escuchar ? 'The batch finished.' : "The batch finished, but didn't download anything."),
-  },
-  abrirPaila: { es: 'Abrir PAILA', en: 'Open PAILA' },
-  verHistorial: { es: 'Ver el historial', en: 'See the history' },
-  cadaCarpeta: {
-    es: 'Cada lista quedó en su carpeta (arriba, «Abrir la carpeta»). Lo que no se consiguió está en Historial, con «Buscar de otra forma…».',
-    en: "Each list ended up in its own folder (above, “Open folder”). What couldn't be obtained is in History, with “Search another way…”.",
-  },
   abrirCuenta: { es: 'Abrir «Cuenta de Soulseek»', en: 'Open “Soulseek account”' },
-  // los rótulos de las cifras van con el número (1 bajado, 2 bajados; 1 no se consiguió)
-  bajados: { es: (c: number): string => (c === 1 ? 'bajado' : 'bajados'), en: (_c: number): string => 'downloaded' },
-  yaEstaban: { es: (c: number): string => (c === 1 ? 'ya estaba' : 'ya estaban'), en: (_c: number): string => 'already had' },
-  yaEstabanInfo: { es: 'Se bajaron antes con esta misma lista: sockseek los saltea.', en: 'They were downloaded before with this same list: sockseek skips them.' },
-  noConseguidos: { es: (c: number): string => (c === 1 ? 'no se consiguió' : 'no se consiguieron'), en: (_c: number): string => "couldn't be obtained" },
   noConseguidosTip: {
-    es: (a: string, b: string) => `${a} nadie lo tenía; ${b} no se pudieron bajar o llegaron y no servían (truchas, otra versión, o no mejores que la tuya). Abajo, «ver por qué».`,
-    en: (a: string, b: string) => `${a} nobody had; ${b} couldn't be downloaded or arrived and were no use (fake quality, another version, or no better than yours). Below, “see why”.`,
+    es: (a: string, b: string) => `${a} nadie lo tenía; ${b} no se pudieron bajar o llegaron y no servían (truchas, otra versión, o no mejores que la tuya). Cada tema dice por qué.`,
+    en: (a: string, b: string) => `${a} nobody had; ${b} couldn't be downloaded or arrived and were no use (fake quality, another version, or no better than yours). Each track says why.`,
   },
-  porBajar: { es: 'por bajar', en: 'to download' },
-  sinTerminar: { es: 'sin terminar', en: 'unfinished' },
-  cortesNormales: {
-    es: (c: string) => `sockseek tuvo ${c} ${c === '1' ? 'corte' : 'cortes'} con otros usuarios: es normal, prueba solo con otro.`,
-    en: (c: string) => `sockseek had ${c} dropped ${c === '1' ? 'connection' : 'connections'} with other users: that's normal, it tries another one on its own.`,
-  },
-  festejo: {
-    es: (b: number, ya: number) => `Listo: sockseek bajó ${cant(b, 'tema', 'temas')}${ya ? ` (y ${num(ya)} ya ${ya === 1 ? 'estaba' : 'estaban'})` : ''}.`,
-    en: (b: number, ya: number) => `Done: sockseek downloaded ${cant(b, 'track', 'tracks')}${ya ? ` (and ${num(ya)} ${ya === 1 ? 'was' : 'were'} already there)` : ''}.`,
-  },
-  abrirCarpeta: { es: 'Abrir la carpeta', en: 'Open folder' },
-  verEnPaila: { es: 'Ver en PAILA', en: 'See in PAILA' },
-  verEnPailaTip: { es: 'Abre la Bandeja de PAILA con lo que llegó a esta carpeta', en: "Opens PAILA's Inbox with what arrived in this folder" },
-  quedaronEn: { es: 'Quedaron en ', en: 'They ended up in ' },
-  laBandeja: { es: 'La Bandeja de PAILA', en: "PAILA's Inbox" },
-  loRevisa: {
-    es: ' los revisa: te dice si son mejores que los que tenés y te deja reemplazarlos.',
-    en: " checks them: it tells you if they're better than the ones you have and lets you replace them.",
-  },
-  abriPaila: { es: 'Abrí PAILA: en su Bandeja', en: 'Open PAILA: in its Inbox' },
-  teOfrece: {
-    es: ' te ofrece vigilar la carpeta de NAPIA, y ahí revisa si son mejores que los que tenés.',
-    en: " it offers to watch NAPIA's folder, and there it checks whether they're better than the ones you have.",
-  },
-  guardada: { es: (r: string) => `Guardada en ${r}. La podés volver a cargar acá más tarde.`, en: (r: string) => `Saved to ${r}. You can load it back here later.` },
-  noBajoNada: { es: 'sockseek no bajó nada.', en: "sockseek didn't download anything." },
-  encontro1: { es: 'Encontró 1 tema, pero no pudo bajarlo', en: "It found 1 track, but couldn't download it" },
-  encontroVarios: { es: (c: string) => `Encontró ${c} temas, pero no pudo bajarlos`, en: (c: string) => `It found ${c} tracks, but couldn't download them` },
-  motivoCadaUno: { es: ': el motivo está en cada uno.', en: ': the reason is shown on each one.' },
-  noEncontroNinguno: { es: 'No encontró ninguno: probá con otra calidad o revisá los nombres en la lista.', en: "It didn't find any: try another quality or check the names in the list." },
-  miraDetalle: { es: 'Mirá el detalle de abajo para ver qué dijo sockseek.', en: 'Check the details below to see what sockseek said.' },
-  cortasteBajada: {
-    es: 'Paraste la bajada. Lo que estaba a medio bajar se retoma la próxima vez que bajes la misma lista.',
-    en: 'You stopped the download. What was half-downloaded resumes the next time you download the same list.',
-  },
-  ocultarDetalle: { es: 'Ocultar el detalle', en: 'Hide the details' },
-  verDetalle: { es: 'Ver el detalle (la conexión y lo que dice sockseek)', en: 'See the details (the connection and what sockseek says)' },
-  verConexion: { es: 'Ver cómo está la conexión', en: 'See how the connection is doing' },
-  guardarFaltan: { es: (c: string) => (c === '1' ? 'Guardar el que no se bajó' : `Guardar los ${c} que no se bajaron`), en: (c: string) => (c === '1' ? "Save the one that wasn't downloaded" : `Save the ${c} that weren't downloaded`) },
+  cortasteBajada: { es: 'La paraste: lo que estaba a medio bajar se retoma al seguir.', en: 'You stopped it: what was half-downloaded resumes when you continue.' },
   otraBusquedaTip: {
     es: 'Sin el feat., sin (Remastered…), solo título y artista principal o la versión original: vos elegís',
     en: 'Without the feat., without (Remastered…), only title and main artist, or the original version: you choose',
@@ -116,8 +68,6 @@ export const T = textos({
     es: (c: string, l: number) => `Seguir con la tanda (${c} ${l === 1 ? 'lista' : 'listas'})`,
     en: (c: string, l: number) => `Continue the batch (${c} ${l === 1 ? 'list' : 'lists'})`,
   },
-  bajarTanda: { es: (l: string, t: string) => `Bajar la tanda (${l} listas, ${t} ${t === '1' ? 'tema' : 'temas'})`, en: (l: string, t: string) => `Download the batch (${l} lists, ${t} ${t === '1' ? 'track' : 'tracks'})` },
-  bajarCon: { es: (t: string) => `Bajar con sockseek (${t} ${t === '1' ? 'tema' : 'temas'})`, en: (t: string) => `Download with sockseek (${t} ${t === '1' ? 'track' : 'tracks'})` },
-  volverListas: { es: 'Volver a bajar las listas', en: 'Download the lists again' },
-  volverLista: { es: 'Volver a bajar la lista', en: 'Download the list again' },
+  bajarTanda: { es: (_l: string, t: string) => `Bajar todo (${t})`, en: (_l: string, t: string) => `Download all (${t})` },
+  bajarCon: { es: (t: string, k: number) => `Bajar ${t} ${k === 1 ? 'tema' : 'temas'}`, en: (t: string, k: number) => `Download ${t} ${k === 1 ? 'track' : 'tracks'}` },
 })

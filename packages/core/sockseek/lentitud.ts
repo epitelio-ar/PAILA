@@ -61,6 +61,12 @@ export class VigiaLentitud {
     return falta > 0 && (ritmo <= 0 || falta / ritmo > this.l.maxRestante)
   }
 
+  /** ¿Hace rato que no llega nada? (lo elegido a mano no se corta por lento: solo si de verdad se clavó). */
+  quieta(t: TrackProgress, ahora: number): boolean {
+    const s = this.seg.get(t)
+    return !!s && t.state === 'bajando' && ahora - s.desde >= this.l.observar && s.muestras[0][1] === s.muestras[s.muestras.length - 1][1]
+  }
+
   /**
    * Las que hay que cortar: todas las que van lentas (o, con `trucho`, ya suenan truchas en la muestra), pero solo cuando no
    * queda nada más en marcha en esa corrida (nada buscando, esperando ni bajando bien). Si no, ninguna: siguen y no frenan a nadie.

@@ -47,8 +47,9 @@ export interface ContinuaOpciones<R extends ExportTrack> {
   cola?: number
   /** Las vueltas de lo pendiente, en orden (de fábrica, todas: VUELTAS). */
   formas?: readonly Forma[]
-  /** «Bajar lo ya mirado» (mirado.ts): el archivo al que va derecho ese tema, si se miró hace poco. Solo en la primera corrida. */
-  dirigir?: (t: TrackProgress) => { enlace: string; nombre: string } | null
+  /** «Bajar lo ya mirado» (mirado.ts): el archivo al que va derecho ese tema, si se miró hace poco. Solo en la primera corrida.
+   *  `soloEse`: lo eligió la persona (versiones.ts): en todas las corridas va a ese archivo, y si no llega no se busca otro. */
+  dirigir?: (t: TrackProgress) => { enlace: string; nombre: string; soloEse?: boolean } | null
   /** La preferencia de la vuelta «otro formato» (args.ts, OTRO_FORMATO, según la calidad). */
   otroFormato?: string
   /** Compartido entre listas (las búsquedas de una cuentan para la siguiente). */

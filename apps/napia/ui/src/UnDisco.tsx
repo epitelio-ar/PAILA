@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { Aviso, Boton, Campo, Info, Pildora, Cargando } from '@paila/diseno'
 import type { EdicionDisco, NapiaList, TemaDisco } from '@paila/shared/napia'
 import { cant, textos } from '@paila/shared/idioma'
-import { mmss, n } from './textos'
+import { mmss } from './textos'
 
 const T = textos({
   artista: { es: 'Artista', en: 'Artist' },
@@ -29,7 +29,6 @@ const T = textos({
   remaster: { es: 'Remasterizada', en: 'Remastered' },
   deLujo: { es: 'De lujo', en: 'Deluxe' },
   temas: { es: (k: number) => cant(k, 'tema', 'temas'), en: (k: number) => cant(k, 'track', 'tracks') },
-  yMas: { es: (k: string) => `y ${k} más`, en: (k: string) => `and ${k} more` },
   sumar: { es: 'Sumar el disco a la tanda', en: 'Add the album to the batch' },
   cargando: { es: 'Trayendo la lista de temas…', en: 'Fetching the track list…' },
   aNombre: { es: (a: string) => `A nombre de ${a}`, en: (a: string) => `Credited to ${a}` },
@@ -39,7 +38,6 @@ const T = textos({
   },
 })
 
-const VISTA = 8
 // el ejemplo de los campos es un disco de verdad: no se traduce
 // idioma-ok
 const EJEMPLO = { artista: 'Plan B', disco: 'Love and Sex' }
@@ -99,8 +97,7 @@ export default function UnDisco({ onList }: { onList: (l: NapiaList) => void }) 
       {temas && temas.length > 0 && (
         <>
           <div className="vista-lista">
-            {temas.slice(0, VISTA).map((t) => <div key={t.n} className="vista-fila"><span className="num muted">{t.n}</span><span className="ellipsis">{t.title}</span><span className="num muted">{mmss(t.duration)}</span></div>)}
-            {temas.length > VISTA && <div className="vista-fila muted"><span /><span>{T.yMas(n(temas.length - VISTA))}</span><span /></div>}
+            {temas.map((t) => <div key={t.n} className="vista-fila"><span className="num muted">{t.n}</span><span className="ellipsis">{t.title}</span><span className="num muted">{mmss(t.duration)}</span></div>)}
           </div>
           <div className="row" style={{ marginTop: 'var(--sp-2)' }}><Boton onClick={sumar}>{T.sumar}</Boton></div>
         </>

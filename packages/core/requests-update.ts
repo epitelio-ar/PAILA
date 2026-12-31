@@ -3,8 +3,8 @@
 //   falta (va a la lista «Faltan o suenan mal») y queda enganchada a la tuya (`request_versions`); cuando llega, entra al lado.
 // - Traer otra vez una lista que ya está (mismo nombre): se actualiza esa en vez de armar «Joda (2)», «Joda (3)»…
 // Solo cambia la base, nunca archivos.
-import type { Db } from './db'
-import { sameSong } from './listmatch'
+import { visible, type Db } from './db'
+import { emparejar } from './requests-renglones'
 import type { NewItem, Saved } from './requests'
 import type { RequestPreview } from '@paila/shared/types'
 import { T } from './requests.textos'
@@ -16,6 +16,15 @@ export function sameName(db: Db, name: string): RequestPreview['existing'] {
      WHERE r.undone_at IS NULL AND r.id NOT IN (SELECT request_id FROM request_import WHERE import_id IS NOT NULL) AND (lower(r.name) = lower(?) OR lower(p.name) = lower(?)) ORDER BY r.id DESC LIMIT 1`,
   ).get(name.trim(), name.trim()) as { id: number; name: string; playlistName: string | null } | undefined
   return r ?? null
+}
+
+/** Cómo se va a llamar una playlist nueva: ese nombre, o «(2)», «(3)»… si ya hay una así. */
+export function nombreLibre(db: Db, name: string): string {
+  const taken = new Set((db.prepare('SELECT name FROM playlists WHERE parent_id IS NULL').all() as { name: string }[]).map((r) => r.name.toLowerCase()))
+  if (!taken.has(name.toLowerCase())) return name
+  let n = 2
+  while (taken.has(`${name} (${n})`.toLowerCase())) n++
+  return `${name} (${n})`
 }
 
 /** ¿Otro pedido (o este mismo, en otro tema) usa esa fila de la lista «Faltan o suenan mal»? */
@@ -58,25 +67,27 @@ export function dropVersion(db: Db, ofItem: number) {
 
 /**
  * Trae otra vez una lista que ya está: suma lo nuevo al final y lo que antes faltaba y ahora sí tenés (o confirmaste en la vista
- * previa). Lo que ya estaba queda como estaba; nada se saca. `insert` guarda un tema y `settle` lo acomoda (core/requests.ts).
+ * previa). Lo que ya estaba queda como estaba; nada se saca. Uno que estaba y ya no está (papelera, borrado) toma el archivo que tenés ahora. `ids`: el
+ * renglón de cada tema, por su posición. `insert` guarda un tema y `settle` lo acomoda (core/requests.ts).
  * Corre dentro de la transacción del que llama.
  */
-export function updateItems(db: Db, requestId: number, items: NewItem[], deps: { saved: () => Saved[]; insert: (i: NewItem, position: number) => number; settle: (s: Saved) => void }): { added: number; found: number } {
+export function updateItems(db: Db, requestId: number, items: NewItem[], deps: { saved: () => Saved[]; insert: (i: NewItem, position: number) => number; settle: (s: Saved) => void }): { added: number; found: number; ids: Map<number, number> } {
   const before = deps.saved()
-  const used = new Set<number>()
+  const pareja = emparejar(before.filter((s) => versionOf(db, s.id) == null), items), ids = new Map<number, number>()
+  const sigue = (id: number) => !!db.prepare(`SELECT 1 FROM files WHERE id = ? AND ${visible()}`).get(id)
   let next = Math.max(0, ...before.map((s) => s.position)) + 1, added = 0, found = 0
   const touched: number[] = []
   for (const i of [...items].sort((a, b) => a.position - b.position)) {
-    const same = before.find((s) => !used.has(s.id) && versionOf(db, s.id) == null && sameSong(s, i))
-    if (!same) { touched.push(deps.insert(i, next++)); added++; continue }
-    used.add(same.id)
+    const same = pareja.get(i.position)
+    if (!same) { const id = deps.insert(i, next++); ids.set(i.position, id); touched.push(id); added++; continue }
+    ids.set(i.position, same.id)
     // lo que faltaba (y no se descartó a mano) y ahora apareció en tu biblioteca
-    if (same.fileId == null && same.decision !== 'no' && i.fileId != null && i.kind !== 'none' && db.prepare('SELECT 1 FROM files WHERE id = ?').get(i.fileId)) {
+    if ((same.fileId == null || !sigue(same.fileId)) && same.decision !== 'no' && i.fileId != null && i.kind !== 'none' && db.prepare('SELECT 1 FROM files WHERE id = ?').get(i.fileId)) {
       db.prepare('UPDATE request_items SET kind = ?, file_id = ?, decision = ?, why = ? WHERE id = ?').run(i.kind, i.fileId, i.decision === 'ambos' ? 'si' : i.decision, i.why, same.id)
       if (i.decision === 'ambos') addVersion(db, requestId, same.id)
       touched.push(same.id); found++
     }
   }
   for (const s of deps.saved()) if (touched.includes(s.id) || (s.fileId == null && touched.includes(versionOf(db, s.id) ?? -1))) deps.settle(s)
-  return { added, found }
+  return { added, found, ids }
 }

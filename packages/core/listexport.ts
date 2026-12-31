@@ -6,7 +6,8 @@
 // - para NAPIA (napiaCsv): el mismo .csv con la copia que ya tenés de lo que viene a reemplazarse.
 import type { CopiaTuya } from '@paila/shared/napia'
 
-export interface ExportTrack { artist: string; title: string; album?: string | null; duration?: number | null }
+/** `renglones`: de cuáles de la lista de NAPIA salió (shared/como-se-pide.ts). */
+export interface ExportTrack { artist: string; title: string; album?: string | null; duration?: number | null; renglones?: number[] }
 
 /** Las comillas de adentro rompen el `s:"…"`: pasan a comillas simples. */
 const q = (s: string) => s.replace(/"/g, "'").replace(/\s+/g, ' ').trim()

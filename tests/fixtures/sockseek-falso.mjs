@@ -27,6 +27,7 @@
 // FALSO_JOBS=<n>: baja n temas a la vez, como el sockseek de verdad (sin esto, de a uno). El índice se escribe tema por tema.
 // Con --input-type list (la lista continua, core/sockseek/entrada.ts): cada renglón es un CSV entre comillas y, si hay, sus usuarios
 // vetados ("banned-users=ana,beto"), solo para ese CSV; lo de cada CSV queda en <destino>/<lista>/<nombre del CSV>/, como en sockseek.
+// Un tercer dato "tortuga": manda de a poquito 5 segundos y termina.
 // Un tercer dato "muda": ese usuario empieza a mandar y después no manda nada más (no contesta). FALSO_ARGS=<archivo>: anota los
 // argumentos de cada corrida (un renglón JSON por corrida).
 // Los datos de cada resultado (sockseek 3.1.0-napia.3, core/sockseek/anuncio.ts y fama.ts): con --user-notes <archivo> se lee ese
@@ -70,7 +71,7 @@ const rows = !esLista ? leerCsv(csvPath, {}) : fs.readFileSync(csvPath, 'utf8').
   const slsk = /^"slsk:\/\/([^/]+)\/(.+)"$/.exec(l.trim())
   if (slsk) {
     const fija = Object.values(fuentes ?? {}).flat().find(([u, f]) => u === slsk[1] && path.basename(f) === path.basename(slsk[2])) ?? null
-    return [{ artist: '', title: path.basename(slsk[2], path.extname(slsk[2])), album: '', length: '', fija }]
+    return [{ artist: '', title: path.basename(slsk[2], path.extname(slsk[2])), album: '', length: '', fija, pedido: slsk[2].replace(/\//g, '\\') }]
   }
   const [, f, cond, pref] = l.match(/^"([^"]+)"(?:\s+"([^"]*)")?(?:\s+"([^"]*)")?/)
   const ban = /banned-users=([^;]*)/.exec(cond ?? '')?.[1]?.split(',').filter(Boolean) ?? []
@@ -178,7 +179,9 @@ async function uno(r) {
     .map((f, i) => [f, i]).sort((a, b) => puesto(a[0][0]) - puesto(b[0][0]) || a[1] - b[1]).map(([f]) => f)
   // en el orden en que se eligen: con un formato preferido en el renglón, primero los de ese formato
   const orden = r.fija !== undefined ? (r.fija ? [r.fija] : []) : r.formato ? [...posibles.filter(([, f]) => r.formato.includes(path.extname(f).slice(1))), ...posibles.filter(([, f]) => !r.formato.includes(path.extname(f).slice(1)))] : posibles
-  const candidates = orden.slice(0, 20).map((f) => ({ username: f[0], filename: suArchivo(f), size: fs.statSync(f[1]).size, extension: path.extname(f[1]).slice(1), ...(anuncios[f[0]] ?? {}) }))
+  // derecho a un archivo: el nombre que se avisa es el que se pidió, entero, como el de verdad
+  const loAvisa = (f) => r.pedido ?? suArchivo(f)
+  const candidates = orden.slice(0, 20).map((f) => ({ username: f[0], filename: loAvisa(f), size: fs.statSync(f[1]).size, extension: path.extname(f[1]).slice(1), ...(anuncios[f[0]] ?? {}) }))
   // los que no conectan (van primero en el orden): se prueban después de buscar, y se sigue con el siguiente
   let k = 0
   while (k < orden.length && orden[k][2] === 'noConecta') k++
@@ -227,7 +230,7 @@ async function uno(r) {
   // con FALSO_FUENTES, lo que pesa el archivo de ese usuario (así la muestra y la lentitud ven tamaños de verdad); el número de
   // renglón lo hace único (el avance de sockseek se reconoce por el tamaño)
   const size = (fuente ? fs.statSync(fuente[1]).size : 1000) + r.title.length + 7 * rows.indexOf(r)
-  ev('download_start', { artist: r.artist, title: r.title, username: fuente?.[0] ?? 'alguien', filename: `x\\${path.basename(file)}`, size, extension: ext, ...(anuncios[fuente?.[0]] ?? {}), ...(fuentes && k === 0 && candidates.length ? { candidates } : {}) })
+  ev('download_start', { artist: r.artist, title: r.title, username: fuente?.[0] ?? 'alguien', filename: r.pedido ?? `x\\${path.basename(file)}`, size, extension: ext, ...(anuncios[fuente?.[0]] ?? {}), ...(fuentes && k === 0 && candidates.length ? { candidates } : {}) })
   log('[warn] Failed to establish connection to peer pepito: Connection refused')
   ev('download_progress', { jobId: 'j', bytesTransferred: size / 2, totalBytes: size, percent: 50 })
   // como sockseek: lo que va bajando, a medias (con FALSO_FUENTES, la primera mitad del archivo de ese usuario: core/sockseek/muestra.ts)
@@ -236,6 +239,8 @@ async function uno(r) {
     // un usuario lentísimo: un byte cada 200 ms, nunca termina (hasta que lo corten)
     for (let b = size / 2; ; b++) { await sleep(200); ev('download_progress', { jobId: 'j', bytesTransferred: b, totalBytes: size, percent: Math.round((b / size) * 1000) / 10 }) }
   }
+  // un usuario lento que sí termina: de a poco, durante 5 segundos
+  if (fuente?.[2] === 'tortuga') for (let k = 0; k < 25; k++) { await sleep(200); ev('download_progress', { jobId: 'j', bytesTransferred: Math.floor(size * (0.5 + k / 5000)), totalBytes: size, percent: 50 }) }
   // un usuario que no contesta más: ni un byte, nunca termina (hasta que lo corten)
   if (fuente?.[2] === 'muda') for (;;) await sleep(1000)
   if (process.env.FALSO_LENTO) await sleep(30000)

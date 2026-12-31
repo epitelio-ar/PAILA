@@ -153,6 +153,8 @@ export interface InboxWatchState {
   dejado?: boolean
   /** Sube cada vez que se termina de revisar un archivo (la pantalla recarga la lista). */
   processed: number
+  /** Cuántas veces salió algo de la Bandeja (se pasó, se reemplazó, se apartó) desde que abrió PAILA: hay que volver a contar. */
+  salidas?: number
   /** Cuántos reemplazó solo el modo automático desde que se abrió PAILA. */
   autoHechos: number
   /** Los archivos que todavía no se revisaron (ruta entera; hasta 300): la Bandeja los muestra aparte mientras compara. */
@@ -167,8 +169,8 @@ export interface InboxApplyResult { replaced: number; rejected: number; failed: 
  * La vista previa de "Pasar a tu Música" (core/inboxadd.ts): los temas de la Bandeja que no tenías y adónde irían
  * (`rel`, dentro de la carpeta de música `root`). Nada se toca hasta confirmar.
  */
-/** Un tema tuyo que se nombra al lado de uno que llegó. `igual`: tiene el mismo artista y título. */
-export interface TuyoAlLado { fileId: number; rel: string; title: string; igual: boolean }
+/** Un tema tuyo que se nombra al lado de uno que llegó. `igual`: tiene el mismo artista y título. `dura`: además dura otra cosa (es otra versión): cuánto dura el tuyo. */
+export interface TuyoAlLado { fileId: number; rel: string; title: string; igual: boolean; dura?: number }
 export interface InboxAddPlan {
   root: string | null
   folder: string | null

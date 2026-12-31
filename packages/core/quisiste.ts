@@ -1,6 +1,6 @@
 // La caja corrige sola lo escrito y elige qué baja Enter (el autor, 09/12, diseño final). Un error de tipeo no encuentra nada
 // ("charly garsia"): se corrige con los nombres que se conocen (los que trae Deezer, los que sugiere MusicBrainz y los artistas
-// que ya tenés en tu música, que están bien escritos) y arriba dice "Mostrando resultados de…". El mejor resultado es el tema
+// que ya tenés en tu música, que están bien escritos) y arriba dice «Te muestro…» y deja buscar lo escrito tal cual. El mejor resultado es el tema
 // que nombra lo escrito (su título, y lo que sobra es su artista), o el artista escrito solo. Puro: recibe los nombres.
 import { plano } from '@paila/shared/tableview'
 import type { ArtistaHallado, Mejor, TemaHallado } from '@paila/shared/buscar'
@@ -29,11 +29,36 @@ export function distancia(a: string, b: string): number {
 const tope = (largo: number) => (largo < 5 ? 0 : largo < 9 ? 1 : 2)
 const palabras = (s: string) => plano(s).replace(/[^\p{L}\p{N}' ]+/gu, ' ').split(/\s+/).filter(Boolean)
 
+/** Con menos letras, juntar o separar palabras no dice nada («a la» y «Ala» son otra cosa). */
+const MINIMO_JUNTAS = 5
+/**
+ * Cuánto cambia si la diferencia es solo dónde van los espacios («tru la la» y «Trulalá», «lospiojos» y «Los Piojos»): medio punto, menos que
+ * una letra; en un nombre largo se acepta además una letra. null: no es eso.
+ */
+function porEspacios(pedazo: string[], nombre: string[]): number | null {
+  const a = pedazo.join(''), b = nombre.join('')
+  if (pedazo.length === nombre.length || b.length < MINIMO_JUNTAS || a[0] !== b[0]) return null
+  const d = distancia(a, b)
+  return d <= (b.length < 9 ? 0 : 1) ? d + 0.5 : null
+}
+
+/**
+ * ¿Juntar esas palabras parte otra cosa? «una banda na na» no es «una Bandana na»: el pedazo corta una repetición, o junta en una sola palabra algo que
+ * ya tiene una palabra entera («banda») cuando se escribió más que eso.
+ */
+function parteOtraCosa(q: string[], desde: number, n: number, nombre: string[]): boolean {
+  if (n <= nombre.length) return false
+  const hasta = desde + n
+  if (q[hasta] === q[hasta - 1] || (desde > 0 && q[desde - 1] === q[desde])) return true
+  return nombre.length === 1 && n < q.length && q.slice(desde, hasta).some((w) => w.length >= MINIMO_JUNTAS)
+}
+
 interface Arreglo { desde: number; cuantas: number; nombre: string; d: number }
 
 /**
  * Lo escrito, con los nombres conocidos bien escritos; null si no hay nada que corregir. Corrige pedazos enteros de palabras
- * (un nombre de tres palabras reemplaza tres palabras) y nunca toca lo que ya coincide con un nombre conocido.
+ * (un nombre de tres palabras reemplaza tres palabras), también si están juntas o separadas de más, y nunca toca lo que ya coincide
+ * con un nombre conocido.
  */
 export function quisisteDecir(texto: string, conocidos: Iterable<string>): string | null {
   const orig = texto.trim().split(/\s+/).filter(Boolean)
@@ -44,7 +69,7 @@ export function quisisteDecir(texto: string, conocidos: Iterable<string>): strin
   for (const nombre of conocidos) {
     const c = palabras(nombre)
     const clave = c.join(' ')
-    if (!c.length || c.length > q.length || vistos.has(clave)) continue
+    if (!c.length || vistos.has(clave)) continue
     vistos.add(clave)
     for (let i = 0; i + c.length <= q.length; i++) {
       const pedazo = q.slice(i, i + c.length).join(' ')
@@ -52,6 +77,16 @@ export function quisisteDecir(texto: string, conocidos: Iterable<string>): strin
       if (d === 0) exactos.push({ desde: i, cuantas: c.length, nombre, d })
       // una sola palabra: la primera letra tiene que coincidir (si no, aparecen nombres que no tienen nada que ver)
       else if (d <= tope(clave.length) && (c.length > 1 || pedazo[0] === clave[0])) arreglos.push({ desde: i, cuantas: c.length, nombre, d })
+    }
+    // palabras juntas o separadas de más: pedazos de otra cantidad de palabras, con las mismas letras
+    const letras = c.join('').length
+    for (let i = 0; i < q.length; i++) {
+      for (let n = 1, largo = 0; i + n <= q.length; n++) {
+        largo += q[i + n - 1].length
+        if (largo > letras + 1) break
+        const d = largo < letras - 1 || parteOtraCosa(q, i, n, c) ? null : porEspacios(q.slice(i, i + n), c)
+        if (d != null) arreglos.push({ desde: i, cuantas: n, nombre, d })
+      }
     }
   }
   const pisa = (a: Arreglo, b: Arreglo) => a.desde < b.desde + b.cuantas && b.desde < a.desde + a.cuantas

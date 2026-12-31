@@ -12,10 +12,9 @@ import type { TemaVivo } from '@paila/core/sockseek/disco-avance'
 import { ponerIdioma } from '@paila/shared/idioma'
 import type { FaseCarpeta, IntentoCarpeta, RunStatus, TandaEstado, TrackProgress } from '@paila/shared/napia'
 import { enCarpeta } from '../apps/napia/electron/corriendo'
-import { Indicador } from '../apps/napia/ui/src/BarraLateral'
 import { ahoraFase, fraseFase } from '../apps/napia/ui/src/fase'
 import { contar, enLaCarpeta } from '../apps/napia/ui/src/grupos'
-import { estadoBajada, hayQueReleerHistorial, type EstadoBajada } from '../apps/napia/ui/src/secciones'
+import { detalleBajada, estadoBajada, hayQueReleerHistorial, pastillaBajada, type EstadoBajada } from '../apps/napia/ui/src/secciones'
 import Temas from '../apps/napia/ui/src/Temas'
 
 afterEach(() => ponerIdioma('es'))
@@ -135,7 +134,7 @@ describe('el renglón de la carpeta dice por dónde va', () => {
     ponerIdioma('en')
     expect(etapas.map(ahoraFase)).toEqual(['Searching for the whole folder…', 'Waiting for a turn on Soulseek to search…', 'In the queue of whoever shares it…', 'Downloading the whole folder…', 'Checking what was downloaded…', 'Checking what was downloaded…'])
     // Bajada.tsx lo usa solo mientras la carpeta tiene una fase; una lista común sigue con su cartel de siempre
-    expect(fs.readFileSync('apps/napia/ui/src/Bajada.tsx', 'utf8')).toMatch(/<b>\{itemVivo\?\.carpeta\?\.fase \? ahoraFase\(itemVivo\.carpeta\.fase\) : T\.esnifando\}<\/b>/)
+    expect(fs.readFileSync('apps/napia/ui/src/Bajada.tsx', 'utf8')).toMatch(/\{itemVivo\?\.carpeta\?\.fase && <b>\{ahoraFase\(itemVivo\.carpeta\.fase\)\} <\/b>\}/)
   })
   it('en inglés', () => {
     ponerIdioma('en')
@@ -159,31 +158,29 @@ describe('Bajando, con la carpeta a medio bajar', () => {
   ]
   const st = (v: TemaVivo[], llegaron: string[] = []): RunStatus => enCarpeta({ id: 't', nombre: 'Los Redondos - Oktubre', folder: 'X:/o', log: [], temas, vivos: v, llegaron })
   const pantalla = (s: RunStatus, carpeta: IntentoCarpeta) => renderToStaticMarkup(<Temas status={s} running esDisco carpeta={carpeta} accionDe={() => null} onReintentar={() => {}} />)
-  const cifras = (html: string) => [...html.matchAll(/<button type="button" class="cifra [^>]*><b class="num">(\d+)<\/b><span>([^<]*)/g)].map((m) => `${m[1]} ${m[2]}`)
+  const cifras = (html: string) => [...html.matchAll(/<button type="button" class="filtro[^>]*>([^<]*) <b class="num">(\d+)</g)].map((m) => `${m[2]} ${m[1]}`)
 
   it('las cifras se mueven: una en curso, dos bajadas sin revisar y ninguna «llegó» todavía', () => {
     const html = pantalla(st(vivos), { llegaron: 0, truchos: 0, de: 6, fase: { tipo: 'bajando', archivos: 1, porcentaje: 40, va: 3, de: 6 } })
-    expect(cifras(html)).toEqual(['6 todos', '1 en curso', '3 por bajar', '2 bajados sin revisar', '0 llegaron', '0 no se consiguieron'])
-    expect(html).toContain('cifras cifras-seis')
+    expect(cifras(html)).toEqual(['6 Todos', '1 Bajando', '0 Llegaron', '3 Esperan', '2 Sin revisar'])
     expect(html).toContain('archivo 3 de 6 · 40 % del disco · llegan de a uno')
     expect(html).toContain('cuando termina de bajar, se revisa cada tema y pasa a la lista')
     expect(html).not.toContain('0 de 6 llegaron') // de esta carpeta todavía no llegó ninguno: no se dice un «0 llegaron» que parece clavado
     // la fila del que ya bajó no dice «Llegó»
     expect(html.match(/Bajado, falta revisar/g)).toHaveLength(2)
-    expect(html).not.toMatch(/fila-estado[^>]*>(?:(?!fila-estado).)*Tema 1(?:(?!fila-estado).)*>Llegó</)
-    expect(contar(st(vivos).tracks)).toEqual({ curso: 1, espera: 3, revisar: 2, listo: 0, escuchar: 0, falta: 0 })
+    expect(html).not.toMatch(/Llegó</)
+    expect(contar(st(vivos).tracks)).toEqual({ elegir: 0, curso: 1, espera: 3, revisar: 2, listo: 0, escuchar: 0, falta: 0 })
   })
   it('revisando: lo que pasa la revisión recién ahí cuenta en «llegaron»', () => {
     const html = pantalla(st([{ clave: 'los redondos|tema 3', estado: 'faltaRevisar' }, { clave: 'los redondos|tema 2', estado: 'trucho' }], ['los redondos|tema 1']), { llegaron: 1, truchos: 1, de: 6, fase: { tipo: 'revisando', va: 3, de: 3 } })
-    expect(cifras(html)).toEqual(['6 todos', '0 en curso', '4 por bajar', '1 bajado sin revisar', '1 llegó', '0 no se consiguieron'])
+    expect(cifras(html)).toEqual(['6 Todos', '0 Bajando', '1 Llegaron', '4 Esperan', '1 Sin revisar'])
     expect(html).toContain('ya bajó: revisando el tema 3 de 3')
     expect(html).toContain('1 de 6 llegaron')
     expect(html).toContain('La copia que vino con la carpeta era trucha')
   })
-  it('antes de que empiece a llegar y con una lista común, las cinco cifras de siempre', () => {
+  it('antes de que empiece a llegar y con una lista común, las cuatro solapas de siempre', () => {
     const html = pantalla(st([]), { llegaron: 0, truchos: 0, de: 6, fase: { tipo: 'enCola', cola: 12 } })
-    expect(cifras(html)).toHaveLength(5)
-    expect(html).not.toContain('cifras-seis')
+    expect(cifras(html)).toHaveLength(4)
     expect(html).toContain('0 de 6 llegaron')
     // con los archivos ya pedidos y en la cola del otro, la frase lo dice y no se repite «0 de 6 llegaron»
     const enCola = pantalla(st([]), { llegaron: 0, truchos: 0, de: 6, fase: { tipo: 'enCola', cola: null, archivos: 6 } })
@@ -193,14 +190,14 @@ describe('Bajando, con la carpeta a medio bajar', () => {
   it('en inglés', () => {
     ponerIdioma('en')
     const html = pantalla(st(vivos), { llegaron: 0, truchos: 0, de: 6, fase: { tipo: 'bajando', archivos: 1, porcentaje: 40, va: 3, de: 6 } })
-    expect(cifras(html)[3]).toBe('2 downloaded, not checked')
+    expect(cifras(html)[4]).toBe('2 Not checked')
     expect(html).toContain('file 3 of 6 · 40% of the album')
     expect(html).toContain('when it finishes downloading, each track is checked and moved to the list')
     expect(html).toContain('Downloaded, not checked')
     expect(st([{ clave: 'los redondos|tema 2', estado: 'trucho' }]).tracks[1].detail).toMatch(/bogus/)
   })
   it('lo bajado sin revisar no ofrece «Ver en PAILA» (todavía no está en la carpeta de la lista)', () => {
-    expect(fs.readFileSync('apps/napia/ui/src/Bajada.tsx', 'utf8')).toMatch(/: enLaCarpeta\(t\) && status\?\.folder \?/)
+    expect(fs.readFileSync('apps/napia/ui/src/Bajada.tsx', 'utf8')).toMatch(/: yaLlego\(t\) && enLaCarpeta\(t\) && status\?\.folder \?/)
     const t = { artist: 'A', title: 'B', state: 'bajado' as const, percent: 100, detail: null, path: null, format: null }
     // tampoco lo que bajó y todavía no se pudo pasar a la carpeta (E211)
     expect([enLaCarpeta(t), enLaCarpeta({ ...t, faltaRevisar: true }), enLaCarpeta({ ...t, sinPasar: true }), enLaCarpeta({ ...t, state: 'fallo' })]).toEqual([true, false, false, false])
@@ -219,7 +216,7 @@ describe('lo bajado sin revisar no se cuenta como llegado en ningún lado', () =
     expect(s.tracks.map((t) => [t.title, t.state, !!t.faltaRevisar, t.percent])).toEqual([['Uno', 'bajado', false, null], ['Dos', 'bajado', true, 100], ['Tres', 'bajando', false, 42], ['Cuatro', 'espera', false, null], ['Cinco', 'espera', false, null]])
     expect(s.tracks[2]).toMatchObject({ bytes: 420, total: 1000, fuente: 'ana', format: 'flac' })
     expect(s.tracks[3].detail).toMatch(/trucha/)
-    expect(contar(s.tracks)).toEqual({ curso: 1, espera: 2, revisar: 1, listo: 1, escuchar: 0, falta: 0 })
+    expect(contar(s.tracks)).toEqual({ elegir: 0, curso: 1, espera: 2, revisar: 1, listo: 1, escuchar: 0, falta: 0 })
   })
   it('para PAILA (el enlace): no es «llegó» ni suma a los bajados', async () => {
     const { armarEnlace, ultimoDe } = await import('@paila/core/sockseek/enlace-armar')
@@ -233,14 +230,13 @@ describe('lo bajado sin revisar no se cuenta como llegado en ningún lado', () =
     // en las cuentas de la corrida, lo bajado sin revisar va con lo que está en curso: de ahí salen la barra de Bajando y la de la tanda
     expect(s.counts).toMatchObject({ bajado: 1, bajando: 3, espera: 1 })
     const e = estadoBajada({ items: [] } as unknown as TandaEstado, s)!
-    expect(e).toMatchObject({ tipo: 'bajando', hechos: 1, total: 5, sinRevisar: 2 })
-    const html = renderToStaticMarkup(<Indicador e={e} onIr={() => {}} />)
-    expect(html).toContain('Bajando 1 de 5')
-    expect(html).toContain('2 bajados sin revisar')
+    expect(e).toMatchObject({ tipo: 'bajando', llegaron: 1, total: 5, sinRevisar: 2 })
+    expect(pastillaBajada(e)).toBe('1 de 5')
+    expect(detalleBajada(e)).toContain('2 bajados sin revisar')
     // sin nada por revisar (una lista común), el indicador de siempre
-    expect(renderToStaticMarkup(<Indicador e={{ ...e, sinRevisar: 0 } as EstadoBajada} onIr={() => {}} />)).not.toContain('sin revisar')
+    expect(detalleBajada({ ...e, sinRevisar: 0 } as EstadoBajada)).not.toContain('sin revisar')
     ponerIdioma('en')
-    expect(renderToStaticMarkup(<Indicador e={e} onIr={() => {}} />)).toContain('2 downloaded, not checked')
+    expect(detalleBajada(e)).toContain('2 downloaded, not checked')
   })
   it('dice que «lo demás va tema por tema» solo si en la lista queda alguno sin terminar', () => {
     type E = TrackProgress['state'] | 'sacado' | 'trucho' | 'sinConexion'

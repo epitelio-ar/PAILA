@@ -1,4 +1,4 @@
-// NAPIA (24/10/2026, pedido del autor): el botón "Anotar" también en NAPIA (las notas van a la carpeta de notas de PAILA, y se ven
+// NAPIA (24/10/2026, pedido del autor): el botón "Opinar" también en NAPIA (las notas van a la carpeta de notas de PAILA, y se ven
 // juntas en Configuración → Notas de uso) y la lista de la bajada que sigue sola el avance sin arrastrar a quien subió a mirar.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -6,7 +6,8 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { listarNotas } from '@paila/core/notasdeuso'
 import { carpetaDeNotas } from '../apps/napia/electron/notas'
-import { alFinal, scrollParaSeguir } from '../apps/napia/ui/src/seguirAvance'
+import type { TrackProgress } from '@paila/shared/napia'
+import { enOrden } from '../apps/napia/ui/src/grupos'
 
 const ROOT = path.join(__dirname, '..')
 const leer = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8')
@@ -24,12 +25,12 @@ describe('Anotar en NAPIA', () => {
     } finally { fs.rmSync(t, { recursive: true, force: true }) }
   })
   it('el botón, el atajo y las dos puntas están conectados, con textos en los dos idiomas', () => {
-    const ui = leer('apps/napia/ui/src/Anotar.tsx')
+    const ui = leer('apps/napia/ui/src/Opinar.tsx')
     expect(ui).toContain("e.shiftKey && e.key.toLowerCase() === 'n'")
     expect(ui).toContain('window.napia.notaCapturar()')
     expect(ui).toContain("pantalla: pantalla.current")
     // solo para quien hace PAILA (05/12 y 06/12): Anotar se ve solo con el modo creador (la clave); antes, si ya existía la carpeta de notas, y NAPIA no la crea
-    expect(leer('apps/napia/ui/src/App.tsx')).toContain('{anotar && <Anotar vista={vista} />}')
+    expect(leer('apps/napia/ui/src/App.tsx')).toContain('{anotar && <Opinar vista={vista} />}')
     expect(leer('apps/napia/electron/notas.ts')).toContain("if (!creadorActivo(path.dirname(c))) throw")
     expect(leer('apps/napia/electron/preload.ts')).toContain("notaGuardar: (n) => ipcRenderer.invoke('notas:guardar', n)")
     expect(leer('apps/napia/electron/notas.ts')).toContain('`NAPIA · ${n.pantalla}`') // se distingue en la lista de PAILA
@@ -37,24 +38,19 @@ describe('Anotar en NAPIA', () => {
   })
 })
 
-describe('la lista de la bajada sigue sola el avance', () => {
-  it('lleva la primera fila en curso a un poco más de la mitad de la caja (lo ya bajado queda arriba)', () => {
-    expect(scrollParaSeguir(1000, 460, 0, 4000)).toBe(1000 - Math.round(460 * 0.55))
-    expect(scrollParaSeguir(100, 460, 0, 4000)).toBeNull() // ya se ve: no se mueve (destino 0 = scroll actual)
-    expect(scrollParaSeguir(9000, 460, 0, 4000)).toBe(4000) // nunca más allá del final
-    expect(scrollParaSeguir(-1, 460, 0, 4000)).toBeNull() // sin fila en curso
-    expect(scrollParaSeguir(1000, 460, 747, 4000)).toBeNull() // ya está ahí
+// desde el 30/12 (D254) la lista no se desplaza sola: lo que está pasando va siempre arriba, así que no hay nada que perseguir
+describe('la lista de la bajada muestra siempre lo que está pasando', () => {
+  const t = (title: string, x: Partial<TrackProgress> = {}): TrackProgress => ({ artist: 'A', title, state: 'espera', percent: null, detail: null, path: null, format: null, ...x })
+  it('primero lo que espera que elijas, después lo que baja (antes que lo que hace cola), lo que llegó, lo que espera y lo que falta', () => {
+    const lista = [t('Nadie', { state: 'noEncontrado', motivo: 'NoSearchResults' }), t('Espera'), t('Llegó', { state: 'bajado' }), t('Cola', { state: 'bajando', bytes: 0 }), t('Baja', { state: 'bajando', percent: 40, bytes: 9 }), t('Elegir', { state: 'noEncontrado', motivo: 'NoSuitableFileFound' })]
+    expect(enOrden(lista).map((x) => x.title)).toEqual(['Elegir', 'Baja', 'Cola', 'Llegó', 'Espera', 'Nadie'])
   })
-  it('si subís, no te arrastra; si bajás hasta el final, vuelve a seguir', () => {
-    expect(alFinal(3540, 460, 4000)).toBe(true)
-    expect(alFinal(3000, 460, 4000)).toBe(false)
-    const h = leer('apps/napia/ui/src/seguirAvance.ts')
-    expect(h).toContain('setSigue(alFinal(c.scrollTop, c.clientHeight, c.scrollHeight))')
-    expect(h).toContain('Date.now() - propio.current < 150') // el scroll que hace la lista sola no cuenta como "subiste"
-    // desde el 14/12 la lista de temas de la bajada es Temas.tsx
-    const b = leer('apps/napia/ui/src/Temas.tsx')
-    // desde el 15/12 (1.1.6) sigue al primero en curso de lo que se ve (con un filtro puesto, el de ese filtro)
-    expect(b).toContain('useSeguirAvance(cajaRef, foco < 0 ? -1 : foco + (desde > 0 ? 1 : 0), filas.length, running)')
-    expect(b).toContain('{running && !sigue &&') // el botón "Seguir" solo mientras corre y no se la sigue
+  it('de lo que llegó mientras se mira, lo último va primero; lo de antes, en el orden de la lista', () => {
+    const lista = ['Uno', 'Dos', 'Tres', 'Cuatro'].map((x) => t(x, { state: 'bajado' }))
+    expect(enOrden(lista, new Map([['A|Uno', 0], ['A|Dos', 1], ['A|Tres', 0], ['A|Cuatro', 2]])).map((x) => x.title)).toEqual(['Cuatro', 'Dos', 'Uno', 'Tres'])
+  })
+  it('con 2.000 temas, lo que baja está entre lo que se dibuja', () => {
+    const lista = Array.from({ length: 2000 }, (_, i) => t(`T${i}`, i === 1900 ? { state: 'bajando', percent: 5, bytes: 9 } : i < 1900 ? { state: 'bajado' } : {}))
+    expect(enOrden(lista)[0].title).toBe('T1900')
   })
 })

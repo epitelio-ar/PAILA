@@ -59,11 +59,10 @@ describe('NAPIA: las cifras de arriba suman lo del renglón «no se consiguieron
     const b = leer('apps/napia/ui/src/Bajada.tsx'), g = leer('apps/napia/ui/src/grupos.ts'), temas = leer('apps/napia/ui/src/Temas.tsx')
     expect(g).toContain("faltan: (t: TrackProgress) => t.state === 'noEncontrado' || t.state === 'fallo' || falsa(t),")
     expect(b).toContain('const faltanTemas = tracks.filter(FILTRO.faltan)')
-    expect(b).toContain('const noSePudo = faltan - (c?.noEncontrado ?? 0)')
-    // desde el 15/12 (1.1.6) es una cifra grande de Temas.tsx que filtra: «no se consiguieron» = todo lo que faltó; la ⓘ separa
-    // nadie lo tenía / no se pudieron, y Bajada se la pasa armada
-    expect(b).toContain('faltaInfo={T.noConseguidosTip(n(c.noEncontrado), n(noSePudo))}')
-    expect(temas).toContain("cifra('falta', c.falta, T.noConseguidos(c.falta), c.falta ? 'atencion' : 'neutro', { info: c.falta ? faltaInfo : undefined")
+    expect(b).toContain('const noSePudo = faltanTemas.length - noEncontrados')
+    // es una solapa de Temas.tsx («No se consiguieron»); al pasar el mouse separa nadie lo tenía / no se pudieron, y Bajada se lo pasa armado
+    expect(b).toContain('faltaInfo={T.noConseguidosTip(n(noEncontrados), n(noSePudo))}')
+    expect(temas).toContain("solapa('falta', T.falta, faltaInfo)")
   })
 })
 

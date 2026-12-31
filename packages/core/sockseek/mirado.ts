@@ -7,7 +7,7 @@
 import type { CalidadRed } from '@paila/shared/buscar'
 import type { Calidad } from '@paila/shared/napia'
 
-interface Archivo { Filename?: string; Bitrate?: number; BitDepth?: number }
+interface Archivo { Filename?: string; Bitrate?: number; BitDepth?: number; Length?: number }
 
 const SIN_PERDIDA = new Set(['flac', 'wav', 'aiff', 'aif', 'ape', 'wv'])
 const CON_PERDIDA = new Set(['m4a', 'ogg', 'opus', 'wma', 'aac'])
@@ -20,7 +20,7 @@ export function calidadArchivo(a: Archivo): CalidadRed | null {
 }
 
 /** Un archivo que alguien tiene, como lo dio la búsqueda (en el orden de sockseek). */
-export interface Candidato { usuario: string; archivo: string; calidad: CalidadRed; lugar: boolean }
+export interface Candidato { usuario: string; archivo: string; calidad: CalidadRed; lugar: boolean; /** Lo que dice de sí mismo, si lo dice: kbps y segundos (para elegir cuál: versiones.ts). */ kbps?: number; duracion?: number }
 
 interface Grupo { User?: { Username?: string; HasFreeUploadSlot?: boolean }; File?: Archivo }
 
@@ -35,7 +35,7 @@ export function candidatosRed(salida: string): Candidato[] {
   for (const g of grupos) {
     const usuario = g.User?.Username, archivo = g.File?.Filename, calidad = g.File ? calidadArchivo(g.File) : null
     if (!usuario || !archivo || !calidad || /["\r\n]/.test(usuario + archivo)) continue
-    out.push({ usuario, archivo, calidad, lugar: !!g.User?.HasFreeUploadSlot })
+    out.push({ usuario, archivo, calidad, lugar: !!g.User?.HasFreeUploadSlot, ...(g.File!.Bitrate ? { kbps: g.File!.Bitrate } : {}), ...(g.File!.Length ? { duracion: g.File!.Length } : {}) })
   }
   return out
 }
@@ -45,6 +45,8 @@ const ACEPTA: Record<Calidad, CalidadRed[]> = {
   buena: ['flac24', 'flac', 'mp3320'],
   cualquiera: ['flac24', 'flac', 'mp3320', 'mp3', 'otro'],
 }
+/** ¿Esa calidad es la que se pidió, o más? */
+export const alcanza = (c: CalidadRed, calidad: Calidad, nota?: string | null) => (nota === 'A' || nota === 'A+' ? ACEPTA.sinperdida : ACEPTA[calidad] ?? ACEPTA.buena).includes(c)
 const PRIMERO: CalidadRed[] = ['flac', 'flac24', 'mp3320', 'mp3', 'otro']
 
 /**
@@ -52,14 +54,13 @@ const PRIMERO: CalidadRed[] = ['flac', 'flac24', 'mp3320', 'mp3', 'otro']
  * calidad (FLAC antes que el de 24 bits, como `--pref-format flac`) y, a igual, el orden de sockseek. `null`: ninguno sirve.
  */
 export function elegirMirado(cands: Candidato[], calidad: Calidad, nota?: string | null, vetado: (u: string) => boolean = () => false): Candidato | null {
-  const ok = nota === 'A' || nota === 'A+' ? ACEPTA.sinperdida : ACEPTA[calidad] ?? ACEPTA.buena
-  const sirven = cands.map((c, i) => ({ c, i })).filter(({ c }) => ok.includes(c.calidad) && !vetado(c.usuario))
+  const sirven = cands.map((c, i) => ({ c, i })).filter(({ c }) => alcanza(c.calidad, calidad, nota) && !vetado(c.usuario))
   sirven.sort((a, b) => Number(b.c.lugar) - Number(a.c.lugar) || PRIMERO.indexOf(a.c.calidad) - PRIMERO.indexOf(b.c.calidad) || a.i - b.i)
   return sirven[0]?.c ?? null
 }
 
 /** El renglón de la lista de sockseek para ese archivo. */
-export const enlaceDe = (c: Candidato) => `slsk://${c.usuario}/${c.archivo.replace(/\\/g, '/')}`
+export const enlaceDe = (c: Pick<Candidato, 'usuario' | 'archivo'>) => `slsk://${c.usuario}/${c.archivo.replace(/\\/g, '/')}`
 
 /** Cómo lo nombra sockseek en el avance: el nombre del archivo, sin carpeta ni extensión. */
-export const nombreDe = (c: Candidato) => c.archivo.split(/[\\/]/).pop()!.replace(/\.[a-z0-9]{2,5}$/i, '')
+export const nombreDe = (c: Pick<Candidato, 'archivo'>) => c.archivo.split(/[\\/]/).pop()!.replace(/\.[a-z0-9]{2,5}$/i, '')

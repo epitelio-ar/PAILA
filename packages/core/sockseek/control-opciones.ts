@@ -25,7 +25,7 @@ export interface ControlOpciones {
   /** Para un tema que no tenés: ¿AcoustID dice que es ese tema? (null: no sabe; se deja pasar). `fila` es la de la lista: quien anota la respuesta ve de quién vino el archivo. */
   reconocer?: (huella: string, duracion: number, fila: { artist: string; title: string; fuente?: string | null }) => Promise<boolean | null>
   /**
-   * Se busca la versión de estudio de una copia tuya en vivo o rara (args.ts, deEstudio): que suene distinto a la tuya es lo
+   * Se busca la versión de estudio de una copia tuya en vivo o rara (filas.ts, deEstudio): que suene distinto a la tuya es lo
    * esperado, no un motivo para apartarla. Que sea otro tema, sí.
    */
   buscaEstudio?: (fila: { artist: string; title: string }) => boolean

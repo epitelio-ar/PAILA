@@ -6,7 +6,7 @@ import { sumaTemas } from '@paila/core/suma-temas'
 import type { Track } from '@paila/shared/types'
 import { queryTracks } from '@paila/shared/tableview'
 import { buscarNombre } from '../apps/paila/ui/src/elegidorBuscar'
-import { NADA_ELEGIDO, aLaVista, enOrden, sacar, sumar, tocar, tocarTodos } from '../apps/paila/ui/src/elegidos'
+import { NADA_ELEGIDO, aLaVista, enOrden, sacar, sumar, tocar, tocarTodos } from '@paila/shared/elegidos'
 
 const orden = [5, 3, 9, 1, 7]
 const lista = (e: typeof NADA_ELEGIDO, o = orden) => enOrden(e, o)

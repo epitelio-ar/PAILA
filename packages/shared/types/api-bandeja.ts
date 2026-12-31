@@ -1,4 +1,5 @@
 // Elegir tema por tema en un disco de la Bandeja (core/inbox-elegidos.ts): qué pasaría con cada uno que se reemplaza, y qué pasó.
+import type { PlaylistDeNapiaApi } from '../napia-playlist'
 
 /** Cómo quedaría el tema con la copia que llegó, por su calidad (core/better.ts). */
 export type ComoQueda = 'mejor' | 'igual' | 'peor' | 'no-se-sabe'
@@ -23,7 +24,8 @@ export interface ElegidoPlan {
 /** `cancelado`: la persona lo frenó; `sinHacer`: cuántos quedaron sin tocar. */
 export interface ResultadoElegidos { hechos: number; failed: { name: string; error: string }[]; cancelado?: boolean; sinHacer?: number }
 
-export interface BandejaApi {
+/** Con la playlist que pidió NAPIA: sus temas esperan en la Bandeja. */
+export interface BandejaApi extends PlaylistDeNapiaApi {
   /** Qué pasaría al reemplazar los tuyos por estos archivos de la Bandeja. No toca nada. */
   elegidosPlan(paths: string[]): Promise<ElegidoPlan[]>
   /** Cambia los de ese plan que siguen igual. Queda en el Historial y se deshace. */

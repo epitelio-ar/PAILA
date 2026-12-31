@@ -85,7 +85,7 @@ it('el Historial dice los mismos números, y «No conseguidos» muestra cada tem
   const c = contarTemas(p.historial)
   expect([...c.pendientes].map(([id, l]) => [id, l.map((t) => t.title)])).toEqual([[p.historial[0].id, ['Segundo']]])
   const nada = () => {}
-  const html = renderToStaticMarkup(<Historial items={p.historial} tanda={{ items: [], frenada: null }} running={false} onCambio={nada} onVerEnPaila={nada} onReintentar={nada} onSeguir={nada} onVerRastro={nada} />)
+  const html = renderToStaticMarkup(<Historial items={p.historial} tanda={{ items: [], frenada: null }} running={false} onCambio={nada} onVerEnPaila={nada} onReintentar={nada} onSeguir={nada} onVerRastro={nada} onArmar={nada} />)
   expect(html).toContain('2 listas · bajaste 1 tema · 1 no se consiguió')
 })
 
@@ -112,7 +112,7 @@ it('NAPIA entera: se apaga la PC en plena lista, dos veces; al terminar, lo que 
   expect(h).toHaveLength(1); expect(ya).toBeGreaterThan(1); expect(h[0].deAntes).toHaveLength(ya)
   expect(numeros(h)).toEqual({ bajados: 4, noConseguidos: 0, paraEscuchar: 0 })
   expect(estadoBajada(n.tanda(), n.estado(), h)).toMatchObject({ bajados: 4, noConseguidos: 0 })
-  const nada = () => {}, html = renderToStaticMarkup(<Historial items={h} tanda={n.tanda()} running={false} onCambio={nada} onVerEnPaila={nada} onReintentar={nada} onSeguir={nada} onVerRastro={nada} />)
+  const nada = () => {}, html = renderToStaticMarkup(<Historial items={h} tanda={n.tanda()} running={false} onCambio={nada} onVerEnPaila={nada} onReintentar={nada} onSeguir={nada} onVerRastro={nada} onArmar={nada} />)
   expect(html).toContain(`4 bajados (${ya} ya habían llegado antes del corte)`); expect(html).toContain('bajaste 4 temas'); for (const t of T) expect(html).toContain(`>${t}<`)
   // pedida otra vez, lo que ya estaba no vuelve a contar ni queda como «de antes»
   n.pide('deNuevoEnTanda', n.tanda().items[0].id); n.pide('start')

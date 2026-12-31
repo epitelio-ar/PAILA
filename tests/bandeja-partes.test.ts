@@ -78,7 +78,18 @@ describe('el tema tuyo, como está hoy', () => {
   it('«ya lo tenés» no se dice de otro nombre en otro alfabeto ni de otra versión', () => con((db, tema) => {
     tema(1, 'Земфира', 'Почему', { duration: 200 }); tema(2, 'BTS', '불타오르네', { duration: 200 }); tema(3, 'Miranda!', 'Don (Extended Mix)', { duration: 420 })
     const de = (artist: string, title: string) => ({ ...r('x', 'sin-pareja'), artist, title, duration: 200 })
-    expect(conNombreDelTuyo(db, [de('Земфира', 'Искала'), de('BTS', '봄날'), de('Miranda!', 'Don (Radio Edit)'), de('ЗЕМФИРА', 'почему')]).map((x) => x.yaTenes?.fileId ?? null)).toEqual([null, null, null, 1])
+    expect(conNombreDelTuyo(db, [de('Земфира', 'Искала'), de('BTS', '봄날'), de('Miranda!', 'Don (Radio Edit)'), de('ЗЕМФИРА', 'почему')]).map((x) => [x.yaTenes?.fileId ?? null, x.yaTenes?.dura ?? null])).toEqual([[null, null], [null, null], [3, 420], [1, null]]) // del «Don» largo dice que es otra versión, no que ya lo tenés
+  }))
+  it('mismo artista y título con otra duración: dice que tenés otra versión y cuánto dura, sin decir que es el mismo', () => con((db, tema) => {
+    tema(1, 'Marea Quebrada', 'Cometa', { duration: 372 }); tema(2, 'Marea Quebrada', 'Cometa', { duration: 600 }); tema(3, 'Vela Rota', 'Sin duración')
+    db.prepare('UPDATE files SET duration = NULL WHERE id = 3').run()
+    const de = (artist: string, title: string, duration: number | null, mas: Partial<InboxResult> = {}) => ({ ...r('x', 'sin-pareja'), artist, title, duration, ...mas })
+    const parecido = { ...r('p', 'mirar', 3, 'dudoso'), artist: 'Marea Quebrada', title: 'Cometa', duration: 200 }
+    const rs = conNombreDelTuyo(db, [de('Marea Quebrada', 'Cometa', 200), de('Marea Quebrada', 'Cometa', 200, { decision: 'falta' }), de('Marea Quebrada', 'Cometa', 373), de('Vela Rota', 'Sin duración', 90), parecido])
+    // de tus otras versiones, la que dura más parecido; con la duración parecida (o sin ella) no se habla de versiones
+    expect(rs.map((x) => [x.yaTenes?.fileId ?? null, x.yaTenes?.dura ?? null])).toEqual([[1, 372], [1, 372], [1, null], [3, null], [1, 372]])
+    expect(rs.map(parteDe)).toEqual(['nuevos', 'nuevos', 'nuevos', 'nuevos', 'nuevos'])
+    expect(rs[0].decision).toBe('sin-pareja')
   }))
   it('un «no se parece a nada» guardado se vuelve a mirar por el nombre: si hoy lo tenés, dice cuál', () => con((db, tema) => {
     tema(1, 'Miranda!', 'Agua', { duration: 283 }); tema(2, 'Miranda!', 'Agua', { duration: 200 }); tema(3, 'A', 'Track 05')

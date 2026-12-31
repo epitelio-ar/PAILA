@@ -10,12 +10,13 @@
 import fs from 'node:fs'
 import type { EntradaHistorial, EstadoTanda, IntentoCarpeta, NapiaList, ProblemKind, ResumenLista, TandaItem, TrackProgress } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
-import { detalleNoMusica, faltaPasar, fraseOtraSinMirar, llegoBien, paraEscuchar, sinSaber, sinValor } from '@paila/shared/napia-en-curso'
+import { detalleNoMusica, faltaPasar, fraseOtraSinMirar, llegoBien, paraEscuchar, sePuedeElegir, sinSaber, sinValor, yaLlego } from '@paila/shared/napia-en-curso'
 import { archivoCuidado, verArchivo, type Definicion } from '../datos/archivo-cuidado'
 import { anotarCarpeta } from './carpetas'
 import { claveTema, sinRevisarDe } from './disco-avance'
 import { T as TC } from './control.textos'
 import { cuentaCalidad } from './control-partes'
+import { buscarPedido, conRenglones } from '@paila/shared/como-se-pide'
 import { fraseMezcla } from '@paila/shared/canales'
 import { parseIndex } from './indexcsv'
 import type { DeAntes } from './de-antes'
@@ -66,6 +67,12 @@ export function conPrimera(items: TandaItem[]): TandaItem[] {
 let seq = 0
 const nuevoId = () => `${Date.now().toString(36)}-${(seq++).toString(36)}`
 
+/** La lista de ese ítem, con sus renglones numerados: `sumar` ya los pone, salvo a una guardada por una NAPIA de antes o a la que PAILA mandó de nuevo. */
+export function numerada(it: TandaItem): NapiaList {
+  if (!it.reintento) it.list = { ...it.list, tracks: conRenglones(it.list.tracks) }
+  return it.list
+}
+
 export class Tanda {
   items: TandaItem[] = []
   /** Se frenó por un problema (o la cortaste): no arranca la siguiente sola. */
@@ -75,8 +82,9 @@ export class Tanda {
   /** Está en marcha: al terminar una lista arranca la próxima sola (también en el rato entre una y otra). */
   private corre = false
 
-  /** Suma una lista al final. `aBajar`: cuántos temas se van a buscar (sin lo que ya tenés en PAILA), si se sabe. */
-  sumar(list: NapiaList, extra: { aBajar?: number | null; reintento?: boolean; ronda?: number } = {}): TandaItem {
+  /** Suma una lista al final. `aBajar`: cuántos temas se van a buscar (sin lo que ya tenés en PAILA), si se sabe. Sus renglones quedan numerados; los de un reintento ya traen los de la suya. */
+  sumar(l: NapiaList, extra: { aBajar?: number | null; reintento?: boolean; ronda?: number } = {}): TandaItem {
+    const list = extra.reintento ? l : { ...l, tracks: conRenglones(l.tracks.map(({ renglones: _, ...t }) => t)) }
     anotarCarpeta(list)
     const it: TandaItem = { id: nuevoId(), list, estado: 'espera', aBajar: extra.aBajar ?? null, reintento: !!extra.reintento, ...(extra.ronda != null ? { ronda: extra.ronda } : {}), resumen: null, folder: null, problema: null }
     this.items.push(it)
@@ -279,20 +287,24 @@ const enUso = (t: TrackProgress) => (t.calidad?.otraSinMirar == null ? {} : { av
 export function entradaDe(it: TandaItem, tracks: TrackProgress[], inicio: string, fin: string, intento = false, deAntes?: DeAntes): EntradaHistorial | null {
   const r = it.resumen ?? resumir(tracks)
   if (r.total - r.sinTerminar === 0 && r.yaEnPaila === 0 && !(intento && r.total) && !deAntes?.temas.length) return null
-  const origenes = new Map(it.list.tracks.flatMap((p) => (p.origen ? [[claveTema(p), p.origen] as const] : [])))
-  const tema = (t: TrackProgress) => { const origen = origenes.get(claveTema(t)); return { artist: t.artist, title: t.title, ...(origen ? { origen } : {}) } }
+  const estaban = tracks.filter((t) => t.state === 'yaEstaba' && yaLlego(t))
+  const pedido = buscarPedido(it.list.tracks)
+  const tema = (t: TrackProgress) => { const p = pedido(t), renglones = t.renglones ?? p?.renglones; return { artist: t.artist, title: t.title, ...(p?.origen ? { origen: p.origen } : {}), ...(renglones ? { renglones } : {}) } }
   return {
-    id: `${it.id}-${Date.parse(inicio).toString(36)}`, tandaId: it.id, lista: it.list.name, reintento: !!it.reintento, inicio, fin, carpeta: it.folder,
+    id: `${it.id}-${Date.parse(inicio).toString(36)}`, tandaId: it.id, ...(it.list.de ? { de: it.list.de } : {}), lista: it.list.name, reintento: !!it.reintento, inicio, fin, carpeta: it.folder,
     total: r.total, bajados: r.bajados, yaEstaban: r.yaEstaban, yaEnPaila: r.yaEnPaila, noEncontrados: r.noEncontrados, noSePudieron: r.noSePudieron, sinTerminar: r.sinTerminar,
     descartados: r.descartados ?? 0, reemplazados: r.reemplazados ?? 0, soloFalsa: r.soloFalsa ?? 0, sinMejor: r.sinMejor ?? 0, sinRevisar: r.sinRevisar ?? 0,
     cortada: it.estado === 'cortada', frenada: it.estado === 'frenada', problema: it.problema,
     faltan: [
-      ...tracks.filter((t) => (estadoDe(t) === 'noEncontrado' || estadoDe(t) === 'fallo') && !noSirvio(t)).map((t) => ({ ...tema(t), estado: estadoDe(t) as 'noEncontrado' | 'fallo', detalle: t.sinPasar ? TC.noPaso : t.detail })),
+      ...tracks.filter((t) => (estadoDe(t) === 'noEncontrado' || estadoDe(t) === 'fallo') && !noSirvio(t)).map((t) => ({ ...tema(t), estado: estadoDe(t) as 'noEncontrado' | 'fallo', detalle: t.sinPasar ? TC.noPaso : t.detail, ...(sePuedeElegir(t) ? { elegir: true as const } : {}) })),
       ...tracks.filter(noSirvio).map((t) => (t.calidad?.estado === 'sinMejor'
         ? { ...tema(t), estado: 'sinMejor' as const, detalle: `${T.sinMejor}${t.calidad.motivo === 'otraVersion' ? T.yOtra(t.calidad.otra ?? '') : t.calidad.motivo === 'otraMezcla' && t.calidad.mezcla ? ` ${fraseMezcla(t.calidad.mezcla)}.` : ''}${fraseOtraSinMirar(t.calidad)}`, ...enUso(t) }
-        : { ...tema(t), estado: 'soloFalsa' as const, detalle: t.calidad?.motivo === 'noEsMusica' ? detalleNoMusica() : t.calidad?.motivo === 'otraVersion' ? TC.soloOtra(t.calidad.otra ?? '') : T.soloFalsa, ...(t.calidad?.motivo ? { motivo: t.calidad.motivo } : {}) })),
+        : { ...tema(t), estado: 'soloFalsa' as const, detalle: t.calidad?.motivo === 'noEsMusica' ? detalleNoMusica() : t.calidad?.motivo === 'otraVersion' ? TC.soloOtra(t.calidad.otra ?? '') : T.soloFalsa, ...(t.calidad?.motivo ? { motivo: t.calidad.motivo } : {}), ...(sePuedeElegir(t) ? { elegir: true as const } : {}) })),
     ],
-    llegaron: tracks.filter(llegoBien).map((t) => ({ ...tema(t), path: t.path })),
+    llegaron: tracks.filter(llegoBien).map((t) => ({ ...tema(t), path: t.path, ...(t.calidad?.nota ? { nota: t.calidad.nota } : {}), ...(t.elegido ? { elegido: true as const } : {}) })),
+    ...(estaban.length ? { estaban: estaban.map((t) => ({ ...tema(t), path: t.path })) } : {}),
+    ...(!it.reintento && it.list.tracks.length ? { pedida: it.list.tracks.map((t, i) => ({ artist: t.artist, title: t.title, ...(t.renglones && t.renglones[0] !== i ? { renglones: t.renglones } : {}), ...(t.album ? { album: t.album } : {}), ...(t.duration ? { duration: t.duration } : {}) })) } : {}),
+    ...(tracks.some((t) => t.sacado) ? { sacados: tracks.filter((t) => t.sacado).map(tema) } : {}),
     ...(deAntes?.temas.length ? { deAntes: deAntes.temas, ...(deAntes.porCorte ? { porCorte: true } : {}) } : {}),
     ...(r.paraEscuchar ? { paraEscuchar: tracks.filter(paraEscuchar).map((t) => ({ ...tema(t), path: t.path, detalle: t.calidad!.otraSinMirar == null ? t.calidad!.es : `${t.calidad!.es}.${fraseOtraSinMirar(t.calidad)}`, ...enUso(t) })) } : {}),
   }

@@ -21,7 +21,7 @@ import { notasMalas } from '@paila/shared/nota-mala'
 import { useNotaDesde } from './hooks/useEstado'
 import { conTeclado } from './conTeclado'
 import { T } from './Requests.textos'
-import { linkDeSpotify } from './listaLink'
+import { linkDeDeezer, linkDeSpotify } from './listaLink'
 import { TemaFicha } from './ficha'
 import { TuMusicaCaja } from './TuMusicaCaja'
 
@@ -49,7 +49,7 @@ const KIND: Record<RequestItem['kind'], { label: string; help: string }> = {
 
 /** La caja le pregunta a Deezer por el proceso principal y marca lo que tenés con el emparejador de esta pantalla. */
 const API_BUSCAR: BuscarApi = {
-  buscar: (t) => window.paila.buscarMusica(t),
+  buscar: (t, talCual) => window.paila.buscarMusica(t, talCual),
   masEscuchado: (a, k) => window.paila.masEscuchado(a, k),
   playlist: (p) => window.paila.playlistDeezer(p),
   marcar: (ts) => window.paila.marcarMusica(ts),
@@ -74,6 +74,9 @@ const desdeCaja = async (l: ListaHallada): Promise<RequestPreview> => ({ ...(awa
 
 export default function Requests({ onGo, onOpenPlaylist, onPlaylistsChanged, openPath }: { onGo: (p: PageKey) => void; onOpenPlaylist: (id: number) => void; onPlaylistsChanged: () => void; /** una lista soltada en la ventana */ openPath?: { path: string; at: number } | null }) {
   const [text, setText] = useState('')
+  // un link de Deezer pegado en el cuadro grande va a la caja de arriba, que lo abre
+  const [enCaja, setEnCaja] = useState<{ texto: string; n: number }>()
+  const escribir = (v: string) => { const dz = v.length - text.length > 10 ? linkDeDeezer(v) : null; if (!dz) { setText(v); return } setText(''); setEnCaja({ texto: dz, n: Date.now() }); document.querySelector('.main')?.scrollTo({ top: 0 }) }
   const [busy, setBusy] = useState(false)
   const notas = useNotasMalas()
   const [preview, setPreview] = useState<RequestPreview | null>(null)
@@ -96,7 +99,7 @@ export default function Requests({ onGo, onOpenPlaylist, onPlaylistsChanged, ope
   return (
     <div className="page">
       <Cabecera nivel={2} titulo={T.titulo} sub={T.sub} ayuda={<Rico texto={T.ayuda} />} />
-      <BuscarMusica api={API_BUSCAR} accion={T.verQueTengo} antes={(q) => <TuMusicaCaja texto={q} />}
+      <BuscarMusica inicial={enCaja} api={API_BUSCAR} accion={T.verQueTengo} antes={(q) => <TuMusicaCaja texto={q} />}
         bajar={{ etiqueta: T.bajarConNapia, noSiLoTenes: true, fn: (l) => (l.temas.length === 1 ? conNapia(l) : run(() => desdeCaja(l))) }} onElegir={(l) => run(() => desdeCaja(l))} discos={{ accion: T.bajarConNapia, onListas: discosConNapia }} spotify={(lk) => <>
         <Boton size="sm" onClick={() => window.paila.openListSite('chosic', lk)} title={T.chosicTip}>{T.abrirChosic}</Boton>
         <Boton size="sm" variant="ghost" onClick={() => window.paila.openListSite('exportify', lk)} title={T.exportifyTip}>Exportify</Boton>{/* idioma-ok */}
@@ -106,7 +109,7 @@ export default function Requests({ onGo, onOpenPlaylist, onPlaylistsChanged, ope
         <Boton disabled={busy} onClick={() => run(() => window.paila.pickRequest())}>{T.elegirArchivo}</Boton>
         <span className="muted small"><Rico texto={T.formatos} partes={{ csv: <Info tip={T.csvTip} />, m3u: <Info tip={T.m3uTip} /> }} /></span>
       </div>
-      <textarea rows={7} style={{ width: '100%', maxWidth: 720 }} placeholder={T.pegar} value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea rows={7} style={{ width: '100%', maxWidth: 720 }} placeholder={T.pegar} value={text} onChange={(e) => escribir(e.target.value)} />
       {link ? (
         <div className="box" style={{ maxWidth: 720 }}>
           <div className="box-head"><b>{T.esSpotify}</b></div>

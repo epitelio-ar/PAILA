@@ -1,12 +1,13 @@
 // En qué grupo va cada tema de la lista que baja (Bajando). El autor, 14/12: «los truchos o demás quedan en curso y hacen bulto»;
 // 15/12: «bajando ya no muestra como antes, solo desplegables que son feos». Cada tema va a un grupo (en curso, por bajar, llegó, no
-// se consiguió) y cada grupo es una cifra que se toca para ver esos (Temas.tsx); «Todos», en el orden de la lista. Puro: lo prueba
+// se consiguió) y cada grupo es una solapa que se toca para ver esos (Temas.tsx). Puro: lo prueba
 // tests/napia-menu-secciones.test.tsx. Mientras baja la carpeta entera de un disco hay un grupo más, «bajados sin revisar» (E177,
 // 22/12): lo que ya bajó con la carpeta pero todavía no se revisó ni pasó a la lista. No es «llegó» ni cuenta como tal.
 // Y otro, «para que escuches», si algo quedó en la Bandeja porque puede ser otra mezcla que la tuya: terminó, y no es «llegó» ni una falta.
 // Tampoco lo que bajó, sirve y todavía no se pudo pasar a tu carpeta (`sinPasar`, E211): sigue «en curso» hasta que pasa.
+// «Para elegir» (30/12): alguien lo tiene, pero no como se pidió; terminó, y cuenta con lo que falta.
 import type { TrackProgress } from '@paila/shared/napia'
-import { faltaPasar, noSePudoBuscar, paraEscuchar } from '@paila/shared/napia-en-curso'
+import { faltaPasar, noSePudoBuscar, paraEscuchar, sePuedeElegir } from '@paila/shared/napia-en-curso'
 
 /** Llegó, pero solo en calidad falsa (o no apareció una copia mejor que la tuya): va con lo que no se bajó. */
 export const falsa = (t: TrackProgress) => t.calidad?.estado === 'soloFalsa' || t.calidad?.estado === 'sinMejor'
@@ -19,14 +20,15 @@ export const truchoEsperando = (t: TrackProgress) => t.calidad?.estado === 'truc
  * Todavía no terminó: espera, baja, falta revisarlo, llegó trucho y se vuelve a buscar, o no se pudo buscar por un corte de conexión (se
  * busca de nuevo en la misma lista, continua.ts, o la próxima vez). Lo que se buscó bien y no se consiguió ya terminó.
  */
-export const sinTerminar = (t: TrackProgress) => grupoDe(t) !== 'listo' && grupoDe(t) !== 'escuchar' && (grupoDe(t) !== 'falta' || truchoEsperando(t) || noSePudoBuscar(t))
+export const sinTerminar = (t: TrackProgress) => grupoDe(t) !== 'listo' && grupoDe(t) !== 'escuchar' && grupoDe(t) !== 'elegir' && (grupoDe(t) !== 'falta' || truchoEsperando(t) || noSePudoBuscar(t))
 
-export type Grupo = 'curso' | 'espera' | 'revisar' | 'listo' | 'escuchar' | 'falta'
+export type Grupo = 'elegir' | 'curso' | 'espera' | 'revisar' | 'listo' | 'escuchar' | 'falta'
 
 export function grupoDe(t: TrackProgress): Grupo {
   if (t.faltaRevisar) return enRevision(t) ? 'curso' : 'revisar'
   if (faltaPasar(t)) return 'curso'
   if (paraEscuchar(t)) return 'escuchar'
+  if (sePuedeElegir(t)) return 'elegir'
   if (falsa(t) || t.state === 'noEncontrado' || t.state === 'fallo' || truchoEsperando(t)) return 'falta'
   if (t.state === 'buscando' || t.state === 'bajando' || enRevision(t)) return 'curso'
   if (t.state === 'bajado' || t.state === 'yaEstaba') return 'listo'
@@ -42,13 +44,13 @@ export const FILTRO = {
   listos: (t: TrackProgress) => !falsa(t) && grupoDe(t) === 'listo',
 }
 
-/** Qué temas muestra la lista de Bajando: todos (en el orden de la lista) o los de un grupo. */
+/** Qué temas muestra la lista de Bajando: todos o los de un grupo. */
 export type Filtro = 'todos' | Grupo
 export const filtrar = (ts: TrackProgress[], f: Filtro) => (f === 'todos' ? ts : ts.filter((t) => grupoDe(t) === f))
 
 /** Cuántos hay en cada grupo. */
 export function contar(ts: TrackProgress[]): Record<Grupo, number> {
-  const c: Record<Grupo, number> = { curso: 0, espera: 0, revisar: 0, listo: 0, escuchar: 0, falta: 0 }
+  const c: Record<Grupo, number> = { elegir: 0, curso: 0, espera: 0, revisar: 0, listo: 0, escuchar: 0, falta: 0 }
   for (const t of ts) c[grupoDe(t)]++
   return c
 }
@@ -64,14 +66,14 @@ export function haciendo(ts: TrackProgress[]): Record<Haciendo, number> {
   return c
 }
 
+/** Lo que está pasando, arriba de todo: lo que espera que elijas, lo que baja (antes que lo que hace cola), lo que llegó, lo que falta. */
+const LUGAR: Record<Grupo, number> = { elegir: 0, curso: 1, revisar: 3, listo: 4, espera: 5, escuchar: 6, falta: 7 }
 /**
- * Qué parte de una lista larga se dibuja (una lista de mejorar calidad tiene 800 temas): hasta `max` filas alrededor de la primera
- * en curso (antes que una que solo espera en la cola del otro), para que lo que está pasando siempre esté en la caja (antes se cortaba en las primeras 400 y lo que bajaba quedaba
- * afuera). `desde`: el número de la primera fila dibujada; `foco`: la primera en curso dentro de lo dibujado (-1: ninguna).
+ * La lista como se ve (rediseño del 30/12): en vez de perseguir con el scroll lo que baja, lo que baja está arriba. `llegadas`: en qué turno
+ * llegó cada uno mientras se miraba (lo último, primero); lo demás, en el orden de la lista.
  */
-export function ventana(ts: TrackProgress[], max: number): { desde: number; filas: TrackProgress[]; foco: number } {
-  const curso = (t: TrackProgress) => grupoDe(t) === 'curso', activa = ts.findIndex((t) => curso(t) && !enCola(t)), primera = activa < 0 ? ts.findIndex(curso) : activa
-  if (ts.length <= max) return { desde: 0, filas: ts, foco: primera }
-  const desde = primera < 0 ? 0 : Math.max(0, Math.min(ts.length - max, primera - Math.floor(max / 3)))
-  return { desde, filas: ts.slice(desde, desde + max), foco: primera < 0 ? -1 : primera - desde }
+export function enOrden(ts: TrackProgress[], llegadas: ReadonlyMap<string, number> = new Map()): TrackProgress[] {
+  const de = ts.map((t, i) => { const g = grupoDe(t); return { t, i, lugar: LUGAR[g] + (g === 'curso' && enCola(t) ? 1 : 0), turno: g === 'listo' ? llegadas.get(claveFila(t)) ?? 0 : 0 } })
+  return de.sort((a, b) => a.lugar - b.lugar || b.turno - a.turno || a.i - b.i).map((x) => x.t)
 }
+export const claveFila = (t: Pick<TrackProgress, 'artist' | 'title'>) => `${t.artist}|${t.title}`

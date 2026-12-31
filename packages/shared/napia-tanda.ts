@@ -40,6 +40,8 @@ export interface TandaItem {
   aBajar: number | null
   /** Es un reintento de lo que no se encontró, con otra búsqueda (va a la misma carpeta de la lista). */
   reintento: boolean
+  /** Lo que se eligió a mano («Elegir cuál»): cada tema va derecho a su archivo (core/sockseek/versiones.ts). */
+  eleccion?: true
   /** Es una ronda de la otra vuelta sola (0, 1, 2…): cada una prueba una búsqueda más simple (core/sockseek/otra-vuelta.ts). */
   ronda?: number
   resumen: ResumenLista | null
@@ -54,6 +56,14 @@ export interface TandaItem {
   /** Un disco: cómo salió el intento de la carpeta entera (después se baja tema por tema lo que falta). */
   carpeta?: IntentoCarpeta | null
 }
+
+/**
+ * De qué bajada es cada lista de la tanda: la que se pidió, aunque sea un reintento de ella. Es su identificador
+ * y no su nombre: hay varias «Temas sueltos» por día, y la misma playlist se puede bajar dos veces. Los reintentos de antes del
+ * 30/12/2026 no lo dicen: van con la que tiene su nombre.
+ */
+export const raizDe = (i: TandaItem, items: TandaItem[]): string => i.list.de ?? (i.reintento ? items.find((x) => !x.reintento && mismoNombre(x.list.name, i.list.name))?.id : null) ?? i.id
+const mismoNombre = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 export interface TandaEstado {
   items: TandaItem[]
@@ -85,6 +95,8 @@ export interface EntradaHistorial {
   id: string
   /** La lista de la tanda de la que salió (una misma lista puede bajarse varias veces: "Otra vez"). */
   tandaId: string
+  /** Si salió de otra (un reintento), de cuál (`raizDe`). */
+  de?: string
   lista: string
   reintento: boolean
   inicio: string
@@ -109,17 +121,25 @@ export interface EntradaHistorial {
   problema: string | null
   /** Lo que no llegó (para reintentar con otra búsqueda). */
   /** `motivo`, con `soloFalsa`: por qué no sirvió lo que llegó (lo de antes del 25/12/2026 no lo trae: se reconoce por el detalle). */
-  /** `origen`, si se buscó con otro nombre (la vuelta automática, «Buscar de otra forma»): el tema como se pidió. Sin él contaría dos veces (napia-cuantos.ts). */
-  faltan: { artist: string; title: string; estado: EstadoFalta; detalle: string | null; motivo?: MotivoTrucho; origen?: Busqueda; /** Se lee sin pasar el mouse (quedó otra copia en uso, sin mirar). */ aviso?: string }[]
-  llegaron: { artist: string; title: string; path: string | null; origen?: Busqueda }[]
+  /** `origen`, si se buscó con otro nombre (la vuelta automática, «Buscar de otra forma»): el tema como se pidió. Sin él contaría dos veces (napia-cuantos.ts). `renglones`: de cuáles de la lista salió (como-se-pide.ts; antes del 31/12/2026 no se guardaba). */
+  /** `elegir`: alguien lo tiene, pero no como se pidió: se puede elegir cuál (napia-en-curso.ts, `sePuedeElegir`). */
+  faltan: { artist: string; title: string; estado: EstadoFalta; detalle: string | null; motivo?: MotivoTrucho; elegir?: true; origen?: Busqueda; renglones?: number[]; /** Se lee sin pasar el mouse (quedó otra copia en uso, sin mirar). */ aviso?: string }[]
+  /** `nota`: la de la revisión (las entradas de antes del 31/12/2026 no la tienen). */
+  llegaron: { artist: string; title: string; path: string | null; nota?: string; /** Lo elegiste a mano entre las versiones que había. */ elegido?: true; origen?: Busqueda; renglones?: number[] }[]
+  /** Los que ya estaban en la carpeta de la lista: no son bajados de esta pasada (antes del 31/12/2026 solo se guardaba cuántos). */
+  estaban?: { artist: string; title: string; path: string | null; origen?: Busqueda; renglones?: number[] }[]
+  /** Lo que sacaste de la lista con la X: ni llegó ni falta. */
+  sacados?: (Busqueda & { renglones?: number[] })[]
+  /** La lista como se pidió, en su orden (no va en los reintentos; antes del 31/12/2026 no se guardaba): para armar la playlist después. */
+  pedida?: { artist: string; title: string; album?: string | null; duration?: number | null; renglones?: number[] }[]
   /** Lo que ya estaba en la carpeta y nunca se había avisado (core/sockseek/de-antes.ts). No son bajados de esta pasada; en el total cuentan, una sola vez (napia-cuantos.ts). */
-  deAntes?: { artist: string; title: string; path: string | null; origen?: Busqueda }[]
+  deAntes?: { artist: string; title: string; path: string | null; origen?: Busqueda; renglones?: number[] }[]
   /** Lo `deAntes` llegó en una pasada que se cortó de golpe (se cerró NAPIA o se apagó la PC): se puede decir así. */
   porCorte?: boolean
   /** La anotó una NAPIA que, si se corta antes de avisarle a PAILA, lo avisa al abrirse (core/sockseek/fines.ts, faltaSuFin). Las de antes del 26/12/2026 no lo tienen. */
   conFin?: true
   /** Lo que quedó en la Bandeja para que escuches, con su motivo (las entradas de antes del 26/12/2026 no lo tienen). */
-  paraEscuchar?: { artist: string; title: string; path: string | null; detalle: string | null; origen?: Busqueda; aviso?: string }[]
+  paraEscuchar?: { artist: string; title: string; path: string | null; detalle: string | null; origen?: Busqueda; renglones?: number[]; aviso?: string }[]
 }
 
 export interface Busqueda { artist: string; title: string }
@@ -171,4 +191,14 @@ export interface Variante extends Busqueda {
   etiqueta: string
   /** Qué cambió respecto de la búsqueda de antes, en palabras ("Sin «feat. Snow»"). */
   cambios: string[]
+}
+
+/** Lo que dice el `_index.csv` de una lista que ya se bajó antes. */
+export interface IndexSummary {
+  file: string
+  bajados: number
+  noEncontrados: number
+  pendientes: number
+  /** Archivos .incomplete: quedaron a medio bajar. */
+  aMedias: number
 }

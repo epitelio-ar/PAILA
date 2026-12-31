@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { LibraryStats } from '@paila/shared/tableview'
 import { KINDS, type CollectionKind, type PlaylistNode, type RootInfo } from '@paila/shared/types'
 import { textos } from '@paila/shared/idioma'
-import Anotar from './Anotar'
+import Opinar from './Opinar'
 import { nombreLista } from './App.textos'
 import { useFlechasBarra } from './barraTeclado'
 import { n } from './format'
@@ -155,7 +155,7 @@ export default function Sidebar(p: Props) {
         {arrastrando && <div className={`side-item chica side-soltar${sobre ? ' drop' : ''}`} {...soltable}><Icon name="layers" className="side-ico" /><span className="side-label">{ITEM.get('separar')!.label}</span></div>}
         {item(NAV_HERRAMIENTAS, herramienta === 'herramientas', { clase: 'chica', label: T.todas })}
         {djTools && <><h2 className="side-rotulo">{T.dj}</h2>{[...SOLO_DJ].map((pg) => item(ITEM.get(pg)!, herramienta === pg, { clase: 'chica' }))}</>}
-        <Anotar page={p.page} />
+        <Opinar page={p.page} />
       </nav>
 
       {/* fijo abajo, siempre a la vista */}

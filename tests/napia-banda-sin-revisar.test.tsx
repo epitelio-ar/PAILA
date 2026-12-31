@@ -48,7 +48,7 @@ describe('lo que NAPIA le cuenta a PAILA de la carpeta que baja', () => {
     expect(banda({ ...e, hechos: 14, bajados: 14, sinRevisar: 0 })).toContain('14 de 27 · faltan 13')
     expect(banda({ ...e, hechos: 14, bajados: 14, sinRevisar: 0 })).not.toContain('revisar')
     ponerIdioma('en')
-    expect(banda(e)).toContain('0 of 27 · 14 downloaded, not checked yet · 13 to go')
+    expect(banda(e)).toContain('0 of 27 arrived · 14 downloaded, not checked yet · 13 to go')
   })
 
   it('una NAPIA vieja (no escribe el campo) con esta PAILA: la banda de antes, sin romperse', async () => {

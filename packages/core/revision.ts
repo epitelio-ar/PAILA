@@ -50,7 +50,7 @@ export function leerRevision(db: Db, changes: Changes, organizer: Organizer, pla
     const clave = claveProp(p.fileId, p.tipo)
     const queda = p.dato.kept != null ? (rel.get(p.dato.kept) as { r: string } | undefined)?.r ?? null : null
     grupos[p.tipo === 'papelera' ? 'rep' : 'mov'].push({ clave, id: -p.id, huella: huellaProp(p), fileId: p.fileId, rel: p.rel, campo: p.tipo, antes: p.tipo === 'mover' ? p.rel : queda,
-      despues: p.despues, on: !off.has(clave), ...(p.tipo === 'mover' && lugar.has(p.fileId) ? { hereda: true } : {}), ...elegida(clave), ...(p.error ? { error: p.error } : {}),
+      despues: p.despues, on: !off.has(clave), ...(p.tipo === 'mover' && lugar.has(p.fileId) ? { hereda: true } : {}), ...(queda != null ? { quedaId: p.dato.kept! } : {}), ...elegida(clave), ...(p.error ? { error: p.error } : {}),
       // sin otra copia igual (ninguna queda, o la que queda no es la misma grabación): con «Borrar definitivo» no vuelve (E154)
       ...(p.tipo === 'papelera' && (p.dato.kept == null || !mismaGrabacion(db, p.fileId, p.dato.kept)) ? { sinOtraCopia: true } : {}) })
   }

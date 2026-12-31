@@ -58,7 +58,7 @@ export const T = textos({
     en: "When you apply, your copy goes to PAILA's Trash and the new one takes its place with your tags, cover and name (only the extension changes); it stays in all your playlists. You can undo it from History.",
   },
   nuevos: { es: (k: number) => `${cant(k, 'tema que no tenías llegó', 'temas que no tenías llegaron')}.`, en: (k: number) => `${cant(k, 'track you were missing', 'tracks you were missing')} arrived.` },
-  yaTenes: { es: (k: number) => `${k === 1 ? 'Uno ya lo tenés' : `${k} ya los tenés`} con el mismo nombre: ${k === 1 ? 'está' : 'están'} en la Bandeja, sin tildar.`, en: (k: number) => `You already have ${k === 1 ? 'one' : k} with the same name: ${k === 1 ? "it's" : "they're"} in the Inbox, not ticked.` },
+  yaTenes: { es: (k: number) => (k === 1 ? 'Uno se llama como uno tuyo: está en la Bandeja, sin tildar.' : `${k} se llaman como temas tuyos: están en la Bandeja, sin tildar.`), en: (k: number) => (k === 1 ? "One has the same name as one of yours: it's in the Inbox, not ticked." : `${k} have the same name as tracks of yours: they're in the Inbox, not ticked.`) },
   otrosMas: { es: (k: number) => `… y ${cant(k, 'más', 'más')}, en la Bandeja.`, en: (k: number) => `… and ${cant(k, 'more', 'more')}, in the Inbox.` },
   otros: { es: (k: number) => `${cant(k, 'no sirvió o hay que mirarlo', 'no sirvieron o hay que mirarlos')}`, en: (k: number) => `${cant(k, "didn't qualify or needs a look", "didn't qualify or need a look")}` },
   noSirven: { es: (k: number) => cant(k, 'no mejora el tuyo', 'no mejoran los tuyos'), en: (k: number) => cant(k, "doesn't beat yours", "don't beat yours") },

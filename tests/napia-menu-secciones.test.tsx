@@ -1,4 +1,4 @@
-// NAPIA con barra lateral (rediseño del 14/12, el autor: «mejoraste el menú superficialmente nomás»). Sin reloj ni Electron:
+// NAPIA con el menú arriba, como PAILA (rediseño del 30/12, D254). Sin reloj ni Electron:
 // (1) cada función de antes sigue alcanzable desde alguna sección; (2) el indicador de la bajada está en el marco, en todas;
 // (3) Bajando (15/12, «como antes pero mejor»): cifras que filtran, todos los temas a la vista, y la carpeta entera no los esconde;
 // (4) Compartir en palabras (Poco · Normal · Mucho · A medida); (5) «Buscar de otra forma» trae formas concretas por motivo;
@@ -11,11 +11,12 @@ import type { RunStatus, TandaEstado, TrackProgress } from '@paila/shared/napia'
 import { RONDA_PALABRAS, deLoEscrito, rondaDe } from '@paila/shared/napia'
 import { aFondoDe } from '@paila/core/sockseek/otra-vuelta'
 import { formasDeBuscar } from '@paila/core/sockseek/formas-de-buscar'
-import { SECCIONES, contadorBajando, estadoBajada, seccionInicial, type Seccion } from '../apps/napia/ui/src/secciones'
-import BarraLateral from '../apps/napia/ui/src/BarraLateral'
+import { SECCIONES, detalleBajada, estadoBajada, pastillaBajada, seccionInicial, type Seccion } from '../apps/napia/ui/src/secciones'
+import Arriba from '../apps/napia/ui/src/Arriba'
+import { armarEnlace } from '@paila/core/sockseek/enlace-armar'
 import Temas from '../apps/napia/ui/src/Temas'
 import { NIVELES, nivelDe } from '../apps/napia/ui/src/nivelCompartir'
-import { contar, filtrar, grupoDe, ventana } from '../apps/napia/ui/src/grupos'
+import { contar, enOrden, filtrar, grupoDe } from '../apps/napia/ui/src/grupos'
 import { formato, motivoDe, porMotivo } from '../apps/napia/ui/src/HistorialTanda'
 
 const UI = 'apps/napia/ui/src'
@@ -57,7 +58,7 @@ describe('cada función de antes sigue alcanzable', () => {
     for (const x of ['<DondeSeGuarda', '<CalidadYOpciones', '<Velocidad', 'onClick={onCuenta}', 'alPrender', '<ClaveAcoustid']) expect(ajustes).toContain(x)
     for (const x of ['elegirCompartir', 'dejarDeCompartir', 'ajustarCompartir', '<CompartidoVista']) expect(compartir).toContain(x)
     for (const x of ['<Entrada', '<Bajada', 'yaTenes', 'previous', 'confirmDestino']) expect(bajando).toContain(x)
-    expect(leer('App.tsx')).not.toMatch(/<Paso|Pestanas/) // sin pasos numerados ni pestañas arriba
+    expect(leer('App.tsx')).not.toMatch(/<Paso|Pestanas/) // sin pasos numerados
   })
   it('el menú Ver lleva a cada sección', () => {
     const menu = fs.readFileSync('apps/napia/electron/menu.ts', 'utf8')
@@ -76,22 +77,33 @@ describe('el indicador de la bajada, desde cualquier sección', () => {
   const s = status([pista('A', 'bajado'), pista('B', 'bajando', { percent: 40 }), pista('C', 'espera')])
   s.counts.bajado = 1
   const tanda: TandaEstado = { items: [{ id: 'a', list: lista, estado: 'bajando' } as unknown as TandaEstado['items'][number]], frenada: null }
-  it('estadoBajada y el contador: «1/3» mientras baja; en espera, cuántas listas; al terminar, nada', () => {
+  it('la pastilla: «1 de 3» mientras baja; en espera, cuántas listas; al terminar, nada', () => {
     const e = estadoBajada(tanda, s)
-    expect(e).toMatchObject({ tipo: 'bajando', hechos: 1, total: 3, lista: 'Mi lista', nLista: 1, listas: 1 })
-    expect(contadorBajando(e)).toBe('1/3')
-    expect(contadorBajando(estadoBajada({ items: [{ ...tanda.items[0], estado: 'espera' }, { ...tanda.items[0], id: 'b', estado: 'espera' }], frenada: null }, null))).toBe('2')
+    expect(e).toMatchObject({ tipo: 'bajando', llegaron: 1, total: 3, lista: 'Mi lista', nLista: 1, listas: 1 })
+    expect(pastillaBajada(e)).toBe('1 de 3')
+    expect(pastillaBajada({ tipo: 'termino', bajados: 3, noConseguidos: 0, listas: 1 })).toBeNull()
+    expect(pastillaBajada(estadoBajada({ items: [{ ...tanda.items[0], estado: 'espera' }, { ...tanda.items[0], id: 'b', estado: 'espera' }], frenada: null }, null))).toBe('2 listas')
     expect(estadoBajada({ items: [], frenada: null }, null)).toBeNull()
   })
-  it('la barra lateral lo dibuja en todas las secciones, y App la dibuja fuera de las secciones', () => {
+  it('«llegaron» es una sola cuenta: la del menú y la que lee PAILA; lo que terminó mal y lo que sacaste no suman', () => {
+    const mezcla = status([pista('A', 'bajado'), pista('B', 'yaEstaba'), pista('C', 'noEncontrado'), pista('D', 'fallo'), pista('E', 'bajado', { calidad: { estado: 'trucho' } as TrackProgress['calidad'] }), pista('F', 'cancelado', { sacado: true }), pista('G', 'bajado', { faltaRevisar: true })])
+    expect(pastillaBajada(estadoBajada(tanda, mezcla))).toBe('2 de 6')
+    expect(contar(mezcla.tracks.filter((t) => !t.sacado)).listo).toBe(2)
+    expect(armarEnlace(mezcla, { carpeta: null, fin: null, enEspera: 0, falta: null })).toMatchObject({ bajados: 2, total: 6 })
+  })
+  it('la barra de arriba lo dibuja en todas las secciones, y App la dibuja fuera de las secciones', () => {
     for (const k of SECCIONES.map((x) => x.key) as Seccion[]) {
-      const html = renderToStaticMarkup(<BarraLateral seccion={k} onSeccion={() => {}} onInicio={() => {}} bajada={estadoBajada(tanda, s)} historial={3} compartiendo onAbrirPaila={() => {}} />)
-      expect(html).toContain('data-indicador="bajando"')
-      expect(html).toContain(`data-seccion="${k}" class="napia-sec on"`)
+      const html = renderToStaticMarkup(<Arriba seccion={k} onSeccion={() => {}} onInicio={() => {}} bajada={estadoBajada(tanda, s)} compartiendo onAbrirPaila={() => {}} />)
+      expect(html).toMatch(/data-solapa="bajando"[^>]*>Bajando<span class="solapa-n">1 de 3</)
+      expect(html).toContain(`data-solapa="${k}" class="solapa on"`)
+      expect(html.match(/aria-current="page"/g)).toHaveLength(1)
+      expect(html).toContain('aria-label="Compartiendo"')
     }
+    expect(detalleBajada(estadoBajada(tanda, s))).toBe('Bajando «Mi lista» · llegaron 1 de 3')
     const app = leer('App.tsx')
-    expect(app.indexOf('<BarraLateral')).toBeLessThan(app.indexOf("vista === 'buscar'"))
-    expect(app).toMatch(/bajada=\{estadoBajada\(tanda, status, historial\)\}/)
+    expect(app.indexOf('<Arriba')).toBeLessThan(app.indexOf("vista === 'buscar'"))
+    expect(app).toMatch(/const bajada = estadoBajada\(tanda, status, historial\)/)
+    expect(app).toContain('bajada={bajada}')
   })
   it('abre en Bajando si ya baja o hay algo esperando; si no, en Buscar', () => {
     expect(seccionInicial(true, false)).toBe('bajando')
@@ -105,17 +117,16 @@ describe('Bajando: cifras que filtran y todos los temas a la vista (15/12)', () 
   const ts = [pista('Llegó', 'bajado'), pista('Nadie', 'noEncontrado'), truchoEspera, pista('Bajando', 'bajando', { percent: 10 }), pista('Espera', 'espera'), pista('Falla', 'fallo')]
   it('cada tema va a un grupo; lo trucho que espera otra fuente cuenta con lo que no se consiguió', () => {
     expect(ts.map(grupoDe)).toEqual(['listo', 'falta', 'falta', 'curso', 'espera', 'falta'])
-    expect(contar(ts)).toEqual({ curso: 1, espera: 1, revisar: 0, listo: 1, escuchar: 0, falta: 3 })
+    expect(contar(ts)).toEqual({ elegir: 0, curso: 1, espera: 1, revisar: 0, listo: 1, escuchar: 0, falta: 3 })
     expect(filtrar(ts, 'todos').map((t) => t.title)).toEqual(ts.map((t) => t.title)) // en el orden de la lista
     expect(filtrar(ts, 'falta').map((t) => t.title)).toEqual(['Nadie', 'Trucho', 'Falla'])
   })
-  it('sin desplegables: todos los temas en la lista y las cinco cifras son botones', () => {
+  it('sin desplegables: todos los temas en la lista y cada solapa es un botón con su cuenta', () => {
     const html = renderToStaticMarkup(<Temas status={status(ts)} running accionDe={() => null} onReintentar={() => {}} />)
     for (const x of ['Llegó', 'Nadie', 'Trucho', 'Bajando', 'Espera', 'Falla']) expect(html).toContain(x)
     expect(html).not.toContain('<details')
-    expect(html.match(/<button type="button" class="cifra /g)).toHaveLength(5)
-    expect(html).toMatch(/aria-pressed="true"[^>]*>.*?todos/) // de entrada, Todos
-    expect(html).toContain('Buscar de otra forma') // dos no se consiguieron y ya no se buscan solos
+    expect([...html.matchAll(/class="filtro[^>]*>([^<]*) <b class="num">(\d+)</g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(['Todos 6', 'Bajando 1', 'Llegaron 1', 'Esperan 1', 'No se consiguieron 3'])
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Todos/) // de entrada, Todos
   })
   it('la carpeta entera es un renglón arriba y no esconde los temas; solo dice «disco entero» si es un disco', () => {
     const doce = Array.from({ length: 12 }, (_, i) => pista(`T${i}`, i < 3 ? 'bajado' : 'espera'))
@@ -133,16 +144,17 @@ describe('Bajando: cifras que filtran y todos los temas a la vista (15/12)', () 
     expect(x(con)).toBe(2) // la que espera y la que espera su turno en la cola; ni la que llegó ni la que ya está bajando
     expect(con).not.toContain('Fuera')
     expect(con).toContain('Sacaste un tema de la lista.')
-    expect(con).toMatch(/aria-pressed="true"[^>]*>(?:<[^>]+>)*4</) // Todos cuenta 4: lo sacado no
+    expect(con).toMatch(/Todos <b class="num">4</) // lo sacado no cuenta
     expect(x(renderToStaticMarkup(<Temas status={{ ...status(lista), sacar: false }} running accionDe={() => null} onReintentar={() => {}} onSacar={() => {}} />))).toBe(0)
     expect(x(renderToStaticMarkup(<Temas status={{ ...status(lista), sacar: true }} running={false} accionDe={() => null} onReintentar={() => {}} onSacar={() => {}} />))).toBe(0)
   })
-  it('una lista de 800: se dibuja la parte donde está pasando algo, no las primeras 400', () => {
-    const largo = Array.from({ length: 800 }, (_, i) => pista(`T${i}`, i < 600 ? 'bajado' : i === 650 ? 'bajando' : 'espera'))
-    const v = ventana(largo, 500)
-    expect(v.filas[v.foco].title).toBe('T650')
-    expect(v.desde).toBeGreaterThan(0)
-    expect(ventana(largo.slice(0, 10), 500)).toMatchObject({ desde: 0, foco: -1 })
+  it('«para elegir»: lo tienen, pero no como se pidió; va primero, en su solapa, y no se mezcla con lo que nadie tiene', () => {
+    const elegir = pista('Otra', 'noEncontrado', { motivo: 'NoSuitableFileFound' })
+    expect([grupoDe(elegir), grupoDe(pista('X', 'noEncontrado', { motivo: 'NoMatchingResults' })), grupoDe(pista('X', 'noEncontrado', { motivo: 'NoSearchResults' }))]).toEqual(['elegir', 'elegir', 'falta'])
+    expect(enOrden([...ts, elegir])[0]).toBe(elegir)
+    const html = renderToStaticMarkup(<Temas status={status([...ts, elegir])} running accionDe={() => null} onReintentar={() => {}} />)
+    expect(html).toMatch(/filtro-elegir[^>]*>Para elegir <b class="num">1</)
+    expect(html).toContain('Lo tienen, pero no como lo pediste')
   })
 })
 
@@ -224,20 +236,18 @@ describe('Historial: lo que faltó, agrupado por motivo', () => {
   })
 })
 
-describe('la trama de puntos va solo en la barra izquierda, y nada la deja ver (regla del autor, 14/12 y 27/12)', () => {
+describe('la trama de puntos va solo en el costado izquierdo, y NAPIA no tiene uno (regla del autor, 14/12 y 27/12)', () => {
   const css = leer('napia.css')
   const reglas = css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map((r) => r.trim()).filter(Boolean)
-  it('la barra la recibe del diseño común, sobre su color pleno; NAPIA no la pone en ningún lado', () => {
+  it('NAPIA no la pone en ningún lado', () => {
     expect(reglas.filter((r) => r.includes('var(--trama)'))).toEqual([]) // quién la usa: tests/trama-solo-costado.test.ts
-    expect(reglas.find((r) => r.startsWith('.napia-barra {'))).toContain('--costado: var(--superficie)')
-    expect(reglas.find((r) => r.startsWith('.napia-barra {'))).not.toMatch(/background/)
   })
   it('todo fondo traslúcido se pinta sobre un color pleno (no deja ver los puntos)', () => {
     const malos = reglas.filter((r) => /background:[^;]*(rgba\(|--acento-suave|--elegido)/.test(r) && !/background:[^;]*var\(--superficie/.test(r))
     expect(malos).toEqual([])
   })
   it('lo traslúcido del diseño común está tapado en NAPIA, y lo apagado no se vuelve transparente', () => {
-    for (const x of ['.casilla.on', '.btn.ghost.on', '.pill-accent', '.napia-sec.on', '.sello-mal', '.zona-soltar {']) expect(css).toContain(x)
+    for (const x of ['.casilla.on', '.btn.ghost.on', '.pill-accent', '.sello-mal', '.zona-soltar {']) expect(css).toContain(x)
     expect(css).toMatch(/\[data-app="napia"\] \.btn:disabled \{ opacity: 1;/)
     expect(css).toMatch(/\[data-app="napia"\] \.casilla\.off \{ opacity: 1; \}/)
   })
@@ -248,10 +258,10 @@ describe('la trama de puntos va solo en la barra izquierda, y nada la deja ver (
 import { T as TB } from '../apps/napia/ui/src/Bajada.textos'
 describe('NAPIA: las cifras en singular y plural', () => {
   it('Bajando', () => {
-    expect(TB.noConseguidos(1)).toBe('no se consiguió')
-    expect(TB.noConseguidos(3)).toBe('no se consiguieron')
-    expect(TB.bajados(1)).toBe('bajado')
-    expect(TB.yaEstaban(1)).toBe('ya estaba')
+    expect(TB.llegaron(1, '1', '3')).toBe('Llegó 1 de 3.')
+    expect(TB.llegaron(3, '3', '12')).toBe('Llegaron 3 de 12.')
+    expect(TB.paraBajar('1', 1)).toBe('1 tema para bajar.')
+    expect(TB.bajarCon('12', 12)).toBe('Bajar 12 temas')
   })
 })
 

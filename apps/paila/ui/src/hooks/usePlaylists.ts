@@ -16,6 +16,8 @@ export function usePlaylists(version: number) {
   useEffect(() => { window.paila.playlists().then(setPlNodes) }, [])
   // una playlist que armó el proceso principal (la de lo que pasó de la Bandeja, después del escaneo)
   useEffect(() => window.paila.onPlaylistsChanged(() => { void window.paila.playlists().then(setPlNodes) }), [])
+  // o entró sola a la playlist de una lista lo que llegó por la Bandeja (core/requests-sync.ts): sin esto, la abierta seguía mostrando los de antes
+  useEffect(() => window.paila.onRequestsChanged(() => { void window.paila.playlists().then(setPlNodes) }), [])
   // o una pantalla que la armó por su cuenta (la del disco: «Hacer playlist»)
   useEffect(() => { const f = () => { void window.paila.playlists().then(setPlNodes) }; window.addEventListener('paila:playlists-cambiaron', f); return () => window.removeEventListener('paila:playlists-cambiaron', f) }, [])
   // Los temas de la playlist elegida (las inteligentes se recalculan cuando cambian las reglas o el análisis).

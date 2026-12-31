@@ -1,9 +1,8 @@
 // Lo que se hace con los temas elegidos en Temas, una playlist y un disco, sin salir de ahí: la barra de abajo (BarraElegidos.tsx) con sus
 // botones. «Más» es el mismo menú del clic derecho, para todos los elegidos (MenuTema.tsx).
-import { Boton } from '@paila/diseno'
+import { BarraElegidos, Boton } from '@paila/diseno'
 import { num, textos } from '@paila/shared/idioma'
 import { analizarGrilla, paraAnalizar, tardanza, usePlanGrilla } from './AnalizarGrilla'
-import BarraElegidos from './BarraElegidos'
 import { copiarA, T as TC } from './copiarA'
 import { bytes, minutos } from './format'
 import type { UsoElegidos } from './hooks/useElegidos'

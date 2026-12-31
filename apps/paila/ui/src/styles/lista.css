@@ -45,14 +45,6 @@ input.titulo.lista-nombre.lista-nombre:focus { outline: none; border-bottom: 2px
 /* elegir temas: la casilla ocupa toda su celda (no hay que apuntarle) y se dibuja en el medio */
 .td-elegir, .th-elegir { display: grid; padding: 0; }
 .th-elegir.th-elegir { padding: 0; }
-input.elegir[type="checkbox"] { appearance: none; display: grid; place-items: center; width: 100%; height: 100%; min-height: 30px; margin: 0; border: 0; background: none; box-shadow: none; cursor: pointer; vertical-align: 0; }
-input.elegir::before { content: ''; box-sizing: border-box; width: 19px; height: 19px; border: 2px solid var(--texto-tenue); border-radius: 5px; background: none center / 14px no-repeat; }
-input.elegir:hover::before { border-color: var(--acento); }
-input.elegir:is(:checked, :indeterminate)::before { border-color: var(--acento); background-color: var(--acento); }
-input.elegir:checked::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%231b140f' stroke-width='3'%3E%3Cpath d='M2.5 8.5l3.5 3.5 7.5-8'/%3E%3C/svg%3E"); }
-input.elegir:indeterminate::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='%231b140f' stroke-width='3'%3E%3Cpath d='M3 8h10'/%3E%3C/svg%3E"); }
-.dens-compacta input.elegir { min-height: 0; }
-.dens-compacta input.elegir::before { width: 15px; height: 15px; border-radius: 4px; background-size: 11px; }
 /* con tapas, el play va sobre la tapa al pasar por encima (sin tapas, en el número) */
 .tapa-play { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
 .tapa-play svg { position: absolute; inset: 0; margin: auto; opacity: 0; }
@@ -87,12 +79,6 @@ input.elegir:indeterminate::before { background-image: url("data:image/svg+xml,%
 .fuente-lista > button:is(:hover, :focus-visible) { background: var(--accent-soft); }
 .fuente-lista > p { margin: 6px 10px; }
 
-/* la barra de lo elegido (BarraElegidos.tsx): abajo de la lista, siempre a la vista */
-.barra-elegidos { position: sticky; bottom: 0; z-index: 3; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px 0 12px; padding: 10px 16px; background: var(--superficie-3); border: var(--raya); border-radius: var(--r-lg); box-shadow: var(--sombra-chica); }
-.barra-elegidos-que { flex: 1 1 200px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
-.barra-elegidos-que b { font-size: 17px; }
-.barra-elegidos-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-.barra-elegidos .pl-menu { left: auto; right: 0; }
 
 /* ventana baja: menos aire y título más chico */
 @media (max-height: 640px) { :root:not([data-cabina]) .lista-cab { margin-bottom: var(--sp-2); } :root:not([data-cabina]) .lista-cab :is(h2, .lista-nombre) { font-size: 26px; } :root:not([data-cabina]) .barra-elegidos { margin: 6px 0 8px; padding: 6px 12px; } }

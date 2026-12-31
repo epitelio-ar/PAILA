@@ -10,8 +10,7 @@ import { cuentaCalidad } from '@paila/core/sockseek/control-partes'
 import { resumir } from '@paila/core/sockseek/tanda'
 import { noConseguidosDe } from '@paila/shared/napia-en-curso'
 import { cifrasLista } from '../apps/napia/ui/src/Entrada'
-import { estadoBajada } from '../apps/napia/ui/src/secciones'
-import { Indicador } from '../apps/napia/ui/src/BarraLateral'
+import { detalleBajada, estadoBajada } from '../apps/napia/ui/src/secciones'
 import { FILTRO, contar, sinTerminar } from '../apps/napia/ui/src/grupos'
 import { ResumenCalidad } from '../apps/napia/ui/src/Calidad'
 import { HistorialTanda } from '../apps/napia/ui/src/HistorialTanda'
@@ -37,10 +36,10 @@ describe('«1 para que escuches»', () => {
     expect([sinTerminar(uno), FILTRO.faltan(uno), FILTRO.listos(uno)]).toEqual([false, false, false])
     const st = { tracks: [uno], preparando: false } as unknown as RunStatus
     const pantalla = () => texto(<Temas status={st} running={false} accionDe={() => null} onReintentar={nada} />)
-    expect(pantalla()).toContain('1 para que escuches')
+    expect(pantalla()).toContain('Para que escuches 1')
     expect(pantalla()).toContain('Puede ser otra mezcla: el tuyo mide mono y el nuevo, estéreo. Está en la Bandeja de PAILA para que decidas')
     ponerIdioma('en')
-    expect(pantalla()).toContain('1 for you to listen to')
+    expect(pantalla()).toContain('For you to listen to 1')
     expect(pantalla()).toContain("It's in PAILA's Inbox for you to decide")
   })
   it('en el renglón de la lista y en la barra del costado: nunca «0 bajados» a secas', () => {
@@ -49,7 +48,7 @@ describe('«1 para que escuches»', () => {
     expect(cifrasLista({ ...resumen, bajados: 2 })).toBe('2 bajados, 1 para que escuches')
     const e = estadoBajada({ items: [item] } as unknown as TandaEstado, null)
     expect(e).toMatchObject({ tipo: 'termino', bajados: 0, paraEscuchar: 1 })
-    expect(texto(<Indicador e={e!} onIr={nada} />)).toContain('1 para que escuches')
+    expect(detalleBajada(e)).toContain('1 para que escuches')
     ponerIdioma('en')
     expect(cifrasLista(resumen)).toBe('1 for you to listen to')
   })

@@ -48,10 +48,10 @@
 [data-cabina] .card-n, [data-cabina] .stat-big { font-size: 40px; }
 [data-cabina] .page h4 { font-size: 13px; }
 
-/* La trama de puntos va SOLO acá, en el costado izquierdo de las dos apps; todo lo demás es liso (el autor, 27/12). Es la única regla que
+/* La trama de puntos va SOLO acá, en el costado izquierdo de PAILA (NAPIA no tiene, desde el 30/12); todo lo demás es liso (el autor, 27/12). Es la única regla que
    la usa: tests/trama-solo-costado.test.ts. Va pegada al contenido (`local`) y sobre un color pleno: fija, Chromium redibuja la lista a pedazos
    al desplazarla y los rótulos se desfasan un instante (23/10). */
-[data-estilo="historieta"] :is(.side, .side-scroll), [data-app="napia"] .napia-barra { background: var(--trama), var(--costado, var(--fondo)); background-attachment: local; }
+[data-estilo="historieta"] :is(.side, .side-scroll) { background: var(--trama), var(--costado, var(--fondo)); background-attachment: local; }
 
 /* banda de arriba de cada pantalla: un tono detrás del título, que se desvanece hacia abajo */
 .page { position: relative; isolation: isolate; }

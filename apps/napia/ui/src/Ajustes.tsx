@@ -92,7 +92,7 @@ export default function Ajustes({ info, onInfo, onCuenta, destino, onDestino, op
         <ClaveAcoustid disabled={running} />
       </section>
       <section className="napia-bloque">
-        <h3 className="napia-bloque-titulo">{T.hechoCon}</h3>
+        <h3 className="napia-bloque-titulo">{T.hechoCon}<Info tip={TIP.sockseek} /></h3>
         <p className="small" style={{ margin: '0 0 var(--sp-2)' }}>{T.creditos}</p>
         <div className="row">
           <Boton size="sm" variant="ghost" onClick={() => void window.napia.abrirCredito('sockseek')}>{T.verSockseek}</Boton>

@@ -29,6 +29,8 @@ export interface FilaRevision {
   /** Qué cambia: el campo de tags ('artist', 'title', 'cover'…), 'papelera' o 'mover'. */
   campo: string
   antes: string | null; despues: string | null
+  /** Solo en la papelera: la copia que queda (su ruta va en `antes`); Arreglar muestra su tapa en «Quedan así». */
+  quedaId?: number
   on: boolean
   /** Lo elegiste vos en otra pantalla (no lo armó Ordenar sola): es lo que la barra de arriba cuenta en «Para aplicar». */
   aMano?: boolean

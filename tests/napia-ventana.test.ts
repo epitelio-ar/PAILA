@@ -21,6 +21,7 @@ vi.mock('@paila/shared/appdata', () => ({ asegurarAppData: () => {}, appDataDe: 
 vi.mock('@paila/core/ventana', () => ({ mostrarCuandoEste: () => {} }))
 vi.mock('../apps/napia/electron/ipc', () => ({ registerNapia: () => ({ running: () => true, pausar: async () => { m.hecho.push('pausar') }, cancel: async () => { m.hecho.push('cancel') }, killNow: () => {}, alAbrirVentana: () => { m.hecho.push('alAbrirVentana') }, desdePaila: () => null, ajustes: {} }) }))
 vi.mock('../apps/napia/electron/segundo-plano', () => ({ prepararSegundoPlano: () => ({ get seQueda() { return m.comparte }, alAbrirVentana: () => {}, alCerrarVentana: () => (m.comparte ? 'bandeja' : 'salir'), alArrancarOculta: () => 'bandeja', icono: () => {} }) }))
+vi.mock('../apps/napia/electron/portada', () => ({ registrarPortada: () => {} }))
 vi.mock('../apps/napia/electron/buscar', () => ({ esquemaNapia: () => {}, registerBuscar: () => {}, servirImagenes: () => {} }))
 vi.mock('../apps/napia/electron/creditos', () => ({ registrarCreditos: () => {} }))
 vi.mock('../apps/napia/electron/splash', () => ({ abrirCarga: () => ({ cerrar: () => {}, lista: Promise.resolve() }) }))

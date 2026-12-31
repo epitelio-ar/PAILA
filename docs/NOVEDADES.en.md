@@ -6,6 +6,18 @@ What changed in each version, in a few words. The newest is at the top. PAILA sh
      header (the date stays day/month/year). The title is what the new-version notice shows: up to three short things, separated by commas. Simple points: short sentences that say what changed and what it's for, no jargon
      and no bold. Leave out what changes nothing for the person using PAILA. npm run version:subir checks both. -->
 
+## 1.5.0 · 30/12/2026: a new NAPIA
+
+- NAPIA has its menu at the top and one screen for searching: type what you're missing, bring a list, ask for a whole album or retry what didn't turn up.
+- You choose with checkboxes and download with a button. What you already have in good quality comes unticked.
+- If you misspell an artist, NAPIA shows you the one it looks like, and you can still search for what you typed.
+- If a track is out there but not the way you asked for it, you see which versions there are and choose which one to download.
+- Downloads are shown in a single list, with what arrived, what's missing and what you need to choose.
+- When a list is done, PAILA makes the playlist for you in the same order. You can also do it from NAPIA's History.
+- In the Inbox, a track with the same name as one of yours but a different length arrives unticked, with a note.
+- Tracks with no cover inside show the image from their album's folder.
+- A track's details no longer cut off the quality figure.
+
 ## 1.4.0 · 29/12/2026: Home for listening, Fix in parts and a new Inbox
 
 - Home is for listening: the last thing you played, what arrived, your albums and your playlists.

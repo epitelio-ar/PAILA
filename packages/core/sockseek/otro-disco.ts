@@ -3,11 +3,11 @@
 // entra uno, y el otro se perdía sin aviso. Acá una lista así se parte: en la primera va todo y, detrás, otra con los repetidos de otro
 // disco. El mismo tema del mismo disco sigue siendo uno solo; si de alguno no se sabe el disco, también (no hay cómo decir que es otro),
 // pero ese no cuenta para los demás: antes, uno sin disco en el medio hacía perder al tercero, de un disco que sí se sabe (24/12).
-// Qué es un repetido lo dice args.ts. Tests: tests/napia-otro-disco.test.ts y, con NAPIA entera, napia-cierre.test.ts.
+// Qué es un repetido lo dice filas.ts. Tests: tests/napia-otro-disco.test.ts y, con NAPIA entera, napia-cierre.test.ts.
 import type { NapiaList, NapiaOptions } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
 import { sameSong } from '../listmatch'
-import { comoSePide, repetido } from './args'
+import { comoSePide, repetido } from './filas'
 
 const T = textos({ otro: { es: (n: number) => (n > 1 ? `(otro disco ${n})` : '(otro disco)'), en: (n: number) => (n > 1 ? `(other album ${n})` : '(other album)') } })
 
@@ -27,12 +27,12 @@ export function porDisco(list: NapiaList, o: Pick<NapiaOptions, 'sacarRemaster' 
   list.tracks.forEach((tema, i) => {
     const t = comoSePide(tema, o)
     const suyos = partes.map((p) => (p.vistos.get(repetido.clave(t)) ?? []).filter((s) => repetido(s, t)))
-    let n = suyos.findIndex((ss) => yaEsta(ss, t)) // ya está, de este disco: va con él y args.ts lo saca
+    let n = suyos.findIndex((ss) => yaEsta(ss, t)) // ya está, de este disco: va con él y filas.ts lo saca
     if (n < 0) n = suyos.findIndex((ss) => !ss.length)
     if (n < 0) { n = partes.length; partes.push({ temas: [], vistos: new Map() }) }
     if (n > 0 && o.primeros && i >= o.primeros) return // con «solo los primeros», los de más allá no se piden
     const p = partes[n], k = repetido.clave(t)
-    // antes del que no dice el disco: de los repetidos se pide el primero (args.ts), y así va el que se sabe
+    // antes del que no dice el disco: de los repetidos se pide el primero (filas.ts), y así va el que se sabe
     const sinDisco = t.album?.trim() ? p.temas.findIndex((x) => !x.album?.trim() && repetido(comoSePide(x, o), t)) : -1
     p.temas.splice(sinDisco < 0 ? p.temas.length : sinDisco, 0, tema); p.vistos.set(k, [...(p.vistos.get(k) ?? []), t])
   })

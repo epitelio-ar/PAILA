@@ -4,7 +4,7 @@
 // es el mejor resultado: lo que no está publicado (edits, bootlegs, remixes de DJ) no es un resultado de segunda.
 // La lógica (buscar, marcar lo que tenés, bajar) sigue en BuscarMusica.tsx, que le pasa todo por `v`.
 import { useState, type ReactNode } from 'react'
-import { escritoEsElMejor, literal, type Arriba, type ArtistaHallado, type BuscarApi, type DiscoHallado, type ListaHallada, type PlaylistHallada, type TemaHallado } from '@paila/shared/buscar'
+import { escritoEsElMejor, literal, type Arriba, type ArtistaHallado, type BuscarApi, type DiscoHallado, type ListaHallada, type Marca, type PlaylistHallada, type TemaHallado } from '@paila/shared/buscar'
 import type { Calidad } from '@paila/shared/napia'
 import { plano } from '@paila/shared/tableview'
 import { Boton } from './Boton'
@@ -14,6 +14,7 @@ import { TV as T } from './BuscarVista.textos'
 import { Aviso } from './Caja'
 import { Icon } from './Icono'
 import { Info } from './Info'
+import { rico } from './Rico'
 import { num } from '@paila/shared/idioma'
 
 export interface VistaBuscar {
@@ -23,6 +24,10 @@ export interface VistaBuscar {
   arriba: Arriba | null
   buscado: string
   corregido?: string | null
+  /** Buscar lo escrito sin corregir. */
+  onTalCual: () => void
+  /** Lo que tenés de un tema, con su nota (sin saberlo todavía: null). */
+  tuya: (t: TemaHallado) => { marca: Marca; nota: string | null } | null
   ocupado: boolean
   temas: TemaHallado[]
   versionesOcultas: number
@@ -47,7 +52,8 @@ export interface VistaBuscar {
   nombreSueltos: () => string
   cuantos: number
   onCuantos: (n: number) => void
-  onArtista: (a: ArtistaHallado) => void
+  /** Lo más escuchado de un artista (`cuantos`: si se cambió). */
+  onArtista: (a: ArtistaHallado, cuantos?: number) => void
   onDiscografia?: (a: ArtistaHallado) => void
   onDisco?: (d: DiscoHallado) => void
   onPlaylist: (p: PlaylistHallada) => void
@@ -206,7 +212,7 @@ function vista(v: VistaBuscar, escucha: Escucha) {
   const elegidos = v.temas.filter((t) => v.sueltos.has(v.clave(t)))
   const arriba = (
     <div className="bv-arriba bv-arriba-tarjetas">
-      {v.corregido && <p className="muted small bv-corregido">{T.mostrando(v.corregido)}</p>}
+      {v.corregido && <p className="muted small bv-corregido">{rico(T.mostrando(v.corregido))} <button type="button" className="link" disabled={v.ocupado} onClick={v.onTalCual}>{T.talCualAsi(v.buscado)}</button></p>}
       {a.tipo !== 'literal' && <Mejor v={v} a={a} lado={88} escucha={escucha} />}
       {!escritoEsElMejor(a, v.buscado) && <Escrito key={v.buscado} v={v} primero={a.tipo === 'literal'} lado={a.tipo === 'literal' ? 88 : 44} />}
       {v.aviso('arriba')}

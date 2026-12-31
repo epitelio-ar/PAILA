@@ -1,0 +1,51 @@
+/* Buscar (NAPIA): la caja grande y, con la caja vacía, la portada (Portada.tsx) y las puertas abiertas (TraerLista.tsx, UnDisco.tsx). */
+.napia .titulo { margin: 0; font-size: 24px; }
+.napia h1.titulo { font-size: 42px; }
+[data-estilo="historieta"] .napia h2.titulo { text-shadow: 2px 2px 0 var(--tinta); }
+
+.con-portada { gap: var(--sp-3); padding-top: var(--sp-2); }
+.con-portada .buscar-caja { gap: var(--sp-2); padding: 5px 8px 5px 24px; border: var(--raya); border-radius: var(--r-pill); background: var(--fondo); box-shadow: var(--sombra-dura, none); }
+.con-portada .buscar-caja:focus-within { border-color: var(--acento); }
+.buscar.con-portada .buscar-caja input[type="search"] { height: 46px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none; font-size: 18px; }
+.buscar-boton.btn { height: 44px; padding: 0 24px; border-radius: var(--r-pill); font-size: var(--fs-marco); }
+.con-portada .buscar-ocupado { position: static; padding-right: var(--sp-3); }
+
+.portada { display: flex; flex-direction: column; gap: var(--sp-3); }
+.portada > .titulo { margin-top: var(--sp-3); }
+.portada-bajada { display: flex; align-items: center; gap: 18px; padding: 14px 20px 14px 18px; border: var(--raya); border-radius: var(--r-lg); background: var(--superficie); box-shadow: var(--sombra-dura, none); }
+.portada-bajada-que { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-marco-chica); }
+.portada-bajada .bar { flex: 0 1 300px; }
+.portada-bajada .link { font-size: var(--fs-marco-chica); }
+
+.puertas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.puerta { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; min-height: 158px; padding: 18px; border: var(--raya); border-radius: var(--r-lg); background: var(--superficie); box-shadow: var(--sombra-dura, none); color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.puerta:hover:not(:disabled), .puerta:focus-visible { border-color: var(--acento); }
+.puerta:disabled { cursor: default; }
+.puerta:disabled .puerta-dibujo { opacity: .4; }
+.puerta b { margin: 14px 0 2px; font-size: var(--fs-solapa); line-height: 1.25; }
+.puerta .muted { font-size: var(--fs-marco-chica); line-height: 1.4; }
+.puerta-dibujo { display: flex; align-items: center; gap: 8px; height: 42px; color: var(--acento); }
+.puerta-pregunta { font: 400 30px/1 var(--font-titulo); }
+.puerta-flecha { position: relative; width: 17px; height: 4px; background: currentColor; }
+.puerta-flecha::after { content: ''; position: absolute; right: -3px; top: -4px; border: 6px solid transparent; border-right: 0; border-left: 8px solid currentColor; }
+
+/* las tapas de lo que llegó: un solo renglón, las que entren */
+.portada-tapas { display: grid; grid-template-columns: repeat(auto-fill, 112px); grid-template-rows: auto; grid-auto-rows: 0; gap: 0 14px; justify-content: space-between; overflow: hidden; padding: 0 4px 4px 0; }
+.portada-tapas button { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: var(--texto); font: inherit; font-size: var(--fs-marco-chica); text-align: left; cursor: pointer; overflow: hidden; }
+.portada-tapas button b { max-width: 100%; }
+.portada-tapas button:hover b { color: var(--acento); }
+[data-estilo="historieta"] .napia .tapa { border: 2.5px solid var(--tinta); box-sizing: border-box; border-radius: 7px; }
+
+.puerta-abierta { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding-top: var(--sp-2); }
+.puerta-abierta > :is(.traer-lista, .un-disco) { width: 100%; }
+.traer-lista { display: flex; flex-direction: column; gap: var(--sp-3); }
+
+@media (max-width: 1000px), (max-height: 640px) {
+  .napia h1.titulo { font-size: 32px; }
+  .puerta { min-height: 0; padding: 12px 14px; }
+  .puerta b { margin-top: 8px; font-size: var(--fs-marco); }
+  .puerta-dibujo { height: 30px; }
+  .portada > .titulo { margin-top: var(--sp-1); }
+}
+@media (max-width: 860px) { .puertas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+[data-estilo="historieta"] .portada-bajada .bar { height: 11px; border: 2px solid var(--tinta); border-radius: 6px; background: var(--fondo); }

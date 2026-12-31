@@ -58,10 +58,10 @@ describe('el problema de la lista, con nombre', () => {
 })
 
 describe('Temas: una cifra en 0 al terminar no deja «Nada para mostrar»', () => {
-  it('terminada la lista, la cifra elegida que quedó en 0 vuelve a «todos»; tocar una cifra en 0 muestra todos', () => {
+  it('terminada la lista, la cifra elegida que quedó en 0 vuelve a «todos»; una cifra en 0 no se toca', () => {
     const src = fs.readFileSync('apps/napia/ui/src/Temas.tsx', 'utf8')
-    expect(src).toMatch(/const vacia = elegido !== 'todos' && c\[elegido\] === 0 && !running/)
-    expect(src).toMatch(/onClick=\{\(\) => setFiltro\(filtro === k \|\| !valor \? 'todos' : k\)\}/)
+    expect(src).toMatch(/elegido !== 'todos' && c\[elegido\] === 0 \? 'todos' : elegido/)
+    expect(src).toMatch(/disabled=\{k !== 'todos' && !cuantos\}/)
   })
 })
 
@@ -73,7 +73,6 @@ describe('los nombres no se cortan con «…» en un renglón', () => {
     // en la hoja que cargan las dos: en base.css solo la veía NAPIA, y en PAILA un nombre de tres renglones tapaba la fila de abajo (27/12)
     expect(leer('packages/diseno/componentes.css')).toMatch(/\.dos-renglones \{[^}]*-webkit-line-clamp: var\(--renglones, 2\)/)
     expect(leer('packages/diseno/componentes.css')).toMatch(/\.bv-cosa \{ --renglones: 3;/)
-    expect(leer('apps/napia/ui/src/napia.css')).toMatch(/\.napia-indicador \{ all: unset; --renglones: 3;/)
   })
   it.each([
     ['packages/diseno/src/BuscarVista.tsx', /<b className="dos-renglones">\{nombre\}<\/b>/],
@@ -81,16 +80,10 @@ describe('los nombres no se cortan con «…» en un renglón', () => {
     ['packages/diseno/src/BuscarDiscos.tsx', /<b className="dos-renglones">\{d\.titulo\}<\/b>/],
     ['apps/napia/ui/src/Entrada.tsx', /<b className="dos-renglones"[^>]*>\{it\.list\.name\}<\/b>/],
     ['apps/napia/ui/src/HistorialTanda.tsx', /<b className="hist-nombre dos-renglones"/],
-    ['apps/napia/ui/src/BarraLateral.tsx', /className="muted small dos-renglones">«\{e\.lista\}»/],
   ])('%s', (f, re) => { expect(leer(f)).toMatch(re) })
   it('el permiso de Windows, arriba, es un renglón y el porqué se despliega', () => {
     const src = leer('apps/napia/ui/src/Firewall.tsx')
     expect(src).toMatch(/className="firewall firewall-arriba"/)
     expect(src).toMatch(/\{abierto && <>\{porQue\}\{queHace\}<\/>\}/)
-  })
-  it('terminada la tanda, el festejo es el resumen: no queda abajo el detalle de la última lista; «Buscar de otra forma» una sola vez', () => {
-    const src = leer('apps/napia/ui/src/Bajada.tsx')
-    expect(src).toMatch(/\{shown && c && !tandaTermino && \(/)
-    expect(src).not.toMatch(/otraBusqueda\b/)
   })
 })

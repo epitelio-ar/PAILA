@@ -30,6 +30,8 @@ const T = textos({
   abrirCarpeta: { es: 'Abrir la carpeta', en: 'Open folder' },
   pasar: { es: 'Pasar a tu música', en: 'Move to your music' },
   pasarTip: { es: 'Abre la Bandeja de PAILA con lo que llegó a esta carpeta: desde ahí lo revisás y lo pasás a tu música', en: "Opens PAILA's Inbox with what arrived in this folder: from there you check it and move it to your music" },
+  armar: { es: 'Armar la playlist', en: 'Make the playlist' },
+  armarTip: { es: 'La arma en PAILA con todo lo que llegó. Antes te muestra cómo queda.', en: "Makes it in PAILA with everything that arrived. It shows you how it looks first." },
   seguir: { es: 'Seguir', en: 'Continue' },
   seguirTip: { es: 'Retoma la lista donde quedó: lo que ya llegó no se baja de nuevo.', en: "Picks the list up where it stopped: what already arrived isn't downloaded again." },
   rastro: { es: 'Dónde quedó', en: 'Where it ended up' },
@@ -86,6 +88,8 @@ interface Props {
   onReintentar: (p: ParaReintentar) => void
   onSeguir: (tandaId: string) => void
   onVerRastro: (id: string) => void
+  /** Pide su playlist (sin nada: es de otra entrada, o no hay con qué). */
+  onArmar?: () => void
 }
 
 const tiene = (busca: string, t: { artist: string; title: string }) => !busca || `${t.artist} ${t.title}`.toLowerCase().includes(busca)
@@ -117,6 +121,7 @@ export function HistorialTanda({ e, abierta, filtro, busca, seguir, pendientes, 
         <div className="row hist-acciones">
           {e.carpeta && <Boton size="sm" variant="ghost" onClick={() => window.napia.openFolder(e.carpeta!)} title={e.carpeta}>{T.abrirCarpeta}</Boton>}
           {e.carpeta && (bajados > 0 || nEscuchar > 0) && <Boton size="sm" onClick={() => p.onVerEnPaila(e.carpeta!)} title={T.pasarTip}>{T.pasar}</Boton>}
+          {p.onArmar && <Boton size="sm" variant="ghost" onClick={p.onArmar} title={T.armarTip}>{T.armar}</Boton>}
           {seguir && e.tandaId && <Boton size="sm" onClick={() => p.onSeguir(e.tandaId)} title={T.seguirTip}>{T.seguir}</Boton>}
           {e.llegaron.some((t) => t.path) && <Boton size="sm" variant="ghost" onClick={() => p.onVerRastro(e.id)} title={T.rastroTip}>{T.rastro}</Boton>}
           <button className="link push-right muted small" onClick={async () => p.onCambio(await window.napia.sacarDelHistorial(e.id))} title={T.sacarTip}>{T.sacar}</button>
@@ -142,7 +147,7 @@ export function HistorialTanda({ e, abierta, filtro, busca, seguir, pendientes, 
         {porMotivo(faltan).map((g) => (
           <details key={g.motivo} className="hist-motivo">
             <summary><b className="hist-mal">{T[g.motivo](g.temas.length)}</b>
-              <Boton size="sm" variant="ghost" title={T.buscarEstosTip} onClick={(x) => { x.preventDefault(); p.onReintentar({ nombre: e.lista, faltan: g.temas }) }}>{T.buscarEstos}</Boton></summary>
+              <Boton size="sm" variant="ghost" title={T.buscarEstosTip} onClick={(x) => { x.preventDefault(); p.onReintentar({ nombre: e.lista, de: e.de ?? e.tandaId, faltan: g.temas }) }}>{T.buscarEstos}</Boton></summary>
             <ul className="hist-temas">
               {g.temas.slice(0, MAX).map((t, i) => <li key={i} title={t.detalle ?? undefined}><span className="dos-renglones">{t.title}</span><span className="muted dos-renglones">{t.artist}</span><span /></li>)}
               {g.temas.length > MAX && <li className="muted small">{T.ymas(n(g.temas.length - MAX))}</li>}

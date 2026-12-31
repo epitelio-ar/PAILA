@@ -1,4 +1,4 @@
-// La trama de puntos va solo en el costado izquierdo de PAILA y de NAPIA; el resto es liso (el autor, 27/12, con el paso 1 y sus datos).
+// La trama de puntos va solo en el costado izquierdo de PAILA (NAPIA ya no tiene uno: D254); el resto es liso (el autor, 27/12, con el paso 1 y sus datos).
 // Una sola regla la usa (packages/diseno/identidad.css): ninguna pantalla la pone ni la saca por su cuenta. Los puntos adentro de la cera del
 // termómetro son un dibujo, no un fondo.
 import fs from 'node:fs'
@@ -17,8 +17,8 @@ const codigo = ['packages', 'apps/paila', 'apps/napia'].flatMap((d) => archivos(
 const reglas = (que: RegExp) => codigo.flatMap(({ f, texto }) => texto.split('}').filter((r) => que.test(r)).map((r) => `${f} › ${r.split('{')[0].trim()}`))
 
 describe('la trama de puntos', () => {
-  it('la usa una sola regla: el costado de las dos apps', () => {
-    expect(reglas(/var\(--trama\b/)).toEqual(['packages/diseno/identidad.css › [data-estilo="historieta"] :is(.side, .side-scroll), [data-app="napia"] .napia-barra'])
+  it('la usa una sola regla: el costado de PAILA', () => {
+    expect(reglas(/var\(--trama\b/)).toEqual(['packages/diseno/identidad.css › [data-estilo="historieta"] :is(.side, .side-scroll)'])
   })
   it('nadie dibuja otra a mano: puntos repetidos hay solo en su definición y en la cera del termómetro', () => {
     expect(reglas(/radial-gradient\(circle at [\d.]+px/).sort()).toEqual([

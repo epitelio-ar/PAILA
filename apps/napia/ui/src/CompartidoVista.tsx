@@ -8,7 +8,6 @@ import { cant, fechaHora, textos } from '@paila/shared/idioma'
 const T = textos({
   actualizar: { es: 'Actualizar', en: 'Refresh' },
   carpetas: { es: 'Carpetas que compartís', en: 'Folders you share' },
-  ninguna: { es: 'Ninguna: no compartís nada.', en: 'None: you are not sharing anything.' },
   temas: { es: (x: number | null) => (x == null ? 'contando…' : cant(x, 'tema', 'temas')), en: (x: number | null) => (x == null ? 'counting…' : cant(x, 'track', 'tracks')) },
   ahora: { es: 'Se están bajando de vos ahora', en: 'Being downloaded from you now' },
   ahoraTip: {

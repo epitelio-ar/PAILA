@@ -37,6 +37,7 @@ const SIN_TEMA_FICHA: Record<string, string> = {
   'Inspector.tsx': 'el modo avanzado: abre la ficha grande con su propio botón (onOpen)',
   'MultiEdit.tsx': 'la edición de varios temas elegidos en la biblioteca',
   'OrdenarArbol.tsx': 'el árbol de carpetas de cómo va a quedar',
+  'PlaylistDeNapia.tsx': 'la pregunta antes de armar la playlist de NAPIA: cada tema se abre desde la playlist, ya armada',
   'Playlists.tsx': 'playlists (soltar temas en una)',
   'PlaylistsPage.tsx': 'playlists (soltar temas en una)',
   'NadaSuena.tsx': 'playlists y discos para escuchar, no temas sueltos',

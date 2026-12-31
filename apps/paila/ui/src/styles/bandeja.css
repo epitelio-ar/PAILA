@@ -60,6 +60,9 @@
 
 .box-row.bj-elegido { grid-template-columns: minmax(0, 1fr) auto 100px; cursor: default; }
 .box-row.bj-elegido .pill { justify-self: end; }
+.playlist-napia .box-row { grid-template-columns: 26px 18px minmax(0, 1fr); cursor: pointer; }
+.playlist-napia .pn-cuenta { margin: var(--sp-2) 0 var(--sp-3); }
+.playlist-napia .pn-falta b { font-weight: 400; color: var(--muted); }
 .bj-volver { position: relative; z-index: 21; display: inline-flex; align-items: center; gap: 4px; margin-bottom: var(--sp-2); }
 /* la sombra tapa el margen de la página: sin eso las filas asoman por arriba */
 .bj-fija { position: sticky; top: 0; z-index: 20; padding: 4px 0; background: var(--bg); box-shadow: 0 -24px 0 var(--bg); }

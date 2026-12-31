@@ -10,6 +10,7 @@ import { Aviso, Boton, Icon, Nota } from '@paila/diseno'
 import { T } from './Arreglar.textos'
 import { pedirTapas } from './albumsPestana'
 import { decir, dicho, useDicho } from './arreglarDicho'
+import { useConTapa } from './arreglarTapas'
 import { discosDe, temasDe } from './arreglarEspera'
 import { Propuesta, PropuestaVacia } from './ArreglarPropuesta'
 import ComoEsta from './ComoEsta'
@@ -65,8 +66,9 @@ export default function Arreglar({ stats, scan, onGo, onStaged, onProblem, onRev
   const llego = p ? cuantosDe(p, 'llego') : 0
   const llegoAparte = p && !p.sinForma ? p.partes.llego.esperan + p.partes.llego.decidir + (p.enDiscos.llego ?? 0) : 0
   const c = cera(stats), danados = stats.music.problems.damaged?.count ?? 0, tapas = estado?.grupos.tapas, sinRevisar = tapas?.aparte ?? 0, paraPoner = (tapas?.n ?? 0) - sinRevisar
-  // dos tapas de verdad para los dibujos: las de lo primero que haya en la lista
-  const ids = p ? [...new Set([...p.partes.llego.filas, ...p.partes.nombres.filas, ...p.partes.carpetas.filas].map((f) => f.fileId))] : []
+  // dos tapas de verdad para los dibujos: las de lo primero de la lista que tenga
+  const conDibujo = p ? [...new Set([...p.partes.repetidos.filas.map((f) => f.quedaId ?? f.fileId), ...[...p.partes.llego.filas, ...p.partes.nombres.filas, ...p.partes.carpetas.filas].map((f) => f.fileId)])] : []
+  const ids = useConTapa(conDibujo.map((id) => ({ tapas: [id] })), 2).map((x) => x.tapa)
   const tapa = (i: number, clase = '') => <Tapa id={ids[i] ?? null} name="" className={`arr-tapa ${clase}`} disco />
   const DIBUJO: Record<Exclude<ParteArreglar, 'llego'>, ReactNode> = {
     repetidos: <>{tapa(0)}{tapa(0, 'encima')}</>,

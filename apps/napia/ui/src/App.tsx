@@ -1,6 +1,5 @@
-// La pantalla de NAPIA (rediseño del 14/12, el autor: «mejoraste el menú superficialmente nomás»): una barra lateral fija con cinco
-// secciones (secciones.ts) y, abajo de ella, lo que está pasando con la bajada (se ve desde cualquier sección); a la derecha, la
-// sección elegida: Buscar (el buscador y las otras formas de traer una lista), Bajando (la tanda y su avance), Historial,
+// La pantalla de NAPIA (rediseño del 30/12, D254): el menú arriba (Arriba.tsx, secciones.ts), con lo que está pasando con la bajada a
+// la vista desde cualquier sección; abajo, la sección elegida: Buscar (el buscador y las otras formas de traer una lista), Bajando (la tanda y su avance), Historial,
 // Compartir y Ajustes. Arriba de la sección, solo si hay un problema, lo que falta para usar sockseek y el permiso de Windows (el
 // firewall, que se mira apenas aparece sockseek). La tanda vive en el proceso principal: sigue aunque la pantalla se recargue.
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -8,26 +7,36 @@ import type { Destino, EntradaHistorial, EstadoCompartir, FirewallDiag, NapiaOpt
 import Preparar from './Preparar'
 import Firewall from './Firewall'
 import { firewallMal } from '@paila/shared/firewall'
-import BarraLateral from './BarraLateral'
+import Arriba from './Arriba'
 import Buscar from './Buscar'
 import Bajando from './Bajando'
 import Historial from './Historial'
 import { Compartir } from './Compartir'
 import Ajustes from './Ajustes'
-import Anotar from './Anotar'
-import { mirarUso } from '@paila/diseno'
+import Opinar from './Opinar'
+import { mirarUso, nombreSueltos } from '@paila/diseno'
+import { temasPedidos } from '@paila/shared/napia-playlist'
+import type { ListaQuedo } from '@paila/shared/napia-quedo'
 import Cuenta from './Cuenta'
 import VersionNueva from './VersionNueva'
 import { AvisosDeDatos } from './AvisosDeDatos'
 import type { AccionMenu } from '@paila/shared/napia-cuenta'
 import Reintentar, { type ParaReintentar } from './Reintentar'
+import type { Filtro } from './HistorialTanda'
+import PieElegidos from './PieElegidos'
+import { partesParaBajar, sumarPartes, useLoElegido } from './loElegido'
+import { tapaDeLaBajada } from './tapas'
 import { estadoBajada, hayQueReleerHistorial, seccionInicial, type Seccion } from './secciones'
 import { textos } from '@paila/shared/idioma'
 
 const T = textos({
+  elegidos: { es: 'Elegidos en Buscar', en: 'Picked in Search' },
+  noEntraron: { es: (l: string) => `No se pudo sumar ${l} a la bajada. Sigue elegido: probá de nuevo.`, en: (l: string) => `${l} couldn't be added to the download. It's still picked: try again.` },
   yaAbierto: { es: 'PAILA ya está abierto: mirá su Bandeja.', en: "PAILA is already open: check its Inbox." },
   noEsta: { es: 'No encontramos PAILA en esta compu.', en: "We couldn't find PAILA on this computer." },
   abriendo: { es: 'Abriendo PAILA…', en: 'Opening PAILA…' },
+  abriendoPlaylist: { es: 'Abriendo PAILA: ahí ves cómo queda y la armás.', en: 'Opening PAILA: see how it looks there and make it.' },
+  playlistEspera: { es: 'No se pudo abrir PAILA. El pedido queda: te pregunta cuando la abras.', en: "PAILA couldn't be opened. The request stays: it asks when you open it." },
   abriendoBandeja: { es: 'Abriendo la Bandeja de PAILA…', en: "Opening PAILA's Inbox…" },
 })
 
@@ -61,6 +70,8 @@ export default function App() {
 
   // el logo lleva al inicio: Buscar, arriba de todo, con el cursor en el buscador
   const principal = useRef<HTMLElement>(null)
+  // «Lo que no apareció» (Buscar) abre el Historial en «No conseguidos»; por el menú, entero
+  const [historialDe, setHistorialDe] = useState<Filtro>('todo')
   const irA = (s: Seccion) => { setVista(s); setTimeout(() => principal.current?.scrollTo({ top: 0 }), 0) }
   const irAlInicio = () => {
     setVista('buscar'); setCuenta(false); setReintentar(null)
@@ -112,6 +123,7 @@ export default function App() {
   }, [])
   const avisar = (texto: string) => { setPaila(texto); setTimeout(() => setPaila(null), 5000) }
   const openPaila = async () => { const r = await window.napia.openPaila(); avisar(r === 'yaAbierto' ? T.yaAbierto : r === 'noEsta' ? T.noEsta : T.abriendo) }
+  const armarPlaylist = async (q: ListaQuedo) => { const r = await window.napia.armarPlaylist(q.nombre, temasPedidos(q), q.id, q.sinOrden); avisar(r === 'noEsta' ? T.playlistEspera : T.abriendoPlaylist) }
   const verEnPaila = async (folder: string) => { const r = await window.napia.verEnPaila(folder); avisar(r === 'noEsta' ? T.noEsta : T.abriendoBandeja) }
   // historial: «Dónde quedó» (PAILA, Sonido) y «Seguir» una lista que quedó sin terminar
   const verRastro = async (id: string) => { const r = await window.napia.verEnPaila('', undefined, id); avisar(r === 'noEsta' ? T.noEsta : T.abriendo) }
@@ -133,30 +145,59 @@ export default function App() {
     irA('bajando')
   }
 
+  // lo elegido en Buscar: a la tanda, y arranca; la pantalla de la bajada ya está mientras tanto. Si falta algo para bajar, se pregunta ahí
+  // arrancar la tanda: `arrancando` es el rato entre el toque y que sockseek contesta (la pantalla ya muestra la bajada)
+  const [arrancando, setArrancando] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const arrancar = async () => {
+    setError(null); setArrancando(true)
+    try { setStatus(await window.napia.start()) } catch (e) { setError((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) }
+    setArrancando(false); refresh()
+  }
+  /** Volver a bajar lo de la tanda (lo ya bajado se saltea). */
+  const deNuevo = async (ids: string[]) => { for (const id of ids) setTanda(await window.napia.deNuevoEnTanda(id)); await arrancar() }
+  const elegido = useLoElegido()
+  const sumando = useRef(false), [noEntro, setNoEntro] = useState<string | null>(null)
+  useEffect(() => { if (!elegido.x.temas.size && !elegido.x.listas.size) setNoEntro(null) }, [elegido.x])
+  const bajarElegidos = async () => {
+    if (sumando.current) return
+    sumando.current = true; setNoEntro(null); irA('bajando')
+    const partes = partesParaBajar(elegido.x, nombreSueltos(), T.elegidos, options?.saltearTenes !== false)
+    const fallaron = await sumarPartes(partes, async (l) => setTanda(await window.napia.sumarATanda(l)), elegido.soltarParte)
+    sumando.current = false
+    if (fallaron.length) { setNoEntro(T.noEntraron(fallaron.map((n) => `«${n}»`).join(', '))); irA('buscar') }
+    if (fallaron.length < partes.length && ready && destino?.confirmado) await arrancar()
+  }
+
+  const bajada = estadoBajada(tanda, status, historial)
+
   return (
     <div className="napia">
-      <BarraLateral seccion={vista} onSeccion={irA} onInicio={irAlInicio} bajada={estadoBajada(tanda, status, historial)} historial={historial.length}
-        compartiendo={!!compartir?.carpeta && compartir.existe && compartir.conectada !== false} onAbrirPaila={openPaila}
-        pie={<>{paila && <span className="muted small">{paila}</span>}{anotar && <Anotar vista={vista} />}</>} />
+      <Arriba seccion={vista} onSeccion={(s) => { setHistorialDe('todo'); irA(s) }} onInicio={irAlInicio} bajada={bajada}
+        compartiendo={!!compartir?.carpeta && compartir.existe && compartir.conectada !== false} onAbrirPaila={openPaila}>
+        {paila && <span className="muted small" role="status">{paila}</span>}{anotar && <Opinar vista={vista} />}
+      </Arriba>
       <main ref={principal} className="napia-main" data-vista={vista}>
         <VersionNueva />
         <AvisosDeDatos datos={tanda.datos} />
         {/* lo que falta para poder bajar va arriba de la sección, solo si falta algo */}
         <Preparar info={info} onChange={setInfo} />
         {firewall && exe && (firewallMal(firewall) || arreglado) && <Firewall firewall={firewall} onCambio={onFirewall} />}
-        {vista === 'buscar' && <Buscar tanda={tanda} onTanda={setTanda} onBajando={() => irA('bajando')} inicial={buscarCon} />}
+        {vista === 'buscar' && <Buscar tanda={tanda} onTanda={setTanda} elegido={elegido} onBajando={() => irA('bajando')} inicial={buscarCon} bajada={bajada} tapa={tapaDeLaBajada(tanda, status)} historial={historial}
+          onFaltan={() => { setHistorialDe('faltan'); irA('historial') }} onVerRastro={verRastro} onSuenanMal={async () => avisar(await window.napia.verSuenanMal() === 'noEsta' ? T.noEsta : T.abriendo)} />}
         {vista === 'bajando' && (
           <Bajando tanda={tanda} onTanda={setTanda} options={options} onDestino={setDestino} onIr={irA}
-            ready={ready} info={info} status={status} onStatus={setStatus} onOpenPaila={openPaila} onVerEnPaila={verEnPaila} onRefresh={refresh} puerto={puerto} onProbarPuerto={probarPuerto} onFirewall={onFirewall} destino={destino}
-            onReintentar={setReintentar} historial={historial} onHistorial={() => irA('historial')} onCuenta={() => setCuenta(true)} />
+            ready={ready} info={info} status={status} onStatus={setStatus} onBajar={arrancar} onDeNuevo={deNuevo} arrancando={arrancando} error={error} onOpenPaila={openPaila} onVerEnPaila={verEnPaila} onArmar={armarPlaylist} puerto={puerto} onProbarPuerto={probarPuerto} onFirewall={onFirewall} destino={destino}
+            onReintentar={setReintentar} historial={historial} onCuenta={() => setCuenta(true)} />
         )}
-        {vista === 'historial' && <Historial items={historial} onCambio={setHistorial} onVerEnPaila={verEnPaila} onReintentar={setReintentar} tanda={tanda} running={running} onSeguir={seguir} onVerRastro={verRastro} />}
+        {vista === 'historial' && <Historial key={historialDe} de={historialDe} items={historial} onArmar={armarPlaylist} onCambio={setHistorial} onVerEnPaila={verEnPaila} onReintentar={setReintentar} tanda={tanda} running={running} onSeguir={seguir} onVerRastro={verRastro} />}
         {vista === 'compartir' && <Compartir bajando={running} onCambio={setCompartir} />}
         {vista === 'ajustes' && (
           <Ajustes info={info} onInfo={setInfo} onCuenta={() => setCuenta(true)} destino={destino} onDestino={setDestino}
             options={options} onOptions={cambiarOpciones} compartir={compartir} onCompartir={setCompartir} onIr={irA} running={running} />
         )}
       </main>
+      {vista === 'buscar' && <PieElegidos elegido={elegido} destino={destino} options={options} error={noEntro} onAjustes={() => irA('ajustes')} onBajar={() => void bajarElegidos()} />}
       {cuenta && info && <Cuenta info={info} running={running} onChange={setInfo} onClose={() => setCuenta(false)} />}
       {reintentar && <Reintentar para={reintentar} running={running} onClose={() => setReintentar(null)}
         onListo={(t) => { setTanda(t); setReintentar(null); irA('bajando') }}

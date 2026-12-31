@@ -7,11 +7,10 @@ import type { Track } from '@paila/shared/types'
 import { tapasDeArtista, type Pagina, type PedidoPagina } from '@paila/shared/discos'
 import type { Disco } from '@paila/shared/pagina-disco'
 import { display, formatoYKbps } from '@paila/shared/trackinfo'
-import { alDobleClic, Boton, Cargando, Icon, Nota } from '@paila/diseno'
+import { alDobleClic, Boton, Cargando, CasillaElegir, Icon, Nota } from '@paila/diseno'
 import { T } from './PaginaDisco.textos'
 import { T as TT } from './TrackTable.textos'
 import BarraTemas from './BarraTemas'
-import Casilla from './Casilla'
 import { useElegidosEn, type UsoElegidos } from './hooks/useElegidos'
 import type { UsoSeleccion } from './hooks/useSelection'
 import { pedirTapas } from './albumsPestana'
@@ -98,7 +97,7 @@ function Temas({ temas, sonando, elegidos, elegir, artista, numero, cdNuevo, con
   return (
     <div className={`pd-lista${djTools ? ' con-dj' : ''}`}>
       <div className="pd-tema pd-titulos">
-        <Casilla si={elegidos.todos} algunos={elegidos.algunos} nombre={elegidos.todos ? TT.soltarTodos : TT.elegirTodos} onTocar={elegidos.tocarTodos} /><span /><span>{TEMA.label}</span>{cols.map((k) => <span key={k} title={columna(k).help}>{columna(k).label}</span>)}
+        <CasillaElegir si={elegidos.todos} algunos={elegidos.algunos} nombre={elegidos.todos ? TT.soltarTodos : TT.elegirTodos} onTocar={elegidos.tocarTodos} /><span /><span>{TEMA.label}</span>{cols.map((k) => <span key={k} title={columna(k).help}>{columna(k).label}</span>)}
         <span className="der">{T.dura}</span><span title={columna('format').help}>{columna('format').label}</span><span title={columna('grade').help}>{columna('grade').label}</span><span />
       </div>
       {temas.map((t, i) => {
@@ -109,7 +108,7 @@ function Temas({ temas, sonando, elegidos, elegir, artista, numero, cdNuevo, con
             <div className={`pd-tema${sonando === t.id ? ' suena' : ''}${elegido ? ' sel' : ''}`} {...alDobleClic(desde)}
               // Ctrl o Mayús sobre el renglón lo tildan, como en la tabla de Temas
               onClickCapture={(e) => { if (!(e.ctrlKey || e.metaKey || e.shiftKey) || (e.target as HTMLElement).matches('.elegir')) return; e.preventDefault(); e.stopPropagation(); elegir(t.id, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey }) }} onContextMenu={(e) => { e.preventDefault(); abrirMenuTema({ x: e.clientX, y: e.clientY, ids: menu, desde: 'pantalla', de: e.currentTarget }) }}>
-              <Casilla si={elegido} nombre={TT.elegir(d.title)} onTocar={(shift) => elegir(t.id, { ctrl: false, shift })} />
+              <CasillaElegir si={elegido} nombre={TT.elegir(d.title)} onTocar={(shift) => elegir(t.id, { ctrl: false, shift })} />
               <button type="button" className="pd-n" title={T.escucharTema(d.title)} aria-label={T.escucharTema(d.title)} onClick={desde}><span className="num">{numero(t, i)}</span><Icon name="play" size={13} /></button>
               <span className="pd-titulo ellipsis"><TemaFicha id={t.id}>{d.title}</TemaFicha>{d.artist && d.artist !== artista && <span className="muted"> · {d.artist}</span>}{conDisco && t.album && <span className="muted small"> · {t.album}</span>}</span>
               {cols.map((k) => <span key={k}>{columna(k).render!(t)}</span>)}
@@ -126,7 +125,8 @@ function Temas({ temas, sonando, elegidos, elegir, artista, numero, cdNuevo, con
 }
 
 function VistaDisco({ d, pedido, temas }: { d: Disco | null; pedido: PedidoPagina & { tipo: 'disco' }; temas: UsoTemas }) {
-  const sinTapa = useTieneTapa(d?.tapaId ?? null) === null
+  // «ponele tapa» mira solo lo de adentro: la de la carpeta se ve, pero los archivos siguen sin la suya
+  const sinTapa = useTieneTapa(d?.tapaId ?? null, 0, true) === null
   if (!d) return <><h2>{pedido.disco}</h2><p className="muted">{T.nadaDisco}</p></>
   const ids = d.temas.map((t) => t.id), titulo = d.titulo || pedido.disco || T.sinNombre
   const { cds } = d, varios = new Set(cds).size > 1

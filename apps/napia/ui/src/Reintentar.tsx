@@ -6,12 +6,13 @@
 // la tanda como un reintento de esa lista: va a la misma carpeta y, si NAPIA no estaba bajando, arranca.
 import { useEffect, useState } from 'react'
 import { Boton, Info, Pildora, Ventana, Cargando } from '@paila/diseno'
-import type { Busqueda, EntradaHistorial, FormasDeBuscar, TandaEstado, Variante } from '@paila/shared/napia'
+import type { Busqueda, EntradaHistorial, FormasDeBuscar, TandaEstado, TrackProgress, Variante } from '@paila/shared/napia'
 import { deLoEscrito, rondaDe } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
 import { eraNoMusica } from '@paila/shared/napia-en-curso'
 import { TIP, n } from './textos'
-import { TC } from './Calidad'
+import { TC, sinMejorDe } from './Calidad'
+import { falsa } from './grupos'
 
 const T = textos({
   titulo: { es: 'Buscar de otra forma', en: 'Search another way' },
@@ -38,7 +39,7 @@ const T = textos({
 })
 
 /** Una lista y lo que le faltó (del final de una bajada o del historial); `album`, si se sabe; `carpeta`, la de la lista. */
-export interface ParaReintentar { nombre: string; carpeta?: string | null; faltan: (EntradaHistorial['faltan'][number] & { album?: string | null })[] }
+export interface ParaReintentar { nombre: string; /** De qué bajada son (napia-tanda.ts, `raizDe`). */ de?: string; carpeta?: string | null; faltan: (EntradaHistorial['faltan'][number] & { album?: string | null })[] }
 
 interface Props {
   para: ParaReintentar
@@ -49,8 +50,13 @@ interface Props {
   onDisco: (texto: string) => void
 }
 
+/** Cómo se lleva un tema de la lista que baja a esta ventana: por qué no llegó. */
+export const faltaDe = (t: TrackProgress): Pick<ParaReintentar['faltan'][number], 'estado' | 'detalle' | 'motivo'> => t.calidad?.estado === 'sinMejor'
+  ? { estado: 'sinMejor', detalle: sinMejorDe(t.calidad) }
+  : falsa(t) ? { estado: 'soloFalsa', detalle: t.calidad?.motivo === 'noEsMusica' ? TC.soloNoMusicaSub : t.calidad?.motivo === 'otraVersion' ? TC.soloOtraSub(t.calidad.otra ?? '') : TC.soloFalsaSub, ...(t.calidad?.motivo ? { motivo: t.calidad.motivo } : {}) } : { estado: t.state as 'noEncontrado' | 'fallo', detalle: t.detail }
+
 /** El pedido de un tema con otra búsqueda: lleva el tema como se pidió, para que no cuente como otro (napia-cuantos.ts). */
-export const conOtraBusqueda = (f: ParaReintentar['faltan'][number], b: Busqueda) => ({ artist: b.artist, title: b.title, album: null, duration: null, origen: f.origen ?? { artist: f.artist, title: f.title } })
+export const conOtraBusqueda = (f: ParaReintentar['faltan'][number], b: Busqueda) => ({ artist: b.artist, title: b.title, album: null, duration: null, origen: f.origen ?? { artist: f.artist, title: f.title }, ...(f.renglones ? { renglones: f.renglones } : {}) })
 
 const nombreDe = (t: { artist: string; title: string }) => (t.artist ? `${t.artist} - ${t.title}` : t.title)
 
@@ -78,7 +84,7 @@ export default function Reintentar({ para, running, onClose, onListo, onDisco }:
       for (const [ronda, grupo] of porRonda) {
         const tracks = grupo.map(({ i, b }) => conOtraBusqueda(para.faltan[i], b))
         // idioma-ok (dato que va al proceso principal, no se muestra así)
-        t = await window.napia.sumarATanda({ name: para.nombre, source: 'Otra búsqueda', tracks, skipped: [] }, true, ronda)
+        t = await window.napia.sumarATanda({ name: para.nombre, source: 'Otra búsqueda', tracks, skipped: [], ...(para.de ? { de: para.de } : {}) }, true, ronda)
       }
       if (!running) { await window.napia.start(); t = await window.napia.tanda() }
       setSumados((s) => new Set([...s, ...bs.map((x) => x.i)]))

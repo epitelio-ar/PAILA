@@ -2,16 +2,19 @@
 // ffmpeg las saca del archivo) y se recuerdan mientras la app está abierta. Ver electron/media.ts: coverThumb.
 import { useEffect, useState } from 'react'
 
-const cache = new Map<number, Promise<string | null>>()
-const listo = new Map<number, string | null>()
-const cola: { id: number; ok: (s: string | null) => void }[] = []
+/** La que se ve va con el número del tema; la de solo adentro del archivo, aparte. */
+type Clave = number | string
+const claveDe = (id: number, adentro: boolean): Clave => (adentro ? `adentro:${id}` : id)
+const cache = new Map<Clave, Promise<string | null>>()
+const listo = new Map<Clave, string | null>()
+const cola: { id: number; adentro: boolean; ok: (s: string | null) => void }[] = []
 let andando = 0
 const A_LA_VEZ = 3
 /** Cuánto se espera para pedir de nuevo una tapa que no se pudo mirar (disco dormido, archivo ocupado): no en cada dibujo de la pantalla. */
 export const REINTENTO_MS = 5 * 60_000
-const fallo = new Map<number, number>()
+const fallo = new Map<Clave, number>()
 /** Si ya pasó la espera de una que falló, se olvida: el próximo que la muestre la pide de nuevo. */
-function olvidarSiToca(id: number) {
+function olvidarSiToca(id: Clave) {
   const t = fallo.get(id)
   if (t !== undefined && Date.now() - t >= REINTENTO_MS) for (const m of [fallo, cache, listo]) m.delete(id)
 }
@@ -35,41 +38,42 @@ export async function tapaGrande(id: number): Promise<string | null> {
 
 function seguir() {
   while (andando < A_LA_VEZ && cola.length) {
-    const { id, ok } = cola.shift()!
+    const { id, adentro, ok } = cola.shift()!, k = claveDe(id, adentro)
     andando++
-    window.paila.coverThumb(id).catch(() => undefined).then((s) => { if (s === undefined) fallo.set(id, Date.now()); return seAbre(s) }).then((s) => { listo.set(id, s); ok(s) }).finally(() => { andando--; seguir() })
+    ;(adentro ? window.paila.coverThumb(id, true) : window.paila.coverThumb(id)).catch(() => undefined).then((s) => { if (s === undefined) fallo.set(k, Date.now()); return seAbre(s) }).then((s) => { listo.set(k, s); ok(s) }).finally(() => { andando--; seguir() })
   }
 }
 
-/** La tapa chica de un tema (data URL) o null si el archivo no trae. `urgente` la pone primera en la fila. */
-export function thumb(id: number, urgente = false): Promise<string | null> {
-  olvidarSiToca(id)
-  let p = cache.get(id)
+/** La tapa chica de un tema (data URL) o null si no hay. `urgente` la pone primera en la fila; `adentro`, solo la del archivo. */
+export function thumb(id: number, urgente = false, adentro = false): Promise<string | null> {
+  const k = claveDe(id, adentro)
+  olvidarSiToca(k)
+  let p = cache.get(k)
   if (!p) {
-    p = new Promise((ok) => { if (urgente) cola.unshift({ id, ok }); else cola.push({ id, ok }) })
-    cache.set(id, p)
+    p = new Promise((ok) => { if (urgente) cola.unshift({ id, adentro, ok }); else cola.push({ id, adentro, ok }) })
+    cache.set(k, p)
     seguir()
   }
   return p
 }
 
 /** Lo que ya se sabe de un tema sin esperar (undefined = todavía no se pidió o no llegó). */
-export const thumbYa = (id: number) => { olvidarSiToca(id); return listo.get(id) }
+export const thumbYa = (id: number, adentro = false) => { const k = claveDe(id, adentro); olvidarSiToca(k); return listo.get(k) }
 
 /** Hook: la tapa chica de un tema. Con `espera` (ms) la pide solo si sigue a la vista ese tiempo (al scrollear rápido no se piden todas). */
 export const useThumb = (id: number | null, espera = 0): string | null => useTieneTapa(id, espera) ?? null
 /** Lo mismo, y dice si todavía no se sabe (undefined): para no decir «sin tapa» mientras está en camino. */
-export function useTieneTapa(id: number | null, espera = 0): string | null | undefined {
-  const [src, setSrc] = useState<string | null | undefined>(() => (id != null ? thumbYa(id) : null))
+export function useTieneTapa(id: number | null, espera = 0, adentro = false): string | null | undefined {
+  const [src, setSrc] = useState<string | null | undefined>(() => (id != null ? thumbYa(id, adentro) : null))
   useEffect(() => {
     if (id == null) { setSrc(null); return }
-    const ya = thumbYa(id)
+    const ya = thumbYa(id, adentro)
     if (ya !== undefined) { setSrc(ya); return }
     setSrc(undefined)
     let ok = true
-    const t = setTimeout(() => { void thumb(id).then((s) => { if (ok) setSrc(s) }) }, espera)
+    const t = setTimeout(() => { void thumb(id, false, adentro).then((s) => { if (ok) setSrc(s) }) }, espera)
     return () => { ok = false; clearTimeout(t) }
-  }, [id, espera])
+  }, [id, espera, adentro])
   return src
 }
 

@@ -67,6 +67,17 @@ describe('la pantalla', () => {
     boton(/^Pasar 1 a tu música$/)!.apretar(); await dibujar(en)
     expect(v.pasar?.solo).toEqual(['/B/Retrida.flac'])
   })
+  it('mismo nombre y otra duración: queda en Nuevos, sin tildar, y dice cuánto dura el tuyo', async () => {
+    const otra = llego('Cometa.mp3', 'sin-pareja')
+    Object.assign(otra, { match: null, yaTenes: { fileId: 9, rel: 'a/Cometa.mp3', title: 'Cometa', dura: 372 } })
+    hay = [otra, llego('Juncal.mp3', 'sin-pareja')].map((x) => (x === otra ? x : Object.assign(x, { match: null })))
+    const en = <Inbox onReplace={nada} onStaged={nada} onApply={async () => ''} />
+    const t = await dibujar(en)
+    expect(t).toContain('Nuevos · 2')
+    expect(t).toMatch(/Cometa.*ya tenés otra versión, dura 6:12/)
+    boton(/^Pasar 1 a tu música$/)!.apretar(); await dibujar(en)
+    expect(v.pasar?.solo).toEqual(['/B/Juncal.mp3'])
+  })
   it('sin nada, dice que no llegó nada y ofrece conseguir música', async () => {
     const t = await dibujar(<Inbox onReplace={nada} onStaged={nada} onApply={async () => ''} />)
     expect(t).toContain('No llegó nada')

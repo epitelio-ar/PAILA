@@ -6,13 +6,15 @@
 // Solo se saltea lo que tenés en buena calidad (nota A+, A o B; con la nota mínima A o A+, desde esa nota; sin inflado ni sin pérdida falso; la misma vara que la Lista
 // para conseguir): lo que tenés en C, D o F se baja igual, como "para reemplazar" esa copia (pedido del autor, 24/10).
 // Lo que viene marcado "otra versión" (en la lista «Faltan o suenan mal» dijiste "No es" a la copia que se parecía) tampoco se
-// saltea: el emparejador cree que lo tenés, pero vos dijiste que no.
+// saltea: el emparejador cree que lo tenés, pero vos dijiste que no. Y lo que elegiste en Buscar viendo «Ya la tenés» (`igual`), tampoco.
 import fs from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { visible } from '../db'
 import { flagList } from '../better'
 import { ListMatcher, lowQuality, type LibTrack } from '../listmatch'
 import { setReason } from '@paila/shared/sets'
+import { claveDisco } from '@paila/shared/buscar'
+import { plano } from '@paila/shared/tableview'
 import { COLUMNAS_CANALES } from '../identidad/mezcla'
 import type { Grade } from '../analysis/grade'
 import type { CopiaTuya, NapiaList, NotaMinima, YaTenes } from '@paila/shared/napia'
@@ -23,7 +25,7 @@ const T = textos({
 })
 
 /** Un tema de la biblioteca de PAILA, con lo que dice su análisis (para reemplazarlo si está en mala calidad). */
-export interface TemaPaila extends LibTrack { effKbps?: number | null; clipEvents?: number | null; lufs?: number | null; channels?: number | null; corr?: number | null }
+export interface TemaPaila extends LibTrack { effKbps?: number | null; clipEvents?: number | null; lufs?: number | null; channels?: number | null; corr?: number | null; /** El disco del tag (para «tenés 4»: no entra en el emparejador). */ disco?: string | null }
 
 /** Los temas de la biblioteca de PAILA (música y "para revisar", sin sample packs), leídos de su base sin tocarla. */
 export function readPailaLibrary(dbFiles: string[]): TemaPaila[] | null {
@@ -33,7 +35,7 @@ export function readPailaLibrary(dbFiles: string[]): TemaPaila[] | null {
       const db = new DatabaseSync(f, { readOnly: true })
       try {
         const rows = db.prepare(
-          `SELECT f.id, f.rel_path AS rel, f.ext, f.artist, f.title, f.duration, a.grade, a.flags, a.eff_kbps AS effKbps, a.clip_events AS clipEvents, a.lufs, ${COLUMNAS_CANALES}, i.isrc
+          `SELECT f.id, f.rel_path AS rel, f.ext, f.artist, f.title, f.album AS disco, f.duration, a.grade, a.flags, a.eff_kbps AS effKbps, a.clip_events AS clipEvents, a.lufs, ${COLUMNAS_CANALES}, i.isrc
            FROM files f LEFT JOIN analysis a ON a.file_id = f.id LEFT JOIN file_isrc i ON i.file_id = f.id
            WHERE ${visible('f')} AND f.error IS NULL AND f.kind IN ('musica', 'revisar')`,
         ).all() as unknown as TemaPaila[]
@@ -70,11 +72,11 @@ export function saltearTenes(tracks: NapiaList['tracks'], lib: TemaPaila[] | nul
   const byId = new Map(lib.map((t) => [t.id, t]))
   const faltan: NapiaList['tracks'] = [], tenes: YaTenes['tenes'] = [], mejorar: YaTenes['mejorar'] = []
   for (const t of tracks) {
-    if (t.reemplaza || t.otraVersion) { faltan.push(t); continue }
+    if (t.reemplaza || t.otraVersion || t.igual) { faltan.push(t); continue }
     const m = matcher.match({ position: 0, artist: t.artist, title: t.title, album: t.album, duration: t.duration, isrc: null, path: null })
     const f = m.fileId != null ? byId.get(m.fileId) : null
     if (!f || !(m.kind === 'isrc' || m.kind === 'ruta' || m.kind === 'exacto' || m.kind === 'probable')) faltan.push(t)
-    else if (buenaCalidad(f, minima)) tenes.push({ artist: t.artist, title: t.title, enPaila: f.rel })
+    else if (buenaCalidad(f, minima)) tenes.push({ artist: t.artist, title: t.title, enPaila: f.rel, nota: f.grade })
     else {
       const reemplaza = copiaDe(f)
       faltan.push({ ...t, reemplaza })
@@ -82,4 +84,16 @@ export function saltearTenes(tracks: NapiaList['tracks'], lib: TemaPaila[] | nul
     }
   }
   return { faltan, tenes, mejorar }
+}
+
+/** Cuántos temas distintos tenés de cada disco, por el artista y el disco del tag («9 temas · tenés 4»). En el mismo orden. */
+export function cuantosDeCadaDisco(discos: { artista: string; titulo: string }[], lib: TemaPaila[] | null): number[] {
+  const por = new Map<string, { artista: string; tema: string }[]>()
+  for (const t of lib ?? []) {
+    if (!t.disco || !t.artist) continue
+    const k = claveDisco(t.disco), l = por.get(k) ?? []
+    l.push({ artista: plano(t.artist), tema: plano(t.title ?? t.rel) }); por.set(k, l)
+  }
+  // «Vela Rota feat. Otro» también es de Vela Rota
+  return discos.map((d) => new Set((por.get(claveDisco(d.titulo)) ?? []).filter((t) => !!d.artista && ` ${t.artista} `.includes(` ${plano(d.artista)} `)).map((t) => t.tema)).size)
 }

@@ -25,9 +25,9 @@ import { faltaNapia } from '@paila/core/sockseek/enlace-armar'
 import { registerDisco } from './disco'
 import { registrarFaltan } from './faltan'; import { cerrarConError } from './cierre'; import { porDisco } from '@paila/core/sockseek/otro-disco'; import { FaltaAlgo, crearPausa, crearSeguir } from './arranque'
 import { alCambiarAvisos, guardarLoQueEspera } from '@paila/core/datos/archivo-cuidado'; import { TandaGuardada } from '@paila/core/sockseek/tanda-guardada'
-import { Tanda, archivoNadie, conLaCarpeta, entradaDe, frenaLaTanda, leerNadie, ordenarTanda, recordarNadie, resumir } from '@paila/core/sockseek/tanda'
+import { Tanda, archivoNadie, conLaCarpeta, entradaDe, frenaLaTanda, leerNadie, ordenarTanda, recordarNadie, resumir, numerada } from '@paila/core/sockseek/tanda'
 import { OTRA_VUELTA, aFondoDe, siguienteRonda, sinConexion } from '@paila/core/sockseek/otra-vuelta'
-import { velocidadDe, type NapiaList, type NapiaOptions, type PuertoInfo, type RunStatus, type SockseekInfo, type TandaEstado, type TandaItem, type TrackProgress, type YaTenes } from '@paila/shared/napia'
+import { raizDe, velocidadDe, type NapiaList, type NapiaOptions, type PuertoInfo, type RunStatus, type SockseekInfo, type TandaEstado, type TandaItem, type TrackProgress, type YaTenes } from '@paila/shared/napia'
 import { T, problemas } from './ipc.textos'
 import { registerAjustes } from './ajustes'
 import { volverAPreguntar } from './cuenta'
@@ -35,6 +35,8 @@ import { registerNotas, tropiezosDeLista } from './notas'
 import { claveTema, sinRevisarDe } from '@paila/core/sockseek/disco-avance'
 import { revisorDeCalidad } from './calidad'
 import { sacarDeLista } from './sacar'; import { avisarLoPendiente, llegaronSiempre, registrarHistorial, sinAvisarDe, terminoLista, vecesHistorial } from './historial'
+import { anotarLasQueNo, comoSeBaja, elegidaEsOtra, opcionesDeElegida } from './elegir'
+import { pedidosDeTanda } from './tanda-pedidos'
 import { atasco, correr, extraArgs, lentitud, motorDe, muestrasDe, registroDe, servidorSockseek, ventanaDe } from './correr'; import { cero, enMarcha, preparando, problemaVivo } from './corriendo'
 import { apuntesDe, escuchaDeLista, fuentesDe } from './fuentes'
 
@@ -151,8 +153,8 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     if (!i.exe) throw new FaltaAlgo(T.sinSockseek)
     const d = destino()
     if (!d.confirmado) throw new FaltaAlgo(T.confirmaCarpeta)
-    const options = opciones()
-    const list = item.list
+    const options = opcionesDeElegida(item, opciones()) // lo elegido a mano no mira la calidad pedida (core/sockseek/versiones.ts)
+    const list = numerada(item)
     const name = listFileName(list.name)
     const ya = yaTenes(list)
     const rows = ordenarTanda(listRows(ya.faltan, options), leerNadie(archivoNadie(app.getPath('userData')), Date.now())) // los limpios primero, lo que nadie tenía hace poco al final (orden-tanda.ts)
@@ -177,7 +179,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     fs.mkdirSync(trabajo.trabajo, { recursive: true }); fs.mkdirSync(path.dirname(trabajo.indice), { recursive: true })
     const p = puertoBase(i), vel = velocidadDe(options.velocidad)
     // la entrada es una lista de sockseek (core/sockseek/entrada.ts); cada corrida recibe las búsquedas que quedan (presupuesto.ts)
-    const argsDe = (lista: string, busquedas: number, aFondo = false) => [...buildArgs({ csvPath: lista, outputDir: trabajo.trabajo, options, listenPort: p.port, freno: i.freno, comodin: i.comodin, repite: i.repite, datos: i.datos, notas: fuentes.notas, indexPath: trabajo.indice, sinAcciones: true, lista: true, jobs: vel.descargas, juntas: vel.busquedas, busquedas, ventana: ventanaDe(i.version), v4: /^4./.test(i.version ?? '') }), ...extraArgs(), ...(item.reintento || aFondo ? aFondoDe(item.ronda) : [])]
+    const argsDe = (lista: string, busquedas: number, aFondo = false) => [...buildArgs({ csvPath: lista, outputDir: trabajo.trabajo, options, listenPort: p.port, freno: i.freno, comodin: i.comodin, repite: i.repite, datos: i.datos, notas: fuentes.notas, indexPath: trabajo.indice, sinAcciones: true, lista: true, jobs: vel.descargas, juntas: vel.busquedas, busquedas, ventana: ventanaDe(i.version), v4: /^4./.test(i.version ?? '') }), ...extraArgs(), ...((item.reintento && !item.eleccion) || aFondo ? aFondoDe(item.ronda) : [])]
     // cada tema terminado se revisa (la calidad real) y va a la carpeta de la lista o a descartados; lo que reemplaza una copia tuya tiene que ser claramente mejor
     const tuyas = new Map(rows.filter((r) => r.reemplaza).map((r) => [`${r.artist}|${r.title}`.toLowerCase(), r.reemplaza!]))
     // lo que llegó con la carpeta entera del disco: sockseek lo saltea ("ya estaba"), pero se bajó ahora (prueba real 05/12)
@@ -186,13 +188,13 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     const estudio = new Set(rows.filter((r) => r.estudio).map((r) => `${r.artist}|${r.title}`.toLowerCase()))
     const ffmpeg = findFfmpeg()
     const escucha = escuchaDeLista(fuentes, apuntes, name, rows, (c) => principal?.anotar(c === 'sinConexion' ? T.sinConexion : T.fama(c)))
-    const ctl = control = new ControlCalidad({ maxFuentes: VUELTAS.length, buscaEstudio: (f) => estudio.has(`${f.artist}|${f.title}`.toLowerCase()), trabajo: trabajo.trabajo, carpeta: folder, calidad: options, revisar: revisor.revisar, onCambio: push,
+    const ctl = control = new ControlCalidad({ maxFuentes: item.eleccion ? 0 : VUELTAS.length, buscaEstudio: (f) => estudio.has(`${f.artist}|${f.title}`.toLowerCase()), trabajo: trabajo.trabajo, carpeta: folder, calidad: options, revisar: revisor.revisar, onCambio: push,
       tuya: (f) => tuyas.get(`${f.artist}|${f.title}`.toLowerCase()) ?? null, huellaTuya, reconocer: (h, d, f) => reconocer(h, d, f, (r) => apuntes.acoustid(f, d, r, f.fuente)),
       fama: escucha.fama,
-      arreglar: options.arreglarNombres !== false ? (f, file) => arreglarArchivo(ffmpeg, f, file) : undefined })
+      arreglar: options.arreglarNombres !== false ? async (f, file) => (elegidaEsOtra(rows, f) ? null : arreglarArchivo(ffmpeg, f, file)) : undefined })
     const id = ++runId; puerto = p
     // una sola corrida; lo trucho o lento, en vueltas al final, cada una de otra forma; solo un atasco relanza antes (continua.ts)
-    const lista: ListaContinua<ExportTrack> = principal = new ListaContinua<ExportTrack>({ rows, indice: trabajo.indice, llegaron: () => llegaronSiempre(historialFile()), control: ctl, presupuesto, ventanaPropia: !!ventanaDe(i.version), registro: registroDe(name, item.carpeta), lugares: vel.descargas, otroFormato: otroFormato(options.calidad, options.notaMinima), dirigir: (t) => miradoPara(t, options), porBusqueda: item.reintento ? 4 : 1,
+    const lista: ListaContinua<ExportTrack> = principal = new ListaContinua<ExportTrack>({ rows, indice: trabajo.indice, llegaron: () => llegaronSiempre(historialFile()), control: ctl, presupuesto, ventanaPropia: !!ventanaDe(i.version), registro: registroDe(name, item.carpeta), lugares: vel.descargas, otroFormato: otroFormato(options.calidad, options.notaMinima), dirigir: (t) => miradoPara(t, options), porBusqueda: item.reintento ? 4 : 1, ...comoSeBaja(item, rows),
       lentitud: lentitud(), atasco: atasco(vel.atascoMin), muestreo: () => (ctl.activa ? muestrasDe(trabajo.carpeta, ffmpeg, revisor, options) : null), frenar: () => current.cortado || frenaLaTanda(status().problem?.kind), sinConexion: () => current.trabado, alCambiar: () => push(),
       correr: (c) => {
         const args = argsDe(escribirEntrada(path.dirname(csv), name, c.filas, c.reintentos, c.dirigidos), c.busquedas, c.aFondo)
@@ -247,8 +249,8 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
       tanda.terminar(item.id, { resumen: resumir(lista.tracks, ya.tenes.length), cortada, saltear: current.saltear, problema })
       const ms = !cortada && tanda.frenada ? reanudar.tras(problema?.kind, () => { tanda.deNuevo(item.id); tanda.seguir(); contarTanda(); pushTanda(); seguirSolo() }) : reanudar.tras(null, () => {}); if (ms) tanda.sigueSola(item.id, T.sigoSola(Math.round(ms / 60_000)))
       anotar(item, lista.tracks, inicio, lista.intento, folder); recordarNadie(archivoNadie(app.getPath('userData')), lista.tracks, Date.now()); tropiezosDeLista(name, lista.tracks, cortada) // y lo que no se consiguió, a los tropiezos
-      const otra = !cortada && options.otraVuelta !== false ? siguienteRonda(item, lista.tracks, ya.faltan) : null; if (otra) sumar({ name: list.name, source: OTRA_VUELTA, tracks: otra.tracks, skipped: [] }, true, otra.ronda) // lo que nadie tenía con ese nombre, otra vez y a fondo (core/sockseek/otra-vuelta.ts)
-      seguirDespues()
+      const otra = !cortada && options.otraVuelta !== false ? siguienteRonda(item, lista.tracks, rows) : null; if (otra) sumar({ name: list.name, source: OTRA_VUELTA, tracks: otra.tracks, skipped: [], de: raizDe(item, tanda.items) }, true, otra.ronda) // lo que nadie tenía con ese nombre, otra vez y a fondo (core/sockseek/otra-vuelta.ts)
+      anotarLasQueNo(rows, lista.tracks); seguirDespues()
     }).catch((e: unknown) => cerrarConError(e, { // la lista queda cerrada igual, con su problema a la vista (cierre.ts)
       tanda, item, resumen: () => resumir(lista.tracks, ya.tenes.length), cortar: () => run?.cancel(), anotar: () => anotar(item, lista.tracks, inicio, lista.intento, folder),
       parar: () => { current.finished ??= { at: new Date().toISOString(), cancelled: current.cortado, exitCode: null }; return { cortada: current.cortado, saltear: current.saltear } },
@@ -303,10 +305,8 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     const it = tanda.items.find((x) => x.id === id)
     if (tanda.sacar(id) && it && !tanda.items.some((x) => listFileName(x.list.name) === listFileName(it.list.name))) { try { limpiarAMedias(aMediasDe(it.list.name)) } catch { /* tomado: queda */ } }
   }))
-  pedido('napia:renombrarEnTanda', (_e, id: string, name: string) => cambia(() => tanda.renombrar(id, name)))
-  pedido('napia:moverEnTanda', (_e, id: string, delta: number) => cambia(() => tanda.mover(id, delta)))
+  pedidosDeTanda({ opciones, tanda, cambia }) // cambiarle el nombre, moverla, limpiar y «Elegir cuál» (tanda-pedidos.ts)
   pedido('napia:deNuevoEnTanda', (_e, id: string) => cambia(() => { tanda.deNuevo(id); contarTanda() }))
-  pedido('napia:limpiarTanda', () => cambia(() => tanda.limpiar()))
   // ---------- historial y reintento ----------
   registrarHistorial(historialFile)
   pedido('napia:sacarTema', (_e, artist: string, title: string) => sacarDeLista(principal, current.id ? tanda.get(current.id) : null, artist, title, pushTanda, push)) // la X (sacar.ts)
@@ -319,7 +319,7 @@ export function registerNapia({ win, initialList }: { win: () => BrowserWindow |
     /** Una lista que mandó PAILA para bajar sola (--bajar, desde Sonido): a la tanda sin repetirla y, si NAPIA está lista, arranca. Devuelve qué le falta. */
     desdePaila: (entera: NapiaList) => {
       for (const list of porDisco(entera, opciones())) {
-        const ya = tanda.items.find((i) => i.list.name === list.name && i.estado !== 'bajando')
+        const ya = tanda.items.find((i) => i.list.name === list.name && !i.eleccion && i.estado !== 'bajando')
         if (ya) { ya.list = list; tanda.deNuevo(ya.id) } else if (!tanda.items.some((i) => i.list.name === list.name)) sumarUna(list)
       }
       enlace.mirarDeNuevo()

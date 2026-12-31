@@ -162,6 +162,6 @@ describe('P4. Pendrive y celular: el botón siempre a la vista', () => {
   it('la barra de abajo dice cuántos, cuánto ocupa y si entra, con el botón', () => {
     const c = read('apps/paila/ui/src/PendriveCelular.tsx')
     expect(c).toMatch(/<BarraElegidos cuantos=\{elegidos\.cuantos\}[^\n]*dato=\{dato\}[\s\S]*<ConfirmarBoton[\s\S]*T\.copiarN\(van\)/)
-    expect(read('apps/paila/ui/src/styles/lista.css')).toMatch(/\.barra-elegidos \{ position: sticky; bottom: 0;/)
+    expect(read('packages/diseno/elegir.css')).toMatch(/\.barra-elegidos \{ position: sticky; bottom: 0;/)
   })
 })

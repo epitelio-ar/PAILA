@@ -42,7 +42,7 @@ export function ChangesFila({ p, label, onDejar }: { p: PendingChange; label: st
       <div className="cambio-que">{p.fileId > 0 ? <TemaFicha id={p.fileId} title={p.rel}>{nombre}</TemaFicha> : <span title={p.rel}>{nombre}</span>} <span className="muted">{label}</span></div>
       <div className="cambio-dif">
         <span className="cambio-antes" title={va || destino ? p.rel : undefined}>{tapa && p.fileId > 0 && p.field === 'cover'
-          ? <span className="cambio-tapas" title={T.tapaActual}><Tapa id={p.fileId} name={nombre} className="cambio-tapa" />{p.before}</span> : antes}</span>
+          ? <span className="cambio-tapas" title={T.tapaActual}><Tapa id={p.fileId} name={nombre} className="cambio-tapa" adentro />{p.before}</span> : antes}</span>
         <span className="cambio-flecha" role="img" aria-label={T.queda}>→</span>
         <span className="cambio-despues" title={destino ? p.after ?? undefined : undefined}>{tapa ? <span className="cambio-tapas"><TapaNueva id={p.id} />{p.after}</span> : despues}
           {p.nota && <span className="muted small changes-nota">{p.nota}{p.notaTip && <> <Info tip={p.notaTip} /></>}</span>}</span>

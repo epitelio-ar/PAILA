@@ -37,12 +37,12 @@ export function salioDeLaBandeja(ruta: string) {
 export async function ignorarEnBandeja(ruta: string) { await window.paila.inboxIgnore(ruta); salioDeLaBandeja(ruta) }
 
 let parar: (() => void) | null = null
-/** Escucha la vigilancia mientras alguien mire: avisa a cada paso, pero lo que hay se pide de nuevo solo si terminó de revisar otro. */
+/** Escucha la vigilancia mientras alguien mire: avisa a cada paso, pero lo que hay se pide de nuevo solo si terminó de revisar otro o si salió algo (desde cualquier pantalla). */
 function mirar(f: () => void) {
   oyen.add(f)
   if (!parar) {
     parar = window.paila.onInboxUpdate((s) => {
-      const otro = !actual.vigia || actual.vigia.processed !== s.processed || actual.vigia.folder !== s.folder
+      const otro = !actual.vigia || actual.vigia.processed !== s.processed || actual.vigia.salidas !== s.salidas || actual.vigia.folder !== s.folder
       poner({ vigia: s })
       if (otro) callado()
     })

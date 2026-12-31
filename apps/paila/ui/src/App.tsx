@@ -36,6 +36,7 @@ import Albums from './Albums'
 import Volume from './Volume'
 import Silencios from './Silencios'
 import Requests from './Requests'
+import PlaylistDeNapia from './PlaylistDeNapia'
 import Inbox from './Inbox'
 import Space from './Space'
 import NombresYTags from './NombresYTags'
@@ -124,7 +125,7 @@ export default function App() {
   // "Ver en PAILA" desde NAPIA: la Bandeja, mostrando solo lo que llegó a esa carpeta
   const [bandejaDe, setBandejaDe] = useState<string | null>(null), [rastroDe, setRastroDe] = useState<{ id: string; at: number } | null>(null) // "#lista": dónde quedó lo bajado (al pie de la Bandeja)
   useEffect(() => {
-    const ir = (f: string) => { if (f.startsWith('#')) { setRastroDe({ id: f.slice(1), at: Date.now() }); setPageRaw('inbox') } else if (f.startsWith('?')) { setKind('todo'); setProblem(null); setActivePl(null); setQuery(f.slice(1)); setPageRaw('library') } else { setBandejaDe(f); setPageRaw('inbox') } }
+    const ir = (f: string) => { if (f === '!suenan') setPageRaw('suenan'); else if (f.startsWith('#')) { setRastroDe({ id: f.slice(1), at: Date.now() }); setPageRaw('inbox') } else if (f.startsWith('?')) { setKind('todo'); setProblem(null); setActivePl(null); setQuery(f.slice(1)); setPageRaw('library') } else { setBandejaDe(f); setPageRaw('inbox') } }
     void window.paila.bandejaPedida().then((f) => { if (f) ir(f) })
     void window.paila.rekordboxPedido().then((f) => { if (f) { setListPath({ path: f, at: Date.now() }); setPageRaw('rekordbox') } })
     // desde la pantalla misma (el aviso «NAPIA terminó…»): `detail` es la carpeta, o '' para toda la Bandeja
@@ -267,6 +268,7 @@ export default function App() {
       <div className="avisos-lado"><div id="lugar-paneles" className="lugar-paneles" /><ToastHost /><UpdateNotice /><AvisoChequeo onGo={setPage} /><DjOffer /></div>
       <MenuTema playlists={plNodes} primero={[...uso.fijadas, ...uso.recientes]} onAddToPlaylist={addToPlaylist} abierta={page === 'library' && activeNode?.kind === 'list' ? activeNode : null} onSacar={listas.sacar} />
       <PreguntaGrilla />
+      <PlaylistDeNapia onLista={(id) => { void reloadPlaylists().then(() => openPlaylist(id)) }} />
       <Recorrido page={page} onPage={setPage} />
       {palette && <CommandPalette {...lugares} onClose={() => setPalette(false)} />}
       {dragging && <div className="drop-overlay">{T.soltar}</div>}

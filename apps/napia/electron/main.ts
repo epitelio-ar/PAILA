@@ -12,6 +12,7 @@ import { menuNapia } from './menu'
 import { textos } from '@paila/shared/idioma'
 import { registerNapia } from './ipc'
 import { registrarCreditos } from './creditos'
+import { registrarPortada } from './portada'
 import { esquemaNapia, registerBuscar, servirImagenes } from './buscar'
 import { abrirCarga } from './splash'
 import { cargaPermitida } from '@paila/shared/carga'
@@ -76,6 +77,7 @@ else {
   registerBuscar() // la caja de búsqueda (Deezer)
   registrarCreditos()
   const napia = registerNapia({ win: () => win, initialList: bajarSola(process.argv) ? null : listArg(process.argv) })
+  registrarPortada(napia.ajustes.opciones)
   // avisa de una versión nueva de PAILA y NAPIA (el mismo instalador) y se cierra si PAILA instala: actualizar.ts
   const actualizaciones = registrarActualizaciones({ win: () => win, ocupada: () => napia.running(), cerrar: () => { void napia.cancel().finally(() => app.quit()) } })
   /** Una lista de PAILA para bajar sola: true si NAPIA tiene que mostrarse (le falta algo para bajar). */

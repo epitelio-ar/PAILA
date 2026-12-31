@@ -96,12 +96,14 @@
 .ficha-botones { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
 .lecturas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin-top: 12px; background: var(--borde); border: 1px solid var(--borde); border-radius: 4px; overflow: hidden; }
 .lecturas > div { background: var(--fondo); padding: 7px 9px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.lecturas b { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* un dato largo («320 → ~128», «-18,6 LUFS») pasa a dos renglones: con puntos suspensivos no se leía; cada parte, entera */
+.lecturas b { font-size: 16px; font-weight: 700; }
+.lecturas b > span { white-space: nowrap; }
 .lecturas .fmt { font-size: 13px; }
 .lecturas .camelot { font-size: 13px; line-height: 20px; }
 .lecturas .energia { margin-top: 4px; }
-.espectro { position: relative; border-radius: var(--r-md); overflow: hidden; background: #000; }
-.espectro img { display: block; width: 100%; height: 190px; object-fit: fill; }
+.espectro { --alto: 190px; --rotulo: 19px; position: relative; border-radius: var(--r-md); overflow: hidden; background: #000; }
+.espectro img { display: block; width: 100%; height: var(--alto); object-fit: fill; }
 .espectro.suena { cursor: pointer; }
 /* la línea que avanza mientras suena este tema (EspectroSonando.tsx) */
 .espectro-sonando { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #ffe14a; box-shadow: 0 0 6px rgba(255, 225, 74, .9), 0 0 0 1px rgba(0, 0, 0, .55); pointer-events: none; }
@@ -116,6 +118,9 @@
 .espectro-linea.ref span { color: #7dd3fc; bottom: auto; top: 3px; }
 /* línea pegada al borde de arriba (llega hasta ~22 kHz): el rótulo va abajo de la línea, si no se cortaba (Detail.tsx, rotuloAbajo) */
 .espectro-linea.abajo span { bottom: auto; top: 3px; }
+/* con «uno de verdad llega acá» arriba: el del corte va debajo de su línea, y más abajo si las dos líneas están cerca (--separa: cuánto del alto hay entre ellas) */
+.espectro-linea.bajo-ref span { bottom: auto; top: max(3px, calc(var(--rotulo) + 5px - var(--separa) * var(--alto))); }
+[data-cabina] .espectro { --rotulo: 22px; }
 /* la ficha y Escuchando, sin grilla: «Analizar la de este tema» y «Analizar las que faltan…» (grilla.tsx) */
 .grilla-analizar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 [data-cabina] .ficha-titulo { font-size: 30px; }
@@ -162,7 +167,7 @@
   .ficha-grande .figu-img { font-size: 28px; } /* las iniciales grandes estiraban la figurita */
   .ficha-grande .ficha-titulo, .ficha-grande .ficha-titulo.largo { font-size: 22px; }
 }
-.ficha-grande .espectro img { height: 280px; }
+.ficha-grande .espectro { --alto: 280px; }
 .ficha-grande .tag-row { grid-template-columns: 140px 1fr 22px; }
 .ficha-sello { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-14deg); font: 400 40px/1 var(--font-titulo); letter-spacing: .06em; text-transform: uppercase; color: #ff5a5a; border: 4px solid #ff5a5a; border-radius: 9px; padding: 2px 12px; background: rgba(20, 8, 8, .8); white-space: nowrap; pointer-events: none; }
 .ficha-grande .ficha-sello { font-size: 50px; }

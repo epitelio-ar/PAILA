@@ -10,11 +10,10 @@ import { DRAG_TYPE } from './Playlists'
 import EmptyState from './EmptyState'
 import { SinMusica } from './escanear'
 import type { TableRows } from './hooks/useBigTable'
-import { alDobleClic, filaAlto, useCabina } from '@paila/diseno'
+import { alDobleClic, CasillaElegir, filaAlto, useCabina } from '@paila/diseno'
 import { useProfile } from './profile'
 import { abrirMenuTema, menuDebajo } from './pedidosTema'
 import type { VerTabla } from './MenuTabla'
-import Casilla from './Casilla'
 import type { UsoElegidos } from './hooks/useElegidos'
 import { colorDe, iniciales, useThumb } from './thumbs'
 import { useEstilo } from '@paila/diseno'
@@ -121,7 +120,7 @@ export default function TrackTable({ rows, sort, onSort, selected, elegidos, eli
     <div className={`table dens-${compacta ? 'compacta' : 'comoda'}${ancho.reparto?.corto ? ' sellos-cortos' : ''}`}>
       {ancho.medir}
       <div className="thead" ref={headRef} style={style}>
-        <div className="th th-elegir"><Casilla si={elegidos.todos} algunos={elegidos.algunos} nombre={elegidos.todos ? T.soltarTodos : T.elegirTodos} onTocar={elegidos.tocarTodos} /></div>
+        <div className="th th-elegir"><CasillaElegir si={elegidos.todos} algunos={elegidos.algunos} nombre={elegidos.todos ? T.soltarTodos : T.elegirTodos} onTocar={elegidos.tocarTodos} /></div>
         {conNumero && <div className="th" />}{tapas && <div className="th" />}
         {cols.map((c) => c === TEMA ? (
           <div key={c.key} className="th th-dual">
@@ -186,7 +185,7 @@ export default function TrackTable({ rows, sort, onSort, selected, elegidos, eli
                 {...alDobleClic(() => { setEditing(null); onOpen(t.id) })}
                 onContextMenu={(e) => { if (t.missing) return; e.preventDefault(); abrirMenuTema({ x: e.clientX, y: e.clientY, ids: dragIds(t.id), desde: 'tabla', de: e.currentTarget }) }}
               >
-                <div className="td-elegir"><Casilla si={elegido} nombre={T.elegir(nombre)} onTocar={(shift) => onElegir(t.id, { ctrl: false, shift })} /></div>
+                <div className="td-elegir"><CasillaElegir si={elegido} nombre={T.elegir(nombre)} onTocar={(shift) => onElegir(t.id, { ctrl: false, shift })} /></div>
                 {conNumero && (t.missing ? <div className="td" /> : <button type="button" className="pd-n" {...play}><span className="num">{v.index + 1}</span><Icon name="play" size={13} /></button>)}
                 {tapas && <div className="td td-tapa">{conNumero || t.missing ? <TapaFila t={t} /> : <button type="button" className="tapa-play" {...play}><TapaFila t={t} /><Icon name="play" size={16} /></button>}</div>}
                 {cols.map((c) => {

@@ -1,6 +1,8 @@
 // La barra de arriba: el logo, las cuatro solapas (Inicio, Tu música, Bandeja con lo que espera, y Arreglar), el buscador y, a la
 // derecha, la tira con lo que PAILA está haciendo y los cambios por aplicar (Tira.tsx y ChangesBar.tsx, que llegan como `children`).
+// El logo y las solapas son las piezas de las dos apps (@paila/diseno, Arriba.tsx).
 import type { ReactNode } from 'react'
+import { Marca, Solapas } from '@paila/diseno'
 import logo from './assets/logo.png'
 import { T } from './App.textos'
 import { irAlContenido } from './atajos'
@@ -8,7 +10,6 @@ import { buscarArtistas, useBuscaArtistas } from './buscaArtistas'
 import Buscador from './Buscador'
 import { n } from './format'
 import { useBandeja } from './hooks/useBandeja'
-import { Icon } from './icons'
 import { SOLAPAS, paginaDe, solapaDe } from './marco'
 import { NAV_TOP, type PageKey } from './nav'
 
@@ -25,17 +26,11 @@ export default function Arriba({ page, onPage, query, donde, onQuery, onPaleta, 
   return (
     <header className="top">
       <button className="saltar" onClick={irAlContenido}>{T.saltar}</button>
-      <button type="button" className="brand" title={T.irInicio} onClick={() => onPage('home')}><img src={logo} alt="" /><span className="brand-name">PAILA</span></button>
-      <nav className="solapas" aria-label={T.solapas}>
-        {SOLAPAS.map((s) => {
-          const cuenta = s.id === 'bandeja' ? esperan : 0
-          return (
-            <button key={s.id} type="button" data-solapa={s.id} className={`solapa${aca === s.id ? ' on' : ''}`} aria-current={aca === s.id ? 'page' : undefined} title={cuenta ? `${s.help}. ${T.esperan(cuenta)}` : s.help} onClick={() => onPage(paginaDe(s.id))}>
-              <Icon name={s.icon} size={17} />{s.label}{cuenta > 0 && <span key={cuenta} className="solapa-n num">{n(cuenta)}</span>}
-            </button>
-          )
-        })}
-      </nav>
+      <Marca logo={logo} nombre="PAILA" titulo={T.irInicio} onClick={() => onPage('home')} />
+      <Solapas etiqueta={T.solapas} aca={aca} onIr={(id) => onPage(paginaDe(id))} solapas={SOLAPAS.map((s) => {
+        const cuenta = s.id === 'bandeja' ? esperan : 0
+        return { id: s.id, label: s.label, icon: s.icon, tip: cuenta ? `${s.help}. ${T.esperan(cuenta)}` : s.help, cuenta: cuenta ? n(cuenta) : null }
+      })} />
       {/* en Artistas filtra ahí mismo; en las demás, busca en Temas */}
       <Buscador {...(page === 'artistas' ? { query: artistas, donde: ARTISTAS.label, onQuery: buscarArtistas } : { query, donde, onQuery })} onPaleta={onPaleta} />
       <div className="tira">{children}</div>

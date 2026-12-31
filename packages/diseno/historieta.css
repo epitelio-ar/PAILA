@@ -97,7 +97,7 @@
 [data-estilo="historieta"] .lecturas { background: #000; gap: 2px; }
 [data-estilo="historieta"] .lecturas > div { background: var(--superficie); }
 [data-estilo="historieta"] .lecturas b { font: 400 21px/1.1 var(--font-titulo); letter-spacing: .02em; }
-[data-estilo="historieta"] .espectro { border: 2.5px solid #000; box-shadow: var(--sombra-chica); }
+[data-estilo="historieta"] .espectro { --rotulo: 27px; border: 2.5px solid #000; box-shadow: var(--sombra-chica); }
 
 /* ---------- reproductor ---------- */
 [data-estilo="historieta"] .pil { border: 2px solid #000; background: var(--superficie); }
@@ -130,10 +130,8 @@
 
 [data-estilo="historieta"] .pl-menu { border: 2.5px solid #000; box-shadow: var(--sombra-chica); background: var(--superficie); }
 
-/* ---------- NAPIA: barra lateral y una columna (14/12; antes, dos columnas de pasos) ---------- */
+/* ---------- NAPIA ---------- */
 [data-estilo="historieta"][data-app="napia"] { --elegido: rgba(155, 107, 255, .2); }
-[data-estilo="historieta"] .napia-barra { border-right: 3px solid var(--tinta); }
-[data-estilo="historieta"] .napia-indicador { border: 2.5px solid #000; border-left-width: 6px; border-left-color: var(--acento); box-shadow: var(--sombra-chica); }
 [data-estilo="historieta"] .paso-cab h3 { font: 400 24px/1 var(--font-titulo); letter-spacing: .03em; text-transform: uppercase; }
 [data-estilo="historieta"] .paso-n { border-radius: 6px; background: var(--acento); color: var(--acento-texto); border: 2.5px solid #000; box-shadow: var(--sombra-chica); transform: rotate(-4deg); }
 [data-estilo="historieta"] .paso.hecho .paso-n { background: #34d399; color: #04130c; border-color: #000; }

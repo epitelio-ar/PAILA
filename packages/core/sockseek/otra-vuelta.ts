@@ -134,7 +134,7 @@ export function otraVuelta(tracks: TrackProgress[], pedidos: NapiaList['tracks']
     const k = loose(`${b.artist}|${b.title}`)
     if (vistas.has(k)) continue
     vistas.add(k)
-    out.push({ artist: b.artist, title: b.title, album: p?.album ?? null, duration: p?.duration ?? null, origen, ...(p?.reemplaza ? { reemplaza: p.reemplaza } : {}) })
+    out.push({ artist: b.artist, title: b.title, album: p?.album ?? null, duration: p?.duration ?? null, origen, ...(t.renglones ? { renglones: t.renglones } : {}), ...(p?.reemplaza ? { reemplaza: p.reemplaza } : {}) })
     if (out.length >= max) break
   }
   return out

@@ -1,0 +1,22 @@
+/* La barra de arriba de las dos apps (src/Arriba.tsx): el logo, las solapas y su número. Lo que va a la derecha es de cada app.
+   `--raya` es la línea que separa las partes del marco. Las medidas salen de tokens.css («medidas de la app»). */
+:is(.app, .napia) { --raya: 1px solid var(--borde); }
+[data-estilo="historieta"] :is(.app, .napia) { --raya: 2.5px solid var(--tinta); }
+.top { display: flex; align-items: stretch; gap: 6px; padding: 0 var(--sp-4) 0 14px; background: var(--superficie); border-bottom: var(--raya); min-width: 0; }
+.brand { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 0; background: none; border: 0; cursor: pointer; flex: none; }
+.brand img { height: calc(var(--h-arriba) - 18px); width: auto; }
+.brand-name { font: 400 calc(var(--h-arriba) * .5)/1 var(--font-titulo); letter-spacing: .02em; color: var(--acento); }
+[data-estilo="historieta"] .brand-name { text-shadow: 2px 2px 0 var(--tinta); }
+.solapas { display: flex; align-items: stretch; flex: none; }
+.solapa { display: flex; align-items: center; gap: 7px; padding: 0 var(--aire-solapa); background: none; border: 0; border-block: 4px solid transparent; color: var(--texto-suave); font: 400 var(--fs-solapa)/1 var(--font); white-space: nowrap; cursor: pointer; }
+.solapa > svg { flex: none; }
+.solapa:hover { color: var(--texto); }
+.solapa.on { color: var(--texto); border-bottom-color: var(--acento); -webkit-text-stroke: .5px currentColor; } /* más gruesa sin cambiar de ancho: las demás no se corren */
+.solapa-n { -webkit-text-stroke: 0; font: 700 12px/1 var(--font); padding: 3px 7px; border: 2px solid transparent; border-radius: 99px; background: var(--acento); color: var(--acento-texto); animation: cuenta-sube .5s ease-out; }
+[data-estilo="historieta"] .solapa-n { border-color: var(--tinta); }
+@keyframes cuenta-sube { from { transform: scale(1.5); } }
+.solapa-punto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.top :is(.solapa, .brand):focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+/* la ventana en su ancho mínimo: las solapas quedan sin dibujo, para que lo de la derecha se lea entero */
+@media (max-width: 1000px) { .solapa { padding-inline: 8px; } .solapa > svg { display: none; } }
+@media (prefers-reduced-motion: reduce) { .solapa-n { animation: none; } }

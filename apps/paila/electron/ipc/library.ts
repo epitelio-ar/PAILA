@@ -18,7 +18,7 @@ import { vinylOf } from '@paila/core/tidy'
 import { artistCountry, countryName } from '@paila/core/artistcountry'
 import { OnlineCache } from '@paila/core/online/http'
 import { labelOf, serialOf } from '@paila/core/volumes'
-import { audioUrl, coverThumb, spectrogram, waveform } from '../media'
+import { audioUrl, miniatura, spectrogram, waveform } from '../media'
 import type { Ctx } from '../context'
 import { fueraDeLaPrueba } from '@paila/core/prueba'
 import { carpetaDe } from '@paila/shared/appdata'
@@ -137,10 +137,10 @@ export function registerLibrary(c: Ctx) {
     try { return await spectrogram(c.ffmpeg, path.join(c.userData, 'espectro'), id, f, false, dur) } catch { return null }
   })
   pedido('home:recentAlbums', (_e, limit: number) => recentAlbums(lib.db, limit))
-  pedido('cover:thumb', async (_e, id: number) => {
+  pedido('cover:thumb', async (_e, id: number, soloAdentro?: boolean) => {
     const f = lib.trackFile(id)
     if (!f) return null
-    try { return await coverThumb(c.ffmpeg, path.join(c.userData, 'tapas'), id, f) } catch { return undefined }
+    try { return await miniatura(c.ffmpeg, path.join(c.userData, 'tapas'), lib.db, id, f, soloAdentro) } catch { return undefined }
   })
   pedido('waveform', async (_e, id: number) => {
     const f = lib.trackFile(id)

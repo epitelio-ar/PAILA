@@ -3,7 +3,7 @@
 import type { HechoPrueba, RegistroPrueba } from './prueba'
 
 /**
- * Lo que corre adentro de la ventana: mira la pantalla (el `data-pagina` que deja Anotar.tsx), los clics (el texto del botón),
+ * Lo que corre adentro de la ventana: mira la pantalla (el `data-pagina` que deja Opinar.tsx), los clics (el texto del botón),
  * lo escrito en buscadores, los avisos y las ventanitas, y lo pasa al proceso principal por la consola con "[prueba] ".
  */
 export const ESPIA = `(() => {

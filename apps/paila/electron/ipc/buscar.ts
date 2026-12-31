@@ -2,7 +2,7 @@
 // si Deezer está prendido en Configuración) y marca qué tenés de cada tema con el mismo emparejador de «Lista», en su hilo aparte
 // (core/requestworker.ts, la base en solo lectura). Lo elegido entra a «Lista» como un CSV (`aCsv`) por `req:preview`.
 // Antes que nada, `buscar:local`: lo que ya tenés, al instante y sin internet (core/buscar-local.ts); va arriba en la caja.
-// Los artistas de tu música corrigen solos lo escrito ("Mostrando resultados de…", core/quisiste.ts).
+// Los artistas de tu música corrigen solos lo escrito («Te muestro…», core/quisiste.ts).
 import path from 'node:path'
 import { app } from 'electron'
 import { pedido } from '../pedidos'
@@ -58,7 +58,7 @@ export function registerBuscar(c: Ctx) {
   const imagenes = new CacheImagenes(path.join(c.userData, 'cache', 'imagenes'), { ua: ua() })
   setTimeout(() => { try { imagenes.limpiarVencidas() } catch { /* la carpeta no se puede leer: no hay nada que limpiar */ } }, 30_000).unref?.() // las de más de 24 h (Deezer)
   servir = async (url) => (c.setting('online.deezer') === '0' ? new Response(null, { status: 404 }) : responder(url, imagenes))
-  pedido('buscar:texto', (_e, texto: string) => buscar(String(texto), pedir, seguir, { conocidos: artistasTuyos, discos: true }))
+  pedido('buscar:texto', (_e, texto: string, talCual?: boolean) => buscar(String(texto), pedir, seguir, { conocidos: artistasTuyos, discos: true, talCual: !!talCual }))
   pedido('buscar:disco', (_e, d: DiscoHallado) => discoDeezer(String(d.id), pedir))
   pedido('buscar:tapasDeArtista', (_e, a: ArtistaHallado) => tapasDeArtista(String(a.id), pedir))
   pedido('buscar:masEscuchado', (_e, a: ArtistaHallado, cuantos: number) => masEscuchado(a.id, a.nombre, cuantos, pedir))

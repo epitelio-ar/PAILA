@@ -96,6 +96,7 @@ export const T = textos({
   guardarLasDosTip: { es: 'Pasa la nueva a tu música y la tuya queda como está. Primero ves adónde va', en: 'Moves the new one to your music and leaves yours as it is. First you see where it goes' },
   pareceUnPoco: { es: 'se parece un poco a', en: 'looks a bit like' },
   yaTenes: { es: 'ya tenés', en: 'you already have' },
+  otraVersion: { es: (d: string) => `ya tenés otra versión, dura ${d}`, en: (d: string) => `you already have another version, ${d} long` },
   emparejado: {
     es: (por: 'tags' | 'nombre' | 'sonido') => `Emparejado con el tuyo por ${por === 'tags' ? 'los tags' : por === 'nombre' ? 'el nombre del archivo' : 'cómo suena'}`,
     en: (por: 'tags' | 'nombre' | 'sonido') => `Matched with yours by ${por === 'tags' ? 'the tags' : por === 'nombre' ? 'the file name' : 'how it sounds'}`,

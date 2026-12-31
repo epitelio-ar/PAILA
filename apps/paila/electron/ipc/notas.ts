@@ -1,5 +1,5 @@
 // IPC de las Notas de uso (core/notasdeuso.ts): saca la captura de la ventana, guarda la nota en la carpeta de datos y
-// muestra la lista. La captura se saca al apretar "Anotar" (antes de que la cajita tape la pantalla) y espera acá hasta guardar.
+// muestra la lista. La captura se saca al apretar "Opinar" (antes de que la cajita tape la pantalla) y espera acá hasta guardar.
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, shell } from 'electron'

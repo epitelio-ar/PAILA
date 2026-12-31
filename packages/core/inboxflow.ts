@@ -1,8 +1,7 @@
 // Bandeja vigilada: revisa cada archivo nuevo (emparejar + verificar la calidad), guarda el resultado, arma la simulación
-// de "Reemplazar todos" y la aplica con el Reemplazo de siempre. Lo usado va a <Bandeja>/usados/ y lo que no sirvió a
-// <Bandeja>/no-sirvió/ con el motivo: nunca se borra nada. Si el nuevo es mejor de verdad lo dice inbox-verificar.ts (`verify`).
-// Un archivo que ya es un tema de tu música (la carpeta de NAPIA adentro de tu música) no es una llegada: no se revisa, lo ya
-// revisado no vale y nada de acá lo mueve (`esTuyo`, core/mismo-archivo.ts).
+// de "Reemplazar todos" y la aplica con el Reemplazo de siempre. Lo usado va a <Bandeja>/usados/ y lo que no sirvió a <Bandeja>/no-sirvió/ con el
+// motivo: nunca se borra nada. Si el nuevo es mejor de verdad lo dice inbox-verificar.ts (`verify`). Un archivo que ya es un tema de tu música (la
+// carpeta de NAPIA adentro de tu música) no es una llegada: no se revisa, lo ya revisado no vale y nada de acá lo mueve (core/mismo-archivo.ts).
 import fs from 'node:fs'
 import path from 'node:path'
 import { visible, type Db } from './db'
@@ -253,7 +252,7 @@ export class InboxFlow {
         out.replaced++
         const u = await this.aUsados(folder, p.path)
         if (u.falla) out.failed.push({ name: p.name, error: u.falla })
-        this.wanted.replaced(p.fileId, r.replacementId, u.quedo)
+        this.wanted.replaced(p.fileId, r.replacementId, u.quedo, p.path)
       } catch (e) { out.failed.push({ name: p.name, error: (e as Error).message }) }
     }
     for (const r of plan.reject) {
@@ -265,7 +264,7 @@ export class InboxFlow {
       const noVa = this.noSeToca(r.path) ?? (r.fileId != null ? faltaLaQueQueda(this.db, r.fileId, this.inbox.raiz, r.path) : null)
       if (noVa) { out.failed.push({ name: r.name, error: noVa }); continue }
       const es = this.cached(r.path)?.check?.problemsEs // motivos.txt va en castellano (lo que PAILA escribe en tus carpetas no cambia de idioma)
-      try { await this.moveDone(folder, r.path, REJECT_DIR, es?.length ? es.join(' ') : r.reason); out.rejected++ } catch (e) { out.failed.push({ name: r.name, error: (e as Error).message }) }
+      try { await this.moveDone(folder, r.path, REJECT_DIR, es?.length ? es.join(' ') : r.reason); out.rejected++; if (r.fileId != null) this.wanted?.esTuyo(r.path, r.fileId) } catch (e) { out.failed.push({ name: r.name, error: (e as Error).message }) }
     }
     out.failed.push(...await this.zipsUsados(folder))
     return out

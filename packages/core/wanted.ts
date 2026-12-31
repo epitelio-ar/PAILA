@@ -23,7 +23,8 @@ import { DEFAULT_CRITERIA, buscarIgual, estadoDeHoy, razones, temasMejorables } 
 import { alDerecho, artistasDe, sePuedeBuscar } from './buscable'
 import { partirLista } from './no-se-manda'
 import { dejadosDe, dejarComoEsta } from './estado-dejar'
-import { filaParaAnotar, limpio } from './falta-del-disco'
+import { filaParaAnotar } from './falta-del-disco'
+import { FaltanPorNombre } from './faltan-por-nombre'
 export { sePuedeBuscar }
 
 const STATUSES: WantedStatus[] = ['pendiente', 'pedido', 'llego', 'reemplazado', 'ignorar']
@@ -83,7 +84,9 @@ const csvCell = (v: string) => (/[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"
 export class Wanted {
   /** Lo que propondría "Arreglar nombres" (core/wanted-limpios.ts): en la app, en un hilo aparte (`limpios.enHilo`). */
   readonly limpios: NombresLimpios
-  constructor(private db: Db, readonly official: OfficialName | null = null) { this.limpios = new NombresLimpios(db) }
+  private porNombre: FaltanPorNombre
+  alTenerlo: ((llego: string, fileId: number) => void) | null = null // lo pone core/requests.ts
+  constructor(private db: Db, readonly official: OfficialName | null = null) { this.limpios = new NombresLimpios(db); this.porNombre = new FaltanPorNombre(db) }
 
   /** Por qué conviene conseguir este tema (core/por-mejorar.ts: lo mismo que cuenta el estado). */
   private reasons(r: Row, c: WantedCriteria): WantedReason[] { return razones(r, c) }
@@ -159,8 +162,7 @@ export class Wanted {
     const names = this.names(picked.filter((x) => !savedByFile.has(x.r.id)).map((x) => x.r.id), rules, rapido)
     const out: WantedItem[] = []
     const reqs = this.requestNames()
-    // «Dejar como está» del Inicio (parte Sonido) vale acá como «Ignorar»: si no, el tema seguía en la lista y se mandaba a pedir
-    const dejados = dejadosDe(this.db, 'sonido')
+    const dejados = dejadosDe(this.db, 'sonido') // «Dejar como está» del Inicio (parte Sonido) vale acá como «Ignorar»: si no, se mandaba a pedir
     for (const { r, why } of picked) {
       const s = savedByFile.get(r.id)
       const n = s ? { artist: s.artist, title: s.title } : names.get(r.id)!
@@ -259,15 +261,14 @@ export class Wanted {
     const now = new Date().toISOString()
     const r = this.db.prepare("INSERT INTO wanted (file_id, ref_file_id, artist, title, status, reason, album, added_at, updated_at) VALUES (NULL, ?, ?, ?, 'pendiente', ?, ?, ?, ?)")
       .run(refFileId, artist.trim(), title.trim(), album ? 'falta_disco' : 'falta', album, now, now)
+    if (!album) this.porNombre.sumar(artist, title, Number(r.lastInsertRowid)) // con álbum no se buscó por nombre: el índice se rehace solo
     return `w${Number(r.lastInsertRowid)}`
   }
 
   /** La fila de un tema que falta con este nombre (`w<id>`), si ya está en la lista. */
   findMissing(artist: string, title: string): string | null {
-    const key = `${limpio(artist)}|${limpio(title)}`
-    const same = (this.db.prepare('SELECT id, artist, title FROM wanted WHERE file_id IS NULL').all() as { id: number; artist: string; title: string }[])
-      .find((w) => `${limpio(w.artist)}|${limpio(w.title)}` === key)
-    return same ? `w${same.id}` : null
+    const id = this.porNombre.buscar(artist, title)
+    return id == null ? null : `w${id}`
   }
 
   /**
@@ -312,9 +313,8 @@ export class Wanted {
     return (this.db.prepare("SELECT file_id AS id FROM wanted WHERE file_id IS NOT NULL AND status IN ('pedido', 'llego')").all() as { id: number }[]).map((r) => r.id)
   }
 
-  /** Los temas que faltan y siguen buscándose (para reconocerlos por nombre cuando llegan). */
+  /** Los temas que faltan y siguen buscándose (para reconocerlos por nombre cuando llegan). La duración: la del archivo que suena como el tema, o la de la lista traída. */
   missing(): { id: number; artist: string; title: string; refRel: string | null; duration: number | null }[] {
-    // la duración: la del archivo que suena como el tema, o la que traía una lista traída
     return (this.db.prepare(
       `SELECT w.id, w.artist, w.title, f.rel_path AS refRel, COALESCE(f.duration, (SELECT MAX(i.duration) FROM request_items i WHERE i.wanted_id = w.id)) AS duration
        FROM wanted w LEFT JOIN files f ON f.id = w.ref_file_id WHERE w.file_id IS NULL AND w.status IN ('pendiente', 'pedido', 'llego')`,
@@ -333,10 +333,13 @@ export class Wanted {
   }
 
   /** Se reemplazó: sale de la próxima exportación (si se deshace desde el Historial, vuelve a "pedido"). */
-  replaced(fileId: number, replacementId: number, file: string) {
+  replaced(fileId: number, replacementId: number, file: string, llego = file) {
     this.ensure([fileId])
     this.db.prepare("UPDATE wanted SET status = 'reemplazado', replacement_id = ?, arrived_path = ?, updated_at = ? WHERE file_id = ?").run(replacementId, file, new Date().toISOString(), fileId)
+    this.esTuyo(llego, fileId)
   }
+  /** Se dijo que ese archivo que llegó es uno tuyo: el renglón que lo esperaba queda con el tuyo. Va aparte: ya se movió, y que esto falle no cambia ese resultado. */
+  esTuyo(llego: string, fileId: number) { try { this.alTenerlo?.(llego, fileId) } catch { /* la lista lo sigue esperando */ } }
 }
 
 /** ¿Entra en esa parte de la lista? "calidad": un tema que ya tenés y conviene mejorar; "faltan": uno que no tenés (el autor, 1/11:

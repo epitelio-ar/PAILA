@@ -1,6 +1,7 @@
 // El contrato de NAPIA (el panel de control para sockseek): lo que se pasan el proceso principal y la interfaz.
 // NAPIA no baja nada: arma la lista, corre sockseek y muestra el avance. De la cuenta de Soulseek la pantalla solo sabe si está puesta (napia-cuenta.ts).
 
+import type { Elegido, ElegirApi } from './napia-versiones'; import type { PlaylistNapiaApi } from './napia-playlist'
 import type { CopiaTuya, CuentaCalidad, RevisionCalidad } from './napia-calidad'
 import type { Anuncio, CuentaFama } from './napia-anuncio'
 import type { NotaDeUso, NotaNueva } from './types'
@@ -11,14 +12,14 @@ export * from './napia-disco'
 export * from './napia-destino'
 export * from './napia-velocidad'
 export * from './napia-tanda'
-import type { TandaEstado, EntradaHistorial, Busqueda, Variante, Falta, FormasDeBuscar } from './napia-tanda'
+import type { TandaEstado, EntradaHistorial, Busqueda, Variante, Falta, FormasDeBuscar, IndexSummary } from './napia-tanda'
 import type { Destino } from './napia-destino'
 import type { Velocidad } from './napia-velocidad'
 import type { DiscoNapiaApi, DiscoPedido } from './napia-disco'
 import type { BuscarEnDeezerApi, FaseRed, RespuestaRed } from './buscar'
 import type { DiscografiaApi } from './discografia'
 import type { CuentaNapiaApi, EstadoCuenta } from './napia-cuenta'
-import type { ActualizarNapiaApi } from './napia-actualizar'
+import type { ActualizarNapiaApi } from './napia-actualizar'; import type { PortadaApi } from './napia-portada'
 
 /** Cómo está sockseek en esta compu. Nunca trae la cuenta: solo si está puesta. */
 export interface SockseekInfo extends EstadoCuenta {
@@ -113,7 +114,7 @@ export interface NapiaOptions {
   /** Al terminar una lista, volver a buscar solo y a fondo lo que "nadie tenía" con ese nombre (core/sockseek/otra-vuelta.ts). Sin el dato: sí. */
   otraVuelta?: boolean
   arreglarNombres?: boolean
-  /** Si en la lista dice "en vivo", "acústico", "demo"…, buscar la versión de estudio (core/sockseek/args.ts, deEstudio). Cambia lo pedido: la prende la persona. Sin el dato: no (D233). */
+  /** Si en la lista dice "en vivo", "acústico", "demo"…, buscar la versión de estudio (core/sockseek/filas.ts, deEstudio). Cambia lo pedido: la prende la persona. Sin el dato: no (D233). */
   preferirEstudio?: boolean
   /** Cuántos temas y búsquedas a la vez, y cuánto se espera un atasco (napia-velocidad.ts). Sin el dato: lo de fábrica. */
   velocidad?: Velocidad
@@ -125,7 +126,7 @@ export interface NapiaOptions {
  */
 export interface YaTenes {
   faltan: NapiaList['tracks']
-  tenes: { artist: string; title: string; enPaila: string }[]
+  tenes: { artist: string; title: string; enPaila: string; nota?: string | null }[]
   mejorar: { artist: string; title: string; enPaila: string; nota: string }[]
 }
 
@@ -133,16 +134,20 @@ export interface NapiaList {
   name: string
   /** De dónde parece venir ("CSV de Exportify", "Texto pegado"…). */
   source: string
-  /** `reemplaza`: la copia que ya tenés y se quiere cambiar por una mejor (solo desde la lista «Faltan o suenan mal»). */
-  /** `otraVersion`: en la lista «Faltan o suenan mal» dijiste que la copia parecida "No es" (otra versión): no se saltea aunque se parezca. */
+  /** `reemplaza`: la copia que ya tenés y se quiere cambiar por una mejor (solo desde la lista «Faltan o suenan mal»). `otraVersion`: en la lista «Faltan o suenan mal» dijiste que la copia parecida "No es" (otra versión): no se saltea aunque se parezca. */
   tracks: { artist: string; title: string; album: string | null; duration: number | null; reemplaza?: CopiaTuya | null; otraVersion?: boolean
     /** Se busca con otro nombre (las rondas de la otra vuelta, «Buscar de otra forma»): el tema como se pidió (las rondas siguientes parten de ahí, no de la búsqueda simplificada). */
-    origen?: { artist: string; title: string } }[]
+    origen?: { artist: string; title: string }; /** Qué renglones de la lista pedida son (como-se-pide.ts). */ renglones?: number[]
+    /** Lo elegiste sabiendo que ya lo tenés: no se saltea. */ igual?: boolean
+    /** La tapa del disco, si se eligió en Buscar (una dirección de Deezer): se ve hasta que llega el archivo. */ tapa?: string | null
+    /** La versión que elegiste a mano, con su archivo (napia-versiones.ts). */ elegido?: Elegido }[]
   skipped: string[]
   /** Un disco entero ("Un disco"): primero se busca la carpeta entera de una persona. */
   disco?: DiscoPedido
   /** Dónde queda, si no es la carpeta de siempre (con el nombre de la lista): un artista entero va en "Artista/Disco" (DECISIONES 09/12). */
   carpeta?: string[]
+  /** Sale de otra lista de la tanda (la búsqueda a fondo, «Buscar de otra forma», lo elegido a mano): cuál, por su `id` (napia-tanda.ts, `raizDe`). */
+  de?: string
 }
 
 export type TrackState = 'espera' | 'buscando' | 'bajando' | 'bajado' | 'yaEstaba' | 'noEncontrado' | 'fallo' | 'cancelado'
@@ -150,6 +155,7 @@ export type TrackState = 'espera' | 'buscando' | 'bajando' | 'bajado' | 'yaEstab
 export interface TrackProgress {
   artist: string
   title: string
+  /** De qué renglones de la lista salió, aunque se busque con otro nombre (como-se-pide.ts). */ renglones?: number[]
   /** Va derecho a un archivo ya mirado (core/sockseek/mirado.ts): sockseek lo nombra así en el avance, sin artista. */
   alias?: string
   state: TrackState
@@ -179,6 +185,8 @@ export interface TrackProgress {
   msBajada?: number | null
   /** Lo sacaste de la lista con la X mientras esperaba (core/sockseek/continua.ts, `sacar`): no se busca más y no se muestra. */
   sacado?: boolean
+  /** Lo elegiste vos entre las versiones que había (napia-versiones.ts): se baja aunque no sea la calidad pedida. */
+  elegido?: boolean
   /** Bajó con la carpeta entera de un disco y todavía no se revisó ni pasó a la lista (se hace al terminar la carpeta: disco-correr.ts). */
   faltaRevisar?: boolean // bajó, no «llegó»: la pantalla lo cuenta aparte (E177, 22/12)
   /** Bajó y sirve, pero todavía no se pudo pasar a tu carpeta (core/sockseek/carpetas.ts, Reparto: prueba de nuevo con cada aviso). No «llegó» (E211). */
@@ -250,22 +258,12 @@ export interface RunStatus {
   sacar?: boolean
 }
 
-/** Lo que dice el `_index.csv` de una lista que ya se bajó antes. */
-export interface IndexSummary {
-  file: string
-  bajados: number
-  noEncontrados: number
-  pendientes: number
-  /** Archivos .incomplete: quedaron a medio bajar. */
-  aMedias: number
-}
-
-export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, BuscarEnDeezerApi, DiscografiaApi, ActualizarNapiaApi, CompartidosApi {
+export interface NapiaApi extends FirewallApi, DiscoNapiaApi, CuentaNapiaApi, BuscarEnDeezerApi, DiscografiaApi, ActualizarNapiaApi, CompartidosApi, PortadaApi, ElegirApi, PlaylistNapiaApi {
   /** «Ver qué hay en la red»: la consulta a Soulseek (sin bajar), cortarla, y en qué anda cada una. */
   enLaRed: (texto: string, o?: { deNuevo?: boolean; esperarBajada?: boolean }) => Promise<RespuestaRed>
   cancelarRed: (texto: string) => Promise<void>
   onRed: (cb: (texto: string, fase: FaseRed) => void) => () => void
-  /** "Anotar": saca la captura de la ventana (antes de abrir la cajita) y guarda la nota en las notas de uso de PAILA. */
+  /** "Opinar": saca la captura de la ventana (antes de abrir la cajita) y guarda la nota en las notas de uso de PAILA. */
   notaCapturar: () => Promise<void>
   notaGuardar: (n: NotaNueva) => Promise<NotaDeUso>
   /** Si en esta PC ya existe la carpeta de notas (solo entonces se ve Anotar). */

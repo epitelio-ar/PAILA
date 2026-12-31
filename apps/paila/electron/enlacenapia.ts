@@ -89,7 +89,7 @@ export function vigilarNapia(o: EnlaceOpts): () => void {
     // 1) la bajada, en la barra de trabajos
     if (vigente(e)) {
       desde ??= Date.now()
-      o.jobs.externo('napia', T.bajando(e!.lista ?? 'NAPIA'), { done: e!.hechos, total: e!.total, current: e!.sinRevisar ? T.sinRevisar(e!.sinRevisar) : T.bajados(e!.bajados), found: e!.bajados, startedAt: desde })
+      o.jobs.externo('napia', T.bajando(e!.lista ?? 'NAPIA'), { done: e!.bajados, total: e!.total, current: e!.sinRevisar ? T.sinRevisar(e!.sinRevisar) : T.bajados(e!.bajados), found: e!.bajados, startedAt: desde })
     } else { desde = null; o.jobs.externo('napia', '', null) }
     // 2) la Bandeja sigue la carpeta de NAPIA (si la puso NAPIA: una elegida a mano no se toca)
     const bandeja = o.setting('inbox_dir')

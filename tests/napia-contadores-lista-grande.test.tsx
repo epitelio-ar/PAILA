@@ -14,7 +14,7 @@ import { bajarCarpetasDeLista, discosDeLista } from '@paila/core/sockseek/disco-
 import type { IntentoCarpeta, NapiaList, NapiaOptions, RunStatus, TrackProgress } from '@paila/shared/napia'
 import { ponerIdioma } from '@paila/shared/idioma'
 import { cero, enCarpeta } from '../apps/napia/electron/corriendo'
-import { contar, haciendo, ventana } from '../apps/napia/ui/src/grupos'
+import { contar, enOrden, haciendo } from '../apps/napia/ui/src/grupos'
 import Temas from '../apps/napia/ui/src/Temas'
 
 const OPC: NapiaOptions = { calidad: 'cualquiera', sacarRemaster: true, primeros: null, saltearTenes: false, arreglarNombres: false }
@@ -26,8 +26,8 @@ const LISTA = { name: 'Una enorme', source: 'csv', tracks: [...DE_DISCO, ...Arra
 let base = ''
 afterEach(() => { ponerIdioma('es'); if (base) fs.rmSync(base, { recursive: true, force: true }); base = '' })
 const pantalla = (status: RunStatus, carpeta: IntentoCarpeta | null) => renderToStaticMarkup(<Temas status={status} running carpeta={carpeta} accionDe={() => null} onReintentar={() => {}} />)
-/** La cifra «en curso» como se lee: el número y lo de abajo. */
-const enCurso = (html: string) => { const m = /<b class="num">([\d.,]+)<\/b><span>(?:en curso|in progress)<\/span>(?:<small class="cifra-sub">([^<]*))?/.exec(html); return m && [m[1], m[2] ?? ''] }
+/** La solapa «Bajando» como se lee: el número y, al lado, en qué anda cada uno. */
+const enCurso = (html: string) => { const m = /class="filtro[^>]*>(?:Bajando|Downloading) <b class="num">([\d.,]+)</.exec(html); return m && [m[1], /filtros-dice">([^<]*)/.exec(html)?.[1] ?? ''] }
 
 describe('con 520 temas, mientras prueba la carpeta entera de cada disco', () => {
   it('en cada etapa «en curso» dice cuántos y qué hacen; nunca 0 mientras pasa algo', async () => {
@@ -82,12 +82,18 @@ describe('con la misma lista, tema por tema', () => {
     expect(enCurso(pantalla(st(VARIOS), null))).toEqual(['6', '1 downloading · 2 queued · 2 searching · 1 checking'])
   })
   it('entre una búsqueda y otra no hay ninguno en curso: dice que espera; preparando o terminada, no agrega nada', () => {
-    expect(enCurso(pantalla(st([]), null))).toEqual(['0', 'esperando para seguir'])
+    expect(enCurso(pantalla(st([]), null))).toEqual(['0', 'Esperando para seguir'])
     expect(enCurso(pantalla(st([], { preparando: true }), null))).toEqual(['0', ''])
     expect(enCurso(renderToStaticMarkup(<Temas status={st([])} running={false} accionDe={() => null} onReintentar={() => {}} />))).toEqual(['0', ''])
   })
-  it('la lista sigue al que está llegando, no al primero de los que esperan en la cola', () => {
-    expect(ventana(st(VARIOS).tracks, 400).foco).toBe(2)
-    expect(ventana(st(VARIOS.slice(0, 2)).tracks, 400).foco).toBe(0)
+  it('ningún tema queda sin poder verse: al pie de los primeros 500 se piden los que siguen', () => {
+    ponerIdioma('es')
+    const temas = Array.from({ length: 520 }, (_, i) => fila(i))
+    expect(pantalla({ ...st([]), tracks: temas }, null)).toContain('>Ver los 20 que siguen</button>')
+    expect(pantalla({ ...st([]), tracks: temas.slice(0, 500) }, null)).not.toContain('que siguen')
+  })
+  it('arriba de todo, el que está llegando, y no el primero de los que esperan en la cola', () => {
+    expect(enOrden(st(VARIOS).tracks)[0].title).toBe('T2')
+    expect(enOrden(st(VARIOS.slice(0, 2)).tracks)[0].title).toBe('T0')
   })
 })

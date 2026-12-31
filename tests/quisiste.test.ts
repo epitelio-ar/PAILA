@@ -35,6 +35,40 @@ describe('¿quisiste decir…?', () => {
     expect(quisisteDecir('', TUYOS)).toBeNull()
   })
 
+  it('palabras separadas o juntas de más: el nombre es el mismo', () => {
+    const N = ['Trulalá', 'Los Piojos', 'La Renga', 'Bandalos Chinos', 'Marea Quebrada']
+    expect(quisisteDecir('tru la la', N)).toBe('Trulalá')
+    expect(quisisteDecir('tru lala chau mi amor', N)).toBe('Trulalá chau mi amor')
+    expect(quisisteDecir('lospiojos tan solo', N)).toBe('Los Piojos tan solo')
+    expect(quisisteDecir('larenga', N)).toBe('La Renga')
+    // y además una letra, si el nombre es largo
+    expect(quisisteDecir('banda los chinos', N)).toBe('Bandalos Chinos')
+    expect(quisisteDecir('mareaquevrada', N)).toBe('Marea Quebrada')
+  })
+
+  it('un nombre que existe no se cambia, aunque junto o separado sea otro que también existe', () => {
+    expect(quisisteDecir('la renga', ['La Renga', 'Larenga'])).toBeNull()
+    expect(quisisteDecir('trulala', ['Trulala', 'Tru La La'])).toBeNull()
+    expect(quisisteDecir('sin ti', ['Sinti', 'Sin Ti'])).toBeNull()
+    // corto (con pocas letras, juntar no dice nada), con otra primera letra o con otras letras: tampoco
+    expect(quisisteDecir('a la', ['Ala'])).toBeNull()
+    expect(quisisteDecir('la luna', ['Laluno'])).toBeNull()
+    expect(quisisteDecir('ese amor es', ['Meses'])).toBeNull()
+    for (const q of ['virus', 'soda stereo', 'los abuelos de la nada', 'gustavo cerati crimen', 'la bolsa', 'wadu wadu']) expect(quisisteDecir(q, TUYOS), q).toBeNull()
+  })
+
+  it('un nombre de varias palabras no se cambia por una parte: «una banda na na» no es «una Bandana na»', () => {
+    const N = ['Bandana', 'Trulalá', 'Airbag', 'Bandalos Chinos', 'Cuarteto']
+    for (const q of ['una banda na na', 'banda na na', 'una banda na', 'la banda na cional', 'tru la la la', 'cuart eto eto']) expect(quisisteDecir(q, N), q).toBeNull()
+    // y lo que sí es ese nombre mal separado, esté donde esté
+    expect(quisisteDecir('banda na', N)).toBe('Bandana')
+    expect(quisisteDecir('ban dana doce horas', N)).toBe('Bandana doce horas')
+    expect(quisisteDecir('chau mi amor tru la la', N)).toBe('chau mi amor Trulalá')
+    expect(quisisteDecir('amor tru lala en vivo', N)).toBe('amor Trulalá en vivo')
+    expect(quisisteDecir('air bag solo aqui', N)).toBe('Airbag solo aqui')
+    expect(quisisteDecir('banda los chinos vamonos', N)).toBe('Bandalos Chinos vamonos')
+  })
+
   it('los catálogos lo tienen si algún artista o tema coincide con lo escrito', () => {
     expect(enCatalogos('soda stereo persiana', [tema('Soda Stereo', 'Persiana Americana')], [])).toBe(true)
     expect(enCatalogos('soda', [], ['Soda Stereo'])).toBe(true)
@@ -111,6 +145,25 @@ describe('en la búsqueda', () => {
     expect(r.tipo === 'resultados' && r.corregido).toBe('Charly García los dinosaurios')
     expect(r.tipo === 'resultados' && r.mejor?.tipo).toBe('tema')
     expect(pedir.pedidos.some((u) => u.includes('musicbrainz'))).toBe(false)
+  })
+
+  it('«tru la la»: aunque Deezer traiga cosas sueltas de «La», se busca de nuevo con el nombre bien escrito; pedido tal cual, no', async () => {
+    const suelto = dz('La', 'Otra cosa', 'Otro disco')
+    const pedir = catalogos({ 'tru la la': [suelto], Trulalá: [dz('Trulalá', 'Chau mi amor', 'Entre amigos')] })
+    const r = await buscar('tru la la', pedir, undefined, { conocidos: () => ['Trulalá'] })
+    expect(r.tipo === 'resultados' && r.corregido).toBe('Trulalá')
+    expect(r.tipo === 'resultados' && r.temas.map((t) => t.artist)).toEqual(['Trulalá'])
+    const solo = catalogos({ 'tru la la': [suelto] })
+    const t = await buscar('tru la la', solo, undefined, { conocidos: () => ['Trulalá'], talCual: true })
+    expect(t.tipo === 'resultados' && t.corregido).toBeUndefined()
+    expect(t.tipo === 'resultados' && t.temas.map((x) => x.artist)).toEqual(['La'])
+    expect(solo.pedidos.some((u) => u.includes('musicbrainz'))).toBe(false)
+  })
+
+  it('sin nadie conocido con ese nombre, MusicBrainz lo busca también todo junto', async () => {
+    const pedir = catalogos({}, [])
+    await buscar('zas ta la', pedir)
+    expect(pedir.pedidos.find((u) => u.includes('musicbrainz'))).toContain('zastala~')
   })
 
   it('un edit que nadie tiene: sin mejor resultado (arriba va "Bajar … tal como lo escribiste")', async () => {

@@ -10,9 +10,10 @@ export function SinTapa({ name }: { name: string }) {
   return <div className="sin-tapa" style={{ background: colorDe(name) }}>{iniciales(name)}</div>
 }
 
-/** `disco`: si no tiene, el vinilo con el borde punteado en vez de las iniciales. */
-export function Tapa({ id, name, className, disco }: { id: number | null; name: string; className?: string; disco?: boolean }) {
-  const src = useTieneTapa(id), falta = disco && src === null
+/** `disco`: si no tiene, el vinilo con el borde punteado en vez de las iniciales. `adentro`: solo la del archivo, o nada. */
+export function Tapa({ id, name, className, disco, adentro }: { id: number | null; name: string; className?: string; disco?: boolean; adentro?: boolean }) {
+  const src = useTieneTapa(id, 0, adentro), falta = disco && src === null
+  if (adentro && !src) return null
   return <div className={`tapa${falta ? ' sin-disco' : ''} ${className ?? ''}`}>{src ? <img src={src} alt="" /> : falta ? <Icon name="disc" size={64} /> : disco ? null : <SinTapa name={name} />}</div>
 }
 

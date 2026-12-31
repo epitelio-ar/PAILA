@@ -99,8 +99,8 @@ const sendUi = (channel: string, payload: unknown) => { if (win && !win.isDestro
 // PAILA_USER_DATA (una copia de prueba) y NAPIA (la suya) pueden estar abiertas al mismo tiempo.
 const first = app.requestSingleInstanceLock()
 if (!first) app.quit()
-/** "Ver en PAILA" desde NAPIA: `--bandeja=<carpeta>` abre la Bandeja con lo que llegó ahí; `--buscar=<texto>`, tu copia de un tema (va como "?texto"); `--rastro=<lista>`, dónde quedó lo bajado (Sonido, va como "#lista"). */
-const bandejaArg = (argv: string[]) => { const a = [...argv].reverse().find((x) => /^--(bandeja|buscar|rastro)=/i.test(x)); return a ? (/^--buscar=/i.test(a) ? '?' : /^--rastro=/i.test(a) ? '#' : '') + a.replace(/^--\w+=/, '').replace(/^"|"$/g, '') || null : null }
+/** "Ver en PAILA" desde NAPIA: `--bandeja=<carpeta>` abre la Bandeja con lo que llegó ahí; `--buscar=<texto>`, tu copia de un tema (va como "?texto"); `--rastro=<lista>`, dónde quedó lo bajado (Sonido, va como "#lista"); `--parte=suenan`, «Algunos suenan mal» (va como "!suenan"). */
+const bandejaArg = (argv: string[]) => { const a = [...argv].reverse().find((x) => /^--(bandeja|buscar|rastro|parte)=/i.test(x)); return a ? (/^--buscar=/i.test(a) ? '?' : /^--rastro=/i.test(a) ? '#' : /^--parte=/i.test(a) ? '!' : '') + a.replace(/^--\w+=/, '').replace(/^"|"$/g, '') || null : null }
 let bandejaPedida = bandejaArg(process.argv)
 pedido('inbox:pedida', () => { const b = bandejaPedida; bandejaPedida = null; return b })
 /** `--rekordbox=<rekordbox.xml>`: abre Rekordbox y cabina con la vista previa de "Traer tus playlists" de ese archivo (también para las capturas). */

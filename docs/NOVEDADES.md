@@ -7,6 +7,18 @@ Qué cambió en cada versión, en pocas palabras. La de arriba es la más nueva.
      frases cortas que digan qué cambió y para qué sirve, sin jerga ni negritas (si hace falta una palabra técnica,
      explicarla). Lo que no le cambia nada a quien usa PAILA no va. Después: npm run version:subir -- X.Y.Z -->
 
+## 1.5.0 · 30/12/2026: NAPIA nueva
+
+- NAPIA tiene el menú arriba y una pantalla para buscar: escribís lo que te falta, traés una lista, pedís un disco entero o volvés a probar lo que no apareció.
+- Elegís con casillas y bajás con un botón. Lo que ya tenés bien viene sin tildar.
+- Si escribís mal un artista, NAPIA te muestra el que parece y podés buscar igual lo que pusiste.
+- Si un tema está, pero no como lo pediste, ves qué versiones hay y elegís cuál bajar.
+- Lo que baja se ve en una sola lista, con lo que llegó, lo que falta y lo que tenés que elegir.
+- Cuando termina una lista, PAILA te arma la playlist en el mismo orden. También se puede desde el Historial de NAPIA.
+- En la Bandeja, un tema que se llama como uno tuyo pero dura distinto llega sin tildar y con aviso.
+- Los temas sin tapa adentro muestran la imagen de la carpeta de su disco.
+- La ficha de un tema ya no corta el dato de la calidad.
+
 ## 1.4.0 · 29/12/2026: Inicio para escuchar, Arreglar por partes y Bandeja nueva
 
 - El Inicio es para escuchar: lo último que sonó, lo que llegó, tus discos y tus playlists.

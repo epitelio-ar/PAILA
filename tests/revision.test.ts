@@ -72,7 +72,7 @@ describe('Ordenar se arma solo', () => {
     armarRepetidos(b.lib.db)
     const r = b.leer()
     expect(r.grupos.rep.map((f) => [f.fileId, f.on])).toEqual([[copia, true]])
-    expect(r.grupos.rep[0].antes).toBe('A/uno.mp3') // la copia que se queda
+    expect([r.grupos.rep[0].antes, r.grupos.rep[0].quedaId]).toEqual(['A/uno.mp3', uno]) // la copia que se queda, y su número: «Quedan así» muestra su tapa
     // el falso repetido no está en la papelera, ni tildado ni destildado: es una carta
     expect(r.grupos.rep.some((f) => f.fileId === c1 || f.fileId === c2)).toBe(false)
     expect(r.decidir.filter((c) => c.tipo === 'par').map((c) => c.clave)).toEqual([`par|${c1},${c2}`])

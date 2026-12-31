@@ -4,6 +4,8 @@
 import type { RunStatus, TrackProgress, TrackState } from '@paila/shared/napia'
 import type { RevisionCalidad } from '@paila/shared/napia-calidad'
 import { textos } from '@paila/shared/idioma'
+import type { ExportTrack } from '@paila/core/listexport'
+import { enEspera } from '@paila/core/sockseek/filas'
 import { claveTema, sinRevisarDe, type TemaVivo } from '@paila/core/sockseek/disco-avance'
 
 const T = textos({
@@ -46,15 +48,15 @@ export const preparando = (c: { id: string | null; finished: unknown }, lista: {
  * Dos temas con el mismo artista y título (la versión mono y la estéreo): `llegaron` y `vivos` traen uno por tema, y cada fila se
  * queda con uno, en el orden de la lista (antes, con que llegara uno, los dos decían «Llegó»). `yaEstaban`: los de una vez anterior.
  * En las cuentas (`counts`), lo bajado sin revisar va con lo que está en curso y no con lo bajado: así ningún «x de y» de avance (la
- * barra lateral, la barra de Bajando, la tanda, lo que lee PAILA) lo cuenta como hecho ni retrocede si después sale un trucho.
+ * pastilla de arriba, la barra de Bajando, la tanda, lo que lee PAILA) lo cuenta como hecho ni retrocede si después sale un trucho.
  */
-export function enCarpeta(v: { id: string; nombre: string; folder: string; temas: { artist: string; title: string }[]; llegaron?: string[]; yaEstaban?: string[]; sinRevisar?: Record<string, string>; vivos?: TemaVivo[]; log: string[]; fama?: RunStatus['fama'] }): RunStatus {
+export function enCarpeta(v: { id: string; nombre: string; folder: string; temas: ExportTrack[]; llegaron?: string[]; yaEstaban?: string[]; sinRevisar?: Record<string, string>; vivos?: TemaVivo[]; log: string[]; fama?: RunStatus['fama'] }): RunStatus {
   const llego = new Map<string, number>(), estaba = new Map<string, number>(), vivos = new Map<string, TemaVivo[]>()
   for (const k of v.yaEstaban ?? []) estaba.set(k, (estaba.get(k) ?? 0) + 1)
   for (const k of v.llegaron ?? []) llego.set(k, (llego.get(k) ?? 0) + 1)
   for (const x of v.vivos ?? []) vivos.set(x.clave, [...(vivos.get(x.clave) ?? []), x])
   const tracks: TrackProgress[] = v.temas.map((r) => {
-    const k = claveTema(r), fila: TrackProgress = { artist: r.artist, title: r.title, state: 'espera', percent: null, detail: null, path: null, format: null }
+    const k = claveTema(r), fila = enEspera(r)
     if (estaba.get(k)) { estaba.set(k, estaba.get(k)! - 1); return { ...fila, state: 'yaEstaba' } }
     if (llego.get(k)) { llego.set(k, llego.get(k)! - 1); const sr = sinRevisarDe(v, k); return { ...fila, state: 'bajado', ...(sr ? { calidad: sr } : {}) } }
     const x = vivos.get(k)?.shift(), a = x?.archivo

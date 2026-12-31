@@ -71,7 +71,7 @@ export interface PailaApi extends PrimeraApi, SitiosApi, AnalisisSoloApi, FlacNo
   /** Forma de onda del tema (PNG blanco sobre transparente, como data URL): la barra de avance del reproductor. */
   waveform(trackId: number): Promise<string | null>
   /** Tapa chica (240 px, JPG como data URL) para mostrar muchas a la vez; null si el archivo no trae tapa. */
-  coverThumb(trackId: number): Promise<string | null | undefined> // null: no trae tapa; undefined: no se pudo saber, se prueba más adelante
+  coverThumb(trackId: number, soloAdentro?: boolean): Promise<string | null | undefined> // null: no trae tapa; undefined: no se pudo saber, se prueba más adelante. Sin `soloAdentro`, vale la imagen de la carpeta de su disco
   /** Los últimos discos que sumaste a la Música (Inicio). */
   recentAlbums(limit: number): Promise<RecentAlbum[]>
   audioUrl(trackId: number): Promise<string>

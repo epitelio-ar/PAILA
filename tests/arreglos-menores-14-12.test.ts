@@ -4,13 +4,12 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { coincide } from '../apps/paila/ui/src/cfg-filtro'
 import { CONFIG_SECCIONES } from '../apps/paila/ui/src/nav'
-import { scrollParaSeguir } from '../apps/napia/ui/src/seguirAvance'
 
 const leer = (p: string) => readFileSync(p, 'utf8')
 
 describe('NAPIA: Bajar', () => {
-  // desde el 14/12 el buscador es la sección Buscar (Buscar.tsx) y el logo está en la barra lateral (BarraLateral.tsx)
-  const entrada = leer('apps/napia/ui/src/Entrada.tsx'), buscar = leer('apps/napia/ui/src/Buscar.tsx'), app = leer('apps/napia/ui/src/App.tsx'), barra = leer('apps/napia/ui/src/BarraLateral.tsx')
+  // desde el 14/12 el buscador es la sección Buscar (Buscar.tsx) y el logo está en la barra de arriba (Arriba.tsx)
+  const entrada = leer('apps/napia/ui/src/Entrada.tsx'), buscar = leer('apps/napia/ui/src/Buscar.tsx'), app = leer('apps/napia/ui/src/App.tsx'), barra = leer('apps/napia/ui/src/Arriba.tsx')
   it('el buscador está siempre arriba y con el cursor, sin «Sumar otra lista» como paso', () => {
     expect(entrada + buscar).not.toMatch(/setSumando|sumarOtra|<Paso/)
     expect(buscar).toMatch(/<BuscarMusica foco /)
@@ -21,7 +20,7 @@ describe('NAPIA: Bajar', () => {
     expect(buscar).toMatch(/for \(const id of sumada\.ids\) onTanda\(await window\.napia\.sacarDeTanda\(id\)\)/) // todas las que entraron, no solo la primera
   })
   it('el logo lleva al inicio: Buscar, arriba de todo, con foco en el buscador', () => {
-    expect(barra).toMatch(/className="napia-logo" onClick=\{onInicio\}/)
+    expect(barra).toMatch(/<Marca [^>]*onClick=\{onInicio\}/)
     expect(app).toMatch(/onInicio=\{irAlInicio\}/)
     expect(app).toMatch(/scrollTo\(\{ top: 0 \}\)/)
     expect(app).toMatch(/buscar-caja input/)
@@ -39,9 +38,7 @@ describe('Scrolls: uno por zona', () => {
     expect(css).toMatch(/\.palette-list[^{]*\{ overscroll-behavior: contain/)
     expect(css).toMatch(/\.registro[^{]*\{ overscroll-behavior: contain/)
   })
-  it('la lista de la bajada nunca es más alta que la ventana', () => { expect(css).toMatch(/\.filas \{ max-height: min\(460px, 55vh\); \}/) })
   it('Ctrl+K: al pasar el mouse la lista no se mueve sola', () => { expect(leer('apps/paila/ui/src/CommandPalette.tsx')).toMatch(/if \(conTeclado\.current\)/) })
-  it('la lista de la bajada conserva dónde estás si ya está en su lugar', () => { expect(scrollParaSeguir(100, 400, 0, 1000)).toBeNull() })
 })
 
 describe('Configuración se encuentra rápido', () => {

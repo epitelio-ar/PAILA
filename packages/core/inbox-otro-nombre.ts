@@ -1,8 +1,8 @@
 // Lo que llegó a la Bandeja, al lado de tu biblioteca de HOY (`conNombreDelTuyo`): lo guardado con cada llegada es del día en que se revisó.
 // Se mira al mostrar y no cambia lo que decide core/inboxflow.ts ni lo que se reemplaza solo. Tres cosas: cómo se llama y qué nota y
 // formato tiene hoy el tema tuyo; si lo que «se parece un poco» se llama de otra manera, es otra canción y va con los nuevos (D250); y si lo
-// que no se parecía a nada se llama hoy igual que un tema tuyo (llegó después), cuál es: no viene tildado para pasar. El que contesta si
-// dos títulos son otro tema es core/mb-pista.ts, el de siempre. Tests: tests/bandeja-partes.test.ts.
+// va con los nuevos se llama hoy igual que un tema tuyo (llegó después, o dura distinto y es otra versión), cuál es: no viene tildado
+// para pasar. El que contesta si dos títulos son otro tema es core/mb-pista.ts, el de siempre. Tests: tests/bandeja-partes.test.ts.
 import path from 'node:path'
 import { visible, type Db } from './db'
 import { GENERIC_TITLES, normalize } from './dupnames'
@@ -10,7 +10,7 @@ import { T as TF } from './inboxflow.textos'
 import { comoSeLlama } from './mb-pista'
 import { sameLength } from './soundmatch'
 import { artistaGenerico } from './no-se-manda'
-import { esNuevo } from '@paila/shared/llegadas'
+import { parteDe } from '@paila/shared/llegadas'
 import type { InboxResult } from '@paila/shared/types'
 
 interface Nombre { artist: string | null; title: string | null }
@@ -47,13 +47,15 @@ export function conNombreDelTuyo(db: Db, rs: InboxResult[]): InboxResult[] {
       r.why = (m.kind === 'probable' ? TF.probable(m.by === 'tags', name, '') : TF.mismo(name, '')).trim()
     }
   }
-  const solos = rs.filter((r) => esNuevo(r) && !r.match && hay(r)) // también lo que te faltaba: pudo entrar después
+  // todo lo que se muestra con los nuevos: también lo que te faltaba (pudo entrar después) y el que se parece un poco a otro
+  const solos = rs.filter((r) => parteDe(r) === 'nuevos' && hay(r))
   if (solos.length) {
     const mios = temasPorNombre(db)
     for (const r of solos) {
-      // con otra duración es otra versión (el «radio edit» y el «extended»): no se dice que ya lo tenés
-      const xs = mios.get(clave(r as { artist: string; title: string }))?.filter((x) => !x.duration || !r.duration || sameLength(x.duration, r.duration)), lejos = (x: ConNombre) => Math.abs((x.duration ?? 0) - (r.duration ?? 0))
-      if (xs?.length) { const x = xs.reduce((a, b) => (lejos(b) < lejos(a) ? b : a)); r.yaTenes = { fileId: x.id, rel: x.rel, title: x.title } }
+      // con otra duración es otra versión (el «radio edit» y el «extended»): no se dice que sea el mismo, pero se avisa cuánto dura el tuyo
+      const todos = mios.get(clave(r as { artist: string; title: string })) ?? [], iguales = todos.filter((x) => !x.duration || !r.duration || sameLength(x.duration, r.duration))
+      const xs = iguales.length ? iguales : todos, lejos = (x: ConNombre) => Math.abs((x.duration ?? 0) - (r.duration ?? 0))
+      if (xs.length) { const x = xs.reduce((a, b) => (lejos(b) < lejos(a) ? b : a)); r.yaTenes = { fileId: x.id, rel: x.rel, title: x.title, ...(iguales.length ? {} : { dura: x.duration! }) } }
     }
   }
   return rs

@@ -9,7 +9,7 @@ import { Icon } from './icons'
 import MenuMas from './MenuMas'
 import { TemaFicha, abrirFicha } from './ficha'
 import type { Escucha, Lado } from './escuchaBandeja'
-import { bytes, n } from './format'
+import { bytes, duration, n } from './format'
 import { T } from './Inbox.textos'
 
 /** Lo que se puede hacer con un tema que llegó (lo pone Inbox.tsx). */
@@ -58,9 +58,11 @@ export function Play({ e, path, tuyo, grupo, lado = 'nueva', nombre }: { e: Escu
 /** El globito del nombre: dónde está, cuánto pesa y, si se parece a uno tuyo, por qué lo dice PAILA (los tags, el nombre o el sonido). */
 export const globito = (r: Llegado) => [r.path, bytes(r.size), r.match && T.emparejado(r.match.by)].filter(Boolean).join('\n')
 
-/** « · se parece un poco a «X»» o « · ya tenés «X»», con su ficha a un clic. */
+/** « · se parece un poco a «X»», « · ya tenés «X»» o « · ya tenés otra versión, dura 6:12», con su ficha a un clic. */
 export function AlLado({ x }: { x: TuyoAlLado | null | undefined }) {
-  return x ? <> · {x.igual ? T.yaTenes : T.pareceUnPoco} <TemaFicha id={x.fileId} title={x.rel}>«{x.title}»</TemaFicha></> : null
+  if (!x) return null
+  if (x.dura) return <> · <TemaFicha id={x.fileId} title={x.rel}>{T.otraVersion(duration(x.dura))}</TemaFicha></>
+  return <> · {x.igual ? T.yaTenes : T.pareceUnPoco} <TemaFicha id={x.fileId} title={x.rel}>«{x.title}»</TemaFicha></>
 }
 
 /** «Título · Artista · detalles» en un renglón. */

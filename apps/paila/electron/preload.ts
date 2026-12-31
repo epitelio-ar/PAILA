@@ -40,7 +40,7 @@ const api: Omit<PailaApi, keyof PrimeraApi | keyof AnalisisSoloApi | keyof FlacN
   waveform: (id) => ipcRenderer.invoke('waveform', id),
   setEstilo: (e) => ipcRenderer.invoke('estilo:set', e),
   setIdioma: (i) => ipcRenderer.invoke('idioma:set', i),
-  coverThumb: (id) => ipcRenderer.invoke('cover:thumb', id),
+  coverThumb: (id, soloAdentro) => ipcRenderer.invoke('cover:thumb', id, soloAdentro),
   recentAlbums: (limit) => ipcRenderer.invoke('home:recentAlbums', limit),
   audioUrl: (id) => ipcRenderer.invoke('audioUrl', id),
   stageChange: (ids, field, value) => ipcRenderer.invoke('changes:stage', ids, field, value),

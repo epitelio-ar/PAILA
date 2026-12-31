@@ -1,5 +1,5 @@
 // NAPIA: cuántos TEMAS bajaste, cuántos no se consiguieron y cuántos son para escuchar, mirando varias entradas del Historial juntas. Es la
-// única suma: la usan los totales del Historial (Historial.tsx), la barra lateral (secciones.ts) y el festejo de la tanda (Bajada.tsx).
+// única suma: la usan los totales del Historial (Historial.tsx), el menú de arriba (secciones.ts) y el festejo de la tanda (Bajada.tsx).
 // Hasta el 26/12 cada una sumaba los números de cada entrada, y el mismo tema contaba 2 o 3 veces si la lista se cortaba, se pedía de nuevo
 // o lo buscaba la vuelta automática (que lo busca con otro nombre: `origen` dice cuál es el tema). La barra, además, miraba solo lo último
 // de cada lista: al «Seguir» una cortada se olvidaba de lo que ya había bajado.
@@ -12,10 +12,12 @@
 // Tests: tests/napia-cuantos.test.tsx.
 import type { EntradaHistorial, TandaItem } from './napia-tanda'
 import { noConseguidosDe } from './napia-en-curso'
+import { requestTitle } from './como-se-pide'
 
 type Donde<K extends 'faltan' | 'llegaron'> = { id: string; tema: EntradaHistorial[K][number] }
 type Tema = { artist: string; title: string; origen?: { artist: string; title: string } }
-const claveDe = (lista: string, t: Tema, vez: number) => { const de = t.origen ?? t; return [...[lista, de.artist, de.title].map(plano), vez].join('\u0000') }
+/** Sin «Remaster»: se pide así, y desde una lista puede venir escrito con él. */
+const claveDe = (lista: string, t: Tema, vez: number) => { const de = t.origen ?? t; return [...[lista, de.artist, requestTitle(de.title)].map(plano), vez].join('\u0000') }
 const plano = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
 
 export interface CuentaTemas {

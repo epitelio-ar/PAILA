@@ -8,3 +8,10 @@ export function linkDeSpotify(texto: string): string | null {
   if (renglones.length !== 1) return null
   return renglones[0].match(SPOTIFY)?.[0] ?? null
 }
+
+const DEEZER = /^https?:\/\/(?:www\.)?(?:deezer\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:playlist|album|track|artist)\/\d+|(?:link\.deezer\.com|deezer\.page\.link|dzr\.page\.link)\/[A-Za-z0-9/_-]+)[^\s]*$/i
+/** El link de Deezer, si lo pegado es eso y nada más: lo abre la caja de arriba, que ya sabe leerlos (PAILA no lo entiende como lista). */
+export function linkDeDeezer(texto: string): string | null {
+  const t = texto.trim()
+  return DEEZER.test(t) ? t : null
+}

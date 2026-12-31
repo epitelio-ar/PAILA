@@ -7,6 +7,7 @@
 import { app } from 'electron'
 import { pedido } from './pedidos'
 import { buildArgs } from '@paila/core/sockseek/args'
+import { enEspera } from '@paila/core/sockseek/filas'
 import { ARGS_CARPETA, buscarDisco, temasDe, type Pedir } from '@paila/core/sockseek/disco'
 import { pedirJson } from '@paila/core/online/pedir'
 import { bajarCarpetaEntera, bajarCarpetasDeLista, discosDeLista, type CarpetaDeps } from '@paila/core/sockseek/disco-correr'
@@ -125,7 +126,7 @@ export function registerDisco(deps: DiscoDeps) {
         } catch (e) { fallo = String((e as Error)?.message ?? e).slice(0, 200); it.carpeta = { ...(it.carpeta ?? { llegaron: 0, truchos: 0, de: it.list.tracks.length }), fase: null, error: true } } finally { run = null; vivo = null; ver = null }
         if (cortado) {
           // al Historial, con lo que llegó: hasta el 23/12 una bajada cortada acá no quedaba en ningún lado (E208)
-          const filas = temas.map((t): TrackProgress => ({ artist: t.artist, title: t.title, state: 'cancelado', percent: null, detail: null, path: null, format: null }))
+          const filas = temas.map((t): TrackProgress => ({ ...enEspera(t), state: 'cancelado' }))
           const tracks = conLaCarpeta(filas, it.carpeta, rutasTrabajo(datos, it.list.name).indice)
           d.anotar({ ...it, estado: 'cortada', folder, problema: null, resumen: { ...resumir(tracks), descartados: it.carpeta?.truchos ?? 0 } }, tracks, inicio, intento)
           it.carpeta = null // se retoma la próxima vez

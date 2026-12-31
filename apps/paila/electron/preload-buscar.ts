@@ -5,7 +5,7 @@ import type { BuscarPailaApi } from '@paila/shared/buscar'
 import type { FaltanApi } from '@paila/shared/faltan'
 
 export const buscarPreload = (ipc: IpcRenderer): BuscarPailaApi & FaltanApi => ({
-  buscarMusica: (t) => ipc.invoke('buscar:texto', t),
+  buscarMusica: (t, talCual) => ipc.invoke('buscar:texto', t, talCual),
   masEscuchado: (a, n) => ipc.invoke('buscar:masEscuchado', a, n),
   playlistDeezer: (p) => ipc.invoke('buscar:playlist', p),
   discoDeezer: (d) => ipc.invoke('buscar:disco', d),

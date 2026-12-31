@@ -18,8 +18,8 @@ const T = textos({
     en: "NAPIA is PAILA's companion that downloads from Soulseek what you ask for. From here you send it what sounds bad or is missing and leave it downloading: no need to go to its window. What arrives is checked by the Inbox.",
   },
   bajando: { es: (l: string) => `NAPIA está bajando «${l}»`, en: (l: string) => `NAPIA is downloading «${l}»` },
-  avance: { es: (h: string, t: string) => `${h} de ${t}`, en: (h: string, t: string) => `${h} of ${t}` },
-  llegaron: { es: (k: number) => cant(k, 'llegó', 'llegaron'), en: (k: number) => `${n(k)} arrived` },
+  // la misma cuenta que muestra NAPIA (`avanceDe`, @paila/shared/napia-en-curso)
+  avance: { es: (h: string, t: string) => `llegaron ${h} de ${t}`, en: (h: string, t: string) => `${h} of ${t} arrived` },
   // temas con al menos una copia que no sirvió (cuentaCalidad, en core/sockseek/control-partes.ts): algunos ya se reemplazaron y de otros
   // no hay más copias, así que no dice que eran todos truchos ni que se sigue buscando (E211)
   truchos: { es: (k: number) => `${n(k)} con una copia que no servía`, en: (k: number) => `${n(k)} with a copy that was no good` },
@@ -86,17 +86,16 @@ export default function NapiaBanda({ e }: { e: EstadoNapia | null }) {
     return <Aviso tone="error" className="son-banda">{e.problema} <Boton size="sm" onClick={ver}>{T.abrir}</Boton></Aviso>
   }
   if (e?.corriendo) {
-    const pct = e.total ? Math.round((e.hechos / e.total) * 100) : null, sinRevisar = e.sinRevisar ?? 0
+    const pct = e.total ? Math.round((e.bajados / e.total) * 100) : null, sinRevisar = e.sinRevisar ?? 0
     return (
       <div className="son-banda son-bajando" role="status">
         <div className="son-banda-fila">
           <b>{T.bajando(e.lista ?? 'NAPIA')}</b><Info tip={T.napiaTip} />
-          <span className="muted small">{T.avance(n(e.hechos), n(e.total))}{sinRevisar > 0 && <span title={T.sinRevisarTip}> · {T.sinRevisar(sinRevisar)}</span>} · {T.faltan(Math.max(0, e.total - e.hechos - sinRevisar))}{e.enEspera ? ` · ${T.enEspera(e.enEspera)}` : ''}</span>
+          <span className="muted small">{T.avance(n(e.bajados), n(e.total))}{sinRevisar > 0 && <span title={T.sinRevisarTip}> · {T.sinRevisar(sinRevisar)}</span>} · {T.faltan(Math.max(0, e.total - e.hechos - sinRevisar))}{e.enEspera ? ` · ${T.enEspera(e.enEspera)}` : ''}</span>
           <span className="push-right"><Boton size="sm" variant="ghost" onClick={ver} title={T.verTip}>{T.ver}</Boton></span>
         </div>
         <Barra value={pct} />
         <div className="son-banda-fila small">
-          <Pildora tone="ok">{T.llegaron(e.bajados)}</Pildora>
           {e.truchos > 0 && <Pildora tone="atencion" title={T.truchosTip}>{T.truchos(e.truchos)}</Pildora>}
           {e.noEncontrados > 0 && <Pildora>{T.noEstan(e.noEncontrados)}</Pildora>}
         </div>

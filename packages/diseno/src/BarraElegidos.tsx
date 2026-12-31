@@ -1,7 +1,8 @@
 // La barra de abajo cuando hay temas elegidos: cuántos, el dato que importa (cuánto tarda, cuánto ocupa), si hay elegidos que no están a la
-// vista, y lo que se puede hacer con ellos. La misma en Temas, una playlist, un disco, Grilla y Pendrive y celular: cada pantalla pone sus botones.
+// vista, y lo que se puede hacer con ellos. La misma en PAILA (Temas, una playlist, un disco, Grilla y Pendrive y celular) y en
+// NAPIA (Buscar): cada pantalla pone sus botones. Los estilos, en elegir.css.
 import { useEffect, useRef, type ReactNode } from 'react'
-import { Boton } from '@paila/diseno'
+import { Boton } from './Boton'
 import { cant, num, textos } from '@paila/shared/idioma'
 
 const T = textos({
@@ -11,8 +12,8 @@ const T = textos({
   soltarTip: { es: 'Soltar todo lo elegido (Esc)', en: 'Clear the whole selection (Esc)' },
 })
 
-/** `titulo`: qué decir en vez de «N temas elegidos» (cuando no salen de las casillas). `onSoltar`: sin esto no hay nada para soltar. */
-export default function BarraElegidos({ cuantos, ocultos = 0, titulo, dato, onSoltar, children }: { cuantos: number; ocultos?: number; titulo?: string; dato?: ReactNode; onSoltar?: () => void; children: ReactNode }) {
+/** `soltar`: cómo se llama soltar todo, si no es «Soltar». `titulo`: qué decir en vez de «N temas elegidos» (cuando no salen de las casillas). `onSoltar`: sin esto no hay nada para soltar. */
+export function BarraElegidos({ cuantos, ocultos = 0, titulo, dato, soltar: palabra, onSoltar, children }: { cuantos: number; soltar?: string; ocultos?: number; titulo?: string; dato?: ReactNode; onSoltar?: () => void; children: ReactNode }) {
   const soltar = useRef(onSoltar)
   soltar.current = onSoltar
   // Esc cierra primero lo que esté encima (la ficha, un menú, una ventana); si no hay nada, suelta lo elegido
@@ -31,7 +32,7 @@ export default function BarraElegidos({ cuantos, ocultos = 0, titulo, dato, onSo
         <b>{titulo ?? T.elegidos(cuantos)}</b>
         <span className="muted">{dato}{dato && ocultos ? ' · ' : ''}{ocultos ? T.ocultos(ocultos) : ''}</span>
       </div>
-      <div className="barra-elegidos-botones">{children}{onSoltar && <Boton variant="ghost" onClick={onSoltar} title={T.soltarTip}>{T.soltar}</Boton>}</div>
+      <div className="barra-elegidos-botones">{children}{onSoltar && <Boton variant="ghost" onClick={onSoltar} title={T.soltarTip}>{palabra ?? T.soltar}</Boton>}</div>
     </div>
   )
 }

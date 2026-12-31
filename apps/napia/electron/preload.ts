@@ -22,18 +22,24 @@ const api: NapiaApi = {
   temasDisco: (e) => ipcRenderer.invoke('napia:temasDisco', e),
   discografia: (a) => ipcRenderer.invoke('napia:discografia', a),
   temasDeDisco: (d, a) => ipcRenderer.invoke('napia:temasDeDisco', d, a),
-  buscarMusica: (texto) => ipcRenderer.invoke('napia:buscar', texto),
+  buscarMusica: (texto, talCual) => ipcRenderer.invoke('napia:buscar', texto, talCual),
   masEscuchado: (a, cuantos) => ipcRenderer.invoke('napia:masEscuchado', a, cuantos),
   playlistDeezer: (p) => ipcRenderer.invoke('napia:playlistDeezer', p),
   discoDeezer: (d) => ipcRenderer.invoke('napia:discoDeezer', d),
   tapasDeArtista: (a) => ipcRenderer.invoke('napia:tapasDeArtista', a),
   enLaRed: (texto, o) => ipcRenderer.invoke('napia:enLaRed', texto, o),
   cancelarRed: (texto) => ipcRenderer.invoke('napia:cancelarRed', texto),
+  versiones: (tema, deNuevo) => ipcRenderer.invoke('napia:versiones', tema, deNuevo),
+  elegirVersion: (lista, tema, id) => ipcRenderer.invoke('napia:elegirVersion', lista, tema, id),
   onRed: (cb) => {
     const fn = (_e: unknown, texto: string, fase: Parameters<typeof cb>[1]) => cb(texto, fase)
     ipcRenderer.on('napia:red', fn)
     return () => { ipcRenderer.removeListener('napia:red', fn) }
   },
+  suenanMal: () => ipcRenderer.invoke('napia:suenanMal'),
+  loTuyo: (temas) => ipcRenderer.invoke('napia:loTuyo', temas),
+  tuyosPorDisco: (discos) => ipcRenderer.invoke('napia:tuyosPorDisco', discos),
+  verSuenanMal: () => ipcRenderer.invoke('napia:verSuenanMal'),
   updates: () => ipcRenderer.invoke('napia:updates'),
   updatesActualizar: () => ipcRenderer.invoke('napia:updatesActualizar'),
   updatesInstalar: () => ipcRenderer.invoke('napia:updatesInstalar'),
@@ -105,6 +111,7 @@ const api: NapiaApi = {
   firewall: () => ipcRenderer.invoke('napia:firewall'),
   arreglarFirewall: () => ipcRenderer.invoke('napia:arreglarFirewall'),
   abrirWindows: (que) => ipcRenderer.invoke('napia:abrirWindows', que),
+  armarPlaylist: (nombre, temas, de, sinOrden) => ipcRenderer.invoke('napia:armarPlaylist', nombre, temas, de, sinOrden),
   pathForFile: (f) => webUtils.getPathForFile(f),
 }
 

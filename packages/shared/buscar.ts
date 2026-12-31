@@ -47,7 +47,7 @@ export interface ListaHallada {
 export type Hallazgo =
   /** Texto: temas, artistas y playlists que coinciden. `versiones`: en vivo, remix… (se muestran solo si se piden). */
   | { tipo: 'resultados'; temas: TemaHallado[]; versiones: TemaHallado[]; artistas: ArtistaHallado[]; playlists: PlaylistHallada[]
-    /** Lo escrito tenía un error y se corrigió solo ("Mostrando resultados de Charly García"; core/quisiste.ts). */
+    /** Lo escrito tenía un error y se corrigió solo («Te muestro Charly García»; core/quisiste.ts). */
     corregido?: string | null
     /** Discos que coinciden (si el programa los pide). */
     discos?: DiscoHallado[]
@@ -128,11 +128,14 @@ export type Marca = 'tenes' | 'mejorar' | 'quizas' | 'falta'
 
 /** Lo que la caja le pide a su programa (NAPIA o PAILA). */
 export interface BuscarApi {
-  buscar: (texto: string) => Promise<Hallazgo>
+  /** `talCual`: sin corregir lo escrito. */
+  buscar: (texto: string, talCual?: boolean) => Promise<Hallazgo>
   masEscuchado: (artista: ArtistaHallado, cuantos: number) => Promise<ListaHallada>
   playlist: (p: PlaylistHallada) => Promise<ListaHallada>
   /** Qué tenés de cada tema, en el mismo orden (null: no se sabe). */
   marcar?: (temas: TemaHallado[]) => Promise<(Marca | null)[]>
+  /** Lo mismo, con la nota de tu copia (NAPIA). */
+  loTuyo?: (temas: TemaHallado[]) => Promise<({ marca: Marca; nota: string | null } | null)[]>
   /** Los discos de un artista y los temas de cada uno (MusicBrainz): con esto, cada artista tiene "Discos" (etapa 2). */
   discografia?: DiscografiaApi['discografia']
   temasDeDisco?: DiscografiaApi['temasDeDisco']
@@ -180,7 +183,7 @@ export const esEnlaceDeDeezer = (url: string) => /^https:\/\/([a-z0-9-]+\.)*deez
 
 /** Lo que ponen NAPIA (`window.napia`) y PAILA (`window.paila`) para la caja: la búsqueda en Deezer, en su proceso principal. */
 export interface BuscarEnDeezerApi {
-  buscarMusica: (texto: string) => Promise<Hallazgo>
+  buscarMusica: (texto: string, talCual?: boolean) => Promise<Hallazgo>
   masEscuchado: (artista: ArtistaHallado, cuantos: number) => Promise<ListaHallada>
   playlistDeezer: (p: PlaylistHallada) => Promise<ListaHallada>
   discoDeezer: (d: DiscoHallado) => Promise<ListaHallada>
@@ -239,7 +242,7 @@ export function estimar(temas: { duration: number | null }[], calidad: Calidad =
  * temas sueltos hacía una búsqueda por tema (el autor, 14/12: «Sumar este disco» quedó tema por tema).
  */
 export function listaDeHallada(l: ListaHallada): NapiaList {
-  const tracks = l.temas.map((t) => ({ artist: t.artist, title: t.title, album: t.album, duration: t.duration }))
+  const tracks = l.temas.map((t) => ({ artist: t.artist, title: t.title, album: t.album, duration: t.duration, ...(t.tapa ? { tapa: t.tapa } : {}) }))
   const lista: NapiaList = { name: l.nombre, source: l.fuente, skipped: [], tracks }
   const d = l.disco
   if (!d || tracks.length < 2) return lista

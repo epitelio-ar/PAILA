@@ -15,6 +15,7 @@ import type { ControlCalidad } from './control'
 import { buscarOtrasFuentes, type CorridaOtraFuente } from './otras-fuentes'
 import type { RunEnd, SockseekRun } from './run'
 import type { Row } from './progress'
+import { enEspera } from './filas'
 import type { RunStatus, TrackProgress, TrackState } from '@paila/shared/napia'
 import { textos } from '@paila/shared/idioma'
 
@@ -81,7 +82,7 @@ export class ListaEnTramos<R extends Row = Row> {
   tramos = 0
 
   constructor(private readonly o: TramosOpciones<R>) {
-    this.base = o.rows.map((r) => ({ artist: r.artist, title: r.title, state: 'espera', percent: null, detail: null, path: null, format: null }))
+    this.base = o.rows.map(enEspera)
     this.enBase = new Set(this.base)
   }
 

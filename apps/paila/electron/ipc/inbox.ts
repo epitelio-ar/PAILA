@@ -29,6 +29,7 @@ import { SIGUE_NAPIA, carpetasDe, quedoDe, vigilarNapia } from '../enlacenapia'
 import { registerSonido } from './sonido'
 import { registerElegidos } from './inbox-elegidos'
 import { registerPasar } from './inbox-pasar'
+import { registerPlaylistDeNapia } from './playlist-napia'
 import { registerRastro } from './rastro'
 import { registerMejorar } from './mejorar'
 import { fueraDeLaPrueba } from '@paila/core/prueba'
@@ -107,11 +108,11 @@ export function registerInbox(c: Ctx) {
   }
   const flow = new InboxFlow(lib.db, inbox, wanted, replacer, { ffprobe: c.ffprobe, describe, inRekordbox: (ids) => [...c.rekordbox.exportedIds(ids)] })
 
-  let processed = 0
+  let processed = 0, salidas = 0
   /** Cuántos reemplazó solo el modo automático desde que se abrió PAILA. */
   let autoHechos = 0
   const state = (): InboxWatchState => ({
-    folder: c.setting('inbox_dir'), watching: watcher.watching, queue: watcher.enEspera, current: watcher.current, lastFullScan: watcher.lastFullScan, auto: auto(), error: tapada ? T.tapaMusica : watcher.error, dejado: !tapada && watcher.dejado, processed, autoHechos,
+    folder: c.setting('inbox_dir'), salidas, watching: watcher.watching, queue: watcher.enEspera, current: watcher.current, lastFullScan: watcher.lastFullScan, auto: auto(), error: tapada ? T.tapaMusica : watcher.error, dejado: !tapada && watcher.dejado, processed, autoHechos,
     porRevisar: watcher.porRevisar().filter((p) => { try { return !inbox.ignored(p) } catch { return false } }) }) // sin lo ignorado
   let pushTimer: ReturnType<typeof setTimeout> | null = null
   const push = () => { if (!pushTimer) pushTimer = setTimeout(() => { pushTimer = null; c.send('inbox:update', state()) }, 300) }
@@ -187,8 +188,9 @@ export function registerInbox(c: Ctx) {
   const sonido = registerSonido(c, { quedo, dondeBaja: () => { const n = napia(); return n ? inbox.llegadas.destino(n) : null }, flow, carpeta: folder, bandeja: state, resultados, discosFaltan, wanted: () => wanted.list(criteria(), rules()),
     lista: async (que) => { const l = await listaParaNapia(false, null, que === 'calidadAfuera' ? 'calidad' : que, que === 'calidadAfuera' ? 'mejorar calidad (a mano)' : undefined, que === 'calidadAfuera'); return l && { path: l.path, count: l.count, bandeja: l.bandeja } } })
   // el enlace con NAPIA: su bajada en la barra de trabajos, la Bandeja que sigue su carpeta y lo que no consiguió (enlacenapia.ts)
+  const playlists = registerPlaylistDeNapia(c, { carpetasNapia: () => carpetasDe(jsonDeNapia()), resultados, carpeta: folder })
   const dejar = vigilarNapia({ jobs: c.jobs, db: lib.db, carpetasNapia: () => carpetasDe(jsonDeNapia()),
-    setting: (k) => c.setting(k), setSetting: (k, v) => c.setSetting(k, v), raices: () => lib.roots().map((r) => r.path), alMirar: (e) => sonido.enlace(e),
+    setting: (k) => c.setting(k), setSetting: (k, v) => c.setSetting(k, v), raices: () => lib.roots().map((r) => r.path), alMirar: (e) => { sonido.enlace(e); playlists.mirar() },
     cambiarBandeja: (d) => { if (crearBandeja(process.env, d)) cambiar(d, true) }, cambioLista: () => c.send('want:limpios', false),
     quedo, conocer: (d) => inbox.llegadas.conocer(d, lib.roots()), pedirEscaneo: (d) => c.pedirEscaneo(undefined, d),
     ir: (pantalla) => c.send('inbox:ir', pantalla) })
@@ -220,10 +222,11 @@ export function registerInbox(c: Ctx) {
     return c.jobs.run('inbox', T.reemplazando,
       (h) => c.withPaused(() => flow.apply(d, plan, { progress: (done, total, current) => h.update({ done, total, current }), cancelled: h.cancelled }), h),
       (r) => T.hecho(r.replaced, r.rejected, r.failed.length))
-      .finally(push)
+      .finally(() => salieron())
   })
-  registerPasar(c, { flow, resultados, carpeta: folder, alTerminar: push })
-  registerElegidos(c, { db: lib.db, flow, replacer, wanted, inRekordbox: (ids) => [...c.rekordbox.exportedIds(ids)], carpeta: folder, alTerminar: push })
+  const salieron = () => { salidas++; push() }
+  registerPasar(c, { flow, resultados, carpeta: folder, alTerminar: salieron })
+  registerElegidos(c, { db: lib.db, flow, replacer, wanted, inRekordbox: (ids) => [...c.rekordbox.exportedIds(ids)], carpeta: folder, alTerminar: salieron })
   pedido('inbox:reveal', (_e, p: string) => shell.showItemInFolder(p))
   pedido('inbox:inspect', (_e, paths: string[]) => { inbox.probarZipsDeNuevo(); return inbox.inspect(paths, { includeIgnored: true }) })
   pedido('inbox:ignore', (_e, p: string) => inbox.ignore(p))

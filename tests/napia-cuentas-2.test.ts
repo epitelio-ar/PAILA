@@ -136,7 +136,7 @@ describe('las cuentas cierran entre pantallas', () => {
     carpetaTomada(l.carpeta)
     l.control.ver([t]); await l.control.vacio()
     expect([t.state, t.sinPasar, faltaPasar(t)]).toEqual(['yaEstaba', true, true])
-    expect([contar([t]), haciendo([t]).pasando, FILTRO.listos(t), ultimoDe(t)]).toEqual([{ curso: 1, espera: 0, revisar: 0, listo: 0, escuchar: 0, falta: 0 }, 1, false, null])
+    expect([contar([t]), haciendo([t]).pasando, FILTRO.listos(t), ultimoDe(t)]).toEqual([{ elegir: 0, curso: 1, espera: 0, revisar: 0, listo: 0, escuchar: 0, falta: 0 }, 1, false, null])
     expect(resumir([t])).toMatchObject({ yaEstaban: 0, bajados: 0, noSePudieron: 1 })
     expect(entrada([t]).faltan).toEqual([{ artist: 'A', title: 'Uno', estado: 'fallo', detalle: expect.stringMatching(/no se pudo pasar a tu carpeta/) }])
     l.control.cerrar([t], l.indice)
